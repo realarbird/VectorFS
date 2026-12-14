@@ -13,6 +13,10 @@ no code for it yet.
 - **B's gates are frozen (14 December):** section 5, with the fade's F2 and F3(b) among them.
   The freeze's changes are listed at the end of that section. No gate of B's has run.
 - **B's gates are committed as tests,** before B's code (section 6). No gate of B's has run.
+- **The lead approved the freeze** (14 December, 12:59 UTC) and ruled on its two risks, B7 and
+  B4(c). The rulings are folded into section 5, marked "(the lead's ruling)". They reached
+  this session after the tests and B's code were pushed, so the two tests are revised in the
+  next commit, still before any run.
 - Every number below comes from exploration: test-only runs in a throwaway worktree, never
   committed, and listed at the end ("The exploration, disclosed"). No gate ran, and no gate's
   input changed.
@@ -530,6 +534,10 @@ its own.
 - **(c)** At h/b 0.19, 0.25 and 0.3, at β ±10° and ±20°, every α and rudder of the slice, and
   from each start, Cn has the sign of free air's. Free air's is the slice's free-air point with
   the same α, β, rudder and start.
+  - **The sign test applies wherever |Cn_free| ≥ 10⁻³** (the lead's ruling). Testing the sign
+    of a Cn near zero is ill-conditioned.
+  - Below that, each point is reported, not tested: its α, β, rudder, start, Cn_free and
+    Cn_ground. So is how many points that exempts, by β and rudder.
 - **(d)** Across the fin floor's start, the coefficients change by at most 10⁻⁹ over ±10⁻⁹ b
   in h. That's gate E item 6's measure.
   - It's checked at α 0, 5°, 10° and the tail strike (15.06°), at β 10° and rudder 0, from the
@@ -560,8 +568,15 @@ error and no force.
 
 **B7, the cost.** The cost harness, in free air and in ground effect, against frozen B on the
 same machine in the same run:
-- the median at most 1.05 times frozen B's;
-- the p99 at most 1.5 times frozen B's.
+- the median at most 1.10 times frozen B's in free air (the lead's ruling), and 1.05 times in
+  ground effect;
+- the p99 at most 1.5 times frozen B's in both.
+- **Interleaved (the lead's ruling).** Frozen B and B as proposed run over the same inputs in
+  alternating blocks (ABAB…), so drift hits both.
+- **The check's own time** per solve, measured alone, is reported too (the lead's ruling). So
+  the cost shows apart from timing noise.
+- If a bound still fails, it fails closed: stop and report. There's no rerun without a
+  disclosed reason.
 
 **The fade's gates, under B as admitted** (m7-strip-fade.md, section 3, and its order's step
 3). Each has its own SplitMix64 stream from 0x5EED_FADE, as the fade's gates do.
@@ -601,8 +616,17 @@ same machine in the same run:
    stream's order. That's the fade's "A draw counts only with every bound segment clear of the
    plane", applied.
 8. **F1, F3(a) and F4 run again** under B as proposed.
+9. **The lead's rulings on the two risks** (14 December, 12:59 UTC), made before anything ran
+   and using no result:
+   - B7's free-air median bound is 1.10, with interleaved timing and the check's own time
+     reported. The check's cost, 2% to 4% by estimate, plus timing noise would make 1.05 fail
+     on noise. 0.9 µs against an 8.3 ms tick doesn't matter.
+   - B4(c)'s sign test applies where |Cn_free| ≥ 10⁻³, and the points below it are reported.
+     The lead asked whether the exploration showed |Cn_free| at β 10° much below 0.01. It
+     doesn't: section 2's table has +0.0165 to +0.0180 at rudder 0 over α 8° to 14°, so the
+     floor stays absolute.
 
-**Two risks, kept as approved, for the lead.**
+**Two risks, as the freeze first had them.** The lead ruled on both (item 9 above).
 - **B7's 1.05 in free air.** The check reads M once per solve, n² entries over the three
   systems: 32², 16² and 8², about 1,300 in all. Against frozen B's free-air median of 18.2 µs,
   that may cost 2% to 4%, which leaves little room for timing noise. In ground effect, at
@@ -641,7 +665,10 @@ none of B's behavior in it yet. Nothing in it has run as a gate.
     call, panics with the failure, so a failure fails them.
   - The solve report's dominance margin, positive off-diagonal entry and fallback runs. They
     read NaN, false and 0 until B's code.
-- **So in this commit, six tests fail by design:** gate 2's pin of B and B6's five tests. They
+- **The lead's rulings came after this commit.** They reached this session after it and B's code
+were pushed. The next commit revises B7 and B4(c) to them, before any run (below).
+
+**So in this commit, six tests fail by design:** gate 2's pin of B and B6's five tests. They
   test code that isn't here yet. They weren't run, and neither was any gate: the library's
   other tests ran, and pass.
 - **Harness changes that come with it:**
@@ -681,6 +708,17 @@ none of B's behavior in it yet. Nothing in it has run as a gate.
 - **B7** times frozen B and then B as proposed, set by set, with the cost harness as it stands.
 - **F2:** the step at ψ₀ is a band of no width, (ψ₀, ψ₀). Then v is 1 at and below ψ₀ and 0
   above it, by the fade's own branches.
+
+**B7 and B4(c), revised to the lead's rulings,** before any run:
+- **B7's interleaving:** a block is one pass over the set's cases, frozen B's, then B as
+  proposed's over the same cases. The blocks alternate until each has 10⁴ timed evaluations,
+  the last block cut short to make exactly 10⁴. Each formulation first makes one untimed pass,
+  as the harness does.
+- **The check's own time:** after each case's evaluation under B as proposed, each system's
+  check on its M is timed alone, over 100 repetitions. The median per solve is reported by
+  system, with their sum per evaluation.
+- **B4(c):** the sign test where |Cn_free| ≥ 10⁻³. Each exempt point is printed with its α, β,
+  rudder, start, Cn_free and Cn_ground, and the exemptions are counted by β and rudder.
 
 **A third risk, for the lead, kept as frozen.** B4(d)'s measure, the change over ±10⁻⁹ b in h,
 moves the whole aircraft, so it includes the wing's and tail's ground effect as h changes, not
