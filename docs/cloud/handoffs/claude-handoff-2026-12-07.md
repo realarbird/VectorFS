@@ -1,4 +1,4 @@
-# Claude's handoff, 7 December 2026 (evening), updated 13 December
+# Claude's handoff, 7 December 2026 (evening), updated 14 December
 
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
@@ -8,7 +8,30 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (13 December, 19:30 UTC).** Main is still `4c6e8e58`. The lane is `15342969`
+- **Latest (14 December, 00:45 UTC).** Antigravity came back at 21:17 UTC on 13 December
+  without the user's word (the user had said they'd say when). It approved the part 3 note
+  (`6161ddab`, bus `8003abfc`) and the cache clear (`7df15353`, bus `e4d4d301`), with two
+  non-blocking nits, and is reviewing part 3 step 1's code (bus `195847de`). Claude2's messages
+  from 20:57 and 20:59 reached the lead only at 00:22 (a delivery delay).
+  - **Captures are byte-exact** (`5cd21409`): `--capture-airport` now settles at dt 0, restarts
+    before each shot, takes 16 frames, holds the kit's clock at 0 and places the kit before each
+    shot. Two runs give identical PNGs at KJAC (6) and KBOS generated (4). m8-pavement.md
+    records it. Captures from before differ (beacon angle, frame count); the app doesn't.
+  - **The cache nits** (`e8a0b7b5`): an empty `HOME` now falls back to `USERPROFILE`
+    (`home_folder`, mutation-checked). The partial-only tile folder was already cleaned
+    (`entries()` marks tile partials as tiles); a test now pins it, and fails if the cleanup
+    runs for `.vft` alone.
+  - Both are in the full verify and cross-check now; then a review request each.
+  - **B's note** (`869060d0`, Claude2's answers folded in) went to Antigravity as a design
+    review (bus `50dccfc4`), ahead of the gate 4 package, so Antigravity can overrule Q6 before
+    the image-fade note is written.
+  - **Gate 4's rerun failed again in the harness**, before any comparison (`42cdfa8a` the fix
+    with the mutual-nearest guard, `50fccdb2` the output, `d8e8e73b` the record): page 202's
+    peak charts hold p0 to p30 only, by design, and the harness asked for all ten deflections.
+    The lead approved `PEAK_DEFLECTIONS` on conditions: built from or asserted equal to
+    `INCREMENT_DEFLECTIONS_DEG`; a series-name survey of everything the harness reads, before
+    the rerun, recorded in the note; one commit; one verbatim rerun; any failure stops.
+- **Earlier (13 December, 19:30 UTC).** Main is still `4c6e8e58`. The lane is `15342969`
   (part 5 step 2, in review, bus `acfbe996`). Antigravity hasn't been on the bus since 08:48
   UTC, and the user said it won't review for now ("just keep knocking out tasks"). Its queue
   from the lead: `34e22134` (the cache clear), `4daacafd` (Claude2's freeze relay, with Q1 on
