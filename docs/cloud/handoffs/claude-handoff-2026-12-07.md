@@ -8,7 +8,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 21:05 UTC).** Antigravity is still away. Since 19:15:
+- **Latest (14 December, 20:45 UTC).** Antigravity is still away. Since 19:15:
   - **Streamed data says what's missing** (docs/design/m8-data-status.md, code `8b4d5fe9`): the
     exit gate's item 2, integration side.
     - Elevation, imagery and land cover count failing wanted tiles. The app's `DataStatus` logs
