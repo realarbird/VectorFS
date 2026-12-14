@@ -1,0 +1,72 @@
+# command: cargo test --release -p vfs-sim --lib -- strips::fade:: --include-ignored --nocapture --test-threads=1
+# commit: 6ec6c5948df550855a3b63158b78dba2e5085b77
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T01:08:59Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 8 tests
+test strips::fade::fade_every_formulation_carries_the_band ... ok
+test strips::fade::fade_f1_fails_with_a_step_at_psi_0 ... F1: over 10,001 angles, 0 rises, 1 steps past the bound, the largest at 5882.352941 of it
+F1: ψ against θ from −89° to 89°, the largest difference 1.776e-15 rad
+ok
+test strips::fade::fade_f1_fails_with_the_angle_s_sign_flipped ... F1: over 10,001 angles, 0 rises, 0 steps past the bound, the largest at 1.000000 of it
+F1: ψ against θ from −89° to 89°, the largest difference 3.107e0 rad
+ok
+test strips::fade::fade_f1_is_continuous_in_the_legs_angle ... F1: over 10,001 angles, 0 rises, 0 steps past the bound, the largest at 1.000000 of it
+F1: ψ against θ from −89° to 89°, the largest difference 1.776e-15 rad
+ok
+test strips::fade::fade_f3a_fails_with_the_fade_off ... F3(a): bank 0°, θ 50°, h/b 0.5: ψ 50.000°, 600 of 600 differ
+F3(a): bank 0°, θ 60°, h/b 0.5: ψ 60.000°, 600 of 600 differ
+F3(a): bank 0°, θ 70°, h/b 0.5: ψ 70.000°, 600 of 600 differ
+F3(a): bank 0°, θ 80°, h/b 0.5: ψ 80.000°, 600 of 600 differ
+F3(a): bank 0°, θ 80°, h/b 1: ψ 80.000°, 600 of 600 differ
+F3(a): bank 0°, θ 90°, h/b 0.5: ψ 90.000°, 600 of 600 differ
+F3(a): bank 0°, θ 90°, h/b 1: ψ 90.000°, 600 of 600 differ
+F3(a): bank 0°, θ 90°, h/b 1.5: ψ 90.000°, 600 of 600 differ
+F3(a): bank 30°, θ 80°, h/b 0.5: ψ 58.525°, 600 of 600 differ
+F3(a): bank 30°, θ 90°, h/b 0.5: ψ 60.000°, 600 of 600 differ
+F3(a): bank 180°, θ -90°, h/b 0.5: ψ 90.000°, 600 of 600 differ
+F3(a): bank 180°, θ -90°, h/b 1: ψ 90.000°, 600 of 600 differ
+F3(a): bank 180°, θ -90°, h/b 1.5: ψ 90.000°, 600 of 600 differ
+F3(a): bank 180°, θ -60°, h/b 0.5: ψ 60.000°, 600 of 600 differ
+F3(a): 8400 evaluations compared with free air's
+ok
+test strips::fade::fade_f3a_the_scan_s_failing_cells_past_the_fade_are_free_air_s ... F3(a): bank 0°, θ 50°, h/b 0.5: ψ 50.000°, 0 of 600 differ
+F3(a): bank 0°, θ 60°, h/b 0.5: ψ 60.000°, 0 of 600 differ
+F3(a): bank 0°, θ 70°, h/b 0.5: ψ 70.000°, 0 of 600 differ
+F3(a): bank 0°, θ 80°, h/b 0.5: ψ 80.000°, 0 of 600 differ
+F3(a): bank 0°, θ 80°, h/b 1: ψ 80.000°, 0 of 600 differ
+F3(a): bank 0°, θ 90°, h/b 0.5: ψ 90.000°, 0 of 600 differ
+F3(a): bank 0°, θ 90°, h/b 1: ψ 90.000°, 0 of 600 differ
+F3(a): bank 0°, θ 90°, h/b 1.5: ψ 90.000°, 0 of 600 differ
+F3(a): bank 30°, θ 80°, h/b 0.5: ψ 58.525°, 0 of 600 differ
+F3(a): bank 30°, θ 90°, h/b 0.5: ψ 60.000°, 0 of 600 differ
+F3(a): bank 180°, θ -90°, h/b 0.5: ψ 90.000°, 0 of 600 differ
+F3(a): bank 180°, θ -90°, h/b 1: ψ 90.000°, 0 of 600 differ
+F3(a): bank 180°, θ -90°, h/b 1.5: ψ 90.000°, 0 of 600 differ
+F3(a): bank 180°, θ -60°, h/b 0.5: ψ 60.000°, 0 of 600 differ
+F3(a): 8400 evaluations compared with free air's
+ok
+test strips::fade::fade_f4_fails_with_psi_0_at_10_degrees ... F4: the diagnostic's ground slice: 15300 evaluations, 4320 differ
+F4: slice gate 4's ground cases at (12, 6, 6): 24 evaluations, 0 differ
+F4: slice gate 4's ground cases at (16, 8, 8): 24 evaluations, 0 differ
+F4: slice gate 4's ground cases at (32, 16, 16): 24 evaluations, 0 differ
+F4: item 6's ground checks: 40 evaluations, 0 differ
+F4: landing draws: 2,000, 1009 drawn again, the largest ψ 19.773°
+F4: the landing draws: 8000 evaluations, 1952 differ
+ok
+test strips::fade::fade_f4_the_slice_s_landing_attitudes_are_bit_identical ... F4: the diagnostic's ground slice: 15300 evaluations, 0 differ
+F4: slice gate 4's ground cases at (12, 6, 6): 24 evaluations, 0 differ
+F4: slice gate 4's ground cases at (16, 8, 8): 24 evaluations, 0 differ
+F4: slice gate 4's ground cases at (32, 16, 16): 24 evaluations, 0 differ
+F4: item 6's ground checks: 40 evaluations, 0 differ
+F4: landing draws: 2,000, 1009 drawn again, the largest ψ 19.773°
+F4: the landing draws: 8000 evaluations, 0 differ
+ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 246 filtered out; finished in 96.83s
+
+
+# end: 2026-12-14T01:10:36Z, 97 s, exit 0
