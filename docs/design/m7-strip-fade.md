@@ -14,7 +14,9 @@ in step 2 of the order.
     and so do their mutations, except F3(a)'s.
   - F3(a)'s mutation test failed by panicking. With the fade off, B as proposed fails closed
     in the second cell, and `evaluate` panics before the test can assert. The mutation is
-    detected, but the harness needs the lead's ruling (B's note, section 7).
+    detected, but the harness needed the lead's ruling (B's note, section 7).
+  - Under the ruling, the test counts failing closed as detection. It ran once more and
+    passed (14 December, 14:14 UTC). `f3a` is unchanged.
 - Every number below comes from exploration: test-only runs in the same throwaway worktree as
   B's, never committed, and listed at the end ("The exploration, disclosed"). No gate ran.
 

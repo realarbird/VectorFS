@@ -20,8 +20,9 @@ no code for it yet.
 - **B's gates ran once** (14 December, 13:21 to 13:36 UTC). Section 7 has the results:
   B4(d) fails, and so does F3(a)'s mutation test. Every other gate passes.
 - **The lead ruled** (14 December, 14:07 UTC): B4(d) is restated, and F3(a)'s mutation test
-  counts failing closed as detection. Both run once more. The rulings go to Antigravity with
-  the run (section 7).
+  counts failing closed as detection. The rulings go to Antigravity with the run (section 7).
+- **The rerun passed** (14 December, 14:14 UTC): B4 with (d) restated, and F3(a)'s mutation
+  test. A jump at the fin floor's start, put in by hand, fails the restated (d).
 - Every number in sections 1 to 6 comes from exploration: test-only runs in a throwaway
   worktree, never committed, and listed at the end ("The exploration, disclosed"). No gate
   had run, and no gate's input changed. Section 7's are the run's, except where it says they
@@ -949,9 +950,48 @@ result is set aside.
     cells were finished, and the output shows their lines.
 - **B4(d)'s mutation** runs by hand in a scratch copy, as B6's did. It isn't committed.
 
-**Next.** The test-only commit, the rerun of B4 and F3(a)'s mutation with each output committed
-before it's read, B4(d)'s mutation by hand, then the full verify and the lead's relay to
-Antigravity. Nothing lands before Antigravity approves.
+### The rerun (14 December, 14:14 UTC): passed
+
+- **The test changes:** `1327850`, test-only. The rerun was a single release run on it, of B4
+  whole and F3(a)'s mutation test, and nothing else.
+- **The outputs:** `docs/design/m7-strip-runs/23-b4-restated-release.txt` and
+  `24-f3a-mutation-release.txt`, committed at `3a88e92` before they were read.
+
+**B4 passes.** (a) to (c) are as in the first run: the least margin is 0.195, the coverage is
+765, 225 and 585, and 1,836 signs compared, none exempt. The restated (d):
+
+| α | The floor's own change, the largest (bound 10⁻⁹) | Reported: with the fin's own floor | Reported: without it |
+|---|---|---|---|
+| 0° | 2.382 × 10⁻¹¹ (CY) | 3.445 × 10⁻¹⁰ (Cm) | 3.531 × 10⁻¹⁰ (Cm) |
+| 5° | 2.418 × 10⁻¹¹ (CY) | 7.325 × 10⁻¹⁰ (Cm) | 7.421 × 10⁻¹⁰ (Cm) |
+| 10° | 2.412 × 10⁻¹¹ (CY) | 1.001 × 10⁻⁹ (Cm) | 1.012 × 10⁻⁹ (Cm) |
+| 15.06° | 3.027 × 10⁻¹¹ (CY) | 1.507 × 10⁻⁹ (Cm) | 1.522 × 10⁻⁹ (Cm) |
+
+The run's numbers match the exploration's to the digit.
+
+**B4(d)'s mutation, by hand.** It ran in a scratch copy at `1327850`, not committed. The fin's
+own images dropped an extra 10⁻³ m whenever its floor acted. The restated (d) fails at all four
+α, so it catches a jump at the floor's start:
+
+| α | The floor's own change, the largest | Times the bound |
+|---|---|---|
+| 0° | 2.164 × 10⁻⁶ (CY) | about 2,200 |
+| 5° | 2.196 × 10⁻⁶ (CY) | about 2,200 |
+| 10° | 2.191 × 10⁻⁶ (CY) | about 2,200 |
+| 15.06° | 2.749 × 10⁻⁶ (CY) | about 2,700 |
+
+Under the mutation, (a) to (c) still pass. That's expected, since it changes nothing where the
+floor doesn't act. The fin's least margin moves to 0.1951.
+
+**F3(a)'s mutation test passes.**
+- In its first cell (bank 0°, θ 50°, h/b 0.5), all 600 comparisons differ.
+- In its second (bank 0°, θ 60°, h/b 0.5), the evaluation failed closed at the cell's first
+  call, under B: "the fin's solve fails: Check".
+- The test counts that as detection. One cell finished before it, and all 14 cells are
+  evaluated, as in the gate.
+
+**Next.** The full verify, then the lead's relay to Antigravity. The residual that drops a NaN
+is a follow-up for after B lands (ruling 3). Nothing lands before Antigravity approves.
 
 ## The exploration, disclosed
 
