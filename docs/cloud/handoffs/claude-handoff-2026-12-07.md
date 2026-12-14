@@ -8,7 +8,18 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 15:50 UTC).** Antigravity is still away. Since 14:35:
+- **Latest (14 December, 16:45 UTC).** Antigravity is still away. Since 15:50:
+  - **The M8 exit gate's offline item fails today** (m8-package.md, "The offline first run,
+    measured", `3a9d7cd0`). The setup was the packaged Linux tree, an empty cache and
+    `unshare -n`. The first flight never starts, because no elevation ships. A 24.1 MiB KJAC
+    seed (elevation along both approaches, land cover, buildings) made it fly as a warm second
+    launch does, imagery aside. Three options are in the note, recommended: ship the seed. That's
+    the user's choice. Smaller findings:
+    - no notice offline;
+    - `--capture-airport` exits 0 without terrain;
+    - the Linux binary is 187 MB, 157 MB of it debug info.
+  - **Claude2** is surveying render-thread stalls in the KJAC capture flight (optional task).
+- **Earlier (14 December, 15:50 UTC).** Antigravity is still away. Since 14:35:
   - **The kit's placement was a render-thread stall** (docs/design/m8-kit-placement.md). It
     took about 0.65 s a call, and in flight it ran every 2 to 3 s, while the ground under the
     buildings never changed. Fixed with a cheaper read (`TerrainSampler::height_and_quality`)
