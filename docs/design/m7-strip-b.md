@@ -1022,6 +1022,22 @@ the solve first. On the wing at the profile's counts (16, 8 and 8):
    - B3 in release, to show the fix moves nothing where frozen B settles;
    - then the full verify.
 
+**The run: the test fails before the fix and passes after, and B3 holds.**
+- **The commits:**
+  - the test, `adabe28`;
+  - the test's run before the fix, output 25, committed unread at `432e7f5`;
+  - the fix, `c067fe6`;
+  - the test's run after the fix and B3's, outputs 26 and 27, committed unread at `a70b462`.
+- **Before the fix** (output 25): the test fails at its first NaN case, "every Γ NaN: the
+  residual is 0".
+- **After the fix** (output 26): it passes, including the check that a finite residual is the
+  old running max's to the bit.
+- **B3 on the fix** (output 27): frozen B and B as proposed agree to the bit wherever frozen B
+  settles, with 0 that differ.
+  - The counts are those of the first run (output 19): 22,646 compared with 2,050 unsettled,
+    353,248 with 728, and 191,272 with 808.
+  - So no solve's convergence moved: the fix changes the residual only where it's NaN.
+
 ## The exploration, disclosed
 
 - **Where it ran:** a throwaway worktree, detached at `4a7e572`. Nothing from it is committed. Its
