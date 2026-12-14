@@ -8,8 +8,10 @@ no code for it yet.
 - The lead approved the revision (13 December, 20:53 UTC) and answered questions 6 to 8. The
   answers are folded in, marked "(the lead's answer 6)" and so on, and "The lead's review of
   the revision" records them.
-- B's gates don't freeze yet. Under answer 6 the ground's images are fixed first, in their own
-  short note with its own gates; B1's ground draws and the freeze of B's gates wait on it.
+- Under answer 6 the ground's images were fixed first, in their own short note with its own
+  gates (m7-strip-fade.md, approved with its step 2 run, 14 December).
+- **B's gates are frozen (14 December):** section 5, with the fade's F2 and F3(b) among them.
+  The freeze's changes are listed at the end of that section. No gate of B's has run.
 - Every number below comes from exploration: test-only runs in a throwaway worktree, never
   committed, and listed at the end ("The exploration, disclosed"). No gate ran, and no gate's
   input changed.
@@ -435,76 +437,185 @@ data are sourced and pass F1 to F3 below.
 
 ## 5. The gates, frozen before any code
 
-All of them run on B as proposed (proposals 1 to 3), at the profile's counts (16, 8 and 8), in
-release, once.
-- **B1, convergence.**
-  - **The diagnostic's plan:** the grid (8,232 points × 3 starts), the α and Ω̂ sweeps, and the
-    ground slice (1,275 points × 3 starts, at its five heights).
-  - **Passes when:** no evaluation fails; there are no second solutions (agreement within
-    10⁻⁶, as now); and every sweep is memoryless.
-  - **Held-out points,** because N_PGS was chosen on that plan. All from SplitMix64, as
-    `tick_identity.rs` implements it, with seed 0x5EED_B001, in the order below, from the
-    linear start. In every draw the elevator, aileron, rudder and trim are uniform in [−1, 1],
-    and the flaps in [0, 1].
-    - **Near the grid, 20,000 draws:** α in [−30°, 90°], β in [−20°, 20°] and Ω̂ in
-      [−0.4, 0.4], uniform. The even-numbered draws in free air, and the odd ones at h/b in
-      [0.1, 0.3] over the slice's plane.
-    - **The whole envelope, 40,000 draws (revision (a)):** the six numbers (V, ω b/2) uniform on
-      the unit sphere in six dimensions, scaled to 40 m/s. By homogeneity that's every
-      direction of flow and every ratio of rotation to speed.
-      - The even-numbered draws in free air.
-      - The odd ones over a plane at h/b uniform in [0.1, 2], its normal uniform over the
-        sphere. Until every bound segment is clear of the plane, the plane is drawn again, so
-        all 20,000 count. No region is left out: under answer 6 these draws run over the
-        faded images, and the gates freeze after the fade's note.
-    - **The edges:** the flow along each body axis, both ways, without rotation; rotation about
-      each body axis without flow; and both zero. Each at flaps 0 and 30°, with the other
-      controls neutral, and again with the elevator and rudder at +1.
-    - **Passes when** no evaluation fails.
-  - **Reported, not gated (revision (b)):**
-    - the least dominance margin over all of B1's solves, min over rows of
-      (Mᵢᵢ − Σⱼ≠ᵢ |Mᵢⱼ|) / Mᵢᵢ, with the system and the point where it occurs. That shows how
-      near rounding could come to flipping the check;
-    - the most fallback runs and the most updates any solve used, against the limits of 4 and
-      24, with their points;
-    - how many solves have a positive off-diagonal entry, by system.
-- **B2, the check.** It passes in every solve of B1: every diagonal entry positive and every row
-  strictly dominant.
-- **B3, unchanged where frozen B settled.**
-  - B as frozen stays as a test-only variant, as the reference.
-  - Over B1's grid and sweeps in free air, wherever frozen B settled without a cycle, every
-    coefficient and every strip's record matches, to the bit.
-- **B4, the fin's floor.** Over the slice:
-  - **(a)** the fin's M passes the check at every point;
-  - **(b)** at every point where d_fin ≥ d_min, the coefficients equal the current floor's, to
-    the bit;
-  - **(c)** at h/b 0.19, 0.25 and 0.3, at β ±10° and ±20°, Cn has free air's sign at the same α,
-    β and rudder;
-  - **(d)** across the fin floor's start, the coefficients change by at most 10⁻⁹ over
-    ±10⁻⁹ b in h. That's gate E item 6's measure, at α 0, 5°, 10° and 15.06°, β 10° and
-    rudder 0.
-- **B5, step 2's gates again,** on the profile, as frozen: slice gates 3 and 4, and gate E's
-  items 1 to 7.
-- **B6, failing closed.** Unit tests, each mutation-checked: each of proposal 3's four
-  conditions, forced, returns the error and no force:
-  - K_B 1 at a point that needs more updates;
-  - the fallback at 0 runs, at a traced cycle;
-  - a hand-built system with a row that isn't strictly dominant;
-  - a NaN in an onset.
+**Frozen (14 December),** after the fade's note (m7-strip-fade.md), which the lead approved
+with its step 2 run. B's tests and code follow this text. What the freeze changed from the
+approved revision is marked "(freeze)" and listed with its reasons at the end of the section.
 
-  **And one more (revision (c)):** a hand-built system that fails the check, on which frozen B
+**What the gates run on.**
+- **B as proposed:** proposals 1 to 3. That's the linear start, K_B 24, and the fallback
+  (projected Gauss–Seidel, 50 sweeps, at most 4 runs in a solve). It adds the check, the
+  fin's own floor and failing closed. It becomes `Settings::bounded()`, with the fade's band
+  as that carries it now (freeze).
+- **Frozen B,** the reference: B as step 2 froze it. That's 16 updates, no fallback, no check
+  and the floor as it stands, with a solve that doesn't settle reported, not failed. It stays,
+  test-only, as a named variant of the settings (freeze).
+- Each gate runs at the profile's counts (16, 8 and 8), in release, once, unless it says
+  otherwise.
+- **An evaluation fails** when the evaluator returns proposal 3's error. **It settles** when it
+  doesn't: then every solve has settled, with ρ ≤ 10⁻⁶ and everything finite.
+- **Clear of the plane** means every end of every bound segment strictly above it, as the
+  fade's gates have it.
+- **A normal** is Box and Muller's, from two uniforms, with fdlibm's `log` and `cos`, as the
+  fade's gates draw it (freeze).
+
+**B1, convergence.**
+- **The diagnostic's plan,** `Plan::full()`: the grid (8,232 points × 3 starts), the α and Ω̂
+  sweeps, and the ground slice (1,275 points × 3 starts, at its five heights). It leaves out the
+  slice's root-image variant, which was the diagnostic's exploration (freeze).
+- **Passes when:**
+  - no evaluation fails;
+  - there are no second solutions: the three starts agree in CL, Cl and Cn within 10⁻⁶, as
+    measure 2 has it;
+  - every sweep is memoryless: upward and downward give bitwise-identical values (measure 4).
+- **Held-out points,** because N_PGS was chosen on that plan.
+  - One SplitMix64 stream, as `tick_identity.rs` implements it, seeded 0x5EED_B001, runs
+    through the two sets below in order.
+  - Every draw ends with the controls, in this order: the elevator, aileron, rudder and trim,
+    uniform in [−1, 1], then the flaps, uniform in [0, 1].
+  - Each evaluation starts from the linear start.
+  - **Near the grid, 20,000 draws.**
+    - Each draws α in [−30°, 90°], β in [−20°, 20°] and Ω̂ in [−0.4, 0.4], uniform and in that
+      order, then the controls. An odd-numbered draw then draws h/b, uniform in [0.1, 0.3].
+    - The flow is the diagnostic's: 40 m/s at the datum along (cos α cos β, sin β,
+      sin α cos β), rotating about that velocity at Ω̂.
+    - The even-numbered draws are in free air.
+    - The odd ones are over the slice's plane: its normal is (sin α, 0, −cos α), with the
+      legacy wing point h above it.
+    - No draw is drawn again. The slice's own points include planes through the tail, where
+      the floor acts, and so do these (freeze).
+  - **The whole envelope, 40,000 draws (revision (a)).**
+    - Each draws its flow: six normals, normalized and scaled to 40 m/s. The first three give V
+      and the last three ω b/2. The controls come after them.
+    - The even-numbered draws are in free air.
+    - An odd one then draws its plane: h/b uniform in [0.1, 2], then a normal from three
+      normals, normalized, with the legacy wing point h above the plane.
+    - Until the aircraft is clear of the plane, the plane is drawn again, both h/b and the
+      normal, so all 20,000 count.
+    - They run over the faded images, so no region is left out.
+  - **The edges,** in free air, with no draws (freeze):
+    - the flow at 40 m/s along each body axis, both ways, without rotation;
+    - rotation about each body axis, both ways, at ω b/2 = 40 m/s, without flow;
+    - and both zero.
+    - That's 13 states, each at flaps 0 and 30° with the other controls neutral, and again
+      with the elevator and rudder at +1: 52 evaluations.
+  - **Passes when** no evaluation fails.
+- **Reported, not gated (revision (b)):**
+  - the least dominance margin over all of B1's solves, min over rows of
+    (Mᵢᵢ − Σⱼ≠ᵢ |Mᵢⱼ|) / Mᵢᵢ, with the system and the point where it occurs. That shows how
+    near rounding could come to flipping the check;
+  - the most fallback runs and the most updates any solve used, against the limits of 4 and
+    24, with their points;
+  - how many solves have a positive off-diagonal entry, by system.
+
+**B2, the check.** It passes in every solve of B1: every diagonal entry positive and every row
+strictly dominant. A check that fails also fails B1. B2 counts it by system, so it shows on
+its own.
+
+**B3, unchanged where frozen B settled.**
+- **Where:** over B1's grid, from each of the three starts, and its sweeps, both ways, all in
+  free air.
+- **Passes when,** at every evaluation where frozen B settles in all three systems, B as
+  proposed returns every coefficient and every strip's record, to the bit, as frozen B does.
+  An evaluation of B as proposed that fails there fails B3.
+
+**B4, the fin's floor,** over the slice's 1,275 points, from each of the three starts.
+- **(a)** The fin's M passes the check at every point.
+- **(b)** Wherever neither floor acts on the fin's own images, the coefficients equal those
+  with the fin's floor as it stands, to the bit. "Neither acts" means d ≥ d_min and
+  d_fin ≥ d_min. How many points that covers is reported.
+  - The freeze changed this condition. The approved text had d_fin ≥ d_min alone. But where the
+    wing or the tail is within d_min of the plane, the floor as it stands lowers the fin's own
+    images as well, and proposal 2 doesn't, so the gate would fail there by construction.
+- **(c)** At h/b 0.19, 0.25 and 0.3, at β ±10° and ±20°, every α and rudder of the slice, and
+  from each start, Cn has the sign of free air's. Free air's is the slice's free-air point with
+  the same α, β, rudder and start.
+- **(d)** Across the fin floor's start, the coefficients change by at most 10⁻⁹ over ±10⁻⁹ b
+  in h. That's gate E item 6's measure.
+  - It's checked at α 0, 5°, 10° and the tail strike (15.06°), at β 10° and rudder 0, from the
+    linear start.
+  - h is the legacy wing point's height over the slice's plane. Its value at the floor's start
+    is the h at which d_fin = d_min. It's computed from the geometry, since every height above
+    the plane moves with h (freeze: how the start is found).
+
+**B5, step 2's gates again,** as committed, with B as proposed in B's place: slice gates 3
+and 4 and gate E's items 1 to 7 on the profile, and gate 2 on its own wings.
+- Gate 2 is added at the freeze. Its test pins B's settings as
+  `Formulation::Bounded { updates: 16 }`, so the pin moves to B as proposed, and frozen B's
+  settings are pinned beside it.
+- D's runs in these gates don't change.
+
+**B6, failing closed.** Unit tests: each of proposal 3's four conditions, forced, returns the
+error and no force.
+- K_B 1, at a point that needs more updates;
+- the fallback at 0 runs, at a traced cycle;
+- a hand-built system with a row that isn't strictly dominant;
+- a NaN in an onset;
+- **and one more (revision (c)):** a hand-built system that fails the check, on which frozen B
   settles from the linear start (the test shows that it does). The solve fails anyway, with the
   check's reason. So the check isn't skipped on a solve that would have converged.
-- **B7, the cost.** The cost harness, in free air and in ground effect, against frozen B on the
-  same machine in the same run:
-  - the median within 5% of frozen B's;
-  - the p99 at most 1.5 times frozen B's.
+- **Mutation-checked by hand (freeze):** each test runs once, in a scratch copy, with the code
+  that detects its condition removed, and must fail. The results are recorded with the run, as
+  step 4's gate 2 was.
+
+**B7, the cost.** The cost harness, in free air and in ground effect, against frozen B on the
+same machine in the same run:
+- the median at most 1.05 times frozen B's;
+- the p99 at most 1.5 times frozen B's.
+
+**The fade's gates, under B as admitted** (m7-strip-fade.md, section 3, and its order's step
+3). Each has its own SplitMix64 stream from 0x5EED_FADE, as the fade's gates do.
+- **F2, the forces are continuous at the fade's edges.**
+  - **The draws:** 400, each a flow (as B1's envelope draws it) and then a bank uniform in
+    [−30°, 30°]. h/b is 0.5 for the even-numbered draws and 1 for the odd.
+  - **The planes:** at ψ₀ and ψ₁, each point is evaluated at the edge ± 10⁻⁷ rad. The plane is
+    the scan's, (sin θ cos φ, −sin φ, −cos θ cos φ) with sin θ = sin ψ / cos φ, and the legacy
+    wing point at h/b.
+  - A draw is drawn again, whole, unless the aircraft is clear of all four of its planes. So
+    all 400 count (freeze).
+  - **Passes when** every evaluation settles, and the largest change in any of the six
+    coefficients across an edge is at most 10⁻⁶.
+  - **Mutation,** which must fail F2: v as a step at ψ₀.
+- **F3(b), the scan.** Every evaluation settles, in each of the fade's 15 cells and over the
+  whole scan grid, with 300 flows in each cell clear of the plane.
+  - The grid: banks 0°, 30°, 60°, 90°, 135° and 180°; h/b 0.1, 0.2, 0.3, 0.5, 1, 1.5 and 1.9;
+    the 21 pitches of the fade's note.
+  - The stream runs through the 15 cells in the note's order, so the first 14 get F3(a)'s
+    flows. Then it runs through the grid, bank by bank, height by height and pitch by pitch. A
+    cell that isn't clear draws nothing (freeze: the order).
+- **F1, F3(a) and F4 again,** with all their inputs and mutations. `Settings::bounded()`,
+  which F3(a) uses and F4 takes through `formulations()`, is then B as proposed. That includes
+  F4's landing draws "once more under B as admitted".
+
+**What the freeze changed, and why.** None of it uses a result: no gate of B's has run.
+1. **B as proposed becomes `Settings::bounded()`,** with frozen B a named reference. So step
+   2's gates run on B as proposed as written (B5), and gate 2's pin moves with it.
+2. **B1's plan** leaves out the slice's root-image variant, which isn't B as proposed.
+3. **B1's draws:** the order inside each draw, how the normals are drawn, and the edges'
+   magnitudes, written down so the tests can't read them two ways. Near-grid draws aren't
+   drawn again: the slice's own points don't avoid the plane.
+4. **B4(b)'s condition** is now that neither floor acts, which (b)'s claim needs.
+5. **B4(c) and (d)** name their starts, and (d) says how the floor's start is found.
+6. **B6's mutations** are checked by hand, as step 4's gate 2's were.
+7. **F2** draws again unless the aircraft is clear of all four planes, and **F3(b)** has its
+   stream's order. That's the fade's "A draw counts only with every bound segment clear of the
+   plane", applied.
+8. **F1, F3(a) and F4 run again** under B as proposed.
+
+**Two risks, kept as approved, for the lead.**
+- **B7's 1.05 in free air.** The check reads M once per solve, n² entries over the three
+  systems: 32², 16² and 8², about 1,300 in all. Against frozen B's free-air median of 18.2 µs,
+  that may cost 2% to 4%, which leaves little room for timing noise. In ground effect, at
+  103.6 µs, it's about 1%.
+- **B4(c) with the rudder at ±1 and β ±20°.** There the rudder's and the sideslip's yawing
+  moments can nearly cancel, so free air's Cn may be small. A ground change smaller than the
+  ones in section 2 could then flip its sign.
 
 **The order** (the lead, 13 December, 20:00 UTC; the user's direction is to keep working while
 Antigravity is away):
 1. This revision.
 2. The lead approves the revision and answers question 6 (done, 20:53 UTC: (i)). Then the image
-   fade's note, its gates frozen before its code, and the fade. Then B's gates freeze.
+   fade's note, its gates frozen before its code, and the fade (done, 14 December: the note
+   and its step 2 run approved). Then B's gates freeze: this section.
 3. The gates are committed as tests, then the code, then one run, each output committed before
    it's read.
 4. None of it lands until Antigravity approves the note, the gates and the code. The lead relays
