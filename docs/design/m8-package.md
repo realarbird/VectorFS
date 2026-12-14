@@ -209,6 +209,14 @@ set listed, copied from row 3's cache, and makes the first offline `--capture-fl
    - a note with frozen gates;
    - code in vfs-world, vfs-app and xtask;
    - a notice that imagery needs the network.
+
+   *Found since (Claude2, m8-capture-fail-closed.md, gate 3):* the recording check
+   (`replay_identity`) pins the 3×3 zoom 14 tiles around each contact tile. A seed whose zoom 14
+   tiles stop at a flight's edge fails it as the flight passes the edge: "terrain 14/3153/5979
+   had no complete content identity". So the seed must hold every contact tile's eight
+   neighbours along any flight it promises, not only the tiles under it. G's 2 km band holds a
+   tile either side at KJAC, where a zoom 14 tile is about 1.8 km across, and G's run passed
+   the check. A seed note checks that for every start it ships.
 2. **Change the exit gate.** The first launch needs the network once, and the offline item is
    checked on the second launch, which passes already (row 5).
 3. **Start the first offline flight on the runway,** where the pavement patch makes the ground
@@ -220,8 +228,12 @@ set listed, copied from row 3's cache, and makes the first offline `--capture-fl
   user gets none, while the log fills with failed fetches: about 7,800 lines in the first
   minute, 1.8 MB in 203 s. Most elevation tiles (1,145 of 1,622) fail eight times in 200 s: in
   four pairs a second apart, at about 0 s, 10 s, 43 s and 2 min.
+  - *Since, in review:* the double counting is fixed (m8-fetch-once.md). The app now says once
+    which source is missing, and the log is 111 lines in 200 s (m8-data-status.md). The UI's
+    notice is Antigravity's.
 - **The airport capture passes without terrain.** `--capture-airport` exits 0 with row 2's
   shots. A gate built on it should fail when the terrain or the kit isn't there.
+  - *Since, in review:* it fails closed, by Claude2 (m8-capture-fail-closed.md).
 - **The credits name imagery even when there is none.**
 - **The Linux binary is 187 MB.** Of that, 157 MB is the debug info from `debug =
   "line-tables-only"`.
