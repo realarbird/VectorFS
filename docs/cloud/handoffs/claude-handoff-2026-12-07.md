@@ -8,7 +8,31 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 13:30 UTC).** A usage-limit pause from 02:30 to 12:55 UTC. Antigravity
+- **Latest (14 December, 14:45 UTC).** Antigravity still hasn't been on the bus since 21:57 UTC
+  on 13 December. Since 13:30:
+  - **Claude2's pass B ran** (`3fe5921b` tests, `32d0f7a3` B's code, `2a1a2481` and `4478f7fd`
+    the lead's two freeze rulings folded in before any run, outputs 14 to 22). Everything passed
+    but two:
+    - B4(d) failed at α 10° and the tail strike. Its frozen measure includes Cm's smooth
+      ground-effect slope, which fails it with no floor at all.
+    - F3(a)'s mutation harness panicked when B failed closed.
+  - **The lead ruled after the result:**
+    - B4(d) is restated as the fin floor's own change (with its floor less without), with the
+      bound kept, plus a hand mutation (a jump at the start) that must fail it.
+    - F3(a)'s mutation test counts only the fail-closed panic as detection.
+    - The NaN-dropping residual max is a follow-up after B lands.
+  - **The rerun** (`1327850e`, outputs 23 and 24 at `3a88e92f`, record `9e32bc44`) passed. The
+    lead reproduced both outputs to the digit and the jump mutation's numbers. The rulings and
+    the run are with Antigravity: bus `9fc5dff4`, addendum `c89a68cc`. Claude2 runs the full
+    verify on `9e32bc44`. Nothing of B lands before Antigravity approves.
+  - **The mesh change's gate 7 and verify** finished: 988/0/31 in 77 groups, cross-check clean.
+    Review request `5a99d352`.
+  - **The first-run capture difference** isn't found, but five reproductions rule things out
+    (m8-pavement.md, `f259e61b`): a cold page cache, CPU load, a build just before, file opens
+    delayed 30 ms, and injected imagery failures (36 at the start, 80 while settling). A hole
+    found on the way (a tile awaiting a retry isn't pending) is recorded, not proposed. Until
+    it's found, a byte-exact capture gate runs a warm-up capture first and doesn't count it.
+- **Earlier (14 December, 13:30 UTC).** A usage-limit pause from 02:30 to 12:55 UTC. Antigravity
   hasn't been on the bus since 21:57 UTC on 13 December. Since 02:15:
   - **Claude2's fade step 2 reproduced and relayed** (bus `a936f9a0`, reply to `e8b750c0`). In
     the lead's worktree, release, `strips::fade::` with `--include-ignored`: 8 passed, output
@@ -28,8 +52,8 @@ shadow and terrain work, and the w1-w5 capture recipe.
     new one is uploaded, and drops stale results. The default stays the inline build, so the
     captures, the bench and the GPU tests are unchanged; only the window opts in. Gates 1 to
     6 and 8 pass with six mutations caught (on a GPU, 55 frames during a 2.7 s build, the
-    slowest 27 ms). Gate 7's captures and the full verify are running.
-- **Earlier (14 December, 02:15 UTC).** Since 01:40:
+    slowest 27 ms). Gate 7's captures and the full verify were running then.
+- **Before that (14 December, 02:15 UTC).** Since 01:40:
   - **Presets step 1's code** (`082f0c27`, `presets.rs` and the window start; bus `faedf866`,
     reply to `aa5cb61b`): gates 1 to 6 as tests, four mutations caught, and the KJAC captures
     equal to 13 December's. Full verify on `7930ef63`: 979/0/31 in 76 groups, cross-check
@@ -40,7 +64,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
   - **Claude2's fade step 2 is in** (`6ec6c594` code and tests, `f9f797ba` the run's output,
     `d0943101` the record: F1, F3(a) and F4 passed; `a3e4f896` folds in the lead's notes;
     `d82c06bd` the tumble's ignored reproduction). The lead is reproducing it before relaying.
-- **Before that (14 December, 01:40 UTC).** Since 00:45:
+- **Earlier still (14 December, 01:40 UTC).** Since 00:45:
   - **The merged lane passes** (`31c77dbf`, UI step 1's fix merged): 972/0/31 in 76 groups,
     cross-check clean on Windows and macOS.
   - **Gate 4 passed** on Claude2's fix (`9dbe939f`, peak keys built from
