@@ -332,8 +332,8 @@ Gate 8 (KJAC unchanged) holds at every step.
     pixels. Its log matched its rerun's line for line, and the rerun matched exactly. The
     cause isn't isolated. So a capture shows identity when two runs agree, not from one run.
   - **It happened again (14 December, 13:15 UTC),** for the airport mesh change
-    (m8-airport-build.md, gate 7). That made nine KJAC runs from two binaries. Again only the
-    first run differed, and it was again the first capture of the session, after the machine
+    (m8-airport-build.md, gate 7): five more KJAC runs, from two other binaries. Again only
+    the first run differed, and it was again the first capture of the session, after the machine
     had been idle for hours. Four of its six shots differed: the threshold by day in 0.71% of
     its pixels by up to 19 levels, the apron and taxiway A by day in 0.66% and 0.48% by up to
     3, and the threshold at night in 2 pixels by 1 level. That's the same signature as the
