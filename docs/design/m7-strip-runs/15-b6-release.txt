@@ -1,0 +1,19 @@
+# command: cargo test --release -p vfs-sim --lib -- strips::gate_b::gate_b6_ --nocapture --test-threads=1
+# commit: 4478f7fdb0c67a72fa5f8ff022f976e84dbf06dd
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T13:22:09Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 5 tests
+test strips::gate_b::gate_b6_a_nan_in_an_onset_fails_as_not_finite ... ok
+test strips::gate_b::gate_b6_a_row_that_isn_t_strictly_dominant_fails_the_check ... ok
+test strips::gate_b::gate_b6_k_b_1_fails_at_a_point_that_needs_more_updates ... ok
+test strips::gate_b::gate_b6_the_check_fails_where_frozen_b_would_settle ... ok
+test strips::gate_b::gate_b6_the_fallback_at_0_runs_fails_at_the_traced_cycle ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 262 filtered out; finished in 0.00s
+
+
+# end: 2026-12-14T13:22:09Z, 0 s, exit 0

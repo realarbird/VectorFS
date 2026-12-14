@@ -1,0 +1,88 @@
+# command: cargo test --release -p vfs-sim --lib -- strips::gate2:: --nocapture --test-threads=1
+# commit: 4478f7fdb0c67a72fa5f8ff022f976e84dbf06dd
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T13:22:09Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 2 tests
+test strips::gate2::gate_2_the_lifting_line_against_theory_b ... == Gate 2, B ==
+elliptic, A 4:
+  12 per half: AR 3.98954, CL_α 4.238224/rad, k 0.960875; SolveReport { residual: 3.283577662809313e-16, residual_half: 3.283577662809313e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.15274141754192422, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 3.99319, CL_α 4.226367/rad, k 0.970349; SolveReport { residual: 3.6943867993215775e-16, residual_half: 3.6943867993215775e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.1179207867996636, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 3.99758, CL_α 4.207911/rad, k 0.984939; SolveReport { residual: 1.0397576458047464e-15, residual_half: 1.0397576458047464e-15, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.061693453969140825, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 3.99914, CL_α 4.198278/rad, k 0.992432; SolveReport { residual: 3.4070868643129882e-15, residual_half: 3.4070868643129882e-15, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.031582249832449234, positive_off_diagonal: false, fallbacks: 0 }
+  elliptic A 4 CL_α: 12 +1.269%  16 +0.954%  32 +0.477%  64 +0.234%  extrapolated -0.009%
+  elliptic A 4 k: 12 -3.913%  16 -2.965%  32 -1.506%  64 -0.757%  extrapolated -0.008%
+elliptic, A 7.483:
+  12 per half: AR 7.46343, CL_α 4.994026/rad, k 0.961525; SolveReport { residual: 1.2157963559917717e-16, residual_half: 1.2157963559917717e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.23037032285518194, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 7.47026, CL_α 4.985411/rad, k 0.970808; SolveReport { residual: 3.1228688742878337e-16, residual_half: 3.1228688742878337e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.18165212871461645, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 7.47848, CL_α 4.971996/rad, k 0.985091; SolveReport { residual: 8.517215159699346e-16, residual_half: 8.517215159699346e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.09843027531560364, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 7.48140, CL_α 4.964982/rad, k 0.992436; SolveReport { residual: 2.641076304431228e-15, residual_half: 2.641076304431228e-15, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.051370726401859954, positive_off_diagonal: false, fallbacks: 0 }
+  elliptic A 7.483 CL_α: 12 +0.782%  16 +0.588%  32 +0.294%  64 +0.145%  extrapolated -0.005%
+  elliptic A 7.483 k: 12 -3.847%  16 -2.919%  32 -1.491%  64 -0.756%  extrapolated -0.022%
+elliptic, A 10:
+  12 per half: AR 9.97384, CL_α 5.265636/rad, k 0.961918; SolveReport { residual: 2.538836443358485e-16, residual_half: 2.538836443358485e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.2781645489550253, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 9.98297, CL_α 5.258537/rad, k 0.971099; SolveReport { residual: 2.245561617712026e-16, residual_half: 2.245561617712026e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.2222599491933142, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 9.99396, CL_α 5.247487/rad, k 0.985211; SolveReport { residual: 8.003029412219167e-16, residual_half: 8.003029412219167e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.12323696436623886, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 9.99786, CL_α 5.241711/rad, k 0.992469; SolveReport { residual: 1.8549684930415823e-15, residual_half: 1.8549684930415823e-15, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.06517487849608447, positive_off_diagonal: false, fallbacks: 0 }
+  elliptic A 10 CL_α: 12 +0.610%  16 +0.459%  32 +0.230%  64 +0.113%  extrapolated -0.004%
+  elliptic A 10 k: 12 -3.808%  16 -2.890%  32 -1.479%  64 -0.753%  extrapolated -0.027%
+rectangular, A 6: Glauert CL_α 4.530425/rad, k 1.048290 (160 terms 4.530425, 1.048290)
+  12 per half: AR 6.00000, CL_α 4.629884/rad, k 1.002488; SolveReport { residual: 2.90676573720041e-16, residual_half: 2.90676573720041e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.23339130434782587, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 6.00000, CL_α 4.607346/rad, k 1.014083; SolveReport { residual: 2.1800743029003076e-16, residual_half: 2.1800743029003076e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.18423625045017242, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 6.00000, CL_α 4.570833/rad, k 1.031489; SolveReport { residual: 8.356951494451178e-16, residual_half: 8.356951494451178e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.10000348857491718, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 6.00000, CL_α 4.551058/rad, k 1.040054; SolveReport { residual: 2.3375241136653296e-15, residual_half: 2.3375241136653296e-15, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.05223926148419314, positive_off_diagonal: false, fallbacks: 0 }
+  rectangular A 6 CL_α: 12 +2.195%  16 +1.698%  32 +0.892%  64 +0.455%  extrapolated +0.019%
+  rectangular A 6 k: 12 -4.369%  16 -3.263%  32 -1.603%  64 -0.786%  extrapolated +0.031%
+rectangular, A 7.483: Glauert CL_α 4.770136/rad, k 1.062705 (160 terms 4.770136, 1.062705)
+  12 per half: AR 7.48300, CL_α 4.868904/rad, k 1.014369; SolveReport { residual: 2.2657633345281943e-16, residual_half: 2.2657633345281943e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.26950224344677404, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 7.48300, CL_α 4.846935/rad, k 1.026735; SolveReport { residual: 3.172068668339472e-16, residual_half: 3.172068668339472e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.21487671952755721, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 7.48300, CL_α 4.810895/rad, k 1.045207; SolveReport { residual: 8.912002449144231e-16, residual_half: 8.912002449144231e-16, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.11867498846221057, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 7.48300, CL_α 4.791106/rad, k 1.054196; SolveReport { residual: 2.069397178869084e-15, residual_half: 2.069397178869084e-15, iterations: 1, factorizations: 1, active: 0, status: Settled, margin: 0.06261347208787614, positive_off_diagonal: false, fallbacks: 0 }
+  rectangular A 7.483 CL_α: 12 +2.071%  16 +1.610%  32 +0.854%  64 +0.440%  extrapolated +0.025%
+  rectangular A 7.483 k: 12 -4.548%  16 -3.385%  32 -1.647%  64 -0.801%  extrapolated +0.045%
+ok
+test strips::gate2::gate_2_the_lifting_line_against_theory_d ... == Gate 2, D at ω 0.2 ==
+elliptic, A 4:
+  12 per half: AR 3.98954, CL_α 4.238296/rad, k 0.960825; SolveReport { residual: 3.532381188400297e-14, residual_half: 4.1482980401009e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 3.99319, CL_α 4.226439/rad, k 0.970298; SolveReport { residual: 3.5407417689401084e-14, residual_half: 4.1527432783367783e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 3.99758, CL_α 4.207985/rad, k 0.984887; SolveReport { residual: 3.5678421299374865e-14, residual_half: 4.1591263232286383e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 3.99914, CL_α 4.198352/rad, k 0.992379; SolveReport { residual: 3.636383237742048e-14, residual_half: 4.1621850269656865e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  elliptic A 4 CL_α: 12 +1.270%  16 +0.956%  32 +0.478%  64 +0.235%  extrapolated -0.008%
+  elliptic A 4 k: 12 -3.918%  16 -2.970%  32 -1.511%  64 -0.762%  extrapolated -0.013%
+elliptic, A 7.483:
+  12 per half: AR 7.46343, CL_α 4.994058/rad, k 0.961495; SolveReport { residual: 2.5524924809826018e-14, residual_half: 2.9986714341761783e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 7.47026, CL_α 4.985444/rad, k 0.970777; SolveReport { residual: 2.5592513293626796e-14, residual_half: 3.001962097797383e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 7.47848, CL_α 4.972029/rad, k 0.985059; SolveReport { residual: 2.575881917746579e-14, residual_half: 3.006558405320581e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 7.48140, CL_α 4.965016/rad, k 0.992404; SolveReport { residual: 2.591309174902747e-14, residual_half: 3.0086891103401306e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  elliptic A 7.483 CL_α: 12 +0.782%  16 +0.589%  32 +0.295%  64 +0.145%  extrapolated -0.004%
+  elliptic A 7.483 k: 12 -3.851%  16 -2.922%  32 -1.494%  64 -0.760%  extrapolated -0.025%
+elliptic, A 10:
+  12 per half: AR 9.97384, CL_α 5.265658/rad, k 0.961895; SolveReport { residual: 2.1189337105316347e-14, residual_half: 2.4844715452104614e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 9.98297, CL_α 5.258559/rad, k 0.971075; SolveReport { residual: 2.1236637820242328e-14, residual_half: 2.4870508975295807e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 9.99396, CL_α 5.247509/rad, k 0.985186; SolveReport { residual: 2.1378767908575925e-14, residual_half: 2.490596494659804e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 9.99786, CL_α 5.241733/rad, k 0.992444; SolveReport { residual: 2.1694818378474164e-14, residual_half: 2.492207246354998e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  elliptic A 10 CL_α: 12 +0.611%  16 +0.460%  32 +0.230%  64 +0.113%  extrapolated -0.004%
+  elliptic A 10 k: 12 -3.811%  16 -2.893%  32 -1.481%  64 -0.756%  extrapolated -0.030%
+rectangular, A 6: Glauert CL_α 4.530425/rad, k 1.048290 (160 terms 4.530425, 1.048290)
+  12 per half: AR 6.00000, CL_α 4.629938/rad, k 1.002452; SolveReport { residual: 4.5830006456526463e-14, residual_half: 5.387244165917919e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 6.00000, CL_α 4.607401/rad, k 1.014047; SolveReport { residual: 4.7113827990456644e-14, residual_half: 5.536576167227994e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 6.00000, CL_α 4.570890/rad, k 1.031452; SolveReport { residual: 4.901533724354191e-14, residual_half: 5.757835117783181e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 6.00000, CL_α 4.551116/rad, k 1.040018; SolveReport { residual: 4.9802586297367026e-14, residual_half: 5.856131609941171e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  rectangular A 6 CL_α: 12 +2.197%  16 +1.699%  32 +0.893%  64 +0.457%  extrapolated +0.020%
+  rectangular A 6 k: 12 -4.373%  16 -3.267%  32 -1.606%  64 -0.789%  extrapolated +0.028%
+rectangular, A 7.483: Glauert CL_α 4.770136/rad, k 1.062705 (160 terms 4.770136, 1.062705)
+  12 per half: AR 7.48300, CL_α 4.868946/rad, k 1.014338; SolveReport { residual: 4.4401408812304177e-14, residual_half: 5.220396816062556e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  16 per half: AR 7.48300, CL_α 4.846979/rad, k 1.026704; SolveReport { residual: 4.6040310957612906e-14, residual_half: 5.408788466614905e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  32 per half: AR 7.48300, CL_α 4.810940/rad, k 1.045176; SolveReport { residual: 4.84722302700065e-14, residual_half: 5.697438785262127e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  64 per half: AR 7.48300, CL_α 4.791153/rad, k 1.054165; SolveReport { residual: 4.9476718681647336e-14, residual_half: 5.830597734195071e-10, iterations: 83, factorizations: 1, active: 0, status: Iterated, margin: NaN, positive_off_diagonal: false, fallbacks: 0 }
+  rectangular A 7.483 CL_α: 12 +2.071%  16 +1.611%  32 +0.855%  64 +0.441%  extrapolated +0.026%
+  rectangular A 7.483 k: 12 -4.551%  16 -3.388%  32 -1.649%  64 -0.804%  extrapolated +0.042%
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 265 filtered out; finished in 0.05s
+
+
+# end: 2026-12-14T13:22:09Z, 0 s, exit 0
