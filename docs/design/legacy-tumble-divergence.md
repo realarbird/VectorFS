@@ -1,6 +1,8 @@
 # Finding: the legacy model diverges in a tumble
 
-**Status: a finding, docs only.** Nothing here changes code, and nothing is proposed yet.
+**Status: a finding, accepted by the lead as written (14 December, 01:02 UTC).** It changes
+no model code, and nothing is proposed yet. Beyond the docs it adds one ignored test, the
+reproduction (below, "The reproduction").
 - B's envelope exploration found it (m7-strip-b.md, section 3, "The envelope"). That flew the
   legacy model through spins to learn which states the strip evaluator must handle.
 - The lead asked for it as its own finding (13 December, 20:53 UTC): the inputs, the time to
@@ -136,6 +138,26 @@ there's no crash report, because nothing panics.
     term, for section 3's table. That build reorders some additions, which is why its times
     differ after 36 s.
 - **Run** with `cargo test --release -p vfs-sim --test <name> -- --ignored --nocapture`.
-- **A reproduction in the tree,** if wanted: the engine run above, `#[ignore]`d, asserting that
-  `step()` returns `NonFinite("forces")` within 60 s, as a record of the divergence. It isn't
-  committed.
+- **The reproduction is now in the tree** (next section). The exploration's runs still aren't.
+
+## The reproduction
+
+`crates/vfs-sim/tests/legacy_tumble.rs`, `the_legacy_model_diverges_in_a_tumble_within_60_s`,
+test-only and `#[ignore]`d.
+- It flies section 1's inputs through `SimulationEngine::step()` for at most 60 s at 120 Hz.
+- It passes when `step()` returns `SimError::NonFinite("forces")` within that time, with no
+  crash or pause before it. It fails if the flight crashes or pauses first, or if 60 s pass
+  without the error.
+- It prints the time and the tick. On the unmodified build that's 37.567 s, tick 4,509
+  (section 2). That's sensitive to rounding, so the test doesn't pin it.
+- It fixes nothing, and it passes while the divergence is there. It gives the user's decision
+  a test to run: a change that stops the divergence makes it fail.
+- **Run** with `cargo test --release -p vfs-sim --test legacy_tumble -- --ignored --nocapture`.
+
+## The lead's review (14 December, 01:02 UTC)
+
+- Accepted as written. The reproduction is committed, ignored and test-only, with this
+  pointer.
+- The lead takes the app side: a short vfs-app proposal to pause with the reason on a
+  non-finite step, instead of closing. That changes no physics bits.
+- The fin's force law stays frozen, and the user decides it.
