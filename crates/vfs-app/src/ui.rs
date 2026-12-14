@@ -486,20 +486,28 @@ impl UiController {
     }
 
     /// Applies an [`AxisMapping`] onto `ControlsCalibration` (e.g. on open, `UpdateAxis`, or
-    /// `ResetDefaults`) so all five axis rows reflect the single shared checked curve.
+    /// `ResetDefaults`) so shaped axis rows reflect the shared checked curve while unshaped rows
+    /// (`ToeBrakes`, and `Throttle` when `absolute_throttle` is true) stay linear.
     pub(crate) fn load_mapping_into_controls(&self, mapping: &AxisMapping) {
         let checked = mapping.checked();
         self.handle.with_controls_mut(|ctrl| {
-            for cal in &mut ctrl.axes {
-                cal.deadzone = checked.deadzone as f32;
-                cal.exponent = checked.curve as f32;
+            ctrl.absolute_throttle = checked.absolute_throttle;
+            for (idx, axis) in FlightAxis::ALL.iter().copied().enumerate() {
+                if ctrl.is_axis_shaped(axis) {
+                    ctrl.axes[idx].deadzone = checked.deadzone as f32;
+                    ctrl.axes[idx].exponent = checked.curve as f32;
+                } else {
+                    ctrl.axes[idx].deadzone = 0.0;
+                    ctrl.axes[idx].exponent = 1.0;
+                }
             }
         });
     }
 
-    /// Syncs the selected axis's calibration curve back into `mapping` through
-    /// `AxisMapping::checked()`, then reloads all five axis rows so the screen reflects the
-    /// live shared mapping truthfully.
+    /// Syncs a shaped axis's calibration curve back into `mapping` through
+    /// `AxisMapping::checked()`, then reloads all axis rows so the screen reflects the live shared
+    /// mapping truthfully. Unshaped axes (`ToeBrakes`, and `Throttle` when `absolute_throttle` is
+    /// true) are read-only and leave `mapping` unchanged.
     pub(crate) fn apply_controls_action(&self, action: ControlsAction, mapping: &mut AxisMapping) {
         match action {
             ControlsAction::ResetDefaults => {
@@ -509,6 +517,12 @@ impl UiController {
                 self.load_mapping_into_controls(mapping);
             }
             ControlsAction::UpdateAxis(axis) => {
+                if axis == FlightAxis::ToeBrakes
+                    || (axis == FlightAxis::Throttle && mapping.absolute_throttle)
+                {
+                    self.load_mapping_into_controls(mapping);
+                    return;
+                }
                 let cal = self.handle.with_controls_mut(|ctrl| {
                     let idx = FlightAxis::ALL.iter().position(|&a| a == axis).unwrap_or(0);
                     ctrl.axes[idx]
@@ -974,8 +988,8 @@ mod tests {
         );
         assert!(!ui.terrain_released_under_modal(), "not modal once back in flight");
 
-        // 6. ControlsCalibration sync goes through AxisMapping::checked() and reloads all 5 rows
-        //    so the screen truthfully shows the single shared curve.
+        // 6. ControlsCalibration sync goes through AxisMapping::checked() and reloads shaped rows
+        //    while keeping ToeBrakes (and Throttle in absolute mode) linear and read-only.
         let mut mapping = AxisMapping::default();
         ui.load_mapping_into_controls(&mapping);
         handle.with_controls_mut(|ctrl| {
@@ -986,19 +1000,54 @@ mod tests {
         assert!((mapping.deadzone - 0.40).abs() < 1e-6);
         assert!((mapping.curve - 3.00).abs() < 1e-6);
         handle.with_controls_mut(|ctrl| {
-            for cal in &ctrl.axes {
-                assert!((cal.deadzone - 0.40).abs() < 1e-6, "all 5 rows must share checked deadzone");
-                assert!((cal.exponent - 3.00).abs() < 1e-6, "all 5 rows must share checked curve");
+            for (idx, axis) in FlightAxis::ALL.iter().copied().enumerate() {
+                if ctrl.is_axis_shaped(axis) {
+                    assert!((ctrl.axes[idx].deadzone - 0.40).abs() < 1e-6, "{axis:?} shaped deadzone");
+                    assert!((ctrl.axes[idx].exponent - 3.00).abs() < 1e-6, "{axis:?} shaped curve");
+                } else {
+                    assert_eq!(ctrl.axes[idx].deadzone, 0.0, "{axis:?} must stay unshaped");
+                    assert_eq!(ctrl.axes[idx].exponent, 1.0, "{axis:?} must stay linear");
+                }
             }
         });
+
+        // UpdateAxis(ToeBrakes) must leave mapping unchanged even if the row's values are mutated.
+        let before_brakes = mapping;
+        handle.with_controls_mut(|ctrl| {
+            ctrl.axes[4].deadzone = 0.25;
+            ctrl.axes[4].exponent = 2.00;
+        });
+        ui.apply_controls_action(ControlsAction::UpdateAxis(FlightAxis::ToeBrakes), &mut mapping);
+        assert_eq!(mapping, before_brakes, "UpdateAxis(ToeBrakes) must not rewrite AxisMapping");
+
+        // In absolute throttle mode, UpdateAxis(Throttle) must also leave mapping unchanged.
+        mapping.absolute_throttle = true;
+        ui.load_mapping_into_controls(&mapping);
+        let before_abs_throttle = mapping;
+        handle.with_controls_mut(|ctrl| {
+            assert!(!ctrl.is_axis_shaped(FlightAxis::Throttle));
+            ctrl.axes[3].deadzone = 0.12;
+            ctrl.axes[3].exponent = 1.80;
+        });
+        ui.apply_controls_action(ControlsAction::UpdateAxis(FlightAxis::Throttle), &mut mapping);
+        assert_eq!(
+            mapping, before_abs_throttle,
+            "UpdateAxis(Throttle) in absolute mode must not rewrite AxisMapping"
+        );
+        mapping.absolute_throttle = false;
 
         ui.apply_controls_action(ControlsAction::ResetDefaults, &mut mapping);
         assert_eq!(mapping.deadzone, AxisMapping::default().deadzone);
         assert_eq!(mapping.curve, AxisMapping::default().curve);
         handle.with_controls_mut(|ctrl| {
-            for cal in &ctrl.axes {
-                assert!((cal.deadzone - AxisMapping::default().deadzone as f32).abs() < 1e-6);
-                assert!((cal.exponent - AxisMapping::default().curve as f32).abs() < 1e-6);
+            for (idx, axis) in FlightAxis::ALL.iter().copied().enumerate() {
+                if ctrl.is_axis_shaped(axis) {
+                    assert!((ctrl.axes[idx].deadzone - AxisMapping::default().deadzone as f32).abs() < 1e-6);
+                    assert!((ctrl.axes[idx].exponent - AxisMapping::default().curve as f32).abs() < 1e-6);
+                } else {
+                    assert_eq!(ctrl.axes[idx].deadzone, 0.0);
+                    assert_eq!(ctrl.axes[idx].exponent, 1.0);
+                }
             }
         });
 
