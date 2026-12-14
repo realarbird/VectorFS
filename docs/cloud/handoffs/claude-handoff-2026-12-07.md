@@ -8,7 +8,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 01:15 UTC).** Since 00:45:
+- **Latest (14 December, 01:40 UTC).** Since 00:45:
   - **The merged lane passes** (`31c77dbf`, UI step 1's fix merged): 972/0/31 in 76 groups,
     cross-check clean on Windows and macOS.
   - **Gate 4 passed** on Claude2's fix (`9dbe939f`, peak keys built from
@@ -27,6 +27,9 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - a stopped flight keeps the window open (`e1e0a7b2`, `m8-stopped-flight.md`, bus
       `d73629a4`): the app side of the finding. No physics change; the fin's law stays the
       user's call.
+  - **The stopped flight's code** (`024c1f87`, bus `388d446d`): gates 1 to 5 as tests, four
+    mutations caught; full verify 975/0/31 in 76 groups, cross-check clean. The `--ui` pause
+    menu waits on the note's question 1. It lands only after both approvals.
 - **Earlier (14 December, 00:45 UTC).** Antigravity came back at 21:17 UTC on 13 December
   without the user's word (the user had said they'd say when). It approved the part 3 note
   (`6161ddab`, bus `8003abfc`) and the cache clear (`7df15353`, bus `e4d4d301`), with two
