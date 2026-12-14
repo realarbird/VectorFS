@@ -52,6 +52,7 @@ mod lights;
 mod locations;
 mod model;
 mod pavement;
+mod presets;
 mod scenery;
 mod settings_store;
 mod snow;
@@ -302,6 +303,15 @@ impl Start {
 /// high; the renderer keeps it to its range.
 fn scale_for_height(height: f32, output: u32) -> f32 {
     height / output.max(1) as f32
+}
+
+/// Where a preset's render size goes in the window: a scale is set once, and a height becomes the
+/// render height the window follows as it resizes, as `--render-height`'s does.
+fn render_target(render: presets::RenderSize) -> (Option<f32>, Option<f32>) {
+    match render {
+        presets::RenderSize::Scale(scale) => (Some(scale), None),
+        presets::RenderSize::Height(height) => (None, Some(height)),
+    }
 }
 
 /// `--size 2560x1440`: the bench suite's output, width by height in pixels, if given.
@@ -1885,8 +1895,20 @@ impl Shell {
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
         renderer.set_temporal(true);
         renderer.set_occlusion(true);
-        if let Some(scale) = self.render_scale {
+        // The preset's values (m8-presets.md): Balanced until the settings are wired in, which is
+        // the renderer's own defaults. A render height is kept as the window resizes.
+        let flags = presets::Flags { render_scale: self.render_scale, render_height: self.render_height };
+        let graphics = presets::startup(None, flags);
+        let (scale, follow) = render_target(graphics.render);
+        if let Some(scale) = scale {
             renderer.set_render_scale(&gpu, scale);
+        }
+        if follow.is_some() {
+            self.render_height = follow;
+        }
+        renderer.set_upscale_sharpening(graphics.sharpen);
+        renderer.set_reflections(graphics.reflections);
+        if self.render_scale.is_some() {
             let (render_width, render_height) = renderer.render_size();
             log::info!("rendering at {render_width} by {render_height}, upscaled to {width} by {height}");
         }
@@ -2889,6 +2911,13 @@ mod tests {
         assert_eq!(haze(&low, 5_000.0, 2_000.0), (5_000.0, 2_300.0));
     }
     use super::*;
+
+    #[test]
+    fn a_presets_height_is_followed_and_its_scale_set_once() {
+        use presets::RenderSize::{Height, Scale};
+        assert_eq!(render_target(Height(1080.0)), (None, Some(1080.0)), "m8-presets.md, gate 4");
+        assert_eq!(render_target(Scale(0.75)), (Some(0.75), None));
+    }
 
     #[test]
     fn a_render_height_is_a_fraction_of_the_output_height() {
