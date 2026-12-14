@@ -689,6 +689,58 @@ impl Context<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::strips::cases::at_counts;
+    use crate::strips::fade::the_profile;
+    use crate::strips::geometry::{WING, prepare};
+
+    /// B's follow-up (m7-strip-b.md, section 8): a NaN in Γ makes the residual NaN, so the
+    /// solve's residual check fails on it by itself, without the finiteness checks before it.
+    /// The residual is called directly, as the finiteness checks would otherwise stop the solve.
+    #[test]
+    fn the_residual_carries_a_nan() {
+        let (d, area) = the_profile();
+        let p = prepare(&at_counts(&d, 16, 8, 8), area).expect("the profile prepares");
+        let system = &p.systems[WING];
+        let (commands, section) = (Commands::default(), SectionSettings::default());
+        let context = Context {
+            system,
+            polars: &p.polars,
+            commands: &commands,
+            section: &section,
+            epsilon: 0.0,
+            speed: 40.0,
+        };
+        let mut w = Work::new(system);
+        let n = w.n;
+        let fails = |r: f64| r > B_RESIDUAL || r.is_nan();
+
+        // Finite: the residual as it was, a running f64::max, to the bit.
+        let as_it_was = |w: &Work| {
+            (0..n).fold(0.0_f64, |worst, i| {
+                let diff = (w.gamma[i] - w.g[i]).abs();
+                if diff == 0.0 { worst } else { worst.max(diff / (0.5 * 40.0 * system.strips[i].chord)) }
+            })
+        };
+        for i in 0..n {
+            w.gamma[i] = 0.25 * i as f64;
+            w.g[i] = 1.0 / (1.0 + i as f64);
+        }
+        assert_eq!(context.residual(&w).to_bits(), as_it_was(&w).to_bits());
+
+        // Every strip's Γ NaN.
+        w.gamma.fill(f64::NAN);
+        let r = context.residual(&w);
+        assert!(r.is_nan() && fails(r), "every Γ NaN: the residual is {r}");
+
+        // One strip's Γ NaN among finite differences: first, middle and last.
+        for k in [0, n / 2, n - 1] {
+            w.gamma.fill(0.0);
+            w.g.fill(1.0);
+            w.gamma[k] = f64::NAN;
+            let r = context.residual(&w);
+            assert!(r.is_nan() && fails(r), "strip {k}'s Γ NaN: the residual is {r}");
+        }
+    }
 
     #[test]
     fn the_lu_solves_a_pivoting_system() {

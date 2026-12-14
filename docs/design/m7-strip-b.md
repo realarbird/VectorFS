@@ -993,6 +993,35 @@ floor doesn't act. The fin's least margin moves to 0.1951.
 **Next.** The full verify, then the lead's relay to Antigravity. The residual that drops a NaN
 is a follow-up for after B lands (ruling 3). Nothing lands before Antigravity approves.
 
+## 8. Follow-up: the residual carries a NaN (after B, on its own review)
+
+The lead's ruling 3 on the run (section 7) set this aside until after B. The lead asked for it
+now (14 December, 14:34 UTC), as its own commits stacked after `9e32bc4`. It lands after B, on
+its own review.
+
+**The problem** (mutation 4's observation): the solve's residual is a running `f64::max`, which
+drops a NaN. So a NaN Γ reads as a residual of 0, or as the other strips' largest. The
+finiteness checks run first, so nothing reaches the residual check with a NaN as the code
+stands. But the residual check doesn't fail closed by itself.
+
+**The gate, committed before the fix:** `strips::solve::tests::the_residual_carries_a_nan`, a
+unit test that calls the residual directly, since the finiteness checks would otherwise stop
+the solve first. On the wing at the profile's counts (16, 8 and 8):
+- **Finite differences:** the residual is the old running max's, to the bit.
+- **Every strip's Γ NaN:** the residual is NaN, so the solve's check (`ρ > 10⁻⁶` or NaN)
+  fails.
+- **One strip's Γ NaN among finite differences,** at the first, middle and last strip: the
+  same.
+
+**The order:**
+1. The test, alone. It should fail on the code as it stands, at "every strip's Γ NaN".
+2. The fix: the largest that keeps a NaN once it has seen one. For finite values it picks
+   what `f64::max` picks.
+3. Run once, each output committed before it's read:
+   - the test before the fix, and after it;
+   - B3 in release, to show the fix moves nothing where frozen B settles;
+   - then the full verify.
+
 ## The exploration, disclosed
 
 - **Where it ran:** a throwaway worktree, detached at `4a7e572`. Nothing from it is committed. Its
