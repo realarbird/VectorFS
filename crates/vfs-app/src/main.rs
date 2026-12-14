@@ -1868,6 +1868,9 @@ struct Shell {
     gpu_timing: bool,
     gpu_times: Vec<(&'static str, f64)>,
     error: Option<anyhow::Error>,
+    /// The flight's failure, once the window has seen it: the flight stopped, and the window stays
+    /// open on its last tick until a restart (m8-stopped-flight.md).
+    stopped: Option<String>,
 }
 
 impl Shell {
@@ -2044,6 +2047,7 @@ impl Shell {
         self.waiting_for_terrain = true;
         self.opened = Some(Instant::now());
         self.flight = Some(flight);
+        self.stopped = None;
         if let Some(ui) = &mut self.ui {
             ui.clear_prior_hold();
         }
@@ -2330,9 +2334,11 @@ impl Shell {
         else {
             return Ok(Vec::new());
         };
-        if let Some(failure) = flight.failure() {
-            anyhow::bail!("simulation stopped: {failure}");
+        if let Some(failure) = flight::stop(&mut self.stopped, flight.failure()) {
+            log::error!("simulation stopped: {failure}");
         }
+        // A stopped flight is as still as a held one: no sound, and the pause menu's audio rule.
+        let held = flight.held() || self.stopped.is_some();
         if let Some(controls) = flight.take_over() {
             self.input.set_base(controls);
         }
@@ -2502,16 +2508,17 @@ impl Shell {
                 &flight.aircraft,
             );
         }
-        let status = flight::status(self.waiting_for_terrain, flight.held(), &snapshot, pause.as_ref());
+        let status = flight::title_status(
+            flight::status(self.waiting_for_terrain, flight.held(), &snapshot, pause.as_ref()),
+            self.stopped.as_deref(),
+        );
         let model = flight::model_label(&flight.aircraft);
-        window.set_title(&readout(&snapshot, &self.input.device, status, model));
+        window.set_title(&readout(&snapshot, &self.input.device, &status, model));
         if let Some(speaker) = &self.speaker {
             let listener = if self.in_cockpit { Listener::Cabin } else { Listener::Exterior };
-            let active = self
-                .ui
-                .as_ref()
-                .map_or(!self.waiting_for_terrain && !flight.held() && !snapshot.paused, |u| {
-                    u.audio_active(self.waiting_for_terrain, flight.held(), snapshot.paused)
+            let active =
+                self.ui.as_ref().map_or(!self.waiting_for_terrain && !held && !snapshot.paused, |u| {
+                    u.audio_active(self.waiting_for_terrain, held, snapshot.paused)
                 });
             speaker.set(Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active));
         }
