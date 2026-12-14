@@ -1,0 +1,15 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::solve::tests::the_residual_carries_a_nan --nocapture --test-threads=1
+# commit: c067fe649b76439ca01b93a8f9c94ba3313aee98
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T14:41:41Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::solve::tests::the_residual_carries_a_nan ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 267 filtered out; finished in 0.00s
+
+
+# end: 2026-12-14T14:41:41Z, 0 s, exit 0
