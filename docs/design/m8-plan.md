@@ -20,6 +20,10 @@ no Terminal, no environment variables and no checkout of the repository:
    pavement, the trainer's exterior and cockpit, and the KJAC kit. Where streamed data is
    missing (imagery, elevation beyond the bundle, buildings, METAR), the app says so in a notice.
    It doesn't fail.
+   - *14 December, measured on Linux:* this item fails today. The list above leaves out
+     elevation, and with an empty cache and no network the flight never starts. A 24.1 MiB KJAC
+     seed (elevation, land cover and buildings) made it fly as a warm second launch does. The
+     options are in m8-package.md, "The offline first run, measured".
 3. **Online.** Imagery, elevation, buildings, snow maps and METAR stream into a per-user cache
    with a size bound. Nothing is written inside the app bundle.
 4. **Settings persist.** The UI's settings, controls calibration and last flight survive a

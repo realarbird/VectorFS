@@ -149,6 +149,87 @@ or its own fix, not part 2's.
 **On the Mac:** the `.app` itself is built and opened there, since a cloud session can't link
 for macOS. That's the user's first-run check (the plan's choice 4), after part 2 lands.
 
+## The offline first run, measured (14 December)
+
+Part 2's offline flight above ran on a cache that one online flight had filled. This is the
+first run with an empty cache. The setup:
+- `cargo xtask package` built the tree at the lane's `0088ffa9`;
+- the tree was copied outside the checkout;
+- each run had only `HOME` (new and empty) and `PATH` in its environment;
+- rendering was on lavapipe (llvmpipe);
+- "no network" means `unshare -n`.
+
+Measurement only: no code changed.
+
+| Run | Network | Cache | Result |
+| --- | --- | --- | --- |
+| 1. `--capture-flight` | none | empty | **Exit 1 after 203 s:** "terrain under the start never arrived". No shots. The kit waits for terrain under the terminal throughout. |
+| 2. `--capture-airport --airport KJAC` | none | empty | **Exit 0 after 307 s, six shots.** They show KJAC's pavement on a plateau at field elevation, flat sea-level blue all round, and no kit. Nothing says data is missing. |
+| 3. `--capture-flight` | on | empty | **Exit 0 after 328 s.** Terrain ready at 54.5 s, kit placed 8 s in, replayed bit for bit. Downloaded 158 MB of elevation (1,708 tiles, zoom 2 to 14), 1.2 MB of buildings and 0.5 MB of land cover. |
+| 4. `--capture-flight` | on | row 3's | **Exit 0,** terrain ready at 22.0 s. |
+| 5. `--capture-flight` | none | row 3's | **Exit 0,** terrain ready at 22.8 s. River, trees and buildings come from the cache. There's no imagery, which is never cached because its storage terms are unconfirmed (`imagery.rs`). |
+
+**Why the first offline flight can't start.**
+- `may_start` needs the terrain under the aircraft to be `ready`: a zoom 14 elevation tile, or
+  a pavement patch, under it.
+- The start is 3 NM before runway 19's threshold, about 6.5 km from the field, where no patch
+  reaches.
+- No elevation ships. The plan's list of what the exit gate bundles leaves it out, and the
+  bundle holds only the geoid.
+- The window makes the same test with no time limit. By the code, it would show "waiting for
+  terrain" for good. That isn't run here, since the window needs a display.
+
+**Seeding the cache, offline.** Each run starts from a fresh `HOME` whose cache holds only the
+set listed, copied from row 3's cache, and makes the first offline `--capture-flight`.
+
+| Set | Holds | Size | Result |
+| --- | --- | --- | --- |
+| E | zoom 14 within 3 km of the field | 16 tiles, 1.2 MiB | Kit placed in 6 s, but the flight never starts (exit 1, 202 s). |
+| D | zoom 14 within 6 km; 13 within 12 km; 12 within 25 km; 11 within 50 km; 10 within 100 km | 246 tiles, 24.0 MiB | The same: the start's tile is just past 6 km. |
+| F | D's zooms 10 to 13, and zoom 14 within 2 km of a line from runway 01's start, through both thresholds, to runway 19's start | 231 tiles, 22.7 MiB | **Flies:** exit 0, kit placed, replayed bit for bit. The terrain's shape is right out to the Tetons, but there's no imagery, river, trees or buildings. |
+| G | F, with row 3's land cover (0.58 MiB) and buildings (0.87 MiB) caches | 24.1 MiB | **Flies like row 5:** exit 0, terrain ready at 24.2 s, all 90 building tiles, the river and trees, and the kit. Only imagery is missing. Its shots differ from row 5's in detail, since the release time moves the flight path. |
+
+- F's "terrain ready after 180.2 s" is the capture's 180 s limit for buildings, which never
+  settle without a network.
+- The window doesn't wait for buildings. By the code, it starts 15 s in (`LOADING_LIMIT`) once
+  the terrain under the aircraft is ready.
+
+**Licensing, to confirm before any code.**
+- Terrarium's sources ask for attribution only (tilezen/joerd's `attribution.md`). Its lines
+  are already in `stream::ATTRIBUTION` and NOTICE.md, so shipping tiles looks allowed.
+- Land cover is CC BY 4.0 and already credited.
+- The buildings are OpenStreetMap data (ODbL) through OpenFreeMap, as the bundled KJAC pavement
+  already is.
+- Imagery stays out.
+
+**What the exit gate needs: options.**
+1. **Ship a KJAC seed (recommended).** Set G, 24.1 MiB, goes in the bundle's `data`. It's read
+   as a read-only layer under the cache, or copied into the cache on first run. The first
+   offline flight then looks like row 5, as G's run shows. That needs:
+   - a note with frozen gates;
+   - code in vfs-world, vfs-app and xtask;
+   - a notice that imagery needs the network.
+2. **Change the exit gate.** The first launch needs the network once, and the offline item is
+   checked on the second launch, which passes already (row 5).
+3. **Start the first offline flight on the runway,** where the pavement patch makes the ground
+   ready. Untested. The patches blend into terrain that wouldn't be there, so it would likely
+   look like row 2.
+
+**Found on the way, whichever option is chosen.**
+- **No notice.** The exit gate asks for a notice when streamed data is missing. Offline, the
+  user gets none, while the log fills with failed fetches: about 7,800 lines in the first
+  minute, 1.8 MB in 203 s. Most elevation tiles (1,145 of 1,622) fail eight times in 200 s: in
+  four pairs a second apart, at about 0 s, 10 s, 43 s and 2 min.
+- **The airport capture passes without terrain.** `--capture-airport` exits 0 with row 2's
+  shots. A gate built on it should fail when the terrain or the kit isn't there.
+- **The credits name imagery even when there is none.**
+- **The Linux binary is 187 MB.** Of that, 157 MB is the debug info from `debug =
+  "line-tables-only"`.
+  - `strip --strip-debug` takes it to 39 MB. Crash backtraces (`crash.rs`) keep function names
+    but lose file and line.
+  - A full `strip` takes it to 31 MB.
+  - The Mac binary isn't measured here.
+
 ## Not in part 2
 
 - The settings and the first-run flow (part 3), presets (part 4) and other airports' data
