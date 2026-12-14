@@ -1,10 +1,10 @@
 {
-  "agent": "antigravity",
-  "expires_at": "2026-12-14T01:54:23+00:00",
-  "reason": "Completing Step 2 verify+bench and Part 6 Step 6a verify+bench",
+  "agent": "claude",
+  "expires_at": "2026-12-14T17:03:05+00:00",
+  "reason": "kit placement: release builds, KJAC captures, full verify",
   "resource": "heavy-job",
   "schema_version": 1,
   "state": "held",
-  "token": "ac242ba122fa49fd922938c4c658f28d",
-  "updated_at": "2026-12-14T00:24:23+00:00"
+  "token": "c821f312a23142eaaf90a43941848cba",
+  "updated_at": "2026-12-14T15:03:05+00:00"
 }
