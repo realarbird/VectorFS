@@ -162,6 +162,46 @@ fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Durat
     )
 }
 
+/// Why a `--capture-airport` view isn't shot, or None when it may be: `terrain` is how many of
+/// the contact tiles around the view are resident, of how many (`world::contact_resident`), and
+/// `kit` a loaded kit's placed structures, of its layout's. Every failed check is named, with its
+/// counts (docs/design/m8-capture-fail-closed.md).
+fn not_shot(terrain: (usize, usize), kit: Option<(usize, usize)>) -> Option<String> {
+    let mut reasons = Vec::new();
+    let (resident, asked) = terrain;
+    if asked == 0 || resident < asked {
+        reasons.push(format!(
+            "{resident} of {asked} zoom {} elevation tiles around the view arrived",
+            vfs_world::tiles::CONTACT_ZOOM
+        ));
+    }
+    if let Some((placed, expected)) = kit
+        && (expected == 0 || placed < expected)
+    {
+        reasons.push(format!("KJAC's kit placed {placed} of {expected} structures"));
+    }
+    (!reasons.is_empty()).then(|| reasons.join("; "))
+}
+
+/// Why `--capture-flight` never released its aircraft: the terrain under the start, whether
+/// `ready`, and a loaded kit's placed structures, of its layout's
+/// (docs/design/m8-capture-fail-closed.md).
+fn never_released(terrain_ready: bool, kit: Option<(usize, usize)>) -> String {
+    let mut reasons = Vec::new();
+    if !terrain_ready {
+        reasons.push("terrain under the start never arrived".to_owned());
+    }
+    if let Some((placed, expected)) = kit
+        && (expected == 0 || placed < expected)
+    {
+        reasons.push(format!("KJAC's kit was never placed ({placed} of {expected} structures)"));
+    }
+    if reasons.is_empty() {
+        reasons.push("terrain under the start never arrived".to_owned());
+    }
+    reasons.join("; ")
+}
+
 /// Always credits imagery and bundled OSM pavement, including without a tile cache; and the
 /// snow map when the season's date may show one (`Season::snow_date`).
 fn credits(buildings: bool, snow: bool) -> Vec<String> {
@@ -1304,6 +1344,16 @@ fn capture_airport(
                 pending_line(&world, scenery.as_ref()),
             );
         }
+        // A view without its elevation, or at KJAC without its kit, isn't shot: offline its shots
+        // would show the pavement on a plateau in sea-level blue (m8-capture-fail-closed.md).
+        let terrain = world::contact_resident(&world.terrain().snapshot(), lat, lon);
+        let kit = airport_kit.as_ref().map(|kit| (kit.placed_count(), kit.expected_count()));
+        if let Some(why) = not_shot(terrain, kit) {
+            anyhow::bail!("{name}: not shot: {why}");
+        }
+        let kit =
+            kit.map_or(String::new(), |(placed, expected)| format!("; kit {placed} of {expected} placed"));
+        println!("{name}: {} of {} contact tiles resident{kit}", terrain.0, terrain.1);
         for (time, sun_elevation) in [("day", 35.0), ("night", -20.0)] {
             let mut inputs = look(eye(&world), sun_elevation).inputs();
             // The kit's windows, floods and signs follow this shot's sun, not the settling's, and
@@ -1508,8 +1558,16 @@ fn capture_flight(
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
             scenery.as_ref().is_none_or(scenery::Scenery::settled) || started.elapsed() > BUILDINGS_LIMIT;
+        // A loaded kit is placed whole before the release, as the terrain under the start is ready:
+        // the start is 6.5 km out, and the field's ground can be missing when the start's isn't.
+        let kit = airport_kit.as_ref().map(|kit| (kit.placed_count(), kit.expected_count()));
+        let kit_placed = kit.is_none_or(|(placed, expected)| expected > 0 && placed == expected);
         let mut just_released = false;
-        if released.is_none() && buildings_ready && may_start(&world, &snapshot, started.elapsed(), true) {
+        if released.is_none()
+            && buildings_ready
+            && kit_placed
+            && may_start(&world, &snapshot, started.elapsed(), true)
+        {
             println!("terrain ready after {:.1} s", started.elapsed().as_secs_f32());
             if let Some(scenery) = &scenery {
                 println!("{}", scenery.summary().replace('\n', ". "));
@@ -1520,10 +1578,10 @@ fn capture_flight(
             released = Some(Instant::now());
             just_released = true;
         }
-        ensure!(
-            released.is_some() || started.elapsed() < SETTLE_LIMIT,
-            "terrain under the start never arrived"
-        );
+        if released.is_none() && started.elapsed() >= SETTLE_LIMIT {
+            let at = snapshot.sensors.location;
+            anyhow::bail!("{}", never_released(world.terrain().snapshot().ready(at.lat, at.lon), kit));
+        }
         if released.is_none() {
             std::thread::sleep(Duration::from_millis(30));
         }
@@ -2985,5 +3043,55 @@ mod tests {
         shell.let_go();
         assert!(shell.grip.is_none() && !shell.looking);
         assert_eq!(shell.input.poll(0.0, None).aileron, 0.0);
+    }
+
+    /// m8-capture-fail-closed.md, gate 1(a): a view is shot with all nine contact tiles, not with
+    /// none or eight.
+    #[test]
+    fn a_view_without_all_its_contact_tiles_is_not_shot() {
+        assert!(not_shot((0, 9), None).is_some());
+        assert!(not_shot((8, 9), None).is_some());
+        assert_eq!(not_shot((9, 9), None), None);
+        // No tile asked for is no ground known, not an empty check.
+        assert!(not_shot((0, 0), None).is_some());
+    }
+
+    /// Gate 1(c): a loaded kit is placed whole, or the view isn't shot; no kit, no check.
+    #[test]
+    fn a_view_at_kjac_without_its_whole_kit_is_not_shot() {
+        assert!(not_shot((9, 9), Some((0, 7))).is_some());
+        assert!(not_shot((9, 9), Some((6, 7))).is_some());
+        assert!(not_shot((9, 9), Some((0, 0))).is_some());
+        assert_eq!(not_shot((9, 9), Some((7, 7))), None);
+        assert_eq!(not_shot((9, 9), None), None);
+    }
+
+    /// Gate 1(d): the reason names every failed check, with its counts.
+    #[test]
+    fn a_view_not_shot_says_why() {
+        assert_eq!(
+            not_shot((0, 9), Some((0, 7))).as_deref(),
+            Some(
+                "0 of 9 zoom 14 elevation tiles around the view arrived; KJAC's kit placed 0 of 7 structures"
+            )
+        );
+        assert_eq!(
+            not_shot((8, 9), Some((7, 7))).as_deref(),
+            Some("8 of 9 zoom 14 elevation tiles around the view arrived")
+        );
+        assert_eq!(not_shot((9, 9), Some((6, 7))).as_deref(), Some("KJAC's kit placed 6 of 7 structures"));
+    }
+
+    /// The flight's limit names what never arrived: the terrain's message as it was, the kit's,
+    /// or both.
+    #[test]
+    fn a_flight_that_never_released_says_why() {
+        assert_eq!(never_released(false, None), "terrain under the start never arrived");
+        assert_eq!(never_released(false, Some((7, 7))), "terrain under the start never arrived");
+        assert_eq!(never_released(true, Some((0, 7))), "KJAC's kit was never placed (0 of 7 structures)");
+        assert_eq!(
+            never_released(false, Some((0, 7))),
+            "terrain under the start never arrived; KJAC's kit was never placed (0 of 7 structures)"
+        );
     }
 }

@@ -469,6 +469,11 @@ impl AirportKit {
         self.structures.iter().filter(|s| s.quality.is_some()).count()
     }
 
+    /// The layout's structures, loaded or not: the kit is whole when all of them are placed.
+    pub fn expected_count(&self) -> usize {
+        self.expected_count
+    }
+
     pub fn worst_quality(&self) -> Option<TerrainQuality> {
         self.structures.iter().filter_map(|s| s.quality).min_by_key(|q| match q {
             TerrainQuality::Stale => 0_u8,
