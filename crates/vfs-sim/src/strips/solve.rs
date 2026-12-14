@@ -471,7 +471,7 @@ impl Context<'_> {
     /// The check (proposal 1): every diagonal entry of M positive and every row strictly
     /// dominant. Returns whether it passes, the least margin, (Mᵢᵢ − Σⱼ≠ᵢ |Mᵢⱼ|) / Mᵢᵢ (NaN if any
     /// is), and whether an off-diagonal entry is positive.
-    fn check(w: &Work) -> (bool, f64, bool) {
+    pub(crate) fn check(w: &Work) -> (bool, f64, bool) {
         let n = w.n;
         let (mut passes, mut least, mut positive) = (true, f64::INFINITY, false);
         for i in 0..n {

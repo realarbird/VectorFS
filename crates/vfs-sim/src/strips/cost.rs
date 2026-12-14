@@ -42,33 +42,82 @@ fn median_max(mut v: Vec<u32>) -> [u32; 2] {
     [v[v.len() / 2], v[v.len() - 1]]
 }
 
+/// One formulation's timed evaluations, as they're taken.
+#[derive(Default)]
+struct Samples {
+    times: Vec<f64>,
+    iterations: Vec<u32>,
+    factorizations: Vec<u32>,
+    refactorizations: Vec<u32>,
+}
+
+impl Samples {
+    /// One evaluation, timed alone.
+    fn take(&mut self, p: &Prepared, settings: &Settings, input: &Input, scratch: &mut Scratch) {
+        let start = Instant::now();
+        let out = black_box(evaluate(p, settings, black_box(input), scratch));
+        self.times.push(start.elapsed().as_secs_f64() * 1e6);
+        self.iterations.push(out.solves.iter().map(|r| r.iterations).sum());
+        self.factorizations.push(out.solves.iter().map(|r| r.factorizations).sum());
+        self.refactorizations.push(out.solves.iter().map(|r| r.factorizations.saturating_sub(1)).sum());
+    }
+
+    fn cost(mut self) -> Cost {
+        let evaluations = self.times.len();
+        self.times.sort_by(f64::total_cmp);
+        let p99 = self.times[((0.99 * evaluations as f64).ceil() as usize).max(1) - 1];
+        Cost {
+            evaluations,
+            time_us: [self.times[evaluations / 2], p99, self.times[evaluations - 1]],
+            iterations: median_max(self.iterations),
+            factorizations: median_max(self.factorizations),
+            refactorizations: median_max(self.refactorizations),
+        }
+    }
+}
+
 /// `evaluations` evaluations cycling through `inputs`, each timed alone.
 pub(crate) fn cost(p: &Prepared, settings: &Settings, inputs: &[Input], evaluations: usize) -> Cost {
     let mut scratch = Scratch::new(p);
     for s in inputs {
         black_box(evaluate(p, settings, s, &mut scratch));
     }
-    let mut times = Vec::with_capacity(evaluations);
-    let (mut iterations, mut factorizations, mut refactorizations) =
-        (Vec::with_capacity(evaluations), Vec::with_capacity(evaluations), Vec::with_capacity(evaluations));
+    let mut samples = Samples::default();
     for i in 0..evaluations {
-        let s = &inputs[i % inputs.len()];
-        let start = Instant::now();
-        let out = black_box(evaluate(p, settings, black_box(s), &mut scratch));
-        times.push(start.elapsed().as_secs_f64() * 1e6);
-        iterations.push(out.solves.iter().map(|r| r.iterations).sum());
-        factorizations.push(out.solves.iter().map(|r| r.factorizations).sum());
-        refactorizations.push(out.solves.iter().map(|r| r.factorizations.saturating_sub(1)).sum());
+        samples.take(p, settings, &inputs[i % inputs.len()], &mut scratch);
     }
-    times.sort_by(f64::total_cmp);
-    let p99 = times[((0.99 * evaluations as f64).ceil() as usize).max(1) - 1];
-    Cost {
-        evaluations,
-        time_us: [times[evaluations / 2], p99, times[evaluations - 1]],
-        iterations: median_max(iterations),
-        factorizations: median_max(factorizations),
-        refactorizations: median_max(refactorizations),
+    samples.cost()
+}
+
+/// Two formulations' costs over the same inputs, timed in alternating blocks (m7-strip-b.md,
+/// B7, the lead's ruling): each block is one pass over `inputs`, `a`'s and then `b`'s, until each
+/// has `evaluations`, the last block cut short. Each first makes one untimed pass.
+pub(crate) fn interleaved(
+    p: &Prepared,
+    a: &Settings,
+    b: &Settings,
+    inputs: &[Input],
+    evaluations: usize,
+) -> [Cost; 2] {
+    let settings = [a, b];
+    let mut scratch = [Scratch::new(p), Scratch::new(p)];
+    for (s, scratch) in settings.iter().zip(&mut scratch) {
+        for input in inputs {
+            black_box(evaluate(p, s, input, scratch));
+        }
     }
+    let mut samples = [Samples::default(), Samples::default()];
+    let mut done = 0;
+    while done < evaluations {
+        let block = inputs.len().min(evaluations - done);
+        for ((s, scratch), samples) in settings.iter().zip(&mut scratch).zip(&mut samples) {
+            for input in &inputs[..block] {
+                samples.take(p, s, input, scratch);
+            }
+        }
+        done += block;
+    }
+    samples.map(Samples::cost)
 }
 
 /// The cost's sets: gate 4's free-air cases, and the same in ground effect.

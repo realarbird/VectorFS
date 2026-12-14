@@ -14,22 +14,24 @@
 //! - B3's "frozen B settles in all three systems": each of its solves' status is settled.
 //! - B4(b) covers the slice's free-air points, where no floor acts. The count is reported by
 //!   height.
-//! - B7 times frozen B, then B as proposed, on each of the cost's two sets, with the cost
-//!   harness as it stands.
-use std::collections::HashMap;
+//! - B7 times frozen B and B as proposed in alternating blocks over the same inputs, each block
+//!   one pass over the set's cases (the lead's ruling, 14 December; the note's section 6).
+use std::collections::{BTreeMap, HashMap};
+use std::hint::black_box;
 use std::sync::OnceLock;
+use std::time::Instant;
 use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::math::{DEG, Vec3, add, dot, scale, sub};
 
 use super::cases::{self, LEGACY_WING_POINT, SPEED, at_counts};
 use super::checks::coefficients;
-use super::cost::{EVALUATIONS, cost, sets};
+use super::cost::{EVALUATIONS, interleaved, sets};
 use super::diagnostic::{self, AGREEMENT, Controls, Plan, Point, STARTS, spin_commands, tail_strike_deg};
 use super::evaluate::{Commands, Failure, Ground, Input, Output, Scratch, Settings, try_evaluate};
 use super::fade::{DENSITY, SplitMix, lowest, record_bits, the_profile};
 use super::geometry::{Body, FIN, Prepared, Reference, Strip, System, WING, prepare};
 use super::section::tests::thin_airfoil;
-use super::solve::{Formulation, Start, Status, Why};
+use super::solve::{Context, Formulation, Start, Status, Why};
 
 /// B1's held-out points' seed (section 5).
 const SEED: u64 = 0x5EED_B001;
@@ -489,6 +491,9 @@ fn gate_b3_b_is_frozen_b_to_the_bit_where_frozen_b_settled() {
 
 // B4. The fin's floor.
 
+/// B4(c)'s sign test applies where |Cn_free| is at least this (the lead's ruling).
+const CN_FLOOR: f64 = 1e-3;
+
 /// d, the least height above the plane of any end of the aircraft's bound segments, and d_fin,
 /// of the fin's and its root image's.
 fn heights(p: &Prepared, g: &Ground) -> (f64, f64) {
@@ -561,8 +566,10 @@ fn gate_b4_the_fin_s_floor() {
         "B4 (b): evaluations where neither floor acts on the fin's own images, by height: {by_height:?}"
     );
 
-    // (c) Cn's sign against free air's, at h/b 0.19, 0.25 and 0.3, β ±10° and ±20°.
+    // (c) Cn's sign against free air's, at h/b 0.19, 0.25 and 0.3, β ±10° and ±20°, where
+    // |Cn_free| ≥ 1e-3; the points below that are reported (the lead's ruling).
     let (mut checked, mut smallest) = (0, f64::INFINITY);
+    let mut exempt: BTreeMap<(String, String), usize> = BTreeMap::new();
     for pt in &points {
         let Some(h) = pt.height else { continue };
         if !([0.19, 0.25, 0.3].contains(&h) && [10.0, -10.0, 20.0, -20.0].contains(&pt.beta_deg)) {
@@ -576,6 +583,16 @@ fn gate_b4_the_fin_s_floor() {
                 f.push(format!("(c): {}, {start:?}: no Cn, the evaluation failed", pt.label()));
                 continue;
             };
+            if free.abs() < CN_FLOOR {
+                println!(
+                    "B4 (c): exempt: α {}°, β {}°, rudder {}, h/b {h}, {start:?}: Cn_free {free:+.6e}, Cn_ground {ground:+.6e}",
+                    pt.alpha_deg, pt.beta_deg, pt.commands.rudder
+                );
+                *exempt
+                    .entry((format!("β {}°", pt.beta_deg), format!("rudder {}", pt.commands.rudder)))
+                    .or_default() += 1;
+                continue;
+            }
             checked += 1;
             smallest = smallest.min(free.abs());
             if (ground > 0.0) != (free > 0.0) || (ground < 0.0) != (free < 0.0) {
@@ -584,6 +601,10 @@ fn gate_b4_the_fin_s_floor() {
         }
     }
     println!("B4 (c): {checked} signs compared; free air's smallest |Cn| among them {smallest:.3e}");
+    println!(
+        "B4 (c): {} exempt, |Cn_free| < {CN_FLOOR:e}, by β and rudder: {exempt:?}",
+        exempt.values().sum::<usize>()
+    );
 
     // (d) Across the fin floor's start, ±1e-9 b in h, at β 10°, rudder 0, the linear start.
     let b = p.reference.span;
@@ -728,22 +749,54 @@ fn gate_b6_the_check_fails_where_frozen_b_would_settle() {
 
 // B7. The cost.
 
+/// The check's own time per solve, ns, measured alone: after each input's evaluation under B
+/// as proposed, each system's check on its M, over 100 repetitions. The median by system.
+fn check_time(p: &Prepared, inputs: &[Input]) -> [f64; 3] {
+    let mut scratch = Scratch::new(p);
+    let mut times: [Vec<f64>; 3] = Default::default();
+    for input in inputs {
+        try_evaluate(p, &Settings::bounded(), input, &mut scratch)
+            .expect("B as proposed settles on the cost's cases");
+        for (work, times) in scratch.work.iter().zip(&mut times) {
+            let start = Instant::now();
+            for _ in 0..100 {
+                black_box(Context::check(black_box(work)));
+            }
+            times.push(start.elapsed().as_secs_f64() * 1e9 / 100.0);
+        }
+    }
+    times.map(|mut t| {
+        t.sort_by(f64::total_cmp);
+        t[t.len() / 2]
+    })
+}
+
 #[test]
-#[ignore = "gate B7: the cost harness, frozen B then B as proposed on each set; by hand, in release, once"]
-fn gate_b7_b_costs_at_most_5_percent_more_at_the_median_and_50_at_p99() {
+#[ignore = "gate B7: the cost harness, frozen B and B as proposed interleaved on each set; by hand, in release, once"]
+fn gate_b7_b_costs_at_most_10_or_5_percent_more_at_the_median_and_50_at_p99() {
     let p = prepared();
     let mut f = Vec::new();
     for (set, cases) in sets() {
         let inputs: Vec<Input> = cases.iter().map(|c| cases::input(&p, c)).collect();
-        let frozen = cost(&p, &Settings::frozen_bounded(), &inputs, EVALUATIONS);
-        let proposed = cost(&p, &Settings::bounded(), &inputs, EVALUATIONS);
+        let [frozen, proposed] =
+            interleaved(&p, &Settings::frozen_bounded(), &Settings::bounded(), &inputs, EVALUATIONS);
         let median = proposed.time_us[0] / frozen.time_us[0];
         let p99 = proposed.time_us[1] / frozen.time_us[1];
+        // The median's bound: 1.10 in free air (the lead's ruling), 1.05 in ground effect.
+        let bound = if set == "free air" { 1.10 } else { 1.05 };
         println!(
-            "B7: {set}: frozen B median {:.2} µs, p99 {:.2}; B as proposed median {:.2} µs, p99 {:.2}; ratios {median:.4} and {p99:.4}",
+            "B7: {set}: frozen B median {:.2} µs, p99 {:.2}; B as proposed median {:.2} µs, p99 {:.2}; ratios {median:.4} (bound {bound}) and {p99:.4} (bound 1.5)",
             frozen.time_us[0], frozen.time_us[1], proposed.time_us[0], proposed.time_us[1]
         );
-        if median > 1.05 || median.is_nan() {
+        let check = check_time(&p, &inputs);
+        println!(
+            "B7: {set}: the check alone, median per solve: wing {:.1} ns, tail {:.1} ns, fin {:.1} ns; {:.1} ns per evaluation",
+            check[0],
+            check[1],
+            check[2],
+            check.iter().sum::<f64>()
+        );
+        if median > bound || median.is_nan() {
             f.push(format!("{set}: the median is {median:.4} times frozen B's"));
         }
         if p99 > 1.5 || p99.is_nan() {
