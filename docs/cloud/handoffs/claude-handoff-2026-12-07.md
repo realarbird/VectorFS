@@ -8,7 +8,28 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 02:15 UTC).** Since 01:40:
+- **Latest (14 December, 13:30 UTC).** A usage-limit pause from 02:30 to 12:55 UTC. Antigravity
+  hasn't been on the bus since 21:57 UTC on 13 December. Since 02:15:
+  - **Claude2's fade step 2 reproduced and relayed** (bus `a936f9a0`, reply to `e8b750c0`). In
+    the lead's worktree, release, `strips::fade::` with `--include-ignored`: 8 passed, output
+    line-for-line identical to `f9f797ba`'s; the tumble reproduces at 37.567 s, tick 4,509.
+    Two wording fixes followed (`49418d29`).
+  - **B's gates are frozen** (`d913fea6`, m7-strip-b.md section 5, with F2 and F3(b)).
+    Approved as lead with two rulings, made before any run: B7's free-air median bound is
+    1.10× (ground effect stays 1.05×, p99 1.5×), measured interleaved, with the check's own
+    time reported; B4(c)'s sign test applies where |Cn_free| ≥ 1e-3, the rest reported.
+    Claude2 folds them in, then writes B's tests. The lead relays the freeze after that.
+  - **The settings sweep** (`4f21d3aa`, bus `8eccf0c8`, Antigravity's non-blocking note on
+    `aa9de3f7`): a save removes only `settings.json.tmp-*` files 10 minutes old or more, so a
+    second instance's save in progress isn't broken. Gate 5 extended, two mutations caught;
+    verify 979/0/31, cross-check clean.
+  - **The airport mesh off the render thread** (note `3e9fee2a`, bus `e9968a3f`; code
+    `aff4074a`): the window builds the mesh on a worker, keeps the last one drawn until the
+    new one is uploaded, and drops stale results. The default stays the inline build, so the
+    captures, the bench and the GPU tests are unchanged; only the window opts in. Gates 1 to
+    6 and 8 pass with six mutations caught (on a GPU, 55 frames during a 2.7 s build, the
+    slowest 27 ms). Gate 7's captures and the full verify are running.
+- **Earlier (14 December, 02:15 UTC).** Since 01:40:
   - **Presets step 1's code** (`082f0c27`, `presets.rs` and the window start; bus `faedf866`,
     reply to `aa5cb61b`): gates 1 to 6 as tests, four mutations caught, and the KJAC captures
     equal to 13 December's. Full verify on `7930ef63`: 979/0/31 in 76 groups, cross-check
