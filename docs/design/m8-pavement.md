@@ -316,9 +316,16 @@ Gate 8 (KJAC unchanged) holds at every step.
 - **What's left.** A rebuild still runs on the render thread, so the first ones at a large
   generated airport, while its own tiles arrive, can still hitch. Building off that thread is a
   later change if the M4 bench shows it.
-- **Captures aren't an identity check.** `--capture-airport` isn't byte-exact from run to run:
-  two runs of the same binary differ in 9.5% of the apron view's pixels. So bit-identity rests on
-  the tests above, not on comparing captures.
+- **Captures weren't an identity check; now they are.** `--capture-airport` wasn't byte-exact from
+  run to run: two runs of the same binary differed in 9.5% of the apron view's pixels, so step 3's
+  bit-identity rests on the tests above. It lacked what made the bench's shots exact in 0f64fcb:
+  its settle frames advanced the clock (the airport's lamps, the clouds), its shots didn't restart
+  the jitter, history and exposure, and the kit's beacon turned with the wall clock. (Which of
+  these made the 9.5% wasn't isolated.) The capture now settles with no time step, restarts before
+  each shot, takes the bench's 16 frames, holds the kit's clock at 0 and places the kit on the
+  ground the shot shows. Two runs then save identical PNGs: KJAC's six and KBOS's four (generated,
+  painted), KJAC's first run with clippy building beside it (13 December). Captures from before
+  differ from those after (the beacon's angle, the frame count); the app's look doesn't change.
 - **Gate 11.** The KBOS captures (apron and taxiway B, by day and night: runway only, painted,
   asphalt) went to the user on 13 December, with the paint-and-lights choice. The user chose A,
   "Lines and lights" (13 December, 20:37 UTC): generated taxiways draw their yellow centerlines

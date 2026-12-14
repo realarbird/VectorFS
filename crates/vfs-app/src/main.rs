@@ -1132,7 +1132,8 @@ fn kjac_apron(airport: &vfs_world::airports::Airport) -> Result<([f64; 2], f64)>
 /// for comparison. `snow_cover` (`--snow-cover`) lays that much snow on the ground, and `wet`
 /// (`--wet`) wets the pavement, ground and roofs that much, under the views' clear sky.
 /// `generated` (`--generated-pavement`) installs the generated layout first, drawn with its paint
-/// and lights (true) or as asphalt alone.
+/// and lights (true) or as asphalt alone. As the bench's, a shot doesn't depend on how long the
+/// settling took, so two runs over the same cached tiles save the same picture.
 #[allow(clippy::too_many_arguments)]
 fn capture_airport(
     dir: &std::path::Path,
@@ -1148,6 +1149,9 @@ fn capture_airport(
     // two-thread llvmpipe host KJAC's threshold view ran out its 90 s with 113 tile builds done and
     // 76 tiles still to mesh, where the other two views settled.
     const SETTLE_LIMIT: Duration = Duration::from_secs(180);
+    // The kit's clock in every frame, where it was the wall clock: the beacon then turns to the
+    // same angle in each run, as the bench's held aircraft's clock gives it there.
+    const KIT_CLOCK_S: f64 = 0.0;
     std::fs::create_dir_all(dir)?;
     let mut world = world::World::new(world::airport(icao)?)?;
     let airport = world.airport.clone();
@@ -1263,11 +1267,13 @@ fn capture_airport(
             }
             let surface = world.terrain().snapshot();
             runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
-            let inputs = look(eye(&world), 35.0).inputs();
+            let mut inputs = look(eye(&world), 35.0).inputs();
             if let Some(kit) = &mut airport_kit {
                 let sun = inputs.sun.as_dvec3().to_array();
-                kit.update(&airport, surface, sun, 0.0, started.elapsed().as_secs_f64(), quiet.frames == 0);
+                kit.update(&airport, surface, sun, 0.0, KIT_CLOCK_S, quiet.frames == 0);
             }
+            // No time passes in these frames, however many the build takes: nothing moves in them.
+            inputs.dt = 0.0;
             capture.frame(&inputs)?;
             let buildings = scenery.as_ref().is_none_or(scenery::Scenery::settled);
             let settled = world.settled() && buildings;
@@ -1289,16 +1295,20 @@ fn capture_airport(
         }
         for (time, sun_elevation) in [("day", 35.0), ("night", -20.0)] {
             let mut inputs = look(eye(&world), sun_elevation).inputs();
-            // The kit's windows, floods and signs follow this shot's sun, not the settling's.
+            // The kit's windows, floods and signs follow this shot's sun, not the settling's, and
+            // it stands on the ground the shot shows, however recently that last changed.
             if let Some(kit) = &mut airport_kit {
                 let sun = inputs.sun.as_dvec3().to_array();
-                let seconds = started.elapsed().as_secs_f64();
-                kit.update(&airport, world.terrain().snapshot(), sun, 0.0, seconds, false);
+                kit.update(&airport, world.terrain().snapshot(), sun, 0.0, KIT_CLOCK_S, true);
             }
-            // Long frames, so the exposure adapts in a few of them.
+            // As the bench's shots: from the first jitter offset, with no history and no adapted
+            // exposure, so the shot doesn't depend on how many settle frames came before it or on
+            // the shot before it; then long frames, so the exposure adapts in a few of them, and
+            // two turns of the eight jitter offsets, so the temporal pass converges.
+            capture.renderer_mut().restart();
             inputs.dt = 0.5;
-            let mut pixels = capture.frame(&inputs)?;
-            for _ in 0..12 {
+            let mut pixels = Vec::new();
+            for _ in 0..16 {
                 pixels = capture.frame(&inputs)?;
             }
             save_png(&dir.join(format!("{name}-{time}.png")), capture.size(), &pixels)?;
