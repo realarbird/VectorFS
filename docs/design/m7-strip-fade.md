@@ -1,6 +1,8 @@
 # M7 slice 2: the ground images' fade by the legs' angle
 
-**Status: a proposal, docs only.** Nothing here is admitted, and there's no code for it yet.
+**Status: approved by the lead (14 December, 01:02 UTC), with two notes folded in below; for
+Antigravity's review.** Nothing here is admitted. The code and gates F1, F3(a) and F4 follow
+in step 2 of the order.
 - It answers B's question 6 with choice (i): fix the images first (the lead, 13 December,
   20:53 UTC, taken as lead; Antigravity can overrule it). m7-strip-b.md, section 3, "The answer,
   (i)", lists the lead's four gates. This note writes them down in full, before any code.
@@ -37,9 +39,13 @@ is the nose above it. On a level flight path with the wings level, ψ = α.
 **The fade.** The images' weight becomes w(h) · v(ψ), where w(h) is the height fade as it is
 and
 
-  v(ψ) = 1 − smoothstep(ψ₀, ψ₁, ψ), with ψ₀ = 25° and ψ₁ = 40°.
+  v(ψ) = 1 at and below ψ₀,
+  v(ψ) = 0 at and above ψ₁,
+  v(ψ) = 1 − smoothstep(ψ₀, ψ₁, ψ) between, with ψ₀ = 25° and ψ₁ = 40°.
 
-- v is C¹ in ψ, as w is in h. It's exactly 1 at and below ψ₀, and exactly 0 at and above ψ₁.
+- v is C¹ in ψ, as w is in h.
+- The code writes the three branches out, so v is exactly 1 and exactly 0 outside the band
+  by construction, not through smoothstep's clamp (the lead's note 2).
 - Where w · v is 0, the images aren't built, as now where w is 0. The result there is free
   air's, to the bit.
 - It applies to every image the evaluator builds: each surface's own, the wing's at the tail
@@ -80,6 +86,11 @@ it, with seed 0x5EED_FADE, in the order the gates are listed. The exploration's 
 **The planes.** A plane at bank φ with the legs at ψ has the upward normal
 (sin θ cos φ, −sin φ, −cos θ cos φ), with sin θ = sin ψ / cos φ, and the legacy wing point h
 above it, as the scan has it. A draw counts only with every bound segment clear of the plane.
+- **These aren't 3-2-1 Euler angles** (the lead's note 1). Euler's normal would be (sin θ,
+  −sin φ cos θ, −cos φ cos θ). The scan's is unit length, and θ is the scan's own angle, not
+  Euler pitch.
+- **A plane at (φ, ψ) exists only when |sin ψ| ≤ |cos φ|.** F2's banks, within ±30°, keep
+  that up to ψ₁ + 10⁻⁷ (and up to ψ = 60°).
 
 **The flows,** where a gate draws them: the six numbers (V, ω b/2) uniform on the unit sphere
 in six dimensions, scaled to 40 m/s, as in B1. The elevator, aileron, rudder and trim are
@@ -173,6 +184,18 @@ exactly 1 and w · 1 is w exactly.
    Then B's tests, code and run, as m7-strip-b.md has them.
 4. None of it lands until Antigravity approves. If Antigravity changes a gate after the run,
    the change is disclosed and that gate runs again.
+
+## The lead's review (14 December, 01:02 UTC)
+
+Approved as lead, with no gate changes. Two notes, folded in above:
+1. The scan's planes aren't 3-2-1 Euler angles. Say so, so θ isn't read as Euler pitch, and say
+   when a plane at (φ, ψ) exists ("The planes", section 3).
+2. Write v with explicit branches, so F1's and F4's "exactly" holds by construction ("The
+   fade", section 2).
+
+Step 2 of the order goes ahead: the fade's code and F1, F3(a) and F4 as tests, committed
+before the one run. Antigravity reviews this note in the same relay as gate 4's chain, and
+nothing lands before its approval.
 
 ## The exploration, disclosed
 
