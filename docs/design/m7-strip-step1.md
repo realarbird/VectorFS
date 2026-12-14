@@ -2047,3 +2047,43 @@ committed verbatim at `50fccdb` before it was read. 8 tests passed and 5 failed.
     `cross_check_202` and `one_pass_peaks`. `202-zero` keeps all ten;
   - a series that the constant names and a file lacks still panics. Nothing is inferred from
     the files.
+
+**The lead's ruling on the fix (14 December, 00:24 UTC): approved, on four conditions.**
+1. The peak chart's deflections can't drift from `INCREMENT_DEFLECTIONS_DEG`: built from it, or
+   asserted equal to it. A second hand-typed list isn't enough.
+2. Before the rerun, a survey of the harness's structure: every series it names, chart by
+   chart, confirmed in both passes' files by name only, with no values. It's recorded here. If
+   it finds anything else missing, it stops there and goes to the lead.
+3. One commit, test-only, disclosed. No tolerance, window or input changes. A missing named
+   series still panics.
+4. One verbatim rerun, committed before it's read. Any failure stops there: on values, on the
+   guard, or on structure.
+
+**The structure survey (condition 2), on `f39b927`: nothing else is missing.**
+- **How:** a script read the two pass files and the held reads file for names only. It printed
+  each file's charts, and each chart's series where it's held by deflection, then checked every
+  name the harness reads. It printed no value and no count.
+- **What the harness reads,** from `gate4.rs`. Every read of a pass file goes through one of
+  three paths:
+  - `list_pairs`, a whole chart as a list: the 8 charts of `LISTS` (`2412-lift`,
+    `2412-lift-5.7M-negative`, `2412-cm`, `2412-drag`, `0009-lift`, `0009-cm`, `0009-drag` and
+    `53-clmax`). `every_pair`, `derived`, the check values, the table and the joins read them,
+    and `charts` names no others.
+  - `deflection_pairs`, one series of a chart held by deflection:
+    - `202-zero` at all ten of `DEFLECTIONS`, in `every_pair` and `derived`, and at `p0` in
+      ruling 2's non-gate item and in `ONE_FILE_ONLY`;
+    - `202-peak` at the six deflections of `INCREMENT_DEFLECTIONS_DEG`, `p0` to `p30`, as the
+      fix has it, in `every_pair`, `derived`, `cross_check_202` and `one_pass_peaks`.
+  - `passes()`, which joins the held reads into each pass's `202-zero`, by the key before the
+    held series' first hyphen: `p0` in both passes (`p0-window`) and `p30` in pass A
+    (`p30-outward`).
+- **What the files hold:**
+  - Both passes: the 8 list charts as lists; `202-zero` with all ten series, `p0` to `p30` and
+    `m5` to `m20`; and `202-peak` with `p0` to `p30` only, nothing outside the flaps' range.
+  - The held reads: `202-zero` series `p0-window` in both passes and `p30-outward` in pass A.
+- **The result:** all 26 named entries are in both passes, and both held joins find their
+  series. With the fix, nothing the harness names is missing.
+- **Beyond names, not checked here:** whether the symbols are read, and the counts, which are
+  the gate's to find. One dependency is held by labels, so names cover it too:
+  `nominal_deflection` takes Figure 53's deflection from the point's label. Both passes label
+  `d0`, `d5`, `d10`, `d15`, `d20` and `d30`, among their 12 labels from `d-20` to `d60`.
