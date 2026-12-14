@@ -1,8 +1,8 @@
 # The kit's placement: a cheaper read, and only when the ground under it changes
 
-**Status: a proposal with its gates frozen (14 December), for Antigravity's review.** The code
-follows once the gates are committed, and lands only after the note and the code are both
-approved. It changes no image: every placement it skips or speeds up gives the same seats, bit
+**Status: the gates were frozen (14 December, 7dfc5910) and the code followed (b05c0cae). All six
+gates pass; see "As run". For Antigravity's review: it lands only after the note and the code are
+both approved. It changes no image: every placement it skips or speeds up gives the same seats, bit
 for bit.
 
 ## The problem
@@ -138,6 +138,49 @@ Before the review request, each gate is checked against a mutation:
 - the skip never skips (gate 4a);
 - the kept value is updated on a surface the throttle turned away (gate 4c);
 - `set_airport` keeps the value (gate 4e).
+
+## As run (14 December, the code at b05c0cae)
+
+- **Gate 1 passed.** Every read matched `sample`, bit for bit, at 135,000 points.
+  - On the fixture, the 300 × 300 grid and the 200 × 200 grid met Patched 21,156 times, Dem
+    22,750 times and Parent 86,094 times.
+  - On the empty snapshots, the two 50 × 50 grids met Stale 5,000 times.
+- **Gate 2 passed.** All seven structures and the runway frame were the same, field for field.
+  On the empty snapshot, both reads refused the same structure.
+- **Gate 3 passed.** In release, through `sample`: median 592.6 ms (582.8 to 627.9). Direct:
+  median 86.5 ms (85.6 to 93.3). The ratio is 0.146, against a bound of 0.25.
+- **Gate 4 passed,** all six cases.
+- **Each mutation failed its gate:**
+  - `Dem` for `Stale`: gate 1, on the quality, and gate 2, where the empty snapshot placed.
+  - No geoid: gate 1, on the height, and gate 2, on the placements.
+  - Skipping once placed: 4b. Never skipping: 4a.
+  - Keeping a throttled surface's content: 4c, at "then it's placed".
+  - `set_airport` keeping the content: 4e.
+- **Gate 5 passed.** Five release captures of KJAC, with the kit loaded: one uncounted with the
+  binary before, then before, after, before and after. All five gave the same six PNGs:
+  `30aef432`, `f2a17c9c`, `4a09c227`, `927976b6`, `da0f1255` and `9988330b` (the first 8 hex
+  digits of each sha256). They match the airport build's captures from earlier today.
+  - A first attempt doesn't count. Its script sourced `env.sh` twice, and the second kept the
+    side worktree's storage root. So it ran without the kit ("building kit not built") or the
+    detail materials. Its runs agreed with one another, but they tested nothing here.
+- **The flight, after.** `--capture-flight` was run with the same timing log, which wasn't
+  committed.
+  - **Before release:** 5 placements, 97 to 185 ms each. Before the change they were 0.60 to
+    0.82 s.
+  - **In flight:** no placements. 16 due surfaces were skipped, about one a second, at the cost
+    of one `content_over` each (0.16 to 0.45 ms, measured before). A skip doesn't restart the
+    throttle, so each new surface is checked once 2 s have passed since the last placement.
+  - **Replay:** the flight replayed bit for bit, 3,750 ticks.
+  - **Why a placement costs more here than the fixture's 86.5 ms:** the app holds more tiles
+    and pavement, and llvmpipe's render threads share the CPU.
+- **Gate 6 passed.**
+  - clippy and fmt are clean.
+  - The full verify on b05c0cae: 991 passed, 0 failed and 32 ignored, in 17 minutes. That's
+    the last verify's 988 and 31, with gates 1, 2 and 4 added and gate 3 ignored.
+  - The cross-check is clean for Windows and macOS.
+
+**Question 1, measured:** in this flight, the kit is placed only before release, at about
+0.1 s a placement on this VM. The lead still proposes no worker for now.
 
 ## Questions for review
 
