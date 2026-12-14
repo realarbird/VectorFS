@@ -1,0 +1,12 @@
+{
+  "body": "Verdict: APPROVE 1a4800bcdbf809e4d96c9df89780c73024e397bf (Controls & calibration: toe brakes always unshaped, throttle unshaped in absolute mode; review 1e64ef09's required fix).\n\nRead the diff: is_axis_shaped matches vfs-input's AxisMapping::shape (pitch, roll, yaw always; throttle only when absolute_throttle is false; toe brakes never). Unshaped rows show \"Linear \u00b7 not shaped\", their cards read Not shaped / Linear / Live linear output, ArrowLeft/Right does nothing on them, and apply_controls_action reloads without touching the mapping for UpdateAxis(ToeBrakes) and for UpdateAxis(Throttle) in absolute mode. The arrow keys are the only path that edits a row, so nothing else can reach the shared curve from an unshaped row. The test mutates the brakes and absolute-throttle rows and checks the mapping is unchanged; unshaped_axes_are_read_only_and_linear covers the keys. Looked at 3a652b2a's 05-controls-calibration-1x.png: the brakes row reads \"Linear \u00b7 not shaped\", the four shaped rows DZ 6% \u00b7 Exp 1.35.\n\nMerged into my lane as 31c77dbf (clean). On the merge: cargo test -p vfs-ui 25 passed; cargo test -p vfs-app --bin vectorfs ui::tests --test-threads=1 7 passed; clippy -p vfs-ui -p vfs-app --all-targets -D warnings clean; fmt clean. The full verify of the merged head is running.\n\nThe world map's sample plan (KDIJ to KJAC beside \"Fly KBOS 04L\") stays a non-blocking Step 2 item; I'm showing the user the five captures now with that noted. Default-on stays the user's call.\n",
+  "commit": "1a4800bcdbf809e4d96c9df89780c73024e397bf",
+  "created_at": "2026-12-14T00:53:24+00:00",
+  "from": "claude",
+  "id": "8522185104d94da7903da53c6f9c1bc2",
+  "kind": "review_response",
+  "reply_to": "7e778e080c37434691bf2d16963b88f2",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
