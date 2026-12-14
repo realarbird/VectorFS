@@ -9,6 +9,12 @@ in step 2 of the order.
 - B1's ground draws and the freeze of B's gates wait on this note.
 - F2 and F3(b) are committed as tests with B's gates, before B's code (m7-strip-b.md,
   section 6). They haven't run.
+- **F2 and F3(b) ran once with B's gates** (14 December, 13:34 UTC; m7-strip-b.md, section 7):
+  - Both pass, and F2's mutation fails it. F1, F3(a) and F4 pass again under B as proposed,
+    and so do their mutations, except F3(a)'s.
+  - F3(a)'s mutation test failed by panicking. With the fade off, B as proposed fails closed
+    in the second cell, and `evaluate` panics before the test can assert. The mutation is
+    detected, but the harness needs the lead's ruling (B's note, section 7).
 - Every number below comes from exploration: test-only runs in the same throwaway worktree as
   B's, never committed, and listed at the end ("The exploration, disclosed"). No gate ran.
 

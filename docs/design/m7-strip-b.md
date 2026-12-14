@@ -17,9 +17,13 @@ no code for it yet.
   B4(c). The rulings are folded into section 5, marked "(the lead's ruling)". They reached
   this session after the tests and B's code were pushed, so the two tests are revised in the
   next commit, still before any run.
-- Every number below comes from exploration: test-only runs in a throwaway worktree, never
-  committed, and listed at the end ("The exploration, disclosed"). No gate ran, and no gate's
-  input changed.
+- **B's gates ran once** (14 December, 13:21 to 13:36 UTC). Section 7 has the results:
+  B4(d) fails, and so does F3(a)'s mutation test. Every other gate passes. Nothing reruns
+  until the lead rules.
+- Every number in sections 1 to 6 comes from exploration: test-only runs in a throwaway
+  worktree, never committed, and listed at the end ("The exploration, disclosed"). No gate
+  had run, and no gate's input changed. Section 7's are the run's, except where it says they
+  come from exploration.
 
 ## Where this starts
 
@@ -727,6 +731,171 @@ just the fin floor's start. At the floor's start in item 6, the committed runs m
 ground (the fin floor's start is where the root image's lowest end is 0.25 m above the plane), so
 the gradient may be larger.
 
+## 7. The run (14 December, 13:21 to 13:36 UTC)
+
+B's gates ran once, in release, on `4478f7f`. B4 ran on `6f27ec7`, which is the same code with
+the other outputs committed. Each output went to its own file in `docs/design/m7-strip-runs/`,
+numbered 14 to 22, and was committed before it was read: 14 to 21 at `6f27ec7`, and B4's (22)
+at `a0ecc3c`. B4 ran last and alone, as frozen, because the lead hadn't answered on its risk.
+
+**The result: two failures.** B4(d) fails, and F3(a)'s mutation test fails by panicking. Every
+other gate passes. Under the lead's ruling, both fail closed: nothing reruns without a ruling
+and a disclosed reason.
+
+| Gate | Output | Result |
+|---|---|---|
+| The build | 14 | 34 s |
+| B6 | 15 | passed, 5 of 5; the mutations below |
+| B5: gate 2, B and D | 16 | passed |
+| B5: slice gates 3 and 4, gate E items 1 to 7 | 17 | passed, 6 tests in 697 s |
+| B1 and B2 | 18 | passed |
+| B3 | 19 | passed |
+| The fade's gates under B | 20 | 10 of 11 passed; F3(a)'s mutation test failed |
+| B7 | 21 | passed |
+| B4 | 22 | failed at (d) |
+
+**B5.** Gate 2 passes under B as proposed and D, so its pin of B as proposed holds. The slice
+gates and gate E's items pass as they did under frozen B. Item 6's ground measure is 4.582 ×
+10⁻¹² across 1.5 b.
+
+**B1 and B2.**
+- **Evaluations by part, none failing:**
+  - the grid, 24,696;
+  - the α sweeps, 353,976;
+  - the Ω̂ sweeps, 192,080;
+  - the slice, 3,825;
+  - near the grid, 20,000;
+  - the envelope, 40,000 (2,393 planes drawn again);
+  - the edges, 52.
+- **Second solutions and memory:** no second solutions, and every sweep is memoryless.
+- **The least dominance margin:** 6.902 × 10⁻², the tail's, at the edge V [0, 40, 0].
+- **The most fallback runs:** 1 of 4, the wing's, at the grid's traced point (α 10°, Ω̂ 0.4,
+  flaps 30°, the decoupled start).
+- **The most updates:** 13 of 24, the fin's, at envelope draw 5,418.
+- **Positive off-diagonal entries:** the wing's M has one in 35 of 634,629 solves, the tail's in
+  7, the fin's in none.
+- **B2:** the check fails in none of each system's 634,629 solves.
+
+**B3.** Frozen B and B as proposed agree to the bit wherever frozen B settles. None of these
+compared points differ:
+
+| Part | Compared | Where frozen B doesn't settle |
+|---|---|---|
+| The grid | 22,646 | 2,050 |
+| The α sweeps | 353,248 | 728 |
+| The Ω̂ sweeps | 191,272 | 808 |
+
+**B7.**
+
+| | Frozen B, median / p99 | B as proposed, median / p99 | Median ratio (bound) | p99 ratio (bound) | The check, per evaluation |
+|---|---|---|---|---|---|
+| Free air | 18.48 / 36.49 µs | 20.07 / 37.69 µs | 1.0861 (1.10) | 1.0329 (1.5) | 1,224 ns |
+| Ground effect | 103.52 / 159.22 µs | 105.15 / 155.38 µs | 1.0158 (1.05) | 0.9759 (1.5) | 1,214 ns |
+
+The check alone, median per solve in free air: the wing's 957 ns, the tail's 210 ns, the fin's
+56 ns. It accounts for most of free air's 1.59 µs.
+
+**The fade's gates under B.** F1 and its two mutations, F2 and its mutation, F3(a), F3(b), and
+F4 and its mutation all pass, with every input.
+- **F2:**
+  - Across ψ₀ the largest change is 1.520 × 10⁻⁸ (draw 50), and across ψ₁ 2.587 × 10⁻¹⁴.
+  - No draw was drawn again, and none of its 1,600 evaluations failed.
+  - Its mutation, a step at ψ₀, changes by 4.807 × 10⁻² and fails it.
+- **F3(a):** 14 cells, 8,400 comparisons with free air, none different.
+- **F3(b):** 897 cells, 585 of them clear of the plane; 175,500 evaluations, none failing.
+- **F4:** none of its comparisons differ in any part. Its mutation differs in 4,320 of the
+  slice's comparisons and 1,952 of the landing draws', as under frozen B.
+
+**B6's mutations, by hand** (freeze item 6). In a scratch copy at `4478f7f`, each condition's
+code was removed alone, and B6's five tests run in debug. Each mutation fails its own test(s),
+and the other tests pass:
+1. **StillChanging's error removed:** the K_B 1 test fails. The solve still fails closed, but
+   on the residual instead.
+2. **Cycle's error removed:** the traced cycle's test fails, also on the residual.
+3. **The check's error removed:** both of the check's tests fail, with no failure returned.
+4. **Both finiteness checks removed** (Γ and the records in the solve, the forces in
+   `try_evaluate`): the NaN test fails, with no failure returned.
+
+**An observation from mutation 4, not a gate.** With the finiteness checks removed, the
+residual check doesn't catch the NaN either. The solve's residual is a running `f64::max`,
+which drops a NaN, so a NaN Γ reads as a residual of 0. The finiteness check runs first, so
+nothing reaches the residual check with a NaN as the code stands. Making the residual carry a
+NaN would change proposal 3's code, so it's for the lead and isn't made.
+
+### The first failure: B4(d)
+
+Over ±10⁻⁹ b, the largest coefficient change:
+
+| α | h₀/b | The largest change (bound 10⁻⁹) |
+|---|---|---|
+| 0° | 0.221882 | 3.445 × 10⁻¹⁰ |
+| 5° | 0.253768 | 7.325 × 10⁻¹⁰ |
+| 10° | 0.283895 | 1.001 × 10⁻⁹, **fails** |
+| 15.06° (the tail strike) | 0.312377 | 1.507 × 10⁻⁹, **fails** |
+
+d_fin crosses 0.25 m at h₀, as the gate places it. d, the common floor's height, is 1.53 to
+1.64 m, so the common floor doesn't act.
+
+(a) to (c) pass:
+- **(a):** the fin's least margin over the slice is 0.195.
+- **(b):** the points where neither floor acts number 765 in free air, 225 at h/b 0.25 and 585
+  at h/b 0.3.
+- **(c):** 1,836 signs compared. Free air's smallest |Cn| among them is 5.114 × 10⁻³, so none
+  is exempt.
+
+**What changes, by exploration after the run.** This is disclosed below. No gate's input
+changed, and nothing reran. The change is in the pitching moment, from the wing's and the
+tail's ground effect, not from the fin floor's start. Cm's change over ±10⁻⁹ b:
+
+| α | B as proposed (the gate) | The fin's own floor off | Frozen B | Floor on less off, the largest of the six |
+|---|---|---|---|---|
+| 0° | 3.445 × 10⁻¹⁰ | 3.531 × 10⁻¹⁰ | 3.531 × 10⁻¹⁰ | 2.38 × 10⁻¹¹ (CY) |
+| 5° | 7.325 × 10⁻¹⁰ | 7.421 × 10⁻¹⁰ | 7.421 × 10⁻¹⁰ | 2.42 × 10⁻¹¹ (CY) |
+| 10° | 1.001 × 10⁻⁹ | 1.012 × 10⁻⁹ | 1.012 × 10⁻⁹ | 2.41 × 10⁻¹¹ (CY) |
+| 15.06° | 1.507 × 10⁻⁹ | 1.522 × 10⁻⁹ | 1.522 × 10⁻⁹ | 3.03 × 10⁻¹¹ (CY) |
+
+- **Without the fin's own floor, and under frozen B,** the change is slightly larger. The gate
+  would fail there too.
+- **It's a slope, not a jump.** Over ±10⁻⁷ b and ±10⁻⁶ b, scaled to ±10⁻⁹ b, the change is the
+  same to four digits. Cm's slope against h/b is 0.50 at α 10° and 0.76 at the tail strike.
+  The bound, 10⁻⁹ over 2 × 10⁻⁹ in h/b, allows a slope of 0.5.
+- **The floor's start is a kink.** At α 10°, Cn's slope against h/b is −8.8 × 10⁻³ above h₀
+  and −1.3 × 10⁻⁴ below it. The floor on less off is the kink times the step, at most
+  3.0 × 10⁻¹¹.
+- **So section 6's third risk is what happened.** Gate E item 6 measures 4.6 × 10⁻¹² at 1.5 b,
+  where ground effect is weak. At h/b 0.28 to 0.31, with α 10° or more, ground effect isn't
+  weak.
+
+**For the lead: a ruling, before anything reruns.** Here is one way, with nothing done:
+- B4(d) measures the floor's start's own part: the change with the fin's own floor, less the
+  change without it, both over ±10⁻⁹ b at h₀, with the bound kept at 10⁻⁹.
+- On the exploration's numbers that would pass, at 3.0 × 10⁻¹¹. That's my earlier offer.
+- B4 would then run once more, with the change disclosed.
+
+### The second failure: F3(a)'s mutation test
+
+- **What happened:**
+  - The mutation, the fade off, ran before the gate. In its first cell (bank 0°, θ 50°,
+    h/b 0.5), all 600 comparisons differ, as in the fade's run.
+  - In its second cell (θ 60°), B as proposed fails closed: the fin's check fails, and
+    `evaluate` panics with "the evaluation failed closed: the fin's solve fails: Check".
+  - The test asserts that the gate's failure list isn't empty. The panic fails the test before
+    the assertion is reached.
+- **The mutation is detected,** twice over: the cell that differs, and the evaluation that
+  fails closed. What failed is the mutation test's harness. It was written in the fade's
+  step 2, before B failed closed, and it calls `evaluate`, which section 6 made panic on a
+  failure. Under frozen B, in the fade's run, the same cells evaluated and differed.
+- **It also says something about B as proposed.** Without the fade, at the scan's failing
+  cells, it fails closed where frozen B gave forces. That's proposal 3 doing its job.
+- **For the lead: a ruling.** One way, with nothing done:
+  - The mutation test alone counts a failure to close as the gate failing, by catching the
+    panic. The gate's code is untouched.
+  - F3(a)'s mutation then runs once more, with the change disclosed.
+
+**Next.** Wait for the lead's rulings on the two failures, then run what they name once more,
+with its output committed before it's read. Then the full verify, and Antigravity's review.
+Nothing lands before Antigravity approves.
+
 ## The exploration, disclosed
 
 - **Where it ran:** a throwaway worktree, detached at `4a7e572`. Nothing from it is committed. Its
@@ -764,6 +933,13 @@ the gradient may be larger.
     `cargo test --release -p vfs-sim --test explore_spin -- --ignored --nocapture`.
 - **What was used:** the frozen profile and evaluator as they stand at `4a7e572`, apart from the
   switches. No gate ran, and no gated file changed.
+- **After the run, for B4(d)'s failure** (section 7): a second throwaway worktree, detached at
+  `a0ecc3c`, with one test added to `strips/gate_b.rs`, `explore_b4d`. It was run with `cargo
+  test --release -p vfs-sim --lib -- --ignored strips::gate_b::explore_b4d --nocapture`.
+  - At B4(d)'s four α, at h₀, it measures the coefficients and their change over ±10⁻⁹ b, with
+    and without the fin's own floor and under frozen B. It also takes the change 10⁻⁴ b either
+    side of h₀ and over ±10⁻⁷ b and ±10⁻⁶ b, and the one-sided slopes 10⁻⁶ b either side.
+  - Nothing from it is committed. No gate reran, and no gated file changed.
 
 ## The lead's review (13 December, 20:00 UTC)
 
