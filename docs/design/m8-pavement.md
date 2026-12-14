@@ -340,6 +340,35 @@ Gate 8 (KJAC unchanged) holds at every step.
     first time. Its log again matched the next run's. A third run of the same binary matched
     13 December's PNGs exactly. All four KBOS runs matched. So it looks tied to the first run
     on a cold machine, perhaps through load timing, rather than to any binary.
+  - **What it isn't (14 December, 13:45 to 14:30 UTC).** The two first runs, twelve hours apart,
+    gave the same PNGs in five of their six shots; taxiway A by day differed between them. Both
+    settled slowly: the kit's terrain at 8 s and 15 s, against 2 to 3 s otherwise. Every run
+    below used the 14 December binary, and each matched 13 December's PNGs in all six shots:
+    - the cache and asset files (9,229 files, 0.96 GB) evicted from the page cache first;
+      it settled in 2 s;
+    - all four CPUs kept busy throughout;
+    - a release build in the other worktree right before it;
+    - every file open delayed by 30 ms, with strace: the GPU started at 8 s and the terrain
+      settled at 15 s, as slow as the first runs;
+    - satellite imagery failing, with strace. The imagery isn't cached on disk, so it's the
+      one input a capture fetches each time. The first six connections refused made 36
+      tiles fail at the start. A reset on every 50th socket read from the 300th made 80 tiles
+      fail while the views settled, down to zoom 13 and finer. Each was retried and arrived
+      before its view went quiet.
+    - No file was created in the cache, the worktree or `~/.cache` during the first run.
+  - **What's left.** The change is 1 level in scattered pixels over the whole frame, sky
+    included, plus about 100 pixels by more at the far hills' outline. That looks like a small
+    change near the horizon moving the auto exposure. What the first process after a restart
+    or a long idle does differently isn't found. The candidates are the virtual disk's
+    host-side cache and the network's first connections, and neither was reproduced.
+  - **A hole found on the way, not shown to matter.** A tile whose fetch failed doesn't count
+    as pending while it waits for its retry (4 s after the first failure), and a view goes
+    quiet after 0.8 s. So a fetch that fails just before a view goes quiet would leave a coarser
+    tile in the shot. The injected failures never landed there. Counting tiles awaiting a
+    retry in the captures' settling would close it. That isn't proposed until it's shown to
+    matter.
+  - **Until it's found,** a gate that compares captures byte for byte runs one capture first
+    to warm the machine, and doesn't count it.
 - **Gate 11.** The KBOS captures (apron and taxiway B, by day and night: runway only, painted,
   asphalt) went to the user on 13 December, with the paint-and-lights choice. The user chose A,
   "Lines and lights" (13 December, 20:37 UTC): generated taxiways draw their yellow centerlines
