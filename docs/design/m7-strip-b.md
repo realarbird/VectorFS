@@ -18,8 +18,10 @@ no code for it yet.
   this session after the tests and B's code were pushed, so the two tests are revised in the
   next commit, still before any run.
 - **B's gates ran once** (14 December, 13:21 to 13:36 UTC). Section 7 has the results:
-  B4(d) fails, and so does F3(a)'s mutation test. Every other gate passes. Nothing reruns
-  until the lead rules.
+  B4(d) fails, and so does F3(a)'s mutation test. Every other gate passes.
+- **The lead ruled** (14 December, 14:07 UTC): B4(d) is restated, and F3(a)'s mutation test
+  counts failing closed as detection. Both run once more. The rulings go to Antigravity with
+  the run (section 7).
 - Every number in sections 1 to 6 comes from exploration: test-only runs in a throwaway
   worktree, never committed, and listed at the end ("The exploration, disclosed"). No gate
   had run, and no gate's input changed. Section 7's are the run's, except where it says they
@@ -892,9 +894,64 @@ tail's ground effect, not from the fin floor's start. Cm's change over ±10⁻�
     panic. The gate's code is untouched.
   - F3(a)'s mutation then runs once more, with the change disclosed.
 
-**Next.** Wait for the lead's rulings on the two failures, then run what they name once more,
-with its output committed before it's read. Then the full verify, and Antigravity's review.
-Nothing lands before Antigravity approves.
+**After the run,** the full `cargo xtask verify` passed on `b733a38`, which records it: 965
+tests passed and 46 ignored, in 11 minutes.
+
+### The lead's rulings on the run (14 December, 14:07 UTC)
+
+The lead read this section, outputs 14 to 22 and the code of B4(d) and F3(a). Both failures are
+the measure's or the harness's, not B's. The rulings come after a result, so they go to
+Antigravity for review with the run. If Antigravity turns the restatement down, the rerun's
+result is set aside.
+
+1. **B4(d), restated:**
+   - At each of the four α, at h₀, β 10°, rudder 0 and the linear start, for each of the six
+     coefficients, take Δ_on = c(h₀/b + 10⁻⁹) − c(h₀/b − 10⁻⁹) with the fin's own floor.
+     Take Δ_off the same way with `Settings { fin_own_floor: false, .. }`.
+   - **The gate:** max over the six of |Δ_on − Δ_off| ≤ 10⁻⁹. A NaN, or an evaluation failing
+     on either side, fails it.
+   - **Reported, not tested:** the largest of Δ_on (the frozen measure, as run) and of Δ_off,
+     so the ground effect's slope stays visible.
+   - **Why:** the frozen measure moves the whole aircraft. Cm's smooth ground-effect slope there
+     is 0.50 to 0.76 per unit h/b, and the bound allows only 0.5. So it fails with no floor at
+     all, and under frozen B. The restated measure is the floor's own change across its start:
+     a jump at the start shows in it in full.
+   - **One hand mutation,** as B6's were done: the fin's own floor jumps at its start. Its
+     images drop by an extra 10⁻³ m whenever it acts. The restated (d) must fail with it, and
+     by how much is reported.
+2. **F3(a)'s mutation test** catches the panic, in the mutation test alone, and the gate's code
+   (`f3a`) is untouched.
+   - The panic counts as detection only when its payload is the fail-closed message, starting
+     "the evaluation failed closed". Any other panic is resumed with `resume_unwind`, so it
+     fails the test.
+   - The test prints the cell where the evaluation failed closed and how many cells differed
+     before it.
+3. **The residual that drops a NaN** (mutation 4's observation) isn't in this change. The
+   finiteness checks run first, and changing proposal 3's code now would reopen B3. It's a
+   follow-up for after B lands: a max that carries a NaN, with its own unit test.
+4. **Then run once more:** B4 whole (a to d, with (d) restated) and F3(a)'s mutation. Each
+   output is committed before it's read, and the two changes are disclosed here. Nothing else
+   reruns. Then the full verify.
+5. **The reruns can go ahead now.** Nothing lands before Antigravity approves.
+
+**How the tests read the rulings,** before the rerun:
+- **B4(d)** evaluates each height with and without the fin's own floor on the same scratch,
+  each evaluation from the linear start, as before.
+  - The test takes each Δ's largest and the gate's maximum so that a NaN carries through. It
+    also fails on any NaN itself, rather than trusting a running `f64::max`. The frozen (d)
+    used one, which drops a NaN (the same trap as the residual's).
+- **F3(a)'s mutation test** can't see `f3a`'s comparisons, since `f3a` is untouched.
+  - It counts the calls `f3a` makes to the settings function, which is 600 for each cell that
+    `f3a` doesn't skip. It finds the skipped cells by `f3a`'s own condition, the lowest end
+    and ψ. From those two it names the cell where the evaluation failed closed.
+  - "How many cells differed before it" is read as the cells `f3a` finished before it. Each of
+    those printed its own line with how many of its 600 differ. The test reports how many
+    cells were finished, and the output shows their lines.
+- **B4(d)'s mutation** runs by hand in a scratch copy, as B6's did. It isn't committed.
+
+**Next.** The test-only commit, the rerun of B4 and F3(a)'s mutation with each output committed
+before it's read, B4(d)'s mutation by hand, then the full verify and the lead's relay to
+Antigravity. Nothing lands before Antigravity approves.
 
 ## The exploration, disclosed
 
