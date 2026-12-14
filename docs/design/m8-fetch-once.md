@@ -1,10 +1,10 @@
 # The fetcher: a finished tile isn't fetched again
 
 **Status: the gates were frozen (14 December, `f1cca4ab`) and the code followed (`94ed2480`).
-Gates 1, 2, 4 and 5 pass. Gate 3's first half passes, but its second half fails as frozen. The
-cause is queueing, not counting; see "As run", which proposes a restatement for review. Gate 6
-is in "As run". For Antigravity: it lands only after the note, the code and the gate 3 ruling
-are all approved. It changes no image.
+Gates 1, 2, 4, 5 and 6 pass. Gate 3's first half passes, but its
+second half fails as frozen. The cause is queueing, not counting. "Gate 3, restated" was
+committed before a fresh run (`d0c69b83`), and that run passes it. For Antigravity: it lands
+only after the note, the code and the gate 3 ruling are all approved. It changes no image.**
 
 ## The problem
 
@@ -199,7 +199,24 @@ else.
    - **What the gaps do show:** every gap is at least its wait, 4, 8 or 16 s, and none is near
      the next wait. That's single counting. Before, the gaps were 0 to 1 s, then doubled waits.
    - **Proposed restatement, for Antigravity:** see "Gate 3, restated". It isn't counted as
-     passed until that's approved. Its fresh run is under item 3a.
+     passed until that's approved. Its fresh run is item 3a.
+
+3a. **Gate 3 restated, on a fresh run: passes, pending Antigravity's ruling.** The restatement
+   was committed at `d0c69b83`, before this run. The after build ran offline with an empty
+   cache: exit 1 after 214 s, "terrain under the start never arrived", as row 1. 1,622 tiles:
+   1,191 failed 6 times, and 431 once (not asked for again). The evaluator also fails the
+   "Before" log, on its 0 s gaps.
+
+   | n | w_n | Bound | Gaps | Largest g_n − w_n | g_n − w_n: +0 / +1 / +2 s |
+   | --- | --- | --- | --- | --- | --- |
+   | 1 | 4 s | < 8 s | 1,191 | +2 s | 152 / 829 / 210 |
+   | 2 | 8 s | < 16 s | 1,191 | +2 s | 0 / 766 / 425 |
+   | 3 | 16 s | < 32 s | 1,191 | +1 s | 17 / 1,174 / 0 |
+   | 4 | 32 s | < 64 s | 1,191 | +2 s | 121 / 725 / 345 |
+   | 5 | 64 s | < 128 s | 1,191 | +2 s | 23 / 1,047 / 121 |
+
+   5,955 gaps, none outside its bounds. No gap is below its wait, and the largest excess is 2 s
+   in every round. So the thinnest margin, round 1, is 2 s under its 8 s bound.
 4. **Gate 4 passes.** The same warm flight as "Before":
 
    | Tile type | Successful loads | Distinct tiles | Extra loads |
@@ -215,8 +232,10 @@ else.
    capture. Before (twice) and after (twice), all six shots hash
    `30aef432 f2a17c9c 4a09c227 927976b6 da0f1255 9988330b`. That's the same set as
    m8-kit-placement.md's gate 5.
-6. **Gate 6:** the full `cargo xtask verify` of `94ed2480` passed: exit 0, 993 passed, 0
-   failed, 32 ignored. The cross-check: pending.
+6. **Gate 6 passes.** The full `cargo xtask verify` of `94ed2480` passed: exit 0, 993 passed, 0
+   failed, 32 ignored. `scripts/cloud/cross-check.sh` is clean on Windows and macOS, run from
+   `d0c69b83`, whose crates are `94ed2480`'s. A first attempt from the side worktree failed
+   only because the disk filled; it was rerun after clearing build caches.
 
 **Mutations,** each run against gates 1 and 2, with the source restored and checked by `cmp`:
 - M1 (`poll` purges `delivered` but not `wanted`) fails gate 2.
