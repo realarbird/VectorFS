@@ -115,9 +115,10 @@ impl Settings {
             section: SectionSettings::default(),
         }
     }
-    /// B with K_B = 16.
+    /// B as proposed (m7-strip-b.md, proposals 1 to 3): K_B 24, the fallback's 50 sweeps at
+    /// most 4 times, the check, the fin's own floor, and failing closed.
     pub(crate) fn bounded() -> Self {
-        Self::with(Formulation::Bounded { updates: 16 })
+        Self { fin_own_floor: true, ..Self::with(Formulation::Checked { updates: 24, sweeps: 50, runs: 4 }) }
     }
     /// Frozen B, the reference B's gates measure against (m7-strip-b.md, section 5): step 2's B,
     /// with K_B = 16, no fallback, no check and the floor as it stands.
@@ -190,10 +191,13 @@ impl Scratch {
     }
 }
 
-/// The ground's images in use: the plane (lowered by the floor), the legs' direction and the
-/// fade's weight w(h) > 0.
+/// The ground's images in use: the plane (lowered by the floor), the fin's own images' plane
+/// (lowered by its own floor in B as proposed, else the same), the legs' direction and the
+/// fade's weight w(h) v(ψ) > 0.
+#[derive(Clone, Copy)]
 struct Images {
     mirror: Mirror,
+    fin: Mirror,
     aft: Vec3,
     weight: f64,
 }
@@ -224,7 +228,22 @@ fn images(p: &Prepared, s: &Settings, ground: Option<Ground>) -> Option<Images> 
     }
     let lowered = (s.floor - least).max(0.0);
     let mirror = Mirror { normal: g.normal, datum_height: g.datum_height + lowered };
-    Some(Images { mirror, aft: mirror.direction(AFT), weight })
+    // Proposal 2: the fin's own images in the plane lowered by max(0, d_min − d_fin), d_fin
+    // the least height of the fin's bound segments' ends and its root image's.
+    let fin = if s.fin_own_floor {
+        let system = &p.systems[FIN];
+        let mut least = f64::INFINITY;
+        for strip in &system.strips {
+            least = least.min(plane.height(strip.a)).min(plane.height(strip.b));
+        }
+        for [a, b] in system.root_images.iter().flatten() {
+            least = least.min(plane.height(*a)).min(plane.height(*b));
+        }
+        Mirror { normal: g.normal, datum_height: g.datum_height + (s.floor - least).max(0.0) }
+    } else {
+        mirror
+    };
+    Some(Images { mirror, fin, aft: mirror.direction(AFT), weight })
 }
 
 /// Adds the images of `source`'s strips at `points` to `out`, [i n + j].
@@ -274,7 +293,9 @@ pub(crate) fn try_evaluate(
     scratch.wing_at_fin.copy_from_slice(&p.wing_at_fin);
     if let Some(img) = &images {
         for k in 0..3 {
-            add_images(&p.systems[k], &p.systems[k].strips, img, false, &mut scratch.work[k].influence);
+            // The fin's own images in the fin's plane; the wing's at the fin stay the wing's.
+            let own = if k == FIN { Images { mirror: img.fin, ..*img } } else { *img };
+            add_images(&p.systems[k], &p.systems[k].strips, &own, false, &mut scratch.work[k].influence);
         }
         add_images(&p.systems[WING], &p.systems[TAIL].strips, img, false, &mut scratch.wing_at_tail);
         add_images(&p.systems[WING], &p.systems[FIN].strips, img, true, &mut scratch.wing_at_fin);
@@ -367,6 +388,19 @@ pub(crate) fn try_evaluate(
         * p.reference.area
         * p.reference.span;
     moment = add(moment, [roll, 0.0, 0.0]);
+
+    // Proposal 3: every strip's force and moment finite, then their sum's.
+    if matches!(s.formulation, Formulation::Checked { .. }) {
+        let finite = |v: &Vec3| v.iter().all(|x| x.is_finite());
+        for (k, work) in scratch.work.iter().enumerate() {
+            if !work.records.iter().all(|r| finite(&r.lift) && finite(&r.drag) && finite(&r.moment)) {
+                return Err(Failure { system: k, why: Why::NonFinite });
+            }
+        }
+        if !(finite(&force) && finite(&moment)) {
+            return Err(Failure { system: FORCES, why: Why::NonFinite });
+        }
+    }
 
     let warning = match p.warning {
         Some(w) => {

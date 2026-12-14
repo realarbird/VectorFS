@@ -7,8 +7,12 @@ use super::evaluate::Commands;
 use super::geometry::{Strip, System, length};
 use super::section::{Coefficients, ControlTerms, Polar, SectionSettings, table};
 
-/// B's update count is at most this (item 5's K_B), so its set history has a fixed size.
-pub(crate) const B_UPDATES_MAX: usize = 16;
+/// B's update count is at most this, so its set history has a fixed size: item 5's K_B of 16
+/// for frozen B, 24 for B as proposed (m7-strip-b.md, proposal 1).
+pub(crate) const B_UPDATES_MAX: usize = 24;
+
+/// The residual at which B as proposed's solve fails (proposal 3), measure 1's.
+pub(crate) const B_RESIDUAL: f64 = 1e-6;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Formulation {
@@ -47,7 +51,6 @@ pub(crate) enum Status {
 
 /// Why a solve of B as proposed fails (m7-strip-b.md, proposal 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code, reason = "B's code, the next commit, constructs every reason")]
 pub(crate) enum Why {
     /// Its matrix fails the check: a diagonal entry not positive, or a row not strictly
     /// dominant.
@@ -465,6 +468,107 @@ impl Context<'_> {
         report
     }
 
+    /// The check (proposal 1): every diagonal entry of M positive and every row strictly
+    /// dominant. Returns whether it passes, the least margin, (Mᵢᵢ − Σⱼ≠ᵢ |Mᵢⱼ|) / Mᵢᵢ (NaN if any
+    /// is), and whether an off-diagonal entry is positive.
+    fn check(w: &Work) -> (bool, f64, bool) {
+        let n = w.n;
+        let (mut passes, mut least, mut positive) = (true, f64::INFINITY, false);
+        for i in 0..n {
+            let diagonal = w.matrix[i * n + i];
+            let mut off = 0.0;
+            for j in 0..n {
+                if j != i {
+                    let m = w.matrix[i * n + j];
+                    off += m.abs();
+                    positive |= m > 0.0;
+                }
+            }
+            let margin = (diagonal - off) / diagonal;
+            let dominant = diagonal > 0.0 && margin > 0.0;
+            passes &= dominant;
+            if margin.is_nan() || margin < least {
+                least = margin;
+            }
+        }
+        (passes, least, positive)
+    }
+
+    /// The fallback (proposal 1): `sweeps` sweeps of projected Gauss–Seidel on M Γ = rhs, in
+    /// strip order from the current Γ, each Γᵢ clamped between its caps' circulations.
+    fn fallback(&self, w: &mut Work, sweeps: u32) {
+        let n = w.n;
+        for _ in 0..sweeps {
+            for i in 0..n {
+                let l = w.lines[i];
+                let mut r = w.rhs[i];
+                for j in 0..n {
+                    if j != i {
+                        r -= w.matrix[i * n + j] * w.gamma[j];
+                    }
+                }
+                let (lo, hi) = (l.per_cl * l.cap_min, l.per_cl * l.cap_max);
+                w.gamma[i] = clamp(r / w.matrix[i * n + i], lo.min(hi), hi.max(lo));
+            }
+        }
+    }
+
+    /// B as proposed's updates (proposal 1): B's, from the start, except that when an update
+    /// returns a set seen before other than the last (a cycle), the fallback runs from the
+    /// current Γ, at most `runs` times, the set is taken again from its Γ, and the updates go
+    /// on. Past `runs`, a cycle goes on as B's updates do. The status is the end's.
+    fn solve_checked(&self, w: &mut Work, updates: u32, sweeps: u32, runs: u32, start: Start) -> SolveReport {
+        let n = w.n;
+        let updates = updates as usize;
+        assert!(updates <= B_UPDATES_MAX, "B runs at most {B_UPDATES_MAX} updates");
+        let mut report = SolveReport::default();
+        let mut count = 0;
+        match start {
+            Start::Linear => {
+                w.sets[..n].fill(0);
+                self.solve_capped(w, 0);
+                report.factorizations += 1;
+                count = 1;
+            }
+            Start::Zero => w.gamma.fill(0.0),
+            Start::Decoupled => {
+                w.gamma.fill(0.0);
+                self.bounded(w, 0);
+                w.gamma.copy_from_slice(&w.g);
+            }
+        }
+        report.status = Status::StillChanging;
+        for _ in 0..updates {
+            report.iterations += 1;
+            self.bounded(w, count);
+            if count > 0 && w.sets[count * n..(count + 1) * n] == w.sets[(count - 1) * n..count * n] {
+                report.status = Status::Settled;
+                break;
+            }
+            if report.fallbacks < runs
+                && count > 1
+                && (0..count - 1).any(|h| w.sets[h * n..(h + 1) * n] == w.sets[count * n..(count + 1) * n])
+            {
+                self.fallback(w, sweeps);
+                report.fallbacks += 1;
+                self.bounded(w, count);
+            }
+            self.solve_capped(w, count);
+            report.factorizations += 1;
+            count += 1;
+        }
+        if report.status != Status::Settled && count > 1 {
+            let last = &w.sets[(count - 1) * n..count * n];
+            if (0..count - 1).any(|h| &w.sets[h * n..(h + 1) * n] == last) {
+                report.status = Status::Cycle;
+            }
+        }
+        report.active = self.bounded(w, B_UPDATES_MAX);
+        report.residual = self.residual(w);
+        report.residual_half = report.residual;
+        report
+    }
+
     fn solve_damped(&self, w: &mut Work, omega: f64, iterations: u32, start: Start) -> SolveReport {
         let n = w.n;
         let mut report = SolveReport { status: Status::Iterated, ..SolveReport::default() };
@@ -528,12 +632,23 @@ impl Context<'_> {
             return Ok(SolveReport::default());
         }
         self.linearize(w);
+        let checked = matches!(formulation, Formulation::Checked { .. });
         let report = match formulation {
             Formulation::Bounded { updates } => self.solve_bounded(w, updates, start),
-            // B as proposed's code follows its gates (m7-strip-b.md, the order's step 3). Until
-            // then it's frozen B, so its gates fail where they should.
-            Formulation::Checked { updates, .. } => {
-                self.solve_bounded(w, updates.min(B_UPDATES_MAX as u32), start)
+            Formulation::Checked { updates, sweeps, runs } => {
+                // Proposal 3: the check before any update, and only a settled set.
+                let (passes, margin, positive) = Self::check(w);
+                if !passes {
+                    return Err(Why::Check);
+                }
+                let mut report = self.solve_checked(w, updates, sweeps, runs, start);
+                report.margin = margin;
+                report.positive_off_diagonal = positive;
+                match report.status {
+                    Status::Settled => report,
+                    Status::Cycle => return Err(Why::Cycle),
+                    Status::StillChanging | Status::Iterated => return Err(Why::StillChanging),
+                }
             }
             Formulation::Damped { omega, iterations } => self.solve_damped(w, omega, iterations, start),
         };
@@ -551,6 +666,21 @@ impl Context<'_> {
                 circulation: w.gamma[i],
                 ..StripRecord::default()
             };
+        }
+        if checked {
+            // Proposal 3: Γ and every coefficient finite, then ρ ≤ 10⁻⁶.
+            let finite = (0..w.n).all(|i| {
+                let r = &w.records[i];
+                w.gamma[i].is_finite()
+                    && w.induced[i].iter().all(|x| x.is_finite())
+                    && [r.alpha_e, r.cl, r.cd, r.cm].iter().all(|x| x.is_finite())
+            });
+            if !finite {
+                return Err(Why::NonFinite);
+            }
+            if report.residual > B_RESIDUAL || report.residual.is_nan() {
+                return Err(Why::Residual);
+            }
         }
         Ok(report)
     }
