@@ -326,6 +326,11 @@ Gate 8 (KJAC unchanged) holds at every step.
   ground the shot shows. Two runs then save identical PNGs: KJAC's six and KBOS's four (generated,
   painted), KJAC's first run with clippy building beside it (13 December). Captures from before
   differ from those after (the beacon's angle, the frame count); the app's look doesn't change.
+  - **One exception since (14 December).** Of four KJAC runs that day, from two binaries,
+    three saved the 13 December PNGs exactly. The first didn't. Two day shots differed across
+    the frame, the threshold's in 0.7% of its pixels by up to 19 levels, and a night shot in 2
+    pixels. Its log matched its rerun's line for line, and the rerun matched exactly. The
+    cause isn't isolated. So a capture shows identity when two runs agree, not from one run.
 - **Gate 11.** The KBOS captures (apron and taxiway B, by day and night: runway only, painted,
   asphalt) went to the user on 13 December, with the paint-and-lights choice. The user chose A,
   "Lines and lights" (13 December, 20:37 UTC): generated taxiways draw their yellow centerlines
