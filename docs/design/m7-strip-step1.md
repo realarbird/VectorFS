@@ -2102,3 +2102,39 @@ committed verbatim at `50fccdb` before it was read. 8 tests passed and 5 failed.
 - **Checked before the commit,** without the pass files: `cargo fmt`, `cargo clippy -D
   warnings` on `vfs-sim`'s targets, and the pairing's two synthetic unit tests. No gate 4 test
   that reads the pass files ran.
+
+**The rerun (condition 4): passed.** It ran once on `9dbe939` at 00:41 UTC, 14 December. Its
+output is `docs/design/m7-strip-runs/12-gate-4-rerun-2.txt`, committed verbatim at `49cdfa0`
+before it was read. All 13 of gate 4's tests passed. One of them,
+`gate_4_pairing_refuses_a_series_shifted_behind_an_unread_symbol`, is meant to panic, and it
+panicked at the guard as intended.
+- **Every point both passes read:** 151 pairs (113 singled, 37 in groups read as columns, 1
+  coincident). The pairing guard didn't fire, and every series the harness names was found.
+- **The margins, largest difference against each tolerance:**
+
+  | Quantity | Largest difference | Where | Tolerance |
+  |---|---|---|---|
+  | α | 0.144° | `202-peak p30` at 10.4° | 0.25° |
+  | cl | 0.0166 | `2412-lift` at 1.96°, the one coincident pair | 0.02 |
+  | cm | 0.0021 | `0009-cm` at 8.2° | 0.005 |
+  | cd | 0.00002 | `2412-drag` and `0009-drag` | 0.0004 |
+
+  The closest is the coincident pair's cl, with 17% of its tolerance left. The next-largest cl
+  difference is 0.0066 (`0009-lift` at 12.3°).
+- **Derived values:** the largest α_L0 difference is 0.045° (page 202 at −10°). cl_max differs
+  by 0.0011 for the 2412 and 0.0066 for the 0009, and cd_min by 0.00002 for both.
+- **Reported, not gated, for the lead:**
+  - **Page 202's cl_max against Figure 53.** At +10° it's 0.049 low in pass A and 0.046 low in
+    pass B. The series' highest symbol, (18.29°, 1.713), was read in pass B only, so neither
+    pass's both-read peak includes it. Figure 53 has 1.710 at +10°. At +30° page 202 is 0.018
+    to 0.019 high. The other deflections agree within 0.008.
+  - **0°'s peak.** Neither pass has a both-read peak at 0°. Its highest symbol, (18.47°,
+    1.524), was read in pass A only, against Figure 53's 1.529.
+  - **Expected gaps:** α_L0 at 0° and +20° is unread in both passes (rulings 2 and 4). The
+    factors are unread in both passes (option (d)). Ruling 3's line for the 0009's peak prints
+    in both passes, at about (13.33°, 1.318). Pass B's rule 6 bracket at 0° over its own reads
+    is −4.45°, and pass B's fit is None.
+  - **Read in one pass only:** 16 points, listed in the output (ruling 1).
+  - **The 0009's windows:** five symbols sit more than 0.3° from their nominal angles (1.32°,
+    5.35° and 6.36° on the mirrored side, plus −5.44°). `nominal_in` prints such symbols by
+    design. Each one still counts at its nominal angle.
