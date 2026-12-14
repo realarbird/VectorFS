@@ -172,6 +172,8 @@ print and change nothing else).
      in the fetcher fix's offline runs too, before and after it. Buildings are slice 2. The gate isn't
      adjusted. **Proposed for Antigravity's ruling:** count buildings' lines apart until slice
      2 brings buildings into `DataStatus`. Without them, the log has 12 warn lines.
+     *(Since: slice 2, m8-data-status-2.md, brings buildings in. Its offline run has 15 warn
+     lines in the whole log, under this cap as frozen.)*
 4. **Gate 4 passes.** The KJAC `--capture-flight` on the runtime cache: no "streamed data" line,
    and the flight replays bit for bit.
    - Terrain was ready at 33.6 s on the first run, against 17.8 s for the fetcher fix's build

@@ -1,8 +1,10 @@
 # Streamed data: buildings in the missing-data status (slice 2)
 
-**Status: gates frozen before code (14 December). Builds on slice 1 (m8-data-status.md,
-`8b4d5fe9`, in review as bus `b917f047`), which this needs. Integration only, as slice 1: the
-UI's notice is Antigravity's (M8 part 3), and reads `DataStatus::missing()`.**
+**Status: gates frozen before code (14 December, `c4ac77cf`), then the code (`2a2d5bf6`). Gates
+1 to 6 pass, and both mutations fail their gates. For Antigravity's review.
+Builds on slice 1 (m8-data-status.md, `8b4d5fe9`, in review as bus `b917f047`), which this
+needs. Integration only, as slice 1: the UI's notice is Antigravity's (M8 part 3), and reads
+`DataStatus::missing()`.**
 
 ## The problem
 
@@ -108,3 +110,41 @@ captures' start rules and every image stay as they are.
    worker doesn't change. Or should the worker share its retry records?
 2. **Should failed building tiles be asked for again?** If yes, it's the next change, and this
    one's "back" then works for buildings too.
+
+## As run (14 December)
+
+The before build is the lane at `8b59e751`, and the after build is `2a2d5bf6`. Both are release
+builds on the cloud VM.
+
+1. **Gate 1: pass.** `the_stream_counts_wanted_tiles_that_failed` passes, with the worker's other
+   eight tests.
+2. **Gate 2: pass.** The three `data_status` tests pass, with buildings missing at 19 s and named
+   in the overlay line. fmt and clippy `-D warnings` are clean on vfs-world and vfs-app.
+3. **Gate 3: pass.** The after build ran offline for 203 s, then exited 1 because terrain under the
+   start never arrived, as in slice 1.
+   - The first per-tile debug line is at 20:53:17, 16 s after the start. `streamed data missing:
+     buildings, 7 tiles` is at 20:53:28, 11 s later, by the log's whole-second stamps.
+   - No `vector tile` line at warn. All 89 per-tile lines are at debug.
+   - 15 warn lines in the whole log, against slice 1's frozen cap of 60:
+     - 4 "missing", one for each source;
+     - 10 "still missing": 3 elevation, 3 imagery, 2 land cover and 2 buildings;
+     - 1 from egui, about the framebuffer's format.
+   - Buildings' count grows as tiles finish their retries: 7 at the first line, 35 a minute later,
+     62 after two. The last of the 89 failed at 20:56:22. Buildings never came back, as the note
+     says.
+4. **Gate 4: pass.** The warm flight has no `streamed data` line. It replayed 3,742 ticks to the
+   same state, bit for bit. Terrain was ready after 19.9 s.
+5. **Gate 5: pass.** All six shots hash `30aef432 f2a17c9c 4a09c227 927976b6 da0f1255 9988330b`:
+   the warm-up, before twice and after twice. These are slice 1's hashes too.
+6. **Gate 6: pass.** `cargo xtask verify` on `2a2d5bf6` in the side worktree: exit 0, 1,007
+   passed, 0 failed, 32 ignored, one more than the lane before it. `scripts/cloud/cross-check.sh`
+   is clean on Windows and macOS.
+
+**Mutations:**
+- M1, counting the whole `failed` set, fails gate 1's third step: "a counted once, and b is no
+  longer wanted", 2 against 1.
+- M2, the per-tile line left at warn, as its own release build run offline, fails gate 3's
+  second check: 90 `vector tile` lines at warn, and 105 warn lines in all. *(90, not 89: one more
+  tile finished its retries within the 203 s.)*
+
+Sources were restored after each mutation, and checked against copies with `cmp`.
