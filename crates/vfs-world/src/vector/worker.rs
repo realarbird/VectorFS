@@ -309,7 +309,12 @@ fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
         let now = WallClock.now();
         let deferred = match &loaded {
             Err(VectorError::Deferred(until)) => Some(*until),
-            Err(VectorError::Http(_) | VectorError::Io(_) | VectorError::RetryAfter(_)) => {
+            Err(
+                VectorError::Http(_)
+                | VectorError::Unreached(_)
+                | VectorError::Io(_)
+                | VectorError::RetryAfter(_),
+            ) => {
                 let (attempt, _) = retries.entry((epoch, key)).or_insert((0, 0));
                 *attempt += 1;
                 if *attempt < 4 {

@@ -208,9 +208,9 @@ fn fixed_host_and_headers_exclude_unapproved_endpoints() {
     assert_eq!(UA, "VectorFS/0.2.0");
     // The real agent has redirects disabled, a global 15s timeout and only app-version UA.
     let http = Http::new();
-    assert_eq!(http.0.config().max_redirects(), 0);
+    assert_eq!(http.agent.config().max_redirects(), 0);
     assert!(
-        matches!(http.0.config().user_agent(), ureq::config::AutoHeaderValue::Provided(v) if v.as_str()==UA)
+        matches!(http.agent.config().user_agent(), ureq::config::AutoHeaderValue::Provided(v) if v.as_str()==UA)
     );
 }
 
@@ -367,4 +367,90 @@ fn a_gzip_body_is_charged_its_compressed_size_and_decoded() {
         read_body(bomb.as_slice(), Some("gzip"), MAX_PBF_BYTES),
         Err(VectorError::Limit("expanded HTTP body"))
     ));
+}
+
+/// Fails its first requests with `errors`, then hands the rest to `inner`.
+struct FailFirst {
+    errors: VecDeque<VectorError>,
+    inner: Box<dyn Transport>,
+}
+impl Transport for FailFirst {
+    fn get(&mut self, r: &Request) -> Result<Response> {
+        match self.errors.pop_front() {
+            Some(error) => Err(error),
+            None => self.inner.get(r),
+        }
+    }
+}
+fn failing_first(h: &mut Harness, errors: Vec<VectorError>) {
+    let placeholder = FakeTransport { replies: VecDeque::new(), seen: h.seen.clone() };
+    let inner = std::mem::replace(&mut h.client.transport, Box::new(placeholder));
+    h.client.transport = Box::new(FailFirst { errors: errors.into(), inner });
+}
+
+/// docs/design/m8-region-budget.md, gate 1: a request that got no response charges nothing, and
+/// one that got some of one still charges its whole reservation.
+#[test]
+fn a_request_that_got_no_response_charges_the_ledger_nothing() {
+    use crate::vector::cache::Journal;
+    let region = VectorRegion::around(key()).unwrap();
+    // A cold load asks for the metadata twice (the generation, then the latest planet's), then
+    // for the tile.
+    let replies = || vec![response(metadata()), response(metadata()), response(FIXTURE.to_vec())];
+    let mut clean = harness(replies());
+    clean.load().unwrap();
+    let (_, _, clean_charge, _) = clean.client.disk.ledger(&region).unwrap();
+    let mut h = harness(replies());
+    failing_first(&mut h, vec![VectorError::Unreached("offline".into())]);
+    assert!(matches!(h.load(), Err(VectorError::Unreached(_))));
+    let (_, records, charged, _) = h.client.disk.ledger(&region).unwrap();
+    assert_eq!(charged, 0);
+    assert!(
+        matches!(
+            records.as_slice(),
+            [
+                Journal::Reserve { id: 0, bytes: MAX_METADATA_BYTES, key: None },
+                Journal::Settle { id: 0, bytes: 0 }
+            ]
+        ),
+        "one reservation, settled at 0"
+    );
+    h.load().unwrap();
+    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
+    assert_eq!(charged, clean_charge, "as if the failure never happened");
+    assert_eq!(clean_charge, 2 * metadata().len() as u64 + FIXTURE.len() as u64);
+
+    let mut h = harness(Vec::new());
+    failing_first(&mut h, vec![VectorError::Http("connection reset".into())]);
+    assert!(matches!(h.load(), Err(VectorError::Http(_))));
+    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
+    assert_eq!(charged, MAX_METADATA_BYTES, "something arrived, so the whole reservation stays");
+}
+
+/// docs/design/m8-region-budget.md, gate 2: the real agent, against a local plain-HTTP listener,
+/// tells a request that got no response from one that got part of one.
+#[test]
+fn the_agent_tells_a_request_that_got_no_response() {
+    use std::{io::Write, net::TcpListener, thread};
+    let http = Http::with_proxy(None);
+    let get = |port: u16| http.call(http.agent.get(format!("http://127.0.0.1:{port}/14/1/1.pbf")));
+    // A listener that reads the request, sends `reply` and closes.
+    let serve = |reply: &'static [u8]| {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 4096]);
+            stream.write_all(reply).unwrap();
+        });
+        port
+    };
+    let refused = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    assert!(matches!(get(refused), Err(VectorError::Unreached(_))), "connection refused");
+    assert!(matches!(get(serve(b"")), Err(VectorError::Unreached(_))), "closed without a byte");
+    assert!(matches!(get(serve(b"HTTP/1.1 2")), Err(VectorError::Http(_))), "part of a status line");
+    let mut response =
+        get(serve(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello")).unwrap();
+    let reader = response.body_mut().with_config().limit(MAX_INPUT_BYTES).reader();
+    assert_eq!(read_body(reader, None, MAX_PBF_BYTES).unwrap(), (b"hello".to_vec(), 5));
 }
