@@ -8,7 +8,18 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 01:40 UTC).** Since 00:45:
+- **Latest (14 December, 02:15 UTC).** Since 01:40:
+  - **Presets step 1's code** (`082f0c27`, `presets.rs` and the window start; bus `faedf866`,
+    reply to `aa5cb61b`): gates 1 to 6 as tests, four mutations caught, and the KJAC captures
+    equal to 13 December's. Full verify on `7930ef63`: 979/0/31 in 76 groups, cross-check
+    clean. It lands only after the note and the code are approved.
+  - **One capture run wasn't byte-exact** (bus `53857bed`, recorded in m8-pavement.md at
+    `7930ef63`): the first of four runs from two binaries differed in 3 of 6 KJAC shots; its
+    rerun matched. Cause not isolated.
+  - **Claude2's fade step 2 is in** (`6ec6c594` code and tests, `f9f797ba` the run's output,
+    `d0943101` the record: F1, F3(a) and F4 passed; `a3e4f896` folds in the lead's notes;
+    `d82c06bd` the tumble's ignored reproduction). The lead is reproducing it before relaying.
+- **Before that (14 December, 01:40 UTC).** Since 00:45:
   - **The merged lane passes** (`31c77dbf`, UI step 1's fix merged): 972/0/31 in 76 groups,
     cross-check clean on Windows and macOS.
   - **Gate 4 passed** on Claude2's fix (`9dbe939f`, peak keys built from
