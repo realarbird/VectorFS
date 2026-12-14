@@ -384,12 +384,18 @@ impl Context<'_> {
         capped
     }
 
+    /// ρ, the largest |Γ − G(Γ)| over ½ U c. A NaN anywhere makes it NaN, so the check on it
+    /// fails closed by itself (m7-strip-b.md, section 8). For finite values it's `f64::max`'s.
     fn residual(&self, w: &Work) -> f64 {
         let mut worst: f64 = 0.0;
         for i in 0..w.n {
             let diff = (w.gamma[i] - w.g[i]).abs();
             if diff != 0.0 {
-                worst = worst.max(diff / (0.5 * self.speed * self.system.strips[i].chord));
+                let r = diff / (0.5 * self.speed * self.system.strips[i].chord);
+                // Once NaN, it stays NaN: `r > NaN` is false.
+                if r.is_nan() || r > worst {
+                    worst = r;
+                }
             }
         }
         worst
