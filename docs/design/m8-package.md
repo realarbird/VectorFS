@@ -241,6 +241,16 @@ set listed, copied from row 3's cache, and makes the first offline `--capture-fl
     but lose file and line.
   - A full `strip` takes it to 31 MB.
   - The Mac binary isn't measured here.
+  - *Since, measured (14 December, a test program with the release profile's debug setting):*
+    std's backtrace keeps function names after `strip --strip-debug`. With
+    `objcopy --only-keep-debug` writing a `.debug` file and `objcopy --add-gnu-debuglink`
+    pointing the stripped binary at it, the backtrace has file and line again whenever that file
+    is beside the binary. So a Linux tree could ship at 39 MB and keep its `.debug` apart, at no
+    cost to crash reports. Linux isn't a shipped platform in M8, so this waits.
+  - *For the shipped platforms, to check on their machines:* the bundle copies neither the Mac
+    build's `.dSYM` nor the Windows build's `vectorfs.pdb`. On a Mac, the binary's symbol table
+    should still name functions. On Windows, a report without the PDB may name none. Part 7's
+    Windows smoke test should look at a crash report, and decide whether the zip ships the PDB.
 
 ## Not in part 2
 
