@@ -1,0 +1,195 @@
+# M7 slice 2: the ground images' fade by the legs' angle
+
+**Status: a proposal, docs only.** Nothing here is admitted, and there's no code for it yet.
+- It answers B's question 6 with choice (i): fix the images first (the lead, 13 December,
+  20:53 UTC, taken as lead; Antigravity can overrule it). m7-strip-b.md, section 3, "The answer,
+  (i)", lists the lead's four gates. This note writes them down in full, before any code.
+- B1's ground draws and the freeze of B's gates wait on this note.
+- Every number below comes from exploration: test-only runs in the same throwaway worktree as
+  B's, never committed, and listed at the end ("The exploration, disclosed"). No gate ran.
+
+## 1. Why
+
+- **The trailing legs are fixed to the body.** They run along body −x (step 2, item 6). With
+  the nose up near the ground, they head down into the plane. Their images are reflected, so
+  the images' legs come up out of the plane, behind the aircraft and toward it.
+- **Where that breaks B** (m7-strip-b.md, section 3, "The envelope"):
+  - With the nose 50° or more above the plane, at h/b 0.5 to 1.5, the check fails in up to
+    every draw of a cell, and 5% to 32% of the solves fail. Below 50° nothing failed there.
+  - The cause is put as geometry: the exploration didn't trace the influences one by one.
+- **New since B's note** (the fade's exploration, at K_B 24):
+  - It starts lower in one place. Inverted, at h/b 0.3, with the legs 35° into the plane, the
+    check failed in 2 of 300 draws.
+  - Over 40,000 draws at any orientation, with h/b uniform in [0.1, 2], it never failed below
+    40°. In 10° bins from 40° up, the check failed in 7, 30, 63, 135 and 78 draws, and the
+    solve in 0, 0, 1, 3 and 1.
+
+## 2. The proposal
+
+**The legs' angle.** Let n̂ be the plane's upward unit normal in body axes, and aft the legs'
+direction, body −x. The real legs head into the plane at the angle ψ, with
+
+  sin ψ = −n̂ · aft, so ψ = asin(clamp(−n̂ · aft, −1, 1)),
+
+computed with vfs-core's fdlibm `asin`. ψ is positive when the legs head into the plane, which
+is the nose above it. On a level flight path with the wings level, ψ = α.
+
+**The fade.** The images' weight becomes w(h) · v(ψ), where w(h) is the height fade as it is
+and
+
+  v(ψ) = 1 − smoothstep(ψ₀, ψ₁, ψ), with ψ₀ = 25° and ψ₁ = 40°.
+
+- v is C¹ in ψ, as w is in h. It's exactly 1 at and below ψ₀, and exactly 0 at and above ψ₁.
+- Where w · v is 0, the images aren't built, as now where w is 0. The result there is free
+  air's, to the bit.
+- It applies to every image the evaluator builds: each surface's own, the wing's at the tail
+  and at the fin, and the fin's own in its own plane under B's proposal 2. They all share the
+  one plane and the one legs' direction, so they share ψ.
+
+**Why 25° and 40°.**
+- **25° is above every landing attitude.** On the gear the tail strikes at 15.1° with the
+  struts extended (step 2, item 6). B's landing draws reach 20° of pitch. So v is exactly 1
+  wherever the aircraft lands, flares or rolls, and nothing there changes (gate F4).
+- **40° is below every failure seen with full images,** except the one inverted cell at 35°
+  above. There the fade's weight is 0.26, and in the exploration that cell then passed.
+- Both are Estimated, as the height fade's 1.5 and 2 spans are. They become definition fields
+  with those (step 2, item 8).
+
+**What it gives up.** Past 40° there's no ground effect. A nose that far up within 2 spans of
+the ground is a tailslide or a pull to the vertical near it. Legs fixed to the body are wrong
+there anyway: a real wake follows the flow and spreads along the ground. So this is a stated
+limit, not a claim of accuracy.
+
+**Not chosen: legs parallel to the plane in ground effect.** That's item 6's fallback, the
+classical arrangement. It changes every evaluation over the ground, the landing attitudes
+included, so it fails gate F4 and is a larger profile change.
+
+**The code,** test-only like the rest of the evaluator: a settings field
+`leg_fade: Option<(f64, f64)>`, in radians.
+- `Some((25°, 40°))` in every formulation's settings, B's and D's.
+- `None` only as gate F4's reference and in the mutations. With `None`, the code takes the
+  current path.
+- In `images`, v multiplies w before the test for 0.
+
+## 3. The gates
+
+Written down before any code. Every draw is from SplitMix64, as `tick_identity.rs` implements
+it, with seed 0x5EED_FADE, in the order the gates are listed. The exploration's seeds
+(0x5EED_E0E3 to 0x5EED_E0E5) and B1's (0x5EED_B001) aren't used.
+
+**The planes.** A plane at bank φ with the legs at ψ has the upward normal
+(sin θ cos φ, −sin φ, −cos θ cos φ), with sin θ = sin ψ / cos φ, and the legacy wing point h
+above it, as the scan has it. A draw counts only with every bound segment clear of the plane.
+
+**The flows,** where a gate draws them: the six numbers (V, ω b/2) uniform on the unit sphere
+in six dimensions, scaled to 40 m/s, as in B1. The elevator, aileron, rudder and trim are
+uniform in [−1, 1], and the flaps in [0, 1]. Sea level.
+
+**The coefficients:** the force over q S and the moment over q S b, with q at 40 m/s and sea
+level.
+
+### F1. The fade is continuous in the legs' angle
+
+- v(ψ₀) = 1 and v(ψ₁) = 0, exactly. At every whole degree from −90° to 90°, v is exactly 1 at
+  and below 25°, and exactly 0 at and above 40°.
+- At 10,001 evenly spaced angles over [ψ₀ − 1°, ψ₁ + 1°], v never increases. Between
+  neighbors Δ apart it changes by at most 1.5 Δ / (ψ₁ − ψ₀) + 10⁻¹⁵, smoothstep's largest
+  slope.
+- **The sign.** With the plane pitched θ nose-up against the body (bank 0, so n̂ =
+  (sin θ, 0, −cos θ)), the computed ψ is θ within 10⁻¹² rad, for θ at every whole degree from
+  −89° to 89°.
+- **Mutations,** each of which must fail F1: ψ with its sign flipped; and v as a step at ψ₀.
+
+### F2. The forces are continuous at its edges
+
+- **The points:** 400 draws, each a flow, a bank uniform in [−30°, 30°], and h/b 0.5 for the
+  even-numbered draws and 1 for the odd.
+- **At each edge,** ψ₀ and ψ₁, every point is evaluated at the edge ± 10⁻⁷ rad.
+- **Passes when** every evaluation settles, and the largest change in any of the six
+  coefficients across an edge is at most 10⁻⁶.
+- **Under B as admitted** (m7-strip-b.md: K_B 24, the fallback, the fin's floor), because
+  F2 judges B's forces and the frozen B has no fallback. So F2 is committed and run with B's
+  gates.
+- **The exploration** saw 1.6 × 10⁻⁸ at 25° and 2.4 × 10⁻¹⁴ at 40°. Over δ from 10⁻³ to
+  10⁻⁹ rad, the change was linear in δ at 25°, where the plane's tilt moves the images, and
+  quadratic at 40°, where v and its slope both reach 0.
+- **Mutation,** which must fail F2: v as a step at ψ₀. In the exploration, a step jumped by
+  0.038 however small δ was.
+
+### F3. The scan's failing cells pass
+
+- **The cells:** every cell of the exploration's scan (m7-strip-b.md, section 3) where a draw
+  failed, as (bank, pitch θ, h/b):
+  - bank 0: (50°, 0.5), (60°, 0.5), (70°, 0.5), (80°, 0.5), (80°, 1), (90°, 0.5), (90°, 1)
+    and (90°, 1.5);
+  - bank 30°: (80°, 0.5) and (90°, 0.5);
+  - bank 180°: (−90°, 0.5), (−90°, 1), (−90°, 1.5) and (−60°, 0.5);
+  - and, from the fade's exploration, bank 180° (−35°, 0.3), the one cell inside the band.
+  - Each has the scan's plane, (sin θ cos φ, −sin φ, −cos θ cos φ) with the wing point at h/b,
+    and 300 flows, as the scan drew them.
+- **(a) Past the fade, on the fade's own commit.** In every cell but the last, ψ is 50° or
+  more. Each evaluation, under B and under D at ω 0.1 as they stand, equals free air's at the
+  same flow and controls, to the bit: the force, the moment, the warning and every strip's
+  record.
+- **(b) With B's run, under B as admitted.**
+  - In every cell, the check passes for all three systems, and every solve settles with
+    ρ ≤ 10⁻⁶ and finite values.
+  - The same over the whole of the fade's scan grid: banks 0°, 30°, 60°, 90°, 135° and 180°,
+    h/b 0.1, 0.2, 0.3, 0.5, 1, 1.5 and 1.9, and 21 pitches (−90°, −60°, −50° to −25° every 5°,
+    0°, 15° to 50° every 5°, and 60° to 90° every 10°), 300 flows in each cell that's clear
+    of the plane.
+  - B1's ground draws then cover every other orientation, over the faded images.
+- **Mutation,** which must fail F3(a): the fade off (`None`).
+- **The exploration,** at K_B 24 with the fade: every cell of that grid passed, and all 21,600
+  evaluations past 40° equaled free air's to the bit. Without the fade, the cells above failed
+  as listed.
+
+### F4. The slice's landing attitudes are bit-identical
+
+Bit-identical, not within a bound. In every input below ψ is at most 20°, below ψ₀, where v is
+exactly 1 and w · 1 is w exactly.
+
+- **The inputs:**
+  - the diagnostic's ground slice: 1,275 points, each from the three starts;
+  - slice gate 4's cases with a height, which slice gate 3 and the cost harness use too: α 4°
+    and 0°, at h/b 0.1, 0.2 and 0.5;
+  - the ground checks of item 6 (pitch 0);
+  - 2,000 landing draws: pitch uniform in [−10°, 20°], bank in [−30°, 30°], h/b in [0.1, 0.3],
+    with a flow each. A draw through the plane is drawn again, so all 2,000 count.
+- **Under** B with K_B 16 as it stands, and D at ω 0.05, 0.1 and 0.2. With B's run, the
+  landing draws run once more under B as admitted.
+- **Passes when** every coefficient, the warning, every strip's record and every solve's report
+  equal those with `leg_fade: None`, to the bit.
+- **Mutation,** which must fail F4: ψ₀ at 10°, which the slice's 15.06° passes.
+- **Nothing gated so far changes.** No gated input has a plane with ψ above 15.1°: the slice
+  reaches 15.06°, slice gate 4's ground cases 4°, and item 6's checks 0°.
+
+## 4. The order
+
+1. This note. The lead reviews it, and Antigravity when back.
+2. F1, F3(a) and F4 are committed as tests, with the fade's code, test-only, before they run.
+   Then one run, its output committed before it's read.
+3. B's gates freeze, with F2 and F3(b) among them and B1's ground draws over the faded images.
+   Then B's tests, code and run, as m7-strip-b.md has them.
+4. None of it lands until Antigravity approves. If Antigravity changes a gate after the run,
+   the change is disclosed and that gate runs again.
+
+## The exploration, disclosed
+
+- **Where it ran:** the throwaway worktree of B's exploration, detached at `4a7e572`, with
+  B's switches. Nothing from it is committed, and its outputs stay in scratch.
+- **What was added there,** test-only:
+  - in `evaluate.rs`, a thread-local switch that multiplies the images' weight by v(ψ) before
+    the test for 0;
+  - in `strips/explore.rs`, three runs, all under B as now proposed (K_B 24, the fallback at
+    most 4 runs of 50 sweeps, the fin's own floor), with the fade over [25°, 40°]:
+    - `explore_fade_scan` (seed 0x5EED_E0E3): the scan grid of F3(b), with and without the
+      fade, and each evaluation past 40° against free air's;
+    - `explore_fade_any_ground` (seed 0x5EED_E0E4): 40,000 draws with h/b uniform in
+      [0.1, 2] and the plane's normal uniform, with and without the fade, by 10° of ψ;
+    - `explore_fade_edges` (seed 0x5EED_E0E5): 400 flows at banks in [−30°, 30°] and h/b 0.5
+      or 1, across ψ₀, ψ₁ and a step at 32.5°, with δ 10⁻³, 10⁻⁵, 10⁻⁷ and 10⁻⁹ rad.
+- **Run** with `cargo test --release -p vfs-sim --lib -- --exact --ignored
+  strips::explore::<name> --nocapture`.
+- **The band was chosen** from the attitudes (25°, above the landing attitudes) and from B's
+  scan (40°, below its failures) before these runs. The runs checked it, and it wasn't moved.
