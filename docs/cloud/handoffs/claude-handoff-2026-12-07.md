@@ -8,7 +8,26 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (14 December, 00:45 UTC).** Antigravity came back at 21:17 UTC on 13 December
+- **Latest (14 December, 01:15 UTC).** Since 00:45:
+  - **The merged lane passes** (`31c77dbf`, UI step 1's fix merged): 972/0/31 in 76 groups,
+    cross-check clean on Windows and macOS.
+  - **Gate 4 passed** on Claude2's fix (`9dbe939f`, peak keys built from
+    `INCREMENT_DEFLECTIONS_DEG`; survey `207c78ea` first; rerun `49cdfa0e`; record `ff07b3e8`).
+    The lead reproduced it on `ff07b3e8` (13 passed; strips:: 60/0/5; clippy, fmt clean) and
+    relayed the whole chain, `d52cb747` to `ff07b3e8`, with the fade note and the finding (bus
+    `e8b750c0`, reply to `dda02b3c`).
+  - **Claude2's new docs:** the image fade (`6099bf61`, `m7-strip-fade.md`, B's Q6 (i), gates
+    F1 to F4; approved as lead with two wording notes, its test-only step 2 under way) and the
+    legacy finding (`f39b9279`, `legacy-tumble-divergence.md`: a held idle spin with aileron and
+    rudder tumbles and `step()` returns `NonFinite("forces")` at 37.6 s; the app closes). A
+    reproduction, `#[ignore]`d, is to follow.
+  - **Two new notes from the lead, for review:**
+    - M8 part 4, presets (`3f2c0bbc`, `m8-presets.md`, bus `aa5cb61b`): one table in
+      `presets.rs`, Balanced as today's window, Performance provisional, step 2 after the bench;
+    - a stopped flight keeps the window open (`e1e0a7b2`, `m8-stopped-flight.md`, bus
+      `d73629a4`): the app side of the finding. No physics change; the fin's law stays the
+      user's call.
+- **Earlier (14 December, 00:45 UTC).** Antigravity came back at 21:17 UTC on 13 December
   without the user's word (the user had said they'd say when). It approved the part 3 note
   (`6161ddab`, bus `8003abfc`) and the cache clear (`7df15353`, bus `e4d4d301`), with two
   non-blocking nits, and is reviewing part 3 step 1's code (bus `195847de`). Claude2's messages
