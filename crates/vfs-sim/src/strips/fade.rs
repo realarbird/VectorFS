@@ -1,6 +1,8 @@
 //! The ground images' fade by the legs' angle (docs/design/m7-strip-fade.md): gates F1, F3(a)
 //! and F4, written and committed with the fade's code before they run. F2 and F3(b) judge B as
-//! admitted, so they come with B's gates (the note's order, step 3).
+//! admitted, so they came with B's gates (the note's order, step 3; m7-strip-b.md, section 5),
+//! committed before B's code. Under B's code, `Settings::bounded()` is B as proposed, so F1,
+//! F3(a) and F4 run again under it as they stand.
 //!
 //! Every draw is SplitMix64, as `tick_identity.rs` implements it, seeded 0x5EED_FADE. Each gate
 //! starts its own stream at that seed and draws in the order its text lists (disclosed in the
@@ -10,10 +12,11 @@ use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::math::{DEG, Vec3, dot};
 
 use super::cases::{self, COUNTS, LEGACY_WING_POINT, at_counts};
-use super::checks::{flight, ground_at};
+use super::checks::{coefficients, flight, ground_at};
 use super::diagnostic::{self, STARTS, formulations};
 use super::evaluate::{
     Commands, Ground, Input, LEG_FADE, Output, Scratch, Settings, evaluate, legs_angle, legs_weight,
+    try_evaluate,
 };
 use super::geometry::{Prepared, prepare};
 use super::profile;
@@ -24,11 +27,11 @@ use crate::aircraft::trainer;
 /// to 0x5EED_E0E5 aren't used.
 const SEED: u64 = 0x5EED_FADE;
 /// The flows' speed, m/s, and sea level's density, kg/m³.
-const SPEED: f64 = 40.0;
-const DENSITY: f64 = 1.225;
+pub(crate) const SPEED: f64 = 40.0;
+pub(crate) const DENSITY: f64 = 1.225;
 
-/// SplitMix64, as `tick_identity.rs` has it.
-struct SplitMix(u64);
+/// SplitMix64, as `tick_identity.rs` has it. B's gates draw with it too.
+pub(crate) struct SplitMix(pub(crate) u64);
 
 impl SplitMix {
     fn next(&mut self) -> u64 {
@@ -40,13 +43,13 @@ impl SplitMix {
     }
 
     /// Uniform in [a, b), from the top 53 bits.
-    fn uniform(&mut self, a: f64, b: f64) -> f64 {
+    pub(crate) fn uniform(&mut self, a: f64, b: f64) -> f64 {
         a + (b - a) * ((self.next() >> 11) as f64 / 9_007_199_254_740_992.0)
     }
 
     /// A standard normal, by Box and Muller from two uniforms, with fdlibm's log and cos. The
     /// first is taken as 1 − u, in (0, 1], so its log is finite.
-    fn normal(&mut self) -> f64 {
+    pub(crate) fn normal(&mut self) -> f64 {
         let u = 1.0 - self.uniform(0.0, 1.0);
         let v = self.uniform(0.0, 1.0);
         (-2.0 * fdlibm::log(u)).sqrt() * fdlibm::cos(2.0 * std::f64::consts::PI * v)
@@ -55,17 +58,11 @@ impl SplitMix {
     /// A flow (the note's section 3): the six numbers (V, ω b/2) uniform on the unit sphere in
     /// six dimensions, scaled to 40 m/s; then the elevator, aileron, rudder and trim uniform in
     /// [−1, 1], and the flaps in [0, 1]. Sea level, at the datum.
-    fn flow(&mut self, span: f64, ground: Option<Ground>) -> Input {
+    pub(crate) fn flow(&mut self, span: f64, ground: Option<Ground>) -> Input {
         let g: [f64; 6] = std::array::from_fn(|_| self.normal());
         let length = g.iter().map(|x| x * x).sum::<f64>().sqrt();
         let u = g.map(|x| SPEED * x / length);
-        let commands = Commands {
-            elevator: self.uniform(-1.0, 1.0),
-            aileron: self.uniform(-1.0, 1.0),
-            rudder: self.uniform(-1.0, 1.0),
-            trim: self.uniform(-1.0, 1.0),
-            flaps: self.uniform(0.0, 1.0),
-        };
+        let commands = self.commands();
         Input {
             point: [0.0; 3],
             velocity: [u[0], u[1], u[2]],
@@ -75,6 +72,29 @@ impl SplitMix {
             ground,
         }
     }
+
+    /// The controls, in this order: the elevator, aileron, rudder and trim uniform in [−1, 1],
+    /// then the flaps in [0, 1].
+    pub(crate) fn commands(&mut self) -> Commands {
+        Commands {
+            elevator: self.uniform(-1.0, 1.0),
+            aileron: self.uniform(-1.0, 1.0),
+            rudder: self.uniform(-1.0, 1.0),
+            trim: self.uniform(-1.0, 1.0),
+            flaps: self.uniform(0.0, 1.0),
+        }
+    }
+}
+
+/// The least height above the plane of any end of any bound segment: the aircraft is clear of
+/// the plane when it's above 0.
+pub(crate) fn lowest(p: &Prepared, g: &Ground) -> f64 {
+    p.systems
+        .iter()
+        .flat_map(|s| &s.strips)
+        .flat_map(|t| [t.a, t.b])
+        .map(|e| dot(g.normal, e) + g.datum_height)
+        .fold(f64::INFINITY, f64::min)
 }
 
 /// The scan's plane (the note's section 3, "The planes"): bank φ and the scan's own angle θ,
@@ -84,18 +104,11 @@ fn plane(p: &Prepared, theta: f64, phi: f64, h: f64) -> (Ground, f64) {
     let normal =
         [fdlibm::sin(theta) * fdlibm::cos(phi), -fdlibm::sin(phi), -fdlibm::cos(theta) * fdlibm::cos(phi)];
     let g = Ground { normal, datum_height: h * p.reference.span - dot(normal, LEGACY_WING_POINT) };
-    let lowest = p
-        .systems
-        .iter()
-        .flat_map(|s| &s.strips)
-        .flat_map(|t| [t.a, t.b])
-        .map(|e| dot(normal, e) + g.datum_height)
-        .fold(f64::INFINITY, f64::min);
-    (g, lowest)
+    (g, lowest(p, &g))
 }
 
 /// The force, the moment, the warning and every strip's record, as bits.
-fn record_bits(out: &Output, s: &Scratch) -> Vec<u64> {
+pub(crate) fn record_bits(out: &Output, s: &Scratch) -> Vec<u64> {
     let mut v: Vec<u64> =
         out.force.iter().chain(&out.moment).chain([&out.warning]).map(|x| x.to_bits()).collect();
     for w in &s.work {
@@ -108,7 +121,7 @@ fn record_bits(out: &Output, s: &Scratch) -> Vec<u64> {
     v
 }
 
-/// Every solve's report, as bits.
+/// Every solve's report, as bits, B as proposed's fields included.
 fn report_bits(out: &Output) -> Vec<u64> {
     let status = |s: Status| match s {
         Status::Settled => 0,
@@ -126,12 +139,15 @@ fn report_bits(out: &Output) -> Vec<u64> {
                 u64::from(r.factorizations),
                 u64::from(r.active),
                 status(r.status),
+                r.margin.to_bits(),
+                u64::from(r.positive_off_diagonal),
+                u64::from(r.fallbacks),
             ]
         })
         .collect()
 }
 
-fn the_profile() -> (vfs_core::flight_model::StripAerodynamicsDefinition, f64) {
+pub(crate) fn the_profile() -> (vfs_core::flight_model::StripAerodynamicsDefinition, f64) {
     (profile::strip_profile().0, trainer().wing_area)
 }
 
@@ -439,4 +455,148 @@ fn fade_f4_the_slice_s_landing_attitudes_are_bit_identical() {
 #[ignore = "F4's mutation: as long as the gate; by hand, in release, with it"]
 fn fade_f4_fails_with_psi_0_at_10_degrees() {
     assert!(!f4(|s| Settings { leg_fade: Some((10.0 * DEG, LEG_FADE.1)), ..s }).is_empty());
+}
+
+// F2 and F3(b), under B as admitted (the note's section 3; m7-strip-b.md, section 5).
+
+/// F2 under B as `settings` gives it from B's own settings: 400 draws, each a flow and then a
+/// bank in [−30°, 30°], at h/b 0.5 (even-numbered draws, from 0) or 1 (odd); each evaluated on
+/// the scan's plane at ψ₀ and ψ₁ ± 10⁻⁷ rad. A draw is drawn again, whole, unless the aircraft
+/// is clear of all four planes.
+fn f2(settings: fn(Settings) -> Settings) -> Vec<String> {
+    let mut f = Vec::new();
+    let (d, area) = the_profile();
+    let p = prepare(&at_counts(&d, 16, 8, 8), area).unwrap();
+    let b = p.reference.span;
+    let s = settings(Settings::bounded());
+    let q = 0.5 * DENSITY * SPEED * SPEED;
+    let mut rng = SplitMix(SEED);
+    let mut scratch = Scratch::new(&p);
+    let edges = [LEG_FADE.0, LEG_FADE.1];
+    let (mut redrawn, mut evaluations, mut failed) = (0, 0, 0);
+    let mut worst = [(0.0f64, String::new()), (0.0f64, String::new())];
+    for k in 0..400 {
+        let h = if k % 2 == 0 { 0.5 } else { 1.0 };
+        let (input, phi, planes) = loop {
+            let input = rng.flow(b, None);
+            let phi = rng.uniform(-30.0, 30.0) * DEG;
+            let planes = edges.map(|edge| {
+                [edge - 1e-7, edge + 1e-7]
+                    .map(|psi| plane(&p, fdlibm::asin(fdlibm::sin(psi) / fdlibm::cos(phi)), phi, h))
+            });
+            if planes.iter().flatten().all(|(_, lowest)| *lowest > 0.0) {
+                break (input, phi, planes.map(|edge| edge.map(|(g, _)| g)));
+            }
+            redrawn += 1;
+        };
+        for (e, sides) in planes.iter().enumerate() {
+            let mut c = [[0.0; 6]; 2];
+            for (side, g) in sides.iter().enumerate() {
+                evaluations += 1;
+                match try_evaluate(&p, &s, &Input { ground: Some(*g), ..input }, &mut scratch) {
+                    Ok(out) => c[side] = coefficients(&p, &out, q),
+                    Err(failure) => {
+                        failed += 1;
+                        if failed <= 5 {
+                            f.push(format!("draw {k}, edge {e}, side {side}: {failure}"));
+                        }
+                        c[side] = [f64::NAN; 6];
+                    }
+                }
+            }
+            let change = (0..6).map(|i| (c[1][i] - c[0][i]).abs()).fold(0.0, f64::max);
+            if change > worst[e].0 || change.is_nan() {
+                worst[e] = (change, format!("draw {k}, bank {:.3}°, h/b {h}", phi / DEG));
+            }
+        }
+    }
+    println!("F2: 400 draws, {redrawn} drawn again; {evaluations} evaluations, {failed} fail");
+    for (e, name) in ["ψ₀", "ψ₁"].iter().enumerate() {
+        println!("F2: across {name}, the largest change {:.3e} at {}", worst[e].0, worst[e].1);
+        if worst[e].0 > 1e-6 || worst[e].0.is_nan() {
+            f.push(format!("across {name}: a coefficient changes {:e} at {}", worst[e].0, worst[e].1));
+        }
+    }
+    f
+}
+
+#[test]
+#[ignore = "gate F2: 1,600 evaluations under B as admitted; by hand, in release, once, with B's gates"]
+fn fade_f2_the_forces_are_continuous_at_the_fade_s_edges() {
+    let f = f2(|s| s);
+    assert!(f.is_empty(), "F2:\n{}", f.join("\n"));
+}
+
+#[test]
+#[ignore = "F2's mutation, v as a step at ψ₀; by hand, in release, with it"]
+fn fade_f2_fails_with_a_step_at_psi_0() {
+    // A band of no width: v is 1 at and below ψ₀ and 0 above it (legs_weight's branches).
+    assert!(!f2(|s| Settings { leg_fade: Some((LEG_FADE.0, LEG_FADE.0)), ..s }).is_empty());
+}
+
+/// The fade's scan grid's 21 pitches, degrees (the note's F3(b)).
+const PITCHES: [f64; 21] = [
+    -90.0, -60.0, -50.0, -45.0, -40.0, -35.0, -30.0, -25.0, 0.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0,
+    50.0, 60.0, 70.0, 80.0, 90.0,
+];
+
+/// F3(b) under B as admitted: every evaluation settles, in the 15 cells, in the note's order (the
+/// first 14 drawing F3(a)'s flows), then over the scan grid, bank by bank, height by height and
+/// pitch by pitch. A cell that isn't clear of the plane draws nothing.
+fn f3b() -> Vec<String> {
+    let mut f = Vec::new();
+    let (d, area) = the_profile();
+    let p = prepare(&at_counts(&d, 16, 8, 8), area).unwrap();
+    let b = p.reference.span;
+    let s = Settings::bounded();
+    let mut cells: Vec<(f64, f64, f64)> = CELLS.to_vec();
+    for bank in [0.0, 30.0, 60.0, 90.0, 135.0, 180.0] {
+        for h in [0.1, 0.2, 0.3, 0.5, 1.0, 1.5, 1.9] {
+            cells.extend(PITCHES.iter().map(|&theta| (bank, theta, h)));
+        }
+    }
+    let mut rng = SplitMix(SEED);
+    let mut scratch = Scratch::new(&p);
+    let (mut clear, mut not_clear, mut evaluations, mut failed) = (0, 0, 0, 0);
+    for (n, &(bank, theta, h)) in cells.iter().enumerate() {
+        let (g, lowest) = plane(&p, theta * DEG, bank * DEG, h);
+        if lowest <= 0.0 {
+            not_clear += 1;
+            if n < CELLS.len() {
+                println!("F3(b): cell {n}, bank {bank}°, θ {theta}°, h/b {h}: not clear of the plane");
+            }
+            continue;
+        }
+        clear += 1;
+        let mut cell_failed = 0;
+        for _ in 0..300 {
+            let input = rng.flow(b, Some(g));
+            evaluations += 1;
+            if let Err(failure) = try_evaluate(&p, &s, &input, &mut scratch) {
+                cell_failed += 1;
+                if cell_failed <= 3 {
+                    f.push(format!("bank {bank}°, θ {theta}°, h/b {h}: {failure}"));
+                }
+            }
+        }
+        failed += cell_failed;
+        if n < CELLS.len() {
+            let psi = legs_angle(g.normal) / DEG;
+            println!(
+                "F3(b): cell {n}, bank {bank}°, θ {theta}°, h/b {h}: ψ {psi:.3}°, {cell_failed} of 300 fail"
+            );
+        }
+    }
+    println!(
+        "F3(b): {} cells, {clear} clear of the plane and {not_clear} not; {evaluations} evaluations, {failed} fail",
+        cells.len()
+    );
+    f
+}
+
+#[test]
+#[ignore = "gate F3(b): 15 cells and the scan grid, 300 flows each, under B as admitted; by hand, in release, once"]
+fn fade_f3b_every_evaluation_settles_over_the_scan() {
+    let f = f3b();
+    assert!(f.is_empty(), "F3(b):\n{}", f.join("\n"));
 }

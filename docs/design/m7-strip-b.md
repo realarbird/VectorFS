@@ -12,6 +12,7 @@ no code for it yet.
   gates (m7-strip-fade.md, approved with its step 2 run, 14 December).
 - **B's gates are frozen (14 December):** section 5, with the fade's F2 and F3(b) among them.
   The freeze's changes are listed at the end of that section. No gate of B's has run.
+- **B's gates are committed as tests,** before B's code (section 6). No gate of B's has run.
 - Every number below comes from exploration: test-only runs in a throwaway worktree, never
   committed, and listed at the end ("The exploration, disclosed"). No gate ran, and no gate's
   input changed.
@@ -621,6 +622,72 @@ Antigravity is away):
 4. None of it lands until Antigravity approves the note, the gates and the code. The lead relays
    them with gate 4's fix and its rerun.
 5. If Antigravity changes a gate after the run, the change is disclosed and that gate runs again.
+
+## 6. B's gates as tests (the order's step 3)
+
+**What the tests commit holds.** The gates of section 5 as tests, and the code they call, with
+none of B's behavior in it yet. Nothing in it has run as a gate.
+- **The tests:** `strips/gate_b.rs` (B1 to B4, B6 and B7) and, in `strips/fade.rs`, F2 with its
+  mutation and F3(b). B5 is step 2's gates as committed. Its one change is gate 2's pin
+  (`gate2.rs`), which now pins B as proposed, `Formulation::Checked { updates: 24, sweeps: 50,
+  runs: 4 }` with the fin's own floor, and frozen B's settings beside it.
+- **The seam they call:**
+  - `Formulation::Checked`, B as proposed's settings. Until B's code it runs frozen B's solve.
+  - `Settings::frozen_bounded()`, frozen B. `Settings::bounded()` is still frozen B too, until
+    B's code makes it B as proposed.
+  - `Settings::fin_own_floor`, which nothing reads yet.
+  - `try_evaluate`, which returns a `Failure` (the system and `Why`, proposal 3's reason) and
+    no output. It doesn't fail yet. `evaluate`, which the gates written before failing closed
+    call, panics with the failure, so a failure fails them.
+  - The solve report's dominance margin, positive off-diagonal entry and fallback runs. They
+    read NaN, false and 0 until B's code.
+- **So in this commit, six tests fail by design:** gate 2's pin of B and B6's five tests. They
+  test code that isn't here yet. They weren't run, and neither was any gate: the library's
+  other tests ran, and pass.
+- **Harness changes that come with it:**
+  - The diagnostic reports a failure as a reason, "failed closed", instead of stopping.
+  - The fade's SplitMix64, its draw of the controls, the clear-of-the-plane test and its record
+    bits are shared with B's gates. The draws are unchanged, so F1, F3(a) and F4 draw what they
+    drew.
+  - F4's report bits now include the three new report fields, since it compares every solve's
+    report.
+
+**How the tests read section 5,** stated before any run:
+- Draws are numbered from 0, so the first is even: in free air in B1, at h/b 0.5 in F2.
+- An evaluation stops at its first failing solve, so a later system's check isn't reached. B2
+  counts the check's failures among the solves that run.
+- **B1:**
+  - The near-grid draws take α and β in degrees, as the diagnostic's points do. Their flow is
+    the diagnostic's.
+  - Memorylessness compares the six coefficients' bits, as the diagnostic's measure 4 does. An
+    evaluation that fails one way and not the other differs too.
+  - "Updates" are the solve's update count, the one K_B limits.
+- **B3:** "frozen B settles in all three systems" means each of its solves' status is settled.
+  "Every coefficient and every strip's record" are the force, the moment, the warning and every
+  record, to the bit, as F3(a) and F4 compare them.
+- **B4(b)** covers the slice's free-air points too, where no floor acts. The count is reported
+  by height.
+- **B6:**
+  - "A point that needs more updates": α 30°, from the linear start, where B as proposed's wing
+    takes more than one update (the test shows it).
+  - "A traced cycle": section 1's, α 10°, flaps 30°, Ω̂ +0.4, neutral, from the decoupled
+    start, where frozen B's wing cycles (the test shows it).
+  - The hand-built system: two strips of span 1 m and chord 1 m, one 0.05 m behind the other,
+    at α 2°. Each one's bound vortex is 0.05 m from the other's control point, so neither row
+    is strictly dominant. The same system serves revision (c), where the test shows frozen B
+    settling on it from the linear start.
+  - "A NaN in an onset": a NaN in the input's velocity, so every strip's onset is NaN. The wing
+    fails with "not finite".
+- **B7** times frozen B and then B as proposed, set by set, with the cost harness as it stands.
+- **F2:** the step at ψ₀ is a band of no width, (ψ₀, ψ₀). Then v is 1 at and below ψ₀ and 0
+  above it, by the fade's own branches.
+
+**A third risk, for the lead, kept as frozen.** B4(d)'s measure, the change over ±10⁻⁹ b in h,
+moves the whole aircraft, so it includes the wing's and tail's ground effect as h changes, not
+just the fin floor's start. At the floor's start in item 6, the committed runs measured
+4.75 × 10⁻¹⁰ and 5.10 × 10⁻¹⁰, about half the bound. B4(d)'s planes are pitched and nearer the
+ground (the fin floor's start is where the root image's lowest end is 0.25 m above the plane), so
+the gradient may be larger.
 
 ## The exploration, disclosed
 

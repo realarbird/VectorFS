@@ -193,10 +193,16 @@ fn gate_2(label: &str, settings: Settings) {
     assert!(failures.is_empty(), "gate 2, {label}:\n{}", failures.join("\n"));
 }
 
+/// B as proposed (m7-strip-b.md, section 5, B5): the pin moved from frozen B's settings, which
+/// are pinned beside it.
 #[test]
 fn gate_2_the_lifting_line_against_theory_b() {
     let settings = Settings::bounded();
-    assert_eq!(settings.formulation, Formulation::Bounded { updates: 16 });
+    assert_eq!(settings.formulation, Formulation::Checked { updates: 24, sweeps: 50, runs: 4 });
+    assert!(settings.fin_own_floor);
+    let frozen = Settings::frozen_bounded();
+    assert_eq!(frozen.formulation, Formulation::Bounded { updates: 16 });
+    assert!(!frozen.fin_own_floor);
     gate_2("B", settings);
 }
 

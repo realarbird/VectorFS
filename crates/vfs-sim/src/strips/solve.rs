@@ -13,7 +13,12 @@ pub(crate) const B_UPDATES_MAX: usize = 16;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Formulation {
     /// B: from the start, re-derive the capped set and solve exactly, up to `updates` times.
+    /// Frozen B (m7-strip-b.md, section 5): a solve that doesn't settle is reported, not failed.
     Bounded { updates: u32 },
+    /// B as proposed (m7-strip-b.md, proposals 1 and 3): the check before any update, then B's
+    /// updates, up to `updates`, with `sweeps` sweeps of projected Gauss–Seidel on a cycle, at
+    /// most `runs` times; a solve that doesn't settle fails ([`Why`]).
+    Checked { updates: u32, sweeps: u32, runs: u32 },
     /// D: Γ ← Γ + ω M_C⁻¹ (G(Γ) − Γ), `iterations` times.
     Damped { omega: f64, iterations: u32 },
 }
@@ -40,6 +45,23 @@ pub(crate) enum Status {
     Iterated,
 }
 
+/// Why a solve of B as proposed fails (m7-strip-b.md, proposal 3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code, reason = "B's code, the next commit, constructs every reason")]
+pub(crate) enum Why {
+    /// Its matrix fails the check: a diagonal entry not positive, or a row not strictly
+    /// dominant.
+    Check,
+    /// B's set still cycles after the fallback's last run.
+    Cycle,
+    /// B's set still changes at its last update.
+    StillChanging,
+    /// ρ > 10⁻⁶ at the end.
+    Residual,
+    /// Γ, a coefficient or a force isn't finite.
+    NonFinite,
+}
+
 /// Per solve (item 7): the residual, at the end and (D) halfway, and the work done.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SolveReport {
@@ -52,6 +74,13 @@ pub(crate) struct SolveReport {
     /// B: the capped strips; D: the strips outside their attached range. At the end.
     pub(crate) active: u32,
     pub(crate) status: Status,
+    /// B as proposed: the least dominance margin over M's rows, (Mᵢᵢ − Σⱼ≠ᵢ |Mᵢⱼ|) / Mᵢᵢ. NaN
+    /// where it isn't measured: frozen B, D, and a system with no strips.
+    pub(crate) margin: f64,
+    /// B as proposed: M has an off-diagonal entry above 0.
+    pub(crate) positive_off_diagonal: bool,
+    /// B as proposed: the fallback's runs.
+    pub(crate) fallbacks: u32,
 }
 
 impl Default for SolveReport {
@@ -63,6 +92,9 @@ impl Default for SolveReport {
             factorizations: 0,
             active: 0,
             status: Status::Settled,
+            margin: f64::NAN,
+            positive_off_diagonal: false,
+            fallbacks: 0,
         }
     }
 }
@@ -484,14 +516,25 @@ impl Context<'_> {
         report
     }
 
-    /// Solves the system at `w.onset`, then fills each strip's record but its forces.
-    pub(crate) fn solve(&self, w: &mut Work, formulation: Formulation, start: Start) -> SolveReport {
+    /// Solves the system at `w.onset`, then fills each strip's record but its forces. Only B as
+    /// proposed fails.
+    pub(crate) fn solve(
+        &self,
+        w: &mut Work,
+        formulation: Formulation,
+        start: Start,
+    ) -> Result<SolveReport, Why> {
         if w.n == 0 {
-            return SolveReport::default();
+            return Ok(SolveReport::default());
         }
         self.linearize(w);
         let report = match formulation {
             Formulation::Bounded { updates } => self.solve_bounded(w, updates, start),
+            // B as proposed's code follows its gates (m7-strip-b.md, the order's step 3). Until
+            // then it's frozen B, so its gates fail where they should.
+            Formulation::Checked { updates, .. } => {
+                self.solve_bounded(w, updates.min(B_UPDATES_MAX as u32), start)
+            }
             Formulation::Damped { omega, iterations } => self.solve_damped(w, omega, iterations, start),
         };
         // The section at the effective angle the solution gives, on the full polar.
@@ -509,7 +552,7 @@ impl Context<'_> {
                 ..StripRecord::default()
             };
         }
-        report
+        Ok(report)
     }
 }
 

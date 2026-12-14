@@ -35,7 +35,7 @@ use vfs_core::math::{DEG, Vec3, dot};
 
 use super::cases::{LEGACY_WING_POINT, SPEED, at_counts};
 use super::checks::{coefficients, flight};
-use super::evaluate::{Commands, Ground, Input, Output, Scratch, Settings, evaluate};
+use super::evaluate::{Commands, Failure, Ground, Input, Output, Scratch, Settings, try_evaluate};
 use super::geometry::{FIN, Prepared, prepare};
 use super::solve::{Formulation, Start, Status};
 
@@ -214,9 +214,19 @@ pub(crate) fn slice() -> Vec<Point> {
 /// Why a point didn't converge, in its first failing solve.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Reason {
-    Cycle { system: usize },
-    StillChanging { system: usize },
-    Residual { system: usize, residual: f64, residual_half: f64 },
+    Cycle {
+        system: usize,
+    },
+    StillChanging {
+        system: usize,
+    },
+    Residual {
+        system: usize,
+        residual: f64,
+        residual_half: f64,
+    },
+    /// B as proposed failed closed (m7-strip-b.md, proposal 3).
+    Failed(Failure),
 }
 
 /// One evaluation's outcome.
@@ -273,7 +283,21 @@ fn least(values: impl Iterator<Item = f64>) -> f64 {
 
 fn outcome(p: &Prepared, s: &Settings, pt: &Point, scratch: &mut Scratch) -> Outcome {
     let i = input(p, pt);
-    let out = evaluate(p, s, &i, scratch);
+    let out = match try_evaluate(p, s, &i, scratch) {
+        Ok(out) => out,
+        Err(failure) => {
+            return Outcome {
+                coefficients: [f64::NAN; 6],
+                unique: [f64::NAN; 3],
+                reason: Some(Reason::Failed(failure)),
+                residual: [f64::NAN; 2],
+                by_the_floor: false,
+                refactorizations: 0,
+                cost: 0,
+                fin_root: None,
+            };
+        }
+    };
     let q = 0.5 * i.density * SPEED * SPEED;
     let c = coefficients(p, &out, q);
     let alpha = pt.alpha_deg * DEG;
@@ -524,6 +548,7 @@ fn describe(r: Reason) -> String {
             SYSTEMS[system],
             if residual > residual_half { "rising" } else { "falling" }
         ),
+        Reason::Failed(failure) => format!("{failure}"),
     }
 }
 
@@ -550,6 +575,7 @@ fn slice_summary(points: &[Point], r: &Points, out: &mut Vec<String>) {
     for h in SLICE_HEIGHTS {
         let at: Vec<usize> = (0..points.len()).filter(|&i| points[i].height == h).collect();
         let (mut cycles, mut changing, mut residual, mut rising, mut by_the_floor) = (0, 0, 0, 0, 0);
+        let mut failed = 0;
         let (mut worst, mut refactor, mut floor) = (0.0f64, 0u32, 0usize);
         let mut fin_low = f64::INFINITY;
         for &i in &at {
@@ -561,6 +587,7 @@ fn slice_summary(points: &[Point], r: &Points, out: &mut Vec<String>) {
                         residual += 1;
                         rising += usize::from(a > b);
                     }
+                    Some(Reason::Failed(_)) => failed += 1,
                     None => by_the_floor += usize::from(o.by_the_floor),
                 }
                 worst = worst.max(o.residual[0]);
@@ -574,7 +601,7 @@ fn slice_summary(points: &[Point], r: &Points, out: &mut Vec<String>) {
         let seconds = r.second_solutions.iter().filter(|(i, _)| points[*i].height == h).count();
         let what = h.map_or("free air".to_owned(), |h| format!("h/b {h}"));
         out.push(format!(
-            "    {what}: {} evaluations; B cycles {cycles}, still changing {changing}; residual failures {residual} ({rising} rising); converged only by the trend's floor {by_the_floor}; largest ρ {worst:.3e}; M_C refactored at most {refactor}; second solutions {seconds}; fin's lowest point {fin_low:.3} m; floor acting in {floor}",
+            "    {what}: {} evaluations; failed closed {failed}; B cycles {cycles}, still changing {changing}; residual failures {residual} ({rising} rising); converged only by the trend's floor {by_the_floor}; largest ρ {worst:.3e}; M_C refactored at most {refactor}; second solutions {seconds}; fin's lowest point {fin_low:.3} m; floor acting in {floor}",
             3 * at.len()
         ));
     }

@@ -7,6 +7,8 @@ in step 2 of the order.
   20:53 UTC, taken as lead; Antigravity can overrule it). m7-strip-b.md, section 3, "The answer,
   (i)", lists the lead's four gates. This note writes them down in full, before any code.
 - B1's ground draws and the freeze of B's gates wait on this note.
+- F2 and F3(b) are committed as tests with B's gates, before B's code (m7-strip-b.md,
+  section 6). They haven't run.
 - Every number below comes from exploration: test-only runs in the same throwaway worktree as
   B's, never committed, and listed at the end ("The exploration, disclosed"). No gate ran.
 

@@ -6,7 +6,7 @@ use vfs_core::math::{DEG, Vec3, add, clamp, cross, dot, scale, smoothstep, sub};
 
 use super::geometry::{FIN, Prepared, Strip, System, TAIL, WING, length};
 use super::section::SectionSettings;
-use super::solve::{Context, Formulation, SolveReport, Start, Work};
+use super::solve::{Context, Formulation, SolveReport, Start, Why, Work};
 use super::vortex::{AFT, Mirror};
 
 /// The five commands (item 3), clamped: the elevator, aileron, rudder and trim in [−1, 1], the
@@ -67,6 +67,9 @@ pub(crate) struct Settings {
     /// The floor's d counts the fin's root image's ends too. Off, as reading 3 has it; on only
     /// in the ground slice's exploration (the lead's answer 5, 13 December).
     pub(crate) floor_counts_root_images: bool,
+    /// The fin's own images get their own floor, from the fin's bound segments and its root
+    /// image (m7-strip-b.md, proposal 2). On in B as proposed only.
+    pub(crate) fin_own_floor: bool,
     /// ε, the tail's and fin's bound (question 5).
     pub(crate) epsilon: f64,
     pub(crate) section: SectionSettings,
@@ -107,12 +110,18 @@ impl Settings {
             leg_fade: Some(LEG_FADE),
             floor: 0.25,
             floor_counts_root_images: false,
+            fin_own_floor: false,
             epsilon: 0.03,
             section: SectionSettings::default(),
         }
     }
     /// B with K_B = 16.
     pub(crate) fn bounded() -> Self {
+        Self::with(Formulation::Bounded { updates: 16 })
+    }
+    /// Frozen B, the reference B's gates measure against (m7-strip-b.md, section 5): step 2's B,
+    /// with K_B = 16, no fallback, no check and the floor as it stands.
+    pub(crate) fn frozen_bounded() -> Self {
         Self::with(Formulation::Bounded { updates: 16 })
     }
     /// D at ω, with K(ω).
@@ -130,6 +139,32 @@ pub(crate) struct Output {
     pub(crate) warning: f64,
     /// The wing's, the tail's and the fin's.
     pub(crate) solves: [SolveReport; 3],
+}
+
+/// An evaluation of B as proposed that fails closed (m7-strip-b.md, proposal 3): the system,
+/// the wing, tail or fin by index, or [`FORCES`] for the sum of the forces, and the reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Failure {
+    pub(crate) system: usize,
+    pub(crate) why: Why,
+}
+
+/// A failure's system when the sum of the forces and moments isn't finite while every strip's
+/// is: the body element's.
+pub(crate) const FORCES: usize = 3;
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.system {
+            FORCES => write!(f, "the forces' sum isn't finite: {:?}", self.why),
+            k => write!(
+                f,
+                "the {} solve fails: {:?}",
+                ["wing's", "tail's", "fin's"].get(k).unwrap_or(&"?"),
+                self.why
+            ),
+        }
+    }
 }
 
 /// The caller-owned storage an evaluation writes into (item 1).
@@ -212,7 +247,20 @@ pub(crate) fn wake(influence: &[Vec3], gamma: &[f64], i: usize) -> Vec3 {
     v
 }
 
+/// One evaluation, for the gates that predate failing closed: a failure fails them, here, by
+/// panicking with it. Frozen B and D never fail.
 pub(crate) fn evaluate(p: &Prepared, s: &Settings, input: &Input, scratch: &mut Scratch) -> Output {
+    try_evaluate(p, s, input, scratch).unwrap_or_else(|f| panic!("the evaluation failed closed: {f}"))
+}
+
+/// One evaluation. B as proposed fails closed (m7-strip-b.md, proposal 3): an error that names
+/// the system and the reason, and no force or moment.
+pub(crate) fn try_evaluate(
+    p: &Prepared,
+    s: &Settings,
+    input: &Input,
+    scratch: &mut Scratch,
+) -> Result<Output, Failure> {
     let omega = input.rates;
     // The datum's velocity through the air; a strip's onset is that plus ω × r.
     let datum = sub(input.velocity, cross(omega, input.point));
@@ -255,7 +303,9 @@ pub(crate) fn evaluate(p: &Prepared, s: &Settings, input: &Input, scratch: &mut 
     for (i, strip) in p.systems[WING].strips.iter().enumerate() {
         scratch.work[WING].onset[i] = scale(moving(strip.reference), -1.0);
     }
-    solves[WING] = context(WING).solve(&mut scratch.work[WING], s.formulation, s.start);
+    solves[WING] = context(WING)
+        .solve(&mut scratch.work[WING], s.formulation, s.start)
+        .map_err(|why| Failure { system: WING, why })?;
 
     // The tail, in the wing's downwash (body z).
     for (i, strip) in p.systems[TAIL].strips.iter().enumerate() {
@@ -263,7 +313,9 @@ pub(crate) fn evaluate(p: &Prepared, s: &Settings, input: &Input, scratch: &mut 
         scratch.tail_wake[i] = w;
         scratch.work[TAIL].onset[i] = add(scale(moving(strip.reference), -1.0), [0.0, 0.0, w]);
     }
-    solves[TAIL] = context(TAIL).solve(&mut scratch.work[TAIL], s.formulation, s.start);
+    solves[TAIL] = context(TAIL)
+        .solve(&mut scratch.work[TAIL], s.formulation, s.start)
+        .map_err(|why| Failure { system: TAIL, why })?;
 
     // The fin: the datum's lateral velocity scaled, then the rotation, then the sidewash.
     let side = [datum[0], p.fin_sideslip_factor * datum[1], datum[2]];
@@ -273,7 +325,9 @@ pub(crate) fn evaluate(p: &Prepared, s: &Settings, input: &Input, scratch: &mut 
         let v = add(side, cross(omega, strip.reference));
         scratch.work[FIN].onset[i] = add(scale(v, -1.0), [0.0, w, 0.0]);
     }
-    solves[FIN] = context(FIN).solve(&mut scratch.work[FIN], s.formulation, s.start);
+    solves[FIN] = context(FIN)
+        .solve(&mut scratch.work[FIN], s.formulation, s.start)
+        .map_err(|why| Failure { system: FIN, why })?;
 
     // The forces, surface by surface in definition order, then the body element.
     let mut force = [0.0; 3];
@@ -323,7 +377,7 @@ pub(crate) fn evaluate(p: &Prepared, s: &Settings, input: &Input, scratch: &mut 
         }
         None => 0.0,
     };
-    Output { force, moment, warning, solves }
+    Ok(Output { force, moment, warning, solves })
 }
 
 #[cfg(test)]
