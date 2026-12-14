@@ -21,7 +21,22 @@ shadow and terrain work, and the w1-w5 capture recipe.
     (`home_folder`, mutation-checked). The partial-only tile folder was already cleaned
     (`entries()` marks tile partials as tiles); a test now pins it, and fails if the cleanup
     runs for `.vft` alone.
-  - Both are in the full verify and cross-check now; then a review request each.
+  - Their verify on `e8a0b7b5`: 971/0/31 in 76 groups, cross-check clean. Review requests: bus
+    `0aeeec30` (captures) and `b5f15f3b` (the nits).
+  - **Antigravity also approved, by 21:37 UTC:** part 5 step 2 (`15342969`, bus `a520ed5c`),
+    step 3 (`efd5a9ec` + `25513d2f`, bus `e8162fe4`), part 3 step 1 (`aa9de3f7`, bus
+    `0362b5b7`; non-blocking: the stale-tmp sweep could unlink a second instance's tmp mid-save)
+    and Claude2's freeze (`e1f947f1`, bus `dda02b3c`) on two conditions: the residual NaN fix
+    (met by `d52cb747`) and gate 4's harness fix (in progress).
+  - **UI step 1's required fix** (`1a4800bc`, bus `7e778e08`): toe brakes always unshaped,
+    throttle unshaped in absolute mode. The lead approved it (bus `85221851`) and merged it
+    (`31c77dbf`); vfs-ui 25 and the app's ui tests 7 pass on the merge, whose full verify is
+    running. The five corrected captures went to the user, noting the world map's sample plan
+    (a step 2 item). Default-on is the user's call; the lead recommends after UI step 2 and part
+    3 step 2.
+  - **Main can go to `dd5a951f`** with the user's yes: every code commit below it is approved,
+    and `aa9de3f7`'s verify (970/0/31) covers it (the three commits after are docs). `5cd21409`
+    and `e8a0b7b5` wait on review, and `31c77dbf` sits above them.
   - **B's note** (`869060d0`, Claude2's answers folded in) went to Antigravity as a design
     review (bus `50dccfc4`), ahead of the gate 4 package, so Antigravity can overrule Q6 before
     the image-fade note is written.
@@ -704,8 +719,11 @@ branch, started from the lane.
   packaged app; retiring the web, Tauri and Android sources; the first-run check on a fresh Mac
   account once the bundle exists; Windows via Actions billing or a lent machine. Part 2 adds the
   bundle identifier (docs/design/m8-package.md, proposed `io.github.<owner>.vectorfs`).
-- The app icon (Antigravity's sheet, sent 13 December), and main's fast-forward once the lane's
-  commits in review are approved.
+- The app icon (Antigravity's sheet, sent 13 December).
+- Main's fast-forward to `dd5a951f` (asked 14 December): parts 1, 2, 3 step 1, 5 steps 1 to 3, UI
+  step 1, the cache clear, 7b and the tick fix, all approved.
+- UI step 1's corrected captures (sent 14 December), for default-on, which the lead suggests
+  waiting on UI step 2 and part 3 step 2.
 
 ## Working notes
 
