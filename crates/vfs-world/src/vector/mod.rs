@@ -5,6 +5,7 @@ mod decode;
 mod wire;
 mod worker;
 use crate::tiles::TileKey;
+pub(crate) use cache::{CACHE_DIR, clear as clear_cache};
 pub use cache::{CacheLimits, LocalPack};
 pub use decode::decode_tile;
 use serde::{Deserialize, Serialize};

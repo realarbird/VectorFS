@@ -46,16 +46,22 @@ mod cockpit;
 mod crash;
 mod dev;
 mod flight;
+mod keys;
 mod kit;
 mod lights;
+mod locations;
 mod model;
+mod pavement;
+mod presets;
 mod scenery;
+mod settings_store;
 mod snow;
 mod stage;
 mod sun;
+mod ui;
 mod world;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use vfs_core::systems::SystemsInitialCondition::{ColdAndDark, Running};
 
@@ -65,12 +71,11 @@ use vfs_audio::{Cue, Listener};
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::{DEG, FOOT, KNOT};
 use vfs_core::types::{SimulationSnapshot, TerrainSampler, Weather};
-use vfs_input::{Action, Controllers, Input, Key};
+use vfs_input::{Action, Controllers, Input};
 use vfs_model::{BodyTransform, JointValues, ModelController, ModelStatus};
 use vfs_render::glam::DVec3;
-use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, Presenter, Renderer};
+use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, OverlayPass, Presenter, Renderer};
 use vfs_scenery::Buildings;
-use vfs_terrain::Terrain;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
@@ -143,11 +148,17 @@ impl Quiet {
     }
 }
 
-/// Whether a held flight may start: terrain under the aircraft is resident and the view has
-/// finished streaming, or loading has taken long enough.
-fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Duration) -> bool {
+/// Whether a held flight may start: terrain under the aircraft is resident, and the view and a
+/// generated layout have settled (`pavement::may_start`), or loading has taken long enough.
+fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Duration, pavement: bool) -> bool {
     let at = snapshot.sensors.location;
-    world.terrain().snapshot().ready(at.lat, at.lon) && (world.settled() || loading > LOADING_LIMIT)
+    pavement::may_start(
+        world.terrain().snapshot().ready(at.lat, at.lon),
+        world.settled(),
+        pavement,
+        loading.as_secs_f64(),
+        LOADING_LIMIT.as_secs_f64(),
+    )
 }
 
 /// Always credits imagery and bundled OSM pavement, including without a tile cache; and the
@@ -168,13 +179,39 @@ fn credits(buildings: bool, snow: bool) -> Vec<String> {
     lines
 }
 
+/// The window's credits: `credits`, and the pavement's own line while a layout generated from the
+/// streamed tiles is installed (`docs/design/m8-pavement.md`, "Credit"). Without buildings,
+/// `credits` carries that line already.
+fn window_credits(buildings: bool, snow: bool, generated: bool) -> Vec<String> {
+    let mut lines = credits(buildings, snow);
+    if generated && buildings {
+        lines.insert(2, vfs_world::pavement::ATTRIBUTION.to_owned());
+    }
+    lines
+}
+
+/// The window's credits overlay, shared so its lines can change once it's drawn
+/// (`window_credits`). Captures keep their own `Credits`.
+struct SharedCredits(Arc<Mutex<vfs_ui::Credits>>);
+
+impl OverlayPass for SharedCredits {
+    fn draw(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+        size: (u32, u32),
+    ) {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).draw(gpu, encoder, target, size);
+    }
+}
+
 /// The day's snow map round `lat`, `lon` (radians) for a capture, fetched and cut there and then:
 /// none for a season without a year (`Season::snow_date`, the captures' default), south of the
 /// equator, with no map posted for the date or the three before it, or when the fetch fails.
 fn capture_snow(season: dev::Season, utc_ms: f64, lat: f64, lon: f64) -> Option<vfs_render::SnowGrid> {
     let date = season.snow_date(utc_ms)?;
-    let source =
-        vfs_world::snow::SnowSource::new(std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from));
+    let source = vfs_world::snow::SnowSource::new(locations::get().cache.clone());
     match snow::window(&source, &mut None, date, lat, lon) {
         Ok(Some(window)) => {
             println!(
@@ -195,8 +232,8 @@ fn capture_snow(season: dev::Season, utc_ms: f64, lat: f64, lon: f64) -> Option<
     }
 }
 
-/// Where a flight starts: `--airport`, `--runway`, `--cold-and-dark` and `--m7-ground` from the
-/// command line.
+/// Where a flight starts: `--airport`, `--runway`, `--cold-and-dark`, `--m7-ground`, and
+/// `--m7-wind` from the command line.
 #[derive(Clone)]
 struct Start {
     airport: String,
@@ -206,13 +243,25 @@ struct Start {
     cold: bool,
     /// The window's flights fly M7's ground-only installation rather than the systems trainer.
     m7_ground: bool,
+    /// The window's flights fly M7's ground+wind installation (with or without `--m7-ground`).
+    m7_wind: bool,
     /// No sound device is opened.
     mute: bool,
+    /// Enables the product UI overlay (`vfs-ui`, opt-in per `docs/design/m8-ui-app-wiring.md`).
+    ui: bool,
 }
 
 impl Default for Start {
     fn default() -> Self {
-        Self { airport: START_AIRPORT.to_owned(), runway: None, cold: false, m7_ground: false, mute: false }
+        Self {
+            airport: START_AIRPORT.to_owned(),
+            runway: None,
+            cold: false,
+            m7_ground: false,
+            m7_wind: false,
+            mute: false,
+            ui: false,
+        }
     }
 }
 
@@ -225,13 +274,21 @@ impl Start {
             runway: value("--runway"),
             cold: args.iter().any(|arg| arg == "--cold-and-dark"),
             m7_ground: args.iter().any(|arg| arg == "--m7-ground"),
+            m7_wind: args.iter().any(|arg| arg == "--m7-wind"),
             mute: args.iter().any(|arg| arg == "--mute"),
+            ui: args.iter().any(|arg| arg == "--ui"),
         }
     }
 
     /// The aircraft the window's flights fly.
     fn model(&self) -> flight::Model {
-        if self.m7_ground { flight::Model::M7Ground } else { flight::Model::Systems }
+        if self.m7_wind {
+            flight::Model::M7GroundWind
+        } else if self.m7_ground {
+            flight::Model::M7Ground
+        } else {
+            flight::Model::Systems
+        }
     }
 
     /// The world around the start airport, and the runway to fly to.
@@ -246,6 +303,15 @@ impl Start {
 /// high; the renderer keeps it to its range.
 fn scale_for_height(height: f32, output: u32) -> f32 {
     height / output.max(1) as f32
+}
+
+/// Where a preset's render size goes in the window: a scale is set once, and a height becomes the
+/// render height the window follows as it resizes, as `--render-height`'s does.
+fn render_target(render: presets::RenderSize) -> (Option<f32>, Option<f32>) {
+    match render {
+        presets::RenderSize::Scale(scale) => (Some(scale), None),
+        presets::RenderSize::Height(height) => (None, Some(height)),
+    }
 }
 
 /// `--size 2560x1440`: the bench suite's output, width by height in pixels, if given.
@@ -345,6 +411,15 @@ fn main() -> Result<()> {
             .map(|(i, _)| View::parse(args.get(i + 1).map_or("", |v| v)))
             .collect::<Result<Vec<_>>>()?;
         let reflections = !args.iter().any(|arg| arg == "--no-reflections");
+        let generated = args
+            .iter()
+            .position(|arg| arg == "--generated-pavement")
+            .map(|i| match args.get(i + 1).map(String::as_str) {
+                Some("painted") => Ok(true),
+                Some("asphalt") => Ok(false),
+                _ => Err(anyhow::anyhow!("--generated-pavement takes painted or asphalt")),
+            })
+            .transpose()?;
         return capture_airport(
             std::path::Path::new(dir),
             airport,
@@ -353,6 +428,7 @@ fn main() -> Result<()> {
             snow_cover,
             wet,
             season.unwrap_or(dev::Season::Summer),
+            generated,
         );
     }
     if let Some(dir) = args.iter().position(|arg| arg == "--bench-suite").and_then(|i| args.get(i + 1)) {
@@ -921,7 +997,7 @@ fn capture_terrain(dir: &std::path::Path) -> Result<()> {
     let mut world = world::World::new(world::airport(START_AIRPORT)?)?;
     let mut capture = vfs_render::Capture::new(1600, 900)?;
     let link = world.link.clone();
-    capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+    capture.add_pass_with(|gpu, layout| Box::new(world::terrain(gpu, layout, link)));
     println!("Capturing on {}; {}", capture.adapter(), vfs_terrain::ATTRIBUTION);
     for (name, lat, lon, altitude_m, look_azimuth, look_pitch, sun_azimuth, sun_elevation) in TERRAIN_SHOTS {
         let inputs = Look {
@@ -969,7 +1045,8 @@ fn bearing(lat: f64, lon: f64, to_lat: f64, to_lon: f64) -> f64 {
 /// down the runway, from the apron 80 m out from the terminal back towards it, and from taxiway A
 /// along it, each 3 m over the ground, under an afternoon sun and after dark. Waits for the
 /// terrain and buildings around each view, then lets exposure settle. Needs the network;
-/// buildings need `VFS_CACHE`, and the building kit `VFS_ASSETS_OUT`.
+/// buildings need a cache and the building kit the authored assets (`locations`; in a checkout,
+/// `VFS_CACHE` and `VFS_ASSETS_OUT`).
 /// A `--capture-airport` view: its name, where (radians), the bearing looked along (radians), the
 /// eye's height over the ground, metres, and how far it looks down (radians).
 struct View {
@@ -1064,6 +1141,10 @@ fn kjac_apron(airport: &vfs_world::airports::Airport) -> Result<([f64; 2], f64)>
 /// `reflections` (`--no-reflections`), mirrors show only the sky and ground the resolve gives them,
 /// for comparison. `snow_cover` (`--snow-cover`) lays that much snow on the ground, and `wet`
 /// (`--wet`) wets the pavement, ground and roofs that much, under the views' clear sky.
+/// `generated` (`--generated-pavement`) installs the generated layout first, drawn with its paint
+/// and lights (true) or as asphalt alone. As the bench's, a shot doesn't depend on how long the
+/// settling took, so two runs over the same cached tiles save the same picture.
+#[allow(clippy::too_many_arguments)]
 fn capture_airport(
     dir: &std::path::Path,
     icao: &str,
@@ -1072,11 +1153,15 @@ fn capture_airport(
     snow_cover: Option<f32>,
     wet: Option<f32>,
     season: dev::Season,
+    generated: Option<bool>,
 ) -> Result<()> {
     // A view waits up to as long as `--capture-flight` waits for its buildings: on Antigravity's
     // two-thread llvmpipe host KJAC's threshold view ran out its 90 s with 113 tile builds done and
     // 76 tiles still to mesh, where the other two views settled.
     const SETTLE_LIMIT: Duration = Duration::from_secs(180);
+    // The kit's clock in every frame, where it was the wall clock: the beacon then turns to the
+    // same angle in each run, as the bench's held aircraft's clock gives it there.
+    const KIT_CLOCK_S: f64 = 0.0;
     std::fs::create_dir_all(dir)?;
     let mut world = world::World::new(world::airport(icao)?)?;
     let airport = world.airport.clone();
@@ -1094,7 +1179,7 @@ fn capture_airport(
     capture.renderer_mut().set_snow_cover(snow_cover.unwrap_or(0.0));
     capture.renderer_mut().set_wetness(wet.unwrap_or(0.0));
     let link = world.link.clone();
-    capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+    capture.add_pass_with(|gpu, layout| Box::new(world::terrain(gpu, layout, link)));
     let mut runways = None;
     capture.add_pass_with(|gpu, layout| {
         let pass = vfs_airport::AirportPass::new(gpu, layout);
@@ -1128,8 +1213,40 @@ fn capture_airport(
     if let (Some(scenery), Some(kit)) = (&scenery, &airport_kit) {
         scenery.set_exclusions(kit.exclusion_polygons(&airport))?;
     }
-    let credits =
-        vfs_ui::Credits::new(capture.gpu(), CAPTURE_FORMAT, credits(scenery.is_some(), snow_credit))?;
+    // With `--generated-pavement`, the layout generated from the streamed tiles, settled and
+    // installed before the views as the window installs it before a flight, and drawn with its
+    // paint and lights or as asphalt alone (docs/design/m8-pavement.md, gate 11).
+    if let Some(paint_and_lights) = generated {
+        let scenery = scenery.as_mut().context("--generated-pavement needs a tile cache (VFS_CACHE)")?;
+        let mut load = pavement::PavementLoad::new(&airport, true).with_context(|| {
+            format!("{icao} has a bake; --generated-pavement is for airports without one")
+        })?;
+        let at =
+            vfs_core::geodesy::Geodetic { lat: airport.lat, lon: airport.lon, altitude: airport.elevation };
+        let started = Instant::now();
+        while !load.settled() && started.elapsed() < SETTLE_LIMIT {
+            world.update(Some([airport.lat, airport.lon, 0.0, 0.0]), scenery.ground());
+            scenery.update(at, !world.settled(), Some(&mut load));
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        let installed = load.install(true, |layout| {
+            let plan = pavement::plan(&airport, layout, paint_and_lights)?;
+            world.install_pavement(layout)?;
+            runways.set_taxiways(&airport.icao, plan);
+            Ok(())
+        });
+        ensure!(installed, "{}", load.notice().unwrap_or_default());
+        let drawn = if paint_and_lights { "with its paint and lights" } else { "as asphalt alone" };
+        println!(
+            "generated pavement installed after {:.1} s, drawn {drawn}",
+            started.elapsed().as_secs_f32()
+        );
+    }
+    let credits = vfs_ui::Credits::new(
+        capture.gpu(),
+        CAPTURE_FORMAT,
+        window_credits(scenery.is_some(), snow_credit, generated.is_some()),
+    )?;
     capture.renderer_mut().add_overlay(Box::new(credits));
     let kit_state = if airport_kit.is_some() { "loaded" } else { "not built" };
     println!("Capturing on {}; building kit {kit_state}", capture.adapter());
@@ -1156,15 +1273,17 @@ fn capture_airport(
                 scenery.as_ref().map_or(&[], scenery::Scenery::ground),
             );
             if let Some(scenery) = &mut scenery {
-                scenery.update(at, !world.settled());
+                scenery.update(at, !world.settled(), None);
             }
             let surface = world.terrain().snapshot();
             runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
-            let inputs = look(eye(&world), 35.0).inputs();
+            let mut inputs = look(eye(&world), 35.0).inputs();
             if let Some(kit) = &mut airport_kit {
                 let sun = inputs.sun.as_dvec3().to_array();
-                kit.update(&airport, surface, sun, 0.0, started.elapsed().as_secs_f64(), quiet.frames == 0);
+                kit.update(&airport, surface, sun, 0.0, KIT_CLOCK_S, quiet.frames == 0);
             }
+            // No time passes in these frames, however many the build takes: nothing moves in them.
+            inputs.dt = 0.0;
             capture.frame(&inputs)?;
             let buildings = scenery.as_ref().is_none_or(scenery::Scenery::settled);
             let settled = world.settled() && buildings;
@@ -1186,16 +1305,20 @@ fn capture_airport(
         }
         for (time, sun_elevation) in [("day", 35.0), ("night", -20.0)] {
             let mut inputs = look(eye(&world), sun_elevation).inputs();
-            // The kit's windows, floods and signs follow this shot's sun, not the settling's.
+            // The kit's windows, floods and signs follow this shot's sun, not the settling's, and
+            // it stands on the ground the shot shows, however recently that last changed.
             if let Some(kit) = &mut airport_kit {
                 let sun = inputs.sun.as_dvec3().to_array();
-                let seconds = started.elapsed().as_secs_f64();
-                kit.update(&airport, world.terrain().snapshot(), sun, 0.0, seconds, false);
+                kit.update(&airport, world.terrain().snapshot(), sun, 0.0, KIT_CLOCK_S, true);
             }
-            // Long frames, so the exposure adapts in a few of them.
+            // As the bench's shots: from the first jitter offset, with no history and no adapted
+            // exposure, so the shot doesn't depend on how many settle frames came before it or on
+            // the shot before it; then long frames, so the exposure adapts in a few of them, and
+            // two turns of the eight jitter offsets, so the temporal pass converges.
+            capture.renderer_mut().restart();
             inputs.dt = 0.5;
-            let mut pixels = capture.frame(&inputs)?;
-            for _ in 0..12 {
+            let mut pixels = Vec::new();
+            for _ in 0..16 {
                 pixels = capture.frame(&inputs)?;
             }
             save_png(&dir.join(format!("{name}-{time}.png")), capture.size(), &pixels)?;
@@ -1379,13 +1502,13 @@ fn capture_flight(
             if season == dev::Season::Auto {
                 scenery.set_day_of_year(season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled());
+            scenery.update(s.location, !world.settled(), None);
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
             scenery.as_ref().is_none_or(scenery::Scenery::settled) || started.elapsed() > BUILDINGS_LIMIT;
         let mut just_released = false;
-        if released.is_none() && buildings_ready && may_start(&world, &snapshot, started.elapsed()) {
+        if released.is_none() && buildings_ready && may_start(&world, &snapshot, started.elapsed(), true) {
             println!("terrain ready after {:.1} s", started.elapsed().as_secs_f32());
             if let Some(scenery) = &scenery {
                 println!("{}", scenery.summary().replace('\n', ". "));
@@ -1665,27 +1788,6 @@ fn wiring(flight: Option<&flight::Flight>) -> cockpit::Wiring<'_> {
     })
 }
 
-fn flight_key(code: KeyCode) -> Option<Key> {
-    Some(match code {
-        KeyCode::ArrowUp => Key::Up,
-        KeyCode::ArrowDown => Key::Down,
-        KeyCode::ArrowLeft => Key::Left,
-        KeyCode::ArrowRight => Key::Right,
-        KeyCode::KeyA => Key::RudderLeft,
-        KeyCode::KeyD => Key::RudderRight,
-        KeyCode::KeyW => Key::ThrottleUp,
-        KeyCode::KeyS => Key::ThrottleDown,
-        KeyCode::KeyQ => Key::TrimDown,
-        KeyCode::KeyE => Key::TrimUp,
-        KeyCode::KeyB => Key::Brakes,
-        KeyCode::Space => Key::Pause,
-        KeyCode::KeyC => Key::Camera,
-        KeyCode::KeyM => Key::Panel,
-        KeyCode::KeyF => Key::Flaps,
-        _ => return None,
-    })
-}
-
 #[derive(Default)]
 struct Shell {
     window: Option<Arc<Window>>,
@@ -1695,7 +1797,13 @@ struct Shell {
     world: Option<world::World>,
     /// Buildings around the airport; `None` without a tile cache.
     scenery: Option<scenery::Scenery>,
+    /// Taxiways and aprons generated from the scenery's tiles; `None` at an airport with a bake.
+    pavement: Option<pavement::PavementLoad>,
+    /// The window's credits, and whether they credit the snow map.
+    credits: Option<(Arc<Mutex<vfs_ui::Credits>>, bool)>,
     flight: Option<flight::Flight>,
+    /// Active runway id for restarts and live UI summaries.
+    active_runway: String,
     /// Set until terrain under the start point has arrived; the simulation is held until then.
     waiting_for_terrain: bool,
     model: Option<ModelController>,
@@ -1717,6 +1825,8 @@ struct Shell {
     cursor: Option<(f64, f64)>,
     /// Names the cockpit control under the pointer.
     tooltip: Option<vfs_ui::TooltipHandle>,
+    /// Product UI overlay handle and modal/mute coordinator (`--ui` only).
+    ui: Option<ui::UiController>,
     /// Why the built exterior is not drawn, shown in the overlay until a model is imported.
     model_missing: Option<String>,
     joints: JointValues,
@@ -1768,6 +1878,9 @@ struct Shell {
     gpu_timing: bool,
     gpu_times: Vec<(&'static str, f64)>,
     error: Option<anyhow::Error>,
+    /// The flight's failure, once the window has seen it: the flight stopped, and the window stays
+    /// open on its last tick until a restart (m8-stopped-flight.md).
+    stopped: Option<String>,
 }
 
 impl Shell {
@@ -1782,8 +1895,20 @@ impl Shell {
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
         renderer.set_temporal(true);
         renderer.set_occlusion(true);
-        if let Some(scale) = self.render_scale {
+        // The preset's values (m8-presets.md): Balanced until the settings are wired in, which is
+        // the renderer's own defaults. A render height is kept as the window resizes.
+        let flags = presets::Flags { render_scale: self.render_scale, render_height: self.render_height };
+        let graphics = presets::startup(None, flags);
+        let (scale, follow) = render_target(graphics.render);
+        if let Some(scale) = scale {
             renderer.set_render_scale(&gpu, scale);
+        }
+        if follow.is_some() {
+            self.render_height = follow;
+        }
+        renderer.set_upscale_sharpening(graphics.sharpen);
+        renderer.set_reflections(graphics.reflections);
+        if self.render_scale.is_some() {
             let (render_width, render_height) = renderer.render_size();
             log::info!("rendering at {render_width} by {render_height}, upscaled to {width} by {height}");
         }
@@ -1798,13 +1923,17 @@ impl Shell {
             }
         }
         let (world, runway) = self.start.world()?;
-        renderer.add_pass(Box::new(Terrain::new(&gpu, renderer.view_layout(), world.link.clone())));
+        renderer.add_pass(Box::new(world::terrain(&gpu, renderer.view_layout(), world.link.clone())));
         let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());
+        // A frame never waits for the airport's mesh: it's built on the pass's own thread, and
+        // the last one is drawn until it's ready (docs/design/m8-airport-build.md).
+        runways.controller().set_build_in_background(true);
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
         let view_layout = renderer.view_layout().clone();
         self.kit = kit::AirportKit::new(&gpu, &view_layout, |pass| renderer.add_pass(pass))?;
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
+        self.pavement = pavement::PavementLoad::new(&world.airport, self.scenery.is_some());
         // One clock for the trees and the ground.
         renderer.set_season(Some(self.season.day_of_year_now()));
         if let Some(scenery) = &self.scenery {
@@ -1827,14 +1956,33 @@ impl Shell {
         }
         let chosen = (world.airport.icao.as_str(), runway.as_str());
         let snow = self.season.snow_date(f64::NAN).is_some();
-        let mut credits =
-            vfs_ui::Credits::new(&gpu, presenter.format(), credits(self.scenery.is_some(), snow))?;
+        let mut credits = vfs_ui::Credits::new(
+            &gpu,
+            presenter.format(),
+            window_credits(self.scenery.is_some(), snow, false),
+        )?;
         credits.set_scale_factor(window.scale_factor());
-        renderer.add_overlay(Box::new(credits));
+        let credits = Arc::new(Mutex::new(credits));
+        renderer.add_overlay(Box::new(SharedCredits(Arc::clone(&credits))));
+        self.credits = Some((credits, snow));
         let (tooltip, handle) = vfs_ui::Tooltip::new(&gpu, presenter.format())?;
         handle.set_scale_factor(window.scale_factor());
         renderer.add_overlay(Box::new(tooltip));
         self.tooltip = Some(handle);
+        if self.start.ui {
+            let (ui_pass, ui_handle) = vfs_ui::UiOverlayPass::new(
+                &gpu,
+                presenter.format(),
+                width,
+                height,
+                ui::LiveFlightSummary::default(),
+            )?;
+            ui_handle.set_scale_factor(window.scale_factor());
+            renderer.add_overlay(Box::new(ui_pass));
+            let ctrl = ui::UiController::new(ui_handle, self.start.mute);
+            ctrl.load_mapping_into_controls(&self.input.mapping);
+            self.ui = Some(ctrl);
+        }
         let (mut dev, pass) =
             dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
         renderer.add_overlay(Box::new(pass));
@@ -1857,8 +2005,7 @@ impl Shell {
         }
         dev.set_season(self.season);
         self.dev = Some(dev);
-        self.snow_maps =
-            Some(snow::SnowMaps::new(std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from)));
+        self.snow_maps = Some(snow::SnowMaps::new(locations::get().cache.clone()));
         self.world = Some(world);
         self.fly_from(&runway, Weather::default())?;
         self.controllers = Some(Controllers::start());
@@ -1880,11 +2027,20 @@ impl Shell {
     /// Starts a new flight three miles out on final to `runway`, held until terrain arrives. The
     /// old flight keeps going if the new one cannot start.
     fn fly_from(&mut self, runway: &str, weather: Weather) -> Result<()> {
+        self.fly_from_mode(runway, weather, self.start.cold, self.start.cold)
+    }
+
+    /// Starts a new flight at `runway` in the requested start mode (`cold` / `on_runway`), always
+    /// preserving the window's active `Model` (`Systems`, `M7Ground`, or `M7GroundWind`).
+    fn fly_from_mode(&mut self, runway: &str, weather: Weather, cold: bool, on_runway: bool) -> Result<()> {
         let world = self.world.as_ref().context("no world")?;
         let surface = world.terrain().snapshot();
         let model = self.start.model();
-        let (start, condition) = if self.start.cold {
-            (flight::runway_start(&world.airport, runway, &surface, &model.aircraft())?, ColdAndDark)
+        let (start, condition) = if on_runway {
+            (
+                flight::runway_start(&world.airport, runway, &surface, &model.aircraft())?,
+                if cold { ColdAndDark } else { Running },
+            )
         } else {
             (flight::approach_start(&world.airport, runway, &surface)?, Running)
         };
@@ -1898,6 +2054,8 @@ impl Shell {
         )?;
         // Only once the flight has started: a start that fails leaves the old runways drawn, as the
         // world goes back to the old airport.
+        self.start.cold = cold;
+        self.active_runway = runway.to_owned();
         self.weather = weather;
         if let Some(runways) = &self.runways {
             runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
@@ -1914,6 +2072,10 @@ impl Shell {
         self.waiting_for_terrain = true;
         self.opened = Some(Instant::now());
         self.flight = Some(flight);
+        self.stopped = None;
+        if let Some(ui) = &mut self.ui {
+            ui.clear_prior_hold();
+        }
         if let Some(dev) = &mut self.dev {
             dev.restarted();
         }
@@ -2022,15 +2184,21 @@ impl Shell {
         if let Some(flight) = &self.flight {
             flight.freeze();
         }
+        let previous_pavement = self.pavement.take();
         let mut flown = self.world.as_mut().context("no world")?.set_airport(airport);
         if flown.is_ok() {
             flown = self.fly_from(runway, weather);
         }
         if flown.is_ok()
-            && let (Some(scenery), Some(world)) = (&mut self.scenery, &self.world)
-            && let Err(error) = scenery.set_airport(&world.airport)
+            && let Some(world) = &self.world
         {
-            log::warn!("buildings did not move to {icao}: {error:#}");
+            if let Some(scenery) = &mut self.scenery
+                && let Err(error) = scenery.set_airport(&world.airport)
+            {
+                log::warn!("buildings did not move to {icao}: {error:#}");
+            }
+            self.pavement = pavement::PavementLoad::new(&world.airport, self.scenery.is_some());
+            self.set_credits(false);
         }
         if let Err(error) = &flown {
             let world = self.world.as_mut().context("no world")?;
@@ -2038,11 +2206,29 @@ impl Shell {
             world
                 .set_airport(previous)
                 .with_context(|| format!("{error:#}, and the world could not go back"))?;
+            // With its generated layout, if it had one: the old flight's ground stays as it was.
+            if let Some(layout) = previous_pavement.as_ref().and_then(pavement::PavementLoad::installed) {
+                world
+                    .install_pavement(layout)
+                    .with_context(|| format!("{error:#}, and the world could not go back"))?;
+            }
+            self.pavement = previous_pavement;
             if let Some(flight) = &self.flight {
                 flight.thaw();
             }
         }
         flown
+    }
+
+    /// Sets the window's credits: `generated`, whether a generated layout is installed.
+    fn set_credits(&self, generated: bool) {
+        if let Some((credits, snow)) = &self.credits {
+            credits.lock().unwrap_or_else(std::sync::PoisonError::into_inner).set_lines(window_credits(
+                self.scenery.is_some(),
+                *snow,
+                generated,
+            ));
+        }
     }
 
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: anyhow::Error) {
@@ -2060,12 +2246,83 @@ impl Shell {
         self.chase.dragging = false;
     }
 
-    /// The cockpit control under window point `cursor`, when flying from the cockpit and the
-    /// developer overlay is not in the way.
+    /// True when either the developer overlay or the product UI owns the pointer.
+    fn over_overlay(&self) -> bool {
+        self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer)
+            || self.ui.as_ref().is_some_and(|u| u.handle.wants_pointer())
+    }
+
+    fn set_cockpit_view(&mut self, cockpit: bool) {
+        if !cockpit {
+            self.in_cockpit = false;
+        } else if self.cockpit.is_some() {
+            self.in_cockpit = true;
+            self.look = cockpit::Look::default();
+            self.head = cockpit::HeadMotion::default();
+        } else {
+            log::warn!("no cockpit view: the cockpit model is not built");
+        }
+        self.let_go();
+    }
+
+    fn handle_ui_action(&mut self, event_loop: &ActiveEventLoop, action: vfs_ui::UiEventAction) {
+        use vfs_ui::{CameraMode, HangarAction, InFlightAction, PauseAction, UiEventAction, WorldMapAction};
+        if let Some(msg) = ui::describe_unimplemented_action(action) {
+            log::info!("{msg}");
+            if let Some(dev) = &mut self.dev {
+                dev.report(msg.to_owned());
+            }
+        }
+        match action {
+            UiEventAction::InFlight(InFlightAction::SelectCamera(CameraMode::Cockpit)) => {
+                self.set_cockpit_view(true);
+            }
+            UiEventAction::InFlight(InFlightAction::SelectCamera(CameraMode::Exterior)) => {
+                self.set_cockpit_view(false);
+            }
+            UiEventAction::InFlight(InFlightAction::OpenWeatherAndTime)
+            | UiEventAction::Pause(PauseAction::WeatherAndTime) => {
+                if let Some(dev) = &mut self.dev {
+                    dev.open = true;
+                }
+            }
+            UiEventAction::Pause(PauseAction::RestartApproach) => {
+                let runway = self.active_runway.clone();
+                if let Err(error) = self.fly_from_mode(&runway, self.weather, false, false) {
+                    log::error!("restart approach on runway {runway} failed: {error:#}");
+                    if let Some(dev) = &mut self.dev {
+                        dev.report(format!("Restart failed: {error:#}"));
+                    }
+                }
+            }
+            UiEventAction::Pause(PauseAction::QuitToDesktop)
+            | UiEventAction::Hangar(HangarAction::QuitToDesktop) => {
+                event_loop.exit();
+            }
+            UiEventAction::WorldMap(WorldMapAction::LaunchFlight(state)) => {
+                let runway = self.active_runway.clone();
+                let (cold, on_runway) = ui::launch_start_mode(state);
+                if let Err(error) = self.fly_from_mode(&runway, self.weather, cold, on_runway) {
+                    log::error!("launch flight on runway {runway} failed: {error:#}");
+                    if let Some(dev) = &mut self.dev {
+                        dev.report(format!("Launch failed: {error:#}"));
+                    }
+                }
+            }
+            UiEventAction::Controls(act) => {
+                if let Some(ui) = &self.ui {
+                    ui.apply_controls_action(act, &mut self.input.mapping);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The cockpit control under window point `cursor`, when flying from the cockpit and neither
+    /// overlay is in the way.
     fn control_under(&self, cursor: (f64, f64)) -> Option<&vfs_model::Interaction> {
-        let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
         let (window, cockpit) = (self.window.as_ref()?, self.cockpit.as_ref()?);
-        if !self.in_cockpit || over_overlay {
+        if !self.in_cockpit || self.over_overlay() {
             return None;
         }
         let size = window.inner_size();
@@ -2102,9 +2359,11 @@ impl Shell {
         else {
             return Ok(Vec::new());
         };
-        if let Some(failure) = flight.failure() {
-            anyhow::bail!("simulation stopped: {failure}");
+        if let Some(failure) = flight::stop(&mut self.stopped, flight.failure()) {
+            log::error!("simulation stopped: {failure}");
         }
+        // A stopped flight is as still as a held one: no sound, and the pause menu's audio rule.
+        let held = flight.held() || self.stopped.is_some();
         if let Some(controls) = flight.take_over() {
             self.input.set_base(controls);
         }
@@ -2131,13 +2390,43 @@ impl Shell {
             if self.season == dev::Season::Auto {
                 scenery.set_day_of_year(self.season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled());
+            scenery.update(s.location, !world.settled(), self.pavement.as_mut());
+        }
+        // A generated layout goes in only while the flight is held before its start, and is drawn
+        // from then on.
+        let runways = self.runways.as_ref();
+        if let Some(load) = &mut self.pavement
+            && load.install(self.waiting_for_terrain, |layout| {
+                let plan = pavement::plan(&world.airport, layout, pavement::PAINT_AND_LIGHTS)?;
+                world.install_pavement(layout)?;
+                if let Some(runways) = runways {
+                    runways.set_taxiways(&world.airport.icao, plan);
+                }
+                Ok(())
+            })
+        {
+            // Laid again on the surface with the layout at once.
+            self.runways_laid = None;
+            if let Some((credits, snow)) = &self.credits {
+                credits.lock().unwrap_or_else(std::sync::PoisonError::into_inner).set_lines(window_credits(
+                    self.scenery.is_some(),
+                    *snow,
+                    true,
+                ));
+            }
         }
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
+        let pavement_settled = self.pavement.as_ref().is_none_or(pavement::PavementLoad::settled);
         let mut just_released = false;
-        if self.waiting_for_terrain && may_start(world, &snapshot, loading) {
+        if self.waiting_for_terrain && may_start(world, &snapshot, loading, pavement_settled) {
             self.waiting_for_terrain = false;
+            if let Some(notice) = self.pavement.as_ref().and_then(pavement::PavementLoad::notice) {
+                log::warn!("{notice}");
+            }
             flight.release();
+            if self.ui.as_mut().is_some_and(ui::UiController::terrain_released_under_modal) {
+                flight.set_held(true);
+            }
             just_released = true;
         }
         if let Some(kit) = &mut self.kit {
@@ -2203,7 +2492,8 @@ impl Shell {
         }
         if let Some(tooltip) = &self.tooltip {
             let size = window.inner_size();
-            let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
+            let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer)
+                || self.ui.as_ref().is_some_and(|u| u.handle.wants_pointer());
             let pointed = self.cursor.filter(|_| self.in_cockpit && !self.looking && !over_overlay);
             let held = self.grip.as_ref().map(cockpit::Grip::interaction);
             let control = held.or_else(|| {
@@ -2223,12 +2513,38 @@ impl Shell {
             });
             tooltip.show(text.as_deref(), pointed.unwrap_or_default());
         }
-        let status = flight::status(self.waiting_for_terrain, flight.held(), &snapshot, pause.as_ref());
+        if let Some(ui) = &self.ui {
+            ui.handle.tick(dt as f32);
+            ui.sync_camera(self.in_cockpit);
+            ui.sync_pad_telemetry(pad.as_ref(), &self.input.mapping);
+            let summary = ui::LiveFlightSummary::from_live(
+                &snapshot,
+                &world.airport,
+                &self.active_runway,
+                &self.weather,
+                &flight.aircraft,
+                self.start.cold,
+            );
+            ui.sync_live_screens(
+                summary,
+                &world.airport,
+                &self.active_runway,
+                self.start.cold,
+                &flight.aircraft,
+            );
+        }
+        let status = flight::title_status(
+            flight::status(self.waiting_for_terrain, flight.held(), &snapshot, pause.as_ref()),
+            self.stopped.as_deref(),
+        );
         let model = flight::model_label(&flight.aircraft);
-        window.set_title(&readout(&snapshot, &self.input.device, status, model));
+        window.set_title(&readout(&snapshot, &self.input.device, &status, model));
         if let Some(speaker) = &self.speaker {
             let listener = if self.in_cockpit { Listener::Cabin } else { Listener::Exterior };
-            let active = !self.waiting_for_terrain && !flight.held() && !snapshot.paused;
+            let active =
+                self.ui.as_ref().map_or(!self.waiting_for_terrain && !held && !snapshot.paused, |u| {
+                    u.audio_active(self.waiting_for_terrain, held, snapshot.paused)
+                });
             speaker.set(Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active));
         }
         let requests = match &mut self.dev {
@@ -2239,7 +2555,12 @@ impl Shell {
                     aircraft: &flight.aircraft,
                     airport: &world.airport,
                     status: status.trim_start_matches(" - "),
-                    notice: flight.notice(),
+                    notice: flight.notice().or_else(|| {
+                        // A flight under way without its generated layout says so.
+                        (!self.waiting_for_terrain)
+                            .then(|| self.pavement.as_ref().and_then(pavement::PavementLoad::notice))
+                            .flatten()
+                    }),
                     device: &self.input.device,
                     pad: pad.as_ref(),
                     elevation_pending: world.elevation_pending,
@@ -2344,6 +2665,58 @@ impl ApplicationHandler for Shell {
         {
             return;
         }
+        // Backquote always toggles the developer overlay, even over a product UI modal.
+        if let WindowEvent::KeyboardInput {
+            event: KeyEvent { physical_key: PhysicalKey::Code(KeyCode::Backquote), state, repeat, .. },
+            ..
+        } = &event
+        {
+            if let Some(dev) = &mut self.dev
+                && *state == ElementState::Pressed
+                && !*repeat
+            {
+                dev.open = !dev.open;
+            }
+            return;
+        }
+        if let WindowEvent::ScaleFactorChanged { scale_factor, .. } = &event {
+            if let Some(tooltip) = &self.tooltip {
+                tooltip.set_scale_factor(*scale_factor);
+            }
+            if let Some(ui) = &self.ui {
+                ui.handle.set_scale_factor(*scale_factor);
+            }
+            return;
+        }
+        let ui_consumed = if let Some(ui) = &mut self.ui
+            && !matches!(
+                event,
+                WindowEvent::CloseRequested
+                    | WindowEvent::Resized(_)
+                    | WindowEvent::Focused(_)
+                    | WindowEvent::RedrawRequested
+            ) {
+            let currently_held = self.flight.as_ref().is_some_and(flight::Flight::held);
+            let route = ui.route_event(&event, currently_held, self.waiting_for_terrain);
+            if let Some(hold) = route.modal_hold {
+                if hold {
+                    self.input.release_all();
+                    self.let_go();
+                }
+                if let Some(flight) = &self.flight {
+                    flight.set_held(hold);
+                }
+            }
+            if let Some(action) = route.action {
+                self.handle_ui_action(event_loop, action);
+            }
+            route.consumed
+        } else {
+            false
+        };
+        if ui_consumed {
+            return;
+        }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
@@ -2355,15 +2728,9 @@ impl ApplicationHandler for Shell {
                 self.input.release_all();
                 self.let_go();
             }
-            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                if let Some(tooltip) = &self.tooltip {
-                    tooltip.set_scale_factor(scale_factor);
-                }
-            }
             WindowEvent::ModifiersChanged(modifiers) => self.fine = modifiers.state().shift_key(),
             WindowEvent::MouseInput { button, state, .. } => {
-                let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer);
-                let pressed = state == ElementState::Pressed && !over_overlay;
+                let pressed = state == ElementState::Pressed && !self.over_overlay();
                 match button {
                     MouseButton::Left if self.in_cockpit => {
                         if let Some(grip) = self.grip.take() {
@@ -2421,33 +2788,13 @@ impl ApplicationHandler for Shell {
                     },
                 ..
             } => {
-                if code == KeyCode::F2 {
-                    self.in_cockpit = false;
-                } else if self.cockpit.is_some() {
-                    self.in_cockpit = true;
-                    self.look = cockpit::Look::default();
-                    self.head = cockpit::HeadMotion::default();
-                } else {
-                    log::warn!("no cockpit view: the cockpit model is not built");
-                }
-                self.let_go();
-            }
-            WindowEvent::KeyboardInput {
-                event: KeyEvent { physical_key: PhysicalKey::Code(KeyCode::Backquote), state, repeat, .. },
-                ..
-            } => {
-                if let Some(dev) = &mut self.dev
-                    && state == ElementState::Pressed
-                    && !repeat
-                {
-                    dev.open = !dev.open;
-                }
+                self.set_cockpit_view(code == KeyCode::F1);
             }
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state, repeat, .. },
                 ..
             } => {
-                if let Some(key) = flight_key(code)
+                if let Some(key) = keys::flight_key(code)
                     && let Some(action) = self.input.key(key, state == ElementState::Pressed, repeat)
                 {
                     self.action(action);
@@ -2513,6 +2860,29 @@ mod tests {
         );
     }
 
+    /// The window credits the pavement's database once a layout generated from the streamed tiles
+    /// is installed, beside the tiles' own line, and only once (`docs/design/m8-pavement.md`,
+    /// "Credit"); before that, and in every capture, the lines are `credits`' own.
+    #[test]
+    fn a_generated_layout_adds_the_pavement_credit_to_the_window() {
+        let pavement = vfs_world::pavement::ATTRIBUTION;
+        for snow in [false, true] {
+            for buildings in [true, false] {
+                assert_eq!(window_credits(buildings, snow, false), credits(buildings, snow));
+            }
+            let plain = credits(true, snow);
+            assert!(!plain.iter().any(|l| l == pavement), "{plain:?}");
+            let lines = window_credits(true, snow, true);
+            assert_eq!(lines.len(), plain.len() + 1);
+            assert_eq!(lines[..2], plain[..2], "imagery, then the tiles' credit");
+            assert_eq!(lines[2], pavement);
+            assert_eq!(lines[3..], plain[2..]);
+            // Without buildings `credits` already carries the line: it isn't doubled.
+            let bare = window_credits(false, snow, true);
+            assert_eq!(bare.iter().filter(|l| *l == pavement).count(), 1, "{bare:?}");
+        }
+    }
+
     /// A capture takes a view after some twenty fast frames with nothing pending, as before, or
     /// three slow ones; anything pending starts the count again.
     #[test]
@@ -2544,6 +2914,13 @@ mod tests {
         assert_eq!(haze(&low, 5_000.0, 2_000.0), (5_000.0, 2_300.0));
     }
     use super::*;
+
+    #[test]
+    fn a_presets_height_is_followed_and_its_scale_set_once() {
+        use presets::RenderSize::{Height, Scale};
+        assert_eq!(render_target(Height(1080.0)), (None, Some(1080.0)), "m8-presets.md, gate 4");
+        assert_eq!(render_target(Scale(0.75)), (Some(0.75), None));
+    }
 
     #[test]
     fn a_render_height_is_a_fraction_of_the_output_height() {

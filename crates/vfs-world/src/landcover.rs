@@ -257,6 +257,8 @@ impl Cog {
     }
 }
 
+/// The land cover's folder under the cache root.
+pub(crate) const CACHE_DIR: &str = "worldcover/v200";
 /// Where a square's layout and blocks come from: the network and a disk cache, or a test's.
 pub trait Blocks: Send + Sync {
     /// The square's layout, `None` where WorldCover has no map (open sea).
@@ -319,7 +321,7 @@ pub struct WorldCover {
 
 impl WorldCover {
     pub fn new(cache_root: Option<PathBuf>) -> Self {
-        Self { agent: agent(), cache: cache_root.map(|r| r.join("worldcover/v200")), cogs: Mutex::default() }
+        Self { agent: agent(), cache: cache_root.map(|r| r.join(CACHE_DIR)), cogs: Mutex::default() }
     }
 
     fn range(&self, square: Square, start: u64, length: u64) -> Result<Option<Vec<u8>>, WorldError> {

@@ -239,6 +239,8 @@ fn cells(gz: &[u8]) -> Result<GzDecoder<&[u8]>, WorldError> {
     Ok(stream)
 }
 
+/// The snow maps' folder under the cache root.
+pub(crate) const CACHE_DIR: &str = "snow/ims1km";
 /// The day's maps over HTTPS, each kept under `cache_root/snow/ims1km/<year>/` as it came.
 pub struct SnowSource {
     agent: ureq::Agent,
@@ -247,7 +249,7 @@ pub struct SnowSource {
 
 impl SnowSource {
     pub fn new(cache_root: Option<PathBuf>) -> Self {
-        Self { agent: agent(), cache: cache_root.map(|root| root.join("snow/ims1km")) }
+        Self { agent: agent(), cache: cache_root.map(|root| root.join(CACHE_DIR)) }
     }
 
     /// The map for `date`, or for one of the three days before it when that day's isn't posted

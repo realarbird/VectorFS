@@ -59,7 +59,13 @@ impl HangarAction {
             Self::TrafficPatternsAndApproaches => "T",
             Self::ControlsAxesAndCalibration => "C",
             Self::GraphicsAudioAndScenery => "O",
-            Self::QuitToDesktop => "⌘Q",
+            Self::QuitToDesktop => {
+                if cfg!(target_os = "macos") {
+                    "⌘Q"
+                } else {
+                    "Ctrl+Q"
+                }
+            }
         }
     }
 }
@@ -537,52 +543,54 @@ impl HangarHome {
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
                 ..
-            } => match code {
-                KeyCode::Tab => {
-                    if self.modifiers.shift_key() {
-                        self.focus_prev();
-                    } else {
-                        self.focus_next();
-                    }
-                    (true, None)
-                }
-                KeyCode::ArrowDown => {
-                    self.focus_next();
-                    (true, None)
-                }
-                KeyCode::ArrowUp => {
+            } => self.handle_key_press(*code),
+            _ => (false, None),
+        }
+    }
+
+    pub(crate) fn handle_key_press(&mut self, code: KeyCode) -> (bool, Option<HangarAction>) {
+        match code {
+            KeyCode::Tab => {
+                if self.modifiers.shift_key() {
                     self.focus_prev();
-                    (true, None)
+                } else {
+                    self.focus_next();
                 }
-                KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => {
-                    (false, Some(self.focused_action()))
-                }
-                KeyCode::KeyM => {
-                    self.focused_index = 1;
-                    (true, Some(HangarAction::PlanFlightOnMap))
-                }
-                KeyCode::KeyW => {
-                    self.focused_index = 2;
-                    (true, Some(HangarAction::WeightFuelAndPreflight))
-                }
-                KeyCode::KeyT => {
-                    self.focused_index = 3;
-                    (true, Some(HangarAction::TrafficPatternsAndApproaches))
-                }
-                KeyCode::KeyC => {
-                    self.focused_index = 4;
-                    (true, Some(HangarAction::ControlsAxesAndCalibration))
-                }
-                KeyCode::KeyO => {
-                    self.focused_index = 5;
-                    (true, Some(HangarAction::GraphicsAudioAndScenery))
-                }
-                KeyCode::KeyQ => {
-                    self.focused_index = 6;
-                    (true, Some(HangarAction::QuitToDesktop))
-                }
-                _ => (false, None),
-            },
+                (true, None)
+            }
+            KeyCode::ArrowDown => {
+                self.focus_next();
+                (true, None)
+            }
+            KeyCode::ArrowUp => {
+                self.focus_prev();
+                (true, None)
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => (false, Some(self.focused_action())),
+            KeyCode::KeyM => {
+                self.focused_index = 1;
+                (true, Some(HangarAction::PlanFlightOnMap))
+            }
+            KeyCode::KeyW => {
+                self.focused_index = 2;
+                (true, Some(HangarAction::WeightFuelAndPreflight))
+            }
+            KeyCode::KeyT => {
+                self.focused_index = 3;
+                (true, Some(HangarAction::TrafficPatternsAndApproaches))
+            }
+            KeyCode::KeyC => {
+                self.focused_index = 4;
+                (true, Some(HangarAction::ControlsAxesAndCalibration))
+            }
+            KeyCode::KeyO => {
+                self.focused_index = 5;
+                (true, Some(HangarAction::GraphicsAudioAndScenery))
+            }
+            KeyCode::KeyQ if self.modifiers.super_key() || self.modifiers.control_key() => {
+                self.focused_index = 6;
+                (true, Some(HangarAction::QuitToDesktop))
+            }
             _ => (false, None),
         }
     }
@@ -964,5 +972,15 @@ mod tests {
             button: MouseButton::Left,
         });
         assert_eq!(action, Some(HangarAction::PlanFlightOnMap));
+    }
+
+    #[test]
+    fn hangar_quit_requires_super_or_ctrl_modifier() {
+        let mut home = HangarHome::new();
+        assert_eq!(home.handle_key_press(KeyCode::KeyQ), (false, None));
+        home.modifiers = ModifiersState::SUPER;
+        assert_eq!(home.handle_key_press(KeyCode::KeyQ), (true, Some(HangarAction::QuitToDesktop)));
+        home.modifiers = ModifiersState::CONTROL;
+        assert_eq!(home.handle_key_press(KeyCode::KeyQ), (true, Some(HangarAction::QuitToDesktop)));
     }
 }

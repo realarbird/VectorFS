@@ -8,7 +8,6 @@ use vfs_airport::AirportController;
 use vfs_model::ModelController;
 use vfs_render::{CAPTURE_FORMAT, Capture};
 use vfs_scenery::Buildings;
-use vfs_terrain::Terrain;
 
 use crate::{cockpit, credits, kit, model, scenery, world};
 
@@ -55,7 +54,7 @@ impl Stage {
         }
         capture.renderer_mut().set_stand_in_load(stand_in);
         let link = world.link.clone();
-        capture.add_pass_with(|gpu, layout| Box::new(Terrain::new(gpu, layout, link)));
+        capture.add_pass_with(|gpu, layout| Box::new(world::terrain(gpu, layout, link)));
         let mut runways = None;
         capture.add_pass_with(|gpu, layout| {
             let pass = vfs_airport::AirportPass::new(gpu, layout);

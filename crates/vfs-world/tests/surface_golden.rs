@@ -306,6 +306,15 @@ fn sample_height_matches_sample_bit_for_bit_in_every_mode() {
                         );
                         assert_eq!(fast.height_msl.to_bits(), full.height_msl.to_bits(), "{id} msl");
                         assert_eq!(fast.quality, full.quality, "{id} quality");
+                        // The sampler's drawing height, by `sample_height`, as `sample` has it.
+                        let drawn = (full.quality != TerrainQuality::Stale
+                            && full.height_ellipsoid.is_finite())
+                        .then_some(full.height_ellipsoid.to_bits());
+                        assert_eq!(
+                            surface.ellipsoid_height(lat, lon).map(f64::to_bits),
+                            drawn,
+                            "{id} ellipsoid_height"
+                        );
                         seen.insert((format!("{:?}", fast.quality), full.tile_key == "patch"));
                         count += 1;
                     }

@@ -229,33 +229,37 @@ pub fn trim_aircraft(
     }
     Ok(TrimResult { state, controls, residual: error, iterations: iteration })
 }
-/// The running start's trim (adapter step 6, C; m7-adapter-step6.md, "Open before code").
-/// Without a flight model it is [`trim_aircraft`], unchanged. M7's ground-only installation, as
-/// `ground::live::checked_installation` admits it, is trimmed on its legacy view, the systems
-/// trainer, and given the parked memory `create_state` gives it: airborne it flies bit for bit
-/// as that view (step 4's gate 5), so that trim is its trim exactly. Every other flight model
-/// is refused, as before.
+/// The running start's trim (adapter step 6, C; m7-adapter-step6.md, "Open before code";
+/// extended in M7 Slice 3 step 7b, m7-wind-admission.md Section 3.1). Without a flight model it is
+/// [`trim_aircraft`], unchanged. M7's admitted ground-only (`GROUND_PHYSICS_MODEL_ID`) and
+/// ground+wind (`GROUND_WIND_MODEL_ID`) installations are trimmed on their legacy view, the
+/// systems trainer, and given the parked ground memory (plus zeroed wind memory when wind is
+/// installed): at zero disturbance intensity they fly airborne bit for bit as that view, and with
+/// wind active the trim is the steady-mean-wind legacy trim. Every other flight model is refused.
 ///
-/// The legacy-view trim is scoped strictly to the ground-only model ID (the review's note, bus
-/// `effed86b`): slice 2's strip aerodynamics must never trim on the legacy wing.
+/// The legacy-view trim is scoped strictly to these two model IDs (bus `effed86b`, `5de37aca`):
+/// slice 2's strip aerodynamics must never trim on the legacy wing.
 pub fn trim_installed(
     a: &AircraftDefinition,
     env: &EnvironmentSnapshot,
     p: &InitialCondition,
 ) -> Result<TrimResult, SimError> {
-    if a.flight_model.is_none() {
+    let Some(fm) = &a.flight_model else {
         return trim_aircraft(a, env, p);
-    }
-    if a.flight_model.as_ref().is_some_and(|f| f.wind.is_some()) {
-        return Err(SimError::InvalidInput("flight model evaluator unavailable"));
-    }
+    };
+    let has_wind = match fm.model_id.as_str() {
+        crate::recording::GROUND_PHYSICS_MODEL_ID => false,
+        crate::wind::field::GROUND_WIND_MODEL_ID => true,
+        _ => return Err(SimError::InvalidInput("flight model evaluator unavailable")),
+    };
     let profile = crate::ground::live::checked_installation(a)
         .map_err(|_| SimError::InvalidInput("flight model evaluator unavailable"))?;
     let legacy = AircraftDefinition { flight_model: None, ..a.clone() };
     let mut trimmed = trim_aircraft(&legacy, env, p)?;
     let ground = crate::ground::live::parked_memory(a, profile)?;
+    let wind = has_wind.then(vfs_core::flight_model::WindDisturbanceState::default);
     trimmed.state.flight_model =
-        Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind: None, strips: None });
+        Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind, strips: None });
     Ok(trimmed)
 }
 pub fn rotational_acceleration(inertia: Mat3, omega: Vec3, moment: Vec3) -> Result<Vec3, SimError> {

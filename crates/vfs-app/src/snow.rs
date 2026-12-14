@@ -54,7 +54,8 @@ pub struct SnowMaps {
 }
 
 impl SnowMaps {
-    /// Maps fetched over HTTPS and kept under `cache_root` (the app's `VFS_CACHE`) when it is set.
+    /// Maps fetched over HTTPS and kept under `cache_root` (the app's cache, `crate::locations`)
+    /// when there is one.
     pub fn new(cache_root: Option<PathBuf>) -> Self {
         let (asks, asked) = channel::<Ask>();
         let (reply, replies) = channel();
