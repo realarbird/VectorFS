@@ -2087,3 +2087,18 @@ committed verbatim at `50fccdb` before it was read. 8 tests passed and 5 failed.
   the gate's to find. One dependency is held by labels, so names cover it too:
   `nominal_deflection` takes Figure 53's deflection from the point's label. Both passes label
   `d0`, `d5`, `d10`, `d15`, `d20` and `d30`, among their 12 labels from `d-20` to `d60`.
+
+**The fix (conditions 1 and 3), test-only, in one commit with this paragraph.**
+- `deflections_of(chart)` in `gate4.rs` gives a page 202 chart's deflections: all of
+  `DEFLECTIONS` for `202-zero`, and for `202-peak` the keys of `INCREMENT_DEFLECTIONS_DEG`'s
+  six, looked up in `DEFLECTIONS`. It's built from that constant, so there's no second list to
+  drift, and a deflection `DEFLECTIONS` lacks panics.
+- It's used wherever the harness reads a page 202 chart by deflection: `every_pair`, `derived`
+  (the zero-lift loop over `202-zero`, and page 202's cl_max over `202-peak`, now a loop of its
+  own), `cross_check_202` and `one_pass_peaks`.
+- Unchanged: every tolerance, window and input; the pairing and its guard; and the panic on a
+  named series a file lacks. The output's order is unchanged, since the peak keys come in
+  `DEFLECTIONS`' order.
+- **Checked before the commit,** without the pass files: `cargo fmt`, `cargo clippy -D
+  warnings` on `vfs-sim`'s targets, and the pairing's two synthetic unit tests. No gate 4 test
+  that reads the pass files ran.

@@ -104,6 +104,27 @@ const FLAT_WITHIN: f64 = 0.03;
 /// The flaps' range, 0° to the legacy's 30°: Figure 53's deflections the increment must have.
 const INCREMENT_DEFLECTIONS_DEG: [i32; 6] = [0, 5, 10, 15, 20, 30];
 
+/// A page 202 chart's deflections. `202-zero` has all of `DEFLECTIONS`. `202-peak` has the
+/// flaps' range only, where Figure 53's cross-check has page 202's cl_max: both passes read it
+/// there (m7-strip-step1.md, "Gate 4's run", the rerun). Its keys are built from
+/// `INCREMENT_DEFLECTIONS_DEG`, so the two can't drift (the lead, 14 December). A deflection
+/// `DEFLECTIONS` lacks panics, and so does a named series a pass's file lacks.
+fn deflections_of(chart: &str) -> Vec<(&'static str, f64)> {
+    match chart {
+        "202-zero" => DEFLECTIONS.to_vec(),
+        "202-peak" => INCREMENT_DEFLECTIONS_DEG
+            .iter()
+            .map(|&d| {
+                *DEFLECTIONS
+                    .iter()
+                    .find(|(_, v)| *v == f64::from(d))
+                    .unwrap_or_else(|| panic!("page 202 has no {d}° deflection"))
+            })
+            .collect(),
+        other => panic!("{other} isn't a page 202 chart"),
+    }
+}
+
 /// Rule 7, run the other way (ruling 1): page 202's cl_max against Figure 53's, a difference over
 /// 0.1 reported for the lead.
 const RULE_7: f64 = 0.1;
@@ -367,7 +388,7 @@ fn every_pair(p: &Passes) -> Vec<(String, Pair, f64, f64)> {
         out.extend(pairs.into_iter().map(|q| (chart.to_owned(), q, tx, ty)));
     }
     for chart in BY_DEFLECTION {
-        for (key, _) in DEFLECTIONS {
+        for (key, _) in deflections_of(chart) {
             out.extend(
                 deflection_pairs(p, chart, key)
                     .into_iter()
@@ -657,10 +678,12 @@ fn derived(p: &Passes, pass: Pass) -> Derived {
     d.cd_min_0009 = least(&both_read(&list_pairs(p, "0009-drag"), pass));
 
     // Page 202: the zero-lift angles and the factors; its cl_max is the cross-check.
-    for (key, delta) in DEFLECTIONS {
+    for (key, delta) in deflections_of("202-zero") {
         let zero = both_read(&deflection_pairs(p, "202-zero", key), pass);
         let angle = if delta == 0.0 { zero_fit(&zero) } else { rule_6(&zero) };
         d.alpha_l0_202_deg.insert(key, angle);
+    }
+    for (key, _) in deflections_of("202-peak") {
         d.cl_max_202.insert(key, highest(&singled_in_both(&deflection_pairs(p, "202-peak", key), pass)));
     }
     d.factors = factors(&d.alpha_l0_202_deg);
@@ -678,7 +701,7 @@ fn derived(p: &Passes, pass: Pass) -> Derived {
 /// Ruling 1's cross-check in one pass: page 202's cl_max at each deflection beside Figure 53's,
 /// rule 7 run the other way. Reported, not gated.
 fn cross_check_202(pass: Pass, d: &Derived) {
-    for (key, delta) in DEFLECTIONS {
+    for (key, delta) in deflections_of("202-peak") {
         // Page 202's deflections are whole degrees.
         let figure = d.cl_max_53.get(&(delta as i32)).copied();
         match (d.cl_max_202[key], figure) {
@@ -703,7 +726,7 @@ fn one_pass_peaks(p: &Passes) {
             .filter_map(|x| x.as_ref().filter(|x| x.read.counts()).map(Point::y))
             .fold(f64::NEG_INFINITY, f64::max)
     };
-    for (key, _) in DEFLECTIONS {
+    for (key, _) in deflections_of("202-peak") {
         let pairs = deflection_pairs(p, "202-peak", key);
         let highest = pairs.iter().max_by(|x, y| top(x).total_cmp(&top(y)));
         if let Some((pass, q)) = highest.and_then(Pair::one_pass) {
