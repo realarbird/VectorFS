@@ -1,8 +1,9 @@
 # M8 part 7: the windowed smoke test
 
-**Status: gates frozen before code (15 December). A change to vfs-app (a `--smoke-window` flag
-and a small `smoke.rs`), a Linux script that runs it under Xvfb, and two CI steps that can't run
-until Actions billing is fixed. For Antigravity's review.**
+**Status: gates frozen before code (15 December, `58bbb559`), the code (`c6b6bcc0`), and all five
+gates passed on Linux (15 December, "As run"). A change to vfs-app (a `--smoke-window` flag and
+a small `smoke.rs`), a Linux script that runs it under Xvfb, and two CI steps that can't run until
+Actions billing is fixed. For Antigravity's review.**
 
 ## What the plan asks
 
@@ -138,3 +139,43 @@ and the Linux script are the evidence.
   leaves. A deeper scripted launch can follow once UI step 2 and part 3 step 2 have landed.
 - **Comparing the screen's pixels.** The UI captures (`ui.rs`'s capture test) already check
   what each screen draws. The smoke checks that the windowed app gets there and back out.
+
+## As run (15 December)
+
+On the code commit `c6b6bcc0`, on the cloud VM: the release build, Xvfb, and lavapipe.
+
+1. **Gate 1 passes.** `smoke.rs`'s four tests (a) to (d) pass.
+2. **Gate 2 passes.** `scripts/cloud/smoke-window.sh`, three runs in a row:
+
+   | Run | Exit | Line | To the line | Line to exit | Crash reports |
+   | --- | --- | --- | --- | --- | --- |
+   | 1 | 0 | once: "InFlight drawn in 3 frames, 3.4 s after launch" | 3.5 s | 0.2 s | 1 before, 1 after |
+   | 2 | 0 | once, 3.2 s | 3.3 s | 0.2 s | 1, 1 |
+   | 3 | 0 | once, 3.3 s | 3.4 s | 0.2 s | 1, 1 |
+
+   - The one crash report predates the runs: the first try, before `libxkbcommon-x11-0` was
+     installed.
+   - On the lane, `--ui` opens on InFlight. After UI step 2 a fresh profile opens on First Run,
+     and the line will name it.
+   - The script, not the app, failed two earlier sets, so the table is the third. The first set
+     counted the log's copy of the line as well as stdout's. The second counted M2's
+     "still running 20 s after quitting", which also ends in "quitting". Both times the app did
+     what the gate asks (exit 0, the line printed once). The script now counts only stdout's
+     "drawn in ...; quitting" line.
+3. **Gate 3 passes.** Each mutant was built, kept as its own binary, and the source restored
+   before the next step.
+   - **M1** (`presented` never true): exit 2 after 301 s, "smoke-window: no frame of the UI
+     within 300 s". The bound is 305 s.
+   - **M2** (`main` sleeps after `run_app`): the line at 2.2 s, then exit 3 20.2 s later,
+     "smoke-window: still running 20 s after quitting". The bound is 25 s.
+   - **No display:** exit 1 at once, with winit's "neither WAYLAND_DISPLAY nor WAYLAND_SOCKET nor
+     DISPLAY is set".
+4. **Gate 4 holds** by construction, and verify (below) runs the existing tests. Without the
+   flag, `Shell::smoke` is `None`, so the counting and the quit never run. The only other change
+   is that `--smoke-window` also turns on `ui`.
+5. **Gate 5 passes.** `cargo xtask verify` on `c6b6bcc0` exited 0 in 770 s: 1101 passed (the
+   lane's 1097 and gate 1's four), 0 failed, 50 ignored. `scripts/cloud/cross-check.sh` is clean
+   for both targets. `ci.yml` loads with `yaml.safe_load`, and the native job's last two steps
+   are:
+   - `cargo run --release --locked -p vfs-app -- --smoke`;
+   - `cargo run --release --locked -p vfs-app -- --smoke-window`.
