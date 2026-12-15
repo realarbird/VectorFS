@@ -210,6 +210,10 @@ set listed, copied from row 3's cache, and makes the first offline `--capture-fl
    - code in vfs-world, vfs-app and xtask;
    - a notice that imagery needs the network.
 
+   *Since (15 December):* the note is written, with its gates frozen, pending the user's choice:
+   m8-offline-seed.md. Its step 1 is elevation and land cover (about 23.3 MiB), read as a
+   read-only layer under the cache. Its step 2, buildings, is sketched for a later amendment.
+
    *Found since (Claude2, m8-capture-fail-closed.md, gate 3):* the recording check
    (`replay_identity`) pins the 3×3 zoom 14 tiles around each contact tile. A seed whose zoom 14
    tiles stop at a flight's edge fails it as the flight passes the edge: "terrain 14/3153/5979
