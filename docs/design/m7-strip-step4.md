@@ -442,3 +442,124 @@ shows the copy is faithful.
 - **The states are named** where the plan left them open: full fuel, sea level over the terrain
   10 km below; gate H item 1's speeds and throttles; the 80 kt trim for item 8 and the
   hands-off flaps runs, inside `flaps_max`.
+
+## As run (15 December)
+
+The lead read the gates commit (`1a4f604`) and cleared the run at 18:16 UTC. It ran once, in
+the plan's order. The outputs are files 32 to 38 in `m7-strip-runs/`, committed verbatim at
+`4d25280` before they were read. Each names its tree in its header:
+- Files 32 to 34, 37 and 38 ran on `1734843`, my branch's tip. That's the gates, the code
+  (`203709b`) and the reported runs (`6e5982d`), plus the flaps finding's ignored test, which
+  nothing in step 4 runs.
+- File 35 ran on `c493537`, before the split. File 36 ran on `203709b`, after it.
+
+| gate | result |
+| --- | --- |
+| Slice gate 1 | **Passed.** The 13 golden tests passed. Their 8,715 checkpoints' sorted SHA-256 is the corpus's, `821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3`. Lifecycle 11/0, the systems contract 3/0, the flight model contract 3/0, `m7_admission` 5/0 (file 32). |
+| Gate H | **Passed,** items 1 to 10, as 9 tests: items 2 and 3 share one (file 33). |
+| Slice gate 6 | **Passed.** 50 gated trims, 25 a loading, each within the bounds, none at one, and each with its three solves Settled; 18 reported (file 34). |
+| Full verify | **Passed** on `4d25280`: fmt, clippy `-D warnings`, and the workspace's tests, 80 test binaries with 1,169 passed, 0 failed and 56 ignored. |
+
+### Gate H, item by item
+
+1. **The split.** At the five airborne states, the legacy without its airframe gives a force
+   of exactly [thrust, 0, 0] and the moment as stated, to the bit, with stall 0. On the gear,
+   the legacy carries loads on all three wheels. The state is placed 3 cm into the mains, not
+   settled, so the loads are 2.25 kN on the nose and 16.0 kN on each main.
+2. **and 3. One step.** Four stages each, from the trim and from the disturbed start. The
+   memory moved by at most 6.7e-11 m/s from the trim and 5.1e-3 m/s from the disturbed start.
+4. **A failed tick commits nothing.** A fault at each of the four stages, and in the targets,
+   was refused. The flight was unchanged, and the next tick was clean.
+5. **Resume from JSON.** 1,099 bytes of JSON at tick 600 (t = 10.000000000000073 s), resumed
+   to the bit. That holds because the workspace enables serde_json's `float_roundtrip`
+   (Cargo.toml, line 53), so every f64 reads back as written.
+6. **The trimmed start.** Residual 1.646e-6 in 3 iterations. One tick moved the memory by
+   6.7e-11 m/s.
+7. **Refusals.** At 1.5 m above the plane (the harness flies only outside contact mode), with a
+   tail value NaN, and with the fin's memory one short: each refused, and nothing changed.
+8. **Deterministic.** Two 1,200-tick scripted flights, with no difference.
+9. **`trim_with` is `trim_aircraft` at flaps 0.** 65 kt: residual 4.539e-8 in 4 iterations.
+   110 kt: residual 1.585e-6 in 3. Each equal to the bit.
+10. **With the legacy's forces, the tick is `dynamics::advance`.** 600 ticks, with no
+    difference.
+
+### Slice gate 6: what the table shows (reported, not gated)
+
+- **α and the elevator, against the legacy.**
+  - Clean, the strips trim at 0.75° to 1.18° less α. At flaps 10 it's 0.30° to 0.83° less.
+  - At flaps 30 they trim at 1.39° to 2.61° *more* α, because the legacy's flaps add more lift
+    than the strips' (the flaps finding).
+  - The elevator is 0.065 to 0.09 more nose-down, clean and at flaps 10. At flaps 30 the
+    difference runs from −0.036 to +0.061.
+- **Power.** The strips trim at less throttle than the legacy at every point in the table.
+  - At the gated clean points it's 17% to 32% less. At 55 kt, a reported point, it's 12% less.
+  - At 90 kt it's 0.435 against 0.574, at 1,864 RPM against 2,040. Level at 125 kt, full fuel,
+    it's 0.678 against 0.921.
+  - Thrust comes from the legacy's own propeller in both, so the strips have less drag. Like the
+    trimmed CL_max (the flaps finding), this is for slice 4's calibration list. No gate reads
+    it.
+  - Step 4b's gate 7 flights will meet it against the handbook wherever they touch top speed or
+    climb, so it shouldn't surprise anyone there.
+- **50 kt.**
+  - Clean and at flaps 10 with full fuel, both models fail to trim, as the table predicted for
+    the legacy.
+  - Light and clean, the legacy fails, and the strips trim at α 14.70°.
+  - At flaps 30, both trim at 50 kt, at both loadings.
+- **Sideslip.**
+  - The strips hold a positive β, up to 0.67°, with a negative rudder at every point but one:
+    light, clean, at 50 kt, it's β −0.03° with rudder +0.009.
+  - At flaps 30 the legacy has the opposite signs. At its gated points it's β −0.23° to −0.46°
+    with rudder +0.018 to +0.033. The exception is 50 kt with full fuel (β +0.15°, rudder
+    −0.006).
+  - The flip is the legacy's, at flaps 30 only. The strips keep their clean signs.
+- **Clean at 120 and 125 kt on the −2° path:** both trim, and the level trims are reported
+  beside them.
+
+### Reported
+
+**The legacy's production tick cost** (files 35 and 36). This is `m7_tick_cost` on the same
+machine, back to back, at `c493537` (before the split) and `203709b` (after). The systems
+trainer's baseline:
+
+| | p50 | p95 | p99 | max | allocations a tick, mean |
+| --- | --- | --- | --- | --- | --- |
+| before the split | 1.298 ms | 1.415 ms | 1.662 ms | 6.423 ms | 2,687.7 |
+| after the split | 1.294 ms | 1.411 ms | 1.665 ms | 2.573 ms | 2,687.7 |
+
+- The same within run-to-run noise. The maximum is one tick in each run.
+- The installation and the ground-and-wind installation also matched. For example, the
+  installation's p50 was 0.865 ms before and 0.864 ms after, with the same allocations.
+
+**The harness's tick** (file 37). 1,200 ticks after 120 to warm up:
+
+| | tick, median | tick, p99 | the strips' calls, median | p99 | their share, median and p99 |
+| --- | --- | --- | --- | --- | --- |
+| cruise, 90 kt | 252.9 µs | 300.7 µs | 110.4 µs | 139.0 µs | 44.0%, 48.5% |
+| flaps 30, 80 kt | 256.4 µs | 335.1 µs | 111.0 µs | 168.9 µs | 44.0%, 52.4% |
+
+**Hands-off, 60 s** (file 38). Each model flies from its own full-fuel trim, with q kicked by
++0.05 rad/s and the velocity by ×1.05:
+
+| | phugoid period | phugoid ζ |
+| --- | --- | --- |
+| clean, 90 kt: the strips | 24.15 s | 0.050 |
+| clean, 90 kt: the legacy | 24.78 s | 0.078 |
+| flaps 10, 80 kt: the strips | 21.52 s | 0.044 |
+| flaps 10, 80 kt: the legacy | 21.84 s | 0.072 |
+| flaps 30, 80 kt: the strips | 21.20 s | 0.064 |
+| flaps 30, 80 kt: the legacy | 21.04 s | 0.101 |
+
+- **The phugoid's period** is within 0.6 s of the legacy's in each pair. The strips damp it
+  less: ζ is about a third lower in each pair.
+- **The short period is too well damped for this method to read.**
+  - The kick of 2.86°/s dies within about 0.4 s in every flight.
+  - In the first 3 s, q then has one minimum and one maximum, both positive. Clean, for the
+    strips, they're 0.38°/s at 0.42 s and 0.88°/s at 1.06 s. Underneath, the phugoid's own
+    pitch rate is rising: θ climbs about 3° by 6 s.
+  - So there's no measured short-period oscillation. ζ is None, since the half-cycle method
+    needs three extrema.
+  - The printed "period" of 1.15 to 1.37 s is twice that min-to-max gap. It isn't a half cycle
+    of the short period, so it isn't the short period's period.
+  - The method was fixed before the run, so it's recorded as run. A different read, such as a
+    fit to q from the kick, would be a choice made after seeing the output, so it's the lead's
+    call.
