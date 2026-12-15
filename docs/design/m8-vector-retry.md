@@ -214,3 +214,28 @@ error after every tile has come back: gate 3's after run ends "Buildings: 90 of 
 … vector HTTP: io: Connection refused (os error 111)". The worker clears `last_error` only when
 the region or the source changes. Before this change a failed tile stayed failed, so the error
 was always current; now it can be stale. A follow-up: show it only while a tile is failing.
+
+## Follow-up: the stale last error (gates frozen before code, 15 December)
+
+**The change.** When a tile arrives and no tile is left in `failed`, the worker clears
+`last_error`. Until then it keeps the last failure's text, as today.
+- `VectorStatus.last_error` then means: the last failure's text, while any tile is still failed.
+  The overlay's Buildings line, the capture log's copy of it and the data status all read it.
+- `failing` counts the wanted tiles in `failed`, so while it's above 0, `failed` isn't empty and
+  the error isn't cleared. The data status, which shows the error only while tiles are failing,
+  doesn't change.
+- A setup failure (the cache folder or the local pack won't open) sets the error and ends the
+  worker before any tile can arrive, so it's never cleared.
+- Nothing drawn changes: the line is only printed.
+
+**Gates:**
+1. **The worker** (vfs-world's worker tests, through `poll_at`):
+   - (a) A tile delivered as `Unreached` sets `last_error`. When it arrives, with no other tile
+     in `failed`, `last_error` is `None`.
+   - (b) With a second tile failed for good (`Http`), the first tile's arrival leaves
+     `last_error` as it was.
+2. **The outage run:** gate 3's run, with this build. It ends "Buildings: 90 of 90 tiles loaded",
+   with no error text after the counts, and logs "streamed data back: buildings".
+3. **The full `cargo xtask verify`** and the cross-check.
+
+**Mutation:** no clearing, which fails gate 1(a).
