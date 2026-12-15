@@ -734,3 +734,96 @@ goes is for the lead and the user.
 5. **n_z over +3.8** (not gated). The script: full aft elevator held through the capped spiral
    past 138 kt.
 6. **The drag gap** (R1, not gated). The model: slice 4's calibration list.
+
+## Exploration after the as-run (15 December)
+
+**Exploration, not a gate.** Nothing here changes gate 7's verdict, its events or its pilot. The
+lead asked for (a) and (b) after reading runs 41 and 42. (c) followed from (a)'s result. Each is
+an ignored test in `strips/explore7.rs`, committed before it ran (`a6a803f`, then `e041761` for
+(c)), run once in release, and its output committed before it was read (`cec7bd3`, `1025405`):
+- `m7-strip-runs/43-step4b-exploration-a-pitch-in-sideslip-release.txt`;
+- `44-step4b-exploration-b-roll-in-the-dive-release.txt`;
+- `45-step4b-exploration-c-fin-in-sideslip-release.txt`.
+
+They're static evaluations, not flights.
+
+### (a) and (c): the skids' pitch-down is the strips' fin
+
+At W1's trim, each model at its own trim, β is swept from 0 to −15° with nothing else changed.
+The strips' tail reads the trim's lagged downwash. C_m is about the CG, nose up positive.
+
+| β | strips C_m | wing | tail | fin | body | legacy C_m | legacy fin |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0.0000 | +0.0120 | −0.0133 | +0.0011 | +0.0002 | 0.0000 | +0.0009 |
+| −5 | −0.0024 | +0.0119 | −0.0127 | −0.0018 | +0.0002 | +0.0011 | +0.0018 |
+| −10 | −0.0094 | +0.0116 | −0.0109 | −0.0103 | +0.0002 | +0.0044 | +0.0045 |
+| −15 | −0.0205 | +0.0111 | −0.0080 | −0.0238 | +0.0002 | +0.0099 | +0.0091 |
+
+- **The strips pitch nose-down in sideslip, and the fin does it.** At −15°, the fin moves C_m by
+  −0.0249. The tail moves it +0.0053 the other way, since its up-load falls from 68.5 to 44.0 N.
+  The wing moves it −0.0009, and the body element and the rest don't move it.
+- **The wing does lose lift in sideslip,** 3.0% at −10° and 6.6% at −15° (about cos²β), where the
+  legacy's doesn't. But that barely moves the pitching moment.
+- **The downwash isn't it.** With this evaluation's own (instant) downwash in place of the
+  trim's lagged one, the tail's downwash falls only from 2.100 to 2.033 m/s at −15°. That makes
+  the total −0.0242 instead of −0.0205: a little more nose-down, not less.
+- **The legacy pitches nose-up in sideslip,** +0.0099 at −15°, almost all of it its fin's
+  (+0.0082), from the fin's drag acting above the CG.
+- **With the skid's rudder (+0.5)** the step itself is nose-up at β 0: +0.0040 on the strips and
+  +0.0028 on the legacy. As β builds, the strips go to −0.0003 at −10° and −0.0053 at −12.5°
+  (−0.0079 with the instant downwash). The legacy stays at +0.0004 to +0.0016. So between the
+  step and β −12.5°, the strips' C_m falls by 0.009 to 0.012, and the legacy's by 0.001.
+
+**Within the fin** (run 45, rudder 0, β −15°):
+- The fin's strips are swept 29.4° aft: the span axis is (−0.491, 0, −0.871).
+- Their lift is perpendicular to the local flow and to that span axis. In sideslip it isn't only
+  sideways: at −15° it's +159 N forward and 90 N up, beside its 1,092 N side force. That forward
+  part is the lift's tilt with the flow from the side, and the sweep turns some of it upward:
+  L_z = −tan 29.4° × L_x.
+- Of the fin's C_m of −0.0238, the forward force above the CG gives −0.0064, and the up-force at
+  the tail's 3.7 to 4.4 m arm gives −0.0175. The fin's drag gives back a little.
+- The legacy builds its fin's force in body axes: the side force along y, the drag along −x. So
+  it has neither the forward nor the upward part.
+- With the skid's rudder, the fin's side force crosses zero near β −8°, and the nose-down part
+  grows past it: −0.0073 at −12.5°.
+
+**So the skids' first reading is the model's.** The strips' swept fin, with its lift
+perpendicular to the flow and the swept span axis, pitches the nose down in sideslip, roughly
+as β². That's enough, against the entry's 0.015-a-second ramp, to take q past −2°/s 1.3 s into
+the skid. The wing, the tail's α in sideslip and the downwash aren't it. Whether that force is
+right in size for this airplane's fin isn't read here.
+
+### (b): the dives roll on the dihedral effect, against normal damping
+
+P2's recovery dive at 70.0 s, rebuilt level at sea level with TAS = EAS (270.7 kt), α −2.03°,
+β +18.36°, the rudder −1 and the elevator −0.2. The windmilling RPM wasn't bracketed, so the
+trim's 1,659 RPM stands; that touches only the propwash. C_l and C_n are per q S b, right roll and
+nose right positive.
+
+- **The rebuilt state is the strips' equilibrium.** At the recorded rates, C_l is −0.0009, C_n
+  +0.0000 and C_m +0.0003. The full rudder holds β where the yaw balances, and the roll balances
+  at p b/2V −0.030.
+- **The damping is normal.** C_l against p b/2V, from −0.055 to +0.010, has a slope of −0.585
+  on the strips and −0.572 on the legacy. Both are stabilizing, and nearly the same. With α at
+  −2°, nothing is near a stall. It's not an autorotation.
+- **What drives the roll is the dihedral effect.** At p 0, with β +18.36° and the full rudder:
+
+  | | C_l | wing | tail | fin | body element |
+  | --- | --- | --- | --- | --- | --- |
+  | strips | −0.0187 | −0.0079 | +0.0001 | −0.0019 | −0.0091 |
+  | legacy | −0.0009 | +0.0000 | 0 | −0.0009 | 0 |
+
+  - The strips' roll balances that moment at p b/2V = −0.0187 / 0.585 = −0.032. That's the
+    histories' 0.030 to 0.034.
+  - The legacy's would balance at −0.0015, about 2°/s at this speed, under the stop's 15°/s.
+- **With the rudder neutral,** C_l_β is about −0.075 per rad on the strips: the wing −0.025, the
+  body element's wing-height term −0.028, the fin −0.022. On the legacy it's −0.024, all the
+  fin's: its wings have no rolling moment from sideslip. C_n_β is about +0.11 per rad in both,
+  and the full rudder's C_n at β 0 is −0.037 (strips) and −0.033 (legacy), so both hold a
+  similar β under full rudder.
+
+**So the stop's reading is the script's, on a model difference.** Held full anti-spin rudder in
+the dive keeps β near 18°. The strips' dihedral effect turns that into a steady roll against
+normal damping. The legacy has no wing dihedral effect, so the same rudder barely rolls it. The
+roll is what a held rudder does to an airplane with a dihedral effect. The legacy's lack of one
+is why its stop was read.
