@@ -182,3 +182,23 @@ lead before the rerun.
 1. **A1:** keep it, or leave the aircraft's numbers to the aircraft's validation?
 2. **The exact-message assertion:** the plan asserts each check's own message, which makes each
    test fail closed on a misrouted refusal. Item 3 asks only for a refusal. Agreed?
+
+## As committed (15 December)
+
+- **Gate V** (commit 2) is `a50d321`, built and never run.
+- **The code** (commit 3) is `06d1b0f`, on top of the flaps' profile commit `a186c91`.
+  - `validation.rs` holds the 43 checks above, one function each, in the order above, each
+    with the message gate V asserts.
+  - `prepare` is split as planned. `build` keeps every lag distance as computed. `prepare` is
+    `build` followed by the same refusal of a distance ≤ 0 or NaN, with the same message.
+    Nothing in `build` refuses after the distances, so `prepare` accepts and refuses what it did
+    before. `panel_span` is `pub(crate)`, for the spans' sums.
+  - fmt and clippy `-D warnings` on `vfs-sim` are clean.
+- **By reading only,** gate V's cases were checked against the flaps' new tables:
+  - C8's cases edit the rudder's table, which is unchanged.
+  - C9's premises hold on Report 661's increment: from (0, 0), ending at 30°, six points, none
+    above 2.
+- **Gate V hasn't run.** It runs once after the lead answers the questions above. If a check is
+  dropped or changed, gate V and the code are restated in a disclosed commit first. The
+  mutations (item 3) follow it, each also running the control, with the file compared equal
+  after.
