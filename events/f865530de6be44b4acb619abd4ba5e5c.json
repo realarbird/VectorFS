@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-16T00:11:56+00:00",
+  "reason": "cache bounds: app build, gate 4 runs, full verify",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "35120f77207548609cbb0971f91b6fa8",
+  "updated_at": "2026-12-15T22:41:56+00:00"
+}
