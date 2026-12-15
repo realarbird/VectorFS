@@ -422,9 +422,11 @@ fn gate_3_on_the_wind_model_each_case_is_refused_by_every_entry_point_that_takes
 /// Gate 3 on `GROUND_WIND_MODEL_ID`: the entry points that build their own state take (e).
 /// `create_state_with_systems` (Running and ColdAndDark) and `new_with_systems(ColdAndDark)` accept
 /// the wind factory at the parked start and refuse it with the group. `new`,
-/// `new_with_systems(Running)` and `trim_installed` refuse the wind factory itself in step 7a, so
-/// their refusal of (e) can't be shown to be the group's; when 7b admits its trim, this fails here
-/// and they're checked as the others.
+/// `new_with_systems(Running)` and `trim_installed` refused the wind factory itself in step 7a, so
+/// their refusal of (e) couldn't be shown to be the group's. 7b admits its trim, so they're checked
+/// as the others, as this comment prescribed before 7b: each accepts the wind factory and refuses
+/// it with the group. 7b's trim doesn't converge at the parked start (`TrimFailed`, residual
+/// 1.12), so they're checked airborne, as gate 3's ground cases are.
 #[test]
 fn gate_3_on_the_wind_model_the_group_is_refused_by_every_entry_point_that_builds_a_state() {
     let env = turbulent();
@@ -443,19 +445,24 @@ fn gate_3_on_the_wind_model_the_group_is_refused_by_every_entry_point_that_build
         SimulationEngine::new_with_systems(env.clone(), &parked(), group.clone(), cold),
         &format!("{what}: new_with_systems ColdAndDark"),
     );
-    for (aircraft, who) in [(&factory, "the wind factory"), (&group, what)] {
-        unavailable(SimulationEngine::new(env.clone(), &parked(), aircraft.clone()), &format!("{who}: new"));
-        unavailable(
-            SimulationEngine::new_with_systems(
-                env.clone(),
-                &parked(),
-                aircraft.clone(),
-                SystemsInitialCondition::Running,
-            ),
-            &format!("{who}: new_with_systems Running"),
-        );
-        unavailable(trim_installed(aircraft, &env, &parked()), &format!("{who}: trim_installed"));
-    }
+    let running = SystemsInitialCondition::Running;
+    let accepted = |result: Result<(), SimError>, call: &str| {
+        if let Err(e) = result {
+            panic!("the wind factory: {call}: {e:?}");
+        }
+    };
+    accepted(SimulationEngine::new(env.clone(), &airborne(), factory.clone()).map(drop), "new");
+    accepted(
+        SimulationEngine::new_with_systems(env.clone(), &airborne(), factory.clone(), running).map(drop),
+        "new_with_systems Running",
+    );
+    accepted(trim_installed(&factory, &env, &airborne()).map(drop), "trim_installed");
+    unavailable(SimulationEngine::new(env.clone(), &airborne(), group.clone()), &format!("{what}: new"));
+    unavailable(
+        SimulationEngine::new_with_systems(env.clone(), &airborne(), group.clone(), running),
+        &format!("{what}: new_with_systems Running"),
+    );
+    unavailable(trim_installed(&group, &env, &airborne()), &format!("{what}: trim_installed"));
 }
 
 /// Gate 3 on `GROUND_WIND_MODEL_ID`, recordings: (e) and (g) fail the compatibility check, (f)
