@@ -28,6 +28,9 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - It starts on all three models, with no pause. The engine idles at 650 rpm by 5 s.
     - A recording of it replays tick for tick.
     - It needs the parking brake set: hands-off, the legacy model rolls at 3.6 m/s.
+    - Follow-up `de0a71e3`: from_state accepts the parking brake in the start's own controls.
+      A start at 650 rpm keeps combusting and moves on its brake as cold and dark does. The
+      first second's 0.63 m/s is the 8 cm drop onto the struts, which cold and dark has too.
   - **The user chose (A)** for m8-ui-default.md (15:15 UTC): the product UI on by default in a
     bundle or portable folder, off in a checkout. The note records it.
     - The code is local commit `057f1b50` with the install guide `4d32404e`, on
