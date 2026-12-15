@@ -591,3 +591,25 @@ normalizer nor the inboard edge explains the gap to 1.219.
 
 The scratch harness can be committed as an ignored, reported test if the lead wants this
 reproducible. It isn't committed now.
+
+### The lead's ruling (15 December, 17:40 UTC)
+
+1. No change now. F1 to F3 hold.
+2. A trimmed CL_max goes on slice 4's calibration list when that note is written.
+3. No flap-type data note unless the user asks for one. The lead puts the 3 KCAS gap to the
+   user.
+4. The flap's inboard edge stays where it is.
+5. The scratch harness is committed as an ignored, reported test, with this note's landing.
+
+### The harness, as committed
+
+`crates/vfs-sim/src/strips/flaps_finding.rs` holds two ignored tests, run by hand in release:
+- `flaps_finding_strip_by_strip`: the legacy's and the strips' CL_max, untrimmed and trimmed;
+  the shares at each setting's peak α; and, at each setting, the regions and the strips at the
+  CL peak and at the first strip past its stall angle.
+- `flaps_finding_sensitivities`: the profile, A, B, and A and B, untrimmed and trimmed.
+
+It's the scratch harness tidied: the same sweep, the same bisection and the same reads. Flaps
+0's peak α is taken from its sweep, not written in as 16.6°. Before committing, I ran it once
+at `86d8946`, the scratch's tree, beside the scratch. Every number printed matched the
+scratch's, line for line; only labels and the order of lines differ.
