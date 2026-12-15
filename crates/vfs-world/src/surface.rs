@@ -21,6 +21,8 @@ use vfs_core::{
 const OVERRUN: f64 = 45.0;
 const SHOULDER: f64 = 10.0;
 const PATCH_BLEND: f64 = 120.0;
+/// How far round its box `content_over` looks: past the 8 m a sample's normal reads, with room.
+pub const CONTENT_MARGIN: f64 = 64.0;
 #[derive(Debug, Clone)]
 struct RunwayPatch {
     hash: String,
@@ -156,9 +158,29 @@ impl SurfaceSnapshot {
     /// Atomically replaces the active airport's runway and offline pavement patches.
     /// DEM, geoid and held display data stay shared; invalid data leaves this snapshot unchanged.
     pub fn set_airport(&mut self, airport: &crate::airports::Airport) -> Result<(), WorldError> {
+        let pavement = Pavement::for_airport(airport)?.map(Arc::new);
+        self.set_airport_with(airport, pavement)
+    }
+    /// As `set_airport`, with a generated layout (`pavement::generate`) in place of the airport's
+    /// bake. Atomic in the same way: a layout that doesn't validate leaves this snapshot unchanged.
+    pub fn set_airport_generated(
+        &mut self,
+        airport: &crate::airports::Airport,
+        generated: &crate::pavement::GeneratedPavement,
+    ) -> Result<(), WorldError> {
+        let pavement = Pavement::parse(generated.json(), airport)?;
+        self.set_airport_with(airport, Some(Arc::new(pavement)))
+    }
+    /// As `set_airport`, with `pavement` in place of the airport's bake: a generated layout, or
+    /// none. Atomic in the same way.
+    pub(crate) fn set_airport_with(
+        &mut self,
+        airport: &crate::airports::Airport,
+        pavement: Option<Arc<Pavement>>,
+    ) -> Result<(), WorldError> {
         let mut replacement = Self::new(Arc::clone(&self.geoid));
         replacement.set_runways(&airport.runways)?;
-        replacement.pavement = Pavement::for_airport(airport)?.map(Arc::new);
+        replacement.pavement = pavement;
         replacement.refresh_patch_hash();
         self.patches = replacement.patches;
         self.pavement = replacement.pavement;
@@ -376,6 +398,11 @@ impl SurfaceSnapshot {
         }
         Resolved { height, tile, weight, surface, dem, runway_paved }
     }
+    /// The runway patches' largest weight at the point: 1 where a runway's own field holds.
+    #[cfg(test)]
+    pub(crate) fn runway_weight(&self, lat: f64, lon: f64) -> f64 {
+        self.resolve(lat, lon, CONTACT_ZOOM).weight
+    }
     /// A finite resolved surface, excluding held/display fallback data.
     pub fn resolved_msl(&self, lat: f64, lon: f64, zoom: u8) -> Option<f64> {
         let height = self.resolve(lat, lon, zoom).height;
@@ -398,6 +425,40 @@ impl SurfaceSnapshot {
             (r.height, Self::quality(&r))
         };
         SurfaceHeight { height_ellipsoid: height_msl + undulation, height_msl, quality }
+    }
+    /// [`TerrainSampler::content_over`]: the runway patches and pavement (`patch_hash`), the held
+    /// fallback, the geoid, and every tile over the box widened by [`CONTENT_MARGIN`], by key and
+    /// content hash, a texel round each included. A sample reads its own tile, a texel of the
+    /// next, and its normal 8 m off.
+    pub fn content_over(&self, [south, west, north, east]: [f64; 4]) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        // Metres per radian at the box's poleward edge, where a degree of longitude is least.
+        let [metres_lat, metres_lon] = metres_per_radian(south.abs().max(north.abs()));
+        let (dlat, dlon) = (CONTENT_MARGIN / metres_lat, CONTENT_MARGIN / metres_lon.max(1.0));
+        let (u0, u1) = (mercator_u(west - dlon), mercator_u(east + dlon));
+        let (v0, v1) = (
+            mercator_v((north + dlat).min(MAX_MERCATOR_LAT)),
+            mercator_v((south - dlat).max(-MAX_MERCATOR_LAT)),
+        );
+        let mut hasher = DefaultHasher::new();
+        self.patch_hash.hash(&mut hasher);
+        self.fallback.as_ref().map(|h| (h.height_msl.to_bits(), h.tile_key.as_str())).hash(&mut hasher);
+        Arc::as_ptr(&self.geoid).hash(&mut hasher);
+        for (key, tile) in &self.tiles {
+            let n = f64::from(1_u32 << key.z);
+            let texel = 1.0 / (n * TILE_SIZE as f64);
+            let (x0, x1) = (f64::from(key.x) / n - texel, f64::from(key.x + 1) / n + texel);
+            let (y0, y1) = (f64::from(key.y) / n - texel, f64::from(key.y + 1) / n + texel);
+            // A box across the antimeridian runs from its west edge round to its east. A texel
+            // read wraps round it too, so the tile is also tried a world east and west.
+            let overlaps =
+                |x0: f64, x1: f64| if u0 <= u1 { x1 >= u0 && x0 <= u1 } else { x1 >= u0 || x0 <= u1 };
+            let across = overlaps(x0, x1) || overlaps(x0 - 1.0, x1 - 1.0) || overlaps(x0 + 1.0, x1 + 1.0);
+            if across && y1 >= v0 && y0 <= v1 {
+                (key, tile.content_hash()).hash(&mut hasher);
+            }
+        }
+        hasher.finish()
     }
     /// Quality of a resolved (non-NaN) surface, shared by `sample` and `sample_height`.
     fn quality(r: &Resolved<'_>) -> TerrainQuality {
@@ -469,6 +530,19 @@ impl SurfaceSnapshot {
     }
 }
 impl TerrainSampler for SurfaceSnapshot {
+    fn content_over(&self, bounds: [f64; 4]) -> Option<u64> {
+        Some(SurfaceSnapshot::content_over(self, bounds))
+    }
+    /// By `sample_height`, one resolve where `sample` makes five.
+    fn ellipsoid_height(&self, lat: f64, lon: f64) -> Option<f64> {
+        let h = self.sample_height(lat, lon);
+        (h.quality != TerrainQuality::Stale && h.height_ellipsoid.is_finite()).then_some(h.height_ellipsoid)
+    }
+    /// By `sample_height`, one resolve where `sample` makes five.
+    fn height_and_quality(&self, lat: f64, lon: f64) -> (f64, TerrainQuality) {
+        let h = self.sample_height(lat, lon);
+        (h.height_ellipsoid, h.quality)
+    }
     /// The pavement bake's material where every feature paving the point carries a `surface`
     /// tag naming one material and no runway paves it (docs/design/m7-world-materials.md).
     /// Elsewhere None, so the material is inferred from the canonical sample.
@@ -759,5 +833,96 @@ mod tests {
         raised.runways[0].elevation += 1.0;
         let higher = with_bake(&raised, &bake(&a, 20.0));
         assert_ne!(answer(&higher, &a, m, 150.0).unwrap().content_identity, concrete, "a runway");
+    }
+
+    /// `content_over` moves with every tile over its box, a margin round it included, the
+    /// patches, the pavement and the held fallback, and with nothing farther off.
+    #[test]
+    fn content_over_changes_with_what_a_sample_in_the_box_reads() {
+        let a = find_airport("KJAC").unwrap();
+        let mut s = flat(1950.0);
+        s.set_airport(&a).unwrap();
+        let r = &a.runways[0];
+        let around = [r.lat.min(r.end_lat), r.lon.min(r.end_lon), r.lat.max(r.end_lat), r.lon.max(r.end_lon)];
+        let content = s.content_over(around);
+        assert_eq!(TerrainSampler::content_over(&s, around), Some(content));
+        let with = |s: &SurfaceSnapshot, key: TileKey, height: f32| {
+            let mut s = s.clone();
+            s.insert_tile(Arc::new(
+                TerrainTile::from_heights(key, vec![height; TILE_SIZE * TILE_SIZE]).unwrap(),
+            ))
+            .unwrap();
+            s
+        };
+        let far = TileKey::at(r.lat + 0.01, r.lon + 0.01, CONTACT_ZOOM).unwrap();
+        assert_eq!(with(&s, far, 1961.0).content_over(around), content, "a tile 60 km off");
+        let under = TileKey::at(r.lat, r.lon, CONTACT_ZOOM).unwrap();
+        let one = with(&s, under, 1961.0);
+        assert_ne!(one.content_over(around), content, "a tile under the runway");
+        assert_ne!(with(&one, under, 1962.0).content_over(around), one.content_over(around), "its heights");
+        assert_eq!(with(&s, under, 1961.0).content_over(around), one.content_over(around), "the same again");
+
+        // A point 30 m west of a tile's west edge: the tile is in its margin, the next one east isn't.
+        let n = f64::from(1_u32 << CONTACT_ZOOM);
+        let edge = (f64::from(under.x + 1) / n) * std::f64::consts::TAU - std::f64::consts::PI;
+        let [_, metres_lon] = metres_per_radian(r.lat);
+        let west = edge - 30.0 / metres_lon;
+        let point = [r.lat, west, r.lat, west];
+        let base = s.content_over(point);
+        let east = TileKey::new(CONTACT_ZOOM, under.x + 1, under.y).unwrap();
+        assert_ne!(with(&s, east, 1961.0).content_over(point), base, "a tile 30 m off");
+        let beyond = TileKey::new(CONTACT_ZOOM, under.x + 2, under.y).unwrap();
+        assert_eq!(with(&s, beyond, 1961.0).content_over(point), base, "a tile a tile off");
+
+        let mut held = s.clone();
+        held.set_fallback(Some(HeldSurface { height_msl: 1234.5, tile_key: "held".into() })).unwrap();
+        assert_ne!(held.content_over(around), content, "the fallback");
+        let mut runways = s.clone();
+        runways.set_runways(&a.runways).unwrap();
+        assert_ne!(runways.content_over(around), content, "the pavement");
+        let mut raised = a.clone();
+        raised.runways[0].elevation += 1.0;
+        let mut moved = s.clone();
+        moved.set_airport(&raised).unwrap();
+        assert_ne!(moved.content_over(around), content, "a runway");
+    }
+
+    /// A sample a kilometre east of the antimeridian reads a texel of the tile across it, where
+    /// a coarse tile's texel reaches past the margin: `content_over` holds that tile too.
+    #[test]
+    fn content_over_holds_the_tile_across_the_antimeridian_that_a_sample_reads() {
+        let tile = |x: u32, height: f32| {
+            Arc::new(
+                TerrainTile::from_heights(
+                    TileKey::new(3, x, 3).unwrap(),
+                    vec![height; TILE_SIZE * TILE_SIZE],
+                )
+                .unwrap(),
+            )
+        };
+        let mut s = SurfaceSnapshot::new(geoid());
+        s.insert_tile(tile(0, 1000.0)).unwrap();
+        let (lat, lon) = (0.05, -std::f64::consts::PI + 1_000.0 / 6_378_137.0);
+        let point = [lat, lon, lat, lon];
+        let mut across = s.clone();
+        across.insert_tile(tile(7, 2000.0)).unwrap();
+        assert_ne!(
+            across.sample_height(lat, lon).height_msl.to_bits(),
+            s.sample_height(lat, lon).height_msl.to_bits(),
+            "the sample reads the tile across the antimeridian"
+        );
+        assert_ne!(across.content_over(point), s.content_over(point), "so content_over holds it");
+        // And from the other side: a kilometre west of it reads tile 0.
+        let mut west = SurfaceSnapshot::new(geoid());
+        west.insert_tile(tile(7, 2000.0)).unwrap();
+        let lon = std::f64::consts::PI - 1_000.0 / 6_378_137.0;
+        let point = [lat, lon, lat, lon];
+        let mut both = west.clone();
+        both.insert_tile(tile(0, 1000.0)).unwrap();
+        assert_ne!(
+            both.sample_height(lat, lon).height_msl.to_bits(),
+            west.sample_height(lat, lon).height_msl.to_bits()
+        );
+        assert_ne!(both.content_over(point), west.content_over(point));
     }
 }

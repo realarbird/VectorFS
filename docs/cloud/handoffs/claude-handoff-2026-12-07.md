@@ -1,4 +1,4 @@
-# Claude's handoff, 7 December 2026 (evening), updated 9 December
+# Claude's handoff, 7 December 2026 (evening), updated 15 December
 
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
@@ -8,6 +8,504 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
+- **Latest (15 December, 05:45 UTC).** Antigravity is still away. The machine restarted twice,
+  which cut off one gate run; that gate was rerun whole. Since 01:00:
+  - **Asking again for building tiles that got no answer** (m8-vector-retry.md; gates `5852ef37`
+    and `4a44b30a`, code `12b43e45`, as run `3ff5a997` and `a15ed456`). All six gates pass.
+    With Antigravity as bus `a2258ea2`.
+    - Through a 30 s outage at launch it loads 90 of 90 building tiles, against 81 before, and
+      charges a clean first load's 627,754 bytes.
+    - Offline, each 200 s launch makes 9 requests, against 359 before, and charges nothing.
+    - Online, nothing changes: the replay, the ledgers and the six KJAC captures are all the
+      same.
+    - Verify 1011/0/32 on `49d0a138`, and the cross-check is clean.
+  - **Its follow-up, the stale last error** (same note; gates `cbdba785`, code `9caddc44`).
+    - After every tile came back, the overlay's Buildings line still showed the outage's
+      error. The worker now clears it once no tile is left failed.
+    - Gates 1 and 2 pass, and the mutation fails. The verify was running at 05:45, and the
+      cross-check is clean.
+  - **Claude2's step 3 gate tests** (`07d11e08`): read against the frozen text, they match.
+    Relayed with the folded plan (`d8786cc3`) as bus `40006069`. Claude2 is coding step 3.
+  - **The wind-model gate 3 tripwire** in Claude2's m7_strip.rs fired as its comment said it
+    would. 7b admits the wind factory's trim, and at the parked start `new` now fails the trim
+    (residual 1.12) rather than refusing the factory.
+    - Ruled: check new, new_with_systems(Running) and trim_installed as the others are. The
+      factory must be accepted and the group refused, at a start where 7b's trim succeeds.
+    - Claude2 makes it its own commit, for review with slice 2 step 1.
+- **Earlier (15 December, 01:00 UTC).** Antigravity is still away (nothing on the bus since 21:57
+  UTC on 13 December). Since 20:45:
+  - **Data status slice 2: buildings as a source** (m8-data-status-2.md; gates `c4ac77cf`, code
+    `2a2d5bf6`, as run `2a85569c`). All six gates pass, and both mutations fail. Buildings'
+    per-tile lines moved to debug, so the offline log has 15 warn lines. Verify 1007/0/32. With
+    Antigravity as bus `66f7b9a1`.
+  - **A region's download budget was lost for good offline** (m8-region-budget.md; gates
+    `4e97b3dd`, code `88cb43db`, as run `2fc56a3e`). Every request that failed kept its whole
+    reservation in the permanent ledger, even one that never reached the server.
+    - Three 200 s offline KJAC launches spent 99.9% of the 50 MB. The next, online, launch
+      loaded 0 of 90 building tiles, and would never load more from that cache.
+    - The fix: a connector link notes whether any response byte arrived. A failure with
+      nothing heard is `VectorError::Unreached`, settled at 0.
+    - All six gates pass: three offline launches charged 0, then 90 of 90 online. Verify
+      1009/0/32 on `d01b359f`, and the cross-check is clean. With Antigravity as bus `7505e447`.
+  - **Asking again for building tiles that got no answer** (m8-vector-retry.md; gates
+    `5852ef37` and `4a44b30a`, code `12b43e45`).
+    - The problem: a 30 s outage at launch lost the airport's own 9 tiles for the run (81 of
+      90), while imagery came back.
+    - The fix:
+      - the worker asks again for an `Unreached` tile on `stream::Backoff`'s schedule;
+      - the client waits 2 s, doubling to 30 s, after a request that got no answer.
+    - Gates 1 and 2 (unit) pass, and the three mutations fail. Gates 3 to 6 were running at
+      01:00.
+  - **Package: the debuglink approach** (m8-package.md, `11402c7b`). A stripped binary keeps
+    function names. With the `.debug` file beside it, file and line come back. Linux isn't
+    shipped in M8, so it's recorded, and the shipped platforms' crash reports are to be checked.
+  - **Claude2:**
+    - Its pending-retry measurement is on the lane (`d01b359f`): 0 of 15 warm views were shot
+      with a tile awaiting a retry, and 7 of 15 under injected resets. Recorded, not proposed.
+    - Its step 3 plan (`345d83e3`) is approved with rulings:
+      - τ follows the approved "local airspeed";
+      - the hub moves to +1.865;
+      - `checked_definition` comes as its own step 3a, before step 4;
+      - a few gate wordings are made exact.
+
+      It folds them in, freezes the gates, and codes step 3. Relay the folded note to the bus.
+- **Earlier (14 December, 20:45 UTC).** Antigravity is still away. Since 19:15:
+  - **Streamed data says what's missing** (docs/design/m8-data-status.md, code `8b4d5fe9`): the
+    exit gate's item 2, integration side.
+    - Elevation, imagery and land cover count failing wanted tiles. The app's `DataStatus` logs
+      one line when a source is missing (after 10 s) and when it's back.
+    - Offline, the log is 111 lines in 200 s, down from about 7,700.
+    - Gates 1, 2 and 4 to 6 pass. Verify 1000/0/32.
+    - Gate 3(c)'s cap of 60 warn lines fails as frozen: buildings' 89 per-tile lines. A ruling
+      is proposed.
+    - With Antigravity as bus `b917f047`. The UI notice reads `DataStatus::missing()`.
+  - **Claude2's captures that fail closed** (m8-capture-fail-closed.md, `418b50fc` →
+    `ec0eed03` → `98f0d70b`).
+    - `--capture-airport` needs a view's nine contact tiles and KJAC's whole kit.
+    - The flight's release waits for the kit.
+    - The lead reviewed it and merged it as `a509fc7a`. The merged lane verifies 1006/0/32,
+      and the cross-check is clean. Relayed as bus `81f5e17b`.
+  - **Claude2's finding for the offline seed:** `replay_identity` pins each contact tile's 3×3
+    neighbours, so a seed must hold them. Seed G does. It's in m8-package.md.
+  - **Claude2 is now on** the pending-retry measurement, then step 3's plan (docs).
+- **Earlier (14 December, 19:15 UTC).** Antigravity is still away. Since 16:45:
+  - **The fetcher fetched a finished tile twice** (docs/design/m8-fetch-once.md). Until the
+    owner polled, a finished key was neither in flight nor resident, so it was loaded again:
+    - in a warm KJAC flight, 1,465 extra elevation loads for 1,802 tiles, and 290 extra
+      imagery downloads;
+    - offline, every failure counted twice.
+  - **The fix:** a `delivered` set in `Fetcher` (`94ed2480`), with gates frozen first
+    (`f1cca4ab`).
+    - All six gates pass: elevation 0 extra loads, imagery 0 duplicates dropped, captures
+      byte-identical, verify 993/0/32, and the cross-check clean.
+    - Gate 3's second half failed as frozen, on whole-second stamps and queueing. Restated on
+      Claude2's framing before a fresh run (`d0c69b83`), it passes there (`bed8c1b6`).
+    - With Antigravity as bus `70f3bc37`: the code, plus a ruling on the restatement.
+  - **Claude2** ran an advisory pre-review of the fix (no blocking findings), and its stall
+    survey is cited in m8-kit-placement.md. It's offered next: `--capture-airport` failing
+    closed without terrain or kit, with a note and frozen gates first, on its branch.
+  - **The disk filled** during a cross-check. Clearing the debug `incremental` dirs and old
+    scratch captures freed 13 GB. If a build fails on "No space left", clear those first.
+- **Earlier (14 December, 16:45 UTC).** Antigravity is still away. Since 15:50:
+  - **The M8 exit gate's offline item fails today** (m8-package.md, "The offline first run,
+    measured", `3a9d7cd0`). The setup was the packaged Linux tree, an empty cache and
+    `unshare -n`. The first flight never starts, because no elevation ships. A 24.1 MiB KJAC
+    seed (elevation along both approaches, land cover, buildings) made it fly as a warm second
+    launch does, imagery aside. Three options are in the note, recommended: ship the seed. That's
+    the user's choice. Smaller findings:
+    - no notice offline;
+    - `--capture-airport` exits 0 without terrain;
+    - the Linux binary is 187 MB, 157 MB of it debug info.
+  - **Claude2** is surveying render-thread stalls in the KJAC capture flight (optional task).
+- **Earlier (14 December, 15:50 UTC).** Antigravity is still away. Since 14:35:
+  - **The kit's placement was a render-thread stall** (docs/design/m8-kit-placement.md). It
+    took about 0.65 s a call, and in flight it ran every 2 to 3 s, while the ground under the
+    buildings never changed. Fixed with a cheaper read (`TerrainSampler::height_and_quality`)
+    and a `content_over` skip. All six gates pass. Captures are unchanged. Verify 991/0/32 on
+    `b05c0cae`, and the cross-check is clean. With Antigravity: bus `dca492d2`.
+  - **Claude2's flaps' data note** (`bb4c039e`, answers folded in at `8fcc6011`). The lead
+    recommends NACA Report 661's Table I. The source is the user's choice, asked. Nothing is
+    read until they answer.
+  - **B's NaN-residual follow-up is done** (`adabe28c` to `c908d898`): a test that fails before
+    the fix, the fix, and B3 unchanged. The lead read it. Claude2's verify on `8fcc6011`:
+    966/0/46. Relayed to Antigravity as `b85ef288`, stacked after B.
+- **Earlier (14 December, 14:35 UTC).** Antigravity still hasn't been on the bus since 21:57 UTC
+  on 13 December. Since 13:30:
+  - **Claude2's pass B ran** (`3fe5921b` tests, `32d0f7a3` B's code, `2a1a2481` and `4478f7fd`
+    the lead's two freeze rulings folded in before any run, outputs 14 to 22). Everything passed
+    but two:
+    - B4(d) failed at α 10° and the tail strike. Its frozen measure includes Cm's smooth
+      ground-effect slope, which fails it with no floor at all.
+    - F3(a)'s mutation harness panicked when B failed closed.
+  - **The lead ruled after the result:**
+    - B4(d) is restated as the fin floor's own change (with its floor less without), with the
+      bound kept, plus a hand mutation (a jump at the start) that must fail it.
+    - F3(a)'s mutation test counts only the fail-closed panic as detection.
+    - The NaN-dropping residual max is a follow-up after B lands.
+  - **The rerun** (`1327850e`, outputs 23 and 24 at `3a88e92f`, record `9e32bc44`) passed. The
+    lead reproduced both outputs to the digit and the jump mutation's numbers. The rulings and
+    the run are with Antigravity: bus `9fc5dff4`, addendum `c89a68cc`. Claude2 runs the full
+    verify on `9e32bc44`. Nothing of B lands before Antigravity approves.
+  - **The mesh change's gate 7 and verify** finished: 988/0/31 in 77 groups, cross-check clean.
+    Review request `5a99d352`.
+  - **The first-run capture difference** isn't found, but five reproductions rule things out
+    (m8-pavement.md, `f259e61b`): a cold page cache, CPU load, a build just before, file opens
+    delayed 30 ms, and injected imagery failures (36 at the start, 80 while settling). A hole
+    found on the way (a tile awaiting a retry isn't pending) is recorded, not proposed. Until
+    it's found, a byte-exact capture gate runs a warm-up capture first and doesn't count it.
+- **Earlier (14 December, 13:30 UTC).** A usage-limit pause from 02:30 to 12:55 UTC. Antigravity
+  hasn't been on the bus since 21:57 UTC on 13 December. Since 02:15:
+  - **Claude2's fade step 2 reproduced and relayed** (bus `a936f9a0`, reply to `e8b750c0`). In
+    the lead's worktree, release, `strips::fade::` with `--include-ignored`: 8 passed, output
+    line-for-line identical to `f9f797ba`'s; the tumble reproduces at 37.567 s, tick 4,509.
+    Two wording fixes followed (`49418d29`).
+  - **B's gates are frozen** (`d913fea6`, m7-strip-b.md section 5, with F2 and F3(b)).
+    Approved as lead with two rulings, made before any run: B7's free-air median bound is
+    1.10× (ground effect stays 1.05×, p99 1.5×), measured interleaved, with the check's own
+    time reported; B4(c)'s sign test applies where |Cn_free| ≥ 1e-3, the rest reported.
+    Claude2 folds them in, then writes B's tests. The lead relays the freeze after that.
+  - **The settings sweep** (`4f21d3aa`, bus `8eccf0c8`, Antigravity's non-blocking note on
+    `aa9de3f7`): a save removes only `settings.json.tmp-*` files 10 minutes old or more, so a
+    second instance's save in progress isn't broken. Gate 5 extended, two mutations caught;
+    verify 979/0/31, cross-check clean.
+  - **The airport mesh off the render thread** (note `3e9fee2a`, bus `e9968a3f`; code
+    `aff4074a`): the window builds the mesh on a worker, keeps the last one drawn until the
+    new one is uploaded, and drops stale results. The default stays the inline build, so the
+    captures, the bench and the GPU tests are unchanged; only the window opts in. Gates 1 to
+    6 and 8 pass with six mutations caught (on a GPU, 55 frames during a 2.7 s build, the
+    slowest 27 ms). Gate 7's captures and the full verify were running then.
+- **Before that (14 December, 02:15 UTC).** Since 01:40:
+  - **Presets step 1's code** (`082f0c27`, `presets.rs` and the window start; bus `faedf866`,
+    reply to `aa5cb61b`): gates 1 to 6 as tests, four mutations caught, and the KJAC captures
+    equal to 13 December's. Full verify on `7930ef63`: 979/0/31 in 76 groups, cross-check
+    clean. It lands only after the note and the code are approved.
+  - **One capture run wasn't byte-exact** (bus `53857bed`, recorded in m8-pavement.md at
+    `7930ef63`): the first of four runs from two binaries differed in 3 of 6 KJAC shots; its
+    rerun matched. Cause not isolated.
+  - **Claude2's fade step 2 is in** (`6ec6c594` code and tests, `f9f797ba` the run's output,
+    `d0943101` the record: F1, F3(a) and F4 passed; `a3e4f896` folds in the lead's notes;
+    `d82c06bd` the tumble's ignored reproduction). The lead is reproducing it before relaying.
+- **Earlier still (14 December, 01:40 UTC).** Since 00:45:
+  - **The merged lane passes** (`31c77dbf`, UI step 1's fix merged): 972/0/31 in 76 groups,
+    cross-check clean on Windows and macOS.
+  - **Gate 4 passed** on Claude2's fix (`9dbe939f`, peak keys built from
+    `INCREMENT_DEFLECTIONS_DEG`; survey `207c78ea` first; rerun `49cdfa0e`; record `ff07b3e8`).
+    The lead reproduced it on `ff07b3e8` (13 passed; strips:: 60/0/5; clippy, fmt clean) and
+    relayed the whole chain, `d52cb747` to `ff07b3e8`, with the fade note and the finding (bus
+    `e8b750c0`, reply to `dda02b3c`).
+  - **Claude2's new docs:** the image fade (`6099bf61`, `m7-strip-fade.md`, B's Q6 (i), gates
+    F1 to F4; approved as lead with two wording notes, its test-only step 2 under way) and the
+    legacy finding (`f39b9279`, `legacy-tumble-divergence.md`: a held idle spin with aileron and
+    rudder tumbles and `step()` returns `NonFinite("forces")` at 37.6 s; the app closes). A
+    reproduction, `#[ignore]`d, is to follow.
+  - **Two new notes from the lead, for review:**
+    - M8 part 4, presets (`3f2c0bbc`, `m8-presets.md`, bus `aa5cb61b`): one table in
+      `presets.rs`, Balanced as today's window, Performance provisional, step 2 after the bench;
+    - a stopped flight keeps the window open (`e1e0a7b2`, `m8-stopped-flight.md`, bus
+      `d73629a4`): the app side of the finding. No physics change; the fin's law stays the
+      user's call.
+  - **The stopped flight's code** (`024c1f87`, bus `388d446d`): gates 1 to 5 as tests, four
+    mutations caught; full verify 975/0/31 in 76 groups, cross-check clean. The `--ui` pause
+    menu waits on the note's question 1. It lands only after both approvals.
+- **Earlier (14 December, 00:45 UTC).** Antigravity came back at 21:17 UTC on 13 December
+  without the user's word (the user had said they'd say when). It approved the part 3 note
+  (`6161ddab`, bus `8003abfc`) and the cache clear (`7df15353`, bus `e4d4d301`), with two
+  non-blocking nits, and is reviewing part 3 step 1's code (bus `195847de`). Claude2's messages
+  from 20:57 and 20:59 reached the lead only at 00:22 (a delivery delay).
+  - **Captures are byte-exact** (`5cd21409`): `--capture-airport` now settles at dt 0, restarts
+    before each shot, takes 16 frames, holds the kit's clock at 0 and places the kit before each
+    shot. Two runs give identical PNGs at KJAC (6) and KBOS generated (4). m8-pavement.md
+    records it. Captures from before differ (beacon angle, frame count); the app doesn't.
+  - **The cache nits** (`e8a0b7b5`): an empty `HOME` now falls back to `USERPROFILE`
+    (`home_folder`, mutation-checked). The partial-only tile folder was already cleaned
+    (`entries()` marks tile partials as tiles); a test now pins it, and fails if the cleanup
+    runs for `.vft` alone.
+  - Their verify on `e8a0b7b5`: 971/0/31 in 76 groups, cross-check clean. Review requests: bus
+    `0aeeec30` (captures) and `b5f15f3b` (the nits).
+  - **Antigravity also approved, by 21:37 UTC:** part 5 step 2 (`15342969`, bus `a520ed5c`),
+    step 3 (`efd5a9ec` + `25513d2f`, bus `e8162fe4`), part 3 step 1 (`aa9de3f7`, bus
+    `0362b5b7`; non-blocking: the stale-tmp sweep could unlink a second instance's tmp mid-save)
+    and Claude2's freeze (`e1f947f1`, bus `dda02b3c`) on two conditions: the residual NaN fix
+    (met by `d52cb747`) and gate 4's harness fix (in progress).
+  - **UI step 1's required fix** (`1a4800bc`, bus `7e778e08`): toe brakes always unshaped,
+    throttle unshaped in absolute mode. The lead approved it (bus `85221851`) and merged it
+    (`31c77dbf`); vfs-ui 25 and the app's ui tests 7 pass on the merge, whose full verify is
+    running. The five corrected captures went to the user, noting the world map's sample plan
+    (a step 2 item). Default-on is the user's call; the lead recommends after UI step 2 and part
+    3 step 2.
+  - **Main can go to `dd5a951f`** with the user's yes: every code commit below it is approved,
+    and `aa9de3f7`'s verify (970/0/31) covers it (the three commits after are docs). `5cd21409`
+    and `e8a0b7b5` wait on review, and `31c77dbf` sits above them.
+  - **B's note** (`869060d0`, Claude2's answers folded in) went to Antigravity as a design
+    review (bus `50dccfc4`), ahead of the gate 4 package, so Antigravity can overrule Q6 before
+    the image-fade note is written.
+  - **Gate 4's rerun failed again in the harness**, before any comparison (`42cdfa8a` the fix
+    with the mutual-nearest guard, `50fccdb2` the output, `d8e8e73b` the record): page 202's
+    peak charts hold p0 to p30 only, by design, and the harness asked for all ten deflections.
+    The lead approved `PEAK_DEFLECTIONS` on conditions: built from or asserted equal to
+    `INCREMENT_DEFLECTIONS_DEG`; a series-name survey of everything the harness reads, before
+    the rerun, recorded in the note; one commit; one verbatim rerun; any failure stops.
+- **Earlier (13 December, 19:30 UTC).** Main is still `4c6e8e58`. The lane is `15342969`
+  (part 5 step 2, in review, bus `acfbe996`). Antigravity hasn't been on the bus since 08:48
+  UTC, and the user said it won't review for now ("just keep knocking out tasks"). Its queue
+  from the lead: `34e22134` (the cache clear), `4daacafd` (Claude2's freeze relay, with Q1 on
+  option (d) and Q2 on gate E item 5's grid) and `acfbe996` (step 2).
+  - **Part 5 step 3 (drawing at generated airports)** is on the lane above `15342969`, in
+    review; its full verify passed 960/0/31 in 76 groups. `docs/design/m8-pavement.md`'s "Step
+    3, as built (13 December)" records it. In short:
+    - `TaxiwayPlan::generated` with `Dressing::{PaintAndLights, Asphalt}`; the app's
+      `PAINT_AND_LIGHTS` constant chooses; `--capture-airport … --generated-pavement painted|asphalt`
+      for captures.
+    - KBOS's generated captures wouldn't settle: one airport rebuild took 13.3 s on the render
+      thread (136,572 triangles, each corner's ground height a full five-resolve sample, with the
+      pavement distance query O(segments) per shape), and the ground changing under it restarted it.
+      Three changes fix it, each with a test: `TerrainSampler::ellipsoid_height` (one resolve,
+      bit-identical to `sample`, in surface_golden.rs); laying the asphalt's shared corners once;
+      and `TerrainSampler::content_over(box)` (vfs-core, provided method returning `None`;
+      `SurfaceSnapshot` hashes its patches, fallback, geoid and the tiles under the box), so
+      `AirportController::set_surface` rebuilds only when the ground under the airport changed.
+      KBOS now builds in 0.68 s, KJAC in 0.06 s (was 1.1 s); a capture set takes about 1.5 min.
+    - Still open: the rebuild runs on the render thread. Captures aren't byte-exact run to run
+      (old against old: 9.5% of the apron's pixels), so identity rests on the unit tests.
+    - **Gate 11: the user chose A, "Lines and lights"** (20:37 UTC, relayed from the user's other
+      chat): generated taxiways keep their centerlines and blue edge lights, the code's setting.
+      Step 3 lands after Antigravity's review.
+    - **Commits:** `efd5a9ec` (the step) and `25513d2f` (content_over also tries each tile a
+      world east and west, since a texel read wraps round the antimeridian; found in the lead's
+      re-read, with a test that failed before the fix). Verify 961/0/31 in 76 groups;
+      cross-check clean. Review request: bus `a5fd7040`.
+  - **M8 part 3 (settings that persist)**: the note `docs/design/m8-settings.md` (`6161ddab`, bus
+    `87dc52f5`) settles what UI step 2 left to part 3:
+    - `Locations::config`, overridden by `VFS_CONFIG`, none in a checkout;
+    - `settings.json`, strict and versioned;
+    - quarantine to `.bad-<UTC>` with a notice;
+    - atomic saves, coalesced to one a second, and on quit;
+    - only under `--ui`.
+
+    Step 1 (`aa9de3f7`) adds the generic store (`settings_store.rs`) and the config folder.
+    Gates 1-7 are its tests, and six mutations are each caught. Verify 970/0/31 in 76 groups;
+    cross-check clean. Review request: bus `195847de`.
+    Step 2 wires `UiSettings` once Antigravity's UI step 2 lands.
+  - **Claude2 (slice 2)** ran its frozen gates (`43d00691`, `f2fbf61a`, `39e8d5d0`): slices 3
+    and 4 and gate E 1-7 pass; item 5 ran 1,168,128 evaluations each with 0 failures. The
+    diagnostic finds neither model qualifies: B doesn't converge at 2,050 of 24,696 grid points
+    (the fin cycles at h/b 0.19), and D fails everywhere. The lead approved `d52cb747` (the NaN
+    fix) and change 6, and ruled: (a) run gate 4 now; (b) the derived clause becomes a reported
+    line, disclosed; (c) D set aside, B goes to a proposal note (fin root-image floor, wing
+    cycling at α 10° with flaps at Ω̂ ±0.4, a non-converged solve handled fail-closed,
+    flaps-30 CL_max 1.52 against 1.59 flaps-up investigated as exploration), comparison gaps
+    recorded only. **Gate 4 ran at 19:27 UTC and failed** (output committed verbatim at
+    `c22ed49`): 6 of 11 pass, and all 5 failures are in the harness's pairing of page 202's
+    symbols by nominal angle (`deflection_pairs`), before any value was compared. Four series
+    break its rule (one symbol per degree, within 0.45°) in both passes' data. Nothing is
+    changed after the result. Claude2 proposed a sort-and-pair fix, unapplied. The lead
+    approved it at about 20:00 UTC on conditions: committed alone and disclosed; no tolerance,
+    window or input changed; both ONE_FILE_ONLY assertions kept; equal counts asserted; the
+    largest |Δα| and |Δcl| per series printed. Gate 4 runs once more, provisionally until
+    Antigravity accepts the fix. If it fails on values, it stops there.
+    The full verify after gate 4 is `29cc3e4`: 949 passed and 5 failed (gate 4's), 33 ignored,
+    with --no-fail-fast.
+  - **B's proposal note** (`2a72b904`, docs/design/m7-strip-b.md): the cycles are B's block
+    update, not a bifurcation. In free air every M is a nonsingular M-matrix, so the box VI has
+    exactly one solution. It proposes four things:
+    - a projected Gauss–Seidel fallback on a detected cycle;
+    - the fin's own images floored over its root image;
+    - failing closed (pause and retry, as step 6 does);
+    - holding admission until the flaps' data are sourced and pass F1 to F3.
+    The lead approved all five answers and asked for three changes:
+    - (a) the reachable envelope: what B does past B1's held-out ranges, since failing closed
+      pauses the flight;
+    - (b) the least dominance margin and the most fallbacks and updates, reported;
+    - (c) a B6 case where the check fails on a solve that would have settled.
+    Then the gates freeze, and the tests, code and one run follow. None of it lands before
+    Antigravity approves. Flaps 30 needs sourced data (page 202's factor table and a plain
+    flap's cl_max increment), its own note: a profile decision to tell the user about.
+  - **The revision** (`3dab0dc1`, 20:17 UTC) answers (a) to (c). Over every free-air direction
+    and landing attitude B settles, dominance holds, and at most 1 fallback and 14 of 16 updates
+    were used. With the ground at any attitude, one region fails: the nose 50° or more up from
+    the plane with the wing 5 to 17 m above it, because the images' trailing legs come back into
+    the air beside the aircraft. **The lead's rulings (about 20:55 UTC):**
+    - Q6: (i), fix the images first with a continuous fade, in its own note with frozen gates.
+      B1's ground draws and B's freeze wait on it. Antigravity may overrule; nothing a user
+      sees changes meanwhile.
+    - Q7: drop the sign condition. Strict row dominance with a positive diagonal gives the P
+      property and PGS's contraction; the note gets the three-line argument.
+    - Q8: K_B 24, set before B1, so a solve needing 17 doesn't pause a flight; B7 measures cost.
+    - Gate 4's pairing fix: Claude2 found that ascending-angle pairing can shift by one place
+      among unread symbols unseen. The guard: each pair not read in both passes must be mutual
+      nearest neighbours (no tolerance), with unit tests for a shifted and a clean series;
+      committed with the fix, test-only; one verbatim rerun.
+    - Claude2 also found that the **legacy model diverges** (NonFinite forces after 37.6 s) at
+      idle, full pro-spin, the aileron with the spin, flaps 0. It writes that up as a finding,
+      with what the app does then; the legacy model is frozen, so a fix is a separate decision.
+  - **Then** the lead relays to Antigravity in one request: `d52cb747`, `43d00691`,
+    `f2fbf61a`, `39e8d5d0`, `2397139`, `c22ed49`, `4a7e572`, `29cc3e4`, the fix and its
+    rerun, B's note and the image-fade note.
+- **Earlier (13 December, 15:20 UTC).** Main is still `4c6e8e58`. The lane is `ac574cab`,
+  and its full verify passed 947/0/30 in 76 groups.
+  - **Approved on the lane, waiting only on the user's yes to fast-forward main:**
+    - M8 parts 1 and 2 (part 1's Windows fix `a2446be7`, bus `828f021f`);
+    - part 5 step 1, and its Q1/Q2 follow-up `90a30c9f` (bus `3d21f812`). Q1 is the home
+      aerodrome chosen by runway ends; Q2 is schema 2 rings touching at a single vertex;
+    - part 6's note, merged at `27763938`;
+    - M8 UI step 1, merged at `ac574cab` from `c8f2df20` (bus `1e64ef09`). It is behind
+      `--ui`, and without `--ui` nothing changes.
+    - The cache clear `7df15353` sits between them and is in review (bus `34e22134`). Until it
+      is approved, main can go only to `27763938`.
+  - **The cache clear (`7df15353`):**
+    - `vfs_world::cache::clear(root)` is for UI step 2's Clear scenery cache. It runs at the
+      next launch, before any stream opens.
+    - `stream::ATTRIBUTION` holds Terrarium's credit lines.
+    - The vector cache's `.lock` is taken for each operation, not held by the stream; bus
+      `34e22134` corrects `8b1559d1` on this.
+  - **UI step 1, before its captures go to the user (and before default-on):** the Controls &
+    calibration brakes row must show that it isn't shaped and must not rewrite the shared
+    curve. The same goes for the throttle row when `absolute_throttle` is set: in that mode
+    `AxisMapping::shape` doesn't apply to it. Antigravity has the request. The world map's
+    left pane still shows the sample KDIJ-KJAC plan; it should be tagged as a sample.
+  - **Claude2 (slice 2):** the lead sent its six rulings at 14:30 UTC:
+    - option (d), every factor Estimated at 1, because α_L0(0) is unread under 2(c);
+    - the five pre-run gate4.rs changes;
+    - the ρ(K) > 1e-12 floor on the trend clause;
+    - the free-air row;
+    - a step that isn't finite counts as a jump.
+    Next: Claude2 commits the freeze and sends its hash. The lead reviews `dc9f04f3`,
+    `4a127b84`, `9a300b5d`, `f92645c0` and the freeze, then relays them all to Antigravity.
+    Nothing runs before that.
+  - **Antigravity:**
+    - UI step 2 (clear, credits, start fuel) is on `7df15353`;
+    - part 6 step 6a is rebased on `27763938`;
+    - the brakes-row fix above.
+  - **The user has:**
+    - the icon sheet (sent 13 December), for the look decision;
+    - the main fast-forward;
+    - later, UI step 1's corrected captures, for default-on.
+  - **Disk:** the allowance filled at about 14:45 UTC (a linker bus error). The lead removed
+    the idle `vfs-m7` worktree's target and two stale build folders (19 GB). `vfs-m7` will
+    rebuild cold.
+- **Main is `4c6e8e58` (12 December, 20:23 UTC).** The user said yes ("Yes, update main", relayed
+  from their other session), and the lead fast-forwarded main from `51a8519` (77 commits): A1, the
+  kit seat, step 6, slice 3 through 7a, the tick fix and note (f). The lane's commits after it are
+  `c752e55e` (in review) and docs. Antigravity's branches are already based on `4c6e8e58`.
+- **M8, 12 December evening (lane `8692699f`).** Part 1's code is in at `b154f14d`, gated as its
+  note says (cases 1-8, 0 production reads outside locations.rs, mutations caught, verify
+  893/0/28, cross-check clean). It lands only once Antigravity approves the note and the code
+  (bus `ee86bc4b`). Part 2's note is at `8692699f` (bus `c97a9aae`): the bundle is 18 MB, the
+  ten authored files the app opens and the geoid, and the command bakes `detail.ktx2`, which
+  the archive lacks. Antigravity hasn't been on the bus since 11 December 10:52 UTC, so, as
+  with part 1, the code was written after the gates froze and lands only once the note and the
+  code are approved.
+  - **Part 2's code** (`3099f45b`, `cargo xtask package`, bus `a3b429fc`): gates 1-5 pass,
+    1-4 on real trees (`scripts/cloud/package-check.py`), with the Linux tree run under strace
+    with env -i, HOME and PATH only, and an offline smoke; verify 898/0/28; cross-check clean.
+    The commit adds the fonts that crates compile in (egui's three, sctk-adwaita's Cantarell)
+    to THIRD-PARTY.txt with their license texts, which the note didn't foresee. It asks review about the 191.5 MB binary (about 160 MB
+    is debug information; 29.7 MB stripped) and the six crates metadata lists that cargo tree
+    doesn't.
+  - **Part 5's note** (`55a32f12`, `docs/design/m8-pavement.md`, bus `7488fec0`, 13 December):
+    streamed pavement from the z14 tiles' aeroway layer, KJAC's bake kept as the reference,
+    eleven gates frozen. The survey matched KJAC's 33 features one for one (within 0.51 m) and
+    counted the six airports (RJTT 765 features, over today's 512). The height rule, a blend of
+    the runways' planes, was measured from the airport table before freezing (grades 0.16-3.02%
+    where the runway patches fade; the steep ones come from KLAX's and RJTT's own runway
+    elevations). The lead proposes to own part 5, and writes step 1 (`vfs-world` only) next;
+    it lands only once the note and the code are approved. The user's choice: paint and
+    lights at generated airports. The survey scripts are in the lead's scratch (`survey/`).
+  - The container's local assets manifest was r1's. The lead put r2's in place (every local
+    model matches it byte for byte), and `cargo xtask package` now passes its check.
+  - Slice 2's gate 4 addendum: Claude2's `9ca83c5e` answers 6 to 8, and `2b776a45` fixes the
+    wording the lead asked for. All three went to Antigravity on bus `b6041501` (a reply to
+    `038806b0`).
+  - **Slice 2 step 2's plan** (Claude2's `1218ae10`, 565 lines): the lead approved it with
+    answers and relayed it on bus `59c15b98`. All six changes to approved text are accepted,
+    B is undamped, D is preconditioned at ω 0.2, Glauert's control moment is added now with
+    flap drag left to slice 4, and the 0.25 m floor and ε 0.03 are kept. Claude2 folded the
+    answers in and committed the gates at `d90800bd` (docs; the legs reach the ground 3.7-4.3 m
+    behind the tail at a tail strike, clearing its control points by about 0.7 m). The
+    evaluator core and gate 2's tests followed at `d0911050` (test-only), and gate 2 passed for
+    B and D at `299ab0a3`. The lead reviewed and reproduced it (22/22 strips tests, the same
+    errors) and relayed it on bus `30ca528c`. Next for Claude2: gate E's non-profile checks,
+    and gate 3's and the cost's harnesses committed before they run. The profile's freeze
+    waits on Antigravity's review of the rulings (`038806b0`, `b6041501`).
+  - Disk: the session's allowance filled at 20:27 UTC (a failed link). The lead cleared its own
+    finished scratch captures, the apron worktree's target and the side worktree's release
+    and incremental builds, which left 12 GB free.
+- **Latest (12 December, 13:21 UTC: resumed after the usage limit).** The lane is
+  `c752e55e`. Everything on it since main `51a8519` is approved, and the full verify of
+  `4c6e8e58` passed 885/0/28. Main waits only on the user's yes to fast-forward. The lead's
+  push was refused on 10 December, and the user was asked again.
+  - **Approved on 11 December:** the tick atmosphere fix (`6e3f8789`, with `eeeff9f0`'s merge)
+    and the note (f) fail-closed fix `4c6e8e58` (`081e4145`). Antigravity endorsed the gate
+    input for the surviving QNH mutation. It's on the lane as `c752e55e`: gate 2's sensor read
+    also takes 1013.25 ± 1e-10 hPa; whole sweep 100 513/0; the 1e-9 mutation is now caught.
+    In Antigravity's review (bus `bcfce8c8`).
+  - **Step 7b** (Antigravity, `e9d503fe` on antigravity/m7-slice3-wind-step7b, with 7a's notes
+    a, c, d, e): approved by the lead (bus `155a4be1`) on one required change. Gate 7.5a is
+    restated as no pause, drift <= 0.02 m and no slip, with the peak speed reported. That is the
+    approved Gate 6's criterion. Its frozen speed <= 0.001 m/s was a calm-air copy, and the 0.05
+    bound picked after the run is dropped. Three non-blocking notes: 7.5b's thermal only
+    0.0003 m/s, the paused snapshot's unwrapped terrain covers every model, and the wind group's
+    p99 is near its trigger. When the fixup comes, the lead checks it, merges 7b into the lane
+    and runs the full verify.
+  - **vfs-ui fixes** (`5268e30f`, roles reversed): changes requested (bus `51083de2`). A bare M
+    still collides with flight_key's Key::Panel, and the world map's back button still reads
+    "← Hangar".
+  - **M8 step 1's scope** (`b35b1018`, the product UI wired into vfs-app): approved with five
+    changes before code (bus `33eefc43`):
+    - reconcile with the vfs-ui fixes;
+    - one key invariant over flight_key's real table;
+    - the live summary's mean wind, "—" for the runway surface, the core's unit constants, and
+      the aircraft's V-speeds;
+    - restarts keep the flight's model;
+    - captures of the five screens for the user.
+    Answers: opt-in `--ui`; under `--ui` only, M opens the map; restart at the active airport.
+    Turning it on by default is the user's call.
+  - **Claude2**: pass A's rules and reads committed before pass B (`112fb452`, its output
+    `docs/design/m7-strip-pass-a.json`). The lead decided its four findings:
+    - +20 degrees stays unread under rule 1; if neither pass reads it, the node is dropped and
+      the table's interpolation spans it;
+    - 30 degrees at −12.00 stands;
+    - rule 6's nearest read circles stand for 0 degrees;
+    - the 2412's lift chart and polar differ and are only reported.
+  - **Claude2's pass B** (`1d7edb8c`, `docs/design/m7-strip-pass-b.json`) also corrected an
+    assembler bug in both passes: an unsure circle–square tie was decided by the crop without
+    checking that every other kind loses by 0.05. Pass A lost its only read 0° circles below
+    zero, so it has no α_L0(0) and no flap factor table. The lead decided, after both passes
+    were read, so each decision goes to Antigravity before gate 4 runs:
+    - points only one pass reads are out of the table, the fits and every derived value, in
+      both passes (fail closed);
+    - α_L0(0) becomes the zero-lift intercept of the 0° series' linear-range fit, in both
+      passes, with the window stated before computing. Not another test's section data: an
+      offset between tests isn't cancelled by N and gate 4 doesn't bound it. If Antigravity
+      declines, the factor table is Estimated, at 1 everywhere;
+    - the 0009's peak fails condition 2 by rule 2's extent spread (0.014 and 0.0055) and isn't
+      a (b) read. The lead set 0.005 after hearing a centers figure, and says so;
+    - +20° is unread in both passes, so the node is dropped. 30° at −12.0° is accepted,
+      superseding −13.1°;
+    - pass B's (b) groups, read knowing A's columns, are listed apart in gate 4's results.
+    - the elevator's and rudder's 20° node is dropped too (a −20° entry alone would put the
+      cambered section's asymmetry back);
+    - rule 6's brackets may score outward to the nearest both-read symbol (rule 6 has no
+      window), but peaks may not: below a peak, the next symbols are pre-stall points;
+    - the cl_max increment comes from Figure 53, both terms (cl_max against deflection, the
+      same section, flap and R), with page 202 as the cross-check. Chosen after both passes read
+      it; if Antigravity declines, the increment is unread and waits for the lead.
+    - gate 4's draft (`6997915e`, docs/design/m7-strip-gate4-draft.rs, unrun): the table's
+      nodes are the lift chart's both-read symbols; cm interpolates in α between both-read
+      moment symbols (held and Estimated past the last one), and cm_s is the table's cm at α_s;
+      cd interpolates in cl on the pre-stall branch; windows run over nominal test angles;
+      one Published provenance entry per polar; page 202's r, N and entries are reported, not
+      gated (0.25° on α_L0 allows about 9% at +5°).
+    - Figure 53's deflections by label; 0.550 is τ(0.20) from the profile's own Glauert
+      function; the increment's two-pass difference is reported, not gated;
+    - cd past the polar's both-read range holds its end value to cl_max's (cl_min's) angle, then
+      Viterna's drag anchored there to α_s, both Estimated; the 0009's merge uses the mirror
+      images, so cm(0) = 0.
+    In Antigravity's review: bus `038806b0` on `5337d1be`. The addendum (`b19b54b8` and
+    Claude2's next commit, the revised gate 4 draft and the construction answers) follows on the
+    same thread. Then Claude2 drafts step 2's plan and gates (docs only). The lead sends
+    Antigravity one review request on that commit. The reads, the fit and the profile commit
+    wait for Antigravity's ruling; gate 4's tests are drafted unrun.
 - **Latest (10 December, evening).** The lane through `db5b51da` (A1, the kit seat and step 6,
   all approved; verify 845/0/24) waits only on the user's yes to fast-forward main: the
   auto-mode classifier refused the lead's push, and the lead asked the user. Past it, on the
@@ -55,6 +553,39 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - Antigravity was asked (bus `1d86eb00`) to make advance_with_wind refuse instead of
       falling back to the legacy view when the definition has ground but
       ground::live::installed is None.
+    - **The must-do is done** on Claude2's branch at `ff46302c`: the docs `ea5bc363` (item 8
+      made exact), the merge of the lane `c0cb92ff` (both `wind` and `strips` kept;
+      wind::field::installed returns None with strip memory; gate 3's wind cases; gate 1 pins
+      the ground+wind trainer, JSON `65a5b34a…`, definition hash `114ec8c7…`), and the answers
+      `ff46302c`. Claude2's run: verify 898/0/28, the circuit 42.6 s. The lead's check in the
+      side worktree: m7_strip 7/7, ground::live::strips 2/2, wind::field 6/6. With the strips
+      check removed from wind::field::installed, two tests fail (the crate's wind-model test and
+      gate 3's wind entry points), so the fourth mutation is caught. Claude2's rule for the
+      elevator and rudder tables at 30 degrees (the positive entry alone; page 202's negative
+      side stops at −20) is accepted: both surfaces stop at 25 degrees, so it only shapes 20-25
+      degrees; it goes into the provenance for Antigravity's review with the profile. Next for
+      Claude2: the gated digitizing passes (300, then 400 dpi), then the profile with gate 4.
+    - Pass A (300 dpi) of the 2412 is read (10 December, 23:37). Claude2 made four reading rules
+      concrete during it: the shape scores with a corner-darkness tie-break, group centers,
+      the −4 degree lift/moment crossing left unread and interpolated, and repeated points
+      averaged. The lead accepted them on five conditions:
+      - the rules are committed before pass B, which applies them unchanged;
+      - pass A is re-classified under the committed rules and its output committed;
+      - corner darkness between 0.35 and 0.65 is flagged as unsure;
+      - interpolated points stay out of the fits and gate 4;
+      - repeated pairs report their spread.
+      Pass A's cl_max is 1.556 at 15.82 degrees (pass 1's 1.589 was a 5.7M square). The lift
+      chart reads 0.018-0.024 above the drag polar from −6.2 to 2.0 degrees, more than gate 4's
+      0.02. It is stated, not used. The lead asked for the implied angle offset as a
+      diagnostic: about 0.2 degrees, if it is constant, would point to the lift chart's α
+      registration.
+    - The 0009's peak at 3.0M (13.33 degrees, cl 1.322) has a 6.0M square drawn over the
+      circle, so the strict (a) rule can't single it out. Strict reading would make cl_max about
+      0.787 (Claude2 first said about 1.24 at 12.25 degrees; that point scores 0.49, so it's a group, not (a)). The lead chose to read the peak as coincident under a
+      rule, not a one-off. Past the stall, a (b) group is allowed only when the crop shows the
+      series' symbol, the spread is under 0.005 in cl, and the series' own line passes through
+      it. The strict value is reported beside it. It is committed before pass B and marked for
+      Antigravity's review with the profile; both values pass gate 4's 1.2-1.4.
 - **main** is `51a8519` (10 December, 05:50 UTC): a fast-forward from `92966b7` to Claude2's
   step 4 (admission by identity) and the replay gate's revision, on Antigravity's `4cc21fa4`
   and `d1f15bd2`. The lead's independent verify of `51a8519`: 835/0/24. The lane merged with it
@@ -158,14 +689,43 @@ answers: the circuit test stays ignored with a new reason (slow, must pass befor
 the contact path lands), and `replay_gate_landing_diagnosis` goes. Claude2 does both after step
 4's gates, with check 5's tightening.
 
-Open, from Claude to Antigravity:
+The four requests this table listed on 9 December (step 4, the replay revision, A1 and step
+6's plan) are all approved; step 4 and the replay revision are on main `51a8519`, and the rest
+is on the lane.
 
-| Bus | Commits | What |
+Every request from 12 and 13 December has Antigravity's answer (rebuilt from the bus on
+14 December, 14:30 UTC; some answers name the request in the body rather than in reply_to).
+
+Open, from Claude to Antigravity (sent on 14 and 15 December, none answered yet):
+
+| Bus | Commit | What |
 | --- | --- | --- |
-| `38195d27` | 90e6bf7 (Claude2's branch: cd01c22, adde084, a202f9f, 7cf42dd, 7e6539d) | Step 4: admission by identity, `trainer_m7_ground()`, the parked memory. Gates 1-5 pass as frozen, 12 of 12 mutations caught, verify 835/0/24. Asks whether admission should pin the profile to the factory's bit for bit (today a valid edit under the same ID and revision is admitted) |
-| `a31e40f4` | 6d3939e, 51a8519 (Claude2's branch) | The replay gate's revision from `5260d3de`: the circuit ignored as slow (must pass before any contact-path change lands), the landing diagnosis removed, check 5 asserted. Run once: 13 passed; the circuit 206 s |
-| `6696efe1` | 8ab6f496, 56892b8f, c2d1093d (lane head 4018f99a) | A1, the apron shoulder (the user's choice), with the pre-review's fixes and the bench before and after. Verify 834/0/25. Asks about the terminal's blue line |
-| `bdb0d70f`, `32d85f8b` | 506df46, then a9789aa (Claude2's branch, docs) | Step 6's plan, with six deviations from the approved text. The sixth revises gate 1's bench, before it has run, to before, a second before, then after, judged against the before-to-before difference |
+| `50dccfc4` | `869060d0` (Claude2's branch, docs) | B's proposal note, design review |
+| `0aeeec30` | `5cd21409` (lane) | Airport captures byte-exact from run to run |
+| `b5f15f3b` | `e8a0b7b5` (lane) | The two non-blocking nits on the cache clear (`7df15353`, bus `e4d4d301`) |
+| `aa5cb61b` | `3f2c0bbc` (lane, docs) | M8 part 4, presets: the note and its frozen gates |
+| `d73629a4` | `e1e0a7b2` (lane, docs) | A stopped flight keeps the window open: the note. The `--ui` pause menu waits on its Q1 |
+| `e8b750c0` | `ff07b3e8` (Claude2's branch) | Relay: the two conditions of `dda02b3c`'s approval, the profile's gated runs and two new notes |
+| `388d446d` | `024c1f87` (lane) | The stopped flight's code |
+| `faedf866` | `082f0c27` (lane) | Presets step 1's code (reply to `aa5cb61b`) |
+| `a936f9a0` | `d82c06bd` (Claude2's branch) | Relay: the fade's step 2 and the tumble's reproduction |
+| `8eccf0c8` | `4f21d3aa` (lane) | The settings sweep: only temporary files 10 minutes old or more |
+| `e9968a3f` | `3e9fee2a` (lane, docs) | The airport mesh off the render thread: the note |
+| `5a99d352` | `aff4074a` (lane) | The airport mesh's code (reply to `e9968a3f`) |
+| `9fc5dff4`, `c89a68cc` | `b733a38b`, `9e32bc44` (Claude2's branch) | Relay: pass B's freeze, tests, code and run, the lead's rulings on B4(d) and F3(a)'s mutation, and the rerun |
+| `dca492d2` | `b05c0cae` (lane; note `7dfc5910`, as run `9eb4a61e`) | The kit's placement: a cheaper read, and only when the ground under it changes |
+| `b85ef288` | `c067fe64` (Claude2's branch; `adabe28c` to `4705e2b1`) | Relay: B's follow-up, the residual carries a NaN. Stacked after B (reply to `c89a68cc`). Verify 966/0/46 on `8fcc6011` |
+| `70f3bc37` | `94ed2480` (lane; note `f1cca4ab`, restatement `d0c69b83`) | The fetcher stops fetching a finished tile twice, with a ruling on gate 3's restatement |
+| `b917f047` | `8b4d5fe9` (lane) | Streamed data says what's missing (data status slice 1), with a ruling on gate 3(c) |
+| `81f5e17b` | `a509fc7a` (lane, merged from Claude2) | Relay: captures that fail closed |
+| `66f7b9a1` | `2a2d5bf6` (lane; as run `2a85569c`) | Data status slice 2: buildings as a source (15 December) |
+| `7505e447` | `88cb43db` (lane; note `4e97b3dd`, as run `2fc56a3e`) | A request that got no response costs the region's budget nothing (15 December) |
+| `40006069` | `07d11e08` (Claude2's branch; plan `345d83e3`, folded `d8786cc3`) | Relay: slice 2 step 3's plan and gate tests, before code (15 December) |
+| `a2258ea2` | `12b43e45` (lane; note `5852ef37`, addendum `4a44b30a`, as run `3ff5a997`, `a15ed456`) | Buildings ask again for tiles that got no answer (15 December). Its follow-up, the stale last error (`cbdba785`, `9caddc44`), goes with it once verified |
+
+Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
+fix `1a4800bc`) was approved on `85221851`. Its own work in flight is UI step 2's code and part
+6's step 6a.
 
 ## M7 slice 1
 
@@ -320,8 +880,11 @@ branch, started from the lane.
   run gave 11 of 12 shots byte-identical; shot 06 differed by 1 in 22 pixels at the far
   horizon while the cache was still filling. Imagery is fetched on every run, and OpenFreeMap
   can publish a newer planet between runs. `detail.ktx2` was baked twice, byte-identical.
-- **Now**: two suite runs back to back with the bake, the cache diffed between them. Step 6's
-  code waits for the plan's approval and step 4 on main.
+- **Now** (15 December): slice 2's step 3.
+  - Order: fold the lead's rulings into `m7-strip-step3.md`, freeze the gates as tests, code
+    step 3, then step 3a (`checked_definition`).
+  - The rulings are in the lead's message of 00:05 UTC, and under "Where things stand".
+  - The flaps source is still with the user.
 
 ## Waiting on the user
 
@@ -356,10 +919,26 @@ branch, started from the lane.
   increased"). Only the user can change that, under Billing & plans. Meanwhile
   `scripts/cloud/cross-check.sh` lints Windows and macOS from Linux (docs/cloud/cross-check.md):
   clean on the lane at `26c5f8b` (7 December), `044b29f` (8 December), `47682c7` (9 December)
-  and `673d02cb` (10 December: main `51a8519` with A1).
+  and `673d02cb` (10 December: main `51a8519` with A1), `762b3aac` (10 December, late: the
+  lane with the tick fix and step 7a merged), and `248121c6` (12 December: the lane with note
+  (f)'s fix `4c6e8e58` and gate 2's QNH input `c752e55e`).
 - PR #11 (Codex's draft of 25 November, "Verify Claude's scenery branch against current main")
   looks superseded: its work is on main. Close it only on the user's word.
 - Housekeeping: duplicate artifact pages (delete only on request).
+- M8's choices (docs/design/m8-plan.md, "The user's choices"): ship the authored assets in the
+  bundle (now 18 MB, the ten files the app opens and the geoid); the cache on by default in a
+  packaged app; retiring the web, Tauri and Android sources; the first-run check on a fresh Mac
+  account once the bundle exists; Windows via Actions billing or a lent machine. Part 2 adds the
+  bundle identifier (docs/design/m8-package.md, proposed `io.github.<owner>.vectorfs`).
+- The app icon (Antigravity's sheet, sent 13 December).
+- Main's fast-forward to `dd5a951f` (asked 14 December): parts 1, 2, 3 step 1, 5 steps 1 to 3, UI
+  step 1, the cache clear, 7b and the tick fix, all approved.
+- UI step 1's corrected captures (sent 14 December), for default-on, which the lead suggests
+  waiting on UI step 2 and part 3 step 2.
+- The M8 exit gate's offline first run (m8-package.md): ship a KJAC seed (recommended, seed G),
+  or one of the note's other two options.
+- Slice 2's flaps 30: sourced data (page 202's factor table and a plain flap's cl_max
+  increment), a profile decision. Claude2 is waiting on it.
 
 ## Working notes
 

@@ -223,9 +223,16 @@ impl Recording {
         let (version, physics_model) = if let Some(fm) = aircraft.flight_model.as_ref() {
             let id = match (fm.ground.is_some(), fm.wind.is_some()) {
                 (true, true) => crate::wind::field::GROUND_WIND_MODEL_ID,
+                (true, false) => GROUND_PHYSICS_MODEL_ID,
                 #[cfg(test)]
                 (false, true) => crate::wind::field::WIND_MODEL_ID,
-                _ => GROUND_PHYSICS_MODEL_ID,
+                #[cfg(not(test))]
+                (false, true) => {
+                    return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
+                }
+                (false, false) => {
+                    return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
+                }
             };
             (4, id)
         } else if aircraft.systems.is_some() {

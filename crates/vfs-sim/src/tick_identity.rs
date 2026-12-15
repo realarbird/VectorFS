@@ -192,13 +192,16 @@ impl Tally {
     }
 }
 
-/// Gate 2's sensor read: for three states at QNH 1 013.25 and an ulp either side, the indicated
-/// altitude is the reference at that QNH and the pressure altitude the reference at standard,
-/// both on the evaluated static pressure.
+/// Gate 2's sensor read: for three states at QNH 1 013.25, an ulp either side, and 1e-10 hPa
+/// either side, the indicated altitude is the reference at that QNH and the pressure altitude the
+/// reference at standard, both on the evaluated static pressure. The 1e-10 hPa QNHs were added
+/// after gate 5's run, on review (bus `6e3f8789`): one ulp off, the shared inversion gives the
+/// same bits as the inversion at that QNH, so only a QNH between one ulp and 1e-9 hPa from
+/// standard can catch the shared inversion taken within 1e-9 of it.
 fn sensor_read(tally: &mut Tally) {
     let a = trainer_with_systems();
     for (altitude_msl, airspeed) in [(1.35, 0.0), (1000.0, 50.0), (3000.0, 55.0)] {
-        for qnh in [STANDARD, STANDARD.next_up(), STANDARD.next_down()] {
+        for qnh in [STANDARD, STANDARD.next_up(), STANDARD.next_down(), STANDARD + 1e-10, STANDARD - 1e-10] {
             let env = environment(Weather { qnh, ..Weather::default() });
             let initial = InitialCondition {
                 lat: START_LAT,

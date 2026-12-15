@@ -88,6 +88,8 @@ pub struct TerrainLink {
     /// The same, in its parts: nodes left unbuilt, imagery tiles asked for, imagery tiles waiting
     /// to upload, and land-cover tiles asked for or waiting to upload.
     parts: Mutex<[usize; 4]>,
+    /// Imagery and land-cover tiles the last frame wanted that are failing.
+    failing: Mutex<Failing>,
     /// How long a frame may spend building nodes, microseconds.
     build_time: AtomicU64,
     /// The scenery's drawn water, which the nodes hold their ground under (vfs-world's
@@ -102,6 +104,7 @@ impl TerrainLink {
             wanted: Mutex::new(Vec::new()),
             pending: AtomicUsize::new(usize::MAX),
             parts: Mutex::new([0; 4]),
+            failing: Mutex::new(Failing::default()),
             build_time: AtomicU64::new(BUILD_TIME.as_micros() as u64),
             floors: WaterFloors::new(),
         })
@@ -133,6 +136,22 @@ impl TerrainLink {
     pub fn pending_parts(&self) -> [usize; 4] {
         *self.parts.lock().unwrap_or_else(|p| p.into_inner())
     }
+
+    /// Imagery and land-cover tiles the last frame wanted that failed since they last succeeded,
+    /// with each one's last failure (m8-data-status.md).
+    pub fn failing(&self) -> Failing {
+        self.failing.lock().unwrap_or_else(|p| p.into_inner()).clone()
+    }
+}
+
+/// Tiles a frame wanted that failed since they last succeeded, whether or not their retry is due,
+/// and each source's last failure.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Failing {
+    pub imagery: usize,
+    pub imagery_error: Option<String>,
+    pub cover: usize,
+    pub cover_error: Option<String>,
 }
 
 #[repr(C)]
@@ -259,12 +278,16 @@ pub struct Terrain {
 }
 
 impl Terrain {
-    /// Terrain with imagery, land cover cached under `VFS_CACHE` when it is set, and the detail
-    /// materials baked under `VFS_ASSETS_OUT` when they are there.
-    pub fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout, link: Arc<TerrainLink>) -> Self {
-        let cache = std::env::var_os("VFS_CACHE").map(std::path::PathBuf::from);
-        let assets = std::env::var_os("VFS_ASSETS_OUT").map(std::path::PathBuf::from);
-        let cover = landcover::LandCover::new(gpu, cache, assets.as_deref());
+    /// Terrain with imagery, land cover cached under `cache` when there is one, and the detail
+    /// materials baked under `assets` when they are there.
+    pub fn new(
+        gpu: &Gpu,
+        view_layout: &wgpu::BindGroupLayout,
+        link: Arc<TerrainLink>,
+        cache: Option<std::path::PathBuf>,
+        assets: Option<&std::path::Path>,
+    ) -> Self {
+        let cover = landcover::LandCover::new(gpu, cache, assets);
         Self::with(gpu, view_layout, link, imagery::Imagery::new(gpu), cover)
     }
 
@@ -853,16 +876,28 @@ impl GeometryPass for Terrain {
 
         let mut imagery_wanted = Vec::new();
         let mut cover_wanted = Vec::new();
+        let (mut imagery_failing, mut cover_failing) = (HashSet::new(), HashSet::new());
         for (key, pixels) in visit.draws.iter().chain(&visit.builds) {
             if let Some(missing) = self.imagery.missing(*key) {
                 imagery_wanted.push((missing, *pixels as f32));
             }
+            imagery_failing.extend(self.imagery.failing(*key));
+            let cover_fine = mesh::spacing(*key) / pixels < COVER_FOOTPRINT_M;
             if let Some(missing) = self.cover.missing(*key)
-                && mesh::spacing(*key) / pixels < COVER_FOOTPRINT_M
+                && cover_fine
             {
                 cover_wanted.push((missing, *pixels as f32));
             }
+            if cover_fine {
+                cover_failing.extend(self.cover.failing(*key));
+            }
         }
+        *self.link.failing.lock().unwrap_or_else(|p| p.into_inner()) = Failing {
+            imagery: imagery_failing.len(),
+            imagery_error: self.imagery.last_error().map(str::to_owned),
+            cover: cover_failing.len(),
+            cover_error: self.cover.last_error().map(str::to_owned),
+        };
         // Shadow-only nodes need heights but never imagery.
         let elevation = elevation_for(
             visit

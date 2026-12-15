@@ -32,10 +32,11 @@ thread_local! {
     static ACTIVE_FIELD: RefCell<Option<TickAirField>> = const { RefCell::new(None) };
 }
 
-/// Read the immutable active tick air field, if executing inside an admitted wind tick.
+/// Borrow the immutable active tick air field (if executing inside an admitted wind tick) without
+/// copying [`TickAirField`] out of the thread-local cell.
 #[inline]
-pub(crate) fn active_field() -> Option<TickAirField> {
-    ACTIVE_FIELD.with(|cell| *cell.borrow())
+pub(crate) fn with_active_field_ref<R>(f: impl FnOnce(Option<&TickAirField>) -> R) -> R {
+    ACTIVE_FIELD.with(|cell| f(cell.borrow().as_ref()))
 }
 
 /// Run `f` with `field` installed as the immutable active tick air field (restoring the previous
@@ -269,6 +270,8 @@ impl TickAirField {
         precomputed: Option<(Geodetic, [Vec3; 3])>,
         span_factor: Option<f64>,
     ) -> Result<PrepareOutcome, SimError> {
+        #[cfg(feature = "timing")]
+        let _wind_total = crate::timing::WindClock::start(crate::timing::WindSlot::Total);
         let (geo, ned) = match precomputed {
             Some(pair) => pair,
             None => {
@@ -297,68 +300,81 @@ impl TickAirField {
         let mean_0 = mean_wind_ecef_from_ned(ned, &env.weather);
         let tas_0 = norm(sub(s.velocity, mean_0));
 
-        let eta = white_noise_quad(u64::from(env.turbulence_seed), wind_state.noise_counter, dt);
-        let span = span_factor.unwrap_or_else(|| cached_span_factor(def.dryden.wing_span_m));
-        let coeffs = DrydenTickCoeffs::new_with_span_factor(
-            &def.dryden,
-            agl,
-            tas_0,
-            env.weather.turbulence,
-            env.weather.wind_speed,
-            env.weather.gust,
-            dt,
-            span,
-        );
-        let (dryden, mut next_state) = coeffs.step(wind_state, eta);
+        let (coeffs, dryden, mut next_state) = {
+            #[cfg(feature = "timing")]
+            let _wind_dryden = crate::timing::WindClock::start(crate::timing::WindSlot::Dryden);
+            let eta = white_noise_quad(u64::from(env.turbulence_seed), wind_state.noise_counter, dt);
+            let span = span_factor.unwrap_or_else(|| cached_span_factor(def.dryden.wing_span_m));
+            let coeffs = DrydenTickCoeffs::new_with_span_factor(
+                &def.dryden,
+                agl,
+                tas_0,
+                env.weather.turbulence,
+                env.weather.wind_speed,
+                env.weather.gust,
+                dt,
+                span,
+            );
+            let (dryden, next_state) = coeffs.step(wind_state, eta);
+            (coeffs, dryden, next_state)
+        };
 
-        let ridge_updraft_mps = if allow_ridge {
-            match &def.ridge {
-                Some(ridge_def) => {
-                    let dir = env.weather.wind_direction * DEG;
-                    let u_hat = add(scale(ned[0], -fdlibm::cos(dir)), scale(ned[1], -fdlibm::sin(dir)));
-                    match evaluate_ridge_updraft_along(
-                        ridge_def,
+        let ridge_updraft_mps = {
+            #[cfg(feature = "timing")]
+            let _wind_ridge = crate::timing::WindClock::start(crate::timing::WindSlot::Ridge);
+            if allow_ridge {
+                match &def.ridge {
+                    Some(ridge_def) => {
+                        let dir = env.weather.wind_direction * DEG;
+                        let u_hat = add(scale(ned[0], -fdlibm::cos(dir)), scale(ned[1], -fdlibm::sin(dir)));
+                        match evaluate_ridge_updraft_along(
+                            ridge_def,
+                            geo.lat,
+                            geo.lon,
+                            agl,
+                            env.weather.wind_speed,
+                            u_hat,
+                            terrain,
+                        ) {
+                            Ok(v) => v,
+                            Err(RidgeUnavailable::TerrainNotReady { lat, lon }) => {
+                                return Ok(PrepareOutcome::TerrainUnavailable { lat, lon });
+                            }
+                        }
+                    }
+                    None => 0.0,
+                }
+            } else {
+                0.0
+            }
+        };
+
+        let thermal_updraft_mps = {
+            #[cfg(feature = "timing")]
+            let _wind_thermals = crate::timing::WindClock::start(crate::timing::WindSlot::Thermals);
+            match &def.thermals {
+                Some(thermal_def) => {
+                    let anchor = *next_state.thermal_anchor.get_or_insert([geo.lat, geo.lon]);
+                    let w = evaluate_thermal_updraft(
+                        thermal_def,
+                        u64::from(env.turbulence_seed),
+                        anchor,
+                        wind_state.thermal_air_offset_m,
+                        env.utc + s.time * 1000.0,
                         geo.lat,
                         geo.lon,
                         agl,
-                        env.weather.wind_speed,
-                        u_hat,
-                        terrain,
-                    ) {
-                        Ok(v) => v,
-                        Err(RidgeUnavailable::TerrainNotReady { lat, lon }) => {
-                            return Ok(PrepareOutcome::TerrainUnavailable { lat, lon });
-                        }
-                    }
+                        &env.weather,
+                    );
+                    let u_en = mean_wind_en_mps(&env.weather);
+                    next_state.thermal_air_offset_m = [
+                        wind_state.thermal_air_offset_m[0] + u_en[0] * dt,
+                        wind_state.thermal_air_offset_m[1] + u_en[1] * dt,
+                    ];
+                    w
                 }
                 None => 0.0,
             }
-        } else {
-            0.0
-        };
-
-        let thermal_updraft_mps = match &def.thermals {
-            Some(thermal_def) => {
-                let anchor = *next_state.thermal_anchor.get_or_insert([geo.lat, geo.lon]);
-                let w = evaluate_thermal_updraft(
-                    thermal_def,
-                    u64::from(env.turbulence_seed),
-                    anchor,
-                    wind_state.thermal_air_offset_m,
-                    env.utc + s.time * 1000.0,
-                    geo.lat,
-                    geo.lon,
-                    agl,
-                    &env.weather,
-                );
-                let u_en = mean_wind_en_mps(&env.weather);
-                next_state.thermal_air_offset_m = [
-                    wind_state.thermal_air_offset_m[0] + u_en[0] * dt,
-                    wind_state.thermal_air_offset_m[1] + u_en[1] * dt,
-                ];
-                w
-            }
-            None => 0.0,
         };
 
         let cg = mass_properties(a, s.fuel).cg;
@@ -519,6 +535,20 @@ pub(crate) enum WindStep {
     TerrainUnavailable { lat: f64, lon: f64 },
 }
 
+/// Refuses a tick whose definition installs the ground model when no ground profile was admitted
+/// for it, rather than running it without the ground (fail-closed; the lead's note (f) on step 7a,
+/// bus `1d86eb00`). Today `installed` and `ground::live::installed` agree, so this can only trip
+/// if they drift apart.
+fn refuse_ground_definition_without_ground(
+    a: &AircraftDefinition,
+    ground: Option<&GroundHandlingDefinition>,
+) -> Result<(), SimError> {
+    if ground.is_none() && a.flight_model.as_ref().is_some_and(|m| m.ground.is_some()) {
+        return Err(SimError::InvalidInput("ground installation"));
+    }
+    Ok(())
+}
+
 /// Advance one tick with a wind installation through `dynamics::advance_with_autopilot`,
 /// preparing `TickAirField` once and committing `next_wind_state` only on `Ok` (zero clones of
 /// `AircraftDefinition` or `SimulationState.flight_model`).
@@ -535,8 +565,9 @@ pub(crate) fn advance_with_wind(
         return Err(SimError::InvalidTimestep);
     }
     let wind_state = checked_wind_memory(s)?;
-    let (field, next_wind_state, geo) = TickAirField::prepare(wind, wind_state, s, env, a, dt)?;
     let ground = crate::ground::live::installed(a, s);
+    refuse_ground_definition_without_ground(a, ground)?;
+    let (field, next_wind_state, geo) = TickAirField::prepare(wind, wind_state, s, env, a, dt)?;
     let next = with_active_field(&field, || match ground {
         Some(profile) => crate::ground::live::advance_at_geo(s, c, env, a, profile, dt, autopilot, Some(geo)),
         None => crate::dynamics::advance_legacy_view(s, c, env, a, dt, autopilot, Some(geo)),
@@ -565,6 +596,7 @@ pub(crate) fn advance_sensed_with_wind(
         return Err(SimError::InvalidTimestep);
     }
     let wind_state = checked_wind_memory(s)?;
+    refuse_ground_definition_without_ground(a, ground)?;
     let (field, next_wind_state, geo) = match TickAirField::prepare_checked(
         wind,
         wind_state,
@@ -1462,5 +1494,35 @@ mod tests {
                 snap.sensors.tas
             );
         }
+    }
+
+    /// Note (f) on step 7a: with the ground in the definition, both wind advances refuse a tick
+    /// that the ground model can't take, instead of running it on the legacy view without the
+    /// ground; with the ground admitted, both advance (the control).
+    #[test]
+    fn a_ground_definition_without_its_ground_is_refused_not_run_without_it() {
+        let (engine, controls) = ground_and_wind_engine(standard_weather(), 7);
+        let (a, env) = (&engine.aircraft, &engine.environment);
+        let wind = installed(a, &engine.state).unwrap();
+        let profile = crate::ground::live::installed(a, &engine.state).unwrap();
+        let terrain = env.terrain.as_ref();
+        let sensed = |s: &SimulationState, ground| {
+            advance_sensed_with_wind(
+                s, &controls, env, terrain, a, ground, wind, PHYSICS_DT, false, None, None,
+            )
+        };
+
+        assert!(advance_with_wind(&engine.state, &controls, env, a, wind, PHYSICS_DT, false).is_ok());
+        assert!(matches!(sensed(&engine.state, Some(profile)), Ok(WindStep::Advanced { .. })));
+
+        let mut stripped = engine.state.clone();
+        stripped.flight_model.as_mut().unwrap().ground = None;
+        assert!(crate::ground::live::installed(a, &stripped).is_none());
+        let refused =
+            |r: Result<(), SimError>| matches!(r, Err(SimError::InvalidInput("ground installation")));
+        assert!(refused(
+            advance_with_wind(&stripped, &controls, env, a, wind, PHYSICS_DT, false).map(|_| ())
+        ));
+        assert!(refused(sensed(&engine.state, None).map(|_| ())));
     }
 }

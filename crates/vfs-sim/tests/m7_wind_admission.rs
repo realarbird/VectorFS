@@ -143,7 +143,7 @@ fn refused_everywhere(
 }
 
 #[test]
-fn gate7_2_factory_admitted_and_running_trim_refused_in_step_7a() {
+fn gate7_2_factory_admitted_and_running_trim_matches_legacy_in_step_7b() {
     let env = turbulent_env();
     let (state, controls) = create_state_with_systems(
         &trainer_m7_ground_wind(),
@@ -172,17 +172,40 @@ fn gate7_2_factory_admitted_and_running_trim_refused_in_step_7a() {
     assert_eq!(cold.state.flight_model.as_ref().and_then(|f| f.wind), Some(WindDisturbanceState::default()));
     steps_ground_wind(&mut cold);
 
-    // Step 7a keeps running trim refused (Q2 Option B).
-    unavailable(SimulationEngine::new(env.clone(), &parked(), trainer_m7_ground_wind()), "new");
+    // Legacy `trim_aircraft` stays refused; Step 7b extends `trim_installed`, `new`, and
+    // `new_with_systems(Running)` by GROUND_WIND_MODEL_ID, matching legacy/ground trim bit-for-bit.
+    let airborne = InitialCondition { altitude_msl: 2000.0, airspeed: 45.0, ..parked() };
     unavailable(
-        SimulationEngine::new_with_systems(
-            env.clone(),
-            &parked(),
-            trainer_m7_ground_wind(),
-            SystemsInitialCondition::Running,
-        ),
-        "new_with_systems(Running)",
+        vfs_sim::trim::trim_aircraft(&trainer_m7_ground_wind(), &env, &airborne),
+        "legacy trim_aircraft",
     );
+    let legacy_trim = vfs_sim::trim::trim_installed(&trainer_with_systems(), &env, &airborne).unwrap();
+    let ground_trim = vfs_sim::trim::trim_installed(&trainer_m7_ground(), &env, &airborne).unwrap();
+    let gw_trim = vfs_sim::trim::trim_installed(&trainer_m7_ground_wind(), &env, &airborne).unwrap();
+    assert_eq!(gw_trim.residual.to_bits(), legacy_trim.residual.to_bits());
+    assert_eq!(gw_trim.iterations, legacy_trim.iterations);
+    assert_eq!(format!("{:?}", gw_trim.controls), format!("{:?}", legacy_trim.controls));
+    assert_eq!(state_bits(&gw_trim.state), state_bits(&legacy_trim.state));
+    assert_eq!(
+        gw_trim.state.flight_model.as_ref().unwrap().ground,
+        ground_trim.state.flight_model.as_ref().unwrap().ground,
+    );
+    assert_eq!(gw_trim.state.flight_model.as_ref().unwrap().wind, Some(WindDisturbanceState::default()));
+    let via_new = SimulationEngine::new(env.clone(), &airborne, trainer_m7_ground_wind()).unwrap();
+    let mut running = SimulationEngine::new_with_systems(
+        env.clone(),
+        &airborne,
+        trainer_m7_ground_wind(),
+        SystemsInitialCondition::Running,
+    )
+    .unwrap();
+    assert_eq!(format!("{:?}", via_new.state), format!("{:?}", running.state));
+    assert_eq!(via_new.controls, running.controls);
+    running.paused = false;
+    let snap = running.step().unwrap();
+    assert!(!snap.paused);
+    assert_eq!(snap.flight_model.as_ref().unwrap().model_id, GROUND_WIND_MODEL_ID);
+    assert!(snap.flight_model.as_ref().unwrap().wind.is_some());
 
     // Production v4 recording roundtrip & model mismatch refusal.
     let rec = engine.recording().unwrap();
@@ -225,6 +248,23 @@ fn gate7_2_standalone_wind_only_model_refused_in_production() {
             SystemsInitialCondition::ColdAndDark,
         ),
         "wind-only ColdAndDark",
+    );
+    unavailable(
+        SimulationEngine::new_with_systems(
+            env.clone(),
+            &InitialCondition { altitude_msl: 2000.0, airspeed: 45.0, ..parked() },
+            wind_only.clone(),
+            SystemsInitialCondition::Running,
+        ),
+        "wind-only Running",
+    );
+    unavailable(
+        vfs_sim::trim::trim_installed(
+            &wind_only,
+            &env,
+            &InitialCondition { altitude_msl: 2000.0, airspeed: 45.0, ..parked() },
+        ),
+        "wind-only trim_installed",
     );
     let mut engine = factory_engine();
     engine.state = state.clone();

@@ -14,7 +14,7 @@ use vello::kurbo::{
 };
 use vello::peniko::Fill;
 use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 
 use crate::fonts::{TextSpec, UiFonts};
 use crate::tokens;
@@ -80,6 +80,7 @@ impl AxisCalibration {
 pub enum ControlsAction {
     Back,
     SelectAxis(FlightAxis),
+    UpdateAxis(FlightAxis),
     ResetDefaults,
 }
 
@@ -274,10 +275,13 @@ pub struct ControlsCalibration {
     pub visible: bool,
     pub selected_axis: FlightAxis,
     pub axes: [AxisCalibration; 5],
+    /// When `true`, throttle is absolute (not shaped by deadzone/curve in `vfs-input`).
+    pub absolute_throttle: bool,
     hovered_axis: Option<usize>,
     hovered_back: bool,
     hovered_reset: bool,
     cursor_position: Option<(f64, f64)>,
+    modifiers: ModifiersState,
     scale_factor: f64,
     cached_size: (u32, u32),
     cached_layout: ControlsCalibrationLayout,
@@ -296,10 +300,12 @@ impl ControlsCalibration {
             visible: true,
             selected_axis: FlightAxis::Pitch,
             axes: Self::default_axes(),
+            absolute_throttle: false,
             hovered_axis: None,
             hovered_back: false,
             hovered_reset: false,
             cursor_position: None,
+            modifiers: ModifiersState::empty(),
             scale_factor: 1.0,
             cached_size: initial_size,
             cached_layout: ControlsCalibrationLayout::compute(initial_size.0, initial_size.1),
@@ -311,14 +317,31 @@ impl ControlsCalibration {
             AxisCalibration { deadzone: 0.03, exponent: 1.45, live_raw_input: 0.28 },
             AxisCalibration { deadzone: 0.03, exponent: 1.35, live_raw_input: -0.15 },
             AxisCalibration { deadzone: 0.05, exponent: 1.50, live_raw_input: 0.08 },
-            AxisCalibration { deadzone: 0.00, exponent: 1.00, live_raw_input: 0.62 },
-            AxisCalibration { deadzone: 0.04, exponent: 1.15, live_raw_input: 0.00 },
+            AxisCalibration { deadzone: 0.03, exponent: 1.35, live_raw_input: 0.62 },
+            AxisCalibration { deadzone: 0.00, exponent: 1.00, live_raw_input: 0.00 },
         ]
+    }
+
+    /// True when `vfs-input`'s `AxisMapping::shape` applies to `axis`.
+    ///
+    /// Toe brakes are pad buttons 6/7 (never shaped); throttle is shaped only in rate mode
+    /// (`absolute_throttle == false`).
+    pub const fn is_axis_shaped(&self, axis: FlightAxis) -> bool {
+        match axis {
+            FlightAxis::Pitch | FlightAxis::Roll | FlightAxis::Yaw => true,
+            FlightAxis::Throttle => !self.absolute_throttle,
+            FlightAxis::ToeBrakes => false,
+        }
     }
 
     pub fn active_calibration(&self) -> AxisCalibration {
         let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
-        self.axes[idx]
+        let cal = self.axes[idx];
+        if self.is_axis_shaped(self.selected_axis) {
+            cal
+        } else {
+            AxisCalibration { deadzone: 0.0, exponent: 1.0, live_raw_input: cal.live_raw_input }
+        }
     }
 
     pub fn set_scale_factor(&mut self, scale_factor: f64) {
@@ -360,6 +383,10 @@ impl ControlsCalibration {
         }
 
         match event {
+            WindowEvent::ModifiersChanged(mods) => {
+                self.modifiers = mods.state();
+                (false, None)
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 let (x, y) = (position.x / self.scale_factor, position.y / self.scale_factor);
                 self.cursor_position = Some((x, y));
@@ -367,6 +394,14 @@ impl ControlsCalibration {
                 self.update_hover(x, y);
                 let next = (self.hovered_back, self.hovered_reset, self.hovered_axis);
                 (prev != next, None)
+            }
+            WindowEvent::CursorLeft { .. } => {
+                let changed = self.hovered_back || self.hovered_reset || self.hovered_axis.is_some();
+                self.cursor_position = None;
+                self.hovered_back = false;
+                self.hovered_reset = false;
+                self.hovered_axis = None;
+                (changed, None)
             }
             WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Pressed, .. } => {
                 if self.hovered_back {
@@ -386,22 +421,50 @@ impl ControlsCalibration {
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
                 ..
-            } => match code {
-                KeyCode::Escape => (true, Some(ControlsAction::Back)),
-                KeyCode::ArrowDown => {
-                    let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
-                    let next = FlightAxis::ALL[(idx + 1) % FlightAxis::ALL.len()];
-                    self.selected_axis = next;
-                    (true, Some(ControlsAction::SelectAxis(next)))
+            } => self.handle_key_press(*code),
+            _ => (false, None),
+        }
+    }
+
+    pub(crate) fn handle_key_press(&mut self, code: KeyCode) -> (bool, Option<ControlsAction>) {
+        match code {
+            KeyCode::Escape => (true, Some(ControlsAction::Back)),
+            KeyCode::ArrowDown => {
+                let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
+                let next = FlightAxis::ALL[(idx + 1) % FlightAxis::ALL.len()];
+                self.selected_axis = next;
+                (true, Some(ControlsAction::SelectAxis(next)))
+            }
+            KeyCode::ArrowUp => {
+                let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
+                let prev = FlightAxis::ALL[(idx + FlightAxis::ALL.len() - 1) % FlightAxis::ALL.len()];
+                self.selected_axis = prev;
+                (true, Some(ControlsAction::SelectAxis(prev)))
+            }
+            KeyCode::ArrowLeft | KeyCode::ArrowRight => {
+                if !self.is_axis_shaped(self.selected_axis) {
+                    return (false, None);
                 }
-                KeyCode::ArrowUp => {
-                    let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
-                    let prev = FlightAxis::ALL[(idx + FlightAxis::ALL.len() - 1) % FlightAxis::ALL.len()];
-                    self.selected_axis = prev;
-                    (true, Some(ControlsAction::SelectAxis(prev)))
+                let idx = FlightAxis::ALL.iter().position(|&a| a == self.selected_axis).unwrap_or(0);
+                let dir = if code == KeyCode::ArrowRight { 1.0_f32 } else { -1.0_f32 };
+                let axis = &mut self.axes[idx];
+                let changed = if self.modifiers.shift_key() {
+                    let next = (axis.exponent + dir * 0.05).clamp(0.5, 3.5);
+                    let diff = (next - axis.exponent).abs() > 1e-6;
+                    axis.exponent = next;
+                    diff
+                } else {
+                    let next = (axis.deadzone + dir * 0.01).clamp(0.0, 0.45);
+                    let diff = (next - axis.deadzone).abs() > 1e-6;
+                    axis.deadzone = next;
+                    diff
+                };
+                if changed {
+                    (true, Some(ControlsAction::UpdateAxis(self.selected_axis)))
+                } else {
+                    (false, None)
                 }
-                _ => (false, None),
-            },
+            }
             _ => (false, None),
         }
     }
@@ -491,7 +554,7 @@ impl ControlsCalibration {
         );
         fonts.draw_text(
             scene,
-            "Select an axis to inspect physical travel, deadzone, and non-linear response curve.",
+            "Select an axis to inspect physical travel. Deadzone and curve apply to shaped axes.",
             content_x0,
             title_y + 28.0,
             TextSpec::ui(tokens::TYPE_12, 400, tokens::INK_1),
@@ -547,13 +610,22 @@ impl ControlsCalibration {
                 None,
             );
             let cal = self.axes[idx];
-            let summary_str = format!("DZ {:.0}% · Exp {:.2}", cal.deadzone * 100.0, cal.exponent);
+            let shaped = self.is_axis_shaped(axis);
+            let summary_str = if shaped {
+                format!("DZ {:.0}% · Exp {:.2}", cal.deadzone * 100.0, cal.exponent)
+            } else {
+                "Linear · not shaped".to_owned()
+            };
             fonts.draw_text_right(
                 scene,
                 &summary_str,
                 rx1,
                 ry0 + 8.0,
-                TextSpec::data(tokens::TYPE_12, 700, fg),
+                TextSpec::data(
+                    tokens::TYPE_12,
+                    if shaped { 700 } else { 500 },
+                    if shaped { fg } else { sub_fg },
+                ),
             );
         }
 
@@ -585,6 +657,7 @@ impl ControlsCalibration {
         // Right Pane: Response Curve Canvas (`curve_plot_rect`)
         let plot = layout.curve_plot_rect;
         let cal = self.active_calibration();
+        let active_shaped = self.is_axis_shaped(self.selected_axis);
         fonts.draw_text(
             scene,
             self.selected_axis.label(),
@@ -666,12 +739,13 @@ impl ControlsCalibration {
 
         // 3 parameter cards below the curve plot
         let out_str = format!("{:+.2}", live_y);
-        let dz_str = format!("{:.1} %", cal.deadzone * 100.0);
-        let exp_str = format!("{:.2}", cal.exponent);
+        let dz_str =
+            if active_shaped { format!("{:.1} %", cal.deadzone * 100.0) } else { "Not shaped".to_owned() };
+        let exp_str = if active_shaped { format!("{:.2}", cal.exponent) } else { "Linear".to_owned() };
         let cards: [(&str, &str); 3] = [
             ("Center deadzone", &dz_str),
             ("Sensitivity exponent", &exp_str),
-            ("Live shaped output", &out_str),
+            (if active_shaped { "Live shaped output" } else { "Live linear output" }, &out_str),
         ];
         for (card_r, (k, v)) in layout.param_card_rects.iter().zip(cards.iter()) {
             scene.fill(
@@ -721,5 +795,69 @@ mod tests {
         assert!((cal.evaluate(1.0) - 1.0).abs() < 1e-5);
         assert!((cal.evaluate(-1.0) + 1.0).abs() < 1e-5);
         assert!(cal.evaluate(0.5) > 0.0 && cal.evaluate(0.5) < 0.5);
+    }
+
+    #[test]
+    fn cursor_left_clears_hover_and_arrows_tune_deadzone_and_exponent() {
+        use winit::dpi::PhysicalPosition;
+
+        let mut cal = ControlsCalibration::new();
+        let layout = cal.ensure_layout(1920, 1080).clone();
+        let back = layout.back_button_rect;
+        let (changed, _) = cal.handle_window_event(&WindowEvent::CursorMoved {
+            device_id: winit::event::DeviceId::dummy(),
+            position: PhysicalPosition::new((back.x0 + back.x1) * 0.5, (back.y0 + back.y1) * 0.5),
+        });
+        assert!(changed && cal.hovered_back);
+        let (left_changed, _) =
+            cal.handle_window_event(&WindowEvent::CursorLeft { device_id: winit::event::DeviceId::dummy() });
+        assert!(left_changed && !cal.hovered_back && cal.cursor_position.is_none());
+
+        let before = cal.active_calibration();
+        assert_eq!(
+            cal.handle_key_press(KeyCode::ArrowRight),
+            (true, Some(ControlsAction::UpdateAxis(FlightAxis::Pitch)))
+        );
+        assert!((cal.active_calibration().deadzone - (before.deadzone + 0.01)).abs() < 1e-6);
+
+        cal.modifiers = ModifiersState::SHIFT;
+        assert_eq!(
+            cal.handle_key_press(KeyCode::ArrowRight),
+            (true, Some(ControlsAction::UpdateAxis(FlightAxis::Pitch)))
+        );
+        assert!((cal.active_calibration().exponent - (before.exponent + 0.05)).abs() < 1e-6);
+
+        // Clamp deadzone at 0.0 and return unchanged when already at floor.
+        cal.modifiers = ModifiersState::empty();
+        for _ in 0..10 {
+            let _ = cal.handle_key_press(KeyCode::ArrowLeft);
+        }
+        assert_eq!(cal.active_calibration().deadzone, 0.0);
+        assert_eq!(cal.handle_key_press(KeyCode::ArrowLeft), (false, None));
+    }
+
+    #[test]
+    fn unshaped_axes_are_read_only_and_linear() {
+        let mut cal = ControlsCalibration::new();
+        assert!(cal.is_axis_shaped(FlightAxis::Pitch));
+        assert!(cal.is_axis_shaped(FlightAxis::Roll));
+        assert!(cal.is_axis_shaped(FlightAxis::Yaw));
+        assert!(cal.is_axis_shaped(FlightAxis::Throttle));
+        assert!(!cal.is_axis_shaped(FlightAxis::ToeBrakes));
+
+        cal.selected_axis = FlightAxis::ToeBrakes;
+        assert_eq!(cal.handle_key_press(KeyCode::ArrowRight), (false, None));
+        cal.modifiers = ModifiersState::SHIFT;
+        assert_eq!(cal.handle_key_press(KeyCode::ArrowRight), (false, None));
+        assert_eq!(cal.active_calibration().deadzone, 0.0);
+        assert_eq!(cal.active_calibration().exponent, 1.0);
+
+        cal.absolute_throttle = true;
+        assert!(!cal.is_axis_shaped(FlightAxis::Throttle));
+        cal.selected_axis = FlightAxis::Throttle;
+        cal.modifiers = ModifiersState::empty();
+        assert_eq!(cal.handle_key_press(KeyCode::ArrowRight), (false, None));
+        assert_eq!(cal.active_calibration().deadzone, 0.0);
+        assert_eq!(cal.active_calibration().exponent, 1.0);
     }
 }

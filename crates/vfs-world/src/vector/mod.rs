@@ -5,6 +5,7 @@ mod decode;
 mod wire;
 mod worker;
 use crate::tiles::TileKey;
+pub(crate) use cache::{CACHE_DIR, clear as clear_cache};
 pub use cache::{CacheLimits, LocalPack};
 pub use decode::decode_tile;
 use serde::{Deserialize, Serialize};
@@ -36,6 +37,10 @@ pub enum VectorError {
     Protobuf(#[from] prost::DecodeError),
     #[error("vector HTTP: {0}")]
     Http(String),
+    /// A request that failed before any byte of a response arrived, so nothing was downloaded
+    /// (docs/design/m8-region-budget.md). It reads as `Http` does.
+    #[error("vector HTTP: {0}")]
+    Unreached(String),
     #[error("region download budget exceeded")]
     RegionBudgetExceeded,
     #[error("source generation changed")]

@@ -3,14 +3,17 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 
 use anyhow::{Context, Result};
 use vfs_core::geodesy::destination;
-use vfs_terrain::TerrainLink;
+use vfs_terrain::{Terrain, TerrainLink};
 use vfs_world::airports::{Airport, find_airport};
 use vfs_world::geoid::Geoid;
 use vfs_world::tiles::{CONTACT_ZOOM, TileKey};
 use vfs_world::{ElevationStream, SurfaceSnapshot, WorldTerrain};
+
+use crate::data_status::{DataStatus, Source};
 
 /// Contact tiles outrank anything the renderer asks for.
 const CONTACT_PRIORITY: f32 = 1.0e9;
@@ -23,6 +26,8 @@ pub struct World {
     pub airport: Airport,
     /// Elevation tiles asked for but not yet resident, as of the last update.
     pub elevation_pending: usize,
+    /// Which streamed data is missing, as of the last update (m8-data-status.md).
+    pub data: DataStatus,
 }
 
 /// An airport from the table by ICAO code or name.
@@ -38,10 +43,9 @@ impl World {
             Geoid::parse_pgm(&std::fs::read(&geoid_path).with_context(|| geoid_path.display().to_string())?)?;
         let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
         surface.set_airport(&airport)?;
-        let cache = std::env::var_os("VFS_CACHE").map(PathBuf::from);
-        let stream = ElevationStream::new(surface, cache);
+        let stream = ElevationStream::new(surface, crate::locations::get().cache.clone());
         let link = TerrainLink::new(stream.terrain());
-        Ok(Self { stream, link, airport, elevation_pending: usize::MAX })
+        Ok(Self { stream, link, airport, elevation_pending: usize::MAX, data: DataStatus::default() })
     }
 
     /// Moves the world to `airport`: its runways replace the old ones on the same stream, and
@@ -49,6 +53,13 @@ impl World {
     pub fn set_airport(&mut self, airport: Airport) -> Result<()> {
         self.stream.set_airport(&airport)?;
         self.airport = airport;
+        Ok(())
+    }
+
+    /// Installs `layout`, generated for this airport from the streamed tiles, in place of its
+    /// runways-only surface. A layout that doesn't validate leaves the surface as it was.
+    pub fn install_pavement(&mut self, layout: &vfs_world::pavement::GeneratedPavement) -> Result<()> {
+        self.stream.set_airport_generated(&self.airport, layout)?;
         Ok(())
     }
 
@@ -75,11 +86,29 @@ impl World {
         }
         self.elevation_pending = self.stream.want(wanted);
         self.stream.pump();
+        // Imagery and land cover as the terrain's last frame found them.
+        let now = Instant::now();
+        let (elevation, error) = self.stream.failing();
+        self.data.update(Source::Elevation, elevation, error, now);
+        let failing = self.link.failing();
+        self.data.update(Source::Imagery, failing.imagery, failing.imagery_error.as_deref(), now);
+        self.data.update(Source::LandCover, failing.cover, failing.cover_error.as_deref(), now);
     }
 
     pub fn settled(&self) -> bool {
         self.elevation_pending == 0 && self.link.pending() == 0
     }
+}
+
+/// How many of the contact-zoom elevation tiles `World::update` asks for around a point are
+/// resident in `surface`, of how many it asks for: the elevation itself, which a runway patch
+/// doesn't stand in for, as it does for `SurfaceSnapshot::ready`
+/// (docs/design/m8-capture-fail-closed.md).
+pub fn contact_resident(surface: &SurfaceSnapshot, lat: f64, lon: f64) -> (usize, usize) {
+    let tiles = surface.tiles();
+    contact_tiles(lat, lon).fold((0, 0), |(resident, asked), (key, _)| {
+        (resident + usize::from(tiles.contains_key(&key)), asked + 1)
+    })
 }
 
 /// The contact-zoom tile under a point and its eight neighbours.
@@ -97,9 +126,62 @@ fn contact_tiles(lat: f64, lon: f64) -> impl Iterator<Item = (TileKey, f32)> {
     })
 }
 
-/// Bundled data: `VFS_ASSETS` if set, else the repository's `public/assets`.
+/// The terrain pass, its land cover cached and its detail materials found where
+/// `crate::locations` says.
+pub fn terrain(gpu: &vfs_render::Gpu, layout: &wgpu::BindGroupLayout, link: Arc<TerrainLink>) -> Terrain {
+    let locations = crate::locations::get();
+    Terrain::new(gpu, layout, link, locations.cache.clone(), locations.assets.as_deref())
+}
+
+/// Bundled data (`crate::locations`).
 fn assets() -> PathBuf {
-    std::env::var_os("VFS_ASSETS")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets")))
+    crate::locations::get().data.clone()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vfs_core::types::TerrainSampler;
+    use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+
+    fn kjac() -> Airport {
+        find_airport("KJAC").expect("KJAC")
+    }
+
+    /// KJAC's runways and no elevation, as the offline first run has them.
+    fn runways_alone() -> SurfaceSnapshot {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        surface.set_airport(&kjac()).expect("KJAC");
+        surface
+    }
+
+    /// m8-capture-fail-closed.md, gate 1(a): around a point, none, eight and all nine of the
+    /// contact tiles resident.
+    #[test]
+    fn a_view_s_contact_tiles_are_counted_as_they_arrive() {
+        let runway = kjac().runways.into_iter().find(|r| r.id == "19").expect("runway 19");
+        // 2 km east of the threshold, off the runway's patch.
+        let (lat, lon) = (runway.lat, runway.lon + 2000.0 / (6.371e6 * runway.lat.cos()));
+        let mut surface = runways_alone();
+        assert_eq!(contact_resident(&surface, lat, lon), (0, 9));
+        let keys: Vec<TileKey> = contact_tiles(lat, lon).map(|(key, _)| key).collect();
+        assert_eq!(keys.len(), 9);
+        for (i, key) in keys.iter().enumerate() {
+            let tile = TerrainTile::from_heights(*key, vec![1900.0; TILE_SIZE * TILE_SIZE]).expect("tile");
+            surface.insert_tile(Arc::new(tile)).expect("insert");
+            assert_eq!(contact_resident(&surface, lat, lon), (i + 1, 9));
+        }
+    }
+
+    /// Gate 1(b): on runway 19's threshold with no elevation, `ready` holds, from the runway's
+    /// patch, and none of the contact tiles is resident: `ready` can't tell a view has no ground.
+    #[test]
+    fn a_runway_patch_is_ready_but_isn_t_elevation() {
+        let runway = kjac().runways.into_iter().find(|r| r.id == "19").expect("runway 19");
+        let surface = runways_alone();
+        assert!(surface.ready(runway.lat, runway.lon), "the runway's patch makes the threshold ready");
+        assert_eq!(contact_resident(&surface, runway.lat, runway.lon), (0, 9));
+    }
 }

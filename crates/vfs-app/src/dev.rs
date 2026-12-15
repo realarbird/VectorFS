@@ -228,6 +228,8 @@ pub struct View<'a> {
     pub airport: &'a Airport,
     pub status: &'a str,
     pub notice: Option<String>,
+    /// Which streamed data is missing (m8-data-status.md), until the UI's notice shows it.
+    pub data: Option<String>,
     pub device: &'a str,
     pub pad: Option<&'a Pad>,
     pub elevation_pending: usize,
@@ -537,6 +539,7 @@ impl DevOverlay {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.flight(ui, view);
                     self.ground(ui, view);
+                    self.wind(ui, view);
                     self.start(ui, view, &mut requests);
                     self.weather(ui, view, &mut requests);
                     self.autopilot(ui, view, &mut requests);
@@ -666,6 +669,17 @@ impl DevOverlay {
         });
     }
 
+    /// The Wind section (m7-wind-admission.md, Section 3.4), shown only when `FlightModelFrame.wind`
+    /// is `Some`.
+    fn wind(&self, ui: &mut egui::Ui, view: &View) {
+        let Some(lines) = wind_lines(view.snapshot) else { return };
+        self.section("Wind").show(ui, |ui| {
+            for line in lines {
+                ui.monospace(line);
+            }
+        });
+    }
+
     fn flight(&self, ui: &mut egui::Ui, view: &View) {
         let s = &view.snapshot.sensors;
         let c = &view.snapshot.controls;
@@ -675,6 +689,9 @@ impl DevOverlay {
             }
             if let Some(notice) = &view.notice {
                 ui.label(notice);
+            }
+            if let Some(data) = &view.data {
+                ui.label(data);
             }
             if !self.message.is_empty() {
                 ui.label(&self.message);
@@ -1193,6 +1210,22 @@ pub fn ground_lines(
     Some(lines)
 }
 
+/// The Wind section's lines (m7-wind-admission.md, Section 3.4), or `None` when
+/// `FlightModelFrame.wind` is absent. Strictly formats the five fields `WindDisturbanceFrame`
+/// carries — nothing computed in `vfs-app`.
+pub fn wind_lines(snapshot: &SimulationSnapshot) -> Option<Vec<String>> {
+    let wind = snapshot.flight_model.as_ref()?.wind?;
+    let [ug, vg, wg] = wind.linear_gust_body_mps;
+    let [pg, qg, rg] = wind.rotary_gust_body_rad_s;
+    Some(vec![
+        format!("Linear gust (body): u {ug:+.2}, v {vg:+.2}, w {wg:+.2} m/s"),
+        format!("Rotary gust (body): p {pg:+.4}, q {qg:+.4}, r {rg:+.4} rad/s"),
+        format!("Ridge updraft: {:+.2} m/s", wind.ridge_updraft_mps),
+        format!("Thermal updraft: {:+.2} m/s", wind.thermal_updraft_mps),
+        format!("Noise counter: {}", wind.noise_counter),
+    ])
+}
+
 fn engineering(ui: &mut egui::Ui, header: egui::CollapsingHeader, snapshot: &SimulationSnapshot) {
     header.show(ui, |ui| {
         ui.monospace(format!("{:#?}", snapshot.state));
@@ -1616,9 +1649,11 @@ impl Metar {
 fn fetch_metar(airport: &Airport, base: Weather) -> Receiver<MetarReply> {
     let (reply, received) = channel();
     let (station, elevation) = (airport.icao.clone(), airport.elevation);
-    let folder = std::env::var_os("VFS_CACHE")
-        .map_or_else(|| std::env::temp_dir().join("vectorfs"), PathBuf::from)
-        .join("metar");
+    let folder = crate::locations::get()
+        .cache
+        .clone()
+        .unwrap_or_else(|| std::env::temp_dir().join("vectorfs"))
+        .join(vfs_world::metar::CACHE_DIR);
     std::thread::spawn(move || {
         let now = now_ms();
         let result = MetarCache::new(folder)

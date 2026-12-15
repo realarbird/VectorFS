@@ -158,8 +158,10 @@ fn forces(
     let msl = geo.altitude - env.terrain.geoid(geo.lat, geo.lon);
     let atmosphere = air(msl, env.weather.temperature_delta, env.weather.qnh);
     let MassProperties { mass, cg, inertia } = mass_properties(a, s.fuel);
-    let active_wind = crate::wind::field::active_field();
-    let wind = active_wind.map_or_else(|| wind_at(env, s.time, s.position), |f| f.air_at_cg(s.position));
+    let (wind, has_active_wind) = crate::wind::field::with_active_field_ref(|f| match f {
+        Some(f) => (f.air_at_cg(s.position), true),
+        None => (wind_at(env, s.time, s.position), false),
+    });
     let v = unrotate(s.attitude, sub(s.velocity, wind));
     let tas = norm(v);
     let omega = sub(s.omega, unrotate(s.attitude, EARTH_RATE));
@@ -223,8 +225,13 @@ fn forces(
     for surf in &a.surfaces {
         let r = sub(surf.position, cg);
         let mut local = add(v, cross(omega, r));
-        if let Some(f) = active_wind {
-            local = sub(local, f.gradient_body_at(s.attitude, r));
+        if has_active_wind {
+            local = sub(
+                local,
+                crate::wind::field::with_active_field_ref(|f| {
+                    f.map_or([0.0; 3], |f| f.gradient_body_at(s.attitude, r))
+                }),
+            );
         }
         if matches!(surf.kind, SurfaceKind::Tail | SurfaceKind::Fin) {
             let half = a.prop_diameter / 2.0;

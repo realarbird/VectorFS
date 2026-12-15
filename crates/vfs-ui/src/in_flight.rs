@@ -91,7 +91,7 @@ impl InFlightToolbarItem {
             Self::Camera(mode) => mode.shortcut_badge(),
             Self::Checklist => "K",
             Self::SectionalMap => "M",
-            Self::WeatherAndTime => "W",
+            Self::WeatherAndTime => "Alt+W",
             Self::Mute => "V",
             Self::Pause => "Esc",
         }
@@ -448,6 +448,20 @@ impl InFlightHud {
         self.kneeboard_open || self.pointer_idle_seconds < POINTER_AUTO_HIDE_SECONDS
     }
 
+    /// True while the pointer lies over an interactive HUD region (the visible toolbar or the open
+    /// kneeboard), so 3D cockpit picking, chase drags, and cockpit tooltips stay suppressed there.
+    pub fn wants_pointer(&self) -> bool {
+        if !self.is_toolbar_visible() {
+            return false;
+        }
+        let Some((x, y)) = self.cursor_position else {
+            return false;
+        };
+        let contains = |r: &KurboRect| x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+        contains(&self.cached_layout.toolbar_rect)
+            || (self.kneeboard_open && contains(&self.cached_layout.kneeboard_rect))
+    }
+
     pub fn pointer_idle_seconds(&self) -> f32 {
         self.pointer_idle_seconds
     }
@@ -579,54 +593,58 @@ impl InFlightHud {
             WindowEvent::KeyboardInput {
                 event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
                 ..
-            } => match code {
-                KeyCode::F1 => {
-                    self.active_camera = CameraMode::Cockpit;
-                    (true, Some(InFlightAction::SelectCamera(CameraMode::Cockpit)))
+            } => self.handle_key_press(*code),
+            _ => (false, None),
+        }
+    }
+
+    pub fn handle_key_press(&mut self, code: KeyCode) -> (bool, Option<InFlightAction>) {
+        match code {
+            KeyCode::F1 => {
+                self.active_camera = CameraMode::Cockpit;
+                (true, Some(InFlightAction::SelectCamera(CameraMode::Cockpit)))
+            }
+            KeyCode::F2 => {
+                self.active_camera = CameraMode::Exterior;
+                (true, Some(InFlightAction::SelectCamera(CameraMode::Exterior)))
+            }
+            KeyCode::F3 => {
+                self.active_camera = CameraMode::FlyBy;
+                (true, Some(InFlightAction::SelectCamera(CameraMode::FlyBy)))
+            }
+            KeyCode::F4 => {
+                self.active_camera = CameraMode::Free;
+                (true, Some(InFlightAction::SelectCamera(CameraMode::Free)))
+            }
+            KeyCode::KeyK => {
+                self.kneeboard_open = !self.kneeboard_open;
+                (true, Some(InFlightAction::ToggleKneeboard(self.kneeboard_open)))
+            }
+            KeyCode::KeyM => (false, Some(InFlightAction::OpenSectionalMap)),
+            KeyCode::KeyW if self.modifiers.alt_key() => (false, Some(InFlightAction::OpenWeatherAndTime)),
+            KeyCode::KeyV => {
+                self.audio_muted = !self.audio_muted;
+                (true, Some(InFlightAction::ToggleMute(self.audio_muted)))
+            }
+            KeyCode::Escape => (false, Some(InFlightAction::PauseSimulation)),
+            KeyCode::Tab => {
+                self.pointer_idle_seconds = 0.0;
+                let len = InFlightToolbarItem::ALL.len();
+                self.focused_toolbar_index = Some(match self.focused_toolbar_index {
+                    Some(i) if self.modifiers.shift_key() => (i + len - 1) % len,
+                    Some(i) => (i + 1) % len,
+                    None => 0,
+                });
+                (true, None)
+            }
+            KeyCode::Enter | KeyCode::NumpadEnter => {
+                if let Some(idx) = self.focused_toolbar_index {
+                    let action = self.activate_toolbar_item(idx);
+                    (true, Some(action))
+                } else {
+                    (false, None)
                 }
-                KeyCode::F2 => {
-                    self.active_camera = CameraMode::Exterior;
-                    (true, Some(InFlightAction::SelectCamera(CameraMode::Exterior)))
-                }
-                KeyCode::F3 => {
-                    self.active_camera = CameraMode::FlyBy;
-                    (true, Some(InFlightAction::SelectCamera(CameraMode::FlyBy)))
-                }
-                KeyCode::F4 => {
-                    self.active_camera = CameraMode::Free;
-                    (true, Some(InFlightAction::SelectCamera(CameraMode::Free)))
-                }
-                KeyCode::KeyK => {
-                    self.kneeboard_open = !self.kneeboard_open;
-                    (true, Some(InFlightAction::ToggleKneeboard(self.kneeboard_open)))
-                }
-                KeyCode::KeyM => (false, Some(InFlightAction::OpenSectionalMap)),
-                KeyCode::KeyW => (false, Some(InFlightAction::OpenWeatherAndTime)),
-                KeyCode::KeyV => {
-                    self.audio_muted = !self.audio_muted;
-                    (true, Some(InFlightAction::ToggleMute(self.audio_muted)))
-                }
-                KeyCode::Escape => (false, Some(InFlightAction::PauseSimulation)),
-                KeyCode::Tab => {
-                    self.pointer_idle_seconds = 0.0;
-                    let len = InFlightToolbarItem::ALL.len();
-                    self.focused_toolbar_index = Some(match self.focused_toolbar_index {
-                        Some(i) if self.modifiers.shift_key() => (i + len - 1) % len,
-                        Some(i) => (i + 1) % len,
-                        None => 0,
-                    });
-                    (true, None)
-                }
-                KeyCode::Enter | KeyCode::NumpadEnter => {
-                    if let Some(idx) = self.focused_toolbar_index {
-                        let action = self.activate_toolbar_item(idx);
-                        (true, Some(action))
-                    } else {
-                        (false, None)
-                    }
-                }
-                _ => (false, None),
-            },
+            }
             _ => (false, None),
         }
     }
@@ -930,5 +948,42 @@ mod tests {
         });
         assert_eq!(action, Some(InFlightAction::ToggleChecklistItem(3, true)));
         assert!(hud.checklist_items[3].checked);
+    }
+
+    #[test]
+    fn flight_control_keys_are_never_stolen_and_weather_requires_alt_w() {
+        let mut hud = InFlightHud::new();
+        // vfs-app's flight_key table, copied by hand until M8 step 1 makes the real table walkable
+        // (Gate 8.3). The arrows are elevator and aileron. KeyM is left out on purpose: vfs-app maps
+        // it to Key::Panel, but under --ui M opens the sectional map and is the UI's key alone (the
+        // lead's answer to M8 step 1's Q2, bus 33eefc43); Gate 8.3's invariant checks that M then
+        // never also reaches flight_key. Without --ui the HUD isn't built, so M stays the panel's.
+        // F1/F2 mean the same in both (cockpit, exterior), and vfs-app uses neither K nor V.
+        for flight_key in [
+            KeyCode::KeyW,
+            KeyCode::KeyS,
+            KeyCode::KeyA,
+            KeyCode::KeyD,
+            KeyCode::KeyQ,
+            KeyCode::KeyE,
+            KeyCode::KeyB,
+            KeyCode::KeyF,
+            KeyCode::KeyC,
+            KeyCode::Space,
+            KeyCode::ArrowUp,
+            KeyCode::ArrowDown,
+            KeyCode::ArrowLeft,
+            KeyCode::ArrowRight,
+        ] {
+            assert_eq!(
+                hud.handle_key_press(flight_key),
+                (false, None),
+                "in-flight HUD must not steal {flight_key:?}"
+            );
+        }
+        assert_eq!(hud.handle_key_press(KeyCode::KeyM), (false, Some(InFlightAction::OpenSectionalMap)));
+        assert_eq!(InFlightToolbarItem::WeatherAndTime.shortcut_badge(), "Alt+W");
+        hud.modifiers = ModifiersState::ALT;
+        assert_eq!(hud.handle_key_press(KeyCode::KeyW), (false, Some(InFlightAction::OpenWeatherAndTime)));
     }
 }

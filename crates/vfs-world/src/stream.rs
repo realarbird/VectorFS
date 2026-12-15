@@ -33,13 +33,32 @@ pub struct TileSource {
     pub cache: Option<PathBuf>,
 }
 
+/// Terrarium's folder under the cache root.
+pub(crate) const TERRARIUM_DIR: &str = "terrarium";
+/// The Terrarium elevation's credit, for a credits page (NOTICE.md): Mapzen's hosted tiles, then
+/// each source's required line, as tilezen/joerd's `docs/attribution.md` gives them.
+pub const ATTRIBUTION: &[&str] = &[
+    "Elevation: Mapzen Terrain Tiles (Terrarium), on AWS Open Data",
+    "ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736;",
+    "Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017;",
+    "Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich;",
+    "Canada terrain data contains information licensed under the Open Government Licence – Canada;",
+    "Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers;",
+    "Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration",
+    "Mexico terrain data source: INEGI, Continental relief, 2016;",
+    "New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved);",
+    "Norway terrain data © Kartverket;",
+    "United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved;",
+    "United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.",
+];
+
 /// Mapzen Terrarium elevation on AWS open data. Its terms allow caching.
 pub fn terrarium(cache_root: Option<PathBuf>) -> TileSource {
     TileSource {
         name: "terrarium",
         url: "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png",
         max_zoom: 15,
-        cache: cache_root.map(|root| root.join("terrarium")),
+        cache: cache_root.map(|root| root.join(TERRARIUM_DIR)),
     }
 }
 
@@ -49,6 +68,9 @@ struct Queue {
     /// Highest priority last, so workers pop from the end.
     wanted: Vec<(TileKey, f32)>,
     in_flight: HashSet<TileKey>,
+    /// Results in the channel that `poll` has yet to take. Workers don't load these again, as the
+    /// vector worker's `delivered` (m8-fetch-once.md).
+    delivered: HashSet<TileKey>,
     shutdown: bool,
 }
 
@@ -88,7 +110,12 @@ impl<T: Send + 'static> Fetcher<T> {
         load: impl Fn(TileKey) -> Result<T, WorldError> + Send + Sync + 'static,
     ) -> Self {
         let shared = Arc::new(Shared {
-            queue: Mutex::new(Queue { wanted: Vec::new(), in_flight: HashSet::new(), shutdown: false }),
+            queue: Mutex::new(Queue {
+                wanted: Vec::new(),
+                in_flight: HashSet::new(),
+                delivered: HashSet::new(),
+                shutdown: false,
+            }),
             ready: Condvar::new(),
         });
         let (send, results) = channel();
@@ -100,7 +127,8 @@ impl<T: Send + 'static> Fetcher<T> {
         Self { shared, results }
     }
 
-    /// Replaces the wanted list. Higher priority is fetched first; tiles already in flight finish.
+    /// Replaces the wanted list. Higher priority is fetched first; tiles already in flight finish,
+    /// and tiles finished but not yet polled aren't fetched again.
     pub fn want(&self, mut keys: Vec<(TileKey, f32)>) {
         keys.sort_by(|a, b| a.1.total_cmp(&b.1));
         let mut queue = self.shared.queue.lock().unwrap_or_else(|p| p.into_inner());
@@ -113,9 +141,17 @@ impl<T: Send + 'static> Fetcher<T> {
         self.shared.queue.lock().unwrap_or_else(|p| p.into_inner()).in_flight.contains(&key)
     }
 
-    /// Everything that finished since the last call.
+    /// Everything that finished since the last call. Those keys leave the wanted list too: the
+    /// caller decides afresh whether to ask for them again.
     pub fn poll(&self) -> Vec<(TileKey, Result<T, WorldError>)> {
-        self.results.try_iter().collect()
+        let results: Vec<_> = self.results.try_iter().collect();
+        if !results.is_empty() {
+            let polled: HashSet<TileKey> = results.iter().map(|(key, _)| *key).collect();
+            let mut queue = self.shared.queue.lock().unwrap_or_else(|p| p.into_inner());
+            queue.delivered.retain(|key| !polled.contains(key));
+            queue.wanted.retain(|(key, _)| !polled.contains(key));
+        }
+        results
     }
 }
 
@@ -146,7 +182,11 @@ fn work<T>(shared: &Shared, send: &Sender<(TileKey, Result<T, WorldError>)>, loa
                 }
                 let next = loop {
                     match queue.wanted.pop() {
-                        Some((key, _)) if queue.in_flight.contains(&key) => continue,
+                        Some((key, _))
+                            if queue.in_flight.contains(&key) || queue.delivered.contains(&key) =>
+                        {
+                            continue;
+                        }
                         other => break other.map(|(key, _)| key),
                     }
                 };
@@ -158,8 +198,13 @@ fn work<T>(shared: &Shared, send: &Sender<(TileKey, Result<T, WorldError>)>, loa
             }
         };
         let result = load(key);
-        let delivered = send.send((key, result)).is_ok();
-        shared.queue.lock().unwrap_or_else(|p| p.into_inner()).in_flight.remove(&key);
+        // Under the lock, so no `want` sees the key neither in flight nor delivered.
+        let delivered = {
+            let mut queue = shared.queue.lock().unwrap_or_else(|p| p.into_inner());
+            queue.in_flight.remove(&key);
+            queue.delivered.insert(key);
+            send.send((key, result)).is_ok()
+        };
         if !delivered {
             return;
         }
@@ -211,6 +256,12 @@ fn fetch(
     Ok(bytes)
 }
 
+/// How long after its `failures`th failure a tile may be asked for again: 4 s after the first,
+/// doubling to 120 s. The vector worker asks again on the same schedule (m8-vector-retry.md).
+pub(crate) fn retry_wait(failures: u32) -> Duration {
+    FIRST_RETRY.saturating_mul(1 << failures.min(8)).min(LAST_RETRY)
+}
+
 /// Remembers failed tiles and when they may be asked for again.
 pub struct Backoff<K = TileKey> {
     failures: HashMap<K, (u32, Instant)>,
@@ -230,8 +281,7 @@ impl<K: Eq + Hash> Backoff<K> {
     pub(crate) fn failed_at(&mut self, key: K, now: Instant) {
         let entry = self.failures.entry(key).or_insert((0, now));
         entry.0 = entry.0.saturating_add(1);
-        let wait = FIRST_RETRY.saturating_mul(1 << entry.0.min(8)).min(LAST_RETRY);
-        entry.1 = now + wait;
+        entry.1 = now + retry_wait(entry.0);
     }
 
     pub fn succeeded(&mut self, key: K) {
@@ -249,6 +299,12 @@ impl<K: Eq + Hash> Backoff<K> {
     pub fn gave_up(&self, key: K) -> bool {
         self.failures.get(&key).is_some_and(|(count, _)| *count >= 6)
     }
+
+    /// Whether `key` has failed since it last succeeded, whether or not its retry is due
+    /// (m8-data-status.md).
+    pub fn failing(&self, key: K) -> bool {
+        self.failures.contains_key(&key)
+    }
 }
 
 /// Streams elevation into a [`WorldTerrain`]. Arrived tiles go into a working snapshot, which is
@@ -261,18 +317,43 @@ pub struct ElevationStream {
     resident: HashSet<TileKey>,
     terrain: Arc<WorldTerrain>,
     backoff: Backoff,
+    /// Wanted tiles that failed since they last succeeded, as of the last `want`.
+    failing: usize,
+    /// The last failure's text.
+    last_error: Option<String>,
 }
 
 impl ElevationStream {
     pub fn new(initial: SurfaceSnapshot, cache_root: Option<PathBuf>) -> Self {
+        Self::with_fetcher(initial, Fetcher::new(terrarium(cache_root), 4, TerrainTile::from_png_mended))
+    }
+
+    /// A stream whose tiles come from `load`, for tests.
+    #[cfg(test)]
+    pub(crate) fn with_loader(
+        initial: SurfaceSnapshot,
+        load: impl Fn(TileKey) -> Result<TerrainTile, WorldError> + Send + Sync + 'static,
+    ) -> Self {
+        Self::with_fetcher(initial, Fetcher::with_loader(1, load))
+    }
+
+    fn with_fetcher(initial: SurfaceSnapshot, fetcher: Fetcher<TerrainTile>) -> Self {
         let terrain = Arc::new(WorldTerrain::new(initial.clone()));
         Self {
-            fetcher: Fetcher::new(terrarium(cache_root), 4, TerrainTile::from_png_mended),
+            fetcher,
             resident: initial.tiles().keys().copied().collect(),
             working: initial,
             terrain,
             backoff: Backoff::default(),
+            failing: 0,
+            last_error: None,
         }
+    }
+
+    /// Wanted tiles that failed since they last succeeded, as of the last `want`, and the last
+    /// failure's text (m8-data-status.md).
+    pub fn failing(&self) -> (usize, Option<&str>) {
+        (self.failing, self.last_error.as_deref())
     }
 
     pub fn terrain(&self) -> Arc<WorldTerrain> {
@@ -288,20 +369,40 @@ impl ElevationStream {
         Ok(())
     }
 
+    /// As `set_airport`, with a generated layout in place of the airport's bake, publishing
+    /// atomically. A layout that doesn't validate publishes nothing.
+    pub fn set_airport_generated(
+        &mut self,
+        airport: &Airport,
+        generated: &crate::pavement::GeneratedPavement,
+    ) -> Result<(), WorldError> {
+        self.working.set_airport_generated(airport, generated)?;
+        self.terrain.publish(self.working.clone());
+        Ok(())
+    }
+
     /// Asks for these tiles, most wanted first, and returns how many are still to come. Keys deeper
     /// than the contact zoom ask for their ancestor at the contact zoom; resident and backed-off
     /// tiles are skipped.
     pub fn want(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>) -> usize {
         let mut best: HashMap<TileKey, f32> = HashMap::new();
+        let mut failing = HashSet::new();
         let now = Instant::now();
         for (key, priority) in keys {
             let key = ancestor(key, CONTACT_ZOOM);
-            if self.resident.contains(&key) || !self.backoff.may_ask_at(key, now) {
+            if self.resident.contains(&key) {
+                continue;
+            }
+            if self.backoff.failing(key) {
+                failing.insert(key);
+            }
+            if !self.backoff.may_ask_at(key, now) {
                 continue;
             }
             let entry = best.entry(key).or_insert(priority);
             *entry = entry.max(priority);
         }
+        self.failing = failing.len();
         let count = best.len();
         self.fetcher.want(best.into_iter().collect());
         count
@@ -322,7 +423,9 @@ impl ElevationStream {
                     changed = true;
                 }
                 Err(error) => {
-                    log::warn!("elevation tile {} failed: {error}", key.name());
+                    // Per tile at debug: `DataStatus` in the app says once that elevation is missing.
+                    log::debug!("elevation tile {} failed: {error}", key.name());
+                    self.last_error = Some(error.to_string());
                     self.backoff.failed(key);
                 }
             }
@@ -377,7 +480,12 @@ mod tests {
     fn stream(initial: SurfaceSnapshot) -> (ElevationStream, Sender<Arrival>) {
         let (send, results) = channel();
         let shared = Arc::new(Shared {
-            queue: Mutex::new(Queue { wanted: Vec::new(), in_flight: HashSet::new(), shutdown: false }),
+            queue: Mutex::new(Queue {
+                wanted: Vec::new(),
+                in_flight: HashSet::new(),
+                delivered: HashSet::new(),
+                shutdown: false,
+            }),
             ready: Condvar::new(),
         });
         let terrain = Arc::new(WorldTerrain::new(initial.clone()));
@@ -388,6 +496,8 @@ mod tests {
                 working: initial,
                 terrain,
                 backoff: Backoff::default(),
+                failing: 0,
+                last_error: None,
             },
             send,
         )
@@ -518,5 +628,150 @@ mod tests {
         let root = TileKey::new(0, 0, 0).unwrap();
         assert!(Arc::ptr_eq(&after.tiles()[&root], &switched.tiles()[&root]));
         runway_samples_match(&after, &expected, &new_airport.runways);
+    }
+
+    /// Each key's loads, counted by a fetcher test's loader.
+    #[derive(Default)]
+    struct Loads(Mutex<HashMap<TileKey, u32>>);
+
+    impl Loads {
+        fn add(&self, key: TileKey) {
+            *self.0.lock().unwrap().entry(key).or_default() += 1;
+        }
+        fn count(&self, key: TileKey) -> u32 {
+            self.0.lock().unwrap().get(&key).copied().unwrap_or(0)
+        }
+    }
+
+    /// Waits for `done`, failing after 10 s.
+    fn wait_until(what: &str, done: impl Fn() -> bool) {
+        let start = Instant::now();
+        while !done() {
+            assert!(start.elapsed() < Duration::from_secs(10), "timed out waiting for {what}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// m8-fetch-once.md, gate 1.
+    #[test]
+    fn a_finished_tile_asked_for_again_before_it_is_polled_is_loaded_once() {
+        let loads = Arc::new(Loads::default());
+        let fetcher = {
+            let loads = Arc::clone(&loads);
+            Fetcher::with_loader(1, move |key| {
+                loads.add(key);
+                Ok(key)
+            })
+        };
+        let k = TileKey::new(14, 1, 1).unwrap();
+        let sentinel = TileKey::new(14, 2, 2).unwrap();
+        fetcher.want(vec![(k, 1.0)]);
+        wait_until("k's load", || loads.count(k) == 1 && !fetcher.in_flight(k));
+        fetcher.want(vec![(k, 2.0), (sentinel, 1.0)]);
+        wait_until("the sentinel's load", || loads.count(sentinel) == 1 && !fetcher.in_flight(sentinel));
+        assert_eq!(loads.count(k), 1, "k was loaded again before its first result was polled");
+        let polled: Vec<TileKey> = fetcher
+            .poll()
+            .into_iter()
+            .map(|(key, result)| {
+                assert_eq!(result.unwrap(), key);
+                key
+            })
+            .collect();
+        assert_eq!(polled, vec![k, sentinel]);
+        fetcher.want(vec![(k, 1.0)]);
+        wait_until("k's load once polled and asked for again", || {
+            loads.count(k) == 2 && !fetcher.in_flight(k)
+        });
+    }
+
+    /// m8-fetch-once.md, gate 2.
+    #[test]
+    fn a_tile_polled_while_it_is_still_queued_is_not_loaded_from_the_queue() {
+        let loads = Arc::new(Loads::default());
+        let blocker = TileKey::new(14, 3, 3).unwrap();
+        let (release, released) = channel::<()>();
+        let released = Mutex::new(released);
+        let fetcher = {
+            let loads = Arc::clone(&loads);
+            Fetcher::with_loader(1, move |key| {
+                loads.add(key);
+                if key == blocker {
+                    released.lock().unwrap().recv().unwrap();
+                }
+                Ok(key)
+            })
+        };
+        let k = TileKey::new(14, 1, 1).unwrap();
+        let sentinel = TileKey::new(14, 2, 2).unwrap();
+        fetcher.want(vec![(k, 1.0)]);
+        wait_until("k's load", || loads.count(k) == 1 && !fetcher.in_flight(k));
+        fetcher.want(vec![(blocker, 3.0), (k, 2.0), (sentinel, 1.0)]);
+        wait_until("the blocker's load to start", || loads.count(blocker) == 1);
+        let polled: Vec<TileKey> = fetcher.poll().into_iter().map(|(key, _)| key).collect();
+        assert_eq!(polled, vec![k]);
+        release.send(()).unwrap();
+        wait_until("the sentinel's load", || loads.count(sentinel) == 1 && !fetcher.in_flight(sentinel));
+        assert_eq!(loads.count(k), 1, "k was loaded from the queue after it was polled");
+    }
+
+    /// m8-data-status.md, gate 1: `failing` holds from the first failure to the next success,
+    /// whether or not the retry is due.
+    #[test]
+    fn backoff_failing_lasts_from_a_failure_to_a_success() {
+        let key = TileKey::new(14, 3, 3).unwrap();
+        let now = Instant::now();
+        let mut backoff = Backoff::default();
+        assert!(!backoff.failing(key));
+        backoff.failed_at(key, now);
+        assert!(backoff.failing(key) && !backoff.may_ask_at(key, now));
+        assert!(backoff.may_ask_at(key, now + Duration::from_secs(4)));
+        assert!(backoff.failing(key), "still failing once its retry is due");
+        backoff.succeeded(key);
+        assert!(!backoff.failing(key));
+    }
+
+    /// m8-data-status.md, gate 1: the elevation stream counts the wanted tiles that are failing.
+    #[test]
+    fn the_elevation_stream_counts_wanted_tiles_that_are_failing() {
+        let [a, b, c] =
+            [(14, 10, 10), (14, 11, 10), (14, 12, 10)].map(|(z, x, y)| TileKey::new(z, x, y).unwrap());
+        let a_succeeds = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let mut stream = {
+            let a_succeeds = Arc::clone(&a_succeeds);
+            ElevationStream::with_loader(surface(), move |key| {
+                if key == c || (key == a && a_succeeds.load(std::sync::atomic::Ordering::SeqCst)) {
+                    Ok(tile(key, 50.0))
+                } else {
+                    Err(WorldError::Tile("offline"))
+                }
+            })
+        };
+        let all = [(a, 1.0), (b, 1.0), (c, 1.0)];
+        assert_eq!(stream.want(all), 3);
+        assert_eq!(stream.failing(), (0, None), "nothing has failed yet");
+
+        let start = Instant::now();
+        while !(stream.resident.contains(&c) && stream.backoff.failing(a) && stream.backoff.failing(b)) {
+            assert!(start.elapsed() < Duration::from_secs(10), "timed out waiting for the first results");
+            stream.pump();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        stream.want(all);
+        assert_eq!(stream.failing(), (2, Some("invalid terrain tile: offline")));
+
+        // a's retry is due 4 s after its failure; then it loads.
+        a_succeeds.store(true, std::sync::atomic::Ordering::SeqCst);
+        while !stream.resident.contains(&a) {
+            assert!(start.elapsed() < Duration::from_secs(15), "timed out waiting for a's retry");
+            stream.want(all);
+            stream.pump();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        stream.want(all);
+        assert_eq!(stream.failing().0, 1, "b alone");
+
+        stream.want([(c, 1.0)]);
+        assert_eq!(stream.failing().0, 0, "b is no longer wanted");
     }
 }

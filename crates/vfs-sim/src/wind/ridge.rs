@@ -55,6 +55,58 @@ pub(crate) fn downwind_unit_ecef(lat: f64, lon: f64, wind_direction_deg: f64) ->
     add(scale(n, -fdlibm::cos(dir)), scale(e, -fdlibm::sin(dir)))
 }
 
+fn stencil_probes(def: &RidgeLiftDefinition, lat: f64, lon: f64, u_hat_ecef: Vec3) -> [[f64; 2]; 6] {
+    let p0 = to_ecef(lat, lon, 0.0);
+    let mut probes = [[0.0f64; 2]; 6];
+    for (i, &d) in def.stencil_baselines_m.iter().enumerate() {
+        let step = scale(u_hat_ecef, d);
+        let g_plus = from_ecef(add(p0, step));
+        let g_minus = from_ecef(sub(p0, step));
+        probes[2 * i] = [g_plus.lat, g_plus.lon];
+        probes[2 * i + 1] = [g_minus.lat, g_minus.lon];
+    }
+    probes
+}
+
+/// Pure readiness pre-check on an unwrapped `TerrainSampler`: returns `Some((lat, lon))` of the
+/// first unready aircraft or ridge-stencil tile when ridge lift is active, without touching any
+/// recording wrapper.
+pub(crate) fn missing_stencil_tile(
+    def: &RidgeLiftDefinition,
+    geo: vfs_core::geodesy::Geodetic,
+    ned: [Vec3; 3],
+    wind_speed_mps: f64,
+    wind_direction_deg: f64,
+    terrain: &dyn TerrainSampler,
+) -> Option<(f64, f64)> {
+    if !wind_speed_mps.is_finite()
+        || !wind_direction_deg.is_finite()
+        || wind_speed_mps <= def.min_wind_fade_start_mps
+    {
+        return None;
+    }
+    let cg = terrain.sample(geo.lat, geo.lon);
+    let agl = geo.altitude - cg.height_ellipsoid;
+    let cutoff = 4.0 * def.height_scale_m;
+    if !terrain.ready(geo.lat, geo.lon) {
+        if cg.quality == vfs_core::types::TerrainQuality::Stale || agl < cutoff {
+            return Some((geo.lat, geo.lon));
+        }
+        return None;
+    }
+    if agl.max(0.0) >= cutoff {
+        return None;
+    }
+    let dir = wind_direction_deg * vfs_core::math::DEG;
+    let u_hat = add(scale(ned[0], -fdlibm::cos(dir)), scale(ned[1], -fdlibm::sin(dir)));
+    for [plat, plon] in stencil_probes(def, geo.lat, geo.lon, u_hat) {
+        if !terrain.ready(plat, plon) {
+            return Some((plat, plon));
+        }
+    }
+    None
+}
+
 /// Evaluate ridge vertical updraft speed (m/s, positive upward) along an explicit downwind unit
 /// vector `u_hat_ecef`. Returns `Ok(0.0)` without sampling terrain when `height_agl_m >= 4 H`
 /// or `wind_speed_mps <= min_wind_fade_start_mps`.
@@ -77,15 +129,7 @@ pub(crate) fn evaluate_ridge_updraft_along(
         return Ok(0.0);
     }
 
-    let p0 = to_ecef(lat, lon, 0.0);
-    let mut probes = [[0.0f64; 2]; 6];
-    for (i, &d) in def.stencil_baselines_m.iter().enumerate() {
-        let step = scale(u_hat_ecef, d);
-        let g_plus = from_ecef(add(p0, step));
-        let g_minus = from_ecef(sub(p0, step));
-        probes[2 * i] = [g_plus.lat, g_plus.lon];
-        probes[2 * i + 1] = [g_minus.lat, g_minus.lon];
-    }
+    let probes = stencil_probes(def, lat, lon, u_hat_ecef);
 
     // Fail closed if any stencil tile is missing; never fall back to a partial stencil.
     for &[plat, plon] in &probes {
