@@ -1,5 +1,5 @@
 {
- "what": "The flaps' reads from NACA Report 661, Table I, under m7-strip-flaps.md section 3. Pass A only: pass B is made after this file is committed, and adds its digits to each value's B. A value counts only if both passes give the same digits (D1).",
+ "what": "The flaps' reads from NACA Report 661, Table I, under m7-strip-flaps.md section 3: pass A (committed first, 1740f2d), then pass B. A value counts only if both passes give the same digits (D1).",
  "source": {
   "report": "Abbott, I. H., and Greenberg, H., \"Tests in the Variable-Density Wind Tunnel of the N.A.C.A. 23012 Airfoil with Plain and Split Flaps\", NACA Report No. 661, 1939",
   "copy": "NASA Technical Reports Server 19930091736, the PDF of 796564 bytes",
@@ -21,84 +21,84 @@
    "deflection_deg": 0,
    "column": "c_l_max, column (7)",
    "A": "1.74",
-   "B": null
+   "B": "1.74"
   },
   {
    "row": "Plain flap, upright, 0°",
    "deflection_deg": 0,
    "column": "α_l0 (deg.), column (8)",
    "A": "-1.2",
-   "B": null
+   "B": "-1.2"
   },
   {
    "row": "Plain flap, upright, 5°",
    "deflection_deg": 5,
    "column": "c_l_max, column (7)",
    "A": "1.83",
-   "B": null
+   "B": "1.83"
   },
   {
    "row": "Plain flap, upright, 5°",
    "deflection_deg": 5,
    "column": "α_l0 (deg.), column (8)",
    "A": "-3.6",
-   "B": null
+   "B": "-3.6"
   },
   {
    "row": "Plain flap, upright, 10°",
    "deflection_deg": 10,
    "column": "c_l_max, column (7)",
    "A": "1.92",
-   "B": null
+   "B": "1.92"
   },
   {
    "row": "Plain flap, upright, 10°",
    "deflection_deg": 10,
    "column": "α_l0 (deg.), column (8)",
    "A": "-6.0",
-   "B": null
+   "B": "-6.0"
   },
   {
    "row": "Plain flap, upright, 15°",
    "deflection_deg": 15,
    "column": "c_l_max, column (7)",
    "A": "2.02",
-   "B": null
+   "B": "2.02"
   },
   {
    "row": "Plain flap, upright, 15°",
    "deflection_deg": 15,
    "column": "α_l0 (deg.), column (8)",
    "A": "-9.1",
-   "B": null
+   "B": "-9.1"
   },
   {
    "row": "Plain flap, upright, 20°",
    "deflection_deg": 20,
    "column": "c_l_max, column (7)",
    "A": "2.11",
-   "B": null
+   "B": "2.11"
   },
   {
    "row": "Plain flap, upright, 20°",
    "deflection_deg": 20,
    "column": "α_l0 (deg.), column (8)",
    "A": "-10.5",
-   "B": null
+   "B": "-10.5"
   },
   {
    "row": "Plain flap, upright, 30°",
    "deflection_deg": 30,
    "column": "c_l_max, column (7)",
    "A": "2.19",
-   "B": null
+   "B": "2.19"
   },
   {
    "row": "Plain flap, upright, 30°",
    "deflection_deg": 30,
    "column": "α_l0 (deg.), column (8)",
    "A": "-12.3",
-   "B": null
+   "B": "-12.3"
   }
  ],
  "pass_a": {
@@ -196,6 +196,45 @@
   "Pass A's file isn't opened during pass B. Both passes are by the same reader in one session, so pass A's digits are in the reader's memory while pass B is typed: the shuffled, unlabeled cells are the mitigation, and the limit is disclosed here for the lead.",
   "Any overlap score in pass B uses references from the 400 dpi render only."
  ],
+ "pass_b": {
+  "made": "15 December 2026, by Claude2, after pass A was committed and pushed (1740f2d)",
+  "render": "pdftoppm 24.02.0: pdftoppm -f 9 -l 9 -r 400 -gray -png, 3456 by 4434",
+  "render_sha256": "a989cc0370a64f4418ac540644ba5493b2f2f639b679a63a397d394746c5b77f",
+  "crops": {
+   "columns": "The column rules found at 400 dpi as long vertical runs of ink: c_l_max between x 1309-1311 and 1437-1439, α_l0 between 1437-1439 and 1581-1583. The columns' header, cropped alone, reads c_l_max (7) and α_l0 (deg.) (8).",
+   "rows": "Found by the ink profile of the deflection column (x 548 to 669), and identified from a crop of the airfoil, type and deflection columns alone (no value cells). The upright rows' ink tops are y 1636 (0°), 1737 (5°), 1832 (10°), 1939 (15°) and 2139 (30°). The 20° pair's ink runs together in that column, so 20° upright is taken as y 2039 to 2066, from the pair's pitch.",
+   "cells": "Each of the 12 value cells cropped alone, from 6 px above its row's ink top for 44 px, between its column's rules, enlarged 4x (Lanczos). Shown in two sheets of six, numbered only by their place in the shuffle.",
+   "shuffle": "Python 3.13 random.Random(661).shuffle over the cells listed by deflection, c_l_max before α_l0. The order, as (place, deflection, column): [[1, 30, \"cl_max\"], [2, 10, \"alpha_l0\"], [3, 20, \"alpha_l0\"], [4, 0, \"cl_max\"], [5, 5, \"alpha_l0\"], [6, 20, \"cl_max\"], [7, 15, \"alpha_l0\"], [8, 30, \"alpha_l0\"], [9, 0, \"alpha_l0\"], [10, 10, \"cl_max\"], [11, 15, \"cl_max\"], [12, 5, \"cl_max\"]]"
+  },
+  "typed": "All 12 cells' digits were typed and saved (SHA-256 of the saved file 3dc2d5fc4ff7a082e98b0d1e65ca3ef20b03d646cfb344dad3a7354496f7912a) before the mapping was opened. Pass A's file wasn't opened during pass B.",
+  "hard_glyphs": [
+   {
+    "cell": "5°, c_l_max, the last digit",
+    "read": "3",
+    "overlap": {
+     "3 (α_l0 -12.3, 30°)": 0.736,
+     "3 (Reynolds 8.3, 10°)": 0.724,
+     "8 (Reynolds 8.4, 5°)": 0.644,
+     "8 (Reynolds 8.4, 0°)": 0.618,
+     "2 (c_l_max 2.02, 15°, first)": 0.594
+    },
+    "margin": "0.09 over the best 8"
+   },
+   {
+    "cell": "5°, α_l0, the digit before the point",
+    "read": "3",
+    "overlap": {
+     "3 (Reynolds 8.3, 10°)": 0.759,
+     "3 (α_l0 -12.3, 30°)": 0.702,
+     "8 (Reynolds 8.4, 5°)": 0.69,
+     "2 (c_l_max 2.02, 15°, first)": 0.634,
+     "2 (α_l0 -1.2, 0°)": 0.608
+    },
+    "margin": "0.125 over the best 2"
+   }
+  ],
+  "overlap_score": "As pass A's, on the 400 dpi render with references from it only, over shifts of up to 3 px each way. Scored after the 12 cells were typed."
+ },
  "hand_computation": {
   "what": "From pass A's reads, before any code, by the frozen method (m7-strip-step1.md, \"The large-deflection factor, normalized\", and the profile's flaps_cl_max). D2 checks the code's table and increments against these to 1e-12 in every entry.",
   "shift": {
@@ -319,5 +358,13 @@
    ]
   },
   "arithmetic": "The rational steps are exact (Python's fractions). acos, sin and the products in τ, the scale and the increments are binary64 (Python 3.13's math module, the platform's libm), printed to 17 significant digits, independent of the profile's code."
+ },
+ "d1": {
+  "result": "Passed: both passes give the same digits for all 12 values.",
+  "limits": [
+   "The two passes read the same 1-bit, 300 ppi pixels; pass B's render is a resampling of them.",
+   "Both passes are by the same reader in one session, with pass A in memory during pass B.",
+   "For the two hard glyphs in the 5° row, both passes used the same overlap aid against the same page's digits. So their agreement there is weaker evidence than elsewhere. It's flagged for the lead, who may want a second reader to look at those two glyphs before the profile changes."
+  ]
  }
 }

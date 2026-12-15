@@ -1,7 +1,7 @@
 # M7 slice 2: the flaps' data
 
-**Status: the user chose Report 661, Table I (15 December). Pass A is recorded; pass B isn't
-made yet.** The lead's review (14 December, 14:36 UTC) is folded in, marked "(the lead)", and
+**Status: the user chose Report 661, Table I (15 December). Passes A and B are recorded, and
+D1 passed. D2 and the profile commit wait on the lead.** The lead's review (14 December, 14:36 UTC) is folded in, marked "(the lead)", and
 listed at the end. Nothing here is admitted, and the profile hasn't changed.
 - **Why it exists.** B's note, section 4, found that flaps 30 is a question of data, not of B.
   The lead's answer 4 put B's admission behind this note:
@@ -228,3 +228,19 @@ normalized"), with nothing new:
 - **Pass B's method,** written down before it's made, is in the file. It uses the 12 cells
   alone, without their labels, in a shuffled order. Both passes are by the same reader, so pass
   A is in the reader's memory during pass B. That limit is disclosed for the lead.
+
+## Pass B and D1 (15 December)
+
+- **Pass B** was made after pass A was pushed (1740f2d), by the written method. The 12 cells
+  were cropped alone from the 400 dpi render and shown in a seeded shuffle. All 12 were typed
+  and saved before they were mapped back.
+- **D1 passed.** Both passes give the same digits for all 12 values.
+- **Its limits,** recorded in the reads file:
+  - both passes read the same 1-bit pixels;
+  - both are by the same reader;
+  - for the 5° row's two hard glyphs, both used the same overlap aid. Pass B's margins there
+    were 0.09 (3 over 8) and 0.125 (3 over 2).
+
+  So agreement on those two glyphs is weaker evidence than elsewhere. The lead may want a
+  second reader to look at them before the profile changes.
+- **Next, after the lead's review:** D2, then the profile commit (section 5).
