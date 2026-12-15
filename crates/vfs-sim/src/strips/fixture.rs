@@ -273,6 +273,8 @@ pub(crate) fn definition(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDe
             span_station_m: s(1.9),
             margin_rad: 4.0 * DEG,
         },
+        propwash: propwash(),
+        lag: lag(),
     };
     let area = wing_area(&d);
     (d, area)
@@ -473,7 +475,23 @@ pub(crate) fn swept(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDefinit
             span_station_m: tip,
             margin_rad: 3.5 * DEG,
         },
+        propwash: propwash(),
+        lag: lag(),
     };
     let area = wing_area(&d);
     (d, area)
+}
+
+/// The test definitions' propeller diameter, m: the trainer's.
+pub(crate) const PROP_DIAMETER_M: f64 = 1.93;
+
+/// The test definitions' propwash: a disk 2 m ahead of the datum on its axis, and step 3's band.
+/// Every gate that uses a test definition runs at zero thrust, where the propwash adds nothing.
+pub(crate) fn propwash() -> PropwashDefinition {
+    PropwashDefinition { hub_m: [2.0, 0.0, 0.0], edge_band_m: 0.2 }
+}
+
+/// The test definitions' lag: step 3's minimum airspeed.
+pub(crate) fn lag() -> LagDefinition {
+    LagDefinition { minimum_airspeed_mps: 5.0 }
 }

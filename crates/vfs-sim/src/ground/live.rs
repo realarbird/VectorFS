@@ -1290,7 +1290,9 @@ mod strips {
             "polars": [],
             "body": { "dragAreaM2": 0.19, "dragPointM": [0.12, 0.0, -0.75], "wingHeightRollPerRad": -0.0304 },
             "interference": { "fuselageHalfWidthM": 0.5, "finSideslipFactor": 0.8607 },
-            "stallWarning": { "surface": "left-wing", "spanStationM": 1.5, "marginRad": 0.1 }
+            "stallWarning": { "surface": "left-wing", "spanStationM": 1.5, "marginRad": 0.1 },
+            "propwash": { "hubM": [1.865, 0.0, -0.02], "edgeBandM": 0.2 },
+            "lag": { "minimumAirspeedMps": 5.0 }
         }))
         .unwrap();
         let model: &mut FlightModelDefinition = a.flight_model.as_mut().unwrap();

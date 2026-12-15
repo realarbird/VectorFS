@@ -144,9 +144,10 @@ pub(crate) fn formulations() -> [(&'static str, Settings); 4] {
 pub(crate) fn table(
     d: &StripAerodynamicsDefinition,
     wing_area: f64,
+    prop_diameter: f64,
     evaluations: usize,
 ) -> Vec<(String, Cost)> {
-    let p = prepare(&at_counts(d, 16, 8, 8), wing_area).unwrap();
+    let p = prepare(&at_counts(d, 16, 8, 8), wing_area, prop_diameter).unwrap();
     let mut rows = Vec::new();
     for (set, cases) in sets() {
         let inputs: Vec<Input> = cases.iter().map(|c| input(&p, c)).collect();
@@ -176,7 +177,7 @@ pub(crate) fn table(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::strips::fixture::definition;
+    use crate::strips::fixture::{PROP_DIAMETER_M, definition};
 
     #[test]
     fn the_cost_s_sets_are_gate_4_s_cases() {
@@ -188,7 +189,7 @@ mod tests {
     #[test]
     fn the_harness_counts_each_formulation_s_work() {
         let (d, area) = definition(16, 8, 8);
-        for (name, c) in table(&d, area, EVALUATIONS / 50) {
+        for (name, c) in table(&d, area, PROP_DIAMETER_M, EVALUATIONS / 50) {
             assert_eq!(c.evaluations, 200, "{name}");
             assert!(
                 c.time_us[0] > 0.0 && c.time_us[0] <= c.time_us[1] && c.time_us[1] <= c.time_us[2],

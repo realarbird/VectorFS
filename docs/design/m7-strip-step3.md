@@ -333,6 +333,71 @@ On the profile, through `prepare`, `targets`, `advance` and `evaluate`:
 - **The cost.** Step 2's cost harness, with thrust and `Lagged` mode, and `targets` timed
   separately.
 
+## The gates as committed (15 December)
+
+Gate 5 and gate W are tests in `crates/vfs-sim/src/strips/gate5.rs` and `gate_w.rs`, committed
+before step 3's code. They run once on the code.
+
+**The seam they call** carries no step 3 behavior:
+- `Input.thrust_n`; `Downwash::{Instant, Lagged}` with `evaluate_with` and `try_evaluate_with`
+  (`evaluate` and `try_evaluate` are `Instant`);
+- the outputs: `Output.induced` and `Output.forward` (v_i and V₀), and in `Scratch` each strip's
+  `share` and `increment` (Δu) by system, each lag's `tail_tau` and `fin_tau`, and the values
+  the tail and fin used, `tail_used` and `fin_used`. They're in the scratch, not in
+  `StripRecord`, so step 2's records are unchanged;
+- `prepare(d, wing_area, prop_diameter)`, and `Prepared.propwash` and `Prepared.lag`, none for
+  a test's strip sets;
+- `strips::propwash` (`induced_velocity`, `increment`, `slipstream_radius`, `share`) and
+  `strips::lag` (`Targets`, `targets`, `try_targets`, `advance`, `initial_memory`,
+  `checked_memory`);
+- `Legacy::static_thrust`, the legacy evaluator's thrust at 2,700 RPM at rest, for gate 5
+  item 2 and gate W item 5.
+
+In this commit the propwash functions return NaN, the targets and initial memory are NaN, the
+update leaves the memory as it was, `checked_memory` accepts everything, and the lagged mode
+reads a NaN wake. So every gate fails by design except W item 1, which holds on step 2's code by
+construction.
+
+**Where the tests choose what the text leaves open:**
+- **Signatures.** `targets` and `initial_memory` also take the `Settings` and the `Scratch`, as
+  `evaluate` does. Item 3's `advance(memory, targets(accepted), U, h)` has no U: the signature is
+  `advance(memory, targets, h)`.
+- **The formulation.** Every gate runs B as proposed. Gate 5 item 6 and gate W items 1, 4, 5 and
+  6 run D at ω 0.2 as well, as gates 3 and E do.
+- **Gate 5 item 2.** The ground is level, the wing's mean point at h/b 0.2. The static thrust's
+  sᵢ and Δuᵢ are the ones an `Instant` evaluation at the same input reports.
+- **Item 4.** Step k's state is α = 4°/s × k h, pitching at 4°/s. Each step evaluates in
+  `Lagged` mode at its state with the memory before it, then accepts with `targets` at that
+  state. The resumed half starts from a fresh `prepare` and scratch.
+- **Item 5.** At α 6°, β 3°, q 0.1 rad/s and 1,600 N, ground on and off: the targets a `Lagged`
+  evaluation reports, and `targets` called after it in the same scratch, under memories of 0
+  and of (3, −2) m/s, against `targets` from a fresh scratch.
+- **Item 7.** The NaN and the infinity are put at tail strip 5 and fin strip 3.
+- **Gate W item 1.** The pin is the digest of step 2's outputs (force, moment, warning, every
+  record, the wake values) on the 87 cases, B then D. It was computed on d8786cc, before this
+  commit, and is the same on this commit's `Instant` mode.
+- **Item 3.** The disk is the profile's, R_s 0.9 m, b 0.2 m. A spanwise strip 0.34 m wide and an
+  upright one 0.25 m tall, 6.0 m behind the disk, are moved 1 m across the edge in 1 mm steps.
+- **Item 4.** The nearby state is the case's at α 1° more, both at 800 N; at gate 3's three
+  counts, on all 93 of its cases.
+- **Item 5.** Thrust 0, ¼, ½, ¾ and 1 of the static thrust; the body-x speed −20, −10, −5, 0,
+  5, 10, 20, 40, 60 and 80 m/s; gate E's 13 rates as Ω̂, with Ω = Ω̂ × 2 max(|u|, 5) / b. Each
+  state's targets, and its `Instant` and `Lagged` evaluations at those targets. A
+  fail-closed result counts as a failure.
+- **Item 6.** Gate E's repeat at 800 N, with the memory at the targets of the same point moved
+  1 m/s in v and w, and at 1,600 N between.
+
+**The profile's pin moves.** The profile gains the propwash (hub (1.865, 0, −0.02), band 0.2)
+and the lag (U_min 5) with their provenance entries. Gate 4's pin moves from bb38e19f… to
+e5f4b2eb…. The fixtures' test definitions get a hub at (2, 0, 0) and the same band and U_min.
+
+**Found while building the seam, not step 3's:** `m7_strip`'s
+`gate_3_on_the_wind_model_the_group_is_refused_by_every_entry_point_that_builds_a_state` fails
+on d8786cc, before this commit. It's the tripwire its comment describes ("when 7b admits its
+trim, this fails here"): `SimulationEngine::new` on the wind factory itself now returns
+`TrimFailed { residual: 1.12 }` at the parked start, not "flight model evaluator unavailable".
+It's left for the lead: whether the factory should trim there is slice 3's question.
+
 ## Not in step 3
 
 - Swirl (answer 7).

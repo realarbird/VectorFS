@@ -695,6 +695,7 @@ impl Context<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::aircraft::trainer;
     use crate::strips::cases::at_counts;
     use crate::strips::fade::the_profile;
     use crate::strips::geometry::{WING, prepare};
@@ -705,7 +706,8 @@ mod tests {
     #[test]
     fn the_residual_carries_a_nan() {
         let (d, area) = the_profile();
-        let p = prepare(&at_counts(&d, 16, 8, 8), area).expect("the profile prepares");
+        let p =
+            prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).expect("the profile prepares");
         let system = &p.systems[WING];
         let (commands, section) = (Commands::default(), SectionSettings::default());
         let context = Context {

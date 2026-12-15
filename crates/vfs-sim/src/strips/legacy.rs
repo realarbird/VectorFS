@@ -108,6 +108,19 @@ impl Legacy {
         mass_properties(&self.a, self.s.fuel).cg
     }
 
+    /// The legacy's static thrust at 2,700 RPM, N: its propeller at full throttle and rest in
+    /// still air at sea level (m7-strip-step3.md, gate 5 item 2 and gate W item 5).
+    pub(crate) fn static_thrust(&self) -> f64 {
+        let mut s = self.s.clone();
+        s.rpm = 2700.0;
+        s.velocity = [0.0; 3];
+        s.omega = unrotate(s.attitude, EARTH_RATE);
+        let c = Controls { throttle: 1.0, ..self.c };
+        let f = evaluate_forces_internal(&s, &c, &self.env, &self.a).expect("the legacy's forces");
+        assert!((f.atmosphere.density - DENSITY).abs() < 1e-3, "sea level: {}", f.atmosphere.density);
+        f.thrust
+    }
+
     /// The dry mass, kg.
     pub(crate) fn mass(&self) -> f64 {
         mass_properties(&self.a, self.s.fuel).mass
@@ -169,6 +182,7 @@ pub(crate) fn strips(
         density: DENSITY,
         commands: x.commands(),
         ground: None,
+        thrust_n: 0.0,
     };
     let mut out: Output = evaluate(p, settings, &input, scratch);
     out.moment = sub(out.moment, cross(cg, out.force));

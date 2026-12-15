@@ -1451,8 +1451,9 @@ fn gate_4_the_profile_is_pinned() {
     use sha2::{Digest, Sha256};
     let (d, entries) = profile::strip_profile();
     let bytes = serde_json::to_vec(&(d, entries)).unwrap();
-    // Pinned in the commit that freezes docs/design/m7-strip-profile.rs.
-    const PROFILE_SHA256: &str = "bb38e19ff54d865f3a00de11ed0b00dc87bd32d764917177e5deafff7dfb0225";
+    // Pinned in the commit that freezes docs/design/m7-strip-profile.rs, bb38e19f…, and moved
+    // when step 3 added the propwash and the lag to the profile (m7-strip-step3.md, item 2).
+    const PROFILE_SHA256: &str = "e5f4b2eb0fbb09d5be74a3678fbc06a00538640065fbf5e8bceca56277e9d7eb";
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
 }
 

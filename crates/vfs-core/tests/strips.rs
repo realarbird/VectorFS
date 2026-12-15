@@ -95,6 +95,8 @@ fn group() -> StripAerodynamicsDefinition {
             span_station_m: 1.5,
             margin_rad: 5.75f64.to_radians(),
         },
+        propwash: PropwashDefinition { hub_m: [1.865, AWKWARD[2], -0.02], edge_band_m: 0.2 },
+        lag: LagDefinition { minimum_airspeed_mps: 5.0 },
     }
 }
 
@@ -156,7 +158,9 @@ fn objects() -> Vec<(&'static str, Value, Vec<&'static str>)> {
         ("SectionPolarDefinition", d.clone(), vec!["strips", "polars", "0"]),
         ("BodyElementDefinition", d.clone(), vec!["strips", "body"]),
         ("WingBodyInterferenceDefinition", d.clone(), vec!["strips", "interference"]),
-        ("StallWarningDefinition", d, vec!["strips", "stallWarning"]),
+        ("StallWarningDefinition", d.clone(), vec!["strips", "stallWarning"]),
+        ("PropwashDefinition", d.clone(), vec!["strips", "propwash"]),
+        ("LagDefinition", d, vec!["strips", "lag"]),
         ("StripAerodynamicsState", s, vec!["strips"]),
     ]
 }
@@ -213,8 +217,9 @@ fn gate_2_a_missing_required_field_in_each_is_refused() {
             checked += 1;
         }
     }
-    // Every field of the nine structs.
-    assert_eq!(checked, 5 + 7 + 7 + 8 + 6 + 3 + 2 + 3 + 2);
+    // Every field of the eleven structs: the group's two step 3 fields, the propwash's two and
+    // the lag's one (m7-strip-step3.md) joined step 1's nine.
+    assert_eq!(checked, (5 + 2) + 7 + 7 + 8 + 6 + 3 + 2 + 3 + 2 + 1 + 2);
 }
 
 #[test]

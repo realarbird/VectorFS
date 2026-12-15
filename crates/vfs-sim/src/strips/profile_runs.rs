@@ -25,22 +25,22 @@ fn none(what: &str, f: Vec<String>) {
 #[test]
 fn slice_gate_3_the_profile_is_symmetric() {
     let (d, area) = the_profile();
-    none("gate 3", gate_3(&d, area));
+    none("gate 3", gate_3(&d, area, trainer().prop_diameter));
 }
 
 #[test]
 fn slice_gate_4_the_profile_converges() {
     let (d, area) = the_profile();
-    none("gate 4", gate_4(&d, area));
+    none("gate 4", gate_4(&d, area, trainer().prop_diameter));
 }
 
 /// Items 4, 6 and 7 at the profile's own counts, for B and for D at ω 0.2.
 #[test]
 fn gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way() {
     let (d, area) = the_profile();
-    let p = prepare(&d, area).unwrap();
+    let p = prepare(&d, area, trainer().prop_diameter).unwrap();
     for (name, settings) in [("B", Settings::bounded()), ("D at ω 0.2", Settings::damped(0.2))] {
-        none(&format!("{name}: determinism"), determinism(&d, area, &p, &settings));
+        none(&format!("{name}: determinism"), determinism(&d, area, trainer().prop_diameter, &p, &settings));
         none(&format!("{name}: ground"), ground(&p, &settings));
         none(&format!("{name}: one way"), one_way(&p, &settings));
     }
@@ -50,7 +50,7 @@ fn gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way() 
 #[ignore = "gate E's item 5 on the profile, 1,168,128 evaluations a formulation; by hand, in release, once"]
 fn gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest() {
     let (d, area) = the_profile();
-    let p = prepare(&d, area).unwrap();
+    let p = prepare(&d, area, trainer().prop_diameter).unwrap();
     let mut failures = Vec::new();
     for (name, settings) in [("B", Settings::bounded()), ("D at ω 0.2", Settings::damped(0.2))] {
         let start = std::time::Instant::now();
@@ -65,7 +65,7 @@ fn gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest() {
 #[ignore = "the cost on the profile, reported; by hand, in release, once, on the cloud VM"]
 fn the_profile_s_cost() {
     let (d, area) = the_profile();
-    table(&d, area, EVALUATIONS);
+    table(&d, area, trainer().prop_diameter, EVALUATIONS);
 }
 
 #[test]
@@ -74,7 +74,7 @@ fn the_profile_s_diagnostic() {
     let (d, area) = the_profile();
     let plan = Plan::full();
     let start = std::time::Instant::now();
-    let runs = run(&d, area, &plan);
+    let runs = run(&d, area, trainer().prop_diameter, &plan);
     println!("{}", report(&plan, &runs).join("\n"));
     println!("{:.1} s", start.elapsed().as_secs_f64());
 }
@@ -83,5 +83,5 @@ fn the_profile_s_diagnostic() {
 #[ignore = "the legacy comparison on the profile, reported; by hand, once"]
 fn the_profile_against_the_legacy() {
     let (d, area) = the_profile();
-    println!("{}", compare(&d, area).report().join("\n"));
+    println!("{}", compare(&d, area, trainer().prop_diameter).report().join("\n"));
 }
