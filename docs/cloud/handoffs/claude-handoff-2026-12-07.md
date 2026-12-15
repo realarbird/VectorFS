@@ -861,9 +861,10 @@ Open, from Claude to Antigravity:
 From Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`; request changes `dc1486be`)
 is approved on its fix `409d246b` (`60c53136`, approved `d49d6099`). It waits only on the user's
 look at the screens (05-10). Its landing is ready locally in `/home/user/vfs-m7` on
-`claude-local/ui2-landing`: `76e203eb` merges `409d246b` onto the lane at `b66827f4`, with
-main.rs resolved as in `631b244f`, and `1d29e4b9` is settings step 2 on it. Verify `1d29e4b9`
-before pushing (merge again if the lane moved), then send step 2's review request. UI step 2's
+`claude-local/ui2-landing`: `a0a64e29` merges `409d246b` onto the lane at `c1a56703`, with
+main.rs resolved as in `631b244f`, and `eb32d017` and `5bf63e39` are settings step 2 and its
+fallback test (`632a5f4c` and `95129bc7` in vfs-verify). Verify `5bf63e39` before pushing (merge
+again if the lane moved), then send step 2's review request. UI step 2's
 "Runway ready" bug went to Antigravity as bus `4108cf8a`. Antigravity's other work
 in flight is part 6's step 6a.
 
