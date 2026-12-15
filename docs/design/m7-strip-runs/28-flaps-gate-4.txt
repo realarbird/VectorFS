@@ -1,0 +1,320 @@
+# command: cargo test -p vfs-sim --lib -- strips::gate4:: --nocapture --test-threads=1
+# commit: 84f4a47b200e98473c14ad015fa8ddc15c85d337
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T12:40:14Z
+
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-c2work/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 23.16s
+     Running unittests src/lib.rs (/home/user/vfs2-target/debug/deps/vfs_sim-2f12529a47253e23)
+
+running 13 tests
+test strips::gate4::gate_4_digitizing_the_passes_agree_at_every_point_both_read ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+2412-lift: GroupsOnAsColumns A (-8.26375, -0.630925) B (-8.34228, -0.624121) dx 0.0785 dy 0.00680
+2412-lift: Singled A (-6.219157, -0.374773) B (-6.188635, -0.373172) dx 0.0305 dy 0.00160
+2412-lift: Singled A (-2.02988, 0.042204) B (-2.034578, 0.041024) dx 0.0047 dy 0.00118
+2412-lift: Singled A (-0.196717, 0.244967) B (-0.186132, 0.245287) dx 0.0106 dy 0.00032
+2412-lift: Coincident A (1.970272, 0.458867) B (1.955187, 0.442266) dx 0.0151 dy 0.01660
+2412-lift: GroupsOnAsColumns A (4.106363, 0.63942) B (4.090302, 0.641797) dx 0.0161 dy 0.00238
+2412-lift: GroupsOnAsColumns A (6.091557, 0.847637) B (6.08534, 0.847139) dx 0.0062 dy 0.00050
+2412-lift: GroupsOnAsColumns A (8.023565, 1.034861) B (8.00967, 1.036741) dx 0.0139 dy 0.00188
+2412-lift: GroupsOnAsColumns A (10.070409, 1.244191) B (10.060757, 1.24076) dx 0.0097 dy 0.00343
+2412-lift: GroupsOnAsColumns A (12.287994, 1.40882) B (12.288815, 1.409296) dx 0.0008 dy 0.00048
+2412-lift: Singled A (14.256444, 1.510736) B (14.258148, 1.509117) dx 0.0017 dy 0.00162
+2412-lift: Singled A (15.824082, 1.555992) B (15.818336, 1.557052) dx 0.0057 dy 0.00106
+2412-lift: Singled A (16.157253, 1.536296) B (16.151767, 1.53706) dx 0.0055 dy 0.00076
+2412-lift: Singled A (16.377351, 1.502311) B (16.35731, 1.501609) dx 0.0200 dy 0.00070
+2412-lift: Singled A (18.457453, 1.209713) B (18.501833, 1.211581) dx 0.0444 dy 0.00187
+2412-lift: Singled A (20.499168, 1.140355) B (20.471699, 1.139672) dx 0.0275 dy 0.00068
+2412-lift-5.7M-negative: Singled A (-18.322211, -0.836705) B (-18.341797, -0.836351) dx 0.0196 dy 0.00035
+2412-lift-5.7M-negative: Singled A (-16.430791, -0.915477) B (-16.387533, -0.914478) dx 0.0433 dy 0.00100
+2412-lift-5.7M-negative: Singled A (-15.39167, -1.015928) B (-15.363304, -1.017123) dx 0.0284 dy 0.00120
+2412-lift-5.7M-negative: Singled A (-14.55712, -1.031697) B (-14.525377, -1.033123) dx 0.0317 dy 0.00143
+2412-lift-5.7M-negative: Singled A (-14.337008, -1.073749) B (-14.318978, -1.077123) dx 0.0180 dy 0.00337
+2412-lift-5.7M-negative: Singled A (-13.24949, -1.041138) B (-13.2669, -1.042289) dx 0.0174 dy 0.00115
+2412-lift-5.7M-negative: Singled A (-12.296862, -1.009592) B (-12.322389, -1.008313) dx 0.0255 dy 0.00128
+2412-lift-5.7M-negative: Singled A (-10.31635, -0.827774) B (-10.332719, -0.828783) dx 0.0164 dy 0.00101
+2412-cm: GroupsOnAsColumns A (-6.293277, -0.046436) B (-6.288302, -0.045718) dx 0.0050 dy 0.00072
+2412-cm: GroupsOnAsColumns A (-2.101532, -0.042439) B (-2.103325, -0.043463) dx 0.0018 dy 0.00102
+2412-cm: GroupsOnAsColumns A (-0.074485, -0.042052) B (-0.075094, -0.042921) dx 0.0006 dy 0.00087
+2412-cm: GroupsOnAsColumns A (2.108588, -0.041477) B (2.111157, -0.042005) dx 0.0026 dy 0.00053
+2412-cm: GroupsOnAsColumns A (4.158664, -0.037213) B (4.151074, -0.037517) dx 0.0076 dy 0.00030
+2412-cm: GroupsOnAsColumns A (5.976287, -0.038061) B (5.971677, -0.037615) dx 0.0046 dy 0.00045
+2412-cm: GroupsOnAsColumns A (8.089139, -0.039075) B (8.08854, -0.04013) dx 0.0006 dy 0.00106
+2412-cm: GroupsOnAsColumns A (10.022746, -0.037353) B (10.024641, -0.037506) dx 0.0019 dy 0.00015
+2412-cm: GroupsOnAsColumns A (12.27553, -0.030897) B (12.269972, -0.030968) dx 0.0056 dy 0.00007
+2412-cm: GroupsOnAsColumns A (14.255697, -0.026387) B (14.255573, -0.026219) dx 0.0001 dy 0.00017
+2412-cm: Singled A (18.273252, -0.074294) B (18.301817, -0.07419) dx 0.0286 dy 0.00010
+2412-cm: Singled A (20.397262, -0.098036) B (20.370439, -0.098316) dx 0.0268 dy 0.00028
+2412-drag: Singled A (-0.612815, 0.009797) B (-0.61251, 0.009816) dx 0.0003 dy 0.00002
+2412-drag: Singled A (-0.393264, 0.008146) B (-0.391871, 0.008138) dx 0.0014 dy 0.00001
+2412-drag: Singled A (-0.195972, 0.007434) B (-0.19594, 0.007425) dx 0.0000 dy 0.00001
+2412-drag: GroupsOnAsColumns A (0.018222, 0.006919) B (0.017418, 0.006915) dx 0.0008 dy 0.00000
+2412-drag: Singled A (0.22108, 0.006507) B (0.223099, 0.006532) dx 0.0020 dy 0.00002
+2412-drag: Singled A (0.436065, 0.006431) B (0.43644, 0.006446) dx 0.0004 dy 0.00002
+2412-drag: Singled A (0.643077, 0.006742) B (0.642736, 0.006736) dx 0.0003 dy 0.00001
+2412-drag: Singled A (0.857445, 0.009176) B (0.855983, 0.009162) dx 0.0015 dy 0.00001
+2412-drag: Singled A (1.051282, 0.011407) B (1.051907, 0.011398) dx 0.0006 dy 0.00001
+2412-drag: Singled A (1.251, 0.013633) B (1.251653, 0.013619) dx 0.0007 dy 0.00001
+2412-drag: Singled A (1.398544, 0.01729) B (1.399888, 0.017281) dx 0.0013 dy 0.00001
+2412-drag: Singled A (1.518575, 0.023284) B (1.519669, 0.023285) dx 0.0011 dy 0.00000
+0009-lift: Singled A (-5.435186, -0.576658) B (-5.45802, -0.577578) dx 0.0228 dy 0.00092
+0009-lift: Singled A (-4.929312, -0.507201) B (-4.92507, -0.5075) dx 0.0042 dy 0.00030
+0009-lift: GroupsOnAsColumns A (1.324881, 0.107448) B (1.307542, 0.103513) dx 0.0173 dy 0.00394
+0009-lift: GroupsOnAsColumns A (2.206213, 0.244835) B (2.199615, 0.24479) dx 0.0066 dy 0.00004
+0009-lift: GroupsOnAsColumns A (3.146469, 0.333284) B (3.129502, 0.333288) dx 0.0170 dy 0.00000
+0009-lift: GroupsOnAsColumns A (4.171613, 0.430997) B (4.150022, 0.434164) dx 0.0216 dy 0.00317
+0009-lift: GroupsOnAsColumns A (5.348004, 0.548532) B (5.327957, 0.545912) dx 0.0200 dy 0.00262
+0009-lift: GroupsOnAsColumns A (6.363901, 0.663858) B (6.347439, 0.662612) dx 0.0165 dy 0.00125
+0009-lift: Singled A (7.339111, 0.786901) B (7.347017, 0.786694) dx 0.0079 dy 0.00021
+0009-lift: GroupsOnAsColumns A (8.346748, 0.881828) B (8.326713, 0.882476) dx 0.0200 dy 0.00065
+0009-lift: GroupsOnAsColumns A (10.147101, 1.0875) B (10.14144, 1.083423) dx 0.0057 dy 0.00408
+0009-lift: GroupsOnAsColumns A (11.273561, 1.179843) B (11.258088, 1.182685) dx 0.0155 dy 0.00284
+0009-lift: GroupsOnAsColumns A (12.336902, 1.248635) B (12.320586, 1.255203) dx 0.0163 dy 0.00657
+0009-lift: Singled A (14.398653, 0.757786) B (14.379606, 0.756796) dx 0.0190 dy 0.00099
+0009-cm: GroupsOnAsColumns A (-7.919595, 0.000848) B (-7.931032, -0.000141) dx 0.0114 dy 0.00099
+0009-cm: GroupsOnAsColumns A (-5.919087, 0.000867) B (-5.931866, 0.00066) dx 0.0128 dy 0.00021
+0009-cm: GroupsOnAsColumns A (-3.886687, 0.000926) B (-3.888149, 0.000476) dx 0.0015 dy 0.00045
+0009-cm: GroupsOnAsColumns A (-1.872657, 0.000267) B (-1.929539, 0.000723) dx 0.0569 dy 0.00046
+0009-cm: GroupsOnAsColumns A (2.134, 0.001286) B (2.140097, 0.000533) dx 0.0061 dy 0.00075
+0009-cm: GroupsOnAsColumns A (4.106148, 0.000524) B (4.078048, 0.000267) dx 0.0281 dy 0.00026
+0009-cm: GroupsOnAsColumns A (6.21446, 0.001439) B (6.205019, 0.000573) dx 0.0094 dy 0.00087
+0009-cm: GroupsOnAsColumns A (8.229673, -0.000048) B (8.21012, -0.002147) dx 0.0196 dy 0.00210
+0009-cm: GroupsOnAsColumns A (10.185477, 0.000181) B (10.171368, -0.000346) dx 0.0141 dy 0.00053
+0009-cm: Singled A (12.188543, -0.001387) B (12.182874, -0.001102) dx 0.0057 dy 0.00029
+0009-cm: GroupsOnAsColumns A (13.267465, -0.007128) B (13.243825, -0.006643) dx 0.0236 dy 0.00049
+0009-cm: Singled A (15.09254, -0.079676) B (15.0587, -0.0798) dx 0.0338 dy 0.00012
+0009-cm: Singled A (16.112341, -0.104664) B (16.105308, -0.10466) dx 0.0070 dy 0.00000
+0009-drag: Singled A (0.576359, 0.007256) B (0.574305, 0.007234) dx 0.0021 dy 0.00002
+0009-drag: Singled A (0.686912, 0.008085) B (0.687403, 0.008093) dx 0.0005 dy 0.00001
+0009-drag: Singled A (0.79738, 0.008809) B (0.797114, 0.00882) dx 0.0003 dy 0.00001
+0009-drag: Singled A (0.87169, 0.009538) B (0.872089, 0.009552) dx 0.0004 dy 0.00001
+0009-drag: Singled A (1.08348, 0.012383) B (1.084565, 0.012384) dx 0.0011 dy 0.00000
+0009-drag: Singled A (1.248909, 0.016061) B (1.248978, 0.016056) dx 0.0001 dy 0.00000
+53-clmax: Singled A (-20.137162, 1.113985) B (-20.139133, 1.114156) dx 0.0020 dy 0.00017
+53-clmax: Singled A (-14.697341, 1.26351) B (-14.68506, 1.261997) dx 0.0123 dy 0.00151
+53-clmax: Singled A (-9.758665, 1.358753) B (-9.822802, 1.359179) dx 0.0641 dy 0.00043
+53-clmax: Singled A (-4.79182, 1.459941) B (-4.659487, 1.460356) dx 0.1323 dy 0.00042
+53-clmax: Singled A (-0.227586, 1.529339) B (-0.205692, 1.530042) dx 0.0219 dy 0.00070
+53-clmax: Singled A (5.113766, 1.604881) B (5.080893, 1.604386) dx 0.0329 dy 0.00049
+53-clmax: Singled A (10.203935, 1.710128) B (10.183974, 1.709213) dx 0.0200 dy 0.00091
+53-clmax: Singled A (15.149113, 1.744933) B (15.179688, 1.743882) dx 0.0306 dy 0.00105
+53-clmax: Singled A (20.300785, 1.819738) B (20.330886, 1.818694) dx 0.0301 dy 0.00104
+53-clmax: Singled A (30.247741, 1.934582) B (30.186623, 1.934189) dx 0.0611 dy 0.00039
+53-clmax: Singled A (50.199877, 2.178246) B (50.261085, 2.181083) dx 0.0612 dy 0.00284
+53-clmax: Singled A (59.822078, 2.265099) B (59.812495, 2.265811) dx 0.0096 dy 0.00071
+202-zero p0: Singled A (-2.856212, 0.170206) B (-2.877428, 0.169848) dx 0.0212 dy 0.00036
+202-zero p5: Singled A (-10.188446, -0.35542) B (-10.160623, -0.357119) dx 0.0278 dy 0.00170
+202-zero p5: Singled A (-8.174117, -0.13314) B (-8.152855, -0.133707) dx 0.0213 dy 0.00057
+202-zero p5: Singled A (-6.023085, 0.075729) B (-6.03589, 0.075632) dx 0.0128 dy 0.00010
+202-zero p5: Singled A (-3.974519, 0.299202) B (-3.999766, 0.297787) dx 0.0252 dy 0.00141
+202-zero p10: Singled A (-12.216106, -0.330894) B (-12.211537, -0.332491) dx 0.0046 dy 0.00160
+202-zero p10: Singled A (-10.085048, -0.106206) B (-10.08336, -0.107619) dx 0.0017 dy 0.00141
+202-zero p10: Singled A (-8.075598, 0.092128) B (-8.091312, 0.089914) dx 0.0157 dy 0.00221
+202-zero p15: Singled A (-14.165829, -0.341516) B (-14.158223, -0.342553) dx 0.0076 dy 0.00104
+202-zero p15: Singled A (-12.170114, -0.12688) B (-12.176124, -0.127241) dx 0.0060 dy 0.00036
+202-zero p15: Singled A (-10.111774, 0.100944) B (-10.10295, 0.100551) dx 0.0088 dy 0.00039
+202-zero p20: Singled A (-12.188828, 0.07174) B (-12.200198, 0.070748) dx 0.0114 dy 0.00099
+202-zero p20: Singled A (-10.100119, 0.304747) B (-10.108301, 0.30663) dx 0.0082 dy 0.00188
+202-zero p30: Singled A (-16.255123, -0.438408) B (-16.295579, -0.439394) dx 0.0405 dy 0.00099
+202-zero p30: Singled A (-11.97025, 0.002416) B (-11.953936, 0.002865) dx 0.0163 dy 0.00045
+202-zero p30: Singled A (-10.173893, 0.235862) B (-10.148529, 0.236575) dx 0.0254 dy 0.00071
+202-zero m5: Singled A (-3.99293, -0.208947) B (-4.028412, -0.208988) dx 0.0355 dy 0.00004
+202-zero m5: Singled A (-1.993547, 0.00535) B (-2.00413, 0.006476) dx 0.0106 dy 0.00113
+202-zero m5: Singled A (-0.942565, 0.123268) B (-0.915635, 0.123065) dx 0.0269 dy 0.00020
+202-zero m5: Singled A (0.004897, 0.237588) B (0.026454, 0.241119) dx 0.0216 dy 0.00353
+202-zero m10: Singled A (-2.238292, -0.209257) B (-2.196797, -0.211652) dx 0.0415 dy 0.00240
+202-zero m10: Singled A (-1.06892, -0.157999) B (-1.082264, -0.156958) dx 0.0133 dy 0.00104
+202-zero m10: Singled A (-0.428495, -0.10119) B (-0.483187, -0.101836) dx 0.0547 dy 0.00065
+202-zero m10: Singled A (2.09535, 0.177412) B (2.053665, 0.177051) dx 0.0417 dy 0.00036
+202-zero m10: Singled A (4.106172, 0.412358) B (4.100918, 0.410416) dx 0.0053 dy 0.00194
+202-zero m15: Singled A (0.606099, -0.246632) B (0.61419, -0.247404) dx 0.0081 dy 0.00077
+202-zero m15: Singled A (1.153888, -0.204207) B (1.104612, -0.205987) dx 0.0493 dy 0.00178
+202-zero m15: Singled A (2.055471, -0.049477) B (2.062966, -0.048718) dx 0.0075 dy 0.00076
+202-zero m15: Singled A (4.028516, 0.114254) B (4.042881, 0.113733) dx 0.0144 dy 0.00052
+202-zero m15: Singled A (6.224, 0.369189) B (6.217837, 0.368279) dx 0.0062 dy 0.00091
+202-zero m20: Singled A (-0.02608, -0.494531) B (-0.01721, -0.492939) dx 0.0089 dy 0.00159
+202-zero m20: Singled A (1.115348, -0.405232) B (1.119026, -0.406823) dx 0.0037 dy 0.00159
+202-zero m20: Singled A (2.083891, -0.359307) B (2.08439, -0.360051) dx 0.0005 dy 0.00074
+202-zero m20: Singled A (3.059529, -0.273369) B (3.08473, -0.273086) dx 0.0252 dy 0.00028
+202-zero m20: Singled A (4.14486, -0.15011) B (4.131538, -0.148985) dx 0.0133 dy 0.00112
+202-zero m20: Singled A (8.165478, 0.297258) B (8.195303, 0.299027) dx 0.0298 dy 0.00177
+202-peak p5: Singled A (14.235042, 1.537037) B (14.283216, 1.535524) dx 0.0482 dy 0.00151
+202-peak p5: Singled A (16.15947, 1.592664) B (16.167557, 1.59133) dx 0.0081 dy 0.00133
+202-peak p5: Singled A (18.285407, 1.60128) B (18.313712, 1.599767) dx 0.0283 dy 0.00151
+202-peak p5: Singled A (20.25666, 1.576612) B (20.238774, 1.577197) dx 0.0179 dy 0.00059
+202-peak p5: Singled A (22.206229, 1.505337) B (22.209722, 1.507062) dx 0.0035 dy 0.00172
+202-peak p10: Singled A (14.276018, 1.660886) B (14.272429, 1.662995) dx 0.0036 dy 0.00211
+202-peak p10: Singled A (20.365389, 1.661114) B (20.320071, 1.661862) dx 0.0453 dy 0.00075
+202-peak p15: Singled A (12.349024, 1.692708) B (12.336452, 1.692238) dx 0.0126 dy 0.00047
+202-peak p15: Singled A (14.341239, 1.720535) B (14.347401, 1.720271) dx 0.0062 dy 0.00026
+202-peak p15: Singled A (16.356836, 1.734321) B (16.3106, 1.734718) dx 0.0462 dy 0.00040
+202-peak p15: Singled A (18.327956, 1.748906) B (18.329325, 1.751046) dx 0.0014 dy 0.00214
+202-peak p20: Singled A (12.344802, 1.769466) B (12.320891, 1.77069) dx 0.0239 dy 0.00122
+202-peak p20: Singled A (14.283489, 1.794731) B (14.301917, 1.795924) dx 0.0184 dy 0.00119
+202-peak p20: Singled A (18.408309, 1.820582) B (18.433646, 1.822979) dx 0.0253 dy 0.00240
+202-peak p20: Singled A (20.398281, 1.782097) B (20.402531, 1.780907) dx 0.0042 dy 0.00119
+202-peak p30: Singled A (6.304346, 1.767773) B (6.329239, 1.76901) dx 0.0249 dy 0.00124
+202-peak p30: Singled A (10.400085, 1.892786) B (10.256605, 1.89208) dx 0.1435 dy 0.00071
+202-peak p30: Singled A (12.449068, 1.907815) B (12.479045, 1.9075) dx 0.0300 dy 0.00032
+202-peak p30: Singled A (14.423415, 1.886845) B (14.435066, 1.887818) dx 0.0117 dy 0.00097
+202-peak p30: Singled A (18.387288, 1.906414) B (18.363451, 1.904255) dx 0.0238 dy 0.00216
+202-peak p30: Singled A (20.50218, 1.952997) B (20.499, 1.953633) dx 0.0032 dy 0.00064
+202-peak p30: Singled A (22.495392, 1.849762) B (22.495643, 1.849907) dx 0.0003 dy 0.00015
+both-read points by class: {Singled: 113, GroupsOnAsColumns: 37, Coincident: 1}
+page 202, the largest differences per series over its compared pairs:
+  202-zero p0: 1 pairs, largest |Δα| 0.0212°, largest |Δcl| 0.00036
+  202-zero p5: 4 pairs, largest |Δα| 0.0278°, largest |Δcl| 0.00170
+  202-zero p10: 3 pairs, largest |Δα| 0.0157°, largest |Δcl| 0.00221
+  202-zero p15: 3 pairs, largest |Δα| 0.0088°, largest |Δcl| 0.00104
+  202-zero p20: 2 pairs, largest |Δα| 0.0114°, largest |Δcl| 0.00188
+  202-zero p30: 3 pairs, largest |Δα| 0.0405°, largest |Δcl| 0.00099
+  202-zero m5: 4 pairs, largest |Δα| 0.0355°, largest |Δcl| 0.00353
+  202-zero m10: 5 pairs, largest |Δα| 0.0547°, largest |Δcl| 0.00240
+  202-zero m15: 5 pairs, largest |Δα| 0.0493°, largest |Δcl| 0.00178
+  202-zero m20: 6 pairs, largest |Δα| 0.0298°, largest |Δcl| 0.00177
+  202-peak p5: 5 pairs, largest |Δα| 0.0482°, largest |Δcl| 0.00172
+  202-peak p10: 2 pairs, largest |Δα| 0.0453°, largest |Δcl| 0.00211
+  202-peak p15: 4 pairs, largest |Δα| 0.0462°, largest |Δcl| 0.00214
+  202-peak p20: 4 pairs, largest |Δα| 0.0253°, largest |Δcl| 0.00240
+  202-peak p30: 7 pairs, largest |Δα| 0.1435°, largest |Δcl| 0.00216
+read in one pass only, out of everything in both (ruling 1):
+  0009-drag: A only, (0.107895, Some(0.00574))
+  0009-drag: B only, (0.121253, Some(0.00529))
+  202-zero p0: B only, (-5.989009, Some(-0.160018))
+  202-zero p0: B only, (-4.936899, Some(-0.052634))
+  202-zero p0: B only, (-1.060642, Some(0.380184))
+  202-zero p0: B only, (0.004237, Some(0.510301))
+  202-zero p0: B only, (1.143604, Some(0.617732))
+  202-zero p0: B only, (3.205833, Some(0.829008))
+  202-zero p0: B only, (4.17311, Some(0.928853))
+  202-zero p10: A only, (-6.030269, Some(0.307314))
+  202-zero p30: A only, (-14.406472, Some(-0.207243))
+  202-zero m20: B only, (6.167104, Some(0.077954))
+  202-peak p0: B only, (14.39719, Some(1.44655))
+  202-peak p0: A only, (18.4655, Some(1.524133))
+  202-peak p10: B only, (18.290175, Some(1.712948))
+  202-peak p20: B only, (16.256397, Some(1.815396))
+ok
+test strips::gate4::gate_4_digitizing_the_passes_agree_on_every_derived_value ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+the 0009's peak in pass A, reported beside cl_max, not read: (13.341003, 1.317535), Some("coincident: top 1130 bottom 1151 extent 21, spread 0.014; outlines seen at 400 dpi: a 6.0M square drawn over the circle (2); the peak, read under the past-stall rule (crop shows the circle, one center, the 3.0M line's break starts here)")
+0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+the 0009's peak in pass B, reported beside cl_max, not read: (13.326711, 1.319346), Some("coincident: top 1508 bottom 1532 extent 24 px at 400 dpi, column 1948, spread 0.0055; the peak, under the past-stall rule; template centers at 400 dpi: circle 1.3193, square 1.3234 (0.004 apart); extent spread 0.0055")
+2412 α_L0: A -2.453894385704727 B -2.4460161461144 difference 0.00788
+2412 cl_max: A 1.555992 B 1.557052 difference 0.00106
+0009 cl_max: A 1.248635 B 1.255203 difference 0.00657
+2412 cd_min: A 0.006431 B 0.006446 difference 0.00002
+0009 cd_min: A 0.007256 B 0.007234 difference 0.00002
+202 p0 α_L0: unread in both passes
+202 p5 α_L0: A -6.802978149907359 B -6.800727401917465 difference 0.00225
+202 p10 α_L0: A -9.009006339467767 B -8.998061777870028 difference 0.01094
+202 p15 α_L0: A -11.023780956949224 B -11.018081869749595 difference 0.00570
+202 p20 α_L0: unread in both passes
+202 p30 α_L0: A -11.99373386922672 B -11.982061616878346 difference 0.01167
+202 m5 α_L0: A -2.0434623000275316 B -2.0649719514721716 difference 0.02151
+202 m10 α_L0: A 0.4881813897961966 B 0.44314825503877914 difference 0.04503
+202 m15 α_L0: A 2.65169497386567 B 2.656729651624182 difference 0.00503
+202 m20 α_L0: A 5.49393943344182 B 5.482930437088738 difference 0.01101
+Figure 53 cl_max at -20°: A 1.113985 B 1.114156 difference 0.00017
+Figure 53 increment at -20° (not gated): A Some(-0.415354) B Some(-0.415886)
+Figure 53 cl_max at -15°: A 1.26351 B 1.261997 difference 0.00151
+Figure 53 increment at -15° (not gated): A Some(-0.2658290000000001) B Some(-0.26804499999999987)
+Figure 53 cl_max at -10°: A 1.358753 B 1.359179 difference 0.00043
+Figure 53 increment at -10° (not gated): A Some(-0.1705859999999999) B Some(-0.170863)
+Figure 53 cl_max at -5°: A 1.459941 B 1.460356 difference 0.00042
+Figure 53 increment at -5° (not gated): A Some(-0.06939800000000007) B Some(-0.06968599999999991)
+Figure 53 cl_max at 0°: A 1.529339 B 1.530042 difference 0.00070
+Figure 53 increment at 0° (not gated): A Some(0.0) B Some(0.0)
+Figure 53 cl_max at 5°: A 1.604881 B 1.604386 difference 0.00049
+Figure 53 increment at 5° (not gated): A Some(0.075542) B Some(0.07434400000000019)
+Figure 53 cl_max at 10°: A 1.710128 B 1.709213 difference 0.00091
+Figure 53 increment at 10° (not gated): A Some(0.1807890000000001) B Some(0.1791710000000002)
+Figure 53 cl_max at 15°: A 1.744933 B 1.743882 difference 0.00105
+Figure 53 increment at 15° (not gated): A Some(0.21559400000000006) B Some(0.21384000000000003)
+Figure 53 cl_max at 20°: A 1.819738 B 1.818694 difference 0.00104
+Figure 53 increment at 20° (not gated): A Some(0.2903990000000001) B Some(0.28865200000000013)
+Figure 53 cl_max at 30°: A 1.934582 B 1.934189 difference 0.00039
+Figure 53 increment at 30° (not gated): A Some(0.405243) B Some(0.40414700000000003)
+Figure 53 cl_max at 50°: A 2.178246 B 2.181083 difference 0.00284
+Figure 53 increment at 50° (not gated): A Some(0.6489070000000001) B Some(0.6510410000000002)
+Figure 53 cl_max at 60°: A 2.265099 B 2.265811 difference 0.00071
+Figure 53 increment at 60° (not gated): A Some(0.7357600000000002) B Some(0.7357689999999999)
+202 p0 cl_max, pass A (not gated): None against Figure 53's Some(1.529339)
+202 p5 cl_max, pass A (not gated): 1.60128 against Figure 53's 1.604881, difference -0.0036
+202 p10 cl_max, pass A (not gated): 1.661114 against Figure 53's 1.710128, difference -0.0490
+202 p15 cl_max, pass A (not gated): 1.748906 against Figure 53's 1.744933, difference +0.0040
+202 p20 cl_max, pass A (not gated): 1.820582 against Figure 53's 1.819738, difference +0.0008
+202 p30 cl_max, pass A (not gated): 1.952997 against Figure 53's 1.934582, difference +0.0184
+202 p0 cl_max, pass B (not gated): None against Figure 53's Some(1.530042)
+202 p5 cl_max, pass B (not gated): 1.599767 against Figure 53's 1.604386, difference -0.0046
+202 p10 cl_max, pass B (not gated): 1.662995 against Figure 53's 1.709213, difference -0.0462
+202 p15 cl_max, pass B (not gated): 1.751046 against Figure 53's 1.743882, difference +0.0072
+202 p20 cl_max, pass B (not gated): 1.822979 against Figure 53's 1.818694, difference +0.0043
+202 p30 cl_max, pass B (not gated): 1.953633 against Figure 53's 1.934189, difference +0.0194
+202 p0 peak: the series' highest symbol is read in A only, (18.4655, Some(1.524133))
+202 p10 peak: the series' highest symbol is read in B only, (18.290175, Some(1.712948))
+202 factors, pass A: unread
+202 factors, pass B: unread
+202 factors: unread in pass A (not gated under option (d))
+202 0° (not gated): B's rule 6 bracket over B's own reads Some(-4.449676678131265), B's fit None
+ok
+test strips::gate4::gate_4_pairing_passes_a_clean_series ... ok
+test strips::gate4::gate_4_pairing_refuses_a_series_shifted_behind_an_unread_symbol - should panic ... 
+thread 'strips::gate4::gate_4_pairing_refuses_a_series_shifted_behind_an_unread_symbol' (13211) panicked at crates/vfs-sim/src/strips/gate4.rs:373:9:
+202-zero m5: pass A's symbol at 2.1° and pass B's at 3° pair in order, but aren't one symbol
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+test strips::gate4::gate_4_provenance_covers_every_value ... ok
+test strips::gate4::gate_4_the_0009s_check_values ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+0009 lift, mirrored, window -2° to 6°: a symbol at 1.324881°, more than 0.3° from 1°
+0009 lift, mirrored, window -2° to 6°: a symbol at -1.324881°, more than 0.3° from -1°
+0009 lift, mirrored, window -2° to 6°: a symbol at 5.348004°, more than 0.3° from 5°
+0009 lift, mirrored, window -2° to 6°: a symbol at 6.363901°, more than 0.3° from 6°
+0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+the 0009's peak in pass A, reported beside cl_max, not read: (13.341003, 1.317535), Some("coincident: top 1130 bottom 1151 extent 21, spread 0.014; outlines seen at 400 dpi: a 6.0M square drawn over the circle (2); the peak, read under the past-stall rule (crop shows the circle, one center, the 3.0M line's break starts here)")
+0009-lift, window -8° to 0°: a symbol at -5.435186°, more than 0.3° from -5°
+ok
+test strips::gate4::gate_4_the_2412s_check_values ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+the 0009's peak in pass A, reported beside cl_max, not read: (13.341003, 1.317535), Some("coincident: top 1130 bottom 1151 extent 21, spread 0.014; outlines seen at 400 dpi: a 6.0M square drawn over the circle (2); the peak, read under the past-stall rule (crop shows the circle, one center, the 3.0M line's break starts here)")
+ok
+test strips::gate4::gate_4_the_control_tables_are_report_661_s_and_option_d_s ... ok
+test strips::gate4::gate_4_the_controls ... ok
+test strips::gate4::gate_4_the_joins ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+ok
+test strips::gate4::gate_4_the_profile_is_pinned ... ok
+test strips::gate4::gate_4_the_table_holds_pass_a ... naca-2412: cl_min at -14.337008°, cl_max at 15.824082° (pass A)
+naca-2412 at -18.322211°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -18.322211°: cd 0.08747048800258854 Viterna, Estimated
+naca-2412 at -16.430791°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -16.430791°: cd 0.048499019179400124 Viterna, Estimated
+naca-2412 at -15.39167°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -15.39167°: cd 0.028696326455846702 Viterna, Estimated
+naca-2412 at -14.55712°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -14.55712°: cd 0.013640328719412745 Viterna, Estimated
+naca-2412 at -14.337008°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -14.337008°: cd 0.009797 Held, Estimated
+naca-2412 at -13.24949°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -13.24949°: cd 0.009797 Held, Estimated
+naca-2412 at -12.296862°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -12.296862°: cd 0.009797 Held, Estimated
+naca-2412 at -10.31635°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -10.31635°: cd 0.009797 Held, Estimated
+naca-2412 at -8.26375°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -8.26375°: cd 0.009797 Held, Estimated
+naca-2412 at 15.824082°: cd 0.023284 Held, Estimated
+naca-2412 at 16.157253°: cd 0.029684516422685103 Viterna, Estimated
+naca-2412 at 16.377351°: cd 0.033978199019991134 Viterna, Estimated
+naca-2412 at 18.457453°: cd 0.07707678512364567 Viterna, Estimated
+naca-2412 at 20.499168°: cm -0.098036 held from the nearest moment symbol, Estimated
+naca-2412 at 20.499168°: cd 0.12365878863153941 Viterna, Estimated
+0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+naca-0009: cl_min at -12.336902°, cl_max at 12.336902° (pass A)
+naca-0009 at -14.398653°: cd 0.04923122792279973 Viterna, Estimated
+naca-0009 at 14.398653°: cd 0.04923122792279973 Viterna, Estimated
+ok
+test strips::gate4::gate_4_the_warning_margin_is_the_rules ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 316 filtered out; finished in 0.01s
+
+
+# end: 2026-12-15T12:40:37Z, 23 s, exit 0
