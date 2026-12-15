@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-15T07:57:15+00:00",
+  "reason": "verify the lane merged with Claude2's strips work",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "2e7ceb4eddd64470a4a5f8ba16241008",
+  "updated_at": "2026-12-15T06:27:15+00:00"
+}
