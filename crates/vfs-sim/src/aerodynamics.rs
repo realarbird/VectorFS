@@ -83,7 +83,7 @@ pub fn evaluate_forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, true, isa_with_qnh)
+    forces(s, c, env, a, false, true, isa_with_qnh, Airframe::Legacy)
 }
 
 /// [`evaluate_forces`] for the crate's own evaluations, whose results are never published: the
@@ -95,7 +95,7 @@ pub(crate) fn evaluate_forces_internal(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, true, isa_without_viscosity)
+    forces(s, c, env, a, false, true, isa_without_viscosity, Airframe::Legacy)
 }
 
 /// Internal legacy force evaluation on a borrowed aircraft and state whose flight model has
@@ -107,7 +107,23 @@ pub(crate) fn evaluate_forces_legacy_view(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, false, isa_without_viscosity)
+    forces(s, c, env, a, false, false, isa_without_viscosity, Airframe::Legacy)
+}
+
+/// The legacy evaluator without the airframe's aerodynamics (docs/design/m7-strip-step4.md,
+/// item 2): the propeller, its torque and gyroscopic moment, the crash points and the gear, with
+/// `stall` 0. For slice 2's strips, which are the airframe's aerodynamics in their place. Like
+/// [`evaluate_forces_legacy_view`], its results are never published, the viscosity is NaN, and
+/// the flight model isn't checked: its one caller, the strips' test-only flight harness, refuses
+/// an aircraft with one. Nothing in production calls it until step 5's engine branch.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn evaluate_forces_without_airframe(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+) -> Result<ForceResult, SimError> {
+    forces(s, c, env, a, false, false, isa_without_viscosity, Airframe::None)
 }
 
 /// The airspeed at and above which `evaluate_forces_faded_downwash` is the legacy evaluator, m/s.
@@ -128,9 +144,20 @@ pub(crate) fn evaluate_forces_faded_downwash(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, true, true, isa_without_viscosity)
+    forces(s, c, env, a, true, true, isa_without_viscosity, Airframe::Legacy)
 }
 
+/// Whether [`forces`] includes the airframe's aerodynamics (docs/design/m7-strip-step4.md,
+/// item 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Airframe {
+    /// The legacy's: every evaluator but [`evaluate_forces_without_airframe`].
+    Legacy,
+    /// Without the four surfaces' loop, the body terms and the buffet.
+    None,
+}
+
+#[allow(clippy::too_many_arguments)]
 fn forces(
     s: &SimulationState,
     c: &Controls,
@@ -139,6 +166,7 @@ fn forces(
     fade_downwash: bool,
     check_flight_model: bool,
     air: fn(f64, f64, f64) -> Atmosphere,
+    airframe: Airframe,
 ) -> Result<ForceResult, SimError> {
     if check_flight_model {
         crate::validation::checked_flight_model(Some(s), a)?;
@@ -220,104 +248,111 @@ fn forces(
     let mut moment = [-torque, 0.0, 0.0];
     let mut stall = 0.0;
     moment = sub(moment, cross(omega, [(a.prop_inertia * s.rpm * std::f64::consts::PI) / 30.0, 0.0, 0.0]));
-    let flap = s.surfaces[3];
-    let flap_fraction = flap / a.limits.flaps;
-    for surf in &a.surfaces {
-        let r = sub(surf.position, cg);
-        let mut local = add(v, cross(omega, r));
-        if has_active_wind {
-            local = sub(
-                local,
-                crate::wind::field::with_active_field_ref(|f| {
-                    f.map_or([0.0; 3], |f| f.gradient_body_at(s.attitude, r))
-                }),
+    // The airframe's aerodynamics: the four surfaces' loop, the body terms and the buffet, which
+    // are contiguous. Without them (`Airframe::None`), slice 2's strips stand in their place.
+    if airframe == Airframe::Legacy {
+        let flap = s.surfaces[3];
+        let flap_fraction = flap / a.limits.flaps;
+        for surf in &a.surfaces {
+            let r = sub(surf.position, cg);
+            let mut local = add(v, cross(omega, r));
+            if has_active_wind {
+                local = sub(
+                    local,
+                    crate::wind::field::with_active_field_ref(|f| {
+                        f.map_or([0.0; 3], |f| f.gradient_body_at(s.attitude, r))
+                    }),
+                );
+            }
+            if matches!(surf.kind, SurfaceKind::Tail | SurfaceKind::Fin) {
+                let half = a.prop_diameter / 2.0;
+                let wash = fdlibm::sqrt(
+                    v[0] * v[0]
+                        + (max(0.0, thrust) * 2.0)
+                            / (atmosphere.density * std::f64::consts::PI * (half * half)),
+                );
+                local = [lerp(local[0], wash, 0.42), local[1], local[2]];
+            }
+            let speed = norm(local);
+            let q = 0.5 * atmosphere.density * speed * speed;
+            if surf.kind == SurfaceKind::Fin {
+                let b = fdlibm::atan2(local[1], hypot(&[local[0], local[2]])) + s.surfaces[2] * 0.65;
+                let polar = lift_polar_with_critical(b, 0.0, surf.lift_slope, surf.cl_max, 22.0 * DEG);
+                let fy = -q * surf.area * polar.cl;
+                let drag = q
+                    * surf.area
+                    * (surf.cd0
+                        + (polar.cl * polar.cl)
+                            / (std::f64::consts::PI
+                                * ((surf.span * surf.span) / surf.area)
+                                * surf.efficiency));
+                let f = [-drag, fy, 0.0];
+                force = add(force, f);
+                moment = add(moment, cross(r, f));
+                continue;
+            }
+            let mut local_alpha = fdlibm::atan2(local[2], local[0]) + surf.incidence;
+            if surf.kind == SurfaceKind::Wing {
+                local_alpha += -surf.side * s.surfaces[1] * 0.32 + flap * 0.12;
+            } else {
+                let downwash = if fade_downwash {
+                    0.38 * alpha * smoothstep(0.0, DOWNWASH_FADE_MPS, tas)
+                } else {
+                    0.38 * alpha
+                };
+                local_alpha -= downwash + s.surfaces[0] * 0.65 + c.trim * a.limits.trim;
+            }
+            let wing = surf.kind == SurfaceKind::Wing;
+            let polar = lift_polar(
+                local_alpha,
+                surf.zero_lift + if wing { 0.4 * flap_fraction } else { 0.0 },
+                surf.lift_slope,
+                surf.cl_max + if wing { 0.25 * flap_fraction } else { 0.0 },
             );
-        }
-        if matches!(surf.kind, SurfaceKind::Tail | SurfaceKind::Fin) {
-            let half = a.prop_diameter / 2.0;
-            let wash = fdlibm::sqrt(
-                v[0] * v[0]
-                    + (max(0.0, thrust) * 2.0) / (atmosphere.density * std::f64::consts::PI * (half * half)),
-            );
-            local = [lerp(local[0], wash, 0.42), local[1], local[2]];
-        }
-        let speed = norm(local);
-        let q = 0.5 * atmosphere.density * speed * speed;
-        if surf.kind == SurfaceKind::Fin {
-            let b = fdlibm::atan2(local[1], hypot(&[local[0], local[2]])) + s.surfaces[2] * 0.65;
-            let polar = lift_polar_with_critical(b, 0.0, surf.lift_slope, surf.cl_max, 22.0 * DEG);
-            let fy = -q * surf.area * polar.cl;
-            let drag = q
-                * surf.area
-                * (surf.cd0
-                    + (polar.cl * polar.cl)
-                        / (std::f64::consts::PI * ((surf.span * surf.span) / surf.area) * surf.efficiency));
-            let f = [-drag, fy, 0.0];
+            if wing {
+                stall = max(
+                    stall,
+                    smoothstep((12.0 - 2.5 * flap_fraction) * DEG, 20.0 * DEG, fdlibm::fabs(local_alpha)),
+                );
+            }
+            let aspect = (surf.span * surf.span) / (if wing { a.wing_area } else { surf.area });
+            let height = max(0.1, agl - surf.position[2]);
+            let ratio = (16.0 * height) / a.wing_span;
+            let ground = if wing { (ratio * ratio) / (1.0 + ratio * ratio) } else { 1.0 };
+            let cl = polar.cl * (1.0 + (1.0 - ground) * 0.18);
+            let sl = fdlibm::sin(local_alpha);
+            let cd = surf.cd0
+                + (ground * cl * cl) / (std::f64::consts::PI * aspect * surf.efficiency)
+                + 1.4 * polar.separation * (sl * sl)
+                + if wing { 0.03 * flap_fraction * flap_fraction } else { 0.0 };
+            let lift = q * surf.area * cl;
+            let drag = q * surf.area * cd;
+            let flow = fdlibm::atan2(local[2], local[0]);
+            let f = [
+                lift * fdlibm::sin(flow) - drag * fdlibm::cos(flow),
+                0.0,
+                -lift * fdlibm::cos(flow) - drag * fdlibm::sin(flow),
+            ];
             force = add(force, f);
             moment = add(moment, cross(r, f));
-            continue;
+            if wing {
+                moment[1] +=
+                    q * surf.area * surf.chord * (-0.028 - 0.065 * flap_fraction - 0.13 * polar.separation);
+            }
         }
-        let mut local_alpha = fdlibm::atan2(local[2], local[0]) + surf.incidence;
-        if surf.kind == SurfaceKind::Wing {
-            local_alpha += -surf.side * s.surfaces[1] * 0.32 + flap * 0.12;
-        } else {
-            let downwash = if fade_downwash {
-                0.38 * alpha * smoothstep(0.0, DOWNWASH_FADE_MPS, tas)
-            } else {
-                0.38 * alpha
-            };
-            local_alpha -= downwash + s.surfaces[0] * 0.65 + c.trim * a.limits.trim;
-        }
-        let wing = surf.kind == SurfaceKind::Wing;
-        let polar = lift_polar(
-            local_alpha,
-            surf.zero_lift + if wing { 0.4 * flap_fraction } else { 0.0 },
-            surf.lift_slope,
-            surf.cl_max + if wing { 0.25 * flap_fraction } else { 0.0 },
+        force = add(force, scale(unit(v), -dynamic_pressure * 0.19));
+        force = add(
+            force,
+            [0.0, -dynamic_pressure * 0.9 * fdlibm::sin(beta), -dynamic_pressure * 0.5 * fdlibm::sin(alpha)],
         );
-        if wing {
-            stall = max(
-                stall,
-                smoothstep((12.0 - 2.5 * flap_fraction) * DEG, 20.0 * DEG, fdlibm::fabs(local_alpha)),
-            );
-        }
-        let aspect = (surf.span * surf.span) / (if wing { a.wing_area } else { surf.area });
-        let height = max(0.1, agl - surf.position[2]);
-        let ratio = (16.0 * height) / a.wing_span;
-        let ground = if wing { (ratio * ratio) / (1.0 + ratio * ratio) } else { 1.0 };
-        let cl = polar.cl * (1.0 + (1.0 - ground) * 0.18);
-        let sl = fdlibm::sin(local_alpha);
-        let cd = surf.cd0
-            + (ground * cl * cl) / (std::f64::consts::PI * aspect * surf.efficiency)
-            + 1.4 * polar.separation * (sl * sl)
-            + if wing { 0.03 * flap_fraction * flap_fraction } else { 0.0 };
-        let lift = q * surf.area * cl;
-        let drag = q * surf.area * cd;
-        let flow = fdlibm::atan2(local[2], local[0]);
-        let f = [
-            lift * fdlibm::sin(flow) - drag * fdlibm::cos(flow),
-            0.0,
-            -lift * fdlibm::cos(flow) - drag * fdlibm::sin(flow),
-        ];
-        force = add(force, f);
-        moment = add(moment, cross(r, f));
-        if wing {
-            moment[1] +=
-                q * surf.area * surf.chord * (-0.028 - 0.065 * flap_fraction - 0.13 * polar.separation);
-        }
+        moment[1] += stall
+            * stall
+            * dynamic_pressure
+            * a.wing_area
+            * a.chord
+            * 0.0015
+            * fdlibm::sin(39.0 * s.time + f64::from(s.rng) * 0.0001);
     }
-    force = add(force, scale(unit(v), -dynamic_pressure * 0.19));
-    force = add(
-        force,
-        [0.0, -dynamic_pressure * 0.9 * fdlibm::sin(beta), -dynamic_pressure * 0.5 * fdlibm::sin(alpha)],
-    );
-    moment[1] += stall
-        * stall
-        * dynamic_pressure
-        * a.wing_area
-        * a.chord
-        * 0.0015
-        * fdlibm::sin(39.0 * s.time + f64::from(s.rng) * 0.0001);
     let mut gear_loads = [0.0; 3];
     let mut wheel_derivatives = [0.0; 3];
     let friction_derivatives = [0.0; 3];

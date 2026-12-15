@@ -28,6 +28,8 @@ mod fade;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
+mod flight;
+#[cfg(test)]
 mod gate2;
 #[cfg(test)]
 mod gate3;
