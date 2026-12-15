@@ -24,8 +24,19 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - The legacy shakedown is run 39 (`c86615a6`), recorded in `921d69a5`. No constant moved. The
       legacy's left spins roll right against full left rudder: a legacy trait, recorded.
     - The gates, pilot and recorder are `ab23b7a7`, which the lead has read.
-    - Claude2 runs: the shakedown rerun as run 40 (to show it reproduces run 39), then gate 7 on
-      the strips once, R1, a verify, and the as-run with the write-up.
+    - Run 40 (`cc5c9531`) reproduces run 39 line for line.
+    - **Gate 7 ran once on the strips and fails** (run 41; R1 is run 42; `f99d014c`).
+      - S1-S3 and B1-B12 pass G1-G3: margins 3.0 to 9.1 kt, recovered in 5.0 to 6.8 s.
+      - W1-W4 fail G2/G3/G4. Each breaks by (a) 1.3 s into the entry (about 69 kt, no warning)
+        on the q dip after the 0.5 rudder step. Then "recovered" can't pass: it needs 1.2 × V_stall =
+        82.8 kt, and EAS peaks at 81.
+      - P1-P4 fail G6, and P1/P4 fail G5 too. The spin's direction follows the break's wing drop,
+        not the rudder. None recovers in 20 s: rolling dives to 265-288 kt, 2.0-2.9 km lost.
+      - R1: the strips climb at 916 fpm (handbook 730) and reach 148.7 KTAS at 8,000 ft (124). The
+        legacy matches (761 fpm; 124.7 KTAS).
+      - The lead asked Claude2 for the as-run with a diagnosis only, model against script, and no
+        fixes. Any exploration goes in its own labeled file. Then the lead and Claude2 place each
+        failure: slice 4, a strips fix with gates, or a gate amendment for review.
 - **Earlier (15 December, 18:50 UTC).**
   - **Step 4 ran and passed, and it's with Antigravity** (bus `b1b35418`, on the as-run
     `3513e7be`).
