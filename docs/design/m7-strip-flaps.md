@@ -2,9 +2,10 @@
 
 **Status: the user chose Report 661, Table I (15 December). Passes A and B are recorded, and
 D1 passed. The lead read the 5° row's two hard glyphs as a second reader and agrees, so D1
-stands and the profile change goes ahead: D2, then the profile commit.** The lead's review (14
+stands. D2 passed, and the profile commit is in: the flaps' tables are Report 661's, with gate
+4's tests and the pins restated, and nothing has run on it yet.** The lead's review (14
 December, 14:36 UTC) is folded in, marked "(the lead)", and listed at the end. Nothing here is
-admitted, and the profile hasn't changed.
+admitted.
 - **Why it exists.** B's note, section 4, found that flaps 30 is a question of data, not of B.
   The lead's answer 4 put B's admission behind this note:
   - the flaps' data must be sourced, and must pass F1 to F3 (section 4 below);
@@ -298,3 +299,50 @@ test strips::gate_d2::d2_the_codes_table_and_increments_match_the_hand_computati
 ```
 
 - **Next: the profile commit** (section 5), committed before anything runs on it.
+
+## The profile commit, as committed (15 December)
+
+This commit changes the profile and restates what checks it, before any of it runs.
+
+- **The profile** (`docs/design/m7-strip-profile.rs`):
+  - The flaps' large-deflection factor table and cl_max increment are now `report_661_flaps()`'s,
+    the function D2 checked. Figure 53's constants and the function that scaled them are gone.
+  - The ailerons', elevator's and rudder's tables stay option (d)'s, 1 at every deflection.
+    Report 661's negative rows aren't carried over (section 2, the lead).
+  - The flaps' provenance is Published. Its source is Report 661's Table I. Its method gives the
+    frozen method, the factor table's values, D1, the second reader and D2. It also says that the
+    carry-over from the 23012 to the 2412 is an assumption, and quotes the report's "may be
+    somewhat conservative" (p. 373). It discloses section 6's look at the page and glance at the
+    30° row. The other controls' provenance stays Estimated. Their method no longer says option
+    (d) overstates 30° of flap, since the flaps no longer use it.
+- **Gate 4's restated tests** (`strips/gate4.rs`):
+  - `gate_4_the_control_tables_are_report_661_s_and_option_d_s` replaces
+    `gate_4_the_control_tables_are_option_d_s`. The flaps' two tables must equal
+    `report_661_flaps()`'s to the bit. The factor table must start at (0, 1), end at the flaps'
+    range, have a node at each of Table I's six deflections and no other, and every factor must
+    be in (0, 1]. The increment must start at (0, 0), at the same nodes. Each entry is Table I's
+    c_l_max(δ) − c_l_max(0) times τ(the surface's chord fraction) / 0.550, to 10⁻¹². That
+    checks the profile's flap chord fraction against the surface's. Both wings must carry the
+    flaps. The other controls' checks are unchanged.
+  - `gate_4_provenance_covers_every_value`: the flaps' entries must be Published and the other
+    controls' Estimated.
+  - Figure 53's checks in the pairing still gate both passes' reads, which the profile no longer
+    uses. The unused `node` helper is removed.
+- **The profile's pin** moves, from `e5f4b2eb…` to `5e3769ac…`. The new digest came from a test
+  that computes it and isn't committed.
+- **Gate W item 1's step-2 digest** moves too. Its 87 cases include flaps 30°.
+  - From `ae20f2bc…` to `0e62fcb6…`.
+  - Computed in a scratch worktree at `07d11e08`, the commit that added gate W, whose `Instant`
+    mode is step 2's code. The new profile file was copied in and item 1 run there. It printed
+    `0e62fcb6…` at both thrusts, and failed only on the old pin.
+  - As a check, the same worktree with its own profile file still printed `ae20f2bc…` at both
+    thrusts.
+- **Checked before the commit:** cargo fmt, and cargo clippy -D warnings on vfs-sim's targets.
+  No test of the profile ran.
+
+**What runs next** (section 5, item 4): gate 4's restated tests, the pin, gate W item 1, F1 to
+F3, the slice gates and gate E, once each, each output committed before it's read. The plan put
+them after B lands. Gate 4, the pin and gate W item 1 don't depend on B's code. So whether they
+run now or with the rest is for the lead. Other tests that evaluate the profile with the flaps
+down may move: `comparison.rs`, `checks.rs`, `gate_b.rs`, `gate3.rs` and `gate_w.rs` name the
+flaps. So the full verify on this commit reruns them, and waits with the rest.

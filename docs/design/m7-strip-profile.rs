@@ -1,7 +1,8 @@
 // The Trainer 180's strip aerodynamics profile (m7-strip-profile.md, option A, as
 // m7-strip-step1.md settles it). Geometry from the profile note's tables; section data from NACA
-// Report 824 (public domain), as the gated passes read it. The large-deflection factors are
-// option (d)'s, 1 at every deflection (m7-strip-step1.md, "The held reads").
+// Report 824 (public domain), as the gated passes read it. The flaps' large-deflection factors and
+// cl_max increment are NACA Report 661's (public domain), as m7-strip-flaps.md reads it; the other
+// controls' factors are option (d)'s, 1 at every deflection (m7-strip-step1.md, "The held reads").
 use std::collections::BTreeMap;
 use vfs_core::{
     fdlibm::{acos, sin, tan},
@@ -178,8 +179,8 @@ fn fin(tables: &Tables) -> LiftingSurfaceDefinition {
     }
 }
 
-/// The control tables: the large-deflection factors, option (d)'s, and the flaps' cl_max
-/// increment, Figure 53's (m7-strip-step1.md, ruling 1).
+/// The control tables: the flaps' large-deflection factors and cl_max increment, Report 661's
+/// (m7-strip-flaps.md), and the other controls' factors, option (d)'s.
 struct Tables {
     flaps: Vec<[f64; 2]>,
     flaps_cl_max: Vec<[f64; 2]>,
@@ -234,7 +235,14 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
         for c in &s.controls {
             let key = format!("strips.control.{}.{:?}", s.id, c.control).to_lowercase();
             let (source, method) = control_provenance(c.control);
-            entry(key, source, method, ProvenanceStatus::Estimated);
+            // The flaps' tables are read from Report 661's Table I: Published (m7-strip-flaps.md,
+            // section 5). The other controls' are option (d)'s: Estimated.
+            let status = if c.control == StripControl::Flaps {
+                ProvenanceStatus::Published
+            } else {
+                ProvenanceStatus::Estimated
+            };
+            entry(key, source, method, status);
         }
     }
     entry(
@@ -315,10 +323,11 @@ const NACA_0009_METHOD: &str = "Digitized twice, at 300 and 400 dpi, under m7-st
      0.50 at ±90° and 0.75 at ±180°; sampled every 1° to 30°, every 2° to 90° and every 5° to \
      180°. At ±180° cl and cm are 0 and cd is cd_min.";
 
-/// Each control's provenance. The large-deflection factor is option (d)'s (m7-strip-step1.md,
-/// "If Antigravity declines, option (d)", applied by the lead on 13 December): 1 at every
-/// deflection, Estimated. The method says why page 202's factors are unread, and that (d)
-/// overstates 30° of flap by about a third (answer 5).
+/// Each control's provenance. The flaps' factor table and cl_max increment are Report 661's
+/// (m7-strip-flaps.md), Published. The other controls' large-deflection factor is option (d)'s
+/// (m7-strip-step1.md, "If Antigravity declines, option (d)", applied by the lead on 13
+/// December): 1 at every deflection, Estimated; their method says why page 202's factors are
+/// unread.
 fn control_provenance(control: StripControl) -> (&'static str, &'static str) {
     match control {
         StripControl::Trim => (
@@ -336,20 +345,30 @@ const GLAUERT_SOURCE: &str = "Glauert's thin-airfoil flap theory, unreduced (m7-
 const GLAUERT_METHOD: &str = "Option (d): the section's angle moves by τ times the deflection, \
      τ from the control's chord fraction, and the large-deflection factor is 1 at every \
      deflection over the control's range. α_L0(0) is unread under ruling 2(c), because no symbol \
-     was read in both passes. So page 202's r(δ), N₊ and N₋ are unread, along with every \
-     control's factor table. Option (d) overstates 30° of flap by about a third (answer 5).";
+     was read in both passes. So page 202's r(δ), N₊ and N₋ are unread, along with the ailerons', \
+     elevator's and rudder's factor tables. Report 661's negative rows aren't carried over: the \
+     23012 is cambered and the tails' sections aren't (m7-strip-flaps.md, section 2, the lead).";
 
-const FLAPS_SOURCE: &str = "Glauert's thin-airfoil flap theory, unreduced (m7-strip-step1.md, \
-     answer 5 and option (d)); NACA Report 824 (Abbott, von Doenhoff and Stivers, 1945), Figure \
-     53: NACA 65₃-618 with a 0.20c plain flap, R = 6 × 10⁶";
+const FLAPS_SOURCE: &str = "NACA Report 661 (Abbott and Greenberg, \"Tests in the Variable-Density \
+     Wind Tunnel of the N.A.C.A. 23012 Airfoil with Plain and Split Flaps\", 1939; NTRS \
+     19930091736), Table I: the NACA 23012 with a 0.20c plain flap, upright, in the \
+     variable-density tunnel at an effective Reynolds number of about 8 × 10⁶; its α_l0 are from \
+     linear fits to the lift curves (footnote 8). Glauert's thin-airfoil flap theory for τ \
+     (m7-strip-step1.md, answer 5)";
 
-const FLAPS_METHOD: &str = "Option (d): the section's angle moves by τ times the deflection, τ \
-     from the flaps' chord fraction, and the large-deflection factor is 1 at every deflection, 0° \
-     to 30°. α_L0(0) is unread under ruling 2(c), because no symbol was read in both passes. So \
-     page 202's r(δ), N₊ and N₋ are unread, along with every control's factor table. Option (d) \
-     overstates 30° of flap by about a third (answer 5). The cl_max increment is Figure 53's \
-     cl_max at each labeled deflection less its cl_max at 0°, pass A's reads, each read in both \
-     passes (ruling 1), scaled by τ(0.26) / τ(0.20).";
+const FLAPS_METHOD: &str = "The section's angle moves by τ(0.26) times the deflection, times the \
+     large-deflection factor. Table I's c_l_max and α_l0 at 0°, 5°, 10°, 15°, 20° and 30° were read in two \
+     passes, from the same 1-bit scan rendered at 300 and 400 dpi, which agreed on all 12 values (D1), and a \
+     second reader agreed on the 5° row's 1.83 and −3.6 (m7-strip-flaps-reads.json). The factor is the \
+     frozen method's (m7-strip-step1.md, \"The large-deflection factor, normalized\"): s(δ) = α_l0(0) − \
+     α_l0(δ), r(δ) = s(δ) / (0.550 δ), N₊ the least-squares slope through the origin over +5° and +10°, and \
+     the table (0, 1), then min(1, r(δ) / N₊) at each deflection read: 1 at 5°, 10° and 15° (15° capped from \
+     79/72), 31/32 at 20° and 37/48 at 30°. The cl_max increment is c_l_max(δ) − c_l_max(0), scaled by \
+     τ(0.26) / τ(0.20). The code matched a hand computation made from the reads before any code (D2). That \
+     the 23012's shift and increment carry over to the 2412 is an assumption. The report says its c_l_max \
+     values \"may be somewhat conservative\" (p. 373); they're taken as printed. Disclosed: Table I's page \
+     was looked at whole before the source was proposed, and its 30° row glanced at (m7-strip-flaps.md, \
+     section 6).";
 
 fn surface_inner_span() -> f64 {
     let root = wing_leading_edge(0.0, WING_ROOT_CHORD_M, -1.0);
@@ -358,12 +377,14 @@ fn surface_inner_span() -> f64 {
 }
 
 /// The control tables (m7-strip-step1.md, "The large-deflection factor, normalized", and "The
-/// elevator's and rudder's tables").
+/// elevator's and rudder's tables"). The flaps' are Report 661's (m7-strip-flaps.md); the other
+/// controls' are option (d)'s.
 fn tables() -> Tables {
+    let (flaps, flaps_cl_max) = report_661_flaps();
     let factors = factor_tables();
     Tables {
-        flaps: factors.flaps,
-        flaps_cl_max: flaps_cl_max(),
+        flaps,
+        flaps_cl_max,
         aileron: factors.aileron,
         elevator: factors.elevator,
         rudder: factors.rudder,
@@ -371,20 +392,20 @@ fn tables() -> Tables {
 }
 
 struct FactorTables {
-    flaps: Vec<[f64; 2]>,
     aileron: Vec<[f64; 2]>,
     elevator: Vec<[f64; 2]>,
     rudder: Vec<[f64; 2]>,
 }
 
-/// The large-deflection factors: option (d)'s, 1 at every deflection. Page 202's are unread,
-/// since α_L0(0) is unread under ruling 2(c) (m7-strip-step1.md, "The held reads"). An empty
-/// table is refused, so a factor of 1 everywhere is written as its points: (0, 1) and each end
-/// of the control's range, as `wing`, `half_tail` and `fin` give it.
+/// The ailerons', elevator's and rudder's large-deflection factors: option (d)'s, 1 at every
+/// deflection. Page 202's are unread, since α_L0(0) is unread under ruling 2(c)
+/// (m7-strip-step1.md, "The held reads"), and Report 661's negative rows aren't carried over
+/// (m7-strip-flaps.md, section 2, the lead). An empty table is refused, so a factor of 1
+/// everywhere is written as its points: (0, 1) and each end of the control's range, as `wing`,
+/// `half_tail` and `fin` give it.
 fn factor_tables() -> FactorTables {
     let ones = |range_deg: &[f64]| range_deg.iter().map(|&d| [d * DEG, 1.0]).collect();
     FactorTables {
-        flaps: ones(&[0.0, 30.0]),
         aileron: ones(&[-20.0, 0.0, 20.0]),
         elevator: ones(&[-25.0, 0.0, 25.0]),
         rudder: ones(&[-25.0, 0.0, 25.0]),
@@ -393,18 +414,6 @@ fn factor_tables() -> FactorTables {
 
 /// The flaps' chord fraction, as `wing` gives it.
 const FLAP_CHORD_FRACTION: f64 = 0.26;
-
-/// Figure 53's cl_max for the NACA 65₃-618 with a 0.20c plain flap, R = 6 × 10⁶: pass A's reads,
-/// each read as (a) in both passes (ruling 1), at the labels' nominal deflections (answer 6), in
-/// degrees, over the flaps' range.
-const FIGURE_53_CL_MAX: [(f64, f64); 6] = [
-    (0.0, 1.529339),
-    (5.0, 1.604881),
-    (10.0, 1.710128),
-    (15.0, 1.744933),
-    (20.0, 1.819738),
-    (30.0, 1.934582),
-];
 
 /// NACA Report 661 (Abbott and Greenberg, 1939), Table I: the NACA 23012 with a 0.20c plain flap,
 /// upright, at the flaps' deflections, as (δ°, c_l_max, α_l0°). Both passes read these digits and
@@ -450,14 +459,6 @@ pub(crate) fn report_661_flaps() -> (Vec<[f64; 2]>, Vec<[f64; 2]>) {
     let scale = glauert_tau(FLAP_CHORD_FRACTION) / glauert_tau(0.20);
     let increment = rows.iter().map(|row| [row.0 * DEG, (row.1 - cl_max_zero) * scale]).collect();
     (factor, increment)
-}
-
-/// The flaps' cl_max increment: Figure 53's cl_max(δ) − cl_max(0), scaled by τ(the flaps' cf) /
-/// τ(0.20), both from `glauert_tau` (answer 7).
-fn flaps_cl_max() -> Vec<[f64; 2]> {
-    let scale = glauert_tau(FLAP_CHORD_FRACTION) / glauert_tau(0.20);
-    let zero = FIGURE_53_CL_MAX[0].1;
-    FIGURE_53_CL_MAX.iter().map(|&(delta, cl_max)| [delta * DEG, (cl_max - zero) * scale]).collect()
 }
 
 /// A polar from its rows: α in degrees, cl, cd and cm about the quarter chord.

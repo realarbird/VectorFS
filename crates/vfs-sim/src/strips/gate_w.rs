@@ -32,7 +32,11 @@ fn report(failures: &[String]) {
 /// D at ω 0.2, every case's force, moment, warning, strip records and wake values as bits,
 /// little-endian, into SHA-256. Computed on step 2's code at d8786cc, and the same on the commit
 /// that adds these gates, whose `Instant` mode is step 2's code with the thrust unread.
-const STEP_2_SHA256: &str = "ae20f2bc5b6ff9073f34e8ced7afd4f0074abf0802dc12ae23a4de662dc0c775";
+///
+/// Moved by the flaps' profile commit, whose cases include flaps 30° (m7-strip-flaps.md, section
+/// 5). It was ae20f2bc…, which 07d11e08's tree still gives with the old profile; the new digest
+/// is item 1's on 07d11e08 with the new profile file copied in, the same at both thrusts.
+const STEP_2_SHA256: &str = "0e62fcb6e1271d5d2d583f71375a2eb37f9d620d0ba945ac4635ca6eb8dbd9ae";
 
 // Item 1. Zero thrust is step 2.
 #[test]
