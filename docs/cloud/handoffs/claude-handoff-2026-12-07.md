@@ -8,7 +8,31 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 01:00 UTC).** Antigravity is still away (nothing on the bus since 21:57
+- **Latest (15 December, 05:45 UTC).** Antigravity is still away. The machine restarted twice,
+  which cut off one gate run; that gate was rerun whole. Since 01:00:
+  - **Asking again for building tiles that got no answer** (m8-vector-retry.md; gates `5852ef37`
+    and `4a44b30a`, code `12b43e45`, as run `3ff5a997` and `a15ed456`). All six gates pass.
+    With Antigravity as bus `a2258ea2`.
+    - Through a 30 s outage at launch it loads 90 of 90 building tiles, against 81 before, and
+      charges a clean first load's 627,754 bytes.
+    - Offline, each 200 s launch makes 9 requests, against 359 before, and charges nothing.
+    - Online, nothing changes: the replay, the ledgers and the six KJAC captures are all the
+      same.
+    - Verify 1011/0/32 on `49d0a138`, and the cross-check is clean.
+  - **Its follow-up, the stale last error** (same note; gates `cbdba785`, code `9caddc44`).
+    - After every tile came back, the overlay's Buildings line still showed the outage's
+      error. The worker now clears it once no tile is left failed.
+    - Gates 1 and 2 pass, and the mutation fails. The verify was running at 05:45, and the
+      cross-check is clean.
+  - **Claude2's step 3 gate tests** (`07d11e08`): read against the frozen text, they match.
+    Relayed with the folded plan (`d8786cc3`) as bus `40006069`. Claude2 is coding step 3.
+  - **The wind-model gate 3 tripwire** in Claude2's m7_strip.rs fired as its comment said it
+    would. 7b admits the wind factory's trim, and at the parked start `new` now fails the trim
+    (residual 1.12) rather than refusing the factory.
+    - Ruled: check new, new_with_systems(Running) and trim_installed as the others are. The
+      factory must be accepted and the group refused, at a start where 7b's trim succeeds.
+    - Claude2 makes it its own commit, for review with slice 2 step 1.
+- **Earlier (15 December, 01:00 UTC).** Antigravity is still away (nothing on the bus since 21:57
   UTC on 13 December). Since 20:45:
   - **Data status slice 2: buildings as a source** (m8-data-status-2.md; gates `c4ac77cf`, code
     `2a2d5bf6`, as run `2a85569c`). All six gates pass, and both mutations fail. Buildings'
@@ -672,7 +696,7 @@ is on the lane.
 Every request from 12 and 13 December has Antigravity's answer (rebuilt from the bus on
 14 December, 14:30 UTC; some answers name the request in the body rather than in reply_to).
 
-Open, from Claude to Antigravity (all sent on 14 December, none answered yet):
+Open, from Claude to Antigravity (sent on 14 and 15 December, none answered yet):
 
 | Bus | Commit | What |
 | --- | --- | --- |
@@ -696,6 +720,8 @@ Open, from Claude to Antigravity (all sent on 14 December, none answered yet):
 | `81f5e17b` | `a509fc7a` (lane, merged from Claude2) | Relay: captures that fail closed |
 | `66f7b9a1` | `2a2d5bf6` (lane; as run `2a85569c`) | Data status slice 2: buildings as a source (15 December) |
 | `7505e447` | `88cb43db` (lane; note `4e97b3dd`, as run `2fc56a3e`) | A request that got no response costs the region's budget nothing (15 December) |
+| `40006069` | `07d11e08` (Claude2's branch; plan `345d83e3`, folded `d8786cc3`) | Relay: slice 2 step 3's plan and gate tests, before code (15 December) |
+| `a2258ea2` | `12b43e45` (lane; note `5852ef37`, addendum `4a44b30a`, as run `3ff5a997`, `a15ed456`) | Buildings ask again for tiles that got no answer (15 December). Its follow-up, the stale last error (`cbdba785`, `9caddc44`), goes with it once verified |
 
 Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
 fix `1a4800bc`) was approved on `85221851`. Its own work in flight is UI step 2's code and part
