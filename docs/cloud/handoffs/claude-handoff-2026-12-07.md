@@ -8,7 +8,28 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 13:30 UTC).**
+- **Latest (15 December, 14:35 UTC).**
+  - **M8 part 3 step 2, the settings wiring, is coded and passes gates 9 and 10.** It's local
+    commit `632a5f4c` on branch `claude-local/settings-step2` in `/home/user/vfs-verify`, on UI
+    step 2's trial merge `631b244f`. It's pushed with UI step 2, and lands after it. Its as-run
+    is m8-settings.md, "Step 2 as run" (`54609e29`).
+    - Four mutations, each caught.
+    - Six windowed runs under Xvfb, each exit 0.
+    - Verify 1117/0/50 in 1208 s; the cross-check is clean.
+    - Its review request waits until UI step 2 is on the lane, since Antigravity can't fetch a
+      local commit.
+  - **Found while coding it: UI step 2's "Runway ready" start can't start.** vfs-sim trims a
+    running start only in the air ("trim failed with residual 11.67" at KBOS 22R, 11.17 at
+    KJAC 19). The preflight sheet saves the choice before any launch.
+    - Step 2 guards it: a resumed start that fails falls back to final, with a warning.
+    - Sent to Antigravity as bus `4108cf8a`, with three ways to fix it.
+  - **Claude2's step 3 landing `11e28400` is read and relayed.** It's test-only, and gate P
+    holds. It merges cleanly onto the lane head as the local trial `6746d534` in vfs-verify.
+    Claude2's flaps profile and step 3a land after it, as one request in two parts. Claude2 is
+    now on the flaps' CL_max finding (flaps 30 adds 0.048, where the section data suggest
+    0.51), then step 4's plan.
+  - The disk was at 828 MB free. The two `debug/incremental` folders went, so it's 9.3 GB now.
+- **Earlier (15 December, 13:30 UTC).**
   - **The pavement retry `124d12d9` is approved** (bus `5affa295`, 07:25; the 08:05 entry below
     missed it). So **main's candidate is now `58bbb559`**: every code commit through it is
     approved, and the rest is docs. The next code commit, the smoke `c6b6bcc0`, is in review.
