@@ -8,7 +8,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 14:35 UTC).**
+- **Latest (15 December, 14:10 UTC).**
   - **M8 part 3 step 2, the settings wiring, is coded and passes gates 9 and 10.** It's local
     commit `632a5f4c` on branch `claude-local/settings-step2` in `/home/user/vfs-verify`, on UI
     step 2's trial merge `631b244f`. It's pushed with UI step 2, and lands after it. Its as-run
