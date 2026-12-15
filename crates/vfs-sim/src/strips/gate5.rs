@@ -443,7 +443,10 @@ fn gate_5_item_7_checked_memory_refuses_and_accepts() {
             StripAerodynamicsState { fin_sidewash_mps: vec![0.0; n], ..zeros.clone() },
         ));
     }
-    for (what, x) in [("a NaN", f64::NAN), ("an infinity", f64::INFINITY)] {
+    // −∞ too (Antigravity's review of 07d11e08, bus 66dfba85, non-blocking).
+    for (what, x) in
+        [("a NaN", f64::NAN), ("an infinity", f64::INFINITY), ("a negative infinity", f64::NEG_INFINITY)]
+    {
         let mut m = zeros.clone();
         m.tail_downwash_mps[5] = x;
         refusals.push((format!("{what} in the tail"), m));
