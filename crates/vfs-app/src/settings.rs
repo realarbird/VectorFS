@@ -1,5 +1,5 @@
-//! Pure, versioned UI settings contract (`UiSettings`), single graphics-preset table, and safe
-//! startup scenery-cache clearing (`docs/design/m8-ui-step2.md` §3.2, §3.6).
+//! Pure, versioned UI settings contract (`UiSettings`) and safe startup scenery-cache clearing
+//! (`docs/design/m8-ui-step2.md` §3.2, §3.6). Presets live in `presets.rs`.
 //!
 //! `crates/vfs-ui` never imports `serde` or reads disk: `vfs-app` holds `UiSettings` and passes
 //! plain values into `vfs-ui`. M8 Part 3 wires atomic file I/O and quarantine handling under
@@ -49,25 +49,6 @@ impl From<PresetChoice> for GraphicsPreset {
             PresetChoice::Quality => Self::Quality,
             PresetChoice::Custom => Self::Custom,
         }
-    }
-}
-
-/// Graphics parameters for one named preset (single table so M8 Part 4 drops in M4-bench numbers
-/// without touching `vfs-ui`).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PresetParams {
-    pub render_scale: f32,
-    pub sharpen: bool,
-    pub reflections: bool,
-}
-
-/// Returns the preset table parameters for named presets (`None` for [`GraphicsPreset::Custom`]).
-pub const fn preset_params(preset: GraphicsPreset) -> Option<PresetParams> {
-    match preset.params() {
-        Some((render_scale, sharpen, reflections)) => {
-            Some(PresetParams { render_scale, sharpen, reflections })
-        }
-        None => None,
     }
 }
 
@@ -177,12 +158,16 @@ pub struct UiSettings {
 
 impl Default for UiSettings {
     fn default() -> Self {
-        let balanced = preset_params(GraphicsPreset::Balanced).expect("Balanced preset params");
+        let balanced = crate::presets::values(crate::presets::Preset::Balanced);
+        let render_scale = match balanced.render {
+            crate::presets::RenderSize::Scale(s) => s,
+            crate::presets::RenderSize::Height(_) => 1.0,
+        };
         Self {
             schema_version: UI_SETTINGS_SCHEMA_VERSION,
             first_run_completed: false,
             preset: PresetChoice::Balanced,
-            render_scale: balanced.render_scale,
+            render_scale,
             sharpen: balanced.sharpen,
             reflections: balanced.reflections,
             audio_muted: false,

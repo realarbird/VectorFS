@@ -134,7 +134,6 @@ impl Look {
     }
 
     /// The camera at the eye point, turned with the aircraft.
-    #[allow(dead_code)]
     pub fn inputs(self, snapshot: &SimulationSnapshot, dt: f32) -> FrameInputs {
         self.inputs_at(snapshot, snapshot.sensors.utc, dt)
     }

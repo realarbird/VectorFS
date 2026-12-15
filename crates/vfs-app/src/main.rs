@@ -2092,6 +2092,7 @@ impl Shell {
             ui_handle.set_first_run_info(cache_label.clone(), None, ui_attribution.clone());
             ui_handle.set_graphics_state(vfs_ui::GraphicsState {
                 preset: self.settings.preset.into(),
+                preset_values: ui::preset_table_values(height),
                 render_scale: renderer.render_scale(),
                 sharpen: renderer.upscale_sharpening(),
                 reflections: renderer.reflections(),
@@ -2527,19 +2528,33 @@ impl Shell {
             UiEventAction::Graphics(act) => match act {
                 GraphicsAction::SelectPreset(preset) => {
                     self.settings.preset = preset.into();
-                    if let Some(p) = settings::preset_params(preset) {
-                        self.settings.render_scale = p.render_scale;
-                        self.settings.sharpen = p.sharpen;
-                        self.settings.reflections = p.reflections;
-                        self.request(dev::Request::RenderScale(p.render_scale));
-                        self.request(dev::Request::Sharpen(p.sharpen));
-                        self.request(dev::Request::Reflections(p.reflections));
+                    if let Some(table) = ui::graphics_preset_to_table(preset) {
+                        let g = presets::values(table);
+                        let (scale, follow) = render_target(g.render);
+                        self.render_height = follow;
+                        let resolved_scale = match (scale, follow) {
+                            (Some(s), _) => s,
+                            (None, Some(h)) => {
+                                let out_h = self.presenter.as_ref().map_or(1080, |p| p.size().1);
+                                scale_for_height(h, out_h).clamp(0.5, 1.0)
+                            }
+                            (None, None) => self.settings.render_scale,
+                        };
+                        self.settings.render_scale = resolved_scale;
+                        self.settings.sharpen = g.sharpen;
+                        self.settings.reflections = g.reflections;
+                        self.request(dev::Request::RenderScale(resolved_scale));
+                        self.request(dev::Request::Sharpen(g.sharpen));
+                        self.request(dev::Request::Reflections(g.reflections));
                     }
                 }
                 GraphicsAction::SetRenderScale(scale) => {
+                    self.render_height = None;
                     self.settings.render_scale = scale;
-                    self.settings.preset = vfs_ui::GraphicsPreset::classify(
+                    let out_h = self.presenter.as_ref().map_or(1080, |p| p.size().1);
+                    self.settings.preset = vfs_ui::GraphicsPreset::classify_with(
                         self.settings.preset.into(),
+                        ui::preset_table_values(out_h),
                         self.settings.render_scale,
                         self.settings.sharpen,
                         self.settings.reflections,
@@ -2549,8 +2564,10 @@ impl Shell {
                 }
                 GraphicsAction::SetSharpen(on) => {
                     self.settings.sharpen = on;
-                    self.settings.preset = vfs_ui::GraphicsPreset::classify(
+                    let out_h = self.presenter.as_ref().map_or(1080, |p| p.size().1);
+                    self.settings.preset = vfs_ui::GraphicsPreset::classify_with(
                         self.settings.preset.into(),
+                        ui::preset_table_values(out_h),
                         self.settings.render_scale,
                         self.settings.sharpen,
                         self.settings.reflections,
@@ -2560,8 +2577,10 @@ impl Shell {
                 }
                 GraphicsAction::SetReflections(on) => {
                     self.settings.reflections = on;
-                    self.settings.preset = vfs_ui::GraphicsPreset::classify(
+                    let out_h = self.presenter.as_ref().map_or(1080, |p| p.size().1);
+                    self.settings.preset = vfs_ui::GraphicsPreset::classify_with(
                         self.settings.preset.into(),
+                        ui::preset_table_values(out_h),
                         self.settings.render_scale,
                         self.settings.sharpen,
                         self.settings.reflections,

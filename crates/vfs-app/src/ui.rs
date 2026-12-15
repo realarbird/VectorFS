@@ -632,6 +632,28 @@ pub(crate) const fn initial_ui_screen(first_run_completed: bool, cli_first_run: 
     if !first_run_completed || cli_first_run { UiScreen::FirstRun } else { UiScreen::InFlight }
 }
 
+pub(crate) const fn graphics_preset_to_table(
+    preset: vfs_ui::GraphicsPreset,
+) -> Option<crate::presets::Preset> {
+    match preset {
+        vfs_ui::GraphicsPreset::Performance => Some(crate::presets::Preset::Performance),
+        vfs_ui::GraphicsPreset::Balanced => Some(crate::presets::Preset::Balanced),
+        vfs_ui::GraphicsPreset::Quality => Some(crate::presets::Preset::Quality),
+        vfs_ui::GraphicsPreset::Custom => None,
+    }
+}
+
+pub(crate) fn preset_table_values(output_height: u32) -> [(f32, bool, bool); 3] {
+    crate::presets::Preset::ALL.map(|p| {
+        let g = crate::presets::values(p);
+        let scale = match g.render {
+            crate::presets::RenderSize::Scale(s) => s,
+            crate::presets::RenderSize::Height(h) => (h / output_height.max(1) as f32).clamp(0.5, 1.0),
+        };
+        (scale, g.sharpen, g.reflections)
+    })
+}
+
 /// Builds the single-source attribution list shown in both `FirstRunSheet` and `GraphicsAudioSheet`
 /// from `main.rs::window_credits(...)` plus `vfs_world::stream::ATTRIBUTION` and vendored UI fonts.
 pub(crate) fn ui_attribution_lines(mut session_credits: Vec<String>) -> Vec<String> {
@@ -1726,6 +1748,7 @@ mod tests {
             );
             handle.set_graphics_state(vfs_ui::GraphicsState {
                 preset: vfs_ui::GraphicsPreset::Balanced,
+                preset_values: preset_table_values(height),
                 render_scale: 1.0,
                 sharpen: true,
                 reflections: true,
@@ -1770,5 +1793,56 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    #[test]
+    fn gate_8_2_2_graphics_sheet_presets_match_presets_table() {
+        let table_values = preset_table_values(900);
+        let mut sheet = vfs_ui::GraphicsAudioSheet::new();
+        sheet.set_state(vfs_ui::GraphicsState { preset_values: table_values, ..Default::default() });
+        let layout = sheet.ensure_layout(1280, 720).clone();
+
+        for (i, preset) in vfs_ui::GraphicsPreset::SELECTABLE.into_iter().enumerate() {
+            let rect = layout.preset_rects[i];
+            let _ =
+                sheet.handle_event(&move_cursor((rect.x0 + rect.x1) * 0.5, (rect.y0 + rect.y1) * 0.5), 1.0);
+            let act = sheet.handle_event(&click_left(), 1.0);
+            assert_eq!(act, Some(vfs_ui::GraphicsAction::SelectPreset(preset)));
+
+            let mapped = graphics_preset_to_table(preset).expect("named preset");
+            let expected = crate::presets::values(mapped);
+            let crate::presets::RenderSize::Scale(expected_scale) = expected.render else {
+                panic!("expected RenderSize::Scale for {preset:?}");
+            };
+            assert!(
+                (sheet.state().render_scale - expected_scale).abs() < 1e-6,
+                "{preset:?}: sheet scale {} != presets::values scale {expected_scale}",
+                sheet.state().render_scale
+            );
+            assert_eq!(sheet.state().sharpen, expected.sharpen, "{preset:?}: sharpen");
+            assert_eq!(sheet.state().reflections, expected.reflections, "{preset:?}: reflections");
+            assert_eq!(
+                vfs_ui::GraphicsPreset::classify_with(
+                    preset,
+                    table_values,
+                    expected_scale,
+                    expected.sharpen,
+                    expected.reflections,
+                ),
+                preset,
+                "{preset:?} must classify back to itself cleanly"
+            );
+            assert!(
+                vfs_ui::RENDER_SCALES.iter().any(|&step| (step - expected_scale).abs() < 1e-6),
+                "{preset:?} scale {expected_scale} must sit on RENDER_SCALES"
+            );
+        }
+
+        assert_eq!(graphics_preset_to_table(vfs_ui::GraphicsPreset::Custom), None);
+        let defaults = crate::settings::UiSettings::default();
+        let balanced = crate::presets::values(crate::presets::Preset::Balanced);
+        assert_eq!(crate::presets::RenderSize::Scale(defaults.render_scale), balanced.render);
+        assert_eq!(defaults.sharpen, balanced.sharpen);
+        assert_eq!(defaults.reflections, balanced.reflections);
     }
 }

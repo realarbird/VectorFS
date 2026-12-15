@@ -20,9 +20,9 @@ use crate::fonts::{TextSpec, UiFonts};
 use crate::tokens;
 
 /// Discrete internal render scale factors offered in manual graphics overrides.
-pub const RENDER_SCALES: [f32; 5] = [0.50, 0.67, 0.75, 0.85, 1.00];
+pub const RENDER_SCALES: [f32; 5] = [0.50, 2.0 / 3.0, 0.75, 0.85, 1.00];
 
-/// Named graphics quality preset (single table updated in M8 Part 4 from M4 benchmarks).
+/// Named graphics quality preset (plain values are supplied by `vfs-app::presets`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum GraphicsPreset {
     Performance,
@@ -44,44 +44,48 @@ impl GraphicsPreset {
         }
     }
 
-    pub const fn subtitle(self) -> &'static str {
+    pub const fn index(self) -> Option<usize> {
         match self {
-            Self::Performance => "75% · reflections off",
-            Self::Balanced => "100% · sharpen & refl",
-            Self::Quality => "100% · full detail",
-            Self::Custom => "Manual overrides active",
-        }
-    }
-
-    /// Returns `(render_scale, sharpen, reflections)` for named presets, or `None` for `Custom`.
-    pub const fn params(self) -> Option<(f32, bool, bool)> {
-        match self {
-            Self::Performance => Some((0.75, true, false)),
-            Self::Balanced => Some((1.0, true, true)),
-            Self::Quality => Some((1.0, true, true)),
+            Self::Performance => Some(0),
+            Self::Balanced => Some(1),
+            Self::Quality => Some(2),
             Self::Custom => None,
         }
     }
 
     /// Infers whether manual values still match `current` or have diverged into `Custom`.
-    pub fn classify(current: Self, render_scale: f32, sharpen: bool, reflections: bool) -> Self {
-        if let Some((s, sh, rf)) = current.params()
-            && (s - render_scale).abs() < 1e-3
-            && sh == sharpen
-            && rf == reflections
-        {
-            return current;
+    pub fn classify_with(
+        current: Self,
+        preset_values: [(f32, bool, bool); 3],
+        render_scale: f32,
+        sharpen: bool,
+        reflections: bool,
+    ) -> Self {
+        if let Some(i) = current.index() {
+            let (s, sh, rf) = preset_values[i];
+            if (s - render_scale).abs() < 1e-3 && sh == sharpen && rf == reflections {
+                return current;
+            }
         }
         for preset in Self::SELECTABLE {
-            if let Some((s, sh, rf)) = preset.params()
-                && (s - render_scale).abs() < 1e-3
-                && sh == sharpen
-                && rf == reflections
-            {
-                return preset;
+            if let Some(i) = preset.index() {
+                let (s, sh, rf) = preset_values[i];
+                if (s - render_scale).abs() < 1e-3 && sh == sharpen && rf == reflections {
+                    return preset;
+                }
             }
         }
         Self::Custom
+    }
+}
+
+fn preset_subtitle((scale, sharpen, reflections): (f32, bool, bool)) -> String {
+    let pct = (scale * 100.0).round() as u32;
+    match (sharpen, reflections) {
+        (true, true) => format!("{pct}% · sharpen & refl"),
+        (true, false) => format!("{pct}% · reflections off"),
+        (false, true) => format!("{pct}% · sharpen off"),
+        (false, false) => format!("{pct}% · sharpen & refl off"),
     }
 }
 
@@ -89,6 +93,9 @@ impl GraphicsPreset {
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphicsState {
     pub preset: GraphicsPreset,
+    /// `(render_scale, sharpen, reflections)` supplied from `vfs-app` in
+    /// `[Performance, Balanced, Quality]` order.
+    pub preset_values: [(f32, bool, bool); 3],
     pub render_scale: f32,
     pub sharpen: bool,
     pub reflections: bool,
@@ -104,6 +111,7 @@ impl Default for GraphicsState {
     fn default() -> Self {
         Self {
             preset: GraphicsPreset::Balanced,
+            preset_values: [(1.0, true, true); 3],
             render_scale: 1.0,
             sharpen: true,
             reflections: true,
@@ -316,7 +324,8 @@ impl GraphicsAudioSheet {
     }
 
     fn select_preset(&mut self, preset: GraphicsPreset) -> GraphicsAction {
-        if let Some((scale, sharpen, reflections)) = preset.params() {
+        if let Some(i) = preset.index() {
+            let (scale, sharpen, reflections) = self.state.preset_values[i];
             self.state.preset = preset;
             self.state.render_scale = scale;
             self.state.sharpen = sharpen;
@@ -327,8 +336,9 @@ impl GraphicsAudioSheet {
 
     fn set_render_scale(&mut self, scale: f32) -> GraphicsAction {
         self.state.render_scale = scale;
-        self.state.preset = GraphicsPreset::classify(
+        self.state.preset = GraphicsPreset::classify_with(
             self.state.preset,
+            self.state.preset_values,
             self.state.render_scale,
             self.state.sharpen,
             self.state.reflections,
@@ -338,8 +348,9 @@ impl GraphicsAudioSheet {
 
     fn toggle_sharpen(&mut self) -> GraphicsAction {
         self.state.sharpen = !self.state.sharpen;
-        self.state.preset = GraphicsPreset::classify(
+        self.state.preset = GraphicsPreset::classify_with(
             self.state.preset,
+            self.state.preset_values,
             self.state.render_scale,
             self.state.sharpen,
             self.state.reflections,
@@ -349,8 +360,9 @@ impl GraphicsAudioSheet {
 
     fn toggle_reflections(&mut self) -> GraphicsAction {
         self.state.reflections = !self.state.reflections;
-        self.state.preset = GraphicsPreset::classify(
+        self.state.preset = GraphicsPreset::classify_with(
             self.state.preset,
+            self.state.preset_values,
             self.state.render_scale,
             self.state.sharpen,
             self.state.reflections,
@@ -569,7 +581,7 @@ impl GraphicsAudioSheet {
             );
             fonts.draw_text(
                 scene,
-                preset.subtitle(),
+                &preset_subtitle(self.state.preset_values[i]),
                 rect.x0 + 10.0,
                 rect.y0 + 32.0,
                 TextSpec::ui(tokens::TYPE_11, 500, if active { tokens::CHALK_1 } else { tokens::INK_2 }),
@@ -848,12 +860,16 @@ mod tests {
         let mut sheet = GraphicsAudioSheet::new();
         assert_eq!(sheet.state().preset, GraphicsPreset::Balanced);
 
-        // Picking Performance updates table values.
+        let mut initial = sheet.state().clone();
+        initial.preset_values = [(0.6, true, false), (1.0, true, true), (1.0, true, true)];
+        sheet.set_state(initial);
+
+        // Picking Performance updates values from plain preset_values slice.
         assert_eq!(
             sheet.select_preset(GraphicsPreset::Performance),
             GraphicsAction::SelectPreset(GraphicsPreset::Performance)
         );
-        assert_eq!(sheet.state().render_scale, 0.75);
+        assert_eq!(sheet.state().render_scale, 0.6);
         assert!(!sheet.state().reflections);
 
         // Tweaking reflections switches preset badge to Custom.

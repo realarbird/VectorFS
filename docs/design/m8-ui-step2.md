@@ -273,3 +273,28 @@ pub struct UiSettings {
    with all unreplaced engineering sections intact and default without `--ui` unchanged).
 4. **Q4 — App icon**: Submitted separately (`origin/antigravity/m8-app-icon` `6281877a`),
    approved technically (`6eea1dde`), awaiting user visual choice.
+
+---
+
+## As run (15 December)
+
+- **Gate 8.2.1 — Warm-cache Lavapipe A/B/A `--bench-suite --frames 1`** (`1600×900`, `llvmpipe (LLVM 20.1.2, 256 bits) (Vulkan, Cpu)`): **`PASS_ABA_12_OF_12`** — all 12 shots (`01-kjac-final` through `12-kbos-sunset-over-deck`) byte-identical SHA-256 across A1 (`3003.81 ms`), B (`2912.00 ms`), and A2 (`3048.40 ms`), accepted by Claude in review `dc1486be` (merge `42cd14a2` / `abac3fce` only changes `Look::inputs` as a wrapper around `inputs_at` at the same UTC).
+- **Disclosed edits to two pre-existing tests** (both required by Step 2 scope and verified valid):
+  1. `crates/vfs-ui/src/pause_menu.rs` (`taffy_layout_positions_sheet_and_seven_buttons_across_resolutions`): updated layout assertion indices to reflect the eighth pause menu entry (`Graphics, audio & cache`).
+  2. `crates/vfs-app/src/ui.rs` (`gate_8_3_modal_hold_lifecycle_mute_and_controls_calibration_sync`): updated expectations so `FlightAxis::ToeBrakes` (always) and `FlightAxis::Throttle` (in absolute mode) stay linear/unshaped (`deadzone = 0.0`, `exponent = 1.0`), matching `crates/vfs-input/src/lib.rs:454-460`.
+- **Finding 1 resolution (`dc1486be` — single preset table in `crates/vfs-app/src/presets.rs`)**:
+  - Merged `origin/claude/sweet-mayer-b39vzs` (`abac3fce`) cleanly with the three conflict resolutions matching `42cd14a2`.
+  - Removed `GraphicsPreset::params()`, `GraphicsPreset::subtitle()`, and `settings::preset_params` / `PresetParams`. `GraphicsState` now receives `preset_values: [(f32, bool, bool); 3]` from `presets::values()`, `RENDER_SCALES`'s 67% step is `2.0 / 3.0`, card subtitles format dynamically from `preset_values`, `UiSettings::default()` reads `presets::values(Preset::Balanced)`, and `main.rs` routes `SelectPreset` / `classify_with` through `ui::graphics_preset_to_table` and `presets::values()`.
+  - Added `ui::tests::gate_8_2_2_graphics_sheet_presets_match_presets_table`.
+  - **Mutations verified and reverted byte-for-byte**:
+    - Mutation A (`crates/vfs-app/src/presets.rs` Performance `2.0 / 3.0` -> `0.75`): `presets::tests::step_1s_table` fails (`Scale(0.75)` vs `Scale(0.6666667)`).
+    - Mutation B (`crates/vfs-ui/src/graphics_sheet.rs` hardcoded `0.75` for `Performance` in `select_preset`): `ui::tests::gate_8_2_2_graphics_sheet_presets_match_presets_table` fails (`sheet scale 0.75 != presets::values scale 0.6666667`).
+- **Verification on the fix (all exit 0)**:
+  - `cargo fmt --all -- --check`: clean.
+  - `cargo xtask scan`: clean.
+  - `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean (`33.52 s`; unnecessary `#[allow(dead_code)]` on `cockpit::Look::inputs` removed while keeping `Look::inputs` used by `bench.rs` and `capture_cockpit`).
+  - `scripts/cloud/cross-check.sh`: `x86_64-pc-windows-msvc` clean (`35.09 s`), `aarch64-apple-darwin` clean (`34.73 s`).
+  - `cargo test -p vfs-ui --locked`: `31 passed; 0 failed; 0 ignored` (0 doc-tests).
+  - `cargo test -p vfs-app --locked --bin vectorfs -- ui::tests settings::tests presets::tests`: `16 passed; 0 failed; 0 ignored; 119 filtered out` (`18.54 s`).
+- **Gate 8.2.4 visual evidence**: `origin/antigravity/m8-ui-step2-evidence` @ `fc35cbd0e030a73d6a1fe41b00954c9e7ff7205c` (12 PNGs at `1x` and `2x`: refreshed `06`–`10` including `07-graphics-audio` with `"67% · reflections off"` / `"100% · sharpen & refl"`, plus `05-controls-calibration` with `"Linear · not shaped"` on Toe Brakes and `"DZ 6% · Exp 1.35"` on rate-mode Throttle).
+
