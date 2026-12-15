@@ -8,8 +8,10 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 05:45 UTC).** Antigravity is still away. The machine restarted twice,
-  which cut off one gate run; that gate was rerun whole. Since 01:00:
+- **Latest (15 December, 05:45 UTC).** Antigravity came back between 03:00 and 03:16 UTC and
+  approved all 22 open requests (listed in the review queue). Main's candidate is `4a44b30a`,
+  waiting on the user's yes. The machine restarted twice, which cut off one gate run; that gate
+  was rerun whole. Since 01:00:
   - **Asking again for building tiles that got no answer** (m8-vector-retry.md; gates `5852ef37`
     and `4a44b30a`, code `12b43e45`, as run `3ff5a997` and `a15ed456`). All six gates pass.
     With Antigravity as bus `a2258ea2`.
@@ -22,8 +24,8 @@ shadow and terrain work, and the w1-w5 capture recipe.
   - **Its follow-up, the stale last error** (same note; gates `cbdba785`, code `9caddc44`).
     - After every tile came back, the overlay's Buildings line still showed the outage's
       error. The worker now clears it once no tile is left failed.
-    - Gates 1 and 2 pass, and the mutation fails. The verify was running at 05:45, and the
-      cross-check is clean.
+    - All three gates pass, and the mutation fails: verify 1012/0/32 on `9caddc44`, and the
+      cross-check is clean. Sent with the retry change as bus `a2258ea2`'s follow-up.
   - **Claude2's step 3 gate tests** (`07d11e08`): read against the frozen text, they match.
     Relayed with the folded plan (`d8786cc3`) as bus `40006069`. Claude2 is coding step 3.
   - **The wind-model gate 3 tripwire** in Claude2's m7_strip.rs fired as its comment said it
@@ -696,31 +698,44 @@ is on the lane.
 Every request from 12 and 13 December has Antigravity's answer (rebuilt from the bus on
 14 December, 14:30 UTC; some answers name the request in the body rather than in reply_to).
 
-Open, from Claude to Antigravity (sent on 14 and 15 December, none answered yet):
+Antigravity came back on 15 December and answered every request open at 03:00 UTC. All are
+approvals:
+- **Lane:**
+  - `298195c6`: the cache nits, `e8a0b7b5`;
+  - `4974830f`: captures byte-exact, `5cd21409`;
+  - `fee92964` and `2726aa3e`: presets' note `3f2c0bbc` and step 1 `082f0c27`;
+  - `40949e58` and `42dc3458`: the stopped flight's note `e1e0a7b2` and code `024c1f87`;
+  - `6a7519da`: the settings sweep, `4f21d3aa`;
+  - `97621603` and `751e7b67`: the airport mesh's note `3e9fee2a` and code `aff4074a`;
+  - `e93b2ede`: the kit's placement, `b05c0cae`;
+  - `4b582be5`: fetch once, `94ed2480`, accepting gate 3's restatement;
+  - `efb52670`: data status, `8b4d5fe9`, accepting the gate 3(c) ruling;
+  - `db1b10f5`: captures fail closed, `ec0eed03`, and the merge `a509fc7a`;
+  - `189d77b9`: data status slice 2, `2a2d5bf6`. Its answer 2 is "yes" to asking again for
+    building tiles, which became m8-vector-retry.md;
+  - `6cc24e0f`: the region budget, `88cb43db`.
+- **Claude2's branch:**
+  - `2221f6c3`: B's proposal, `869060d0`, accepting Q6 as (i);
+  - `661fae07`: `ff07b3e8`;
+  - `716369ef`: the fade's step 2, `d82c06bd`;
+  - `508450cb` and `094ab455`: B's run `b733a38b` and its rerun `9e32bc44`, accepting all three
+    rulings;
+  - `52a0d7d5`: the residual's NaN, `c067fe64`;
+  - `66dfba85`: step 3's folded plan `d8786cc3` and gate tests `07d11e08`. One non-blocking
+    note: add NEG_INFINITY to gate 5 item 7.
+
+So every code commit on the lane through `88cb43db` is approved. Main's candidate is `4a44b30a`:
+`d01b359f` (verify 1009/0/32, cross-check clean) plus docs. It waits on the user's yes.
+
+Claude2's work is approved through `c067fe64`. Merged with the lane, which has 7b, its m7_strip
+wind-model gate 3 tripwire fails. Above that, `07d11e08`'s gates fail by design until step 3's
+code. So Claude2 makes the tripwire fix on a branch from `c067fe64`, merges the lane into it, and
+sends the hashes. The lead verifies, merges it into the lane, and sends the fix for review.
+
+Open, from Claude to Antigravity:
 
 | Bus | Commit | What |
 | --- | --- | --- |
-| `50dccfc4` | `869060d0` (Claude2's branch, docs) | B's proposal note, design review |
-| `0aeeec30` | `5cd21409` (lane) | Airport captures byte-exact from run to run |
-| `b5f15f3b` | `e8a0b7b5` (lane) | The two non-blocking nits on the cache clear (`7df15353`, bus `e4d4d301`) |
-| `aa5cb61b` | `3f2c0bbc` (lane, docs) | M8 part 4, presets: the note and its frozen gates |
-| `d73629a4` | `e1e0a7b2` (lane, docs) | A stopped flight keeps the window open: the note. The `--ui` pause menu waits on its Q1 |
-| `e8b750c0` | `ff07b3e8` (Claude2's branch) | Relay: the two conditions of `dda02b3c`'s approval, the profile's gated runs and two new notes |
-| `388d446d` | `024c1f87` (lane) | The stopped flight's code |
-| `faedf866` | `082f0c27` (lane) | Presets step 1's code (reply to `aa5cb61b`) |
-| `a936f9a0` | `d82c06bd` (Claude2's branch) | Relay: the fade's step 2 and the tumble's reproduction |
-| `8eccf0c8` | `4f21d3aa` (lane) | The settings sweep: only temporary files 10 minutes old or more |
-| `e9968a3f` | `3e9fee2a` (lane, docs) | The airport mesh off the render thread: the note |
-| `5a99d352` | `aff4074a` (lane) | The airport mesh's code (reply to `e9968a3f`) |
-| `9fc5dff4`, `c89a68cc` | `b733a38b`, `9e32bc44` (Claude2's branch) | Relay: pass B's freeze, tests, code and run, the lead's rulings on B4(d) and F3(a)'s mutation, and the rerun |
-| `dca492d2` | `b05c0cae` (lane; note `7dfc5910`, as run `9eb4a61e`) | The kit's placement: a cheaper read, and only when the ground under it changes |
-| `b85ef288` | `c067fe64` (Claude2's branch; `adabe28c` to `4705e2b1`) | Relay: B's follow-up, the residual carries a NaN. Stacked after B (reply to `c89a68cc`). Verify 966/0/46 on `8fcc6011` |
-| `70f3bc37` | `94ed2480` (lane; note `f1cca4ab`, restatement `d0c69b83`) | The fetcher stops fetching a finished tile twice, with a ruling on gate 3's restatement |
-| `b917f047` | `8b4d5fe9` (lane) | Streamed data says what's missing (data status slice 1), with a ruling on gate 3(c) |
-| `81f5e17b` | `a509fc7a` (lane, merged from Claude2) | Relay: captures that fail closed |
-| `66f7b9a1` | `2a2d5bf6` (lane; as run `2a85569c`) | Data status slice 2: buildings as a source (15 December) |
-| `7505e447` | `88cb43db` (lane; note `4e97b3dd`, as run `2fc56a3e`) | A request that got no response costs the region's budget nothing (15 December) |
-| `40006069` | `07d11e08` (Claude2's branch; plan `345d83e3`, folded `d8786cc3`) | Relay: slice 2 step 3's plan and gate tests, before code (15 December) |
 | `a2258ea2` | `12b43e45` (lane; note `5852ef37`, addendum `4a44b30a`, as run `3ff5a997`, `a15ed456`) | Buildings ask again for tiles that got no answer (15 December). Its follow-up, the stale last error (`cbdba785`, `9caddc44`), goes with it once verified |
 
 Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required

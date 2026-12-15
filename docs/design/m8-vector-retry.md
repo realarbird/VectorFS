@@ -242,3 +242,27 @@ was always current; now it can be stale. A follow-up: show it only while a tile 
 3. **The full `cargo xtask verify`** and the cross-check.
 
 **Mutation:** no clearing, which fails gate 1(a).
+
+### The follow-up as run (15 December)
+
+The code is `9caddc44`.
+- **Gate 1** passes: `the_last_error_clears_when_no_tile_is_left_failed`, (a) and (b). There are
+  48 vector tests, all passing. fmt and clippy `-D warnings` are clean on vfs-world.
+  - The test's first run failed on an extra check at the end of (b), not on a gate assertion.
+    It read `failing` before a `want`, but the stream counts `failing` only in `want`, so it read
+    2. The check now runs after a `want` and reads 1. Gate 1's assertions on `last_error` passed
+    in that first run.
+- **The mutation** (no clearing) fails gate 1(a): "cleared once no tile is failed". The source
+  was restored and compared byte for byte.
+- **Gate 2**, the outage run with this build:
+  - exit 0 in 324 s, and 3,725 ticks replayed bit for bit;
+  - "Buildings: 90 of 90 tiles loaded, 67 drawn (57 far off) in 9.4 MiB, 291 streetlamps, 205653
+    trees.", with no error text after the counts (the change's own run ended "… vector HTTP:
+    io: Connection refused (os error 111)");
+  - "streamed data back: buildings" logged, and the ledger charged 627,754 with nothing
+    unsettled.
+- **Gate 3:** the full `cargo xtask verify` on `9caddc44` exited 0 in 759 s: 1,012 passed, 0
+  failed, 32 ignored, one more than `49d0a138`'s 1,011, the new test. The cross-check is clean on
+  Windows and macOS, rechecking vfs-world and every crate that depends on it.
+
+So the follow-up's three gates pass, and its mutation fails.
