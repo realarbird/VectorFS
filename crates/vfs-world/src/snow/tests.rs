@@ -161,3 +161,41 @@ fn the_cache_holds_only_maps() {
     assert_eq!(source.day(date, false).unwrap(), Some(map.gz));
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+/// m8-cache-bounds.md gate 2: each map kept counts against the cache's budget, and the sweep
+/// holds the folder to it, the oldest written first and a partial file never.
+#[test]
+fn the_cache_is_held_to_its_budget() {
+    let root = std::env::temp_dir().join(format!("vfs-snow-budget-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let source = SnowSource::with_limit(Some(root.clone()), 100);
+    let year = root.join(CACHE_DIR).join("2026");
+    let written_at = |path: &std::path::Path, seconds: u64| {
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_times(
+                std::fs::FileTimes::new()
+                    .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds)),
+            )
+            .unwrap();
+    };
+    source.keep(&year.join("a.tif.gz"), &[1; 40]);
+    source.keep(&year.join("b.tif.gz"), &[2; 40]);
+    written_at(&year.join("a.tif.gz"), 1);
+    written_at(&year.join("b.tif.gz"), 2);
+    // A write in flight: counted, never removed.
+    std::fs::write(year.join("c.partial"), [3; 10]).unwrap();
+    // 130 bytes, over the 100.
+    source.keep(&year.join("d.tif.gz"), &[4; 40]);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while year.join("a.tif.gz").exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(!year.join("a.tif.gz").exists(), "the oldest map is removed");
+    for kept in ["b.tif.gz", "c.partial", "d.tif.gz"] {
+        assert!(year.join(kept).exists(), "{kept} is kept");
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
