@@ -324,3 +324,45 @@ fn a_tile_that_got_no_answer_is_asked_for_again_later() {
         assert_eq!(s.status().failing, 0);
     }
 }
+
+// m8-vector-retry.md, "Follow-up: the stale last error", gate 1.
+#[test]
+fn the_last_error_clears_when_no_tile_is_left_failed() {
+    let a = key();
+    let b = TileKey { x: a.x + 1, ..a };
+    let region = || VectorRegion::around(a).unwrap();
+    let fail = |send: &SyncSender<Completed>, k: TileKey, error: VectorError| {
+        send.send(Completed { epoch: 0, arrival: VectorArrival { key: k, result: Err(error), origin: None } })
+            .unwrap()
+    };
+    let t = 1_000_000;
+
+    // (a) Set by an Unreached failure, cleared when that tile arrives and nothing else is failed.
+    let (mut s, send) = stream(region());
+    assert_eq!(s.want_at([(a, 1.0)], t), 1);
+    fail(&send, a, VectorError::Unreached("offline".into()));
+    s.poll_at(t);
+    assert_eq!(s.status().last_error.as_deref(), Some("vector HTTP: offline"));
+    assert_eq!(s.want_at([(a, 1.0)], t + 4_000), 1);
+    complete(&send, 0, a, 100);
+    s.poll_at(t + 5_000);
+    assert!(s.tile(a).is_some());
+    assert_eq!(s.status().last_error, None, "cleared once no tile is failed");
+
+    // (b) Kept while another tile is failed for good.
+    let (mut s, send) = stream(region());
+    assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t), 2);
+    fail(&send, a, VectorError::Unreached("offline".into()));
+    fail(&send, b, VectorError::Http("connection reset".into()));
+    s.poll_at(t);
+    let kept = s.status().last_error;
+    assert!(kept.is_some());
+    assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t + 4_000), 1);
+    complete(&send, 0, a, 100);
+    s.poll_at(t + 5_000);
+    assert!(s.tile(a).is_some());
+    assert_eq!(s.status().last_error, kept, "kept while b is failed");
+    // `failing` is counted by `want`: a is resident, b still failed.
+    assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t + 5_000), 0);
+    assert_eq!(s.status().failing, 1);
+}

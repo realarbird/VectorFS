@@ -96,6 +96,7 @@ pub struct VectorStatus {
     pub resident_bytes: usize,
     pub queued: usize,
     pub in_flight: bool,
+    /// The last failure's text, while any tile is still failed; a setup failure's, for good.
     pub last_error: Option<String>,
     /// The tiles the last `want` asked for that have failed since they last arrived, whether or
     /// not they're due to be asked for again (docs/design/m8-data-status-2.md,
@@ -253,6 +254,11 @@ impl VectorStream {
             q.wanted.retain(|(k, _)| *k != done.arrival.key);
             if done.arrival.result.is_ok() {
                 q.failed.remove(&done.arrival.key);
+                // The last failure's text stands while any tile is still failed
+                // (m8-vector-retry.md, "Follow-up: the stale last error").
+                if q.failed.is_empty() {
+                    q.last_error = None;
+                }
             }
             if let Ok(tile) = &done.arrival.result {
                 if tile.decoded_bytes <= MAX_RESIDENT_BYTES
