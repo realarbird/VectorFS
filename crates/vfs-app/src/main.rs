@@ -297,7 +297,8 @@ struct Start {
     m7_wind: bool,
     /// No sound device is opened.
     mute: bool,
-    /// Enables the product UI overlay (`vfs-ui`, opt-in per `docs/design/m8-ui-app-wiring.md`).
+    /// Draws the product UI (`vfs-ui`): on by default in a bundle or portable folder, and with
+    /// `--ui` anywhere ([`ui_decision`], `docs/design/m8-ui-default.md`).
     ui: bool,
     /// Enables `DevOverlay` (`egui`, Backquote) alongside `--ui` (`docs/design/m8-ui-step2.md` §3.7).
     dev: bool,
@@ -324,7 +325,7 @@ impl Default for Start {
 }
 
 impl Start {
-    fn from_args(args: &[String]) -> Self {
+    fn from_args(args: &[String], install: &locations::Install) -> Self {
         let value =
             |name: &str| args.iter().position(|arg| arg == name).and_then(|i| args.get(i + 1)).cloned();
         let cold = args.iter().any(|arg| arg == "--cold-and-dark");
@@ -337,8 +338,7 @@ impl Start {
             m7_ground: args.iter().any(|arg| arg == "--m7-ground"),
             m7_wind: args.iter().any(|arg| arg == "--m7-wind"),
             mute: args.iter().any(|arg| arg == "--mute"),
-            // The windowed smoke reaches the product UI's screen, so it implies `--ui`.
-            ui: args.iter().any(|arg| arg == "--ui" || arg == "--smoke-window"),
+            ui: ui_decision(install, args).0,
             dev: args.iter().any(|arg| arg == "--dev"),
             first_run: args.iter().any(|arg| arg == "--first-run"),
         }
@@ -404,18 +404,44 @@ impl Start {
     }
 }
 
-/// Whether a launch keeps its settings: the product UI's windowed launches, and never a headless
-/// run, which returns before the window opens (m8-settings.md, gate 9).
-fn keeps_settings(args: &[String]) -> bool {
-    const HEADLESS: [&str; 6] = [
-        "--smoke",
-        "--capture-sky",
-        "--capture-terrain",
-        "--capture-airport",
-        "--bench-suite",
-        "--capture-flight",
-    ];
-    Start::from_args(args).ui && !args.iter().any(|arg| HEADLESS.contains(&arg.as_str()))
+/// The runs that return before the window opens. They never draw the UI or keep settings.
+const HEADLESS: [&str; 6] = [
+    "--smoke",
+    "--capture-sky",
+    "--capture-terrain",
+    "--capture-airport",
+    "--bench-suite",
+    "--capture-flight",
+];
+
+/// Whether this launch draws the product UI, and why, for the launch's log line
+/// (`docs/design/m8-ui-default.md`, the user's choice A):
+/// - a headless run never does;
+/// - `--ui`, or `--smoke-window`, which reaches the UI's screen, turns it on anywhere, and wins
+///   over `--no-ui`;
+/// - `--no-ui` turns the packaged default off;
+/// - otherwise it's on in a bundle or portable folder, and off in a checkout.
+fn ui_decision(install: &locations::Install, args: &[String]) -> (bool, &'static str) {
+    let given = |flag: &str| args.iter().any(|arg| arg == flag);
+    if HEADLESS.iter().any(|flag| given(flag)) {
+        (false, "a headless run")
+    } else if given("--ui") {
+        (true, "--ui")
+    } else if given("--smoke-window") {
+        (true, "--smoke-window")
+    } else if given("--no-ui") {
+        (false, "--no-ui")
+    } else if matches!(install, locations::Install::Checkout) {
+        (false, "a checkout")
+    } else {
+        (true, "the packaged default")
+    }
+}
+
+/// Whether a launch keeps its settings: exactly when it draws the product UI, so never a headless
+/// run, which returns before the window opens (m8-settings.md, gate 9; m8-ui-default.md).
+fn keeps_settings(install: &locations::Install, args: &[String]) -> bool {
+    ui_decision(install, args).0
 }
 
 /// The render scale that draws the scene about `height` pixels high in an output `output` pixels
@@ -483,7 +509,8 @@ fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     crash::install();
     let args: Vec<String> = std::env::args().collect();
-    let start = Start::from_args(&args);
+    let install = locations::install();
+    let start = Start::from_args(&args, install);
     let render_scale = number(&args, "--render-scale", "a number from 0.5 to 1")?;
     let render_height = number(&args, "--render-height", "a height in pixels")?;
     ensure!(
@@ -609,9 +636,11 @@ fn main() -> Result<()> {
     } else {
         None
     };
-    // The settings, under `--ui` only (m8-settings.md). Reading never fails the launch.
+    let (ui_on, why) = ui_decision(install, &args);
+    log::info!("ui: {} ({why})", if ui_on { "on" } else { "off" });
+    // The settings, with the product UI only (m8-settings.md). Reading never fails the launch.
     let mut start = start;
-    let (store, opened) = if keeps_settings(&args) {
+    let (store, opened) = if keeps_settings(install, &args) {
         let (store, opened) = settings_store::Store::<settings::UiSettings>::open(
             locations::get().config.as_deref(),
             std::time::SystemTime::now(),
@@ -3430,11 +3459,84 @@ mod tests {
         line.split(' ').map(str::to_owned).collect()
     }
 
+    /// The tests run from a checkout.
+    const CHECKOUT: locations::Install = locations::Install::Checkout;
+
+    /// The three install kinds, as part 1's tests spell them.
+    fn installs() -> [(&'static str, locations::Install); 3] {
+        [
+            (
+                "bundle",
+                locations::Install::Bundle {
+                    app: "/Applications/VectorFS.app".into(),
+                    resources: "/Applications/VectorFS.app/Contents/Resources".into(),
+                },
+            ),
+            ("portable", locations::Install::Portable { root: "/opt/VectorFS".into() }),
+            ("checkout", CHECKOUT),
+        ]
+    }
+
+    /// m8-ui-default.md's table: each command line, and whether the UI is on in a bundle, a
+    /// portable folder and a checkout.
+    fn ui_table() -> Vec<(String, [bool; 3])> {
+        let mut table: Vec<(String, [bool; 3])> = vec![
+            ("vectorfs".into(), [true, true, false]),
+            ("vectorfs --ui".into(), [true, true, true]),
+            ("vectorfs --no-ui".into(), [false, false, false]),
+            ("vectorfs --ui --no-ui".into(), [true, true, true]),
+            ("vectorfs --no-ui --ui".into(), [true, true, true]),
+            ("vectorfs --smoke-window".into(), [true, true, true]),
+            ("vectorfs --dev".into(), [true, true, false]),
+            ("vectorfs --dev --no-ui".into(), [false, false, false]),
+            ("vectorfs --airport KBOS --mute".into(), [true, true, false]),
+        ];
+        for flag in HEADLESS {
+            table.push((format!("vectorfs {flag} out"), [false; 3]));
+            table.push((format!("vectorfs --ui {flag} out"), [false; 3]));
+        }
+        table
+    }
+
+    /// m8-ui-default.md, gate 1: the UI is on by default in a bundle or portable folder and off
+    /// in a checkout; `--ui` wins over `--no-ui`; a headless run never draws it. The log line
+    /// says why.
+    #[test]
+    fn ui_default_gate_1_the_decision() {
+        for (line, expected) in ui_table() {
+            for ((kind, install), on) in installs().iter().zip(expected) {
+                assert_eq!(ui_decision(install, &args(&line)).0, on, "{kind}: {line}");
+                assert_eq!(Start::from_args(&args(&line), install).ui, on, "{kind}: {line}");
+            }
+        }
+        let [bundle, portable, checkout] = installs().map(|(_, install)| install);
+        let why = |install: &locations::Install, line: &str| ui_decision(install, &args(line)).1;
+        assert_eq!(why(&bundle, "vectorfs"), "the packaged default");
+        assert_eq!(why(&portable, "vectorfs"), "the packaged default");
+        assert_eq!(why(&checkout, "vectorfs"), "a checkout");
+        assert_eq!(why(&bundle, "vectorfs --no-ui"), "--no-ui");
+        assert_eq!(why(&checkout, "vectorfs --ui --no-ui"), "--ui");
+        assert_eq!(why(&checkout, "vectorfs --smoke-window"), "--smoke-window");
+        assert_eq!(why(&bundle, "vectorfs --smoke"), "a headless run");
+    }
+
+    /// m8-ui-default.md, gate 2 (settings gate 9 restated): a launch keeps its settings exactly
+    /// when the UI is on and the run isn't headless, over the same table.
+    #[test]
+    fn ui_default_gate_2_settings_follow_the_ui() {
+        for (line, expected) in ui_table() {
+            let headless = HEADLESS.iter().any(|flag| args(&line).iter().any(|arg| arg == flag));
+            for ((kind, install), on) in installs().iter().zip(expected) {
+                assert_eq!(keeps_settings(install, &args(&line)), on && !headless, "{kind}: {line}");
+            }
+        }
+    }
+
     /// m8-settings.md, gate 9: settings are kept for the product UI's windowed launches, and
-    /// never without `--ui` or for a headless run.
+    /// never without `--ui` or for a headless run. In a checkout, as gate 9 was written.
     #[test]
     fn gate_9_settings_are_kept_under_ui_only() {
-        let keeps = |line: &str| keeps_settings(&args(line));
+        let keeps = |line: &str| keeps_settings(&CHECKOUT, &args(line));
         assert!(keeps("vectorfs --ui"));
         assert!(keeps("vectorfs --smoke-window"));
         assert!(keeps("vectorfs --ui --airport KBOS --mute"));
@@ -3488,11 +3590,11 @@ mod tests {
 
         assert_eq!(ui::initial_ui_screen(saved.first_run_completed, false), vfs_ui::UiScreen::InFlight);
         assert_eq!(presets::startup(Some(saved.saved_graphics()), presets::Flags::default()), performance);
-        assert!(Start::from_args(&args("vectorfs --ui")).muted(saved));
+        assert!(Start::from_args(&args("vectorfs --ui"), &CHECKOUT).muted(saved));
 
         let start_after = |line: &str, saved: &UiSettings| {
             let line = args(line);
-            let mut start = Start::from_args(&line);
+            let mut start = Start::from_args(&line, &CHECKOUT);
             start.resume(&line, saved);
             (start.airport, start.runway, start.cold, start.on_runway)
         };
@@ -3501,7 +3603,7 @@ mod tests {
         for line in
             ["vectorfs --ui --airport KJAC", "vectorfs --ui --runway 01", "vectorfs --ui --cold-and-dark"]
         {
-            let today = Start::from_args(&args(line));
+            let today = Start::from_args(&args(line), &CHECKOUT);
             assert_eq!(
                 start_after(line, saved),
                 (today.airport, today.runway, today.cold, today.on_runway),
@@ -3517,7 +3619,7 @@ mod tests {
         // A resumed start that fails is flown on final; a flag's start, or a final, isn't.
         let falls_back = |line: &str, saved: &UiSettings| {
             let line = args(line);
-            let mut start = Start::from_args(&line);
+            let mut start = Start::from_args(&line, &CHECKOUT);
             start.resume(&line, saved);
             start.falls_back_to_final()
         };

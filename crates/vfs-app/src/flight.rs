@@ -1089,7 +1089,10 @@ mod tests {
     #[test]
     fn the_title_ends_m7_ground_with_the_switch_and_is_unchanged_without_it() {
         let args = |words: &[&str]| {
-            crate::Start::from_args(&words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>())
+            crate::Start::from_args(
+                &words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>(),
+                &crate::locations::Install::Checkout,
+            )
         };
         assert_eq!(args(&["vectorfs"]).model(), Model::Systems);
         assert_eq!(args(&["vectorfs", "--cold-and-dark", "--m7-ground"]).model(), Model::M7Ground);
@@ -1383,7 +1386,10 @@ mod tests {
     #[test]
     fn m7_wind_switch_title_readout_and_dev_panel_visibility() {
         let args = |words: &[&str]| {
-            crate::Start::from_args(&words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>())
+            crate::Start::from_args(
+                &words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>(),
+                &crate::locations::Install::Checkout,
+            )
         };
         assert_eq!(args(&["vectorfs"]).model(), Model::Systems);
         assert_eq!(args(&["vectorfs", "--m7-ground"]).model(), Model::M7Ground);
