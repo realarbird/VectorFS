@@ -58,6 +58,15 @@ The generators, if the user chooses option 1 below:
   independent rebuild, which `crates/vfs-core/src/fdlibm/README.md` points to. Neither is
   TypeScript, and neither needs `src/`.
 - **`docs/baseline/web-final`** (14 files, 2.1 MB): the record of the web baseline.
+- **The handbook rows.** The M7 notes cite `tests/acceptance/support/reference-c172s.ts` as the
+  home of the handbook's rows: flight-model-m7.md, m7-calibration.md and m7-strip-profile.md.
+  Its `POH`, `HELD_OUT` and `TOLERANCE` are ported one to one into
+  `crates/vfs-sim/tests/acceptance.rs` (`reference_c172s::poh`, `held_out`, `tolerance`), which
+  the Rust tests read. So the rows survive a removal. Before it, those three notes would be
+  updated to cite the Rust module. The module already names each figure and page. The
+  handbook's edition, in the TypeScript's `source` field ("Cessna 172S Information Manual, Rev.
+  5, 19 July 2004"), would move into it.
+  Slice 4's calibration reads these rows, so its note is the one that matters most.
 - **History:** the design notes, handoffs, coordination logs and the overhaul plan mention npm
   and `src/`. They're records and stay as written.
 
