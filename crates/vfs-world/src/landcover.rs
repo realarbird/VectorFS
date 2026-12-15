@@ -9,6 +9,7 @@
 //! across (some 14 m a pixel at Jackson Hole), each pixel the class at its centre.
 
 use crate::error::WorldError;
+use crate::stream::cache::{CacheBudget, limit_in_mib};
 use crate::stream::{Fetcher, agent};
 use crate::tiles::{TileKey, inverse_mercator_v};
 use std::collections::HashMap;
@@ -310,18 +311,32 @@ pub fn build_tile(key: TileKey, source: &dyn Blocks) -> Result<LandCoverTile, Wo
     Ok(LandCoverTile { key, classes })
 }
 
+/// The land cover cache's size by default, 512 MiB: about six whole squares (m8-cache-bounds.md).
+const DEFAULT_CACHE_BYTES: u64 = 512 << 20;
+
 /// WorldCover over HTTPS by byte range, each square's header and blocks kept under
 /// `cache_root/worldcover/v200/<square>/` as they came (a square with no map as an empty
-/// `absent` file), so a region is fetched once.
+/// `absent` file), so a region is fetched once. The folder is held to a size, oldest written
+/// first, as Terrarium's is: `VFS_WORLDCOVER_CACHE_MB`, or 512 MiB.
 pub struct WorldCover {
     agent: ureq::Agent,
     cache: Option<PathBuf>,
+    budget: Option<Arc<CacheBudget>>,
     cogs: Mutex<HashMap<Square, Option<Arc<Cog>>>>,
 }
 
 impl WorldCover {
     pub fn new(cache_root: Option<PathBuf>) -> Self {
-        Self { agent: agent(), cache: cache_root.map(|r| r.join(CACHE_DIR)), cogs: Mutex::default() }
+        let limit =
+            limit_in_mib(std::env::var("VFS_WORLDCOVER_CACHE_MB").ok().as_deref(), DEFAULT_CACHE_BYTES);
+        Self::with_limit(cache_root, limit)
+    }
+
+    /// With the cache held to `limit` bytes.
+    fn with_limit(cache_root: Option<PathBuf>, limit: u64) -> Self {
+        let cache = cache_root.map(|r| r.join(CACHE_DIR));
+        let budget = cache.as_ref().map(|c| CacheBudget::for_root(c.clone(), limit, "WorldCover"));
+        Self { agent: agent(), cache, budget, cogs: Mutex::default() }
     }
 
     fn range(&self, square: Square, start: u64, length: u64) -> Result<Option<Vec<u8>>, WorldError> {
@@ -371,8 +386,14 @@ impl WorldCover {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-            if std::fs::write(&partial, bytes).is_ok() && std::fs::rename(&partial, &path).is_err() {
-                let _ = std::fs::remove_file(&partial);
+            if std::fs::write(&partial, bytes).is_ok() {
+                if std::fs::rename(&partial, &path).is_ok() {
+                    if let Some(budget) = &self.budget {
+                        budget.written(bytes.len() as u64);
+                    }
+                } else {
+                    let _ = std::fs::remove_file(&partial);
+                }
             }
         }
     }

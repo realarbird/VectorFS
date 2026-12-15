@@ -1,7 +1,7 @@
 //! Background tile fetching. A few worker threads take the most wanted tile, read it from the disk
 //! cache or fetch it over HTTPS, decode it off the caller's thread and hand the result back.
 //! Callers replace the wanted list every frame, so stale requests never reach the network.
-mod cache;
+pub(crate) mod cache;
 
 use crate::airports::Airport;
 use crate::error::WorldError;
@@ -97,7 +97,7 @@ impl<T: Send + 'static> Fetcher<T> {
             .cache
             .as_ref()
             .filter(|_| source.name == "terrarium")
-            .map(|root| CacheBudget::for_root(root.clone(), cache::limit_from_env()));
+            .map(|root| CacheBudget::for_root(root.clone(), cache::limit_from_env(), "Terrarium"));
         Self::with_loader(workers, move |key| {
             fetch(&agent, &source, key, cache_budget.as_deref()).and_then(|bytes| decode(key, &bytes))
         })
