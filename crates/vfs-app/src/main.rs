@@ -286,6 +286,11 @@ struct Start {
     runway: Option<String>,
     /// Parked on the runway with the engine stopped and every switch off, rather than on final.
     cold: bool,
+    /// The window's first flight starts on the runway rather than on final: cold and dark, or
+    /// ready to go with the engine running (a saved last flight, m8-settings.md).
+    on_runway: bool,
+    /// The start is a saved last flight's rather than the flags'.
+    resumed: bool,
     /// The window's flights fly M7's ground-only installation rather than the systems trainer.
     m7_ground: bool,
     /// The window's flights fly M7's ground+wind installation (with or without `--m7-ground`).
@@ -306,6 +311,8 @@ impl Default for Start {
             airport: START_AIRPORT.to_owned(),
             runway: None,
             cold: false,
+            on_runway: false,
+            resumed: false,
             m7_ground: false,
             m7_wind: false,
             mute: false,
@@ -320,10 +327,13 @@ impl Start {
     fn from_args(args: &[String]) -> Self {
         let value =
             |name: &str| args.iter().position(|arg| arg == name).and_then(|i| args.get(i + 1)).cloned();
+        let cold = args.iter().any(|arg| arg == "--cold-and-dark");
         Self {
             airport: value("--airport").unwrap_or_else(|| START_AIRPORT.to_owned()),
             runway: value("--runway"),
-            cold: args.iter().any(|arg| arg == "--cold-and-dark"),
+            cold,
+            on_runway: cold,
+            resumed: false,
             m7_ground: args.iter().any(|arg| arg == "--m7-ground"),
             m7_wind: args.iter().any(|arg| arg == "--m7-wind"),
             mute: args.iter().any(|arg| arg == "--mute"),
@@ -345,12 +355,61 @@ impl Start {
         }
     }
 
+    /// Under `--ui`, the window's first flight is the saved last flight when no flag names the
+    /// start (m8-settings.md, "Step 2's reading of the last flight"). A flag keeps the start
+    /// the flags give, as without `--ui`.
+    fn resume(&mut self, args: &[String], saved: &settings::UiSettings) {
+        if ["--airport", "--runway", "--cold-and-dark"].iter().any(|flag| args.iter().any(|arg| arg == flag))
+        {
+            return;
+        }
+        let Ok(airport) = world::airport(&saved.last_airport) else {
+            log::info!(
+                "settings: the last flight's airport {} isn't in the table; starting at {START_AIRPORT}",
+                saved.last_airport
+            );
+            return;
+        };
+        if airport.runways.iter().any(|runway| runway.id == saved.last_runway) {
+            self.runway = Some(saved.last_runway.clone());
+        } else {
+            log::info!(
+                "settings: {} has no runway {}; starting on its default",
+                airport.icao,
+                saved.last_runway
+            );
+            self.runway = None;
+        }
+        self.airport = airport.icao;
+        (self.cold, self.on_runway) = ui::launch_start_mode(saved.last_start_state.into());
+        self.resumed = true;
+    }
+
+    /// Whether the window starts muted: `--mute` for this run, or the saved mute.
+    fn muted(&self, saved: &settings::UiSettings) -> bool {
+        self.mute || saved.audio_muted
+    }
+
     /// The world around the start airport, and the runway to fly to.
     fn world(&self) -> Result<(world::World, String)> {
         let world = world::World::new(world::airport(&self.airport)?)?;
         let runway = self.runway.clone().unwrap_or_else(|| world.default_runway());
         Ok((world, runway))
     }
+}
+
+/// Whether a launch keeps its settings: the product UI's windowed launches, and never a headless
+/// run, which returns before the window opens (m8-settings.md, gate 9).
+fn keeps_settings(args: &[String]) -> bool {
+    const HEADLESS: [&str; 6] = [
+        "--smoke",
+        "--capture-sky",
+        "--capture-terrain",
+        "--capture-airport",
+        "--bench-suite",
+        "--capture-flight",
+    ];
+    Start::from_args(args).ui && !args.iter().any(|arg| HEADLESS.contains(&arg.as_str()))
 }
 
 /// The render scale that draws the scene about `height` pixels high in an output `output` pixels
@@ -544,8 +603,23 @@ fn main() -> Result<()> {
     } else {
         None
     };
+    // The settings, under `--ui` only (m8-settings.md). Reading never fails the launch.
+    let mut start = start;
+    let (store, opened) = if keeps_settings(&args) {
+        let (store, opened) = settings_store::Store::<settings::UiSettings>::open(
+            locations::get().config.as_deref(),
+            std::time::SystemTime::now(),
+        );
+        start.resume(&args, &opened.settings);
+        (Some(store), opened)
+    } else {
+        (None, settings_store::Opened { settings: settings::UiSettings::default(), notice: None })
+    };
     let mut shell = Shell {
         start,
+        store,
+        settings: opened.settings,
+        quarantine_notice: opened.notice,
         smoke,
         hot_shaders,
         render_scale,
@@ -1916,8 +1990,10 @@ struct Shell {
     /// `--smoke-window`'s count and watchdog, and whether it has asked to quit.
     smoke: Option<smoke::Window>,
     smoke_quit: bool,
-    /// Versioned UI settings (in memory in Step 2; M8 Part 3 wires config-file persistence).
+    /// Versioned UI settings, read at launch and saved as they change under `--ui`.
     settings: settings::UiSettings,
+    /// Where the settings are kept, under `--ui` only (m8-settings.md).
+    store: Option<settings_store::Store<settings::UiSettings>>,
     /// Optional non-fatal Part 3 quarantined-settings notice shown on FirstRun and HangarHome.
     quarantine_notice: Option<String>,
     /// Live solar time-of-day offset (ms) set by `WeatherTimeSheet`; zero by default.
@@ -2005,10 +2081,10 @@ impl Shell {
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
         renderer.set_temporal(true);
         renderer.set_occlusion(true);
-        // The preset's values (m8-presets.md): Balanced until the settings are wired in, which is
+        // The preset's values (m8-presets.md): the saved settings' under `--ui`, else Balanced,
         // the renderer's own defaults. A render height is kept as the window resizes.
         let flags = presets::Flags { render_scale: self.render_scale, render_height: self.render_height };
-        let graphics = presets::startup(None, flags);
+        let graphics = presets::startup(self.store.as_ref().map(|_| self.settings.saved_graphics()), flags);
         let (scale, follow) = render_target(graphics.render);
         if let Some(scale) = scale {
             renderer.set_render_scale(&gpu, scale);
@@ -2098,10 +2174,10 @@ impl Shell {
                 &aircraft,
                 flight::default_start_fuel_kg(&aircraft),
             ));
-            ui_handle.set_preflight_start_state(if self.start.cold {
-                vfs_ui::InitialAircraftState::RampColdAndDark
-            } else {
-                vfs_ui::InitialAircraftState::FinalApproach
+            ui_handle.set_preflight_start_state(match (self.start.cold, self.start.on_runway) {
+                (true, _) => vfs_ui::InitialAircraftState::RampColdAndDark,
+                (false, true) => vfs_ui::InitialAircraftState::RunwayReady,
+                (false, false) => vfs_ui::InitialAircraftState::FinalApproach,
             });
             ui_handle.set_first_run_info(cache_label.clone(), None, ui_attribution.clone());
             ui_handle.set_graphics_state(vfs_ui::GraphicsState {
@@ -2110,7 +2186,7 @@ impl Shell {
                 render_scale: renderer.render_scale(),
                 sharpen: renderer.upscale_sharpening(),
                 reflections: renderer.reflections(),
-                audio_muted: self.start.mute,
+                audio_muted: self.start.muted(&self.settings),
                 in_flight: false,
                 cache_path_label: cache_label,
                 cache_size_mb,
@@ -2122,7 +2198,7 @@ impl Shell {
                 .set_screen(ui::initial_ui_screen(self.settings.first_run_completed, self.start.first_run));
             renderer.add_overlay(Box::new(ui_pass));
             self.input.mapping = self.settings.axis_mapping.into_checked();
-            let ctrl = ui::UiController::new(ui_handle, self.start.mute);
+            let ctrl = ui::UiController::new(ui_handle, self.start.muted(&self.settings));
             ctrl.load_mapping_into_controls(&self.input.mapping);
             self.ui = Some(ctrl);
         }
@@ -2160,7 +2236,18 @@ impl Shell {
         }
         self.snow_maps = Some(snow::SnowMaps::new(locations::get().cache.clone()));
         self.world = Some(world);
-        self.fly_from(&runway, Weather::default())?;
+        // A saved last flight never fails the launch: one that can't start in its mode starts on
+        // final to the same runway. A running start on the runway can't be trimmed yet.
+        match self.fly_from(&runway, Weather::default()) {
+            Err(error) if self.start.resumed && (self.start.cold, self.start.on_runway) != (false, false) => {
+                log::warn!(
+                    "settings: the last flight at {} runway {runway} didn't start ({error:#}); starting on final",
+                    self.start.airport
+                );
+                self.fly_from_mode(&runway, Weather::default(), false, false)?;
+            }
+            started => started?,
+        }
         self.controllers = Some(Controllers::start());
         if !self.start.mute {
             // Flying silently beats not flying: a missing or busy device is only logged.
@@ -2177,10 +2264,11 @@ impl Shell {
         Ok(())
     }
 
-    /// Starts a new flight three miles out on final to `runway`, held until terrain arrives. The
-    /// old flight keeps going if the new one cannot start.
+    /// Starts the window's first flight at `runway` in the start's mode, held until terrain
+    /// arrives: three miles out on final, or on the runway cold and dark or ready to go. The old
+    /// flight keeps going if the new one cannot start.
     fn fly_from(&mut self, runway: &str, weather: Weather) -> Result<()> {
-        self.fly_from_mode(runway, weather, self.start.cold, self.start.cold)
+        self.fly_from_mode(runway, weather, self.start.cold, self.start.on_runway)
     }
 
     /// Starts a new flight at `runway` in the requested start mode (`cold` / `on_runway`), always
@@ -2997,6 +3085,15 @@ impl Shell {
         if let (Some(smoke), Some(ui)) = (&self.smoke, &self.ui) {
             self.smoke_quit |= smoke.presented(&format!("{:?}", ui.handle.screen()));
         }
+        // Settings that changed this frame are saved, at most once a second (m8-settings.md).
+        if let Some(store) = &mut self.store
+            && let Some(notice) = store.changed(&self.settings, Instant::now())
+        {
+            if let Some(ui) = &self.ui {
+                ui.handle.set_quarantine_notice(Some(notice.clone()));
+            }
+            self.quarantine_notice = Some(notice);
+        }
         if self.gpu_timing
             && let Some(times) = renderer.poll_gpu_times(gpu)
         {
@@ -3039,6 +3136,13 @@ fn report_reloads(reloads: vfs_render::Reloads, dev: Option<&mut dev::DevOverlay
 }
 
 impl ApplicationHandler for Shell {
+    /// A clean quit saves the settings' last value; a failure is logged by the store.
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(store) = &mut self.store {
+            let _ = store.quit(&self.settings);
+        }
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none()
             && let Err(error) = self.open(event_loop)
@@ -3314,6 +3418,97 @@ mod tests {
         assert_eq!(haze(&low, 5_000.0, 2_000.0), (5_000.0, 2_300.0));
     }
     use super::*;
+
+    /// A command line, split at its spaces.
+    fn args(line: &str) -> Vec<String> {
+        line.split(' ').map(str::to_owned).collect()
+    }
+
+    /// m8-settings.md, gate 9: settings are kept for the product UI's windowed launches, and
+    /// never without `--ui` or for a headless run.
+    #[test]
+    fn gate_9_settings_are_kept_under_ui_only() {
+        let keeps = |line: &str| keeps_settings(&args(line));
+        assert!(keeps("vectorfs --ui"));
+        assert!(keeps("vectorfs --smoke-window"));
+        assert!(keeps("vectorfs --ui --airport KBOS --mute"));
+        for line in [
+            "vectorfs",
+            "vectorfs --dev",
+            "vectorfs --airport KBOS",
+            "vectorfs --ui --smoke",
+            "vectorfs --ui --capture-sky out",
+            "vectorfs --ui --capture-terrain out",
+            "vectorfs --ui --capture-airport out --view x",
+            "vectorfs --ui --bench-suite out",
+            "vectorfs --capture-flight out --ui",
+        ] {
+            assert!(!keeps(line), "{line}");
+        }
+    }
+
+    /// m8-settings.md, gate 10: a relaunch comes back with the first run completed, the preset,
+    /// the mute and the last flight as they were left. Its first flight is the last one unless a
+    /// flag names the start ("Step 2's reading of the last flight").
+    #[test]
+    fn gate_10_a_relaunch_comes_back_as_it_was_left() {
+        use settings::{PresetChoice, StartState, UiSettings};
+        let config = std::env::temp_dir().join(format!("vfs-relaunch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&config);
+        let open = || settings_store::Store::<UiSettings>::open(Some(&config), std::time::SystemTime::now());
+        let (mut store, first) = open();
+        assert_eq!(first.settings, UiSettings::default(), "the first launch has the defaults");
+
+        // A session: the first run done, Performance chosen, muted, and a flight started ready
+        // on KBOS 22R.
+        let performance = presets::values(presets::Preset::Performance);
+        let presets::RenderSize::Scale(scale) = performance.render else { panic!("a scale") };
+        let left = UiSettings {
+            first_run_completed: true,
+            preset: PresetChoice::Performance,
+            render_scale: scale,
+            sharpen: performance.sharpen,
+            reflections: performance.reflections,
+            audio_muted: true,
+            last_airport: "KBOS".into(),
+            last_runway: "22R".into(),
+            last_start_state: StartState::RunwayReady,
+            ..first.settings.clone()
+        };
+        assert_eq!(store.quit(&left), None);
+        let (_, again) = open();
+        assert_eq!(again, settings_store::Opened { settings: left.clone(), notice: None });
+        let saved = &again.settings;
+
+        assert_eq!(ui::initial_ui_screen(saved.first_run_completed, false), vfs_ui::UiScreen::InFlight);
+        assert_eq!(presets::startup(Some(saved.saved_graphics()), presets::Flags::default()), performance);
+        assert!(Start::from_args(&args("vectorfs --ui")).muted(saved));
+
+        let start_after = |line: &str, saved: &UiSettings| {
+            let line = args(line);
+            let mut start = Start::from_args(&line);
+            start.resume(&line, saved);
+            (start.airport, start.runway, start.cold, start.on_runway)
+        };
+        assert_eq!(start_after("vectorfs --ui", saved), ("KBOS".into(), Some("22R".into()), false, true));
+        // A flag names the start: the flags', as today.
+        for line in
+            ["vectorfs --ui --airport KJAC", "vectorfs --ui --runway 01", "vectorfs --ui --cold-and-dark"]
+        {
+            let today = Start::from_args(&args(line));
+            assert_eq!(
+                start_after(line, saved),
+                (today.airport, today.runway, today.cold, today.on_runway),
+                "{line}"
+            );
+        }
+        // Not in the table: the default start. No such runway: the airport's default.
+        let unknown = UiSettings { last_airport: "ZZZZ".into(), ..left.clone() };
+        assert_eq!(start_after("vectorfs --ui", &unknown), (START_AIRPORT.into(), None, false, false));
+        let no_runway = UiSettings { last_runway: "99".into(), ..left.clone() };
+        assert_eq!(start_after("vectorfs --ui", &no_runway), ("KBOS".into(), None, false, true));
+        let _ = std::fs::remove_dir_all(&config);
+    }
 
     #[test]
     fn a_presets_height_is_followed_and_its_scale_set_once() {

@@ -180,6 +180,60 @@ impl Default for UiSettings {
     }
 }
 
+impl crate::settings_store::Stored for UiSettings {
+    const VERSION: u32 = UI_SETTINGS_SCHEMA_VERSION;
+
+    /// What the file may hold (m8-settings.md, "The file"): this version's number, a render scale
+    /// on the Graphics sheet's range, a calibration inside the ranges the controls allow, and a
+    /// last flight with an airport and a runway.
+    fn validate(&self) -> Result<(), String> {
+        if self.schema_version != Self::VERSION {
+            return Err(format!(
+                "schema_version {} in version {}'s settings",
+                self.schema_version,
+                Self::VERSION
+            ));
+        }
+        let scales = vfs_ui::RENDER_SCALES;
+        let (low, high) = (scales[0], scales[scales.len() - 1]);
+        if !(self.render_scale.is_finite() && (low..=high).contains(&self.render_scale)) {
+            return Err(format!("render scale {} outside {low} to {high}", self.render_scale));
+        }
+        // The controls clamp the dead zone and curve. A value the clamp changes isn't one they
+        // set, and neither NaN nor infinity survives the comparison.
+        if AxisMappingSettings::from(self.axis_mapping.into_checked()) != self.axis_mapping {
+            return Err(format!("axis mapping outside the controls' ranges: {:?}", self.axis_mapping));
+        }
+        if self.last_airport.trim().is_empty() {
+            return Err("no last airport".into());
+        }
+        if self.last_runway.trim().is_empty() {
+            return Err("no last runway".into());
+        }
+        Ok(())
+    }
+
+    /// Version 1 is the first, so nothing comes before it.
+    fn migrate(from: u32, _: serde_json::Value) -> Result<serde_json::Value, String> {
+        Err(format!("no version {from} before version 1"))
+    }
+}
+
+impl UiSettings {
+    /// The graphics as [`crate::presets::startup`] takes them: a named preset, whose values come
+    /// from the table, or Custom with the values kept here (m8-presets.md).
+    pub fn saved_graphics(&self) -> crate::presets::Saved {
+        crate::presets::Saved {
+            preset: crate::ui::graphics_preset_to_table(self.preset.into()),
+            values: crate::presets::Graphics {
+                render: crate::presets::RenderSize::Scale(self.render_scale),
+                sharpen: self.sharpen,
+                reflections: self.reflections,
+            },
+        }
+    }
+}
+
 /// Outcome of a startup scenery-cache clear.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CacheClearReport {
@@ -226,6 +280,145 @@ pub fn clear_scenery_cache_at_startup(root: &Path) -> Result<CacheClearReport> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings_store::{FILE, Opened, Store, Stored};
+    use std::{fs, path::PathBuf, time::SystemTime};
+
+    /// m8-settings.md, gate 10: version 1's file, as this build writes it.
+    const VERSION_1: &str = include_str!("../fixtures/ui-settings-v1.json");
+
+    /// What `VERSION_1` holds.
+    fn version_1() -> UiSettings {
+        UiSettings {
+            schema_version: 1,
+            first_run_completed: true,
+            preset: PresetChoice::Custom,
+            render_scale: 0.75,
+            sharpen: false,
+            reflections: true,
+            audio_muted: true,
+            axis_mapping: AxisMappingSettings {
+                roll: 2,
+                pitch: 0,
+                yaw: 3,
+                throttle: 1,
+                deadzone: 0.1,
+                curve: 1.8,
+                absolute_throttle: true,
+            },
+            last_airport: "KBOS".into(),
+            last_runway: "22R".into(),
+            last_start_state: StartState::RunwayReady,
+            clear_cache_on_next_launch: false,
+        }
+    }
+
+    /// A fresh, empty folder under the system's temporary folder, removed when dropped.
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Self {
+            let path = std::env::temp_dir().join(format!("vfs-ui-settings-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&path);
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+        fn file(&self) -> PathBuf {
+            self.0.join(FILE)
+        }
+        fn names(&self) -> Vec<String> {
+            let mut names: Vec<_> = fs::read_dir(&self.0)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// Gate 10: version 1's fixture reads back whole, the full axis mapping included, and this
+    /// build writes the same value as the fixture's bytes.
+    #[test]
+    fn gate_10_version_1_reads_back_with_the_full_axis_mapping() {
+        let folder = Folder::new("v1");
+        fs::write(folder.file(), VERSION_1).unwrap();
+        let (_store, opened) = Store::<UiSettings>::open(Some(&folder.0), SystemTime::UNIX_EPOCH);
+        assert_eq!(opened, Opened { settings: version_1(), notice: None });
+        assert_eq!(
+            opened.settings.axis_mapping.into_checked(),
+            AxisMapping {
+                roll: 2,
+                pitch: 0,
+                yaw: 3,
+                throttle: 1,
+                deadzone: 0.1,
+                curve: 1.8,
+                absolute_throttle: true
+            }
+        );
+        let written = Folder::new("v1-written");
+        let (mut store, _) = Store::<UiSettings>::open(Some(&written.0), SystemTime::UNIX_EPOCH);
+        assert_eq!(store.quit(&version_1()), None);
+        assert_eq!(fs::read_to_string(written.file()).unwrap(), VERSION_1);
+    }
+
+    /// Gate 10: `validate` rejects each value the app never sets; a file holding one is set
+    /// aside with its bytes, and a value holding one isn't written.
+    #[test]
+    fn gate_10_validate_rejects_what_the_app_never_sets() {
+        assert_eq!(UiSettings::default().validate(), Ok(()));
+        assert_eq!(version_1().validate(), Ok(()));
+        let base = UiSettings::default;
+        let axis = |deadzone: f64, curve: f64| UiSettings {
+            axis_mapping: AxisMappingSettings { deadzone, curve, ..AxisMappingSettings::default() },
+            ..base()
+        };
+        let cases = [
+            ("another version", UiSettings { schema_version: 2, ..base() }),
+            ("a scale below the sheet's", UiSettings { render_scale: 0.4, ..base() }),
+            ("a scale above it", UiSettings { render_scale: 1.25, ..base() }),
+            ("a scale that isn't a number", UiSettings { render_scale: f32::NAN, ..base() }),
+            ("an infinite scale", UiSettings { render_scale: f32::INFINITY, ..base() }),
+            ("a dead zone past the controls'", axis(0.5, 1.35)),
+            ("a negative dead zone", axis(-0.1, 1.35)),
+            ("a curve past the controls'", axis(0.06, 3.5)),
+            ("a curve below them", axis(0.06, 0.4)),
+            ("a curve that isn't a number", axis(0.06, f64::NAN)),
+            ("an infinite curve", axis(0.06, f64::INFINITY)),
+            ("no last airport", UiSettings { last_airport: String::new(), ..base() }),
+            ("a blank last airport", UiSettings { last_airport: "  ".into(), ..base() }),
+            ("no last runway", UiSettings { last_runway: String::new(), ..base() }),
+        ];
+        for (what, settings) in &cases {
+            assert!(settings.validate().is_err(), "{what}");
+        }
+
+        let folder = Folder::new("invalid");
+        let bytes = VERSION_1.replace("\"render_scale\": 0.75", "\"render_scale\": 1.5");
+        assert_ne!(bytes, VERSION_1);
+        fs::write(folder.file(), &bytes).unwrap();
+        let (_store, opened) = Store::<UiSettings>::open(Some(&folder.0), SystemTime::UNIX_EPOCH);
+        assert_eq!(opened.settings, UiSettings::default());
+        let notice = opened.notice.expect("a notice");
+        let names = folder.names();
+        assert_eq!(names.len(), 1, "{names:?}");
+        assert!(names[0].starts_with("settings.json.bad-") && notice.contains(&names[0]), "{notice}");
+        assert_eq!(fs::read_to_string(folder.0.join(&names[0])).unwrap(), bytes, "set aside whole");
+
+        let empty = Folder::new("not-written");
+        let (mut store, _) = Store::<UiSettings>::open(Some(&empty.0), SystemTime::UNIX_EPOCH);
+        let mut notices = 0;
+        for (what, settings) in &cases {
+            notices += usize::from(store.quit(settings).is_some());
+            assert!(empty.names().is_empty(), "{what} isn't written");
+        }
+        assert_eq!(notices, 1, "a failed save's notice comes once a run");
+    }
 
     #[test]
     fn gate_8_2_2_ui_settings_round_trips_full_axis_mapping_via_serde() {

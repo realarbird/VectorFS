@@ -9,9 +9,6 @@
 //! The store is generic, so it doesn't depend on what the settings are. The settings implement
 //! [`Stored`].
 
-// Step 2 wires it to the UI's settings once UI step 2 lands (docs/design/m8-settings.md).
-#![cfg_attr(not(test), allow(dead_code))]
-
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     fs, io,
