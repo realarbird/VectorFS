@@ -66,7 +66,9 @@ The generators, if the user chooses option 1 below:
   updated to cite the Rust module. The module already names each figure and page. The
   handbook's edition, in the TypeScript's `source` field ("Cessna 172S Information Manual, Rev.
   5, 19 July 2004"), would move into it.
-  Slice 4's calibration reads these rows, so its note is the one that matters most.
+  Slice 4's calibration reads these rows, so its note is the one that matters most. The
+  tolerances' reasons live in `tests/acceptance/README.md`, so they'd move with the rows
+  (m7-calibration-policy.md cites them).
 - **History:** the design notes, handoffs, coordination logs and the overhaul plan mention npm
   and `src/`. They're records and stay as written.
 
