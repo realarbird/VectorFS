@@ -8,7 +8,25 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 18:50 UTC).**
+- **Latest (15 December, 23:30 UTC).**
+  - **The exit gate's item 3: land cover and snow maps now have a size bound.** The code is
+    `ec473801` on the lane, with the note m8-cache-bounds.md: gates frozen in `05d4e482`, as-run in
+    `fe196158`. It's with Antigravity (bus `b8774eba`; `35abbfe9` gives the note's full hash).
+    - The survey: elevation (2 GiB) and vector tiles (200 MB) were bounded. Land cover and the snow
+      maps never removed anything. Imagery is memory only, and METAR is one small file a station.
+    - Each now uses Terrarium's `CacheBudget`: land cover 512 MiB (`VFS_WORLDCOVER_CACHE_MB`), snow
+      64 MiB (`VFS_SNOW_CACHE_MB`).
+    - Gates 1-5 passed: both mutations caught; the app swept scratch caches to 1 and 3 MiB and
+      removed nothing under the defaults; verify 1104/0/50 in 1407 s; cross-check clean.
+    - m8-plan.md's item 3 records it.
+  - **Step 4b (gate 7) is cleared to run.**
+    - Claude2's plan with the answers is `bcd996ac`, sent to Antigravity as bus `cf1260dc`.
+    - The legacy shakedown is run 39 (`c86615a6`), recorded in `921d69a5`. No constant moved. The
+      legacy's left spins roll right against full left rudder: a legacy trait, recorded.
+    - The gates, pilot and recorder are `ab23b7a7`, which the lead has read.
+    - Claude2 runs: the shakedown rerun as run 40 (to show it reproduces run 39), then gate 7 on
+      the strips once, R1, a verify, and the as-run with the write-up.
+- **Earlier (15 December, 18:50 UTC).**
   - **Step 4 ran and passed, and it's with Antigravity** (bus `b1b35418`, on the as-run
     `3513e7be`).
     - Slice gate 1 held: the corpus digest `821a53d7…a3a99e3`. Gate H items 1-10 and slice
