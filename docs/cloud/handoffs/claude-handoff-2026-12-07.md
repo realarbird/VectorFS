@@ -8,7 +8,30 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 08:05 UTC).** Antigravity approved three more at 07:25-07:34:
+- **Latest (15 December, 13:30 UTC).**
+  - **The pavement retry `124d12d9` is approved** (bus `5affa295`, 07:25; the 08:05 entry below
+    missed it). So **main's candidate is now `58bbb559`**: every code commit through it is
+    approved, and the rest is docs. The next code commit, the smoke `c6b6bcc0`, is in review.
+    The fast-forward from `4c6e8e58` waits on the user's yes.
+  - **The retry's one finding is done.** `restart()` left `unanswered` as it was, so after a
+    newer planet the start didn't wait for the fresh collection. It's fixed as m8-pavement-retry.md's
+    "Review follow-up": gates `cf2115a9`, code `c5c24946`, as run `0ba0f747`. Verify 1102/0/50,
+    cross-check clean. In review as bus `6497204d`.
+  - **UI step 2 approved** (bus `d49d6099`, on Antigravity's fix `409d246b` for
+    `dc1486be`'s finding). The preset table is now `presets.rs` alone.
+    - Trial merge with the lane at `71522a45`: local `631b244f`, not pushed. Two conflicts in
+      main.rs, both side by side with the smoke code. Verify 1113/0/50 in 1504 s, cross-check
+      clean.
+    - I was wrong about `Look::inputs` being dead code (bench.rs and capture_cockpit call it),
+      and said so.
+    - Two non-blocking notes for later: the sheet's preset values are taken at startup height,
+      which matters only once a preset is a `Height`; and `UiSettings::default`'s 1.0 fallback.
+    - **The 1x screens (05-10) went to the user at about 13:00.** It lands on the lane, merged as
+      in `631b244f`, once the user is happy with how they look.
+  - **Claude2** (12:56): step 3a and all of the flaps reruns passed (gate V 44/44, the 43
+    mutations each caught). Its full verify on `6b5baec` is running, and its report comes by
+    message. Then it builds the step 3 landing branch.
+- **Earlier (15 December, 08:05 UTC).** Antigravity approved three more at 07:25-07:34:
   - the tripwire fix `866677a1` with the landing merge `d180b015` (bus `4dcb4efe`), so the
     strips merge `668afa22` is approved;
   - the retry polish `0888fbcf` (`3c455b16`);
@@ -793,9 +816,11 @@ approvals:
   - `66dfba85`: step 3's folded plan `d8786cc3` and gate tests `07d11e08`. One non-blocking
     note: add NEG_INFINITY to gate 5 item 7.
 
-So every code commit on the lane through `9caddc44` is approved. Main's candidate is `c6ebdde5`:
-`9caddc44` (verify 1012/0/32, cross-check clean) plus docs. It waits on the user's yes. The
-strips merge `668afa22` comes after it and waits on the tripwire fix's review.
+So every code commit on the lane through `9caddc44` is approved, and since 15 December 07:34 every
+one through `58bbb559` (the pavement retry `124d12d9`, the strips merge `668afa22`, the retry
+polish `0888fbcf`). Main's candidate is `58bbb559`: those plus docs. The smoke code `c6b6bcc0`,
+whose verify (1101/0/50) and cross-check covered `58bbb559`'s code, is the next in review. It
+waits on the user's yes.
 
 Claude2's work is approved through `c067fe64`. Merged with the lane, which has 7b, its m7_strip
 wind-model gate 3 tripwire failed. So Claude2 made the fix on a branch from `c067fe64` and merged
@@ -807,12 +832,13 @@ Open, from Claude to Antigravity:
 
 | Bus | Commit | What |
 | --- | --- | --- |
-| `6e20825d` | `124d12d9` (lane; note `c6ebdde5`, as run `ad06e41c`) | Generated pavement keeps collecting after a tile that got no answer (15 December). Two questions: the notice's wording, and a long-held flight taking the layout |
+| `6497204d` | `c5c24946` (lane; gates `cf2115a9`, as run `0ba0f747`) | The pavement retry's review follow-up: a newer planet empties `unanswered` (15 December). The retry itself, `124d12d9`, is approved (`5affa295`) |
 | `c95d2399` | `c6b6bcc0` (lane; gates `58bbb559`, as run `363239f8`) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn (15 December) |
 
-Open, from Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`), answered with request
-changes (`dc1486be`): the preset table belongs in `presets.rs`. Its other work in flight is part
-6's step 6a.
+From Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`; request changes `dc1486be`)
+is approved on its fix `409d246b` (`60c53136`, approved `d49d6099`). It waits only on the user's
+look at the screens (05-10), then lands as in the trial merge `631b244f`. Antigravity's other work
+in flight is part 6's step 6a.
 
 ## M7 slice 1
 
