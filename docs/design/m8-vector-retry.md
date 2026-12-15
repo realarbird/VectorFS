@@ -330,3 +330,21 @@ requests as before. Gate 3's run can't make that window happen on cue.
 **Mutations:**
 - M1, the entry not removed when the result goes out: fails gate 1(b).
 - M2, `refresh_source` not clearing the wait: fails gate 2.
+
+### The review polish as run (15 December)
+
+The gates are `694494c9` and the code `0888fbcf`: `after_load` and the `Retries` map in
+worker.rs, and the clearing in `Client::refresh_source`.
+- **Gate 1** passes: `the_inner_tries_end_when_the_result_goes_out`, (a) to (e).
+- **Gate 2** passes: `a_refresh_ends_the_wait`. Gate 2(a)'s test,
+  `after_a_request_that_got_no_answer_the_client_waits`, is unchanged and passes.
+- There are 50 vector tests, all passing. fmt and clippy `-D warnings` are clean on vfs-world.
+- **Mutations,** each run once and reverted (the sources compared byte for byte with copies):
+  - M1, no removal, fails gate 1(b): "held 2 s again", left `None`, right `Some(1022000)`;
+  - M2, no clearing, fails gate 2: the load after the refresh fails as `Unreached`.
+- **Gate 3:** the full `cargo xtask verify` on `0888fbcf` exited 0 in 777 s: 1,097 passed, 0
+  failed, 50 ignored. That's two more than the lane before it (`668afa22`, 1,095), the two new
+  tests. The cross-check is clean on Windows and macOS, rechecking vfs-world and every crate
+  that depends on it.
+
+So the polish's three gates pass, and both mutations fail.

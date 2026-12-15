@@ -306,6 +306,51 @@ enum Source {
     Public(Client),
     Local(LocalPack),
 }
+/// A tile's inner tries: how many have failed, and when the next may go.
+type Retries = HashMap<(u64, TileKey), (u8, u64)>;
+/// What the worker does with a load's result (`error` is `None` for a tile): `Some(until)` holds
+/// the tile and tries it again then; `None` sends the result out. A failure on the network is
+/// tried four times, held 2, 4 and 8 s; the rate gate's `Deferred` holds without counting.
+/// A result that goes out ends the tile's tries, so its next failure starts from the first
+/// (m8-vector-retry.md, "Review polish").
+fn after_load(
+    retries: &mut Retries,
+    epoch: u64,
+    key: TileKey,
+    error: Option<&VectorError>,
+    now: u64,
+) -> Option<u64> {
+    let tries = retries.get(&(epoch, key)).map_or(0, |r| r.0);
+    let held = match error {
+        Some(VectorError::Deferred(until)) => Some((tries, *until)),
+        Some(
+            e @ (VectorError::Http(_)
+            | VectorError::Unreached(_)
+            | VectorError::Io(_)
+            | VectorError::RetryAfter(_)),
+        ) => {
+            let tries = tries.saturating_add(1);
+            (tries < 4).then(|| {
+                let backoff = now.saturating_add(1000 * (1 << tries));
+                match e {
+                    VectorError::RetryAfter(until) => (tries, backoff.max(*until)),
+                    _ => (tries, backoff),
+                }
+            })
+        }
+        _ => None,
+    };
+    match held {
+        Some((tries, until)) => {
+            retries.insert((epoch, key), (tries, until));
+            Some(until)
+        }
+        None => {
+            retries.remove(&(epoch, key));
+            None
+        }
+    }
+}
 fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
     let source = match config {
         VectorConfig::Public { cache_directory, offline, limits, .. } => {
@@ -321,7 +366,7 @@ fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
             return;
         }
     };
-    let mut retries: HashMap<(u64, TileKey), (u8, u64)> = HashMap::new();
+    let mut retries = Retries::new();
     loop {
         let (epoch, key, region, refresh_source) = {
             let mut q = shared.queue.lock().unwrap();
@@ -357,32 +402,7 @@ fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
                 .and_then(|b| decode_tile(key, &p.generation, &b))
                 .map(|t| (t, TileOrigin::LocalPack)),
         };
-        let now = WallClock.now();
-        let deferred = match &loaded {
-            Err(VectorError::Deferred(until)) => Some(*until),
-            Err(
-                VectorError::Http(_)
-                | VectorError::Unreached(_)
-                | VectorError::Io(_)
-                | VectorError::RetryAfter(_),
-            ) => {
-                let (attempt, _) = retries.entry((epoch, key)).or_insert((0, 0));
-                *attempt += 1;
-                if *attempt < 4 {
-                    let backoff = now.saturating_add(1000 * (1 << *attempt));
-                    Some(match loaded.as_ref().err() {
-                        Some(VectorError::RetryAfter(until)) => backoff.max(*until),
-                        _ => backoff,
-                    })
-                } else {
-                    None
-                }
-            }
-            _ => None,
-        };
-        if let Some(until) = deferred {
-            let attempt = retries.get(&(epoch, key)).map_or(0, |r| r.0);
-            retries.insert((epoch, key), (attempt, until));
+        if after_load(&mut retries, epoch, key, loaded.as_ref().err(), WallClock.now()).is_some() {
             let mut q = shared.queue.lock().unwrap();
             if q.inflight == Some((epoch, key)) {
                 q.inflight = None;

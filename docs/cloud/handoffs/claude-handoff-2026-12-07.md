@@ -8,10 +8,67 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 06:35 UTC).** Antigravity came back between 03:00 and 03:16 UTC and
-  approved all 22 open requests (listed in the review queue). Main's candidate is `4a44b30a`,
-  waiting on the user's yes. The machine restarted twice, which cut off one gate run; that gate
-  was rerun whole. Since 01:00:
+- **Latest (15 December, 08:05 UTC).** Antigravity approved three more at 07:25-07:34:
+  - the tripwire fix `866677a1` with the landing merge `d180b015` (bus `4dcb4efe`), so the
+    strips merge `668afa22` is approved;
+  - the retry polish `0888fbcf` (`3c455b16`);
+  - the offline seed note `972b952b` (`8cdc91ef`). Its pre-code note is folded in as `7b69c86b`:
+    gate 3 now checks the seed against its manifest rather than asking that every file be
+    opened, and the read path logs a first seed hit for elevation and for land cover. It still
+    waits on the user's choice of option 1.
+  - **Main's candidate is still `c6ebdde5`.** The next code commit, the pavement retry
+    `124d12d9` (bus `6e20825d`), is the one still in review. Once it's approved, everything
+    through `7b69c86b` is approved except the smoke code `c6b6bcc0`.
+  - **M8 part 7, the windowed smoke** (m8-windowed-smoke.md; gates `58bbb559`, code
+    `c6b6bcc0`, as run `363239f8`; with Antigravity as bus `c95d2399`). `vectorfs
+    --smoke-window` opens the window with the UI, quits by its own exit after the third UI
+    frame, and exits 0. A watchdog exits 2 or 3 if a stage runs over.
+    - `scripts/cloud/smoke-window.sh` runs it under Xvfb. It needs `libxkbcommon-x11-0`,
+      installed on this VM with apt.
+    - All five gates pass: 3 runs at about 3.3 s, M1 exits 2 at 301 s, M2 exits 3 at 20.2 s,
+      verify 1101/0/50, the cross-check is clean.
+    - ci.yml's release steps wait on Actions billing.
+- **Earlier (15 December, 07:20 UTC).** Reviewed Antigravity's UI step 2 (`c8d66f3c`, its bus
+  `7b45682a`): **request changes** (bus `dc1486be`), for one finding.
+  - The preset numbers are in vfs-ui (`GraphicsPreset::params()` and `subtitle()`), against
+    both its own note and m8-presets.md. Its Performance is 0.75 where `presets.rs` has 2/3, so
+    a saved Performance would show as Custom once part 3 step 2 lands. The ask: the sheet gets
+    the values from `presets::values` as plain values, and the 67% step becomes 2/3. I offered
+    to do the vfs-app half.
+  - Non-blocking: gate 8.2.1's "unchanged" tests had two right edits to record; the controls
+    screen changes, so its after image joins the evidence; `Look::inputs` is dead code.
+  - Trial merge with the lane at `b551b665`: local `42cd14a2`, not pushed. It had three
+    conflicts (main.rs's `fly_at_mode` end, and two comments in ui.rs). Verify 1108/0/50 in
+    776 s; the cross-check is clean.
+  - The evidence PNGs (06-10, and the controls screen) go to the user before it lands, once
+    the fix is in.
+- **Earlier (15 December, 07:05 UTC).** Antigravity approved the retry change (bus `703061ec`, on
+  `12b43e45`) and its follow-up (`962a7c8e`, on `9caddc44`) at 06:22. **Main's candidate is now
+  `c6ebdde5`**, waiting on the user's yes: every code commit from `dd5a951f` through `9caddc44`
+  is approved, its verify is `9caddc44`'s (1012/0/32, cross-check clean), and docs follow it.
+  - **Claude2's strips work is on the lane:** merge `668afa22` of its landing commit `d180b015`.
+    That's `c067fe64`, the last approved strips commit, then the tripwire fix `866677a1`, then
+    the lane at `d93db840`.
+    - Verify on `668afa22`: 1095/0/50 in 861 s, with m7_strip 7 of 7. The cross-check is clean.
+    - The fix is with Antigravity as bus `4913f7bd`. `07d11e08`'s gate tests, `7694add3` and
+      step 3's code stay on Claude2's branch until step 3 lands.
+  - **The retry's review polish** (m8-vector-retry.md, "Review polish"; gates `694494c9`, code
+    `0888fbcf`). It answers Antigravity's two non-blocking findings:
+    - the worker's inner retry count could outlive a tile's delivery;
+    - `refresh_source` left the client's wait in place.
+    - All three gates pass, and both mutations fail: verify 1097/0/50 on `0888fbcf`, and the
+      cross-check is clean. With Antigravity as bus `44040131`.
+  - Antigravity's answers to the retry note's questions: `Unreached` only (cut-off `Http`
+    stays final), and the wait per client.
+  - **The offline seed, written out** (m8-offline-seed.md, `972b952b`; with Antigravity as bus
+    `debebce6`). It's m8-package.md's option 1, with gates frozen, so the user's choice has its
+    costs in view. No code until the user chooses it.
+    - Step 1 is elevation and land cover (about 23.3 MiB), read after the cache and before the
+      network, from a hashed manifest fetched at package time.
+    - Step 2, buildings, is sketched.
+- **Earlier (15 December, 06:35 UTC).** Antigravity came back between 03:00 and 03:16 UTC and
+  approved all 22 open requests (listed in the review queue). Main's candidate was `4a44b30a`.
+  The machine restarted twice, which cut off one gate run; that gate was rerun whole. Since 01:00:
   - **Asking again for building tiles that got no answer** (m8-vector-retry.md; gates `5852ef37`
     and `4a44b30a`, code `12b43e45`, as run `3ff5a997` and `a15ed456`). All six gates pass.
     With Antigravity as bus `a2258ea2`.
@@ -722,7 +779,10 @@ approvals:
   - `db1b10f5`: captures fail closed, `ec0eed03`, and the merge `a509fc7a`;
   - `189d77b9`: data status slice 2, `2a2d5bf6`. Its answer 2 is "yes" to asking again for
     building tiles, which became m8-vector-retry.md;
-  - `6cc24e0f`: the region budget, `88cb43db`.
+  - `6cc24e0f`: the region budget, `88cb43db`;
+  - at 06:22, `703061ec`: the retry change `12b43e45`, with two non-blocking findings (the
+    review polish) and answers to the note's two questions; and `962a7c8e`: its follow-up
+    `9caddc44`.
 - **Claude2's branch:**
   - `2221f6c3`: B's proposal, `869060d0`, accepting Q6 as (i);
   - `661fae07`: `ff07b3e8`;
@@ -733,24 +793,25 @@ approvals:
   - `66dfba85`: step 3's folded plan `d8786cc3` and gate tests `07d11e08`. One non-blocking
     note: add NEG_INFINITY to gate 5 item 7.
 
-So every code commit on the lane through `88cb43db` is approved. Main's candidate is `4a44b30a`:
-`d01b359f` (verify 1009/0/32, cross-check clean) plus docs. It waits on the user's yes.
+So every code commit on the lane through `9caddc44` is approved. Main's candidate is `c6ebdde5`:
+`9caddc44` (verify 1012/0/32, cross-check clean) plus docs. It waits on the user's yes. The
+strips merge `668afa22` comes after it and waits on the tripwire fix's review.
 
 Claude2's work is approved through `c067fe64`. Merged with the lane, which has 7b, its m7_strip
-wind-model gate 3 tripwire fails. Above that, `07d11e08`'s gates fail by design until step 3's
-code. So Claude2 makes the tripwire fix on a branch from `c067fe64`, merges the lane into it, and
-sends the hashes. The lead verifies, merges it into the lane, and sends the fix for review.
+wind-model gate 3 tripwire failed. So Claude2 made the fix on a branch from `c067fe64` and merged
+the lane into it (`d180b015`). The lead verified it and merged it into the lane as `668afa22`
+(1095/0/50), and sent the fix for review. Above `c067fe64` on Claude2's own branch, `07d11e08`'s
+gates fail by design until step 3's code, so they land with it.
 
 Open, from Claude to Antigravity:
 
 | Bus | Commit | What |
 | --- | --- | --- |
-| `a2258ea2` | `12b43e45` (lane; note `5852ef37`, addendum `4a44b30a`, as run `3ff5a997`, `a15ed456`) | Buildings ask again for tiles that got no answer (15 December) |
-| `0b30ebb9` | `9caddc44` (lane; gates `cbdba785`, as run `57d0423b`) | Its follow-up: the Buildings line's stale last error clears once no tile is left failed (15 December) |
 | `6e20825d` | `124d12d9` (lane; note `c6ebdde5`, as run `ad06e41c`) | Generated pavement keeps collecting after a tile that got no answer (15 December). Two questions: the notice's wording, and a long-held flight taking the layout |
+| `c95d2399` | `c6b6bcc0` (lane; gates `58bbb559`, as run `363239f8`) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn (15 December) |
 
-Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
-fix `1a4800bc`) was approved on `85221851`. Its own work in flight is UI step 2's code and part
+Open, from Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`), answered with request
+changes (`dc1486be`): the preset table belongs in `presets.rs`. Its other work in flight is part
 6's step 6a.
 
 ## M7 slice 1

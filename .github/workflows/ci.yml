@@ -37,9 +37,15 @@ jobs:
       - run: cargo xtask verify
       # Required on both: GPU tests skip where no Vulkan, Metal or DX12 adapter exists, so this is
       # the gate that one does and that a device opens and renders. Windows runners have no GPU, so
-      # there it exercises the software adapter (WARP) end to end; macOS uses Metal.
+      # there it exercises the software adapter (WARP) end to end; macOS uses Metal. The M8 exit
+      # gate asks for the release build (docs/design/m8-plan.md).
       - name: Offscreen GPU smoke test
-        run: cargo run --locked -p vfs-app -- --smoke
+        run: cargo run --release --locked -p vfs-app -- --smoke
+      # The release build opens its window with the product UI, quits by its own exit path once
+      # that's drawn, and exits 0. A stage that runs over its time exits 2 (no UI frame in 300 s)
+      # or 3 (still running 20 s after quitting). docs/design/m8-windowed-smoke.md.
+      - name: Windowed smoke test
+        run: cargo run --release --locked -p vfs-app -- --smoke-window
   desktop:
     strategy:
       fail-fast: false

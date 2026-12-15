@@ -387,6 +387,8 @@ impl Client {
         self.rediscover = true;
         self.generation_check = MetadataCheck::default();
         self.latest_check = MetadataCheck::default();
+        // A refresh's requests go out at once (m8-vector-retry.md, "Review polish").
+        self.unanswered = None;
     }
     fn request(&mut self, region: &VectorRegion, key: Option<TileKey>, r: Request) -> Result<Response> {
         let now = self.clock.now();
