@@ -275,3 +275,26 @@ The lead: D1 stands, and the profile change can go ahead on 1.83 and −3.6.
   - the code's six-entry table and six increments match the hand computation's to 1e-12 in
     every entry, deflection and value alike.
 - It runs once, on this commit.
+
+**As run** on `2132610` (`cargo test -p vfs-sim --lib -- strips::gate_d2 --nocapture`): passed.
+The 12 constants equal both passes' digits. The largest difference from the hand computation is
+2.2 × 10⁻¹⁶, in the 20° factor (0.96875000000000022 against 31/32). Every deflection is equal
+to the printed digits. The output, verbatim:
+
+```
+factor table: code (0.00000000000000000, 1.00000000000000000), hand (0.00000000000000000, 1.00000000000000000)
+factor table: code (0.08726646259971647, 1.00000000000000000), hand (0.08726646259971647, 1.00000000000000000)
+factor table: code (0.17453292519943295, 1.00000000000000000), hand (0.17453292519943295, 1.00000000000000000)
+factor table: code (0.26179938779914941, 1.00000000000000000), hand (0.26179938779914941, 1.00000000000000000)
+factor table: code (0.34906585039886590, 0.96875000000000022), hand (0.34906585039886590, 0.96875000000000000)
+factor table: code (0.52359877559829882, 0.77083333333333348), hand (0.52359877559829882, 0.77083333333333337)
+cl_max increment: code (0.00000000000000000, 0.00000000000000000), hand (0.00000000000000000, 0.00000000000000000)
+cl_max increment: code (0.08726646259971647, 0.10146899463773365), hand (0.08726646259971647, 0.10146899463773357)
+cl_max increment: code (0.17453292519943295, 0.20293798927546705), hand (0.17453292519943295, 0.20293798927546713)
+cl_max increment: code (0.26179938779914941, 0.31568131665072668), hand (0.26179938779914941, 0.31568131665072668)
+cl_max increment: code (0.34906585039886590, 0.41715031128846009), hand (0.34906585039886590, 0.41715031128846020)
+cl_max increment: code (0.52359877559829882, 0.50734497318866778), hand (0.52359877559829882, 0.50734497318866789)
+test strips::gate_d2::d2_the_codes_table_and_increments_match_the_hand_computation ... ok
+```
+
+- **Next: the profile commit** (section 5), committed before anything runs on it.
