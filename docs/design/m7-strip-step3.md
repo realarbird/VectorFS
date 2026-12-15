@@ -1,7 +1,10 @@
 # M7 slice 2, step 3: the propwash, the lags and the memory (plan and gates, before code)
 
 Claude2, 14 December 2026. **Approved by the lead (15 December, 00:06 UTC), with rulings.** They
-are folded in, marked "(the lead)", and listed under "The lead's answers" at the end. Docs only:
+are folded in, marked "(the lead)", and listed under "The lead's answers" at the end. **As run
+(15 December):** the gates were committed at 07d11e08, and step 3's code passes all of them on
+their one run. Each of `checked_memory`'s three checks is caught by its mutation ("As run",
+below). Docs only:
 no code, and no reads. It plans step 3 of m7-strip-aerodynamics.md's order: "Propwash, downwash
 and sidewash, and the memory: gate 5."
 
@@ -397,6 +400,126 @@ on d8786cc, before this commit. It's the tripwire its comment describes ("when 7
 trim, this fails here"): `SimulationEngine::new` on the wind factory itself now returns
 `TrimFailed { residual: 1.12 }` at the parked start, not "flight model evaluator unavailable".
 It's left for the lead: whether the factory should trim there is slice 3's question.
+
+## As run (15 December)
+
+Step 3's code is the commit after 07d11e08. The gates ran once, in debug, on that tree
+(`cargo test -p vfs-sim --lib -- strips::gate5 strips::gate_w --test-threads=1 --nocapture`):
+13 passed, none failed. Their output, verbatim:
+
+```
+item 1: tail targets [1.781735, 1.783960]…, τ [0.108439, 0.108781]…; 0 failures
+item 2: static thrust 2237.194 N; tail τ [0.1232, 0.1236, 0.1272, 0.6478, 0.8763, 0.8791, 0.8818, 0.8845, 0.1232, 0.1236, 0.1272, 0.6478, 0.8763, 0.8791, 0.8818, 0.8845]; fin τ [0.1081, 0.1112, 0.1262, 0.8242, 0.8462, 0.8682, 0.8902, 0.9122]; 0 failures
+item 4: 240 steps; the last memory's first tail and fin values 2.812441731167969e0, 3.266291463369458e-16; 0 failures
+item 6: 522 comparisons, 0 failures
+item 1, thrust 0: ae20f2bc5b6ff9073f34e8ced7afd4f0074abf0802dc12ae23a4de662dc0c775
+item 1, thrust -500: ae20f2bc5b6ff9073f34e8ced7afd4f0074abf0802dc12ae23a4de662dc0c775
+item 2, T 200, V₀ 0: v_i 5.282381, Δu(2) 10.039919, R_s(2) 0.699966
+item 2, T 200, V₀ 20: v_i 1.309445, Δu(2) 2.488787, R_s(2) 0.939356
+item 2, T 200, V₀ 40: v_i 0.685830, Δu(2) 1.303517, R_s(2) 0.957757
+item 2, T 800, V₀ 0: v_i 10.564762, Δu(2) 20.079838, R_s(2) 0.699966
+item 2, T 800, V₀ 20: v_i 4.546965, Δu(2) 8.642156, R_s(2) 0.893354
+item 2, T 800, V₀ 40: v_i 2.618890, Δu(2) 4.977575, R_s(2) 0.939356
+item 2, T 1600, V₀ 0: v_i 14.940829, Δu(2) 28.397179, R_s(2) 0.699966
+item 2, T 1600, V₀ 20: v_i 7.978553, Δu(2) 15.164380, R_s(2) 0.860773
+item 2, T 1600, V₀ 40: v_i 4.964542, Δu(2) 9.435822, R_s(2) 0.920326
+item 3, spanwise: the steepest 1 mm step 2.994e-3, the limit 7.500e-3
+item 3, upright: the steepest 1 mm step 4.023e-3, the limit 7.500e-3
+item 4, B at 12, 6, 6, thrust 800 N, Lagged, 93 cases: worst 4.34e-17, 6.94e-18, 8.88e-16, 7.98e-17, 3.33e-16, 2.80e-17
+item 4, D at ω 0.2 at 12, 6, 6, thrust 800 N, Lagged, 93 cases: worst 2.78e-17, 1.39e-17, 4.44e-16, 5.72e-17, 2.22e-16, 1.39e-17
+item 4, B at 16, 8, 8, thrust 800 N, Lagged, 93 cases: worst 7.29e-17, 2.78e-17, 6.66e-16, 1.18e-16, 2.22e-16, 1.82e-17
+item 4, D at ω 0.2 at 16, 8, 8, thrust 800 N, Lagged, 93 cases: worst 6.94e-17, 1.39e-17, 2.22e-16, 8.87e-17, 2.22e-16, 1.31e-17
+item 4, B at 32, 16, 16, thrust 800 N, Lagged, 93 cases: worst 8.33e-17, 2.78e-17, 6.66e-16, 1.05e-16, 9.99e-16, 2.16e-17
+item 4, D at ω 0.2 at 32, 16, 16, thrust 800 N, Lagged, 93 cases: worst 4.16e-17, 2.78e-17, 7.77e-16, 1.62e-16, 2.22e-16, 1.34e-17
+item 5: static thrust 2237.194 N, 2600 evaluations, 0 failures
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 269 filtered out; finished in 6.39s
+```
+
+(The first five lines are gate 5's, the rest gate W's; items 3, 5 and 7 of gate 5 and item 6
+of gate W print nothing when they pass.)
+
+- **Gate 5 item 7's mutations,** once each: with the tail's length check deleted the test
+  fails, accepting "a tail of 15" and "a tail of 17"; with the fin's, "a fin of 7" and "a fin
+  of 9"; with the finiteness check, the NaN and the infinity in each. The check was restored
+  and the file compared equal to the run's.
+- **Gate P.** No production code names `strips::`: the module is declared private in lib.rs,
+  and the only other match is a test module in live.rs that is itself named `strips`.
+- **Before the gates,** the library's other tests passed on the same tree (236, 33 ignored).
+- **Slice gate 1** is the full `cargo xtask verify` below.
+
+**What the code does where the plan left a choice:**
+- The evaluation's first stage, `wing_stage`, is the images, the propwash, U, the wing's solve
+  and the targets and τᵢ. `targets` is that stage alone, in the evaluation's own scratch.
+- With no datum speed, U is the fastest strip's onset with its propwash, so a run-up at rest
+  has a U (it was 0 there).
+- The propwash is added only when v_i ≠ 0, so at zero or negative thrust every onset is step
+  2's to the bit (gate W item 1). A NaN thrust or speed is kept, so the evaluation fails closed.
+- `prepare` refuses dᵢ ≤ 0 (or NaN) by strip, as 3a's check will.
+- `advance` asserts the memory's lengths are the targets'. `try_evaluate_with` indexes the
+  memory by strip, so a memory `checked_memory` refuses can panic it; production checks first.
+
+## Reported, as run
+
+The reported runs are `strips::report3::step_3_reported`, run once in release on the same tree.
+They use the profile at 16, 8 and 8 and B as proposed, with moments about the legacy's dry CG
+(the datum, (0, 0, 0)).
+
+- **The lag's pitch damping** (thrust 0, a plunging α ramp at 2°/s from 0°, no pitch rate,
+  measured after each acceptance at α 2°, 4° and 6°):
+
+  | V | Cm_α̇ from the lag | textbook −2 a_t η V_H (l_t / c̄) dε/dα |
+  |---|---|---|
+  | 40 m/s | −3.309, −3.308, −3.307 | −3.449, −3.442, −3.430 |
+  | 60 m/s | −3.246, −3.245, −3.244 | −3.449, −3.442, −3.430 |
+
+  - The textbook's numbers are the evaluator's own: ∂Cm/∂w from the tail's memory ±0.01 m/s
+    (+0.0480 per m/s at 40, +0.0320 at 60), dε/dα 0.306 from the targets at α ± 0.5°, and l_t
+    4.375 m, the tail's mean dᵢ.
+  - The lag's sign is right and its size is within about 4% at 40 m/s and 6% at 60. The textbook
+    takes one distance and a uniform downwash; the lags have each strip's.
+- **The tail in the slipstream** (α 0, no rotation, full throttle at 2,700 RPM, the legacy's
+  own thrust at each speed):
+
+  | | thrust | strips: half-tails, fin | legacy's 0.42 blend |
+  |---|---|---|---|
+  | static | 2,237 N (v_i 17.7 m/s) | 13.90, 13.16 m/s | 14.84 m/s |
+  | 30 m/s | 2,681 N (v_i 9.5 m/s) | 39.47, 39.27 m/s | 37.96 m/s |
+
+  - The elevator's pitching moment per unit command, N·m:
+
+    | V | strips with thrust | strips without | legacy with | legacy without |
+    |---|---|---|---|---|
+    | 0 | +4,119 | 0 | +2,341 | 0 |
+    | 5 m/s | +6,849 | +322 | +3,573 | +266 |
+    | 10 m/s | +9,061 | +1,287 | +5,157 | +1,063 |
+    | 15 m/s | +11,663 | +2,896 | +7,115 | +2,391 |
+    | 20 m/s | +14,703 | +5,148 | +9,459 | +4,251 |
+
+  - With thrust, the strips' elevator is 1.55 to 1.9 times the legacy's up to 20 m/s.
+    Without, 1.21 times at every speed, step 2's ratio. The mean speeds are close, but the strips put about
+    2 v_i on the inner strips and nothing outboard, and the moment goes with the square. The
+    legacy gives every tail strip the blend.
+- **The edge band** at full power static: the tail's mean s Δu is 13.903, 13.901 and 13.900 m/s
+  at 0.1, 0.2 and 0.4 m. The elevator's moment is +4,056, +4,119 and +4,080 N·m per unit
+  command. The band moves the elevator by under 2%.
+- **The propwash's own loads** at full power static, at rest, α 0:
+  - the strips: lift −50.8 N, drag +15.8 N, pitching moment +365.5 N·m;
+  - the legacy: lift −50.9 N, drag +9.4 N, pitching moment +218.1 N·m.
+  - **The legacy has loads at rest.** Its tail and fin get the 0.42 blend toward the far wake
+    when V is 0, so it isn't true that it "has none at rest", as the plan said. Both
+    put a nose-up moment on a run-up: 1.7 times the legacy's in the strips.
+- **The cost** (B, 10⁴ evaluations a set on the cloud VM, interleaved, µs as median, p99 and
+  largest):
+
+  | set | Instant, thrust 0 (step 2's path) | Lagged, 1,600 N | `targets`, 1,600 N |
+  |---|---|---|---|
+  | free air | 22.3, 41.4, 79.0 | 22.9, 41.6, 187.4 | 17.0, 33.0, 98.7 |
+  | ground effect | 107.7, 140.3, 1,774 | 108.2, 140.1, 1,313 | 102.2, 134.3, 1,564 |
+
+  - The propwash adds about 0.6 µs at the median.
+  - `targets` costs most of an evaluation in ground effect, because the stage adds the tail's
+    and fin's own images too, which it doesn't need. Skipping them is a cost change for step
+    6 to take if its measurement needs it, as (b) is.
 
 ## Not in step 3
 

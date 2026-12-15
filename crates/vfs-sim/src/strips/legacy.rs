@@ -121,6 +121,20 @@ impl Legacy {
         f.thrust
     }
 
+    /// The legacy's force and moment about its CG, body axes, and its thrust, at a body velocity
+    /// through the air with no rotation, the propeller at `rpm` and full throttle, and an
+    /// elevator command (step 3's reported runs).
+    pub(crate) fn loads(&self, velocity: Vec3, rpm: f64, elevator: f64) -> (Vec3, Vec3, f64) {
+        let mut s = self.s.clone();
+        s.rpm = rpm;
+        s.velocity = rotate(s.attitude, velocity);
+        s.omega = unrotate(s.attitude, EARTH_RATE);
+        s.surfaces = [elevator * self.a.limits.elevator, 0.0, 0.0, 0.0];
+        let c = Controls { throttle: 1.0, ..self.c };
+        let f = evaluate_forces_internal(&s, &c, &self.env, &self.a).expect("the legacy's forces");
+        (f.force, f.moment, f.thrust)
+    }
+
     /// The dry mass, kg.
     pub(crate) fn mass(&self) -> f64 {
         mass_properties(&self.a, self.s.fuel).mass

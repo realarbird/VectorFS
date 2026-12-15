@@ -46,6 +46,8 @@ mod gate_w;
 mod legacy;
 #[cfg(test)]
 mod profile_runs;
+#[cfg(test)]
+mod report3;
 /// The trainer's frozen strip profile (docs/design/m7-strip-profile.rs, m7-strip-step1.md):
 /// test-only until its evaluator is admitted.
 #[cfg(test)]

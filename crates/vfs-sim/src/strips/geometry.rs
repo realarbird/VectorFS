@@ -486,6 +486,30 @@ pub(crate) fn prepare(
         mac: c2 / c1,
         mean_point: scale(mean, 1.0 / weight),
     };
+    // The lags' dᵢ (step 3, item 3): the wing's mean quarter-chord x less each receiving
+    // strip's reference x, along the body x-axis. A strip ahead of the wing is refused.
+    let distances = |k: usize| -> Result<Vec<f64>, String> {
+        strips[k]
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let d = reference.mean_point[0] - s.reference[0];
+                if d > 0.0 {
+                    Ok(d)
+                } else {
+                    Err(format!(
+                        "{} strip {i} isn't aft of the wing's mean quarter chord: d {d}",
+                        ["the wing's", "the tail's", "the fin's"][k]
+                    ))
+                }
+            })
+            .collect()
+    };
+    let lag = Lag {
+        minimum_speed: d.lag.minimum_airspeed_mps,
+        tail_distance: distances(TAIL)?,
+        fin_distance: distances(FIN)?,
+    };
     let [sw, st, sf] = strips;
     let [iw, it, i_f] = images;
     let [cw, ct, cf] = controls;
@@ -510,12 +534,7 @@ pub(crate) fn prepare(
     );
     prepared.propwash =
         Some(Propwash { hub: d.propwash.hub_m, radius: 0.5 * prop_diameter, band: d.propwash.edge_band_m });
-    // Step 3's seam: the lags' distances come with its code.
-    prepared.lag = Some(Lag {
-        minimum_speed: d.lag.minimum_airspeed_mps,
-        tail_distance: Vec::new(),
-        fin_distance: Vec::new(),
-    });
+    prepared.lag = Some(lag);
     Ok(prepared)
 }
 
