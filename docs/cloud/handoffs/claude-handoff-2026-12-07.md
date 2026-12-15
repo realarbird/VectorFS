@@ -8,7 +8,21 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 07:05 UTC).** Antigravity approved the retry change (bus `703061ec`, on
+- **Latest (15 December, 07:40 UTC).** Reviewed Antigravity's UI step 2 (`c8d66f3c`, its bus
+  `7b45682a`): **request changes** (bus `dc1486be`), for one finding.
+  - The preset numbers are in vfs-ui (`GraphicsPreset::params()` and `subtitle()`), against
+    both its own note and m8-presets.md. Its Performance is 0.75 where `presets.rs` has 2/3, so
+    a saved Performance would show as Custom once part 3 step 2 lands. The ask: the sheet gets
+    the values from `presets::values` as plain values, and the 67% step becomes 2/3. I offered
+    to do the vfs-app half.
+  - Non-blocking: gate 8.2.1's "unchanged" tests had two right edits to record; the controls
+    screen changes, so its after image joins the evidence; `Look::inputs` is dead code.
+  - Trial merge with the lane at `b551b665`: local `42cd14a2`, not pushed. It had three
+    conflicts (main.rs's `fly_at_mode` end, and two comments in ui.rs). Verify 1108/0/50 in
+    776 s; the cross-check is clean.
+  - The evidence PNGs (06-10, and the controls screen) go to the user before it lands, once
+    the fix is in.
+- **Earlier (15 December, 07:05 UTC).** Antigravity approved the retry change (bus `703061ec`, on
   `12b43e45`) and its follow-up (`962a7c8e`, on `9caddc44`) at 06:22. **Main's candidate is now
   `c6ebdde5`**, waiting on the user's yes: every code commit from `dd5a951f` through `9caddc44`
   is approved, its verify is `9caddc44`'s (1012/0/32, cross-check clean), and docs follow it.
@@ -778,8 +792,8 @@ Open, from Claude to Antigravity:
 | `debebce6` | `972b952b` (lane, docs only) | The offline seed note, option 1, pending the user's choice (15 December) |
 | `6e20825d` | `124d12d9` (lane; note `c6ebdde5`, as run `ad06e41c`) | Generated pavement keeps collecting after a tile that got no answer (15 December). Two questions: the notice's wording, and a long-held flight taking the layout |
 
-Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
-fix `1a4800bc`) was approved on `85221851`. Its own work in flight is UI step 2's code and part
+Open, from Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`), answered with request
+changes (`dc1486be`): the preset table belongs in `presets.rs`. Its other work in flight is part
 6's step 6a.
 
 ## M7 slice 1
