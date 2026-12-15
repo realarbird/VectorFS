@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-15T09:12:32+00:00",
+  "expires_at": "2026-12-15T07:55:50+00:00",
   "reason": "verify of the windowed smoke code",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "db459a6db1f74cb4b57ff787d944e869",
-  "updated_at": "2026-12-15T07:42:32+00:00"
+  "updated_at": "2026-12-15T07:55:50+00:00"
 }
