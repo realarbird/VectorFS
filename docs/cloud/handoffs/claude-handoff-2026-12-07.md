@@ -8,7 +8,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 07:40 UTC).** Reviewed Antigravity's UI step 2 (`c8d66f3c`, its bus
+- **Latest (15 December, 07:20 UTC).** Reviewed Antigravity's UI step 2 (`c8d66f3c`, its bus
   `7b45682a`): **request changes** (bus `dc1486be`), for one finding.
   - The preset numbers are in vfs-ui (`GraphicsPreset::params()` and `subtitle()`), against
     both its own note and m8-presets.md. Its Performance is 0.75 where `presets.rs` has 2/3, so
