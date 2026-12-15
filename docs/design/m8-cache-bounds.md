@@ -1,6 +1,7 @@
 # M8: a size bound on every streamed cache on disk
 
-**Status: a note with frozen gates (15 December), before any code.** Claude, the lead, wrote it.
+**Status: gates frozen (15 December, `05d4e482`), then coded (`ec473801`); all five passed ("As
+run"). It's with Antigravity for review.** Claude, the lead, wrote it.
 It's the exit gate's item 3 (m8-plan.md): "Imagery, elevation, buildings, snow maps and METAR
 stream into a per-user cache with a size bound."
 
@@ -79,6 +80,34 @@ are far under both defaults.
 
 No capture is part of the gate: no drawing path changes, and gate 4's second run shows nothing
 is removed under the defaults.
+
+## As run (15 December)
+
+The code is `ec473801` on the lane.
+
+1. **Gate 1 passed.** `landcover::tests::the_cache_is_held_to_its_budget` passes. With
+   `budget.written` dropped from `WorldCover::keep`, it fails at its 10 s deadline.
+2. **Gate 2 passed.** `snow::tests::the_cache_is_held_to_its_budget` passes. With
+   `budget.written` dropped from `SnowSource::keep`, it fails at its 10 s deadline.
+3. **Gate 3 passed.** Terrarium's five cache tests pass. Their only change is a two-line helper
+   in their module that calls the sweep with the name "Terrarium", as they always called it. The
+   default, `VFS_TERRARIUM_CACHE_MB` and the log lines' words are as they were.
+4. **Gate 4 passed.** The release app's `--smoke-window` ran under Xvfb with only `HOME`, `PATH`,
+   the display, `VFS_CACHE` and the limits set. Each run had a scratch copy of this checkout's cache,
+   with elevation hard-linked.
+   - **Limits of 1 and 3 MiB:**
+     - The startup sweeps took land cover from 3,524,630 bytes to 1,039,519 (43 files removed), and
+       snow from 8,444,115 to 2,845,881, keeping the map written last (day 347).
+     - The app then fetched 14 December's map (day 348). That sweep removed day 347, leaving
+       2,825,183 bytes: the newest map, alone.
+     - No `.partial` file was left. The smoke drew in 3 frames and exited 0.
+   - **The defaults:** no sweep removed anything. All 247 files outside elevation are there after,
+     joined by day 348's map, and all 9,029 elevation files are still the hard-linked originals.
+     Exit 0.
+5. **Gate 5 passed.**
+   - fmt and clippy `-D warnings` on vfs-world are clean.
+   - `cargo xtask verify` on `ec473801` exited 0 in 1407 s: 1104 passed, 0 failed, 50 ignored.
+   - `scripts/cloud/cross-check.sh` is clean on Windows and macOS (170 s).
 
 ## Not in this
 
