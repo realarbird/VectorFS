@@ -8,6 +8,7 @@
 //! - `trim_with` is `trim_aircraft`'s Gauss-Newton, generic over a derivatives function, with the
 //!   flaps a fixed input (item 5, finding 3).
 use std::cell::{Cell, RefCell};
+use std::time::{Duration, Instant};
 
 use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState};
 use vfs_core::geodesy::{EARTH_RATE, from_ecef, ned_basis};
@@ -53,6 +54,28 @@ thread_local! {
     static STAGES: RefCell<Option<Vec<StageMemory>>> = const { RefCell::new(None) };
     /// Gate H item 10: the stages' force is the legacy's whole, `evaluate_forces_legacy_view`.
     static LEGACY_FORCES: Cell<bool> = const { Cell::new(false) };
+    /// The reported tick cost: when set, the time spent in the strips' evaluations and targets.
+    static STRIP_TIME: Cell<Option<Duration>> = const { Cell::new(None) };
+}
+
+/// Runs `f`, and returns the time it spent in the strips' evaluations and targets.
+pub(crate) fn timing_strips<R>(f: impl FnOnce() -> R) -> (R, Duration) {
+    STRIP_TIME.with(|c| c.set(Some(Duration::ZERO)));
+    let r = f();
+    let spent = STRIP_TIME.with(|c| c.take()).unwrap_or_default();
+    (r, spent)
+}
+
+/// `f`, timed into `STRIP_TIME` when it's set.
+fn timed<T>(f: impl FnOnce() -> T) -> T {
+    if STRIP_TIME.with(Cell::get).is_none() {
+        return f();
+    }
+    let start = Instant::now();
+    let r = f();
+    let spent = start.elapsed();
+    STRIP_TIME.with(|c| c.set(c.get().map(|t| t + spent)));
+    r
 }
 
 /// Runs `f` with `fault` injected, and clears it after.
@@ -224,7 +247,7 @@ impl Harness {
     ) -> Result<(ForceResult, Output), FlightError> {
         let mut f = evaluate_forces_without_airframe(s, c, env, &self.a)?;
         let input = self.input(env, s, c, &f);
-        let out = try_evaluate_with(&self.p, &self.settings, &input, downwash, scratch)
+        let out = timed(|| try_evaluate_with(&self.p, &self.settings, &input, downwash, scratch))
             .map_err(FlightError::Strips)?;
         let moment = sub(out.moment, cross(f.cg, out.force));
         f.force = add(f.force, out.force);
@@ -286,7 +309,7 @@ impl Harness {
         let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..s.clone() };
         let f = evaluate_forces_without_airframe(&normalized, c, env, &self.a)?;
         let input = self.input(env, &normalized, c, &f);
-        try_targets(&self.p, &self.settings, &input, scratch).map_err(FlightError::Strips)
+        timed(|| try_targets(&self.p, &self.settings, &input, scratch)).map_err(FlightError::Strips)
     }
 
     /// The memory at its targets at `s`: a settled start (item 5).
