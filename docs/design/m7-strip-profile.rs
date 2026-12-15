@@ -406,6 +406,52 @@ const FIGURE_53_CL_MAX: [(f64, f64); 6] = [
     (30.0, 1.934582),
 ];
 
+/// NACA Report 661 (Abbott and Greenberg, 1939), Table I: the NACA 23012 with a 0.20c plain flap,
+/// upright, at the flaps' deflections, as (δ°, c_l_max, α_l0°). Both passes read these digits and
+/// a second reader agreed on the 5° row (m7-strip-flaps-reads.json; m7-strip-flaps.md, D1).
+pub(crate) const REPORT_661_PLAIN_FLAP: [(f64, f64, f64); 6] = [
+    (0.0, 1.74, -1.2),
+    (5.0, 1.83, -3.6),
+    (10.0, 1.92, -6.0),
+    (15.0, 2.02, -9.1),
+    (20.0, 2.11, -10.5),
+    (30.0, 2.19, -12.3),
+];
+
+/// The flaps' large-deflection factor table and cl_max increment from Report 661's reads, by the
+/// frozen method (m7-strip-step1.md, "The large-deflection factor, normalized"; m7-strip-flaps.md,
+/// section 3), checked by D2 against the reads file's hand computation:
+/// - s(δ) = α_l0(0) − α_l0(δ), and r(δ) = s(δ) / (0.550 δ);
+/// - N₊, the least-squares slope through the origin of s against 0.550 δ over +5° and +10°;
+/// - the table: (0, 1), then min(1, r(δ) / N₊) at each deflection read;
+/// - the increment: (c_l_max(δ) − c_l_max(0)) × τ(the flaps' cf) / τ(0.20), from (0, 0).
+pub(crate) fn report_661_flaps() -> (Vec<[f64; 2]>, Vec<[f64; 2]>) {
+    const TAU_REFERENCE: f64 = 0.550;
+    let rows = &REPORT_661_PLAIN_FLAP;
+    let (zero_lift, cl_max_zero) = (rows[0].2, rows[0].1);
+    let shift = |row: &(f64, f64, f64)| zero_lift - row.2;
+    let (mut sx, mut xx) = (0.0, 0.0);
+    for row in rows.iter().filter(|row| row.0 == 5.0 || row.0 == 10.0) {
+        let x = TAU_REFERENCE * row.0;
+        sx += shift(row) * x;
+        xx += x * x;
+    }
+    let normalizer = sx / xx;
+    let factor = rows
+        .iter()
+        .map(|row| {
+            if row.0 == 0.0 {
+                [0.0, 1.0]
+            } else {
+                [row.0 * DEG, (shift(row) / (TAU_REFERENCE * row.0) / normalizer).min(1.0)]
+            }
+        })
+        .collect();
+    let scale = glauert_tau(FLAP_CHORD_FRACTION) / glauert_tau(0.20);
+    let increment = rows.iter().map(|row| [row.0 * DEG, (row.1 - cl_max_zero) * scale]).collect();
+    (factor, increment)
+}
+
 /// The flaps' cl_max increment: Figure 53's cl_max(δ) − cl_max(0), scaled by τ(the flaps' cf) /
 /// τ(0.20), both from `glauert_tau` (answer 7).
 fn flaps_cl_max() -> Vec<[f64; 2]> {

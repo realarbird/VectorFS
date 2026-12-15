@@ -261,3 +261,17 @@ it's two readers agreeing, not two independent instruments. It's the reads file'
 `second_reader`, beside A and B.
 
 The lead: D1 stands, and the profile change can go ahead on 1.83 and −3.6.
+
+## D2, as committed (15 December)
+
+- **The code** is `report_661_flaps()` in `docs/design/m7-strip-profile.rs`, with the 12 reads
+  as `REPORT_661_PLAIN_FLAP`. It's the frozen method of section 3, and the profile commit's
+  tables will be its output, so D2 checks the code the profile uses.
+- **Nothing calls it yet but D2**, so the profile's definition, and its pin, are unchanged by
+  this commit.
+- **The test** is `strips/gate_d2.rs`. It checks that:
+  - each of the 12 values in the reads file has both passes' digits, equal to the code's
+    constant;
+  - the code's six-entry table and six increments match the hand computation's to 1e-12 in
+    every entry, deflection and value alike.
+- It runs once, on this commit.
