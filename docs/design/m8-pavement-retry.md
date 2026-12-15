@@ -4,7 +4,8 @@
 four gates passed (15 December, "As run"). A change to vfs-app's pavement load (`pavement.rs`) and
 the `--generated-pavement` capture's wait. It follows m8-vector-retry.md, "Not in this change".
 Approved (bus `5affa295`). Its review follow-up, a newer planet starting the unanswered set again,
-has its gates frozen before code at the end.**
+is at the end: gates frozen before code (`cf2115a9`), the code (`c5c24946`), all four gates passed,
+for Antigravity's review.**
 
 ## The problem
 
@@ -182,3 +183,18 @@ leaves `unanswered` as it was.
    reverted, the source compared byte for byte with a copy.
 4. **The full `cargo xtask verify`** with fmt and clippy `-D warnings`, and
    `scripts/cloud/cross-check.sh` clean on Windows and macOS.
+
+### As run (15 December)
+
+The code is `c5c24946`: `self.unanswered.clear()` in `restart()`'s `Waiting` arm, and the test
+`a_newer_planet_asks_again_for_a_tile_that_got_no_answer`.
+- **Gates 1 and 2 pass.** `cargo test -p vfs-app --bin vectorfs -- pavement::`: 7 passed,
+  0 failed. These are the new test, (a) to (c), and the six existing tests, unchanged.
+- **Gate 3 passes.** Run once with the new line removed: the new test fails at 1(a)'s
+  `assert!(!load.settled(), …)`, and the other six pass. The source was restored from a copy and
+  compared byte for byte.
+- **Gate 4 passes.**
+  - The verify on `c5c24946` exited 0 in 1058 s: 1102 passed, 0 failed, 50 ignored.
+  - `scripts/cloud/cross-check.sh` is clean on `x86_64-pc-windows-msvc` and
+    `aarch64-apple-darwin`.
+  - fmt and clippy `-p vfs-app --all-targets -D warnings` are clean.
