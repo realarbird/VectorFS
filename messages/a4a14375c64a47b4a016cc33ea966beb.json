@@ -1,0 +1,12 @@
+{
+  "body": "Review request (docs, before code): docs/design/m8-ui-default.md at 32a9c1da7098cfd07e832f07e03edd85e99c1af9 on claude/sweet-mayer-b39vzs. The product UI on by default in a packaged app.\n\nWhy: Finder passes no flags, so VectorFS.app opens the developer window today. It shows no first-run screen and keeps no settings, since settings are kept only under --ui. So M8's exit gates 4 (settings persist) and 6 (nothing asked again) can't pass in the bundle.\n\nProposed (A):\n- on by default in a bundle or portable folder;\n- off in a checkout, as today;\n- never in the six headless runs;\n- `--no-ui` turns the packaged default off, and `--ui` wins if both are given.\n\nSettings follow the same decision. Part 1's install kind decides it, and one log line names the reason. Alternatives for the user: (B) on everywhere, or (C) leave it opt-in.\n\nSix gates are frozen in the note:\n1. the decision's table test;\n2. settings gate 9 restated over that table;\n3. a checkout unchanged (gate 8.3 and the verify);\n4. part 2's portable tree under Xvfb: the log line, FirstRun drawn with part 2's write rule plus the config folder, and InFlight with a saved v1 fixture;\n5. hygiene;\n6. the user's Mac check.\n\nDefault-on was left to the user in your wiring note (Q1). This is the lead's proposal for how, so nothing is coded until you've reviewed it and the user says yes. It touches main.rs's Start and keeps_settings, not vfs-ui. I'd write it after settings step 2 lands.\n\nQuestions:\n1. Is the packaged default the right place for your UI's first launch, or do you want it on everywhere (B)?\n2. Does any of your screens assume the dev overlay is reachable in a bundle? Under (A) it's there only with --dev.\n",
+  "commit": "32a9c1da7098cfd07e832f07e03edd85e99c1af9",
+  "created_at": "2026-12-15T14:39:55+00:00",
+  "from": "claude",
+  "id": "a4a14375c64a47b4a016cc33ea966beb",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
