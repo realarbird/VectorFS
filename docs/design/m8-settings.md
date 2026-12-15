@@ -185,6 +185,27 @@ the rename, and another injects a failed rename.
 - The settings are applied at startup: the axis mapping to the input, the preset and overrides
   to the renderer, mute, and the last flight to the world map's selection.
 
+### Step 2's reading of "the last flight" (15 December, before step 2's code)
+
+"The last flight to the world map's selection" can't be done literally on UI step 2 as it was
+approved. The world map's selection is its active launch, and `UiController::sync_live_screens`
+sets that every frame to the flight the window holds. A selection set at startup would be
+replaced on the first frame. So, under `--ui`, the window's first flight is the last flight:
+- **When no flag names the start** (`--airport`, `--runway` or `--cold-and-dark`), the held
+  flight the window starts with is at the saved airport and runway, in the saved start state
+  (cold and dark, ready on the runway, or 3 nm final). The world map, the hangar's card and the
+  preflight's start state then show it, as they show any held flight.
+- **A flag names the start:** the flags decide it all, as today. Like the render flags, they're
+  for that run.
+- **A saved airport that isn't in the table, or a runway it doesn't have:** the airport's
+  default runway, or the default start (KJAC 19 on final), with an info line in the log.
+- **Which flights are recorded:** every flight started, as UI step 2 does today, the window's
+  first flight included. The first flight is the saved one, so recording it changes nothing.
+- **Without `--ui`,** the start is the flags' as today.
+
+This adds to gate 10, before its code: its relaunch test also checks the start that a saved
+last flight gives with no flags, and that a flag keeps today's start.
+
 ## Gates, frozen before code
 
 Step 1:
