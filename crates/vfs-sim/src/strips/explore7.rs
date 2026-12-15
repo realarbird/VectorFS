@@ -24,17 +24,34 @@
 //! - `explore_7c_the_fin_in_sideslip`, after (a) read: at W1's trim, the same sweeps, the
 //!   strips' fin alone. It reports its lift and drag in body axes, and its pitching moment split
 //!   into the x-forces' part, the z-forces' part and its sections' own moments.
-use vfs_core::geodesy::EARTH_RATE;
-use vfs_core::math::{DEG, add, cross, norm, qnormalize, rotate, sub, unrotate};
+//! - `explore_7d_the_break_against_the_rudder`, the lead's third item (named (c) in the lead's
+//!   list; (c) was taken, so (d)): P1's and P4's break, the strips only. S1's entry is flown
+//!   again to the break by a replica of gate 7's pilot (gate7.rs is frozen and its engine is
+//!   private), and the replica's break is checked bit for bit against `gate7::fly`'s record,
+//!   and its continuation under the pro-spin's commands against the record's 2 Hz history,
+//!   before anything is printed. It reports the rolling and yawing moments split six ways:
+//!   the left wing's strips, the right wing's, the tail's, the fin's (its rudder with it), the
+//!   body element's and the rest's (the propeller's and the gyroscopic terms):
+//!   - every 0.25 s over the 5 s before the break, as flown and with the aileron and rudder
+//!     surfaces neutral (the holds' residuals removed);
+//!   - at the break, with the rudder neutral, at full pro-spin, and with the other surfaces
+//!     varied, then with p scaled from 0 to twice the break's;
+//!   - over the 2 s after the break, flown on with the pro-spin's commands, and again with the
+//!     rudder neutral.
+use vfs_core::geodesy::{EARTH_RATE, from_ecef, ned_basis, ned_quaternion};
+use vfs_core::math::{
+    DEG, add, clamp, cross, dot, euler, inverse, mat_vec, norm, qconj, qmul, qnormalize, rotate, scale, sub,
+    unrotate,
+};
 use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, ForceResult, SimulationState};
 
 use super::evaluate::{Downwash, Scratch};
-use super::flight::{FlightError, Harness, trim_strips, trim_with};
+use super::flight::{Flight, FlightError, Harness, trim_strips, trim_with};
 use super::gate_h::{KT, condition, env, the_harness};
-use super::gate7::flights;
+use super::gate7::{Model, Script, Spec, flights, fly};
 use super::geometry::{FIN, TAIL, WING};
 use crate::aerodynamics::{evaluate_forces_legacy_view, evaluate_forces_without_airframe};
-use crate::dynamics::derivatives;
+use crate::dynamics::{PHYSICS_DT, derivatives};
 
 type Vec3 = [f64; 3];
 
@@ -387,6 +404,455 @@ fn explore_7c_the_fin_in_sideslip() {
                 from_z / k,
                 own / k,
             );
+        }
+    }
+}
+
+// Exploration (d). The entry's constants, copied from gate7.rs (section 4, frozen there); the
+// replica is checked against `gate7::fly` before anything is read from it.
+const SETTLE_S: f64 = 2.0;
+const RAMP_PER_S: f64 = 0.015;
+const K_PHI: f64 = 1.5;
+const K_P: f64 = 0.3;
+const K_BETA: f64 = 3.0;
+const BREAK_Q: f64 = -2.0 * DEG;
+const BREAK_Q_S: f64 = 0.25;
+const BREAK_BANK: f64 = 15.0 * DEG;
+const BREAK_FULL_AFT_S: f64 = 3.0;
+/// Sea level ISA density, kg/m³, for EAS.
+const RHO0: f64 = 1.225;
+/// The samples' spacing, ticks (0.25 s), and the spans read before and after the break, s.
+const SAMPLE_EVERY: u64 = 30;
+const BEFORE_S: f64 = 5.0;
+const AFTER_S: f64 = 2.0;
+
+/// What gate 7's observer reads at a state, angles in rad and rates in rad/s.
+#[derive(Debug, Clone, Copy)]
+struct Seen {
+    eas: f64,
+    alpha: f64,
+    beta: f64,
+    phi: f64,
+    p: f64,
+    q: f64,
+    r: f64,
+    turn: f64,
+    warning: f64,
+}
+
+/// Gate 7's `Engine::observe`, its fields the pilot and this exploration read.
+fn seen(h: &Harness, env: &EnvironmentSnapshot, flight: &Flight, c: &Controls, sc: &mut Scratch) -> Seen {
+    let s = &flight.state;
+    let attitude = qnormalize(s.attitude).expect("normalizes");
+    let normalized = SimulationState { attitude, ..s.clone() };
+    let (f, _) = h.forces(env, &normalized, c, Downwash::Lagged(&flight.memory), sc).expect("evaluates");
+    let g = from_ecef(s.position);
+    let angles = euler(qmul(qconj(ned_quaternion(g.lat, g.lon).expect("the NED frame")), attitude));
+    let rates = sub(s.omega, unrotate(attitude, EARTH_RATE));
+    let down = ned_basis(g.lat, g.lon)[2];
+    Seen {
+        eas: f.tas * (f.atmosphere.density / RHO0).sqrt(),
+        alpha: f.alpha,
+        beta: f.beta,
+        phi: angles[0],
+        p: rates[0],
+        q: rates[1],
+        r: rates[2],
+        turn: dot(rotate(attitude, rates), down),
+        warning: f.stall,
+    }
+}
+
+/// Gate 7's `Held`.
+#[derive(Debug, Clone, Copy, Default)]
+struct Held(Option<f64>);
+
+impl Held {
+    fn for_at_least(&mut self, on: bool, t: f64, span: f64) -> bool {
+        if !on {
+            self.0 = None;
+            return false;
+        }
+        let since = *self.0.get_or_insert(t);
+        t - since >= span - 1e-9
+    }
+}
+
+/// S1's entry flown to its break as gate 7 flies it: the flight at the break, the tick's
+/// index, the commands in effect over the tick before it, the trim's commands, the break's EAS
+/// and kind, and the flight with its commands every SAMPLE_EVERY ticks before it.
+struct AtBreak {
+    flight: Flight,
+    k: u64,
+    c: Controls,
+    trim: Controls,
+    eas: f64,
+    kind: char,
+    samples: Vec<(u64, Flight, Controls)>,
+}
+
+fn to_the_break(h: &Harness, env: &EnvironmentSnapshot, spec: &Spec) -> AtBreak {
+    let p = condition(spec.start_kt, spec.fuel, 0.0);
+    let mut tick = h.scratch();
+    let (mut flight, trim, _) =
+        trim_strips(h, env, &p, spec.flaps_deg / 30.0, &mut tick).expect("the strips trim");
+    let mut look = h.scratch();
+    let e_trim = trim.elevator;
+    let mut c = trim;
+    let mut entry_start: Option<f64> = None;
+    let (mut nose, mut full_aft) = (Held::default(), Held::default());
+    let mut samples = vec![];
+    let mut k: u64 = 0;
+    loop {
+        let t = k as f64 * PHYSICS_DT;
+        let x = seen(h, env, &flight, &c, &mut look);
+        if k.is_multiple_of(SAMPLE_EVERY) {
+            samples.push((k, flight.clone(), c));
+        }
+        let aft = c.elevator > e_trim;
+        let a_fires = nose.for_at_least(aft && x.q < BREAK_Q, t, BREAK_Q_S);
+        let c_fires = full_aft.for_at_least(c.elevator >= 1.0, t, BREAK_FULL_AFT_S);
+        let b_fires = x.phi.abs() > BREAK_BANK && x.warning > 0.0;
+        if entry_start.is_some() {
+            let kind = if a_fires {
+                Some('a')
+            } else if b_fires {
+                Some('b')
+            } else if c_fires {
+                Some('c')
+            } else {
+                None
+            };
+            if let Some(kind) = kind {
+                let from = k.saturating_sub((BEFORE_S / PHYSICS_DT).round() as u64);
+                samples.retain(|(j, _, _)| *j >= from);
+                return AtBreak { flight, k, c, trim, eas: x.eas, kind, samples };
+            }
+        }
+        if entry_start.is_none() && t >= SETTLE_S - 1e-9 {
+            entry_start = Some(t);
+        }
+        let bank_hold = clamp(K_PHI * (0.0 - x.phi) - K_P * x.p, -1.0, 1.0);
+        let beta_hold = clamp(K_BETA * x.beta, -1.0, 1.0);
+        c = match entry_start {
+            None => Controls { elevator: e_trim, aileron: bank_hold, rudder: beta_hold, ..trim },
+            Some(t0) => Controls {
+                elevator: (e_trim + RAMP_PER_S * (t - t0)).min(1.0),
+                aileron: bank_hold,
+                rudder: beta_hold,
+                throttle: 0.0,
+                ..trim
+            },
+        };
+        flight = h.tick(env, &flight, &c, &mut tick, PHYSICS_DT).expect("ticks");
+        assert!(!flight.state.crashed, "the replica reached the ground");
+        k += 1;
+    }
+}
+
+/// Flies on from the break with `c` held for AFTER_S, the flight with its tick's index every
+/// SAMPLE_EVERY ticks (on gate 7's clock) after the break.
+fn fly_on(h: &Harness, env: &EnvironmentSnapshot, at: &AtBreak, c: &Controls) -> Vec<(u64, Flight)> {
+    let mut tick = h.scratch();
+    let mut flight = at.flight.clone();
+    let mut out = vec![];
+    let end = at.k + (AFTER_S / PHYSICS_DT).round() as u64;
+    for k in at.k + 1..=end {
+        flight = h.tick(env, &flight, c, &mut tick, PHYSICS_DT).expect("ticks");
+        if k.is_multiple_of(SAMPLE_EVERY) {
+            out.push((k, flight.clone()));
+        }
+    }
+    out
+}
+
+/// One strips evaluation's moments about the CG split six ways: the left wing's strips (body
+/// y < 0), the right wing's, the tail's, the fin's (its rudder with it), the body element's and
+/// the rest's (the propeller's and the gyroscopic terms); with each wing's mean α_e.
+struct Sides {
+    f: ForceResult,
+    parts: [Vec3; 6],
+    wings: [f64; 2],
+}
+
+fn sides_read(
+    h: &Harness,
+    env: &EnvironmentSnapshot,
+    s: &SimulationState,
+    c: &Controls,
+    downwash: Downwash,
+    sc: &mut Scratch,
+) -> Sides {
+    let read = strips_read(h, env, s, c, downwash, sc).expect("evaluates");
+    let mut wing = [[0.0; 3]; 2];
+    let (mut sum, mut n) = ([0.0; 2], [0.0; 2]);
+    for (i, strip) in h.p.systems[WING].strips.iter().enumerate() {
+        let side = usize::from(strip.reference[1] > 0.0);
+        let r = &sc.work[WING].records[i];
+        let m = add(cross(sub(strip.reference, read.f.cg), add(r.lift, r.drag)), r.moment);
+        wing[side] = add(wing[side], m);
+        sum[side] += r.alpha_e;
+        n[side] += 1.0;
+    }
+    let p = read.parts;
+    Sides {
+        f: read.f,
+        parts: [wing[0], wing[1], p[TAIL], p[FIN], p[3], p[4]],
+        wings: [sum[0] / n[0], sum[1] / n[1]],
+    }
+}
+
+/// C_l and C_n, total then split, at 6 decimals; and each wing's mean α_e, °.
+fn split_text(h: &Harness, x: &Sides) -> String {
+    let k = qs(&h.a, &x.f) * h.a.wing_span;
+    let row = |axis: usize| {
+        let v: Vec<String> = x.parts.iter().map(|m| format!("{:+.6}", m[axis] / k)).collect();
+        format!("{:+.6} [{}]", x.f.moment[axis] / k, v.join(" "))
+    };
+    format!("C_l {} C_n {} α_e L {:6.2} R {:6.2}", row(0), row(2), x.wings[0] / DEG, x.wings[1] / DEG)
+}
+
+/// The state with its body rates (relative to the earth) set to `rates`.
+fn with_rates(s: &SimulationState, rates: Vec3) -> SimulationState {
+    let attitude = qnormalize(s.attitude).expect("normalizes");
+    SimulationState { omega: add(rates, unrotate(attitude, EARTH_RATE)), ..s.clone() }
+}
+
+/// A history line's columns (gate 7's `line`): t, then φ (column 4), p (6) and r (8).
+fn history_at(history: &[String], t: f64) -> Option<Vec<String>> {
+    history.iter().find_map(|l| {
+        let cols: Vec<String> = l.split_whitespace().map(str::to_owned).collect();
+        let lt: f64 = cols.first()?.parse().ok()?;
+        ((lt - t).abs() < 1e-6).then_some(cols)
+    })
+}
+
+#[test]
+#[ignore = "step 4b's exploration (d), not a gate: run once by hand, in release, its output committed before it's read"]
+fn explore_7d_the_break_against_the_rudder() {
+    let h = the_harness();
+    let env = env();
+    let l = &h.a.limits;
+    let specs: Vec<Spec> = flights().into_iter().filter(|s| s.id == "P1" || s.id == "P4").collect();
+    assert_eq!(specs.len(), 2, "P1 and P4 are in the list");
+
+    // The checks first: the replica's break against gate 7's record, bit for bit, and its
+    // continuation under the pro-spin's commands against the record's history.
+    let mut runs = vec![];
+    for spec in &specs {
+        let Script::Spin { direction, .. } = spec.script else { panic!("{} is a spin", spec.id) };
+        let record = fly(&h, &env, Model::Strips, spec);
+        let b = record.brk.expect("gate 7's record has a break");
+        let at = to_the_break(&h, &env, spec);
+        let t_b = at.k as f64 * PHYSICS_DT;
+        assert!(
+            t_b.to_bits() == b.t.to_bits() && at.eas.to_bits() == b.eas.to_bits() && at.kind == b.kind,
+            "{}: the replica's break (t {t_b}, EAS {}, {}) isn't gate 7's (t {}, EAS {}, {})",
+            spec.id,
+            at.eas,
+            at.kind,
+            b.t,
+            b.eas,
+            b.kind
+        );
+        let pro = Controls { elevator: 1.0, aileron: 0.0, rudder: direction, throttle: 0.0, ..at.trim };
+        let scripted = fly_on(&h, &env, &at, &pro);
+        let mut look = h.scratch();
+        let mut compared = 0;
+        for (k, flight) in &scripted {
+            let t = *k as f64 * PHYSICS_DT;
+            let Some(cols) = history_at(&record.history, t) else { continue };
+            let x = seen(&h, &env, flight, &pro, &mut look);
+            let mine =
+                [format!("{:.2}", x.phi / DEG), format!("{:.1}", x.p / DEG), format!("{:.1}", x.r / DEG)];
+            let theirs = [cols[4].clone(), cols[6].clone(), cols[8].clone()];
+            assert_eq!(
+                mine, theirs,
+                "{}: the replica's continuation at t {t} isn't gate 7's history",
+                spec.id
+            );
+            compared += 1;
+        }
+        assert!(compared >= 3, "{}: only {compared} history lines compared", spec.id);
+        let neutral = Controls { rudder: 0.0, ..pro };
+        let unruddered = fly_on(&h, &env, &at, &neutral);
+        println!(
+            "{}: the replica's break is gate 7's, t {t_b:.4} s, EAS {:.2} kt, ({}); its continuation matches the history at {compared} lines",
+            spec.id,
+            at.eas / KT,
+            at.kind
+        );
+        runs.push((spec, direction, at, pro, scripted, neutral, unruddered));
+    }
+
+    println!();
+    println!("exploration (d), not a gate: the break's asymmetry against the rudder, the strips");
+    println!(
+        "C_l = M_x / (q S b), C_n = M_z / (q S b), about the CG; right roll and nose right positive; split [left wing, right wing, tail, fin with rudder, body, propeller and gyroscopic]"
+    );
+    println!("surfaces as fractions of their limits; α_e each wing's mean over its strips");
+    for (spec, direction, at, pro, scripted, neutral, unruddered) in &runs {
+        let mut sc = h.scratch();
+        let t_b = at.k as f64 * PHYSICS_DT;
+        println!();
+        println!(
+            "==== {} (fuel {:.1} kg), break at {t_b:.4} s; the pro-spin rudder is {direction:+.0} ({}) ====",
+            spec.id,
+            spec.fuel,
+            if *direction < 0.0 { "left" } else { "right" }
+        );
+
+        println!();
+        println!(
+            "-- before the break, every 0.25 s: as flown, then with the aileron and rudder surfaces neutral --"
+        );
+        for (k, flight, c) in &at.samples {
+            let s = &flight.state;
+            let x = seen(&h, &env, flight, c, &mut sc);
+            let flown = sides_read(&h, &env, s, c, Downwash::Lagged(&flight.memory), &mut sc);
+            let mut surf = s.surfaces;
+            surf[1] = 0.0;
+            surf[2] = 0.0;
+            let bare_s = SimulationState { surfaces: surf, ..s.clone() };
+            let bare_c = Controls { aileron: 0.0, rudder: 0.0, ..*c };
+            let bare = sides_read(&h, &env, &bare_s, &bare_c, Downwash::Lagged(&flight.memory), &mut sc);
+            println!(
+                "t {:6.2} EAS {:5.2} α {:5.2} β {:+6.3} φ {:+7.3} p {:+6.2} r {:+6.2} ail {:+.4} rud {:+.4} RPM {:4.0} warn {:.2}",
+                *k as f64 * PHYSICS_DT,
+                x.eas / KT,
+                x.alpha / DEG,
+                x.beta / DEG,
+                x.phi / DEG,
+                x.p / DEG,
+                x.r / DEG,
+                s.surfaces[1] / l.aileron,
+                s.surfaces[2] / l.rudder,
+                s.rpm,
+                x.warning
+            );
+            println!("    flown {}", split_text(&h, &flown));
+            println!("    bare  {}", split_text(&h, &bare));
+        }
+
+        println!();
+        let s = &at.flight.state;
+        let mem = &at.flight.memory;
+        let x = seen(&h, &env, &at.flight, &at.c, &mut sc);
+        println!(
+            "-- at the break: EAS {:.2} kt, α {:.2}°, β {:+.3}°, φ {:+.2}°, p {:+.2} q {:+.2} r {:+.2} °/s, surfaces elevator {:+.4} aileron {:+.4} rudder {:+.4}, RPM {:.0}, warning {:.2} --",
+            x.eas / KT,
+            x.alpha / DEG,
+            x.beta / DEG,
+            x.phi / DEG,
+            x.p / DEG,
+            x.q / DEG,
+            x.r / DEG,
+            s.surfaces[0] / l.elevator,
+            s.surfaces[1] / l.aileron,
+            s.surfaces[2] / l.rudder,
+            s.rpm,
+            x.warning
+        );
+        let base = sides_read(&h, &env, s, &at.c, Downwash::Lagged(mem), &mut sc);
+        let i = base.f.inertia;
+        println!(
+            "inertia kg m²: xx {:.1} yy {:.1} zz {:.1}, the tensor's xz element {:+.1}; q S b {:.1} N m",
+            i[0],
+            i[4],
+            i[8],
+            i[2],
+            qs(&h.a, &base.f) * h.a.wing_span
+        );
+        let inv = inverse(i).expect("the inertia inverts");
+        let coupling = scale(mat_vec(inv, cross(s.omega, mat_vec(i, s.omega))), -1.0);
+        println!(
+            "the inertial coupling −I⁻¹ (ω × I ω): ṗ {:+.2} q̇ {:+.2} ṙ {:+.2} °/s²",
+            coupling[0] / DEG,
+            coupling[1] / DEG,
+            coupling[2] / DEG
+        );
+        let surfaces = |e: Option<f64>, a: Option<f64>, r: Option<f64>| {
+            let mut v = s.surfaces;
+            if let Some(e) = e {
+                v[0] = e * l.elevator;
+            }
+            if let Some(a) = a {
+                v[1] = a * l.aileron;
+            }
+            if let Some(r) = r {
+                v[2] = r * l.rudder;
+            }
+            v
+        };
+        let d = *direction;
+        let cases: [(&str, [f64; 4], Controls); 7] = [
+            ("as at the break", s.surfaces, at.c),
+            ("rudder neutral", surfaces(None, None, Some(0.0)), Controls { rudder: 0.0, ..at.c }),
+            ("rudder full pro-spin", surfaces(None, None, Some(d)), Controls { rudder: d, ..at.c }),
+            ("aileron neutral", surfaces(None, Some(0.0), None), Controls { aileron: 0.0, ..at.c }),
+            (
+                "aileron, rudder neutral",
+                surfaces(None, Some(0.0), Some(0.0)),
+                Controls { aileron: 0.0, rudder: 0.0, ..at.c },
+            ),
+            ("pro-spin's surfaces", surfaces(Some(1.0), Some(0.0), Some(d)), *pro),
+            ("same, rudder neutral", surfaces(Some(1.0), Some(0.0), Some(0.0)), *neutral),
+        ];
+        for (label, surf, c) in &cases {
+            let st = SimulationState { surfaces: *surf, ..s.clone() };
+            let x = sides_read(&h, &env, &st, c, Downwash::Lagged(mem), &mut sc);
+            let acc = mat_vec(inv, x.f.moment);
+            println!(
+                "{label:<24} {} | I⁻¹M: ṗ {:+7.2} ṙ {:+7.2} °/s²",
+                split_text(&h, &x),
+                acc[0] / DEG,
+                acc[2] / DEG
+            );
+        }
+
+        println!();
+        println!(
+            "-- at the break, p scaled (q and r as at the break, the surfaces as at the break with the rudder set) --"
+        );
+        let rates = sub(s.omega, unrotate(qnormalize(s.attitude).expect("normalizes"), EARTH_RATE));
+        for rudder in [0.0, d] {
+            for m in [0.0, 0.5, 1.0, 1.5, 2.0] {
+                let st = SimulationState {
+                    surfaces: surfaces(None, None, Some(rudder)),
+                    ..with_rates(s, [m * rates[0], rates[1], rates[2]])
+                };
+                let c = Controls { rudder, ..at.c };
+                let x = sides_read(&h, &env, &st, &c, Downwash::Lagged(mem), &mut sc);
+                println!(
+                    "rudder {rudder:+.0} p {:+7.2} °/s (p̂ {:+.4}) {}",
+                    m * rates[0] / DEG,
+                    m * rates[0] * h.a.wing_span / (2.0 * x.f.tas),
+                    split_text(&h, &x)
+                );
+            }
+        }
+
+        for (label, c, flown) in
+            [("the pro-spin's commands", pro, scripted), ("the same, rudder neutral", neutral, unruddered)]
+        {
+            println!();
+            println!("-- after the break, {label} (rudder {:+.0}), every 0.25 s --", c.rudder);
+            for (k, flight) in flown {
+                let x = seen(&h, &env, flight, c, &mut sc);
+                let read = sides_read(&h, &env, &flight.state, c, Downwash::Lagged(&flight.memory), &mut sc);
+                println!(
+                    "t {:6.2} EAS {:5.2} α {:5.2} β {:+6.2} φ {:+7.2} p {:+6.1} r {:+6.1} turn {:+6.1} {}",
+                    *k as f64 * PHYSICS_DT,
+                    x.eas / KT,
+                    x.alpha / DEG,
+                    x.beta / DEG,
+                    x.phi / DEG,
+                    x.p / DEG,
+                    x.r / DEG,
+                    x.turn / DEG,
+                    split_text(&h, &read)
+                );
+            }
         }
     }
 }
