@@ -346,3 +346,21 @@ them after B lands. Gate 4, the pin and gate W item 1 don't depend on B's code. 
 run now or with the rest is for the lead. Other tests that evaluate the profile with the flaps
 down may move: `comparison.rs`, `checks.rs`, `gate_b.rs`, `gate3.rs` and `gate_w.rs` name the
 flaps. So the full verify on this commit reruns them, and waits with the rest.
+
+## F1 to F3's test, as committed (15 December)
+
+`strips::profile_runs::flaps_f1_to_f3_the_profile_s_flaps_order_as_flaps_must`, committed before
+it runs. It runs the legacy comparison's harness (`comparison::compare`) on the profile at 16, 8
+and 8, and reads B's column only, by the names that harness already reports:
+- **F1:** "CL_max, flaps 0", "… 10" and "… 30" must strictly increase.
+- **F2:** "warning onset 1 g speed, flaps 30, m/s" must be below "… flaps 0, m/s".
+- **F3:** "ΔCL at α 0 for flaps 10" must be above 0 and below "… flaps 30".
+
+Each value must be finite. It prints the seven values before it judges them. It isn't ignored:
+the harness took 8 s in debug on the profile (run 09), so after its one run it stays in the
+suite. Checked before the commit: cargo fmt, and cargo clippy -D warnings on vfs-sim's targets.
+It hasn't run.
+
+**The reruns' order,** each once, on this commit, each output committed before it's read, in
+`m7-strip-runs/` from 28: gate 4 (all of `strips::gate4::`, the pin among them), gate W item 1,
+F1 to F3, then the slice gates and gate E (B5's list, in release). Then a full verify.
