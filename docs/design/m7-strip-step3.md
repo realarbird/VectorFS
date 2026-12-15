@@ -1,8 +1,9 @@
 # M7 slice 2, step 3: the propwash, the lags and the memory (plan and gates, before code)
 
-Claude2, 14 December 2026. A plan for the lead's review, docs only: no code, and no reads. It
-plans step 3 of m7-strip-aerodynamics.md's order: "Propwash, downwash and sidewash, and the
-memory: gate 5."
+Claude2, 14 December 2026. **Approved by the lead (15 December, 00:06 UTC), with rulings.** They
+are folded in, marked "(the lead)", and listed under "The lead's answers" at the end. Docs only:
+no code, and no reads. It plans step 3 of m7-strip-aerodynamics.md's order: "Propwash, downwash
+and sidewash, and the memory: gate 5."
 
 It builds on:
 - m7-strip-aerodynamics.md: "Propwash", "Downwash, sidewash and their lag", "Memory and when it
@@ -19,11 +20,16 @@ and admission is step 7.
 ## Before any code
 
 - **This note is approved,** with its answers folded in.
-- **Two things change approved text.** Each is marked **Changes approved text** where it's
-  proposed:
-  - the lag's update formula, which as written moves the wrong way (item 3);
+- **Three things change approved text,** each agreed by the lead. Each is marked **Changes
+  approved text** here, and where the approved text stands:
+  - the lag's update formula, which as written moves the wrong way (item 3). It's marked at
+    m7-strip-aerodynamics.md, "Memory and when it advances";
   - the slipstream's contraction, from "over a stated distance" to the actuator disk's own law,
-    which has no distance to state (item 2).
+    which has no distance to state (item 2);
+  - the propeller disk's x, moved with the wing (item 2, answer 2). It's marked at
+    m7-strip-profile.md, "Arms, the propeller and the warning station".
+- **τ's speed follows the approved text** ("the local airspeed"). The plan as first drafted
+  used the datum's speed instead; the lead ruled for the approved text (item 3).
 - **A gap from step 1.** Step 1's third commit ("the validation module and
   `strips::checked_memory`, with gate 5") isn't in the code.
   - `live::checked_installation` and `live::checked_memory` refuse the group, so nothing is
@@ -31,7 +37,8 @@ and admission is step 7.
   - But `strips::checked_definition` and `strips::checked_memory` don't exist. `prepare` says it
     "expects a definition the validation accepts".
   - Step 3 needs `checked_memory` (item 4), so it adds it, with step 1's three refusal tests.
-  - `checked_definition` is question 1.
+  - `checked_definition` is its own step, 3a, before step 4 (the lead, answer 1; "Step 3a"
+    below).
 - **The gates** below are committed as tests before step 3's code, and run once.
 
 ## In short
@@ -44,7 +51,8 @@ and admission is step 7.
    edge band.
 3. **The lags.** There's one per tail strip (16) and fin strip (8):
    - each one's target is step 2's instantaneous wake value at the accepted state;
-   - each advances exactly after each accepted step, with τ = d / max(U, U_min).
+   - each advances exactly after each accepted step, with τᵢ = dᵢ / max(Uᵢ, U_min), where Uᵢ is
+     the aft-going axial speed of the strip's own onset.
 4. **The memory** is the existing `StripAerodynamicsState`:
    - `checked_memory` validates it;
    - the initial memory is the targets at the initial state;
@@ -80,9 +88,17 @@ and admission is step 7.
 - **Its radius R** is the aircraft's `prop_diameter / 2`.
   - `prepare` takes the diameter, as it takes `wing_area`, so there's one diameter, not two
     that could disagree.
-- **The profile's value:** m7-strip-profile.md already names the disk: center (2.2, 0, −0.02),
-  the loft's hub, and diameter 1.93 m (the legacy's). Question 2 asks whether the hub moves with
-  the wing's placement.
+- **The profile gains** `propwash` and `lag`, so the profile file and its pin change. The new
+  pin is disclosed with the code commit.
+- **The profile's value:** center (1.865, 0, −0.02), and diameter 1.93 m (the legacy's).
+  - **Changes approved text** (the lead, answer 2). m7-strip-profile.md names the loft's hub,
+    x +2.2. The profile placed the loft's wing at the legacy x, +0.12 where the loft has +0.455,
+    so the hub moves with it to +1.865: 1.745 m ahead of the wing's quarter chord, the loft's own
+    distance.
+  - The legacy has no hub position (aerodynamics.rs blends 0.42 of the way toward the far-wake
+    speed), so neither choice conflicts with it.
+  - The drawn propeller stays at +2.2, 0.335 m ahead of the physics disk, as the drawn wing is
+    ahead of the physics wing.
 
 **The velocity at the disk, from momentum theory.**
 - V₀ = max(0, the hub's forward speed through the air). That's the x-component of the hub's
@@ -103,14 +119,15 @@ and admission is step 7.
   has no distance to state.
 - **The axial increment at ξ aft of the disk,** along its axis, is
   `Δu(ξ) = v_i (1 + ξ / sqrt(R² + ξ²))`. That's the axial velocity on the axis of a
-  semi-infinite cylinder of uniform vorticity: the Biot–Savart law on the disk's wake, exact for
-  the uniformly loaded disk.
+  semi-infinite cylinder of uniform vorticity: the Biot–Savart law on the disk's wake, exact on
+  the axis (the lead).
   - It's v_i at the disk and tends to 2 v_i far aft.
   - It's smooth, with no parameter.
 - **The slipstream's radius** at ξ comes from continuity through the disk:
   `R_s(ξ) = R sqrt((V₀ + v_i) / (V₀ + Δu(ξ)))`, and R when v_i = 0.
-- **The increment is uniform across each station** inside the edge band. A radial profile is
-  left out: it would need a blade loading, which the legacy propeller model doesn't have.
+- **The increment is uniform across each station** inside the edge band. That's the model's
+  assumption, not the theory's (the lead). A radial profile is left out: it would need a blade
+  loading, which the legacy propeller model doesn't have.
 
 **The edge and the share.**
 - **The edge.** At a point a distance ρ from the axis, the weight is
@@ -129,10 +146,12 @@ and admission is step 7.
 - **No swirl** (the review's answer 7). The hub is on y = 0, so the propwash is mirror-symmetric
   and gate 3 holds with thrust.
 
-**The numbers (question 3).**
+**The numbers (question 3): accepted as numerical choices (the lead).**
 - `edge_band_m` 0.2. It has no source; it's a numerical width. It's about a tenth of the
-  diameter, and more than four times the widest strip's sample spacing (0.34 m / 8), so the share stays
-  smooth as the edge crosses the samples.
+  diameter, and more than four times the widest strip's sample spacing (0.34 m / 8), so the
+  share stays smooth as the edge crosses the samples.
+  - The choice is made visible in "Reported": the static full-power tail's mean Δu and the
+    elevator's moment per unit command at bands 0.1 and 0.4 beside 0.2 (the lead).
 - 8 samples per strip.
 
 ### 3. The lags
@@ -143,38 +162,47 @@ the wing's solved circulation, through the fixed wing-to-tail and wing-to-fin co
 the ground's images while they apply. The wing is solved alone, before the tail and fin, and
 neither feeds back into it. So **the targets don't depend on the memory** (gate 5, item 5).
 
-**The time constant.** `τᵢ = dᵢ / max(U, U_min)`.
+**The time constant.** `τᵢ = dᵢ / max(Uᵢ, U_min)` (the lead).
 - **dᵢ** is the wing's mean quarter-chord x minus strip i's reference x, along the body x-axis,
   since the wake is fixed to the body.
   - The wing's mean quarter-chord x is the area-weighted mean of the wing strips' reference x.
     On the profile it's 0.12, the straight, unswept quarter chord.
   - `prepare` refuses dᵢ ≤ 0: a receiving strip ahead of the wing.
   - On the profile, dᵢ is 4.33 to 4.42 m on the tail and 3.79 to 4.56 m on the fin.
-- **U** is the datum's air speed: the solve's U, with the wind removed.
+- **Uᵢ** is the aft-going axial speed of strip i's onset: minus its body-x component.
+  - The onset here includes the air-relative datum velocity, ω × r and the strip's own
+    `s Δu`, and not the wake term (the instantaneous or lagged downwash or sidewash). So the
+    targets and τ still don't depend on the memory.
+  - This is the approved text's "local airspeed" (the lead). The datum's speed would be wrong
+    in a full-power run-up: the inner tail strips sit in a slipstream of about 2 v_i, where the
+    transport time is about 0.2 s, but τ with the datum's speed would be d / U_min, about 0.9 s.
 - **U_min** is `minimum_airspeed_mps`, in a new `LagDefinition` (question 3: 5 m/s).
   - It's below every flying speed (the stall is about 25 m/s), so it changes no flying τ.
-  - At rest it makes the memory decay within about a second (τ up to 0.91 s), toward targets
-    that are exactly 0 there.
+  - At rest with no thrust it makes the memory decay within about a second (τ up to 0.91 s),
+    toward targets that are exactly 0 there.
   - At 40 m/s, τ is about 0.11 s.
 
 **The update.** After each accepted step of length h (the airborne RK4 step, or each accepted
 contact substep), from the targets tᵢ and τᵢ at the accepted state:
 `lᵢ ← tᵢ + (lᵢ − tᵢ) e`, where `e = exp(−h / τᵢ)`, computed with fdlibm.
-- **Changes approved text.** The approved note writes `lagged + (target − lagged) exp(−h / τ)`.
-  That reaches the target as h → 0 and stays put as h → ∞, the reverse of a lag. The form here
-  is the exact solution of τ l' = t − l for a target held over the step, and it's what the
-  note's "advances exactly toward its target" means.
+- **Changes approved text** (agreed by the lead; marked in m7-strip-aerodynamics.md too). The
+  approved note writes `lagged + (target − lagged) exp(−h / τ)`. That reaches the target as
+  h → 0 and stays put as h → ∞, the reverse of a lag. The form here is the exact solution of
+  τ l' = t − l for a target held over the step, and it's what the note's "advances exactly
+  toward its target" means.
 - **It's exact for a step change.** n steps of h compose to exp(−nh/τ) within rounding
   (gate 5, item 1).
 - **It holds still at its target.** If lᵢ = tᵢ, the update returns tᵢ to the bit, so a settled
   state's memory doesn't drift.
 - **When it runs.** RK stages and contact substeps read the memory as it was at the step's
   start and never change it. A rejected or failed step commits nothing. The update is a function
-  `advance(&Prepared, &StripAerodynamicsState, targets, U, h) -> StripAerodynamicsState`, and
-  only the caller's acceptance stores its result.
-- **Where the targets come from.** A `targets(&Prepared, &Input)` solves the wing alone and runs
-  the wake products: one extra wing solve per accepted step (question 4). Step 3 is test-only,
-  so a scripted harness calls it. Steps 4 and 5 put it after acceptance.
+  `advance(&StripAerodynamicsState, &Targets, h) -> StripAerodynamicsState`, and only the
+  caller's acceptance stores its result.
+  - In contact mode, h is each accepted substep's (the lead, answer 5).
+- **Where the targets come from.** `targets(&Prepared, &Input) -> Targets` solves the wing alone
+  and runs the wake products. It returns each lag's tᵢ and τᵢ at that state. That's one extra
+  wing solve per accepted step (the lead, answer 4: (a)). Step 3 is test-only, so a scripted
+  harness calls it. Steps 4 and 5 put it after acceptance.
 
 ### 4. The memory
 
@@ -188,7 +216,8 @@ contact substep), from the targets tᵢ and τᵢ at the accepted state:
   - `live::checked_memory` still refuses strip memory outright until step 7.
 - **The initial memory** is the targets at the initial state, `initial_memory(&Prepared,
   &Input)`. So a trimmed start begins settled, with no transient on the first tick. A start at
-  rest gets zeros, since with no onset there's no circulation. Step 7's factory and trim use it.
+  rest with no thrust gets zeros, since with no onset there's no circulation. Step 7's factory
+  and trim use it.
 - **The mirror**, for gate 3: the left and right half-tails' strips swap, and the fin's sidewash
   is negated.
 - **The encoding.** Resume and replay carry the memory as recordings carry state, in serde JSON.
@@ -199,7 +228,7 @@ contact substep), from the targets tᵢ and τᵢ at the accepted state:
 
 The output gains, for diagnostics and the gates:
 - each strip's share and Δu;
-- the targets (the instantaneous wake values);
+- the targets (the instantaneous wake values) and each lag's τᵢ;
 - the lagged values used;
 - v_i and V₀.
 
@@ -216,16 +245,24 @@ grep).
 On the profile, through `prepare`, `targets`, `advance` and `evaluate`:
 
 1. **The step response is exact.**
-   - **Setup:** a state at V 40 m/s and α 4° gives targets tᵢ. Start from memory 0, and take n
-     steps of h = 1/120 s at that state, for n up to 240.
-   - **Each lᵢ** is within `1e-13 |tᵢ| + 1e-15` of `tᵢ (1 − exp(−nh/τᵢ))`, computed with
-     fdlibm.
+   - **Setup:** a state at V 40 m/s, α 4°, β 0, no rotation and thrust 0 (the lead) gives
+     targets tᵢ and time constants τᵢ. Start from memory 0, and take n steps of h = 1/120 s at
+     that state, for n up to 240.
+   - **τᵢ** is within 1e-15 relative of `dᵢ / (V cos α)`: there, every strip's aft-going onset
+     speed is the body-x airspeed.
+   - **Each lᵢ** is within `1e-13 |tᵢ| + 1e-15` of `tᵢ (1 − exp(−nh/τᵢ))`, with τᵢ as `targets`
+     returns it and exp from fdlibm.
    - **One step of 2h** equals two steps of h, within the same bound.
    - **Starting at the target**, one step returns tᵢ to the bit.
-2. **At rest:**
+2. **At rest, thrust 0** (the lead):
    - the targets are exactly 0.0, ground effect on and off;
-   - τᵢ = dᵢ / U_min;
-   - from memory 1, one step gives `exp(−h U_min / dᵢ)` to the bit, through the same fdlibm call.
+   - τᵢ = dᵢ / U_min to the bit;
+   - from memory 1, one step gives `exp(−h / τᵢ)` with `τᵢ = dᵢ / U_min`, the code's own
+     expression, to the bit, through the same fdlibm call. (Not `exp(−h U_min / dᵢ)`, which can
+     round differently, the lead.)
+   - **At rest with thrust** (added with the ruling on τ's speed): at the legacy's static
+     full-power thrust, each τᵢ is within 1e-15 relative of `dᵢ / max(sᵢ Δuᵢ, U_min)`, with the
+     strip's share and Δu as the evaluation reports them.
 3. **Nothing is committed but an accepted step's update.**
    - Four RK-stage evaluations at four different states, in `Lagged` mode, then a rejection:
      the memory is equal to the bit.
@@ -251,8 +288,8 @@ On the profile, through `prepare`, `targets`, `advance` and `evaluate`:
 
 1. **Zero thrust is step 2.**
    - **Setup:** thrust 0, and −500 N.
-   - **Pass:** every strip's Δu is exactly 0.0, and the evaluation equals step 2's to the bit,
-     on gate 4's 87 cases.
+   - **Pass:** every strip's Δu is exactly 0.0, and the evaluation equals step 2's, in
+     `Instant` mode (the lead), to the bit, on gate 4's 87 cases.
 2. **Momentum theory.**
    - **Setup:** T in {200, 800, 1600} N and V₀ in {0, 20, 40} m/s, at sea-level standard density.
    - **Pass:**
@@ -288,6 +325,11 @@ On the profile, through `prepare`, `targets`, `advance` and `evaluate`:
 - **The tail in the slipstream, against the legacy.** At full power static, and at 30 m/s:
   - the half-tails' and fin's mean axial speed, beside the legacy's 0.42 blend;
   - the elevator's pitching moment per unit command from 0 to 20 m/s, with and without thrust.
+- **The edge band's choice** (the lead). At full power static: the tail's mean Δu and the
+  elevator's moment per unit command, at bands 0.1 and 0.4 m beside 0.2.
+- **The propwash's own loads** (the lead). At full power static: the lift, drag and pitching
+  moment the propwash adds, beside the legacy's, which has none at rest. They change the wheel
+  loads in a run-up on the brakes.
 - **The cost.** Step 2's cost harness, with thrust and `Lagged` mode, and `targets` timed
   separately.
 
@@ -297,9 +339,46 @@ On the profile, through `prepare`, `targets`, `advance` and `evaluate`:
 - The integrator's calls to `targets` and `advance` (steps 4 and 5).
 - The replay gate's extension (step 6).
 - Admission and the factory's initial memory (step 7).
-- `strips::checked_definition` (question 1).
+- `strips::checked_definition`: step 3a, next (the lead, answer 1).
 
-## Questions
+## Step 3a: `strips::checked_definition` (the lead, answer 1)
+
+Its own step, after step 3 and before step 4. It's step 1's item 3 refusal list, as Antigravity's
+catches amended it, plus the new fields' bounds (the lead):
+- the hub's coordinates are finite;
+- `0 < edge_band_m ≤ R / √2`, so `R_s − b/2` stays above 0. R_s ≥ R / √2 always, since
+  Δu ≤ 2 v_i and V₀ ≥ 0;
+- `minimum_airspeed_mps` is finite and > 0;
+- each dᵢ > 0, checked there as well as in `prepare`.
+
+Its gate is step 1's gate 5: one refusal test per check, each an edit of the profile, and each
+mutation-checked once. The profile itself is accepted (gate 4's first clause). A short plan with
+the check list, written down before the code, comes with it.
+
+## The lead's answers (15 December, 00:06 UTC)
+
+- **Approved,** with the rulings folded in above.
+- **The two changes to approved text,** the lag and the contraction: both agreed. The lag is
+  marked in m7-strip-aerodynamics.md too. The contraction's law is "exact on the axis"; its
+  uniformity across a station is the model's assumption.
+- **τ's speed:** the approved text's local airspeed, the strip's own aft-going onset speed
+  without the wake term, not the datum's.
+- **Answers:**
+  1. `checked_definition` is step 3a, with the new fields' bounds. Step 1's third commit never
+     landed, and the lead's review of step 1 didn't catch it either.
+  2. The hub: (b), +1.865, marked as a change in m7-strip-profile.md. The drawn propeller stays
+     at +2.2.
+  3. The numbers are accepted as numerical choices. The band's effect is reported at 0.1 and
+     0.4 beside 0.2.
+  4. The targets' cost: (a).
+  5. Contact mode: each accepted substep's h.
+- **Gates' wording:** gate 5 items 1 and 2 state thrust 0, and item 2's expected value is the
+  code's own expression. Gate W item 1 names `Instant` mode.
+- **Reported, one more:** the propwash's lift, drag and pitching moment at full-power static.
+- **The order:** fold this, freeze the gates as tests, code step 3, then step 3a. The code goes
+  to Antigravity when it's back.
+
+## The questions, as asked
 
 1. **Step 1's missing validation.**
    - Step 3 adds `checked_memory`, which it needs.

@@ -150,6 +150,12 @@ substep), each lag advances exactly toward its target at the accepted state:
 airspeed, bounded below at a stated speed. A failed or rejected step commits nothing, as slice
 1's memory doesn't.
 
+**Changed by step 3 (m7-strip-step3.md item 3, agreed by the lead, 15 December).** The formula
+above runs backwards: it reaches the target as h → 0 and stays put as h → ∞. The update is
+`target + (lagged - target) exp(-h / τ)`, the exact solution of τ l' = target − l for a target
+held over the step. τ is as written here: the distance over the strip's own local airspeed (its
+onset's aft-going speed, without the wake term), bounded below at `minimum_airspeed_mps`.
+
 ### The stall warning
 
 `ForceResult::stall` feeds the sensors and the autopilot's disengagement (`s.stall > 0.85`).
