@@ -284,5 +284,7 @@ n3 gate_v_n3_strips_aft_of_the_wing: detected; control ok
 restored equal: True
 ```
 
-**Not yet:** a full `cargo xtask verify`. It runs once on the head that records this, with
-the flaps' reruns' verify (m7-strip-flaps.md, "The reruns, as run").
+**The full verify:** `cargo xtask verify` (the fmt check, clippy `-D warnings` on the
+workspace's targets, and the workspace's tests) ran once on `6b5baec`, the commit that records
+the runs above. It exited 0: 1160 passed, 0 failed and 51 ignored, in 12 minutes. It's the
+flaps' reruns' verify too.

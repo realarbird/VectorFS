@@ -404,5 +404,9 @@ Each ran once on `84f4a47`, each output committed in `746dc90` before any was re
 - Every other line of the two runs is the same, apart from the times. That was checked by a
   line-by-line comparison of runs 17 and 31.
 
-**Next:** a full `cargo xtask verify` on the head, then the report to the lead. Once step 3
-has landed, the flaps profile and step 3a go to the lead as their own landing.
+**The full verify:** `cargo xtask verify` (the fmt check, clippy `-D warnings` on the
+workspace's targets, and the workspace's tests) ran once on `6b5baec`, the commit that records
+the runs above. It exited 0: 1160 passed, 0 failed and 51 ignored, in 12 minutes.
+
+**Next:** once step 3 has landed, the flaps profile and step 3a go to the lead as their own
+landing.
