@@ -237,7 +237,8 @@ fn gate7_2_standalone_wind_only_model_refused_in_production() {
         SystemsInitialCondition::Running,
     )
     .unwrap();
-    state.flight_model = Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()) });
+    state.flight_model =
+        Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()), strips: None });
 
     unavailable(
         SimulationEngine::new_with_systems(

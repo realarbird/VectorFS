@@ -98,7 +98,8 @@ pub fn create_state(
             .as_ref()
             .and_then(|f| f.wind.as_ref())
             .map(|_| vfs_core::flight_model::WindDisturbanceState::default());
-        state.flight_model = Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind });
+        state.flight_model =
+            Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind, strips: None });
     }
     Ok(state)
 }
@@ -258,7 +259,7 @@ pub fn trim_installed(
     let ground = crate::ground::live::parked_memory(a, profile)?;
     let wind = has_wind.then(vfs_core::flight_model::WindDisturbanceState::default);
     trimmed.state.flight_model =
-        Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind });
+        Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind, strips: None });
     Ok(trimmed)
 }
 pub fn rotational_acceleration(inertia: Mat3, omega: Vec3, moment: Vec3) -> Result<Vec3, SimError> {

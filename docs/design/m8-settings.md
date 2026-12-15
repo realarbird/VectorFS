@@ -128,7 +128,13 @@ UI step 2's "requests Part 3 to save settings" is the same path.
 4. On Unix, `sync_all` the folder.
 
 A crash before the rename leaves the old file whole. A temporary file left by a crash is
-ignored when reading. The next successful save removes any `settings.json.tmp-*` in the folder.
+ignored when reading. The next successful save removes any `settings.json.tmp-*` in the folder
+last changed 10 minutes ago or more.
+- **Why the age** (changed after Antigravity's review of step 1, bus `0362b5b7`): a second
+  instance's save in progress has its own `settings.json.tmp-<pid>`. Removing it between that
+  instance's write and its rename would fail its save. A save takes well under a second, so a
+  file 10 minutes old is a crashed run's. A file whose time can't be read, or is in the future,
+  is left.
 
 **When a save fails:** it's logged and nothing else happens. The next change tries again.
 - A notice appears once per run: "Settings couldn't be saved: <reason>."
@@ -216,6 +222,10 @@ Step 1:
 5. **Atomic save.** A failure injected between the write and the rename leaves the old file's
    bytes unchanged. A stale `settings.json.tmp-*` is ignored when reading, and removed by the
    next successful save.
+   - *Changed after review (14 December), disclosed:* "stale" now means last changed 10 minutes
+     ago or more. The test sets one file's time to 10 minutes and 5 s ago, which the save
+     removes, and another's to 9 minutes ago, which it leaves with its bytes. Two mutations fail
+     it: no age check, and an age check that never matches.
 6. **No folder.** With `config` none, `changed` and `quit` create no file anywhere: the test's
    temporary root stays empty.
 7. **Coalescing.** Changes within a second write once, a change after it writes again, and

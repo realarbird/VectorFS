@@ -1,0 +1,23 @@
+# command: cargo test -p vfs-sim --lib -- --exact strips::profile_runs::gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way --nocapture
+# commit: d52cb7472c9bb4ee352434781e424c457b5bab3a
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-13T15:35:47Z
+
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/debug/deps/vfs_sim-2f12529a47253e23)
+
+running 1 test
+ground: across 1.5 b, the largest change over ±1e-9 b is 4.582e-12
+ground: across 2 b, the largest change over ±1e-9 b is 0.000e0
+ground: across the floor's start, the largest change over ±1e-9 b is 4.752e-10
+ground: the wing at α 6°, h/b 0.1: CL 0.85833 (free 0.83782), induced drag 0.01396 (free 0.02772)
+ground: across 1.5 b, the largest change over ±1e-9 b is 5.089e-12
+ground: across 2 b, the largest change over ±1e-9 b is 0.000e0
+ground: across the floor's start, the largest change over ±1e-9 b is 5.095e-10
+ground: the wing at α 6°, h/b 0.1: CL 0.85036 (free 0.82596), induced drag 0.01448 (free 0.02900)
+test strips::profile_runs::gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 0.05s
+
+
+# end: 2026-12-13T15:35:47Z, 0 s, exit 0

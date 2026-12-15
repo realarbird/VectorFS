@@ -1,0 +1,19 @@
+# command: cargo test --release -p vfs-sim --lib -- --ignored strips::gate_b::gate_b7_ --nocapture --test-threads=1
+# commit: 4478f7fdb0c67a72fa5f8ff022f976e84dbf06dd
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T13:36:10Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::gate_b::gate_b7_b_costs_at_most_10_or_5_percent_more_at_the_median_and_50_at_p99 ... B7: free air: frozen B median 18.48 µs, p99 36.49; B as proposed median 20.07 µs, p99 37.69; ratios 1.0861 (bound 1.1) and 1.0329 (bound 1.5)
+B7: free air: the check alone, median per solve: wing 957.4 ns, tail 210.0 ns, fin 56.4 ns; 1223.8 ns per evaluation
+B7: ground effect: frozen B median 103.52 µs, p99 159.22; B as proposed median 105.15 µs, p99 155.38; ratios 1.0158 (bound 1.05) and 0.9759 (bound 1.5)
+B7: ground effect: the check alone, median per solve: wing 950.0 ns, tail 209.6 ns, fin 54.2 ns; 1213.8 ns per evaluation
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 2.68s
+
+
+# end: 2026-12-14T13:36:13Z, 3 s, exit 0

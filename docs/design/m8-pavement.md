@@ -316,11 +316,63 @@ Gate 8 (KJAC unchanged) holds at every step.
 - **What's left.** A rebuild still runs on the render thread, so the first ones at a large
   generated airport, while its own tiles arrive, can still hitch. Building off that thread is a
   later change if the M4 bench shows it.
-- **Captures aren't an identity check.** `--capture-airport` isn't byte-exact from run to run:
-  two runs of the same binary differ in 9.5% of the apron view's pixels. So bit-identity rests on
-  the tests above, not on comparing captures.
+- **Captures weren't an identity check; now they are.** `--capture-airport` wasn't byte-exact from
+  run to run: two runs of the same binary differed in 9.5% of the apron view's pixels, so step 3's
+  bit-identity rests on the tests above. It lacked what made the bench's shots exact in 0f64fcb:
+  its settle frames advanced the clock (the airport's lamps, the clouds), its shots didn't restart
+  the jitter, history and exposure, and the kit's beacon turned with the wall clock. (Which of
+  these made the 9.5% wasn't isolated.) The capture now settles with no time step, restarts before
+  each shot, takes the bench's 16 frames, holds the kit's clock at 0 and places the kit on the
+  ground the shot shows. Two runs then save identical PNGs: KJAC's six and KBOS's four (generated,
+  painted), KJAC's first run with clippy building beside it (13 December). Captures from before
+  differ from those after (the beacon's angle, the frame count); the app's look doesn't change.
+  - **One exception since (14 December).** Of four KJAC runs that day, from two binaries,
+    three saved the 13 December PNGs exactly. The first didn't. Two day shots differed across
+    the frame, the threshold's in 0.7% of its pixels by up to 19 levels, and a night shot in 2
+    pixels. Its log matched its rerun's line for line, and the rerun matched exactly. The
+    cause isn't isolated. So a capture shows identity when two runs agree, not from one run.
+  - **It happened again (14 December, 13:15 UTC),** for the airport mesh change
+    (m8-airport-build.md, gate 7): five more KJAC runs, from two other binaries. Again only
+    the first run differed, and it was again the first capture of the session, after the machine
+    had been idle for hours. Four of its six shots differed: the threshold by day in 0.71% of
+    its pixels by up to 19 levels, the apron and taxiway A by day in 0.66% and 0.48% by up to
+    3, and the threshold at night in 2 pixels by 1 level. That's the same signature as the
+    first time. Its log again matched the next run's. A third run of the same binary matched
+    13 December's PNGs exactly. All four KBOS runs matched. So it looks tied to the first run
+    on a cold machine, perhaps through load timing, rather than to any binary.
+  - **What it isn't (14 December, 13:45 to 14:30 UTC).** The two first runs, twelve hours apart,
+    gave the same PNGs in five of their six shots; taxiway A by day differed between them. Both
+    settled slowly: the kit's terrain at 8 s and 15 s, against 2 to 3 s otherwise. Every run
+    below used the 14 December binary, and each matched 13 December's PNGs in all six shots:
+    - the cache and asset files (9,229 files, 0.96 GB) evicted from the page cache first;
+      it settled in 2 s;
+    - all four CPUs kept busy throughout;
+    - a release build in the other worktree right before it;
+    - every file open delayed by 30 ms, with strace: the GPU started at 8 s and the terrain
+      settled at 15 s, as slow as the first runs;
+    - satellite imagery failing, with strace. The imagery isn't cached on disk, so it's the
+      one input a capture fetches each time. The first six connections refused made 36
+      tiles fail at the start. A reset on every 50th socket read from the 300th made 80 tiles
+      fail while the views settled, down to zoom 13 and finer. Each was retried and arrived
+      before its view went quiet.
+    - No file was created in the cache, the worktree or `~/.cache` during the first run.
+  - **What's left.** The change is 1 level in scattered pixels over the whole frame, sky
+    included, plus about 100 pixels by more at the far hills' outline. That looks like a small
+    change near the horizon moving the auto exposure. What the first process after a restart
+    or a long idle does differently isn't found. The candidates are the virtual disk's
+    host-side cache and the network's first connections, and neither was reproduced.
+  - **A hole found on the way, not shown to matter.** A tile whose fetch failed doesn't count
+    as pending while it waits for its retry (4 s after the first failure), and a view goes
+    quiet after 0.8 s. So a fetch that fails just before a view goes quiet would leave a coarser
+    tile in the shot. The injected failures never landed there. Counting tiles awaiting a
+    retry in the captures' settling would close it. That isn't proposed until it's shown to
+    matter.
+  - **Until it's found,** a gate that compares captures byte for byte runs one capture first
+    to warm the machine, and doesn't count it.
 - **Gate 11.** The KBOS captures (apron and taxiway B, by day and night: runway only, painted,
-  asphalt) went to the user on 13 December, with the paint-and-lights choice.
+  asphalt) went to the user on 13 December, with the paint-and-lights choice. The user chose A,
+  "Lines and lights" (13 December, 20:37 UTC): generated taxiways draw their yellow centerlines
+  and blue edge lights, as the code already does. Step 3 lands once Antigravity approves it.
 
 ## Gates (frozen before code)
 

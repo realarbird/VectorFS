@@ -2,9 +2,10 @@
 //! and edge and threshold lights, with approach lights and a PAPI on the runway being flown.
 //!
 //! The app hands the [`AirportController`] the airport and the surface; the pass rebuilds its
-//! mesh when either changes, and recolours the PAPI and runs the approach lights' sequenced flash
-//! every frame.
+//! mesh when either changes, off the render thread (`builder.rs`), and recolours the PAPI and
+//! runs the approach lights' sequenced flash every frame.
 
+mod builder;
 mod geometry;
 pub mod kit;
 
@@ -167,6 +168,11 @@ struct State {
     reach: Option<[f64; 4]>,
     /// What `surface` holds within `reach` (`TerrainSampler::content_over`).
     ground: Option<u64>,
+    /// Build each mesh on the pass's worker thread, as the window does, instead of on the render
+    /// thread before the frame (docs/design/m8-airport-build.md).
+    build_in_background: bool,
+    /// The generation whose mesh the pass draws (or whose lack of one, cleared).
+    shown: Option<u64>,
 }
 
 impl State {
@@ -175,6 +181,17 @@ impl State {
     fn refresh_reach(&mut self) {
         self.reach = self.airport.as_ref().and_then(|airport| reach(airport, &self.taxiways));
         self.ground = self.reach.zip(self.surface.as_ref()).and_then(|(reach, s)| s.content_over(reach));
+    }
+
+    /// What the mesh is built from, when there's an airport and a surface to lay it on.
+    fn inputs(&self) -> Option<builder::Inputs> {
+        let (airport, surface) = (self.airport.as_ref()?, self.surface.as_ref()?);
+        Some(builder::Inputs {
+            airport: airport.clone(),
+            approach: self.approach.clone(),
+            surface: Arc::clone(surface),
+            taxiways: Arc::clone(&self.taxiways),
+        })
     }
 }
 
@@ -274,6 +291,22 @@ impl AirportController {
             state.generation += 1;
         }
     }
+
+    /// With `true`, the pass builds each mesh on its own worker thread and goes on drawing the
+    /// last one until the new one is ready, so a frame never waits for a build: the window's
+    /// way. Left `false`, as the headless tools and tests leave it, each mesh is built on the
+    /// render thread before the frame that first needs it, so a shot depends on no thread's
+    /// timing.
+    pub fn set_build_in_background(&self, background: bool) {
+        self.lock().build_in_background = background;
+    }
+
+    /// Whether the pass draws the current airport, approach, plan and surface: false from the
+    /// moment one of them changes until the mesh built for it is uploaded.
+    pub fn built(&self) -> bool {
+        let state = self.lock();
+        state.shown == Some(state.generation)
+    }
 }
 
 struct Mesh {
@@ -293,7 +326,7 @@ struct Mesh {
 
 pub struct AirportPass {
     controller: AirportController,
-    applied: Option<u64>,
+    rebuilds: builder::Rebuilds,
     mesh: Option<Mesh>,
     uniform: wgpu::Buffer,
     group: wgpu::BindGroup,
@@ -349,7 +382,7 @@ impl AirportPass {
         });
         Self {
             controller: AirportController::default(),
-            applied: None,
+            rebuilds: builder::Rebuilds::default(),
             mesh: None,
             uniform,
             group,
@@ -364,25 +397,8 @@ impl AirportPass {
         self.controller.clone()
     }
 
-    fn rebuild(&mut self, gpu: &Gpu) {
-        // What to build from, copied so the lock is not held while terrain is sampled.
-        let inputs = {
-            let state = self.controller.lock();
-            match (&state.airport, &state.surface) {
-                (Some(airport), Some(surface)) => Some((
-                    airport.clone(),
-                    state.approach.clone(),
-                    Arc::clone(surface),
-                    Arc::clone(&state.taxiways),
-                )),
-                _ => None,
-            }
-        };
-        let Some((airport, approach, surface, taxiways)) = inputs else {
-            self.mesh = None;
-            return;
-        };
-        let built = Geometry::build_with(&airport, approach.as_deref(), surface.as_ref(), &taxiways);
+    /// A built mesh, uploaded in place of the one drawn.
+    fn upload(&mut self, gpu: &Gpu, built: Geometry) {
         if built.indices.is_empty() {
             self.mesh = None;
             return;
@@ -433,10 +449,10 @@ impl GeometryPass for AirportPass {
     }
 
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
-        let generation = self.controller.lock().generation;
-        if self.applied != Some(generation) {
-            self.rebuild(gpu);
-            self.applied = Some(generation);
+        match self.rebuilds.step(&self.controller) {
+            builder::Step::Keep => {}
+            builder::Step::Clear => self.mesh = None,
+            builder::Step::Upload(built) => self.upload(gpu, built),
         }
         let Some(mesh) = &self.mesh else { return };
         let offset = (mesh.anchor - view.eye_ecef).as_vec3();

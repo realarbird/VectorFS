@@ -118,6 +118,8 @@ pub struct Imagery {
     queued: HashSet<TileKey>,
     textures: HashMap<TileKey, Resident>,
     backoff: Backoff,
+    /// The last failure's text (m8-data-status.md).
+    last_error: Option<String>,
     /// Paces uploads by the time between pumps.
     pace: Pace,
     layout: wgpu::BindGroupLayout,
@@ -187,6 +189,7 @@ impl Imagery {
             queued: HashSet::new(),
             textures: HashMap::new(),
             backoff: Backoff::default(),
+            last_error: None,
             pace: Pace::default(),
             layout,
             sampler,
@@ -233,6 +236,18 @@ impl Imagery {
         .then_some(wanted)
     }
 
+    /// The imagery tile a node at `key` would like, if it failed since it last succeeded and isn't
+    /// resident: missing data, whether or not its retry is due (m8-data-status.md).
+    pub fn failing(&self, key: TileKey) -> Option<TileKey> {
+        let wanted = ancestor(key, MAX_ZOOM);
+        (!self.textures.contains_key(&wanted) && self.backoff.failing(wanted)).then_some(wanted)
+    }
+
+    /// The last failure's text.
+    pub fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
     pub fn want(&self, keys: Vec<(TileKey, f32)>) {
         if let Some(fetcher) = &self.fetcher {
             fetcher.want(keys);
@@ -277,6 +292,7 @@ impl Imagery {
                 }
                 Err(error) => {
                     log::debug!("imagery {} failed: {error}", key.name());
+                    self.last_error = Some(error.to_string());
                     self.backoff.failed(key);
                 }
             }
@@ -384,5 +400,35 @@ mod tests {
         assert_eq!(imagery.uploading(), 1);
         imagery.pump(gpu, 2);
         assert!(imagery.group(third).is_some());
+    }
+
+    /// m8-data-status.md, gate 1: a tile is failing from a failed result to a resident copy, and
+    /// a tile that never failed isn't, while it waits to upload or to arrive.
+    #[test]
+    fn a_tile_is_failing_from_a_failure_until_a_copy_is_resident() {
+        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
+        let gpu = capture.gpu();
+        let mut imagery = Imagery::offline(gpu);
+        let key = TileKey::new(MAX_ZOOM, 49_000, 95_000).unwrap();
+        let other = TileKey::new(MAX_ZOOM, 49_001, 95_000).unwrap();
+        let child = TileKey::new(MAX_ZOOM + 1, 98_000, 190_000).unwrap();
+        assert_eq!((imagery.failing(key), imagery.last_error()), (None, None));
+
+        imagery.receive(vec![(key, Err(WorldError::Tile("timed out"))), (other, tile())]);
+        assert_eq!(imagery.failing(key), None, "queued, not yet failed");
+        imagery.pump(gpu, 1);
+        assert_eq!(imagery.failing(key), Some(key));
+        assert_eq!(imagery.failing(child), Some(key), "a deeper node wants its ancestor");
+        assert_eq!(imagery.last_error(), Some("invalid terrain tile: timed out"));
+        assert_eq!(imagery.failing(other), None, "resident");
+
+        let never = TileKey::new(MAX_ZOOM, 49_002, 95_000).unwrap();
+        imagery.receive(vec![(never, tile())]);
+        assert_eq!(imagery.failing(never), None, "queued, never failed");
+
+        imagery.receive(vec![(key, tile())]);
+        imagery.pump(gpu, 2);
+        assert!(imagery.group(key).is_some());
+        assert_eq!(imagery.failing(key), None, "resident again");
     }
 }

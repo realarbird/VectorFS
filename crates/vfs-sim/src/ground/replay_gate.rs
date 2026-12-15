@@ -1416,3 +1416,25 @@ fn a_replay_checks_the_contact_answers_again_after_waiting_for_terrain() {
     }
     assert_eq!((session.tick(), engine.ticks(), bits(&engine.state)), (WAIT_AT, held.0, held.1));
 }
+
+/// Slice 2 step 1's gate 1 (m7-strip-step1.md): the installation's Running initial state at
+/// each flight's start, its JSON bytes' SHA-256, pinned before the strip types exist so that
+/// adding them can't change it. The trainers' bytes are pinned in tests/m7_strip.rs.
+#[test]
+fn strip_step1_pins_the_installations_initial_state() {
+    let got: Vec<_> = [Flight::Taxi, Flight::Circuit]
+        .into_iter()
+        .map(|flight| {
+            let (engine, _) = engine_at(World::new(0, Change::None), flight.start_m());
+            format!("{:x}", Sha256::digest(bits(&engine.state)))
+        })
+        .collect();
+    // The taxi's start, then the circuit's.
+    assert_eq!(
+        got,
+        [
+            "0481361d5262477b81b48969d4239cf984d552ddb547518a0790c8b1e477e31c",
+            "fb95bf50c417b0acf23566d5a2aa3831b771ebaf6cc3db03848bed0a2a738e5a",
+        ]
+    );
+}

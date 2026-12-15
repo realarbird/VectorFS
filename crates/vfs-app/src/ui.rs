@@ -1296,6 +1296,7 @@ mod tests {
             }
         });
 
+        // UpdateAxis(ToeBrakes) must leave mapping unchanged even if the row's values are mutated.
         let before_brakes = mapping;
         handle.with_controls_mut(|ctrl| {
             ctrl.axes[4].deadzone = 0.25;
@@ -1304,6 +1305,7 @@ mod tests {
         ui.apply_controls_action(ControlsAction::UpdateAxis(FlightAxis::ToeBrakes), &mut mapping);
         assert_eq!(mapping, before_brakes, "UpdateAxis(ToeBrakes) must not rewrite AxisMapping");
 
+        // In absolute throttle mode, UpdateAxis(Throttle) must also leave mapping unchanged.
         mapping.absolute_throttle = true;
         ui.load_mapping_into_controls(&mapping);
         let before_abs_throttle = mapping;

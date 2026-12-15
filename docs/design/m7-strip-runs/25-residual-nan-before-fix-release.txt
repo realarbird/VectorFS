@@ -1,0 +1,26 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::solve::tests::the_residual_carries_a_nan --nocapture --test-threads=1
+# commit: adabe28ceb28eee5ba64275f80beedefacd321aa
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T14:36:51Z
+
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-c2work/crates/vfs-sim)
+    Finished `release` profile [optimized + debuginfo] target(s) in 21.78s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::solve::tests::the_residual_carries_a_nan ... 
+thread 'strips::solve::tests::the_residual_carries_a_nan' (1109) panicked at crates/vfs-sim/src/strips/solve.rs:733:9:
+every Γ NaN: the residual is 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    strips::solve::tests::the_residual_carries_a_nan
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 267 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p vfs-sim --lib`
+
+# end: 2026-12-14T14:37:13Z, 22 s, exit 101

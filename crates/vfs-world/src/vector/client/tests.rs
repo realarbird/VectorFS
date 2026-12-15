@@ -62,6 +62,7 @@ fn harness(replies: Vec<Response>) -> Harness {
         latest_check: MetadataCheck::default(),
         offline: false,
         rediscover: false,
+        unanswered: None,
     };
     Harness { client, time, seen, _dir: dir }
 }
@@ -208,9 +209,9 @@ fn fixed_host_and_headers_exclude_unapproved_endpoints() {
     assert_eq!(UA, "VectorFS/0.2.0");
     // The real agent has redirects disabled, a global 15s timeout and only app-version UA.
     let http = Http::new();
-    assert_eq!(http.0.config().max_redirects(), 0);
+    assert_eq!(http.agent.config().max_redirects(), 0);
     assert!(
-        matches!(http.0.config().user_agent(), ureq::config::AutoHeaderValue::Provided(v) if v.as_str()==UA)
+        matches!(http.agent.config().user_agent(), ureq::config::AutoHeaderValue::Provided(v) if v.as_str()==UA)
     );
 }
 
@@ -367,4 +368,183 @@ fn a_gzip_body_is_charged_its_compressed_size_and_decoded() {
         read_body(bomb.as_slice(), Some("gzip"), MAX_PBF_BYTES),
         Err(VectorError::Limit("expanded HTTP body"))
     ));
+}
+
+/// Fails its first requests with `errors`, then hands the rest to `inner`. Counts every request
+/// that reaches it.
+struct FailFirst {
+    errors: VecDeque<VectorError>,
+    inner: Box<dyn Transport>,
+    calls: Arc<AtomicU64>,
+}
+impl Transport for FailFirst {
+    fn get(&mut self, r: &Request) -> Result<Response> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        match self.errors.pop_front() {
+            Some(error) => Err(error),
+            None => self.inner.get(r),
+        }
+    }
+}
+/// Puts a `FailFirst` in front of the harness's transport, and returns its count of requests.
+fn failing_first(h: &mut Harness, errors: Vec<VectorError>) -> Arc<AtomicU64> {
+    let placeholder = FakeTransport { replies: VecDeque::new(), seen: h.seen.clone() };
+    let inner = std::mem::replace(&mut h.client.transport, Box::new(placeholder));
+    let calls = Arc::new(AtomicU64::new(0));
+    h.client.transport = Box::new(FailFirst { errors: errors.into(), inner, calls: calls.clone() });
+    calls
+}
+
+/// docs/design/m8-region-budget.md, gate 1: a request that got no response charges nothing, and
+/// one that got some of one still charges its whole reservation.
+#[test]
+fn a_request_that_got_no_response_charges_the_ledger_nothing() {
+    use crate::vector::cache::Journal;
+    let region = VectorRegion::around(key()).unwrap();
+    // A cold load asks for the metadata twice (the generation, then the latest planet's), then
+    // for the tile.
+    let replies = || vec![response(metadata()), response(metadata()), response(FIXTURE.to_vec())];
+    let mut clean = harness(replies());
+    clean.load().unwrap();
+    let (_, _, clean_charge, _) = clean.client.disk.ledger(&region).unwrap();
+    let mut h = harness(replies());
+    failing_first(&mut h, vec![VectorError::Unreached("offline".into())]);
+    assert!(matches!(h.load(), Err(VectorError::Unreached(_))));
+    let (_, records, charged, _) = h.client.disk.ledger(&region).unwrap();
+    assert_eq!(charged, 0);
+    assert!(
+        matches!(
+            records.as_slice(),
+            [
+                Journal::Reserve { id: 0, bytes: MAX_METADATA_BYTES, key: None },
+                Journal::Settle { id: 0, bytes: 0 }
+            ]
+        ),
+        "one reservation, settled at 0"
+    );
+    // Past the wait that follows a request that got no answer (m8-vector-retry.md).
+    h.time.fetch_add(2_000, Ordering::SeqCst);
+    h.load().unwrap();
+    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
+    assert_eq!(charged, clean_charge, "as if the failure never happened");
+    assert_eq!(clean_charge, 2 * metadata().len() as u64 + FIXTURE.len() as u64);
+
+    let mut h = harness(Vec::new());
+    failing_first(&mut h, vec![VectorError::Http("connection reset".into())]);
+    assert!(matches!(h.load(), Err(VectorError::Http(_))));
+    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
+    assert_eq!(charged, MAX_METADATA_BYTES, "something arrived, so the whole reservation stays");
+}
+
+/// docs/design/m8-region-budget.md, gate 2: the real agent, against a local plain-HTTP listener,
+/// tells a request that got no response from one that got part of one.
+#[test]
+fn the_agent_tells_a_request_that_got_no_response() {
+    use std::{io::Write, net::TcpListener, thread};
+    let http = Http::with_proxy(None);
+    let get = |port: u16| http.call(http.agent.get(format!("http://127.0.0.1:{port}/14/1/1.pbf")));
+    // A listener that reads the request, sends `reply` and closes.
+    let serve = |reply: &'static [u8]| {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 4096]);
+            stream.write_all(reply).unwrap();
+        });
+        port
+    };
+    let refused = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    assert!(matches!(get(refused), Err(VectorError::Unreached(_))), "connection refused");
+    assert!(matches!(get(serve(b"")), Err(VectorError::Unreached(_))), "closed without a byte");
+    assert!(matches!(get(serve(b"HTTP/1.1 2")), Err(VectorError::Http(_))), "part of a status line");
+    let mut response =
+        get(serve(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello")).unwrap();
+    let reader = response.body_mut().with_config().limit(MAX_INPUT_BYTES).reader();
+    assert_eq!(read_body(reader, None, MAX_PBF_BYTES).unwrap(), (b"hello".to_vec(), 5));
+}
+
+/// docs/design/m8-vector-retry.md, gate 2: after a request that got no answer, the client sends
+/// nothing for a while, doubling to 30 s. Anything else that comes back ends the wait.
+#[test]
+fn after_a_request_that_got_no_answer_the_client_waits() {
+    let region = VectorRegion::around(key()).unwrap();
+    let records = |h: &Harness| h.client.disk.ledger(&region).unwrap().1.len();
+    let now = |h: &Harness| h.time.load(Ordering::SeqCst);
+    let unreached = |text: &str| VectorError::Unreached(text.into());
+    let replies = || vec![response(metadata()), response(metadata()), response(FIXTURE.to_vec())];
+
+    // (a) and (b): nothing reaches the transport in the wait, and the load fails as the last did.
+    let mut h = harness(replies());
+    let calls = failing_first(&mut h, vec![unreached("offline")]);
+    let t = now(&h);
+    assert!(matches!(h.load(), Err(VectorError::Unreached(e)) if e == "offline"));
+    assert_eq!((calls.load(Ordering::SeqCst), records(&h)), (1, 2));
+    h.time.store(t + 1_999, Ordering::SeqCst);
+    assert!(matches!(h.load(), Err(VectorError::Unreached(e)) if e == "offline"));
+    assert_eq!((calls.load(Ordering::SeqCst), records(&h)), (1, 2), "no request, no record");
+    h.time.store(t + 2_000, Ordering::SeqCst);
+    h.load().unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 4, "the two metadata requests and the tile");
+
+    // (c) Consecutive failures wait 2, 4, 8, 16, 30 and 30 s.
+    let waits = [2_000, 4_000, 8_000, 16_000, 30_000, 30_000];
+    let mut h = harness(Vec::new());
+    let calls = failing_first(&mut h, (0..waits.len()).map(|i| unreached(&format!("failure {i}"))).collect());
+    for (i, wait) in waits.into_iter().enumerate() {
+        let t = now(&h);
+        assert!(h.load().is_err());
+        assert_eq!(calls.load(Ordering::SeqCst), i as u64 + 1);
+        h.time.store(t + wait - 1, Ordering::SeqCst);
+        assert!(matches!(h.load(), Err(VectorError::Unreached(e)) if e == format!("failure {i}")));
+        assert_eq!(calls.load(Ordering::SeqCst), i as u64 + 1, "failure {i}: held for {wait} ms");
+        h.time.store(t + wait, Ordering::SeqCst);
+    }
+
+    // (d) A response ends it: the next failure waits 2 s again, not 8. A failure after a byte
+    // arrived ends it too: the next request goes as soon as the rate gate lets it.
+    let mut h = harness(replies());
+    failing_first(&mut h, vec![unreached("first"), unreached("second")]);
+    assert!(h.load().is_err());
+    h.time.fetch_add(2_000, Ordering::SeqCst);
+    assert!(h.load().is_err());
+    h.time.fetch_add(4_000, Ordering::SeqCst);
+    h.load().unwrap();
+    // The harness's own transport has no replies left, so past "third" it fails as `Http`.
+    let calls = failing_first(&mut h, vec![unreached("third")]);
+    let other = TileKey { x: key().x + 1, ..key() };
+    assert!(matches!(h.load_at(other), Err(VectorError::Unreached(e)) if e == "third"));
+    let failed_at = now(&h);
+    h.time.store(failed_at + 1_999, Ordering::SeqCst);
+    assert!(matches!(h.load_at(other), Err(VectorError::Unreached(e)) if e == "third"));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    h.time.store(failed_at + 2_000, Ordering::SeqCst);
+    assert!(matches!(h.load_at(other), Err(VectorError::Http(_))));
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "the wait was 2 s");
+    assert!(matches!(h.load_at(other), Err(VectorError::Http(_))));
+    assert_eq!(calls.load(Ordering::SeqCst), 3, "an Http failure holds nothing back");
+
+    // (e) In the wait, a fresh tile in the cache still loads.
+    let mut h = harness(replies());
+    h.load().unwrap();
+    let calls = failing_first(&mut h, vec![unreached("offline")]);
+    assert!(matches!(h.load_at(other), Err(VectorError::Unreached(_))));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let (_, origin) = h.load().unwrap();
+    assert!(matches!(origin, crate::vector::TileOrigin::Cache { .. }));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+/// m8-vector-retry.md, "Review polish", gate 2: an explicit refresh's requests go out at once,
+/// in the wait that follows a request that got no answer.
+#[test]
+fn a_refresh_ends_the_wait() {
+    let replies = vec![response(metadata()), response(metadata()), response(FIXTURE.to_vec())];
+    let mut h = harness(replies);
+    let calls = failing_first(&mut h, vec![VectorError::Unreached("offline".into())]);
+    assert!(matches!(h.load(), Err(VectorError::Unreached(e)) if e == "offline"));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    h.client.refresh_source();
+    h.load().unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 4, "the two metadata requests and the tile, at once");
 }

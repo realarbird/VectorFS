@@ -44,6 +44,7 @@
 mod bench;
 mod cockpit;
 mod crash;
+mod data_status;
 mod dev;
 mod flight;
 mod keys;
@@ -52,6 +53,7 @@ mod lights;
 mod locations;
 mod model;
 mod pavement;
+mod presets;
 mod scenery;
 mod settings;
 mod settings_store;
@@ -159,6 +161,46 @@ fn may_start(world: &world::World, snapshot: &SimulationSnapshot, loading: Durat
         loading.as_secs_f64(),
         LOADING_LIMIT.as_secs_f64(),
     )
+}
+
+/// Why a `--capture-airport` view isn't shot, or None when it may be: `terrain` is how many of
+/// the contact tiles around the view are resident, of how many (`world::contact_resident`), and
+/// `kit` a loaded kit's placed structures, of its layout's. Every failed check is named, with its
+/// counts (docs/design/m8-capture-fail-closed.md).
+fn not_shot(terrain: (usize, usize), kit: Option<(usize, usize)>) -> Option<String> {
+    let mut reasons = Vec::new();
+    let (resident, asked) = terrain;
+    if asked == 0 || resident < asked {
+        reasons.push(format!(
+            "{resident} of {asked} zoom {} elevation tiles around the view arrived",
+            vfs_world::tiles::CONTACT_ZOOM
+        ));
+    }
+    if let Some((placed, expected)) = kit
+        && (expected == 0 || placed < expected)
+    {
+        reasons.push(format!("KJAC's kit placed {placed} of {expected} structures"));
+    }
+    (!reasons.is_empty()).then(|| reasons.join("; "))
+}
+
+/// Why `--capture-flight` never released its aircraft: the terrain under the start, whether
+/// `ready`, and a loaded kit's placed structures, of its layout's
+/// (docs/design/m8-capture-fail-closed.md).
+fn never_released(terrain_ready: bool, kit: Option<(usize, usize)>) -> String {
+    let mut reasons = Vec::new();
+    if !terrain_ready {
+        reasons.push("terrain under the start never arrived".to_owned());
+    }
+    if let Some((placed, expected)) = kit
+        && (expected == 0 || placed < expected)
+    {
+        reasons.push(format!("KJAC's kit was never placed ({placed} of {expected} structures)"));
+    }
+    if reasons.is_empty() {
+        reasons.push("terrain under the start never arrived".to_owned());
+    }
+    reasons.join("; ")
 }
 
 /// Always credits imagery and bundled OSM pavement, including without a tile cache; and the
@@ -311,6 +353,15 @@ impl Start {
 /// high; the renderer keeps it to its range.
 fn scale_for_height(height: f32, output: u32) -> f32 {
     height / output.max(1) as f32
+}
+
+/// Where a preset's render size goes in the window: a scale is set once, and a height becomes the
+/// render height the window follows as it resizes, as `--render-height`'s does.
+fn render_target(render: presets::RenderSize) -> (Option<f32>, Option<f32>) {
+    match render {
+        presets::RenderSize::Scale(scale) => (Some(scale), None),
+        presets::RenderSize::Height(height) => (None, Some(height)),
+    }
 }
 
 /// `--size 2560x1440`: the bench suite's output, width by height in pixels, if given.
@@ -1141,7 +1192,8 @@ fn kjac_apron(airport: &vfs_world::airports::Airport) -> Result<([f64; 2], f64)>
 /// for comparison. `snow_cover` (`--snow-cover`) lays that much snow on the ground, and `wet`
 /// (`--wet`) wets the pavement, ground and roofs that much, under the views' clear sky.
 /// `generated` (`--generated-pavement`) installs the generated layout first, drawn with its paint
-/// and lights (true) or as asphalt alone.
+/// and lights (true) or as asphalt alone. As the bench's, a shot doesn't depend on how long the
+/// settling took, so two runs over the same cached tiles save the same picture.
 #[allow(clippy::too_many_arguments)]
 fn capture_airport(
     dir: &std::path::Path,
@@ -1157,6 +1209,9 @@ fn capture_airport(
     // two-thread llvmpipe host KJAC's threshold view ran out its 90 s with 113 tile builds done and
     // 76 tiles still to mesh, where the other two views settled.
     const SETTLE_LIMIT: Duration = Duration::from_secs(180);
+    // The kit's clock in every frame, where it was the wall clock: the beacon then turns to the
+    // same angle in each run, as the bench's held aircraft's clock gives it there.
+    const KIT_CLOCK_S: f64 = 0.0;
     std::fs::create_dir_all(dir)?;
     let mut world = world::World::new(world::airport(icao)?)?;
     let airport = world.airport.clone();
@@ -1219,9 +1274,10 @@ fn capture_airport(
         let at =
             vfs_core::geodesy::Geodetic { lat: airport.lat, lon: airport.lon, altitude: airport.elevation };
         let started = Instant::now();
-        while !load.settled() && started.elapsed() < SETTLE_LIMIT {
+        // While the tiles are collected, through any that got no answer (m8-pavement-retry.md).
+        while load.waiting() && started.elapsed() < SETTLE_LIMIT {
             world.update(Some([airport.lat, airport.lon, 0.0, 0.0]), scenery.ground());
-            scenery.update(at, !world.settled(), Some(&mut load));
+            scenery.update(at, !world.settled(), Some(&mut load), &mut world.data);
             std::thread::sleep(Duration::from_millis(30));
         }
         let installed = load.install(true, |layout| {
@@ -1268,15 +1324,17 @@ fn capture_airport(
                 scenery.as_ref().map_or(&[], scenery::Scenery::ground),
             );
             if let Some(scenery) = &mut scenery {
-                scenery.update(at, !world.settled(), None);
+                scenery.update(at, !world.settled(), None, &mut world.data);
             }
             let surface = world.terrain().snapshot();
             runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
-            let inputs = look(eye(&world), 35.0).inputs();
+            let mut inputs = look(eye(&world), 35.0).inputs();
             if let Some(kit) = &mut airport_kit {
                 let sun = inputs.sun.as_dvec3().to_array();
-                kit.update(&airport, surface, sun, 0.0, started.elapsed().as_secs_f64(), quiet.frames == 0);
+                kit.update(&airport, surface, sun, 0.0, KIT_CLOCK_S, quiet.frames == 0);
             }
+            // No time passes in these frames, however many the build takes: nothing moves in them.
+            inputs.dt = 0.0;
             capture.frame(&inputs)?;
             let buildings = scenery.as_ref().is_none_or(scenery::Scenery::settled);
             let settled = world.settled() && buildings;
@@ -1296,18 +1354,32 @@ fn capture_airport(
                 pending_line(&world, scenery.as_ref()),
             );
         }
+        // A view without its elevation, or at KJAC without its kit, isn't shot: offline its shots
+        // would show the pavement on a plateau in sea-level blue (m8-capture-fail-closed.md).
+        let terrain = world::contact_resident(&world.terrain().snapshot(), lat, lon);
+        let kit = airport_kit.as_ref().map(|kit| (kit.placed_count(), kit.expected_count()));
+        if let Some(why) = not_shot(terrain, kit) {
+            anyhow::bail!("{name}: not shot: {why}");
+        }
+        let kit =
+            kit.map_or(String::new(), |(placed, expected)| format!("; kit {placed} of {expected} placed"));
+        println!("{name}: {} of {} contact tiles resident{kit}", terrain.0, terrain.1);
         for (time, sun_elevation) in [("day", 35.0), ("night", -20.0)] {
             let mut inputs = look(eye(&world), sun_elevation).inputs();
-            // The kit's windows, floods and signs follow this shot's sun, not the settling's.
+            // The kit's windows, floods and signs follow this shot's sun, not the settling's, and
+            // it stands on the ground the shot shows, however recently that last changed.
             if let Some(kit) = &mut airport_kit {
                 let sun = inputs.sun.as_dvec3().to_array();
-                let seconds = started.elapsed().as_secs_f64();
-                kit.update(&airport, world.terrain().snapshot(), sun, 0.0, seconds, false);
+                kit.update(&airport, world.terrain().snapshot(), sun, 0.0, KIT_CLOCK_S, true);
             }
-            // Long frames, so the exposure adapts in a few of them.
+            // As the bench's shots: from the first jitter offset, with no history and no adapted
+            // exposure, so the shot doesn't depend on how many settle frames came before it or on
+            // the shot before it; then long frames, so the exposure adapts in a few of them, and
+            // two turns of the eight jitter offsets, so the temporal pass converges.
+            capture.renderer_mut().restart();
             inputs.dt = 0.5;
-            let mut pixels = capture.frame(&inputs)?;
-            for _ in 0..12 {
+            let mut pixels = Vec::new();
+            for _ in 0..16 {
                 pixels = capture.frame(&inputs)?;
             }
             save_png(&dir.join(format!("{name}-{time}.png")), capture.size(), &pixels)?;
@@ -1491,13 +1563,21 @@ fn capture_flight(
             if season == dev::Season::Auto {
                 scenery.set_day_of_year(season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled(), None);
+            scenery.update(s.location, !world.settled(), None, &mut world.data);
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
             scenery.as_ref().is_none_or(scenery::Scenery::settled) || started.elapsed() > BUILDINGS_LIMIT;
+        // A loaded kit is placed whole before the release, as the terrain under the start is ready:
+        // the start is 6.5 km out, and the field's ground can be missing when the start's isn't.
+        let kit = airport_kit.as_ref().map(|kit| (kit.placed_count(), kit.expected_count()));
+        let kit_placed = kit.is_none_or(|(placed, expected)| expected > 0 && placed == expected);
         let mut just_released = false;
-        if released.is_none() && buildings_ready && may_start(&world, &snapshot, started.elapsed(), true) {
+        if released.is_none()
+            && buildings_ready
+            && kit_placed
+            && may_start(&world, &snapshot, started.elapsed(), true)
+        {
             println!("terrain ready after {:.1} s", started.elapsed().as_secs_f32());
             if let Some(scenery) = &scenery {
                 println!("{}", scenery.summary().replace('\n', ". "));
@@ -1508,10 +1588,10 @@ fn capture_flight(
             released = Some(Instant::now());
             just_released = true;
         }
-        ensure!(
-            released.is_some() || started.elapsed() < SETTLE_LIMIT,
-            "terrain under the start never arrived"
-        );
+        if released.is_none() && started.elapsed() >= SETTLE_LIMIT {
+            let at = snapshot.sensors.location;
+            anyhow::bail!("{}", never_released(world.terrain().snapshot().ready(at.lat, at.lon), kit));
+        }
         if released.is_none() {
             std::thread::sleep(Duration::from_millis(30));
         }
@@ -1624,6 +1704,7 @@ fn capture_flight(
         airport: &world.airport,
         status: "paused",
         notice: flight.notice(),
+        data: world.data.line(),
         device: "Keyboard",
         pad: None,
         elevation_pending: world.elevation_pending,
@@ -1880,6 +1961,9 @@ struct Shell {
     gpu_timing: bool,
     gpu_times: Vec<(&'static str, f64)>,
     error: Option<anyhow::Error>,
+    /// The flight's failure, once the window has seen it: the flight stopped, and the window stays
+    /// open on its last tick until a restart (m8-stopped-flight.md).
+    stopped: Option<String>,
 }
 
 impl Shell {
@@ -1907,8 +1991,20 @@ impl Shell {
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
         renderer.set_temporal(true);
         renderer.set_occlusion(true);
-        if let Some(scale) = self.render_scale {
+        // The preset's values (m8-presets.md): Balanced until the settings are wired in, which is
+        // the renderer's own defaults. A render height is kept as the window resizes.
+        let flags = presets::Flags { render_scale: self.render_scale, render_height: self.render_height };
+        let graphics = presets::startup(None, flags);
+        let (scale, follow) = render_target(graphics.render);
+        if let Some(scale) = scale {
             renderer.set_render_scale(&gpu, scale);
+        }
+        if follow.is_some() {
+            self.render_height = follow;
+        }
+        renderer.set_upscale_sharpening(graphics.sharpen);
+        renderer.set_reflections(graphics.reflections);
+        if self.render_scale.is_some() {
             let (render_width, render_height) = renderer.render_size();
             log::info!("rendering at {render_width} by {render_height}, upscaled to {width} by {height}");
         }
@@ -1925,6 +2021,9 @@ impl Shell {
         let (world, runway) = self.start.world()?;
         renderer.add_pass(Box::new(world::terrain(&gpu, renderer.view_layout(), world.link.clone())));
         let runways = vfs_airport::AirportPass::new(&gpu, renderer.view_layout());
+        // A frame never waits for the airport's mesh: it's built on the pass's own thread, and
+        // the last one is drawn until it's ready (docs/design/m8-airport-build.md).
+        runways.controller().set_build_in_background(true);
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
         let view_layout = renderer.view_layout().clone();
@@ -2119,6 +2218,7 @@ impl Shell {
         self.input.set_base(flight.trimmed);
         self.waiting_for_terrain = true;
         self.opened = Some(Instant::now());
+        self.stopped = None;
         if let Some(ui) = &mut self.ui {
             ui.clear_prior_hold();
             ui.handle.set_preflight_specs(ui::preflight_specs_from(
@@ -2543,9 +2643,11 @@ impl Shell {
         else {
             return Ok(Vec::new());
         };
-        if let Some(failure) = flight.failure() {
-            anyhow::bail!("simulation stopped: {failure}");
+        if let Some(failure) = flight::stop(&mut self.stopped, flight.failure()) {
+            log::error!("simulation stopped: {failure}");
         }
+        // A stopped flight is as still as a held one: no sound, and the pause menu's audio rule.
+        let held = flight.held() || self.stopped.is_some();
         if let Some(controls) = flight.take_over() {
             self.input.set_base(controls);
         }
@@ -2573,7 +2675,7 @@ impl Shell {
             if self.season == dev::Season::Auto {
                 scenery.set_day_of_year(self.season.day_of_year(display_utc));
             }
-            scenery.update(s.location, !world.settled(), self.pavement.as_mut());
+            scenery.update(s.location, !world.settled(), self.pavement.as_mut(), &mut world.data);
         }
         // A generated layout goes in only while the flight is held before its start, and is drawn
         // from then on.
@@ -2789,16 +2891,17 @@ impl Shell {
                 }
             }
         }
-        let status = flight::status(self.waiting_for_terrain, flight.held(), &snapshot, pause.as_ref());
+        let status = flight::title_status(
+            flight::status(self.waiting_for_terrain, flight.held(), &snapshot, pause.as_ref()),
+            self.stopped.as_deref(),
+        );
         let model = flight::model_label(&flight.aircraft);
-        window.set_title(&readout(&snapshot, &self.input.device, status, model));
+        window.set_title(&readout(&snapshot, &self.input.device, &status, model));
         if let Some(speaker) = &self.speaker {
             let listener = if self.in_cockpit { Listener::Cabin } else { Listener::Exterior };
-            let active = self
-                .ui
-                .as_ref()
-                .map_or(!self.waiting_for_terrain && !flight.held() && !snapshot.paused, |u| {
-                    u.audio_active(self.waiting_for_terrain, flight.held(), snapshot.paused)
+            let active =
+                self.ui.as_ref().map_or(!self.waiting_for_terrain && !held && !snapshot.paused, |u| {
+                    u.audio_active(self.waiting_for_terrain, held, snapshot.paused)
                 });
             speaker.set(Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active));
         }
@@ -2816,6 +2919,7 @@ impl Shell {
                             .then(|| self.pavement.as_ref().and_then(pavement::PavementLoad::notice))
                             .flatten()
                     }),
+                    data: world.data.line(),
                     device: &self.input.device,
                     pad: pad.as_ref(),
                     elevation_pending: world.elevation_pending,
@@ -3172,6 +3276,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_presets_height_is_followed_and_its_scale_set_once() {
+        use presets::RenderSize::{Height, Scale};
+        assert_eq!(render_target(Height(1080.0)), (None, Some(1080.0)), "m8-presets.md, gate 4");
+        assert_eq!(render_target(Scale(0.75)), (Some(0.75), None));
+    }
+
+    #[test]
     fn a_render_height_is_a_fraction_of_the_output_height() {
         assert!((scale_for_height(1080.0, 1600) - 0.675).abs() < 1e-6);
         assert_eq!(scale_for_height(1080.0, 1080), 1.0);
@@ -3231,5 +3342,55 @@ mod tests {
         shell.let_go();
         assert!(shell.grip.is_none() && !shell.looking);
         assert_eq!(shell.input.poll(0.0, None).aileron, 0.0);
+    }
+
+    /// m8-capture-fail-closed.md, gate 1(a): a view is shot with all nine contact tiles, not with
+    /// none or eight.
+    #[test]
+    fn a_view_without_all_its_contact_tiles_is_not_shot() {
+        assert!(not_shot((0, 9), None).is_some());
+        assert!(not_shot((8, 9), None).is_some());
+        assert_eq!(not_shot((9, 9), None), None);
+        // No tile asked for is no ground known, not an empty check.
+        assert!(not_shot((0, 0), None).is_some());
+    }
+
+    /// Gate 1(c): a loaded kit is placed whole, or the view isn't shot; no kit, no check.
+    #[test]
+    fn a_view_at_kjac_without_its_whole_kit_is_not_shot() {
+        assert!(not_shot((9, 9), Some((0, 7))).is_some());
+        assert!(not_shot((9, 9), Some((6, 7))).is_some());
+        assert!(not_shot((9, 9), Some((0, 0))).is_some());
+        assert_eq!(not_shot((9, 9), Some((7, 7))), None);
+        assert_eq!(not_shot((9, 9), None), None);
+    }
+
+    /// Gate 1(d): the reason names every failed check, with its counts.
+    #[test]
+    fn a_view_not_shot_says_why() {
+        assert_eq!(
+            not_shot((0, 9), Some((0, 7))).as_deref(),
+            Some(
+                "0 of 9 zoom 14 elevation tiles around the view arrived; KJAC's kit placed 0 of 7 structures"
+            )
+        );
+        assert_eq!(
+            not_shot((8, 9), Some((7, 7))).as_deref(),
+            Some("8 of 9 zoom 14 elevation tiles around the view arrived")
+        );
+        assert_eq!(not_shot((9, 9), Some((6, 7))).as_deref(), Some("KJAC's kit placed 6 of 7 structures"));
+    }
+
+    /// The flight's limit names what never arrived: the terrain's message as it was, the kit's,
+    /// or both.
+    #[test]
+    fn a_flight_that_never_released_says_why() {
+        assert_eq!(never_released(false, None), "terrain under the start never arrived");
+        assert_eq!(never_released(false, Some((7, 7))), "terrain under the start never arrived");
+        assert_eq!(never_released(true, Some((0, 7))), "KJAC's kit was never placed (0 of 7 structures)");
+        assert_eq!(
+            never_released(false, Some((0, 7))),
+            "terrain under the start never arrived; KJAC's kit was never placed (0 of 7 structures)"
+        );
     }
 }

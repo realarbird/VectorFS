@@ -33,8 +33,15 @@ const WHOLE: [&str; 3] = [stream::TERRARIUM_DIR, landcover::CACHE_DIR, snow::CAC
 ///   part, and nothing is removed through it.
 /// - A part that fails doesn't stop the others. The error names each part that failed.
 pub fn clear(root: &Path) -> Result<(), WorldError> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from);
+    let home = home_folder(std::env::var_os("HOME"), std::env::var_os("USERPROFILE"));
     clear_with_home(root, home.as_deref())
+}
+
+/// The home folder `clear` refuses: `HOME`, or `USERPROFILE` where `HOME` is unset or empty (an
+/// empty `HOME` under Git Bash on Windows mustn't hide the real one).
+fn home_folder(home: Option<std::ffi::OsString>, profile: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let set = |v: Option<std::ffi::OsString>| v.filter(|v| !v.is_empty());
+    set(home).or_else(|| set(profile)).map(PathBuf::from)
 }
 
 fn clear_with_home(root: &Path, home: Option<&Path>) -> Result<(), WorldError> {
@@ -213,12 +220,24 @@ mod tests {
         write(&root.join("worldcover/v200/a.tif"));
         write(&root.join("snow/ims1km/b.bin"));
         write(&root.join(vector::CACHE_DIR).join(HASH).join("10/190/373.vft"));
+        // A tile folder holding only a partial goes too.
+        write(&root.join(vector::CACHE_DIR).join(HASH).join("14/3051/5976.1234-7.partial"));
         clear_with_home(&root, None).unwrap();
         assert!(!root.join("worldcover").exists() && !root.join("snow").exists());
         assert!(!root.join(vector::CACHE_DIR).join(HASH).exists());
         // The vector cache's lock file stays: another process may hold it.
         assert!(root.join(vector::CACHE_DIR).join(".lock").exists());
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn an_empty_home_falls_back_to_the_profile() {
+        let os = |s: &str| Some(std::ffi::OsString::from(s));
+        assert_eq!(home_folder(os("/h"), os("C:\\Users\\u")), Some(PathBuf::from("/h")));
+        assert_eq!(home_folder(os(""), os("C:\\Users\\u")), Some(PathBuf::from("C:\\Users\\u")));
+        assert_eq!(home_folder(None, os("C:\\Users\\u")), Some(PathBuf::from("C:\\Users\\u")));
+        assert_eq!(home_folder(os(""), os("")), None);
+        assert_eq!(home_folder(None, None), None);
     }
 
     #[test]

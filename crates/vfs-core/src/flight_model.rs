@@ -1,8 +1,8 @@
 //! Optional flight-model installations and complete resumable memory.
 //!
 //! No equations live in this crate. Definitions select an explicit evaluator identity; absent
-//! root payloads retain the legacy encoding. Optional group fields (`ground`, `wind`) omit
-//! themselves when `None` so existing payloads keep their exact bytes.
+//! root payloads retain the legacy encoding. Optional group fields (`ground`, `wind`,
+//! `strips`) omit themselves when `None` so existing payloads keep their exact bytes.
 use crate::types::Provenance;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -20,6 +20,11 @@ pub struct FlightModelDefinition {
     pub ground: Option<GroundHandlingDefinition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wind: Option<WindDisturbanceDefinition>,
+    /// Slice 2's strip aerodynamics. Refused by every admission until its evaluator lands
+    /// (docs/design/m7-strip-step1.md). Provenance goes in `provenance` under keys starting
+    /// `strips.`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strips: Option<StripAerodynamicsDefinition>,
     pub provenance: BTreeMap<String, Provenance>,
 }
 
@@ -125,6 +130,146 @@ pub struct NoseSteeringDefinition {
     pub damping_nm_s_per_rad: f64,
 }
 
+/// Slice 2's strip aerodynamics (docs/design/m7-strip-aerodynamics.md, m7-strip-profile.md and
+/// m7-strip-step1.md). The authored order fixes every accumulation. Angles are radians, lengths
+/// meters, and positions body FRD from the datum.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StripAerodynamicsDefinition {
+    /// The trainer's: left wing, right wing, left half-tail, right half-tail, fin.
+    pub surfaces: Vec<LiftingSurfaceDefinition>,
+    /// Section polars, each referred to by its id from a panel.
+    pub polars: Vec<SectionPolarDefinition>,
+    pub body: BodyElementDefinition,
+    pub interference: WingBodyInterferenceDefinition,
+    pub stall_warning: StallWarningDefinition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LiftingSurfaceKind {
+    Wing,
+    HorizontalTail,
+    Fin,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LiftingSurfaceDefinition {
+    pub id: String,
+    pub kind: LiftingSurfaceKind,
+    /// The surface this one mirrors across the body xz-plane: equal in every field but its id,
+    /// this field, its negated y coordinates and the ailerons' negated deflection and angle.
+    /// None for the fin and for the first of each pair.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror_of: Option<String>,
+    /// Root to tip, contiguous: each panel's root edge is the previous panel's tip edge.
+    pub panels: Vec<PanelDefinition>,
+    /// Equal in span across the surface; every panel break falls on a strip edge.
+    pub strips: u32,
+    pub controls: Vec<ControlSpanDefinition>,
+    /// The surface's root on a reflection plane: the fin's image fin.
+    pub reflected_at_root: bool,
+}
+
+/// A panel's span is its leading edges' spanwise step, hypot(dy, dz), in the surface's plane.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PanelDefinition {
+    pub root_leading_edge_m: [f64; 3],
+    pub tip_leading_edge_m: [f64; 3],
+    pub root_chord_m: f64,
+    pub tip_chord_m: f64,
+    /// The section's incidence to the body x-axis, linear from root to tip.
+    pub root_incidence_rad: f64,
+    pub tip_incidence_rad: f64,
+    /// A [`SectionPolarDefinition`] id.
+    pub polar: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StripControl {
+    Flaps,
+    Aileron,
+    Elevator,
+    Rudder,
+    Trim,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ControlSpanDefinition {
+    pub control: StripControl,
+    /// Distances from the surface's root along its panels' spans.
+    pub span_start_m: f64,
+    pub span_end_m: f64,
+    /// Zero for Trim, which turns the whole section.
+    pub chord_fraction: f64,
+    /// The deflection per unit of the control's command: the legacy's limit, signed so that a
+    /// positive deflection raises the section's cl (trailing edge down on the wing and
+    /// half-tails). The legacy's signs: the ailerons' halves opposite, and the elevator and
+    /// trim negative, since a positive command lowers the half-tails' cl.
+    pub deflection_per_command_rad: f64,
+    /// The section angle's change per unit of command, before the large-deflection factor:
+    /// Glauert's tau for the chord fraction times the deflection, tau 1 for Trim.
+    pub angle_per_command_rad: f64,
+    /// The large-deflection factor against the signed deflection: (rad, factor) points,
+    /// strictly increasing, through (0, 1) and reaching the control's range. Empty for Trim.
+    pub large_deflection: Vec<[f64; 2]>,
+    /// The section's cl_max increment against deflection: (rad, increment) points from (0, 0).
+    /// Flaps only; empty for every other control.
+    pub cl_max_increment: Vec<[f64; 2]>,
+}
+
+/// A full-circle section polar at one Reynolds number, linear between its points.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SectionPolarDefinition {
+    pub id: String,
+    pub reynolds_number: f64,
+    /// Strictly increasing from exactly -pi to exactly pi; the values at the two ends equal.
+    pub alpha_rad: Vec<f64>,
+    pub cl: Vec<f64>,
+    pub cd: Vec<f64>,
+    pub cm_quarter_chord: Vec<f64>,
+}
+
+/// What the strips don't carry (m7-strip-aerodynamics.md, "an explicit body element").
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BodyElementDefinition {
+    /// Fuselage, gear and everything else the sections' profile drag doesn't count, acting at
+    /// `drag_point_m` along the air-relative velocity.
+    pub drag_area_m2: f64,
+    pub drag_point_m: [f64; 3],
+    /// DATCOM's wing-height increment: Cl = K u v / |V|^2.
+    pub wing_height_roll_per_rad: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WingBodyInterferenceDefinition {
+    /// The wing's trailing legs are weighted out of the fin's sidewash by the share of their
+    /// strip inside |y| < this.
+    pub fuselage_half_width_m: f64,
+    /// DATCOM's wing-body sidewash factor on the fin's sideslip.
+    pub fin_sideslip_factor: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StallWarningDefinition {
+    /// A Wing's id.
+    pub surface: String,
+    /// The distance from the surface's root along its panels' spans.
+    pub span_station_m: f64,
+    /// The warning rises by smoothstep from (the stall angle - margin) to the stall angle,
+    /// against the strip's effective angle, where the stall angle is that of the polar's
+    /// greatest cl.
+    pub margin_rad: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FlightModelState {
@@ -132,6 +277,20 @@ pub struct FlightModelState {
     pub ground: Option<GroundHandlingState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wind: Option<WindDisturbanceState>,
+    /// Slice 2's lag memory, refused by every admission until its evaluator lands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strips: Option<StripAerodynamicsState>,
+}
+
+/// The strips' lag states, nothing else: 24 for the trainer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StripAerodynamicsState {
+    /// The lagged downwash at each horizontal-tail strip, m/s along the body z-axis, in surface
+    /// and strip order.
+    pub tail_downwash_mps: Vec<f64>,
+    /// The lagged sidewash at each fin strip, m/s along the body y-axis.
+    pub fin_sidewash_mps: Vec<f64>,
 }
 
 /// Only accepted-state memory. Wheel spin remains solely in SimulationState.wheels;

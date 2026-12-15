@@ -228,6 +228,8 @@ pub struct View<'a> {
     pub airport: &'a Airport,
     pub status: &'a str,
     pub notice: Option<String>,
+    /// Which streamed data is missing (m8-data-status.md), until the UI's notice shows it.
+    pub data: Option<String>,
     pub device: &'a str,
     pub pad: Option<&'a Pad>,
     pub elevation_pending: usize,
@@ -687,6 +689,9 @@ impl DevOverlay {
             }
             if let Some(notice) = &view.notice {
                 ui.label(notice);
+            }
+            if let Some(data) = &view.data {
+                ui.label(data);
             }
             if !self.message.is_empty() {
                 ui.label(&self.message);

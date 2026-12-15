@@ -1,0 +1,24 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact --ignored strips::profile_runs::the_profile_s_cost --nocapture
+# commit: 43d00691914fd9acbd18dff080edc9eec8bb7ce4
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-13T15:47:21Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+cost, free air, B, 10000 evaluations of 87 cases: median 18.2 µs, p99 34.5, max 3271.2; iterations 3 (max 5); factorizations 3 (max 5); refactorizations 0 (max 2)
+cost, free air, D at ω 0.05, 10000 evaluations of 87 cases: median 1685.3 µs, p99 2555.2, max 6371.8; iterations 1080 (max 1080); factorizations 3 (max 6); refactorizations 0 (max 3)
+cost, free air, D at ω 0.1, 10000 evaluations of 87 cases: median 826.9 µs, p99 1217.5, max 3780.1; iterations 525 (max 525); factorizations 3 (max 6); refactorizations 0 (max 3)
+cost, free air, D at ω 0.2, 10000 evaluations of 87 cases: median 403.8 µs, p99 598.0, max 3887.6; iterations 249 (max 249); factorizations 3 (max 6); refactorizations 0 (max 3)
+cost, ground effect, B, 10000 evaluations of 174 cases: median 103.6 µs, p99 177.6, max 1563.7; iterations 3 (max 5); factorizations 3 (max 5); refactorizations 0 (max 2)
+cost, ground effect, D at ω 0.05, 10000 evaluations of 174 cases: median 1770.7 µs, p99 2625.3, max 5098.6; iterations 1080 (max 1080); factorizations 3 (max 8); refactorizations 0 (max 5)
+cost, ground effect, D at ω 0.1, 10000 evaluations of 174 cases: median 908.5 µs, p99 1354.6, max 3679.5; iterations 525 (max 525); factorizations 3 (max 6); refactorizations 0 (max 3)
+test strips::profile_runs::the_profile_s_cost has been running for over 60 seconds
+cost, ground effect, D at ω 0.2, 10000 evaluations of 174 cases: median 487.1 µs, p99 634.2, max 8427.5; iterations 249 (max 249); factorizations 3 (max 6); refactorizations 0 (max 3)
+test strips::profile_runs::the_profile_s_cost ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 64.34s
+
+
+# end: 2026-12-13T15:48:26Z, 65 s, exit 0

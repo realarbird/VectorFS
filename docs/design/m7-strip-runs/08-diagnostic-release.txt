@@ -1,0 +1,357 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact --ignored strips::profile_runs::the_profile_s_diagnostic --nocapture
+# commit: 43d00691914fd9acbd18dff080edc9eec8bb7ce4
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-13T15:48:26Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::profile_runs::the_profile_s_diagnostic has been running for over 60 seconds
+B:
+  grid: 8232 points × 3 starts; 2050 not converged; 0 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 0 second solutions; M_C refactored at most 45; cost at most 21504
+    α 10°, β 0°, Ω̂ 0.4, elevator 0, rudder 0, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 0°, Ω̂ 0.4, elevator 1, rudder 1, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 0°, Ω̂ 0.4, elevator 0, rudder -1, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 0°, Ω̂ -0.4, elevator 0, rudder 0, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 0°, Ω̂ -0.4, elevator 1, rudder -1, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 0°, Ω̂ -0.4, elevator 0, rudder 1, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 5°, Ω̂ 0.4, elevator 0, rudder 0, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 5°, Ω̂ 0.4, elevator 1, rudder 1, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 5°, Ω̂ 0.4, elevator 0, rudder -1, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 5°, Ω̂ -0.4, elevator 0, rudder 0, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 5°, Ω̂ -0.4, elevator 1, rudder -1, flaps 1 from start 2: wing: B's set cycles
+    α 10°, β 5°, Ω̂ -0.4, elevator 0, rudder 1, flaps 1 from start 2: wing: B's set cycles
+  α sweeps: 588 sweeps, 353976 evaluations; 33 jumps; 0 sweeps not memoryless; 364 non-converged and 0 converged only by the trend's floor on the way up
+    jump in Cl from α 89.5°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 1.733e-2 against 2.296e-4
+    jump in Cl from α 89.5°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0 to the next point: 1.680e-2 against 5.855e-5
+    jump in CZ from α 42.5°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 1 to the next point: 4.847e-3 against 2.579e-4
+    jump in Cl from α 89.5°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0 to the next point: 1.573e-2 against 5.192e-4
+    jump in CZ from α 77.5°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 1 to the next point: 4.794e-3 against 1.856e-4
+    jump in CY from α 80.5°, β 5°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 to the next point: 1.280e-2 against 1.085e-3
+    jump in Cn from α 80.5°, β 5°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 to the next point: 5.417e-3 against 5.281e-4
+    jump in CY from α 81°, β 5°, Ω̂ 0.1, elevator 0, rudder -1, flaps 0 to the next point: 1.701e-2 against 8.590e-4
+  Ω̂ sweeps: 1960 sweeps, 192080 evaluations; 145 jumps; 0 sweeps not memoryless; 404 non-converged and 0 converged only by the trend's floor on the way up
+    jump in CZ from α 11°, β 10°, Ω̂ 0.09, elevator 1, rudder 1, flaps 1 to the next point: 1.582e-3 against 1.377e-4
+    jump in CZ from α 11°, β -10°, Ω̂ -0.1, elevator 1, rudder -1, flaps 1 to the next point: 1.582e-3 against 1.377e-4
+    jump in CZ from α 12°, β 20°, Ω̂ -0.01, elevator 1, rudder -1, flaps 1 to the next point: 2.828e-3 against 1.336e-4
+    jump in CX from α 12°, β 20°, Ω̂ -0.01, elevator 0, rudder 1, flaps 1 to the next point: 1.224e-3 against 6.029e-5
+    jump in CZ from α 12°, β -20°, Ω̂ 0, elevator 1, rudder 1, flaps 1 to the next point: 2.828e-3 against 1.336e-4
+    jump in CX from α 12°, β -20°, Ω̂ 0, elevator 0, rudder -1, flaps 1 to the next point: 1.224e-3 against 6.029e-5
+    jump in Cm from α 13°, β 20°, Ω̂ -0.4, elevator 1, rudder -1, flaps 0 to the next point: 2.897e-3 against 2.802e-4
+    jump in Cm from α 13°, β -20°, Ω̂ 0.39, elevator 1, rudder 1, flaps 0 to the next point: 2.897e-3 against 2.802e-4
+  qualifies: false
+  ground slice: 1275 points × 3 starts; 442 not converged; 0 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 0 second solutions; M_C refactored at most 19; cost at most 6912
+    α 11°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: fin: B's set cycles
+    α 11°, β -10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: fin: B's set cycles
+    α 12°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: fin: B's set cycles
+    α 12°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 2: fin: B's set cycles
+    α 12°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: fin: B's set cycles
+    α 12°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 2: fin: B's set cycles
+    α 12°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: fin: B's set cycles
+    α 12°, β 10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 2: fin: B's set cycles
+    α 12°, β -10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: fin: B's set cycles
+    α 12°, β -10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 2: fin: B's set cycles
+    α 12°, β 20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: fin: B's set cycles
+    α 12°, β 20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: fin: B's set cycles
+    h/b 0.19: 765 evaluations; B cycles 110, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 1.510e0; M_C refactored at most 19; second solutions 0; fin's lowest point 0.410 m; floor acting in 90
+    h/b 0.25: 765 evaluations; B cycles 0, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 5.585e-15; M_C refactored at most 5; second solutions 0; fin's lowest point 1.070 m; floor acting in 0
+    h/b 0.3: 765 evaluations; B cycles 0, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 4.935e-15; M_C refactored at most 5; second solutions 0; fin's lowest point 1.620 m; floor acting in 0
+    h/b 0.1: 765 evaluations; B cycles 332, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 1.887e0; M_C refactored at most 19; second solutions 0; fin's lowest point -0.580 m; floor acting in 720
+    free air: 765 evaluations; B cycles 0, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 6.255e-15; M_C refactored at most 4; second solutions 0; fin's lowest point inf m; floor acting in 0
+  ground slice, the floor counting the fin's root image (exploration): 1275 points × 3 starts; 0 not converged; 0 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 0 second solutions; M_C refactored at most 5; cost at most 6784
+    h/b 0.19: 765 evaluations; B cycles 0, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 4.915e-15; M_C refactored at most 5; second solutions 0; fin's lowest point 0.410 m; floor acting in 765
+    h/b 0.25: 765 evaluations; B cycles 0, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 4.915e-15; M_C refactored at most 5; second solutions 0; fin's lowest point 1.070 m; floor acting in 540
+    h/b 0.3: 765 evaluations; B cycles 0, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 4.935e-15; M_C refactored at most 5; second solutions 0; fin's lowest point 1.620 m; floor acting in 180
+    h/b 0.1: 765 evaluations; B cycles 0, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 4.915e-15; M_C refactored at most 5; second solutions 0; fin's lowest point -0.580 m; floor acting in 765
+    free air: 765 evaluations; B cycles 0, still changing 0; residual failures 0 (0 rising); converged only by the trend's floor 0; largest ρ 6.255e-15; M_C refactored at most 4; second solutions 0; fin's lowest point inf m; floor acting in 0
+D at ω 0.05:
+  grid: 8232 points × 3 starts; 12707 not converged; 45 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 2613 second solutions; M_C refactored at most 35; cost at most 483840
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 1 from start 0: wing: ρ 1.530e-6 at K, 6.017e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 1 from start 0: wing: ρ 1.530e-6 at K, 6.017e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 1 from start 0: wing: ρ 1.530e-6 at K, 6.017e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 from start 0: wing: ρ 3.789e-6 at K, 5.765e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 from start 1: wing: ρ 7.274e-6 at K, 1.441e-2 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 from start 2: wing: ρ 4.740e-6 at K, 6.732e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1 from start 0: wing: ρ 3.789e-6 at K, 5.765e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1 from start 1: wing: ρ 7.274e-6 at K, 1.441e-2 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1 from start 2: wing: ρ 4.740e-6 at K, 6.732e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder -1, flaps 1 from start 0: wing: ρ 3.789e-6 at K, 5.765e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder -1, flaps 1 from start 1: wing: ρ 7.274e-6 at K, 1.441e-2 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder -1, flaps 1 from start 2: wing: ρ 4.740e-6 at K, 6.732e-3 at K/2 (falling)
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0: starts differ by 2.032e-2
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 1: starts differ by 1.058e-2
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0: starts differ by 6.966e-3
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 1: starts differ by 2.994e-3
+    second solution at α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 0: starts differ by 1.855e-2
+    second solution at α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder -1, flaps 0: starts differ by 6.962e-3
+  α sweeps: 588 sweeps, 353976 evaluations; 11436 jumps; 0 sweeps not memoryless; 87458 non-converged and 400 converged only by the trend's floor on the way up
+    jump in CZ from α 19.9°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 2.352e-2 against 1.797e-3
+    jump in CZ from α 20.1°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 2.473e-2 against 1.590e-3
+    jump in CZ from α 21.4°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 2.078e-2 against 1.580e-3
+    jump in CX from α 22.8°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 8.975e-3 against 2.256e-4
+    jump in CZ from α 22.8°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 1.782e-2 against 1.462e-3
+    jump in Cm from α 22.8°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 5.080e-2 against 2.459e-3
+    jump in CX from α 23.5°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 4.736e-3 against 8.561e-5
+    jump in Cm from α 23.5°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 3.915e-2 against 2.347e-3
+  Ω̂ sweeps: 1960 sweeps, 192080 evaluations; 5399 jumps; 0 sweeps not memoryless; 48680 non-converged and 13 converged only by the trend's floor on the way up
+    jump in Cm from α 10°, β 0°, Ω̂ -0.39, elevator 0, rudder 0, flaps 1 to the next point: 1.525e-2 against 1.908e-4
+    jump in CX from α 10°, β 0°, Ω̂ -0.18, elevator 0, rudder 0, flaps 1 to the next point: 8.815e-3 against 7.854e-4
+    jump in Cm from α 10°, β 0°, Ω̂ -0.18, elevator 0, rudder 0, flaps 1 to the next point: 4.684e-3 against 4.217e-4
+    jump in Cm from α 10°, β 0°, Ω̂ -0.06, elevator 0, rudder 0, flaps 1 to the next point: 1.562e-2 against 1.375e-3
+    jump in CX from α 10°, β 0°, Ω̂ -0.02, elevator 0, rudder 0, flaps 1 to the next point: 1.148e-3 against 4.196e-5
+    jump in CZ from α 10°, β 0°, Ω̂ -0.02, elevator 0, rudder 0, flaps 1 to the next point: 2.306e-2 against 7.533e-4
+    jump in CX from α 10°, β 0°, Ω̂ 0.01, elevator 0, rudder 0, flaps 1 to the next point: 1.148e-3 against 4.196e-5
+    jump in CZ from α 10°, β 0°, Ω̂ 0.01, elevator 0, rudder 0, flaps 1 to the next point: 2.306e-2 against 7.533e-4
+  qualifies: false
+  ground slice: 1275 points × 3 starts; 595 not converged; 120 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 323 second solutions; M_C refactored at most 342; cost at most 483840
+    α 10°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.044e-6 at K, 7.420e-3 at K/2 (falling)
+    α 10°, β -10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.044e-6 at K, 7.420e-3 at K/2 (falling)
+    α 10°, β 20°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.503e-6 at K, 7.828e-3 at K/2 (falling)
+    α 10°, β -20°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.503e-6 at K, 7.828e-3 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 1.326e-6 at K, 3.279e-4 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.326e-6 at K, 3.279e-4 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.326e-6 at K, 3.279e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 1.867e-6 at K, 3.973e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: wing: ρ 5.901e-6 at K, 4.948e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.867e-6 at K, 3.973e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 2: wing: ρ 5.901e-6 at K, 4.948e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.867e-6 at K, 3.973e-4 at K/2 (falling)
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 9.167e-3
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 9.167e-3
+    second solution at α 0°, β 20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.306e-3
+    second solution at α 0°, β -20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.306e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 9.165e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 9.165e-3
+    h/b 0.19: 765 evaluations; B cycles 0, still changing 0; residual failures 127 (0 rising); converged only by the trend's floor 21; largest ρ 1.797e1; M_C refactored at most 336; second solutions 68; fin's lowest point 0.410 m; floor acting in 90
+    h/b 0.25: 765 evaluations; B cycles 0, still changing 0; residual failures 102 (0 rising); converged only by the trend's floor 28; largest ρ 3.230e-5; M_C refactored at most 20; second solutions 59; fin's lowest point 1.070 m; floor acting in 0
+    h/b 0.3: 765 evaluations; B cycles 0, still changing 0; residual failures 93 (0 rising); converged only by the trend's floor 25; largest ρ 4.189e-5; M_C refactored at most 19; second solutions 60; fin's lowest point 1.620 m; floor acting in 0
+    h/b 0.1: 765 evaluations; B cycles 0, still changing 0; residual failures 231 (32 rising); converged only by the trend's floor 22; largest ρ 2.177e8; M_C refactored at most 342; second solutions 58; fin's lowest point -0.580 m; floor acting in 720
+    free air: 765 evaluations; B cycles 0, still changing 0; residual failures 42 (0 rising); converged only by the trend's floor 24; largest ρ 7.011e-6; M_C refactored at most 16; second solutions 78; fin's lowest point inf m; floor acting in 0
+  ground slice, the floor counting the fin's root image (exploration): 1275 points × 3 starts; 390 not converged; 134 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 330 second solutions; M_C refactored at most 20; cost at most 483840
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 1.105e-6 at K, 4.316e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: wing: ρ 1.415e-6 at K, 5.186e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.105e-6 at K, 4.316e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 2: wing: ρ 1.415e-6 at K, 5.186e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.105e-6 at K, 4.316e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 2: wing: ρ 1.415e-6 at K, 5.186e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 1.105e-6 at K, 4.316e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: wing: ρ 1.415e-6 at K, 5.186e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.105e-6 at K, 4.316e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 2: wing: ρ 1.415e-6 at K, 5.186e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.105e-6 at K, 4.316e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 2: wing: ρ 1.415e-6 at K, 5.186e-4 at K/2 (falling)
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 8.830e-3
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 8.830e-3
+    second solution at α 0°, β 20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.156e-3
+    second solution at α 0°, β -20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.156e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 8.726e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 8.726e-3
+    h/b 0.19: 765 evaluations; B cycles 0, still changing 0; residual failures 87 (0 rising); converged only by the trend's floor 29; largest ρ 1.995e-5; M_C refactored at most 20; second solutions 63; fin's lowest point 0.410 m; floor acting in 765
+    h/b 0.25: 765 evaluations; B cycles 0, still changing 0; residual failures 87 (0 rising); converged only by the trend's floor 24; largest ρ 1.995e-5; M_C refactored at most 20; second solutions 63; fin's lowest point 1.070 m; floor acting in 540
+    h/b 0.3: 765 evaluations; B cycles 0, still changing 0; residual failures 87 (0 rising); converged only by the trend's floor 28; largest ρ 1.995e-5; M_C refactored at most 20; second solutions 63; fin's lowest point 1.620 m; floor acting in 180
+    h/b 0.1: 765 evaluations; B cycles 0, still changing 0; residual failures 87 (0 rising); converged only by the trend's floor 29; largest ρ 1.995e-5; M_C refactored at most 20; second solutions 63; fin's lowest point -0.580 m; floor acting in 765
+    free air: 765 evaluations; B cycles 0, still changing 0; residual failures 42 (0 rising); converged only by the trend's floor 24; largest ρ 7.011e-6; M_C refactored at most 16; second solutions 78; fin's lowest point inf m; floor acting in 0
+D at ω 0.1:
+  grid: 8232 points × 3 starts; 13087 not converged; 49 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 2507 second solutions; M_C refactored at most 25; cost at most 235200
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 1 from start 0: wing: ρ 1.731e-6 at K, 6.605e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 1 from start 0: wing: ρ 1.731e-6 at K, 6.605e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 1 from start 0: wing: ρ 1.731e-6 at K, 6.605e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 from start 0: wing: ρ 5.468e-6 at K, 7.205e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 from start 1: wing: ρ 8.551e-6 at K, 1.685e-2 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 from start 2: wing: ρ 5.740e-6 at K, 8.283e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1 from start 0: wing: ρ 5.468e-6 at K, 7.205e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1 from start 1: wing: ρ 8.551e-6 at K, 1.685e-2 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1 from start 2: wing: ρ 5.740e-6 at K, 8.283e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder -1, flaps 1 from start 0: wing: ρ 5.468e-6 at K, 7.205e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder -1, flaps 1 from start 1: wing: ρ 8.551e-6 at K, 1.685e-2 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder -1, flaps 1 from start 2: wing: ρ 5.740e-6 at K, 8.283e-3 at K/2 (falling)
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0: starts differ by 1.735e-2
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 1: starts differ by 1.083e-2
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0: starts differ by 6.966e-3
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 1: starts differ by 4.474e-3
+    second solution at α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 0: starts differ by 1.914e-2
+    second solution at α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder -1, flaps 0: starts differ by 6.962e-3
+  α sweeps: 588 sweeps, 353976 evaluations; 11235 jumps; 0 sweeps not memoryless; 90165 non-converged and 361 converged only by the trend's floor on the way up
+    jump in CZ from α 18.1°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 6.130e-2 against 3.162e-3
+    jump in CZ from α 20.1°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 2.473e-2 against 1.590e-3
+    jump in CZ from α 21.4°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 2.078e-2 against 1.580e-3
+    jump in CX from α 22.8°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 8.975e-3 against 2.256e-4
+    jump in CZ from α 22.8°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 1.782e-2 against 1.462e-3
+    jump in Cm from α 22.8°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 5.080e-2 against 2.459e-3
+    jump in CX from α 24.1°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 2.253e-3 against 2.248e-4
+    jump in CZ from α 24.1°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 1.823e-2 against 1.451e-3
+  Ω̂ sweeps: 1960 sweeps, 192080 evaluations; 5345 jumps; 0 sweeps not memoryless; 50336 non-converged and 17 converged only by the trend's floor on the way up
+    jump in Cm from α 10°, β 0°, Ω̂ -0.39, elevator 0, rudder 0, flaps 1 to the next point: 1.525e-2 against 1.908e-4
+    jump in CX from α 10°, β 0°, Ω̂ -0.18, elevator 0, rudder 0, flaps 1 to the next point: 8.815e-3 against 7.854e-4
+    jump in Cm from α 10°, β 0°, Ω̂ -0.18, elevator 0, rudder 0, flaps 1 to the next point: 4.684e-3 against 4.217e-4
+    jump in Cm from α 10°, β 0°, Ω̂ -0.13, elevator 0, rudder 0, flaps 1 to the next point: 1.159e-2 against 6.512e-4
+    jump in CX from α 10°, β 0°, Ω̂ -0.11, elevator 0, rudder 0, flaps 1 to the next point: 7.252e-3 against 3.188e-4
+    jump in Cm from α 10°, β 0°, Ω̂ -0.07, elevator 0, rudder 0, flaps 1 to the next point: 1.584e-2 against 1.157e-3
+    jump in CX from α 10°, β 0°, Ω̂ -0.02, elevator 0, rudder 0, flaps 1 to the next point: 1.148e-3 against 4.196e-5
+    jump in CZ from α 10°, β 0°, Ω̂ -0.02, elevator 0, rudder 0, flaps 1 to the next point: 2.306e-2 against 7.533e-4
+  qualifies: false
+  ground slice: 1275 points × 3 starts; 652 not converged; 90 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 324 second solutions; M_C refactored at most 177; cost at most 235200
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 0: fin: ρ 1.298e-6 at K, 1.648e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: fin: ρ 1.069e-6 at K, 2.164e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 0: fin: ρ 1.298e-6 at K, 1.648e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: fin: ρ 1.069e-6 at K, 2.164e-3 at K/2 (falling)
+    α 10°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.138e-6 at K, 8.307e-3 at K/2 (falling)
+    α 10°, β -10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.138e-6 at K, 8.307e-3 at K/2 (falling)
+    α 10°, β 20°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.652e-6 at K, 8.750e-3 at K/2 (falling)
+    α 10°, β -20°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.652e-6 at K, 8.750e-3 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 1.482e-6 at K, 3.881e-4 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.482e-6 at K, 3.881e-4 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.482e-6 at K, 3.881e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 0: wing: ρ 1.124e-6 at K, 9.477e-5 at K/2 (falling)
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 9.167e-3
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 9.167e-3
+    second solution at α 0°, β 20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.306e-3
+    second solution at α 0°, β -20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.306e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 9.165e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 9.165e-3
+    h/b 0.19: 765 evaluations; B cycles 0, still changing 0; residual failures 137 (0 rising); converged only by the trend's floor 18; largest ρ 2.547e1; M_C refactored at most 177; second solutions 66; fin's lowest point 0.410 m; floor acting in 90
+    h/b 0.25: 765 evaluations; B cycles 0, still changing 0; residual failures 117 (0 rising); converged only by the trend's floor 21; largest ρ 4.107e-5; M_C refactored at most 16; second solutions 56; fin's lowest point 1.070 m; floor acting in 0
+    h/b 0.3: 765 evaluations; B cycles 0, still changing 0; residual failures 105 (0 rising); converged only by the trend's floor 14; largest ρ 5.240e-5; M_C refactored at most 15; second solutions 60; fin's lowest point 1.620 m; floor acting in 0
+    h/b 0.1: 765 evaluations; B cycles 0, still changing 0; residual failures 257 (36 rising); converged only by the trend's floor 14; largest ρ 1.376e8; M_C refactored at most 177; second solutions 58; fin's lowest point -0.580 m; floor acting in 720
+    free air: 765 evaluations; B cycles 0, still changing 0; residual failures 36 (0 rising); converged only by the trend's floor 23; largest ρ 8.303e-6; M_C refactored at most 11; second solutions 84; fin's lowest point inf m; floor acting in 0
+  ground slice, the floor counting the fin's root image (exploration): 1275 points × 3 starts; 432 not converged; 114 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 336 second solutions; M_C refactored at most 15; cost at most 235200
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 1.729e-6 at K, 4.392e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: wing: ρ 1.669e-6 at K, 5.706e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.729e-6 at K, 4.392e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 2: wing: ρ 1.669e-6 at K, 5.706e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.729e-6 at K, 4.392e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 2: wing: ρ 1.669e-6 at K, 5.706e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 1.729e-6 at K, 4.392e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: wing: ρ 1.669e-6 at K, 5.706e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.729e-6 at K, 4.392e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 2: wing: ρ 1.669e-6 at K, 5.706e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: wing: ρ 1.729e-6 at K, 4.392e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 2: wing: ρ 1.669e-6 at K, 5.706e-4 at K/2 (falling)
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 8.830e-3
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 8.830e-3
+    second solution at α 0°, β 20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.156e-3
+    second solution at α 0°, β -20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.156e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 8.726e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 8.726e-3
+    h/b 0.19: 765 evaluations; B cycles 0, still changing 0; residual failures 99 (0 rising); converged only by the trend's floor 25; largest ρ 2.447e-5; M_C refactored at most 15; second solutions 63; fin's lowest point 0.410 m; floor acting in 765
+    h/b 0.25: 765 evaluations; B cycles 0, still changing 0; residual failures 99 (0 rising); converged only by the trend's floor 23; largest ρ 2.447e-5; M_C refactored at most 15; second solutions 63; fin's lowest point 1.070 m; floor acting in 540
+    h/b 0.3: 765 evaluations; B cycles 0, still changing 0; residual failures 99 (0 rising); converged only by the trend's floor 18; largest ρ 2.447e-5; M_C refactored at most 15; second solutions 63; fin's lowest point 1.620 m; floor acting in 180
+    h/b 0.1: 765 evaluations; B cycles 0, still changing 0; residual failures 99 (0 rising); converged only by the trend's floor 25; largest ρ 2.447e-5; M_C refactored at most 15; second solutions 63; fin's lowest point -0.580 m; floor acting in 765
+    free air: 765 evaluations; B cycles 0, still changing 0; residual failures 36 (0 rising); converged only by the trend's floor 23; largest ρ 8.303e-6; M_C refactored at most 11; second solutions 84; fin's lowest point inf m; floor acting in 0
+D at ω 0.2:
+  grid: 8232 points × 3 starts; 13791 not converged; 49 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 2276 second solutions; M_C refactored at most 23; cost at most 111552
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 1 from start 0: wing: ρ 2.094e-6 at K, 7.518e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 1 from start 2: wing: ρ 1.016e-6 at K, 4.908e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 1 from start 0: wing: ρ 2.094e-6 at K, 7.518e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 1 from start 2: wing: ρ 1.016e-6 at K, 4.908e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 1 from start 0: wing: ρ 2.094e-6 at K, 7.518e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 1 from start 2: wing: ρ 1.016e-6 at K, 4.908e-4 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 from start 0: wing: ρ 9.752e-6 at K, 1.382e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 from start 1: wing: ρ 7.793e-6 at K, 1.356e-2 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder 0, flaps 1 from start 2: wing: ρ 7.811e-6 at K, 1.134e-2 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1 from start 0: wing: ρ 9.752e-6 at K, 1.382e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1 from start 1: wing: ρ 7.793e-6 at K, 1.356e-2 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1 from start 2: wing: ρ 7.811e-6 at K, 1.134e-2 at K/2 (falling)
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0: starts differ by 1.759e-2
+    second solution at α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0: starts differ by 6.966e-3
+    second solution at α 10°, β 0°, Ω̂ 0.1, elevator 1, rudder 1, flaps 0: starts differ by 1.758e-2
+    second solution at α 10°, β 0°, Ω̂ 0.1, elevator 0, rudder -1, flaps 0: starts differ by 6.962e-3
+    second solution at α 10°, β 0°, Ω̂ -0.1, elevator 1, rudder -1, flaps 0: starts differ by 1.758e-2
+    second solution at α 10°, β 0°, Ω̂ -0.1, elevator 0, rudder 1, flaps 0: starts differ by 6.962e-3
+  α sweeps: 588 sweeps, 353976 evaluations; 10879 jumps; 0 sweeps not memoryless; 95266 non-converged and 366 converged only by the trend's floor on the way up
+    jump in CZ from α 18.2°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 3.700e-2 against 3.377e-3
+    jump in CZ from α 19.9°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 2.352e-2 against 1.798e-3
+    jump in CZ from α 20.1°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 2.473e-2 against 1.590e-3
+    jump in CZ from α 21.4°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 2.078e-2 against 1.580e-3
+    jump in CX from α 22.8°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 8.975e-3 against 2.256e-4
+    jump in CZ from α 22.8°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 1.782e-2 against 1.462e-3
+    jump in Cm from α 22.8°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 5.080e-2 against 2.459e-3
+    jump in CX from α 23.5°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0 to the next point: 8.796e-3 against 1.033e-4
+  Ω̂ sweeps: 1960 sweeps, 192080 evaluations; 5444 jumps; 0 sweeps not memoryless; 53237 non-converged and 18 converged only by the trend's floor on the way up
+    jump in Cm from α 10°, β 0°, Ω̂ -0.38, elevator 0, rudder 0, flaps 1 to the next point: 1.513e-2 against 1.179e-4
+    jump in CX from α 10°, β 0°, Ω̂ -0.18, elevator 0, rudder 0, flaps 1 to the next point: 8.815e-3 against 7.854e-4
+    jump in Cm from α 10°, β 0°, Ω̂ -0.18, elevator 0, rudder 0, flaps 1 to the next point: 4.684e-3 against 4.217e-4
+    jump in CX from α 10°, β 0°, Ω̂ -0.08, elevator 0, rudder 0, flaps 1 to the next point: 1.578e-3 against 2.590e-5
+    jump in Cm from α 10°, β 0°, Ω̂ -0.08, elevator 0, rudder 0, flaps 1 to the next point: 1.575e-2 against 4.697e-4
+    jump in CZ from α 10°, β 0°, Ω̂ -0.06, elevator 0, rudder 0, flaps 1 to the next point: 2.468e-2 against 1.834e-3
+    jump in CX from α 10°, β 0°, Ω̂ -0.02, elevator 0, rudder 0, flaps 1 to the next point: 1.148e-3 against 4.196e-5
+    jump in CZ from α 10°, β 0°, Ω̂ -0.02, elevator 0, rudder 0, flaps 1 to the next point: 2.306e-2 against 7.533e-4
+  qualifies: false
+  ground slice: 1275 points × 3 starts; 700 not converged; 111 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 308 second solutions; M_C refactored at most 87; cost at most 111552
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 0: fin: ρ 1.015e-6 at K, 1.447e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: fin: ρ 1.067e-6 at K, 2.338e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 0: fin: ρ 1.015e-6 at K, 1.447e-3 at K/2 (falling)
+    α 10°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: fin: ρ 1.067e-6 at K, 2.338e-3 at K/2 (falling)
+    α 10°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 0: fin: ρ 1.158e-6 at K, 6.826e-3 at K/2 (falling)
+    α 10°, β -10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 0: fin: ρ 1.158e-6 at K, 6.826e-3 at K/2 (falling)
+    α 10°, β 20°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.500e-6 at K, 1.067e-2 at K/2 (falling)
+    α 10°, β -20°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 0: fin: ρ 3.500e-6 at K, 1.067e-2 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 9.877e-6 at K, 5.878e-4 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 0: fin: ρ 8.446e-2 at K, 6.073e-1 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 9.877e-6 at K, 5.878e-4 at K/2 (falling)
+    α 14°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 0: fin: ρ 8.446e-2 at K, 6.073e-1 at K/2 (falling)
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 7.811e-3
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 7.811e-3
+    second solution at α 0°, β 20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 2.372e-3
+    second solution at α 0°, β -20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 2.372e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 9.165e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 9.165e-3
+    h/b 0.19: 765 evaluations; B cycles 0, still changing 0; residual failures 139 (0 rising); converged only by the trend's floor 22; largest ρ 3.363e1; M_C refactored at most 87; second solutions 64; fin's lowest point 0.410 m; floor acting in 90
+    h/b 0.25: 765 evaluations; B cycles 0, still changing 0; residual failures 120 (0 rising); converged only by the trend's floor 21; largest ρ 5.721e-5; M_C refactored at most 11; second solutions 56; fin's lowest point 1.070 m; floor acting in 0
+    h/b 0.3: 765 evaluations; B cycles 0, still changing 0; residual failures 114 (0 rising); converged only by the trend's floor 24; largest ρ 7.810e-5; M_C refactored at most 10; second solutions 58; fin's lowest point 1.620 m; floor acting in 0
+    h/b 0.1: 765 evaluations; B cycles 0, still changing 0; residual failures 279 (46 rising); converged only by the trend's floor 18; largest ρ 4.319e7; M_C refactored at most 87; second solutions 56; fin's lowest point -0.580 m; floor acting in 720
+    free air: 765 evaluations; B cycles 0, still changing 0; residual failures 48 (0 rising); converged only by the trend's floor 26; largest ρ 8.811e-6; M_C refactored at most 8; second solutions 74; fin's lowest point inf m; floor acting in 0
+  ground slice, the floor counting the fin's root image (exploration): 1275 points × 3 starts; 480 not converged; 126 converged only by the trend's floor (ρ at K ≤ 1e-12, above ρ at K/2); 306 second solutions; M_C refactored at most 11; cost at most 111552
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 4.348e-6 at K, 6.008e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: wing: ρ 2.187e-6 at K, 6.580e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 4.348e-6 at K, 6.008e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 2: wing: ρ 2.187e-6 at K, 6.580e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: wing: ρ 4.348e-6 at K, 6.008e-4 at K/2 (falling)
+    α 14°, β 10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 2: wing: ρ 2.187e-6 at K, 6.580e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 1: wing: ρ 4.348e-6 at K, 6.008e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19 from start 2: wing: ρ 2.187e-6 at K, 6.580e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 1: wing: ρ 4.348e-6 at K, 6.008e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19 from start 2: wing: ρ 2.187e-6 at K, 6.580e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 1: wing: ρ 4.348e-6 at K, 6.008e-4 at K/2 (falling)
+    α 14°, β -10°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19 from start 2: wing: ρ 2.187e-6 at K, 6.580e-4 at K/2 (falling)
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 8.830e-3
+    second solution at α 0°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 8.830e-3
+    second solution at α 0°, β 20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.156e-3
+    second solution at α 0°, β -20°, Ω̂ 0, elevator 0, rudder 0, flaps 0, h/b 0.19: starts differ by 4.156e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder 1, flaps 0, h/b 0.19: starts differ by 8.726e-3
+    second solution at α 1°, β 0°, Ω̂ 0, elevator 0, rudder -1, flaps 0, h/b 0.19: starts differ by 8.726e-3
+    h/b 0.19: 765 evaluations; B cycles 0, still changing 0; residual failures 108 (0 rising); converged only by the trend's floor 24; largest ρ 3.698e-5; M_C refactored at most 11; second solutions 58; fin's lowest point 0.410 m; floor acting in 765
+    h/b 0.25: 765 evaluations; B cycles 0, still changing 0; residual failures 108 (0 rising); converged only by the trend's floor 25; largest ρ 3.698e-5; M_C refactored at most 11; second solutions 58; fin's lowest point 1.070 m; floor acting in 540
+    h/b 0.3: 765 evaluations; B cycles 0, still changing 0; residual failures 108 (0 rising); converged only by the trend's floor 27; largest ρ 3.698e-5; M_C refactored at most 11; second solutions 58; fin's lowest point 1.620 m; floor acting in 180
+    h/b 0.1: 765 evaluations; B cycles 0, still changing 0; residual failures 108 (0 rising); converged only by the trend's floor 24; largest ρ 3.698e-5; M_C refactored at most 11; second solutions 58; fin's lowest point -0.580 m; floor acting in 765
+    free air: 765 evaluations; B cycles 0, still changing 0; residual failures 48 (0 rising); converged only by the trend's floor 26; largest ρ 8.811e-6; M_C refactored at most 8; second solutions 74; fin's lowest point inf m; floor acting in 0
+B − D at ω 0.05 over the 4338 grid points where both converge (linear start):
+  CX: 4.697e-2 at α 90°, β 5°, Ω̂ 0.1, elevator 1, rudder 1, flaps 0
+  CY: 2.972e-1 at α 90°, β -5°, Ω̂ -0.1, elevator 1, rudder -1, flaps 0
+  CZ: 4.721e-1 at α 90°, β -5°, Ω̂ -0.4, elevator 0, rudder 0, flaps 0
+  Cl: 5.696e-2 at α 90°, β -10°, Ω̂ -0.4, elevator 0, rudder 1, flaps 0
+  Cm: 5.759e-1 at α 90°, β 10°, Ω̂ 0.4, elevator 0, rudder 0, flaps 0
+  Cn: 1.077e-1 at α 90°, β -5°, Ω̂ -0.1, elevator 1, rudder -1, flaps 0
+B − D at ω 0.1 over the 4230 grid points where both converge (linear start):
+  CX: 4.697e-2 at α 90°, β 5°, Ω̂ 0.1, elevator 1, rudder 1, flaps 0
+  CY: 2.972e-1 at α 90°, β 5°, Ω̂ 0.1, elevator 1, rudder 1, flaps 0
+  CZ: 4.720e-1 at α 90°, β -5°, Ω̂ -0.4, elevator 0, rudder 0, flaps 0
+  Cl: 5.418e-2 at α 90°, β 0°, Ω̂ -0.4, elevator 0, rudder 0, flaps 0
+  Cm: 5.658e-1 at α 90°, β -5°, Ω̂ -0.4, elevator 0, rudder 0, flaps 0
+  Cn: 1.077e-1 at α 90°, β -5°, Ω̂ -0.1, elevator 1, rudder -1, flaps 0
+B − D at ω 0.2 over the 3967 grid points where both converge (linear start):
+  CX: 4.658e-2 at α -30°, β 5°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1
+  CY: 1.255e-1 at α 90°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0
+  CZ: 4.721e-1 at α 90°, β -5°, Ω̂ -0.4, elevator 0, rudder 0, flaps 0
+  Cl: 5.350e-2 at α 90°, β -5°, Ω̂ -0.4, elevator 0, rudder 0, flaps 0
+  Cm: 5.759e-1 at α 90°, β 10°, Ω̂ 0.4, elevator 0, rudder 0, flaps 0
+  Cn: 4.508e-2 at α 90°, β 0°, Ω̂ 0, elevator 0, rudder 0, flaps 0
+the choice: neither qualifies: the results go to the lead, and nothing is chosen
+998.3 s
+test strips::profile_runs::the_profile_s_diagnostic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 998.27s
+
+
+# end: 2026-12-13T16:05:04Z, 998 s, exit 0

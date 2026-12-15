@@ -193,6 +193,14 @@ pub trait TerrainSampler: std::fmt::Debug + Send + Sync {
         (sample.quality != TerrainQuality::Stale && sample.height_ellipsoid.is_finite())
             .then_some(sample.height_ellipsoid)
     }
+    /// `sample`'s `height_ellipsoid` and `quality`, bit for bit. For placing things on the
+    /// ground, which reads a great many points and needs only those two: a sampler may skip the
+    /// normal and the rest of `sample` here, and the default doesn't
+    /// (docs/design/m8-kit-placement.md).
+    fn height_and_quality(&self, lat: f64, lon: f64) -> (f64, TerrainQuality) {
+        let sample = self.sample(lat, lon);
+        (sample.height_ellipsoid, sample.quality)
+    }
     /// Optional: one value for everything a sample anywhere in the box `[south, west, north,
     /// east]` (radians), its normal included, can read. Two surfaces with equal values sample
     /// alike throughout the box, so a drawing laid on one needn't be laid again on the other.

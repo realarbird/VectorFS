@@ -1,0 +1,21 @@
+# command: cargo test -p vfs-sim --lib -- --exact strips::gate_e_profile::gate_e_the_profile_s_strips_and_sections_reproduce_it --nocapture
+# commit: d52cb7472c9bb4ee352434781e424c457b5bab3a
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-13T15:35:46Z
+
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/home/user/vfs2-target/debug/deps/vfs_sim-2f12529a47253e23)
+
+running 1 test
+geometry at 12, 6, 6: passed
+sections at 12, 6, 6: passed
+geometry at 16, 8, 8: passed
+sections at 16, 8, 8: passed
+geometry at 32, 16, 16: passed
+sections at 32, 16, 16: passed
+test strips::gate_e_profile::gate_e_the_profile_s_strips_and_sections_reproduce_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 0.03s
+
+
+# end: 2026-12-13T15:35:46Z, 0 s, exit 0
