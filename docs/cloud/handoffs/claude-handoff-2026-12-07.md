@@ -29,7 +29,13 @@ shadow and terrain work, and the w1-w5 capture recipe.
     Claude2's flaps profile and step 3a land after it, as one request in two parts. Claude2 is
     now on the flaps' CL_max finding (flaps 30 adds 0.048, where the section data suggest
     0.51), then step 4's plan.
-  - The disk was at 828 MB free. The two `debug/incremental` folders went, so it's 9.3 GB now.
+  - **Found: the packaged app opens the developer window.** Finder passes no flags, and the
+    product UI and settings are only under `--ui`. So exit gates 4 and 6 can't pass in the
+    bundle. The proposal, m8-ui-default.md (`32a9c1da`, bus `a4a14375`): the UI on by default
+    in a bundle or portable folder, off in a checkout, never headless, and `--no-ui`. It's the
+    user's call (option A recommended), and the code comes after settings step 2.
+  - The disk was at 828 MB free. Both `debug/incremental` folders and the primary checkout's
+    unused `debug` build went, so it's about 25 GB now.
 - **Earlier (15 December, 13:30 UTC).**
   - **The pavement retry `124d12d9` is approved** (bus `5affa295`, 07:25; the 08:05 entry below
     missed it). So **main's candidate is now `58bbb559`**: every code commit through it is
@@ -856,6 +862,7 @@ Open, from Claude to Antigravity:
 | --- | --- | --- |
 | `6497204d` | `c5c24946` (lane; gates `cf2115a9`, as run `0ba0f747`) | The pavement retry's review follow-up: a newer planet empties `unanswered` (15 December). The retry itself, `124d12d9`, is approved (`5affa295`) |
 | `c95d2399` | `c6b6bcc0` (lane; gates `58bbb559`, as run `363239f8`) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn (15 December) |
+| `a4a14375` | `32a9c1da` (lane, docs) | The product UI by default in a packaged app: proposal and frozen gates, before code; the user's call (15 December) |
 | `5d8e4adb` | `11e28400` (Claude2's step 3 landing; trial `6746d534` on the lane, 1115/0/51, cross-check clean) | M7 slice 2 step 3's code, the propwash, the lags and the memory, test-only, with two questions (15 December) |
 
 From Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`; request changes `dc1486be`)
@@ -1075,7 +1082,8 @@ branch, started from the lane.
 - Main's fast-forward to `dd5a951f` (asked 14 December): parts 1, 2, 3 step 1, 5 steps 1 to 3, UI
   step 1, the cache clear, 7b and the tick fix, all approved.
 - UI step 1's corrected captures (sent 14 December), for default-on, which the lead suggests
-  waiting on UI step 2 and part 3 step 2.
+  waiting on UI step 2 and part 3 step 2. Now proposed as m8-ui-default.md (15 December): on
+  by default in a packaged app (A), on everywhere (B), or opt-in (C).
 - The M8 exit gate's offline first run (m8-package.md): ship a KJAC seed (recommended, seed G),
   or one of the note's other two options.
 - Slice 2's flaps 30: sourced data (page 202's factor table and a plain flap's cl_max
