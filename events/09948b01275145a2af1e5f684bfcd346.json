@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-15T19:56:39+00:00",
+  "reason": "Trial merge of Claude2's step 4 (4d252809) onto the lane (f26330b2): full verify",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "a8b654bf136446709df0860e3fb9d6a9",
+  "updated_at": "2026-12-15T18:26:39+00:00"
+}
