@@ -121,6 +121,11 @@ shadow and terrain work, and the w1-w5 capture recipe.
       cross-check clean. Gate 6 is the user's look.
     - It lands after settings step 2, so its review request (citing `a4a14375`) goes with step
       2's, once UI step 2 is on the lane.
+    - *15 December, 23:50 UTC:* the stack is merged with the lane at `c68de819` (cache bounds)
+      as local `9e0c7d98`, "Merge the lane (c68de819: cache bounds) into the local UI stack".
+      It's checked out detached in `/home/user/vfs-verify`. Verify 1122/0/50 in 1044 s; the
+      cross-check is clean on Windows and macOS (208 s). It's ready to land once the user has
+      looked at UI step 2's screens 05-10.
   - **Claude2's flaps finding `6faaba40` and step 4 plan `435a9abc`, ruled** (by
     send_message, 17:40).
     - The finding: no change now. A flap-type data note only if the user wants the handbook's
