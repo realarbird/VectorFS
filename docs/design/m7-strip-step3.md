@@ -445,7 +445,15 @@ of gate W print nothing when they pass.)
 - **Gate P.** No production code names `strips::`: the module is declared private in lib.rs,
   and the only other match is a test module in live.rs that is itself named `strips`.
 - **Before the gates,** the library's other tests passed on the same tree (236, 33 ignored).
-- **Slice gate 1** is the full `cargo xtask verify` below.
+- **Slice gate 1, the full `cargo xtask verify`,** on `0c6d803`: fmt, the banned patterns and
+  clippy `-D warnings` passed. The tests stopped at `m7_strip`'s wind tripwire, below, so the
+  workspace's tests ran again with `--no-fail-fast` on the same tree: 80 test binaries, 1,100
+  passed, 51 ignored, and that one test failed.
+  - **The tripwire isn't step 3's.** The test, wind-model gate 3's entry points that build a
+    state, fails the same way at `d8786cc`, before step 3's gates: `SimulationEngine::new` on
+    the wind factory returns `TrimFailed { residual: 1.1186 }`. Its
+    comment prescribes the change when 7b's trim lands; the lead ruled (15 December, 00:57 UTC)
+    that it's made in its own commit, which follows this one.
 
 **What the code does where the plan left a choice:**
 - The evaluation's first stage, `wing_stage`, is the images, the propwash, U, the wing's solve
