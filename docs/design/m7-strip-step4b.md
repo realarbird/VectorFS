@@ -194,6 +194,11 @@ with its reason.
 
   The break records which one it was. (a) and (c) can't fire while the elevator is at or forward
   of the trim's command (fix a).
+  - That covers the first break too, not only the second: at the entry's first tick the
+    elevator is at the trim's, so (a) and (c) can't fire until the ramp has moved it aft. It's
+    harmless, and it stays (the lead's note, 19:00 UTC).
+  - The break is armed from the entry's start. The settle and the roll-in don't arm it.
+  - (a) and (c) read the elevator command in effect over the tick just flown.
 - **A second break,** after the first (fix a):
   - (a) and (c) as above, so never while the recovery holds the elevator at or forward of the
     trim's;
@@ -373,3 +378,56 @@ The fixes, folded into sections 4 to 6:
 - **d. G5's warning** is one station, the left wing at 1.5 m, so in a right spin it's the outer
   wing. It stays, and the gate says so. R2 adds each wing's mean α over its strips in the last
   pro-spin turn (sections 5 and 6).
+
+## The shakedown (15 December)
+
+The pilot flew all 27 flights on the legacy alone, with section 4's constants as written, in
+run 39 (`m7-strip-runs/39-step4b-shakedown-1-legacy.txt`, committed before it was read). The
+strips didn't fly. Before any flight, the test asserted on the legacy's derivatives at S1's trim
+that aft elevator pitches the nose up, right aileron rolls right, a sideslip from the right yaws
+the nose right, and the β hold's rudder yaws the same way.
+
+**No constant moved.** Nothing in the run fails, or comes near failing, a gate on the pilot's
+account. What each part of the pilot did:
+
+- **The stalls** (S, B and W), all 19:
+  - Each breaks after its warning, 5.2 to 10.4 kt above V_stall. S1, S2 and every B break by a
+    wing drop (b); S3 and every W by a nose drop (a).
+  - Each recovers 5.9 to 7.5 s after the break, with no second break before it.
+  - W1 and W2's banks depart +32.0° and −35.9° in the 2 s after the break, on the rudder's side.
+    W3 and W4's depart +22.1° and −30.0°, the same way.
+  - Height lost is 55 to 127 m, and EAS peaks at 88 to 123 kt in the recovery's dive.
+- **The ramp,** 0.015 a second, decelerates the entries at 0.36 to 0.57 kt/s, not the "near 1
+  kt/s" section 4 estimated. The phugoid holds the speed in steps: S1 loses 5.5 kt in its first
+  6.5 s, holds 64 kt for 4 s, loses 8.6 kt in 10 s, then holds 55 kt for 8 s. Kept: no gate
+  reads the rate, each flight records it, and a faster ramp would make the entry more dynamic,
+  not the stall better measured.
+- **The stall recovery,** −0.2 for 1 s, pitches the nose down hard (B3 to −33°), and the trim's
+  elevator at full throttle then zooms in the phugoid: S1 reaches +42° pitch and its warning is
+  back on by 48.5 s, 8.5 s after "recovered". That's after the gated window, so it's kept.
+- **The right spins** (P2, P4, P6, P8) spin the rudder's way and stop 0.17 to 0.41 turns after
+  the first recovery action.
+  - P2 and P4 make their turn in 5.7 and 5.4 s, with the warning held. Their pull-outs peak at
+    151.1 and 135.7 kt EAS, below 163 kt.
+  - The pull-out settles near 3 g, not 2.5: at the dive's speed the proportional law's
+    equilibrium sits below the trim's elevator. n_z peaks at 2.9 to 3.7.
+  - The legacy's spin is slow: P6 makes 2.77 turns in the 15 s cap, at 75°/s in its last turn.
+- **The left spins** (P1, P3, P5, P7) rotate right, against the rudder. That's the legacy, not
+  a constant:
+  - The legacy's wings-level break drops the right wing: at 33.5 s in P1, φ is +16° and p
+    +39°/s when the pro-spin's full left rudder goes in.
+  - With full aft elevator and neutral ailerons, the right roll's autorotation wins: p about
+    +195°/s, r about +77°/s, α about 20° and a turn rate of +172°/s. That's a rolling dive to
+    163.3 kt EAS, not a spin to the left, and the 15 s cap ends it at −7.2 turns.
+  - As the lead ruled, it's recorded and the spin script stays. No gain in section 4 acts on it:
+    the pro-spin's inputs are full deflections.
+  - What it means for the strips: if their break also drops a wing before the pro-spin's rudder
+    goes in, a spin against that wing reads the same way in G5. The script applies the rudder
+    at the break, as frozen, so G5 reads whether the strips' rudder can overcome that wing.
+
+**Gate 7's items on the legacy,** reported, not gated: G1 to G4 pass for every flight. G5 fails
+P1 and P3 (they rotate against the rudder), and G6 fails P1 (EAS reaches 163.3 kt). P2 and P4
+pass G5 and G6.
+
+**The pilot's code** is in the gates commit. Run 39's header names the uncommitted file's
+SHA-256. With the constants unchanged, the gates commit's legacy test reproduces run 39.
