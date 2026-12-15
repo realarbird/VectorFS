@@ -76,6 +76,22 @@ shadow and terrain work, and the w1-w5 capture recipe.
         - the legacy shakedown reruns under it first;
         - the strips fly only after Antigravity's review.
       - The lead relays the as-run to Antigravity once the follow-up is up, as one message.
+    - **Done by 23:55:** the follow-up `900ade6e` (diagnosis only, "Model or script") was relayed
+      as bus `2ca2e970`. The explorations are `a6a803f4`/`e0417613` (tests), `cec7bd38`/`1025405b`
+      (runs 43-45) and `ba6ae2ce` (read).
+      - (a)/(c): the strips' nose-down in sideslip is the swept fin's lift, perpendicular to the
+        flow and the swept span. It's C_m −0.02 at β −15°, growing as β², and under 1° of
+        elevator.
+      - (b): the dive's roll is the strips' dihedral effect (C_l_β −0.075/rad against the
+        legacy's −0.024) against normal damping (−0.585 against −0.572).
+    - **The lead ruled (00:00, 16 December)** W and the stop as the script's faults:
+      - W's rudder goes in during a skid settle before the break arms.
+      - The recovery rudder opposes the measured rotation, and goes neutral at the first tick
+        below 15°/s, then a 1 s confirming window (with the rudder reapplied if it fails).
+      - G6 adds "stays stopped" (the warning off to level flight).
+      - The fin's sideslip pitch is a note on slice 4's list.
+      - Claude2 drafts "gate 7, revision 1" (docs). The spin entry and G5 wait on exploration
+        (d), the break's asymmetry against the rudder at P1's and P4's break.
 - **Earlier (15 December, 18:50 UTC).**
   - **Step 4 ran and passed, and it's with Antigravity** (bus `b1b35418`, on the as-run
     `3513e7be`).
