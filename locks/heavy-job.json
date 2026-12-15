@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-15T07:55:50+00:00",
-  "reason": "verify of the windowed smoke code",
+  "expires_at": "2026-12-15T14:02:19+00:00",
+  "reason": "verify trial merge of UI step 2 fix 409d246b with the lane (631b244f)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "db459a6db1f74cb4b57ff787d944e869",
-  "updated_at": "2026-12-15T07:55:50+00:00"
+  "state": "held",
+  "token": "b90273078142426690e589ed2001e49b",
+  "updated_at": "2026-12-15T12:32:19+00:00"
 }
