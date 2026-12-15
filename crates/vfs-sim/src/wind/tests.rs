@@ -224,6 +224,7 @@ fn ground_adapter_refuses_wind_payloads_even_when_ground_admitted() {
         revision: 1,
         ground: Some(ground_def.clone()),
         wind: None,
+        strips: None,
         provenance: Default::default(),
     });
     assert!(crate::ground::live::checked_installation(&aircraft).is_ok());
@@ -270,6 +271,7 @@ fn ground_adapter_refuses_wind_payloads_even_when_ground_admitted() {
             roughness_chart: None,
         }),
         wind: None,
+        strips: None,
     });
     assert!(crate::ground::live::checked_memory(&state, &aircraft, &ground_def).is_ok());
     state.flight_model.as_mut().unwrap().wind = Some(WindDisturbanceState::default());

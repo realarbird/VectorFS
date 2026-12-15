@@ -130,13 +130,18 @@ pub(crate) fn checked_wind_memory(s: &SimulationState) -> Result<&WindDisturbanc
     Ok(mem)
 }
 
-/// Returns the wind definition when `a` and `s` carry a valid, matching wind installation and memory.
+/// Returns the wind definition when `a` and `s` carry a valid, matching wind installation and memory,
+/// and `s` no strip memory (m7-strip-step1.md, "Slice 3's wind": `live::installed` refuses it, so
+/// without this the tick would run without its ground model).
 pub(crate) fn installed<'a>(
     a: &'a AircraftDefinition,
     s: &SimulationState,
 ) -> Option<&'a WindDisturbanceDefinition> {
     let fm = s.flight_model.as_ref()?;
     fm.wind.as_ref()?;
+    if fm.strips.is_some() {
+        return None;
+    }
     let expect_ground = a.flight_model.as_ref()?.ground.is_some();
     if fm.ground.is_some() != expect_ground {
         return None;
@@ -515,7 +520,9 @@ impl TickAirField {
 fn attach_wind_state(mut next: SimulationState, wind_state: WindDisturbanceState) -> SimulationState {
     match next.flight_model.as_mut() {
         Some(fm) => fm.wind = Some(wind_state),
-        None => next.flight_model = Some(FlightModelState { ground: None, wind: Some(wind_state) }),
+        None => {
+            next.flight_model = Some(FlightModelState { ground: None, wind: Some(wind_state), strips: None })
+        }
     }
     next
 }
@@ -660,6 +667,7 @@ mod tests {
             revision: 1,
             ground: None,
             wind: Some(wp),
+            strips: None,
             provenance: profile::wind_provenance(),
         });
         a
@@ -675,6 +683,7 @@ mod tests {
             revision: 1,
             ground: Some(ground_profile()),
             wind: Some(wp),
+            strips: None,
             provenance: profile::wind_provenance(),
         });
         a
@@ -726,6 +735,7 @@ mod tests {
                 roughness_chart: None,
             }),
             wind: Some(WindDisturbanceState::default()),
+            strips: None,
         });
         let mut engine = SimulationEngine::from_state(env, state, controls, aircraft).unwrap();
         engine.paused = false;
@@ -775,8 +785,11 @@ mod tests {
 
         let wind_aircraft = wind_only_aircraft(false);
         let mut wind_state = legacy_state.clone();
-        wind_state.flight_model =
-            Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()) });
+        wind_state.flight_model = Some(FlightModelState {
+            ground: None,
+            wind: Some(WindDisturbanceState::default()),
+            strips: None,
+        });
 
         let mut eng_legacy =
             SimulationEngine::from_state(env.clone(), legacy_state, controls, legacy_aircraft).unwrap();
@@ -1333,8 +1346,11 @@ mod tests {
             let (mut st, mut ctrl) =
                 create_state_with_systems(&sys, &env, &ic, 0.03, SystemsInitialCondition::Running).unwrap();
             ctrl.throttle = 0.7;
-            st.flight_model =
-                Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()) });
+            st.flight_model = Some(FlightModelState {
+                ground: None,
+                wind: Some(WindDisturbanceState::default()),
+                strips: None,
+            });
             let mut eng = SimulationEngine::from_state(env, st, ctrl, wind_only_aircraft(false)).unwrap();
             eng.paused = false;
             (eng, terrain)
@@ -1430,8 +1446,11 @@ mod tests {
                     roughness_chart: None,
                 }
             });
-            st.flight_model =
-                Some(FlightModelState { ground: ground_mem, wind: Some(WindDisturbanceState::default()) });
+            st.flight_model = Some(FlightModelState {
+                ground: ground_mem,
+                wind: Some(WindDisturbanceState::default()),
+                strips: None,
+            });
 
             // Public evaluate_forces must refuse wind installations (fail closed).
             assert!(

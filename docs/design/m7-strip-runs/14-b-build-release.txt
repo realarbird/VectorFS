@@ -1,0 +1,10 @@
+# command: cargo test --release -p vfs-sim --lib --no-run
+# commit: 4478f7fdb0c67a72fa5f8ff022f976e84dbf06dd
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T13:21:35Z
+
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-c2work/crates/vfs-sim)
+    Finished `release` profile [optimized + debuginfo] target(s) in 33.84s
+  Executable unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+# end: 2026-12-14T13:22:09Z, 34 s, exit 0

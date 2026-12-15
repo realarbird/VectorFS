@@ -1,0 +1,18 @@
+# command: cargo test --release -p vfs-sim --lib -- --ignored strips::gate_b::gate_b3_ --nocapture --test-threads=1
+# commit: 4478f7fdb0c67a72fa5f8ff022f976e84dbf06dd
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T13:33:58Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::gate_b::gate_b3_b_is_frozen_b_to_the_bit_where_frozen_b_settled ... B3: grid: 22646 compared, 2050 where frozen B doesn't settle, 0 differ, 0 fail
+B3: α sweeps: 353248 compared, 728 where frozen B doesn't settle, 0 differ, 0 fail
+B3: Ω̂ sweeps: 191272 compared, 808 where frozen B doesn't settle, 0 differ, 0 fail
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 23.50s
+
+
+# end: 2026-12-14T13:34:22Z, 24 s, exit 0

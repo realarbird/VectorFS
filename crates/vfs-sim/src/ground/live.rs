@@ -115,14 +115,18 @@ fn fault_at(index: usize) -> Result<(), SimError> {
 }
 
 /// The installation's ground definition, when `a` is the installation (as
-/// [`checked_installation`] admits it) and `s` carries ground memory; None for every other
-/// aircraft and state, which take the legacy path, where a flight model is refused.
+/// [`checked_installation`] admits it) and `s` carries ground memory and no strip memory; None
+/// for every other aircraft and state, which take the legacy path, where a flight model is
+/// refused.
 pub(crate) fn installed<'a>(
     a: &'a AircraftDefinition,
     s: &SimulationState,
 ) -> Option<&'a GroundHandlingDefinition> {
     let fm = s.flight_model.as_ref()?;
     fm.ground.as_ref()?;
+    if fm.strips.is_some() {
+        return None;
+    }
     let expect_wind = a.flight_model.as_ref()?.wind.is_some();
     if fm.wind.is_some() != expect_wind {
         return None;
@@ -174,7 +178,8 @@ const MATERIALS: [GroundMaterial; 5] = [
 /// coefficients and roughness (`material::checked_surface`), an override wherever the material
 /// can't come from the canonical sample, one roughness band, the policy's speeds and
 /// multiplier, and a steering group naming a steering gear, with its caster, linkage and
-/// inertia as the assembly and the linkage require them.
+/// inertia as the assembly and the linkage require them. A strip group is refused: its
+/// evaluator isn't admitted yet (m7-strip-step1.md, item 2).
 pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHandlingDefinition, SimError> {
     let refused = |what| Err(SimError::InvalidInput(what));
     let Some(model) = a.flight_model.as_ref() else {
@@ -183,6 +188,9 @@ pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHand
     let Some(profile) = model.ground.as_ref() else {
         return refused("ground installation");
     };
+    if model.strips.is_some() {
+        return refused("strip aerodynamics");
+    }
     let expected_id = if model.wind.is_some() { crate::wind::field::GROUND_WIND_MODEL_ID } else { MODEL_ID };
     if model.schema_version != vfs_core::flight_model::FLIGHT_MODEL_SCHEMA_VERSION
         || model.model_id != expected_id
@@ -261,7 +269,8 @@ pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHand
 /// `s`'s ground memory against the installation's `profile`: one entry for each gear in the
 /// gear's order and IDs, steering memory for the steering gear, its numbers finite, the caster
 /// within its stops and the linkage within its travel (as the assembly and the linkage refuse
-/// them), and a chart only in contact mode, and then its own nearest node.
+/// them), and a chart only in contact mode, and then its own nearest node. Strip memory is
+/// refused: its evaluator isn't admitted yet (m7-strip-step1.md, item 2).
 pub(crate) fn checked_memory(
     s: &SimulationState,
     a: &AircraftDefinition,
@@ -271,6 +280,9 @@ pub(crate) fn checked_memory(
     let Some(fm) = s.flight_model.as_ref() else {
         return refused;
     };
+    if fm.strips.is_some() {
+        return Err(SimError::InvalidInput("strip memory"));
+    }
     let expect_wind = a.flight_model.as_ref().is_some_and(|m| m.wind.is_some());
     if fm.wind.is_some() != expect_wind {
         return refused;
@@ -518,7 +530,7 @@ fn advance_measured_at_geo(
         memory.roughness_chart = None;
         (next, memory, Vec::new(), None)
     };
-    let flight_model = FlightModelState { ground: Some(memory), wind: None };
+    let flight_model = FlightModelState { ground: Some(memory), wind: None, strips: None };
     Ok((SimulationState { flight_model: Some(flight_model), ..next }, substeps, mean))
 }
 
@@ -1228,4 +1240,157 @@ fn prepare<'a>(
         linkage: Some(Linkage { definition: steering, pedal: controls.rudder.clamp(-1.0, 1.0) }),
     };
     Ok((applied, Some(prepared)))
+}
+
+/// Slice 2 step 1's gate 3 (m7-strip-step1.md): `installed` returns None for the strip group's
+/// cases, and Some for the factory with its own memory; on step 7a's ground+wind model, the checks
+/// and both `installed` refuse the group and its memory.
+#[cfg(test)]
+mod strips {
+    use super::{checked_installation, checked_memory, installed};
+    use crate::{
+        SimError,
+        aircraft::{trainer_m7_ground, trainer_m7_ground_wind, trainer_with_systems},
+        engine::SimulationEngine,
+        terrain::AnalyticTerrain,
+        trim::{InitialCondition, create_state_with_systems},
+        wind::field::checked_wind_installation,
+    };
+    use std::sync::Arc;
+    use vfs_core::{
+        flight_model::{
+            FlightModelDefinition, FlightModelState, StripAerodynamicsState, WindDisturbanceState,
+        },
+        math::DEG,
+        systems::SystemsInitialCondition,
+        types::{AircraftDefinition, EnvironmentSnapshot, SimulationState, Weather},
+    };
+
+    fn state(a: &AircraftDefinition) -> SimulationState {
+        let env = EnvironmentSnapshot {
+            terrain: Arc::new(AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0)),
+            weather: Weather::default(),
+            utc: 1793545200000.0,
+            turbulence_seed: 172,
+        };
+        let at = InitialCondition {
+            lat: 40.0 * DEG,
+            lon: -75.0 * DEG,
+            altitude_msl: 1.32,
+            fuel: Some(144.0),
+            ..Default::default()
+        };
+        create_state_with_systems(a, &env, &at, 0.0, SystemsInitialCondition::Running).unwrap().0
+    }
+
+    /// The group's presence is what's under test, so it has no surfaces or polars here.
+    fn with_group(mut a: AircraftDefinition) -> AircraftDefinition {
+        let group = serde_json::from_value(serde_json::json!({
+            "surfaces": [],
+            "polars": [],
+            "body": { "dragAreaM2": 0.19, "dragPointM": [0.12, 0.0, -0.75], "wingHeightRollPerRad": -0.0304 },
+            "interference": { "fuselageHalfWidthM": 0.5, "finSideslipFactor": 0.8607 },
+            "stallWarning": { "surface": "left-wing", "spanStationM": 1.5, "marginRad": 0.1 }
+        }))
+        .unwrap();
+        let model: &mut FlightModelDefinition = a.flight_model.as_mut().unwrap();
+        model.strips = Some(group);
+        a
+    }
+
+    #[test]
+    fn installed_refuses_the_strip_group_and_its_memory() {
+        let factory = trainer_m7_ground();
+        let parked = state(&factory);
+        assert!(installed(&factory, &parked).is_some());
+        // (b) the factory with the group, with its own memory.
+        assert!(installed(&with_group(factory.clone()), &parked).is_none());
+        // (c) the factory with strip memory added to its own.
+        let mut with_memory = parked.clone();
+        with_memory.flight_model.as_mut().unwrap().strips =
+            Some(StripAerodynamicsState { tail_downwash_mps: vec![0.0; 16], fin_sidewash_mps: vec![0.0; 8] });
+        assert!(installed(&factory, &with_memory).is_none());
+        // (a) the systems trainer with a flight model holding only the group, and (d) a state
+        // holding only strip memory: no ground memory, so None as before.
+        let only_memory = SimulationState {
+            flight_model: Some(FlightModelState {
+                ground: None,
+                wind: None,
+                strips: with_memory.flight_model.unwrap().strips,
+            }),
+            ..parked.clone()
+        };
+        let mut systems = trainer_with_systems();
+        systems.flight_model = factory.flight_model.clone();
+        let systems = with_group(AircraftDefinition {
+            flight_model: systems.flight_model.map(|m| FlightModelDefinition { ground: None, ..m }),
+            ..systems
+        });
+        assert!(installed(&systems, &state(&trainer_with_systems())).is_none());
+        assert!(installed(&factory, &only_memory).is_none());
+    }
+
+    /// Item 8, made exact (m7-strip-step1.md, "Slice 3's wind"): on the wind factory after 120
+    /// turbulent ticks, `checked_installation` and `checked_wind_installation` refuse (e) and (g)'s
+    /// definition, `checked_memory` refuses (f) and (g)'s state, and both `installed` return None
+    /// for each; every one accepts the factory itself.
+    #[test]
+    fn the_wind_model_refuses_the_strip_group_and_its_memory() {
+        let env = EnvironmentSnapshot {
+            terrain: Arc::new(AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0)),
+            weather: Weather {
+                wind_direction: 270.0,
+                wind_speed: 0.0,
+                gust: 0.0,
+                turbulence: 2.0 / 3.0,
+                ..Weather::default()
+            },
+            utc: 1793545200000.0,
+            turbulence_seed: 172,
+        };
+        let at = InitialCondition {
+            lat: 40.0 * DEG,
+            lon: -75.0 * DEG,
+            altitude_msl: 1.32,
+            fuel: Some(144.0),
+            ..Default::default()
+        };
+        let factory = trainer_m7_ground_wind();
+        let (state, controls) =
+            create_state_with_systems(&factory, &env, &at, 0.0, SystemsInitialCondition::Running).unwrap();
+        let mut engine = SimulationEngine::from_state(env, state, controls, factory.clone()).unwrap();
+        engine.paused = false;
+        for _ in 0..120 {
+            assert!(!engine.step().unwrap().paused);
+        }
+        let own = engine.state.clone();
+        let wind = own.flight_model.as_ref().and_then(|f| f.wind);
+        assert!(wind.is_some_and(|w| w != WindDisturbanceState::default()), "{wind:?}");
+
+        let profile = checked_installation(&factory).unwrap();
+        assert!(checked_wind_installation(&factory).is_ok());
+        assert!(checked_memory(&own, &factory, profile).is_ok());
+        assert!(installed(&factory, &own).is_some());
+        assert!(crate::wind::field::installed(&factory, &own).is_some());
+
+        let group = with_group(factory.clone());
+        let mut memory = own.clone();
+        memory.flight_model.as_mut().unwrap().strips =
+            Some(StripAerodynamicsState { tail_downwash_mps: vec![0.0; 16], fin_sidewash_mps: vec![0.0; 8] });
+        let refused = |r: Result<(), SimError>, why: &str, what: &str| {
+            assert!(matches!(r, Err(SimError::InvalidInput(w)) if w == why), "{what}: {r:?}");
+        };
+        refused(checked_installation(&group).map(|_| ()), "strip aerodynamics", "checked_installation");
+        refused(
+            checked_wind_installation(&group).map(|_| ()),
+            "strip aerodynamics",
+            "checked_wind_installation",
+        );
+        refused(checked_memory(&memory, &factory, profile), "strip memory", "(f) checked_memory");
+        refused(checked_memory(&memory, &group, profile), "strip memory", "(g) checked_memory");
+        for (what, a, s) in [("(e)", &group, &own), ("(f)", &factory, &memory), ("(g)", &group, &memory)] {
+            assert!(installed(a, s).is_none(), "{what}: live::installed");
+            assert!(crate::wind::field::installed(a, s).is_none(), "{what}: wind::field::installed");
+        }
+    }
 }

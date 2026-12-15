@@ -1,0 +1,101 @@
+# command: cargo test -p vfs-sim --lib -- strips::gate4:: --nocapture --test-threads=1
+# commit: 42cdfa8a0f66d2501ab3dbe88e0af22bddb57dd2
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-13T20:56:08Z
+
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (/home/user/vfs2-target/debug/deps/vfs_sim-2f12529a47253e23)
+
+running 13 tests
+test strips::gate4::gate_4_digitizing_the_passes_agree_at_every_point_both_read ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+
+thread 'strips::gate4::gate_4_digitizing_the_passes_agree_at_every_point_both_read' (2098) panicked at crates/vfs-sim/src/strips/gate4.rs:304:66:
+202-peak m5 in A
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test strips::gate4::gate_4_digitizing_the_passes_agree_on_every_derived_value ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+the 0009's peak in pass A, reported beside cl_max, not read: (13.341003, 1.317535), Some("coincident: top 1130 bottom 1151 extent 21, spread 0.014; outlines seen at 400 dpi: a 6.0M square drawn over the circle (2); the peak, read under the past-stall rule (crop shows the circle, one center, the 3.0M line's break starts here)")
+
+thread 'strips::gate4::gate_4_digitizing_the_passes_agree_on_every_derived_value' (2099) panicked at crates/vfs-sim/src/strips/gate4.rs:304:66:
+202-peak m5 in A
+FAILED
+test strips::gate4::gate_4_pairing_passes_a_clean_series ... ok
+test strips::gate4::gate_4_pairing_refuses_a_series_shifted_behind_an_unread_symbol - should panic ... 
+thread 'strips::gate4::gate_4_pairing_refuses_a_series_shifted_behind_an_unread_symbol' (2101) panicked at crates/vfs-sim/src/strips/gate4.rs:347:9:
+202-zero m5: pass A's symbol at 2.1° and pass B's at 3° pair in order, but aren't one symbol
+ok
+test strips::gate4::gate_4_provenance_covers_every_value ... ok
+test strips::gate4::gate_4_the_0009s_check_values ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+0009 lift, mirrored, window -2° to 6°: a symbol at 1.324881°, more than 0.3° from 1°
+0009 lift, mirrored, window -2° to 6°: a symbol at -1.324881°, more than 0.3° from -1°
+0009 lift, mirrored, window -2° to 6°: a symbol at 5.348004°, more than 0.3° from 5°
+0009 lift, mirrored, window -2° to 6°: a symbol at 6.363901°, more than 0.3° from 6°
+0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+the 0009's peak in pass A, reported beside cl_max, not read: (13.341003, 1.317535), Some("coincident: top 1130 bottom 1151 extent 21, spread 0.014; outlines seen at 400 dpi: a 6.0M square drawn over the circle (2); the peak, read under the past-stall rule (crop shows the circle, one center, the 3.0M line's break starts here)")
+
+thread 'strips::gate4::gate_4_the_0009s_check_values' (2103) panicked at crates/vfs-sim/src/strips/gate4.rs:304:66:
+202-peak m5 in A
+FAILED
+test strips::gate4::gate_4_the_2412s_check_values ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+the 0009's peak in pass A, reported beside cl_max, not read: (13.341003, 1.317535), Some("coincident: top 1130 bottom 1151 extent 21, spread 0.014; outlines seen at 400 dpi: a 6.0M square drawn over the circle (2); the peak, read under the past-stall rule (crop shows the circle, one center, the 3.0M line's break starts here)")
+
+thread 'strips::gate4::gate_4_the_2412s_check_values' (2104) panicked at crates/vfs-sim/src/strips/gate4.rs:304:66:
+202-peak m5 in A
+FAILED
+test strips::gate4::gate_4_the_control_tables_are_option_d_s ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+the 0009's peak in pass A, reported beside cl_max, not read: (13.341003, 1.317535), Some("coincident: top 1130 bottom 1151 extent 21, spread 0.014; outlines seen at 400 dpi: a 6.0M square drawn over the circle (2); the peak, read under the past-stall rule (crop shows the circle, one center, the 3.0M line's break starts here)")
+
+thread 'strips::gate4::gate_4_the_control_tables_are_option_d_s' (2105) panicked at crates/vfs-sim/src/strips/gate4.rs:304:66:
+202-peak m5 in A
+FAILED
+test strips::gate4::gate_4_the_controls ... ok
+test strips::gate4::gate_4_the_joins ... 0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+ok
+test strips::gate4::gate_4_the_profile_is_pinned ... ok
+test strips::gate4::gate_4_the_table_holds_pass_a ... naca-2412: cl_min at -14.337008°, cl_max at 15.824082° (pass A)
+naca-2412 at -18.322211°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -18.322211°: cd 0.08747048800258854 Viterna, Estimated
+naca-2412 at -16.430791°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -16.430791°: cd 0.048499019179400124 Viterna, Estimated
+naca-2412 at -15.39167°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -15.39167°: cd 0.028696326455846702 Viterna, Estimated
+naca-2412 at -14.55712°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -14.55712°: cd 0.013640328719412745 Viterna, Estimated
+naca-2412 at -14.337008°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -14.337008°: cd 0.009797 Held, Estimated
+naca-2412 at -13.24949°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -13.24949°: cd 0.009797 Held, Estimated
+naca-2412 at -12.296862°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -12.296862°: cd 0.009797 Held, Estimated
+naca-2412 at -10.31635°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -10.31635°: cd 0.009797 Held, Estimated
+naca-2412 at -8.26375°: cm -0.046436 held from the nearest moment symbol, Estimated
+naca-2412 at -8.26375°: cd 0.009797 Held, Estimated
+naca-2412 at 15.824082°: cd 0.023284 Held, Estimated
+naca-2412 at 16.157253°: cd 0.029684516422685103 Viterna, Estimated
+naca-2412 at 16.377351°: cd 0.033978199019991134 Viterna, Estimated
+naca-2412 at 18.457453°: cd 0.07707678512364567 Viterna, Estimated
+naca-2412 at 20.499168°: cm -0.098036 held from the nearest moment symbol, Estimated
+naca-2412 at 20.499168°: cd 0.12365878863153941 Viterna, Estimated
+0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+0009-lift: out, the 0009's peak, not a (b) read in either pass (ruling 3): Some((13.341003, Some(1.317535))) / Some((13.326711, Some(1.319346)))
+naca-0009: cl_min at -12.336902°, cl_max at 12.336902° (pass A)
+naca-0009 at -14.398653°: cd 0.04923122792279973 Viterna, Estimated
+naca-0009 at 14.398653°: cd 0.04923122792279973 Viterna, Estimated
+ok
+test strips::gate4::gate_4_the_warning_margin_is_the_rules ... ok
+
+failures:
+
+failures:
+    strips::gate4::gate_4_digitizing_the_passes_agree_at_every_point_both_read
+    strips::gate4::gate_4_digitizing_the_passes_agree_on_every_derived_value
+    strips::gate4::gate_4_the_0009s_check_values
+    strips::gate4::gate_4_the_2412s_check_values
+    strips::gate4::gate_4_the_control_tables_are_option_d_s
+
+test result: FAILED. 8 passed; 5 failed; 0 ignored; 0 measured; 233 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p vfs-sim --lib`
+
+# end: 2026-12-13T20:56:08Z, 0 s, exit 101

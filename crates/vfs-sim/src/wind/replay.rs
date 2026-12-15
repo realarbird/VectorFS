@@ -65,6 +65,7 @@ fn ground_wind_aircraft() -> AircraftDefinition {
         revision: 1,
         ground: Some(ground_profile()),
         wind: Some(profile::wind_profile()),
+        strips: None,
         provenance: profile::wind_provenance(),
     });
     a
@@ -352,6 +353,7 @@ fn flight_a_engine(
     state.flight_model = Some(FlightModelState {
         ground: Some(initial_ground_memory(&aircraft)),
         wind: Some(WindDisturbanceState { thermal_anchor: Some(best_anchor), ..Default::default() }),
+        strips: None,
     });
     let mut engine = SimulationEngine::from_state(env, state, controls, aircraft).unwrap();
     engine.paused = false;
@@ -783,6 +785,7 @@ fn gate9_exact_replay_resume_ridge_stencil_and_fail_closed() {
     st_b.flight_model = Some(FlightModelState {
         ground: Some(initial_ground_memory(&aircraft)),
         wind: Some(WindDisturbanceState::default()),
+        strips: None,
     });
     let init_b = st_b.clone();
     let mut src_b = SimulationEngine::from_state(env_b, st_b, ctrl_b, aircraft.clone()).unwrap();
@@ -895,11 +898,12 @@ fn gate10_wind_tick_cost() {
         revision: 1,
         ground: None,
         wind: Some(wind_def.clone()),
+        strips: None,
         provenance: profile::wind_provenance(),
     });
     let mut wind_init = legacy_init.clone();
     wind_init.flight_model =
-        Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()) });
+        Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()), strips: None });
 
     let ground_aircraft = trainer_m7_ground();
     let (mut st_g, _) =

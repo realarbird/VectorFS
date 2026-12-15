@@ -1,0 +1,35 @@
+# command: cargo test --release -p vfs-sim --lib -- --ignored strips::gate_b::gate_b4_ --nocapture --test-threads=1
+# commit: 6f27ec76e66d41a4f247722693d67eac66b1422b
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T13:36:28Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::gate_b::gate_b4_the_fin_s_floor ... B4 (a): the fin's least dominance margin over the slice 1.950391e-1
+B4 (b): evaluations where neither floor acts on the fin's own images, by height: [("free air", 765), ("h/b 0.25", 225), ("h/b 0.3", 585)]
+B4 (c): 1836 signs compared; free air's smallest |Cn| among them 5.114e-3
+B4 (c): 0 exempt, |Cn_free| < 1e-3, by β and rudder: {}
+B4 (d): α 0.00°: h₀/b 0.221882, d 1.640700 to 1.640700 m, d_fin 0.249999989 to 0.250000011 m; the largest change 3.445e-10
+B4 (d): α 5.00°: h₀/b 0.253768, d 1.613615 to 1.613615 m, d_fin 0.249999989 to 0.250000011 m; the largest change 7.325e-10
+B4 (d): α 10.00°: h₀/b 0.283895, d 1.576153 to 1.576153 m, d_fin 0.249999989 to 0.250000011 m; the largest change 1.001e-9
+B4 (d): α 15.06°: h₀/b 0.312377, d 1.527933 to 1.527933 m, d_fin 0.249999989 to 0.250000011 m; the largest change 1.507e-9
+B4: (d): α 10°: a coefficient changes 1.001471294781453e-9 over ±1e-9 b
+B4: (d): α 15.063249091387197°: a coefficient changes 1.5069231973363628e-9 over ±1e-9 b
+
+thread 'strips::gate_b::gate_b4_the_fin_s_floor' (2998) panicked at crates/vfs-sim/src/strips/gate_b.rs:651:5:
+B4: 2 failures
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    strips::gate_b::gate_b4_the_fin_s_floor
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.48s
+
+error: test failed, to rerun pass `-p vfs-sim --lib`
+
+# end: 2026-12-14T13:36:29Z, 1 s, exit 101
