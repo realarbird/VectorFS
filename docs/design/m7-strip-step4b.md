@@ -429,5 +429,9 @@ account. What each part of the pilot did:
 P1 and P3 (they rotate against the rudder), and G6 fails P1 (EAS reaches 163.3 kt). P2 and P4
 pass G5 and G6.
 
-**The pilot's code** is in the gates commit. Run 39's header names the uncommitted file's
-SHA-256. With the constants unchanged, the gates commit's legacy test reproduces run 39.
+**The pilot's code** is in the gates commit, `ab23b7a`. Run 39's header names the uncommitted
+file's SHA-256. Run 40 (`40-step4b-shakedown-at-gates-commit-legacy.txt`) reruns the
+shakedown's test at `ab23b7a` and compares its output with run 39's inside the recorded command:
+the constants line and all 3,457 lines from "signs:" to the last history line are identical
+(the lead's note, 22:56 UTC). Run 40 is the same test at the same commit as R4, so it stands as
+R4's output, and the one run is gate 7 and R1.
