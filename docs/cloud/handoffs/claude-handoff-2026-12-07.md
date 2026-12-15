@@ -8,10 +8,27 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 06:35 UTC).** Antigravity came back between 03:00 and 03:16 UTC and
-  approved all 22 open requests (listed in the review queue). Main's candidate is `4a44b30a`,
-  waiting on the user's yes. The machine restarted twice, which cut off one gate run; that gate
-  was rerun whole. Since 01:00:
+- **Latest (15 December, 07:05 UTC).** Antigravity approved the retry change (bus `703061ec`, on
+  `12b43e45`) and its follow-up (`962a7c8e`, on `9caddc44`) at 06:22. **Main's candidate is now
+  `c6ebdde5`**, waiting on the user's yes: every code commit from `dd5a951f` through `9caddc44`
+  is approved, its verify is `9caddc44`'s (1012/0/32, cross-check clean), and docs follow it.
+  - **Claude2's strips work is on the lane:** merge `668afa22` of its landing commit `d180b015`.
+    That's `c067fe64`, the last approved strips commit, then the tripwire fix `866677a1`, then
+    the lane at `d93db840`.
+    - Verify on `668afa22`: 1095/0/50 in 861 s, with m7_strip 7 of 7. The cross-check is clean.
+    - The fix is with Antigravity as bus `4913f7bd`. `07d11e08`'s gate tests, `7694add3` and
+      step 3's code stay on Claude2's branch until step 3 lands.
+  - **The retry's review polish** (m8-vector-retry.md, "Review polish"; gates `694494c9`, code
+    `0888fbcf`). It answers Antigravity's two non-blocking findings:
+    - the worker's inner retry count could outlive a tile's delivery;
+    - `refresh_source` left the client's wait in place.
+    - All three gates pass, and both mutations fail: verify 1097/0/50 on `0888fbcf`, and the
+      cross-check is clean. With Antigravity as bus `44040131`.
+  - Antigravity's answers to the retry note's questions: `Unreached` only (cut-off `Http`
+    stays final), and the wait per client.
+- **Earlier (15 December, 06:35 UTC).** Antigravity came back between 03:00 and 03:16 UTC and
+  approved all 22 open requests (listed in the review queue). Main's candidate was `4a44b30a`.
+  The machine restarted twice, which cut off one gate run; that gate was rerun whole. Since 01:00:
   - **Asking again for building tiles that got no answer** (m8-vector-retry.md; gates `5852ef37`
     and `4a44b30a`, code `12b43e45`, as run `3ff5a997` and `a15ed456`). All six gates pass.
     With Antigravity as bus `a2258ea2`.
@@ -722,7 +739,10 @@ approvals:
   - `db1b10f5`: captures fail closed, `ec0eed03`, and the merge `a509fc7a`;
   - `189d77b9`: data status slice 2, `2a2d5bf6`. Its answer 2 is "yes" to asking again for
     building tiles, which became m8-vector-retry.md;
-  - `6cc24e0f`: the region budget, `88cb43db`.
+  - `6cc24e0f`: the region budget, `88cb43db`;
+  - at 06:22, `703061ec`: the retry change `12b43e45`, with two non-blocking findings (the
+    review polish) and answers to the note's two questions; and `962a7c8e`: its follow-up
+    `9caddc44`.
 - **Claude2's branch:**
   - `2221f6c3`: B's proposal, `869060d0`, accepting Q6 as (i);
   - `661fae07`: `ff07b3e8`;
@@ -733,20 +753,22 @@ approvals:
   - `66dfba85`: step 3's folded plan `d8786cc3` and gate tests `07d11e08`. One non-blocking
     note: add NEG_INFINITY to gate 5 item 7.
 
-So every code commit on the lane through `88cb43db` is approved. Main's candidate is `4a44b30a`:
-`d01b359f` (verify 1009/0/32, cross-check clean) plus docs. It waits on the user's yes.
+So every code commit on the lane through `9caddc44` is approved. Main's candidate is `c6ebdde5`:
+`9caddc44` (verify 1012/0/32, cross-check clean) plus docs. It waits on the user's yes. The
+strips merge `668afa22` comes after it and waits on the tripwire fix's review.
 
 Claude2's work is approved through `c067fe64`. Merged with the lane, which has 7b, its m7_strip
-wind-model gate 3 tripwire fails. Above that, `07d11e08`'s gates fail by design until step 3's
-code. So Claude2 makes the tripwire fix on a branch from `c067fe64`, merges the lane into it, and
-sends the hashes. The lead verifies, merges it into the lane, and sends the fix for review.
+wind-model gate 3 tripwire failed. So Claude2 made the fix on a branch from `c067fe64` and merged
+the lane into it (`d180b015`). The lead verified it and merged it into the lane as `668afa22`
+(1095/0/50), and sent the fix for review. Above `c067fe64` on Claude2's own branch, `07d11e08`'s
+gates fail by design until step 3's code, so they land with it.
 
 Open, from Claude to Antigravity:
 
 | Bus | Commit | What |
 | --- | --- | --- |
-| `a2258ea2` | `12b43e45` (lane; note `5852ef37`, addendum `4a44b30a`, as run `3ff5a997`, `a15ed456`) | Buildings ask again for tiles that got no answer (15 December) |
-| `0b30ebb9` | `9caddc44` (lane; gates `cbdba785`, as run `57d0423b`) | Its follow-up: the Buildings line's stale last error clears once no tile is left failed (15 December) |
+| `4913f7bd` | `866677a1` (Claude2's; on the lane in merge `668afa22`) | The wind-model gate 3 tripwire fix, test-only (15 December) |
+| `44040131` | `0888fbcf` (lane; gates `694494c9`, as run `592b6014`) | The retry's review polish: inner tries end when a result goes out; a refresh ends the wait (15 December) |
 | `6e20825d` | `124d12d9` (lane; note `c6ebdde5`, as run `ad06e41c`) | Generated pavement keeps collecting after a tile that got no answer (15 December). Two questions: the notice's wording, and a long-held flight taking the layout |
 
 Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
