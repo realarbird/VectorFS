@@ -18,16 +18,19 @@ pub enum Source {
     Elevation,
     Imagery,
     LandCover,
+    /// The region's vector tiles (docs/design/m8-data-status-2.md).
+    Buildings,
 }
 
 impl Source {
-    const ALL: [Self; 3] = [Self::Elevation, Self::Imagery, Self::LandCover];
+    const ALL: [Self; 4] = [Self::Elevation, Self::Imagery, Self::LandCover, Self::Buildings];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Elevation => "elevation",
             Self::Imagery => "imagery",
             Self::LandCover => "land cover",
+            Self::Buildings => "buildings",
         }
     }
 }
@@ -64,7 +67,7 @@ struct State {
 
 #[derive(Default)]
 pub struct DataStatus {
-    states: [State; 3],
+    states: [State; 4],
 }
 
 impl DataStatus {
@@ -221,7 +224,8 @@ mod tests {
         assert!(status.missing().is_empty());
     }
 
-    /// m8-data-status.md, gate 2: each source has its own state and lines.
+    /// m8-data-status.md, gate 2, and m8-data-status-2.md, gate 2 (buildings): each source has
+    /// its own state and lines.
     #[test]
     fn sources_are_missing_each_on_their_own() {
         let start = Instant::now();
@@ -229,9 +233,12 @@ mod tests {
         let mut events = Vec::new();
         for t in every_tenth(0.0, 20.0) {
             let now = at(start, t);
-            for (source, failing, from) in
-                [(Source::Elevation, 412, 0.0), (Source::Imagery, 2600, 3.0), (Source::LandCover, 5, 6.0)]
-            {
+            for (source, failing, from) in [
+                (Source::Elevation, 412, 0.0),
+                (Source::Imagery, 2600, 3.0),
+                (Source::LandCover, 5, 6.0),
+                (Source::Buildings, 89, 9.0),
+            ] {
                 let failing = if t >= from { failing } else { 0 };
                 if let Some(event) = status.update(source, failing, Some("offline"), now) {
                     events.push((t, source, event));
@@ -244,12 +251,14 @@ mod tests {
                 (10.0, Source::Elevation, Event::Missing),
                 (13.0, Source::Imagery, Event::Missing),
                 (16.0, Source::LandCover, Event::Missing),
+                (19.0, Source::Buildings, Event::Missing),
             ]
         );
         assert_eq!(
             status.line().as_deref(),
             Some(
-                "Missing: elevation (412 tiles), imagery (2600 tiles), land cover (5 tiles). Last error: offline"
+                "Missing: elevation (412 tiles), imagery (2600 tiles), land cover (5 tiles), buildings (89 \
+                 tiles). Last error: offline"
             )
         );
     }

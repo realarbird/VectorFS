@@ -256,6 +256,12 @@ fn fetch(
     Ok(bytes)
 }
 
+/// How long after its `failures`th failure a tile may be asked for again: 4 s after the first,
+/// doubling to 120 s. The vector worker asks again on the same schedule (m8-vector-retry.md).
+pub(crate) fn retry_wait(failures: u32) -> Duration {
+    FIRST_RETRY.saturating_mul(1 << failures.min(8)).min(LAST_RETRY)
+}
+
 /// Remembers failed tiles and when they may be asked for again.
 pub struct Backoff<K = TileKey> {
     failures: HashMap<K, (u32, Instant)>,
@@ -275,8 +281,7 @@ impl<K: Eq + Hash> Backoff<K> {
     pub(crate) fn failed_at(&mut self, key: K, now: Instant) {
         let entry = self.failures.entry(key).or_insert((0, now));
         entry.0 = entry.0.saturating_add(1);
-        let wait = FIRST_RETRY.saturating_mul(1 << entry.0.min(8)).min(LAST_RETRY);
-        entry.1 = now + wait;
+        entry.1 = now + retry_wait(entry.0);
     }
 
     pub fn succeeded(&mut self, key: K) {

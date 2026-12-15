@@ -13,6 +13,7 @@ use vfs_world::tiles::{CONTACT_ZOOM, TileKey};
 use vfs_world::vector::{FAR_SEA_ZOOM, VECTOR_ZOOM, VectorConfig, VectorError, VectorRegion, VectorStream};
 use vfs_world::{WaterFloors, WorldTerrain};
 
+use crate::data_status::{DataStatus, Source};
 use crate::pavement::PavementLoad;
 
 /// The vector tile stream for the airport's region and the mesher it feeds. The stream fetches,
@@ -108,12 +109,14 @@ impl Scenery {
     /// buildings pass drops the farthest tiles to make room for nearer ones. `ground_arriving`:
     /// whether the world is still fetching or building ground, so the mesher waits to build tiles
     /// on ground that may yet refine. `pavement`: a layout being generated from the region's tiles,
-    /// whose tiles are asked for ahead of the buildings' and offered to it as they come.
+    /// whose tiles are asked for ahead of the buildings' and offered to it as they come. `data`:
+    /// the world's streamed-data status, which this updates with the buildings' failing tiles.
     pub fn update(
         &mut self,
         aircraft: Geodetic,
         ground_arriving: bool,
         mut pavement: Option<&mut PavementLoad>,
+        data: &mut DataStatus,
     ) {
         self.ground_idle = if ground_arriving {
             (0, None)
@@ -161,7 +164,8 @@ impl Scenery {
                 self.stream.want(wanted.iter().copied());
                 break;
             }
-            log::warn!("vector tile {}/{}/{}: {error}", arrival.key.z, arrival.key.x, arrival.key.y);
+            // At debug: `data` says once when buildings are missing (m8-data-status-2.md).
+            log::debug!("vector tile {}/{}/{}: {error}", arrival.key.z, arrival.key.x, arrival.key.y);
         }
         // The area's tiles resident before the layout was asked for come from the stream's store.
         if let Some(load) = pavement {
@@ -182,6 +186,8 @@ impl Scenery {
                 }
             }
         }
+        let stream = self.stream.status();
+        data.update(Source::Buildings, stream.failing, stream.last_error.as_deref(), Instant::now());
     }
 
     /// One line for the developer overlay: progress, and the attribution OpenStreetMap requires.
