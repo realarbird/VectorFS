@@ -478,9 +478,9 @@ The nose-drop break (a) fires on the skid's own pitch, 1.3 to 1.5 s into the ent
 - **G4** fails in W1 and W2. The bank departs +5.0° and −5.8°, on the rudder's side but under
   10°. W3 and W4 depart +5.3° and −6.2° (recorded, not gated). These departures follow a false
   break, so they say nothing about a stalled wing.
-- **The legacy** (run 40) skids to |β| 13° too, but its nose doesn't drop: q stays at −1.2°/s or
-  above in the entry's first 2 s. So it reaches a real stall: (a) at 48 to 54 kt, the warning on
-  7.4 to 10.4 kt before, and the wing drops 22° to 36° toward the rudder.
+- **The legacy** (run 40) skids to |β| 13° too, and its nose drops a little, but q stays at
+  −1.2°/s or above in the entry's first 2 s. So it reaches a real stall: (a) at 48 to 54 kt,
+  the warning on 7.4 to 10.4 kt before, and the wing drops 22° to 36° toward the rudder.
 - **What's left open:** whether the strips drop the wing toward the skid at a skidded stall. No W
   flight got there. The record shows the strips' nose-down pitch in the skid, but not its cause.
 
@@ -498,12 +498,15 @@ The nose-drop break (a) fires on the skid's own pitch, 1.3 to 1.5 s into the ent
     gate's count.
 - **Then the held anti-spin rudder rolls the airplane the other way** in the near-vertical dive:
   - β settles at ±18.4°, θ at −80° to −89°, and p at 20 to 45°/s against the spin's direction.
+  - It's roll, not yaw: from 5 s after the action to the cap, r stays within 5°/s and α at
+    −1.8° to −2.3°.
   - Read about the vertical, as frozen, that roll is a rotation above 15°/s. So the 1 s window
     never completes, the rudder is never neutralized, and the elevator stays at −0.2.
   - The 20 s cap ends the dive at 278.3 and 265.1 kt EAS, past the 163 kt never-exceed speed.
     **G6** fails on both.
-- **The legacy's P2 and P4** stop 0.19 and 0.39 turns after the action and pull out. Its rudder,
-  held in the dive, doesn't roll it past 15°/s.
+- **The legacy's P2 and P4** stop 0.19 and 0.39 turns after the action and pull out. With the
+  same rudder held, its rotation stays under 15°/s for the 1 s window, so the stop is read and
+  the rudder goes neutral.
 
 ### The spins against the break's wing (P1, P4) roll the other way
 
@@ -604,8 +607,7 @@ rounded, so reading the ratios against 1/√cos φ is the same comparison.
 - That's the pilot's law, not the airframe. The strips' banked ratios lie between 1/√cos φ_c and
   √(n_z / n_z,level) at the break: 1.100 to 1.116 against 1.126 to 1.162 at 30°, and 1.237 to
   1.254 against 1.268 to 1.324 at 45°.
-- Figure 5-3's banked rows aren't a fair test of these flights as flown. A tighter bank hold
-  would be a constant change, and the shakedown's rules don't allow one now.
+- Figure 5-3's banked rows aren't a fair test of these flights as flown.
 
 **3. The horn, 5 to 10 kt above the stall.**
 - Strips S1 to S3: 9.1, 8.5 and 7.5 kt, inside the range.
@@ -689,15 +691,46 @@ factor; a reference only, not a gate).
   pull-out and the level phase, at 115 to 154 kt. The shakedown read why the pull-out law
   settles near 3 g at the dive's speed. Its other spins peak at 2.87 to 3.67.
 
-### What's open
+### Model or script
 
-For the lead and the user. No gate, pilot or input changes, and nothing reruns, without a
-ruling.
-1. **The skids.** (a) fires on a skid's pitch with the warning off. One option: (a) requires the
-   warning on.
-2. **The stop.** The stop reads the rotation about the vertical. In all four one-turn spins the
-   stall ends within about a second, and the held rudder's roll in the dive keeps the rotation
-   above 15°/s. Options: read the yaw rate, or neutralize the rudder when the turn rate first
-   falls below 15°/s.
-3. **The direction.** P1 and P4 rotate against the rudder. Either G5 stands as a finding, or the
-   pro-spin rudder goes in before the break (ruled out earlier).
+Where each failure comes from, as the records show it. This is diagnosis only; where each one
+goes is for the lead and the user.
+
+1. **The skids** (G2, G3 and G4 in W1 to W4).
+   - **The model.** Both models pitch down in the skid, with the same half-rudder step and the
+     same sideslip. From the entry's start at 2.0 s to 3.0 s, W1's θ falls 0.63° on the strips
+     and 0.83° on the legacy, and n_z falls to 0.95 in each.
+   - The strips' pitch-down starts later and runs steeper: q is −0.2 and −1.7°/s at 2.5 and
+     3.0 s, against the legacy's −0.9 and −1.2. The per-tick check saw the strips' q pass
+     −2°/s for 0.25 s before the break at 3.32 s. The legacy's turns back (−0.6°/s at 3.5 s).
+   - Across W1 to W4 the 2 Hz record shows −1.5 to −2.4°/s on the strips before the break, and
+     −1.2 to 0.0 on the legacy.
+   - **The script.** (a) reads q below −2°/s for 0.25 s, with the elevator aft of the trim's, as
+     a break. The strips' pitch-down just crosses that line, with the elevator 0.007 to 0.015
+     aft of the trim's and the warning off. "Recovered" is then measured against that break's
+     speed.
+   - The mechanism of the strips' pitch-down in sideslip isn't read from the histories. The
+     exploration below reads it.
+2. **The stop** (G6 in P1 to P4).
+   - **The model.** In all four, the wing unstalls within about a second of the recovery
+     action. Then the strips hold a steady roll in the dive with the full rudder held. From 5 s
+     after the action to the cap, p is 24 to 46°/s, r within 5°/s, β ±17.5° to 18.8° and α
+     −1.8° to −2.3°. The legacy, with the same rudder, stays under 15°/s.
+   - p b/2V holds at 0.030 to 0.034 while EAS rises from 158 to 289 kt (P1 to P4, P6, P7): a
+     steady roll at a fixed helix angle. At that rate the roll changes the tips' α by only about
+     ±1.9°. With α at −2°, no strip should be near its stall, so the roll damping should be the
+     unstalled wing's, which is stabilizing, and the roll is held by the sideslip's and the
+     rudder's rolling moment. That's a reading of the histories; the exploration below reads
+     the moments directly.
+   - **The script.** The stop reads the rotation about the vertical, and the anti-spin rudder
+     stays in until the stop. In a near-vertical dive, roll is rotation about the vertical.
+3. **The direction** (G5 in P1 and P4).
+   - **The model.** The wings-level break drops a wing. On the strips it's the right wing at full
+     fuel and the left at light fuel. On the legacy it's the right wing at both.
+   - **The script.** The pro-spin rudder goes in at the break, when the wing has already passed
+     15°, with neutral ailerons and full aft elevator. In both models the drop's roll wins.
+4. **The banked ratios** (Figure 5-3, not gated). The script: the bank hold's overbank (item 2
+   of the write-up).
+5. **n_z over +3.8** (not gated). The script: full aft elevator held through the capped spiral
+   past 138 kt.
+6. **The drag gap** (R1, not gated). The model: slice 4's calibration list.
