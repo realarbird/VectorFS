@@ -37,6 +37,45 @@ shadow and terrain work, and the w1-w5 capture recipe.
       - The lead asked Claude2 for the as-run with a diagnosis only, model against script, and no
         fixes. Any exploration goes in its own labeled file. Then the lead and Claude2 place each
         failure: slice 4, a strips fix with gates, or a gate amendment for review.
+    - **The as-run is `d793fa03`** (docs, "## As run (15 December)" in m7-strip-step4b.md). The
+      full verify on `f99d014c` passed: 1,169/0/59. The lead read it at 23:35. Its readings:
+      - **W:** the strips' pitch-down in the skid is small (q −1.5 to −2.4°/s before the break,
+        against the legacy's −1.2 to 0). It just crosses (a)'s −2°/s while the rudder step's
+        transient coincides with the break arming. W1's −9.7°/s is the recovery's push, after
+        the break.
+      - **P stop:** every spin's stall ends within about 1 s of the recovery action (α to about
+        −2°, the warning off). The held anti-spin rudder then rolls the near-vertical dive at
+        20-45°/s with β ±18°. Read about the vertical, that's rotation, so the frozen 1 s stop
+        window never completes, and the dive runs to the 20 s cap.
+      - **P1, P4:** the break is (b), a 15° wing drop, so the pro-spin rudder goes in after an
+        incipient spin has started the other way. The drop wins, as on the legacy. The script's
+        recovery rudder is opposite the commanded direction, so it's with the rotation there.
+      - Also reported: Figure 5-3's banked ratios run high in both models (the bank hold
+        overbanks); the horn margin follows where the phugoid sits, not the entry rate; P1/P4's
+        n_z of 5.3-6.4 is full aft elevator held in the spiral, not the pull-out law.
+    - **The lead's direction (send_message, 23:40):**
+      - Claude2 writes a diagnosis-only follow-up (the fix options come out).
+      - Exploration, each in its own labeled file committed before it runs:
+        - (a) a static β sweep, 0 to −15°, with the strips' C_m split into wing, tail with
+          downwash, and body;
+        - (b) the dive's roll balance;
+        - (c) the break's rolling and yawing moments by wing, fin and the rest, with the rudder
+          neutral and full, at P1's and P4's break states.
+      - **Lean, not yet a ruling:**
+        - W: the script. The skid's rudder goes in during a settle before the break arms. (a)
+          and G2 stay as frozen.
+        - P stop: the script. "As rotation stops, neutralize rudder" (the POH), so the stop is
+          the first tick below 15°/s, with a "stays stopped" read.
+        - P1/P4's recovery rudder: the script. It opposes the measured rotation.
+        - G5: weighed against 23.221 entry practice. P1 and P4's failures stay in the record
+          either way.
+        - The drag gap stays on slice 4's list.
+      - **Then "gate 7, revision 1"** is frozen in a note:
+        - each change names the script fault it fixes and its source, and none passes a model
+          failure;
+        - the legacy shakedown reruns under it first;
+        - the strips fly only after Antigravity's review.
+      - The lead relays the as-run to Antigravity once the follow-up is up, as one message.
 - **Earlier (15 December, 18:50 UTC).**
   - **Step 4 ran and passed, and it's with Antigravity** (bus `b1b35418`, on the as-run
     `3513e7be`).
