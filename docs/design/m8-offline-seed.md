@@ -104,6 +104,9 @@ METAR.
 - **The seed root** is `Locations::data` + `seed` when that folder exists, and `None` otherwise.
   So a checkout without one runs exactly as now. The log's `locations` line names the seed
   root, or "no seed".
+- **A run shows the seed was read.** Elevation and land cover each log their first seed hit
+  once, at info level: "elevation: read from the seed (<path>)" and "land cover: read from the
+  seed (<path>)". (Added with gate 3's clarification, below.)
 - **Nothing is written into the seed,** which is inside the layout (m8-package.md, gate 2).
 - **Cache clearing** (`cache::clear`) never touches the seed: it's outside the cache root.
 
@@ -140,7 +143,14 @@ seed.
      matching the manifest. A file changed by one byte fails packaging.
    - m8-package.md's gate 2 holds with the seed in the layout:
      - nothing is created or opened for writing inside it;
-     - every seed file is opened at least once over the gate's runs.
+     - `package-check.py` finds under `data/seed/` exactly the files the manifest lists, each
+       matching its hash. Gate 1's recipe check is what makes that list complete and minimal.
+   - Gate 4's offline runs read from the seed layer: each run's log has both first-hit lines,
+     elevation's and land cover's.
+   - *Clarified before code (15 December), on Antigravity's pre-code note (bus `8cdc91ef`).* This
+     gate used to ask that every seed file be opened over the gate's runs. A straight-in approach
+     needn't touch every corner of the 100 km zoom 10 ring, or every neighbour tile of the
+     zoom 14 corridor, so that check would fail when nothing is wrong.
 4. **The offline first run** (Linux, lavapipe, `env -i` with a fresh `HOME`, `unshare -n`), on
    the packaged tree copied outside the checkout:
    - (a) `--capture-flight` (runway 19's approach): exit 0, the kit placed, replayed bit for
