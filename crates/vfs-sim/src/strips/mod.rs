@@ -24,6 +24,8 @@ mod cost;
 #[cfg(test)]
 mod diagnostic;
 #[cfg(test)]
+mod explore7;
+#[cfg(test)]
 mod fade;
 #[cfg(test)]
 mod fixture;
