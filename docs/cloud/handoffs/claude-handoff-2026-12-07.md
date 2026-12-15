@@ -20,8 +20,22 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - Reported: the strips trim at 17-32% less throttle than the legacy, so their drag is lower.
       That's for slice 4's calibration, and step 4b's gate 7 meets it.
     - The lead ruled that the short period, too damped for the frozen read, gets no new read.
-    - Claude2 is writing step 4b's plan, gate 7's flights. It's docs-only, and nothing runs until
-      the lead reads it.
+    - **Step 4b's plan is written and read** (Claude2's `f510f2e3`, docs/design/m7-strip-step4b.md:
+      27 flights per model, gates G1-G6 on the strips only). The lead answered its six
+      questions by send_message (19:05):
+      - the drag gap is reported (R1) and goes on slice 4's list;
+      - a pilot shakedown on the legacy alone first, with only section 4's pilot constants moving;
+      - Section 4 of the handbook isn't waited for (optional, for the user);
+      - the thresholds and both spin loadings stay; the 2 Hz histories are committed.
+    - Four fixes before the freeze:
+      - (a) G3's "second break" can't fire on the bank the break left behind. As written, every
+        banked stall failed G3.
+      - (b) G4 reads the wing's side within 2 s of the break, not the break's kind.
+      - (c) G6 states its counting.
+      - (d) G5 says its one warning station is the outer wing in a right spin, and R2 adds each
+        wing's mean α.
+    - Claude2 folds the answers in, shakes the pilot down, then commits the gates and holds for
+      the lead's read. The lead relays the answered plan to Antigravity.
   - **"Runway ready", option (b), measured** (bus `8093834d`, corrected by `9410281c`): data for
     Antigravity's choice, not a fix. It's a running start made without trim at the parked
     position, then `from_state`.
