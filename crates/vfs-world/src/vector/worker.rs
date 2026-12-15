@@ -51,8 +51,36 @@ struct Queue {
     delivered: HashSet<(u64, TileKey)>,
     shutdown: bool,
     last_error: Option<String>,
-    failed: HashSet<TileKey>,
+    /// Tiles that failed since they last arrived, and when each may be asked for again.
+    failed: HashMap<TileKey, Again>,
     refresh_source: bool,
+}
+/// When a failed tile may be asked for again (docs/design/m8-vector-retry.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Again {
+    /// Its `failures`th failure in a row got no answer, so asking again costs the region's budget
+    /// nothing: at `at`, on the terrain streams' schedule.
+    At { failures: u32, at: u64 },
+    /// Not until the region or the source changes: the failure may have cost the budget.
+    Never,
+}
+impl Again {
+    fn after(error: &VectorError, before: Option<Again>, now: u64) -> Self {
+        match error {
+            VectorError::Unreached(_) => {
+                let failures = match before {
+                    Some(Again::At { failures, .. }) => failures.saturating_add(1),
+                    _ => 1,
+                };
+                let wait = u64::try_from(crate::stream::retry_wait(failures).as_millis()).unwrap_or(u64::MAX);
+                Again::At { failures, at: now.saturating_add(wait) }
+            }
+            _ => Again::Never,
+        }
+    }
+    fn due(self, now: u64) -> bool {
+        matches!(self, Again::At { at, .. } if at <= now)
+    }
 }
 struct Shared {
     queue: Mutex<Queue>,
@@ -69,8 +97,9 @@ pub struct VectorStatus {
     pub queued: usize,
     pub in_flight: bool,
     pub last_error: Option<String>,
-    /// The tiles the last `want` asked for that have failed and won't be asked for again
-    /// (docs/design/m8-data-status-2.md).
+    /// The tiles the last `want` asked for that have failed since they last arrived, whether or
+    /// not they're due to be asked for again (docs/design/m8-data-status-2.md,
+    /// m8-vector-retry.md).
     pub failing: usize,
 }
 pub struct VectorStream {
@@ -96,7 +125,7 @@ impl VectorStream {
                 delivered: HashSet::new(),
                 shutdown: false,
                 last_error: None,
-                failed: HashSet::new(),
+                failed: HashMap::new(),
                 refresh_source: false,
             }),
             ready: Condvar::new(),
@@ -109,6 +138,11 @@ impl VectorStream {
     }
     /// Replaces queued demand; coalesces keys and discards work outside the explicit region.
     pub fn want(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>) -> usize {
+        self.want_at(keys, WallClock.now())
+    }
+    /// `want` at `now`, in milliseconds since the epoch. A failed tile is queued again only once
+    /// it's due, and counted failing until it arrives (m8-vector-retry.md).
+    fn want_at(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>, now: u64) -> usize {
         let mut q = self.shared.queue.lock().unwrap();
         let mut best: HashMap<TileKey, f32> = HashMap::new();
         let mut failing = HashSet::new();
@@ -122,9 +156,11 @@ impl VectorStream {
             if !q.region.keys.contains(&key) {
                 continue;
             }
-            if q.failed.contains(&key) {
+            if let Some(&again) = q.failed.get(&key) {
                 failing.insert(key);
-                continue;
+                if !again.due(now) {
+                    continue;
+                }
             }
             if self
                 .tiles
@@ -195,6 +231,11 @@ impl VectorStream {
     }
     /// Takes at most eight results. No IO or decode is performed by this nonblocking call.
     pub fn poll(&mut self) -> Vec<VectorArrival> {
+        self.poll_at(WallClock.now())
+    }
+    /// `poll` at `now`, in milliseconds since the epoch: when a failed tile may be asked for again
+    /// counts from it.
+    fn poll_at(&mut self, now: u64) -> Vec<VectorArrival> {
         let mut out = Vec::new();
         for _ in 0..RESULTS {
             let Ok(done) = self.results.try_recv() else {
@@ -210,6 +251,9 @@ impl VectorStream {
                 continue;
             }
             q.wanted.retain(|(k, _)| *k != done.arrival.key);
+            if done.arrival.result.is_ok() {
+                q.failed.remove(&done.arrival.key);
+            }
             if let Ok(tile) = &done.arrival.result {
                 if tile.decoded_bytes <= MAX_RESIDENT_BYTES
                     && done.arrival.origin != Some(TileOrigin::NetworkNoStore)
@@ -231,7 +275,8 @@ impl VectorStream {
                 }
             } else if let Err(e) = &done.arrival.result {
                 q.last_error = Some(e.to_string());
-                q.failed.insert(done.arrival.key);
+                let before = q.failed.get(&done.arrival.key).copied();
+                q.failed.insert(done.arrival.key, Again::after(e, before, now));
             }
             out.push(done.arrival);
             self.shared.ready.notify_all();

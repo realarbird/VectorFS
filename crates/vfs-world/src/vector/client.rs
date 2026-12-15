@@ -351,6 +351,21 @@ pub(super) struct Client {
     latest_check: MetadataCheck,
     offline: bool,
     rediscover: bool,
+    /// After requests that got no answer, when the next may be sent (m8-vector-retry.md).
+    unanswered: Option<Unanswered>,
+}
+/// Requests that got no response in a row, the time the next may be sent, and the last one's
+/// error, which a load in the wait fails with.
+struct Unanswered {
+    streak: u32,
+    until: u64,
+    error: String,
+}
+/// The wait after the first request in a row that got no answer, doubling to the last.
+const UNANSWERED_FIRST: u64 = 2_000;
+const UNANSWERED_LAST: u64 = 30_000;
+fn unanswered_wait(streak: u32) -> u64 {
+    UNANSWERED_FIRST.saturating_mul(1 << streak.saturating_sub(1).min(8)).min(UNANSWERED_LAST)
 }
 impl Client {
     pub fn new(disk: Disk, offline: bool) -> Self {
@@ -364,6 +379,7 @@ impl Client {
             latest_check: MetadataCheck::default(),
             offline,
             rediscover: false,
+            unanswered: None,
         }
     }
     pub fn refresh_source(&mut self) {
@@ -374,6 +390,13 @@ impl Client {
     }
     fn request(&mut self, region: &VectorRegion, key: Option<TileKey>, r: Request) -> Result<Response> {
         let now = self.clock.now();
+        // Requests that got no answer are followed by a wait, in which a load fails as the last
+        // one did, with no request and no ledger record (m8-vector-retry.md).
+        if let Some(u) = &self.unanswered
+            && now < u.until
+        {
+            return Err(VectorError::Unreached(u.error.clone()));
+        }
         self.gate.lock().unwrap().start(now)?;
         let _permit = Permit(Arc::clone(&self.gate));
         let input = if r.metadata { MAX_METADATA_BYTES } else { MAX_INPUT_BYTES };
@@ -382,12 +405,19 @@ impl Client {
             Ok(response) => response,
             // Nothing arrived, so nothing was downloaded: the reservation is settled at 0
             // (m8-region-budget.md). Any other failure keeps its whole reservation.
-            Err(error @ VectorError::Unreached(_)) => {
+            Err(VectorError::Unreached(error)) => {
                 self.disk.settle(region, ticket, 0)?;
+                let streak = self.unanswered.as_ref().map_or(0, |u| u.streak).saturating_add(1);
+                let until = self.clock.now().saturating_add(unanswered_wait(streak));
+                self.unanswered = Some(Unanswered { streak, until, error: error.clone() });
+                return Err(VectorError::Unreached(error));
+            }
+            Err(error) => {
+                self.unanswered = None;
                 return Err(error);
             }
-            Err(error) => return Err(error),
         };
+        self.unanswered = None;
         // A body received in full is charged the bytes counted on the wire. A transport without
         // a count, and any failed attempt, keeps the full reserved ceiling.
         if let Some(n) = response.wire_bytes.filter(|n| *n <= input) {

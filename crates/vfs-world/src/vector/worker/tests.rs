@@ -11,7 +11,7 @@ fn stream(region: VectorRegion) -> (VectorStream, SyncSender<Completed>) {
             delivered: HashSet::new(),
             shutdown: false,
             last_error: None,
-            failed: HashSet::new(),
+            failed: HashMap::new(),
             refresh_source: false,
         }),
         ready: Condvar::new(),
@@ -212,7 +212,7 @@ fn the_stream_counts_wanted_tiles_that_failed() {
     assert_eq!(s.want([(a, 1.0), (a, 2.0), (c, 1.0)]), 0);
     assert_eq!(s.status().failing, 1, "a counted once, and b is no longer wanted");
     let outside = TileKey { x: key().x + 100, ..key() };
-    s.shared.queue.lock().unwrap().failed.insert(outside);
+    s.shared.queue.lock().unwrap().failed.insert(outside, Again::Never);
     assert_eq!(s.want([(a, 1.0), (outside, 1.0)]), 0);
     assert_eq!(s.status().failing, 1, "a failed key outside the region isn't counted");
     s.refresh_source();
@@ -234,4 +234,93 @@ fn expired_memory_tiles_reenter_worker_validation_instead_of_bypassing_http_poli
     assert!(s.tile(key()).is_none());
     assert_eq!(s.want([(key(), 1.0)]), 1);
     assert!(!s.shared.queue.lock().unwrap().resident.contains(&key()));
+}
+
+/// docs/design/m8-vector-retry.md, gate 1: a tile whose failure got no answer is asked for again
+/// on the terrain streams' schedule, and counted failing until it arrives. Any other failure is
+/// final until the region or the source changes.
+#[test]
+fn a_tile_that_got_no_answer_is_asked_for_again_later() {
+    let a = key();
+    let region = || VectorRegion::around(a).unwrap();
+    let fail = |send: &SyncSender<Completed>, error: VectorError| {
+        send.send(Completed { epoch: 0, arrival: VectorArrival { key: a, result: Err(error), origin: None } })
+            .unwrap()
+    };
+    let unreached = || VectorError::Unreached("offline".into());
+    let t = 1_000_000;
+
+    // (a) Asked for again once due, counted failing throughout, and done when it arrives.
+    let (mut s, send) = stream(region());
+    assert_eq!(s.want_at([(a, 1.0)], t), 1);
+    fail(&send, unreached());
+    assert_eq!(s.poll_at(t).len(), 1);
+    assert_eq!(s.want_at([(a, 1.0)], t), 0);
+    assert_eq!(s.status().failing, 1);
+    assert_eq!(s.want_at([(a, 1.0)], t + 3_999), 0);
+    assert_eq!(s.want_at([(a, 1.0)], t + 4_000), 1);
+    assert_eq!(s.status().failing, 1, "still failing while it's asked for again");
+    let t2 = t + 5_000;
+    fail(&send, unreached());
+    s.poll_at(t2);
+    assert_eq!(s.want_at([(a, 1.0)], t2 + 7_999), 0);
+    assert_eq!(s.want_at([(a, 1.0)], t2 + 8_000), 1);
+    complete(&send, 0, a, 100);
+    s.poll_at(t2 + 9_000);
+    assert!(s.tile(a).is_some());
+    assert_eq!(s.want_at([(a, 1.0)], t2 + 9_000), 0);
+    assert_eq!(s.status().failing, 0);
+    assert!(s.shared.queue.lock().unwrap().failed.is_empty());
+
+    // (b) The schedule: stream::Backoff's.
+    let (mut s, send) = stream(region());
+    let mut now = t;
+    for wait in [4_000, 8_000, 16_000, 32_000, 64_000, 120_000, 120_000] {
+        assert_eq!(s.want_at([(a, 1.0)], now), 1);
+        fail(&send, unreached());
+        s.poll_at(now);
+        assert_eq!(s.want_at([(a, 1.0)], now + wait - 1), 0, "waits {wait} ms");
+        now += wait;
+    }
+    assert_eq!(s.want_at([(a, 1.0)], now), 1);
+
+    // (c) Every other failure is final.
+    for error in [
+        VectorError::Http("connection reset".into()),
+        VectorError::Io(std::io::Error::other("reset")),
+        VectorError::RetryAfter(t + 1_000),
+        VectorError::RegionBudgetExceeded,
+        VectorError::Invalid("offline cache miss"),
+    ] {
+        let (mut s, send) = stream(region());
+        let text = error.to_string();
+        assert_eq!(s.want_at([(a, 1.0)], t), 1);
+        fail(&send, error);
+        s.poll_at(t);
+        assert_eq!(s.want_at([(a, 1.0)], t + 3_600_000), 0, "{text}: not asked for again");
+        assert_eq!(s.status().failing, 1, "{text}: counted failing");
+    }
+
+    // (d) A new region or source clears every failure, due or not.
+    for change in 0..2 {
+        let (mut s, send) = stream(region());
+        let b = TileKey { x: a.x + 1, ..a };
+        assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t), 2);
+        fail(&send, unreached());
+        send.send(Completed {
+            epoch: 0,
+            arrival: VectorArrival { key: b, result: Err(VectorError::RegionBudgetExceeded), origin: None },
+        })
+        .unwrap();
+        s.poll_at(t);
+        assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t), 0);
+        assert_eq!(s.status().failing, 2);
+        if change == 0 {
+            s.set_region(region());
+        } else {
+            s.refresh_source();
+        }
+        assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t), 2);
+        assert_eq!(s.status().failing, 0);
+    }
 }
