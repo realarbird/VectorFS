@@ -390,6 +390,12 @@ impl Start {
         self.mute || saved.audio_muted
     }
 
+    /// Whether a start that failed is flown again on final: only a resumed last flight that
+    /// wasn't on final. A flag's start, and a failed final, fail the launch as today.
+    fn falls_back_to_final(&self) -> bool {
+        self.resumed && (self.cold, self.on_runway) != (false, false)
+    }
+
     /// The world around the start airport, and the runway to fly to.
     fn world(&self) -> Result<(world::World, String)> {
         let world = world::World::new(world::airport(&self.airport)?)?;
@@ -2239,7 +2245,7 @@ impl Shell {
         // A saved last flight never fails the launch: one that can't start in its mode starts on
         // final to the same runway. A running start on the runway can't be trimmed yet.
         match self.fly_from(&runway, Weather::default()) {
-            Err(error) if self.start.resumed && (self.start.cold, self.start.on_runway) != (false, false) => {
+            Err(error) if self.start.falls_back_to_final() => {
                 log::warn!(
                     "settings: the last flight at {} runway {runway} didn't start ({error:#}); starting on final",
                     self.start.airport
@@ -3507,6 +3513,21 @@ mod tests {
         assert_eq!(start_after("vectorfs --ui", &unknown), (START_AIRPORT.into(), None, false, false));
         let no_runway = UiSettings { last_runway: "99".into(), ..left.clone() };
         assert_eq!(start_after("vectorfs --ui", &no_runway), ("KBOS".into(), None, false, true));
+
+        // A resumed start that fails is flown on final; a flag's start, or a final, isn't.
+        let falls_back = |line: &str, saved: &UiSettings| {
+            let line = args(line);
+            let mut start = Start::from_args(&line);
+            start.resume(&line, saved);
+            start.falls_back_to_final()
+        };
+        assert!(falls_back("vectorfs --ui", saved), "runway ready");
+        let cold = UiSettings { last_start_state: StartState::RampColdAndDark, ..left.clone() };
+        assert!(falls_back("vectorfs --ui", &cold), "cold and dark");
+        let final_approach = UiSettings { last_start_state: StartState::FinalApproach, ..left.clone() };
+        assert!(!falls_back("vectorfs --ui", &final_approach), "final");
+        assert!(!falls_back("vectorfs --ui --cold-and-dark", saved), "a flag's start");
+        assert!(!falls_back("vectorfs --ui", &unknown), "an unknown airport's default start");
         let _ = std::fs::remove_dir_all(&config);
     }
 
