@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-15T13:24:19+00:00",
-  "reason": "verify trial merge of UI step 2 fix 409d246b with the lane (631b244f)",
+  "expires_at": "2026-12-15T15:11:54+00:00",
+  "reason": "M8 part 3 step 2 verify and cross-check",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "b90273078142426690e589ed2001e49b",
-  "updated_at": "2026-12-15T13:24:19+00:00"
+  "state": "held",
+  "token": "2251947ae71e4932be4507444ecf214a",
+  "updated_at": "2026-12-15T13:41:54+00:00"
 }
