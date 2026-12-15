@@ -1,8 +1,9 @@
 # Buildings: ask again for tiles that got no answer
 
-**Status: gates frozen before code (15 December). A change to vfs-world's vector worker and
-client. It follows m8-data-status-2.md's question 2 and m8-region-budget.md's "The request rate
-offline". For Antigravity's review.**
+**Status: gates frozen before code (15 December, `5852ef37`, addendum `4a44b30a`), the code
+(`12b43e45`), and gates 1 to 5 passed (15 December, "As run"); gate 6 is below. A change to
+vfs-world's vector worker and client. It follows m8-data-status-2.md's question 2 and
+m8-region-budget.md's "The request rate offline". For Antigravity's review.**
 
 ## The problem, measured
 
@@ -145,3 +146,71 @@ rules, the worker's retries within a try, the terrain streams, and every image.
 1. **`Unreached` only.** Other failures stay final because asking again would charge the budget.
    Should a cut-off response (`Http` with a byte heard) be asked for again a few times more?
 2. **The client's wait** is per client, so per stream. There's one vector stream today.
+
+## As run (15 December)
+
+The code is `12b43e45`: `stream::retry_wait` (Backoff's schedule, shared), the worker's `failed`
+map with `Again::{At, Never}`, `want_at` and `poll_at`, and the client's `Unanswered` wait. The
+before build is `88cb43db`, the after build `12b43e45`, both release.
+
+**Gates 1 and 2** (`cargo test -p vfs-world --lib vector`): 47 passed, 0 failed, 1 ignored. The
+new tests are `a_tile_that_got_no_answer_is_asked_for_again_later` (gate 1, (a) to (d)) and
+`after_a_request_that_got_no_answer_the_client_waits` (gate 2, (a) to (e)). All of vfs-world
+passed (132, 2, 2, 9 and 22, 0 failed); clippy `-D warnings` and fmt clean.
+- m8-region-budget.md's gate 1 test moves its clock 2 s on before its second load, as the
+  addendum says; its assertions are unchanged, and it passes.
+
+**Mutations,** each run once and reverted (the sources compared byte for byte with copies):
+
+| Mutation | Fails | How |
+|---|---|---|
+| M1, ask again after any failure | gate 1(c) | "vector HTTP: connection reset: not asked for again", left 1, right 0 |
+| M2, no wait in the client | gate 2(a) | its first case |
+| M3, a due tile not counted failing | gate 1(a) | "still failing while it's asked for again": 0 against 1 |
+
+**Gate 3, no answer then online:** the after build, the relay refusing for its first 30 s.
+
+| | Before (`88cb43db`, "The problem, measured") | After (`12b43e45`) |
+|---|---|---|
+| Exit, time | 0, 317 s | 0, 324 s |
+| Replay | 3,674 ticks bit for bit | 3,686 ticks bit for bit |
+| Tiles failed in the outage | 9 | 90, every one, each once ("Connection refused") |
+| The data status | "missing: buildings, 7 tiles", then "still missing: buildings, 9 tiles" | "missing: buildings, 90 tiles" at 27 s, "back: buildings" at 93 s |
+| Buildings at the end | 81 of 90 | **90 of 90** |
+| The region's ledger | 136 reservations, charged 591,183 | 96 reservations, charged 627,754, unsettled 0 |
+
+- After the change every tile fails in the outage, not 9: once the first request goes
+  unanswered, the client's wait fails the rest at once. They all came back about a minute after
+  the network did. The status cleared 93 s after launch.
+- 627,754 bytes is a clean first load's charge, so nothing was charged twice.
+
+**Gate 4, offline then online, one cache** (empty at the start):
+
+| Launch | Exit, time | Reservations (this launch) | Charged | "streamed data missing: buildings" |
+|---|---|---|---|---|
+| Offline 1 | 1, 231 s | 9 | 0 | 1 line, 90 tiles |
+| Offline 2 | 1, 202 s | 9 | 0 | 1 line, 90 tiles |
+| Offline 3 | 1, 202 s | 9 | 0 | 1 line, 90 tiles |
+| Online | 0, 347 s | 92 | 627,754 | (none; 90 of 90 tiles loaded, replay bit for bit, no budget lines) |
+
+- Before this change each offline launch made 359 (m8-region-budget.md's gate 3). Nine is what
+  the client's wait allows in a launch: 2, 4, 8, 16 and 30 s, then a request every 30 s.
+- The first run of this gate was cut off by a restart of the machine after two offline
+  launches (9 and 9 reservations, the same). It was run again whole, on a fresh cache; the
+  table is the second run.
+
+**Gate 5, no change online:**
+- The warm KJAC `--capture-flight` on the runtime cache exited 0 in 325 s and replayed 3,755
+  ticks bit for bit. Both ledgers were the same before and after: region-d960bfc2, 92
+  reservations, 5,894,988 bytes; region-cee00e77, 92 reservations, 627,754 bytes.
+- The six KJAC `--capture-airport` shots, a warm-up with the before build, then before, after,
+  before, after: `30aef432 f2a17c9c 4a09c227 927976b6 da0f1255 9988330b` in all five runs, the
+  same as m8-region-budget.md's.
+
+**Gate 6:** the full verify and the cross-check, below once they've run.
+
+**Found, not this change's:** the developer overlay's Buildings line keeps the stream's last
+error after every tile has come back: gate 3's after run ends "Buildings: 90 of 90 tiles loaded,
+… vector HTTP: io: Connection refused (os error 111)". The worker clears `last_error` only when
+the region or the source changes. Before this change a failed tile stayed failed, so the error
+was always current; now it can be stale. A follow-up: show it only while a tile is failing.
