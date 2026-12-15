@@ -410,3 +410,184 @@ the runs above. It exited 0: 1160 passed, 0 failed and 51 ignored, in 12 minutes
 
 **Next:** once step 3 has landed, the flaps profile and step 3a go to the lead as their own
 landing.
+
+## Finding: why the flaps raise CL_max so little (15 December)
+
+The lead asked (14:30 UTC). Under B, CL_max goes from 1.589 at flaps 0 to 1.637 at flaps 30,
++0.048. Report 661's section data, scaled, suggest +0.51 on a flapped section. The handbook's
+stall speeds differ by far more than the warning speeds' 1.017. This is exploration: no gate
+changes and no fix. It ends with a proposal for the lead to rule on.
+
+**How it was measured.** A scratch harness, not committed, in a scratch worktree at `86d8946`.
+- The legacy comparison's setup: B at 16, 8 and 8, V 40 m/s, sea level, zero thrust, fuel 0,
+  the legacy's CG, elevator 0.
+- α from −6° to 20° every 0.1°, at flaps 0, 10 and 30.
+- Each wing strip's α_e, its stall angle, its cl and its limit, read from the evaluator's own
+  records.
+- "Trimmed" means the elevator command that zeroes Cm about the same CG, found by bisection in
+  [−1, 1] at each α. Its CL_max is the largest CL over the trimmed sweep.
+
+### How CL_max is defined in the code
+
+- **The comparison's CL_max** (`comparison.rs`, F1's measure) is the aircraft's CL curve's
+  peak. It isn't the first strip's stall. The curve's sweep runs every 1°, refined every 0.1°
+  within 1° of the best.
+  - That CL is every surface's, the tail's included, at elevator 0 and untrimmed.
+- **A strip's limit** (`section.rs`, `section` and `attached`): the 2412's table peaks at cl
+  1.556 at 15.82°. With flaps, the limit is cl_max + Δ at α_max + Δ/a0.
+  - Δ is the flaps' increment times the strip's share.
+  - a0 is the table's lift slope, 5.253 per radian.
+  - The flap's own angle, τ(0.26) × factor × δ, adds to the strip's α_e.
+
+| | flaps 10 | flaps 30 |
+| --- | --- | --- |
+| the flap's angle in α_e | 6.20° | 14.33° |
+| Δ, a fully flapped strip | 0.203 | 0.507 |
+| its stall angle's rise, Δ/a0 | 2.21° | 5.53° |
+| so it stalls before an unflapped strip, in the angle it sees from geometry and wash, by | 3.99° | 8.80° |
+
+### Strip by strip
+
+| at the aircraft's CL peak | flaps 0 | flaps 10 | flaps 30 |
+| --- | --- | --- | --- |
+| CL_max and its α | 1.5888 at 16.6° | 1.6011 at 14.3° | 1.6373 at 12.3° |
+| the wing's share of it | 1.4570 | 1.5103 | 1.5852 |
+| the tail's share | 0.1321 | 0.0911 | 0.0524 |
+| the first strip past its stall angle | strip 1, α 16.3° | strip 1, α 13.5° | strip 1, α 10.5° |
+
+The strips' regions are numbered from the root on each side, 0.344 m each.
+- Strip 0 runs from y 0 to 0.34. It's unflapped and inside the fuselage's half width, 0.5 m.
+- Strip 1 runs from 0.34 to 0.69. It's 20% flapped, since the flaps start at 0.62.
+- Strips 2 to 7 run from 0.69 to 2.75 and are flapped.
+- Strips 8 to 15 run from 2.75 to 5.5. They're outboard and unflapped, the ailerons' side.
+
+Σ cl c len / S, both wings, at each CL peak:
+
+| region | flaps 0, α 16.6° | flaps 30, α 12.3° | change |
+| --- | --- | --- | --- |
+| root, strip 0 | 0.1041 | 0.0942 | −0.0099 |
+| flap's inboard edge, strip 1 | 0.1033 | 0.0873 | −0.0160 |
+| flapped, strips 2 to 7 | 0.6247 | 0.8137 | +0.1890 |
+| outboard, strips 8 to 15 | 0.6725 | 0.6288 | −0.0437 |
+
+The sums leave out each strip's drag and the tilt of its lift into the wind axes. So they add
+to +0.119 where the wing's share of CL moved by +0.128.
+
+1. **The flapped strips deliver.** At flaps 30's peak, strips 2 to 7 are at 94.1% to 99.8% of
+   their raised limit, 2.063. Strip 4 is the warning's strip and is just past its stall angle,
+   at 95.9%. Their gain, +0.189, is 92% of the most they could add: Δ times their area over S,
+   0.507 × 0.406 = 0.206.
+2. **The flap's edges stall the unflapped strips beside them first.** Strip 1, the flap's
+   inboard edge, is the first past its stall angle at every setting. At flaps 30 that happens
+   at α 10.5°, 1.8° before the peak, and strip 0 is past its stall by the peak.
+   - At flaps 30's peak, strip 0's α_e is 17.16°. The angle it sees from geometry (α +
+     incidence) is 14.3°. Strip 9, outboard and unflapped, sits at 13.69°.
+   - Strip 8 is just outboard of the flap's outer edge at 2.75 m. It's at 15.95°, past its
+     15.82°.
+   - These look like the trailing vortices the flap's two edges shed, raising the angle on
+     their unflapped sides.
+3. **The outboard wing never reaches its limit.** The peak comes at α 12.3°, where strips 9 to
+   15 are at 62% to 95% of their limit. At flaps 0's peak, at 16.6°, they're at 74% to 98%.
+   Outboard, the wing loses 0.044.
+4. **The tail, at elevator 0, gives back 0.080.** At high α the untrimmed tail lifts upward. At
+   flaps 0 it gives 0.1321 at 16.6° and 0.0827 at 12.3°.
+   - So 0.049 of the loss is the peak's lower α.
+   - The other 0.030 is the flapped wing's stronger downwash at the same α: the tail gives
+     0.0524 at 12.3° with flaps 30.
+
+Together, the wing gains +0.128 and the tail gives back −0.080, so the aircraft's untrimmed
+CL_max rises +0.048. The flapped strips do what Report 661's numbers let them do. The untrimmed
+CL_max hides most of their gain, in the tail at elevator 0 and in the unloaded outboard wing.
+
+### Trimmed, and the handbook
+
+**The handbook's stall speeds:** 53, 50 and 48 KCAS at flaps up, 10 and 30, bank 0. They're
+Figure 5-3, page 5-12: power off, most rearward CG.
+- I read them from the repo's port, `crates/vfs-sim/tests/acceptance.rs`, module `poh`. That
+  port is itself ported from `tests/acceptance/support/reference-c172s.ts`. I didn't read the
+  handbook itself.
+- At one weight CL goes as 1/V². So the CL ratios are (53/50)² = 1.124 and (53/48)² = 1.219.
+
+**Like for like needs a trimmed CL_max.** The handbook's speeds are flown, with the elevator
+holding the attitude. The comparison's number is untrimmed.
+- These are at the comparison's CG, the legacy's at fuel 0, 1013 kg.
+- The handbook's are at the most rearward CG and 2550 lb. The ratios aren't corrected for that.
+
+| CL_max | flaps 0 | flaps 10 | flaps 30 | 10 over 0 | 30 over 0 |
+| --- | --- | --- | --- | --- | --- |
+| the strips, untrimmed (the comparison's) | 1.5888 | 1.6011 | 1.6373 | 1.008 | 1.030 |
+| the strips, trimmed | 1.4405 | 1.4854 | 1.5540 | 1.031 | 1.079 |
+| the legacy, untrimmed | 1.6065 | 1.7046 | 1.8778 | 1.061 | 1.169 |
+| the legacy, trimmed | 1.4594 | 1.5790 | 1.8019 | 1.082 | 1.235 |
+| the handbook, from its stall speeds | | | | 1.124 | 1.219 |
+
+- **In stall speeds,** start from the handbook's 53 KCAS flaps up. The strips, trimmed, give
+  52.2 KCAS at flaps 10 and 51.0 at flaps 30, where the handbook has 50 and 48. The legacy,
+  trimmed, gives 51.0 and 47.7.
+- **Trimming more than doubles the strips' gain** at flaps 30, from 3.0% to 7.9%. The
+  difference is the tail: untrimmed, it sits at elevator 0 (item 4); trimmed, the elevator sets
+  its load. Even so, the ratio is well short of 1.219.
+- **The warning isn't the problem.** Its onset's 1 g speed over the CL peak's is 1.157, 1.167
+  and 1.155 at flaps 0, 10 and 30, on the 0.1° grid, so it tracks the peak.
+  - The handbook's horn sounds 5 to 10 kt above the stall (page 4-30, as ported). At 53 KCAS
+    that's 1.09 to 1.19.
+  - The warning speeds hardly move because the peak hardly moves.
+
+### Two sensitivities (exploration, measured once each, not proposals)
+
+- **A: the flap's angle times N₊ = 48/55, the data's own small-deflection effectiveness.**
+  - The frozen method applies Glauert's τ(0.26) at small deflections and takes the factor
+    relative to N₊.
+  - So at 30° the strips' α_L0 shift is 14.33°. Report 661's 11.1°, scaled by τ(0.26)/τ(0.20)
+    alone, is 12.51°.
+  - A larger angle stalls the flapped strips at a lower α.
+- **B: the flaps from the root,** span start 0. This takes the inboard edge out of the wing but
+  also adds flapped area, 0.541 of S where the profile has 0.419. Through the fuselage it isn't
+  physical; it's only a bound on the edge's effect.
+
+| trimmed, 30 over 0 | ratio |
+| --- | --- |
+| the profile | 1.079 |
+| A | 1.077 |
+| B | 1.107 |
+| A and B | 1.123 |
+
+The untrimmed ratios are 1.034 for A, 1.024 for B and 1.054 for both. Neither the frozen
+normalizer nor the inboard edge explains the gap to 1.219.
+
+### What's left: the section's increment and the flapped area
+
+- **The ceiling.** Report 661's plain flap gives Δcl_max 0.45 at 30°, scaled to 0.507 for the
+  0.26 chord. The flapped area is 0.419 of S. Even delivered whole, Δ × S_wf / S is 0.212,
+  about 15% of the trimmed flaps-up CL_max, 1.44. The handbook's ratio needs 22%.
+- **The report's own caveat.** It says its increments "may be somewhat conservative" (p. 373),
+  as the provenance records.
+- **The flap type is an assumption.** The profile models a plain flap. The handbook's aircraft
+  is commonly described as having single-slotted flaps, which gain more than a plain flap. I
+  haven't found its flap type in a source in the repo, so this needs a source before anything
+  relies on it.
+
+### Proposal, for the lead to rule on
+
+1. **No change now** to the profile or the gates. F1 to F3 hold. The gap is to the handbook,
+   not to a gate.
+2. **Wherever the handbook's stall speeds become a target,** for example slice 4's handling
+   checks, measure a trimmed CL_max, not the comparison's untrimmed peak. At elevator 0 the
+   tail hides about half of the flaps' gain in the untrimmed number.
+3. **If the handbook's flaps-30 stall speed is wanted, the lever is the section data.**
+   - That would take a data note, as this note was:
+     - first a source for the trainer's flap type;
+     - then a sourced Δcl_max for that type, a slotted-flap test if that's what it is;
+     - read under the same rules (two passes, D1, D2), with its gates frozen first.
+   - Not tuning the increment to the handbook's ratio, which would be a fit chosen after seeing.
+   - The other choice is to accept the gap: Report 661 was the user's choice, and its "may be
+     somewhat conservative" is disclosed.
+   - I'd write the note. As it stands, the strips' flaps-30 stall is about 3 KCAS faster than
+     the handbook's, where the legacy is within 0.3 KCAS.
+   - Since Report 661 was their choice, this goes to the user too.
+4. **The flap's inboard edge** at 0.62 m, with an unflapped strip over the fuselage, makes the
+   root strips stall first. B bounds its effect as small, and B adds area too. No change is
+   proposed.
+
+The scratch harness can be committed as an ignored, reported test if the lead wants this
+reproducible. It isn't committed now.
