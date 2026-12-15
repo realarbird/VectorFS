@@ -331,8 +331,10 @@ On the profile, through `prepare`, `targets`, `advance` and `evaluate`:
 - **The edge band's choice** (the lead). At full power static: the tail's mean Δu and the
   elevator's moment per unit command, at bands 0.1 and 0.4 m beside 0.2.
 - **The propwash's own loads** (the lead). At full power static: the lift, drag and pitching
-  moment the propwash adds, beside the legacy's, which has none at rest. They change the wheel
-  loads in a run-up on the brakes.
+  moment the propwash adds, beside the legacy's. They change the wheel loads in a run-up on the
+  brakes. (As first written, this said the legacy's have none at rest. They do: its tail and fin
+  get the 0.42 blend toward the far wake when V is 0, as the run found. Corrected after the run,
+  on the lead's word: a load at rest isn't a flaw, so the wording changes, not the code.)
 - **The cost.** Step 2's cost harness, with thrust and `Lagged` mode, and `targets` timed
   separately.
 
