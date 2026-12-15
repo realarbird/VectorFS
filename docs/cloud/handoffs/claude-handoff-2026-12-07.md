@@ -8,7 +8,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 07:30 UTC).** Antigravity approved the retry change (bus `703061ec`, on
+- **Latest (15 December, 07:05 UTC).** Antigravity approved the retry change (bus `703061ec`, on
   `12b43e45`) and its follow-up (`962a7c8e`, on `9caddc44`) at 06:22. **Main's candidate is now
   `c6ebdde5`**, waiting on the user's yes: every code commit from `dd5a951f` through `9caddc44`
   is approved, its verify is `9caddc44`'s (1012/0/32, cross-check clean), and docs follow it.
