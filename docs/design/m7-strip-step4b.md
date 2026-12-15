@@ -2,7 +2,8 @@
 
 **Status: a plan, docs only (15 December).** The lead asked for it at 18:46 UTC. Its gates are
 frozen here, before any code, as step 4's were. Nothing for step 4b runs until the lead has read
-it.
+it. The lead answered at 18:57 UTC, and the answers and fixes are folded in ("Answers (15
+December)", at the end).
 
 The approved gate (m7-strip-aerodynamics.md, gate 7): "wings-level and banked stalls at each flap
 setting, a wing drop, recovery with the stick forward, and spin entry and recovery in both
@@ -130,8 +131,15 @@ a tick, they run in well under a minute.
 
 ## 4. The scripted pilot
 
-These are the laws and values proposed. Question 2 asks whether to shake them down on the legacy
-first.
+These are the laws and values proposed. They're shaken down on the legacy alone first (answer 2).
+Only these constants may move in the shakedown:
+- the gains: the bank hold's 1.5 and 0.3, and the β hold's 3;
+- the entry's ramp rate, 0.015 a second;
+- the recovery elevator offsets: the stalls' −0.2 and the spins' −0.2;
+- the pull-out's gain, 0.1, and its target, 2.5.
+
+Everything else in this section, the events and the gates stay as written. Each change is recorded
+with its reason.
 
 - **Throttle:**
   - idle from the entry's start (the handbook's stall speeds are power off);
@@ -170,8 +178,9 @@ first.
   2. **Recovery,** the first recovery action: rudder full opposite, elevator −0.2 (forward of
      neutral), ailerons neutral, idle.
   3. **When the rotation stops:** rudder to neutral, then the pull-out.
-     - The rotation has stopped once the turn rate about the local vertical stays below 15°/s
-       for 1 s.
+     - The rotation has stopped at the first tick of a 1 s window in which the turn rate about
+       the local vertical stays below 15°/s (fix c). The rudder goes to neutral at the window's
+       end, when the stop is known.
      - The pull-out is e = clamp(e_trim + 0.1 (2.5 − n_z), −1, 1) until the flight path is level
        (γ ≥ 0), then the trim's command.
 
@@ -183,7 +192,16 @@ first.
   - (b) a wing drops: |φ − φ_c| above 15° with the warning on;
   - (c) the elevator at full aft for 3 s.
 
-  The break records which one it was.
+  The break records which one it was. (a) and (c) can't fire while the elevator is at or forward
+  of the trim's command (fix a).
+- **A second break,** after the first (fix a):
+  - (a) and (c) as above, so never while the recovery holds the elevator at or forward of the
+    trim's;
+  - (b) only once it has re-armed: the warning has gone off at least once since the first break.
+    So the bank a banked stall's break leaves behind, with φ_c gone to 0, can't fire it.
+  - In a stall's recovery the elevator is never aft of the trim's, so there a second break can
+    only be (b): the warning goes off, comes back on, and the bank is then more than 15° from
+    φ_c.
 - **V_stall:** the least EAS from the entry's start to the break, as Figure 5-3's speeds are a
   minimum.
 - **Recovered:** once all of these hold:
@@ -205,19 +223,28 @@ On the strips, P5 to P8 excepted:
    onset comes before it, at a higher EAS. The margin is recorded against the handbook's 5 to 10
    kt. That margin is slice 4's to check, not this gate's.
 3. **G3, every stall recovers.** S, B and W each reach "recovered" within 15 s of the break, with
-   no second break before it.
-4. **G4, the wing drops toward the skid.** In W1 and W2 (flaps 0), the break is (b), a wing drop,
-   on the rudder's side: right rudder, right wing down, and the mirror. In W3 and W4 (flaps 30),
-   the kind and the side are recorded.
+   no second break, as section 4 defines it, before it.
+4. **G4, the wing drops toward the skid** (fix b). In W1 and W2 (flaps 0), the bank's largest
+   departure from φ_c in the 2 s after the break is on the rudder's side, and at least 10°: right
+   rudder, right wing down, and the mirror.
+   - The bank hold fights the drop, so a nose drop (a) can fire a moment before the wing passes
+     15°. So G4 reads the side, not the break's kind.
+   - The kind is recorded.
+   - In W3 and W4 (flaps 30), the departure and its side are recorded, not gated.
 5. **G5, the one-turn spins spin.** P1 to P4:
    - each rotates in the rudder's direction;
    - each completes its turn within the 15 s;
    - the warning is on from 1 s after the pro-spin's start to its end, so the wing stays stalled.
      A spiral dive with the wing flying isn't a spin.
+   - The warning is one station, the left wing at 1.5 m (fix d). In a right spin that's the outer
+     wing. It stays as it is: the real airplane's vane is there too, and it's the stricter read for
+     right spins.
 6. **G6, the spins recover by the rule.** P1 to P4:
    - The rotation stops within one turn of the first recovery action. That's 14 CFR 23.221(a),
      in its 2016 text: "in not more than one additional turn after initiation of the first
      control action for recovery".
+   - The turns count from the first recovery action to the tick at which the rotation stopped:
+     the first tick of the 1 s window below 15°/s (fix c).
    - EAS stays below the trainer's never-exceed speed, `v_speeds.never_exceed` (83.85 m/s, 163
      kt), through the pull-out to level flight. That's the same rule's "applicable airspeed
      limit".
@@ -240,13 +267,17 @@ pull-out holds 2.5 g, and any overshoot is recorded.
   - height lost, the largest n_z and the largest EAS;
   - the time to recover;
   - for spins: the turns, the steady turn rate, α and the descent rate in the last turn, and the
-    turns to recover.
+    turns to recover;
+  - for spins, each wing's mean α over its strips in the last pro-spin turn: the plain mean of
+    the strips' α_e, from an evaluation at each recorded sample with its own scratch, so a G5
+    failure can be read (fix d). The legacy has no strips, so its column is empty.
 - **R3, the three-turn spins** (P5 to P8), the same records. 14 CFR 23.221(c)'s one and a half
   additional turns for the acrobatic category is a reference only.
 - **R4, the legacy's flights,** the same records. A legacy flight that fails is recorded with its
   error. (The legacy tumbles at idle with the aileron with the spin, legacy-tumble-divergence.md.
   These spins keep the aileron neutral.)
-- **R5, the histories** at 2 Hz, in the run file. That's about 6,500 lines for 54 flights.
+- **R5, the histories** at 2 Hz, in compact fixed-width lines, about 6,500 for 54 flights. They're
+  one file per flight group if a file would pass about 1 MB (answer 5).
 
 ## 7. The plausibility write-up
 
@@ -273,15 +304,21 @@ Antigravity reviews the write-up. The user flies the strips at step 7, through t
 
 ## 8. The order
 
-1. This plan, read by the lead.
-2. If the lead agrees (question 2), the pilot's shakedown on the legacy alone, its output
-   committed. The strips don't fly in it.
+1. This plan, read by the lead, with the answers below folded in.
+2. **The pilot's shakedown on the legacy alone,** its output committed. The strips don't fly in
+   it. Only section 4's named constants may move, each change recorded with its reason. If the
+   legacy can't spin with neutral ailerons, or tumbles, that's recorded and the spin script stays
+   as it is.
 3. **The gates as tests, with the pilot and the recorder,** in one commit before any strips
-   flight. Here the pilot is part of the gate, so there's no separate code commit.
+   flight. Here the pilot is part of the gate, so there's no separate code commit. Then a hold
+   until the lead has read it.
 4. **The one run:** gate 7 and R1 to R5, each output committed before it's read, then a full
    verify.
 5. **The as-run** with the plausibility write-up.
 6. Antigravity's review.
+
+If the handbook's Section 4 pages arrive before the run, they're quoted into this note in their
+own commit before it runs (answer 3).
 
 ## Questions for the lead
 
@@ -302,3 +339,37 @@ Antigravity reviews the write-up. The user flies the strips at step 7, through t
    with the histories in scratch? The write-up reads them, so I'd commit them.
 6. **The spins at both loadings,** as proposed? The handbook's spin conditions aren't in the
    repo, and the trainer can't reach a lighter mass than 1,013 kg.
+
+## Answers (15 December)
+
+The lead answered at 18:57 UTC.
+
+1. **The drag gap:** reported as R1 and put on slice 4's list, as proposed. There's no gated bound
+   on climb or top speed.
+2. **The pilot:** shaken down on the legacy alone first. Only section 4's named constants may
+   move: the gains, the ramp rate, the recovery elevator offsets, and the pull-out's gain and
+   target. The events, the thresholds and the gates may not. Each change is recorded with its
+   reason. If the legacy can't spin with neutral ailerons, or tumbles, that's recorded, and the
+   spin script isn't reshaped.
+3. **The handbook's Section 4:** not waited for. The lead will ask the user for it, as optional.
+   If pages arrive before the run, they're quoted into this note in their own commit before it
+   runs.
+4. **The thresholds:** kept as proposed (15 s, 15°, −2°/s, 15°/s, rudder 0.5), with the fixes
+   below.
+5. **The histories:** committed, in compact fixed-width lines, with one file per flight group if
+   a file would pass about 1 MB.
+6. **The spins at both loadings:** yes.
+
+The fixes, folded into sections 4 to 6:
+
+- **a. The second break** wasn't defined, and as written it would fail every banked stall: at a
+  45° break φ_c goes to 0 while φ is still near 45° with the warning on. Now (b) re-arms only once
+  the warning has gone off after the first break, and (a) and (c) can't fire while the elevator is
+  at or forward of the trim's (section 4, events).
+- **b. G4** reads the side, not the kind: the bank's largest departure from φ_c in the 2 s after
+  the break is on the rudder's side and at least 10°. The kind is recorded (section 5).
+- **c. G6's counting:** the rotation stops at the first tick of the 1 s window below 15°/s, and
+  the turns count from the first recovery action to that tick (sections 4 and 5).
+- **d. G5's warning** is one station, the left wing at 1.5 m, so in a right spin it's the outer
+  wing. It stays, and the gate says so. R2 adds each wing's mean α over its strips in the last
+  pro-spin turn (sections 5 and 6).
