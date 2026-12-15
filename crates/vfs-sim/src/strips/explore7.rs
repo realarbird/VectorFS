@@ -21,6 +21,9 @@
 //!   no force here depends on the attitude, with the propeller at its windmilling RPM and the
 //!   strips' downwash instant. It reports the rolling, pitching and yawing moments against p,
 //!   β and the rudder for both models, with the strips' split.
+//! - `explore_7c_the_fin_in_sideslip`, after (a) read: at W1's trim, the same sweeps, the
+//!   strips' fin alone. It reports its lift and drag in body axes, and its pitching moment split
+//!   into the x-forces' part, the z-forces' part and its sections' own moments.
 use vfs_core::geodesy::EARTH_RATE;
 use vfs_core::math::{DEG, add, cross, norm, qnormalize, rotate, sub, unrotate};
 use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, ForceResult, SimulationState};
@@ -315,6 +318,75 @@ fn explore_7b_the_roll_in_the_dive() {
     for rudder in [-1.0, 0.0] {
         for bdeg in [0.0, 6.0, 12.0, 18.36] {
             row("β", 0.0, bdeg, rudder, &mut sc);
+        }
+    }
+}
+
+#[test]
+#[ignore = "step 4b's exploration (c), not a gate: run once by hand, in release, its output committed before it's read"]
+fn explore_7c_the_fin_in_sideslip() {
+    let h = the_harness();
+    let env = env();
+    let spec = flights().into_iter().find(|s| s.id == "W1").expect("W1 is in the list");
+    let p = condition(spec.start_kt, spec.fuel, 0.0);
+    let mut sc = h.scratch();
+    let (flight, trim, _) =
+        trim_strips(&h, &env, &p, spec.flaps_deg / 30.0, &mut sc).expect("the strips trim");
+    let s0 = &flight.state;
+    let (alpha, _, tas) = air_of(s0);
+    println!(
+        "exploration (c), not a gate: W1's trim, β swept, the strips' fin: its force and pitching moment"
+    );
+    let f0 = evaluate_forces_without_airframe(s0, &trim, &env, &h.a).expect("evaluates");
+    let fin = &h.p.systems[FIN].strips;
+    for (i, strip) in [(0, &fin[0]), (fin.len() - 1, &fin[fin.len() - 1])] {
+        let r = sub(strip.reference, f0.cg);
+        println!(
+            "fin strip {i}: reference from the CG ({:+.3}, {:+.3}, {:+.3}) m, span axis ({:+.4}, {:+.4}, {:+.4})",
+            r[0], r[1], r[2], strip.span_axis[0], strip.span_axis[1], strip.span_axis[2]
+        );
+    }
+    println!(
+        "forces in N, body axes; C_m parts: from x-forces (r_z F_x), from z-forces (−r_x F_z), sections' own"
+    );
+    for rudder in [0.0, 0.5] {
+        println!();
+        println!("== rudder {rudder:+.1}, the trim's lagged downwash ==");
+        println!(
+            "     β  | lift x      y       z    | drag x      y       z    | fin C_m  = x-forces  z-forces  sections"
+        );
+        let c = Controls { rudder, ..trim };
+        let mut surf = s0.surfaces;
+        surf[2] = rudder * h.a.limits.rudder;
+        for b in [0.0, -2.5, -5.0, -7.5, -10.0, -12.5, -15.0] {
+            let s = SimulationState { surfaces: surf, ..with_air(s0, tas, alpha, b * DEG, [0.0; 3]) };
+            let read =
+                strips_read(&h, &env, &s, &c, Downwash::Lagged(&flight.memory), &mut sc).expect("evaluates");
+            let k = qs(&h.a, &read.f) * h.a.chord;
+            let (mut lift, mut drag, mut from_x, mut from_z, mut own) = ([0.0; 3], [0.0; 3], 0.0, 0.0, 0.0);
+            for (i, strip) in fin.iter().enumerate() {
+                let rec = &sc.work[FIN].records[i];
+                let r = sub(strip.reference, read.f.cg);
+                let force = add(rec.lift, rec.drag);
+                lift = add(lift, rec.lift);
+                drag = add(drag, rec.drag);
+                from_x += r[2] * force[0];
+                from_z -= r[0] * force[2];
+                own += rec.moment[1];
+            }
+            println!(
+                "{b:+6.1}  | {:+7.1} {:+7.1} {:+7.1} | {:+7.1} {:+7.1} {:+7.1} | {:+.5} = {:+.5}  {:+.5}  {:+.5}",
+                lift[0],
+                lift[1],
+                lift[2],
+                drag[0],
+                drag[1],
+                drag[2],
+                read.parts[FIN][1] / k,
+                from_x / k,
+                from_z / k,
+                own / k,
+            );
         }
     }
 }
