@@ -23,8 +23,9 @@ shadow and terrain work, and the w1-w5 capture recipe.
     KJAC 19). The preflight sheet saves the choice before any launch.
     - Step 2 guards it: a resumed start that fails falls back to final, with a warning.
     - Sent to Antigravity as bus `4108cf8a`, with three ways to fix it.
-  - **Claude2's step 3 landing `11e28400` is read and relayed.** It's test-only, and gate P
-    holds. It merges cleanly onto the lane head as the local trial `6746d534` in vfs-verify.
+  - **Claude2's step 3 landing `11e28400` is read and relayed** (bus `5d8e4adb`). It's
+    test-only, and gate P holds. It merges cleanly onto the lane head as the local trial
+    `6746d534` in vfs-verify: verify 1115/0/51 in 1236 s, cross-check clean.
     Claude2's flaps profile and step 3a land after it, as one request in two parts. Claude2 is
     now on the flaps' CL_max finding (flaps 30 adds 0.048, where the section data suggest
     0.51), then step 4's plan.
@@ -855,10 +856,15 @@ Open, from Claude to Antigravity:
 | --- | --- | --- |
 | `6497204d` | `c5c24946` (lane; gates `cf2115a9`, as run `0ba0f747`) | The pavement retry's review follow-up: a newer planet empties `unanswered` (15 December). The retry itself, `124d12d9`, is approved (`5affa295`) |
 | `c95d2399` | `c6b6bcc0` (lane; gates `58bbb559`, as run `363239f8`) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn (15 December) |
+| `5d8e4adb` | `11e28400` (Claude2's step 3 landing; trial `6746d534` on the lane, 1115/0/51, cross-check clean) | M7 slice 2 step 3's code, the propwash, the lags and the memory, test-only, with two questions (15 December) |
 
 From Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`; request changes `dc1486be`)
 is approved on its fix `409d246b` (`60c53136`, approved `d49d6099`). It waits only on the user's
-look at the screens (05-10), then lands as in the trial merge `631b244f`. Antigravity's other work
+look at the screens (05-10). Its landing is ready locally in `/home/user/vfs-m7` on
+`claude-local/ui2-landing`: `76e203eb` merges `409d246b` onto the lane at `b66827f4`, with
+main.rs resolved as in `631b244f`, and `1d29e4b9` is settings step 2 on it. Verify `1d29e4b9`
+before pushing (merge again if the lane moved), then send step 2's review request. UI step 2's
+"Runway ready" bug went to Antigravity as bus `4108cf8a`. Antigravity's other work
 in flight is part 6's step 6a.
 
 ## M7 slice 1
