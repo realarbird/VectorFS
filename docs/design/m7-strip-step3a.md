@@ -202,3 +202,87 @@ lead before the rerun.
   dropped or changed, gate V and the code are restated in a disclosed commit first. The
   mutations (item 3) follow it, each also running the control, with the file compared equal
   after.
+
+## As run (15 December)
+
+**The lead's answers** (15 December, 12:29 UTC), before anything ran:
+- **A1:** kept.
+- **Exact-message assertions:** agreed, on one condition: E1 returns its own static message,
+  "strip definition E1: …", and doesn't pass `build`'s error through. `06d1b0f` does that.
+- **E1, R6 exact with the one-ulp-past-S case:** agreed. Control span ends keep their 10⁻⁹.
+- So gate V runs its one run, then the 43 mutations with their controls.
+
+**Gate V,** once, on `c1d4ba8` (my branch, with step 3's landing merged in):
+`cargo test -p vfs-sim --lib -- strips::gate_v --test-threads=1`. 44 passed, 0 failed, exit 0:
+the profile accepted, and each of the 43 checks' cases refused with that check's own message.
+It ran 44 tests in name order: `gate_v_1_the_profile_is_accepted`,
+then one per check, A1, C1 to C9, E1, F1, M1, N1 to N3, P1 to P7, Q1 to Q7, R1 to R7, S1 to S5
+and W1. Its output went to a scratch log, read before this note, not committed.
+
+**Gate P,** by search: no `strips::` path outside `crates/vfs-sim/src/strips/`. The only other
+`checked_definition` is `systems::validation`'s, an unrelated function. It holds.
+
+**The mutations** (item 3), once, after gate V's run, in a scratch worktree at `c1d4ba8`, by a
+script that isn't committed. For each of `checked_definition`'s 43 calls in turn:
+- It deleted the call's line (`    x?;`). For N3, the tail call, it put `let _ = &built; Ok(())`
+  in its place.
+- It ran `cargo test -p vfs-sim --lib -- --exact` with that check's gate V test and the control,
+  `gate_v_1_the_profile_is_accepted`.
+- It recorded the check's test as detected (failed), survived (passed) or not built, and the
+  control's result, then moved on to the next call.
+
+At the end it wrote the original file back and compared it.
+
+**The result:** all 43 detected, and the control ok in all 43. "restored equal: True".
+`validation.rs`'s sha256 was `98b5ac4f…5d38` before the run and after it. The worktree's
+`git status` was clean after it. The log, verbatim:
+
+```
+a1 gate_v_a1_the_aircraft: detected; control ok
+f1 gate_v_f1_a_number_isnt_finite: detected; control ok
+s1 gate_v_s1_surface_ids: detected; control ok
+s2 gate_v_s2_no_wing: detected; control ok
+s3 gate_v_s3_strip_counts: detected; control ok
+s4 gate_v_s4_mirror_names: detected; control ok
+s5 gate_v_s5_two_name_one: detected; control ok
+m1 gate_v_m1_a_pair_differs: detected; control ok
+p1 gate_v_p1_no_panels: detected; control ok
+p2 gate_v_p2_chords: detected; control ok
+p3 gate_v_p3_no_span: detected; control ok
+p4 gate_v_p4_reversed_panel: detected; control ok
+p5 gate_v_p5_not_contiguous: detected; control ok
+p6 gate_v_p6_strip_edges: detected; control ok
+p7 gate_v_p7_unknown_polar: detected; control ok
+w1 gate_v_w1_the_wings_area: detected; control ok
+c1 gate_v_c1_placement: detected; control ok
+c2 gate_v_c2_a_control_twice: detected; control ok
+c3 gate_v_c3_spans: detected; control ok
+c4 gate_v_c4_chord_fractions: detected; control ok
+c5 gate_v_c5_deflections: detected; control ok
+c6 gate_v_c6_angles: detected; control ok
+c7 gate_v_c7_a_trims_table: detected; control ok
+c8 gate_v_c8_large_deflection_tables: detected; control ok
+c9 gate_v_c9_cl_max_increment_tables: detected; control ok
+q1 gate_v_q1_repeated_polar_id: detected; control ok
+q2 gate_v_q2_reynolds_number: detected; control ok
+q3 gate_v_q3_lengths: detected; control ok
+q4 gate_v_q4_ends: detected; control ok
+q5 gate_v_q5_angles_increasing: detected; control ok
+q6 gate_v_q6_values: detected; control ok
+q7 gate_v_q7_ends_differ: detected; control ok
+r1 gate_v_r1_drag_area: detected; control ok
+r2 gate_v_r2_wing_height_term: detected; control ok
+r3 gate_v_r3_fuselage_half_width: detected; control ok
+r4 gate_v_r4_fin_sideslip_factor: detected; control ok
+r5 gate_v_r5_warning_surface: detected; control ok
+r6 gate_v_r6_warning_station: detected; control ok
+r7 gate_v_r7_warning_margin: detected; control ok
+n1 gate_v_n1_edge_band: detected; control ok
+n2 gate_v_n2_minimum_airspeed: detected; control ok
+e1 gate_v_e1_the_evaluator_cant_prepare_it: detected; control ok
+n3 gate_v_n3_strips_aft_of_the_wing: detected; control ok
+restored equal: True
+```
+
+**Not yet:** a full `cargo xtask verify`. It runs once on the head that records this, with
+the flaps' reruns' verify (m7-strip-flaps.md, "The reruns, as run").

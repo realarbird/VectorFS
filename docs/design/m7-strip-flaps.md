@@ -364,3 +364,45 @@ It hasn't run.
 **The reruns' order,** each once, on this commit, each output committed before it's read, in
 `m7-strip-runs/` from 28: gate 4 (all of `strips::gate4::`, the pin among them), gate W item 1,
 F1 to F3, then the slice gates and gate E (B5's list, in release). Then a full verify.
+
+## The reruns, as run (15 December)
+
+Each ran once on `84f4a47`, each output committed in `746dc90` before any was read.
+
+| Run | What | Result |
+| --- | --- | --- |
+| 28 | gate 4, all 13 of `strips::gate4::`, the pin among them (debug) | 13 passed, 23 s |
+| 29 | gate W item 1 | passed: `0e62fcb6…` at thrust 0, the digest the profile commit restated, 1 s |
+| 30 | F1 to F3 (debug) | passed, 9 s |
+| 31 | slice gates 3 and 4, and gate E's four profile tests (B5's list, release) | 6 passed, 799 s |
+
+**F1 to F3's values,** under B at 16, 8 and 8:
+
+| | flaps 0 | flaps 10 | flaps 30 |
+| --- | --- | --- | --- |
+| CL_max | 1.588811 | 1.601140 | 1.637257 |
+| ΔCL at α 0 | | 0.180661 | 0.429085 |
+| the warning's 1 g speed, m/s | 29.135382 | | 28.657083 |
+
+- **F1** holds: CL_max rises by 0.012 at flaps 10 and by 0.048 at flaps 30. That is far less
+  than Report 661's section increments, 0.20 and 0.51 after the chord-fraction scaling. Why
+  isn't analyzed here. Reported only: section 4 sets no bound on the size.
+- **F2** holds: 28.66 m/s at flaps 30 against 29.14 at flaps 0, 0.48 m/s lower.
+- **F3** holds: 0 < 0.181 < 0.429.
+
+**What moved against the last run** (run 17, on option (d)'s tables), reported, not gated:
+- Gate E's flaps sign, B: ΔCZ −3.036 × 10⁻² (was −3.065 × 10⁻²). D at ω 0.2: −2.962 × 10⁻²
+  (was −2.984 × 10⁻²). Same sign as the legacy's −3.469 × 10⁻² in both.
+- Slice gate 3's residuals moved at rounding level in three of its six lines. Its cases include
+  flaps 0.5 of their range.
+  - B at 12, 6 and 6: CZ 4.44 × 10⁻¹⁶ (was 3.33 × 10⁻¹⁶), Cm 6.94 × 10⁻¹⁷ (was 1.94 × 10⁻¹⁶).
+  - D at 12, 6 and 6: CY 2.08 × 10⁻¹⁷ (was 3.42 × 10⁻¹⁷), Cl 4.81 × 10⁻¹⁷ (was 7.10 × 10⁻¹⁷).
+  - B at 16, 8 and 8: CY 1.39 × 10⁻¹⁷ (was 2.00 × 10⁻¹⁷).
+- Slice gate 4's lines are run 17's. Its cases include the α sweeps at flaps 10 and 30, which
+  passed. Its printed lines are only the counts and the past-stall worst cases, which are at
+  flaps 0.
+- Every other line of the two runs is the same, apart from the times. That was checked by a
+  line-by-line comparison of runs 17 and 31.
+
+**Next:** a full `cargo xtask verify` on the head, then the report to the lead. Once step 3
+has landed, the flaps profile and step 3a go to the lead as their own landing.
