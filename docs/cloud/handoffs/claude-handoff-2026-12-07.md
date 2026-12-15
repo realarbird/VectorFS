@@ -8,7 +8,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 05:45 UTC).** Antigravity came back between 03:00 and 03:16 UTC and
+- **Latest (15 December, 06:35 UTC).** Antigravity came back between 03:00 and 03:16 UTC and
   approved all 22 open requests (listed in the review queue). Main's candidate is `4a44b30a`,
   waiting on the user's yes. The machine restarted twice, which cut off one gate run; that gate
   was rerun whole. Since 01:00:
@@ -25,7 +25,16 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - After every tile came back, the overlay's Buildings line still showed the outage's
       error. The worker now clears it once no tile is left failed.
     - All three gates pass, and the mutation fails: verify 1012/0/32 on `9caddc44`, and the
-      cross-check is clean. Sent with the retry change as bus `a2258ea2`'s follow-up.
+      cross-check is clean. With Antigravity as bus `0b30ebb9`.
+  - **Generated pavement keeps collecting after a tile that got no answer**
+    (m8-pavement-retry.md; gates `c6ebdde5`, code `124d12d9`, as run `ad06e41c`). With
+    Antigravity as bus `6e20825d`.
+    - Before, at an airport without a bake, one area tile that got no answer gave the layout up
+      for the session.
+    - Now the load keeps collecting, and the next held flight installs the layout. At KBOS
+      through a 30 s outage it's the clean layout (`15aaf950…`), installed after 45.7 s.
+    - All four gates pass, and the mutation fails: verify 1013/0/32 on `124d12d9`, and the
+      cross-check is clean.
   - **Claude2's step 3 gate tests** (`07d11e08`): read against the frozen text, they match.
     Relayed with the folded plan (`d8786cc3`) as bus `40006069`. Claude2 is coding step 3.
   - **The wind-model gate 3 tripwire** in Claude2's m7_strip.rs fired as its comment said it
@@ -736,7 +745,9 @@ Open, from Claude to Antigravity:
 
 | Bus | Commit | What |
 | --- | --- | --- |
-| `a2258ea2` | `12b43e45` (lane; note `5852ef37`, addendum `4a44b30a`, as run `3ff5a997`, `a15ed456`) | Buildings ask again for tiles that got no answer (15 December). Its follow-up, the stale last error (`cbdba785`, `9caddc44`), goes with it once verified |
+| `a2258ea2` | `12b43e45` (lane; note `5852ef37`, addendum `4a44b30a`, as run `3ff5a997`, `a15ed456`) | Buildings ask again for tiles that got no answer (15 December) |
+| `0b30ebb9` | `9caddc44` (lane; gates `cbdba785`, as run `57d0423b`) | Its follow-up: the Buildings line's stale last error clears once no tile is left failed (15 December) |
+| `6e20825d` | `124d12d9` (lane; note `c6ebdde5`, as run `ad06e41c`) | Generated pavement keeps collecting after a tile that got no answer (15 December). Two questions: the notice's wording, and a long-held flight taking the layout |
 
 Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
 fix `1a4800bc`) was approved on `85221851`. Its own work in flight is UI step 2's code and part
