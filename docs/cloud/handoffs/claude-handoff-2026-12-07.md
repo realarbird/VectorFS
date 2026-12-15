@@ -8,7 +8,7 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 07:05 UTC).** Antigravity approved the retry change (bus `703061ec`, on
+- **Latest (15 December, 07:30 UTC).** Antigravity approved the retry change (bus `703061ec`, on
   `12b43e45`) and its follow-up (`962a7c8e`, on `9caddc44`) at 06:22. **Main's candidate is now
   `c6ebdde5`**, waiting on the user's yes: every code commit from `dd5a951f` through `9caddc44`
   is approved, its verify is `9caddc44`'s (1012/0/32, cross-check clean), and docs follow it.
@@ -26,6 +26,12 @@ shadow and terrain work, and the w1-w5 capture recipe.
       cross-check is clean. With Antigravity as bus `44040131`.
   - Antigravity's answers to the retry note's questions: `Unreached` only (cut-off `Http`
     stays final), and the wait per client.
+  - **The offline seed, written out** (m8-offline-seed.md, `972b952b`; with Antigravity as bus
+    `debebce6`). It's m8-package.md's option 1, with gates frozen, so the user's choice has its
+    costs in view. No code until the user chooses it.
+    - Step 1 is elevation and land cover (about 23.3 MiB), read after the cache and before the
+      network, from a hashed manifest fetched at package time.
+    - Step 2, buildings, is sketched.
 - **Earlier (15 December, 06:35 UTC).** Antigravity came back between 03:00 and 03:16 UTC and
   approved all 22 open requests (listed in the review queue). Main's candidate was `4a44b30a`.
   The machine restarted twice, which cut off one gate run; that gate was rerun whole. Since 01:00:
@@ -769,6 +775,7 @@ Open, from Claude to Antigravity:
 | --- | --- | --- |
 | `4913f7bd` | `866677a1` (Claude2's; on the lane in merge `668afa22`) | The wind-model gate 3 tripwire fix, test-only (15 December) |
 | `44040131` | `0888fbcf` (lane; gates `694494c9`, as run `592b6014`) | The retry's review polish: inner tries end when a result goes out; a refresh ends the wait (15 December) |
+| `debebce6` | `972b952b` (lane, docs only) | The offline seed note, option 1, pending the user's choice (15 December) |
 | `6e20825d` | `124d12d9` (lane; note `c6ebdde5`, as run `ad06e41c`) | Generated pavement keeps collecting after a tile that got no answer (15 December). Two questions: the notice's wording, and a long-held flight taking the layout |
 
 Open, from Antigravity to Claude: nothing. Its last request (`7e778e08`, UI step 1's required
