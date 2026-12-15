@@ -1,8 +1,9 @@
 # Generated pavement: a tile that got no answer doesn't give up the layout
 
-**Status: gates frozen before code (15 December). A change to vfs-app's pavement load
-(`pavement.rs`) and the `--generated-pavement` capture's wait. It follows m8-vector-retry.md,
-"Not in this change". For Antigravity's review.**
+**Status: gates frozen before code (15 December, `c6ebdde5`), the code (`124d12d9`), and all
+four gates passed (15 December, "As run"). A change to vfs-app's pavement load (`pavement.rs`) and
+the `--generated-pavement` capture's wait. It follows m8-vector-retry.md, "Not in this change".
+For Antigravity's review.**
 
 ## The problem
 
@@ -85,3 +86,59 @@ starts runway-only with a notice.
 2. **A flight held at the airport for a long time** (the hangar, the pause menu before a start)
    would take the layout as soon as the tiles come, because installing happens whenever a flight
    is held before its start. That's today's rule for `Late`, unchanged.
+
+## As run (15 December)
+
+The code is `124d12d9`: `unanswered` on the load, `Missing::Unanswered`, `settled()` and the new
+`waiting()`, and the capture's wait on `waiting()`. The before build is `9caddc44` (the lane
+before it), the after build `124d12d9`, both release.
+
+**Gate 1** (`cargo test -p vfs-app --bin vectorfs pavement::`): 6 passed, 0 failed.
+- (a) to (c) are the new test `a_tile_that_got_no_answer_doesnt_give_up_the_layout`.
+- (d) is gate 6's two existing tests,
+  `gate_6_a_missing_or_undecodable_tile_leaves_the_runways_alone_with_the_notice` and
+  `gate_6_a_layout_made_during_a_flight_waits_for_the_next`, unchanged and passing.
+- Clippy `-p vfs-app --all-targets -D warnings` and fmt are clean.
+
+**Mutation,** run once and reverted (the source compared byte for byte with a copy): with
+`Unreached` giving up as before, gate 1(a) fails at its first check, `wanted()` empty against the
+whole area.
+
+**Gates 2 and 3** ran in one script, in this order, on one vector cache and one storage root:
+the warm-up, gate 3's before and after, then gate 2's before and after. Each gate 2 run cleared
+the vector cache and ran through m8-vector-retry.md's relay, refusing every connection for its
+first 30 s. Terrain was warm throughout.
+- **The views.** The capture at KBOS refuses to run without a `--view`, which the frozen text
+  doesn't name. The first launch stopped there, before any capture. Two views were chosen then,
+  before any run had produced an image:
+  - `apron:42.3620,-71.0150,315,60,-25`;
+  - `field:42.3656,-71.0096,0,400,-45`.
+- Each run was `--capture-airport <dir> --airport KBOS --generated-pavement painted` with those
+  two views.
+
+| Run | Exit, time | Layout | Installed | Shots |
+|---|---|---|---|---|
+| Warm-up (after) | 0, 122 s | `15aaf950…` | after 13.5 s | `57e5633f a8a31ca8 99207543 9039ae09` |
+| Gate 3, before | 0, 102 s | `15aaf950…` | after 0.2 s | the same four |
+| Gate 3, after | 0, 101 s | `15aaf950…` | after 0.2 s | the same four |
+| Gate 2, before | 1, 15 s | none | no | none |
+| Gate 2, after | 0, 152 s | `15aaf950…` | after 45.7 s | the same four |
+
+The layout is `15aaf9509b6700c8fa7e03b70afd4ca2c2e090c4612bc892692e341a2ea2d1fc`: 156 features,
+2,067 vertices, from 25 tiles.
+- **Gate 3 passes.** Before and after give the same layout, and byte-identical shots.
+- **Gate 2 passes.**
+  - **Before:** the first refused tile (14/4958/6057) gave the layout up. The run failed with
+    "Taxiways and aprons aren't loaded here: off the runways the ground is grass. One of their
+    tiles couldn't be fetched."
+  - **After:** each of the 25 area tiles logged one warning, "… asked for again", and none more.
+    The layout was made at 06:08:38, 46 s after launch, and installed. Its hash is the clean
+    runs'. Its shots are the clean runs' too, which the gate didn't ask for.
+  - The buildings' status line logged "missing: buildings, 90 tiles" and then "back: buildings",
+    as in m8-vector-retry.md's gate 3.
+
+**Gate 4 passes.** The verify on `124d12d9` exited 0 in 735 s: 1013 passed, 0 failed, 32 ignored.
+That's one test more than `9caddc44`'s 1012, the new one. `scripts/cloud/cross-check.sh` is
+clean on Windows and macOS.
+
+All four gates pass, and the mutation fails.

@@ -137,6 +137,7 @@ rules, the worker's retries within a try, the terrain streams, and every image.
 
 - **The pavement load** (m8-pavement.md) still gives up when a tile it needs fails. Asked for
   again, that tile can come back for the buildings, but the pavement stays as it settled.
+  (Since taken up for a tile that got no answer: m8-pavement-retry.md.)
 - **Other failures stay final**, as today: a response cut off after its first byte, a refused
   budget, a bad tile.
 - **Ledgers already spent** (m8-region-budget.md): unchanged.
