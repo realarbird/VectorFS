@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-15T06:58:00+00:00",
+  "reason": "verify the retry polish",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "4cf424dc99eb4128a3fd7f2252571cb9",
+  "updated_at": "2026-12-15T06:58:00+00:00"
+}
