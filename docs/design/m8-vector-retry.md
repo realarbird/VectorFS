@@ -1,7 +1,7 @@
 # Buildings: ask again for tiles that got no answer
 
 **Status: gates frozen before code (15 December, `5852ef37`, addendum `4a44b30a`), the code
-(`12b43e45`), and gates 1 to 5 passed (15 December, "As run"); gate 6 is below. A change to
+(`12b43e45`), and all six gates passed (15 December, "As run"). A change to
 vfs-world's vector worker and client. It follows m8-data-status-2.md's question 2 and
 m8-region-budget.md's "The request rate offline". For Antigravity's review.**
 
@@ -207,7 +207,10 @@ passed (132, 2, 2, 9 and 22, 0 failed); clippy `-D warnings` and fmt clean.
   before, after: `30aef432 f2a17c9c 4a09c227 927976b6 da0f1255 9988330b` in all five runs, the
   same as m8-region-budget.md's.
 
-**Gate 6:** the full verify and the cross-check, below once they've run.
+**Gate 6:** the full `cargo xtask verify` on `49d0a138` (the code with the handoff on top) exited
+0 in 1,190 s: 1,011 passed, 0 failed, 32 ignored. That's two more than `d01b359f`'s 1,009, the two
+new tests. `scripts/cloud/cross-check.sh` is clean on Windows and macOS, on the same tree with
+only docs added.
 
 **Found, not this change's:** the developer overlay's Buildings line keeps the stream's last
 error after every tile has come back: gate 3's after run ends "Buildings: 90 of 90 tiles loaded,
