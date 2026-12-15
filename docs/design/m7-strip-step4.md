@@ -237,15 +237,15 @@ ground effect acts.
      there aren't checked to the bit: the test has no independent sum of the gear's force.
    - **The stall** is 0.
    - **What this leaves to the review:** that `None` skips exactly the three blocks and
-     nothing else. The diff is three conditionals in `forces`.
+     nothing else. They're contiguous in `forces`, so the diff is one conditional around them.
 2. **One step.** From the strips' trimmed flight at 90 kt, flaps 0, and from a disturbed one
    (q 0.2 rad/s, β 5°, aileron 0.3):
    - the tick's state equals the test's own RK4, its four stages built by `derivatives_from`
      with the harness's force at the memory m₀ of the step's start, to the bit;
    - the tick's memory equals `advance(m₀, targets(accepted state), 1/120)`, to the bit.
 3. **The stages read m₀.** Over the same step, the memory each stage's evaluation uses equals
-   m₀ to the bit. It's captured by a test hook that records `Downwash::Lagged`'s values per
-   stage.
+   m₀ to the bit. It's captured by a test hook that records, after each stage, the values the
+   evaluator itself records as used (its scratch's `tail_used` and `fin_used`).
 4. **Nothing is committed but an accepted step's update.**
    - Faults are injected by a test hook at each of stage 1 to 4, and at the targets.
    - Each returns an error, and the caller's flight is unchanged to the bit.

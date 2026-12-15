@@ -36,6 +36,8 @@ mod gate4;
 #[cfg(test)]
 mod gate5;
 #[cfg(test)]
+mod gate6;
+#[cfg(test)]
 mod gate_b;
 #[cfg(test)]
 mod gate_d2;
@@ -43,6 +45,8 @@ mod gate_d2;
 mod gate_e;
 #[cfg(test)]
 mod gate_e_profile;
+#[cfg(test)]
+mod gate_h;
 #[cfg(test)]
 mod gate_v;
 #[cfg(test)]
