@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-15T15:38:20+00:00",
+  "reason": "verify step 3's landing on the lane (trial 6746d534)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "7e55389781b14811b7735d731279c0ee",
+  "updated_at": "2026-12-15T14:08:20+00:00"
+}
