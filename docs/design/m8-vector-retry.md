@@ -137,6 +137,7 @@ rules, the worker's retries within a try, the terrain streams, and every image.
 
 - **The pavement load** (m8-pavement.md) still gives up when a tile it needs fails. Asked for
   again, that tile can come back for the buildings, but the pavement stays as it settled.
+  (Since taken up for a tile that got no answer: m8-pavement-retry.md.)
 - **Other failures stay final**, as today: a response cut off after its first byte, a refused
   budget, a bad tile.
 - **Ledgers already spent** (m8-region-budget.md): unchanged.
@@ -242,3 +243,90 @@ was always current; now it can be stale. A follow-up: show it only while a tile 
 3. **The full `cargo xtask verify`** and the cross-check.
 
 **Mutation:** no clearing, which fails gate 1(a).
+
+### The follow-up as run (15 December)
+
+The code is `9caddc44`.
+- **Gate 1** passes: `the_last_error_clears_when_no_tile_is_left_failed`, (a) and (b). There are
+  48 vector tests, all passing. fmt and clippy `-D warnings` are clean on vfs-world.
+  - The test's first run failed on an extra check at the end of (b), not on a gate assertion.
+    It read `failing` before a `want`, but the stream counts `failing` only in `want`, so it read
+    2. The check now runs after a `want` and reads 1. Gate 1's assertions on `last_error` passed
+    in that first run.
+- **The mutation** (no clearing) fails gate 1(a): "cleared once no tile is failed". The source
+  was restored and compared byte for byte.
+- **Gate 2**, the outage run with this build:
+  - exit 0 in 324 s, and 3,725 ticks replayed bit for bit;
+  - "Buildings: 90 of 90 tiles loaded, 67 drawn (57 far off) in 9.4 MiB, 291 streetlamps, 205653
+    trees.", with no error text after the counts (the change's own run ended "… vector HTTP:
+    io: Connection refused (os error 111)");
+  - "streamed data back: buildings" logged, and the ledger charged 627,754 with nothing
+    unsettled.
+- **Gate 3:** the full `cargo xtask verify` on `9caddc44` exited 0 in 759 s: 1,012 passed, 0
+  failed, 32 ignored, one more than `49d0a138`'s 1,011, the new test. The cross-check is clean on
+  Windows and macOS, rechecking vfs-world and every crate that depends on it.
+
+So the follow-up's three gates pass, and its mutation fails.
+
+## Review polish: Antigravity's two findings (gates frozen before code, 15 December)
+
+Antigravity approved the change (bus `703061ec`) with two non-blocking findings, both read
+against the code and both real.
+
+1. **The worker's inner retry count outlives the tile's delivery.** `run()` keeps
+   `retries[(epoch, key)] = (attempt, until)` for the inner tries (2, 4 and 8 s, then the
+   failure is delivered). Only the loop's `retain` drops an entry, when its tile is no longer
+   wanted, and it runs only while the worker waits for work.
+   - A delivered failure leaves `wanted` at the next `want_at` until it's due again (4 s at
+     least). Normally the worker's wait sees it gone and drops the entry.
+   - If the worker is in one slow load of another tile through that whole window (a connect
+     timeout, a big tile), it never sees the tile gone. The tile is back in `wanted` when it
+     looks, so the entry survives with `attempt` 4.
+   - That tile's next try then gets one inner attempt instead of four. `attempt` is a `u8`
+     added to without a check, so every such try adds one, and a debug build would panic
+     after about 250.
+2. **`Client::refresh_source` leaves the wait in place.** An explicit refresh (a newer planet
+   accepted) clears the generation and its checks but not `unanswered`. So during a wait of up
+   to 30 s the refresh's first request fails at once, as the last one did, with no request made.
+
+**The change:**
+1. **The worker.** The decision after a load moves out of `run()` into a function of the
+   retries map, the load's result and the time, with no other change to the schedule.
+   - It returns when to try again, or that the result goes out.
+   - When the result goes out, success or a final failure, the tile's entry is removed.
+   - `attempt` is added to with `saturating_add`.
+   - `run()` calls it where the code is today. `retain` stays as it is, for tiles no longer
+     wanted.
+2. **The client.** `refresh_source` also clears `unanswered`. The refresh's requests go out at
+   once. If they get no answer, the wait starts again from 2 s. A refresh is rare: once per
+   newer planet, which a response must have reported.
+
+**What doesn't change:**
+- a tile's inner schedule from its first failure: 2, 4 and 8 s, then delivered;
+- `Deferred` (the rate gate) and `RetryAfter`, as today;
+- the outer schedule (`stream::retry_wait`), the client's wait outside a refresh, and every
+  ledger record.
+
+**Gates:**
+1. **The worker's decision** (vfs-world's worker tests, called directly):
+   - (a) A tile that gets no answer four times in a row is held 2, 4 and 8 s from each failure,
+     then goes out.
+   - (b) After it went out, its next failure is held 2 s again, not sent out. No `retain` runs
+     between the two.
+   - (c) `Deferred(until)` holds until `until` and keeps the count. `RetryAfter(until)` holds
+     until the later of the backoff and `until`.
+   - (d) 300 failures in a row, with nothing else between them, don't panic in the test build,
+     and every fourth goes out.
+   - (e) A success after two failures goes out and removes the entry.
+2. **The client** (vfs-world's client tests):
+   - After a request that got no answer, `refresh_source()` lets the next load's request reach
+     the transport at once.
+   - Without the refresh, a load in the wait still fails with no request (gate 2(a), unchanged).
+3. **The full `cargo xtask verify`** and the cross-check.
+
+No app run: a run with no slow load during a failed tile's wait, and no refresh, makes the same
+requests as before. Gate 3's run can't make that window happen on cue.
+
+**Mutations:**
+- M1, the entry not removed when the result goes out: fails gate 1(b).
+- M2, `refresh_source` not clearing the wait: fails gate 2.

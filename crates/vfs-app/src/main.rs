@@ -1265,7 +1265,8 @@ fn capture_airport(
         let at =
             vfs_core::geodesy::Geodetic { lat: airport.lat, lon: airport.lon, altitude: airport.elevation };
         let started = Instant::now();
-        while !load.settled() && started.elapsed() < SETTLE_LIMIT {
+        // While the tiles are collected, through any that got no answer (m8-pavement-retry.md).
+        while load.waiting() && started.elapsed() < SETTLE_LIMIT {
             world.update(Some([airport.lat, airport.lon, 0.0, 0.0]), scenery.ground());
             scenery.update(at, !world.settled(), Some(&mut load), &mut world.data);
             std::thread::sleep(Duration::from_millis(30));
