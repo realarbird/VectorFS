@@ -323,8 +323,11 @@ the log. A flag's start is never changed. The bug itself is UI step 2's, sent to
     screen is in flight, the graphics are Performance's, the mute holds, and the start is KBOS
     22R runway-ready. Each flag keeps today's start; an unknown airport gives KJAC's default
     start, and a runway the airport doesn't have its default runway.
-- **The fallback to final** has no unit test: it's in the window's startup, which needs a GPU.
-  Windowed runs a and d below show it.
+- **The fallback to final:** windowed runs a and d below show it. A follow-up commit,
+  `95129bc7`, makes its condition `Start::falls_back_to_final` and tests it in gate 10's
+  relaunch test. A resumed runway-ready or cold-and-dark start falls back. A resumed final, a
+  flag's start and an unknown airport's default start don't. Two mutations, each dropping one
+  half of the condition, each fail the test.
 - **Mutations,** each caught (one of the four tests fails), and each file restored byte for byte:
   - `keeps_settings` without its headless check;
   - `resume` ignoring the flags;

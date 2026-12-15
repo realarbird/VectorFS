@@ -22,9 +22,9 @@ const WHOLE: [&str; 3] = [stream::TERRARIUM_DIR, landcover::CACHE_DIR, snow::CAC
 
 /// Removes the scenery caches' own files under `root` and leaves everything else.
 ///
-/// Call it before any stream opens the caches. The Terrarium budget and the vector cache's region
-/// ledgers count bytes in the process, so a clear beside a live stream leaves them counting files
-/// that are gone.
+/// Call it before any stream opens the caches. The Terrarium, land cover and snow map budgets and
+/// the vector cache's region ledgers count bytes in the process, so a clear beside a live stream
+/// leaves them counting files that are gone.
 ///
 /// - It refuses a filesystem root and the user's home.
 /// - A root that doesn't exist has nothing to clear.

@@ -298,3 +298,44 @@ fn the_open_sea_has_no_map() {
     assert!(cache.join("worldcover/v200/N39W060/absent").exists());
     std::fs::remove_dir_all(cache).unwrap();
 }
+
+/// Sets a cached file's modified time to `seconds` after the epoch, so the oldest is known.
+fn written_at(path: &std::path::Path, seconds: u64) {
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_times(
+            std::fs::FileTimes::new()
+                .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds)),
+        )
+        .unwrap();
+}
+
+/// m8-cache-bounds.md gate 1: each block kept counts against the cache's budget, and the sweep
+/// holds the folder to it, the oldest written first and a partial file never.
+#[test]
+fn the_cache_is_held_to_its_budget() {
+    let root = std::env::temp_dir().join(format!("vfs-landcover-budget-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let source = WorldCover::with_limit(Some(root.clone()), 100);
+    let square = Square { south: 42, west: -111 };
+    let folder = root.join(CACHE_DIR).join(square.name());
+    source.keep(square, "blocks/1", &[1; 40]);
+    source.keep(square, "blocks/2", &[2; 40]);
+    written_at(&folder.join("blocks/1"), 1);
+    written_at(&folder.join("blocks/2"), 2);
+    // A write in flight: counted, never removed.
+    std::fs::write(folder.join("blocks/3.partial"), [3; 10]).unwrap();
+    // 130 bytes, over the 100.
+    source.keep(square, "blocks/4", &[4; 40]);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while folder.join("blocks/1").exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(!folder.join("blocks/1").exists(), "the oldest block is removed");
+    for kept in ["blocks/2", "blocks/3.partial", "blocks/4"] {
+        assert!(folder.join(kept).exists(), "{kept} is kept");
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}

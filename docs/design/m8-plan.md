@@ -26,6 +26,9 @@ no Terminal, no environment variables and no checkout of the repository:
      options are in m8-package.md, "The offline first run, measured".
 3. **Online.** Imagery, elevation, buildings, snow maps and METAR stream into a per-user cache
    with a size bound. Nothing is written inside the app bundle.
+   - *15 December, surveyed:* land cover and the snow maps had no bound. They now have
+     Terrarium's (512 and 64 MiB, `ec473801`, m8-cache-bounds.md). Imagery stays in memory only,
+     since its terms for storing are unconfirmed. METAR is one small file a station.
 4. **Settings persist.** The UI's settings, controls calibration and last flight survive a
    quit and relaunch.
 5. **Logs.** A crash leaves its log where `crash.rs` puts it today, `~/Library/Logs/VectorFS`.
