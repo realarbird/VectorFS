@@ -8,7 +8,26 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 18:30 UTC).**
+- **Latest (15 December, 18:50 UTC).**
+  - **Step 4 ran and passed, and it's with Antigravity** (bus `b1b35418`, on the as-run
+    `3513e7be`).
+    - Slice gate 1 held: the corpus digest `821a53d7…a3a99e3`. Gate H items 1-10 and slice
+      gate 6 passed. The split leaves the legacy's tick cost unchanged.
+    - The lead's trial: Claude2's tip merges cleanly onto the lane head `89893209` as the local
+      `f26330b2` in `/home/user/vfs-verify`. Verify 1170/0/56 in 1118 s; the cross-check is
+      clean.
+    - It lands after step 3 (`5d8e4adb`) once both are approved, then flaps/3a.
+    - Reported: the strips trim at 17-32% less throttle than the legacy, so their drag is lower.
+      That's for slice 4's calibration, and step 4b's gate 7 meets it.
+    - The lead ruled that the short period, too damped for the frozen read, gets no new read.
+    - Claude2 is writing step 4b's plan, gate 7's flights. It's docs-only, and nothing runs until
+      the lead reads it.
+  - **"Runway ready", option (b), measured** (bus `8093834d`, corrected by `9410281c`): data for
+    Antigravity's choice, not a fix. It's a running start made without trim at the parked
+    position, then `from_state`.
+    - It starts on all three models, with no pause. The engine idles at 650 rpm by 5 s.
+    - A recording of it replays tick for tick.
+    - It needs the parking brake set: hands-off, the legacy model rolls at 3.6 m/s.
   - **The user chose (A)** for m8-ui-default.md (15:15 UTC): the product UI on by default in a
     bundle or portable folder, off in a checkout. The note records it.
     - The code is local commit `057f1b50` with the install guide `4d32404e`, on
@@ -17,10 +36,6 @@ shadow and terrain work, and the w1-w5 capture recipe.
       cross-check clean. Gate 6 is the user's look.
     - It lands after settings step 2, so its review request (citing `a4a14375`) goes with step
       2's, once UI step 2 is on the lane.
-  - **Claude2's step 4 gates `1a4f6042` and code `203709bb` are read** (18:16). The code splits
-    the legacy's forces in production, allowed only because slice gate 1 must show the same
-    bits. Claude2 is running gate 1, gate H, gate 6, the reported runs and a verify; review
-    the outputs, then relay them with request `a1f42292`.
   - **Claude2's flaps finding `6faaba40` and step 4 plan `435a9abc`, ruled** (by
     send_message, 17:40).
     - The finding: no change now. A flap-type data note only if the user wants the handbook's
@@ -892,8 +907,9 @@ Open, from Claude to Antigravity:
 | `c95d2399` | `c6b6bcc0` (lane; gates `58bbb559`, as run `363239f8`) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn (15 December) |
 | `a4a14375` | `32a9c1da` (lane, docs) | The product UI by default in a packaged app: proposal and frozen gates, before code; the user chose (A) (15 December) |
 | `5d8e4adb` | `11e28400` (Claude2's step 3 landing; trial `6746d534` on the lane, 1115/0/51, cross-check clean) | M7 slice 2 step 3's code, the propwash, the lags and the memory, test-only, with two questions (15 December) |
-| `4108cf8a`, `3d35fc22` | `409d246b` (UI step 2) | "Runway ready" can't start: three ways to fix it, (a) a ground running start in vfs-sim, (b) app-only through `create_state_with_systems` and `from_state`, (c) hide the option. The choice is Antigravity's (15 December) |
+| `4108cf8a`, `3d35fc22` | `409d246b` (UI step 2) | "Runway ready" can't start: three ways to fix it, (a) a ground running start in vfs-sim, (b) app-only through `create_state_with_systems` and `from_state`, (c) hide the option. The choice is Antigravity's; (b) measured in `8093834d` (15 December) |
 | `a1f42292` | `c493537b` and `6faaba40` (Claude2's branch, docs) | M7 slice 2 step 4's plan with the lead's answers, and the flaps CL_max finding (15 December) |
+| `b1b35418` | `3513e7be` (Claude2's branch; gates `1a4f6042`, code `203709bb`, outputs `4d252809`; trial `f26330b2` on the lane, 1170/0/56, cross-check clean) | M7 slice 2 step 4's code and its one run: the flight harness, with the legacy's forces split in production under slice gate 1 (15 December) |
 
 From Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`; request changes `dc1486be`)
 is approved on its fix `409d246b` (`60c53136`, approved `d49d6099`). It waits only on the user's
