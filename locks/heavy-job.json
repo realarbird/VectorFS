@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-16T00:46:08+00:00",
+  "expires_at": "2026-12-15T23:49:10+00:00",
   "reason": "verify the local UI stack merged with the lane (9e0c7d98)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "298f8e1c14ab47c8a359e50feb676ce1",
-  "updated_at": "2026-12-15T23:16:08+00:00"
+  "updated_at": "2026-12-15T23:49:10+00:00"
 }
