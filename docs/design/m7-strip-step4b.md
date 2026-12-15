@@ -435,3 +435,269 @@ shakedown's test at `ab23b7a` and compares its output with run 39's inside the r
 the constants line and all 3,457 lines from "signs:" to the last history line are identical
 (the lead's note, 22:56 UTC). Run 40 is the same test at the same commit as R4, so it stands as
 R4's output, and the one run is gate 7 and R1.
+
+## As run (15 December)
+
+**Gate 7 failed.** It ran once, in release, at `cc5c953` (run 41,
+`m7-strip-runs/41-step4b-gate-7-strips-release.txt`). R1 ran after it (run 42,
+`42-step4b-r1-drag-gap-release.txt`). Both outputs were committed in `f99d014` before they were
+read. Run 40 stands as R4 (above). R2, R3 and R5 are run 41's summaries and histories.
+
+- The crates at `cc5c953` and `f99d014` are byte-identical to `ab23b7a`'s, whose full verify
+  passed (80 test binaries, 1,169 passed, 0 failed, 59 ignored). The full verify on `f99d014`
+  passed the same way, at 23:26 UTC.
+- No gate, pilot constant or input has changed since the result.
+
+| item | passes | fails |
+| --- | --- | --- |
+| G1, every flight flies | all 23 gated flights | none |
+| G2, every stall breaks after its warning | S1–S3, B1–B12 | W1–W4 |
+| G3, every stall recovers | S1–S3, B1–B12, W4 | W1–W3 |
+| G4, the wing drops toward the skid | none | W1, W2 |
+| G5, the one-turn spins spin | P2, P3 | P1, P4 |
+| G6, the spins recover by the rule | none | P1–P4 |
+
+That's 15 failing items. Each has one of three readings below. None is a solver failure: every
+flight flew its script to the end.
+
+### The skids (W1 to W4) never reach a stall
+
+The nose-drop break (a) fires on the skid's own pitch, 1.3 to 1.5 s into the entry:
+- The half rudder skids the strips to |β| 9° to 13° and yaws them at 12 to 13°/s. In the same
+  second the nose pitches down with the elevator just aft of the trim's (W3: −0.144 against
+  −0.167). The per-tick check saw q below −2°/s for 0.25 s; the 2 Hz record shows −1.5 to
+  −2.4°/s. That's (a)'s condition.
+- It fires at 3.32 to 3.52 s, at 63.5 to 69.0 kt EAS, with α 2.6° to 6.6° and the warning off. So
+  V_stall is the break's own speed: 14.8 to 14.9 kt above S1's (W1, W2) and 11.6 to 11.7 kt above
+  S3's (W3, W4).
+- **G2** fails because no warning came before the break. W1, W3 and W4 have no onset at all.
+  W2's comes 14.5 s after the break, at 48.3 kt, in the recovery's zoom.
+- **G3** fails in W1 to W3 because "recovered" needs EAS above 1.2 × V_stall, and V_stall is that
+  high break speed. W1 and W2 need 82.8 and 82.6 kt and peak at 81.0 and 81.2. W3 needs 76.31
+  and peaks at 76.30. W4 needs 76.24, reaches 76.46, and recovers 4.64 s after the break.
+- **G4** fails in W1 and W2. The bank departs +5.0° and −5.8°, on the rudder's side but under
+  10°. W3 and W4 depart +5.3° and −6.2° (recorded, not gated). These departures follow a false
+  break, so they say nothing about a stalled wing.
+- **The legacy** (run 40) skids to |β| 13° too, but its nose doesn't drop: q stays at −1.2°/s or
+  above in the entry's first 2 s. So it reaches a real stall: (a) at 48 to 54 kt, the warning on
+  7.4 to 10.4 kt before, and the wing drops 22° to 36° toward the rudder.
+- **What's left open:** whether the strips drop the wing toward the skid at a skidded stall. No W
+  flight got there. The record shows the strips' nose-down pitch in the skid, but not its cause.
+
+### The spins with the break's wing (P2, P3) stop, but the stop isn't read
+
+- **G5 passes.** One turn takes 4.59 s (P2) and 4.72 s (P3), with the warning held. The inner
+  wing is stalled more deeply: in the last turn P2's right wing averages α 32.9° and its left
+  14.7°; P3's left 29.2° and its right 13.2°. The last turn runs at +81.0 and −76.7°/s, α 25.0°
+  and 22.4°, descending at 21.5 and 22.1 m/s.
+- **The spin stops within about a second of the recovery action.**
+  - P2: the turn rate falls from +133°/s 0.46 s after the action to +12°/s 0.96 s after it. α
+    goes from 26° to −3.7°, and the warning goes off.
+  - P3: −158°/s to −26°/s at 0.76 s, then −4°/s. α goes to −2.2°.
+  - Integrated from the 2 Hz record, that's about 0.25 to 0.3 turns. That's an estimate, not the
+    gate's count.
+- **Then the held anti-spin rudder rolls the airplane the other way** in the near-vertical dive:
+  - β settles at ±18.4°, θ at −80° to −89°, and p at 20 to 45°/s against the spin's direction.
+  - Read about the vertical, as frozen, that roll is a rotation above 15°/s. So the 1 s window
+    never completes, the rudder is never neutralized, and the elevator stays at −0.2.
+  - The 20 s cap ends the dive at 278.3 and 265.1 kt EAS, past the 163 kt never-exceed speed.
+    **G6** fails on both.
+- **The legacy's P2 and P4** stop 0.19 and 0.39 turns after the action and pull out. Its rudder,
+  held in the dive, doesn't roll it past 15°/s.
+
+### The spins against the break's wing (P1, P4) roll the other way
+
+- **The wing drop.** The wings-level break (b) drops the right wing at full fuel and the left at
+  light fuel. The pro-spin's rudder goes in at the break, as frozen: P1's left rudder against a
+  right wing, and P4's right rudder against a left wing.
+- **The drop wins.** With full aft elevator and neutral ailerons, the result is a rolling spiral
+  dive, as in the legacy's P1 and P3:
+  - P1 makes −4.689 turns in the 15 s cap, at +112.6°/s in the last turn. P4 makes −4.255, at
+    −102.2°/s.
+  - α holds 18° to 20°, with the inner wing deeper (P1: right 23.5°, left 12.5°).
+  - The descent reaches 47 m/s and EAS 138 to 141 kt.
+- **G5** fails on direction. The warning is held throughout.
+- **G6** fails the same way as in P2 and P3:
+  - Within about half a second of the recovery action, α falls from 19.6° to −1.2° (P1) and
+    from 18.6° to 0.1° (P4), and the warning goes off.
+  - The recovery's rudder is the pro-spin rudder reversed, which here is with the rotation. Held
+    in the dive, it keeps a roll of mostly 20 to 45°/s the same way.
+  - The dive runs on to the 20 s cap at 288.5 and 274.8 kt. (The legacy's P1 and P3, with the
+    same rudder, stop.)
+- **The legacy** drops the right wing at both loadings. So its P1 and P3 fail G5 the same way,
+  and its P2 and P4 pass. In both models, a spin the script commands against the break's wing
+  drop is lost to the drop. The strips differ only in which wing drops at light fuel.
+
+### The three-turn spins (R3)
+
+- **P6 and P7** (with the break's wing) make three turns in 8.66 and 8.76 s. The spin quickens:
+  the first turn takes about 4.6 s, the next two about 4.1 s.
+  - Last turn: +192.0 and −186.8°/s, α 28.3° and 28.9°, descending at 44.7 and 42.2 m/s.
+  - Inner wings 37.9° and 38.9°, outer wings 15.7° and 16.0°.
+  - They stop and then roll on the held rudder, the same way as P2 and P3, to 279.3 and 265.1 kt.
+- **P5 and P8** run to the cap as P1 and P4 do, with the same records.
+- 14 CFR 23.221(c)'s one and a half additional turns isn't read, since no recovery was counted.
+- The legacy's P6 makes 2.77 turns in the cap at 74.7°/s in its last turn. Its P8 makes three in
+  11.8 s at 118.9°/s.
+
+### The stalls that passed (S, B), side by side
+
+Flaps in degrees, bank in degrees (negative is left). V_stall is the lowest EAS before the break,
+in kt; "margin" is V_warning − V_stall.
+
+| flight | flaps, bank | V_stall strips / legacy | margin strips / legacy | entry kt/s strips / legacy | recovery s strips / legacy | height lost m strips / legacy |
+| --- | --- | --- | --- | --- | --- | --- |
+| S1 | 0, 0 | 54.02 / 53.65 | 9.11 / 10.18 | 0.32 / 0.52 | 5.92 / 6.48 | 48.8 / 64.5 |
+| S2 | 10, 0 | 52.95 / 51.96 | 8.54 / 8.24 | 0.19 / 0.45 | 5.03 / 5.93 | 34.7 / 54.7 |
+| S3 | 30, 0 | 51.94 / 48.11 | 7.49 / 7.46 | 0.20 / 0.54 | 5.54 / 6.81 | 42.0 / 66.0 |
+| B1 | 0, −30 | 60.20 / 58.22 | 4.68 / 9.49 | 0.33 / 0.53 | 5.94 / 6.77 | 56.4 / 81.7 |
+| B2 | 0, +30 | 60.29 / 58.21 | 3.58 / 9.25 | 0.32 / 0.52 | 5.91 / 6.73 | 54.9 / 81.8 |
+| B3 | 0, −45 | 67.60 / 64.97 | 3.10 / 5.18 | 0.35 / 0.48 | 6.80 / 7.53 | 84.5 / 127.3 |
+| B4 | 0, +45 | 67.75 / 65.12 | 6.13 / 5.18 | 0.34 / 0.47 | 6.77 / 7.49 | 83.5 / 125.7 |
+| B5 | 10, −30 | 58.89 / 56.60 | 5.16 / 8.53 | 0.37 / 0.52 | 6.44 / 6.96 | 61.4 / 92.4 |
+| B6 | 10, +30 | 58.95 / 56.69 | 4.17 / 8.22 | 0.36 / 0.50 | 6.42 / 6.91 | 60.9 / 91.3 |
+| B7 | 10, −45 | 66.06 / 63.72 | 2.14 / 5.43 | 0.29 / 0.41 | 6.39 / 7.05 | 77.4 / 111.8 |
+| B8 | 10, +45 | 66.20 / 63.94 | 3.13 / 5.31 | 0.29 / 0.40 | 6.36 / 7.02 | 76.6 / 110.4 |
+| B9 | 30, −30 | 57.12 / 53.94 | 6.14 / 9.09 | 0.23 / 0.46 | 5.72 / 6.78 | 56.7 / 87.9 |
+| B10 | 30, +30 | 57.18 / 54.02 | 5.24 / 8.92 | 0.22 / 0.44 | 5.70 / 6.75 | 56.4 / 86.9 |
+| B11 | 30, −45 | 64.24 / 60.66 | 3.13 / 6.89 | 0.14 / 0.38 | 5.66 / 6.91 | 76.0 / 110.1 |
+| B12 | 30, +45 | 64.40 / 60.80 | 3.37 / 6.82 | 0.13 / 0.36 | 5.64 / 6.88 | 75.8 / 109.7 |
+
+- Every strips S and B stall breaks by the wing (b). The legacy's do too, except S3, which breaks
+  by the nose (a).
+- The recoveries' EAS peaks are 83.4 to 116.5 kt (legacy 87.8 to 123.5), and n_z peaks are 1.55
+  to 1.84 (legacy 1.62 to 1.83).
+
+### The plausibility write-up
+
+Against section 7's references, in its order.
+
+**1. Figure 5-3, wings level.**
+- The strips stall at 54.0, 53.0 and 51.9 kt EAS at flaps 0, 10 and 30, against the handbook's
+  53, 50 and 48. That's +1.0, +3.0 and +3.9 kt.
+- The flaps finding predicted about 55, 54 and 53 (+2, +4, +5). The strips come in about 1 kt
+  under the prediction at each setting.
+- The entry is what moves them. The S flights break at n_z 0.93 to 0.97 (the 2 s mean before the
+  break, from the 2 Hz record), since the entry descends as it slows. Scaled by √n_z to 1 g,
+  they're about 56.0, 54.2 and 52.7 kt: within about 1 kt of the prediction. That correction is
+  rough, since the 2 s mean and the lowest EAS aren't the same instant.
+- The entries are slower than section 4's "near 1 kt/s": 0.19 to 0.32 kt/s on the strips.
+- The legacy stalls at 53.7, 52.0 and 48.1 kt.
+
+**2. Figure 5-3, banked.** The handbook's banked speeds are its wings-level ones times 1/√cos φ,
+rounded, so reading the ratios against 1/√cos φ is the same comparison.
+
+| flaps | 30°: strips | 30°: legacy | 45°: strips | 45°: legacy |
+| --- | --- | --- | --- | --- |
+| 0 | 1.114, 1.116 | 1.085, 1.085 | 1.251, 1.254 | 1.211, 1.214 |
+| 10 | 1.112, 1.113 | 1.089, 1.091 | 1.248, 1.250 | 1.226, 1.231 |
+| 30 | 1.100, 1.101 | 1.121, 1.123 | 1.237, 1.240 | 1.261, 1.264 |
+| 1/√cos φ | 1.0746 | | 1.1892 | |
+
+- Both models are above 1/√cos φ_c because the bank hold doesn't hold φ_c in the slow entry.
+  - In the last 2 s before the break, the bank averages 38° to 42° on the strips and 36° to 40°
+    on the legacy in the 30° flights, and 52° to 56° and 51° to 53° in the 45° ones.
+  - The hold is proportional (K_PHI 1.5, K_P 0.3). Its aileron against the overbank, 0.30 to
+    0.45 at the break, isn't enough as the speed falls.
+- So the load factor at the break is the bank's, not φ_c's. The strips' n_z averages 1.21 to 1.26
+  (30°) and 1.53 to 1.65 (45°) there.
+- That's the pilot's law, not the airframe. The strips' banked ratios lie between 1/√cos φ_c and
+  √(n_z / n_z,level) at the break: 1.100 to 1.116 against 1.126 to 1.162 at 30°, and 1.237 to
+  1.254 against 1.268 to 1.324 at 45°.
+- Figure 5-3's banked rows aren't a fair test of these flights as flown. A tighter bank hold
+  would be a constant change, and the shakedown's rules don't allow one now.
+
+**3. The horn, 5 to 10 kt above the stall.**
+- Strips S1 to S3: 9.1, 8.5 and 7.5 kt, inside the range.
+- Strips B1 to B12: 2.1 to 6.1 kt, with 8 of the 12 under 5.
+- The legacy: 7.5 to 10.2 kt (S), 5.2 to 9.5 kt (B).
+- **Against the entry's rate,** the margin doesn't follow it:
+  - B11 and B12, the slowest entries (0.14 and 0.13 kt/s), have 3.1 and 3.4 kt. B9 and B10, at
+    0.23 and 0.22 kt/s, have 6.1 and 5.2.
+  - The left and right flights of a pair, at rates within 0.02 kt/s, differ by up to 3.0 kt (B3
+    and B4).
+  - The onset comes early: 34 to 44 s before the break in S, and 22 to 32 s in B. The EAS doesn't
+    fall steadily over that span; B3's is higher at the break (71.8 kt) than at the onset (70.7).
+    So the margin reads where in the entry's phugoid the vane first reads, more than the rate.
+- **The onsets' phases:** none came before the entry. Every S, B and P onset came in the entry
+  (phase e). W1, W3 and W4 have none, and W2's came in the recovery, after the break.
+- The margin is slice 4's to check, as G2 says.
+
+**4. 14 CFR 23.221 (2016).**
+- No strips spin met the one-turn rule by the gate's count. In all four one-turn spins the
+  stall ended within about a second of the recovery action (in P2 and P3, about a quarter turn
+  by the 2 Hz record), but the stop as frozen was never read (above).
+- All four one-turn spins passed the airspeed limit, in dives the script never pulled out of.
+
+**5. The legacy, side by side.** It's in the table above and in the readings. In short:
+- The legacy stalls 0.4 to 3.8 kt slower than the strips.
+- It decelerates faster in the entry (the drag gap, item 8 below) and loses more height in the
+  recovery.
+- It reaches a real skidded stall, where the strips don't.
+- It stops every spin within 0.41 turns, P1 and P3 included, and pulls out below 163 kt except
+  in P1 and P5 (163.3 kt).
+
+**6. The textbook's qualitative behavior.**
+- **The nose drops at a wings-level stall.** The strips' wings-level stalls break by the wing
+  first. In S1 the bank goes from +4° to +17° in 0.5 s, while q is still −0.5 to −0.8°/s. In the
+  legacy, S3 breaks by the nose and S1 and S2 by the wing.
+- **A skidded stall drops the wing on the rudder's side.** Not reached on the strips (the W
+  reading above). The legacy does it.
+- **A spin autorotates with its inner wing more deeply stalled.** Yes, in every strips spin,
+  P1 and P4 included: inner 21.7° to 38.9°, outer 12.1° to 16.0°.
+- **A spin stops with opposite rudder and the stick forward.** Yes: the stall ends within about
+  a second, where the rudder was opposite the rotation (P2, P3, P6, P7). In P1 and P4 the
+  script's "opposite" rudder was opposite the commanded direction, so it was with the rotation
+  and the textbook's recovery wasn't flown. The stick forward ended the stall there too, within
+  about half a second. In every one, the rudder held afterward rolls the dive on (the readings
+  above).
+
+**7. The handbook's Section 4 text** wasn't supplied, so it isn't read.
+
+**8. The drag gap (R1, run 42).**
+
+| | climb at 74 KCAS, sea level | top speed at 8,000 ft |
+| --- | --- | --- |
+| strips | γ 7.02°, 916 fpm, 2,467 RPM | 132.1 KCAS, 148.7 KTAS at 2,896 RPM |
+| legacy | γ 5.83°, 761 fpm, 2,467 RPM | 110.7 KCAS, 124.7 KTAS at 2,694 RPM |
+| handbook | 730 fpm | 124 KTAS at 2,700 RPM |
+
+- The strips climb 25% faster than the handbook's row and the legacy 4% faster. Both are at full
+  throttle and the same RPM, since the propeller is the legacy's.
+- At 8,000 ft the strips are 24.7 kt faster than the row, and the propeller turns 196 RPM past
+  2,700. That's the drag gap section 1 read up front.
+- It touches gate 7's reads as section 1 said it would:
+  - The strips' entries decelerate at 0.13 to 0.37 kt/s, against the legacy's 0.36 to 0.57.
+  - The spins' dives reached 265 to 289 kt in the 20 s cap. The legacy pulled out, so its 136 to
+    163 kt isn't a comparison.
+- It goes on slice 4's list, beside the trimmed CL_max, as planned.
+
+**n_z against +3.8** (14 CFR 23.337(a), 2016, the normal category's limit maneuvering load
+factor; a reference only, not a gate).
+- The strips' stalls peak at 1.33 to 1.84.
+- **P2, P3, P6 and P7** peak at 3.06 to 3.28, at the end of the 20 s dive at 265 to 279 kt with
+  the elevator held at −0.2. That's the airframe's lift at that elevator's α and that dynamic
+  pressure, under +3.8.
+- **P1 and P4 (and P5, P8)** peak at 5.33 and 6.39, over +3.8. That's the pilot's script, not the
+  pull-out law, which no strips spin reached.
+  - Through the last seconds of the capped pro-spin, the full aft elevator is held while the
+    spiral dive passes 138 kt. The 2 Hz record shows n_z climbing to 4.8 and 5.4.
+  - The peaks fall in the half second spanning the first recovery action, as the elevator and
+    rudder reverse. The 2 Hz record doesn't resolve them further.
+- **The legacy's** highest are P3's 4.43 and P1's 3.98, near or over +3.8. Those flights did pull
+  out. The 2 Hz record shows its n_z above 3.5 from the last seconds of the pro-spin through the
+  pull-out and the level phase, at 115 to 154 kt. The shakedown read why the pull-out law
+  settles near 3 g at the dive's speed. Its other spins peak at 2.87 to 3.67.
+
+### What's open
+
+For the lead and the user. No gate, pilot or input changes, and nothing reruns, without a
+ruling.
+1. **The skids.** (a) fires on a skid's pitch with the warning off. One option: (a) requires the
+   warning on.
+2. **The stop.** The stop reads the rotation about the vertical. In all four one-turn spins the
+   stall ends within about a second, and the held rudder's roll in the dive keeps the rotation
+   above 15°/s. Options: read the yaw rate, or neutralize the rudder when the turn rate first
+   falls below 15°/s.
+3. **The direction.** P1 and P4 rotate against the rudder. Either G5 stands as a finding, or the
+   pro-spin rudder goes in before the break (ruled out earlier).
