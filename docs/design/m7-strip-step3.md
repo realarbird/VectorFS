@@ -551,6 +551,8 @@ Its gate is step 1's gate 5: one refusal test per check, each an edit of the pro
 mutation-checked once. The profile itself is accepted (gate 4's first clause). A short plan with
 the check list, written down before the code, comes with it.
 
+The plan: m7-strip-step3a.md (15 December, for the lead's review).
+
 ## The lead's answers (15 December, 00:06 UTC)
 
 - **Approved,** with the rulings folded in above.
