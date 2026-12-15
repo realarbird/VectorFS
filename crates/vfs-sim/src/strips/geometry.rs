@@ -299,7 +299,7 @@ impl Prepared {
 }
 
 /// A panel's span, hypot(dy, dz), as the validation measures it.
-fn panel_span(p: &PanelDefinition) -> f64 {
+pub(crate) fn panel_span(p: &PanelDefinition) -> f64 {
     hypot(&[
         p.tip_leading_edge_m[1] - p.root_leading_edge_m[1],
         p.tip_leading_edge_m[2] - p.root_leading_edge_m[2],
@@ -344,9 +344,29 @@ pub(crate) fn band_weight(y: f64, width: f64, half_width: f64) -> f64 {
 
 /// `prepare` (item 2): a definition's strips, bound lines, shares, band, influence and polars,
 /// and (step 3) its propeller disk, of the aircraft's `prop_diameter`, and its lags. It expects a
-/// definition the validation (step 1's `checked_definition`) accepts, and refuses only what it
-/// can't build.
+/// definition the validation (step 3a's `checked_definition`) accepts, and refuses only what it
+/// can't build, and a tail or fin strip that isn't aft of the wing.
 pub(crate) fn prepare(
+    d: &StripAerodynamicsDefinition,
+    wing_area: f64,
+    prop_diameter: f64,
+) -> Result<Prepared, String> {
+    let prepared = build(d, wing_area, prop_diameter)?;
+    let lag = prepared.lag.as_ref().expect("build makes the lags");
+    for (k, distances) in [(TAIL, &lag.tail_distance), (FIN, &lag.fin_distance)] {
+        if let Some((i, d)) = distances.iter().enumerate().find(|(_, d)| d.is_nan() || **d <= 0.0) {
+            return Err(format!(
+                "{} strip {i} isn't aft of the wing's mean quarter chord: d {d}",
+                ["the wing's", "the tail's", "the fin's"][k]
+            ));
+        }
+    }
+    Ok(prepared)
+}
+
+/// `prepare` without its refusal of a lag's distance ≤ 0 (step 3a): every distance as computed.
+/// `checked_definition`'s E1 and N3 call it.
+pub(crate) fn build(
     d: &StripAerodynamicsDefinition,
     wing_area: f64,
     prop_diameter: f64,
@@ -487,28 +507,14 @@ pub(crate) fn prepare(
         mean_point: scale(mean, 1.0 / weight),
     };
     // The lags' dᵢ (step 3, item 3): the wing's mean quarter-chord x less each receiving
-    // strip's reference x, along the body x-axis. A strip ahead of the wing is refused.
-    let distances = |k: usize| -> Result<Vec<f64>, String> {
-        strips[k]
-            .iter()
-            .enumerate()
-            .map(|(i, s)| {
-                let d = reference.mean_point[0] - s.reference[0];
-                if d > 0.0 {
-                    Ok(d)
-                } else {
-                    Err(format!(
-                        "{} strip {i} isn't aft of the wing's mean quarter chord: d {d}",
-                        ["the wing's", "the tail's", "the fin's"][k]
-                    ))
-                }
-            })
-            .collect()
+    // strip's reference x, along the body x-axis. `prepare` refuses a strip ahead of the wing.
+    let distances = |k: usize| -> Vec<f64> {
+        strips[k].iter().map(|s| reference.mean_point[0] - s.reference[0]).collect()
     };
     let lag = Lag {
         minimum_speed: d.lag.minimum_airspeed_mps,
-        tail_distance: distances(TAIL)?,
-        fin_distance: distances(FIN)?,
+        tail_distance: distances(TAIL),
+        fin_distance: distances(FIN),
     };
     let [sw, st, sf] = strips;
     let [iw, it, i_f] = images;
