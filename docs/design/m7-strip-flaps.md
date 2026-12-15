@@ -1,8 +1,10 @@
 # M7 slice 2: the flaps' data
 
 **Status: the user chose Report 661, Table I (15 December). Passes A and B are recorded, and
-D1 passed. D2 and the profile commit wait on the lead.** The lead's review (14 December, 14:36 UTC) is folded in, marked "(the lead)", and
-listed at the end. Nothing here is admitted, and the profile hasn't changed.
+D1 passed. The lead read the 5° row's two hard glyphs as a second reader and agrees, so D1
+stands and the profile change goes ahead: D2, then the profile commit.** The lead's review (14
+December, 14:36 UTC) is folded in, marked "(the lead)", and listed at the end. Nothing here is
+admitted, and the profile hasn't changed.
 - **Why it exists.** B's note, section 4, found that flaps 30 is a question of data, not of B.
   The lead's answer 4 put B's admission behind this note:
   - the flaps' data must be sourced, and must pass F1 to F3 (section 4 below);
@@ -244,3 +246,18 @@ normalized"), with nothing new:
   So agreement on those two glyphs is weaker evidence than elsewhere. The lead may want a
   second reader to look at them before the profile changes.
 - **Next, after the lead's review:** D2, then the profile commit (section 5).
+
+## The second reader (15 December)
+
+The lead read the 5° row's two hard glyphs from their own copy of the report (the same
+SHA-256), by eye at the scan's pixels against same-column references: c_l_max 1.83 (the 3's
+open left side, against the row's own 8) and α_l0 −3.6 (a closed lower counter, as the
+inverted row's 3 below it has). The inverted rows' α_l0 mirror the upright ones, and the 5°
+inverted row reads 3.6 cleanly, as corroboration.
+
+Its limits, as the lead states them: the rival pairs were known from the reads file before
+looking, the reader is of the same model family as passes A and B's, and nothing was scored. So
+it's two readers agreeing, not two independent instruments. It's the reads file's third entry,
+`second_reader`, beside A and B.
+
+The lead: D1 stands, and the profile change can go ahead on 1.83 and −3.6.

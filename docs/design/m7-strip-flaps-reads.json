@@ -35,14 +35,16 @@
    "deflection_deg": 5,
    "column": "c_l_max, column (7)",
    "A": "1.83",
-   "B": "1.83"
+   "B": "1.83",
+   "second_reader": "1.83"
   },
   {
    "row": "Plain flap, upright, 5°",
    "deflection_deg": 5,
    "column": "α_l0 (deg.), column (8)",
    "A": "-3.6",
-   "B": "-3.6"
+   "B": "-3.6",
+   "second_reader": "-3.6"
   },
   {
    "row": "Plain flap, upright, 10°",
@@ -366,5 +368,30 @@
    "Both passes are by the same reader in one session, with pass A in memory during pass B.",
    "For the two hard glyphs in the 5° row, both passes used the same overlap aid against the same page's digits. So their agreement there is weaker evidence than elsewhere. It's flagged for the lead, who may want a second reader to look at those two glyphs before the profile changes."
   ]
+ },
+ "second_reader": {
+  "who": "The lead, by message on 15 December (00:54 UTC), of the 5° row's two hard glyphs only.",
+  "copy": "NTRS 19930091736, fetched by the lead; SHA-256 4053bdc2…a38d, the same as the source's. pdfimages shows page 9 as one 1-bit CCITT image at 300 ppi; rendered at 300 dpi.",
+  "method": "By eye, glyph against glyph at the scan's own pixels, magnified 10 times with nearest-neighbor scaling, against same-column references. Nothing was scored.",
+  "reads": [
+   {
+    "cell": "5°, c_l_max, the last digit",
+    "read": "3, so 1.83",
+    "why": "Beside the row's own 8 just before it, and the inverted row's 3 directly below it in the same column, it has the 3's open left side between the bowls. The 8 is closed on the left, and pinched only on the right at the waist."
+   },
+   {
+    "cell": "5°, α_l0, the digit before the point",
+    "read": "3, so -3.6",
+    "why": "Its lower half holds a closed counter, as the inverted row's 3 below it does; a 2's lower half has none. The heavy flat base is the 3's bottom merged with the point at its right."
+   }
+  ],
+  "corroboration": "Structure, not the read: the inverted rows' α_l0 mirror the upright ones (10°: -6.0 and 6.0; 20°: -10.5 and 10.5), and the 5° inverted row reads 3.6 cleanly.",
+  "limits": [
+   "The reader knew the rival pairs (3 against 8, 3 against 2) from this file before looking, so wasn't blind to them.",
+   "The reader is of the same model family as passes A and B's, so the reads may share failure modes.",
+   "Nothing was scored; the read is by eye against the same-column references.",
+   "So it's two readers agreeing, not two independent instruments."
+  ],
+  "result": "Agrees with passes A and B on both glyphs. The lead: D1 stands, and the profile change can go ahead on 1.83 and -3.6."
  }
 }
