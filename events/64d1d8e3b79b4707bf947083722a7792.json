@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-15T18:15:15+00:00",
+  "reason": "UI default (A) 057f1b50: full verify, gate 4 portable tree",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "6d9f8cc54f75479e8bdd0bb9306020ea",
+  "updated_at": "2026-12-15T18:15:15+00:00"
+}
