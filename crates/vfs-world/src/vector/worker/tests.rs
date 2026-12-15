@@ -366,3 +366,37 @@ fn the_last_error_clears_when_no_tile_is_left_failed() {
     assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t + 5_000), 0);
     assert_eq!(s.status().failing, 1);
 }
+/// m8-vector-retry.md, "Review polish", gate 1: the worker's decision after a load.
+#[test]
+fn the_inner_tries_end_when_the_result_goes_out() {
+    let unreached = VectorError::Unreached("offline".into());
+    let t = 1_000_000;
+    let mut retries = Retries::new();
+    let after = |retries: &mut Retries, error: Option<&VectorError>, now: u64| {
+        after_load(retries, 0, key(), error, now)
+    };
+    // (a) Held 2, 4 and 8 s from each failure, then it goes out.
+    assert_eq!(after(&mut retries, Some(&unreached), t), Some(t + 2_000));
+    assert_eq!(after(&mut retries, Some(&unreached), t + 2_000), Some(t + 6_000));
+    assert_eq!(after(&mut retries, Some(&unreached), t + 6_000), Some(t + 14_000));
+    assert_eq!(after(&mut retries, Some(&unreached), t + 14_000), None, "the fourth goes out");
+    // (b) Its next failure starts from the first, with no `retain` between.
+    assert_eq!(after(&mut retries, Some(&unreached), t + 20_000), Some(t + 22_000), "held 2 s again");
+    // (c) `Deferred` holds until its time and keeps the count; `RetryAfter` holds until the later
+    // of the backoff and its time.
+    assert_eq!(after(&mut retries, Some(&VectorError::Deferred(t + 21_000)), t + 20_500), Some(t + 21_000));
+    assert_eq!(retries.get(&(0, key())).map(|r| r.0), Some(1), "the count is kept");
+    assert_eq!(after(&mut retries, Some(&VectorError::RetryAfter(t + 90_000)), t + 22_000), Some(t + 90_000));
+    assert_eq!(after(&mut retries, Some(&VectorError::RetryAfter(t + 90_001)), t + 90_000), Some(t + 98_000));
+    // (d) 300 failures in a row don't panic, and every fourth goes out.
+    let mut retries = Retries::new();
+    let out: Vec<usize> =
+        (0..300).filter(|i| after(&mut retries, Some(&unreached), t + *i as u64).is_none()).collect();
+    assert_eq!(out, (0..300).filter(|i| i % 4 == 3).collect::<Vec<_>>());
+    // (e) A success after two failures goes out and removes the entry.
+    let mut retries = Retries::new();
+    after(&mut retries, Some(&unreached), t);
+    after(&mut retries, Some(&unreached), t + 2_000);
+    assert_eq!(after(&mut retries, None, t + 6_000), None);
+    assert!(retries.is_empty());
+}

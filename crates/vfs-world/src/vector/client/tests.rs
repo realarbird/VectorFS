@@ -534,3 +534,17 @@ fn after_a_request_that_got_no_answer_the_client_waits() {
     assert!(matches!(origin, crate::vector::TileOrigin::Cache { .. }));
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
+
+/// m8-vector-retry.md, "Review polish", gate 2: an explicit refresh's requests go out at once,
+/// in the wait that follows a request that got no answer.
+#[test]
+fn a_refresh_ends_the_wait() {
+    let replies = vec![response(metadata()), response(metadata()), response(FIXTURE.to_vec())];
+    let mut h = harness(replies);
+    let calls = failing_first(&mut h, vec![VectorError::Unreached("offline".into())]);
+    assert!(matches!(h.load(), Err(VectorError::Unreached(e)) if e == "offline"));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    h.client.refresh_source();
+    h.load().unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 4, "the two metadata requests and the tile, at once");
+}
