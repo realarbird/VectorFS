@@ -466,6 +466,14 @@ of gate W print nothing when they pass.)
 - `advance` asserts the memory's lengths are the targets'. `try_evaluate_with` indexes the
   memory by strip, so a memory `checked_memory` refuses can panic it; production checks first.
 
+**After Antigravity's review** (15 December, bus 66dfba85): it approved the folded plan and the
+gate tests, with one non-blocking note: gate 5 item 7 should refuse −∞ too, beside NaN and +∞.
+The case was added in its own commit (`7694add`), committed before it ran. It ran once:
+`gate_5_item_7_checked_memory_refuses_and_accepts` passed.
+
+The wind tripwire's fix is also on c067fe64 as `866677a`, for landing on the lane, with the
+lane merged onto it at `d180b01` (the lead).
+
 ## Reported, as run
 
 The reported runs are `strips::report3::step_3_reported`, run once in release on the same tree.
