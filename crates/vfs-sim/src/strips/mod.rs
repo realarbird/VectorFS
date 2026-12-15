@@ -8,6 +8,7 @@ mod lag;
 mod propwash;
 mod section;
 mod solve;
+mod validation;
 mod vortex;
 
 #[cfg(test)]
@@ -40,6 +41,8 @@ mod gate_b;
 mod gate_e;
 #[cfg(test)]
 mod gate_e_profile;
+#[cfg(test)]
+mod gate_v;
 #[cfg(test)]
 mod gate_w;
 #[cfg(test)]
