@@ -1,0 +1,85 @@
+# command: VFS_GOLDEN_BITS_OUT=/tmp/claude-0/s/533436325575/scratchpad/s4run/golden-bits cargo test -p vfs-sim --test golden; echo "checkpoints: $(cat /tmp/claude-0/s/533436325575/scratchpad/s4run/golden-bits/*.txt | wc -l)"; echo "sorted SHA-256: $(cat /tmp/claude-0/s/533436325575/scratchpad/s4run/golden-bits/*.txt | LC_ALL=C sort | sha256sum | cut -d' ' -f1)"; echo 'the corpus:     821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3'; for t in lifecycle systems_contract flight_model_contract m7_admission; do cargo test -p vfs-sim --test $t; done
+# commit: 173484359bb4b25dccc1436128106f4be9488290
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T18:17:02Z
+
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-c2work/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 10.17s
+     Running tests/golden.rs (/home/user/vfs2-target/debug/deps/golden-3dea22af08e141c9)
+
+running 13 tests
+test analytic_clean_stall_trace ... ok
+test analytic_derivatives_and_accepted_steps_match_frozen_typescript ... ok
+test analytic_flapped_stall_trace ... ok
+test analytic_cruise_2700_trace ... ok
+test analytic_cruise_2500_trace ... ok
+test analytic_glide_trace ... ok
+test analytic_high_altitude_climb_trace ... ok
+test analytic_sea_level_climb_trace ... ok
+test input_validation_pid_and_rk4_match_source_cases ... ok
+test source_trim_initialization_matches_frozen_autopilot_start ... ok
+test analytic_autopilot_trace ... ok
+test analytic_landing_trace ... ok
+test analytic_takeoff_trace ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.61s
+
+checkpoints: 8715
+sorted SHA-256: 821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3
+the corpus:     821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-c2work/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.88s
+     Running tests/lifecycle.rs (/home/user/vfs2-target/debug/deps/lifecycle-64b80734078de9c0)
+
+running 11 tests
+test changed_capture_inputs_cannot_claim_exact_replay ... ok
+test an_unidentified_contact_material_fails_the_recording ... ok
+test known_parent_pauses_near_contact_but_cruise_continues_and_marks_recording ... ok
+test outer_timestep_rejection_preserves_state ... ok
+test malformed_or_incompatible_recordings_do_not_replace_running_state ... ok
+test physics_model_identifier_is_checked_before_replacing_state ... ok
+test recording_requires_a_stable_complete_content_identity ... ok
+test the_capture_forwards_contact_materials_and_refuses_them_before_v4 ... ok
+test replay_rejects_changed_raster_content_under_the_same_source_tuple ... ok
+test replay_waits_without_consuming_inputs_or_ticks_and_resumes ... ok
+test native_recording_roundtrips_bits_and_replays_exactly ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-c2work/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 4.23s
+     Running tests/systems_contract.rs (/home/user/vfs2-target/debug/deps/systems_contract-8660b010cbc52e41)
+
+running 3 tests
+test v2_cannot_accept_systems_through_any_new_payload ... ok
+test legacy_trainer_factory_bytes_and_recording_hashes_are_unchanged ... ok
+test systems_parameters_and_revision_are_part_of_the_aircraft_identity ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-c2work/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 2.24s
+     Running tests/flight_model_contract.rs (/home/user/vfs2-target/debug/deps/flight_model_contract-60945e2f8ecb8b65)
+
+running 3 tests
+test definitions_and_state_cannot_run_on_legacy_equations ... ok
+test existing_recording_versions_refuse_new_flight_model_memory ... ok
+test wind_definitions_and_memory_are_refused_everywhere ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-c2work/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.75s
+     Running tests/m7_admission.rs (/home/user/vfs2-target/debug/deps/m7_admission-c9ad93486fa57c27)
+
+running 5 tests
+test the_factorys_aircraft_is_admitted_from_its_initial_state_and_steps ... ok
+test the_running_start_trims_the_factory_on_its_legacy_view ... ok
+test memory_without_the_installation_and_the_installation_without_memory_are_refused ... ok
+test each_single_edit_of_the_factorys_definition_is_refused ... ok
+test airborne_the_factorys_flight_is_the_systems_trainers_bit_for_bit ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.45s
+
+
+# end: 2026-12-15T18:17:34Z, 32 s, exit 0

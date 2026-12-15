@@ -1,0 +1,45 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::report4::report_4_hands_off_phugoid_and_short_period --include-ignored --nocapture --test-threads=1
+# commit: 173484359bb4b25dccc1436128106f4be9488290
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T18:20:18Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::report4::report_4_hands_off_phugoid_and_short_period ... flaps 0, 90 kt, the strips: flew 60 s
+  θ extrema from 2 s, degrees: max 5.96 s 5.175, min 17.85 s -0.892, max 30.11 s 4.295, min 42.05 s -0.131, max 54.26 s 3.647
+  phugoid: period Some(24.15) s, ζ Some(0.050)
+  q extrema to 3 s, degrees/s: min 0.42 s 0.381, max 1.06 s 0.883
+  short period: period Some(1.283) s, ζ None
+flaps 0, 90 kt, the legacy: flew 60 s
+  θ extrema from 2 s, degrees: max 5.99 s 6.015, min 18.22 s 0.539, max 30.77 s 4.836, min 43.07 s 1.474, max 55.56 s 4.102
+  phugoid: period Some(24.78) s, ζ Some(0.078)
+  q extrema to 3 s, degrees/s: min 0.40 s 0.284, max 0.99 s 0.865
+  short period: period Some(1.183) s, ζ None
+flaps 10, 80 kt, the strips: flew 60 s
+  θ extrema from 2 s, degrees: max 5.35 s 4.540, min 15.97 s -1.637, max 26.91 s 3.746, min 37.56 s -0.939, max 48.47 s 3.144, min 59.15 s -0.412
+  phugoid: period Some(21.52) s, ζ Some(0.044)
+  q extrema to 3 s, degrees/s: min 0.44 s 0.501, max 1.12 s 0.969
+  short period: period Some(1.367) s, ζ None
+flaps 10, 80 kt, the legacy: flew 60 s
+  θ extrema from 2 s, degrees: max 5.33 s 4.995, min 16.11 s -0.643, max 27.17 s 3.871, min 38.02 s 0.261, max 49.00 s 3.123
+  phugoid: period Some(21.84) s, ζ Some(0.072)
+  q extrema to 3 s, degrees/s: min 0.44 s 0.420, max 1.09 s 0.956
+  short period: period Some(1.300) s, ζ None
+flaps 30, 80 kt, the strips: flew 60 s
+  θ extrema from 2 s, degrees: max 5.22 s 1.021, min 15.67 s -4.896, max 26.43 s -0.053, min 36.95 s -4.007, max 47.67 s -0.773, min 58.21 s -3.413
+  phugoid: period Some(21.20) s, ζ Some(0.064)
+  q extrema to 3 s, degrees/s: min 0.33 s 0.552, max 0.91 s 0.996
+  short period: period Some(1.150) s, ζ None
+flaps 30, 80 kt, the legacy: flew 60 s
+  θ extrema from 2 s, degrees: max 4.93 s -0.590, min 15.31 s -5.982, max 25.92 s -2.096, min 36.37 s -4.895, max 46.87 s -2.909, min 57.53 s -4.406
+  phugoid: period Some(21.04) s, ζ Some(0.101)
+  q extrema to 3 s, degrees/s: min 0.50 s 0.643, max 1.14 s 0.960
+  short period: period Some(1.283) s, ζ None
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 342 filtered out; finished in 8.78s
+
+
+# end: 2026-12-15T18:20:27Z, 9 s, exit 0

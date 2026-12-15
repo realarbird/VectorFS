@@ -1,0 +1,38 @@
+# command: CARGO_TARGET_DIR=/home/user/vfs2-target-x cargo run --release -p vfs-sim --example m7_tick_cost --features timing,m7-harness
+# commit: 203709bb035d4923c8db06083897e77cee15ddda
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T18:19:42Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running `/home/user/vfs2-target-x/release/examples/m7_tick_cost`
+M7 tick cost (docs/design/m7-adapter-step6.md, docs/design/m7-wind-admission.md): 120 Hz, release build
+
+the installation (trainer_m7_ground): 16786 ticks, 14045 in contact mode; taxi 60 s, then the circuit 79.9 s to a stop (touchdown at 61.8 s)
+                        p50        p95        p99        max
+  tick             0.864 ms   1.448 ms   1.653 ms   3.905 ms
+  ground tick      0.873 ms   1.455 ms   1.681 ms   3.905 ms
+  solve, ground    0.055 ms   0.614 ms   0.693 ms   2.909 ms
+  allocations a tick: mean 1745.9, p99 1907, max 1908
+  p99 below 6 ms: yes; solve p99 above 0.5 ms: YES, investigate
+
+the ground+wind installation (trainer_m7_ground_wind, active wind): 1200 ticks, 0 in contact mode; 10 s airborne across Gaussian ridge (Dryden + 6-probe ridge + 9-cell thermals)
+                        p50        p95        p99        max
+  tick             0.547 ms   0.589 ms   0.668 ms   2.837 ms
+  ground tick    (none)
+  solve, ground  (none)
+  wind group       0.077 ms   0.094 ms   0.110 ms   0.211 ms
+    dryden         0.046 ms   0.059 ms   0.064 ms   0.177 ms
+    ridge          0.015 ms   0.018 ms   0.031 ms   0.065 ms
+    thermals       0.013 ms   0.014 ms   0.027 ms   0.036 ms
+  allocations a tick: mean 989.0, p99 989, max 992
+  p99 below 6 ms: yes; solve p99 above 0.5 ms: no; wind p99 above 0.25 ms: no
+
+the systems trainer (baseline): 16728 ticks, 13989 in contact mode; taxi 60 s, then the circuit 79.4 s to a stop (touchdown at 59.4 s)
+                        p50        p95        p99        max
+  tick             1.294 ms   1.411 ms   1.665 ms   2.573 ms
+  ground tick      1.300 ms   1.473 ms   1.681 ms   2.573 ms
+  solve, ground    0.000 ms   0.000 ms   0.000 ms   0.000 ms
+  allocations a tick: mean 2687.7, p99 3081, max 3082
+  p99 below 6 ms: yes; solve p99 above 0.5 ms: no
+
+# end: 2026-12-15T18:20:18Z, 36 s, exit 0

@@ -1,0 +1,46 @@
+# command: cargo test -p vfs-sim --lib -- strips::gate_h:: --nocapture --test-threads=1
+# commit: 173484359bb4b25dccc1436128106f4be9488290
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T18:17:34Z
+
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-c2work/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 32.74s
+     Running unittests src/lib.rs (/home/user/vfs2-target/debug/deps/vfs_sim-2f12529a47253e23)
+
+running 9 tests
+test strips::gate_h::gate_h_10_with_the_legacy_s_forces_the_tick_is_dynamics_advance ... item 10: 600 ticks; first difference at None
+ok
+test strips::gate_h::gate_h_1_the_split_is_the_legacy_without_its_airframe ... item 1, level 60 kt: thrust 1887.294926 N, gear loads [0.000, 0.000, 0.000] N, legacy stall 0.000000
+item 1, level 120 kt: thrust 1467.188667 N, gear loads [0.000, 0.000, 0.000] N, legacy stall 0.000000
+item 1, 30° bank, 90 kt: thrust 564.978384 N, gear loads [0.000, 0.000, 0.000] N, legacy stall 0.000000
+item 1, β 10°, 90 kt: thrust 564.978384 N, gear loads [0.000, 0.000, 0.000] N, legacy stall 0.000000
+item 1, flaps 30, 70 kt: thrust 2184.020165 N, gear loads [0.000, 0.000, 0.000] N, legacy stall 0.000566
+item 1, on the gear, 10 kt: thrust 499.540408 N, gear loads [2249.988, 15999.988, 15999.988] N, legacy stall 0.000000
+ok
+test strips::gate_h::gate_h_2_and_3_one_step_is_rk4_at_the_start_s_memory ... items 2 and 3, trimmed: 4 stages, the memory moved by at most 6.729e-11 m/s
+items 2 and 3, disturbed: 4 stages, the memory moved by at most 5.137e-3 m/s
+ok
+test strips::gate_h::gate_h_4_a_failed_tick_commits_nothing ... item 4, Stage(1): refused, the flight unchanged, the next tick clean
+item 4, Stage(2): refused, the flight unchanged, the next tick clean
+item 4, Stage(3): refused, the flight unchanged, the next tick clean
+item 4, Stage(4): refused, the flight unchanged, the next tick clean
+item 4, Targets: refused, the flight unchanged, the next tick clean
+ok
+test strips::gate_h::gate_h_5_a_flight_resumes_from_json_to_the_bit ... item 5: 1099 bytes of JSON at tick 600, t = 10.000000000000073 s
+ok
+test strips::gate_h::gate_h_6_the_trimmed_start_is_settled ... item 6: residual 1.646e-6 in 3 iterations; one tick moved the memory by 6.729e-11 m/s
+ok
+test strips::gate_h::gate_h_7_refusals_change_nothing ... item 7, 1.5 m above the plane: refused, the harness flies airborne only, outside contact mode
+item 7, a tail value NaN: refused, strip memory: a value isn't finite
+item 7, a fin memory one short: refused, strip memory: the fin's length
+ok
+test strips::gate_h::gate_h_8_a_scripted_flight_is_deterministic ... item 8: 1200 ticks each; first difference at None
+ok
+test strips::gate_h::gate_h_9_the_generic_trim_is_trim_aircraft_at_flaps_0 ... item 9, 65 kt: residual 4.539e-8 in 4 iterations
+item 9, 110 kt: residual 1.585e-6 in 3 iterations
+ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 334 filtered out; finished in 2.65s
+
+
+# end: 2026-12-15T18:18:10Z, 36 s, exit 0

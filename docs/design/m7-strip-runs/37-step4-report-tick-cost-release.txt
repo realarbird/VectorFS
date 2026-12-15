@@ -1,0 +1,17 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::report4::report_4_the_harness_s_tick_cost --include-ignored --nocapture --test-threads=1
+# commit: 173484359bb4b25dccc1436128106f4be9488290
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T18:20:18Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::report4::report_4_the_harness_s_tick_cost ... cruise, 90 kt: 1,200 ticks after 120 to warm up. A tick 252.9 µs median, 300.7 µs p99; the strips' calls 110.4 and 139.0 µs; their share 44.0% and 48.5%
+flaps 30, 80 kt: 1,200 ticks after 120 to warm up. A tick 256.4 µs median, 335.1 µs p99; the strips' calls 111.0 and 168.9 µs; their share 44.0% and 52.4%
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 342 filtered out; finished in 0.70s
+
+
+# end: 2026-12-15T18:20:18Z, 0 s, exit 0
