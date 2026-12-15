@@ -4,8 +4,15 @@ use super::{
 };
 use std::{
     io::Read,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use ureq::unversioned::{
+    resolver::DefaultResolver,
+    transport::{Buffers, ConnectionDetails, Connector, DefaultConnector, NextTimeout, Transport as Link},
 };
 pub(super) const LATEST: &str = "https://tiles.openfreemap.org/planet/latest";
 const UA: &str = concat!("VectorFS/", env!("CARGO_PKG_VERSION"));
@@ -38,19 +45,87 @@ pub(super) struct Response {
 pub(super) trait Transport: Send {
     fn get(&mut self, request: &Request) -> Result<Response>;
 }
-pub(super) struct Http(ureq::Agent);
+pub(super) struct Http {
+    agent: ureq::Agent,
+    /// Whether any byte of a response has arrived since the request began.
+    heard: Arc<AtomicBool>,
+}
 impl Http {
     pub fn new() -> Self {
-        Self(
-            ureq::Agent::config_builder()
-                .tls_config(crate::tls_config())
-                .timeout_global(Some(Duration::from_secs(15)))
-                .max_redirects(0)
-                .http_status_as_error(false)
-                .user_agent(UA)
-                .build()
-                .into(),
-        )
+        Self::with_proxy(ureq::Proxy::try_from_env())
+    }
+    fn with_proxy(proxy: Option<ureq::Proxy>) -> Self {
+        let config = ureq::Agent::config_builder()
+            .tls_config(crate::tls_config())
+            .timeout_global(Some(Duration::from_secs(15)))
+            .max_redirects(0)
+            .http_status_as_error(false)
+            .user_agent(UA)
+            .proxy(proxy)
+            .build();
+        let heard = Arc::new(AtomicBool::new(false));
+        let connector = DefaultConnector::new().chain(Heard(Arc::clone(&heard)));
+        Self { agent: ureq::Agent::with_parts(config, connector, DefaultResolver::default()), heard }
+    }
+    /// Sends `request`. A failure before any byte of a response arrived is `Unreached`: nothing
+    /// was downloaded, so the region's ledger charges it nothing (m8-region-budget.md).
+    fn call(
+        &self,
+        request: ureq::RequestBuilder<ureq::typestate::WithoutBody>,
+    ) -> Result<ureq::http::Response<ureq::Body>> {
+        self.heard.store(false, Ordering::SeqCst);
+        request.call().map_err(|e| {
+            if self.heard.load(Ordering::SeqCst) {
+                VectorError::Http(e.to_string())
+            } else {
+                VectorError::Unreached(e.to_string())
+            }
+        })
+    }
+}
+/// The last link of the agent's connector chain, after TCP, a proxy's CONNECT and TLS: it wraps
+/// each connection so the agent can tell whether any byte of a response arrived.
+#[derive(Debug)]
+struct Heard(Arc<AtomicBool>);
+impl Connector<Box<dyn Link>> for Heard {
+    type Out = Listening;
+    fn connect(
+        &self,
+        _: &ConnectionDetails,
+        chained: Option<Box<dyn Link>>,
+    ) -> std::result::Result<Option<Listening>, ureq::Error> {
+        Ok(chained.map(|inner| Listening { inner, heard: Arc::clone(&self.0) }))
+    }
+}
+/// A connection that notes when input arrives. Pooled connections keep it.
+#[derive(Debug)]
+struct Listening {
+    inner: Box<dyn Link>,
+    heard: Arc<AtomicBool>,
+}
+impl Link for Listening {
+    fn buffers(&mut self) -> &mut dyn Buffers {
+        self.inner.buffers()
+    }
+    fn transmit_output(
+        &mut self,
+        amount: usize,
+        timeout: NextTimeout,
+    ) -> std::result::Result<(), ureq::Error> {
+        self.inner.transmit_output(amount, timeout)
+    }
+    fn await_input(&mut self, timeout: NextTimeout) -> std::result::Result<bool, ureq::Error> {
+        let progress = self.inner.await_input(timeout)?;
+        if progress {
+            self.heard.store(true, Ordering::SeqCst);
+        }
+        Ok(progress)
+    }
+    fn is_open(&mut self) -> bool {
+        self.inner.is_open()
+    }
+    fn is_tls(&self) -> bool {
+        self.inner.is_tls()
     }
 }
 impl Transport for Http {
@@ -61,7 +136,7 @@ impl Transport for Http {
         // ureq's transparent gzip strips Content-Length and hides the compressed size, so the
         // workspace builds it without gzip. This client asks for gzip and decodes it in read_body.
         let mut req = self
-            .0
+            .agent
             .get(&r.url)
             .header(
                 "accept",
@@ -74,7 +149,7 @@ impl Transport for Http {
         if let Some(v) = r.modified.as_deref().filter(|v| valid_validator(v)) {
             req = req.header("if-modified-since", v);
         }
-        let mut response = req.call().map_err(|e| VectorError::Http(e.to_string()))?;
+        let mut response = self.call(req)?;
         let header = |name: &str| {
             response
                 .headers()
@@ -276,6 +351,21 @@ pub(super) struct Client {
     latest_check: MetadataCheck,
     offline: bool,
     rediscover: bool,
+    /// After requests that got no answer, when the next may be sent (m8-vector-retry.md).
+    unanswered: Option<Unanswered>,
+}
+/// Requests that got no response in a row, the time the next may be sent, and the last one's
+/// error, which a load in the wait fails with.
+struct Unanswered {
+    streak: u32,
+    until: u64,
+    error: String,
+}
+/// The wait after the first request in a row that got no answer, doubling to the last.
+const UNANSWERED_FIRST: u64 = 2_000;
+const UNANSWERED_LAST: u64 = 30_000;
+fn unanswered_wait(streak: u32) -> u64 {
+    UNANSWERED_FIRST.saturating_mul(1 << streak.saturating_sub(1).min(8)).min(UNANSWERED_LAST)
 }
 impl Client {
     pub fn new(disk: Disk, offline: bool) -> Self {
@@ -289,6 +379,7 @@ impl Client {
             latest_check: MetadataCheck::default(),
             offline,
             rediscover: false,
+            unanswered: None,
         }
     }
     pub fn refresh_source(&mut self) {
@@ -296,14 +387,39 @@ impl Client {
         self.rediscover = true;
         self.generation_check = MetadataCheck::default();
         self.latest_check = MetadataCheck::default();
+        // A refresh's requests go out at once (m8-vector-retry.md, "Review polish").
+        self.unanswered = None;
     }
     fn request(&mut self, region: &VectorRegion, key: Option<TileKey>, r: Request) -> Result<Response> {
         let now = self.clock.now();
+        // Requests that got no answer are followed by a wait, in which a load fails as the last
+        // one did, with no request and no ledger record (m8-vector-retry.md).
+        if let Some(u) = &self.unanswered
+            && now < u.until
+        {
+            return Err(VectorError::Unreached(u.error.clone()));
+        }
         self.gate.lock().unwrap().start(now)?;
         let _permit = Permit(Arc::clone(&self.gate));
         let input = if r.metadata { MAX_METADATA_BYTES } else { MAX_INPUT_BYTES };
         let ticket = self.disk.reserve(region, key, input)?;
-        let response = self.transport.get(&r)?;
+        let response = match self.transport.get(&r) {
+            Ok(response) => response,
+            // Nothing arrived, so nothing was downloaded: the reservation is settled at 0
+            // (m8-region-budget.md). Any other failure keeps its whole reservation.
+            Err(VectorError::Unreached(error)) => {
+                self.disk.settle(region, ticket, 0)?;
+                let streak = self.unanswered.as_ref().map_or(0, |u| u.streak).saturating_add(1);
+                let until = self.clock.now().saturating_add(unanswered_wait(streak));
+                self.unanswered = Some(Unanswered { streak, until, error: error.clone() });
+                return Err(VectorError::Unreached(error));
+            }
+            Err(error) => {
+                self.unanswered = None;
+                return Err(error);
+            }
+        };
+        self.unanswered = None;
         // A body received in full is charged the bytes counted on the wire. A transport without
         // a count, and any failed attempt, keeps the full reserved ceiling.
         if let Some(n) = response.wire_bytes.filter(|n| *n <= input) {

@@ -1,5 +1,7 @@
 //! VectorFS desktop shell: owns the window, the event loop and the render device.
-//! `--smoke` renders offscreen and exits, for CI machines without a display.
+//! `--smoke` renders offscreen and exits, for CI machines without a display. `--smoke-window`
+//! opens the window with the product UI, quits once it's drawn, and exits 0, or non-zero if a
+//! stage runs over its time (`smoke.rs`, docs/design/m8-windowed-smoke.md).
 //!
 //! The window flies the trainer from a three mile final over streamed terrain: Jackson Hole's
 //! runway 19, or wherever `--airport ICAO` and `--runway ID` say. `--cold-and-dark` parks it on
@@ -56,6 +58,7 @@ mod pavement;
 mod presets;
 mod scenery;
 mod settings_store;
+mod smoke;
 mod snow;
 mod stage;
 mod sun;
@@ -317,7 +320,8 @@ impl Start {
             m7_ground: args.iter().any(|arg| arg == "--m7-ground"),
             m7_wind: args.iter().any(|arg| arg == "--m7-wind"),
             mute: args.iter().any(|arg| arg == "--mute"),
-            ui: args.iter().any(|arg| arg == "--ui"),
+            // The windowed smoke reaches the product UI's screen, so it implies `--ui`.
+            ui: args.iter().any(|arg| arg == "--ui" || arg == "--smoke-window"),
         }
     }
 
@@ -401,6 +405,7 @@ fn number(args: &[String], flag: &str, what: &str) -> Result<Option<f32>> {
 }
 
 fn main() -> Result<()> {
+    let launched = Instant::now();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     crash::install();
     let args: Vec<String> = std::env::args().collect();
@@ -525,8 +530,14 @@ fn main() -> Result<()> {
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let hot_shaders = args.iter().any(|arg| arg == "--hot-shaders").then(Instant::now);
+    let smoke = if args.iter().any(|arg| arg == "--smoke-window") {
+        Some(smoke::Window::start(launched).context("starting the smoke's watchdog")?)
+    } else {
+        None
+    };
     let mut shell = Shell {
         start,
+        smoke,
         hot_shaders,
         render_scale,
         render_height,
@@ -1265,9 +1276,10 @@ fn capture_airport(
         let at =
             vfs_core::geodesy::Geodetic { lat: airport.lat, lon: airport.lon, altitude: airport.elevation };
         let started = Instant::now();
-        while !load.settled() && started.elapsed() < SETTLE_LIMIT {
+        // While the tiles are collected, through any that got no answer (m8-pavement-retry.md).
+        while load.waiting() && started.elapsed() < SETTLE_LIMIT {
             world.update(Some([airport.lat, airport.lon, 0.0, 0.0]), scenery.ground());
-            scenery.update(at, !world.settled(), Some(&mut load));
+            scenery.update(at, !world.settled(), Some(&mut load), &mut world.data);
             std::thread::sleep(Duration::from_millis(30));
         }
         let installed = load.install(true, |layout| {
@@ -1314,7 +1326,7 @@ fn capture_airport(
                 scenery.as_ref().map_or(&[], scenery::Scenery::ground),
             );
             if let Some(scenery) = &mut scenery {
-                scenery.update(at, !world.settled(), None);
+                scenery.update(at, !world.settled(), None, &mut world.data);
             }
             let surface = world.terrain().snapshot();
             runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
@@ -1553,7 +1565,7 @@ fn capture_flight(
             if season == dev::Season::Auto {
                 scenery.set_day_of_year(season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled(), None);
+            scenery.update(s.location, !world.settled(), None, &mut world.data);
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
@@ -1887,6 +1899,9 @@ struct Shell {
     tooltip: Option<vfs_ui::TooltipHandle>,
     /// Product UI overlay handle and modal/mute coordinator (`--ui` only).
     ui: Option<ui::UiController>,
+    /// `--smoke-window`'s count and watchdog, and whether it has asked to quit.
+    smoke: Option<smoke::Window>,
+    smoke_quit: bool,
     /// Why the built exterior is not drawn, shown in the overlay until a model is imported.
     model_missing: Option<String>,
     joints: JointValues,
@@ -2450,7 +2465,7 @@ impl Shell {
             if self.season == dev::Season::Auto {
                 scenery.set_day_of_year(self.season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled(), self.pavement.as_mut());
+            scenery.update(s.location, !world.settled(), self.pavement.as_mut(), &mut world.data);
         }
         // A generated layout goes in only while the flight is held before its start, and is drawn
         // from then on.
@@ -2662,6 +2677,9 @@ impl Shell {
             report_reloads(renderer.reload(gpu), self.dev.as_mut());
         }
         presenter.render(gpu, renderer, &camera)?;
+        if let (Some(smoke), Some(ui)) = (&self.smoke, &self.ui) {
+            self.smoke_quit |= smoke.presented(&format!("{:?}", ui.handle.screen()));
+        }
         if self.gpu_timing
             && let Some(times) = renderer.poll_gpu_times(gpu)
         {
@@ -2865,6 +2883,10 @@ impl ApplicationHandler for Shell {
                 Ok(requests) => {
                     for request in requests {
                         self.request(request);
+                    }
+                    // The windowed smoke leaves as closing the window does.
+                    if std::mem::take(&mut self.smoke_quit) {
+                        event_loop.exit();
                     }
                 }
                 Err(error) => self.fail(event_loop, error),
