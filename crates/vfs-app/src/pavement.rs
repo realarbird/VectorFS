@@ -8,9 +8,12 @@
 //! would change partway through. A layout that comes later waits for the next flight.
 //!
 //! All or nothing: a partial layout would put false edges where a tile is missing, so a tile that
-//! fails gives up the layout, and the flight flies runway-only with a notice saying why.
+//! fails gives up the layout, and the flight flies runway-only with a notice saying why. A tile
+//! that got no answer (`VectorError::Unreached`) hasn't failed: the stream asks for it again, and
+//! the load keeps collecting, so a later flight here can take the layout
+//! (`docs/design/m8-pavement-retry.md`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -53,6 +56,8 @@ pub enum Missing {
     Late,
     /// The tiles came, but gave no valid layout.
     NotMade,
+    /// A tile got no answer, and is asked for again.
+    Unanswered,
 }
 
 impl Missing {
@@ -64,14 +69,18 @@ impl Missing {
             Self::Undecodable => "One of their tiles didn't decode.",
             Self::Late => "Their tiles hadn't arrived when the flight started; the next flight takes them.",
             Self::NotMade => "Their tiles didn't make a valid layout.",
+            Self::Unanswered => {
+                "One of their tiles got no answer. It's asked for again, and the next flight here takes them once they come."
+            }
         }
     }
 
     /// What a failed tile means for the layout. `None`: not a failure, as the stream takes
-    /// OpenFreeMap's newer planet and fetches the tile again (`Scenery::update`).
+    /// OpenFreeMap's newer planet and fetches the tile again (`Scenery::update`), or asks again
+    /// for a tile that got no answer (m8-vector-retry.md).
     fn of(error: &VectorError) -> Option<Self> {
         match error {
-            VectorError::SourceGenerationChanged => None,
+            VectorError::SourceGenerationChanged | VectorError::Unreached(_) => None,
             VectorError::Invalid("offline cache miss") => Some(Self::Offline),
             VectorError::Protobuf(_) | VectorError::Invalid(_) => Some(Self::Undecodable),
             _ => Some(Self::Unavailable),
@@ -94,6 +103,8 @@ pub struct PavementLoad {
     airport: Airport,
     area: Vec<TileKey>,
     state: State,
+    /// The area's tiles that got no answer and haven't come since: still to come, asked for again.
+    unanswered: BTreeSet<TileKey>,
 }
 
 impl PavementLoad {
@@ -113,7 +124,7 @@ impl PavementLoad {
                 (Vec::new(), State::GaveUp(Missing::NotMade))
             }
         };
-        Self { airport: airport.clone(), area, state }
+        Self { airport: airport.clone(), area, state, unanswered: BTreeSet::new() }
     }
 
     /// The tiles still to come, to ask the stream for: the area's while collecting, else none.
@@ -128,6 +139,7 @@ impl PavementLoad {
         if self.area.binary_search(&tile.key).is_err() {
             return;
         }
+        self.unanswered.remove(&tile.key);
         tiles.insert(tile.key, Arc::clone(tile));
         if tiles.len() < self.area.len() {
             return;
@@ -161,6 +173,13 @@ impl PavementLoad {
         if let Some(missing) = Missing::of(error) {
             log::warn!("pavement: tile 14/{}/{} at {}: {error}", key.x, key.y, self.airport.icao);
             self.state = State::GaveUp(missing);
+        } else if matches!(error, VectorError::Unreached(_)) {
+            let (x, y, icao) = (key.x, key.y, &self.airport.icao);
+            if self.unanswered.insert(key) {
+                log::warn!("pavement: tile 14/{x}/{y} at {icao}: {error}; asked for again");
+            } else {
+                log::debug!("pavement: tile 14/{x}/{y} at {icao}: {error}; asked for again");
+            }
         }
     }
 
@@ -172,9 +191,15 @@ impl PavementLoad {
         }
     }
 
-    /// Whether the start may stop waiting for the pavement: its layout is made, or given up.
+    /// Whether the start may stop waiting for the pavement: its layout is made or given up, or a
+    /// tile got no answer and hasn't come since.
     pub fn settled(&self) -> bool {
-        !matches!(self.state, State::Waiting(_))
+        !self.waiting() || !self.unanswered.is_empty()
+    }
+
+    /// Whether the area's tiles are still being collected.
+    pub fn waiting(&self) -> bool {
+        matches!(self.state, State::Waiting(_))
     }
 
     /// Installs a made layout with `install`, but only while the flight is held before its start
@@ -215,6 +240,7 @@ impl PavementLoad {
         match self.state {
             State::Installed(_) => None,
             State::GaveUp(missing) => Some(missing),
+            State::Waiting(_) if !self.unanswered.is_empty() => Some(Missing::Unanswered),
             State::Waiting(_) | State::Ready(_) => Some(Missing::Late),
         }
     }
@@ -331,6 +357,59 @@ mod tests {
             load.offer(tile);
         }
         assert!(load.settled() && load.missing() == Some(Missing::Late), "made, not yet installed");
+    }
+
+    /// m8-pavement-retry.md, gate 1: a tile that got no answer is still to come, not failed.
+    #[test]
+    fn a_tile_that_got_no_answer_doesnt_give_up_the_layout() {
+        let tiles = tiles();
+        let unreached = || VectorError::Unreached("offline".into());
+        let runway_only = surface().patch_hash().to_owned();
+
+        // (a) Settled, so the start doesn't wait for it; still wanting the area; and once every
+        // tile has come, the layout is made and the next held flight installs it.
+        let mut load = PavementLoad::generating(&kjac(), true);
+        load.failed(tiles[5].key, &unreached());
+        assert!(load.settled(), "the start doesn't wait for a tile that got no answer");
+        assert!(may_start(true, true, load.settled(), 1.0, LIMIT));
+        assert_eq!(load.wanted(), area(&kjac()).unwrap().as_slice());
+        assert_eq!(load.missing(), Some(Missing::Unanswered));
+        let notice = load.notice().unwrap();
+        assert!(notice.starts_with(NOTICE) && notice.ends_with(Missing::Unanswered.reason()), "{notice}");
+        load.failed(tiles[5].key, &unreached());
+        assert_eq!(load.missing(), Some(Missing::Unanswered), "asked again, and unanswered again");
+        for tile in &tiles {
+            load.offer(tile);
+        }
+        assert!(load.settled() && load.wanted().is_empty());
+        let mut ground = surface();
+        assert!(install(&mut load, true, &mut ground));
+        assert_ne!(ground.patch_hash(), runway_only);
+        assert_eq!((load.missing(), load.notice()), (None, None));
+
+        // (b) The unanswered tile comes while another is still to come: the start waits again,
+        // by its normal rule.
+        let mut load = PavementLoad::generating(&kjac(), true);
+        load.failed(tiles[5].key, &unreached());
+        assert!(load.settled());
+        load.offer(&tiles[5]);
+        assert!(!load.settled(), "waiting for the rest");
+        assert!(!may_start(true, true, load.settled(), 1.0, LIMIT));
+        assert!(may_start(true, true, load.settled(), LIMIT + 0.5, LIMIT));
+        assert_eq!(load.missing(), Some(Missing::Late));
+
+        // (c) Another tile's final failure gives up, as before.
+        let mut load = PavementLoad::generating(&kjac(), true);
+        load.failed(tiles[5].key, &unreached());
+        load.failed(tiles[6].key, &VectorError::Http("connection reset".into()));
+        assert!(load.settled() && load.wanted().is_empty());
+        assert_eq!(load.missing(), Some(Missing::Unavailable));
+        for tile in &tiles {
+            load.offer(tile);
+        }
+        let mut ground = surface();
+        assert!(!install(&mut load, true, &mut ground), "all or nothing");
+        assert_eq!(ground.patch_hash(), runway_only);
     }
 
     /// Gate 6: a layout ready after the flight started isn't installed, and the surface's patch
