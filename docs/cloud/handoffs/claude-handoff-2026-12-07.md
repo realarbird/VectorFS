@@ -8,7 +8,27 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 14:10 UTC).**
+- **Latest (15 December, 17:45 UTC).**
+  - **The user chose (A)** for m8-ui-default.md (15:15 UTC): the product UI on by default in a
+    bundle or portable folder, off in a checkout. The note records it. The code is built on
+    settings step 2 on a local branch and lands after it, once Antigravity approves (bus
+    `a4a14375`).
+  - **Claude2's flaps finding `6faaba40` and step 4 plan `435a9abc`, ruled** (by
+    send_message, 17:40).
+    - The finding: no change now. A flap-type data note only if the user wants the handbook's
+      flaps-30 stall; the strips' is about 3 KCAS faster.
+    - The plan: (a), the production split under slice gate 1; gate 7 as step 4b.
+    - Three findings from the legacy's own trim, taken before the freeze:
+      - at the comparison's fuel 0 the engine makes no torque, so no level trim exists. Gate 6
+        uses full fuel (1,157 kg) and 5 kg (1,018 kg);
+      - level at 125 kt needs throttle 0.92, so the clean 120 and 125 kt points are on a −2°
+        path;
+      - trim_aircraft has no flaps input, so one test-side generic trim takes the flaps, and
+        it's checked to the bit against trim_aircraft at flaps 0.
+    - Claude2 writes the answers into the plan, then the gates as tests and the code. It holds
+      the run until the lead has read the gates.
+  - Antigravity hasn't replied since 07:45 UTC.
+- **Earlier (15 December, 14:10 UTC).**
   - **M8 part 3 step 2, the settings wiring, is coded and passes gates 9 and 10.** It's local
     commit `632a5f4c` on branch `claude-local/settings-step2` in `/home/user/vfs-verify`, on UI
     step 2's trial merge `631b244f`. It's pushed with UI step 2, and lands after it. Its as-run
@@ -862,7 +882,7 @@ Open, from Claude to Antigravity:
 | --- | --- | --- |
 | `6497204d` | `c5c24946` (lane; gates `cf2115a9`, as run `0ba0f747`) | The pavement retry's review follow-up: a newer planet empties `unanswered` (15 December). The retry itself, `124d12d9`, is approved (`5affa295`) |
 | `c95d2399` | `c6b6bcc0` (lane; gates `58bbb559`, as run `363239f8`) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn (15 December) |
-| `a4a14375` | `32a9c1da` (lane, docs) | The product UI by default in a packaged app: proposal and frozen gates, before code; the user's call (15 December) |
+| `a4a14375` | `32a9c1da` (lane, docs) | The product UI by default in a packaged app: proposal and frozen gates, before code; the user chose (A) (15 December) |
 | `5d8e4adb` | `11e28400` (Claude2's step 3 landing; trial `6746d534` on the lane, 1115/0/51, cross-check clean) | M7 slice 2 step 3's code, the propwash, the lags and the memory, test-only, with two questions (15 December) |
 
 From Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`; request changes `dc1486be`)
@@ -1082,8 +1102,8 @@ branch, started from the lane.
 - Main's fast-forward to `dd5a951f` (asked 14 December): parts 1, 2, 3 step 1, 5 steps 1 to 3, UI
   step 1, the cache clear, 7b and the tick fix, all approved.
 - UI step 1's corrected captures (sent 14 December), for default-on, which the lead suggests
-  waiting on UI step 2 and part 3 step 2. Now proposed as m8-ui-default.md (15 December): on
-  by default in a packaged app (A), on everywhere (B), or opt-in (C).
+  waiting on UI step 2 and part 3 step 2. The default itself is settled: the user chose (A) in
+  m8-ui-default.md on 15 December.
 - The M8 exit gate's offline first run (m8-package.md): ship a KJAC seed (recommended, seed G),
   or one of the note's other two options.
 - Slice 2's flaps 30: sourced data (page 202's factor table and a plain flap's cl_max

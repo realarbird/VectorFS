@@ -1,8 +1,8 @@
 # M8: the product UI by default in a packaged app
 
-**Status: a proposal, with its gates frozen before code (15 December).** It's the lead's. It goes
-to Antigravity for review. Whether the product UI is on by default is the user's call
-(m8-ui-app-wiring.md, Q1), so nothing is coded before the user says yes.
+**Status: the user chose (A), the proposal below, on 15 December (15:15 UTC).** Its gates were
+frozen before code, and it's with Antigravity for review (bus a4a14375). It's the lead's. The code
+is built on settings step 2, so it lands after that, and only once Antigravity approves.
 
 ## Why
 
@@ -56,7 +56,7 @@ It's logged once at launch, for example: "ui: on (the packaged default)", "ui: o
   default. The user would test the bundle from Terminal with `--ui`, which the exit gate's
   "no Terminal" rules out.
 
-The lead recommends the proposal above, (A).
+The lead recommended the proposal above, (A), and the user chose it.
 
 ## Gates, frozen before code
 
