@@ -77,6 +77,10 @@ for as long as the app runs, each a DNS lookup and two ledger records.
 - **The cap**, 30 s rather than the tiles' 120 s, bounds how long after the network comes back
   the first request goes: at most 30 s, then each tile at its own next time, at most 120 s.
 
+**Another note's test.** m8-region-budget.md's gate 1 test loads again at once after its
+`Unreached` failure. In the wait, that load would fail without a request, so the test moves its
+clock 2 s on first. Its assertions don't change.
+
 **What doesn't change:** what's fetched online, every request that gets an answer, the budget's
 rules, the worker's retries within a try, the terrain streams, and every image.
 
