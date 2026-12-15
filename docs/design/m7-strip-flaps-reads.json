@@ -1,0 +1,323 @@
+{
+ "what": "The flaps' reads from NACA Report 661, Table I, under m7-strip-flaps.md section 3. Pass A only: pass B is made after this file is committed, and adds its digits to each value's B. A value counts only if both passes give the same digits (D1).",
+ "source": {
+  "report": "Abbott, I. H., and Greenberg, H., \"Tests in the Variable-Density Wind Tunnel of the N.A.C.A. 23012 Airfoil with Plain and Split Flaps\", NACA Report No. 661, 1939",
+  "copy": "NASA Technical Reports Server 19930091736, the PDF of 796564 bytes",
+  "pdf_sha256": "4053bdc27248f2bcd99b39ee996fc4e082abc5317f09edf6fdab8c7e4498a38d",
+  "table": "Table I, \"Characteristics of N.A.C.A. 23012 airfoil with 20-percent-chord plain and split flaps\", the report's page 381, the PDF's page 9",
+  "scan": "The PDF's page 9 is one 1-bit image, 2591 by 3326, CCITT, 300 by 300 ppi (pdfimages -list). So a 300 dpi render is the scan's own pixels, and pass B's 400 dpi render is a resampling of them, with no more detail. The passes are independent in their renders, crops and reading, not in their data."
+ },
+ "user_choice": "The user chose Report 661, Table I, on 15 December (00:01 UTC, \"Use NACA 661\", relayed by another session). The passes run before Antigravity's review of section 3's rule, under the rule as written (the lead's answer 5).",
+ "rows_read": "The plain flap's rows, upright, at 0°, 5°, 10°, 15°, 20° and 30°, in the c_l_max and α_l0 columns: 12 values, and nothing below 0° (section 3).",
+ "row_identification": [
+  "Each plain-flap deflection has two rows. The second row's airfoil cell reads \"23012 inv.\", with \"inv.\" on a line of its own under it, before the next pair. So \"inv.\" continues the label of the row above it: the first row of each pair is upright.",
+  "Checked on the layout alone: if \"inv.\" belonged to the row below it, the two -60° rows would both be upright, the first -45° row inverted, and the split flap's first row (5°) inverted, though the split flap has no pairs.",
+  "The 0° pair sits at the end of the negative block (-20°, -15°, -10°, -5°, -2°, -1°, 0°, 0° inv.). Its upright row is the one with C12 under PD and D2 under SE.",
+  "Footnote 1 (\"When the airfoil is inverted, a minus deflection of the flap indicates that the flap is deflected downward\") applies only to the inverted rows, which aren't read."
+ ],
+ "values": [
+  {
+   "row": "Plain flap, upright, 0°",
+   "deflection_deg": 0,
+   "column": "c_l_max, column (7)",
+   "A": "1.74",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 0°",
+   "deflection_deg": 0,
+   "column": "α_l0 (deg.), column (8)",
+   "A": "-1.2",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 5°",
+   "deflection_deg": 5,
+   "column": "c_l_max, column (7)",
+   "A": "1.83",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 5°",
+   "deflection_deg": 5,
+   "column": "α_l0 (deg.), column (8)",
+   "A": "-3.6",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 10°",
+   "deflection_deg": 10,
+   "column": "c_l_max, column (7)",
+   "A": "1.92",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 10°",
+   "deflection_deg": 10,
+   "column": "α_l0 (deg.), column (8)",
+   "A": "-6.0",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 15°",
+   "deflection_deg": 15,
+   "column": "c_l_max, column (7)",
+   "A": "2.02",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 15°",
+   "deflection_deg": 15,
+   "column": "α_l0 (deg.), column (8)",
+   "A": "-9.1",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 20°",
+   "deflection_deg": 20,
+   "column": "c_l_max, column (7)",
+   "A": "2.11",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 20°",
+   "deflection_deg": 20,
+   "column": "α_l0 (deg.), column (8)",
+   "A": "-10.5",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 30°",
+   "deflection_deg": 30,
+   "column": "c_l_max, column (7)",
+   "A": "2.19",
+   "B": null
+  },
+  {
+   "row": "Plain flap, upright, 30°",
+   "deflection_deg": 30,
+   "column": "α_l0 (deg.), column (8)",
+   "A": "-12.3",
+   "B": null
+  }
+ ],
+ "pass_a": {
+  "made": "15 December 2026, by Claude2",
+  "render": "pdftoppm 24.02.0: pdftoppm -f 9 -l 9 -r 300 -gray -png, 2592 by 3325",
+  "render_sha256": "aa49df5f282ee2ca496f5f3958d1110261ceb84c9008d2e33d2404ff57f4dd7c",
+  "crops": {
+   "rows": "Found by the ink profile of the deflection column (x 455 to 497): the upright rows' ink spans y (top, bottom), by deflection",
+   "row_y": {
+    "0": [
+     1227,
+     1247
+    ],
+    "5": [
+     1303,
+     1322
+    ],
+    "10": [
+     1378,
+     1399
+    ],
+    "15": [
+     1454,
+     1474
+    ],
+    "20": [
+     1529,
+     1549
+    ],
+    "30": [
+     1604,
+     1624
+    ]
+   },
+   "columns": "c_l_max x 988 to 1080 and α_l0 x 1084 to 1186, between the column rules at x 985, 1081 and 1189; each cell cropped from 6 px above its row's ink to 20 px below its top, or 4 px above to 24 px below",
+   "viewed": "First the six rows at 3x, with the airfoil and deflection cells beside the two value cells, to fix each row. Then each value cell at 8x (Lanczos), and the hard ones at 10x (nearest) and as their pixels."
+  },
+  "hard_glyphs": [
+   {
+    "cell": "5°, c_l_max, the last digit",
+    "read": "3",
+    "rival": "8",
+    "how": "The bold type closes most counters, so 3 and 8 look alike at this size. Set beside the same page's 8s (the Reynolds number column's 8.4 at 5°, 0°) and 3s (8.3 at 10°, α_l0's -12.3 at 30°), and scored by overlap (below).",
+    "overlap": {
+     "3 (α_l0 -12.3, 30°)": 0.695,
+     "3 (Reynolds 8.3, 10°)": 0.688,
+     "8 (Reynolds 8.4, 5°)": 0.645,
+     "8 (Reynolds 8.4, 0°)": 0.628,
+     "2 (c_l_max 2.02, 15°, last)": 0.628
+    },
+    "margin": "0.05 over the best 8: a close call, flagged for pass B and the lead."
+   },
+   {
+    "cell": "5°, α_l0, the digit before the point",
+    "read": "3",
+    "rival": "2",
+    "how": "Its lower half is heavily inked, so it could be a 2's flat base or a 3's lower bowl. Set beside the page's 2s (α_l0 -1.2 at 0°, -12.3's 2 at 30°) and 3s, and scored by overlap (below).",
+    "overlap": {
+     "3 (Reynolds 8.3, 10°)": 0.774,
+     "8 (Reynolds 8.4, 5°)": 0.711,
+     "3 (α_l0 -12.3, 30°)": 0.687,
+     "6 (α_l0 -3.6's 6, 5°)": 0.614,
+     "2 (c_l_max 1.92, 10°, last)": 0.607,
+     "2 (α_l0 -1.2, 0°)": 0.58
+    },
+    "margin": "0.17 over the best 2.",
+    "disclosed": "Before the overlap scores were computed, the reader had noticed that -3.6 makes the 5° shift half the 10° one and -2.6 doesn't. The read rests on the glyph comparison and the scores, but that thought came first."
+   }
+  ],
+  "other_scores": {
+   "what": "Three more glyphs were scored the same way as a check on the eye's read; each agreed with it.",
+   "15°, α_l0, 9": {
+    "9 (c_l_max 2.19, 30°, last)": 0.788,
+    "0 (α_l0 -10.5's 0, 20°)": 0.754,
+    "9 (c_l_max 1.92, 10°)": 0.731
+   },
+   "20°, α_l0, last digit 5": {
+    "5 (Reynolds 8.5, 20°)": 0.783,
+    "6 (α_l0 -3.6's 6, 5°)": 0.739
+   },
+   "30°, c_l_max, last digit 9": {
+    "9 (c_l_max 1.92, 10°)": 0.799,
+    "0 (α_l0 -10.5's 0, 20°)": 0.758
+   }
+  },
+  "overlap_score": "Each glyph is cut from the 1-bit render (ink below 128 of 255) by its columns, moved to its bounding box's corner, and compared with a reference glyph from the same render as intersection over union, the best over shifts of up to 2 px each way. The references are the reader's own reads of other cells; the score is an aid to the eye, not a rule.",
+  "seen_before": [
+   "The flaps note's glance (section 6): the page at 150 dpi, looked at whole, before the source was proposed.",
+   "This render at a third of its size, looked at whole to find the table's layout before any crop. No value was taken from it.",
+   "The PDF's text layer (its OCR) on page 9 wasn't read."
+  ]
+ },
+ "pass_b_plan": [
+  "Written down now, before pass B: the page rendered at 400 dpi the same way, its rows found by the same ink profile, and the 12 value cells cropped alone, without their row or column, and shown in an order shuffled by Python's random.Random(661). Each cell's digits are typed before the cells are mapped back to their rows.",
+  "Pass A's file isn't opened during pass B. Both passes are by the same reader in one session, so pass A's digits are in the reader's memory while pass B is typed: the shuffled, unlabeled cells are the mitigation, and the limit is disclosed here for the lead.",
+  "Any overlap score in pass B uses references from the 400 dpi render only."
+ ],
+ "hand_computation": {
+  "what": "From pass A's reads, before any code, by the frozen method (m7-strip-step1.md, \"The large-deflection factor, normalized\", and the profile's flaps_cl_max). D2 checks the code's table and increments against these to 1e-12 in every entry.",
+  "shift": {
+   "rule": "s(δ) = α_L0(0) - α_L0(δ), degrees, α_L0(0) = -1.2",
+   "5": "-1.2 - (-3.6) = 2.4",
+   "10": "-1.2 - (-6.0) = 4.8",
+   "15": "-1.2 - (-9.1) = 7.9",
+   "20": "-1.2 - (-10.5) = 9.3",
+   "30": "-1.2 - (-12.3) = 11.1"
+  },
+  "normalizer": {
+   "rule": "N₊ = Σ s·x / Σ x² with x = 0.550 δ, over +5° and +10°",
+   "work": "Σ s·x = 0.550 (2.4·5 + 4.8·10) = 0.550 · 60; Σ x² = 0.550² (25 + 100) = 0.550² · 125; N₊ = 60 / (125 · 0.550) = 0.48 / 0.550 = 48/55 = 0.87272727272727..."
+  },
+  "raw_factor": {
+   "rule": "r(δ) = s(δ) / (0.550 δ)",
+   "5": "2.4 / 2.75 = 48/55 = 0.87272727272727...",
+   "10": "4.8 / 5.5 = 48/55 = 0.87272727272727...",
+   "15": "7.9 / 8.25 = 158/165 = 0.95757575757575...",
+   "20": "9.3 / 11 = 93/110 = 0.84545454545454...",
+   "30": "11.1 / 16.5 = 37/55 = 0.67272727272727..."
+  },
+  "ratio": {
+   "rule": "r(δ) / N₊ = s(δ) / (0.48 δ): the 0.550 cancels, so the table doesn't depend on it",
+   "5": "2.4 / 2.4 = 1",
+   "10": "4.8 / 4.8 = 1",
+   "15": "7.9 / 7.2 = 79/72 = 1.09722222222222...",
+   "20": "9.3 / 9.6 = 31/32 = 0.96875",
+   "30": "11.1 / 14.4 = 37/48 = 0.77083333333333..."
+  },
+  "factor_table": {
+   "rule": "(0, 1), then min(1, r(δ) / N₊) at 5°, 10°, 15°, 20° and 30°; δ in radians is δ° · π / 180",
+   "entries": [
+    {
+     "deflection_deg": 0,
+     "deflection_rad": 0.0,
+     "factor": 1.0,
+     "work": "(0, 1)"
+    },
+    {
+     "deflection_deg": 5,
+     "deflection_rad": 0.08726646259971647,
+     "factor": 1.0,
+     "work": "min(1, 1) = 1"
+    },
+    {
+     "deflection_deg": 10,
+     "deflection_rad": 0.17453292519943295,
+     "factor": 1.0,
+     "work": "min(1, 1) = 1"
+    },
+    {
+     "deflection_deg": 15,
+     "deflection_rad": 0.2617993877991494,
+     "factor": 1.0,
+     "work": "min(1, 79/72) = 1, capped"
+    },
+    {
+     "deflection_deg": 20,
+     "deflection_rad": 0.3490658503988659,
+     "factor": 0.96875,
+     "work": "min(1, 31/32) = 31/32"
+    },
+    {
+     "deflection_deg": 30,
+     "deflection_rad": 0.5235987755982988,
+     "factor": 0.7708333333333334,
+     "work": "min(1, 37/48) = 37/48"
+    }
+   ],
+   "capped": [
+    "15°: 79/72 = 1.0972 capped to 1"
+   ],
+   "at_one_exactly": "5° and 10° are 1 exactly, since N₊ is fitted through them and the two shifts are in proportion (2.4 / 5 = 4.8 / 10). They aren't capped; in floating point either may land a few ulp either side of 1 before min."
+  },
+  "tau": {
+   "rule": "τ(cf) = 1 - (θ - sin θ) / π, cos θ = 2 cf - 1 (glauert_tau)",
+   "0.20": "cos θ = -0.6, θ = acos(-0.6) = π - acos(0.6) = 3.141592653589793 - 0.9272952180016123 = 2.214297435588181; sin θ = √(1 - 0.36) = 0.8 (0.8000000000000002 in binary64); (θ - sin θ) / π = 1.4142974355881806 / 3.141592653589793 = 0.45018485575210077; τ = 0.5498151442478992",
+   "0.26": "cos θ = -0.48, θ = acos(-0.48) = π - acos(0.48) = 3.141592653589793 - 1.0701416143903084 = 2.0714510391994847; sin θ = √(1 - 0.2304) = √0.7696 = 0.8772684879784524; (θ - sin θ) / π = 1.1941825512210325 / 3.141592653589793 = 0.38012011196183565; τ = 0.6198798880381644",
+   "scale": "τ(0.26) / τ(0.20) = 0.6198798880381644 / 0.5498151442478992 = 1.1274332737525952"
+  },
+  "cl_max_increment": {
+   "rule": "(c_l_max(δ) - c_l_max(0)) · τ(0.26) / τ(0.20), c_l_max(0) = 1.74, as the profile's flaps_cl_max; (0, 0) first",
+   "entries": [
+    {
+     "deflection_deg": 0,
+     "deflection_rad": 0.0,
+     "increment": 0.0,
+     "work": "(1.74 - 1.74) · k = 0"
+    },
+    {
+     "deflection_deg": 5,
+     "deflection_rad": 0.08726646259971647,
+     "increment": 0.10146899463773357,
+     "work": "(1.83 - 1.74) · k = 0.09 · 1.1274332737525952"
+    },
+    {
+     "deflection_deg": 10,
+     "deflection_rad": 0.17453292519943295,
+     "increment": 0.20293798927546713,
+     "work": "(1.92 - 1.74) · k = 0.18 · 1.1274332737525952"
+    },
+    {
+     "deflection_deg": 15,
+     "deflection_rad": 0.2617993877991494,
+     "increment": 0.3156813166507267,
+     "work": "(2.02 - 1.74) · k = 0.28 · 1.1274332737525952"
+    },
+    {
+     "deflection_deg": 20,
+     "deflection_rad": 0.3490658503988659,
+     "increment": 0.4171503112884602,
+     "work": "(2.11 - 1.74) · k = 0.37 · 1.1274332737525952"
+    },
+    {
+     "deflection_deg": 30,
+     "deflection_rad": 0.5235987755982988,
+     "increment": 0.5073449731886679,
+     "work": "(2.19 - 1.74) · k = 0.45 · 1.1274332737525952"
+    }
+   ]
+  },
+  "arithmetic": "The rational steps are exact (Python's fractions). acos, sin and the products in τ, the scale and the increments are binary64 (Python 3.13's math module, the platform's libm), printed to 17 significant digits, independent of the profile's code."
+ }
+}

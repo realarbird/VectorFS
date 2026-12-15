@@ -1,9 +1,8 @@
 # M7 slice 2: the flaps' data
 
-**Status: a draft, docs only, reviewed by the lead (14 December, 14:36 UTC).** The lead's
-answers are folded in, marked "(the lead)", and listed at the end. The source goes to the user.
-Nothing is read until the user answers. Nothing here is admitted, and nothing in it has been
-read under any rule.
+**Status: the user chose Report 661, Table I (15 December). Pass A is recorded; pass B isn't
+made yet.** The lead's review (14 December, 14:36 UTC) is folded in, marked "(the lead)", and
+listed at the end. Nothing here is admitted, and the profile hasn't changed.
 - **Why it exists.** B's note, section 4, found that flaps 30 is a question of data, not of B.
   The lead's answer 4 put B's admission behind this note:
   - the flaps' data must be sourced, and must pass F1 to F3 (section 4 below);
@@ -205,3 +204,27 @@ normalized"), with nothing new:
    10⁻¹² (section 4).
 5. **The order** is section 5's. The rule goes to Antigravity when it returns, and the passes
    may come first, under the rule as written, once the user has chosen.
+
+## The user's answer and pass A (15 December)
+
+- **The source.** The user chose Report 661, Table I ("Use NACA 661", 00:01 UTC, relayed by
+  another session). Under answer 5, the passes run before Antigravity reviews section 3's rule,
+  under the rule as written.
+- **Pass A** is in `docs/design/m7-strip-flaps-reads.json`. It holds the 12 reads, how the rows
+  were identified, the crops, the hand computation for D2, and what was seen first.
+  - **The scan is 1-bit at 300 ppi.** So pass B's 400 dpi render is a resampling of the same
+    pixels. The two passes are independent in their renders, crops and reading, but not in
+    their data.
+  - **Two glyphs were hard,** both in the 5° row. For each, the read rests on a comparison
+    with the page's own digits, and both rivals are recorded.
+    - c_l_max's last digit, read 3 over 8, by a margin of 0.05 in an overlap score: a close
+      call.
+    - α_l0's digit before the point, read 3 over 2, by a margin of 0.17. Before that score was
+      computed, the reader had noticed that −3.6 makes the 5° shift half the 10° one. That's
+      disclosed in the file.
+  - **The hand computation** gives the factor table (0, 1), (5°, 1), (10°, 1), (15°, 1, capped
+    from 79/72), (20°, 31/32) and (30°, 37/48). It also gives the five increments, 0.09 to 0.45,
+    each scaled by τ(0.26) / τ(0.20) = 1.1274332737525952.
+- **Pass B's method,** written down before it's made, is in the file. It uses the 12 cells
+  alone, without their labels, in a shuffled order. Both passes are by the same reader, so pass
+  A is in the reader's memory during pass B. That limit is disclosed for the lead.
