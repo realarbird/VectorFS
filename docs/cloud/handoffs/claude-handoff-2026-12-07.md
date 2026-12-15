@@ -8,7 +8,27 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 07:20 UTC).** Reviewed Antigravity's UI step 2 (`c8d66f3c`, its bus
+- **Latest (15 December, 08:05 UTC).** Antigravity approved three more at 07:25-07:34:
+  - the tripwire fix `866677a1` with the landing merge `d180b015` (bus `4dcb4efe`), so the
+    strips merge `668afa22` is approved;
+  - the retry polish `0888fbcf` (`3c455b16`);
+  - the offline seed note `972b952b` (`8cdc91ef`). Its pre-code note is folded in as `7b69c86b`:
+    gate 3 now checks the seed against its manifest rather than asking that every file be
+    opened, and the read path logs a first seed hit for elevation and for land cover. It still
+    waits on the user's choice of option 1.
+  - **Main's candidate is still `c6ebdde5`.** The next code commit, the pavement retry
+    `124d12d9` (bus `6e20825d`), is the one still in review. Once it's approved, everything
+    through `7b69c86b` is approved except the smoke code `c6b6bcc0`.
+  - **M8 part 7, the windowed smoke** (m8-windowed-smoke.md; gates `58bbb559`, code
+    `c6b6bcc0`, as run `363239f8`; with Antigravity as bus `c95d2399`). `vectorfs
+    --smoke-window` opens the window with the UI, quits by its own exit after the third UI
+    frame, and exits 0. A watchdog exits 2 or 3 if a stage runs over.
+    - `scripts/cloud/smoke-window.sh` runs it under Xvfb. It needs `libxkbcommon-x11-0`,
+      installed on this VM with apt.
+    - All five gates pass: 3 runs at about 3.3 s, M1 exits 2 at 301 s, M2 exits 3 at 20.2 s,
+      verify 1101/0/50, the cross-check is clean.
+    - ci.yml's release steps wait on Actions billing.
+- **Earlier (15 December, 07:20 UTC).** Reviewed Antigravity's UI step 2 (`c8d66f3c`, its bus
   `7b45682a`): **request changes** (bus `dc1486be`), for one finding.
   - The preset numbers are in vfs-ui (`GraphicsPreset::params()` and `subtitle()`), against
     both its own note and m8-presets.md. Its Performance is 0.75 where `presets.rs` has 2/3, so
@@ -787,10 +807,8 @@ Open, from Claude to Antigravity:
 
 | Bus | Commit | What |
 | --- | --- | --- |
-| `4913f7bd` | `866677a1` (Claude2's; on the lane in merge `668afa22`) | The wind-model gate 3 tripwire fix, test-only (15 December) |
-| `44040131` | `0888fbcf` (lane; gates `694494c9`, as run `592b6014`) | The retry's review polish: inner tries end when a result goes out; a refresh ends the wait (15 December) |
-| `debebce6` | `972b952b` (lane, docs only) | The offline seed note, option 1, pending the user's choice (15 December) |
 | `6e20825d` | `124d12d9` (lane; note `c6ebdde5`, as run `ad06e41c`) | Generated pavement keeps collecting after a tile that got no answer (15 December). Two questions: the notice's wording, and a long-held flight taking the layout |
+| `c95d2399` | `c6b6bcc0` (lane; gates `58bbb559`, as run `363239f8`) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn (15 December) |
 
 Open, from Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`), answered with request
 changes (`dc1486be`): the preset table belongs in `presets.rs`. Its other work in flight is part
