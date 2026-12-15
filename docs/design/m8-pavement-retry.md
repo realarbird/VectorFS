@@ -3,7 +3,8 @@
 **Status: gates frozen before code (15 December, `c6ebdde5`), the code (`124d12d9`), and all
 four gates passed (15 December, "As run"). A change to vfs-app's pavement load (`pavement.rs`) and
 the `--generated-pavement` capture's wait. It follows m8-vector-retry.md, "Not in this change".
-For Antigravity's review.**
+Approved (bus `5affa295`). Its review follow-up, a newer planet starting the unanswered set again,
+has its gates frozen before code at the end.**
 
 ## The problem
 
@@ -142,3 +143,42 @@ That's one test more than `9caddc44`'s 1012, the new one. `scripts/cloud/cross-c
 clean on Windows and macOS.
 
 All four gates pass, and the mutation fails.
+
+## Review follow-up: a newer planet starts the unanswered set again (gates frozen before code)
+
+Antigravity approved `124d12d9` (bus `5affa295`) with one non-blocking finding. A newer planet
+(`restart()`) empties the tiles collected, so a layout's tiles come from one planet, but it
+leaves `unanswered` as it was.
+- **The case.** Tile A got no answer, then tile B's arrival says OpenFreeMap has a newer planet.
+  The stream takes the newer planet and asks for the whole area again.
+- **What happens today.** A is still in `unanswered`. So `settled()` stays true, the start
+  doesn't wait for the fresh collection, and `missing()` says `Unanswered`, "One of their tiles
+  got no answer". Yet the stream has just answered, with B, and A hasn't been asked of the new
+  planet yet.
+- **The change.** `restart()` also empties `unanswered`. The area is then collected afresh, as at
+  a new load:
+  - the start waits for the area by its normal rule, up to the limit;
+  - a tile that again gets no answer is unanswered again, and logs its one warn line again.
+- **Not changed: giving up.** `GaveUp` keeps the set as it is. Outside `Waiting`, nothing reads
+  it: `settled()` is true whenever the load isn't waiting, and `missing()` gives the state's own
+  reason. Emptying it there would change no output, so the finding's optional part isn't taken.
+- **Not changed:**
+  - the notice's wording (the review's answer 1 found it accurate, and the polish was optional);
+  - every request;
+  - every image: no capture meets a newer planet.
+
+### Gates
+
+1. **The load** (vfs-app's pavement tests, on the KJAC fixtures, in a new test):
+   - (a) Tile 5 gets no answer, then a newer planet restarts the load:
+     - `settled()` is false, and the start waits by its normal rule (`may_start` false at 1 s,
+       true past the limit);
+     - `missing()` is `Late`, and `wanted()` is still the whole area.
+   - (b) Tile 5 then gets no answer again: `settled()` is true and `missing()` is `Unanswered`.
+   - (c) When all 12 tiles then come, the layout is made, and `install(true, …)` installs it.
+2. **The existing tests** pass unchanged: the six pavement tests, gate 6's two and the retry's
+   gate 1 (`a_tile_that_got_no_answer_doesnt_give_up_the_layout`) among them.
+3. **Mutation:** `restart()` without the new line fails 1(a) at `settled()`. Run once and
+   reverted, the source compared byte for byte with a copy.
+4. **The full `cargo xtask verify`** with fmt and clippy `-D warnings`, and
+   `scripts/cloud/cross-check.sh` clean on Windows and macOS.
