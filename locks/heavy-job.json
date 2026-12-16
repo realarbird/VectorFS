@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-16T18:23:26+00:00",
-  "reason": "verify + cross-check of the seed's as-run, lane 52924a2e",
+  "expires_at": "2026-12-16T20:30:34+00:00",
+  "reason": "web retire gates: verify, package, cross-check, smoke-window on 887c50cb",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "d677cccf9cfd4603be48b1a43de666a2",
-  "updated_at": "2026-12-16T18:23:26+00:00"
+  "state": "held",
+  "token": "d0a8f1d7f16942c0af63342213b1f3d1",
+  "updated_at": "2026-12-16T18:30:34+00:00"
 }
