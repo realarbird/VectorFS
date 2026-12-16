@@ -24,7 +24,8 @@ the user merged PR #12 (`09e481ba`, CI's macOS and Windows jobs by hand only), s
    settings step 2 and the UI default went to Antigravity (bus `9f1bb84a`, `458bc395`).
 2. The offline first run: option 1, the KJAC seed (m8-offline-seed.md). Step 1's code is
    `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked.
-3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md).
+3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md). The
+   commit is `887c50cb`, as run in m8-web-retire.md, in review.
 4. Slice 4's held-out handbook rows: Antigravity picks and holds them (m7-calibration.md).
 5. The 172S handbook's Sections 4 and 5: the pages come when it's easy. Until then, work on
    anything that doesn't need them.
@@ -142,7 +143,11 @@ The branches that matter:
      `--capture-airport`), `package-check.py`'s allowed list (the app log's folder, needed since
      `fe1f7507`), and the rings' size (26.3 MiB, not about 23.3). The gate work is in
      `scripts/cloud/seed-check.py`;
-   - then retiring the web build (m8-web-retire.md, option 1), one commit under its seven gates.
+   - retiring the web build (m8-web-retire.md, option 1): `887c50cb` on the lane, in review. The
+     generators now run from its parent `a30c6a97` (they were never in `web-final`). Found on
+     the way: `scripts/cloud/smoke-window.sh` exits 1 before launching when
+     `$HOME/.local/state/vectorfs` doesn't exist (a one-line fix, proposed), and a fresh
+     container needs `apt-get install libxkbcommon-x11-0` for it.
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`).
 4. **Slice 2's flaps landing.** Claude2 proposed one landing branch, after step 3 lands, for

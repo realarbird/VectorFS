@@ -3,7 +3,9 @@
 **Status: the user chose option 1, remove it all, generators included (16 December, 16:01
 UTC).** The commit follows under the gates below, and lands only once Antigravity approves it.
 Files the survey missed, and where each goes, are under "Found before the commit", written
-before any file was removed.
+before any file was removed. The commit is `887c50cb`, as run below: gates 1, 4, 5, 6 and 7
+pass, gate 2 passes for the data, and gate 3 fails only on the app log's folder, as the seed's
+did. It's in review.
 The survey as written before the choice follows. Part 8 was the user's call
 (m8-plan.md: "With the user's word, the web, Tauri, Android and Node sources go, in one reviewed
 commit"). This note lists what that commit would remove and what has to stay. It also lists the
@@ -172,3 +174,66 @@ follows only settles where each file goes, so that gate 6's search has an answer
    label) and where the generators now run.
 
 Antigravity reviews the commit before it lands.
+
+## As run (16 December)
+
+The commit is `887c50cb`, on the lane, on its parent `a30c6a97`. It removes 206 files and moves 5
+(237 changed, 31,305 lines out). Its message lists what was removed, moved and rewritten.
+
+One detail differs from "Found before the commit": that section names `cfe75e91` as the removal's
+parent. Committing that section's own last paragraph made the parent `a30c6a97`. The READMEs and
+the records name `a30c6a97`, and both commits hold the same TypeScript and generators.
+
+1. **Passes.** The full verify of `887c50cb`: 80 results, 1,147 passed, 0 failed, 50 ignored,
+   exit 0. That's the parent's code's count (`52924a2e`, the same code: 1,147/0/50). No Rust test
+   changed. Three Rust sources changed, in comments only (`metar.rs`, `palette.rs`,
+   `displays.rs`). The Tauri shell's own Rust went with it, as planned: its 7 tests (`metar.rs` 4,
+   `tiles.rs` 3) were outside the workspace and never in verify's count.
+2. **Passes for the data, with the README line the note plans.** The manifest, the 37 cases and
+   `tolerances.json` are byte-identical to the parent's. `git diff --stat` on the folder isn't
+   empty, though: it shows the README, which gained the line "What stays" asks for (where the
+   recorder runs now; 4 lines with the rewrap). The gate's wording and the note's plan disagree
+   there, and I followed the plan.
+3. **The package builds; `package-check.py` fails only on the app log's folder.**
+   - `cargo xtask package` built the Linux tree (301 files, the seed's 278 from `--seed-from`),
+     and the macOS and Windows trees with `--stand-in` (303 and 301 files). All exit 0.
+   - `package-check.py` on the three: gate 1 passes for each, and gates 3 and 4 pass. Gate 2:
+     both runs exit 0, nothing under the checkout or the storage root is looked at, nothing is
+     written inside the tree, and 11 of 11 data and assets files are opened. It reports FAILED on
+     "5 paths written elsewhere", the same five as on the seed's runs: the app log's folder
+     `HOME/.local/state/vectorfs` and its two files, which m8-package.md's allowed list predates
+     (since `fe1f7507`). That's ruling 3 asked in the seed's review (bus `9a98066d`). This commit
+     doesn't change it.
+4. **Passes.** `scripts/cloud/cross-check.sh`: clean for `x86_64-pc-windows-msvc` and
+   `aarch64-apple-darwin`.
+5. **Passes, on the third run.** `scripts/cloud/smoke-window.sh` with the packaged tree's binary:
+   exit 0, one smoke-window line ("FirstRun drawn in 3 frames, 8.7 s after launch"), crash
+   reports 0 before and 0 after, 0.1 s from the line to the exit. The two runs before it failed
+   on this container, not on the commit:
+   - **First, exit 1 with no output.** The script counts crash reports with `find` in
+     `$HOME/.local/state/vectorfs`, under `set -euo pipefail`. When that folder doesn't exist,
+     `find` fails, the count's command substitution fails, and the script exits 1 before it
+     starts the app. A fresh `HOME` shows it on its own: exit 1, no output, nothing launched.
+     The app-log as-run's runs passed because `--smoke` had made the folder first. The later
+     runs made the folder first, empty, which doesn't change the count the gate checks. The fix
+     (count 0 for a missing folder) is a one-line change to the script, proposed for review, not
+     made here.
+   - **Second, exit 101.** This fresh container lacked `libxkbcommon-x11`, which the script
+     names as a prerequisite. The app's crash report says so ("Library libxkbcommon-x11.so could
+     not be loaded"). After `apt-get install libxkbcommon-x11-0`, the third run passed.
+6. **Passes, with the matches listed.** The search, its terms taken as words, and `src/`,
+   `android/` and `server/` only where they start a path (so `crates/x/src/` doesn't count), over
+   the tree outside the records "What stays" names (the design notes, coordination logs,
+   handoffs, the overhaul plan and `docs/baseline`):
+   - records "What stays" lists: the golden manifest (20 source paths), `airport_data.rs`,
+     `dims.json`, the METAR fixture and its test's label;
+   - the generators' READMEs where they name `web-final`: the golden README ("No npm install is
+     needed", beside where the recorder runs now);
+   - three that aren't the web build's paths: `vfs-app/Cargo.toml`'s `path = "src/main.rs"`, and
+     V8's own source paths in `fdlibm/oracle.rs` and `LICENSE-V8`.
+7. **Passes.** The commit message lists what a gate still reads (the golden traces, manifest and
+   tolerances; the METAR fixture's label; the generators' outputs) and where the generators run
+   now (`a30c6a97`, and why not `web-final`).
+
+**For review:** the two disclosures above (gate 2's README line, and gate 5's container and
+script), the scope settled before the commit, and the one-line fix to `smoke-window.sh`.
