@@ -15,7 +15,7 @@ can't link or open the macOS app.
 | 3. Online | Ready, once the cache bounds land | The land cover and snow map bounds (`ec473801`) are in review |
 | 4. Settings persist | Coded, local only | Settings step 2 and the UI default are in the local UI stack. It lands after the user's look at UI step 2's screens 05-10, then review |
 | 5. Logs | Ready for crashes | Crash reports go to `~/Library/Logs/VectorFS`. The ordinary log is lost when the app is opened from Finder (below) |
-| 6. Relaunch | Coded, local only | With the UI stack, a second launch skips the welcome screen and opens in flight at the last flight. "Starts faster" hasn't been timed anywhere yet |
+| 6. Relaunch | Coded, local only | With the UI stack, a second launch skips the welcome screen and opens in flight at the last flight. On Linux (lavapipe, a capture flight), the terrain under the start was ready 54.5 s after launch with an empty cache and 22.0 s with a warm one (m8-package.md, rows 3 and 4). The Mac's times are what this check measures |
 
 So the check can't pass all six until the UI stack lands and the seed is chosen and built. It's
 still worth running earlier: everything but item 2 can be checked once the UI stack is on the
