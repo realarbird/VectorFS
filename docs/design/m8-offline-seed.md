@@ -39,10 +39,12 @@ and WorldCover 2021's blocks.
 **Step 2: buildings,** in a later amendment with its own gates. The vector tiles do change: each
 planet has a generation, and the cache keeps a journal, region ledgers and each tile's HTTP
 policy. A seed of them needs its own design (below, "Step 2, sketched"). It adds about 0.9 MiB.
+**Set aside on 16 December:** OpenFreeMap's terms don't cover shipping its tiles, and the user
+chose no buildings in the seed for now (below, "The user's choice").
 
 Step 1 is enough for the exit gate's item 2 as written: "a flight can start at KJAC and be
-flown", with a notice for what's missing. Step 2 makes the first offline flight look like the
-second.
+flown", with a notice for what's missing. Step 2 would have made the first offline flight look
+like the second.
 
 ## Step 1: what the seed holds
 
@@ -122,7 +124,7 @@ METAR.
 - `may_start`, the kit, the replay and its identity;
 - a checkout's runs, which have no seed.
 
-**The notice.** Offline, the data status already reports imagery (and buildings, before step 2)
+**The notice.** Offline, the data status already reports imagery and buildings
 as missing (m8-data-status.md). The UI's notice is Antigravity's. Nothing new is needed for the
 seed.
 
@@ -402,6 +404,14 @@ So step 2 as sketched needs a decision first. The options:
 
 The other three questions above (ODbL share-alike, mixed generations, the retry) wait on this
 choice, since option 3 changes all three.
+
+### The user's choice (16 December, 20:56 UTC): option 1, no buildings in the seed
+
+The seed stays step 1's: elevation, land cover and the kit. On a first launch offline, the data
+status names buildings missing, as m8-data-status.md already does, and they stream in on the first
+launch online, as today. Nothing changes in the code or the gates. Step 2 isn't built, and its
+three open questions stay open. The sketch and the terms above stay as a record, in case options 2
+or 3 come back.
 
 ## Not in this change
 

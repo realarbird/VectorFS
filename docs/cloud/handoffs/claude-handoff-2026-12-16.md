@@ -24,6 +24,8 @@ the user merged PR #12 (`09e481ba`, CI's macOS and Windows jobs by hand only), s
    settings step 2 and the UI default went to Antigravity (bus `9f1bb84a`, `458bc395`).
 2. The offline first run: option 1, the KJAC seed (m8-offline-seed.md). Step 1's code is
    `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked.
+   Step 2, buildings: OpenFreeMap's terms don't cover shipping its tiles (`96ccba91`), and the
+   user chose option 1 at 20:56 UTC, no buildings in the seed for now. Step 2 isn't built.
 3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md). The
    commit is `887c50cb`, as run in m8-web-retire.md, in review (bus `d7aa2bed`).
 4. Slice 4's held-out handbook rows: Antigravity picks and holds them (m7-calibration.md).
