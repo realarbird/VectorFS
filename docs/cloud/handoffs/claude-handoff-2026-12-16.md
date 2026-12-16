@@ -107,7 +107,10 @@ The branches that matter:
 3. **Slice 2's flaps landing.** Claude2 proposed one landing branch, after step 3 lands, for
    the flaps profile (`a186c91`, Report 661's tables), step 3a (`06d1b0f`) and the flaps
    finding's harness (`1734843`). None of them is in step 3's landing `11e28400` or on the lane.
-   Check their reviews on the bus before building it.
+   They have no review request of their own yet. Step 3's request (`5d8e4adb`) announced them as
+   one landing request in two parts, to be built from the lane once step 3 is on it, and step 4's
+   (`b1b35418`) names `1734843` as the third part. So: step 3 lands, then build the landing from
+   the lane, verify it, and send it.
 4. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
 5. **Work that needs no one** (docs and notes before code, per the gates rule):
