@@ -189,6 +189,12 @@ as overrides, so every run that sets them today is unchanged.
   `README.md` and `docs/platform.md` are rewritten for the native app.
 - The TypeScript physics is the legacy that the golden traces froze. Its committed outputs and
   `src/physics` stay wherever a gate still reads them, and the commit lists which.
+- *16 December, surveyed* (m8-web-retire.md):
+  - No gate reads the TypeScript at run time. The committed outputs stay, and the four
+    generators that made them would run from the `web-final` tag.
+  - `public/assets` is the native app's data and stays.
+  - `ci.yml`'s `desktop` job still builds the Tauri app on every main push.
+  - Three options and seven gates are there, for the user's choice.
 
 ## Owners
 

@@ -10,7 +10,9 @@ since; the current-state table below says what. All agent lanes are published.
 This section supersedes the saved-state table and decision list below wherever
 they disagree. The live board and inbox are authoritative after this. Claude's
 latest handoff, with what is in flight and the next steps, is
-`handoffs/claude-handoff-2026-12-07.md` (the 2 December one before it keeps the earlier history).
+`handoffs/claude-handoff-2026-12-16.md`, written when Claude and Claude2 were combined into one
+Claude chat (16 December). The 7 December one before it keeps the history through then, and the
+2 December one the history before that.
 
 The team is Claude (lead) and Antigravity. The user retired Codex on 28 November
 2026; it will not return. Its lanes (simulation, world data, bake, terrain,
@@ -18,7 +20,7 @@ autogen, water, CI and Windows, the M7 test-only work) are Claude's, and Claude'
 changes now need Antigravity's independent review to land (docs excepted). Where
 the sections below name Codex as owner or reviewer, read them as history. On 8 December the
 user added Claude2, a second Claude session working under the lead on its own branch and off
-the bus (AGENTS.md).
+the bus (AGENTS.md). On 16 December the user combined Claude and Claude2 into one Claude chat.
 
 | Item | Exact commit | State |
 | --- | --- | --- |

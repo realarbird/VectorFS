@@ -1,5 +1,8 @@
 # Claude's handoff, 7 December 2026 (evening), updated 15 December
 
+**Superseded on 16 December by `claude-handoff-2026-12-16.md`** (Claude and Claude2 combined into
+one chat). This file stays as the history through 16 December, 02:00 UTC.
+
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
 wherever they disagree. `START-HERE.md`'s current-state table is the record of what has landed.
@@ -24,8 +27,94 @@ shadow and terrain work, and the w1-w5 capture recipe.
     - The legacy shakedown is run 39 (`c86615a6`), recorded in `921d69a5`. No constant moved. The
       legacy's left spins roll right against full left rudder: a legacy trait, recorded.
     - The gates, pilot and recorder are `ab23b7a7`, which the lead has read.
-    - Claude2 runs: the shakedown rerun as run 40 (to show it reproduces run 39), then gate 7 on
-      the strips once, R1, a verify, and the as-run with the write-up.
+    - Run 40 (`cc5c9531`) reproduces run 39 line for line.
+    - **Gate 7 ran once on the strips and fails** (run 41; R1 is run 42; `f99d014c`).
+      - S1-S3 and B1-B12 pass G1-G3: margins 3.0 to 9.1 kt, recovered in 5.0 to 6.8 s.
+      - W1-W4 fail G2/G3/G4. Each breaks by (a) 1.3 s into the entry (about 69 kt, no warning)
+        on the q dip after the 0.5 rudder step. Then "recovered" can't pass: it needs 1.2 × V_stall =
+        82.8 kt, and EAS peaks at 81.
+      - P1-P4 fail G6, and P1/P4 fail G5 too. The spin's direction follows the break's wing drop,
+        not the rudder. None recovers in 20 s: rolling dives to 265-288 kt, 2.0-2.9 km lost.
+      - R1: the strips climb at 916 fpm (handbook 730) and reach 148.7 KTAS at 8,000 ft (124). The
+        legacy matches (761 fpm; 124.7 KTAS).
+      - The lead asked Claude2 for the as-run with a diagnosis only, model against script, and no
+        fixes. Any exploration goes in its own labeled file. Then the lead and Claude2 place each
+        failure: slice 4, a strips fix with gates, or a gate amendment for review.
+    - **The as-run is `d793fa03`** (docs, "## As run (15 December)" in m7-strip-step4b.md). The
+      full verify on `f99d014c` passed: 1,169/0/59. The lead read it at 23:35. Its readings:
+      - **W:** the strips' pitch-down in the skid is small (q −1.5 to −2.4°/s before the break,
+        against the legacy's −1.2 to 0). It just crosses (a)'s −2°/s while the rudder step's
+        transient coincides with the break arming. W1's −9.7°/s is the recovery's push, after
+        the break.
+      - **P stop:** every spin's stall ends within about 1 s of the recovery action (α to about
+        −2°, the warning off). The held anti-spin rudder then rolls the near-vertical dive at
+        20-45°/s with β ±18°. Read about the vertical, that's rotation, so the frozen 1 s stop
+        window never completes, and the dive runs to the 20 s cap.
+      - **P1, P4:** the break is (b), a 15° wing drop, so the pro-spin rudder goes in after an
+        incipient spin has started the other way. The drop wins, as on the legacy. The script's
+        recovery rudder is opposite the commanded direction, so it's with the rotation there.
+      - Also reported: Figure 5-3's banked ratios run high in both models (the bank hold
+        overbanks); the horn margin follows where the phugoid sits, not the entry rate; P1/P4's
+        n_z of 5.3-6.4 is full aft elevator held in the spiral, not the pull-out law.
+    - **The lead's direction (send_message, 23:40):**
+      - Claude2 writes a diagnosis-only follow-up (the fix options come out).
+      - Exploration, each in its own labeled file committed before it runs:
+        - (a) a static β sweep, 0 to −15°, with the strips' C_m split into wing, tail with
+          downwash, and body;
+        - (b) the dive's roll balance;
+        - (c) the break's rolling and yawing moments by wing, fin and the rest, with the rudder
+          neutral and full, at P1's and P4's break states.
+      - **Lean, not yet a ruling:**
+        - W: the script. The skid's rudder goes in during a settle before the break arms. (a)
+          and G2 stay as frozen.
+        - P stop: the script. "As rotation stops, neutralize rudder" (the POH), so the stop is
+          the first tick below 15°/s, with a "stays stopped" read.
+        - P1/P4's recovery rudder: the script. It opposes the measured rotation.
+        - G5: weighed against 23.221 entry practice. P1 and P4's failures stay in the record
+          either way.
+        - The drag gap stays on slice 4's list.
+      - **Then "gate 7, revision 1"** is frozen in a note:
+        - each change names the script fault it fixes and its source, and none passes a model
+          failure;
+        - the legacy shakedown reruns under it first;
+        - the strips fly only after Antigravity's review.
+      - The lead relays the as-run to Antigravity once the follow-up is up, as one message.
+    - **Done by 23:55:** the follow-up `900ade6e` (diagnosis only, "Model or script") was relayed
+      as bus `2ca2e970`. The explorations are `a6a803f4`/`e0417613` (tests), `cec7bd38`/`1025405b`
+      (runs 43-45) and `ba6ae2ce` (read).
+      - (a)/(c): the strips' nose-down in sideslip is the swept fin's lift, perpendicular to the
+        flow and the swept span. It's C_m −0.02 at β −15°, growing as β², and under 1° of
+        elevator.
+      - (b): the dive's roll is the strips' dihedral effect (C_l_β −0.075/rad against the
+        legacy's −0.024) against normal damping (−0.585 against −0.572).
+    - **The lead ruled (00:00, 16 December)** W and the stop as the script's faults:
+      - W's rudder goes in during a skid settle before the break arms.
+      - The recovery rudder opposes the measured rotation, and goes neutral at the first tick
+        below 15°/s, then a 1 s confirming window (with the rudder reapplied if it fails).
+      - G6 adds "stays stopped" (the warning off to level flight).
+      - The fin's sideslip pitch is a note on slice 4's list.
+      - Claude2 drafts "gate 7, revision 1" (docs). The spin entry and G5 wait on exploration
+        (d), the break's asymmetry against the rudder at P1's and P4's break.
+    - **(d) read** (`b76799cd` test, `625cfbf8` run 46, `962ab927` read).
+      - The airplane is symmetric to 2e-5 in C_l until the departure. The side is picked where
+        the aileron's roll reverses at the wings' peak, amplified by the bank hold, so it flips
+        with the loading.
+      - The roll damping past the peak is nearly gone: p grows 2.6 times every 0.25 s.
+      - The rudder's yaw isn't weak; the roll is strong, and the script releases the aileron at
+        (b), with p already 30°/s.
+    - **The lead ruled G5 (00:10, 16 December).**
+      - The failure stands in the record. Its cause is mainly the script's entry, which departs
+        from the handbook's.
+      - The Cessna 172 manual's Section 4 (checked on a 172N copy, page 4-18): elevator smoothly
+        full aft as the stall approaches; rudder just before the break, reaching full with full
+        aft elevator. The 172S text is for the user to confirm.
+      - Revision 1's entry: at the warning's onset, the elevator ramps to full aft over T_e, and
+        the rudder to full over its last T_r. Ailerons are neutral from the onset. T_e and T_r
+        are pilot constants, moved only in the legacy shakedown.
+      - For slice 4's list: the stall's roll and its weak damping past the peak, and the high
+        fin's roll with the rudder.
+      - Claude2 drafts revision 1 with all three items and holds for the lead's read. Nothing
+        reruns before Antigravity's review.
 - **Earlier (15 December, 18:50 UTC).**
   - **Step 4 ran and passed, and it's with Antigravity** (bus `b1b35418`, on the as-run
     `3513e7be`).
@@ -71,6 +160,11 @@ shadow and terrain work, and the w1-w5 capture recipe.
       cross-check clean. Gate 6 is the user's look.
     - It lands after settings step 2, so its review request (citing `a4a14375`) goes with step
       2's, once UI step 2 is on the lane.
+    - *15 December, 23:50 UTC:* the stack is merged with the lane at `c68de819` (cache bounds)
+      as local `9e0c7d98`, "Merge the lane (c68de819: cache bounds) into the local UI stack".
+      It's checked out detached in `/home/user/vfs-verify`. Verify 1122/0/50 in 1044 s; the
+      cross-check is clean on Windows and macOS (208 s). It's ready to land once the user has
+      looked at UI step 2's screens 05-10.
   - **Claude2's flaps finding `6faaba40` and step 4 plan `435a9abc`, ruled** (by
     send_message, 17:40).
     - The finding: no change now. A flap-type data note only if the user wants the handbook's
@@ -1109,11 +1203,17 @@ branch, started from the lane.
   run gave 11 of 12 shots byte-identical; shot 06 differed by 1 in 22 pixels at the far
   horizon while the cache was still filling. Imagery is fetched on every run, and OpenFreeMap
   can publish a newer planet between runs. `detail.ktx2` was baked twice, byte-identical.
-- **Now** (15 December): slice 2's step 3.
-  - Order: fold the lead's rulings into `m7-strip-step3.md`, freeze the gates as tests, code
-    step 3, then step 3a (`checked_definition`).
-  - The rulings are in the lead's message of 00:05 UTC, and under "Where things stand".
-  - The flaps source is still with the user.
+- **Since 15 December:**
+  - Step 3 (landing `11e28400`) and step 4 (`3513e7be`, bus `b1b35418`) are done and with
+    Antigravity.
+  - The flaps source was settled with NACA Report 661.
+- **Now** (16 December): step 4b, gate 7, which failed on the strips (runs 41 and 42).
+  - The as-run is `d793fa03`, with `900ade6e`. Explorations (a)-(d) are runs 43-46, read in
+    `ba6ae2ce` and `962ab927`.
+  - Claude2 is drafting "gate 7, revision 1" from the lead's rulings: the skids, the stop and
+    the handbook's spin entry (under "Where things stand").
+  - It holds for the lead's read. Nothing reruns before Antigravity's review: the legacy
+    shakedown first, then the strips' one run.
 
 ## Waiting on the user
 
