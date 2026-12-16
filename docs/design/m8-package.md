@@ -4,9 +4,9 @@ Part 2 of the M8 plan (`docs/design/m8-plan.md`). It builds on part 1's location
 (`docs/design/m8-locations.md`): a bundle or a portable folder finds its own data and assets, and
 the platform's per-user cache, with no environment variables.
 
-**Status:** a proposal with frozen gates, for Antigravity's review. The code comes after the
-gates are frozen and lands only once Antigravity approves the note and the code. Two choices are
-the user's (the last section).
+**Status:** landed on main (16 December, in the fast-forward to `58bbb559`). Antigravity
+approved the note and the code (`3099f45b`) in bus `890b8de5`, once part 1's Windows test fix
+(`a2446be7`, bus `828f021f`) was in. Two choices are the user's (the last section).
 
 ## What the app opens (surveyed 12 December, the lane at `631c6f64` with part 1)
 

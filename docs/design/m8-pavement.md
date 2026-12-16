@@ -5,12 +5,13 @@ in the table, generated from the OpenStreetMap aeroways in the vector tiles the 
 streams. Today only KJAC has them, from a hand bake. Elsewhere, off the runways, the physics
 sees grass.
 
-**Status:** a proposal with frozen gates, for Antigravity's review, drafted by the lead on
-13 December. The plan left the owner "to agree": Claude2 after M7 slice 2, or Claude. Claude2
-still has slice 2's steps 3 to 6 ahead, so the lead proposes to take it. Antigravity may object
-in review. Code comes after the gates are frozen. Each step lands only once Antigravity approves
-its code. Step 3 changes images, so it also waits for the user's sign-off at KBOS. One choice
-is the user's (the last section).
+**Status:** steps 1 to 3 landed on main (16 December, in the fast-forward to `58bbb559`).
+Antigravity approved the note and its gates (bus `4c2fc561`, with the lead as owner), step 1
+(`f57c3124`, bus `a7f5e590`), the Q1 and Q2 follow-up (`90a30c9f`, bus `3d21f812`), step 2
+(`15342969`, bus `a520ed5c`) and step 3 (`efd5a9ec` and `25513d2f`, bus `e8162fe4`). The user saw
+KBOS's captures and chose A, lines and lights (gate 11, below). The retry for a tile that got no
+answer (m8-pavement-retry.md) landed too; its follow-up `c5c24946` is in review. The note as
+drafted on 13 December follows.
 
 ## What exists (surveyed 13 December, the lane at `c95963ee`)
 

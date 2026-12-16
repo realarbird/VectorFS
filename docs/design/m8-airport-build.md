@@ -1,8 +1,9 @@
 # The airport mesh, built off the render thread
 
-**Status: a proposal with its gates frozen (14 December), for Antigravity's review.** The code
-follows once the gates are committed, and lands only after the note and the code are both
-approved. It changes no image: the headless tools build as they do today.
+**Status: landed on main (16 December, in the fast-forward to `58bbb559`).** The gates were
+frozen with this note (14 December, `3e9fee2a`), then the code followed (`aff4074a`). Antigravity
+approved both (bus `97621603`, `751e7b67`). It changes no image: the headless tools build as they
+do today.
 
 ## The problem
 
