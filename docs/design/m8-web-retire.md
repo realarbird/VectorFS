@@ -1,6 +1,8 @@
 # M8 part 8: retiring the web build (a survey for the user's call)
 
-**Status: a survey, docs only (16 December).** Nothing is deleted. Part 8 is the user's call
+**Status: the user chose option 1, remove it all, generators included (16 December, 16:01
+UTC).** The commit follows under the gates below, and lands only once Antigravity approves it.
+The survey as written before the choice follows. Part 8 was the user's call
 (m8-plan.md: "With the user's word, the web, Tauri, Android and Node sources go, in one reviewed
 commit"). This note lists what that commit would remove and what has to stay. It also lists the
 gates that would be frozen before it. It's written so the choice can be made with the facts in

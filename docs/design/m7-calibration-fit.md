@@ -190,7 +190,8 @@ The ground fit then follows its own amendment.
 
 ## 7. What this doesn't decide
 
-- the candidates file and the selection (step 2), and who holds them (the user's question);
+- the candidates file and the selection (step 2), and who holds them (the user chose
+  Antigravity, 16 December);
 - the ground roll harness (its own note);
 - how the calibrated parameters reach production, when slice 2's strips are admitted there;
 - anything about the held-out evaluation, which stays m7-calibration.md's protocol.

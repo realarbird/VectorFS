@@ -6,18 +6,18 @@ Mac. This page is the checklist. The results go on a sign-off page, as the earli
 Nothing on the cloud VM can stand in for it: the cloud can build and run the Linux tree, but it
 can't link or open the macOS app.
 
-## Where each item stands (16 December)
+## Where each item stands (16 December, 16:30 UTC)
 
 | Item | State | What it waits on |
 | --- | --- | --- |
 | 1. Install | Ready | Nothing. `cargo xtask package` builds `VectorFS.app` (part 2, landed) |
-| 2. Offline | **Fails today** | The flight can't start offline with an empty cache (measured on Linux, 14 December, m8-package.md). The fix is the KJAC seed, option 1 in `m8-offline-seed.md`, the user's choice. The live notice of missing data also isn't in the product UI yet (below) |
+| 2. Offline | **Fails today** | The flight can't start offline with an empty cache (measured on Linux, 14 December, m8-package.md). The fix is the KJAC seed, option 1 in `m8-offline-seed.md`: the user chose it on 16 December, and its code is under way. The live notice of missing data also isn't in the product UI yet (below) |
 | 3. Online | Ready, once the cache bounds land | The land cover and snow map bounds (`ec473801`) are in review |
-| 4. Settings persist | Coded, local only | Settings step 2 and the UI default are in the local UI stack. It lands after the user's look at UI step 2's screens 05-10, then review |
+| 4. Settings persist | On the lane, in review | The user passed UI step 2's screens 05-10 (16 December), so the UI stack is on the lane (`d3405b16`). Settings step 2 and the UI default are with Antigravity (bus `9f1bb84a`, `458bc395`) |
 | 5. Logs | Ready, with the log-file change | Crash reports go to `~/Library/Logs/VectorFS`. So does each launch's log, with m8-app-log.md's change (on the lane, in review). Without it, a Finder launch keeps no log (below) |
-| 6. Relaunch | Coded, local only | With the UI stack, a second launch skips the welcome screen and opens in flight at the last flight. On Linux (lavapipe, a capture flight), the terrain under the start was ready 54.5 s after launch with an empty cache and 22.0 s with a warm one (m8-package.md, rows 3 and 4). The Mac's times are what this check measures |
+| 6. Relaunch | On the lane, in review | With the UI stack, a second launch skips the welcome screen and opens in flight at the last flight. On Linux (lavapipe, a capture flight), the terrain under the start was ready 54.5 s after launch with an empty cache and 22.0 s with a warm one (m8-package.md, rows 3 and 4). The Mac's times are what this check measures |
 
-So the check can't pass all six until the UI stack lands and the seed is chosen and built. It's
+So the check can't pass all six until the UI stack lands and the seed is built. It's
 still worth running earlier: everything but item 2 can be checked once the UI stack is on the
 lane, and item 2's failure is already known.
 
@@ -38,8 +38,8 @@ lane, and item 2's failure is already known.
 
 In your usual account, with the checkout:
 
-1. Check out the lane, `claude/sweet-mayer-b39vzs`, at a commit with the UI stack on it (the
-   handoff names it once it lands).
+1. Check out the lane, `claude/sweet-mayer-b39vzs`, at `d3405b16` or later: the UI stack is on
+   it from there.
 2. Build the app, as `docs/install.md` says:
 
 ```bash

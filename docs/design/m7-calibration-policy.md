@@ -100,7 +100,8 @@ weight throughout. The uncertainties are recorded so that a candidate cell read 
 
 ## 5. What this policy doesn't decide
 
-- Who holds the held-out cells: the user's decision (m7-calibration.md, question 1).
+- Who holds the held-out cells: the user's decision (m7-calibration.md, question 1). The user
+  chose Antigravity (16 December).
 - The candidates: step 2, from the handbook's pages, listed by page, figure, row and column, not
   by value.
 - The fit's parameters and bounds: step 3's note.

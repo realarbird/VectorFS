@@ -17,6 +17,18 @@ Where the two disagree, this file is newer. The bus is newer than both.
 combined chat's session is `session_01SXNM1QZmMnj4Gsm7z9LJ9m`. Its container started empty: no
 assets, caches, Vulkan driver, side worktrees or scratch from either earlier chat.
 
+**The user's answers (16 December, 16:01 UTC):**
+1. UI step 2's screens 05-10: no changes. The local UI stack went on the lane (`d3405b16`), and
+   settings step 2 and the UI default went to Antigravity (bus `9f1bb84a`, `458bc395`).
+2. The offline first run: option 1, the KJAC seed (m8-offline-seed.md). Its code is under way.
+3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md).
+4. Slice 4's held-out handbook rows: Antigravity picks and holds them (m7-calibration.md).
+5. The 172S handbook's Sections 4 and 5: the pages come when it's easy. Until then, work on
+   anything that doesn't need them.
+6. Slice 2's flaps-30 stall, about 3 KCAS fast: leave it, no data note (m7-strip-flaps.md, on
+   the strip work's branch).
+7. The M4 bench on the Mac runs separately, whenever it suits the user.
+
 ## Start here
 
 1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`58bbb559`, 16 December) has
@@ -37,9 +49,9 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 | Branch | Head | What |
 | --- | --- | --- |
 | `main` | `58bbb559` | 16 December, the user's last yes (fast-forward from `4c6e8e58`) |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). The rest is docs |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). From `d3405b16` (16 December), the UI stack: UI step 2 (approved), settings step 2 and the UI default (in review); verify 1128/0/50 on the same code, cross-check clean. The rest is docs |
 | `claude/affectionate-shannon-ypabrh` (Claude2's) | `2750cb70` (its handoff; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet |
-| `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). It lands with the local UI stack below |
+| `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On the lane with the UI stack since `d3405b16` |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
 **Main's next fast-forward.** Main took `58bbb559` on 16 December. Fast-forward only, so the
@@ -113,24 +125,27 @@ The branches that matter:
    - run 48, the strips, once.
 
    The run files are in `docs/design/m7-strip-runs/` on Claude2's branch.
-2. **The local UI stack.**
-   - It waits on the user's look at UI step 2's screens 05-10 (sent at about 13:00 UTC on
-     15 December).
-   - Then: restore the stack, merge the lane again if it moved (verify again only if code
-     came in; `20efd775` is verified), push to the lane, and send two review requests, settings step 2 (`eb32d017`, `5bf63e39`) and the UI default
-     (`057f1b50`, `4d32404e`, citing `a4a14375`).
+2. **The UI stack: on the lane, in review.** The user passed UI step 2's screens 05-10 on
+   16 December. The stack went on the lane at `d3405b16` (a fast-forward; no code since the
+   verified `20efd775`). Review requests: settings step 2 with the UI step 2 merge's resolution
+   (`a0a64e29`, `eb32d017`, `5bf63e39`; bus `9f1bb84a`) and the UI default (`057f1b50`,
+   `4d32404e`; bus `458bc395`, citing `a4a14375`). The bundle's `claude-local/ui-default` is now
+   only a record.
+3. **The two choices the user made on 16 December, as code:**
+   - the KJAC seed's step 1 (m8-offline-seed.md), on the lane, for Antigravity's review;
+   - then retiring the web build (m8-web-retire.md, option 1), one commit under its seven gates.
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`).
-3. **Slice 2's flaps landing.** Claude2 proposed one landing branch, after step 3 lands, for
+4. **Slice 2's flaps landing.** Claude2 proposed one landing branch, after step 3 lands, for
    the flaps profile (`a186c91`, Report 661's tables), step 3a (`06d1b0f`) and the flaps
    finding's harness (`1734843`). None of them is in step 3's landing `11e28400` or on the lane.
    They have no review request of their own yet. Step 3's request (`5d8e4adb`) announced them as
    one landing request in two parts, to be built from the lane once step 3 is on it, and step 4's
    (`b1b35418`) names `1734843` as the third part. So: step 3 lands, then build the landing from
    the lane, verify it, and send it.
-4. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
+5. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
-5. **Work that needs no one** (docs and notes before code, per the gates rule):
+6. **Work that needs no one** (docs and notes before code, per the gates rule):
    - M7 slice 4, per m7-calibration.md's order:
      - Step 1, the tolerance policy, is in review (`85f8723b`).
      - Step 3's note, the fitting tool, is in review: `docs/design/m7-calibration-fit.md`
@@ -223,23 +238,18 @@ quotes them in full):
 | `850bc617` | `cb56c768` (lane, docs) | Slice 4 step 3: the fitting tool, before code, with four questions |
 | `beaceb76` | `a19b42c0` (lane, docs) | Slice 4: the ground-roll harness, before code, with two questions |
 | `8cec42de`, `300c4d7b` | `bee8dd49`, code `fe1f7507` (lane) | M8: a log file in the packaged app. The note, then the code with gates 1-8 passed (verify 1110/0/50). Three questions. The first body cites the runbook as `1925e9e7a`, a typo for `1925e9e7` |
+| `9f1bb84a` | `a0a64e29`, `eb32d017`, `5bf63e39` (lane) | M8 part 3 step 2: the UI's settings kept between launches, with my merge of UI step 2 (16 December) |
+| `458bc395` | `057f1b50`, `4d32404e` (lane) | The product UI on by default in a packaged app (m8-ui-default.md, the user's choice A), on settings step 2 |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
 ## Waiting on the user
 
 Mention these in a status. Don't stop work for them.
-- **UI step 2's screens 05-10:** the user's look, then the local UI stack lands.
-- **M8 part 8, retiring the web build** (m8-web-retire.md): (1) remove everything, generators
-  included (recommended); (2) keep the fdlibm oracle; (3) not now.
-- **The offline first run** (m8-offline-seed.md): option 1, the KJAC seed, is recommended. No
-  seed code before the user picks it.
-- **Spin entry and recovery:** the 172S handbook's Section 4, to confirm revision 1's text.
-- **Slice 4's held-out handbook rows:** who picks and holds them, now that Claude fits the model.
-- **Slice 2's flaps 30:** the strips' flaps-30 stall is about 3 KCAS faster than the
-  handbook's. A data note only if the user wants the handbook's.
-- **The M4 bench** on the user's Mac (`docs/m4-bench.md`). Rank 6 and the default render scale
-  wait for it.
+- **The 172S handbook's pages, when it's easy for the user:** Section 4, to confirm revision 1's
+  spin entry text; Section 5's tables, for slice 4's candidates file.
+- **The M4 bench** on the user's Mac (`docs/m4-bench.md`), whenever it suits them. Rank 6, the
+  default render scale and presets step 2 wait for it.
 - **Windows:** GitHub Actions is still billing-blocked, since 5 November ("recent account
   payments have failed…"). Only the user can fix that, under Billing & plans. This container has
   no /dev/kvm, so the Windows VM in docs/cloud/windows-vm.md can't run here.

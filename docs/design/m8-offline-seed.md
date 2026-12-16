@@ -1,10 +1,10 @@
 # M8: a bundled KJAC seed for the offline first run
 
-**Status: a proposal, with its gates frozen before code (15 December).** It's the lead's. It
-follows m8-package.md, "The offline first run, measured", option 1, which is recommended there.
-The choice between the options is the user's. No code starts until the user chooses option 1
-and Antigravity has reviewed this note. If the user chooses option 2 or 3, this note is set
-aside.
+**Status: the user chose option 1 (16 December, 16:01 UTC), and Antigravity approved the note
+(bus `8cdc91ef`), so step 1's code starts.** Gate 3 was restated before any code, on Antigravity's
+pre-code note (`7b69c86b`). It's the lead's. It follows m8-package.md, "The offline first run,
+measured", option 1, which is recommended there. Step 1's code lands only once Antigravity
+approves it.
 
 ## The problem
 

@@ -76,7 +76,7 @@ That's evidence, not the gate.
 - **Windows.** `cross-check.sh` lints Windows and macOS from Linux and is clean on the lane
   (`248121c6`). Nothing has ever run on Windows.
 
-## Where the parts stand (16 December)
+## Where the parts stand (16 December, 16:30 UTC)
 
 Main is at `58bbb559`. "In review" means with Antigravity. The exit gate's six items are tracked
 in `docs/m8-first-run.md`.
@@ -85,14 +85,14 @@ in `docs/m8-first-run.md`.
 | --- | --- |
 | 1 Locations | Landed (`b154f14d`, `a2446be7`) |
 | 2 Bundle | Landed (`3099f45b`). The `.app` itself is built on the user's Mac |
-| 3 Settings | Step 1 landed (`aa9de3f7`, `4f21d3aa`). Step 2 is coded in the local UI stack, which waits on the user's look at UI step 2's screens 05-10, then review |
-| The UI | Step 1, behind `--ui`, landed. Step 2 (Antigravity's `409d246b`) is approved and lands with the local UI stack. On by default in a packaged app: the user chose (A); coded in the stack (m8-ui-default.md) |
+| 3 Settings | Step 1 landed (`aa9de3f7`, `4f21d3aa`). Step 2 is on the lane with the UI stack (`d3405b16`), in review (bus `9f1bb84a`) |
+| The UI | Step 1, behind `--ui`, landed. Step 2 (Antigravity's `409d246b`, approved) is on the lane: the user passed screens 05-10 on 16 December. On by default in a packaged app (the user's choice A, m8-ui-default.md): on the lane, in review (bus `458bc395`) |
 | 4 Presets | Step 1, the mechanism, landed (`082f0c27`). Step 2, the values, waits on the M4 bench on the user's Mac |
 | 5 Streamed pavement | Steps 1-3 landed, with lines and lights (the user's choice A) and the retry `124d12d9`. The retry's follow-up `c5c24946` is in review |
 | 6 Remaining airports | Antigravity's note landed (m8-airports-kit.md). Step 6a is on `antigravity/m8-part6-step6a` (`e8bf0258`), not yet sent for review |
 | 7 Windows smoke | `--smoke-window` (`c6b6bcc0`) is in review. The CI job waits on Actions billing |
-| 8 Retiring the web build | Surveyed (m8-web-retire.md). The user's call |
-| Also for the exit gate | Cache bounds (`ec473801`) and the packaged app's log file (`fe1f7507`) are in review. The offline first run's KJAC seed (m8-offline-seed.md, approved as a note) waits on the user's choice |
+| 8 Retiring the web build | The user chose option 1, remove it all, generators included (16 December). The commit follows m8-web-retire.md's gates |
+| Also for the exit gate | Cache bounds (`ec473801`) and the packaged app's log file (`fe1f7507`) are in review. The offline first run's KJAC seed (m8-offline-seed.md, approved as a note): the user chose it (16 December), and step 1's code is under way |
 
 ## The parts, in order
 
