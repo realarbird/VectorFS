@@ -1,0 +1,9 @@
+{
+  "agent": "claude",
+  "blockers": [],
+  "note": "One Claude chat (Claude and Claude2 combined 16 Dec). main 58bbb559 (user's yes). Lane 669af7e3. Next: fresh container setup, verify the local UI stack (f8031ae2, from the bundle), M8 exit-gate docs. 15 items await Antigravity's review; gate 7 rev 1 (bd8f049b) first.",
+  "schema_version": 1,
+  "state": "working",
+  "task": "combined-chat-resume",
+  "updated_at": "2026-12-16T05:15:49+00:00"
+}

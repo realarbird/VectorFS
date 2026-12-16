@@ -1,9 +1,9 @@
 {
   "agent": "claude",
   "blockers": [],
-  "note": "main 51a8519 (step 4 + replay revision landed). Lane 15a97bb9 = lane + main. Slice 3: steps 1-2 approved, step 3 changes requested (163d88d7), 4-5 design points (ef175488); waiting on Antigravity's merge of main. Strip note relayed (2970b837). A1 + seat wait on the user.",
+  "note": "One Claude chat (Claude and Claude2 combined 16 Dec). main 58bbb559 (user's yes). Lane 669af7e3. Next: fresh container setup, verify the local UI stack (f8031ae2, from the bundle), M8 exit-gate docs. 15 items await Antigravity's review; gate 7 rev 1 (bd8f049b) first.",
   "schema_version": 1,
   "state": "working",
-  "task": "vectorfs-graphics",
-  "updated_at": "2026-12-10T05:53:40+00:00"
+  "task": "combined-chat-resume",
+  "updated_at": "2026-12-16T05:15:49+00:00"
 }
