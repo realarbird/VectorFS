@@ -855,7 +855,7 @@ reverses.
 - **The aileron's roll reverses at the wings' peak.** The bank hold keeps φ within 0.02° of level,
   with aileron of order 10⁻⁴. As the wings reach α_e 15.3° to 15.6°, the aileron's roll changes
   sign: the wing whose aileron goes down loses lift, and the other gains it.
-  - Full fuel: the left aileron's roll is −0.000019 at 42.5 s, zero from 44.0 to 45.0 s, and
+  - Full fuel: the left aileron's roll is −0.000019 at 42.5 s, zero at 10⁻⁶ from 44.0 to 45.0 s, and
     reversed from 45.25 s (+0.000012, then +0.0002 at 46.0 s).
   - Light fuel: normal to 46.25 s, below this run's resolution from 46.5 to 47.75 s, reversed
     from 48.0 s.
