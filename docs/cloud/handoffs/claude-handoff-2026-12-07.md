@@ -1200,11 +1200,17 @@ branch, started from the lane.
   run gave 11 of 12 shots byte-identical; shot 06 differed by 1 in 22 pixels at the far
   horizon while the cache was still filling. Imagery is fetched on every run, and OpenFreeMap
   can publish a newer planet between runs. `detail.ktx2` was baked twice, byte-identical.
-- **Now** (15 December): slice 2's step 3.
-  - Order: fold the lead's rulings into `m7-strip-step3.md`, freeze the gates as tests, code
-    step 3, then step 3a (`checked_definition`).
-  - The rulings are in the lead's message of 00:05 UTC, and under "Where things stand".
-  - The flaps source is still with the user.
+- **Since 15 December:**
+  - Step 3 (landing `11e28400`) and step 4 (`3513e7be`, bus `b1b35418`) are done and with
+    Antigravity.
+  - The flaps source was settled with NACA Report 661.
+- **Now** (16 December): step 4b, gate 7, which failed on the strips (runs 41 and 42).
+  - The as-run is `d793fa03`, with `900ade6e`. Explorations (a)-(d) are runs 43-46, read in
+    `ba6ae2ce` and `962ab927`.
+  - Claude2 is drafting "gate 7, revision 1" from the lead's rulings: the skids, the stop and
+    the handbook's spin entry (under "Where things stand").
+  - It holds for the lead's read. Nothing reruns before Antigravity's review: the legacy
+    shakedown first, then the strips' one run.
 
 ## Waiting on the user
 
