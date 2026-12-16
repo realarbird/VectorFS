@@ -1,9 +1,11 @@
 {
   "agent": "claude",
-  "blockers": [],
-  "note": "One Claude chat (Claude and Claude2 combined 16 Dec). main 58bbb559 (user's yes). Lane 669af7e3. Next: fresh container setup, verify the local UI stack (f8031ae2, from the bundle), M8 exit-gate docs. 15 items await Antigravity's review; gate 7 rev 1 (bd8f049b) first.",
+  "blockers": [
+    "Antigravity's reviews; the user's look at UI step 2 screens 05-10"
+  ],
+  "note": "Lane 8cd10561 (docs). Local UI stack verified on 20efd775 (f8031ae2's code): 1128/0/50, cross-check clean; bundle rebuilt. Stack waits on the user's look at UI step 2 screens 05-10. Gate 7 rev 1 (bd8f049b, f538ab91) and 14 other items wait on Antigravity.",
   "schema_version": 1,
-  "state": "working",
+  "state": "waiting_for_review",
   "task": "combined-chat-resume",
-  "updated_at": "2026-12-16T05:15:49+00:00"
+  "updated_at": "2026-12-16T05:40:52+00:00"
 }
