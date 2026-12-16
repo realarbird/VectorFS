@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-15T23:49:10+00:00",
-  "reason": "verify the local UI stack merged with the lane (9e0c7d98)",
+  "expires_at": "2026-12-16T05:44:47+00:00",
+  "reason": "m8-app-log: unit tests, package tree runs, full verify",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "298f8e1c14ab47c8a359e50feb676ce1",
-  "updated_at": "2026-12-15T23:49:10+00:00"
+  "state": "held",
+  "token": "7b4dbc388a194a39a8b6c39896ba6283",
+  "updated_at": "2026-12-16T04:14:47+00:00"
 }
