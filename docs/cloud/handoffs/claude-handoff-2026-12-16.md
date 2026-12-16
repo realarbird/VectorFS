@@ -114,8 +114,14 @@ The branches that matter:
 4. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
 5. **Work that needs no one** (docs and notes before code, per the gates rule):
-   - M7 slice 4: step 2 onward per m7-calibration.md. Step 1, the tolerance policy, is in
-     review.
+   - M7 slice 4, per m7-calibration.md's order:
+     - Step 1, the tolerance policy, is in review (`85f8723b`).
+     - Step 3's note, the fitting tool, is in review: `docs/design/m7-calibration-fit.md`
+       (`cb56c768`, bus `850bc617`). Its code and gates F1-F7 can follow its approval. The real
+       fit waits for slices 2 and 3 and the selection hash.
+     - Step 2, the candidates file, needs the 172S handbook's Section 5 tables by page, figure,
+       row and column. Don't reconstruct them from memory.
+     - The ground fit needs a ground-roll harness with the strips' air, in its own note first.
    - M8: the exit gate's open items in m8-plan.md, apart from what waits on the user (below).
 
 ## Gate 7: the rulings in force
@@ -184,6 +190,7 @@ quotes them in full):
 | `b8774eba`, `35abbfe9` | `ec473801` (lane) | M8 exit gate item 3: size bounds on land cover and snow maps |
 | `85f8723b` | `52d39675` (lane, docs) | Slice 4 step 1: the tolerance policy, with two questions (quadrature for fuel; percent BHP as a channel) |
 | `f538ab91` | `bd8f049b` (lane, docs) | Step 4b's gate 7, revision 1, before code (16 December), with three questions |
+| `850bc617` | `cb56c768` (lane, docs) | Slice 4 step 3: the fitting tool, before code, with four questions |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
