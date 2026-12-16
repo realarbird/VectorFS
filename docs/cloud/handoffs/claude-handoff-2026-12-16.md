@@ -42,7 +42,7 @@ waits on the user's yes (asked 15 December). Fast-forward only. Never force-push
 ### Local-only work, in a bundle
 
 The container goes away, so every branch that existed only locally is in
-`docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle` (41 KB, 13 branches). Its
+`docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle` (42 KB, 13 branches; rebuilt 16 December, 04:10 UTC, with the stack's newer merge). Its
 prerequisites are all on origin but spread over several branches, Antigravity's and Claude2's
 included, so fetch all of origin first (the refspec matters in a single-branch clone). Tested
 in an empty shallow repository on 16 December: all 13 branches came back. Restore with these
@@ -57,7 +57,7 @@ git fetch docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle 'refs/hea
 ```
 
 The branches that matter:
-- **`claude-local/ui-default` (`9e0c7d98`), the local UI stack.** From the bottom up:
+- **`claude-local/ui-default` (`1eaf907f`), the local UI stack.** From the bottom up:
   - `a0a64e29`: merges UI step 2 `409d246b` onto the lane at `c1a56703`, with main.rs resolved
     as in `631b244f`;
   - `eb32d017` and `5bf63e39`: settings step 2 (m8-settings.md gates 9-10) and its fallback test;
@@ -65,6 +65,9 @@ The branches that matter:
     choice (A));
   - `4d32404e`: the install guide;
   - `9e0c7d98`: the lane merged in at `c68de819`.
+  - `1eaf907f`: the lane merged in again at `4cad3bb7`, docs only. `docs/install.md` conflicted
+    and keeps both the settings line and the lane's cache correction. The verify below ran on
+    `9e0c7d98`. No code has changed since, so it still stands.
   - Verify 1122/0/50 in 1044 s; cross-check clean on Windows and macOS.
   - `claude-local/ui2-landing` (`5bf63e39`) is its lower part.
 - **`claude-local/settings-step2` (`95129bc7`):** settings step 2 on the lane without UI step 2
@@ -129,7 +132,8 @@ The branches that matter:
        It opens with where each of the six items stands. Keep that table current as parts land.
      - `docs/install.md` said imagery is kept in the cache. It isn't (`cache: None` in
        vfs-terrain's imagery.rs), and the lane's copy now says so. The local UI stack's
-       `4d32404e` edits the same section, so its merge will conflict there: keep both changes.
+       `4d32404e` edits the same section. That conflict is already resolved in the stack's
+       merge `1eaf907f`, in the bundle.
      - Found while writing the runbook: a Finder-opened app's log goes nowhere, since macOS
        discards its standard error. Only crash reports are files. The fix is proposed in
        `docs/design/m8-app-log.md` (`bee8dd49`, bus `8cec42de`): in a packaged install, each

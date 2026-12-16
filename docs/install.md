@@ -51,7 +51,9 @@ and runway, with the settings as they were left.
 - **The cache:** `~/Library/Caches/VectorFS`. Elevation, land cover, buildings, snow maps and
   METAR are kept there between flights. Imagery is fetched again each flight and kept in memory
   only. The cache is safe to delete; the app fetches again what it needs.
-- **Crash reports:** `~/Library/Logs/VectorFS`. They stay on this Mac.
+- **Logs and crash reports:** `~/Library/Logs/VectorFS`. There's a log for each of the last 10
+  launches (`vectorfs-<time>-<id>.log`), and a report for any crash. They stay on this Mac. A log
+  names folders on it and the airports you flew, so look before you send one.
 - **Nothing is written inside the app.** Replacing `VectorFS.app` with a newer build keeps the
   cache.
 
