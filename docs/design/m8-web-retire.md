@@ -2,6 +2,8 @@
 
 **Status: the user chose option 1, remove it all, generators included (16 December, 16:01
 UTC).** The commit follows under the gates below, and lands only once Antigravity approves it.
+Files the survey missed, and where each goes, are under "Found before the commit", written
+before any file was removed.
 The survey as written before the choice follows. Part 8 was the user's call
 (m8-plan.md: "With the user's word, the web, Tauri, Android and Node sources go, in one reviewed
 commit"). This note lists what that commit would remove and what has to stay. It also lists the
@@ -101,6 +103,51 @@ The generators, if the user chooses option 1 below:
    project for tools that, by the golden rule, shouldn't need to run again.
 3. **Not now.** The tree stays as it is. Only the `desktop` CI job is worth removing on its own,
    so a main push can't spend macOS minutes building an app that isn't shipped.
+
+## Found before the commit (16 December, before any file was removed)
+
+Preparing the commit turned up files the survey above missed. The gates are unchanged. What
+follows only settles where each file goes, so that gate 6's search has an answer for it.
+- **Docs that describe only the web build.** They move to `docs/baseline/web-final/`, the web
+  baseline's record, which stays. Each gets a first line saying what it describes and that the
+  code is at the `web-final` tag:
+  - `docs/platform.md`: all of it is web, Tauri, Android and Node. The survey planned to rewrite
+    "its web and Tauri parts", but it has no other parts;
+  - `docs/architecture.md`: the TypeScript physics worker;
+  - `docs/world.md`: `src/world` and `src/renderer`;
+  - `docs/verification.json`: the web build's 1 November record;
+  - `docs/validation.md`'s web record (its "Reproduce", "Evidence", the `npm run scenarios`
+    flight report and the open release gates, all of 1 November), as
+    `verification-2026-11-01.md`. `docs/validation.md` keeps its native sections (frame time,
+    the passes, the twelve-shot suite), under a native "Reproduce".
+- **`docs/coefficients.md` stays,** since it's the ledger for the Rust port of the same
+  definition (`crates/vfs-sim/src/aircraft.rs`, `TRAINER`). Its first line names the Rust file,
+  and the TypeScript as `web-final`'s.
+- **Live pointers into `src/`** are reworded to name the TypeScript file at `web-final`, without
+  the `src/` path, or to name the Rust equivalent:
+  - provenance comments in three Rust sources (`vfs-world`'s `metar.rs`, `vfs-avionics`'
+    `palette.rs` and `displays.rs`). They're comments only, and no test file is touched;
+  - `assets-src/blender/CONVENTIONS.md` and `assets-src/aircraft/trainer180/cockpit.md`, which
+    cite TypeScript files as the source of a convention.
+- **Records that keep their `src/` paths,** as "What stays" lists: the generated
+  `airport_data.rs` and `dims.json`, the METAR fixture and its test's label, the golden manifest,
+  and `crates/vfs-sim/tests/acceptance.rs` (a test, so unchanged; its comments cite the
+  TypeScript suite's file names, none of which gate 6 searches for).
+- **The handbook rows' notes.** As planned above, the M7 notes that cite
+  `reference-c172s.ts` (and the policy note, which cites `tests/acceptance/README.md`) are
+  pointed at the Rust module. `tests/acceptance/README.md` moves to
+  `crates/vfs-sim/tests/acceptance.md`, beside the module, with the handbook's edition. The
+  edition goes there rather than into `acceptance.rs`, so that no Rust test file changes (gate 1).
+- **`.claude/launch.json`** goes: its only configuration starts the web dev server with npm.
+- **`assets-src/tools/validate-glb.mjs` stays.** It's a zero-dependency Node script that checks
+  the authored GLBs against `dims.json` and the interaction map, not part of the web build, and
+  `assets-src/README.md` and the Blender conventions use it. So Node stays for that one tool.
+- **Gate 6's search** takes its terms as words, so `vite` doesn't match `viterna` in
+  `strips/gate4.rs`. The as-run lists every remaining match.
+- **Gate 3 can't pass as written until the package-check ruling.** `package-check.py` reports
+  the app log's folder, `HOME/.local/state/vectorfs`, as written outside its allowed list. That's
+  since `fe1f7507`, with or without this commit (m8-offline-seed.md's as-run, ruling 3, bus
+  `9a98066d`). The as-run will show it as the only failure, as the seed's did.
 
 ## Gates, frozen before the commit (if the user chooses 1 or 2)
 
