@@ -11,9 +11,15 @@ The 7 December handoff (`claude-handoff-2026-12-07.md`, 1,300 lines) keeps the f
 through 16 December 02:00 UTC, every dated entry included. This file is the condensed state.
 Where the two disagree, this file is newer. The bus is newer than both.
 
+**Since this was written (16 December, the combined chat).** The user fast-forwarded main to
+`58bbb559`, and told the combined chat to keep pushing to both existing branches: the lane
+(`claude/sweet-mayer-b39vzs`) and the strip work (`claude/affectionate-shannon-ypabrh`). The
+combined chat's session is `session_01SXNM1QZmMnj4Gsm7z9LJ9m`. Its container started empty: no
+assets, caches, Vulkan driver, side worktrees or scratch from either earlier chat.
+
 ## Start here
 
-1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`4c6e8e58`, 12 December) has
+1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`58bbb559`, 16 December) has
    older copies of these docs, and its `CLAUDE.md` points at the older handoff.
 2. Read `AGENTS.md`, this file, Claude2's handoff, then `docs/cloud/START-HERE.md` (its
    current-state table is the record of what has landed) and `docs/cloud/COORDINATION.md`.
@@ -30,14 +36,16 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 
 | Branch | Head | What |
 | --- | --- | --- |
-| `main` | `4c6e8e58` | 12 December, the user's last yes |
+| `main` | `58bbb559` | 16 December, the user's last yes (fast-forward from `4c6e8e58`) |
 | `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). The rest is docs |
 | `claude/affectionate-shannon-ypabrh` (Claude2's) | `2750cb70` (its handoff; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). It lands with the local UI stack below |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
-**Main's next fast-forward** is to `58bbb559`: everything on the lane through it is approved. It
-waits on the user's yes (asked 15 December). Fast-forward only. Never force-push.
+**Main's next fast-forward.** Main took `58bbb559` on 16 December. Fast-forward only, so the
+next one needs the lane's code above it approved in order: the smoke start `c6b6bcc0`, the retry
+follow-up `c5c24946`, the cache bounds `ec473801`, then the log file `fe1f7507`. Then the user's
+yes. Never force-push.
 
 ### Local-only work, in a bundle
 
@@ -219,7 +227,6 @@ The full list of approvals, with bus ids, is in the 7 December handoff's "The re
 ## Waiting on the user
 
 Mention these in a status. Don't stop work for them.
-- **Main's fast-forward** to `58bbb559` (the approved prefix).
 - **UI step 2's screens 05-10:** the user's look, then the local UI stack lands.
 - **M8 part 8, retiring the web build** (m8-web-retire.md): (1) remove everything, generators
   included (recommended); (2) keep the fdlibm oracle; (3) not now.
