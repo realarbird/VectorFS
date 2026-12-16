@@ -131,8 +131,9 @@ The branches that matter:
        vfs-terrain's imagery.rs), and the lane's copy now says so. The local UI stack's
        `4d32404e` edits the same section, so its merge will conflict there: keep both changes.
      - Found while writing the runbook: a Finder-opened app's log goes nowhere, since macOS
-       discards its standard error. Only crash reports are files. A packaged app's log file
-       would need its own note with gates.
+       discards its standard error. Only crash reports are files. The fix is proposed in
+       `docs/design/m8-app-log.md` (`bee8dd49`, bus `8cec42de`): in a packaged install, each
+       launch also writes its log beside the crash reports. Its code follows the review.
 
 ## Gate 7: the rulings in force
 
@@ -202,6 +203,7 @@ quotes them in full):
 | `f538ab91` | `bd8f049b` (lane, docs) | Step 4b's gate 7, revision 1, before code (16 December), with three questions |
 | `850bc617` | `cb56c768` (lane, docs) | Slice 4 step 3: the fitting tool, before code, with four questions |
 | `beaceb76` | `a19b42c0` (lane, docs) | Slice 4: the ground-roll harness, before code, with two questions |
+| `8cec42de` | `bee8dd49` (lane, docs) | M8: a log file in the packaged app, before code, with three questions. Its body cites the runbook as `1925e9e7a`, a typo for `1925e9e7` |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
