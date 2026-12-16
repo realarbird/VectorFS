@@ -601,6 +601,12 @@ reproducible. It isn't committed now.
 4. The flap's inboard edge stays where it is.
 5. The scratch harness is committed as an ignored, reported test, with this note's landing.
 
+### The user's answer (16 December)
+
+Leave the flaps-30 stall as it is, about 3 KCAS faster than the handbook's: no flap-type data
+note. The gap stays disclosed here, and slice 4's trimmed CL_max (ruling 2) still goes on its
+calibration list.
+
 ### The harness, as committed
 
 `crates/vfs-sim/src/strips/flaps_finding.rs` holds two ignored tests, run by hand in release:
