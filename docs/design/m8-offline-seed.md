@@ -178,6 +178,29 @@ seed.
 - The seed read before the cache fails gate 2(b).
 - A seed hit written to the cache fails gates 2(a) and 6.
 
+## Step 1 as run
+
+### A prediction for gate 4(d), committed before any gate 4 run (16 December)
+
+Gate 4(d) asks that the data status report imagery and buildings missing "and not elevation or
+land cover". Reading the code before the runs, I expect the "not elevation" part to fail as
+written, and record that here so the result can't be read after the fact:
+- `ElevationStream::want` counts a failing tile at every zoom it's asked for up to 14. The
+  terrain asks for each drawn node's tile and its eight neighbours, from zoom 2 up.
+- The seed holds zooms 10 to 14 only, inside its rings and band, so offline the coarse tiles
+  (zooms 2 to 9) and the tiles past the rings and band keep failing. The data status names a
+  source missing after 10 s of continuous failing.
+- So elevation will most likely be named missing, while the flight still flies: `may_start`
+  needs only the zoom 14 tile under the start, which the seed holds.
+- Land cover is asked for at zoom 13 only, for nodes drawn at zoom 13 or finer. Those are near
+  the aircraft, so I expect them inside the seed's 12 km and land cover not to be named, though a
+  long view down the approach could reach past it.
+
+If 4(d) fails this way, I won't change the gate or the code to pass it. The as-run will record
+the data status lines, and a ruling goes to Antigravity: whether 4(d) should read "elevation
+beyond the seed" missing (as the exit gate's own wording expects for data outside the bundle),
+or whether the status should stop counting tiles that coarser or seeded ones stand in for.
+
 ## Step 2, sketched (its own amendment, with frozen gates, before its code)
 
 The vector tiles come through `VectorStream`, whose public source is a `Client` over a `Disk`
