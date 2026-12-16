@@ -236,16 +236,20 @@ pub(crate) fn package_files(
 ) -> Result<Vec<(String, Vec<u8>, String)>, String> {
     let network = Network::default();
     let mut files: BTreeMap<String, (Vec<u8>, String)> = BTreeMap::new();
+    let (mut taken, mut kept_used, mut fetched) = (0_usize, 0_usize, 0_usize);
     for icao in SEEDS {
         let kept = folder(repo, icao);
         for entry in read_manifest(repo, icao)? {
             let (bytes, had) = if entry.bytes == 0 && entry.range.is_none() {
                 (Vec::new(), "nothing: an empty marker".to_owned())
             } else if let Some(bytes) = from.and_then(|from| fs::read(from.join(&entry.path)).ok()) {
+                taken += 1;
                 (bytes, format!("{}", from.map_or(PathBuf::new(), |f| f.join(&entry.path)).display()))
             } else if let Ok(bytes) = fs::read(kept.join(&entry.path)) {
+                kept_used += 1;
                 (bytes, format!("{}", kept.join(&entry.path).display()))
             } else {
+                fetched += 1;
                 let bytes =
                     network.fetch(&entry.url, entry.range).map_err(|e| format!("{}: {e}", entry.path))?;
                 (bytes, entry.url.clone())
@@ -258,6 +262,11 @@ pub(crate) fn package_files(
             files.insert(entry.path, (bytes, format!("seed {icao}: {}{range}", entry.url)));
         }
     }
+    eprintln!(
+        "seed: {} files, each matching its manifest ({taken} from --seed-from, {kept_used} kept beside \
+         the manifest, {fetched} fetched)",
+        files.len()
+    );
     Ok(files.into_iter().map(|(path, (bytes, source))| (path, bytes, source)).collect())
 }
 
