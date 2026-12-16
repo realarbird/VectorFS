@@ -11,9 +11,15 @@ The 7 December handoff (`claude-handoff-2026-12-07.md`, 1,300 lines) keeps the f
 through 16 December 02:00 UTC, every dated entry included. This file is the condensed state.
 Where the two disagree, this file is newer. The bus is newer than both.
 
+**Since this was written (16 December, the combined chat).** The user fast-forwarded main to
+`58bbb559`, and told the combined chat to keep pushing to both existing branches: the lane
+(`claude/sweet-mayer-b39vzs`) and the strip work (`claude/affectionate-shannon-ypabrh`). The
+combined chat's session is `session_01SXNM1QZmMnj4Gsm7z9LJ9m`. Its container started empty: no
+assets, caches, Vulkan driver, side worktrees or scratch from either earlier chat.
+
 ## Start here
 
-1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`4c6e8e58`, 12 December) has
+1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`58bbb559`, 16 December) has
    older copies of these docs, and its `CLAUDE.md` points at the older handoff.
 2. Read `AGENTS.md`, this file, Claude2's handoff, then `docs/cloud/START-HERE.md` (its
    current-state table is the record of what has landed) and `docs/cloud/COORDINATION.md`.
@@ -30,19 +36,21 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 
 | Branch | Head | What |
 | --- | --- | --- |
-| `main` | `4c6e8e58` | 12 December, the user's last yes |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946` and the cache bounds `ec473801`. The rest is docs |
+| `main` | `58bbb559` | 16 December, the user's last yes (fast-forward from `4c6e8e58`) |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). The rest is docs |
 | `claude/affectionate-shannon-ypabrh` (Claude2's) | `2750cb70` (its handoff; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). It lands with the local UI stack below |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
-**Main's next fast-forward** is to `58bbb559`: everything on the lane through it is approved. It
-waits on the user's yes (asked 15 December). Fast-forward only. Never force-push.
+**Main's next fast-forward.** Main took `58bbb559` on 16 December. Fast-forward only, so the
+next one needs the lane's code above it approved in order: the smoke start `c6b6bcc0`, the retry
+follow-up `c5c24946`, the cache bounds `ec473801`, then the log file `fe1f7507`. Then the user's
+yes. Never force-push.
 
 ### Local-only work, in a bundle
 
 The container goes away, so every branch that existed only locally is in
-`docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle` (42 KB, 13 branches; rebuilt 16 December, 04:10 UTC, with the stack's newer merge). Its
+`docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle` (45 KB, 13 branches; rebuilt 16 December, 04:55 UTC, with the stack's newest merge). Its
 prerequisites are all on origin but spread over several branches, Antigravity's and Claude2's
 included, so fetch all of origin first (the refspec matters in a single-branch clone). Tested
 in an empty shallow repository on 16 December: all 13 branches came back. Restore with these
@@ -57,7 +65,7 @@ git fetch docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle 'refs/hea
 ```
 
 The branches that matter:
-- **`claude-local/ui-default` (`1eaf907f`), the local UI stack.** From the bottom up:
+- **`claude-local/ui-default` (`f8031ae2`), the local UI stack.** From the bottom up:
   - `a0a64e29`: merges UI step 2 `409d246b` onto the lane at `c1a56703`, with main.rs resolved
     as in `631b244f`;
   - `eb32d017` and `5bf63e39`: settings step 2 (m8-settings.md gates 9-10) and its fallback test;
@@ -68,6 +76,10 @@ The branches that matter:
   - `1eaf907f`: the lane merged in again at `4cad3bb7`, docs only. `docs/install.md` conflicted
     and keeps both the settings line and the lane's cache correction. The verify below ran on
     `9e0c7d98`. No code has changed since, so it still stands.
+  - `f8031ae2`: the lane merged in at `88d9c43e`, bringing the log file `fe1f7507`. Clean, but
+    not built or verified on the stack: verify it before the stack lands. A verify of it was
+    started at 04:55 UTC and stopped unfinished at 04:59 when the user said to stop; it gave
+    no result.
   - Verify 1122/0/50 in 1044 s; cross-check clean on Windows and macOS.
   - `claude-local/ui2-landing` (`5bf63e39`) is its lower part.
 - **`claude-local/settings-step2` (`95129bc7`):** settings step 2 on the lane without UI step 2
@@ -135,9 +147,10 @@ The branches that matter:
        `4d32404e` edits the same section. That conflict is already resolved in the stack's
        merge `1eaf907f`, in the bundle.
      - Found while writing the runbook: a Finder-opened app's log goes nowhere, since macOS
-       discards its standard error. Only crash reports are files. The fix is proposed in
-       `docs/design/m8-app-log.md` (`bee8dd49`, bus `8cec42de`): in a packaged install, each
-       launch also writes its log beside the crash reports. Its code follows the review.
+       discards its standard error. Only crash reports are files. The fix is
+       `docs/design/m8-app-log.md` (`bee8dd49`, bus `8cec42de`) and its code `fe1f7507`
+       (follow-up bus `300c4d7b`): in a packaged install, each launch also writes its log
+       beside the crash reports. Gates 1-8 pass (As run `88d9c43e`).
 
 ## Gate 7: the rulings in force
 
@@ -207,14 +220,13 @@ quotes them in full):
 | `f538ab91` | `bd8f049b` (lane, docs) | Step 4b's gate 7, revision 1, before code (16 December), with three questions |
 | `850bc617` | `cb56c768` (lane, docs) | Slice 4 step 3: the fitting tool, before code, with four questions |
 | `beaceb76` | `a19b42c0` (lane, docs) | Slice 4: the ground-roll harness, before code, with two questions |
-| `8cec42de` | `bee8dd49` (lane, docs) | M8: a log file in the packaged app, before code, with three questions. Its body cites the runbook as `1925e9e7a`, a typo for `1925e9e7` |
+| `8cec42de`, `300c4d7b` | `bee8dd49`, code `fe1f7507` (lane) | M8: a log file in the packaged app. The note, then the code with gates 1-8 passed (verify 1110/0/50). Three questions. The first body cites the runbook as `1925e9e7a`, a typo for `1925e9e7` |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
 ## Waiting on the user
 
 Mention these in a status. Don't stop work for them.
-- **Main's fast-forward** to `58bbb559` (the approved prefix).
 - **UI step 2's screens 05-10:** the user's look, then the local UI stack lands.
 - **M8 part 8, retiring the web build** (m8-web-retire.md): (1) remove everything, generators
   included (recommended); (2) keep the fdlibm oracle; (3) not now.
