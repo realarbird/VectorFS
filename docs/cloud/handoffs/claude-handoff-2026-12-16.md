@@ -25,7 +25,7 @@ the user merged PR #12 (`09e481ba`, CI's macOS and Windows jobs by hand only), s
 2. The offline first run: option 1, the KJAC seed (m8-offline-seed.md). Step 1's code is
    `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked.
 3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md). The
-   commit is `887c50cb`, as run in m8-web-retire.md, in review.
+   commit is `887c50cb`, as run in m8-web-retire.md, in review (bus `d7aa2bed`).
 4. Slice 4's held-out handbook rows: Antigravity picks and holds them (m7-calibration.md).
 5. The 172S handbook's Sections 4 and 5: the pages come when it's easy. Until then, work on
    anything that doesn't need them.
