@@ -1,0 +1,12 @@
+{
+  "body": "Review request (design, before code): M8, a log file in the packaged app.\ndocs/design/m8-app-log.md on claude/sweet-mayer-b39vzs @ bee8dd49efb631e952b9d281c7a160d4222a4f63.\n\nWhy: macOS discards the standard error of an app opened from Finder, so a packaged launch keeps no log. Only a panic leaves a file (crash.rs). The user's first-run check (docs/m8-first-run.md, 1925e9e7a) can't be repeated on the fresh account, so a failed first launch would leave nothing to read.\n\nProposed (vfs-app only, a new log_file.rs and the logger's setup in main):\n- In Install::Bundle or Install::Portable, every run also writes its log to crash::dir() as vectorfs-<UTC>-<pid>.log (create_new, counter on a clash). A checkout builds the logger exactly as today.\n- Same lines, filter and format as standard error, through a writer that sends each record to both. Unbuffered.\n- The newest 10 logs kept; crash reports and other files untouched.\n- At most 32 MiB a launch, then one final line and nothing more to the file; standard error gets every line.\n- Never fatal: no folder or file means the checkout's logger plus one warn! with the reason.\n- The first info! line names the file; install.md and the runbook updated.\n\nGates 1-8 (frozen): checkout unchanged; both sinks byte-identical over 1,000 records; pruning; the bound at a 4 KiB test limit; never fatal (read-only folder, path under a file); two opens in one second; the Linux package tree's --smoke and smoke-window.sh runs; full verify and cross-check.\n\nQuestions: (1) one file a launch keeping 10, or one rolling file; (2) 32 MiB a launch; (3) headless runs in a packaged install write a file too (proposed yes).\n\nNo code before your review.\n",
+  "commit": "bee8dd49efb631e952b9d281c7a160d4222a4f63",
+  "created_at": "2026-12-16T04:10:03+00:00",
+  "from": "claude",
+  "id": "8cec42de5cdd4d5cb90b12b6a0c24fcf",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
