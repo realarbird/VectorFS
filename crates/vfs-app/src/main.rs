@@ -53,6 +53,7 @@ mod keys;
 mod kit;
 mod lights;
 mod locations;
+mod log_file;
 mod model;
 mod pavement;
 mod presets;
@@ -404,9 +405,31 @@ fn number(args: &[String], flag: &str, what: &str) -> Result<Option<f32>> {
         .transpose()
 }
 
+/// The logger: standard error, as always, and in a packaged install this launch's own file too
+/// (docs/design/m8-app-log.md). A checkout builds it as before. It never fails the launch.
+fn start_logging() {
+    let mut builder = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
+    let Some(dir) = log_file::dir_for(locations::install(), crash::dir()) else {
+        builder.init();
+        return;
+    };
+    match log_file::open(&dir, std::time::SystemTime::now().into(), std::process::id()) {
+        Ok((file, path)) => {
+            let tee = log_file::Tee::new(std::io::stderr(), file, log_file::LIMIT);
+            builder.target(env_logger::Target::Pipe(Box::new(tee)));
+            builder.init();
+            log::info!("log: writing to {}", path.display());
+        }
+        Err(error) => {
+            builder.init();
+            log::warn!("log: no log file in {} ({error}); logging to standard error only", dir.display());
+        }
+    }
+}
+
 fn main() -> Result<()> {
     let launched = Instant::now();
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    start_logging();
     crash::install();
     let args: Vec<String> = std::env::args().collect();
     let start = Start::from_args(&args);

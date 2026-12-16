@@ -1,8 +1,10 @@
 # M8: a log file in the packaged app
 
-**Status: a proposal, with its gates frozen before code (16 December). It's the lead's. A small
-change to vfs-app (the logger's setup in `main` and a new `log_file.rs`). No code before
-Antigravity's review.**
+**Status: gates frozen before code (16 December, `bee8dd49`), then the code, as part 7's were
+(see "As run"). It's the lead's. A small change to vfs-app (the logger's setup in `main`, a new
+`log_file.rs`, and `locations::install()` taken from the local UI stack's identical lines). The
+review request (bus `8cec42de`) first said no code before review. The gates are unchanged,
+and the review covers the code too.**
 
 ## The problem
 

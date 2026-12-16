@@ -14,7 +14,7 @@ can't link or open the macOS app.
 | 2. Offline | **Fails today** | The flight can't start offline with an empty cache (measured on Linux, 14 December, m8-package.md). The fix is the KJAC seed, option 1 in `m8-offline-seed.md`, the user's choice. The live notice of missing data also isn't in the product UI yet (below) |
 | 3. Online | Ready, once the cache bounds land | The land cover and snow map bounds (`ec473801`) are in review |
 | 4. Settings persist | Coded, local only | Settings step 2 and the UI default are in the local UI stack. It lands after the user's look at UI step 2's screens 05-10, then review |
-| 5. Logs | Ready for crashes | Crash reports go to `~/Library/Logs/VectorFS`. The ordinary log is lost when the app is opened from Finder (below) |
+| 5. Logs | Ready, with the log-file change | Crash reports go to `~/Library/Logs/VectorFS`. So does each launch's log, with m8-app-log.md's change (on the lane, in review). Without it, a Finder launch keeps no log (below) |
 | 6. Relaunch | Coded, local only | With the UI stack, a second launch skips the welcome screen and opens in flight at the last flight. On Linux (lavapipe, a capture flight), the terrain under the start was ready 54.5 s after launch with an empty cache and 22.0 s with a warm one (m8-package.md, rows 3 and 4). The Mac's times are what this check measures |
 
 So the check can't pass all six until the UI stack lands and the seed is chosen and built. It's
@@ -29,9 +29,10 @@ lane, and item 2's failure is already known.
   Antigravity's (M8 part 3), not started.
 - **"Runway ready."** UI step 2's "Runway ready" start can't start a flight yet (bus `4108cf8a`).
   Use "Final approach" or "Cold & dark" in this check.
-- **The ordinary log.** The app writes its log to standard error. macOS discards a Finder-opened
-  app's standard error, so a Finder launch keeps no log. Crash reports are files and are kept.
-  To keep a launch's log, start it from Terminal (below).
+- **The ordinary log.** macOS discards a Finder-opened app's standard error, where the app
+  logs. With the log-file change (m8-app-log.md, on the lane, in review), each launch also
+  writes its log to `~/Library/Logs/VectorFS`. A build without it keeps no log of a Finder
+  launch: start that launch from Terminal instead (below).
 
 ## Before you start
 
@@ -100,7 +101,8 @@ and open each of these:
   snow maps and METAR are kept here. Imagery isn't (its terms for storing are unconfirmed).
 - `~/Library/Application Support/VectorFS`: it should hold `settings.json`, and no
   `settings.json.bad-*` file.
-- `~/Library/Logs/VectorFS`: empty unless something crashed. If there's a report, send it.
+- `~/Library/Logs/VectorFS`: a `vectorfs-<time>-<id>.log` for each launch, and no `crash-*`
+  report unless something crashed. Send the three logs and any report.
 
 ## Optional checks from Terminal
 
@@ -113,8 +115,9 @@ times it should print "valid on disk" and "satisfies its Designated Requirement"
 codesign --verify --deep --strict --verbose=2 /Applications/VectorFS.app
 ```
 
-To keep a launch's log, start that launch from Terminal instead of Finder. Near the top, the log
-should say `locations (Bundle …)` and `ui: on (the packaged default)`:
+With a build before the log-file change, to keep a launch's log, start that launch from Terminal
+instead of Finder. Near the top, the log should say `locations (Bundle …)` and
+`ui: on (the packaged default)`:
 
 ```bash
 /Applications/VectorFS.app/Contents/MacOS/vectorfs 2>&1 | tee ~/Desktop/vfs-launch.log
@@ -130,7 +133,7 @@ For each item, pass or fail, with a line on what you saw. Also send:
 - the three launches' times;
 - the screenshots;
 - the cache's size;
-- any log you kept, and any crash report.
+- the launches' logs, and any crash report.
 
 I'll put them on the sign-off page with the commit you built.
 
