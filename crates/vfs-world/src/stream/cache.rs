@@ -86,6 +86,11 @@ impl CacheBudget {
         });
         budget
     }
+    /// The bytes counted as written since the budget was made.
+    #[cfg(test)]
+    pub(crate) fn counted(&self) -> u64 {
+        self.accounting.lock().unwrap_or_else(|p| p.into_inner()).written
+    }
     pub(crate) fn written(&self, bytes: u64) {
         let mut state = self.accounting.lock().unwrap_or_else(|p| p.into_inner());
         state.written = state.written.saturating_add(bytes);

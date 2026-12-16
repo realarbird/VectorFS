@@ -278,16 +278,18 @@ pub struct Terrain {
 }
 
 impl Terrain {
-    /// Terrain with imagery, land cover cached under `cache` when there is one, and the detail
-    /// materials baked under `assets` when they are there.
+    /// Terrain with imagery, land cover cached under `cache` when there is one and read from the
+    /// seed under `seed` on a cache miss, and the detail materials baked under `assets` when they
+    /// are there.
     pub fn new(
         gpu: &Gpu,
         view_layout: &wgpu::BindGroupLayout,
         link: Arc<TerrainLink>,
         cache: Option<std::path::PathBuf>,
+        seed: Option<std::path::PathBuf>,
         assets: Option<&std::path::Path>,
     ) -> Self {
-        let cover = landcover::LandCover::new(gpu, cache, assets);
+        let cover = landcover::LandCover::new(gpu, cache, seed, assets);
         Self::with(gpu, view_layout, link, imagery::Imagery::new(gpu), cover)
     }
 

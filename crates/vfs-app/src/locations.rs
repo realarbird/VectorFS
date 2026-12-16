@@ -26,6 +26,15 @@ pub struct Locations {
     pub config: Option<PathBuf>,
 }
 
+impl Locations {
+    /// The seed's folder, `data/seed`, when it exists (m8-offline-seed.md): elevation and land
+    /// cover for a first flight with no network, read on a cache miss. A checkout has none.
+    pub fn seed(&self) -> Option<PathBuf> {
+        let seed = self.data.join(vfs_world::seed::SEED_DIR);
+        seed.is_dir().then_some(seed)
+    }
+}
+
 /// The platform whose folders the defaults use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {
@@ -170,8 +179,10 @@ pub fn get() -> &'static Locations {
         let is_dir = |path: &Path| path.is_dir();
         let install = install();
         let locations = resolve(install, &|name| std::env::var_os(name), &is_dir, Platform::current());
+        let seed =
+            locations.seed().map_or_else(|| "no seed".to_owned(), |seed| format!("seed {}", seed.display()));
         log::info!(
-            "locations ({install:?}): data {}, assets {:?}, cache {:?}, config {:?}",
+            "locations ({install:?}): data {}, {seed}, assets {:?}, cache {:?}, config {:?}",
             locations.data.display(),
             locations.assets,
             locations.cache,
