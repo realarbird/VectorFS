@@ -115,3 +115,41 @@ on this Mac, like crash reports, and hold folder paths and the airports flown), 
 3. Should a headless run in a packaged install (`--smoke`, the captures) write a file too, as
    proposed, or only a windowed one? Proposed: every run, since the rule is then one line and
    gate 7 can check it without a display.
+
+## As run (16 December)
+
+The code is `fe1f7507`: `log_file.rs` (`dir_for`, `open`, the prune and `Tee`), `start_logging`
+in `main`, and `locations::install()`, line for line the local UI stack's, so the stack merges
+it cleanly. The workspace's `chrono` has no clock, so the time comes from `SystemTime`, as
+`crash.rs` takes it.
+
+1. **Passes.** `only_a_packaged_install_writes_a_file`: a checkout gets none, a bundle and a
+   portable folder get the crash folder, and no `HOME` gets none. In a checkout,
+   `start_logging` calls `Builder::from_env(...).init()`, today's call.
+2. **Passes.** `both_sinks_get_every_record`: 1,000 records, written as env_logger writes one
+   (one `write_all`, then a flush; read in its 0.11.11 source), are byte for byte the same in
+   the `Vec` and the file.
+3. **Passes.** `pruning_keeps_the_newest_ten_and_nothing_else_is_touched`: of 12 older logs,
+   the 3 oldest go, the new one stays, and the 3 crash reports and the other file are untouched.
+4. **Passes.** `the_file_stops_at_its_limit`: at a 4 KiB limit, the file is whole records, then
+   the final line once, within the limit plus that line. The `Vec` has all 1,000 records.
+5. **Passes, for one of its two cases.** `a_folder_that_cannot_be_made_is_an_error_not_a_panic`
+   takes the path under a regular file: `open` returns the error and makes nothing. The
+   read-only folder isn't tested. The cloud runs as root, which writes into a read-only
+   directory anyway, so that case can't fail here. The gate reads "or", and the fallback in
+   `start_logging` is the same for any error.
+6. **Passes.** `simultaneous_launches_get_their_own_files`: two opens in the same second with
+   the same process id make two files, each with only its own text.
+7. **Passes.** `cargo xtask package --out` built the tree outside the checkout, from the
+   commit before `cargo fmt` rewrapped two lines (`3136aae3`; the code is otherwise the same).
+   Each run had only an empty `HOME` and `PATH`:
+   - `--smoke`: exit 0. One file, `vectorfs-20261216-042411-16491.log`, 399 bytes, holding
+     `log: writing to …` and the two GPU lines. It's byte for byte the run's standard error.
+     The smoke's result lines went to standard output, as before.
+   - `scripts/cloud/smoke-window.sh`: exit 0, one smoke-window line, crash reports 0 before and
+     0 after, 13.2 s to the line. One more file, 17 lines: line 1 `log: writing to …`, line 3
+     `locations (Portable …)`, line 17 the smoke-window line. Standard error had the same 17.
+8. **Passes.** The full verify of `fe1f7507` in a side worktree: 1,110 passed, 0 failed, 50
+   ignored, exit 0. (The first run stopped at `cargo fmt --check` on two long lines; they were
+   rewrapped, and nothing else changed.) `scripts/cloud/cross-check.sh`: clean for
+   `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
