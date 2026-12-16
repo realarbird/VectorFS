@@ -10,7 +10,7 @@ approves it.
 (c) and (e), 6 and 7 pass, and the three mutations are caught. Gate 3 passes for the seed, but
 `package-check.py` fails on the app log's folder, which predates the seed. 4(d) and 5 fail as
 written, 4(d) as predicted before the runs. Four rulings are asked of Antigravity, with the code's
-review.
+review (bus `9a98066d`).
 
 ## The problem
 

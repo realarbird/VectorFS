@@ -135,8 +135,9 @@ The branches that matter:
    `4d32404e`; bus `458bc395`, citing `a4a14375`). The bundle's `claude-local/ui-default` is now
    only a record.
 3. **The two choices the user made on 16 December, as code:**
-   - the KJAC seed's step 1 (m8-offline-seed.md): on the lane, in review. Its as-run asks four
-     rulings: 4(d) (elevation beyond the seed is named missing, as predicted in `87929613`),
+   - the KJAC seed's step 1 (m8-offline-seed.md): on the lane, in review (bus `9a98066d`). Its
+     as-run asks four rulings: 4(d) (elevation beyond the seed is named missing, as predicted in
+     `87929613`),
      gate 5 (online `--capture-flight` isn't byte-reproducible, so restate it on
      `--capture-airport`), `package-check.py`'s allowed list (the app log's folder, needed since
      `fe1f7507`), and the rings' size (26.3 MiB, not about 23.3). The gate work is in
