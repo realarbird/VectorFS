@@ -38,8 +38,9 @@ Copy `target/package/VectorFS.app` into `/Applications`, and open it from there.
 
 ## Where it keeps things
 
-- **The cache:** `~/Library/Caches/VectorFS`. Imagery, elevation, buildings, snow maps and METAR
-  are kept there between flights. It's safe to delete; the app fetches again what it needs.
+- **The cache:** `~/Library/Caches/VectorFS`. Elevation, land cover, buildings, snow maps and
+  METAR are kept there between flights. Imagery is fetched again each flight and kept in memory
+  only. The cache is safe to delete; the app fetches again what it needs.
 - **Crash reports:** `~/Library/Logs/VectorFS`. They stay on this Mac.
 - **Nothing is written inside the app.** Replacing `VectorFS.app` with a newer build keeps the
   cache.

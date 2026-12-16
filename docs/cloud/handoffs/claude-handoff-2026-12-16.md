@@ -125,6 +125,14 @@ The branches that matter:
        (`a19b42c0`, bus `beaceb76`). It's one air-provider switch in slice 1's taxi harness,
        with gates R1-R5. Its code goes on a branch from Claude2's, since it needs `strips/`.
    - M8: the exit gate's open items in m8-plan.md, apart from what waits on the user (below).
+     - The first-run check's runbook for the user's Mac is `docs/m8-first-run.md` (16 December).
+       It opens with where each of the six items stands. Keep that table current as parts land.
+     - `docs/install.md` said imagery is kept in the cache. It isn't (`cache: None` in
+       vfs-terrain's imagery.rs), and the lane's copy now says so. The local UI stack's
+       `4d32404e` edits the same section, so its merge will conflict there: keep both changes.
+     - Found while writing the runbook: a Finder-opened app's log goes nowhere, since macOS
+       discards its standard error. Only crash reports are files. A packaged app's log file
+       would need its own note with gates.
 
 ## Gate 7: the rulings in force
 
