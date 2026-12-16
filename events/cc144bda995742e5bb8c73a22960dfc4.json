@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-16T18:23:26+00:00",
+  "reason": "verify + cross-check of the seed's as-run, lane 52924a2e",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "d677cccf9cfd4603be48b1a43de666a2",
+  "updated_at": "2026-12-16T18:23:26+00:00"
+}
