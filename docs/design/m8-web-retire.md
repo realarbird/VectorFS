@@ -142,6 +142,13 @@ follows only settles where each file goes, so that gate 6's search has an answer
 - **`assets-src/tools/validate-glb.mjs` stays.** It's a zero-dependency Node script that checks
   the authored GLBs against `dims.json` and the interaction map, not part of the web build, and
   `assets-src/README.md` and the Blender conventions use it. So Node stays for that one tool.
+- **Where the generators run after the removal.** The survey said "from a checkout of the
+  `web-final` tag". But none of the four generators is in that tag: they were written after it,
+  on the native lane. The TypeScript they read hasn't changed since: `git diff web-final` on
+  `src`, `tests`, `package.json` and `scripts/scenarios.ts` is empty at `cfe75e91`. So the
+  generators' READMEs name the removal's parent, `cfe75e91`, as the last commit with both, and
+  say its TypeScript is `web-final`'s byte for byte. (`web-final` is an annotated tag, `e5dd2c4c`,
+  on the commit `0a90ffcb`.)
 - **Gate 6's search** takes its terms as words, so `vite` doesn't match `viterna` in
   `strips/gate4.rs`. The as-run lists every remaining match.
 - **Gate 3 can't pass as written until the package-check ruling.** `package-check.py` reports
