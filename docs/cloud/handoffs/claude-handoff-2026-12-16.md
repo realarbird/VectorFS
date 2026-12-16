@@ -69,7 +69,9 @@ The branches that matter:
     and keeps both the settings line and the lane's cache correction. The verify below ran on
     `9e0c7d98`. No code has changed since, so it still stands.
   - `f8031ae2`: the lane merged in at `88d9c43e`, bringing the log file `fe1f7507`. Clean, but
-    not built or verified on the stack: verify it before the stack lands.
+    not built or verified on the stack: verify it before the stack lands. A verify of it was
+    started at 04:55 UTC and stopped unfinished at 04:59 when the user said to stop; it gave
+    no result.
   - Verify 1122/0/50 in 1044 s; cross-check clean on Windows and macOS.
   - `claude-local/ui2-landing` (`5bf63e39`) is its lower part.
 - **`claude-local/settings-step2` (`95129bc7`):** settings step 2 on the lane without UI step 2
