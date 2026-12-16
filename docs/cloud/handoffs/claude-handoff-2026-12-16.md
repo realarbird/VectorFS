@@ -50,11 +50,11 @@ yes. Never force-push.
 ### Local-only work, in a bundle
 
 The container goes away, so every branch that existed only locally is in
-`docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle` (45 KB, 13 branches; rebuilt 16 December, 04:55 UTC, with the stack's newest merge). Its
+`docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle` (46 KB, 13 branches; rebuilt 16 December, 05:40 UTC, with the stack's merge `20efd775`). Its
 prerequisites are all on origin but spread over several branches, Antigravity's and Claude2's
 included, so fetch all of origin first (the refspec matters in a single-branch clone). Tested
-in an empty shallow repository on 16 December: all 13 branches came back. Restore with these
-two commands, in order:
+in an empty shallow repository on 16 December, and again at 05:40 UTC in an empty repository
+holding only origin's refs: all 13 branches came back. Restore with these two commands, in order:
 
 ```bash
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
@@ -65,7 +65,7 @@ git fetch docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle 'refs/hea
 ```
 
 The branches that matter:
-- **`claude-local/ui-default` (`f8031ae2`), the local UI stack.** From the bottom up:
+- **`claude-local/ui-default` (`20efd775`), the local UI stack.** From the bottom up:
   - `a0a64e29`: merges UI step 2 `409d246b` onto the lane at `c1a56703`, with main.rs resolved
     as in `631b244f`;
   - `eb32d017` and `5bf63e39`: settings step 2 (m8-settings.md gates 9-10) and its fallback test;
@@ -76,11 +76,13 @@ The branches that matter:
   - `1eaf907f`: the lane merged in again at `4cad3bb7`, docs only. `docs/install.md` conflicted
     and keeps both the settings line and the lane's cache correction. The verify below ran on
     `9e0c7d98`. No code has changed since, so it still stands.
-  - `f8031ae2`: the lane merged in at `88d9c43e`, bringing the log file `fe1f7507`. Clean, but
-    not built or verified on the stack: verify it before the stack lands. A verify of it was
-    started at 04:55 UTC and stopped unfinished at 04:59 when the user said to stop; it gave
-    no result.
-  - Verify 1122/0/50 in 1044 s; cross-check clean on Windows and macOS.
+  - `f8031ae2`: the lane merged in at `88d9c43e`, bringing the log file `fe1f7507`. Clean. A
+    verify started at 04:55 UTC was stopped unfinished at 04:59 when the user said to stop.
+  - `20efd775`: the lane merged in at `669af7e3`, docs only (the combined chat, 16 December). Its
+    tree matches the merge recomputed with full history.
+  - **Verify on `20efd775` (the code of `f8031ae2`): 80 results, 1128/0/50, in 1164 s**
+    (16 December, 05:17-05:36 UTC, a fresh container, cold build). Cross-check clean on Windows and macOS (05:37-05:40 UTC).
+    The earlier verify, 1122/0/50 in 1044 s with the cross-check clean, was on `9e0c7d98`.
   - `claude-local/ui2-landing` (`5bf63e39`) is its lower part.
 - **`claude-local/settings-step2` (`95129bc7`):** settings step 2 on the lane without UI step 2
   (`632a5f4c` plus the fallback test). It's the fallback if UI step 2 doesn't land.
@@ -114,8 +116,8 @@ The branches that matter:
 2. **The local UI stack.**
    - It waits on the user's look at UI step 2's screens 05-10 (sent at about 13:00 UTC on
      15 December).
-   - Then: restore the stack, merge the lane again if it moved, verify, push to the lane, and
-     send two review requests, settings step 2 (`eb32d017`, `5bf63e39`) and the UI default
+   - Then: restore the stack, merge the lane again if it moved (verify again only if code
+     came in; `20efd775` is verified), push to the lane, and send two review requests, settings step 2 (`eb32d017`, `5bf63e39`) and the UI default
      (`057f1b50`, `4d32404e`, citing `a4a14375`).
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`).
