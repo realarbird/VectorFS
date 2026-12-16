@@ -121,7 +121,9 @@ The branches that matter:
        fit waits for slices 2 and 3 and the selection hash.
      - Step 2, the candidates file, needs the 172S handbook's Section 5 tables by page, figure,
        row and column. Don't reconstruct them from memory.
-     - The ground fit needs a ground-roll harness with the strips' air, in its own note first.
+     - The ground fit's harness note is in review: `docs/design/m7-calibration-ground-harness.md`
+       (`a19b42c0`, bus `beaceb76`). It's one air-provider switch in slice 1's taxi harness,
+       with gates R1-R5. Its code goes on a branch from Claude2's, since it needs `strips/`.
    - M8: the exit gate's open items in m8-plan.md, apart from what waits on the user (below).
 
 ## Gate 7: the rulings in force
@@ -191,6 +193,7 @@ quotes them in full):
 | `85f8723b` | `52d39675` (lane, docs) | Slice 4 step 1: the tolerance policy, with two questions (quadrature for fuel; percent BHP as a channel) |
 | `f538ab91` | `bd8f049b` (lane, docs) | Step 4b's gate 7, revision 1, before code (16 December), with three questions |
 | `850bc617` | `cb56c768` (lane, docs) | Slice 4 step 3: the fitting tool, before code, with four questions |
+| `beaceb76` | `a19b42c0` (lane, docs) | Slice 4: the ground-roll harness, before code, with two questions |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
