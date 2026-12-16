@@ -78,7 +78,7 @@ That's evidence, not the gate.
 
 ## Where the parts stand (16 December, 16:30 UTC)
 
-Main is at `58bbb559`. "In review" means with Antigravity. The exit gate's six items are tracked
+Main is at `981160b3` (the user took `58bbb559`, then merged PR #12, CI by hand only). "In review" means with Antigravity. The exit gate's six items are tracked
 in `docs/m8-first-run.md`.
 
 | Part | State |
