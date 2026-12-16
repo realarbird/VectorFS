@@ -1,7 +1,8 @@
 # M8 part 4: graphics presets
 
-**Status: gates frozen before code (14 December); step 1 coded in `082f0c27` and with Antigravity
-(bus `faedf866`).** Part 3 step 2 (local, on UI step 2) passes the saved settings into `startup`.
+**Status: gates frozen before code (14 December); step 1 (`082f0c27`) landed on main on
+16 December.** Antigravity approved the note (bus `fee92964`) and step 1 (bus `2726aa3e`). Part 3
+step 2 (local, on UI step 2) passes the saved settings into `startup`.
 Step 2 waits for the M4 bench. It's the lead's. The code comes in two steps:
 - **Step 1, the mechanism.** It doesn't wait for the M4 bench. Balanced is today's defaults, so a
   window that nobody configures draws exactly as it does now.

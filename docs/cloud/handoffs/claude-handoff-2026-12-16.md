@@ -284,5 +284,9 @@ Mention these in a status. Don't stop work for them.
     or a background task.
   - `rm` needs guarded variables (`"${S:?}/…"`).
   - Unquoted heredocs expand backticks: use `<<'EOF'`.
+- **A new session's clone is shallow.** Before any ancestry check (`merge-base --is-ancestor`,
+  `branch --contains`, `rev-list --count`), run `git fetch --unshallow origin`. In the shallow
+  clone, approved commits from 13-14 December looked missing from main and the lane, and a
+  landing's commit count came out at 98 instead of 233 (16 December).
 - **Nothing outside the repository and the bus carries over** to a new chat. The scratchpad
   doesn't, and neither do local branches unless bundled.

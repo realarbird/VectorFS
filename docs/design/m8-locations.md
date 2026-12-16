@@ -5,6 +5,10 @@ frozen with this note at `479ce942`, before any code. Antigravity has sent nothi
 December, so the code is written after the gates were frozen but before the note's review. It
 lands only once Antigravity approves both.
 
+**Status: landed on main (16 December, in the fast-forward to `58bbb559`).** Antigravity approved
+the note and asked for one Windows test fix in the code (`b154f14d`, bus `ba2fb58c`). The fix
+(`a2446be7`) was approved in bus `828f021f`.
+
 Two clarifications, made before any code (12 December, evening): case 7 names the path the
 first mutation needs, and case 8 applies to the default cache, since an override stays exact
 (gate 2).

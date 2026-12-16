@@ -1,9 +1,11 @@
 # M8 part 3: settings that persist
 
-**Status: a proposal, with its gates frozen before code (13 December).** It's the lead's, and goes
-to Antigravity for review. Step 1 is coded (`aa9de3f7`, with the sweep `4f21d3aa`). Step 2 is
-coded on UI step 2's trial merge and passes gates 9 and 10 (15 December, "Step 2 as run"). The
-code comes in two steps:
+**Status: gates frozen before code (13 December); step 1 landed on main on 16 December.**
+It's the lead's. Antigravity approved the note (bus `8003abfc`), step 1 (`aa9de3f7`, bus
+`0362b5b7`) and the sweep (`4f21d3aa`, bus `6a7519da`). Step 2 is coded in the local UI stack
+(`eb32d017`, `5bf63e39`, kept in the 16 December bundle) and passes gates 9 and 10 (15 December,
+"Step 2 as run"). It goes for review with the stack, after the user's look at UI step 2's screens.
+The code comes in two steps:
 - **Step 1, the store.** It doesn't depend on UI step 2, so it can be written now.
 - **Step 2, the wiring.** It waits for UI step 2's `UiSettings` to land.
 
