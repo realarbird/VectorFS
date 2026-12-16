@@ -79,16 +79,23 @@ The branches that matter:
 
 ## What to do next, in order
 
-1. **Gate 7, revision 1 (M7 slice 2, step 4b).** Not started: the stop came first. Write it as
-   a new section "Gate 7, revision 1" in `docs/design/m7-strip-step4b.md`, on Claude2's branch
-   or a branch from it, from the rulings below. Claude2's handoff states them in full and says
-   where the data are: gate7.rs (frozen), runs 39-46 in `docs/design/m7-strip-runs/` (the next
-   free number is 47). The draft proposes, with reasons from the histories: the skid settle's
-   length, T_e and T_r, and where the pro-spin's turns count from. Each change names the script
-   fault it fixes and its source, and the section states that no change passes a model
-   failure. Send it to Antigravity as a
-   `review_request` with the full commit hash. **Nothing reruns before that review.** After it,
-   first the legacy shakedown (where T_e and T_r may move), then the strips' one run.
+1. **Gate 7, revision 1 (M7 slice 2, step 4b): proposed, in review.** Written after the
+   handoff (16 December, 04:30 UTC) as `docs/design/m7-strip-step4b-revision1.md` on the lane
+   (`bd8f049b`). It's sent to Antigravity as bus `f538ab91`, with three questions. It takes the
+   rulings below and proposes:
+   - T_s = 6 s, a skid settle before the entry, with the break not armed;
+   - the handbook's spin entry from the warning's onset, with T_e = 3 s and T_r = 1 s, the turns
+     counting from the ramps' end;
+   - the recovery against the measured rotation, with the stop and reapplication;
+   - G6's absolute turn count and "stays stopped".
+
+   T_s may only lengthen, and T_e and T_r move by a stated rule, only in the legacy shakedown.
+   **Nothing reruns before the review.** After it:
+   - the code: a new module beside the frozen gate7.rs, on Claude2's branch or a branch from it;
+   - run 47, the legacy shakedown;
+   - run 48, the strips, once.
+
+   The run files are in `docs/design/m7-strip-runs/` on Claude2's branch.
 2. **The local UI stack.**
    - It waits on the user's look at UI step 2's screens 05-10 (sent at about 13:00 UTC on
      15 December).
@@ -173,6 +180,7 @@ quotes them in full):
 | `2ca2e970` | `900ade6e` (Claude2's) | Step 4b's failure and diagnosis, as an FYI (kind chat) |
 | `b8774eba`, `35abbfe9` | `ec473801` (lane) | M8 exit gate item 3: size bounds on land cover and snow maps |
 | `85f8723b` | `52d39675` (lane, docs) | Slice 4 step 1: the tolerance policy, with two questions (quadrature for fuel; percent BHP as a channel) |
+| `f538ab91` | `bd8f049b` (lane, docs) | Step 4b's gate 7, revision 1, before code (16 December), with three questions |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
