@@ -738,14 +738,17 @@ goes is for the lead and the user.
 ## Exploration after the as-run (15 December)
 
 **Exploration, not a gate.** Nothing here changes gate 7's verdict, its events or its pilot. The
-lead asked for (a) and (b) after reading runs 41 and 42. (c) followed from (a)'s result. Each is
-an ignored test in `strips/explore7.rs`, committed before it ran (`a6a803f`, then `e041761` for
-(c)), run once in release, and its output committed before it was read (`cec7bd3`, `1025405`):
+lead asked for (a), (b) and the break against the rudder after reading runs 41 and 42. (c)
+followed from (a)'s result, so the break against the rudder (the lead's "(c)") is (d) here. Each
+is an ignored test in `strips/explore7.rs`, committed before it ran (`a6a803f`, then `e041761`
+for (c) and `b76799c` for (d)), run once in release, and its output committed before it was read
+(`cec7bd3`, `1025405`, `625cfbf`):
 - `m7-strip-runs/43-step4b-exploration-a-pitch-in-sideslip-release.txt`;
 - `44-step4b-exploration-b-roll-in-the-dive-release.txt`;
-- `45-step4b-exploration-c-fin-in-sideslip-release.txt`.
+- `45-step4b-exploration-c-fin-in-sideslip-release.txt`;
+- `46-step4b-exploration-d-break-against-the-rudder-release.txt`.
 
-They're static evaluations, not flights.
+(a) to (c) are static evaluations. (d) also flies S1's entry again, and 2 s on from the break.
 
 ### (a) and (c): the skids' pitch-down is the strips' fin
 
@@ -827,3 +830,112 @@ the dive keeps β near 18°. The strips' dihedral effect turns that into a stead
 normal damping. The legacy has no wing dihedral effect, so the same rudder barely rolls it. The
 roll is what a held rudder does to an airplane with a dihedral effect. The legacy's lack of one
 is why its stop was read.
+
+### (d): the break picks its side by a hundredth of a degree, and the rudder loses to the roll
+
+P1's and P4's break, the strips only. P2 and P3 share these entries and breaks.
+- gate7.rs is frozen and its engine is private, so the test flies S1's entry again with a copy
+  of gate 7's pilot.
+- Before printing anything, it checked the copy against `gate7::fly`. The break is gate 7's
+  bit for bit: P1 at 47.4500 s and 55.62 kt, P4 at 50.5250 s and 52.81 kt, both (b). Flown on
+  under the pro-spin's commands, the copy matches the record's φ, p and r at the four 2 Hz lines
+  in the 2 s after the break.
+- C_l and C_n are per q S b, about the CG, right roll and nose right positive. A wing is the
+  strips on its side of the body's x-z plane.
+
+**Why the dropping wing flips with the loading.** The loading doesn't turn any asymmetry around.
+The side is set by which side of level a bank error of about 0.01° is on when the aileron's roll
+reverses.
+- **Until the departure, the airplane is symmetric to 2 × 10⁻⁵ in C_l.** Both wings' α_e agree to
+  the print's 0.01°, to 45.25 s at full fuel and 48.5 s at light fuel. With the aileron and
+  rudder surfaces set neutral, C_l is +0.000003 to +0.000019 at full fuel (42.5 to 45.0 s) and
+  +0.000001 to +0.000007 at light fuel (45.75 to 48.25 s): to the right at both loadings.
+- **The propeller carries no seed.** Its and the gyroscopic terms' C_l rounds to 0 at 10⁻⁶. Their
+  C_n is at most 0.000015 in size at both loadings, and the β hold's rudder balances it.
+- **The aileron's roll reverses at the wings' peak.** The bank hold keeps φ within 0.02° of level,
+  with aileron of order 10⁻⁴. As the wings reach α_e 15.3° to 15.6°, the aileron's roll changes
+  sign: the wing whose aileron goes down loses lift, and the other gains it.
+  - Full fuel: the left aileron's roll is −0.000019 at 42.5 s, zero from 44.0 to 45.0 s, and
+    reversed from 45.25 s (+0.000012, then +0.0002 at 46.0 s).
+  - Light fuel: normal to 46.25 s, below this run's resolution from 46.5 to 47.75 s, reversed
+    from 48.0 s.
+- **The reversed bank hold rolls the airplane the way the bank error already points.**
+  - Full fuel: φ is still +0.007° to +0.012° at the reversal, so the hold's left aileron rolls it
+    right.
+  - Light fuel: the reversal comes about 3 s later. By then φ has drifted through level, from
+    +0.006° at 45.75 s to −0.003° at 47.5 s, so the hold's right aileron rolls it left. The drift
+    itself is below what this run resolves.
+- **The wings carry it from there.** At the peak, the roll damping is about gone. With the
+  surfaces neutral, C_l has the roll's own sign, +0.24 to +0.34 times p b/2V at full fuel from
+  45.75 to 47.0 s (β's part included). p grows about 2.6 times every 0.25 s, from
+  0.05°/s at 45.5 s to 14.8°/s at 47.0 s.
+- **Model or script:**
+  - The reversal and the lost damping are the model's.
+  - The amplifier at the moment of choice is the script's bank hold, which keeps working the
+    aileron through the reversal.
+  - The side itself comes down to residuals of 10⁻⁵ in C_l. Anything that moves them could flip
+    either loading.
+
+**Whether the rudder loses because its yaw is weak or the roll is strong: the roll.** At the
+break, with ṗ and ṙ from I⁻¹M (the inertial coupling there is under 0.2°/s² in roll and yaw):
+
+| at the break | P1 C_l | P1 C_n | P1 ṗ, ṙ °/s² | P4 C_l | P4 C_n | P4 ṗ, ṙ °/s² |
+| --- | --- | --- | --- | --- | --- | --- |
+| as flown (the holds' aileron and rudder) | +0.00450 | +0.01541 | +12.82, +23.84 | −0.00073 | −0.01557 | −4.42, −26.97 |
+| rudder neutral | +0.00495 | +0.01252 | +13.79, +19.45 | −0.00116 | −0.01264 | −5.65, −21.95 |
+| full pro-spin rudder | +0.00856 | −0.01005 | +21.82, −14.80 | −0.00466 | +0.00994 | −15.76, +16.62 |
+| the pro-spin's surfaces: elevator full aft, aileron neutral, rudder full | +0.02692 | −0.01890 | +69.43, −27.13 | −0.02589 | +0.01854 | −91.71, +29.04 |
+| the same, rudder neutral | +0.02331 | +0.00367 | +61.40, +7.11 | −0.02239 | −0.00403 | −81.61, −9.53 |
+
+- **The rudder's yaw isn't weak.**
+  - Full pro-spin rudder moves the fin's C_n by 0.0226 at both breaks. With the pro-spin's other
+    surfaces, it turns the yaw acceleration from +7 to −27°/s² (P1) and from −10 to +29°/s² (P4).
+  - With the aileron neutral, the wings' own net yaw is under 0.0002.
+  - Flown on with the full rudder, r stays at +8.4 to +11.4°/s for 0.8 s in P1, where without it
+    r reaches +24.8°/s. P4 mirrors it over 0.73 s: −6.7 to −11.0°/s against −21.7°/s.
+- **The roll is strong.**
+  - The down-going wing is past its stall. With the aileron neutral, its α_e is 19.5° against the
+    other's 14.0° (P1), and 19.9° against 13.8° (P4).
+  - The wings' C_l is then +0.027 (P1) and −0.026 (P4): ṗ of +69 and −92°/s². The light airplane
+    has less roll inertia: I_xx 1,274 against 1,950 kg m².
+  - Most of that ṗ comes with the switch to the pro-spin's commands. Until the break, the bank
+    hold's aileron (−0.47 in P1, +0.47 in P4) works again on the rising wing, which has unstalled
+    (α_e 12.3° in P1). It's worth 0.018 (P1) and 0.021 (P4) in C_l. At the break the script
+    neutralizes it, and ṗ goes from about +14 to +61 to +69°/s² (P1).
+  - The full rudder adds to the roll, because the fin is above the roll axis: the fin's C_l moves
+    by +0.0036 (P1) and −0.0035 (P4), with the drop.
+  - The roll damping is weak. At the break, rudder neutral, C_l falls with p b/2V by only 0.08 to
+    0.10 per unit up to half the break's rate, 0.26 to 0.27 from there to the break's rate, and
+    0.33 to 0.37 beyond. (b)'s dive had 0.585. Flown on, p peaks about 1 s after the break, at
+    49°/s with the rudder and 59 to 61°/s without it.
+  - Until the break, the bank hold's aileron also yawed the airplane the drop's way: C_n +0.009
+    (P1) and −0.009 (P4), from the down aileron on the stalled wing.
+- **What the rudder can't hold is what the roll brings.**
+  - Within 0.8 s of the break the bank is past 49° (P1 +51.9° at 48.25 s, P4 −49.0° at 51.25 s).
+    The airplane slips toward the low wing: P1's β is +16.2° at 48.25 s and +28.5° at 49.0 s.
+  - Somewhere between β 10° and 16°, the fin's own weathercock yaw outweighs the full rudder.
+    P1's fin C_n goes −0.0095, −0.0020, +0.0058 and +0.0167 at 47.75, 48.0, 48.25 and 48.75 s,
+    against full left rudder. Then r grows, to +24.0°/s at 49.25 s. P4 mirrors it.
+  - β builds faster with the rudder in than without it: +26.0° against +16.1° at 48.75 s (P1),
+    −27.1° against −18.6° at 51.75 s (P4). With r held down, more of the roll and the bank goes
+    into sideslip (β̇ ≈ p sin α − r cos α + (g/V) cos θ sin φ).
+- **The turn gate 7 counts comes from the elevator.**
+  - By 49.0 s P1's bank is 87.6°. Its turn about the vertical, +32.5°/s, is mostly the full-aft
+    elevator's pitch rate (run 41's record: q +34.7°/s), not yaw.
+  - P4 at 52.0 s: φ −82.1°, turn −27.4°/s, q +30.2°/s.
+  - With the rudder neutral, the same flights turn the same way, faster: P1 +53.0 against
+    +39.1°/s at 49.25 s, P4 −48.1 against −34.5°/s at 52.25 s.
+- **P2 and P3 agree.** They fly these entries and breaks with the rudder the drop's way, and spin
+  that way (run 41). In both pairs, the drop decides the direction, not the rudder.
+
+**So the rudder loses to the roll, not for want of yaw.**
+- The rudder's yaw at the break reverses ṙ and holds r for about 0.8 s.
+- The stall's roll takes the bank to about 50° in that time. Two things add to it: the script's
+  release of the bank hold's aileron at the break, and the high fin's roll with the rudder.
+- The sideslip toward the low wing then outweighs the full rudder at the fin. The full-aft
+  elevator, in a bank near 90°, turns the airplane the drop's way.
+- Model or script:
+  - The script decides when the rudder goes in: at (b), with φ 15° and p 30°/s already.
+  - The script also releases the aileron at that moment.
+  - The size of the stall's roll, the weak damping and the fin's adverse roll are the model's.
+    Whether they're right in size for this airplane isn't read here.
