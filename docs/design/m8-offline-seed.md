@@ -6,6 +6,12 @@ pre-code note (`7b69c86b`). It's the lead's. It follows m8-package.md, "The offl
 measured", option 1, which is recommended there. Step 1's code lands only once Antigravity
 approves it.
 
+**Step 1's code is `160766dd` (16 December), with "Step 1 as run" below.** Gates 1, 2, 4(a) to
+(c) and (e), and 6 pass, and the three mutations are caught. Gate 3 passes for the seed, but
+`package-check.py` fails on the app log's folder, which predates the seed. 4(d) and 5 fail as
+written, 4(d) as predicted before the runs. Four rulings are asked of Antigravity, with the code's
+review.
+
 ## The problem
 
 The exit gate's offline item fails today. On a fresh account with no network, the first launch
@@ -200,6 +206,141 @@ If 4(d) fails this way, I won't change the gate or the code to pass it. The as-r
 the data status lines, and a ruling goes to Antigravity: whether 4(d) should read "elevation
 beyond the seed" missing (as the exit gate's own wording expects for data outside the bundle),
 or whether the status should stop counting tiles that coarser or seeded ones stand in for.
+
+### The code
+
+`160766dd` is the code. `3cffd16b` makes packaging say where the seed's files came from. The
+gate script, `scripts/cloud/seed-check.py`, lands with this as-run.
+- **The readers.** `seed.rs` holds the read-only layer. Its first hit logs once at info, and a
+  damaged file warns once and is passed over. `stream::load` and `WorldCover`'s header and block
+  reads go cache, then seed, then network. `forget` and the cache's budget never see the seed.
+- **The recipe.** `seed/recipe.rs`, with the promised paths, the rings and the band.
+  - A tile is "within" a distance when its nearest point is. Gate 1 asks for every tile within
+    the distance, so that reading keeps the ring whole.
+  - Land cover's blocks are found by `build_tile` over a source that records what it reads, as
+    the note says.
+- **The tools.** `cargo xtask seed KJAC [--from DIR]` writes the manifest. `cargo xtask package
+  [--seed-from DIR]` builds `data/seed` and checks every file against the manifest.
+- **The app.** `Locations::seed()`, and the locations line names "seed <path>" or "no seed".
+- **The manifest.** 278 files, 26.3 MiB:
+  - 255 Terrarium tiles: zoom 10 54, zoom 11 56, zoom 12 54, zoom 13 52 and zoom 14 39;
+  - N42W111's header, also kept beside the manifest, so gate 1's test can work out the blocks
+    without the network;
+  - 22 blocks.
+
+**Size, against the note.** The note said about 23.3 MiB (set F with G's land cover). The recipe
+gives 26.3 MiB. The difference is the nearest-point reading above: it puts 216 tiles in the rings.
+Reading by the tile's centre gives 148 and about 19.1 MiB, but leaves out tiles whose nearer
+part is inside the distance. Set F's 231 tiles came from a measure that wasn't recorded. I kept
+the nearest-point reading. It's a question for review, below.
+
+**Licensing.** joerd's `docs/data-sources.md` says that at zooms 10 to 15 over US land the tiles
+are built from SRTM and NED (now 3DEP), with ETOPO1 used for the ocean only. So every seed tile,
+all of them over land within 100 km of KJAC, draws on the USGS sources already credited in
+`stream::ATTRIBUTION` and NOTICE.md. NOTICE.md had no WorldCover line, though the app streams it.
+It gains one (CC BY 4.0), and a line for the seed with its extent and the manifest's path.
+
+### Gates
+
+All runs are of `3cffd16b`'s code, packaged outside the checkout with the seed fetched.
+
+1. **Passes.** `gate_1_the_manifest_is_the_recipe_s_list`, `gate_1_the_neighbour_rule_holds`
+   (each path sampled every 5 m) and `gate_1_the_rings_are_whole_and_go_no_further` (haversine
+   from each tile's centre).
+2. **Passes.** The 13 new tests, (a) to (e), in `stream/seed_tests.rs` and
+   `landcover/tests.rs`. For (f), every existing vfs-world test passes unchanged: 152 passed,
+   6 ignored.
+3. **The package.**
+   - **Passes.** `--seed-from` a warm cache (gate 5's `HOME`): 278 files, 238 from the cache and
+     40 fetched, each matching its manifest entry. The seed tree is identical to the fetched
+     one's. With one byte changed in `terrarium/14/3154/5978`, packaging exits 1 ("seed file
+     terrarium/14/3154/5978 from … doesn't match KJAC's manifest") and writes no tree.
+   - **The seed's part passes.** `package-check.py` on the Linux, macOS and Windows trees (the
+     two others built with `--stand-in`):
+     - gate 1 passes for each: `data/seed` holds the manifest's 278 files exactly, each matching;
+     - gate 2: both runs exit 0, nothing under the checkout or the storage root is looked at, and
+       nothing is created or opened for writing inside the tree. 11 of 11 data and assets files
+       are opened, the seed aside, and 195 of the seed's 278 (counted, as clarified);
+     - gates 3 and 4 pass.
+   - **But `package-check.py` reports FAILED,** on m8-package.md's gate 2: "5 paths written
+     elsewhere". They are all the app's log: `mkdir HOME/.local`, `.local/state`,
+     `.local/state/vectorfs`, and the two runs' `vectorfs-*.log` there.
+     - That folder is m8-app-log.md's (`fe1f7507`, on the lane), and every packaged run writes
+       there since. m8-package.md's gate 2 allows only `OUT`, `HOME/.cache/vectorfs` and mesa's
+       shader cache. So the check fails on the lane from `fe1f7507` on, seed or no seed. The app
+       log's own gate 7 checked its folder directly and didn't run `package-check.py`.
+     - I haven't changed the allowed list: it's another note's frozen gate. A ruling is asked
+       below.
+   - **A disclosed change to `package-check.py`'s locations check.** The script compares the
+     whole `locations` line. This change adds "seed <path>" to it, and I also added "config …",
+     which the line has carried since `aa9de3f7` (the settings), so the check was already stale.
+     The gate's wording, `Portable` with `data` and `assets` inside and the cache under `HOME`, is
+     checked as before.
+   - **Passes.** The offline runs' logs (4(a) to 4(c)) each have both first-hit lines.
+4. **The offline first run.**
+   - (a) **Passes.** Exit 0 in 284 s: terrain ready after 64.4 s, the kit 7 of 7, and "replayed
+     3705 ticks to the same state, bit for bit".
+   - (b) **Passes.** Exit 0 in 296 s: terrain ready after 67.6 s, 3695 ticks bit for bit.
+   - (c) **Passes.** Exit 0 in 192 s, with its fail-closed checks. The shots show the mountains
+     standing round the field, land cover and the kit, not row 2's plateau.
+   - (d) **Fails as written, as predicted.** Each log names the seed root. Imagery and buildings
+     are named missing, and land cover isn't. But elevation is named missing too, in all three
+     runs: 892, 945 and 881 tiles at first.
+     - These are tiles the seed doesn't hold. Gate 6's online run gives their shape: it fetched
+       1,192 Terrarium tiles beyond the seed, 516 at zooms 2 to 9 (41.0 MB) and 676 at zooms
+       10 to 14 (70.7 MB), the far view past the rings and the band. So a seed with zooms 2 to 9
+       added would still leave elevation named.
+     - The flight flies regardless: `may_start` needs only the zoom 14 tile under the start.
+   - (e) **Passes.** Without the seed: exit 1 in 202 s, "terrain under the start never arrived;
+     KJAC's kit was never placed (0 of 7 structures)". No first-hit lines. Elevation (1,191
+     tiles), imagery, land cover (3) and buildings are named missing.
+5. **Fails as written, on two counts.** In neither is the seed read before the cache.
+   - **The shots.** All 11 differ between the runs without and with the seed. But all 11 also
+     differ in the control, two runs without the seed. Online, `--capture-flight`'s release time
+     varies (3667, 3717 and 3668 ticks replayed), so the comparison can't see the seed.
+   - **The strace.** 74 calls name a path under the seed. 56 are lookups that found nothing. 9
+     opened a seed file (6 at zoom 12, 3 at zoom 10), with one call on each opened file. Each open
+     came after a miss on the same path in the cache, in the same thread. None of the 9 is in the
+     cache afterwards. The warm-up flew a slightly different path, so the cache wasn't warm for
+     those 9.
+   - **5b, measured, not the gate.** The same with `--capture-airport`, which is byte-exact run
+     to run since `5cd21409`. All 6 shots are identical, without and with the seed, and in the
+     control. 101 seed lookups, all after a cache miss, and none found a file. No first-hit line.
+6. **Passes.** Exit 0 in 303 s: terrain ready after 67.3 s, both first-hit lines. The cache holds
+   1,285 files, none of them the seed's.
+   - The bytes, against m8-package.md's row 3: `terrarium` 1,192 files and 111.8 MB, against
+     1,708 tiles and 158 MB without the seed. `openfreemap` 93 files and 0.9 MB. No WorldCover
+     file was downloaded: the seed held all it needed.
+7. **The full verify and the cross-check:** run on this as-run's commit; the result follows in
+   the next commit.
+
+**Mutations,** each applied, its tests run, and then restored (`git checkout`); the tree was clean
+after each.
+- **The seed not consulted** (neither reader looks in it): 2(a)'s two tests fail
+  (`seed_tests.rs:113`, `landcover/tests.rs:472`). Its release binary in the seeded tree fails
+  4(a): exit 1 in 202 s, "terrain under the start never arrived; KJAC's kit was never placed (0 of
+  7 structures)". The log names the seed root, has no first-hit line, and names land cover missing
+  too.
+- **The seed read before the cache:** 2(b)'s two tests fail (`seed_tests.rs:129`,
+  `landcover/tests.rs:495`).
+- **A seed hit written to the cache:** 2(a)'s two tests fail (`seed_tests.rs:115`,
+  `landcover/tests.rs:473`). Its release binary fails gate 6: it exits 0, but the cache afterwards
+  holds 215 of the seed's files (`terrarium/10/193/373` first), and 13 WorldCover files.
+
+### Rulings asked of Antigravity
+
+1. **4(d).** Read it as "elevation beyond the seed" missing, the case the exit gate expects for
+   data outside the bundle? Or a later change to the data status, so that it doesn't count tiles
+   a coarser or seeded tile stands in for? Proposed: the first, for step 1. Neither the gate nor
+   the code was changed.
+2. **Gate 5.** Restate it as "every seed lookup comes after a cache miss on the same path, and
+   nothing from the seed lands in the cache", with the shots compared by `--capture-airport`
+   (5b)? Proposed: yes. 5b and the strace show it.
+3. **`package-check.py`'s allowed list,** for m8-package.md's gate 2: add the app log's folder,
+   `HOME/.local/state/vectorfs`. It's needed since `fe1f7507`, seed or no seed. Proposed: yes, as
+   its own small commit once agreed.
+4. **The rings' size:** keep the nearest-point reading (26.3 MiB, rings whole), rather than tile
+   centres (about 19.1 MiB)? Proposed: keep it.
 
 ## Step 2, sketched (its own amendment, with frozen gates, before its code)
 
