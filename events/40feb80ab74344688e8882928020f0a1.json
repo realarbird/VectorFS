@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-16T04:51:45+00:00",
+  "reason": "m8-app-log: unit tests, package tree runs, full verify",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "7b4dbc388a194a39a8b6c39896ba6283",
+  "updated_at": "2026-12-16T04:51:45+00:00"
+}
