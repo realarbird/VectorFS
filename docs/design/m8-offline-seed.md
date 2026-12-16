@@ -364,6 +364,45 @@ To settle before its gates:
   in one region;
 - how the fallback meets m8-vector-retry.md's asking again.
 
+### Step 2's first question, answered: OpenFreeMap's terms (16 December)
+
+Read on 16 December: openfreemap.org/tos ("Last Updated: November 24, 2026"), its quick start,
+and the project's README and LICENSE.md on GitHub.
+- **Offline downloads are allowed, as something the app lets its user do.** "Your app may let
+  users download areas for offline use if each download is: at most 3,000 tiles and at most
+  50 MB; made with at most 4 parallel requests; sent with a unique User-Agent identifying your
+  app." The client already keeps to that: a region is one download, with its own ledger
+  (openfreemap-vectors.md).
+- **Other automated collection isn't.** Among what users may not do: "Collect data from the
+  service in automated ways, except for offline downloads as described below."
+- **Shipping tiles in a bundle isn't covered.** Nothing on the pages addresses bundling or
+  redistribution. A seed is tiles the developer fetched once and ships to every user, which is not
+  the user-started download the terms describe. For anything else, they say to write to
+  info@openfreemap.org.
+- **Attribution** is required outside MapLibre: "OpenFreeMap © OpenMapTiles Data from
+  OpenStreetMap", the OpenFreeMap part optional. `vector::ATTRIBUTION` already carries it.
+- **The data's licences:** the map data is OpenStreetMap's (ODbL 1.0, through osm.org/copyright),
+  and the OpenMapTiles design is CC BY 4.0. Neither stops a shipped extract with its notices,
+  as the KJAC pavement already ships (NOTICE.md). It's OpenFreeMap's service terms that don't
+  cover it.
+
+So step 2 as sketched needs a decision first. The options:
+1. **No buildings in the seed (recommended for now).** The exit gate itself lists buildings among
+   the streamed data whose absence offline the app reports rather than fails on (m8-plan.md, item
+   2). Step 1 gives the first offline flight its terrain, land cover and the kit. Buildings
+   arrive on the first online launch, as today.
+2. **Ask OpenFreeMap.** Write to info@openfreemap.org, describe the seed (about 90 tiles, 1 MB,
+   one airport's region, one generation, credited), and build step 2 only on a written yes.
+   That's the user's message to send, not an agent's.
+3. **Make the tiles ourselves from OpenStreetMap.** Build the KJAC region's tiles in the
+   OpenMapTiles schema from an OSM extract (ODbL, redistributable with its notices), with a tool
+   such as planetiler or tilemaker. That adds a tool to packaging, and its tiles won't match
+   OpenFreeMap's byte for byte, so the region's buildings could differ between a first offline
+   launch and later online ones.
+
+The other three questions above (ODbL share-alike, mixed generations, the retry) wait on this
+choice, since option 3 changes all three.
+
 ## Not in this change
 
 - A seed for any other airport. The recipe takes an airport, but only KJAC is promised.
