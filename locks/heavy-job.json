@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-16T06:22:51+00:00",
+  "expires_at": "2026-12-16T05:00:09+00:00",
   "reason": "verify the local UI stack merged with the log change (f8031ae2)",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "ec35ab493abc44b0a0e99de7c47187e6",
-  "updated_at": "2026-12-16T04:52:51+00:00"
+  "updated_at": "2026-12-16T05:00:09+00:00"
 }
