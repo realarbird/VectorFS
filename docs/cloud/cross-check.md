@@ -5,7 +5,7 @@
 and `aarch64-apple-darwin` from a Linux host. It catches code that fails to compile, or that
 clippy denies, only on those platforms: `cfg(windows)` and `cfg(target_os = "macos")` code, and
 platform APIs of the dependencies. It links nothing and runs nothing, so it is not the CI result:
-no tests, no GPU smoke, no Tauri desktop build, and no check that native libraries and Apple
+no tests, no GPU smoke, and no check that native libraries and Apple
 frameworks the code links against (`#[link]`, `-framework`) are there.
 
 It exists because GitHub Actions has started no job for this repository since early November

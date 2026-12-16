@@ -4,8 +4,8 @@ name: Verify VectorFS
 # 16 December 2026 (the user's choice) this runs only when started by hand: the Actions tab, or
 # `gh workflow run ci.yml --ref <branch>`. Agent branches are verified on Linux by the agents. For
 # a Windows run without Actions minutes, see docs/cloud/windows-vm.md. The web and Android jobs
-# were dropped on 5 December 2026, the user's choice; `npm run verify` and the Android debug build
-# run by hand where they are wanted.
+# were dropped on 5 December 2026, and the desktop job went with the web build in M8 part 8
+# (docs/design/m8-web-retire.md), the user's choices.
 on:
   workflow_dispatch:
 permissions:
@@ -43,25 +43,3 @@ jobs:
       # or 3 (still running 20 s after quitting). docs/design/m8-windowed-smoke.md.
       - name: Windowed smoke test
         run: cargo run --release --locked -p vfs-app -- --smoke-window
-  desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: rustup toolchain install 1.99.1 --profile minimal
-      - run: cargo +1.99.1 test --manifest-path src-tauri/Cargo.toml --locked
-      - run: npm run tauri -- build --no-bundle
-        env:
-          RUSTUP_TOOLCHAIN: '1.99.1'

@@ -18,7 +18,7 @@ selection needs the holder, which is the user's decision (question 1).
 These are the frozen `TOLERANCE` values, set before any result was seen
 (`crates/vfs-sim/tests/acceptance.rs`, `reference_c172s::tolerance`, ported from
 `tests/acceptance/support/reference-c172s.ts`). Their reasons are in
-`tests/acceptance/README.md`. A held-out cell in one of these channels gets the same tolerance,
+`tests/acceptance/README.md` (since M8 part 8, `crates/vfs-sim/tests/acceptance.md`). A held-out cell in one of these channels gets the same tolerance,
 measured the same way as the channel's training rows.
 
 | Channel | Tolerance | How it's measured (the acceptance harness, as today) |

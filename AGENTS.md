@@ -22,7 +22,7 @@ changing assignment. Publish status at start and handoff, and acknowledge handle
 messages. Messages require explicit polling; this helper does not launch agents.
 
 Use `source scripts/env.sh <agent>` before builds. Cargo jobs stay at 4. Install
-the pinned toolchain from `rust-toolchain.toml`; preserve Cargo/npm lockfiles.
+the pinned toolchain from `rust-toolchain.toml`; preserve the Cargo lockfile.
 Take the Git-backed `heavy-job` lease before full verify, GPU captures, Blender
 or benchmarks. Keep its token, renew before expiry, stop work if renewal fails,
 and release it when done. Never force-release a live peer lease. These are

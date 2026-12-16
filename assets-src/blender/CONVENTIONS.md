@@ -18,8 +18,8 @@ VectorFS connects three right-handed coordinate systems. Converting through `lib
 
 | Frame | +X | +Y | +Z | Where Used |
 | --- | --- | --- | --- | --- |
-| **Physics Body (`FRD`)** | Forward | Right | Down | `src/physics/aircraft.ts`, future `aircraft.toml` (`gear`, `surfaces`, `cg`) |
-| **VectorFS Model & glTF 2.0** | Forward | Up | Right | `docs/world.md`, `vfs-render`, glTF `+Y` up (`bodyToModel(x, y, z) = (x, -z, y)`) |
+| **Physics Body (`FRD`)** | Forward | Right | Down | `vfs-sim`'s `TRAINER` (`crates/vfs-sim/src/aircraft.rs`), future `aircraft.toml` (`gear`, `surfaces`, `cg`) |
+| **VectorFS Model & glTF 2.0** | Forward | Up | Right | `vfs-model`, `vfs-render`, glTF `+Y` up (`bodyToModel(x, y, z) = (x, -z, y)`) |
 | **Blender Authoring (`+Z` up)** | Forward | **Left** | Up | Blender scene (`model_to_blender(x, y, z) = (x, -z, y)`, `body_to_blender(x, y, z) = (x, -y, -z)`) |
 
 ### Why `+Y` is Left in Blender
@@ -49,7 +49,7 @@ Both `body_to_blender` (`det = +1`, `180°` roll around `+X`) and `model_to_blen
 
 ### 3.1 `JointName` Contract
 
-Aircraft exterior and cockpit joints use exact node names matching `JointName` in `src/renderer/trainer.ts` (and the interaction map in `aircraft.toml`):
+Aircraft exterior and cockpit joints use exact node names matching `JointName` in `crates/vfs-model/src/joints.rs` (and the interaction map in `aircraft.toml`):
 
 - Control surfaces: `aileronLeft`, `aileronRight`, `flapLeft`, `flapRight`, `elevator`, `trimTab` (child of `elevator`), `rudder`
 - Propulsion: `propeller`
@@ -88,8 +88,8 @@ Every joint pivot Empty must be authored with **Blender rotation `(0, 0, 0)` and
 ```bash
 source scripts/env.sh antigravity
 
-# 1. Refresh physics + loft specification from TypeScript source (until aircraft.toml lands)
-npx tsx assets-src/tools/extract-trainer-dims.ts
+# 1. The physics + loft specification is the committed aircraft/trainer180/dims.json (until
+#    aircraft.toml lands). Its extractor left with the web build; see assets-src/README.md.
 
 # 2. Acquire mesh lock `heavy-job`, run headless Blender build + optional EEVEE preview
 ./assets-src/blender/run.sh assets-src/aircraft/trainer180/build_exterior.py -- --render-preview

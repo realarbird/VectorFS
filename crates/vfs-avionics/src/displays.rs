@@ -1,4 +1,5 @@
-//! Direct Rust + `vello` port of `src/avionics/displays.ts` (`draw_pfd`, `draw_nd`, `draw_engine`, `draw_engineering`).
+//! Direct Rust + `vello` port of the web build's `displays.ts`, tag `web-final`
+//! (`draw_pfd`, `draw_nd`, `draw_engine`, `draw_engineering`).
 //!
 //! Used by the detached 2D instrument panel window and developer telemetry views.
 

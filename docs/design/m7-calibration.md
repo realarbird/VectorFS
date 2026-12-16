@@ -11,7 +11,8 @@ user.
 
 ## What exists
 
-`tests/acceptance/support/reference-c172s.ts` holds the handbook's rows (Cessna 172S
+`tests/acceptance/support/reference-c172s.ts` (since M8 part 8, its Rust port `reference_c172s` in
+`crates/vfs-sim/tests/acceptance.rs`, one to one) holds the handbook's rows (Cessna 172S
 Information Manual, revision 5, 19 July 2004, page numbers the handbook's own):
 
 - `POH`: the primary rows the legacy model was built against: stall speeds by flap and bank

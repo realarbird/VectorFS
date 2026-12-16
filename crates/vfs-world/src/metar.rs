@@ -52,7 +52,7 @@ pub struct MetarObservation {
     pub fetched_at: String,
     pub stale: bool,
     pub weather: Weather,
-    /// Degrees Celsius; retained verbatim for parity with `src/world/metar.ts`.
+    /// Degrees Celsius; retained verbatim for parity with the web build's `metar.ts` (tag `web-final`).
     pub dewpoint: Option<f64>,
     pub cloud_layers: Vec<CloudLayer>,
 }

@@ -134,8 +134,8 @@ and CPU development do not establish a macOS/Windows GPU or flight-quality pass.
 Use a GPU-capable native runner for captures and full graphics verification. A
 cloud container configuration is not a claim that it has been built or benchmarked.
 Blender is installed separately; set `BLENDER` to an executable before rebuilding
-assets. Existing bakes can be restored without Blender. The old web instructions
-remain in the repository; native development does not need npm installation.
+assets. Existing bakes can be restored without Blender. The web build was removed in M8
+part 8 (docs/design/m8-web-retire.md); its code is at the `web-final` tag.
 
 To work on the previously saved lane, fetch and switch it, then merge the migration
 infrastructure (or main once Claude lands it) before further work:
