@@ -2,7 +2,7 @@
 
 This runs the Windows CI job's checks, `cargo xtask verify` and then `vectorfs --smoke`, in a
 Windows 11 virtual machine inside a GitHub codespace. It exists because GitHub Actions stopped
-running jobs for this repository after 6 November 2026. CI now runs only on main and on manual
+running jobs for this repository after 6 November 2026. Since 16 December 2026 CI runs only on manual
 dispatch (`.github/workflows/ci.yml`). For a quick compile-and-lint check of Windows and macOS
 from Linux, without tests or the smoke, see `cross-check.md`.
 
