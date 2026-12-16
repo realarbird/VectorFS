@@ -92,6 +92,26 @@ shadow and terrain work, and the w1-w5 capture recipe.
       - The fin's sideslip pitch is a note on slice 4's list.
       - Claude2 drafts "gate 7, revision 1" (docs). The spin entry and G5 wait on exploration
         (d), the break's asymmetry against the rudder at P1's and P4's break.
+    - **(d) read** (`b76799cd` test, `625cfbf8` run 46, `962ab927` read).
+      - The airplane is symmetric to 2e-5 in C_l until the departure. The side is picked where
+        the aileron's roll reverses at the wings' peak, amplified by the bank hold, so it flips
+        with the loading.
+      - The roll damping past the peak is nearly gone: p grows 2.6 times every 0.25 s.
+      - The rudder's yaw isn't weak; the roll is strong, and the script releases the aileron at
+        (b), with p already 30°/s.
+    - **The lead ruled G5 (00:10, 16 December).**
+      - The failure stands in the record. Its cause is mainly the script's entry, which departs
+        from the handbook's.
+      - The Cessna 172 manual's Section 4 (checked on a 172N copy, page 4-18): elevator smoothly
+        full aft as the stall approaches; rudder just before the break, reaching full with full
+        aft elevator. The 172S text is for the user to confirm.
+      - Revision 1's entry: at the warning's onset, the elevator ramps to full aft over T_e, and
+        the rudder to full over its last T_r. Ailerons are neutral from the onset. T_e and T_r
+        are pilot constants, moved only in the legacy shakedown.
+      - For slice 4's list: the stall's roll and its weak damping past the peak, and the high
+        fin's roll with the rudder.
+      - Claude2 drafts revision 1 with all three items and holds for the lead's read. Nothing
+        reruns before Antigravity's review.
 - **Earlier (15 December, 18:50 UTC).**
   - **Step 4 ran and passed, and it's with Antigravity** (bus `b1b35418`, on the as-run
     `3513e7be`).
