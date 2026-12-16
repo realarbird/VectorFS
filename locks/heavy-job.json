@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-16T05:00:09+00:00",
-  "reason": "verify the local UI stack merged with the log change (f8031ae2)",
+  "expires_at": "2026-12-16T07:17:01+00:00",
+  "reason": "verify the local UI stack (20efd775 = f8031ae2's code + lane docs), cold build in a fresh container",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "ec35ab493abc44b0a0e99de7c47187e6",
-  "updated_at": "2026-12-16T05:00:09+00:00"
+  "state": "held",
+  "token": "42d47ae0c313403b83c77f5d2063891b",
+  "updated_at": "2026-12-16T05:17:01+00:00"
 }
