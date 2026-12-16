@@ -92,7 +92,7 @@ in `docs/m8-first-run.md`.
 | 6 Remaining airports | Antigravity's note landed (m8-airports-kit.md). Step 6a is on `antigravity/m8-part6-step6a` (`e8bf0258`), not yet sent for review |
 | 7 Windows smoke | `--smoke-window` (`c6b6bcc0`) is in review. The CI job waits on Actions billing |
 | 8 Retiring the web build | The user chose option 1, remove it all, generators included (16 December). The commit follows m8-web-retire.md's gates |
-| Also for the exit gate | Cache bounds (`ec473801`) and the packaged app's log file (`fe1f7507`) are in review. The offline first run's KJAC seed (m8-offline-seed.md, approved as a note): the user chose it (16 December), and step 1's code is under way |
+| Also for the exit gate | Cache bounds (`ec473801`) and the packaged app's log file (`fe1f7507`) are in review. The offline first run's KJAC seed (m8-offline-seed.md, approved as a note): the user chose it (16 December). Step 1's code is `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked |
 
 ## The parts, in order
 

@@ -7,7 +7,7 @@ measured", option 1, which is recommended there. Step 1's code lands only once A
 approves it.
 
 **Step 1's code is `160766dd` (16 December), with "Step 1 as run" below.** Gates 1, 2, 4(a) to
-(c) and (e), and 6 pass, and the three mutations are caught. Gate 3 passes for the seed, but
+(c) and (e), 6 and 7 pass, and the three mutations are caught. Gate 3 passes for the seed, but
 `package-check.py` fails on the app log's folder, which predates the seed. 4(d) and 5 fail as
 written, 4(d) as predicted before the runs. Four rulings are asked of Antigravity, with the code's
 review.
@@ -311,8 +311,10 @@ All runs are of `3cffd16b`'s code, packaged outside the checkout with the seed f
    - The bytes, against m8-package.md's row 3: `terrarium` 1,192 files and 111.8 MB, against
      1,708 tiles and 158 MB without the seed. `openfreemap` 93 files and 0.9 MB. No WorldCover
      file was downloaded: the seed held all it needed.
-7. **The full verify and the cross-check:** run on this as-run's commit; the result follows in
-   the next commit.
+7. **Passes.** The full verify of `52924a2e` (the as-run's commit `363945b6` with main's
+   `981160b3` merged in; the code is `3cffd16b`'s), in a side worktree: 80 results, 1,147 passed,
+   0 failed, 50 ignored, exit 0, in 16 minutes. `scripts/cloud/cross-check.sh`: clean for
+   `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
 
 **Mutations,** each applied, its tests run, and then restored (`git checkout`); the tree was clean
 after each.

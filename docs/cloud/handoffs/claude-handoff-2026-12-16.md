@@ -15,12 +15,15 @@ Where the two disagree, this file is newer. The bus is newer than both.
 `58bbb559`, and told the combined chat to keep pushing to both existing branches: the lane
 (`claude/sweet-mayer-b39vzs`) and the strip work (`claude/affectionate-shannon-ypabrh`). The
 combined chat's session is `session_01SXNM1QZmMnj4Gsm7z9LJ9m`. Its container started empty: no
-assets, caches, Vulkan driver, side worktrees or scratch from either earlier chat.
+assets, caches, Vulkan driver, side worktrees or scratch from either earlier chat. At 16:14 UTC
+the user merged PR #12 (`09e481ba`, CI's macOS and Windows jobs by hand only), so main is
+`981160b3`. The lane merged it at `52924a2e`, so main can still fast-forward to the lane.
 
 **The user's answers (16 December, 16:01 UTC):**
 1. UI step 2's screens 05-10: no changes. The local UI stack went on the lane (`d3405b16`), and
    settings step 2 and the UI default went to Antigravity (bus `9f1bb84a`, `458bc395`).
-2. The offline first run: option 1, the KJAC seed (m8-offline-seed.md). Its code is under way.
+2. The offline first run: option 1, the KJAC seed (m8-offline-seed.md). Step 1's code is
+   `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked.
 3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md).
 4. Slice 4's held-out handbook rows: Antigravity picks and holds them (m7-calibration.md).
 5. The 172S handbook's Sections 4 and 5: the pages come when it's easy. Until then, work on
@@ -48,16 +51,16 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 
 | Branch | Head | What |
 | --- | --- | --- |
-| `main` | `58bbb559` | 16 December, the user's last yes (fast-forward from `4c6e8e58`) |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). From `d3405b16` (16 December), the UI stack: UI step 2 (approved), settings step 2 and the UI default (in review); verify 1128/0/50 on the same code, cross-check clean. The rest is docs |
+| `main` | `981160b3` | 16 December: the user's last yes took `58bbb559` (fast-forward from `4c6e8e58`), then the user merged PR #12 (CI by hand only) |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). From `d3405b16` (16 December), the UI stack: UI step 2 (approved), settings step 2 and the UI default (in review); verify 1128/0/50 on the same code, cross-check clean. From `160766dd` (16 December), the KJAC seed's step 1 (`160766dd`, `3cffd16b`; as run `363945b6`), in review. `52924a2e` merges main's `981160b3`. The rest is docs |
 | `claude/affectionate-shannon-ypabrh` (Claude2's) | `2750cb70` (its handoff; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On the lane with the UI stack since `d3405b16` |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
 **Main's next fast-forward.** Main took `58bbb559` on 16 December. Fast-forward only, so the
 next one needs the lane's code above it approved in order: the smoke start `c6b6bcc0`, the retry
-follow-up `c5c24946`, the cache bounds `ec473801`, then the log file `fe1f7507`. Then the user's
-yes. Never force-push.
+follow-up `c5c24946`, the cache bounds `ec473801`, the log file `fe1f7507`, the UI stack, then
+the seed (`160766dd`, `3cffd16b`). Then the user's yes. Never force-push.
 
 ### Local-only work, in a bundle
 
@@ -132,7 +135,12 @@ The branches that matter:
    `4d32404e`; bus `458bc395`, citing `a4a14375`). The bundle's `claude-local/ui-default` is now
    only a record.
 3. **The two choices the user made on 16 December, as code:**
-   - the KJAC seed's step 1 (m8-offline-seed.md), on the lane, for Antigravity's review;
+   - the KJAC seed's step 1 (m8-offline-seed.md): on the lane, in review. Its as-run asks four
+     rulings: 4(d) (elevation beyond the seed is named missing, as predicted in `87929613`),
+     gate 5 (online `--capture-flight` isn't byte-reproducible, so restate it on
+     `--capture-airport`), `package-check.py`'s allowed list (the app log's folder, needed since
+     `fe1f7507`), and the rings' size (26.3 MiB, not about 23.3). The gate work is in
+     `scripts/cloud/seed-check.py`;
    - then retiring the web build (m8-web-retire.md, option 1), one commit under its seven gates.
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`).

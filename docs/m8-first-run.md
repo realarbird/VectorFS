@@ -11,7 +11,7 @@ can't link or open the macOS app.
 | Item | State | What it waits on |
 | --- | --- | --- |
 | 1. Install | Ready | Nothing. `cargo xtask package` builds `VectorFS.app` (part 2, landed) |
-| 2. Offline | **Fails today** | The flight can't start offline with an empty cache (measured on Linux, 14 December, m8-package.md). The fix is the KJAC seed, option 1 in `m8-offline-seed.md`: the user chose it on 16 December, and its code is under way. The live notice of missing data also isn't in the product UI yet (below) |
+| 2. Offline | **Fails on main; the fix is in review** | The flight can't start offline with an empty cache (measured on Linux, 14 December, m8-package.md). The fix is the KJAC seed, option 1 in `m8-offline-seed.md`, which the user chose on 16 December. Its step 1 is on the lane, in review (`160766dd`): on Linux, offline with an empty cache, a packaged app with the seed flew both runways' approaches and the airport capture, terrain ready after about 65 s. The live notice of missing data also isn't in the product UI yet (below) |
 | 3. Online | Ready, once the cache bounds land | The land cover and snow map bounds (`ec473801`) are in review |
 | 4. Settings persist | On the lane, in review | The user passed UI step 2's screens 05-10 (16 December), so the UI stack is on the lane (`d3405b16`). Settings step 2 and the UI default are with Antigravity (bus `9f1bb84a`, `458bc395`) |
 | 5. Logs | Ready, with the log-file change | Crash reports go to `~/Library/Logs/VectorFS`. So does each launch's log, with m8-app-log.md's change (on the lane, in review). Without it, a Finder launch keeps no log (below) |
