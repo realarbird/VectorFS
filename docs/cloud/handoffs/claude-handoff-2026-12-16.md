@@ -42,7 +42,7 @@ waits on the user's yes (asked 15 December). Fast-forward only. Never force-push
 ### Local-only work, in a bundle
 
 The container goes away, so every branch that existed only locally is in
-`docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle` (42 KB, 13 branches; rebuilt 16 December, 05:00 UTC, with the stack's newer merge). Its
+`docs/cloud/handoffs/patches/2026-12-16-local-branches.bundle` (42 KB, 13 branches; rebuilt 16 December, 04:10 UTC, with the stack's newer merge). Its
 prerequisites are all on origin but spread over several branches, Antigravity's and Claude2's
 included, so fetch all of origin first (the refspec matters in a single-branch clone). Tested
 in an empty shallow repository on 16 December: all 13 branches came back. Restore with these
