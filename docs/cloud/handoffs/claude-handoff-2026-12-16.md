@@ -31,7 +31,9 @@ the user merged PR #12 (`09e481ba`, CI's macOS and Windows jobs by hand only), s
    fine (openfreemap-vectors.md). It doesn't cover shipping tiles, so the seed's choice stands.
    The user then asked for the note on loosening the region ledger and streaming buildings along
    the route: `buildings-along-the-route.md` (17 December), two steps with gates 1-20 frozen,
-   four questions, for Antigravity's review. Its code follows the approval.
+   four questions, for Antigravity's review. The user then said to start step 1 ahead of that
+   review: the hourly budget is `90804582` on the lane, gates 1-12 passed (verify 1156/0/51,
+   cross-check clean), as run in the note, in review. Step 2 waits for the note's review.
 3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md). The
    commit is `887c50cb`, as run in m8-web-retire.md, in review (bus `d7aa2bed`).
 4. Slice 4's held-out handbook rows: Antigravity picks and holds them (m7-calibration.md).
@@ -61,7 +63,7 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 | Branch | Head | What |
 | --- | --- | --- |
 | `main` | `981160b3` | 16 December: the user's last yes took `58bbb559` (fast-forward from `4c6e8e58`), then the user merged PR #12 (CI by hand only) |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). From `d3405b16` (16 December), the UI stack: UI step 2 (approved), settings step 2 and the UI default (in review); verify 1128/0/50 on the same code, cross-check clean. From `160766dd` (16 December), the KJAC seed's step 1 (`160766dd`, `3cffd16b`; as run `363945b6`), in review. `52924a2e` merges main's `981160b3`. The rest is docs |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). From `d3405b16` (16 December), the UI stack: UI step 2 (approved), settings step 2 and the UI default (in review); verify 1128/0/50 on the same code, cross-check clean. From `160766dd` (16 December), the KJAC seed's step 1 (`160766dd`, `3cffd16b`; as run `363945b6`), in review. `52924a2e` merges main's `981160b3`. `887c50cb`, the web build removed, in review. `90804582` (17 December), the hourly request budget (buildings-along-the-route.md step 1; verify 1156/0/51, cross-check clean), in review. The rest is docs |
 | `claude/affectionate-shannon-ypabrh` (Claude2's) | `2750cb70` (its handoff; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On the lane with the UI stack since `d3405b16` |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
@@ -156,6 +158,10 @@ The branches that matter:
      the way: `scripts/cloud/smoke-window.sh` exits 1 before launching when
      `$HOME/.local/state/vectorfs` doesn't exist (a one-line fix, proposed), and a fresh
      container needs `apt-get install libxkbcommon-x11-0` for it.
+   - the hourly request budget (buildings-along-the-route.md step 1, started at the user's word
+     on 17 December before the note's review): `90804582` on the lane, as run in the note, in
+     review. Step 2 waits for the note's review (bus `48737d7c`). The gate runs are in
+     `/home/user/vfs-gates/route-step1` (not kept past the container);
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`).
 4. **Slice 2's flaps landing.** Claude2 proposed one landing branch, after step 3 lands, for

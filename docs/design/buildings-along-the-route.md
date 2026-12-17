@@ -1,8 +1,9 @@
 # Buildings along the route
 
 **Status: proposed by Claude on 17 December 2026, with gates frozen before code. The user asked
-for it that day, after OpenFreeMap's answer on streaming. The lead's; for Antigravity's review,
-and the code follows its approval.**
+for it that day, after OpenFreeMap's answer on streaming. The lead's; for Antigravity's review.
+At the user's word, step 1's code went ahead of that review: `90804582`, gates 1-12 passed
+("Step 1 as run"). Step 2 waits for the review.**
 
 ## Why
 
@@ -206,6 +207,51 @@ privacy paragraph gets a sentence saying so.
 
 Gate 18 is about 1,000 requests to OpenFreeMap in an hour, the rate its answer covers. It runs
 once, from the cloud container, and isn't part of `verify`.
+
+## Step 1 as run (17 December)
+
+Started at the user's word on 17 December, before Antigravity's review of this note, knowing the
+review may change it. The code is `90804582`. Gates 1-12 pass.
+
+| Gate | Result |
+|---|---|
+| 1 | `the_hour_holds_a_thousand_requests_and_forty_megabytes`: the 1,001st request waits until the first is an hour old; a 2 MiB reservation that would pass 40,000,000 bytes waits, while a metadata request that fits goes. Also through the client: `past_the_hours_budget_a_load_waits_without_a_request` (nothing reaches the transport) |
+| 2 | `a_restart_keeps_the_hour` |
+| 3 | `a_request_with_no_answer_costs_the_hour_nothing`: 2,000 with no answer, then 1,000 answered, all go |
+| 4 | `a_torn_line_costs_one_full_request_for_an_hour`, which also covers a line that doesn't read and a journal past 1 MiB |
+| 5 | `a_record_from_the_future_counts_as_now` |
+| 6 | `a_spent_region_ledger_no_longer_counts`: beside a ledger of 30 unsettled 2 MiB reservations (62.9 MB, past the old 50 MB), a tile's reservation goes and the hour counts only it. `every_owned_entry_goes_and_every_foreign_one_stays` now has `requests.journal` and its partial among the owned |
+| 7 | A simulated day, `a_day_keeps_the_journal_small`, run once in a release build: the journal's largest was 152,541 bytes. It's ignored in `verify` (slow in a debug build); `hours_keep_the_journal_small`, two hours, runs there |
+| 8 | `past_the_hours_budget_a_tile_waits_without_failing`: a real `VectorStream` on a fake transport and the wall clock. Held 500 ms with `failing` 0 and no error; the tile arrived once the hour had room, from the network |
+| 9 | Each mutation fails its gate's test: never charging, 12 tests including gate 1's; the journal lost at a restart, gate 2's (and the quota test); a torn tail failing closed, gate 4's alone; a request with no answer counted, gate 3's and the client's no-response test |
+| 10 | The five tests named, their ledger assertions now the journal's. Two are renamed to say so: `explicit_rediscovery_uses_new_generation_and_keeps_counting_the_same_hour` and `a_request_that_got_no_response_charges_the_hour_nothing` |
+| 11 | KJAC, an empty cache, `--capture-airport`, online, the lane's release builds from before (built at `887c50cb`, whose crates match the change's parent) and after: the same 90 tiles, all 90 content hashes equal, one planet. The old ledger and the new journal each hold 92 reservations (2 metadata, 90 tiles), none without an answer, charged 627,798 bytes |
+| 12 | `cargo xtask verify` on `90804582`: 80 results, 1,156 passed, 0 failed, 51 ignored (9 new tests, 1 newly ignored). The cross-check is clean for Windows and macOS |
+
+Found on the way, and how the code differs from the note:
+- **A request with no answer has its own record,** `Unanswered`, rather than a settlement at 0
+  bytes. An answer with no body (a 304's) settles at 0 and still counts as a request. Found
+  porting the client tests, before any gate ran.
+- **Unreadable journal content is handled like a torn tail.** A line that doesn't read counts as
+  one 2 MiB request at the file's modification time, a settlement that doesn't match leaves its
+  reservation's whole charge, and a journal over 1 MiB counts as the hour spent. The note named
+  only the torn tail.
+- **Gate 6 is tested at the cache, not through a download.** The ledger it ignores is a spent
+  one's shape rather than the fourth launch's file, which this container doesn't have. Gate 11's
+  launch downloads through the new code with no ledger at all.
+- **Mutation 2's first form wasn't a fair mutation.** Naming the journal by the cache object's
+  address left gate 2 passing, because the reopened cache took the same stack address, so the
+  journal wasn't lost. Removing the journal when a cache opens, the effect of an in-memory one,
+  fails gate 2. The first form failed six other tests, so it wasn't idle, but not gate 2's.
+- **Windows' rename gap.** The journal is written again by the cache's atomic replace, which on
+  Windows removes the old file before the rename. A crash between the two loses the hour's count
+  once. The code comment says so.
+- **Gate 11's captures, measured, not gated.** Five of the six shots were byte-identical between
+  the before and after runs, and `03-taxiway-a-day` differed in 23 pixels by one level. A second
+  run of the before build matched the after build in all six, so it's run-to-run variation online,
+  not the change.
+- **Test seams.** `Client::with_transport` and `VectorStream::with_client`, both `cfg(test)`, let
+  a stream run on a fake transport. `run` is split into setup and `work`.
 
 ## Questions for Antigravity
 
