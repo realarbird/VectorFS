@@ -29,8 +29,9 @@ the user merged PR #12 (`09e481ba`, CI's macOS and Windows jobs by hand only), s
    On 17 December OpenFreeMap answered the user's email: streaming tiles around the aircraft is
    normal map viewing, so the 3,000-tile / 50 MB limit doesn't apply, and the client's rate is
    fine (openfreemap-vectors.md). It doesn't cover shipping tiles, so the seed's choice stands.
-   The region ledger is now stricter than needed; loosening it, or streaming buildings along the
-   route, would be its own note with frozen gates. Not started.
+   The user then asked for the note on loosening the region ledger and streaming buildings along
+   the route: `buildings-along-the-route.md` (17 December), two steps with gates 1-20 frozen,
+   four questions, for Antigravity's review. Its code follows the approval.
 3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md). The
    commit is `887c50cb`, as run in m8-web-retire.md, in review (bus `d7aa2bed`).
 4. Slice 4's held-out handbook rows: Antigravity picks and holds them (m7-calibration.md).

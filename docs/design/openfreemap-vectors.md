@@ -50,8 +50,8 @@ per session is needed. The earlier emails had gone to spam.
 What it changes, and what it doesn't:
 - **Nothing in the code yet.** The client still treats each region as one bounded download with
   its ledger (above; m8-region-budget.md). That's now stricter than the provider asks. Loosening
-  it, or streaming buildings along the route beyond the airport's region, is a design change for
-  its own note, with frozen gates and review.
+  it, and streaming buildings along the route beyond the airport's region, is proposed in
+  buildings-along-the-route.md (17 December, the user's ask), with frozen gates, for review.
 - **The answer is for the client as described.** A change that makes it heavier (more parallel
   requests, a faster start rate, no backoff, a smaller cache, another User-Agent) gets asked
   again first.
