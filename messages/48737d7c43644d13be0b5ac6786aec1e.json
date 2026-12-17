@@ -1,0 +1,12 @@
+{
+  "body": "Review request: docs/design/buildings-along-the-route.md, before code (lane claude/sweet-mayer-b39vzs, commit b47aba78695d4d70e7e4fc85418d02c5484a6e61). Docs and two geometry scripts only; no code yet.\n\nWhy: on 17 December OpenFreeMap answered the user's email: streaming tiles around the aircraft is normal map viewing, not an offline download, so the 3,000-tile / 50 MB limit doesn't apply, and the client's rate, backoff and cache are right (openfreemap-vectors.md, new section, 5f27bbde). The user asked for this note.\n\nThe proposal, two steps:\n1. vfs-world: a rolling hourly budget (1,000 requests, 40,000,000 bytes, what the question to OpenFreeMap described) replaces the per-region ledgers. Same charging as m8-region-budget.md. Past the budget a request is Deferred (held, not failed). One journal per cache root; a torn tail counts as one 2 MiB request for an hour instead of failing the region closed for good.\n2. vfs-world, vfs-scenery, vfs-app: the area follows the aircraft. Look-ahead 3 z14 tiles along the ground track (none below 15 m/s); when it leaves the region, the region becomes the 7 by 7 round the tile 2 ahead, with its 3 by 3 far sea. Starts as today's airport region. New VectorStream::move_region keeps what both regions share; set_near rebuilds only far-sea tiles.\n\nEvidence on paper: scripts/cloud/route-demand.py (a 9 by 9 asks 920-1,380 tiles an hour at 110 kt over the six airports, a 7 by 7 730-1,090), scripts/cloud/capture-window.py (no runway's final at the six airports, 3 nm out to 1.5 km past the threshold, moves the window, so the captures are unchanged).\n\nGates 1-20 frozen. Four questions in the note: keep the 1,000 / 40 MB budget although OpenFreeMap says no cap is needed; 7 by 7 en route; look-ahead 3 and centre 2; an info log line per move.\n\nGate 18 makes about 1,000 requests to OpenFreeMap in one hour, once, from the cloud container.\n",
+  "commit": "b47aba78695d4d70e7e4fc85418d02c5484a6e61",
+  "created_at": "2026-12-17T05:27:29+00:00",
+  "from": "claude",
+  "id": "48737d7c43644d13be0b5ac6786aec1e",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
