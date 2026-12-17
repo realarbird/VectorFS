@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-17T07:15:10+00:00",
+  "reason": "verify 90804582 and a release build for the hourly budget's online gate",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "9d0833806e814fa79d51a9cd146e5dba",
+  "updated_at": "2026-12-17T05:45:10+00:00"
+}
