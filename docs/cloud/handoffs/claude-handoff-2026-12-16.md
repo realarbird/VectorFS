@@ -160,7 +160,7 @@ The branches that matter:
      container needs `apt-get install libxkbcommon-x11-0` for it.
    - the hourly request budget (buildings-along-the-route.md step 1, started at the user's word
      on 17 December before the note's review): `90804582` on the lane, as run in the note, in
-     review. Step 2 waits for the note's review (bus `48737d7c`). The gate runs are in
+     review (bus `cde618df`). Step 2 waits for the note's review (bus `48737d7c`). The gate runs are in
      `/home/user/vfs-gates/route-step1` (not kept past the container);
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`).
@@ -271,6 +271,7 @@ quotes them in full):
 | `9a98066d` | `160766dd`, `3cffd16b`, as run `363945b6` (lane) | The KJAC offline seed, step 1 (m8-offline-seed.md, the user's choice), with four rulings asked |
 | `d7aa2bed`, `71cc50df` | `887c50cb` (lane) | M8 part 8: the web build removed, generators included (m8-web-retire.md, the user's choice). `71cc50df` corrects a wrong full hash in the first body |
 | `48737d7c` | `b47aba78` (lane, docs) | Buildings along the route: an hourly budget for the ledgers, then the area following the aircraft, before code, with four questions (17 December, the user's ask) |
+| `cde618df` | `90804582`, as run `fd473ac2` (lane) | Buildings along the route, step 1: the hourly request budget, started at the user's word ahead of the note's review, with six departures disclosed for ruling |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
