@@ -150,8 +150,8 @@ impl Scenery {
             };
             // The cache's planet has been replaced on OpenFreeMap, and a tile it lacks can't be
             // filled from it: a new airport's, or the far sea's. Take the newer planet for the
-            // whole region, once, so its tiles stay of one planet; the region's ledger counts the
-            // download again.
+            // whole region, once, so its tiles stay of one planet; the hour's request budget
+            // counts the download again.
             if matches!(error, VectorError::SourceGenerationChanged) && !self.refreshed {
                 log::info!("buildings: OpenFreeMap has a newer planet; loading the region from it");
                 self.refreshed = true;

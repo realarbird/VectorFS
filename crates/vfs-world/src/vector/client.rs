@@ -68,7 +68,7 @@ impl Http {
         Self { agent: ureq::Agent::with_parts(config, connector, DefaultResolver::default()), heard }
     }
     /// Sends `request`. A failure before any byte of a response arrived is `Unreached`: nothing
-    /// was downloaded, so the region's ledger charges it nothing (m8-region-budget.md).
+    /// was downloaded, so the hour's budget charges it nothing (m8-region-budget.md).
     fn call(
         &self,
         request: ureq::RequestBuilder<ureq::typestate::WithoutBody>,
@@ -382,6 +382,11 @@ impl Client {
             unanswered: None,
         }
     }
+    /// A client on `transport` and `clock`, with a gate of its own, for tests.
+    #[cfg(test)]
+    pub fn with_transport(disk: Disk, transport: Box<dyn Transport>, clock: Box<dyn Clock>) -> Self {
+        Self { transport, clock, gate: Arc::new(Mutex::new(Gate::default())), ..Self::new(disk, false) }
+    }
     pub fn refresh_source(&mut self) {
         self.generation = None;
         self.rediscover = true;
@@ -390,10 +395,12 @@ impl Client {
         // A refresh's requests go out at once (m8-vector-retry.md, "Review polish").
         self.unanswered = None;
     }
-    fn request(&mut self, region: &VectorRegion, key: Option<TileKey>, r: Request) -> Result<Response> {
+    /// Sends `r`, for `key`'s tile or the metadata, within the hour's budget
+    /// (buildings-along-the-route.md, step 1): past it, `Deferred` until it has room.
+    fn request(&mut self, key: Option<TileKey>, r: Request) -> Result<Response> {
         let now = self.clock.now();
         // Requests that got no answer are followed by a wait, in which a load fails as the last
-        // one did, with no request and no ledger record (m8-vector-retry.md).
+        // one did, with no request and no journal record (m8-vector-retry.md).
         if let Some(u) = &self.unanswered
             && now < u.until
         {
@@ -402,13 +409,13 @@ impl Client {
         self.gate.lock().unwrap().start(now)?;
         let _permit = Permit(Arc::clone(&self.gate));
         let input = if r.metadata { MAX_METADATA_BYTES } else { MAX_INPUT_BYTES };
-        let ticket = self.disk.reserve(region, key, input)?;
+        let ticket = self.disk.reserve(key, input, now)?;
         let response = match self.transport.get(&r) {
             Ok(response) => response,
-            // Nothing arrived, so nothing was downloaded: the reservation is settled at 0
+            // Nothing arrived, so nothing was downloaded: the reservation no longer counts
             // (m8-region-budget.md). Any other failure keeps its whole reservation.
             Err(VectorError::Unreached(error)) => {
-                self.disk.settle(region, ticket, 0)?;
+                self.disk.unanswered(ticket, self.clock.now())?;
                 let streak = self.unanswered.as_ref().map_or(0, |u| u.streak).saturating_add(1);
                 let until = self.clock.now().saturating_add(unanswered_wait(streak));
                 self.unanswered = Some(Unanswered { streak, until, error: error.clone() });
@@ -423,7 +430,7 @@ impl Client {
         // A body received in full is charged the bytes counted on the wire. A transport without
         // a count, and any failed attempt, keeps the full reserved ceiling.
         if let Some(n) = response.wire_bytes.filter(|n| *n <= input) {
-            self.disk.settle(region, ticket, n)?;
+            self.disk.settle(ticket, n, self.clock.now())?;
         }
         if response.body.len() > if r.metadata { MAX_METADATA_BYTES as usize } else { MAX_PBF_BYTES } {
             return Err(VectorError::Limit("response"));
@@ -468,11 +475,8 @@ impl Client {
             if self.offline {
                 return Err(VectorError::Invalid("no cached generation"));
             }
-            let r = self.request(
-                region,
-                None,
-                Request { url: LATEST.into(), metadata: true, etag: None, modified: None },
-            )?;
+            let r = self
+                .request(None, Request { url: LATEST.into(), metadata: true, etag: None, modified: None })?;
             if r.status != 200 {
                 return Err(VectorError::Http(format!("metadata HTTP {}", r.status)));
             }
@@ -509,7 +513,6 @@ impl Client {
         // misses until its HTTP freshness expires, capped at one hour. Cache hits remain usable.
         if self.generation_check.due(key, now) {
             let r = self.request(
-                region,
                 None,
                 Request { url: g.metadata_url().into(), metadata: true, etag: None, modified: None },
             )?;
@@ -519,18 +522,14 @@ impl Client {
             self.generation_check.record(key, &r, self.clock.now());
         }
         if self.latest_check.due(key, now) {
-            let r = self.request(
-                region,
-                None,
-                Request { url: LATEST.into(), metadata: true, etag: None, modified: None },
-            )?;
+            let r = self
+                .request(None, Request { url: LATEST.into(), metadata: true, etag: None, modified: None })?;
             if r.status != 200 || Generation::parse(&r.body)? != g {
                 return Err(VectorError::SourceGenerationChanged);
             }
             self.latest_check.record(key, &r, self.clock.now());
         }
         let response = self.request(
-            region,
             Some(key),
             Request {
                 url: g.tile_url(key),

@@ -58,7 +58,7 @@ struct Queue {
 /// When a failed tile may be asked for again (docs/design/m8-vector-retry.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Again {
-    /// Its `failures`th failure in a row got no answer, so asking again costs the region's budget
+    /// Its `failures`th failure in a row got no answer, so asking again costs the hour's budget
     /// nothing: at `at`, on the terrain streams' schedule.
     At { failures: u32, at: u64 },
     /// Not until the region or the source changes: the failure may have cost the budget.
@@ -116,6 +116,17 @@ impl VectorStream {
         let region = match &config {
             VectorConfig::Public { region, .. } | VectorConfig::Local { region, .. } => region.clone(),
         };
+        Self::spawn(region, move |shared, send| run(shared, send, config))
+    }
+    /// A stream on `client`, for tests that drive the public source through a fake transport.
+    #[cfg(test)]
+    pub(super) fn with_client(region: VectorRegion, client: Client) -> Result<Self> {
+        Self::spawn(region, move |shared, send| work(shared, send, Source::Public(client)))
+    }
+    fn spawn(
+        region: VectorRegion,
+        worker: impl FnOnce(Arc<Shared>, SyncSender<Completed>) + Send + 'static,
+    ) -> Result<Self> {
         let shared = Arc::new(Shared {
             queue: Mutex::new(Queue {
                 region,
@@ -134,7 +145,7 @@ impl VectorStream {
         let (send, results) = mpsc::sync_channel(RESULTS);
         let work = Arc::clone(&shared);
         let thread =
-            thread::Builder::new().name("vector-scenery".into()).spawn(move || run(work, send, config))?;
+            thread::Builder::new().name("vector-scenery".into()).spawn(move || worker(work, send))?;
         Ok(Self { shared, results, thread: Some(thread), tiles: HashMap::new(), clock: 0, failing: 0 })
     }
     /// Replaces queued demand; coalesces keys and discards work outside the explicit region.
@@ -200,7 +211,7 @@ impl VectorStream {
         self.shared.ready.notify_all();
     }
     /// Explicitly accept a freshly discovered public generation. Clears published scenery and
-    /// stale results, retaining the same region ledger and disk history. Call `want` again.
+    /// stale results, keeping the hour's request budget and disk history. Call `want` again.
     pub fn refresh_source(&mut self) {
         let mut q = self.shared.queue.lock().unwrap();
         q.epoch = q.epoch.wrapping_add(1);
@@ -359,13 +370,13 @@ fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
         }
         VectorConfig::Local { directory, .. } => LocalPack::open(directory).map(Source::Local),
     };
-    let mut source = match source {
-        Ok(s) => s,
-        Err(e) => {
-            shared.queue.lock().unwrap().last_error = Some(e.to_string());
-            return;
-        }
-    };
+    match source {
+        Ok(source) => work(shared, send, source),
+        Err(e) => shared.queue.lock().unwrap().last_error = Some(e.to_string()),
+    }
+}
+/// The worker's loop: loads the wanted tiles from `source` one at a time and hands them out.
+fn work(shared: Arc<Shared>, send: SyncSender<Completed>, mut source: Source) {
     let mut retries = Retries::new();
     loop {
         let (epoch, key, region, refresh_source) = {

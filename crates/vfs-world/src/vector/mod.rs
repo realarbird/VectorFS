@@ -41,6 +41,8 @@ pub enum VectorError {
     /// (docs/design/m8-region-budget.md). It reads as `Http` does.
     #[error("vector HTTP: {0}")]
     Unreached(String),
+    /// A region of more than 3,000 tiles. Downloads are counted by the hour, across regions
+    /// (buildings-along-the-route.md), not by region.
     #[error("region download budget exceeded")]
     RegionBudgetExceeded,
     #[error("source generation changed")]
@@ -82,8 +84,9 @@ pub(crate) fn path_zoom(z: &str, x: u32, y: u32) -> bool {
     };
     x < 1 << z && y < 1 << z
 }
-/// An explicit finite download. The stable fingerprint identifies a persistent quota ledger;
-/// reopening it or changing source generations never resets that ledger.
+/// The tiles a stream may load, at most 3,000. What they cost to download is counted by the hour
+/// across every region, in the cache's request journal (buildings-along-the-route.md); the
+/// fingerprint names the region.
 #[derive(Clone, Debug)]
 pub struct VectorRegion {
     pub(crate) id: String,
