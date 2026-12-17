@@ -26,6 +26,11 @@ the user merged PR #12 (`09e481ba`, CI's macOS and Windows jobs by hand only), s
    `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked.
    Step 2, buildings: OpenFreeMap's terms don't cover shipping its tiles (`96ccba91`), and the
    user chose option 1 at 20:56 UTC, no buildings in the seed for now. Step 2 isn't built.
+   On 17 December OpenFreeMap answered the user's email: streaming tiles around the aircraft is
+   normal map viewing, so the 3,000-tile / 50 MB limit doesn't apply, and the client's rate is
+   fine (openfreemap-vectors.md). It doesn't cover shipping tiles, so the seed's choice stands.
+   The region ledger is now stricter than needed; loosening it, or streaming buildings along the
+   route, would be its own note with frozen gates. Not started.
 3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md). The
    commit is `887c50cb`, as run in m8-web-retire.md, in review (bus `d7aa2bed`).
 4. Slice 4's held-out handbook rows: Antigravity picks and holds them (m7-calibration.md).

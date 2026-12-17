@@ -413,6 +413,10 @@ launch online, as today. Nothing changes in the code or the gates. Step 2 isn't 
 three open questions stay open. The sketch and the terms above stay as a record, in case options 2
 or 3 come back.
 
+OpenFreeMap answered the user's email on 17 December (openfreemap-vectors.md, "OpenFreeMap's
+answer on streaming"). The answer covers streaming tiles during a flight, which it calls normal
+map viewing, not shipping them in the app. So this choice stands.
+
 ## Not in this change
 
 - A seed for any other airport. The recipe takes an airport, but only KJAC is promised.
