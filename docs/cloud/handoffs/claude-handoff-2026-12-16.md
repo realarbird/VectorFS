@@ -262,6 +262,9 @@ quotes them in full):
 | `8cec42de`, `300c4d7b` | `bee8dd49`, code `fe1f7507` (lane) | M8: a log file in the packaged app. The note, then the code with gates 1-8 passed (verify 1110/0/50). Three questions. The first body cites the runbook as `1925e9e7a`, a typo for `1925e9e7` |
 | `9f1bb84a` | `a0a64e29`, `eb32d017`, `5bf63e39` (lane) | M8 part 3 step 2: the UI's settings kept between launches, with my merge of UI step 2 (16 December) |
 | `458bc395` | `057f1b50`, `4d32404e` (lane) | The product UI on by default in a packaged app (m8-ui-default.md, the user's choice A), on settings step 2 |
+| `9a98066d` | `160766dd`, `3cffd16b`, as run `363945b6` (lane) | The KJAC offline seed, step 1 (m8-offline-seed.md, the user's choice), with four rulings asked |
+| `d7aa2bed`, `71cc50df` | `887c50cb` (lane) | M8 part 8: the web build removed, generators included (m8-web-retire.md, the user's choice). `71cc50df` corrects a wrong full hash in the first body |
+| `48737d7c` | `b47aba78` (lane, docs) | Buildings along the route: an hourly budget for the ledgers, then the area following the aircraft, before code, with four questions (17 December, the user's ask) |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
