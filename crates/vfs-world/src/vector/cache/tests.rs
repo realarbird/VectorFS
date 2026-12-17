@@ -126,28 +126,200 @@ fn no_store_removes_previous_entry_and_parallel_writers_share_accounting() {
 fn quota_reservations_settlements_failures_and_restart_never_reset_allowance() {
     let dir = Scratch::new();
     let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let now = 10 * HOUR_MS;
     let region = VectorRegion::around(key()).unwrap();
     for &k in &region.keys {
-        let t = disk.reserve(&region, Some(k), MAX_INPUT_BYTES).unwrap();
-        disk.settle(&region, t, FIXTURE.len() as u64).unwrap();
+        let t = disk.reserve(Some(k), MAX_INPUT_BYTES, now).unwrap();
+        disk.settle(t, FIXTURE.len() as u64, now).unwrap();
     }
-    let (_, _, charged, keys) = disk.ledger(&region).unwrap();
-    assert_eq!(charged, 81 * 41611);
-    assert_eq!(keys.len(), 81);
-    // Failed/unknown-length attempts are not settled; they retain their full reservation.
-    while disk.reserve(&region, Some(key()), MAX_INPUT_BYTES).is_ok() {}
+    assert_eq!(disk.hour(now).unwrap().spent(now), (81, 81 * 41611));
+    // Failed/unknown-length attempts are not settled; they keep their full reservation.
+    let mut n = 81;
+    while disk.reserve(Some(key()), MAX_INPUT_BYTES, now).is_ok() {
+        n += 1;
+    }
+    assert_eq!(n, 81 + (HOURLY_BYTES - 81 * 41611) / MAX_INPUT_BYTES, "the bytes ran out first");
     let reopened = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
     assert!(matches!(
-        reopened.reserve(&region, Some(key()), MAX_INPUT_BYTES),
-        Err(VectorError::RegionBudgetExceeded)
+        reopened.reserve(Some(key()), MAX_INPUT_BYTES, now),
+        Err(VectorError::Deferred(until)) if until == now + HOUR_MS
     ));
-    assert!(disk.settle(&region, 0, MAX_INPUT_BYTES + 1).is_err());
-    assert!(disk.settle(&region, 0, 0).is_err());
-    let ledger = dir.0.join(format!("region-{}.ledger", region.id));
-    let mut f = OpenOptions::new().append(true).open(ledger).unwrap();
-    f.write_all(b"torn").unwrap();
+    assert!(disk.settle(0, MAX_INPUT_BYTES + 1, now).is_err());
+    assert!(disk.settle(0, 0, now).is_err(), "settled already");
+    assert!(disk.settle(n + 7, 0, now).is_err(), "unknown");
+    assert!(disk.reserve(None, MAX_INPUT_BYTES + 1, now).is_err());
+}
+/// Settled `n` requests of `bytes` each at `at`, `at + 1`, ...
+fn answered(disk: &Disk, n: usize, bytes: u64, at: u64) {
+    for i in 0..n as u64 {
+        let id = disk.reserve(Some(key()), MAX_INPUT_BYTES, at + i).unwrap();
+        disk.settle(id, bytes, at + i).unwrap();
+    }
+}
+/// buildings-along-the-route.md, gate 1: (a) 1,000 answered requests in an hour go, and the
+/// 1,001st waits until the first is an hour old; (b) so does a request that would take the hour
+/// past 40,000,000 bytes.
+#[test]
+fn the_hour_holds_a_thousand_requests_and_forty_megabytes() {
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let t = 10 * HOUR_MS;
+    answered(&disk, HOURLY_REQUESTS, 10, t);
+    let late = t + 30 * 60_000;
+    assert!(
+        matches!(disk.reserve(None, MAX_METADATA_BYTES, late), Err(VectorError::Deferred(u)) if u == t + HOUR_MS)
+    );
+    assert!(
+        matches!(disk.reserve(None, 1, t + HOUR_MS - 1), Err(VectorError::Deferred(u)) if u == t + HOUR_MS)
+    );
+    disk.reserve(None, MAX_METADATA_BYTES, t + HOUR_MS).unwrap();
+    // The next waits for the second.
+    assert!(
+        matches!(disk.reserve(None, 1, t + HOUR_MS), Err(VectorError::Deferred(u)) if u == t + HOUR_MS + 1)
+    );
+
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    // 18 tiles of 2,000,000 bytes, then one of 1,000,000 and one of 1,500,000: 38,500,000 in all.
+    // Each reserved its 2 MiB ceiling first.
+    answered(&disk, 18, 2_000_000, t);
+    answered(&disk, 1, 1_000_000, t + 100);
+    answered(&disk, 1, 1_500_000, t + 101);
+    assert_eq!(disk.hour(t + 200).unwrap().spent(t + 200), (20, 38_500_000));
+    assert!(
+        matches!(
+            disk.reserve(Some(key()), MAX_INPUT_BYTES, t + 200),
+            Err(VectorError::Deferred(u)) if u == t + HOUR_MS
+        ),
+        "2 MiB more would pass 40,000,000"
+    );
+    disk.reserve(None, MAX_METADATA_BYTES, t + 200).unwrap();
+    disk.reserve(Some(key()), MAX_INPUT_BYTES, t + HOUR_MS).unwrap();
+}
+/// Gate 2: a new cache on the same root, in the same hour, defers as the old one would have.
+#[test]
+fn a_restart_keeps_the_hour() {
+    let dir = Scratch::new();
+    let t = 10 * HOUR_MS;
+    answered(&Disk::new(dir.0.clone(), CacheLimits::default()).unwrap(), HOURLY_REQUESTS, 10, t);
+    let reopened = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    assert!(
+        matches!(reopened.reserve(None, 1, t + 1_000), Err(VectorError::Deferred(u)) if u == t + HOUR_MS)
+    );
+}
+/// Gate 3: 2,000 requests that got no answer, then 1,000 answered, all go in one hour.
+#[test]
+fn a_request_with_no_answer_costs_the_hour_nothing() {
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let t = 10 * HOUR_MS;
+    for i in 0..2_000 {
+        let id = disk.reserve(None, MAX_METADATA_BYTES, t + i).unwrap();
+        disk.unanswered(id, t + i).unwrap();
+    }
+    assert_eq!(disk.hour(t + 2_000).unwrap().spent(t + 2_000), (0, 0));
+    // An answer with no body, a 304's, still counts as a request.
+    let id = disk.reserve(Some(key()), MAX_INPUT_BYTES, t + 2_000).unwrap();
+    disk.settle(id, 0, t + 2_000).unwrap();
+    assert_eq!(disk.hour(t + 2_000).unwrap().spent(t + 2_000), (1, 0));
+    answered(&disk, HOURLY_REQUESTS - 1, 10, t + 2_001);
+    assert!(disk.reserve(None, 1, t + 4_000).is_err(), "and then the hour is spent");
+}
+/// Gate 4: a torn last line counts as one 2 MiB request at the file's modification time (here,
+/// the fake clock's `now`, which is earlier), and the journal is written again whole.
+#[test]
+fn a_torn_line_costs_one_full_request_for_an_hour() {
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let t = 10 * HOUR_MS;
+    answered(&disk, HOURLY_REQUESTS - 1, 10, t);
+    let journal = dir.0.join(JOURNAL);
+    let mut f = OpenOptions::new().append(true).open(&journal).unwrap();
+    f.write_all(b"{\"Reserve\":{\"id\":5000,\"at\":").unwrap();
     drop(f);
-    assert!(disk.reserve(&region, None, 1).is_err());
+    let now = t + 10 * 60_000;
+    let hour = disk.hour(now).unwrap();
+    assert!(hour.dirty);
+    assert_eq!(hour.spent(now), (HOURLY_REQUESTS, (HOURLY_REQUESTS as u64 - 1) * 10 + MAX_INPUT_BYTES));
+    assert!(matches!(disk.reserve(None, 1, now), Err(VectorError::Deferred(u)) if u == t + HOUR_MS));
+    // Written again whole: every line reads, and the torn one is a reservation at `now`.
+    let text = fs::read_to_string(&journal).unwrap();
+    assert!(text.ends_with('\n'));
+    let records: Vec<Journal> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert!(records.contains(&Journal::Reserve { id: 999, at: now, bytes: MAX_INPUT_BYTES, key: None }));
+    // An hour on, the torn line no longer counts.
+    disk.reserve(None, 1, now + HOUR_MS).unwrap();
+    assert_eq!(disk.hour(now + HOUR_MS).unwrap().spent(now + HOUR_MS), (1, 1));
+    // A line that doesn't read counts the same, and a journal past its bound counts as the hour.
+    fs::write(&journal, b"not json\n").unwrap();
+    assert_eq!(disk.hour(now).unwrap().spent(now), (1, MAX_INPUT_BYTES));
+    fs::write(&journal, vec![b'\n'; MAX_JOURNAL + 1]).unwrap();
+    assert!(matches!(disk.reserve(None, 1, now), Err(VectorError::Deferred(u)) if u == now + HOUR_MS));
+    assert!(fs::metadata(&journal).unwrap().len() < MAX_JOURNAL as u64, "written again");
+}
+/// Gate 5: a record dated after now (the clock went back) counts as now, and is written again
+/// dated now, so it leaves the hour an hour on.
+#[test]
+fn a_record_from_the_future_counts_as_now() {
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let t = 10 * HOUR_MS;
+    answered(&disk, HOURLY_REQUESTS, 10, t + 24 * HOUR_MS);
+    assert!(matches!(disk.reserve(None, 1, t), Err(VectorError::Deferred(u)) if u == t + HOUR_MS));
+    assert!(matches!(disk.reserve(None, 1, t + HOUR_MS - 1), Err(VectorError::Deferred(_))));
+    disk.reserve(None, 1, t + HOUR_MS).unwrap();
+}
+/// Gate 6: a spent region ledger, as m8-region-budget.md's fourth launch left one, is not read.
+#[test]
+fn a_spent_region_ledger_no_longer_counts() {
+    let dir = Scratch::new();
+    let region = VectorRegion::around(key()).unwrap();
+    let mut ledger = Vec::new();
+    for id in 0..30_u64 {
+        ledger.extend(format!("{{\"Reserve\":{{\"id\":{id},\"bytes\":2097152,\"key\":null}}}}\n").bytes());
+    }
+    fs::write(dir.0.join(format!("region-{}.ledger", region.id)), ledger).unwrap();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let t = 10 * HOUR_MS;
+    let id = disk.reserve(Some(key()), MAX_INPUT_BYTES, t).unwrap();
+    disk.settle(id, 41_611, t).unwrap();
+    assert_eq!(disk.hour(t).unwrap().spent(t), (1, 41_611));
+}
+/// Gate 7, the quick part: two simulated hours of requests at the rate gate's pace, half with no
+/// answer, keep the journal under 1 MiB. The day is `a_day_keeps_the_journal_small`.
+#[test]
+fn hours_keep_the_journal_small() {
+    assert!(simulate(2) < MAX_JOURNAL as u64);
+}
+/// Gate 7 as frozen: a simulated day. Slow in a debug build; run with `--release --ignored`.
+#[test]
+#[ignore]
+fn a_day_keeps_the_journal_small() {
+    assert!(simulate(24) < MAX_JOURNAL as u64);
+}
+/// Requests every 500 ms for `hours`, alternately with no answer and answered, the answered ones
+/// waiting when the hour defers them, as the worker does. The journal's largest size.
+fn simulate(hours: u64) -> u64 {
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let journal = dir.0.join(JOURNAL);
+    let (start, mut now, mut largest, mut answer) = (10 * HOUR_MS, 10 * HOUR_MS, 0, false);
+    while now < start + hours * HOUR_MS {
+        match disk.reserve(Some(key()), MAX_INPUT_BYTES, now) {
+            Ok(id) if answer => disk.settle(id, 41_611, now).unwrap(),
+            Ok(id) => disk.unanswered(id, now).unwrap(),
+            Err(VectorError::Deferred(until)) => {
+                now = until;
+                continue;
+            }
+            Err(e) => panic!("{e}"),
+        }
+        answer = !answer;
+        largest = largest.max(fs::metadata(&journal).unwrap().len());
+        now += 500;
+    }
+    println!("{hours} h: the journal's largest, {largest} bytes");
+    largest
 }
 #[test]
 fn local_pack_is_hash_pinned_read_only_and_cannot_escape_root() {

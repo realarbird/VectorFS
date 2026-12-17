@@ -400,3 +400,67 @@ fn the_inner_tries_end_when_the_result_goes_out() {
     assert_eq!(after(&mut retries, None, t + 6_000), None);
     assert!(retries.is_empty());
 }
+/// A transport that answers with `replies` in turn.
+struct Replies(std::collections::VecDeque<super::client::Response>);
+impl super::client::Transport for Replies {
+    fn get(&mut self, _: &super::client::Request) -> Result<super::client::Response> {
+        self.0.pop_front().ok_or_else(|| VectorError::Http("unexpected request".into()))
+    }
+}
+fn reply(body: Vec<u8>) -> super::client::Response {
+    super::client::Response {
+        status: 200,
+        wire_bytes: Some(body.len() as u64),
+        body,
+        etag: None,
+        modified: None,
+        control: Some("public, max-age=3600".into()),
+        retry_after: None,
+        age: 0,
+    }
+}
+/// buildings-along-the-route.md, gate 8: past the hour's budget a tile is held, not failed, and
+/// arrives once the hour has room. Real time: the hour's 1,000 requests are dated so that the
+/// oldest leave it 1.5 s from now, one a millisecond.
+#[test]
+fn past_the_hours_budget_a_tile_waits_without_failing() {
+    use super::cache::{HOUR_MS, HOURLY_REQUESTS, JOURNAL, Journal};
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let now = WallClock.now();
+    let mut journal = Vec::new();
+    for id in 0..HOURLY_REQUESTS as u64 {
+        let at = now - HOUR_MS + 1_500 + id;
+        for record in
+            [Journal::Reserve { id, at, bytes: 1_000, key: None }, Journal::Settle { id, bytes: 10 }]
+        {
+            journal.extend(serde_json::to_vec(&record).unwrap());
+            journal.push(b'\n');
+        }
+    }
+    std::fs::write(dir.0.join(JOURNAL), journal).unwrap();
+    let metadata =
+        serde_json::to_vec(&serde_json::json!({"tiles":[generation().template],"maxzoom":14})).unwrap();
+    let replies = [reply(metadata.clone()), reply(metadata), reply(FIXTURE.to_vec())];
+    let client =
+        super::client::Client::with_transport(disk, Box::new(Replies(replies.into())), Box::new(WallClock));
+    let mut s = VectorStream::with_client(VectorRegion::around(key()).unwrap(), client).unwrap();
+    s.want([(key(), 1.0)]);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(s.poll().is_empty(), "held");
+    let status = s.status();
+    assert_eq!((status.failing, status.queued, status.last_error), (0, 1, None), "held, not failed");
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let arrival = loop {
+        assert!(std::time::Instant::now() < deadline, "never arrived");
+        s.want([(key(), 1.0)]);
+        if let Some(a) = s.poll().pop() {
+            break a;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert!(WallClock.now() >= now + 1_500, "not before the hour had room");
+    assert_eq!(arrival.origin, Some(TileOrigin::Network));
+    assert_eq!(arrival.result.unwrap().aeroways.len(), 117);
+    assert_eq!(s.status().failing, 0);
+}
