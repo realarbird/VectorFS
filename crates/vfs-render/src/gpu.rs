@@ -35,10 +35,7 @@ impl std::error::Error for NoAdapter {
     }
 }
 
-/// Whether the GPU tests that skip on software adapters run on this one. Hardware adapters run
-/// them, and so does Mesa's lavapipe (Vulkan's llvmpipe driver), where they all pass. Every other
-/// software adapter skips them: WARP crashed in Vello's compute shaders (docs/rendering.md,
-/// "Checks"), and the rest are untried (docs/design/m8-lavapipe-gpu-tests.md).
+/// [`Gpu::runs_capture_checks`] for an adapter described by `info`.
 fn capture_checks_run_on(info: &wgpu::AdapterInfo) -> bool {
     info.device_type != wgpu::DeviceType::Cpu
         || (info.backend == wgpu::Backend::Vulkan && info.driver == "llvmpipe")
@@ -69,8 +66,10 @@ impl Gpu {
         self.adapter.get_info().device_type == wgpu::DeviceType::Cpu
     }
 
-    /// Whether the GPU tests that skip on software adapters run on this one: see
-    /// [`capture_checks_run_on`].
+    /// Whether the GPU tests that skip on software adapters run on this one. Hardware adapters run
+    /// them, and so does Mesa's lavapipe (Vulkan's llvmpipe driver), where they all pass. Every
+    /// other software adapter skips them: WARP crashed in Vello's compute shaders
+    /// (docs/rendering.md, "Checks"), and the rest are untried (docs/design/m8-lavapipe-gpu-tests.md).
     pub fn runs_capture_checks(&self) -> bool {
         capture_checks_run_on(&self.adapter.get_info())
     }
