@@ -1268,7 +1268,7 @@ fn capture_airport(
         // While the tiles are collected, through any that got no answer (m8-pavement-retry.md).
         while load.waiting() && started.elapsed() < SETTLE_LIMIT {
             world.update(Some([airport.lat, airport.lon, 0.0, 0.0]), scenery.ground());
-            scenery.update(at, !world.settled(), Some(&mut load), &mut world.data);
+            scenery.update(at, 0.0, 0.0, !world.settled(), Some(&mut load), &mut world.data);
             std::thread::sleep(Duration::from_millis(30));
         }
         let installed = load.install(true, |layout| {
@@ -1315,7 +1315,8 @@ fn capture_airport(
                 scenery.as_ref().map_or(&[], scenery::Scenery::ground),
             );
             if let Some(scenery) = &mut scenery {
-                scenery.update(at, !world.settled(), None, &mut world.data);
+                // Standing still: a view never moves the region.
+                scenery.update(at, 0.0, 0.0, !world.settled(), None, &mut world.data);
             }
             let surface = world.terrain().snapshot();
             runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
@@ -1554,7 +1555,14 @@ fn capture_flight(
             if season == dev::Season::Auto {
                 scenery.set_day_of_year(season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled(), None, &mut world.data);
+            scenery.update(
+                s.location,
+                s.track * DEG,
+                s.ground_speed,
+                !world.settled(),
+                None,
+                &mut world.data,
+            );
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
@@ -2451,7 +2459,14 @@ impl Shell {
             if self.season == dev::Season::Auto {
                 scenery.set_day_of_year(self.season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled(), self.pavement.as_mut(), &mut world.data);
+            scenery.update(
+                s.location,
+                s.track * DEG,
+                s.ground_speed,
+                !world.settled(),
+                self.pavement.as_mut(),
+                &mut world.data,
+            );
         }
         // A generated layout goes in only while the flight is held before its start, and is drawn
         // from then on.

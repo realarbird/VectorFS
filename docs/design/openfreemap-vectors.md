@@ -183,6 +183,8 @@ Send `User-Agent: VectorFS/0.2.0` using the built package version, a format Acce
 ordinary HTTP cache validators. Send no cookies, authorization, referrer, device/account ID,
 recordings, aircraft state, exact aircraft coordinates or machine paths. Tile URLs necessarily
 identify the requested simulated map region; the provider also sees the connection's source IP.
+Once the region follows the aircraft (buildings-along-the-route.md), they follow the simulated
+route, to about 2 km. That is still the simulated position, not the user's.
 Do not describe public requests as anonymous. The
 [published privacy policy](https://openfreemap.org/privacy/) also permits IP-bearing error/security
 logs. A local-pack mode makes no network calls.

@@ -210,6 +210,23 @@ impl VectorStream {
         self.tiles.clear();
         self.shared.ready.notify_all();
     }
+    /// Moves the region without starting it again (buildings-along-the-route.md): tiles resident
+    /// in both regions stay, and so do their failure records, so a tile that failed for good is
+    /// asked for again only once it has left the region and come back. A result on its way for a
+    /// tile the new region holds is delivered; one for a tile it doesn't isn't. Call `want` again.
+    pub fn move_region(&mut self, region: VectorRegion) {
+        let mut q = self.shared.queue.lock().unwrap();
+        let keys = &region.keys;
+        q.wanted.retain(|(k, _)| keys.contains(k));
+        q.resident.retain(|k| keys.contains(k));
+        q.failed.retain(|k, _| keys.contains(k));
+        if q.failed.is_empty() {
+            q.last_error = None;
+        }
+        self.tiles.retain(|k, _| keys.contains(k));
+        q.region = region;
+        self.shared.ready.notify_all();
+    }
     /// Explicitly accept a freshly discovered public generation. Clears published scenery and
     /// stale results, keeping the hour's request budget and disk history. Call `want` again.
     pub fn refresh_source(&mut self) {
