@@ -1,0 +1,5 @@
+# Every checkout has LF line endings, Windows' too: some tests compare generated JSON with
+# checked-in files byte for byte (docs/design/m8-cross-platform-tests.md).
+* text=auto eol=lf
+# Committed with CRLF, and kept as it is.
+crates/vfs-ui/fonts/B612-OFL.txt -text
