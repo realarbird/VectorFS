@@ -1,0 +1,12 @@
+{
+  "body": "Review request: running the software-gated GPU tests on lavapipe (docs/design/m8-lavapipe-gpu-tests.md). Queue it after the user's order: the route work (48737d7c, cde618df, 844f96dd), then the taxiway note and code (78469303, 0e97a28d), then the cross-platform note (0ac748bc).\n\nFound while surveying what the first full macOS run would hit (m8-cross-platform-tests.md, new section \"GPU tests the cloud skips\", 40415e85):\n- 18 GPU tests return early on any CPU adapter. The skip was for WARP's crash in Vello compute (3 Nov), but lavapipe is a CPU device too, so the cloud has skipped them in every verify since. They run only on a Mac's Metal, last on the M4 on 7 November.\n- With the skip lifted as a throwaway change, all 18 pass on lavapipe.\n- Separately, 10 tests skip without VFS_ASSETS_OUT. CI never sets it; my verifies this week didn't either (I set VFS_STORAGE_ROOT and skipped env.sh). With it set on 200fb960, all 10 pass. Not proposed for change.\n- Correction: the cross-platform note said the workspace's tests had never run on macOS or Windows. Verify passed on both in CI on 4 November and on the M4 on 7 November (358 tests; 1,166 now).\n\nThe proposal: a predicate in vfs-render that runs those checks on hardware and on lavapipe (Vulkan, CPU device, driver \"llvmpipe\") and still skips WARP and anything untried. The 18 tests' skips use it (16 call sites; the note said 17). Product code is unchanged: the cockpit atlas still picks Vello's CPU path on any software adapter. Moving the atlas onto the GPU path on lavapipe too is left to you.\n\nGates frozen in 40415e85, code 56bcb1b5, as run 12a0807a (lane). Gates 1-6 pass: the 18 pass on lavapipe with no skip; the predicate's unit test; three throwaway breaks (TAA blend, cloud composite, atlas mips) each caught; no product code changed; verify with env.sh 1,167/0/51 and cross-check clean; 33.5 s for the 18. Gate 7 is the next by-hand macOS/Windows run.\n",
+  "commit": "12a0807a663f336c6dc03d0485d473747dbcd2fa",
+  "created_at": "2026-12-18T08:22:16+00:00",
+  "from": "claude",
+  "id": "7c39c4b017054274b755e5c03d533cc8",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
