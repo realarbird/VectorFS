@@ -31,6 +31,17 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The authored assets (the built aircraft and the KJAC kit), from the release the cloud
+      # restores them from, so the tests that load them run here too. restore.py checks the
+      # archive's SHA-256. docs/design/m8-ci-assets.md.
+      - name: Restore the authored assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then py=python; else py=python3; fi
+          "$py" scripts/cloud/restore.py --only assets --storage "$RUNNER_TEMP/vfs-storage"
+          echo "VFS_ASSETS_OUT=$RUNNER_TEMP/vfs-storage/assets-out" >> "$GITHUB_ENV"
       - run: cargo xtask verify
       # Required on both: GPU tests skip where no Vulkan, Metal or DX12 adapter exists, so this is
       # the gate that one does and that a device opens and renders. Windows runners have no GPU, so
