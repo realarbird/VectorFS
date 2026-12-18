@@ -224,7 +224,9 @@ The branches that matter:
    last on the M4 on 7 November. All 18 pass on lavapipe with the skip lifted.
    m8-lavapipe-gpu-tests.md narrows the skip to WARP and untried adapters (`56bcb1b5`, gates 1-6
    pass, bus `7c39c4b0`). Ten more tests skip without `VFS_ASSETS_OUT`, which this week's
-   verifies didn't set (see the verify recipe below).
+   verifies didn't set (see the verify recipe below), and which the macOS and Windows workflow
+   never sets. m8-ci-assets.md adds one step to restore the assets there (`63471864`, gates 1-4
+   pass, bus `47bcd549`); landing it is a workflow change, so it needs the user's word.
 9. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
 10. **Work that needs no one** (docs and notes before code, per the gates rule):
@@ -305,6 +307,7 @@ quotes them in full):
 
 | Bus | Commit | What |
 | --- | --- | --- |
+| `47bcd549` | `817199f1`, code `63471864`, as run `05ada646` (lane) | m8-ci-assets.md: one step in `ci.yml` restores the authored assets, so the 10 tests that load the aircraft and the KJAC kit run on macOS and Windows; gates 1-4 pass. Needs the user's word too, as it changes the workflow |
 | `7c39c4b0`, `024f7b11` | `40415e85`, code `56bcb1b5` and `adabf7a3` (doc comments), as run `12a0807a` (lane) | m8-lavapipe-gpu-tests.md: 18 GPU tests skipped on lavapipe as well as WARP, so the cloud never ran them. A predicate runs them on hardware and lavapipe; gates 1-6 pass. Queued after the user's order |
 | `0ac748bc` | `4ca1b9c2`, code `ba64757a`, as run `758d574c` (lane) | m8-cross-platform-tests.md: what the first full macOS and Windows run would hit, and a `.gitattributes` for Windows' line endings. Gates 1-4 pass |
 | `0e97a28d` | `d3296b6b`, as run `82720dcc` (lane) | The taxiway seam fix's code. Gates 1-4 and 6 pass; gate 5's captures differ by a few pixels at one level, a look asked |
