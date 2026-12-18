@@ -75,6 +75,11 @@ be a change to the workflow, and that's the user's call.
 The code is `56bcb1b5`, on the lane, ahead of review. The logs are in the cloud session's
 `/home/user/vfs-gates/gpu-survey` and `/home/user/vfs-gates/lavapipe`.
 
+**A follow-up, `adabf7a3`:** doc comments only. `cargo doc`, which no gate runs, warned that the
+public method's doc linked to the private function; the explanation moved onto the method.
+After it, vfs-render's clippy with `-D warnings`, `cargo fmt --check`, `cargo doc` for vfs-render
+and gate 2's test are clean. Nothing else was rerun, as no code changed.
+
 **One correction to the proposal above:** the 18 tests skip at 16 call sites, not 17. Two
 helpers serve two tests each: the avionics captures' and the UI overlay's.
 
