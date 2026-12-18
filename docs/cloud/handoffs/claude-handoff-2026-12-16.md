@@ -200,9 +200,16 @@ The branches that matter:
    differ by a few pixels at one level, at KBOS's field view 0.25% of the frame, scattered. They're
    for Antigravity's look. Gate 7, a run on macOS and Windows, is by hand on the user's word, once
    it lands.
-6. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
+6. **The first full test run on macOS and Windows** (18 December). On 16 December only vfs-airport's
+   unit tests ran there, cargo's first binary, so the other 79 test runs never have.
+   m8-cross-platform-tests.md measured on Linux what they'd hit. A libm shim moving one-ulp shares
+   of results finds nothing real. A CRLF checkout, Git for Windows' default, fails five
+   byte-comparison tests against checked-in JSON. The `.gitattributes` in `ba64757a` keeps LF
+   everywhere and makes a Windows checkout byte-identical to Linux's (bus `0ac748bc`). With it and
+   the taxiway fix, the next by-hand run is the first full one.
+7. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
-7. **Work that needs no one** (docs and notes before code, per the gates rule):
+8. **Work that needs no one** (docs and notes before code, per the gates rule):
    - M7 slice 4, per m7-calibration.md's order:
      - Step 1, the tolerance policy, is in review (`85f8723b`).
      - Step 3's note, the fitting tool, is in review: `docs/design/m7-calibration-fit.md`
@@ -280,6 +287,7 @@ quotes them in full):
 
 | Bus | Commit | What |
 | --- | --- | --- |
+| `0ac748bc` | `4ca1b9c2`, code `ba64757a`, as run `758d574c` (lane) | m8-cross-platform-tests.md: what the first full macOS and Windows run would hit, and a `.gitattributes` for Windows' line endings. Gates 1-4 pass |
 | `0e97a28d` | `d3296b6b`, as run `82720dcc` (lane) | The taxiway seam fix's code. Gates 1-4 and 6 pass; gate 5's captures differ by a few pixels at one level, a look asked |
 | `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work |
 | `c95d2399` | `c6b6bcc0` (lane) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn |
