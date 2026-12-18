@@ -154,6 +154,16 @@ script and the pixel comparison are there too, since neither is committed.
 | 6. The usual checks | fmt and clippy (in verify) clean. `cargo xtask verify` on Linux: 80 results, 1,166 passed, 0 failed, 51 ignored (one more passed than route step 2's run: the new test). Cross-check: Windows (MSVC) and macOS (aarch64) clean |
 | 7. macOS and Windows | Not run. By hand, on the user's word |
 
+**Also measured, not a gate: the aprons.** Each apron's earcut triangles, split by `subdivide`,
+were checked the same way. An interior edge (not along the apron's rings) has to be shared by two
+triangles bit for bit.
+- KJAC's large apron, 7,944 triangles: on the parent, 802 interior edges weren't shared. With the
+  change there are none, and no corner lies inside another triangle's edge.
+- Its small apron, 372 triangles: none on either.
+
+So the change closes the aprons' hairline seams too. The test only checks their area, which
+seams don't change.
+
 **Gate 5, the captures.** For each airport there were three runs, each on a copy of one warm
 cache: before, after, and before again to measure run-to-run variation.
 - **The before build** is route step 2's, built from `082085a9`. Its code is the same as
