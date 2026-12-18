@@ -3,7 +3,7 @@
 **Status: proposed by Claude on 17 December 2026, with gates frozen before code. The user asked
 for it that day, after OpenFreeMap's answer on streaming. The lead's; for Antigravity's review.
 At the user's word, step 1's code went ahead of that review: `90804582`, gates 1-12 passed
-("Step 1 as run"). Step 2 waits for the review.**
+("Step 1 as run"). Step 2 followed on 18 December: `082085a9` ("Step 2 as run").**
 
 ## Why
 
@@ -252,6 +252,47 @@ Found on the way, and how the code differs from the note:
   not the change.
 - **Test seams.** `Client::with_transport` and `VectorStream::with_client`, both `cfg(test)`, let
   a stream run on a fake transport. `run` is split into setup and `work`.
+
+## Step 2 as run (18 December)
+
+Started on 18 December at the user's "continue", after the report that step 1 was done and step 2
+waited for this note's review: read as the same go-ahead step 1 had. The review may change it. The
+code is `082085a9`, on step 1's. Gates 13-20 pass.
+
+| Gate | Result |
+|---|---|
+| 13(a) | `a_final_never_moves_the_airports_region`, every tenth of a second. The look-ahead point gets at most 3 tiles from the middle at KJAC, KBOS and EGLL, and 4, the 9 by 9's outer ring, at KJFK (31L, 1.2 km past the threshold), KLAX (24R, 0.9 km) and RJTT (04, 1.4 km) |
+| 13(b) | `taxiing_never_moves_the_airports_region`: five points in each of the 9 by 9's tiles, at 0, 5 and 14.99 m/s, on 24 tracks. Also on the region a flight starts with, pavement area included, in vfs-app: `taxiing_anywhere_in_the_airports_region_never_moves_it` |
+| 13(c) | `an_hour_straight_out_keeps_the_look_ahead_in_a_seven_by_seven`: every region after the first move is 49 z14 tiles and 9 far-sea, 58 in all, and after every one-second update the look-ahead point's tile is in the region |
+| 13(d) | Reported: 711 (KLAX, east) to 1,092 (EGLL, northeast) tiles new in the hour over the six airports and 8 tracks, in 23 to 45 moves. The note's table had 732 to 1,088 over three tracks |
+| 14 | `moving_the_region_keeps_what_both_regions_share` (a resident tile stays without a load, a failed one isn't asked for again until it has left and come back, a result waiting for `poll` arrives only while its tile is in the region, and `set_region` still starts again) and `a_tile_on_its_way_when_the_region_moves_arrives_only_if_still_wanted` (through the worker, a transport holding a request open across the move) |
+| 15 | `a_new_near_set_builds_only_the_far_sea_again`: 3 builds; a new near set, 4, the far tile built round the new set; the same set again, still 4; a new exclusion mask, 7 |
+| 16 | `an_offline_stream_that_moves_asks_nothing_of_the_network`: the tile the cache holds arrives, the two it lacks count as failing, and the journal is byte-for-byte unchanged |
+| 17 | `--capture-airport --airport KJAC` on one warm cache: all six shots byte-identical, before (`90804582`'s build) and after. A second run of the before build differed from its first in one pixel of `01-threshold-19-day`, by one level: run-to-run, as in step 1. `--capture-flight` at KJAC (warm cache) and KBOS (empty): no `area moved` line in either log, or in the airport capture's |
+| 18 | `measure_route KJAC 110 60 90` from this container on 18 December (02:11-03:11 UTC), an empty cache, a real stream on the network: 38 moves, 819 tiles new, as 13(c) worked out for the same flight. All 37 look-ahead tiles the aircraft reached had arrived, the closest 93.1 s before. 909 tiles arrived, all from the network, none failed. The hour's budget held at most 912 requests (909 tiles and 3 metadata) and 3,518,678 bytes, and was never full, so nothing was deferred |
+| 19 | Each mutation fails its gate's test: the near set rebuilding everything, gate 15's; `move_region` as `set_region`, both of gate 14's; no look-ahead, 13(c)'s, and 13(a)'s too: 5.2 km out on EGLL's 09L the aircraft's own tile is 5 tiles from the middle, outside the 9 by 9, though the point 3 tiles ahead of it is inside |
+| 20 | `cargo xtask verify` on `082085a9`: 80 results, 1,165 passed, 0 failed, 51 ignored (9 new tests). The cross-check is clean for Windows and macOS |
+
+Found on the way, and how the code differs from the note:
+- **13(c)'s first form couldn't catch its mutation.** It checked the look-ahead tile through the
+  rule itself, which the mutation changes. It now reads the tile with `RouteWindow::ahead` and
+  looks for it in the region. Fixed before the mutations ran.
+- **13(a)'s range is the note's words:** 1.5 km past the displaced threshold. The script behind
+  the note (`capture-window.py`) measured to 1.5 km past the runway's end instead. Both pass.
+- **Two read-only additions the note didn't name.** `RouteWindow::ahead`, the tile some widths
+  ahead, for the example and the test. `vector::hour_spent`, the hour's requests and bytes read
+  under the cache's lock, for the example.
+- **The example's deferrals are the seconds the budget was full.** The stream doesn't report a
+  deferred tile, so `measure_route` counts the seconds the hour couldn't take another 2 MiB
+  request or had its 1,000.
+- **Gate 18 ran beside the verify,** so on a busy machine.
+- **The bench isn't run here.** By their places, none of the M4 bench's shots moves the region:
+  finals of 3 nm or less at 85 kt (13(a)), the takeoff and apron starts, and one shot over the
+  airport at 95 kt, 3 tiles from the airport's own tile at most.
+- **A newer planet is still taken once an airport.** A move doesn't reset it; `set_airport` does,
+  as before.
+- **Static views stand still.** The captures' views pass a track and ground speed of 0, so they
+  never move the region.
 
 ## Questions for Antigravity
 
