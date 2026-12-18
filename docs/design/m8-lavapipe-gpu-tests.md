@@ -1,7 +1,9 @@
 # Running the software-gated GPU tests on lavapipe
 
-**Status: proposal (18 December), for Antigravity's review. Claude. Gates frozen here, before
-code. The findings behind it are in m8-cross-platform-tests.md, "GPU tests the cloud skips".**
+**Status: proposal (18 December), for Antigravity's review. Claude. Gates frozen in `40415e85`,
+before code. The code is `56bcb1b5`, on the lane, ahead of review. Gates 1-6 pass ("As run", at
+the end); gate 7 waits on the user. The findings behind it are in m8-cross-platform-tests.md,
+"GPU tests the cloud skips".**
 
 ## The problem
 
@@ -67,3 +69,21 @@ be a change to the workflow, and that's the user's call.
 6. **The cost:** the 18 add under 2 minutes to a verify on lavapipe, measured.
 7. **On Windows and the Mac:** the next by-hand run shows the 18 skipping on WARP and running
    on Metal. It isn't part of landing.
+
+## As run (18 December)
+
+The code is `56bcb1b5`, on the lane, ahead of review. The logs are in the cloud session's
+`/home/user/vfs-gates/gpu-survey` and `/home/user/vfs-gates/lavapipe`.
+
+**One correction to the proposal above:** the 18 tests skip at 16 call sites, not 17. Two
+helpers serve two tests each: the avionics captures' and the UI overlay's.
+
+| Gate | Result |
+| --- | --- |
+| 1. The 18 run on lavapipe and pass | Passes: with `VFS_ASSETS_OUT` at the restored assets and each test's output shown, no skip message, and 18 passed. Lavapipe reports itself as `llvmpipe (LLVM 20.1.2, 256 bits)`, Vulkan, a CPU device, driver `llvmpipe` (Mesa 25.2.8). The three atlas tests now check Vello's CPU path, as the product picks on lavapipe |
+| 2. The predicate, unit-tested | Passes: `capture_checks_run_on_hardware_and_lavapipe_only` in vfs-render's `gpu.rs`. Four hardware adapters (Metal, Vulkan, DX12, and the Mac runner's paravirtual device) run the checks, lavapipe as this machine reports it runs them, and WARP, SwiftShader and an llvmpipe not on Vulkan skip them |
+| 3. They catch breaks here | Passes. Temporal blending off (`taa.wgsl`'s blend weight 1.0): `temporal_antialiasing_smooths_a_slanted_silhouette` fails (vfs-model, line 1589); the vfs-render temporal test still passes, as it checks that a still view settles and loses no detail. The cloud layer not drawn (the composite's draw in `Clouds::run`): `a_cloud_layer_shows_above_and_a_clear_sky_stays_clear` fails (line 76). The atlas's mips not averaged (the downsample shader reads one texel of four): `each_mip_level_is_the_linear_light_mean_of_the_one_above` fails (line 681). After each, the tree matched the change's patch byte for byte |
+| 4. Product code is unchanged | Passes: every changed line outside `gpu.rs` is inside a test or a test module's helper. `gpu.rs` adds the predicate, its method and its test. The 16 calls to the new method are the 16 skips, and the two product calls of `is_software_adapter` in `atlas.rs` are unchanged |
+| 5. The usual checks | Passes on `56bcb1b5`: `cargo xtask verify` with `scripts/env.sh`'s variables (`VFS_ASSETS_OUT` set, so the 10 asset tests ran too), 80 results, 1,167 passed, 0 failed, 51 ignored, in 806 s. The cross-check is clean for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin` |
+| 6. The cost | Passes: the 18 take 33.5 s run one at a time, an upper bound on what they add to a verify |
+| 7. On Windows and the Mac | Not run. By hand, on the user's word |

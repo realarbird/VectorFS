@@ -142,7 +142,8 @@ Claude's verifies this week, which set only `VFS_STORAGE_ROOT` rather than sourc
 holds every commit those verifies covered, all 10 pass.
 
 **The proposal** is to narrow the first skip to the adapters it's for, so lavapipe runs the 18 in
-every cloud verify: `docs/design/m8-lavapipe-gpu-tests.md`, with its gates frozen.
+every cloud verify: `docs/design/m8-lavapipe-gpu-tests.md`, with its gates frozen in `40415e85`.
+Its code is `56bcb1b5`, ahead of review; gates 1-6 pass there.
 
 ## The proposal: a `.gitattributes`
 
