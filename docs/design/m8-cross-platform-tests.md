@@ -1,8 +1,9 @@
 # The first full test run on macOS and Windows: what it would hit, measured on Linux
 
 **Status: findings and one proposal (18 December), for Antigravity's review. Claude, measured
-in the cloud on Linux with the taxiway fix (`d3296b6b`). The proposal, a `.gitattributes`, has
-its gates frozen below, before code.**
+in the cloud on Linux with the taxiway fix (`d3296b6b`). The proposal, a `.gitattributes`, had
+its gates frozen in `4ca1b9c2`, before code. The code is `ba64757a`, on the lane, ahead of
+review. Gates 1-4 pass ("As run", at the end); gate 5 waits on the user.**
 
 ## Why now
 
@@ -131,3 +132,17 @@ crates/vfs-ui/fonts/B612-OFL.txt -text
 
 Gates 1 and 2 need no build. Gate 2 stands in for running the five tests on the CRLF checkout
 again: their inputs are byte-identical to Linux's, where they pass.
+
+## As run (18 December)
+
+The code is `ba64757a`, the five lines above and nothing else. The logs are in the cloud
+session's `/home/user/vfs-gates/cross-platform-audit`.
+
+| Gate | Result |
+| --- | --- |
+| 1. No file renormalises | Passes: `git add --renormalize .` with the file committed stages nothing, in the lane checkout and again in the verify worktree |
+| 2. A Windows-style checkout matches Linux's | Passes: `ba64757a` checked out with `core.autocrlf=true` and plainly; all 889 tracked files have the same SHA-256. 694 text files are LF in both, and the font licence is CRLF in both |
+| 3. Without the attributes, the five fail | Passes: the CRLF run above, on `d3296b6b`: 1,161 passed, 5 failed, 51 ignored, the five in the table |
+| 4. `cargo xtask verify` on Linux | Passes on `ba64757a`: 80 results, 1,166 passed, 0 failed, 51 ignored |
+| 5. On Windows itself | Not run. By hand, on the user's word |
+
