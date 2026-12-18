@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-18T08:03:28+00:00",
+  "reason": "GPU test survey: workspace tests with output shown",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "df4e78af46df438abf62b96bdc0b4558",
+  "updated_at": "2026-12-18T08:03:28+00:00"
+}
