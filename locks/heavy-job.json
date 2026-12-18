@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-18T05:39:44+00:00",
-  "reason": "m8-taxiway-seams gates: release build, captures, verify, cross-check",
+  "expires_at": "2026-12-18T08:45:25+00:00",
+  "reason": "cross-platform audit: the workspace tests under a libm shim",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "10a3fcda542b40dd8882994dd422b4ff",
-  "updated_at": "2026-12-18T05:39:44+00:00"
+  "state": "held",
+  "token": "891f256d7bcc4b3e92744a04a18c554b",
+  "updated_at": "2026-12-18T05:45:25+00:00"
 }
