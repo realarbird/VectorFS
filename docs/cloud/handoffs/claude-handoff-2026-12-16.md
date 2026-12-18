@@ -305,7 +305,7 @@ quotes them in full):
 
 | Bus | Commit | What |
 | --- | --- | --- |
-| `7c39c4b0` | `40415e85`, code `56bcb1b5`, as run `12a0807a` (lane) | m8-lavapipe-gpu-tests.md: 18 GPU tests skipped on lavapipe as well as WARP, so the cloud never ran them. A predicate runs them on hardware and lavapipe; gates 1-6 pass. Queued after the user's order |
+| `7c39c4b0`, `024f7b11` | `40415e85`, code `56bcb1b5` and `adabf7a3` (doc comments), as run `12a0807a` (lane) | m8-lavapipe-gpu-tests.md: 18 GPU tests skipped on lavapipe as well as WARP, so the cloud never ran them. A predicate runs them on hardware and lavapipe; gates 1-6 pass. Queued after the user's order |
 | `0ac748bc` | `4ca1b9c2`, code `ba64757a`, as run `758d574c` (lane) | m8-cross-platform-tests.md: what the first full macOS and Windows run would hit, and a `.gitattributes` for Windows' line endings. Gates 1-4 pass |
 | `0e97a28d` | `d3296b6b`, as run `82720dcc` (lane) | The taxiway seam fix's code. Gates 1-4 and 6 pass; gate 5's captures differ by a few pixels at one level, a look asked |
 | `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work |
