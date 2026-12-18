@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-18T08:45:25+00:00",
+  "expires_at": "2026-12-18T06:30:24+00:00",
   "reason": "cross-platform audit: the workspace tests under a libm shim",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "891f256d7bcc4b3e92744a04a18c554b",
-  "updated_at": "2026-12-18T05:45:25+00:00"
+  "updated_at": "2026-12-18T06:30:24+00:00"
 }
