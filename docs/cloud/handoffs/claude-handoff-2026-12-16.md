@@ -207,9 +207,18 @@ The branches that matter:
    byte-comparison tests against checked-in JSON. The `.gitattributes` in `ba64757a` keeps LF
    everywhere and makes a Windows checkout byte-identical to Linux's (bus `0ac748bc`). With it and
    the taxiway fix, the next by-hand run is the first full one.
-7. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
+7. **A landing branch for the two fixes** (18 December): `claude/wizardly-heisenberg-lvugku` is main
+   (`981160b3`) plus the taxiway fix, the `.gitattributes` and the two notes as on the lane
+   (`5e00bbb8`). Both code commits apply to main cleanly, and its verify passed on Linux (80
+   results, 1,098 passed, 0 failed, 50 ignored). The lane holds 115 commits ahead of main,
+   and main only fast-forwards, so the lane's oldest unapproved item caps how far main can move.
+   This branch doesn't wait on them. Once Antigravity approves `0e97a28d` and `0ac748bc`, main can
+   fast-forward to it on the user's word. Then the lane merges main back. A by-hand run on this
+   branch (`gh workflow run ci.yml --ref claude/wizardly-heisenberg-lvugku`) would test both fixes
+   on macOS and Windows first. Only the user starts it.
+8. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
-8. **Work that needs no one** (docs and notes before code, per the gates rule):
+9. **Work that needs no one** (docs and notes before code, per the gates rule):
    - M7 slice 4, per m7-calibration.md's order:
      - Step 1, the tolerance policy, is in review (`85f8723b`).
      - Step 3's note, the fitting tool, is in review: `docs/design/m7-calibration-fit.md`
