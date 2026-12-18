@@ -183,9 +183,26 @@ The branches that matter:
    one landing request in two parts, to be built from the lane once step 3 is on it, and step 4's
    (`b1b35418`) names `1734843` as the third part. So: step 3 lands, then build the landing from
    the lane, verify it, and send it.
-5. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
+5. **The taxiway test that fails on macOS and Windows** (found 18 December). On 16 December's
+   CI run (main `58bbb559`, run 49723086197), vfs-airport's
+   `geometry::taxiways::tests::asphalt_covers_the_taxiways_and_fills_the_aprons` failed on both,
+   "a centreline point off the asphalt", and it passes on Linux. It stops verify there, so the
+   smoke steps never ran. Measured on Linux with throwaway probes (not committed):
+   - many of the 1,196 centreline points it checks lie exactly on an edge of the pavement's
+     triangles (margin 0), by construction: the strips' diagonals and the subdivisions' midpoints;
+   - moving every point by up to 1 µm, by an amount fixed by its own coordinates, still leaves
+     all 1,196 covered, so last-bit differences (the kind another maths library makes) aren't it;
+   - the turn closest to `CURVE_TURN` is 3.2e-4 rad from it, so the curve flag doesn't flip;
+   - the aprons can't cause it: each centreline point is under its own taxiway's strip.
+
+   So something discrete differs in what `TaxiwayPlan` builds there, not yet found. Two ways on:
+   a by-hand run (the user's word) with the test printing the failing point, the triangles near
+   it and the pavement's triangle count; or a note proposing that the airport geometry use
+   vfs-core's fdlibm, as vfs-world does, so all three platforms compute the same bits. The user's
+   own checks (the M4 bench) run on a Mac, so this wants fixing before those.
+6. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
-6. **Work that needs no one** (docs and notes before code, per the gates rule):
+7. **Work that needs no one** (docs and notes before code, per the gates rule):
    - M7 slice 4, per m7-calibration.md's order:
      - Step 1, the tolerance policy, is in review (`85f8723b`).
      - Step 3's note, the fitting tool, is in review: `docs/design/m7-calibration-fit.md`
