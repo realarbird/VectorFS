@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-18T08:03:28+00:00",
-  "reason": "GPU test survey: workspace tests with output shown",
+  "expires_at": "2026-12-18T09:33:31+00:00",
+  "reason": "m8-lavapipe-gpu-tests gates 5-6: verify and cross-check of 56bcb1b5",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "df4e78af46df438abf62b96bdc0b4558",
-  "updated_at": "2026-12-18T08:03:28+00:00"
+  "state": "held",
+  "token": "67ce54b039bb4275bbb0e1ed2dcad36b",
+  "updated_at": "2026-12-18T08:03:31+00:00"
 }
