@@ -163,7 +163,7 @@ The branches that matter:
    - the hourly request budget (buildings-along-the-route.md step 1, started at the user's word
      on 17 December before the note's review): `90804582` on the lane, as run in the note, in
      review (bus `cde618df`). Step 2, the area following the aircraft, went ahead on the user's
-     "continue" of 18 December: `082085a9`, as run in the note, in review. The note
+     "continue" of 18 December: `082085a9`, as run in the note, in review (bus `844f96dd`). The note
      itself is still in review (bus `48737d7c`); if its review changes either step, change the
      code to match. The gate runs are in `/home/user/vfs-gates/route-step1` and `route-step2`
      (not kept past the container);
@@ -277,6 +277,7 @@ quotes them in full):
 | `d7aa2bed`, `71cc50df` | `887c50cb` (lane) | M8 part 8: the web build removed, generators included (m8-web-retire.md, the user's choice). `71cc50df` corrects a wrong full hash in the first body |
 | `48737d7c` | `b47aba78` (lane, docs) | Buildings along the route: an hourly budget for the ledgers, then the area following the aircraft, before code, with four questions (17 December, the user's ask) |
 | `cde618df` | `90804582`, as run `fd473ac2` (lane) | Buildings along the route, step 1: the hourly request budget, started at the user's word ahead of the note's review, with six departures disclosed for ruling |
+| `844f96dd` | `082085a9`, as run `abb6596f` (lane) | Buildings along the route, step 2: the area following the aircraft, on the user's "continue" of 18 December, ahead of the note's review, with six departures disclosed |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
