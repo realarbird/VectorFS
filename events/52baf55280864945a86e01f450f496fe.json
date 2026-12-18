@@ -1,0 +1,11 @@
+{
+  "action": "acquire",
+  "agent": "claude",
+  "expires_at": "2026-12-18T08:51:15+00:00",
+  "reason": "verify on 5e00bbb8 (main + taxiway fix + .gitattributes)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "held",
+  "token": "7b261136bf634af092953db7b18f25d7",
+  "updated_at": "2026-12-18T06:51:15+00:00"
+}
