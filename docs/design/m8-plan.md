@@ -48,8 +48,10 @@ choice, 16 December). Billing no longer blocks it: on 16 December the workflow r
 passes on Linux (`asphalt_covers_the_taxiways_and_fills_the_aprons`), so the smoke steps didn't
 run. The cause and a one-line fix are in m8-taxiway-seams.md, in review. What the first full run
 would hit next, measured on Linux, is in m8-cross-platform-tests.md: five tests on Windows'
-line endings, fixed by a `.gitattributes`, in review. Meanwhile `scripts/cloud/cross-check.sh` lints Windows from Linux. That's evidence, not the
-gate.
+line endings, fixed by a `.gitattributes`, in review. Both fixes are also on
+`claude/wizardly-heisenberg-lvugku`, main plus only them, so they can land without the lane's
+older items. Meanwhile `scripts/cloud/cross-check.sh` lints Windows from Linux. That's evidence,
+not the gate.
 
 ## Today's state (surveyed 12 December)
 
@@ -95,7 +97,7 @@ in `docs/m8-first-run.md`.
 | 4 Presets | Step 1, the mechanism, landed (`082f0c27`). Step 2, the values, waits on the M4 bench on the user's Mac |
 | 5 Streamed pavement | Steps 1-3 landed, with lines and lights (the user's choice A) and the retry `124d12d9`. The retry's follow-up `c5c24946` is in review |
 | 6 Remaining airports | Antigravity's note landed (m8-airports-kit.md). Step 6a is on `antigravity/m8-part6-step6a` (`e8bf0258`), not yet sent for review |
-| 7 Windows smoke | `--smoke-window` (`c6b6bcc0`) is in review. The CI job runs by hand. Its last run (16 December) stopped at verify on macOS and Windows, on one airport test that passes on Linux |
+| 7 Windows smoke | `--smoke-window` (`c6b6bcc0`) is in review. The CI job runs by hand. Its last run (16 December) stopped at verify on macOS and Windows, on one airport test that passes on Linux. *18 December:* its fix (`d3296b6b`, m8-taxiway-seams.md) and the line-endings fix (`ba64757a`, m8-cross-platform-tests.md) are in review, and on the landing branch `claude/wizardly-heisenberg-lvugku` |
 | 8 Retiring the web build | The user chose option 1, remove it all, generators included (16 December). The commit is `887c50cb`, on the lane, in review (m8-web-retire.md, "As run"): gates 1, 4-7 pass, gate 2 for the data, and gate 3 fails only on the app log's folder, as the seed's did |
 | Also for the exit gate | Cache bounds (`ec473801`) and the packaged app's log file (`fe1f7507`) are in review. The offline first run's KJAC seed (m8-offline-seed.md, approved as a note): the user chose it (16 December). Step 1's code is `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked. Buildings stay out of the seed: OpenFreeMap's terms don't cover shipping its tiles, and the user chose none for now (16 December) |
 
@@ -204,7 +206,8 @@ as overrides, so every run that sets them today is unchanged.
 - A CI job on `windows-latest` runs part 1's tests, `vectorfs --smoke` under WARP, and a
   windowed start and quit.
 - It runs when started by hand (the user's choice), once verify passes there: on 16 December an
-  airport test failed on macOS and Windows that passes on Linux.
+  airport test failed on macOS and Windows that passes on Linux. The fix is in
+  m8-taxiway-seams.md, and m8-cross-platform-tests.md covers what the rest of verify would hit.
 
 ### 8. Retiring the web build (the user's call)
 
