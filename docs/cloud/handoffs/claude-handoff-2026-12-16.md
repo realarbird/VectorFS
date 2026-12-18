@@ -346,7 +346,10 @@ Mention these in a status. Don't stop work for them.
   passes on Linux: vfs-airport's
   `geometry::taxiways::tests::asphalt_covers_the_taxiways_and_fills_the_aprons`, "a centreline
   point off the asphalt" (run 49723086197). So the smoke steps after it didn't run. The repository
-  is public now (checked 18 December). Start a run only on the user's word.
+  is public now (checked 18 December). GitHub's billing docs say standard hosted runners, which
+  `macos-latest` and `windows-latest` are, are free on public repositories, so the by-hand rule
+  no longer saves money (told to the user, 18 December). It stays by hand until the user says
+  otherwise. Start a run only on the user's word.
   `scripts/cloud/cross-check.sh` lints Windows and macOS meanwhile. This container has no
   /dev/kvm, so the Windows VM in docs/cloud/windows-vm.md can't run here.
 - **Housekeeping, on the user's word only:** PR #11 (superseded), and duplicate artifact pages.
