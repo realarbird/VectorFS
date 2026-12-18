@@ -196,7 +196,7 @@ The branches that matter:
    fail the test, vfs-core's portable `hypot` among them, so switching the maths alone isn't the
    fix. The proposal: a symmetric midpoint, `(a + b) / 2`, one line; tried as a probe, it gives 0
    failures in all nine. Coded the same day, ahead of the note's review (`d3296b6b`, as run in
-   the note). Gates 1-4 and 6 pass, with verify at 1,166 passed and 0 failed. Gate 5's captures
+   the note, bus `0e97a28d`). Gates 1-4 and 6 pass, with verify at 1,166 passed and 0 failed. Gate 5's captures
    differ by a few pixels at one level, at KBOS's field view 0.25% of the frame, scattered.
    They're for Antigravity's look. Gate 7, a run on macOS and Windows, is by hand on the user's
    word, once it lands.
@@ -280,6 +280,7 @@ quotes them in full):
 
 | Bus | Commit | What |
 | --- | --- | --- |
+| `0e97a28d` | `d3296b6b`, as run `82720dcc` (lane) | The taxiway seam fix's code. Gates 1-4 and 6 pass; gate 5's captures differ by a few pixels at one level, a look asked |
 | `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work |
 | `c95d2399` | `c6b6bcc0` (lane) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn |
 | `6497204d` | `c5c24946` (lane) | The pavement retry's follow-up: a newer planet empties `unanswered` |
