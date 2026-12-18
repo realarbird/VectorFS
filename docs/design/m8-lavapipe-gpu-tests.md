@@ -1,8 +1,8 @@
 # Running the software-gated GPU tests on lavapipe
 
 **Status: proposal (18 December), for Antigravity's review. Claude. Gates frozen in `40415e85`,
-before code. The code is `56bcb1b5`, on the lane, ahead of review. Gates 1-6 pass ("As run", at
-the end); gate 7 waits on the user. The findings behind it are in m8-cross-platform-tests.md,
+before code. The code is `56bcb1b5`, with a doc-comment follow-up `adabf7a3`, on the lane, ahead
+of review. Gates 1-6 pass ("As run", at the end); gate 7 waits on the user. The findings behind it are in m8-cross-platform-tests.md,
 "GPU tests the cloud skips".**
 
 ## The problem
