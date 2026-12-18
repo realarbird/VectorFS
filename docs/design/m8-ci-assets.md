@@ -1,7 +1,8 @@
 # The authored assets in the macOS and Windows workflow
 
 **Status: proposal (18 December), for Antigravity's review, then the user's word, since it changes
-the workflow. Claude. Gates frozen here, before code. Found with the GPU tests' survey
+the workflow. Claude. Gates frozen in `817199f1`, before code. The code is `63471864`, on the
+lane, ahead of review. Gates 1-4 pass ("As run", at the end); gate 5 waits on the user. Found with the GPU tests' survey
 (m8-cross-platform-tests.md, "GPU tests the cloud skips").**
 
 ## The problem
@@ -68,3 +69,18 @@ One step in `ci.yml`, before verify, on both platforms:
 4. **Nothing changes outside `ci.yml`.**
 5. **On macOS and Windows:** the next by-hand run restores the assets on both and passes. It
    isn't part of landing.
+
+## As run (18 December)
+
+The code is `63471864`, the step above and nothing else, on the lane, ahead of review. The logs
+are in the cloud session's `/home/user/vfs-gates/ci-assets`. The step's script was also run here
+as it stands in the workflow, with `RUNNER_OS=Linux` and `RUNNER_TEMP` and `GITHUB_ENV` pointing
+at scratch: it restored the 86 files and wrote the one variable.
+
+| Gate | Result |
+| --- | --- |
+| 1. A fresh restore works | Passes: into an empty folder, 86 files verified and restored in 3 s; again through the step's own script |
+| 2. The workspace with the workflow's environment | Passes: `cargo test --workspace --locked` with only `VFS_ASSETS_OUT` set, at the step's restore, on `63471864`: 80 results, 1,167 passed, 0 failed, 51 ignored, in 770 s. The 10 tests, run with their output shown, print no skip message. With the lane's lavapipe change (`56bcb1b5`), the trainer's capture and the model swap also reach their GPU checks here |
+| 3. The workflow parses, steps in order | Passes: it loads as YAML, and the steps are checkout, the toolchain's two, the cache, the restore, verify and the two smoke tests. The triggers are still `workflow_dispatch` only |
+| 4. Nothing changes outside `ci.yml` | Passes: `63471864` changes `ci.yml` alone, 11 lines added. The push started no workflow |
+| 5. On macOS and Windows | Not run. By hand, on the user's word |
