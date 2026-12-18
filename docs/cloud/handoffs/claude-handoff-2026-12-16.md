@@ -217,9 +217,15 @@ The branches that matter:
    fast-forward to it on the user's word. Then the lane merges main back. A by-hand run on this
    branch (`gh workflow run ci.yml --ref claude/wizardly-heisenberg-lvugku`) would test both fixes
    on macOS and Windows first. Only the user starts it.
-8. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
+8. **GPU tests the cloud never ran** (18 December). 18 GPU tests skip on any CPU adapter, for
+   WARP's crash in Vello's compute shaders, so they skip on lavapipe too. They run only on a Mac,
+   last on the M4 on 7 November. All 18 pass on lavapipe with the skip lifted.
+   m8-lavapipe-gpu-tests.md narrows the skip to WARP and untried adapters (`56bcb1b5`, gates 1-6
+   pass, bus `7c39c4b0`). Ten more tests skip without `VFS_ASSETS_OUT`, which this week's
+   verifies didn't set (see the verify recipe below).
+9. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
-9. **Work that needs no one** (docs and notes before code, per the gates rule):
+10. **Work that needs no one** (docs and notes before code, per the gates rule):
    - M7 slice 4, per m7-calibration.md's order:
      - Step 1, the tolerance policy, is in review (`85f8723b`).
      - Step 3's note, the fitting tool, is in review: `docs/design/m7-calibration-fit.md`
@@ -297,6 +303,7 @@ quotes them in full):
 
 | Bus | Commit | What |
 | --- | --- | --- |
+| `7c39c4b0` | `40415e85`, code `56bcb1b5`, as run `12a0807a` (lane) | m8-lavapipe-gpu-tests.md: 18 GPU tests skipped on lavapipe as well as WARP, so the cloud never ran them. A predicate runs them on hardware and lavapipe; gates 1-6 pass. Queued after the user's order |
 | `0ac748bc` | `4ca1b9c2`, code `ba64757a`, as run `758d574c` (lane) | m8-cross-platform-tests.md: what the first full macOS and Windows run would hit, and a `.gitattributes` for Windows' line endings. Gates 1-4 pass |
 | `0e97a28d` | `d3296b6b`, as run `82720dcc` (lane) | The taxiway seam fix's code. Gates 1-4 and 6 pass; gate 5's captures differ by a few pixels at one level, a look asked |
 | `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work |
@@ -351,6 +358,9 @@ Mention these in a status. Don't stop work for them.
     /home/user/vfs-verify <commit>`, with
     `CARGO_TARGET_DIR=/home/user/vfs-verify/.cache/runtime/target/claude` and the storage
     variables from `scripts/env.sh claude` (`VFS_STORAGE_ROOT`, `VFS_CACHE`, `VFS_ASSETS_OUT`).
+  - Set `VFS_STORAGE_ROOT=/home/user/VectorFS/.cache/runtime` before sourcing it in a side
+    worktree, or `VFS_ASSETS_OUT` points at the worktree's own `.cache`, with no assets. Without
+    the assets, ten tests skip and still count as passed (m8-cross-platform-tests.md).
   - Start it detached:
     `nohup setsid bash -c "source scripts/env.sh claude; cargo xtask verify > LOG 2>&1; echo
     \"verify exit \$?\" >> LOG" &`
