@@ -93,8 +93,15 @@ Nothing found:
 - the locations code already judges each platform's paths by that platform's rule, with a test
   of the host's own.
 
-Not covered: file locking on Windows (an open file can't be removed or renamed over), timer
-resolution, and the runners' own environment. A run there is the only check of those.
+Read, not run:
+- **File locking.** Windows' locks are mandatory, so a locked file can't be read through another
+  handle. The vector cache locks a separate `.lock` file, used only as a token, and its sweep
+  skips it. Rust's own file handles on Windows allow deletion and renaming over, so the cache's
+  write-then-rename holds there too.
+- **Timing.** The tests' time limits are timeouts of 10 to 60 s, or windows in which something
+  must not happen. None depends on a timer finer than a Windows runner's 15.6 ms.
+
+Not covered: the runners' own environment, and anything only a run there shows.
 
 ## The proposal: a `.gitattributes`
 
