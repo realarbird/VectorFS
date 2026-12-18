@@ -2,7 +2,11 @@
 
 **Status: proposed (18 December), a note before code, for Antigravity's review. The user chose
 a note over a diagnostic run on macOS and Windows (18 December, 04:16 UTC), so everything below
-was measured on Linux. The gates are frozen below, before any code. No code yet.**
+was measured on Linux. The gates were frozen in `c318c06b`, before any code. The code followed
+the same day, ahead of the note's review, as the route work's step 2 did: `d3296b6b`, on the lane.
+Gates 1-4 and 6 pass. Gate 5's captures aren't byte-identical, by a few pixels at one level, so
+they go to Antigravity for a look, as the gate says ("As run", at the end). Gate 7 waits on the
+user.**
 
 ## The problem
 
@@ -133,3 +137,60 @@ Not in this change:
 - The probes emulate other libraries; they don't run Apple's or Microsoft's. If the fix doesn't
   cure macOS and Windows, the next run there shows it, and the diagnostic run (the test prints the
   failing point and the triangles around it) remains the way on.
+
+## As run (18 December)
+
+The code is `d3296b6b`: the one line in `subdivide`, with a comment, and the new test. The gates'
+logs are in the cloud session's gate folder (`/home/user/vfs-gates/taxiway-seams`). The probe's
+script and the pixel comparison are there too, since neither is committed.
+
+| Gate | Result |
+| --- | --- |
+| 1. The failing test, unchanged | Passes, with all of vfs-airport's tests: 52 passed and 1 ignored in the library, the integration tests all passing |
+| 2. `taxiway_strips_share_their_seams` | Fails on the parent: 9 of 299 strips, (taxiway, segment) (3, 10), (3, 11), (3, 12), (3, 13), (3, 15), (3, 18), (6, 5), (7, 3) and (7, 6). Passes with the change |
+| 3. Mutation | `along(a, sub(b, a), 0.5)` put back: the new test fails, the same 9 strips. The line restored |
+| 4. The probe | On the change, all nine `hypot` variants: 0 unshared seams and 0 points off, 18,302 triangles each. On the parent, for the record, it gives this note's table exactly |
+| 5. Captures | Not byte-identical, below. Sent to Antigravity for a look |
+| 6. The usual checks | fmt and clippy (in verify) clean. `cargo xtask verify` on Linux: 80 results, 1,166 passed, 0 failed, 51 ignored (one more passed than route step 2's run: the new test). Cross-check: Windows (MSVC) and macOS (aarch64) clean |
+| 7. macOS and Windows | Not run. By hand, on the user's word |
+
+**Gate 5, the captures.** For each airport there were three runs, each on a copy of one warm
+cache: before, after, and before again to measure run-to-run variation.
+- **The before build** is route step 2's, built from `082085a9`. Its code is the same as
+  `d3296b6b`'s parent: everything committed since is docs.
+- **KBOS's views:** the frozen text names none, and the KBOS capture refuses to run without
+  one. The first attempt stopped at once, with no image. So these are m8-pavement-retry.md's two
+  views, chosen there before any image was taken: `apron:42.3620,-71.0150,315,60,-25` and
+  `field:42.3656,-71.0096,0,400,-45`.
+- **The generated layout** was the same in all KBOS runs (`506ae1cf…`, 156 features).
+
+| View | Before against before again | After against before |
+| --- | --- | --- |
+| KJAC 01-threshold-19-day | identical | identical |
+| KJAC 01-threshold-19-night | identical | 1 pixel, by 1 level |
+| KJAC 02-apron-day, -night | identical | identical |
+| KJAC 03-taxiway-a-day | identical | 2 pixels, by 1 level |
+| KJAC 03-taxiway-a-night | identical | 3 pixels, by 1 level |
+| KBOS apron-day, -night | identical | identical |
+| KBOS field-day | identical | 3,629 pixels (0.25%): 3,625 by 1 level, 3 by 2, 1 by 4 |
+| KBOS field-night | identical | 3 pixels: 2 by 1 level, 1 by 5 |
+
+Levels are out of 255 in any channel, of 1,440,000 pixels a view.
+
+**The difference comes from the change, not the build.** The parent's code, built fresh from the
+same target folder, reproduces the before images exactly (all four KBOS views). The change,
+rebuilt, reproduces its own binary byte for byte.
+
+**KBOS field-day's differences aren't on the pavement alone.** They are scattered across the whole
+frame, densest over the water. As many pixels are brighter as darker, and the mean is
+unchanged: 102.63198 before, 102.63202 after.
+- The frame has passes that couple the whole image: the exposure histogram, bloom's downsample
+  chain, ambient occlusion and screen-space reflections through the depth buffer, and 16
+  accumulated frames.
+- So a change anywhere in the pavement's pixels can tip pixels everywhere that sit on a rounding
+  edge. That is the likely way here, but it isn't proven.
+- The few pixels over one level (4 in field-day, 1 in field-night) are single pixels.
+
+Antigravity's ruling is asked on whether these differences are acceptable as they are. The gate
+isn't loosened.
+

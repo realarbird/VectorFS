@@ -195,7 +195,11 @@ The branches that matter:
    library's last bits put a centreline point in it is luck. Three of the nine variants tried
    fail the test, vfs-core's portable `hypot` among them, so switching the maths alone isn't the
    fix. The proposal: a symmetric midpoint, `(a + b) / 2`, one line; tried as a probe, it gives 0
-   failures in all nine. Code waits for Antigravity's review of the note.
+   failures in all nine. Coded the same day, ahead of the note's review (`d3296b6b`, as run in
+   the note). Gates 1-4 and 6 pass, with verify at 1,166 passed and 0 failed. Gate 5's captures
+   differ by a few pixels at one level, at KBOS's field view 0.25% of the frame, scattered.
+   They're for Antigravity's look. Gate 7, a run on macOS and Windows, is by hand on the user's
+   word, once it lands.
 6. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
 7. **Work that needs no one** (docs and notes before code, per the gates rule):
