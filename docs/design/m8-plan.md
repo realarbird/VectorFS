@@ -46,7 +46,7 @@ This needs a Windows runner, which today means GitHub Actions, started by hand (
 choice, 16 December). Billing no longer blocks it: on 16 December the workflow ran on main
 `58bbb559` on macOS and Windows, but `cargo xtask verify` failed on both on one airport test that
 passes on Linux (`asphalt_covers_the_taxiways_and_fills_the_aprons`), so the smoke steps didn't
-run. Meanwhile `scripts/cloud/cross-check.sh` lints Windows from Linux. That's evidence, not the
+run. The cause and a one-line fix are in m8-taxiway-seams.md, in review. Meanwhile `scripts/cloud/cross-check.sh` lints Windows from Linux. That's evidence, not the
 gate.
 
 ## Today's state (surveyed 12 December)
@@ -240,4 +240,4 @@ as overrides, so every run that sets them today is unchanged.
 4. **Running the first-run check on a fresh Mac account,** once part 2's bundle exists, and the M4
    bench for part 4.
 5. **Windows:** a run started by hand, for part 7, once the airport test that fails on macOS and
-   Windows is fixed.
+   Windows is fixed (m8-taxiway-seams.md).

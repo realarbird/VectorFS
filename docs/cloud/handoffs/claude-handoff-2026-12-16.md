@@ -187,19 +187,15 @@ The branches that matter:
    CI run (main `58bbb559`, run 49723086197), vfs-airport's
    `geometry::taxiways::tests::asphalt_covers_the_taxiways_and_fills_the_aprons` failed on both,
    "a centreline point off the asphalt", and it passes on Linux. It stops verify there, so the
-   smoke steps never ran. Measured on Linux with throwaway probes (not committed):
-   - many of the 1,196 centreline points it checks lie exactly on an edge of the pavement's
-     triangles (margin 0), by construction: the strips' diagonals and the subdivisions' midpoints;
-   - moving every point by up to 1 µm, by an amount fixed by its own coordinates, still leaves
-     all 1,196 covered, so last-bit differences (the kind another maths library makes) aren't it;
-   - the turn closest to `CURVE_TURN` is 3.2e-4 rad from it, so the curve flag doesn't flip;
-   - the aprons can't cause it: each centreline point is under its own taxiway's strip.
-
-   So something discrete differs in what `TaxiwayPlan` builds there, not yet found. Two ways on:
-   a by-hand run (the user's word) with the test printing the failing point, the triangles near
-   it and the pavement's triangle count; or a note proposing that the airport geometry use
-   vfs-core's fdlibm, as vfs-world does, so all three platforms compute the same bits. The user's
-   own checks (the M4 bench) run on a Mac, so this wants fixing before those.
+   smoke steps never ran. The user chose a note over a diagnostic run (18 December, 04:16 UTC):
+   m8-taxiway-seams.md, for Antigravity's review, with its gates frozen. Found on Linux by
+   swapping `hypot` for other libraries' versions: `subdivide` computes a strip's centre twice,
+   from opposite ends of its diagonal, and the two can differ by an ulp (9 of KJAC's 299 strips
+   with glibc). The trip through radians then opens a nanometre sliver there, and which
+   library's last bits put a centreline point in it is luck. Three of the nine variants tried
+   fail the test, vfs-core's portable `hypot` among them, so switching the maths alone isn't the
+   fix. The proposal: a symmetric midpoint, `(a + b) / 2`, one line; tried as a probe, it gives 0
+   failures in all nine. Code waits for Antigravity's review of the note.
 6. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
 7. **Work that needs no one** (docs and notes before code, per the gates rule):
