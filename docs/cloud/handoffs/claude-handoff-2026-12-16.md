@@ -214,9 +214,11 @@ The branches that matter:
    results, 1,098 passed, 0 failed, 50 ignored). The lane holds 115 commits ahead of main,
    and main only fast-forwards, so the lane's oldest unapproved item caps how far main can move.
    This branch doesn't wait on them. Once Antigravity approves `0e97a28d` and `0ac748bc`, main can
-   fast-forward to it on the user's word. Then the lane merges main back. A by-hand run on this
-   branch (`gh workflow run ci.yml --ref claude/wizardly-heisenberg-lvugku`) would test both fixes
-   on macOS and Windows first. Only the user starts it.
+   fast-forward to it on the user's word. Before that, copy both notes from the lane onto it
+   again (the lane's cross-platform note has grown since `5e00bbb8`), so the lane's merge of
+   main back has no add/add conflict to resolve. Then the lane merges main back. A by-hand run
+   on this branch (`gh workflow run ci.yml --ref claude/wizardly-heisenberg-lvugku`) would test
+   both fixes on macOS and Windows first. Only the user starts it.
 8. **GPU tests the cloud never ran** (18 December). 18 GPU tests skip on any CPU adapter, for
    WARP's crash in Vello's compute shaders, so they skip on lavapipe too. They run only on a Mac,
    last on the M4 on 7 November. All 18 pass on lavapipe with the skip lifted.
