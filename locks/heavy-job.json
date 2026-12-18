@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-18T08:21:42+00:00",
-  "reason": "m8-lavapipe-gpu-tests gates 5-6: verify and cross-check of 56bcb1b5",
+  "expires_at": "2026-12-18T09:24:52+00:00",
+  "reason": "cold release build timing for the CI timeout estimate",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "67ce54b039bb4275bbb0e1ed2dcad36b",
-  "updated_at": "2026-12-18T08:21:42+00:00"
+  "state": "held",
+  "token": "e8fab327701048e0882eff175083d9fc",
+  "updated_at": "2026-12-18T08:24:52+00:00"
 }
