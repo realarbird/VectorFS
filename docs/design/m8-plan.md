@@ -42,9 +42,12 @@ earlier gates were.
 - runs `vectorfs --smoke`, which renders offscreen and exits 0;
 - starts windowed, reaches the home screen and quits cleanly.
 
-This needs a Windows runner, which today means GitHub Actions. Actions has started no job since
-5 November (billing). Until it does, `scripts/cloud/cross-check.sh` lints Windows from Linux.
-That's evidence, not the gate.
+This needs a Windows runner, which today means GitHub Actions, started by hand (the user's
+choice, 16 December). Billing no longer blocks it: on 16 December the workflow ran on main
+`58bbb559` on macOS and Windows, but `cargo xtask verify` failed on both on one airport test that
+passes on Linux (`asphalt_covers_the_taxiways_and_fills_the_aprons`), so the smoke steps didn't
+run. Meanwhile `scripts/cloud/cross-check.sh` lints Windows from Linux. That's evidence, not the
+gate.
 
 ## Today's state (surveyed 12 December)
 
@@ -90,7 +93,7 @@ in `docs/m8-first-run.md`.
 | 4 Presets | Step 1, the mechanism, landed (`082f0c27`). Step 2, the values, waits on the M4 bench on the user's Mac |
 | 5 Streamed pavement | Steps 1-3 landed, with lines and lights (the user's choice A) and the retry `124d12d9`. The retry's follow-up `c5c24946` is in review |
 | 6 Remaining airports | Antigravity's note landed (m8-airports-kit.md). Step 6a is on `antigravity/m8-part6-step6a` (`e8bf0258`), not yet sent for review |
-| 7 Windows smoke | `--smoke-window` (`c6b6bcc0`) is in review. The CI job waits on Actions billing |
+| 7 Windows smoke | `--smoke-window` (`c6b6bcc0`) is in review. The CI job runs by hand. Its last run (16 December) stopped at verify on macOS and Windows, on one airport test that passes on Linux |
 | 8 Retiring the web build | The user chose option 1, remove it all, generators included (16 December). The commit is `887c50cb`, on the lane, in review (m8-web-retire.md, "As run"): gates 1, 4-7 pass, gate 2 for the data, and gate 3 fails only on the app log's folder, as the seed's did |
 | Also for the exit gate | Cache bounds (`ec473801`) and the packaged app's log file (`fe1f7507`) are in review. The offline first run's KJAC seed (m8-offline-seed.md, approved as a note): the user chose it (16 December). Step 1's code is `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked. Buildings stay out of the seed: OpenFreeMap's terms don't cover shipping its tiles, and the user chose none for now (16 December) |
 
@@ -198,7 +201,8 @@ as overrides, so every run that sets them today is unchanged.
 
 - A CI job on `windows-latest` runs part 1's tests, `vectorfs --smoke` under WARP, and a
   windowed start and quit.
-- It waits on Actions billing, or on a Windows machine the user can lend.
+- It runs when started by hand (the user's choice), once verify passes there: on 16 December an
+  airport test failed on macOS and Windows that passes on Linux.
 
 ### 8. Retiring the web build (the user's call)
 
@@ -235,4 +239,5 @@ as overrides, so every run that sets them today is unchanged.
 3. **Retiring the web, Tauri and Android sources** (part 8).
 4. **Running the first-run check on a fresh Mac account,** once part 2's bundle exists, and the M4
    bench for part 4.
-5. **Windows:** fixing Actions billing, or lending a Windows machine, for part 7.
+5. **Windows:** a run started by hand, for part 7, once the airport test that fails on macOS and
+   Windows is fixed.

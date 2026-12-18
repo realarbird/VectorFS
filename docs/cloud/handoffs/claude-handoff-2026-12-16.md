@@ -19,6 +19,13 @@ assets, caches, Vulkan driver, side worktrees or scratch from either earlier cha
 the user merged PR #12 (`09e481ba`, CI's macOS and Windows jobs by hand only), so main is
 `981160b3`. The lane merged it at `52924a2e`, so main can still fast-forward to the lane.
 
+**The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
+still out, so keep going. When it's back, send it the route work in this order: the design note,
+step 1, then step 2 (the bus already holds them in that order: `48737d7c`, `cde618df`,
+`844f96dd`). Leave the Mac and Windows checks by hand only. A run went through on 16 December,
+so the billing note was out of date (now corrected, below). The handbook pages and the Mac
+speed test will be a while, so keep working on things that don't need them.
+
 **The user's answers (16 December, 16:01 UTC):**
 1. UI step 2's screens 05-10: no changes. The local UI stack went on the lane (`d3405b16`), and
    settings step 2 and the UI default went to Antigravity (bus `9f1bb84a`, `458bc395`).
@@ -288,10 +295,16 @@ Mention these in a status. Don't stop work for them.
   spin entry text; Section 5's tables, for slice 4's candidates file.
 - **The M4 bench** on the user's Mac (`docs/m4-bench.md`), whenever it suits them. Rank 6, the
   default render scale and presets step 2 wait for it.
-- **Windows:** GitHub Actions is still billing-blocked, since 5 November ("recent account
-  payments have failed…"). Only the user can fix that, under Billing & plans. This container has
-  no /dev/kvm, so the Windows VM in docs/cloud/windows-vm.md can't run here.
-  `scripts/cloud/cross-check.sh` lints Windows and macOS meanwhile.
+- **Windows and macOS checks:** not blocked by billing any more. The macOS and Windows workflow
+  (`ci.yml`) runs only when started by hand, the user's choice (16 December, kept on 18 December).
+  On 16 December (05:02 UTC) it ran on main `58bbb559`, the last push before that change, and every
+  job started on GitHub's hosted runners. On both, `cargo xtask verify` failed on one test that
+  passes on Linux: vfs-airport's
+  `geometry::taxiways::tests::asphalt_covers_the_taxiways_and_fills_the_aprons`, "a centreline
+  point off the asphalt" (run 49723086197). So the smoke steps after it didn't run. The repository
+  is public now (checked 18 December). Start a run only on the user's word.
+  `scripts/cloud/cross-check.sh` lints Windows and macOS meanwhile. This container has no
+  /dev/kvm, so the Windows VM in docs/cloud/windows-vm.md can't run here.
 - **Housekeeping, on the user's word only:** PR #11 (superseded), and duplicate artifact pages.
 
 ## Working notes
