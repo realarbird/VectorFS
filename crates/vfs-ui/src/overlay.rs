@@ -1680,7 +1680,7 @@ mod tests {
         let Some(capture) = Capture::for_test(16, 16) else {
             return Ok(false);
         };
-        if capture.gpu().is_software_adapter() {
+        if !capture.gpu().runs_capture_checks() {
             eprintln!(
                 "Skipping only Vello GPU capture on {}: software DX12/Vello compute can terminate \
                  the process with STATUS_ACCESS_VIOLATION; CPU scene, layout, fonts \

@@ -286,7 +286,7 @@ mod tests {
     /// one, where Vello compute can crash (Windows CI WARP). Any other setup failure panics.
     fn hardware_capture() -> Option<Capture> {
         let capture = Capture::for_test(64, 64)?;
-        if capture.gpu().is_software_adapter() {
+        if !capture.gpu().runs_capture_checks() {
             eprintln!("Skipping avionics GPU capture on software adapter {}", capture.adapter());
             return None;
         }

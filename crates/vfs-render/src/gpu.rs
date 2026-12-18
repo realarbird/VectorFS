@@ -35,6 +35,15 @@ impl std::error::Error for NoAdapter {
     }
 }
 
+/// Whether the GPU tests that skip on software adapters run on this one. Hardware adapters run
+/// them, and so does Mesa's lavapipe (Vulkan's llvmpipe driver), where they all pass. Every other
+/// software adapter skips them: WARP crashed in Vello's compute shaders (docs/rendering.md,
+/// "Checks"), and the rest are untried (docs/design/m8-lavapipe-gpu-tests.md).
+fn capture_checks_run_on(info: &wgpu::AdapterInfo) -> bool {
+    info.device_type != wgpu::DeviceType::Cpu
+        || (info.backend == wgpu::Backend::Vulkan && info.driver == "llvmpipe")
+}
+
 /// One adapter, device and queue shared by every window and offscreen target.
 pub struct Gpu {
     pub instance: wgpu::Instance,
@@ -58,6 +67,12 @@ impl Gpu {
     /// Callers may gate driver-sensitive capture checks without disabling the smoke renderer.
     pub fn is_software_adapter(&self) -> bool {
         self.adapter.get_info().device_type == wgpu::DeviceType::Cpu
+    }
+
+    /// Whether the GPU tests that skip on software adapters run on this one: see
+    /// [`capture_checks_run_on`].
+    pub fn runs_capture_checks(&self) -> bool {
+        capture_checks_run_on(&self.adapter.get_info())
     }
 
     /// Picks the high-performance adapter. With `allow_fallback`, a missing hardware adapter falls back
@@ -280,5 +295,39 @@ mod tests {
         assert!(!NoAdapter::caused(&anyhow::anyhow!(
             "no hardware or software Vulkan, Metal or DX12 adapter"
         )));
+    }
+
+    /// Hardware adapters and lavapipe run the checks that software adapters skip; WARP and any
+    /// other software adapter skip them (docs/design/m8-lavapipe-gpu-tests.md, gate 2).
+    #[test]
+    fn capture_checks_run_on_hardware_and_lavapipe_only() {
+        use wgpu::{AdapterInfo, Backend, DeviceType};
+        let adapter = |device_type, backend, name: &str, driver: &str| AdapterInfo {
+            name: name.to_owned(),
+            driver: driver.to_owned(),
+            ..AdapterInfo::new(device_type, backend)
+        };
+        for hardware in [
+            adapter(DeviceType::IntegratedGpu, Backend::Metal, "Apple M4", ""),
+            adapter(DeviceType::DiscreteGpu, Backend::Vulkan, "NVIDIA GeForce RTX 4070", "NVIDIA"),
+            adapter(DeviceType::DiscreteGpu, Backend::Dx12, "AMD Radeon RX 7800 XT", ""),
+            adapter(DeviceType::VirtualGpu, Backend::Metal, "Apple Paravirtual device", ""),
+        ] {
+            assert!(capture_checks_run_on(&hardware), "{hardware:?}");
+        }
+        // As this cloud machine reports it.
+        let lavapipe = AdapterInfo {
+            vendor: 0x10005,
+            driver_info: "Mesa 25.2.8-0ubuntu0.24.04.5 (LLVM 20.1.2)".to_owned(),
+            ..adapter(DeviceType::Cpu, Backend::Vulkan, "llvmpipe (LLVM 20.1.2, 256 bits)", "llvmpipe")
+        };
+        assert!(capture_checks_run_on(&lavapipe));
+        for software in [
+            adapter(DeviceType::Cpu, Backend::Dx12, "Microsoft Basic Render Driver", ""),
+            adapter(DeviceType::Cpu, Backend::Vulkan, "SwiftShader Device (Subzero)", "SwiftShader driver"),
+            adapter(DeviceType::Cpu, Backend::Metal, "llvmpipe", "llvmpipe"),
+        ] {
+            assert!(!capture_checks_run_on(&software), "{software:?}");
+        }
     }
 }

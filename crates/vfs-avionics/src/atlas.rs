@@ -645,7 +645,7 @@ mod mip_tests {
             return;
         };
         let gpu = capture.gpu();
-        if gpu.is_software_adapter() {
+        if !gpu.runs_capture_checks() {
             eprintln!("Skipping atlas mip test on software adapter ({})", capture.adapter());
             return;
         }

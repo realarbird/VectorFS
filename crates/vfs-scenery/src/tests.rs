@@ -1309,7 +1309,7 @@ fn hardware_gbuffer_pass_uploads_worker_mesh_and_draws_it() {
     let Some(mut capture) = Capture::for_test(480, 320) else {
         return;
     };
-    if capture.gpu().is_software_adapter() {
+    if !capture.gpu().runs_capture_checks() {
         eprintln!("Skipping scenery GPU capture on software adapter: {}", capture.adapter());
         return;
     }
@@ -1544,7 +1544,7 @@ fn hardware_gbuffer_residency_evicts_farthest_and_rebuilds_after_focus_moves() {
     let Some(capture) = Capture::for_test(64, 64) else {
         return;
     };
-    if capture.gpu().is_software_adapter() {
+    if !capture.gpu().runs_capture_checks() {
         return;
     }
     let s = surface(100.0);

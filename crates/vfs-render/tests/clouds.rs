@@ -42,7 +42,7 @@ fn a_cloud_layer_shows_above_and_a_clear_sky_stays_clear() {
     let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
         return;
     };
-    if capture.gpu().is_software_adapter() {
+    if !capture.gpu().runs_capture_checks() {
         eprintln!("Skipping cloud test on software adapter ({})", capture.adapter());
         return;
     }
