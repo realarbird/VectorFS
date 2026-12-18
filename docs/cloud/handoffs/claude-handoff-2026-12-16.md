@@ -188,7 +188,7 @@ The branches that matter:
    `geometry::taxiways::tests::asphalt_covers_the_taxiways_and_fills_the_aprons` failed on both,
    "a centreline point off the asphalt", and it passes on Linux. It stops verify there, so the
    smoke steps never ran. The user chose a note over a diagnostic run (18 December, 04:16 UTC):
-   m8-taxiway-seams.md, for Antigravity's review, with its gates frozen. Found on Linux by
+   m8-taxiway-seams.md, for Antigravity's review (bus `78469303`), with its gates frozen. Found on Linux by
    swapping `hypot` for other libraries' versions: `subdivide` computes a strip's centre twice,
    from opposite ends of its diagonal, and the two can differ by an ulp (9 of KJAC's 299 strips
    with glibc). The trip through radians then opens a nanometre sliver there, and which
@@ -276,6 +276,7 @@ quotes them in full):
 
 | Bus | Commit | What |
 | --- | --- | --- |
+| `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work |
 | `c95d2399` | `c6b6bcc0` (lane) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn |
 | `6497204d` | `c5c24946` (lane) | The pavement retry's follow-up: a newer planet empties `unanswered` |
 | `5d8e4adb` | `11e28400` (Claude2's) | Slice 2 step 3's code: propwash, lags, memory. Test-only, with two questions |
