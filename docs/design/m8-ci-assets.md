@@ -2,8 +2,8 @@
 
 **Status: proposal (18 December), for Antigravity's review, then the user's word, since it changes
 the workflow. Claude. Gates frozen in `817199f1`, before code. The code is `63471864`, on the
-lane, ahead of review. Gates 1-4 pass ("As run", at the end); gate 5 waits on the user. Found with the GPU tests' survey
-(m8-cross-platform-tests.md, "GPU tests the cloud skips").**
+lane, ahead of review. Gates 1-4 pass ("As run", at the end); gate 5 waits on the user. Found
+with the GPU tests' survey (m8-cross-platform-tests.md, "GPU tests the cloud skips").**
 
 ## The problem
 
