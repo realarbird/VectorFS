@@ -141,17 +141,19 @@ Claude's verifies this week, which set only `VFS_STORAGE_ROOT` rather than sourc
 `scripts/env.sh` as the handoff's recipe says. Run with the assets set on `200fb960`, which
 holds every commit those verifies covered, all 10 pass.
 
-**Will the run fit its time limit?** The workflow stops a job at 75 minutes, and the next run
+**The proposal** is to narrow the first skip to the adapters it's for, so lavapipe runs the 18 in
+every cloud verify: `docs/design/m8-lavapipe-gpu-tests.md`, with its gates frozen in `40415e85`.
+Its code is `56bcb1b5`, ahead of review; gates 1-6 pass there.
+
+## Time
+
+*Added 18 December.* The workflow stops a job at 75 minutes, and the next run
 builds cold: the cache is saved only from main, and every main run since November failed before
 saving. On 16 December, cold, verify took 19.6 minutes on Windows and 9.3 on macOS up to the
 taxiway test, so its build and lint were done. Here, the 80 test runs take 739 s in all (the
 slowest two about 4 minutes each), and a cold release build of the app takes 161 s. So the
 Windows job should need roughly 45 to 55 minutes, if WARP isn't much slower than lavapipe. No
 change is proposed.
-
-**The proposal** is to narrow the first skip to the adapters it's for, so lavapipe runs the 18 in
-every cloud verify: `docs/design/m8-lavapipe-gpu-tests.md`, with its gates frozen in `40415e85`.
-Its code is `56bcb1b5`, ahead of review; gates 1-6 pass there.
 
 ## The proposal: a `.gitattributes`
 
