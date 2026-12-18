@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-18T03:13:06+00:00",
+  "reason": "route step 2 gates: release build, captures, verify, cross-check on 082085a9",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "7ad9e071e3784c56af3b5c7faa0d83cb",
+  "updated_at": "2026-12-18T03:13:06+00:00"
+}
