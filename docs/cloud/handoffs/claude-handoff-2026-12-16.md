@@ -183,23 +183,23 @@ The branches that matter:
    one landing request in two parts, to be built from the lane once step 3 is on it, and step 4's
    (`b1b35418`) names `1734843` as the third part. So: step 3 lands, then build the landing from
    the lane, verify it, and send it.
-5. **The taxiway test that fails on macOS and Windows** (found 18 December). On 16 December's
-   CI run (main `58bbb559`, run 49723086197), vfs-airport's
-   `geometry::taxiways::tests::asphalt_covers_the_taxiways_and_fills_the_aprons` failed on both,
-   "a centreline point off the asphalt", and it passes on Linux. It stops verify there, so the
-   smoke steps never ran. The user chose a note over a diagnostic run (18 December, 04:16 UTC):
-   m8-taxiway-seams.md, for Antigravity's review (bus `78469303`), with its gates frozen. Found on Linux by
-   swapping `hypot` for other libraries' versions: `subdivide` computes a strip's centre twice,
-   from opposite ends of its diagonal, and the two can differ by an ulp (9 of KJAC's 299 strips
-   with glibc). The trip through radians then opens a nanometre sliver there, and which
-   library's last bits put a centreline point in it is luck. Three of the nine variants tried
-   fail the test, vfs-core's portable `hypot` among them, so switching the maths alone isn't the
-   fix. The proposal: a symmetric midpoint, `(a + b) / 2`, one line; tried as a probe, it gives 0
-   failures in all nine. Coded the same day, ahead of the note's review (`d3296b6b`, as run in
-   the note, bus `0e97a28d`). Gates 1-4 and 6 pass, with verify at 1,166 passed and 0 failed. Gate 5's captures
-   differ by a few pixels at one level, at KBOS's field view 0.25% of the frame, scattered.
-   They're for Antigravity's look. Gate 7, a run on macOS and Windows, is by hand on the user's
-   word, once it lands.
+5. **The taxiway test that fails on macOS and Windows** (found 18 December). On 16 December's CI run
+   (main `58bbb559`, run 49723086197), vfs-airport's
+   `geometry::taxiways::tests::asphalt_covers_the_taxiways_and_fills_the_aprons` failed on both, "a
+   centreline point off the asphalt", and it passes on Linux. It stops verify there, so the smoke
+   steps never ran. The user chose a note over a diagnostic run (18 December, 04:16 UTC):
+   m8-taxiway-seams.md, for Antigravity's review (bus `78469303`), with its gates frozen. Found on
+   Linux by swapping `hypot` for other libraries' versions: `subdivide` computes a strip's centre
+   twice, from opposite ends of its diagonal, and the two can differ by an ulp (9 of KJAC's 299
+   strips with glibc). The trip through radians then opens a nanometre sliver there, and which
+   library's last bits put a centreline point in it is luck. Three of the nine variants tried fail
+   the test, vfs-core's portable `hypot` among them, so switching the maths alone isn't the fix. The
+   proposal: a symmetric midpoint, `(a + b) / 2`, one line; tried as a probe, it gives 0 failures in
+   all nine. Coded the same day, ahead of the note's review (`d3296b6b`, as run in the note, bus
+   `0e97a28d`). Gates 1-4 and 6 pass, with verify at 1,166 passed and 0 failed. Gate 5's captures
+   differ by a few pixels at one level, at KBOS's field view 0.25% of the frame, scattered. They're
+   for Antigravity's look. Gate 7, a run on macOS and Windows, is by hand on the user's word, once
+   it lands.
 6. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December.
 7. **Work that needs no one** (docs and notes before code, per the gates rule):
