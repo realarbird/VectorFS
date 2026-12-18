@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-18T09:16:17+00:00",
+  "reason": "m8-ci-assets gate 2: workspace tests with the workflow's environment",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "4ae51af5357049588dda2984a94b9389",
+  "updated_at": "2026-12-18T09:16:17+00:00"
+}
