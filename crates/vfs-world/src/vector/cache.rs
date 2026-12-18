@@ -437,6 +437,15 @@ impl Disk {
         self.replace(&self.root.join(JOURNAL), &b, false)
     }
 }
+/// The requests and bytes the hour's budget holds now, in the cache a `VectorConfig::Public` names
+/// by `cache_directory`: for a measurement (buildings-along-the-route.md, gate 18). Read under the
+/// cache's lock, so never half a line.
+pub fn hour_spent(cache_directory: &Path) -> Result<(usize, u64)> {
+    let disk = Disk::new(cache_directory.join(CACHE_DIR), CacheLimits::default())?;
+    let _lock = disk.lock()?;
+    let now = super::client::Clock::now(&super::client::WallClock);
+    Ok(disk.hour(now)?.spent(now))
+}
 /// The requests the public client may make in any hour, and the bytes they may bring: what the
 /// question to OpenFreeMap described (docs/design/openfreemap-vectors.md, "OpenFreeMap's answer
 /// on streaming"; buildings-along-the-route.md).

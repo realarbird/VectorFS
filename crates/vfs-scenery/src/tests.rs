@@ -5293,6 +5293,69 @@ fn the_worker_builds_the_far_sea_round_its_near_region() {
     link.shutdown();
 }
 
+/// buildings-along-the-route.md, gate 15: after `set_near` with a new set, only the far-sea tiles
+/// are built again, and round the new set; after `set_exclusions`, every tile is. Counted by
+/// `SceneryStatus::builds`.
+#[test]
+fn a_new_near_set_builds_only_the_far_sea_again() {
+    let s = surface(-20.0);
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();
+    link.set_near(near_region()).unwrap();
+    // Two near tiles, apart so neither looks to the other, and the far tile round them.
+    let (a, b) = (key(), TileKey { x: key().x + 2, ..key() });
+    link.want([
+        Arc::new(all_water(far_key(), "ocean")),
+        Arc::new(decode_tile(a, "test", &[]).unwrap()),
+        Arc::new(decode_tile(b, "test", &[]).unwrap()),
+    ])
+    .unwrap();
+    let settle = |builds: u64| {
+        let now = Instant::now();
+        while link.status().pending > 0 || link.status().builds < builds {
+            assert!(now.elapsed() < Duration::from_secs(30), "{:?}", link.status());
+            let _ = link.poll();
+            std::thread::yield_now();
+        }
+        // Nothing more comes.
+        std::thread::sleep(Duration::from_millis(300));
+        while link.poll().is_some() {}
+        link.status().builds
+    };
+    assert_eq!(settle(3), 3);
+
+    // The region moves five tiles east: the far tile is built again round the new near tiles.
+    let moved: std::collections::BTreeSet<TileKey> =
+        vfs_world::vector::VectorRegion::route(TileKey { x: key().x + 5, ..key() })
+            .unwrap()
+            .keys()
+            .iter()
+            .copied()
+            .filter(|k| k.z == key().z)
+            .collect();
+    link.set_near(moved.clone()).unwrap();
+    assert!(link.status().pending > 0, "settled only once the far sea is built again");
+    let far = await_mesh(&link, |m| m.key == far_key());
+    let mut uncovered = 0;
+    for t in far.triangle_vertices() {
+        let middle = t.map(|v| world_position(&far, &v)).iter().sum::<DVec3>() / 3.0;
+        let under = sea_at(&s, middle).1;
+        assert!(!moved.contains(&under), "far sea over a near tile");
+        uncovered += usize::from(near_region().contains(&under));
+    }
+    assert!(uncovered > 0, "the old near tiles left behind are the far sea's now");
+    assert_eq!(settle(4), 4, "only the far tile");
+    link.set_near(moved).unwrap();
+    assert_eq!(settle(4), 4, "the same set again builds nothing");
+
+    let p = |x: f64, y: f64| geo(a, DVec2::new(x, y), 4096);
+    link.set_exclusions(vec![
+        ExclusionPolygon::new(vec![p(100.0, 100.0), p(200.0, 100.0), p(200.0, 200.0)]).unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(settle(7), 7, "a new mask builds every tile");
+    link.shutdown();
+}
+
 /// Sea over the west of tile `key` to a zigzag shore of `n` vertices near x = 2 004, with an island
 /// that touches the shore at its vertex (2 000, 2 048).
 fn coast(key: TileKey, n: i32) -> VectorTile {
