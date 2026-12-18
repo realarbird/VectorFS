@@ -3,19 +3,25 @@
 **Status: findings and one proposal (18 December), for Antigravity's review. Claude, measured
 in the cloud on Linux with the taxiway fix (`d3296b6b`). The proposal, a `.gitattributes`, had
 its gates frozen in `4ca1b9c2`, before code. The code is `ba64757a`, on the lane, ahead of
-review. Gates 1-4 pass ("As run", at the end); gate 5 waits on the user.**
+review. Gates 1-4 pass ("As run", at the end); gate 5 waits on the user. The GPU section was
+added later the same day; its proposal has a note of its own, m8-lavapipe-gpu-tests.md.**
 
 ## Why now
 
 On 16 December's run (main `58bbb559`), the only tests that ran on macOS and Windows were
 vfs-airport's unit tests. Cargo runs that test binary first. Its one failure, the taxiway test
-(m8-taxiway-seams.md), stopped `cargo test` before the other 79 test runs (binaries and doc-tests). So apart from
-that one binary, the workspace's tests have never run on either platform; they have only been compiled
-there. Once the taxiway fix lands, the next run, by hand on the user's word, is the first full
-one. Each failure found here first saves one more round trip.
+(m8-taxiway-seams.md), stopped `cargo test` before the other 79 test runs (binaries and doc-tests). Before that,
+`cargo xtask verify` last passed on both platforms in GitHub Actions on 4 November (`97a7b526`),
+and on the user's Apple M4 on 7 November (Codex, `a678796`, 358 tests). Since then the CI jobs
+either failed to start (billing) or stopped at the taxiway test, and no Mac verify is recorded.
+The workspace now has 1,166 tests and 51 ignored. *(Corrected 18 December: this paragraph said
+the workspace's tests had never run on either platform.)* Once the taxiway fix lands, the next
+run, by hand on the user's word, is the first full one since November. Each failure found here
+first saves one more round trip.
 
 Three kinds of difference were tried on Linux: another maths library, Windows' line endings,
-and file names and paths.
+and file names and paths. A fourth, added later the same day, is the GPU tests that the cloud
+and Windows skip but a Mac runs ("GPU tests the cloud skips", below).
 
 ## Another maths library
 
@@ -102,6 +108,41 @@ Read, not run:
   must not happen. None depends on a timer finer than a Windows runner's 15.6 ms.
 
 Not covered: the runners' own environment, and anything only a run there shows.
+
+## GPU tests the cloud skips
+
+*Added 18 December, after the rest of this note.* Two kinds of test skip in every cloud verify
+and report "ok". Both counts come from a run of the whole workspace on the lane (`200fb960`) with
+its output shown, one test at a time (1,166 passed, 0 failed, 51 ignored, 27 skip messages).
+
+**On any software GPU.** 127 tests open a GPU. 18 of them return early when the adapter is a CPU
+device. That's Windows' WARP, the reason for the skip: on 3 November WARP crashed in Vello's
+compute shaders (docs/rendering.md, "Checks"). It's also Mesa's lavapipe, the cloud's GPU, which
+reports itself as `(Vulkan, Cpu)`. So these 18 skip on Linux and on Windows, and run only on a
+Mac's Metal GPU. They check the cockpit's instrument atlas (3 tests), the aircraft model and its
+panels (6), temporal antialiasing (3), the aircraft's shadow, a cloud layer, the scenery's
+G-buffer (2) and the UI's captures (3).
+
+- **When they last ran:** on the M4 on 7 November, at the latest. 4 of the 18 didn't exist yet in
+  `a678796`, and the other 14 have changed since. The code they check has changed more.
+- **With the skip lifted, all 18 pass on lavapipe.** As a throwaway change, restored after,
+  `is_software_adapter` answered false, as on a Mac. That also put the cockpit atlas on Vello's
+  GPU path, the Mac's. Run with the authored assets set, all 18 passed. Lavapipe runs Vello's
+  compute shaders anyway: the product UI draws through them in every cloud capture.
+- **What that shows:** lavapipe is a conformant Vulkan rasteriser, not Metal. Most of the checks
+  are structural: pixel counts, ratios, no bleed outside a rectangle. Two compare UI colours
+  within 2 levels at fixed points. So the Mac's first run of them is lower-risk than six weeks
+  untested suggests, but not risk-free.
+
+**Without the authored assets.** 10 tests skip when `VFS_ASSETS_OUT` doesn't hold the built
+aircraft and the KJAC kit: GLB loading, cockpit picking, the windshield fit, the throttle's label,
+and the kit's render. CI doesn't set it, so they skip on macOS and Windows too. Neither did
+Claude's verifies this week, which set only `VFS_STORAGE_ROOT` rather than sourcing
+`scripts/env.sh` as the handoff's recipe says. Run with the assets set on `200fb960`, which
+holds every commit those verifies covered, all 10 pass.
+
+**The proposal** is to narrow the first skip to the adapters it's for, so lavapipe runs the 18 in
+every cloud verify: `docs/design/m8-lavapipe-gpu-tests.md`, with its gates frozen.
 
 ## The proposal: a `.gitattributes`
 

@@ -201,8 +201,9 @@ The branches that matter:
    for Antigravity's look. Gate 7, a run on macOS and Windows, is by hand on the user's word, once
    it lands.
 6. **The first full test run on macOS and Windows** (18 December). On 16 December only vfs-airport's
-   unit tests ran there, cargo's first binary, so the other 79 test runs never have.
-   m8-cross-platform-tests.md measured on Linux what they'd hit. A libm shim moving one-ulp shares
+   unit tests ran there, cargo's first binary. Verify last passed on both in CI on 4 November
+   and on the user's M4 on 7 November (358 tests; 1,166 now).
+   m8-cross-platform-tests.md measured on Linux what the rest would hit. A libm shim moving one-ulp shares
    of results finds nothing real. A CRLF checkout, Git for Windows' default, fails five
    byte-comparison tests against checked-in JSON. The `.gitattributes` in `ba64757a` keeps LF
    everywhere and makes a Windows checkout byte-identical to Linux's (bus `0ac748bc`). With it and
