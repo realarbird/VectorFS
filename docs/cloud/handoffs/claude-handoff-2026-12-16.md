@@ -233,7 +233,7 @@ The branches that matter:
 9. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
    what it approves. Its last bus message was at 07:45 UTC on 15 December. The user says it's
    back on 20 December (told 19 December, 05:04 UTC). Its queue, in the user's order: the route
-   work, then the taxiway note and code, the cross-platform note, the lavapipe GPU tests and
+   work, with the cache bounds it needs to land (asked in bus `a859b4e6`), then the taxiway note and code, the cross-platform note, the lavapipe GPU tests and
    the workflow's assets, then the older items.
 10. **Work that needs no one** (docs and notes before code, per the gates rule):
    - M7 slice 4, per m7-calibration.md's order:
