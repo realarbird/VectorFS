@@ -73,14 +73,17 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 | --- | --- | --- |
 | `main` | `981160b3` | 16 December: the user's last yes took `58bbb559` (fast-forward from `4c6e8e58`), then the user merged PR #12 (CI by hand only) |
 | `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). From `d3405b16` (16 December), the UI stack: UI step 2 (approved), settings step 2 and the UI default (in review); verify 1128/0/50 on the same code, cross-check clean. From `160766dd` (16 December), the KJAC seed's step 1 (`160766dd`, `3cffd16b`; as run `363945b6`), in review. `52924a2e` merges main's `981160b3`. `887c50cb`, the web build removed, in review. `90804582` (17 December), the hourly request budget (buildings-along-the-route.md step 1; verify 1156/0/51, cross-check clean), in review. `082085a9` (18 December), step 2, the area following the aircraft (verify 1165/0/51, cross-check clean), in review. The rest is docs |
-| `claude/affectionate-shannon-ypabrh` (Claude2's) | `2750cb70` (its handoff; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet |
+| `claude/affectionate-shannon-ypabrh` (Claude2's) | `3304a90a` (the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed) |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On the lane with the UI stack since `d3405b16` |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
-**Main's next fast-forward.** Main took `58bbb559` on 16 December. Fast-forward only, so the
-next one needs the lane's code above it approved in order: the smoke start `c6b6bcc0`, the retry
-follow-up `c5c24946`, the cache bounds `ec473801`, the log file `fe1f7507`, the UI stack, then
-the seed (`160766dd`, `3cffd16b`). Then the user's yes. Never force-push.
+**Main's next fast-forward.** Main took `58bbb559` on 16 December, then the user merged PR #12
+(`981160b3`). Fast-forward only, so moving main to the lane needs the lane's code above it
+approved in order: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds
+`ec473801`, the log file `fe1f7507`, the UI stack, then the seed (`160766dd`, `3cffd16b`). Then
+the user's yes. Never force-push. An item approved out of that order lands on a landing branch
+instead: main plus that item's commits, cherry-picked, and whatever it needs (the review queue's
+"What each item needs to land").
 
 ### Local-only work, in a bundle
 
@@ -339,6 +342,33 @@ quotes them in full):
 | `844f96dd` | `082085a9`, as run `abb6596f` (lane) | Buildings along the route, step 2: the area following the aircraft, on the user's "continue" of 18 December, ahead of the note's review, with six departures disclosed |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
+
+### What each item needs to land
+
+Main only fast-forwards, and the lane holds the items in the order they were written, not the
+order the user gave for their review. So each code item was cherry-picked onto main
+(`981160b3`) on 19 December, alone or with what it needs. A conflict in `docs/` took the lane's
+copy, since docs land without review.
+
+- **Alone, cleanly:** the taxiway fix `d3296b6b`, the `.gitattributes` `ba64757a`, the lavapipe
+  predicate `56bcb1b5` with `adabf7a3`, the workflow's assets `63471864` (these four together
+  too), the smoke start `c6b6bcc0`, the retry follow-up `c5c24946` and the cache bounds
+  `ec473801`.
+- **The route work, the user's first:** `b47aba78` (its scripts), `90804582` and `082085a9`
+  conflict in `crates/vfs-world/src/cache.rs` without the cache bounds `ec473801`, and apply
+  cleanly with it. So the cache bounds' review (`b8774eba`, `35abbfe9`) has to pass for the route
+  work to land. Main plus those four commits passes verify: 80 results, 1,117/0/51, in 14 m 14 s,
+  with the assets set (a scratch branch, not pushed; rebuild it with the same cherry-picks).
+- **The log file** `fe1f7507` needs the smoke start (`crates/vfs-app/src/main.rs`).
+- **The web build's removal** `887c50cb` needs the smoke start (`.github/workflows/ci.yml`).
+- **Settings step 2** (`eb32d017`, `5bf63e39`) needs UI step 2 (approved, through the merge
+  `a0a64e29`) and the smoke start.
+- **The UI default** `057f1b50` needs settings step 2.
+- **The seed** (`160766dd`, `3cffd16b`, `363945b6`) needs the cache bounds and the UI default
+  (`crates/vfs-app/src/locations.rs`).
+
+Cherry-picked commits get new hashes, so the lane merges main back after each landing, as in
+"What to do next", item 7.
 
 ## Waiting on the user
 
