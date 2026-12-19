@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-19T06:06:19+00:00",
+  "expires_at": "2026-12-19T05:23:21+00:00",
   "reason": "verify of lane+strips merge, scratch worktree",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "held",
+  "state": "released",
   "token": "a1a177500d164cf2a1fee6dcd5a2124f",
-  "updated_at": "2026-12-19T05:06:19+00:00"
+  "updated_at": "2026-12-19T05:23:21+00:00"
 }
