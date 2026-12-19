@@ -214,3 +214,31 @@ workflow already runs every test in that folder. The test skips off Linux (the s
 4. **A real run:** the release build of the lane's head, with `HOME` a new empty folder: exit 0,
    the line once, crash reports 0 before and 0 after.
 5. **Scope:** only `scripts/cloud/smoke-window.sh` and the new test change.
+
+### As run (19 December)
+
+On the code commit `c1253cf0`, on the cloud VM.
+
+1. **Check 1 passes.** All seven cases, (a) to (g), give the exit codes listed.
+2. **Check 2 catches both, though not only with the case predicted.**
+   - **The change undone:** (a), (e) and (f) fail, and the rest pass. The note predicted (a)
+     alone. (e) and (f) also start with no state folder, so the old script exits 1 before
+     launching in them too, which is the bug the check is for. (c) and (g) pass only because
+     they expect exit 1, which the old script gives for the wrong reason. Once the change is in,
+     they test the line count.
+   - **`count_crashes` always printing 0:** (d) and (e) fail, as predicted.
+
+   Each was a throwaway: the script's SHA-256 before and after is the same, `2a853106…`.
+3. **Check 3 passes.** `python3 -m unittest discover -s scripts/cloud/tests`: 22 tests, OK. `bash
+   -n` on the script, and on the three the agent-tools workflow checks: no errors.
+4. **Check 4 passes.** The release build of `c1253cf0`, run with `HOME` a new empty folder: exit
+   0, "FirstRun drawn in 3 frames, 7.0 s after launch", one line, crash reports 0 before and 0
+   after, 0.1 s from the line to the exit.
+5. **Check 5 holds:** the code commit changes `scripts/cloud/smoke-window.sh` (5 lines) and adds
+   the test, nothing else.
+
+**A correction to the note above.** It says the app makes the folder itself. It does, but
+only to write a crash report or, in a packaged install, its log (log_file.rs). Run from a
+checkout without crashing, it never makes it. So, on a fresh `HOME` in a checkout, the old
+script failed every time, not only before the app's first run. Check 4's run shows this: the
+folder still didn't exist after the run.
