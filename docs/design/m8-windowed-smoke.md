@@ -179,3 +179,38 @@ On the code commit `c6b6bcc0`, on the cloud VM: the release build, Xvfb, and lav
    are:
    - `cargo run --release --locked -p vfs-app -- --smoke`;
    - `cargo run --release --locked -p vfs-app -- --smoke-window`.
+
+## Follow-up: a fresh `HOME` (19 December, before code)
+
+Found while retiring the web build (m8-web-retire.md, "As run", gate 5): `smoke-window.sh` exits
+1, with no output and nothing launched, when `$HOME/.local/state/vectorfs` doesn't exist. It
+counts crash reports with `find` in that folder under `set -euo pipefail`. On a missing folder
+`find` fails, so the count's command substitution fails and `set -e` ends the script. The app
+makes the folder itself (crash.rs), so the script only works once something else has run the
+app.
+
+**The change.** `count_crashes` prints 0 when the folder doesn't exist, and runs `find` as now
+when it does, so an unreadable folder still stops the script. Nothing else in the script
+changes. A new test, `scripts/cloud/tests/test_smoke_window.py`, runs the script against a fake
+`xvfb-run` and a fake app, in a temporary `HOME`. The fake `xvfb-run` drops its own options and
+runs the rest; the fake app prints, exits and writes what each case asks. The agent-tools
+workflow already runs every test in that folder. The test skips off Linux (the script uses GNU
+`date`).
+
+**Checks, frozen here:**
+1. **The cases.** Each runs the script and checks its exit code:
+   - (a) no state folder, the line once, exit 0: the script exits 0;
+   - (b) the folder there, the line once, exit 0: 0;
+   - (c) the line twice: 1;
+   - (d) the app writes a new `crash-*` report, with the folder there before: 1;
+   - (e) the same with no folder before, so the app makes it: 1;
+   - (f) the app exits 7: 7;
+   - (g) the app exits 0 without the line: 1.
+2. **The test catches the bug and the fix's mistake.** With the change undone, (a) fails and the
+   rest pass. With `count_crashes` always printing 0, (d) and (e) fail. Each is a throwaway,
+   undone afterwards.
+3. **The folder's tests pass:** `python3 -m unittest discover -s scripts/cloud/tests`, and
+   `bash -n` on the script.
+4. **A real run:** the release build of the lane's head, with `HOME` a new empty folder: exit 0,
+   the line once, crash reports 0 before and 0 after.
+5. **Scope:** only `scripts/cloud/smoke-window.sh` and the new test change.
