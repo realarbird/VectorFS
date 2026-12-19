@@ -73,7 +73,7 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 | --- | --- | --- |
 | `main` | `981160b3` | 16 December: the user's last yes took `58bbb559` (fast-forward from `4c6e8e58`), then the user merged PR #12 (CI by hand only) |
 | `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). From `d3405b16` (16 December), the UI stack: UI step 2 (approved), settings step 2 and the UI default (in review); verify 1128/0/50 on the same code, cross-check clean. From `160766dd` (16 December), the KJAC seed's step 1 (`160766dd`, `3cffd16b`; as run `363945b6`), in review. `52924a2e` merges main's `981160b3`. `887c50cb`, the web build removed, in review. `90804582` (17 December), the hourly request budget (buildings-along-the-route.md step 1; verify 1156/0/51, cross-check clean), in review. `082085a9` (18 December), step 2, the area following the aircraft (verify 1165/0/51, cross-check clean), in review. The rest is docs |
-| `claude/affectionate-shannon-ypabrh` (Claude2's) | `3304a90a` (the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed) |
+| `claude/affectionate-shannon-ypabrh` (Claude2's) | `3304a90a` (the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On the lane with the UI stack since `d3405b16` |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
@@ -361,6 +361,8 @@ copy, since docs land without review.
   work to land. Main plus those four commits passes verify: 80 results, 1,117/0/51, in 14 m 14 s,
   with the assets set (a scratch branch, not pushed; rebuild it with the same cherry-picks).
 - **The log file** `fe1f7507` needs the smoke start (`crates/vfs-app/src/main.rs`).
+- **The smoke script's fresh-`HOME` fix** `c1253cf0` needs the smoke start, which adds the
+  script.
 - **The web build's removal** `887c50cb` needs the smoke start (`.github/workflows/ci.yml`).
 - **Settings step 2** (`eb32d017`, `5bf63e39`) needs UI step 2 (approved, through the merge
   `a0a64e29`) and the smoke start.
