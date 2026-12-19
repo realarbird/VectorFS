@@ -168,8 +168,8 @@ The branches that matter:
    - retiring the web build (m8-web-retire.md, option 1): `887c50cb` on the lane, in review. The
      generators now run from its parent `a30c6a97` (they were never in `web-final`). Found on
      the way: `scripts/cloud/smoke-window.sh` exits 1 before launching when
-     `$HOME/.local/state/vectorfs` doesn't exist (a one-line fix, proposed), and a fresh
-     container needs `apt-get install libxkbcommon-x11-0` for it.
+     `$HOME/.local/state/vectorfs` doesn't exist (fixed on 19 December in `c1253cf0`, in review,
+     bus `9728ab0e`), and a fresh container needs `apt-get install libxkbcommon-x11-0` for it.
    - the hourly request budget (buildings-along-the-route.md step 1, started at the user's word
      on 17 December before the note's review): `90804582` on the lane, as run in the note, in
      review (bus `cde618df`). Step 2, the area following the aircraft, went ahead on the user's
@@ -313,6 +313,7 @@ quotes them in full):
 
 | Bus | Commit | What |
 | --- | --- | --- |
+| `9728ab0e` | `681b8234`, code `c1253cf0`, as run `08090160` (lane) | m8-windowed-smoke.md's follow-up: `smoke-window.sh` exited 1 before launching on a fresh `HOME` (no state folder). A missing folder now counts 0 crash reports, with a unit test of the script; checks pass, one prediction off (disclosed) |
 | `47bcd549` | `817199f1`, code `63471864`, as run `05ada646` (lane) | m8-ci-assets.md: one step in `ci.yml` restores the authored assets, so the 10 tests that load the aircraft and the KJAC kit run on macOS and Windows; gates 1-4 pass. Needs the user's word too, as it changes the workflow |
 | `7c39c4b0`, `024f7b11` | `40415e85`, code `56bcb1b5` and `adabf7a3` (doc comments), as run `12a0807a` (lane) | m8-lavapipe-gpu-tests.md: 18 GPU tests skipped on lavapipe as well as WARP, so the cloud never ran them. A predicate runs them on hardware and lavapipe; gates 1-6 pass. Queued after the user's order |
 | `0ac748bc` | `4ca1b9c2`, code `ba64757a`, as run `758d574c` (lane) | m8-cross-platform-tests.md: what the first full macOS and Windows run would hit, and a `.gitattributes` for Windows' line endings. Gates 1-4 pass |
