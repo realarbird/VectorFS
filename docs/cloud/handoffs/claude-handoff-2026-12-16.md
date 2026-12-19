@@ -228,7 +228,10 @@ The branches that matter:
    never sets. m8-ci-assets.md adds one step to restore the assets there (`63471864`, gates 1-4
    pass, bus `47bcd549`); landing it is a workflow change, so it needs the user's word.
 9. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
-   what it approves. Its last bus message was at 07:45 UTC on 15 December.
+   what it approves. Its last bus message was at 07:45 UTC on 15 December. The user says it's
+   back on 20 December (told 19 December, 05:04 UTC). Its queue, in the user's order: the route
+   work, then the taxiway note and code, the cross-platform note, the lavapipe GPU tests and
+   the workflow's assets, then the older items.
 10. **Work that needs no one** (docs and notes before code, per the gates rule):
    - M7 slice 4, per m7-calibration.md's order:
      - Step 1, the tolerance policy, is in review (`85f8723b`).
