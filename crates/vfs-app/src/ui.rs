@@ -98,7 +98,7 @@ impl LiveFlightSummary {
     ///
     /// Wind comes strictly from mean `weather.wind_direction` / `weather.wind_speed` plus
     /// `weather.gust` (ATIS-style), never from the instantaneous `FlightModelFrame.wind` gust.
-    #[allow(dead_code)]
+    #[allow(dead_code, clippy::too_many_arguments)]
     pub fn from_live(
         snapshot: &SimulationSnapshot,
         airport: &Airport,
@@ -106,11 +106,22 @@ impl LiveFlightSummary {
         weather: &Weather,
         aircraft: &AircraftDefinition,
         cold: bool,
+        on_runway: bool,
     ) -> Self {
-        Self::from_live_at_utc(snapshot, snapshot.sensors.utc, airport, runway_id, weather, aircraft, cold)
+        Self::from_live_at_utc(
+            snapshot,
+            snapshot.sensors.utc,
+            airport,
+            runway_id,
+            weather,
+            aircraft,
+            cold,
+            on_runway,
+        )
     }
 
     /// Same as [`Self::from_live`], formatting the pause/toolbar UTC clock from `display_utc_ms`.
+    #[allow(clippy::too_many_arguments)]
     pub fn from_live_at_utc(
         snapshot: &SimulationSnapshot,
         display_utc_ms: f64,
@@ -119,6 +130,7 @@ impl LiveFlightSummary {
         weather: &Weather,
         aircraft: &AircraftDefinition,
         cold: bool,
+        on_runway: bool,
     ) -> Self {
         let s = &snapshot.sensors;
         let altitude_msl_ft = finite_or(s.altitude_indicated / FOOT, 0.0);
@@ -144,7 +156,7 @@ impl LiveFlightSummary {
 
         let altimeter_inhg = finite_or(weather.qnh, 1013.25) / HPA_PER_INHG;
         let model_label = flight::model_label(aircraft);
-        let start_kind = if cold { "Cold & dark" } else { "Approach" };
+        let start_kind = pause_start_kind(cold, on_runway);
         let scenario_title = format!("{} — Rwy {rwy_label}", airport.name);
         let scenario_subtitle = format!("{} · {start_kind} Rwy {rwy_label}{model_label}", aircraft.name);
 
@@ -568,12 +580,14 @@ impl UiController {
 
     /// Synchronizes `PauseMenu`'s summary, `InFlightHud`'s weather/time pill, `HangarHome`'s
     /// active-flight release card, and `WorldMapPlanner`'s launch labels from the live flight state.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn sync_live_screens(
         &self,
         summary: LiveFlightSummary,
         airport: &Airport,
         runway_id: &str,
         cold: bool,
+        on_runway: bool,
         aircraft: &AircraftDefinition,
     ) {
         let toolbar_weather = format!(
@@ -584,12 +598,30 @@ impl UiController {
         );
         let airport_code = format!("{} · RWY {runway_id}", airport.icao);
         let route_title = short_airport_name(&airport.name);
-        let start_kind = if cold { "Cold & dark" } else { "3 nm final" };
+        let start_kind = hangar_start_kind(cold, on_runway);
         let meta = format!("{start_kind} · {}", summary.pause_clock_text());
         self.handle.set_weather_summary(toolbar_weather);
         self.handle.set_hangar_release(&airport_code, &route_title, &meta, &aircraft.name);
         self.handle.set_world_map_launch(&airport.icao, runway_id);
         self.handle.set_summary(summary);
+    }
+}
+
+/// Start-mode label shown in `PauseMenu`'s scenario subtitle.
+pub(crate) fn pause_start_kind(cold: bool, on_runway: bool) -> &'static str {
+    match (cold, on_runway) {
+        (true, _) => "Cold & dark",
+        (false, true) => "Runway ready",
+        (false, false) => "Approach",
+    }
+}
+
+/// Start-mode label shown in `HangarHome`'s active-flight release card.
+pub(crate) fn hangar_start_kind(cold: bool, on_runway: bool) -> &'static str {
+    match (cold, on_runway) {
+        (true, _) => "Cold & dark",
+        (false, true) => "Runway ready",
+        (false, false) => "3 nm final",
     }
 }
 
@@ -1009,7 +1041,7 @@ mod tests {
         };
 
         let mut snap = sample_snapshot(43.65, -110.73);
-        let kjac_sum = LiveFlightSummary::from_live(&snap, &kjac, "19", &weather, &aircraft, false);
+        let kjac_sum = LiveFlightSummary::from_live(&snap, &kjac, "19", &weather, &aircraft, false, false);
         assert!((kjac_sum.altitude_ft() - 7_340.0).abs() < 1e-6);
         assert!((kjac_sum.altitude_agl_ft() - 889.0).abs() < 1e-6);
         assert!((kjac_sum.airspeed_kt() - 108.0).abs() < 1e-6);
@@ -1040,7 +1072,7 @@ mod tests {
             ground: None,
         });
         let kjac_with_gust_frame =
-            LiveFlightSummary::from_live(&snap, &kjac, "19", &weather, &aircraft, false);
+            LiveFlightSummary::from_live(&snap, &kjac, "19", &weather, &aircraft, false, false);
         assert_eq!(kjac_with_gust_frame.wind_dir_deg(), kjac_sum.wind_dir_deg());
         assert_eq!(kjac_with_gust_frame.wind_speed_kt(), kjac_sum.wind_speed_kt());
         assert_eq!(kjac_with_gust_frame.wind_crosswind_note(), kjac_sum.wind_crosswind_note());
@@ -1048,7 +1080,8 @@ mod tests {
         // KBOS must carry zero KJAC or Teton strings anywhere.
         let kbos_rwy = kbos.runways[0].id.clone();
         let kbos_snap = sample_snapshot(42.3656, -71.0096);
-        let kbos_sum = LiveFlightSummary::from_live(&kbos_snap, &kbos, &kbos_rwy, &weather, &aircraft, true);
+        let kbos_sum =
+            LiveFlightSummary::from_live(&kbos_snap, &kbos, &kbos_rwy, &weather, &aircraft, true, true);
         for text in [
             kbos_sum.scenario_title(),
             kbos_sum.scenario_subtitle(),
@@ -1094,7 +1127,7 @@ mod tests {
             sys.engine.fuel_flow_kg_s = 0.0;
         }
         let calm = Weather { wind_speed: 0.0, gust: 0.0, ..Weather::default() };
-        let sum = LiveFlightSummary::from_live(&cold, &kjac, "19", &calm, &aircraft, true);
+        let sum = LiveFlightSummary::from_live(&cold, &kjac, "19", &calm, &aircraft, true, true);
         assert!(sum.altitude_ft().is_finite());
         assert!(sum.altitude_agl_ft().is_finite());
         assert!(sum.airspeed_kt().is_finite());
@@ -1402,6 +1435,7 @@ mod tests {
                 &Weather::default(),
                 &ac2,
                 true,
+                on_runway,
             );
             assert!(sum.destination_icao_and_name().starts_with("KBOS"));
             assert!(sum.scenario_subtitle().ends_with(expected_label));
@@ -1578,7 +1612,7 @@ mod tests {
         snap.sensors.heading = 20.0;
         snap.sensors.track = 22.0;
         snap.sensors.location.altitude = 1_000.0 * FOOT;
-        let summary = LiveFlightSummary::from_live(&snap, &kbos, &rwy, &weather, &aircraft, false);
+        let summary = LiveFlightSummary::from_live(&snap, &kbos, &rwy, &weather, &aircraft, false, false);
 
         let (lat, lon) = (42.3656 * DEG, -71.0096 * DEG);
         let [north, east, down] = vfs_core::geodesy::ned_basis(lat, lon);
@@ -1630,7 +1664,7 @@ mod tests {
             handle.set_scale_factor(scale);
             let ctrl = UiController::new(handle.clone(), false);
             ctrl.load_mapping_into_controls(&AxisMapping::default());
-            ctrl.sync_live_screens(summary.clone(), &kbos, &rwy, false, &aircraft);
+            ctrl.sync_live_screens(summary.clone(), &kbos, &rwy, false, false, &aircraft);
             capture.renderer_mut().add_overlay(Box::new(pass));
 
             for (name, screen) in screens {
@@ -1680,7 +1714,7 @@ mod tests {
         snap.sensors.heading = 20.0;
         snap.sensors.track = 22.0;
         snap.sensors.location.altitude = 1_000.0 * FOOT;
-        let summary = LiveFlightSummary::from_live(&snap, &kbos, &rwy, &weather, &aircraft, false);
+        let summary = LiveFlightSummary::from_live(&snap, &kbos, &rwy, &weather, &aircraft, false, false);
 
         let (lat, lon) = (42.3656 * DEG, -71.0096 * DEG);
         let [north, east, down] = vfs_core::geodesy::ned_basis(lat, lon);
@@ -1734,7 +1768,7 @@ mod tests {
             let ctrl = UiController::new(handle.clone(), false);
             ctrl.load_mapping_into_controls(&AxisMapping::default());
             handle.set_world_map_airports(airport_choices());
-            ctrl.sync_live_screens(summary.clone(), &kbos, &rwy, false, &aircraft);
+            ctrl.sync_live_screens(summary.clone(), &kbos, &rwy, false, false, &aircraft);
             handle.set_weather_sheet_state(
                 false,
                 weather_draft_from_live(&weather, dev::Cirrus::default(), 0.0, 0.0, 0.2, 0.0),
@@ -1844,5 +1878,58 @@ mod tests {
         assert_eq!(crate::presets::RenderSize::Scale(defaults.render_scale), balanced.render);
         assert_eq!(defaults.sharpen, balanced.sharpen);
         assert_eq!(defaults.reflections, balanced.reflections);
+    }
+
+    #[test]
+    fn runway_ready_labels_pause_and_hangar_screens() {
+        let aircraft = flight::Model::Systems.aircraft();
+        let kjac = world::airport("KJAC").expect("KJAC");
+        let weather = Weather::default();
+        let snap = sample_snapshot(43.6073, -110.7377);
+
+        let ready = LiveFlightSummary::from_live_at_utc(
+            &snap,
+            snap.sensors.utc,
+            &kjac,
+            "19",
+            &weather,
+            &aircraft,
+            false,
+            true,
+        );
+        let approach = LiveFlightSummary::from_live_at_utc(
+            &snap,
+            snap.sensors.utc,
+            &kjac,
+            "19",
+            &weather,
+            &aircraft,
+            false,
+            false,
+        );
+        let cold = LiveFlightSummary::from_live_at_utc(
+            &snap,
+            snap.sensors.utc,
+            &kjac,
+            "19",
+            &weather,
+            &aircraft,
+            true,
+            true,
+        );
+
+        assert!(ready.scenario_subtitle().contains("Runway ready"), "{}", ready.scenario_subtitle());
+        assert!(approach.scenario_subtitle().contains("Approach"), "{}", approach.scenario_subtitle());
+        assert!(cold.scenario_subtitle().contains("Cold & dark"), "{}", cold.scenario_subtitle());
+
+        assert_eq!(hangar_start_kind(false, true), "Runway ready");
+        assert_eq!(hangar_start_kind(false, false), "3 nm final");
+        assert_eq!(hangar_start_kind(true, true), "Cold & dark");
+        assert_eq!(hangar_start_kind(true, false), "Cold & dark");
+
+        assert_eq!(pause_start_kind(false, true), "Runway ready");
+        assert_eq!(pause_start_kind(false, false), "Approach");
+        assert_eq!(pause_start_kind(true, true), "Cold & dark");
+        assert_eq!(pause_start_kind(true, false), "Cold & dark");
     }
 }
