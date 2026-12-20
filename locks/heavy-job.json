@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-20T19:29:22+00:00",
-  "reason": "route work landing: verify and cross-check",
+  "expires_at": "2026-12-21T01:18:01+00:00",
+  "reason": "review c5ef1c43 (Runway ready): vfs-app clippy and tests",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "c34031a4e3594c9b90cdd60d8115f128",
-  "updated_at": "2026-12-20T19:29:22+00:00"
+  "state": "held",
+  "token": "a5ed523c17454e1d9402063d9b1c3323",
+  "updated_at": "2026-12-20T23:48:01+00:00"
 }
