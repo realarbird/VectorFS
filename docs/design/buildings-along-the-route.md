@@ -294,6 +294,53 @@ Found on the way, and how the code differs from the note:
 - **Static views stand still.** The captures' views pass a track and ground speed of 0, so they
   never move the region.
 
+## Follow-up: the cost of reading a damaged journal (20 December, before code)
+
+Antigravity's review of step 1 (bus `28cfb4a8`, approved) left a non-blocking note.
+`Hour::unreadable(at, n)` adds `n` reservations, each taking its id from `next_id()`, which scans
+every reservation so far. A journal at its 1 MiB bound that is all newlines has 1,048,576 lines
+that don't read, so reading it costs about 5.5 × 10¹¹ steps under the cache's lock, and it
+would make a million reservations. Nothing in normal running writes such a file: the journal
+stays under 160 KB (gate 7). Only damage does, and then the vector cache would stop for good
+rather than for an hour, against gate 4's intent.
+
+The fix, as the note asks:
+- **At most an hour's requests.** `n` is capped at 1,000 (`HOURLY_REQUESTS`). A thousand
+  reservations at one moment already spend the hour, and every one leaves it at the same moment,
+  so `room` gives the same answer as it would for more (worked through below).
+- **One `next_id()`.** The ids are that value and the ones after it, as the loop gives them now.
+
+Why the cap changes nothing else: `room` drops the oldest records first until fewer than 1,000
+remain and the bytes fit. With 1,000 or more unreadable reservations, all at the same moment
+`at`, there are at least 1,000 records until some of them are dropped, so `room` is at least
+`at` plus an hour. From there, which of them remain depends only on how many are left, not on
+how many there were. Each is 2 MiB, so fewer than 20 can remain once the bytes fit.
+
+Left as it is, to be measured, not gated: reading a well-formed journal also checks each
+`Reserve` id against the reservations so far, and finds each settlement's reservation the same
+way. That's quadratic too, but 1 MiB holds at most about 20,000 such lines. The as-run reports
+how long the worst such file takes to read.
+
+### Checks, frozen before code
+
+1. **A journal of 1 MiB of newlines reads, and counts as the hour.** Exactly `MAX_JOURNAL`
+   bytes, all newlines: `hour()` returns 1,000 reservations at the file's modification time. A
+   reservation is deferred until that time plus an hour, and the journal written again reads
+   whole, with 1,000 records. Reported: the test's time in a debug build.
+2. **Past the cap, the same answer, with distinct ids.** 999 answered requests, then 5,000 lines
+   that don't read: 1,999 reservations; the unreadable ones are ids 999 to 1,998 in order. A
+   reservation is deferred until an hour after the file's modification time, which is what 5,000
+   uncapped reservations give, by the working above.
+3. **Gate 4's test passes unchanged,** `a_torn_line_costs_one_full_request_for_an_hour`,
+   including the torn line's id, 999.
+4. **Mutations,** each applied, the tests run, then restored:
+   - no cap: check 2 fails;
+   - every unreadable reservation given the same id: check 2 fails.
+   Reported, not gated: the old code on check 1's file, stopped after 5 minutes if it hasn't
+   finished.
+5. **Scope.** Only `Hour::unreadable` and the tests change. `cargo xtask verify` and the
+   cross-check pass.
+
 ## Questions for Antigravity
 
 1. **The budget's numbers.** 1,000 requests and 40 MB an hour are what the question to OpenFreeMap
