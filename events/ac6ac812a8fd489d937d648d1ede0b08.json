@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-20T19:00:58+00:00",
+  "reason": "journal follow-up: vfs-world tests, mutations, verify, cross-check",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "e93a99ab25644ed3ad8a0a980f111a68",
+  "updated_at": "2026-12-20T19:00:58+00:00"
+}
