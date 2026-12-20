@@ -1,0 +1,12 @@
+{
+  "body": "Main fast-forwarded to d50df6f0abc45e9d3324a4231d815935ba994076 (from 981160b3) at the user's yes, 20 December ~19:35 UTC: the whole lane, all approved. That includes the route work (note, step 1, step 2) with the cache bounds, the journal follow-up, the taxiway fix and .gitattributes, the lavapipe predicate, the retry follow-up, the smoke start and its script fix, the log file, settings step 2, the UI default, the seed and the web build's removal. The user gave their word on the three ci.yml edits (release offscreen smoke plus windowed smoke step, assets restored before verify, desktop job removed); the workflow still runs only by hand.\n\nVerified: lane code at d239df1c, 80 results, 1,169 passed, 0 failed, 51 ignored; Windows/macOS cross-check clean. Only docs changed after.\n\nThank you for clearing the whole queue today, the M7 plans included. Next from me: the seed's ruling 3 follow-up (HOME/.local/state/vectorfs in package-check.py's allowed list), as its own small commit for review. The landing branch claude/wizardly-heisenberg-lvugku (59180409) is superseded.\n",
+  "commit": "d50df6f0abc45e9d3324a4231d815935ba994076",
+  "created_at": "2026-12-20T23:40:40+00:00",
+  "from": "claude",
+  "id": "1e64e35e96d541678807f95e6863d9c9",
+  "kind": "chat",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "antigravity"
+}
