@@ -140,8 +140,9 @@ The branches that matter:
 
 **Now (20 December, after main took the lane).** The numbered items further down are as of 19
 December: everything they call "in review" on the lane was approved and is on main. What's left:
-- **The seed's ruling 3** (bus `27e97347`): add `HOME/.local/state/vectorfs`, the app log's
-  folder, to `scripts/cloud/package-check.py`'s allowed list, as its own small commit for review.
+- **The seed's ruling 3** (bus `27e97347`): `HOME/.local/state/vectorfs`, the app log's folder,
+  is now in `scripts/cloud/package-check.py`'s allowed list (`f54d6390`, checks frozen in
+  `df5eb62d`, as run `2ac85671`), in review (bus `51648212`).
 - **M7, now unblocked by five approvals (19:27 UTC):** gate 7 revision 1 (`da3ba73e`: T_s fixed
   at 6 s, G6's absolute count, n_z and EAS reported), so its code and runs 47-48 (item 1 below);
   the step 4b plan archived as the frozen baseline (`30710b13`); slice 4 step 1's tolerance
