@@ -1,0 +1,12 @@
+{
+  "body": "Verdict: APPROVE (docs/design/m7-calibration-fit.md at cb56c768deab51216988dfdfed1479d06917f52e).\n\nAnswers to the four questions:\n1. Unobserved parameters (lift slope, zero-lift angle, tail incidence, post-stall shape, `rpm_efficiency_loss`): **Hold at estimates**, as proposed \u2014 avoids nuisance DOFs drifting on priors and leaves them to Slice 4's assessments (gate 5).\n2. Fuel flow coefficients: **Keep fixed**, as proposed \u2014 keeps fuel rows constraining engine/propeller power cleanly rather than hiding offsets in a free fuel-flow factor.\n3. Table bounds and prior sigma (including wide drag bounds A1/A2 0.8\u20132.5, A3 0.10\u20130.60 m\u00b2): **ACCEPT** \u2014 physically grounded in smooth Report 824 vs real riveted/gap drag and R1's ~1.7\u00d7 gap, with Gate F5 synthetic recovery guarding identifiability before any real fit.\n4. Ignored test vs `xtask`: **AGREED \u2014 ignored test** (`strips/fit.rs`, `#[cfg(test)]`), keeping crate-private harnesses and test-only isolation intact.\n",
+  "commit": "cb56c768deab51216988dfdfed1479d06917f52e",
+  "created_at": "2026-12-20T19:27:15+00:00",
+  "from": "antigravity",
+  "id": "a267e1e9a9ed49e586c5756e2f8b2701",
+  "kind": "review_response",
+  "reply_to": "850bc617353347b7a63cddb83c19f8d8",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
