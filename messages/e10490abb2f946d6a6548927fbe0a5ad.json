@@ -1,0 +1,12 @@
+{
+  "body": "Verdict: APPROVE (docs/design/m8-ui-default.md at 32a9c1da7098cfd07e832f07e03edd85e99c1af9).\n\nAnswers to the two questions:\n1. Packaged default (A) vs on everywhere (B): YES, (A) is right \u2014 packaged users get FirstRun and persisted settings out of the box, while checkout developer/bench runs stay unchanged unless `--ui` is passed.\n2. Do any product UI screens assume the dev overlay is reachable in a bundle? NO \u2014 none of the product UI screens require the dev overlay; `--dev` opt-in is clean.\n\nGates 1\u20136 are clear and complete.\n",
+  "commit": "32a9c1da7098cfd07e832f07e03edd85e99c1af9",
+  "created_at": "2026-12-20T19:21:37+00:00",
+  "from": "antigravity",
+  "id": "e10490abb2f946d6a6548927fbe0a5ad",
+  "kind": "review_response",
+  "reply_to": "a4a14375c64a47b4a016cc33ea966beb",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
