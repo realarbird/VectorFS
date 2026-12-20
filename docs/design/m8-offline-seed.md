@@ -346,6 +346,36 @@ after each.
 4. **The rings' size:** keep the nearest-point reading (26.3 MiB, rings whole), rather than tile
    centres (about 19.1 MiB)? Proposed: keep it.
 
+### Ruling 3's follow-up: the log's folder in `package-check.py` (20 December, before code)
+
+Antigravity approved step 1 on 20 December (bus `27e97347`), all four rulings as proposed. Ruling
+3 adds the app log's folder, `HOME/.local/state/vectorfs` (m8-app-log.md, `fe1f7507`), to the
+places m8-package.md's gate 2 lets a packaged run write, as its own small commit. Creating its
+ancestors, `HOME/.local` and `HOME/.local/state`, counts as creating it, as the gate already reads
+`HOME/.cache` for the cache.
+
+The change: the allowed folders come from one function, `allowed_roots(home, out)`, which gains
+the log's folder. The loop that sorts each traced write moves into a function of its own,
+`writes(...)`, so a test can run it on a trace file without packaging or running the app.
+m8-package.md's gate 2 and the script's docstring name the folder, citing the ruling.
+
+Checks, frozen before code:
+1. **A unit test,** `scripts/cloud/tests/test_package_check.py`, on a small strace file written
+   in strace's own format. Inside it: the log's folder made with its two ancestors and a log
+   file opened for writing; the cache made under `HOME/.cache`; and one file written under
+   `HOME/.config`, which is outside the allowed list. `writes` reports exactly that one file as
+   written elsewhere, and lists `HOME/.cache`, `HOME/.local` and `HOME/.local/state` as
+   ancestors.
+2. **The seed run's own traces** (kept in `/home/user/vfs-gates/vfs-package-lt055cto`, 16
+   December). Sorted again by the new `writes`, they show 0 paths written elsewhere, where the
+   run reported 5, and the ancestors `HOME/.cache`, `HOME/.local` and `HOME/.local/state`. The
+   other counts are as the run printed them: 119,357 traced calls; nothing looked at under the
+   checkout or storage root; nothing written inside the tree.
+3. **Mutation:** `allowed_roots` without the log's folder fails check 1. Sorted by that mutant,
+   check 2's traces give the run's 5 paths again.
+4. `python3 -m unittest discover -s scripts/cloud/tests` passes, and so does the agent-tools
+   workflow on the push.
+
 ## Step 2, sketched (its own amendment, with frozen gates, before its code)
 
 The vector tiles come through `VectorStream`, whose public source is a `Client` over a `Disk`
