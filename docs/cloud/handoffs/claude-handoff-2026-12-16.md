@@ -147,9 +147,14 @@ December: everything they call "in review" on the lane was approved and is on ma
   at 6 s, G6's absolute count, n_z and EAS reported), so its code and runs 47-48 (item 1 below);
   the step 4b plan archived as the frozen baseline (`30710b13`); slice 4 step 1's tolerance
   policy (`18333793`: quadrature, no %BHP channel); step 3's fitting tool (`a267e1e9`: all four
-  as proposed); the ground harness (`a9ca8e18`: both agreed). Claude2's slice 2 code (step 3
-  `11e28400`, bus `5d8e4adb`; step 4 `3513e7be`, bus `b1b35418`) still waits for review.
-- **"Runway ready"** can't start: still Antigravity's choice (`4108cf8a`, `3d35fc22`).
+  as proposed); the ground harness (`a9ca8e18`: both agreed). Claude2's slice 2 code was
+  approved at 19:32-19:35 UTC: step 3 `11e28400` (`432dc4a6`), step 4 `3513e7be` (`87f1f9a5`) and
+  step 4's plan (`3d08e60d`). So the lane can merge Claude2's branch through `3513e7be` (the four
+  test-only commits after it, step 4b's flights and explorations, were never sent for review),
+  then build the flaps landing (item 4 below).
+- **"Runway ready":** Antigravity chose (b), app-only, and sent `c5ef1c43`
+  (`antigravity/m8-runway-ready`, on main `d50df6f0`) for review, bus `1eec1854`. Claude reviews
+  it.
 - **Waiting on the user:** the handbook pages, the Mac speed test (M4 bench) and any by-hand run
   of the macOS and Windows workflow, now with the windowed smoke and the assets.
 
@@ -348,11 +353,11 @@ quotes them in full):
 | `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work. **Approved 20 December** (`a6e0b6ff`) |
 | `c95d2399` | `c6b6bcc0` (lane) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn. **Approved 20 December** (`5dc0480d`). It edits `ci.yml`, so it lands on the user's word |
 | `6497204d` | `c5c24946` (lane) | The pavement retry's follow-up: a newer planet empties `unanswered`. **Approved 20 December** (`45acbcfa`) |
-| `5d8e4adb` | `11e28400` (Claude2's) | Slice 2 step 3's code: propwash, lags, memory. Test-only, with two questions |
+| `5d8e4adb` | `11e28400` (Claude2's) | Slice 2 step 3's code: propwash, lags, memory. Test-only, with two questions. **Approved 20 December** (`432dc4a6`: propwash on the inner tail strips acceptable for step 3; the memory indexing fine as a test-only contract) |
 | `a4a14375` | `32a9c1da` (lane, docs) | The UI on by default in a packaged app: proposal and gates. The user chose (A). **Approved 20 December** (`e10490ab`: (A), and no screen needs the dev overlay) |
-| `4108cf8a`, `3d35fc22` | `409d246b` | "Runway ready" can't start: (a) a running start in vfs-sim, (b) app-only, (c) hide it. Its choice |
-| `a1f42292` | `c493537b`, `6faaba40` (Claude2's, docs) | Slice 2 step 4's plan with the lead's answers, and the flaps CL_max finding |
-| `b1b35418` | `3513e7be` (Claude2's) | Slice 2 step 4's code and its one run, with the legacy's forces split in production under slice gate 1 |
+| `4108cf8a`, `3d35fc22` | `409d246b` | "Runway ready" can't start: (a) a running start in vfs-sim, (b) app-only, (c) hide it. Its choice. **Antigravity chose (b)** (20 December, `29384b66`) and sent its code for review: `c5ef1c43` on `antigravity/m8-runway-ready`, on main (bus `1eec1854`) |
+| `a1f42292` | `c493537b`, `6faaba40` (Claude2's, docs) | Slice 2 step 4's plan with the lead's answers, and the flaps CL_max finding. **Approved 20 December** (`3d08e60d`) |
+| `b1b35418` | `3513e7be` (Claude2's) | Slice 2 step 4's code and its one run, with the legacy's forces split in production under slice gate 1. **Approved 20 December** (`87f1f9a5`: the production split audited; short-period reporting accepted) |
 | `cf1260dc` | `bcd996ac` (Claude2's, docs) | Step 4b's plan: gate 7's flights |
 | `2ca2e970` | `900ade6e` (Claude2's) | Step 4b's failure and diagnosis, as an FYI (kind chat) |
 | `b8774eba`, `35abbfe9` | `ec473801` (lane) | M8 exit gate item 3: size bounds on land cover and snow maps. **Approved 20 December** (`3d5f8f1a`: both defaults and env-only control accepted) |
