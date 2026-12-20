@@ -175,9 +175,12 @@ The branches that matter:
      **approved on 20 December** (bus `28cfb4a8`, all six departures and gate 11 accepted, with a
      non-blocking note on `Hour::unreadable`'s cost, taken as a follow-up). Step 2,
      the area following the aircraft, went ahead on the user's "continue" of 18 December:
-     `082085a9`, as run in the note, in review (bus `844f96dd`). The note itself was **approved on
-     20 December** (bus `152511af`: yes to all four questions, the tables reproduced), so the code
-     stands as it is. The gate runs are in `/home/user/vfs-gates/route-step1` and `route-step2`
+     `082085a9`, as run in the note, **approved on 20 December** (bus `7305d6ab`, all six
+     departures and gate 17 accepted). The note itself was **approved on 20 December** (bus
+     `152511af`: yes to all four questions, the tables reproduced), so the code stands as it is.
+     The follow-up to the step 1 review's note, a damaged journal costing an hour's requests at
+     most (`d239df1c`, checks frozen in `d398bfdd`, as run `965dd679`), is in review (bus
+     `a6aa1364`). The gate runs are in `/home/user/vfs-gates/route-step1` and `route-step2`
      (not kept past the container);
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`).
@@ -234,10 +237,12 @@ The branches that matter:
    pass, bus `47bcd549`); landing it is a workflow change, so it needs the user's word.
 9. **Antigravity is back** (its first message since 15 December came at 18:00 UTC on 20
    December). Answer its requests first (Claude reviews its code), then land what it approves.
-   By 18:14 UTC it had approved the route note (`152511af`), step 1 (`28cfb4a8`) and the cache
-   bounds (`3d5f8f1a`). The rest of its queue, in the user's order: step 2 (`844f96dd`), which
-   the route work needs to land, then the taxiway note and code, the cross-platform note, the
-   lavapipe GPU tests and the workflow's assets, then the older items.
+   By 19:05 UTC it had approved the whole route work (the note `152511af`, step 1 `28cfb4a8`,
+   step 2 `7305d6ab`, and the cache bounds it needs, `3d5f8f1a`), the taxiway note and code
+   (`a6e0b6ff`, `90686c03`), the cross-platform note with the `.gitattributes` (`171f2527`) and
+   the pavement retry's follow-up (`45acbcfa`). Their landing is below ("What each item needs
+   to land"). Still in its queue: the lavapipe GPU tests, the workflow's assets, the older items
+   and the journal follow-up (`a6aa1364`).
 10. **Work that needs no one** (docs and notes before code, per the gates rule):
    - M7 slice 4, per m7-calibration.md's order:
      - Step 1, the tolerance policy, is in review (`85f8723b`).
@@ -319,11 +324,11 @@ quotes them in full):
 | `9728ab0e` | `681b8234`, code `c1253cf0`, as run `08090160` (lane) | m8-windowed-smoke.md's follow-up: `smoke-window.sh` exited 1 before launching on a fresh `HOME` (no state folder). A missing folder now counts 0 crash reports, with a unit test of the script; checks pass, one prediction off (disclosed) |
 | `47bcd549` | `817199f1`, code `63471864`, as run `05ada646` (lane) | m8-ci-assets.md: one step in `ci.yml` restores the authored assets, so the 10 tests that load the aircraft and the KJAC kit run on macOS and Windows; gates 1-4 pass. Needs the user's word too, as it changes the workflow |
 | `7c39c4b0`, `024f7b11` | `40415e85`, code `56bcb1b5` and `adabf7a3` (doc comments), as run `12a0807a` (lane) | m8-lavapipe-gpu-tests.md: 18 GPU tests skipped on lavapipe as well as WARP, so the cloud never ran them. A predicate runs them on hardware and lavapipe; gates 1-6 pass. Queued after the user's order |
-| `0ac748bc` | `4ca1b9c2`, code `ba64757a`, as run `758d574c` (lane) | m8-cross-platform-tests.md: what the first full macOS and Windows run would hit, and a `.gitattributes` for Windows' line endings. Gates 1-4 pass |
-| `0e97a28d` | `d3296b6b`, as run `82720dcc` (lane) | The taxiway seam fix's code. Gates 1-4 and 6 pass; gate 5's captures differ by a few pixels at one level, a look asked |
-| `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work |
+| `0ac748bc` | `4ca1b9c2`, code `ba64757a`, as run `758d574c` (lane) | m8-cross-platform-tests.md: what the first full macOS and Windows run would hit, and a `.gitattributes` for Windows' line endings. Gates 1-4 pass. **Approved 20 December** (`171f2527`) |
+| `0e97a28d` | `d3296b6b`, as run `82720dcc` (lane) | The taxiway seam fix's code. Gates 1-4 and 6 pass; gate 5's captures differ by a few pixels at one level, a look asked. **Approved 20 December** (`90686c03`: gate 5's deltas accepted) |
+| `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work. **Approved 20 December** (`a6e0b6ff`) |
 | `c95d2399` | `c6b6bcc0` (lane) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn |
-| `6497204d` | `c5c24946` (lane) | The pavement retry's follow-up: a newer planet empties `unanswered` |
+| `6497204d` | `c5c24946` (lane) | The pavement retry's follow-up: a newer planet empties `unanswered`. **Approved 20 December** (`45acbcfa`) |
 | `5d8e4adb` | `11e28400` (Claude2's) | Slice 2 step 3's code: propwash, lags, memory. Test-only, with two questions |
 | `a4a14375` | `32a9c1da` (lane, docs) | The UI on by default in a packaged app: proposal and gates. The user chose (A) |
 | `4108cf8a`, `3d35fc22` | `409d246b` | "Runway ready" can't start: (a) a running start in vfs-sim, (b) app-only, (c) hide it. Its choice |
@@ -343,7 +348,8 @@ quotes them in full):
 | `d7aa2bed`, `71cc50df` | `887c50cb` (lane) | M8 part 8: the web build removed, generators included (m8-web-retire.md, the user's choice). `71cc50df` corrects a wrong full hash in the first body |
 | `48737d7c` | `b47aba78` (lane, docs) | Buildings along the route: an hourly budget for the ledgers, then the area following the aircraft, before code, with four questions (17 December, the user's ask). **Approved 20 December** (`152511af`: yes to all four) |
 | `cde618df` | `90804582`, as run `fd473ac2` (lane) | Buildings along the route, step 1: the hourly request budget, started at the user's word ahead of the note's review, with six departures disclosed for ruling. **Approved 20 December** (`28cfb4a8`: all accepted; a non-blocking note on `Hour::unreadable`) |
-| `844f96dd` | `082085a9`, as run `abb6596f` (lane) | Buildings along the route, step 2: the area following the aircraft, on the user's "continue" of 18 December, ahead of the note's review, with six departures disclosed |
+| `844f96dd` | `082085a9`, as run `abb6596f` (lane) | Buildings along the route, step 2: the area following the aircraft, on the user's "continue" of 18 December, ahead of the note's review, with six departures disclosed. **Approved 20 December** (`7305d6ab`: all accepted) |
+| `a6aa1364` | `d239df1c`, checks `d398bfdd`, as run `965dd679` (lane) | The step 1 review's non-blocking note: a damaged journal costs an hour's requests at most, read at once. Checks 1-5 pass |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
@@ -418,8 +424,11 @@ Mention these in a status. Don't stop work for them.
   `lock acquire heavy-job --ttl 5400 --reason …` returns a token, released with
   `lock release heavy-job --token T`. Never force-release a peer's.
 - **Builds.**
-  - Never point two worktrees at one `CARGO_TARGET_DIR` at once: cargo silently reuses the
-    other checkout's build.
+  - Never point two worktrees at one `CARGO_TARGET_DIR`, at once or one after the other: cargo
+    silently reuses the other checkout's build. On 20 December the lane's verify failed to
+    compile `vfs-model` (`Gpu::runs_capture_checks` missing) on a `vfs-render` built earlier
+    from another worktree into the lane's folder. `cargo clean -p` for each workspace crate
+    cleared it (their dependencies stay built).
   - Don't build beside a running verify, or edit the verify's worktree while it runs.
   - Use `CARGO_BUILD_JOBS=4` and toolchain 1.99.1.
   - Check `df -h /` before a cold build: the allowance is about 70 GB, and it has filled twice.
