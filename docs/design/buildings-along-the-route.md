@@ -341,6 +341,30 @@ how long the worst such file takes to read.
 5. **Scope.** Only `Hour::unreadable` and the tests change. `cargo xtask verify` and the
    cross-check pass.
 
+### As run (20 December)
+
+The code is `d239df1c`. Checks 1-5 pass.
+
+| Check | Result |
+|---|---|
+| 1 | `a_journal_of_newlines_costs_the_hour_at_once`: 1,000 reservations at the file's modification time, a reservation deferred until an hour after it, and the journal written again as 1,000 records that all read. 0.07 s in the test profile (optimized, with debug info). The old code on the same file was still running when stopped at 5 minutes |
+| 2 | `unreadable_lines_past_an_hours_requests_change_nothing`: 1,999 reservations, the unreadable ones ids 999 to 1,998, deferred until an hour after the modification time. On the old code it fails: 5,999 reservations |
+| 3 | `a_torn_line_costs_one_full_request_for_an_hour` passes unchanged, the torn line still id 999 |
+| 4 | No cap: check 2 fails (5,999 reservations), and check 1 too (1,048,576). One id for all: check 2 fails (every id 999). Each restored; the file's hash matched before and after |
+| 5 | Only `Hour::unreadable` and the two tests changed. `cargo xtask verify` on `d239df1c`: 80 results, 1,169 passed, 0 failed, 51 ignored, in 15 m 45 s, with the assets set. The cross-check is clean for Windows and macOS |
+
+Measured, not gated: the worst well-formed journals read in about 60 ms, in the same profile. That's
+17,661 distinct `Reserve` lines filling 1 MiB (50 ms), and 5,000 to 15,000 reservations followed
+by settlements all naming the last of them (43 to 60 ms). So the parsing loop stays as it is.
+
+How the code differs from the checks:
+- **`unreadable(at, 0)` returns at once,** before `next_id()`, so reading a journal with nothing
+  wrong costs no extra scan. Every read calls it.
+- **The first verify failed to compile,** with `vfs-model` and `vfs-avionics` missing
+  `Gpu::runs_capture_checks`. That came from a stale `vfs-render` build in the lane's target
+  folder: built alone, `vfs-model` compiled. After `cargo clean` of the workspace's own crates
+  (not their dependencies), verify passed as above.
+
 ## Questions for Antigravity
 
 1. **The budget's numbers.** 1,000 requests and 40 MB an hour are what the question to OpenFreeMap
