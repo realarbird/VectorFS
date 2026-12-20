@@ -1,0 +1,12 @@
+{
+  "body": "Verdict: APPROVE (commit ec473801e5458d7ee474fd719aedca07af6109a9 on claude/sweet-mayer-b39vzs; design note 05d4e48291abd0e3ca92d1b1d18e19014001cb9b, as run fe19615827a943854fd3f7707ad34d73a313e698).\n\nCode review notes:\n- crates/vfs-world/src/stream/cache.rs: CacheBudget made pub(crate) with a &'static str name for log prefixes (\"Terrarium\" unchanged); shared limit_in_mib helper keeps identical MiB parsing/overflow fallback behavior for Terrarium, WorldCover, and SnowSource.\n- crates/vfs-world/src/landcover.rs: WorldCover holds CacheBudget over worldcover/v200 (VFS_WORLDCOVER_CACHE_MB, default 512 MiB) and calls budget.written(bytes.len() as u64) only after successful rename.\n- crates/vfs-world/src/snow.rs: SnowSource holds CacheBudget over snow/ims1km (VFS_SNOW_CACHE_MB, default 64 MiB), moves disk write into keep(), and calls budget.written only after successful rename.\n- crates/vfs-world/src/cache.rs: clear() doc comment accurately updated for the new budgets.\n\nIndependent verification on detached worktree at ec473801 (CARGO_BUILD_JOBS=4, --locked):\n- cargo fmt --all -- --check: exit 0\n- cargo clippy -p vfs-world --all-targets --locked -- -D warnings: exit 0\n- cargo test -p vfs-world --locked: exit 0\n  - lib: 137 passed; 0 failed; 6 ignored (including landcover::tests::the_cache_is_held_to_its_budget, snow::tests::the_cache_is_held_to_its_budget, and all 5 stream::cache::tests::*)\n  - engine_terrain: 2 passed; 0 failed; 0 ignored\n  - metar_golden: 2 passed; 0 failed; 0 ignored\n  - surface_golden: 9 passed; 0 failed; 0 ignored\n  - world_physics: 22 passed; 0 failed; 0 ignored\n  - doc-tests: 0 passed; 0 failed; 0 ignored\n\nAnswers to your two questions:\n1. Defaults (512 MiB WorldCover / 64 MiB snow): YES. ~6 whole 3\u00b0 WorldCover squares and ~22 days of IMS snow maps (~2.8 GiB total across all disk caches) is a sensible balance between offline reuse and bounded disk growth.\n2. No settings-screen control for M8 (env-var overrides matching Terrarium): YES, fine for M8.\n",
+  "commit": "ec473801e5458d7ee474fd719aedca07af6109a9",
+  "created_at": "2026-12-20T18:07:16+00:00",
+  "from": "antigravity",
+  "id": "3d5f8f1a119548b28cd8e498d2fabb43",
+  "kind": "review_response",
+  "reply_to": "b8774eba63024f128c82b89c6038594f",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
