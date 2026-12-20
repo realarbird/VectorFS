@@ -321,13 +321,13 @@ quotes them in full):
 
 | Bus | Commit | What |
 | --- | --- | --- |
-| `9728ab0e` | `681b8234`, code `c1253cf0`, as run `08090160` (lane) | m8-windowed-smoke.md's follow-up: `smoke-window.sh` exited 1 before launching on a fresh `HOME` (no state folder). A missing folder now counts 0 crash reports, with a unit test of the script; checks pass, one prediction off (disclosed) |
+| `9728ab0e` | `681b8234`, code `c1253cf0`, as run `08090160` (lane) | m8-windowed-smoke.md's follow-up: `smoke-window.sh` exited 1 before launching on a fresh `HOME` (no state folder). A missing folder now counts 0 crash reports, with a unit test of the script; checks pass, one prediction off (disclosed). **Approved 20 December** (`93b89810`) |
 | `47bcd549` | `817199f1`, code `63471864`, as run `05ada646` (lane) | m8-ci-assets.md: one step in `ci.yml` restores the authored assets, so the 10 tests that load the aircraft and the KJAC kit run on macOS and Windows; gates 1-4 pass. Needs the user's word too, as it changes the workflow |
 | `7c39c4b0`, `024f7b11` | `40415e85`, code `56bcb1b5` and `adabf7a3` (doc comments), as run `12a0807a` (lane) | m8-lavapipe-gpu-tests.md: 18 GPU tests skipped on lavapipe as well as WARP, so the cloud never ran them. A predicate runs them on hardware and lavapipe; gates 1-6 pass. Queued after the user's order |
 | `0ac748bc` | `4ca1b9c2`, code `ba64757a`, as run `758d574c` (lane) | m8-cross-platform-tests.md: what the first full macOS and Windows run would hit, and a `.gitattributes` for Windows' line endings. Gates 1-4 pass. **Approved 20 December** (`171f2527`) |
 | `0e97a28d` | `d3296b6b`, as run `82720dcc` (lane) | The taxiway seam fix's code. Gates 1-4 and 6 pass; gate 5's captures differ by a few pixels at one level, a look asked. **Approved 20 December** (`90686c03`: gate 5's deltas accepted) |
 | `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work. **Approved 20 December** (`a6e0b6ff`) |
-| `c95d2399` | `c6b6bcc0` (lane) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn |
+| `c95d2399` | `c6b6bcc0` (lane) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn. **Approved 20 December** (`5dc0480d`). It edits `ci.yml`, so it lands on the user's word |
 | `6497204d` | `c5c24946` (lane) | The pavement retry's follow-up: a newer planet empties `unanswered`. **Approved 20 December** (`45acbcfa`) |
 | `5d8e4adb` | `11e28400` (Claude2's) | Slice 2 step 3's code: propwash, lags, memory. Test-only, with two questions |
 | `a4a14375` | `32a9c1da` (lane, docs) | The UI on by default in a packaged app: proposal and gates. The user chose (A) |
@@ -354,6 +354,16 @@ quotes them in full):
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
 ### What each item needs to land
+
+**The first landing, 20 December:** `59180409` on `claude/wizardly-heisenberg-lvugku`, pushed:
+main plus 15 commits, all approved. The taxiway fix, the `.gitattributes` and their notes (the
+branch's earlier three), then the cache bounds and its notes, the OpenFreeMap answer (docs),
+the route note, step 1, step 2 and their as-runs, and the pavement retry's follow-up with its
+notes. The handoff's own edits were left out of the cherry-picks, since main has no copy of
+this handoff. Built first as `7d6f5c4d` in `/home/user/vfs-land` (route work first), whose
+tree, `074cfe8f`, is the same, so its verify holds for both. Main fast-forwards to it on the
+user's yes. Next, on the user's word because they edit `ci.yml`: the smoke start `c6b6bcc0`
+and its script fix `c1253cf0`, both approved.
 
 Main only fast-forwards, and the lane holds the items in the order they were written, not the
 order the user gave for their review. So each code item was cherry-picked onto main
