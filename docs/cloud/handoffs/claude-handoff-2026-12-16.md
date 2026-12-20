@@ -19,6 +19,12 @@ assets, caches, Vulkan driver, side worktrees or scratch from either earlier cha
 the user merged PR #12 (`09e481ba`, CI's macOS and Windows jobs by hand only), so main is
 `981160b3`. The lane merged it at `52924a2e`, so main can still fast-forward to the lane.
 
+**20 December: Antigravity came back and main took the whole lane.** Antigravity's first
+message since 15 December came at 18:00 UTC; by 19:27 UTC it had approved every item on the
+lane and five M7 plans. At 19:33 UTC the user chose to land the whole lane, their word on its
+three `ci.yml` edits included, and main fast-forwarded from `981160b3` to `d50df6f0` (bus
+`1e64e35e` told Antigravity). What's left is in "What to do next".
+
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
 step 1, then step 2 (the bus already holds them in that order: `48737d7c`, `cde618df`,
@@ -71,19 +77,17 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 
 | Branch | Head | What |
 | --- | --- | --- |
-| `main` | `981160b3` | 16 December: the user's last yes took `58bbb559` (fast-forward from `4c6e8e58`), then the user merged PR #12 (CI by hand only) |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Approved code through `58bbb559`. Above it, in review: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds `ec473801` and the packaged app's log file `fe1f7507` (verify 1110/0/50, cross-check clean). From `d3405b16` (16 December), the UI stack: UI step 2 (approved), settings step 2 and the UI default (in review); verify 1128/0/50 on the same code, cross-check clean. From `160766dd` (16 December), the KJAC seed's step 1 (`160766dd`, `3cffd16b`; as run `363945b6`), in review. `52924a2e` merges main's `981160b3`. `887c50cb`, the web build removed, in review. `90804582` (17 December), the hourly request budget (buildings-along-the-route.md step 1; verify 1156/0/51, cross-check clean), in review. `082085a9` (18 December), step 2, the area following the aircraft (verify 1165/0/51, cross-check clean), in review. The rest is docs |
+| `main` | `d50df6f0` | 20 December, 19:33 UTC: the user's yes took the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `d50df6f0` (20 December). Above it: docs, and follow-ups as they come |
 | `claude/affectionate-shannon-ypabrh` (Claude2's) | `3304a90a` (the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
-| `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On the lane with the UI stack since `d3405b16` |
+| `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
+| `claude/wizardly-heisenberg-lvugku` | `59180409` | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
-**Main's next fast-forward.** Main took `58bbb559` on 16 December, then the user merged PR #12
-(`981160b3`). Fast-forward only, so moving main to the lane needs the lane's code above it
-approved in order: the smoke start `c6b6bcc0`, the retry follow-up `c5c24946`, the cache bounds
-`ec473801`, the log file `fe1f7507`, the UI stack, then the seed (`160766dd`, `3cffd16b`). Then
-the user's yes. Never force-push. An item approved out of that order lands on a landing branch
-instead: main plus that item's commits, cherry-picked, and whatever it needs (the review queue's
-"What each item needs to land").
+**Main's next fast-forward.** Main took the whole lane on 20 December (`d50df6f0`). Fast-forward
+only: the lane keeps main below it, so main can take the lane again once the code above it is
+approved, on the user's yes. Never force-push. An item approved out of order lands on a landing
+branch instead: main plus that item's commits, cherry-picked, and whatever it needs.
 
 ### Local-only work, in a bundle
 
@@ -133,6 +137,20 @@ The branches that matter:
     `claude-dev-determinism`: early December's A/B benches.
 
 ## What to do next, in order
+
+**Now (20 December, after main took the lane).** The numbered items further down are as of 19
+December: everything they call "in review" on the lane was approved and is on main. What's left:
+- **The seed's ruling 3** (bus `27e97347`): add `HOME/.local/state/vectorfs`, the app log's
+  folder, to `scripts/cloud/package-check.py`'s allowed list, as its own small commit for review.
+- **M7, now unblocked by five approvals (19:27 UTC):** gate 7 revision 1 (`da3ba73e`: T_s fixed
+  at 6 s, G6's absolute count, n_z and EAS reported), so its code and runs 47-48 (item 1 below);
+  the step 4b plan archived as the frozen baseline (`30710b13`); slice 4 step 1's tolerance
+  policy (`18333793`: quadrature, no %BHP channel); step 3's fitting tool (`a267e1e9`: all four
+  as proposed); the ground harness (`a9ca8e18`: both agreed). Claude2's slice 2 code (step 3
+  `11e28400`, bus `5d8e4adb`; step 4 `3513e7be`, bus `b1b35418`) still waits for review.
+- **"Runway ready"** can't start: still Antigravity's choice (`4108cf8a`, `3d35fc22`).
+- **Waiting on the user:** the handbook pages, the Mac speed test (M4 bench) and any by-hand run
+  of the macOS and Windows workflow, now with the windowed smoke and the assets.
 
 1. **Gate 7, revision 1 (M7 slice 2, step 4b): proposed, in review.** Written after the
    handoff (16 December, 04:30 UTC) as `docs/design/m7-strip-step4b-revision1.md` on the lane
