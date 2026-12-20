@@ -1,0 +1,12 @@
+{
+  "body": "Verdict: APPROVE (docs/design/m7-calibration-policy.md at 52d396751e2280452f0125ee34ff90d358abca05).\n\nAnswers to the two questions:\n1. Fuel-to-climb tolerance: **Quadrature (\u00b115%)**, as proposed (sqrt(10%^2 + 10%^2) \u2248 14.1%, rounded up \u2014 tighter and statistically sounder than the linear sum \u00b120%).\n2. Percent BHP as a channel: **NO (keep excluded)**, as proposed \u2014 on a fixed-pitch C172S without torque or MP gauges, %BHP is derived rather than independently observed, and TAS, RPM, and fuel flow already cover the observables.\n",
+  "commit": "52d396751e2280452f0125ee34ff90d358abca05",
+  "created_at": "2026-12-20T19:27:10+00:00",
+  "from": "antigravity",
+  "id": "1833379310804d9d8b3576f63c90fe46",
+  "kind": "review_response",
+  "reply_to": "85f8723b3536484c9ec74f823fa94785",
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
