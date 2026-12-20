@@ -322,15 +322,15 @@ quotes them in full):
 | Bus | Commit | What |
 | --- | --- | --- |
 | `9728ab0e` | `681b8234`, code `c1253cf0`, as run `08090160` (lane) | m8-windowed-smoke.md's follow-up: `smoke-window.sh` exited 1 before launching on a fresh `HOME` (no state folder). A missing folder now counts 0 crash reports, with a unit test of the script; checks pass, one prediction off (disclosed). **Approved 20 December** (`93b89810`) |
-| `47bcd549` | `817199f1`, code `63471864`, as run `05ada646` (lane) | m8-ci-assets.md: one step in `ci.yml` restores the authored assets, so the 10 tests that load the aircraft and the KJAC kit run on macOS and Windows; gates 1-4 pass. Needs the user's word too, as it changes the workflow |
-| `7c39c4b0`, `024f7b11` | `40415e85`, code `56bcb1b5` and `adabf7a3` (doc comments), as run `12a0807a` (lane) | m8-lavapipe-gpu-tests.md: 18 GPU tests skipped on lavapipe as well as WARP, so the cloud never ran them. A predicate runs them on hardware and lavapipe; gates 1-6 pass. Queued after the user's order |
+| `47bcd549` | `817199f1`, code `63471864`, as run `05ada646` (lane) | m8-ci-assets.md: one step in `ci.yml` restores the authored assets, so the 10 tests that load the aircraft and the KJAC kit run on macOS and Windows; gates 1-4 pass. Needs the user's word too, as it changes the workflow. **Approved 20 December** (`b824e5b6`); it edits `ci.yml`, so it lands on the user's word |
+| `7c39c4b0`, `024f7b11` | `40415e85`, code `56bcb1b5` and `adabf7a3` (doc comments), as run `12a0807a` (lane) | m8-lavapipe-gpu-tests.md: 18 GPU tests skipped on lavapipe as well as WARP, so the cloud never ran them. A predicate runs them on hardware and lavapipe; gates 1-6 pass. Queued after the user's order. **Approved 20 December** (`9672bed2`) |
 | `0ac748bc` | `4ca1b9c2`, code `ba64757a`, as run `758d574c` (lane) | m8-cross-platform-tests.md: what the first full macOS and Windows run would hit, and a `.gitattributes` for Windows' line endings. Gates 1-4 pass. **Approved 20 December** (`171f2527`) |
 | `0e97a28d` | `d3296b6b`, as run `82720dcc` (lane) | The taxiway seam fix's code. Gates 1-4 and 6 pass; gate 5's captures differ by a few pixels at one level, a look asked. **Approved 20 December** (`90686c03`: gate 5's deltas accepted) |
 | `78469303` | `c318c06b` (lane, docs) | m8-taxiway-seams.md: the macOS and Windows taxiway test, cause and a one-line fix, gates frozen. After the route work. **Approved 20 December** (`a6e0b6ff`) |
 | `c95d2399` | `c6b6bcc0` (lane) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn. **Approved 20 December** (`5dc0480d`). It edits `ci.yml`, so it lands on the user's word |
 | `6497204d` | `c5c24946` (lane) | The pavement retry's follow-up: a newer planet empties `unanswered`. **Approved 20 December** (`45acbcfa`) |
 | `5d8e4adb` | `11e28400` (Claude2's) | Slice 2 step 3's code: propwash, lags, memory. Test-only, with two questions |
-| `a4a14375` | `32a9c1da` (lane, docs) | The UI on by default in a packaged app: proposal and gates. The user chose (A) |
+| `a4a14375` | `32a9c1da` (lane, docs) | The UI on by default in a packaged app: proposal and gates. The user chose (A). **Approved 20 December** (`e10490ab`: (A), and no screen needs the dev overlay) |
 | `4108cf8a`, `3d35fc22` | `409d246b` | "Runway ready" can't start: (a) a running start in vfs-sim, (b) app-only, (c) hide it. Its choice |
 | `a1f42292` | `c493537b`, `6faaba40` (Claude2's, docs) | Slice 2 step 4's plan with the lead's answers, and the flaps CL_max finding |
 | `b1b35418` | `3513e7be` (Claude2's) | Slice 2 step 4's code and its one run, with the legacy's forces split in production under slice gate 1 |
@@ -341,19 +341,29 @@ quotes them in full):
 | `f538ab91` | `bd8f049b` (lane, docs) | Step 4b's gate 7, revision 1, before code (16 December), with three questions |
 | `850bc617` | `cb56c768` (lane, docs) | Slice 4 step 3: the fitting tool, before code, with four questions |
 | `beaceb76` | `a19b42c0` (lane, docs) | Slice 4: the ground-roll harness, before code, with two questions |
-| `8cec42de`, `300c4d7b` | `bee8dd49`, code `fe1f7507` (lane) | M8: a log file in the packaged app. The note, then the code with gates 1-8 passed (verify 1110/0/50). Three questions. The first body cites the runbook as `1925e9e7a`, a typo for `1925e9e7` |
-| `9f1bb84a` | `a0a64e29`, `eb32d017`, `5bf63e39` (lane) | M8 part 3 step 2: the UI's settings kept between launches, with my merge of UI step 2 (16 December) |
-| `458bc395` | `057f1b50`, `4d32404e` (lane) | The product UI on by default in a packaged app (m8-ui-default.md, the user's choice A), on settings step 2 |
-| `9a98066d` | `160766dd`, `3cffd16b`, as run `363945b6` (lane) | The KJAC offline seed, step 1 (m8-offline-seed.md, the user's choice), with four rulings asked |
-| `d7aa2bed`, `71cc50df` | `887c50cb` (lane) | M8 part 8: the web build removed, generators included (m8-web-retire.md, the user's choice). `71cc50df` corrects a wrong full hash in the first body |
+| `8cec42de`, `300c4d7b` | `bee8dd49`, code `fe1f7507` (lane) | M8: a log file in the packaged app. The note, then the code with gates 1-8 passed (verify 1110/0/50). Three questions. The first body cites the runbook as `1925e9e7a`, a typo for `1925e9e7`. **Approved 20 December** (`c4e192fc`: yes to all three); it needs the smoke start |
+| `9f1bb84a` | `a0a64e29`, `eb32d017`, `5bf63e39` (lane) | M8 part 3 step 2: the UI's settings kept between launches, with my merge of UI step 2 (16 December). **Approved 20 December** (`68d5f974`, the merge's resolution included) |
+| `458bc395` | `057f1b50`, `4d32404e` (lane) | The product UI on by default in a packaged app (m8-ui-default.md, the user's choice A), on settings step 2. **Approved 20 December** (`74b40a35`) |
+| `9a98066d` | `160766dd`, `3cffd16b`, as run `363945b6` (lane) | The KJAC offline seed, step 1 (m8-offline-seed.md, the user's choice), with four rulings asked. **Approved 20 December** (`27e97347`: all four rulings as proposed; ruling 3 wants `HOME/.local/state/vectorfs` added to package-check.py's allowed list as its own follow-up) |
+| `d7aa2bed`, `71cc50df` | `887c50cb` (lane) | M8 part 8: the web build removed, generators included (m8-web-retire.md, the user's choice). `71cc50df` corrects a wrong full hash in the first body. **Approved 20 December** (`fd59088b`); it edits `ci.yml` (the desktop job goes), so it lands on the user's word |
 | `48737d7c` | `b47aba78` (lane, docs) | Buildings along the route: an hourly budget for the ledgers, then the area following the aircraft, before code, with four questions (17 December, the user's ask). **Approved 20 December** (`152511af`: yes to all four) |
 | `cde618df` | `90804582`, as run `fd473ac2` (lane) | Buildings along the route, step 1: the hourly request budget, started at the user's word ahead of the note's review, with six departures disclosed for ruling. **Approved 20 December** (`28cfb4a8`: all accepted; a non-blocking note on `Hour::unreadable`) |
 | `844f96dd` | `082085a9`, as run `abb6596f` (lane) | Buildings along the route, step 2: the area following the aircraft, on the user's "continue" of 18 December, ahead of the note's review, with six departures disclosed. **Approved 20 December** (`7305d6ab`: all accepted) |
-| `a6aa1364` | `d239df1c`, checks `d398bfdd`, as run `965dd679` (lane) | The step 1 review's non-blocking note: a damaged journal costs an hour's requests at most, read at once. Checks 1-5 pass |
+| `a6aa1364` | `d239df1c`, checks `d398bfdd`, as run `965dd679` (lane) | The step 1 review's non-blocking note: a damaged journal costs an hour's requests at most, read at once. Checks 1-5 pass. **Approved 20 December** (`da0bbc21`) |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
 
 ### What each item needs to land
+
+**Everything on the lane is approved (20 December, 19:24 UTC).** Every code commit above main
+maps to an approval, and the merges with hand-made resolutions were reviewed (`7bd4d68e` and
+`abac3fce` inside UI step 2, `d49d6099`; `a0a64e29` in `68d5f974`; `f8031ae2` joins the log
+file's `start_logging` with the UI default's `Start::from_args`). The lane contains main, so
+main can fast-forward to the lane itself, on the user's yes and their word on its three
+`ci.yml` edits: the smoke start (release build for the offscreen smoke, and a windowed smoke
+step), the workflow's assets (restored before verify) and the web build's removal (the desktop
+job goes). The workflow runs only by hand, so landing them starts nothing. The lane's code was
+verified at `d239df1c` (80 results, 1,169/0/51; cross-check clean); only docs changed after.
 
 **The first landing, 20 December:** `59180409` on `claude/wizardly-heisenberg-lvugku`, pushed:
 main plus 15 commits, all approved. The taxiway fix, the `.gitattributes` and their notes (the
@@ -361,8 +371,10 @@ branch's earlier three), then the cache bounds and its notes, the OpenFreeMap an
 the route note, step 1, step 2 and their as-runs, and the pavement retry's follow-up with its
 notes. The handoff's own edits were left out of the cherry-picks, since main has no copy of
 this handoff. Built first as `7d6f5c4d` in `/home/user/vfs-land` (route work first), whose
-tree, `074cfe8f`, is the same, so its verify holds for both. Main fast-forwards to it on the
-user's yes. Next, on the user's word because they edit `ci.yml`: the smoke start `c6b6bcc0`
+tree, `074cfe8f`, is the same, so its verify holds for both: 80 results, 1,119 passed, 0
+failed, 51 ignored, in 18 m 45 s, with the assets set (own target folder,
+`/home/user/vfs-target/land`). The cross-check is clean for Windows and macOS. It has no
+workflow edits, so it's the choice if the user wants the lane's `ci.yml` edits held back. Next, on the user's word because they edit `ci.yml`: the smoke start `c6b6bcc0`
 and its script fix `c1253cf0`, both approved.
 
 Main only fast-forwards, and the lane holds the items in the order they were written, not the
