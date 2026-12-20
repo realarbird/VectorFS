@@ -171,11 +171,13 @@ The branches that matter:
      `$HOME/.local/state/vectorfs` doesn't exist (fixed on 19 December in `c1253cf0`, in review,
      bus `9728ab0e`), and a fresh container needs `apt-get install libxkbcommon-x11-0` for it.
    - the hourly request budget (buildings-along-the-route.md step 1, started at the user's word
-     on 17 December before the note's review): `90804582` on the lane, as run in the note, in
-     review (bus `cde618df`). Step 2, the area following the aircraft, went ahead on the user's
-     "continue" of 18 December: `082085a9`, as run in the note, in review (bus `844f96dd`). The note
-     itself is still in review (bus `48737d7c`); if its review changes either step, change the
-     code to match. The gate runs are in `/home/user/vfs-gates/route-step1` and `route-step2`
+     on 17 December before the note's review): `90804582` on the lane, as run in the note,
+     **approved on 20 December** (bus `28cfb4a8`, all six departures and gate 11 accepted, with a
+     non-blocking note on `Hour::unreadable`'s cost, taken as a follow-up). Step 2,
+     the area following the aircraft, went ahead on the user's "continue" of 18 December:
+     `082085a9`, as run in the note, in review (bus `844f96dd`). The note itself was **approved on
+     20 December** (bus `152511af`: yes to all four questions, the tables reproduced), so the code
+     stands as it is. The gate runs are in `/home/user/vfs-gates/route-step1` and `route-step2`
      (not kept past the container);
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`).
@@ -230,11 +232,12 @@ The branches that matter:
    verifies didn't set (see the verify recipe below), and which the macOS and Windows workflow
    never sets. m8-ci-assets.md adds one step to restore the assets there (`63471864`, gates 1-4
    pass, bus `47bcd549`); landing it is a workflow change, so it needs the user's word.
-9. **When Antigravity returns**, answer its requests first (Claude reviews its code), then land
-   what it approves. Its last bus message was at 07:45 UTC on 15 December. The user says it's
-   back on 20 December (told 19 December, 05:04 UTC). Its queue, in the user's order: the route
-   work, with the cache bounds it needs to land (asked in bus `a859b4e6`), then the taxiway note and code, the cross-platform note, the lavapipe GPU tests and
-   the workflow's assets, then the older items.
+9. **Antigravity is back** (its first message since 15 December came at 18:00 UTC on 20
+   December). Answer its requests first (Claude reviews its code), then land what it approves.
+   By 18:14 UTC it had approved the route note (`152511af`), step 1 (`28cfb4a8`) and the cache
+   bounds (`3d5f8f1a`). The rest of its queue, in the user's order: step 2 (`844f96dd`), which
+   the route work needs to land, then the taxiway note and code, the cross-platform note, the
+   lavapipe GPU tests and the workflow's assets, then the older items.
 10. **Work that needs no one** (docs and notes before code, per the gates rule):
    - M7 slice 4, per m7-calibration.md's order:
      - Step 1, the tolerance policy, is in review (`85f8723b`).
@@ -328,7 +331,7 @@ quotes them in full):
 | `b1b35418` | `3513e7be` (Claude2's) | Slice 2 step 4's code and its one run, with the legacy's forces split in production under slice gate 1 |
 | `cf1260dc` | `bcd996ac` (Claude2's, docs) | Step 4b's plan: gate 7's flights |
 | `2ca2e970` | `900ade6e` (Claude2's) | Step 4b's failure and diagnosis, as an FYI (kind chat) |
-| `b8774eba`, `35abbfe9` | `ec473801` (lane) | M8 exit gate item 3: size bounds on land cover and snow maps |
+| `b8774eba`, `35abbfe9` | `ec473801` (lane) | M8 exit gate item 3: size bounds on land cover and snow maps. **Approved 20 December** (`3d5f8f1a`: both defaults and env-only control accepted) |
 | `85f8723b` | `52d39675` (lane, docs) | Slice 4 step 1: the tolerance policy, with two questions (quadrature for fuel; percent BHP as a channel) |
 | `f538ab91` | `bd8f049b` (lane, docs) | Step 4b's gate 7, revision 1, before code (16 December), with three questions |
 | `850bc617` | `cb56c768` (lane, docs) | Slice 4 step 3: the fitting tool, before code, with four questions |
@@ -338,8 +341,8 @@ quotes them in full):
 | `458bc395` | `057f1b50`, `4d32404e` (lane) | The product UI on by default in a packaged app (m8-ui-default.md, the user's choice A), on settings step 2 |
 | `9a98066d` | `160766dd`, `3cffd16b`, as run `363945b6` (lane) | The KJAC offline seed, step 1 (m8-offline-seed.md, the user's choice), with four rulings asked |
 | `d7aa2bed`, `71cc50df` | `887c50cb` (lane) | M8 part 8: the web build removed, generators included (m8-web-retire.md, the user's choice). `71cc50df` corrects a wrong full hash in the first body |
-| `48737d7c` | `b47aba78` (lane, docs) | Buildings along the route: an hourly budget for the ledgers, then the area following the aircraft, before code, with four questions (17 December, the user's ask) |
-| `cde618df` | `90804582`, as run `fd473ac2` (lane) | Buildings along the route, step 1: the hourly request budget, started at the user's word ahead of the note's review, with six departures disclosed for ruling |
+| `48737d7c` | `b47aba78` (lane, docs) | Buildings along the route: an hourly budget for the ledgers, then the area following the aircraft, before code, with four questions (17 December, the user's ask). **Approved 20 December** (`152511af`: yes to all four) |
+| `cde618df` | `90804582`, as run `fd473ac2` (lane) | Buildings along the route, step 1: the hourly request budget, started at the user's word ahead of the note's review, with six departures disclosed for ruling. **Approved 20 December** (`28cfb4a8`: all accepted; a non-blocking note on `Hour::unreadable`) |
 | `844f96dd` | `082085a9`, as run `abb6596f` (lane) | Buildings along the route, step 2: the area following the aircraft, on the user's "continue" of 18 December, ahead of the note's review, with six departures disclosed |
 
 The full list of approvals, with bus ids, is in the 7 December handoff's "The review queue".
