@@ -257,6 +257,48 @@ fn a_torn_line_costs_one_full_request_for_an_hour() {
     assert!(matches!(disk.reserve(None, 1, now), Err(VectorError::Deferred(u)) if u == now + HOUR_MS));
     assert!(fs::metadata(&journal).unwrap().len() < MAX_JOURNAL as u64, "written again");
 }
+/// The damaged-journal follow-up, check 1: a journal at its bound that is all newlines, 1,048,576
+/// lines that don't read, counts as an hour's requests at the file's modification time (here,
+/// `now`), read at once, and is written again whole.
+#[test]
+fn a_journal_of_newlines_costs_the_hour_at_once() {
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let journal = dir.0.join(JOURNAL);
+    fs::write(&journal, vec![b'\n'; MAX_JOURNAL]).unwrap();
+    let now = 10 * HOUR_MS;
+    let hour = disk.hour(now).unwrap();
+    assert_eq!(hour.reservations.len(), HOURLY_REQUESTS);
+    assert!(
+        hour.reservations.iter().all(|r| r.at == now && r.bytes == MAX_INPUT_BYTES && r.settled.is_none())
+    );
+    assert!(matches!(disk.reserve(None, 1, now), Err(VectorError::Deferred(u)) if u == now + HOUR_MS));
+    let text = fs::read_to_string(&journal).unwrap();
+    let records: Vec<Journal> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(records.len(), HOURLY_REQUESTS);
+}
+/// The damaged-journal follow-up, check 2: past an hour's requests, more lines that don't read
+/// change nothing. Each one taken has its own id, after the answered requests'.
+#[test]
+fn unreadable_lines_past_an_hours_requests_change_nothing() {
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let t = 10 * HOUR_MS;
+    answered(&disk, HOURLY_REQUESTS - 1, 10, t);
+    let journal = dir.0.join(JOURNAL);
+    let mut f = OpenOptions::new().append(true).open(&journal).unwrap();
+    f.write_all(&b"not json\n".repeat(5_000)).unwrap();
+    drop(f);
+    let now = t + 10 * 60_000;
+    let hour = disk.hour(now).unwrap();
+    assert_eq!(hour.reservations.len(), 2 * HOURLY_REQUESTS - 1);
+    let unreadable = &hour.reservations[HOURLY_REQUESTS - 1..];
+    assert!(unreadable.iter().all(|r| r.at == now && r.bytes == MAX_INPUT_BYTES && r.key.is_none()));
+    let ids: Vec<u64> = unreadable.iter().map(|r| r.id).collect();
+    assert_eq!(ids, (999..1_999).collect::<Vec<u64>>());
+    // What 5,000 uncapped reservations at `now` would give: an hour on from `now`.
+    assert!(matches!(disk.reserve(None, 1, now), Err(VectorError::Deferred(u)) if u == now + HOUR_MS));
+}
 /// Gate 5: a record dated after now (the clock went back) counts as now, and is written again
 /// dated now, so it leaves the hour an hour on.
 #[test]

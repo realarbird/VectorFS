@@ -519,10 +519,16 @@ pub(super) struct Hour {
 }
 impl Hour {
     /// Counts `n` unreadable lines, or an unreadable journal, as `n` requests of the full tile
-    /// ceiling at `at`.
+    /// ceiling at `at`, but no more than an hour's: those already spend the hour until `at` plus an
+    /// hour, as any more would (buildings-along-the-route.md, "Follow-up: the cost of reading a
+    /// damaged journal"). Their ids follow the reservations so far.
     fn unreadable(&mut self, at: u64, n: usize) {
-        for _ in 0..n {
-            let id = self.next_id();
+        if n == 0 {
+            return;
+        }
+        let first = self.next_id();
+        for i in 0..n.min(HOURLY_REQUESTS) as u64 {
+            let id = first.saturating_add(i);
             self.reservations.push(Reservation { id, at, bytes: MAX_INPUT_BYTES, key: None, settled: None });
             self.dirty = true;
         }
