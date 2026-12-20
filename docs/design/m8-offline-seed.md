@@ -376,6 +376,21 @@ Checks, frozen before code:
 4. `python3 -m unittest discover -s scripts/cloud/tests` passes, and so does the agent-tools
    workflow on the push.
 
+As run (20 December): the code is `f54d6390`, and checks 1-4 pass.
+1. `test_the_logs_folder_is_allowed_and_only_a_stray_write_is_elsewhere` passes: one path
+   elsewhere, the `HOME/.config` file, and the three ancestors.
+2. The seed run's traces, sorted again: 119,357 calls, 0 looked at, 0 written inside the tree,
+   0 written elsewhere (the run had 5), ancestors `HOME/.cache`, `HOME/.local` and
+   `HOME/.local/state`.
+3. The mutant without the log's folder fails check 1, and on the traces gives the run's 5 paths
+   exactly. The file's hash matched once restored.
+4. All 23 tests in `scripts/cloud/tests` pass, and so does the agent-tools workflow on
+   `f54d6390`.
+
+How the code differs from the checks: `writes` returns a dict of the counts and sets, not a
+type, so the script still needs only the standard library's plain types. No packaged run was
+made, because check 2's traces are the seed run's.
+
 ## Step 2, sketched (its own amendment, with frozen gates, before its code)
 
 The vector tiles come through `VectorStream`, whose public source is a `Client` over a `Disk`
