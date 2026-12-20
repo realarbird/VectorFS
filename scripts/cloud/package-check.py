@@ -17,10 +17,11 @@ root is looked at; every file in data/ and assets/ is opened, but for the seed's
 which a flight needn't all read (m8-offline-seed.md, gate 3: counted, not gated); nothing inside
 the tree is created
 or opened for writing; outside /dev and /proc every path created or opened for writing is under
-OUT, HOME/.cache/vectorfs or HOME/.cache/mesa_shader_cache; and the log's locations line names
+OUT, HOME/.cache/vectorfs, HOME/.cache/mesa_shader_cache or the app log's folder,
+HOME/.local/state/vectorfs (m8-offline-seed.md, ruling 3); and the log's locations line names
 Portable, with data, the seed and assets inside the tree and the cache and config under HOME (the
 config folder since the settings store, aa9de3f7). One reading, settled
-before the first run: creating a folder that is an ancestor of one of those three (HOME/.cache,
+before the first run: creating a folder that is an ancestor of one of those folders (HOME/.cache,
 say) counts as creating that folder. Each such folder is listed.
 
 Gate 3: --smoke in a network namespace with no network (unshare -n) exits 0.
@@ -161,6 +162,43 @@ def run_traced(exe: Path, args: list[str], env: dict, work: Path, name: str, tim
     return code, sorted(trace_dir.iterdir()), log
 
 
+def allowed_roots(home: Path, out: Path) -> list[Path]:
+    """Where gate 2 lets a packaged run create or write, outside /dev and /proc: the capture's OUT,
+    the cache, lavapipe's shader cache, and the app log's folder (m8-app-log.md; the seed's ruling
+    3, bus 27e97347, in m8-offline-seed.md)."""
+    return [out, home / ".cache" / "vectorfs", home / ".cache" / "mesa_shader_cache",
+            home / ".local" / "state" / "vectorfs"]
+
+
+def writes(traces: list[Path], cwd: Path, tree: Path, checkout: Path, storage: Path,
+           allowed: list[Path]) -> dict:
+    """Gate 2's sort of the traced calls: the count; the files opened for reading ("opened"); the
+    paths looked at under the checkout or storage root ("looked"); and each path created or opened
+    for writing, outside /dev and /proc, as inside the tree ("inside"), under an allowed folder
+    (left out), a folder made on the way to one ("ancestors"), or elsewhere ("elsewhere")."""
+    found = {"count": 0, "opened": set(), "looked": set(), "inside": set(), "elsewhere": set(),
+             "ancestors": set()}
+    for call, paths, ret, writing in calls(traces, cwd):
+        found["count"] += 1
+        succeeded = ret not in ("?",) and int(ret) >= 0
+        for path in paths:
+            if under(path, checkout) or under(path, storage):
+                found["looked"].add(f"{call} {path}")
+            if call in OPEN_CALLS and succeeded and not writing:
+                found["opened"].add(path)
+            if writing and succeeded:
+                if under(path, tree):
+                    found["inside"].add(f"{call} {path}")
+                elif not (path.startswith("/dev/") or path.startswith("/proc/")):
+                    if any(under(path, root) for root in allowed):
+                        continue
+                    if call in ("mkdir", "mkdirat") and any(under(str(root), Path(path)) for root in allowed):
+                        found["ancestors"].add(path)
+                        continue
+                    found["elsewhere"].add(f"{call} {path}")
+    return found
+
+
 def gate_2_and_3(linux: Path, checkout: Path, storage: Path, work: Path, offline_flight: bool) -> list[str]:
     failures = []
     tree = work / "pkg" / "VectorFS"
@@ -175,28 +213,10 @@ def gate_2_and_3(linux: Path, checkout: Path, storage: Path, work: Path, offline
     for name, code in (("--smoke", smoke), ("--capture-flight", flight)):
         if code != 0:
             failures.append(f"{name} exited {code}")
-    allowed = [out, home / ".cache" / "vectorfs", home / ".cache" / "mesa_shader_cache"]
-    opened, looked, inside, elsewhere, ancestors = set(), set(), set(), set(), set()
-    count = 0
-    for call, paths, ret, writing in calls(smoke_traces + flight_traces, work):
-        count += 1
-        succeeded = ret not in ("?",) and int(ret) >= 0
-        for path in paths:
-            if under(path, checkout) or under(path, storage):
-                looked.add(f"{call} {path}")
-            if call in OPEN_CALLS and succeeded and not writing:
-                opened.add(path)
-            if writing and succeeded:
-                if under(path, tree):
-                    inside.add(f"{call} {path}")
-                elif not (path.startswith("/dev/") or path.startswith("/proc/")):
-                    if any(under(path, root) for root in allowed):
-                        continue
-                    if call in ("mkdir", "mkdirat") and any(under(str(root), Path(path)) for root in allowed):
-                        ancestors.add(path)
-                        continue
-                    elsewhere.add(f"{call} {path}")
-    print(f"gate 2: {count} traced calls")
+    found = writes(smoke_traces + flight_traces, work, tree, checkout, storage, allowed_roots(home, out))
+    opened, looked, inside, elsewhere, ancestors = (found["opened"], found["looked"], found["inside"],
+                                                    found["elsewhere"], found["ancestors"])
+    print(f"gate 2: {found['count']} traced calls")
     seed = tree / "data" / "seed"
     needed = [tree / "data" / p for p in files_under(tree / "data") if not under(str(tree / "data" / p), seed)] \
         + [tree / "assets" / p for p in files_under(tree / "assets")]

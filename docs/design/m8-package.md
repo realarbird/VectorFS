@@ -128,7 +128,9 @@ the gates. That tree isn't for use.
        runs;
      - nothing is created or opened for writing inside the layout;
      - outside `/dev` and `/proc`, every path created or opened for writing is under `OUT`,
-       `HOME/.cache/vectorfs`, or lavapipe's own shader cache, `HOME/.cache/mesa_shader_cache`;
+       `HOME/.cache/vectorfs`, or lavapipe's own shader cache, `HOME/.cache/mesa_shader_cache`
+       (and, since 20 December, the app log's folder, `HOME/.local/state/vectorfs`: the log came
+       with m8-app-log.md, and m8-offline-seed.md's ruling 3, bus `27e97347`, added it);
      - the log's `locations` line names `Portable`, with `data` and `assets` inside the layout
        and the cache under the temporary `HOME`.
 3. **Offline smoke.** The same `--smoke` run, in a network namespace with no network
