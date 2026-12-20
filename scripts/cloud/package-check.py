@@ -5,15 +5,21 @@
         --checkout REPO --storage STORAGE_ROOT --target TRIPLE [--work DIR] [--offline-flight]
 
 Gate 1: each tree's PACKAGE-MANIFEST.json lists every other file in it with its size and
-SHA-256, and the macOS tree's Info.plist parses (plistlib) with the frozen keys.
+SHA-256, and the macOS tree's Info.plist parses (plistlib) with the frozen keys. Each tree's
+data/seed/ holds exactly the files the checkout's seed manifests list
+(crates/vfs-world/data/seed/*/manifest.json), each matching its size and SHA-256
+(docs/design/m8-offline-seed.md, gate 3).
 
 Gate 2: the Linux tree is copied outside the checkout and run with only HOME (a fresh folder)
 and PATH, under `strace -f -ff -y -e trace=%file`, first with --smoke and then with
 --capture-flight OUT. It passes when both exit 0; no path under the checkout or the storage
-root is looked at; every file in data/ and assets/ is opened; nothing inside the tree is created
+root is looked at; every file in data/ and assets/ is opened, but for the seed's (data/seed/),
+which a flight needn't all read (m8-offline-seed.md, gate 3: counted, not gated); nothing inside
+the tree is created
 or opened for writing; outside /dev and /proc every path created or opened for writing is under
 OUT, HOME/.cache/vectorfs or HOME/.cache/mesa_shader_cache; and the log's locations line names
-Portable, with data and assets inside the tree and the cache under HOME. One reading, settled
+Portable, with data, the seed and assets inside the tree and the cache and config under HOME (the
+config folder since the settings store, aa9de3f7). One reading, settled
 before the first run: creating a folder that is an ancestor of one of those three (HOME/.cache,
 say) counts as creating that folder. Each such folder is listed.
 
@@ -70,9 +76,28 @@ def files_under(root: Path) -> list[str]:
     return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
 
 
-def gate_1(trees: dict[str, Path]) -> list[str]:
+def seed_manifest(checkout: Path) -> dict[str, dict]:
+    """Every seed file the checkout's manifests list, by its path under the seed."""
+    files = {}
+    for manifest in sorted((checkout / "crates" / "vfs-world" / "data" / "seed").glob("*/manifest.json")):
+        for record in json.loads(manifest.read_text())["files"]:
+            files[record["path"]] = record
+    return files
+
+
+def gate_1(trees: dict[str, Path], seed: dict[str, dict]) -> list[str]:
     failures = []
     for name, tree in trees.items():
+        data = next(p for p in (tree / "data", tree / "Contents" / "Resources" / "data") if p.is_dir())
+        held = files_under(data / "seed") if (data / "seed").is_dir() else []
+        if held != sorted(seed):
+            failures.append(f"{name}: data/seed holds {len(held)} files, not the manifests' {len(seed)}"
+                            f" (extra {sorted(set(held) - set(seed))[:5]}, missing {sorted(set(seed) - set(held))[:5]})")
+        for path in set(held) & set(seed):
+            file, record = data / "seed" / path, seed[path]
+            if file.stat().st_size != record["bytes"] or sha256(file) != record["sha256"]:
+                failures.append(f"{name}: seed file {path} doesn't match its manifest")
+        print(f"gate 1: {name}: data/seed holds {len(held)} files; the seed manifests list {len(seed)}")
         manifest_path = next(tree.rglob("PACKAGE-MANIFEST.json"))
         manifest = json.loads(manifest_path.read_text())
         listed = {f["path"]: f for f in manifest["files"]}
@@ -172,9 +197,14 @@ def gate_2_and_3(linux: Path, checkout: Path, storage: Path, work: Path, offline
                         continue
                     elsewhere.add(f"{call} {path}")
     print(f"gate 2: {count} traced calls")
-    needed = [tree / "data" / p for p in files_under(tree / "data")] + [tree / "assets" / p for p in files_under(tree / "assets")]
+    seed = tree / "data" / "seed"
+    needed = [tree / "data" / p for p in files_under(tree / "data") if not under(str(tree / "data" / p), seed)] \
+        + [tree / "assets" / p for p in files_under(tree / "assets")]
     unopened = [str(p.relative_to(tree)) for p in needed if str(p) not in opened]
-    print(f"gate 2: {len(needed) - len(unopened)} of {len(needed)} data and assets files opened")
+    print(f"gate 2: {len(needed) - len(unopened)} of {len(needed)} data and assets files opened, the seed's aside")
+    if seed.is_dir():
+        seeded = [seed / p for p in files_under(seed)]
+        print(f"gate 2 (counted): {sum(str(p) in opened for p in seeded)} of {len(seeded)} seed files opened")
     print(f"gate 2: ancestors created on the way to an allowed folder: {sorted(ancestors) or 'none'}")
     for label, found in (("looked at under the checkout or storage root", looked),
                          ("written inside the tree", inside), ("written elsewhere", elsewhere)):
@@ -186,8 +216,10 @@ def gate_2_and_3(linux: Path, checkout: Path, storage: Path, work: Path, offline
     if unopened:
         failures.append(f"never opened: {unopened}")
     lines = [l for l in flight_log.read_text(errors="replace").splitlines() if "locations (" in l]
-    want = (f'locations (Portable {{ root: "{tree}" }}): data {tree / "data"}, '
-            f'assets Some("{tree / "assets"}"), cache Some("{home / ".cache" / "vectorfs"}")')
+    seed_part = f"seed {seed}" if seed.is_dir() else "no seed"
+    want = (f'locations (Portable {{ root: "{tree}" }}): data {tree / "data"}, {seed_part}, '
+            f'assets Some("{tree / "assets"}"), cache Some("{home / ".cache" / "vectorfs"}"), '
+            f'config Some("{home / ".config" / "vectorfs"}")')
     print(f"gate 2: locations line: {lines[0].split('] ', 1)[-1] if lines else 'none'}")
     if not lines or not lines[0].endswith(want):
         failures.append(f"the locations line isn't {want}")
@@ -277,7 +309,7 @@ def main() -> int:
         print("the work folder must be outside the checkout")
         return 2
     print(f"work folder: {work}")
-    failures = gate_1({"linux": args.linux, "macos": args.macos, "windows": args.windows})
+    failures = gate_1({"linux": args.linux, "macos": args.macos, "windows": args.windows}, seed_manifest(checkout))
     failures += gate_2_and_3(args.linux.resolve(), checkout, storage, work, args.offline_flight)
     failures += gate_4(args.linux, checkout, args.target)
     for failure in failures:

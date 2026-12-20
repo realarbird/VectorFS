@@ -1,1 +1,0 @@
-{"default":{"identifier":"default","description":"Main simulator and detached instrument windows","local":true,"windows":["main","instruments"],"permissions":["core:default"]}}

@@ -39,6 +39,9 @@ const BEACON_RAD_PER_S: f64 = 0.4 * std::f64::consts::PI;
 /// Margin added around each loaded kit footprint when suppressing overlapping OSM building
 /// extrusions, accommodating minor OSM digitization offsets without reaching neighbouring buildings.
 const EXCLUSION_MARGIN_M: f64 = 2.0;
+/// Margin round each footprint in the box whose ground a placement reads, for the skip on an
+/// unchanged box (docs/design/m8-kit-placement.md). `content_over` widens it further.
+const CONTENT_MARGIN_M: f64 = 2.0;
 
 /// The authored assets (`crate::locations`) when the built `airports/KJAC/kit/` directory exists.
 pub fn assets_root() -> Option<PathBuf> {
@@ -243,6 +246,9 @@ pub struct AirportKit {
     settled: bool,
     last_surface: Option<Arc<dyn TerrainSampler>>,
     last_attempt: Option<Instant>,
+    /// `content_over` of the buildings' box on the surface last placed on, or attempted: a
+    /// surface with the same value would place them the same, so it isn't placed.
+    kept_content: Option<u64>,
     last_dusk: Option<f32>,
     logged_waiting: bool,
 }
@@ -414,6 +420,7 @@ impl AirportKit {
             settled: false,
             last_surface: None,
             last_attempt: None,
+            kept_content: None,
             last_dusk: None,
             logged_waiting: false,
         }))
@@ -425,6 +432,7 @@ impl AirportKit {
         self.settled = false;
         self.last_surface = None;
         self.last_attempt = None;
+        self.kept_content = None;
         self.last_dusk = None;
         self.logged_waiting = false;
         if !airport.icao.eq_ignore_ascii_case(&self.layout.icao) {
@@ -465,7 +473,10 @@ impl AirportKit {
     ///
     /// Identical `Arc<dyn TerrainSampler>` snapshots are skipped in O(1) via [`Arc::ptr_eq`].
     /// Once initially placed, subsequent snapshot refinements are throttled to [`REPLACE_INTERVAL`]
-    /// unless `force_place` is `true` (e.g., on terrain settle or capture-flight hold).
+    /// unless `force_place` is `true` (e.g., on terrain settle or capture-flight hold). A due
+    /// snapshot whose ground under the buildings is what the last placement read
+    /// (`TerrainSampler::content_over`) isn't placed: the seats would be the same, bit for bit
+    /// (docs/design/m8-kit-placement.md).
     pub fn update(
         &mut self,
         airport: &Airport,
@@ -489,27 +500,15 @@ impl AirportKit {
                 || self.last_attempt.is_none_or(|at| at.elapsed() >= REPLACE_INTERVAL));
         if due {
             self.last_surface = Some(Arc::clone(&surface));
-            self.last_attempt = Some(Instant::now());
-            match place_kit(&self.layout, airport, surface.as_ref(), &self.assets_root) {
-                Ok((_frame, placements)) => self.apply_placements(&placements),
-                Err(KitError::TerrainNotReady { id }) => {
-                    if !self.logged_waiting {
-                        log::info!("{} airport kit: waiting for terrain under '{id}'", self.layout.icao);
-                        self.logged_waiting = true;
-                    }
-                    if !self.placed {
-                        self.hide_all();
-                    }
-                }
-                Err(error) => {
-                    if !self.logged_waiting {
-                        log::warn!("{} airport kit: placement unavailable: {error}", self.layout.icao);
-                        self.logged_waiting = true;
-                    }
-                    if !self.placed {
-                        self.hide_all();
-                    }
-                }
+            let content = self
+                .layout
+                .bounds(airport, CONTENT_MARGIN_M)
+                .ok()
+                .and_then(|bounds| surface.content_over(bounds));
+            if content.is_none() || content != self.kept_content {
+                self.kept_content = content;
+                self.last_attempt = Some(Instant::now());
+                self.place(airport, surface.as_ref());
             }
         }
 
@@ -558,6 +557,30 @@ impl AirportKit {
         }
     }
 
+    fn place(&mut self, airport: &Airport, surface: &dyn TerrainSampler) {
+        match place_kit(&self.layout, airport, surface, &self.assets_root) {
+            Ok((_frame, placements)) => self.apply_placements(&placements),
+            Err(KitError::TerrainNotReady { id }) => {
+                if !self.logged_waiting {
+                    log::info!("{} airport kit: waiting for terrain under '{id}'", self.layout.icao);
+                    self.logged_waiting = true;
+                }
+                if !self.placed {
+                    self.hide_all();
+                }
+            }
+            Err(error) => {
+                if !self.logged_waiting {
+                    log::warn!("{} airport kit: placement unavailable: {error}", self.layout.icao);
+                    self.logged_waiting = true;
+                }
+                if !self.placed {
+                    self.hide_all();
+                }
+            }
+        }
+    }
+
     fn apply_placements(&mut self, placements: &[PlacedStructure]) {
         let by_id: BTreeMap<&str, &PlacedStructure> =
             placements.iter().map(|placed| (placed.id.as_str(), placed)).collect();
@@ -595,6 +618,7 @@ impl AirportKit {
     }
 
     fn hide_all(&mut self) {
+        self.kept_content = None;
         for structure in &mut self.structures {
             structure.controller.set_visibility(Visibility { drawn: false, ..Visibility::default() });
             structure.true_heading_rad = None;
@@ -611,6 +635,11 @@ impl AirportKit {
 
     pub fn placed_count(&self) -> usize {
         self.structures.iter().filter(|s| s.quality.is_some()).count()
+    }
+
+    /// The layout's structures, loaded or not: the kit is whole when all of them are placed.
+    pub fn expected_count(&self) -> usize {
+        self.expected_count
     }
 
     pub fn worst_quality(&self) -> Option<TerrainQuality> {
@@ -1193,6 +1222,123 @@ mod tests {
         assert!(kit.placed && kit.settled);
         assert_eq!(kit.placed_count(), 1);
         assert!(kit.summary().starts_with("TJAC airport kit: 1/2"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A flat surface that counts its reads and reports the content the test gives it.
+    #[derive(Debug)]
+    struct Counted {
+        height_ellipsoid: f64,
+        content: Option<u64>,
+        reads: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl TerrainSampler for Counted {
+        fn sample(&self, _lat: f64, _lon: f64) -> TerrainSample {
+            self.reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            TerrainSample {
+                height_ellipsoid: self.height_ellipsoid,
+                height_msl: self.height_ellipsoid,
+                normal: [0.0, 0.0, 1.0],
+                friction: 0.42,
+                surface: TerrainSurface::Grass,
+                quality: TerrainQuality::Dem,
+                tile_key: "test".to_owned(),
+                patch_hash: String::new(),
+            }
+        }
+
+        fn geoid(&self, _lat: f64, _lon: f64) -> f64 {
+            0.0
+        }
+
+        fn ready(&self, _lat: f64, _lon: f64) -> bool {
+            true
+        }
+
+        fn content_over(&self, _bounds: [f64; 4]) -> Option<u64> {
+            self.content
+        }
+    }
+
+    /// Gate 4 (docs/design/m8-kit-placement.md): a due surface is placed unless the ground under
+    /// the buildings is what the last placement read.
+    #[test]
+    fn a_due_surface_is_placed_only_when_the_ground_under_the_kit_changed() {
+        let Some(mut capture) = Capture::for_test(64, 64) else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("vfs-app-kit-skip-test-{}", std::process::id()));
+        let airport_dir = dir.join("airports").join("KJAC");
+        std::fs::create_dir_all(airport_dir.join("kit")).unwrap();
+        let glb = minimal_glb();
+        for spec in &Layout::kjac().unwrap().structures {
+            std::fs::write(airport_dir.join(&spec.kit_glb), &glb).unwrap();
+        }
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let mut passes = Vec::new();
+        let mut kit =
+            AirportKit::from_assets_root(capture.gpu(), &view_layout, dir.clone(), |pass| passes.push(pass))
+                .unwrap()
+                .expect("all 7 synthetic kit GLBs load");
+        for pass in passes {
+            capture.renderer_mut().add_pass(pass);
+        }
+        let kjac = find_airport("KJAC").unwrap();
+        let [_, _, down] = ned_basis(kjac.lat, kjac.lon);
+        let sun = [-down[0], -down[1], -down[2]];
+        let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let surface = |height: f64, content: Option<u64>| -> Arc<dyn TerrainSampler> {
+            Arc::new(Counted { height_ellipsoid: 1950.0 + height, content, reads: Arc::clone(&reads) })
+        };
+        // Whether this update placed the kit: a placement reads every footprint.
+        let placed = |kit: &mut AirportKit, surface: Arc<dyn TerrainSampler>, force: bool| {
+            reads.store(0, std::sync::atomic::Ordering::Relaxed);
+            kit.update(&kjac, surface, sun, 270.0, 0.0, force);
+            reads.load(std::sync::atomic::Ordering::Relaxed) > 0
+        };
+        let throttle_passes = |kit: &mut AirportKit| {
+            kit.last_attempt = Instant::now().checked_sub(REPLACE_INTERVAL);
+        };
+
+        assert!(placed(&mut kit, surface(0.0, Some(1)), false), "the first surface is placed");
+        assert!(kit.placed);
+        let origin = kit.structures[0].controller.pose().position_ecef;
+
+        // a. The same ground, past the throttle: not placed, and the surface is taken.
+        throttle_passes(&mut kit);
+        let same = surface(5.0, Some(1));
+        assert!(!placed(&mut kit, Arc::clone(&same), false), "an unchanged box isn't placed");
+        assert!(kit.last_surface.as_ref().is_some_and(|last| Arc::ptr_eq(last, &same)));
+        assert_eq!(kit.structures[0].controller.pose().position_ecef, origin);
+        assert!(!placed(&mut kit, same, false), "nor asked again");
+
+        // b. Changed ground, past the throttle: placed.
+        throttle_passes(&mut kit);
+        assert!(placed(&mut kit, surface(1.0, Some(2)), false), "a changed box is placed");
+
+        // c. Changed within the throttle: not placed. Past it, a newer surface with that same
+        // content is placed: what's kept is the last placement's content.
+        assert!(!placed(&mut kit, surface(2.0, Some(3)), false), "the throttle holds it");
+        throttle_passes(&mut kit);
+        assert!(placed(&mut kit, surface(2.0, Some(3)), false), "then it's placed");
+
+        // d. No content: every new surface past the throttle is placed, as before.
+        throttle_passes(&mut kit);
+        assert!(placed(&mut kit, surface(3.0, None), false));
+        throttle_passes(&mut kit);
+        assert!(placed(&mut kit, surface(3.0, None), false));
+
+        // e. After set_airport, the same content is placed again.
+        throttle_passes(&mut kit);
+        assert!(placed(&mut kit, surface(4.0, Some(5)), false));
+        kit.set_airport(&kjac);
+        assert!(placed(&mut kit, surface(4.0, Some(5)), false), "set_airport forgets the content");
+
+        // f. Forced: an unchanged box isn't placed; a changed one is, within the throttle.
+        assert!(!placed(&mut kit, surface(4.0, Some(5)), true), "forced, unchanged");
+        assert!(placed(&mut kit, surface(6.0, Some(7)), true), "forced, changed, within the throttle");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

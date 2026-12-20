@@ -1,0 +1,100 @@
+# command: cargo test -p vfs-sim --lib -- --exact --ignored strips::profile_runs::the_profile_against_the_legacy --nocapture
+# commit: 43d00691914fd9acbd18dff080edc9eec8bb7ce4
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-13T16:05:04Z
+
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/home/user/vfs2-target/debug/deps/vfs_sim-2f12529a47253e23)
+
+running 1 test
+                                                                       legacy                       B              D at ω 0.2           B without Δcm  D at ω 0.2 without Δcm
+CL at α 0, flaps 0                                                  +0.259001               +0.336892               +0.324842                                                
+Cm at α 0, flaps 0                                                  +0.071989               +0.117709               +0.125042                                                
+CL_α at α 0, per rad                                                +5.231713               +5.372266               +5.207458                                                
+Cm_α at α 0, per rad                                                -1.281032               -2.105203               -1.739979                                                
+CD at CL 0.3, flaps 0                                               +0.037330               +0.024817               +0.025366                                                
+CL_max, flaps 0                                                     +1.606503               +1.588811               +1.581825                                                
+CL_max's α, flaps 0, deg                                           +15.600000              +16.600000              +16.300000                                                
+CL at α 0, flaps 10                                                 +0.489724               +0.517583               +0.508262                                                
+Cm at α 0, flaps 10                                                 +0.075374               +0.151728               +0.152939                                                
+CL_max, flaps 10                                                    +1.704591               +1.601527               +1.598053                                                
+CL_max's α, flaps 10, deg                                          +13.800000              +14.300000              +14.700000                                                
+CL at α 0, flaps 30                                                 +0.951170               +0.910047               +0.893538                                                
+Cm at α 0, flaps 30                                                 +0.100550               +0.208352               +0.218238               +0.363937               +0.374022
+CL_max, flaps 30                                                    +1.877827               +1.519281               +1.533587                                                
+CL_max's α, flaps 30, deg                                          +10.200000              +11.800000              +15.100000                                                
+ΔCL at α 0 for flaps 10                                             +0.230723               +0.180691               +0.183420                                                
+ΔCL at α 0 for flaps 30                                             +0.692168               +0.573155               +0.568695                                                
+warning onset α, flaps 0, deg                                      +10.010000               +9.640000               +9.820000                                                
+warning onset 1 g speed, flaps 0, m/s                              +29.243138              +29.135382              +29.211001                                                
+warning onset α, flaps 30, deg                                      +3.910000               +1.170000               +1.480000                                                
+warning onset 1 g speed, flaps 30, m/s                             +27.689934              +31.492887              +31.346525                                                
+CY_β at α 0, per rad                                                -0.389887               -0.328099               -0.323593                                                
+Cl_β at α 0, per rad                                                -0.023478               -0.075117               -0.074338                                                
+Cn_β at α 0, per rad                                                +0.117389               +0.113006               +0.111492                                                
+Cl_p at α 0, per unit hat                                           -0.545652               -0.568270               -0.555689                                                
+Cn_p at α 0, per unit hat                                           +0.000106               -0.011566               -0.008391                                                
+Cm_q at α 0, per unit hat                                          -14.718190              -14.517007              -14.309623                                                
+Cl_r at α 0, per unit hat                                           +0.082629               +0.116929               +0.113409                                                
+Cn_r at α 0, per unit hat                                           -0.090123               -0.090494               -0.094547                                                
+aileron → Cl at α 0, per command from 10°                           +0.125131               +0.104748               +0.102146                                                
+aileron → Cl at α 0, per command at full                            +0.125131               +0.106078               +0.102938                                                
+elevator → Cm at α 0, per command from 10°                          +0.720200               +0.813525               +0.799012                                                
+elevator → Cm at α 0, per command at full                           +0.690521               +0.672670               +0.637818                                                
+rudder → Cn at α 0, per command from 10°                            +0.033293               +0.034972               +0.034574                                                
+rudder → Cn at α 0, per command at full                             +0.033293               +0.036024               +0.035274                                                
+rudder → CY at α 0, per command from 10°                            -0.091557               -0.089905               -0.088810                                                
+rudder → CY at α 0, per command at full                             -0.091557               -0.092727               -0.090645                                                
+trim → Cm at α 0, per command at full                               +0.354560               +0.351517               +0.344736                                                
+CY_β at α 4, per rad                                                -0.389887               -0.322147               -0.316768                                                
+Cl_β at α 4, per rad                                                -0.023478               -0.075132               -0.074088                                                
+Cn_β at α 4, per rad                                                +0.117389               +0.108631               +0.106840                                                
+Cl_p at α 4, per unit hat                                           -0.552049               -0.551883               -0.544532                                                
+Cn_p at α 4, per unit hat                                           -0.057200               -0.066368               -0.062427                                                
+Cm_q at α 4, per unit hat                                          -14.648343              -14.164076              -14.039099                                                
+Cl_r at α 4, per unit hat                                           +0.120208               +0.156142               +0.153389                                                
+Cn_r at α 4, per unit hat                                           -0.088939               -0.089828               -0.092312                                                
+aileron → Cl at α 4, per command from 10°                           +0.125375               +0.101378               +0.099989                                                
+aileron → Cl at α 4, per command at full                            +0.125375               +0.102963               +0.101122                                                
+elevator → Cm at α 4, per command from 10°                          +0.719069               +0.789677               +0.781812                                                
+elevator → Cm at α 4, per command at full                           +0.707249               +0.790787               +0.722947                                                
+rudder → Cn at α 4, per command from 10°                            +0.033293               +0.032514               +0.032160                                                
+rudder → Cn at α 4, per command at full                             +0.033293               +0.033437               +0.032791                                                
+rudder → CY at α 4, per command from 10°                            -0.091557               -0.083658               -0.082685                                                
+rudder → CY at α 4, per command at full                             -0.091557               -0.086134               -0.084342                                                
+trim → Cm at α 4, per command at full                               +0.354003               +0.339219               +0.335845                                                
+CY_β at α 8, per rad                                                -0.389887               -0.313822               -0.308393                                                
+Cl_β at α 8, per rad                                                -0.023478               -0.073463               -0.072894                                                
+Cn_β at α 8, per rad                                                +0.117389               +0.103283               +0.101516                                                
+Cl_p at α 8, per unit hat                                           -0.562165               -0.570488               -0.557097                                                
+Cn_p at α 8, per unit hat                                           -0.115454               -0.124068               -0.117625                                                
+Cm_q at α 8, per unit hat                                          -14.635235              -14.298427              -14.052157                                                
+Cl_r at α 8, per unit hat                                           +0.156838               +0.200711               +0.197633                                                
+Cn_r at α 8, per unit hat                                           -0.087840               -0.089194               -0.090174                                                
+aileron → Cl at α 8, per command from 10°                           +0.125596               +0.101473               +0.099797                                                
+aileron → Cl at α 8, per command at full                            +0.123904               +0.091888               +0.084901                                                
+elevator → Cm at α 8, per command from 10°                          +0.718734               +0.796644               +0.780179                                                
+elevator → Cm at α 8, per command at full                           +0.613582               +0.665881               +0.657671                                                
+rudder → Cn at α 8, per command from 10°                            +0.033293               +0.029819               +0.029509                                                
+rudder → Cn at α 8, per command at full                             +0.033293               +0.030613               +0.030065                                                
+rudder → CY at α 8, per command from 10°                            -0.091557               -0.076790               -0.075940                                                
+rudder → CY at α 8, per command at full                             -0.091557               -0.078922               -0.077399                                                
+trim → Cm at α 8, per command at full                               +0.353838               +0.344480               +0.336538                                                
+Cm at α 0, flaps 30                                                 +0.100550               +0.208352               +0.218238               +0.363937               +0.374022
+CD at α 0, flaps 30                                                 +0.111322               +0.082238               +0.083316                                                
+Cm at α 4, flaps 30                                                 -0.009673               +0.085904               +0.099884               +0.239010               +0.253077
+CD at α 4, flaps 30                                                 +0.149584               +0.110678               +0.112781                                                
+Cm at α 8, flaps 30                                                 -0.136872               -0.069200               -0.087336               +0.081019               +0.061828
+CD at α 8, flaps 30                                                 +0.200725               +0.143320               +0.162035                                                
+Cn_β margin at α 0, B: strips +0.113006, legacy +0.117389, off by 3.7% of the legacy's
+Cn_β margin at α 0, D at ω 0.2: strips +0.111492, legacy +0.117389, off by 5.0% of the legacy's
+Cn_β margin at α 4, B: strips +0.108631, legacy +0.117389, off by 7.5% of the legacy's
+Cn_β margin at α 4, D at ω 0.2: strips +0.106840, legacy +0.117389, off by 9.0% of the legacy's
+Cn_β margin at α 8, B: strips +0.103283, legacy +0.117389, off by 12.0% of the legacy's
+Cn_β margin at α 8, D at ω 0.2: strips +0.101516, legacy +0.117389, off by 13.5% of the legacy's
+test strips::profile_runs::the_profile_against_the_legacy ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 7.93s
+
+
+# end: 2026-12-13T16:05:12Z, 8 s, exit 0

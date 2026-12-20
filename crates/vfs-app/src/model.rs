@@ -112,7 +112,7 @@ mod tests {
             let Some(mut capture) = Capture::for_test(64, 64) else {
                 break;
             };
-            if capture.gpu().is_software_adapter() {
+            if !capture.gpu().runs_capture_checks() {
                 eprintln!("Skipping model import test on software adapter ({})", capture.adapter());
                 break;
             }

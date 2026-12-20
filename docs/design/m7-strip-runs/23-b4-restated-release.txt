@@ -1,0 +1,31 @@
+# command: cargo test --release -p vfs-sim --lib -- --ignored strips::gate_b::gate_b4_ --nocapture --test-threads=1
+# commit: 1327850e8b20842efaa259d111abb89538d72db1
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T14:14:51Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::gate_b::gate_b4_the_fin_s_floor ... B4 (a): the fin's least dominance margin over the slice 1.950391e-1
+B4 (b): evaluations where neither floor acts on the fin's own images, by height: [("free air", 765), ("h/b 0.25", 225), ("h/b 0.3", 585)]
+B4 (c): 1836 signs compared; free air's smallest |Cn| among them 5.114e-3
+B4 (c): 0 exempt, |Cn_free| < 1e-3, by β and rudder: {}
+B4 (d): α 0.00°: h₀/b 0.221882, d 1.640700 to 1.640700 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 0.00°: reported: with the fin's own floor the largest change 3.445e-10 (Cm), without it 3.531e-10 (Cm)
+B4 (d): α 0.00°: the floor's own change, the largest 2.382e-11 (CY); by coefficient CX +4.280e-12, CY -2.382e-11, CZ -2.414e-12, Cl -1.576e-12, Cm -8.535e-12, Cn +8.587e-12
+B4 (d): α 5.00°: h₀/b 0.253768, d 1.613615 to 1.613615 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 5.00°: reported: with the fin's own floor the largest change 7.325e-10 (Cm), without it 7.421e-10 (Cm)
+B4 (d): α 5.00°: the floor's own change, the largest 2.418e-11 (CY); by coefficient CX +4.840e-12, CY -2.418e-11, CZ -2.729e-12, Cl -1.523e-12, Cm -9.574e-12, Cn +8.677e-12
+B4 (d): α 10.00°: h₀/b 0.283895, d 1.576153 to 1.576153 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 10.00°: reported: with the fin's own floor the largest change 1.001e-9 (Cm), without it 1.012e-9 (Cm)
+B4 (d): α 10.00°: the floor's own change, the largest 2.412e-11 (CY); by coefficient CX +5.559e-12, CY -2.412e-11, CZ -3.135e-12, Cl -1.543e-12, Cm -1.102e-11, Cn +8.672e-12
+B4 (d): α 15.06°: h₀/b 0.312377, d 1.527933 to 1.527933 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 15.06°: reported: with the fin's own floor the largest change 1.507e-9 (Cm), without it 1.522e-9 (Cm)
+B4 (d): α 15.06°: the floor's own change, the largest 3.027e-11 (CY); by coefficient CX +7.376e-12, CY -3.027e-11, CZ -4.160e-12, Cl -2.060e-12, Cm -1.477e-11, Cn +1.093e-11
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.48s
+
+
+# end: 2026-12-14T14:14:52Z, 1 s, exit 0

@@ -20,8 +20,15 @@ no Terminal, no environment variables and no checkout of the repository:
    pavement, the trainer's exterior and cockpit, and the KJAC kit. Where streamed data is
    missing (imagery, elevation beyond the bundle, buildings, METAR), the app says so in a notice.
    It doesn't fail.
+   - *14 December, measured on Linux:* this item fails today. The list above leaves out
+     elevation, and with an empty cache and no network the flight never starts. A 24.1 MiB KJAC
+     seed (elevation, land cover and buildings) made it fly as a warm second launch does. The
+     options are in m8-package.md, "The offline first run, measured".
 3. **Online.** Imagery, elevation, buildings, snow maps and METAR stream into a per-user cache
    with a size bound. Nothing is written inside the app bundle.
+   - *15 December, surveyed:* land cover and the snow maps had no bound. They now have
+     Terrarium's (512 and 64 MiB, `ec473801`, m8-cache-bounds.md). Imagery stays in memory only,
+     since its terms for storing are unconfirmed. METAR is one small file a station.
 4. **Settings persist.** The UI's settings, controls calibration and last flight survive a
    quit and relaunch.
 5. **Logs.** A crash leaves its log where `crash.rs` puts it today, `~/Library/Logs/VectorFS`.
@@ -35,9 +42,16 @@ earlier gates were.
 - runs `vectorfs --smoke`, which renders offscreen and exits 0;
 - starts windowed, reaches the home screen and quits cleanly.
 
-This needs a Windows runner, which today means GitHub Actions. Actions has started no job since
-5 November (billing). Until it does, `scripts/cloud/cross-check.sh` lints Windows from Linux.
-That's evidence, not the gate.
+This needs a Windows runner, which today means GitHub Actions, started by hand (the user's
+choice, 16 December). Billing no longer blocks it: on 16 December the workflow ran on main
+`58bbb559` on macOS and Windows, but `cargo xtask verify` failed on both on one airport test that
+passes on Linux (`asphalt_covers_the_taxiways_and_fills_the_aprons`), so the smoke steps didn't
+run. The cause and a one-line fix are in m8-taxiway-seams.md, in review. What the first full run
+would hit next, measured on Linux, is in m8-cross-platform-tests.md: five tests on Windows'
+line endings, fixed by a `.gitattributes`, in review. Both fixes are also on
+`claude/wizardly-heisenberg-lvugku`, main plus only them, so they can land without the lane's
+older items. Meanwhile `scripts/cloud/cross-check.sh` lints Windows from Linux. That's evidence,
+not the gate.
 
 ## Today's state (surveyed 12 December)
 
@@ -68,6 +82,24 @@ That's evidence, not the gate.
   dropped their jobs on 5 December.
 - **Windows.** `cross-check.sh` lints Windows and macOS from Linux and is clean on the lane
   (`248121c6`). Nothing has ever run on Windows.
+
+## Where the parts stand (16 December, 16:30 UTC)
+
+Main is at `981160b3` (the user took `58bbb559`, then merged PR #12, CI by hand only). "In review" means with Antigravity. The exit gate's six items are tracked
+in `docs/m8-first-run.md`.
+
+| Part | State |
+| --- | --- |
+| 1 Locations | Landed (`b154f14d`, `a2446be7`) |
+| 2 Bundle | Landed (`3099f45b`). The `.app` itself is built on the user's Mac |
+| 3 Settings | Step 1 landed (`aa9de3f7`, `4f21d3aa`). Step 2 is on the lane with the UI stack (`d3405b16`), in review (bus `9f1bb84a`) |
+| The UI | Step 1, behind `--ui`, landed. Step 2 (Antigravity's `409d246b`, approved) is on the lane: the user passed screens 05-10 on 16 December. On by default in a packaged app (the user's choice A, m8-ui-default.md): on the lane, in review (bus `458bc395`) |
+| 4 Presets | Step 1, the mechanism, landed (`082f0c27`). Step 2, the values, waits on the M4 bench on the user's Mac |
+| 5 Streamed pavement | Steps 1-3 landed, with lines and lights (the user's choice A) and the retry `124d12d9`. The retry's follow-up `c5c24946` is in review |
+| 6 Remaining airports | Antigravity's note landed (m8-airports-kit.md). Step 6a is on `antigravity/m8-part6-step6a` (`e8bf0258`), not yet sent for review |
+| 7 Windows smoke | `--smoke-window` (`c6b6bcc0`) is in review. The CI job runs by hand. Its last run (16 December) stopped at verify on macOS and Windows, on one airport test that passes on Linux. *18 December:* its fix (`d3296b6b`, m8-taxiway-seams.md) and the line-endings fix (`ba64757a`, m8-cross-platform-tests.md) are in review, and on the landing branch `claude/wizardly-heisenberg-lvugku` |
+| 8 Retiring the web build | The user chose option 1, remove it all, generators included (16 December). The commit is `887c50cb`, on the lane, in review (m8-web-retire.md, "As run"): gates 1, 4-7 pass, gate 2 for the data, and gate 3 fails only on the app log's folder, as the seed's did |
+| Also for the exit gate | Cache bounds (`ec473801`) and the packaged app's log file (`fe1f7507`) are in review. The offline first run's KJAC seed (m8-offline-seed.md, approved as a note): the user chose it (16 December). Step 1's code is `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked. Buildings stay out of the seed: OpenFreeMap's terms don't cover shipping its tiles, and the user chose none for now (16 December) |
 
 ## The parts, in order
 
@@ -122,6 +154,8 @@ as overrides, so every run that sets them today is unchanged.
   not lost and not fatal.
 - What the first launch shows (the home screen, any notice about streamed data, the attribution
   that `main.rs` credits today) is Antigravity's design, in M8's UI steps after step 1.
+- The note: `docs/design/m8-settings.md` (13 December, gates frozen, for review). Step 1 is the
+  store and `Locations::config`; step 2 wires UI step 2's `UiSettings` to it once that lands.
 
 ### 4. Presets (Claude, after the M4 bench)
 
@@ -138,6 +172,20 @@ as overrides, so every run that sets them today is unchanged.
 - Pavement for any airport, generated from OSM aeroways, fetched and cached like the vector
   tiles, with its license in `NOTICE.md`. The overhaul plan's `vfs-bake airports` would also merge
   the X-Plane Gateway's layouts, once its terms are checked.
+- **The Gateway's terms, checked 13 December: no ingestion.** OSM stays the source, as the
+  overhaul plan says to do when the terms don't allow it. Two reasons:
+  - **Access.** The Gateway's API terms (gateway.x-plane.com/api, "API Terms of Use") say access
+    "for products or services that primarily serve other flight simulators is not permitted
+    without our written permission". VectorFS is such a product.
+  - **License.** The same page says "Airport data on the Gateway is licensed under the GNU GPL",
+    with no version stated. VectorFS is MIT. Shipping or deriving from GPL data would need a
+    decision on what the GPL then requires of the bundle. That's the user's call, with advice,
+    not the lead's.
+  - Laminar's own documentation (developer.x-plane.com/?p=6508, "About The Default Data") names
+    no license for X-Plane's default apt.dat. It points to each data file's first line for its
+    source and copyright, and to the Gateway for improving airports.
+  - So Gateway layouts would need Laminar's written permission and a decision on the GPL. If
+    the user wants to pursue them, the first step is writing to Laminar. Nothing waits on it.
 - KJAC's hand-baked layout stays the reference. A gate compares the generated KJAC with it:
   polygons, surface types and the contact materials M7's adapter reads.
 - The physics follows the pavement, as at KJAC: M7's contact materials and roughness binding.
@@ -157,7 +205,9 @@ as overrides, so every run that sets them today is unchanged.
 
 - A CI job on `windows-latest` runs part 1's tests, `vectorfs --smoke` under WARP, and a
   windowed start and quit.
-- It waits on Actions billing, or on a Windows machine the user can lend.
+- It runs when started by hand (the user's choice), once verify passes there: on 16 December an
+  airport test failed on macOS and Windows that passes on Linux. The fix is in
+  m8-taxiway-seams.md, and m8-cross-platform-tests.md covers what the rest of verify would hit.
 
 ### 8. Retiring the web build (the user's call)
 
@@ -166,6 +216,12 @@ as overrides, so every run that sets them today is unchanged.
   `README.md` and `docs/platform.md` are rewritten for the native app.
 - The TypeScript physics is the legacy that the golden traces froze. Its committed outputs and
   `src/physics` stay wherever a gate still reads them, and the commit lists which.
+- *16 December, surveyed* (m8-web-retire.md):
+  - No gate reads the TypeScript at run time. The committed outputs stay, and the four
+    generators that made them would run from the `web-final` tag.
+  - `public/assets` is the native app's data and stays.
+  - `ci.yml`'s `desktop` job still builds the Tauri app on every main push.
+  - Three options and seven gates are there, for the user's choice.
 
 ## Owners
 
@@ -188,4 +244,5 @@ as overrides, so every run that sets them today is unchanged.
 3. **Retiring the web, Tauri and Android sources** (part 8).
 4. **Running the first-run check on a fresh Mac account,** once part 2's bundle exists, and the M4
    bench for part 4.
-5. **Windows:** fixing Actions billing, or lending a Windows machine, for part 7.
+5. **Windows:** a run started by hand, for part 7, once the airport test that fails on macOS and
+   Windows is fixed (m8-taxiway-seams.md).

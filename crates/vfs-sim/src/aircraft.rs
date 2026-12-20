@@ -26,6 +26,7 @@ pub fn trainer_m7_ground() -> AircraftDefinition {
             revision: 1,
             ground: Some(crate::ground::profile::ground_profile()),
             wind: None,
+            strips: None,
             provenance: Default::default(),
         }),
         ..trainer_with_systems()
@@ -43,6 +44,7 @@ pub fn trainer_m7_ground_wind() -> AircraftDefinition {
             revision: 1,
             ground: Some(crate::ground::profile::ground_profile()),
             wind: Some(crate::wind::profile::wind_profile()),
+            strips: None,
             provenance: crate::wind::profile::wind_provenance(),
         }),
         ..trainer_with_systems()

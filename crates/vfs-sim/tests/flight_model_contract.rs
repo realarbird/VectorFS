@@ -121,7 +121,8 @@ fn wind_definitions_and_memory_are_refused_everywhere() {
     unavailable(SimulationEngine::from_state(env.clone(), engine.state.clone(), engine.controls, aircraft));
 
     let mut state = engine.state.clone();
-    state.flight_model = Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()) });
+    state.flight_model =
+        Some(FlightModelState { ground: None, wind: Some(WindDisturbanceState::default()), strips: None });
     unavailable(evaluate_forces(&state, &engine.controls, &env, &engine.aircraft));
     unavailable(advance(&state, &engine.controls, &env, &engine.aircraft, PHYSICS_DT));
     unavailable(engine.reset(state.clone(), engine.controls));

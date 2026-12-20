@@ -35,6 +35,12 @@ mod generate;
 mod touches;
 pub use generate::{GeneratedPavement, GenerationReport, area, generate};
 
+/// Whether `airport` has a bake (KJAC). An airport with one keeps it; the generator runs only for
+/// the others (`docs/design/m8-pavement.md`, "KJAC is unchanged").
+pub fn has_bake(airport: &Airport) -> bool {
+    Pavement::has_bake(airport)
+}
+
 type Point = [f64; 2];
 type Result<T> = std::result::Result<T, WorldError>;
 fn invalid() -> WorldError {
@@ -525,6 +531,13 @@ impl PavementLayout {
         }
         let (pavement, taxiways, aprons) = Pavement::parse_layout(Pavement::KJAC, airport)?;
         Ok(Some(Self { pavement, taxiways, aprons }))
+    }
+
+    /// The layout of `generated`, made for `airport` from the streamed tiles (`generate`): the
+    /// same validated layout `SurfaceSnapshot::set_airport_generated` installs. Performs no IO.
+    pub fn generated(airport: &Airport, generated: &GeneratedPavement) -> Result<Self> {
+        let (pavement, taxiways, aprons) = Pavement::parse_layout(generated.json(), airport)?;
+        Ok(Self { pavement, taxiways, aprons })
     }
 
     pub fn taxiways(&self) -> &[Taxiway] {

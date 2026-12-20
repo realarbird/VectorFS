@@ -6,6 +6,8 @@
 
 mod client;
 pub use client::{MetarCache, MetarReport, valid_station};
+/// The METAR reports' folder under the cache root.
+pub const CACHE_DIR: &str = "metar";
 
 use chrono::{DateTime, Datelike, SecondsFormat, TimeDelta, TimeZone, Utc};
 use regex::Regex;
@@ -50,7 +52,7 @@ pub struct MetarObservation {
     pub fetched_at: String,
     pub stale: bool,
     pub weather: Weather,
-    /// Degrees Celsius; retained verbatim for parity with `src/world/metar.ts`.
+    /// Degrees Celsius; retained verbatim for parity with the web build's `metar.ts` (tag `web-final`).
     pub dewpoint: Option<f64>,
     pub cloud_layers: Vec<CloudLayer>,
 }

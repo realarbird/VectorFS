@@ -1,5 +1,6 @@
 use super::*;
 use std::io::Write;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A WorldCover-like map: a little-endian TIFF of `width` by `height` classes from `class(x, y)`,
@@ -297,4 +298,291 @@ fn the_open_sea_has_no_map() {
     assert!(tile.classes.iter().all(|&c| c == class::NO_DATA));
     assert!(cache.join("worldcover/v200/N39W060/absent").exists());
     std::fs::remove_dir_all(cache).unwrap();
+}
+
+/// Sets a cached file's modified time to `seconds` after the epoch, so the oldest is known.
+fn written_at(path: &std::path::Path, seconds: u64) {
+    std::fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_times(
+            std::fs::FileTimes::new()
+                .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds)),
+        )
+        .unwrap();
+}
+
+/// m8-cache-bounds.md gate 1: each block kept counts against the cache's budget, and the sweep
+/// holds the folder to it, the oldest written first and a partial file never.
+#[test]
+fn the_cache_is_held_to_its_budget() {
+    let root = std::env::temp_dir().join(format!("vfs-landcover-budget-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let source = WorldCover::with_limit(Some(root.clone()), 100);
+    let square = Square { south: 42, west: -111 };
+    let folder = root.join(CACHE_DIR).join(square.name());
+    source.keep(square, "blocks/1", &[1; 40]);
+    source.keep(square, "blocks/2", &[2; 40]);
+    written_at(&folder.join("blocks/1"), 1);
+    written_at(&folder.join("blocks/2"), 2);
+    // A write in flight: counted, never removed.
+    std::fs::write(folder.join("blocks/3.partial"), [3; 10]).unwrap();
+    // 130 bytes, over the 100.
+    source.keep(square, "blocks/4", &[4; 40]);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while folder.join("blocks/1").exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(!folder.join("blocks/1").exists(), "the oldest block is removed");
+    for kept in ["blocks/2", "blocks/3.partial", "blocks/4"] {
+        assert!(folder.join(kept).exists(), "{kept} is kept");
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// m8-offline-seed.md gate 2, land cover: headers, `absent` markers and blocks from the cache
+// first, then the seed, then the network, with temporary folders and a stand-in network.
+
+/// A square's file, padded past the first header read so a range of it reads as S3's would.
+fn served_file(square: Square, class: impl Fn(u32, u32) -> u8) -> Vec<u8> {
+    let mut file = square_file(square, class);
+    file.resize(file.len().max(HEADER_BYTES + 1024), 0);
+    file
+}
+
+/// The network's stand-in: ranges of the files it holds, `None` for a square it has none of, and
+/// the ranges it was asked for.
+struct Ranges {
+    files: HashMap<Square, Vec<u8>>,
+    offline: std::sync::atomic::AtomicBool,
+    asked: Mutex<Vec<(Square, u64, u64)>>,
+}
+
+impl Ranges {
+    fn get(&self, square: Square, start: u64, length: u64) -> Result<Option<Vec<u8>>, WorldError> {
+        self.asked.lock().unwrap().push((square, start, length));
+        if self.offline.load(Ordering::Relaxed) {
+            return Err(WorldError::Fetch("no network".into()));
+        }
+        Ok(self.files.get(&square).map(|file| file[start as usize..(start + length) as usize].to_vec()))
+    }
+    fn asked(&self) -> Vec<(Square, u64, u64)> {
+        self.asked.lock().unwrap().clone()
+    }
+}
+
+const SQUARE: Square = Square { south: 42, west: -111 };
+const SEA: Square = Square { south: 39, west: -60 };
+
+/// Temporary cache and seed roots and a WorldCover over them, removed on drop.
+struct Seeded {
+    root: PathBuf,
+    network: Arc<Ranges>,
+    source: WorldCover,
+}
+
+impl Seeded {
+    fn new(name: &str, seeded: bool) -> Self {
+        let root = std::env::temp_dir().join(format!("vfs-seed-landcover-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let network = Arc::new(Ranges {
+            files: HashMap::from([(SQUARE, served_file(SQUARE, pattern))]),
+            offline: std::sync::atomic::AtomicBool::new(false),
+            asked: Mutex::default(),
+        });
+        let transport = network.clone();
+        let source = WorldCover::with_transport(
+            Some(root.join("cache")),
+            u64::MAX,
+            Box::new(move |square, start, length| transport.get(square, start, length)),
+        )
+        .with_seed(seeded.then(|| root.join("seed")));
+        Self { root, network, source }
+    }
+    fn file(&self, root: &str, square: Square, name: &str) -> PathBuf {
+        self.root.join(root).join(CACHE_DIR).join(square.name()).join(name)
+    }
+    fn put(&self, root: &str, square: Square, name: &str, bytes: &[u8]) {
+        let path = self.file(root, square, name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+    /// What the network holds for the square: its first header read, and a block's range.
+    fn header(&self) -> Vec<u8> {
+        self.network.files[&SQUARE][..HEADER_BYTES].to_vec()
+    }
+    fn layout(&self) -> Cog {
+        match Cog::parse(&self.header()).unwrap() {
+            Header::Cog(cog) => cog,
+            Header::Short(_) => panic!("short header"),
+        }
+    }
+    fn block(&self, block: usize) -> Vec<u8> {
+        let cog = self.layout();
+        let start = cog.offsets[block] as usize;
+        self.network.files[&SQUARE][start..start + cog.lengths[block] as usize].to_vec()
+    }
+    fn seed(&self) -> &SeedLayer {
+        self.source.seed.as_ref().unwrap()
+    }
+    fn counted(&self) -> u64 {
+        self.source.budget.as_ref().unwrap().counted()
+    }
+    fn cached_files(&self) -> usize {
+        let mut count = 0;
+        let mut folders = vec![self.root.join("cache")];
+        while let Some(folder) = folders.pop() {
+            let Ok(entries) = std::fs::read_dir(folder) else { continue };
+            for entry in entries {
+                let path = entry.unwrap().path();
+                if path.is_dir() { folders.push(path) } else { count += 1 }
+            }
+        }
+        count
+    }
+}
+
+impl Drop for Seeded {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+/// The same block's classes compressed otherwise, so which copy was read can be told.
+fn recompressed(block: &[u8], cog: &Cog, level: u32) -> Vec<u8> {
+    let raw = cog.decode(block).unwrap();
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(level));
+    z.write_all(&raw).unwrap();
+    z.finish().unwrap()
+}
+
+/// Gate 2(a) and (d): a header, an `absent` marker and a block only in the seed are read from it,
+/// with nothing written to the cache, nothing counted and the network not asked.
+#[test]
+fn a_header_marker_and_block_only_in_the_seed_are_read_from_it() {
+    let s = Seeded::new("a", true);
+    s.put("seed", SQUARE, "header", &s.header());
+    s.put("seed", SQUARE, "blocks/3", &s.block(3));
+    s.put("seed", SEA, "absent", &[]);
+    let cog = s.source.cog(SQUARE).unwrap().expect("a map");
+    assert_eq!(*cog, s.layout());
+    assert_eq!(s.source.block(SQUARE, &cog, 3).unwrap(), s.block(3));
+    assert_eq!(s.source.cog(SEA).unwrap(), None);
+    assert!(s.network.asked().is_empty(), "the network isn't asked");
+    assert_eq!(s.cached_files(), 0, "nothing is written to the cache");
+    assert_eq!(s.counted(), 0, "the budget counts nothing");
+    assert!(s.seed().was_hit());
+    assert_eq!(s.seed().warnings(), 0);
+}
+
+/// Gate 2(b) and (d): a header, a marker and a block in both are read from the cache, and the
+/// seed isn't read.
+#[test]
+fn a_header_marker_and_block_in_both_are_read_from_the_cache() {
+    let s = Seeded::new("b", true);
+    let cog = s.layout();
+    let (cached, seeded) = (recompressed(&s.block(3), &cog, 9), recompressed(&s.block(3), &cog, 1));
+    assert_ne!(cached, seeded);
+    s.put("cache", SQUARE, "header", &s.header());
+    s.put("seed", SQUARE, "header", b"a seed header never read");
+    s.put("cache", SQUARE, "blocks/3", &cached);
+    s.put("seed", SQUARE, "blocks/3", &seeded);
+    s.put("cache", SEA, "absent", &[]);
+    s.put("seed", SEA, "header", &s.header());
+    let read = s.source.cog(SQUARE).unwrap().expect("a map");
+    assert_eq!(*read, cog);
+    assert_eq!(s.source.block(SQUARE, &read, 3).unwrap(), cached);
+    assert_eq!(s.source.cog(SEA).unwrap(), None);
+    assert!(s.network.asked().is_empty());
+    assert!(!s.seed().was_hit(), "the seed isn't read on a cache hit");
+    assert_eq!(s.seed().warnings(), 0);
+}
+
+/// Gate 2(c) and (d): a header, a marker and a block in neither are fetched, as now, and kept.
+#[test]
+fn a_header_marker_and_block_in_neither_are_fetched_and_kept() {
+    let s = Seeded::new("c", true);
+    let cog = s.source.cog(SQUARE).unwrap().expect("a map");
+    assert_eq!(s.source.block(SQUARE, &cog, 3).unwrap(), s.block(3));
+    assert_eq!(s.source.cog(SEA).unwrap(), None);
+    assert_eq!(
+        s.network.asked(),
+        [
+            (SQUARE, 0, HEADER_BYTES as u64),
+            (SQUARE, cog.offsets[3], cog.lengths[3]),
+            (SEA, 0, HEADER_BYTES as u64)
+        ]
+    );
+    assert_eq!(std::fs::read(s.file("cache", SQUARE, "header")).unwrap(), s.header());
+    assert_eq!(std::fs::read(s.file("cache", SQUARE, "blocks/3")).unwrap(), s.block(3));
+    assert!(s.file("cache", SEA, "absent").exists());
+    assert_eq!(s.counted(), (HEADER_BYTES + s.block(3).len()) as u64);
+    assert!(!s.root.join("seed").exists(), "nothing is written into the seed");
+    assert!(!s.seed().was_hit());
+}
+
+/// Gate 2(d): `forget` drops the cache's copy of a block and leaves the seed's, which is read next.
+#[test]
+fn forget_drops_the_cache_s_block_and_leaves_the_seed_s() {
+    let s = Seeded::new("d", true);
+    let cog = s.layout();
+    s.put("cache", SQUARE, "blocks/3", b"a damaged cached block");
+    s.put("seed", SQUARE, "blocks/3", &s.block(3));
+    s.source.forget(SQUARE, 3);
+    assert!(!s.file("cache", SQUARE, "blocks/3").exists(), "the cache's copy is dropped");
+    assert_eq!(std::fs::read(s.file("seed", SQUARE, "blocks/3")).unwrap(), s.block(3), "the seed's stays");
+    assert_eq!(s.source.block(SQUARE, &cog, 3).unwrap(), s.block(3));
+    assert!(s.network.asked().is_empty());
+}
+
+/// Gate 2(e): a damaged seed header or block is read past to the network, with one warning each
+/// however often it's read past.
+#[test]
+fn a_damaged_seed_header_or_block_is_read_past_with_one_warning() {
+    let s = Seeded::new("e", true);
+    let cog = s.layout();
+    s.put("seed", SQUARE, "header", b"II*\0 not a header");
+    s.put("seed", SQUARE, "blocks/3", b"not deflate");
+    s.network.offline.store(true, Ordering::Relaxed);
+    for _ in 0..3 {
+        assert!(s.source.block(SQUARE, &cog, 3).is_err());
+    }
+    assert_eq!(s.network.asked().len(), 3, "each try goes to the network");
+    assert_eq!(s.seed().warnings(), 1, "one warning for the block");
+    s.network.offline.store(false, Ordering::Relaxed);
+    assert_eq!(*s.source.cog(SQUARE).unwrap().expect("a map"), cog);
+    assert_eq!(s.source.block(SQUARE, &cog, 3).unwrap(), s.block(3));
+    assert_eq!(s.seed().warnings(), 2, "and one for the header");
+    assert!(!s.seed().was_hit());
+    assert_eq!(std::fs::read(s.file("seed", SQUARE, "blocks/3")).unwrap(), b"not deflate");
+}
+
+/// Gate 2(f), for the reader itself: with no seed root a seed folder's files are never read.
+#[test]
+fn with_no_seed_root_the_land_cover_seed_is_not_read() {
+    let s = Seeded::new("f", false);
+    assert!(s.source.seed.is_none());
+    s.put("seed", SQUARE, "header", &s.header());
+    s.put("seed", SEA, "absent", &[]);
+    assert!(s.source.cog(SQUARE).unwrap().is_some());
+    assert_eq!(s.source.cog(SEA).unwrap(), None);
+    assert_eq!(s.network.asked().len(), 2);
+}
+
+/// A whole tile built from the seed alone, as the app's first offline flight builds it.
+#[test]
+fn a_tile_builds_from_the_seed_alone() {
+    let s = Seeded::new("tile", true);
+    let cog = s.layout();
+    s.put("seed", SQUARE, "header", &s.header());
+    for block in 0..cog.offsets.len() {
+        s.put("seed", SQUARE, &format!("blocks/{block}"), &s.block(block));
+    }
+    let tile = build_tile(kjac(), &s.source).unwrap();
+    let online =
+        build_tile(kjac(), &Memory::new(HashMap::from([(SQUARE, square_file(SQUARE, pattern))]))).unwrap();
+    assert_eq!(tile.classes, online.classes);
+    assert!(s.network.asked().is_empty());
+    assert_eq!(s.cached_files(), 0);
 }

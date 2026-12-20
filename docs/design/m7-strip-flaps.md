@@ -1,0 +1,180 @@
+# M7 slice 2: the flaps' data
+
+**Status: a draft, docs only, for the lead.** Nothing here is admitted, and nothing in it has
+been read under any rule.
+- **Why it exists.** B's note, section 4, found that flaps 30 is a question of data, not of B.
+  The lead's answer 4 put B's admission behind this note:
+  - the flaps' data must be sourced, and must pass F1 to F3 (section 4 below);
+  - it's a profile decision, so the lead takes it to the user;
+  - the reading rule in section 3 is new, so it goes to Antigravity.
+- **It doesn't touch B.** None of B's code or gates changes. F1 to F3 run under B as admitted,
+  so they run after B lands.
+- **What was seen before this note** is disclosed in section 6.
+
+## 1. What's open
+
+The frozen profile (`docs/design/m7-strip-profile.rs`) holds two things for the flaps that B's
+section 4 called open:
+- **The large-deflection factor table.** It's option (d)'s: 1 at every deflection, Estimated.
+  Page 202's factors are unread, because ruling 2(c)'s α_L0(0) fit found no symbol in its
+  window read in both passes (m7-strip-step1.md, "The held reads"). The profile's own
+  provenance says (d) overstates 30° of flap by about a third.
+- **The cl_max increment.** It's Figure 53's: Report 824's NACA 65₃-618, an 18% laminar
+  section with a 0.20c plain flap at R = 6 × 10⁶, scaled by τ(0.26) / τ(0.20). The 2412 is
+  12% thick and isn't a laminar section.
+
+Under (d), B's exploration gave a CL_max with flaps 30 of 1.519, below flaps 0's 1.589, and
+the warning at α 1.17°. No factor reached the legacy's 1.878, because the increment bounds it.
+
+## 2. The proposed source: NACA Report 661
+
+**The report.** Abbott, I. H., and Greenberg, H., "Tests in the Variable-Density Wind Tunnel of
+the N.A.C.A. 23012 Airfoil with Plain and Split Flaps", NACA Report No. 661, 1939. It's public
+domain, on the NASA Technical Reports Server as 19930091736.
+- **The test:** the NACA 23012 with a 0.20c plain flap, in the variable-density tunnel, at an
+  effective Reynolds number of about 8 × 10⁶ (turbulence factor 2.64).
+  - The plain flap ran from 60° up to 75° down, with the model tested upright and inverted.
+  - Maximum lift was also taken at about 3.8 × 10⁶.
+- **What it prints:** Table I gives, for each deflection, the section's cl_max and its α_L0.
+  - The α_L0 comes "from linear lift curve approximating experimental lift curve" (its
+    footnote 8).
+  - Figure 10 plots the cl_max increment against the deflection.
+
+**Why it fits:**
+- **α_L0(0) and every α_L0(δ) come from one test.** So the test's own offset cancels in
+  s(δ) = α_L0(0) − α_L0(δ). Ruling 2 ruled out option (b), a reference from another test,
+  because a second test's offset would sit in every shift.
+- **Every α_L0 is a linear fit,** α_L0(0) included. That's what ruling 2(c) asked of page 202's
+  α_L0(0).
+- **The numbers are printed.** There are no symbols to identify, no faired lines crossing
+  them, and no window to choose.
+- **The same flap chord, 0.20c,** as page 202 and Figure 53. So the frozen method's
+  τ(0.20) = 0.550 stands, and so does the profile's scaling by τ(0.26) / τ(0.20).
+- **20° is printed.** Page 202's 20° node was unread in both passes and dropped.
+- **It's 12% thick,** like the 2412, where the 65₃-618 is 18%.
+- **Both signs are printed,** so it could also give N₋ and the negative entries. That would
+  cover the ailerons', elevator's and rudder's tables, which are means of the two signs. That's
+  question 2.
+
+**Its limits:**
+- **The 23012 isn't the 2412.** Its camber is further forward (the 230 mean line). The flap
+  model is a shift and an increment applied to the 2412's own polar, so only s(δ) and
+  Δcl_max(δ) carry over. That they carry over from the 23012 to the 2412 is an assumption, the
+  same kind page 202's 65₃-618 needed.
+- **Its increments may be low.** The report says its maximum-lift increments are "somewhat
+  lower than those obtained in some other wind tunnels", and that its cl_max values "may be
+  somewhat conservative" (p. 373). On p. 374 it finds them "appreciably lower" than the 7- by
+  10-foot tunnel's (its reference 5, Report 554).
+- **The precision is the table's:** α_L0 to 0.1° and cl_max to 0.01.
+  - At 5°, rounding of ±0.05° on each angle can put up to 0.1° on a shift of about 2.75°,
+    about 4%. At 10° it's about 2%.
+  - The frozen normalizer uses +5° and +10° together, by least squares, as it would for
+    page 202.
+- **The peak types** (Table I's A to D) differ between deflections. Table I's cl_max is the
+  report's own reading of each peak, taken as printed.
+
+## 3. Reading it: a rule for a printed table (for Antigravity)
+
+The charts' rules (m7-strip-step1.md, "The rules") identify symbols and don't apply to printed
+digits. The proposed rule:
+- **Two transcriptions.** Pass A works from the page rendered at 300 dpi and pass B from it at
+  400 dpi, as the charts' passes did. Each is typed from its own crops without the other in
+  view, and each is committed before the other is made.
+- **What's read:**
+  - The plain flap's rows, upright, at 0°, 5°, 10°, 15°, 20° and 30°, the flaps' range, in
+    the cl_max and α_L0 columns. That's 12 values.
+  - If the lead extends it to the other controls (question 2), the rows down to −30° as well.
+- **A value counts only if both passes give the same digits** (fail closed). Any disagreement
+  goes to the lead before anything is frozen. There's no third read.
+- **Recorded:** `docs/design/m7-strip-flaps-reads.json`, with each value's row, column and
+  both passes' digits.
+- **Figure 10** plots the same increments. It isn't read, since that would need the chart
+  rules for a second copy of the same numbers.
+
+**From the reads, by the frozen method** (m7-strip-step1.md, "The large-deflection factor,
+normalized"), with nothing new:
+- s(δ) = α_L0(0) − α_L0(δ), and r(δ) = s(δ) / (0.550 δ);
+- N₊, the least-squares slope through the origin over +5° and +10°;
+- the table: (0, 1), then min(1, r(δ) / N₊) at 5°, 10°, 15°, 20° and 30°. Each capped entry
+  is listed;
+- the cl_max increment: cl_max(δ) − cl_max(0), scaled by τ(0.26) / τ(0.20), as now.
+
+## 4. The gates, frozen before any code
+
+**On the data** (before the profile changes):
+- **D1.** Both passes agree on all 12 values (section 3).
+- **D2.** The derived table is computed twice, once from each pass's transcription, and the
+  two are identical. With D1 this is a check on the code, not on the reads.
+
+**On the profile** (F1 to F3, from B's section 4):
+- **F1.** CL_max(flaps 0) < CL_max(flaps 10) < CL_max(flaps 30).
+- **F2.** The warning's 1 g speed with flaps 30 is below flaps 0's.
+- **F3.** 0 < ΔCL at α 0 for flaps 10 < ΔCL at α 0 for flaps 30.
+
+**How F1 to F3 are measured,** stated now:
+- On the legacy comparison's harness (m7-strip-step2.md, "The legacy comparison"), under B as
+  admitted, at the profile's counts (16, 8 and 8), at V 40 m/s, sea level, zero thrust and
+  fuel 0.
+- CL_max is the sweep's largest from −6° to 20° every 1°, refined every 0.1° within 1° of it.
+- The warning's onset is the least α on a 0.01° grid where the warning is above 0. Its speed
+  is 1 g's at that α with the dry mass.
+- ΔCL at α 0 is CL(flaps δ) − CL(flaps 0) at α 0.
+- The flaps' settings are the harness's: 0, 10 and 30.
+- F1 to F3 are orderings any flap must show, not matches to the legacy, so no bound on the
+  legacy's numbers is set.
+
+**What else reruns** when the profile changes:
+- the profile's pin, which moves with the file. The change is disclosed with the new pin.
+- gate 4's tests on the control tables. Their committed expectation is that the factors are
+  unread; they're restated for a table read from Report 661, before they run.
+- the slice gates and gate E (B5's list), once, under B as admitted.
+
+## 5. The order
+
+1. **The lead and the user** decide the source. Antigravity reviews section 3's rule.
+2. **Pass A, then pass B,** each committed before the other is made. Then D1 and D2.
+3. **The profile commit:** the flaps' factor table and cl_max increment from the reads, both
+   Published, with Report 661 as their source, and the pin and gate 4's restated tests with
+   them. Committed before anything runs on it.
+4. **After B lands:** F1 to F3, and the reruns in section 4, once each, with each output
+   committed before it's read.
+
+## 6. Seen before this note, disclosed
+
+- **The search.** Report 661 and Report 554 were found by a web search for NACA 23012 flap
+  reports. Report 661 was downloaded, and its text layer read, to find what it tests and where
+  Table I is. Report 554 wasn't downloaded.
+- **Table I was seen.** Its page was rendered at 150 dpi to confirm it holds the cl_max and
+  α_L0 columns, and the image was looked at whole. So the values weren't read blind.
+  - A glance, not a read under any rule: at 30°, α_L0 is printed about 11° below 0°'s,
+    against Glauert's 0.550 × 30° = 16.5°, so a raw factor near 2/3. cl_max is printed about
+    0.45 above 0°'s.
+  - Under B's section 4 table, a factor of 2/3 at 30° gave a CL_max with flaps 30 of 1.636,
+    and a warning speed below flaps 0's. So the glance suggests F1 and F2 could pass. It's
+    disclosed because the source was proposed after it.
+  - Nothing was computed from the page beyond that.
+- **Nothing in the profile or the code changed,** and no gate ran.
+
+## Alternatives
+
+- **Keep option (d).** It's Estimated, and under B it fails F1: CL_max with flaps 30 is below
+  flaps 0's (B's section 4).
+- **Page 202 with another window or rule.** It would be chosen after the held reads, and
+  would have to be disclosed as such (m7-strip-step1.md, "The held reads").
+- **Report 554** (Wenzinger, 1936): ordinary and split flaps on the Clark Y, the 23012 and the
+  23021, in the 7- by 10-foot tunnel. It gives wing data at lower Reynolds numbers, which
+  would need corrections, rather than section data. It could be a cross-check on the
+  increment.
+- **DATCOM's plain-flap method:** its text isn't available here (m7-strip-step1.md), as
+  before.
+
+## Questions for the lead
+
+1. **The source.** Report 661's Table I for the flaps' factor table and cl_max increment, or
+   something else? It's the user's decision too.
+2. **The other controls.** Should the ailerons', elevator's and rudder's factor tables come from
+   the same table (adding the rows down to −30°), or stay at option (d) for slice 4's
+   calibration?
+3. **The increment's conservatism.** Should the cl_max increment be taken as printed, or
+   should Report 554's higher increments be read as a cross-check? Either way, nothing would
+   be tuned to the legacy's 1.878.

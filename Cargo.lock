@@ -3464,6 +3464,7 @@ dependencies = [
  "env_logger",
  "log",
  "png",
+ "serde",
  "serde_json",
  "vfs-airport",
  "vfs-audio",
@@ -4416,6 +4417,7 @@ version = "0.2.0"
 dependencies = [
  "serde_json",
  "sha2",
+ "vfs-world",
 ]
 
 [[package]]

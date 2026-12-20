@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>VectorFS Mockup 05 — Weather &amp; Time</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    body {
+      background: #1b2024;
+    }
+
+    .scene-backdrop {
+      position: absolute;
+      inset: 0;
+      background: #2f4b6a;
+    }
+
+    .scene-horizon {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 52%;
+      bottom: 0;
+      background: #3f4b3c;
+      border-top: 2px solid #8ea6b8;
+    }
+
+    .scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(27, 32, 36, 0.46);
+    }
+
+    .sheet {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 520px;
+      background: var(--paper);
+      color: var(--ink);
+      border-right: 2px solid var(--ink);
+      padding: var(--s6) var(--s7) var(--s5);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 5;
+    }
+
+    .sheet-body {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s5);
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-bottom: var(--s3);
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .sheet-head h1 {
+      font: 600 var(--t-h2) / 1.15 var(--font-ui);
+    }
+
+    .back-link {
+      font: 500 var(--t-body) / 1 var(--font-ui);
+      color: var(--ink-2);
+      text-decoration: none;
+    }
+
+    .mode-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--s3);
+    }
+
+    .mode-btn {
+      min-height: 40px;
+      padding: 0 var(--s4);
+      border: var(--stroke) solid var(--ink);
+      border-radius: var(--radius);
+      background: var(--paper-raised);
+      color: var(--ink);
+      font: 600 var(--t-body) / 1 var(--font-ui);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mode-btn.active {
+      background: var(--sign-yellow);
+      color: var(--sign-black);
+    }
+
+    .metar-box {
+      padding: var(--s3) var(--s4);
+      background: var(--paper-raised);
+      border: var(--hairline) solid var(--rule-strong);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s2);
+    }
+
+    .metar-head {
+      display: flex;
+      justify-content: space-between;
+      font: 500 var(--t-caption) / 1.2 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    .metar-raw {
+      font: 400 13px / 1.4 var(--font-mono);
+      color: var(--ink);
+    }
+
+    .group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+    }
+
+    .group-title {
+      font: 600 var(--t-body) / 1.2 var(--font-ui);
+      padding-bottom: var(--s1);
+      border-bottom: var(--hairline) solid var(--rule);
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 136px 1fr 96px;
+      align-items: center;
+      gap: var(--s3);
+    }
+
+    .slider-label {
+      font: 500 var(--t-caption) / 1.2 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    .track {
+      height: 6px;
+      background: var(--sheet);
+      border: var(--hairline) solid var(--rule-strong);
+      border-radius: var(--radius);
+      position: relative;
+    }
+
+    .track-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: var(--ink);
+    }
+
+    .track-thumb {
+      position: absolute;
+      top: -6px;
+      width: 14px;
+      height: 16px;
+      background: var(--sign-yellow);
+      border: var(--stroke) solid var(--ink);
+      border-radius: var(--radius);
+      transform: translateX(-50%);
+    }
+
+    .slider-val {
+      text-align: right;
+      font: 700 var(--t-body) / 1 var(--font-instr);
+    }
+
+    .season-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: var(--s2);
+    }
+
+    .season-chip {
+      min-height: 36px;
+      border: var(--hairline) solid var(--rule-strong);
+      border-radius: var(--radius);
+      background: var(--paper-raised);
+      color: var(--ink);
+      font: 500 var(--t-caption) / 1 var(--font-ui);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .season-chip.active {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+      font-weight: 600;
+    }
+
+    .sheet-foot {
+      padding-top: var(--s4);
+      border-top: var(--hairline) solid var(--rule);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--s3);
+    }
+  </style>
+</head>
+<body>
+  <div class="scene-backdrop" aria-hidden="true">
+    <div class="scene-horizon"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <aside class="sheet" aria-label="Weather and time">
+    <div class="sheet-body">
+      <header class="sheet-head">
+        <h1>Weather &amp; time</h1>
+        <a class="back-link" href="02-pause-menu.html">← Pause</a>
+      </header>
+
+      <div class="mode-row">
+        <div class="mode-btn active"><span>Live METAR</span><span class="num">KBOS</span></div>
+        <div class="mode-btn"><span>Manual weather</span></div>
+      </div>
+
+      <section class="metar-box">
+        <div class="metar-head">
+          <span>Observed 16:54Z · Easing active</span>
+          <span style="color: var(--ok-green); font-weight: 600;">Synced</span>
+        </div>
+        <p class="metar-raw">KBOS 131654Z 24011G18KT 10SM FEW035 SCT085 11/03 A3004</p>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">Wind &amp; pressure</h2>
+        <div class="slider-row">
+          <span class="slider-label">Wind direction</span>
+          <div class="track"><div class="track-fill" style="width: 67%;"></div><div class="track-thumb" style="left: 67%;"></div></div>
+          <span class="slider-val">240°</span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">Surface speed</span>
+          <div class="track"><div class="track-fill" style="width: 28%;"></div><div class="track-thumb" style="left: 28%;"></div></div>
+          <span class="slider-val">11<span class="unit">kt</span></span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">Gust peak</span>
+          <div class="track"><div class="track-fill" style="width: 36%;"></div><div class="track-thumb" style="left: 36%;"></div></div>
+          <span class="slider-val">18<span class="unit">kt</span></span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">Altimeter (QNH)</span>
+          <div class="track"><div class="track-fill" style="width: 64%;"></div><div class="track-thumb" style="left: 64%;"></div></div>
+          <span class="slider-val">30.04<span class="unit">inHg</span></span>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">Clouds &amp; precipitation</h2>
+        <div class="slider-row">
+          <span class="slider-label">Cumulus cover</span>
+          <div class="track"><div class="track-fill" style="width: 38%;"></div><div class="track-thumb" style="left: 38%;"></div></div>
+          <span class="slider-val">38%</span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">Cloud base</span>
+          <div class="track"><div class="track-fill" style="width: 30%;"></div><div class="track-thumb" style="left: 30%;"></div></div>
+          <span class="slider-val">3 500<span class="unit">ft</span></span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">Cirrus veil</span>
+          <div class="track"><div class="track-fill" style="width: 20%;"></div><div class="track-thumb" style="left: 20%;"></div></div>
+          <span class="slider-val">20%</span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">Rain / wetness</span>
+          <div class="track"><div class="track-fill" style="width: 0%;"></div><div class="track-thumb" style="left: 0%;"></div></div>
+          <span class="slider-val">Dry</span>
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">Snow / cover</span>
+          <div class="track"><div class="track-fill" style="width: 0%;"></div><div class="track-thumb" style="left: 0%;"></div></div>
+          <span class="slider-val">0%</span>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">Time of day &amp; season</h2>
+        <div class="slider-row">
+          <span class="slider-label">UTC time</span>
+          <div class="track"><div class="track-fill" style="width: 71%;"></div><div class="track-thumb" style="left: 71%;"></div></div>
+          <span class="slider-val">16:54Z</span>
+        </div>
+        <div class="season-row">
+          <div class="season-chip active">Auto</div>
+          <div class="season-chip">Spring</div>
+          <div class="season-chip">Summer</div>
+          <div class="season-chip">Autumn</div>
+          <div class="season-chip">Winter</div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="sheet-foot">
+      <button class="btn" type="button">Refresh METAR</button>
+      <button class="btn btn-primary" type="button">Apply &amp; close</button>
+    </footer>
+  </aside>
+</body>
+</html>

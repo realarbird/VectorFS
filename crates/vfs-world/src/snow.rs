@@ -12,10 +12,12 @@
 
 use crate::error::WorldError;
 use crate::stream::agent;
+use crate::stream::cache::{CacheBudget, limit_in_mib};
 use chrono::{Datelike, NaiveDate};
 use flate2::read::GzDecoder;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use vfs_core::Vec3;
 use vfs_core::geodesy::{WGS84_A, WGS84_E2, from_ecef, ned_basis, to_ecef};
@@ -239,15 +241,31 @@ fn cells(gz: &[u8]) -> Result<GzDecoder<&[u8]>, WorldError> {
     Ok(stream)
 }
 
-/// The day's maps over HTTPS, each kept under `cache_root/snow/ims1km/<year>/` as it came.
+/// The snow maps' folder under the cache root.
+pub(crate) const CACHE_DIR: &str = "snow/ims1km";
+/// The snow maps' cache size by default, 64 MiB: about 22 days' maps (m8-cache-bounds.md).
+const DEFAULT_CACHE_BYTES: u64 = 64 << 20;
+
+/// The day's maps over HTTPS, each kept under `cache_root/snow/ims1km/<year>/` as it came. The
+/// folder is held to a size, oldest written first, as Terrarium's is: `VFS_SNOW_CACHE_MB`, or 64
+/// MiB.
 pub struct SnowSource {
     agent: ureq::Agent,
     cache: Option<PathBuf>,
+    budget: Option<Arc<CacheBudget>>,
 }
 
 impl SnowSource {
     pub fn new(cache_root: Option<PathBuf>) -> Self {
-        Self { agent: agent(), cache: cache_root.map(|root| root.join("snow/ims1km")) }
+        let limit = limit_in_mib(std::env::var("VFS_SNOW_CACHE_MB").ok().as_deref(), DEFAULT_CACHE_BYTES);
+        Self::with_limit(cache_root, limit)
+    }
+
+    /// With the cache held to `limit` bytes.
+    fn with_limit(cache_root: Option<PathBuf>, limit: u64) -> Self {
+        let cache = cache_root.map(|root| root.join(CACHE_DIR));
+        let budget = cache.as_ref().map(|c| CacheBudget::for_root(c.clone(), limit, "Snow map"));
+        Self { agent: agent(), cache, budget }
     }
 
     /// The map for `date`, or for one of the three days before it when that day's isn't posted
@@ -299,8 +317,15 @@ impl SnowSource {
             .map_err(|e| WorldError::Fetch(format!("snow map: {e}")))?;
         // Only a map is kept: never a page served in its place (Antigravity's review).
         cells(&bytes)?;
-        if let Some(path) = path
-            && let Some(folder) = path.parent()
+        if let Some(path) = path {
+            self.keep(&path, &bytes);
+        }
+        Ok(Some(bytes))
+    }
+
+    /// Writes a map at `path` in the cache, and counts it against the budget.
+    fn keep(&self, path: &Path, bytes: &[u8]) {
+        if let Some(folder) = path.parent()
             && std::fs::create_dir_all(folder).is_ok()
         {
             // Write then rename, so a reader never sees half of it.
@@ -310,11 +335,16 @@ impl SnowSource {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-            if std::fs::write(&partial, &bytes).is_ok() && std::fs::rename(&partial, &path).is_err() {
-                let _ = std::fs::remove_file(&partial);
+            if std::fs::write(&partial, bytes).is_ok() {
+                if std::fs::rename(&partial, path).is_ok() {
+                    if let Some(budget) = &self.budget {
+                        budget.written(bytes.len() as u64);
+                    }
+                } else {
+                    let _ = std::fs::remove_file(&partial);
+                }
             }
         }
-        Ok(Some(bytes))
     }
 }
 

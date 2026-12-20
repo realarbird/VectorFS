@@ -36,17 +36,31 @@ Copy `target/package/VectorFS.app` into `/Applications`, and open it from there.
 - An app copied from another Mac, or downloaded, needs Finder's right-click **Open** the first
   time, then **Open** in the dialog. macOS remembers the choice.
 
+## The first launch
+
+The first launch shows the welcome screen: where the scenery comes from and where it's kept,
+whether your controls are ready, and a start at Jackson Hole (KJAC) or the hangar. Once it's
+finished, later launches skip it. They open in flight at the last flight's airport
+and runway, with the settings as they were left.
+
 ## Where it keeps things
 
-- **The cache:** `~/Library/Caches/VectorFS`. Imagery, elevation, buildings, snow maps and METAR
-  are kept there between flights. It's safe to delete; the app fetches again what it needs.
-- **Crash reports:** `~/Library/Logs/VectorFS`. They stay on this Mac.
+- **Settings:** `~/Library/Application Support/VectorFS/settings.json`. That's the graphics
+  preset, the sound, the controls' calibration and the last flight. Delete it to see the welcome
+  screen again.
+- **The cache:** `~/Library/Caches/VectorFS`. Elevation, land cover, buildings, snow maps and
+  METAR are kept there between flights. Imagery is fetched again each flight and kept in memory
+  only. The cache is safe to delete; the app fetches again what it needs.
+- **Logs and crash reports:** `~/Library/Logs/VectorFS`. There's a log for each of the last 10
+  launches (`vectorfs-<time>-<id>.log`), and a report for any crash. They stay on this Mac. A log
+  names folders on it and the airports you flew, so look before you send one.
 - **Nothing is written inside the app.** Replacing `VectorFS.app` with a newer build keeps the
   cache.
 
 ## Removing it
 
-Delete `/Applications/VectorFS.app`, `~/Library/Caches/VectorFS` and `~/Library/Logs/VectorFS`.
+Delete `/Applications/VectorFS.app`, `~/Library/Application Support/VectorFS`,
+`~/Library/Caches/VectorFS` and `~/Library/Logs/VectorFS`.
 
 ## Licenses
 

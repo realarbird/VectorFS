@@ -51,8 +51,36 @@ struct Queue {
     delivered: HashSet<(u64, TileKey)>,
     shutdown: bool,
     last_error: Option<String>,
-    failed: HashSet<TileKey>,
+    /// Tiles that failed since they last arrived, and when each may be asked for again.
+    failed: HashMap<TileKey, Again>,
     refresh_source: bool,
+}
+/// When a failed tile may be asked for again (docs/design/m8-vector-retry.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Again {
+    /// Its `failures`th failure in a row got no answer, so asking again costs the hour's budget
+    /// nothing: at `at`, on the terrain streams' schedule.
+    At { failures: u32, at: u64 },
+    /// Not until the region or the source changes: the failure may have cost the budget.
+    Never,
+}
+impl Again {
+    fn after(error: &VectorError, before: Option<Again>, now: u64) -> Self {
+        match error {
+            VectorError::Unreached(_) => {
+                let failures = match before {
+                    Some(Again::At { failures, .. }) => failures.saturating_add(1),
+                    _ => 1,
+                };
+                let wait = u64::try_from(crate::stream::retry_wait(failures).as_millis()).unwrap_or(u64::MAX);
+                Again::At { failures, at: now.saturating_add(wait) }
+            }
+            _ => Again::Never,
+        }
+    }
+    fn due(self, now: u64) -> bool {
+        matches!(self, Again::At { at, .. } if at <= now)
+    }
 }
 struct Shared {
     queue: Mutex<Queue>,
@@ -68,7 +96,12 @@ pub struct VectorStatus {
     pub resident_bytes: usize,
     pub queued: usize,
     pub in_flight: bool,
+    /// The last failure's text, while any tile is still failed; a setup failure's, for good.
     pub last_error: Option<String>,
+    /// The tiles the last `want` asked for that have failed since they last arrived, whether or
+    /// not they're due to be asked for again (docs/design/m8-data-status-2.md,
+    /// m8-vector-retry.md).
+    pub failing: usize,
 }
 pub struct VectorStream {
     shared: Arc<Shared>,
@@ -76,12 +109,24 @@ pub struct VectorStream {
     thread: Option<JoinHandle<()>>,
     tiles: HashMap<TileKey, (Arc<VectorTile>, u64)>,
     clock: u64,
+    failing: usize,
 }
 impl VectorStream {
     pub fn new(config: VectorConfig) -> Result<Self> {
         let region = match &config {
             VectorConfig::Public { region, .. } | VectorConfig::Local { region, .. } => region.clone(),
         };
+        Self::spawn(region, move |shared, send| run(shared, send, config))
+    }
+    /// A stream on `client`, for tests that drive the public source through a fake transport.
+    #[cfg(test)]
+    pub(super) fn with_client(region: VectorRegion, client: Client) -> Result<Self> {
+        Self::spawn(region, move |shared, send| work(shared, send, Source::Public(client)))
+    }
+    fn spawn(
+        region: VectorRegion,
+        worker: impl FnOnce(Arc<Shared>, SyncSender<Completed>) + Send + 'static,
+    ) -> Result<Self> {
         let shared = Arc::new(Shared {
             queue: Mutex::new(Queue {
                 region,
@@ -92,7 +137,7 @@ impl VectorStream {
                 delivered: HashSet::new(),
                 shutdown: false,
                 last_error: None,
-                failed: HashSet::new(),
+                failed: HashMap::new(),
                 refresh_source: false,
             }),
             ready: Condvar::new(),
@@ -100,13 +145,19 @@ impl VectorStream {
         let (send, results) = mpsc::sync_channel(RESULTS);
         let work = Arc::clone(&shared);
         let thread =
-            thread::Builder::new().name("vector-scenery".into()).spawn(move || run(work, send, config))?;
-        Ok(Self { shared, results, thread: Some(thread), tiles: HashMap::new(), clock: 0 })
+            thread::Builder::new().name("vector-scenery".into()).spawn(move || worker(work, send))?;
+        Ok(Self { shared, results, thread: Some(thread), tiles: HashMap::new(), clock: 0, failing: 0 })
     }
     /// Replaces queued demand; coalesces keys and discards work outside the explicit region.
     pub fn want(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>) -> usize {
+        self.want_at(keys, WallClock.now())
+    }
+    /// `want` at `now`, in milliseconds since the epoch. A failed tile is queued again only once
+    /// it's due, and counted failing until it arrives (m8-vector-retry.md).
+    fn want_at(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>, now: u64) -> usize {
         let mut q = self.shared.queue.lock().unwrap();
         let mut best: HashMap<TileKey, f32> = HashMap::new();
+        let mut failing = HashSet::new();
         for (key, priority) in keys {
             if !priority.is_finite() {
                 continue;
@@ -114,8 +165,14 @@ impl VectorStream {
             let Ok(key) = vector_key(key) else {
                 continue;
             };
-            if !q.region.keys.contains(&key) || q.failed.contains(&key) {
+            if !q.region.keys.contains(&key) {
                 continue;
+            }
+            if let Some(&again) = q.failed.get(&key) {
+                failing.insert(key);
+                if !again.due(now) {
+                    continue;
+                }
             }
             if self
                 .tiles
@@ -133,6 +190,7 @@ impl VectorStream {
             let e = best.entry(key).or_insert(priority);
             *e = e.max(priority);
         }
+        self.failing = failing.len();
         q.wanted = best.into_iter().collect();
         q.wanted.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         let n = q.wanted.len();
@@ -152,8 +210,25 @@ impl VectorStream {
         self.tiles.clear();
         self.shared.ready.notify_all();
     }
+    /// Moves the region without starting it again (buildings-along-the-route.md): tiles resident
+    /// in both regions stay, and so do their failure records, so a tile that failed for good is
+    /// asked for again only once it has left the region and come back. A result on its way for a
+    /// tile the new region holds is delivered; one for a tile it doesn't isn't. Call `want` again.
+    pub fn move_region(&mut self, region: VectorRegion) {
+        let mut q = self.shared.queue.lock().unwrap();
+        let keys = &region.keys;
+        q.wanted.retain(|(k, _)| keys.contains(k));
+        q.resident.retain(|k| keys.contains(k));
+        q.failed.retain(|k, _| keys.contains(k));
+        if q.failed.is_empty() {
+            q.last_error = None;
+        }
+        self.tiles.retain(|k, _| keys.contains(k));
+        q.region = region;
+        self.shared.ready.notify_all();
+    }
     /// Explicitly accept a freshly discovered public generation. Clears published scenery and
-    /// stale results, retaining the same region ledger and disk history. Call `want` again.
+    /// stale results, keeping the hour's request budget and disk history. Call `want` again.
     pub fn refresh_source(&mut self) {
         let mut q = self.shared.queue.lock().unwrap();
         q.epoch = q.epoch.wrapping_add(1);
@@ -180,10 +255,16 @@ impl VectorStream {
             queued: q.wanted.len(),
             in_flight: q.inflight.is_some(),
             last_error: q.last_error.clone(),
+            failing: self.failing,
         }
     }
     /// Takes at most eight results. No IO or decode is performed by this nonblocking call.
     pub fn poll(&mut self) -> Vec<VectorArrival> {
+        self.poll_at(WallClock.now())
+    }
+    /// `poll` at `now`, in milliseconds since the epoch: when a failed tile may be asked for again
+    /// counts from it.
+    fn poll_at(&mut self, now: u64) -> Vec<VectorArrival> {
         let mut out = Vec::new();
         for _ in 0..RESULTS {
             let Ok(done) = self.results.try_recv() else {
@@ -199,6 +280,14 @@ impl VectorStream {
                 continue;
             }
             q.wanted.retain(|(k, _)| *k != done.arrival.key);
+            if done.arrival.result.is_ok() {
+                q.failed.remove(&done.arrival.key);
+                // The last failure's text stands while any tile is still failed
+                // (m8-vector-retry.md, "Follow-up: the stale last error").
+                if q.failed.is_empty() {
+                    q.last_error = None;
+                }
+            }
             if let Ok(tile) = &done.arrival.result {
                 if tile.decoded_bytes <= MAX_RESIDENT_BYTES
                     && done.arrival.origin != Some(TileOrigin::NetworkNoStore)
@@ -220,7 +309,8 @@ impl VectorStream {
                 }
             } else if let Err(e) = &done.arrival.result {
                 q.last_error = Some(e.to_string());
-                q.failed.insert(done.arrival.key);
+                let before = q.failed.get(&done.arrival.key).copied();
+                q.failed.insert(done.arrival.key, Again::after(e, before, now));
             }
             out.push(done.arrival);
             self.shared.ready.notify_all();
@@ -244,22 +334,67 @@ enum Source {
     Public(Client),
     Local(LocalPack),
 }
+/// A tile's inner tries: how many have failed, and when the next may go.
+type Retries = HashMap<(u64, TileKey), (u8, u64)>;
+/// What the worker does with a load's result (`error` is `None` for a tile): `Some(until)` holds
+/// the tile and tries it again then; `None` sends the result out. A failure on the network is
+/// tried four times, held 2, 4 and 8 s; the rate gate's `Deferred` holds without counting.
+/// A result that goes out ends the tile's tries, so its next failure starts from the first
+/// (m8-vector-retry.md, "Review polish").
+fn after_load(
+    retries: &mut Retries,
+    epoch: u64,
+    key: TileKey,
+    error: Option<&VectorError>,
+    now: u64,
+) -> Option<u64> {
+    let tries = retries.get(&(epoch, key)).map_or(0, |r| r.0);
+    let held = match error {
+        Some(VectorError::Deferred(until)) => Some((tries, *until)),
+        Some(
+            e @ (VectorError::Http(_)
+            | VectorError::Unreached(_)
+            | VectorError::Io(_)
+            | VectorError::RetryAfter(_)),
+        ) => {
+            let tries = tries.saturating_add(1);
+            (tries < 4).then(|| {
+                let backoff = now.saturating_add(1000 * (1 << tries));
+                match e {
+                    VectorError::RetryAfter(until) => (tries, backoff.max(*until)),
+                    _ => (tries, backoff),
+                }
+            })
+        }
+        _ => None,
+    };
+    match held {
+        Some((tries, until)) => {
+            retries.insert((epoch, key), (tries, until));
+            Some(until)
+        }
+        None => {
+            retries.remove(&(epoch, key));
+            None
+        }
+    }
+}
 fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
     let source = match config {
         VectorConfig::Public { cache_directory, offline, limits, .. } => {
-            Disk::new(cache_directory.join("openfreemap/v1"), limits)
+            Disk::new(cache_directory.join(super::cache::CACHE_DIR), limits)
                 .map(|d| Source::Public(Client::new(d, offline)))
         }
         VectorConfig::Local { directory, .. } => LocalPack::open(directory).map(Source::Local),
     };
-    let mut source = match source {
-        Ok(s) => s,
-        Err(e) => {
-            shared.queue.lock().unwrap().last_error = Some(e.to_string());
-            return;
-        }
-    };
-    let mut retries: HashMap<(u64, TileKey), (u8, u64)> = HashMap::new();
+    match source {
+        Ok(source) => work(shared, send, source),
+        Err(e) => shared.queue.lock().unwrap().last_error = Some(e.to_string()),
+    }
+}
+/// The worker's loop: loads the wanted tiles from `source` one at a time and hands them out.
+fn work(shared: Arc<Shared>, send: SyncSender<Completed>, mut source: Source) {
+    let mut retries = Retries::new();
     loop {
         let (epoch, key, region, refresh_source) = {
             let mut q = shared.queue.lock().unwrap();
@@ -295,27 +430,7 @@ fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
                 .and_then(|b| decode_tile(key, &p.generation, &b))
                 .map(|t| (t, TileOrigin::LocalPack)),
         };
-        let now = WallClock.now();
-        let deferred = match &loaded {
-            Err(VectorError::Deferred(until)) => Some(*until),
-            Err(VectorError::Http(_) | VectorError::Io(_) | VectorError::RetryAfter(_)) => {
-                let (attempt, _) = retries.entry((epoch, key)).or_insert((0, 0));
-                *attempt += 1;
-                if *attempt < 4 {
-                    let backoff = now.saturating_add(1000 * (1 << *attempt));
-                    Some(match loaded.as_ref().err() {
-                        Some(VectorError::RetryAfter(until)) => backoff.max(*until),
-                        _ => backoff,
-                    })
-                } else {
-                    None
-                }
-            }
-            _ => None,
-        };
-        if let Some(until) = deferred {
-            let attempt = retries.get(&(epoch, key)).map_or(0, |r| r.0);
-            retries.insert((epoch, key), (attempt, until));
+        if after_load(&mut retries, epoch, key, loaded.as_ref().err(), WallClock.now()).is_some() {
             let mut q = shared.queue.lock().unwrap();
             if q.inflight == Some((epoch, key)) {
                 q.inflight = None;

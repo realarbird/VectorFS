@@ -16,7 +16,7 @@ use crate::{
     vector::{Geometry as TileGeometry, VectorTile, decode_tile},
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{Arc, OnceLock},
     time::Instant,
 };
@@ -476,6 +476,28 @@ fn gate_7_the_index_changes_no_bits_at_kjac() {
         let n = check_index_bits(&p, 2.0);
         println!("gate 7: {n} points, {} shapes, a {} m cell", p.shapes.len(), p.index.cell);
     }
+}
+
+/// What the drawing reads of a generated layout (`PavementLayout::generated`, step 3): the same
+/// validated layout the surface installs, so the bake's taxiways by name, its aprons, and its
+/// centrelines on paved ground; and a layout for another airport is refused, as the surface
+/// refuses it.
+#[test]
+fn a_generated_layout_is_drawn_from_its_own_features() {
+    let a = kjac();
+    let g = generated(&a, &fixture_tiles());
+    let drawn = PavementLayout::generated(&a, &g).unwrap();
+    let bake = PavementLayout::for_airport(&a).unwrap().unwrap();
+    let names = |l: &PavementLayout| l.taxiways().iter().map(|t| t.name.clone()).collect::<BTreeSet<_>>();
+    assert_eq!(names(&drawn), names(&bake));
+    assert!(!drawn.aprons().is_empty() && !bake.aprons().is_empty());
+    for taxiway in bake.taxiways() {
+        for p in &taxiway.points {
+            assert!(drawn.paved(p[0], p[1]), "{:?} at {p:?}", taxiway.name);
+        }
+    }
+    let kbos = find_airport("KBOS").unwrap();
+    assert!(PavementLayout::generated(&kbos, &g).is_err());
 }
 
 /// Gate 9, its hash part: the layout's hash changes with a tile's content hash, the generation,

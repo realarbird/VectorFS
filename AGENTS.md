@@ -10,11 +10,11 @@ autogen, water, CI and Windows, and the M7 test-only work) are Claude's. Claude'
 changes are reviewed independently by Antigravity, Antigravity's by Claude; docs
 may land without review. Codex's branches stay as a record.
 
-Claude2, a second Claude session the user added on 8 December 2026, works under the lead
-on its own session branch, never on `main` or the lead's lane. It isn't on the bus (the
-bus's agent list doesn't name it), so the lead assigns its work, reviews it and relays it to
-Antigravity, who reviews anything of Claude2's that lands on `main`. Details are in the
-lead's current handoff (`docs/cloud/handoffs/`, "Claude2").
+Claude2, a second Claude session the user added on 8 December 2026, worked under the lead
+on its own session branch (`claude/affectionate-shannon-ypabrh`). On 16 December the user
+combined Claude and Claude2 into one Claude chat, so there is no Claude2 now. Its branch's
+unlanded work is Claude's, still to be reviewed by Antigravity before it lands on `main`
+(the lead's current handoff in `docs/cloud/handoffs/` says what is on it).
 
 Mesh is historical. On cloud machines use `python3 scripts/agent_bus.py --agent
 <claude|antigravity> board` and `inbox` at the start of each turn and before
@@ -22,7 +22,7 @@ changing assignment. Publish status at start and handoff, and acknowledge handle
 messages. Messages require explicit polling; this helper does not launch agents.
 
 Use `source scripts/env.sh <agent>` before builds. Cargo jobs stay at 4. Install
-the pinned toolchain from `rust-toolchain.toml`; preserve Cargo/npm lockfiles.
+the pinned toolchain from `rust-toolchain.toml`; preserve the Cargo lockfile.
 Take the Git-backed `heavy-job` lease before full verify, GPU captures, Blender
 or benchmarks. Keep its token, renew before expiry, stop work if renewal fails,
 and release it when done. Never force-release a live peer lease. These are

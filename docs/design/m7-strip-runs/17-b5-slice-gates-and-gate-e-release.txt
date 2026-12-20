@@ -1,0 +1,78 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::profile_runs::slice_gate_3_the_profile_is_symmetric strips::profile_runs::slice_gate_4_the_profile_converges strips::gate_e_profile::gate_e_the_profile_s_strips_and_sections_reproduce_it strips::gate_e_profile::gate_e_the_profile_s_signs_are_the_legacy_s strips::profile_runs::gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way strips::profile_runs::gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest --include-ignored --nocapture --test-threads=1
+# commit: 4478f7fdb0c67a72fa5f8ff022f976e84dbf06dd
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-14T13:22:09Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 6 tests
+test strips::gate_e_profile::gate_e_the_profile_s_signs_are_the_legacy_s ... B: α → ΔCZ: strips -4.540574e-2, legacy -4.577075e-2
+B: β → ΔCY: strips -2.236766e-3, legacy -3.405381e-3
+B: β → ΔCn: strips +7.368966e-4, legacy +1.024413e-3
+B: p → ΔCl: strips -3.866405e-3, legacy -3.794313e-3
+B: r → ΔCn: strips -5.306816e-4, legacy -6.109472e-4
+B: elevator → ΔCm: strips +3.141595e-2, legacy +3.593284e-2
+B: trim → ΔCm: strips +1.333466e-2, legacy +1.769517e-2
+B: aileron → ΔCl: strips +5.164438e-3, legacy +6.268771e-3
+B: rudder → ΔCY: strips -3.275874e-3, legacy -4.577846e-3
+B: rudder → ΔCn: strips +1.293864e-3, legacy +1.664671e-3
+B: flaps → ΔCZ: strips -3.065173e-2, legacy -3.468569e-2
+D at ω 0.2: α → ΔCZ: strips -4.459701e-2, legacy -4.577075e-2
+D at ω 0.2: β → ΔCY: strips -2.384678e-3, legacy -3.405381e-3
+D at ω 0.2: β → ΔCn: strips +7.922214e-4, legacy +1.024413e-3
+D at ω 0.2: p → ΔCl: strips -3.800460e-3, legacy -3.794313e-3
+D at ω 0.2: r → ΔCn: strips -5.680346e-4, legacy -6.109472e-4
+D at ω 0.2: elevator → ΔCm: strips +3.345989e-2, legacy +3.593284e-2
+D at ω 0.2: trim → ΔCm: strips +1.426144e-2, legacy +1.769517e-2
+D at ω 0.2: aileron → ΔCl: strips +5.038054e-3, legacy +6.268771e-3
+D at ω 0.2: rudder → ΔCY: strips -3.507089e-3, legacy -4.577846e-3
+D at ω 0.2: rudder → ΔCn: strips +1.377801e-3, legacy +1.664671e-3
+D at ω 0.2: flaps → ΔCZ: strips -2.984376e-2, legacy -3.468569e-2
+ok
+test strips::gate_e_profile::gate_e_the_profile_s_strips_and_sections_reproduce_it ... geometry at 12, 6, 6: passed
+sections at 12, 6, 6: passed
+geometry at 16, 8, 8: passed
+sections at 16, 8, 8: passed
+geometry at 32, 16, 16: passed
+sections at 32, 16, 16: passed
+ok
+test strips::profile_runs::gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way ... ground: across 1.5 b, the largest change over ±1e-9 b is 4.582e-12
+ground: across 2 b, the largest change over ±1e-9 b is 0.000e0
+ground: across the floor's start, the largest change over ±1e-9 b is 4.752e-10
+ground: the wing at α 6°, h/b 0.1: CL 0.85833 (free 0.83782), induced drag 0.01396 (free 0.02772)
+ground: across 1.5 b, the largest change over ±1e-9 b is 5.089e-12
+ground: across 2 b, the largest change over ±1e-9 b is 0.000e0
+ground: across the floor's start, the largest change over ±1e-9 b is 5.095e-10
+ground: the wing at α 6°, h/b 0.1: CL 0.85036 (free 0.82596), induced drag 0.01448 (free 0.02900)
+ok
+test strips::profile_runs::gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest ... finiteness: 1168128 evaluations
+B: 0 failures, 106.9 s
+finiteness: 1168128 evaluations
+D at ω 0.2: 0 failures, 589.3 s
+ok
+test strips::profile_runs::slice_gate_3_the_profile_is_symmetric ... gate 3, B at 12, 6, 6, 93 cases: CX 5.55e-17, CY 2.78e-17, CZ 3.33e-16, Cl 7.13e-17, Cm 1.94e-16, Cn 2.60e-17
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 2.78e-17, CY 3.42e-17, CZ 4.44e-16, Cl 7.10e-17, Cm 1.11e-16, Cn 9.12e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 4.16e-17, CY 2.00e-17, CZ 6.66e-16, Cl 7.87e-17, Cm 2.22e-16, Cn 1.73e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 2.78e-17, CY 1.39e-17, CZ 6.66e-16, Cl 1.02e-16, Cm 1.11e-16, Cn 1.31e-17
+gate 3, B at 32, 16, 16, 93 cases: CX 1.11e-16, CY 5.55e-17, CZ 6.66e-16, Cl 1.53e-16, Cm 4.58e-16, Cn 1.46e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 8.33e-17, CY 2.08e-17, CZ 4.44e-16, Cl 1.68e-16, Cm 1.11e-16, Cn 1.04e-17
+ok
+test strips::profile_runs::slice_gate_4_the_profile_converges ... gate 4, B: 87 cases attached, 6 past stall
+  attached, 16 vs 32, worst in % of G: CX 0.82% (α 0°, q̂ -0.02); CY 1.14% (α 0°, β -10°); CZ 0.87% (α 0°, elevator 25°); Cl 0.70% (α 0°, aileron 20°); Cm 1.71% (α 0°, flaps 30°, h/b 0.1); Cn 1.25% (α 0°, β 10°)
+  attached, 12 vs 32, worst in % of G: CX 2.29% (α 0°, aileron 20°); CY 1.88% (α 0°, β -10°); CZ 1.35% (α 0°, elevator 25°); Cl 0.77% (α 0°, p̂ -0.05); Cm 3.20% (α 0°, flaps 30°, h/b 0.1); Cn 2.06% (α 0°, β 10°)
+  past stall, 16 vs 32, worst in % of G (reported): CX 0.63% (α 4°, elevator 25°); CY 0.10% (α 8°, aileron 20°); CZ 0.69% (α 4°, elevator 25°); Cl 0.15% (α 8°, aileron 20°); Cm 1.25% (α 8°, aileron -20°); Cn 0.51% (α 8°, aileron 20°)
+  past stall over 5% of G (reported, not gated): none
+  the dropped wake (amendment 6): |d_s| / |V_s| at most 6.467e-2, |V_s| changed at most 6.467e-2
+gate 4, D at ω 0.2: 88 cases attached, 5 past stall
+  attached, 16 vs 32, worst in % of G: CX 0.78% (α 0°, q̂ -0.02); CY 1.17% (α 0°, rudder 25°); CZ 0.94% (α 0°, elevator 25°); Cl 0.73% (α 0°, aileron 20°); Cm 1.60% (α 0°, flaps 30°, h/b 0.1); Cn 1.24% (α 0°, β -10°)
+  attached, 12 vs 32, worst in % of G: CX 2.10% (α 0°, aileron -20°); CY 1.87% (α 0°, rudder 25°); CZ 1.48% (α 0°, elevator 25°); Cl 0.88% (α 0°, aileron 20°); Cm 2.50% (α 8°, β 10°); Cn 2.00% (α 0°, β -10°)
+  past stall, 16 vs 32, worst in % of G (reported): CX 1.85% (α 4°, elevator -25°); CY 1.07% (α 8°, aileron -20°); CZ 2.13% (α 4°, elevator -25°); Cl 1.41% (α 8°, aileron -20°); Cm 5.75% (α 4°, elevator -25°); Cn 0.16% (α 8°, aileron -20°)
+  past stall over 5% of G (reported, not gated): α 4°, elevator -25°: Cm 5.75% of G; α 8°, elevator 25°: Cm 5.30% of G
+  the dropped wake (amendment 6): |d_s| / |V_s| at most 6.736e-2, |V_s| changed at most 6.736e-2
+ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 261 filtered out; finished in 696.85s
+
+
+# end: 2026-12-14T13:33:46Z, 697 s, exit 0

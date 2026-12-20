@@ -442,7 +442,9 @@ blocked by account billing, so do not report a Windows pass from macOS results.
 
 ## Calibration and completion evidence
 
-`tests/acceptance/support/reference-c172s.ts` identifies its published POH edition,
+`tests/acceptance/support/reference-c172s.ts` (since M8 part 8, its Rust port
+`reference_c172s` in `crates/vfs-sim/tests/acceptance.rs`, with the edition in
+`acceptance.md` beside it) identifies its published POH edition,
 conditions, primary rows and already-used `HELD_OUT` rows. Those latter rows are
 regressions now, not fresh validation. Existing frozen traces/tolerances at
 `c6db946` are immutable and continue to gate the legacy path independently.

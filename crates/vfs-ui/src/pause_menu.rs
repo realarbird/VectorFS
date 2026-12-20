@@ -224,17 +224,19 @@ pub enum PauseAction {
     WeatherAndTime,
     SectionalMap,
     ControlsAndCalibration,
+    GraphicsAndAudio,
     EndFlightToHangar,
     QuitToDesktop,
 }
 
 impl PauseAction {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::ResumeFlight,
         Self::RestartApproach,
         Self::WeatherAndTime,
         Self::SectionalMap,
         Self::ControlsAndCalibration,
+        Self::GraphicsAndAudio,
         Self::EndFlightToHangar,
         Self::QuitToDesktop,
     ];
@@ -242,10 +244,11 @@ impl PauseAction {
     pub const fn label(self) -> &'static str {
         match self {
             Self::ResumeFlight => "Resume flight",
-            Self::RestartApproach => "Restart from 5 nm final",
+            Self::RestartApproach => "Restart from 3 nm final",
             Self::WeatherAndTime => "Weather & time",
             Self::SectionalMap => "Sectional map & navlog",
             Self::ControlsAndCalibration => "Controls & calibration",
+            Self::GraphicsAndAudio => "Graphics & audio",
             Self::EndFlightToHangar => "End flight — return to hangar",
             Self::QuitToDesktop => "Quit to desktop",
         }
@@ -258,6 +261,7 @@ impl PauseAction {
             Self::WeatherAndTime => "Adjust live METAR, wind layers, visibility, or local solar time",
             Self::SectionalMap => "Inspect airspace, frequencies, and terrain profile",
             Self::ControlsAndCalibration => "Response curves, axis deadzones, and peripheral bindings",
+            Self::GraphicsAndAudio => "Presets, render scale, audio mute, and scenery cache",
             Self::EndFlightToHangar => "Close current session and open free-flight setup",
             Self::QuitToDesktop => "Exit VectorFS",
         }
@@ -270,8 +274,15 @@ impl PauseAction {
             Self::WeatherAndTime => "W",
             Self::SectionalMap => "M",
             Self::ControlsAndCalibration => "C",
+            Self::GraphicsAndAudio => "G",
             Self::EndFlightToHangar => "O",
-            Self::QuitToDesktop => "⌘Q",
+            Self::QuitToDesktop => {
+                if cfg!(target_os = "macos") {
+                    "⌘Q"
+                } else {
+                    "Ctrl+Q"
+                }
+            }
         }
     }
 
@@ -294,7 +305,7 @@ pub struct PauseMenuLayout {
     pub state_block_rect: KurboRect,
     pub state_cells: [KurboRect; 6],
     pub menu_list_rect: KurboRect,
-    pub button_rects: [KurboRect; 7],
+    pub button_rects: [KurboRect; 8],
     pub divider_y: f64,
     pub footer_rect: KurboRect,
     pub airport_strip_visible: bool,
@@ -367,7 +378,7 @@ impl PauseMenuLayout {
             )
         };
 
-        // Compute button height so all 7 rows + header + state block + footer fit inside `vh`
+        // Compute button height so all 8 rows + header + state block + footer fit inside `vh`
         let state_block_total = 2.0 * sb_pad_v + sb_grid_top + 2.0 * sb_cell_h + sb_row_gap;
         let menu_chrome = 2.0 * ml_pad_v
             + ml_hdr_h
@@ -375,10 +386,10 @@ impl PauseMenuLayout {
             + 1.0
             + div_margin_top
             + div_margin_bottom
-            + 8.0 * btn_gap;
+            + 9.0 * btn_gap;
         let avail_for_buttons = vh - header_h - state_block_total - footer_h - menu_chrome;
         let btn_h =
-            if compact_vertical { (avail_for_buttons / 7.0).floor().clamp(38.0, 56.0) } else { 60.0_f32 };
+            if compact_vertical { (avail_for_buttons / 8.0).floor().clamp(38.0, 56.0) } else { 60.0_f32 };
 
         let mut tree: TaffyTree<()> = TaffyTree::new();
 
@@ -452,7 +463,7 @@ impl PauseMenuLayout {
             })
             .expect("taffy menu section header");
 
-        let mut button_nodes = [NodeId::from(0usize); 7];
+        let mut button_nodes = [NodeId::from(0usize); 8];
         for slot in &mut button_nodes {
             *slot = tree
                 .new_leaf(Style {
@@ -490,9 +501,10 @@ impl PauseMenuLayout {
             button_nodes[2],
             button_nodes[3],
             button_nodes[4],
-            divider_node,
             button_nodes[5],
+            divider_node,
             button_nodes[6],
+            button_nodes[7],
         ];
         let menu_list_node = tree
             .new_with_children(
@@ -819,7 +831,7 @@ impl PauseMenu {
             .map(|idx| PauseAction::ALL[idx])
     }
 
-    fn hit_test_rects(rects: &[KurboRect; 7], x: f64, y: f64) -> Option<usize> {
+    fn hit_test_rects(rects: &[KurboRect; 8], x: f64, y: f64) -> Option<usize> {
         rects.iter().position(|r| x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)
     }
 
@@ -935,12 +947,16 @@ impl PauseMenu {
                 self.focused_index = 4;
                 (true, Some(PauseAction::ControlsAndCalibration))
             }
-            KeyCode::KeyO => {
+            KeyCode::KeyG => {
                 self.focused_index = 5;
+                (true, Some(PauseAction::GraphicsAndAudio))
+            }
+            KeyCode::KeyO => {
+                self.focused_index = 6;
                 (true, Some(PauseAction::EndFlightToHangar))
             }
             KeyCode::KeyQ if self.modifiers.super_key() || self.modifiers.control_key() => {
-                self.focused_index = 6;
+                self.focused_index = 7;
                 (true, Some(PauseAction::QuitToDesktop))
             }
             _ => (false, None),
@@ -1099,7 +1115,7 @@ impl PauseMenu {
         let cells_data: [(&str, &str, &str, &str); 6] = [
             ("Altitude", &alt_msl, "ft", &alt_agl),
             ("Airspeed", &ias_str, "kt", summary.airspeed_regime()),
-            ("Heading / Track", &hdg_str, "M", &trk_str),
+            ("Heading / Track", &hdg_str, "T", &trk_str),
             ("Fuel remaining", &fuel_str, "gal", &endur_str),
             ("Surface wind", &wind_dir_str, &wind_spd_unit, summary.wind_crosswind_note()),
             ("Altimeter", &altim_inhg, "inHg", &altim_hpa),
@@ -1421,7 +1437,7 @@ mod tests {
         assert!(layout.state_block_rect.y0 >= layout.header_rect.y1 - 0.5);
         assert!(layout.menu_list_rect.y0 >= layout.state_block_rect.y1 - 0.5);
 
-        for i in 0..7 {
+        for i in 0..8 {
             let r = layout.button_rects[i];
             assert!(r.width() >= 380.0, "button {i} width {} on {width}x{height}", r.width());
             assert!(r.height() >= 38.0, "button {i} height {} on {width}x{height}", r.height());
@@ -1440,8 +1456,8 @@ mod tests {
                 );
             }
         }
-        assert!(layout.divider_y > layout.button_rects[4].y1);
-        assert!(layout.divider_y < layout.button_rects[5].y0);
+        assert!(layout.divider_y > layout.button_rects[5].y1);
+        assert!(layout.divider_y < layout.button_rects[6].y0);
         assert!(layout.footer_rect.y1 <= f64::from(height) + 0.5);
 
         if layout.airport_strip_visible {

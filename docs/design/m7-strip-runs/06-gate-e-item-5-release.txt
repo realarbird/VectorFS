@@ -1,0 +1,20 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact --ignored strips::profile_runs::gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest --nocapture
+# commit: d52cb7472c9bb4ee352434781e424c457b5bab3a
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-13T15:35:47Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::profile_runs::gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest has been running for over 60 seconds
+finiteness: 1168128 evaluations
+B: 0 failures, 105.2 s
+finiteness: 1168128 evaluations
+D at ω 0.2: 0 failures, 570.2 s
+test strips::profile_runs::gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 243 filtered out; finished in 675.46s
+
+
+# end: 2026-12-13T15:47:02Z, 675 s, exit 0

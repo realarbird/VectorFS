@@ -1,7 +1,9 @@
 //! Repository tasks. `cargo xtask verify` runs every check CI runs, in the same order, and
-//! `cargo xtask package` lays out the app for the user to try (`package.rs`).
+//! `cargo xtask package` lays out the app for the user to try (`package.rs`), and
+//! `cargo xtask seed` writes an airport's seed manifest (`seed.rs`).
 
 mod package;
+mod seed;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,7 +23,8 @@ fn main() -> ExitCode {
         Some("verify") => verify(),
         Some("scan") => scan(),
         Some("package") => package::run(&args[1..]),
-        _ => Err("usage: cargo xtask <verify|scan|package>".to_owned()),
+        Some("seed") => seed::run(&args[1..]),
+        _ => Err("usage: cargo xtask <verify|scan|package|seed>".to_owned()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

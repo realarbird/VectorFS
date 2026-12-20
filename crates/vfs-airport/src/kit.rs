@@ -381,6 +381,22 @@ impl Layout {
         }
         Ok(out)
     }
+
+    /// `[south, west, north, east]` (radians) round every structure's footprint corners, each
+    /// footprint widened by `margin_m`: the box whose ground a placement reads, for
+    /// `TerrainSampler::content_over` (docs/design/m8-kit-placement.md).
+    pub fn bounds(&self, airport: &Airport, margin_m: f64) -> Result<[f64; 4], KitError> {
+        let mut bounds = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        for footprint in self.structure_footprints(airport, margin_m)? {
+            for (lat, lon) in footprint.corners {
+                bounds = [bounds[0].min(lat), bounds[1].min(lon), bounds[2].max(lat), bounds[3].max(lon)];
+            }
+        }
+        if !bounds.iter().all(|v| v.is_finite()) {
+            return Err(KitError::InvalidLayout("a layout with no structures has no bounds".into()));
+        }
+        Ok(bounds)
+    }
 }
 
 /// Horizontal geodetic footprint quad (`[(lat_rad, lon_rad); 4]`) of one kit structure.
@@ -758,11 +774,12 @@ fn sample_footprint_point(
     lat_rad: f64,
     lon_rad: f64,
 ) -> Result<(f64, TerrainQuality), KitError> {
-    let sample = surface.sample(lat_rad, lon_rad);
-    if sample.quality == TerrainQuality::Stale || !sample.height_ellipsoid.is_finite() {
+    // `sample`'s height and quality, without its normal (docs/design/m8-kit-placement.md).
+    let (height_ellipsoid, quality) = surface.height_and_quality(lat_rad, lon_rad);
+    if quality == TerrainQuality::Stale || !height_ellipsoid.is_finite() {
         return Err(KitError::TerrainNotReady { id: id.to_owned() });
     }
-    Ok((sample.height_ellipsoid, sample.quality))
+    Ok((height_ellipsoid, quality))
 }
 
 /// Places every structure in `layout` onto `airport` and `surface`.
@@ -2201,5 +2218,185 @@ emission_profile = "hangar"
                 assert!((p.model_to_ecef.determinant() - 1.0).abs() < 1e-12);
             }
         }
+    }
+
+    // ---- docs/design/m8-kit-placement.md, gates 1 to 3 ----
+
+    /// Forwards only `sample` (and the two required reads), so placement through it takes
+    /// `height_and_quality`'s default: today's read.
+    #[derive(Debug)]
+    struct SampleOnly<'a>(&'a dyn TerrainSampler);
+
+    impl TerrainSampler for SampleOnly<'_> {
+        fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+            self.0.sample(lat, lon)
+        }
+        fn geoid(&self, lat: f64, lon: f64) -> f64 {
+            self.0.geoid(lat, lon)
+        }
+        fn ready(&self, lat: f64, lon: f64) -> bool {
+            self.0.ready(lat, lon)
+        }
+    }
+
+    fn quality_index(quality: TerrainQuality) -> usize {
+        match quality {
+            TerrainQuality::Patched => 0,
+            TerrainQuality::Dem => 1,
+            TerrainQuality::Parent => 2,
+            TerrainQuality::Stale => 3,
+        }
+    }
+
+    /// Compares the cheaper read with `sample` at every point of an `n` by `n` grid over
+    /// `[south, west, north, east]`, bit for bit, and counts each quality met.
+    fn compare_reads(
+        surface: &dyn TerrainSampler,
+        [south, west, north, east]: [f64; 4],
+        n: usize,
+    ) -> [usize; 4] {
+        let mut counts = [0; 4];
+        for i in 0..n {
+            let lat = south + (north - south) * (i as f64 + 0.5) / n as f64;
+            for j in 0..n {
+                let lon = west + (east - west) * (j as f64 + 0.5) / n as f64;
+                let full = surface.sample(lat, lon);
+                let (height, quality) = surface.height_and_quality(lat, lon);
+                assert_eq!(
+                    height.to_bits(),
+                    full.height_ellipsoid.to_bits(),
+                    "height at ({lat}, {lon}): {height} against sample's {}",
+                    full.height_ellipsoid
+                );
+                assert_eq!(quality, full.quality, "quality at ({lat}, {lon})");
+                counts[quality_index(quality)] += 1;
+            }
+        }
+        counts
+    }
+
+    fn kjac_geoid() -> Arc<Geoid> {
+        let bytes = fs::read(repo_root().join("public/assets/geoid-egm96-15.pgm")).expect("read geoid");
+        Arc::new(Geoid::parse_pgm(&bytes).expect("parse EGM96 PGM"))
+    }
+
+    /// Gate 1: the cheaper read is `sample`'s height and quality, bit for bit, on the fixture
+    /// surface over its nine z11 tiles and the kit's box, and on empty snapshots (Stale).
+    #[test]
+    fn height_and_quality_is_samples_height_and_quality_bit_for_bit() {
+        use vfs_world::surface::HeldSurface;
+        let (kjac, surface) = kjac_world_surface();
+        let kit_box = Layout::kjac().unwrap().bounds(&kjac, 2.0).unwrap();
+        // The fixture's z11 tiles: x 393 to 395, y 746 to 748.
+        let n = 2048.0_f64;
+        let lat_of = |y: f64| (std::f64::consts::PI * (1.0 - 2.0 * y / n)).sinh().atan();
+        let lon_of = |x: f64| x / n * std::f64::consts::TAU - std::f64::consts::PI;
+        let z11_box = [lat_of(749.0), lon_of(393.0), lat_of(746.0), lon_of(396.0)];
+
+        let mut fixture = compare_reads(surface.as_ref(), z11_box, 300);
+        let in_box = compare_reads(surface.as_ref(), kit_box, 200);
+        for (total, more) in fixture.iter_mut().zip(in_box) {
+            *total += more;
+        }
+        eprintln!(
+            "fixture reads: Patched {}, Dem {}, Parent {}, Stale {}",
+            fixture[0], fixture[1], fixture[2], fixture[3]
+        );
+        for (name, count) in [("Patched", fixture[0]), ("Dem", fixture[1]), ("Parent", fixture[2])] {
+            assert!(count >= 100, "the fixture grids met {name} {count} times, fewer than 100");
+        }
+
+        let empty = SurfaceSnapshot::new(kjac_geoid());
+        let mut held = SurfaceSnapshot::new(kjac_geoid());
+        held.set_fallback(Some(HeldSurface { height_msl: 1_900.0, tile_key: "14/3152/5981".into() }))
+            .unwrap();
+        let mut stale = compare_reads(&empty, kit_box, 50);
+        let more = compare_reads(&held, kit_box, 50);
+        for (total, more) in stale.iter_mut().zip(more) {
+            *total += more;
+        }
+        eprintln!("empty reads: Stale {}", stale[3]);
+        assert!(stale[3] >= 100, "the empty snapshots met Stale {} times, fewer than 100", stale[3]);
+    }
+
+    /// Every float of a placement, by its bits, with its strings and quality.
+    fn placement_bits(placed: &PlacedStructure) -> (String, String, PathBuf, TerrainQuality, Vec<u64>) {
+        let mut bits: Vec<u64> = placed.origin_ecef.to_array().iter().map(|v| v.to_bits()).collect();
+        bits.extend(placed.model_to_ecef.to_cols_array().iter().map(|v| v.to_bits()));
+        bits.extend(
+            [
+                placed.lat_rad,
+                placed.lon_rad,
+                placed.heading_rad,
+                placed.base_height_ellipsoid_m,
+                placed.surface_spread_m,
+                placed.footprint_x_m,
+                placed.footprint_z_m,
+                placed.height_y_m,
+            ]
+            .iter()
+            .map(|v| v.to_bits()),
+        );
+        (placed.id.clone(), placed.label.clone(), placed.kit_glb.clone(), placed.quality, bits)
+    }
+
+    /// Gate 2: placing through the cheaper read gives what placing through `sample` does, field
+    /// for field and bit for bit, and the same refusal where the terrain isn't ready.
+    #[test]
+    fn placement_through_the_cheaper_read_is_the_same() {
+        let (kjac, surface) = kjac_world_surface();
+        let root = Path::new("/tmp");
+        let (frame, direct) = place_kjac_kit(&kjac, surface.as_ref(), root).expect("place directly");
+        let (frame_before, before) =
+            place_kjac_kit(&kjac, &SampleOnly(surface.as_ref()), root).expect("place through sample");
+        assert_eq!(format!("{frame:?}"), format!("{frame_before:?}"), "the runway frame");
+        assert_eq!(direct.len(), before.len());
+        assert_eq!(direct.len(), Layout::kjac().unwrap().structures.len());
+        for (now, then) in direct.iter().zip(&before) {
+            assert_eq!(placement_bits(now), placement_bits(then), "structure {}", now.id);
+        }
+
+        let empty = SurfaceSnapshot::new(kjac_geoid());
+        let refused = place_kjac_kit(&kjac, &empty, root).expect_err("an empty surface isn't ready");
+        let refused_before =
+            place_kjac_kit(&kjac, &SampleOnly(&empty), root).expect_err("nor through sample");
+        assert!(matches!(refused, KitError::TerrainNotReady { .. }), "{refused:?}");
+        assert_eq!(refused, refused_before);
+    }
+
+    /// Gate 3, timing, run in release: `cargo test --release -p vfs-airport --lib
+    /// placement_through_the_cheaper_read_costs -- --ignored --nocapture`. The median of 15
+    /// direct placements is at most a quarter of the median of 15 through `sample`.
+    #[test]
+    #[ignore = "timing: run in release, by hand (docs/design/m8-kit-placement.md, gate 3)"]
+    fn placement_through_the_cheaper_read_costs_at_most_a_quarter() {
+        use std::time::Instant;
+        let (kjac, surface) = kjac_world_surface();
+        let root = Path::new("/tmp");
+        let median = |sampler: &dyn TerrainSampler| {
+            place_kjac_kit(&kjac, sampler, root).expect("warm");
+            let mut ms: Vec<f64> = (0..15)
+                .map(|_| {
+                    let started = Instant::now();
+                    place_kjac_kit(&kjac, sampler, root).expect("place");
+                    started.elapsed().as_secs_f64() * 1e3
+                })
+                .collect();
+            ms.sort_by(f64::total_cmp);
+            (ms[7], ms[0], ms[14])
+        };
+        let before = median(&SampleOnly(surface.as_ref()));
+        let now = median(surface.as_ref());
+        eprintln!(
+            "through sample: median {:.1} ms (min {:.1}, max {:.1}); direct: median {:.1} ms (min {:.1}, max {:.1}); ratio {:.3}",
+            before.0,
+            before.1,
+            before.2,
+            now.0,
+            now.1,
+            now.2,
+            now.0 / before.0
+        );
+        assert!(now.0 <= 0.25 * before.0, "direct {:.1} ms against {:.1} ms through sample", now.0, before.0);
     }
 }

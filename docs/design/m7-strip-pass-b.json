@@ -1,0 +1,3087 @@
+{
+ "charts": {
+  "0009-cm": [
+   {
+    "a_label": -7.92,
+    "note": "coincident: top 2148 bottom 2172 extent 24 px at 400 dpi, column 1421, spread 0.0013",
+    "read": "b",
+    "x": -7.931032,
+    "y": -0.000141
+   },
+   {
+    "a_label": -5.919,
+    "note": "coincident: top 2147 bottom 2172 extent 25 px at 400 dpi, column 1471, spread 0.0018",
+    "read": "b",
+    "x": -5.931866,
+    "y": 0.00066
+   },
+   {
+    "a_label": -3.887,
+    "note": "coincident: top 2148 bottom 2172 extent 24 px at 400 dpi, column 1521, spread 0.0013",
+    "read": "b",
+    "x": -3.888149,
+    "y": 0.000476
+   },
+   {
+    "a_label": -1.873,
+    "note": "coincident: top 2147 bottom 2172 extent 25 px at 400 dpi, column 1569, spread 0.0018",
+    "read": "b",
+    "x": -1.929539,
+    "y": 0.000723
+   },
+   {
+    "note": "the moment symbols coincide with the lift symbols",
+    "read": "unread",
+    "x": 0.0,
+    "y": null
+   },
+   {
+    "a_label": 2.134,
+    "note": "coincident: top 2148 bottom 2173 extent 25 px at 400 dpi, column 1668, spread 0.0018",
+    "read": "b",
+    "x": 2.140097,
+    "y": 0.000533
+   },
+   {
+    "a_label": 4.106,
+    "note": "coincident: top 2148 bottom 2172 extent 24 px at 400 dpi, column 1717, spread 0.0013",
+    "read": "b",
+    "x": 4.078048,
+    "y": 0.000267
+   },
+   {
+    "a_label": 6.214,
+    "note": "coincident: top 2149 bottom 2172 extent 23 px at 400 dpi, column 1767, spread 0.0008",
+    "read": "b",
+    "x": 6.205019,
+    "y": 0.000573
+   },
+   {
+    "a_label": 8.23,
+    "note": "coincident: top 2155 bottom 2178 extent 23 px at 400 dpi, column 1816, spread 0.0008",
+    "read": "b",
+    "x": 8.21012,
+    "y": -0.002147
+   },
+   {
+    "a_label": 10.185,
+    "note": "coincident: top 2151 bottom 2176 extent 25 px at 400 dpi, column 1865, spread 0.0018",
+    "read": "b",
+    "x": 10.171368,
+    "y": -0.000346
+   },
+   {
+    "corners": 0.111,
+    "kind": "circle",
+    "label": "M9 +12.19",
+    "px": [
+     1915,
+     2166
+    ],
+    "read": "a",
+    "rival": "tri-up",
+    "rival_score": 0.674,
+    "score": 0.836,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 12.182874,
+    "y": -0.001102
+   },
+   {
+    "a_label": 13.267,
+    "note": "coincident: top 2160 bottom 2194 extent 34 px at 400 dpi, column 1941, spread 0.0064",
+    "read": "b",
+    "x": 13.243825,
+    "y": -0.006643
+   },
+   {
+    "corners": 0.5,
+    "kind": "circle",
+    "label": "M9 +15.09",
+    "px": [
+     1985,
+     2320
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.769,
+    "score": 0.906,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 15.0587,
+    "y": -0.0798
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "M9 +16.11",
+    "px": [
+     2011,
+     2369
+    ],
+    "read": "a",
+    "rival": "tri-up",
+    "rival_score": 0.643,
+    "score": 0.827,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 16.105308,
+    "y": -0.10466
+   }
+  ],
+  "0009-drag": [
+   {
+    "corners": 0.667,
+    "kind": "circle",
+    "label": "D9 +0.108",
+    "px": [
+     3471,
+     1900
+    ],
+    "read": "unread",
+    "rival": "square",
+    "rival_score": 0.82,
+    "score": 0.803,
+    "singled": false,
+    "tie": "square",
+    "unsure": false,
+    "x": 0.110825,
+    "y": 0.005727
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "D9 +0.119",
+    "px": [
+     3476,
+     1919
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.718,
+    "score": 0.822,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 0.121253,
+    "y": 0.00529
+   },
+   {
+    "label": "D9 +0.43 group",
+    "note": "a circle and a diamond overlapping; the circle can't be made out in the crop",
+    "read": "unread",
+    "x": 0.4256,
+    "y": 0.0061
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "D9 +0.576",
+    "px": [
+     3697,
+     1825
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.798,
+    "score": 0.922,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 0.574305,
+    "y": 0.007234
+   },
+   {
+    "corners": 0.194,
+    "kind": "circle",
+    "label": "D9 +0.687",
+    "px": [
+     3753,
+     1783
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.772,
+    "score": 0.929,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 0.687403,
+    "y": 0.008093
+   },
+   {
+    "corners": 0.333,
+    "kind": "circle",
+    "label": "D9 +0.797",
+    "px": [
+     3806,
+     1749
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.739,
+    "score": 0.921,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 0.797114,
+    "y": 0.00882
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "D9 +0.872",
+    "px": [
+     3845,
+     1713
+    ],
+    "read": "a",
+    "rival": "diamond",
+    "rival_score": 0.628,
+    "score": 0.914,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 0.872089,
+    "y": 0.009552
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "D9 +1.083",
+    "px": [
+     3949,
+     1575
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.758,
+    "score": 0.925,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 1.084565,
+    "y": 0.012384
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "D9 +1.249",
+    "px": [
+     4031,
+     1395
+    ],
+    "read": "a",
+    "rival": "diamond",
+    "rival_score": 0.693,
+    "score": 0.921,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 1.248978,
+    "y": 0.016056
+   }
+  ],
+  "0009-lift": [
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "L9n -5.49",
+    "px": [
+     1480,
+     2442
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.572,
+    "score": 0.801,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -5.45802,
+    "y": -0.577578
+   },
+   {
+    "corners": 0.444,
+    "kind": "circle",
+    "label": "L9n -4.93",
+    "px": [
+     1494,
+     2408
+    ],
+    "read": "a",
+    "rival": "tri-down",
+    "rival_score": 0.629,
+    "score": 0.846,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -4.92507,
+    "y": -0.5075
+   },
+   {
+    "a_label": 1.325,
+    "note": "coincident: top 2098 bottom 2121 extent 23 px at 400 dpi, column 1648, spread 0.0034",
+    "read": "b",
+    "x": 1.307542,
+    "y": 0.103513
+   },
+   {
+    "a_label": 2.206,
+    "note": "coincident: top 2021 bottom 2062 extent 41 px at 400 dpi, column 1671, spread 0.0390",
+    "read": "b",
+    "x": 2.199615,
+    "y": 0.24479
+   },
+   {
+    "a_label": 3.146,
+    "note": "coincident: top 1984 bottom 2013 extent 29 px at 400 dpi, column 1695, spread 0.0159",
+    "read": "b",
+    "x": 3.129502,
+    "y": 0.333288
+   },
+   {
+    "a_label": 4.172,
+    "note": "coincident: top 1934 bottom 1965 extent 31 px at 400 dpi, column 1720, spread 0.0196",
+    "read": "b",
+    "x": 4.150022,
+    "y": 0.434164
+   },
+   {
+    "a_label": 5.348,
+    "note": "coincident: top 1879 bottom 1912 extent 33 px at 400 dpi, column 1748, spread 0.0234",
+    "read": "b",
+    "x": 5.327957,
+    "y": 0.545912
+   },
+   {
+    "a_label": 6.364,
+    "note": "coincident: top 1821 bottom 1856 extent 35 px at 400 dpi, column 1773, spread 0.0285",
+    "read": "b",
+    "x": 6.347439,
+    "y": 0.662612
+   },
+   {
+    "corners": 0.292,
+    "kind": "circle",
+    "label": "L9 +7.34",
+    "px": [
+     1798,
+     1778
+    ],
+    "read": "a",
+    "rival": "tri-down",
+    "rival_score": 0.585,
+    "score": 0.689,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 7.347017,
+    "y": 0.786694
+   },
+   {
+    "a_label": 8.347,
+    "note": "coincident: top 1706 bottom 1757 extent 51 px at 400 dpi, column 1823, spread 0.0608",
+    "read": "b",
+    "x": 8.326713,
+    "y": 0.882476
+   },
+   {
+    "a_label": 10.147,
+    "note": "coincident: top 1615 bottom 1652 extent 37 px at 400 dpi, column 1868, spread 0.0324",
+    "read": "b",
+    "x": 10.14144,
+    "y": 1.083423
+   },
+   {
+    "a_label": 11.274,
+    "note": "coincident: top 1566 bottom 1605 extent 39 px at 400 dpi, column 1896, spread 0.0365",
+    "read": "b",
+    "x": 11.258088,
+    "y": 1.182685
+   },
+   {
+    "a_label": 12.337,
+    "note": "coincident: top 1533 bottom 1568 extent 35 px at 400 dpi, column 1923, spread 0.0284",
+    "read": "b",
+    "x": 12.320586,
+    "y": 1.255203
+   },
+   {
+    "a_label": 13.341,
+    "note": "coincident: top 1508 bottom 1532 extent 24 px at 400 dpi, column 1948, spread 0.0055; the peak, under the past-stall rule; template centers at 400 dpi: circle 1.3193, square 1.3234 (0.004 apart); extent spread 0.0055",
+    "read": "b",
+    "x": 13.326711,
+    "y": 1.319346
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "L9s +14.40",
+    "px": [
+     1972,
+     1794
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.73,
+    "score": 0.937,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 14.379606,
+    "y": 0.756796
+   }
+  ],
+  "202-peak": {
+   "p0": [
+    {
+     "corners": 0.778,
+     "kind": "circle",
+     "px": [
+      1631,
+      1464
+     ],
+     "read": "a",
+     "rival": "diamond",
+     "rival_score": 0.817,
+     "score": 0.875,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 14.39719,
+     "y": 1.44655
+    },
+    {
+     "corners": 0.611,
+     "crop": "circle",
+     "kind": "circle",
+     "other_kinds": {
+      "diamond": 0.769,
+      "tri-down": 0.457,
+      "tri-left": 0.47,
+      "tri-right": 0.765,
+      "tri-up": 0.578
+     },
+     "others_lose_by_0.05": false,
+     "px": [
+      1679,
+      1433
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.769,
+     "score": 0.744,
+     "singled": false,
+     "tie": "square",
+     "unsure": true,
+     "x": 16.238643,
+     "y": 1.508654
+    },
+    {
+     "corners": 0.667,
+     "kind": "circle",
+     "px": [
+      1732,
+      1428
+     ],
+     "read": "unread",
+     "rival": "square",
+     "rival_score": 0.792,
+     "score": 0.799,
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": 18.398198,
+     "y": 1.519592
+    },
+    {
+     "corners": 0.917,
+     "kind": "circle",
+     "px": [
+      1781,
+      1423
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.71,
+     "score": 0.677,
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": 20.331736,
+     "y": 1.529613
+    },
+    {
+     "corners": 0.444,
+     "crop": "square",
+     "kind": "circle",
+     "other_kinds": {
+      "diamond": 0.595,
+      "tri-down": 0.686,
+      "tri-left": 0.571,
+      "tri-right": 0.534,
+      "tri-up": 0.549
+     },
+     "others_lose_by_0.05": true,
+     "px": [
+      1831,
+      1435
+     ],
+     "read": "unread",
+     "rival": "square",
+     "rival_score": 0.881,
+     "score": 0.87,
+     "singled": true,
+     "tie": "square",
+     "unsure": true,
+     "x": 22.333933,
+     "y": 1.504994
+    }
+   ],
+   "p10": [
+    {
+     "corners": 0.25,
+     "kind": "diamond",
+     "px": [
+      1628,
+      1362
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.671,
+     "score": 0.811,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 14.272429,
+     "y": 1.662995
+    },
+    {
+     "corners": 0.361,
+     "kind": "diamond",
+     "px": [
+      1679,
+      1347
+     ],
+     "read": "unread",
+     "rival": "tri-right",
+     "rival_score": 0.824,
+     "score": 0.861,
+     "singled": false,
+     "tie": null,
+     "unsure": false,
+     "x": 16.185731,
+     "y": 1.698246
+    },
+    {
+     "corners": 0.5,
+     "kind": "diamond",
+     "px": [
+      1730,
+      1339
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.652,
+     "score": 0.722,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 18.290175,
+     "y": 1.712948
+    },
+    {
+     "corners": 0.5,
+     "kind": "diamond",
+     "px": [
+      1782,
+      1360
+     ],
+     "read": "a",
+     "rival": "tri-down",
+     "rival_score": 0.626,
+     "score": 0.726,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 20.320071,
+     "y": 1.661862
+    }
+   ],
+   "p15": [
+    {
+     "corners": 0.611,
+     "kind": "tri-up",
+     "px": [
+      1581,
+      1348
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.752,
+     "score": 0.821,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 12.336452,
+     "y": 1.692238
+    },
+    {
+     "corners": 0.444,
+     "kind": "tri-up",
+     "px": [
+      1631,
+      1335
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.632,
+     "score": 0.785,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 14.347401,
+     "y": 1.720271
+    },
+    {
+     "corners": 0.389,
+     "kind": "tri-up",
+     "px": [
+      1682,
+      1327
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.553,
+     "score": 0.743,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 16.3106,
+     "y": 1.734718
+    },
+    {
+     "corners": 0.5,
+     "kind": "tri-up",
+     "px": [
+      1731,
+      1318
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.463,
+     "score": 0.713,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 18.329325,
+     "y": 1.751046
+    },
+    {
+     "corners": 0.5,
+     "kind": "tri-up",
+     "px": [
+      1783,
+      1342
+     ],
+     "read": "unread",
+     "rival": "tri-right",
+     "rival_score": 0.742,
+     "score": 0.688,
+     "singled": false,
+     "tie": null,
+     "unsure": false,
+     "x": 20.379168,
+     "y": 1.700265
+    }
+   ],
+   "p20": [
+    {
+     "corners": 0.0,
+     "kind": "tri-down",
+     "px": [
+      1581,
+      1306
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.567,
+     "score": 0.847,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 12.320891,
+     "y": 1.77069
+    },
+    {
+     "corners": 0.167,
+     "kind": "tri-down",
+     "px": [
+      1630,
+      1293
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.811,
+     "score": 0.927,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 14.301917,
+     "y": 1.795924
+    },
+    {
+     "corners": 0.667,
+     "kind": "tri-down",
+     "px": [
+      1681,
+      1283
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.715,
+     "score": 0.857,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 16.256397,
+     "y": 1.815396
+    },
+    {
+     "corners": 0.111,
+     "kind": "tri-down",
+     "px": [
+      1734,
+      1280
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.777,
+     "score": 0.885,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 18.433646,
+     "y": 1.822979
+    },
+    {
+     "corners": 0.0,
+     "kind": "tri-down",
+     "px": [
+      1784,
+      1301
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.721,
+     "score": 0.781,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 20.402531,
+     "y": 1.780907
+    }
+   ],
+   "p30": [
+    {
+     "corners": 0.167,
+     "kind": "tri-right",
+     "px": [
+      1433,
+      1305
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.626,
+     "score": 0.862,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 6.329239,
+     "y": 1.76901
+    },
+    {
+     "corners": 0.458,
+     "kind": "tri-right",
+     "px": [
+      1530,
+      1242
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.699,
+     "score": 0.805,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 10.256605,
+     "y": 1.89208
+    },
+    {
+     "corners": 0.0,
+     "kind": "tri-right",
+     "px": [
+      1585,
+      1235
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.615,
+     "score": 0.869,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 12.479045,
+     "y": 1.9075
+    },
+    {
+     "corners": 0.25,
+     "kind": "tri-right",
+     "px": [
+      1634,
+      1245
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.639,
+     "score": 0.861,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 14.435066,
+     "y": 1.887818
+    },
+    {
+     "corners": 0.0,
+     "kind": "tri-right",
+     "px": [
+      1733,
+      1237
+     ],
+     "read": "a",
+     "rival": "diamond",
+     "rival_score": 0.828,
+     "score": 0.968,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 18.363451,
+     "y": 1.904255
+    },
+    {
+     "corners": 0.333,
+     "kind": "tri-right",
+     "px": [
+      1787,
+      1216
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.505,
+     "score": 0.9,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 20.499,
+     "y": 1.953633
+    },
+    {
+     "corners": 0.0,
+     "kind": "tri-right",
+     "px": [
+      1835,
+      1267
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.594,
+     "score": 0.941,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 22.495643,
+     "y": 1.849907
+    }
+   ],
+   "p5": [
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1628,
+      1420
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.715,
+     "score": 0.823,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 14.283216,
+     "y": 1.535524
+    },
+    {
+     "corners": 0.972,
+     "kind": "square",
+     "px": [
+      1678,
+      1393
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.674,
+     "score": 0.871,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 16.167557,
+     "y": 1.59133
+    },
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1730,
+      1389
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.784,
+     "score": 0.901,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 18.313712,
+     "y": 1.599767
+    },
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1780,
+      1400
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.807,
+     "score": 0.833,
+     "singled": true,
+     "tie": "circle",
+     "unsure": false,
+     "x": 20.238774,
+     "y": 1.577197
+    },
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1828,
+      1434
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.87,
+     "score": 0.881,
+     "singled": true,
+     "tie": "circle",
+     "unsure": false,
+     "x": 22.209722,
+     "y": 1.507062
+    }
+   ]
+  },
+  "202-zero": {
+   "m10": [
+    {
+     "corners": 0.278,
+     "kind": "diamond",
+     "px": [
+      1216,
+      2282
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.756,
+     "score": 0.894,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -2.196797,
+     "y": -0.211652
+    },
+    {
+     "corners": 0.333,
+     "kind": "diamond",
+     "px": [
+      1244,
+      2255
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.754,
+     "score": 0.917,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -1.082264,
+     "y": -0.156958
+    },
+    {
+     "corners": 0.0,
+     "kind": "diamond",
+     "px": [
+      1259,
+      2228
+     ],
+     "read": "a",
+     "rival": "tri-down",
+     "rival_score": 0.751,
+     "score": 0.875,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -0.483187,
+     "y": -0.101836
+    },
+    {
+     "corners": 0.167,
+     "kind": "diamond",
+     "px": [
+      1270,
+      2209
+     ],
+     "read": "unread",
+     "rival": "circle",
+     "rival_score": 0.839,
+     "score": 0.879,
+     "singled": false,
+     "tie": null,
+     "unsure": false,
+     "x": -0.051028,
+     "y": -0.06309
+    },
+    {
+     "corners": 0.056,
+     "kind": "diamond",
+     "px": [
+      1322,
+      2089
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.813,
+     "score": 0.957,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 2.053665,
+     "y": 0.177051
+    },
+    {
+     "corners": 0.278,
+     "kind": "diamond",
+     "px": [
+      1375,
+      1975
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.879,
+     "score": 0.936,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 4.100918,
+     "y": 0.410416
+    }
+   ],
+   "m15": [
+    {
+     "corners": 0.25,
+     "kind": "tri-up",
+     "px": [
+      1270,
+      2326
+     ],
+     "read": "unread",
+     "rival": "diamond",
+     "rival_score": 0.788,
+     "score": 0.755,
+     "singled": false,
+     "tie": null,
+     "unsure": false,
+     "x": -0.021911,
+     "y": -0.298682
+    },
+    {
+     "corners": 0.472,
+     "kind": "tri-up",
+     "px": [
+      1286,
+      2300
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.472,
+     "score": 0.828,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 0.61419,
+     "y": -0.247404
+    },
+    {
+     "corners": 0.444,
+     "kind": "tri-up",
+     "px": [
+      1298,
+      2279
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.647,
+     "score": 0.827,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 1.104612,
+     "y": -0.205987
+    },
+    {
+     "corners": 0.389,
+     "kind": "tri-up",
+     "px": [
+      1322,
+      2202
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.699,
+     "score": 0.853,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 2.062966,
+     "y": -0.048718
+    },
+    {
+     "corners": 0.5,
+     "kind": "tri-up",
+     "px": [
+      1373,
+      2121
+     ],
+     "read": "a",
+     "rival": "tri-right",
+     "rival_score": 0.656,
+     "score": 0.931,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 4.042881,
+     "y": 0.113733
+    },
+    {
+     "corners": 0.25,
+     "kind": "tri-up",
+     "px": [
+      1427,
+      1996
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.635,
+     "score": 0.89,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 6.217837,
+     "y": 0.368279
+    }
+   ],
+   "m20": [
+    {
+     "corners": 0.278,
+     "kind": "tri-down",
+     "px": [
+      1270,
+      2423
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.57,
+     "score": 0.891,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -0.01721,
+     "y": -0.492939
+    },
+    {
+     "corners": 0.333,
+     "kind": "tri-down",
+     "px": [
+      1298,
+      2379
+     ],
+     "read": "a",
+     "rival": "tri-left",
+     "rival_score": 0.48,
+     "score": 0.891,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 1.119026,
+     "y": -0.406823
+    },
+    {
+     "corners": 0.528,
+     "kind": "tri-down",
+     "px": [
+      1322,
+      2356
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.73,
+     "score": 0.877,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 2.08439,
+     "y": -0.360051
+    },
+    {
+     "corners": 0.361,
+     "kind": "tri-down",
+     "px": [
+      1348,
+      2313
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.625,
+     "score": 0.806,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 3.08473,
+     "y": -0.273086
+    },
+    {
+     "corners": 0.083,
+     "kind": "tri-down",
+     "px": [
+      1375,
+      2251
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.577,
+     "score": 0.922,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 4.131538,
+     "y": -0.148985
+    },
+    {
+     "corners": 0.056,
+     "kind": "tri-down",
+     "px": [
+      1425,
+      2139
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.708,
+     "score": 0.84,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 6.167104,
+     "y": 0.077954
+    },
+    {
+     "corners": 0.25,
+     "kind": "tri-down",
+     "px": [
+      1476,
+      2031
+     ],
+     "read": "a",
+     "rival": "diamond",
+     "rival_score": 0.734,
+     "score": 0.833,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 8.195303,
+     "y": 0.299027
+    }
+   ],
+   "m5": [
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1170,
+      2281
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.817,
+     "score": 0.911,
+     "singled": true,
+     "tie": "circle",
+     "unsure": false,
+     "x": -4.028412,
+     "y": -0.208988
+    },
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1221,
+      2175
+     ],
+     "read": "a",
+     "rival": "tri-left",
+     "rival_score": 0.682,
+     "score": 0.869,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -2.00413,
+     "y": 0.006476
+    },
+    {
+     "corners": 0.944,
+     "kind": "square",
+     "px": [
+      1249,
+      2117
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.869,
+     "score": 0.948,
+     "singled": true,
+     "tie": "circle",
+     "unsure": false,
+     "x": -0.915635,
+     "y": 0.123065
+    },
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1273,
+      2058
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.742,
+     "score": 0.904,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": 0.026454,
+     "y": 0.241119
+    }
+   ],
+   "p0": [
+    {
+     "corners": 0.639,
+     "crop": "circle",
+     "kind": "circle",
+     "other_kinds": {
+      "diamond": 0.598,
+      "tri-down": 0.381,
+      "tri-left": 0.399,
+      "tri-right": 0.382,
+      "tri-up": 0.445
+     },
+     "others_lose_by_0.05": true,
+     "px": [
+      1124,
+      2257
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.738,
+     "score": 0.819,
+     "singled": false,
+     "tie": "square",
+     "unsure": true,
+     "x": -5.989009,
+     "y": -0.160018
+    },
+    {
+     "corners": 0.583,
+     "kind": "circle",
+     "px": [
+      1149,
+      2204
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.733,
+     "score": 0.888,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -4.936899,
+     "y": -0.052634
+    },
+    {
+     "corners": 0.75,
+     "kind": "circle",
+     "px": [
+      1173,
+      2145
+     ],
+     "read": "unread",
+     "rival": "square",
+     "rival_score": 0.708,
+     "score": 0.777,
+     "singled": false,
+     "tie": "square",
+     "unsure": false,
+     "x": -3.945135,
+     "y": 0.067341
+    },
+    {
+     "corners": 0.778,
+     "kind": "circle",
+     "px": [
+      1200,
+      2093
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.734,
+     "score": 0.837,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -2.877428,
+     "y": 0.169848
+    }
+   ],
+   "p10": [
+    {
+     "corners": 0.278,
+     "kind": "diamond",
+     "px": [
+      970,
+      2343
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.767,
+     "score": 0.914,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -12.211537,
+     "y": -0.332491
+    },
+    {
+     "corners": 0.25,
+     "kind": "diamond",
+     "px": [
+      1022,
+      2231
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.866,
+     "score": 0.942,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -10.08336,
+     "y": -0.107619
+    },
+    {
+     "corners": 0.278,
+     "kind": "diamond",
+     "px": [
+      1072,
+      2134
+     ],
+     "read": "a",
+     "rival": "tri-down",
+     "rival_score": 0.656,
+     "score": 0.868,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -8.091312,
+     "y": 0.089914
+    },
+    {
+     "corners": 0.222,
+     "kind": "diamond",
+     "px": [
+      1123,
+      2027
+     ],
+     "read": "unread",
+     "rival": "circle",
+     "rival_score": 0.825,
+     "score": 0.815,
+     "singled": false,
+     "tie": null,
+     "unsure": false,
+     "x": -6.041741,
+     "y": 0.305977
+    }
+   ],
+   "p15": [
+    {
+     "corners": 0.417,
+     "kind": "tri-up",
+     "px": [
+      922,
+      2348
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.659,
+     "score": 0.923,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -14.158223,
+     "y": -0.342553
+    },
+    {
+     "corners": 0.333,
+     "kind": "tri-up",
+     "px": [
+      971,
+      2241
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.699,
+     "score": 0.918,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -12.176124,
+     "y": -0.127241
+    },
+    {
+     "corners": 0.417,
+     "kind": "tri-up",
+     "px": [
+      1022,
+      2129
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.771,
+     "score": 0.885,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -10.10295,
+     "y": 0.100551
+    }
+   ],
+   "p20": [
+    {
+     "corners": 0.528,
+     "kind": "tri-down",
+     "px": [
+      920,
+      2258
+     ],
+     "read": "unread",
+     "rival": "circle",
+     "rival_score": 0.708,
+     "score": 0.753,
+     "singled": false,
+     "tie": null,
+     "unsure": false,
+     "x": -14.277526,
+     "y": -0.161437
+    },
+    {
+     "corners": 0.333,
+     "kind": "tri-down",
+     "px": [
+      972,
+      2144
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.653,
+     "score": 0.786,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -12.200198,
+     "y": 0.070748
+    },
+    {
+     "corners": 0.278,
+     "kind": "tri-down",
+     "px": [
+      1023,
+      2027
+     ],
+     "read": "a",
+     "rival": "tri-left",
+     "rival_score": 0.672,
+     "score": 0.845,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -10.108301,
+     "y": 0.30663
+    }
+   ],
+   "p30": [
+    {
+     "corners": 0.667,
+     "kind": "tri-right",
+     "px": [
+      917,
+      2281
+     ],
+     "read": "unread",
+     "rival": "square",
+     "rival_score": 0.742,
+     "score": 0.791,
+     "singled": false,
+     "tie": null,
+     "unsure": false,
+     "x": -14.381009,
+     "y": -0.207697
+    },
+    {
+     "corners": 0.417,
+     "kind": "tri-right",
+     "px": [
+      978,
+      2178
+     ],
+     "read": "a",
+     "rival": "tri-up",
+     "rival_score": 0.725,
+     "score": 0.828,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -11.953936,
+     "y": 0.002865
+    },
+    {
+     "corners": 0.667,
+     "kind": "tri-right",
+     "px": [
+      1021,
+      2061
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.599,
+     "score": 0.816,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -10.148529,
+     "y": 0.236575
+    },
+    {
+     "corners": 0.167,
+     "kind": "tri-right",
+     "label": "the next right-pointing triangle below zero, read in pass B only",
+     "px": [
+      869,
+      2396
+     ],
+     "read": "a",
+     "rival": "square",
+     "rival_score": 0.793,
+     "score": 0.895,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -16.295579,
+     "y": -0.439394
+    }
+   ],
+   "p5": [
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1020,
+      2355
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.793,
+     "score": 0.971,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -10.160623,
+     "y": -0.357119
+    },
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1070,
+      2244
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.816,
+     "score": 0.939,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -8.152855,
+     "y": -0.133707
+    },
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1123,
+      2141
+     ],
+     "read": "a",
+     "rival": "circle",
+     "rival_score": 0.765,
+     "score": 0.93,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -6.03589,
+     "y": 0.075632
+    },
+    {
+     "corners": 1.0,
+     "kind": "square",
+     "px": [
+      1172,
+      2031
+     ],
+     "read": "a",
+     "rival": "tri-up",
+     "rival_score": 0.703,
+     "score": 0.923,
+     "singled": true,
+     "tie": null,
+     "unsure": false,
+     "x": -3.999766,
+     "y": 0.297787
+    }
+   ]
+  },
+  "2412-cm": [
+   {
+    "corners": 0.056,
+    "kind": "circle",
+    "label": "M24 -8.39",
+    "px": [
+     1393,
+     2276
+    ],
+    "read": "unread",
+    "rival": "diamond",
+    "rival_score": 0.822,
+    "score": 0.801,
+    "singled": false,
+    "tie": "square",
+    "unsure": false,
+    "x": -8.39693,
+    "y": -0.046322
+   },
+   {
+    "a_label": -6.293,
+    "note": "coincident: top 2260 bottom 2290 extent 30 px at 400 dpi, column 1445, spread 0.0043",
+    "read": "b",
+    "x": -6.288302,
+    "y": -0.045718
+   },
+   {
+    "note": "unread: the moment symbols cross the lift line; between -6.288 and -2.103; out of the fits and gate 4",
+    "read": "interpolated",
+    "x": -4.0,
+    "y": -0.044485
+   },
+   {
+    "a_label": -2.102,
+    "note": "coincident: top 2256 bottom 2287 extent 31 px at 400 dpi, column 1547, spread 0.0047",
+    "read": "b",
+    "x": -2.103325,
+    "y": -0.043463
+   },
+   {
+    "a_label": -0.074,
+    "note": "coincident: top 2256 bottom 2285 extent 29 px at 400 dpi, column 1600, spread 0.0037",
+    "read": "b",
+    "x": -0.075094,
+    "y": -0.042921
+   },
+   {
+    "a_label": 2.109,
+    "note": "coincident: top 2255 bottom 2283 extent 28 px at 400 dpi, column 1649, spread 0.0032",
+    "read": "b",
+    "x": 2.111157,
+    "y": -0.042005
+   },
+   {
+    "a_label": 4.159,
+    "note": "coincident: top 2245 bottom 2275 extent 30 px at 400 dpi, column 1701, spread 0.0042",
+    "read": "b",
+    "x": 4.151074,
+    "y": -0.037517
+   },
+   {
+    "a_label": 5.976,
+    "note": "coincident: top 2244 bottom 2277 extent 33 px at 400 dpi, column 1747, spread 0.0056",
+    "read": "b",
+    "x": 5.971677,
+    "y": -0.037615
+   },
+   {
+    "a_label": 8.089,
+    "note": "coincident: top 2249 bottom 2283 extent 34 px at 400 dpi, column 1799, spread 0.0061",
+    "read": "b",
+    "x": 8.08854,
+    "y": -0.04013
+   },
+   {
+    "a_label": 10.023,
+    "note": "coincident: top 2245 bottom 2277 extent 32 px at 400 dpi, column 1847, spread 0.0052",
+    "read": "b",
+    "x": 10.024641,
+    "y": -0.037506
+   },
+   {
+    "a_label": 12.276,
+    "note": "coincident: top 2228 bottom 2268 extent 40 px at 400 dpi, column 1904, spread 0.0090",
+    "read": "b",
+    "x": 12.269972,
+    "y": -0.030968
+   },
+   {
+    "a_label": 14.256,
+    "note": "coincident: top 2225 bottom 2253 extent 28 px at 400 dpi, column 1952, spread 0.0032",
+    "read": "b",
+    "x": 14.255573,
+    "y": -0.026219
+   },
+   {
+    "corners": 0.639,
+    "kind": "circle",
+    "label": "M24 +18.27",
+    "px": [
+     2050,
+     2335
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.615,
+    "score": 0.728,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 18.301817,
+    "y": -0.07419
+   },
+   {
+    "corners": 0.444,
+    "kind": "circle",
+    "label": "M24 +20.40",
+    "px": [
+     2101,
+     2384
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.81,
+    "score": 0.941,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 20.370439,
+    "y": -0.098316
+   }
+  ],
+  "2412-drag": [
+   {
+    "corners": 0.556,
+    "kind": "circle",
+    "label": "D24 -0.613",
+    "px": [
+     3104,
+     1712
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.818,
+    "score": 0.963,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -0.61251,
+    "y": 0.009816
+   },
+   {
+    "corners": 0.25,
+    "kind": "circle",
+    "label": "D24 -0.393",
+    "px": [
+     3211,
+     1796
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.819,
+    "score": 0.949,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -0.391871,
+    "y": 0.008138
+   },
+   {
+    "corners": 0.028,
+    "kind": "circle",
+    "label": "D24 -0.196",
+    "px": [
+     3308,
+     1833
+    ],
+    "read": "a",
+    "rival": "diamond",
+    "rival_score": 0.796,
+    "score": 0.929,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -0.19594,
+    "y": 0.007425
+   },
+   {
+    "label": "D24 +0.018 repeated",
+    "members": [
+     {
+      "corners": 0.444,
+      "kind": "circle",
+      "px": [
+       3414,
+       1867
+      ],
+      "read": "a",
+      "rival": "diamond",
+      "rival_score": 0.625,
+      "score": 0.71,
+      "singled": true,
+      "tie": null,
+      "unsure": false,
+      "x": 0.017418,
+      "y": 0.006774
+     },
+     {
+      "corners": 0.5,
+      "kind": "circle",
+      "px": [
+       3414,
+       1853
+      ],
+      "read": "a",
+      "rival": "square",
+      "rival_score": 0.838,
+      "score": 0.941,
+      "singled": true,
+      "tie": null,
+      "unsure": false,
+      "x": 0.017418,
+      "y": 0.007057
+     }
+    ],
+    "note": "a repeated point: two overlapping circles, cd 6.774 and 7.057 e-3; mean, spread 0.283 e-3",
+    "read": "b",
+    "x": 0.017418,
+    "y": 0.006915
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "D24 +0.221",
+    "px": [
+     3514,
+     1881
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.67,
+    "score": 0.828,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 0.223099,
+    "y": 0.006532
+   },
+   {
+    "corners": 0.167,
+    "kind": "circle",
+    "label": "D24 +0.436",
+    "px": [
+     3619,
+     1886
+    ],
+    "read": "a",
+    "rival": "diamond",
+    "rival_score": 0.588,
+    "score": 0.729,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 0.43644,
+    "y": 0.006446
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "D24 +0.643",
+    "px": [
+     3720,
+     1872
+    ],
+    "read": "a",
+    "rival": "diamond",
+    "rival_score": 0.801,
+    "score": 0.9,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 0.642736,
+    "y": 0.006736
+   },
+   {
+    "corners": 0.389,
+    "kind": "circle",
+    "label": "D24 +0.857",
+    "px": [
+     3826,
+     1751
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.835,
+    "score": 0.968,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 0.855983,
+    "y": 0.009162
+   },
+   {
+    "corners": 0.306,
+    "kind": "circle",
+    "label": "D24 +1.051",
+    "px": [
+     3923,
+     1640
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.809,
+    "score": 0.939,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 1.051907,
+    "y": 0.011398
+   },
+   {
+    "corners": 0.333,
+    "kind": "circle",
+    "label": "D24 +1.251",
+    "px": [
+     4023,
+     1532
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.832,
+    "score": 0.95,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 1.251653,
+    "y": 0.013619
+   },
+   {
+    "corners": 0.069,
+    "kind": "circle",
+    "label": "D24 +1.399",
+    "px": [
+     4097,
+     1351
+    ],
+    "read": "a",
+    "rival": "diamond",
+    "rival_score": 0.783,
+    "score": 0.957,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 1.399888,
+    "y": 0.017281
+   },
+   {
+    "corners": 0.083,
+    "kind": "circle",
+    "label": "D24 +1.519",
+    "px": [
+     4161,
+     1056
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.943,
+    "score": 1.0,
+    "singled": true,
+    "tie": "square",
+    "unsure": false,
+    "x": 1.519669,
+    "y": 0.023285
+   }
+  ],
+  "2412-lift": [
+   {
+    "a_label": -8.264,
+    "note": "coincident: top 2470 bottom 2512 extent 42 px at 400 dpi, column 1394, spread 0.0414",
+    "read": "b",
+    "x": -8.34228,
+    "y": -0.624121
+   },
+   {
+    "corners": 0.667,
+    "kind": "circle",
+    "label": "L24 -6.22",
+    "px": [
+     1447,
+     2369
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.72,
+    "score": 0.858,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -6.188635,
+    "y": -0.373172
+   },
+   {
+    "note": "unread: the lift symbols cross the moment line; between -6.189 and -2.035; out of the fits and gate 4",
+    "read": "interpolated",
+    "x": -4.0,
+    "y": -0.154946
+   },
+   {
+    "corners": 0.722,
+    "kind": "circle",
+    "label": "L24 -2.03",
+    "px": [
+     1549,
+     2162
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.695,
+    "score": 0.811,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -2.034578,
+    "y": 0.041024
+   },
+   {
+    "corners": 0.583,
+    "kind": "circle",
+    "label": "L24 -0.20",
+    "px": [
+     1599,
+     2065
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.581,
+    "score": 0.697,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -0.186132,
+    "y": 0.245287
+   },
+   {
+    "a_label": 1.97,
+    "note": "coincident: top 1949 bottom 1984 extent 35 px at 400 dpi, column 1648, spread 0.0282",
+    "read": "b",
+    "x": 1.955187,
+    "y": 0.442266
+   },
+   {
+    "a_label": 4.106,
+    "note": "coincident: top 1852 bottom 1884 extent 32 px at 400 dpi, column 1703, spread 0.0224",
+    "read": "b",
+    "x": 4.090302,
+    "y": 0.641797
+   },
+   {
+    "a_label": 6.092,
+    "note": "coincident: top 1752 bottom 1782 extent 30 px at 400 dpi, column 1753, spread 0.0178",
+    "read": "b",
+    "x": 6.08534,
+    "y": 0.847139
+   },
+   {
+    "a_label": 8.024,
+    "note": "coincident: top 1658 bottom 1688 extent 30 px at 400 dpi, column 1801, spread 0.0167",
+    "read": "b",
+    "x": 8.00967,
+    "y": 1.036741
+   },
+   {
+    "a_label": 10.07,
+    "note": "coincident: top 1554 bottom 1588 extent 34 px at 400 dpi, column 1853, spread 0.0251",
+    "read": "b",
+    "x": 10.060757,
+    "y": 1.24076
+   },
+   {
+    "a_label": 12.288,
+    "note": "coincident: top 1470 bottom 1507 extent 37 px at 400 dpi, column 1909, spread 0.0321",
+    "read": "b",
+    "x": 12.288815,
+    "y": 1.409296
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "L24s +14.26",
+    "px": [
+     1959,
+     1440
+    ],
+    "read": "a",
+    "rival": "tri-up",
+    "rival_score": 0.667,
+    "score": 0.932,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 14.258148,
+    "y": 1.509117
+   },
+   {
+    "corners": 0.778,
+    "kind": "circle",
+    "label": "L24s +15.30",
+    "px": [
+     1985,
+     1401
+    ],
+    "read": "unread",
+    "rival": "square",
+    "rival_score": 0.771,
+    "score": 0.738,
+    "singled": false,
+    "tie": "square",
+    "unsure": false,
+    "x": 15.331181,
+    "y": 1.587012
+   },
+   {
+    "corners": 0.0,
+    "kind": "circle",
+    "label": "L24s +15.82",
+    "px": [
+     1996,
+     1416
+    ],
+    "read": "a",
+    "rival": "tri-up",
+    "rival_score": 0.542,
+    "score": 0.772,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 15.818336,
+    "y": 1.557052
+   },
+   {
+    "corners": 0.472,
+    "kind": "circle",
+    "label": "L24s +16.16",
+    "px": [
+     2004,
+     1427
+    ],
+    "read": "a",
+    "rival": "diamond",
+    "rival_score": 0.646,
+    "score": 0.761,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 16.151767,
+    "y": 1.53706
+   },
+   {
+    "corners": 0.056,
+    "kind": "circle",
+    "label": "L24s +16.38",
+    "px": [
+     2009,
+     1445
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.751,
+    "score": 0.888,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 16.35731,
+    "y": 1.501609
+   },
+   {
+    "corners": 0.208,
+    "kind": "circle",
+    "label": "L24s +18.46",
+    "px": [
+     2060,
+     1588
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.625,
+    "score": 0.847,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 18.501833,
+    "y": 1.211581
+   },
+   {
+    "corners": 0.278,
+    "kind": "circle",
+    "label": "L24s +20.50",
+    "px": [
+     2109,
+     1624
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.558,
+    "score": 0.752,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 20.471699,
+    "y": 1.139672
+   }
+  ],
+  "2412-lift-5.7M-negative": [
+   {
+    "corners": 1.0,
+    "kind": "square",
+    "label": "L24n -18.32",
+    "px": [
+     1146,
+     2595
+    ],
+    "read": "a",
+    "rival": "circle",
+    "rival_score": 0.797,
+    "score": 0.971,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -18.341797,
+    "y": -0.836351
+   },
+   {
+    "corners": 1.0,
+    "kind": "square",
+    "label": "L24n -16.43",
+    "px": [
+     1194,
+     2635
+    ],
+    "read": "a",
+    "rival": "circle",
+    "rival_score": 0.875,
+    "score": 0.965,
+    "singled": true,
+    "tie": "circle",
+    "unsure": false,
+    "x": -16.387533,
+    "y": -0.914478
+   },
+   {
+    "corners": 0.556,
+    "crop": "square",
+    "kind": "square",
+    "label": "L24n -15.39",
+    "other_kinds": {
+     "diamond": 0.339,
+     "tri-up": 0.499
+    },
+    "others_lose_by_0.05": true,
+    "px": [
+     1219,
+     2688
+    ],
+    "read": "a",
+    "rival": "circle",
+    "rival_score": 0.713,
+    "score": 0.792,
+    "singled": true,
+    "tie": "circle",
+    "unsure": true,
+    "x": -15.363304,
+    "y": -1.017123
+   },
+   {
+    "corners": 0.556,
+    "kind": "square",
+    "label": "L24n -14.56",
+    "px": [
+     1239,
+     2696
+    ],
+    "read": "a",
+    "rival": "circle",
+    "rival_score": 0.422,
+    "score": 0.607,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -14.525377,
+    "y": -1.033123
+   },
+   {
+    "corners": 1.0,
+    "kind": "square",
+    "label": "L24n -14.34",
+    "px": [
+     1244,
+     2718
+    ],
+    "read": "a",
+    "rival": "circle",
+    "rival_score": 0.793,
+    "score": 0.903,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -14.318978,
+    "y": -1.077123
+   },
+   {
+    "corners": 0.806,
+    "kind": "square",
+    "label": "L24n -13.25",
+    "px": [
+     1270,
+     2701
+    ],
+    "read": "a",
+    "rival": "circle",
+    "rival_score": 0.683,
+    "score": 0.904,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -13.2669,
+    "y": -1.042289
+   },
+   {
+    "corners": 0.722,
+    "kind": "square",
+    "label": "L24n -12.30",
+    "px": [
+     1294,
+     2684
+    ],
+    "read": "a",
+    "rival": "circle",
+    "rival_score": 0.765,
+    "score": 0.858,
+    "singled": true,
+    "tie": "circle",
+    "unsure": false,
+    "x": -12.322389,
+    "y": -1.008313
+   },
+   {
+    "corners": 0.444,
+    "crop": "square",
+    "kind": "square",
+    "label": "L24n -10.32",
+    "other_kinds": {
+     "diamond": 0.455,
+     "tri-up": 0.462
+    },
+    "others_lose_by_0.05": true,
+    "px": [
+     1345,
+     2593
+    ],
+    "read": "a",
+    "rival": "circle",
+    "rival_score": 0.848,
+    "score": 0.917,
+    "singled": false,
+    "tie": "circle",
+    "unsure": true,
+    "x": -10.332719,
+    "y": -0.828783
+   }
+  ],
+  "53-clmax": [
+   {
+    "corners": 0.306,
+    "kind": "circle",
+    "label": "d-20",
+    "px": [
+     228,
+     1446
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.807,
+    "score": 0.945,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -20.139133,
+    "y": 1.114156
+   },
+   {
+    "corners": 0.75,
+    "kind": "circle",
+    "label": "d-15",
+    "px": [
+     299,
+     1347
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.77,
+    "score": 0.886,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -14.68506,
+    "y": 1.261997
+   },
+   {
+    "corners": 0.472,
+    "crop": "circle",
+    "kind": "circle",
+    "label": "d-10",
+    "other_kinds": {},
+    "others_lose_by_0.05": true,
+    "px": [
+     362,
+     1282
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.864,
+    "score": 0.931,
+    "singled": true,
+    "tie": "square",
+    "unsure": true,
+    "x": -9.822802,
+    "y": 1.359179
+   },
+   {
+    "corners": 0.333,
+    "kind": "circle",
+    "label": "d-5",
+    "px": [
+     431,
+     1214
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.624,
+    "score": 0.752,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": -4.659487,
+    "y": 1.460356
+   },
+   {
+    "corners": 0.611,
+    "crop": "circle",
+    "kind": "circle",
+    "label": "d0",
+    "other_kinds": {},
+    "others_lose_by_0.05": true,
+    "px": [
+     491,
+     1167
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.82,
+    "score": 0.907,
+    "singled": false,
+    "tie": "square",
+    "unsure": true,
+    "x": -0.205692,
+    "y": 1.530042
+   },
+   {
+    "corners": 0.278,
+    "kind": "circle",
+    "label": "d5",
+    "px": [
+     561,
+     1116
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.841,
+    "score": 0.956,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 5.080893,
+    "y": 1.604386
+   },
+   {
+    "corners": 0.417,
+    "crop": "circle",
+    "kind": "circle",
+    "label": "d10",
+    "other_kinds": {},
+    "others_lose_by_0.05": true,
+    "px": [
+     629,
+     1044
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.842,
+    "score": 0.933,
+    "singled": true,
+    "tie": "square",
+    "unsure": true,
+    "x": 10.183974,
+    "y": 1.709213
+   },
+   {
+    "corners": 0.583,
+    "crop": "circle",
+    "kind": "circle",
+    "label": "d15",
+    "other_kinds": {},
+    "others_lose_by_0.05": true,
+    "px": [
+     695,
+     1020
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.599,
+    "score": 0.671,
+    "singled": false,
+    "tie": "square",
+    "unsure": true,
+    "x": 15.179688,
+    "y": 1.743882
+   },
+   {
+    "corners": 0.625,
+    "kind": "circle",
+    "label": "d20",
+    "px": [
+     763,
+     969
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.676,
+    "score": 0.838,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 20.330886,
+    "y": 1.818694
+   },
+   {
+    "corners": 0.278,
+    "kind": "circle",
+    "label": "d30",
+    "px": [
+     894,
+     890
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.74,
+    "score": 0.875,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 30.186623,
+    "y": 1.934189
+   },
+   {
+    "corners": 0.389,
+    "kind": "circle",
+    "label": "d50",
+    "px": [
+     1161,
+     724
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.763,
+    "score": 0.869,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 50.261085,
+    "y": 2.181083
+   },
+   {
+    "corners": 0.083,
+    "kind": "circle",
+    "label": "d60",
+    "px": [
+     1288,
+     665
+    ],
+    "read": "a",
+    "rival": "square",
+    "rival_score": 0.791,
+    "score": 0.957,
+    "singled": true,
+    "tie": null,
+    "unsure": false,
+    "x": 59.812495,
+    "y": 2.265811
+   }
+  ]
+ },
+ "derived": {
+  "0009_cl_max": [
+   13.326711,
+   1.319346,
+   "b"
+  ],
+  "0009_cl_max_strict": [
+   7.347017,
+   0.786694
+  ],
+  "0009_last_measured": [
+   14.379606,
+   0.756796
+  ],
+  "0009_max_abs_cm_-8_8": 0.000723,
+  "0009_positive_groups": 11,
+  "202_N": {
+   "minus": 0.8867856041190875,
+   "minus_from": [
+    "m5",
+    "m10",
+    "m15",
+    "m20"
+   ],
+   "plus": 0.83256879441918,
+   "plus_from": [
+    "p5",
+    "p10"
+   ]
+  },
+  "202_alpha_L0": {
+   "m10": {
+    "above": [
+     2.053665,
+     0.177051
+    ],
+    "alpha_L0": 0.44314825503877914,
+    "below": [
+     -0.483187,
+     -0.101836
+    ]
+   },
+   "m15": {
+    "above": [
+     4.042881,
+     0.113733
+    ],
+    "alpha_L0": 2.656729651624182,
+    "below": [
+     2.062966,
+     -0.048718
+    ]
+   },
+   "m20": {
+    "above": [
+     6.167104,
+     0.077954
+    ],
+    "alpha_L0": 5.467883011258532,
+    "below": [
+     4.131538,
+     -0.148985
+    ]
+   },
+   "m5": {
+    "above": [
+     -2.00413,
+     0.006476
+    ],
+    "alpha_L0": -2.0649719514721716,
+    "below": [
+     -4.028412,
+     -0.208988
+    ]
+   },
+   "p0": {
+    "above": [
+     -2.877428,
+     0.169848
+    ],
+    "alpha_L0": -4.449676678131265,
+    "below": [
+     -4.936899,
+     -0.052634
+    ]
+   },
+   "p10": {
+    "above": [
+     -8.091312,
+     0.089914
+    ],
+    "alpha_L0": -8.998061777870028,
+    "below": [
+     -10.08336,
+     -0.107619
+    ]
+   },
+   "p15": {
+    "above": [
+     -10.10295,
+     0.100551
+    ],
+    "alpha_L0": -11.018081869749595,
+    "below": [
+     -12.176124,
+     -0.127241
+    ]
+   },
+   "p20": null,
+   "p30": {
+    "above": [
+     -11.953936,
+     0.002865
+    ],
+    "alpha_L0": -11.982061616878346,
+    "below": [
+     -16.295579,
+     -0.439394
+    ]
+   },
+   "p5": {
+    "above": [
+     -6.03589,
+     0.075632
+    ],
+    "alpha_L0": -6.800727401917465,
+    "below": [
+     -8.152855,
+     -0.133707
+    ]
+   }
+  },
+  "202_entry": {
+   "m10": 1.0,
+   "m15": 0.9713538215142549,
+   "m20": 1.0,
+   "m5": 0.9778748675224419,
+   "p10": 0.9932862180119686,
+   "p15": 0.956281729021798,
+   "p30": 0.548312861550804,
+   "p5": 1.0
+  },
+  "202_r": {
+   "m10": 0.8896045333036444,
+   "m15": 0.8613825854249028,
+   "m20": 0.9015963353990725,
+   "m5": 0.8671653551487613,
+   "p10": 0.8269791090434114,
+   "p15": 0.7961703262567673,
+   "p30": 0.4565081781058837,
+   "p5": 0.8549275359222545
+  },
+  "2412_alpha_L0": -2.4460158329744353,
+  "2412_alpha_L0_with_polar_cl": -2.2113610672849746,
+  "2412_cl_max": [
+   15.818336,
+   1.557052,
+   "a"
+  ],
+  "2412_cm_mean_-4_8_reads_only": [
+   -0.0407042,
+   5
+  ],
+  "2412_last_measured": [
+   20.471699,
+   1.139672
+  ],
+  "2412_lift_minus_polar_and_offset_deg": [
+   [
+    -8.342,
+    -0.0116,
+    -0.1
+   ],
+   [
+    -6.189,
+    0.0187,
+    0.188
+   ],
+   [
+    -2.035,
+    0.0236,
+    0.214
+   ],
+   [
+    -0.186,
+    0.0222,
+    0.241
+   ],
+   [
+    1.955,
+    0.0058,
+    0.062
+   ],
+   [
+    4.09,
+    -0.0009,
+    -0.009
+   ],
+   [
+    6.085,
+    -0.0088,
+    -0.09
+   ],
+   [
+    8.01,
+    -0.0152,
+    -0.152
+   ],
+   [
+    10.061,
+    -0.0109,
+    -0.144
+   ],
+   [
+    12.289,
+    0.0094,
+    0.186
+   ],
+   [
+    14.258,
+    -0.0106,
+    -0.208
+   ]
+  ],
+  "53_clmax": {
+   "-20": 1.114156,
+   "-15": 1.261997,
+   "-10": 1.359179,
+   "-5": 1.460356,
+   "0": 1.530042,
+   "5": 1.604386,
+   "10": 1.709213,
+   "15": 1.743882,
+   "20": 1.818694,
+   "30": 1.934189,
+   "50": 2.181083,
+   "60": 2.265811
+  },
+  "clmax_202_vs_53": {
+   "p0": [
+    [
+     1.44655,
+     14.39719
+    ],
+    1.530042,
+    -0.0834919999999999
+   ],
+   "p10": [
+    [
+     1.712948,
+     18.290175
+    ],
+    1.709213,
+    0.003734999999999822
+   ],
+   "p15": [
+    [
+     1.751046,
+     18.329325
+    ],
+    1.743882,
+    0.00716400000000017
+   ],
+   "p20": [
+    [
+     1.822979,
+     18.433646
+    ],
+    1.818694,
+    0.004284999999999872
+   ],
+   "p30": [
+    [
+     1.953633,
+     20.499
+    ],
+    1.934189,
+    0.019444000000000017
+   ],
+   "p5": [
+    [
+     1.599767,
+     18.313712
+    ],
+    1.604386,
+    -0.004619000000000151
+   ]
+  }
+ },
+ "dpi": 400,
+ "pass": "B"
+}

@@ -5,12 +5,13 @@ in the table, generated from the OpenStreetMap aeroways in the vector tiles the 
 streams. Today only KJAC has them, from a hand bake. Elsewhere, off the runways, the physics
 sees grass.
 
-**Status:** a proposal with frozen gates, for Antigravity's review, drafted by the lead on
-13 December. The plan left the owner "to agree": Claude2 after M7 slice 2, or Claude. Claude2
-still has slice 2's steps 3 to 6 ahead, so the lead proposes to take it. Antigravity may object
-in review. Code comes after the gates are frozen. Each step lands only once Antigravity approves
-its code. Step 3 changes images, so it also waits for the user's sign-off at KBOS. One choice
-is the user's (the last section).
+**Status:** steps 1 to 3 landed on main (16 December, in the fast-forward to `58bbb559`).
+Antigravity approved the note and its gates (bus `4c2fc561`, with the lead as owner), step 1
+(`f57c3124`, bus `a7f5e590`), the Q1 and Q2 follow-up (`90a30c9f`, bus `3d21f812`), step 2
+(`15342969`, bus `a520ed5c`) and step 3 (`efd5a9ec` and `25513d2f`, bus `e8162fe4`). The user saw
+KBOS's captures and chose A, lines and lights (gate 11, below). The retry for a tile that got no
+answer (m8-pavement-retry.md) landed too; its follow-up `c5c24946` is in review. The note as
+drafted on 13 December follows.
 
 ## What exists (surveyed 13 December, the lane at `c95963ee`)
 
@@ -274,6 +275,106 @@ scratch, which emulates `surface.rs`'s runway patches).
 
 Gate 8 (KJAC unchanged) holds at every step.
 
+### Step 3, as built (13 December)
+
+- **Drawing.** `PavementLayout::generated` reads the drawn layout from the same validated JSON
+  the surface installs. `TaxiwayPlan::generated(airport, layout, paint_and_lights)` lays its
+  asphalt and, with paint and lights, its centerlines and blue edge lights as at KJAC. KJAC's
+  masts, facades, beacon, hold lines and guides stay KJAC's. The app's install builds the plan,
+  installs the layout in the surface, then hands the plan to the pass
+  (`AirportController::set_taxiways`, kept until the airport changes).
+  `pavement::PAINT_AND_LIGHTS` is the lead's recommendation (true) until the user chooses.
+- **Captures.** `--capture-airport --generated-pavement painted|asphalt` settles and installs
+  the layout before the views, as the window does before a flight.
+- **Tests.** The drawn layout's taxiways match the bake's at KJAC, and it paves every bake
+  centerline point. The bake's plan, the painted plan and the asphalt plan each draw what they
+  should. A generated plan stays drawn at its airport until the airport changes.
+- **The first KBOS captures didn't settle.** The apron view still had 233 elevation tiles
+  pending after 183 s, where the runway-only run settled in a minute.
+  - Stack samples put the main thread in the pavement's distance query, under
+    `AirportPass::prepare`'s rebuild.
+  - KBOS's generated plan has 136,572 triangles; KJAC's bake has 25,550. The pass laid every
+    corner of every triangle with a full `sample`: five resolves, each running the pavement
+    query over the large aprons' outlines. It did this on the render thread, for every new
+    surface. The window hands it one every 2 s while tiles stream, and any tile arriving
+    anywhere makes a new one.
+  - One rebuild took 13.3 s on this machine (llvmpipe, 4 vCPUs). That run's level tiles were
+    misplaced, so its samples were stale, but the pavement query runs either way.
+- **Three changes, none of which moves a bit:**
+  1. `TerrainSampler::ellipsoid_height`. The default is `sample`'s height. `SurfaceSnapshot`
+     answers it by `sample_height`, with one resolve. The golden test asserts it equals `sample`
+     at every point of `sample_height`'s sweep, in every mode.
+  2. The asphalt's shared corners are laid once each. A test sees the same vertices and one
+     height per corner.
+  3. `TerrainSampler::content_over(box)`. It covers the patches and pavement, the held
+     fallback, the geoid, and every tile over the box, 64 m round it, a texel read across the
+     antimeridian included. The controller keeps its
+     reach: the runways' ends and the plan's points, 1.5 km round them. A new surface rebuilds
+     the mesh only when what it holds there changes. Tests cover both sides.
+- **Results.** A KBOS rebuild takes 0.68 s, and KJAC's 0.06 s. While the ground under the
+  airport stays the same, tiles streaming elsewhere rebuild nothing. Every KBOS view settles:
+  each set takes about 1.5 minutes, where the painted set had taken over 6.
+- **What's left.** A rebuild still runs on the render thread, so the first ones at a large
+  generated airport, while its own tiles arrive, can still hitch. Building off that thread is a
+  later change if the M4 bench shows it.
+- **Captures weren't an identity check; now they are.** `--capture-airport` wasn't byte-exact from
+  run to run: two runs of the same binary differed in 9.5% of the apron view's pixels, so step 3's
+  bit-identity rests on the tests above. It lacked what made the bench's shots exact in 0f64fcb:
+  its settle frames advanced the clock (the airport's lamps, the clouds), its shots didn't restart
+  the jitter, history and exposure, and the kit's beacon turned with the wall clock. (Which of
+  these made the 9.5% wasn't isolated.) The capture now settles with no time step, restarts before
+  each shot, takes the bench's 16 frames, holds the kit's clock at 0 and places the kit on the
+  ground the shot shows. Two runs then save identical PNGs: KJAC's six and KBOS's four (generated,
+  painted), KJAC's first run with clippy building beside it (13 December). Captures from before
+  differ from those after (the beacon's angle, the frame count); the app's look doesn't change.
+  - **One exception since (14 December).** Of four KJAC runs that day, from two binaries,
+    three saved the 13 December PNGs exactly. The first didn't. Two day shots differed across
+    the frame, the threshold's in 0.7% of its pixels by up to 19 levels, and a night shot in 2
+    pixels. Its log matched its rerun's line for line, and the rerun matched exactly. The
+    cause isn't isolated. So a capture shows identity when two runs agree, not from one run.
+  - **It happened again (14 December, 13:15 UTC),** for the airport mesh change
+    (m8-airport-build.md, gate 7): five more KJAC runs, from two other binaries. Again only
+    the first run differed, and it was again the first capture of the session, after the machine
+    had been idle for hours. Four of its six shots differed: the threshold by day in 0.71% of
+    its pixels by up to 19 levels, the apron and taxiway A by day in 0.66% and 0.48% by up to
+    3, and the threshold at night in 2 pixels by 1 level. That's the same signature as the
+    first time. Its log again matched the next run's. A third run of the same binary matched
+    13 December's PNGs exactly. All four KBOS runs matched. So it looks tied to the first run
+    on a cold machine, perhaps through load timing, rather than to any binary.
+  - **What it isn't (14 December, 13:45 to 14:30 UTC).** The two first runs, twelve hours apart,
+    gave the same PNGs in five of their six shots; taxiway A by day differed between them. Both
+    settled slowly: the kit's terrain at 8 s and 15 s, against 2 to 3 s otherwise. Every run
+    below used the 14 December binary, and each matched 13 December's PNGs in all six shots:
+    - the cache and asset files (9,229 files, 0.96 GB) evicted from the page cache first;
+      it settled in 2 s;
+    - all four CPUs kept busy throughout;
+    - a release build in the other worktree right before it;
+    - every file open delayed by 30 ms, with strace: the GPU started at 8 s and the terrain
+      settled at 15 s, as slow as the first runs;
+    - satellite imagery failing, with strace. The imagery isn't cached on disk, so it's the
+      one input a capture fetches each time. The first six connections refused made 36
+      tiles fail at the start. A reset on every 50th socket read from the 300th made 80 tiles
+      fail while the views settled, down to zoom 13 and finer. Each was retried and arrived
+      before its view went quiet.
+    - No file was created in the cache, the worktree or `~/.cache` during the first run.
+  - **What's left.** The change is 1 level in scattered pixels over the whole frame, sky
+    included, plus about 100 pixels by more at the far hills' outline. That looks like a small
+    change near the horizon moving the auto exposure. What the first process after a restart
+    or a long idle does differently isn't found. The candidates are the virtual disk's
+    host-side cache and the network's first connections, and neither was reproduced.
+  - **A hole found on the way, not shown to matter.** A tile whose fetch failed doesn't count
+    as pending while it waits for its retry (4 s after the first failure), and a view goes
+    quiet after 0.8 s. So a fetch that fails just before a view goes quiet would leave a coarser
+    tile in the shot. The injected failures never landed there. Counting tiles awaiting a
+    retry in the captures' settling would close it. That isn't proposed until it's shown to
+    matter.
+  - **Until it's found,** a gate that compares captures byte for byte runs one capture first
+    to warm the machine, and doesn't count it.
+- **Gate 11.** The KBOS captures (apron and taxiway B, by day and night: runway only, painted,
+  asphalt) went to the user on 13 December, with the paint-and-lights choice. The user chose A,
+  "Lines and lights" (13 December, 20:37 UTC): generated taxiways draw their yellow centerlines
+  and blue edge lights, as the code already does. Step 3 lands once Antigravity approves it.
+
 ## Gates (frozen before code)
 
 The KBOS tests and the other airports' tests need their tiles in the cache. They're ignored by
@@ -349,7 +450,8 @@ seam leftovers at KBOS, and KJAC's off-pavement height difference (gate 2).
 
 ## Not in part 5
 
-- The X-Plane Gateway's layouts (their terms are unchecked).
+- The X-Plane Gateway's layouts: their terms, checked on 13 December, don't allow it without
+  Laminar's written permission, and the data is GPL (`m8-plan.md`, part 5).
 - Surveyed widths and per-airport overrides.
 - Concrete, which the tiles can't say.
 - Taxilanes, which the tiles' `aeroway` layer doesn't carry.

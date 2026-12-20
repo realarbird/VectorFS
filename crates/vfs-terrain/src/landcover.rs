@@ -157,6 +157,8 @@ pub struct LandCover {
     queued: HashSet<TileKey>,
     textures: HashMap<TileKey, Resident>,
     backoff: Backoff,
+    /// The last failure's text (m8-data-status.md).
+    last_error: Option<String>,
     pace: Pace,
     layout: wgpu::BindGroupLayout,
     detail: Detail,
@@ -165,10 +167,17 @@ pub struct LandCover {
 }
 
 impl LandCover {
-    /// Land cover fetched from WorldCover, cached under `cache_root/worldcover` when there is one,
-    /// with the detail materials baked under `assets_out` when they are there.
-    pub fn new(gpu: &Gpu, cache_root: Option<PathBuf>, assets_out: Option<&Path>) -> Self {
-        Self::with(gpu, Some(vfs_world::landcover::fetcher(cache_root, 2)), Detail::load(gpu, assets_out))
+    /// Land cover fetched from WorldCover, cached under `cache_root/worldcover` when there is one
+    /// and read from the seed under `seed_root` on a cache miss (m8-offline-seed.md), with the
+    /// detail materials baked under `assets_out` when they are there.
+    pub fn new(
+        gpu: &Gpu,
+        cache_root: Option<PathBuf>,
+        seed_root: Option<PathBuf>,
+        assets_out: Option<&Path>,
+    ) -> Self {
+        let fetcher = vfs_world::landcover::fetcher(cache_root, seed_root, 2);
+        Self::with(gpu, Some(fetcher), Detail::load(gpu, assets_out))
     }
 
     /// Land cover that never fetches: every node reads no data, and no detail materials.
@@ -223,6 +232,7 @@ impl LandCover {
             queued: HashSet::new(),
             textures: HashMap::new(),
             backoff: Backoff::default(),
+            last_error: None,
             pace: Pace::default(),
             layout,
             detail,
@@ -274,6 +284,21 @@ impl LandCover {
         .then_some(wanted)
     }
 
+    /// The land-cover tile a node at `key` would like, if it failed since it last succeeded and
+    /// isn't resident: missing data, whether or not its retry is due (m8-data-status.md).
+    pub fn failing(&self, key: TileKey) -> Option<TileKey> {
+        if key.z < CLASS_ZOOM {
+            return None;
+        }
+        let wanted = ancestor(key, CLASS_ZOOM);
+        (!self.textures.contains_key(&wanted) && self.backoff.failing(wanted)).then_some(wanted)
+    }
+
+    /// The last failure's text.
+    pub fn last_error(&self) -> Option<&str> {
+        self.last_error.as_deref()
+    }
+
     pub fn want(&self, keys: Vec<(TileKey, f32)>) {
         if let Some(fetcher) = &self.fetcher {
             fetcher.want(keys);
@@ -303,6 +328,7 @@ impl LandCover {
                 }
                 Err(error) => {
                     log::debug!("land cover {} failed: {error}", key.name());
+                    self.last_error = Some(error.to_string());
                     self.backoff.failed(key);
                 }
             }
@@ -414,5 +440,44 @@ pub(crate) mod tests {
         let color = vfs_bake::texture::Image::new(4, 4, vec![200; 64]).unwrap();
         let other = vfs_bake::texture::bake(color, vfs_bake::texture::TextureKind::Color).unwrap();
         assert!(read_detail(&other).unwrap_err().contains("RGBA8"));
+    }
+
+    /// m8-data-status.md, gate 1: a land-cover tile is failing from a failed result to a resident
+    /// copy, and one that never failed isn't, while it waits to upload.
+    #[test]
+    fn a_land_cover_tile_is_failing_from_a_failure_until_a_copy_is_resident() {
+        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
+        let gpu = capture.gpu();
+        let mut cover = LandCover::offline(gpu);
+        let key = TileKey::new(CLASS_ZOOM, 300, 700).unwrap();
+        let never = TileKey::new(CLASS_ZOOM, 301, 700).unwrap();
+        let child = TileKey::new(CLASS_ZOOM + 2, 1200, 2800).unwrap();
+        let coarse = TileKey::new(CLASS_ZOOM - 1, 150, 350).unwrap();
+        for (k, result) in [(key, Err(WorldError::Tile("timed out"))), (never, Ok(classes(never)))] {
+            cover.queued.insert(k);
+            cover.arrived.push((k, result));
+        }
+        assert_eq!((cover.failing(key), cover.last_error()), (None, None), "queued, not yet failed");
+
+        // One pump uploads at most its pace's share; pump until both are taken.
+        for frame in 1..=10 {
+            if cover.uploading() == 0 {
+                break;
+            }
+            cover.pump(gpu, frame);
+        }
+        assert_eq!(cover.uploading(), 0);
+        assert_eq!(cover.failing(key), Some(key));
+        assert_eq!(cover.failing(child), Some(key), "a deeper node wants its ancestor");
+        assert_eq!(cover.failing(coarse), None, "coarser than land cover is fetched");
+        assert_eq!(cover.last_error(), Some("invalid terrain tile: timed out"));
+        assert_eq!(cover.failing(never), None, "resident, never failed");
+
+        cover.insert(gpu, classes(key));
+        assert_eq!(cover.failing(key), None, "resident again");
+    }
+
+    fn classes(key: TileKey) -> LandCoverTile {
+        LandCoverTile { key, classes: vec![10; CLASS_SIZE * CLASS_SIZE].into_boxed_slice() }
     }
 }

@@ -55,7 +55,7 @@ fn temporal_antialiasing_settles_on_a_still_view() {
     let Some(mut capture) = Capture::for_test(WIDTH, HEIGHT) else {
         return;
     };
-    if capture.gpu().is_software_adapter() {
+    if !capture.gpu().runs_capture_checks() {
         eprintln!("Skipping temporal test on software adapter ({})", capture.adapter());
         return;
     }

@@ -71,6 +71,7 @@ fn definition() -> FlightModelDefinition {
             }),
         }),
         wind: None,
+        strips: None,
         provenance: BTreeMap::from([(
             "ground".into(),
             Provenance {
@@ -102,6 +103,7 @@ fn memory() -> FlightModelState {
             roughness_chart: None,
         }),
         wind: None,
+        strips: None,
     }
 }
 

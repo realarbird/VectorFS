@@ -101,7 +101,8 @@ The lead's answers to both rounds of questions are in the last section.
      stations.
    - Its model space is x forward, y up, z right, with the origin at the body datum, the dry CG
      (`assets-src/blender/CONVENTIONS.md`). So body FRD = (x, z, −y).
-3. **The handbook rows**: `tests/acceptance/support/reference-c172s.ts`. Geometry only for the
+3. **The handbook rows**: `tests/acceptance/support/reference-c172s.ts` (since M8 part 8, its Rust
+   port `reference_c172s` in `crates/vfs-sim/tests/acceptance.rs`). Geometry only for the
    area. Its stall speeds (Figure 5-3: 53, 50 and 48 KCAS at 2,550 lb) give the CL_max that
    slice 4 calibrates toward: 1.54 flaps up, 1.73 flaps 10, 1.88 flaps 30. The stall horn
    sounds 5 to 10 kt above the stall (page 4-30).
@@ -668,6 +669,18 @@ The reference's errors, in percent:
 | Rectangular, A 6 | k | −4.372 | −3.266 | −1.606 | −0.789 | +0.028 |
 | Rectangular, A 7.483 | k | −4.549 | −3.385 | −1.647 | −0.801 | +0.045 |
 
+**Amended before step 2's code** (12 December; m7-strip-step2.md, approved by the lead on
+`1218ae1`). Where this and the text above differ, this holds:
+1. The wings are built as strip sets, the evaluator's prepared form, by the test, as the
+   reference's `planar()` builds them. "Each test definition's `wing_area` is its strips' own
+   area, so validation passes" can't hold: validation refuses the section (0 < cd), and the
+   elliptic chords at mid-span need a panel per strip, which isn't contiguous. Step 2's gate E
+   checks that a definition's strips reproduce its area and spans.
+2. CL and CDi come from the strips' section forces: the total force perpendicular and parallel
+   to the freestream, over q S.
+3. It runs for both past-stall formulations, B and D (ω 0.2, K 83), as step 2 defines them.
+   Each must pass on its own.
+
 ## Gate 3: symmetry
 
 **The mirror of a state s**, written R s:
@@ -714,6 +727,9 @@ The reference's errors, in percent:
 
 Step 3's propwash is axial (answer 7), so gate 3 reruns there unchanged. With swirl it runs at
 zero thrust, or with the propeller's rotation mirrored.
+
+**Amended before step 2's code** (12 December; m7-strip-step2.md): it runs for both B and D.
+Its ground cases mirror the plane's normal in body axes, and h is unchanged.
 
 ## Gate 4: convergence
 
@@ -813,6 +829,31 @@ incidence and NACA 2412's zero-lift angle, and no section moment, so the Cm valu
 trims. The reference's elevator sign is the one that raises the
 tail's angle.
 
+**Amended before step 2's code** (12 December; m7-strip-step2.md, approved by the lead on
+`1218ae1`). Where this and the text above differ, this holds:
+1. **The split.** "Each strip's force is split into its lift, normal to the strip's local air
+   velocity, and its drag, along it": the velocity is the strip's onset, without its own
+   surface's induced velocity. The tail's and fin's onsets include the wing's wake. That's the
+   reference's `contributions`, and the example above needs it: the wing's CX is lift tilt
+   less induced drag only if induced drag counts as drag.
+2. **Control angles** are the reference's. A positive aileron raises the right wing's angle, a
+   positive elevator raises the tail's, and a positive rudder pushes the fin toward −y. In
+   step 1's commands:
+   - aileron x° is −x/20;
+   - elevator x° is −x/25;
+   - rudder x° is +x/25;
+   - flaps x° are x/30;
+   - trim ±1 is ±1.
+3. **Ground cases.** The flight path is level and the wings are level, so the plane's upward
+   normal in body axes is (sin α, 0, −cos α). h is the height of the legacy wing point,
+   (0.12, 0, −0.75) m, above the plane.
+4. **A flapped strip's attached range**, for the classification, is α_min to α_max + Δα, with
+   Δα its cl_max increment over a0 (step 2's item 3).
+5. **Formulations.** The attached clause gates B and D (ω 0.2). The past-stall clause is run and
+   reported for both, and becomes a gate for the chosen one when the choice is frozen.
+6. **Reported with it:** the largest share the wake components step 2 drops would contribute
+   to a tail or fin strip's |V_s|, over the 93 cases.
+
 ## Step 2's diagnostic past stall (the review's answer 2)
 
 Reported, not gated. It chooses the formulation before step 4, by a rule fixed now.
@@ -876,6 +917,20 @@ solution and no jump.
 - If one qualifies, that one.
 - If neither does, the results go to the lead and nothing is chosen.
 
+**Amended before step 2's code** (12 December; m7-strip-step2.md, item 5, approved by the lead
+on `1218ae1`). Where this and the text above differ, this holds:
+- **B's updates are undamped active-set updates**, each an exact solve, up to K_B = 16. Each
+  re-derives the set from every strip's attached line, so a strip can leave as well as join.
+  Stopping when the set repeats is bitwise the same as running all 16.
+- **D is preconditioned** by B's matrix for the strips currently outside their attached range,
+  Γ ← Γ + ω M_C⁻¹ (G(Γ) − Γ). The fixed point is the same.
+- **K, stated before any run:** K(ω) = ⌈ln 10⁻⁸ / ln(1 − ω)⌉, so 360, 175 and 83 at ω 0.05, 0.1
+  and 0.2.
+- **The tail's and fin's circulation equation** is bounded where the flow runs along a bound
+  line: there it divides by √(|V × l̂|² + ε² |V_s|²), with ε = 0.03.
+- Each non-converged point is reported with its reason. If D is chosen, production runs at
+  ω 0.2.
+
 ## Questions for review
 
 The first round's, with the lead's answers of 10 December:
@@ -934,3 +989,23 @@ New in the addendum, for Antigravity:
     With DATCOM's text to hand, also: does its sidewash relation take the wing's aspect ratio
     and the fuselage's height (Lutze, k 0.861), or the fin's aspect ratio and the fuselage's
     diameter (Grasmeyer, 0.809)?
+
+## Antigravity's review
+
+As the lead relayed it, 10 December. Antigravity approved the note (bus `583bef24`) with two
+notes for steps 1 and 2, and the addendum (`408f67dc`), settling question 12.
+
+1. **The past-stall center of pressure is anchored at the stall**: x_cp(α_s) = 0.25 − cm_s/cn_s,
+   so the moment is continuous there, blended linearly to 0.50 at 90° (and on to 0.75 at 180°
+   as above). It replaces the start at 0.25 in "Sections and polars". Step 1 builds the tables
+   with it.
+2. **The elevator's root strip**, with proposal 2's weighting applied consistently: the elevator
+   starts 0.05 m out on each half-tail, so its root strip takes the share it covers. Step 2's
+   geometry computes it as for the flaps and ailerons.
+3. **Question 12, settled.**
+   - Digital DATCOM's term takes a leading +, so a high wing is stabilizing: proposal 5's sign
+     stands. Grasmeyer's `LDstab.f` has a sign bug.
+   - D = 1.405 m is accepted.
+   - Lutze's sidewash factor stays: 0.8607 (0.861 above, to three places).
+
+m7-strip-step1.md plans step 1 with these.

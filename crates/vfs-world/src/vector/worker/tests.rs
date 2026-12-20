@@ -11,13 +11,13 @@ fn stream(region: VectorRegion) -> (VectorStream, SyncSender<Completed>) {
             delivered: HashSet::new(),
             shutdown: false,
             last_error: None,
-            failed: HashSet::new(),
+            failed: HashMap::new(),
             refresh_source: false,
         }),
         ready: Condvar::new(),
     });
     let (send, results) = mpsc::sync_channel(RESULTS);
-    (VectorStream { shared, results, thread: None, tiles: HashMap::new(), clock: 0 }, send)
+    (VectorStream { shared, results, thread: None, tiles: HashMap::new(), clock: 0, failing: 0 }, send)
 }
 fn complete(send: &SyncSender<Completed>, epoch: u64, k: TileKey, bytes: usize) {
     let mut t = decode_tile(k, "test", &[]).unwrap();
@@ -189,6 +189,37 @@ fn terminal_errors_are_not_requeued_by_per_frame_demand() {
     assert!(s.shared.queue.lock().unwrap().refresh_source);
 }
 
+/// docs/design/m8-data-status-2.md, gate 1: the wanted tiles that failed, each counted once.
+#[test]
+fn the_stream_counts_wanted_tiles_that_failed() {
+    let (mut s, send) = stream(VectorRegion::around(key()).unwrap());
+    let (a, b, c) = (key(), TileKey { x: key().x + 1, ..key() }, TileKey { x: key().x + 2, ..key() });
+    let all = [(a, 1.0), (b, 1.0), (c, 1.0)];
+    assert_eq!(s.want(all), 3);
+    assert_eq!(s.status().failing, 0);
+    let fail = |key, error| {
+        send.send(Completed { epoch: 0, arrival: VectorArrival { key, result: Err(error), origin: None } })
+            .unwrap()
+    };
+    fail(a, VectorError::Http("offline".into()));
+    fail(b, VectorError::RegionBudgetExceeded);
+    complete(&send, 0, c, 100);
+    assert_eq!(s.poll().len(), 3);
+    assert_eq!(s.want(all), 0);
+    let status = s.status();
+    assert_eq!(status.failing, 2);
+    assert_eq!(status.last_error, Some(VectorError::RegionBudgetExceeded.to_string()));
+    assert_eq!(s.want([(a, 1.0), (a, 2.0), (c, 1.0)]), 0);
+    assert_eq!(s.status().failing, 1, "a counted once, and b is no longer wanted");
+    let outside = TileKey { x: key().x + 100, ..key() };
+    s.shared.queue.lock().unwrap().failed.insert(outside, Again::Never);
+    assert_eq!(s.want([(a, 1.0), (outside, 1.0)]), 0);
+    assert_eq!(s.status().failing, 1, "a failed key outside the region isn't counted");
+    s.refresh_source();
+    assert_eq!(s.want(all), 3);
+    assert_eq!(s.status().failing, 0);
+}
+
 #[test]
 fn expired_memory_tiles_reenter_worker_validation_instead_of_bypassing_http_policy() {
     let (mut s, send) = stream(VectorRegion::around(key()).unwrap());
@@ -203,4 +234,425 @@ fn expired_memory_tiles_reenter_worker_validation_instead_of_bypassing_http_poli
     assert!(s.tile(key()).is_none());
     assert_eq!(s.want([(key(), 1.0)]), 1);
     assert!(!s.shared.queue.lock().unwrap().resident.contains(&key()));
+}
+
+/// docs/design/m8-vector-retry.md, gate 1: a tile whose failure got no answer is asked for again
+/// on the terrain streams' schedule, and counted failing until it arrives. Any other failure is
+/// final until the region or the source changes.
+#[test]
+fn a_tile_that_got_no_answer_is_asked_for_again_later() {
+    let a = key();
+    let region = || VectorRegion::around(a).unwrap();
+    let fail = |send: &SyncSender<Completed>, error: VectorError| {
+        send.send(Completed { epoch: 0, arrival: VectorArrival { key: a, result: Err(error), origin: None } })
+            .unwrap()
+    };
+    let unreached = || VectorError::Unreached("offline".into());
+    let t = 1_000_000;
+
+    // (a) Asked for again once due, counted failing throughout, and done when it arrives.
+    let (mut s, send) = stream(region());
+    assert_eq!(s.want_at([(a, 1.0)], t), 1);
+    fail(&send, unreached());
+    assert_eq!(s.poll_at(t).len(), 1);
+    assert_eq!(s.want_at([(a, 1.0)], t), 0);
+    assert_eq!(s.status().failing, 1);
+    assert_eq!(s.want_at([(a, 1.0)], t + 3_999), 0);
+    assert_eq!(s.want_at([(a, 1.0)], t + 4_000), 1);
+    assert_eq!(s.status().failing, 1, "still failing while it's asked for again");
+    let t2 = t + 5_000;
+    fail(&send, unreached());
+    s.poll_at(t2);
+    assert_eq!(s.want_at([(a, 1.0)], t2 + 7_999), 0);
+    assert_eq!(s.want_at([(a, 1.0)], t2 + 8_000), 1);
+    complete(&send, 0, a, 100);
+    s.poll_at(t2 + 9_000);
+    assert!(s.tile(a).is_some());
+    assert_eq!(s.want_at([(a, 1.0)], t2 + 9_000), 0);
+    assert_eq!(s.status().failing, 0);
+    assert!(s.shared.queue.lock().unwrap().failed.is_empty());
+
+    // (b) The schedule: stream::Backoff's.
+    let (mut s, send) = stream(region());
+    let mut now = t;
+    for wait in [4_000, 8_000, 16_000, 32_000, 64_000, 120_000, 120_000] {
+        assert_eq!(s.want_at([(a, 1.0)], now), 1);
+        fail(&send, unreached());
+        s.poll_at(now);
+        assert_eq!(s.want_at([(a, 1.0)], now + wait - 1), 0, "waits {wait} ms");
+        now += wait;
+    }
+    assert_eq!(s.want_at([(a, 1.0)], now), 1);
+
+    // (c) Every other failure is final.
+    for error in [
+        VectorError::Http("connection reset".into()),
+        VectorError::Io(std::io::Error::other("reset")),
+        VectorError::RetryAfter(t + 1_000),
+        VectorError::RegionBudgetExceeded,
+        VectorError::Invalid("offline cache miss"),
+    ] {
+        let (mut s, send) = stream(region());
+        let text = error.to_string();
+        assert_eq!(s.want_at([(a, 1.0)], t), 1);
+        fail(&send, error);
+        s.poll_at(t);
+        assert_eq!(s.want_at([(a, 1.0)], t + 3_600_000), 0, "{text}: not asked for again");
+        assert_eq!(s.status().failing, 1, "{text}: counted failing");
+    }
+
+    // (d) A new region or source clears every failure, due or not.
+    for change in 0..2 {
+        let (mut s, send) = stream(region());
+        let b = TileKey { x: a.x + 1, ..a };
+        assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t), 2);
+        fail(&send, unreached());
+        send.send(Completed {
+            epoch: 0,
+            arrival: VectorArrival { key: b, result: Err(VectorError::RegionBudgetExceeded), origin: None },
+        })
+        .unwrap();
+        s.poll_at(t);
+        assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t), 0);
+        assert_eq!(s.status().failing, 2);
+        if change == 0 {
+            s.set_region(region());
+        } else {
+            s.refresh_source();
+        }
+        assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t), 2);
+        assert_eq!(s.status().failing, 0);
+    }
+}
+
+// m8-vector-retry.md, "Follow-up: the stale last error", gate 1.
+#[test]
+fn the_last_error_clears_when_no_tile_is_left_failed() {
+    let a = key();
+    let b = TileKey { x: a.x + 1, ..a };
+    let region = || VectorRegion::around(a).unwrap();
+    let fail = |send: &SyncSender<Completed>, k: TileKey, error: VectorError| {
+        send.send(Completed { epoch: 0, arrival: VectorArrival { key: k, result: Err(error), origin: None } })
+            .unwrap()
+    };
+    let t = 1_000_000;
+
+    // (a) Set by an Unreached failure, cleared when that tile arrives and nothing else is failed.
+    let (mut s, send) = stream(region());
+    assert_eq!(s.want_at([(a, 1.0)], t), 1);
+    fail(&send, a, VectorError::Unreached("offline".into()));
+    s.poll_at(t);
+    assert_eq!(s.status().last_error.as_deref(), Some("vector HTTP: offline"));
+    assert_eq!(s.want_at([(a, 1.0)], t + 4_000), 1);
+    complete(&send, 0, a, 100);
+    s.poll_at(t + 5_000);
+    assert!(s.tile(a).is_some());
+    assert_eq!(s.status().last_error, None, "cleared once no tile is failed");
+
+    // (b) Kept while another tile is failed for good.
+    let (mut s, send) = stream(region());
+    assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t), 2);
+    fail(&send, a, VectorError::Unreached("offline".into()));
+    fail(&send, b, VectorError::Http("connection reset".into()));
+    s.poll_at(t);
+    let kept = s.status().last_error;
+    assert!(kept.is_some());
+    assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t + 4_000), 1);
+    complete(&send, 0, a, 100);
+    s.poll_at(t + 5_000);
+    assert!(s.tile(a).is_some());
+    assert_eq!(s.status().last_error, kept, "kept while b is failed");
+    // `failing` is counted by `want`: a is resident, b still failed.
+    assert_eq!(s.want_at([(a, 1.0), (b, 1.0)], t + 5_000), 0);
+    assert_eq!(s.status().failing, 1);
+}
+/// m8-vector-retry.md, "Review polish", gate 1: the worker's decision after a load.
+#[test]
+fn the_inner_tries_end_when_the_result_goes_out() {
+    let unreached = VectorError::Unreached("offline".into());
+    let t = 1_000_000;
+    let mut retries = Retries::new();
+    let after = |retries: &mut Retries, error: Option<&VectorError>, now: u64| {
+        after_load(retries, 0, key(), error, now)
+    };
+    // (a) Held 2, 4 and 8 s from each failure, then it goes out.
+    assert_eq!(after(&mut retries, Some(&unreached), t), Some(t + 2_000));
+    assert_eq!(after(&mut retries, Some(&unreached), t + 2_000), Some(t + 6_000));
+    assert_eq!(after(&mut retries, Some(&unreached), t + 6_000), Some(t + 14_000));
+    assert_eq!(after(&mut retries, Some(&unreached), t + 14_000), None, "the fourth goes out");
+    // (b) Its next failure starts from the first, with no `retain` between.
+    assert_eq!(after(&mut retries, Some(&unreached), t + 20_000), Some(t + 22_000), "held 2 s again");
+    // (c) `Deferred` holds until its time and keeps the count; `RetryAfter` holds until the later
+    // of the backoff and its time.
+    assert_eq!(after(&mut retries, Some(&VectorError::Deferred(t + 21_000)), t + 20_500), Some(t + 21_000));
+    assert_eq!(retries.get(&(0, key())).map(|r| r.0), Some(1), "the count is kept");
+    assert_eq!(after(&mut retries, Some(&VectorError::RetryAfter(t + 90_000)), t + 22_000), Some(t + 90_000));
+    assert_eq!(after(&mut retries, Some(&VectorError::RetryAfter(t + 90_001)), t + 90_000), Some(t + 98_000));
+    // (d) 300 failures in a row don't panic, and every fourth goes out.
+    let mut retries = Retries::new();
+    let out: Vec<usize> =
+        (0..300).filter(|i| after(&mut retries, Some(&unreached), t + *i as u64).is_none()).collect();
+    assert_eq!(out, (0..300).filter(|i| i % 4 == 3).collect::<Vec<_>>());
+    // (e) A success after two failures goes out and removes the entry.
+    let mut retries = Retries::new();
+    after(&mut retries, Some(&unreached), t);
+    after(&mut retries, Some(&unreached), t + 2_000);
+    assert_eq!(after(&mut retries, None, t + 6_000), None);
+    assert!(retries.is_empty());
+}
+/// A transport that answers with `replies` in turn.
+struct Replies(std::collections::VecDeque<super::client::Response>);
+impl super::client::Transport for Replies {
+    fn get(&mut self, _: &super::client::Request) -> Result<super::client::Response> {
+        self.0.pop_front().ok_or_else(|| VectorError::Http("unexpected request".into()))
+    }
+}
+fn reply(body: Vec<u8>) -> super::client::Response {
+    super::client::Response {
+        status: 200,
+        wire_bytes: Some(body.len() as u64),
+        body,
+        etag: None,
+        modified: None,
+        control: Some("public, max-age=3600".into()),
+        retry_after: None,
+        age: 0,
+    }
+}
+/// buildings-along-the-route.md, gate 8: past the hour's budget a tile is held, not failed, and
+/// arrives once the hour has room. Real time: the hour's 1,000 requests are dated so that the
+/// oldest leave it 1.5 s from now, one a millisecond.
+#[test]
+fn past_the_hours_budget_a_tile_waits_without_failing() {
+    use super::cache::{HOUR_MS, HOURLY_REQUESTS, JOURNAL, Journal};
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let now = WallClock.now();
+    let mut journal = Vec::new();
+    for id in 0..HOURLY_REQUESTS as u64 {
+        let at = now - HOUR_MS + 1_500 + id;
+        for record in
+            [Journal::Reserve { id, at, bytes: 1_000, key: None }, Journal::Settle { id, bytes: 10 }]
+        {
+            journal.extend(serde_json::to_vec(&record).unwrap());
+            journal.push(b'\n');
+        }
+    }
+    std::fs::write(dir.0.join(JOURNAL), journal).unwrap();
+    let metadata =
+        serde_json::to_vec(&serde_json::json!({"tiles":[generation().template],"maxzoom":14})).unwrap();
+    let replies = [reply(metadata.clone()), reply(metadata), reply(FIXTURE.to_vec())];
+    let client =
+        super::client::Client::with_transport(disk, Box::new(Replies(replies.into())), Box::new(WallClock));
+    let mut s = VectorStream::with_client(VectorRegion::around(key()).unwrap(), client).unwrap();
+    s.want([(key(), 1.0)]);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(s.poll().is_empty(), "held");
+    let status = s.status();
+    assert_eq!((status.failing, status.queued, status.last_error), (0, 1, None), "held, not failed");
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let arrival = loop {
+        assert!(std::time::Instant::now() < deadline, "never arrived");
+        s.want([(key(), 1.0)]);
+        if let Some(a) = s.poll().pop() {
+            break a;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert!(WallClock.now() >= now + 1_500, "not before the hour had room");
+    assert_eq!(arrival.origin, Some(TileOrigin::Network));
+    assert_eq!(arrival.result.unwrap().aeroways.len(), 117);
+    assert_eq!(s.status().failing, 0);
+}
+
+/// buildings-along-the-route.md, gate 14: `move_region` keeps the tiles resident in both regions
+/// without a new load, and a failed tile still in the region isn't asked for again; one that left
+/// and came back is. A result waiting for `poll` is delivered for a tile still in the region and
+/// not for one that left. `set_region`, by contrast, starts again.
+#[test]
+fn moving_the_region_keeps_what_both_regions_share() {
+    let at = |dx: u32, dy: u32| TileKey { x: key().x + dx, y: key().y + dy, ..key() };
+    // Each region en route is 7 by 7: `route(at(3, 0))` spans x + 0 to x + 6.
+    let region = |dx: u32| VectorRegion::route(at(dx, 0)).unwrap();
+    let (a, b, c, e, h) = (at(0, 0), at(1, 0), at(2, 0), at(7, 0), at(1, 1));
+    let fail = |send: &SyncSender<Completed>, key| {
+        send.send(Completed {
+            epoch: 0,
+            arrival: VectorArrival { key, result: Err(VectorError::Http("refused".into())), origin: None },
+        })
+        .unwrap()
+    };
+    let (mut s, send) = stream(region(3));
+    assert_eq!(s.want([(a, 1.0), (b, 1.0), (c, 1.0)]), 3);
+    complete(&send, 0, a, 100);
+    complete(&send, 0, b, 100);
+    fail(&send, c);
+    assert_eq!(s.poll().len(), 3);
+
+    // To x + 1 to x + 7: a leaves, b stays resident, c's failure stays.
+    s.move_region(region(4));
+    assert!(s.tile(a).is_none());
+    assert!(s.tile(b).is_some());
+    assert_eq!(s.want([(a, 1.0), (b, 1.0), (c, 1.0)]), 0, "nothing to load");
+    let status = s.status();
+    assert_eq!((status.resident_tiles, status.failing), (1, 1));
+    assert_eq!(status.last_error, Some(VectorError::Http("refused".into()).to_string()));
+
+    // Results waiting for `poll`: e's region keeps it, h's (x + 1) leaves it.
+    assert_eq!(s.want([(e, 1.0), (h, 1.0)]), 2);
+    complete(&send, 0, e, 100);
+    complete(&send, 0, h, 100);
+    s.move_region(region(5));
+    let arrived: Vec<_> = s.poll().into_iter().map(|r| r.key).collect();
+    assert_eq!(arrived, vec![e]);
+    assert!(s.tile(e).is_some() && s.tile(h).is_none() && s.tile(b).is_none());
+
+    // c leaves, taking its failure with it, and comes back: it's asked for again.
+    s.move_region(region(9));
+    assert_eq!(s.status().last_error, None, "no failed tile left in the region");
+    s.move_region(region(3));
+    assert_eq!(s.want([(c, 1.0)]), 1);
+    assert_eq!(s.status().failing, 0);
+
+    // set_region drops what's resident and every failure record.
+    complete(&send, 0, a, 100);
+    fail(&send, c);
+    assert_eq!(s.poll().len(), 2);
+    s.set_region(region(3));
+    assert!(s.tile(a).is_none());
+    assert_eq!(s.want([(a, 1.0), (c, 1.0)]), 2);
+}
+
+/// A transport whose tile requests wait to be let go, saying when each begins.
+struct Held {
+    metadata: Vec<u8>,
+    started: SyncSender<()>,
+    go: Receiver<()>,
+}
+impl super::client::Transport for Held {
+    fn get(&mut self, request: &super::client::Request) -> Result<super::client::Response> {
+        if request.metadata {
+            return Ok(reply(self.metadata.clone()));
+        }
+        self.started.send(()).unwrap();
+        self.go.recv().map_err(|_| VectorError::Http("stopped".into()))?;
+        Ok(reply(FIXTURE.to_vec()))
+    }
+}
+
+/// Gate 14 through the worker: a tile on its way when the region moves is delivered if the new
+/// region holds it and wanted, and dropped if not.
+#[test]
+fn a_tile_on_its_way_when_the_region_moves_arrives_only_if_still_wanted() {
+    let east = |dx: u32| TileKey { x: key().x + dx, ..key() };
+    // In both regions en route below, and in the first two only.
+    let (kept, left) = (east(2), east(1));
+    let dir = Scratch::new();
+    let disk = Disk::new(dir.0.clone(), CacheLimits::default()).unwrap();
+    let metadata =
+        serde_json::to_vec(&serde_json::json!({"tiles":[generation().template],"maxzoom":14})).unwrap();
+    let (started, began) = mpsc::sync_channel(4);
+    let (release, go) = mpsc::sync_channel(4);
+    let client = super::client::Client::with_transport(
+        disk,
+        Box::new(Held { metadata, started, go }),
+        Box::new(WallClock),
+    );
+    let mut s = VectorStream::with_client(VectorRegion::route(east(3)).unwrap(), client).unwrap();
+    let wait = |s: &mut VectorStream, done: &dyn Fn(&mut VectorStream) -> bool| {
+        let deadline = std::time::Instant::now() + Duration::from_secs(15);
+        while !done(s) {
+            assert!(std::time::Instant::now() < deadline, "{:?}", s.status());
+            thread::sleep(Duration::from_millis(10));
+        }
+    };
+
+    s.want([(kept, 1.0)]);
+    began.recv_timeout(Duration::from_secs(15)).unwrap();
+    s.move_region(VectorRegion::route(east(4)).unwrap());
+    s.want([(kept, 1.0)]);
+    release.send(()).unwrap();
+    wait(&mut s, &|s| {
+        s.want([(kept, 1.0)]);
+        s.poll();
+        s.tile(kept).is_some()
+    });
+
+    s.want([(left, 1.0)]);
+    began.recv_timeout(Duration::from_secs(15)).unwrap();
+    assert!(s.status().in_flight);
+    s.move_region(VectorRegion::route(east(5)).unwrap());
+    s.want([(kept, 1.0), (left, 1.0)]);
+    release.send(()).unwrap();
+    wait(&mut s, &|s| !s.status().in_flight);
+    assert!(s.poll().is_empty(), "left isn't delivered");
+    assert!(s.tile(left).is_none());
+    assert_eq!(s.status().queued, 0);
+    s.shutdown();
+}
+
+/// Gate 16: an offline stream that moves makes no request and writes no journal record. The tile
+/// it has comes from the cache; those it lacks count as failing.
+#[test]
+fn an_offline_stream_that_moves_asks_nothing_of_the_network() {
+    let east = |dx: u32| TileKey { x: key().x + dx, ..key() };
+    let (a, b, d) = (east(0), east(1), east(6));
+    let dir = Scratch::new();
+    let root = dir.0.join(super::cache::CACHE_DIR);
+    // A cache holding tile a, as an earlier flight online left it.
+    let metadata =
+        serde_json::to_vec(&serde_json::json!({"tiles":[generation().template],"maxzoom":14})).unwrap();
+    let replies = [reply(metadata.clone()), reply(metadata), reply(FIXTURE.to_vec())];
+    let mut online = super::client::Client::with_transport(
+        Disk::new(root.clone(), CacheLimits::default()).unwrap(),
+        Box::new(Replies(replies.into())),
+        Box::new(WallClock),
+    );
+    let first = VectorRegion::route(east(2)).unwrap();
+    // The rate gate defers a request that comes too soon after the last; the worker would wait.
+    loop {
+        match online.load(&first, a) {
+            Err(VectorError::Deferred(until)) => {
+                thread::sleep(Duration::from_millis(until.saturating_sub(WallClock.now()).max(1)))
+            }
+            loaded => {
+                loaded.unwrap();
+                break;
+            }
+        }
+    }
+    drop(online);
+    let journal = root.join(super::cache::JOURNAL);
+    let before = std::fs::read(&journal).unwrap();
+
+    let config = VectorConfig::Public {
+        cache_directory: dir.0.clone(),
+        region: first,
+        offline: true,
+        limits: CacheLimits::default(),
+    };
+    let mut s = VectorStream::new(config).unwrap();
+    let settle = |s: &mut VectorStream, keys: &[TileKey]| {
+        let deadline = std::time::Instant::now() + Duration::from_secs(15);
+        loop {
+            // `failing` is counted by `want`, so after `poll`.
+            s.poll();
+            s.want(keys.iter().map(|&k| (k, 1.0)));
+            let status = s.status();
+            if status.queued == 0 && !status.in_flight {
+                return status;
+            }
+            assert!(std::time::Instant::now() < deadline, "{status:?}");
+            thread::sleep(Duration::from_millis(10));
+        }
+    };
+    let status = settle(&mut s, &[a, b]);
+    assert_eq!((status.resident_tiles, status.failing), (1, 1));
+    // From x - 1 to x + 5 to x + 0 to x + 6: a and b stay, d comes in.
+    s.move_region(VectorRegion::route(east(3)).unwrap());
+    let status = settle(&mut s, &[a, b, d]);
+    assert_eq!((status.resident_tiles, status.failing), (1, 2), "a from the cache, b and d missing");
+    assert!(s.tile(a).is_some());
+    s.shutdown();
+    assert_eq!(std::fs::read(&journal).unwrap(), before, "no request, no record");
 }

@@ -7,9 +7,12 @@ dependency. Terrain lookup services are supplied through
 a published surface.
 
 The original Trainer 180 coefficients are generated from the frozen TypeScript
-definition by `tools/golden-ts/aircraft.ts`. This is the M1 model. The later
-fuel-injected cockpit/systems revision has separate capacity and control
-contracts; it must not silently alter this parity baseline.
+definition by `tools/golden-ts/aircraft.ts`, which was removed with the web
+build in M8 part 8 (docs/design/m8-web-retire.md). It runs from a checkout of
+`a30c6a97`, the removal's parent and the last commit with both the generators
+and the TypeScript, which is the `web-final` tag's byte for byte. This is the M1
+model. The later fuel-injected cockpit/systems revision has separate capacity
+and control contracts; it must not silently alter this parity baseline.
 
 ## Entry points
 

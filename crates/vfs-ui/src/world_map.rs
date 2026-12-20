@@ -71,6 +71,37 @@ impl ChartLayer {
     }
 }
 
+/// Runway summary entry for the live airport selector (true heading in degrees, dimensions in feet).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunwayChoice {
+    pub id: String,
+    pub heading_true_deg: i32,
+    pub length_ft: i32,
+    pub width_ft: i32,
+}
+
+impl RunwayChoice {
+    /// Formatted briefing line with true heading labeled `T`.
+    pub fn display_label(&self) -> String {
+        format!(
+            "Rwy {} · {:03}°T · {} × {} ft",
+            self.id,
+            self.heading_true_deg.rem_euclid(360),
+            crate::fonts::format_thin_grouped_int(i64::from(self.length_ft)),
+            self.width_ft
+        )
+    }
+}
+
+/// Airport summary entry for the live multi-airport selector in [`WorldMapPlanner`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AirportChoice {
+    pub icao: String,
+    pub name: String,
+    pub elevation_ft: i32,
+    pub runways: Vec<RunwayChoice>,
+}
+
 /// High-level actions emitted by the World-Map Flight Planner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WorldMapAction {
@@ -483,6 +514,13 @@ pub struct WorldMapPlanner {
     cached_size: (u32, u32),
     cached_layout: WorldMapLayout,
     back_label: &'static str,
+    /// Optional active `(icao, runway_id)` supplied by the live host so the start-mode buttons
+    /// and launch CTA accurately name the active airport and runway instead of the sample plan.
+    active_launch: Option<(String, String)>,
+    /// Live airport catalogue populated by `vfs-app` (`vfs_world::airports::airports()`).
+    airports: Vec<AirportChoice>,
+    selected_airport: usize,
+    selected_runway: usize,
 }
 
 impl Default for WorldMapPlanner {
@@ -502,6 +540,111 @@ impl WorldMapPlanner {
         self.back_label = label;
     }
 
+    /// Active `(icao, runway)` used to label the start-mode segments and launch CTA, if set.
+    pub fn active_launch(&self) -> Option<(&str, &str)> {
+        self.active_launch.as_ref().map(|(icao, rwy)| (icao.as_str(), rwy.as_str()))
+    }
+
+    /// Populates the live airport picker list and synchronizes selection with `active_launch`.
+    pub fn set_airports(&mut self, airports: Vec<AirportChoice>) {
+        self.airports = airports;
+        if let Some((icao, rwy)) = self.active_launch.clone() {
+            self.sync_selection_from_launch(&icao, &rwy);
+        } else if let Some(first) = self.airports.first() {
+            self.selected_airport = 0;
+            self.selected_runway = 0;
+            if let Some(rwy) = first.runways.first() {
+                self.active_launch = Some((first.icao.clone(), rwy.id.clone()));
+            }
+        }
+    }
+
+    pub fn airports(&self) -> &[AirportChoice] {
+        &self.airports
+    }
+
+    pub fn selected_airport(&self) -> Option<&AirportChoice> {
+        self.airports.get(self.selected_airport)
+    }
+
+    pub fn selected_runway(&self) -> Option<&RunwayChoice> {
+        self.selected_airport()?.runways.get(self.selected_runway)
+    }
+
+    /// Returns the currently selected `(icao, runway, initial_state)` for launching a flight.
+    pub fn selected_launch(&self) -> Option<(&str, &str, InitialAircraftState)> {
+        if let (Some(ap), Some(rwy)) = (self.selected_airport(), self.selected_runway()) {
+            return Some((ap.icao.as_str(), rwy.id.as_str(), self.initial_state));
+        }
+        self.active_launch.as_ref().map(|(icao, rwy)| (icao.as_str(), rwy.as_str(), self.initial_state))
+    }
+
+    /// Selects airport index `idx` (clamped), resets runway to its first runway, and updates `active_launch`.
+    pub fn select_airport(&mut self, idx: usize) {
+        if idx >= self.airports.len() {
+            return;
+        }
+        self.selected_airport = idx;
+        self.selected_runway = 0;
+        let ap = &self.airports[idx];
+        let rwy = ap.runways.first().map_or("", |r| r.id.as_str());
+        self.active_launch = Some((ap.icao.clone(), rwy.to_owned()));
+    }
+
+    /// Selects runway index `idx` on the active airport and updates `active_launch`.
+    pub fn select_runway(&mut self, idx: usize) {
+        if let Some(ap) = self.airports.get(self.selected_airport)
+            && idx < ap.runways.len()
+        {
+            self.selected_runway = idx;
+            self.active_launch = Some((ap.icao.clone(), ap.runways[idx].id.clone()));
+        }
+    }
+
+    fn sync_selection_from_launch(&mut self, icao: &str, runway: &str) {
+        if let Some(a_idx) = self.airports.iter().position(|a| a.icao.eq_ignore_ascii_case(icao)) {
+            self.selected_airport = a_idx;
+            self.selected_runway = self.airports[a_idx]
+                .runways
+                .iter()
+                .position(|r| r.id.eq_ignore_ascii_case(runway))
+                .unwrap_or(0);
+        }
+    }
+
+    /// Sets the active `(icao, runway)` so start-state buttons and the launch CTA describe the
+    /// actual flight start rather than the sample KDIJ/KJAC plan.
+    pub fn set_active_launch(&mut self, icao: impl Into<String>, runway: impl Into<String>) {
+        let icao = icao.into();
+        let runway = runway.into();
+        self.sync_selection_from_launch(&icao, &runway);
+        self.active_launch = Some((icao, runway));
+    }
+
+    /// Label for one initial-state segment button, reflecting [`Self::active_launch`] when set.
+    pub fn segment_label_for(&self, state: InitialAircraftState) -> String {
+        match &self.active_launch {
+            Some((_, rwy)) => match state {
+                InitialAircraftState::RampColdAndDark => format!("Cold & dark, Rwy {rwy}"),
+                InitialAircraftState::RunwayReady => format!("Runway {rwy} ready"),
+                InitialAircraftState::FinalApproach => format!("3 nm final, Rwy {rwy}"),
+            },
+            None => state.segment_label().to_owned(),
+        }
+    }
+
+    /// Label for the primary launch CTA, reflecting [`Self::active_launch`] when set.
+    pub fn launch_button_label_for(&self, state: InitialAircraftState) -> String {
+        match &self.active_launch {
+            Some((icao, rwy)) => match state {
+                InitialAircraftState::RampColdAndDark => format!("Fly {icao} {rwy}, cold & dark"),
+                InitialAircraftState::RunwayReady => format!("Fly {icao} {rwy}, runway ready"),
+                InitialAircraftState::FinalApproach => format!("Fly {icao} {rwy}, 3 nm final"),
+            },
+            None => state.launch_button_label().to_owned(),
+        }
+    }
+
     pub fn new() -> Self {
         let initial_size = (1920, 1080);
         Self {
@@ -519,7 +662,60 @@ impl WorldMapPlanner {
             cached_size: initial_size,
             cached_layout: WorldMapLayout::compute(initial_size.0, initial_size.1),
             back_label: "← Hangar",
+            active_launch: None,
+            airports: Vec::new(),
+            selected_airport: 0,
+            selected_runway: 0,
         }
+    }
+
+    fn airport_chip_rects(&self, layout: &WorldMapLayout) -> Vec<KurboRect> {
+        let n = self.airports.len();
+        if n == 0 {
+            return Vec::new();
+        }
+        let area = KurboRect::new(
+            layout.route_box_rect.x0 + 8.0,
+            layout.route_box_rect.y0 + 22.0,
+            layout.route_box_rect.x1 - 8.0,
+            layout.route_totals_rect.y0 - 44.0,
+        );
+        let cols = 3_usize;
+        let rows = n.div_ceil(cols).max(1);
+        let gap = 5.0;
+        let cell_w = ((area.width() - gap * (cols as f64 - 1.0)) / cols as f64).max(40.0);
+        let cell_h = ((area.height() - gap * (rows as f64 - 1.0)) / rows as f64).clamp(24.0, 44.0);
+        (0..n)
+            .map(|i| {
+                let r = i / cols;
+                let c = i % cols;
+                let x0 = area.x0 + (c as f64) * (cell_w + gap);
+                let y0 = area.y0 + (r as f64) * (cell_h + gap);
+                KurboRect::new(x0, y0, x0 + cell_w, y0 + cell_h)
+            })
+            .collect()
+    }
+
+    fn runway_pill_rects(&self, layout: &WorldMapLayout) -> Vec<KurboRect> {
+        let Some(ap) = self.selected_airport() else {
+            return Vec::new();
+        };
+        let n = ap.runways.len().min(8);
+        if n == 0 {
+            return Vec::new();
+        }
+        let y0 = layout.route_totals_rect.y0 - 34.0;
+        let y1 = layout.route_totals_rect.y0 - 6.0;
+        let x_start = layout.route_box_rect.x0 + 8.0;
+        let x_end = layout.route_box_rect.x1 - 8.0;
+        let gap = 4.0;
+        let w = ((x_end - x_start - gap * (n as f64 - 1.0)) / n as f64).max(28.0);
+        (0..n)
+            .map(|i| {
+                let x0 = x_start + (i as f64) * (w + gap);
+                KurboRect::new(x0, y0, x0 + w, y1)
+            })
+            .collect()
     }
 
     pub fn scale_factor(&self) -> f64 {
@@ -598,6 +794,21 @@ impl WorldMapPlanner {
                 if self.hovered_launch {
                     return (true, Some(WorldMapAction::LaunchFlight(self.initial_state)));
                 }
+                if let Some((cx, cy)) = self.cursor_position {
+                    let pt = Point::new(cx, cy);
+                    for (idx, rect) in self.airport_chip_rects(&self.cached_layout).into_iter().enumerate() {
+                        if rect.contains(pt) {
+                            self.select_airport(idx);
+                            return (true, None);
+                        }
+                    }
+                    for (idx, rect) in self.runway_pill_rects(&self.cached_layout).into_iter().enumerate() {
+                        if rect.contains(pt) {
+                            self.select_runway(idx);
+                            return (true, None);
+                        }
+                    }
+                }
                 if let Some(seg_idx) = self.hovered_segment {
                     let next_state = InitialAircraftState::ALL[seg_idx];
                     self.initial_state = next_state;
@@ -620,6 +831,35 @@ impl WorldMapPlanner {
                 KeyCode::Escape => (true, Some(WorldMapAction::Back)),
                 KeyCode::Enter | KeyCode::NumpadEnter => {
                     (true, Some(WorldMapAction::LaunchFlight(self.initial_state)))
+                }
+                KeyCode::ArrowDown if !self.airports.is_empty() => {
+                    self.select_airport((self.selected_airport + 1) % self.airports.len());
+                    (true, None)
+                }
+                KeyCode::ArrowUp if !self.airports.is_empty() => {
+                    self.select_airport(
+                        (self.selected_airport + self.airports.len() - 1) % self.airports.len(),
+                    );
+                    (true, None)
+                }
+                KeyCode::ArrowRight => {
+                    if let Some(ap) = self.selected_airport()
+                        && !ap.runways.is_empty()
+                    {
+                        self.select_runway((self.selected_runway + 1) % ap.runways.len());
+                        return (true, None);
+                    }
+                    (false, None)
+                }
+                KeyCode::ArrowLeft => {
+                    if let Some(ap) = self.selected_airport()
+                        && !ap.runways.is_empty()
+                    {
+                        let n = ap.runways.len();
+                        self.select_runway((self.selected_runway + n - 1) % n);
+                        return (true, None);
+                    }
+                    (false, None)
                 }
                 KeyCode::Digit1 => {
                     self.initial_state = InitialAircraftState::RampColdAndDark;
@@ -750,7 +990,7 @@ impl WorldMapPlanner {
             Some((content_x1 - content_x0) as f32),
         );
 
-        // 3c. Route leg table (`route_box_rect`)
+        // 3c. Live airport & runway selector (when populated) or sample route leg table
         let rb = layout.route_box_rect;
         scene.fill(
             Fill::NonZero,
@@ -761,89 +1001,244 @@ impl WorldMapPlanner {
         );
         scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_1, None, &layout.route_totals_rect);
 
-        let legs_data: [(&str, &str, &str, &str); 3] = [
-            ("Depart", "KDIJ · Driggs-Reed Memorial", "Ramp West · Runway 22 advisory", "6\u{202F}231 ft"),
-            ("Via", "TETON PASS", "43°29.8'N 110°57.3'W · Pass saddle", "8\u{202F}431 ft"),
-            ("Arrive", "KJAC · Jackson Hole", "Runway 19 · Straight-in VFR", "6\u{202F}451 ft"),
-        ];
-
-        for (idx, (leg_r, (role, ident, sub, elev))) in
-            layout.leg_rects.iter().zip(legs_data.iter()).enumerate()
-        {
-            let lx0 = leg_r.x0 + f64::from(tokens::SP_3);
-            let lx1 = leg_r.x1 - f64::from(tokens::SP_3);
-            let ly = leg_r.y0 + if compact { 6.0 } else { 9.0 };
+        if !self.airports.is_empty() {
             fonts.draw_text(
                 scene,
-                role,
-                lx0,
-                ly + 1.0,
-                TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_2),
+                "Airports (↑/↓ airport · ←/→ runway)",
+                rb.x0 + 8.0,
+                rb.y0 + 5.0,
+                TextSpec::ui(tokens::TYPE_11, 600, tokens::INK_2),
                 None,
             );
-            fonts.draw_text(
-                scene,
-                ident,
-                lx0 + 62.0,
-                ly,
-                TextSpec::ui(tokens::TYPE_13, 600, tokens::INK_0).with_line_height(1.15),
-                None,
-            );
-            fonts.draw_text(
-                scene,
-                sub,
-                lx0 + 62.0,
-                ly + if compact { 16.0 } else { 19.0 },
-                TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_1).with_line_height(1.15),
-                None,
-            );
-            fonts.draw_text_right(
-                scene,
-                elev,
-                lx1,
-                ly + 1.0,
-                TextSpec::data(tokens::TYPE_12, 400, tokens::INK_1),
-            );
-
-            if idx < 2 {
-                scene.stroke(
-                    &Stroke::new(tokens::HAIRLINE),
+            let chip_rects = self.airport_chip_rects(layout);
+            for (idx, (ap, rect)) in self.airports.iter().zip(chip_rects.iter()).enumerate() {
+                let active = idx == self.selected_airport;
+                let rr = RoundedRect::from_rect(*rect, tokens::RADIUS_SM);
+                scene.fill(
+                    Fill::NonZero,
                     Affine::IDENTITY,
-                    tokens::PAPER_RULE,
+                    if active { tokens::SIGN_YELLOW } else { tokens::PAPER_0 },
                     None,
-                    &KurboLine::new((leg_r.x0, leg_r.y1 - 0.5), (leg_r.x1, leg_r.y1 - 0.5)),
+                    &rr,
+                );
+                scene.stroke(
+                    &Stroke::new(if active { tokens::STROKE_STRONG } else { tokens::HAIRLINE }),
+                    Affine::IDENTITY,
+                    if active { tokens::INK_0 } else { tokens::PAPER_RULE },
+                    None,
+                    &rr,
+                );
+                let ink = if active { tokens::SIGN_YELLOW_INK } else { tokens::INK_0 };
+                fonts.draw_text(
+                    scene,
+                    &ap.icao,
+                    rect.x0 + 6.0,
+                    rect.y0 + 3.0,
+                    TextSpec::data(tokens::TYPE_12, 700, ink),
+                    None,
+                );
+                fonts.draw_text_right(
+                    scene,
+                    &format!("{} rwy", ap.runways.len()),
+                    rect.x1 - 5.0,
+                    rect.y0 + 4.0,
+                    TextSpec::ui(
+                        tokens::TYPE_11,
+                        500,
+                        if active { tokens::SIGN_YELLOW_INK } else { tokens::INK_2 },
+                    ),
+                );
+                if rect.height() >= 30.0 {
+                    let short_name: String = ap.name.chars().take(15).collect();
+                    fonts.draw_text(
+                        scene,
+                        &short_name,
+                        rect.x0 + 6.0,
+                        rect.y0 + 17.0,
+                        TextSpec::ui(
+                            tokens::TYPE_11,
+                            400,
+                            if active { tokens::SIGN_YELLOW_INK } else { tokens::INK_1 },
+                        ),
+                        Some((rect.width() - 10.0) as f32),
+                    );
+                }
+            }
+
+            if let Some(ap) = self.selected_airport() {
+                let pill_rects = self.runway_pill_rects(layout);
+                for (idx, (rwy, rect)) in ap.runways.iter().zip(pill_rects.iter()).enumerate() {
+                    let active = idx == self.selected_runway;
+                    let rr = RoundedRect::from_rect(*rect, tokens::RADIUS_SM);
+                    scene.fill(
+                        Fill::NonZero,
+                        Affine::IDENTITY,
+                        if active { tokens::INK_0 } else { tokens::PAPER_0 },
+                        None,
+                        &rr,
+                    );
+                    scene.stroke(
+                        &Stroke::new(tokens::HAIRLINE),
+                        Affine::IDENTITY,
+                        tokens::PAPER_RULE_STRONG,
+                        None,
+                        &rr,
+                    );
+                    let ink = if active { tokens::PAPER_0 } else { tokens::INK_0 };
+                    fonts.draw_text(
+                        scene,
+                        &rwy.id,
+                        rect.x0 + 5.0,
+                        rect.y0 + 6.0,
+                        TextSpec::data(tokens::TYPE_11, 700, ink),
+                        None,
+                    );
+                }
+            }
+
+            scene.stroke(
+                &Stroke::new(tokens::STROKE_STRONG),
+                Affine::IDENTITY,
+                tokens::INK_0,
+                None,
+                &KurboLine::new(
+                    (layout.route_totals_rect.x0, layout.route_totals_rect.y0 + 0.75),
+                    (layout.route_totals_rect.x1, layout.route_totals_rect.y0 + 0.75),
+                ),
+            );
+            let elev_str = self.selected_airport().map_or_else(
+                || "—".to_owned(),
+                |a| crate::fonts::format_thin_grouped_int(i64::from(a.elevation_ft)),
+            );
+            let rwy_id = self.selected_runway().map_or("—", |r| r.id.as_str());
+            let hdg_str = self
+                .selected_runway()
+                .map_or_else(|| "—".to_owned(), |r| format!("{:03}°", r.heading_true_deg.rem_euclid(360)));
+            let len_str = self.selected_runway().map_or_else(
+                || "—".to_owned(),
+                |r| crate::fonts::format_thin_grouped_int(i64::from(r.length_ft)),
+            );
+            let totals_data: [(&str, &str, &str); 4] = [
+                ("Field elev", &elev_str, "ft"),
+                ("Runway", rwy_id, ""),
+                ("True hdg", &hdg_str, "T"),
+                ("Length", &len_str, "ft"),
+            ];
+            for (cell_r, (k, v, u)) in layout.total_cell_rects.iter().zip(totals_data.iter()) {
+                let ty = cell_r.y0 + if compact { 4.0 } else { 6.0 };
+                fonts.draw_text(
+                    scene,
+                    k,
+                    cell_r.x0,
+                    ty,
+                    TextSpec::ui(tokens::TYPE_11, 500, tokens::INK_1),
+                    None,
+                );
+                fonts.draw_value_with_unit(
+                    scene,
+                    (v, TextSpec::data(tokens::TYPE_13, 700, tokens::INK_0)),
+                    (u, TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_2)),
+                    (cell_r.x0, ty + 14.0),
+                    3.0,
                 );
             }
-        }
+        } else {
+            let legs_data: [(&str, &str, &str, &str); 3] = [
+                (
+                    "Depart",
+                    "KDIJ · Driggs-Reed Memorial",
+                    "Ramp West · Runway 22 advisory",
+                    "6\u{202F}231 ft",
+                ),
+                ("Via", "TETON PASS", "43°29.8'N 110°57.3'W · Pass saddle", "8\u{202F}431 ft"),
+                ("Arrive", "KJAC · Jackson Hole", "Runway 19 · Straight-in VFR", "6\u{202F}451 ft"),
+            ];
 
-        // Route totals header rule + 4 cells
-        scene.stroke(
-            &Stroke::new(tokens::STROKE_STRONG),
-            Affine::IDENTITY,
-            tokens::INK_0,
-            None,
-            &KurboLine::new(
-                (layout.route_totals_rect.x0, layout.route_totals_rect.y0 + 0.75),
-                (layout.route_totals_rect.x1, layout.route_totals_rect.y0 + 0.75),
-            ),
-        );
+            for (idx, (leg_r, (role, ident, sub, elev))) in
+                layout.leg_rects.iter().zip(legs_data.iter()).enumerate()
+            {
+                let lx0 = leg_r.x0 + f64::from(tokens::SP_3);
+                let lx1 = leg_r.x1 - f64::from(tokens::SP_3);
+                let ly = leg_r.y0 + if compact { 6.0 } else { 9.0 };
+                fonts.draw_text(
+                    scene,
+                    role,
+                    lx0,
+                    ly + 1.0,
+                    TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_2),
+                    None,
+                );
+                fonts.draw_text(
+                    scene,
+                    ident,
+                    lx0 + 62.0,
+                    ly,
+                    TextSpec::ui(tokens::TYPE_13, 600, tokens::INK_0).with_line_height(1.15),
+                    None,
+                );
+                fonts.draw_text(
+                    scene,
+                    sub,
+                    lx0 + 62.0,
+                    ly + if compact { 16.0 } else { 19.0 },
+                    TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_1).with_line_height(1.15),
+                    None,
+                );
+                fonts.draw_text_right(
+                    scene,
+                    elev,
+                    lx1,
+                    ly + 1.0,
+                    TextSpec::data(tokens::TYPE_12, 400, tokens::INK_1),
+                );
 
-        let totals_data: [(&str, &str, &str); 4] = [
-            ("Distance", "31.4", "nm"),
-            ("Time enroute", "26", "min"),
-            ("Cruise", "10\u{202F}500", "ft"),
-            ("Trip fuel", "3.1", "gal"),
-        ];
-        for (cell_r, (k, v, u)) in layout.total_cell_rects.iter().zip(totals_data.iter()) {
-            let ty = cell_r.y0 + if compact { 4.0 } else { 6.0 };
-            fonts.draw_text(scene, k, cell_r.x0, ty, TextSpec::ui(tokens::TYPE_11, 500, tokens::INK_1), None);
-            fonts.draw_value_with_unit(
-                scene,
-                (v, TextSpec::data(tokens::TYPE_13, 700, tokens::INK_0)),
-                (u, TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_2)),
-                (cell_r.x0, ty + 14.0),
-                3.0,
+                if idx < 2 {
+                    scene.stroke(
+                        &Stroke::new(tokens::HAIRLINE),
+                        Affine::IDENTITY,
+                        tokens::PAPER_RULE,
+                        None,
+                        &KurboLine::new((leg_r.x0, leg_r.y1 - 0.5), (leg_r.x1, leg_r.y1 - 0.5)),
+                    );
+                }
+            }
+
+            // Route totals header rule + 4 cells
+            scene.stroke(
+                &Stroke::new(tokens::STROKE_STRONG),
+                Affine::IDENTITY,
+                tokens::INK_0,
+                None,
+                &KurboLine::new(
+                    (layout.route_totals_rect.x0, layout.route_totals_rect.y0 + 0.75),
+                    (layout.route_totals_rect.x1, layout.route_totals_rect.y0 + 0.75),
+                ),
             );
+
+            let totals_data: [(&str, &str, &str); 4] = [
+                ("Distance", "31.4", "nm"),
+                ("Time enroute", "26", "min"),
+                ("Cruise", "10\u{202F}500", "ft"),
+                ("Trip fuel", "3.1", "gal"),
+            ];
+            for (cell_r, (k, v, u)) in layout.total_cell_rects.iter().zip(totals_data.iter()) {
+                let ty = cell_r.y0 + if compact { 4.0 } else { 6.0 };
+                fonts.draw_text(
+                    scene,
+                    k,
+                    cell_r.x0,
+                    ty,
+                    TextSpec::ui(tokens::TYPE_11, 500, tokens::INK_1),
+                    None,
+                );
+                fonts.draw_value_with_unit(
+                    scene,
+                    (v, TextSpec::data(tokens::TYPE_13, 700, tokens::INK_0)),
+                    (u, TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_2)),
+                    (cell_r.x0, ty + 14.0),
+                    3.0,
+                );
+            }
         }
 
         scene.stroke(
@@ -896,8 +1291,9 @@ impl WorldMapPlanner {
 
             let fg = if active { tokens::SIGN_YELLOW_INK } else { tokens::INK_0 };
             let weight = if active { 600 } else { 500 };
+            let seg_label = self.segment_label_for(state);
             let shaped = fonts.shape(
-                state.segment_label(),
+                &seg_label,
                 TextSpec::ui(tokens::TYPE_12, weight, fg).with_line_height(1.15),
                 None,
             );
@@ -1083,9 +1479,9 @@ impl WorldMapPlanner {
             None,
             &RoundedRect::from_rect(lb.inset(0.75), tokens::RADIUS_SM),
         );
-        let launch_label = self.initial_state.launch_button_label();
+        let launch_label = self.launch_button_label_for(self.initial_state);
         let launch_shaped = fonts.shape(
-            launch_label,
+            &launch_label,
             TextSpec::ui(tokens::TYPE_15, 600, tokens::SIGN_YELLOW_INK).with_line_height(1.15),
             None,
         );
@@ -1906,5 +2302,92 @@ mod tests {
         });
         assert_eq!(action, Some(WorldMapAction::ToggleChartLayer(ChartLayer::SurfaceWind, true)));
         assert!(planner.layers_enabled[3]);
+    }
+
+    #[test]
+    fn active_launch_labels_match_active_airport_and_runway() {
+        let mut planner = WorldMapPlanner::new();
+        assert_eq!(planner.active_launch(), None);
+        assert_eq!(
+            planner.launch_button_label_for(InitialAircraftState::RampColdAndDark),
+            "Fly from Driggs Ramp (cold & dark)"
+        );
+
+        planner.set_active_launch("KBOS", "04L");
+        assert_eq!(planner.active_launch(), Some(("KBOS", "04L")));
+        assert_eq!(planner.segment_label_for(InitialAircraftState::RampColdAndDark), "Cold & dark, Rwy 04L");
+        assert_eq!(planner.segment_label_for(InitialAircraftState::RunwayReady), "Runway 04L ready");
+        assert_eq!(planner.segment_label_for(InitialAircraftState::FinalApproach), "3 nm final, Rwy 04L");
+        assert_eq!(
+            planner.launch_button_label_for(InitialAircraftState::RampColdAndDark),
+            "Fly KBOS 04L, cold & dark"
+        );
+        assert_eq!(
+            planner.launch_button_label_for(InitialAircraftState::RunwayReady),
+            "Fly KBOS 04L, runway ready"
+        );
+        assert_eq!(
+            planner.launch_button_label_for(InitialAircraftState::FinalApproach),
+            "Fly KBOS 04L, 3 nm final"
+        );
+    }
+
+    #[test]
+    fn live_airport_and_runway_picker_updates_selection_and_true_headings() {
+        let mut planner = WorldMapPlanner::new();
+        let airports = vec![
+            AirportChoice {
+                icao: "KJAC".to_owned(),
+                name: "Jackson Hole Airport".to_owned(),
+                elevation_ft: 6_451,
+                runways: vec![
+                    RunwayChoice {
+                        id: "19".to_owned(),
+                        heading_true_deg: 194,
+                        length_ft: 6_300,
+                        width_ft: 150,
+                    },
+                    RunwayChoice {
+                        id: "01".to_owned(),
+                        heading_true_deg: 14,
+                        length_ft: 6_300,
+                        width_ft: 150,
+                    },
+                ],
+            },
+            AirportChoice {
+                icao: "KBOS".to_owned(),
+                name: "Boston Logan International".to_owned(),
+                elevation_ft: 20,
+                runways: vec![
+                    RunwayChoice {
+                        id: "04L".to_owned(),
+                        heading_true_deg: 20,
+                        length_ft: 7_864,
+                        width_ft: 150,
+                    },
+                    RunwayChoice {
+                        id: "22R".to_owned(),
+                        heading_true_deg: 200,
+                        length_ft: 7_864,
+                        width_ft: 150,
+                    },
+                ],
+            },
+        ];
+        planner.set_airports(airports);
+        assert_eq!(planner.selected_launch(), Some(("KJAC", "19", InitialAircraftState::RampColdAndDark)));
+        assert!(planner.selected_runway().unwrap().display_label().contains("194°T"));
+
+        planner.select_airport(1);
+        assert_eq!(planner.selected_launch(), Some(("KBOS", "04L", InitialAircraftState::RampColdAndDark)));
+        assert!(planner.selected_runway().unwrap().display_label().contains("020°T"));
+
+        planner.select_runway(1);
+        assert_eq!(planner.selected_launch(), Some(("KBOS", "22R", InitialAircraftState::RampColdAndDark)));
+        assert_eq!(
+            planner.launch_button_label_for(InitialAircraftState::RunwayReady),
+            "Fly KBOS 22R, runway ready"
+        );
     }
 }

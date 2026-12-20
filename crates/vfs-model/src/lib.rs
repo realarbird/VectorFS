@@ -474,7 +474,7 @@ mod tests {
         let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
-        if capture.gpu().is_software_adapter() {
+        if !capture.gpu().runs_capture_checks() {
             eprintln!(
                 "Skipping trainer180 KJAC GPU capture on software adapter ({}): CPU GLB and joint checks passed",
                 capture.adapter()
@@ -883,7 +883,7 @@ mod tests {
             }
             Err(error) => panic!("GPU setup failed: {error:#}"),
         };
-        if gpu.is_software_adapter() {
+        if !gpu.runs_capture_checks() {
             eprintln!(
                 "Skipping runtime aircraft model GPU swap test on software adapter ({:?})",
                 gpu.adapter.get_info().name
@@ -1129,7 +1129,7 @@ mod tests {
         let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
-        if capture.gpu().is_software_adapter() {
+        if !capture.gpu().runs_capture_checks() {
             eprintln!(
                 "Skipping live panel atlas GPU capture test on software adapter ({})",
                 capture.adapter()
@@ -1472,7 +1472,7 @@ mod tests {
         let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
-        if capture.gpu().is_software_adapter() {
+        if !capture.gpu().runs_capture_checks() {
             eprintln!("Skipping shadow capture on software adapter ({})", capture.adapter());
             return;
         }
@@ -1532,7 +1532,7 @@ mod tests {
         let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
-        if capture.gpu().is_software_adapter() {
+        if !capture.gpu().runs_capture_checks() {
             eprintln!("Skipping temporal capture on software adapter ({})", capture.adapter());
             return;
         }
@@ -1595,7 +1595,7 @@ mod tests {
         let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
-        if capture.gpu().is_software_adapter() {
+        if !capture.gpu().runs_capture_checks() {
             eprintln!("Skipping temporal motion capture on software adapter ({})", capture.adapter());
             return;
         }
@@ -2939,7 +2939,7 @@ mod tests {
         let Some(mut capture) = Capture::for_test(width, height) else {
             return;
         };
-        if capture.gpu().is_software_adapter() {
+        if !capture.gpu().runs_capture_checks() {
             eprintln!("Skipping panel mip edge capture on software adapter ({})", capture.adapter());
             return;
         }
