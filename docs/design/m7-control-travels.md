@@ -6,8 +6,9 @@ rudder travel. It should be decided before the air file is frozen, and before th
 ## The finding
 
 The strips' profile takes its control travels from the legacy definition's limits, and gives no other source
-for them ("legacy limit" in m7-strip-profile.md's tables; its ailerons are marked "no differential"). The Cessna 172S's are in EASA's type certificate
-data sheet IM.A.051, issue 11, pages 20 and 21, item 21, "Control surface movements":
+for them ("legacy limit" in m7-strip-profile.md's tables; its ailerons are marked "no differential"). The Cessna
+172S's are in EASA's type certificate data sheet IM.A.051, issue 11, pages 20 and 21, item 21, "Control surface
+movements":
 
 | Control | The strips | The 172S, certified |
 |---|---|---|

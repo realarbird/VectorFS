@@ -674,3 +674,10 @@ The output was committed before it was read (`8db7b0e0`).
 - **A4** has entries past 1%, up to 21%. They're the noise run 07 found: the largest is 3.1e-6 of u over A4's
   whole bound, against the 1e-5.
 - F6 as first written stays failed, by run 03.
+
+### The long gates, stopped once more unread (21 December, 23:12 UTC)
+
+The container restarted while F4, F5 and F7 (run 09, on `b0c2f6e1`) and GF4, GF5 and GF7 (run 13, on `b207c073`)
+were running. Each file held only its header, so no result was seen. Both started again from the beginning at
+23:14 UTC on `99368eb6`, whose code is the approved `edcd36dd`'s. So they now run with the warning's margin
+following A4, and don't rest on check M3.
