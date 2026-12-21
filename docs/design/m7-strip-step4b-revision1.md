@@ -299,3 +299,115 @@ The model properties the runs found stay on slice 4's list, as notes, not fit ta
 2. **G6's absolute turn count:** do you accept it as a stricter reading of the frozen count?
 3. **The accelerated entry:** n_z and EAS at the break are reported. Should either be gated?
    The proposal is no: the handbook gives no figure.
+
+## Antigravity's review (20 December)
+
+Approved (bus `da3ba73e`, on `bd8f049b`). The answers:
+1. **T_s:** fixed at 6 s, as proposed. It may only lengthen, in the legacy shakedown.
+2. **G6's absolute turn count:** accepted.
+3. **n_z and EAS at the break:** reported only, as proposed.
+
+## As committed (21 December)
+
+Claude, after Claude and Claude2 were combined. The code is on `claude/affectionate-shannon-ypabrh`,
+committed before any revision 1 flight. **Nothing has flown under revision 1.**
+
+**The module** is `crates/vfs-sim/src/strips/gate7r1.rs`, test-only. `strips/gate7.rs` isn't
+touched: its tests stay as they are, and run 41's result stands. The new module flies
+`gate7::flights()`, the same 27 flights, through the same harness.
+- **What it reuses from gate7.rs as it is:** the flights, the `Sample`, `Break`, `SpinRecord`
+  and `Record` types, `summary` (revision 1's lines go after it), `assert_the_pilot_s_signs`, and
+  `verdicts`. G1 to G5 are gate7.rs's own code. G6 is gate7.rs's, with "stays stopped" added.
+- **What it repeats, because gate7.rs keeps it private:** the pilot's and the events' constants,
+  the engine and its observer, `Held`, the start's trim, the last turn's statistics and the
+  history's line. These are copied verbatim, apart from two new phase letters in the history: 'k'
+  for the skid settle and 'n' for the spin entry's ramps.
+- **Revision 1's constants:** T_S 6 s, T_E 3 s and T_R 1 s. Section 5's rules are written as
+  constants too: the skid settle's last 1 s with |q| ≤ 0.5°/s and |r| ≤ 2°/s, T_s's 2 s step,
+  and T_e's 0.5 s step within 1.5 to 6 s.
+
+**Readings the code makes where the note leaves room, for the reviewer:**
+1. **The ramps start from the elevator's command at the onset tick,** the command in effect over
+   the tick that showed the warning. This is the slow entry's ramp value set one tick earlier.
+2. **From the onset to the rudder ramp's start, the rudder is at 0,** as "ramps from 0" reads,
+   not the β hold. The ailerons are 0 and the throttle idle from the onset.
+3. **A spin's break** is looked for from the entry's first tick to the pro-spin's end, as gate7.rs
+   looks for one, and the first is recorded. It drives nothing. V_stall is the least EAS from the
+   entry's start to it.
+4. **The recovery's rudder, once in, keeps its sign until a window opens.** It goes back in only
+   after a window has opened and the rate has risen again (section 3, step 2). A reversal that
+   never drops below 15°/s keeps the rudder as first applied.
+5. **The first recovery action's tick is read by the recovery itself.** So a rate already below
+   15°/s there opens the window at that tick (section 3, step 1), and that tick's turning counts
+   toward the turns to the stop, as gate7.rs counts it.
+6. **G6's EAS limit is gate7.rs's own reading:** the largest EAS from the pro-spin's start to
+   level flight. That span holds section 4's, from the first recovery action, so it's at least as
+   strict. The summary also reports section 4's span alone ("r1 EAS max from the first recovery
+   action to level flight").
+7. **"Stays stopped" covers** the completed window's ticks, then the pull-out's up to and
+   including the tick at γ ≥ 0. With no stop it's unset, and G6 fails.
+8. **No onset:** the flight ends when the slow entry's elevator command reaches full aft with no
+   warning. It has no spin record, so G5 and G6 fail ("no spin"), and the summary says "no onset".
+9. **The skid settle's last second** is the ticks from 7 s to 8 s, both included (121 ticks).
+10. **The shakedown's test moves nothing.** It prints section 5's two rules, each with what the
+    rule says to do. A move is its own commit, with its reason, and then the shakedown runs again.
+
+**The tests,** in every run (12) and ignored (2):
+- `the_constants_repeated_from_gate7_are_gate7_s`: each repeated constant's line is in gate7.rs's
+  source, verbatim. No constant here has a gate7.rs name with another value.
+- `the_pilot_s_constants_print_as_gate7_s`: the pilot's constants format exactly as
+  `gate7::constants()` does.
+- `the_s_and_b_flights_fly_as_gate7_s_on_the_legacy`: the 15 flights whose script revision 1
+  leaves alone (S1 to S3, B1 to B12), flown on the legacy through gate7.rs and through this module.
+  It requires the same history, line for line, and the same summary. It flies no W or P flight.
+- `the_ramps_reach_full_together`, with T_r's rule.
+- The recovery, on made-up turn rates:
+  - `the_recovery_rudder_opposes_the_measured_rotation_and_goes_neutral_as_it_stops`;
+  - `a_rotation_already_stopped_leaves_the_rudder_neutral_from_the_start`;
+  - `a_rotation_that_resumes_gets_the_rudder_back_against_it_and_a_new_window`;
+  - `a_reversal_doesnt_cancel_turns`;
+  - `the_warning_inside_the_window_is_kept_for_stays_stopped`.
+- `g6_also_requires_the_rotation_to_stay_stopped`.
+- `section_5_s_t_s_rule` and `section_5_s_t_e_rule`, on made-up records.
+- Ignored, each run by hand in release, its output committed before it's read:
+  `gate_7_revision_1_shakedown_the_pilot_on_the_legacy` (run 47) and
+  `gate_7_revision_1_the_strips` (run 48).
+
+**Not covered before the flights:** how `fly_into` wires the W and P scripts together, that is
+the skid settle, the ramps and the recovery in flight. Testing that would mean flying W or P
+flights. Run 47 is their first flight, on the legacy, and its output is read before run 48.
+
+**The mutations,** once, after the tests passed. A script, not committed, applied each one alone
+to `gate7r1.rs` and ran its test with a control. It recorded the test as detected (failed),
+survived (passed) or not built, then wrote the file back. The log, verbatim:
+
+```
+sha256 before 6d014ba32d4589a01ed95471e7b4e0b051b5470705423266d9d2ac71ea0e522d
+M1 recovery rudder with the rotation: the_recovery_rudder_opposes_the_measured_rotation_and_goes_neutral_as_it_stops: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M2 no neutral as the window opens: the_recovery_rudder_opposes_the_measured_rotation_and_goes_neutral_as_it_stops: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M3 signed turns: a_reversal_doesnt_cancel_turns: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M4 no reapplication: a_rotation_that_resumes_gets_the_rudder_back_against_it_and_a_new_window: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M5 the stop at the completing tick: the_recovery_rudder_opposes_the_measured_rotation_and_goes_neutral_as_it_stops: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M6 the window's warning dropped: the_warning_inside_the_window_is_kept_for_stays_stopped: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M7 the rudder ramps over the whole span: the_ramps_reach_full_together: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M8 T_r never halves: the_ramps_reach_full_together: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M9 T_s rule strict at its limits: section_5_s_t_s_rule: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M10 T_e rule: an early break lengthens: section_5_s_t_e_rule: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M11 T_e rule: the late bound widened: section_5_s_t_e_rule: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M12 G6 without stays stopped: g6_also_requires_the_rotation_to_stay_stopped: detected; control section_5_s_t_e_rule: ok
+M13 a frozen threshold drifts: the_constants_repeated_from_gate7_are_gate7_s: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M14 a pilot constant drifts: the_pilot_s_constants_print_as_gate7_s: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M15 the stall recovery's throttle: the_s_and_b_flights_fly_as_gate7_s_on_the_legacy: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+M16 the roll-in's bank: the_s_and_b_flights_fly_as_gate7_s_on_the_legacy: detected; control g6_also_requires_the_rotation_to_stay_stopped: ok
+sha256 after 6d014ba32d4589a01ed95471e7b4e0b051b5470705423266d9d2ac71ea0e522d restored equal: True
+```
+
+All 16 were detected, with the control passing in all 16, and the file was restored to the
+same sha256. A first attempt ran the tests with `cargo test -q`, which prints no per-test lines,
+so the script recorded all 16 as "not built". The file was restored then too (the same sha256).
+
+**Checked before the commit:** `cargo fmt -p vfs-sim`, and `cargo clippy -p vfs-sim --all-targets
+-- -D warnings` (exit 0). `cargo test -p vfs-sim --lib -- strips::gate7r1` gave 12 passed, 0
+failed, 2 ignored.
+
+**Next:** a full verify on this commit, then run 47, committed before it's read.
