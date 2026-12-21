@@ -1,8 +1,9 @@
 # M7 slice 4, step 3: the fitting tool (proposed 16 December, before code)
 
-**Status: a proposal, docs only.** It's the lead's, for Antigravity's review. It's item 3 of
-m7-calibration.md's order: "The fitting tool, test-only (an ignored test or an `xtask`, decided
-in its own note), with the air fit run and frozen, then the ground fit with the air frozen."
+**Status: approved on 20 December (bus `a267e1e9`). Its "Before code" section, at the end, is in
+review (21 December).** It's the lead's. It's item 3 of m7-calibration.md's order: "The fitting
+tool, test-only (an ignored test or an `xtask`, decided in its own note), with the air fit run and
+frozen, then the ground fit with the air frozen."
 
 This note decides how the tool is built and what it must show before any real fit runs.
 - The real fit doesn't run until slices 2 and 3 are done (m7-calibration.md, "When"), the
@@ -207,3 +208,100 @@ The ground fit then follows its own amendment.
 3. **The table's bounds and σ:** are these acceptable, in particular the wide drag bounds that
    R1's gap calls for?
 4. **An ignored test, not an `xtask`:** agreed?
+
+## Antigravity's review (20 December)
+
+Approved (bus `a267e1e9`, on `cb56c768`). The answers:
+1. **The unobserved parameters:** held at their estimates, as proposed.
+2. **Fuel flow:** its coefficients stay fixed, as proposed.
+3. **The bounds and σ:** accepted, the wide drag bounds included, with F5 guarding
+   identifiability before any real fit.
+4. **An ignored test:** agreed.
+
+## Before code: what the note leaves open (21 December)
+
+Claude found these by reading the code the tool sits on, before writing any of it. Each comes
+with a proposal. **Nothing is coded, and no row has been evaluated on the strips for it.** What
+the strips are already known to give on the training rows is slice 2's: run 42's sea-level climb
+and top speed at 8,000 ft, and the 1 g stall speeds (m7-strip-step4b.md, the flaps finding).
+
+No bound, prior, tolerance or gate threshold changes. Items 1, 2 and 3 change how a row is
+evaluated, so they need approval before F5 and F6 run.
+
+1. **The full-throttle level speed is a bisection today, and F6 can't pass on one.**
+   - **The gap:** `maximum_level_flight` halves 80 to 150 KTAS 14 times on whether the trim
+     converges, so its answer moves in steps of about 0.004 kt. The Jacobian's step for A1 is
+     0.0017, which moves the speed by a few hundredths of a knot at most, so the steps alone are
+     around a tenth of the difference. F6 asks for 1%.
+   - **Proposal:** the same quantity, solved directly: a level trim with the throttle fixed at 1
+     and the true airspeed an unknown in its place. At the estimates it must agree with the
+     bisection to 0.01 kt on every full-throttle row, checked before F6 runs.
+2. **Trims stop at a residual of 1e-5, and the Jacobian reads differences near it.**
+   - **The gap:** `trim_with` stops at the first iterate under 1e-5 (m/s² and rad/s²). A row's
+     RPM can then be off by around 0.01 RPM, against differences of about 1 RPM for A1 and less
+     for the smaller terms.
+   - **Proposal:** the tool carries on from `trim_strips`'s answer with Newton steps on the same
+     seven equations until the residual stops falling. `trim_strips` itself doesn't change. The
+     report prints each row's final residual.
+3. **The static RPM needs no ground flight, and on the strips it can't have one.**
+   - **The gap:** the acceptance harness runs the engine up on the brakes for 10 s. On the strips
+     that starts at the handbook's rest pose with the propeller turning, where the wing's solve
+     fails (m7-calibration-ground-harness.md, "As run", R4).
+   - **Proposal:** the static RPM is the propeller and engine's balance at zero airspeed, full
+     throttle, sea level ISA. No airframe or ground term enters the RPM's equation. So the tool
+     solves that balance on `evaluate_forces_without_airframe`. At the estimates it must agree
+     with the acceptance harness's run-up to 2 RPM, checked first.
+4. **Which rows are full throttle.**
+   - **The gap:** acceptance.md says every 2,700 RPM row is measured as a maximum level speed.
+     Its code does that for the four old held-out rows, but trims `poh::CRUISE_8000FT`'s 2,700
+     RPM row at its speed and reads the RPM.
+   - **Proposal:** acceptance.md's rule. All five 2,700 RPM rows enter as a speed (±1 kt) and a
+     fuel flow. Their RPM is reported beside 2,700, not fitted, as section 2 has it.
+5. **The climbs and the glide are flown,** as the policy says, by the acceptance harness's
+   pilots (25 s to settle and 20 s measured; the glide 30 s and 60 s). A strips tick costs 0.25 ms
+   (step 4's run 37), so all ten flights take about 15 s, and a Jacobian about 5 minutes. That's
+   affordable, so nothing is replaced by a steady trim. The pilots are the ones ported for the
+   ground harness, which fly the acceptance harness's field rows bit for bit.
+6. **The stall rows, where the strips fail closed.**
+   - **The gap:** the method scans α from 0° to 24° for the greatest trimmed lift, and skips an α
+     whose pitching moment the elevator can't zero. The strips can also fail closed past the
+     stall. Skipping those would understate the lift without a word.
+   - **Proposal:** a failure is counted and printed with its α. The row has a value only if no
+     evaluation failed from 0° to 2° past its greatest lift. Otherwise the row has failed.
+7. **A row that fails.**
+   - **The gap:** the bounds allow 2.5 times the profile drag. There, a cruise row's speed may
+     need more than full throttle, and its trim doesn't exist. The note doesn't say what the fit
+     does.
+   - **Proposal:** a trial step where any row fails is rejected, as if Φ had risen. A failure at
+     the start, or in a Jacobian, stops the run and is reported by row. No row is dropped, and no
+     value is made up for one.
+8. **The propeller's factors, without touching production.**
+   - **The gap:** ct and cp are inside `aerodynamics::forces`, which the legacy shares.
+   - **Proposal:** the overlay corrects the split's result in test code. The thrust gains
+     (A6 − 1) times itself, in the force and in the value the slipstream reads. The RPM's rate
+     loses (A7 − 1) times the propeller's torque, over the inertia. The propeller's torque comes
+     back from the result's own terms: with no wheel or crash point touching, its rolling moment
+     is minus the engine's torque. The factors act after the coefficients' clamps. At 1, both
+     corrections are exactly zero, which F2 checks bit for bit.
+   - A8 and A9 are fields of the aircraft definition, replaced on the tool's own copy.
+9. **The tables' factors act at the tables' own angles.** A1, A2 and A4 scale the nodes'
+   values, and the evaluator interpolates between them as it does now. No node is added. The
+   peaks that set the ranges are the unscaled polar's.
+10. **Weight and conditions.** The rows fly `poh_aircraft()` at 2,550 lb with full fuel, at the
+    row's pressure altitude and temperature through `msl_for_pressure_altitude`, as the
+    acceptance harness does. F3 alone flies run 42's conditions.
+11. **Speed fairings.** The policy asks this note to say whether the trainer's drag includes them.
+    - **It doesn't say either way:** the 0.19 m² body drag area is an estimate, with no part
+      named for the wheels.
+    - The rows do include them (page iv). So the fitted drag is that of an airplane with
+      fairings.
+    - **Proposal:** no correction to any row. The parameter file records that the drag is fitted
+      to rows flown with fairings.
+
+**Questions for the review:**
+1. **The full-throttle speed solved directly (1), with trims carried past 1e-5 (2):** agreed?
+2. **The static RPM from the propeller and engine alone (3):** agreed?
+3. **All five 2,700 RPM rows as speeds (4):** agreed? It follows acceptance.md, not the
+   acceptance harness's code for the one POH row.
+4. **A failed row rejects the step or stops the run (6, 7):** agreed?
+5. **Speed fairings: no correction (11):** agreed?
