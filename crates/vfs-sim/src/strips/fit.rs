@@ -16,7 +16,7 @@ use super::flight::{FlightError, Harness};
 use super::profile;
 use super::section::Polar;
 
-mod optimizer;
+pub(crate) mod optimizer;
 mod report;
 mod rows;
 mod runs;
@@ -50,9 +50,9 @@ const PARAMETERS: [Bounded; 9] = [
 const FALL: f64 = 10.0 * DEG;
 
 /// The parameters' values, in [`NAMES`]'s order.
-type Values = [f64; 9];
+pub(crate) type Values = [f64; 9];
 
-fn estimates() -> Values {
+pub(crate) fn estimates() -> Values {
     PARAMETERS.map(|p| p.estimate)
 }
 
@@ -105,7 +105,7 @@ fn polars_of(d: &StripAerodynamicsDefinition, wing: bool) -> BTreeSet<String> {
 
 /// The harness with the parameters applied, on a copy of `a` and of the profile (section 3).
 /// Production, the trainer's definition and the profile are untouched.
-fn overlaid(mut a: AircraftDefinition, p: &Values) -> Result<Harness, FlightError> {
+pub(crate) fn overlaid(mut a: AircraftDefinition, p: &Values) -> Result<Harness, FlightError> {
     let [wing_drag, tail_drag, body, cl_max, flaps, thrust, power, induction, pumping] = *p;
     let (mut d, _) = profile::strip_profile();
     let (wing, tail) = (polars_of(&d, true), polars_of(&d, false));

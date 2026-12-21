@@ -3,7 +3,7 @@
 use super::super::flight::Harness;
 use super::super::gate_h::{FULL_FUEL, condition, env};
 use super::super::gate7::{Model, full_throttle, throttle_at};
-use super::optimizer::{Fitted, fit, jacobian};
+use super::optimizer::{Fitted, SMOOTH, fit, jacobian};
 use super::report::{Run, parameter_file, report};
 use super::rows::{self, predict, residuals, rows};
 use super::{NAMES, PARAMETERS, Values, estimates, overlaid};
@@ -48,7 +48,7 @@ fn known_answer(threads: usize) -> (Fitted, String, String) {
     let at = |p: &[f64]| rows::predict_on(&harness(p)?, threads);
     let observed: Vec<f64> = at(&known()).expect("p* flies").iter().map(|p| p.value).collect();
     let start = at(&estimates()).expect("the estimates fly");
-    let fitted = fit(&PARAMETERS, &estimates(), 0.0, |p| at(p).map(|r| residuals(&observed, &r)))
+    let fitted = fit(&SMOOTH, &PARAMETERS, &estimates(), 0.0, |p| at(p).map(|r| residuals(&observed, &r)))
         .expect("the fit runs");
     let end = at(&fitted.p).expect("the answer flies");
     let harness = harness(&fitted.p).expect("the answer's harness");
@@ -107,8 +107,8 @@ fn f4_f5_f7_the_optimizer_finds_a_known_answer_twice() {
 fn f6_the_derivatives_are_smooth() {
     let observed: Vec<f64> = rows().iter().map(|r| r.observed).collect();
     let mut value = |p: &[f64]| at(p).map(|r| residuals(&observed, &r));
-    let whole = jacobian(&PARAMETERS, &estimates(), 1.0, &mut value).expect("the Jacobian");
-    let half = jacobian(&PARAMETERS, &estimates(), 0.5, &mut value).expect("at half the step");
+    let whole = jacobian(&SMOOTH, &PARAMETERS, &estimates(), 1.0, &mut value).expect("the Jacobian");
+    let half = jacobian(&SMOOTH, &PARAMETERS, &estimates(), 0.5, &mut value).expect("at half the step");
     let (rows, mut failed) = (rows(), vec![]);
     println!(
         "name | the column's largest entry | entries compared | the largest relative difference | its row \
@@ -182,7 +182,7 @@ fn f6_diagnosis() {
                     high - low
                 );
                 for scale in [8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 0.125] {
-                    let h = b.step() * scale;
+                    let h = b.step(&SMOOTH) * scale;
                     let d = (value(b.estimate + h) - value(b.estimate - h)) / (2.0 * h);
                     out += &format!("  the step times {scale}: {d:.6e}\n");
                 }

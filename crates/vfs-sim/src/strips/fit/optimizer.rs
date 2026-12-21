@@ -14,9 +14,9 @@ pub(crate) struct Bounded {
 }
 
 impl Bounded {
-    /// The Jacobian's step: 10⁻³ of the bound's width.
-    pub(crate) fn step(&self) -> f64 {
-        1e-3 * (self.high - self.low)
+    /// The Jacobian's step, by the fit's method.
+    pub(crate) fn step(&self, method: &Method) -> f64 {
+        method.step * (self.high - self.low)
     }
 
     pub(crate) fn clamped(&self, x: f64) -> f64 {
@@ -24,10 +24,20 @@ impl Bounded {
     }
 }
 
+/// What differs between the two fits, by how smooth their rows are.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Method {
+    /// The Jacobian's step, as a part of each bound's width.
+    pub(crate) step: f64,
+    /// It stops at the first accepted step whose relative decrease in Φ is under this.
+    pub(crate) smallest_decrease: f64,
+}
+
+/// The air fit's (section 4).
+pub(crate) const SMOOTH: Method = Method { step: 1e-3, smallest_decrease: 1e-9 };
+
 const LAMBDA_START: f64 = 1e-3;
 const LAMBDA_FACTOR: f64 = 10.0;
-/// It stops at the first accepted step whose relative decrease in Φ is under this.
-const SMALLEST_DECREASE: f64 = 1e-9;
 /// Every trial step counts, accepted or not.
 const MOST_ITERATIONS: usize = 40;
 
@@ -60,6 +70,33 @@ pub(crate) struct Fitted {
     pub(crate) stop: Stop,
     /// Every trial in order, the start first.
     pub(crate) iterates: Vec<Iterate>,
+}
+
+/// `one` of each of 0 to `count` − 1, on `threads`, put back in order: as one thread gives them,
+/// if each reads nothing the others write.
+pub(crate) fn in_order<T: Send>(count: usize, threads: usize, one: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut done: Vec<(usize, T)> = std::thread::scope(|scope| {
+        let work = || {
+            let mut mine = vec![];
+            loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if i >= count {
+                    return mine;
+                }
+                mine.push((i, one(i)));
+            }
+        };
+        let workers: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
+        workers.into_iter().flat_map(|w| w.join().expect("a row's thread")).collect()
+    });
+    done.sort_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, x)| x).collect()
+}
+
+/// As many threads as the machine has.
+pub(crate) fn threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get())
 }
 
 fn sum_of_squares(v: &[f64]) -> f64 {
@@ -98,6 +135,7 @@ pub(crate) fn cholesky(a: &[Vec<f64>], b: &[f64]) -> Option<Vec<f64>> {
 /// the parameter's own (1 in the fit; F6 halves it). A point past a bound is brought back to it,
 /// and the difference is over the distance left, so at a bound it's one-sided.
 pub(crate) fn jacobian(
+    method: &Method,
     bounds: &[Bounded],
     p: &[f64],
     scale: f64,
@@ -105,7 +143,7 @@ pub(crate) fn jacobian(
 ) -> Result<Vec<Vec<f64>>, String> {
     let mut columns = Vec::with_capacity(p.len());
     for (j, b) in bounds.iter().enumerate() {
-        let h = b.step() * scale;
+        let h = b.step(method) * scale;
         let mut at = |x: f64| {
             let mut q = p.to_vec();
             q[j] = x;
@@ -123,6 +161,7 @@ pub(crate) fn jacobian(
 /// Fits from `start`. A row that fails at the start or in a Jacobian ends the run with its
 /// text; at a trial step it rejects the step, as a rise in Φ does.
 pub(crate) fn fit(
+    method: &Method,
     bounds: &[Bounded],
     start: &[f64],
     prior_weight: f64,
@@ -147,7 +186,7 @@ pub(crate) fn fit(
     let mut phi = total(&r, &p);
     let mut lambda = LAMBDA_START;
     let mut iterates = vec![Iterate { p: p.clone(), phi: Some(phi), lambda, accepted: true }];
-    let mut columns = jacobian(bounds, &p, 1.0, &mut rows)?;
+    let mut columns = jacobian(method, bounds, &p, 1.0, &mut rows)?;
     let mut stop = Stop::Iterations;
     for _ in 0..MOST_ITERATIONS {
         let gradient: Vec<f64> = (0..n)
@@ -199,8 +238,8 @@ pub(crate) fn fit(
         let decrease = (phi - t) / phi;
         (p, r, phi) = (trial, next, t);
         lambda /= LAMBDA_FACTOR;
-        columns = jacobian(bounds, &p, 1.0, &mut rows)?;
-        if decrease < SMALLEST_DECREASE {
+        columns = jacobian(method, bounds, &p, 1.0, &mut rows)?;
+        if decrease < method.smallest_decrease {
             stop = Stop::SmallDecrease;
             break;
         }
@@ -266,7 +305,7 @@ mod tests {
     #[test]
     fn it_finds_a_known_answer_of_a_nonlinear_problem() {
         let bounds = [wide(0.0); 3];
-        let f = fit(&bounds, &[0.0; 3], 0.0, curved).unwrap();
+        let f = fit(&SMOOTH, &bounds, &[0.0; 3], 0.0, curved).unwrap();
         for (got, want) in f.p.iter().zip([1.0, -2.0, 0.5]) {
             assert!((got - want).abs() < 1e-9, "{:?} {:?}", f.p, f.stop);
         }
@@ -278,7 +317,7 @@ mod tests {
     fn the_prior_pulls_as_much_as_its_sigma_says() {
         let (k, q) = (3.0, 2.0);
         let bounds = [Bounded { estimate: 1.0, low: 0.0, high: 5.0, sigma: 0.25 }];
-        let f = fit(&bounds, &[1.0], 1.0, |p| Ok(vec![k * (p[0] - q)])).unwrap();
+        let f = fit(&SMOOTH, &bounds, &[1.0], 1.0, |p| Ok(vec![k * (p[0] - q)])).unwrap();
         let (data, prior) = (k * k, 1.0 / (0.25 * 0.25));
         let want = (data * q + prior * 1.0) / (data + prior);
         assert!((f.p[0] - want).abs() < 1e-8, "{} {want}", f.p[0]);
@@ -293,7 +332,7 @@ mod tests {
         let mut bounds = [wide(0.0); 2];
         bounds[0].high = 1.5;
         let rows = |p: &[f64]| Ok(vec![p[0] + p[1] - 3.0, p[0] - p[1] - 1.0, p[1] - 1.0]);
-        let f = fit(&bounds, &[0.0; 2], 0.0, rows).unwrap();
+        let f = fit(&SMOOTH, &bounds, &[0.0; 2], 0.0, rows).unwrap();
         assert_eq!(f.p[0], 1.5);
         assert!((f.p[1] - 1.0).abs() < 1e-8, "{:?}", f.p);
         for i in &f.iterates {
@@ -312,9 +351,9 @@ mod tests {
             let mut rows = |p: &[f64]| {
                 if (0.0..=2.0).contains(&p[0]) { Ok(vec![row(p[0])]) } else { Err(format!("at {}", p[0])) }
             };
-            jacobian(&bounds, &[x], 1.0, &mut rows).expect("inside")[0][0]
+            jacobian(&SMOOTH, &bounds, &[x], 1.0, &mut rows).expect("inside")[0][0]
         };
-        let h = bounds[0].step();
+        let h = bounds[0].step(&SMOOTH);
         assert_eq!(slope(0.7).to_bits(), ((row(0.7 + h) - row(0.7 - h)) / (2.0 * h)).to_bits());
         for x in [0.0, 0.25 * h, 2.0 - 0.25 * h, 2.0] {
             let want = 0.3 * row(x);
@@ -322,10 +361,22 @@ mod tests {
         }
     }
 
+    /// Everything comes back once and in order, on any number of threads.
+    #[test]
+    fn the_threads_keep_the_order() {
+        for threads in [1, 3, 16] {
+            let got = in_order(11, threads, |i| {
+                std::thread::sleep(std::time::Duration::from_millis((11 - i) as u64 % 4));
+                i * i
+            });
+            assert_eq!(got, (0..11).map(|i| i * i).collect::<Vec<_>>());
+        }
+    }
+
     #[test]
     fn it_ends_where_every_gradient_points_out() {
         let bounds = [Bounded { estimate: 0.0, low: 0.0, high: 1.0, sigma: 1.0 }];
-        let f = fit(&bounds, &[0.0], 0.0, |p| Ok(vec![p[0] + 1.0])).unwrap();
+        let f = fit(&SMOOTH, &bounds, &[0.0], 0.0, |p| Ok(vec![p[0] + 1.0])).unwrap();
         assert_eq!((f.stop, f.p[0]), (Stop::AllHeld, 0.0));
     }
 
@@ -337,22 +388,22 @@ mod tests {
         let rows = |p: &[f64]| {
             if p[0] > 3.0 { Err("past 3".to_owned()) } else { Ok(vec![0.2 * p[0] * p[0] + p[0] - 4.0]) }
         };
-        let f = fit(&bounds, &[0.0], 0.0, rows).unwrap();
+        let f = fit(&SMOOTH, &bounds, &[0.0], 0.0, rows).unwrap();
         let root = (-1.0 + (1.0f64 + 4.0 * 0.2 * 4.0).sqrt()) / 0.4;
         assert!((f.p[0] - root).abs() < 1e-8, "{:?}", f.p);
         assert!(f.iterates.iter().any(|i| i.phi.is_none() && !i.accepted), "no step failed");
 
-        let start = fit(&bounds, &[4.0], 0.0, rows).unwrap_err();
+        let start = fit(&SMOOTH, &bounds, &[4.0], 0.0, rows).unwrap_err();
         assert!(start.starts_with("the start: past 3"), "{start}");
-        let probe = fit(&bounds, &[2.99], 0.0, rows).unwrap_err();
+        let probe = fit(&SMOOTH, &bounds, &[2.99], 0.0, rows).unwrap_err();
         assert!(probe.starts_with("the Jacobian's parameter 0"), "{probe}");
     }
 
     #[test]
     fn a_parameter_no_row_reads_is_an_error_without_a_prior() {
         let bounds = [wide(0.0); 2];
-        assert!(fit(&bounds, &[0.0; 2], 0.0, |p| Ok(vec![p[0] - 1.0])).is_err());
-        let f = fit(&bounds, &[0.0; 2], 1.0, |p| Ok(vec![p[0] - 1.0])).unwrap();
+        assert!(fit(&SMOOTH, &bounds, &[0.0; 2], 0.0, |p| Ok(vec![p[0] - 1.0])).is_err());
+        let f = fit(&SMOOTH, &bounds, &[0.0; 2], 1.0, |p| Ok(vec![p[0] - 1.0])).unwrap();
         assert_eq!(f.p[1], 0.0, "and with one it stays at its estimate");
     }
 
@@ -366,7 +417,7 @@ mod tests {
                     r
                 })
             };
-            fit(&bounds, &[0.0; 3], 1.0, rows).unwrap()
+            fit(&SMOOTH, &bounds, &[0.0; 3], 1.0, rows).unwrap()
         };
         let f = run();
         assert_eq!(f, run());
@@ -374,10 +425,10 @@ mod tests {
         let phis: Vec<f64> = f.iterates.iter().filter(|i| i.accepted).map(|i| i.phi.unwrap()).collect();
         assert!(phis.windows(2).all(|w| w[1] < w[0]));
         let last = &phis[phis.len() - 2..];
-        assert!((last[0] - last[1]) / last[0] < SMALLEST_DECREASE);
+        assert!((last[0] - last[1]) / last[0] < SMOOTH.smallest_decrease);
         // Never better than the start: every trial is rejected, and the count ends it.
         let mut calls = 0;
-        let stuck = fit(&bounds[..1], &[0.0], 0.0, |p| {
+        let stuck = fit(&SMOOTH, &bounds[..1], &[0.0], 0.0, |p| {
             calls += 1;
             Ok(vec![if p[0] == 0.0 { 1.0 } else { 2.0 + p[0] }])
         })

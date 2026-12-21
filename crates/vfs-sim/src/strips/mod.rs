@@ -28,7 +28,7 @@ mod explore7;
 #[cfg(test)]
 mod fade;
 #[cfg(test)]
-mod fit;
+pub(crate) mod fit;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]

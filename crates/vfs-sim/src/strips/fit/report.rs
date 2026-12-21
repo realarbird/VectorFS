@@ -161,7 +161,7 @@ pub(super) fn parameter_file(commit: &str, run: &str, p: &[f64]) -> String {
 }
 
 mod tests {
-    use super::super::optimizer::fit;
+    use super::super::optimizer::{SMOOTH, fit};
     use super::super::{estimates, overlaid};
     use super::*;
     use crate::handbook::poh_aircraft;
@@ -181,7 +181,7 @@ mod tests {
         };
         let (start, end) = (off(&|i| 2.0 + 0.1 * i as f64), off(&|i| -1.5 - 0.1 * i as f64));
         let last = rows::residuals(&observed, &end);
-        let mut fitted = fit(&PARAMETERS, &estimates(), 1.0, |p| {
+        let mut fitted = fit(&SMOOTH, &PARAMETERS, &estimates(), 1.0, |p| {
             Ok((0..rows.len()).map(|i| p[i % 9] - PARAMETERS[i % 9].high).collect())
         })
         .expect("a fit");

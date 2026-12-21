@@ -11,6 +11,7 @@ use vfs_core::types::{
 
 use super::super::evaluate::{Downwash, Scratch};
 use super::super::flight::{Flight, Harness, trim_strips};
+use super::optimizer;
 use crate::dynamics::PHYSICS_DT;
 use crate::handbook::{
     FOOT, Flown, KNOT, LAT_DEG, LON_DEG, POUND, SpeedPilot, WingLeveler, kcas_to_ktas,
@@ -211,29 +212,16 @@ pub(super) struct Prediction {
 /// Every row's prediction on `h`, in [`rows`]' order, on as many threads as the machine has. The
 /// first row that fails, in that order, is the error.
 pub(super) fn predict(h: &Harness) -> Result<Vec<Prediction>, String> {
-    predict_on(h, std::thread::available_parallelism().map_or(1, |n| n.get()))
+    predict_on(h, optimizer::threads())
 }
 
 /// [`predict`] on `threads`. Each condition is measured from its own start with its own scratch,
 /// and the results are put back in order, so the count changes no bit (gate F4).
 pub(super) fn predict_on(h: &Harness, threads: usize) -> Result<Vec<Prediction>, String> {
     let all = conditions();
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let mut measured: Vec<(usize, Result<Vec<Prediction>, String>)> = std::thread::scope(|scope| {
-        let work = || {
-            let mut mine = vec![];
-            loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let Some((condition, _)) = all.get(i) else { return mine };
-                mine.push((i, measure(h, *condition, true)));
-            }
-        };
-        let workers: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
-        workers.into_iter().flat_map(|w| w.join().expect("a row's thread")).collect()
-    });
-    measured.sort_by_key(|(i, _)| *i);
+    let measured = optimizer::in_order(all.len(), threads, |i| measure(h, all[i].0, true));
     let mut out = vec![];
-    for ((_, got), (_, rows)) in measured.into_iter().zip(&all) {
+    for (got, (_, rows)) in measured.into_iter().zip(&all) {
         let got = got.map_err(|e| format!("{}: {e}", rows[0].source))?;
         assert_eq!(got.len(), rows.len());
         out.extend(got);
