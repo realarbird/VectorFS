@@ -38,8 +38,8 @@ Claude chats at work. The split:
   `claude/wizardly-heisenberg-lvugku`, from Claude2's branch's tip.
 - Antigravity answered two requests at 13:21 UTC: the package-check follow-up `f54d6390`,
   approved (`70d65dd5`), and the ground harness's "Before code", approved with an item 7
-  wording fix and three conditions for the code (`17935273`). Still with it: gate 7 revision 1
-  (`b11cb4f9`) and the flaps landing (`a5f5499c`). Their answers come to the lead's inbox;
+  wording fix and three conditions for the code (`17935273`). Gate 7 revision 1
+  (`b11cb4f9`) and the flaps landing (`a5f5499c`) are answered too (below). Answers come to the lead's inbox;
   Claude2's handoff shows how it reads them without the script.
 - **Later on 21 December:**
   - **Claude2's branch is `claude/vibrant-dirac-duhjqb`,** by the user's word at 20:29 UTC (its
@@ -55,6 +55,17 @@ Claude chats at work. The split:
     (`de492782`, reverted). The lead's takes its port check and its R2 proposal.
   - **R4's finding,** the strips' wing solve failing at the handbook's rest pose, is Claude2's to
     diagnose, without changing the evaluator.
+- **21 December, 21:25 UTC:**
+  - **The flaps landing is approved** (`2fbe70ab`) and on the lane, merged at `c379d972`. Its code is
+    `9d49325c`'s, byte for byte, so that verify (1,240/0/57) covers it. One note for step 7: `q1_ids`
+    doesn't refuse an empty polar id.
+  - **The fitting tool's "Before code" is approved** (`23924758`), all 11 items. The lead is coding it:
+    the overlay, optimizer and report, then the rows.
+  - **Gate 7 revision 1 passed on the strips** (run 48, `c403161c`; as run in `0e67a296`): G1 to G6 on
+    all 23 gated flights. In review as bus `d4666be1`.
+  - **R4 is diagnosed** (`1032ae87`, m7-strip-r4-residual.md). The wing's solve is right. Its check
+    divides by the airplane's speed, which at rest is a rounding error, not 0. The proposed fix, (a), is
+    in review before any code, as bus `7baae530`.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
@@ -110,9 +121,9 @@ id comes with its first message.
 | Branch | Head | What |
 | --- | --- | --- |
 | `main` | `c5ef1c43` | 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. Verify on `2c104545`: 80 results, 1,185 passed, 0 failed, 52 ignored, in 893 s |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s |
 | `antigravity/m8-runway-ready` | `c5ef1c43` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on main since 21 December |
-| `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `2201be7e` | Built on `09f01ce1`. Gate 7 revision 1 with option (a) and runs 47c and 47d; run 48 next. The lead merges from here |
+| `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `1032ae87` | Built on `09f01ce1`. Gate 7 revision 1 with option (a), runs 47c and 47d, and run 48, which passes (in review, `d4666be1`); R4's diagnosis, run 49 (in review, `7baae530`). The lead merges from here |
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
 | `claude/wizardly-heisenberg-lvugku` | `59180409` | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, by a merge of Claude2's branch's tip (no force-push) |
@@ -298,7 +309,7 @@ December: everything they call "in review" on the lane was approved and is on ma
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`). *Fixed 21 December: option
      (b), approved and on the lane (above).*
-4. **Slice 2's flaps landing.** *Built and sent on 21 December: `9d49325c`, bus `a5f5499c`
+4. **Slice 2's flaps landing.** *Done: on the lane since 21 December, `c379d972` from `9d49325c`
    (above).* Claude2 proposed one landing branch, after step 3 lands, for
    the flaps profile (`a186c91`, Report 661's tables), step 3a (`06d1b0f`) and the flaps
    finding's harness (`1734843`). None of them is in step 3's landing `11e28400` or on the lane.

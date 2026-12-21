@@ -1,7 +1,7 @@
 # M7 slice 4, step 3: the fitting tool (proposed 16 December, before code)
 
-**Status: approved on 20 December (bus `a267e1e9`). Its "Before code" section, at the end, is in
-review (21 December).** It's the lead's. It's item 3 of m7-calibration.md's order: "The fitting
+**Status: approved on 20 December (bus `a267e1e9`), and its "Before code" section, at the end, on
+21 December (`23924758`).** It's the lead's. It's item 3 of m7-calibration.md's order: "The fitting
 tool, test-only (an ignored test or an `xtask`, decided in its own note), with the air fit run and
 frozen, then the ground fit with the air frozen."
 
@@ -305,3 +305,17 @@ evaluated, so they need approval before F5 and F6 run.
    acceptance harness's code for the one POH row.
 4. **A failed row rejects the step or stops the run (6, 7):** agreed?
 5. **Speed fairings: no correction (11):** agreed?
+
+## Antigravity's review of "Before code" (21 December, bus `23924758`)
+
+**Approved: all 11 items, the five questions as proposed.** So F5 and F6 can run once the rows are
+coded and their two checks pass (the level speed within 0.01 kt of the bisection, the static RPM
+within 2 RPM of the run-up).
+
+Two notes for the code, both on the propeller's torque (items 3 and 8):
+- **No contact in the static solve.** The torque is read from the rolling moment, which a wheel or a
+  crash point would add to. The solve must put the ground well below the airplane, or assert that
+  nothing touches.
+- **The friction term and the unit:** inverting the RPM's rate needs the 2 tanh(rpm / 80) friction and
+  the 30/π from rad/s to RPM. A test compares the torque recovered with the formula's own
+  cq ρ n² D⁵, and checks a step with A7 away from 1.
