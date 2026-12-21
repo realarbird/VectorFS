@@ -166,16 +166,18 @@ strips::calibrated::run_1 -- --ignored --nocapture --test-threads=1` is run 1 on
 on to `run_6`. `AIR` is the pinned file: none yet, so they fail saying that.
 
 - **C1 passes on the refactor alone:** both sides are built on `ead8ac4b`, so the rudder's new travel is in
-  neither. Every line of all these
-  gates' tests is the same, gate 7 revision 1's 6,851 included, but for the timings (B7, U5 and gate E item
-  5's seconds). B7, the cost gate, isn't one of the reruns. It failed once in the "before", at 1.113 against 1.10
-  at the median in free air, and passed in the "after", at 1.074: it's near its bound on this shared VM.
+  neither. Every line of these gates' tests is the same, gate 7 revision 1's 6,851 included, but for the
+  timings (B7, U5 and gate E item 5's seconds). B7, the cost gate, isn't one of the reruns. It failed once in
+  the "before", at 1.113 against 1.10 at the median in free air, and passed in the "after", at 1.074. Both ran
+  beside other jobs, so neither is a proper timing.
 - **C2 and C3 pass,** in the suite.
 - **C4 is stricter than proposed.** Every gate's numbers are read by a digest of what the evaluator returned
   while it ran (`strips/tap.rs`), not from its printed lines. A second made-up file moves A6 to A9 alone,
-  because with all nine moved a gate that missed A6 would still differ through A1 to A5. 32 of the 33 calibrated tests are as expected, listed in advance: A1 to A9 reach
-  every one but the next bullet's, and A6 to A9 alone reach just the ten that fly, trim or take a thrust. The
-  33rd, gate E item 5, is still running (about 40 minutes).
+  because with all nine moved a gate that missed A6 would still differ through A1 to A5.
+  - 32 of the 33 calibrated tests are done. A1 to A9 reach all but the next bullet's, an exception C4 itself
+    found. A6 to A9 alone reach the ten that fly, trim or take a thrust, and no others; that list was written
+    before the run.
+  - The 33rd, gate E item 5, is still running (about 40 minutes).
 - **One gate can't change, as C4 showed: gate 5 item 1.** It reads the wing's circulation at α 4°, flaps up
   and no thrust, where none of the nine parameters acts. It still reruns, and a test shows it does read the
   model it's given. Its calibrated pass says nothing new.
