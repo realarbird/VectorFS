@@ -273,7 +273,8 @@ pub(crate) struct Context<'a> {
     pub(crate) commands: &'a Commands,
     pub(crate) section: &'a SectionSettings,
     pub(crate) epsilon: f64,
-    /// U, the speed in ρ's denominator: the datum's air speed.
+    /// U, the speed in ρ's denominator: the greater of the datum's air speed and the fastest
+    /// strip's onset.
     pub(crate) speed: f64,
 }
 

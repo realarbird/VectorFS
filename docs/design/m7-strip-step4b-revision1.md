@@ -50,9 +50,9 @@ its constants and every tolerance are unchanged.
    - the rudder at the flight's ±0.5;
    - the elevator at the trim's command;
    - the bank hold at φ_c 0, so the wings are held level by aileron as before;
-   - idle;
+   - the trim's power (amended 21 December; it was idle: see "The skid settle's power" below);
    - **the break not armed.**
-3. **Entry,** as now: the ramp aft at 0.015 a second, with the rudder still held at ±0.5. The
+3. **Entry,** as now: idle, and the ramp aft at 0.015 a second, with the rudder still held at ±0.5. The
    break arms at the entry's first tick, as frozen. At the break, the rudder returns to the β
    hold, as now.
 
@@ -498,3 +498,145 @@ elevator moving from 0.129 at 8.5 s to 0.152 at 10 s. In 47b the elevator stays 
 **Stopped here, for review.** The rule says 10 s next, and nothing in section 5 bounds it. Run
 47's finding 1 says why another step may not settle q: the phugoid from the idle at the settle's
 start. And G4's failure on W1 and W2 didn't move with T_s. Run 48 waits for the review.
+
+## The skid settle's power, amended (21 December, before run 47c)
+
+**The review** (Antigravity, bus `7e82d181`, answering `b11cb4f9`) approved the code and chose
+option (a):
+- **The skid settle keeps the trim's power.** The throttle goes to idle at the entry's first
+  tick, as it does under gate7.rs's script and on the S and B flights. Runs 47 and 47b cut it at
+  the settle's start, and the phugoid from that cut is what section 5's |q| limit read.
+- **T_s goes back to 6 s,** and the legacy shakedown restarts there. The 8 s was for the settle at
+  idle.
+- **Section 5's limits are unchanged:** |q| ≤ 0.5 °/s and |r| ≤ 2 °/s in the settle's last second.
+- **The step is now bounded.** If one step to 8 s still shows a |q| that the phugoid dominates, the
+  shakedown stops for review.
+- G4's failure on W1 and W2 on the legacy changes nothing: there it's reported only.
+
+Runs 47 and 47b stand in the record. Only the W flights' script changes. The S, B and P flights
+don't pass through the skid settle, so they should print exactly as in run 47b.
+
+**Predictions for run 47c, written before it:**
+- **|q| falls well below run 47's 1.81 to 2.60 °/s, but may still not meet 0.5 °/s.** The power cut
+  took away a thrust equal to the whole drag. The skid adds only a part of the drag, so it should
+  start a smaller phugoid, but its drag and pitching moment do start one. I can't say from the
+  histories which side of the limit it falls.
+- **|r| meets its limit,** as in both earlier runs.
+- **T_e is met,** with the same breaks.
+- W1 and W2 still fail G4 on the legacy.
+
+## Run 47c, the legacy shakedown with the settle's power on, as run (21 December)
+
+Run at `00fe79a6`, T_s 6 s, output committed in `b19dcfc2` before it was read
+(`m7-strip-runs/47c-step4b-r1-shakedown-legacy-power.txt`). Its `# exit` line isn't the test's exit
+code: the script read it after an `echo`. The test's own line says 1 passed, 0 failed.
+
+- **T_s: not met, by W1's |r| alone.** The settle's last second (7 to 8 s):
+
+| Flight | max abs q, °/s (limit 0.5) | max abs r, °/s (limit 2) |
+|---|---|---|
+| W1 | 0.157 | **2.061** |
+| W2 | 0.062 | 1.704 |
+| W3 | 0.147 | 1.583 |
+| W4 | 0.105 | 1.141 |
+
+- **T_e: met,** with the same breaks. T_e stays 3 s and T_r 1 s.
+- **The S, B and P flights,** summaries and histories, are identical to run 47b's. So P1 and P3
+  still fail G5 on the legacy, and P1 still fails G6.
+- **The W flights** now stall from a settled skid: the breaks (a) at 38.42 to 38.87 s, the warning
+  first by 20 s or more. G1 to G3 pass on all four, and **W1 and W2 pass G4:** +32.31° and −35.81°,
+  each the rudder's way.
+
+**The predictions:** |q| fell, and by far more than I expected: it meets the limit on all four.
+T_e held. Two were wrong. |r| didn't meet its limit on W1. And W1 and W2 don't fail G4 any more, so
+the missing wing drop of runs 47 and 47b went with the power cut at the settle's start.
+
+**What it says to do.** W1's r is the rudder step's Dutch roll dying away: its peaks are −7.9, +4.2
+and −2.1 °/s at about 4.0, 5.5 and 7.0 s, about half each time. The review's stop is for a |q| the
+phugoid dominates, and that isn't this. So section 5's rule applies as frozen, though the miss is
+only 0.061 °/s: **T_s goes to 8 s,** and the shakedown runs again as run 47d.
+
+**Predictions for run 47d, written before it:**
+- **T_s is met.** The next peaks should be about 1 °/s and 0.5 °/s, so |r| over 9 to 10 s should be
+  near 1 °/s or less, and |q| about 0.1 to 0.2 °/s.
+- The S, B and P flights are identical again. T_e is met.
+- W1 to W4 break as in run 47c, about 2 s later, and W1 and W2 pass G4 with a drop of the same size
+  and side.
+
+## Run 47d, the legacy shakedown with the settle's power on at T_s 8 s, as run (21 December)
+
+Run at `ebbbb117`, output committed in `11a3a2b9` before it was read
+(`m7-strip-runs/47d-step4b-r1-shakedown-legacy-power-ts8.txt`; exit 0).
+
+- **T_s: met at 8 s.** The settle's last second (9 to 10 s):
+
+| Flight | max abs q, °/s (limit 0.5) | max abs r, °/s (limit 2) |
+|---|---|---|
+| W1 | 0.056 | 0.491 |
+| W2 | 0.069 | 0.774 |
+| W3 | 0.067 | 0.608 |
+| W4 | 0.049 | 1.173 |
+
+- **T_e: met at 3 s.** Each spin's break comes 0.23 to 0.51 s before the ramps' end, after the
+  rudder's ramp starts.
+- **The S, B and P flights** are identical to run 47c's. So the known failures stand: P1 and P3 spin
+  against the rudder and fail G5, and P1 fails G6 on EAS (163.65 kt). The legacy isn't gated.
+- **The W flights:** the breaks (a) at 40.43 to 40.87 s, each about 20 s or more after the warning.
+  G1 to G3 pass on all four. W1 and W2 pass G4: +32.07° and −35.62°, the rudder's way.
+
+**The predictions held,** except that W4's |r| rose a little, from 1.141 to 1.173 °/s, where I
+expected about 1 °/s or less.
+
+**The shakedown is done.** The pilot's constants for run 48 are T_s 8 s, T_e 3 s and T_r 1 s. They
+don't move again. Antigravity's answer (`7e82d181`) approved the code, this change and the restart,
+so nothing in the review holds run 48. A full verify comes first (section 8, step 2).
+
+**Expected of run 48, written before it.** Only the pilot changed since run 41, so whether the
+strips now pass is open. Section 7 names what could still fail: the fin's pitch in the skid (G2 to
+G4), and the roll past the peak against full rudder (G5 and G6).
+
+## Run 48, the strips, once, as run (21 December)
+
+**Gate 7, revision 1 passes on the strips.** One run, in release, at `2201be7e`, its output committed
+in `c403161c` before it was read (`m7-strip-runs/48-step4b-r1-strips.txt`; 61 s, exit 0). The full
+verify on `2201be7e` had passed first: 80 results, 1,252 passed, 0 failed, 66 ignored, with the
+authored assets restored. Nothing has changed since the result.
+
+| Item | Passes | Fails |
+|---|---|---|
+| G1, every flight flies | all 23 gated flights | none |
+| G2, every stall breaks after its warning | S1-S3, B1-B12, W1-W4 | none |
+| G3, every stall recovers | S1-S3, B1-B12, W1-W4 | none |
+| G4, the wing drops toward the skid | W1, W2 | none |
+| G5, the one-turn spins spin | P1-P4 | none |
+| G6, the spins recover by the rule | P1-P4 | none |
+
+**Run 41 stands:** gate 7 as frozen failed 15 of these. The S and B flights' summaries and histories
+are identical to run 41's, so what moved is the scripted pilot.
+
+**The margins:**
+
+| Flight | Gated value | Limit |
+|---|---|---|
+| W1, W2: the bank's departure, the rudder's way | 17.95°, 19.33° | at least 10° |
+| P1-P4: turns to the stop | 0.271, 0.256, 0.231, 0.245 | at most 1 |
+| P1-P4: greatest EAS in the recovery | 140.6, 134.8, 142.3, 140.8 kt | under 163.0 kt |
+
+- **The skids** reach a real stall: the breaks (b) at 44.0 to 48.3 s, over 22 s after the warning.
+- **The spins** all turn the rudder's way, P1 and P4 included. No one-turn recovery put the rudder
+  back in, and all stayed stopped.
+
+**Reported, not gated, and worth a reader's attention:**
+- **P5** (three turns to the left, full fuel) passes the never-exceed speed in its recovery:
+  163.50 kt against 162.99. Its n_z reaches 3.88, over the 3.8 limit load factor. The other three-turn
+  spins stay under both (147.6 to 157.0 kt, 3.15 to 3.60). P5's recovery put the rudder back twice.
+- **W4's skid settle** ends with |r| at 2.18 °/s, over the 2 °/s that section 5 asks of the legacy.
+  The other W flights are under both limits, but |q| is close to 0.5 (0.39 to 0.49 °/s). Section 5's rule
+  reads the legacy only, and T_s is never set from a strips flight, so nothing moves.
+- **Left and right spins differ:** P1's break comes 0.47 s after the ramps' end and P2's 0.01 s after it.
+- **The legacy fails here where the strips pass:** its P1 and P3 spin against the rudder (run 47d).
+
+**What this doesn't show.** The gate is the plan's own rules on a scripted pilot. It isn't a comparison
+with measured spin data, and the drag gap (R1) is still slice 4's.
+
+**Next:** Antigravity's review of `00fe79a6`, `ebbbb117` and this result. The model stays test-only.

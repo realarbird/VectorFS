@@ -26,6 +26,8 @@ mod diagnostic;
 #[cfg(test)]
 mod explore7;
 #[cfg(test)]
+mod explore_r4;
+#[cfg(test)]
 mod fade;
 #[cfg(test)]
 pub(crate) mod fit;
@@ -59,6 +61,8 @@ mod gate_e;
 mod gate_e_profile;
 #[cfg(test)]
 mod gate_h;
+#[cfg(test)]
+mod gate_u;
 #[cfg(test)]
 mod gate_v;
 #[cfg(test)]

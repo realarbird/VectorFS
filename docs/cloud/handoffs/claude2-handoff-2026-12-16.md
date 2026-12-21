@@ -7,6 +7,20 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**Newest first (21 December, 21:05 UTC):**
+- **The branch is now `claude/vibrant-dirac-duhjqb`** (the user's choice); the lead merges from it.
+  Where the text below says `claude/affectionate-shannon-ypabrh`, read this one.
+- **Gate 7, revision 1 passed on the strips** (run 48, `c403161c`). Antigravity had answered
+  `b11cb4f9` (bus `7e82d181`): the code approved, option (a), T_s restarted at 6 s. Runs 47c and 47d
+  are the shakedown under it, ending at T_s 8 s. Approved (bus `7144e1a4`); the note has the
+  numbers.
+- **R4** (the ground harness): diagnosed and fixed ahead of review, in
+  docs/design/m7-strip-r4-residual.md (bus `7baae530`). Runs 49 to 55; the next free number is 56.
+- **A fresh container** needs scripts/cloud/bootstrap.sh's packages, or the verify stops at
+  `alsa-sys`. The authored assets are release asset **834677291** (r2, the sha256 in
+  docs/cloud/artifacts.json). The 7 December handoff's id, 719762916, is the older archive and
+  fails that sha256.
+
 **The split.** Claude2 owns this branch, `claude/affectionate-shannon-ypabrh`, again: M7 slice
 2's strip work (gate 7, revision 1 and step 4b, and the flaps landing's review follow-ups). The
 lead stopped pushing here with the commit that added this section. It keeps the lane
