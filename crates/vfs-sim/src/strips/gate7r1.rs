@@ -1161,10 +1161,14 @@ fn gate_7_revision_1_shakedown_the_pilot_on_the_legacy() {
 #[test]
 #[ignore = "gate 7 revision 1 on the strips (run 48): run once by hand, in release, its output committed before it's read"]
 fn gate_7_revision_1_the_strips() {
-    let h = the_harness();
+    the_strips_on(&the_harness());
+}
+
+/// The preamble's legacy is always the trainer's, whatever `h` is.
+pub(super) fn the_strips_on(h: &Harness) {
     let env = env();
-    preamble(&h, &env);
-    let records = fly_all(&h, &env, Model::Strips);
+    preamble(&the_harness(), &env);
+    let records = fly_all(h, &env, Model::Strips);
     let verdicts = verdicts(&records);
     println!("\ngate 7 revision 1's items on the strips (gated):");
     for (item, ok, why) in &verdicts {

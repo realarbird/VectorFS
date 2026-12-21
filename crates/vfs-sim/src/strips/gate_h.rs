@@ -295,16 +295,19 @@ fn own_step(h: &Harness, env: &EnvironmentSnapshot, start: &Flight, c: &Controls
 
 #[test]
 fn gate_h_2_and_3_one_step_is_rk4_at_the_start_s_memory() {
-    let h = the_harness();
+    items_2_and_3_on(&the_harness());
+}
+
+pub(super) fn items_2_and_3_on(h: &Harness) {
     let env = env();
-    let (trim, c0) = trimmed(&h, &env, 90.0);
+    let (trim, c0) = trimmed(h, &env, 90.0);
     let (bumped, c1) = disturbed(&trim, &c0);
     let mut failures = vec![];
     for (name, start, c) in [("trimmed", &trim, &c0), ("disturbed", &bumped, &c1)] {
         let mut scratch = h.scratch();
         let (got, stages) = capturing_stages(|| h.tick(&env, start, c, &mut scratch, PHYSICS_DT));
         let got = got.expect("the tick");
-        let want = own_step(&h, &env, start, c);
+        let want = own_step(h, &env, start, c);
         if state_bits(&got.state) != state_bits(&want.state) {
             failures.push(format!("item 2, {name}: the state isn't the test's RK4's"));
         }
@@ -344,9 +347,12 @@ fn gate_h_2_and_3_one_step_is_rk4_at_the_start_s_memory() {
 
 #[test]
 fn gate_h_4_a_failed_tick_commits_nothing() {
-    let h = the_harness();
+    item_4_on(&the_harness());
+}
+
+pub(super) fn item_4_on(h: &Harness) {
     let env = env();
-    let (trim, c0) = trimmed(&h, &env, 90.0);
+    let (trim, c0) = trimmed(h, &env, 90.0);
     let (start, c) = disturbed(&trim, &c0);
     let mut scratch = h.scratch();
     let clean = h.tick(&env, &start, &c, &mut scratch, PHYSICS_DT).expect("the clean tick");
@@ -384,14 +390,17 @@ fn run(h: &Harness, env: &EnvironmentSnapshot, from: &Flight, c: &Controls, tick
 
 #[test]
 fn gate_h_5_a_flight_resumes_from_json_to_the_bit() {
-    let h = the_harness();
+    item_5_on(&the_harness());
+}
+
+pub(super) fn item_5_on(h: &Harness) {
     let env = env();
-    let (trim, c) = trimmed(&h, &env, 90.0);
-    let straight = run(&h, &env, &trim, &c, 1200);
-    let half = run(&h, &env, &trim, &c, 600);
+    let (trim, c) = trimmed(h, &env, 90.0);
+    let straight = run(h, &env, &trim, &c, 1200);
+    let half = run(h, &env, &trim, &c, 600);
     let json = serde_json::to_string(&half).expect("the flight writes");
     let read: Flight = serde_json::from_str(&json).expect("the flight reads");
-    let resumed = run(&h, &env, &read, &c, 600);
+    let resumed = run(h, &env, &read, &c, 600);
     println!("item 5: {} bytes of JSON at tick 600, t = {} s", json.len(), resumed.state.time);
     assert_eq!(flight_bits(&resumed), flight_bits(&straight), "the resumed flight differs");
 }
@@ -401,11 +410,14 @@ fn gate_h_5_a_flight_resumes_from_json_to_the_bit() {
 
 #[test]
 fn gate_h_6_the_trimmed_start_is_settled() {
-    let h = the_harness();
+    item_6_on(&the_harness());
+}
+
+pub(super) fn item_6_on(h: &Harness) {
     let env = env();
     let mut scratch = h.scratch();
     let (trim, c, t) =
-        trim_strips(&h, &env, &condition(90.0, FULL_FUEL, 0.0), 0.0, &mut scratch).expect("the strips trim");
+        trim_strips(h, &env, &condition(90.0, FULL_FUEL, 0.0), 0.0, &mut scratch).expect("the strips trim");
     let targets = h.targets(&env, &trim.state, &c, &mut scratch).expect("the targets");
     let want = StripAerodynamicsState {
         tail_downwash_mps: targets.tail.clone(),
@@ -491,11 +503,14 @@ pub(crate) fn scripted(
 
 #[test]
 fn gate_h_8_a_scripted_flight_is_deterministic() {
-    let h = the_harness();
+    item_8_on(&the_harness());
+}
+
+pub(super) fn item_8_on(h: &Harness) {
     let env = env();
-    let (trim, c) = trimmed(&h, &env, 80.0);
-    let first = scripted(&h, &env, &trim, &c);
-    let second = scripted(&h, &env, &trim, &c);
+    let (trim, c) = trimmed(h, &env, 80.0);
+    let first = scripted(h, &env, &trim, &c);
+    let second = scripted(h, &env, &trim, &c);
     let differ = first.iter().zip(&second).position(|(a, b)| a != b);
     println!("item 8: {} ticks each; first difference at {differ:?}", first.len());
     assert_eq!(differ, None, "the two runs differ");

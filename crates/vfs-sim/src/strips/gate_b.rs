@@ -28,19 +28,24 @@ use super::checks::coefficients;
 use super::cost::{EVALUATIONS, interleaved, sets};
 use super::diagnostic::{self, AGREEMENT, Controls, Plan, Point, STARTS, spin_commands, tail_strike_deg};
 use super::evaluate::{Commands, Failure, Ground, Input, Output, Scratch, Settings, try_evaluate};
-use super::fade::{DENSITY, SplitMix, lowest, record_bits, the_profile};
+use super::fade::{DENSITY, SplitMix, lowest, record_bits};
+use super::flight::Harness;
+use super::gate_h::the_harness;
 use super::geometry::{Body, FIN, Prepared, Reference, Strip, System, WING, prepare};
 use super::section::tests::thin_airfoil;
 use super::solve::{Context, Formulation, Start, Status, Why};
-use crate::aircraft::trainer;
+use super::tap;
 
 /// B1's held-out points' seed (section 5).
 const SEED: u64 = 0x5EED_B001;
 const SYSTEMS: [&str; 3] = ["wing", "tail", "fin"];
 
 fn prepared() -> Prepared {
-    let (d, area) = the_profile();
-    prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).expect("the profile prepares")
+    prepared_of(&the_harness())
+}
+
+fn prepared_of(h: &Harness) -> Prepared {
+    prepare(&at_counts(&h.d, 16, 8, 8), h.a.wing_area, h.a.prop_diameter).expect("the profile prepares")
 }
 
 /// B as proposed with other limits, for B6.
@@ -283,19 +288,21 @@ fn b1_held_out(p: &Prepared) -> B1 {
     r
 }
 
-fn run_b1() -> B1 {
-    let p = prepared();
+fn run_b1(p: &Prepared) -> B1 {
     let plan = Plan::full();
+    let tap = tap::current();
     let parts: Vec<B1> = std::thread::scope(|scope| {
-        let (p, plan) = (&p, &plan);
+        let (plan, tap) = (&plan, &tap);
         let handles = [
-            scope.spawn(move || b1_points(p, "grid", &plan.grid)),
-            scope.spawn(move || b1_sweeps(p, "α sweep", &plan.alpha_sweeps)),
-            scope.spawn(move || b1_sweeps(p, "Ω̂ sweep", &plan.rate_sweeps)),
+            scope.spawn(move || tap::enter(tap.clone(), || b1_points(p, "grid", &plan.grid))),
+            scope.spawn(move || tap::enter(tap.clone(), || b1_sweeps(p, "α sweep", &plan.alpha_sweeps))),
+            scope.spawn(move || tap::enter(tap.clone(), || b1_sweeps(p, "Ω̂ sweep", &plan.rate_sweeps))),
             scope.spawn(move || {
-                let mut r = b1_points(p, "slice", &plan.slice);
-                r.merge(b1_held_out(p));
-                r
+                tap::enter(tap.clone(), || {
+                    let mut r = b1_points(p, "slice", &plan.slice);
+                    r.merge(b1_held_out(p));
+                    r
+                })
             }),
         ];
         handles.map(|h| h.join().expect("a part of B1")).into_iter().collect()
@@ -309,13 +316,26 @@ fn run_b1() -> B1 {
 
 fn b1() -> &'static B1 {
     static B1_RUN: OnceLock<B1> = OnceLock::new();
-    B1_RUN.get_or_init(run_b1)
+    B1_RUN.get_or_init(|| run_b1(&prepared()))
 }
 
 #[test]
 #[ignore = "gate B1: the diagnostic's plan and 60,052 held-out evaluations under B as proposed; by hand, in release, once"]
 fn gate_b1_b_converges_over_the_plan_and_held_out_points() {
-    let r = b1();
+    b1_verdict(b1());
+}
+
+/// B1 and B2 on `h`, from one run of B1. A failure of B1 doesn't stop B2's report.
+pub(super) fn b1_and_b2_on(h: &Harness) {
+    let r = run_b1(&prepared_of(h));
+    let one = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| b1_verdict(&r)));
+    b2_verdict(&r);
+    if let Err(why) = one {
+        std::panic::resume_unwind(why);
+    }
+}
+
+fn b1_verdict(r: &B1) {
     for (name, evaluations, failed) in &r.parts {
         println!("B1: {name}: {evaluations} evaluations, {failed} fail");
     }
@@ -362,7 +382,10 @@ fn gate_b1_b_converges_over_the_plan_and_held_out_points() {
 #[test]
 #[ignore = "gate B2: reads B1's run; by hand, in release, once, with it"]
 fn gate_b2_the_check_passes_in_every_solve_of_b1() {
-    let r = b1();
+    b2_verdict(b1());
+}
+
+fn b2_verdict(r: &B1) {
     let mut failed = [0usize; 3];
     for (label, failure) in &r.failures {
         if failure.why == Why::Check {
@@ -520,7 +543,11 @@ fn heights(p: &Prepared, g: &Ground) -> (f64, f64) {
 #[test]
 #[ignore = "gate B4: the ground slice under B as proposed, with and without the fin's own floor; by hand, in release, once"]
 fn gate_b4_the_fin_s_floor() {
-    let p = prepared();
+    b4_on(&the_harness());
+}
+
+pub(super) fn b4_on(h: &Harness) {
+    let p = prepared_of(h);
     let s = Settings::bounded();
     let as_it_stands = Settings { fin_own_floor: false, ..s };
     let points = diagnostic::slice();

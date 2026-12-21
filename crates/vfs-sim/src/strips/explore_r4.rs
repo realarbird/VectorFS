@@ -17,7 +17,6 @@ use super::evaluate::{Input, Scratch, Settings, try_evaluate};
 use super::flight::Harness;
 use super::gate_h::{condition, env, the_harness};
 use super::solve::{B_UPDATES_MAX, Formulation};
-use crate::aerodynamics::evaluate_forces_without_airframe;
 use crate::terrain::AnalyticTerrain;
 use crate::trim::create_state;
 
@@ -50,7 +49,7 @@ pub(super) fn parked(
 pub(super) fn input(h: &Harness, env: &EnvironmentSnapshot, s: &SimulationState) -> Input {
     let s = SimulationState { attitude: qnormalize(s.attitude).expect("an attitude"), ..s.clone() };
     let c = neutral_controls();
-    let f = evaluate_forces_without_airframe(&s, &c, env, &h.a).expect("the legacy evaluates");
+    let f = h.split(env, &s, &c).expect("the split evaluates");
     h.input(env, &s, &c, &f)
 }
 

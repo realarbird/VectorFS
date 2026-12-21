@@ -7,7 +7,7 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**Newest first (21 December, 21:05 UTC):**
+**Newest first (21 December, 23:35 UTC):**
 - **The branch is now `claude/vibrant-dirac-duhjqb`** (the user's choice); the lead merges from it.
   Where the text below says `claude/affectionate-shannon-ypabrh`, read this one.
 - **Gate 7, revision 1 passed on the strips** (run 48, `c403161c`). Antigravity had answered
@@ -17,10 +17,13 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **R4** (the ground harness): diagnosed and fixed ahead of review, in
   docs/design/m7-strip-r4-residual.md (bus `7baae530`). The code is approved (bus `78617d5e`) and
   merged into the lead's branch, where R4 passes. Runs 49 to 55; the next free number is 56.
-- **Slice 4, how slice 2's gates rerun on the calibrated parameters:** proposed in
-  docs/design/m7-calibration-gates-rerun.md, docs only. The lead offered it and sends it to
-  Antigravity. No code until it's reviewed. The first thing to settle is its question 1, the stall
-  warning's margin, which has to be decided before the air file is frozen.
+- **Slice 4, slice 2's gates on the calibrated parameters:** approved (bus `109caa32`, `33b8b6c9`) and coded, in
+  `strips/calibrated.rs` and `strips/tap.rs`; docs/design/m7-calibration-gates-rerun.md, section 4, says how.
+  Its six runs wait for the frozen air file: pin its path and SHA-256 in `AIR`, then run at the estimates and
+  on the calibrated model, on one commit.
+- **Next: the F 172N's 20 spin entries,** approved, reported only. Their set-up and rule are in that note's
+  section 7, committed before any flight. **They wait for the lead's rudder travel commit (16°10');** none may be
+  flown before it.
 - **A fresh container** needs scripts/cloud/bootstrap.sh's packages, or the verify stops at
   `alsa-sys`. The authored assets are release asset **834677291** (r2, the sha256 in
   docs/cloud/artifacts.json). The 7 December handoff's id, 719762916, is the older archive and

@@ -1,6 +1,8 @@
 # M7 slice 4: rerunning slice 2's gates on the calibrated parameters (proposed 21 December)
 
-**Status: a proposal, docs only,** for the lead and then Antigravity's review. It's Claude2's.
+**Status: approved** (bus `109caa32`, then `33b8b6c9` for the version at `81ae6019`, with question 4's 20
+entries, reported only). The wiring is coded: section 4 says how it was built. The 20 entries' set-up and rule
+are in section 7, written before any was flown. This note is Claude2's.
 m7-calibration.md's gate 3 reruns the slices' own gates on the calibrated parameters, "their
 thresholds unchanged". This note says how that's done for slice 2, and freezes it before any
 calibrated result exists. It also proposes gate 5's stall and spin assessment (section 7).
@@ -157,6 +159,31 @@ module are Claude2's. `gate_h.rs` has been edited by both, so that one is agreed
    estimates'. Gates that print only a pass print a digest of their outputs as well. The check reports
    "differs" or "doesn't" and never a verdict, so it can't hint at which parameters would pass.
 
+### As built (21 December)
+
+`strips/calibrated.rs` holds the loader, the six runs and the checks. `cargo test --release -p vfs-sim --lib
+strips::calibrated::run_1 -- --ignored --nocapture --test-threads=1` is run 1 on the calibrated model, and so
+on to `run_6`. `AIR` is the pinned file: none yet, so they fail saying that.
+
+- **C1 passes on the refactor alone:** both sides are built on `ead8ac4b`, so the rudder's new travel is in
+  neither. Every line of all these
+  gates' tests is the same, gate 7 revision 1's 6,851 included, but for the timings (B7, U5 and gate E item
+  5's seconds). B7, the cost gate, isn't one of the reruns. It failed once in the "before", at 1.113 against 1.10
+  at the median in free air, and passed in the "after", at 1.074: it's near its bound on this shared VM.
+- **C2 and C3 pass,** in the suite.
+- **C4 is stricter than proposed.** Every gate's numbers are read by a digest of what the evaluator returned
+  while it ran (`strips/tap.rs`), not from its printed lines. A second made-up file moves A6 to A9 alone,
+  because with all nine moved a gate that missed A6 would still differ through A1 to A5. 32 of the 33 calibrated tests are as expected, listed in advance: A1 to A9 reach
+  every one but the next bullet's, and A6 to A9 alone reach just the ten that fly, trim or take a thrust. The
+  33rd, gate E item 5, is still running (about 40 minutes).
+- **One gate can't change, as C4 showed: gate 5 item 1.** It reads the wing's circulation at α 4°, flaps up
+  and no thrust, where none of the nine parameters acts. It still reruns, and a test shows it does read the
+  model it's given. Its calibrated pass says nothing new.
+- **B1 and B2 share one run of B1,** as today, so they're one calibrated test. B2 is still reported if B1
+  fails.
+- **Gate V's item 1** gives the ground trainer the calibrated engine losses, since that's the aircraft it
+  checks the definition with.
+
 ## 5. Gate 7's pilot stays fixed
 
 T_s 8 s, T_e 3 s, T_r 1 s, every gain, threshold and start speed stay as run 48 flew them.
@@ -237,6 +264,15 @@ step 4b said the limits weren't in the repo.
 - So a spin comparison with the handbook is of a farther-aft CG than the handbook's. That generally
   makes a recovery harder, not easier. The assessment says so beside every spin number.
 
+**The control travels, disclosed beside every stall and spin number too** (Antigravity, bus `33b8b6c9`;
+m7-control-travels.md has the source):
+- **The ailerons have no differential:** ours go 20° each way, the 172S's 20° up and 15° down. The real
+  wing's down-going aileron moves less, which lowers its adverse yaw and the angle of attack it adds at that
+  tip. This is the gap that bears most on a stall.
+- **The elevator** goes 25° each way, the 172S's 28° up and 23° down. So ours holds the stall with a little
+  less.
+- **The rudder** is changing from 25° to the certified 16°10'. Run 48's numbers, "today" below, are at 25°.
+
 **What each is compared with, fixed now.** "Today" is run 48, at the estimates.
 
 | # | Read from | Reference | Agrees if | Today |
@@ -279,16 +315,88 @@ with them:
   | --- | --- | --- |
   | Mass | about 905 kg | 1,018 and 1,157 kg |
   | CG | about 1.03 m aft of its datum. That's 25% MAC on the 172S's MAC | 33 and 34% MAC |
-  | Ailerons | against the rudder, 3 to 10° | neutral |
+  | Ailerons | against the rudder, "attempting to maintain heading": 3 to 5°, and 0 to 10° in 41a. Three of the eight record "both" directions | neutral |
   | Rudder | "full". Type D's table records 15 to 18° | 25° |
 
   The CG and rudder differences both make our airplane likelier to spin. How much each matters isn't known.
+- **The same airplane does spin from idle, flown its manual's way** (found after the approval): the F 172N's
+  flight manual gives idle, ailerons **neutral**, a complete stall, then full rudder and full aft elevator (page
+  4.26). That's how P1 to P8 are flown. The trials held the ailerons against the rudder. So the 8 "normal"
+  entries don't show that ours are wrong to spin.
 - **No gate changes.** G4 (at least 10° of bank) and G5 (a spin that keeps going) are frozen and approved. They
   ask for a wing drop and a spin at idle that this airplane, as loaded for those trials, didn't show.
-- **So the assessment can't say the spin entry is realistic from gate 7's flights alone.** Question 4 now
-  proposes the flights that could.
+- **So the assessment can't say the spin entry is realistic from gate 7's flights alone.** The 20 entries
+  below are the flights that could.
 - **One measured spin entry to set beside ours,** power on (type C, 44a, page 130): α reaches about 35° and the
   pull-out 2.6 g, read off the plot. Ours: α 28 to 36° at most, and 2.7 to 3.0 g in P1 to P4.
+
+### The F 172N's 20 entries: the set-up and the rule, before any is flown
+
+Entries 40a to 49b of the report's type C (page 141), flown on the strips and **reported only**. Nothing is
+tuned to them, no gate reads them, and this set-up and rule don't change after the first flight. They wait for
+the rudder's new travel. They fly twice, at the estimates and then on the calibrated model.
+
+**What the F 172N did,** left (a) then right (b):
+
+| Entry | Power | Flaps | Ailerons against the rudder | Recorded as |
+| --- | --- | --- | --- | --- |
+| 40 | idle | 0° | 5°, 5° | normal, normal |
+| 41 | idle | 10° | 0 to 10°, 5° | normal, normal |
+| 42 | idle | 20° | 5°, 4° | normal, normal |
+| 43 | idle | 40° | 5°, 3° | normal, normal |
+| 44 | 75% | 0° | 10°, 20° | spin entry, spin entry |
+| 45 | 75% | 10° | 10°, 10° | spin entry, spiral dive |
+| 46 | 75% | 20° | 10°, 10° | spin entry, spiral dive |
+| 47 | 75% | 40° | 10°, 5° | spiral dive, spin entry |
+| 48 | 100% | 0° | 5°, 10° | spin entry, spin entry |
+| 49 | 100% | 0° | **neutral** | spin entry, spin entry |
+
+**The aircraft,** a copy of the model's:
+- **Mass 905 kg:** the trainer's 762 kg empty, 71 kg of payload and 72 kg of fuel, half its tanks. The
+  report doesn't give the fuel, so the split is mine.
+- **CG at the wing's quarter chord.** The trainer's dry mass sits at the datum whatever the payload, so the
+  airframe moves aft instead: every x in the strip definition (the panels, the body's drag point, the
+  propeller's hub) by one distance. The shapes and the loads on them don't change.
+  - The report's 1.03 m is 25% MAC only if the F 172N's datum and MAC are the 172S's.
+- **The inertia is the trainer's own,** an estimate that doesn't fall with the payload. So it's too large for
+  905 kg by an amount I can't give, which slows an entry's start.
+- **Rudder:** the profile's own travel, full. **Flaps 40° fly at 30°,** the trainer's most.
+
+**The power, in the F 172N's horsepower:** its flight manual gives 160 HP (119 kW) at 2,700 rpm; the trainer has
+180. The copy's engine is scaled to 119 kW at its rated speed.
+- **100% is full throttle.** A fixed-pitch propeller holds the engine below 2,700 rpm at these speeds, so it
+  delivers less than 160 HP, as the real one does. The power it does deliver is printed.
+- **75% is 120 HP (89.5 kW) at the shaft** at the start of the flight, and the throttle then stays there. If
+  full throttle can't give it, the entry flies at full throttle and says so.
+- **What the report's 75% means isn't certain.** 44a is a 75% entry in the table (page 141), and its plot is
+  titled "Power lever: 45 %" (page 130). So it isn't the lever's position. I read it as rated power, as the
+  certification rule's stall tests do.
+
+**The flight:**
+1. Trimmed at gate 7's start speed for the flaps, wings level: at idle as gate 7's stalls are, and with power
+   on in the steady climb that the set power gives. Then gate 7's settle.
+2. Gate 7's entry: its elevator ramp, its bank and β holds. The rate the speed falls at is printed, against the
+   trials' 1 kt/s.
+3. **At the elevator's stop,** full rudder over 1 s, and the ailerons to the entry's own recorded angle against
+   it (5° for 41a), held there. The trial's pilot moved them to hold the heading, which a fixed angle doesn't
+   copy.
+4. **Held for 7 s** from the rudder's start, or until the heading has changed 360°. The trials' power-on
+   entries were stopped sooner, after 1 to 6 s.
+5. Then idle, and revision 1's recovery.
+
+**The rule,** read over the last 1 s of the hold, from gate 7's own definitions:
+- **"spin":** the warning on throughout, so the wing is stalled (G5), and the turn rate about the vertical in the
+  rudder's direction at 24°/s or more throughout. That's G5's slowest spin, one turn in 15 s.
+- **"spiral":** not a spin, the warning off at some tick, and the bank past 45° toward the rudder.
+- **"normal":** anything else.
+- **The 24°/s and the 45° are mine.** The report doesn't define its three words. It was a pilot's judgment, made
+  as the airplane departed. So each entry also prints its turn rate, bank, heading change, both wings' mean α,
+  and the height lost, and a reader can apply another rule.
+- A harness error or a stop never reached is recorded as that, and counts as none of the three.
+
+**What's reported:** the 20 words beside the trials', the count that match at each power, and one question for
+review: does the model separate idle from power as the airplane did? At idle alone, a model that never spins
+would agree with 8 of 8; with power on, one that always spins would agree with 9 of 12.
 
 **How it's written up:** for each item, "agrees", "disagrees" or "can't tell", with the number. A
 "disagrees" is a finding for review before M7 can finish, and nothing is tuned to answer it. It covers
@@ -340,8 +448,8 @@ The user's own mouse-flown stalls and spins are the other half of gate 5, and th
    - at idle, 1 kt/s, flaps 0, 10, 20 and 30 (the trainer has no 40), left and right, full rudder and stick
      aft for 7 s;
    - reported, never gated, and nothing is tuned to them. The comparison is whether each enters a spin.
-   - The lead said it wouldn't fly a changed aircraft, before these tables were read. Without them, item 9
-     stays "can't tell".
+   - **Answered: yes,** with the 12 power-on entries as well (the lead's addition; approved, bus `33b8b6c9`), on
+     the certified rudder travel. Section 7 has the set-up, which replaces this list's.
 5. **Items 3 to 5's bounds** in section 7: agreed?
 
 **For the user, when convenient:** the 172S handbook's own Section 4 pages on stalls and spins, and
@@ -375,6 +483,17 @@ final report:
 - Annex 13.9, read from the page images: A page 137, B pages 138 to 140, C pages 141 and 142, D page 143, F
   page 145, G page 146, H pages 147 and 148.
 - Annex 13.8, page 130: the time history of entry 44a.
+
+- Page 141: the 20 entries' power, flaps, ailerons and recorded states. Page 130's title: "Power lever:45 %".
+
+**[The F 172N's flight manual](https://cockpitseeker.com/wp-content/uploads/goodies/ac/C172/POH_C172N_fr.pdf),**
+Reims/Cessna, in French, first edition August 1976, revision 4, from a third party's copy:
+- Page 2.3: "Puissance et régime : 119 kW - 2700 t/mn (160 HP)".
+- Page 4.26: "Il faut compter au moins 1000 ft (305 m) de perte d'altitude à la récupération après un tour de
+  vrille et au moins le double pour 6 tours". That's the 172S's own allowance, item 4's.
+- Page 4.26, figure 4-7, its spin entry: idle, ailerons neutral, a complete stall, then full rudder and full
+  aft elevator. The airplane is approved for spins in the utility category, flaps up (page 4.25). So it can be
+  spun from idle, although the trials' 8 entries didn't.
 
 **[NTSB CEN17FA111](https://data.ntsb.gov/carol-repgen/api/Aviation/ReportMain/GenerateNewestReport/94777/pdf),** a
 Cessna 172S. Page 9 of 10, its paraphrase of the handbook:

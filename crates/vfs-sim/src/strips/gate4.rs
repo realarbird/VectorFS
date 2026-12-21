@@ -35,7 +35,10 @@ use vfs_core::{
     types::{Provenance, ProvenanceStatus},
 };
 
+use super::flight::Harness;
+use super::gate_h::the_harness;
 use super::profile;
+use super::tap;
 
 const PASS_A: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-strip-pass-a.json"));
@@ -1401,8 +1404,12 @@ fn gate_4_the_control_tables_are_report_661_s_and_option_d_s() {
 
 #[test]
 fn gate_4_the_warning_margin_is_the_rules() {
-    let (d, _) = profile::strip_profile();
-    let p = polar(&d, "naca-2412");
+    warning_margin_on(&the_harness());
+}
+
+pub(super) fn warning_margin_on(h: &Harness) {
+    let d = &h.d;
+    let p = polar(d, "naca-2412");
     let (i_max, cl_max) = p
         .alpha_rad
         .iter()
@@ -1418,6 +1425,7 @@ fn gate_4_the_warning_margin_is_the_rules() {
         .map(|k| f64::from(k) * 0.25 * DEG)
         .find(|&m| at(&p.alpha_rad, &p.cl, alpha_max - m) <= limit)
         .unwrap();
+    tap::values([limit, margin].iter());
     assert_eq!(d.stall_warning.margin_rad.to_bits(), margin.to_bits());
 }
 

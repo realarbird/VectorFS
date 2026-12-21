@@ -8,6 +8,8 @@ use super::convergence::gate_4;
 use super::cost::{EVALUATIONS, table};
 use super::diagnostic::{Plan, report, run};
 use super::evaluate::Settings;
+use super::flight::Harness;
+use super::gate_h::the_harness;
 use super::gate3::gate_3;
 use super::geometry::prepare;
 use super::profile;
@@ -24,23 +26,35 @@ fn none(what: &str, f: Vec<String>) {
 
 #[test]
 fn slice_gate_3_the_profile_is_symmetric() {
-    let (d, area) = the_profile();
-    none("gate 3", gate_3(&d, area, trainer().prop_diameter));
+    gate_3_on(&the_harness());
+}
+
+pub(super) fn gate_3_on(h: &Harness) {
+    let (d, area) = (&h.d, h.a.wing_area);
+    none("gate 3", gate_3(d, area, h.a.prop_diameter));
 }
 
 #[test]
 fn slice_gate_4_the_profile_converges() {
-    let (d, area) = the_profile();
-    none("gate 4", gate_4(&d, area, trainer().prop_diameter));
+    gate_4_on(&the_harness());
+}
+
+pub(super) fn gate_4_on(h: &Harness) {
+    let (d, area) = (&h.d, h.a.wing_area);
+    none("gate 4", gate_4(d, area, h.a.prop_diameter));
 }
 
 /// Items 4, 6 and 7 at the profile's own counts, for B and for D at ω 0.2.
 #[test]
 fn gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way() {
-    let (d, area) = the_profile();
-    let p = prepare(&d, area, trainer().prop_diameter).unwrap();
+    gate_e_4_6_7_on(&the_harness());
+}
+
+pub(super) fn gate_e_4_6_7_on(h: &Harness) {
+    let (d, area) = (&h.d, h.a.wing_area);
+    let p = prepare(d, area, h.a.prop_diameter).unwrap();
     for (name, settings) in [("B", Settings::bounded()), ("D at ω 0.2", Settings::damped(0.2))] {
-        none(&format!("{name}: determinism"), determinism(&d, area, trainer().prop_diameter, &p, &settings));
+        none(&format!("{name}: determinism"), determinism(d, area, h.a.prop_diameter, &p, &settings));
         none(&format!("{name}: ground"), ground(&p, &settings));
         none(&format!("{name}: one way"), one_way(&p, &settings));
     }
@@ -49,8 +63,12 @@ fn gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way() 
 #[test]
 #[ignore = "gate E's item 5 on the profile, 1,168,128 evaluations a formulation; by hand, in release, once"]
 fn gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest() {
-    let (d, area) = the_profile();
-    let p = prepare(&d, area, trainer().prop_diameter).unwrap();
+    gate_e_5_on(&the_harness());
+}
+
+pub(super) fn gate_e_5_on(h: &Harness) {
+    let (d, area) = (&h.d, h.a.wing_area);
+    let p = prepare(d, area, h.a.prop_diameter).unwrap();
     let mut failures = Vec::new();
     for (name, settings) in [("B", Settings::bounded()), ("D at ω 0.2", Settings::damped(0.2))] {
         let start = std::time::Instant::now();
@@ -92,8 +110,12 @@ fn the_profile_against_the_legacy() {
 /// set. Written and committed before it runs; it runs once, then stays as a test.
 #[test]
 fn flaps_f1_to_f3_the_profile_s_flaps_order_as_flaps_must() {
-    let (d, area) = the_profile();
-    let c = compare(&d, area, trainer().prop_diameter);
+    flaps_on(&the_harness());
+}
+
+pub(super) fn flaps_on(h: &Harness) {
+    let (d, area) = (&h.d, h.a.wing_area);
+    let c = compare(d, area, h.a.prop_diameter);
     let b = &c.columns.iter().find(|(n, _)| *n == "B").expect("B's column").1;
     let v = |name: &str| {
         let x = lookup(b, name);
