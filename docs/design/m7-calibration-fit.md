@@ -535,7 +535,7 @@ Approved at 22:06 UTC (bus `370306e9`, on `7c0acb1c`). The answers:
 3. **G2's bounds:** approved, with an edge case to settle before GF6 or the real fit:
    - A6 can reach 1.2, and 195 × 1.2 = 234 N·m is above G2's estimate, so the start could be outside its
      bound.
-   - From A6 of about 1.07, the derivative's lower point, 230 − h, is under the lower bound. There the
+   - From A6 of about 1.08, the derivative's lower point, 230 − h, is under the lower bound. There the
      brakes might not hold the airplane, and the row would fail in the middle of a Jacobian.
 4. **The two changes to the algorithm, and GF5's and GF6's limits:** approved.
 
