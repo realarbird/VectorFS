@@ -89,6 +89,23 @@ Claude chats at work. The split:
     the approval.** Then, in this order: R4 as written, the reported rows once, GF3 to GF7.
   - **Claude2's next item** is a docs-only note: how slice 2's gates rerun on the calibrated parameters
     (`docs/design/m7-calibration-gates-rerun.md`, on its branch).
+- **21 December, 23:10 UTC (same branch):**
+  - **Claude2's fix is approved** (`78617d5e`). With it **R4 passes as written** (run 10), and the reported
+    ground rows ran once (run 11): on the strips, all 11 rolls are 1.8 to 4.3% long, with nothing fitted.
+    The ground harness is finished (R1 to R5).
+  - **F6 revision 1 passes** (run 08). **GF3 and GF6 pass** (GF3 in the suite; GF6 is run 12).
+  - **The stall warning's margin follows A4** in the fit's overlay (`30f38b28`). Claude2 found that it
+    didn't. No fitted row reads the warning (checked to the bit), so the gate runs in progress stand.
+  - **Claude2's note on rerunning slice 2's gates** and that change are **approved** (`109caa32`), subject to
+    a full verify passing on `edcd36dd`. Claude2 is coding the rerun: a harness argument in the gates'
+    bodies, the parameter file's loader, and checks C1 to C4.
+  - **Running:** that verify, then F1's corpus check; F4, F5 and F7 (run 09, on `b0c2f6e1`); GF4, GF5 and
+    GF7 (run 13, on `b207c073`). Each output is committed before it's read.
+  - **Next:** planted bugs for the ground fit, then the code review requests for both fitting tools. Once
+    they're approved, merge the branch into the lane in one go: it holds gate 7 revision 1, the R4 fix and
+    the ground harness (all approved) interleaved with the tools.
+  - **The real fit waits on the user's handbook pages** (Section 5 of the 172S's), for step 2's candidates
+    file and its selection hash.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
@@ -146,7 +163,7 @@ id comes with its first message.
 | `main` | `c5ef1c43` | 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
 | `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s |
 | `antigravity/m8-runway-ready` | `c5ef1c43` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on main since 21 December |
-| `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `f92368b8` | Built on `09f01ce1`. Gate 7 revision 1 with option (a), and run 48, which passes (approved, `7144e1a4`); R4's diagnosis, run 49, and fix (a) with the NaN form (approved before code, `56be61d0`; the code is in review, `9f4e4096`). The lead merges from here |
+| `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `f92368b8` | Built on `09f01ce1`. Gate 7 revision 1 with option (a), and run 48, which passes (approved, `7144e1a4`); R4's diagnosis, run 49, and fix (a) with the NaN form (approved, `56be61d0` and `78617d5e`). Its note on rerunning the gates, `d5f1e4f3` (approved, `109caa32`). The lead merges from here |
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
 | `claude/wizardly-heisenberg-lvugku` | `59180409` | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, fitting tool and ground fit, by merges of Claude2's branch's tip (no force-push) |
