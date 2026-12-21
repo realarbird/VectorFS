@@ -594,3 +594,49 @@ so nothing in the review holds run 48. A full verify comes first (section 8, ste
 **Expected of run 48, written before it.** Only the pilot changed since run 41, so whether the
 strips now pass is open. Section 7 names what could still fail: the fin's pitch in the skid (G2 to
 G4), and the roll past the peak against full rudder (G5 and G6).
+
+## Run 48, the strips, once, as run (21 December)
+
+**Gate 7, revision 1 passes on the strips.** One run, in release, at `2201be7e`, its output committed
+in `c403161c` before it was read (`m7-strip-runs/48-step4b-r1-strips.txt`; 61 s, exit 0). The full
+verify on `2201be7e` had passed first: 80 results, 1,252 passed, 0 failed, 66 ignored, with the
+authored assets restored. Nothing has changed since the result.
+
+| Item | Passes | Fails |
+|---|---|---|
+| G1, every flight flies | all 23 gated flights | none |
+| G2, every stall breaks after its warning | S1-S3, B1-B12, W1-W4 | none |
+| G3, every stall recovers | S1-S3, B1-B12, W1-W4 | none |
+| G4, the wing drops toward the skid | W1, W2 | none |
+| G5, the one-turn spins spin | P1-P4 | none |
+| G6, the spins recover by the rule | P1-P4 | none |
+
+**Run 41 stands:** gate 7 as frozen failed 15 of these. The S and B flights' summaries and histories
+are identical to run 41's, so what moved is the scripted pilot.
+
+**The margins:**
+
+| Flight | Gated value | Limit |
+|---|---|---|
+| W1, W2: the bank's departure, the rudder's way | 17.95°, 19.33° | at least 10° |
+| P1-P4: turns to the stop | 0.271, 0.256, 0.231, 0.245 | at most 1 |
+| P1-P4: greatest EAS in the recovery | 140.6, 134.8, 142.3, 140.8 kt | under 163.0 kt |
+
+- **The skids** reach a real stall: the breaks (b) at 44.0 to 48.3 s, over 22 s after the warning.
+- **The spins** all turn the rudder's way, P1 and P4 included. No one-turn recovery put the rudder
+  back in, and all stayed stopped.
+
+**Reported, not gated, and worth a reader's attention:**
+- **P5** (three turns to the left, full fuel) passes the never-exceed speed in its recovery:
+  163.50 kt against 162.99. Its n_z reaches 3.88, over the 3.8 limit load factor. The other three-turn
+  spins stay under both (147.6 to 157.0 kt, 3.15 to 3.60). P5's recovery put the rudder back twice.
+- **W4's skid settle** ends with |r| at 2.18 °/s, over the 2 °/s that section 5 asks of the legacy.
+  The other W flights are under both limits, but |q| is close to 0.5 (0.39 to 0.49 °/s). Section 5's rule
+  reads the legacy only, and T_s is never set from a strips flight, so nothing moves.
+- **Left and right spins differ:** P1's break comes 0.47 s after the ramps' end and P2's 0.01 s after it.
+- **The legacy fails here where the strips pass:** its P1 and P3 spin against the rudder (run 47d).
+
+**What this doesn't show.** The gate is the plan's own rules on a scripted pilot. It isn't a comparison
+with measured spin data, and the drag gap (R1) is still slice 4's.
+
+**Next:** Antigravity's review of `00fe79a6`, `ebbbb117` and this result. The model stays test-only.
