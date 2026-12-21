@@ -356,6 +356,18 @@ fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
     })
 }
 
+/// The acceptance harness's static run-up on the legacy's own ground: 5 s on the brakes, then
+/// 10 s at full throttle, and the RPM. The fitting tool's static balance is checked against it.
+pub(crate) fn static_run_up_rpm() -> f64 {
+    let taxi = Taxi::handbook(Field::default(), 0.0, 0.0).expect("the handbook start");
+    let mut run = Run::new(taxi, Controls { brake_left: 1.0, brake_right: 1.0, ..neutral_controls() });
+    run.on_the_legacys_ground = true;
+    run.fly(STATIC_SETTLE_S).expect("the settle");
+    run.controls.throttle = 1.0;
+    run.fly(10.0).expect("the run-up");
+    run.taxi.legacy.rpm
+}
+
 /// A landing's results: the roll from touchdown to rest, ft; the touchdown's IAS, KIAS, and
 /// sink, m/s; the time at rest, s; and the largest contact residual, m/s.
 #[derive(Clone, Copy, Debug)]

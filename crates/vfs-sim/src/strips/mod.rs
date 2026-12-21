@@ -28,6 +28,8 @@ mod explore7;
 #[cfg(test)]
 mod fade;
 #[cfg(test)]
+mod fit;
+#[cfg(test)]
 mod fixture;
 #[cfg(test)]
 mod flaps_finding;

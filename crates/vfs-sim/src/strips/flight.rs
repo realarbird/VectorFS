@@ -163,6 +163,9 @@ pub(crate) struct Harness {
     pub(crate) d: StripAerodynamicsDefinition,
     pub(crate) p: Prepared,
     pub(crate) settings: Settings,
+    /// Slice 4's factors on the propeller's thrust and torque (m7-calibration-fit.md, A6 and
+    /// A7): 1 and 1 but in the fitting tool's overlay.
+    pub(crate) propeller: [f64; 2],
 }
 
 impl Harness {
@@ -189,7 +192,7 @@ impl Harness {
         }
         checked_definition(&a, &d)?;
         let p = prepare(&d, a.wing_area, a.prop_diameter).map_err(FlightError::Prepare)?;
-        Ok(Harness { a, d, p, settings: Settings::bounded() })
+        Ok(Harness { a, d, p, settings: Settings::bounded(), propeller: [1.0; 2] })
     }
 
     pub(crate) fn scratch(&self) -> Scratch {
@@ -249,6 +252,28 @@ impl Harness {
         }
     }
 
+    /// The legacy's forces without its airframe, with the propeller's thrust and torque times the
+    /// harness's factors. At 1 both corrections are zero times a finite number, so the bits
+    /// stand. At throttle 0 the engine's torque is 0, so the RPM's rate there, less the friction's
+    /// share, is the propeller's torque alone, on the ground or off it.
+    pub(crate) fn split(
+        &self,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+    ) -> Result<ForceResult, FlightError> {
+        let mut f = evaluate_forces_without_airframe(s, c, env, &self.a)?;
+        let idle = evaluate_forces_without_airframe(s, &Controls { throttle: 0.0, ..*c }, env, &self.a)?;
+        let [thrust, torque] = self.propeller;
+        let friction = 2.0 * vfs_core::fdlibm::oracle::tanh(s.rpm / 80.0);
+        let per_torque = 30.0 / (std::f64::consts::PI * self.a.prop_inertia);
+        let propeller = -idle.rpm_derivative / per_torque - friction;
+        f.rpm_derivative -= (torque - 1.0) * propeller * per_torque;
+        f.force[0] += (thrust - 1.0) * f.thrust;
+        f.thrust += (thrust - 1.0) * f.thrust;
+        Ok(f)
+    }
+
     /// The harness's force at `s`, whose attitude the caller has normalized, with the memory in
     /// `downwash` (item 2): the legacy's without its airframe, plus the strips' moved to the CG,
     /// the stall the strips' warning. Also the strips' output.
@@ -260,7 +285,7 @@ impl Harness {
         downwash: Downwash,
         scratch: &mut Scratch,
     ) -> Result<(ForceResult, Output), FlightError> {
-        let mut f = evaluate_forces_without_airframe(s, c, env, &self.a)?;
+        let mut f = self.split(env, s, c)?;
         let input = self.input(env, s, c, &f);
         let out = timed(|| try_evaluate_with(&self.p, &self.settings, &input, downwash, scratch))
             .map_err(FlightError::Strips)?;
@@ -322,7 +347,7 @@ impl Harness {
         scratch: &mut Scratch,
     ) -> Result<Targets, FlightError> {
         let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..s.clone() };
-        let f = evaluate_forces_without_airframe(&normalized, c, env, &self.a)?;
+        let f = self.split(env, &normalized, c)?;
         let input = self.input(env, &normalized, c, &f);
         timed(|| try_targets(&self.p, &self.settings, &input, scratch)).map_err(FlightError::Strips)
     }

@@ -1157,6 +1157,7 @@ impl Taxi {
 
 /// The ground-roll harness's gates (m7-calibration-ground-harness.md).
 mod air;
+pub(crate) use air::static_run_up_rpm;
 
 #[cfg(test)]
 pub(super) mod tests {

@@ -1,10 +1,11 @@
 //! The acceptance harness's units, conditions and pilots (`tests/acceptance.rs`), ported
 //! verbatim for the crate's own tests: it's an integration test, so the crate can't call it. The
-//! ground-roll harness (`ground::taxi::air`) flies them. Test-only.
+//! ground-roll harness (`ground::taxi::air`) and the fitting tool (`strips::fit`) fly them.
+//! Test-only.
 use vfs_core::math::{Vec3, clamp, norm, sub, unrotate};
 use vfs_core::types::{AircraftDefinition, Controls, SensorFrame, SimulationState};
 
-use crate::atmosphere::isa;
+use crate::atmosphere::{isa, true_airspeed};
 
 pub(crate) const POUND: f64 = 0.45359237;
 pub(crate) const FOOT: f64 = 0.3048;
@@ -42,6 +43,11 @@ pub(crate) fn msl_for_pressure_altitude(pressure_altitude_m: f64, temperature_de
 pub(crate) fn oat_deviation(altitude_ft: f64, oat_c: f64) -> f64 {
     const CELSIUS_TO_KELVIN: f64 = 273.15;
     oat_c + CELSIUS_TO_KELVIN - isa(altitude_ft * FOOT, 0.0).temperature
+}
+
+/// `kcas_to_ktas`, verbatim.
+pub(crate) fn kcas_to_ktas(kcas: f64, altitude_m: f64, temperature_delta: f64) -> f64 {
+    true_airspeed(kcas * KNOT, &isa(altitude_m, temperature_delta)) / KNOT
 }
 
 /// What the pilots read and move: the acceptance harness's `Flight`, over whatever flies.

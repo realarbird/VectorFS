@@ -87,7 +87,7 @@ fn controls_bits(c: &Controls) -> Vec<u64> {
 }
 
 /// The strips' trim at `kt`, flaps 0, full fuel, level.
-fn trimmed(h: &Harness, env: &EnvironmentSnapshot, kt: f64) -> (Flight, Controls) {
+pub(crate) fn trimmed(h: &Harness, env: &EnvironmentSnapshot, kt: f64) -> (Flight, Controls) {
     let mut scratch = h.scratch();
     let (flight, controls, _) =
         trim_strips(h, env, &condition(kt, FULL_FUEL, 0.0), 0.0, &mut scratch).expect("the strips trim");
@@ -154,7 +154,7 @@ fn airborne(
 
 /// On its gear on the analytic plane at sea level, level, rolling at 10 kt, every gear
 /// compressed by at least 3 cm.
-fn on_the_gear() -> (EnvironmentSnapshot, SimulationState, Controls) {
+pub(crate) fn on_the_gear() -> (EnvironmentSnapshot, SimulationState, Controls) {
     let a = trainer();
     let env = EnvironmentSnapshot { terrain: Arc::new(AnalyticTerrain::new(LAT, LON, 0.0)), ..env() };
     let mut s = create_state(&a, &env, &condition(10.0, FULL_FUEL, 0.0), 0.0).expect("a state");
@@ -175,23 +175,32 @@ fn on_the_gear() -> (EnvironmentSnapshot, SimulationState, Controls) {
     (env, s, c)
 }
 
-#[test]
-fn gate_h_1_the_split_is_the_legacy_without_its_airframe() {
-    let a = trainer();
-    let env = env();
-    // (name, state, controls, at altitude, throttle 0)
+/// A state in the air for item 1: its name, state and controls, whether it's at altitude, and
+/// whether its throttle is 0.
+pub(crate) type Case = (&'static str, SimulationState, Controls, bool, bool);
+
+/// Item 1's states in the air. The fitting tool's gate F2 evaluates them too.
+pub(crate) fn cases(env: &EnvironmentSnapshot) -> Vec<Case> {
     let mut cases = vec![];
-    let level = |kt, alpha, rates, rpm| airborne(&env, kt, (alpha, 0.0, 0.0), rates, (0.7, rpm, 0.0));
+    let level = |kt, alpha, rates, rpm| airborne(env, kt, (alpha, 0.0, 0.0), rates, (0.7, rpm, 0.0));
     let (s, c) = level(60.0, 6.0, [0.01, 0.02, -0.01], 2300.0);
     cases.push(("level 60 kt", s, c, true, false));
     let (s, c) = level(120.0, 0.0, [-0.02, 0.01, 0.03], 2600.0);
     cases.push(("level 120 kt", s, c, true, false));
-    let (s, c) = airborne(&env, 90.0, (3.0, 0.0, 30.0), [0.05, 0.03, 0.08], (0.0, 1800.0, 0.0));
+    let (s, c) = airborne(env, 90.0, (3.0, 0.0, 30.0), [0.05, 0.03, 0.08], (0.0, 1800.0, 0.0));
     cases.push(("30° bank, 90 kt", s, c, true, true));
-    let (s, c) = airborne(&env, 90.0, (3.0, 10.0, 0.0), [-0.1, 0.02, -0.05], (0.0, 1800.0, 0.0));
+    let (s, c) = airborne(env, 90.0, (3.0, 10.0, 0.0), [-0.1, 0.02, -0.05], (0.0, 1800.0, 0.0));
     cases.push(("β 10°, 90 kt", s, c, true, true));
-    let (s, c) = airborne(&env, 70.0, (4.0, 0.0, 0.0), [0.02, -0.03, 0.01], (0.7, 2500.0, 1.0));
+    let (s, c) = airborne(env, 70.0, (4.0, 0.0, 0.0), [0.02, -0.03, 0.01], (0.7, 2500.0, 1.0));
     cases.push(("flaps 30, 70 kt", s, c, true, false));
+    cases
+}
+
+#[test]
+fn gate_h_1_the_split_is_the_legacy_without_its_airframe() {
+    let a = trainer();
+    let env = env();
+    let cases = cases(&env);
     let (ground_env, s, c) = on_the_gear();
 
     let mut failures = vec![];
@@ -241,7 +250,7 @@ fn gate_h_1_the_split_is_the_legacy_without_its_airframe() {
 
 /// The disturbed start: the 90 kt trim with q 0.2 rad/s added, the air turned 5° to the right
 /// (β 5°), and the aileron at 0.3; the memory is the trim's.
-fn disturbed(f: &Flight, c: &Controls) -> (Flight, Controls) {
+pub(crate) fn disturbed(f: &Flight, c: &Controls) -> (Flight, Controls) {
     let mut s = f.state.clone();
     let body = unrotate(s.attitude, s.velocity);
     let (sb, cb) = (vfs_core::fdlibm::oracle::sin(5.0 * DEG), vfs_core::fdlibm::oracle::cos(5.0 * DEG));
@@ -460,7 +469,7 @@ fn gate_h_7_refusals_change_nothing() {
 // Item 8: determinism.
 
 /// Item 8's script: flaps 0 to 30 at 1 s and back at 6 s, the elevator 0.1 down from 3 s to 4 s.
-fn scripted(
+pub(crate) fn scripted(
     h: &Harness,
     env: &EnvironmentSnapshot,
     from: &Flight,
