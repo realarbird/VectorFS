@@ -60,6 +60,8 @@ mod gate_e_profile;
 #[cfg(test)]
 mod gate_h;
 #[cfg(test)]
+mod gate_u;
+#[cfg(test)]
 mod gate_v;
 #[cfg(test)]
 mod gate_w;

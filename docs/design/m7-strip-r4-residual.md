@@ -102,3 +102,25 @@ The 10⁻⁶ limit stays as it is in all three.
 **If (a) is approved,** its own gates, written before the code: the forces and moments bit-identical over
 gates 2 to 7's cases; part 1's scan and part 3's 56 states all converging; the solve still failing on a NaN
 and on a planted residual over the limit; and R4 run again as written.
+
+## Fix (a)'s gates, frozen before its code (21 December)
+
+The review of the diagnosis and the choice of fix is out (bus `7baae530`). The user has asked that work
+not stop for reviews, so (a) is coded ahead of the answer, on Claude2's branch, in its own commit. If the
+review picks (b) or (c), that commit is reverted. The lead asked for the cost before and after (U5).
+
+- **U1, it converges at rest.** With B as admitted: part 1's scan (U = 0 and 10⁻²¹ to 10 m/s, 700 rpm)
+  and part 3's 56 parked states all converge, each with ρ ≤ 10⁻¹² on all three solves.
+- **U2, nothing else moves.** Over gate 4's 93 cases at 40, 20, 5 and 1 m/s, each with 0, 500 and 1,500 N
+  of thrust (1,116 evaluations), every force, moment, warning and strip record is bit-identical before and
+  after, and the same evaluations fail, for the same reason. It's one digest, run on each side.
+- **U3, it still fails closed.** A solve that hasn't settled still shows ρ over 10⁻⁶ at a rounding-size U: the
+  tail's cycle at 6° of pitch, heading 45°, with B's updates and no fallback. And ρ is still NaN with a
+  NaN in Γ (`the_residual_carries_a_nan`, as it is).
+- **U4, the flights don't move.** Run 48's test, flown again on the fix, prints the same as run 48 from the
+  first flight to the last history line. This is a comparison, not a second run of the gate: run 48's
+  result stands.
+- **U5, the cost, reported.** The median and p99 of an evaluation before and after, on `cost.rs`'s two sets,
+  same container, release. A median more than 5% higher goes to the review as a finding.
+
+R4 itself is the lead's to run again: it lives in `ground/`.

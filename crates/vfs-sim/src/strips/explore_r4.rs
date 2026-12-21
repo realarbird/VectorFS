@@ -21,18 +21,24 @@ use crate::aerodynamics::evaluate_forces_without_airframe;
 use crate::terrain::AnalyticTerrain;
 use crate::trim::create_state;
 
-const RPM: f64 = 700.0;
+pub(super) const RPM: f64 = 700.0;
 /// The CG's height at rest, m, about R4's (1.339) and check 7's (1.320).
 const HEIGHT: f64 = 1.33;
 
 /// Sea level, with the ground at 0 in place of gate H's −10,000 m.
-fn at_the_ground() -> EnvironmentSnapshot {
+pub(super) fn at_the_ground() -> EnvironmentSnapshot {
     let c = condition(0.0, 0.0, 0.0);
     EnvironmentSnapshot { terrain: Arc::new(AnalyticTerrain::new(c.lat, c.lon, 0.0)), ..env() }
 }
 
 /// At rest, `HEIGHT` above the ground, at `pitch` and `heading`, rad.
-fn parked(h: &Harness, env: &EnvironmentSnapshot, pitch: f64, heading: f64, rpm: f64) -> SimulationState {
+pub(super) fn parked(
+    h: &Harness,
+    env: &EnvironmentSnapshot,
+    pitch: f64,
+    heading: f64,
+    rpm: f64,
+) -> SimulationState {
     let mut p = condition(0.0, 72.0, 0.0);
     (p.altitude_msl, p.heading) = (HEIGHT, heading);
     let mut s = create_state(&h.a, env, &p, pitch).expect("the parked state");
@@ -41,7 +47,7 @@ fn parked(h: &Harness, env: &EnvironmentSnapshot, pitch: f64, heading: f64, rpm:
 }
 
 /// The strips' input as `Harness::targets` makes it: the attitude normalized first.
-fn input(h: &Harness, env: &EnvironmentSnapshot, s: &SimulationState) -> Input {
+pub(super) fn input(h: &Harness, env: &EnvironmentSnapshot, s: &SimulationState) -> Input {
     let s = SimulationState { attitude: qnormalize(s.attitude).expect("an attitude"), ..s.clone() };
     let c = neutral_controls();
     let f = evaluate_forces_without_airframe(&s, &c, env, &h.a).expect("the legacy evaluates");
