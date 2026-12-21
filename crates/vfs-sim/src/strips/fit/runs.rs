@@ -82,6 +82,12 @@ fn f4_f5_f7_the_optimizer_finds_a_known_answer_twice() {
     if out > 0 {
         failed.push(format!("F7: {out} iterates are outside a bound"));
     }
+    let answer = overlaid(poh_aircraft(), &fitted.p.clone().try_into().unwrap()).unwrap();
+    let [one, four] = [1, 4].map(|threads| rows::predict_on(&answer, threads).expect("the answer flies"));
+    println!("F4: the answer's rows on one thread and on four are the same bits: {}", one == four);
+    if one != four {
+        failed.push("F4: the threads change a row".into());
+    }
     let (_, again, text_again, file_again) = known_answer();
     let same = fitted == again && text == text_again && file == file_again;
     println!("F4: the second run's report and parameter file are the same bytes: {same}");
