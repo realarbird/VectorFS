@@ -564,3 +564,18 @@ fn the_report_s_columns_are_what_they_say() {
     assert_eq!(file["parameters"][1]["value"], fitted.p[1]);
     assert_eq!(file["parameters"][1]["low"], 195.0);
 }
+
+/// Check M3 of the warning's amendment (m7-calibration-fit.md): the 11 rolls at GF5's p* on F5's
+/// p* air, whose A4 moves the margin. The digest is the same with the margin held at the profile's.
+#[test]
+#[ignore = "check M3: m7-calibration-fit.md, the warning's margin; by hand, in release"]
+fn m3_the_rolls_beside_the_warning_s_margin() {
+    use sha2::{Digest, Sha256};
+    let air = air::known();
+    let overlay = Overlay::new(&air, &known(&parameters(&air)));
+    let mut hash = Sha256::new();
+    for r in predict(overlay, optimizer::threads()).expect("p* rolls") {
+        hash.update(r.roll_ft.to_bits().to_le_bytes());
+    }
+    println!("M3, ground: {} rolls; {:x}", rows().len(), hash.finalize());
+}

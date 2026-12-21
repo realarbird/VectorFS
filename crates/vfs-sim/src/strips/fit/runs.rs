@@ -6,7 +6,7 @@ use super::super::gate7::{Model, full_throttle, throttle_at};
 use super::optimizer::{Fitted, SMOOTH, fit, jacobian};
 use super::report::{Run, parameter_file, report};
 use super::rows::{self, predict, residuals, rows};
-use super::{NAMES, PARAMETERS, Values, estimates, overlaid};
+use super::{NAMES, PARAMETERS, Values, estimates, known, overlaid};
 use crate::aircraft::trainer;
 use crate::handbook::{KNOT, poh_aircraft};
 use crate::trim::InitialCondition;
@@ -37,11 +37,6 @@ fn f3_the_overlay_measures_what_run_42_measured() {
     let top = full_throttle(60.0, 160.0, 0.1, |kt| throttle_at(&h, &env, Model::Strips, &high(kt)));
     let (_, (_, _, tas)) = top.expect("a level speed");
     assert_eq!(format!("{:.1}", tas / KNOT), "148.7");
-}
-
-/// Gate F5's p*: each parameter at its estimate plus 0.3 of the way to its upper bound.
-fn known() -> Values {
-    PARAMETERS.map(|b| b.estimate + 0.3 * (b.high - b.estimate))
 }
 
 fn known_answer(threads: usize) -> (Fitted, String, String) {
@@ -217,4 +212,19 @@ fn f6_diagnosis_nudges() {
             println!("{source}: spread {:.1e}: {}", high - low, list.join(" "));
         }
     });
+}
+
+/// Check M3 of the warning's amendment: the 39 rows at F5's p*, whose A4 moves the margin. The
+/// digest is the same with the margin held at the profile's.
+#[test]
+#[ignore = "check M3: m7-calibration-fit.md, the warning's margin; by hand, in release"]
+fn m3_the_rows_beside_the_warning_s_margin() {
+    use sha2::{Digest, Sha256};
+    let h = harness(&known()).expect("p*'s harness");
+    let mut hash = Sha256::new();
+    for p in rows::predict_on(&h, super::optimizer::threads()).expect("p* flies") {
+        hash.update(p.value.to_bits().to_le_bytes());
+    }
+    let margin = h.d.stall_warning.margin_rad / vfs_core::math::DEG;
+    println!("M3, air: margin {margin:.2} deg; {} rows; {:x}", rows().len(), hash.finalize());
 }

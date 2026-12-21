@@ -627,7 +627,7 @@ Claude2 found this while planning the gates' rerun (m7-calibration-gates-rerun.m
 leaves the margin at 6.25°. So away from A4 = 1 the calibrated model's horn would no longer follow its own rule.
 I computed the table separately, in Python from the profile's rows, and it agrees with Claude2's:
 
-| A4 | 0.85 | 0.90 | 0.95 | 1 | 1.05 | 1.10 | 1.15 |
+| At A4 = | 0.85 | 0.90 | 0.95 | 1 | 1.05 | 1.10 | 1.15 |
 |---|---|---|---|---|---|---|---|
 | The rule's margin | 8.00° | 7.50° | 6.75° | 6.25° | 6.00° | 5.50° | 5.25° |
 | cl at 6.25° over cl_max (the rule: at most 0.767) | 0.871 | 0.833 | 0.798 | 0.767 | 0.739 | 0.713 | 0.690 |

@@ -46,6 +46,11 @@ const PARAMETERS: [Bounded; 9] = [
     Bounded { estimate: 0.1, low: 0.0, high: 0.2, sigma: 0.05 },
 ];
 
+/// Gate F5's p*: each parameter at its estimate plus 0.3 of the way to its upper bound.
+pub(crate) fn known() -> Values {
+    PARAMETERS.map(|b| b.estimate + 0.3 * (b.high - b.estimate))
+}
+
 /// The width past each peak over which a table's factor falls back to 1.
 const FALL: f64 = 10.0 * DEG;
 
@@ -103,6 +108,26 @@ fn polars_of(d: &StripAerodynamicsDefinition, wing: bool) -> BTreeSet<String> {
         .collect()
 }
 
+/// The stall warning's margin by the profile's rule (m7-strip-profile.rs, `warning_margin`), from
+/// the table its strip reads: the smallest multiple of 0.25° at which cl at (α_max − margin) is at
+/// most cl_max (53 / 60.5)². A4 scales cl_max, so the margin follows it (the amendment of 21
+/// December).
+fn warning_margin(d: &StripAerodynamicsDefinition) -> Result<f64, FlightError> {
+    let panels = d.surfaces.iter().filter(|s| s.id == d.stall_warning.surface).flat_map(|s| &s.panels);
+    let ids: BTreeSet<&String> = panels.map(|p| &p.polar).collect();
+    let mut read_by_it = d.polars.iter().filter(|p| ids.contains(&p.id));
+    let (Some(polar), None) = (read_by_it.next(), read_by_it.next()) else {
+        return Err(FlightError::Refused("the stall warning's surface doesn't read one polar"));
+    };
+    let polar = read(polar)?;
+    let limit = polar.cl_max * (53.0 / 60.5_f64).powi(2);
+    (1..)
+        .map(|k| f64::from(k) * 0.25 * DEG)
+        .take_while(|m| polar.alpha_max - m > polar.alpha_zero_lift)
+        .find(|m| polar.at(polar.alpha_max - m).cl <= limit)
+        .ok_or(FlightError::Refused("no margin meets the stall warning's rule"))
+}
+
 /// The harness with the parameters applied, on a copy of `a` and of the profile (section 3).
 /// Production, the trainer's definition and the profile are untouched.
 pub(crate) fn overlaid(mut a: AircraftDefinition, p: &Values) -> Result<Harness, FlightError> {
@@ -128,6 +153,7 @@ pub(crate) fn overlaid(mut a: AircraftDefinition, p: &Values) -> Result<Harness,
             }
         }
     }
+    d.stall_warning.margin_rad = warning_margin(&d)?;
     d.body.drag_area_m2 = body;
     a.engine_loss.induction_exponent = induction;
     a.engine_loss.pumping_fraction = pumping;
@@ -364,6 +390,41 @@ mod tests {
                 }
                 assert!((now.cl_max / peaks.cl_max - k).abs() < 0.01, "{} {k}", polar.id);
             }
+        }
+    }
+
+    /// Checks M1 and M2 of the warning's amendment: at the estimates the margin is the profile's
+    /// to the bit; and at each A4 it's the note's, it meets the rule on the scaled table, and 0.25°
+    /// less doesn't.
+    #[test]
+    fn the_warning_s_margin_follows_a4() {
+        let own = profile::strip_profile().0.stall_warning.margin_rad;
+        let bits = |h: &Harness| {
+            let evaluated = h.p.warning.expect("a warning").margin;
+            assert_eq!(evaluated.to_bits(), h.d.stall_warning.margin_rad.to_bits());
+            evaluated.to_bits()
+        };
+        assert_eq!(bits(&laid(&estimates())), own.to_bits());
+        let table =
+            [(0.85, 8.0), (0.9, 7.5), (0.95, 6.75), (1.0, 6.25), (1.05, 6.0), (1.1, 5.5), (1.15, 5.25)];
+        for (a4, degrees) in table {
+            let h = laid(&with(3, a4));
+            let margin = f64::from_bits(bits(&h));
+            assert!((margin / DEG - degrees).abs() < 1e-9, "A4 {a4}: {}", margin / DEG);
+            // The lift at an angle below the peak, over the peak's, by hand from the table's rows.
+            let wing = polars_of(&h.d, true);
+            let polar = h.d.polars.iter().find(|p| wing.contains(&p.id)).expect("the wing's polar");
+            let near = |i: &usize| polar.alpha_rad[*i].abs() <= 30.0 * DEG;
+            let top = (0..polar.cl.len()).filter(near).max_by(|&i, &j| polar.cl[i].total_cmp(&polar.cl[j]));
+            let top = top.expect("a peak");
+            let part = |below: f64| {
+                let alpha = polar.alpha_rad[top] - below;
+                let i = polar.alpha_rad.iter().position(|a| *a > alpha).expect("a row past it");
+                let [(a0, c0), (a1, c1)] = [i - 1, i].map(|i| (polar.alpha_rad[i], polar.cl[i]));
+                (c0 + (c1 - c0) * (alpha - a0) / (a1 - a0)) / polar.cl[top]
+            };
+            let limit = (53.0 / 60.5_f64).powi(2);
+            assert!(part(margin) <= limit && part(margin - 0.25 * DEG) > limit, "A4 {a4}");
         }
     }
 
