@@ -4,8 +4,8 @@
 //! the same harness, with three changes to the pilot, each a fault the diagnosis placed in the
 //! pilot, not the model:
 //! - **the skids (W1-W4, section 1):** a skid settle of T_S before the entry, the rudder at the
-//!   flight's ±0.5, the elevator at the trim's, the bank hold at φ_c 0, idle, and the break not
-//!   armed;
+//!   flight's ±0.5, the elevator and the throttle at the trim's, the bank hold at φ_c 0, and the
+//!   break not armed. The throttle goes to idle at the entry's first tick, as gate7.rs's does;
 //! - **the spin entry (P1-P8, section 2):** the handbook's. From the warning's onset the elevator
 //!   ramps to full aft over T_E and the rudder to full in the spin's direction over its last
 //!   T_R, the ailerons neutral and idle. The pro-spin starts at the ramps' end, and the turns
@@ -34,7 +34,7 @@
 //!   recovery's stop on made-up turn rates, and section 5's two shakedown rules on made-up
 //!   records. None of them flies a W or P flight;
 //! - ignored, each run once by hand in release, its output committed before it's read:
-//!   - `gate_7_revision_1_shakedown_the_pilot_on_the_legacy`: run 47, section 5's shakedown;
+//!   - `gate_7_revision_1_shakedown_the_pilot_on_the_legacy`: runs 47, 47b and 47c, section 5's shakedown;
 //!   - `gate_7_revision_1_the_strips`: run 48, the gate, once.
 use vfs_core::flight_model::StripAerodynamicsState;
 use vfs_core::geodesy::{EARTH_RATE, from_ecef, ned_basis, ned_quaternion};
@@ -123,9 +123,9 @@ const FROZEN_LINES: [&str; 31] = [
 // 5's rules, each move recorded with its reason, and never from a strips flight.
 
 /// The skid settle, s (section 1). It may only lengthen, in 2 s steps (section 5). 6 s as
-/// proposed; 8 s from run 47 by section 5's rule (W1 to W4's last second |q| 1.81 to 2.60 °/s,
-/// over 0.5 °/s).
-const T_S: f64 = 8.0;
+/// proposed. Runs 47 (6 s) and 47b (8 s) flew the settle at idle and didn't meet the rule; with
+/// the trim's power kept through the settle, it starts again from 6 s (bus `7e82d181`).
+const T_S: f64 = 6.0;
 /// The spin entry's elevator ramp, from the warning's onset to full aft, s (section 2). It moves
 /// in 0.5 s steps, by section 5's rule, within [T_E_MIN, T_E_MAX].
 const T_E: f64 = 3.0;
@@ -717,13 +717,9 @@ fn fly_into(
             Phase::Settle | Phase::RollIn => {
                 Controls { elevator: e_trim, aileron: bank_hold, rudder: beta_hold, ..trim }
             }
-            Phase::SkidSettle => Controls {
-                elevator: e_trim,
-                aileron: bank_hold,
-                rudder: skid.unwrap_or(0.0),
-                throttle: 0.0,
-                ..trim
-            },
+            Phase::SkidSettle => {
+                Controls { elevator: e_trim, aileron: bank_hold, rudder: skid.unwrap_or(0.0), ..trim }
+            }
             Phase::Entry => Controls {
                 elevator: (e_trim + RAMP_PER_S * (t - entry_start)).min(1.0),
                 aileron: bank_hold,
@@ -1084,12 +1080,12 @@ fn preamble(h: &Harness, env: &EnvironmentSnapshot) {
     println!("signs: asserted at S1's legacy trim\n");
 }
 
-/// Run 47, section 5's shakedown: revision 1's pilot on the legacy alone. Its items are reported,
+/// Runs 47, 47b and 47c, section 5's shakedown: revision 1's pilot on the legacy alone. Its items are reported,
 /// not gated; then section 5's two rules, and what each says to do; then the other checks section
 /// 5 lists, for a reader; then the histories. It moves no constant: a move is its own commit,
 /// with its reason, and the shakedown runs again.
 #[test]
-#[ignore = "gate 7 revision 1's legacy shakedown (run 47): run by hand, in release, its output committed before it's read"]
+#[ignore = "gate 7 revision 1's legacy shakedown (runs 47, 47b and 47c): run by hand, in release, its output committed before it's read"]
 fn gate_7_revision_1_shakedown_the_pilot_on_the_legacy() {
     let h = the_harness();
     let env = env();

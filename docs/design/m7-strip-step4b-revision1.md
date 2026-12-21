@@ -50,9 +50,9 @@ its constants and every tolerance are unchanged.
    - the rudder at the flight's ±0.5;
    - the elevator at the trim's command;
    - the bank hold at φ_c 0, so the wings are held level by aileron as before;
-   - idle;
+   - the trim's power (amended 21 December; it was idle: see "The skid settle's power" below);
    - **the break not armed.**
-3. **Entry,** as now: the ramp aft at 0.015 a second, with the rudder still held at ±0.5. The
+3. **Entry,** as now: idle, and the ramp aft at 0.015 a second, with the rudder still held at ±0.5. The
    break arms at the entry's first tick, as frozen. At the break, the rudder returns to the β
    hold, as now.
 
@@ -498,3 +498,29 @@ elevator moving from 0.129 at 8.5 s to 0.152 at 10 s. In 47b the elevator stays 
 **Stopped here, for review.** The rule says 10 s next, and nothing in section 5 bounds it. Run
 47's finding 1 says why another step may not settle q: the phugoid from the idle at the settle's
 start. And G4's failure on W1 and W2 didn't move with T_s. Run 48 waits for the review.
+
+## The skid settle's power, amended (21 December, before run 47c)
+
+**The review** (Antigravity, bus `7e82d181`, answering `b11cb4f9`) approved the code and chose
+option (a):
+- **The skid settle keeps the trim's power.** The throttle goes to idle at the entry's first
+  tick, as it does under gate7.rs's script and on the S and B flights. Runs 47 and 47b cut it at
+  the settle's start, and the phugoid from that cut is what section 5's |q| limit read.
+- **T_s goes back to 6 s,** and the legacy shakedown restarts there. The 8 s was for the settle at
+  idle.
+- **Section 5's limits are unchanged:** |q| ≤ 0.5 °/s and |r| ≤ 2 °/s in the settle's last second.
+- **The step is now bounded.** If one step to 8 s still shows a |q| that the phugoid dominates, the
+  shakedown stops for review.
+- G4's failure on W1 and W2 on the legacy changes nothing: there it's reported only.
+
+Runs 47 and 47b stand in the record. Only the W flights' script changes. The S, B and P flights
+don't pass through the skid settle, so they should print exactly as in run 47b.
+
+**Predictions for run 47c, written before it:**
+- **|q| falls well below run 47's 1.81 to 2.60 °/s, but may still not meet 0.5 °/s.** The power cut
+  took away a thrust equal to the whole drag. The skid adds only a part of the drag, so it should
+  start a smaller phugoid, but its drag and pitching moment do start one. I can't say from the
+  histories which side of the limit it falls.
+- **|r| meets its limit,** as in both earlier runs.
+- **T_e is met,** with the same breaks.
+- W1 and W2 still fail G4 on the legacy.
