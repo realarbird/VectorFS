@@ -1,0 +1,35 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::fit::runs::f6_the_derivatives_are_smooth --include-ignored --nocapture --test-threads=1
+# commit: 196ca0cf1e335997400bf788678ed881c06be327
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-21T21:42:54Z
+
+running 1 test
+test strips::fit::runs::f6_the_derivatives_are_smooth ... name | the column's largest entry | entries compared | the largest relative difference | its row
+A1 wing profile drag | 1.5729e1 | 39 | 1.81e-6 | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA
+A2 tail and fin profile drag | 5.5623e0 | 39 | 5.00e-6 | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA
+A3 body drag area, m2 | 1.4727e2 | 39 | 1.01e-5 | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C
+A4 wing cl_max | 8.5985e0 | 13 | 2.14e-1 | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA
+A5 flaps cl_max increment | 7.3488e-1 | 2 | 3.81e-9 | figure 5-3, page 5-12: flaps 30, bank 0
+A6 propeller thrust | 5.4936e1 | 39 | 3.26e-5 | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C
+A7 propeller power | 7.8802e1 | 36 | 3.83e-5 | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C
+A8 induction exponent | 1.0017e1 | 17 | 6.90e-4 | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA
+A9 pumping fraction | 3.5111e1 | 17 | 2.40e-4 | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C
+
+thread 'strips::fit::runs::f6_the_derivatives_are_smooth' (18213) panicked at crates/vfs-sim/src/strips/fit/runs.rs:128:5:
+[
+    "A4 wing cl_max, figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA, fpm: 4.687921e-5 and 3.683367e-5, 21.43%",
+    "A4 wing cl_max, figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C, fpm: -3.770262e-5 and -3.144863e-5, 16.59%",
+    "A4 wing cl_max, figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C, fpm: 1.025139e-3 and 1.014717e-3, 1.02%",
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    strips::fit::runs::f6_the_derivatives_are_smooth
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 401 filtered out; finished in 1270.62s
+
+# exit: 101
+# end: 2026-12-21T22:04:04Z
