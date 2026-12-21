@@ -21,6 +21,7 @@ changes now need Antigravity's independent review to land (docs excepted). Where
 the sections below name Codex as owner or reviewer, read them as history. On 8 December the
 user added Claude2, a second Claude session working under the lead on its own branch and off
 the bus (AGENTS.md). On 16 December the user combined Claude and Claude2 into one Claude chat.
+On 21 December the user started Claude2 again, on its own branch, with its own handoff.
 
 | Item | Exact commit | State |
 | --- | --- | --- |
