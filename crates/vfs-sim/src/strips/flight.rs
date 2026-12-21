@@ -106,6 +106,15 @@ fn injected(at: Fault) -> Result<(), FlightError> {
     if FAULT.with(Cell::get) == Some(at) { Err(FlightError::Fault(at)) } else { Ok(()) }
 }
 
+/// The legacy's contact-mode decision (`advance_core`'s): under 3 m above the ground under the CG
+/// if `s` is already in contact mode, under 2 m if not. Step 4's tick and the ground-roll
+/// harness's tick (m7-calibration-ground-harness.md, item 1) both decide by it.
+pub(crate) fn contact_mode(env: &EnvironmentSnapshot, s: &SimulationState) -> bool {
+    let geo = from_ecef(s.position);
+    let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
+    if s.contact_mode { agl < 3.0 } else { agl < 2.0 }
+}
+
 /// Why a tick, an evaluation or a trim didn't run or failed.
 #[derive(Debug)]
 pub(crate) enum FlightError {
@@ -159,8 +168,14 @@ pub(crate) struct Harness {
 impl Harness {
     /// `trainer()` and the profile, under B as admitted.
     pub(crate) fn trainer() -> Result<Harness, FlightError> {
+        Harness::with_profile(trainer())
+    }
+
+    /// `a` and the profile, under B as admitted: the ground-roll harness's, on its taxi's
+    /// aircraft (m7-calibration-ground-harness.md, item 6).
+    pub(crate) fn with_profile(a: AircraftDefinition) -> Result<Harness, FlightError> {
         let (d, _) = profile::strip_profile();
-        Harness::new(trainer(), d)
+        Harness::new(a, d)
     }
 
     /// Refuses an aircraft with systems or a flight model, and a definition `checked_definition`
@@ -182,7 +197,7 @@ impl Harness {
     }
 
     /// Still air only (item 1): no wind, gust or turbulence, and no active slice 3 field.
-    fn still(env: &EnvironmentSnapshot) -> Result<(), FlightError> {
+    pub(crate) fn still(env: &EnvironmentSnapshot) -> Result<(), FlightError> {
         let Weather { wind_speed, gust, turbulence, .. } = env.weather;
         if wind_speed != 0.0 || gust != 0.0 || turbulence != 0.0 {
             return Err(FlightError::Refused("the harness flies in still air"));
@@ -350,9 +365,7 @@ impl Harness {
             SimError::InvalidInput(why) => FlightError::Refused(why),
             other => FlightError::Sim(other),
         })?;
-        let geo = from_ecef(s.position);
-        let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
-        let contact_mode = if s.contact_mode { agl < 3.0 } else { agl < 2.0 };
+        let contact_mode = contact_mode(env, s);
         if contact_mode {
             return Err(FlightError::Refused("the harness flies airborne only, outside contact mode"));
         }
@@ -385,6 +398,53 @@ impl Harness {
         let targets = self.targets(env, &state, c, scratch)?;
         let memory = advance(&flight.memory, &targets, dt);
         Ok(Flight { state, memory })
+    }
+}
+
+/// What the ground-roll harness's contact substeps need (m7-calibration-ground-harness.md):
+/// the forces at a state with the memory as it was at the tick's start, and the memory's update
+/// once the tick is accepted, by step 4's item 4 rule.
+impl Harness {
+    /// The checks `tick` makes before it flies: still air and a memory the definition accepts.
+    pub(crate) fn checked(
+        &self,
+        env: &EnvironmentSnapshot,
+        memory: &StripAerodynamicsState,
+    ) -> Result<(), FlightError> {
+        Harness::still(env)?;
+        checked_memory(&self.d, memory).map_err(|e| match e {
+            SimError::InvalidInput(why) => FlightError::Refused(why),
+            other => FlightError::Sim(other),
+        })
+    }
+
+    /// The harness's force at `s`, its attitude normalized here, with the memory `m`: as one of
+    /// `tick`'s stages evaluates it.
+    pub(crate) fn lagged_forces(
+        &self,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+        m: &StripAerodynamicsState,
+    ) -> Result<ForceResult, FlightError> {
+        let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..s.clone() };
+        let mut scratch = self.scratch();
+        self.forces(env, &normalized, c, Downwash::Lagged(m), &mut scratch).map(|(f, _)| f)
+    }
+
+    /// The memory after an accepted step of `dt` ending at `s`: the targets there, then
+    /// `advance` from `m`, as `tick` updates it.
+    pub(crate) fn advanced(
+        &self,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+        m: &StripAerodynamicsState,
+        dt: f64,
+    ) -> Result<StripAerodynamicsState, FlightError> {
+        let mut scratch = self.scratch();
+        let targets = self.targets(env, s, c, &mut scratch)?;
+        Ok(advance(m, &targets, dt))
     }
 }
 

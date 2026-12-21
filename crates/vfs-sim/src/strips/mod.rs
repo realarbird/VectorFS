@@ -32,7 +32,7 @@ mod fixture;
 #[cfg(test)]
 mod flaps_finding;
 #[cfg(test)]
-mod flight;
+pub(crate) mod flight;
 #[cfg(test)]
 mod gate2;
 #[cfg(test)]
