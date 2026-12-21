@@ -35,3 +35,16 @@ Screenshots of the Cesium and Three.js build at tag `web-final`, taken on 2026-1
 - **UI** is a dashboard around a small flight view (13).
 
 The web weather form also rejects its own default QNH (1013.25 against a 0.1 step), so the capture script set 1013.2.
+
+## The web build's docs
+
+When the web build was removed (M8 part 8, docs/design/m8-web-retire.md), the docs that described
+only it moved here, as records:
+- `platform.md`: the browser, Tauri and Android shells, the Node server and their tests;
+- `architecture.md`: the TypeScript physics worker;
+- `world.md`: the TypeScript world and renderer;
+- `verification-2026-11-01.md`: the first part of `docs/validation.md`, the web build's record;
+- `verification.json`: the same record's figures.
+
+The code they describe is at the `web-final` tag. The removal's parent, `a30c6a97`, holds the same
+TypeScript byte for byte, and the generators written after the tag (see their outputs' READMEs).

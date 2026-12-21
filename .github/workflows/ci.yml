@@ -1,15 +1,12 @@
 name: Verify VectorFS
-# macOS minutes bill at 10x and Windows at 2x on a private repository, and every agent branch
-# push used to run all of this, which spent the account's Actions minutes. Agent branches are
-# verified on Linux by the agents; this runs on main and when started by hand (Actions tab, or
-# `gh workflow run ci.yml --ref <branch>`). For a Windows run without Actions minutes, see
-# docs/cloud/windows-vm.md. The web and Android jobs were dropped on 5 December 2026, the user's
-# choice; `npm run verify` and the Android debug build run by hand where they are wanted.
+# macOS minutes bill at 10x and Windows at 2x on a private repository. Every push to main used to
+# run all four jobs here, about $1 a push once the account's included minutes ran out, so since
+# 16 December 2026 (the user's choice) this runs only when started by hand: the Actions tab, or
+# `gh workflow run ci.yml --ref <branch>`. Agent branches are verified on Linux by the agents. For
+# a Windows run without Actions minutes, see docs/cloud/windows-vm.md. The web and Android jobs
+# were dropped on 5 December 2026, and the desktop job went with the web build in M8 part 8
+# (docs/design/m8-web-retire.md), the user's choices.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +31,17 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The authored assets (the built aircraft and the KJAC kit), from the release the cloud
+      # restores them from, so the tests that load them run here too. restore.py checks the
+      # archive's SHA-256. docs/design/m8-ci-assets.md.
+      - name: Restore the authored assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then py=python; else py=python3; fi
+          "$py" scripts/cloud/restore.py --only assets --storage "$RUNNER_TEMP/vfs-storage"
+          echo "VFS_ASSETS_OUT=$RUNNER_TEMP/vfs-storage/assets-out" >> "$GITHUB_ENV"
       - run: cargo xtask verify
       # Required on both: GPU tests skip where no Vulkan, Metal or DX12 adapter exists, so this is
       # the gate that one does and that a device opens and renders. Windows runners have no GPU, so
@@ -46,25 +54,3 @@ jobs:
       # or 3 (still running 20 s after quitting). docs/design/m8-windowed-smoke.md.
       - name: Windowed smoke test
         run: cargo run --release --locked -p vfs-app -- --smoke-window
-  desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: rustup toolchain install 1.99.1 --profile minimal
-      - run: cargo +1.99.1 test --manifest-path src-tauri/Cargo.toml --locked
-      - run: npm run tauri -- build --no-bundle
-        env:
-          RUSTUP_TOOLCHAIN: '1.99.1'

@@ -57,9 +57,12 @@ pub struct SceneryStatus {
 }
 struct State {
     serial: u64,
-    /// Bumped when the exclusion masks or the near region change, so every tile is built again
-    /// and results built before are dropped.
+    /// Bumped when the exclusion masks change, so every tile is built again and results built
+    /// before are dropped.
     exclusion_serial: u64,
+    /// Bumped when the near region changes, so the far-sea tiles, which alone read it, are built
+    /// again and their results built before are dropped (buildings-along-the-route.md).
+    near_serial: u64,
     exclusions: Arc<[ExclusionPolygon]>,
     /// The near region's z14 tiles, whose sea the far-sea tiles leave to them.
     near: Arc<BTreeSet<TileKey>>,
@@ -79,6 +82,7 @@ struct Shared {
 pub(crate) struct Ready {
     pub tile: Arc<VectorTile>,
     pub exclusion_serial: u64,
+    pub near_serial: u64,
     pub result: Result<BuildingMesh>,
 }
 /// Input handle shared with the application. `want` replaces/coalesces the active tile set;
@@ -104,6 +108,7 @@ impl SceneryLink {
             state: Mutex::new(State {
                 serial: 0,
                 exclusion_serial: 0,
+                near_serial: 0,
                 exclusions: Arc::from([]),
                 near: Arc::default(),
                 ground_settling: false,
@@ -165,9 +170,9 @@ impl SceneryLink {
         self.shared.ready.notify_all();
         Ok(())
     }
-    /// Sets the near region's z14 tiles (`VectorRegion::around`), whose sea the far-sea tiles leave
-    /// to them. Passing an equal set is a no-op; otherwise wanted tiles are rebuilt, as for a new
-    /// exclusion mask.
+    /// Sets the near region's z14 tiles (`VectorRegion::around`, `VectorRegion::route`), whose sea
+    /// the far-sea tiles leave to them. Passing an equal set is a no-op; otherwise the far-sea
+    /// tiles are built again, and only they: no other tile reads the set.
     pub fn set_near(&self, near: impl IntoIterator<Item = TileKey>) -> Result<()> {
         let mut keys = BTreeSet::new();
         for key in near {
@@ -184,9 +189,10 @@ impl SceneryLink {
             return Ok(());
         }
         s.near = Arc::new(keys);
-        s.exclusion_serial = s.exclusion_serial.wrapping_add(1);
+        s.near_serial = s.near_serial.wrapping_add(1);
         s.serial = s.serial.wrapping_add(1);
-        s.status.pending = s.inputs.len();
+        let far = s.inputs.keys().filter(|k| k.z == FAR_SEA_ZOOM).count();
+        s.status.pending = (s.status.pending + far).min(s.inputs.len());
         self.shared.ready.notify_all();
         Ok(())
     }
@@ -243,10 +249,15 @@ impl SceneryLink {
         self.shared.state.lock().unwrap().focus = Some(focus);
         Ok(())
     }
-    pub(crate) fn snapshot(&self, camera: DVec3) -> (u64, BTreeMap<TileKey, Arc<VectorTile>>, DVec3, u64) {
+    /// The serial, the wanted tiles, the focus, and the exclusion and near serials a result must
+    /// match to be drawn.
+    pub(crate) fn snapshot(
+        &self,
+        camera: DVec3,
+    ) -> (u64, BTreeMap<TileKey, Arc<VectorTile>>, DVec3, (u64, u64)) {
         let mut s = self.shared.state.lock().unwrap();
         s.camera = Some(camera);
-        (s.serial, s.inputs.clone(), s.focus.unwrap_or(camera), s.exclusion_serial)
+        (s.serial, s.inputs.clone(), s.focus.unwrap_or(camera), (s.exclusion_serial, s.near_serial))
     }
     pub(crate) fn retry(&self, key: TileKey) {
         let mut s = self.shared.state.lock().unwrap();
@@ -287,6 +298,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
     let mut built: BTreeMap<TileKey, Built> = BTreeMap::new();
     let mut last_surface = world.snapshot();
     let mut last_exclusion_serial = 0_u64;
+    let mut last_near_serial = 0_u64;
     // Since when each tile waiting for its ground to settle has waited, and the tiles to build again
     // because their ground changed.
     let mut waiting: BTreeMap<TileKey, Instant> = BTreeMap::new();
@@ -295,7 +307,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
     // `detail_for`).
     let mut details: BTreeMap<TileKey, Detail> = BTreeMap::new();
     loop {
-        let (inputs, focus, exclusions, near, exclusion_serial, settling) = {
+        let (inputs, focus, exclusions, near, exclusion_serial, near_serial, settling) = {
             let mut s = shared.state.lock().unwrap();
             if s.stop {
                 return;
@@ -309,6 +321,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
                 Arc::clone(&s.exclusions),
                 Arc::clone(&s.near),
                 s.exclusion_serial,
+                s.near_serial,
                 s.ground_settling,
             )
         };
@@ -317,6 +330,14 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
             stale.clear();
             last_exclusion_serial = exclusion_serial;
         }
+        if near_serial != last_near_serial {
+            built.retain(|k, _| k.z != FAR_SEA_ZOOM);
+            last_near_serial = near_serial;
+        }
+        // Whether the masks and the near region `tile` was built for are still the current ones.
+        let current = |s: &State, key: TileKey| {
+            s.exclusion_serial == exclusion_serial && (key.z != FAR_SEA_ZOOM || s.near_serial == near_serial)
+        };
         built.retain(|k, b| inputs.get(k).is_some_and(|t| Arc::ptr_eq(t, &b.tile)));
         floors.retain(|k| inputs.contains_key(k));
         // A tile whose bridges or surf looked to a neighbour that has since arrived or changed is
@@ -357,7 +378,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
         stale.retain(|k| inputs.contains_key(k) && !built.contains_key(k));
         {
             let mut s = shared.state.lock().unwrap();
-            if s.exclusion_serial == exclusion_serial {
+            if s.exclusion_serial == exclusion_serial && s.near_serial == near_serial {
                 s.status.prepared_tiles = built.len();
                 s.status.pending = inputs.len() - built.len();
             }
@@ -384,7 +405,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
             if s.stop {
                 return;
             }
-            if s.exclusion_serial != exclusion_serial {
+            if s.exclusion_serial != exclusion_serial || s.near_serial != near_serial {
                 continue;
             }
             let _ = shared.ready.wait_timeout(s, Duration::from_millis(100)).unwrap();
@@ -413,7 +434,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
         {
             let mut s = shared.state.lock().unwrap();
             s.status.builds += 1;
-            if s.exclusion_serial != exclusion_serial {
+            if !current(&s, tile.key) {
                 continue;
             }
             if let Ok(m) = &result {
@@ -424,16 +445,14 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
                 s.status.cpu_error = Some(e.to_string());
             }
         }
-        let mut ready = Ready { tile: Arc::clone(&tile), exclusion_serial, result };
+        let mut ready = Ready { tile: Arc::clone(&tile), exclusion_serial, near_serial, result };
         loop {
             {
                 let s = shared.state.lock().unwrap();
                 if s.stop {
                     return;
                 }
-                if s.exclusion_serial != exclusion_serial
-                    || !s.inputs.get(&tile.key).is_some_and(|t| Arc::ptr_eq(t, &tile))
-                {
+                if !current(&s, tile.key) || !s.inputs.get(&tile.key).is_some_and(|t| Arc::ptr_eq(t, &tile)) {
                     break;
                 }
             }

@@ -69,9 +69,16 @@ pub fn model_label(aircraft: &AircraftDefinition) -> &'static str {
     }
 }
 
+/// Settled idle RPM for a running ground start ("Runway ready"), matching cold-and-dark ground
+/// behaviour without the 2400 RPM startup surge while keeping combustion active.
+const GROUND_IDLE_RPM: f64 = 650.0;
+
 /// A window flight's engine and its aircraft: `model`'s aircraft at `start`, trimmed with its
-/// engine running or stopped cold and dark as `condition` says, and unpaused. `Flight::start`
-/// builds every flight with it, and the tests build theirs the same way.
+/// engine running or stopped cold and dark as `condition` says, and unpaused. A zero-airspeed
+/// `Running` start ("Runway ready") builds a parked running state at idle RPM with the parking
+/// brake set via `create_state_with_systems` and `SimulationEngine::from_state`, since
+/// `new_with_systems` only trims running starts in the air. `Flight::start` builds every flight
+/// with it, and the tests build theirs the same way.
 pub fn engine(
     environment: EnvironmentSnapshot,
     start: &InitialCondition,
@@ -79,7 +86,17 @@ pub fn engine(
     model: Model,
 ) -> Result<(SimulationEngine, AircraftDefinition)> {
     let aircraft = model.aircraft();
-    let mut engine = SimulationEngine::new_with_systems(environment, start, aircraft.clone(), condition)?;
+    let mut engine = if start.airspeed == 0.0 && condition == SystemsInitialCondition::Running {
+        let (mut state, mut controls) =
+            vfs_sim::trim::create_state_with_systems(&aircraft, &environment, start, 0.0, condition)?;
+        state.rpm = GROUND_IDLE_RPM;
+        if let Some(systems) = controls.systems.as_mut() {
+            systems.parking_brake = true;
+        }
+        SimulationEngine::from_state(environment, state, controls, aircraft.clone())?
+    } else {
+        SimulationEngine::new_with_systems(environment, start, aircraft.clone(), condition)?
+    };
     engine.paused = false;
     Ok((engine, aircraft))
 }
@@ -165,6 +182,13 @@ pub fn parked_at(
         fuel: None,
         flight_path: None,
     })
+}
+
+/// Fuel quantity (kg) a newly started flight begins with when [`InitialCondition::fuel`] is `None`
+/// (as [`approach_start`] and [`runway_start`] both set), matching `vfs_sim::trim`'s
+/// `p.fuel.unwrap_or(a.fuel_capacity)`.
+pub fn default_start_fuel_kg(aircraft: &AircraftDefinition) -> f64 {
+    aircraft.fuel_capacity
 }
 
 /// `controls` as the simulator flies them on `aircraft`: one with systems flies its running systems
@@ -1082,7 +1106,10 @@ mod tests {
     #[test]
     fn the_title_ends_m7_ground_with_the_switch_and_is_unchanged_without_it() {
         let args = |words: &[&str]| {
-            crate::Start::from_args(&words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>())
+            crate::Start::from_args(
+                &words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>(),
+                &crate::locations::Install::Checkout,
+            )
         };
         assert_eq!(args(&["vectorfs"]).model(), Model::Systems);
         assert_eq!(args(&["vectorfs", "--cold-and-dark", "--m7-ground"]).model(), Model::M7Ground);
@@ -1376,7 +1403,10 @@ mod tests {
     #[test]
     fn m7_wind_switch_title_readout_and_dev_panel_visibility() {
         let args = |words: &[&str]| {
-            crate::Start::from_args(&words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>())
+            crate::Start::from_args(
+                &words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>(),
+                &crate::locations::Install::Checkout,
+            )
         };
         assert_eq!(args(&["vectorfs"]).model(), Model::Systems);
         assert_eq!(args(&["vectorfs", "--m7-ground"]).model(), Model::M7Ground);
@@ -2017,6 +2047,129 @@ mod tests {
                 flown.len(),
                 changed_tiles[middle].key
             );
+        }
+    }
+
+    fn airport_surface(icao: &str) -> (vfs_world::airports::Airport, Arc<SurfaceSnapshot>) {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Arc::new(Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid"));
+        let airport =
+            vfs_world::airports::airports().into_iter().find(|a| a.icao == icao).expect("airport exists");
+        let mut surface = SurfaceSnapshot::new(geoid);
+        surface.set_airport(&airport).expect("set airport");
+        (airport, Arc::new(surface))
+    }
+
+    fn horizontal_distance_m(a: [f64; 3], b: [f64; 3]) -> f64 {
+        let dx = a[0] - b[0];
+        let dy = a[1] - b[1];
+        let dz = a[2] - b[2];
+        (dx * dx + dy * dy + dz * dz).sqrt()
+    }
+
+    #[test]
+    fn runway_ready_starts_and_holds_at_kjac_and_kbos() {
+        for (icao, runway) in [("KJAC", "19"), ("KBOS", "22R")] {
+            let (airport, surface) = airport_surface(icao);
+            for model in [Model::Systems, Model::M7Ground, Model::M7GroundWind] {
+                let aircraft_def = model.aircraft();
+                let start = runway_start(&airport, runway, &surface, &aircraft_def).expect("runway_start");
+                let env = EnvironmentSnapshot {
+                    terrain: surface.clone(),
+                    weather: Weather::default(),
+                    utc: UTC,
+                    turbulence_seed: TURBULENCE_SEED,
+                };
+                let (mut eng, _aircraft) =
+                    engine(env, &start, SystemsInitialCondition::Running, model).expect("engine starts");
+                assert!(!eng.paused, "{icao} {runway} {model:?}: unpaused");
+                assert!(
+                    eng.controls.systems.expect("systems controls").parking_brake,
+                    "{icao} {runway} {model:?}: parking brake set"
+                );
+                assert!(
+                    (eng.state.rpm - GROUND_IDLE_RPM).abs() < 1e-9,
+                    "{icao} {runway} {model:?}: initial rpm {}",
+                    eng.state.rpm
+                );
+
+                let origin = eng.state.position;
+                let secs = match (icao, model) {
+                    ("KJAC", Model::Systems) | ("KBOS", Model::M7Ground) => 30.0,
+                    _ => 10.0,
+                };
+                let steps = (secs / PHYSICS_DT).round() as u32;
+                let mut max_disp = 0.0_f64;
+                let mut snap = eng.snapshot().expect("initial snapshot");
+                for step_idx in 0..steps {
+                    snap = eng.step().expect("step");
+                    assert!(!snap.paused, "{icao} {runway} {model:?}: paused at tick {step_idx}");
+                    assert!(!snap.state.crashed, "{icao} {runway} {model:?}: crashed at tick {step_idx}");
+                    assert!(
+                        snap.systems.as_ref().expect("systems").engine.combusting,
+                        "{icao} {runway} {model:?}: lost combustion at tick {step_idx}"
+                    );
+                    max_disp = max_disp.max(horizontal_distance_m(origin, snap.state.position));
+                }
+                let final_rpm = snap.systems.as_ref().expect("systems").engine.rpm;
+                assert!(
+                    (600.0..=720.0).contains(&final_rpm),
+                    "{icao} {runway} {model:?}: final rpm {final_rpm}"
+                );
+                assert!(max_disp < 0.25, "{icao} {runway} {model:?}: moved {max_disp:.4} m over {secs} s");
+                eprintln!(
+                    "runway_ready {icao} {runway} {model:?}: {secs:.0} s, final rpm {final_rpm:.1}, max disp {max_disp:.4} m"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn runway_ready_records_and_replays_bit_for_bit() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Arc::new(Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid"));
+        for (icao, runway, model) in [("KJAC", "19", Model::Systems), ("KBOS", "22R", Model::M7GroundWind)] {
+            let airport =
+                vfs_world::airports::airports().into_iter().find(|a| a.icao == icao).expect("airport exists");
+            let mut surface = SurfaceSnapshot::new(geoid.clone());
+            let centre = TileKey::at(airport.lat, airport.lon, CONTACT_ZOOM).expect("tile");
+            for (dx, dy) in (-2..=2).flat_map(|dx| (-2..=2).map(move |dy| (dx, dy))) {
+                let key = TileKey::new(
+                    CONTACT_ZOOM,
+                    centre.x.wrapping_add_signed(dx),
+                    centre.y.wrapping_add_signed(dy),
+                )
+                .expect("tile");
+                let heights = vec![airport.elevation as f32; TILE_SIZE * TILE_SIZE];
+                surface
+                    .insert_tile(Arc::new(TerrainTile::from_heights(key, heights).expect("heights")))
+                    .expect("insert");
+            }
+            surface.set_airport(&airport).expect("set airport");
+            let surface = Arc::new(surface);
+            let aircraft_def = model.aircraft();
+            let start = runway_start(&airport, runway, &surface, &aircraft_def).expect("runway_start");
+            let terrain = Arc::new(WorldTerrain::new((*surface).clone()));
+            let flight = Flight::start(
+                terrain,
+                &start,
+                SystemsInitialCondition::Running,
+                Weather::default(),
+                UTC,
+                model,
+            )
+            .expect("Flight::start");
+            assert!(
+                flight.trimmed.systems.expect("systems controls").parking_brake,
+                "{icao} {runway} {model:?}: parking brake propagated to trimmed"
+            );
+            flight.release();
+            let first = wait_for(&flight, 1);
+            wait_for(&flight, first.sequence + 120);
+            flight.set_held(true);
+            let ticks = flight.replays_exactly().expect("runway ready flight replays");
+            assert!(ticks >= 120, "{icao} {runway} {model:?}: only {ticks} ticks recorded");
+            eprintln!("runway_ready replay {icao} {runway} {model:?}: {ticks} ticks replayed bit for bit");
         }
     }
 }

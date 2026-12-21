@@ -1,6 +1,6 @@
 # Aircraft parameter and source ledger
 
-`src/physics/aircraft.ts` is the original Trainer 180 definition. It is a C172-class performance target, not a copied manufacturer aerodynamic model. Values not explicitly published below are estimates or regression fits. Parameter changes must be accompanied by the acceptance-flight report and must not be concealed by changing tolerances.
+`TRAINER` in `crates/vfs-sim/src/aircraft.rs` is the original Trainer 180 definition, generated from the web build's TypeScript definition (`aircraft.ts`, tag `web-final`). It is a C172-class performance target, not a copied manufacturer aerodynamic model. Values not explicitly published below are estimates or regression fits. Parameter changes must be accompanied by the acceptance-flight report and must not be concealed by changing tolerances.
 
 | Parameter                                        | Implemented value                                              | Provenance                                                                         |
 | ------------------------------------------------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |

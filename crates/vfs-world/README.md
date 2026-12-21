@@ -64,10 +64,13 @@ fallback. The client does not invent clear weather or mutate the simulator.
 The TypeScript parser's rounding, cloud-base ceiling, token recognition and date normalization are
 preserved for M1 parity, including its existing missing-dewpoint token boundary behavior. New
 fixtures in `tests/fixtures/metar.json` record all four original weather tests plus edge cases.
-`tools/native-ts/metar.ts` generates only that METAR fixture and records source SHA256 provenance;
-existing frozen physics/terrain corpora and tolerances are untouched. Rust fixtures compare every
-numeric parser field by IEEE-754 bits. Parser, upstream payload, cache, persistence, staleness and
-backoff tests use fixture transports and never access the network.
+`tools/native-ts/metar.ts` generates only that METAR fixture and records source SHA256 provenance
+(it and `tools/native-ts/airports.ts`, which generated `airport_data.rs`, were removed with the web
+build in M8 part 8 (docs/design/m8-web-retire.md); they run from a checkout of `a30c6a97`, the
+removal's parent and the last commit with both them and the TypeScript, which is the `web-final`
+tag's byte for byte.); existing frozen physics/terrain corpora and tolerances are untouched. Rust
+fixtures compare every numeric parser field by IEEE-754 bits. Parser, upstream payload, cache,
+persistence, staleness and backoff tests use fixture transports and never access the network.
 
 AWC endpoint and request guidance: <https://aviationweather.gov/data/api/>.
 

@@ -43,7 +43,8 @@ impl World {
             Geoid::parse_pgm(&std::fs::read(&geoid_path).with_context(|| geoid_path.display().to_string())?)?;
         let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
         surface.set_airport(&airport)?;
-        let stream = ElevationStream::new(surface, crate::locations::get().cache.clone());
+        let locations = crate::locations::get();
+        let stream = ElevationStream::new(surface, locations.cache.clone(), locations.seed());
         let link = TerrainLink::new(stream.terrain());
         Ok(Self { stream, link, airport, elevation_pending: usize::MAX, data: DataStatus::default() })
     }
@@ -126,11 +127,11 @@ fn contact_tiles(lat: f64, lon: f64) -> impl Iterator<Item = (TileKey, f32)> {
     })
 }
 
-/// The terrain pass, its land cover cached and its detail materials found where
+/// The terrain pass, its land cover cached, seeded and its detail materials found where
 /// `crate::locations` says.
 pub fn terrain(gpu: &vfs_render::Gpu, layout: &wgpu::BindGroupLayout, link: Arc<TerrainLink>) -> Terrain {
     let locations = crate::locations::get();
-    Terrain::new(gpu, layout, link, locations.cache.clone(), locations.assets.as_deref())
+    Terrain::new(gpu, layout, link, locations.cache.clone(), locations.seed(), locations.assets.as_deref())
 }
 
 /// Bundled data (`crate::locations`).

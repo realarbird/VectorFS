@@ -33,6 +33,31 @@ and fetch only currently wanted keys within it. Return `RegionBudgetExceeded` wh
 never split an oversized region into hidden successive downloads. Larger coverage uses an
 independently supplied local region pack or a separately approved source.
 
+### OpenFreeMap's answer on streaming (17 December 2026)
+
+The user asked OpenFreeMap by email (3 November, again on 9 November and 16 December) whether
+loading tiles around the aircraft during a flight is normal map viewing, or an offline download
+under the 3,000-tile / 50 MB limit. The question described this client: the User-Agent
+`VectorFS/<version>`, at most 2 requests at a time and 2 starts a second, `Retry-After` honoured
+with backoff, a 200 MB disk cache, and at most about 1,000 tiles (about 40 MB) an hour of flight.
+It offered a lower rate, a cap per session, or heavy users running their own instance.
+
+OpenFreeMap's founder replied on 17 December (02:16 UTC), paraphrased: it's normal map viewing,
+not an offline download, so the 3,000-tile / 50 MB limit doesn't apply. The setup described (a
+unique User-Agent, 2 parallel requests, backoff, a disk cache) is right, and no lower rate or cap
+per session is needed. The earlier emails had gone to spam.
+
+What it changes, and what it doesn't:
+- **Nothing in the code yet.** The client still treats each region as one bounded download with
+  its ledger (above; m8-region-budget.md). That's now stricter than the provider asks. Loosening
+  it, and streaming buildings along the route beyond the airport's region, is proposed in
+  buildings-along-the-route.md (17 December, the user's ask), with frozen gates, for review.
+- **The answer is for the client as described.** A change that makes it heavier (more parallel
+  requests, a faster start rate, no backoff, a smaller cache, another User-Agent) gets asked
+  again first.
+- **It covers streaming, not shipping tiles in the app.** The offline seed still has no buildings
+  (m8-offline-seed.md, the user's choice of 16 December).
+
 OpenFreeMap's [publisher documentation](https://github.com/hyperknot/openfreemap#tile-versions)
 says missing version URLs can serve the latest tiles. A dated URL therefore is not proof of
 immutable content. Cache the resolved template and source metadata with each generation, refresh
@@ -158,6 +183,8 @@ Send `User-Agent: VectorFS/0.2.0` using the built package version, a format Acce
 ordinary HTTP cache validators. Send no cookies, authorization, referrer, device/account ID,
 recordings, aircraft state, exact aircraft coordinates or machine paths. Tile URLs necessarily
 identify the requested simulated map region; the provider also sees the connection's source IP.
+Once the region follows the aircraft (buildings-along-the-route.md), they follow the simulated
+route, to about 2 km. That is still the simulated position, not the user's.
 Do not describe public requests as anonymous. The
 [published privacy policy](https://openfreemap.org/privacy/) also permits IP-bearing error/security
 logs. A local-pack mode makes no network calls.

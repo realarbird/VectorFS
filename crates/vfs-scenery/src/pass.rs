@@ -600,7 +600,7 @@ impl GeometryPass for Buildings {
         Some((self.uplight.0, Arc::clone(&self.uplight.1)))
     }
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
-        let (serial, wanted, focus, exclusion_serial) = self.link.snapshot(view.eye_ecef);
+        let (serial, wanted, focus, (exclusion_serial, near_serial)) = self.link.snapshot(view.eye_ecef);
         // A same-generation refresh keeps the previous resident until its replacement arrives.
         // Region removal and generation changes still drop it immediately.
         self.resident.retain(|k, r| wanted.get(k).is_some_and(|t| t.generation == r.tile.generation));
@@ -618,6 +618,7 @@ impl GeometryPass for Buildings {
         {
             let key = ready.tile.key;
             if ready.exclusion_serial != exclusion_serial
+                || (key.z == FAR_SEA_ZOOM && ready.near_serial != near_serial)
                 || !wanted.get(&key).is_some_and(|t| Arc::ptr_eq(t, &ready.tile))
             {
                 continue;

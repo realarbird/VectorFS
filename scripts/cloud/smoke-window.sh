@@ -23,7 +23,11 @@ config="$(mktemp -d)"
 log="$(mktemp)"
 trap 'rm -rf -- "${config:?}" "${log:?}"' EXIT
 crashes="$HOME/.local/state/vectorfs"
-count_crashes() { find "$crashes" -maxdepth 1 -name 'crash-*' 2> /dev/null | wc -l; }
+count_crashes() {
+    # The app makes the folder, so before its first run there's none: that's 0 reports.
+    [[ -d "$crashes" ]] || { echo 0; return; }
+    find "$crashes" -maxdepth 1 -name 'crash-*' 2> /dev/null | wc -l
+}
 before="$(count_crashes)"
 
 started="$(date +%s.%N)"

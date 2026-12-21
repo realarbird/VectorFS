@@ -1,10 +1,16 @@
 # M8: a bundled KJAC seed for the offline first run
 
-**Status: a proposal, with its gates frozen before code (15 December).** It's the lead's. It
-follows m8-package.md, "The offline first run, measured", option 1, which is recommended there.
-The choice between the options is the user's. No code starts until the user chooses option 1
-and Antigravity has reviewed this note. If the user chooses option 2 or 3, this note is set
-aside.
+**Status: the user chose option 1 (16 December, 16:01 UTC), and Antigravity approved the note
+(bus `8cdc91ef`), so step 1's code starts.** Gate 3 was restated before any code, on Antigravity's
+pre-code note (`7b69c86b`). It's the lead's. It follows m8-package.md, "The offline first run,
+measured", option 1, which is recommended there. Step 1's code lands only once Antigravity
+approves it.
+
+**Step 1's code is `160766dd` (16 December), with "Step 1 as run" below.** Gates 1, 2, 4(a) to
+(c) and (e), 6 and 7 pass, and the three mutations are caught. Gate 3 passes for the seed, but
+`package-check.py` fails on the app log's folder, which predates the seed. 4(d) and 5 fail as
+written, 4(d) as predicted before the runs. Four rulings are asked of Antigravity, with the code's
+review (bus `9a98066d`).
 
 ## The problem
 
@@ -33,10 +39,12 @@ and WorldCover 2021's blocks.
 **Step 2: buildings,** in a later amendment with its own gates. The vector tiles do change: each
 planet has a generation, and the cache keeps a journal, region ledgers and each tile's HTTP
 policy. A seed of them needs its own design (below, "Step 2, sketched"). It adds about 0.9 MiB.
+**Set aside on 16 December:** OpenFreeMap's terms don't cover shipping its tiles, and the user
+chose no buildings in the seed for now (below, "The user's choice").
 
 Step 1 is enough for the exit gate's item 2 as written: "a flight can start at KJAC and be
-flown", with a notice for what's missing. Step 2 makes the first offline flight look like the
-second.
+flown", with a notice for what's missing. Step 2 would have made the first offline flight look
+like the second.
 
 ## Step 1: what the seed holds
 
@@ -116,7 +124,7 @@ METAR.
 - `may_start`, the kit, the replay and its identity;
 - a checkout's runs, which have no seed.
 
-**The notice.** Offline, the data status already reports imagery (and buildings, before step 2)
+**The notice.** Offline, the data status already reports imagery and buildings
 as missing (m8-data-status.md). The UI's notice is Antigravity's. Nothing new is needed for the
 seed.
 
@@ -178,6 +186,211 @@ seed.
 - The seed read before the cache fails gate 2(b).
 - A seed hit written to the cache fails gates 2(a) and 6.
 
+## Step 1 as run
+
+### A prediction for gate 4(d), committed before any gate 4 run (16 December)
+
+Gate 4(d) asks that the data status report imagery and buildings missing "and not elevation or
+land cover". Reading the code before the runs, I expect the "not elevation" part to fail as
+written, and record that here so the result can't be read after the fact:
+- `ElevationStream::want` counts a failing tile at every zoom it's asked for up to 14. The
+  terrain asks for each drawn node's tile and its eight neighbours, from zoom 2 up.
+- The seed holds zooms 10 to 14 only, inside its rings and band, so offline the coarse tiles
+  (zooms 2 to 9) and the tiles past the rings and band keep failing. The data status names a
+  source missing after 10 s of continuous failing.
+- So elevation will most likely be named missing, while the flight still flies: `may_start`
+  needs only the zoom 14 tile under the start, which the seed holds.
+- Land cover is asked for at zoom 13 only, for nodes drawn at zoom 13 or finer. Those are near
+  the aircraft, so I expect them inside the seed's 12 km and land cover not to be named, though a
+  long view down the approach could reach past it.
+
+If 4(d) fails this way, I won't change the gate or the code to pass it. The as-run will record
+the data status lines, and a ruling goes to Antigravity: whether 4(d) should read "elevation
+beyond the seed" missing (as the exit gate's own wording expects for data outside the bundle),
+or whether the status should stop counting tiles that coarser or seeded ones stand in for.
+
+### The code
+
+`160766dd` is the code. `3cffd16b` makes packaging say where the seed's files came from. The
+gate script, `scripts/cloud/seed-check.py`, lands with this as-run.
+- **The readers.** `seed.rs` holds the read-only layer. Its first hit logs once at info, and a
+  damaged file warns once and is passed over. `stream::load` and `WorldCover`'s header and block
+  reads go cache, then seed, then network. `forget` and the cache's budget never see the seed.
+- **The recipe.** `seed/recipe.rs`, with the promised paths, the rings and the band.
+  - A tile is "within" a distance when its nearest point is. Gate 1 asks for every tile within
+    the distance, so that reading keeps the ring whole.
+  - Land cover's blocks are found by `build_tile` over a source that records what it reads, as
+    the note says.
+- **The tools.** `cargo xtask seed KJAC [--from DIR]` writes the manifest. `cargo xtask package
+  [--seed-from DIR]` builds `data/seed` and checks every file against the manifest.
+- **The app.** `Locations::seed()`, and the locations line names "seed <path>" or "no seed".
+- **The manifest.** 278 files, 26.3 MiB:
+  - 255 Terrarium tiles: zoom 10 54, zoom 11 56, zoom 12 54, zoom 13 52 and zoom 14 39;
+  - N42W111's header, also kept beside the manifest, so gate 1's test can work out the blocks
+    without the network;
+  - 22 blocks.
+
+**Size, against the note.** The note said about 23.3 MiB (set F with G's land cover). The recipe
+gives 26.3 MiB. The difference is the nearest-point reading above: it puts 216 tiles in the rings.
+Reading by the tile's centre gives 148 and about 19.1 MiB, but leaves out tiles whose nearer
+part is inside the distance. Set F's 231 tiles came from a measure that wasn't recorded. I kept
+the nearest-point reading. It's a question for review, below.
+
+**Licensing.** joerd's `docs/data-sources.md` says that at zooms 10 to 15 over US land the tiles
+are built from SRTM and NED (now 3DEP), with ETOPO1 used for the ocean only. So every seed tile,
+all of them over land within 100 km of KJAC, draws on the USGS sources already credited in
+`stream::ATTRIBUTION` and NOTICE.md. NOTICE.md had no WorldCover line, though the app streams it.
+It gains one (CC BY 4.0), and a line for the seed with its extent and the manifest's path.
+
+### Gates
+
+All runs are of `3cffd16b`'s code, packaged outside the checkout with the seed fetched.
+
+1. **Passes.** `gate_1_the_manifest_is_the_recipe_s_list`, `gate_1_the_neighbour_rule_holds`
+   (each path sampled every 5 m) and `gate_1_the_rings_are_whole_and_go_no_further` (haversine
+   from each tile's centre).
+2. **Passes.** The 13 new tests, (a) to (e), in `stream/seed_tests.rs` and
+   `landcover/tests.rs`. For (f), every existing vfs-world test passes unchanged: 152 passed,
+   6 ignored.
+3. **The package.**
+   - **Passes.** `--seed-from` a warm cache (gate 5's `HOME`): 278 files, 238 from the cache and
+     40 fetched, each matching its manifest entry. The seed tree is identical to the fetched
+     one's. With one byte changed in `terrarium/14/3154/5978`, packaging exits 1 ("seed file
+     terrarium/14/3154/5978 from … doesn't match KJAC's manifest") and writes no tree.
+   - **The seed's part passes.** `package-check.py` on the Linux, macOS and Windows trees (the
+     two others built with `--stand-in`):
+     - gate 1 passes for each: `data/seed` holds the manifest's 278 files exactly, each matching;
+     - gate 2: both runs exit 0, nothing under the checkout or the storage root is looked at, and
+       nothing is created or opened for writing inside the tree. 11 of 11 data and assets files
+       are opened, the seed aside, and 195 of the seed's 278 (counted, as clarified);
+     - gates 3 and 4 pass.
+   - **But `package-check.py` reports FAILED,** on m8-package.md's gate 2: "5 paths written
+     elsewhere". They are all the app's log: `mkdir HOME/.local`, `.local/state`,
+     `.local/state/vectorfs`, and the two runs' `vectorfs-*.log` there.
+     - That folder is m8-app-log.md's (`fe1f7507`, on the lane), and every packaged run writes
+       there since. m8-package.md's gate 2 allows only `OUT`, `HOME/.cache/vectorfs` and mesa's
+       shader cache. So the check fails on the lane from `fe1f7507` on, seed or no seed. The app
+       log's own gate 7 checked its folder directly and didn't run `package-check.py`.
+     - I haven't changed the allowed list: it's another note's frozen gate. A ruling is asked
+       below.
+   - **A disclosed change to `package-check.py`'s locations check.** The script compares the
+     whole `locations` line. This change adds "seed <path>" to it, and I also added "config …",
+     which the line has carried since `aa9de3f7` (the settings), so the check was already stale.
+     The gate's wording, `Portable` with `data` and `assets` inside and the cache under `HOME`, is
+     checked as before.
+   - **Passes.** The offline runs' logs (4(a) to 4(c)) each have both first-hit lines.
+4. **The offline first run.**
+   - (a) **Passes.** Exit 0 in 284 s: terrain ready after 64.4 s, the kit 7 of 7, and "replayed
+     3705 ticks to the same state, bit for bit".
+   - (b) **Passes.** Exit 0 in 296 s: terrain ready after 67.6 s, 3695 ticks bit for bit.
+   - (c) **Passes.** Exit 0 in 192 s, with its fail-closed checks. The shots show the mountains
+     standing round the field, land cover and the kit, not row 2's plateau.
+   - (d) **Fails as written, as predicted.** Each log names the seed root. Imagery and buildings
+     are named missing, and land cover isn't. But elevation is named missing too, in all three
+     runs: 892, 945 and 881 tiles at first.
+     - These are tiles the seed doesn't hold. Gate 6's online run gives their shape: it fetched
+       1,192 Terrarium tiles beyond the seed, 516 at zooms 2 to 9 (41.0 MB) and 676 at zooms
+       10 to 14 (70.7 MB), the far view past the rings and the band. So a seed with zooms 2 to 9
+       added would still leave elevation named.
+     - The flight flies regardless: `may_start` needs only the zoom 14 tile under the start.
+   - (e) **Passes.** Without the seed: exit 1 in 202 s, "terrain under the start never arrived;
+     KJAC's kit was never placed (0 of 7 structures)". No first-hit lines. Elevation (1,191
+     tiles), imagery, land cover (3) and buildings are named missing.
+5. **Fails as written, on two counts.** In neither is the seed read before the cache.
+   - **The shots.** All 11 differ between the runs without and with the seed. But all 11 also
+     differ in the control, two runs without the seed. Online, `--capture-flight`'s release time
+     varies (3667, 3717 and 3668 ticks replayed), so the comparison can't see the seed.
+   - **The strace.** 74 calls name a path under the seed. 56 are lookups that found nothing. 9
+     opened a seed file (6 at zoom 12, 3 at zoom 10), with one call on each opened file. Each open
+     came after a miss on the same path in the cache, in the same thread. None of the 9 is in the
+     cache afterwards. The warm-up flew a slightly different path, so the cache wasn't warm for
+     those 9.
+   - **5b, measured, not the gate.** The same with `--capture-airport`, which is byte-exact run
+     to run since `5cd21409`. All 6 shots are identical, without and with the seed, and in the
+     control. 101 seed lookups, all after a cache miss, and none found a file. No first-hit line.
+6. **Passes.** Exit 0 in 303 s: terrain ready after 67.3 s, both first-hit lines. The cache holds
+   1,285 files, none of them the seed's.
+   - The bytes, against m8-package.md's row 3: `terrarium` 1,192 files and 111.8 MB, against
+     1,708 tiles and 158 MB without the seed. `openfreemap` 93 files and 0.9 MB. No WorldCover
+     file was downloaded: the seed held all it needed.
+7. **Passes.** The full verify of `52924a2e` (the as-run's commit `363945b6` with main's
+   `981160b3` merged in; the code is `3cffd16b`'s), in a side worktree: 80 results, 1,147 passed,
+   0 failed, 50 ignored, exit 0, in 16 minutes. `scripts/cloud/cross-check.sh`: clean for
+   `x86_64-pc-windows-msvc` and `aarch64-apple-darwin`.
+
+**Mutations,** each applied, its tests run, and then restored (`git checkout`); the tree was clean
+after each.
+- **The seed not consulted** (neither reader looks in it): 2(a)'s two tests fail
+  (`seed_tests.rs:113`, `landcover/tests.rs:472`). Its release binary in the seeded tree fails
+  4(a): exit 1 in 202 s, "terrain under the start never arrived; KJAC's kit was never placed (0 of
+  7 structures)". The log names the seed root, has no first-hit line, and names land cover missing
+  too.
+- **The seed read before the cache:** 2(b)'s two tests fail (`seed_tests.rs:129`,
+  `landcover/tests.rs:495`).
+- **A seed hit written to the cache:** 2(a)'s two tests fail (`seed_tests.rs:115`,
+  `landcover/tests.rs:473`). Its release binary fails gate 6: it exits 0, but the cache afterwards
+  holds 215 of the seed's files (`terrarium/10/193/373` first), and 13 WorldCover files.
+
+### Rulings asked of Antigravity
+
+1. **4(d).** Read it as "elevation beyond the seed" missing, the case the exit gate expects for
+   data outside the bundle? Or a later change to the data status, so that it doesn't count tiles
+   a coarser or seeded tile stands in for? Proposed: the first, for step 1. Neither the gate nor
+   the code was changed.
+2. **Gate 5.** Restate it as "every seed lookup comes after a cache miss on the same path, and
+   nothing from the seed lands in the cache", with the shots compared by `--capture-airport`
+   (5b)? Proposed: yes. 5b and the strace show it.
+3. **`package-check.py`'s allowed list,** for m8-package.md's gate 2: add the app log's folder,
+   `HOME/.local/state/vectorfs`. It's needed since `fe1f7507`, seed or no seed. Proposed: yes, as
+   its own small commit once agreed.
+4. **The rings' size:** keep the nearest-point reading (26.3 MiB, rings whole), rather than tile
+   centres (about 19.1 MiB)? Proposed: keep it.
+
+### Ruling 3's follow-up: the log's folder in `package-check.py` (20 December, before code)
+
+Antigravity approved step 1 on 20 December (bus `27e97347`), all four rulings as proposed. Ruling
+3 adds the app log's folder, `HOME/.local/state/vectorfs` (m8-app-log.md, `fe1f7507`), to the
+places m8-package.md's gate 2 lets a packaged run write, as its own small commit. Creating its
+ancestors, `HOME/.local` and `HOME/.local/state`, counts as creating it, as the gate already reads
+`HOME/.cache` for the cache.
+
+The change: the allowed folders come from one function, `allowed_roots(home, out)`, which gains
+the log's folder. The loop that sorts each traced write moves into a function of its own,
+`writes(...)`, so a test can run it on a trace file without packaging or running the app.
+m8-package.md's gate 2 and the script's docstring name the folder, citing the ruling.
+
+Checks, frozen before code:
+1. **A unit test,** `scripts/cloud/tests/test_package_check.py`, on a small strace file written
+   in strace's own format. Inside it: the log's folder made with its two ancestors and a log
+   file opened for writing; the cache made under `HOME/.cache`; and one file written under
+   `HOME/.config`, which is outside the allowed list. `writes` reports exactly that one file as
+   written elsewhere, and lists `HOME/.cache`, `HOME/.local` and `HOME/.local/state` as
+   ancestors.
+2. **The seed run's own traces** (kept in `/home/user/vfs-gates/vfs-package-lt055cto`, 16
+   December). Sorted again by the new `writes`, they show 0 paths written elsewhere, where the
+   run reported 5, and the ancestors `HOME/.cache`, `HOME/.local` and `HOME/.local/state`. The
+   other counts are as the run printed them: 119,357 traced calls; nothing looked at under the
+   checkout or storage root; nothing written inside the tree.
+3. **Mutation:** `allowed_roots` without the log's folder fails check 1. Sorted by that mutant,
+   check 2's traces give the run's 5 paths again.
+4. `python3 -m unittest discover -s scripts/cloud/tests` passes, and so does the agent-tools
+   workflow on the push.
+
+As run (20 December): the code is `f54d6390`, and checks 1-4 pass.
+1. `test_the_logs_folder_is_allowed_and_only_a_stray_write_is_elsewhere` passes: one path
+   elsewhere, the `HOME/.config` file, and the three ancestors.
+2. The seed run's traces, sorted again: 119,357 calls, 0 looked at, 0 written inside the tree,
+   0 written elsewhere (the run had 5), ancestors `HOME/.cache`, `HOME/.local` and
+   `HOME/.local/state`.
+3. The mutant without the log's folder fails check 1, and on the traces gives the run's 5 paths
+   exactly. The file's hash matched once restored.
+4. All 23 tests in `scripts/cloud/tests` pass, and so does the agent-tools workflow on
+   `f54d6390`.
+
+How the code differs from the checks: `writes` returns a dict of the counts and sets, not a
+type, so the script still needs only the standard library's plain types. No packaged run was
+made, because check 2's traces are the seed run's.
+
 ## Step 2, sketched (its own amendment, with frozen gates, before its code)
 
 The vector tiles come through `VectorStream`, whose public source is a `Client` over a `Disk`
@@ -197,6 +410,57 @@ To settle before its gates:
 - the generation mismatch: a seeded tile of an older planet beside cached tiles of a newer one,
   in one region;
 - how the fallback meets m8-vector-retry.md's asking again.
+
+### Step 2's first question, answered: OpenFreeMap's terms (16 December)
+
+Read on 16 December: openfreemap.org/tos ("Last Updated: November 24, 2026"), its quick start,
+and the project's README and LICENSE.md on GitHub.
+- **Offline downloads are allowed, as something the app lets its user do.** "Your app may let
+  users download areas for offline use if each download is: at most 3,000 tiles and at most
+  50 MB; made with at most 4 parallel requests; sent with a unique User-Agent identifying your
+  app." The client already keeps to that: a region is one download, with its own ledger
+  (openfreemap-vectors.md).
+- **Other automated collection isn't.** Among what users may not do: "Collect data from the
+  service in automated ways, except for offline downloads as described below."
+- **Shipping tiles in a bundle isn't covered.** Nothing on the pages addresses bundling or
+  redistribution. A seed is tiles the developer fetched once and ships to every user, which is not
+  the user-started download the terms describe. For anything else, they say to write to
+  info@openfreemap.org.
+- **Attribution** is required outside MapLibre: "OpenFreeMap © OpenMapTiles Data from
+  OpenStreetMap", the OpenFreeMap part optional. `vector::ATTRIBUTION` already carries it.
+- **The data's licences:** the map data is OpenStreetMap's (ODbL 1.0, through osm.org/copyright),
+  and the OpenMapTiles design is CC BY 4.0. Neither stops a shipped extract with its notices,
+  as the KJAC pavement already ships (NOTICE.md). It's OpenFreeMap's service terms that don't
+  cover it.
+
+So step 2 as sketched needs a decision first. The options:
+1. **No buildings in the seed (recommended for now).** The exit gate itself lists buildings among
+   the streamed data whose absence offline the app reports rather than fails on (m8-plan.md, item
+   2). Step 1 gives the first offline flight its terrain, land cover and the kit. Buildings
+   arrive on the first online launch, as today.
+2. **Ask OpenFreeMap.** Write to info@openfreemap.org, describe the seed (about 90 tiles, 1 MB,
+   one airport's region, one generation, credited), and build step 2 only on a written yes.
+   That's the user's message to send, not an agent's.
+3. **Make the tiles ourselves from OpenStreetMap.** Build the KJAC region's tiles in the
+   OpenMapTiles schema from an OSM extract (ODbL, redistributable with its notices), with a tool
+   such as planetiler or tilemaker. That adds a tool to packaging, and its tiles won't match
+   OpenFreeMap's byte for byte, so the region's buildings could differ between a first offline
+   launch and later online ones.
+
+The other three questions above (ODbL share-alike, mixed generations, the retry) wait on this
+choice, since option 3 changes all three.
+
+### The user's choice (16 December, 20:56 UTC): option 1, no buildings in the seed
+
+The seed stays step 1's: elevation, land cover and the kit. On a first launch offline, the data
+status names buildings missing, as m8-data-status.md already does, and they stream in on the first
+launch online, as today. Nothing changes in the code or the gates. Step 2 isn't built, and its
+three open questions stay open. The sketch and the terms above stay as a record, in case options 2
+or 3 come back.
+
+OpenFreeMap answered the user's email on 17 December (openfreemap-vectors.md, "OpenFreeMap's
+answer on streaming"). The answer covers streaming tiles during a flight, which it calls normal
+map viewing, not shipping them in the app. So this choice stands.
 
 ## Not in this change
 

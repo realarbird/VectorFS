@@ -4,23 +4,29 @@
 //! `ControlsCalibration` <-> [`AxisMapping`] synchronization pure and unit-testable without a
 //! window or event loop.
 
-use chrono::DateTime;
+use std::time::Instant;
+
+use chrono::{DateTime, Timelike};
 use vfs_avionics::KG_PER_US_GAL_100LL;
 use vfs_core::math::{DEG, FOOT, KNOT};
 use vfs_core::types::{AircraftDefinition, SimulationSnapshot, Weather};
 use vfs_input::{AxisMapping, Pad};
 use vfs_ui::{
-    CameraMode, ControlsAction, ControlsCalibration, FlightAxis, FlightSummary, HangarAction, InFlightAction,
-    PauseAction, UiEventAction, UiOverlayHandle, WorldMapAction,
+    AircraftHandbookSpecs, AirportChoice, CameraMode, ControlsAction, ControlsCalibration, FlightAxis,
+    FlightSummary, GraphicsAction, HangarAction, InFlightAction, RunwayChoice, SeasonChoice, UiEventAction,
+    UiOverlayHandle, UiScreen, WeatherDraft, WorldMapAction,
 };
 use vfs_world::airports::{Airport, Runway};
 use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 
-use crate::flight;
+use crate::{dev, flight};
 
 /// Standard ICAO / WMO conversion: 1 inHg = 33.86389 hPa (`25.4 mmHg * 133.322387415 Pa/mmHg / 100`).
 const HPA_PER_INHG: f64 = 33.863_89;
+/// Vendored product UI font attribution line per `NOTICE.md`.
+pub(crate) const UI_FONTS_ATTRIBUTION: &str =
+    "UI typefaces: Barlow & B612 / B612 Mono — SIL Open Font License 1.1";
 /// Runway surface placeholder: `vfs_world::airports::Runway` carries no surface field.
 const UNKNOWN_FIELD: &str = "—";
 
@@ -92,6 +98,7 @@ impl LiveFlightSummary {
     ///
     /// Wind comes strictly from mean `weather.wind_direction` / `weather.wind_speed` plus
     /// `weather.gust` (ATIS-style), never from the instantaneous `FlightModelFrame.wind` gust.
+    #[allow(dead_code, clippy::too_many_arguments)]
     pub fn from_live(
         snapshot: &SimulationSnapshot,
         airport: &Airport,
@@ -99,6 +106,31 @@ impl LiveFlightSummary {
         weather: &Weather,
         aircraft: &AircraftDefinition,
         cold: bool,
+        on_runway: bool,
+    ) -> Self {
+        Self::from_live_at_utc(
+            snapshot,
+            snapshot.sensors.utc,
+            airport,
+            runway_id,
+            weather,
+            aircraft,
+            cold,
+            on_runway,
+        )
+    }
+
+    /// Same as [`Self::from_live`], formatting the pause/toolbar UTC clock from `display_utc_ms`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn from_live_at_utc(
+        snapshot: &SimulationSnapshot,
+        display_utc_ms: f64,
+        airport: &Airport,
+        runway_id: &str,
+        weather: &Weather,
+        aircraft: &AircraftDefinition,
+        cold: bool,
+        on_runway: bool,
     ) -> Self {
         let s = &snapshot.sensors;
         let altitude_msl_ft = finite_or(s.altitude_indicated / FOOT, 0.0);
@@ -124,11 +156,11 @@ impl LiveFlightSummary {
 
         let altimeter_inhg = finite_or(weather.qnh, 1013.25) / HPA_PER_INHG;
         let model_label = flight::model_label(aircraft);
-        let start_kind = if cold { "Cold & dark" } else { "Approach" };
+        let start_kind = pause_start_kind(cold, on_runway);
         let scenario_title = format!("{} — Rwy {rwy_label}", airport.name);
         let scenario_subtitle = format!("{} · {start_kind} Rwy {rwy_label}{model_label}", aircraft.name);
 
-        let pause_clock_text = format_utc_clock(s.utc);
+        let pause_clock_text = format_utc_clock(display_utc_ms);
         let coordinates_text = format_coordinates(s.location.lat / DEG, s.location.lon / DEG);
         let short_name = short_airport_name(&airport.name);
         let destination_icao_and_name = format!("{} · {short_name}", airport.icao);
@@ -358,7 +390,7 @@ fn format_coordinates(lat_deg: f64, lon_deg: f64) -> String {
 }
 
 /// Outcome of routing a [`WindowEvent`] through [`UiController`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct RouteResult {
     /// Action emitted by the product UI, if any.
     pub action: Option<UiEventAction>,
@@ -376,7 +408,7 @@ pub(crate) struct UiController {
     pub handle: UiOverlayHandle<LiveFlightSummary>,
     /// Whether the user had manually held/paused the sim (e.g. `Space`) before entering a modal.
     prior_held: Option<bool>,
-    /// Whether audio is muted via the in-flight HUD button (or `--mute`).
+    /// Whether audio is muted via the in-flight HUD button, Graphics sheet, or `--mute`.
     pub muted: bool,
 }
 
@@ -427,8 +459,13 @@ impl UiController {
             None
         };
 
-        if let Some(UiEventAction::InFlight(InFlightAction::ToggleMute(muted))) = action {
+        if let Some(
+            UiEventAction::InFlight(InFlightAction::ToggleMute(muted))
+            | UiEventAction::Graphics(GraphicsAction::ToggleMute(muted)),
+        ) = action
+        {
             self.muted = muted;
+            self.handle.set_muted(muted);
         }
 
         let consumed = match event {
@@ -543,12 +580,14 @@ impl UiController {
 
     /// Synchronizes `PauseMenu`'s summary, `InFlightHud`'s weather/time pill, `HangarHome`'s
     /// active-flight release card, and `WorldMapPlanner`'s launch labels from the live flight state.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn sync_live_screens(
         &self,
         summary: LiveFlightSummary,
         airport: &Airport,
         runway_id: &str,
         cold: bool,
+        on_runway: bool,
         aircraft: &AircraftDefinition,
     ) {
         let toolbar_weather = format!(
@@ -559,7 +598,7 @@ impl UiController {
         );
         let airport_code = format!("{} · RWY {runway_id}", airport.icao);
         let route_title = short_airport_name(&airport.name);
-        let start_kind = if cold { "Cold & dark" } else { "3 nm final" };
+        let start_kind = hangar_start_kind(cold, on_runway);
         let meta = format!("{start_kind} · {}", summary.pause_clock_text());
         self.handle.set_weather_summary(toolbar_weather);
         self.handle.set_hangar_release(&airport_code, &route_title, &meta, &aircraft.name);
@@ -568,7 +607,25 @@ impl UiController {
     }
 }
 
-/// Logs an explicit notice for Step 2 sub-sheets or unimplemented camera modes (never a silent no-op).
+/// Start-mode label shown in `PauseMenu`'s scenario subtitle.
+pub(crate) fn pause_start_kind(cold: bool, on_runway: bool) -> &'static str {
+    match (cold, on_runway) {
+        (true, _) => "Cold & dark",
+        (false, true) => "Runway ready",
+        (false, false) => "Approach",
+    }
+}
+
+/// Start-mode label shown in `HangarHome`'s active-flight release card.
+pub(crate) fn hangar_start_kind(cold: bool, on_runway: bool) -> &'static str {
+    match (cold, on_runway) {
+        (true, _) => "Cold & dark",
+        (false, true) => "Runway ready",
+        (false, false) => "3 nm final",
+    }
+}
+
+/// Logs an explicit notice for unimplemented camera modes or planned sub-sheets (never a silent no-op).
 pub(crate) fn describe_unimplemented_action(action: UiEventAction) -> Option<&'static str> {
     match action {
         UiEventAction::InFlight(InFlightAction::SelectCamera(CameraMode::FlyBy)) => {
@@ -577,31 +634,309 @@ pub(crate) fn describe_unimplemented_action(action: UiEventAction) -> Option<&'s
         UiEventAction::InFlight(InFlightAction::SelectCamera(CameraMode::Free)) => {
             Some("Free camera mode is not yet implemented")
         }
-        UiEventAction::Hangar(HangarAction::WeightFuelAndPreflight) => {
-            Some("Weight, fuel & preflight sub-sheet is planned for M8 Step 2")
-        }
         UiEventAction::Hangar(HangarAction::TrafficPatternsAndApproaches) => {
-            Some("Traffic patterns & approaches sub-sheet is planned for M8 Step 2")
-        }
-        UiEventAction::Hangar(HangarAction::GraphicsAudioAndScenery) => {
-            Some("Graphics, audio & scenery sub-sheet is planned for M8 Step 2")
-        }
-        UiEventAction::InFlight(InFlightAction::OpenWeatherAndTime)
-        | UiEventAction::Pause(PauseAction::WeatherAndTime) => {
-            Some("Opening dev overlay for weather & time (native popover planned for M8 Step 2)")
+            Some("Traffic patterns & approaches sub-sheet is planned for M8 Step 3")
         }
         _ => None,
     }
 }
 
-/// Maps `WorldMapAction::LaunchFlight(state)` to `(cold, on_runway)` for restarting at the active
-/// airport & runway (Q3: no jump to KJAC).
+/// Maps `WorldMapAction::LaunchFlight(state)` to `(cold, on_runway)` for launching a flight.
 pub(crate) fn launch_start_mode(state: vfs_ui::InitialAircraftState) -> (bool, bool) {
     match state {
         vfs_ui::InitialAircraftState::RampColdAndDark => (true, true),
         vfs_ui::InitialAircraftState::RunwayReady => (false, true),
         vfs_ui::InitialAircraftState::FinalApproach => (false, false),
     }
+}
+
+/// Decides whether `DevOverlay` (`egui`) should be allocated and toggled by `Backquote`.
+///
+/// - Without `--ui`: unchanged (`true`).
+/// - With `--ui` and without `--dev`: quarantined (`false`, never allocated or drawn).
+/// - With `--ui --dev`: enabled (`true`, all engineering tools reachable via `Backquote`).
+pub(crate) const fn should_allocate_dev_overlay(ui_enabled: bool, dev_enabled: bool) -> bool {
+    !ui_enabled || dev_enabled
+}
+
+/// Chooses the opening product UI screen on an interactive `--ui` launch.
+pub(crate) const fn initial_ui_screen(first_run_completed: bool, cli_first_run: bool) -> UiScreen {
+    if !first_run_completed || cli_first_run { UiScreen::FirstRun } else { UiScreen::InFlight }
+}
+
+pub(crate) const fn graphics_preset_to_table(
+    preset: vfs_ui::GraphicsPreset,
+) -> Option<crate::presets::Preset> {
+    match preset {
+        vfs_ui::GraphicsPreset::Performance => Some(crate::presets::Preset::Performance),
+        vfs_ui::GraphicsPreset::Balanced => Some(crate::presets::Preset::Balanced),
+        vfs_ui::GraphicsPreset::Quality => Some(crate::presets::Preset::Quality),
+        vfs_ui::GraphicsPreset::Custom => None,
+    }
+}
+
+pub(crate) fn preset_table_values(output_height: u32) -> [(f32, bool, bool); 3] {
+    crate::presets::Preset::ALL.map(|p| {
+        let g = crate::presets::values(p);
+        let scale = match g.render {
+            crate::presets::RenderSize::Scale(s) => s,
+            crate::presets::RenderSize::Height(h) => (h / output_height.max(1) as f32).clamp(0.5, 1.0),
+        };
+        (scale, g.sharpen, g.reflections)
+    })
+}
+
+/// Builds the single-source attribution list shown in both `FirstRunSheet` and `GraphicsAudioSheet`
+/// from `main.rs::window_credits(...)` plus `vfs_world::stream::ATTRIBUTION` and vendored UI fonts.
+pub(crate) fn ui_attribution_lines(mut session_credits: Vec<String>) -> Vec<String> {
+    if let Some((first, rest)) = vfs_world::stream::ATTRIBUTION.split_first() {
+        session_credits.push((*first).to_owned());
+        if !rest.is_empty() {
+            session_credits.push(rest.join(" "));
+        }
+    }
+    session_credits.push(UI_FONTS_ATTRIBUTION.to_owned());
+    session_credits
+}
+
+/// Converts every airport in `vfs_world::airports::airports()` into [`AirportChoice`] entries with
+/// true headings (`T`) and dimensions in feet for `WorldMapPlanner`.
+pub(crate) fn airport_choices() -> Vec<AirportChoice> {
+    vfs_world::airports::airports()
+        .iter()
+        .map(|ap| AirportChoice {
+            icao: ap.icao.clone(),
+            name: ap.name.clone(),
+            elevation_ft: finite_or(ap.elevation / FOOT, 0.0).round() as i32,
+            runways: ap
+                .runways
+                .iter()
+                .map(|r| RunwayChoice {
+                    id: r.id.clone(),
+                    heading_true_deg: normalize_deg(r.heading / DEG).round() as i32 % 360,
+                    length_ft: finite_or(r.length / FOOT, 0.0).round() as i32,
+                    width_ft: finite_or(r.width / FOOT, 0.0).round() as i32,
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+/// Builds read-only [`AircraftHandbookSpecs`] strictly from `aircraft` and the single-source start
+/// fuel function (zero hardcoded Trainer 180 or MTOW literals).
+pub(crate) fn preflight_specs_from(
+    aircraft: &AircraftDefinition,
+    start_fuel_kg: f64,
+) -> AircraftHandbookSpecs {
+    let fuel_cap_kg = finite_or(aircraft.fuel_capacity.max(0.0), 0.0);
+    let start_kg = finite_or(start_fuel_kg.clamp(0.0, fuel_cap_kg), 0.0);
+    AircraftHandbookSpecs {
+        name: aircraft.name.clone(),
+        registration: UNKNOWN_FIELD.to_owned(),
+        empty_mass_kg: finite_or(aircraft.empty_mass.max(0.0), 0.0),
+        payload_mass_kg: finite_or(aircraft.payload_mass.max(0.0), 0.0),
+        fuel_capacity_kg: fuel_cap_kg,
+        start_fuel_kg: start_kg,
+        kg_per_us_gal: KG_PER_US_GAL_100LL,
+        v_stall_clean_kt: finite_or(aircraft.v_speeds.stall_clean / KNOT, 0.0),
+        v_stall_flaps_kt: finite_or(aircraft.v_speeds.stall_landing / KNOT, 0.0),
+        v_y_kt: finite_or(aircraft.v_speeds.best_climb / KNOT, 0.0),
+        v_approach_kt: finite_or(aircraft.v_speeds.approach / KNOT, 0.0),
+        v_flaps_max_kt: finite_or(aircraft.v_speeds.flaps_max / KNOT, 0.0),
+        v_ne_kt: finite_or(aircraft.v_speeds.never_exceed / KNOT, 0.0),
+    }
+}
+
+/// Converts a clamped [`WeatherDraft`] into the exact `dev::Request` sequence that `dev.rs` uses,
+/// guaranteeing flight recording and replay parity.
+pub(crate) fn weather_draft_to_requests(base: Weather, draft: &WeatherDraft) -> Vec<dev::Request> {
+    let d = draft.clamped();
+    let weather = Weather {
+        wind_direction: f64::from(d.wind_dir_deg),
+        wind_speed: f64::from(d.wind_speed_kt) * KNOT,
+        gust: f64::from(d.wind_gust_kt) * KNOT,
+        qnh: f64::from(d.qnh_hpa),
+        cloud_coverage: f64::from(d.cumulus_cover),
+        cloud_base: f64::from(d.cloud_base_ft) * FOOT,
+        ..base
+    };
+    vec![
+        dev::Request::Sim(flight::Command::Weather(weather)),
+        dev::Request::Cirrus(dev::Cirrus { cover: d.cirrus_cover, base_agl: 7_500.0 }),
+        dev::Request::Rain(d.rain),
+        dev::Request::Snow(d.snow),
+        dev::Request::Wetness(d.wetness),
+        dev::Request::SnowCover(d.snow_cover),
+    ]
+}
+
+/// Builds a [`WeatherDraft`] from the live session's weather & precipitation state.
+pub(crate) fn weather_draft_from_live(
+    weather: &Weather,
+    cirrus: dev::Cirrus,
+    rain: f32,
+    snow: f32,
+    wetness: f32,
+    snow_cover: f32,
+) -> WeatherDraft {
+    WeatherDraft {
+        wind_dir_deg: normalize_deg(weather.wind_direction) as f32,
+        wind_speed_kt: finite_or(weather.wind_speed / KNOT, 0.0) as f32,
+        wind_gust_kt: finite_or(weather.gust / KNOT, 0.0) as f32,
+        qnh_hpa: finite_or(weather.qnh, 1013.25) as f32,
+        cumulus_cover: finite_or(weather.cloud_coverage, 0.0) as f32,
+        cloud_base_ft: finite_or(weather.cloud_base / FOOT, 3_500.0) as f32,
+        cirrus_cover: cirrus.cover,
+        rain,
+        snow,
+        wetness,
+        snow_cover,
+    }
+    .clamped()
+}
+
+pub(crate) const fn season_to_dev(season: SeasonChoice) -> dev::Season {
+    match season {
+        SeasonChoice::Auto => dev::Season::Auto,
+        SeasonChoice::Spring => dev::Season::Spring,
+        SeasonChoice::Summer => dev::Season::Summer,
+        SeasonChoice::Autumn => dev::Season::Autumn,
+        SeasonChoice::Winter => dev::Season::Winter,
+    }
+}
+
+pub(crate) const fn dev_to_season(season: dev::Season) -> SeasonChoice {
+    match season {
+        dev::Season::Spring => SeasonChoice::Spring,
+        dev::Season::Summer => SeasonChoice::Summer,
+        dev::Season::Autumn => SeasonChoice::Autumn,
+        dev::Season::Winter => SeasonChoice::Winter,
+        dev::Season::Auto | dev::Season::Day(_) | dev::Season::Date(_) => SeasonChoice::Auto,
+    }
+}
+
+/// Extracts UTC minutes since midnight (`0..1440`) from epoch milliseconds.
+pub(crate) fn utc_minutes_from_ms(utc_ms: f64) -> u16 {
+    if !utc_ms.is_finite() {
+        return 19 * 60 + 30;
+    }
+    DateTime::from_timestamp_millis(utc_ms.round() as i64)
+        .map_or(19 * 60 + 30, |dt| (dt.hour() * 60 + dt.minute()) as u16)
+}
+
+/// Computes the millisecond offset needed so `sim_utc_ms + offset` lands on `target_minutes` UTC
+/// on the same calendar day as `sim_utc_ms`.
+pub(crate) fn utc_offset_for_minutes(sim_utc_ms: f64, target_minutes: u16) -> f64 {
+    let cur = i64::from(utc_minutes_from_ms(sim_utc_ms));
+    let want = i64::from(target_minutes % 1440);
+    ((want - cur) * 60_000) as f64
+}
+
+/// Live METAR fetch & easing controller shared by `WeatherTimeSheet` when `--ui` runs with or
+/// without `--dev`, using `dev.rs`'s exact `Metar` / `Live` / `*_from_metar` logic.
+#[derive(Default)]
+pub(crate) struct UiMetarSession {
+    metar: dev::Metar,
+    live: dev::Live,
+    pub(crate) last_raw: Option<String>,
+    pub(crate) last_observed: Option<String>,
+    pub(crate) last_error: Option<String>,
+}
+
+impl UiMetarSession {
+    pub(crate) fn is_live(&self) -> bool {
+        self.live.on
+    }
+
+    pub(crate) fn set_live(&mut self, on: bool, airport: &Airport, base: Weather) {
+        self.live.on = on;
+        if on {
+            self.live.next_fetch = None;
+            self.live.jump = self.last_raw.is_none();
+            if !self.metar.fetching() {
+                self.metar.fetch(airport, base);
+            }
+        } else {
+            self.live.ease = None;
+        }
+    }
+
+    pub(crate) fn cancel_live_on_manual_edit(&mut self) {
+        self.live.on = false;
+        self.live.ease = None;
+    }
+
+    pub(crate) fn fetch_now(&mut self, airport: &Airport, base: Weather) {
+        self.last_error = None;
+        self.live.ease = None;
+        self.live.jump = true;
+        self.metar.fetch(airport, base);
+    }
+
+    pub(crate) fn restarted(&mut self) {
+        self.live.ease = None;
+        self.live.next_fetch = None;
+        self.live.jump = true;
+        self.last_raw = None;
+        self.last_observed = None;
+        self.last_error = None;
+    }
+
+    /// Advances live METAR polling & easing, returning any `dev::Request`s to apply and whether
+    /// the METAR status text changed.
+    pub(crate) fn poll(
+        &mut self,
+        airport: &Airport,
+        current: dev::Shown,
+        now: Instant,
+    ) -> (Vec<dev::Request>, bool) {
+        let mut requests = Vec::new();
+        let mut status_changed = false;
+        if self.live.fetch_due(now, self.metar.fetching()) {
+            self.metar.fetch(airport, current.weather);
+        }
+        let had_report = self.metar.raw(&airport.icao).is_some();
+        match self.metar.poll(&airport.icao) {
+            Some(Ok(obs)) => {
+                status_changed = true;
+                self.last_raw = Some(obs.raw.clone());
+                self.last_observed = Some(obs.observed_at.clone());
+                self.last_error = None;
+                let to = dev::Shown {
+                    weather: dev::weather_from_metar(&obs),
+                    wetness: dev::wetness_from_metar(&obs.raw),
+                    rain: dev::rain_from_metar(&obs.raw),
+                    snow: dev::snow_from_metar(&obs.raw),
+                    snow_cover: dev::snow_cover_from_metar(&obs.raw),
+                    cirrus: dev::cirrus_from_metar(&obs),
+                };
+                if self.live.eases(had_report) {
+                    self.live.ease = Some(dev::Ease { from: current, to, start: now });
+                    self.live.last_step = None;
+                } else {
+                    push_shown_requests(to, &mut requests);
+                }
+            }
+            Some(Err(err)) => {
+                status_changed = true;
+                self.last_error = Some(err);
+            }
+            None => {}
+        }
+        if let Some(shown) = self.live.step(now) {
+            push_shown_requests(shown, &mut requests);
+        }
+        (requests, status_changed)
+    }
+}
+
+fn push_shown_requests(shown: dev::Shown, requests: &mut Vec<dev::Request>) {
+    requests.push(dev::Request::Sim(flight::Command::Weather(shown.weather)));
+    requests.push(dev::Request::Wetness(shown.wetness));
+    requests.push(dev::Request::Rain(shown.rain));
+    requests.push(dev::Request::Snow(shown.snow));
+    requests.push(dev::Request::SnowCover(shown.snow_cover));
+    requests.push(dev::Request::Cirrus(shown.cirrus));
 }
 
 /// Kept for exhaustiveness verification in tests.
@@ -706,7 +1041,7 @@ mod tests {
         };
 
         let mut snap = sample_snapshot(43.65, -110.73);
-        let kjac_sum = LiveFlightSummary::from_live(&snap, &kjac, "19", &weather, &aircraft, false);
+        let kjac_sum = LiveFlightSummary::from_live(&snap, &kjac, "19", &weather, &aircraft, false, false);
         assert!((kjac_sum.altitude_ft() - 7_340.0).abs() < 1e-6);
         assert!((kjac_sum.altitude_agl_ft() - 889.0).abs() < 1e-6);
         assert!((kjac_sum.airspeed_kt() - 108.0).abs() < 1e-6);
@@ -737,7 +1072,7 @@ mod tests {
             ground: None,
         });
         let kjac_with_gust_frame =
-            LiveFlightSummary::from_live(&snap, &kjac, "19", &weather, &aircraft, false);
+            LiveFlightSummary::from_live(&snap, &kjac, "19", &weather, &aircraft, false, false);
         assert_eq!(kjac_with_gust_frame.wind_dir_deg(), kjac_sum.wind_dir_deg());
         assert_eq!(kjac_with_gust_frame.wind_speed_kt(), kjac_sum.wind_speed_kt());
         assert_eq!(kjac_with_gust_frame.wind_crosswind_note(), kjac_sum.wind_crosswind_note());
@@ -745,7 +1080,8 @@ mod tests {
         // KBOS must carry zero KJAC or Teton strings anywhere.
         let kbos_rwy = kbos.runways[0].id.clone();
         let kbos_snap = sample_snapshot(42.3656, -71.0096);
-        let kbos_sum = LiveFlightSummary::from_live(&kbos_snap, &kbos, &kbos_rwy, &weather, &aircraft, true);
+        let kbos_sum =
+            LiveFlightSummary::from_live(&kbos_snap, &kbos, &kbos_rwy, &weather, &aircraft, true, true);
         for text in [
             kbos_sum.scenario_title(),
             kbos_sum.scenario_subtitle(),
@@ -791,7 +1127,7 @@ mod tests {
             sys.engine.fuel_flow_kg_s = 0.0;
         }
         let calm = Weather { wind_speed: 0.0, gust: 0.0, ..Weather::default() };
-        let sum = LiveFlightSummary::from_live(&cold, &kjac, "19", &calm, &aircraft, true);
+        let sum = LiveFlightSummary::from_live(&cold, &kjac, "19", &calm, &aircraft, true, true);
         assert!(sum.altitude_ft().is_finite());
         assert!(sum.altitude_agl_ft().is_finite());
         assert!(sum.airspeed_kt().is_finite());
@@ -853,12 +1189,16 @@ mod tests {
             }
         }
 
-        // On every modal screen, none of FLIGHT_KEYS reaches flight_key.
+        // On every modal screen (Step 1 + Step 2 + First-Run), none of FLIGHT_KEYS reaches flight_key.
         for modal_screen in [
             UiScreen::PauseMenu,
             UiScreen::HangarHome,
             UiScreen::WorldMapPlanner,
             UiScreen::ControlsCalibration,
+            UiScreen::WeatherTime,
+            UiScreen::GraphicsAudio,
+            UiScreen::Preflight,
+            UiScreen::FirstRun,
         ] {
             let handle = UiOverlayHandle::detached(1280, 720, LiveFlightSummary::default());
             handle.set_screen(modal_screen);
@@ -927,7 +1267,7 @@ mod tests {
             false,
         );
         let r_leave = ui.route_event(&click_left(), true, false);
-        assert_eq!(r_leave.action, Some(UiEventAction::Pause(PauseAction::ResumeFlight)));
+        assert_eq!(r_leave.action, Some(UiEventAction::Pause(vfs_ui::PauseAction::ResumeFlight)));
         assert_eq!(r_leave.modal_hold, Some(false));
         assert_eq!(handle.screen(), UiScreen::InFlight);
 
@@ -1095,10 +1435,160 @@ mod tests {
                 &Weather::default(),
                 &ac2,
                 true,
+                on_runway,
             );
             assert!(sum.destination_icao_and_name().starts_with("KBOS"));
             assert!(sum.scenario_subtitle().ends_with(expected_label));
         }
+    }
+
+    #[test]
+    fn gate_8_2_2_weather_sheet_change_replays_bit_for_bit() {
+        let kjac = world::airport("KJAC").expect("KJAC");
+        let surface = Arc::new(test_surface(&kjac));
+        let start = flight::approach_start(&kjac, "19", &surface).expect("approach");
+        let terrain = Arc::new(vfs_sim::terrain::AnalyticTerrain::new(kjac.lat, kjac.lon, kjac.elevation));
+        let env = EnvironmentSnapshot {
+            terrain,
+            weather: Weather::default(),
+            utc: flight::afternoon_utc(),
+            turbulence_seed: 1,
+        };
+        let (mut eng, ac) =
+            flight::engine(env.clone(), &start, SystemsInitialCondition::Running, flight::Model::Systems)
+                .expect("engine");
+        for _ in 0..30 {
+            eng.step().expect("step before weather edit");
+        }
+
+        // Apply a WeatherTimeSheet edit via weather_draft_to_requests (exact same Command path as dev.rs).
+        let draft = WeatherDraft {
+            wind_dir_deg: 245.0,
+            wind_speed_kt: 14.0,
+            wind_gust_kt: 20.0,
+            qnh_hpa: 1004.0,
+            cumulus_cover: 0.65,
+            cloud_base_ft: 2_800.0,
+            cirrus_cover: 0.30,
+            rain: 0.25,
+            snow: 0.0,
+            wetness: 0.40,
+            snow_cover: 0.0,
+        };
+        let reqs = weather_draft_to_requests(eng.environment.weather, &draft);
+        let mut applied_weather = None;
+        for req in reqs {
+            if let dev::Request::Sim(flight::Command::Weather(w)) = req {
+                let checked = vfs_sim::validation::checked_weather(&w).expect("valid weather");
+                eng.environment.weather = checked;
+                applied_weather = Some(checked);
+            }
+        }
+        assert!(applied_weather.is_some(), "weather_draft_to_requests must emit Sim(Command::Weather)");
+        for _ in 0..30 {
+            eng.step().expect("step after weather edit");
+        }
+        let recorded_final = eng.snapshot().expect("final snapshot");
+        let recording = eng.recording().expect("recording");
+        let bytes = recording.to_bytes().expect("serialize recording");
+        let restored = vfs_sim::recording::Recording::from_bytes(&bytes, &ac).expect("deserialize recording");
+
+        let (mut replay_eng, _) =
+            flight::engine(env, &start, SystemsInitialCondition::Running, flight::Model::Systems)
+                .expect("replay engine");
+        let mut session = replay_eng.begin_replay(restored).expect("begin replay");
+        let progress = session.advance(&mut replay_eng, 100).expect("advance replay");
+        assert!(matches!(progress, vfs_sim::engine::ReplayProgress::Complete(_)));
+        let replayed_final = replay_eng.snapshot().expect("replayed snapshot");
+
+        // Exact bit-for-bit equality across the entire packed simulation state + applied weather.
+        assert_eq!(
+            vfs_sim::dynamics::pack(&recorded_final.state).map(f64::to_bits),
+            vfs_sim::dynamics::pack(&replayed_final.state).map(f64::to_bits)
+        );
+        assert_eq!(replay_eng.environment.weather.qnh.to_bits(), applied_weather.unwrap().qnh.to_bits());
+        assert_eq!(
+            replay_eng.environment.weather.wind_speed.to_bits(),
+            applied_weather.unwrap().wind_speed.to_bits()
+        );
+    }
+
+    #[test]
+    fn gate_8_2_2_preflight_airport_picker_attribution_mute_sync_and_dev_quarantine() {
+        // 1. PreflightSheet reads real AircraftDefinition + single-source start fuel (zero literals).
+        let mut custom_ac = flight::Model::Systems.aircraft();
+        custom_ac.name = "Custom Bush 220".to_owned();
+        custom_ac.empty_mass = 812.0;
+        custom_ac.payload_mass = 195.0;
+        custom_ac.fuel_capacity = 180.0;
+        custom_ac.v_speeds.never_exceed = 145.0 * KNOT;
+        let specs = preflight_specs_from(&custom_ac, flight::default_start_fuel_kg(&custom_ac));
+        assert_eq!(specs.name, "Custom Bush 220");
+        assert!((specs.empty_mass_kg - 812.0).abs() < 1e-6);
+        assert!((specs.payload_mass_kg - 195.0).abs() < 1e-6);
+        assert!((specs.fuel_capacity_kg - 180.0).abs() < 1e-6);
+        assert!((specs.fuel_capacity_us_gal() - 180.0 / KG_PER_US_GAL_100LL).abs() < 1e-6);
+        assert!((specs.start_fuel_kg - 180.0).abs() < 1e-6);
+        assert!((specs.v_ne_kt - 145.0).abs() < 1e-6);
+
+        // 2. WorldMapPlanner lists every airport in vfs_world::airports::airports() with true headings.
+        let table = vfs_world::airports::airports();
+        let choices = airport_choices();
+        assert_eq!(choices.len(), table.len());
+        for ap in table {
+            let found = choices.iter().find(|c| c.icao == ap.icao).expect("airport in choices");
+            assert_eq!(found.runways.len(), ap.runways.len());
+            for r in &found.runways {
+                assert!(
+                    r.display_label().contains("°T"),
+                    "true heading label T missing: {}",
+                    r.display_label()
+                );
+            }
+        }
+        assert!(choices.iter().any(|c| c.icao == "KJAC"));
+        assert!(choices.iter().any(|c| c.icao == "KBOS"));
+
+        // 3. Single-source attribution matches main.rs::credits(buildings, snow) verbatim + Terrarium + fonts.
+        for (buildings, snow) in [(true, false), (false, true), (true, true)] {
+            let base = crate::credits(buildings, snow);
+            let combined = ui_attribution_lines(base.clone());
+            assert_eq!(&combined[..base.len()], base.as_slice());
+            let joined = combined.join("\n");
+            for line in vfs_world::stream::ATTRIBUTION {
+                assert!(joined.contains(line), "missing Terrarium attribution line: {line}");
+            }
+            assert!(combined.iter().any(|l| l == UI_FONTS_ATTRIBUTION));
+        }
+
+        // 4. First-Run gating & quarantine notice propagation.
+        assert_eq!(initial_ui_screen(false, false), UiScreen::FirstRun);
+        assert_eq!(initial_ui_screen(true, false), UiScreen::InFlight);
+        assert_eq!(initial_ui_screen(true, true), UiScreen::FirstRun);
+        let handle = UiOverlayHandle::detached(1280, 720, LiveFlightSummary::default());
+        let notice = "Previous settings file was unreadable and saved as settings.toml.bad-20261213";
+        handle.set_quarantine_notice(Some(notice.to_owned()));
+        let mut ctrl = UiController::new(handle.clone(), false);
+
+        // 5. Bidirectional mute sync between GraphicsAudioSheet and InFlightHud.
+        handle.set_screen(UiScreen::GraphicsAudio);
+        let g_layout = vfs_ui::GraphicsAudioSheet::new().ensure_layout(1280, 720).clone();
+        let mute_r = g_layout.mute_rect;
+        let _ = ctrl.route_event(
+            &move_cursor((mute_r.x0 + mute_r.x1) * 0.5, (mute_r.y0 + mute_r.y1) * 0.5),
+            true,
+            false,
+        );
+        let r = ctrl.route_event(&click_left(), true, false);
+        assert_eq!(r.action, Some(UiEventAction::Graphics(GraphicsAction::ToggleMute(true))));
+        assert!(ctrl.muted);
+        assert!(!ctrl.audio_active(false, false, false));
+        handle.with_in_flight_mut(|hud| assert!(hud.audio_muted, "InFlightHud must reflect Graphics mute"));
+
+        // 6. DevOverlay quarantine (--dev required under --ui; without --ui unchanged).
+        assert!(!should_allocate_dev_overlay(true, false), "--ui without --dev must quarantine DevOverlay");
+        assert!(should_allocate_dev_overlay(true, true), "--ui --dev must allow DevOverlay");
+        assert!(should_allocate_dev_overlay(false, false), "without --ui must stay unchanged");
     }
 
     #[test]
@@ -1122,7 +1612,7 @@ mod tests {
         snap.sensors.heading = 20.0;
         snap.sensors.track = 22.0;
         snap.sensors.location.altitude = 1_000.0 * FOOT;
-        let summary = LiveFlightSummary::from_live(&snap, &kbos, &rwy, &weather, &aircraft, false);
+        let summary = LiveFlightSummary::from_live(&snap, &kbos, &rwy, &weather, &aircraft, false, false);
 
         let (lat, lon) = (42.3656 * DEG, -71.0096 * DEG);
         let [north, east, down] = vfs_core::geodesy::ned_basis(lat, lon);
@@ -1174,7 +1664,7 @@ mod tests {
             handle.set_scale_factor(scale);
             let ctrl = UiController::new(handle.clone(), false);
             ctrl.load_mapping_into_controls(&AxisMapping::default());
-            ctrl.sync_live_screens(summary.clone(), &kbos, &rwy, false, &aircraft);
+            ctrl.sync_live_screens(summary.clone(), &kbos, &rwy, false, false, &aircraft);
             capture.renderer_mut().add_overlay(Box::new(pass));
 
             for (name, screen) in screens {
@@ -1200,5 +1690,246 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    #[test]
+    fn gate_8_2_4_headless_vello_renders_step2_screens_at_1x_and_2x() -> anyhow::Result<()> {
+        let kbos = world::airport("KBOS").expect("KBOS");
+        let rwy = kbos.runways[0].id.clone();
+        let aircraft = flight::Model::M7GroundWind.aircraft();
+        let weather = Weather {
+            wind_direction: 270.0,
+            wind_speed: 12.0 * KNOT,
+            gust: 18.0 * KNOT,
+            qnh: 1015.0,
+            cloud_coverage: 0.45,
+            cloud_base: 3_800.0 * FOOT,
+            ..Weather::default()
+        };
+        let mut snap = sample_snapshot(42.3130, -71.0358);
+        snap.sensors.altitude_indicated = 1_000.0 * FOOT;
+        snap.sensors.agl = 980.0 * FOOT;
+        snap.sensors.ias = 68.0 * KNOT;
+        snap.controls.flaps = 0.5;
+        snap.sensors.heading = 20.0;
+        snap.sensors.track = 22.0;
+        snap.sensors.location.altitude = 1_000.0 * FOOT;
+        let summary = LiveFlightSummary::from_live(&snap, &kbos, &rwy, &weather, &aircraft, false, false);
+
+        let (lat, lon) = (42.3656 * DEG, -71.0096 * DEG);
+        let [north, east, down] = vfs_core::geodesy::ned_basis(lat, lon);
+        let direction = |heading_deg: f64, pitch_deg: f64| {
+            let h = heading_deg * DEG;
+            let p = pitch_deg * DEG;
+            let horiz = vfs_core::math::add(
+                vfs_core::math::scale(north, h.cos()),
+                vfs_core::math::scale(east, h.sin()),
+            );
+            let v = vfs_core::math::add(
+                vfs_core::math::scale(horiz, p.cos()),
+                vfs_core::math::scale(down, -p.sin()),
+            );
+            vfs_render::glam::Vec3::new(v[0] as f32, v[1] as f32, v[2] as f32)
+        };
+        let inputs = vfs_render::FrameInputs {
+            eye_ecef: vfs_render::glam::DVec3::from(vfs_core::geodesy::to_ecef(lat, lon, 300.0)),
+            forward: direction(270.0, -3.0),
+            up: vfs_render::glam::Vec3::new(-down[0] as f32, -down[1] as f32, -down[2] as f32),
+            fov_y: 55_f32.to_radians(),
+            sun: direction(225.0, 26.0),
+            exposure: vfs_render::Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+
+        let out_dir = std::env::var_os("VFS_M8_STEP2_CAPTURES").map(std::path::PathBuf::from);
+        if let Some(dir) = &out_dir {
+            std::fs::create_dir_all(dir)?;
+        }
+
+        let attr = ui_attribution_lines(crate::credits(true, false));
+        let screens = [
+            ("06-weather-time", UiScreen::WeatherTime),
+            ("07-graphics-audio", UiScreen::GraphicsAudio),
+            ("08-preflight", UiScreen::Preflight),
+            ("09-first-run", UiScreen::FirstRun),
+            ("10-world-map-kbos", UiScreen::WorldMapPlanner),
+        ];
+
+        for (scale_name, scale, width, height) in
+            [("1x", 1.0_f64, 1280_u32, 720_u32), ("2x", 2.0_f64, 2560_u32, 1440_u32)]
+        {
+            let Some(mut capture) = Capture::for_test(width, height) else {
+                return Ok(());
+            };
+            let baseline = capture.frame(&inputs)?;
+            let (pass, handle) =
+                UiOverlayPass::new(capture.gpu(), CAPTURE_FORMAT, width, height, summary.clone())?;
+            handle.set_scale_factor(scale);
+            let ctrl = UiController::new(handle.clone(), false);
+            ctrl.load_mapping_into_controls(&AxisMapping::default());
+            handle.set_world_map_airports(airport_choices());
+            ctrl.sync_live_screens(summary.clone(), &kbos, &rwy, false, false, &aircraft);
+            handle.set_weather_sheet_state(
+                false,
+                weather_draft_from_live(&weather, dev::Cirrus::default(), 0.0, 0.0, 0.2, 0.0),
+                19 * 60 + 30,
+                SeasonChoice::Summer,
+            );
+            handle.set_weather_metar_status(
+                Some("KBOS 111954Z 27012G18KT 10SM SCT038 22/11 A2997".to_owned()),
+                Some("19:54Z".to_owned()),
+                None,
+            );
+            handle.set_graphics_state(vfs_ui::GraphicsState {
+                preset: vfs_ui::GraphicsPreset::Balanced,
+                preset_values: preset_table_values(height),
+                render_scale: 1.0,
+                sharpen: true,
+                reflections: true,
+                audio_muted: false,
+                in_flight: false,
+                cache_path_label: "~/.cache/vectorfs".to_owned(),
+                cache_size_mb: Some(148.4),
+                cache_clear_scheduled: false,
+                attribution_lines: attr.clone(),
+            });
+            handle.set_preflight_specs(preflight_specs_from(
+                &aircraft,
+                flight::default_start_fuel_kg(&aircraft),
+            ));
+            handle.set_preflight_start_state(InitialAircraftState::FinalApproach);
+            handle.set_first_run_info(
+                "~/.cache/vectorfs",
+                Some("Standard Flight Stick (USB)".to_owned()),
+                attr.clone(),
+            );
+            capture.renderer_mut().add_overlay(Box::new(pass));
+
+            for (name, screen) in screens {
+                let parent = match screen {
+                    UiScreen::WeatherTime => UiScreen::InFlight,
+                    _ => UiScreen::HangarHome,
+                };
+                handle.set_screen(parent);
+                handle.set_screen(screen);
+                let pixels = capture.frame(&inputs)?;
+                let changed = pixels
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(baseline.as_chunks::<4>().0.iter())
+                    .filter(|(a, b)| a != b)
+                    .count();
+                assert!(changed > 500, "{name}@{scale_name}: overlay drew only {changed} pixels");
+                if let Some(dir) = &out_dir {
+                    write_rgba_png(&dir.join(format!("{name}-{scale_name}.png")), width, height, &pixels)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn gate_8_2_2_graphics_sheet_presets_match_presets_table() {
+        let table_values = preset_table_values(900);
+        let mut sheet = vfs_ui::GraphicsAudioSheet::new();
+        sheet.set_state(vfs_ui::GraphicsState { preset_values: table_values, ..Default::default() });
+        let layout = sheet.ensure_layout(1280, 720).clone();
+
+        for (i, preset) in vfs_ui::GraphicsPreset::SELECTABLE.into_iter().enumerate() {
+            let rect = layout.preset_rects[i];
+            let _ =
+                sheet.handle_event(&move_cursor((rect.x0 + rect.x1) * 0.5, (rect.y0 + rect.y1) * 0.5), 1.0);
+            let act = sheet.handle_event(&click_left(), 1.0);
+            assert_eq!(act, Some(vfs_ui::GraphicsAction::SelectPreset(preset)));
+
+            let mapped = graphics_preset_to_table(preset).expect("named preset");
+            let expected = crate::presets::values(mapped);
+            let crate::presets::RenderSize::Scale(expected_scale) = expected.render else {
+                panic!("expected RenderSize::Scale for {preset:?}");
+            };
+            assert!(
+                (sheet.state().render_scale - expected_scale).abs() < 1e-6,
+                "{preset:?}: sheet scale {} != presets::values scale {expected_scale}",
+                sheet.state().render_scale
+            );
+            assert_eq!(sheet.state().sharpen, expected.sharpen, "{preset:?}: sharpen");
+            assert_eq!(sheet.state().reflections, expected.reflections, "{preset:?}: reflections");
+            assert_eq!(
+                vfs_ui::GraphicsPreset::classify_with(
+                    preset,
+                    table_values,
+                    expected_scale,
+                    expected.sharpen,
+                    expected.reflections,
+                ),
+                preset,
+                "{preset:?} must classify back to itself cleanly"
+            );
+            assert!(
+                vfs_ui::RENDER_SCALES.iter().any(|&step| (step - expected_scale).abs() < 1e-6),
+                "{preset:?} scale {expected_scale} must sit on RENDER_SCALES"
+            );
+        }
+
+        assert_eq!(graphics_preset_to_table(vfs_ui::GraphicsPreset::Custom), None);
+        let defaults = crate::settings::UiSettings::default();
+        let balanced = crate::presets::values(crate::presets::Preset::Balanced);
+        assert_eq!(crate::presets::RenderSize::Scale(defaults.render_scale), balanced.render);
+        assert_eq!(defaults.sharpen, balanced.sharpen);
+        assert_eq!(defaults.reflections, balanced.reflections);
+    }
+
+    #[test]
+    fn runway_ready_labels_pause_and_hangar_screens() {
+        let aircraft = flight::Model::Systems.aircraft();
+        let kjac = world::airport("KJAC").expect("KJAC");
+        let weather = Weather::default();
+        let snap = sample_snapshot(43.6073, -110.7377);
+
+        let ready = LiveFlightSummary::from_live_at_utc(
+            &snap,
+            snap.sensors.utc,
+            &kjac,
+            "19",
+            &weather,
+            &aircraft,
+            false,
+            true,
+        );
+        let approach = LiveFlightSummary::from_live_at_utc(
+            &snap,
+            snap.sensors.utc,
+            &kjac,
+            "19",
+            &weather,
+            &aircraft,
+            false,
+            false,
+        );
+        let cold = LiveFlightSummary::from_live_at_utc(
+            &snap,
+            snap.sensors.utc,
+            &kjac,
+            "19",
+            &weather,
+            &aircraft,
+            true,
+            true,
+        );
+
+        assert!(ready.scenario_subtitle().contains("Runway ready"), "{}", ready.scenario_subtitle());
+        assert!(approach.scenario_subtitle().contains("Approach"), "{}", approach.scenario_subtitle());
+        assert!(cold.scenario_subtitle().contains("Cold & dark"), "{}", cold.scenario_subtitle());
+
+        assert_eq!(hangar_start_kind(false, true), "Runway ready");
+        assert_eq!(hangar_start_kind(false, false), "3 nm final");
+        assert_eq!(hangar_start_kind(true, true), "Cold & dark");
+        assert_eq!(hangar_start_kind(true, false), "Cold & dark");
+
+        assert_eq!(pause_start_kind(false, true), "Runway ready");
+        assert_eq!(pause_start_kind(false, false), "Approach");
+        assert_eq!(pause_start_kind(true, true), "Cold & dark");
+        assert_eq!(pause_start_kind(true, false), "Cold & dark");
     }
 }

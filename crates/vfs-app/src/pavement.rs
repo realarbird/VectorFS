@@ -184,10 +184,12 @@ impl PavementLoad {
     }
 
     /// The stream took OpenFreeMap's newer planet: what was collected is of the old one, and a
-    /// layout's tiles must be of one planet.
+    /// layout's tiles must be of one planet. The area is collected afresh, so a tile that got no
+    /// answer of the old planet is still to be asked of the new (Antigravity's review).
     pub fn restart(&mut self) {
         if let State::Waiting(tiles) = &mut self.state {
             tiles.clear();
+            self.unanswered.clear();
         }
     }
 
@@ -410,6 +412,42 @@ mod tests {
         let mut ground = surface();
         assert!(!install(&mut load, true, &mut ground), "all or nothing");
         assert_eq!(ground.patch_hash(), runway_only);
+    }
+
+    /// m8-pavement-retry.md, the review follow-up: a newer planet collects the area afresh, a
+    /// tile that got no answer of the old planet included.
+    #[test]
+    fn a_newer_planet_asks_again_for_a_tile_that_got_no_answer() {
+        let tiles = tiles();
+        let unreached = || VectorError::Unreached("offline".into());
+        let runway_only = surface().patch_hash().to_owned();
+
+        // (a) The start waits for the fresh collection by its normal rule.
+        let mut load = PavementLoad::generating(&kjac(), true);
+        load.failed(tiles[5].key, &unreached());
+        assert!(load.settled());
+        load.offer(&tiles[0]);
+        load.failed(tiles[1].key, &VectorError::SourceGenerationChanged);
+        load.restart();
+        assert!(!load.settled(), "the newer planet hasn't been asked for tile 5 yet");
+        assert!(!may_start(true, true, load.settled(), 1.0, LIMIT));
+        assert!(may_start(true, true, load.settled(), LIMIT + 0.5, LIMIT));
+        assert_eq!(load.missing(), Some(Missing::Late));
+        assert_eq!(load.wanted(), area(&kjac()).unwrap().as_slice());
+
+        // (b) No answer of the newer planet either: unanswered again.
+        load.failed(tiles[5].key, &unreached());
+        assert!(load.settled());
+        assert_eq!(load.missing(), Some(Missing::Unanswered));
+
+        // (c) Every tile comes: the layout is made, and the next held flight installs it.
+        for tile in &tiles {
+            load.offer(tile);
+        }
+        let mut ground = surface();
+        assert!(install(&mut load, true, &mut ground));
+        assert_ne!(ground.patch_hash(), runway_only);
+        assert_eq!(load.missing(), None);
     }
 
     /// Gate 6: a layout ready after the flight started isn't installed, and the surface's patch

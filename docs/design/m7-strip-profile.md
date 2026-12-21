@@ -101,7 +101,8 @@ The lead's answers to both rounds of questions are in the last section.
      stations.
    - Its model space is x forward, y up, z right, with the origin at the body datum, the dry CG
      (`assets-src/blender/CONVENTIONS.md`). So body FRD = (x, z, −y).
-3. **The handbook rows**: `tests/acceptance/support/reference-c172s.ts`. Geometry only for the
+3. **The handbook rows**: `tests/acceptance/support/reference-c172s.ts` (since M8 part 8, its Rust
+   port `reference_c172s` in `crates/vfs-sim/tests/acceptance.rs`). Geometry only for the
    area. Its stall speeds (Figure 5-3: 53, 50 and 48 KCAS at 2,550 lb) give the CL_max that
    slice 4 calibrates toward: 1.54 flaps up, 1.73 flaps 10, 1.88 flaps 30. The stall horn
    sounds 5 to 10 kt above the stall (page 4-30).

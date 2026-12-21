@@ -1,16 +1,18 @@
 //! Background tile fetching. A few worker threads take the most wanted tile, read it from the disk
-//! cache or fetch it over HTTPS, decode it off the caller's thread and hand the result back.
-//! Callers replace the wanted list every frame, so stale requests never reach the network.
-mod cache;
+//! cache, the seed (m8-offline-seed.md) or over HTTPS, decode it off the caller's thread and hand
+//! the result back. Callers replace the wanted list every frame, so stale requests never reach the
+//! network.
+pub(crate) mod cache;
 
 use crate::airports::Airport;
 use crate::error::WorldError;
+use crate::seed::SeedLayer;
 use crate::surface::{SurfaceSnapshot, WorldTerrain};
 use crate::tiles::{CONTACT_ZOOM, TerrainTile, TileKey};
 use cache::CacheBudget;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -31,6 +33,9 @@ pub struct TileSource {
     /// Where fetched tiles are kept between runs. `None` keeps them in memory only, for sources
     /// whose terms do not allow storing tiles.
     pub cache: Option<PathBuf>,
+    /// A read-only folder of tiles in the cache's layout, read on a cache miss before the network
+    /// and never written (m8-offline-seed.md). `None` for no seed.
+    pub seed: Option<PathBuf>,
 }
 
 /// Terrarium's folder under the cache root.
@@ -52,14 +57,24 @@ pub const ATTRIBUTION: &[&str] = &[
     "United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.",
 ];
 
-/// Mapzen Terrarium elevation on AWS open data. Its terms allow caching.
-pub fn terrarium(cache_root: Option<PathBuf>) -> TileSource {
+/// Terrarium's tile URL, `{z}`, `{x}` and `{y}` to be replaced.
+pub const TERRARIUM_URL: &str = "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png";
+
+/// Mapzen Terrarium elevation on AWS open data. Its terms allow caching. The cache and the seed
+/// each keep it in their `terrarium` folder.
+pub fn terrarium(cache_root: Option<PathBuf>, seed_root: Option<PathBuf>) -> TileSource {
     TileSource {
         name: "terrarium",
-        url: "https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png",
+        url: TERRARIUM_URL,
         max_zoom: 15,
         cache: cache_root.map(|root| root.join(TERRARIUM_DIR)),
+        seed: seed_root.map(|root| root.join(TERRARIUM_DIR)),
     }
+}
+
+/// A tile's path under a source's cache or seed folder: `<z>/<x>/<y>`.
+pub fn tile_path(key: TileKey) -> PathBuf {
+    PathBuf::from(key.z.to_string()).join(key.x.to_string()).join(key.y.to_string())
 }
 
 type Load<T> = dyn Fn(TileKey) -> Result<T, WorldError> + Send + Sync;
@@ -97,9 +112,11 @@ impl<T: Send + 'static> Fetcher<T> {
             .cache
             .as_ref()
             .filter(|_| source.name == "terrarium")
-            .map(|root| CacheBudget::for_root(root.clone(), cache::limit_from_env()));
+            .map(|root| CacheBudget::for_root(root.clone(), cache::limit_from_env(), "Terrarium"));
+        let what = if source.name == "terrarium" { "elevation" } else { source.name };
+        let seed = source.seed.clone().map(|root| SeedLayer::new(root, what));
         Self::with_loader(workers, move |key| {
-            fetch(&agent, &source, key, cache_budget.as_deref()).and_then(|bytes| decode(key, &bytes))
+            load(&source, key, cache_budget.as_deref(), seed.as_ref(), &decode, &|url| download(&agent, url))
         })
     }
 
@@ -211,49 +228,81 @@ fn work<T>(shared: &Shared, send: &Sender<(TileKey, Result<T, WorldError>)>, loa
     }
 }
 
-fn fetch(
-    agent: &ureq::Agent,
+/// How a tile's bytes are decoded, and how a URL's bytes are had: the loader's two seams.
+type Decode<'a, T> = dyn Fn(TileKey, &[u8]) -> Result<T, WorldError> + 'a;
+type Get<'a> = dyn Fn(&str) -> Result<Vec<u8>, WorldError> + 'a;
+
+/// A tile from the cache, else the seed, else the network by `get`, decoded. A seed hit is
+/// returned as a cache hit is, writing nothing and counting nothing; a seed file that doesn't
+/// decode is passed over to the network, with one warning. What the network sends is kept in the
+/// cache.
+fn load<T>(
     source: &TileSource,
     key: TileKey,
     cache_budget: Option<&CacheBudget>,
-) -> Result<Vec<u8>, WorldError> {
+    seed: Option<&SeedLayer>,
+    decode: &Decode<'_, T>,
+    get: &Get<'_>,
+) -> Result<T, WorldError> {
     if key.z > source.max_zoom {
         return Err(WorldError::Tile("zoom beyond the source"));
     }
-    let relative = PathBuf::from(key.z.to_string()).join(key.x.to_string()).join(key.y.to_string());
+    let relative = tile_path(key);
     if let Some(cache) = &source.cache
         && let Ok(bytes) = std::fs::read(cache.join(&relative))
     {
-        return Ok(bytes);
+        return decode(key, &bytes);
+    }
+    if let Some(seed) = seed
+        && let Some(bytes) = seed.read(&relative)
+    {
+        match decode(key, &bytes) {
+            Ok(tile) => {
+                seed.hit(&relative);
+                return Ok(tile);
+            }
+            Err(e) => {
+                seed.damaged(&relative, e);
+            }
+        }
     }
     let url = source
         .url
         .replace("{z}", &key.z.to_string())
         .replace("{x}", &key.x.to_string())
         .replace("{y}", &key.y.to_string());
-    let mut response = agent.get(&url).call().map_err(|e| WorldError::Fetch(e.to_string()))?;
-    let bytes = response
+    let bytes = get(&url)?;
+    if let Some(cache) = &source.cache {
+        keep(&cache.join(&relative), &bytes, cache_budget);
+    }
+    decode(key, &bytes)
+}
+
+/// A tile's bytes over HTTPS.
+pub(crate) fn download(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, WorldError> {
+    let mut response = agent.get(url).call().map_err(|e| WorldError::Fetch(e.to_string()))?;
+    response
         .body_mut()
         .with_config()
         .limit(MAX_TILE_BYTES)
         .read_to_vec()
-        .map_err(|e| WorldError::Fetch(e.to_string()))?;
-    if let Some(cache) = &source.cache {
-        let path = cache.join(&relative);
-        if let Some(folder) = path.parent()
-            && std::fs::create_dir_all(folder).is_ok()
+        .map_err(|e| WorldError::Fetch(e.to_string()))
+}
+
+/// Writes a fetched tile into the cache, counting it against the budget.
+fn keep(path: &Path, bytes: &[u8], cache_budget: Option<&CacheBudget>) {
+    if let Some(folder) = path.parent()
+        && std::fs::create_dir_all(folder).is_ok()
+    {
+        // Write then rename, so a reader never sees half a tile.
+        let partial = path.with_extension("partial");
+        if std::fs::write(&partial, bytes).is_ok()
+            && std::fs::rename(&partial, path).is_ok()
+            && let Some(budget) = cache_budget
         {
-            // Write then rename, so a reader never sees half a tile.
-            let partial = path.with_extension("partial");
-            if std::fs::write(&partial, &bytes).is_ok()
-                && std::fs::rename(&partial, &path).is_ok()
-                && let Some(budget) = cache_budget
-            {
-                budget.written(bytes.len() as u64);
-            }
+            budget.written(bytes.len() as u64);
         }
     }
-    Ok(bytes)
 }
 
 /// How long after its `failures`th failure a tile may be asked for again: 4 s after the first,
@@ -324,8 +373,13 @@ pub struct ElevationStream {
 }
 
 impl ElevationStream {
-    pub fn new(initial: SurfaceSnapshot, cache_root: Option<PathBuf>) -> Self {
-        Self::with_fetcher(initial, Fetcher::new(terrarium(cache_root), 4, TerrainTile::from_png_mended))
+    /// Terrarium's tiles, from the cache under `cache_root`, then the seed under `seed_root`, then
+    /// the network.
+    pub fn new(initial: SurfaceSnapshot, cache_root: Option<PathBuf>, seed_root: Option<PathBuf>) -> Self {
+        Self::with_fetcher(
+            initial,
+            Fetcher::new(terrarium(cache_root, seed_root), 4, TerrainTile::from_png_mended),
+        )
     }
 
     /// A stream whose tiles come from `load`, for tests.
@@ -446,6 +500,9 @@ pub fn ancestor(key: TileKey, zoom: u8) -> TileKey {
     let shift = key.z - zoom;
     TileKey { z: zoom, x: key.x >> shift, y: key.y >> shift }
 }
+
+#[cfg(test)]
+mod seed_tests;
 
 #[cfg(test)]
 mod tests {

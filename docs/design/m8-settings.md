@@ -1,7 +1,11 @@
 # M8 part 3: settings that persist
 
-**Status: a proposal, with its gates frozen before code (13 December).** It's the lead's, and goes
-to Antigravity for review. The code comes in two steps:
+**Status: gates frozen before code (13 December); step 1 landed on main on 16 December.**
+It's the lead's. Antigravity approved the note (bus `8003abfc`), step 1 (`aa9de3f7`, bus
+`0362b5b7`) and the sweep (`4f21d3aa`, bus `6a7519da`). Step 2 is coded in the local UI stack
+(`eb32d017`, `5bf63e39`, kept in the 16 December bundle) and passes gates 9 and 10 (15 December,
+"Step 2 as run"). It goes for review with the stack, after the user's look at UI step 2's screens.
+The code comes in two steps:
 - **Step 1, the store.** It doesn't depend on UI step 2, so it can be written now.
 - **Step 2, the wiring.** It waits for UI step 2's `UiSettings` to land.
 
@@ -185,6 +189,27 @@ the rename, and another injects a failed rename.
 - The settings are applied at startup: the axis mapping to the input, the preset and overrides
   to the renderer, mute, and the last flight to the world map's selection.
 
+### Step 2's reading of "the last flight" (15 December, before step 2's code)
+
+"The last flight to the world map's selection" can't be done literally on UI step 2 as it was
+approved. The world map's selection is its active launch, and `UiController::sync_live_screens`
+sets that every frame to the flight the window holds. A selection set at startup would be
+replaced on the first frame. So, under `--ui`, the window's first flight is the last flight:
+- **When no flag names the start** (`--airport`, `--runway` or `--cold-and-dark`), the held
+  flight the window starts with is at the saved airport and runway, in the saved start state
+  (cold and dark, ready on the runway, or 3 nm final). The world map, the hangar's card and the
+  preflight's start state then show it, as they show any held flight.
+- **A flag names the start:** the flags decide it all, as today. Like the render flags, they're
+  for that run.
+- **A saved airport that isn't in the table, or a runway it doesn't have:** the airport's
+  default runway, or the default start (KJAC 19 on final), with an info line in the log.
+- **Which flights are recorded:** every flight started, as UI step 2 does today, the window's
+  first flight included. The first flight is the saved one, so recording it changes nothing.
+- **Without `--ui`,** the start is the flags' as today.
+
+This adds to gate 10, before its code: its relaunch test also checks the start that a saved
+last flight gives with no flags, and that a flag keeps today's start.
+
 ## Gates, frozen before code
 
 Step 1:
@@ -254,3 +279,75 @@ Step 2:
    (roaming)?
 4. **A checkout:** no persistence without `VFS_CONFIG` (proposed, as for the cache)?
 5. **Saving:** on change, coalesced to one write a second, and on quit (proposed)?
+
+## Step 2 as run (15 December)
+
+Commit `632a5f4c` ("M8 part 3 step 2: the UI's settings kept between launches"), on UI step 2's
+trial merge with the lane (`631b244f`). It's local until UI step 2 lands on the lane, and it
+lands after it. Four files: `main.rs`, `settings.rs`, `settings_store.rs` (the step 1
+`dead_code` allowance goes) and the fixture `crates/vfs-app/fixtures/ui-settings-v1.json`.
+
+**What it does:**
+- `UiSettings` implements `Stored`: version 1, and `validate` rejects another version, a render
+  scale that isn't finite or is outside `vfs_ui::RENDER_SCALES`' range, an axis mapping the
+  controls' clamp would change (so a curve or dead zone that isn't finite, or is out of range),
+  and a blank last airport or an empty last runway. `migrate` has nothing before version 1.
+- Under `--ui`, and not in a headless run (`--smoke`, the captures, the bench suite), `main`
+  opens the store before the window, and the shell calls `changed` after each frame and `quit`
+  in `exiting`. A failed save's notice goes to the UI's banner, as the quarantine's does.
+- At startup: the preset and its values go through `presets::startup` (a named preset takes the
+  table's values, Custom keeps the saved ones), the mute (`--mute` or the saved one), and the
+  calibration (UI step 2 already applied `axis_mapping` to the input when the window opens).
+- The last flight, as the reading above says: with no `--airport`, `--runway` or
+  `--cold-and-dark`, the window's first flight is the saved airport, runway and start state.
+
+**Found while coding, disclosed: a saved start that can't fly.** UI step 2's "Runway ready"
+start can't start today. vfs-sim trims a running start only in the air, so a running start on
+the runway fails with "trim failed with residual 11.67" (KBOS 22R; 11.17 at KJAC 19). The
+preflight sheet saves the start state when it's picked, before any launch, so picking "Runway
+ready" and quitting would make every later launch exit 1. Step 2 guards it: a resumed start
+other than final that fails to start falls back to final at the same runway, with a warning in
+the log. A flag's start is never changed. The bug itself is UI step 2's, sent to Antigravity
+(bus `4108cf8a`), with three ways to fix it. Step 2's guard stays whichever is chosen.
+
+**Gates:**
+- **9.** `gate_9_settings_are_kept_under_ui_only`: no store without `--ui` (with no flags,
+  `--dev` or `--airport`), and none under `--ui` with any of the six headless flags. `--ui` and
+  `--smoke-window` (a windowed run under `--ui`) keep them. Passes.
+- **10.** Pass:
+  - `gate_10_version_1_reads_back_with_the_full_axis_mapping`: the fixture reads to the expected
+    value, all seven axis fields included, and this build writes the fixture's exact bytes.
+  - `gate_10_validate_rejects_what_the_app_never_sets`: 14 cases, each rejected. A file with
+    render scale 1.5 is set aside whole with a notice naming it. An invalid value isn't
+    written, and the failed save's notice comes once.
+  - `gate_10_a_relaunch_comes_back_as_it_was_left`: in a temporary config folder, Performance,
+    muted, the first run done and KBOS 22R runway-ready are saved and come back equal. The
+    screen is in flight, the graphics are Performance's, the mute holds, and the start is KBOS
+    22R runway-ready. Each flag keeps today's start; an unknown airport gives KJAC's default
+    start, and a runway the airport doesn't have its default runway.
+- **The fallback to final:** windowed runs a and d below show it. A follow-up commit,
+  `95129bc7`, makes its condition `Start::falls_back_to_final` and tests it in gate 10's
+  relaunch test. A resumed runway-ready or cold-and-dark start falls back. A resumed final, a
+  flag's start and an unknown airport's default start don't. Two mutations, each dropping one
+  half of the condition, each fail the test.
+- **Mutations,** each caught (one of the four tests fails), and each file restored byte for byte:
+  - `keeps_settings` without its headless check;
+  - `resume` ignoring the flags;
+  - `validate` without the axis mapping check;
+  - the airport check without the trim, so a blank airport passes.
+- **Windowed runs** (`--ui --smoke-window` under Xvfb, `VFS_CONFIG` a fresh folder each,
+  on this commit's build). All six exit 0, each drawing its screen in 3 frames, 4.6-5.0 s after
+  launch:
+  - **a.** The fixture (KBOS 22R, runway-ready): the warning above (residual 11.67), then in
+    flight on final. The file keeps every value but the start state, which is now final.
+  - **b.** A file holding `{`: set aside as `settings.json.bad-20261215-140355`; the first-run
+    screen.
+  - **c.** No file: the first-run screen. No file is written, since nothing changed.
+  - **d.** KJAC 19, runway-ready: the same fallback (residual 11.17), in flight.
+  - **e.** KBOS 22R on final: in flight, and the file's bytes are unchanged.
+  - **f.** The fixture with `--airport KJAC`: the flag's start, in flight at KJAC. The file then
+    records KJAC 19 on final.
+- **Hygiene:** fmt and clippy (`-D warnings`) clean. The full verify: exit 0 in 1208 s, 1117
+  passed, 0 failed, 50 ignored (UI step 2's trial merge alone: 1113). The cross-check
+  (`scripts/cloud/cross-check.sh`, Windows and macOS): clean on both.
+- **11** is the user's, with the bundle.

@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>VectorFS Mockup 06 — Graphics, Audio &amp; Scenery Cache</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    body {
+      background: #1b2024;
+    }
+
+    .scene-backdrop {
+      position: absolute;
+      inset: 0;
+      background: #2f4b6a;
+    }
+
+    .scene-horizon {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 52%;
+      bottom: 0;
+      background: #3f4b3c;
+      border-top: 2px solid #8ea6b8;
+    }
+
+    .scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(27, 32, 36, 0.46);
+    }
+
+    .sheet {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 560px;
+      background: var(--paper);
+      color: var(--ink);
+      border-right: 2px solid var(--ink);
+      padding: var(--s6) var(--s7) var(--s5);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 5;
+    }
+
+    .sheet-body {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s5);
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-bottom: var(--s3);
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .sheet-head h1 {
+      font: 600 var(--t-h2) / 1.15 var(--font-ui);
+    }
+
+    .back-link {
+      font: 500 var(--t-body) / 1 var(--font-ui);
+      color: var(--ink-2);
+      text-decoration: none;
+    }
+
+    .group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+    }
+
+    .group-title {
+      font: 600 var(--t-body) / 1.2 var(--font-ui);
+      padding-bottom: var(--s1);
+      border-bottom: var(--hairline) solid var(--rule);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--s3);
+    }
+
+    .preset-card {
+      padding: var(--s3);
+      border: var(--stroke) solid var(--rule-strong);
+      border-radius: var(--radius);
+      background: var(--paper-raised);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s1);
+    }
+
+    .preset-card.active {
+      border-color: var(--ink);
+      background: var(--sign-yellow);
+    }
+
+    .preset-name {
+      font: 600 var(--t-body) / 1.2 var(--font-ui);
+    }
+
+    .preset-desc {
+      font: 400 var(--t-caption) / 1.3 var(--font-ui);
+      color: var(--ink-2);
+    }
+
+    .scale-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: var(--s2);
+    }
+
+    .scale-chip {
+      min-height: 36px;
+      border: var(--hairline) solid var(--rule-strong);
+      border-radius: var(--radius);
+      background: var(--paper-raised);
+      font: 700 var(--t-caption) / 1 var(--font-instr);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scale-chip.active {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: var(--s3) var(--s4);
+      background: var(--paper-raised);
+      border: var(--hairline) solid var(--rule-strong);
+      border-radius: var(--radius);
+    }
+
+    .toggle-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toggle-title {
+      font: 500 var(--t-body) / 1.2 var(--font-ui);
+    }
+
+    .toggle-sub {
+      font: 400 var(--t-caption) / 1.25 var(--font-ui);
+      color: var(--ink-3);
+    }
+
+    .toggle-pill {
+      min-width: 56px;
+      height: 28px;
+      border: var(--stroke) solid var(--ink);
+      border-radius: var(--radius);
+      font: 600 var(--t-caption) / 1 var(--font-ui);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--sheet);
+    }
+
+    .toggle-pill.on {
+      background: var(--ok-green);
+      color: var(--paper-raised);
+      border-color: var(--ok-green);
+    }
+
+    .cache-card {
+      padding: var(--s3) var(--s4);
+      background: var(--paper-raised);
+      border: var(--hairline) solid var(--rule-strong);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+    }
+
+    .cache-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s3);
+    }
+
+    .cache-path {
+      font: 400 12px / 1.3 var(--font-mono);
+      color: var(--ink-2);
+    }
+
+    .attribution {
+      font: 400 var(--t-caption) / 1.45 var(--font-ui);
+      color: var(--ink-2);
+      padding-top: var(--s2);
+    }
+
+    .sheet-foot {
+      padding-top: var(--s4);
+      border-top: var(--hairline) solid var(--rule);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="scene-backdrop" aria-hidden="true">
+    <div class="scene-horizon"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <aside class="sheet" aria-label="Graphics, audio and scenery cache">
+    <div class="sheet-body">
+      <header class="sheet-head">
+        <h1>Graphics, audio &amp; scenery</h1>
+        <a class="back-link" href="04-hangar-home.html">← Hangar</a>
+      </header>
+
+      <section class="group">
+        <h2 class="group-title">Graphics preset</h2>
+        <div class="preset-grid">
+          <div class="preset-card">
+            <span class="preset-name">Performance</span>
+            <span class="preset-desc">60 FPS target · reduced reflections</span>
+          </div>
+          <div class="preset-card active">
+            <span class="preset-name">Balanced</span>
+            <span class="preset-desc">45+ FPS target · default mix</span>
+          </div>
+          <div class="preset-card">
+            <span class="preset-name">Quality</span>
+            <span class="preset-desc">Full native resolution · crisp shadows</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <div style="display: flex; justify-content: space-between;">
+            <span class="field-label">Internal render scale</span>
+            <span class="num" style="font-size: var(--t-caption); color: var(--ink-2);">1 920 × 1 080 px</span>
+          </div>
+          <div class="scale-row">
+            <div class="scale-chip">50%</div>
+            <div class="scale-chip">67%</div>
+            <div class="scale-chip">75%</div>
+            <div class="scale-chip">85%</div>
+            <div class="scale-chip active">100%</div>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-text">
+            <span class="toggle-title">Upscale sharpening</span>
+            <span class="toggle-sub">Contrast-adaptive pass when render scale is under 100%</span>
+          </div>
+          <div class="toggle-pill on">On</div>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-text">
+            <span class="toggle-title">Screen-space reflections</span>
+            <span class="toggle-sub">Wet runway and open-water mirror reflections</span>
+          </div>
+          <div class="toggle-pill on">On</div>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">Audio</h2>
+        <div class="toggle-row">
+          <div class="toggle-text">
+            <span class="toggle-title">Engine &amp; cockpit audio</span>
+            <span class="toggle-sub">Synced with toolbar Mute · Volume: not yet adjustable</span>
+          </div>
+          <div class="toggle-pill on">Active</div>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2 class="group-title">Streamed scenery cache (Hangar only)</h2>
+        <div class="cache-card">
+          <div class="cache-meta">
+            <span class="cache-path">~/Library/Caches/VectorFS</span>
+            <span class="num" style="font-weight: 700;">412<span class="unit">MB</span></span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="toggle-sub">Removes VectorFS tile folders only; foreign files untouched</span>
+            <button class="btn btn-danger" style="min-height: 36px; padding: 0 var(--s4); font-size: var(--t-body);" type="button">Clear cache</button>
+          </div>
+        </div>
+        <p class="attribution">
+          Credits (shared with main.rs): © OpenStreetMap contributors / OpenFreeMap (ODbL) · Mapzen
+          Terrarium DEM · ESA WorldCover · AT-HYG star catalogue (CC BY-SA 4.0) · NOAA/NSIDC snow
+          map · OurAirports (Public Domain) · Barlow &amp; B612 (SIL OFL 1.1).
+        </p>
+      </section>
+    </div>
+
+    <footer class="sheet-foot">
+      <span class="shortcut-legend"><span>Esc</span> Close</span>
+      <button class="btn btn-primary" type="button">Done</button>
+    </footer>
+  </aside>
+</body>
+</html>

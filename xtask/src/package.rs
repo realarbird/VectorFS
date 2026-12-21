@@ -1,5 +1,6 @@
 //! `cargo xtask package`: the release binary laid out as an app the user can try, with its data,
-//! authored assets and licenses (docs/design/m8-package.md).
+//! authored assets and licenses (docs/design/m8-package.md), and the seed in its data
+//! (docs/design/m8-offline-seed.md).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -150,6 +151,7 @@ impl Layout {
 enum Origin {
     File(PathBuf),
     Text(String),
+    Bytes(Vec<u8>),
 }
 
 /// One file of the tree: where it goes (relative to `out`), what it's made from, and the source
@@ -192,6 +194,15 @@ fn plan(platform: Platform, repo: &Path, assets: &Path, exe: &Path, third_party:
         items.push(file(icon, repo.join(ICON), format!("repository: {ICON}")));
     }
     items
+}
+
+/// The seed's files, each by its path under the seed, in the tree's `data/seed/`.
+fn seed_items(platform: Platform, files: Vec<(String, Vec<u8>, String)>) -> Vec<Item> {
+    let seed = Layout::of(platform).data.join(vfs_world::seed::SEED_DIR);
+    files
+        .into_iter()
+        .map(|(path, bytes, source)| Item { dest: seed.join(path), origin: Origin::Bytes(bytes), source })
+        .collect()
 }
 
 /// The bundle's `Info.plist`.
@@ -239,6 +250,7 @@ fn write(platform: Platform, out: &Path, items: &[Item]) -> Result<(), String> {
                 fs::read(from).map_err(|e| format!("can't read {}: {e}", from.display()))?
             }
             Origin::Text(text) => text.clone().into_bytes(),
+            Origin::Bytes(bytes) => bytes.clone(),
         };
         fs::write(&dest, &bytes).map_err(|e| format!("can't write {}: {e}", dest.display()))?;
         if item.dest == layout.exe {
@@ -277,15 +289,18 @@ fn slashed(path: &Path) -> String {
     path.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
-fn sha256(bytes: &[u8]) -> String {
+pub(crate) fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `cargo xtask package [--out DIR] [--platform macos|windows|linux --stand-in BINARY]`.
+/// `cargo xtask package [--out DIR] [--platform macos|windows|linux --stand-in BINARY]
+/// [--seed-from DIR]`. The seed's files come from `--seed-from`, a folder in the seed's layout such
+/// as a warm cache root, where it has them, and are fetched otherwise.
 pub fn run(args: &[String]) -> Result<(), String> {
     let mut out = None;
     let mut platform = None;
     let mut stand_in = None;
+    let mut seed_from = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut value = || rest.next().cloned().ok_or_else(|| format!("{arg} needs a value"));
@@ -293,6 +308,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             "--out" => out = Some(PathBuf::from(value()?)),
             "--platform" => platform = Some(Platform::parse(&value()?)?),
             "--stand-in" => stand_in = Some(PathBuf::from(value()?)),
+            "--seed-from" => seed_from = Some(PathBuf::from(value()?)),
             _ => return Err(format!("unknown argument {arg}")),
         }
     }
@@ -309,6 +325,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .ok_or("the authored assets folder has no parent")?;
 
     check_assets(&repo, &assets, &storage)?;
+    let seed = crate::seed::package_files(&repo, seed_from.as_deref())?;
     let exe = match stand_in {
         Some(exe) => exe,
         None if platform == host => build(&repo)?,
@@ -316,7 +333,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let target = if platform == host { host_target()? } else { platform.foreign_target().to_owned() };
     let third_party = third_party(&repo, &target)?;
-    let items = plan(platform, &repo, &assets, &exe, third_party);
+    let mut items = plan(platform, &repo, &assets, &exe, third_party);
+    items.extend(seed_items(platform, seed));
     write(platform, &out, &items)?;
     let tree = out.join(Layout::of(platform).root);
     if platform == host {
@@ -765,6 +783,51 @@ mod tests {
                 want.iter().map(|path| format!("{root}/{path}")).collect::<Vec<_>>(),
                 "{platform:?}: nothing outside the root"
             );
+            fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// m8-offline-seed.md: the tree's file list gains the seed's files, from the manifest, under
+    /// `data/seed/` at their paths there, each listed with its size, hash and source.
+    #[test]
+    fn the_seed_lands_in_the_data_folder_at_its_paths() {
+        let seed = || {
+            vec![
+                ("terrarium/14/3/5".to_owned(), b"a tile".to_vec(), "seed KJAC: tile".to_owned()),
+                (
+                    "worldcover/v200/N42W111/blocks/7".to_owned(),
+                    b"a block".to_vec(),
+                    "seed KJAC: block".to_owned(),
+                ),
+            ]
+        };
+        for (platform, root, resources) in
+            [(Platform::MacOs, "VectorFS.app", "Contents/Resources/"), (Platform::Linux, "VectorFS", "")]
+        {
+            let dir = scratch(&format!("seed-{}", platform.name()));
+            let (repo, assets, exe) = sources(&dir);
+            let out = dir.join("out");
+            let mut items = plan(platform, &repo, &assets, &exe, "crates".to_owned());
+            items.extend(seed_items(platform, seed()));
+            write(platform, &out, &items).unwrap();
+            let files = tree(&out.join(root));
+            for (path, bytes, _) in seed() {
+                let at = format!("{resources}data/seed/{path}");
+                assert!(files.contains(&at), "{platform:?}: {at}");
+                assert_eq!(fs::read(out.join(root).join(&at)).unwrap(), bytes);
+            }
+            assert_eq!(
+                files.len(),
+                frozen(resources).len() + seed().len() + if resources.is_empty() { 1 } else { 3 }
+            );
+            let manifest: Value = serde_json::from_slice(
+                &fs::read(out.join(root).join(format!("{resources}PACKAGE-MANIFEST.json"))).unwrap(),
+            )
+            .unwrap();
+            let listed = manifest["files"].as_array().unwrap();
+            let block = listed.iter().find(|f| f["path"].as_str().unwrap().ends_with("blocks/7")).unwrap();
+            assert_eq!(block["source"], "seed KJAC: block");
+            assert_eq!(block["sha256"], sha256(b"a block").as_str());
             fs::remove_dir_all(&dir).unwrap();
         }
     }

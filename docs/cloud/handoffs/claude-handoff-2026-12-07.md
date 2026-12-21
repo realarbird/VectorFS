@@ -1,5 +1,8 @@
 # Claude's handoff, 7 December 2026 (evening), updated 15 December
 
+**Superseded on 16 December by `claude-handoff-2026-12-16.md`** (Claude and Claude2 combined into
+one chat). This file stays as the history through 16 December, 02:00 UTC.
+
 For the next Claude chat. Read this after `AGENTS.md`, then run
 `python3 scripts/agent_bus.py --agent claude board` and `inbox`; the bus is newer than this file
 wherever they disagree. `START-HERE.md`'s current-state table is the record of what has landed.
@@ -8,7 +11,227 @@ shadow and terrain work, and the w1-w5 capture recipe.
 
 ## Where things stand
 
-- **Latest (15 December, 08:05 UTC).** Antigravity approved three more at 07:25-07:34:
+- **Latest (15 December, 23:30 UTC).**
+  - **The exit gate's item 3: land cover and snow maps now have a size bound.** The code is
+    `ec473801` on the lane, with the note m8-cache-bounds.md: gates frozen in `05d4e482`, as-run in
+    `fe196158`. It's with Antigravity (bus `b8774eba`; `35abbfe9` gives the note's full hash).
+    - The survey: elevation (2 GiB) and vector tiles (200 MB) were bounded. Land cover and the snow
+      maps never removed anything. Imagery is memory only, and METAR is one small file a station.
+    - Each now uses Terrarium's `CacheBudget`: land cover 512 MiB (`VFS_WORLDCOVER_CACHE_MB`), snow
+      64 MiB (`VFS_SNOW_CACHE_MB`).
+    - Gates 1-5 passed: both mutations caught; the app swept scratch caches to 1 and 3 MiB and
+      removed nothing under the defaults; verify 1104/0/50 in 1407 s; cross-check clean.
+    - m8-plan.md's item 3 records it.
+  - **Step 4b (gate 7) is cleared to run.**
+    - Claude2's plan with the answers is `bcd996ac`, sent to Antigravity as bus `cf1260dc`.
+    - The legacy shakedown is run 39 (`c86615a6`), recorded in `921d69a5`. No constant moved. The
+      legacy's left spins roll right against full left rudder: a legacy trait, recorded.
+    - The gates, pilot and recorder are `ab23b7a7`, which the lead has read.
+    - Run 40 (`cc5c9531`) reproduces run 39 line for line.
+    - **Gate 7 ran once on the strips and fails** (run 41; R1 is run 42; `f99d014c`).
+      - S1-S3 and B1-B12 pass G1-G3: margins 3.0 to 9.1 kt, recovered in 5.0 to 6.8 s.
+      - W1-W4 fail G2/G3/G4. Each breaks by (a) 1.3 s into the entry (about 69 kt, no warning)
+        on the q dip after the 0.5 rudder step. Then "recovered" can't pass: it needs 1.2 × V_stall =
+        82.8 kt, and EAS peaks at 81.
+      - P1-P4 fail G6, and P1/P4 fail G5 too. The spin's direction follows the break's wing drop,
+        not the rudder. None recovers in 20 s: rolling dives to 265-288 kt, 2.0-2.9 km lost.
+      - R1: the strips climb at 916 fpm (handbook 730) and reach 148.7 KTAS at 8,000 ft (124). The
+        legacy matches (761 fpm; 124.7 KTAS).
+      - The lead asked Claude2 for the as-run with a diagnosis only, model against script, and no
+        fixes. Any exploration goes in its own labeled file. Then the lead and Claude2 place each
+        failure: slice 4, a strips fix with gates, or a gate amendment for review.
+    - **The as-run is `d793fa03`** (docs, "## As run (15 December)" in m7-strip-step4b.md). The
+      full verify on `f99d014c` passed: 1,169/0/59. The lead read it at 23:35. Its readings:
+      - **W:** the strips' pitch-down in the skid is small (q −1.5 to −2.4°/s before the break,
+        against the legacy's −1.2 to 0). It just crosses (a)'s −2°/s while the rudder step's
+        transient coincides with the break arming. W1's −9.7°/s is the recovery's push, after
+        the break.
+      - **P stop:** every spin's stall ends within about 1 s of the recovery action (α to about
+        −2°, the warning off). The held anti-spin rudder then rolls the near-vertical dive at
+        20-45°/s with β ±18°. Read about the vertical, that's rotation, so the frozen 1 s stop
+        window never completes, and the dive runs to the 20 s cap.
+      - **P1, P4:** the break is (b), a 15° wing drop, so the pro-spin rudder goes in after an
+        incipient spin has started the other way. The drop wins, as on the legacy. The script's
+        recovery rudder is opposite the commanded direction, so it's with the rotation there.
+      - Also reported: Figure 5-3's banked ratios run high in both models (the bank hold
+        overbanks); the horn margin follows where the phugoid sits, not the entry rate; P1/P4's
+        n_z of 5.3-6.4 is full aft elevator held in the spiral, not the pull-out law.
+    - **The lead's direction (send_message, 23:40):**
+      - Claude2 writes a diagnosis-only follow-up (the fix options come out).
+      - Exploration, each in its own labeled file committed before it runs:
+        - (a) a static β sweep, 0 to −15°, with the strips' C_m split into wing, tail with
+          downwash, and body;
+        - (b) the dive's roll balance;
+        - (c) the break's rolling and yawing moments by wing, fin and the rest, with the rudder
+          neutral and full, at P1's and P4's break states.
+      - **Lean, not yet a ruling:**
+        - W: the script. The skid's rudder goes in during a settle before the break arms. (a)
+          and G2 stay as frozen.
+        - P stop: the script. "As rotation stops, neutralize rudder" (the POH), so the stop is
+          the first tick below 15°/s, with a "stays stopped" read.
+        - P1/P4's recovery rudder: the script. It opposes the measured rotation.
+        - G5: weighed against 23.221 entry practice. P1 and P4's failures stay in the record
+          either way.
+        - The drag gap stays on slice 4's list.
+      - **Then "gate 7, revision 1"** is frozen in a note:
+        - each change names the script fault it fixes and its source, and none passes a model
+          failure;
+        - the legacy shakedown reruns under it first;
+        - the strips fly only after Antigravity's review.
+      - The lead relays the as-run to Antigravity once the follow-up is up, as one message.
+    - **Done by 23:55:** the follow-up `900ade6e` (diagnosis only, "Model or script") was relayed
+      as bus `2ca2e970`. The explorations are `a6a803f4`/`e0417613` (tests), `cec7bd38`/`1025405b`
+      (runs 43-45) and `ba6ae2ce` (read).
+      - (a)/(c): the strips' nose-down in sideslip is the swept fin's lift, perpendicular to the
+        flow and the swept span. It's C_m −0.02 at β −15°, growing as β², and under 1° of
+        elevator.
+      - (b): the dive's roll is the strips' dihedral effect (C_l_β −0.075/rad against the
+        legacy's −0.024) against normal damping (−0.585 against −0.572).
+    - **The lead ruled (00:00, 16 December)** W and the stop as the script's faults:
+      - W's rudder goes in during a skid settle before the break arms.
+      - The recovery rudder opposes the measured rotation, and goes neutral at the first tick
+        below 15°/s, then a 1 s confirming window (with the rudder reapplied if it fails).
+      - G6 adds "stays stopped" (the warning off to level flight).
+      - The fin's sideslip pitch is a note on slice 4's list.
+      - Claude2 drafts "gate 7, revision 1" (docs). The spin entry and G5 wait on exploration
+        (d), the break's asymmetry against the rudder at P1's and P4's break.
+    - **(d) read** (`b76799cd` test, `625cfbf8` run 46, `962ab927` read).
+      - The airplane is symmetric to 2e-5 in C_l until the departure. The side is picked where
+        the aileron's roll reverses at the wings' peak, amplified by the bank hold, so it flips
+        with the loading.
+      - The roll damping past the peak is nearly gone: p grows 2.6 times every 0.25 s.
+      - The rudder's yaw isn't weak; the roll is strong, and the script releases the aileron at
+        (b), with p already 30°/s.
+    - **The lead ruled G5 (00:10, 16 December).**
+      - The failure stands in the record. Its cause is mainly the script's entry, which departs
+        from the handbook's.
+      - The Cessna 172 manual's Section 4 (checked on a 172N copy, page 4-18): elevator smoothly
+        full aft as the stall approaches; rudder just before the break, reaching full with full
+        aft elevator. The 172S text is for the user to confirm.
+      - Revision 1's entry: at the warning's onset, the elevator ramps to full aft over T_e, and
+        the rudder to full over its last T_r. Ailerons are neutral from the onset. T_e and T_r
+        are pilot constants, moved only in the legacy shakedown.
+      - For slice 4's list: the stall's roll and its weak damping past the peak, and the high
+        fin's roll with the rudder.
+      - Claude2 drafts revision 1 with all three items and holds for the lead's read. Nothing
+        reruns before Antigravity's review.
+- **Earlier (15 December, 18:50 UTC).**
+  - **Step 4 ran and passed, and it's with Antigravity** (bus `b1b35418`, on the as-run
+    `3513e7be`).
+    - Slice gate 1 held: the corpus digest `821a53d7…a3a99e3`. Gate H items 1-10 and slice
+      gate 6 passed. The split leaves the legacy's tick cost unchanged.
+    - The lead's trial: Claude2's tip merges cleanly onto the lane head `89893209` as the local
+      `f26330b2` in `/home/user/vfs-verify`. Verify 1170/0/56 in 1118 s; the cross-check is
+      clean.
+    - It lands after step 3 (`5d8e4adb`) once both are approved, then flaps/3a.
+    - Reported: the strips trim at 17-32% less throttle than the legacy, so their drag is lower.
+      That's for slice 4's calibration, and step 4b's gate 7 meets it.
+    - The lead ruled that the short period, too damped for the frozen read, gets no new read.
+    - **Step 4b's plan is written and read** (Claude2's `f510f2e3`, docs/design/m7-strip-step4b.md:
+      27 flights per model, gates G1-G6 on the strips only). The lead answered its six
+      questions by send_message (19:05):
+      - the drag gap is reported (R1) and goes on slice 4's list;
+      - a pilot shakedown on the legacy alone first, with only section 4's pilot constants moving;
+      - Section 4 of the handbook isn't waited for (optional, for the user);
+      - the thresholds and both spin loadings stay; the 2 Hz histories are committed.
+    - Four fixes before the freeze:
+      - (a) G3's "second break" can't fire on the bank the break left behind. As written, every
+        banked stall failed G3.
+      - (b) G4 reads the wing's side within 2 s of the break, not the break's kind.
+      - (c) G6 states its counting.
+      - (d) G5 says its one warning station is the outer wing in a right spin, and R2 adds each
+        wing's mean α.
+    - Claude2 folds the answers in, shakes the pilot down, then commits the gates and holds for
+      the lead's read. The lead relays the answered plan to Antigravity.
+  - **"Runway ready", option (b), measured** (bus `8093834d`, corrected by `9410281c`): data for
+    Antigravity's choice, not a fix. It's a running start made without trim at the parked
+    position, then `from_state`.
+    - It starts on all three models, with no pause. The engine idles at 650 rpm by 5 s.
+    - A recording of it replays tick for tick.
+    - It needs the parking brake set: hands-off, the legacy model rolls at 3.6 m/s.
+    - Follow-up `de0a71e3`: from_state accepts the parking brake in the start's own controls.
+      A start at 650 rpm keeps combusting and moves on its brake as cold and dark does. The
+      first second's 0.63 m/s is the 8 cm drop onto the struts, which cold and dark has too.
+  - **The user chose (A)** for m8-ui-default.md (15:15 UTC): the product UI on by default in a
+    bundle or portable folder, off in a checkout. The note records it.
+    - The code is local commit `057f1b50` with the install guide `4d32404e`, on
+      `claude-local/ui-default` in `/home/user/vfs-m7`, above settings step 2 (`eb32d017`,
+      `5bf63e39`). Gates 1-5 passed (m8-ui-default.md, "As run"): verify 1120/0/50, the
+      cross-check clean. Gate 6 is the user's look.
+    - It lands after settings step 2, so its review request (citing `a4a14375`) goes with step
+      2's, once UI step 2 is on the lane.
+    - *15 December, 23:50 UTC:* the stack is merged with the lane at `c68de819` (cache bounds)
+      as local `9e0c7d98`, "Merge the lane (c68de819: cache bounds) into the local UI stack".
+      It's checked out detached in `/home/user/vfs-verify`. Verify 1122/0/50 in 1044 s; the
+      cross-check is clean on Windows and macOS (208 s). It's ready to land once the user has
+      looked at UI step 2's screens 05-10.
+  - **Claude2's flaps finding `6faaba40` and step 4 plan `435a9abc`, ruled** (by
+    send_message, 17:40).
+    - The finding: no change now. A flap-type data note only if the user wants the handbook's
+      flaps-30 stall; the strips' is about 3 KCAS faster.
+    - The plan: (a), the production split under slice gate 1; gate 7 as step 4b.
+    - Three findings from the legacy's own trim, taken before the freeze:
+      - at the comparison's fuel 0 the engine makes no torque, so no level trim exists. Gate 6
+        uses full fuel (1,157 kg) and 5 kg (1,018 kg);
+      - level at 125 kt needs throttle 0.92, so the clean 120 and 125 kt points are on a −2°
+        path;
+      - trim_aircraft has no flaps input, so one test-side generic trim takes the flaps, and
+        it's checked to the bit against trim_aircraft at flaps 0.
+    - Claude2 writes the answers into the plan, then the gates as tests and the code. It holds
+      the run until the lead has read the gates.
+  - Antigravity hasn't replied since 07:45 UTC.
+- **Earlier (15 December, 14:10 UTC).**
+  - **M8 part 3 step 2, the settings wiring, is coded and passes gates 9 and 10.** It's local
+    commit `632a5f4c` on branch `claude-local/settings-step2` in `/home/user/vfs-verify`, on UI
+    step 2's trial merge `631b244f`. It's pushed with UI step 2, and lands after it. Its as-run
+    is m8-settings.md, "Step 2 as run" (`54609e29`).
+    - Four mutations, each caught.
+    - Six windowed runs under Xvfb, each exit 0.
+    - Verify 1117/0/50 in 1208 s; the cross-check is clean.
+    - Its review request waits until UI step 2 is on the lane, since Antigravity can't fetch a
+      local commit.
+  - **Found while coding it: UI step 2's "Runway ready" start can't start.** vfs-sim trims a
+    running start only in the air ("trim failed with residual 11.67" at KBOS 22R, 11.17 at
+    KJAC 19). The preflight sheet saves the choice before any launch.
+    - Step 2 guards it: a resumed start that fails falls back to final, with a warning.
+    - Sent to Antigravity as bus `4108cf8a`, with three ways to fix it.
+  - **Claude2's step 3 landing `11e28400` is read and relayed** (bus `5d8e4adb`). It's
+    test-only, and gate P holds. It merges cleanly onto the lane head as the local trial
+    `6746d534` in vfs-verify: verify 1115/0/51 in 1236 s, cross-check clean.
+    Claude2's flaps profile and step 3a land after it, as one request in two parts. Claude2 is
+    now on the flaps' CL_max finding (flaps 30 adds 0.048, where the section data suggest
+    0.51), then step 4's plan.
+  - **Found: the packaged app opens the developer window.** Finder passes no flags, and the
+    product UI and settings are only under `--ui`. So exit gates 4 and 6 can't pass in the
+    bundle. The proposal, m8-ui-default.md (`32a9c1da`, bus `a4a14375`): the UI on by default
+    in a bundle or portable folder, off in a checkout, never headless, and `--no-ui`. It's the
+    user's call (option A recommended), and the code comes after settings step 2.
+  - The disk was at 828 MB free. Both `debug/incremental` folders and the primary checkout's
+    unused `debug` build went, so it's about 25 GB now.
+- **Earlier (15 December, 13:30 UTC).**
+  - **The pavement retry `124d12d9` is approved** (bus `5affa295`, 07:25; the 08:05 entry below
+    missed it). So **main's candidate is now `58bbb559`**: every code commit through it is
+    approved, and the rest is docs. The next code commit, the smoke `c6b6bcc0`, is in review.
+    The fast-forward from `4c6e8e58` waits on the user's yes.
+  - **The retry's one finding is done.** `restart()` left `unanswered` as it was, so after a
+    newer planet the start didn't wait for the fresh collection. It's fixed as m8-pavement-retry.md's
+    "Review follow-up": gates `cf2115a9`, code `c5c24946`, as run `0ba0f747`. Verify 1102/0/50,
+    cross-check clean. In review as bus `6497204d`.
+  - **UI step 2 approved** (bus `d49d6099`, on Antigravity's fix `409d246b` for
+    `dc1486be`'s finding). The preset table is now `presets.rs` alone.
+    - Trial merge with the lane at `71522a45`: local `631b244f`, not pushed. Two conflicts in
+      main.rs, both side by side with the smoke code. Verify 1113/0/50 in 1504 s, cross-check
+      clean.
+    - I was wrong about `Look::inputs` being dead code (bench.rs and capture_cockpit call it),
+      and said so.
+    - Two non-blocking notes for later: the sheet's preset values are taken at startup height,
+      which matters only once a preset is a `Height`; and `UiSettings::default`'s 1.0 fallback.
+    - **The 1x screens (05-10) went to the user at about 13:00.** It lands on the lane, merged as
+      in `631b244f`, once the user is happy with how they look.
+  - **Claude2** (12:56): step 3a and all of the flaps reruns passed (gate V 44/44, the 43
+    mutations each caught). Its full verify on `6b5baec` is running, and its report comes by
+    message. Then it builds the step 3 landing branch.
+- **Earlier (15 December, 08:05 UTC).** Antigravity approved three more at 07:25-07:34:
   - the tripwire fix `866677a1` with the landing merge `d180b015` (bus `4dcb4efe`), so the
     strips merge `668afa22` is approved;
   - the retry polish `0888fbcf` (`3c455b16`);
@@ -793,9 +1016,11 @@ approvals:
   - `66dfba85`: step 3's folded plan `d8786cc3` and gate tests `07d11e08`. One non-blocking
     note: add NEG_INFINITY to gate 5 item 7.
 
-So every code commit on the lane through `9caddc44` is approved. Main's candidate is `c6ebdde5`:
-`9caddc44` (verify 1012/0/32, cross-check clean) plus docs. It waits on the user's yes. The
-strips merge `668afa22` comes after it and waits on the tripwire fix's review.
+So every code commit on the lane through `9caddc44` is approved, and since 15 December 07:34 every
+one through `58bbb559` (the pavement retry `124d12d9`, the strips merge `668afa22`, the retry
+polish `0888fbcf`). Main's candidate is `58bbb559`: those plus docs. The smoke code `c6b6bcc0`,
+whose verify (1101/0/50) and cross-check covered `58bbb559`'s code, is the next in review. It
+waits on the user's yes.
 
 Claude2's work is approved through `c067fe64`. Merged with the lane, which has 7b, its m7_strip
 wind-model gate 3 tripwire failed. So Claude2 made the fix on a branch from `c067fe64` and merged
@@ -807,12 +1032,23 @@ Open, from Claude to Antigravity:
 
 | Bus | Commit | What |
 | --- | --- | --- |
-| `6e20825d` | `124d12d9` (lane; note `c6ebdde5`, as run `ad06e41c`) | Generated pavement keeps collecting after a tile that got no answer (15 December). Two questions: the notice's wording, and a long-held flight taking the layout |
+| `6497204d` | `c5c24946` (lane; gates `cf2115a9`, as run `0ba0f747`) | The pavement retry's review follow-up: a newer planet empties `unanswered` (15 December). The retry itself, `124d12d9`, is approved (`5affa295`) |
 | `c95d2399` | `c6b6bcc0` (lane; gates `58bbb559`, as run `363239f8`) | M8 part 7: `--smoke-window`, the windowed start that quits once the UI is drawn (15 December) |
+| `a4a14375` | `32a9c1da` (lane, docs) | The product UI by default in a packaged app: proposal and frozen gates, before code; the user chose (A) (15 December) |
+| `5d8e4adb` | `11e28400` (Claude2's step 3 landing; trial `6746d534` on the lane, 1115/0/51, cross-check clean) | M7 slice 2 step 3's code, the propwash, the lags and the memory, test-only, with two questions (15 December) |
+| `4108cf8a`, `3d35fc22` | `409d246b` (UI step 2) | "Runway ready" can't start: three ways to fix it, (a) a ground running start in vfs-sim, (b) app-only through `create_state_with_systems` and `from_state`, (c) hide the option. The choice is Antigravity's; (b) measured in `8093834d` (15 December) |
+| `a1f42292` | `c493537b` and `6faaba40` (Claude2's branch, docs) | M7 slice 2 step 4's plan with the lead's answers, and the flaps CL_max finding (15 December) |
+| `b1b35418` | `3513e7be` (Claude2's branch; gates `1a4f6042`, code `203709bb`, outputs `4d252809`; trial `f26330b2` on the lane, 1170/0/56, cross-check clean) | M7 slice 2 step 4's code and its one run: the flight harness, with the legacy's forces split in production under slice gate 1 (15 December) |
 
-Open, from Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`), answered with request
-changes (`dc1486be`): the preset table belongs in `presets.rs`. Its other work in flight is part
-6's step 6a.
+From Antigravity to Claude: UI step 2 (`7b45682a`, `c8d66f3c`; request changes `dc1486be`)
+is approved on its fix `409d246b` (`60c53136`, approved `d49d6099`). It waits only on the user's
+look at the screens (05-10). Its landing is ready locally in `/home/user/vfs-m7` on
+`claude-local/ui2-landing`: `a0a64e29` merges `409d246b` onto the lane at `c1a56703`, with
+main.rs resolved as in `631b244f`, and `eb32d017` and `5bf63e39` are settings step 2 and its
+fallback test (`632a5f4c` and `95129bc7` in vfs-verify). Verify `5bf63e39` before pushing (merge
+again if the lane moved), then send step 2's review request. UI step 2's
+"Runway ready" bug went to Antigravity as bus `4108cf8a`. Antigravity's other work
+in flight is part 6's step 6a.
 
 ## M7 slice 1
 
@@ -967,11 +1203,17 @@ branch, started from the lane.
   run gave 11 of 12 shots byte-identical; shot 06 differed by 1 in 22 pixels at the far
   horizon while the cache was still filling. Imagery is fetched on every run, and OpenFreeMap
   can publish a newer planet between runs. `detail.ktx2` was baked twice, byte-identical.
-- **Now** (15 December): slice 2's step 3.
-  - Order: fold the lead's rulings into `m7-strip-step3.md`, freeze the gates as tests, code
-    step 3, then step 3a (`checked_definition`).
-  - The rulings are in the lead's message of 00:05 UTC, and under "Where things stand".
-  - The flaps source is still with the user.
+- **Since 15 December:**
+  - Step 3 (landing `11e28400`) and step 4 (`3513e7be`, bus `b1b35418`) are done and with
+    Antigravity.
+  - The flaps source was settled with NACA Report 661.
+- **Now** (16 December): step 4b, gate 7, which failed on the strips (runs 41 and 42).
+  - The as-run is `d793fa03`, with `900ade6e`. Explorations (a)-(d) are runs 43-46, read in
+    `ba6ae2ce` and `962ab927`.
+  - Claude2 is drafting "gate 7, revision 1" from the lead's rulings: the skids, the stop and
+    the handbook's spin entry (under "Where things stand").
+  - It holds for the lead's read. Nothing reruns before Antigravity's review: the legacy
+    shakedown first, then the strips' one run.
 
 ## Waiting on the user
 
@@ -1021,7 +1263,8 @@ branch, started from the lane.
 - Main's fast-forward to `dd5a951f` (asked 14 December): parts 1, 2, 3 step 1, 5 steps 1 to 3, UI
   step 1, the cache clear, 7b and the tick fix, all approved.
 - UI step 1's corrected captures (sent 14 December), for default-on, which the lead suggests
-  waiting on UI step 2 and part 3 step 2.
+  waiting on UI step 2 and part 3 step 2. The default itself is settled: the user chose (A) in
+  m8-ui-default.md on 15 December.
 - The M8 exit gate's offline first run (m8-package.md): ship a KJAC seed (recommended, seed G),
   or one of the note's other two options.
 - Slice 2's flaps 30: sourced data (page 202's factor table and a plain flap's cl_max

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "first_run_completed": true,
+  "preset": "custom",
+  "render_scale": 0.75,
+  "sharpen": false,
+  "reflections": true,
+  "audio_muted": true,
+  "axis_mapping": {
+    "roll": 2,
+    "pitch": 0,
+    "yaw": 3,
+    "throttle": 1,
+    "deadzone": 0.1,
+    "curve": 1.8,
+    "absolute_throttle": true
+  },
+  "last_airport": "KBOS",
+  "last_runway": "22R",
+  "last_start_state": "runway_ready",
+  "clear_cache_on_next_launch": false
+}
