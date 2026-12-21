@@ -13,8 +13,9 @@ may land without review. Codex's branches stay as a record.
 Claude2, a second Claude session the user added on 8 December 2026, worked under the lead
 on its own session branch (`claude/affectionate-shannon-ypabrh`). On 16 December the user
 combined Claude and Claude2 into one Claude chat, and the lead carried on Claude2's branch. On
-21 December the user started Claude2 again. It owns that branch from then on (its handoff,
-`docs/cloud/handoffs/claude2-handoff-2026-12-16.md` on that branch, says what is on it), works
+21 December the user started Claude2 again, on a new session branch
+(`claude/vibrant-dirac-duhjqb`, built on the old one, which stays as it is). It owns that branch
+(its handoff, `docs/cloud/handoffs/claude2-handoff-2026-12-16.md` there, says what is on it), works
 off the bus, and never merges or pushes `main` or the lead's branch. Its code, like the lead's,
 lands only after Antigravity's review, and only the lead lands it.
 
