@@ -3192,6 +3192,25 @@ pub(super) mod tests {
         (installation, public)
     }
 
+    /// Gate R1 of the ground-roll harness (m7-calibration-ground-harness.md): with the legacy
+    /// air, the prototype's take-off and landing (checks 7 and 8) trace every live tick's public
+    /// state and memory as they did before the air provider existed. The tick counts and
+    /// digests were recorded on `71fd9767`, before any change to the taxi.
+    #[test]
+    fn r1_the_legacy_air_flies_checks_7_and_8_as_recorded() {
+        let take_off = traced(the_prototype_takes_off);
+        let landing = traced(the_prototype_lands);
+        eprintln!("check 7: {take_off:?}\ncheck 8: {landing:?}");
+        assert_eq!(take_off, (R1_TAKE_OFF.0, R1_TAKE_OFF.1.to_owned()));
+        assert_eq!(landing, (R1_LANDING.0, R1_LANDING.1.to_owned()));
+    }
+
+    /// Checks 7's and 8's live ticks and their trace's SHA-256, as recorded on `71fd9767`.
+    const R1_TAKE_OFF: (usize, &str) =
+        (5505, "db1dcf68e288602a7cb1b794792250a71899830386db44a206c9dfee59393152");
+    const R1_LANDING: (usize, &str) =
+        (4096, "7dc464816828756f94f809fa1eb719003b19a7c1c8ad2758db518c3655ed1b86");
+
     /// Step 2's gate 2: airborne, never in contact mode, the systems trainer's legacy advance.
     #[test]
     fn production_flies_the_legacy_airborne_path_bit_for_bit() {
