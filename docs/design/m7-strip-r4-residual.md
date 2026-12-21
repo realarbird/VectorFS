@@ -153,3 +153,23 @@ onsets now always runs. Every gate holds:
   would be needed to say it more closely.
 
 **Next:** the full verify on this commit, the review (bus `7baae530`), and R4 run again by the lead.
+
+## The review's NaN form and two more gates (21 December)
+
+Antigravity approved (a) (bus `56be61d0`, on `1032ae87`), with a requirement `20d6fb80` didn't meet, since
+it was coded before the answer: U must keep a NaN. `f64::max` returns the finite one of its two arguments,
+so a NaN at one strip was dropped from U. `4a70f51d` takes the maximum as `Context::residual` does, in a function
+of its own, `residual_speed`. The review adds two gates:
+
+- **U6, a NaN fails closed.** With a NaN in the datum's velocity (each axis), or with a finite datum and a
+  NaN in one strip's onset or propwash (each system's first, middle and last strip), U is NaN. The
+  evaluation fails closed for the datum, the onset and a NaN thrust. (One strip's propwash is checked on U
+  alone: no input can set it.) With `f64::max` put back, this test fails.
+- **U7, exact rest.** At 0 rpm and exactly at rest, U is 0 and all three ρ are exactly 0.
+
+**The earlier gates, again on `4a70f51d`:** U1 and U3 pass. U2's digest is the same, `b17c574438663318`
+(run 54), and U4's flights print the same 3,525 lines as run 48 (run 55). U5 isn't timed again in turn: the
+loop is the same but for its comparison.
+
+**Next:** the full verify, then the review of the code, before the ground harness's strips rows run on it.
+Gate 7, revision 1 is approved too (bus `7144e1a4`), so step 4b is complete.
