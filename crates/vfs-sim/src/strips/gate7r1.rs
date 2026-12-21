@@ -34,7 +34,7 @@
 //!   recovery's stop on made-up turn rates, and section 5's two shakedown rules on made-up
 //!   records. None of them flies a W or P flight;
 //! - ignored, each run once by hand in release, its output committed before it's read:
-//!   - `gate_7_revision_1_shakedown_the_pilot_on_the_legacy`: runs 47, 47b and 47c, section 5's shakedown;
+//!   - `gate_7_revision_1_shakedown_the_pilot_on_the_legacy`: runs 47 and 47b to 47d, section 5's shakedown;
 //!   - `gate_7_revision_1_the_strips`: run 48, the gate, once.
 use vfs_core::flight_model::StripAerodynamicsState;
 use vfs_core::geodesy::{EARTH_RATE, from_ecef, ned_basis, ned_quaternion};
@@ -124,8 +124,9 @@ const FROZEN_LINES: [&str; 31] = [
 
 /// The skid settle, s (section 1). It may only lengthen, in 2 s steps (section 5). 6 s as
 /// proposed. Runs 47 (6 s) and 47b (8 s) flew the settle at idle and didn't meet the rule; with
-/// the trim's power kept through the settle, it starts again from 6 s (bus `7e82d181`).
-const T_S: f64 = 6.0;
+/// the trim's power kept through the settle, it started again from 6 s (bus `7e82d181`). 8 s from
+/// run 47c by section 5's rule (W1's last second |r| 2.06 °/s, over 2 °/s).
+const T_S: f64 = 8.0;
 /// The spin entry's elevator ramp, from the warning's onset to full aft, s (section 2). It moves
 /// in 0.5 s steps, by section 5's rule, within [T_E_MIN, T_E_MAX].
 const T_E: f64 = 3.0;
@@ -1080,12 +1081,12 @@ fn preamble(h: &Harness, env: &EnvironmentSnapshot) {
     println!("signs: asserted at S1's legacy trim\n");
 }
 
-/// Runs 47, 47b and 47c, section 5's shakedown: revision 1's pilot on the legacy alone. Its items are reported,
+/// Runs 47 and 47b to 47d, section 5's shakedown: revision 1's pilot on the legacy alone. Its items are reported,
 /// not gated; then section 5's two rules, and what each says to do; then the other checks section
 /// 5 lists, for a reader; then the histories. It moves no constant: a move is its own commit,
 /// with its reason, and the shakedown runs again.
 #[test]
-#[ignore = "gate 7 revision 1's legacy shakedown (runs 47, 47b and 47c): run by hand, in release, its output committed before it's read"]
+#[ignore = "gate 7 revision 1's legacy shakedown (runs 47 and 47b to 47d): run by hand, in release, its output committed before it's read"]
 fn gate_7_revision_1_shakedown_the_pilot_on_the_legacy() {
     let h = the_harness();
     let env = env();

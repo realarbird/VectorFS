@@ -524,3 +524,41 @@ don't pass through the skid settle, so they should print exactly as in run 47b.
 - **|r| meets its limit,** as in both earlier runs.
 - **T_e is met,** with the same breaks.
 - W1 and W2 still fail G4 on the legacy.
+
+## Run 47c, the legacy shakedown with the settle's power on, as run (21 December)
+
+Run at `00fe79a6`, T_s 6 s, output committed in `b19dcfc2` before it was read
+(`m7-strip-runs/47c-step4b-r1-shakedown-legacy-power.txt`). Its `# exit` line isn't the test's exit
+code: the script read it after an `echo`. The test's own line says 1 passed, 0 failed.
+
+- **T_s: not met, by W1's |r| alone.** The settle's last second (7 to 8 s):
+
+| Flight | max abs q, °/s (limit 0.5) | max abs r, °/s (limit 2) |
+|---|---|---|
+| W1 | 0.157 | **2.061** |
+| W2 | 0.062 | 1.704 |
+| W3 | 0.147 | 1.583 |
+| W4 | 0.105 | 1.141 |
+
+- **T_e: met,** with the same breaks. T_e stays 3 s and T_r 1 s.
+- **The S, B and P flights,** summaries and histories, are identical to run 47b's. So P1 and P3
+  still fail G5 on the legacy, and P1 still fails G6.
+- **The W flights** now stall from a settled skid: the breaks (a) at 38.42 to 38.87 s, the warning
+  first by 20 s or more. G1 to G3 pass on all four, and **W1 and W2 pass G4:** +32.31° and −35.81°,
+  each the rudder's way.
+
+**The predictions:** |q| fell, and by far more than I expected: it meets the limit on all four.
+T_e held. Two were wrong. |r| didn't meet its limit on W1. And W1 and W2 don't fail G4 any more, so
+the missing wing drop of runs 47 and 47b went with the power cut at the settle's start.
+
+**What it says to do.** W1's r is the rudder step's Dutch roll dying away: its peaks are −7.9, +4.2
+and −2.1 °/s at about 4.0, 5.5 and 7.0 s, about half each time. The review's stop is for a |q| the
+phugoid dominates, and that isn't this. So section 5's rule applies as frozen, though the miss is
+only 0.061 °/s: **T_s goes to 8 s,** and the shakedown runs again as run 47d.
+
+**Predictions for run 47d, written before it:**
+- **T_s is met.** The next peaks should be about 1 °/s and 0.5 °/s, so |r| over 9 to 10 s should be
+  near 1 °/s or less, and |q| about 0.1 to 0.2 °/s.
+- The S, B and P flights are identical again. T_e is met.
+- W1 to W4 break as in run 47c, about 2 s later, and W1 and W2 pass G4 with a drop of the same size
+  and side.
