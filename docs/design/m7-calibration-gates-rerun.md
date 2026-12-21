@@ -249,17 +249,46 @@ step 4b said the limits weren't in the repo.
 | 6 | P5-P8: turns to stop, EAS, n_z | the same: past two or three turns the spin tends to become a spiral, particularly to the right | reported, with no bound | 0.26 to 0.44; 163.5 kt and 3.88 at most |
 | 7 | P1-P8: the wings' mean α | the inner wing is the more deeply stalled | inner above outer in each | yes, by 16 to 23° |
 | 8 | W1-W4: the wing that drops | the rudder's side | all four | W1 and W2 gated; W3 and W4 read from the run |
+| 9 | P1-P8: does full rudder at idle start a spin? | the F 172N at idle, full rudder, stick aft: 8 of 8 stayed "normal" (annex 13.9, type C) | "can't tell" from these flights; see below | the strips spin in 8 of 8 |
+| 10 | W1, W2: how far the wing drops | the F 172N's skidded stalls at idle: at most 5° to 10° of bank (type G) | reported, with no bound | 17.9° and 19.3° |
 
 - **Items 4 and 5's bounds are mine,** half to twice the handbook's allowance and twice its quarter turn.
   The handbook gives figures for a pilot to plan by, not measurements.
 - **Item 1 isn't independent.** Those three rows are in the training set. It checks that a flown stall
   agrees with the fitted static one.
 - **Item 3's test differs from ours.** Its airplane was at about 905 kg with the CG at the utility
-  category's aft limit, its height was measured from the approach to the stall, and it includes power-on
-  entries.
-- **I found no published spin rates or angles of attack for a 172.** NASA's measured spins that turned up
-  are of a low-wing T-tail airplane, so they aren't used. EASA's report says NASA did fly a modified 172
-  (its C-172X), but gives no such numbers.
+  category's aft limit, and the conclusion covers power-on entries too. The report doesn't say where its
+  height loss is measured from. Ours runs from the break to the lowest point.
+  - At idle alone, by type: 250 to 300 ft wings level (A), 100 to 200 ft in 45° turns (B), 150 to 200 ft
+    skidded (G). Ours: 114 to 160 ft, 249 to 277 ft at 45°, and 126 to 136 ft.
+- **NASA's measured spins that turned up are of a low-wing T-tail airplane,** so they aren't used. EASA's
+  report says NASA did fly a modified 172 (its C-172X), but gives no spin rates for it.
+
+**Items 9 and 10 are new (21 December, after the first two versions of this note).** The lead asked for exact
+quotes, and going back for them I read the report's annex 13.9, whose results tables are pictures and so
+weren't in the text I'd searched. They're the closest thing found to our spin flights, and they don't agree
+with them:
+- **At idle the real airplane never tended to spin.** That's 60 idle entries in types A to D and F to H, none
+  losing over 300 ft. (Type E's table wasn't read.) With power on, full rudder did start spins: at 75% and
+  above, most type C entries are marked "spin entry".
+- **Eight of those are our spin entry's nearest match** (40a to 43b): idle, 1 kt/s, stick aft, full rudder for
+  up to 7 s. All eight are "normal", losing 150 to 250 ft.
+- **They aren't the same test,** so they can't settle it:
+
+  | | F 172N, type C at idle | Our P1 to P8 |
+  | --- | --- | --- |
+  | Mass | about 905 kg | 1,018 and 1,157 kg |
+  | CG | about 1.03 m aft of its datum. That's 25% MAC on the 172S's MAC | 33 and 34% MAC |
+  | Ailerons | against the rudder, 3 to 10° | neutral |
+  | Rudder | "full". Type D's table records 15 to 18° | 25° |
+
+  The CG and rudder differences both make our airplane likelier to spin. How much each matters isn't known.
+- **No gate changes.** G4 (at least 10° of bank) and G5 (a spin that keeps going) are frozen and approved. They
+  ask for a wing drop and a spin at idle that this airplane, as loaded for those trials, didn't show.
+- **So the assessment can't say the spin entry is realistic from gate 7's flights alone.** Question 4 now
+  proposes the flights that could.
+- **One measured spin entry to set beside ours,** power on (type C, 44a, page 130): α reaches about 35° and the
+  pull-out 2.6 g, read off the plot. Ours: α 28 to 36° at most, and 2.7 to 3.0 g in P1 to P4.
 
 **How it's written up:** for each item, "agrees", "disagrees" or "can't tell", with the number. A
 "disagrees" is a finding for review before M7 can finish, and nothing is tuned to answer it. It covers
@@ -299,22 +328,63 @@ The user's own mouse-flown stalls and spins are the other half of gate 5, and th
      calibrated definition too.
    - The other choice is to hold it and report the rule's value. Either way it's decided before the air
      file is frozen.
+   - **Coded by the lead at `30f38b28`,** as proposed, and in review with this note (m7-calibration-fit.md's
+     last amendment).
 2. **The gates in section 2 that don't rerun:** agreed, B3 and B6 in particular?
 3. **The runs before the ground fit** (section 6), not after both fits as m7-calibration.md's order has
    it: agreed?
 4. **The assessment on gate 7's own flights,** with the CG outside the utility limits and disclosed:
-   agreed? Or should a changed aircraft with a forward CG be flown as well, for the spins only?
+   agreed? **And should EASA's eight idle type C entries be flown too?** I now propose it:
+   - on a copy of the calibrated aircraft at 905 kg, its CG at the wing's quarter chord, its rudder
+     stopped at 18°, and the ailerons 5° against the rudder;
+   - at idle, 1 kt/s, flaps 0, 10, 20 and 30 (the trainer has no 40), left and right, full rudder and stick
+     aft for 7 s;
+   - reported, never gated, and nothing is tuned to them. The comparison is whether each enters a spin.
+   - The lead said it wouldn't fly a changed aircraft, before these tables were read. Without them, item 9
+     stays "can't tell".
 5. **Items 3 to 5's bounds** in section 7: agreed?
 
 **For the user, when convenient:** the 172S handbook's own Section 4 pages on stalls and spins, and
 Section 2's utility limits. They'd replace the NTSB's paraphrase and confirm EASA's figures.
 
-## Sources
+## Sources, with the pages and wording
 
-- [EASA type certificate data sheet IM.A.051](https://www.easa.europa.eu/es/downloads/7423/en), Textron
-  Model 172, issue 11, 17 November 2025: the 172S's categories, masses, CG ranges and MAC.
-- [EASA.2008/03, "Safety Aspects of Light Aircraft Spin Resistance Concept"](https://www.easa.europa.eu/sites/default/files/dfu/EASA_REP_RESEA_2008_3.pdf),
-  final report: section 8, the F 172N's flight trials.
-- [NTSB CEN17FA111](https://data.ntsb.gov/carol-repgen/api/Aviation/ReportMain/GenerateNewestReport/94777/pdf),
-  a Cessna 172S: its account of the handbook's spin section, page 9 of 10.
-- 14 CFR 23.221, 2016 text, as quoted in m7-strip-step4b.md.
+Read on 21 December. The page numbers are the documents' own.
+
+**[EASA type certificate data sheet IM.A.051](https://www.easa.europa.eu/es/downloads/7423/en),** Textron Model
+172, issue 11, 17 November 2025, the 172S's section:
+- Page 19, item 12, Utility Category: "Maximum Takeoff and Landing 997.903 kg (2,200 lbs.)". Its ramp mass on
+  the same page, "1001.53 kg (2,107 lbs.)", doesn't agree with itself, so it isn't used.
+- Page 20, item 13, Utility Category: "Aft Limits 1.0287 m (40.5 in.) aft of datum at 997.903 kg (2,200 lbs.)
+  or less", and "Forward Limits Linear variation from 0.9525 m (37.5 in.) aft of datum at 997.903 kg (2,200
+  lbs.) to 0.889 m (35.0 in.)".
+- Page 20, item 13, Normal Category: aft "1.20142 m (47.3 in.) aft of datum at 1156.66 kg (2,550 lbs.) or
+  less", forward "from 1.0414 m (41.0 in.) aft of datum at 1156.66 kg (2,550 lbs.)".
+- Page 20, item 14, which gives the MAC: "1.49352 m (58.8 in.); Leading edge of MAC 13.3579 (25.9 in.) aft of
+  datum". I used the inches; the metric leading edge is misprinted. The % MAC figures are my arithmetic from
+  these: (40.5 − 25.9) / 58.8 = 24.8%.
+
+**[EASA.2008/03, "Safety Aspects of Light Aircraft Spin Resistance Concept"](https://www.easa.europa.eu/sites/default/files/dfu/EASA_REP_RESEA_2008_3.pdf),**
+final report:
+- Page 69, table 5: "CG flown: approx. 1.03m", "T/W flown: approx. 905kg", utility CG range "0.89-1.03m".
+- Page 73, section 8.6.3: "any height loss of more than 300 ft is linked to a detected 'tendency to spin',
+  'spiral dive' and, in case of manoeuvre type H, to non-compliance with the interim requirement". It adds
+  that the conclusions "must be drawn carefully and shall be seen as tendencies".
+- Page 59, type C: "reduce speed until stick aft, 7s full rudder, ailerons deflected opposite 'attempting to
+  maintain heading'".
+- Annex 13.9, read from the page images: A page 137, B pages 138 to 140, C pages 141 and 142, D page 143, F
+  page 145, G page 146, H pages 147 and 148.
+- Annex 13.8, page 130: the time history of entry 44a.
+
+**[NTSB CEN17FA111](https://data.ntsb.gov/carol-repgen/api/Aviation/ReportMain/GenerateNewestReport/94777/pdf),** a
+Cessna 172S. Page 9 of 10, its paraphrase of the handbook:
+- "intentional spin maneuvers are approved when the airplane is operated within the specified limits of
+  utility category."
+- "at least 1,000 ft of altitude loss should be allowed for a one-turn spin and recovery, while a six-turn spin
+  and recovery may require more than twice that amount."
+- "Proper application of recovery controls will yield prompt recoveries within a quarter turn. During extended
+  spins of two to three turns or more, the spin will tend to change into a nose-down spiral, particularly to
+  the right."
+
+**Already in the repo:** Figure 5-3's stall speeds and the horn's 5 to 10 kt (page 4-30), from
+m7-strip-profile.md; 14 CFR 23.221, 2016 text, as quoted in m7-strip-step4b.md.
