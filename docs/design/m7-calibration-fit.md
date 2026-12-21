@@ -624,8 +624,8 @@ The output was committed before it was read (`edcd36dd`).
 - **G1's take-offs** differ by 1.9% to 4.7% between the step and half of it, against the 10%. I'd predicted up
   to 9%.
 - **Everything else** agrees to 1.7% or better.
-- **G2 on the five take-offs isn't compared,** by the gate's rule: its entries are about 1.5e-8, under 1e-6 of
-  the column's largest. The brakes are off during a take-off's roll.
+- **G2 on the five take-offs isn't compared,** by the gate's rule, which skips entries under 1% of
+  the column's largest. These are about 1.5e-8, under a millionth of it. The brakes are off during a take-off's roll.
 
 ## Amendment, 21 December: the stall warning's margin follows A4 (its checks frozen before its code)
 
