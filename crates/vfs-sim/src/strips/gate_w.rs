@@ -38,7 +38,11 @@ fn report(failures: &[String]) {
 /// Moved by the flaps' profile commit, whose cases include flaps 30° (m7-strip-flaps.md, section
 /// 5). It was ae20f2bc…, which 07d11e08's tree still gives with the old profile; the new digest
 /// is item 1's on 07d11e08 with the new profile file copied in, the same at both thrusts.
-const STEP_2_SHA256: &str = "0e62fcb6e1271d5d2d583f71375a2eb37f9d620d0ba945ac4635ca6eb8dbd9ae";
+///
+/// Moved again by the rudder's certified travel, which eight of the cases reach
+/// (m7-control-travels.md). It was 0e62fcb6…, which 07d11e08 still gives with the approved
+/// profile and cases; the new digest is 07d11e08's with the new profile and `cases.rs` copied in.
+const STEP_2_SHA256: &str = "51b8b93f98989d1ee0f1547c48f81d3d22ec67b23dd2854da84cc4634be9614e";
 
 // Item 1. Zero thrust is step 2.
 #[test]

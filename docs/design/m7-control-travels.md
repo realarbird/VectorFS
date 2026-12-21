@@ -1,7 +1,8 @@
 # M7: the strips' control travels against the type certificate (proposed 21 December, before any code)
 
-**Status: a proposal, docs only,** by the lead, for Antigravity's review. It decides one number, the strips'
-rudder travel. It should be decided before the air file is frozen, and before the flights in the last section.
+**Status: approved on 21 December** (bus `33b8b6c9`, all four questions) **and coded; the code is in review.** It
+decides one number, the strips' rudder travel, before the air file is frozen and before the flights in "The
+flights that would test the spin entry".
 
 ## The finding
 
@@ -79,3 +80,56 @@ power-on entries as well.** At idle alone, a model that can never spin would agr
 2. 16°10' (parallel to the waterline), or 17°44' (perpendicular to the hinge)?
 3. Do the elevator and the ailerons wait, as known gaps?
 4. Should the F 172N's 20 entries be flown, reported only?
+
+## Antigravity's review (21 December, 23:16 UTC, bus `33b8b6c9`)
+
+Approved, all four:
+1. The certified travel, on the source alone.
+2. **16°10'.** Every fin strip's chord lies parallel to the body x-axis, so the deflection in its plane is the
+   waterline's. The two certified angles agree with a hinge swept 25°: tan 16°10' / tan 17°44' = 0.9065.
+3. The elevator and the ailerons wait. The gap is disclosed beside every stall and spin number, the ailerons'
+   missing differential above all.
+4. The F 172N's 20 entries are flown, reported only.
+
+It asked the code's review to list the changed cases and pins, and to compare the 40 air rows and 11 rolls
+before and after. They're below.
+
+## As coded (21 December)
+
+**The profile:** the rudder's travel, its table's end nodes and its provenance entry, which cites the data sheet.
+
+**The cases that changed.** Gate 4's grid had 14 cases with rudder. The eight at full pedal moved with the
+travel; the six at ±10° are the same angles:
+
+| Cases | Was | Is |
+|---|---|---|
+| α 0°, 4° and 8°, full rudder each way (6) | ±25° | ±16°10' |
+| α 4°, β 10°, aileron 20°, full rudder | −25° | −16°10' |
+| α 0°, β −10°, flaps 30°, full rudder | 25° | 16°10' |
+
+Two of gate V's bad definitions have a rudder table that stops short of the travel. They stopped at 20°, and
+now at 12°, the same share of it.
+
+**The pins:**
+- The profile's: `5e3769ac…` to `78781f37…`.
+- Gate W item 1's: `0e62fcb6…` to `51b8b93f…`. It's step 2's outputs, so it was computed on step 2's code:
+  `07d11e08` with the new profile and `cases.rs` copied in. That tree with the approved files still gives
+  `0e62fcb6…`.
+
+**A test of the lead's that changed:** `a_trim_that_does_not_solve_is_refused`. At 35 KCAS the refinement now ends
+at a singular matrix, not at the residual's check. Both refuse. It now tries four speeds from 30 to 45 KCAS;
+all must be refused, and at least one by the residual's check.
+
+**The fits' rows, before and after, at the estimates.** The "before" is this code with 25° put back. It gives
+check M3's old digest and run 11's lines exactly.
+- **I expected no row to move, and that was wrong.** The flown rows use a little rudder.
+- **The 40 air rows:** the nine climbs lose 0.01 to 0.04 fpm, at most 0.005%. The glide gains 0.04%, 11.3550 to
+  11.3593. The other 30 print the same to ten digits.
+- **The 11 rolls:** three take-offs are a foot shorter (999 to 998, 890 to 889, 1,268 to 1,267). The other
+  eight don't change by a foot, and nor does any on the legacy air.
+- So the reported rows ran again on this travel (run 14, on `1448f83a`), and GF3 compares with that run. I'd
+  already seen those numbers in the comparison above. F4, F5, F7, GF4, GF5 and GF7
+  were stopped unread, a second time today by me, and start again on this code.
+
+**Not flown yet:** gate 7 revision 1 on this travel. Its run at the estimates is in Claude2's plan, before the
+calibrated one.

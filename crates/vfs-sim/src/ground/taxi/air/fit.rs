@@ -270,7 +270,7 @@ fn parameter_file(commit: &str, run: &str, air_sha256: &str, bounds: &[Bounded; 
 fn gf3_the_rolls_are_the_reported_run_s() {
     let reported = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/design/m7-calibration-runs/11-ground-rows.txt"
+        "/../../docs/design/m7-calibration-runs/14-ground-rows-certified-rudder.txt"
     ));
     let rolls = predict(Overlay::at_the_estimates(), optimizer::threads()).expect("they roll");
     for (row, r) in rows().iter().zip(&rolls) {

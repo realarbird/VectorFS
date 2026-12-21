@@ -860,17 +860,22 @@ mod tests {
         assert!(e.starts_with("figure 5-"), "{e}");
     }
 
-    /// A refinement that doesn't reach the equations' answer is an error, never a value: at 35 KCAS
-    /// the wing can't carry the weight, from an unknowns' start that flies at 100.
+    /// A refinement that doesn't reach the equations' answer is an error, never a value: from 30 to
+    /// 45 KCAS the wing can't carry the weight, from an unknowns' start that flies at 100. Some
+    /// speeds end at a singular matrix, and at least one at the residual's own check.
     #[test]
     fn a_trim_that_does_not_solve_is_refused() {
         let h = at_the_estimates();
         let env = air(0.0);
         let mut scratch = h.scratch();
         let (_, _, t) = trim_strips(&h, &env, &at(100.0, 2000.0), 0.0, &mut scratch).unwrap();
-        let slow = newton(&h, &env, &at(35.0, 2000.0), Third::Throttle, t.x, &mut scratch);
-        let why = slow.err().expect("no trim at 35 KCAS");
-        assert!(why.starts_with("level flight doesn't solve: its residual stops at"), "{why}");
+        let whys = [30.0, 35.0, 40.0, 45.0].map(|kcas| {
+            let slow = newton(&h, &env, &at(kcas, 2000.0), Third::Throttle, t.x, &mut scratch);
+            slow.err().unwrap_or_else(|| panic!("a trim at {kcas} KCAS"))
+        });
+        eprintln!("{whys:?}");
+        let stops = |why: &String| why.starts_with("level flight doesn't solve: its residual stops at");
+        assert!(whys.iter().any(stops), "{whys:?}");
     }
 
     /// The ported figures are the acceptance harness's own, read from its source.

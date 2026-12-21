@@ -1294,7 +1294,8 @@ fn gate_4_the_controls() {
         }
     }
     // The signs, as the signs table states (m7-strip-step1.md, "The profile commit"; the lead,
-    // answer 4): each control's deflection per command is its sign times the legacy's limit, the
+    // answer 4): each control's deflection per command is its sign times the legacy's limit, but for
+    // the rudder's, the certified 16°10' (m7-control-travels.md, approved 21 December), the
     // sign being the one that makes a positive command move cl as the legacy's does
     // (`aerodynamics.rs`): the flaps raise it, the left aileron raises it and the right lowers
     // it, the elevator and trim lower the half-tails', and the rudder raises the fin's.
@@ -1307,7 +1308,7 @@ fn gate_4_the_controls() {
         ("left-tail", StripControl::Trim, -1.0, 8.0),
         ("right-tail", StripControl::Elevator, -1.0, 25.0),
         ("right-tail", StripControl::Trim, -1.0, 8.0),
-        ("fin", StripControl::Rudder, 1.0, 25.0),
+        ("fin", StripControl::Rudder, 1.0, 16.0 + 10.0 / 60.0),
     ];
     let mut seen = 0;
     for s in &d.surfaces {
@@ -1471,9 +1472,9 @@ fn gate_4_the_profile_is_pinned() {
     // Pinned in the commit that freezes docs/design/m7-strip-profile.rs, bb38e19f…, moved when
     // step 3 added the propwash and the lag to the profile (m7-strip-step3.md, item 2), and moved
     // again by the flaps' profile commit, which reads their tables from Report 661
-    // (m7-strip-flaps.md, section 5). It was e5f4b2eb…; the new digest was computed by a test
-    // that isn't committed.
-    const PROFILE_SHA256: &str = "5e3769ac24b450d53fded43932f2769f40198bbcb5815977a1231da488dd5115";
+    // (m7-strip-flaps.md, section 5), and again by the rudder's certified travel
+    // (m7-control-travels.md). It was e5f4b2eb…, then 5e3769ac….
+    const PROFILE_SHA256: &str = "78781f3746ecdfc3878f5e1c3b97e7b7a73576feffcdb9209881d08849d43153";
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
 }
 

@@ -692,7 +692,8 @@ fn gate_v_c8_large_deflection_tables() {
     };
     let d0 = the_profile();
     let r = &d0.surfaces[FIN].controls[0];
-    // The test's own premise: the rudder's table is (-25°, 1), (0, 1), (25°, 1) under option (d).
+    // The test's own premise: the rudder's table is (0, 1) and 1 at each end of its travel,
+    // 16°10' (m7-control-travels.md; it was 25°), under option (d).
     assert_eq!(
         r.large_deflection,
         vec![[-r.deflection_per_command_rad, 1.0], [0.0, 1.0], [r.deflection_per_command_rad, 1.0]]
@@ -704,8 +705,8 @@ fn gate_v_c8_large_deflection_tables() {
             case("not increasing", rudder(|t| t.swap(0, 1))),
             case("a repeated deflection", rudder(|t| t[0][0] = 0.0)),
             case("no (0, 1)", rudder(|t| t[1][1] = 0.99)),
-            case("a first deflection short of the range", rudder(|t| t[0][0] = -20.0 * DEG)),
-            case("a last deflection short of the range", rudder(|t| t[2][0] = 20.0 * DEG)),
+            case("a first deflection short of the range", rudder(|t| t[0][0] = -12.0 * DEG)),
+            case("a last deflection short of the range", rudder(|t| t[2][0] = 12.0 * DEG)),
             case("a factor 0", rudder(|t| t[2][1] = 0.0)),
             case("a factor below 0", rudder(|t| t[2][1] = -0.5)),
             case("a factor above 1", rudder(|t| t[2][1] = 1.01)),
