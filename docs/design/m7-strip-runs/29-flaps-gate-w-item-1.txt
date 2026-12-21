@@ -1,0 +1,17 @@
+# command: cargo test -p vfs-sim --lib -- --exact strips::gate_w::gate_w_item_1_zero_thrust_is_step_2 --nocapture --test-threads=1
+# commit: 84f4a47b200e98473c14ad015fa8ddc15c85d337
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T12:40:37Z
+
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (/home/user/vfs2-target/debug/deps/vfs_sim-2f12529a47253e23)
+
+running 1 test
+test strips::gate_w::gate_w_item_1_zero_thrust_is_step_2 ... item 1, thrust 0: 0e62fcb6e1271d5d2d583f71375a2eb37f9d620d0ba945ac4635ca6eb8dbd9ae
+item 1, thrust -500: 0e62fcb6e1271d5d2d583f71375a2eb37f9d620d0ba945ac4635ca6eb8dbd9ae
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 328 filtered out; finished in 0.34s
+
+
+# end: 2026-12-15T12:40:38Z, 1 s, exit 0

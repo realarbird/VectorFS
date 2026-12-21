@@ -19,6 +19,11 @@
 //! - Ruling 6: B's (b) groups were read on crops centered on A's columns, so their agreement is
 //!   listed as its own class and not claimed as independent.
 //!
+//! The flaps' profile commit (m7-strip-flaps.md, section 5) took the flaps' factor table and cl_max
+//! increment from Report 661 instead. The pairing's checks on Figure 53 still gate both passes'
+//! reads, which the profile no longer uses; the control-table test checks the flaps against
+//! Report 661.
+//!
 //! The table holds pass A (item 4). Its α nodes are the lift chart's both-read symbols, with
 //! pass A's α and cl; cm and cd at a node follow the lead's merge rule (m7-strip-step1.md, "Gate
 //! 4's tests, drafted", answer 1), so the table is checked node by node for cl, cm and cd.
@@ -1322,78 +1327,76 @@ fn gate_4_the_controls() {
     assert_eq!(seen, SIGNS.len(), "every control in the signs table is in the profile");
 }
 
-/// A table's value at a node `delta_deg` degrees, if it has one there.
-fn node(table: &[[f64; 2]], delta_deg: f64) -> Option<f64> {
-    table.iter().find(|p| (p[0] - delta_deg * DEG).abs() <= 1e-12).map(|p| p[1])
-}
-
-// The control tables are option (d)'s (m7-strip-step1.md, "If Antigravity declines, option
-// (d)", applied by the lead): every large-deflection factor is 1, written as its points, (0, 1)
-// and each end of the control's range, its deflection per command (checked against the signs
-// table in `gate_4_the_controls`), and no other node; the flaps' range starts at 0. Compared to
-// the bit. The flaps' cl_max increment holds pass A's Figure 53 increment, scaled by the flaps'
-// τ over 0.550, at Figure 53's nominal deflections (answer 6).
+// The control tables. Restated by the flaps' profile commit (m7-strip-flaps.md, sections 4 and
+// 5), before it runs: the flaps' tables are Report 661's, the others stay option (d)'s.
+// - The flaps: the factor table and the cl_max increment are `report_661_flaps()`'s, to the bit,
+//   which D2 checked against the reads file's hand computation. The factor table starts at (0, 1),
+//   ends at the flaps' range, has a node at each of Table I's deflections read and no other, and
+//   every factor is in (0, 1]. The increment starts at (0, 0), at the same nodes, and each entry
+//   is Table I's c_l_max(δ) − c_l_max(0) scaled by τ(the surface's flap chord fraction) / 0.550.
+// - The ailerons, elevator and rudder: option (d)'s (m7-strip-step1.md, "If Antigravity
+//   declines, option (d)", applied by the lead): every factor is 1, written as its points, (0, 1)
+//   and each end of the control's range, its deflection per command (checked against the signs
+//   table in `gate_4_the_controls`), and no other node; no cl_max increment. Compared to the bit.
+// - Trim: both tables empty.
 #[test]
-fn gate_4_the_control_tables_are_option_d_s() {
+fn gate_4_the_control_tables_are_report_661_s_and_option_d_s() {
     let (d, _) = profile::strip_profile();
-    let a = derived(&passes(), Pass::A);
+    let (flaps_factor, flaps_increment) = profile::report_661_flaps();
+    let rows = profile::REPORT_661_PLAIN_FLAP;
     let bits =
         |t: &[[f64; 2]]| -> Vec<[u64; 2]> { t.iter().map(|p| [p[0].to_bits(), p[1].to_bits()]).collect() };
+    let mut flaps_seen = 0;
     for s in &d.surfaces {
         for c in &s.controls {
             let what = format!("{} {:?}", s.id, c.control);
             let table = &c.large_deflection;
             let range = c.deflection_per_command_rad.abs();
-            let want: Vec<[f64; 2]> = match c.control {
+            match c.control {
                 StripControl::Trim => {
                     assert!(
                         table.is_empty() && c.cl_max_increment.is_empty(),
                         "{what}: trim's tables are empty"
                     );
-                    continue;
                 }
-                StripControl::Flaps => vec![[0.0, 1.0], [range, 1.0]],
-                StripControl::Aileron | StripControl::Elevator | StripControl::Rudder => {
-                    vec![[-range, 1.0], [0.0, 1.0], [range, 1.0]]
-                }
-            };
-            assert_eq!(bits(table), bits(&want), "{what}: {table:?} against {want:?}");
-            if c.control != StripControl::Flaps {
-                assert!(c.cl_max_increment.is_empty(), "{what}: only the flaps have a cl_max increment");
-            }
-            if c.control == StripControl::Flaps {
-                // τ(the flaps' cf) / τ(0.20), both from the profile's function (answer 7).
-                let scale = profile::glauert_tau(c.chord_fraction) / tau_202();
-                let increment = &c.cl_max_increment;
-                assert_eq!(increment.first(), Some(&[0.0, 0.0]), "{what}: the increment from (0, 0)");
-                for p in &increment[1..] {
-                    let delta = (p[0] / DEG).round() as i32;
-                    assert!(
-                        (p[0] - f64::from(delta) * DEG).abs() <= 1e-12,
-                        "{what}: an increment at {}°",
-                        p[0] / DEG
+                StripControl::Flaps => {
+                    flaps_seen += 1;
+                    assert_eq!(bits(table), bits(&flaps_factor), "{what}: {table:?}");
+                    let increment = &c.cl_max_increment;
+                    assert_eq!(bits(increment), bits(&flaps_increment), "{what}: {increment:?}");
+                    assert_eq!(table.len(), rows.len(), "{what}: a node per deflection read");
+                    assert_eq!(table.first(), Some(&[0.0, 1.0]), "{what}: the factor from (0, 1)");
+                    assert_eq!(
+                        table.last().map(|p| p[0].to_bits()),
+                        Some(range.to_bits()),
+                        "{what}: the factor ends at the flaps' range"
                     );
-                    let want =
-                        a.increment_53.get(&delta).unwrap_or_else(|| panic!("{what}: Figure 53 at {delta}°"))
-                            * scale;
-                    assert!(
-                        (p[1] - want).abs() <= 1e-12,
-                        "{what}: the increment at {delta}°, {} against {want}",
-                        p[1]
-                    );
-                }
-                let last = increment.last().expect("an increment")[0];
-                for &k in a.increment_53.keys() {
-                    if k > 0 && f64::from(k) * DEG <= last + 1e-12 {
+                    assert_eq!(increment.first(), Some(&[0.0, 0.0]), "{what}: the increment from (0, 0)");
+                    // τ(the flaps' cf) / τ(0.20), both from the profile's function (answer 7).
+                    let scale = profile::glauert_tau(c.chord_fraction) / tau_202();
+                    for ((p, q), row) in table.iter().zip(increment).zip(&rows) {
+                        let delta = row.0 * DEG;
+                        assert!((p[0] - delta).abs() <= 1e-12, "{what}: a factor at {}°", p[0] / DEG);
+                        assert!((q[0] - delta).abs() <= 1e-12, "{what}: an increment at {}°", q[0] / DEG);
+                        assert!(p[1] > 0.0 && p[1] <= 1.0, "{what}: the factor at {}°, {}", row.0, p[1]);
+                        let want = (row.1 - rows[0].1) * scale;
                         assert!(
-                            node(increment, f64::from(k)).is_some(),
-                            "{what}: Figure 53's {k}° isn't a node"
+                            (q[1] - want).abs() <= 1e-12,
+                            "{what}: the increment at {}°, {} against {want}",
+                            row.0,
+                            q[1]
                         );
                     }
+                }
+                StripControl::Aileron | StripControl::Elevator | StripControl::Rudder => {
+                    let want = vec![[-range, 1.0], [0.0, 1.0], [range, 1.0]];
+                    assert_eq!(bits(table), bits(&want), "{what}: {table:?} against {want:?}");
+                    assert!(c.cl_max_increment.is_empty(), "{what}: only the flaps have a cl_max increment");
                 }
             }
         }
     }
+    assert_eq!(flaps_seen, 2, "both wings carry the flaps");
 }
 
 #[test]
@@ -1435,10 +1438,16 @@ fn gate_4_provenance_covers_every_value() {
     }
     for s in &d.surfaces {
         for c in &s.controls {
-            // Page 202's factors transfer to the trainer's chord fractions through τ: Estimated
-            // (m7-strip-step1.md, answer 5). Under ruling 2's option (d), Estimated at 1.
+            // The flaps' tables are read from Report 661's Table I: Published (m7-strip-flaps.md,
+            // section 5, restated by the flaps' profile commit). The other controls' are option
+            // (d)'s, Estimated at 1 (m7-strip-step1.md, answer 5 and ruling 2).
             let key = format!("strips.control.{}.{:?}", s.id, c.control).to_lowercase();
-            assert_eq!(status(&key), ProvenanceStatus::Estimated, "{key}");
+            let want = if c.control == StripControl::Flaps {
+                ProvenanceStatus::Published
+            } else {
+                ProvenanceStatus::Estimated
+            };
+            assert_eq!(status(&key), want, "{key}");
         }
     }
     for key in ["strips.body", "strips.interference", "strips.warning"] {
@@ -1451,9 +1460,12 @@ fn gate_4_the_profile_is_pinned() {
     use sha2::{Digest, Sha256};
     let (d, entries) = profile::strip_profile();
     let bytes = serde_json::to_vec(&(d, entries)).unwrap();
-    // Pinned in the commit that freezes docs/design/m7-strip-profile.rs, bb38e19f…, and moved
-    // when step 3 added the propwash and the lag to the profile (m7-strip-step3.md, item 2).
-    const PROFILE_SHA256: &str = "e5f4b2eb0fbb09d5be74a3678fbc06a00538640065fbf5e8bceca56277e9d7eb";
+    // Pinned in the commit that freezes docs/design/m7-strip-profile.rs, bb38e19f…, moved when
+    // step 3 added the propwash and the lag to the profile (m7-strip-step3.md, item 2), and moved
+    // again by the flaps' profile commit, which reads their tables from Report 661
+    // (m7-strip-flaps.md, section 5). It was e5f4b2eb…; the new digest was computed by a test
+    // that isn't committed.
+    const PROFILE_SHA256: &str = "5e3769ac24b450d53fded43932f2769f40198bbcb5815977a1231da488dd5115";
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
 }
 

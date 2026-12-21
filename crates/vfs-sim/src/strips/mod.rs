@@ -8,6 +8,7 @@ mod lag;
 mod propwash;
 mod section;
 mod solve;
+mod validation;
 mod vortex;
 
 #[cfg(test)]
@@ -27,6 +28,10 @@ mod fade;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]
+mod flaps_finding;
+#[cfg(test)]
+mod flight;
+#[cfg(test)]
 mod gate2;
 #[cfg(test)]
 mod gate3;
@@ -35,11 +40,19 @@ mod gate4;
 #[cfg(test)]
 mod gate5;
 #[cfg(test)]
+mod gate6;
+#[cfg(test)]
 mod gate_b;
+#[cfg(test)]
+mod gate_d2;
 #[cfg(test)]
 mod gate_e;
 #[cfg(test)]
 mod gate_e_profile;
+#[cfg(test)]
+mod gate_h;
+#[cfg(test)]
+mod gate_v;
 #[cfg(test)]
 mod gate_w;
 #[cfg(test)]
@@ -48,6 +61,8 @@ mod legacy;
 mod profile_runs;
 #[cfg(test)]
 mod report3;
+#[cfg(test)]
+mod report4;
 /// The trainer's frozen strip profile (docs/design/m7-strip-profile.rs, m7-strip-step1.md):
 /// test-only until its evaluator is admitted.
 #[cfg(test)]

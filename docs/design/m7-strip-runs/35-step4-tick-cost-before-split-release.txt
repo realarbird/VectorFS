@@ -1,0 +1,41 @@
+# command: CARGO_TARGET_DIR=/home/user/vfs2-target-x cargo run --release -p vfs-sim --example m7_tick_cost --features timing,m7-harness
+# commit: c493537b00b986234ef5259f8f9ddf1c9ed68699
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T18:18:50Z
+
+   Compiling vfs-core v0.2.0 (/home/user/vfs-s4-c493537/crates/vfs-core)
+   Compiling vfs-world v0.2.0 (/home/user/vfs-s4-c493537/crates/vfs-world)
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-s4-c493537/crates/vfs-sim)
+    Finished `release` profile [optimized + debuginfo] target(s) in 15.93s
+     Running `/home/user/vfs2-target-x/release/examples/m7_tick_cost`
+M7 tick cost (docs/design/m7-adapter-step6.md, docs/design/m7-wind-admission.md): 120 Hz, release build
+
+the installation (trainer_m7_ground): 16786 ticks, 14045 in contact mode; taxi 60 s, then the circuit 79.9 s to a stop (touchdown at 61.8 s)
+                        p50        p95        p99        max
+  tick             0.865 ms   1.441 ms   1.604 ms   3.814 ms
+  ground tick      0.875 ms   1.446 ms   1.669 ms   3.814 ms
+  solve, ground    0.055 ms   0.611 ms   0.665 ms   2.953 ms
+  allocations a tick: mean 1745.9, p99 1907, max 1908
+  p99 below 6 ms: yes; solve p99 above 0.5 ms: YES, investigate
+
+the ground+wind installation (trainer_m7_ground_wind, active wind): 1200 ticks, 0 in contact mode; 10 s airborne across Gaussian ridge (Dryden + 6-probe ridge + 9-cell thermals)
+                        p50        p95        p99        max
+  tick             0.552 ms   0.601 ms   0.670 ms   2.255 ms
+  ground tick    (none)
+  solve, ground  (none)
+  wind group       0.077 ms   0.094 ms   0.117 ms   0.921 ms
+    dryden         0.046 ms   0.059 ms   0.068 ms   0.855 ms
+    ridge          0.015 ms   0.019 ms   0.031 ms   0.036 ms
+    thermals       0.013 ms   0.014 ms   0.027 ms   0.032 ms
+  allocations a tick: mean 989.0, p99 989, max 992
+  p99 below 6 ms: yes; solve p99 above 0.5 ms: no; wind p99 above 0.25 ms: no
+
+the systems trainer (baseline): 16728 ticks, 13989 in contact mode; taxi 60 s, then the circuit 79.4 s to a stop (touchdown at 59.4 s)
+                        p50        p95        p99        max
+  tick             1.298 ms   1.415 ms   1.662 ms   6.423 ms
+  ground tick      1.305 ms   1.433 ms   1.698 ms   5.289 ms
+  solve, ground    0.000 ms   0.000 ms   0.000 ms   0.000 ms
+  allocations a tick: mean 2687.7, p99 3081, max 3082
+  p99 below 6 ms: yes; solve p99 above 0.5 ms: no
+
+# end: 2026-12-15T18:19:42Z, 52 s, exit 0

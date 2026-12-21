@@ -99,6 +99,19 @@ fn derivatives_inner(
     }
     let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..copy_without_flight_model(s) };
     let f = evaluate_forces_legacy_view(&normalized, c, env, a)?;
+    derivatives_from(s, c, a, &f)
+}
+
+/// The packed state's rates from a force result at `s` (docs/design/m7-strip-step4.md, item 3):
+/// the translation, the quaternion, the angular rates by the inertia, the fuel flow, the RPM, the
+/// surfaces' actuators, the wheels and the friction. `derivatives_inner` calls it with the
+/// legacy's forces; slice 2's test-only flight harness, with its own.
+pub(crate) fn derivatives_from(
+    s: &SimulationState,
+    c: &Controls,
+    a: &AircraftDefinition,
+    f: &ForceResult,
+) -> Result<PackedState, SimError> {
     let g = from_ecef(s.position);
     let down = ned_basis(g.lat, g.lon)[2];
     let acceleration = add(
