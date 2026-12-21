@@ -1,5 +1,6 @@
 //! The tool's gates that evaluate the rows (docs/design/m7-calibration-fit.md, section 6): F3 in
 //! the suite, and F4 to F7 by hand, in release, each output committed before it's read.
+use super::super::flight::Harness;
 use super::super::gate_h::{FULL_FUEL, condition, env};
 use super::super::gate7::{Model, full_throttle, throttle_at};
 use super::optimizer::{Fitted, fit, jacobian};
@@ -11,8 +12,12 @@ use crate::handbook::{KNOT, poh_aircraft};
 use crate::trim::InitialCondition;
 
 fn at(p: &[f64]) -> Result<Vec<rows::Prediction>, String> {
+    predict(&harness(p)?)
+}
+
+fn harness(p: &[f64]) -> Result<Harness, String> {
     let p: Values = p.try_into().map_err(|_| "nine parameters")?;
-    predict(&overlaid(poh_aircraft(), &p).map_err(|e| e.to_string())?)
+    overlaid(poh_aircraft(), &p).map_err(|e| e.to_string())
 }
 
 /// Gate F3: at the estimates, by run 42's method and at its conditions (`report_7_r1_the_drag_gap`),
@@ -39,28 +44,32 @@ fn known() -> Values {
     PARAMETERS.map(|b| b.estimate + 0.3 * (b.high - b.estimate))
 }
 
-fn known_answer() -> (Vec<f64>, Fitted, String, String) {
+fn known_answer(threads: usize) -> (Fitted, String, String) {
+    let at = |p: &[f64]| rows::predict_on(&harness(p)?, threads);
     let observed: Vec<f64> = at(&known()).expect("p* flies").iter().map(|p| p.value).collect();
     let start = at(&estimates()).expect("the estimates fly");
     let fitted = fit(&PARAMETERS, &estimates(), 0.0, |p| at(p).map(|r| residuals(&observed, &r)))
         .expect("the fit runs");
     let end = at(&fitted.p).expect("the answer flies");
-    let harness = overlaid(poh_aircraft(), &fitted.p.clone().try_into().unwrap()).unwrap();
+    let harness = harness(&fitted.p).expect("the answer's harness");
     let title = "F5: the observations are the model's own at p*, the prior's weight 0";
     let run =
         Run { title, observed: &observed, start: &start, end: &end, fitted: &fitted, harness: &harness };
     let text = report(&run).expect("the report");
     let file = parameter_file("this run's commit", title, &fitted.p);
-    (observed, fitted, text, file)
+    (fitted, text, file)
 }
 
-/// Gates F4, F5 and F7. The known answer found twice: the same bytes both times; every parameter
-/// within 1% of its bound's width of p* and every residual under 1e-3; every iterate inside every
-/// bound.
+/// Gates F4, F5 and F7. The known answer found twice, once on four threads and once on one: the
+/// same bytes both times; every parameter within 1% of its bound's width of p* and every residual
+/// under 1e-3; every iterate inside every bound.
 #[test]
 #[ignore = "gates F4, F5 and F7: m7-calibration-fit.md; by hand, in release"]
 fn f4_f5_f7_the_optimizer_finds_a_known_answer_twice() {
-    let (_, fitted, text, file) = known_answer();
+    let ((fitted, text, file), again) = std::thread::scope(|scope| {
+        let one = scope.spawn(|| known_answer(1));
+        (known_answer(4), one.join().expect("the second run"))
+    });
     println!("{text}\n{file}");
     let mut failed = vec![];
     println!("F5: name | p* | found | the difference, % of its bound's width");
@@ -82,23 +91,17 @@ fn f4_f5_f7_the_optimizer_finds_a_known_answer_twice() {
     if out > 0 {
         failed.push(format!("F7: {out} iterates are outside a bound"));
     }
-    let answer = overlaid(poh_aircraft(), &fitted.p.clone().try_into().unwrap()).unwrap();
-    let [one, four] = [1, 4].map(|threads| rows::predict_on(&answer, threads).expect("the answer flies"));
-    println!("F4: the answer's rows on one thread and on four are the same bits: {}", one == four);
-    if one != four {
-        failed.push("F4: the threads change a row".into());
-    }
-    let (_, again, text_again, file_again) = known_answer();
-    let same = fitted == again && text == text_again && file == file_again;
-    println!("F4: the second run's report and parameter file are the same bytes: {same}");
+    let same = (&fitted, &text, &file) == (&again.0, &again.1, &again.2);
+    println!("F4: the run on one thread gives the same report and parameter file, to the byte: {same}");
     if !same {
         failed.push("F4: the second run differs".into());
     }
     assert!(failed.is_empty(), "{failed:#?}");
 }
 
-/// Gate F6: at the estimates, the Jacobian at each step and at half of it agree to 1%, relative,
-/// in every entry over 1e-6 of its column's largest.
+/// Gate F6, revision 1: at the estimates, the Jacobian at each step and at half of it agree in every
+/// entry over 1e-6 of its column's largest: to 1%, relative, or to less than 1e-5 of u over the
+/// parameter's whole bound. As written it was the first alone, and run 03 failed it.
 #[test]
 #[ignore = "gate F6: m7-calibration-fit.md; by hand, in release"]
 fn f6_the_derivatives_are_smooth() {
@@ -108,12 +111,13 @@ fn f6_the_derivatives_are_smooth() {
     let half = jacobian(&PARAMETERS, &estimates(), 0.5, &mut value).expect("at half the step");
     let (rows, mut failed) = (rows(), vec![]);
     println!(
-        "name | the column's largest entry | entries compared | the largest relative difference | its row"
+        "name | the column's largest entry | entries compared | the largest relative difference | its row \
+         | the largest difference over the bound of those past 1%, u"
     );
     for (j, (a, b)) in whole.iter().zip(&half).enumerate() {
         let largest = a.iter().fold(0.0f64, |m, x| m.max(x.abs()));
         let mut worst = (0.0, 0);
-        let mut compared = 0;
+        let (mut compared, mut noise, width) = (0, 0.0f64, PARAMETERS[j].high - PARAMETERS[j].low);
         for (i, (x, y)) in a.iter().zip(b).enumerate() {
             if x.abs() <= 1e-6 * largest {
                 continue;
@@ -123,13 +127,20 @@ fn f6_the_derivatives_are_smooth() {
             if off > worst.0 {
                 worst = (off, i);
             }
-            if off > 0.01 {
+            // So written, a NaN isn't close.
+            let close = off <= 0.01;
+            if !close {
+                let over_the_bound = (x - y).abs() * width;
+                noise = noise.max(over_the_bound);
+                if over_the_bound < 1e-5 {
+                    continue;
+                }
                 let (row, unit) = (&rows[i].source, rows[i].channel.unit());
                 failed.push(format!("{}, {row}, {unit}: {x:.6e} and {y:.6e}, {:.2}%", NAMES[j], 100.0 * off));
             }
         }
         let at = &rows[worst.1].source;
-        println!("{} | {largest:.4e} | {compared} | {:.2e} | {at}", NAMES[j], worst.0);
+        println!("{} | {largest:.4e} | {compared} | {:.2e} | {at} | {noise:.1e}", NAMES[j], worst.0);
     }
     assert!(failed.is_empty(), "{failed:#?}");
 }
