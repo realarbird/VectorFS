@@ -92,7 +92,8 @@ fn oat_deviation(altitude_ft: f64, oat_c: f64) -> f64 {
 
 impl Taxi {
     /// This taxi, on an aircraft without systems, ticking through the adapter prototype on the
-    /// legacy air or the strips' (items 1 and 2), its memory at rest from its state.
+    /// legacy air (items 1 and 2), its memory at rest from its state. [`Taxi::with_strips`] then
+    /// gives it the strips' air at its start.
     ///
     /// Checks 7 and 8 fly the systems trainer, whose ticks pass the running systems command:
     /// master switches and avionics on, both magnetos, the mixture rich, the fuel selector on
@@ -103,7 +104,7 @@ impl Taxi {
     /// and the handbook rows' 700 or 900 rpm are set by their scripts), or the strips' trim's
     /// (check 8). Its one difference: with the throttle fully closed the engine stops rather
     /// than idling, as `ground::pilot` notes.
-    pub(super) fn prototype(mut self, strips: bool) -> Result<Self, FlightError> {
+    pub(super) fn prototype(mut self) -> Result<Self, FlightError> {
         if self.aircraft.systems.is_some() {
             return Err(FlightError::Refused("the ground-roll harness flies the trainer without systems"));
         }
@@ -115,12 +116,19 @@ impl Taxi {
             mean_force: None,
         });
         self.commit()?;
-        if strips {
-            // Item 6: on the taxi's own copy whose wheels can't reach the ground. A refusal
-            // here is the first thing reported.
-            self.air = Air::Strips(Arc::new(Harness::with_profile(self.smooth.clone())?));
-            self.settle_strips(&neutral_controls())?;
+        Ok(self)
+    }
+
+    /// This prototype taxi on the strips' air from its public state as it now stands, under
+    /// `controls`: the flight's start, the memory at its targets there (item 4).
+    pub(super) fn with_strips(mut self, controls: &Controls) -> Result<Self, FlightError> {
+        if !matches!(&self.live, Some(live) if live.running.is_none()) {
+            return Err(FlightError::Refused("the strips fly the prototype on the trainer without systems"));
         }
+        // Item 6: on the taxi's own copy whose wheels can't reach the ground. A refusal here is
+        // the first thing reported.
+        self.air = Air::Strips(Arc::new(Harness::with_profile(self.smooth.clone())?));
+        self.settle_strips(controls)?;
         Ok(self)
     }
 
@@ -136,13 +144,9 @@ impl Taxi {
     /// The acceptance harness's ground start (`Flight::on_ground`) under a row's conditions:
     /// `poh_aircraft()` on a plane at the pressure altitude's height, in the row's temperature,
     /// heading 090, at the attitude that puts every wheel on the ground, `drop_m` above it and
-    /// `extra_pitch_deg` nose-up, at 700 rpm (item 3).
-    pub(super) fn handbook(
-        field: Field,
-        strips: bool,
-        drop_m: f64,
-        extra_pitch_deg: f64,
-    ) -> Result<Self, FlightError> {
+    /// `extra_pitch_deg` nose-up, at 700 rpm (item 3). On the legacy air: a script gives it the
+    /// strips' once its start is set.
+    pub(super) fn handbook(field: Field, drop_m: f64, extra_pitch_deg: f64) -> Result<Self, FlightError> {
         let aircraft = poh_aircraft();
         let mut smooth = aircraft.clone();
         for gear in &mut smooth.gear {
@@ -199,17 +203,16 @@ impl Taxi {
             strips_failure: std::cell::RefCell::new(None),
             applied: std::cell::Cell::new([0.0; 3]),
         };
-        taxi.prototype(strips)
+        taxi.prototype()
     }
 }
 
-/// The acceptance harness's `Flight`, over the taxi: its controls, clock and start, with the
+/// The acceptance harness's `Flight`, over the taxi: its controls and clock, with the
 /// sensors read on the tick's public state and weight on the wheels as item 7 has it.
 pub(super) struct Run {
     pub taxi: Taxi,
     pub controls: Controls,
     pub time: f64,
-    pub start: Vec3,
     /// Each strut's normal force at the last tick's last substep, N; zero out of contact mode.
     pub loads: [f64; 3],
     /// The largest contact residual of any substep so far, m/s.
@@ -220,8 +223,7 @@ pub(super) struct Run {
 
 impl Run {
     pub fn new(taxi: Taxi, controls: Controls) -> Self {
-        let start = taxi.legacy.position;
-        Self { taxi, controls, time: 0.0, start, loads: [0.0; 3], residual: 0.0, contact: Vec::new() }
+        Self { taxi, controls, time: 0.0, loads: [0.0; 3], residual: 0.0, contact: Vec::new() }
     }
 
     /// One 1/120 s tick, the pilot first. A failed tick is the error, with the strips' text.
@@ -389,12 +391,15 @@ pub(super) struct TakeOff {
 /// and the speed pilot for 56 KIAS after; the runway hold on the wheels, the wing leveler off
 /// them. `substeps` is the contact step's (R4).
 pub(super) fn take_off(field: Field, strips: bool, substeps: usize) -> Result<TakeOff, String> {
-    let mut taxi = Taxi::handbook(field, strips, 0.0, 0.0).map_err(|e| e.to_string())?;
+    let mut taxi = Taxi::handbook(field, 0.0, 0.0).map_err(|e| e.to_string())?;
     taxi.substeps = substeps;
     let mut controls = neutral_controls();
     controls.brake_left = 1.0;
     controls.brake_right = 1.0;
     controls.flaps = TAKEOFF_FLAPS_DEG / 30.0;
+    if strips {
+        taxi = taxi.with_strips(&controls).map_err(|e| format!("the start: {e}"))?;
+    }
     let mut run = Run::new(taxi, controls);
     run.fly(STATIC_SETTLE_S)?;
 
@@ -452,28 +457,23 @@ pub(super) struct Landing {
 /// EAS in TAS along the nose; to the wheels, to 100 N on the nosewheel on the runway hold, then
 /// the flaps up, full brakes and full up elevator to rest.
 pub(super) fn landing(field: Field, strips: bool) -> Result<Landing, String> {
-    let taxi = Taxi::handbook(field, strips, 0.15, 2.0).map_err(|e| e.to_string())?;
-    let mut run = Run::new(taxi, neutral_controls());
-    run.controls.flaps = 1.0;
-    let flaps = run.taxi.aircraft.limits.flaps;
-    let mut public = run.taxi.legacy.clone();
+    let mut taxi = Taxi::handbook(field, 0.15, 2.0).map_err(|e| e.to_string())?;
+    let mut controls = neutral_controls();
+    controls.flaps = 1.0;
+    let flaps = taxi.aircraft.limits.flaps;
+    let mut public = taxi.legacy.clone();
     public.surfaces = [0.0, 0.0, 0.0, flaps];
     public.rpm = 900.0;
-    let density =
-        crate::aerodynamics::evaluate_forces(&public, &run.controls, &run.taxi.env, &run.taxi.aircraft)
-            .map_err(|e| e.to_string())?
-            .atmosphere
-            .density;
-    let ias = read_sensors(&public, &run.controls, &run.taxi.env, &run.taxi.aircraft)
+    let density = crate::aerodynamics::evaluate_forces(&public, &controls, &taxi.env, &taxi.aircraft)
         .map_err(|e| e.to_string())?
-        .ias;
+        .atmosphere
+        .density;
+    let ias = read_sensors(&public, &controls, &taxi.env, &taxi.aircraft).map_err(|e| e.to_string())?.ias;
     let flare_tas = if ias == 0.0 {
         let flare_eas = 1.1 * STALL_KCAS_FLAPS_30_BANK0 * KNOT;
         flare_eas * (1.225 / density).sqrt()
     } else {
-        read_sensors(&public, &run.controls, &run.taxi.env, &run.taxi.aircraft)
-            .map_err(|e| e.to_string())?
-            .tas
+        read_sensors(&public, &controls, &taxi.env, &taxi.aircraft).map_err(|e| e.to_string())?.tas
     };
     let q = public.attitude;
     let forward = [
@@ -482,11 +482,12 @@ pub(super) fn landing(field: Field, strips: bool) -> Result<Landing, String> {
         2.0 * (q[1] * q[3] - q[0] * q[2]),
     ];
     public.velocity = scale(forward, flare_tas);
-    let memory = run.taxi.live.as_ref().map(|l| l.memory.clone()).ok_or("taxi live")?;
-    run.taxi.resume(public, memory).map_err(|e| e.to_string())?;
-    let controls = run.controls;
-    run.taxi.settle_strips(&controls).map_err(|e| e.to_string())?;
-    run.start = run.taxi.legacy.position;
+    let memory = taxi.live.as_ref().map(|l| l.memory.clone()).ok_or("taxi live")?;
+    taxi.resume(public, memory).map_err(|e| e.to_string())?;
+    if strips {
+        taxi = taxi.with_strips(&controls).map_err(|e| format!("the start: {e}"))?;
+    }
+    let mut run = Run::new(taxi, controls);
 
     run.fly_until(|f| f.sensors().weight_on_wheels, 6.0, None).map_err(|e| format!("touchdown {e}"))?;
     let touchdown = run.taxi.legacy.position;
@@ -552,7 +553,8 @@ fn scripted(
 
 /// Check 7's start on the trainer without systems: at rest, level, heading 000, 144 kg of fuel.
 fn check_7_taxi(strips: bool) -> Taxi {
-    Taxi::new(0.0, 144.0, [0.0; 2]).unwrap().prototype(strips).unwrap()
+    let taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap().prototype().unwrap();
+    if strips { taxi.with_strips(&neutral_controls()).unwrap() } else { taxi }
 }
 
 /// Check 7's take-off on the strips: to 50 ft above the start, within 70 s.
@@ -976,7 +978,7 @@ fn r2_r4_diagnosis() {
         let p = pose(&t.legacy, &t.env);
         (p.pitch / DEG, p.height, mass_properties(&t.aircraft, t.legacy.fuel).mass)
     };
-    let handbook = Taxi::handbook(Field::default(), false, 0.0, 0.0).unwrap();
+    let handbook = Taxi::handbook(Field::default(), 0.0, 0.0).unwrap();
     let check_7 = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
     println!("R4's start (handbook, sea level ISA): pitch, CG height, mass {:?}", at(&handbook));
     println!("check 7's start: pitch, CG height, mass {:?}", at(&check_7));
@@ -1005,7 +1007,7 @@ fn r2_r4_diagnosis() {
         memory(&level, 700.0)
     );
     for drop in [0.05, 0.1, 0.2, 0.4] {
-        let t = Taxi::handbook(Field::default(), false, drop, 0.0).unwrap();
+        let t = Taxi::handbook(Field::default(), drop, 0.0).unwrap();
         println!("R4's start raised {drop} m, 700 rpm: {:?}", memory(&t, 700.0));
     }
 }
