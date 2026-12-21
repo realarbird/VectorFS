@@ -414,6 +414,16 @@ bound's width).
   that matters still fails: 1% of any entry that moves its row by more than 1e-3 of u is over it.
 - **F6 as written stays failed on the record.** Revision 1 runs once, on the reviewed code.
 
+**Approved (21 December, bus `45583533`, on `a9cb79ec`):** revision 1 with that limit, the Jacobian kept
+inside the bounds, and the rows on several threads. The approval has F4 compare one thread with four on
+the whole report and parameter file. So F4's second known answer runs entirely on one thread, beside the
+first on four (`8c8ed9f2`).
+
+**The first run of F4, F5 and F7 was stopped unread.** It started at 21:42 UTC on `196ca0cf`, before the
+Jacobian kept to the bounds and before that F4. After 50 minutes it had printed nothing, and at 35 s an
+evaluation it had about two hours left. It gave no result, so there's none to record. The gates run on the
+final code, as run 08.
+
 ## The ground fit's amendment (proposed 21 December, before its code)
 
 **Status: a proposal, docs only,** for Antigravity's review. Section 2 left the ground fit's
@@ -573,3 +583,29 @@ The contact ticks' engine rate goes through `Harness::split` before GF2.
   distance between them. At a bound it's one-sided. Away from the bounds nothing changes, to the bit.
 - **It applies to the air fit as well,** since they share the function. A parameter that settles on a bound
   was evaluated 10⁻³ of the width past it.
+
+### The ground fit's code, and predictions for its gates (21 December, before GF4 to GF7 run)
+
+The code is `crates/vfs-sim/src/ground/taxi/air/fit.rs` (`efb0b2a7`), inside the ground harness, whose
+flights it uses. It shares the air fit's optimizer.
+- **What the optimizer gained:** its step and its smallest decrease are the fit's own (`Method`), and the
+  threads that keep the rows' order are shared. The air fit's two values are unchanged.
+- **What the harness gained:** a flight can run on the legacy air, the strips or the overlay (`On`). A
+  take-off records its speed as the brakes are released, and both flights count the main tires' slides.
+  Neither is read by the flight. The reported run's rows are lists both now read; its lines are the same.
+- **The friction count** counts a substep in which a loaded main tire, after its spin-up, reaches what it can
+  hold **sliding**, 0.85 of its static limit. A tire that sticks between the two is counted as well, so the
+  count can only be too high. It gives the largest normal force on such a tire beside it.
+- **GF3 isn't coded yet.** It compares with the ground harness's reported rows, which haven't run.
+
+**GF2 passes, in the suite:** checks 7 and 8 and the sea-level rows on the overlay at the estimates give R5's
+trace digest, `6669a206…`, and the same results to the bit.
+
+**Predictions:**
+- **GF4 and GF7 pass.** From 230 N·m the fit moves away from its lower bound.
+- **GF5:** G1 comes back within 0.5% of its bound's width and G2 within 0.3%. The limits are 2%. The tick's
+  0.25 m is 0.5% of G1's width in one take-off row, and 11 rows average it.
+- **GF6 passes, but not by much on G1's take-offs.** The sawtooth can make 3% there at the step and 6% at
+  half of it, so up to 9% between them.
+- **The friction count:** 0 on every landing. A take-off may have a few in its last ticks on the ground, as
+  the wheels unload, with under 100 N on the tire.
