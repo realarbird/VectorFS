@@ -13,9 +13,9 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **Gate 7, revision 1 passed on the strips** (run 48, `c403161c`). Antigravity had answered
   `b11cb4f9` (bus `7e82d181`): the code approved, option (a), T_s restarted at 6 s. Runs 47c and 47d
   are the shakedown under it, ending at T_s 8 s. It needs review; the note's last section has the
-  numbers. The next free run number is 49.
-- **Now with Claude2:** the diagnosis of the ground harness's R4, the wing's solve failing at the
-  handbook start with the propeller turning (docs and an ignored exploration test only).
+  numbers.
+- **R4** (the ground harness): diagnosed and fixed ahead of review, in
+  docs/design/m7-strip-r4-residual.md (bus `7baae530`). Runs 49 to 53; the next free number is 54.
 - **A fresh container** needs scripts/cloud/bootstrap.sh's packages, or the verify stops at
   `alsa-sys`. The authored assets are release asset **834677291** (r2, the sha256 in
   docs/cloud/artifacts.json). The 7 December handoff's id, 719762916, is the older archive and

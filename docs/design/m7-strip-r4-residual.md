@@ -124,3 +124,32 @@ review picks (b) or (c), that commit is reverted. The lead asked for the cost be
   same container, release. A median more than 5% higher goes to the review as a finding.
 
 R4 itself is the lead's to run again: it lives in `ground/`.
+
+## Fix (a), as run (21 December)
+
+The fix is `20d6fb80`, alone in its commit. It changes one condition in `evaluate.rs`: the loop over the strips'
+onsets now always runs. Every gate holds:
+
+- **U1:** the scan and all 56 parked states converge, with ρ ≤ 10⁻¹² on every solve. With the fix taken
+  out, U1 and U3's test both fail (then restored to the same sha256).
+- **U2:** runs 50 (before) and 51 (after) print the same digest, `b17c574438663318`, over 1,116
+  evaluations, and none fails on either side.
+- **U3:** the tail's cycle at 6° of pitch still shows ρ over the limit, now as a residual under 1
+  rather than 10²⁰. The NaN test passes unchanged.
+- **U4:** run 52 flies run 48's test on the fix. All 3,525 lines, from the first flight to the last history
+  line, are identical. Run 48 stays the gate's one run.
+- **U5, the cost:** runs 50 and 51 can't be compared, because passes on one build differ by 20% and more.
+  Run 53 alternates the two builds over five rounds, 15 passes each:
+
+| Set, µs | Before: lowest, median pass | After: lowest, median pass | Lowest |
+|---|---|---|---|
+| Free air, median evaluation | 22.90, 35.91 | 23.57, 24.00 | +2.9% |
+| Ground effect, median evaluation | 108.54, 128.02 | 108.99, 124.73 | +0.4% |
+| Free air, p99 | 39.57, 67.67 | 41.95, 59.65 | +6.0% |
+| Ground effect, p99 | 164.88, 202.34 | 148.33, 189.01 | −10.0% |
+
+  The middle passes came out lower after the fix, which is the machine's noise and not a gain. The lowest
+  passes are the best estimate: up to about 0.7 µs an evaluation, under the 5% line. A quieter machine
+  would be needed to say it more closely.
+
+**Next:** the full verify on this commit, the review (bus `7baae530`), and R4 run again by the lead.
