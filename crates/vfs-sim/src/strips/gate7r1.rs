@@ -163,16 +163,16 @@ fn ramps(tau: f64, e0: f64, direction: f64, t_e: f64, t_r: f64) -> (f64, f64) {
 
 /// A model in flight, as gate7.rs's: the state (and the strips' memory), the tick's scratch and
 /// the observer's.
-struct Engine<'h> {
-    h: &'h Harness,
-    model: Model,
-    flight: Flight,
-    tick: Scratch,
-    look: Scratch,
+pub(super) struct Engine<'h> {
+    pub(super) h: &'h Harness,
+    pub(super) model: Model,
+    pub(super) flight: Flight,
+    pub(super) tick: Scratch,
+    pub(super) look: Scratch,
 }
 
 impl Engine<'_> {
-    fn tick(&mut self, env: &EnvironmentSnapshot, c: &Controls) -> Result<(), FlightError> {
+    pub(super) fn tick(&mut self, env: &EnvironmentSnapshot, c: &Controls) -> Result<(), FlightError> {
         match self.model {
             Model::Strips => self.flight = self.h.tick(env, &self.flight, c, &mut self.tick, PHYSICS_DT)?,
             Model::Legacy => self.flight.state = advance(&self.flight.state, c, env, &self.h.a, PHYSICS_DT)?,
@@ -184,7 +184,12 @@ impl Engine<'_> {
     }
 
     /// The state as it is, with `c` the commands in effect.
-    fn observe(&mut self, env: &EnvironmentSnapshot, c: &Controls, t: f64) -> Result<Sample, FlightError> {
+    pub(super) fn observe(
+        &mut self,
+        env: &EnvironmentSnapshot,
+        c: &Controls,
+        t: f64,
+    ) -> Result<Sample, FlightError> {
         let s = &self.flight.state;
         let attitude = qnormalize(s.attitude)?;
         let normalized = SimulationState { attitude, ..s.clone() };
@@ -304,7 +309,7 @@ impl Tail {
 
 /// The stop, from the window that completed (section 3, step 3).
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Stop {
+pub(super) struct Stop {
     /// The window's first tick.
     at: f64,
     /// The absolute turns from the first recovery action to it.
@@ -317,9 +322,9 @@ struct Stop {
 /// The spin recovery's rudder and its stop (section 3), tick by tick from the first recovery
 /// action.
 #[derive(Debug, Clone, Default)]
-struct Recovery {
+pub(super) struct Recovery {
     /// The rudder now: 0, or full against the rotation measured when it last went in.
-    rudder: f64,
+    pub(super) rudder: f64,
     /// The open window's start: the rate has been below STOPPED_RATE since then.
     quiet: Held,
     /// The absolute turns since the first recovery action, and at the open window's start.
@@ -336,7 +341,7 @@ struct Recovery {
 impl Recovery {
     /// One tick at `x`, the first recovery action's tick first. It sets the rudder for the next
     /// tick, and returns the stop at the tick its window completes.
-    fn observe(&mut self, x: &Sample) -> Option<Stop> {
+    pub(super) fn observe(&mut self, x: &Sample) -> Option<Stop> {
         let below = x.turn.abs() < STOPPED_RATE;
         let was_open = self.quiet.0.is_some();
         let complete = self.quiet.for_at_least(below, x.t, STOPPED_S);

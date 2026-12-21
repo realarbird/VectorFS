@@ -78,6 +78,8 @@ mod report3;
 #[cfg(test)]
 mod report4;
 #[cfg(test)]
+mod spin_entries;
+#[cfg(test)]
 pub(crate) mod tap;
 /// The trainer's frozen strip profile (docs/design/m7-strip-profile.rs, m7-strip-step1.md):
 /// test-only until its evaluator is admitted.

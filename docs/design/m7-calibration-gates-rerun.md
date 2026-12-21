@@ -88,13 +88,14 @@ All of these keep running at the estimates, wherever they run today.
 
 ## 3. Digests and recorded numbers
 
-- **Gate W item 1** compares its digest with step 2's, `0e62fcb6…`, computed at the estimates. On the
+- **Gate W item 1** compares its digest with step 2's, `51b8b93f…` since the rudder's
+  certified travel (it was `0e62fcb6…`), computed at the estimates. On the
   calibrated model it becomes:
   - every Δu is exactly 0.0 at thrust 0 and at −500 N, as now;
   - the two thrusts give the same digest, which is recorded as the calibrated model's pin;
   - the comparison with step 2 stays where it is, at the estimates. That's what catches a change to
     the code.
-- **The profile's pin** (`5e3769ac…`) doesn't move, since the profile doesn't.
+- **The profile's pin** (`78781f37…` since the travel) doesn't move, since the profile doesn't.
 - **A new digest: the calibrated definition's.** SHA-256 over the strip definition, the aircraft
   definition and the propeller's two factors, as JSON. Every calibrated run prints it with the
   parameter file's own SHA-256, so all the runs can be seen to be of one model.
@@ -273,7 +274,7 @@ m7-control-travels.md has the source):
   tip. This is the gap that bears most on a stall.
 - **The elevator** goes 25° each way, the 172S's 28° up and 23° down. So ours holds the stall with a little
   less.
-- **The rudder** is changing from 25° to the certified 16°10'. Run 48's numbers, "today" below, are at 25°.
+- **The rudder** goes the certified 16°10' since `1448f83a`. Run 48's numbers, "today" below, are at 25°.
 
 **What each is compared with, fixed now.** "Today" is run 48, at the estimates.
 
@@ -367,14 +368,14 @@ the rudder's new travel. They fly twice, at the estimates and then on the calibr
 **The power, in the F 172N's horsepower:** its flight manual gives 160 HP (119 kW) at 2,700 rpm; the trainer has
 180. The copy's engine is scaled to 119 kW at its rated speed.
 - **100% is full throttle.** A fixed-pitch propeller holds the engine below 2,700 rpm at these speeds, so it
-  delivers less than 160 HP, as the real one does. The power it does deliver is printed.
+  delivers less than 160 HP, as the real one does: 140 at 2,329 rpm at the start, at the estimates.
 - **75% is 120 HP (89.5 kW) at the shaft** at the start of the flight, and the throttle then stays there. If
   full throttle can't give it, the entry flies at full throttle and says so.
 - **What the report's 75% means isn't certain.** 44a is a 75% entry in the table (page 141), and its plot is
   titled "Power lever: 45 %" (page 130). So it isn't the lever's position. I read it as rated power, as the
   certification rule's stall tests do.
 
-**The flight:**
+**The flight** (`strips/spin_entries.rs`):
 1. Trimmed at gate 7's start speed for the flaps, wings level: at idle as gate 7's stalls are, and with power
    on in the steady climb that the set power gives. Then gate 7's settle.
 2. Gate 7's entry: its elevator ramp, its bank and β holds. The rate the speed falls at is printed, against the

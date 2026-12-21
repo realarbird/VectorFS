@@ -21,7 +21,7 @@ use super::geometry::prepare;
 use super::legacy::Legacy;
 use super::{
     fade, gate_b, gate_e_profile, gate_h, gate_u, gate_v, gate_w, gate4, gate5, gate6, gate7r1, profile_runs,
-    tap,
+    spin_entries, tap,
 };
 use crate::aircraft::{trainer, trainer_m7_ground};
 
@@ -233,6 +233,13 @@ run!(run_5, "the calibrated model's run 5: once the air file is frozen, by hand,
 run!(run_6, "the calibrated model's run 6: once the air file is frozen, by hand, in release, once", {
     gate_7_revision_1 => gate7r1::the_strips_on,
 });
+
+/// Section 7's 20 entries on the calibrated model: reported, no gate.
+#[test]
+#[ignore = "the F 172N's 20 spin entries on the calibrated model: once the air file is frozen, by hand, in release, once"]
+fn the_f_172n_s_entries() {
+    spin_entries::entries_on(&frozen());
+}
 
 // ---- The wiring's checks (section 4). ----
 
