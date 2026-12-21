@@ -411,3 +411,57 @@ so the script recorded all 16 as "not built". The file was restored then too (th
 failed, 2 ignored.
 
 **Next:** a full verify on this commit, then run 47, committed before it's read.
+
+## Run 47, the legacy shakedown, as run (21 December)
+
+Run once, in release, on `72c500ab` after its full verify (80 results, 1,252 passed, 0 failed, 66
+ignored, in 820 s). It took 17 s, and its output was committed in `b333884c` before it was read
+(`m7-strip-runs/47-step4b-r1-shakedown-legacy.txt`). The legacy's items are reported, not gated.
+
+**Section 5's rules:**
+- **T_e: met.** Each legacy spin's break came after the rudder's ramp had started (1.00 s before
+  the ramps' end) and before the ramps' end: P1 and P5 at −0.23 s, P2 and P6 −0.30, P3 and P7
+  −0.50, P4 and P8 −0.51. T_e stays 3 s and T_r 1 s. Each break was (b), with the rudder at 0.48
+  to 0.76 of full, n_z 0.84 to 0.90, and 2.2 to 2.4 kt/s from the onset to the break.
+- **T_s: not met.** The skid settle's last second gave |q| of 1.81, 1.93, 2.51 and 2.60 °/s (W1
+  to W4), against the 0.5 °/s limit. |r| was 1.86, 1.85, 1.16 and 1.27 °/s, inside 2 °/s.
+  Section 5 lengthens T_s to 8 s.
+
+**Section 5's other checks:**
+- **P2 and P4 recover,** 0.097 and 0.161 turns after the first recovery action (0.19 and 0.39
+  under gate7.rs's pilot, run 40). Neither had a reapplication, and both stayed stopped.
+- **P1 and P3 still spin against the rudder,** as in run 40: −7.10 and −6.67 turns the rudder's
+  way, both capped. The recovery's rudder now goes against the rotation they have: −1 against
+  +233.5 and +212.5 °/s. They stopped 0.210 and 0.142 turns after the first action, with no
+  reapplication, and stayed stopped. P1's EAS reached 163.65 kt before level flight, over the
+  163 kt never-exceed (run 40: 163.33 kt), so G6 P1 fails on the legacy, as it did in run 40.
+- **The W flights don't all break as real stalls with the warning first,** as section 5 expects:
+  - W1 and W2 (flaps 0) do: the warning at 18.24 s, the break (a) at 21.36 s, recovered in 6.6 s.
+    But in the 2 s after the break, the bank leaves φ_c by only −3.02° and −0.81°. G4 needs 10° in
+    the rudder's direction, and under gate7.rs's pilot it got +32.04° and −35.91° (run 40).
+  - W3 and W4 (flaps 30) break by (a) at 8.27 s, 0.27 s into the entry, before any warning. So
+    G2 fails, where run 40 passed.
+
+**Found, for review** (section 5: "Anything else the shakedown finds is recorded and goes to
+review. It isn't fixed in the shakedown."):
+1. **The skid settle's q is the phugoid, not the rudder step's transient.** The skid settle goes
+   to idle at its start (section 1, step 2). Under gate7.rs's script, the throttle went to idle
+   at the entry's start. From that power cut, θ falls steadily: in W1 from 7.15° at 2 s to −2.67°
+   at 8 s, with q −1.2 to −2.2 °/s from 2.5 s on; in W3 from 0.40° to −7.78°, with q −2.2 to −2.5
+   °/s over 6 to 8 s. β had built to about −8° to −9° by 3.5 s and stayed there. In W1, whose
+   entry ramp is slow enough to show it, q then swings through 0.0 at 9.5 s, +2.8 at 14 s and −1.9
+   at 21 s: a period of about 14 to 15 s, lightly damped. A 2 s step against that meets the 0.5
+   °/s limit only where the window happens to fall in the cycle.
+2. **W3 and W4's break is section 1's fault from another transient.** At the entry's first ticks
+   the elevator is a hair aft of the trim's, while the phugoid's q is about −2.2 °/s. So break (a)
+   fires 0.27 s in.
+3. **W1 and W2 break from a settled skid without a wing drop** (G4 −3.02° and −0.81°). Why isn't
+   analyzed here.
+
+**Next:** section 5's step is applied (T_S 8 s, its own commit, with this reason), and the
+shakedown runs again as run 47b, committed before it's read. **Written before it runs:** W1's
+history in run 47 under the slow ramp gives q −0.5, 0.0 and +0.5 °/s at 9.0, 9.5 and 10.0 s. So
+W1 and W2's last second with T_s at 8 s (9 to 10 s) may fall near the phugoid's zero crossing
+and meet the limit there by phase, not by settling. Run 47 can't show W3 and W4's q after 8.27 s.
+Whatever run 47b shows, run 48 waits for Antigravity's review of findings 1 to 3. They concern
+the script, not a constant.

@@ -122,8 +122,10 @@ const FROZEN_LINES: [&str; 31] = [
 // Revision 1's pilot (sections 1, 2 and 5). They move only in the legacy shakedown, by section
 // 5's rules, each move recorded with its reason, and never from a strips flight.
 
-/// The skid settle, s (section 1). It may only lengthen, in 2 s steps (section 5).
-const T_S: f64 = 6.0;
+/// The skid settle, s (section 1). It may only lengthen, in 2 s steps (section 5). 6 s as
+/// proposed; 8 s from run 47 by section 5's rule (W1 to W4's last second |q| 1.81 to 2.60 °/s,
+/// over 0.5 °/s).
+const T_S: f64 = 8.0;
 /// The spin entry's elevator ramp, from the warning's onset to full aft, s (section 2). It moves
 /// in 0.5 s steps, by section 5's rule, within [T_E_MIN, T_E_MAX].
 const T_E: f64 = 3.0;
