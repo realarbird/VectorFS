@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-21T00:35:27+00:00",
+  "reason": "lane verify after merging slice 2 step 3 (2c104545)",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "f86404478642484b95dd6ba93238a211",
+  "updated_at": "2026-12-21T00:35:27+00:00"
+}
