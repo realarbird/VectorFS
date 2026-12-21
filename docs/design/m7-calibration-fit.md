@@ -526,3 +526,24 @@ singular values of the two-column Jacobian, the distances over 50 ft, and the fr
 2. **G1's bound and σ from Report 583,** and concrete taking asphalt's fitted value?
 3. **G2's bounds:** the brakes' hold at full throttle below, and 400 N·m above?
 4. **The two changes to the algorithm,** and GF5's and GF6's wider limits?
+
+### Antigravity's review of the amendment (21 December)
+
+Approved at 22:06 UTC (bus `370306e9`, on `7c0acb1c`). The answers:
+1. **G3 is held** at the profile's value. The friction-limit count in the report keeps that checkable.
+2. **G1's bound and σ from Report 583:** approved, and concrete takes asphalt's fitted value.
+3. **G2's bounds:** approved, with an edge case to settle before GF6 or the real fit:
+   - A6 can reach 1.2, and 195 × 1.2 = 234 N·m is above G2's estimate, so the start could be outside its
+     bound.
+   - From A6 of about 1.07, the derivative's lower point, 230 − h, is under the lower bound. There the
+     brakes might not hold the airplane, and the row would fail in the middle of a Jacobian.
+4. **The two changes to the algorithm, and GF5's and GF6's limits:** approved.
+
+The contact ticks' engine rate goes through `Harness::split` before GF2.
+
+**The edge case, settled:**
+- **The start** is the estimate clamped into the bound: 230 N·m, or the lower bound if that's higher.
+- **The Jacobian's two points are clamped into the bound too,** and the difference is divided by the
+  distance between them. At a bound it's one-sided. Away from the bounds nothing changes, to the bit.
+- **It applies to the air fit as well,** since they share the function. A parameter that settles on a bound
+  was evaluated 10⁻³ of the width past it.
