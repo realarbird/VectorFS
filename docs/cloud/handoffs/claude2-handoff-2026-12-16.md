@@ -16,6 +16,10 @@ from "Where things stand" down is the 16 December record, kept as it was.
   numbers.
 - **R4** (the ground harness): diagnosed and fixed ahead of review, in
   docs/design/m7-strip-r4-residual.md (bus `7baae530`). Runs 49 to 55; the next free number is 56.
+- **Slice 4, how slice 2's gates rerun on the calibrated parameters:** proposed in
+  docs/design/m7-calibration-gates-rerun.md, docs only. The lead offered it and sends it to
+  Antigravity. No code until it's reviewed. The first thing to settle is its question 1, the stall
+  warning's margin, which has to be decided before the air file is frozen.
 - **A fresh container** needs scripts/cloud/bootstrap.sh's packages, or the verify stops at
   `alsa-sys`. The authored assets are release asset **834677291** (r2, the sha256 in
   docs/cloud/artifacts.json). The 7 December handoff's id, 719762916, is the older archive and

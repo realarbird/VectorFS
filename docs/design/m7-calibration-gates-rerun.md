@@ -1,0 +1,312 @@
+# M7 slice 4: rerunning slice 2's gates on the calibrated parameters (proposed 21 December)
+
+**Status: a proposal, docs only,** for the lead and then Antigravity's review. It's Claude2's.
+m7-calibration.md's gate 3 reruns the slices' own gates on the calibrated parameters, "their
+thresholds unchanged". This note says how that's done for slice 2, and freezes it before any
+calibrated result exists. It also proposes gate 5's stall and spin assessment (section 7).
+
+Slice 1's and slice 3's gates aren't covered. Neither is slice 2's gate 1 (the legacy), which is
+calibration gate 1, or its gate 8 (the cost), which is calibration gate 6.
+
+## In short
+
+- **The gates in section 2's first table rerun** on the calibrated model, every threshold unchanged.
+  Together they take about 15 minutes.
+- **The rest don't rerun.** They check the source data, the legacy, code paths that read no
+  calibrated value, or a solver that's no longer used. Section 2 gives each one's reason.
+- **One digest changes its meaning,** gate W item 1's. Section 3 says to what.
+- **Gate 7's pilot doesn't change.** A failure on the calibrated model is a finding.
+- **They run as soon as the air file is frozen,** before the ground fit and before the reveal.
+- **One decision is needed before the freeze:** whether the stall warning's margin follows the
+  calibrated cl_max (question 1).
+
+## 1. What the calibration changes
+
+The air fit's nine parameters (m7-calibration-fit.md, section 2) reach the gates in two ways:
+- **Through the strip definition: A1 to A5** (profile drag, body drag, cl_max, the flaps' increment).
+  Every gate that evaluates the profile sees them.
+- **Through the harness: A6 to A9** (thrust, torque, the engine's losses). Only the gates that fly,
+  trim or take a thrust from the propeller see them.
+
+The solver's iteration reads each section's cl. It takes cd only as an output, checked to be finite
+(`solve.rs`). So within one evaluation
+at a given flow, only A4 and A5 can change whether a solve converges. A1 to A3 can't.
+
+**The ground fit's G1 and G2 touch none of slice 2's gates:** they're all airborne, or a single
+evaluation with no wheel force in it.
+
+## 2. Which gates rerun
+
+**The rule:** a gate reruns if it evaluates something calibrated and its claim is about the model
+that will fly. Nothing is left out for its cost.
+
+### These rerun
+
+| Gate | What it requires, unchanged | Parameters that reach it |
+| --- | --- | --- |
+| 3, symmetry | each coefficient mirrors to 1e-11, 93 cases at 3 strip counts | A1-A5 |
+| 4, convergence | attached: 16 strips within 2.5% of G of 32's, and no farther than 12's plus 0.2% | A1-A5 |
+| 5, items 1 to 6 | the lags' exact response, rest, commit, resume, one way, `Lagged` at the targets | A1-A5; item 2 also A6 |
+| 6, trim and envelope | 50 gated trims inside the bounds, residual at most 1e-3, every solve settled | all nine |
+| 7 revision 1 | G1 to G6 on 23 gated flights; P5 to P8 reported | all nine |
+| B1, B2 | no failure, second solution or memory; the check passes in every solve | A4, A5 |
+| B4 | the fin's floor, (a) to (d) | A1-A5 |
+| E, on the profile | items 1 to 7 | A1-A5 |
+| F1 to F3 of the flaps | CL_max, the warning's speed and ΔCL order as flaps must | A1-A5 |
+| Fade F2, F3(a), F3(b), F4 | continuous at the edges, free air past the fade, all settle, landings unchanged | A1-A5 |
+| H, items 2 to 6 and 8 | one step, fail closed, resume, settled start, determinism | all nine |
+| V, item 1 | `checked_definition` accepts it | A1-A5 |
+| W, items 1, 4, 5, 6 | zero thrust, symmetry, finiteness and determinism with thrust | A1-A5; item 5 also A6 |
+| U1 | the solves converge at rest with the propeller turning, residual at most 1e-12 | A4-A6 |
+
+The flaps' F1 to F3 and the fade's gates weren't in the lead's list. They're slice 2's too, and the rule
+takes them.
+
+**Formulation D** runs beside B in gates 3, 4, 5, E and W, as today, and gates there as today. It isn't
+what flies, so a failure of D alone goes to review as that.
+
+### These don't, and why
+
+| Gate | Why not |
+| --- | --- |
+| 2, the lifting line against theory | its own planar wings and thin airfoil: it reads no profile |
+| 4 on the data (`gate4.rs`), and D2 | they check the frozen profile against the charts it was read from. The profile doesn't change. The calibrated tables leave the charts on purpose, and `fit.rs`'s tests check where |
+| 5 item 7, H7 | refusals, by length, value or weather |
+| B3 | it protected results made under frozen B, when B replaced it. There's no such result on the new tables |
+| B6, U3 | they force the failing path at states picked for it at the estimates. Elsewhere on the tables the same state may just settle, and that wouldn't be a fault |
+| B7, U5 | cost: calibration gate 6 measures the calibrated model |
+| 7 as frozen, and its shakedowns | revision 1 replaced it. Run 41's failure stands. The shakedowns fly the legacy, which doesn't change |
+| H1, H9, H10 | the legacy's own identities |
+| V, the refusals | each breaks the profile on purpose |
+| W2, W3 | momentum theory and the share's geometry |
+| Fade F1, and every mutation | geometry only; and the mutations show a gate can fail, which stays shown |
+| U2, U4, U6, U7 | they compared the evaluator before and after R4's fix, or test one function |
+
+All of these keep running at the estimates, wherever they run today.
+
+## 3. Digests and recorded numbers
+
+- **Gate W item 1** compares its digest with step 2's, `0e62fcb6…`, computed at the estimates. On the
+  calibrated model it becomes:
+  - every Δu is exactly 0.0 at thrust 0 and at −500 N, as now;
+  - the two thrusts give the same digest, which is recorded as the calibrated model's pin;
+  - the comparison with step 2 stays where it is, at the estimates. That's what catches a change to
+    the code.
+- **The profile's pin** (`5e3769ac…`) doesn't move, since the profile doesn't.
+- **A new digest: the calibrated definition's.** SHA-256 over the strip definition, the aircraft
+  definition and the propeller's two factors, as JSON. Every calibrated run prints it with the
+  parameter file's own SHA-256, so all the runs can be seen to be of one model.
+- **Nothing else in the rerun gates pins a number from the estimates.** Their other bitwise checks
+  compare two evaluations of the same model.
+- **Every other measured number is re-recorded beside the old one.** The old column is a run at the
+  estimates on the same commit, not the 13 to 21 December files. Some of those are older than the
+  code: B1 to B4 and the fade's gates were last recorded on 14 December, before the flaps' tables
+  changed. (I ran B1, B3, B4 and the fade's four gates on today's profile while timing them. They pass.
+  Those outputs aren't committed and don't count as gate runs.)
+- **Gate 4 sorts its cases by the tables,** attached or past stall, and gates only the attached ones.
+  At the estimates that's 87 and 6 for B. The rerun lists every case that changes side, so a gate that
+  got easier shows.
+
+## 4. How a gate gets the calibrated model
+
+**One body, two tests.** Each rerun gate's body moves into a function that takes the harness. The
+existing test calls it with `Harness::trainer()`, and a new test calls it with the calibrated one. The
+harness already holds everything a gate needs: the aircraft, the strip definition and the propeller's
+factors.
+- An environment variable was the other choice. It could switch the whole suite's model without a
+  trace, so it's rejected.
+
+**The calibrated harness** is one function: read the frozen file, check its SHA-256 against the one
+pinned in the code, and pass its nine values to `strips::fit::overlaid`. Until a file is frozen the
+pin is empty, and the calibrated tests fail saying so. The JSON reader is already set to give back the
+same bits it was written from (`float_roundtrip`).
+
+**Three places would go wrong if only the harness were swapped.** Each is found in today's code:
+1. **U1 would miss A6.** `explore_r4::input` takes its thrust from `evaluate_forces_without_airframe`,
+   not from `Harness::split`. It has to use `split`.
+2. **Gate 5 item 2 and gate W item 5 take the legacy's static thrust.** Theirs becomes the calibrated
+   one: the same state (2,700 RPM, full throttle, at rest, sea level) through `split`. At the estimates
+   it's the same number to the bit.
+3. **Gate 7's opening check trims the legacy on the harness's aircraft,** whose engine losses would be
+   the calibrated ones. The legacy keeps `trainer()`, here and wherever a rerun gate compares with it
+   (gate 6, gate E item 3).
+
+**It needs a tree with both halves:** the fitting tool, and gate 7 revision 1 as approved
+(`ebbbb117`, whose skid settle keeps the trim's power). The lead's branch has both since `de33280b`.
+
+**Who edits what:** `fit.rs`, `fit/` and `flight.rs` are the lead's. The gates' bodies and the new
+module are Claude2's. `gate_h.rs` has been edited by both, so that one is agreed first.
+
+### The wiring's own checks, before the air file is frozen
+
+1. **C1, nothing changes at the estimates.** Every existing test of the gates above prints the same
+   output before the change and after it, apart from times and costs.
+2. **C2, the file's path is the identity at the estimates.** A file holding the nine estimates gives a
+   harness equal to `Harness::trainer()`: both definitions as JSON, and the factors, to the bit.
+3. **C3, a calibrated test can't fly the estimates.** It fails if the file's SHA-256 isn't the pinned
+   one, or if the model's digest is the estimates'. Pointing it at C2's file must fail.
+4. **C4, the parameters reach every gate.** With one made-up file, each parameter 0.3 of the way from
+   its estimate to its upper bound (F5's point), each rerun gate's printed numbers differ from the
+   estimates'. Gates that print only a pass print a digest of their outputs as well. The check reports
+   "differs" or "doesn't" and never a verdict, so it can't hint at which parameters would pass.
+
+## 5. Gate 7's pilot stays fixed
+
+T_s 8 s, T_e 3 s, T_r 1 s, every gain, threshold and start speed stay as run 48 flew them.
+- **They were set on the legacy alone,** by rules that read only the legacy, and the legacy doesn't
+  change. So the rules would give the same constants again.
+- **The start speeds are the handbook's** stall speeds times 1.3, not the model's.
+- **Changing them after a calibrated flight would be tuning the pilot to the model,** which revision 1
+  rules out.
+
+If the calibrated model fails an item, that's the result. As in run 48, the skid settle's last second
+(|q| and |r|) is reported, so a reader can see if a W flight broke out of a skid that hadn't settled.
+
+## 6. The runs
+
+**When:** once the air file is frozen, before the ground fit starts, and before the reveal.
+- The ground fit flies on the frozen air. A fault found here would otherwise cost that fit too.
+- The held-out rows are still sealed then, so a finding doesn't spend them.
+
+**How:** each run once, in release, committed before it's read, with its command, commit, host, start
+and end. They go in a new folder, `docs/design/m7-calibration-gate-runs/`, numbered from 01, so they
+can't collide with the fit's numbers. The run at the estimates comes first, then the calibrated one, on
+the same commit.
+
+| Run | Gates | Time, release |
+| --- | --- | --- |
+| 1 | 3; 4; 5; E items 1 to 4, 6 and 7; the flaps' F1 to F3; H; V1; W; U1 | about 10 s |
+| 2 | B1 and B2, B4 | about 17 s |
+| 3 | the fade's F2, F3(a), F3(b), F4 | about 80 s |
+| 4 | E item 5, 1,168,128 evaluations each of B and D | about 12 min |
+| 5 | 6 | under 1 s |
+| 6 | 7 revision 1, 27 flights | about 61 s |
+
+Runs 1 to 3 are timed on this commit on Claude2's cloud VM. The others are from runs 31, 34 and 48.
+
+**In the suite afterward:** if run 1 passes, its calibrated tests join the suite, for about 10 s. The rest
+stay by hand: `#[ignore]`, like their originals. Until then all the calibrated tests are ignored, since
+there's no file.
+
+**If a gate fails:**
+- The run stands, and the other runs still go ahead, so the review sees everything at once.
+- No threshold, pilot constant, case or parameter is changed in response.
+- It goes to review. If the answer is a refit, that's a reviewed change to the fit, with a new file, a
+  new hash, and all of these gates again.
+- The reveal waits until every gate has passed or its failure has been ruled on.
+
+**Where the margins are smallest today,** so a reader knows what to look at first:
+- **Gate 4:** Cm at α 0°, flaps 30°, h/b 0.1 is at 1.91% of G, against 2.5%. A5 acts directly on it.
+- **Gate 7's G4:** 17.95° and 19.33°, against at least 10°.
+- **Gate 6** has room. The most throttle a gated trim asks of the strips is about 0.59. The legacy, whose
+  drag is nearer the handbook's, needs 0.80.
+
+## 7. The stall and spin assessment (calibration gate 5)
+
+The plan asks for "stall and spin entry and recovery in both directions with a declared mass, CG and
+control sequence, evaluated by Claude against reference behavior".
+
+**The flights are gate 7 revision 1's 27,** read a second time from run 6. No other flights are added.
+The control sequences are declared already: m7-strip-step4b.md section 4, with revision 1's sections 1
+to 3. All are power off.
+
+**The mass and CG, declared:**
+
+| Loading | Mass | CG aft of the wing's quarter chord | % MAC |
+| --- | --- | --- | --- |
+| Full, 144 kg of fuel | 1,157 kg (2,551 lb) | 0.135 m | 34% |
+| Light, 5 kg | 1,018 kg (2,244 lb) | 0.121 m | 33% |
+
+**Neither is inside the 172S's utility category,** the one its handbook allows spins in. This is new:
+step 4b said the limits weren't in the repo.
+- EASA's data sheet for the 172S (IM.A.051, issue 11, items 13 and 14) limits the utility category to
+  2,200 lb (998 kg), and its CG to 37.5 to 40.5 in aft of the datum at that weight. By the sheet's MAC,
+  that's 20 to 25% MAC.
+- The light loading is 20 kg over, which is small. The CG is 8 to 9% MAC behind the aft limit, which
+  isn't. Both loadings are inside the normal category's 26 to 36% at 2,550 lb.
+- **The trainer can't be loaded into those limits.** Its dry mass sits at the datum whatever the payload
+  (`mass_properties`), so only a changed aircraft would move the CG. m7-calibration.md leaves the
+  weight-and-balance fit out of slice 4.
+- So a spin comparison with the handbook is of a farther-aft CG than the handbook's. That generally
+  makes a recovery harder, not easier. The assessment says so beside every spin number.
+
+**What each is compared with, fixed now.** "Today" is run 48, at the estimates.
+
+| # | Read from | Reference | Agrees if | Today |
+| --- | --- | --- | --- | --- |
+| 1 | S1-S3, V_stall | Figure 5-3: 53, 50, 48 KCAS | within the policy's ±3 kt | 54.0, 53.0, 51.9 kt |
+| 2 | S1-S3, the warning's lead | the handbook's horn, 5 to 10 kt above the stall (page 4-30) | inside it | 9.1, 8.5, 7.5 kt |
+| 3 | S, B, W: height lost | an instrumented F 172N: over 300 ft only with a spiral, a spin tendency or a failed requirement (EASA.2008/03, section 8.6.3) | under 300 ft (91 m) | 35 to 85 m |
+| 4 | P1-P4: height lost, to level flight | the 172S handbook, as the NTSB quotes it (CEN17FA111): allow at least 1,000 ft for a one-turn spin and recovery | 500 to 2,000 ft | 1,090 to 1,260 ft |
+| 5 | P1-P4: turns to stop | the same: "prompt recoveries within a quarter turn"; the rule's limit is one turn (G6) | at most half a turn | 0.23 to 0.27 |
+| 6 | P5-P8: turns to stop, EAS, n_z | the same: past two or three turns the spin tends to become a spiral, particularly to the right | reported, with no bound | 0.26 to 0.44; 163.5 kt and 3.88 at most |
+| 7 | P1-P8: the wings' mean α | the inner wing is the more deeply stalled | inner above outer in each | yes, by 16 to 23° |
+| 8 | W1-W4: the wing that drops | the rudder's side | all four | W1 and W2 gated; W3 and W4 read from the run |
+
+- **Items 4 and 5's bounds are mine,** half to twice the handbook's allowance and twice its quarter turn.
+  The handbook gives figures for a pilot to plan by, not measurements.
+- **Item 1 isn't independent.** Those three rows are in the training set. It checks that a flown stall
+  agrees with the fitted static one.
+- **Item 3's test differs from ours.** Its airplane was at about 905 kg with the CG at the utility
+  category's aft limit, its height was measured from the approach to the stall, and it includes power-on
+  entries.
+- **I found no published spin rates or angles of attack for a 172.** NASA's measured spins that turned up
+  are of a low-wing T-tail airplane, so they aren't used. EASA's report says NASA did fly a modified 172
+  (its C-172X), but gives no such numbers.
+
+**How it's written up:** for each item, "agrees", "disagrees" or "can't tell", with the number. A
+"disagrees" is a finding for review before M7 can finish, and nothing is tuned to answer it. It covers
+the known oddities too: the left and right spins' difference, and the weak roll damping past the stall.
+The user's own mouse-flown stalls and spins are the other half of gate 5, and this doesn't replace them.
+
+## 8. What was known when this was written
+
+- **No calibrated parameter exists,** and no gate has run on any value but the estimates.
+- **The stall warning's margin was computed over A4's range,** for question 1. It reads only the
+  wing's cl table, and uses the overlay's code at `a9cb79ec` in a throwaway test.
+- The lead's branch has two new runs, R4 again and the ground rows (runs 10 and 11), at the estimates.
+  I haven't read them.
+
+## Questions for the review
+
+1. **The stall warning's margin: should it follow A4?** The profile derives it from cl_max: the smallest
+   multiple of 0.25° that puts the onset at the 1 g speed 60.5/53 of the stall's. A4 scales cl_max, but
+   the overlay holds the margin at 6.25°.
+
+   | A4 | The rule's margin | The onset's section lift over cl_max, held at 6.25° (the rule: at most 0.767) |
+   | --- | --- | --- |
+   | 0.85 | 8.00° | 0.871 |
+   | 0.95 | 6.75° | 0.798 |
+   | 1 | 6.25° | 0.767 |
+   | 1.05 | 6.00° | 0.739 |
+   | 1.10 | 5.50° | 0.713 |
+   | 1.15 | 5.25° | 0.690 |
+
+   - **It matters to the gates.** Held, at A4 1.10 the horn's lead over the stall grows by about
+     2 kt, by the section alone. That would put S1's 9.1 kt past the handbook's 10. It also moves
+     G2, G5's "warning held" and G6's "stays stopped".
+   - **Proposed: recompute it by the same rule,** in the overlay. It's a derived value, not a tenth
+     parameter. No training row reads the warning, so the fit doesn't change. At A4 = 1 it's today's
+     margin to the bit, so F2 still holds. `gate_4_the_warning_margin_is_the_rules` then runs on the
+     calibrated definition too.
+   - The other choice is to hold it and report the rule's value. Either way it's decided before the air
+     file is frozen.
+2. **The gates in section 2 that don't rerun:** agreed, B3 and B6 in particular?
+3. **The runs before the ground fit** (section 6), not after both fits as m7-calibration.md's order has
+   it: agreed?
+4. **The assessment on gate 7's own flights,** with the CG outside the utility limits and disclosed:
+   agreed? Or should a changed aircraft with a forward CG be flown as well, for the spins only?
+5. **Items 3 to 5's bounds** in section 7: agreed?
+
+**For the user, when convenient:** the 172S handbook's own Section 4 pages on stalls and spins, and
+Section 2's utility limits. They'd replace the NTSB's paraphrase and confirm EASA's figures.
+
+## Sources
+
+- [EASA type certificate data sheet IM.A.051](https://www.easa.europa.eu/es/downloads/7423/en), Textron
+  Model 172, issue 11, 17 November 2025: the 172S's categories, masses, CG ranges and MAC.
+- [EASA.2008/03, "Safety Aspects of Light Aircraft Spin Resistance Concept"](https://www.easa.europa.eu/sites/default/files/dfu/EASA_REP_RESEA_2008_3.pdf),
+  final report: section 8, the F 172N's flight trials.
+- [NTSB CEN17FA111](https://data.ntsb.gov/carol-repgen/api/Aviation/ReportMain/GenerateNewestReport/94777/pdf),
+  a Cessna 172S: its account of the handbook's spin section, page 9 of 10.
+- 14 CFR 23.221, 2016 text, as quoted in m7-strip-step4b.md.
