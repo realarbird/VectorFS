@@ -319,3 +319,45 @@ Two notes for the code, both on the propeller's torque (items 3 and 8):
 - **The friction term and the unit:** inverting the RPM's rate needs the 2 tanh(rpm / 80) friction and
   the 30/π from rad/s to RPM. A test compares the torque recovered with the formula's own
   cq ρ n² D⁵, and checks a step with A7 away from 1.
+
+## The code, and predictions for its gates (21 December, before F4 to F7 run)
+
+The tool is `674836a4` on `claude/wizardly-heisenberg-lvugku`: `strips/fit.rs`, with `fit/optimizer.rs`,
+`rows.rs`, `report.rs` and `runs.rs`. It's all test-only. `d49f10b8` before it moves the ported
+pilots into `handbook.rs`, which the ground harness and the tool now share.
+
+**Run in the suite so far:**
+- **F2 passes** on 11 states and gate H's scripted flight. The harness's `split` at factors of 1 is
+  also compared with the function it wraps, field by field.
+- **F3 passes:** 916 fpm and 148.7 KTAS, by run 42's own functions.
+- **The rows' methods are the acceptance harness's.** With the legacy's forces in the strips' place
+  and no refinement, all 26 flown or trimmed conditions give its values bit for bit. The static RPM
+  isn't among them, since its method changed (item 3).
+- **The two checks before F6 pass.** The direct level speed is 0.005 to 0.009 kt below the bisection's
+  on every full-throttle row, inside 0.01. It's always below because `trim_with` accepts a residual
+  up to 1e-3, so the bisection finds a speed a little past full throttle's. The static balance is
+  2,344.2 RPM, against 2,345.1 from the run-up.
+
+**Corrections to "Before code":**
+- **Item 4's count is wrong.** There are four 2,700 RPM rows, not five: one POH row and three old
+  held-out rows. The rule approved is unchanged: every one of them enters as a speed. That makes 40
+  residuals: 3 stalls, 9 climbs, 4 level speeds, 9 cruise RPMs, 13 fuel flows, the static RPM and
+  the glide.
+- **Item 8's way to recover the propeller's torque is different.** The note read the engine's torque
+  from the rolling moment, which only works clear of the ground. The code evaluates the split again at
+  throttle 0, where the engine's torque is exactly 0, so the RPM's rate gives the propeller's torque
+  directly. It works on the wheels too, which the ground fit needs. The review's test is there: the
+  recovered torque matches cq ρ n² D⁵ to 1e-9 at all 11 states, one of them on the gear.
+
+**Already seen by these checks, at the estimates:** the strips' full-throttle speeds. They're 148.7,
+149.2, 148.1 and 147.1 KTAS, where the handbook has 124, 125, 123 and 123. No other row's strips value
+has been printed or read.
+
+**Predictions:**
+- **F6 passes.** The climbs, cruises and level speeds should agree to about 1e-4 or better. If anything
+  fails, it's a stall row: its lift is a maximum over α in 0.25° steps, and B's capped strips change by
+  steps, so a derivative can have a corner.
+- **F5 finds p\*,** with the smallest singular value along the tail and fin's drag against the body's
+  (A2 and A3), which act almost alike in level flight, or along the engine's two losses (A8 and A9).
+  If a parameter doesn't come back, it's one of those four.
+- **F7 holds** by construction, and **F4** too.
