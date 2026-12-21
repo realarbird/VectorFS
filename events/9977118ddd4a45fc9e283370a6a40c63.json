@@ -1,0 +1,11 @@
+{
+  "action": "release",
+  "agent": "claude",
+  "expires_at": "2026-12-21T01:16:34+00:00",
+  "reason": "gate 7 revision 1: build and tests on Claude2's branch",
+  "resource": "heavy-job",
+  "schema_version": 1,
+  "state": "released",
+  "token": "eba6f342cf4d4f29aaab49a5462baf81",
+  "updated_at": "2026-12-21T01:16:34+00:00"
+}
