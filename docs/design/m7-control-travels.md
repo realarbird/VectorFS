@@ -127,7 +127,8 @@ check M3's old digest and run 11's lines exactly.
   11.3593. The other 30 print the same to ten digits.
 - **The 11 rolls:** three take-offs are a foot shorter (999 to 998, 890 to 889, 1,268 to 1,267). The other
   eight don't change by a foot, and nor does any on the legacy air.
-- So the reported rows run again on this travel, and GF3 compares with that run. F4, F5, F7, GF4, GF5 and GF7
+- So the reported rows ran again on this travel (run 14, on `1448f83a`), and GF3 compares with that run. I'd
+  already seen those numbers in the comparison above. F4, F5, F7, GF4, GF5 and GF7
   were stopped unread, a second time today by me, and start again on this code.
 
 **Not flown yet:** gate 7 revision 1 on this travel. Its run at the estimates is in Claude2's plan, before the

@@ -597,7 +597,8 @@ flights it uses. It shares the air fit's optimizer.
   hold **sliding**, 0.85 of its static limit. A tire that sticks between the two is counted as well, so the
   count can only be too high. It gives the largest normal force on such a tire beside it.
 - **GF3 is in the suite.** It was coded after the ground harness's reported rows ran (run 11), and compares
-  each of the 11 rolls with the line printed there.
+  each of the 11 rolls with the line printed there. *Later on 21 December:* with run 14's,
+  on the certified rudder travel (m7-control-travels.md).
 
 **GF2 passes, in the suite:** checks 7 and 8 and the sea-level rows on the overlay at the estimates give R5's
 trace digest, `6669a206…`, and the same results to the bit.
@@ -681,3 +682,7 @@ The container restarted while F4, F5 and F7 (run 09, on `b0c2f6e1`) and GF4, GF5
 were running. Each file held only its header, so no result was seen. Both started again from the beginning at
 23:14 UTC on `99368eb6`, whose code is the approved `edcd36dd`'s. So they now run with the warning's margin
 following A4, and don't rest on check M3.
+
+**And once more, by me (23:26 UTC):** the strips' rudder took its certified travel (m7-control-travels.md), which
+moves the fits' rows by up to 0.04%. So both gates were stopped, unread, and run on that code. F6 and GF6 passed
+on the travel before it. They're run again beside these, since their rows moved too.
