@@ -80,7 +80,7 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 | `main` | `d50df6f0` | 20 December, 19:33 UTC: the user's yes took the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
 | `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `d50df6f0` (20 December). Above it: "Runway ready" (`c5ef1c43`, approved, merged at `cfaa5304`), slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, in review) and docs. Verify on `2c104545`: 80 results, 1,185 passed, 0 failed, 52 ignored, in 893 s |
 | `antigravity/m8-runway-ready` | `c5ef1c43` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on the lane from `cfaa5304`, not on main |
-| `claude/affectionate-shannon-ypabrh` (Claude2's) | `46ccb5c2` (21 December: the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
+| `claude/affectionate-shannon-ypabrh` (Claude2's) | `7e737280` (21 December: gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
 | `claude/wizardly-heisenberg-lvugku` | `59180409` | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
@@ -157,6 +157,28 @@ December: everything they call "in review" on the lane was approved and is on ma
   step 4's plan (`3d08e60d`). So the lane can merge Claude2's branch through `3513e7be` (the four
   test-only commits after it, step 4b's flights and explorations, were never sent for review),
   then build the flaps landing (item 4 below).
+  *21 December, revision 1:* coded and shaken down on the legacy; in review, and run 48 waits.
+  - **The code** is `72c500ab` on Claude2's branch: `strips/gate7r1.rs`, test-only, beside the
+    untouched gate7.rs. 12 tests pass, with the two flight tests ignored. Verify: 80 results,
+    1,252/0/66. All 16 planted bugs were detected. The note's "As committed" section lists ten
+    readings for the reviewer.
+  - **Run 47** (T_s 6 s, output `b333884c`):
+    - T_e met at 3 s;
+    - T_s not met (|q| 1.81-2.60 °/s against 0.5);
+    - W3 and W4 broke 0.27 s into the entry with no warning.
+  - **Run 47b** (T_s 8 s by section 5, `684a8e91`; output `173465b3`):
+    - T_s still not met (|q| 1.09-1.84 °/s);
+    - all four W flights now break with the warning first;
+    - G4 W1 and W2 show no wing drop (−3.13° and −0.89°, not gated on the legacy).
+  - **P flights:** P2 and P4 recover in 0.097 and 0.161 turns. P1 and P3 spin against the rudder
+    as in run 40 and stop in 0.21 and 0.142 turns. P1's EAS is 163.65 kt.
+  - **The as-run** is `7e737280`.
+  - **Why I stopped:** the skid settle's q is the phugoid from the idle at its start, which the
+    |q| test can only meet by phase.
+  - **In review** as bus `b11cb4f9`, with three options. (a), recommended: keep the power through
+    the skid settle and go idle at the entry, as gate7.rs did, then restart from T_s 6 s. (b):
+    keep stepping T_s. (c): stop at 8 s and waive the limit.
+  - **Nothing has flown on the strips under revision 1.**
   *21 December:* `3513e7be`'s history holds the flaps' tables (`a186c910`) and step 3a
   (`06d1b0fb`), which Antigravity never reviewed (step 3a's plan and gate V went to the lead
   only), so step 4 can't land alone. So:
