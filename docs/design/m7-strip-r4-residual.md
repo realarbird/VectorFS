@@ -29,3 +29,76 @@ lead's cases are in `m7-calibration-runs/01-r2-r4-diagnosis.txt`, on
 4. **Over the fastest onset in place of U,** the same residuals are under 10⁻¹² everywhere.
 
 If 1 or 3 is wrong, the suspect is wrong or not the whole cause.
+
+## As run (run 49, 21 December)
+
+Run in release at `262d3ff8`, output committed in `b1db805f` before it was read
+(`m7-strip-runs/49-explore-r4-residual-release.txt`).
+
+**The suspect is the cause.** The solve itself is right. The check on it divides by a U of rounding
+size.
+
+1. **By U alone, level at 700 rpm** (150 N of thrust, the fastest strip at 9.10 m/s):
+   - it converges at U = 0, fails at every U tried from 10⁻²¹ to 10⁻⁹ m/s, and converges from 10⁻⁸ up;
+   - ρ falls about as 1/U, from 1.5 × 10⁶ to 1.9 × 10⁻⁶ over the failing range;
+   - the forces are the same to the 10⁻⁶ N printed over that whole range.
+2. **At 0 rpm** nothing fails.
+3. **Over 56 parked states as made** (8 pitches by 7 headings, 700 rpm):
+
+| Datum speed | Converge | Fail |
+|---|---|---|
+| exactly 0 | 16 | 0 |
+| not 0 (5 × 10⁻²³ to 1.4 × 10⁻²¹ m/s) | 0 | 40 |
+
+   In all 40 the attitude's normalization moved a last bit, leaving rates of 3 to 14 × 10⁻²⁰ rad/s. All 40
+   converge with the motion set to exactly 0.
+4. **Over the fastest onset,** the same residuals are 0.8 to 3.2 × 10⁻¹⁶, except at 6° of pitch.
+
+**The predictions:** 1 to 3 held, except that the forces are printed to 10⁻⁶ N, so 1's "about 10⁻⁹ N"
+wasn't shown. **4 was wrong at 6° of pitch,** where the figure is 4.9 × 10⁻³. That's this exploration's
+own mode, which leaves out B's fallback so that it can report ρ: the tail's set cycles there. A probe
+showed that B as admitted runs the fallback once and settles at about 10⁻¹⁶.
+
+**The lead's own cases.** A throwaway probe in the lead's `r2_r4_diagnosis`, on `461f1e47` (not
+committed), printed U and the wing's ρ:
+- **R4's start:** the normalization moves the attitude, and U is 1.11 × 10⁻²¹ m/s. It fails at every rpm
+  above 0. With the rates made again from the normalized attitude, it converges at every rpm.
+- **Check 7's start:** U is exactly 0.
+- **The two mixed cases** (R4's pose with check 7's aircraft, and the reverse) converge because their
+  rates belong to the other attitude: U is 1.65 × 10⁻⁶ m/s.
+- **Raised 0.4 m, it converges by luck:** U is still 1.11 × 10⁻²¹, but every Γ equals its G to the last bit,
+  so ρ is exactly 0. At 0.35 and 0.45 m it fails.
+
+So the pose, the CG height and the aircraft don't matter in themselves. They only choose the last bits.
+
+## Who else it can reach
+
+Any strip evaluation with the propeller turning and the datum moving at more than 0 and less than about
+10⁻⁸ m/s. That's a parked airplane with its engine running, not only R4's start: a contact model that
+settles toward rest can pass through that band. Gate 7 can't reach it, since its flights stay near 50 kt
+or faster. Step 2's item 5 meant the fallback to keep ρ finite at rest, and it does so only at exactly 0.
+
+## The fix, proposed for review (not made)
+
+**(a) Recommended: U is the greater of the datum's air speed and the fastest strip's onset, always.**
+- It needs no new constant, and has no step at 0.
+- U is used only in ρ (`Context::speed`, read only by `residual`), so no circulation, force or moment
+  changes in an evaluation that passes.
+- U can only grow, so ρ can only fall: nothing that passes now would fail. The check gets looser by the
+  ratio of the two speeds (1.35 at 10 m/s and 700 rpm here). Settled solves sit near 10⁻¹⁶ against the
+  10⁻⁶ limit, so I don't expect it to admit a solve that fails for a real reason, but the gates should
+  show that.
+- The reported ρ changes in its digits, so any test that compares ρ bit for bit needs a look first
+  (`fade.rs` does).
+
+**(b)** Take the fastest onset only when the datum's speed is under a floor. Every ρ above the floor stays
+bit-identical, but it adds a constant.
+
+**(c)** Make the harness's rates from the normalized attitude. That fixes R4's start, but not an airplane
+settling through the band. It isn't enough alone.
+
+The 10⁻⁶ limit stays as it is in all three.
+
+**If (a) is approved,** its own gates, written before the code: the forces and moments bit-identical over
+gates 2 to 7's cases; part 1's scan and part 3's 56 states all converging; the solve still failing on a NaN
+and on a planted residual over the limit; and R4 run again as written.
