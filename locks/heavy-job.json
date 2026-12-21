@@ -1,10 +1,10 @@
 {
   "agent": "claude",
-  "expires_at": "2026-12-21T00:35:27+00:00",
-  "reason": "lane verify after merging slice 2 step 3 (2c104545)",
+  "expires_at": "2026-12-21T02:15:03+00:00",
+  "reason": "gate 7 revision 1: build and tests on Claude2's branch",
   "resource": "heavy-job",
   "schema_version": 1,
-  "state": "released",
-  "token": "f86404478642484b95dd6ba93238a211",
-  "updated_at": "2026-12-21T00:35:27+00:00"
+  "state": "held",
+  "token": "eba6f342cf4d4f29aaab49a5462baf81",
+  "updated_at": "2026-12-21T00:45:03+00:00"
 }
