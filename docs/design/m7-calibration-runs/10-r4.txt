@@ -1,0 +1,16 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact ground::taxi::air::r4_the_contact_step_converges --include-ignored --nocapture --test-threads=1
+# commit: b0c2f6e1b64dca5e5a7295c8d9c7cb59551840a4
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-21T22:38:33Z
+
+running 1 test
+test ground::taxi::air::r4_the_contact_step_converges ... R4 legacy: 4 substeps Ok(TakeOff { ground_roll_ft: 1070.9609873637173, over_50ft_ft: 1805.0561685137102, lift_off_kias: 57.893931597126276, at_50ft_kias: 61.6443626374676, residual: 8.49037249098884e-17, release_mps: 3.3099023645935215e-6, slides: Slides { spun_up: [false, true, true], substeps: 126, largest_normal_n: 176.59760349744118 } }); 8 substeps Ok(TakeOff { ground_roll_ft: 1070.956200346295, over_50ft_ft: 1805.0465316393493, lift_off_kias: 57.89338731645674, at_50ft_kias: 61.64439740605397, residual: 4.605094400953825e-17, release_mps: 3.4178591251226023e-6, slides: Slides { spun_up: [false, true, true], substeps: 252, largest_normal_n: 176.88476932671398 } })
+R4 legacy: the roll changes by 0.000%
+R4 strips: 4 substeps Ok(TakeOff { ground_roll_ft: 999.1614497419351, over_50ft_ft: 1577.6943409909436, lift_off_kias: 57.658387097870126, at_50ft_kias: 60.86351037276165, residual: 1.0238229138557588e-16, release_mps: 3.3723039405124378e-6, slides: Slides { spun_up: [false, true, true], substeps: 92, largest_normal_n: 150.38090631650158 } }); 8 substeps Ok(TakeOff { ground_roll_ft: 999.1589294012279, over_50ft_ft: 1577.6853371992295, lift_off_kias: 57.65808685124333, at_50ft_kias: 60.86331327480875, residual: 4.9122196170967276e-17, release_mps: 3.4453722489376454e-6, slides: Slides { spun_up: [false, true, true], substeps: 187, largest_normal_n: 151.88143291490522 } })
+R4 strips: the roll changes by 0.000%
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 426 filtered out; finished in 32.81s
+
+# exit: 0
+# end: 2026-12-21T22:39:06Z
