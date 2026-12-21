@@ -195,3 +195,33 @@ and which start R2 to R4 fly on, so they need approval.
    reviewed code.
 3. **The starts (item 4):** the rows from the acceptance harness's starts, and R3's landing from
    the strips' own trim?
+
+## Antigravity's review of "Before code" (21 December)
+
+Approved at 13:22 UTC (bus `17935273`, on `6d36e627`): items 1 to 9 as written, with one wording
+fix, settled here before code, and conditions for the code to show.
+
+- **Item 7, as fixed.** Weight on the wheels is the acceptance harness's own rule, `sensors.rs`'s
+  `weight_on_wheels`: any strut's load over 50 N (`gear_loads.iter().any(|v| *v > 50.0)`), read
+  per strut at the tick's last substep, and none out of contact mode. Not a bare "> 0", and not a
+  sum over the struts: either would end the roll at a different instant from the legacy's rule.
+- **Question 1, the airborne ticks on `Harness::tick`: agreed.** The code shows:
+  - the contact-mode decision in one place: the prototype's 3 m / 2 m hysteresis and the strips'
+    path call the same function, or a test shows the two agree at 2 m and 3 m, entering and
+    leaving;
+  - a test that a tick into contact mode and a tick out of it carry the lags and targets bit for
+    bit across the hand-over, both ways.
+- **Question 2, the trainer without systems for R2 to R4 and the rows, R1 on the systems
+  trainer: agreed.** `Live::running` becomes optional. R1 guards it: with `Some`, items 7 and 8
+  reproduce their recorded digits. The code notes which of items 7 and 8's commands came
+  through the systems command (mixture, magnetos, starter) and how the `None` path gets the same
+  engine state at the start, so R3 flies running engines, not windmilling ones.
+- **Question 3, the starts: agreed.** The rows from the acceptance harness's starts, ported
+  verbatim with their constants named; R3's landing from `trim_strips`'s trim at 55 kt and 30 m
+  (R3 has no numeric gate against item 8's 247 m); every `Strips` start's memory at its targets.
+- **Item 6:** step 3a's `checked_definition` reads only the wing area and the propeller's
+  diameter, so the shrunken wheels shouldn't trip it. If they do, it's reported first.
+- **Item 8:** one planted-failure test: a strips failure in a contact substep leaves the public
+  state, the ground memory and the strips' memory bit-identical to the tick's start.
+- **Item 9:** if R2 fails closed at U = 0, that's the result: reported, with a proposal as its own
+  amendment. R2 doesn't change after it runs.
