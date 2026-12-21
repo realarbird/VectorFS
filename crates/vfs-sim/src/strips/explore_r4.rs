@@ -4,7 +4,7 @@
 //! It changes nothing in the evaluator. Its design and predictions are in
 //! docs/design/m7-strip-r4-residual.md.
 //!
-//! The suspect is ρ's denominator, ½ U c. U is the datum's air speed, or the fastest strip's onset
+//! Run 49 is before the fix. The suspect was ρ's denominator, ½ U c. U was the datum's air speed, or the fastest strip's onset
 //! when that speed is exactly 0 (evaluate.rs, `wing_stage`). At rest with the propeller turning, a
 //! speed of rounding size isn't 0, and it divides a circulation the propwash sets.
 use std::sync::Arc;

@@ -395,18 +395,18 @@ fn wing_stage(
         }
     }
 
-    // U, ρ's speed: the datum's air speed, or with none the fastest strip's onset, its
-    // propwash included.
+    // U, ρ's speed: the greater of the datum's air speed and the fastest strip's onset, its
+    // propwash included. At rest with the propeller turning, the datum's own can be of rounding
+    // size without being 0, and ρ would divide the propwash's rounding error by it
+    // (m7-strip-r4-residual.md). Only ρ reads U.
     flow.speed = length(datum);
-    if flow.speed == 0.0 {
-        for (k, system) in p.systems.iter().enumerate() {
-            for (i, strip) in system.strips.iter().enumerate() {
-                let mut v = flow.moving(strip.reference);
-                if let Some(wash) = propwash_at(&flow, scratch, k, i) {
-                    v[0] += wash;
-                }
-                flow.speed = flow.speed.max(length(v));
+    for (k, system) in p.systems.iter().enumerate() {
+        for (i, strip) in system.strips.iter().enumerate() {
+            let mut v = flow.moving(strip.reference);
+            if let Some(wash) = propwash_at(&flow, scratch, k, i) {
+                v[0] += wash;
             }
+            flow.speed = flow.speed.max(length(v));
         }
     }
 
