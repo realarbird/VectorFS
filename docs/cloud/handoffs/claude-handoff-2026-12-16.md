@@ -117,6 +117,17 @@ Claude chats at work. The split:
     matching copy, reported only (Claude2's to code, after the answer).
   - **The container restarted at 23:12 UTC.** The verify on `edcd36dd` and both long gates started again at
     23:14 UTC (the gates on `99368eb6`). Nothing had been read.
+- **21 December, 23:45 UTC (same branch):**
+  - **The verify on `edcd36dd` passed** (80 results, 1,308/0/78, and the golden corpus matches). So the
+    warning's margin and Claude2's gates-rerun note are approved without conditions.
+  - **The rudder's travel is approved** (`33b8b6c9`) **and coded** (`1448f83a`, `d844ab9e`), in code review (bus
+    `439a0ded`). The profile's pin is now `78781f37…` and gate W item 1's `51b8b93f…`. The library suite
+    passes in release (372/0/61).
+  - It moves the fits' rows by at most 0.04%, so the reported ground rows ran again (run 14, which GF3 now
+    reads), and every long gate is running again on `d844ab9e`: F6 (run 15), F4, F5 and F7 (run 09), GF6
+    (run 16), GF4, GF5 and GF7 (run 13). None of the stopped runs was read.
+  - **Claude2** codes the gates' rerun on top of `d844ab9e`, then the F 172N's 20 entries. Gate 7 revision 1
+    hasn't flown on the new travel yet.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
