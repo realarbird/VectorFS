@@ -639,9 +639,26 @@ strip reads. It isn't a tenth parameter. If no margin satisfies the rule, the ov
 - **M1.** At the estimates the margin is the profile's own, to the bit, and F2 passes unchanged.
 - **M2.** At each A4 above, the margin is the table's, and it meets the rule: cl at the margin is within the
   limit, and at 0.25° less it isn't.
-- **M3.** No row of either fit moves. With the rule's margin and with 6.25° held, the 39 air rows at F5's p*
+- **M3.** No row of either fit moves. With the rule's margin and with 6.25° held, the 40 air rows at F5's p*
   are the same to the bit, and so are the 11 ground rolls at GF5's p* on F5's p* air. (On the estimates' air A4
-  is 1 and the margin doesn't move, so that would show nothing.) A digest of the 50 values' bits is printed,
+  is 1 and the margin doesn't move, so that would show nothing.) A digest of each set's bits is printed,
   once on the code and once with M4's bug in it. That's what lets F4 to F7 and GF4 to GF7, already running on
   the code before this change, stand for the code after it. If one bit moves, they run again.
 - **M4.** A planted bug, the margin left at 6.25°, fails M2.
+
+**As run (21 December, `30f38b28`): M1 to M4 pass.**
+- **M1 and M2** are in the suite, `the_warning_s_margin_follows_a4`, with F2 beside them.
+- **M3:** F5's p* has A4 = 1.045, where the rule gives 6.00°. With it and with 6.25° held, the 40 air rows give
+  `06ee214c…f0a0` and the 11 rolls `9c1c8f50…3592`, the same both times. So F4 to F7 and GF4 to GF7 stand for
+  this code. (M3's frozen text said 39 air rows. There are 40.)
+- **M4:** with the margin left at 6.25°, M2's test fails at its first A4.
+- `the_parameters_are_the_note_s_table` failed on the way: it reads section 2's table from this note, and the
+  amendment's table had a header that began like A4's row. The header is reworded. The test isn't changed.
+
+### F6, revision 1, as run (run 08, on `b0c2f6e1`): it passes
+
+The output was committed before it was read (`8db7b0e0`).
+- **Eight of the nine columns** agree between the step and half of it to 0.07% or better, against the 1%.
+- **A4** has entries past 1%, up to 21%. They're the noise run 07 found: the largest is 3.1e-6 of u over A4's
+  whole bound, against the 1e-5.
+- F6 as first written stays failed, by run 03.
