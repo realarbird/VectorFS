@@ -397,6 +397,23 @@ the error shrinks with the step.
   of 1e-7 (`f6_diagnosis_nudges`). Their true effect is 4e-11 of u at ISA and -20 °C and 8e-10 at 40 °C.
   The prediction stands: noise scatters the climbs by 1e-9 to 1e-8 u.
 
+**Run 07 (`a416baa1`) shows it's noise.** Nine values of A4, 1e-7 apart, scatter the climbs by 1.5e-9,
+1.7e-9 and 2.6e-9 of u, in no order. That's as predicted, and at ISA and -20 °C about 40 times their true
+effect. A scatter of 2e-9 makes an error of 0.7e-5 in a derivative at half the step, which is the size of
+the three disagreements.
+
+**So F6 fails as written, and the climbs are smooth.** The gate compares every entry over 1e-6 of its
+column's largest, and three entries are so small that the noise is 1% of them or more.
+
+**The proposal, for review: F6 revision 1.** Every entry over 1e-6 of its column's largest agrees to 1%,
+relative, **or differs by less than 1e-5 of u over the parameter's whole bound** (the difference times the
+bound's width).
+- **Why that limit:** a derivative's error that small can't move the fit. It's 1e-5 of a row's tolerance with
+  the parameter carried from one bound to the other.
+- **It was chosen after run 03,** whose largest of the three is 3.1e-6. That's why it needs review. A bend
+  that matters still fails: 1% of any entry that moves its row by more than 1e-3 of u is over it.
+- **F6 as written stays failed on the record.** Revision 1 runs once, on the reviewed code.
+
 ## The ground fit's amendment (proposed 21 December, before its code)
 
 **Status: a proposal, docs only,** for Antigravity's review. Section 2 left the ground fit's

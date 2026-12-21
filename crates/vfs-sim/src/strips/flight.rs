@@ -457,6 +457,26 @@ impl Harness {
         self.forces(env, &normalized, c, Downwash::Lagged(m), &mut scratch).map(|(f, _)| f)
     }
 
+    /// The harness's force at `s` with its motion taken out: no velocity, no rates but the Earth's
+    /// and nothing in the memory. The attitude is normalized once, before the Earth's rate is set
+    /// from it, so the rates the strips read are exactly zero (gate R2a).
+    pub(crate) fn forces_at_rest(
+        &self,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+    ) -> Result<ForceResult, FlightError> {
+        let attitude = qnormalize(s.attitude)?;
+        let omega = unrotate(attitude, EARTH_RATE);
+        let still = SimulationState { attitude, omega, velocity: [0.0; 3], ..s.clone() };
+        let strips = |k: usize| self.p.systems[k].strips.len();
+        let memory = StripAerodynamicsState {
+            tail_downwash_mps: vec![0.0; strips(super::geometry::TAIL)],
+            fin_sidewash_mps: vec![0.0; strips(super::geometry::FIN)],
+        };
+        self.forces(env, &still, c, Downwash::Lagged(&memory), &mut self.scratch()).map(|(f, _)| f)
+    }
+
     /// The memory after an accepted step of `dt` ending at `s`: the targets there, then
     /// `advance` from `m`, as `tick` updates it.
     pub(crate) fn advanced(

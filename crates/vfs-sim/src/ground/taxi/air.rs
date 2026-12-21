@@ -590,49 +590,93 @@ fn the_port_flies_the_acceptance_harnesss_rows() {
     }
 }
 
-/// Gate R2: parked with the engine off in still air, on the strips, every contact substep's
-/// aerodynamic and propulsive force and moment is exactly zero, for 2 s after a 5 s settle on
-/// the brakes.
-#[test]
-#[ignore = "R2 failed as written (21 December), in review: m7-calibration-ground-harness.md, 'As run'"]
-fn r2_no_air_no_force() {
+/// The trainer without systems on the strips at check 7's start, its engine off, and the
+/// controls that park it.
+fn parked_taxi() -> (Taxi, Controls) {
     let mut taxi = check_7_taxi(true);
     taxi.legacy.rpm = 0.0;
     taxi.settle_strips(&neutral_controls()).unwrap();
-    let mut parked = neutral_controls();
-    (parked.brake_left, parked.brake_right) = (1.0, 1.0);
-    // Parked: the acceptance harness's settle on the brakes, then the gate's 2 s.
-    AIR.set(Some(Vec::new()));
-    let mut failure = None;
-    for tick in 0..(STATIC_SETTLE_S * 120.0) as usize {
-        if let Err(e) = taxi.tick(&parked) {
-            failure = Some(format!("settling, tick {tick}: {e:?}; strips: {:?}", taxi.strips_failure()));
-            break;
+    (taxi, Controls { brake_left: 1.0, brake_right: 1.0, ..neutral_controls() })
+}
+
+fn largest(v: &Vec3) -> f64 {
+    v.iter().fold(0.0, |m, x| m.max(x.abs()))
+}
+
+/// Gate R2a: at exact rest with the engine off in still air, the strips' force and moment are
+/// exactly zero: at the parked start, and at every state of a parked run's 2 s after its 5 s
+/// settle on the brakes, each with its motion taken out. It replaces R2 as written, which asked
+/// this of the moving states (run 02; the review, bus 681408b5).
+#[test]
+fn r2a_no_air_no_force_at_exact_rest() {
+    let (mut taxi, parked) = parked_taxi();
+    let Air::Strips(harness) = taxi.air.clone() else { panic!("on the strips") };
+    let mut states = vec![taxi.legacy.clone()];
+    for tick in 0..((STATIC_SETTLE_S + 2.0) * 120.0) as usize {
+        taxi.tick(&parked).unwrap_or_else(|e| panic!("tick {tick}: {e:?}; {:?}", taxi.strips_failure()));
+        if tick >= (STATIC_SETTLE_S * 120.0) as usize {
+            states.push(taxi.legacy.clone());
         }
     }
-    let settling = AIR.take().unwrap();
-    let moving = settling.iter().filter(|r| r.force.iter().chain(&r.moment).any(|v| *v != 0.0)).count();
-    eprintln!("R2's settle: {} strips evaluations, {moving} with a force or moment", settling.len());
-    AIR.set(Some(Vec::new()));
-    for tick in 0..240 {
-        if failure.is_some() {
-            break;
+    assert_eq!(states.len(), 241);
+    let still = states.iter().filter(|s| norm(s.velocity) == 0.0).count();
+    assert!(still < states.len(), "the settle leaves motion to take out");
+    for s in &states {
+        let f = harness.forces_at_rest(&taxi.env, s, &parked).expect("it evaluates at rest");
+        assert_eq!((f.force, f.moment), ([0.0; 3], [0.0; 3]), "at {:.4} s", s.time);
+    }
+}
+
+/// Gate R2b: parked on the brakes for 60 s, from 10 s on, every evaluation's force stays under
+/// 1e-6 N and its moment under 1e-6 N m.
+#[test]
+fn r2b_parked_the_strips_stay_quiet() {
+    let (mut taxi, parked) = parked_taxi();
+    let mut peaks = [(0.0f64, 0.0f64); 60];
+    for (second, peak) in peaks.iter_mut().enumerate() {
+        AIR.set(Some(Vec::new()));
+        for _ in 0..120 {
+            taxi.tick(&parked).unwrap_or_else(|e| panic!("{second} s: {e:?}; {:?}", taxi.strips_failure()));
         }
-        if let Err(e) = taxi.tick(&parked) {
-            failure = Some(format!("tick {tick}: {e:?}; strips: {:?}", taxi.strips_failure()));
-            break;
+        let records = AIR.take().unwrap();
+        assert_eq!(records.len(), 480, "four evaluations a tick");
+        for r in &records {
+            *peak = (peak.0.max(largest(&r.force)), peak.1.max(largest(&r.moment)));
         }
     }
-    let records = AIR.take().unwrap();
-    assert!(failure.is_none(), "R2 failed closed: {failure:?}");
-    let nonzero: Vec<_> = records
-        .iter()
-        .enumerate()
-        .filter(|(_, r)| r.force.iter().chain(&r.moment).any(|v| *v != 0.0))
-        .collect();
-    eprintln!("R2: {} strips evaluations, {} with a force or moment", records.len(), nonzero.len());
-    assert_eq!(records.len(), 240 * 4);
-    assert!(nonzero.is_empty(), "the first: {:?}", nonzero.first());
+    for at in [0, 1, 5, 9, 10, 20, 40, 59] {
+        eprintln!(
+            "R2b: in second {at}, the largest component {:.2e} N and {:.2e} N m",
+            peaks[at].0, peaks[at].1
+        );
+    }
+    for (second, (force, moment)) in peaks.iter().enumerate().skip(10) {
+        assert!(*force < 1e-6 && *moment < 1e-6, "second {second}: {force:e} N, {moment:e} N m");
+    }
+}
+
+/// The propeller's torque factor (the fit's A7) reaches the engine's speed in a contact tick, as it
+/// does in the air: a tick at full throttle on the brakes gains the RPM that factor leaves it.
+#[test]
+fn a_contact_tick_s_engine_takes_the_propeller_s_factor() {
+    let (taxi, parked) = parked_taxi();
+    let full = Controls { throttle: 1.0, ..parked };
+    let start = SimulationState { rpm: 1500.0, ..taxi.legacy.clone() };
+    let after = |factor: f64| {
+        let mut taxi = taxi.clone();
+        let memory = taxi.live.as_ref().unwrap().memory.clone();
+        taxi.resume(start.clone(), memory).unwrap();
+        let mut harness = Harness::with_profile(taxi.smooth.clone()).unwrap();
+        harness.propeller = [1.0, factor];
+        let rate = harness.split(&taxi.env, &start, &full).unwrap().rpm_derivative;
+        taxi.air = Air::Strips(Arc::new(harness));
+        assert!(!taxi.tick(&full).unwrap().is_empty(), "a contact tick");
+        (taxi.legacy.rpm, rate)
+    };
+    let ((plain, rate), (less, rate_less)) = (after(1.0), after(0.85));
+    let (gained, want) = (less - plain, (rate_less - rate) * PHYSICS_DT);
+    assert!(want > 0.1, "the factor frees torque: {want} RPM");
+    assert!((gained / want - 1.0).abs() < 0.01, "{gained} RPM in the tick, {want} by the rates");
 }
 
 /// Gate R3: checks 7's and 8's scripts on the strips. Every substep inside the residual gate,

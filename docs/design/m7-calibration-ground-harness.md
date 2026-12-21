@@ -395,3 +395,10 @@ Approved (bus `681408b5`, on `fb4b121f`). The answers:
 
 The fix itself, (a) of m7-strip-r4-residual.md, is approved before code (bus `56be61d0`), with the
 strips' maximum speed keeping a NaN. Its code is reviewed before R4 or the rows fly on it.
+
+**R2a and R2b as run (21 December, in the suite):** both pass.
+- **R2a:** at the parked start and at each of the 240 states of the gated 2 s, with the motion taken out,
+  every force and moment component is exactly 0.
+- **R2b:** in second 10, the largest force component is 4.1e-12 N and the largest moment 1.7e-11 N m,
+  against 1e-6. From second 20 to 60 they stay at about 2e-14. In second 9 they're 7.5e-11 N and
+  3.3e-10 N m, so the window isn't what passes it.

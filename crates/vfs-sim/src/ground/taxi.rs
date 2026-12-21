@@ -1049,14 +1049,14 @@ impl Taxi {
             let mut out = self.probe(&self.state);
             // With the strips, their harness's rates: the fuel flow, the engine's speed and the
             // surfaces' actuators read only the propeller, the engine and the controls, which
-            // the forces without the airframe hold as `Harness::derivatives`'s do.
+            // its split holds, with the propeller's factors, as `Harness::derivatives`'s do.
             let rates = match &strips {
                 None => derivatives(&out, controls, &self.env, &self.smooth)?,
-                Some(_) => derivatives_from(
+                Some((harness, _)) => derivatives_from(
                     &out,
                     controls,
                     &self.smooth,
-                    &evaluate_forces_without_airframe(&out, controls, &self.env, &self.smooth)?,
+                    &harness.split(&self.env, &out, controls).map_err(|e| self.failed(e))?,
                 )?,
             };
             out.time = base.time + h;
