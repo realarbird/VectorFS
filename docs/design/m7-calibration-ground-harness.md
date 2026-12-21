@@ -225,3 +225,160 @@ fix, settled here before code, and conditions for the code to show.
   state, the ground memory and the strips' memory bit-identical to the tick's start.
 - **Item 9:** if R2 fails closed at U = 0, that's the result: reported, with a proposal as its own
   amendment. R2 doesn't change after it runs.
+
+## As run (21 December)
+
+**The commits,** on `claude/wizardly-heisenberg-lvugku` (from Claude2's `09f01ce1`, which has
+`strips/`):
+- `03fa0b87`: R1's baseline, recorded on the unchanged code: a digest of every tick of items 7
+  and 8 on the legacy air.
+- `15b3e53e`: the code, with R1 to R5 and the review's three tests.
+- `fb5b8e62`: run 01, the R2/R4 diagnosis's output, committed before it was read in full:
+  `m7-calibration-runs/01-r2-r4-diagnosis.txt`.
+- `461f1e47`: a harness fix, before any reported run. Found through R5's output on `15b3e53e`:
+  the handbook constructor settled the strips' memory at the rest pose, before the landing
+  script set the flare. So every strips landing row failed at the rest pose's wing solve (R4's
+  finding below), not at its own start. Now `Taxi::with_strips` switches the air and settles the
+  memory where each script's flight starts: the take-off on the brakes with flaps 10, the landing
+  at the flare after the resume, check 7 at rest. The gates were rerun after it.
+- `0791924f`: the port's check (below), and R1's digests compared on x86_64 Linux only. The
+  pilot scripts read std's `asin` and `atan2`, so the digests hold where they were recorded, as
+  `tick_identity`'s gate 4 has it.
+- `acabacf0`: run 02, R2 and R4 as written on `0791924f`, committed before it was read:
+  `m7-calibration-runs/02-r2-r4-as-run.txt`. Same results as on `15b3e53e`.
+- `fb4b121f`: three more tests, for what the planted bugs got past (below).
+- **The verify:** on `461f1e47`, 80 results, 1,258 passed, 0 failed, 70 ignored, in 20 m 21 s.
+  On `fb4b121f`: 80 results, 1,262 passed, 0 failed, 70 ignored, in 14 m 21 s.
+
+**The gates:**
+1. **R1 passes.** Items 7 and 8 on the systems trainer with the legacy air reproduce the
+   recorded digests bit for bit: 5,505 ticks (`db1dcf68…`) and 4,096 (`7dc46481…`). Their
+   printed lines are the note's: lift-off at 36.55 s after a 486 m roll, 50 ft at 45.88 s; the
+   landing's 247 m roll, 0.30 m/s at 34.13 s. Every other taxi-harness test passes unchanged.
+2. **R2 fails as written.** It's marked `#[ignore]` with its reason, and runs with `--ignored`.
+   - **What it shows:** parked with the engine off, the strips' force and moment are not exactly
+     zero. Over the 5 s settle on the brakes, 2,399 of 2,400 evaluations are nonzero, and so are
+     all 960 in the gated 2 s.
+   - **Why (run 01):**
+     - The first evaluation, at the exact rest the start sets, is exactly zero.
+     - The ones after it see the motion the contact solve's settle leaves. They peak at 0.23 N
+       and 4.8 N m at evaluation 100 (0.21 s). Through the gated 2 s, they fall from about
+       1e-7 N and 1e-6 N m to about 2e-8 N and 8e-8 N m.
+     - After 7 s, the aircraft still moves at about 1.6e-5 m/s, pitching at 1.26e-5 rad/s.
+     - At the end, the forces without the airframe (propeller, crash points, gear on the
+       shrunken copy) are exactly zero.
+     - So the evaluator doesn't fail closed at U = 0, which was item 9's risk. It returns zero
+       at exact rest, and the gate's premise, that parked means no motion, doesn't hold under
+       the contact solve.
+   - **The proposal,** as an amendment for review (R2 isn't changed here):
+     - **R2a, gated:** at exact rest the strips give exactly zero. That's the parked start, and the
+       parked run's states through the gated 2 s, each with its velocity and Earth-relative rates
+       set to zero, engine off, still air: every force and moment component exactly 0.0.
+     - **R2b, gated:** parked on the brakes for 60 s, from 10 s on, every evaluation's force stays
+       under 1e-6 N and its moment under 1e-6 N m.
+     - **Where R2b's limits come from:** Claude2 reached R2's result on its own, on the legacy's
+       air: parked, the CG moves at 3.0e-5 m/s after 5 s and 5e-8 m/s after 60 s, so no air gives
+       "exactly zero at every substep". It chose R2b's window and limits from that motion
+       (`de492782`'s note), before it had read run 01, though after run 01 had run. Claude had
+       read run 01 before choosing them here: 1.7e-8 N and 7.9e-8 N m at 7 s.
+3. **R3 passes.** On the trainer without systems with the strips:
+   - **Item 7's take-off:** lift-off (0.3 m) at 34.03 s, 50 ft at 41.18 s, 4,941 ticks.
+     Contact mode ends once: 4,266 ticks in, then 675 out.
+   - **Item 8's landing,** from `trim_strips`'s trim at 55 kt and 30 m: touchdown at 14.54 s,
+     0.29 m/s after 3,990 ticks. Contact mode begins once and never ends: 1,707 ticks out, then
+     2,283 in.
+   - The largest residuals are 9.7e-17 and 1.2e-16 m/s, against the 1e-6 gate. Nothing crashes
+     and nothing fails.
+4. **R4 passes on the legacy air and fails on the strips.** It's marked `#[ignore]` with its
+   reason.
+   - **The legacy air:** the sea-level take-off rolls 1,070.961 ft at four substeps and
+     1,070.956 ft at eight, a 0.0005% change against the 0.5% gate.
+   - **The strips:** the take-off fails closed at its start, before the first tick: "the wing's
+     solve fails: Residual", in `initial_memory`. That's the same at both step counts, before
+     and after `461f1e47`.
+   - **Where (run 01):** the wing solve at the handbook's rest pose: 4.5° nose-up on three
+     wheels, the CG 1.34 m up, with propwash.
+     - At 0 rpm it converges. From 100 to 2,400 rpm it fails.
+     - Check 7's start converges at every rpm: level, CG 1.32 m up.
+     - Check 7's trainer at R4's pose converges, and R4's aircraft at check 7's level attitude
+       converges.
+     - R4's start raised 0.05, 0.1 or 0.2 m fails, and raised 0.4 m it converges.
+     - It's a model finding, reported, and not worked around: no start is moved and no rpm is
+       changed to pass.
+   - **Why (Claude2's run 49, `m7-strip-r4-residual.md` on `claude/vibrant-dirac-duhjqb`):** the
+     solve is right, and its check isn't.
+     - The check divides the residual by the airplane's speed, or by the propwash's only when
+       that speed is exactly 0. At this start the attitude's normalization moves a last bit, so
+       the speed is about 1e-21 m/s: not 0, but a rounding error.
+     - So the pose, the height and the aircraft in run 01's cases don't matter in themselves.
+       They only choose the last bits. Raised 0.4 m it converges by luck.
+   - **The proposal:** Claude2's fix (a) is in review on its own (bus `7baae530`). R4 on the strips
+     is rerun, as written, once an approved fix is on this branch. R4's gate doesn't change.
+5. **R5 passes.** Two runs give identical outputs:
+   - checks 7 and 8 on the strips, 8,931 live ticks, traced to `6669a206…`;
+   - the sea-level take-off row's result (the same failure, both times);
+   - the sea-level landing row's roll, compared as bits. Its line prints the bits, which weren't
+     decoded; the roll is the reported run's to read.
+
+**The port's check passes.** The ported starts, pilots and scripts, flown on the legacy's own
+ground (`dynamics::advance`) as the acceptance harness flies them, give `tests/acceptance.rs`'s
+distances on all 11 training rows bit for bit: 5 take-off rolls and distances over 50 ft, and 6
+landing rolls. The check is Claude2's, from its own port (`de492782`, reverted). Its numbers were
+printed from the acceptance harness by a scratch test and are pinned in the check to 1 part in a
+million, so another platform's math library doesn't fail it.
+
+**The review's three tests pass:**
+- **One contact-mode decision:** `flight::contact_mode` is the prototype's 3 m / 2 m
+  hysteresis, and the strips' path calls it. A test enters and leaves at 1.99 and 2.01 m and at
+  2.99 and 3.01 m, and each tick takes the path the function chose.
+- **The hand-over carries the memory bit for bit, both ways:** item 7's tick out of contact
+  mode at 35.55 s and item 8's tick into it at 14.225 s.
+- **A planted failure changes nothing:** a strips failure planted in a contact tick's third
+  substep, at full throttle a second into item 7's roll, fails the tick with
+  `InvalidInput("the strips' air failed")` and the text "a planted strips failure (item 8)". The
+  public state, the ground memory and the strips' memory are bit-identical to the tick's start.
+
+**Planted bugs: 13, one at a time, all caught.** Nine were caught at once. Four got past every
+test on `0791924f`, and three tests in `fb4b121f` catch them:
+- **The contact ticks applied the legacy air's force,** with the strips' evaluated and dropped.
+  Now `a_contact_tick_applies_the_strips_force_and_moment`: at 2.5 m in contact mode, with no
+  wheel near the ground, a contact tick is a free body's, and it's compared with step 4's own
+  airborne tick from the same state. They differ by 1.5e-5 m/s and 1.4e-5 rad/s, where the two
+  airs differ by 3.4e-3 m/s and 4.7e-3 rad/s. The test allows 5% of the airs' difference.
+- **Weight on the wheels at any load over 0 N, and the halved step ignored.** Now
+  `weight_on_the_wheels_and_the_substeps_are_as_the_note_has_them`.
+- **The landing's memory settled before the flare is set,** the bug `461f1e47` fixed. R5 can't see
+  it, because a row that fails at its start fails the same way twice. Now
+  `the_landing_rows_start_settled_at_the_flare`, which starts all six landing rows on the strips.
+
+The nine caught at once: the airborne ticks on the legacy's advance; the memory not advanced, or
+advanced over one substep; a failed tick keeping its public state or its integrator state; each
+contact-mode height moved to 2.5 m; a pilot's gain; the flare's speed.
+
+**Departures from the note, disclosed:**
+- **The failure's text.** `integrate::Failure` is production code, so a strips failure goes out
+  as `Failure::Model(InvalidInput("the strips' air failed"))`. Its text is kept beside it, in
+  `Taxi::strips_failure()`.
+- **The strips' other rates.** In a contact substep, the engine's, fuel's and surfaces' rates
+  come from `derivatives_from` over `evaluate_forces_without_airframe`. Those are the fields
+  step 4's `Harness::forces` passes through unchanged, so the taxi evaluates them a second time
+  rather than taking them from `forces`.
+- **R2's settle.** R2 parks through the acceptance harness's 5 s settle on the brakes, then
+  gates the 2 s after it. The note said "parked" without a start.
+- **Run 01 was seen before it was committed.** The diagnosis ran once uncommitted, then was
+  committed (`fb5b8e62`) and rerun. Run 01 is that rerun, its output unchanged.
+- **The reported rows, seen in part through the gates.** R4 prints the legacy air's sea-level
+  take-off roll, and R5 compares the strips' sea-level rows. Both are by the gates' design. No
+  other row has run.
+- **The handbook start's environment** is the acceptance harness's, ported: `utc` 0,
+  turbulence seed 1, `AnalyticTerrain::new` at the row's elevation. That's not a departure,
+  noted here because the taxi's own tests use the taxi's plane.
+
+**Questions for the review:**
+1. **R2:** the amendment (R2a and R2b, both gated), or something else?
+2. **R4 on the strips:** agreed that it's rerun as written once the wing solve's check is fixed
+   (bus `7baae530`), with R4's gate unchanged?
+3. **The reported run:** hold it until that fix is on this branch? The cause is now known and the
+   fix is small, so Claude proposes holding: one run then has the strips' take-off rows as well as
+   the landings. Run now, those rows would only say that they fail at their start.
+4. **The code at `fb4b121f`:** approved?
