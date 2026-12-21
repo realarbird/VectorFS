@@ -562,3 +562,35 @@ only 0.061 °/s: **T_s goes to 8 s,** and the shakedown runs again as run 47d.
 - The S, B and P flights are identical again. T_e is met.
 - W1 to W4 break as in run 47c, about 2 s later, and W1 and W2 pass G4 with a drop of the same size
   and side.
+
+## Run 47d, the legacy shakedown with the settle's power on at T_s 8 s, as run (21 December)
+
+Run at `ebbbb117`, output committed in `11a3a2b9` before it was read
+(`m7-strip-runs/47d-step4b-r1-shakedown-legacy-power-ts8.txt`; exit 0).
+
+- **T_s: met at 8 s.** The settle's last second (9 to 10 s):
+
+| Flight | max abs q, °/s (limit 0.5) | max abs r, °/s (limit 2) |
+|---|---|---|
+| W1 | 0.056 | 0.491 |
+| W2 | 0.069 | 0.774 |
+| W3 | 0.067 | 0.608 |
+| W4 | 0.049 | 1.173 |
+
+- **T_e: met at 3 s.** Each spin's break comes 0.23 to 0.51 s before the ramps' end, after the
+  rudder's ramp starts.
+- **The S, B and P flights** are identical to run 47c's. So the known failures stand: P1 and P3 spin
+  against the rudder and fail G5, and P1 fails G6 on EAS (163.65 kt). The legacy isn't gated.
+- **The W flights:** the breaks (a) at 40.43 to 40.87 s, each about 20 s or more after the warning.
+  G1 to G3 pass on all four. W1 and W2 pass G4: +32.07° and −35.62°, the rudder's way.
+
+**The predictions held,** except that W4's |r| rose a little, from 1.141 to 1.173 °/s, where I
+expected about 1 °/s or less.
+
+**The shakedown is done.** The pilot's constants for run 48 are T_s 8 s, T_e 3 s and T_r 1 s. They
+don't move again. Antigravity's answer (`7e82d181`) approved the code, this change and the restart,
+so nothing in the review holds run 48. A full verify comes first (section 8, step 2).
+
+**Expected of run 48, written before it.** Only the pilot changed since run 41, so whether the
+strips now pass is open. Section 7 names what could still fail: the fin's pitch in the skid (G2 to
+G4), and the roll past the peak against full rudder (G5 and G6).
