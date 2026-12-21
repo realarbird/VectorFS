@@ -214,7 +214,26 @@ fn f6_diagnosis_nudges() {
     });
 }
 
-/// Check M3 of the warning's amendment: the 39 rows at F5's p*, whose A4 moves the margin. The
+/// The 40 rows at the estimates, to compare one version of the model with another: first for the
+/// rudder's travel (m7-control-travels.md).
+#[test]
+#[ignore = "a report: m7-control-travels.md; by hand, in release"]
+fn the_rows_at_the_estimates() {
+    let h = harness(&estimates()).expect("the estimates' harness");
+    println!("the rudder's travel: {:.4} deg", rudder_travel_deg(&h));
+    let predicted = rows::predict_on(&h, super::optimizer::threads()).expect("the estimates fly");
+    for (row, p) in rows().iter().zip(&predicted) {
+        println!("{} | {} | {:.9e} | {}", row.source, row.channel.unit(), p.value, p.note);
+    }
+}
+
+fn rudder_travel_deg(h: &Harness) -> f64 {
+    let controls = h.d.surfaces.iter().flat_map(|s| &s.controls);
+    let mut rudders = controls.filter(|c| c.control == vfs_core::flight_model::StripControl::Rudder);
+    rudders.next().expect("a rudder").deflection_per_command_rad / vfs_core::math::DEG
+}
+
+/// Check M3 of the warning's amendment: the 40 rows at F5's p*, whose A4 moves the margin. The
 /// digest is the same with the margin held at the profile's.
 #[test]
 #[ignore = "check M3: m7-calibration-fit.md, the warning's margin; by hand, in release"]
