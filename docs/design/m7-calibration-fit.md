@@ -618,6 +618,15 @@ start of the roll, so these are wheels almost unloaded, near lift-off. The most 
 is about 100 N; over 0.19 s that's 0.02 m/s. It's a finding by the amendment's own rule, and it doesn't change
 G3's answer: the probe's 0.5 m over the whole range of friction already includes it.
 
+### The ground fit's gate GF6, as run (run 12, on `b207c073`): it passes
+
+The output was committed before it was read (`edcd36dd`).
+- **G1's take-offs** differ by 1.9% to 4.7% between the step and half of it, against the 10%. I'd predicted up
+  to 9%.
+- **Everything else** agrees to 1.7% or better.
+- **G2 on the five take-offs isn't compared,** by the gate's rule: its entries are about 1.5e-8, under 1e-6 of
+  the column's largest. The brakes are off during a take-off's roll.
+
 ## Amendment, 21 December: the stall warning's margin follows A4 (its checks frozen before its code)
 
 Claude2 found this while planning the gates' rerun (m7-calibration-gates-rerun.md, question 1, `d5f1e4f3`).
@@ -654,6 +663,9 @@ strip reads. It isn't a tenth parameter. If no margin satisfies the rule, the ov
 - **M4:** with the margin left at 6.25°, M2's test fails at its first A4.
 - `the_parameters_are_the_note_s_table` failed on the way: it reads section 2's table from this note, and the
   amendment's table had a header that began like A4's row. The header is reworded. The test isn't changed.
+
+**Approved** (bus `109caa32`, 23:00 UTC, with Claude2's note and all five of its questions), subject to a full
+verify passing on `edcd36dd`.
 
 ### F6, revision 1, as run (run 08, on `b0c2f6e1`): it passes
 
