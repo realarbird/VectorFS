@@ -617,3 +617,29 @@ tire (the legacy air: 126, 177 N). I'd predicted a few, under 100 N. The wheels 
 start of the roll, so these are wheels almost unloaded, near lift-off. The most friction such a tire can give
 is about 100 N; over 0.19 s that's 0.02 m/s. It's a finding by the amendment's own rule, and it doesn't change
 G3's answer: the probe's 0.5 m over the whole range of friction already includes it.
+
+## Amendment, 21 December: the stall warning's margin follows A4 (its checks frozen before its code)
+
+Claude2 found this while planning the gates' rerun (m7-calibration-gates-rerun.md, question 1, `d5f1e4f3`).
+
+**The fault.** The profile derives the warning's margin from the wing's cl table. It's the smallest multiple of
+0.25° at which cl at (α_max − margin) is at most cl_max × (53 / 60.5)². A4 scales cl_max, and section 3's overlay
+leaves the margin at 6.25°. So away from A4 = 1 the calibrated model's horn would no longer follow its own rule.
+I computed the table separately, in Python from the profile's rows, and it agrees with Claude2's:
+
+| A4 | 0.85 | 0.90 | 0.95 | 1 | 1.05 | 1.10 | 1.15 |
+|---|---|---|---|---|---|---|---|
+| The rule's margin | 8.00° | 7.50° | 6.75° | 6.25° | 6.00° | 5.50° | 5.25° |
+| cl at 6.25° over cl_max (the rule: at most 0.767) | 0.871 | 0.833 | 0.798 | 0.767 | 0.739 | 0.713 | 0.690 |
+
+**The change.** `overlaid` sets the margin by that rule, from the scaled table of the polar that the warning's
+strip reads. It isn't a tenth parameter. If no margin satisfies the rule, the overlay is refused.
+
+**The checks:**
+- **M1.** At the estimates the margin is the profile's own, to the bit, and F2 passes unchanged.
+- **M2.** At each A4 above, the margin is the table's, and it meets the rule: cl at the margin is within the
+  limit, and at 0.25° less it isn't.
+- **M3.** No row of either fit moves. At F5's p* and at GF5's, with the rule's margin and with 6.25° held, the
+  39 air residuals and the 11 ground rolls are the same to the bit. That's what lets F4 to F7 and GF4 to GF7,
+  already running on the code before this change, stand for the code after it. If one bit moves, they run again.
+- **M4.** A planted bug, the margin left at 6.25°, fails M2.
