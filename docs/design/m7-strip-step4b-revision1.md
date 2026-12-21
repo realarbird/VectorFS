@@ -465,3 +465,36 @@ W1 and W2's last second with T_s at 8 s (9 to 10 s) may fall near the phugoid's 
 and meet the limit there by phase, not by settling. Run 47 can't show W3 and W4's q after 8.27 s.
 Whatever run 47b shows, run 48 waits for Antigravity's review of findings 1 to 3. They concern
 the script, not a constant.
+
+## Run 47b, the legacy shakedown at T_s 8 s, as run (21 December)
+
+Run once, in release, on `684a8e91` (T_S 8 s, the only change). It took 17 s, and its output
+was committed in `173465b3` before it was read
+(`m7-strip-runs/47b-step4b-r1-shakedown-legacy-ts8.txt`).
+
+**Section 5's rules:**
+- **T_s: not met again.** The skid settle's last second (9 to 10 s) gave |q| of 1.09, 1.10, 1.84
+  and 1.84 °/s (W1 to W4), and |r| of 1.35, 1.33, 1.04 and 1.07 °/s. The rule would lengthen T_s
+  to 10 s.
+- **T_e: met,** with the same breaks as run 47. The P flights don't use T_s.
+
+**The prediction was wrong.** W1's last second didn't meet the limit by phase: its |q| was 1.09
+°/s. Run 47's q at 9 to 10 s (−0.5, 0.0 and +0.5 °/s) was flown on the entry's ramp, with the
+elevator moving from 0.129 at 8.5 s to 0.152 at 10 s. In 47b the elevator stays at the trim's
+0.122 to 10 s, and q is −1.1, −0.8 and −0.4 °/s at 9.0, 9.5 and 10.0 s. It crosses zero at about
+10.4 s, on the entry's ramp again. So the earlier history didn't predict this.
+
+**The W flights:**
+- **W3 and W4 now break as real stalls, with the warning first:** the onset at 18.58 s and the
+  break (a) at 22.12 and 22.06 s, at 50.95 kt; recovered in 6.97 s. G2 and G3 pass. So finding 2
+  went away with the longer settle.
+- **W1 and W2** break as before: the onset at 19.86 and 19.88 s, the break (a) at 22.07 s, at
+  56.16 kt. G2 and G3 pass. **G4 still fails:** −3.13° and −0.89° in the 2 s after the break,
+  where it needs 10° the rudder's way. W3 and W4 depart −3.59° and −0.80°; they aren't gated by
+  G4.
+- β over the last second was −8.41° to −8.14° (W1) and +8.17° to +8.43° (W2): the skid had
+  settled. q hadn't.
+
+**Stopped here, for review.** The rule says 10 s next, and nothing in section 5 bounds it. Run
+47's finding 1 says why another step may not settle q: the phugoid from the idle at the settle's
+start. And G4's failure on W1 and W2 didn't move with T_s. Run 48 waits for the review.
