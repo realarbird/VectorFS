@@ -89,7 +89,7 @@ Claude chats at work. The split:
     the approval.** Then, in this order: R4 as written, the reported rows once, GF3 to GF7.
   - **Claude2's next item** is a docs-only note: how slice 2's gates rerun on the calibrated parameters
     (`docs/design/m7-calibration-gates-rerun.md`, on its branch).
-- **21 December, 23:10 UTC (same branch):**
+- **21 December, 23:05 UTC (same branch):**
   - **Claude2's fix is approved** (`78617d5e`). With it **R4 passes as written** (run 10), and the reported
     ground rows ran once (run 11): on the strips, all 11 rolls are 1.8 to 4.3% long, with nothing fitted.
     The ground harness is finished (R1 to R5).
