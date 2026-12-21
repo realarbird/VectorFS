@@ -852,6 +852,86 @@ fn one_contact_mode_decision_at_two_and_three_metres() {
     }
 }
 
+/// The contact substeps apply the strips' force and moment, not only evaluate them. At 2.5 m the
+/// contact-mode decision goes by the mode the flight is already in, and no wheel reaches the
+/// ground, so a contact tick is a free body's under the air alone, and step 4's own airborne
+/// tick from the same state is the reference. Their steps differ (four substeps against RK4),
+/// by far less than the two airs do.
+#[test]
+fn a_contact_tick_applies_the_strips_force_and_moment() {
+    let mut taxi = check_8_taxi();
+    let up = scale(ned_basis(40.0 * DEG, -75.0 * DEG)[2], -1.0);
+    let geo = from_ecef(taxi.legacy.position);
+    let ground = taxi.env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
+    let mut public = taxi.legacy.clone();
+    public.position = add(public.position, scale(up, 2.5 - (geo.altitude - ground)));
+    let mut controls = neutral_controls();
+    (controls.elevator, controls.aileron, controls.rudder) = (0.3, 0.2, 0.2);
+    let limits = taxi.aircraft.limits;
+    public.surfaces = [
+        controls.elevator * limits.elevator,
+        controls.aileron * limits.aileron,
+        controls.rudder * limits.rudder,
+        0.0,
+    ];
+    let memory = taxi.live.as_ref().unwrap().memory.clone();
+    let fly = |taxi: &Taxi, contact: bool| {
+        let mut t = taxi.clone();
+        t.resume(SimulationState { contact_mode: contact, ..public.clone() }, memory.clone()).unwrap();
+        t.settle_strips(&controls).unwrap();
+        assert_eq!(t.tick(&controls).unwrap().is_empty(), !contact);
+        (sub(t.legacy.velocity, public.velocity), sub(t.legacy.omega, public.omega))
+    };
+    let (contact, airborne) = (fly(&taxi, true), fly(&taxi, false));
+    taxi.air = Air::Legacy;
+    taxi.live.as_mut().unwrap().strips = None;
+    let legacy = fly(&taxi, true);
+    let far = |a: (Vec3, Vec3), b: (Vec3, Vec3)| [norm(sub(a.0, b.0)), norm(sub(a.1, b.1))];
+    let (steps, airs) = (far(contact, airborne), far(contact, legacy));
+    eprintln!("the steps differ by {steps:?} m/s and rad/s in a tick, the airs by {airs:?}");
+    for (step, air) in steps.into_iter().zip(airs) {
+        assert!(step < 0.05 * air, "{step} against {air}");
+    }
+}
+
+/// Item 7's rule: weight on the wheels is any one strut's load over 50 N, never their sum nor a
+/// bare touch. And the contact step's halving (item 5) halves it: eight substeps a tick.
+#[test]
+fn weight_on_the_wheels_and_the_substeps_are_as_the_note_has_them() {
+    let mut run = Run::new(check_7_taxi(true), neutral_controls());
+    for (loads, expected) in
+        [([0.0; 3], false), ([50.0; 3], false), ([0.0, 50.1, 0.0], true), ([4000.0, 0.0, 0.0], true)]
+    {
+        run.loads = loads;
+        assert_eq!(run.sensors().weight_on_wheels, expected, "{loads:?}");
+        assert_eq!(run.sensors().gear_loads, loads);
+    }
+    for n in [4, 8] {
+        let mut taxi = check_7_taxi(true);
+        taxi.substeps = n;
+        assert_eq!(taxi.tick(&neutral_controls()).unwrap().len(), n);
+    }
+}
+
+/// Item 4: a landing row's memory starts at its targets at the flare, with the flare's speed and
+/// flaps, not at the pose the row was built from. Every training row starts.
+#[test]
+fn the_landing_rows_start_settled_at_the_flare() {
+    let rows = HELD_OUT_LANDING
+        .iter()
+        .map(|r| Field { pressure_altitude_ft: r.0, temperature_delta: oat_deviation(r.0, r.1) });
+    for field in std::iter::once(Field::default()).chain(rows) {
+        let run = landing_start(field, true).unwrap();
+        assert!(run.speed_mps() > 25.0 && run.controls.flaps == 1.0, "{field:?}");
+        let Air::Strips(harness) = &run.taxi.air else { unreachable!() };
+        let targets = harness
+            .initial_memory(&run.taxi.env, &run.taxi.legacy, &run.controls, &mut harness.scratch())
+            .unwrap();
+        let memory = run.taxi.live.as_ref().unwrap().strips.clone().unwrap();
+        assert_eq!(memory, targets, "{field:?}");
+    }
+}
+
 /// The memory carries across the hand-over bit for bit, both ways: the tick that leaves
 /// contact mode (check 7) and the one that enters it (check 8) read the memory the tick before
 /// left, and leave the targets at their end advanced from it, as step 4's tick would.
