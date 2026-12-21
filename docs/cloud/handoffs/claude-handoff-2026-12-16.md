@@ -78,7 +78,8 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 | Branch | Head | What |
 | --- | --- | --- |
 | `main` | `d50df6f0` | 20 December, 19:33 UTC: the user's yes took the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `d50df6f0` (20 December). Above it: docs, and follow-ups as they come |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `d50df6f0` (20 December). Above it: "Runway ready" (`c5ef1c43`, approved, merged at `cfaa5304`), the seed's ruling 3 follow-up (`f54d6390`, in review) and docs |
+| `antigravity/m8-runway-ready` | `c5ef1c43` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on the lane from `cfaa5304`, not on main |
 | `claude/affectionate-shannon-ypabrh` (Claude2's) | `3304a90a` (the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
 | `claude/wizardly-heisenberg-lvugku` | `59180409` | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead |
@@ -88,6 +89,10 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 only: the lane keeps main below it, so main can take the lane again once the code above it is
 approved, on the user's yes. Never force-push. An item approved out of order lands on a landing
 branch instead: main plus that item's commits, cherry-picked, and whatever it needs.
+
+*21 December:* "Runway ready" (`c5ef1c43`) sits directly on `d50df6f0`, one commit above it, so
+main can fast-forward to `c5ef1c43` itself, with no landing branch and without the lane's
+package-check follow-up, which is still in review. That takes the user's yes.
 
 ### Local-only work, in a bundle
 
@@ -153,8 +158,19 @@ December: everything they call "in review" on the lane was approved and is on ma
   test-only commits after it, step 4b's flights and explorations, were never sent for review),
   then build the flaps landing (item 4 below).
 - **"Runway ready":** Antigravity chose (b), app-only, and sent `c5ef1c43`
-  (`antigravity/m8-runway-ready`, on main `d50df6f0`) for review, bus `1eec1854`. Claude reviews
-  it.
+  (`antigravity/m8-runway-ready`, on main `d50df6f0`), bus `1eec1854`. **Approved 21 December**
+  (`748e2533`), and the lane merged it (`cfaa5304`). The review's own runs, in a separate
+  checkout with its own build folder: fmt and `clippy -p vfs-app` clean, `cargo test -p vfs-app`
+  155 passed, 0 failed, 1 ignored. A throwaway check (not committed): from "Runway ready",
+  releasing the brake at full throttle rolled 197-292 m in 20 s at KJAC 19 and KBOS 22R, Systems
+  and M7Ground, with no crash. Three non-blocking notes went with it: the first frame's oil
+  pressure is worked out at the trim's 2400 rpm (400 kPa, lagging to about 260 kPa; above the
+  150 kPa warning), `horizontal_distance_m` is a 3D distance, and the hold test's durations
+  differ without a comment. It reaches main on the user's yes. docs/m8-first-run.md says to
+  build from the lane to try it until then.
+- **The first-run runbook** (docs/m8-first-run.md) now reads as of 21 December: every item rests
+  on main, packaging fetches the seed (about 26 MiB; install.md says so too), and launch 1 should
+  start offline.
 - **Waiting on the user:** the handbook pages, the Mac speed test (M4 bench) and any by-hand run
   of the macOS and Windows workflow, now with the windowed smoke and the assets.
 
@@ -207,7 +223,8 @@ December: everything they call "in review" on the lane was approved and is on ma
      `a6aa1364`). The gate runs are in `/home/user/vfs-gates/route-step1` and `route-step2`
      (not kept past the container);
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
-     (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`).
+     (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`). *Fixed 21 December: option
+     (b), approved and on the lane (above).*
 4. **Slice 2's flaps landing.** Claude2 proposed one landing branch, after step 3 lands, for
    the flaps profile (`a186c91`, Report 661's tables), step 3a (`06d1b0f`) and the flaps
    finding's harness (`1734843`). None of them is in step 3's landing `11e28400` or on the lane.
@@ -355,7 +372,7 @@ quotes them in full):
 | `6497204d` | `c5c24946` (lane) | The pavement retry's follow-up: a newer planet empties `unanswered`. **Approved 20 December** (`45acbcfa`) |
 | `5d8e4adb` | `11e28400` (Claude2's) | Slice 2 step 3's code: propwash, lags, memory. Test-only, with two questions. **Approved 20 December** (`432dc4a6`: propwash on the inner tail strips acceptable for step 3; the memory indexing fine as a test-only contract) |
 | `a4a14375` | `32a9c1da` (lane, docs) | The UI on by default in a packaged app: proposal and gates. The user chose (A). **Approved 20 December** (`e10490ab`: (A), and no screen needs the dev overlay) |
-| `4108cf8a`, `3d35fc22` | `409d246b` | "Runway ready" can't start: (a) a running start in vfs-sim, (b) app-only, (c) hide it. Its choice. **Antigravity chose (b)** (20 December, `29384b66`) and sent its code for review: `c5ef1c43` on `antigravity/m8-runway-ready`, on main (bus `1eec1854`) |
+| `4108cf8a`, `3d35fc22` | `409d246b` | "Runway ready" can't start: (a) a running start in vfs-sim, (b) app-only, (c) hide it. Its choice. **Antigravity chose (b)** (20 December, `29384b66`) and sent its code for review: `c5ef1c43` on `antigravity/m8-runway-ready`, on main (bus `1eec1854`). **Approved 21 December** (`748e2533`); on the lane from `cfaa5304` |
 | `a1f42292` | `c493537b`, `6faaba40` (Claude2's, docs) | Slice 2 step 4's plan with the lead's answers, and the flaps CL_max finding. **Approved 20 December** (`3d08e60d`) |
 | `b1b35418` | `3513e7be` (Claude2's) | Slice 2 step 4's code and its one run, with the legacy's forces split in production under slice gate 1. **Approved 20 December** (`87f1f9a5`: the production split audited; short-period reporting accepted) |
 | `cf1260dc` | `bcd996ac` (Claude2's, docs) | Step 4b's plan: gate 7's flights |

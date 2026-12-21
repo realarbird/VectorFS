@@ -20,6 +20,10 @@ The command:
 - builds the release binary;
 - checks the trainer's models and the KJAC kit against the authored assets' manifest;
 - bakes the terrain's detail texture if it isn't there yet, which needs the network once;
+- builds the KJAC offline seed from its manifest, so a first flight at KJAC can start with no
+  network. It fetches the seed's files (about 26 MiB) each time, unless `--seed-from` names a
+  folder in the seed's layout that has them, such as a warm cache. Each file must match its hash
+  in the manifest, or packaging fails;
 - writes `target/package/VectorFS.app` and signs it ad hoc.
 
 If it says the authored assets or their manifest are missing, restore them first. That needs

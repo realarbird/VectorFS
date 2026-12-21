@@ -6,20 +6,19 @@ Mac. This page is the checklist. The results go on a sign-off page, as the earli
 Nothing on the cloud VM can stand in for it: the cloud can build and run the Linux tree, but it
 can't link or open the macOS app.
 
-## Where each item stands (16 December, 16:30 UTC)
+## Where each item stands (21 December)
 
-| Item | State | What it waits on |
+Antigravity approved the whole lane on 20 December, and main took it the same day (`d50df6f0`).
+So everything the six items need is on main.
+
+| Item | State | What it rests on |
 | --- | --- | --- |
-| 1. Install | Ready | Nothing. `cargo xtask package` builds `VectorFS.app` (part 2, landed) |
-| 2. Offline | **Fails on main; the fix is in review** | The flight can't start offline with an empty cache (measured on Linux, 14 December, m8-package.md). The fix is the KJAC seed, option 1 in `m8-offline-seed.md`, which the user chose on 16 December. Its step 1 is on the lane, in review (`160766dd`): on Linux, offline with an empty cache, a packaged app with the seed flew both runways' approaches and the airport capture, terrain ready after about 65 s. Buildings aren't in the seed (the user's choice, 16 December), so offline the data status names them missing. The live notice of missing data also isn't in the product UI yet (below) |
-| 3. Online | Ready, once the cache bounds land | The land cover and snow map bounds (`ec473801`) are in review |
-| 4. Settings persist | On the lane, in review | The user passed UI step 2's screens 05-10 (16 December), so the UI stack is on the lane (`d3405b16`). Settings step 2 and the UI default are with Antigravity (bus `9f1bb84a`, `458bc395`) |
-| 5. Logs | Ready, with the log-file change | Crash reports go to `~/Library/Logs/VectorFS`. So does each launch's log, with m8-app-log.md's change (on the lane, in review). Without it, a Finder launch keeps no log (below) |
-| 6. Relaunch | On the lane, in review | With the UI stack, a second launch skips the welcome screen and opens in flight at the last flight. On Linux (lavapipe, a capture flight), the terrain under the start was ready 54.5 s after launch with an empty cache and 22.0 s with a warm one (m8-package.md, rows 3 and 4). The Mac's times are what this check measures |
-
-So the check can't pass all six until the UI stack lands and the seed is built. It's
-still worth running earlier: everything but item 2 can be checked once the UI stack is on the
-lane, and item 2's failure is already known.
+| 1. Install | Ready | `cargo xtask package` builds `VectorFS.app`, with the KJAC seed inside it |
+| 2. Offline | Ready | The KJAC seed (m8-offline-seed.md, option 1, the user's choice on 16 December). On Linux, offline with an empty cache, a packaged app with the seed flew both runways' approaches and the airport capture, with the terrain ready after about 65 s. Buildings aren't in the seed (the user's choice, 16 December), so offline there are none, and the data status names them missing. The live notice of missing data isn't in the product UI (below) |
+| 3. Online | Ready | The land cover and snow map bounds |
+| 4. Settings persist | Ready | The UI stack, settings step 2 and the UI default |
+| 5. Logs | Ready | Crash reports and each launch's log go to `~/Library/Logs/VectorFS` (m8-app-log.md) |
+| 6. Relaunch | Ready | A second launch skips the welcome screen and opens in flight at the last flight. On Linux (lavapipe, a capture flight), the terrain under the start was ready 54.5 s after launch with an empty cache and 22.0 s with a warm one (m8-package.md, rows 3 and 4). The Mac's times are what this check measures |
 
 **Known gaps, not failures of the check:**
 - **The offline notice.** The live status of streamed data (m8-data-status.md) reaches the log
@@ -27,19 +26,17 @@ lane, and item 2's failure is already known.
   itself shows only the welcome screen's fixed note ("VectorFS continues offline using any cached
   tiles") and the weather sheet's "METAR offline" line. The live notice's words and place are
   Antigravity's (M8 part 3), not started.
-- **"Runway ready."** UI step 2's "Runway ready" start can't start a flight yet (bus `4108cf8a`).
-  Use "Final approach" or "Cold & dark" in this check.
-- **The ordinary log.** macOS discards a Finder-opened app's standard error, where the app
-  logs. With the log-file change (m8-app-log.md, on the lane, in review), each launch also
-  writes its log to `~/Library/Logs/VectorFS`. A build without it keeps no log of a Finder
-  launch: start that launch from Terminal instead (below).
+- **"Runway ready."** On main, UI step 2's "Runway ready" start can't start a flight (bus
+  `4108cf8a`). Antigravity's fix, approved on 21 December (bus `748e2533`), is on the lane,
+  `claude/sweet-mayer-b39vzs`, from `cfaa5304`. It goes to main on the user's word. Until then,
+  build from the lane to try "Runway ready", or use "Final approach" or "Cold & dark".
 
 ## Before you start
 
 In your usual account, with the checkout:
 
-1. Check out the lane, `claude/sweet-mayer-b39vzs`, at `d3405b16` or later: the UI stack is on
-   it from there.
+1. Check out `main` at `d50df6f0` or later. To try "Runway ready" before it reaches main, check
+   out the lane, `claude/sweet-mayer-b39vzs`, at `cfaa5304` or later instead.
 2. Build the app, as `docs/install.md` says:
 
 ```bash
@@ -50,6 +47,8 @@ source scripts/env.sh claude
 cargo xtask package
 ```
 
+   Packaging needs the network: it fetches the seed's files (about 26 MiB) and checks each one
+   against the seed's manifest.
 3. Copy `target/package/VectorFS.app` into `/Applications`. Finder may ask for your password.
 4. Make the fresh account: System Settings, Users & Groups, add a Standard user. Don't sign it
    in to iCloud or copy anything into it.
@@ -69,9 +68,10 @@ Log in to the fresh account.
    with "Streamed scenery & offline cache", "Flight controls" and "Start at Jackson Hole (KJAC)").
    Take a screenshot (Shift-Command-3).
 4. Press **Start at Jackson Hole (KJAC)**. Note the time until the aircraft and the ground are
-   drawn and the flight responds to the controls, or note that it never starts. Today, without
-   the seed, it never starts: that's the known failure.
-5. If it flies, fly for a minute. Note any notice, dialog or error, and screenshot it.
+   drawn and the flight responds to the controls, or note that it never starts. With the seed it
+   should start; on Linux the terrain was ready after about 65 s.
+5. If it flies, fly for a minute. There are no buildings offline (they aren't in the seed). Note
+   any notice, dialog or error, and screenshot it.
 6. Press Esc, then **Quit to desktop**.
 
 **Launch 2: online, a cold cache (items 3 and 4).**
@@ -86,7 +86,7 @@ Log in to the fresh account.
    - if you have a stick, **Controls & calibration**: change one axis's dead zone;
    - from the sectional map (the hangar's **Plan flight on sectional map**, or Esc, **Sectional
      map & navlog**), a flight on another runway, for example KJAC 01, starting on final approach
-     or cold and dark on the ramp. Not "Runway ready" (above).
+     or cold and dark on the ramp. Also "Runway ready" if you built from the lane (above).
 5. Esc, then **Quit to desktop**.
 
 **Launch 3: relaunch, a warm cache (items 4 and 6).**
@@ -115,9 +115,9 @@ times it should print "valid on disk" and "satisfies its Designated Requirement"
 codesign --verify --deep --strict --verbose=2 /Applications/VectorFS.app
 ```
 
-With a build before the log-file change, to keep a launch's log, start that launch from Terminal
-instead of Finder. Near the top, the log should say `locations (Bundle …)` and
-`ui: on (the packaged default)`:
+To watch a launch's log as it runs, start that launch from Terminal instead of Finder. The same
+log also goes to `~/Library/Logs/VectorFS`. Near the top, it should say `locations (Bundle …)`
+with `seed …` (not `no seed`), and `ui: on (the packaged default)`:
 
 ```bash
 /Applications/VectorFS.app/Contents/MacOS/vectorfs 2>&1 | tee ~/Desktop/vfs-launch.log
