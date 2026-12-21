@@ -103,6 +103,13 @@ All of these keep running at the estimates, wherever they run today.
   code: B1 to B4 and the fade's gates were last recorded on 14 December, before the flaps' tables
   changed. (I ran B1, B3, B4 and the fade's four gates on today's profile while timing them. They pass.
   Those outputs aren't committed and don't count as gate runs.)
+- **The ground harness's 11 rolls (its run 11) are re-recorded too,** at the lead's request. They were
+  measured at the estimates, where the strips are 1.8 to 4.3% long of the handbook, and the air fit will
+  move them.
+  - They're recorded on the frozen air with G1 and G2 still at their estimates, then again on both
+    frozen files. So the table shows what each fit did.
+  - Both are the lead's runs, with the ground fit's own. They aren't in section 6's list, and the
+    policy's tolerances judge the last one, in the calibration's gate 2.
 - **Gate 4 sorts its cases by the tables,** attached or past stall, and gates only the attached ones.
   At the estimates that's 87 and 6 for B. The rerun lists every case that changes side, so a gate that
   got easier shows.
@@ -264,8 +271,9 @@ The user's own mouse-flown stalls and spins are the other half of gate 5, and th
 - **No calibrated parameter exists,** and no gate has run on any value but the estimates.
 - **The stall warning's margin was computed over A4's range,** for question 1. It reads only the
   wing's cl table, and uses the overlay's code at `a9cb79ec` in a throwaway test.
-- The lead's branch has two new runs, R4 again and the ground rows (runs 10 and 11), at the estimates.
-  I haven't read them.
+- Sections 1 to 7 were written and sent before I read the lead's runs 10 and 11 (R4 again, and the ground
+  rows, both at the estimates). I've read their write-up since. It added the bullet on the 11 rolls in
+  section 3 and changed nothing else.
 
 ## Questions for the review
 

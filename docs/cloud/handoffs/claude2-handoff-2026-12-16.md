@@ -15,7 +15,8 @@ from "Where things stand" down is the 16 December record, kept as it was.
   are the shakedown under it, ending at T_s 8 s. Approved (bus `7144e1a4`); the note has the
   numbers.
 - **R4** (the ground harness): diagnosed and fixed ahead of review, in
-  docs/design/m7-strip-r4-residual.md (bus `7baae530`). Runs 49 to 55; the next free number is 56.
+  docs/design/m7-strip-r4-residual.md (bus `7baae530`). The code is approved (bus `78617d5e`) and
+  merged into the lead's branch, where R4 passes. Runs 49 to 55; the next free number is 56.
 - **Slice 4, how slice 2's gates rerun on the calibrated parameters:** proposed in
   docs/design/m7-calibration-gates-rerun.md, docs only. The lead offered it and sends it to
   Antigravity. No code until it's reviewed. The first thing to settle is its question 1, the stall
