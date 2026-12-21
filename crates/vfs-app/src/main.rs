@@ -53,10 +53,12 @@ mod keys;
 mod kit;
 mod lights;
 mod locations;
+mod log_file;
 mod model;
 mod pavement;
 mod presets;
 mod scenery;
+mod settings;
 mod settings_store;
 mod smoke;
 mod snow;
@@ -285,14 +287,24 @@ struct Start {
     runway: Option<String>,
     /// Parked on the runway with the engine stopped and every switch off, rather than on final.
     cold: bool,
+    /// The window's first flight starts on the runway rather than on final: cold and dark, or
+    /// ready to go with the engine running (a saved last flight, m8-settings.md).
+    on_runway: bool,
+    /// The start is a saved last flight's rather than the flags'.
+    resumed: bool,
     /// The window's flights fly M7's ground-only installation rather than the systems trainer.
     m7_ground: bool,
     /// The window's flights fly M7's ground+wind installation (with or without `--m7-ground`).
     m7_wind: bool,
     /// No sound device is opened.
     mute: bool,
-    /// Enables the product UI overlay (`vfs-ui`, opt-in per `docs/design/m8-ui-app-wiring.md`).
+    /// Draws the product UI (`vfs-ui`): on by default in a bundle or portable folder, and with
+    /// `--ui` anywhere ([`ui_decision`], `docs/design/m8-ui-default.md`).
     ui: bool,
+    /// Enables `DevOverlay` (`egui`, Backquote) alongside `--ui` (`docs/design/m8-ui-step2.md` §3.7).
+    dev: bool,
+    /// Forces the First-Run welcome sheet on startup for testing and captures.
+    first_run: bool,
 }
 
 impl Default for Start {
@@ -301,27 +313,35 @@ impl Default for Start {
             airport: START_AIRPORT.to_owned(),
             runway: None,
             cold: false,
+            on_runway: false,
+            resumed: false,
             m7_ground: false,
             m7_wind: false,
             mute: false,
             ui: false,
+            dev: false,
+            first_run: false,
         }
     }
 }
 
 impl Start {
-    fn from_args(args: &[String]) -> Self {
+    fn from_args(args: &[String], install: &locations::Install) -> Self {
         let value =
             |name: &str| args.iter().position(|arg| arg == name).and_then(|i| args.get(i + 1)).cloned();
+        let cold = args.iter().any(|arg| arg == "--cold-and-dark");
         Self {
             airport: value("--airport").unwrap_or_else(|| START_AIRPORT.to_owned()),
             runway: value("--runway"),
-            cold: args.iter().any(|arg| arg == "--cold-and-dark"),
+            cold,
+            on_runway: cold,
+            resumed: false,
             m7_ground: args.iter().any(|arg| arg == "--m7-ground"),
             m7_wind: args.iter().any(|arg| arg == "--m7-wind"),
             mute: args.iter().any(|arg| arg == "--mute"),
-            // The windowed smoke reaches the product UI's screen, so it implies `--ui`.
-            ui: args.iter().any(|arg| arg == "--ui" || arg == "--smoke-window"),
+            ui: ui_decision(install, args).0,
+            dev: args.iter().any(|arg| arg == "--dev"),
+            first_run: args.iter().any(|arg| arg == "--first-run"),
         }
     }
 
@@ -336,12 +356,93 @@ impl Start {
         }
     }
 
+    /// Under `--ui`, the window's first flight is the saved last flight when no flag names the
+    /// start (m8-settings.md, "Step 2's reading of the last flight"). A flag keeps the start
+    /// the flags give, as without `--ui`.
+    fn resume(&mut self, args: &[String], saved: &settings::UiSettings) {
+        if ["--airport", "--runway", "--cold-and-dark"].iter().any(|flag| args.iter().any(|arg| arg == flag))
+        {
+            return;
+        }
+        let Ok(airport) = world::airport(&saved.last_airport) else {
+            log::info!(
+                "settings: the last flight's airport {} isn't in the table; starting at {START_AIRPORT}",
+                saved.last_airport
+            );
+            return;
+        };
+        if airport.runways.iter().any(|runway| runway.id == saved.last_runway) {
+            self.runway = Some(saved.last_runway.clone());
+        } else {
+            log::info!(
+                "settings: {} has no runway {}; starting on its default",
+                airport.icao,
+                saved.last_runway
+            );
+            self.runway = None;
+        }
+        self.airport = airport.icao;
+        (self.cold, self.on_runway) = ui::launch_start_mode(saved.last_start_state.into());
+        self.resumed = true;
+    }
+
+    /// Whether the window starts muted: `--mute` for this run, or the saved mute.
+    fn muted(&self, saved: &settings::UiSettings) -> bool {
+        self.mute || saved.audio_muted
+    }
+
+    /// Whether a start that failed is flown again on final: only a resumed last flight that
+    /// wasn't on final. A flag's start, and a failed final, fail the launch as today.
+    fn falls_back_to_final(&self) -> bool {
+        self.resumed && (self.cold, self.on_runway) != (false, false)
+    }
+
     /// The world around the start airport, and the runway to fly to.
     fn world(&self) -> Result<(world::World, String)> {
         let world = world::World::new(world::airport(&self.airport)?)?;
         let runway = self.runway.clone().unwrap_or_else(|| world.default_runway());
         Ok((world, runway))
     }
+}
+
+/// The runs that return before the window opens. They never draw the UI or keep settings.
+const HEADLESS: [&str; 6] = [
+    "--smoke",
+    "--capture-sky",
+    "--capture-terrain",
+    "--capture-airport",
+    "--bench-suite",
+    "--capture-flight",
+];
+
+/// Whether this launch draws the product UI, and why, for the launch's log line
+/// (`docs/design/m8-ui-default.md`, the user's choice A):
+/// - a headless run never does;
+/// - `--ui`, or `--smoke-window`, which reaches the UI's screen, turns it on anywhere, and wins
+///   over `--no-ui`;
+/// - `--no-ui` turns the packaged default off;
+/// - otherwise it's on in a bundle or portable folder, and off in a checkout.
+fn ui_decision(install: &locations::Install, args: &[String]) -> (bool, &'static str) {
+    let given = |flag: &str| args.iter().any(|arg| arg == flag);
+    if HEADLESS.iter().any(|flag| given(flag)) {
+        (false, "a headless run")
+    } else if given("--ui") {
+        (true, "--ui")
+    } else if given("--smoke-window") {
+        (true, "--smoke-window")
+    } else if given("--no-ui") {
+        (false, "--no-ui")
+    } else if matches!(install, locations::Install::Checkout) {
+        (false, "a checkout")
+    } else {
+        (true, "the packaged default")
+    }
+}
+
+/// Whether a launch keeps its settings: exactly when it draws the product UI, so never a headless
+/// run, which returns before the window opens (m8-settings.md, gate 9; m8-ui-default.md).
+fn keeps_settings(install: &locations::Install, args: &[String]) -> bool {
+    ui_decision(install, args).0
 }
 
 /// The render scale that draws the scene about `height` pixels high in an output `output` pixels
@@ -404,12 +505,35 @@ fn number(args: &[String], flag: &str, what: &str) -> Result<Option<f32>> {
         .transpose()
 }
 
+/// The logger: standard error, as always, and in a packaged install this launch's own file too
+/// (docs/design/m8-app-log.md). A checkout builds it as before. It never fails the launch.
+fn start_logging() {
+    let mut builder = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
+    let Some(dir) = log_file::dir_for(locations::install(), crash::dir()) else {
+        builder.init();
+        return;
+    };
+    match log_file::open(&dir, std::time::SystemTime::now().into(), std::process::id()) {
+        Ok((file, path)) => {
+            let tee = log_file::Tee::new(std::io::stderr(), file, log_file::LIMIT);
+            builder.target(env_logger::Target::Pipe(Box::new(tee)));
+            builder.init();
+            log::info!("log: writing to {}", path.display());
+        }
+        Err(error) => {
+            builder.init();
+            log::warn!("log: no log file in {} ({error}); logging to standard error only", dir.display());
+        }
+    }
+}
+
 fn main() -> Result<()> {
     let launched = Instant::now();
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    start_logging();
     crash::install();
     let args: Vec<String> = std::env::args().collect();
-    let start = Start::from_args(&args);
+    let install = locations::install();
+    let start = Start::from_args(&args, install);
     let render_scale = number(&args, "--render-scale", "a number from 0.5 to 1")?;
     let render_height = number(&args, "--render-height", "a height in pixels")?;
     ensure!(
@@ -535,8 +659,25 @@ fn main() -> Result<()> {
     } else {
         None
     };
+    let (ui_on, why) = ui_decision(install, &args);
+    log::info!("ui: {} ({why})", if ui_on { "on" } else { "off" });
+    // The settings, with the product UI only (m8-settings.md). Reading never fails the launch.
+    let mut start = start;
+    let (store, opened) = if keeps_settings(install, &args) {
+        let (store, opened) = settings_store::Store::<settings::UiSettings>::open(
+            locations::get().config.as_deref(),
+            std::time::SystemTime::now(),
+        );
+        start.resume(&args, &opened.settings);
+        (Some(store), opened)
+    } else {
+        (None, settings_store::Opened { settings: settings::UiSettings::default(), notice: None })
+    };
     let mut shell = Shell {
         start,
+        store,
+        settings: opened.settings,
+        quarantine_notice: opened.notice,
         smoke,
         hot_shaders,
         render_scale,
@@ -1279,7 +1420,7 @@ fn capture_airport(
         // While the tiles are collected, through any that got no answer (m8-pavement-retry.md).
         while load.waiting() && started.elapsed() < SETTLE_LIMIT {
             world.update(Some([airport.lat, airport.lon, 0.0, 0.0]), scenery.ground());
-            scenery.update(at, !world.settled(), Some(&mut load), &mut world.data);
+            scenery.update(at, 0.0, 0.0, !world.settled(), Some(&mut load), &mut world.data);
             std::thread::sleep(Duration::from_millis(30));
         }
         let installed = load.install(true, |layout| {
@@ -1326,7 +1467,8 @@ fn capture_airport(
                 scenery.as_ref().map_or(&[], scenery::Scenery::ground),
             );
             if let Some(scenery) = &mut scenery {
-                scenery.update(at, !world.settled(), None, &mut world.data);
+                // Standing still: a view never moves the region.
+                scenery.update(at, 0.0, 0.0, !world.settled(), None, &mut world.data);
             }
             let surface = world.terrain().snapshot();
             runways.set_surface(Arc::clone(&surface) as Arc<dyn TerrainSampler>);
@@ -1565,7 +1707,14 @@ fn capture_flight(
             if season == dev::Season::Auto {
                 scenery.set_day_of_year(season.day_of_year(s.utc));
             }
-            scenery.update(s.location, !world.settled(), None, &mut world.data);
+            scenery.update(
+                s.location,
+                s.track * DEG,
+                s.ground_speed,
+                !world.settled(),
+                None,
+                &mut world.data,
+            );
         }
         // Shots should show the buildings, but a slow or missing tile server must not stop the run.
         let buildings_ready =
@@ -1803,7 +1952,12 @@ impl Default for Chase {
 }
 
 impl Chase {
+    #[allow(dead_code)]
     fn inputs(&self, snapshot: &SimulationSnapshot, dt: f32) -> FrameInputs {
+        self.inputs_at(snapshot, snapshot.sensors.utc, dt)
+    }
+
+    fn inputs_at(&self, snapshot: &SimulationSnapshot, utc_ms: f64, dt: f32) -> FrameInputs {
         let s = &snapshot.sensors;
         let target = DVec3::from(snapshot.state.position);
         let [north, east, down] = ned_basis(s.location.lat, s.location.lon).map(DVec3::from);
@@ -1816,7 +1970,7 @@ impl Chase {
             forward: (target + up - eye).normalize().as_vec3(),
             up: up.as_vec3(),
             fov_y: CHASE_FOV_DEG.to_radians(),
-            sun: DVec3::from(sun::direction_ecef(s.utc)).as_vec3(),
+            sun: DVec3::from(sun::direction_ecef(utc_ms)).as_vec3(),
             exposure: Exposure::Auto { compensation_ev: 0.0 },
             dt,
         }
@@ -1902,6 +2056,16 @@ struct Shell {
     /// `--smoke-window`'s count and watchdog, and whether it has asked to quit.
     smoke: Option<smoke::Window>,
     smoke_quit: bool,
+    /// Versioned UI settings, read at launch and saved as they change under `--ui`.
+    settings: settings::UiSettings,
+    /// Where the settings are kept, under `--ui` only (m8-settings.md).
+    store: Option<settings_store::Store<settings::UiSettings>>,
+    /// Optional non-fatal Part 3 quarantined-settings notice shown on FirstRun and HangarHome.
+    quarantine_notice: Option<String>,
+    /// Live solar time-of-day offset (ms) set by `WeatherTimeSheet`; zero by default.
+    utc_offset_ms: f64,
+    /// Live METAR fetch & easing controller shared by `WeatherTimeSheet` (works without `--dev`).
+    ui_metar: ui::UiMetarSession,
     /// Why the built exterior is not drawn, shown in the overlay until a model is imported.
     model_missing: Option<String>,
     joints: JointValues,
@@ -1960,6 +2124,19 @@ struct Shell {
 
 impl Shell {
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<()> {
+        // Run any Hangar-scheduled scenery cache clear BEFORE World/Scenery/SnowMaps open streams.
+        if self.settings.clear_cache_on_next_launch {
+            if let Some(root) = locations::get().cache.as_deref() {
+                match settings::clear_scenery_cache_at_startup(root) {
+                    Ok(report) => log::info!(
+                        "cleared scenery cache at startup ({:.1} MB freed)",
+                        report.freed_bytes as f64 / (1024.0 * 1024.0)
+                    ),
+                    Err(err) => log::warn!("startup scenery cache clear refused/failed: {err:#}"),
+                }
+            }
+            self.settings.clear_cache_on_next_launch = false;
+        }
         let attributes = Window::default_attributes()
             .with_title("VectorFS")
             .with_inner_size(LogicalSize::new(1440.0, 900.0));
@@ -1970,10 +2147,10 @@ impl Shell {
         let mut renderer = Renderer::new(&gpu, presenter.format(), width, height);
         renderer.set_temporal(true);
         renderer.set_occlusion(true);
-        // The preset's values (m8-presets.md): Balanced until the settings are wired in, which is
+        // The preset's values (m8-presets.md): the saved settings' under `--ui`, else Balanced,
         // the renderer's own defaults. A render height is kept as the window resizes.
         let flags = presets::Flags { render_scale: self.render_scale, render_height: self.render_height };
-        let graphics = presets::startup(None, flags);
+        let graphics = presets::startup(self.store.as_ref().map(|_| self.settings.saved_graphics()), flags);
         let (scale, follow) = render_target(graphics.render);
         if let Some(scale) = scale {
             renderer.set_render_scale(&gpu, scale);
@@ -2031,11 +2208,9 @@ impl Shell {
         }
         let chosen = (world.airport.icao.as_str(), runway.as_str());
         let snow = self.season.snow_date(f64::NAN).is_some();
-        let mut credits = vfs_ui::Credits::new(
-            &gpu,
-            presenter.format(),
-            window_credits(self.scenery.is_some(), snow, false),
-        )?;
+        let session_credits = window_credits(self.scenery.is_some(), snow, false);
+        let ui_attribution = ui::ui_attribution_lines(session_credits.clone());
+        let mut credits = vfs_ui::Credits::new(&gpu, presenter.format(), session_credits)?;
         credits.set_scale_factor(window.scale_factor());
         let credits = Arc::new(Mutex::new(credits));
         renderer.add_overlay(Box::new(SharedCredits(Arc::clone(&credits))));
@@ -2053,36 +2228,92 @@ impl Shell {
                 ui::LiveFlightSummary::default(),
             )?;
             ui_handle.set_scale_factor(window.scale_factor());
+            let cache_root = locations::get().cache.as_deref();
+            let cache_label = cache_root
+                .map_or_else(|| "Disabled (checkout default)".to_owned(), |p| p.display().to_string());
+            let cache_size_mb =
+                cache_root.map(|p| settings::known_cache_size_bytes(p) as f64 / (1024.0 * 1024.0));
+            ui_handle.set_world_map_airports(ui::airport_choices());
+            ui_handle.set_world_map_launch(&world.airport.icao, &runway);
+            let aircraft = self.start.model().aircraft();
+            ui_handle.set_preflight_specs(ui::preflight_specs_from(
+                &aircraft,
+                flight::default_start_fuel_kg(&aircraft),
+            ));
+            ui_handle.set_preflight_start_state(match (self.start.cold, self.start.on_runway) {
+                (true, _) => vfs_ui::InitialAircraftState::RampColdAndDark,
+                (false, true) => vfs_ui::InitialAircraftState::RunwayReady,
+                (false, false) => vfs_ui::InitialAircraftState::FinalApproach,
+            });
+            ui_handle.set_first_run_info(cache_label.clone(), None, ui_attribution.clone());
+            ui_handle.set_graphics_state(vfs_ui::GraphicsState {
+                preset: self.settings.preset.into(),
+                preset_values: ui::preset_table_values(height),
+                render_scale: renderer.render_scale(),
+                sharpen: renderer.upscale_sharpening(),
+                reflections: renderer.reflections(),
+                audio_muted: self.start.muted(&self.settings),
+                in_flight: false,
+                cache_path_label: cache_label,
+                cache_size_mb,
+                cache_clear_scheduled: self.settings.clear_cache_on_next_launch,
+                attribution_lines: ui_attribution,
+            });
+            ui_handle.set_quarantine_notice(self.quarantine_notice.clone());
+            ui_handle
+                .set_screen(ui::initial_ui_screen(self.settings.first_run_completed, self.start.first_run));
             renderer.add_overlay(Box::new(ui_pass));
-            let ctrl = ui::UiController::new(ui_handle, self.start.mute);
+            self.input.mapping = self.settings.axis_mapping.into_checked();
+            let ctrl = ui::UiController::new(ui_handle, self.start.muted(&self.settings));
             ctrl.load_mapping_into_controls(&self.input.mapping);
             self.ui = Some(ctrl);
         }
-        let (mut dev, pass) =
-            dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
-        renderer.add_overlay(Box::new(pass));
         if let Some(wet) = self.wet {
             renderer.set_wetness(wet);
-            dev.set_wetness(renderer.wetness());
         }
         if let Some(rain) = self.rain {
             renderer.set_rain(rain);
-            dev.set_rain(renderer.rain());
             self.windshield_wetness.set_level(renderer.rain());
         }
         if let Some(snow) = self.snow {
             renderer.set_snow(snow);
-            dev.set_snow(renderer.snow());
         }
         if let Some(cover) = self.snow_cover {
             renderer.set_snow_cover(cover);
-            dev.set_snow_cover(renderer.snow_cover());
         }
-        dev.set_season(self.season);
-        self.dev = Some(dev);
+        if ui::should_allocate_dev_overlay(self.start.ui, self.start.dev) {
+            let (mut dev, pass) =
+                dev::DevOverlay::new(&window, &gpu, presenter.format(), Weather::default(), chosen);
+            renderer.add_overlay(Box::new(pass));
+            if self.wet.is_some() {
+                dev.set_wetness(renderer.wetness());
+            }
+            if self.rain.is_some() {
+                dev.set_rain(renderer.rain());
+            }
+            if self.snow.is_some() {
+                dev.set_snow(renderer.snow());
+            }
+            if self.snow_cover.is_some() {
+                dev.set_snow_cover(renderer.snow_cover());
+            }
+            dev.set_season(self.season);
+            self.dev = Some(dev);
+        }
         self.snow_maps = Some(snow::SnowMaps::new(locations::get().cache.clone()));
         self.world = Some(world);
-        self.fly_from(&runway, Weather::default())?;
+        // A saved last flight never fails the launch: one that can't start in its mode starts on
+        // final to the same runway. A running start on the runway can't be trimmed yet.
+        match self.fly_from(&runway, Weather::default()) {
+            Err(error) if self.start.falls_back_to_final() => {
+                log::warn!(
+                    "settings: the last flight at {} runway {runway} didn't start ({error:#}); starting on final",
+                    self.start.airport
+                );
+                self.fly_from_mode(&runway, Weather::default(), false, false)?;
+            }
+            started => started?,
+        }
         self.controllers = Some(Controllers::start());
         if !self.start.mute {
             // Flying silently beats not flying: a missing or busy device is only logged.
@@ -2099,10 +2330,11 @@ impl Shell {
         Ok(())
     }
 
-    /// Starts a new flight three miles out on final to `runway`, held until terrain arrives. The
-    /// old flight keeps going if the new one cannot start.
+    /// Starts the window's first flight at `runway` in the start's mode, held until terrain
+    /// arrives: three miles out on final, or on the runway cold and dark or ready to go. The old
+    /// flight keeps going if the new one cannot start.
     fn fly_from(&mut self, runway: &str, weather: Weather) -> Result<()> {
-        self.fly_from_mode(runway, weather, self.start.cold, self.start.cold)
+        self.fly_from_mode(runway, weather, self.start.cold, self.start.on_runway)
     }
 
     /// Starts a new flight at `runway` in the requested start mode (`cold` / `on_runway`), always
@@ -2130,8 +2362,18 @@ impl Shell {
         // Only once the flight has started: a start that fails leaves the old runways drawn, as the
         // world goes back to the old airport.
         self.start.cold = cold;
+        self.start.on_runway = on_runway;
         self.active_runway = runway.to_owned();
         self.weather = weather;
+        self.utc_offset_ms = 0.0;
+        self.ui_metar.restarted();
+        self.settings.last_airport = world.airport.icao.clone();
+        self.settings.last_runway = runway.to_owned();
+        self.settings.last_start_state = match (cold, on_runway) {
+            (true, _) => settings::StartState::RampColdAndDark,
+            (false, true) => settings::StartState::RunwayReady,
+            (false, false) => settings::StartState::FinalApproach,
+        };
         if let Some(runways) = &self.runways {
             runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
             self.runways_laid = None;
@@ -2146,11 +2388,16 @@ impl Shell {
         self.input.set_base(flight.trimmed);
         self.waiting_for_terrain = true;
         self.opened = Some(Instant::now());
-        self.flight = Some(flight);
         self.stopped = None;
         if let Some(ui) = &mut self.ui {
             ui.clear_prior_hold();
+            ui.handle.set_preflight_specs(ui::preflight_specs_from(
+                &flight.aircraft,
+                flight::default_start_fuel_kg(&flight.aircraft),
+            ));
+            ui.handle.set_weather_metar_status(None, None, None);
         }
+        self.flight = Some(flight);
         if let Some(dev) = &mut self.dev {
             dev.restarted();
         }
@@ -2251,9 +2498,22 @@ impl Shell {
     /// frozen while the world moves, so if the new one cannot start, the world goes back and the
     /// old flight carries on exactly as it was.
     fn fly_at(&mut self, icao: &str, runway: &str, weather: Weather) -> Result<()> {
+        self.fly_at_mode(icao, runway, weather, self.start.cold, self.start.cold)
+    }
+
+    /// Same as [`Self::fly_at`], honoring an explicit `(cold, on_runway)` start mode while
+    /// preserving the window's active `Model` (`Systems`, `M7Ground`, or `M7GroundWind`).
+    fn fly_at_mode(
+        &mut self,
+        icao: &str,
+        runway: &str,
+        weather: Weather,
+        cold: bool,
+        on_runway: bool,
+    ) -> Result<()> {
         let world = self.world.as_ref().context("no world")?;
         if world.airport.icao == icao {
-            return self.fly_from(runway, weather);
+            return self.fly_from_mode(runway, weather, cold, on_runway);
         }
         let (airport, previous) = (world::airport(icao)?, world.airport.clone());
         if let Some(flight) = &self.flight {
@@ -2262,7 +2522,7 @@ impl Shell {
         let previous_pavement = self.pavement.take();
         let mut flown = self.world.as_mut().context("no world")?.set_airport(airport);
         if flown.is_ok() {
-            flown = self.fly_from(runway, weather);
+            flown = self.fly_from_mode(runway, weather, cold, on_runway);
         }
         if flown.is_ok()
             && let Some(world) = &self.world
@@ -2341,7 +2601,10 @@ impl Shell {
     }
 
     fn handle_ui_action(&mut self, event_loop: &ActiveEventLoop, action: vfs_ui::UiEventAction) {
-        use vfs_ui::{CameraMode, HangarAction, InFlightAction, PauseAction, UiEventAction, WorldMapAction};
+        use vfs_ui::{
+            CameraMode, FirstRunAction, GraphicsAction, HangarAction, InFlightAction, PauseAction,
+            PreflightAction, UiEventAction, WeatherAction, WorldMapAction,
+        };
         if let Some(msg) = ui::describe_unimplemented_action(action) {
             log::info!("{msg}");
             if let Some(dev) = &mut self.dev {
@@ -2355,11 +2618,8 @@ impl Shell {
             UiEventAction::InFlight(InFlightAction::SelectCamera(CameraMode::Exterior)) => {
                 self.set_cockpit_view(false);
             }
-            UiEventAction::InFlight(InFlightAction::OpenWeatherAndTime)
-            | UiEventAction::Pause(PauseAction::WeatherAndTime) => {
-                if let Some(dev) = &mut self.dev {
-                    dev.open = true;
-                }
+            UiEventAction::InFlight(InFlightAction::ToggleMute(muted)) => {
+                self.settings.audio_muted = muted;
             }
             UiEventAction::Pause(PauseAction::RestartApproach) => {
                 let runway = self.active_runway.clone();
@@ -2374,11 +2634,26 @@ impl Shell {
             | UiEventAction::Hangar(HangarAction::QuitToDesktop) => {
                 event_loop.exit();
             }
+            UiEventAction::Hangar(HangarAction::DismissNotice) => {
+                self.quarantine_notice = None;
+            }
             UiEventAction::WorldMap(WorldMapAction::LaunchFlight(state)) => {
-                let runway = self.active_runway.clone();
+                let (icao, runway) = self
+                    .ui
+                    .as_ref()
+                    .and_then(|u| u.handle.selected_world_map_launch())
+                    .map(|(i, r, _)| (i, r))
+                    .unwrap_or_else(|| {
+                        (
+                            self.world
+                                .as_ref()
+                                .map_or_else(|| START_AIRPORT.to_owned(), |w| w.airport.icao.clone()),
+                            self.active_runway.clone(),
+                        )
+                    });
                 let (cold, on_runway) = ui::launch_start_mode(state);
-                if let Err(error) = self.fly_from_mode(&runway, self.weather, cold, on_runway) {
-                    log::error!("launch flight on runway {runway} failed: {error:#}");
+                if let Err(error) = self.fly_at_mode(&icao, &runway, self.weather, cold, on_runway) {
+                    log::error!("launch flight at {icao} runway {runway} failed: {error:#}");
                     if let Some(dev) = &mut self.dev {
                         dev.report(format!("Launch failed: {error:#}"));
                     }
@@ -2387,8 +2662,130 @@ impl Shell {
             UiEventAction::Controls(act) => {
                 if let Some(ui) = &self.ui {
                     ui.apply_controls_action(act, &mut self.input.mapping);
+                    self.settings.axis_mapping = settings::AxisMappingSettings::from(self.input.mapping);
                 }
             }
+            UiEventAction::Weather(act) => match act {
+                WeatherAction::SetManual(draft) => {
+                    self.ui_metar.cancel_live_on_manual_edit();
+                    for req in ui::weather_draft_to_requests(self.weather, &draft) {
+                        self.request(req);
+                    }
+                }
+                WeatherAction::ToggleLiveMetar(on) => {
+                    if let Some(world) = &self.world {
+                        self.ui_metar.set_live(on, &world.airport, self.weather);
+                    }
+                }
+                WeatherAction::FetchLiveMetar => {
+                    if let Some(world) = &self.world {
+                        self.ui_metar.fetch_now(&world.airport, self.weather);
+                    }
+                }
+                WeatherAction::SetTimeMinutes(mins) => {
+                    if let Some(sim_utc) =
+                        self.flight.as_ref().and_then(flight::Flight::snapshot).map(|s| s.sensors.utc)
+                    {
+                        self.utc_offset_ms = ui::utc_offset_for_minutes(sim_utc, mins);
+                    }
+                }
+                WeatherAction::SetSeason(season) => {
+                    self.request(dev::Request::Season(ui::season_to_dev(season)));
+                }
+                WeatherAction::Back => {}
+            },
+            UiEventAction::Graphics(act) => match act {
+                GraphicsAction::SelectPreset(preset) => {
+                    self.settings.preset = preset.into();
+                    if let Some(table) = ui::graphics_preset_to_table(preset) {
+                        let g = presets::values(table);
+                        let (scale, follow) = render_target(g.render);
+                        self.render_height = follow;
+                        let resolved_scale = match (scale, follow) {
+                            (Some(s), _) => s,
+                            (None, Some(h)) => {
+                                let out_h = self.presenter.as_ref().map_or(1080, |p| p.size().1);
+                                scale_for_height(h, out_h).clamp(0.5, 1.0)
+                            }
+                            (None, None) => self.settings.render_scale,
+                        };
+                        self.settings.render_scale = resolved_scale;
+                        self.settings.sharpen = g.sharpen;
+                        self.settings.reflections = g.reflections;
+                        self.request(dev::Request::RenderScale(resolved_scale));
+                        self.request(dev::Request::Sharpen(g.sharpen));
+                        self.request(dev::Request::Reflections(g.reflections));
+                    }
+                }
+                GraphicsAction::SetRenderScale(scale) => {
+                    self.render_height = None;
+                    self.settings.render_scale = scale;
+                    let out_h = self.presenter.as_ref().map_or(1080, |p| p.size().1);
+                    self.settings.preset = vfs_ui::GraphicsPreset::classify_with(
+                        self.settings.preset.into(),
+                        ui::preset_table_values(out_h),
+                        self.settings.render_scale,
+                        self.settings.sharpen,
+                        self.settings.reflections,
+                    )
+                    .into();
+                    self.request(dev::Request::RenderScale(scale));
+                }
+                GraphicsAction::SetSharpen(on) => {
+                    self.settings.sharpen = on;
+                    let out_h = self.presenter.as_ref().map_or(1080, |p| p.size().1);
+                    self.settings.preset = vfs_ui::GraphicsPreset::classify_with(
+                        self.settings.preset.into(),
+                        ui::preset_table_values(out_h),
+                        self.settings.render_scale,
+                        self.settings.sharpen,
+                        self.settings.reflections,
+                    )
+                    .into();
+                    self.request(dev::Request::Sharpen(on));
+                }
+                GraphicsAction::SetReflections(on) => {
+                    self.settings.reflections = on;
+                    let out_h = self.presenter.as_ref().map_or(1080, |p| p.size().1);
+                    self.settings.preset = vfs_ui::GraphicsPreset::classify_with(
+                        self.settings.preset.into(),
+                        ui::preset_table_values(out_h),
+                        self.settings.render_scale,
+                        self.settings.sharpen,
+                        self.settings.reflections,
+                    )
+                    .into();
+                    self.request(dev::Request::Reflections(on));
+                }
+                GraphicsAction::ToggleMute(muted) => {
+                    self.settings.audio_muted = muted;
+                }
+                GraphicsAction::ScheduleCacheClear => {
+                    self.settings.clear_cache_on_next_launch = true;
+                    log::info!("scenery cache clear scheduled for next launch");
+                }
+                GraphicsAction::Back => {}
+            },
+            UiEventAction::Preflight(PreflightAction::SelectStartState(st)) => {
+                self.settings.last_start_state = st.into();
+            }
+            UiEventAction::FirstRun(act) => match act {
+                FirstRunAction::EnterHangar => {
+                    self.settings.first_run_completed = true;
+                }
+                FirstRunAction::StartDefaultFlight => {
+                    self.settings.first_run_completed = true;
+                    if self.world.as_ref().is_some_and(|w| w.airport.icao != START_AIRPORT)
+                        && let Err(error) = self.fly_at_mode(START_AIRPORT, "19", self.weather, false, false)
+                    {
+                        log::error!("first-run launch at {START_AIRPORT} failed: {error:#}");
+                    }
+                }
+                FirstRunAction::DismissNotice => {
+                    self.quarantine_notice = None;
+                }
+                FirstRunAction::OpenControls => {}
+            },
             _ => {}
         }
     }
@@ -2449,23 +2846,31 @@ impl Shell {
         flight.set_controls(self.input.poll(dt, pad.as_ref()));
         let Some((snapshot, pause)) = flight.published() else { return Ok(Vec::new()) };
         let s = &snapshot.sensors;
+        let display_utc = s.utc + self.utc_offset_ms;
         world.update(
             Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]),
             self.scenery.as_ref().map_or(&[], scenery::Scenery::ground),
         );
         if self.season == dev::Season::Auto {
-            renderer.set_season(Some(self.season.day_of_year(s.utc)));
+            renderer.set_season(Some(self.season.day_of_year(display_utc)));
         }
         if let Some(maps) = &mut self.snow_maps
-            && let Some(map) = maps.update(self.season.snow_date(s.utc), s.location.lat, s.location.lon)
+            && let Some(map) = maps.update(self.season.snow_date(display_utc), s.location.lat, s.location.lon)
         {
             renderer.set_snow_map(map);
         }
         if let Some(scenery) = &mut self.scenery {
             if self.season == dev::Season::Auto {
-                scenery.set_day_of_year(self.season.day_of_year(s.utc));
+                scenery.set_day_of_year(self.season.day_of_year(display_utc));
             }
-            scenery.update(s.location, !world.settled(), self.pavement.as_mut(), &mut world.data);
+            scenery.update(
+                s.location,
+                s.track * DEG,
+                s.ground_speed,
+                !world.settled(),
+                self.pavement.as_mut(),
+                &mut world.data,
+            );
         }
         // A generated layout goes in only while the flight is held before its start, and is drawn
         // from then on.
@@ -2508,7 +2913,7 @@ impl Shell {
             kit.update(
                 &world.airport,
                 world.terrain().snapshot(),
-                sun::direction_ecef(s.utc),
+                sun::direction_ecef(display_utc),
                 self.weather.wind_direction,
                 s.time,
                 just_released,
@@ -2527,8 +2932,8 @@ impl Shell {
                 self.cockpit.as_ref().and_then(cockpit::Cockpit::glareshield_strip),
             ));
             renderer.set_clouds(cloud_layer(&self.weather, world.airport.elevation, s.location, self.cirrus));
-            renderer.set_sidereal_angle(sun::sidereal_angle(s.utc));
-            renderer.set_moon(Some(DVec3::from(sun::moon_ecef(s.utc))));
+            renderer.set_sidereal_angle(sun::sidereal_angle(display_utc));
+            renderer.set_moon(Some(DVec3::from(sun::moon_ecef(display_utc))));
             let (seen, top) = haze(&self.weather, self.weather.visibility, world.airport.elevation);
             renderer.set_visibility(seen, top);
             renderer.set_surface_wind(
@@ -2588,25 +2993,100 @@ impl Shell {
             });
             tooltip.show(text.as_deref(), pointed.unwrap_or_default());
         }
+        let mut ui_requests = Vec::new();
         if let Some(ui) = &self.ui {
+            let current_shown = dev::Shown {
+                weather: self.weather,
+                wetness: renderer.wetness(),
+                rain: renderer.rain(),
+                snow: renderer.snow(),
+                snow_cover: renderer.snow_cover(),
+                cirrus: self.cirrus,
+            };
+            let (metar_reqs, metar_changed) = self.ui_metar.poll(&world.airport, current_shown, now);
+            ui_requests.extend(metar_reqs);
+            if metar_changed {
+                ui.handle.set_weather_metar_status(
+                    self.ui_metar.last_raw.clone(),
+                    self.ui_metar.last_observed.clone(),
+                    self.ui_metar.last_error.clone(),
+                );
+            }
             ui.handle.tick(dt as f32);
             ui.sync_camera(self.in_cockpit);
             ui.sync_pad_telemetry(pad.as_ref(), &self.input.mapping);
-            let summary = ui::LiveFlightSummary::from_live(
+            let summary = ui::LiveFlightSummary::from_live_at_utc(
                 &snapshot,
+                display_utc,
                 &world.airport,
                 &self.active_runway,
                 &self.weather,
                 &flight.aircraft,
                 self.start.cold,
+                self.start.on_runway,
             );
             ui.sync_live_screens(
                 summary,
                 &world.airport,
                 &self.active_runway,
                 self.start.cold,
+                self.start.on_runway,
                 &flight.aircraft,
             );
+            let live_draft = ui::weather_draft_from_live(
+                &self.weather,
+                self.cirrus,
+                renderer.rain(),
+                renderer.snow(),
+                renderer.wetness(),
+                renderer.snow_cover(),
+            );
+            let live_mins = ui::utc_minutes_from_ms(display_utc);
+            let live_season = ui::dev_to_season(self.season);
+            let live_metar = self.ui_metar.is_live();
+            ui.handle.set_weather_sheet_state(live_metar, live_draft, live_mins, live_season);
+            let snow_flag = self.season.snow_date(display_utc).is_some();
+            let generated_pavement =
+                self.pavement.as_ref().and_then(pavement::PavementLoad::installed).is_some();
+            let live_attr = ui::ui_attribution_lines(window_credits(
+                self.scenery.is_some(),
+                snow_flag,
+                generated_pavement,
+            ));
+            ui.handle.with_graphics_mut(|g| {
+                let mut gs = g.state().clone();
+                gs.render_scale = renderer.render_scale();
+                gs.sharpen = renderer.upscale_sharpening();
+                gs.reflections = renderer.reflections();
+                gs.audio_muted = ui.muted;
+                gs.cache_clear_scheduled = self.settings.clear_cache_on_next_launch;
+                gs.attribution_lines = live_attr.clone();
+                if &gs != g.state() {
+                    g.set_state(gs);
+                }
+            });
+            let pavement_notice = (!self.waiting_for_terrain)
+                .then(|| self.pavement.as_ref().and_then(pavement::PavementLoad::notice))
+                .flatten();
+            ui.handle.set_pavement_notice(pavement_notice);
+            if let Some(p) = &pad {
+                let device = p.name.clone();
+                if ui.handle.screen() == vfs_ui::UiScreen::FirstRun {
+                    let cache_label = locations::get().cache.as_deref().map_or_else(
+                        || "Disabled (checkout default)".to_owned(),
+                        |root| root.display().to_string(),
+                    );
+                    let snow_flag = self.season.snow_date(display_utc).is_some();
+                    let generated =
+                        self.pavement.as_ref().and_then(pavement::PavementLoad::installed).is_some();
+                    let attr = ui::ui_attribution_lines(window_credits(
+                        self.scenery.is_some(),
+                        snow_flag,
+                        generated,
+                    ));
+                    ui.handle.set_first_run_info(cache_label, Some(device), attr);
+                }
+            }
         }
         let status = flight::title_status(
             flight::status(self.waiting_for_terrain, flight.held(), &snapshot, pause.as_ref()),
@@ -2622,7 +3102,7 @@ impl Shell {
                 });
             speaker.set(Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active));
         }
-        let requests = match &mut self.dev {
+        let mut requests = match &mut self.dev {
             Some(dev) => {
                 dev.record(&snapshot);
                 let view = dev::View {
@@ -2660,11 +3140,12 @@ impl Shell {
             }
             None => Vec::new(),
         };
+        requests.extend(ui_requests);
         let camera = if self.in_cockpit {
             self.look.head = self.head.step(&snapshot, dt);
-            self.look.inputs(&snapshot, dt as f32)
+            self.look.inputs_at(&snapshot, display_utc, dt as f32)
         } else {
-            self.chase.inputs(&snapshot, dt as f32)
+            self.chase.inputs_at(&snapshot, display_utc, dt as f32)
         };
         if let Some(height) = self.render_height {
             // Unchanged scales cost nothing; a resized window gets a new one.
@@ -2679,6 +3160,15 @@ impl Shell {
         presenter.render(gpu, renderer, &camera)?;
         if let (Some(smoke), Some(ui)) = (&self.smoke, &self.ui) {
             self.smoke_quit |= smoke.presented(&format!("{:?}", ui.handle.screen()));
+        }
+        // Settings that changed this frame are saved, at most once a second (m8-settings.md).
+        if let Some(store) = &mut self.store
+            && let Some(notice) = store.changed(&self.settings, Instant::now())
+        {
+            if let Some(ui) = &self.ui {
+                ui.handle.set_quarantine_notice(Some(notice.clone()));
+            }
+            self.quarantine_notice = Some(notice);
         }
         if self.gpu_timing
             && let Some(times) = renderer.poll_gpu_times(gpu)
@@ -2722,6 +3212,13 @@ fn report_reloads(reloads: vfs_render::Reloads, dev: Option<&mut dev::DevOverlay
 }
 
 impl ApplicationHandler for Shell {
+    /// A clean quit saves the settings' last value; a failure is logged by the store.
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(store) = &mut self.store {
+            let _ = store.quit(&self.settings);
+        }
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none()
             && let Err(error) = self.open(event_loop)
@@ -2997,6 +3494,185 @@ mod tests {
         assert_eq!(haze(&low, 5_000.0, 2_000.0), (5_000.0, 2_300.0));
     }
     use super::*;
+
+    /// A command line, split at its spaces.
+    fn args(line: &str) -> Vec<String> {
+        line.split(' ').map(str::to_owned).collect()
+    }
+
+    /// The tests run from a checkout.
+    const CHECKOUT: locations::Install = locations::Install::Checkout;
+
+    /// The three install kinds, as part 1's tests spell them.
+    fn installs() -> [(&'static str, locations::Install); 3] {
+        [
+            (
+                "bundle",
+                locations::Install::Bundle {
+                    app: "/Applications/VectorFS.app".into(),
+                    resources: "/Applications/VectorFS.app/Contents/Resources".into(),
+                },
+            ),
+            ("portable", locations::Install::Portable { root: "/opt/VectorFS".into() }),
+            ("checkout", CHECKOUT),
+        ]
+    }
+
+    /// m8-ui-default.md's table: each command line, and whether the UI is on in a bundle, a
+    /// portable folder and a checkout.
+    fn ui_table() -> Vec<(String, [bool; 3])> {
+        let mut table: Vec<(String, [bool; 3])> = vec![
+            ("vectorfs".into(), [true, true, false]),
+            ("vectorfs --ui".into(), [true, true, true]),
+            ("vectorfs --no-ui".into(), [false, false, false]),
+            ("vectorfs --ui --no-ui".into(), [true, true, true]),
+            ("vectorfs --no-ui --ui".into(), [true, true, true]),
+            ("vectorfs --smoke-window".into(), [true, true, true]),
+            ("vectorfs --dev".into(), [true, true, false]),
+            ("vectorfs --dev --no-ui".into(), [false, false, false]),
+            ("vectorfs --airport KBOS --mute".into(), [true, true, false]),
+        ];
+        for flag in HEADLESS {
+            table.push((format!("vectorfs {flag} out"), [false; 3]));
+            table.push((format!("vectorfs --ui {flag} out"), [false; 3]));
+        }
+        table
+    }
+
+    /// m8-ui-default.md, gate 1: the UI is on by default in a bundle or portable folder and off
+    /// in a checkout; `--ui` wins over `--no-ui`; a headless run never draws it. The log line
+    /// says why.
+    #[test]
+    fn ui_default_gate_1_the_decision() {
+        for (line, expected) in ui_table() {
+            for ((kind, install), on) in installs().iter().zip(expected) {
+                assert_eq!(ui_decision(install, &args(&line)).0, on, "{kind}: {line}");
+                assert_eq!(Start::from_args(&args(&line), install).ui, on, "{kind}: {line}");
+            }
+        }
+        let [bundle, portable, checkout] = installs().map(|(_, install)| install);
+        let why = |install: &locations::Install, line: &str| ui_decision(install, &args(line)).1;
+        assert_eq!(why(&bundle, "vectorfs"), "the packaged default");
+        assert_eq!(why(&portable, "vectorfs"), "the packaged default");
+        assert_eq!(why(&checkout, "vectorfs"), "a checkout");
+        assert_eq!(why(&bundle, "vectorfs --no-ui"), "--no-ui");
+        assert_eq!(why(&checkout, "vectorfs --ui --no-ui"), "--ui");
+        assert_eq!(why(&checkout, "vectorfs --smoke-window"), "--smoke-window");
+        assert_eq!(why(&bundle, "vectorfs --smoke"), "a headless run");
+    }
+
+    /// m8-ui-default.md, gate 2 (settings gate 9 restated): a launch keeps its settings exactly
+    /// when the UI is on and the run isn't headless, over the same table.
+    #[test]
+    fn ui_default_gate_2_settings_follow_the_ui() {
+        for (line, expected) in ui_table() {
+            let headless = HEADLESS.iter().any(|flag| args(&line).iter().any(|arg| arg == flag));
+            for ((kind, install), on) in installs().iter().zip(expected) {
+                assert_eq!(keeps_settings(install, &args(&line)), on && !headless, "{kind}: {line}");
+            }
+        }
+    }
+
+    /// m8-settings.md, gate 9: settings are kept for the product UI's windowed launches, and
+    /// never without `--ui` or for a headless run. In a checkout, as gate 9 was written.
+    #[test]
+    fn gate_9_settings_are_kept_under_ui_only() {
+        let keeps = |line: &str| keeps_settings(&CHECKOUT, &args(line));
+        assert!(keeps("vectorfs --ui"));
+        assert!(keeps("vectorfs --smoke-window"));
+        assert!(keeps("vectorfs --ui --airport KBOS --mute"));
+        for line in [
+            "vectorfs",
+            "vectorfs --dev",
+            "vectorfs --airport KBOS",
+            "vectorfs --ui --smoke",
+            "vectorfs --ui --capture-sky out",
+            "vectorfs --ui --capture-terrain out",
+            "vectorfs --ui --capture-airport out --view x",
+            "vectorfs --ui --bench-suite out",
+            "vectorfs --capture-flight out --ui",
+        ] {
+            assert!(!keeps(line), "{line}");
+        }
+    }
+
+    /// m8-settings.md, gate 10: a relaunch comes back with the first run completed, the preset,
+    /// the mute and the last flight as they were left. Its first flight is the last one unless a
+    /// flag names the start ("Step 2's reading of the last flight").
+    #[test]
+    fn gate_10_a_relaunch_comes_back_as_it_was_left() {
+        use settings::{PresetChoice, StartState, UiSettings};
+        let config = std::env::temp_dir().join(format!("vfs-relaunch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&config);
+        let open = || settings_store::Store::<UiSettings>::open(Some(&config), std::time::SystemTime::now());
+        let (mut store, first) = open();
+        assert_eq!(first.settings, UiSettings::default(), "the first launch has the defaults");
+
+        // A session: the first run done, Performance chosen, muted, and a flight started ready
+        // on KBOS 22R.
+        let performance = presets::values(presets::Preset::Performance);
+        let presets::RenderSize::Scale(scale) = performance.render else { panic!("a scale") };
+        let left = UiSettings {
+            first_run_completed: true,
+            preset: PresetChoice::Performance,
+            render_scale: scale,
+            sharpen: performance.sharpen,
+            reflections: performance.reflections,
+            audio_muted: true,
+            last_airport: "KBOS".into(),
+            last_runway: "22R".into(),
+            last_start_state: StartState::RunwayReady,
+            ..first.settings.clone()
+        };
+        assert_eq!(store.quit(&left), None);
+        let (_, again) = open();
+        assert_eq!(again, settings_store::Opened { settings: left.clone(), notice: None });
+        let saved = &again.settings;
+
+        assert_eq!(ui::initial_ui_screen(saved.first_run_completed, false), vfs_ui::UiScreen::InFlight);
+        assert_eq!(presets::startup(Some(saved.saved_graphics()), presets::Flags::default()), performance);
+        assert!(Start::from_args(&args("vectorfs --ui"), &CHECKOUT).muted(saved));
+
+        let start_after = |line: &str, saved: &UiSettings| {
+            let line = args(line);
+            let mut start = Start::from_args(&line, &CHECKOUT);
+            start.resume(&line, saved);
+            (start.airport, start.runway, start.cold, start.on_runway)
+        };
+        assert_eq!(start_after("vectorfs --ui", saved), ("KBOS".into(), Some("22R".into()), false, true));
+        // A flag names the start: the flags', as today.
+        for line in
+            ["vectorfs --ui --airport KJAC", "vectorfs --ui --runway 01", "vectorfs --ui --cold-and-dark"]
+        {
+            let today = Start::from_args(&args(line), &CHECKOUT);
+            assert_eq!(
+                start_after(line, saved),
+                (today.airport, today.runway, today.cold, today.on_runway),
+                "{line}"
+            );
+        }
+        // Not in the table: the default start. No such runway: the airport's default.
+        let unknown = UiSettings { last_airport: "ZZZZ".into(), ..left.clone() };
+        assert_eq!(start_after("vectorfs --ui", &unknown), (START_AIRPORT.into(), None, false, false));
+        let no_runway = UiSettings { last_runway: "99".into(), ..left.clone() };
+        assert_eq!(start_after("vectorfs --ui", &no_runway), ("KBOS".into(), None, false, true));
+
+        // A resumed start that fails is flown on final; a flag's start, or a final, isn't.
+        let falls_back = |line: &str, saved: &UiSettings| {
+            let line = args(line);
+            let mut start = Start::from_args(&line, &CHECKOUT);
+            start.resume(&line, saved);
+            start.falls_back_to_final()
+        };
+        assert!(falls_back("vectorfs --ui", saved), "runway ready");
+        let cold = UiSettings { last_start_state: StartState::RampColdAndDark, ..left.clone() };
+        assert!(falls_back("vectorfs --ui", &cold), "cold and dark");
+        let final_approach = UiSettings { last_start_state: StartState::FinalApproach, ..left.clone() };
+        assert!(!falls_back("vectorfs --ui", &final_approach), "final");
+        assert!(!falls_back("vectorfs --ui --cold-and-dark", saved), "a flag's start");
+        assert!(!falls_back("vectorfs --ui", &unknown), "an unknown airport's default start");
+        let _ = std::fs::remove_dir_all(&config);
+    }
 
     #[test]
     fn a_presets_height_is_followed_and_its_scale_set_once() {

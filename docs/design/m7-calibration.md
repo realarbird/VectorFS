@@ -11,7 +11,8 @@ user.
 
 ## What exists
 
-`tests/acceptance/support/reference-c172s.ts` holds the handbook's rows (Cessna 172S
+`tests/acceptance/support/reference-c172s.ts` (since M8 part 8, its Rust port `reference_c172s` in
+`crates/vfs-sim/tests/acceptance.rs`, one to one) holds the handbook's rows (Cessna 172S
 Information Manual, revision 5, 19 July 2004, page numbers the handbook's own):
 
 - `POH`: the primary rows the legacy model was built against: stall speeds by flap and bank
@@ -112,6 +113,11 @@ residuals. The protocol, whoever holds them:
 Claude's recommendation: the user, or Antigravity if the user prefers not to; the draw only if
 neither is available.
 
+**The user's answer (16 December): Antigravity picks and holds them.** Antigravity selects the
+cells from the candidates file and keeps the salt, under the protocol above, and needs its own
+copy of the handbook to check the transcriptions. The candidates file (step 2) waits on the
+handbook's Section 5 pages, which the user will send.
+
 ## Gates, frozen before each step
 
 1. **Legacy unchanged**: the corpus (8,715 checkpoints, sorted SHA-256 `821a53d7…a3a99e3`),
@@ -130,7 +136,8 @@ neither is available.
 
 ## Order
 
-1. The tolerance policy and the training subset's uncertainties, committed.
+1. The tolerance policy and the training subset's uncertainties, committed. *Proposed 16
+   December: m7-calibration-policy.md, for review.*
 2. The candidates file, committed; then the holder's selection hash.
 3. The fitting tool, test-only (an ignored test or an `xtask`, decided in its own note), with
    the air fit run and frozen, then the ground fit with the air frozen.

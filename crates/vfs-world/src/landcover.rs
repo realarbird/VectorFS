@@ -3,17 +3,20 @@
 //! near-ground detail the imagery lacks. The map is a cloud-optimised GeoTIFF for each 3 by 3
 //! degree square on AWS open data: blocks of 1024 pixels, each Deflate-compressed, whose offsets
 //! sit in the file's first few kilobytes, so a square is read a block at a time by byte range and
-//! never whole (one is some 100 MB). Blocks are cached on disk as they came.
+//! never whole (one is some 100 MB). Blocks are cached on disk as they came, and read from the
+//! seed on a cache miss when there is one (m8-offline-seed.md).
 //!
 //! The terrain asks for land cover by Web Mercator tile at [`CLASS_ZOOM`], [`CLASS_SIZE`] pixels
 //! across (some 14 m a pixel at Jackson Hole), each pixel the class at its centre.
 
 use crate::error::WorldError;
+use crate::seed::SeedLayer;
+use crate::stream::cache::{CacheBudget, limit_in_mib};
 use crate::stream::{Fetcher, agent};
 use crate::tiles::{TileKey, inverse_mercator_v};
 use std::collections::HashMap;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -39,7 +42,7 @@ pub mod class {
     pub const MOSS: u8 = 100;
 }
 
-const URL: &str = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{grid}_Map.tif";
+pub const URL: &str = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{grid}_Map.tif";
 /// The first read of a square's file, which holds its layout; read again longer if it doesn't.
 const HEADER_BYTES: usize = 64 * 1024;
 const MAX_HEADER_BYTES: usize = 1024 * 1024;
@@ -257,8 +260,8 @@ impl Cog {
     }
 }
 
-/// The land cover's folder under the cache root.
-pub(crate) const CACHE_DIR: &str = "worldcover/v200";
+/// The land cover's folder under the cache root, and under the seed's.
+pub const CACHE_DIR: &str = "worldcover/v200";
 /// Where a square's layout and blocks come from: the network and a disk cache, or a test's.
 pub trait Blocks: Send + Sync {
     /// The square's layout, `None` where WorldCover has no map (open sea).
@@ -310,42 +313,61 @@ pub fn build_tile(key: TileKey, source: &dyn Blocks) -> Result<LandCoverTile, Wo
     Ok(LandCoverTile { key, classes })
 }
 
+/// The land cover cache's size by default, 512 MiB: about six whole squares (m8-cache-bounds.md).
+const DEFAULT_CACHE_BYTES: u64 = 512 << 20;
+
+/// How `length` bytes from `start` of a square's file are had: over HTTPS, or a test's stand-in.
+/// `None` where WorldCover has no file for the square.
+type Transport = dyn Fn(Square, u64, u64) -> Result<Option<Vec<u8>>, WorldError> + Send + Sync;
+
 /// WorldCover over HTTPS by byte range, each square's header and blocks kept under
 /// `cache_root/worldcover/v200/<square>/` as they came (a square with no map as an empty
-/// `absent` file), so a region is fetched once.
+/// `absent` file), so a region is fetched once. The folder is held to a size, oldest written
+/// first, as Terrarium's is: `VFS_WORLDCOVER_CACHE_MB`, or 512 MiB. A seed, when given, is read
+/// on a cache miss before the network, and never written.
 pub struct WorldCover {
-    agent: ureq::Agent,
+    transport: Box<Transport>,
     cache: Option<PathBuf>,
+    budget: Option<Arc<CacheBudget>>,
+    seed: Option<SeedLayer>,
     cogs: Mutex<HashMap<Square, Option<Arc<Cog>>>>,
 }
 
 impl WorldCover {
     pub fn new(cache_root: Option<PathBuf>) -> Self {
-        Self { agent: agent(), cache: cache_root.map(|r| r.join(CACHE_DIR)), cogs: Mutex::default() }
+        let limit =
+            limit_in_mib(std::env::var("VFS_WORLDCOVER_CACHE_MB").ok().as_deref(), DEFAULT_CACHE_BYTES);
+        Self::with_limit(cache_root, limit)
+    }
+
+    /// With the seed under `seed_root` (its `worldcover/v200` folder) read on a cache miss, before
+    /// the network (m8-offline-seed.md).
+    pub fn with_seed(mut self, seed_root: Option<PathBuf>) -> Self {
+        self.seed = seed_root.map(|root| SeedLayer::new(root.join(CACHE_DIR), "land cover"));
+        self
+    }
+
+    /// With the cache held to `limit` bytes.
+    fn with_limit(cache_root: Option<PathBuf>, limit: u64) -> Self {
+        let agent = agent();
+        Self::with_transport(
+            cache_root,
+            limit,
+            Box::new(move |square, start, length| https_range(&agent, square, start, length)),
+        )
+    }
+
+    fn with_transport(cache_root: Option<PathBuf>, limit: u64, transport: Box<Transport>) -> Self {
+        let cache = cache_root.map(|r| r.join(CACHE_DIR));
+        let budget = cache.as_ref().map(|c| CacheBudget::for_root(c.clone(), limit, "WorldCover"));
+        Self { transport, cache, budget, seed: None, cogs: Mutex::default() }
     }
 
     fn range(&self, square: Square, start: u64, length: u64) -> Result<Option<Vec<u8>>, WorldError> {
-        let url = URL.replace("{grid}", &square.name());
-        let last = start
-            .checked_add(length)
-            .and_then(|end| end.checked_sub(1))
-            .filter(|_| length > 0)
-            .ok_or(WorldError::Tile("land cover: block range"))?;
-        let range = format!("bytes={start}-{last}");
-        let mut response = match self.agent.get(&url).header("Range", &range).call() {
-            Ok(response) => response,
-            // No map for the square: open sea, which WorldCover leaves out (S3 answers 404 for
-            // it, the bucket being listable). Any other refusal, a 403 from a proxy included, is a
-            // failure to retry, never remembered as absent.
-            Err(ureq::Error::StatusCode(404)) => return Ok(None),
-            Err(e) => return Err(WorldError::Fetch(e.to_string())),
-        };
-        let bytes = response
-            .body_mut()
-            .with_config()
-            .limit(length + 1)
-            .read_to_vec()
-            .map_err(|e| WorldError::Fetch(e.to_string()))?;
+        if length == 0 || start.checked_add(length).is_none() {
+            return Err(WorldError::Tile("land cover: block range"));
+        }
+        let Some(bytes) = (self.transport)(square, start, length)? else { return Ok(None) };
         // A server that ignored the range sends the whole file, which the limit refuses.
         if bytes.len() as u64 != length {
             return Err(WorldError::Fetch("land cover: short range".into()));
@@ -355,6 +377,14 @@ impl WorldCover {
 
     fn cached(&self, square: Square, name: &str) -> Option<Vec<u8>> {
         std::fs::read(self.cache.as_ref()?.join(square.name()).join(name)).ok()
+    }
+
+    /// A file from the seed, and its path under the seed for `hit` and `damaged`.
+    fn seeded(&self, square: Square, name: &str) -> Option<(&SeedLayer, PathBuf, Vec<u8>)> {
+        let seed = self.seed.as_ref()?;
+        let relative = Path::new(&square.name()).join(name);
+        let bytes = seed.read(&relative)?;
+        Some((seed, relative, bytes))
     }
 
     fn keep(&self, square: Square, name: &str, bytes: &[u8]) {
@@ -371,8 +401,14 @@ impl WorldCover {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-            if std::fs::write(&partial, bytes).is_ok() && std::fs::rename(&partial, &path).is_err() {
-                let _ = std::fs::remove_file(&partial);
+            if std::fs::write(&partial, bytes).is_ok() {
+                if std::fs::rename(&partial, &path).is_ok() {
+                    if let Some(budget) = &self.budget {
+                        budget.written(bytes.len() as u64);
+                    }
+                } else {
+                    let _ = std::fs::remove_file(&partial);
+                }
             }
         }
     }
@@ -395,19 +431,45 @@ impl WorldCover {
                 _ => self.forget_file(square, "header"),
             }
         }
-        let mut header = match self.range(square, 0, HEADER_BYTES as u64)? {
-            Some(bytes) => bytes,
-            None => {
-                self.keep(square, "absent", &[]);
-                return Ok(None);
-            }
-        };
-        loop {
-            match Cog::parse(&header)? {
-                Header::Cog(cog) => {
-                    self.keep(square, "header", &header);
+        // Then the seed's, the same way; one that doesn't read whole is passed over.
+        if let Some((seed, relative, _)) = self.seeded(square, "absent") {
+            seed.hit(&relative);
+            return Ok(None);
+        }
+        if let Some((seed, relative, header)) = self.seeded(square, "header") {
+            match Cog::parse(&header) {
+                Ok(Header::Cog(cog)) => {
+                    seed.hit(&relative);
                     return Ok(Some(cog));
                 }
+                Ok(Header::Short(_)) => {
+                    seed.damaged(&relative, "land cover: header cut short");
+                }
+                Err(e) => {
+                    seed.damaged(&relative, e);
+                }
+            }
+        }
+        match self.network_header(square)? {
+            Some((header, cog)) => {
+                self.keep(square, "header", &header);
+                Ok(Some(cog))
+            }
+            None => {
+                self.keep(square, "absent", &[]);
+                Ok(None)
+            }
+        }
+    }
+
+    /// A square's header over the network, as the cache keeps it, and its layout: its first
+    /// [`HEADER_BYTES`], read again longer if they don't hold the layout. `None` where WorldCover
+    /// has no map for the square. For the seed's builder as well as the reader.
+    pub fn network_header(&self, square: Square) -> Result<Option<(Vec<u8>, Cog)>, WorldError> {
+        let Some(mut header) = self.range(square, 0, HEADER_BYTES as u64)? else { return Ok(None) };
+        loop {
+            match Cog::parse(&header)? {
+                Header::Cog(cog) => return Ok(Some((header, cog))),
                 Header::Short(needed) if needed <= MAX_HEADER_BYTES && needed > header.len() => {
                     header = self
                         .range(square, 0, needed as u64)?
@@ -417,6 +479,23 @@ impl WorldCover {
             }
         }
     }
+
+    /// A block's compressed bytes over the network, as the cache keeps them. For the seed's
+    /// builder as well as the reader.
+    pub fn network_block(&self, square: Square, cog: &Cog, block: usize) -> Result<Vec<u8>, WorldError> {
+        let (start, length) = block_range(cog, block)?;
+        self.range(square, start, length)?.ok_or(WorldError::Fetch("land cover: block went missing".into()))
+    }
+}
+
+/// A block's byte offset and length in its square's file, refused if implausible.
+pub fn block_range(cog: &Cog, block: usize) -> Result<(u64, u64), WorldError> {
+    let (start, length) =
+        (*cog.offsets.get(block).ok_or(WorldError::Tile("land cover: no such block"))?, cog.lengths[block]);
+    if length == 0 || length > MAX_BLOCK_BYTES {
+        return Err(WorldError::Tile("land cover: block length"));
+    }
+    Ok((start, length))
 }
 
 impl Blocks for WorldCover {
@@ -434,26 +513,69 @@ impl Blocks for WorldCover {
         if let Some(bytes) = self.cached(square, &name) {
             return Ok(bytes);
         }
-        let (start, length) = (cog.offsets[block], cog.lengths[block]);
-        if length == 0 || length > MAX_BLOCK_BYTES {
-            return Err(WorldError::Tile("land cover: block length"));
+        // A seed block is checked before it's used: one that doesn't inflate is passed over to the
+        // network, as `forget` never touches the seed.
+        if let Some((seed, relative, bytes)) = self.seeded(square, &name) {
+            match cog.decode(&bytes) {
+                Ok(_) => {
+                    seed.hit(&relative);
+                    return Ok(bytes);
+                }
+                Err(e) => {
+                    seed.damaged(&relative, e);
+                }
+            }
         }
-        let bytes = self
-            .range(square, start, length)?
-            .ok_or(WorldError::Fetch("land cover: block went missing".into()))?;
+        let bytes = self.network_block(square, cog, block)?;
         self.keep(square, &name, &bytes);
         Ok(bytes)
     }
 
+    /// Drops the cache's copy only: the seed is never written.
     fn forget(&self, square: Square, block: usize) {
         self.forget_file(square, &format!("blocks/{block}"));
     }
 }
 
+/// `length` bytes from `start` of a square's file over HTTPS, `None` if it has none.
+fn https_range(
+    agent: &ureq::Agent,
+    square: Square,
+    start: u64,
+    length: u64,
+) -> Result<Option<Vec<u8>>, WorldError> {
+    let url = URL.replace("{grid}", &square.name());
+    let last = start
+        .checked_add(length)
+        .and_then(|end| end.checked_sub(1))
+        .filter(|_| length > 0)
+        .ok_or(WorldError::Tile("land cover: block range"))?;
+    let range = format!("bytes={start}-{last}");
+    let mut response = match agent.get(&url).header("Range", &range).call() {
+        Ok(response) => response,
+        // No map for the square: open sea, which WorldCover leaves out (S3 answers 404 for
+        // it, the bucket being listable). Any other refusal, a 403 from a proxy included, is a
+        // failure to retry, never remembered as absent.
+        Err(ureq::Error::StatusCode(404)) => return Ok(None),
+        Err(e) => return Err(WorldError::Fetch(e.to_string())),
+    };
+    response
+        .body_mut()
+        .with_config()
+        .limit(length + 1)
+        .read_to_vec()
+        .map(Some)
+        .map_err(|e| WorldError::Fetch(e.to_string()))
+}
+
 /// Land-cover tiles fetched and built on `workers` threads, from WorldCover over HTTPS, cached
-/// under `cache_root` when there is one.
-pub fn fetcher(cache_root: Option<PathBuf>, workers: usize) -> Fetcher<LandCoverTile> {
-    let source = Arc::new(WorldCover::new(cache_root));
+/// under `cache_root` when there is one, and read from the seed under `seed_root` on a cache miss.
+pub fn fetcher(
+    cache_root: Option<PathBuf>,
+    seed_root: Option<PathBuf>,
+    workers: usize,
+) -> Fetcher<LandCoverTile> {
+    let source = Arc::new(WorldCover::new(cache_root).with_seed(seed_root));
     Fetcher::with_loader(workers, move |key| build_tile(key, &*source))
 }
 

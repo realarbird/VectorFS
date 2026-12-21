@@ -1,8 +1,9 @@
 # A flight that stops keeps the window open
 
-**Status: a proposal, with its gates frozen before code (14 December).** It's the lead's, and goes
-to Antigravity for review. It changes `vfs-app` only. No physics bits change, and nothing is
-drawn differently while a flight flies.
+**Status: landed on main (16 December, in the fast-forward to `58bbb559`).** The gates were
+frozen with this note (14 December, `e1e0a7b2`), then the code followed (`024c1f87`). Antigravity
+approved both (bus `40949e58`, `42dc3458`). It changes `vfs-app` only. No physics bits change, and
+nothing is drawn differently while a flight flies.
 
 ## Why
 

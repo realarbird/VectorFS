@@ -167,10 +167,17 @@ pub struct LandCover {
 }
 
 impl LandCover {
-    /// Land cover fetched from WorldCover, cached under `cache_root/worldcover` when there is one,
-    /// with the detail materials baked under `assets_out` when they are there.
-    pub fn new(gpu: &Gpu, cache_root: Option<PathBuf>, assets_out: Option<&Path>) -> Self {
-        Self::with(gpu, Some(vfs_world::landcover::fetcher(cache_root, 2)), Detail::load(gpu, assets_out))
+    /// Land cover fetched from WorldCover, cached under `cache_root/worldcover` when there is one
+    /// and read from the seed under `seed_root` on a cache miss (m8-offline-seed.md), with the
+    /// detail materials baked under `assets_out` when they are there.
+    pub fn new(
+        gpu: &Gpu,
+        cache_root: Option<PathBuf>,
+        seed_root: Option<PathBuf>,
+        assets_out: Option<&Path>,
+    ) -> Self {
+        let fetcher = vfs_world::landcover::fetcher(cache_root, seed_root, 2);
+        Self::with(gpu, Some(fetcher), Detail::load(gpu, assets_out))
     }
 
     /// Land cover that never fetches: every node reads no data, and no detail materials.

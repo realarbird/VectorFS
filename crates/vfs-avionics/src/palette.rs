@@ -87,7 +87,7 @@ pub const ANNUN_WARNING_RED: Color = Color::from_rgb8(0xEF, 0x44, 0x44);
 pub const ANNUN_CAUTION_AMBER: Color = Color::from_rgb8(0xF5, 0x9E, 0x0B);
 
 // =============================================================================
-// 3. Detached 2D Displays (`src/avionics/displays.ts` Parity Palette)
+// 3. Detached 2D Displays (the web build's `displays.ts` Parity Palette, tag `web-final`)
 // =============================================================================
 
 /// Panel background (`#0B0D10`).

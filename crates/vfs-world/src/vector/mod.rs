@@ -2,12 +2,14 @@
 mod cache;
 mod client;
 mod decode;
+mod route;
 mod wire;
 mod worker;
 use crate::tiles::TileKey;
 pub(crate) use cache::{CACHE_DIR, clear as clear_cache};
-pub use cache::{CacheLimits, LocalPack};
+pub use cache::{CacheLimits, LocalPack, hour_spent};
 pub use decode::decode_tile;
+pub use route::RouteWindow;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -41,6 +43,8 @@ pub enum VectorError {
     /// (docs/design/m8-region-budget.md). It reads as `Http` does.
     #[error("vector HTTP: {0}")]
     Unreached(String),
+    /// A region of more than 3,000 tiles. Downloads are counted by the hour, across regions
+    /// (buildings-along-the-route.md), not by region.
     #[error("region download budget exceeded")]
     RegionBudgetExceeded,
     #[error("source generation changed")]
@@ -82,8 +86,29 @@ pub(crate) fn path_zoom(z: &str, x: u32, y: u32) -> bool {
     };
     x < 1 << z && y < 1 << z
 }
-/// An explicit finite download. The stable fingerprint identifies a persistent quota ledger;
-/// reopening it or changing source generations never resets that ledger.
+/// The (2 `half` + 1) by (2 `half` + 1) tiles round `center` at its zoom. X wraps at the
+/// dateline; out-of-world Y rows are omitted.
+fn square(center: TileKey, half: i64) -> Vec<TileKey> {
+    let n = 1_i64 << center.z;
+    let mut keys = Vec::new();
+    for dy in -half..=half {
+        let y = i64::from(center.y) + dy;
+        if !(0..n).contains(&y) {
+            continue;
+        }
+        for dx in -half..=half {
+            keys.push(TileKey {
+                z: center.z,
+                x: (i64::from(center.x) + dx).rem_euclid(n) as u32,
+                y: y as u32,
+            });
+        }
+    }
+    keys
+}
+/// The tiles a stream may load, at most 3,000. What they cost to download is counted by the hour
+/// across every region, in the cache's request journal (buildings-along-the-route.md); the
+/// fingerprint names the region.
 #[derive(Clone, Debug)]
 pub struct VectorRegion {
     pub(crate) id: String,
@@ -105,44 +130,27 @@ impl VectorRegion {
     }
     /// A 9 by 9 footprint. X wraps at the dateline; out-of-world Y rows are omitted.
     pub fn around(center: TileKey) -> Result<Self> {
-        let center = key14(center)?;
-        let mut keys = Vec::with_capacity(81);
-        for dy in -4..=4 {
-            let y = i64::from(center.y) + dy;
-            if !(0..(1 << VECTOR_ZOOM)).contains(&y) {
-                continue;
-            }
-            for dx in -4..=4 {
-                keys.push(TileKey {
-                    z: VECTOR_ZOOM,
-                    x: (i64::from(center.x) + dx).rem_euclid(1 << VECTOR_ZOOM) as u32,
-                    y: y as u32,
-                });
-            }
-        }
-        Self::new(keys)
+        Self::new(square(key14(center)?, 4))
     }
     /// `around`'s 9 by 9 tiles and the 3 by 3 far-sea tiles round them, some 90 km across at
     /// Boston, for the open sea past the 9 by 9 (docs/design/far-ocean.md). Ninety tiles, one
     /// download.
     pub fn around_with_far_sea(center: TileKey) -> Result<Self> {
-        let near = Self::around(center)?;
-        let middle = crate::stream::ancestor(key14(center)?, FAR_SEA_ZOOM);
-        let n = 1_i64 << FAR_SEA_ZOOM;
-        let mut keys: Vec<TileKey> = near.keys.into_iter().collect();
-        for dy in -1..=1 {
-            let y = i64::from(middle.y) + dy;
-            if !(0..n).contains(&y) {
-                continue;
-            }
-            for dx in -1..=1 {
-                keys.push(TileKey {
-                    z: FAR_SEA_ZOOM,
-                    x: (i64::from(middle.x) + dx).rem_euclid(n) as u32,
-                    y: y as u32,
-                });
-            }
-        }
+        Self::with_far_sea(center, 4)
+    }
+    /// The region en route (buildings-along-the-route.md): the 7 by 7 z14 tiles round `center`,
+    /// about 12 km across at Jackson Hole, and the 3 by 3 far-sea tiles round its z10 ancestor.
+    /// Fifty-eight tiles away from the poles.
+    pub fn route(center: TileKey) -> Result<Self> {
+        Self::with_far_sea(center, 3)
+    }
+    /// The (2 `half` + 1) square of z14 tiles round `center` and the 3 by 3 far-sea tiles round its
+    /// z10 ancestor, which hold the square for `half` up to 7.
+    fn with_far_sea(center: TileKey, half: i64) -> Result<Self> {
+        let center = key14(center)?;
+        let middle = crate::stream::ancestor(center, FAR_SEA_ZOOM);
+        let mut keys = square(center, half);
+        keys.extend(square(middle, 1));
         Self::new(keys)
     }
     pub fn keys(&self) -> &BTreeSet<TileKey> {

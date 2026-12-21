@@ -2,7 +2,10 @@
 
 The oracle imports the unmodified TypeScript model at the `web-final` source baseline. It is parity evidence, not flight-test validation. Each file header contains Node/V8 versions, baseline identity, source hashes and the frozen tolerance hash.
 
-Run from the Codex lane after `source scripts/env.sh codex`:
+The recorder, `tools/golden-ts/record.ts`, was removed with the web build in M8 part 8
+(docs/design/m8-web-retire.md). It runs from a checkout of `a30c6a97`, the removal's parent and the
+last commit with both the generators and the TypeScript, which is the `web-final` tag's byte for
+byte. There, from the Codex lane after `source scripts/env.sh codex`:
 
 ```sh
 node --import tsx tools/golden-ts/record.ts

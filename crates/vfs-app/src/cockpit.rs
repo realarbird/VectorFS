@@ -135,6 +135,11 @@ impl Look {
 
     /// The camera at the eye point, turned with the aircraft.
     pub fn inputs(self, snapshot: &SimulationSnapshot, dt: f32) -> FrameInputs {
+        self.inputs_at(snapshot, snapshot.sensors.utc, dt)
+    }
+
+    /// The camera at the eye point using `utc_ms` for solar direction.
+    pub fn inputs_at(self, snapshot: &SimulationSnapshot, utc_ms: f64, dt: f32) -> FrameInputs {
         let pose = BodyTransform::from_snapshot(snapshot);
         let (forward, _, up) = self.axes();
         FrameInputs {
@@ -142,7 +147,7 @@ impl Look {
             forward: (pose.body_to_ecef * forward).as_vec3(),
             up: (pose.body_to_ecef * up).as_vec3(),
             fov_y: FOV_DEG.to_radians(),
-            sun: DVec3::from(sun::direction_ecef(snapshot.sensors.utc)).as_vec3(),
+            sun: DVec3::from(sun::direction_ecef(utc_ms)).as_vec3(),
             exposure: Exposure::Auto { compensation_ev: 0.0 },
             dt,
         }

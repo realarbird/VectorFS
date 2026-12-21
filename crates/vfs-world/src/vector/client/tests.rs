@@ -67,6 +67,17 @@ fn harness(replies: Vec<Response>) -> Harness {
     Harness { client, time, seen, _dir: dir }
 }
 impl Harness {
+    /// The requests and bytes the hour to now has counted.
+    fn spent(&self) -> (usize, u64) {
+        let now = self.time.load(Ordering::SeqCst);
+        self.client.disk.hour(now).unwrap().spent(now)
+    }
+    /// The journal's records, line by line.
+    fn records(&self) -> Vec<crate::vector::cache::Journal> {
+        let path = self.client.disk.root.join(crate::vector::cache::JOURNAL);
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        text.lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+    }
     fn load(&mut self) -> Result<(VectorTile, crate::vector::TileOrigin)> {
         self.load_at(key())
     }
@@ -169,15 +180,13 @@ fn redirects_failed_attempts_unknown_lengths_and_expansion_are_bounded() {
     r.status = 302;
     let mut h = harness(vec![r]);
     assert!(matches!(h.load(), Err(VectorError::Http(_))));
-    let region = VectorRegion::around(key()).unwrap();
-    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
-    assert!(charged <= MAX_METADATA_BYTES);
+    let (requests, charged) = h.spent();
+    assert!(requests == 1 && charged <= MAX_METADATA_BYTES);
     let mut m = response(metadata());
     m.wire_bytes = None;
     let mut h = harness(vec![m, response(metadata()), response(FIXTURE.to_vec())]);
     h.load().unwrap();
-    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
-    assert_eq!(charged, MAX_METADATA_BYTES + metadata().len() as u64 + FIXTURE.len() as u64);
+    assert_eq!(h.spent(), (3, MAX_METADATA_BYTES + metadata().len() as u64 + FIXTURE.len() as u64));
     use flate2::{Compression, write::GzEncoder};
     use std::io::Write;
     let mut gzip = GzEncoder::new(Vec::new(), Compression::best());
@@ -216,7 +225,7 @@ fn fixed_host_and_headers_exclude_unapproved_endpoints() {
 }
 
 #[test]
-fn explicit_rediscovery_uses_new_generation_and_keeps_the_same_region_ledger() {
+fn explicit_rediscovery_uses_new_generation_and_keeps_counting_the_same_hour() {
     let mut changed: serde_json::Value = serde_json::from_slice(&metadata()).unwrap();
     changed["tiles"][0] = "https://tiles.openfreemap.org/planet/20261108_080000_pt/{z}/{x}/{y}.pbf".into();
     let changed = serde_json::to_vec(&changed).unwrap();
@@ -229,13 +238,12 @@ fn explicit_rediscovery_uses_new_generation_and_keeps_the_same_region_ledger() {
         response(FIXTURE.to_vec()),
     ]);
     let old = h.load().unwrap().0.generation;
-    let region = VectorRegion::around(key()).unwrap();
-    let (_, _, before, _) = h.client.disk.ledger(&region).unwrap();
+    let before = h.spent();
     h.client.refresh_source();
     let new = h.load().unwrap().0.generation;
     assert_ne!(old, new);
-    let (_, _, after, _) = h.client.disk.ledger(&region).unwrap();
-    assert!(after > before);
+    let after = h.spent();
+    assert!(after.0 == before.0 + 3 && after.1 > before.1);
     assert!(h.client.disk.read(&generation(), key()).unwrap().is_some());
 }
 
@@ -395,45 +403,60 @@ fn failing_first(h: &mut Harness, errors: Vec<VectorError>) -> Arc<AtomicU64> {
     calls
 }
 
-/// docs/design/m8-region-budget.md, gate 1: a request that got no response charges nothing, and
-/// one that got some of one still charges its whole reservation.
+/// docs/design/m8-region-budget.md, gate 1, on the hour's journal (buildings-along-the-route.md,
+/// gate 10): a request that got no response costs nothing, and one that got some of one still
+/// charges its whole reservation.
 #[test]
-fn a_request_that_got_no_response_charges_the_ledger_nothing() {
+fn a_request_that_got_no_response_charges_the_hour_nothing() {
     use crate::vector::cache::Journal;
-    let region = VectorRegion::around(key()).unwrap();
     // A cold load asks for the metadata twice (the generation, then the latest planet's), then
     // for the tile.
     let replies = || vec![response(metadata()), response(metadata()), response(FIXTURE.to_vec())];
     let mut clean = harness(replies());
     clean.load().unwrap();
-    let (_, _, clean_charge, _) = clean.client.disk.ledger(&region).unwrap();
+    let clean_spent = clean.spent();
     let mut h = harness(replies());
     failing_first(&mut h, vec![VectorError::Unreached("offline".into())]);
+    let t = h.time.load(Ordering::SeqCst);
     assert!(matches!(h.load(), Err(VectorError::Unreached(_))));
-    let (_, records, charged, _) = h.client.disk.ledger(&region).unwrap();
-    assert_eq!(charged, 0);
-    assert!(
-        matches!(
-            records.as_slice(),
-            [
-                Journal::Reserve { id: 0, bytes: MAX_METADATA_BYTES, key: None },
-                Journal::Settle { id: 0, bytes: 0 }
-            ]
-        ),
-        "one reservation, settled at 0"
+    assert_eq!(h.spent(), (0, 0));
+    assert_eq!(
+        h.records(),
+        [
+            Journal::Reserve { id: 0, at: t, bytes: MAX_METADATA_BYTES, key: None },
+            Journal::Unanswered { id: 0 }
+        ],
+        "one reservation, with no answer"
     );
     // Past the wait that follows a request that got no answer (m8-vector-retry.md).
     h.time.fetch_add(2_000, Ordering::SeqCst);
     h.load().unwrap();
-    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
-    assert_eq!(charged, clean_charge, "as if the failure never happened");
-    assert_eq!(clean_charge, 2 * metadata().len() as u64 + FIXTURE.len() as u64);
+    assert_eq!(h.spent(), clean_spent, "as if the failure never happened");
+    assert_eq!(clean_spent, (3, 2 * metadata().len() as u64 + FIXTURE.len() as u64));
 
     let mut h = harness(Vec::new());
     failing_first(&mut h, vec![VectorError::Http("connection reset".into())]);
     assert!(matches!(h.load(), Err(VectorError::Http(_))));
-    let (_, _, charged, _) = h.client.disk.ledger(&region).unwrap();
-    assert_eq!(charged, MAX_METADATA_BYTES, "something arrived, so the whole reservation stays");
+    assert_eq!(h.spent(), (1, MAX_METADATA_BYTES), "something arrived, so the whole reservation stays");
+}
+
+/// buildings-along-the-route.md, gate 1, through the client: once the hour is spent, a load is
+/// `Deferred` until it has room, and nothing reaches the transport.
+#[test]
+fn past_the_hours_budget_a_load_waits_without_a_request() {
+    let mut h = harness(vec![response(metadata()), response(metadata()), response(FIXTURE.to_vec())]);
+    let t = h.time.load(Ordering::SeqCst);
+    for i in 0..crate::vector::cache::HOURLY_REQUESTS as u64 {
+        let id = h.client.disk.reserve(None, MAX_METADATA_BYTES, t - 1_000 + i).unwrap();
+        h.client.disk.settle(id, 10, t - 1_000 + i).unwrap();
+    }
+    let region = VectorRegion::around(key()).unwrap();
+    let hour = crate::vector::cache::HOUR_MS;
+    assert!(matches!(h.client.load(&region, key()), Err(VectorError::Deferred(u)) if u == t - 1_000 + hour));
+    assert!(h.seen.lock().unwrap().is_empty());
+    h.time.store(t - 1_000 + hour + 2, Ordering::SeqCst);
+    h.load().unwrap();
+    assert_eq!(h.seen.lock().unwrap().len(), 3);
 }
 
 /// docs/design/m8-region-budget.md, gate 2: the real agent, against a local plain-HTTP listener,
@@ -468,8 +491,7 @@ fn the_agent_tells_a_request_that_got_no_response() {
 /// nothing for a while, doubling to 30 s. Anything else that comes back ends the wait.
 #[test]
 fn after_a_request_that_got_no_answer_the_client_waits() {
-    let region = VectorRegion::around(key()).unwrap();
-    let records = |h: &Harness| h.client.disk.ledger(&region).unwrap().1.len();
+    let records = |h: &Harness| h.records().len();
     let now = |h: &Harness| h.time.load(Ordering::SeqCst);
     let unreached = |text: &str| VectorError::Unreached(text.into());
     let replies = || vec![response(metadata()), response(metadata()), response(FIXTURE.to_vec())];

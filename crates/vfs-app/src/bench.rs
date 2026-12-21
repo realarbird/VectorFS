@@ -405,7 +405,14 @@ fn take(
     while !quiet.done(Instant::now()) && started.elapsed() < SETTLE_LIMIT {
         world.update(Some(moving), stage.scenery.as_ref().map_or(&[], crate::scenery::Scenery::ground));
         if let Some(scenery) = &mut stage.scenery {
-            scenery.update(s.location, !world.settled(), None, &mut world.data);
+            scenery.update(
+                s.location,
+                s.track * DEG,
+                s.ground_speed,
+                !world.settled(),
+                None,
+                &mut world.data,
+            );
         }
         dress(stage, world, &held, &shown, seat, quiet.frames == 0);
         // No time passes in these frames, however many the build takes: nothing moves in them.

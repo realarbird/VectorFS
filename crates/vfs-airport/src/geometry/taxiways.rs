@@ -240,7 +240,9 @@ fn subdivide(t: [Point; 3], out: &mut Vec<[Point; 3]>, depth: u32) {
         return;
     }
     let (a, b, c) = (t[i], t[(i + 1) % 3], t[(i + 2) % 3]);
-    let m = along(a, sub(b, a), 0.5);
+    // The same bits from either end, so the two triangles either side of an edge that both split
+    // it share its midpoint exactly (docs/design/m8-taxiway-seams.md).
+    let m = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
     subdivide([a, m, c], out, depth + 1);
     subdivide([m, b, c], out, depth + 1);
 }
@@ -1007,6 +1009,60 @@ mod tests {
             let got: f64 = own.iter().map(area).sum();
             assert!((got - expected).abs() < 0.001 * expected, "{got:.0} m² against {expected:.0} m²");
         }
+    }
+
+    /// Each taxiway segment's strip of asphalt shares its seams: every edge of its triangles is
+    /// shared by exactly two of them, with the same corners to the bit, or lies along one side of
+    /// the strip's rim. Two triangles that split an edge from its two ends must put its midpoint
+    /// on the same bits, or the trip through radians can open a sliver there, and where it lies
+    /// depends on the maths library's last bits (docs/design/m8-taxiway-seams.md).
+    #[test]
+    fn taxiway_strips_share_their_seams() {
+        let k = kjac();
+        let key = |v: Point| [v[0].to_bits(), v[1].to_bits()];
+        let (mut strips, mut open) = (0, Vec::new());
+        for (taxiway, (points, width)) in k.centrelines.iter().enumerate() {
+            for (segment, w) in points.windows(2).enumerate() {
+                let (p, q) = (w[0], w[1]);
+                let d = sub(q, p);
+                let l = length(d);
+                if l <= 0.0 {
+                    continue;
+                }
+                strips += 1;
+                let n = left(d.map(|v| v / l)).map(|v| v * width / 2.0);
+                let rim = [along(p, n, 1.0), along(p, n, -1.0), along(q, n, -1.0), along(q, n, 1.0)];
+                // The strip's triangles come first, then each end's round joint.
+                let (mut all, mut ends) = (Vec::new(), Vec::new());
+                taxiway_pavement(&[p, q], *width, &mut all);
+                taxiway_pavement(&[p], *width, &mut ends);
+                taxiway_pavement(&[q], *width, &mut ends);
+                let strip = &all[..all.len() - ends.len()];
+                let mut edges: HashMap<[[u64; 2]; 2], (u32, Point, Point)> = HashMap::new();
+                for t in strip {
+                    for i in 0..3 {
+                        let (a, b) = (t[i], t[(i + 1) % 3]);
+                        let (ka, kb) = (key(a), key(b));
+                        edges.entry(if ka < kb { [ka, kb] } else { [kb, ka] }).or_insert((0, a, b)).0 += 1;
+                    }
+                }
+                let on_rim = |a: Point, b: Point| {
+                    (0..4).any(|i| {
+                        let (r0, r1) = (rim[i], rim[(i + 1) % 4]);
+                        segment_distance(a, r0, r1) < 1e-9 && segment_distance(b, r0, r1) < 1e-9
+                    })
+                };
+                let unshared = edges
+                    .values()
+                    .filter(|&&(count, a, b)| count > 2 || (count == 1 && !on_rim(a, b)))
+                    .count();
+                if unshared > 0 {
+                    open.push((taxiway, segment, unshared));
+                }
+            }
+        }
+        assert!(strips > 200, "{strips} strips");
+        assert!(open.is_empty(), "{} of {strips} strips have unshared seams: {open:?}", open.len());
     }
 
     /// The rotating beacon's white and green lenses are on the kit's tower and fire station, at its

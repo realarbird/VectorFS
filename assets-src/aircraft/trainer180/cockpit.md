@@ -39,7 +39,7 @@ All cockpit coordinates and local hinge/translation axes are authored in **Vecto
 
 1. **No physics hidden in animation values:** Every interactive node declares an explicit `domain`:
    - `"controls"` — existing M1 `vfs_core::types::Controls` channels (`[-1.0, 1.0]` or `[0.0, 1.0]`), untouched during M1 parity.
-   - `"autopilot"` — existing M1 `vfs_core::types::AutopilotCommand` channels (`heading` in `deg` `[0.0, 360.0)` matching `src/simulation/autopilot.ts`, `altitude` in `m`, `vertical_speed` in `m/s`, `airspeed` in `m/s`).
+   - `"autopilot"` — existing M1 `vfs_core::types::AutopilotCommand` channels (`heading` in `deg` `[0.0, 360.0)` matching `vfs-sim`'s `autopilot.rs`, `altitude` in `m`, `vertical_speed` in `m/s`, `airspeed` in `m/s`).
    - `"sim_system"` — M3 `vfs-sim` aircraft systems (`engine.*`, `fuel.*`, `elec.*`, `lights.*`, `pitot_static.*`).
    - `"avionics"` — `vfs-avionics` instrument settings, radio tuning, OBS, and transponder state (`inst.*`, `nav.*`, `avionics.*`).
    - `"visual_only"` — pure cabin presentation (`cabin.*`: visors, doors, side windows, fresh-air vents, friction collar) that never enters `vfs-sim`.
