@@ -362,6 +362,32 @@ has been printed or read.
   If a parameter doesn't come back, it's one of those four.
 - **F7 holds** by construction, and **F4** too.
 
+## F6 as run (run 03, 21 December): it fails
+
+On `196ca0cf`, committed as `d262a51d` before it was read (`m7-calibration-runs/03-f6.txt`). Of the 241
+entries it compares, 238 agree to 1%, and three don't. All three are in one column, A4's (the wing's cl_max),
+at the three sea-level climbs:
+
+| Row, 0 ft, 74 KIAS | The entry at the step | At half of it | Apart | The entry over its column's largest |
+| --- | --- | --- | --- | --- |
+| ISA | 4.69e-5 | 3.68e-5 | 21% | 5.5e-6 |
+| -20 °C | -3.77e-5 | -3.14e-5 | 17% | 4.4e-6 |
+| 40 °C | 1.0251e-3 | 1.0147e-3 | 1.02% | 1.2e-4 |
+
+- **Every other column passes** with room: the largest difference elsewhere is 6.9e-4, in A8.
+- **The prediction was wrong about where.** It named a stall row. The stalls agree.
+- **What the entries mean:** at these climbs the wing sits where A4's factor barely starts, so it barely
+  moves them. Taken over A4's whole bound (0.3), the largest disagreement moves a row by 3e-6 of its u.
+
+**The suspect, before the diagnosis runs:** the flights' rounding noise, not a bend. The three
+disagreements are the same size, 0.6e-5 to 1.0e-5, whatever the entry. That's what a noise of about 3e-9 u
+in each climb's value gives at these steps.
+
+**The diagnosis (`f6_diagnosis`)** flies the three climbs with A4 nudged by 1e-12, and takes the derivative
+at 8 times the step down to an eighth of it. If it's noise, the nudges scatter the climb by 1e-9 to 1e-8 u,
+and the derivative's error grows as the step shrinks. If it's a bend, the nudges don't scatter it, and
+the error shrinks with the step.
+
 ## The ground fit's amendment (proposed 21 December, before its code)
 
 **Status: a proposal, docs only,** for Antigravity's review. Section 2 left the ground fit's

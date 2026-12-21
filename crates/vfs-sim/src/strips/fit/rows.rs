@@ -219,6 +219,15 @@ pub(super) fn predict(h: &Harness) -> Result<Vec<Prediction>, String> {
     Ok(out)
 }
 
+/// The one condition whose rows' source is `source`, for F6's diagnosis.
+pub(super) fn predict_only(h: &Harness, source: &str) -> Result<Vec<Prediction>, String> {
+    let (condition, _) = conditions()
+        .into_iter()
+        .find(|(_, rows)| rows[0].source == source)
+        .ok_or_else(|| format!("no row is {source}"))?;
+    measure(h, condition, true)
+}
+
 pub(super) fn residuals(observed: &[f64], predicted: &[Prediction]) -> Vec<f64> {
     let rows = rows();
     assert_eq!((observed.len(), predicted.len()), (rows.len(), rows.len()));
@@ -839,6 +848,56 @@ mod tests {
         let e = predict(&overlaid(poh_aircraft(), &p).unwrap()).unwrap_err();
         eprintln!("{e}");
         assert!(e.starts_with("figure 5-"), "{e}");
+    }
+
+    /// A refinement that doesn't reach the equations' answer is an error, never a value: at 35 KCAS
+    /// the wing can't carry the weight, from an unknowns' start that flies at 100.
+    #[test]
+    fn a_trim_that_does_not_solve_is_refused() {
+        let h = at_the_estimates();
+        let env = air(0.0);
+        let mut scratch = h.scratch();
+        let (_, _, t) = trim_strips(&h, &env, &at(100.0, 2000.0), 0.0, &mut scratch).unwrap();
+        let slow = newton(&h, &env, &at(35.0, 2000.0), Third::Throttle, t.x, &mut scratch);
+        let why = slow.err().expect("no trim at 35 KCAS");
+        assert!(why.starts_with("level flight doesn't solve: its residual stops at"), "{why}");
+    }
+
+    /// The ported figures are the acceptance harness's own, read from its source.
+    #[test]
+    fn the_figures_are_the_acceptance_reference_s() {
+        let source = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/acceptance.rs"));
+        let figures = |name: &str| -> Vec<f64> {
+            let start = format!("pub const {name}: ");
+            assert_eq!(source.matches(&start).count(), 1, "{name}");
+            let line = source.split(&start).nth(1).unwrap().split(';').skip_while(|p| !p.contains('='));
+            let value = line.take(1).collect::<String>();
+            let value = value.split_once('=').unwrap().1.to_owned();
+            value.split(['(', ')', '[', ']', ',', ' ', '\n']).filter_map(|w| w.parse().ok()).collect()
+        };
+        let one = |name: &str| -> f64 {
+            let v = figures(name);
+            assert_eq!(v.len(), 1, "{name}: {v:?}");
+            v[0]
+        };
+        let stall = ["UP", "10", "30"].map(|f| one(&format!("STALL_KCAS_FLAPS_{f}_BANK0")));
+        assert_eq!(reference::STALL.map(|(_, kcas)| kcas), stall);
+        assert_eq!(reference::STALL.map(|(deg, _)| deg), [0.0, 10.0, 30.0]);
+        let climb = ["SEA_LEVEL", "AT_8000FT"]
+            .map(|at| (one(&format!("CLIMB_{at}_KIAS")), one(&format!("CLIMB_{at}_FPM"))));
+        assert_eq!(reference::CLIMB_POH.map(|(kias, _, _, fpm)| (kias, fpm)), climb);
+        assert_eq!(reference::STATIC_RPM, (one("STATIC_RPM_MIN"), one("STATIC_RPM_MAX")));
+        assert_eq!(reference::GLIDE_KIAS, one("GLIDE_KIAS"));
+        assert_eq!(reference::GLIDE_NM_FROM_12000FT, one("GLIDE_GROUND_NM_FROM_12000FT"));
+        // The original's second column is the percent power, which isn't a row.
+        let cruise = reference::CRUISE_8000FT.map(|(rpm, ktas, gph)| [rpm, ktas, gph]);
+        let original = figures("CRUISE_8000FT");
+        assert_eq!(original.len(), 8);
+        let kept: Vec<f64> =
+            original.iter().enumerate().filter(|(i, _)| i % 4 != 1).map(|(_, x)| *x).collect();
+        assert_eq!(cruise.concat(), kept);
+        assert_eq!(reference::CLIMB.map(|(a, b, c, d)| [a, b, c, d]).concat(), figures("CLIMB"));
+        assert_eq!(reference::CRUISE.map(|(a, b, c, d, e)| [a, b, c, d, e]).concat(), figures("CRUISE"));
     }
 
     #[test]

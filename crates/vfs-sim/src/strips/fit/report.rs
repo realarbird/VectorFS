@@ -159,3 +159,64 @@ pub(super) fn parameter_file(commit: &str, run: &str, p: &[f64]) -> String {
     });
     serde_json::to_string_pretty(&file).expect("the parameter file") + "\n"
 }
+
+mod tests {
+    use super::super::optimizer::fit;
+    use super::super::{estimates, overlaid};
+    use super::*;
+    use crate::handbook::poh_aircraft;
+
+    /// Each row's line has its own numbers in its own columns: the observation, u, the start's and
+    /// the end's prediction, and the start's and the end's residual. Each parameter's line has its
+    /// start and its end.
+    #[test]
+    fn the_report_s_columns_are_what_they_say() {
+        let rows = rows::rows();
+        let observed: Vec<f64> = rows.iter().map(|r| r.observed).collect();
+        // Made-up predictions, each row off by its own number of its u's at each end.
+        let off = |by: &dyn Fn(usize) -> f64| -> Vec<Prediction> {
+            let value = |(i, r): (usize, &rows::Row)| r.observed + by(i) * r.channel.u(r.observed);
+            let all = rows.iter().enumerate().map(value);
+            all.map(|value| Prediction { value, note: String::new() }).collect()
+        };
+        let (start, end) = (off(&|i| 2.0 + 0.1 * i as f64), off(&|i| -1.5 - 0.1 * i as f64));
+        let last = rows::residuals(&observed, &end);
+        let mut fitted = fit(&PARAMETERS, &estimates(), 1.0, |p| {
+            Ok((0..rows.len()).map(|i| p[i % 9] - PARAMETERS[i % 9].high).collect())
+        })
+        .expect("a fit");
+        fitted.residuals = last.clone();
+        let harness = overlaid(poh_aircraft(), &estimates()).unwrap();
+        let run = Run {
+            title: "a test",
+            observed: &observed,
+            start: &start,
+            end: &end,
+            fitted: &fitted,
+            harness: &harness,
+        };
+        let text = report(&run).expect("the report");
+        let cells = |line: &str| -> Vec<String> { line.split(" | ").map(str::to_owned).collect() };
+        let first = rows::residuals(&observed, &start);
+        for (i, line) in text.lines().skip_while(|l| !l.starts_with("rows: ")).skip(1).take(40).enumerate() {
+            let (r, o) = (&rows[i], observed[i]);
+            let want = [
+                r.source.clone(),
+                r.channel.unit().to_owned(),
+                format!("{o:.4}"),
+                format!("{:.4}", r.channel.u(o)),
+                format!("{:.4}", start[i].value),
+                format!("{:.4}", end[i].value),
+                format!("{:+.4}", first[i]),
+                format!("{:+.3e}", last[i]),
+            ];
+            assert_eq!(cells(line)[..8], want, "row {i}");
+        }
+        let parameters = text.lines().skip_while(|l| !l.starts_with("parameters: ")).skip(1).take(9);
+        for (j, line) in parameters.enumerate() {
+            let (cells, p) = (cells(line), fitted.p[j]);
+            assert_eq!((&cells[0][..], &cells[1]), (NAMES[j], &format!("{}", estimates()[j])));
+            assert!(cells[2].starts_with(&format!("{p:.8}")) && p != estimates()[j], "{line}");
+        }
+    }
+}

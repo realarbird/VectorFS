@@ -127,3 +127,46 @@ fn f6_the_derivatives_are_smooth() {
     }
     assert!(failed.is_empty(), "{failed:#?}");
 }
+
+/// F6's diagnosis (run 03 failed on three entries): A4's derivative of each of the three
+/// sea-level climbs at eight times to an eighth of the step, and the climb itself at nudges of A4
+/// too small to matter. Noise in a flight's value makes a derivative's error double as the step
+/// halves; a bend in the value makes it fall.
+#[test]
+#[ignore = "F6's diagnosis: m7-calibration-fit.md; by hand, in release"]
+fn f6_diagnosis() {
+    let (j, b) = (3, PARAMETERS[3]);
+    let rows = rows();
+    let sources = ["ISA", "-20 C", "40 C"].map(|w| format!("figure 5-6, page 5-17: 0 ft, 74 KIAS, {w}"));
+    let lines: Vec<String> = std::thread::scope(|scope| {
+        let flights = sources.each_ref().map(|source| {
+            let row = rows.iter().find(|r| r.source == *source).expect("the row");
+            scope.spawn(move || {
+                let value = |x: f64| {
+                    let mut p = estimates();
+                    p[j] = x;
+                    let h = overlaid(poh_aircraft(), &p).expect("the overlay");
+                    let got = rows::predict_only(&h, source).expect("it climbs");
+                    row.channel.residual(row.observed, got[0].value)
+                };
+                let mut out = format!("{source}\n");
+                let nudged: Vec<f64> = (-4..=4).map(|k| value(b.estimate + f64::from(k) * 1e-12)).collect();
+                let (low, high) =
+                    nudged.iter().fold((f64::MAX, f64::MIN), |(l, h), x| (l.min(*x), h.max(*x)));
+                out += &format!(
+                    "  the residual at nudges of 1e-12: from {low:.12} to {high:.12}, {:.1e}\n",
+                    high - low
+                );
+                for scale in [8.0, 4.0, 2.0, 1.0, 0.5, 0.25, 0.125] {
+                    let h = b.step() * scale;
+                    let d = (value(b.estimate + h) - value(b.estimate - h)) / (2.0 * h);
+                    out += &format!("  the step times {scale}: {d:.6e}\n");
+                }
+                out
+            })
+        });
+        flights.map(|f| f.join().expect("the flights")).to_vec()
+    });
+    println!("{}: the derivative of (climb - observed) / u", NAMES[j]);
+    print!("{}", lines.concat());
+}

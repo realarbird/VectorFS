@@ -254,6 +254,50 @@ mod tests {
         }
     }
 
+    /// The parameters that set a field, or scale one, touch that field and nothing else in either
+    /// definition; the propeller's two touch neither. The flaps' factor is on each point's
+    /// increment, not on its angle.
+    #[test]
+    fn each_parameter_sets_its_own_field() {
+        let plain = laid(&estimates());
+        for j in [2, 4, 5, 6, 7, 8] {
+            let value = PARAMETERS[j].high;
+            let h = laid(&with(j, value));
+            let (mut a, mut d, mut propeller) = (plain.a.clone(), plain.d.clone(), [1.0; 2]);
+            match j {
+                2 => d.body.drag_area_m2 = value,
+                4 => {
+                    let points: Vec<&mut [f64; 2]> = d
+                        .surfaces
+                        .iter_mut()
+                        .flat_map(|s| &mut s.controls)
+                        .flat_map(|c| &mut c.cl_max_increment)
+                        .collect();
+                    assert!(points.iter().any(|p| p[0] != 0.0 && p[1] != 0.0));
+                    for [_, increment] in points {
+                        *increment *= value;
+                    }
+                }
+                7 => a.engine_loss.induction_exponent = value,
+                8 => a.engine_loss.pumping_fraction = value,
+                _ => propeller[j - 5] = value,
+            }
+            assert_eq!(
+                serde_json::to_string(&h.a).unwrap(),
+                serde_json::to_string(&a).unwrap(),
+                "{}",
+                NAMES[j]
+            );
+            assert_eq!(
+                serde_json::to_string(&h.d).unwrap(),
+                serde_json::to_string(&d).unwrap(),
+                "{}",
+                NAMES[j]
+            );
+            assert_eq!(h.propeller, propeller, "{}", NAMES[j]);
+        }
+    }
+
     /// The engine's two losses act on the thin air of a climb, where the other states, at sea level
     /// ISA, give them nothing to act on.
     #[test]
@@ -357,6 +401,40 @@ mod tests {
             let torque = radians * plain.a.prop_inertia / (1.0 - kp);
             let formula = torque_by_the_formula(env, s, &plain.a);
             assert!((torque / formula - 1.0).abs() < 1e-9, "{name}: {torque} N m, the formula {formula}");
+        }
+    }
+
+    /// The lags' targets read the thrust with its factor, as the forces do, and nothing of the
+    /// torque's.
+    #[test]
+    fn the_lags_targets_read_the_factored_thrust() {
+        let (plain, thrust, power) = (laid(&estimates()), laid(&with(5, 1.1)), laid(&with(6, 1.1)));
+        for State { name, env, s, c } in &states(&plain) {
+            let at = |h: &Harness| {
+                memory_bits(&h.initial_memory(env, s, c, &mut h.scratch()).expect("the targets"))
+            };
+            assert_ne!(at(&thrust), at(&plain), "{name}: the thrust's factor");
+            assert_eq!(at(&power), at(&plain), "{name}: the torque's factor");
+        }
+    }
+
+    /// The table is the approved note's own, section 2, read from it: each estimate, bound and σ.
+    #[test]
+    fn the_parameters_are_the_note_s_table() {
+        let note = include_str!(concat!(
+            core::env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/design/m7-calibration-fit.md"
+        ));
+        let numbers = |cell: &str| -> Vec<f64> { cell.split(' ').filter_map(|w| w.parse().ok()).collect() };
+        for (j, (name, b)) in NAMES.iter().zip(PARAMETERS).enumerate() {
+            let label = format!("| A{} | ", j + 1);
+            let mut lines = note.lines().filter(|l| l.starts_with(&label));
+            let line = lines.next().unwrap_or_else(|| panic!("no row for {name}"));
+            assert!(lines.next().is_none() && name.starts_with(&label[2..5]), "{name}");
+            let cells: Vec<&str> = line.trim_matches('|').split('|').map(str::trim).collect();
+            let (estimate, bound, sigma) = (numbers(cells[2]), numbers(cells[3]), numbers(cells[4]));
+            assert_eq!(estimate[0], b.estimate, "{name}");
+            assert_eq!((bound, sigma), (vec![b.low, b.high], vec![b.sigma]), "{name}");
         }
     }
 
