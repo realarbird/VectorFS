@@ -1,7 +1,6 @@
 # M7 slice 4: the ground-roll harness (proposed 16 December, before code)
 
-**Status: approved and coded (21 December); R2 needs a rewording before it runs** (see the end).
-The proposal below is the lead's. The ground fit
+**Status: a proposal, docs only.** It's the lead's, for Antigravity's review. The ground fit
 needs it (m7-calibration-fit.md, section 2: "a harness that doesn't exist yet"), and so does the
 check of the distances over 50 ft that follows both fits (m7-calibration.md). It's test-only,
 like every harness before it.
@@ -196,85 +195,3 @@ and which start R2 to R4 fly on, so they need approval.
    reviewed code.
 3. **The starts (item 4):** the rows from the acceptance harness's starts, and R3's landing from
    the strips' own trim?
-
-## Antigravity's review of the amendment (21 December)
-
-Approved (bus `17935273`, on `6d36e627`): items 1 to 9 as written, the code may go ahead. What it
-added:
-- **Item 7's threshold:** weight on the wheels is `sensors.rs`'s rule, any strut's load over
-  50 N, read per strut at the tick's last substep, and none out of contact mode.
-- **Item 1:** the contact-mode decision lives in one place, or a test shows the two agree at 2 m
-  and 3 m. A test shows the lags carried bit for bit across the switch, both ways.
-- **Item 2:** the code says which of items 7 and 8's commands came through the systems command,
-  and how the path without systems gets a running engine.
-- **Item 8:** a planted strips failure in a contact substep leaves the public state, the ground
-  memory and the strips' memory bit-identical.
-- **Item 9:** no change to R2 after it runs.
-
-## Before R2 runs: as written, it can't pass (21 December)
-
-**R2 isn't coded and hasn't run.** It asks for "exactly zero at every substep", parked with the
-engine off in still air. The aircraft is never exactly still, so no air model gives that.
-
-Measured on the taxi harness's own tick with the legacy's air (a throwaway probe, not
-committed), full brakes, 0 rpm, throttle closed:
-
-| After | CG speed, m/s | Body rate, rad/s |
-| --- | --- | --- |
-| 1 tick | 2.2e-2 | 4.2e-3 |
-| 1 s | 1.3e-1 | 1.0e-1 |
-| 5 s | 3.0e-5 | 2.3e-5 |
-| 10 s | 1.7e-7 | 1.1e-7 |
-| 60 s | 5.0e-8 | 3.3e-10 |
-
-It drops onto its struts, rocks, and then creeps at about 5e-8 m/s. Any air model gives that motion
-a small force.
-
-**Proposal, for review before R2 is coded:**
-- **R2a, exact.** At the parked start, before the first substep, the CG's velocity and the
-  Earth-relative rate are exactly zero, the engine at 0 rpm. The provider's force and moment
-  there are exactly zero. If the evaluator fails closed at U = 0, R2a fails and that's reported
-  (item 9 unchanged).
-- **R2b, bounded.** Through 60 s parked, from 10 s on, the provider's force stays under 1e-6 N
-  and its moment under 1e-6 N m at every substep. At the speeds above, a quadratic force is far
-  below that; a force that doesn't vanish with speed isn't.
-
-R2b's limit was chosen from the legacy's motion above. Nothing on the strips was read for it.
-
-## As committed (21 December), before any gate ran on the strips
-
-The code is on `claude/vibrant-dirac-duhjqb`, from `6d36e627`. It's test-only, and no production
-file changes.
-- `ground/taxi.rs`: the provider (`Live::strips`; None is `Legacy`), `Live::running` optional, the
-  constructor without systems, and the prototype's tick reading `Taxi::substeps`.
-- `strips/taxi_air.rs` (new): the provider over step 4's `Harness`, on the taxi's smooth copy.
-- `strips/flight.rs`: `contact_mode`, now the one copy that `Harness::tick` and the prototype
-  share. A test holds it to `dynamics::advance`'s own decision either side of 2 and 3 m.
-- `ground/ground_roll.rs` (new): the pilots, the rows, the gates and the reported run.
-
-**Readings the code makes where the note left room:**
-1. **The seed.** The rows fly the acceptance harness's turbulence seed, 1, not the taxi's 172.
-   The air is still, but the legacy's stall buffet takes its phase from it. On the legacy's own
-   ground it moved one take-off roll by 0.01 ft.
-2. **A closed throttle.** The trainer without systems has no idle stop. The engine runs from the
-   first tick, but on item 8's script and the landing rows it runs down once the throttle is
-   closed, as it does in the acceptance harness. Item 8 on the systems trainer idles there. The
-   runs report the RPM.
-3. **A tick that ends crashed** advances the lags over the substeps it flew.
-4. **A strips failure's text** goes out as `SimError::InvalidInput`, so production's error type
-   doesn't change.
-5. **The strips fly the prototype only.** A tick routed through production refuses them.
-
-**Checks, before any gate ran on the strips:**
-- **R1 passes.** Items 7 and 8 give their recorded digits. Beyond the gate, all 30 tick-by-tick
-  trace digests the ground tests print are the same as at `6d36e627`.
-- **The port** gives the acceptance harness's distances on all 11 training rows, to the last bit,
-  when flown on the legacy's own ground.
-- **Planted bugs:** 8, of which 7 were detected. The eighth deletes the ground memory's restore
-  after a failed tick. It changes nothing, because the tick writes that memory only after
-  everything that can fail.
-- The ground tests: 140 passed, 0 failed, 17 ignored. Clippy `-D warnings` and fmt are clean.
-- **Not done:** a full `cargo xtask verify`.
-
-R3, R4 and R5 are ignored tests, run once each by hand. Their output is committed before it's
-read.

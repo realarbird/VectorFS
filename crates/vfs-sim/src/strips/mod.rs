@@ -32,7 +32,7 @@ mod fixture;
 #[cfg(test)]
 mod flaps_finding;
 #[cfg(test)]
-pub(crate) mod flight;
+mod flight;
 #[cfg(test)]
 mod gate2;
 #[cfg(test)]
@@ -69,8 +69,6 @@ mod profile_runs;
 mod report3;
 #[cfg(test)]
 mod report4;
-#[cfg(test)]
-pub(crate) mod taxi_air;
 /// The trainer's frozen strip profile (docs/design/m7-strip-profile.rs, m7-strip-step1.md):
 /// test-only until its evaluator is admitted.
 #[cfg(test)]
