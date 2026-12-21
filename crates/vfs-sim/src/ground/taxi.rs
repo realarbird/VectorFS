@@ -3352,6 +3352,12 @@ pub(super) mod tests {
         let take_off = traced(the_prototype_takes_off);
         let landing = traced(the_prototype_lands);
         eprintln!("check 7: {take_off:?}\ncheck 8: {landing:?}");
+        // The pilot scripts read std's `asin` and `atan2`, so the digests hold where they were
+        // recorded, as `tick_identity`'s gate 4 has it. Elsewhere the flights' own checks stand.
+        if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+            eprintln!("R1: the digests were recorded on x86_64 Linux; not compared here");
+            return;
+        }
         assert_eq!(take_off, (R1_TAKE_OFF.0, R1_TAKE_OFF.1.to_owned()));
         assert_eq!(landing, (R1_LANDING.0, R1_LANDING.1.to_owned()));
     }

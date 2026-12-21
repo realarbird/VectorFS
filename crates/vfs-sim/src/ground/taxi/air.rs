@@ -219,17 +219,36 @@ pub(super) struct Run {
     pub residual: f64,
     /// Each tick's contact mode after it.
     pub contact: Vec<bool>,
+    /// Ticks through `dynamics::advance`, the legacy's own ground, as the acceptance harness
+    /// does: the port's check only.
+    pub on_the_legacys_ground: bool,
 }
 
 impl Run {
     pub fn new(taxi: Taxi, controls: Controls) -> Self {
-        Self { taxi, controls, time: 0.0, loads: [0.0; 3], residual: 0.0, contact: Vec::new() }
+        Self {
+            taxi,
+            controls,
+            time: 0.0,
+            loads: [0.0; 3],
+            residual: 0.0,
+            contact: Vec::new(),
+            on_the_legacys_ground: false,
+        }
     }
 
     /// One 1/120 s tick, the pilot first. A failed tick is the error, with the strips' text.
     pub fn tick(&mut self, pilot: Option<&mut dyn FnMut(&mut Self)>) -> Result<(), String> {
         if let Some(p) = pilot {
             p(self);
+        }
+        if self.on_the_legacys_ground {
+            let taxi = &mut self.taxi;
+            taxi.legacy =
+                crate::dynamics::advance(&taxi.legacy, &self.controls, &taxi.env, &taxi.aircraft, PHYSICS_DT)
+                    .map_err(|e| e.to_string())?;
+            self.time += 1.0 / 120.0;
+            return Ok(());
         }
         let substeps = self.taxi.tick(&self.controls).map_err(|e| {
             format!("the tick at {:.4} s failed: {e:?}; strips: {:?}", self.time, self.taxi.strips_failure())
@@ -276,6 +295,9 @@ impl Run {
     pub fn sensors(&self) -> SensorFrame {
         let mut frame = read_sensors(&self.taxi.legacy, &self.controls, &self.taxi.env, &self.taxi.aircraft)
             .expect("read_sensors");
+        if self.on_the_legacys_ground {
+            return frame;
+        }
         frame.gear_loads = self.loads;
         frame.weight_on_wheels = self.loads.iter().any(|v| *v > 50.0);
         frame
@@ -391,6 +413,10 @@ pub(super) struct TakeOff {
 /// and the speed pilot for 56 KIAS after; the runway hold on the wheels, the wing leveler off
 /// them. `substeps` is the contact step's (R4).
 pub(super) fn take_off(field: Field, strips: bool, substeps: usize) -> Result<TakeOff, String> {
+    fly_take_off(take_off_start(field, strips, substeps)?)
+}
+
+fn take_off_start(field: Field, strips: bool, substeps: usize) -> Result<Run, String> {
     let mut taxi = Taxi::handbook(field, 0.0, 0.0).map_err(|e| e.to_string())?;
     taxi.substeps = substeps;
     let mut controls = neutral_controls();
@@ -400,7 +426,10 @@ pub(super) fn take_off(field: Field, strips: bool, substeps: usize) -> Result<Ta
     if strips {
         taxi = taxi.with_strips(&controls).map_err(|e| format!("the start: {e}"))?;
     }
-    let mut run = Run::new(taxi, controls);
+    Ok(Run::new(taxi, controls))
+}
+
+fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
     run.fly(STATIC_SETTLE_S)?;
 
     run.controls.throttle = 1.0;
@@ -457,6 +486,10 @@ pub(super) struct Landing {
 /// EAS in TAS along the nose; to the wheels, to 100 N on the nosewheel on the runway hold, then
 /// the flaps up, full brakes and full up elevator to rest.
 pub(super) fn landing(field: Field, strips: bool) -> Result<Landing, String> {
+    fly_landing(landing_start(field, strips)?)
+}
+
+fn landing_start(field: Field, strips: bool) -> Result<Run, String> {
     let mut taxi = Taxi::handbook(field, 0.15, 2.0).map_err(|e| e.to_string())?;
     let mut controls = neutral_controls();
     controls.flaps = 1.0;
@@ -487,8 +520,10 @@ pub(super) fn landing(field: Field, strips: bool) -> Result<Landing, String> {
     if strips {
         taxi = taxi.with_strips(&controls).map_err(|e| format!("the start: {e}"))?;
     }
-    let mut run = Run::new(taxi, controls);
+    Ok(Run::new(taxi, controls))
+}
 
+fn fly_landing(mut run: Run) -> Result<Landing, String> {
     run.fly_until(|f| f.sensors().weight_on_wheels, 6.0, None).map_err(|e| format!("touchdown {e}"))?;
     let touchdown = run.taxi.legacy.position;
     let at = run.sensors();
@@ -606,6 +641,55 @@ fn runs(contact: &[bool]) -> Vec<(bool, usize)> {
         }
     }
     out
+}
+
+/// `short_field_takeoff`'s ground roll and distance over 50 ft, ft, printed from
+/// `tests/acceptance.rs` in full: the sea-level ISA row, then `HELD_OUT_TAKEOFF`'s.
+const ACCEPTANCE_TAKEOFF_FT: [(f64, f64); 5] = [
+    (979.6084847414803, 1712.776193444094),
+    (870.1179125250011, 1550.9491333256024),
+    (1097.381627512815, 1886.7354585488738),
+    (1252.960597639153, 2123.81551842177),
+    (1471.791518003079, 2450.0076124990146),
+];
+/// `short_field_landing_roll_ft`'s, ft: the sea-level ISA row, then `HELD_OUT_LANDING`'s.
+const ACCEPTANCE_LANDING_FT: [f64; 6] = [
+    544.5567406288009,
+    515.8236361387704,
+    591.3334424737996,
+    617.9130583107284,
+    692.6076744373657,
+    788.6446205385197,
+];
+
+/// The port's check: the ported starts, pilots and scripts, on the legacy's own ground as the
+/// acceptance harness flies them, give `tests/acceptance.rs`'s own distances on every training
+/// row.
+#[test]
+fn the_port_flies_the_acceptance_harnesss_rows() {
+    let row =
+        |alt: f64, oat: f64| Field { pressure_altitude_ft: alt, temperature_delta: oat_deviation(alt, oat) };
+    let same = |what: String, got: f64, want: f64| {
+        eprintln!(
+            "{what}: {got:?} ft, the acceptance harness's {want:?}, bits equal {}",
+            got.to_bits() == want.to_bits()
+        );
+        assert!((got / want - 1.0).abs() < 1e-6, "{what}");
+    };
+    let fields = std::iter::once(Field::default()).chain(HELD_OUT_TAKEOFF.iter().map(|r| row(r.0, r.1)));
+    for (field, (roll, over)) in fields.zip(ACCEPTANCE_TAKEOFF_FT) {
+        let mut run = take_off_start(field, false, 4).unwrap();
+        run.on_the_legacys_ground = true;
+        let t = fly_take_off(run).unwrap();
+        same(format!("take-off roll, {field:?}"), t.ground_roll_ft, roll);
+        same(format!("over 50 ft, {field:?}"), t.over_50ft_ft, over);
+    }
+    let fields = std::iter::once(Field::default()).chain(HELD_OUT_LANDING.iter().map(|r| row(r.0, r.1)));
+    for (field, roll) in fields.zip(ACCEPTANCE_LANDING_FT) {
+        let mut run = landing_start(field, false).unwrap();
+        run.on_the_legacys_ground = true;
+        same(format!("landing roll, {field:?}"), fly_landing(run).unwrap().ground_roll_ft, roll);
+    }
 }
 
 /// Gate R2: parked with the engine off in still air, on the strips, every contact substep's
