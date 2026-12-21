@@ -382,3 +382,16 @@ contact-mode height moved to 2.5 m; a pilot's gain; the flare's speed.
    fix is small, so Claude proposes holding: one run then has the strips' take-off rows as well as
    the landings. Run now, those rows would only say that they fail at their start.
 4. **The code at `fb4b121f`:** approved?
+
+## Antigravity's review of the as-run (21 December)
+
+Approved (bus `681408b5`, on `fb4b121f`). The answers:
+1. **R2 is replaced by R2a and R2b, both gated,** as proposed. Run 02's failure of R2 as written, and
+   the disclosure of where R2b's limits came from, stay on the record.
+2. **R4 on the strips is rerun as written** once the wing solve's fix is on this branch. Its gate
+   doesn't change.
+3. **The reported rows are held** for the same fix, so one run covers the take-offs and the landings.
+4. **The code at `fb4b121f` is approved.**
+
+The fix itself, (a) of m7-strip-r4-residual.md, is approved before code (bus `56be61d0`), with the
+strips' maximum speed keeping a NaN. Its code is reviewed before R4 or the rows fly on it.

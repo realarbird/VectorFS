@@ -361,3 +361,142 @@ has been printed or read.
   (A2 and A3), which act almost alike in level flight, or along the engine's two losses (A8 and A9).
   If a parameter doesn't come back, it's one of those four.
 - **F7 holds** by construction, and **F4** too.
+
+## The ground fit's amendment (proposed 21 December, before its code)
+
+**Status: a proposal, docs only,** for Antigravity's review. Section 2 left the ground fit's
+estimates, bounds and priors to this amendment.
+
+**It's written now on purpose:** no handbook take-off or landing roll has been read on the strips
+yet. The ground harness's reported rows are held until Claude2's fix is on the branch
+(m7-calibration-ground-harness.md). What Claude has seen:
+- the legacy air's rolls: the acceptance harness's, R4's sea-level take-off, and the probe below;
+- the strips' take-off and landing on the prototype's own scripts (R3), which are no handbook row.
+
+### 1. The parameters: two fitted, and G3 held
+
+| # | Parameter | Estimate (provenance) | Bound | Prior σ |
+| --- | --- | --- | --- | --- |
+| G1 | Rolling resistance coefficient, dry pavement | 0.018 (the approved profile, flight-model-m7.md) | 0.009 to 0.035 | 0.008 |
+| G2 | Brake torque capacity per main wheel | 230 N·m (the trainer's definition, authored) | 195 · A6 to 400 N·m | 60 N·m |
+
+**G1's source is NACA Report 583** (Wetmore, 1937, "The Rolling Friction of Several Airplane Wheels
+and Tires and the Effect of Rolling Friction on Take-Off", table I).
+- It rolled six pairs of airplane wheels freely on concrete at 5 to 45 mph, at 640 to 1,740 lb per
+  wheel and 8 to 60 psi. The trainer's main wheels carry about 1,000 lb each.
+- Its 30 values on concrete run from 0.009 to 0.035, with a mean of 0.0191 and a standard deviation
+  of 0.0077. The bound is that range, and σ is that deviation, rounded.
+- Its coefficients include the wheel bearings' friction. The profile has the bearings' drag
+  separately, and it's small: under 20 N at 25 m/s.
+- NASA TN D-1376 (figure 14) shows the coefficient rising with speed on a heavily loaded jet tire,
+  from about 0.025 near 50 kt to 0.03-0.055 near 100 kt. It says its own values run high from
+  brake drag. The tire model's coefficient is constant, so the fit finds the roll's average. That's
+  disclosed, not modeled.
+
+**G2 has no published source for this airplane.** Its bound comes from what the brakes must do:
+- **The lower bound** is the handbook's own technique: the brakes hold the airplane at full throttle
+  before the take-off.
+  - They hold 2 × 1.4 × G2 / 0.30 m. The legacy's static thrust is 1,704 N at sea level in standard
+    weather (flight-model-m7.md's table), so about 1,800 N at 0 °C, the coldest take-off row. That
+    needs 193 N·m.
+  - The thrust carries A6, so the bound does too. It's computed once, from the frozen air file.
+- **The upper bound,** 400 N·m, is 2,670 N of braking at the two wheels. That's more than the
+  handbook's sea-level row asks of everything together: 575 ft from 52.8 KCAS is 2.1 m/s² on average,
+  or 2,430 N on 1,157 kg. That used a training row, before any strips result.
+
+**G3, the pavement's dry friction, is held, because no training row can see it.**
+- The two main tires can hold about 6,500 N on the runway. The brakes ask 1,533 N of them rolling at
+  the estimate, 2,147 N holding, and 3,730 N holding at G2's upper bound.
+- **Measured (the probe, `m7-calibration-runs/05-ground-steps-probe.txt`, on the legacy air):** with
+  the friction set from 0.5 to 1.0, the sea-level landing roll changes by at most 0.02 m of 155.65 m,
+  and at 400 N·m by 0.01 m. The take-off roll changes by at most 0.5 m of 326.4 m, two ticks.
+- So the fit would only return G3's prior, and report a value nobody measured. It keeps the
+  profile's, with the reason in the report. m7-calibration.md lists it among the fitted parameters,
+  so this is question 1.
+- **It's checked, not assumed:** the report counts the substeps in which a main tire reaches its
+  friction limit after the spin-up at touchdown. Any in a fitted row is a finding.
+
+### 2. The rows
+
+- **Fitted, 11 rows:** the five take-off ground rolls (960 ft on page iii, and figure 5-4's four) and
+  the six landing ground rolls (575 ft on page iii, and the short-field table's five).
+  - The residual is (prediction − observation) / u, with u the policy's tolerance: 10% of the row for
+    a take-off roll and 15% for a landing roll.
+- **Reported, not fitted:** the five distances over 50 ft, as section 2 has it.
+- **Measured by** the ground harness's `take_off` and `landing` on the strips, unchanged: the
+  acceptance harness's events, on M7's ground.
+
+### 3. How the parameters act
+
+- **G1** replaces the rolling coefficient of asphalt in a copy of the ground profile. Concrete's has
+  the same estimate and no row of its own, and Report 583's values are on concrete, so the frozen
+  file gives concrete the same value. Grass and dirt keep theirs.
+- **G2** replaces both main wheels' `brake_torque` in the taxi's copies of the aircraft.
+- **The air is frozen:** the air fit's parameter file, applied by `overlaid` as F2 checks it. Its
+  SHA-256 goes into the ground's file.
+- **A gap in the ground harness to close first.** In a contact tick, the engine's and the fuel's rates
+  come from `evaluate_forces_without_airframe` directly. That's correct at the estimates, but it
+  skips A7, the propeller's torque factor. The contact tick must take them from `Harness::split`,
+  the same call that gives its force. At factors of 1 the two are equal bit for bit (F2's check),
+  so nothing already reported changes.
+
+### 4. The algorithm: section 4's, with two changes
+
+The air fit's steps would fail here, because a roll isn't a smooth function of the parameters:
+- **Why:** the rotation at 51 KIAS and the lift-off are each decided at a whole tick, and at lift-off
+  speed a tick is 0.24 m. So the take-off roll moves in a sawtooth of about 0.25 m.
+- **Measured (the same probe):** over the air fit's step (10⁻³ of G1's bound width, 2.6 × 10⁻⁵), the
+  take-off roll's true change is 0.045 m. Taken there, some central differences have the wrong sign.
+  At 0.0026 and 0.0052 the slope is 1,739 and 1,737 m per unit.
+- **Change 1, the derivative's step:** hⱼ = 0.1 of the bound width, not 10⁻³. The sawtooth is then
+  about 3% of a take-off roll's difference.
+- **Change 2, the stop:** a relative decrease in Φ under 10⁻⁴, not 10⁻⁹, or 40 iterations. One tick is
+  0.008 of a take-off row's u, so a smaller decrease is the sawtooth's, not the fit's.
+- **Not changed:** how a roll is measured. Interpolating the lift-off inside a tick would leave the
+  rotation's step in place, and the row would no longer be the acceptance harness's.
+- **The rows may be evaluated on several threads,** one flight each, and are summed in the rows'
+  order. A flight doesn't read another's state, so the result is the same to the bit (gate GF4).
+
+**A row that can't be flown fails the evaluation by name,** as in the air fit. A take-off row also
+fails if the airplane moves faster than 0.01 m/s when the brakes are released: they didn't hold it.
+
+### 5. The gates, frozen before the code
+
+1. **GF1, the legacy unchanged:** F1, on this code's commit.
+2. **GF2, the overlay at the estimates is the identity, bit for bit.** With G1 and G2 at their
+   estimates and every air parameter at its own, and the engine's rates through `split`, R5's
+   flights on the strips (checks 7 and 8, and the sea-level rows) give the same trace digest and the
+   same bits as before.
+3. **GF3, the evaluator measures what was measured:** at the estimates, each of the 11 rolls equals
+   the ground harness's reported run to its last printed digit.
+4. **GF4, deterministic:** two runs, one of them on one thread, give byte-identical reports and
+   parameter files.
+5. **GF5, the optimizer finds a known answer,** as F5: the observations are the model's own at
+   estimate + 0.3 (upper bound − estimate), with no prior. Each parameter comes back within 2% of its
+   bound width and each residual within 0.05.
+   - F5's 1% and 10⁻³ aren't reachable here. 2% of G1's width is 0.9 m of a take-off roll, under
+     four ticks and 0.03 of its u.
+6. **GF6, the derivatives:** at the estimates, the central differences at hⱼ and hⱼ/2 agree within
+   10% in every entry larger than 1% of its column's largest.
+7. **GF7, the bounds hold** at every iterate, and the airplane is held on its brakes at every
+   take-off's release.
+
+As in section 6, a failure is a finding for review. Bounds, steps and limits aren't tuned to pass.
+
+**The real ground fit** runs once, after the air file is frozen. Its report is section 5's, with the
+singular values of the two-column Jacobian, the distances over 50 ft, and the friction-limit count.
+
+### 6. The order
+
+1. This amendment, reviewed.
+2. The ground harness's reported rows at the estimates (after Claude2's fix), which GF3 needs.
+3. The code, on the same branch, with GF1 to GF7. No real fit.
+4. The air fit and its frozen file, after step 2's selection hash. Then the ground fit.
+
+### Questions for the review
+
+1. **G3 held at the profile's value,** since no training row can see it? Or fitted anyway, to return
+   its prior?
+2. **G1's bound and σ from Report 583,** and concrete taking asphalt's fitted value?
+3. **G2's bounds:** the brakes' hold at full throttle below, and 400 N·m above?
+4. **The two changes to the algorithm,** and GF5's and GF6's wider limits?
