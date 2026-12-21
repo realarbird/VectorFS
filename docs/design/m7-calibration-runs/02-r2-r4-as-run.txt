@@ -1,0 +1,32 @@
+# command: cargo test -p vfs-sim --release --lib -- ground::taxi::air::r2_no_air_no_force ground::taxi::air::r4_the_contact_step_converges --ignored --nocapture --test-threads 1
+# commit: 0791924f4321e1df2eb01f01275b228b6c37659a
+# host: Linux 6.18.44-fc-v3140 x86_64, 4 cpus
+# start: 2026-12-21T20:57:54Z
+# exit: 101
+
+running 2 tests
+test ground::taxi::air::r2_no_air_no_force ... R2's settle: 2400 strips evaluations, 2399 with a force or moment
+R2: 960 strips evaluations, 960 with a force or moment
+
+thread 'ground::taxi::air::r2_no_air_no_force' (2316) panicked at crates/vfs-sim/src/ground/taxi/air.rs:737:5:
+the first: Some((0, AirRecord { force: [-3.0515847981290488e-9, 1.333405222803846e-12, 1.3732282956986575e-7], moment: [4.0327679762765624e-11, 6.949835008494482e-7, 1.9766340104144132e-12], memory: StripAerodynamicsState { tail_downwash_mps: [9.524593097607371e-5, 9.779142357707722e-5, 0.00010186414007589947, 0.00010717931259397222, 0.00011356262916400613, 0.00012097013842708551, 0.00012943098426727807, 0.00013898659117230004, 9.524598958394363e-5, 9.779160309509132e-5, 0.00010186444482973922, 0.00010717975031541819, 0.00011356321241888326, 0.00012097088220378557, 0.00012943190380430963, 0.00013898770369704665], fin_sidewash_mps: [-2.413972498676585e-10, -3.087132224850517e-10, -2.797187025831812e-10, -1.191847352028176e-10, 1.2343631463091156e-10, 3.832135227696347e-10, 6.281629816764069e-10, 8.480216583488297e-10] } }))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ground::taxi::air::r4_the_contact_step_converges ... R4 legacy: 4 substeps Ok(TakeOff { ground_roll_ft: 1070.9609873637173, over_50ft_ft: 1805.0561685137102, lift_off_kias: 57.893931597126276, at_50ft_kias: 61.6443626374676, residual: 8.49037249098884e-17 }); 8 substeps Ok(TakeOff { ground_roll_ft: 1070.956200346295, over_50ft_ft: 1805.0465316393493, lift_off_kias: 57.89338731645674, at_50ft_kias: 61.64439740605397, residual: 4.605094400953825e-17 })
+R4 legacy: the roll changes by 0.000%
+R4 strips: 4 substeps Err("the start: the strips failed closed: the wing's solve fails: Residual"); 8 substeps Err("the start: the strips failed closed: the wing's solve fails: Residual")
+
+thread 'ground::taxi::air::r4_the_contact_step_converges' (2317) panicked at crates/vfs-sim/src/ground/taxi/air.rs:787:35:
+called `Result::unwrap()` on an `Err` value: "the start: the strips failed closed: the wing's solve fails: Residual"
+FAILED
+
+failures:
+
+failures:
+    ground::taxi::air::r2_no_air_no_force
+    ground::taxi::air::r4_the_contact_step_converges
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 373 filtered out; finished in 7.46s
+
+error: test failed, to rerun pass `-p vfs-sim --lib`
+# end: 2026-12-21T20:58:02Z

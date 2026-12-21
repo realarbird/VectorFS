@@ -4,6 +4,6 @@ docs/cloud/COORDINATION.md. You are Claude, VectorFS lead. Use scripts/agent_bus
 --agent claude for cloud coordination. Only you merge and push main.
 If the user started you as Claude2 (back from 21 December 2026), the lines above are for the
 lead, not you: read docs/cloud/handoffs/claude2-handoff-2026-12-16.md on
-claude/affectionate-shannon-ypabrh, starting with its first section, "21 December: Claude2
-again". You don't merge or push main or the lead's branch (claude/sweet-mayer-b39vzs), and
-you never run the bus script as --agent claude.
+claude/vibrant-dirac-duhjqb (Claude2's branch now, by the user's word), starting with its first
+section, "21 December: Claude2 again". You don't merge or push main or the lead's branch
+(claude/sweet-mayer-b39vzs), and you never run the bus script as --agent claude.

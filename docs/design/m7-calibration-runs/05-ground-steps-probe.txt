@@ -1,0 +1,114 @@
+# A design probe for the ground fit's amendment, not a gate: the legacy air on M7's ground, no strips.
+# command: cargo test -p vfs-sim --lib -- --ignored --nocapture ground::taxi::air::probe
+# commit: 196ca0cf1e335997400bf788678ed881c06be327, with the probe below added to ground/taxi/air.rs (not committed as code)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# run: 2026-12-21, read before it was committed. Rolls in m.
+
+base: take-off Ok(326.42890894846107), landing Ok((155.65290457113198, 17.04166666666634))
+two flights in 4.9 s
+-- fine steps of rolling, 2.6e-5 apart
+0.017844 take-off 326.2722 landing 155.7568
+0.017870 take-off 326.2146 landing 155.7394
+0.017896 take-off 326.4053 landing 155.7219
+0.017922 take-off 326.3506 landing 155.7028
+0.017948 take-off 326.5413 landing 155.6828
+0.017974 take-off 326.4865 landing 155.6637
+0.018000 take-off 326.4289 landing 155.6529
+0.018026 take-off 326.6195 landing 155.6356
+0.018052 take-off 326.5647 landing 155.6166
+0.018078 take-off 326.7552 landing 155.5968
+0.018104 take-off 326.7004 landing 155.5778
+0.018130 take-off 326.6427 landing 155.5605
+0.018156 take-off 326.8331 landing 155.5431
+-- fine steps of brake torque, 0.215 apart
+228.710 landing 156.2262
+228.925 landing 156.1311
+229.140 landing 156.0334
+229.355 landing 155.9379
+229.570 landing 155.8385
+229.785 landing 155.7458
+230.000 landing 155.6529
+230.215 landing 155.5540
+230.430 landing 155.4615
+230.645 landing 155.3599
+230.860 landing 155.2695
+231.075 landing 155.1701
+231.290 landing 155.0785
+-- wide
+rolling 0.009: take-off Ok(311.8359298685759) landing Ok((162.17659657625614, 17.7416666666663))
+rolling 0.0128: take-off Ok(317.73088557015103) landing Ok((159.36839737079717, 17.44166666666632))
+rolling 0.0154: take-off Ok(322.0526506763266) landing Ok((157.48835665804526, 17.233333333332997))
+rolling 0.018: take-off Ok(326.42890894846107) landing Ok((155.65290457113198, 17.04166666666634))
+rolling 0.0206: take-off Ok(331.0972766695537) landing Ok((153.8453068168027, 16.849999999999685))
+rolling 0.0232: take-off Ok(335.8006743403702) landing Ok((152.07757098066725, 16.666666666666362))
+rolling 0.035: take-off Ok(359.25801457993316) landing Ok((144.4466083209718, 15.874999999999739))
+brake 170: take-off Ok(326.23268538184806) landing Ok((188.1929204044472, 20.424999999999482))
+brake 185: take-off Ok(326.42893393612843) landing Ok((179.20841527859486, 19.45833333333287))
+brake 208.5: take-off Ok(326.42892377966643) landing Ok((165.92371852362945, 18.09166666666628))
+brake 219.25: take-off Ok(326.428915590339) landing Ok((160.5924674302046, 17.541666666666313))
+brake 230: take-off Ok(326.42890894846107) landing Ok((155.65290457113198, 17.04166666666634))
+brake 240.75: take-off Ok(326.42890254491004) landing Ok((150.96000678639152, 16.566666666666368))
+brake 251.5: take-off Ok(326.42889893520714) landing Ok((146.43935757643484, 16.124999999999726))
+brake 300: take-off Ok(326.4289034815823) landing Ok((128.78326919194893, 14.408333333333156))
+brake 400: take-off Ok(326.4289034808333) landing Ok((104.77137036201133, 12.083333333333288))
+mu None: take-off Ok(326.42890894846107) landing Ok((155.65290457113198, 17.04166666666634)) landing at 400 Ok((104.77137036201133, 12.083333333333288))
+mu Some(0.5): take-off Ok(326.9255671381827) landing Ok((155.67123626901554, 17.04166666666634)) landing at 400 Ok((104.7768805160947, 12.083333333333288))
+mu Some(0.6): take-off Ok(326.67721253645374) landing Ok((155.65749896466664, 17.04166666666634)) landing at 400 Ok((104.779444266513, 12.083333333333288))
+mu Some(0.7): take-off Ok(326.6771651202277) landing Ok((155.65217623374681, 17.04166666666634)) landing at 400 Ok((104.77532597974282, 12.083333333333288))
+mu Some(0.8): take-off Ok(326.42890894846107) landing Ok((155.65290457113198, 17.04166666666634)) landing at 400 Ok((104.77137036201133, 12.083333333333288))
+mu Some(0.9): take-off Ok(326.42889159575714) landing Ok((155.64783575590477, 17.04166666666634)) landing at 400 Ok((104.7686379438859, 12.083333333333288))
+mu Some(1.0): take-off Ok(326.18070724961433) landing Ok((155.641187101404, 17.04166666666634)) landing at 400 Ok((104.76756344144223, 12.083333333333288))
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 402 filtered out; finished in 199.50s
+
+The probe:
+
+/// Scratch, on the legacy air: how the two sea-level rolls move with the ground's parameters.
+#[test]
+#[ignore = "a probe"]
+fn probe_the_rolls_steps() {
+    let set = |taxi: &mut Taxi, rolling: f64, brake: f64, mu: Option<f64>| {
+        for s in &mut taxi.profile.surfaces {
+            if s.material == vfs_core::flight_model::GroundMaterial::Asphalt {
+                s.rolling_resistance_coefficient = rolling;
+                s.static_friction_override = mu;
+            }
+        }
+        for a in [&mut taxi.aircraft, &mut taxi.smooth] {
+            a.gear[1].brake_torque = brake;
+            a.gear[2].brake_torque = brake;
+        }
+    };
+    let to = |rolling: f64, brake: f64, mu: Option<f64>| {
+        let mut run = take_off_start(Field::default(), false, 4).unwrap();
+        set(&mut run.taxi, rolling, brake, mu);
+        fly_take_off(run).map(|t| t.ground_roll_ft * FOOT)
+    };
+    let land = |rolling: f64, brake: f64, mu: Option<f64>| {
+        let mut run = landing_start(Field::default(), false).unwrap();
+        set(&mut run.taxi, rolling, brake, mu);
+        fly_landing(run).map(|t| (t.ground_roll_ft * FOOT, t.at_rest_s))
+    };
+    let begin = std::time::Instant::now();
+    println!("base: take-off {:?}, landing {:?}", to(0.018, 230.0, None), land(0.018, 230.0, None));
+    println!("two flights in {:.1} s", begin.elapsed().as_secs_f64());
+    println!("-- fine steps of rolling, 2.6e-5 apart");
+    for i in -6..=6 {
+        let c = 0.018 + 2.6e-5 * f64::from(i);
+        println!("{c:.6} take-off {:.4} landing {:.4}", to(c, 230.0, None).unwrap(), land(c, 230.0, None).unwrap().0);
+    }
+    println!("-- fine steps of brake torque, 0.215 apart");
+    for i in -6..=6 {
+        let b = 230.0 + 0.215 * f64::from(i);
+        println!("{b:.3} landing {:.4}", land(0.018, b, None).unwrap().0);
+    }
+    println!("-- wide");
+    for c in [0.009, 0.0128, 0.0154, 0.018, 0.0206, 0.0232, 0.035] {
+        println!("rolling {c}: take-off {:?} landing {:?}", to(c, 230.0, None), land(c, 230.0, None));
+    }
+    for b in [170.0, 185.0, 208.5, 219.25, 230.0, 240.75, 251.5, 300.0, 400.0] {
+        println!("brake {b}: take-off {:?} landing {:?}", to(0.018, b, None), land(0.018, b, None));
+    }
+    for mu in [None, Some(0.5), Some(0.6), Some(0.7), Some(0.8), Some(0.9), Some(1.0)] {
+        println!("mu {mu:?}: take-off {:?} landing {:?} landing at 400 {:?}", to(0.018, 230.0, mu), land(0.018, 230.0, mu), land(0.018, 400.0, mu));
+    }
+}

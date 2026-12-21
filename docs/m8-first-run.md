@@ -9,7 +9,8 @@ can't link or open the macOS app.
 ## Where each item stands (21 December)
 
 Antigravity approved the whole lane on 20 December, and main took it the same day (`d50df6f0`).
-So everything the six items need is on main.
+On 21 December main also took Antigravity's "Runway ready" fix (`c5ef1c43`). So everything the
+six items need is on main.
 
 | Item | State | What it rests on |
 | --- | --- | --- |
@@ -26,17 +27,15 @@ So everything the six items need is on main.
   itself shows only the welcome screen's fixed note ("VectorFS continues offline using any cached
   tiles") and the weather sheet's "METAR offline" line. The live notice's words and place are
   Antigravity's (M8 part 3), not started.
-- **"Runway ready."** On main, UI step 2's "Runway ready" start can't start a flight (bus
-  `4108cf8a`). Antigravity's fix, approved on 21 December (bus `748e2533`), is on the lane,
-  `claude/sweet-mayer-b39vzs`, from `cfaa5304`. It goes to main on the user's word. Until then,
-  build from the lane to try "Runway ready", or use "Final approach" or "Cold & dark".
+- **"Runway ready."** Fixed on main since `c5ef1c43` (21 December). Before it, UI step 2's
+  "Runway ready" start couldn't start a flight (bus `4108cf8a`). Antigravity's fix (approved, bus
+  `748e2533`) starts on the runway with the engine idling and the parking brake set.
 
 ## Before you start
 
 In your usual account, with the checkout:
 
-1. Check out `main` at `d50df6f0` or later. To try "Runway ready" before it reaches main, check
-   out the lane, `claude/sweet-mayer-b39vzs`, at `cfaa5304` or later instead.
+1. Check out `main` at `c5ef1c43` or later.
 2. Build the app, as `docs/install.md` says:
 
 ```bash
@@ -86,7 +85,7 @@ Log in to the fresh account.
    - if you have a stick, **Controls & calibration**: change one axis's dead zone;
    - from the sectional map (the hangar's **Plan flight on sectional map**, or Esc, **Sectional
      map & navlog**), a flight on another runway, for example KJAC 01, starting on final approach
-     or cold and dark on the ramp. Also "Runway ready" if you built from the lane (above).
+     or cold and dark on the ramp, or "Runway ready".
 5. Esc, then **Quit to desktop**.
 
 **Launch 3: relaunch, a warm cache (items 4 and 6).**

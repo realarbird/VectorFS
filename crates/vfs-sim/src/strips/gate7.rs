@@ -1056,7 +1056,7 @@ fn gate_7_shakedown_the_pilot_on_the_legacy() {
 
 /// R1's trim on `model` at `p`, flaps 0: the throttle, the RPM and the true airspeed, m/s; None
 /// where the trim fails.
-fn throttle_at(
+pub(super) fn throttle_at(
     h: &Harness,
     env: &EnvironmentSnapshot,
     model: Model,
@@ -1071,7 +1071,7 @@ fn throttle_at(
 
 /// R1's bisection: the largest `x` in [lo, hi] to `tol` at which the trim holds with the
 /// throttle below 1, and the trim there. None unless lo holds and hi doesn't.
-fn full_throttle(
+pub(super) fn full_throttle(
     mut lo: f64,
     mut hi: f64,
     tol: f64,
