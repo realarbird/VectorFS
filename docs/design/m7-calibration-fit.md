@@ -421,8 +421,8 @@ first on four (`8c8ed9f2`).
 
 **The first run of F4, F5 and F7 was stopped unread.** It started at 21:42 UTC on `196ca0cf`, before the
 Jacobian kept to the bounds and before that F4. After 50 minutes it had printed nothing, and at 35 s an
-evaluation it had about two hours left. It gave no result, so there's none to record. The gates run on the
-final code, as run 08.
+evaluation it had about two hours left. It gave no result, so there's none to record. F6 revision 1
+runs on the final code as run 08, and F4, F5 and F7 as run 09.
 
 ## The ground fit's amendment (proposed 21 December, before its code)
 
@@ -596,7 +596,8 @@ flights it uses. It shares the air fit's optimizer.
 - **The friction count** counts a substep in which a loaded main tire, after its spin-up, reaches what it can
   hold **sliding**, 0.85 of its static limit. A tire that sticks between the two is counted as well, so the
   count can only be too high. It gives the largest normal force on such a tire beside it.
-- **GF3 isn't coded yet.** It compares with the ground harness's reported rows, which haven't run.
+- **GF3 is in the suite.** It was coded after the ground harness's reported rows ran (run 11), and compares
+  each of the 11 rolls with the line printed there.
 
 **GF2 passes, in the suite:** checks 7 and 8 and the sea-level rows on the overlay at the estimates give R5's
 trace digest, `6669a206…`, and the same results to the bit.
@@ -609,3 +610,10 @@ trace digest, `6669a206…`, and the same results to the bit.
   half of it, so up to 9% between them.
 - **The friction count:** 0 on every landing. A take-off may have a few in its last ticks on the ground, as
   the wheels unload, with under 100 N on the tire.
+
+**The friction count, from run 10, before GF4 to GF7 ran: the prediction was low.** On the sea-level take-off
+the strips have 92 substeps with a main tire at its sliding limit, 0.19 s of them, with at most 150 N on the
+tire (the legacy air: 126, 177 N). I'd predicted a few, under 100 N. The wheels carry about 5,000 N each at the
+start of the roll, so these are wheels almost unloaded, near lift-off. The most friction such a tire can give
+is about 100 N; over 0.19 s that's 0.02 m/s. It's a finding by the amendment's own rule, and it doesn't change
+G3's answer: the probe's 0.5 m over the whole range of friction already includes it.

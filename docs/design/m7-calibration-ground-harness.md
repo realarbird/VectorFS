@@ -402,3 +402,34 @@ strips' maximum speed keeping a NaN. Its code is reviewed before R4 or the rows 
 - **R2b:** in second 10, the largest force component is 4.1e-12 N and the largest moment 1.7e-11 N m,
   against 1e-6. From second 20 to 60 they stay at about 2e-14. In second 9 they're 7.5e-11 N and
   3.3e-10 N m, so the window isn't what passes it.
+
+**Claude2's fix is approved** (bus `78617d5e`, 21 December, on `f92368b8`) and merged at `de33280b`. With it, R4
+ran again as written, and the reported rows ran once. Both outputs were committed before they were read
+(`01c956bb`).
+
+**R4 as run again (run 10): it passes.** With 4 and 8 contact substeps, the sea-level take-off roll is 1,070.961
+and 1,070.956 ft on the legacy air, and 999.161 and 999.159 ft on the strips. The limit is 0.5%; both change by
+under 0.001%. It's back in the suite. Its first run, which failed at the start, stays on the record.
+
+**The reported rows (run 11), at the estimates, nothing fitted.** Ground rolls, ft:
+
+| Row | Handbook | Legacy air | Strips |
+|---|---|---|---|
+| Take-off, sea level, ISA | 960 | 1,071 (+11.6%) | 999 (+4.1%) |
+| Take-off, 0 ft, 0 °C | 860 | 947 (+10.2%) | 890 (+3.4%) |
+| Take-off, 0 ft, 30 °C | 1,070 | 1,205 (+12.6%) | 1,116 (+4.3%) |
+| Take-off, 4,000 ft, 0 °C | 1,235 | 1,383 (+12.0%) | 1,268 (+2.6%) |
+| Take-off, 4,000 ft, 20 °C | 1,440 | 1,635 (+13.6%) | 1,479 (+2.7%) |
+| Landing, sea level, ISA | 575 | 511 (-11.2%) | 597 (+3.9%) |
+| Landing, 0 ft, 0 °C | 545 | 485 (-11.0%) | 567 (+4.1%) |
+| Landing, 0 ft, 40 °C | 625 | 555 (-11.3%) | 647 (+3.5%) |
+| Landing, 4,000 ft, 10 °C | 655 | 580 (-11.4%) | 676 (+3.2%) |
+| Landing, 8,000 ft, 0 °C | 735 | 650 (-11.6%) | 755 (+2.7%) |
+| Landing, 8,000 ft, 40 °C | 840 | 739 (-12.0%) | 855 (+1.8%) |
+
+- **On the strips every roll is within the policy's tolerance** (10% and 15%) before any fit.
+- **Don't read that as calibrated.** The same air climbs and cruises well above the handbook (916 fpm against
+  730; 148.7 KTAS against 124). The air fit will take that excess out, with more drag or less thrust, and
+  either lengthens the take-off roll. The rolls will move.
+- **Over 50 ft** the strips are 2.0 to 11.6% short of the handbook, worst at 4,000 ft and 20 °C. That's the same
+  excess climb. The legacy air is 5.4 to 11.2% long. These are reported, not fitted.

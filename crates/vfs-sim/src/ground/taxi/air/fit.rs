@@ -264,6 +264,26 @@ fn parameter_file(commit: &str, run: &str, air_sha256: &str, bounds: &[Bounded; 
     serde_json::to_string_pretty(&file).expect("the parameter file") + "\n"
 }
 
+/// Gate GF3: at the estimates, each of the 11 rolls is the ground harness's reported run's, to its
+/// last printed digit.
+#[test]
+fn gf3_the_rolls_are_the_reported_run_s() {
+    let reported = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../docs/design/m7-calibration-runs/11-ground-rows.txt"
+    ));
+    let rolls = predict(Overlay::at_the_estimates(), optimizer::threads()).expect("they roll");
+    for (row, r) in rows().iter().zip(&rolls) {
+        let (flight, source) = row.source.split_once(", ").expect("its flight and its source");
+        let head = format!("{flight} | {source} | strips | roll ");
+        // The first line shares its line with the test's name.
+        let line =
+            reported.lines().find_map(|l| l.split_once(&head)).unwrap_or_else(|| panic!("no {head}")).1;
+        let printed = line.split_once(" ft ").expect("a roll in ft").0;
+        assert_eq!(format!("{:.0}", r.roll_ft), printed, "{}", row.source);
+    }
+}
+
 /// Gate GF5's p*: each parameter at its estimate plus 0.3 of the way to its upper bound.
 fn known(bounds: &[Bounded; 2]) -> [f64; 2] {
     bounds.map(|b| b.estimate + 0.3 * (b.high - b.estimate))
@@ -398,11 +418,34 @@ fn json(x: &impl serde::Serialize) -> String {
     serde_json::to_string(x).expect("it serializes")
 }
 
-/// G2's lower bound carries the thrust's factor, and a start under it is brought to it.
+/// Brakes under the propeller's pull don't hold the airplane, and the row fails by name. Brakes past
+/// what the pavement holds slide the main tires, and the flight counts it; the trainer's don't reach
+/// it.
+#[test]
+fn the_flights_report_brakes_that_do_not_hold_and_tires_that_slide() {
+    let rows = rows();
+    let on = |brake_nm: f64| Overlay { brake_nm, ..Overlay::at_the_estimates() };
+    let [weak, strong, own] = std::thread::scope(|scope| {
+        [(&rows[0], 120.0), (&rows[5], 3000.0), (&rows[5], 230.0)]
+            .map(|(row, brake)| scope.spawn(move || roll(row, on(brake))))
+            .map(|flight| flight.join().expect("a flight"))
+    });
+    let weak = weak.expect_err("120 N m can't hold full throttle");
+    assert!(weak.starts_with("the brakes didn't hold it: "), "{weak}");
+    let (strong, own) = (strong.expect("it lands"), own.expect("it lands"));
+    eprintln!("sliding substeps: {} at 3,000 N m, {} at 230", strong.slides.substeps, own.slides.substeps);
+    assert!(strong.slides.substeps > 100 && strong.slides.largest_normal_n > 1000.0, "{strong:?}");
+    assert!(own.slides.substeps < strong.slides.substeps / 10, "{own:?}");
+}
+
+/// The amendment's table and its two changes to the algorithm. G2's lower bound carries the thrust's
+/// factor, and a start under it is brought to it.
 #[test]
 fn the_start_is_inside_the_bounds() {
     let mut air = air::estimates();
-    assert_eq!(parameters(&air)[1].low, 195.0);
+    let table = parameters(&air).map(|b| [b.estimate, b.low, b.high, b.sigma]);
+    assert_eq!(table, [[0.018, 0.009, 0.035, 0.008], [230.0, 195.0, 400.0, 60.0]]);
+    assert_eq!((STEPPED.step, STEPPED.smallest_decrease), (0.1, 1e-4));
     assert_eq!(start(&parameters(&air)), [0.018, 230.0]);
     air[A6] = 1.2;
     let bounds = parameters(&air);

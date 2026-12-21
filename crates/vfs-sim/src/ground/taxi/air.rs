@@ -791,7 +791,6 @@ fn r3_the_strips_take_off_and_land() {
 /// Gate R4: the handbook-technique take-off at the handbook's sea-level row, at the contact
 /// step and at half of it: the ground roll agrees to 0.5%, on each air.
 #[test]
-#[ignore = "R4 failed on the strips as written (21 December), in review: m7-calibration-ground-harness.md, 'As run'"]
 fn r4_the_contact_step_converges() {
     for strips in [false, true] {
         let [four, eight] = [4, 8].map(|n| take_off(Field::default(), strips, n));
