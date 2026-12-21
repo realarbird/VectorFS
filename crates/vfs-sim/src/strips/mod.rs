@@ -26,6 +26,8 @@ mod diagnostic;
 #[cfg(test)]
 mod explore7;
 #[cfg(test)]
+mod explore_r4;
+#[cfg(test)]
 mod fade;
 #[cfg(test)]
 mod fixture;
