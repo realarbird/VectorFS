@@ -1,0 +1,160 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::explore_r4::explore_r4_the_residual_at_rest --include-ignored --nocapture --test-threads=1
+# commit: 262d3ff84391dfce7552878c193d8778f6485033
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-21T21:03:19Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (.cache/runtime/target/claude2/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::explore_r4::explore_r4_the_residual_at_rest ... 1. One parked input, level, at 700 rpm: only the datum's forward speed set, the rates 0
+datum m/s   fastest m/s   ρ           ρ over fastest   force N                               as admitted
+   (thrust 150.4 N, ground Some(Ground { normal: [1.6653345369377348e-16, 2.220446049250313e-16, -1.0000000000000007], datum_height: 1.3399539161473513 }))
+0.000e0     9.1045        1.601e-16   1.601e-16        [-1.061925, +0.000000, +3.462737]  converges
+1.000e-21   9.1045        1.457e6     1.601e-16        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-20   9.1045        1.457e5     1.601e-16        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-19   9.1045        1.457e4     1.601e-16        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-18   9.1045        1.457e3     1.601e-16        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-17   9.1045        1.457e2     1.601e-16        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-16   9.1045        1.207e1     1.326e-16        [-1.061925, -0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-15   9.1045        1.457e0     1.601e-16        [-1.061925, -0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-14   9.1045        1.275e-1    1.401e-16        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-13   9.1045        1.457e-2    1.601e-16        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-12   9.1045        1.640e-3    1.801e-16        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-11   9.1045        6.897e-5    7.576e-17        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-10   9.1045        1.448e-5    1.591e-16        [-1.061925, +0.000000, +3.462737]  the wing's solve fails: Residual
+1.000e-9    9.1045        1.897e-6    2.083e-16        [-1.061925, -0.000000, +3.462737]  the tail's solve fails: Residual
+1.000e-8    9.1045        1.093e-7    1.201e-16        [-1.061925, -0.000000, +3.462737]  converges
+1.000e-7    9.1045        1.676e-8    1.840e-16        [-1.061925, -0.000000, +3.462737]  converges
+1.000e-6    9.1045        9.655e-10   1.060e-16        [-1.061925, -0.000000, +3.462732]  converges
+1.000e-5    9.1045        1.640e-10   1.801e-16        [-1.061928, -0.000000, +3.462678]  converges
+1.000e-4    9.1045        8.690e-12   9.544e-17        [-1.061957, -0.000000, +3.462145]  converges
+1.000e-3    9.1045        1.738e-12   1.909e-16        [-1.062243, -0.000000, +3.456911]  converges
+1.000e-2    9.1045        1.552e-13   1.705e-16        [-1.064104, -0.000000, +3.410637]  converges
+1.000e-1    9.1057        2.759e-14   3.030e-16        [-1.082577, +0.000000, +3.169058]  converges
+1.000e0     9.1651        2.234e-15   2.438e-16        [-1.508812, -0.000000, -3.347010]  converges
+1.000e1     13.5409       9.495e-16   7.012e-16        [-26.180056, -0.000000, -379.055239]  converges
+
+2. The same at 0 rpm
+datum m/s   fastest m/s   ρ           ρ over fastest   force N                               as admitted
+   (thrust 0.0 N)
+0.000e0     0.0000        0.000e0     NaN              [+0.000000, +0.000000, +0.000000]  converges
+1.000e-20   0.0000        1.135e-15   1.135e-15        [-0.000000, +0.000000, -0.000000]  converges
+1.000e-15   0.0000        6.821e-16   6.820e-16        [-0.000000, -0.000000, -0.000000]  converges
+1.000e-12   0.0000        1.143e-15   1.143e-15        [-0.000000, +0.000000, -0.000000]  converges
+1.000e-9    0.0000        1.040e-15   1.040e-15        [-0.000000, +0.000000, -0.000000]  converges
+1.000e-6    0.0000        7.990e-16   7.989e-16        [-0.000000, -0.000000, -0.000000]  converges
+1.000e-3    0.0010        1.042e-15   1.042e-15        [-0.000000, -0.000000, -0.000004]  converges
+
+3. Parked states as `create_state` makes them, at 700 rpm: pitch by heading
+pitch° heading° |rates| rad/s  attitude moved by its normalization  datum m/s   fastest m/s   ρ           ρ over fastest   force N                               as admitted
+0.00   0        0.000e0        false 0.000e0     9.1045        1.601e-16   1.601e-16        [-1.061925, +0.000000, +3.462737]  converges
+0.00   45       0.000e0        false 0.000e0     9.1045        2.273e-16   2.273e-16        [-1.061925, +0.000000, +3.462737]  converges
+0.00   90       4.886e-20      true  4.735e-22   9.1045        3.642e6     1.894e-16        [-1.061925, -0.000000, +3.462737]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.894e-16   1.894e-16        [-1.061925, -0.000000, +3.462737]  converges
+0.00   144      5.946e-20      true  6.571e-22   9.1045        2.624e6     1.894e-16        [-1.061925, -0.000000, +3.462737]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.894e-16   1.894e-16        [-1.061925, -0.000000, +3.462737]  converges
+0.00   200      4.898e-20      true  5.951e-22   9.1045        2.897e6     1.894e-16        [-1.061925, -0.000000, +3.462737]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.894e-16   1.894e-16        [-1.061925, -0.000000, +3.462737]  converges
+0.00   270      4.886e-20      true  4.735e-22   9.1045        2.549e6     1.326e-16        [-1.061925, -0.000000, +3.462737]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.326e-16   1.326e-16        [-1.061925, -0.000000, +3.462737]  converges
+0.00   333      7.423e-20      true  3.204e-22   9.1045        5.382e6     1.894e-16        [-1.061925, -0.000000, +3.462737]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.894e-16   1.894e-16        [-1.061925, -0.000000, +3.462737]  converges
+1.00   0        4.558e-20      true  1.289e-22   9.1045        5.352e6     7.576e-17        [-1.062058, -0.000000, +3.471031]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        7.576e-17   7.576e-17        [-1.062058, -0.000000, +3.471031]  converges
+1.00   45       5.946e-20      true  2.871e-22   9.1045        4.372e6     1.379e-16        [-1.062058, -0.000000, +3.471031]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.379e-16   1.379e-16        [-1.062058, -0.000000, +3.471031]  converges
+1.00   90       1.364e-19      true  1.244e-21   9.1045        1.010e6     1.380e-16        [-1.062058, -0.000000, +3.471031]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.380e-16   1.380e-16        [-1.062058, -0.000000, +3.471031]  converges
+1.00   144      0.000e0        false 0.000e0     9.1045        1.379e-16   1.379e-16        [-1.062058, -0.000000, +3.471031]  converges
+1.00   200      5.829e-20      true  6.399e-22   9.1045        2.112e6     1.485e-16        [-1.062058, -0.000000, +3.471031]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.485e-16   1.485e-16        [-1.062058, -0.000000, +3.471031]  converges
+1.00   270      5.790e-20      true  5.035e-22   9.1045        2.496e6     1.380e-16        [-1.062058, -0.000000, +3.471031]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.380e-16   1.380e-16        [-1.062058, -0.000000, +3.471031]  converges
+1.00   333      8.551e-20      true  4.948e-22   9.1045        2.540e6     1.380e-16        [-1.062058, +0.000000, +3.471031]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.380e-16   1.380e-16        [-1.062058, +0.000000, +3.471031]  converges
+2.00   0        4.299e-20      true  1.937e-22   9.1045        5.642e6     1.201e-16        [-1.062220, +0.000000, +3.480831]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.201e-16   1.201e-16        [-1.062220, +0.000000, +3.480831]  converges
+2.00   45       5.946e-20      true  2.871e-22   9.1045        5.076e6     1.601e-16        [-1.062220, -0.000000, +3.480831]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        2.652e-16   2.652e-16        [-1.062220, -0.000000, +3.480831]  converges
+2.00   90       0.000e0        false 0.000e0     9.1045        1.201e-16   1.201e-16        [-1.062220, +0.000000, +3.480831]  converges
+2.00   144      5.829e-20      true  6.399e-22   9.1045        3.773e6     2.651e-16        [-1.062220, -0.000000, +3.480831]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        2.652e-16   2.652e-16        [-1.062220, -0.000000, +3.480831]  converges
+2.00   200      3.388e-20      true  4.182e-22   9.1045        2.614e6     1.201e-16        [-1.062220, +0.000000, +3.480831]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.201e-16   1.201e-16        [-1.062220, +0.000000, +3.480831]  converges
+2.00   270      5.792e-20      true  4.891e-22   9.1045        2.235e6     1.201e-16        [-1.062220, +0.000000, +3.480831]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        1.201e-16   1.201e-16        [-1.062220, +0.000000, +3.480831]  converges
+2.00   333      5.829e-20      true  2.451e-22   9.1045        9.851e6     2.651e-16        [-1.062220, -0.000000, +3.480831]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1045        2.652e-16   2.652e-16        [-1.062220, -0.000000, +3.480831]  converges
+3.00   0        3.405e-20      true  4.525e-23   9.1044        3.049e7     1.515e-16        [-1.062420, +0.000000, +3.492451]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062420, +0.000000, +3.492451]  converges
+3.00   45       7.423e-20      true  3.204e-22   9.1044        4.306e6     1.515e-16        [-1.062420, -0.000000, +3.492451]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062420, -0.000000, +3.492451]  converges
+3.00   90       6.063e-20      true  5.399e-22   9.1044        2.555e6     1.515e-16        [-1.062420, -0.000000, +3.492451]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062420, -0.000000, +3.492451]  converges
+3.00   144      0.000e0        false 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062420, +0.000000, +3.492451]  converges
+3.00   200      5.790e-20      true  6.340e-22   9.1044        2.176e6     1.515e-16        [-1.062420, +0.000000, +3.492451]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062420, +0.000000, +3.492451]  converges
+3.00   270      0.000e0        false 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062420, -0.000000, +3.492451]  converges
+3.00   333      5.071e-20      true  1.810e-22   9.1044        7.622e6     1.515e-16        [-1.062420, +0.000000, +3.492451]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062420, +0.000000, +3.492451]  converges
+4.00   0        4.339e-20      true  2.077e-22   9.1044        6.642e6     1.515e-16        [-1.062667, -0.000000, +3.506264]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062667, -0.000000, +3.506264]  converges
+4.00   45       8.491e-20      true  5.744e-22   9.1044        2.402e6     1.515e-16        [-1.062667, -0.000000, +3.506264]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062667, -0.000000, +3.506264]  converges
+4.00   90       8.812e-20      true  7.609e-22   9.1044        2.040e6     1.705e-16        [-1.062667, -0.000000, +3.506264]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.705e-16   1.705e-16        [-1.062667, -0.000000, +3.506264]  converges
+4.00   144      5.750e-20      true  5.923e-22   9.1044        2.620e6     1.705e-16        [-1.062667, -0.000000, +3.506264]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.705e-16   1.705e-16        [-1.062667, -0.000000, +3.506264]  converges
+4.00   200      3.455e-20      true  4.270e-22   9.1044        3.634e6     1.705e-16        [-1.062667, -0.000000, +3.506264]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.705e-16   1.705e-16        [-1.062667, -0.000000, +3.506264]  converges
+4.00   270      0.000e0        false 0.000e0     9.1044        2.083e-16   2.083e-16        [-1.062667, -0.000000, +3.506264]  converges
+4.00   333      5.946e-20      true  2.871e-22   9.1044        4.804e6     1.515e-16        [-1.062667, -0.000000, +3.506264]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062667, -0.000000, +3.506264]  converges
+4.50   0        0.000e0        false 0.000e0     9.1044        1.705e-16   1.705e-16        [-1.062815, +0.000000, +3.514213]  converges
+4.50   45       0.000e0        false 0.000e0     9.1044        1.705e-16   1.705e-16        [-1.062815, +0.000000, +3.514213]  converges
+4.50   90       8.811e-20      true  7.644e-22   9.1044        3.609e6     3.030e-16        [-1.062815, -0.000000, +3.514213]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        3.030e-16   3.030e-16        [-1.062815, -0.000000, +3.514213]  converges
+4.50   144      5.829e-20      true  6.399e-22   9.1044        2.867e6     2.015e-16        [-1.062815, -0.000000, +3.514213]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        2.015e-16   2.015e-16        [-1.062815, -0.000000, +3.514213]  converges
+4.50   200      8.443e-20      true  8.597e-22   9.1044        2.134e6     2.015e-16        [-1.062815, +0.000000, +3.514213]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        2.015e-16   2.015e-16        [-1.062815, +0.000000, +3.514213]  converges
+4.50   270      0.000e0        false 0.000e0     9.1044        1.894e-16   1.894e-16        [-1.062815, +0.000000, +3.514213]  converges
+4.50   333      7.147e-20      true  3.613e-22   9.1044        8.114e6     3.220e-16        [-1.062815, +0.000000, +3.514213]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        3.220e-16   3.220e-16        [-1.062815, +0.000000, +3.514213]  converges
+5.00   0        3.030e-20      true  8.094e-23   9.1044        9.517e6     8.461e-17        [-1.062977, +0.000000, +3.522728]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        8.461e-17   8.461e-17        [-1.062977, +0.000000, +3.522728]  converges
+5.00   45       1.023e-19      true  5.960e-22   9.1044        1.834e6     1.201e-16        [-1.062977, +0.000000, +3.522728]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.201e-16   1.201e-16        [-1.062977, +0.000000, +3.522728]  converges
+5.00   90       0.000e0        false 0.000e0     9.1044        1.485e-16   1.485e-16        [-1.062977, +0.000000, +3.522728]  converges
+5.00   144      6.136e-20      true  6.849e-22   9.1044        3.192e6     2.401e-16        [-1.062977, +0.000000, +3.522728]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        2.401e-16   2.401e-16        [-1.062977, +0.000000, +3.522728]  converges
+5.00   200      1.235e-19      true  1.435e-21   9.1044        8.073e5     1.273e-16        [-1.062977, +0.000000, +3.522728]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.273e-16   1.273e-16        [-1.062977, +0.000000, +3.522728]  converges
+5.00   270      0.000e0        false 0.000e0     9.1044        2.401e-16   2.401e-16        [-1.062977, +0.000000, +3.522728]  converges
+5.00   333      5.071e-20      true  1.810e-22   9.1044        7.622e6     1.515e-16        [-1.062977, +0.000000, +3.522728]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        1.515e-16   1.515e-16        [-1.062977, +0.000000, +3.522728]  converges
+6.00   0        0.000e0        false 0.000e0     9.1044        4.933e-3    4.933e-3         [-1.063406, +0.000000, +3.537067]  converges
+6.00   45       7.785e-20      true  4.384e-22   9.1044        1.024e20    4.933e-3         [-1.063406, +0.000000, +3.537067]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        4.933e-3    4.933e-3         [-1.063406, +0.000000, +3.537067]  converges
+6.00   90       6.063e-20      true  5.399e-22   9.1044        8.319e19    4.933e-3         [-1.063406, +0.000000, +3.537067]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        4.933e-3    4.933e-3         [-1.063406, +0.000000, +3.537067]  converges
+6.00   144      0.000e0        false 0.000e0     9.1044        4.933e-3    4.933e-3         [-1.063406, +0.000000, +3.537067]  converges
+6.00   200      0.000e0        false 0.000e0     9.1044        4.933e-3    4.933e-3         [-1.063406, -0.000000, +3.537067]  converges
+6.00   270      4.889e-20      true  4.621e-22   9.1044        9.718e19    4.933e-3         [-1.063406, +0.000000, +3.537067]  the wing's solve fails: Residual
+       the same with the motion exactly 0: 0.000e0     9.1044        4.933e-3    4.933e-3         [-1.063406, +0.000000, +3.537067]  converges
+6.00   333      0.000e0        false 0.000e0     9.1044        4.933e-3    4.933e-3         [-1.063406, -0.000000, +3.537067]  converges
+datum speed exactly 0: 16 converge, 0 fail
+datum speed not 0:     0 converge, 40 fail
+the largest ρ 1.024e20; the largest over the fastest onset 4.933e-3
+
+4. The rates left by the attitude's normalization, at R4's pitch and heading 0
+as stored:  [0.0, 0.0, 0.0]
+normalized: [0.0, 0.0, 0.0]
+against ε |Ω|: [0.0, 0.0, 1.6191747942428947e-20]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 364 filtered out; finished in 0.04s
+
+
+# end: 2026-12-21T21:03:19Z, exit 0
