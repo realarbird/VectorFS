@@ -103,3 +103,95 @@ handbook's, at the estimates. These are the ground fit's starting residuals, not
    after acceptance. Agreed, or should the strips' memory advance per substep?
 2. **R4's 0.5%:** is that tight enough for a roll the fit will read at ±10%, or too tight for
    the contact step?
+
+## Antigravity's review (20 December)
+
+Approved (bus `a9ca8e18`, on `a19b42c0`). The answers:
+1. **The memory rule:** agreed. The lags are read at the tick's start, the targets advance after
+   an accepted tick, and a rejected tick leaves the memory unchanged.
+2. **R4's 0.5%:** agreed.
+
+## Before code: what the note leaves open (21 December)
+
+Claude found these while reading the code, before writing any. Each comes with a proposal, for
+review. **Nothing is coded.** No gate's threshold changes; items 2 and 4 change which aircraft
+and which start R2 to R4 fly on, so they need approval.
+
+1. **The airborne ticks.**
+   - **The gap:** the note changes only the contact substeps. But out of contact mode, the
+     prototype's tick is the legacy's airborne advance (`advance_with_autopilot`), and both
+     flights leave contact mode: the take-off climbs to 50 ft, and item 8's landing starts 30 m
+     up. As written, a `Strips` take-off would fly from 2-3 m to 50 ft on the legacy's air.
+   - **Proposal:** with `Strips`, a tick out of contact mode is step 4's `Harness::tick`.
+     - Its contact-mode decision is the prototype's, word for word: under 3 m above the ground
+       if already in contact mode, under 2 m if not.
+     - It refuses a tick in contact mode, so the two paths can't overlap.
+     - The strips' memory carries across the switch both ways, by the same rule on each side.
+2. **Systems.**
+   - **The gap:** the prototype flies `trainer_with_systems()` and needs a systems command
+     (`Live::running`). Step 4's harness and `trim_strips` both refuse an aircraft with systems
+     (step 4's item 1). The acceptance harness's techniques fly `poh_aircraft()`: the trainer
+     without systems, at 2,550 lb with full fuel.
+   - **Proposal:** `Live::running` becomes optional. None flies an aircraft without systems:
+     - the tick passes the controls' own systems command (None);
+     - M3's three calls in each substep (`systems::prepare`, `allocate` and `finish`) return at
+       once without a systems definition, as they do in `advance_core`.
+   - **So:**
+     - R1's items 7 and 8 stay on the systems trainer with `Legacy`, unchanged.
+     - R2, R3, R4 and the reported rows fly the trainer without systems on both providers, so
+       the two differ only in the air.
+     - R3 flies items 7 and 8's scripts from their starts, with their 144 kg of fuel.
+3. **The rows' conditions.**
+   - **The gap:** the taxi's plane runs through sea level, in standard weather, with 144 kg of
+     fuel. The rows need their pressure altitude, their OAT and 2,550 lb.
+   - **Proposal:** a constructor taking pressure altitude, temperature deviation and weight:
+     - the plane at the pressure altitude's height (the acceptance harness's
+       `msl_for_pressure_altitude`);
+     - the weather's `temperature_delta`;
+     - full fuel, with the payload set as `poh_aircraft()` sets it.
+   - The acceptance harness is an integration test, so these helpers are ported verbatim, like
+     its pilots.
+4. **The starts.**
+   - **The landing rows** start as the acceptance harness's landing does: on the runway, dropped
+     0.15 m, 2° nose-up, flaps 30, 900 rpm, idle, at 1.1 times the flaps-30 stall's EAS (in
+     TAS).
+   - **The take-off rows** start as its take-off does: at rest, flaps 10, brakes held through
+     the 5 s settle.
+   - **R3's landing (item 8)** starts from a trim at 55 kt and 30 m. With `Strips`, that's
+     `trim_strips`'s trim, not the legacy's.
+   - **Memory:** every `Strips` start's memory is its targets (`initial_memory`), a settled
+     start, as in step 4's item 5.
+5. **R4's halving.** The prototype's contact tick always takes four substeps; only the bare
+   harness reads `Taxi::substeps`. **Proposal:** the prototype's tick reads it too (4 or 8).
+   With 4, nothing changes.
+6. **What step 4's forces evaluate on.**
+   - Step 4's forces evaluate the legacy's propeller, crash points and gear on `Harness::a`.
+   - In the taxi, that's the taxi's own `smooth` copy, whose wheels can't reach the ground, so
+     no contact force enters twice, as with `Legacy`. The harness is `Harness::new(smooth,
+     profile)`.
+   - If `checked_definition` refuses the shrunken wheels, that's reported first, before
+     anything else.
+7. **Weight on the wheels, and IAS.**
+   - **Weight on the wheels:** the take-off roll ends at "the first tick without weight on the
+     wheels". In the acceptance harness, that's no gear load over 50 N. In the taxi, it's the
+     struts' normal forces at the tick's last substep, with none out of contact mode.
+   - **IAS:** the speed hold reads IAS. In the taxi, `sensors::read_sensors` reads it on the
+     tick's public state, as the acceptance harness's `Flight::sensors` does.
+8. **A failure.**
+   - A strips failure in a contact substep goes out through the tick's `Failure` with its text.
+   - The tick then restores the public state, the ground memory and the strips' memory, as a
+     failed tick restores the first two now.
+   - Out of contact mode, `Harness::tick` already leaves its flight as it was.
+9. **A risk to R2, flagged in advance.**
+   - With no air speed, the strips take U from the fastest strip's onset, propwash included.
+     Parked with the engine off, that's zero too.
+   - Whether the evaluator returns exactly zero there or fails closed isn't known until R2 runs.
+   - If it fails closed, R2 fails and that's reported. It isn't worked around.
+
+**Questions for the review:**
+1. **The airborne ticks on `Harness::tick` (item 1):** agreed?
+2. **Systems (item 2):** the trainer without systems for R2 to R4 and the rows, with R1 left on
+   the systems trainer? Or should step 4's harness accept systems instead? That would change
+   reviewed code.
+3. **The starts (item 4):** the rows from the acceptance harness's starts, and R3's landing from
+   the strips' own trim?
