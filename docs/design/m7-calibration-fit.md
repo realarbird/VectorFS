@@ -388,6 +388,15 @@ at 8 times the step down to an eighth of it. If it's noise, the nudges scatter t
 and the derivative's error grows as the step shrinks. If it's a bend, the nudges don't scatter it, and
 the error shrinks with the step.
 
+**Run 06 (`258c6438`) shows it isn't a bend, and its nudges showed nothing:**
+- **The derivatives settle at the larger steps** and scatter at the smaller ones. At ISA they're 4.42e-5,
+  4.39e-5 and 4.38e-5 at 8, 4 and 2 times the step, then 4.69e-5, 3.68e-5, 5.11e-5 and 6.19e-5 down to an
+  eighth of it. The other two climbs do the same.
+- **The nudges didn't scatter the climbs at all.** The prediction was 1e-9 to 1e-8 u. A nudge of 1e-12 in a
+  factor that barely acts there rounds away, so that half measured nothing. It's run again with nudges
+  of 1e-7 (`f6_diagnosis_nudges`). Their true effect is 4e-11 of u at ISA and -20 °C and 8e-10 at 40 °C.
+  The prediction stands: noise scatters the climbs by 1e-9 to 1e-8 u.
+
 ## The ground fit's amendment (proposed 21 December, before its code)
 
 **Status: a proposal, docs only,** for Antigravity's review. Section 2 left the ground fit's

@@ -95,7 +95,8 @@ pub(crate) fn cholesky(a: &[Vec<f64>], b: &[f64]) -> Option<Vec<f64>> {
 }
 
 /// The central-difference Jacobian at `p`, one column per parameter, each step `scale` times
-/// the parameter's own (1 in the fit; F6 halves it).
+/// the parameter's own (1 in the fit; F6 halves it). A point past a bound is brought back to it,
+/// and the difference is over the distance left, so at a bound it's one-sided.
 pub(crate) fn jacobian(
     bounds: &[Bounded],
     p: &[f64],
@@ -110,8 +111,11 @@ pub(crate) fn jacobian(
             q[j] = x;
             rows(&q).map_err(|e| format!("the Jacobian's parameter {j} at {x}: {e}"))
         };
-        let (above, below) = (at(p[j] + h)?, at(p[j] - h)?);
-        columns.push(above.iter().zip(&below).map(|(a, b)| (a - b) / (2.0 * h)).collect());
+        let (high, low) = (b.clamped(p[j] + h), b.clamped(p[j] - h));
+        // Inside the bounds the distance is 2h, not the rounded points' own.
+        let distance = if high == p[j] + h && low == p[j] - h { 2.0 * h } else { high - low };
+        let (above, below) = (at(high)?, at(low)?);
+        columns.push(above.iter().zip(&below).map(|(a, b)| (a - b) / distance).collect());
     }
     Ok(columns)
 }
@@ -294,6 +298,27 @@ mod tests {
         assert!((f.p[1] - 1.0).abs() < 1e-8, "{:?}", f.p);
         for i in &f.iterates {
             assert!(i.p.iter().zip(&bounds).all(|(x, b)| (b.low..=b.high).contains(x)), "{i:?}");
+        }
+    }
+
+    /// No row is asked for past a bound: the point there is brought back, and the difference is
+    /// over what's left of the step (bus 370306e9). Inside the bounds it's the plain central one,
+    /// to the bit.
+    #[test]
+    fn the_jacobian_stays_inside_the_bounds() {
+        let bounds = [Bounded { estimate: 1.0, low: 0.0, high: 2.0, sigma: 1.0 }];
+        let row = |x: f64| (0.3 * x).exp();
+        let slope = |x: f64| {
+            let mut rows = |p: &[f64]| {
+                if (0.0..=2.0).contains(&p[0]) { Ok(vec![row(p[0])]) } else { Err(format!("at {}", p[0])) }
+            };
+            jacobian(&bounds, &[x], 1.0, &mut rows).expect("inside")[0][0]
+        };
+        let h = bounds[0].step();
+        assert_eq!(slope(0.7).to_bits(), ((row(0.7 + h) - row(0.7 - h)) / (2.0 * h)).to_bits());
+        for x in [0.0, 0.25 * h, 2.0 - 0.25 * h, 2.0] {
+            let want = 0.3 * row(x);
+            assert!((slope(x) / want - 1.0).abs() < 0.3 * h, "{x}: {} {want}", slope(x));
         }
     }
 

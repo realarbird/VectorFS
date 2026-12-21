@@ -128,6 +128,21 @@ fn f6_the_derivatives_are_smooth() {
     assert!(failed.is_empty(), "{failed:#?}");
 }
 
+/// The three rows F6 failed on.
+fn sea_level_climbs() -> [String; 3] {
+    ["ISA", "-20 C", "40 C"].map(|w| format!("figure 5-6, page 5-17: 0 ft, 74 KIAS, {w}"))
+}
+
+/// The residual of the row at `source` with A4 at `x` and the rest at their estimates.
+fn at_cl_max(source: &str, x: f64) -> f64 {
+    let row = rows().into_iter().find(|r| r.source == source).expect("the row");
+    let mut p = estimates();
+    p[3] = x;
+    let h = overlaid(poh_aircraft(), &p).expect("the overlay");
+    let got = rows::predict_only(&h, source).expect("it climbs");
+    row.channel.residual(row.observed, got[0].value)
+}
+
 /// F6's diagnosis (run 03 failed on three entries): A4's derivative of each of the three
 /// sea-level climbs at eight times to an eighth of the step, and the climb itself at nudges of A4
 /// too small to matter. Noise in a flight's value makes a derivative's error double as the step
@@ -135,20 +150,12 @@ fn f6_the_derivatives_are_smooth() {
 #[test]
 #[ignore = "F6's diagnosis: m7-calibration-fit.md; by hand, in release"]
 fn f6_diagnosis() {
-    let (j, b) = (3, PARAMETERS[3]);
-    let rows = rows();
-    let sources = ["ISA", "-20 C", "40 C"].map(|w| format!("figure 5-6, page 5-17: 0 ft, 74 KIAS, {w}"));
+    let b = PARAMETERS[3];
+    let sources = sea_level_climbs();
     let lines: Vec<String> = std::thread::scope(|scope| {
         let flights = sources.each_ref().map(|source| {
-            let row = rows.iter().find(|r| r.source == *source).expect("the row");
             scope.spawn(move || {
-                let value = |x: f64| {
-                    let mut p = estimates();
-                    p[j] = x;
-                    let h = overlaid(poh_aircraft(), &p).expect("the overlay");
-                    let got = rows::predict_only(&h, source).expect("it climbs");
-                    row.channel.residual(row.observed, got[0].value)
-                };
+                let value = |x: f64| at_cl_max(source, x);
                 let mut out = format!("{source}\n");
                 let nudged: Vec<f64> = (-4..=4).map(|k| value(b.estimate + f64::from(k) * 1e-12)).collect();
                 let (low, high) =
@@ -167,6 +174,30 @@ fn f6_diagnosis() {
         });
         flights.map(|f| f.join().expect("the flights")).to_vec()
     });
-    println!("{}: the derivative of (climb - observed) / u", NAMES[j]);
+    println!("{}: the derivative of (climb - observed) / u", NAMES[3]);
     print!("{}", lines.concat());
+}
+
+/// The diagnosis's second half again: run 06's nudges of 1e-12 round away. Nine values of A4,
+/// 1e-7 apart, should move each climb by its slope times 8e-7: 4e-11 of u at ISA and -20 C, and
+/// 8e-10 at 40 C. Any more is noise.
+#[test]
+#[ignore = "F6's diagnosis: m7-calibration-fit.md; by hand, in release"]
+fn f6_diagnosis_nudges() {
+    let sources = sea_level_climbs();
+    std::thread::scope(|scope| {
+        let flights = sources.each_ref().map(|source| {
+            scope.spawn(move || {
+                let at = |k: i32| at_cl_max(source, PARAMETERS[3].estimate + f64::from(k) * 1e-7);
+                let values: Vec<f64> = (-4..=4).map(at).collect();
+                values.iter().map(|v| v - values[4]).collect::<Vec<f64>>()
+            })
+        });
+        for (source, flight) in sources.iter().zip(flights) {
+            let off = flight.join().expect("the flights");
+            let (low, high) = off.iter().fold((0.0f64, 0.0f64), |(l, h), x| (l.min(*x), h.max(*x)));
+            let list: Vec<String> = off.iter().map(|x| format!("{x:+.1e}")).collect();
+            println!("{source}: spread {:.1e}: {}", high - low, list.join(" "));
+        }
+    });
 }
