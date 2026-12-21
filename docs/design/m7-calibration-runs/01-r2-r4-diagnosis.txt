@@ -1,0 +1,36 @@
+# command: cargo test -p vfs-sim --lib -- ground::taxi::air::r2_r4_diagnosis --ignored --exact --nocapture --test-threads 1
+# commit: 15b3e53e9c875d99fddf554e1f742d1d5a00fa49
+# host: Linux 6.18.44-fc-v3140 x86_64, 4 cpus
+# start: 2026-12-21T20:27:36Z
+
+running 1 test
+test ground::taxi::air::r2_r4_diagnosis ... R2 evaluation 0: force [0.0, 0.0, 0.0] N, moment [0.0, 0.0, 0.0] N m
+R2 evaluation 1: force [-1.0713662938822663e-5, -6.186527689143291e-12, -0.0006158470365321436] N, moment [-4.354512135189739e-10, -0.0001272862068143957, 2.734179879630318e-11] N m
+R2 evaluation 4: force [-0.00014151839219141098, -4.280893896408209e-10, -0.009206208937896346] N, moment [-2.844423706155003e-8, -0.0017990622552304884, 1.9030548576078223e-9] N m
+R2 evaluation 100: force [0.23289924573273935, -1.7031514207762797e-6, -0.08938711872943786] N, moment [3.925726459224854e-6, 4.764696740444994, -3.534903351013164e-6] N m
+R2 evaluation 2399: force [-3.8860600133574235e-9, 1.623144613620822e-12, 1.6036435931221878e-7] N, moment [4.790392994090292e-11, 8.108757935010046e-7, 1.1371454521470249e-12] N m
+R2 evaluation 2400: force [-3.0515847981290488e-9, 1.333405222803846e-12, 1.3732282956986575e-7] N, moment [4.0327679762765624e-11, 6.949835008494482e-7, 1.9766340104144132e-12] N m
+R2 evaluation 3359: force [-5.293051509112169e-10, 2.1844749446573038e-13, 1.6997025446325924e-8] N, moment [6.920862033687224e-12, 7.91298254719175e-8, -9.227402948256441e-13] N m
+R2 at the end: 0 rpm, velocity [-2.3186566590350375e-6, 8.649860673611387e-6, 1.3830824492087383e-5] m/s, rates [-6.942679018896681e-10, -1.2609021488615304e-5, 4.7142802580776594e-11] rad/s
+R2 at the end, the forces without the airframe: [0.0, 0.0, 0.0] N, [0.0, 0.0, 0.0] N m
+R4's start (handbook, sea level ISA): pitch, CG height, mass (4.504906863607022, 1.3386571854481737, 1156.6605435000001)
+check 7's start: pitch, CG height, mass (-0.0, 1.3199999993667006, 1157.0)
+at 0 rpm: R4's start Ok("converges"); check 7's start Ok("converges")
+at 100 rpm: R4's start Err("the strips failed closed: the wing's solve fails: Residual"); check 7's start Ok("converges")
+at 300 rpm: R4's start Err("the strips failed closed: the wing's solve fails: Residual"); check 7's start Ok("converges")
+at 500 rpm: R4's start Err("the strips failed closed: the wing's solve fails: Residual"); check 7's start Ok("converges")
+at 700 rpm: R4's start Err("the strips failed closed: the wing's solve fails: Residual"); check 7's start Ok("converges")
+at 1000 rpm: R4's start Err("the strips failed closed: the wing's solve fails: Residual"); check 7's start Ok("converges")
+at 1500 rpm: R4's start Err("the strips failed closed: the wing's solve fails: Residual"); check 7's start Ok("converges")
+at 2400 rpm: R4's start Err("the strips failed closed: the wing's solve fails: Residual"); check 7's start Ok("converges")
+check 7's trainer at R4's pose, 700 rpm: Ok("converges")
+R4's aircraft at check 7's attitude (level, heading 000), 700 rpm: Ok("converges")
+R4's start raised 0.05 m, 700 rpm: Err("the strips failed closed: the wing's solve fails: Residual")
+R4's start raised 0.1 m, 700 rpm: Err("the strips failed closed: the wing's solve fails: Residual")
+R4's start raised 0.2 m, 700 rpm: Err("the strips failed closed: the wing's solve fails: Residual")
+R4's start raised 0.4 m, 700 rpm: Ok("converges")
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 373 filtered out; finished in 1.82s
+
+# end: 2026-12-21T20:27:49Z
