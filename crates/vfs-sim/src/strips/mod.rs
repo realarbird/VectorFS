@@ -4,6 +4,8 @@
 
 mod evaluate;
 mod geometry;
+mod lag;
+mod propwash;
 mod section;
 mod solve;
 mod vortex;
@@ -31,15 +33,21 @@ mod gate3;
 #[cfg(test)]
 mod gate4;
 #[cfg(test)]
+mod gate5;
+#[cfg(test)]
 mod gate_b;
 #[cfg(test)]
 mod gate_e;
 #[cfg(test)]
 mod gate_e_profile;
 #[cfg(test)]
+mod gate_w;
+#[cfg(test)]
 mod legacy;
 #[cfg(test)]
 mod profile_runs;
+#[cfg(test)]
+mod report3;
 /// The trainer's frozen strip profile (docs/design/m7-strip-profile.rs, m7-strip-step1.md):
 /// test-only until its evaluator is admitted.
 #[cfg(test)]

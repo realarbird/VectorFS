@@ -194,11 +194,11 @@ pub(crate) struct Comparison {
 }
 
 /// Runs the comparison on a definition at 16, 8 and 8.
-pub(crate) fn compare(d: &StripAerodynamicsDefinition, wing_area: f64) -> Comparison {
+pub(crate) fn compare(d: &StripAerodynamicsDefinition, wing_area: f64, prop_diameter: f64) -> Comparison {
     let legacy = Legacy::new();
     let (span, chord, mass) = (legacy.a.wing_span, legacy.a.chord, legacy.mass());
     let cg = legacy.cg();
-    let p = prepare(&at_counts(d, 16, 8, 8), wing_area).expect("the definition prepares");
+    let p = prepare(&at_counts(d, 16, 8, 8), wing_area, prop_diameter).expect("the definition prepares");
     let mut columns =
         vec![("legacy", values(&mut |x: &Point| legacy.sample(x), span, chord, mass, legacy.a.wing_area))];
     let without =
@@ -257,7 +257,7 @@ impl Comparison {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::strips::fixture::definition;
+    use crate::strips::fixture::{PROP_DIAMETER_M, definition};
 
     #[test]
     fn the_legacy_sits_at_sea_level_with_fuel_0_and_no_thrust() {
@@ -283,7 +283,7 @@ mod tests {
     #[test]
     fn the_comparison_runs_on_the_fixture() {
         let (d, area) = definition(16, 8, 8);
-        let c = compare(&d, area);
+        let c = compare(&d, area, PROP_DIAMETER_M);
         assert_eq!(c.columns.len(), 5);
         let n = c.columns[0].1.len();
         assert!(c.columns.iter().all(|(_, v)| v.len() == n));

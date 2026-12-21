@@ -489,8 +489,13 @@ impl Plan {
 }
 
 /// Every formulation over the plan, one thread each, at the profile's counts (16, 8 and 8).
-pub(crate) fn run(d: &StripAerodynamicsDefinition, wing_area: f64, plan: &Plan) -> Vec<Run> {
-    let p = prepare(&at_counts(d, 16, 8, 8), wing_area).expect("the definition prepares");
+pub(crate) fn run(
+    d: &StripAerodynamicsDefinition,
+    wing_area: f64,
+    prop_diameter: f64,
+    plan: &Plan,
+) -> Vec<Run> {
+    let p = prepare(&at_counts(d, 16, 8, 8), wing_area, prop_diameter).expect("the definition prepares");
     std::thread::scope(|scope| {
         let handles: Vec<_> = formulations()
             .into_iter()
@@ -675,7 +680,7 @@ pub(crate) fn report(plan: &Plan, runs: &[Run]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::strips::fixture::definition;
+    use crate::strips::fixture::{PROP_DIAMETER_M, definition};
 
     #[test]
     fn the_diagnostic_s_sets_are_the_notes() {
@@ -769,7 +774,7 @@ mod tests {
             rate_sweeps: rate_sweeps().into_iter().step_by(331).collect(),
             slice: slice().into_iter().step_by(37).collect(),
         };
-        let runs = run(&d, area, &plan);
+        let runs = run(&d, area, PROP_DIAMETER_M, &plan);
         assert_eq!(runs.len(), 4);
         for r in &runs {
             assert_eq!(r.grid.outcomes.len(), plan.grid.len());

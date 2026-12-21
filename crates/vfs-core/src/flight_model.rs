@@ -143,6 +143,10 @@ pub struct StripAerodynamicsDefinition {
     pub body: BodyElementDefinition,
     pub interference: WingBodyInterferenceDefinition,
     pub stall_warning: StallWarningDefinition,
+    /// The propeller's slipstream on the strips (m7-strip-step3.md, item 2).
+    pub propwash: PropwashDefinition,
+    /// The tail's downwash and the fin's sidewash lags (m7-strip-step3.md, item 3).
+    pub lag: LagDefinition,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -268,6 +272,27 @@ pub struct StallWarningDefinition {
     /// against the strip's effective angle, where the stall angle is that of the polar's
     /// greatest cl.
     pub margin_rad: f64,
+}
+
+/// The propeller disk's slipstream. Its axis is the body x-axis and its radius the aircraft's
+/// `prop_diameter / 2`; momentum theory on the thrust gives the velocity at the disk, and the
+/// axial field on a semi-infinite vortex cylinder's axis carries it aft.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PropwashDefinition {
+    /// The disk's center.
+    pub hub_m: [f64; 3],
+    /// The width of the band over which a point's weight falls from 1 inside the slipstream
+    /// to 0 outside it, by smoothstep, centered on the slipstream's radius.
+    pub edge_band_m: f64,
+}
+
+/// The lags of the tail's downwash and the fin's sidewash: τ = d / max(U, this speed), d a
+/// strip's distance aft of the wing's mean quarter chord and U its onset's aft-going speed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LagDefinition {
+    pub minimum_airspeed_mps: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

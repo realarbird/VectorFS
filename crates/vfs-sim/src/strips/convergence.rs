@@ -146,14 +146,14 @@ pub(crate) fn stall_over(d16: f64, g: f64) -> bool {
 
 /// Gate 4 on a definition and its wing area: the attached clause's failures, for B and for D at
 /// ω 0.2; the past-stall clause and the dropped wake's share are printed, not failed.
-pub(crate) fn gate_4(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<String> {
+pub(crate) fn gate_4(d: &StripAerodynamicsDefinition, wing_area: f64, prop_diameter: f64) -> Vec<String> {
     let cases = cases();
     let mut failures = Vec::new();
     for (name, settings) in [("B", Settings::bounded()), ("D at ω 0.2", Settings::damped(0.2))] {
         // measured[count][case]
         let mut measured: Vec<Vec<Measured>> = Vec::new();
         for (wing, tail, fin) in COUNTS {
-            let p = prepare(&at_counts(d, wing, tail, fin), wing_area).unwrap();
+            let p = prepare(&at_counts(d, wing, tail, fin), wing_area, prop_diameter).unwrap();
             let mut scratch = Scratch::new(&p);
             measured.push(cases.iter().map(|c| measure(&p, &settings, c, &mut scratch)).collect());
         }
@@ -225,7 +225,7 @@ pub(crate) fn gate_4(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::strips::fixture::definition;
+    use crate::strips::fixture::{PROP_DIAMETER_M, definition};
     use vfs_core::flight_model::LiftingSurfaceKind;
 
     /// A value that isn't finite, in any argument a clause takes, fails that clause.
@@ -261,14 +261,14 @@ mod tests {
                 }
             }
         }
-        let p = prepare(&d, area).unwrap();
+        let p = prepare(&d, area, PROP_DIAMETER_M).unwrap();
         let mut scratch = Scratch::new(&p);
         for case in cases() {
             let m = measure(&p, &Settings::bounded(), &case, &mut scratch);
             assert!(m.c.iter().chain(&m.g).chain(&m.dropped).all(|x| x.is_finite()), "{}", case.name);
             assert!(m.g.iter().all(|&g| g > 0.0), "{}: G {:?}", case.name, m.g);
         }
-        let f = gate_4(&d, area);
+        let f = gate_4(&d, area, PROP_DIAMETER_M);
         assert!(f.is_empty(), "{}", f.join("\n"));
     }
 }

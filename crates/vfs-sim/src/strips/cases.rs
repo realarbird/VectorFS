@@ -148,7 +148,7 @@ pub(crate) fn input(p: &Prepared, c: &Case) -> Input {
         let normal = [fdlibm::sin(alpha), 0.0, -fdlibm::cos(alpha)];
         Ground { normal, datum_height: h * r.span - dot(normal, LEGACY_WING_POINT) }
     });
-    Input { point: [0.0; 3], velocity, rates, density: DENSITY, commands: commands(c), ground }
+    Input { point: [0.0; 3], velocity, rates, density: DENSITY, commands: commands(c), ground, thrust_n: 0.0 }
 }
 
 /// The dynamic pressure of gate 4's flow, Pa.

@@ -27,6 +27,9 @@ const WING_BREAK_Y_M: f64 = 2.75;
 const WING_TIP_Y_M: f64 = 5.5;
 /// The wing's quarter chord, straight and unswept, at the legacy x.
 const WING_QUARTER_CHORD_X_M: f64 = 0.12;
+/// The propeller disk's center x: the loft's hub, +2.2, moved with the wing from the loft's
+/// +0.455 to the legacy's +0.12 (m7-strip-step3.md, the lead's answer 2).
+const PROP_HUB_X_M: f64 = 1.865;
 /// The chord plane rises at the loft's 1.5° dihedral through the legacy z -0.75 at y 2.60.
 const WING_DIHEDRAL_RAD: f64 = 1.5 * DEG;
 const WING_REFERENCE_Y_M: f64 = 2.60;
@@ -218,6 +221,8 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
             span_station_m: warning_station,
             margin_rad: warning_margin(),
         },
+        propwash: PropwashDefinition { hub_m: [PROP_HUB_X_M, 0.0, -0.02], edge_band_m: 0.2 },
+        lag: LagDefinition { minimum_airspeed_mps: 5.0 },
     };
     let mut entries = BTreeMap::new();
     let mut entry = |key: String, source: &str, method: &str, status: ProvenanceStatus| {
@@ -246,6 +251,23 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
         "USAF DATCOM's wing-body sidewash on the fin, as F. H. Lutze's notes (equation 29) give it",
         "The fin's sideslip factor 0.8607 on the lateral part of the air-relative velocity; the \
          fuselage's half width 0.5 m, the loft's wing root (m7-strip-profile.md, proposal 4)",
+        ProvenanceStatus::Estimated,
+    );
+    entry(
+        "strips.propwash".into(),
+        "The loft's propeller hub, moved with the wing (m7-strip-step3.md, the lead's answer 2); \
+         no source for the edge band",
+        "The disk's center at x +1.865 m, the loft's 1.745 m ahead of the wing's quarter chord, y 0 \
+         and z −0.02 m, the loft's; its radius the legacy's prop_diameter / 2. The edge band, 0.2 \
+         m, is a numerical width, about a tenth of the diameter (m7-strip-step3.md, item 2, the \
+         lead's answer 3).",
+        ProvenanceStatus::Estimated,
+    );
+    entry(
+        "strips.lag".into(),
+        "No source: a numerical bound (m7-strip-step3.md, item 3, the lead's answer 3)",
+        "The lags' time constant is a strip's distance aft of the wing's mean quarter chord over \
+         its onset's aft-going speed, bounded below at 5 m/s, below every flying speed.",
         ProvenanceStatus::Estimated,
     );
     entry(

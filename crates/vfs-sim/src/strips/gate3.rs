@@ -36,6 +36,7 @@ pub(crate) fn mirrored(s: &Input) -> Input {
         density: s.density,
         commands: Commands { aileron: -s.commands.aileron, rudder: -s.commands.rudder, ..s.commands },
         ground: s.ground.map(|g| Ground { normal: flip(g.normal), datum_height: g.datum_height }),
+        thrust_n: s.thrust_n,
     }
 }
 
@@ -76,12 +77,12 @@ impl Symmetry {
 
 /// Gate 3 on a definition and its wing area: each count and formulation's worst differences,
 /// printed, and every coefficient past the bound.
-pub(crate) fn gate_3(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<String> {
+pub(crate) fn gate_3(d: &StripAerodynamicsDefinition, wing_area: f64, prop_diameter: f64) -> Vec<String> {
     let cases = gate_4();
     let q = dynamic_pressure();
     let mut failures = Vec::new();
     for (wing, tail, fin) in COUNTS {
-        let p = prepare(&at_counts(d, wing, tail, fin), wing_area).unwrap();
+        let p = prepare(&at_counts(d, wing, tail, fin), wing_area, prop_diameter).unwrap();
         let mut scratch = Scratch::new(&p);
         for (name, settings) in [("B", Settings::bounded()), ("D at ω 0.2", Settings::damped(0.2))] {
             let mut sym = Symmetry::default();
@@ -106,7 +107,7 @@ pub(crate) fn gate_3(d: &StripAerodynamicsDefinition, wing_area: f64) -> Vec<Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::strips::fixture::definition;
+    use crate::strips::fixture::{PROP_DIAMETER_M, definition};
 
     #[test]
     fn the_mirror_is_its_own_inverse_and_reflects_the_coefficients() {
@@ -117,9 +118,10 @@ mod tests {
             density: 1.2,
             commands: Commands { elevator: 0.3, aileron: -0.4, rudder: 0.6, trim: 0.2, flaps: 0.5 },
             ground: Some(Ground { normal: [0.07, -0.5, -0.86], datum_height: 3.0 }),
+            thrust_n: 800.0,
         };
         let m = mirrored(&s);
-        assert_eq!((m.velocity, m.rates), ([39.0, -3.0, 2.5], [-0.4, -0.2, -0.1]));
+        assert_eq!((m.velocity, m.rates, m.thrust_n), ([39.0, -3.0, 2.5], [-0.4, -0.2, -0.1], 800.0));
         assert_eq!((m.commands.aileron, m.commands.rudder, m.commands.elevator), (0.4, -0.6, 0.3));
         let g = m.ground.unwrap();
         assert_eq!((g.normal, g.datum_height), ([0.07, 0.5, -0.86], 3.0));
@@ -135,7 +137,7 @@ mod tests {
     #[test]
     fn the_fixture_is_symmetric_on_gate_4_s_cases() {
         let (d, area) = definition(16, 8, 8);
-        let f = gate_3(&d, area);
+        let f = gate_3(&d, area, PROP_DIAMETER_M);
         assert!(f.is_empty(), "{}", f.join("\n"));
     }
 }

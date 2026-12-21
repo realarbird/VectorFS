@@ -35,7 +35,7 @@ fn gate_e_the_profile_s_strips_and_sections_reproduce_it() {
     let mut failures = Vec::new();
     for (wing, tail, fin) in COUNTS {
         let d = at_counts(&d, wing, tail, fin);
-        let p = prepare(&d, area).unwrap();
+        let p = prepare(&d, area, trainer().prop_diameter).unwrap();
         report(&mut failures, format!("geometry at {wing}, {tail}, {fin}"), geometry(&d, area, &p));
         report(&mut failures, format!("sections at {wing}, {tail}, {fin}"), sections(&d, &p));
     }
@@ -70,7 +70,7 @@ const NAMES: [&str; 6] = ["CX", "CY", "CZ", "Cl", "Cm", "Cn"];
 fn gate_e_the_profile_s_signs_are_the_legacy_s() {
     let (d, _) = profile::strip_profile();
     let legacy = Legacy::new();
-    let p = prepare(&d, legacy.a.wing_area).unwrap();
+    let p = prepare(&d, legacy.a.wing_area, legacy.a.prop_diameter).unwrap();
     let cg = legacy.cg();
     let base = Point { alpha_deg: ALPHA_DEG, ..Point::default() };
     let legacy_base = legacy.sample(&base).c;

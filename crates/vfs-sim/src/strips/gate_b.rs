@@ -32,6 +32,7 @@ use super::fade::{DENSITY, SplitMix, lowest, record_bits, the_profile};
 use super::geometry::{Body, FIN, Prepared, Reference, Strip, System, WING, prepare};
 use super::section::tests::thin_airfoil;
 use super::solve::{Context, Formulation, Start, Status, Why};
+use crate::aircraft::trainer;
 
 /// B1's held-out points' seed (section 5).
 const SEED: u64 = 0x5EED_B001;
@@ -39,7 +40,7 @@ const SYSTEMS: [&str; 3] = ["wing", "tail", "fin"];
 
 fn prepared() -> Prepared {
     let (d, area) = the_profile();
-    prepare(&at_counts(&d, 16, 8, 8), area).expect("the profile prepares")
+    prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).expect("the profile prepares")
 }
 
 /// B as proposed with other limits, for B6.
@@ -264,8 +265,15 @@ fn b1_held_out(p: &Prepared) -> B1 {
         for (elevator, rudder) in [(0.0, 0.0), (1.0, 1.0)] {
             for flaps in [0.0, 1.0] {
                 let commands = Commands { elevator, rudder, flaps, ..Commands::default() };
-                let input =
-                    Input { point: [0.0; 3], velocity, rates, density: DENSITY, commands, ground: None };
+                let input = Input {
+                    point: [0.0; 3],
+                    velocity,
+                    rates,
+                    density: DENSITY,
+                    commands,
+                    ground: None,
+                    thrust_n: 0.0,
+                };
                 let out = try_evaluate(p, &s, &input, &mut scratch);
                 edges.record(&out, || format!("the edges: V {velocity:?}, rates {rates:?}, {commands:?}"));
             }
@@ -721,6 +729,7 @@ fn tandem_input() -> Input {
         density: DENSITY,
         commands: Commands::default(),
         ground: None,
+        thrust_n: 0.0,
     }
 }
 

@@ -70,6 +70,7 @@ impl SplitMix {
             density: DENSITY,
             commands,
             ground,
+            thrust_n: 0.0,
         }
     }
 
@@ -264,7 +265,7 @@ const CELLS: [(f64, f64, f64); 15] = [
 fn f3a(settings: fn(Settings) -> Settings) -> Vec<String> {
     let mut f = Vec::new();
     let (d, area) = the_profile();
-    let p = prepare(&at_counts(&d, 16, 8, 8), area).unwrap();
+    let p = prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).unwrap();
     let b = p.reference.span;
     let mut rng = SplitMix(SEED);
     let (mut ground_scratch, mut free_scratch) = (Scratch::new(&p), Scratch::new(&p));
@@ -340,7 +341,7 @@ fn fade_f3a_fails_with_the_fade_off() {
             // pair of evaluations. Its skipped cells come from its own condition.
             let calls = F3A_CALLS.with(std::cell::Cell::get);
             let (d, area) = the_profile();
-            let p = prepare(&at_counts(&d, 16, 8, 8), area).unwrap();
+            let p = prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).unwrap();
             let evaluated: Vec<_> = CELLS[..14]
                 .iter()
                 .filter(|&&(bank, theta, h)| {
@@ -408,7 +409,7 @@ fn f4(settings: fn(Settings) -> Settings) -> Vec<String> {
     };
 
     // The diagnostic's ground slice, each point from the three starts, at the profile's counts.
-    let p = prepare(&at_counts(&d, 16, 8, 8), area).unwrap();
+    let p = prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).unwrap();
     let mut c = Compare::new(&p);
     let points = diagnostic::slice();
     for (name, s) in formulations() {
@@ -425,7 +426,7 @@ fn f4(settings: fn(Settings) -> Settings) -> Vec<String> {
 
     // Slice gate 4's cases with a height, at its three counts.
     for (wing, tail, fin) in COUNTS {
-        let q = prepare(&at_counts(&d, wing, tail, fin), area).unwrap();
+        let q = prepare(&at_counts(&d, wing, tail, fin), area, trainer().prop_diameter).unwrap();
         let mut c = Compare::new(&q);
         for case in cases::gate_4().iter().filter(|c| c.height.is_some()) {
             let input = cases::input(&q, case);
@@ -438,7 +439,7 @@ fn f4(settings: fn(Settings) -> Settings) -> Vec<String> {
 
     // Item 6's ground checks (checks::ground), on the profile as prepared there: free air's bits
     // from 2 b, the fade's and the floor's ends at ±1e-9 b, and h/b 0.1. Pitch 0.
-    let q = prepare(&d, area).unwrap();
+    let q = prepare(&d, area, trainer().prop_diameter).unwrap();
     let b = q.reference.span;
     let base = flight(&q, 6.0 * DEG, 0.0, 40.0, 0.0, Commands::default());
     let g60 = ground_at(&q, 0.0, 60.0 * DEG);
@@ -518,7 +519,7 @@ fn fade_f4_fails_with_psi_0_at_10_degrees() {
 fn f2(settings: fn(Settings) -> Settings) -> Vec<String> {
     let mut f = Vec::new();
     let (d, area) = the_profile();
-    let p = prepare(&at_counts(&d, 16, 8, 8), area).unwrap();
+    let p = prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).unwrap();
     let b = p.reference.span;
     let s = settings(Settings::bounded());
     let q = 0.5 * DENSITY * SPEED * SPEED;
@@ -598,7 +599,7 @@ const PITCHES: [f64; 21] = [
 fn f3b() -> Vec<String> {
     let mut f = Vec::new();
     let (d, area) = the_profile();
-    let p = prepare(&at_counts(&d, 16, 8, 8), area).unwrap();
+    let p = prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).unwrap();
     let b = p.reference.span;
     let s = Settings::bounded();
     let mut cells: Vec<(f64, f64, f64)> = CELLS.to_vec();

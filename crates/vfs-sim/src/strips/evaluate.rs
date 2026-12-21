@@ -1,10 +1,11 @@
 //! One evaluation (m7-strip-step2.md, items 4 to 7): the onsets, the ground's images, the three
 //! solves in order (the wing alone, then the tail, then the fin) and the forces and moments.
 use vfs_core::fdlibm::oracle as fdlibm;
-use vfs_core::flight_model::StripControl;
+use vfs_core::flight_model::{StripAerodynamicsState, StripControl};
 use vfs_core::math::{DEG, Vec3, add, clamp, cross, dot, scale, smoothstep, sub};
 
 use super::geometry::{FIN, Prepared, Strip, System, TAIL, WING, length};
+use super::propwash::{increment, induced_velocity, share, slipstream_radius};
 use super::section::SectionSettings;
 use super::solve::{Context, Formulation, SolveReport, Start, Why, Work};
 use super::vortex::{AFT, Mirror};
@@ -50,6 +51,18 @@ pub(crate) struct Input {
     pub(crate) density: f64,
     pub(crate) commands: Commands,
     pub(crate) ground: Option<Ground>,
+    /// The propeller's thrust along the body x-axis, N, as the legacy computes it (step 3,
+    /// item 1). Negative thrust gives no propwash.
+    pub(crate) thrust_n: f64,
+}
+
+/// Where the tail's downwash and the fin's sidewash come from (m7-strip-step3.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Downwash<'a> {
+    /// Step 2's: the wake values computed in the same evaluation.
+    Instant,
+    /// The memory's lagged values, borrowed, so an evaluation can't change them.
+    Lagged(&'a StripAerodynamicsState),
 }
 
 /// The evaluator's numbers, test-only until the diagnostic's choice (item 8).
@@ -140,6 +153,10 @@ pub(crate) struct Output {
     pub(crate) warning: f64,
     /// The wing's, the tail's and the fin's.
     pub(crate) solves: [SolveReport; 3],
+    /// The propwash's v_i at the disk and V₀, the hub's forward speed clamped at 0, m/s (step 3,
+    /// item 5).
+    pub(crate) induced: f64,
+    pub(crate) forward: f64,
 }
 
 /// An evaluation of B as proposed that fails closed (m7-strip-b.md, proposal 3): the system,
@@ -177,6 +194,14 @@ pub(crate) struct Scratch {
     pub(crate) fin_wake: Vec<f64>,
     pub(crate) wing_at_tail: Vec<Vec3>,
     pub(crate) wing_at_fin: Vec<Vec3>,
+    /// Step 3's outputs (item 5): each strip's share of the slipstream and Δu, by system and
+    /// strip; each lag's τᵢ; and the downwash and sidewash the tail and fin used.
+    pub(crate) share: [Vec<f64>; 3],
+    pub(crate) increment: [Vec<f64>; 3],
+    pub(crate) tail_tau: Vec<f64>,
+    pub(crate) fin_tau: Vec<f64>,
+    pub(crate) tail_used: Vec<f64>,
+    pub(crate) fin_used: Vec<f64>,
 }
 
 impl Scratch {
@@ -187,6 +212,12 @@ impl Scratch {
             fin_wake: vec![0.0; p.systems[FIN].len()],
             wing_at_tail: p.wing_at_tail.clone(),
             wing_at_fin: p.wing_at_fin.clone(),
+            share: p.systems.each_ref().map(|s| vec![0.0; s.len()]),
+            increment: p.systems.each_ref().map(|s| vec![0.0; s.len()]),
+            tail_tau: vec![0.0; p.systems[TAIL].len()],
+            fin_tau: vec![0.0; p.systems[FIN].len()],
+            tail_used: vec![0.0; p.systems[TAIL].len()],
+            fin_used: vec![0.0; p.systems[FIN].len()],
         }
     }
 }
@@ -267,23 +298,70 @@ pub(crate) fn wake(influence: &[Vec3], gamma: &[f64], i: usize) -> Vec3 {
 }
 
 /// One evaluation, for the gates that predate failing closed: a failure fails them, here, by
-/// panicking with it. Frozen B and D never fail.
+/// panicking with it. Frozen B and D never fail. Step 2's `Instant` mode.
 pub(crate) fn evaluate(p: &Prepared, s: &Settings, input: &Input, scratch: &mut Scratch) -> Output {
-    try_evaluate(p, s, input, scratch).unwrap_or_else(|f| panic!("the evaluation failed closed: {f}"))
+    evaluate_with(p, s, input, Downwash::Instant, scratch)
+}
+
+/// [`evaluate`] in a mode (m7-strip-step3.md, item 1).
+pub(crate) fn evaluate_with(
+    p: &Prepared,
+    s: &Settings,
+    input: &Input,
+    downwash: Downwash,
+    scratch: &mut Scratch,
+) -> Output {
+    try_evaluate_with(p, s, input, downwash, scratch)
+        .unwrap_or_else(|f| panic!("the evaluation failed closed: {f}"))
 }
 
 /// One evaluation. B as proposed fails closed (m7-strip-b.md, proposal 3): an error that names
-/// the system and the reason, and no force or moment.
+/// the system and the reason, and no force or moment. Step 2's `Instant` mode.
 pub(crate) fn try_evaluate(
     p: &Prepared,
     s: &Settings,
     input: &Input,
     scratch: &mut Scratch,
 ) -> Result<Output, Failure> {
+    try_evaluate_with(p, s, input, Downwash::Instant, scratch)
+}
+
+/// The flow an evaluation's stages share: the rotation, the datum's velocity through the air,
+/// the propwash's v_i and V₀ (m7-strip-step3.md, item 2), and U, ρ's speed.
+#[derive(Debug, Clone, Copy)]
+struct Flow {
+    omega: Vec3,
+    datum: Vec3,
+    induced: f64,
+    forward: f64,
+    speed: f64,
+}
+
+impl Flow {
+    /// A body point's velocity through the air: the datum's plus ω × r.
+    fn moving(&self, r: Vec3) -> Vec3 {
+        add(self.datum, cross(self.omega, r))
+    }
+}
+
+/// The aft-going propwash at strip `i` of system `k`, s Δu, or None without one.
+fn propwash_at(flow: &Flow, scratch: &Scratch, k: usize, i: usize) -> Option<f64> {
+    (flow.induced != 0.0).then(|| scratch.share[k][i] * scratch.increment[k][i])
+}
+
+/// An evaluation's first stage, and all of `targets` (m7-strip-step3.md, items 2 and 3): the
+/// ground's images, the propwash's share and Δu at every strip, U, the wing solved alone, and at
+/// each tail and fin strip the wake's target and the lag's τᵢ.
+fn wing_stage(
+    p: &Prepared,
+    s: &Settings,
+    input: &Input,
+    scratch: &mut Scratch,
+) -> Result<(Flow, SolveReport), Failure> {
     let omega = input.rates;
     // The datum's velocity through the air; a strip's onset is that plus ω × r.
     let datum = sub(input.velocity, cross(omega, input.point));
-    let moving = |r: Vec3| add(datum, cross(omega, r));
+    let mut flow = Flow { omega, datum, induced: 0.0, forward: 0.0, speed: 0.0 };
 
     let images = images(p, s, input.ground);
     for k in 0..3 {
@@ -301,50 +379,148 @@ pub(crate) fn try_evaluate(
         add_images(&p.systems[WING], &p.systems[FIN].strips, img, true, &mut scratch.wing_at_fin);
     }
 
-    // U, ρ's speed: the datum's air speed, or with none the fastest strip's.
-    let mut speed = length(datum);
-    if speed == 0.0 {
-        for system in &p.systems {
-            for strip in &system.strips {
-                speed = speed.max(length(moving(strip.reference)));
+    // The propwash (item 2): V₀, the hub's forward speed clamped at 0, v_i from momentum theory,
+    // and each strip's Δu at its reference point's ξ and share of the slipstream there.
+    if let Some(disk) = &p.propwash {
+        let forward = flow.moving(disk.hub)[0];
+        flow.forward = if forward <= 0.0 { 0.0 } else { forward };
+        flow.induced = induced_velocity(input.thrust_n, flow.forward, input.density, disk.radius);
+        for (k, system) in p.systems.iter().enumerate() {
+            for (i, strip) in system.strips.iter().enumerate() {
+                let xi = disk.hub[0] - strip.reference[0];
+                let radius = slipstream_radius(flow.induced, flow.forward, disk.radius, xi);
+                scratch.increment[k][i] = increment(flow.induced, disk.radius, xi);
+                scratch.share[k][i] = share(disk, strip.a, strip.b, radius);
             }
         }
     }
+
+    // U, ρ's speed: the datum's air speed, or with none the fastest strip's onset, its
+    // propwash included.
+    flow.speed = length(datum);
+    if flow.speed == 0.0 {
+        for (k, system) in p.systems.iter().enumerate() {
+            for (i, strip) in system.strips.iter().enumerate() {
+                let mut v = flow.moving(strip.reference);
+                if let Some(wash) = propwash_at(&flow, scratch, k, i) {
+                    v[0] += wash;
+                }
+                flow.speed = flow.speed.max(length(v));
+            }
+        }
+    }
+
+    // The wing, alone.
+    for (i, strip) in p.systems[WING].strips.iter().enumerate() {
+        let mut onset = scale(flow.moving(strip.reference), -1.0);
+        if let Some(wash) = propwash_at(&flow, scratch, WING, i) {
+            onset[0] -= wash;
+        }
+        scratch.work[WING].onset[i] = onset;
+    }
+    let context = Context {
+        system: &p.systems[WING],
+        polars: &p.polars,
+        commands: &input.commands,
+        section: &s.section,
+        epsilon: s.epsilon,
+        speed: flow.speed,
+    };
+    let report = context
+        .solve(&mut scratch.work[WING], s.formulation, s.start)
+        .map_err(|why| Failure { system: WING, why })?;
+
+    // The targets: the downwash (body z) at each tail strip and the sidewash (body y) at each fin
+    // strip. τᵢ = dᵢ / max(Uᵢ, U_min), Uᵢ the aft-going speed of the strip's onset without the
+    // wake term (item 3).
+    for i in 0..p.systems[TAIL].len() {
+        scratch.tail_wake[i] = wake(&scratch.wing_at_tail, &scratch.work[WING].gamma, i)[2];
+    }
+    for i in 0..p.systems[FIN].len() {
+        scratch.fin_wake[i] = wake(&scratch.wing_at_fin, &scratch.work[WING].gamma, i)[1];
+    }
+    if let Some(lag) = &p.lag {
+        for (k, distances) in [(TAIL, &lag.tail_distance), (FIN, &lag.fin_distance)] {
+            for (i, strip) in p.systems[k].strips.iter().enumerate() {
+                let u = flow.moving(strip.reference)[0] + scratch.share[k][i] * scratch.increment[k][i];
+                let tau = distances[i] / if u > lag.minimum_speed { u } else { lag.minimum_speed };
+                if k == TAIL {
+                    scratch.tail_tau[i] = tau;
+                } else {
+                    scratch.fin_tau[i] = tau;
+                }
+            }
+        }
+    }
+    Ok((flow, report))
+}
+
+/// The targets at a state (m7-strip-step3.md, item 3): the wing solved alone, then the wake
+/// products and τᵢ, as an evaluation's first stage computes them.
+pub(crate) fn try_wing_targets(
+    p: &Prepared,
+    s: &Settings,
+    input: &Input,
+    scratch: &mut Scratch,
+) -> Result<(), Failure> {
+    wing_stage(p, s, input, scratch).map(|_| ())
+}
+
+/// [`try_evaluate`] in a mode (m7-strip-step3.md, item 1). In `Lagged` mode the memory must
+/// be one `checked_memory` accepts for the definition.
+pub(crate) fn try_evaluate_with(
+    p: &Prepared,
+    s: &Settings,
+    input: &Input,
+    downwash: Downwash,
+    scratch: &mut Scratch,
+) -> Result<Output, Failure> {
+    let (flow, wing) = wing_stage(p, s, input, scratch)?;
+    let (omega, datum) = (flow.omega, flow.datum);
+    let moving = |r: Vec3| flow.moving(r);
     let context = |k: usize| Context {
         system: &p.systems[k],
         polars: &p.polars,
         commands: &input.commands,
         section: &s.section,
         epsilon: s.epsilon,
-        speed,
+        speed: flow.speed,
     };
     let mut solves = [SolveReport::default(); 3];
+    solves[WING] = wing;
 
-    // The wing, alone.
-    for (i, strip) in p.systems[WING].strips.iter().enumerate() {
-        scratch.work[WING].onset[i] = scale(moving(strip.reference), -1.0);
-    }
-    solves[WING] = context(WING)
-        .solve(&mut scratch.work[WING], s.formulation, s.start)
-        .map_err(|why| Failure { system: WING, why })?;
-
-    // The tail, in the wing's downwash (body z).
+    // The tail, in the wing's downwash (body z): this evaluation's, or the memory's.
     for (i, strip) in p.systems[TAIL].strips.iter().enumerate() {
-        let w = wake(&scratch.wing_at_tail, &scratch.work[WING].gamma, i)[2];
-        scratch.tail_wake[i] = w;
-        scratch.work[TAIL].onset[i] = add(scale(moving(strip.reference), -1.0), [0.0, 0.0, w]);
+        let w = match downwash {
+            Downwash::Instant => scratch.tail_wake[i],
+            Downwash::Lagged(m) => m.tail_downwash_mps[i],
+        };
+        scratch.tail_used[i] = w;
+        let mut onset = add(scale(moving(strip.reference), -1.0), [0.0, 0.0, w]);
+        if let Some(wash) = propwash_at(&flow, scratch, TAIL, i) {
+            onset[0] -= wash;
+        }
+        scratch.work[TAIL].onset[i] = onset;
     }
     solves[TAIL] = context(TAIL)
         .solve(&mut scratch.work[TAIL], s.formulation, s.start)
         .map_err(|why| Failure { system: TAIL, why })?;
 
-    // The fin: the datum's lateral velocity scaled, then the rotation, then the sidewash.
+    // The fin: the datum's lateral velocity scaled, then the rotation, then the sidewash, then
+    // the propwash, which the factor doesn't scale.
     let side = [datum[0], p.fin_sideslip_factor * datum[1], datum[2]];
     for (i, strip) in p.systems[FIN].strips.iter().enumerate() {
-        let w = wake(&scratch.wing_at_fin, &scratch.work[WING].gamma, i)[1];
-        scratch.fin_wake[i] = w;
+        let w = match downwash {
+            Downwash::Instant => scratch.fin_wake[i],
+            Downwash::Lagged(m) => m.fin_sidewash_mps[i],
+        };
+        scratch.fin_used[i] = w;
         let v = add(side, cross(omega, strip.reference));
-        scratch.work[FIN].onset[i] = add(scale(v, -1.0), [0.0, w, 0.0]);
+        let mut onset = add(scale(v, -1.0), [0.0, w, 0.0]);
+        if let Some(wash) = propwash_at(&flow, scratch, FIN, i) {
+            onset[0] -= wash;
+        }
+        scratch.work[FIN].onset[i] = onset;
     }
     solves[FIN] = context(FIN)
         .solve(&mut scratch.work[FIN], s.formulation, s.start)
@@ -411,7 +587,7 @@ pub(crate) fn try_evaluate(
         }
         None => 0.0,
     };
-    Ok(Output { force, moment, warning, solves })
+    Ok(Output { force, moment, warning, solves, induced: flow.induced, forward: flow.forward })
 }
 
 #[cfg(test)]
@@ -470,6 +646,7 @@ mod tests {
             density: 1.0,
             commands: Commands::default(),
             ground: None,
+            thrust_n: 0.0,
         };
         let mut scratch = Scratch::new(p);
         let out = evaluate(p, &Settings::bounded(), &input, &mut scratch);
@@ -525,6 +702,7 @@ mod tests {
             density: 1.225,
             commands: Commands::default(),
             ground: None,
+            thrust_n: 0.0,
         };
         let mut b = Scratch::new(&p);
         let rb = evaluate(&p, &Settings::bounded(), &input, &mut b).solves[WING];
@@ -553,6 +731,7 @@ mod tests {
             density: 1.225,
             commands: Commands::default(),
             ground: None,
+            thrust_n: 0.0,
         };
         for base in [Settings::bounded(), Settings::damped(0.2)] {
             let mut first: Option<Vec<f64>> = None;

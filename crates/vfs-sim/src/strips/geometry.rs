@@ -225,6 +225,24 @@ pub(crate) struct Warning {
     pub(crate) margin: f64,
 }
 
+/// The propeller disk (m7-strip-step3.md, item 2): its center, on the body x-axis's direction,
+/// its radius, the aircraft's `prop_diameter / 2`, and the slipstream's edge band.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Propwash {
+    pub(crate) hub: Vec3,
+    pub(crate) radius: f64,
+    pub(crate) band: f64,
+}
+
+/// The lags' numbers (item 3): U_min, and each lag's dᵢ, the wing's mean quarter-chord x less
+/// the strip's reference x, tail strips then fin strips in system order.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Lag {
+    pub(crate) minimum_speed: f64,
+    pub(crate) tail_distance: Vec<f64>,
+    pub(crate) fin_distance: Vec<f64>,
+}
+
 pub(crate) const WING: usize = 0;
 pub(crate) const TAIL: usize = 1;
 pub(crate) const FIN: usize = 2;
@@ -245,6 +263,9 @@ pub(crate) struct Prepared {
     pub(crate) body: Body,
     pub(crate) fin_sideslip_factor: f64,
     pub(crate) warning: Option<Warning>,
+    /// A definition's propeller disk and lags (step 3); none for a test's strip sets.
+    pub(crate) propwash: Option<Propwash>,
+    pub(crate) lag: Option<Lag>,
 }
 
 impl Prepared {
@@ -271,6 +292,8 @@ impl Prepared {
             body,
             fin_sideslip_factor,
             warning,
+            propwash: None,
+            lag: None,
         }
     }
 }
@@ -319,10 +342,15 @@ pub(crate) fn band_weight(y: f64, width: f64, half_width: f64) -> f64 {
     ((y.abs() + 0.5 * width - half_width) / width).clamp(0.0, 1.0)
 }
 
-/// `prepare` (item 2): a definition's strips, bound lines, shares, band, influence and polars.
-/// It expects a definition the validation (step 1's `checked_definition`) accepts, and refuses
-/// only what it can't build.
-pub(crate) fn prepare(d: &StripAerodynamicsDefinition, wing_area: f64) -> Result<Prepared, String> {
+/// `prepare` (item 2): a definition's strips, bound lines, shares, band, influence and polars,
+/// and (step 3) its propeller disk, of the aircraft's `prop_diameter`, and its lags. It expects a
+/// definition the validation (step 1's `checked_definition`) accepts, and refuses only what it
+/// can't build.
+pub(crate) fn prepare(
+    d: &StripAerodynamicsDefinition,
+    wing_area: f64,
+    prop_diameter: f64,
+) -> Result<Prepared, String> {
     let polars = d
         .polars
         .iter()
@@ -458,6 +486,30 @@ pub(crate) fn prepare(d: &StripAerodynamicsDefinition, wing_area: f64) -> Result
         mac: c2 / c1,
         mean_point: scale(mean, 1.0 / weight),
     };
+    // The lags' dᵢ (step 3, item 3): the wing's mean quarter-chord x less each receiving
+    // strip's reference x, along the body x-axis. A strip ahead of the wing is refused.
+    let distances = |k: usize| -> Result<Vec<f64>, String> {
+        strips[k]
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let d = reference.mean_point[0] - s.reference[0];
+                if d > 0.0 {
+                    Ok(d)
+                } else {
+                    Err(format!(
+                        "{} strip {i} isn't aft of the wing's mean quarter chord: d {d}",
+                        ["the wing's", "the tail's", "the fin's"][k]
+                    ))
+                }
+            })
+            .collect()
+    };
+    let lag = Lag {
+        minimum_speed: d.lag.minimum_airspeed_mps,
+        tail_distance: distances(TAIL)?,
+        fin_distance: distances(FIN)?,
+    };
     let [sw, st, sf] = strips;
     let [iw, it, i_f] = images;
     let [cw, ct, cf] = controls;
@@ -471,7 +523,7 @@ pub(crate) fn prepare(d: &StripAerodynamicsDefinition, wing_area: f64) -> Result
         drag_point: d.body.drag_point_m,
         wing_height_roll: d.body.wing_height_roll_per_rad,
     };
-    Ok(Prepared::new(
+    let mut prepared = Prepared::new(
         systems,
         surfaces,
         polars,
@@ -479,7 +531,11 @@ pub(crate) fn prepare(d: &StripAerodynamicsDefinition, wing_area: f64) -> Result
         body,
         d.interference.fin_sideslip_factor,
         Some(warning),
-    ))
+    );
+    prepared.propwash =
+        Some(Propwash { hub: d.propwash.hub_m, radius: 0.5 * prop_diameter, band: d.propwash.edge_band_m });
+    prepared.lag = Some(lag);
+    Ok(prepared)
 }
 
 #[cfg(test)]

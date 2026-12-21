@@ -216,6 +216,11 @@ here; the file holds radians. The right half is given; the left mirrors it to th
   0.04 for them.
 - **The propeller disk** (step 3's propwash): center x +2.2, y 0, z −0.02 (the loft's hub),
   diameter 1.93 m (legacy).
+  - **Changed by step 3 (m7-strip-step3.md item 2, the lead's answer 2, 15 December):** center
+    x +1.865. The wing was placed at the legacy x, +0.12 where the loft has +0.455, and the hub
+    moves with it, keeping the loft's 1.745 m from the wing's quarter chord. The legacy has no
+    hub position, so this conflicts with nothing there. The drawn propeller stays at +2.2,
+    0.335 m ahead of the physics disk, as the drawn wing is ahead of the physics wing.
 - **The stall warning's station**: the left wing's strip containing y −1.5. No source; reasons
   below.
 

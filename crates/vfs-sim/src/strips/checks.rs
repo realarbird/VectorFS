@@ -48,6 +48,7 @@ pub(crate) fn flight(
         density: 1.225,
         commands,
         ground: None,
+        thrust_n: 0.0,
     }
 }
 
@@ -450,6 +451,7 @@ fn bits(out: &Output, s: &Scratch) -> Vec<u64> {
 pub(crate) fn determinism(
     d: &StripAerodynamicsDefinition,
     wing_area: f64,
+    prop_diameter: f64,
     p: &Prepared,
     settings: &Settings,
 ) -> Vec<String> {
@@ -478,7 +480,7 @@ pub(crate) fn determinism(
     if bits(&evaluate(p, settings, &input, &mut s), &s) != first {
         f.push("other evaluations between changed the bits".into());
     }
-    let fresh = prepare(d, wing_area).unwrap();
+    let fresh = prepare(d, wing_area, prop_diameter).unwrap();
     let mut t = Scratch::new(&fresh);
     if bits(&evaluate(&fresh, settings, &input, &mut t), &t) != first {
         f.push("a freshly prepared definition gave different bits".into());
@@ -574,6 +576,7 @@ pub(crate) fn finiteness(p: &Prepared, settings: &Settings, grid: &Grid) -> Vec<
         density: 1.225,
         commands: Commands::default(),
         ground: None,
+        thrust_n: 0.0,
     };
     let out = evaluate(p, settings, &rest, &mut s);
     if out.force != [0.0; 3] || out.moment != [0.0; 3] {
@@ -690,7 +693,7 @@ pub(crate) fn one_way(p: &Prepared, settings: &Settings) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::strips::fixture::definition;
+    use crate::strips::fixture::{PROP_DIAMETER_M, definition};
 
     fn none(what: &str, f: Vec<String>) {
         assert!(f.is_empty(), "{what}:\n{}", f.join("\n"));
@@ -709,7 +712,7 @@ mod tests {
     fn the_fixture_s_strips_reproduce_its_panels() {
         for (wing, tail, fin) in [(12, 6, 6), (16, 8, 8), (32, 16, 16)] {
             let (d, area) = definition(wing, tail, fin);
-            let p = prepare(&d, area).unwrap();
+            let p = prepare(&d, area, PROP_DIAMETER_M).unwrap();
             none(&format!("geometry at {wing}, {tail}, {fin}"), geometry(&d, area, &p));
             none(&format!("sections at {wing}, {tail}, {fin}"), sections(&d, &p));
         }
@@ -718,7 +721,7 @@ mod tests {
     #[test]
     fn the_fixture_evaluates_deterministically_finitely_and_one_way() {
         let (d, area) = definition(16, 8, 8);
-        let p = prepare(&d, area).unwrap();
+        let p = prepare(&d, area, PROP_DIAMETER_M).unwrap();
         let grid = Grid {
             step_deg: 45.0,
             speeds: vec![0.5, 40.0],
@@ -728,7 +731,7 @@ mod tests {
         };
         for settings in [Settings::bounded(), Settings::damped(0.2)] {
             let what = format!("{:?}", settings.formulation);
-            none(&format!("{what}: determinism"), determinism(&d, area, &p, &settings));
+            none(&format!("{what}: determinism"), determinism(&d, area, PROP_DIAMETER_M, &p, &settings));
             none(&format!("{what}: finiteness"), finiteness(&p, &settings, &grid));
             none(&format!("{what}: ground"), ground(&p, &settings));
             none(&format!("{what}: one way"), one_way(&p, &settings));

@@ -69,6 +69,7 @@ fn measure(p: &Prepared, settings: &Settings) -> (f64, f64, f64, SolveReport) {
         density: DENSITY,
         commands: Commands::default(),
         ground: None,
+        thrust_n: 0.0,
     };
     let mut scratch = Scratch::new(p);
     let out = evaluate(p, settings, &input, &mut scratch);

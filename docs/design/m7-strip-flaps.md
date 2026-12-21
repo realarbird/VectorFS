@@ -1,7 +1,8 @@
 # M7 slice 2: the flaps' data
 
-**Status: a draft, docs only, for the lead.** Nothing here is admitted, and nothing in it has
-been read under any rule.
+**Status: the user chose Report 661, Table I (15 December). Passes A and B are recorded, and
+D1 passed. D2 and the profile commit wait on the lead.** The lead's review (14 December, 14:36 UTC) is folded in, marked "(the lead)", and
+listed at the end. Nothing here is admitted, and the profile hasn't changed.
 - **Why it exists.** B's note, section 4, found that flaps 30 is a question of data, not of B.
   The lead's answer 4 put B's admission behind this note:
   - the flaps' data must be sourced, and must pass F1 to F3 (section 4 below);
@@ -53,8 +54,10 @@ domain, on the NASA Technical Reports Server as 19930091736.
 - **20° is printed.** Page 202's 20° node was unread in both passes and dropped.
 - **It's 12% thick,** like the 2412, where the 65₃-618 is 18%.
 - **Both signs are printed,** so it could also give N₋ and the negative entries. That would
-  cover the ailerons', elevator's and rudder's tables, which are means of the two signs. That's
-  question 2.
+  cover the ailerons', elevator's and rudder's tables, which are means of the two signs.
+  - **They stay at option (d) (the lead).** The 23012 is cambered and the tails' sections
+    aren't, so carrying its negative rows over is a further assumption nothing asks for now.
+    If slice 4 wants them, that's its own note.
 
 **Its limits:**
 - **The 23012 isn't the 2412.** Its camber is further forward (the 230 mean line). The flap
@@ -65,6 +68,10 @@ domain, on the NASA Technical Reports Server as 19930091736.
   lower than those obtained in some other wind tunnels", and that its cl_max values "may be
   somewhat conservative" (p. 373). On p. 374 it finds them "appreciably lower" than the 7- by
   10-foot tunnel's (its reference 5, Report 554).
+  - **Taken as printed (the lead).** The report's own words, "may be somewhat conservative"
+    (p. 373), go into the provenance.
+  - Report 554 isn't read as a cross-check. It's wing data at a lower Reynolds number, and
+    correcting it would be a new method chosen after seeing.
 - **The precision is the table's:** α_L0 to 0.1° and cl_max to 0.01.
   - At 5°, rounding of ±0.05° on each angle can put up to 0.1° on a shift of about 2.75°,
     about 4%. At 10° it's about 2%.
@@ -80,14 +87,20 @@ digits. The proposed rule:
 - **Two transcriptions.** Pass A works from the page rendered at 300 dpi and pass B from it at
   400 dpi, as the charts' passes did. Each is typed from its own crops without the other in
   view, and each is committed before the other is made.
-- **What's read:**
-  - The plain flap's rows, upright, at 0°, 5°, 10°, 15°, 20° and 30°, the flaps' range, in
-    the cl_max and α_L0 columns. That's 12 values.
-  - If the lead extends it to the other controls (question 2), the rows down to −30° as well.
+- **What's read:** the plain flap's rows, upright, at 0°, 5°, 10°, 15°, 20° and 30°, the
+  flaps' range, in the cl_max and α_L0 columns. That's 12 values, and nothing below 0° (the
+  lead).
 - **A value counts only if both passes give the same digits** (fail closed). Any disagreement
   goes to the lead before anything is frozen. There's no third read.
 - **Recorded:** `docs/design/m7-strip-flaps-reads.json`, with each value's row, column and
   both passes' digits.
+- **The hand computation (the lead, for D2).** From pass A, before any code runs, the reads
+  file also gets:
+  - the six-entry table, (0, 1) and the entries at 5°, 10°, 15°, 20° and 30°;
+  - the five increments, scaled.
+
+  Each is worked by hand from the frozen method, with its steps shown, and committed with pass
+  A.
 - **Figure 10** plots the same increments. It isn't read, since that would need the chart
   rules for a second copy of the same numbers.
 
@@ -103,8 +116,12 @@ normalized"), with nothing new:
 
 **On the data** (before the profile changes):
 - **D1.** Both passes agree on all 12 values (section 3).
-- **D2.** The derived table is computed twice, once from each pass's transcription, and the
-  two are identical. With D1 this is a check on the code, not on the reads.
+- **D2 (the lead's change).** The code's table and increments, computed from the reads,
+  match the hand computation in the reads file to 10⁻¹² in every entry.
+  - As first drafted, D2 ran the same code on two transcriptions that D1 had already made
+    identical, so it checked only determinism.
+  - The hand computation, made from pass A before any code, checks the code against something
+    independent.
 
 **On the profile** (F1 to F3, from B's section 4):
 - **F1.** CL_max(flaps 0) < CL_max(flaps 10) < CL_max(flaps 30).
@@ -132,10 +149,16 @@ normalized"), with nothing new:
 ## 5. The order
 
 1. **The lead and the user** decide the source. Antigravity reviews section 3's rule.
-2. **Pass A, then pass B,** each committed before the other is made. Then D1 and D2.
+2. **Pass A, then pass B,** each committed before the other is made, pass A with the hand
+   computation. Then D1 and D2.
+   - Once the user has chosen the source, the passes may be done before Antigravity's review,
+     under the rule as written (the lead).
+   - If Antigravity then changes the rule, both passes are redone from scratch.
 3. **The profile commit:** the flaps' factor table and cl_max increment from the reads, both
    Published, with Report 661 as their source, and the pin and gate 4's restated tests with
    them. Committed before anything runs on it.
+   - The provenance carries section 6's disclosure, that the 30° row was glanced at before the
+     source was proposed (the lead), and the report's "may be somewhat conservative".
 4. **After B lands:** F1 to F3, and the reruns in section 4, once each, with each output
    committed before it's read.
 
@@ -168,13 +191,56 @@ normalized"), with nothing new:
 - **DATCOM's plain-flap method:** its text isn't available here (m7-strip-step1.md), as
   before.
 
-## Questions for the lead
+## Questions for the lead, answered (14 December, 14:36 UTC)
 
-1. **The source.** Report 661's Table I for the flaps' factor table and cl_max increment, or
-   something else? It's the user's decision too.
-2. **The other controls.** Should the ailerons', elevator's and rudder's factor tables come from
-   the same table (adding the rows down to −30°), or stay at option (d) for slice 4's
-   calibration?
-3. **The increment's conservatism.** Should the cl_max increment be taken as printed, or
-   should Report 554's higher increments be read as a cross-check? Either way, nothing would
-   be tuned to the legacy's 1.878.
+1. **The source:** the lead recommends Report 661's Table I, for section 2's reasons. The
+   choice is the user's, and the lead is taking it to them. Nothing is read until they answer.
+   The glance at 30° stays disclosed, here and in the profile's provenance.
+2. **The other controls** stay at option (d). Only the 12 values are read, and nothing below
+   0°.
+3. **The increment** is taken as printed, with "may be somewhat conservative" in the
+   provenance. There's no cross-check from Report 554.
+4. **D2** checks the code against a hand computation from pass A, made before any code, to
+   10⁻¹² (section 4).
+5. **The order** is section 5's. The rule goes to Antigravity when it returns, and the passes
+   may come first, under the rule as written, once the user has chosen.
+
+## The user's answer and pass A (15 December)
+
+- **The source.** The user chose Report 661, Table I ("Use NACA 661", 00:01 UTC, relayed by
+  another session). Under answer 5, the passes run before Antigravity reviews section 3's rule,
+  under the rule as written.
+- **Pass A** is in `docs/design/m7-strip-flaps-reads.json`. It holds the 12 reads, how the rows
+  were identified, the crops, the hand computation for D2, and what was seen first.
+  - **The scan is 1-bit at 300 ppi.** So pass B's 400 dpi render is a resampling of the same
+    pixels. The two passes are independent in their renders, crops and reading, but not in
+    their data.
+  - **Two glyphs were hard,** both in the 5° row. For each, the read rests on a comparison
+    with the page's own digits, and both rivals are recorded.
+    - c_l_max's last digit, read 3 over 8, by a margin of 0.05 in an overlap score: a close
+      call.
+    - α_l0's digit before the point, read 3 over 2, by a margin of 0.17. Before that score was
+      computed, the reader had noticed that −3.6 makes the 5° shift half the 10° one. That's
+      disclosed in the file.
+  - **The hand computation** gives the factor table (0, 1), (5°, 1), (10°, 1), (15°, 1, capped
+    from 79/72), (20°, 31/32) and (30°, 37/48). It also gives the five increments, 0.09 to 0.45,
+    each scaled by τ(0.26) / τ(0.20) = 1.1274332737525952.
+- **Pass B's method,** written down before it's made, is in the file. It uses the 12 cells
+  alone, without their labels, in a shuffled order. Both passes are by the same reader, so pass
+  A is in the reader's memory during pass B. That limit is disclosed for the lead.
+
+## Pass B and D1 (15 December)
+
+- **Pass B** was made after pass A was pushed (1740f2d), by the written method. The 12 cells
+  were cropped alone from the 400 dpi render and shown in a seeded shuffle. All 12 were typed
+  and saved before they were mapped back.
+- **D1 passed.** Both passes give the same digits for all 12 values.
+- **Its limits,** recorded in the reads file:
+  - both passes read the same 1-bit pixels;
+  - both are by the same reader;
+  - for the 5° row's two hard glyphs, both used the same overlap aid. Pass B's margins there
+    were 0.09 (3 over 8) and 0.125 (3 over 2).
+
+  So agreement on those two glyphs is weaker evidence than elsewhere. The lead may want a
+  second reader to look at them before the profile changes.
+- **Next, after the lead's review:** D2, then the profile commit (section 5).
