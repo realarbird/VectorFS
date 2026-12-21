@@ -1,0 +1,34 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::gate_u::u2_the_digest_and_u5_the_cost --include-ignored --nocapture --test-threads=1
+# commit: 20d6fb8089d69cb97dcb99f4a5360da4895e88df
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-21T21:28:31Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (.cache/runtime/target/claude2/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::gate_u::u2_the_digest_and_u5_the_cost ... U2   40 m/s,      0 N: 777c842f332dcdd7, 0 fail []
+U2   40 m/s,    500 N: 785aa7424315a5fe, 0 fail []
+U2   40 m/s,   1500 N: 3fa7b3ac9c381442, 0 fail []
+U2   20 m/s,      0 N: 1f0931aa84685f62, 0 fail []
+U2   20 m/s,    500 N: 28bc5e640ac4c38e, 0 fail []
+U2   20 m/s,   1500 N: 4912a643b1e0ddf2, 0 fail []
+U2    5 m/s,      0 N: 6c5e1409a589bcb1, 0 fail []
+U2    5 m/s,    500 N: 76c67e93f0c89ebc, 0 fail []
+U2    5 m/s,   1500 N: 78b18acab0de13bf, 0 fail []
+U2    1 m/s,      0 N: 9780e4dded8a646a, 0 fail []
+U2    1 m/s,    500 N: cb7a5c274ce36fa8, 0 fail []
+U2    1 m/s,   1500 N: 721ef2c958640aff, 0 fail []
+U2 over 1116 evaluations: b17c574438663318
+U5 pass 1, free air: median 23.61 µs, p99 43.56 µs
+U5 pass 1, ground effect: median 109.04 µs, p99 176.16 µs
+U5 pass 2, free air: median 23.55 µs, p99 43.03 µs
+U5 pass 2, ground effect: median 109.26 µs, p99 182.88 µs
+U5 pass 3, free air: median 23.54 µs, p99 45.54 µs
+U5 pass 3, ground effect: median 109.33 µs, p99 181.40 µs
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 367 filtered out; finished in 4.33s
+
+
+# end: 2026-12-21T21:28:36Z, exit 0
