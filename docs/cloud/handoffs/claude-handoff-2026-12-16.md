@@ -106,6 +106,17 @@ Claude chats at work. The split:
     the ground harness (all approved) interleaved with the tools.
   - **The real fit waits on the user's handbook pages** (Section 5 of the 172S's), for step 2's candidates
     file and its selection hash.
+- **21 December, 23:15 UTC (same branch):**
+  - **The strips' rudder travels too far.** Theirs is 25° each way, from the legacy's limits with no source. The
+    172S's certified travel is 17°44' (16°10' parallel to the waterline; EASA IM.A.051, item 21). The
+    proposal is `docs/design/m7-control-travels.md` (`99368eb6`), in review (bus `a2d494c0`): take the
+    certified travel on the data sheet alone. **Nothing flies with it before the answer,** and the value
+    doesn't change afterward, whatever the spins do.
+  - **Why it came up:** EASA.2008/03 flew an F 172N through full-rudder stalls. At idle none of 8 spun, and
+    our P1 to P8 all do. With power, 9 of 12 spun. The same request proposes flying those 20 entries on a
+    matching copy, reported only (Claude2's to code, after the answer).
+  - **The container restarted at 23:12 UTC.** The verify on `edcd36dd` and both long gates started again at
+    23:14 UTC (the gates on `99368eb6`). Nothing had been read.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
