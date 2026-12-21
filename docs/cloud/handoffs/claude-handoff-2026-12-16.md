@@ -78,9 +78,9 @@ session to message any more. Its session was `session_01SXNM1P7ktWMecdjHaTNyha`.
 | Branch | Head | What |
 | --- | --- | --- |
 | `main` | `d50df6f0` | 20 December, 19:33 UTC: the user's yes took the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `d50df6f0` (20 December). Above it: "Runway ready" (`c5ef1c43`, approved, merged at `cfaa5304`), the seed's ruling 3 follow-up (`f54d6390`, in review) and docs |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `d50df6f0` (20 December). Above it: "Runway ready" (`c5ef1c43`, approved, merged at `cfaa5304`), slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, in review) and docs. Verify on `2c104545`: 80 results, 1,185 passed, 0 failed, 52 ignored, in 893 s |
 | `antigravity/m8-runway-ready` | `c5ef1c43` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on the lane from `cfaa5304`, not on main |
-| `claude/affectionate-shannon-ypabrh` (Claude2's) | `3304a90a` (the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). None of it is on the lane yet. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
+| `claude/affectionate-shannon-ypabrh` (Claude2's) | `46ccb5c2` (21 December: the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
 | `claude/wizardly-heisenberg-lvugku` | `59180409` | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
@@ -157,6 +157,18 @@ December: everything they call "in review" on the lane was approved and is on ma
   step 4's plan (`3d08e60d`). So the lane can merge Claude2's branch through `3513e7be` (the four
   test-only commits after it, step 4b's flights and explorations, were never sent for review),
   then build the flaps landing (item 4 below).
+  *21 December:* `3513e7be`'s history holds the flaps' tables (`a186c910`) and step 3a
+  (`06d1b0fb`), which Antigravity never reviewed (step 3a's plan and gate V went to the lead
+  only), so step 4 can't land alone. So:
+  - step 3's landing `11e28400` (no flaps commits) went on the lane by a merge, `2c104545`;
+    verify passed (80 results, 1,185/0/52, in 893 s);
+  - the flaps landing is `9d49325c`, the lane at `2c104545` merged onto `3513e7be`, as Claude2
+    built `11e28400`. It's reachable on Claude2's branch through `46ccb5c2`, a merge into its tip.
+    Verify on `9d49325c`: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s; the
+    cross-check is clean. Sent as bus `a5f5499c`, with three questions: section 3's reading rule
+    and the passes made under it before its review, the two strips pins that `a186c910` moves
+    (the profile's `e5f4b2eb…` to `5e3769ac…`, gate W item 1's `ae20f2bc…` to `0e62fcb6…`), and
+    step 3a's 43 checks. Once it's approved, the lane merges `9d49325c`.
 - **"Runway ready":** Antigravity chose (b), app-only, and sent `c5ef1c43`
   (`antigravity/m8-runway-ready`, on main `d50df6f0`), bus `1eec1854`. **Approved 21 December**
   (`748e2533`), and the lane merged it (`cfaa5304`). The review's own runs, in a separate
@@ -225,7 +237,8 @@ December: everything they call "in review" on the lane was approved and is on ma
    - UI step 2's "Runway ready" option can't start. The fix is Antigravity's choice
      (`4108cf8a`, `3d35fc22`; option (b) measured in `8093834d`). *Fixed 21 December: option
      (b), approved and on the lane (above).*
-4. **Slice 2's flaps landing.** Claude2 proposed one landing branch, after step 3 lands, for
+4. **Slice 2's flaps landing.** *Built and sent on 21 December: `9d49325c`, bus `a5f5499c`
+   (above).* Claude2 proposed one landing branch, after step 3 lands, for
    the flaps profile (`a186c91`, Report 661's tables), step 3a (`06d1b0f`) and the flaps
    finding's harness (`1734843`). None of them is in step 3's landing `11e28400` or on the lane.
    They have no review request of their own yet. Step 3's request (`5d8e4adb`) announced them as
