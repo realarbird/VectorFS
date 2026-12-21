@@ -2362,6 +2362,7 @@ impl Shell {
         // Only once the flight has started: a start that fails leaves the old runways drawn, as the
         // world goes back to the old airport.
         self.start.cold = cold;
+        self.start.on_runway = on_runway;
         self.active_runway = runway.to_owned();
         self.weather = weather;
         self.utc_offset_ms = 0.0;
@@ -3022,12 +3023,14 @@ impl Shell {
                 &self.weather,
                 &flight.aircraft,
                 self.start.cold,
+                self.start.on_runway,
             );
             ui.sync_live_screens(
                 summary,
                 &world.airport,
                 &self.active_runway,
                 self.start.cold,
+                self.start.on_runway,
                 &flight.aircraft,
             );
             let live_draft = ui::weather_draft_from_live(
