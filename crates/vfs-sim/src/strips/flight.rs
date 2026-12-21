@@ -102,8 +102,23 @@ pub(crate) fn with_legacy_forces<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
-fn injected(at: Fault) -> Result<(), FlightError> {
+pub(crate) fn injected(at: Fault) -> Result<(), FlightError> {
     if FAULT.with(Cell::get) == Some(at) { Err(FlightError::Fault(at)) } else { Ok(()) }
+}
+
+/// Records the memory an evaluation used, when [`capturing_stages`] runs.
+pub(crate) fn record_stage(scratch: &Scratch) {
+    STAGES.with(|cell| {
+        if let Some(stages) = cell.borrow_mut().as_mut() {
+            stages.push(StageMemory { tail: scratch.tail_used.clone(), fin: scratch.fin_used.clone() });
+        }
+    });
+}
+
+/// `dynamics::advance_core`'s contact-mode decision, for a CG `agl` m above the ground: this
+/// harness's and the taxi prototype's, in one place (m7-calibration-ground-harness.md, item 1).
+pub(crate) fn contact_mode(was: bool, agl: f64) -> bool {
+    if was { agl < 3.0 } else { agl < 2.0 }
 }
 
 /// Why a tick, an evaluation or a trim didn't run or failed.
@@ -287,12 +302,7 @@ impl Harness {
             evaluate_forces_legacy_view(&normalized, c, env, &self.a)?
         } else {
             let (f, _) = self.forces(env, &normalized, c, Downwash::Lagged(m), scratch)?;
-            STAGES.with(|cell| {
-                if let Some(stages) = cell.borrow_mut().as_mut() {
-                    stages
-                        .push(StageMemory { tail: scratch.tail_used.clone(), fin: scratch.fin_used.clone() });
-                }
-            });
+            record_stage(scratch);
             f
         };
         derivatives_from(s, c, &self.a, &f).map_err(FlightError::from)
@@ -352,7 +362,7 @@ impl Harness {
         })?;
         let geo = from_ecef(s.position);
         let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
-        let contact_mode = if s.contact_mode { agl < 3.0 } else { agl < 2.0 };
+        let contact_mode = contact_mode(s.contact_mode, agl);
         if contact_mode {
             return Err(FlightError::Refused("the harness flies airborne only, outside contact mode"));
         }

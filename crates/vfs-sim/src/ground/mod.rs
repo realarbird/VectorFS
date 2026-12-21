@@ -4,6 +4,8 @@
 //! tests.
 #![cfg_attr(not(test), allow(dead_code))]
 mod assembly;
+#[cfg(test)]
+mod ground_roll;
 mod integrate;
 #[cfg(test)]
 mod kjac;
