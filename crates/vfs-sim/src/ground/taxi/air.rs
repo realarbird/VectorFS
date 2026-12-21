@@ -4,23 +4,22 @@
 //! tests, with `r1_the_legacy_air_flies_checks_7_and_8_as_recorded` among them. Test-only.
 use super::*;
 use crate::{
-    atmosphere::isa,
     ground::pilot::{Pilot, Pose, pose},
+    handbook::{
+        FOOT, Flown, KNOT, LAT_DEG, LON_DEG, RunwayPilot, SpeedPilot, WingLeveler, msl_for_pressure_altitude,
+        oat_deviation, poh_aircraft,
+    },
     sensors::read_sensors,
     strips::flight::trim_strips,
 };
 use vfs_core::{
-    math::{clamp, norm},
+    math::norm,
     types::{SensorFrame, neutral_controls},
 };
 
-/// The acceptance harness's units and handbook figures (`tests/acceptance.rs`,
+/// The acceptance harness's handbook figures for the field rows (`tests/acceptance.rs`,
 /// `reference_c172s`), ported verbatim: it's an integration test, so the crate can't call it.
 mod reference {
-    pub const POUND: f64 = 0.45359237;
-    pub const FOOT: f64 = 0.3048;
-    pub const KNOT: f64 = 1852.0 / 3600.0;
-    pub const GROSS_WEIGHT_LB: f64 = 2550.0;
     /// Figure 5-3, page 5-12: power off, most rearward CG, KCAS.
     pub const STALL_KCAS_FLAPS_30_BANK0: f64 = 48.0;
     /// Page iii, short-field technique. Lift-off 51 KIAS, 56 KIAS at 50 ft, flaps 10 (page 5-14).
@@ -46,9 +45,7 @@ mod reference {
         (8000.0, 0.0, 735.0),
         (8000.0, 40.0, 840.0),
     ];
-    /// The acceptance harness's latitude and longitude, and its settle on the brakes, s.
-    pub const LAT_DEG: f64 = 40.0;
-    pub const LON_DEG: f64 = -75.0;
+    /// The acceptance harness's settle on the brakes, s.
     pub const STATIC_SETTLE_S: f64 = 5.0;
 }
 use reference::*;
@@ -58,36 +55,6 @@ use reference::*;
 pub(super) struct Field {
     pub pressure_altitude_ft: f64,
     pub temperature_delta: f64,
-}
-
-/// The handbook's reference configuration: 2550 lb with full usable fuel (`poh_aircraft`).
-fn poh_aircraft() -> AircraftDefinition {
-    let mut a = crate::aircraft::trainer();
-    let gross = GROSS_WEIGHT_LB * POUND;
-    a.payload_mass = gross - a.empty_mass - a.fuel_capacity;
-    a
-}
-
-/// `msl_for_pressure_altitude`, verbatim.
-fn msl_for_pressure_altitude(pressure_altitude_m: f64, temperature_delta: f64) -> f64 {
-    let target = isa(pressure_altitude_m, 0.0).pressure;
-    let mut low = -1000.0;
-    let mut high = 20000.0;
-    for _ in 0..50 {
-        let middle = (low + high) / 2.0;
-        if isa(middle, temperature_delta).pressure > target {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
-    (low + high) / 2.0
-}
-
-/// `oat_deviation`, verbatim.
-fn oat_deviation(altitude_ft: f64, oat_c: f64) -> f64 {
-    const CELSIUS_TO_KELVIN: f64 = 273.15;
-    oat_c + CELSIUS_TO_KELVIN - isa(altitude_ft * FOOT, 0.0).temperature
 }
 
 impl Taxi {
@@ -290,9 +257,15 @@ impl Run {
         Err(format!("not reached within {limit_seconds} s, at {:.2} s", self.time))
     }
 
+    pub fn speed_mps(&self) -> f64 {
+        norm(self.taxi.legacy.velocity)
+    }
+}
+
+impl Flown for Run {
     /// `read_sensors` on the tick's public state, as `Flight::sensors`; weight on the wheels and
     /// the gear's loads are the struts' at the tick's last substep: any over 50 N (item 7).
-    pub fn sensors(&self) -> SensorFrame {
+    fn sensors(&self) -> SensorFrame {
         let mut frame = read_sensors(&self.taxi.legacy, &self.controls, &self.taxi.env, &self.taxi.aircraft)
             .expect("read_sensors");
         if self.on_the_legacys_ground {
@@ -302,98 +275,11 @@ impl Run {
         frame.weight_on_wheels = self.loads.iter().any(|v| *v > 50.0);
         frame
     }
-
-    fn earth_relative_rates(&self) -> Vec3 {
-        let s = &self.taxi.legacy;
-        sub(s.omega, unrotate(s.attitude, [0.0, 0.0, 7.292115e-5]))
+    fn state(&self) -> &SimulationState {
+        &self.taxi.legacy
     }
-
-    pub fn pitch_rate(&self) -> f64 {
-        self.earth_relative_rates()[1]
-    }
-
-    pub fn roll_rate(&self) -> f64 {
-        self.earth_relative_rates()[0]
-    }
-
-    pub fn yaw_rate(&self) -> f64 {
-        self.earth_relative_rates()[2]
-    }
-
-    pub fn speed_mps(&self) -> f64 {
-        norm(self.taxi.legacy.velocity)
-    }
-
-    pub fn distance_from(&self, start: Vec3) -> f64 {
-        norm(sub(self.taxi.legacy.position, start))
-    }
-}
-
-/// The acceptance harness's pilots (`PitchPilot`, `SpeedPilot`, `WingLeveler`, `RunwayPilot`),
-/// with their constants unchanged.
-struct PitchPilot {
-    base_elevator: f64,
-    integral: f64,
-}
-
-impl PitchPilot {
-    fn elevator(&mut self, run: &Run, target_pitch: f64) -> f64 {
-        let error = target_pitch - run.sensors().pitch;
-        self.integral = clamp(self.integral + error / 120.0, -0.5, 0.5);
-        clamp(self.base_elevator + 3.0 * error + 1.2 * self.integral - 1.2 * run.pitch_rate(), -1.0, 1.0)
-    }
-}
-
-struct SpeedPilot {
-    pitch: PitchPilot,
-    target_mps: f64,
-    reference_pitch: f64,
-    integral: f64,
-}
-
-impl SpeedPilot {
-    fn new(target_mps: f64, reference_pitch: f64, base_elevator: f64) -> Self {
-        Self {
-            pitch: PitchPilot { base_elevator, integral: 0.0 },
-            target_mps,
-            reference_pitch,
-            integral: 0.0,
-        }
-    }
-
-    fn elevator(&mut self, run: &Run) -> f64 {
-        let error = run.sensors().ias - self.target_mps;
-        self.integral = clamp(self.integral + error / 120.0, -8.0, 8.0);
-        let target = self.reference_pitch + clamp(0.02 * error + 0.002 * self.integral, -0.35, 0.35);
-        self.pitch.elevator(run, target)
-    }
-}
-
-struct WingLeveler {
-    base_aileron: f64,
-    base_rudder: f64,
-}
-
-impl WingLeveler {
-    fn apply(&self, run: &mut Run) {
-        let s = run.sensors();
-        let roll_rate = run.roll_rate();
-        let yaw_rate = run.yaw_rate();
-        run.controls.aileron = clamp(self.base_aileron - 1.2 * s.roll - 0.35 * roll_rate, -1.0, 1.0);
-        run.controls.rudder = clamp(self.base_rudder + 2.5 * s.beta - 0.6 * yaw_rate, -1.0, 1.0);
-    }
-}
-
-struct RunwayPilot {
-    heading_deg: f64,
-}
-
-impl RunwayPilot {
-    fn apply(&self, run: &mut Run) {
-        let heading = run.sensors().heading;
-        let yaw_rate = run.yaw_rate();
-        let error = (((self.heading_deg - heading + 540.0) % 360.0) - 180.0) * (std::f64::consts::PI / 180.0);
-        run.controls.rudder = clamp(2.5 * error - 0.5 * yaw_rate, -1.0, 1.0);
+    fn controls(&mut self) -> &mut Controls {
+        &mut self.controls
     }
 }
 
