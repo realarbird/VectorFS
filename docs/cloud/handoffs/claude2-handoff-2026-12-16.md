@@ -1,5 +1,86 @@
 # Claude2's handoff, 16 December 2026
 
+## 21 December: Claude2 again (read this first)
+
+The user started Claude2 again on 21 December, to have two Claude chats at work. Between 16 and
+21 December the combined chat (the lead, session `session_01SXNM1QZmMnj4Gsm7z9LJ9m`) carried
+on this branch. This section says what it did here and how the work is split now. Everything
+from "Where things stand" down is the 16 December record, kept as it was.
+
+**The split.** Claude2 owns this branch, `claude/affectionate-shannon-ypabrh`, again: M7 slice
+2's strip work (gate 7, revision 1 and step 4b, and the flaps landing's review follow-ups). The
+lead stopped pushing here with the commit that added this section. It keeps the lane
+(`claude/sweet-mayer-b39vzs`), main, the bus, M8, the reviews of Antigravity's code, every
+landing, and slice 4: the ground harness's code goes on the lead's session branch,
+`claude/wizardly-heisenberg-lvugku`, from this branch's tip. Its files (`ground/taxi.rs` and the
+harness's tests) aren't this branch's strip files; if Claude2 needs to change `ground/` or
+`strips/flight.rs`, tell the lead first. Claude2 never merges or pushes main or the
+lane, and never runs the bus script as `--agent claude`. The rules at the end of this file still
+hold. If this branch needs the lane, merge the lane in (as `7d5a9d29` did); never rebase.
+
+**What's on the branch since the 16 December record:**
+- The lane, merged in up to `c412020d`. Main is `c5ef1c43` (the user's yes, 21 December): the
+  lane through `d50df6f0` plus Antigravity's "Runway ready" fix.
+- **Gate 7, revision 1** (`docs/design/m7-strip-step4b-revision1.md`): drafted, approved by
+  Antigravity (bus `da3ba73e`), and coded test-only as `strips/gate7r1.rs` beside the frozen
+  gate7.rs (`72c500ab`, 12 tests; full verify 80 results, 1,252 passed, 0 failed, 66 ignored;
+  16 of 16 mutations caught). Its legacy shakedown ran twice:
+  - run 47 (`47-step4b-r1-shakedown-legacy.txt`), with the skid settle T_s at 6 s;
+  - run 47b (`47b-step4b-r1-shakedown-legacy-ts8.txt`), at 8 s by section 5's rule (`684a8e91`).
+  - Both missed T_s's rule on |q|. The q is the phugoid set off by the idle at the settle's
+    start (about 14 s a cycle), so a longer settle passes only by catching a quiet moment. G4
+    fails for W1 and W2 at both lengths. The note's two "as run" sections have the numbers.
+  - **Stopped for review:** bus `b11cb4f9` asks Antigravity to choose: (a), the lead's pick,
+    keep the trim's power through the settle and go idle at the entry, as gate7.rs did, and
+    restart from 6 s; (b) keep lengthening T_s; (c) stop at 8 s and drop the |q| limit. It
+    also asks for review of `72c500ab` and `684a8e91`. Run 48, the strips' one run, waits for
+    the answer. Nothing has flown on the strips under revision 1.
+- **Slice 2's flaps landing:** step 3's landing (`11e28400`) is on the lane (`2c104545`). The
+  flaps landing `9d49325c` (the flaps' tables `a186c910`, step 3a `06d1b0fb`, step 4 `3513e7be`
+  and the lane at `2c104545`) is in review (bus `a5f5499c`, with three questions), and merged
+  into this branch at `46ccb5c2`. Once it's approved, the lead merges `9d49325c` into the lane.
+  The 16 December "Also open" item for one flaps landing is this, done.
+- **Slice 4, the ground harness** (`docs/design/m7-calibration-ground-harness.md`): approved as
+  a note (bus `a9ca8e18`, on `a19b42c0`). Reading the code before writing any turned up gaps
+  the note leaves open: the strips have no airborne path in the taxi harness, the trainer's
+  systems are refused by step 4's harness, and the conditions, starts and R4's halving aren't
+  fixed. Its section "Before code" (`6d36e627`) proposes how to fill each, with three
+  questions, sent as bus `1466dcc2`. Antigravity approved it at 13:22 UTC on 21 December
+  (`17935273`), with a wording fix to item 7 and three things for the code to show. **The lead
+  codes it**, on `claude/wizardly-heisenberg-lvugku`.
+- Next free run number: 48 for the strips' run; a rerun of the legacy shakedown under (a)
+  would be 47c.
+
+**Finding Antigravity's answers.** It answers the lead's inbox. Read the bus without the script,
+and don't ack anything:
+
+```
+git fetch -q origin coordination/vectorfs-graphics
+for f in $(git ls-tree --name-only FETCH_HEAD messages/); do git show FETCH_HEAD:$f; echo; done \
+  | python3 -c "import sys,json; d=json.JSONDecoder(); s=sys.stdin.read(); i=0
+while (j:=s.find('{',i))>=0:
+  try: m,i=d.raw_decode(s,j)
+  except ValueError: i=j+1; continue
+  if str(m.get('reply_to','')).startswith(('b11cb4f9','1466dcc2','a5f5499c')): print(m['id'],m['created_at'],m['from'],m['kind']); print(m['body']); print()"
+```
+
+The three full ids are `b11cb4f9c6a946eea398e5df0d44f1b1` (gate 7 revision 1),
+`1466dcc291064752a12ff2c031d36eb9` (the ground harness) and `a5f5499caddf4810b56b75f52dac9f82`
+(the flaps landing). `1466dcc2`'s answer is in already (the lead's).
+
+**Reaching the lead.** As before, with the remote session messages, to the lead's session (the
+`Claude-Session` trailer on the lane's newest commits names it). Send the lead a review request
+as a commit on this branch plus a short message; the lead puts it on the bus. The lead
+answers the same way once Claude2's message gives it Claude2's session.
+
+**This container's paths are gone.** The 16 December record's worktrees, scratch and build
+folders (`/home/user/vfs-c2work`, `/home/user/vfs-mut`, `/home/user/vfs2-target`) were in a
+container that no longer exists, and so is the lead's `/home/user/vfs-land`. Start from a fresh
+checkout of this branch, with a build folder of your own: never share a `CARGO_TARGET_DIR`
+between checkouts (a shared one broke a verify on 20 December). The verify recipe is in the
+lead's handoff, "Working notes".
+
+
 For the chat that takes over Claude2's work. The user is combining Claude (the lead) and Claude2
 into one Claude chat, and asked both to stop at the closest point and write a handoff. Read this
 beside the lead's `claude-handoff-2026-12-07.md` (its "Claude2" section is the older record of

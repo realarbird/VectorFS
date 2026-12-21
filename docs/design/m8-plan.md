@@ -83,23 +83,24 @@ not the gate.
 - **Windows.** `cross-check.sh` lints Windows and macOS from Linux and is clean on the lane
   (`248121c6`). Nothing has ever run on Windows.
 
-## Where the parts stand (16 December, 16:30 UTC)
+## Where the parts stand (21 December, 04:30 UTC)
 
-Main is at `981160b3` (the user took `58bbb559`, then merged PR #12, CI by hand only). "In review" means with Antigravity. The exit gate's six items are tracked
-in `docs/m8-first-run.md`.
+Main is at `d50df6f0`: the user took the whole lane on 20 December, after Antigravity approved
+everything on it. The workflow runs by hand only, and hasn't run since. "In review" means with
+Antigravity. The exit gate's six items are tracked in `docs/m8-first-run.md`.
 
 | Part | State |
 | --- | --- |
 | 1 Locations | Landed (`b154f14d`, `a2446be7`) |
 | 2 Bundle | Landed (`3099f45b`). The `.app` itself is built on the user's Mac |
-| 3 Settings | Step 1 landed (`aa9de3f7`, `4f21d3aa`). Step 2 is on the lane with the UI stack (`d3405b16`), in review (bus `9f1bb84a`) |
-| The UI | Step 1, behind `--ui`, landed. Step 2 (Antigravity's `409d246b`, approved) is on the lane: the user passed screens 05-10 on 16 December. On by default in a packaged app (the user's choice A, m8-ui-default.md): on the lane, in review (bus `458bc395`) |
+| 3 Settings | Steps 1 and 2 landed (`aa9de3f7`, `4f21d3aa`; `d3405b16`) |
+| The UI | Steps 1 and 2 landed (step 2 is Antigravity's `409d246b`). On by default in a packaged app (the user's choice A, m8-ui-default.md): landed (`057f1b50`). "Runway ready" couldn't start; Antigravity chose (b), app-only, and its fix `c5ef1c43` is approved (bus `748e2533`) and on the lane, not on main. It sits directly on `d50df6f0`, so main can fast-forward to it alone |
 | 4 Presets | Step 1, the mechanism, landed (`082f0c27`). Step 2, the values, waits on the M4 bench on the user's Mac |
-| 5 Streamed pavement | Steps 1-3 landed, with lines and lights (the user's choice A) and the retry `124d12d9`. The retry's follow-up `c5c24946` is in review |
-| 6 Remaining airports | Antigravity's note landed (m8-airports-kit.md). Step 6a is on `antigravity/m8-part6-step6a` (`e8bf0258`), not yet sent for review |
-| 7 Windows smoke | `--smoke-window` (`c6b6bcc0`) is in review. The CI job runs by hand. Its last run (16 December) stopped at verify on macOS and Windows, on one airport test that passes on Linux. *18 December:* its fix (`d3296b6b`, m8-taxiway-seams.md) and the line-endings fix (`ba64757a`, m8-cross-platform-tests.md) are in review, and on the landing branch `claude/wizardly-heisenberg-lvugku` |
-| 8 Retiring the web build | The user chose option 1, remove it all, generators included (16 December). The commit is `887c50cb`, on the lane, in review (m8-web-retire.md, "As run"): gates 1, 4-7 pass, gate 2 for the data, and gate 3 fails only on the app log's folder, as the seed's did |
-| Also for the exit gate | Cache bounds (`ec473801`) and the packaged app's log file (`fe1f7507`) are in review. The offline first run's KJAC seed (m8-offline-seed.md, approved as a note): the user chose it (16 December). Step 1's code is `160766dd` and `3cffd16b`, as run in `363945b6`, in review with four rulings asked. Buildings stay out of the seed: OpenFreeMap's terms don't cover shipping its tiles, and the user chose none for now (16 December) |
+| 5 Streamed pavement | Steps 1-3 landed, with lines and lights (the user's choice A), the retry `124d12d9` and its follow-up `c5c24946` |
+| 6 Remaining airports | Antigravity's note landed (m8-airports-kit.md). Step 6a is on `antigravity/m8-part6-step6a` (`e8bf0258`): Antigravity is rebasing it on the lane (bus `29384b66`, 20 December), not yet sent for review |
+| 7 Windows smoke | Landed: `--smoke-window` (`c6b6bcc0`) and the workflow's windowed smoke step, the taxiway seam fix (`d3296b6b`, m8-taxiway-seams.md) and the line-endings fix (`ba64757a`, m8-cross-platform-tests.md). None has run on macOS or Windows yet: the next by-hand run is the first |
+| 8 Retiring the web build | Landed (`887c50cb`, the user's option 1): the web build, its generators and the workflow's desktop (web) job are gone |
+| Also for the exit gate | Landed: cache bounds (`ec473801`), the packaged app's log file (`fe1f7507`), and the KJAC offline seed's step 1 (`160766dd`, `3cffd16b`). Buildings stay out of the seed: OpenFreeMap's terms don't cover shipping its tiles, and the user chose none for now (16 December). The seed's ruling 3 follow-up, the app log's folder in package-check.py's allowed list (`f54d6390`, checks 1-4 pass), is on the lane, in review (bus `51648212`) |
 
 ## The parts, in order
 
