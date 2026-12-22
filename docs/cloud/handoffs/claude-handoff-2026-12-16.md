@@ -231,6 +231,10 @@ Claude chats at work. The split:
   - **D4 was cut short by a time limit in the run script,** and nobody has read its output. It doesn't rerun until
     Antigravity says so.
   - **In review** (bus `4e095150`): the second entry script (`29a6e8d4`, not flown), D4's rerun, and the results.
+- **The ground fit's real run is planned by Claude2, before code** (`82904896` on its branch,
+  m7-calibration-ground-fit-run.md), in review as bus `d869d485`. The lead asked for a friction check in it: the
+  landings at 8,000 ft slide, and the reason for holding G3 was measured only at sea level. It runs last, after the air
+  file is frozen and slice 2's gates have rerun on it.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
