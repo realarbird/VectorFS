@@ -141,7 +141,8 @@ calibrated one.
   from about 13 s to 17 s. That's the top of the plot's axis, so the true reading may be higher. The 172S's
   certified travel is 17°44' at most, measured perpendicular to the hinge, with 1° of tolerance. Type D's
   table records 15° to 18°. I don't know why the plot differs: a different travel on the F 172N, or the
-  sensor's calibration. The decision was made on the 172S's certificate alone, so it stands, but this evidence
+  sensor's calibration. The sensor was attached to the surface itself (page 63), so it isn't the linkage. It
+  reads 0.7° with the rudder neutral. The decision was made on the 172S's certificate alone, so it stands, but this evidence
   points the other way and wasn't in the review.
 - **The 20 entries have been flown once at the estimates, and they say nothing about the rudder.** Every flight had
   departed before the rudder went in (m7-calibration-gates-rerun.md, section 7, on Claude2's branch).
