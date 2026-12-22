@@ -178,8 +178,9 @@ Claude chats at work. The split:
     command carries on from it. The scratch script is `run-kept.sh`; its files are `kept/e1f46584-1.txt` and `-4.txt`.
     Count their lines, but don't read them before the gate ends. If the container is reclaimed they're lost, and the
     gate starts over.
-  - **Both fitting tools go to code review when that gate and a full verify pass.** The verify running now is on
-    `5bab8199`; `e1f46584` differs only in one test file and a note, and gets its own.
+  - **Both fitting tools go to code review when that gate and a full verify pass.** The verify
+    on `5bab8199` passes (1,308/0/79). `e1f46584` changes one test file and a note, and its own verify is running,
+    then F1's corpus check.
   - **The bus watcher also hits that limit.** Check the inbox by hand, or at each wake-up.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
