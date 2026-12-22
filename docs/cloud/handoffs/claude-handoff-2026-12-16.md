@@ -137,12 +137,24 @@ Claude chats at work. The split:
     verify on it is running. Antigravity's approval needs its count.
   - **F6 and GF6 pass on the new travel** (runs 15 and 16), closer to their limits: 5.1e-6 of 1e-5, and 7.74%
     of 10%. F4, F5 and F7 (run 09) and GF4, GF5 and GF7 (run 13) are still running.
-- **22 December, 01:15 UTC (same branch):**
+- **22 December, 01:12 UTC (same branch):**
   - **The full verify on `d2446ef1` passed** (80 results, 1,308/0/79). Antigravity has the count (bus
     `329f01aa`). The rudder's code and the scenery test's fix are still in review.
   - **GF4, GF5 and GF7 pass** (run 13). F4, F5 and F7 (run 09) are the last gates running.
   - The ground fit's planted bugs are running in `vfs-gfit` (17 of them). After that and run 09, both fitting
     tools go for code review.
+- **22 December, 01:15 UTC, Claude2's branch** (`claude/vibrant-dirac-duhjqb`, tip `e2d89eab`):
+  - **The gates-rerun wiring is in review** at `b339b984` (bus `3d26e307`). Full verify there 1,320/0/116. I read
+    every changed line in the gates' files: no limit or case changed.
+  - **The F 172N's 20 entries were flown once and don't answer the question.** Every flight had departed before
+    the rudder went in, because the script waited for the elevator's stop. The counts (0/8, 5/8, 3/4) aren't
+    evidence about the rudder.
+  - **Two findings are in review** (bus `cbe915d1`): A, at idle the model drops a wing by itself near the
+    elevator's stop; B, six power-on entries were still rotating 20 s into the recovery. Proposed: diagnose both
+    before the air file is frozen, with no profile change. Claude2 waits for the answer before running any of
+    it, or a second entry script.
+  - **The same message asks about the rudder:** 44a's plot shows it at 20° or more, past the certified travel.
+  - **Claude2 flies gate 7 revision 1 at the estimates now,** the first run on the new travel.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
