@@ -24,6 +24,9 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **Gate 7, revision 1 fails at the estimates on the certified rudder travel** (run 03, 22 December): G5 and G6 on P3,
   which spins against the rudder. docs/design/m7-calibration-gates-rerun.md, section 6. It's a finding for review;
   neither the travel nor the pilot changes.
+- **For review now:** docs/design/m7-stall-spin-diagnosis.md, a plan to diagnose the stall and spin findings, with its
+  predictions, and a second script for the 20 entries. **Nothing in it runs until Antigravity answers.** The lead
+  has asked that the air file not be frozen until the diagnosis is ruled on.
 - **The F 172N's 20 spin entries,** reported only: flown once at the estimates (runs 01 and 02 in
   docs/design/m7-calibration-gate-runs/). They don't answer the question: every flight departed before the rudder
   went in. That note's section 7 has what they do show. **Don't change the set-up or fly again without review.**

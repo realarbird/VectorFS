@@ -444,7 +444,10 @@ Run 01, then run 02, which replays the same flights up to the stop with their hi
 - **Every flight had departed before the rudder went in.** At the elevator's stop they were already turning at 49 to
   181°/s, at 83 to 108 kt. 49b is "normal" only because it was turning the other way, at up to 144°/s. The
   hold's 360° counted that turn too.
-- **The set-up is at fault for that, and it's mine.** The ramp takes 42 to 67 s from the warning to the stop. In
+- **The rule for "spin" is wrong too, and it's mine.** The real 44a's heading changes only about 10° in its last second
+  before the recovery, so 24°/s would call it "normal", where the report says "spin entry"
+  (m7-stall-spin-diagnosis.md, question 1).
+- **The set-up put the rudder in too late, and it's mine.** The ramp takes 42 to 67 s from the warning to the stop. In
   44a's plot the F 172N's rudder starts in at about 10 s, with the elevator still moving, and is held full from
   about 13 s to 17 s.
 
@@ -464,8 +467,8 @@ Run 01, then run 02, which replays the same flights up to the stop with their hi
   the rudder against the turn and the elevator at −0.2. Their α was 55 to 69° as the
   recovery began. All six went in from a rotation already under way, so this isn't a normal spin's recovery, but it's a finding too.
 
-**What isn't done:** the set-up and the rule haven't been changed, and nothing has been flown again. Another entry,
-with the rudder timed from 44a's plot, would be a new proposal for review. The calibrated model's 20 flights
+**What isn't done:** the set-up and the rule haven't been changed, and nothing has been flown again. A second script,
+timed from 44a's plot, is proposed in m7-stall-spin-diagnosis.md, with a plan to diagnose the findings. The calibrated model's 20 flights
 wait for that answer.
 
 **How it's written up:** for each item, "agrees", "disagrees" or "can't tell", with the number. A
