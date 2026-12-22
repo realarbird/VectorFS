@@ -686,3 +686,14 @@ following A4, and don't rest on check M3.
 **And once more, by me (23:26 UTC):** the strips' rudder took its certified travel (m7-control-travels.md), which
 moves the fits' rows by up to 0.04%. So both gates were stopped, unread, and run on that code. F6 and GF6 passed
 on the travel before it. They're run again beside these, since their rows moved too.
+
+### F6 and GF6 on the certified rudder travel, as run (runs 15 and 16, on `d844ab9e`): both pass, closer to their limits
+
+The outputs were committed before they were read (`14abc287`).
+- **F6:** eight of the nine columns agree to 0.02% or better. A4 has entries past 1%, up to 40% (21% in run 08).
+  The largest is 5.1e-6 of u over A4's whole bound, against the 1e-5 (3.1e-6 in run 08).
+- **GF6:** the worst entry is 7.74%, against the 10%: G1 on the take-off at 0 ft and 0 °C (3.75% in run 12). Run
+  12's worst, 4.65% at 4,000 ft and 0 °C, is 0.07% here. Every landing agrees to 1.7% or better. G2 on the
+  take-offs isn't compared, as before.
+- So a travel change that moves these rolls by a foot or less moves single entries of G1's column by several
+  percent, up and down. I read that as the lift-off's tick, but haven't checked it. The limits stay as they are.
