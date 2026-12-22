@@ -1,7 +1,9 @@
 # M7 slice 4: the stall and spin findings, a diagnosis plan and a second entry script
 
-By Claude2, 22 December 2026. **Status: for review. None of D1 to D7 has been run, and part 2 hasn't been flown.**
-Part 1's predictions haven't changed since it went to review at `238cc097`. Changed in part 1 since then:
+By Claude2, 22 December 2026. **Status: part 1 approved, and run but for D4. Part 2's design is
+approved, and it isn't coded or flown.** Antigravity approved D1 to D7 at `cd0944c7` to run once each. D4 was cut short by
+a mistake in my run script, so it has no result yet. The rest are in "Part 1's results", after the predictions.
+Part 1's predictions haven't changed since it went to review at `238cc097`. Changed in part 1 between then and its approval:
 - D4's fourth line, and which loading and roll rate decide it.
 - The choices the code had to make, listed under part 1's loadings.
 - 44a's bank before its rudder, corrected from "2 to 5°" to "1 to 4°".
@@ -89,7 +91,7 @@ Every one is `#[ignore]` and reported only.
 **Three loadings:** gate 7's full (1,157 kg) and light (1,018 kg), and the F 172N's copy (905 kg, CG at the wing's
 quarter chord).
 
-**Coded, not run:** D1 to D7, in `crates/vfs-sim/src/strips/spin_diagnosis.rs`. Its ordinary tests check the wiring only: the replay
+**The code:** `crates/vfs-sim/src/strips/spin_diagnosis.rs`. Its ordinary tests check the wiring only: the replay
 of P1 to P4 against run 03's history, one of D6's flights against run 01's text, the copies' travels, and the static reads
 at α 4°, below the sweeps. **What part 1 left open, fixed in the code before the first run:**
 - **D1 to D3:** the elevator, aileron and rudder at 0, the propeller windmilling, and the held memory the settled one at
@@ -205,7 +207,7 @@ part was at most 0.000015. If so, the seed is real physics and the fault, if the
 
 ### D7: the two real drops, flown (A)
 
-The F 172N's copy through flight 5's and 13b's own entries, with the growth fitted as the real ones' was. Coded, not run.
+The F 172N's copy through flight 5's and 13b's own entries, with the growth fitted as the real ones' was.
 
 **Up to the release** (8.0 s and 36.0 s, where the real fits start), holds keep the model near the plot, from a trim at
 the plotted power after 8 s of settling:
@@ -262,6 +264,115 @@ The check that's kept stops at the release or the warning, whichever is first. N
 **What this can't say:** whether the real wing's damping goes the same way. No measured roll damping for a stalled 172
 has been found. The evidence about a real one is flights 5 and 13b, which dropped a wing with power on, and the idle
 entries' small height losses.
+
+## Part 1's results
+
+Run once each on 22 December 2026, on the approved code, each output committed before it was read. They're `04` to `10` in
+`m7-calibration-gate-runs/`. The predictions above are as they were.
+
+**In short:**
+- **A: D7 finds no sign that the model's roll grows too fast,** on the one real drop it could follow. Flight 5's grew at
+  2.3 to 2.6 per second in the model and 2.4 in the airplane.
+- **B: the six entries end in a flat spin** at α 70 to 79°, turning at about 225°/s, where neither recovery control does its
+  job. The rudder's yaw even changes sign there, which comes from how the model treats a control past the stall.
+- **C: waits for D4.** D5 finds that P3's bank starts from the propeller's gyroscopic moment, so the seed is real physics.
+- **New: in 13b's turn the model drops the other wing,** and sooner than the airplane did.
+
+**D4 has no result.** A time limit I'd left on the command, and then my attempt to disarm it, killed the run about 3 s in.
+Nobody has read its output, which is committed as `07-d4-coin-flip-cut-short.txt`.
+
+### D1: the roll damping
+
+| Predicted | Found | |
+| --- | --- | --- |
+| −0.40 to −0.60 at α 8 to 12° | −0.47 to −0.59 | As predicted |
+| Crosses zero at α_e 14.8 to 15.8° | 15.1 to 15.5° | As predicted |
+| Worst +0.20 to +0.45 | +0.30 at ±0.06, +0.44 at ±0.03, +0.53 at ±0.01 | Over at ±0.01 |
+| Growth 2 to 5 per second | Full 2.4 to 4.2, F 172N 2.9 to 5.1, light 3.6 to 6.4 | Over at the light loading |
+| Instant downwash changes it by under a quarter | Under 1% | As predicted: the lag isn't the cause |
+| Flight 5 as flown, 1.7 to 4.2 | 3.24 | As predicted, and just over the 3.2 flag |
+| 13b as flown, 1.9 to 4.7 | 0.99 | **Wrong** |
+| Power changes it by under 15% | 5% and 8% | As predicted |
+| Sideslip, aileron and turn change it by under 25% | 3% in flight 5, 74% in 13b | **Wrong for 13b** |
+
+By the rule, flight 5's 3.24 means "may be too fast", and D7 settles it. In 13b the sideslip, aileron and turn take away most
+of the model's undamped roll at a fixed α. I don't know which of the three does it, since they were only removed together.
+
+### D2: the ailerons
+
+- **The reversal is within 0.5° of the same α_e at both travels, as predicted:** 15.2 and 15.4° at a tenth of the aileron, 14.7
+  and 15.1° at half, 18.4 and 18.0° at full.
+- **The differential doesn't shrink the reversed roll by 10 to 40%. Wrong.** At a tenth it's 28% smaller at α 18°, but
+  10% or less from 19 to 23.5°. At half it's about the same up to α 23°. At full it's about twice as large.
+- **The adverse yaw is 9 to 31% smaller,** about as predicted.
+- **So the differential doesn't remove the reversal,** and it doesn't move up the travels list.
+
+### D3: the strips
+
+- **The outer halves give 80% of the lost damping,** over the 70% predicted.
+- **The strips don't all stall within 2.5°. Wrong.** From the root out to 4.3 m they do, between α 16.2 and 18.4°. The outer
+  three go at 20.0 and 23.5°, and the tip one never does.
+- **So those outer three still damp the roll at the worst α.** The loss is between 1.5 and 4.3 m, and the strip at 4.3 m is
+  the largest single part.
+
+### D5: where P3's bank comes from
+
+- **The gyroscopic moment starts it, as predicted.** It's the largest part of C_n from 16.92 to 17.67 s, as the nose comes up at
+  up to 8.8°/s.
+- **It's smaller than predicted:** +0.0001 to +0.00026, against +0.0003 to +0.0009.
+- **The wings take over at the end.** At 18.42 s, with the bank at 0.31°, they give +0.00042 of the +0.00048 in C_l. That's
+  D1's lost damping growing the seed.
+
+### D6: why six entries don't stop
+
+- **α stays above 40° in all six, as predicted.** The least is 40.2°, in 48b. From 10 s into the recovery all six sit at
+  α 70 to 79°, nearly wings level, turning at 218 to 239°/s.
+- **The rudder isn't weak there, it's reversed. Wrong, and worse than predicted.** At the recovery's start it gives 2.1 to
+  3.1 times 44a's yaw, not under half. From 6 s on it's negative in all six, −0.5 to −2.2 times 44a's: full opposite rudder
+  helps the spin.
+- **The rotation's nose-up moment balances the wing's and the tail's together,** within 3% at 20 s. The tail alone is
+  60 to 71% of it.
+- **Full forward elevator barely adds to the tail's nose-down moment. Wrong.** It's 3 to 6% more at 20 s, where I'd
+  predicted at least double.
+
+**Why the rudder reverses, from the code:** a control's deflection is added to its section's whole angle (`solve.rs`, line
+348), and nothing weakens that past the stall. From 10 s on, the fin meets the air at 108 to 120°. Past 90° a section's side force falls
+as its angle grows, so the rudder works backward. A real rudder in separated flow should lose its effect. I don't have a
+source for how much, or for whether it could reverse. The elevator is treated the same way.
+
+**What it doesn't say:** whether the real airplane would have stopped. The rudder still works when the recovery
+starts, and all six go flat anyway. It reverses 2 to 6 s later. So fixing the controls alone might not make them recover.
+
+### D7: the two real drops, flown
+
+| Flight 5 | From the plot at release: speed, bank, sideslip | λ over 18.6° in 1.5 s | λ over 10.3° in 1.25 s |
+| --- | --- | --- | --- |
+| The airplane | | 2.36 (2.1 to 2.7) | 2.60 (1.8 to 3.4) |
+| As plotted | +0.4 kt, −2.0°, −1.7° | 2.43 | 2.09 |
+| Released 0.5 s sooner | +0.4 kt, −1.8°, −1.9° | 2.53 | 2.20 |
+| Released 0.5 s later | +1.0 kt, −1.9°, −1.1° | 2.56 | 2.26 |
+| 3% slower | +0.6 kt, −2.6°, −1.9° | 2.27 | 2.36 |
+| 3% faster | +0.3 kt, −1.4°, −1.7° | 2.60 | 2.29 |
+
+- **Flight 5: all five compare, and all five are "not too fast".** Every one is inside the airplane's own range. I'd
+  predicted 2.2 to 3.8 and no single answer, so the numbers fit and the call was wrong.
+- **13b: left out, all five.** The model dropped a wing before the release, by under 1 s to over 3 s, while the holds were still flying it, so by
+  the release it was nowhere near the plot. I'd predicted "too fast".
+- **By the rule, the answer is "not too fast",** since that's the answer in the only entry that has one. It rests on one real
+  flight.
+
+**13b's early drop needs a look.** In four of its flights the model rolled right, further into its right turn. The airplane
+rolled left, out of it. The holds were asking for left aileron at the time, and D2 shows that small and half ailerons
+reverse past α_e 15°. So the pilot's own correction may have caused it. The output doesn't have the ailerons, so I can't
+tell from this run.
+
+### What this means so far
+
+- **From the table above:** D7 doesn't call for a change to the post-stall lift curve. D4 can still do that, so A stays
+  open until it's in.
+- **D6 wasn't as predicted, but its row still holds:** the spin's recovery at high α goes in the assessment, and the fin's and
+  tail's post-stall reads get checked. The rudder's reversal is the first thing to check.
+- **Nothing is changed or proposed for change here.** That's for review, with D4.
 
 ## Part 2: a second script for the 20 entries
 
@@ -382,7 +493,7 @@ and turning at under 2°/s, in all 20. The 1.33 came from the plot, not from thi
 
 ## Questions for the review
 
-1. **D1 to D7:** approved to run, with these predictions, D4's 2° and D7's lines?
+1. **D1 to D7:** approved to run, with these predictions, D4's 2° and D7's lines? (Approved, 22 December.)
 2. **The second script:** its timings, and the 3 s floor with what's said about it?
 3. **The three measures:** is reporting all three, with neither rule validated, the right answer? Or should the rules
    go, leaving the height lost and each entry's numbers?
