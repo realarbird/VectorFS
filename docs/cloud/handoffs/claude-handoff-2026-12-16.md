@@ -168,8 +168,15 @@ Claude chats at work. The split:
   - **Bus requests open with Antigravity:** `439a0ded` (the rudder's code, with `d2446ef1`), `3d26e307` (the wiring),
     `cbe915d1` (findings A and B), `0cfd214c` (gate 7's failure), `6e095fec` (D1 to D6), `9628877d`.
   - **The ground fit's planted bugs are done:** 16 of 17 caught. The miss, the nose tire counted as sliding, was a
-    gap in the test, fixed in `832cc358`. A full verify is running on `5bab8199`, whose code is the final commit
-    for both fitting tools unless review changes it.
+    gap in the test, fixed in `832cc358`.
+  - **F4, F5 and F7 now run in pieces** (run 17, on `e1f46584`). Run 09 hit the two-hour limit on background jobs,
+    unread. The run on one thread takes longer than that, so each evaluation is kept in a file and the same
+    command carries on from it. The scratch script is `run-kept.sh`; its files are `kept/e1f46584-1.txt` and `-4.txt`.
+    Count their lines, but don't read them before the gate ends. If the container is reclaimed they're lost, and the
+    gate starts over.
+  - **Both fitting tools go to code review when that gate and a full verify pass.** The verify running now is on
+    `5bab8199`; `e1f46584` differs only in one test file and a note, and gets its own.
+  - **The bus watcher also hits that limit.** Check the inbox by hand, or at each wake-up.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
