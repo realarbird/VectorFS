@@ -14,6 +14,7 @@ use super::cases::{COUNTS, at_counts, gate_4};
 use super::convergence::measure;
 use super::evaluate::{Scratch, Settings};
 use super::explore_r4::{RPM, at_the_ground, input as parked_input, parked};
+use super::fit::report::parameter_file;
 use super::fit::{Values, estimates, known, overlaid};
 use super::flight::Harness;
 use super::gate_h::the_harness;
@@ -279,6 +280,18 @@ fn c2_a_file_of_the_estimates_is_the_trainer_s_harness() {
     let p = known().map(|x| x * (1.0 + f64::EPSILON));
     let (_, back) = read(&written(&p)).expect("the file reads");
     assert_eq!(back.map(f64::to_bits), p.map(f64::to_bits));
+}
+
+/// A file the fit's own writer makes, at values away from the estimates, loads with its digest
+/// pinned and gives those values back to the bit.
+#[test]
+fn the_fit_s_own_file_loads() {
+    let p = known().map(|x| x * (1.0 + f64::EPSILON));
+    let text = parameter_file("a test's", "none", &p);
+    let (h, _) = load(&text, &sha256(text.as_bytes())).expect("the fit's file loads");
+    let (_, back) = read(&text).expect("the fit's file reads");
+    assert_eq!(back.map(f64::to_bits), p.map(f64::to_bits));
+    assert_eq!(model_digest(&h), model_digest(&overlaid(trainer(), &p).expect("the overlay")));
 }
 
 /// C3: the reruns refuse a missing pin, another file, and the estimates' own model.
