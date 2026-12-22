@@ -10,6 +10,10 @@ use super::{NAMES, PARAMETERS, Values, estimates, known, overlaid};
 use crate::aircraft::trainer;
 use crate::handbook::{KNOT, poh_aircraft};
 use crate::trim::InitialCondition;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 fn at(p: &[f64]) -> Result<Vec<rows::Prediction>, String> {
     predict(&harness(p)?)
@@ -39,8 +43,114 @@ fn f3_the_overlay_measures_what_run_42_measured() {
     assert_eq!(format!("{:.1}", tas / KNOT), "148.7");
 }
 
+/// A run's evaluations, each kept as a line of its file, so that a run that's cut short carries on
+/// from there: the parameters' bits, then each row's bits and note. The file is one run's, on one
+/// commit; without one, nothing is kept.
+#[derive(Default)]
+struct Kept {
+    file: Option<std::fs::File>,
+    lines: HashMap<Vec<u64>, Vec<rows::Prediction>>,
+    /// How many evaluations came from the file, and how many were flown.
+    counts: [usize; 2],
+}
+
+impl Kept {
+    /// What ends a line. One without it was cut short, and is dropped.
+    const END: &'static str = "\tend";
+
+    fn open(path: &Path) -> Self {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        let whole: Vec<&str> = text.lines().filter_map(|l| l.strip_suffix(Self::END)).collect();
+        let bits = |hex: &str| u64::from_str_radix(hex, 16).expect("a kept number");
+        let lines = whole.iter().map(|line| {
+            let mut fields = line.split('\t');
+            let p = fields.next().expect("the parameters").split(' ').map(bits).collect();
+            let row = |f: &str| {
+                let (value, note) = f.split_once(' ').expect("a kept row");
+                rows::Prediction { value: f64::from_bits(bits(value)), note: note.into() }
+            };
+            (p, fields.map(row).collect())
+        });
+        let lines = lines.collect();
+        let mut file = std::fs::File::create(path).expect("the kept evaluations' file");
+        for line in whole {
+            writeln!(file, "{line}{}", Self::END).expect("the kept evaluations");
+        }
+        Self { file: Some(file), lines, counts: [0, 0] }
+    }
+
+    /// The evaluation at `p`: the kept one, or `fly`'s, kept from now on. A failure isn't kept.
+    fn at(
+        &mut self,
+        p: &[f64],
+        fly: impl FnOnce(&[f64]) -> Result<Vec<rows::Prediction>, String>,
+    ) -> Result<Vec<rows::Prediction>, String> {
+        let key: Vec<u64> = p.iter().map(|x| x.to_bits()).collect();
+        if let Some(kept) = self.lines.get(&key) {
+            self.counts[0] += 1;
+            return Ok(kept.clone());
+        }
+        self.counts[1] += 1;
+        let got = fly(p)?;
+        if let Some(file) = &mut self.file {
+            let mut line = key.iter().map(|b| format!("{b:x}")).collect::<Vec<_>>().join(" ");
+            for r in &got {
+                assert!(!r.note.contains(['\t', '\n']), "a note on one line");
+                line += &format!("\t{:x} {}", r.value.to_bits(), r.note);
+            }
+            writeln!(file, "{line}{}", Self::END).expect("the evaluation is kept");
+        }
+        Ok(got)
+    }
+}
+
+/// A run cut short in the middle of a line gives back every whole evaluation, to the bit, and flies
+/// the rest again. Without a file, every evaluation is flown.
+#[test]
+fn a_run_cut_short_carries_on() {
+    let path = std::env::temp_dir().join(format!("vfs-fit-kept-{}.txt", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let row = |value: f64, note: &str| rows::Prediction { value, note: note.into() };
+    let answer = |p: &[f64]| vec![row(p[0] / 3.0, "a trim to 1.0e-9, 2 tries"), row(-0.0, "")];
+    let flown = |p: &[f64]| Ok(answer(p));
+    let points = [[0.1, 1.0], [0.1, 1.0 + f64::EPSILON], [0.3, -0.0]];
+    let mut first = Kept::open(&path);
+    for p in &points {
+        assert_eq!(first.at(p, flown), Ok(answer(p)));
+    }
+    assert_eq!(first.at(&[9.0, 9.0], |_| Err("a row fails".into())), Err("a row fails".into()));
+    assert_eq!(first.counts, [0, 4]);
+    drop(first);
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, &text[..text.len() - 3]).unwrap();
+    for (start, kept) in [(1, 2), (2, 3)] {
+        let mut again = Kept::open(&path);
+        for (i, p) in points.iter().enumerate() {
+            let got = again.at(p, |p| if i < kept { Err("it was kept".into()) } else { flown(p) }).unwrap();
+            for (g, w) in got.iter().zip(answer(p)) {
+                assert_eq!((g.value.to_bits(), &g.note), (w.value.to_bits(), &w.note), "start {start}");
+            }
+        }
+        assert_eq!(again.counts, [kept, 3 - kept], "start {start}");
+    }
+    std::fs::remove_file(&path).unwrap();
+    let mut none = Kept::default();
+    for _ in 0..2 {
+        assert_eq!(none.at(&points[0], flown), Ok(answer(&points[0])));
+    }
+    assert_eq!(none.counts, [0, 2]);
+}
+
+/// The known answer on `threads`. `VFS_FIT_KEPT` names where its evaluations are kept, a file for
+/// each count of threads, so the two runs share none.
 fn known_answer(threads: usize) -> (Fitted, String, String) {
-    let at = |p: &[f64]| rows::predict_on(&harness(p)?, threads);
+    let kept = std::env::var_os("VFS_FIT_KEPT").map(|prefix| {
+        let mut path = prefix;
+        path.push(format!("-{threads}.txt"));
+        Kept::open(&PathBuf::from(path))
+    });
+    let kept = RefCell::new(kept.unwrap_or_default());
+    let at = |p: &[f64]| kept.borrow_mut().at(p, |p| rows::predict_on(&harness(p)?, threads));
     let observed: Vec<f64> = at(&known()).expect("p* flies").iter().map(|p| p.value).collect();
     let start = at(&estimates()).expect("the estimates fly");
     let fitted = fit(&SMOOTH, &PARAMETERS, &estimates(), 0.0, |p| at(p).map(|r| residuals(&observed, &r)))
@@ -52,6 +162,8 @@ fn known_answer(threads: usize) -> (Fitted, String, String) {
         Run { title, observed: &observed, start: &start, end: &end, fitted: &fitted, harness: &harness };
     let text = report(&run).expect("the report");
     let file = parameter_file("this run's commit", title, &fitted.p);
+    let [before, now] = kept.borrow().counts;
+    println!("on {threads} threads: {now} evaluations flown, {before} from the file");
     (fitted, text, file)
 }
 

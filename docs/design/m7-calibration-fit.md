@@ -723,3 +723,19 @@ the engine's factors.
 **One was missed:** counting the nose tire's slides. The test meant to cover it, but its nose tire never spun up,
 so the count skipped it either way. The test now has the nose hold first and then slide, and it catches the bug
 (`832cc358`). The code was right.
+
+### F4, F5 and F7, stopped a fourth time unread, and a run that can carry on (22 December)
+
+Run 09, on `d844ab9e`, was stopped at about 01:43 UTC after an hour and three quarters, by this machine's two-hour
+limit on a background job. Its file held only its header, so there's no result to record. The run on one
+thread, which F4 needs, takes longer than that limit here.
+
+**So the gate's runs now keep each evaluation in a file, and carry on from it** (`Kept`, in `strips/fit/runs.rs`).
+- **The gate doesn't change:** not a limit, the known answer, the optimizer or a row.
+- **The run on four threads and the one on one thread keep separate files.** So F4 still compares two sets of
+  flights, each flown on its own count of threads.
+- **What's kept is exact:** each value's bits. A line cut short is dropped, and that evaluation is flown again
+  (`a_run_cut_short_carries_on`, in the suite).
+- **A file belongs to one commit's code,** and is named for it. While the gate runs I read only how many
+  lines the files have, not what's in them.
+- The output says how many evaluations were flown in the last start and how many came from the file.
