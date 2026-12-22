@@ -167,8 +167,9 @@ Claude chats at work. The split:
     don't show it at idle. Claude2 is adding both flights to D1 as a reference, before D1 runs.
   - **Bus requests open with Antigravity:** `439a0ded` (the rudder's code, with `d2446ef1`), `3d26e307` (the wiring),
     `cbe915d1` (findings A and B), `0cfd214c` (gate 7's failure), `6e095fec` (D1 to D6), `9628877d`.
-  - **The ground fit's planted bugs:** 11 of 12 caught so far, with 5 still to run in `vfs-gfit` (don't edit it
-    until they finish). The miss, the nose tire counted as sliding, was a gap in the test, fixed on the branch.
+  - **The ground fit's planted bugs are done:** 16 of 17 caught. The miss, the nose tire counted as sliding, was a
+    gap in the test, fixed in `832cc358`. A full verify is running on `5bab8199`, whose code is the final commit
+    for both fitting tools unless review changes it.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
