@@ -145,3 +145,8 @@ calibrated one.
   points the other way and wasn't in the review.
 - **The 20 entries have been flown once at the estimates, and they say nothing about the rudder.** Every flight had
   departed before the rudder went in (m7-calibration-gates-rerun.md, section 7, on Claude2's branch).
+- **Gate 7 revision 1 fails on this travel,** as "What it touches" said it might: G5 and G6 on P3, the light
+  airplane's left spin (run 03 on Claude2's branch, at the estimates; output `37627544`, read after it was
+  committed). It turns 3.70 turns to the right against full left rudder and reaches 166.2 kt, against 163.0. The
+  other 69 items pass. W1 and W2, which I'd worried about, bank 19.1° and 20.9°, more than at 25°.
+- **It's a finding for review, and the travel doesn't go back,** by the rule this note set before the run.
