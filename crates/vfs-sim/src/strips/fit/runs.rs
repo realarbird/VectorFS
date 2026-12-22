@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-fn at(p: &[f64]) -> Result<Vec<rows::Prediction>, String> {
+pub(super) fn at(p: &[f64]) -> Result<Vec<rows::Prediction>, String> {
     predict(&harness(p)?)
 }
 
@@ -47,18 +47,18 @@ fn f3_the_overlay_measures_what_run_42_measured() {
 /// from there: the parameters' bits, then each row's bits and note. The file is one run's, on one
 /// commit; without one, nothing is kept.
 #[derive(Default)]
-struct Kept {
+pub(super) struct Kept {
     file: Option<std::fs::File>,
     lines: HashMap<Vec<u64>, Vec<rows::Prediction>>,
     /// How many evaluations came from the file, and how many were flown.
-    counts: [usize; 2],
+    pub(super) counts: [usize; 2],
 }
 
 impl Kept {
     /// What ends a line. One without it was cut short, and is dropped.
     const END: &'static str = "\tend";
 
-    fn open(path: &Path) -> Self {
+    pub(super) fn open(path: &Path) -> Self {
         let text = std::fs::read_to_string(path).unwrap_or_default();
         let whole: Vec<&str> = text.lines().filter_map(|l| l.strip_suffix(Self::END)).collect();
         let bits = |hex: &str| u64::from_str_radix(hex, 16).expect("a kept number");
@@ -80,7 +80,7 @@ impl Kept {
     }
 
     /// The evaluation at `p`: the kept one, or `fly`'s, kept from now on. A failure isn't kept.
-    fn at(
+    pub(super) fn at(
         &mut self,
         p: &[f64],
         fly: impl FnOnce(&[f64]) -> Result<Vec<rows::Prediction>, String>,
@@ -141,6 +141,26 @@ fn a_run_cut_short_carries_on() {
     assert_eq!(none.counts, [0, 2]);
 }
 
+/// One fit from the estimates to `observed`, on the rows as `at` gives them, with its report and its
+/// parameter file.
+pub(super) fn fitted_run(
+    title: &str,
+    commit: &str,
+    observed: &[f64],
+    prior_weight: f64,
+    at: impl Fn(&[f64]) -> Result<Vec<rows::Prediction>, String>,
+) -> Result<(Fitted, String, String), String> {
+    let start = at(&estimates())?;
+    let fitted =
+        fit(&SMOOTH, &PARAMETERS, &estimates(), prior_weight, |p| at(p).map(|r| residuals(observed, &r)))?;
+    let end = at(&fitted.p).map_err(|e| format!("the answer: {e}"))?;
+    let harness = harness(&fitted.p)?;
+    let run = Run { title, observed, start: &start, end: &end, fitted: &fitted, harness: &harness };
+    let text = report(&run)?;
+    let file = parameter_file(commit, title, &fitted.p);
+    Ok((fitted, text, file))
+}
+
 /// The known answer on `threads`. `VFS_FIT_KEPT` names where its evaluations are kept, a file for
 /// each count of threads, so the two runs share none.
 fn known_answer(threads: usize) -> (Fitted, String, String) {
@@ -152,19 +172,11 @@ fn known_answer(threads: usize) -> (Fitted, String, String) {
     let kept = RefCell::new(kept.unwrap_or_default());
     let at = |p: &[f64]| kept.borrow_mut().at(p, |p| rows::predict_on(&harness(p)?, threads));
     let observed: Vec<f64> = at(&known()).expect("p* flies").iter().map(|p| p.value).collect();
-    let start = at(&estimates()).expect("the estimates fly");
-    let fitted = fit(&SMOOTH, &PARAMETERS, &estimates(), 0.0, |p| at(p).map(|r| residuals(&observed, &r)))
-        .expect("the fit runs");
-    let end = at(&fitted.p).expect("the answer flies");
-    let harness = harness(&fitted.p).expect("the answer's harness");
     let title = "F5: the observations are the model's own at p*, the prior's weight 0";
-    let run =
-        Run { title, observed: &observed, start: &start, end: &end, fitted: &fitted, harness: &harness };
-    let text = report(&run).expect("the report");
-    let file = parameter_file("this run's commit", title, &fitted.p);
+    let answer = fitted_run(title, "this run's commit", &observed, 0.0, at).expect("the fit runs");
     let [before, now] = kept.borrow().counts;
     println!("on {threads} threads: {now} evaluations flown, {before} from the file");
-    (fitted, text, file)
+    answer
 }
 
 /// Gates F4, F5 and F7. The known answer found twice, once on four threads and once on one: the
