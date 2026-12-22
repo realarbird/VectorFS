@@ -707,8 +707,8 @@ The output was committed before it was read (`12d0e567`). It took 80 minutes bes
 - **GF7:** no iterate leaves a bound, and no row fails. The airplane moves at 1.5e-5 m/s at most when a
   take-off's brakes are released.
 - **Sliding at p\*:** none on four of the six landings. The two at 8,000 ft have 13 and 43 substeps with a main
-  tire at its sliding limit, under up to 2,015 N. I'd predicted none on any landing. That was at the estimates;
-  p\*'s brakes are 22% stronger, and the air there is thin. If the real fit's answer slides on a landing, the
-  report shows it.
+  tire at its sliding limit, under up to 2,015 N. **I'd predicted none on any landing, so that was wrong.** p\*'s
+  brakes are 22% stronger than the estimate's, which may be why. I have no landing counts at the estimates to
+  compare. If the real fit's answer slides on a landing, the report shows it.
 - This is a known answer without noise or the handbook's own errors, so it says the optimizer works. It says
   nothing yet about how well the model fits the handbook.
