@@ -243,7 +243,8 @@ Claude chats at work. The split:
     bit-identical to `d50df6f0`'s. The faults are in the placement for other airports, which nothing uses yet: a second
     runway with the same designators isn't cleared, a hyphenated ident or a zero width returns an error where it should
     fail soft, and the windsock ignores a displaced threshold. Gate 6.3's test missed 13 of 21 planted bugs, and gate
-    6.1's compares a function with itself. On the fixed commit, run the 12 captures too: they weren't rerun this time.
+    6.1's compares a function with itself. The 12 captures are byte-identical, old
+    code, new, old (21:26 UTC). Compare warm runs only: a run on an empty tile cache differs from them in 8 of 12.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
