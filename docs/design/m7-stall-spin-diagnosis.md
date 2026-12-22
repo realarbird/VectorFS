@@ -63,8 +63,8 @@ with any rudder held. I read both from the vector curves. "Roll rate" is the ban
 - **It slows as the roll gets bigger,** so a shorter window gives more. A comparison has to use the same span of bank and
   time. Other starts, from 7.0 to 8.5 s and 35.5 to 36.5 s, give 2.3 and 2.0 to 2.3 over the whole curves. Flight 5 from 8.5 to
   9.25 s gives 2.0 to 4.3, which pins nothing down.
-- **The lead's fits agree on flight 5** (2.1 to 2.5) and are lower on 13b (1.7 to 1.9), where the lead's reading of the bank
-  runs up to 3° ahead of mine.
+- **The lead's own fits agree:** 2.39 and 2.66 for flight 5, and 2.21 and 3.01 for 13b, against my 2.36, 2.60, 2.24 and 2.94.
+  (The lead's first fits for 13b were lower, because the reader had dropped some of the plot's curved segments.)
 - **The model's was faster:** 2.6 times each quarter second in run 46, 3.8 per second. That was at idle, at gate 7's
   loading, from a far smaller roll rate, and with the bank hold's aileron at work, so it isn't a like-for-like comparison.
 - **Both had help, so free growth was slower than these.** In flight 5 the stick was still coming back. In 13b about 6° of
@@ -244,8 +244,9 @@ first 1.25 s in which it goes 10.3°. For 13b, 22.5° in 1.75 s and 14.0° in 1.
 - 13b: 2.0 to 3.6 over the longer span, and too fast.
 - At least one entry's flights are partly left out, since these inputs were for another airplane.
 
-**What was flown to build it:** the holds were set on the same entries at 1.1 times a stall speed scaled from run 03's S1, each
-stopped at the release or when the warning came on. No drop has been flown.
+**What was flown to build it:** the holds' gains were set on the same entries at 1.1 times a stall speed scaled from run
+03's S1. The first tuning flights stopped only when the warning came on, so flight 5's ran up to 1.4 s past its release.
+The check that's kept stops at the release or the warning, whichever is first. No drop has been flown.
 
 ### What the answers would mean
 
