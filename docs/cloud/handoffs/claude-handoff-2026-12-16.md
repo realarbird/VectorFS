@@ -169,6 +169,8 @@ Claude chats at work. The split:
   - **D1 to D7 are coded and not run** (`cd0944c7`, `spin_diagnosis.rs`; the lead has read all of it) and in review as
     an update to `6e095fec`. D7 flies the model through those two entries and fits its roll's growth as the real
     ones' was fitted. It settles whether the model's roll grows too fast; D1 alone only flags it.
+  - **Claude2 is doing two things meanwhile:** a trial merge of `e1f46584` into its tip with a full verify (not pushed),
+    and a test that loads a file from the fit's real `parameter_file` through `calibrated.rs`.
   - **The lead's first readings of 13b were wrong:** the plots' curves have Bézier segments, and a reader that takes only
     the straight ones is up to 3° out. The growth is 2.4 to 2.7 per second in flight 5 and 2.2 to 3.0 in 13b.
   - **Bus requests open with Antigravity:** `439a0ded` (the rudder's code, with `d2446ef1`), `3d26e307` (the wiring),
