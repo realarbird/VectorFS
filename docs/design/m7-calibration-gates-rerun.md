@@ -170,7 +170,8 @@ on to `run_6`. `AIR` is the pinned file: none yet, so they fail saying that.
   neither. Every line of these gates' tests is the same, gate 7 revision 1's 6,851 included, but for the
   timings (B7, U5 and gate E item 5's seconds). B7, the cost gate, isn't one of the reruns. It failed once in
   the "before", at 1.113 against 1.10 at the median in free air, and passed in the "after", at 1.074. Both ran
-  beside other jobs, so neither is a proper timing.
+  beside other jobs. With nothing else running, on `b339b984`, it passed three times of three: 1.077, 1.063 and
+  1.072.
 - **C2 and C3 pass,** in the suite.
 - **The outputs** of C1 (what differs) and C4 are in `docs/design/m7-calibration-gate-wiring/`.
 - **The digest's recorder changes no bit.** It's compiled for tests alone, and copies numbers already computed. C1
@@ -179,10 +180,9 @@ on to `run_6`. `AIR` is the pinned file: none yet, so they fail saying that.
 - **C4 is stricter than proposed.** Every gate's numbers are read by a digest of what the evaluator returned
   while it ran (`strips/tap.rs`), not from its printed lines. A second made-up file moves A6 to A9 alone,
   because with all nine moved a gate that missed A6 would still differ through A1 to A5.
-  - 32 of the 33 calibrated tests are done. A1 to A9 reach all but the next bullet's, an exception C4 itself
+  - All 33 calibrated tests are as expected. A1 to A9 reach all but the next bullet's, an exception C4 itself
     found. A6 to A9 alone reach the ten that fly, trim or take a thrust, and no others; that list was written
     before the run.
-  - The 33rd, gate E item 5, is still running (about 40 minutes).
 - **One gate can't change, as C4 showed: gate 5 item 1.** It reads the wing's circulation at α 4°, flaps up
   and no thrust, where none of the nine parameters acts. It still reruns, and a test shows it does read the
   model it's given. Its calibrated pass says nothing new.
