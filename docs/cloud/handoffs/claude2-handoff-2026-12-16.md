@@ -21,9 +21,9 @@ from "Where things stand" down is the 16 December record, kept as it was.
   `strips/calibrated.rs` and `strips/tap.rs`; docs/design/m7-calibration-gates-rerun.md, section 4, says how.
   Its six runs wait for the frozen air file: pin its path and SHA-256 in `AIR`, then run at the estimates and
   on the calibrated model, on one commit.
-- **The F 172N's 20 spin entries,** approved, reported only: `strips/spin_entries.rs`. Their set-up and rule are
-  in that note's section 7, committed before any flight, on the rudder's certified travel (`1448f83a`). They fly
-  once at the estimates, then once on the calibrated model.
+- **The F 172N's 20 spin entries,** reported only: flown once at the estimates (runs 01 and 02 in
+  docs/design/m7-calibration-gate-runs/). They don't answer the question: every flight departed before the rudder
+  went in. That note's section 7 has what they do show. **Don't change the set-up or fly again without review.**
 - **A fresh container** needs scripts/cloud/bootstrap.sh's packages, or the verify stops at
   `alsa-sys`. The authored assets are release asset **834677291** (r2, the sha256 in
   docs/cloud/artifacts.json). The 7 December handoff's id, 719762916, is the older archive and

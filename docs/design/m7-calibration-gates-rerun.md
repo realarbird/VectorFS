@@ -405,6 +405,39 @@ the rudder's new travel. They fly twice, at the estimates and then on the calibr
 review: does the model separate idle from power as the airplane did? At idle alone, a model that never spins
 would agree with 8 of 8; with power on, one that always spins would agree with 9 of 12.
 
+### The 20 entries at the estimates: flown, and they don't answer the question (22 December)
+
+Run 01, then run 02, which replays the same flights up to the stop with their history.
+
+**By the rule:** at idle 0 of 8 match the F 172N, at 75% 5 of 8, at 100% 3 of 4. The rule called 19 of the 20
+"spin", and 49b "normal". Those counts stand, but **they aren't evidence about the rudder:**
+- **Every flight had departed before the rudder went in.** At the elevator's stop they were already turning at 49 to
+  181°/s, at 83 to 108 kt. 49b is "normal" only because it was turning the other way, at up to 144°/s. The
+  hold's 360° counted that turn too.
+- **The set-up is at fault for that, and it's mine.** The ramp takes 42 to 67 s from the warning to the stop. In
+  44a's plot the F 172N's rudder starts in at about 10 s, with the elevator still moving, and is held full from
+  about 13 s to 17 s.
+
+**What the runs do show, about stalls without rudder:**
+
+| Entries | Warning starts | Bank passes 15° | Elevator then | The stop |
+| --- | --- | --- | --- | --- |
+| 40 to 43, idle | 18.0 to 22.5 s, 52 to 54 kt | 55.0 to 66.5 s, 49 to 51 kt | 0.79 to 0.86 | 65 to 80 s |
+| 44 to 47, 75% | 12.5 to 14.0 s, 47 to 48 kt | 27.0 to 28.5 s, 40 kt | 0.22 to 0.40 | 67.5 to 81 s |
+| 48 and 49, 100% | 13.5 s, 47 kt | 27.5 s, 39 kt | 0.40 | 68 s |
+
+- **At idle it mushes steadily for over 30 s, then drops a wing by itself,** with the aileron at full against it
+  within a second. Bank passes 60° 1.5 to 2.5 s after it passes 15°. The F 172N's idle entries reached the stop
+  and stayed "normal" even with full rudder. This is a finding for review. The missing aileron differential may
+  be part of it; that isn't tested.
+- **Six power-on entries didn't stop rotating within 20 s of the recovery** (44b, 45a, 46a, 46b, 47a, 48b), idle with
+  the rudder against the turn and the elevator at −0.2. Their α was 55 to 69° as the
+  recovery began. All six went in from a rotation already under way, so this isn't a normal spin's recovery, but it's a finding too.
+
+**What isn't done:** the set-up and the rule haven't been changed, and nothing has been flown again. Another entry,
+with the rudder timed from 44a's plot, would be a new proposal for review. The calibrated model's 20 flights
+wait for that answer.
+
 **How it's written up:** for each item, "agrees", "disagrees" or "can't tell", with the number. A
 "disagrees" is a finding for review before M7 can finish, and nothing is tuned to answer it. It covers
 the known oddities too: the left and right spins' difference, and the weak roll damping past the stall.
