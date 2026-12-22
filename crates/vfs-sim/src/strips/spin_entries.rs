@@ -16,7 +16,7 @@ use crate::dynamics::PHYSICS_DT;
 
 // The aircraft.
 const PAYLOAD_KG: f64 = 71.0;
-const FUEL_KG: f64 = 72.0;
+pub(super) const FUEL_KG: f64 = 72.0;
 /// The F 172N's 160 HP against the trainer's 180, both at 2,700 rpm.
 const POWER_RATIO: f64 = 160.0 / 180.0;
 /// 120 HP, 75% of the F 172N's, W.
@@ -42,26 +42,26 @@ const SPIN_RATE: f64 = 24.0 * DEG;
 const SPIRAL_BANK: f64 = 45.0 * DEG;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Power {
+pub(super) enum Power {
     Idle,
     ThreeQuarters,
     Full,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum State {
+pub(super) enum State {
     Normal,
     Spin,
     Spiral,
 }
 
-struct Pair {
-    number: u32,
-    power: Power,
-    flaps_deg: f64,
+pub(super) struct Pair {
+    pub(super) number: u32,
+    pub(super) power: Power,
+    pub(super) flaps_deg: f64,
     /// Against the rudder, degrees: the left entry's, then the right's.
     aileron_deg: [f64; 2],
-    recorded: [State; 2],
+    pub(super) recorded: [State; 2],
 }
 
 const fn pair(
@@ -77,7 +77,7 @@ const fn pair(
 use Power::{Full, Idle, ThreeQuarters};
 use State::{Normal, Spin, Spiral};
 /// The report's page 141. 41a's 0 to 10° is flown at 5°.
-const ENTRIES: [Pair; 10] = [
+pub(super) const ENTRIES: [Pair; 10] = [
     pair(40, Idle, 0.0, [5.0, 5.0], [Normal, Normal]),
     pair(41, Idle, 10.0, [5.0, 5.0], [Normal, Normal]),
     pair(42, Idle, 20.0, [5.0, 4.0], [Normal, Normal]),
@@ -97,7 +97,7 @@ fn quarter_chord_x(h: &Harness) -> f64 {
 
 /// `h` at 905 kg with the F 172N's power, its airframe moved along x to put the CG at the wing's
 /// quarter chord, and how far it moved.
-fn the_copy(h: &Harness) -> Result<(Harness, f64), FlightError> {
+pub(super) fn the_copy(h: &Harness) -> Result<(Harness, f64), FlightError> {
     let mut a = h.a.clone();
     a.payload_mass = PAYLOAD_KG;
     a.power *= POWER_RATIO;
@@ -177,7 +177,7 @@ fn judge(last: &[Sample], side: f64) -> State {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Phase {
+pub(super) enum Phase {
     Settle,
     Entry,
     Hold,
@@ -215,14 +215,19 @@ fn start(h: &Harness, env: &EnvironmentSnapshot, entry: &Pair) -> Result<Start, 
     Ok(Start { flight, trim, throttle, text })
 }
 
+/// What a flight shows its watcher each tick: the flight, its sample, the commands in effect and
+/// the phase.
+pub(super) type Watch<'w> = &'w mut dyn FnMut(&Flight, &Sample, &Controls, Phase);
+
 /// One entry's flight: what the rule calls it, and its report. An error is its own outcome.
-fn fly(
+pub(super) fn fly(
     h: &Harness,
     env: &EnvironmentSnapshot,
     entry: &Pair,
     right: bool,
     out: &mut String,
     mut history: Option<&mut String>,
+    mut watch: Option<Watch>,
 ) -> Result<State, FlightError> {
     let side = if right { 1.0 } else { -1.0 };
     let Start { flight, trim, throttle, text } = start(h, env, entry)?;
@@ -333,6 +338,9 @@ fn fly(
             Phase::PullOut => done = x.gamma >= 0.0 || t - since >= SPIN_PHASE_CAP_S - 1e-9,
             _ => {}
         }
+        if let Some(watch) = watch.as_mut() {
+            watch(&engine.flight, &x, &c, phase);
+        }
         let bank_hold = (-K_PHI * x.phi - K_P * x.p).clamp(-1.0, 1.0);
         let beta_hold = (K_BETA * x.beta).clamp(-1.0, 1.0);
         c = match phase {
@@ -409,7 +417,7 @@ pub(super) fn entries_on(h: &Harness) {
             let id = format!("{}{}", entry.number, if right { 'b' } else { 'a' });
             let recorded = entry.recorded[usize::from(right)];
             let mut out = String::new();
-            let flown = fly(&copy, &env, entry, right, &mut out, None);
+            let flown = fly(&copy, &env, entry, right, &mut out, None, None);
             let word = match &flown {
                 Ok(state) => format!("{state:?}"),
                 Err(e) => format!("no result: {e}"),
@@ -442,7 +450,7 @@ fn the_approaches_at_the_estimates() {
     let (copy, _) = the_copy(&the_harness()).expect("the copy builds");
     for entry in &ENTRIES[..9] {
         let mut lines = String::new();
-        let flown = fly(&copy, &env(), entry, false, &mut String::new(), Some(&mut lines));
+        let flown = fly(&copy, &env(), entry, false, &mut String::new(), Some(&mut lines), None);
         println!("{}, {:?}, flaps {}°, {:?}", entry.number, entry.power, entry.flaps_deg, flown.err());
         println!(
             "     t    EAS      α      β       φ       θ    turn  warn   left  right |  elev   ail    rud"

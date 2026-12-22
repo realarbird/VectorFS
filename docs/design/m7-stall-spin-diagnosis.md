@@ -1,9 +1,13 @@
 # M7 slice 4: the stall and spin findings, a diagnosis plan and a second entry script
 
-By Claude2, 22 December 2026. **Status: for review. Nothing in this note has been run or flown.** The predictions were
-written first. Part 1 went to review at `238cc097`; since then only D4's fourth line was added to it, and 44a's
-bank before its rudder corrected from "2 to 5°" to "1 to 4°". Part 2 was
-revised after the lead's reading. The lead has asked that the air file not be frozen until the diagnosis is ruled on.
+By Claude2, 22 December 2026. **Status: for review. None of D1 to D6 has been run, and part 2 hasn't been flown.**
+Part 1's predictions haven't changed since it went to review at `238cc097`. Changed in part 1 since then:
+- D4's fourth line, and which loading and roll rate decide it.
+- The choices the code had to make, listed under part 1's loadings.
+- 44a's bank before its rudder, corrected from "2 to 5°" to "1 to 4°".
+
+Part 2 was revised after the lead's reading. The lead has asked that the air file not be frozen until the diagnosis is
+ruled on.
 
 ## In short
 
@@ -38,6 +42,15 @@ Every one is `#[ignore]` and reported only.
 
 **Three loadings:** gate 7's full (1,157 kg) and light (1,018 kg), and the F 172N's copy (905 kg, CG at the wing's
 quarter chord).
+
+**Coded, not run:** `crates/vfs-sim/src/strips/spin_diagnosis.rs`. Its ordinary tests check the wiring only: the replay
+of P1 to P4 against run 03's history, one of D6's flights against run 01's text, the copies' travels, and the static reads
+at α 4°, below the sweeps. **What part 1 left open, fixed in the code before the first run:**
+- **D1 to D3:** the elevator, aileron and rudder at 0, the propeller windmilling, and the held memory the settled one at
+  that α with no roll. D1's worst α is the one at ±0.01 with the memory held. D3's lost damping is each strip's change
+  from α 8°.
+- **D4:** the airplane and its velocity are banked together, so α, β, the airspeed, q and r stay as flown and the path
+  tilts. Both travels start from the same state, flown at 16°10'. A flight that never passes 45° isn't a loss.
 
 ### D1: the roll damping against α (A and C), static
 
@@ -85,7 +98,9 @@ The lead's question: too little rudder, or a model that departs too easily?
 | Light (P3) | 0.1 to 0.35° | 0.4 to 1° |
 | Full (P1) | 0.3 to 0.8° | 0.7 to 1.5° |
 
-**How it's read, fixed now:**
+**How it's read, fixed now.** Finding C is P3's, so the light loading at 0°/s decides. The full loading, the other roll
+rates and the right rudder are reported beside it. The flip bank is under 2° if left rudder loses at 2° or at any smaller
+bank.
 - **The flip bank under 2° at both travels:** the model departs too easily. A pilot can't hold a bank that close, so
   gate 7's pass at 25° was luck as much as rudder.
 - **2° or more at 25° and under 2° at 16°10':** too little rudder is the larger part.

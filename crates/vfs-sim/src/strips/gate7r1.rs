@@ -129,7 +129,7 @@ const FROZEN_LINES: [&str; 31] = [
 const T_S: f64 = 8.0;
 /// The spin entry's elevator ramp, from the warning's onset to full aft, s (section 2). It moves
 /// in 0.5 s steps, by section 5's rule, within [T_E_MIN, T_E_MAX].
-const T_E: f64 = 3.0;
+pub(super) const T_E: f64 = 3.0;
 /// The rudder's ramp over the elevator's last T_R, s, unless T_E is below 2 s (section 5).
 const T_R: f64 = 1.0;
 
@@ -148,14 +148,14 @@ const T_E_MIN: f64 = 1.5;
 const T_E_MAX: f64 = 6.0;
 
 /// T_r for a T_e (section 5): T_R, or T_e / 2 when T_e is below 2 s.
-fn t_r(t_e: f64) -> f64 {
+pub(super) fn t_r(t_e: f64) -> f64 {
     if t_e < 2.0 { t_e / 2.0 } else { T_R }
 }
 
 /// The spin entry's commands τ s after the warning's onset (section 2, item 2): the elevator
 /// from `e0`, its command at the onset, to full aft over `t_e`, and the rudder from 0 to full in
 /// `direction` over the last `t_r` of it, so both reach full together.
-fn ramps(tau: f64, e0: f64, direction: f64, t_e: f64, t_r: f64) -> (f64, f64) {
+pub(super) fn ramps(tau: f64, e0: f64, direction: f64, t_e: f64, t_r: f64) -> (f64, f64) {
     let elevator = e0 + (1.0 - e0) * (tau / t_e).clamp(0.0, 1.0);
     let rudder = direction * ((tau - (t_e - t_r)) / t_r).clamp(0.0, 1.0);
     (elevator, rudder)

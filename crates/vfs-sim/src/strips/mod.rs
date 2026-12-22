@@ -78,6 +78,8 @@ mod report3;
 #[cfg(test)]
 mod report4;
 #[cfg(test)]
+mod spin_diagnosis;
+#[cfg(test)]
 mod spin_entries;
 #[cfg(test)]
 pub(crate) mod tap;

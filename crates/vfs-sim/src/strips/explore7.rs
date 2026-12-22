@@ -57,7 +57,7 @@ type Vec3 = [f64; 3];
 
 /// The state `s` with its air (still) from the body's (cos α cos β, sin β, sin α cos β) at
 /// speed `tas`, and its body rates `rates`, rad/s; nothing else changed.
-fn with_air(s: &SimulationState, tas: f64, alpha: f64, beta: f64, rates: Vec3) -> SimulationState {
+pub(super) fn with_air(s: &SimulationState, tas: f64, alpha: f64, beta: f64, rates: Vec3) -> SimulationState {
     let body = [tas * alpha.cos() * beta.cos(), tas * beta.sin(), tas * alpha.sin() * beta.cos()];
     SimulationState {
         velocity: rotate(s.attitude, body),
@@ -76,15 +76,15 @@ fn air_of(s: &SimulationState) -> (f64, f64, f64) {
 /// One strips evaluation's moments about the CG: the total, then the wing's, the tail's and the
 /// fin's strips, the body element's and the rest's; with the tail's and the wing's mean α_e, the
 /// tail's and the wing's body-z force, and the tail's mean downwash used, m/s.
-struct StripsRead {
-    f: ForceResult,
-    parts: [Vec3; 5],
-    alpha_e: [f64; 3],
+pub(super) struct StripsRead {
+    pub(super) f: ForceResult,
+    pub(super) parts: [Vec3; 5],
+    pub(super) alpha_e: [f64; 3],
     fz: [f64; 3],
     downwash: f64,
 }
 
-fn strips_read(
+pub(super) fn strips_read(
     h: &Harness,
     env: &EnvironmentSnapshot,
     s: &SimulationState,
@@ -138,7 +138,7 @@ fn legacy_read(
 }
 
 /// q S, N.
-fn qs(a: &AircraftDefinition, f: &ForceResult) -> f64 {
+pub(super) fn qs(a: &AircraftDefinition, f: &ForceResult) -> f64 {
     0.5 * f.atmosphere.density * f.tas * f.tas * a.wing_area
 }
 
@@ -569,13 +569,13 @@ fn fly_on(h: &Harness, env: &EnvironmentSnapshot, at: &AtBreak, c: &Controls) ->
 /// One strips evaluation's moments about the CG split six ways: the left wing's strips (body
 /// y < 0), the right wing's, the tail's, the fin's (its rudder with it), the body element's and
 /// the rest's (the propeller's and the gyroscopic terms); with each wing's mean α_e.
-struct Sides {
-    f: ForceResult,
-    parts: [Vec3; 6],
-    wings: [f64; 2],
+pub(super) struct Sides {
+    pub(super) f: ForceResult,
+    pub(super) parts: [Vec3; 6],
+    pub(super) wings: [f64; 2],
 }
 
-fn sides_read(
+pub(super) fn sides_read(
     h: &Harness,
     env: &EnvironmentSnapshot,
     s: &SimulationState,
@@ -613,7 +613,7 @@ fn split_text(h: &Harness, x: &Sides) -> String {
 }
 
 /// The state with its body rates (relative to the earth) set to `rates`.
-fn with_rates(s: &SimulationState, rates: Vec3) -> SimulationState {
+pub(super) fn with_rates(s: &SimulationState, rates: Vec3) -> SimulationState {
     let attitude = qnormalize(s.attitude).expect("normalizes");
     SimulationState { omega: add(rates, unrotate(attitude, EARTH_RATE)), ..s.clone() }
 }
