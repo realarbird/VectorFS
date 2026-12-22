@@ -1,0 +1,116 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact ground::taxi::air::fit::gf4_gf5_gf7_the_ground_fit_finds_a_known_answer_twice --include-ignored --nocapture --test-threads=1
+# commit: d844ab9e725c888d61eddda40b7b40487cc586a6
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-21T23:49:26Z
+
+running 1 test
+test ground::taxi::air::fit::gf4_gf5_gf7_the_ground_fit_finds_a_known_answer_twice ... GF5: the observations are the model's own at p*, the prior's weight 0
+phi 2.031952043e-6: data 2.031952043e-6, prior 0.000000000e0
+stopped by SmallDecrease after 22 trials, 6 accepted
+
+rows, ft: source | observed | u | start | end | residual at the start | at the end
+take-off, POH page iii, sea level ISA | 1023.7534 | 102.3753 | 998.3513 | 1023.7001 | -0.2481 | -5.206e-4
+take-off, Fig. 5-4, 0 ft, 0 C | 910.1958 | 91.0196 | 888.7617 | 910.1458 | -0.2355 | -5.491e-4
+take-off, Fig. 5-4, 0 ft, 30 C | 1145.4074 | 114.5407 | 1115.5023 | 1145.3440 | -0.2611 | -5.529e-4
+take-off, Fig. 5-4, 4000 ft, 0 C | 1303.5060 | 130.3506 | 1266.7299 | 1303.4279 | -0.2821 | -5.996e-4
+take-off, Fig. 5-4, 4000 ft, 20 C | 1525.7403 | 152.5740 | 1479.2665 | 1525.6410 | -0.3046 | -6.507e-4
+landing, POH page iii, sea level ISA | 514.3983 | 77.1597 | 597.4641 | 514.3795 | +1.0765 | -2.431e-4
+landing, Section 5 table, 0 ft, 0 C | 488.5084 | 73.2763 | 567.4177 | 488.4908 | +1.0769 | -2.393e-4
+landing, Section 5 table, 0 ft, 40 C | 557.1491 | 83.5724 | 647.1902 | 557.1287 | +1.0774 | -2.444e-4
+landing, Section 5 table, 4000 ft, 10 C | 581.9224 | 87.2884 | 675.7947 | 581.9011 | +1.0754 | -2.434e-4
+landing, Section 5 table, 8000 ft, 0 C | 650.1777 | 97.5267 | 755.0155 | 650.1533 | +1.0750 | -2.499e-4
+landing, Section 5 table, 8000 ft, 40 C | 736.5479 | 110.4822 | 854.8239 | 736.5180 | +1.0705 | -2.703e-4
+
+reported, not fitted, over 50 ft, ft: source | the handbook's | start | end
+take-off, POH page iii, sea level ISA | 1630 | 1577.7 | 1603.0
+take-off, Fig. 5-4, 0 ft, 0 C | 1465 | 1436.0 | 1457.3
+take-off, Fig. 5-4, 0 ft, 30 C | 1810 | 1728.4 | 1758.2
+take-off, Fig. 5-4, 4000 ft, 0 C | 2120 | 1923.5 | 1961.0
+take-off, Fig. 5-4, 4000 ft, 20 C | 2480 | 2192.3 | 2238.7
+
+at the end: source | speed at the brakes' release, m/s | substeps with a main tire at its sliding limit after its spin-up | the largest normal force on one, N
+take-off, POH page iii, sea level ISA | 3.3e-6 | 68 | 105.3
+take-off, Fig. 5-4, 0 ft, 0 C | 2.5e-6 | 55 | 93.8
+take-off, Fig. 5-4, 0 ft, 30 C | 4.6e-6 | 78 | 110.3
+take-off, Fig. 5-4, 4000 ft, 0 C | 9.2e-6 | 86 | 111.3
+take-off, Fig. 5-4, 4000 ft, 20 C | 1.5e-5 | 96 | 107.3
+landing, POH page iii, sea level ISA | - | 0 | 0.0
+landing, Section 5 table, 0 ft, 0 C | - | 0 | 0.0
+landing, Section 5 table, 0 ft, 40 C | - | 0 | 0.0
+landing, Section 5 table, 4000 ft, 10 C | - | 0 | 0.0
+landing, Section 5 table, 8000 ft, 0 C | - | 13 | 1437.7
+landing, Section 5 table, 8000 ft, 40 C | - | 43 | 2015.0
+
+parameters: name | start | end | bound | sigma | its prior term's share of phi
+G1 rolling resistance, dry pavement | 0.018 | 0.02310797 | 0.009 to 0.035 | 0.008 | 0.0000
+G2 brake torque per main wheel, N m | 230 | 280.99978473 | 195 to 400 | 60 | 0.0000
+
+the scaled Jacobian's singular values, each with its combination
+2.5038e0: +0.280 G1 +0.960 G2
+9.4523e-1: +0.960 G1 -0.280 G2
+
+trials: phi | lambda | accepted | the parameters
+7.295130982e0 | 1e-3 | true | 0.01800000 230.000000
+9.916373211e-2 | 1e-3 | true | 0.02334193 270.342350
+1.663609684e-2 | 1e-4 | true | 0.02311732 278.281186
+2.453877388e-4 | 1e-5 | true | 0.02312377 281.221784
+7.655139830e-6 | 1e-6 | true | 0.02310352 280.941040
+2.031952197e-6 | 1e-7 | true | 0.02310797 280.999785
+6.276614404e-5 | 1e-8 | false | 0.02311848 280.965198
+6.276611428e-5 | 1e-7 | false | 0.02311848 280.965198
+6.276612174e-5 | 1e-6 | false | 0.02311848 280.965198
+6.276615536e-5 | 1e-5 | false | 0.02311848 280.965199
+6.276625073e-5 | 1e-4 | false | 0.02311848 280.965205
+6.276729053e-5 | 1e-3 | false | 0.02311846 280.965272
+6.278137380e-5 | 1e-2 | false | 0.02311827 280.965925
+6.298867713e-5 | 1e-1 | false | 0.02311671 280.971329
+3.737782230e-6 | 1e0 | false | 0.02311148 280.988978
+2.231909577e-6 | 1e1 | false | 0.02310848 280.998325
+2.052368409e-6 | 1e2 | false | 0.02310802 280.999634
+2.033996128e-6 | 1e3 | false | 0.02310797 280.999770
+2.032158957e-6 | 1e4 | false | 0.02310797 280.999783
+2.031974187e-6 | 1e5 | false | 0.02310797 280.999785
+2.031954170e-6 | 1e6 | false | 0.02310797 280.999785
+2.031952315e-6 | 1e7 | false | 0.02310797 280.999785
+2.031952043e-6 | 1e8 | true | 0.02310797 280.999785
+
+{
+  "air_file_sha256": "the estimates, no file",
+  "commit": "this run's commit",
+  "held": "the pavement's dry friction stays the profile's: no fitted row reads it",
+  "parameters": [
+    {
+      "estimate": 0.018,
+      "high": 0.035,
+      "low": 0.009,
+      "name": "G1 rolling resistance, dry pavement",
+      "sigma": 0.008,
+      "value": 0.023107967633940574
+    },
+    {
+      "estimate": 230.0,
+      "high": 400.0,
+      "low": 195.0,
+      "name": "G2 brake torque per main wheel, N m",
+      "sigma": 60.0,
+      "value": 280.99978472811154
+    }
+  ],
+  "rolling_resistance_on": [
+    "asphalt",
+    "concrete"
+  ],
+  "run": "GF5: the observations are the model's own at p*, the prior's weight 0"
+}
+
+GF5: name | p* | found | the difference, % of its bound's width
+G1 rolling resistance, dry pavement | 0.023100 | 0.023108 | +0.0306
+G2 brake torque per main wheel, N m | 281.000000 | 280.999785 | -0.0001
+GF7: 23 iterates, 0 outside a bound, 0 with a row that failed; 1.5e-5 m/s at the answer's fastest release
+GF4: the second run, on one thread, gives the same bytes: true
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 432 filtered out; finished in 4779.05s
+
+# exit: 0
+# end: 2026-12-22T01:09:05Z
