@@ -850,3 +850,39 @@ Nothing is refitted because of a residual, and no setting is changed and run aga
 **Questions for review:**
 1. A parameter at a bound, or a stop at the 40 trials, sends the fit to review before anything is frozen. Agreed?
 2. The selection's hash as a constant in the code, by its own commit: agreed?
+
+### The real air fit's run, as coded (22 December, `7cfd9b41`)
+
+It's `strips/fit/real.rs`, test-only. **It hasn't run, and can't:** `SELECTION` is None. RA1 to RA5 pass.
+- **RA1:** seven kinds of refusal, each alone, and a run with everything in place starts. The checkout's check runs
+  against a small repository the test makes: a commit's own code passes whatever notes changed since, and changed code
+  or an unknown commit doesn't.
+- **RA2:** every finding, for each of the nine parameters at both bounds, and a NaN. None leaves a parameter file. The
+  file is never written over another.
+- **RA3:** on a linear made-up model with a known answer, the run lands within 1e-6 σ of it. The answer lies between
+  the rows' own and the prior's, so a wrong weight or wrong observations move it.
+- **RA4:** the known answer's run now shares the fit, the report and the file with the real one (`fitted_run`).
+  Replayed from run 17's kept evaluations, it flies none again and prints the same bytes, from the title to the
+  gates' lines.
+- **RA5:** 28 planted bugs, all caught.
+
+**One correction to the plan:** if a row fails to fly, there's no answer, so the output has the row's error and no
+values. The evaluations up to there are kept.
+
+**To run it,** once the hash is in and that commit is reviewed, from a clean checkout of it:
+
+```bash
+VFS_FIT_COMMIT=$(git rev-parse HEAD) VFS_FIT_KEPT=<folder>/real \
+  cargo test --release -p vfs-sim --locked --lib -- --exact strips::fit::real::the_real_air_fit \
+  --include-ignored --nocapture --test-threads=1 > <output>
+```
+
+The same command carries on if it's stopped. F5's 296 evaluations took about 75 minutes on four threads, beside the
+run on one thread.
+
+**When Claude2's branch lands beside this one,** `strips/fit.rs` has a one-line conflict: keep both `mod real;` and
+`pub(super) mod report;`.
+
+**The checks on the trial merge** (`cad20c7b`: the lane, this branch and Claude2's `ae88ad16`; not pushed): the full
+verify gives 80 results, 1,337 passed, 0 failed, 125 ignored, and Windows and macOS lint clean. Run by hand today, the
+real fit refuses: "the held-out selection's hash isn't committed yet".
