@@ -186,6 +186,8 @@ Claude chats at work. The split:
     command carries on from it. The scratch script is `run-kept.sh`; its files are `kept/e1f46584-1.txt` and `-4.txt`.
     Count their lines, but don't read them before the gate ends. If the container is reclaimed they're lost, and the
     gate starts over.
+    *22 December, 03:48 UTC:* the limit stopped run 17 too, unread, with 296 evaluations kept on four threads and 162
+    on one. The four-thread file had stopped growing. It was started again from those files at 03:49 UTC.
   - **Both fitting tools are in code review** (`4ceead28`, code `e1f46584`, bus `e76ef4e9`). The full verify there passes
     (1,309/0/79) and F1's corpus matches. All of GF1 to GF7 pass. The air fit's approval is asked for subject to
     run 17: send its result as a reply when it ends.
