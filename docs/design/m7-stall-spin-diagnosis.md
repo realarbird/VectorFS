@@ -1,11 +1,12 @@
 # M7 slice 4: the stall and spin findings, a diagnosis plan and a second entry script
 
-By Claude2, 22 December 2026. **Status: for review. None of D1 to D6 has been run, and part 2 hasn't been flown.**
+By Claude2, 22 December 2026. **Status: for review. None of D1 to D7 has been run, and part 2 hasn't been flown.**
 Part 1's predictions haven't changed since it went to review at `238cc097`. Changed in part 1 since then:
 - D4's fourth line, and which loading and roll rate decide it.
 - The choices the code had to make, listed under part 1's loadings.
 - 44a's bank before its rudder, corrected from "2 to 5°" to "1 to 4°".
-- The two real wing drops, flights 5 and 13b, and D1 at their conditions with its own predictions, at the lead's request.
+- The two real wing drops, flights 5 and 13b, D1 at their conditions, and D7, which flies them, with their own
+  predictions, at the lead's request.
 
 Part 2 was revised after the lead's reading. The lead has asked that the air file not be frozen until the diagnosis is
 ruled on.
@@ -49,10 +50,21 @@ with any rudder held. I read both from the vector curves. "Roll rate" is the ban
 | Bank | 46° | 45° | 44° | 40° | 33° | 24° | 11° |
 | Roll rate, °/s | 0 | −4 | −8 | −16 | −28 | −34 | −50 |
 
-- **The roll rate grew at about 2.3 per second in flight 5** (6 to 33°/s in 0.75 s) **and 2.7 in 13b**
-  (4 to 28°/s in 0.75 s).
-  That's 1.8 and 2.0 times each quarter second, then slower. The bank is plotted in steps of 1 to 2°, so each is good to
-  about ±0.5 per second. The lead read 1.7 near the end of 13b, against my 1.8 and then 1.2.
+- **How fast the roll grew:** the rate λ of the best fit of bank = b0 + A e^(λt) to the curve every 0.05 s. The ranges are
+  5 to 95% with the plot's own steps, 1.5° in flight 5 and 1° in 13b, added as noise:
+
+  | | Fitted over | Bank moves | λ, per second | Range |
+  | --- | --- | --- | --- | --- |
+  | Flight 5 | 8.0 to 9.5 s | 18.6° | 2.4 | 2.1 to 2.7 |
+  | | 8.0 to 9.25 s | 10.3° | 2.6 | 1.8 to 3.4 |
+  | Flight 13b | 36.0 to 37.75 s | 22.5° | 2.2 | 2.1 to 2.4 |
+  | | 36.0 to 37.5 s | 14.0° | 2.9 | 2.7 to 3.3 |
+
+- **It slows as the roll gets bigger,** so a shorter window gives more. A comparison has to use the same span of bank and
+  time. Other starts, from 7.0 to 8.5 s and 35.5 to 36.5 s, give 2.3 and 2.0 to 2.3 over the whole curves. Flight 5 from 8.5 to
+  9.25 s gives 2.0 to 4.3, which pins nothing down.
+- **The lead's fits agree on flight 5** (2.1 to 2.5) and are lower on 13b (1.7 to 1.9), where the lead's reading of the bank
+  runs up to 3° ahead of mine.
 - **The model's was faster:** 2.6 times each quarter second in run 46, 3.8 per second. That was at idle, at gate 7's
   loading, from a far smaller roll rate, and with the bank hold's aileron at work, so it isn't a like-for-like comparison.
 - **Both had help, so free growth was slower than these.** In flight 5 the stick was still coming back. In 13b about 6° of
@@ -77,7 +89,7 @@ Every one is `#[ignore]` and reported only.
 **Three loadings:** gate 7's full (1,157 kg) and light (1,018 kg), and the F 172N's copy (905 kg, CG at the wing's
 quarter chord).
 
-**Coded, not run:** `crates/vfs-sim/src/strips/spin_diagnosis.rs`. Its ordinary tests check the wiring only: the replay
+**Coded, not run:** D1 to D7, in `crates/vfs-sim/src/strips/spin_diagnosis.rs`. Its ordinary tests check the wiring only: the replay
 of P1 to P4 against run 03's history, one of D6's flights against run 01's text, the copies' travels, and the static reads
 at α 4°, below the sweeps. **What part 1 left open, fixed in the code before the first run:**
 - **D1 to D3:** the elevator, aileron and rudder at 0, the propeller windmilling, and the held memory the settled one at
@@ -115,9 +127,10 @@ Each is swept as flown, then at idle, then with no sideslip, aileron or turn.
 - Power changes it by less than 15%, and the sideslip, aileron and turn together by less than 25%.
 
 **How it's read, fixed now:**
-- **Over 3.2 per second in either** (13b's 2.7 with its 0.5): the model's roll grows too fast. The real ones had help, so
-  their free growth was slower still.
-- **Under that in both:** not shown to be too fast. It isn't shown to be right either.
+- **Over 3.2 per second in either: the model's roll may grow too fast,** and D7 settles it. This is the model's worst at an α
+  held still. The real flights' is an average while α moved through the stall, so a right model would be above it here.
+  3.2 is above every whole-curve fit. It isn't above the top of the shorter windows' ranges, 3.3 and 3.4.
+- **Under that in both:** no sign of it from D1. It isn't shown to be right either.
 - The speed is a weak point: the real airspeed error near the stall isn't in the report, and the growth goes as the speed.
 
 ### D2: the ailerons' roll and yaw, 20°/20° against 20°/15° (A), static
@@ -190,11 +203,56 @@ part was at most 0.000015. If so, the seed is real physics and the fault, if the
 - The rotation's nose-up moment roughly balances the tail's nose-down one at −0.2. Full forward elevator at least
   doubles the nose-down moment.
 
+### D7: the two real drops, flown (A)
+
+The F 172N's copy through flight 5's and 13b's own entries, with the growth fitted as the real ones' was. Coded, not run.
+
+**Up to the release** (8.0 s and 36.0 s, where the real fits start), holds keep the model near the plot, from a trim at
+the plotted power after 8 s of settling:
+- **The speed, as a fraction of the stall speed.** The plot's IAS over the real drop's 42 and 50 kt, times the model's own
+  static stall speed. That's the least speed whose greatest lift carries 0.95 and 1.3 times the weight, as plotted, at the
+  plotted power. Without this, the model would reach its stall at another point of the entry, and the real airspeed
+  error isn't known.
+- The bank and the sideslip, as plotted.
+
+**From the release** the holds let go. The elevator and aileron move from where the holds had them by as many degrees as
+the plotted surfaces move. The rudder stays, since the plotted one does. If the wing hasn't dropped when the real stick goes
+forward, the inputs stay as they are for 3 s more.
+
+**Assumed, since the plots don't give it:**
+- The power lever is the throttle, and the vane's sideslip is right. No α is used.
+- The surfaces' changes count, not their positions, since the two airplanes trim differently.
+- The air is still.
+
+**The fit:** over the same two spans as the real curve: the first 1.5 s in which the bank goes 18.6° to the left, and the
+first 1.25 s in which it goes 10.3°. For 13b, 22.5° in 1.75 s and 14.0° in 1.5 s.
+
+**Each entry is flown five times:** as plotted, with the release 0.5 s sooner and later, and 3% slower and faster.
+
+**How it's read, fixed now:**
+- **Too fast, for one flight:** λ over the top of the real range in both spans: 2.7 and 3.4 for flight 5, 2.4 and 3.3 for 13b.
+- **Not too fast:** over it in neither, or no wing dropped by the end of the 3 s.
+- **Left out:** more than 3 kt, 5° of bank or 5° of sideslip from the plot at the release, or it drops the right wing. The real
+  ones had their sideslip's and aileron's help to the left, so a right drop isn't the same thing.
+- **An entry has an answer** only if at least three of its five flights compare and all of those agree. Otherwise it's
+  left out, and I say so.
+- **The model's roll grows too fast** if that's the answer in every entry that has one. If the two entries disagree, or
+  neither has an answer, the question stays open.
+
+**Predicted:**
+- Flight 5: 2.2 to 3.8 per second over the longer span, and no single answer.
+- 13b: 2.0 to 3.6 over the longer span, and too fast.
+- At least one entry's flights are partly left out, since these inputs were for another airplane.
+
+**What was flown to build it:** the holds were set on the same entries at 1.1 times a stall speed scaled from run 03's S1, each
+stopped at the release or when the warning came on. No drop has been flown.
+
 ### What the answers would mean
 
 | Result | What I'd propose for review |
 | --- | --- |
-| D1's growth over 3.2 per second at flight 5's or 13b's conditions | The model's roll grows faster than the real one's, whatever D4 says. Same next step as the row below |
+| D7 says too fast | The model's roll grows faster than the real one's, whatever D4 says. Same next step as the row below |
+| D1's growth over 3.2 per second at a real drop's conditions, D7 open | It may be too fast. Nothing is proposed on that alone |
 | D1 as predicted, D4 under 2° at both | The post-stall lift curve or its spread along the span is the thing to look at. A change there is a reviewed change to the profile, from sources, not a fit to these flights |
 | D2 shows the differential removes the reversal | The differential matters, so it moves up the travels list |
 | D4 says too little rudder | The travel stays, since it's certified. Gate 7's spin entry goes to review |
@@ -323,7 +381,7 @@ and turning at under 2°/s, in all 20. The 1.33 came from the plot, not from thi
 
 ## Questions for the review
 
-1. **D1 to D6:** approved to run, with these predictions and D4's 2°?
+1. **D1 to D7:** approved to run, with these predictions, D4's 2° and D7's lines?
 2. **The second script:** its timings, and the 3 s floor with what's said about it?
 3. **The three measures:** is reporting all three, with neither rule validated, the right answer? Or should the rules
    go, leaving the height lost and each entry's numbers?

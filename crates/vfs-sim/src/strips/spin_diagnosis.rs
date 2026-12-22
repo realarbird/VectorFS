@@ -1,4 +1,4 @@
-//! The stall and spin diagnosis, D1 to D6 (docs/design/m7-stall-spin-diagnosis.md, part 1).
+//! The stall and spin diagnosis, D1 to D7 (docs/design/m7-stall-spin-diagnosis.md, part 1).
 //! Test-only and reported only: nothing is gated on them, and every copy lives here. Each is run
 //! once by hand, in release, after its review, its output committed before it's read.
 //!
@@ -265,7 +265,9 @@ fn d1_the_roll_damping_against_alpha() {
     println!(
         "\nD1 at the two real wing drops' conditions, the F 172N's copy; the note reads the worst growth"
     );
-    println!("at ±0.03 with the memory held, as flown: over 3.2 per second in either is too fast");
+    println!(
+        "at ±0.03 with the memory held, as flown: over 3.2 per second in either may be too fast, and D7 settles it"
+    );
     let (copy, _) = the_copy(&the_harness()).expect("the copy builds");
     for (name, flown) in dropped() {
         for (how, air) in [
@@ -902,6 +904,448 @@ fn d6_why_six_entries_don_t_stop() {
         println!("     t phase  EAS   α   β   φ   θ   p   q   r   turn   warn   elevator aileron rudder");
         print!("{}", String::from_utf8(lines).expect("text"));
     }
+}
+
+// D7: flights 5 and 13b flown.
+
+/// One plotted moment: t s, IAS kt, bank °, sideslip ° from the right, elevator ° (pull
+/// negative) and aileron ° (left positive), as the report has them.
+type Plotted = [f64; 6];
+
+/// A real wing drop to fly the model through.
+struct Drop {
+    id: &'static str,
+    /// The speed at the drop, kt (the report's V_S1, pages 137 and 138), and the load factor there.
+    stall_kt: f64,
+    load: f64,
+    altitude_ft: f64,
+    throttle: f64,
+    /// When the pilot's holds let go, and when the real stick goes forward.
+    release: f64,
+    forward: f64,
+    /// The fits' windows: how long, how far the bank goes in it, and the most the real curve's
+    /// growth can be with the plot's steps as noise, 1/s. The whole curve, then its early part.
+    windows: [Window; 2],
+    plotted: &'static [Plotted],
+}
+
+#[derive(Clone, Copy)]
+struct Window {
+    span: f64,
+    departs: f64,
+    most: f64,
+}
+
+const DROPS: [Drop; 2] = [
+    Drop {
+        id: "flight 5",
+        stall_kt: 42.0,
+        load: 0.95,
+        altitude_ft: 4900.0,
+        throttle: 0.47,
+        release: 8.0,
+        forward: 9.75,
+        windows: [
+            Window { span: 1.5, departs: 18.6, most: 2.7 },
+            Window { span: 1.25, departs: 10.3, most: 3.4 },
+        ],
+        plotted: &[
+            [0.0, 56.4, -5.2, 2.7, -6.5, 0.9],
+            [1.0, 54.8, -5.2, 3.3, -7.4, 0.9],
+            [2.0, 53.0, -6.7, 3.9, -8.1, 0.9],
+            [3.0, 51.6, -6.7, 3.9, -8.4, 0.9],
+            [4.0, 50.2, -6.7, 3.9, -9.8, 0.4],
+            [5.0, 49.4, -6.7, 5.7, -10.5, -0.2],
+            [6.0, 48.1, -8.1, 6.9, -11.7, 0.4],
+            [7.0, 46.9, -8.1, 8.2, -12.9, -0.2],
+            [8.0, 46.4, -9.8, 9.0, -13.7, -0.2],
+            [8.25, 45.7, -10.5, 8.7, -14.6, -0.2],
+            [8.5, 45.7, -11.3, 8.7, -15.3, -0.2],
+            [8.75, 45.1, -12.7, 8.7, -15.9, 0.1],
+            [9.0, 45.1, -15.0, 8.7, -16.5, 0.4],
+            [9.25, 44.5, -20.7, 8.2, -18.1, 0.4],
+            [9.5, 43.6, -28.1, 5.4, -22.2, -0.2],
+            [9.75, 42.9, -37.3, 3.3, -22.7, -1.0],
+        ],
+    },
+    Drop {
+        id: "flight 13b",
+        stall_kt: 50.0,
+        load: 1.3,
+        altitude_ft: 5050.0,
+        throttle: 0.60,
+        release: 36.0,
+        forward: 37.75,
+        windows: [
+            Window { span: 1.75, departs: 22.5, most: 2.4 },
+            Window { span: 1.5, departs: 14.0, most: 3.3 },
+        ],
+        plotted: &[
+            [18.0, 61.7, 46.4, 5.6, -11.9, 3.9],
+            [20.0, 60.5, 46.4, 7.6, -12.6, 2.8],
+            [22.0, 58.6, 47.5, 7.6, -12.7, 5.8],
+            [24.0, 59.0, 46.4, 5.7, -13.5, 3.9],
+            [26.0, 58.7, 46.4, 8.7, -13.8, 3.4],
+            [28.0, 57.9, 47.5, 8.2, -14.6, 5.8],
+            [30.0, 58.3, 46.4, 6.9, -15.3, 4.6],
+            [32.0, 57.5, 45.4, 8.2, -15.9, 4.6],
+            [34.0, 55.1, 47.5, 8.7, -17.6, 5.2],
+            [35.0, 53.4, 47.5, 10.6, -17.7, 5.2],
+            [36.0, 51.8, 46.7, 11.7, -18.9, 5.2],
+            [36.25, 51.6, 46.4, 12.3, -19.2, 5.2],
+            [36.5, 51.4, 46.4, 12.4, -20.1, 5.6],
+            [36.75, 51.3, 45.4, 12.4, -20.1, 6.0],
+            [37.0, 51.1, 43.5, 13.0, -20.3, 6.8],
+            [37.25, 50.5, 40.5, 12.6, -20.9, 6.1],
+            [37.5, 49.8, 32.5, 12.4, -20.9, 6.6],
+            [37.75, 49.4, 23.7, 11.5, -20.5, 5.5],
+        ],
+    },
+];
+
+/// The plot at `t`, straight between its moments and held at its ends.
+fn plotted(rows: &[Plotted], t: f64) -> Plotted {
+    let after = rows.partition_point(|r| r[0] <= t);
+    if after == 0 {
+        return rows[0];
+    }
+    let Some(next) = rows.get(after) else { return rows[rows.len() - 1] };
+    let last = rows[after - 1];
+    let w = (t - last[0]) / (next[0] - last[0]);
+    std::array::from_fn(|i| last[i] + w * (next[i] - last[i]))
+}
+
+// The pilot up to the release, beside gate 7's bank hold: the elevator holds the speed through
+// the pitch.
+const THETA_PER_KT: f64 = 3.0 * DEG;
+const THETA_PER_KT_S: f64 = 0.8 * DEG;
+const K_THETA: f64 = 2.0;
+const K_Q: f64 = 1.0;
+/// The bank's and the sideslip's holds also sum their errors, since the plot's aren't 0.
+const K_PHI_PER_S: f64 = 0.5;
+const K_BETA_PER_S: f64 = 3.0;
+/// The holds settle on the plot's first values for this long before its clock starts, and sum their
+/// errors over its second half only, once the bank is rolled in.
+const LEAD_IN_S: f64 = 8.0;
+/// A slow drop is waited for this long after the real stick goes forward, the inputs held.
+const WAITED_S: f64 = 3.0;
+/// How far the model may be from the plot at the release: kt, and degrees of bank and sideslip.
+const NEAR: [f64; 3] = [3.0, 5.0, 5.0];
+
+/// The slowest speed, kt EAS, whose greatest static lift over the sweep's α holds `load` times
+/// the weight, at `d`'s power.
+fn stall_speed(h: &Harness, env: &EnvironmentSnapshot, d: &Drop) -> Result<f64, FlightError> {
+    let (from, mut sc) = (base(h, env, spin_entries::FUEL_KG, d.altitude_ft), h.scratch());
+    let mut holds = |eas_kt: f64| -> Result<bool, FlightError> {
+        let air = Air { eas_kt, altitude_ft: d.altitude_ft, throttle: d.throttle, ..STEADY };
+        let mut most = f64::NEG_INFINITY;
+        for deg in alphas() {
+            let x = still(h, env, &from, &air, deg * DEG)?;
+            let f = rolling(h, env, &x, 0.0, true, &mut sc)?.f;
+            let lift = f.force[0] * (deg * DEG).sin() - f.force[2] * (deg * DEG).cos();
+            most = most.max(lift / (f.mass * 9.80665));
+        }
+        Ok(most >= d.load)
+    };
+    let (mut lo, mut hi) = (30.0, 80.0);
+    if holds(lo)? || !holds(hi)? {
+        return Err(FlightError::Refused("the stall speed isn't between 30 and 80 kt"));
+    }
+    while hi - lo > 0.05 {
+        let mid = 0.5 * (lo + hi);
+        if holds(mid)? { hi = mid } else { lo = mid }
+    }
+    Ok(hi)
+}
+
+/// The trim at `kt` EAS, wings level, on the path that `d`'s throttle holds.
+fn powered(
+    h: &Harness,
+    env: &EnvironmentSnapshot,
+    d: &Drop,
+    kt: f64,
+) -> Result<(Flight, Controls), FlightError> {
+    let at = |path: f64| {
+        let c = condition(kt, spin_entries::FUEL_KG, path);
+        let c = InitialCondition { altitude_msl: d.altitude_ft * 0.3048, ..c };
+        trim_strips(h, env, &c, 0.0, &mut h.scratch())
+    };
+    let (mut lo, mut hi) = (-4.0, 12.0);
+    for _ in 0..30 {
+        let mid = 0.5 * (lo + hi);
+        // A path the engine can't hold is too steep.
+        if at(mid).is_ok_and(|(_, c, _)| c.throttle < d.throttle) { lo = mid } else { hi = mid }
+    }
+    let (flight, c, _) = at(lo)?;
+    if (c.throttle - d.throttle).abs() > 1e-3 {
+        return Err(FlightError::Refused("no path holds the set power"));
+    }
+    Ok((flight, c))
+}
+
+/// How a flight through a drop's entry ended.
+#[derive(Debug, PartialEq, Clone, Copy)]
+enum End {
+    /// Left by both windows' departures.
+    Left,
+    Right,
+    Waited,
+    /// Stopped by the caller.
+    Stopped,
+}
+
+/// The model through `d`'s entry, the speeds the plot's times `scale`, the holds let go at
+/// `release`: each tick's sample on the plot's clock, and how it ended. `stop` ends it early.
+///
+/// Up to the release the speed, bank and sideslip are held to the plot. From it, the elevator,
+/// aileron and rudder start from what the holds had and move as the plot's surfaces move, by the
+/// model's own travels.
+fn drop_flight(
+    h: &Harness,
+    env: &EnvironmentSnapshot,
+    d: &Drop,
+    scale: f64,
+    release: f64,
+    mut stop: impl FnMut(&Sample) -> bool,
+) -> Result<(Vec<Sample>, End), FlightError> {
+    let start = d.plotted[0];
+    let (flight, trim) = powered(h, env, d, start[1] * scale)?;
+    let mut engine = Engine { h, model: Model::Strips, flight, tick: h.scratch(), look: h.scratch() };
+    let mut c = trim;
+    let (mut pitch, mut sum) = (None::<f64>, 0.0);
+    let (mut lean, mut slip) = (0.0, 0.0);
+    let mut held = None::<(Controls, Plotted)>;
+    let mut out: Vec<Sample> = vec![];
+    for k in 0u64.. {
+        let t = start[0] - LEAD_IN_S + k as f64 * PHYSICS_DT;
+        let x = engine.observe(env, &c, t)?;
+        out.push(x);
+        if stop(&x) {
+            return Ok((out, End::Stopped));
+        }
+        let want = plotted(d.plotted, t);
+        if t < release - 1e-9 {
+            let over = x.eas / KT - scale * want[1];
+            if t >= start[0] - 0.5 * LEAD_IN_S {
+                sum += over * PHYSICS_DT;
+                lean += (want[2] * DEG - x.phi) * PHYSICS_DT;
+                slip += (x.beta - want[3] * DEG) * PHYSICS_DT;
+            }
+            let theta = *pitch.get_or_insert(x.theta) + THETA_PER_KT * over + THETA_PER_KT_S * sum;
+            c = Controls {
+                elevator: (trim.elevator + K_THETA * (theta - x.theta) - K_Q * x.q).clamp(-1.0, 1.0),
+                aileron: (K_PHI * (want[2] * DEG - x.phi) + K_PHI_PER_S * lean - K_P * x.p).clamp(-1.0, 1.0),
+                rudder: (K_BETA * (x.beta - want[3] * DEG) + K_BETA_PER_S * slip).clamp(-1.0, 1.0),
+                ..trim
+            };
+        } else {
+            let (from, then) = *held.get_or_insert((c, want));
+            let l = &h.a.limits;
+            c = Controls {
+                elevator: (from.elevator - (want[4] - then[4]) * DEG / l.elevator).clamp(-1.0, 1.0),
+                aileron: (from.aileron - (want[5] - then[5]) * DEG / l.aileron).clamp(-1.0, 1.0),
+                ..from
+            };
+            let departed = |w: &Window| {
+                let back = (w.span / PHYSICS_DT).round() as usize;
+                let was = out.len().checked_sub(back + 1)?;
+                Some((x.phi - out[was].phi) / DEG)
+            };
+            let far = d.windows[0];
+            match departed(&far) {
+                Some(by) if by <= -far.departs => return Ok((out, End::Left)),
+                Some(by) if by >= far.departs => return Ok((out, End::Right)),
+                _ => {}
+            }
+            if t >= d.forward + WAITED_S - 1e-9 {
+                return Ok((out, End::Waited));
+            }
+        }
+        engine.tick(env, &c)?;
+    }
+    unreachable!("the loop returns")
+}
+
+/// The λ of the least-squares bank = b0 + A e^(λt), to 0.01 per second between 0.05 and 12, over
+/// (t, bank) samples.
+fn growth_rate(q: &[(f64, f64)]) -> f64 {
+    let n = q.len() as f64;
+    let mean = q.iter().map(|p| p.1).sum::<f64>() / n;
+    let left = |rate: f64| {
+        let e: Vec<f64> = q.iter().map(|p| (rate * (p.0 - q[q.len() - 1].0)).exp()).collect();
+        let centre = e.iter().sum::<f64>() / n;
+        let over: f64 = e.iter().map(|v| (v - centre) * (v - centre)).sum();
+        let a = e.iter().zip(q).map(|(v, p)| (v - centre) * (p.1 - mean)).sum::<f64>() / over;
+        e.iter().zip(q).map(|(v, p)| (p.1 - mean - a * (v - centre)).powi(2)).sum::<f64>()
+    };
+    (5..=1200).map(|i| 0.01 * f64::from(i)).min_by(|a, b| left(*a).total_cmp(&left(*b))).expect("rates")
+}
+
+/// The growth over `w` in a flight: from `span` before the first tick whose bank has gone
+/// `departs` to the left in that time, every 0.05 s.
+fn windowed(flight: &[Sample], w: &Window) -> Option<f64> {
+    let back = (w.span / PHYSICS_DT).round() as usize;
+    let end = (back..flight.len()).find(|&i| (flight[i - back].phi - flight[i].phi) / DEG >= w.departs)?;
+    let samples: Vec<(f64, f64)> =
+        flight[end - back..=end].iter().step_by(6).map(|x| (x.t, x.phi / DEG)).collect();
+    Some(growth_rate(&samples))
+}
+
+#[test]
+#[ignore = "the diagnosis's D7, reported only: by hand, in release, once, after its review"]
+fn d7_the_two_real_drops_flown() {
+    let env = env();
+    let (h, _) = the_copy(&the_harness()).expect("the copy builds");
+    println!("D7: the F 172N's copy through flights 5's and 13b's entries; growth of bank = b0 + A e^(λt)");
+    for d in &DROPS {
+        println!("\n==== {} ====", d.id);
+        let stall = match stall_speed(&h, &env, d) {
+            Ok(v) => v,
+            Err(e) => {
+                println!("no result: {e}");
+                continue;
+            }
+        };
+        println!(
+            "the model's static stall speed {stall:.1} kt EAS, the real drop's {:.1} kt IAS",
+            d.stall_kt
+        );
+        let mut calls = vec![];
+        for (name, speed, shift) in [
+            ("as plotted", 1.0, 0.0),
+            ("the holds let go 0.5 s sooner", 1.0, -0.5),
+            ("the holds let go 0.5 s later", 1.0, 0.5),
+            ("3% slower", 0.97, 0.0),
+            ("3% faster", 1.03, 0.0),
+        ] {
+            let (scale, release) = (speed * stall / d.stall_kt, d.release + shift);
+            println!("\n-- {name} --");
+            let (flight, end) = match drop_flight(&h, &env, d, scale, release, |_| false) {
+                Ok(v) => v,
+                Err(e) => {
+                    println!("left out: no result: {e}");
+                    continue;
+                }
+            };
+            println!("     t   EAS     α     β     φ     p  warn");
+            for x in flight.iter().step_by(30).filter(|x| x.t >= release - 3.0) {
+                println!(
+                    "{:6.2} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.2}",
+                    x.t,
+                    x.eas / KT,
+                    x.alpha / DEG,
+                    x.beta / DEG,
+                    x.phi / DEG,
+                    x.p / DEG,
+                    x.warning
+                );
+            }
+            let at = flight.iter().find(|x| x.t >= release - 1e-9).expect("the release is flown");
+            let want = plotted(d.plotted, at.t);
+            let off = [at.eas / KT - scale * want[1], at.phi / DEG - want[2], at.beta / DEG - want[3]];
+            println!(
+                "at the release: {:+.1} kt, {:+.1}° of bank and {:+.1}° of sideslip from the plot; then {end:?}",
+                off[0], off[1], off[2]
+            );
+            if off.iter().zip(NEAR).any(|(v, near)| v.abs() > near) {
+                println!("left out: not near enough to the plot");
+                continue;
+            }
+            match end {
+                End::Left => {
+                    let rates = d.windows.map(|w| windowed(&flight, &w).expect("it departed"));
+                    for (w, rate) in d.windows.iter().zip(rates) {
+                        println!(
+                            "{:.1}° in {} s: growing at {rate:.2} per second, the real one's most {}",
+                            w.departs, w.span, w.most
+                        );
+                    }
+                    let over = d.windows.iter().zip(rates).filter(|(w, rate)| *rate > w.most).count();
+                    calls.push(["not too fast", "over in one window only", "too fast"][over]);
+                }
+                End::Waited => {
+                    println!("it doesn't drop a wing by {WAITED_S} s after the real stick goes forward");
+                    calls.push("not too fast");
+                }
+                _ => println!("left out: it doesn't drop the wing the real one did"),
+            }
+        }
+        let same = calls.first().filter(|c| calls.len() >= 3 && calls.iter().all(|x| x == *c));
+        println!(
+            "\n{}: {} of 5 compared; {}",
+            d.id,
+            calls.len(),
+            match same {
+                Some(call) => format!("all {call}"),
+                None => format!("no single answer: {calls:?}"),
+            }
+        );
+    }
+}
+
+/// The fit gives the real curves the rates in the note, over both windows.
+#[test]
+fn the_real_drops_growth() {
+    // The bank every 0.05 s from the vector curves: flight 5 from 8.0 s, 13b from 36.0 s.
+    let real: [&[f64]; 2] = [
+        &[
+            -9.8, -9.8, -9.8, -9.8, -9.8, -11.3, -11.3, -11.3, -11.3, -11.3, -11.3, -11.3, -12.1, -12.7,
+            -12.7, -12.7, -12.7, -13.0, -14.1, -14.1, -14.8, -15.8, -16.9, -18.4, -19.9, -20.1, -21.8, -23.3,
+            -25.0, -26.7, -28.4,
+        ],
+        &[
+            46.5, 46.4, 46.4, 46.4, 46.4, 46.4, 46.4, 46.4, 46.4, 46.4, 46.4, 45.9, 45.4, 45.5, 45.5, 45.4,
+            45.4, 45.1, 44.7, 44.1, 43.5, 42.9, 42.4, 41.5, 40.6, 39.5, 38.3, 37.1, 35.9, 34.2, 32.5, 31.1,
+            29.7, 28.1, 26.3, 24.0,
+        ],
+    ];
+    for ((d, bank), rates) in DROPS.iter().zip(real).zip([[2.36, 2.60], [2.24, 2.94]]) {
+        for (w, rate) in d.windows.iter().zip(rates) {
+            let n = (w.span / 0.05).round() as usize;
+            let q: Vec<(f64, f64)> = (0..=n).map(|i| (0.05 * i as f64, bank[i])).collect();
+            assert!((bank[0] - bank[n] - w.departs).abs() < 0.2, "{}: {}", d.id, bank[0] - bank[n]);
+            let own = growth_rate(&q);
+            assert!((own - rate).abs() < 0.021 && own < w.most, "{}: {own} against {rate}", d.id);
+        }
+    }
+    // And an exponential its own.
+    let q: Vec<(f64, f64)> =
+        (0..30).map(|i| (0.05 * f64::from(i), -8.0 - (0.15 * f64::from(i)).exp())).collect();
+    assert!((growth_rate(&q) - 3.0).abs() < 0.011);
+}
+
+/// D7's holds keep near the plot before the stall: each entry is flown 10% faster than run 03's
+/// stall speed scaled to its weight gives, and stopped at the release or at the warning's onset,
+/// before anything D7 reads.
+#[test]
+fn d7_s_entries_follow_the_plot() {
+    let env = env();
+    let (h, _) = the_copy(&the_harness()).expect("the copy builds");
+    for d in &DROPS {
+        // Run 03's S1: 54.0 kt at 1,157 kg, 1 g and idle.
+        let stall = 54.0 * (905.0 / 1157.0 * d.load).sqrt();
+        let scale = 1.1 * stall / d.stall_kt;
+        let (flight, end) =
+            drop_flight(&h, &env, d, scale, d.release, |x| x.warning > 0.0 || x.t >= d.release - 1e-9)
+                .expect("flies");
+        let x = flight[flight.len() - 1];
+        let want = plotted(d.plotted, x.t);
+        let off = [x.eas / KT - scale * want[1], x.phi / DEG - want[2], x.beta / DEG - want[3]];
+        println!("{}: {end:?} at {:.2} s, off by {off:.1?}", d.id, x.t);
+        assert_eq!(end, End::Stopped, "{}", d.id);
+        assert!(x.t > d.release - 3.0, "{}: the warning at {:.2} s", d.id, x.t);
+        assert!(off.iter().zip(NEAR).all(|(v, near)| v.abs() <= near), "{}: {off:?}", d.id);
+    }
+}
+
+#[test]
+fn the_plot_reads_between_its_moments() {
+    let rows = DROPS[0].plotted;
+    assert_eq!(plotted(rows, -1.0), rows[0]);
+    assert_eq!(plotted(rows, 8.25), rows[9]);
+    assert!((plotted(rows, 0.5)[1] - 55.6).abs() < 1e-9);
+    assert_eq!(plotted(rows, 20.0), rows[rows.len() - 1]);
+    assert!(DROPS.iter().all(|d| d.plotted.windows(2).all(|w| w[0][0] < w[1][0])));
 }
 
 /// The pilot's constants are gate 7's, line for line.
