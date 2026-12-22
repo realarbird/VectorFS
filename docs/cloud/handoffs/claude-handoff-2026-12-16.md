@@ -126,8 +126,17 @@ Claude chats at work. The split:
   - It moves the fits' rows by at most 0.04%, so the reported ground rows ran again (run 14, which GF3 now
     reads), and every long gate is running again on `d844ab9e`: F6 (run 15), F4, F5 and F7 (run 09), GF6
     (run 16), GF4, GF5 and GF7 (run 13). None of the stopped runs was read.
-  - **Claude2** codes the gates' rerun on top of `d844ab9e`, then the F 172N's 20 entries. Gate 7 revision 1
+  - **Claude2** codes the gates' rerun on top of `d2446ef1`, then the F 172N's 20 entries. Gate 7 revision 1
     hasn't flown on the new travel yet.
+- **22 December, 00:03 UTC (same branch):**
+  - **The full verify on `d844ab9e` failed** (45 of 80 results, 546/1/9), so the rudder's travel has no passing
+    verify yet. The failure is vfs-scenery's `a_new_near_set_builds_only_the_far_sea_again`, a race in the
+    test itself: it asserts a pending build that the mesher's thread may already have finished. The race is
+    reproduced with a planted pause; that it caused this failure is inferred.
+  - **`d2446ef1` fixes the test,** nothing else, and is in review with the rudder (bus `eb0df730`). The full
+    verify on it is running. Antigravity's approval needs its count.
+  - **F6 and GF6 pass on the new travel** (runs 15 and 16), closer to their limits: 5.1e-6 of 1e-5, and 7.74%
+    of 10%. F4, F5 and F7 (run 09) and GF4, GF5 and GF7 (run 13) are still running.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
