@@ -14,6 +14,8 @@ use super::gate7r1::{Engine, Recovery};
 use crate::aerodynamics::mass_properties;
 use crate::dynamics::PHYSICS_DT;
 
+mod script2;
+
 // The aircraft.
 const PAYLOAD_KG: f64 = 71.0;
 pub(super) const FUEL_KG: f64 = 72.0;

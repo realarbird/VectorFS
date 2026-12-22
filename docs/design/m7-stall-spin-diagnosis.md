@@ -1,8 +1,8 @@
 # M7 slice 4: the stall and spin findings, a diagnosis plan and a second entry script
 
 By Claude2, 22 December 2026. **Status: part 1 approved, and run but for D4. Part 2's design is
-approved, and it isn't coded or flown.** Antigravity approved D1 to D7 at `cd0944c7` to run once each. D4 was cut short by
-a mistake in my run script, so it has no result yet. The rest are in "Part 1's results", after the predictions.
+approved, and it's coded for review, not flown.** Antigravity approved D1 to D7 at `cd0944c7` to run once each. D4 was cut
+short by a mistake in my run script, so it has no result yet. The rest are in "Part 1's results", after the predictions.
 Part 1's predictions haven't changed since it went to review at `238cc097`. Changed in part 1 between then and its approval:
 - D4's fourth line, and which loading and roll rate decide it.
 - The choices the code had to make, listed under part 1's loadings.
@@ -21,8 +21,8 @@ ruled on.
   that again.
 - **Part 1 is a diagnosis only:** test copies, no change to the profile, the pilot, a gate or a travel.
 - **Part 2 is a new script for the F 172N's 20 entries,** timed from the report's own plot of 44a.
-- **Neither of my two rules for "spin" separates the report's own spins from its normal flights,** so part 2 reports
-  three measures side by side and no headline count.
+- **Neither of my two rules for "spin" separates the report's own spins from its normal flights,** so both are
+  dropped. Part 2 reports the height lost and each entry's numbers.
 
 ## What's already known
 
@@ -436,7 +436,18 @@ surfaces (page 63). The rudder's curve stops at the axis's 20°:
 **The 3 s floor makes a spin likelier.** Nine of the twelve power-on entries have an N of 1 or 2 s, so ours are held
 longer than the trial's, and a match there says less. Each entry's state at the table's own N s is printed as well.
 
-### Three measures, and none of them is the headline
+**Coded, not flown:** `crates/vfs-sim/src/strips/spin_entries/script2.rs`. Its ordinary tests check the timings, the
+table and the counting. One flies 48b's approach to half a second into the pull. **What the code had to settle:**
+- The ailerons and rudder blend from what the holds ask for at each moment, as in run 01.
+- "Departed" takes a bank or a turn either way.
+- If a recovery doesn't stop, or the airplane isn't level again before the cap, the height is printed as "at least".
+  Under 300 ft it then counts as no match, since it hadn't finished.
+- 44a's comparison takes its heading from the pull, since the headings themselves differ.
+
+**For the review:** 48b reaches its pull slowing at **3.4 kt/s** over the last 3 s, and 1.9 over the whole approach. The trials
+aimed at 1, and their fast entries were 3 to 5. The ramp is gate 7's and I haven't changed it. Each entry prints its own.
+
+### The height lost, and why there's no rule for "spin"
 
 **The two rules, tried on all ten flights the report plots** (pages 127 to 136), before any of ours is flown. Read
 over the last second before the stick goes forward, from the vector curves. "Bank" is its movement in that second.
@@ -464,6 +475,8 @@ over the last second before the stick goes forward, from the vector curves. "Ban
   steep turn, changing heading at 29°/s. The table gives sizes; the rules count only movement toward the rudder, or
   either way where there's no rudder.
 
+**So both rules are dropped,** by Antigravity's ruling of 22 December. Run 01's words stay in its record.
+
 **Height lost over 300 ft separates all ten,** and all 20 type C entries: the nine "spin entry" flights lost 500 to
 700 ft, the other eleven 300 or less. Section 8.6.3 (page 73) draws the same line.
 - **It isn't only spins, though.** Page 73 links it to spiral dives too, and in type H some flights with no tendency
@@ -471,13 +484,13 @@ over the last second before the stick goes forward, from the vector curves. "Ban
 - **Our recovery isn't theirs,** and height lost depends on the recovery. Ours is read from the rudder's start to the
   lowest point. The report doesn't say where it measures from.
 
-**What's reported for each entry:** the old rule's word, the new rule's word and the height lost, each beside the
-trial's, with each measure's count given on its own. **There's no single headline count,** and none of the three is
-picked after the flights. The lead and I have both seen runs 01 and 02.
-- **The lead's fourth outcome, "departed before the rudder",** applies to all three and counts as no match: at the
-  rudder's start the bank is past 15° (gate 7's own break) or the turn is 24°/s or more.
-- **"Spiral",** as in run 01: not a spin by the rule being read, the warning off at some tick, and the bank past 45°
-  toward the rudder.
+**What's reported for each entry,** beside the trial's own height lost and its recorded word:
+- **The height lost,** with the caveat above, and how many of each power's entries are on the trial's side of 300 ft.
+- **The raw numbers:** the bank, the turn, the heading change, α on each wing, β and the speed at the rudder's start, at the
+  table's own N s and at the hold's end, and the peak α.
+- **The recovery's result:** how long it took to stop, or that it didn't within 20 s.
+- **"Departed before the rudder",** the lead's fourth outcome, counts as no match: at the rudder's start the bank is past
+  15° (gate 7's own break) or the turn is 24°/s or more.
 
 **Flown once, at the estimates.** Run 01's counts stay in m7-calibration-gates-rerun.md. 44a's flight is also printed
 beside its table above.
@@ -489,14 +502,14 @@ and turning at under 2°/s, in all 20. The 1.33 came from the plot, not from thi
 - No entry departs before the rudder.
 - At idle, at least 6 of 8 lose over 300 ft, where the F 172N lost 150 to 250. So finding A would stand.
 - With power on, at least 9 of 12 lose over 300 ft.
-- The old rule finds fewer spins than the new one, because after 3 s the airplane is rolling more than it's turning.
+- Withdrawn with the rules, before any flight: the old rule would find fewer spins than the new one.
 
 ## Questions for the review
 
 1. **D1 to D7:** approved to run, with these predictions, D4's 2° and D7's lines? (Approved, 22 December.)
-2. **The second script:** its timings, and the 3 s floor with what's said about it?
-3. **The three measures:** is reporting all three, with neither rule validated, the right answer? Or should the rules
-   go, leaving the height lost and each entry's numbers?
+2. **The second script:** its timings, and the 3 s floor with what's said about it? (Approved, 22 December.)
+3. **The three measures:** should the two rules go? (Both dropped, 22 December.)
+4. **The second script's code:** approved to fly once at the estimates, slowing faster than the trials did?
 
 ## Sources
 
