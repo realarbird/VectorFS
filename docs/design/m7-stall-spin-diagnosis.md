@@ -5,6 +5,7 @@ Part 1's predictions haven't changed since it went to review at `238cc097`. Chan
 - D4's fourth line, and which loading and roll rate decide it.
 - The choices the code had to make, listed under part 1's loadings.
 - 44a's bank before its rudder, corrected from "2 to 5°" to "1 to 4°".
+- The two real wing drops, flights 5 and 13b, and D1 at their conditions with its own predictions, at the lead's request.
 
 Part 2 was revised after the lead's reading. The lead has asked that the air file not be frozen until the diagnosis is
 ruled on.
@@ -35,6 +36,39 @@ ruled on.
 - **B** (run 01): 44b, 45a, 46a, 46b, 47a and 48b were still rotating 20 s into the recovery, from α 55 to 69°.
 - **C** (run 03): P3 has 0.36° of right bank as its left rudder goes in. At 25° of rudder it goes left, at 16°10' right.
 
+**The real airplane drops a wing too,** with power on. The lead pointed this out from two of the report's plots, neither
+with any rudder held. I read both from the vector curves. "Roll rate" is the bank's change over the quarter second before:
+
+| Flight 5, wings level, t, s | 8.50 | 8.75 | 9.00 | 9.25 | 9.50 | 9.75 | 10.00 | 10.75 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bank | −11° | −13° | −15° | −20° | −28° | −37° | −47° | −62° |
+| Roll rate, °/s | 0 | −6 | −9 | −21 | −33 | −32 | −40 | |
+
+| Flight 13b, a 45° turn, t, s | 36.50 | 36.75 | 37.00 | 37.25 | 37.50 | 37.75 | 38.00 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Bank | 46° | 45° | 44° | 40° | 33° | 24° | 11° |
+| Roll rate, °/s | 0 | −4 | −8 | −16 | −28 | −34 | −50 |
+
+- **The roll rate grew at about 2.3 per second in flight 5** (6 to 33°/s in 0.75 s) **and 2.7 in 13b**
+  (4 to 28°/s in 0.75 s).
+  That's 1.8 and 2.0 times each quarter second, then slower. The bank is plotted in steps of 1 to 2°, so each is good to
+  about ±0.5 per second. The lead read 1.7 near the end of 13b, against my 1.8 and then 1.2.
+- **The model's was faster:** 2.6 times each quarter second in run 46, 3.8 per second. That was at idle, at gate 7's
+  loading, from a far smaller roll rate, and with the bank hold's aileron at work, so it isn't a like-for-like comparison.
+- **Both had help, so free growth was slower than these.** In flight 5 the stick was still coming back. In 13b about 6° of
+  left aileron was in, and it rolled left. Both had 9 to 12° of sideslip from the right by the vane, which also rolls
+  an airplane left.
+- **The report's tables don't show it.** Flight 5 is marked "n" for roll past 30°, but its plot reaches 62°. So "normal"
+  for the 8 idle entries doesn't prove that they held their wings up. What they do show is 150 to 250 ft lost.
+- **No idle stall is plotted.** 69a is the only plot at idle, and type E is flown at 1.1 V_S1, above the stall.
+- **The vane's α isn't the wing's.** With the wings level it reads 8 to 16° more than the pitch less the climb angle in
+  the same plots. The report gives the sensor's error as 1° (page 68), and I found no correction for the airflow around
+  the wing. So no α from these flights is used to set a run.
+
+**So A's question is narrower than I had it.** Not "does the model drop a wing", since the real one does with power. It's:
+1. Does the model do it at idle, where the real one lost only 150 to 250 ft?
+2. Does its roll grow too fast?
+
 ## Part 1: the diagnosis
 
 **The conditions:** at the estimates, in release, each test committed before it runs and each output before it's read.
@@ -62,6 +96,29 @@ memory held and again with the downwash instant. From C_l, the growth rate: L_p 
 - It crosses zero with the wings' mean α_e between 14.8 and 15.8°, and its worst is +0.2 to +0.45.
 - The worst growth is 2 to 5 per second. Flight 40 grew about fivefold each half second, which is 3.2 per second.
 - The instant downwash changes the worst value by less than a quarter. So the lag isn't the cause.
+
+**D1 again at the two real drops' conditions,** on the F 172N's copy, over the same α, since the flights' own isn't known:
+
+| | Flight 5, at 8.75 s | Flight 13b, at 36.5 s |
+| --- | --- | --- |
+| Speed, IAS taken as EAS | 45 kt | 51 kt |
+| Height | 4,900 ft | 5,100 ft |
+| Power lever, taken as the throttle | 47% | 60% |
+| Sideslip from the right | 9° | 12° |
+| Aileron | 0 | 6° left |
+| Turn | none | 15°/s to the right, at 46° of bank and 26° of pitch |
+
+Each is swept as flown, then at idle, then with no sideslip, aileron or turn.
+
+**Predicted, for the worst growth at p b/2V of ±0.03:**
+- **Flight 5: 1.7 to 4.2 per second. 13b: 1.9 to 4.7.** They're D1's 2 to 5, scaled by density and speed.
+- Power changes it by less than 15%, and the sideslip, aileron and turn together by less than 25%.
+
+**How it's read, fixed now:**
+- **Over 3.2 per second in either** (13b's 2.7 with its 0.5): the model's roll grows too fast. The real ones had help, so
+  their free growth was slower still.
+- **Under that in both:** not shown to be too fast. It isn't shown to be right either.
+- The speed is a weak point: the real airspeed error near the stall isn't in the report, and the growth goes as the speed.
 
 ### D2: the ailerons' roll and yaw, 20°/20° against 20°/15° (A), static
 
@@ -137,13 +194,15 @@ part was at most 0.000015. If so, the seed is real physics and the fault, if the
 
 | Result | What I'd propose for review |
 | --- | --- |
+| D1's growth over 3.2 per second at flight 5's or 13b's conditions | The model's roll grows faster than the real one's, whatever D4 says. Same next step as the row below |
 | D1 as predicted, D4 under 2° at both | The post-stall lift curve or its spread along the span is the thing to look at. A change there is a reviewed change to the profile, from sources, not a fit to these flights |
 | D2 shows the differential removes the reversal | The differential matters, so it moves up the travels list |
 | D4 says too little rudder | The travel stays, since it's certified. Gate 7's spin entry goes to review |
 | D6 as predicted | The spin's recovery at high α goes in the assessment, and the fin's and tail's post-stall reads get checked |
 
 **What this can't say:** whether the real wing's damping goes the same way. No measured roll damping for a stalled 172
-has been found. The F 172N's idle entries are the only evidence here that a real one is steadier.
+has been found. The evidence about a real one is flights 5 and 13b, which dropped a wing with power on, and the idle
+entries' small height losses.
 
 ## Part 2: a second script for the 20 entries
 
@@ -230,7 +289,8 @@ over the last second before the stick goes forward, from the vector curves. "Ban
   13b the bank moved out of the turn. Of the seven flights with rudder it gets six right, and misses 107a.
 - **So neither rule is validated, and I haven't adjusted the 13°.** Two spins can't settle a number.
 - **How they were applied:** the plots have no stall warning, so the vane's α of 20° or more throughout the second
-  stands in for it, and the 20° is mine. At 15° the old rule would wrongly call 38a a spin: it was at 17 to 20° in a
+  stands in for it, and the 20° is mine. The vane reads high (see above), so that's less than 20° on the wing.
+  At 15° the old rule would wrongly call 38a a spin: it was at 17 to 20° in a
   steep turn, changing heading at 29°/s. The table gives sizes; the rules count only movement toward the rudder, or
   either way where there's no rudder.
 
