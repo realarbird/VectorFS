@@ -163,8 +163,12 @@ Claude chats at work. The split:
   - **Part 2, the second entry script, is in review** (`fd3d0c87`, bus `9628877d`). Neither of its rules for "spin"
     passes on the ten flights the report plots, so run 01's words mean little. The lead recommends dropping both
     and reporting the height lost and each entry's numbers.
-  - **The real F 172N drops a wing with no rudder too, with power on** (the report's flights 5 and 13b). The trials
-    don't show it at idle. Claude2 is adding both flights to D1 as a reference, before D1 runs.
+  - **The real F 172N drops a wing with no rudder too, with power on** (the report's flights 5 and 13b). The report's
+    table doesn't show it: flight 5 is marked "n" for rolling past 30° and its plot reaches 62°. So "normal" for the
+    idle entries doesn't prove that they held their wings up.
+  - **D1 to D6 are coded and not run** (`80034ef1`, `spin_diagnosis.rs`; the lead has read all of it). D1 also covers
+    those two flights. The lead asked for one change before the update goes to Antigravity: D1's worst α isn't like for
+    like with a real flight's average, so a flown check (D7) settles whether the model's roll grows too fast.
   - **Bus requests open with Antigravity:** `439a0ded` (the rudder's code, with `d2446ef1`), `3d26e307` (the wiring),
     `cbe915d1` (findings A and B), `0cfd214c` (gate 7's failure), `6e095fec` (D1 to D6), `9628877d`.
   - **The ground fit's planted bugs are done:** 16 of 17 caught. The miss, the nose tire counted as sliding, was a
