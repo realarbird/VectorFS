@@ -797,3 +797,56 @@ the gates' runs on `e1f46584` stand.
 
 With the fix, on the trial merge `639b23a6` (not pushed): Windows and macOS are clean, and the full verify gives 80
 results, 1,333 passed, 0 failed, 124 ignored.
+
+## The real air fit's run, before code (22 December)
+
+The tool has its gates' runs, but nothing runs it on the handbook's rows yet. Section 6 says when the real air fit
+runs (once, after the selection's hash) and on what (the training rows). This says how, so that its code can be
+reviewed before the hash exists. **It can't run until then: the code refuses.** Nothing here changes a row, a bound,
+a prior, the optimizer or a gate.
+
+**What's fixed already:** the 40 rows' handbook values, the estimates as the start, the prior's weight 1, the steps
+and the stopping rule of section 4, and the report of section 5.
+
+**The run:**
+1. **It refuses to start** unless all of these hold:
+   - the selection's SHA-256 is in the code (`SELECTION`, none today), as 64 lower-case hex digits. It's the
+     holder's, from the bus. It goes in by its own commit, and the report and the parameter file carry it;
+   - the commit it's told it runs on (`VFS_FIT_COMMIT`) is a full hash, and the checkout's `crates`, `Cargo.toml` and
+     `Cargo.lock` are that commit's;
+   - it's told where to keep its evaluations (`VFS_FIT_KEPT`), because of the two-hour limit;
+   - no parameter file from an earlier run is there.
+2. **It carries on if it's stopped,** as F4's run did. The evaluations' file is named for the commit, so a run on
+   other code can't carry on from it.
+3. **It runs once,** on several threads. F4 has shown that the count of threads doesn't change a byte.
+4. **It prints** the report, the parameter file and its SHA-256. The output is committed before it's read.
+
+**What stops the file from being frozen.** Each of these is a finding for review. The run then fails and writes no
+parameter file, though its output still shows the values:
+- it stopped at the 40 trials, or with every parameter held, and not at a small decrease;
+- a parameter ends at a bound: the handbook wants a value outside the range its sources give;
+- an iterate is outside a bound (gate F7);
+- a row fails to fly at the start, in a Jacobian or at the answer.
+
+**A large residual isn't one of them.** Calibration gate 2 asks for every residual to be reported and sets no limit.
+Nothing is refitted because of a residual, and no setting is changed and run again.
+
+**The checks, frozen before the code:**
+- **RA1.** In the suite: each refusal in item 1, one at a time, and that a run with everything in place starts.
+- **RA2.** In the suite: each finding above, one at a time, and none for a fit that stopped at a small decrease inside
+  its bounds.
+- **RA3.** In the suite, on a made-up model that's quick to evaluate: the real run fits the rows' handbook values
+  with the prior's weight 1, and its report and file carry the commit and the selection's hash.
+- **RA4.** F4, F5 and F7's run shares the new code. Replayed from run 17's kept evaluations, it flies none again and
+  prints run 17's report, parameter file and gate lines to the byte.
+- **RA5.** Planted bugs: the prior's weight 0, the start's rows as the observed, each refusal and each finding removed.
+  Each one is caught.
+
+**Before the run,** once the hash exists, my predictions for it go in this note.
+
+**The ground fit's run isn't here.** It needs the frozen air file's loader, which is on Claude2's branch
+(`calibrated.rs`). It follows the same rules once both branches are on the lane.
+
+**Questions for review:**
+1. A parameter at a bound, or a stop at the 40 trials, sends the fit to review before anything is frozen. Agreed?
+2. The selection's hash as a constant in the code, by its own commit: agreed?
