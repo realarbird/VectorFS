@@ -21,6 +21,9 @@ from "Where things stand" down is the 16 December record, kept as it was.
   `strips/calibrated.rs` and `strips/tap.rs`; docs/design/m7-calibration-gates-rerun.md, section 4, says how.
   Its six runs wait for the frozen air file: pin its path and SHA-256 in `AIR`, then run at the estimates and
   on the calibrated model, on one commit.
+- **Gate 7, revision 1 fails at the estimates on the certified rudder travel** (run 03, 22 December): G5 and G6 on P3,
+  which spins against the rudder. docs/design/m7-calibration-gates-rerun.md, section 6. It's a finding for review;
+  neither the travel nor the pilot changes.
 - **The F 172N's 20 spin entries,** reported only: flown once at the estimates (runs 01 and 02 in
   docs/design/m7-calibration-gate-runs/). They don't answer the question: every flight departed before the rudder
   went in. That note's section 7 has what they do show. **Don't change the set-up or fly again without review.**

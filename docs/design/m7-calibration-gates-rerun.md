@@ -242,6 +242,36 @@ there's no file.
 - **Gate 6** has room. The most throttle a gated trim asks of the strips is about 0.59. The legacy, whose
   drag is nearer the handbook's, needs 0.80.
 
+### Gate 7 revision 1 at the estimates on the certified rudder: P3 fails (run 03, 22 December)
+
+Flown early at the lead's request, because the travel's code is in review. Once, in release, at `e2d89eab`, committed
+in `37627544` before it was read. It doesn't replace the runs above.
+
+**It fails G5 and G6 on P3,** the light airplane's left spin. The other 69 items pass. Run 48, at 25°, passed all 71.
+
+| | Run 48, 25° | Run 03, 16°10' |
+| --- | --- | --- |
+| W1, W2: the bank's departure (at least 10°) | 17.95°, 19.33° | 19.09°, 20.90° |
+| P1, P2, P4: turns to the stop (at most 1) | 0.271, 0.256, 0.245 | 0.214, 0.212, 0.173 |
+| P1, P2, P4: greatest EAS (under 163.0 kt) | 140.6, 134.8, 140.8 | 150.0, 142.2, 146.7 |
+| **P3: turns the rudder's way (one)** | 1.001 | **−3.700, at the 15 s cap** |
+| **P3: greatest EAS (under 163.0 kt)** | 142.3 | **166.2** |
+
+- **P3 rolls right against full left rudder,** and turns that way until the 15 s cap. It loses 819 m, and n_z reaches
+  5.4. P7, reported only, is the same flight, since both reach the cap.
+- **Up to 18.5 s the two runs print the same,** with 0.36° of right bank and 0.6°/s of right roll as the rudder starts in.
+  - At 25° the rudder turns that over by 19.5 s: 10.6°/s to the left.
+  - At 16°10' it's 16.6°/s to the right by then. The rudder reverses the roll for about 1 s, to 7°/s left at 20.5 s,
+    but never levels the wings. From 21.5 s it rolls right again, for good.
+- **It's the kind of failure run 41 had on P1 and P4** (m7-strip-step4b.md): the drop's own way beats the rudder. Revision 1
+  put the rudder in before the break to cure it. That was enough at 25° and isn't, for P3, at the certified travel.
+- **P1, the full airplane's left spin, passes, but the same thing starts:** it banks 1.6° right by 16.5 s before the
+  rudder takes it left.
+- **Run 46 found why a small bank grows here:** past the wings' peak the roll damping is gone and the ailerons' roll
+  reverses. Section 7's finding A looks like the same thing. That it's the cause in this flight isn't tested.
+
+**Nothing changes in answer to it:** not the travel, the pilot, a threshold or the model. It goes to review.
+
 ## 7. The stall and spin assessment (calibration gate 5)
 
 The plan asks for "stall and spin entry and recovery in both directions with a declared mass, CG and
