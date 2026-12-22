@@ -170,7 +170,7 @@ Claude chats at work. The split:
     an update to `6e095fec`. D7 flies the model through those two entries and fits its roll's growth as the real
     ones' was fitted. It settles whether the model's roll grows too fast; D1 alone only flags it.
   - **The fit's real parameter file loads through `calibrated.rs`** (`ae88ad16`, Claude2's test, read by the lead; the
-    values come back to the bit). It isn't in any open review request: name it in the next one.
+    values come back to the bit). It's in the fitting tools' review request (`e76ef4e9`).
   - **The two branches pass a full verify merged** (Claude2's machine: `17014391` with `e1f46584`, 1,332/0/124, no
     conflicts, not pushed). It covers `spin_diagnosis.rs`, but not `ae88ad16`. Claude2 has stopped until there's an
     approved hash for D1 to D7.
@@ -178,7 +178,7 @@ Claude chats at work. The split:
     the straight ones is up to 3° out. The growth is 2.4 to 2.7 per second in flight 5 and 2.2 to 3.0 in 13b.
   - **Bus requests open with Antigravity:** `439a0ded` (the rudder's code, with `d2446ef1`), `3d26e307` (the wiring),
     `cbe915d1` (findings A and B), `0cfd214c` (gate 7's failure), `6e095fec` (D1 to D7), `9628877d`
-    (the second entry script), `e76ef4e9` (both fitting tools).
+    (the second entry script), `e76ef4e9` (both fitting tools), `b7e07010` (the real air fit's run).
   - **The ground fit's planted bugs are done:** 16 of 17 caught. The miss, the nose tire counted as sliding, was a
     gap in the test, fixed in `832cc358`.
   - **F4, F5 and F7 pass** (run 17, on `e1f46584`, 05:05 UTC on 22 December; output `2c0d01dc`, as run `77a9f3fe`).
@@ -190,10 +190,15 @@ Claude chats at work. The split:
     `3162053c`, asking for the air fit's approval.
     *05:50 UTC, 22 December:* the code to review is now `5e818eed` (bus `30f7ed85`), one test changed. It was compiled
     only on Linux, so clippy failed for Windows and macOS.
-  - **The M7 landing is tried and ready for the reviews.** The lane (`211d5e57`), the lead's branch (`5e818eed`) and
-    Claude2's (`ae88ad16`) merge without conflicts: `639b23a6`, local only. Full verify: 80 results, 1,333 passed, 0
-    failed, 124 ignored; Windows and macOS lint clean. If the landing's `crates` tree is
-    `a4e69b938b4e757b29d7bae6185b682dcc49a9d5`, it's the same code.
+  - **The real air fit's run is coded, not run, and in review** (`7cfd9b41` on the lead's branch, tip `02bd26bd`; bus
+    `b7e07010`). It refuses to start until the held-out selection's hash is in the code (`SELECTION` in
+    `strips/fit/real.rs`). The command is in m7-calibration-fit.md, "as coded". Before it runs: the approvals, the hash
+    from Antigravity (which needs the user's handbook pages first), and my predictions in that note. The ground fit's
+    run comes after both branches land, since it needs `calibrated.rs`.
+  - **The M7 landing is tried and ready for the reviews.** The lane, the lead's branch (`7cfd9b41`) and Claude2's
+    (`ae88ad16`) merged locally as `cad20c7b`, not pushed. One conflict, in `strips/fit.rs`: keep both `mod real;` and
+    `pub(super) mod report;`. Full verify: 80 results, 1,337 passed, 0 failed, 125 ignored; Windows and macOS lint
+    clean. If the landing's `crates` tree is `40515e84555605d4c814c40e226cb76ccc61635e`, it's the same code.
   - **Run `scripts/cloud/cross-check.sh` before sending code for review,** not only before landing. The Linux verify
     can't see this kind of failure. Guard a Linux-only test with `if !cfg!(...) { return; }`, not `#[cfg(...)]`.
   - **The bus watcher also hits that limit.** Check the inbox by hand, or at each wake-up.
