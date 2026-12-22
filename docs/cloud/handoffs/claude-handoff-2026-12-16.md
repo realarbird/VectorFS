@@ -181,16 +181,13 @@ Claude chats at work. The split:
     (the second entry script), `e76ef4e9` (both fitting tools).
   - **The ground fit's planted bugs are done:** 16 of 17 caught. The miss, the nose tire counted as sliding, was a
     gap in the test, fixed in `832cc358`.
-  - **F4, F5 and F7 now run in pieces** (run 17, on `e1f46584`). Run 09 hit the two-hour limit on background jobs,
-    unread. The run on one thread takes longer than that, so each evaluation is kept in a file and the same
-    command carries on from it. The scratch script is `run-kept.sh`; its files are `kept/e1f46584-1.txt` and `-4.txt`.
-    Count their lines, but don't read them before the gate ends. If the container is reclaimed they're lost, and the
-    gate starts over.
-    *22 December, 03:48 UTC:* the limit stopped run 17 too, unread, with 296 evaluations kept on four threads and 162
-    on one. The four-thread file had stopped growing. It was started again from those files at 03:49 UTC.
+  - **F4, F5 and F7 pass** (run 17, on `e1f46584`, 05:05 UTC on 22 December; output `2c0d01dc`, as run `77a9f3fe`).
+    It ran in two starts, because of the two-hour limit on background jobs: each evaluation is kept in a file and the
+    same command carries on from it. So F1 to F7 have all passed, F6 under its approved revision 1. Read the as-run's
+    last part before the real fit: the handbook rows can't tell the tail and fin's drag from the body's.
   - **Both fitting tools are in code review** (`4ceead28`, code `e1f46584`, bus `e76ef4e9`). The full verify there passes
-    (1,309/0/79) and F1's corpus matches. All of GF1 to GF7 pass. The air fit's approval is asked for subject to
-    run 17: send its result as a reply when it ends.
+    (1,309/0/79) and F1's corpus matches. All of GF1 to GF7 pass. Run 17's result went as bus
+    `3162053c`, asking for the air fit's approval.
   - **The bus watcher also hits that limit.** Check the inbox by hand, or at each wake-up.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
