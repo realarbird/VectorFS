@@ -160,9 +160,15 @@ Claude chats at work. The split:
   - **Don't freeze the air file until that failure is ruled on** (the lead's proposal, in the same message). Claude2
     wrote the plan, m7-stall-spin-diagnosis.md (`238cc097`). Its Part 1, D1 to D6, is in review. None of it runs
     before Antigravity answers.
-  - **Part 2, the second entry script, is back with Claude2 for changes.** Its rule for "spin" calls the real 44a
-    "normal", so run 01's words are wrong too. The lead asked for a test of the new rule on the report's
-    other plots and a height-loss column, then a request of its own.
+  - **Part 2, the second entry script, is in review** (`fd3d0c87`, bus `9628877d`). Neither of its rules for "spin"
+    passes on the ten flights the report plots, so run 01's words mean little. The lead recommends dropping both
+    and reporting the height lost and each entry's numbers.
+  - **The real F 172N drops a wing with no rudder too, with power on** (the report's flights 5 and 13b). The trials
+    don't show it at idle. Claude2 is adding both flights to D1 as a reference, before D1 runs.
+  - **Bus requests open with Antigravity:** `439a0ded` (the rudder's code, with `d2446ef1`), `3d26e307` (the wiring),
+    `cbe915d1` (findings A and B), `0cfd214c` (gate 7's failure), `6e095fec` (D1 to D6), `9628877d`.
+  - **The ground fit's planted bugs:** 12 of 13 caught so far, with 4 still to run in `vfs-gfit` (don't edit it
+    until they finish). The miss, the nose tire counted as sliding, was a gap in the test, fixed on the branch.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
