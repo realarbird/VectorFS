@@ -1,6 +1,7 @@
 # M7 slice 4: the real ground fit's run, before code
 
-By Claude2, 22 December 2026, at the lead's suggestion. **Status: for review, docs only. Nothing is coded and nothing has run.**
+By Claude2, 22 December 2026, at the lead's suggestion. **Status: for review, docs only. Nothing is coded and nothing
+has run.**
 
 The ground fit's amendment (m7-calibration-fit.md) settles what's fitted, on which rows, how and with which gates, and
 its tool has passed GF1 to GF7. This says how the real fit runs. It follows the real air fit's plan, in the same file.
@@ -16,64 +17,80 @@ After all of these, in this order:
 ## The run
 
 1. **It refuses to start** unless all of these hold:
-   - **The air file is pinned and loads.** It comes through the gates' own loader (`strips/calibrated.rs`, `AIR`). That checks its
-     SHA-256 and its nine parameters, and refuses the estimates' own model.
-   - **The air file is a real air fit's.** Its title has to name the held-out selection's hash that the air fit's code
+   - **The air file is pinned and loads.** It comes through the gates' own loader (`strips/calibrated.rs`, `AIR`). That
+     checks its SHA-256 and its nine parameters, and refuses the estimates' own model.
+   - **The air file is a real air fit's.** Its `run` field has to name the held-out selection's hash that the air fit's code
      carries (`SELECTION`). So a made-up file that somebody pinned can't be fitted over.
-   - **The commit it's told it runs on** (`VFS_FIT_COMMIT`) is a full hash, and the checkout's code is that commit's, by the air
-     fit's own check. The air file is added to what's compared.
+   - **The commit it's told it runs on** (`VFS_FIT_COMMIT`) is a full hash, and the checkout's code is that commit's, by
+     the air fit's own check. The air file is added to what's compared.
    - **It's told where to write the parameter file,** and there's none there from an earlier run.
 2. **It starts** at 0.018 and 230 N·m, the second brought up to its lower bound of 195 × A6 if that's higher.
 3. **It fits the 11 rolls' handbook values** with the prior's weight 1, on several threads. GF4 has shown that their
    count doesn't change a byte.
-4. **It prints** the loader's record of the air file, the report, the parameter file and its
-   SHA-256. The output is committed before it's read. The report's "start" column is the frozen air with G1 and G2 at their estimates, and its "end" column is both
-   fits. So this one run gives both recordings of the 11 rolls that the rerun note asks for, unless the start had to be moved.
+4. **It checks that the friction still doesn't matter,** at the answer: all 11 rows are flown again with the pavement's
+   dry friction at 0.5, then at 1.0. For each it prints how far the roll moves from the answer's own, as a part of the
+   row's u. The sliding friction moves with it, since it's always 0.85 of the dry one.
+5. **It prints** the loader's record of the air file, the report, the parameter file and its SHA-256. The output is
+   committed before it's read. The report's "start" column is the frozen air with G1 and G2 at their estimates, and its
+   "end" column is both fits. So this one run gives both recordings of the 11 rolls that the rerun note asks for, unless
+   the start had to be moved.
 
-**It keeps no evaluations.** GF5's fit took 80 minutes on one thread beside another, so this one should take about 25 on four, well inside the
-two-hour limit.
+**It keeps no evaluations.** GF5's fit took 80 minutes on one thread beside another, so this one should take about 25 on
+four, and the friction check about two more. That's well inside the two-hour limit.
 
-**If it's cut short by the machine or the script,** what there is of its output is committed unread, and it runs again from the
-start on the same commit. The fragment is then checked against the full output, line for line. That isn't a second try at the
-fit: it's deterministic, and nobody has seen a result. (Settled here before the run because D4's was cut short with no
-rule for it.)
+**If it's cut short by the machine or the script,** what there is of its output is committed unread, and it runs again
+from the start on the same commit. The fragment is then checked against the full output, line for line. That isn't a
+second try at the fit: it's deterministic, and nobody has seen a result. (Settled here before the run because D4's was
+cut short with no rule for it.)
 
 ## What stops the file from being frozen
 
 Each of these is a finding for review. The run fails and writes no parameter file, though it still prints the values:
 - it stopped at the 40 trials, or with both parameters held, and not at a small decrease;
 - G1 or G2 ends at a bound;
-- an iterate is outside a bound (GF7).
+- an iterate is outside a bound (GF7);
+- **at a friction of 0.5 or 1.0, a row moves by more than 0.05 of its u, or fails to fly.** G3 is held because no fitted
+  row can see it. This would show that one can.
 
-**If a row fails to fly, there's no answer** to print, only the row's error. The brakes not holding the airplane before a take-off
-is one of these.
+**Where the 0.05 comes from,** the lead's choice:
+- The probe (run 05) moved the sea-level take-off by at most 0.50 m from its own roll, about 0.017 of its u. It moved
+  the landing by 0.02 m.
+- If every take-off moved by 0.05, G1 would shift by about 0.0004. If every landing did, G2 would shift by about 2 N·m.
+  Both are small beside their σ, 0.008 and 60.
+- It was chosen knowing GF5's slide counts, below. Nobody has a friction result at 8,000 ft, where the landings slide most.
+
+**If a row fails to fly during the fit, there's no answer** to print, only the row's error. The brakes not holding the airplane before
+a take-off is one of these.
 
 **Reported, and not a reason to stop:**
 - **A large residual,** as in the air fit. Nothing is refitted because of one.
 - **The main tires' sliding.** The amendment calls any after the spin-up a finding. GF5's run already has some: 55 to 96
-  substeps on every take-off, near lift-off with under 112 N on the tire, and 13 and 43 on the two landings at 8,000 ft, with up to
-  2,015 N. The review reads the real run's count before it freezes the file. This is question 2.
+  substeps on every take-off, near lift-off with under 112 N on the tire, and 13 and 43 on the two landings at 8,000 ft,
+  with up to 2,015 N. The count doesn't say whether the sliding matters. The friction check does, so that's what stops
+  the file.
 
 ## The checks, frozen before the code
 
 - **RG1.** In the suite: each refusal in item 1, one at a time, and that a run with everything in place starts.
-- **RG2.** In the suite: each finding above, one at a time, for both parameters at both bounds, and a NaN. None leaves a parameter
-  file, and a file is never written over another. A fit that stopped at a small decrease inside its bounds has no finding.
+- **RG2.** In the suite: each finding above, one at a time: both parameters at both bounds, a NaN, and a row past 0.05
+  or failing at each friction. None leaves a parameter file, and a file is never written over another. A fit that
+  stopped at a small decrease inside its bounds has no finding.
 - **RG3.** In the suite, on a made-up model that's quick to evaluate, with a known answer: the run fits the rows'
   handbook values with the prior's weight 1. The report and the file carry the commit and the air file's SHA-256.
-- **RG4.** In the suite: a made-up air file, away from the estimates, goes through the loader and into a taxi. The taxi's strips and
-  propeller are the loader's to the bit, and G2's lower bound carries that file's A6.
+- **RG4.** In the suite: a made-up air file, away from the estimates, goes through the loader and into a taxi. The
+  taxi's strips and propeller are the loader's to the bit, and G2's lower bound carries that file's A6.
 - **RG5.** GF4, GF5 and GF7 run again on the final code. They print run 13's report, file and gate lines to the byte.
 - **RG6.** Planted bugs: the prior's weight 0, the start's rolls as the observed, the estimates' air in place of the file's,
-  and each refusal and finding removed. Each one is caught.
+  the friction left unchanged in its check, and each refusal and finding removed. Each one is caught.
 
 ## Predictions, if the air stayed at its estimates
 
-**These aren't yet predictions for the run.** The air fit will move the rolls, and nobody has flown them on its answer. Once the
-air file is frozen and the 11 rolls are measured on it, the same arithmetic is redone and goes in here before the run.
+**These aren't yet predictions for the run.** The air fit will move the rolls, and nobody has flown them on its answer.
+Once the air file is frozen and the 11 rolls are measured on it, the same arithmetic is redone and goes in here before
+the run.
 
-They're one linear step from the start, using GF6's committed derivatives (run 16) and the rolls at the estimates (runs 13 and
-14). No flight was needed.
+They're one linear step from the start, using GF6's committed derivatives (run 16) and the rolls at the estimates (runs
+13 and 14). No flight was needed.
 
 | | Start | Predicted | Bound |
 | --- | --- | --- | --- |
@@ -99,15 +116,20 @@ They're one linear step from the start, using GF6's committed derivatives (run 1
 | the same | 6% longer | 0.0155 | 262 |
 
 **Two things this shows before anything runs:**
-- **G1 is only half measured.** The 11 rows and the prior pull on it about equally: the prior is 45% of what fixes it at the
-  estimates, against 11% for G2. Without the prior the same step gives 0.0118. So G1's answer leans on Report 583's mean, and the
-  report has to say so.
-- **G1 can reach its lower bound.** Take-off rolls about 7% longer than now would put it there, and the plan would then stop the
-  file. That would mean the air is slow to accelerate, which G1 can't fix. It would be a finding about the air fit.
+- **G1 is only half measured.** With both parameters fitted, as in the run, its variance after the fit is still 52% of
+  the prior's, at the estimates. G2's is 12%. Without the prior the same step gives G1 0.0118, not 0.0152. So G1's
+  answer leans on Report 583's mean, and the report has to say so.
+- **G1 can reach its lower bound.** Take-off rolls about 7% longer than now would put it there, and the plan would then
+  stop the file. That would mean the air is slow to accelerate, which G1 can't fix. It would be a finding about the air
+  fit.
+
+**The friction check, predicted:** every row moves by under 0.03 of its u, so it's no finding. The 8,000 ft landings are
+the least certain. The hotter one's 43 substeps are 0.09 s. With 2,015 N on both main tires all that time, which is the
+most it could be, a friction 0.3 lower would leave the airplane about 0.08 m/s faster. That's about 0.9 m of roll, or
+0.025 of its u. But at 0.5 the tires would also slide for longer, and this doesn't count that.
 
 ## Questions for the review
 
 1. **The run,** its refusals and its checks: agreed?
-2. **The tires' sliding is reported and read in review,** and doesn't stop the file by itself. Agreed? Or should a landing's
-   sliding stop it?
+2. **The tires' sliding:** the count is reported, and the friction check with its 0.05 is what stops the file. Agreed?
 3. **A run cut short, with nothing read,** may run again as described. Agreed?
