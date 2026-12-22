@@ -188,6 +188,14 @@ Claude chats at work. The split:
   - **Both fitting tools are in code review** (`4ceead28`, code `e1f46584`, bus `e76ef4e9`). The full verify there passes
     (1,309/0/79) and F1's corpus matches. All of GF1 to GF7 pass. Run 17's result went as bus
     `3162053c`, asking for the air fit's approval.
+    *05:50 UTC, 22 December:* the code to review is now `5e818eed` (bus `30f7ed85`), one test changed. It was compiled
+    only on Linux, so clippy failed for Windows and macOS.
+  - **The M7 landing is tried and ready for the reviews.** The lane (`211d5e57`), the lead's branch (`5e818eed`) and
+    Claude2's (`ae88ad16`) merge without conflicts: `639b23a6`, local only. Full verify: 80 results, 1,333 passed, 0
+    failed, 124 ignored; Windows and macOS lint clean. If the landing's `crates` tree is
+    `a4e69b938b4e757b29d7bae6185b682dcc49a9d5`, it's the same code.
+  - **Run `scripts/cloud/cross-check.sh` before sending code for review,** not only before landing. The Linux verify
+    can't see this kind of failure. Guard a Linux-only test with `if !cfg!(...) { return; }`, not `#[cfg(...)]`.
   - **The bus watcher also hits that limit.** Check the inbox by hand, or at each wake-up.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
