@@ -128,7 +128,7 @@ Claude chats at work. The split:
     (run 16), GF4, GF5 and GF7 (run 13). None of the stopped runs was read.
   - **Claude2** codes the gates' rerun on top of `d2446ef1`, then the F 172N's 20 entries. Gate 7 revision 1
     hasn't flown on the new travel yet.
-- **22 December, 00:03 UTC (same branch):**
+- **22 December, 00:00 UTC (same branch):**
   - **The full verify on `d844ab9e` failed** (45 of 80 results, 546/1/9), so the rudder's travel has no passing
     verify yet. The failure is vfs-scenery's `a_new_near_set_builds_only_the_far_sea_again`, a race in the
     test itself: it asserts a pending build that the mesher's thread may already have finished. The race is
@@ -137,6 +137,12 @@ Claude chats at work. The split:
     verify on it is running. Antigravity's approval needs its count.
   - **F6 and GF6 pass on the new travel** (runs 15 and 16), closer to their limits: 5.1e-6 of 1e-5, and 7.74%
     of 10%. F4, F5 and F7 (run 09) and GF4, GF5 and GF7 (run 13) are still running.
+- **22 December, 01:15 UTC (same branch):**
+  - **The full verify on `d2446ef1` passed** (80 results, 1,308/0/79). Antigravity has the count (bus
+    `329f01aa`). The rudder's code and the scenery test's fix are still in review.
+  - **GF4, GF5 and GF7 pass** (run 13). F4, F5 and F7 (run 09) are the last gates running.
+  - The ground fit's planted bugs are running in `vfs-gfit` (17 of them). After that and run 09, both fitting
+    tools go for code review.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
