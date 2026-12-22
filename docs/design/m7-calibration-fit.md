@@ -747,4 +747,42 @@ thread, which F4 needs, takes longer than that limit here.
 - **The full verify:** 80 results, 1,309 passed, 0 failed, 79 ignored. It includes the legacy acceptance suite, the
   replays and the contract tests.
 
-So all of GF1 to GF7 have passed. F4, F5 and F7 are still running (run 17).
+So all of GF1 to GF7 have passed. F4, F5 and F7 were still running then; run 17 is below.
+
+### F4, F5 and F7, as run (run 17, on `e1f46584`, 22 December): they pass
+
+The output was committed before it was read (`2c0d01dc`, `m7-calibration-runs/17-f4-f5-f7.txt`). It took two
+starts, 01:48 to 03:48 UTC and 03:48 to 05:05. The two-hour limit stopped the first.
+- **F5, the known answer:** every parameter comes back to within 2e-6% of its bound's width, against the 1%. The
+  largest of the 40 residuals at the end is 4.0e-10, against the 10⁻³. The prior's weight is 0, as frozen.
+- **F7, the bounds:** none of the 41 iterates leaves a bound. The closest is A2, at 2.44 of its 2.5, on the second
+  and third trials. This is F7 on F5's run; the real fit has its own.
+- **F4, the same bytes:** the run on one thread gives the same report and parameter file.
+  - The run on four threads flew all its 296 evaluations in the first start, without a break. The one on one
+    thread flew 162 in the first start and 134 in the second.
+  - The two files of kept evaluations are the same to the byte too, in the same order (SHA-256 `7567c8b3…`). So
+    every evaluation agrees, not only the ones the report shows.
+  - Eight of the 296 repeat an earlier point, and each repeat gives the same bits.
+- **It stopped at its 40 trials, not at a small decrease.** With no noise in the observations, Φ falls to rounding
+  (about 1e-18) by the eighth trial, and none of the accepted steps after that was under 10⁻⁹ of it. The parameters
+  don't change from there on, to the six decimals printed. In the real fit Φ doesn't fall to zero, so I expect the
+  small decrease to stop it.
+
+**The predictions held.** F5 finds p\*, and the smallest singular value is along the tail and fin's drag against
+the body's (0.992 A2 − 0.123 A3).
+
+**What the rows can't tell apart, for whoever reads the real fit.** At p\* the scaled singular values are 37.9, 6.8,
+2.3, 1.3, 1.1, 0.81, 0.24, 0.067 and 0.0064, in units of u for a move of σ. The prior counts as 1 in each
+direction. So where a value is under 1, the prior outweighs the handbook:
+- **0.0064, the tail and fin's drag against the body's.** The rows say almost nothing about it, so the
+  prior will set it: near p\*, the real fit's A2 would move about 0.12 σ for each σ that A3 moves. An A2 near its
+  estimate won't be evidence that the estimate is right.
+- **0.067, the flaps' cl_max increment (A5).** Only the two stalls with flaps reach it, at u = 3 KCAS. I expect
+  it to stay near its estimate too.
+- F5 finds both only because its observations have no error and its prior has no weight.
+
+This changes no gate, parameter or bound. The frozen prior is there for this, and the real fit's report prints the
+same table at its own answer.
+
+**So F1 to F7 have all passed,** F6 under its approved revision 1 (as written it failed, and that stays on the
+record). The air fit's code is in review (bus `e76ef4e9`). The real fit waits for step 2's selection hash.
