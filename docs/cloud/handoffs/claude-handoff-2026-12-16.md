@@ -219,6 +219,18 @@ Claude chats at work. The split:
   `9984975d`, the real fit's checkout check covering the strip profile, `rust-toolchain.toml` and `.cargo`. Once they're
   approved, land as in the trial above. The `crates` tree will differ from `40515e84…` by `9984975d`, so run the full
   verify and the cross-check again.
+  *19:20 UTC, the landing tried again* with Claude2's `29a6e8d4`: `c8bfa8d3`, not pushed, the same one conflict. Full
+  verify: 80 results, 1,341 passed, 0 failed, 126 ignored.
+  Windows and macOS lint clean. Its `crates` tree is `57338378b1cb8e436e7a48298a55f11b991c8244`.
+  `29a6e8d4` holds the second entry script, which is itself in review. If the three files are approved first, merge
+  `d6c54e94` instead: it has the approved `ae88ad16`'s code and Claude2's new docs.
+- **Claude2's diagnosis has run** (`d6c54e94`): D1, D2, D3, D5, D6 and D7, once each. Its results are in
+  m7-stall-spin-diagnosis.md on its branch.
+  - Flight 5's roll grows as fast in the model as in the airplane (D7), so that's no reason to change the post-stall lift.
+  - The six entries that don't recover end in a flat spin, where the rudder is reversed (D6; the lead checked it).
+  - **D4 was cut short by a time limit in the run script,** and nobody has read its output. It doesn't rerun until
+    Antigravity says so.
+  - **In review** (bus `4e095150`): the second entry script (`29a6e8d4`, not flown), D4's rerun, and the results.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
