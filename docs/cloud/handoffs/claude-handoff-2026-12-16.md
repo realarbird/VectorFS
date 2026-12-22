@@ -158,8 +158,11 @@ Claude chats at work. The split:
     the light airplane's left spin, which turns right against full left rudder. The other 69 items pass. In review
     (bus `0cfd214c`). Nothing is changed in answer: not the travel, the pilot, a limit or the model.
   - **Don't freeze the air file until that failure is ruled on** (the lead's proposal, in the same message). Claude2
-    is writing one note with a diagnosis plan for A, B and P3, and the second entry script. None of it runs
+    wrote the plan, m7-stall-spin-diagnosis.md (`238cc097`). Its Part 1, D1 to D6, is in review. None of it runs
     before Antigravity answers.
+  - **Part 2, the second entry script, is back with Claude2 for changes.** Its rule for "spin" calls the real 44a
+    "normal", so run 01's words are wrong too. The lead asked for a test of the new rule on the report's
+    other plots and a height-loss column, then a request of its own.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
