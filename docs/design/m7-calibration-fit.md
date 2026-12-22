@@ -786,3 +786,14 @@ same table at its own answer.
 
 **So F1 to F7 have all passed,** F6 under its approved revision 1 (as written it failed, and that stays on the
 record). The air fit's code is in review (bus `e76ef4e9`). The real fit waits for step 2's selection hash.
+
+### One test changed after the gates (22 December, `5e818eed`)
+
+A trial merge of the lane, this branch and Claude2's passed the full verify on Linux but failed
+`scripts/cloud/cross-check.sh`. The test that compares the rows' methods with the acceptance harness was compiled
+only on x86_64 Linux, so on Windows and macOS its import and its recorded values were unused, which clippy denies.
+It now compiles everywhere and returns early elsewhere, as `tick_identity`'s gate 4 does. Nothing else changed, so
+the gates' runs on `e1f46584` stand.
+
+With the fix, on the trial merge `639b23a6` (not pushed): Windows and macOS are clean, and the full verify gives 80
+results, 1,333 passed, 0 failed, 124 ignored.
