@@ -75,10 +75,12 @@ const GROUND_IDLE_RPM: f64 = 650.0;
 
 /// A window flight's engine and its aircraft: `model`'s aircraft at `start`, trimmed with its
 /// engine running or stopped cold and dark as `condition` says, and unpaused. A zero-airspeed
-/// `Running` start ("Runway ready") builds a parked running state at idle RPM with the parking
-/// brake set via `create_state_with_systems` and `SimulationEngine::from_state`, since
-/// `new_with_systems` only trims running starts in the air. `Flight::start` builds every flight
-/// with it, and the tests build theirs the same way.
+/// `Running` start ("Runway ready") builds a base state via `create_state`, sets
+/// `state.rpm = GROUND_IDLE_RPM`, runs `vfs_sim::systems::initialize` so oil pressure and other
+/// systems supplies match idle RPM rather than 2400 RPM, sets the parking brake, and constructs
+/// the engine with `SimulationEngine::from_state`, since `new_with_systems` only trims running
+/// starts in the air. `Flight::start` builds every flight with it, and the tests build theirs the
+/// same way.
 pub fn engine(
     environment: EnvironmentSnapshot,
     start: &InitialCondition,
@@ -87,9 +89,10 @@ pub fn engine(
 ) -> Result<(SimulationEngine, AircraftDefinition)> {
     let aircraft = model.aircraft();
     let mut engine = if start.airspeed == 0.0 && condition == SystemsInitialCondition::Running {
-        let (mut state, mut controls) =
-            vfs_sim::trim::create_state_with_systems(&aircraft, &environment, start, 0.0, condition)?;
+        let mut state = vfs_sim::trim::create_state(&aircraft, &environment, start, 0.0)?;
         state.rpm = GROUND_IDLE_RPM;
+        let mut controls = vfs_core::types::neutral_controls();
+        vfs_sim::systems::initialize(&mut state, &mut controls, &aircraft, &environment, condition)?;
         if let Some(systems) = controls.systems.as_mut() {
             systems.parking_brake = true;
         }
@@ -2060,7 +2063,7 @@ mod tests {
         (airport, Arc::new(surface))
     }
 
-    fn horizontal_distance_m(a: [f64; 3], b: [f64; 3]) -> f64 {
+    fn distance_m(a: [f64; 3], b: [f64; 3]) -> f64 {
         let dx = a[0] - b[0];
         let dy = a[1] - b[1];
         let dz = a[2] - b[2];
@@ -2094,6 +2097,8 @@ mod tests {
                 );
 
                 let origin = eng.state.position;
+                // Run a 30 s hold on both airports and both ground models while keeping debug-build
+                // test runtime bounded across all 6 airport/model combinations.
                 let secs = match (icao, model) {
                     ("KJAC", Model::Systems) | ("KBOS", Model::M7Ground) => 30.0,
                     _ => 10.0,
@@ -2101,6 +2106,16 @@ mod tests {
                 let steps = (secs / PHYSICS_DT).round() as u32;
                 let mut max_disp = 0.0_f64;
                 let mut snap = eng.snapshot().expect("initial snapshot");
+                let init_sys = snap.systems.as_ref().expect("systems");
+                let init_oil_pa = init_sys.engine.oil_pressure_pa;
+                assert!(
+                    (255_000.0..=265_000.0).contains(&init_oil_pa),
+                    "{icao} {runway} {model:?}: initial oil pressure {init_oil_pa} Pa (expected ~260 kPa at idle RPM)"
+                );
+                assert!(
+                    !init_sys.annunciators.low_oil_pressure,
+                    "{icao} {runway} {model:?}: low oil pressure annunciator active on start"
+                );
                 for step_idx in 0..steps {
                     snap = eng.step().expect("step");
                     assert!(!snap.paused, "{icao} {runway} {model:?}: paused at tick {step_idx}");
@@ -2109,7 +2124,7 @@ mod tests {
                         snap.systems.as_ref().expect("systems").engine.combusting,
                         "{icao} {runway} {model:?}: lost combustion at tick {step_idx}"
                     );
-                    max_disp = max_disp.max(horizontal_distance_m(origin, snap.state.position));
+                    max_disp = max_disp.max(distance_m(origin, snap.state.position));
                 }
                 let final_rpm = snap.systems.as_ref().expect("systems").engine.rpm;
                 assert!(
@@ -2118,7 +2133,7 @@ mod tests {
                 );
                 assert!(max_disp < 0.25, "{icao} {runway} {model:?}: moved {max_disp:.4} m over {secs} s");
                 eprintln!(
-                    "runway_ready {icao} {runway} {model:?}: {secs:.0} s, final rpm {final_rpm:.1}, max disp {max_disp:.4} m"
+                    "runway_ready {icao} {runway} {model:?}: {secs:.0} s, init oil {init_oil_pa:.0} Pa, final rpm {final_rpm:.1}, max disp {max_disp:.4} m"
                 );
             }
         }
