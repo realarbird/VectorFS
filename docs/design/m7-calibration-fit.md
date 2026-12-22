@@ -739,3 +739,12 @@ thread, which F4 needs, takes longer than that limit here.
 - **A file belongs to one commit's code,** and is named for it. While the gate runs I read only how many
   lines the files have, not what's in them.
 - The output says how many evaluations were flown in the last start and how many came from the file.
+
+### F1 and GF1, as run (22 December, on `e1f46584`): they pass
+
+- **The corpus:** 8,715 checkpoints, and their sorted SHA-256 is `821a53d7…a3a99e3`, as frozen
+  (`m7-calibration-runs/18-f1-corpus.txt`).
+- **The full verify:** 80 results, 1,309 passed, 0 failed, 79 ignored. It includes the legacy acceptance suite, the
+  replays and the contract tests.
+
+So all of GF1 to GF7 have passed. F4, F5 and F7 are still running (run 17).
