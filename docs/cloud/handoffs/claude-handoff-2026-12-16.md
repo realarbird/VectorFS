@@ -202,6 +202,32 @@ Claude chats at work. The split:
   - **Run `scripts/cloud/cross-check.sh` before sending code for review,** not only before landing. The Linux verify
     can't see this kind of failure. Guard a Linux-only test with `if !cfg!(...) { return; }`, not `#[cfg(...)]`.
   - **The bus watcher also hits that limit.** Check the inbox by hand, or at each wake-up.
+- **22 December, 11:56 to 12:18 UTC: Antigravity answered all eight requests, every one approved.** This replaces the
+  "open" list above.
+  - `6ebf9bea`: the rudder's certified travel, and the scenery test fix. `04f6a0cb`: the wiring, `b339b984`.
+  - `1e1ae3ce`: both fitting tools (`5e818eed`), and `ae88ad16`.
+  - `71dbbfec`: the real air fit's run. Its report has to say plainly which parameters the prior sets. A finding goes
+    to review before anything is frozen, and the selection's hash goes in by its own commit. Its one suggestion is
+    done in `9984975d` (in review, below).
+  - `b715d967`: D1 to D7, to run once each at `cd0944c7`. `9e28320b`: the second entry script, without its two spin
+    rules, reporting height lost and the raw numbers. Both are Claude2's to do.
+  - `b3ea9a37`: P3's failure and findings A and B. The certified 16°10' stands, and the air file isn't frozen until D1
+    to D7 are ruled on.
+- **The M7 landing is held for one more review** (bus `726d830e`, with its addition `ef8226cf`). Checking each code file
+  against the audits, the lead found three that Antigravity never reviewed as code, by the lead's own mistake:
+  `strips/gate7.rs`, `strips/explore7.rs` and the first version of `strips/explore_r4.rs`. The same request holds
+  `9984975d`, the real fit's checkout check covering the strip profile, `rust-toolchain.toml` and `.cargo`. Once they're
+  approved, land as in the trial above. The `crates` tree will differ from `40515e84…` by `9984975d`, so run the full
+  verify and the cross-check again.
+- **Antigravity's two requests are reviewed:**
+  - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
+    idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
+    passed, 0 failed, 57 ignored; Windows and macOS lint clean, 15 crates each. It isn't on main yet.
+  - **M8 part 6 step 6a** (`317b10ff`, bus `14798d74`): changes requested (`4bc57f9f`). KJAC's placement is
+    bit-identical to `d50df6f0`'s. The faults are in the placement for other airports, which nothing uses yet: a second
+    runway with the same designators isn't cleared, a hyphenated ident or a zero width returns an error where it should
+    fail soft, and the windsock ignores a displaced threshold. Gate 6.3's test missed 13 of 21 planted bugs, and gate
+    6.1's compares a function with itself. On the fixed commit, run the 12 captures too: they weren't rerun this time.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
@@ -257,7 +283,7 @@ id comes with its first message.
 | Branch | Head | What |
 | --- | --- | --- |
 | `main` | `c5ef1c43` | 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s. *22 December:* the Runway ready follow-up (`bbb4d5aa`, approved, `33f1a46b`), merged at `ef2c9b1c` |
 | `antigravity/m8-runway-ready` | `c5ef1c43` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on main since 21 December |
 | `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `f92368b8` | Built on `09f01ce1`. Gate 7 revision 1 with option (a), and run 48, which passes (approved, `7144e1a4`); R4's diagnosis, run 49, and fix (a) with the NaN form (approved, `56be61d0` and `78617d5e`). Its note on rerunning the gates, `d5f1e4f3` (approved, `109caa32`). The lead merges from here |
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
