@@ -154,7 +154,12 @@ Claude chats at work. The split:
     before the air file is frozen, with no profile change. Claude2 waits for the answer before running any of
     it, or a second entry script.
   - **The same message asks about the rudder:** 44a's plot shows it at 20° or more, past the certified travel.
-  - **Claude2 flies gate 7 revision 1 at the estimates now,** the first run on the new travel.
+  - **Gate 7 revision 1 FAILS on the new travel** (run 03, output `37627544`, tip now `dbf57422`): G5 and G6 on P3,
+    the light airplane's left spin, which turns right against full left rudder. The other 69 items pass. In review
+    (bus `0cfd214c`). Nothing is changed in answer: not the travel, the pilot, a limit or the model.
+  - **Don't freeze the air file until that failure is ruled on** (the lead's proposal, in the same message). Claude2
+    is writing one note with a diagnosis plan for A, B and P3, and the second entry script. None of it runs
+    before Antigravity answers.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
