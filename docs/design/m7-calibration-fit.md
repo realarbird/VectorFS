@@ -712,3 +712,14 @@ The output was committed before it was read (`12d0e567`). It took 80 minutes bes
   compare. If the real fit's answer slides on a landing, the report shows it.
 - This is a known answer without noise or the handbook's own errors, so it says the optimizer works. It says
   nothing yet about how well the model fits the handbook.
+
+### Planted bugs in the ground fit (22 December, on `b125afca`'s code)
+
+17 bugs, one at a time, against the ground fit's and the optimizer's tests in the suite (19 tests; without a bug,
+all pass). **16 were caught.** They covered the overlay's fields, the brakes on each copy and wheel, the rows'
+weights, the held-brakes check, the slide count, the report's columns, the threads' order, the stopping rule, and
+the engine's factors.
+
+**One was missed:** counting the nose tire's slides. The test meant to cover it, but its nose tire never spun up,
+so the count skipped it either way. The test now has the nose hold first and then slide, and it catches the bug
+(`832cc358`). The code was right.
