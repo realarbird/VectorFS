@@ -176,7 +176,7 @@ Claude chats at work. The split:
     the straight ones is up to 3° out. The growth is 2.4 to 2.7 per second in flight 5 and 2.2 to 3.0 in 13b.
   - **Bus requests open with Antigravity:** `439a0ded` (the rudder's code, with `d2446ef1`), `3d26e307` (the wiring),
     `cbe915d1` (findings A and B), `0cfd214c` (gate 7's failure), `6e095fec` (D1 to D7), `9628877d`
-    (the second entry script).
+    (the second entry script), `e76ef4e9` (both fitting tools).
   - **The ground fit's planted bugs are done:** 16 of 17 caught. The miss, the nose tire counted as sliding, was a
     gap in the test, fixed in `832cc358`.
   - **F4, F5 and F7 now run in pieces** (run 17, on `e1f46584`). Run 09 hit the two-hour limit on background jobs,
@@ -184,9 +184,9 @@ Claude chats at work. The split:
     command carries on from it. The scratch script is `run-kept.sh`; its files are `kept/e1f46584-1.txt` and `-4.txt`.
     Count their lines, but don't read them before the gate ends. If the container is reclaimed they're lost, and the
     gate starts over.
-  - **Both fitting tools go to code review when that gate and a full verify pass.** The verify
-    on `5bab8199` passes (1,308/0/79). `e1f46584` changes one test file and a note, and its own verify is running,
-    then F1's corpus check.
+  - **Both fitting tools are in code review** (`4ceead28`, code `e1f46584`, bus `e76ef4e9`). The full verify there passes
+    (1,309/0/79) and F1's corpus matches. All of GF1 to GF7 pass. The air fit's approval is asked for subject to
+    run 17: send its result as a reply when it ends.
   - **The bus watcher also hits that limit.** Check the inbox by hand, or at each wake-up.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
