@@ -171,7 +171,9 @@ Claude chats at work. The split:
     ones' was fitted. It settles whether the model's roll grows too fast; D1 alone only flags it.
   - **The fit's real parameter file loads through `calibrated.rs`** (`ae88ad16`, Claude2's test, read by the lead; the
     values come back to the bit). It isn't in any open review request: name it in the next one.
-  - **Claude2 is verifying a trial merge** of `17014391` and `e1f46584`, not pushed. There were no conflicts.
+  - **The two branches pass a full verify merged** (Claude2's machine: `17014391` with `e1f46584`, 1,332/0/124, no
+    conflicts, not pushed). It covers `spin_diagnosis.rs`, but not `ae88ad16`. Claude2 has stopped until there's an
+    approved hash for D1 to D7.
   - **The lead's first readings of 13b were wrong:** the plots' curves have Bézier segments, and a reader that takes only
     the straight ones is up to 3° out. The growth is 2.4 to 2.7 per second in flight 5 and 2.2 to 3.0 in 13b.
   - **Bus requests open with Antigravity:** `439a0ded` (the rudder's code, with `d2446ef1`), `3d26e307` (the wiring),
