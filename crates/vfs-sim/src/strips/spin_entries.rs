@@ -222,6 +222,7 @@ fn fly(
     entry: &Pair,
     right: bool,
     out: &mut String,
+    mut history: Option<&mut String>,
 ) -> Result<State, FlightError> {
     let side = if right { 1.0 } else { -1.0 };
     let Start { flight, trim, throttle, text } = start(h, env, entry)?;
@@ -243,6 +244,29 @@ fn fly(
     loop {
         let t = k as f64 * PHYSICS_DT;
         let x = engine.observe(env, &c, t)?;
+        if let Some(lines) = history.as_deref_mut().filter(|_| k.is_multiple_of(60)) {
+            if phase == Phase::Hold {
+                return Ok(Normal);
+            }
+            let w = x.wings.unwrap_or([f64::NAN; 2]);
+            writeln!(
+                lines,
+                "{t:6.1} {:6.1} {:6.1} {:6.1} {:7.1} {:7.1} {:7.1} {:5.2} {:6.1} {:6.1} | {:6.3} {:6.3} {:6.3}",
+                x.eas / KT,
+                x.alpha / DEG,
+                x.beta / DEG,
+                x.phi / DEG,
+                x.theta / DEG,
+                x.turn / DEG,
+                x.warning,
+                w[0] / DEG,
+                w[1] / DEG,
+                c.elevator,
+                c.aileron,
+                c.rudder
+            )
+            .expect("a string");
+        }
         if onset.is_none() && x.warning > 0.0 {
             onset = Some((t, x.eas));
         }
@@ -385,7 +409,7 @@ pub(super) fn entries_on(h: &Harness) {
             let id = format!("{}{}", entry.number, if right { 'b' } else { 'a' });
             let recorded = entry.recorded[usize::from(right)];
             let mut out = String::new();
-            let flown = fly(&copy, &env, entry, right, &mut out);
+            let flown = fly(&copy, &env, entry, right, &mut out, None);
             let word = match &flown {
                 Ok(state) => format!("{state:?}"),
                 Err(e) => format!("no result: {e}"),
@@ -408,6 +432,23 @@ pub(super) fn entries_on(h: &Harness) {
 #[ignore = "the F 172N's 20 spin entries at the estimates, reported only: by hand, in release, once"]
 fn the_f_172n_s_entries_at_the_estimates() {
     entries_on(&the_harness());
+}
+
+/// Run 01's flights again, up to the stop, with their history every half second: they were already
+/// turning there, before any rudder. The left and the right entry share it, and so do 48 and 49.
+#[test]
+#[ignore = "run 01's approaches to the stop, a report: by hand, in release"]
+fn the_approaches_at_the_estimates() {
+    let (copy, _) = the_copy(&the_harness()).expect("the copy builds");
+    for entry in &ENTRIES[..9] {
+        let mut lines = String::new();
+        let flown = fly(&copy, &env(), entry, false, &mut String::new(), Some(&mut lines));
+        println!("{}, {:?}, flaps {}°, {:?}", entry.number, entry.power, entry.flaps_deg, flown.err());
+        println!(
+            "     t    EAS      α      β       φ       θ    turn  warn   left  right |  elev   ail    rud"
+        );
+        println!("{lines}");
+    }
 }
 
 #[test]
