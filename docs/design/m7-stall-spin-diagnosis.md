@@ -336,9 +336,26 @@ of the model's undamped roll at a fixed α. I don't know which of the three does
   predicted at least double.
 
 **Why the rudder reverses, from the code:** a control's deflection is added to its section's whole angle (`solve.rs`, line
-348), and nothing weakens that past the stall. From 10 s on, the fin meets the air at 108 to 120°. Past 90° a section's side force falls
-as its angle grows, so the rudder works backward. A real rudder in separated flow should lose its effect. I don't have a
-source for how much, or for whether it could reverse. The elevator is treated the same way.
+348), and nothing weakens that past the stall. From 10 s on, the fin meets the air at 108 to 120°. Past 90° a section's
+side force falls as its angle grows, so the rudder works backward. The elevator is treated the same way. The lead has
+checked this in the code and in D6's output: the sign changes with the fin's mean angle somewhere between 89 and 97°.
+
+**How much of that is wrong isn't settled.** Two points from the lead:
+- **Some reversal could be real,** since a flat plate past 90° also gives less force with more angle. **The size is what's
+  doubtful.** The model moves the whole section by the rudder's attached-flow effect. In separated flow the rudder's share
+  of the area may be nearer.
+- **The model has no shielding.** At α 70 to 79° the air comes from below, and the tailplane blocks part of the fin and
+  rudder.
+
+**What the sources say:**
+- **NACA TN 1329** (Neihouse, 1947), from about 60 spin-tunnel models like light airplanes, rates a tail by the rudder area
+  outside the tailplane's wake (figure 2), so it treats a shielded rudder as doing nothing. It draws that wake for α of 30
+  or 45°, not 70°. It also warns that moving the elevator down too soon may shield the rudder. It gives no force on a
+  stalled rudder, so it can't set the model's.
+- **NASA TP 1009** (Burk, Bowman and White, 1977) tested that rating on a low-wing light airplane's model. Its abstract says it
+  "cannot be used to predict spin-recovery characteristics". I've read only the abstract. So the rating isn't a gate for
+  this model either.
+- **NACA TN 1045** (1946) is TN 1329's military parent. I haven't read it.
 
 **What it doesn't say:** whether the real airplane would have stopped. The rudder still works when the recovery
 starts, and all six go flat anyway. It reverses 2 to 6 s later. So fixing the controls alone might not make them recover.
@@ -512,6 +529,9 @@ and turning at under 2°/s, in all 20. The 1.33 came from the plot, not from thi
 4. **The second script's code:** approved to fly once at the estimates, slowing faster than the trials did?
 
 ## Sources
+
+[NACA TN 1329](https://ntrs.nasa.gov/citations/19930082166): pages 4 to 7 and figure 2.
+[NASA TP 1009](https://ntrs.nasa.gov/citations/19770026167): the abstract.
 
 [EASA.2008/03, final report](https://www.easa.europa.eu/sites/default/files/dfu/EASA_REP_RESEA_2008_3.pdf): page 59
 (type C), page 63 (the sensors), page 130 (44a's plot), page 141 (the 20 entries' table), pages 127 to 136 (the ten
