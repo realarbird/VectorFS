@@ -64,11 +64,23 @@ fn ready(
     Ok(Ready { title, evaluations: named("evaluations.txt"), commit, parameter_file })
 }
 
+/// What decides the fit's bits, from the repository's root: the crates, the strip profile compiled
+/// in from the notes, the dependencies, the compiler and its flags.
+const CODE: [&str; 6] = [
+    "crates",
+    "docs/design/m7-strip-profile.rs",
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    ".cargo",
+];
+
 /// Whether the code checked out at `root` is `commit`'s.
 fn checked_out(root: &Path, commit: &str) -> Result<(), String> {
     let same = Command::new("git")
         .current_dir(root)
-        .args(["diff", "--quiet", commit, "--", "crates", "Cargo.toml", "Cargo.lock"])
+        .args(["diff", "--quiet", commit, "--"])
+        .args(CODE)
         .stderr(Stdio::null())
         .status()
         .map_err(|e| format!("git: {e}"))?;
@@ -204,18 +216,28 @@ mod tests {
             String::from_utf8(out.stdout).unwrap().trim().to_owned()
         };
         let write = |name: &str, text: &str| std::fs::write(root.join(name), text).unwrap();
-        std::fs::create_dir(root.join("crates")).unwrap();
-        for name in ["crates/a.rs", "Cargo.toml", "Cargo.lock", "notes.md"] {
+        for name in ["crates", "docs/design", ".cargo"] {
+            std::fs::create_dir_all(root.join(name)).unwrap();
+        }
+        let code = [
+            "crates/a.rs",
+            "docs/design/m7-strip-profile.rs",
+            "Cargo.toml",
+            "Cargo.lock",
+            "rust-toolchain.toml",
+            ".cargo/config.toml",
+        ];
+        for name in code.into_iter().chain(["docs/design/notes.md"]) {
             write(name, "one\n");
         }
         git(&["init", "-q"]);
         git(&["add", "."]);
         git(&["commit", "-q", "-m", "one"]);
         let commit = git(&["rev-parse", "HEAD"]);
-        write("notes.md", "two\n");
+        write("docs/design/notes.md", "two\n");
         git(&["commit", "-q", "-a", "-m", "two"]);
         assert_eq!(checked_out(&root, &commit), Ok(()));
-        for name in ["crates/a.rs", "Cargo.toml", "Cargo.lock"] {
+        for name in code {
             write(name, "two\n");
             assert!(checked_out(&root, &commit).is_err(), "{name}");
             write(name, "one\n");

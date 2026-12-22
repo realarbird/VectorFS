@@ -886,3 +886,10 @@ run on one thread.
 **The checks on the trial merge** (`cad20c7b`: the lane, this branch and Claude2's `ae88ad16`; not pushed): the full
 verify gives 80 results, 1,337 passed, 0 failed, 125 ignored, and Windows and macOS lint clean. Run by hand today, the
 real fit refuses: "the held-out selection's hash isn't committed yet".
+
+### The checkout's check covers more (22 December, after the review)
+
+**Approved** (`71dbbfec`, on `02bd26bd`): the plan, the code and both questions. The review suggested one change: the
+strip profile is compiled in from `docs/design/m7-strip-profile.rs`, so the checkout's check has to compare it too.
+It does now, with `rust-toolchain.toml` and `.cargo`, which decide the compiler and its flags. The test changes each
+of the six alone.
