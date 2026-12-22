@@ -68,7 +68,8 @@ power-on entries as well.** At idle alone, a model that can never spin would agr
 | 48a to 49b | 100% | 4 of 4 spin entries |
 
 - **The set-up** is Claude2's: a copy at 905 kg, its CG at the wing's quarter chord (the trials' is about 25%
-  MAC), and the ailerons a few degrees against the rudder. The rudder's stop is this note's travel, not a
+  MAC), and the ailerons a few degrees against the rudder (*corrected 22 December:* 3° to 20°, and **neutral** in
+  49a and 49b). The rudder's stop is this note's travel, not a
   separate one. Flaps 40° aren't on the trainer, so those entries fly at 30°.
 - **The power** is the F 172N's in horsepower, since the trainer's engine is larger. Claude2 states its source.
 - **The entry's rule for "spin", "spiral" and "normal"** is written down before the first flight, from gate 7's
@@ -133,3 +134,14 @@ check M3's old digest and run 11's lines exactly.
 
 **Not flown yet:** gate 7 revision 1 on this travel. Its run at the estimates is in Claude2's plan, before the
 calibrated one.
+
+## Added 22 December, while the code is in review
+
+- **44a's plot shows more rudder than the certified travel.** The report's page 130 has the F 172N's rudder at 20°
+  from about 13 s to 17 s. That's the top of the plot's axis, so the true reading may be higher. The 172S's
+  certified travel is 17°44' at most, measured perpendicular to the hinge, with 1° of tolerance. Type D's
+  table records 15° to 18°. I don't know why the plot differs: a different travel on the F 172N, or the
+  sensor's calibration. The decision was made on the 172S's certificate alone, so it stands, but this evidence
+  points the other way and wasn't in the review.
+- **The 20 entries have been flown once at the estimates, and they say nothing about the rudder.** Every flight had
+  departed before the rudder went in (m7-calibration-gates-rerun.md, section 7, on Claude2's branch).
