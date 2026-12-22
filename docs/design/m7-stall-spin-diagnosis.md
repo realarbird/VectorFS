@@ -110,7 +110,7 @@ memory held and again with the downwash instant. From C_l, the growth rate: L_p 
 
 Each is swept as flown, then at idle, then with no sideslip, aileron or turn.
 
-**Predicted, for the worst growth at p b/2V of ±0.03:**
+**Predicted, for the worst growth as flown, at p b/2V of ±0.03 with the memory held:**
 - **Flight 5: 1.7 to 4.2 per second. 13b: 1.9 to 4.7.** They're D1's 2 to 5, scaled by density and speed.
 - Power changes it by less than 15%, and the sideslip, aileron and turn together by less than 25%.
 

@@ -6,6 +6,8 @@
 //! - **The static sweeps (D1 to D3)** have the elevator, the aileron and the rudder at 0 and the
 //!   propeller at its windmilling RPM. The lag's memory is its settled value at the same α with
 //!   no roll rate and no aileron, and it's held there.
+//! - **D1's two real drops** are swept over the same α, since the flights' own isn't known. The
+//!   memory settles with their sideslip, aileron and turn. Their reading takes it held.
 //! - **D1's worst α** is where C_l per p b/2V is greatest at ±0.01 with the memory held.
 //! - **D3's lost damping** is a strip's share of C_l per p b/2V at that α, less its share at 8°.
 //! - **D4 sets the bank** by turning the airplane and its velocity together, so α, β, the
@@ -32,6 +34,7 @@ use super::geometry::{FIN, TAIL, WING};
 use super::spin_entries::{self, ENTRIES, Pair, Phase, State, the_copy};
 use crate::aerodynamics::evaluate_forces_without_airframe;
 use crate::dynamics::PHYSICS_DT;
+use crate::trim::InitialCondition;
 
 // The static sweeps.
 const EAS_KT: f64 = 50.0;
@@ -55,28 +58,55 @@ fn loadings() -> Vec<(&'static str, Harness, f64)> {
     ]
 }
 
-/// One static condition: the state with no roll rate, its commands and its settled memory.
+/// One static condition: the state with no added roll, its commands and its settled memory.
 struct Still {
     s: SimulationState,
     c: Controls,
     memory: StripAerodynamicsState,
     tas: f64,
+    rates: Vec3,
 }
 
-/// Wings level, β 0, idle, the surfaces at 0, at EAS_KT and `alpha`, from `base`'s state.
-fn still(h: &Harness, env: &EnvironmentSnapshot, base: &Flight, alpha: f64) -> Result<Still, FlightError> {
-    // At sea level ISA the TAS is the EAS.
-    let tas = EAS_KT * KT;
+/// What a sweep holds while α moves. Angles in rad, a positive β from the right.
+#[derive(Clone, Copy)]
+struct Air {
+    eas_kt: f64,
+    altitude_ft: f64,
+    throttle: f64,
+    beta: f64,
+    /// The command: positive rolls right.
+    aileron: f64,
+    /// The body rates with no added roll.
+    rates: Vec3,
+}
+
+/// The diagnosis's own sweeps: wings level, β 0, idle, the surfaces at 0, at EAS_KT.
+const STEADY: Air =
+    Air { eas_kt: EAS_KT, altitude_ft: 0.0, throttle: 0.0, beta: 0.0, aileron: 0.0, rates: [0.0; 3] };
+
+/// `air` at `alpha`, from `base`'s state, with the propeller and the memory settled.
+fn still(
+    h: &Harness,
+    env: &EnvironmentSnapshot,
+    base: &Flight,
+    air: &Air,
+    alpha: f64,
+) -> Result<Still, FlightError> {
     let c = Controls {
         elevator: 0.0,
-        aileron: 0.0,
+        aileron: air.aileron,
         rudder: 0.0,
         trim: 0.0,
-        throttle: 0.0,
+        throttle: air.throttle,
         flaps: 0.0,
         ..vfs_core::types::neutral_controls()
     };
-    let s = SimulationState { surfaces: [0.0; 4], ..with_air(&base.state, tas, alpha, 0.0, [0.0; 3]) };
+    let density = evaluate_forces_without_airframe(&base.state, &c, env, &h.a)?.atmosphere.density;
+    let tas = air.eas_kt * KT * (1.225 / density).sqrt();
+    let s = SimulationState {
+        surfaces: [0.0, air.aileron * h.a.limits.aileron, 0.0, 0.0],
+        ..with_air(&base.state, tas, alpha, air.beta, air.rates)
+    };
     let rate = |rpm: f64| -> Result<f64, FlightError> {
         let s = SimulationState { rpm, ..s.clone() };
         Ok(evaluate_forces_without_airframe(&s, &c, env, &h.a)?.rpm_derivative)
@@ -96,14 +126,15 @@ fn still(h: &Harness, env: &EnvironmentSnapshot, base: &Flight, alpha: f64) -> R
     }
     let s = SimulationState { rpm: 0.5 * (lo + hi), ..s };
     let memory = h.initial_memory(env, &s, &c, &mut h.scratch())?;
-    Ok(Still { s, c, memory, tas })
+    Ok(Still { s, c, memory, tas, rates: air.rates })
 }
 
-fn base(h: &Harness, env: &EnvironmentSnapshot, fuel: f64) -> Flight {
-    trim_strips(h, env, &condition(70.0, fuel, 0.0), 0.0, &mut h.scratch()).expect("it trims").0
+fn base(h: &Harness, env: &EnvironmentSnapshot, fuel: f64, altitude_ft: f64) -> Flight {
+    let at = InitialCondition { altitude_msl: altitude_ft * 0.3048, ..condition(70.0, fuel, 0.0) };
+    trim_strips(h, env, &at, 0.0, &mut h.scratch()).expect("it trims").0
 }
 
-/// `x` rolling at p b/2V of `p_hat`, read with its memory held or the downwash instant.
+/// `x` rolling at a further p b/2V of `p_hat`, read with its memory held or the downwash instant.
 fn rolling(
     h: &Harness,
     env: &EnvironmentSnapshot,
@@ -112,7 +143,7 @@ fn rolling(
     held: bool,
     sc: &mut Scratch,
 ) -> Result<StripsRead, FlightError> {
-    let s = with_rates(&x.s, [p_hat * 2.0 * x.tas / h.a.wing_span, 0.0, 0.0]);
+    let s = with_rates(&x.s, add(x.rates, [p_hat * 2.0 * x.tas / h.a.wing_span, 0.0, 0.0]));
     let downwash = if held { Downwash::Lagged(&x.memory) } else { Downwash::Instant };
     strips_read(h, env, &s, &x.c, downwash, sc)
 }
@@ -155,14 +186,16 @@ fn damping(
 }
 
 /// D1's sweep: α in degrees and its slopes, an α that doesn't evaluate printed and left out.
-fn damping_sweep(h: &Harness, env: &EnvironmentSnapshot, fuel: f64) -> Vec<(f64, Damping)> {
-    let (base, mut sc) = (base(h, env, fuel), h.scratch());
+fn damping_sweep(h: &Harness, env: &EnvironmentSnapshot, fuel: f64, air: &Air) -> Vec<(f64, Damping)> {
+    let (base, mut sc) = (base(h, env, fuel, air.altitude_ft), h.scratch());
     alphas()
-        .filter_map(|deg| match still(h, env, &base, deg * DEG).and_then(|x| damping(h, env, &x, &mut sc)) {
-            Ok(d) => Some((deg, d)),
-            Err(e) => {
-                println!("α {deg:.1}°: no result: {e}");
-                None
+        .filter_map(|deg| {
+            match still(h, env, &base, air, deg * DEG).and_then(|x| damping(h, env, &x, &mut sc)) {
+                Ok(d) => Some((deg, d)),
+                Err(e) => {
+                    println!("α {deg:.1}°: no result: {e}");
+                    None
+                }
             }
         })
         .collect()
@@ -173,6 +206,53 @@ fn worst(sweep: &[(f64, Damping)]) -> f64 {
     sweep.iter().max_by(|a, b| a.1.slope[0][0].total_cmp(&b.1.slope[0][0])).expect("the sweep has a result").0
 }
 
+/// A sweep's table, then for each memory and roll rate where it crosses zero and its worst.
+fn print_sweep(sweep: &[(f64, Damping)]) {
+    println!("               the memory held, at p b/2V ±          the downwash instant");
+    println!("   α   α_e   {0}   {0}", "   0.01    0.03    0.06");
+    for (deg, d) in sweep {
+        let row = |v: [f64; 3]| v.map(|x| format!("{x:+7.3}")).join(" ");
+        println!("{deg:5.1} {:5.2}   {}   {}", d.alpha_e / DEG, row(d.slope[0]), row(d.slope[1]));
+    }
+    for (k, memory) in ["held", "instant"].into_iter().enumerate() {
+        for (i, p_hat) in P_HATS.into_iter().enumerate() {
+            let rows: Vec<[f64; 3]> =
+                sweep.iter().map(|(deg, d)| [*deg, d.slope[k][i], d.alpha_e / DEG]).collect();
+            let zero = crossing(&rows).map_or("it doesn't cross zero".into(), |(alpha, alpha_e)| {
+                format!("it crosses zero at α {alpha:.2}°, α_e {alpha_e:.2}°")
+            });
+            let Some((deg, d)) = sweep.iter().max_by(|a, b| a.1.slope[k][i].total_cmp(&b.1.slope[k][i]))
+            else {
+                println!("no α has a result");
+                return;
+            };
+            println!(
+                "{memory}, ±{p_hat}: {zero}; the worst {:+.3} at α {deg:.1}°, growing at {:+.2} per second",
+                d.slope[k][i], d.growth[k][i]
+            );
+        }
+    }
+}
+
+/// The two flights of EASA.2008/03 that drop a wing with no rudder held, as plotted at 8.75 s and
+/// 36.5 s (pages 127 and 128), the IAS taken as EAS and the power lever as the throttle.
+fn dropped() -> [(&'static str, Air); 2] {
+    // 13b's 15°/s of turn at 46° of bank and 26° of pitch, in body axes.
+    let (turn, phi, theta) = (15.0 * DEG, 46.0 * DEG, 26.0 * DEG);
+    let rates = [-turn * theta.sin(), turn * theta.cos() * phi.sin(), turn * theta.cos() * phi.cos()];
+    let five = Air { eas_kt: 45.0, altitude_ft: 4900.0, throttle: 0.47, beta: 9.0 * DEG, ..STEADY };
+    let thirteen_b = Air {
+        eas_kt: 51.0,
+        altitude_ft: 5100.0,
+        throttle: 0.60,
+        beta: 12.0 * DEG,
+        // 6° of 20°, to the left.
+        aileron: -0.3,
+        rates,
+    };
+    [("flight 5", five), ("flight 13b", thirteen_b)]
+}
+
 #[test]
 #[ignore = "the diagnosis's D1, reported only: by hand, in release, once, after its review"]
 fn d1_the_roll_damping_against_alpha() {
@@ -180,29 +260,21 @@ fn d1_the_roll_damping_against_alpha() {
     println!("D1: wings level, β 0, idle, {EAS_KT} kt EAS; C_l per p b/2V, positive is undamped");
     for (name, h, fuel) in loadings() {
         println!("\n== {name}, fuel {fuel} kg ==");
-        println!("               the memory held, at p b/2V ±          the downwash instant");
-        println!("   α   α_e   {0}   {0}", "   0.01    0.03    0.06");
-        let sweep = damping_sweep(&h, &env, fuel);
-        for (deg, d) in &sweep {
-            let row = |v: [f64; 3]| v.map(|x| format!("{x:+7.3}")).join(" ");
-            println!("{deg:5.1} {:5.2}   {}   {}", d.alpha_e / DEG, row(d.slope[0]), row(d.slope[1]));
-        }
-        for (k, memory) in ["held", "instant"].into_iter().enumerate() {
-            for (i, p_hat) in P_HATS.into_iter().enumerate() {
-                let rows: Vec<[f64; 3]> =
-                    sweep.iter().map(|(deg, d)| [*deg, d.slope[k][i], d.alpha_e / DEG]).collect();
-                let zero = crossing(&rows).map_or("it doesn't cross zero".into(), |(alpha, alpha_e)| {
-                    format!("it crosses zero at α {alpha:.2}°, α_e {alpha_e:.2}°")
-                });
-                let (deg, d) = sweep
-                    .iter()
-                    .max_by(|a, b| a.1.slope[k][i].total_cmp(&b.1.slope[k][i]))
-                    .expect("the sweep has a result");
-                println!(
-                    "{memory}, ±{p_hat}: {zero}; the worst {:+.3} at α {deg:.1}°, growing at {:+.2} per second",
-                    d.slope[k][i], d.growth[k][i]
-                );
-            }
+        print_sweep(&damping_sweep(&h, &env, fuel, &STEADY));
+    }
+    println!(
+        "\nD1 at the two real wing drops' conditions, the F 172N's copy; the note reads the worst growth"
+    );
+    println!("at ±0.03 with the memory held, as flown: over 3.2 per second in either is too fast");
+    let (copy, _) = the_copy(&the_harness()).expect("the copy builds");
+    for (name, flown) in dropped() {
+        for (how, air) in [
+            ("as flown", flown),
+            ("as flown but at idle", Air { throttle: 0.0, ..flown }),
+            ("with no sideslip, aileron or turn", Air { beta: 0.0, aileron: 0.0, rates: [0.0; 3], ..flown }),
+        ] {
+            println!("\n== {name}, {how} ==");
+            print_sweep(&damping_sweep(&copy, &env, spin_entries::FUEL_KG, &air));
         }
     }
 }
@@ -237,7 +309,7 @@ fn d2_the_ailerons_at_both_travels() {
             ("20°/20°", [with_same(&h), with_same(&h)]),
             ("20°/15°", [with_differential(&h, -1.0), with_differential(&h, 1.0)]),
         ];
-        let (base, mut sc) = (base(&h, &env, fuel), h.scratch());
+        let (base, mut sc) = (base(&h, &env, fuel, 0.0), h.scratch());
         println!("\n== {name}, fuel {fuel} kg ==");
         println!("   α   α_e  travel   C_l, C_n at −1, −0.5, −0.1, +0.1, +0.5, +1");
         // By travel, then command: (α, C_l by the command's sign, α_e).
@@ -245,7 +317,7 @@ fn d2_the_ailerons_at_both_travels() {
         let mut rows = vec![vec![Vec::<[f64; 3]>::new(); commands.len()]; travels.len()];
         for deg in alphas() {
             let mut one = || -> Result<Vec<Vec<[f64; 2]>>, FlightError> {
-                let x = still(&h, &env, &base, deg * DEG)?;
+                let x = still(&h, &env, &base, &STEADY, deg * DEG)?;
                 let neutral = rolling(&h, &env, &x, 0.0, true, &mut sc)?;
                 let k = qs(&h.a, &neutral.f) * h.a.wing_span;
                 let mut all = vec![];
@@ -324,11 +396,12 @@ fn d3_the_strips_that_lose_it() {
     let env = env();
     println!("D3: at D1's worst α, by strip, left tip to right; C_l per p b/2V at ±0.01, the memory held");
     for (name, h, fuel) in loadings() {
-        let deg = worst(&damping_sweep(&h, &env, fuel));
+        let deg = worst(&damping_sweep(&h, &env, fuel, &STEADY));
         println!("\n== {name}, fuel {fuel} kg: the worst α {deg:.1}° ==");
-        let (base, mut sc) = (base(&h, &env, fuel), h.scratch());
-        let mut at =
-            |deg: f64| still(&h, &env, &base, deg * DEG).and_then(|x| by_strip(&h, &env, &x, &mut sc));
+        let (base, mut sc) = (base(&h, &env, fuel, 0.0), h.scratch());
+        let mut at = |deg: f64| {
+            still(&h, &env, &base, &STEADY, deg * DEG).and_then(|x| by_strip(&h, &env, &x, &mut sc))
+        };
         let (low, high) = match (at(8.0), at(deg)) {
             (Ok(low), Ok(high)) => (low, high),
             (Err(e), _) | (_, Err(e)) => {
@@ -902,7 +975,7 @@ fn the_static_reads_at_4_degrees() {
     let env = env();
     for (name, h, fuel) in loadings() {
         let mut sc = h.scratch();
-        let x = still(&h, &env, &base(&h, &env, fuel), 4.0 * DEG).expect("evaluates");
+        let x = still(&h, &env, &base(&h, &env, fuel, 0.0), &STEADY, 4.0 * DEG).expect("evaluates");
         assert!((500.0..1000.0).contains(&x.s.rpm), "{name}: {} rpm", x.s.rpm);
         let d = damping(&h, &env, &x, &mut sc).expect("evaluates");
         assert!(d.slope.iter().chain(&d.growth).flatten().all(|v| *v < 0.0), "{name}: damped");
@@ -928,12 +1001,42 @@ fn the_static_reads_at_4_degrees() {
     }
 }
 
+/// The two drops' conditions at α 4°, below the sweeps: the state holds what it's given, the
+/// propeller turns faster than at idle, and the roll is damped.
+#[test]
+fn the_drops_conditions_hold() {
+    let env = env();
+    let (h, _) = the_copy(&the_harness()).expect("the copy builds");
+    for (name, air) in dropped() {
+        let from = base(&h, &env, spin_entries::FUEL_KG, air.altitude_ft);
+        let x = still(&h, &env, &from, &air, 4.0 * DEG).expect("evaluates");
+        let idle = still(&h, &env, &from, &Air { throttle: 0.0, ..air }, 4.0 * DEG).expect("evaluates");
+        assert!(x.s.rpm > idle.s.rpm + 300.0, "{name}: {} and {} rpm", x.s.rpm, idle.s.rpm);
+        let flight = Flight { state: x.s.clone(), memory: x.memory.clone() };
+        let mut e = Engine { h: &h, model: Model::Strips, flight, tick: h.scratch(), look: h.scratch() };
+        let seen = e.observe(&env, &x.c, 0.0).expect("observes");
+        for (what, got, want) in [
+            ("EAS", seen.eas / KT, air.eas_kt),
+            ("α", seen.alpha / DEG, 4.0),
+            ("β", seen.beta, air.beta),
+            ("p", seen.p, air.rates[0]),
+            ("q", seen.q, air.rates[1]),
+            ("r", seen.r, air.rates[2]),
+            ("height", seen.altitude / 0.3048 / 1e3, air.altitude_ft / 1e3),
+        ] {
+            assert!((got - want).abs() < 1e-6, "{name}, {what}: {got} against {want}");
+        }
+        let d = damping(&h, &env, &x, &mut h.scratch()).expect("evaluates");
+        assert!(d.slope.iter().flatten().all(|v| *v < 0.0), "{name}: damped");
+    }
+}
+
 /// Setting the bank moves only the bank, the roll rate and the path: setting them to what they
 /// were gives the flight back.
 #[test]
 fn the_bank_is_set_alone() {
     let (h, env) = (the_harness(), env());
-    let flight = base(&h, &env, LIGHT_FUEL);
+    let flight = base(&h, &env, LIGHT_FUEL, 0.0);
     let c = Controls { throttle: 0.0, ..vfs_core::types::neutral_controls() };
     let observe = |flight: Flight| {
         let mut e = Engine { h: &h, model: Model::Strips, flight, tick: h.scratch(), look: h.scratch() };
