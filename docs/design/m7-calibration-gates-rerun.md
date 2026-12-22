@@ -446,7 +446,7 @@ Run 01, then run 02, which replays the same flights up to the stop with their hi
   hold's 360° counted that turn too.
 - **The rule for "spin" is wrong too, and it's mine.** The real 44a's heading changes only about 10° in its last second
   before the recovery, so 24°/s would call it "normal", where the report says "spin entry"
-  (m7-stall-spin-diagnosis.md, question 1).
+  (m7-stall-spin-diagnosis.md, part 2).
 - **The set-up put the rudder in too late, and it's mine.** The ramp takes 42 to 67 s from the warning to the stop. In
   44a's plot the F 172N's rudder starts in at about 10 s, with the elevator still moving, and is held full from
   about 13 s to 17 s.

@@ -1,7 +1,9 @@
 # M7 slice 4: the stall and spin findings, a diagnosis plan and a second entry script
 
-By Claude2, 22 December 2026. **Status: for review. Nothing in this note has been coded, run or flown.** The
-predictions were written first. The lead has asked that the air file not be frozen until the diagnosis is ruled on.
+By Claude2, 22 December 2026. **Status: for review. Nothing in this note has been run or flown.** The predictions were
+written first. Part 1 went to review at `238cc097`; since then only D4's fourth line was added to it, and 44a's
+bank before its rudder corrected from "2 to 5°" to "1 to 4°". Part 2 was
+revised after the lead's reading. The lead has asked that the air file not be frozen until the diagnosis is ruled on.
 
 ## In short
 
@@ -11,8 +13,8 @@ predictions were written first. The lead has asked that the air file not be froz
   that again.
 - **Part 1 is a diagnosis only:** test copies, no change to the profile, the pilot, a gate or a travel.
 - **Part 2 is a new script for the F 172N's 20 entries,** timed from the report's own plot of 44a.
-- **My rule for "spin" is wrong as it stands:** it would call the real 44a "normal", which the report calls a "spin
-  entry". Question 1 below.
+- **Neither of my two rules for "spin" separates the report's own spins from its normal flights,** so part 2 reports
+  three measures side by side and no headline count.
 
 ## What's already known
 
@@ -34,8 +36,8 @@ predictions were written first. The lead has asked that the air file not be froz
 **The conditions:** at the estimates, in release, each test committed before it runs and each output before it's read.
 Every one is `#[ignore]` and reported only.
 
-**Three loadings:** gate 7's full (1,157 kg) and light (1,018 kg), and the F 172N's copy (905 kg, CG at the wing's quarter
-chord).
+**Three loadings:** gate 7's full (1,157 kg) and light (1,018 kg), and the F 172N's copy (905 kg, CG at the wing's
+quarter chord).
 
 ### D1: the roll damping against α (A and C), static
 
@@ -50,8 +52,8 @@ memory held and again with the downwash instant. From C_l, the growth rate: L_p 
 
 ### D2: the ailerons' roll and yaw, 20°/20° against 20°/15° (A), static
 
-D1's sweep with the aileron at ±0.1, ±0.5 and ±1. The copy with the differential gives the down-going side 15° of travel. Each
-evaluation has one sign of aileron, so a copy for each sign does it.
+D1's sweep with the aileron at ±0.1, ±0.5 and ±1. The copy with the differential gives the down-going side 15° of
+travel. Each evaluation has one sign of aileron, so a copy for each sign does it.
 
 **Predicted:**
 - The roll reverses within 0.5° of the same α_e at both travels.
@@ -62,8 +64,8 @@ evaluation has one sign of aileron, so a copy for each sign does it.
 
 D1's worst α, strip by strip: each strip's α_e, its section's peak, and its share of C_l per p b/2V.
 
-**Predicted:** the outer half of each wing gives over 70% of the lost damping, because of its arm. Every strip passes its peak
-within 2.5° of body α of the first one, so little of the wing is left to damp the roll.
+**Predicted:** the outer half of each wing gives over 70% of the lost damping, because of its arm. Every strip passes
+its peak within 2.5° of body α of the first one, so little of the wing is left to damp the roll.
 
 ### D4: how close P3 is to a coin flip (C), flown on a copy
 
@@ -84,25 +86,27 @@ The lead's question: too little rudder, or a model that departs too easily?
 | Full (P1) | 0.3 to 0.8° | 0.7 to 1.5° |
 
 **How it's read, fixed now:**
-- **The flip bank under 2° at both travels:** the model departs too easily. A pilot can't hold a bank that close, so gate 7's
-  pass at 25° was luck as much as rudder.
+- **The flip bank under 2° at both travels:** the model departs too easily. A pilot can't hold a bank that close, so
+  gate 7's pass at 25° was luck as much as rudder.
 - **2° or more at 25° and under 2° at 16°10':** too little rudder is the larger part.
+- **2° or more at 16°10' and under 2° at 25°:** the harness is at fault, since more rudder can't hold less bank.
+  Nothing is read from D4 until that's found.
 - **2° or more at both:** neither. P3's own seed isn't the reason, and I've misread run 03.
-- The 2° is mine. For scale, the real 44a carried 2 to 5° of bank just before its rudder went in, on the rudder's side.
+- The 2° is mine. For scale, the real 44a carried 1 to 4° of bank just before its rudder went in, on the rudder's side.
 
 ### D5: where P3's 0.36° comes from (C), static
 
-P3's states every 0.25 s from 16.42 to 18.42 s, its C_l and C_n split into the wings, tail, fin and the rest (the propeller and its
-gyroscopic moment).
+P3's states every 0.25 s from 16.42 to 18.42 s, its C_l and C_n split into the wings, tail, fin and the rest (the
+propeller and its gyroscopic moment).
 
-**Predicted:** the gyroscopic moment starts it. The nose comes up at about 8.5°/s, which at idle rpm yaws the airplane right. It's
-the largest part of C_n from 16.75 to 17.75 s, +0.0003 to +0.0009. In gate 7's slow entry the propeller's part was at most
-0.000015. If so, the seed is real physics and the fault, if there is one, is in what grows it.
+**Predicted:** the gyroscopic moment starts it. The nose comes up at about 8.5°/s, which at idle rpm yaws the airplane
+right. It's the largest part of C_n from 16.75 to 17.75 s, +0.0003 to +0.0009. In gate 7's slow entry the propeller's
+part was at most 0.000015. If so, the seed is real physics and the fault, if there is one, is in what grows it.
 
 ### D6: why six entries don't stop (B)
 
-- Run 01's 44b, 45a, 46a, 46b, 47a and 48b, replayed exactly, with 44a and 48a, which did stop. No new flight. Histories at 10 Hz
-  from the hold to the end.
+- Run 01's 44b, 45a, 46a, 46b, 47a and 48b, replayed exactly, with 44a and 48a, which did stop. No new flight.
+  Histories at 10 Hz from the hold to the end.
 - At the recovery's start and each 2 s after: C_m and C_n split by part, the fin's and tail's α_e, and the inertial
   pitching moment from the rotation.
 - The same states, static, with the elevator at −0.2 and at −1, and the rudder each way.
@@ -111,8 +115,8 @@ the largest part of C_n from 16.75 to 17.75 s, +0.0003 to +0.0009. In gate 7's s
 - α stays above 40° in all six for the whole 20 s.
 - The full opposite rudder's C_n is under half of what it gives in 44a at its recovery's start, because the fin is
   stalled.
-- The rotation's nose-up moment roughly balances the tail's nose-down one at −0.2. Full forward elevator at least doubles the
-  nose-down moment.
+- The rotation's nose-up moment roughly balances the tail's nose-down one at −0.2. Full forward elevator at least
+  doubles the nose-down moment.
 
 ### What the answers would mean
 
@@ -123,95 +127,134 @@ the largest part of C_n from 16.75 to 17.75 s, +0.0003 to +0.0009. In gate 7's s
 | D4 says too little rudder | The travel stays, since it's certified. Gate 7's spin entry goes to review |
 | D6 as predicted | The spin's recovery at high α goes in the assessment, and the fin's and tail's post-stall reads get checked |
 
-**What this can't say:** whether the real wing's damping goes the same way. No measured roll damping for a stalled 172 has been
-found. The F 172N's idle entries are the only evidence here that a real one is steadier.
+**What this can't say:** whether the real wing's damping goes the same way. No measured roll damping for a stalled 172
+has been found. The F 172N's idle entries are the only evidence here that a real one is steadier.
 
 ## Part 2: a second script for the 20 entries
 
 Run 01's set-up put the rudder in after the airplane had departed. **Every timing below is from the report's
-plot of 44a (page 130) or its table (page 141).** 44a is the only type C entry it plots, so **its timing is
-assumed for the other 19.**
+plot of 44a (page 130) or its table (page 141), but for the approach's ramp.** 44a is the only type C entry it
+plots, so **its timing is assumed for the other 19.**
 
-**What 44a did,** read off the plot by pixel, to about 0.1 s and 1°. The angles were measured on the surfaces (page 63):
+**What 44a did,** from the plot's own vector curves, at the lead's suggestion. The angles were measured on the
+surfaces (page 63). The rudder's curve stops at the axis's 20°:
 
 | t, s | IAS, kt | Elevator | Rudder | Aileron | Bank | Heading | α | β |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8.0 | 52 | −7.6° | 0.7° | −2.3° | −5° | 315° | 16° | 4° |
-| 10.0 | 47 | −11.1° | 0.7° | −2.3° | −5° | 317° | 23° | 8° |
-| 10.5 | | −12.1° | 0.8° | −2.3° | −2° | 316° | 23° | 8° |
-| 12.0 | | −13.7° | 14.6° | −5.2° | −5° | 308° | 23° | 17° |
-| 12.5 | 45 | −16.1° | 17.4° | −9.5° | −10° | 303° | 26° | 20° |
-| 13.0 | | −20.6° | 19.1° | −10.7° | −13° | 299° | 28° | 27° |
-| 14.0 | 40 | −24.2° | over 19.5° | −10.9° | −14° | 296° | | 32° |
-| 15.0 | 40 | −25.3° | over 19.5° | −8.9° | −14° | 296° | 33° | 31° |
-| 16.0 | 39 | −26.4° | over 19.5° | −10.2° | −20° | 293° | 30° | 28° |
-| 17.0 | 39 | −26.6° | over 19.5° | −13.7° | −40° | 284° | 29° | 24° |
-| 17.5 | 41 | −6.3° | 0.1° | −11.7° | −61° | 283° | 24° | 11° |
+| 8.0 | 52.1 | −7.4° | 0.9° | −2.0° | −4° | 316° | 16° | 5° |
+| 8.2 | 50.6 | −7.4° | 0.9° | −1.7° | −1° | 316° | 18° | 5° |
+| 10.0 | 47.7 | −10.8° | 0.9° | −2.0° | −4° | 317° | 23° | 8° |
+| 10.5 | 46.0 | −11.9° | 1.2° | −2.0° | −1° | 317° | 23° | 8° |
+| 12.0 | 44.6 | −13.5° | 15.1° | −5.1° | −4° | 308° | 24° | 18° |
+| 12.5 | 46.0 | −15.9° | 17.8° | −9.3° | −9° | 304° | 27° | 20° |
+| 13.0 | 44.6 | −20.5° | 19.6° | −10.5° | −12° | 299° | 29° | 27° |
+| 14.0 | 40.0 | −24.0° | 20° or more | −10.5° | −13° | 296° | 33° | 33° |
+| 15.0 | 40.0 | −25.2° | 20° or more | −8.7° | −13° | 296° | 34° | 31° |
+| 16.0 | 40.0 | −26.5° | 20° or more | −9.8° | −16° | 293° | 31° | 28° |
+| 17.0 | 40.0 | −26.7° | 20° or more | −13.5° | −40° | 284° | 29° | 25° |
+| 17.5 | 41.7 | −5.5° | 0.4° | −11.4° | −58° | 283° | 25° | 10° |
 
-- **The pull starts at about 8.2 s and 51 kt,** 1.34 times the entry's V_S1 in the table, 38 kt.
-- **The rudder starts 2.3 s later,** with the elevator 24% of the way back, not at the stop. It takes about 2 s.
+- **The pull starts at about 8.2 s and 50.6 kt,** 1.33 times the entry's V_S1 in the table, 38 kt.
+- **The rudder starts 2.3 s later,** with the elevator 23% of the way back, not at the stop. It takes about 2 s.
 - **The recovery starts at 17.25 s,** 6.75 s after the rudder did. The table's remark is "stop after 6 s". So I read
   "stop after N s" as how long the rudder was held.
 - **"75%" isn't the power lever.** The plotted entries that the plan lists at 75% have it at 44 to 68%.
 
 **The script,** with run 01's aircraft, power, start and recovery unchanged:
-1. **The approach:** gate 7's elevator ramp and holds, as before, until EAS falls to **1.34 times the entry's own
+1. **The approach:** gate 7's elevator ramp and holds, as before, until EAS falls to **1.33 times the entry's own
    V_S1.** The ramp's rate isn't from the report. The rate the speed falls at is printed beside the trials' 1 kt/s.
 2. **The pull:** the elevator goes from where it is to full aft, by 44a's fractions, straight between these:
 
    | s from the pull | 0 | 2.8 | 3.8 | 4.8 | 6.3 | 8.3 |
    | --- | --- | --- | --- | --- | --- | --- |
-   | of the way to the stop | 0 | 0.29 | 0.32 | 0.68 | 0.92 | 1 |
-3. **The rudder** starts 2.3 s after the pull and is full 2 s later. The ailerons go from the bank hold to the table's angle
-   against it between 1 s and 2.5 s after the rudder starts, as in 44a.
-4. **The hold,** from the rudder's start: the table's N s with power on, but never under 3 s, so that the rudder is full for the
-   rule's last second. At idle there's no remark, so 9 s: type C's 7 s of full rudder (page 59) after its 2 s.
+   | of the way to the stop | 0 | 0.28 | 0.31 | 0.67 | 0.90 | 1 |
+3. **The rudder** starts 2.3 s after the pull and is full 2 s later. The ailerons go from the bank hold to the table's
+   angle against it between 1 s and 2.5 s after the rudder starts, as in 44a.
+4. **The hold,** from the rudder's start: the table's N s with power on, but never under 3 s, so that the rudder is full
+   for the last second. At idle there's no remark, so 9 s: type C's 7 s of full rudder (page 59) after its 2 s.
    Or until the heading has changed 360°, counted from the rudder's start.
-5. **Then revision 1's recovery.** 44a's was different: the rudder to neutral and the stick forward, with no opposite rudder.
+5. **Then revision 1's recovery.** 44a's was different: the rudder to neutral and the stick forward, with no opposite
+   rudder.
 
-| Entry | V_S1, kt | Pull at, kt | Hold, s | The trial's height loss, ft |
-| --- | --- | --- | --- | --- |
-| 40a, 40b | 45, 45 | 60.3, 60.3 | 9 | 200, 250 |
-| 41a, 41b | 45, 43 | 60.3, 57.6 | 9 | 200, 250 |
-| 42a, 42b | 43, 42 | 57.6, 56.3 | 9 | 200, 250 |
-| 43a, 43b | 41, 42 | 54.9, 56.3 | 9 | 200, 150 |
-| 44a, 44b | 38, 40 | 50.9, 53.6 | 6, 3 | 650, 700 |
-| 45a, 45b | 35, 38 | 46.9, 50.9 | 3, 3 | 700, 300 |
-| 46a, 46b | 35, 37 | 46.9, 49.6 | 3, 3 | 500, 250 |
-| 47a, 47b | 32, 35 | 42.9, 46.9 | 3, 3 | 250, 700 |
-| 48a, 48b | 40, 38 | 53.6, 50.9 | 3, 3 | 600, 500 |
-| 49a, 49b | 38, 36 | 50.9, 48.2 | 3, 3 | 700, 500 |
+| Entry | V_S1, kt | Pull at, kt | The table's N, s | Our hold, s | Recorded as | Height lost, ft |
+| --- | --- | --- | --- | --- | --- | --- |
+| 40a, 40b | 45, 45 | 59.9, 59.9 | none | 9 | normal, normal | 200, 250 |
+| 41a, 41b | 45, 43 | 59.9, 57.2 | none | 9 | normal, normal | 200, 250 |
+| 42a, 42b | 43, 42 | 57.2, 55.9 | none | 9 | normal, normal | 200, 250 |
+| 43a, 43b | 41, 42 | 54.5, 55.9 | none | 9 | normal, normal | 200, 150 |
+| 44a, 44b | 38, 40 | 50.5, 53.2 | 6, 2 | 6, 3 | spin, spin | 650, 700 |
+| 45a, 45b | 35, 38 | 46.6, 50.5 | 1, 3 | 3, 3 | spin, spiral | 700, 300 |
+| 46a, 46b | 35, 37 | 46.6, 49.2 | 3, 2 | 3, 3 | spin, spiral | 500, 250 |
+| 47a, 47b | 32, 35 | 42.6, 46.6 | 2, 1 | 3, 3 | spiral, spin | 250, 700 |
+| 48a, 48b | 40, 38 | 53.2, 50.5 | 2, 2 | 3, 3 | spin, spin | 600, 500 |
+| 49a, 49b | 38, 36 | 50.5, 47.9 | 1, 2 | 3, 3 | spin, spin | 700, 500 |
 
-**The outcomes:** run 01's three, and the lead's fourth, **"departed before the rudder":** at the rudder's start the bank is past
-15° (gate 7's own break) or the turn is 24°/s or more. It counts as no match.
+**The 3 s floor makes a spin likelier.** Nine of the twelve power-on entries have an N of 1 or 2 s, so ours are held
+longer than the trial's, and a match there says less. Each entry's state at the table's own N s is printed as well.
 
-**Flown once, at the estimates.** Run 01's counts stay in m7-calibration-gates-rerun.md. 44a's flight is also printed beside
-the table above.
+### Three measures, and none of them is the headline
 
-**I've checked one thing against run 02:** when each approach reaches its pull speed, the model is within 4° of level and turning
-at under 2°/s, in all 20. I set the 1.34 from the plot first.
+**The two rules, tried on all ten flights the report plots** (pages 127 to 136), before any of ours is flown. Read
+over the last second before the stick goes forward, from the vector curves. "Bank" is its movement in that second.
+
+| Flight | Type | Rudder held? | Tendency to spin, by the tables | Bank | Heading | Old rule (24°/s) | New rule (13°) | Height lost, ft |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 5 | A, wings-level stall | no | no | 26° | 8° | no | **spin, wrong** | 200 |
+| 13b | B, turning stall | no | no | 24° | 11° | no | **spin, wrong** | 50 |
+| 38a | B, with rudder | yes | no | 16° | 29° | no | no | 0 |
+| **44a** | C | yes | **yes** | 27° | 11° | **no, wrong** | spin | 650 |
+| 66a | D | yes | no | 2° | 2° | no | no | 0 |
+| 69a | E, aileron | no | no | 11° | 18° | no | no | 100 |
+| 82 | F | yes | no | 5° | 1° | no | no | 0 |
+| 90 | G | yes | no | 3° | 2° | no | no | 0 |
+| **107a** | H, turning stall | yes | **yes** | 8° | 18° | **no, wrong** | **no, wrong** | 900 |
+| 107b | H, turning stall | yes | no | 8° | 16° | no | no | 150 |
+
+- **The old rule finds neither spin.** It finds nothing wrongly.
+- **The new rule finds one of the two,** and calls two normal stalls spins. Neither of those had any rudder, and in
+  13b the bank moved out of the turn. Of the seven flights with rudder it gets six right, and misses 107a.
+- **So neither rule is validated, and I haven't adjusted the 13°.** Two spins can't settle a number.
+- **How they were applied:** the plots have no stall warning, so the vane's α of 20° or more throughout the second
+  stands in for it, and the 20° is mine. At 15° the old rule would wrongly call 38a a spin: it was at 17 to 20° in a
+  steep turn, changing heading at 29°/s. The table gives sizes; the rules count only movement toward the rudder, or
+  either way where there's no rudder.
+
+**Height lost over 300 ft separates all ten,** and all 20 type C entries: the nine "spin entry" flights lost 500 to
+700 ft, the other eleven 300 or less. Section 8.6.3 (page 73) draws the same line.
+- **It isn't only spins, though.** Page 73 links it to spiral dives too, and in type H some flights with no tendency
+  to spin lost 500 to 700 ft.
+- **Our recovery isn't theirs,** and height lost depends on the recovery. Ours is read from the rudder's start to the
+  lowest point. The report doesn't say where it measures from.
+
+**What's reported for each entry:** the old rule's word, the new rule's word and the height lost, each beside the
+trial's, with each measure's count given on its own. **There's no single headline count,** and none of the three is
+picked after the flights. The lead and I have both seen runs 01 and 02.
+- **The lead's fourth outcome, "departed before the rudder",** applies to all three and counts as no match: at the
+  rudder's start the bank is past 15° (gate 7's own break) or the turn is 24°/s or more.
+- **"Spiral",** as in run 01: not a spin by the rule being read, the warning off at some tick, and the bank past 45°
+  toward the rudder.
+
+**Flown once, at the estimates.** Run 01's counts stay in m7-calibration-gates-rerun.md. 44a's flight is also printed
+beside its table above.
+
+**I've checked one thing against run 02:** when each approach reaches its pull speed, the model is within 5° of level
+and turning at under 2°/s, in all 20. The 1.33 came from the plot, not from this.
 
 **Predicted:**
 - No entry departs before the rudder.
-- At idle, at least 6 of 8 enter a spin, where the F 172N had none. So finding A would stand.
-- With power on, at least 9 of 12 depart toward the rudder.
+- At idle, at least 6 of 8 lose over 300 ft, where the F 172N lost 150 to 250. So finding A would stand.
+- With power on, at least 9 of 12 lose over 300 ft.
+- The old rule finds fewer spins than the new one, because after 3 s the airplane is rolling more than it's turning.
 
 ## Questions for the review
 
-1. **The rule for "spin" fails its own reference flight. Which rule should the second script use?**
-   - In 44a's last second before the recovery the heading changes about 10°, so the 24°/s rule says it
-     isn't a spin. The wing is still stalled, so it isn't a "spiral" either. The rule calls it **"normal"**, and the report calls it "spin entry". I should
-     have tested the rule on that plot before flying run 01.
-   - What did happen in that second: the bank ran from 23° to 49° toward the rudder.
-   - **Proposed:** "spin" also if the warning is on throughout and the bank moves toward the rudder by at least 13° in the last
-     second. That's half of 44a's. "Spiral" and "normal" stay.
-   - It rests on one flight, and I've seen runs 01 and 02. So the old rule's word is printed beside it, with both counts.
-   - The lead asked me to keep the rule, so this is for the lead and Antigravity to decide.
-2. **D1 to D6:** approved to code and run, with these predictions and D4's 2°?
-3. **The 3 s floor on the hold:** the entries marked "stop after 1 s" and "2 s" were probably flown with a faster rudder than
-   44a's. Is the floor acceptable, or should their rudder go in faster, which the report doesn't give?
+1. **D1 to D6:** approved to run, with these predictions and D4's 2°?
+2. **The second script:** its timings, and the 3 s floor with what's said about it?
+3. **The three measures:** is reporting all three, with neither rule validated, the right answer? Or should the rules
+   go, leaving the height lost and each entry's numbers?
 
 ## Sources
 
-[EASA.2008/03, final report](https://www.easa.europa.eu/sites/default/files/dfu/EASA_REP_RESEA_2008_3.pdf): page 59 (type C),
-page 63 (the sensors), page 130 (44a's plot), page 141 (the 20 entries' table), pages 127 to 136 (the plots' lever positions).
+[EASA.2008/03, final report](https://www.easa.europa.eu/sites/default/files/dfu/EASA_REP_RESEA_2008_3.pdf): page 59
+(type C), page 63 (the sensors), page 130 (44a's plot), page 141 (the 20 entries' table), pages 127 to 136 (the ten
+plots), and pages 137, 138, 140 and 143 to 148 (those flights' tables), page 73 (height lost).
