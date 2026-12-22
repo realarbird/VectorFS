@@ -1,0 +1,88 @@
+C1: the rerun gates' tests, before the change (ead8ac4b) and after it on the same base.
+Each group: --include-ignored --nocapture --test-threads=1, release. Harness timings and line numbers dropped.
+sha256: before.bin 3ab393f573830b1704a53cd2119d5a11469c617449d7d01005deed4c2285b637
+        after.bin  62de0a7f58a3f6635c0b615eed66fed330373af85ac6ddbb6ada468767c68d62
+
+exits, before:
+gate3-4 exit 0
+flaps exit 0
+gate5 exit 0
+gate6 exit 0
+gatew exit 0
+gateh exit 0
+gatev1 exit 0
+gatee_prof exit 0
+gatee_ground exit 0
+gateu exit 0
+gate4 exit 0
+gateb exit 101
+fade exit 0
+gate7r1 exit 0
+gatee_finite exit 0
+done
+
+exits, after:
+gate3-4 exit 0
+flaps exit 0
+gate5 exit 0
+gate6 exit 0
+gatew exit 0
+gateh exit 0
+gatev1 exit 0
+gatee_prof exit 0
+gatee_ground exit 0
+gateu exit 0
+gate4 exit 0
+gateb exit 0
+fade exit 0
+gate7r1 exit 0
+gatee_finite exit 0
+done
+
+fade.txt: 80 and 80 lines, 0 differ
+flaps.txt: 13 and 13 lines, 0 differ
+gate3-4.txt: 25 and 25 lines, 0 differ
+gate4.txt: 310 and 310 lines, 0 differ
+gate5.txt: 16 and 16 lines, 0 differ
+gate6.txt: 143 and 143 lines, 0 differ
+gate7r1.txt: 6851 and 6851 lines, 0 differ
+gateb.txt: 66 and 56 lines, 8 differ
+  49 - test strips::gate_b::gate_b7_b_costs_at_most_10_or_5_percent_more_at_the_median_and_50_at_p99 ... B7: free air: frozen B median 22.96 µs, p99 56.93; B as proposed median 25.55 µs, p99 59.34; ratios 1.1128 (bound 1.1) and 1.0423 (b
+  49 + test strips::gate_b::gate_b7_b_costs_at_most_10_or_5_percent_more_at_the_median_and_50_at_p99 ... B7: free air: frozen B median 21.13 µs, p99 52.65; B as proposed median 22.70 µs, p99 57.19; ratios 1.0744 (bound 1.1) and 1.0863 (b
+  50 - B7: free air: the check alone, median per solve: wing 1224.5 ns, tail 241.2 ns, fin 64.2 ns; 1530.0 ns per evaluation
+  50 + B7: free air: the check alone, median per solve: wing 914.9 ns, tail 210.1 ns, fin 54.2 ns; 1179.3 ns per evaluation
+  51 - B7: ground effect: frozen B median 132.46 µs, p99 198.94; B as proposed median 134.73 µs, p99 220.00; ratios 1.0171 (bound 1.05) and 1.1058 (bound 1.5)
+  51 + B7: ground effect: frozen B median 123.77 µs, p99 178.92; B as proposed median 126.77 µs, p99 180.04; ratios 1.0243 (bound 1.05) and 1.0063 (bound 1.5)
+  52 - B7: ground effect: the check alone, median per solve: wing 1468.0 ns, tail 309.1 ns, fin 87.0 ns; 1864.1 ns per evaluation
+  52 + B7: ground effect: the check alone, median per solve: wing 1259.8 ns, tail 310.9 ns, fin 89.2 ns; 1660.0 ns per evaluation
+  53 -
+  53 + ok
+  54 - thread 'strips::gate_b::gate_b7_b_costs_at_most_10_or_5_percent_more_at_the_median_and_50_at_p99' () panicked at crates/vfs-sim/src/strips/gate_b.rs:
+  54 +
+  55 - B7:
+  55 + test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; ;
+  56 - free air: the median is 1.1128 times frozen B's
+  56 +
+gatee_finite.txt: 10 and 10 lines, 2 differ
+  4 - B: 0 failures, 134.2 s
+  4 + B: 0 failures, 121.0 s
+  6 - D at ω 0.2: 0 failures, 683.7 s
+  6 + D at ω 0.2: 0 failures, 640.3 s
+gatee_ground.txt: 14 and 14 lines, 0 differ
+gatee_prof.txt: 35 and 35 lines, 0 differ
+gateh.txt: 36 and 36 lines, 0 differ
+gateu.txt: 27 and 27 lines, 6 differ
+  17 - U5 pass 1, free air: median 31.44 µs, p99 63.78 µs
+  17 + U5 pass 1, free air: median 23.27 µs, p99 48.66 µs
+  18 - U5 pass 1, ground effect: median 115.63 µs, p99 183.31 µs
+  18 + U5 pass 1, ground effect: median 127.12 µs, p99 189.83 µs
+  19 - U5 pass 2, free air: median 36.72 µs, p99 73.40 µs
+  19 + U5 pass 2, free air: median 34.25 µs, p99 86.56 µs
+  20 - U5 pass 2, ground effect: median 135.48 µs, p99 188.75 µs
+  20 + U5 pass 2, ground effect: median 123.29 µs, p99 185.66 µs
+  21 - U5 pass 3, free air: median 36.12 µs, p99 78.21 µs
+  21 + U5 pass 3, free air: median 31.81 µs, p99 88.07 µs
+  22 - U5 pass 3, ground effect: median 140.03 µs, p99 211.24 µs
+  22 + U5 pass 3, ground effect: median 124.87 µs, p99 200.40 µs
+gatev1.txt: 6 and 6 lines, 0 differ
+gatew.txt: 31 and 31 lines, 0 differ

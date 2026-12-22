@@ -106,8 +106,8 @@ All of these keep running at the estimates, wherever they run today.
   code: B1 to B4 and the fade's gates were last recorded on 14 December, before the flaps' tables
   changed. (I ran B1, B3, B4 and the fade's four gates on today's profile while timing them. They pass.
   Those outputs aren't committed and don't count as gate runs.)
-- **The ground harness's 11 rolls (its run 11) are re-recorded too,** at the lead's request. They were
-  measured at the estimates, where the strips are 1.8 to 4.3% long of the handbook, and the air fit will
+- **The ground harness's 11 rolls (its run 14, run 11 before the rudder's travel) are re-recorded too,** at the
+  lead's request. They were measured at the estimates, where the strips are 1.8 to 4.3% long of the handbook, and the air fit will
   move them.
   - They're recorded on the frozen air with G1 and G2 still at their estimates, then again on both
     frozen files. So the table shows what each fit did.
@@ -172,6 +172,10 @@ on to `run_6`. `AIR` is the pinned file: none yet, so they fail saying that.
   the "before", at 1.113 against 1.10 at the median in free air, and passed in the "after", at 1.074. Both ran
   beside other jobs, so neither is a proper timing.
 - **C2 and C3 pass,** in the suite.
+- **The outputs** of C1 (what differs) and C4 are in `docs/design/m7-calibration-gate-wiring/`.
+- **The digest's recorder changes no bit.** It's compiled for tests alone, and copies numbers already computed. C1
+  shows it too: the "after" has it, the "before" doesn't, and U2's and gate W item 1's digests of the exact
+  outputs are the same.
 - **C4 is stricter than proposed.** Every gate's numbers are read by a digest of what the evaluator returned
   while it ran (`strips/tap.rs`), not from its printed lines. A second made-up file moves A6 to A9 alone,
   because with all nine moved a gate that missed A6 would still differ through A1 to A5.
