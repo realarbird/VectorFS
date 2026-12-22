@@ -697,3 +697,18 @@ The outputs were committed before they were read (`14abc287`).
   take-offs isn't compared, as before.
 - So a travel change that moves these rolls by a foot or less moves single entries of G1's column by several
   percent, up and down. I read that as the lift-off's tick, but haven't checked it. The limits stay as they are.
+
+### GF4, GF5 and GF7, as run (run 13, on `d844ab9e`): they pass
+
+The output was committed before it was read (`12d0e567`). It took 80 minutes beside other jobs.
+- **GF5:** G1 comes back within 0.03% of its bound's width and G2 within 0.0001%, against the 2%. I'd predicted
+  0.5% and 0.3%. The largest residual at the end is 6.5e-4, against the 0.05.
+- **GF4:** the second run, on one thread, gives the same bytes.
+- **GF7:** no iterate leaves a bound, and no row fails. The airplane moves at 1.5e-5 m/s at most when a
+  take-off's brakes are released.
+- **Sliding at p\*:** none on four of the six landings. The two at 8,000 ft have 13 and 43 substeps with a main
+  tire at its sliding limit, under up to 2,015 N. I'd predicted none on any landing. That was at the estimates;
+  p\*'s brakes are 22% stronger, and the air there is thin. If the real fit's answer slides on a landing, the
+  report shows it.
+- This is a known answer without noise or the handbook's own errors, so it says the optimizer works. It says
+  nothing yet about how well the model fits the handbook.
