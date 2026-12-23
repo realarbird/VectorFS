@@ -80,4 +80,21 @@ What it shows:
 
 ## The stabilizer
 
-Not changed here, and not in the run. The manual's −3°30' against our −1.5° is 2° on a surface that the pilot's trim and elevator work around, so it moves the elevator needed at every trim and how much is left for the stall. Our −1.5° is the legacy model's and has no source. It becomes a question for the review: whether it joins the same revision, with slice 2's gates rerun once for both.
+The manual's −3°30' against our −1.5°, the legacy model's, which has no source. It's 2° on a surface that the pilot's trim and elevator work around, so it moves the elevator needed at every trim and how much is left for the stall. m7-strip-profile-changes.md's question 6 asks whether it joins the same revision. This measures it first. The half-tail's two incidences go to −3.5° and nothing else changes.
+
+**The runs:** the 20 spin entries, and the 40 rows of the air fit in units of each row's own u, as m7-strip-profile-changes.md's measurement does it. Three versions of each:
+1. **The stabilizer alone.**
+2. **The manual's wing and stabilizer,** 1.5° at the wing's root.
+3. **All of it:** the drag, the pull, the manual's wing and its stabilizer.
+
+**Predictions, before the code (24 December, 00:00 UTC):**
+1. **The rows, the stabilizer alone:** the largest move is under 0.15 u, and no stall row moves by 0.05 u. The tail's load is set by the balance of moments, so the elevator takes up the difference.
+2. **The rows, version 2:** the wing does nearly all of it. The largest move is 0.2 to 0.5 u, on a stall row.
+3. **The spins, the stabilizer alone:** 5 to 9 of the 20 never leave the stall (6 today). More up-tail holds the airplane deeper.
+4. **The spins, all of it:** 0 to 2 never leave the stall, 5 to 10 don't stop, 7 to 9 end as the F 172N's did, and all eight idle entries still spin.
+
+| Result | What follows |
+| --- | --- |
+| Any row moves by 0.05 u or more | The stabilizer has to go in before the air fit, by the rule already proposed, with the twist |
+| No row does | It can wait, but slice 2's gates would then rerun twice |
+| Version 3 leaves 3 or more in the stall | A finding for the review to weigh. The stabilizer isn't proposed for this revision until its cause is known |
