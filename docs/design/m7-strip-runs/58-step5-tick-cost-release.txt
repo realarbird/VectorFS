@@ -1,0 +1,12 @@
+commit c1ff10f57bb3b9677be428d5f3d623c3313600d3
+cargo test --release -p vfs-sim --lib -- --ignored --exact strips::gate_s::report_5_the_tick_s_cost --nocapture
+
+running 1 test
+Air, with the strips: median 953 µs, p99 1039 µs, 7.00 strips evaluations a tick, contact at the end false
+Air, without: median 384 µs, p99 507 µs, 0.00 strips evaluations a tick, contact at the end false
+Runway, with the strips: median 1939 µs, p99 1990 µs, 7.00 strips evaluations a tick, contact at the end true
+Runway, without: median 851 µs, p99 898 µs, 0.00 strips evaluations a tick, contact at the end true
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 459 filtered out; finished in 5.51s
+
+exit 0
