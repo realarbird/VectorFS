@@ -133,21 +133,16 @@ fn held(h: &Harness, alpha: f64, rate: f64, commands: Commands, sc: &mut Scratch
     })
 }
 
-/// The run: reported only.
-#[test]
-#[ignore = "the strips against NASA CR-3097's rotary balance, reported only: by hand, in release, once, its output committed before it's read"]
-fn the_strips_against_the_rotary_balance() {
-    let h = the_harness();
-    let mut sc = h.scratch();
+/// `h` against the reads, surfaces neutral.
+fn against(h: &Harness, sc: &mut Scratch) {
     let neutral = Commands::default();
-    println!("the strips, no propeller, surfaces neutral; CR-3097's model B; Ω b/2V clockwise\n");
     println!("odd in the rotation, model | tunnel; negative resists it");
     println!(
         "   α  Ωb/2V       C_n             C_n, no fin          C_l         wing     tail     fin     body"
     );
     for r in &READS {
         for (i, rate) in RATES.into_iter().enumerate() {
-            match held(&h, r.alpha * DEG, rate, neutral, &mut sc) {
+            match held(h, r.alpha * DEG, rate, neutral, sc) {
                 Ok(m) => println!(
                     "{:4.0}  {rate:.2}  {:+.4} | {:+.4}  {:+.4} | {:+.4}  {:+.4} | {:+.4}  {}",
                     r.alpha,
@@ -167,7 +162,7 @@ fn the_strips_against_the_rotary_balance() {
     println!("   α  Ωb/2V      C_N            C_A            C_m");
     for r in &READS {
         for (i, rate) in [0.0, 0.45, 0.85].into_iter().enumerate() {
-            match held(&h, r.alpha * DEG, rate, neutral, &mut sc) {
+            match held(h, r.alpha * DEG, rate, neutral, sc) {
                 Ok(m) => println!(
                     "{:4.0}  {rate:.2}  {:+.3} | {:+.3}  {:+.3} | {:+.3}  {:+.3} | {:+.3}",
                     r.alpha, m.normal, r.normal[i], m.axial, r.axial[i], m.moment[1], r.pitch[i]
@@ -176,6 +171,17 @@ fn the_strips_against_the_rotary_balance() {
             }
         }
     }
+}
+
+/// The run: reported only.
+#[test]
+#[ignore = "the strips against NASA CR-3097's rotary balance, reported only: by hand, in release, once, its output committed before it's read"]
+fn the_strips_against_the_rotary_balance() {
+    let h = the_harness();
+    let mut sc = h.scratch();
+    let neutral = Commands::default();
+    println!("the strips, no propeller, surfaces neutral; CR-3097's model B; Ω b/2V clockwise\n");
+    against(&h, &mut sc);
     println!(
         "\nC_n that full right rudder adds: the model's 16.2° | the tunnel's 25°; positive is to the right"
     );
@@ -204,6 +210,81 @@ fn the_strips_against_the_rotary_balance() {
         let c = polar.at(deg * DEG);
         let (sin, cos) = (vfs_core::fdlibm::oracle::sin(deg * DEG), vfs_core::fdlibm::oracle::cos(deg * DEG));
         println!("{deg:5.0}  C_N {:+.3}  C_A {:+.3}", c.cl * cos + c.cd * sin, c.cd * cos - c.cl * sin);
+    }
+}
+
+/// The chordwise force past the stall of NACA TN 3361's 0012, positive aft: c_d cos α − c_l sin α
+/// from its figures 3(b) at 26, 28 and 32° and 1 from 45°, at R 1.8 × 10⁶, by eye. Good to about
+/// 0.02 to 32° and 0.05 beyond.
+const MEASURED: [(f64, f64); 7] =
+    [(26.0, 0.036), (28.0, 0.054), (32.0, 0.050), (45.0, 0.01), (60.0, -0.02), (75.0, -0.065), (90.0, -0.08)];
+
+/// (c_n, c_a) on the chord, c_a positive aft, at `a` from a lift and drag.
+fn on_chord(a: f64, cl: f64, cd: f64) -> (f64, f64) {
+    let (sin, cos) = (vfs_core::fdlibm::oracle::sin(a), vfs_core::fdlibm::oracle::cos(a));
+    (cl * cos + cd * sin, cd * cos - cl * sin)
+}
+
+/// The trainer with only its wing's chordwise force changed, from its last measured lift point
+/// (20.5°) to 90°: to MEASURED from 26°, linear between. Its force normal to the chord and its
+/// moment stand. For this test alone: the 0012's isn't the 2412's.
+fn with_the_measured_chordwise_force() -> Harness {
+    let mut h = the_harness();
+    let i = h.p.systems[WING].strips[0].polar;
+    let t = &h.d.polars[i];
+    let axial = |k: usize| on_chord(t.alpha_rad[k], t.cl[k], t.cd[k]).1;
+    let first = t.alpha_rad.iter().rposition(|&a| a < 20.6 * DEG).expect("a node before 20.6°");
+    let mut nodes = vec![(t.alpha_rad[first] / DEG, axial(first))];
+    nodes.extend(MEASURED);
+    let (mut cl, mut cd) = (t.cl.clone(), t.cd.clone());
+    for k in first + 1..t.alpha_rad.len() {
+        let a = t.alpha_rad[k];
+        let deg = a / DEG;
+        if deg > 90.0 + 1e-9 {
+            break;
+        }
+        let j = nodes.iter().rposition(|n| n.0 <= deg).expect("past the first").min(nodes.len() - 2);
+        let ((x0, y0), (x1, y1)) = (nodes[j], nodes[j + 1]);
+        let by = y0 + (y1 - y0) * (deg - x0) / (x1 - x0) - axial(k);
+        cl[k] -= by * vfs_core::fdlibm::oracle::sin(a);
+        cd[k] += by * vfs_core::fdlibm::oracle::cos(a);
+    }
+    let polar = super::section::Polar::new(&t.alpha_rad, &cl, &cd, &t.cm_quarter_chord);
+    h.p.polars[i] = polar.expect("the table's own angles");
+    h
+}
+
+/// The second run, on what the first showed: reported only.
+#[test]
+#[ignore = "the rotary balance with the wing's chordwise force from TN 3361, reported only: by hand, in release, once, its output committed before it's read"]
+fn the_rotary_balance_with_the_measured_chordwise_force() {
+    let h = with_the_measured_chordwise_force();
+    let mut sc = h.scratch();
+    println!(
+        "the strips, the wing's chordwise force past 20.5° from TN 3361's 0012; else as the first run\n"
+    );
+    against(&h, &mut sc);
+}
+
+/// Only the chordwise force changes, and only between 20.5 and 90°.
+#[test]
+fn the_measured_chordwise_force_changes_nothing_else() {
+    let (old, new) = (the_harness(), with_the_measured_chordwise_force());
+    let i = old.p.systems[WING].strips[0].polar;
+    for k in 0..old.p.polars.len() {
+        assert_eq!(old.p.polars[k] == new.p.polars[k], k != i);
+    }
+    let read = |h: &Harness, deg: f64| {
+        let c = h.p.polars[i].at(deg * DEG);
+        (on_chord(deg * DEG, c.cl, c.cd), c.cm)
+    };
+    for deg in [-60.0, 0.0, 10.0, 16.0, 20.0, 95.0, 120.0] {
+        assert_eq!(read(&old, deg), read(&new, deg), "{deg}");
+    }
+    for (deg, axial) in MEASURED {
+        let (a, b) = (read(&old, deg), read(&new, deg));
+        assert!((a.0.0 - b.0.0).abs() < 1e-3 && a.1 == b.1, "{deg}: {a:?} {b:?}");
+        assert!((b.0.1 - axial).abs() < 5e-3, "{deg}: {b:?} {axial}");
     }
 }
 

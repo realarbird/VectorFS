@@ -101,3 +101,70 @@ I'd seen D6's output, the profile's method past the stall and the charts. Nothin
 | 4 as predicted | The aspect-ratio limit on the plate's drag goes to review again (m7-strip-profile.md, "What has no source", item 4) |
 
 **Whatever it says, this isn't a calibration target** for the air fit, and nothing here is fitted to it.
+
+## The first run
+
+Run once at `2bb620a3`; its output was committed unread (`docs/design/m7-strip-runs/56-rotary-balance.txt`). At Ω b/2V 0.85, the model and then
+the tunnel:
+
+| α | C_n | C_n, no fin | C_l | C_N | C_A, not turning |
+| --- | --- | --- | --- | --- | --- |
+| 30° | −0.007, −0.022 | +0.003, −0.004 | −0.130, −0.141 | 1.48, 1.69 | −0.22, +0.18 |
+| 40° | **+0.012, −0.030** | +0.023, −0.018 | −0.075, −0.104 | 1.77, 1.89 | −0.15, +0.18 |
+| 50° | **+0.025, −0.040** | +0.038, −0.029 | −0.057, −0.090 | 1.94, 1.95 | −0.09, +0.12 |
+| 60° | **+0.020, −0.049** | +0.038, −0.037 | −0.060, −0.065 | 2.04, 2.07 | −0.03, +0.12 |
+| 70° | **+0.008, −0.057** | +0.030, −0.042 | −0.048, −0.042 | 2.13, 2.08 | +0.02, +0.04 |
+| 80° | −0.006, −0.060 | +0.021, −0.046 | −0.024, −0.014 | 2.18, 2.23 | +0.05, −0.06 |
+
+**From α 40 to 70° the model's airplane drives its own spin, where the tunnel's resists it.** All of the drive is the wing's. The roll, the normal
+force and most of the pitch are about right, so the fault is narrow.
+
+### The predictions
+
+| | Held? |
+| --- | --- |
+| 1. C_n without the fin has the wrong sign at 50 to 80° | **Yes:** +0.021 to +0.039 |
+| 2. The whole C_n is too weak at 70° | **Yes:** +0.008 |
+| 3. C_A is forward at 30 to 40° | **Yes:** −0.22 and −0.15 |
+| 4. C_N is 30 to 60% too high at 70 to 90° | **Only when it isn't turning,** by 32 to 35%. At 0.85 it's within 6%. I didn't say which I meant |
+| 5. C_l has the right sign and is within a factor of 2 | **The sign, yes. The size, no:** at 0.45 it's a sixth of the tunnel's at 30° and 2.04 times at 60° |
+| 6. The rudder is under a third of its 30° value by 50°, and reversed from 70° | **The reversal, yes. The fade, no:** the model's rudder is already weak at 30° (+0.003 on average for 16.2°, against +0.011 for 25°) and jumps about there |
+
+**So 4 doesn't argue for a lower plate drag.** That would fix the airplane that isn't turning and spoil the one that is.
+
+## Why the wing is pulled forward
+
+The profile starts Viterna-Corrigan at the last measured lift point, 20.5°. It needs the drag there too, and the source had none, so the drag was
+estimated: Viterna-Corrigan again, from the drag at the greatest lift, 0.023 (m7-strip-step1.md, item 4; the profile calls these Estimated).
+
+**[NACA TN 3361](https://ntrs.nasa.gov/citations/19930084501)** (1955) measured lift and drag of the NACA 0012 from 0 to 180° at
+R 1.8 × 10⁶ in Langley's low-turbulence pressure tunnel. From its figures 1 and 3(b), by eye:
+
+| α | c_l: 0012, our 2412 | c_d: 0012, our 2412 | Chordwise, positive aft: 0012, our 2412 |
+| --- | --- | --- | --- |
+| 20° | 0.69, 1.16 | **0.30, 0.11** | +0.05, −0.29 |
+| 26° | 0.86, 1.15 | 0.46, 0.27 | +0.04, −0.26 |
+| 32° | 1.01, 1.16 | 0.69, 0.45 | +0.05, −0.23 |
+| 45° | 1.15, 1.14 | 1.17, 0.91 | +0.01, −0.16 |
+| 60° | 0.98, 0.93 | 1.65, 1.44 | −0.02, −0.08 |
+
+- **Once the section has stalled there's no forward pull left on the 0012.** Ours keeps a quarter of its dynamic pressure's worth, and loses it
+  only slowly.
+- **In a flat spin that lands where it does most harm.** At α 70° and Ω b/2V 0.85, the forward-moving tip is at about 30° locally with 1.7 times
+  the dynamic pressure, and the other tip is past 90° with no pull at all.
+- **The two sections differ.** Report 824's 2412 still lifts 1.14 at 20.5°, so it stalls more gently and may keep some pull there. By 26 to 45° both
+  are fully stalled, and I'd expect them to be close. That's a judgment: I've found no 2412 measured there.
+- The 0009's table, on the tail and fin, is made the same way.
+
+## The second run
+
+It tests whether that is the cause: the first run again with **only the wing's chordwise force changed**, to the 0012's from 26 to 90° and in a straight
+line to it from 20.5°. The force normal to the chord and the moment stand. It's a test of the cause and not a proposed table.
+
+### Predictions, written before the run
+
+1. **The wing stops driving the spin:** its C_n at 0.85 is between −0.010 and +0.005 at α 50 to 70° (it was +0.030 to +0.039).
+2. **The whole C_n turns to resist it** at 40 to 70° and 0.85, at −0.010 to −0.030.
+3. **That's still short of the tunnel's** −0.030 to −0.057, by about half. The rest would be the fuselage, which in the model gives no yaw when it turns.
+4. **C_A when not turning goes aft** at 30 to 40°, to between 0 and +0.08, still under the tunnel's +0.18.
+5. **C_N and C_m change by under 3%,** and C_l by under 20%.
