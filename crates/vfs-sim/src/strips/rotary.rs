@@ -1,0 +1,254 @@
+//! The strips against a rotary balance (docs/design/m7-strip-rotary-balance.md): NASA CR-3097's
+//! model B, a 1/6.5-scale airplane with the 172's shape, held at an angle of attack and spun
+//! about the wind. Static evaluations of the model at the same conditions, with no propeller.
+//! Reported only, not a gate. Test-only.
+use vfs_core::math::{DEG, Vec3, add, cross, scale, sub};
+
+use super::evaluate::{Commands, Downwash, Failure, Input, Scratch, try_evaluate_with};
+use super::flight::Harness;
+use super::gate_h::the_harness;
+use super::geometry::{FIN, TAIL, WING};
+
+/// Ω b/2V: the report's nominal values at which its charts were read.
+const RATES: [f64; 3] = [0.45, 0.65, 0.85];
+
+/// One α's reads. The odd coefficients are half the difference between the clockwise read and
+/// the counterclockwise one, which drops the model's and the tunnel's own asymmetry; negative
+/// resists the rotation. The even ones are at no rotation, then the mean of the two directions
+/// at 0.45 and 0.85.
+struct Read {
+    alpha: f64,
+    /// Figures A1 and A2, by RATES.
+    yaw: [f64; 3],
+    roll: [f64; 3],
+    /// Figure A67, the fin off.
+    yaw_without_fin: [f64; 3],
+    /// Figures A4, A6 and A3.
+    normal: [f64; 3],
+    axial: [f64; 3],
+    pitch: [f64; 3],
+}
+
+const fn half([a, b, c]: [f64; 3], [x, y, z]: [f64; 3]) -> [f64; 3] {
+    [0.5 * (x - a), 0.5 * (y - b), 0.5 * (z - c)]
+}
+
+/// The reads, counterclockwise then clockwise, in RATES' order.
+#[rustfmt::skip]
+const READS: [Read; 8] = [
+    Read { alpha: 30.0, yaw: half([0.005, 0.011, 0.018], [-0.004, -0.014, -0.026]),
+        roll: half([0.040, 0.075, 0.134], [-0.037, -0.081, -0.147]),
+        yaw_without_fin: half([-0.001, 0.001, 0.001], [-0.002, -0.004, -0.006]),
+        normal: [1.03, 1.18, 1.69], axial: [0.175, 0.165, 0.075], pitch: [-0.50, -0.64, -0.875] },
+    Read { alpha: 40.0, yaw: half([0.005, 0.011, 0.025], [-0.006, -0.017, -0.035]),
+        roll: half([0.039, 0.060, 0.101], [-0.036, -0.066, -0.106]),
+        yaw_without_fin: half([0.006, 0.007, 0.014], [-0.008, -0.013, -0.022]),
+        normal: [1.19, 1.35, 1.89], axial: [0.18, 0.17, 0.075], pitch: [-0.64, -0.80, -1.095] },
+    Read { alpha: 50.0, yaw: half([0.004, 0.012, 0.035], [-0.007, -0.019, -0.044]),
+        roll: half([0.027, 0.053, 0.088], [-0.031, -0.058, -0.092]),
+        yaw_without_fin: half([0.009, 0.017, 0.025], [-0.014, -0.019, -0.032]),
+        normal: [1.32, 1.51, 1.95], axial: [0.12, 0.145, 0.12], pitch: [-0.81, -1.00, -1.27] },
+    Read { alpha: 55.0, yaw: half([0.003, 0.016, 0.042], [-0.002, -0.018, -0.049]),
+        roll: half([0.025, 0.050, 0.076], [-0.023, -0.047, -0.075]),
+        yaw_without_fin: half([0.011, 0.021, 0.031], [-0.014, -0.025, -0.035]),
+        normal: [1.34, 1.52, 1.97], axial: [0.08, 0.095, 0.10], pitch: [-0.875, -1.07, -1.335] },
+    Read { alpha: 60.0, yaw: half([0.004, 0.017, 0.046], [-0.004, -0.023, -0.052]),
+        roll: half([0.022, 0.043, 0.063], [-0.016, -0.039, -0.066]),
+        yaw_without_fin: half([0.013, 0.023, 0.036], [-0.015, -0.025, -0.038]),
+        normal: [1.36, 1.57, 2.07], axial: [0.115, 0.10, 0.05], pitch: [-0.945, -1.16, -1.43] },
+    Read { alpha: 70.0, yaw: half([0.012, 0.027, 0.050], [-0.010, -0.031, -0.064]),
+        roll: half([0.013, 0.026, 0.040], [-0.008, -0.028, -0.043]),
+        yaw_without_fin: half([0.018, 0.028, 0.037], [-0.019, -0.032, -0.047]),
+        normal: [1.43, 1.67, 2.08], axial: [0.04, 0.04, 0.22], pitch: [-1.07, -1.26, -1.475] },
+    Read { alpha: 80.0, yaw: half([0.019, 0.033, 0.058], [-0.018, -0.038, -0.061]),
+        roll: half([0.004, 0.008, 0.013], [-0.001, -0.007, -0.014]),
+        yaw_without_fin: half([0.023, 0.032, 0.046], [-0.027, -0.039, -0.045]),
+        normal: [1.48, 1.76, 2.23], axial: [-0.055, 0.0, 0.295], pitch: [-1.19, -1.37, -1.56] },
+    Read { alpha: 90.0, yaw: half([0.020, 0.037, 0.064], [-0.020, -0.037, -0.060]),
+        roll: half([-0.009, -0.013, -0.021], [0.011, 0.015, 0.015]),
+        yaw_without_fin: half([0.020, 0.029, 0.040], [-0.027, -0.035, -0.044]),
+        normal: [1.50, 1.76, 2.33], axial: [-0.035, 0.0, 0.26], pitch: [-1.25, -1.45, -1.70] },
+];
+
+/// Figure A13 less figure A1: the yaw that 25° of right rudder adds in a left spin, where it's
+/// the recovery's rudder, then in a right one, by RATES. Positive is to the right.
+const RUDDER: [(f64, [f64; 3], [f64; 3]); 8] = [
+    (30.0, [0.006, 0.010, 0.014], [0.009, 0.012, 0.016]),
+    (40.0, [0.003, 0.005, 0.006], [0.005, 0.008, 0.008]),
+    (50.0, [0.000, 0.001, 0.002], [0.004, 0.004, 0.007]),
+    (55.0, [-0.002, -0.002, -0.003], [0.000, -0.001, 0.003]),
+    (60.0, [-0.001, 0.000, -0.001], [0.001, 0.004, 0.004]),
+    (70.0, [0.000, 0.001, -0.001], [0.004, 0.005, 0.004]),
+    (80.0, [0.001, -0.002, 0.000], [0.003, 0.004, 0.003]),
+    (90.0, [0.000, 0.000, -0.004], [0.001, 0.002, 0.000]),
+];
+
+/// The model at one condition: the forces C_A, C_Y and C_N, the moments C_l, C_m and C_n about
+/// the MAC's quarter chord at the datum's height, and C_n by the wing, tail, fin and body.
+#[derive(Debug, Clone, Copy)]
+struct Held {
+    axial: f64,
+    side: f64,
+    normal: f64,
+    moment: Vec3,
+    yaw: [f64; 4],
+}
+
+/// `h` at `alpha` in still air away from the ground, turning clockwise at `rate` = Ω b/2V about
+/// the wind through the quarter chord (the report's spin radius 0), with no propeller.
+fn held(h: &Harness, alpha: f64, rate: f64, commands: Commands, sc: &mut Scratch) -> Result<Held, Failure> {
+    const SPEED: f64 = 25.0;
+    const DENSITY: f64 = 1.225;
+    let (sin, cos) = (vfs_core::fdlibm::oracle::sin(alpha), vfs_core::fdlibm::oracle::cos(alpha));
+    let along = [cos, 0.0, sin];
+    let center = [h.p.reference.mean_point[0], 0.0, 0.0];
+    let input = Input {
+        point: center,
+        velocity: scale(along, SPEED),
+        rates: scale(along, rate * 2.0 * SPEED / h.a.wing_span),
+        density: DENSITY,
+        commands,
+        ground: None,
+        thrust_n: 0.0,
+    };
+    let out = try_evaluate_with(&h.p, &h.settings, &input, Downwash::Instant, sc)?;
+    let qs = 0.5 * DENSITY * SPEED * SPEED * h.a.wing_area;
+    let (b, c) = (h.a.wing_span, h.a.chord);
+    let about = sub(out.moment, cross(center, out.force));
+    let mut yaw = [0.0; 4];
+    for k in [WING, TAIL, FIN] {
+        for (strip, r) in h.p.systems[k].strips.iter().zip(&sc.work[k].records) {
+            let one = add(cross(sub(strip.reference, center), add(r.lift, r.drag)), r.moment);
+            yaw[k] += one[2] / (qs * b);
+        }
+    }
+    let total = about[2] / (qs * b);
+    yaw[3] = total - yaw[0] - yaw[1] - yaw[2];
+    Ok(Held {
+        axial: -out.force[0] / qs,
+        side: out.force[1] / qs,
+        normal: -out.force[2] / qs,
+        moment: [about[0] / (qs * b), about[1] / (qs * c), total],
+        yaw,
+    })
+}
+
+/// The run: reported only.
+#[test]
+#[ignore = "the strips against NASA CR-3097's rotary balance, reported only: by hand, in release, once, its output committed before it's read"]
+fn the_strips_against_the_rotary_balance() {
+    let h = the_harness();
+    let mut sc = h.scratch();
+    let neutral = Commands::default();
+    println!("the strips, no propeller, surfaces neutral; CR-3097's model B; Ω b/2V clockwise\n");
+    println!("odd in the rotation, model | tunnel; negative resists it");
+    println!(
+        "   α  Ωb/2V       C_n             C_n, no fin          C_l         wing     tail     fin     body"
+    );
+    for r in &READS {
+        for (i, rate) in RATES.into_iter().enumerate() {
+            match held(&h, r.alpha * DEG, rate, neutral, &mut sc) {
+                Ok(m) => println!(
+                    "{:4.0}  {rate:.2}  {:+.4} | {:+.4}  {:+.4} | {:+.4}  {:+.4} | {:+.4}  {}",
+                    r.alpha,
+                    m.moment[2],
+                    r.yaw[i],
+                    m.moment[2] - m.yaw[FIN],
+                    r.yaw_without_fin[i],
+                    m.moment[0],
+                    r.roll[i],
+                    m.yaw.map(|v| format!("{v:+.4}")).join("  ")
+                ),
+                Err(e) => println!("{:4.0}  {rate:.2}  no result: {e}", r.alpha),
+            }
+        }
+    }
+    println!("\neven in the rotation, model | tunnel; C_A positive aft");
+    println!("   α  Ωb/2V      C_N            C_A            C_m");
+    for r in &READS {
+        for (i, rate) in [0.0, 0.45, 0.85].into_iter().enumerate() {
+            match held(&h, r.alpha * DEG, rate, neutral, &mut sc) {
+                Ok(m) => println!(
+                    "{:4.0}  {rate:.2}  {:+.3} | {:+.3}  {:+.3} | {:+.3}  {:+.3} | {:+.3}",
+                    r.alpha, m.normal, r.normal[i], m.axial, r.axial[i], m.moment[1], r.pitch[i]
+                ),
+                Err(e) => println!("{:4.0}  {rate:.2}  no result: {e}", r.alpha),
+            }
+        }
+    }
+    println!(
+        "\nC_n that full right rudder adds: the model's 16.2° | the tunnel's 25°; positive is to the right"
+    );
+    println!("   α   left spin at 0.45, 0.65, 0.85                    right spin");
+    let right = Commands { rudder: right_rudder(&h, &mut sc), ..neutral };
+    for (alpha, left, clockwise) in RUDDER {
+        let mut row = |side: f64, tunnel: [f64; 3]| {
+            RATES
+                .into_iter()
+                .zip(tunnel)
+                .map(|(rate, t)| {
+                    let of = |c, sc: &mut Scratch| held(&h, alpha * DEG, side * rate, c, sc);
+                    match (of(right, &mut sc), of(neutral, &mut sc)) {
+                        (Ok(a), Ok(b)) => format!("{:+.4} | {t:+.3}", a.moment[2] - b.moment[2]),
+                        _ => "no result".into(),
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("  ")
+        };
+        println!("{alpha:4.0}   {}   {}", row(-1.0, left), row(1.0, clockwise));
+    }
+    println!("\nthe wing's section alone, its polar: C_N and C_A on its own chord");
+    let polar = &h.p.polars[h.p.systems[WING].strips[0].polar];
+    for deg in [16.0, 18.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0_f64] {
+        let c = polar.at(deg * DEG);
+        let (sin, cos) = (vfs_core::fdlibm::oracle::sin(deg * DEG), vfs_core::fdlibm::oracle::cos(deg * DEG));
+        println!("{deg:5.0}  C_N {:+.3}  C_A {:+.3}", c.cl * cos + c.cd * sin, c.cd * cos - c.cl * sin);
+    }
+}
+
+/// The rudder command that yaws the model right at α 5°, not turning.
+fn right_rudder(h: &Harness, sc: &mut Scratch) -> f64 {
+    let mut yaw = |rudder| {
+        let c = Commands { rudder, ..Commands::default() };
+        held(h, 5.0 * DEG, 0.0, c, sc).expect("an attached state").moment[2]
+    };
+    if yaw(1.0) > yaw(-1.0) { 1.0 } else { -1.0 }
+}
+
+/// The conventions, at an attached state: right rudder is the airplane's own (+1), a clockwise
+/// turn is resisted in roll, its mirror gives the mirrored moments, and with no turn there's no
+/// roll or yaw.
+#[test]
+fn the_conventions_hold_where_the_flow_is_attached() {
+    let h = the_harness();
+    let mut sc = h.scratch();
+    assert_eq!(right_rudder(&h, &mut sc), 1.0);
+    let mut at = |rate| held(&h, 5.0 * DEG, rate, Commands::default(), &mut sc).unwrap();
+    let (one, two, still) = (at(0.05), at(-0.05), at(0.0));
+    assert!(one.moment[0] < -0.01, "{one:?}");
+    for (a, b) in [
+        (one.moment[0], -two.moment[0]),
+        (one.moment[1], two.moment[1]),
+        (one.moment[2], -two.moment[2]),
+        (one.normal, two.normal),
+        (one.axial, two.axial),
+        (one.side, -two.side),
+        (one.yaw.iter().sum(), one.moment[2]),
+        (still.moment[0], 0.0),
+        (still.moment[2], 0.0),
+    ] {
+        assert!((a - b).abs() < 1e-9, "{a} {b}: {one:?} {two:?} {still:?}");
+    }
+    assert!(still.normal > 0.3 && still.moment[1].abs() < 0.5, "{still:?}");
+}
+
+/// The half-differences keep the charts' sign: at every α but 90°, where the roll drives, the
+/// tunnel's rotation is resisted in yaw and roll at 0.85.
+#[test]
+fn the_reads_resist_the_rotation() {
+    for r in &READS {
+        assert!(r.yaw[2] < 0.0 && r.yaw_without_fin[2] < 0.0, "α {}", r.alpha);
+        assert_eq!(r.roll[2] < 0.0, r.alpha < 90.0, "α {}", r.alpha);
+    }
+}
