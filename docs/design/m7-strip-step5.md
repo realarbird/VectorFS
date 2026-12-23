@@ -87,10 +87,17 @@ By m7-strip-b.md's section 3, approved:
 - The engine pauses with `PauseReason::AeroSolveFailed { tick, substep, system, reason }`. It commits nothing: no input,
   state, memory, noise, tick or terrain answer. Resuming tries the tick again.
 
-**An accepted state can always be read.** The sensors evaluate the forces at the accepted state (item 7). If that failed
-after the commit, the snapshot itself would be an error. So the tick ends by evaluating the forces at its accepted state,
-with its new memory and its own controls, and fails if they do. `from_state` and `reset` do the same with the starting
-state. This costs one more evaluation a tick.
+**An accepted state can always be read.** The sensors evaluate the forces at the accepted state (item 7), and a failure
+there must not turn the snapshot into an error, or hide a crash.
+- **The snapshot's frame** then reads the forces without the airframe, its stall value 0, and is marked `valid: false`.
+  The next tick's first stage meets the same state, and pauses the engine with the typed reason.
+- **The frame a tick starts from,** which the autopilot flies on, is strict: its failure fails the tick.
+- **A tick that crashes** keeps the memory it started with, and works out no targets: the wreck's pose may have none, and
+  nothing reads the memory after it.
+
+*Amended 23 December, before any code.* The first version (`517e5c2b`) ended each tick with one more evaluation, so that
+a failure would come before the commit. It wouldn't have held with the wind group, whose sensors read a field prepared
+at the new state, or after a crash.
 
 The app's message for the new pause reason is step 7's. Nothing can reach it before then.
 
@@ -110,7 +117,7 @@ The autopilot disconnects on the same stall value.
 2. **S2, the guard.** On the ground factory and the wind factory, each with the group, the memory, and both: every entry
    point that step 1's gate 3 lists refuses them without the guard, takes the matched pair with it, still refuses the
    mismatched two, and refuses again once it drops. A definition or a memory that its check refuses is refused with the
-   guard as well.
+   guard as well. With the guard, the engine refuses to record or replay with the group.
 3. **S3, airborne identical to the harness, without systems.** The branch, from the harness's start and with its
    controls tick by tick, gives the harness's state and memory **to the bit at every tick**, on:
    - the three hands-off 60 s flights step 4 reports (90 kt clean, 80 kt at flaps 10 and 30);
@@ -125,19 +132,21 @@ The autopilot disconnects on the same stall value.
 
    Each crosses between the air and the ground, so the hand-over is in it.
 6. **S6, a failed tick commits nothing.** A failure is planted in each RK stage, in each contact substep, in the targets
-   and in the last evaluation, one at a time.
+   and in the frame the tick starts from, one at a time.
    - The engine pauses with the typed reason, and its state, both memories, the wind's memory, the autopilot, the
      inputs, the tick and the terrain answers are as before the tick, to the bit.
    - With the fault gone, resuming flies on identically to a flight that never failed.
-   - A starting state whose forces fail is refused.
+   - With the failure planted in the snapshot's frame alone, the snapshot is returned, not valid, with no airframe force
+     and no stall. The state is unchanged, and the next tick flies as if nothing had failed.
+   - A tick that crashes ends as `Crashed`, its memory the one it started with, even with the targets' failure planted.
 7. **S7, resume.** From the state and memory at 10 s alone, in the air and in the landing roll, the next 20 s are
    identical to the uninterrupted flight's at every tick.
 8. **S8, the wind.**
    - With the wind group at zero intensity, every tick is identical to the flight without the group, to the bit, but
      for the wind's own memory and frame.
-   - In a synthetic field with a mean, a gust and all three rotary gusts, each strip's onset less its onset without the
-     gradient is −J (r − CG), worked out in the test from the field's definition, within 1e-12 of the airspeed. The body
-     element's force and the hub's speed are unchanged to the bit.
+   - In a synthetic field with a mean, a gust and all three rotary gusts, each strip's onset differs from its onset
+     without the gradient by J (r − CG), worked out in the test from the field's definition, within 1e-12 of the
+     airspeed. The body element's force and the hub's speed are unchanged to the bit.
    - Each rotary gust alone gives a moment of the same sign as the legacy's about its own axis.
    - A tick that fails on the strips doesn't advance the noise.
 9. **S9, the legacy's airframe isn't read.** With the group, changing the lift slope, area and incidence of all four
@@ -156,7 +165,8 @@ The autopilot disconnects on the same stall value.
 - `systems::finish` or `allocate` left out;
 - the gradient added instead of subtracted, taken from the datum, left out of the tail, or scaled by the fin's factor;
 - the sensors' stall from the legacy;
-- the last evaluation left out;
+- the snapshot's failure returned as an error, or its frame left valid;
+- the targets worked out after a crash;
 - the guard left on after a panic;
 - the strips admitted without the ground group.
 
@@ -167,9 +177,8 @@ flight without it; and how many strips evaluations a tick makes.
 
 - S3 to S5 pass to the bit, except perhaps for the sign of a zero. The harness adds its factors' corrections, which are
   0 at 1, and adding 0 turns −0 into 0. If that shows, it's reported, and the harness is the one to change.
-- A tick makes 8 evaluations or wing solves with its sensors: four stages, the targets, the last evaluation, and the
-  sensors before and after. From step 3's costs that's about 0.18 ms in free air and 0.86 ms in ground effect, on the
-  cloud VM.
+- A tick makes 7 evaluations or wing solves with its sensors: four stages or substeps, the targets, and the sensors
+  before and after. From step 3's costs that's about 0.15 ms in free air and 0.75 ms in ground effect, on the cloud VM.
 
 ## Not in step 5
 
@@ -183,5 +192,5 @@ flight without it; and how many strips evaluations a tick makes.
 
 1. **The memory once a tick on the ground,** in place of step 3's answer 5: agreed?
 2. **No cache,** with the definition prepared in each public call: agreed, until step 6 measures it?
-3. **The last evaluation inside the tick,** so an accepted state can always be read: agreed, at one evaluation's cost?
+3. **A snapshot whose strips fail** is returned, marked not valid, and the next tick pauses with the reason: agreed?
 4. **The gradient** read by the strips and their lags, but not by the body element or the propeller: agreed?
