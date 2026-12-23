@@ -115,7 +115,8 @@ its starting point, not replace the table.
 ## The order
 
 1. The measurement: done. The fit waits for the twist.
-2. The twist's source, then a decision on it. **Then the real air fit can run,** if question 1 is answered yes.
+2. The twist's source, then a decision on it. **After that nothing here holds up the real
+   air fit,** if question 1 is answered yes. Its other conditions stand (D1 to D7 ruled on, the handbook's pages, the selection's hash).
 3. The 4412's curves, then the drag's proposal. It can go on beside the fit.
 4. The fuselage's note, the same.
 5. One revision of the profile with everything approved, then slice 2's gates once (m7-calibration-gates-rerun.md), the rotary balance
