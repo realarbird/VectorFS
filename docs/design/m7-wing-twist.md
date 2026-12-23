@@ -1,6 +1,6 @@
 # M7: the 172's wing twist, from Cessna's manual
 
-Status, 23 December 2026: the source is found and the run is read. **With the manual's shape all 20 test spins still leave the stall, but no more of them end as the F 172N's did than today.** The predictions were frozen at `9f12393b`, before any code. Test-only. The profile doesn't change until the review of m7-strip-profile-changes.md rules on it.
+Status, 23 December 2026: the source is found and the run is read. **With the manual's twist and stabilizer, the new drag and the pull, all 20 test spins stop, by the rule as frozen.** They still start too easily. The predictions were frozen at `9f12393b` and `ba3b35c4`, before the code. Test-only. The profile doesn't change until the review of m7-strip-profile-changes.md rules on it.
 
 ## The source
 
@@ -98,3 +98,36 @@ The manual's −3°30' against our −1.5°, the legacy model's, which has no so
 | Any row moves by 0.05 u or more | The stabilizer has to go in before the air fit, by the rule already proposed, with the twist |
 | No row does | It can wait, but slice 2's gates would then rerun twice |
 | Version 3 leaves 3 or more in the stall | A finding for the review to weigh. The stabilizer isn't proposed for this revision until its cause is known |
+
+### The stabilizer's result
+
+`78-stabilizer-rows.txt` and `79-stabilizer-spins.txt`, committed unread at `dbaf25fe`; the code is `77-manuals-stabilizer.patch`, on no branch.
+
+| The spins | Never leave the stall | Don't stop, by the rule | End as the F 172N's did | Idle entries that spin |
+| --- | --- | --- | --- | --- |
+| As it is | 6 of 20 | 6 | 8 | 8 of 8 |
+| 1. The stabilizer alone | 11 | 11 | 7 | 8 |
+| 2. The manual's wing and stabilizer | 4 | 4 | 8 | 8 |
+| The drag, the pull and the manual's wing (above) | 0 | 6 | 8 | 8 |
+| **3. All of it** | **0** | **0** | **10** | **7** |
+
+| The rows | Largest move | The three stalls |
+| --- | --- | --- |
+| 1. The stabilizer alone | 0.054 u, a level speed | 0.008 to 0.009 u |
+| 2. The manual's wing and stabilizer | 0.32 u, a level speed | 0.17 to 0.21 u |
+| 3. All of it | 0.32 u, a level speed | 0.18 to 0.23 u |
+
+| Prediction | Held? |
+| --- | --- |
+| 1. The rows, the stabilizer alone: under 0.15 u, and no stall by 0.05 u | **Yes** |
+| 2. The rows, version 2: 0.2 to 0.5 u, on a stall row | **In part:** the size holds, but the largest is a level speed at 8,000 ft |
+| 3. The stabilizer alone: 5 to 9 never leave the stall | **No: 11.** The direction was right and the size wasn't |
+| 4. All of it: 0 to 2 never leave, 5 to 10 don't stop, 7 to 9 end as the F 172N's, all idle entries spin | **In part:** 0 never leave. The other three are each better than predicted: 0, 10 and 7 |
+
+**By the table, the first row applies:** four of the 40 rows move by 0.051 to 0.054 u, so the stabilizer goes in before the air fit, with the twist. The third row doesn't apply.
+
+What it shows:
+1. **With all four changes every one of the 20 stops, by the rule as frozen.** The harness's rudder isn't touched. m7-wing-in-the-turn.md's question about centering the rudder is no longer needed for these flights.
+2. **The stabilizer needs the drag.** Alone, or with the wing alone, it makes the flat spin at 70 to 75° more common. With the new drag and the pull, no flight ends there.
+3. **Why it removes the six dives isn't tested.** The stop came from a change made on its source, and nothing was tuned to get it. But some of these entries are close to a coin flip, so 0 against 6 is worth more than 10 against 8.
+4. **The spins still start too easily:** seven of the eight idle entries spin, and the F 172N's never did. That's the largest disagreement left.

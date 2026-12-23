@@ -181,5 +181,5 @@ The rule counts a spin as stopped when the turn stays under 15°/s for a second.
 ## What I propose, for review
 
 1. **One revision of the profile with all three,** once the twist has a source or a ruling (m7-strip-profile-changes.md, questions 2, 3 and 5).
-2. **The stop rule isn't changed here.** I'd ask whether a recovery should center the rudder once the airplane is out of the stall. That's the harness's rule and needs its own review.
+2. **The stop rule isn't changed here.** I'd ask whether a recovery should center the rudder once the airplane is out of the stall. That's the harness's rule and needs its own review. *Added late on 23 December:* with the manual's stabilizer as well, all 20 stop with the harness as it is (m7-wing-twist.md), so this question can wait.
 3. **The tunnel's C_n stays a check on the method,** with the tunnel's own wing, and isn't used as a target for the full-size airplane.

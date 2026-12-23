@@ -1,7 +1,7 @@
 # M7: three changes to the strips' data, and which of them the air fit must wait for
 
 The lead, 23 December 2026. **Status: a plan for review, its first measurement run; revised after the review request.** Nothing in the
-profile, the model or a gate changes here. **The result: the air fit has to wait for the twist alone.**
+profile, the model or a gate changes here. **The result: the air fit has to wait for the twist, and for the stabilizer added since.**
 
 **Revised since `018d4075`:** the NACA 4412's curves are read (section 1), and they replace that version's proposal for the drag. Question 2 changes
 with it. A second measurement covers the new proposal, and **none of the fit's 40 rows moves.**
@@ -10,7 +10,8 @@ with it. A second measurement covers the new proposal, and **none of the fit's 4
 - **The fuselage's change is withdrawn.** NASA's own fuselage gives no yaw when it turns, as ours doesn't.
 - **A new one takes its place:** the wing's pull along its chord deep in the stall, which two measured sections have and ours doesn't.
 - **The twist matters most, and now has a source** (m7-wing-twist.md): Cessna's manual gives 3°, all of it outboard of the strut. That shape alone frees all 20 of the test spins.
-- Sections 2 and 4, the order and questions 3 to 5 say so below.
+- **The stabilizer joins them,** −3°30' from the same page. With all four, every one of the 20 stops.
+- Sections 2 and 4, the order and questions 3 to 6 say so below.
 
 Claude2's comparison with NASA's rotary balance (m7-strip-rotary-balance.md, on its branch) proposes three changes, "decided
 before the air file is frozen":
@@ -48,7 +49,7 @@ for such a change. Any other change is decided before the real fit runs.
    move by less than 0.05 u, which is 0.15 KCAS.
 2. **Twist:** the stalls come 0.5 to 1.5 KCAS faster, 0.2 to 0.5 u. The level speeds move by up to 0.5 KTAS, 0.5 u. The climbs
    move by less than 0.15 u.
-3. **So the fit has to wait for the twist alone.**
+3. **So the fit has to wait for the twist alone** (and for the stabilizer, measured later: m7-wing-twist.md).
 
 ### The result
 
@@ -199,5 +200,5 @@ angle or rate. The plan is kept as it was written:
    solve's gates rerun for it? And is it right to leave the plate's drag alone?
 3. **The twist:** the manual's shape and 3°, as section 3 has it? And the root at 1.5°, from the second-hand Jane's figure, or our 2.0° until someone reads a source?
 4. **The fuselage:** withdrawn, so there's nothing to decide. Do you agree that CR-3246's body alone settles it?
-5. **The drag, the deep pull and the twist together?** I propose one revision with all three. Without the twist, 2 of the 20 test spins never leave the stall. Without the deep pull 4 don't, measured with the even twist (m7-wing-in-the-turn.md).
-6. **The stabilizer:** does −3°30' from the same manual join this revision, so that slice 2's gates rerun once? It isn't flown or measured yet, and I'd do that first.
+5. **The drag, the deep pull and the twist together?** I propose one revision with all three, and the stabilizer (question 6). Without the twist, 2 of the 20 test spins never leave the stall. Without the deep pull 4 don't, measured with the even twist (m7-wing-in-the-turn.md).
+6. **The stabilizer:** −3°30', from the same manual, in the same revision? I propose yes. It moves four of the 40 rows by just over 0.05 u, so it can't wait for the fit. With it and the other three, all 20 test spins stop (m7-wing-twist.md). Alone it makes the flat spin worse, so it shouldn't go in without the drag.
