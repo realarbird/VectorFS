@@ -1,7 +1,8 @@
-# M7 slice 2, step 5: the engine branch behind the guard (plan and gates, before code)
+# M7 slice 2, step 5: the engine branch behind the guard
 
-The lead, 23 December 2026. **Status: for review, docs only. Nothing is coded.** The user asked for work that doesn't
-wait on the open reviews, so the code follows this note on the lead's branch. It doesn't land before its review.
+The lead, 23 December 2026. **Status: coded, every gate passes, for review with the plan.** The user asked for work
+that doesn't wait on the open reviews, so the code followed this note on the lead's branch. It doesn't land before its
+review. "As run", at the end, has the results and what differs from the plan.
 
 It's step 5 of m7-strip-aerodynamics.md's order: "The engine branch behind the guard, airborne and in contact mode:
 production identical to the harness." It builds on:
@@ -199,3 +200,119 @@ flight without it; and how many strips evaluations a tick makes.
 2. **No cache,** with the definition prepared in each public call: agreed, until step 6 measures it?
 3. **A snapshot whose strips fail** is returned, marked not valid, and the next tick pauses with the reason: agreed?
 4. **The gradient** read by the strips and their lags, but not by the body element or the propeller: agreed?
+
+*Added with the as-run:*
+
+5. **The planted bug that changes nothing** ("The planted bugs", below): is it right to take it off the list?
+6. **The dive that ends in a failed solve** ("A finding", below): leave it, or end the tick as crashed when a stage is under
+   the crash height?
+
+## As run
+
+The code is `c1ff10f5` (`af5ec0d3` and one fix, below) on `claude/wizardly-heisenberg-lvugku`. The plan and its gates
+are `47bbd60c`, before any code.
+
+**Every gate passes.** The figures are in `m7-strip-runs/59-step5-gates-release.txt`.
+
+| Gate | Result |
+| --- | --- |
+| S1 | Full verify at `c1ff10f5`: 80 results, 1,333 passed, 0 failed, 81 ignored. Windows and macOS lint clean |
+| S2 | Passes on both factories. A panic drops the guard |
+| S3 | Identical at every tick: the three 60 s flights, and all 27 of gate 7 revision 1's flights, its four ungated ones too |
+| S4 | Identical: three flights of 1,200 ticks, and one with the autopilot's draw. Gate H passes unchanged |
+| S5 | Identical at every live tick: the handbook take-off (4,382) and landing (2,088); checks 7 (4,941) and 8 (4,108) with systems |
+| S6 | Every planted failure commits nothing and pauses with its reason, and the resumed flight is identical |
+| S7 | Identical for the next 2,400 ticks, in the air and in the landing roll, from 27.3 m/s |
+| S8 | Identical at zero intensity. Onsets are off J (r − CG) by at most 4.5e-15 m/s, at 42.8 m/s. All three rotary gusts have the legacy's signs |
+| S9 | Nothing changes |
+| S10 | The load factor is within 1.5e-8 of the path's. The autopilot goes off at a warning of 0.850 |
+
+The rotary gusts' moments about their own axes, N·m at +0.05 rad/s, the strips' and then the legacy's: roll +663 and
++727, pitch −283 and −369, yaw −123 and −119.
+
+### What S1 caught
+
+The first full verify, at `af5ec0d3`, failed one existing test, `the_wind_model_refuses_the_strip_group_and_its_memory`.
+With the guard off, the wind model still refused a strip aircraft, but for its model ID and not for the group.
+`c1ff10f5` fixes the code: the strips' IDs exist only where the guard is held. The test wasn't edited.
+
+### What differs from the plan
+
+1. **S1 allowed one kind of edit to existing tests,** naming the evaluator's new input field as None. Two more literals
+   needed the same: they build `evaluate.rs`'s own `Flow`, which carries the gradient too. No assertion changed.
+2. **Four of the S gates' tests failed on their first run.** Each was the test's entry and not the code, and no gate's
+   rule changed:
+   - S4's draw left no trace, since the alternator carried it. The test now flies with the alternator off.
+   - S6's crash was entered so steeply that the wing's solve failed first (below). It's now a 45° dive.
+   - S8's body element moved with the deflected controls' own section moment. The test now sets the controls to 0.
+   - S10's autopilot went off early, because at idle the vacuum doesn't hold its gyros. The stall is now flown at a
+     throttle of 0.1 with the flaps at 30, the elevator coming aft slowly and the autopilot holding heading only.
+3. **The prediction about a zero's sign** didn't show: no tick differs from the harness even there.
+
+### A finding: a dive that ends in a failed solve
+
+The wing's solve fails its check when the nose is 75° or more down and the CG is very low: under about 0.3 m at 75°, and
+under about 0.4 m at 89°. At 60° or less nose down, no height from −2 to 1 m failed.
+- **That's under the crash height,** 0.4 m, so an airborne tick can only meet it in a middle stage, falling faster than about
+  200 m/s (390 kt). The engine then pauses with `AeroSolveFailed` where it should end as crashed, and a retry fails again.
+- **It has happened once:** S6's first crash entry, a 75° dive at 260 m/s from about 2 m.
+- I then flew 200 short dives, at 40 to 260 m/s and 20 to 89° down, each speed and angle from 10 heights. 141 crashed as
+  they should, 59 were still flying at the end, and none ended on a failed solve. So it depends on the exact height.
+- **Nothing is changed for it.** It's far past what this airplane reaches, and the pause is fail-closed. If the review wants
+  it closed, the simplest rule is that a stage under the crash height ends the tick as crashed.
+
+### The cost, reported
+
+Release, on the cloud VM, 1,200 engine ticks each (`m7-strip-runs/58-step5-tick-cost-release.txt`), µs:
+
+| | With the strips, median and p99 | Without | The strips add |
+| --- | --- | --- | --- |
+| In the air | 953, 1,039 | 384, 507 | 569 |
+| On the runway | 1,939, 1,990 | 851, 898 | 1,088 |
+
+- **A tick makes 7 evaluations, as predicted. They cost more than predicted,** which was 150 µs in the air and 750 µs on
+  the runway.
+- **About 240 µs of it is checking and preparing the definition,** which happens three times a tick: for the frame it starts
+  from, the tick, and the snapshot. That's 42 and 39 µs each time. My prediction left it out, though the probe had
+  measured it.
+- The rest is 47 µs an evaluation in the air and 121 on the runway. Step 3 measured 23 and 108 in a tight loop. I haven't
+  traced the difference.
+- A tick has 8,333 µs, so nothing is late. **Question 2, no cache, is worth more thought than the plan gave it.** Keeping
+  the prepared definition in the engine would save most of the 240 µs. I'd still leave it to step 6, whose gate measures it.
+
+### The planted bugs
+
+Each was planted alone at `c1ff10f5` and run once against the S gates and step 1's refusals. **20 of the 21 fail a gate:**
+
+| Planted | Fails |
+| --- | --- |
+| A stage reads a memory an earlier stage advanced | S3, S4, S5, S6 |
+| The memory advances each contact substep | S5, S6 |
+| The memory's h is a substep's | S3, S4, S5 |
+| The memory is dropped on entering or leaving contact mode | S5 |
+| A failed tick commits its memory | S6 |
+| The strips' moment is left at the datum | S3, S4, S5, S10 |
+| The legacy's airframe is added as well | S3, S4, S5, S7, S9, S10 |
+| **The legacy's rates after a contact substep** | **None** |
+| `systems::finish` is left out | S4, S5 |
+| `systems::allocate` is left out | S4, S5 |
+| The gradient is added | S8 |
+| The gradient is taken from the datum | S8 |
+| The gradient is left out of the tail | S8 |
+| The gradient is scaled by the fin's factor | S8 |
+| The sensors' stall is the legacy's | S9, S10 |
+| The stall horn is the legacy's | S6, S9, S10 |
+| The snapshot's failure is an error | S6 |
+| The snapshot's failed frame is left valid | S6 |
+| The targets are worked out after a crash | S6 |
+| The guard stays on after a panic | S2 |
+| The strips are admitted without the ground group | S2 |
+
+**The plan said every one must fail, so this is a finding for the review.** I think the plan was wrong to list that one, and
+that no gate is missing. After a contact substep only the fuel flow, the RPM's rate and the surfaces' actuators are taken
+from the rates. None of them reads the airframe's aerodynamics, so the legacy's and the split's are the same numbers, and
+the bug changes no output. The split is still the one to use: it skips evaluating four surfaces for nothing. If those
+rates ever came to read the airframe, S9 is the gate that would fail.
+
+The memory's drop on a change of mode is caught by S5 alone, and four of the gradient's by S8 alone, so those gates carry
+the most.
