@@ -13,6 +13,7 @@ has the answer beside the proposal. It uses Claude2's harness (m7-stall-spin-dia
 
 **Corrected later the same day: the fuselage isn't what's missing.** NASA's own fuselage, tested alone, gives no yaw when it turns (m7-fuselage-crossflow.md). Our wing drives
 the turn where NASA's resists it. So items 3 and 5 of "What it shows", and items 1, 3 and 4 of the proposal, name the wrong part. The flights and their numbers stand.
+m7-wing-in-the-turn.md flies them again with the wing's twist and the pull deep in the stall, and all 20 leave the stall.
 
 ## What is flown
 

@@ -6,6 +6,12 @@ profile, the model or a gate changes here. **The result: the air fit has to wait
 **Revised since `018d4075`:** the NACA 4412's curves are read (section 1), and they replace that version's proposal for the drag. Question 2 changes
 with it. A second measurement covers the new proposal, and **none of the fit's 40 rows moves.**
 
+**Changed again on 23 December, after the spins were flown** (m7-wing-in-the-turn.md):
+- **The fuselage's change is withdrawn.** NASA's own fuselage gives no yaw when it turns, as ours doesn't.
+- **A new one takes its place:** the wing's pull along its chord deep in the stall, which two measured sections have and ours doesn't.
+- **The twist matters most.** NASA's 3°, put on our wing alone, frees all 20 of the test spins.
+- Sections 2 and 4, the order and questions 3 to 5 say so below.
+
 Claude2's comparison with NASA's rotary balance (m7-strip-rotary-balance.md, on its branch) proposes three changes, "decided
 before the air file is frozen":
 1. the wing's drag past the stall from a measurement, in place of our estimate;
@@ -140,7 +146,10 @@ number past the stall.
 - When it turns, ours is within 6% (α 40 to 80°, Ω b/2V 0.85). Lowering the plate's drag would spoil the spin to repair a deep stall that doesn't turn, so I'd
   record it and change nothing.
 
-### 2. The turning fuselage
+### 2. The turning fuselage: withdrawn
+
+**Tested and dropped, 23 December.** The method below was run on NASA CR-3246's own fuselage before its measurements were opened, and failed (m7-fuselage-crossflow.md). That fuselage alone gives almost no yaw at any
+angle or rate. The plan is kept as it was written:
 
 - **A source on the forces:** NASA TR R-29 (Polhamus, 1959), "Effect of Flow Incidence and Reynolds Number on Low-Speed Aerodynamic
   Characteristics of Several Noncircular Cylinders With Applications to Directional Stability and Spinning". It measured fuselage-like
@@ -163,14 +172,22 @@ number past the stall.
 - **If no source comes,** the choices are model B's 3° marked Estimated, or none, as now. That's a question for the review.
 - It moves the trims and the stall, so every gate of slice 2 that evaluates the profile reruns.
 
+### 4. The pull deep in the stall: new
+
+- **The fault:** past about 45° our section has almost no force along its chord. The 4412's section pulls forward by 0.06 to 0.09 from 45 to 75°, and the 0012's by 0.02 to 0.08 from 60 to 90° (section 1's table, and TN 3361). I had called that close enough. In a spin the inner
+  wing works at exactly those angles.
+- **The proposal:** from 26 to 90° the force along the chord is the mean of the two, since the 2412's camber is halfway between theirs: −0.025 at 45°, −0.05 at 60°, −0.08 at 72.5° and −0.08 at 90° (the 0012's alone there). It joins the drag's −0.02 at 26°,
+  and returns to the table's own by 110°. The force square to the chord stands, so past 26° this changes the lift as well as the drag.
+- **The fit doesn't read it,** by section 1's result: no row has a strip past 20.5°. I haven't run that measurement again with it.
+
 ## The order
 
 1. The measurement: done. The fit waits for the twist.
 2. The twist's source, then a decision on it. **After that nothing here holds up the real
    air fit,** if question 1 is answered yes. Its other conditions stand (D1 to D7 ruled on, the handbook's pages, the selection's hash).
-3. The drag's proposal (section 1), once reviewed. It can go on beside the fit. **It goes in only together with the fuselage's:** flown alone, it makes the spins worse
-   (m7-spins-let-go.md, 23 December).
-4. The fuselage's note, the same.
+3. The drag's proposal (section 1), once reviewed. It can go on beside the fit. **It doesn't go in alone:** by itself it makes the spins worse
+   (m7-spins-let-go.md).
+4. The pull deep in the stall, with the drag and never without it. (This was the fuselage's note.)
 5. One revision of the profile with everything approved, then slice 2's gates once (m7-calibration-gates-rerun.md), the rotary balance
    comparison, and the spins that don't stop.
 
@@ -183,5 +200,5 @@ number past the stall.
 2. **The drag** (revised): the 4412's let-go, −0.02 by 26°, then Viterna-Corrigan from there, with our lift standing? Or the 4412's lift as well, and the
    solve's gates rerun for it? And is it right to leave the plate's drag alone?
 3. **The twist:** with no source on the 172's own, 3° marked Estimated, or none?
-4. **The fuselage:** a crossflow force on the loft's stations, in its own note?
-5. **The drag and the fuselage together, or neither?** Added 23 December, after the spins were flown (m7-spins-let-go.md). I propose together.
+4. **The fuselage:** withdrawn, so there's nothing to decide. Do you agree that CR-3246's body alone settles it?
+5. **The drag, the deep pull and the twist together?** I propose one revision with all three. Without the twist, 2 of the 20 test spins never leave the stall, and without the deep pull 4 don't (m7-wing-in-the-turn.md).
