@@ -1,7 +1,7 @@
 # M7: three changes to the strips' data, and which of them the air fit must wait for
 
-The lead, 23 December 2026. **Status: a plan for review, with one measurement to run.** Nothing in the profile, the model or a gate
-changes here.
+The lead, 23 December 2026. **Status: a plan for review, its one measurement run.** Nothing in the profile, the model or a gate
+changes here. **The result: the air fit has to wait for the twist alone.**
 
 Claude2's comparison with NASA's rotary balance (m7-strip-rotary-balance.md, on its branch) proposes three changes, "decided
 before the air file is frozen":
@@ -40,6 +40,30 @@ for such a change. Any other change is decided before the real fit runs.
 2. **Twist:** the stalls come 0.5 to 1.5 KCAS faster, 0.2 to 0.5 u. The level speeds move by up to 0.5 KTAS, 0.5 u. The climbs
    move by less than 0.15 u.
 3. **So the fit has to wait for the twist alone.**
+
+### The result
+
+Run once at `4650e07d`; its output was committed unread (`docs/design/m7-calibration-runs/19-rows-beside-profile-changes.txt`).
+
+| Version | Rows identical to the bit | The largest move | The fit reads it? |
+| --- | --- | --- | --- |
+| Drag, low | 37 of 40 | 0.006 u, the stall at flaps 30 | No |
+| Drag, high | 37 of 40 | 0.013 u, the same | No |
+| Twist | 1 of 40, the static RPM | **0.28 u**, the same | **Yes** |
+
+| Prediction | Held? |
+| --- | --- |
+| 1. The drag moves only the stalls, by less than 0.05 u | **Yes.** They come up to 0.04 KCAS slower |
+| 2. The twist: stalls 0.5 to 1.5 KCAS faster | **Yes:** 0.70 to 0.83 |
+| Level speeds by up to 0.5 KTAS | **Yes:** at most 0.22, slower |
+| Climbs by less than 0.15 u | **Not at altitude:** 0.17 u at 10,000 ft and 0.19 at 12,000 |
+| 3. The fit has to wait for the twist alone | **Yes,** by the rule |
+
+I made no prediction for the glide. The twist improves it by 0.06 u.
+
+**What this doesn't show.** It's measured at the estimates, and the fit moves away from them. The drag's margin is about four times under the
+rule, so I don't expect that to matter, but the real run's report should repeat the drag versions at its answer. The spins and slice 2's
+gates do read the drag, so they still have to wait for it.
 
 ## Each change
 
@@ -90,10 +114,10 @@ its starting point, not replace the table.
 
 ## The order
 
-1. The measurement, which decides what the fit waits for.
-2. The twist's source, if the fit reads it.
-3. The 4412's curves, then the drag's proposal.
-4. The fuselage's note.
+1. The measurement: done. The fit waits for the twist.
+2. The twist's source, then a decision on it. **Then the real air fit can run,** if question 1 is answered yes.
+3. The 4412's curves, then the drag's proposal. It can go on beside the fit.
+4. The fuselage's note, the same.
 5. One revision of the profile with everything approved, then slice 2's gates once (m7-calibration-gates-rerun.md), the rotary balance
    comparison, and the spins that don't stop.
 
