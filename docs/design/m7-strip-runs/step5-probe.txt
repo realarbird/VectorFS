@@ -1,0 +1,14 @@
+# A design probe for slice 2's step 5, not a gate: the scratch test isn't committed as code.
+# commit: 9984975d1235d4ecfc920c78fe1d6589cb9ac477, with a scratch switch in ground/taxi.rs that advances the strips' memory after every accepted substep
+# host: 4 CPUs, Intel(R) Xeon(R) Processor, beside no other job
+# run: 2026-12-23, read before it was committed
+running 1 test
+checked_definition median 41.6 us p99 68.0; prepare median 39.2 us p99 54.5
+per substep false, 4 substeps: roll 998.3513 ft, over 50 ft 1577.7065 ft, lift-off 57.6399 KIAS, residual 1.02e-16
+per substep false, 8 substeps: roll 998.3488 ft, over 50 ft 1577.6974 ft, lift-off 57.6396 KIAS, residual 4.91e-17
+per substep false: landing Ok(Landing { ground_roll_ft: 597.4641353616825, touchdown_kias: 50.2169070215418, touchdown_sink: 2.6570885823629347, at_rest_s: 17.399999999999654, residual: 1.0178627446048642e-16, slides: Slides { spun_up: [false, true, true], substeps: 0, largest_normal_n: 0.0 } })
+per substep true, 4 substeps: roll 998.3513 ft, over 50 ft 1577.7068 ft, lift-off 57.6399 KIAS, residual 1.01e-16
+per substep true, 8 substeps: roll 998.3488 ft, over 50 ft 1577.6978 ft, lift-off 57.6396 KIAS, residual 5.51e-17
+per substep true: landing Ok(Landing { ground_roll_ft: 597.4661122301925, touchdown_kias: 50.21692366888851, touchdown_sink: 2.6570988279100707, at_rest_s: 17.399999999999654, residual: 7.620576176122028e-17, slides: Slides { spun_up: [false, true, true], substeps: 0, largest_normal_n: 0.0 } })
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 439 filtered out; finished in 49.30s
