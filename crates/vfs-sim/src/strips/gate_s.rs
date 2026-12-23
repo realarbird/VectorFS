@@ -24,7 +24,7 @@ use super::flight::{Flight, Harness, Shadow, shadowed, trim_strips};
 use super::gate_h::{FULL_FUEL, condition, env, memory_bits, state_bits, the_harness};
 use super::gate7::{Model, flights};
 use super::geometry::{FIN, TAIL, WING, prepare};
-use super::live::{Admit, EVALUATIONS, Fault, Strips};
+use super::live::{Admit, EVALUATIONS, Fault, GROUND_MODEL_ID, GROUND_WIND_MODEL_ID, Strips};
 use super::profile::strip_profile;
 use crate::aerodynamics::{evaluate_forces_legacy_view, evaluate_forces_without_airframe};
 use crate::aircraft::{trainer, trainer_m7_ground, trainer_m7_ground_wind, trainer_with_systems};
@@ -45,10 +45,11 @@ const HANDS_OFF: [(&str, f64, f64); 3] =
 // The guarded installations and their starts.
 
 /// `a` with the profile's strip group, and the model ID its groups go by.
-pub(crate) fn with_group(mut a: AircraftDefinition) -> AircraftDefinition {
+fn with_group(mut a: AircraftDefinition) -> AircraftDefinition {
     let model = a.flight_model.as_mut().expect("a flight model");
     model.strips = Some(strip_profile().0);
-    model.model_id = ground_live::model_id_of(model).to_owned();
+    let id = if model.wind.is_some() { GROUND_WIND_MODEL_ID } else { GROUND_MODEL_ID };
+    model.model_id = id.to_owned();
     a
 }
 

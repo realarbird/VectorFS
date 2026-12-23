@@ -162,9 +162,11 @@ pub(crate) fn parked_memory(
     })
 }
 
-/// The one model ID that `model`'s groups may carry with the ground group.
+/// The one model ID that `model`'s groups may carry with the ground group. The strips' IDs exist only
+/// where a test admits the group: elsewhere the ID expected is the one without it, and the group is
+/// what's refused.
 pub(crate) fn model_id_of(model: &FlightModelDefinition) -> &'static str {
-    match (model.wind.is_some(), model.strips.is_some()) {
+    match (model.wind.is_some(), model.strips.is_some() && strips_live::admitted()) {
         (false, false) => MODEL_ID,
         (true, false) => crate::wind::field::GROUND_WIND_MODEL_ID,
         (false, true) => strips_live::GROUND_MODEL_ID,
