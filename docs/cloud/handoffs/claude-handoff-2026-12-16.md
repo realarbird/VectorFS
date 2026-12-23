@@ -235,6 +235,10 @@ Claude chats at work. The split:
   m7-calibration-ground-fit-run.md), in review as bus `d869d485`. The lead asked for a friction check in it: the
   landings at 8,000 ft slide, and the reason for holding G3 was measured only at sea level. It runs last, after the air
   file is frozen and slice 2's gates have rerun on it.
+- **23 December, the user:** while Antigravity's reviews are open, both chats work on things that don't need them.
+  - **The lead takes slice 2's step 5,** the strips' engine branch behind the guard (m7-strip-aerodynamics.md, "Order").
+    The note and its gates come first, then the code, on `claude/wizardly-heisenberg-lvugku`. Nothing is admitted, and
+    nothing lands before its review.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
