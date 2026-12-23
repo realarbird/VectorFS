@@ -168,7 +168,7 @@ The rule counts a spin as stopped when the turn stays under 15°/s for a second.
 - **The harness itself keeps them turning.** Its recovery puts full rudder back in whenever the turn passes 15°/s, and at that speed full rudder swings the airplane past 15° the other way. With the rudder centered once α has been under 15° for a second, **all eight stop, 3.9 to
   6.5 s after the recovery began** (`73-rudder-centered.txt`).
 
-*Added at 23:50 UTC, 23 December:* the 172's own twist now has a source, and it's all in the outer wing. Flown with that shape (m7-wing-twist.md), all 20 still leave the stall, but 8 end as the F 172N's did, not 12, and all eight idle entries spin.
+*Added late on 23 December:* the 172's own twist now has a source, and it's all in the outer wing. Flown with that shape (m7-wing-twist.md), all 20 still leave the stall, but 8 end as the F 172N's did, not 12, and all eight idle entries spin.
 
 ### What it shows
 

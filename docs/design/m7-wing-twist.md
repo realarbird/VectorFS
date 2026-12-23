@@ -87,7 +87,7 @@ The manual's −3°30' against our −1.5°, the legacy model's, which has no so
 2. **The manual's wing and stabilizer,** 1.5° at the wing's root.
 3. **All of it:** the drag, the pull, the manual's wing and its stabilizer.
 
-**Predictions, before the code (24 December, 00:00 UTC):**
+**Predictions, before the code (`ba3b35c4`):**
 1. **The rows, the stabilizer alone:** the largest move is under 0.15 u, and no stall row moves by 0.05 u. The tail's load is set by the balance of moments, so the elevator takes up the difference.
 2. **The rows, version 2:** the wing does nearly all of it. The largest move is 0.2 to 0.5 u, on a stall row.
 3. **The spins, the stabilizer alone:** 5 to 9 of the 20 never leave the stall (6 today). More up-tail holds the airplane deeper.
