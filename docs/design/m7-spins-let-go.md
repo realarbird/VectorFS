@@ -11,6 +11,9 @@ has the answer beside the proposal. It uses Claude2's harness (m7-stall-spin-dia
 
 **Nothing here tunes the drag.** Its two numbers, −0.02 at 26°, came from the NACA 4412's measured curves. They don't move, whatever these flights do.
 
+**Corrected later the same day: the fuselage isn't what's missing.** NASA's own fuselage, tested alone, gives no yaw when it turns (m7-fuselage-crossflow.md). Our wing drives
+the turn where NASA's resists it. So items 3 and 5 of "What it shows", and items 1, 3 and 4 of the proposal, name the wrong part. The flights and their numbers stand.
+
 ## What is flown
 
 The aircraft is D6's copy of the F 172N. Only the wing's drag between 20.5 and 90° differs. "Stopped" is the harness's rule: under 15°/s for 1 s.

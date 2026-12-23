@@ -1,9 +1,13 @@
 # M7: the turning fuselage
 
-The lead, 23 December 2026. **Status: a method, and a blind test of it, written before its answer was opened.** No code in the crates yet, and nothing is proposed for them until the test is read.
+The lead, 23 December 2026. **Status: the method failed its blind test and isn't used.** The prediction was committed first (`e7be89dc`), then
+NASA's charts were opened. No code in the crates.
 
-The model's fuselage is one drag force at one point. It doesn't resist being turned. In the spins that's the largest thing missing (m7-spins-let-go.md), and the revised drag waits for
-it. This note looks for the force and tests it.
+**In short: NASA's fuselage alone neither resists the turn nor drives it.** Ours gives no yaw either, so it isn't what's missing. The same report shows what is: **past the stall, our wing pushes the
+turn along where NASA's resists it.** That corrects m7-spins-let-go.md.
+
+The model's fuselage is one drag force at one point. It doesn't resist being turned. I took that for the largest thing missing in the spins (m7-spins-let-go.md), and the revised drag was to wait for
+it. This note looks for the force and tests it. Everything up to "The result" stands as it was committed before the test.
 
 ## The sources
 
@@ -64,3 +68,51 @@ A real body has ends, which a cylinder across a tunnel hasn't, so I expect the s
 | 3 holds, and 1 or 2 doesn't | The size is right and the slow end isn't. The proposal is limited to what the test supports |
 | The body resists at every rate, near the high-number line | The scale isn't what decides it. The high-number coefficients then have a direct measurement behind them |
 | None of these | The method isn't used. CR-3246's own measured body is the next candidate |
+
+## The result
+
+CR-3246's figures A31 to A36, 8, 9 and 10, and its discussion. Read by eye, once. The body's own points scatter by about 0.005, and by up to 0.014 when it isn't turning.
+
+| Prediction | Measured | Held? |
+| --- | --- | --- |
+| 1. At Ω b/2V 0.2 and α 60 to 90°, C_n +0.003 to +0.012 | −0.009 at 60°, and 0 to +0.004 from 70 to 90°, inside the scatter | **No** |
+| 2. It changes to resisting between 0.3 and 0.6 | It stays within 0.007 of zero to 0.9 | **No** |
+| 3. At 0.9 and α 70°, −0.020 to −0.045 | −0.003 | **No** |
+| 4. At 0.9, C_n at α 50° is 0.4 to 0.7 of that at 90° | −0.011 at 50°, and about −0.003 at 90°: the other way round | **No** |
+| 5. Not turning at α 90°, C_N 0.10 to 0.20 | 0.38 | **No** |
+
+The report says it in words: the body "generates virtually no yawing moment at any angle of attack or rotation rate". So the table's last row applies: **the method isn't used, and the measured body is
+what's left. It gives no yaw, as ours doesn't.**
+
+- **Why it failed, as far as I can tell:** prediction 5 fails with no turn at all, by a factor of two. So the section isn't like this body. Its bottom corners are sharp, and the flow
+  leaves them at any angle. I haven't tested that.
+- **What it doesn't show:** a full-scale fuselage, at ten times the Reynolds number, could still resist. Nothing I've found measures one, so nothing is proposed.
+
+## What does resist the turn
+
+The report adds the parts one at a time. C_n at Ω b/2V 0.6, read from figure 8 to about 0.003:
+
+| α | Body | With the wing | With the wing and the fin | The whole airplane |
+| --- | --- | --- | --- | --- |
+| 50° | −0.003 | −0.017 | −0.043 | −0.018 |
+| 60° | 0.000 | −0.019 | −0.051 | −0.016 |
+| 80° | +0.005 | −0.011 | −0.047 | −0.012 |
+
+- **The wing resists,** by about 0.015 to 0.02.
+- **The fin resists by about 0.03,** and the low horizontal tail takes nearly all of that away.
+
+**Ours, beside CR-3097's airplane with its fin off** (`64-rotary-balance-let-go.txt`, the new drag, at Ω b/2V 0.65):
+
+| α | Our wing | All of ours, no fin | The tunnel's, no fin |
+| --- | --- | --- | --- |
+| 40° | +0.029 | +0.030 | −0.010 |
+| 50° | +0.022 | +0.022 | −0.018 |
+| 60° | +0.010 | +0.010 | −0.024 |
+
+**So the gap of 0.03 to 0.04 is the wing's.** Two airplanes in the tunnel agree on the sign, and ours has the other one.
+
+**The likely reason** is the force along the wing's chord. The report says that force makes the wing's yaw, and its figure 9 measures it, not turning: aft, at +0.04 to +0.06, from 16 to 35°. Ours pulls forward by 0.28 at
+20.5°, and by up to 0.26 to 25° as it is. In the spin the outer wing works at just these angles, and a pull there drives the turn.
+
+**One caution, and it matters:** figure 9 is at a Reynolds number of 128,000, where a wing stalls early, near 12°. Ours is a full-scale section, which keeps its pull longer. So part of this gap can be the tunnel's scale and not our error. The
+next step is to find which strips make the drive, and what full-scale measurements say at their angles.
