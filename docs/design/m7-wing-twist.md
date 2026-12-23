@@ -1,6 +1,6 @@
 # M7: the 172's wing twist, from Cessna's manual
 
-Status, 23 December 2026: the source is found and the predictions below are frozen before any code or run. Test-only. The profile doesn't change until the review of m7-strip-profile-changes.md rules on it.
+Status, 23 December 2026: the source is found and the run is read. **With the manual's shape all 20 test spins still leave the stall, but no more of them end as the F 172N's did than today.** The predictions were frozen at `9f12393b`, before any code. Test-only. The profile doesn't change until the review of m7-strip-profile-changes.md rules on it.
 
 ## The source
 
@@ -50,6 +50,33 @@ The 20 spin entries, out of the stall and by the stop rule, as `74-without-each.
 | 6 or more | The finding was the even shape's, not the 172's. It's withdrawn |
 
 **The shape proposed for the profile is the manual's in every case,** because it's the one with a source. The spins don't choose it.
+
+## The result
+
+`76-manuals-twist.txt`, committed unread at `52d37789`; the code is `75-manuals-twist.patch`, on no branch. The first two rows are from `72-out-of-the-stall.txt` and `74-without-each.txt`. The idle entries are 40 to 43, eight flights, and the F 172N spun from none of them.
+
+| The wing | Never leave the stall | Don't stop, by the rule | End as the F 172N's did | Idle entries that spin |
+| --- | --- | --- | --- | --- |
+| As it is | 6 of 20 | 6 | 8 | 8 of 8 |
+| The even twist alone | 0 | 1 | 12 | 5 |
+| **1. The manual's twist alone** | **0** | **1** | **8** | **8** |
+| 2. The same with our root | 2 | 2 | 10 | 7 |
+| **3. The drag, the pull and the manual's twist** | **0** | **6** | **8** | **8** |
+
+| Prediction | Held? |
+| --- | --- |
+| 1. Alone, 0 to 2 never leave the stall and 0 to 3 don't stop | **Yes:** 0 and 1 |
+| 2. Alone, 10 to 14 end as the F 172N's did | **No: 8,** the same as with no twist |
+| 3. Versions 1 and 2 differ by at most 2 in each count | **Yes:** 2, 1 and 2 |
+| 4. With the three, 0 to 2, 7 to 11 and 7 to 10 | **In part:** 0 and 8 hold. 6 don't stop, better than predicted |
+
+**By the table, the first row applies.** The twist is what the spins needed most, with the real shape too.
+
+What it shows:
+1. **The better match with the F 172N was the even shape's.** The 12 in m7-wing-in-the-turn.md doesn't carry over to the 172's own twist, and isn't evidence for it.
+2. **The spins start as easily as they ever did.** All eight idle entries spin with version 1 and with version 3. The even twist lowers the inner half of the wing too, which may be why it helped, but that isn't tested. This is the largest disagreement left, and nothing proposed so far touches it.
+3. **The drag is still needed.** With our root, 44a and 47a lock into a flat spin at 72 to 74°, turning at 215 to 222°/s. That's the spin the new drag ends. No flight of version 3 does it.
+4. **The six of version 3 that don't stop** (44, 48 and 49, both ways) are out of the stall within 4.4 s and diving at 228 to 242 kt with the turn still over 15°/s at times. These look like the dives that centering the rudder stopped in m7-wing-in-the-turn.md. I didn't fly that for them.
 
 ## The stabilizer
 

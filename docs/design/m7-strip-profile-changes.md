@@ -9,7 +9,7 @@ with it. A second measurement covers the new proposal, and **none of the fit's 4
 **Changed again on 23 December, after the spins were flown** (m7-wing-in-the-turn.md):
 - **The fuselage's change is withdrawn.** NASA's own fuselage gives no yaw when it turns, as ours doesn't.
 - **A new one takes its place:** the wing's pull along its chord deep in the stall, which two measured sections have and ours doesn't.
-- **The twist matters most.** NASA's 3°, put on our wing alone, frees all 20 of the test spins.
+- **The twist matters most, and now has a source** (m7-wing-twist.md): Cessna's manual gives 3°, all of it outboard of the strut. That shape alone frees all 20 of the test spins.
 - Sections 2 and 4, the order and questions 3 to 5 say so below.
 
 Claude2's comparison with NASA's rotary balance (m7-strip-rotary-balance.md, on its branch) proposes three changes, "decided
@@ -164,12 +164,10 @@ angle or rate. The plan is kept as it was written:
 
 ### 3. The twist
 
-- **It needs a figure for the 172 that one of us has read.** What we have is second hand: a search result quotes Cessna's structural repair
-  manual as giving 3°37' for the 172. NASA's model B has 3°, from +1.5° at the root to −1.5° at the tip, but the report doesn't name
-  the airplane.
-- **The user might have it:** the twist check is in the repair manual's wing chapter. I'd ask for that page with the handbook pages they're
-  already looking for.
-- **If no source comes,** the choices are model B's 3° marked Estimated, or none, as now. That's a question for the review.
+- **It has a source** (m7-wing-twist.md). Cessna's service manual for the 1969 to 1976 Model 172 gives 3° of washout, none of it inboard of the lift strut and all of it between there and the tip rib.
+- **The proposal:** the inner panel at one incidence, the outer panel washing out by 3° to the tip. The break stays at 2.75 m, 0.20 m outboard of the strut station, because it has to fall on a strip's edge.
+- **The root's incidence is second hand:** 1°30', quoted from Jane's 1977-78 by a performance study. Ours is 2.0°, the legacy model's. That's in question 3.
+- **The stabilizer's incidence is in the same paragraph:** −3°30', where ours is −1.5°. That's question 6.
 - It moves the trims and the stall, so every gate of slice 2 that evaluates the profile reruns.
 
 ### 4. The pull deep in the stall: new
@@ -199,6 +197,7 @@ angle or rate. The plan is kept as it was written:
 1. **The rule:** may the real air fit run without waiting for a change that moves no row by 0.05 u?
 2. **The drag** (revised): the 4412's let-go, −0.02 by 26°, then Viterna-Corrigan from there, with our lift standing? Or the 4412's lift as well, and the
    solve's gates rerun for it? And is it right to leave the plate's drag alone?
-3. **The twist:** with no source on the 172's own, 3° marked Estimated, or none?
+3. **The twist:** the manual's shape and 3°, as section 3 has it? And the root at 1.5°, from the second-hand Jane's figure, or our 2.0° until someone reads a source?
 4. **The fuselage:** withdrawn, so there's nothing to decide. Do you agree that CR-3246's body alone settles it?
-5. **The drag, the deep pull and the twist together?** I propose one revision with all three. Without the twist, 2 of the 20 test spins never leave the stall, and without the deep pull 4 don't (m7-wing-in-the-turn.md).
+5. **The drag, the deep pull and the twist together?** I propose one revision with all three. Without the twist, 2 of the 20 test spins never leave the stall. Without the deep pull 4 don't, measured with the even twist (m7-wing-in-the-turn.md).
+6. **The stabilizer:** does −3°30' from the same manual join this revision, so that slice 2's gates rerun once? It isn't flown or measured yet, and I'd do that first.
