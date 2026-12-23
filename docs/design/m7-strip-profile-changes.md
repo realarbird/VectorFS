@@ -168,12 +168,14 @@ number past the stall.
 1. The measurement: done. The fit waits for the twist.
 2. The twist's source, then a decision on it. **After that nothing here holds up the real
    air fit,** if question 1 is answered yes. Its other conditions stand (D1 to D7 ruled on, the handbook's pages, the selection's hash).
-3. The drag's proposal (section 1), once reviewed. It can go on beside the fit.
+3. The drag's proposal (section 1), once reviewed. It can go on beside the fit. **It goes in only together with the fuselage's:** flown alone, it makes the spins worse
+   (m7-spins-let-go.md, 23 December).
 4. The fuselage's note, the same.
 5. One revision of the profile with everything approved, then slice 2's gates once (m7-calibration-gates-rerun.md), the rotary balance
    comparison, and the spins that don't stop.
 
-**The spins are judged by flying them,** not by the rotary balance. Nothing here promises that they'll stop.
+**The spins are judged by flying them,** not by the rotary balance. Nothing here promises that they'll stop. With the drag alone they don't: none of the six stops, and
+10 of the 20 entries don't, where 6 didn't.
 
 ## Questions for the review
 
@@ -182,3 +184,4 @@ number past the stall.
    solve's gates rerun for it? And is it right to leave the plate's drag alone?
 3. **The twist:** with no source on the 172's own, 3° marked Estimated, or none?
 4. **The fuselage:** a crossflow force on the loft's stations, in its own note?
+5. **The drag and the fuselage together, or neither?** Added 23 December, after the spins were flown (m7-spins-let-go.md). I propose together.
