@@ -1,6 +1,9 @@
 # M7: why our wing drives the turn
 
-The lead, 23 December 2026. **Status: a diagnosis, and a test of it with its predictions written first.** Test-only; it gates nothing.
+The lead, 23 December 2026. **Status: the rotary balance is run and read; the spins with the two candidates are next.** The predictions were committed first (`25a57030`), then the output unread (`b3f65c41`). Test-only; it gates nothing.
+
+**In short: given the tunnel's own wing, our strips resist the turn as the tunnel's airplane does, from 40 to 60°.** Most of what closes the gap is the tunnel's small scale, which a full-size airplane doesn't have. So the tunnel's yaw there isn't a
+target for ours. Two of the changes would be real improvements at full scale: the pull deep in the stall, and the twist.
 
 NASA's rotary balance airplane (CR-3097) resists being turned past the stall, and our strips don't. The fuselage isn't the reason (m7-fuselage-crossflow.md). With the fin off, the tunnel's C_n is −0.018 at α 50° and Ω b/2V 0.65,
 and ours is +0.022, all of it the wing's. This note finds which strips do it, then asks whether they're wrong or the tunnel's wing is different.
@@ -73,3 +76,60 @@ C_n with no fin at Ω b/2V 0.65. I've read step 0 and the tunnel's, and worked t
 | Still driving the turn | The strips themselves are wrong here, whatever their data. That's a finding against the method for spins |
 
 Steps 1 and 2 are the candidates for the profile. The spins are flown with those two and the new drag after this, with their own predictions first.
+
+## The result
+
+`68-toward-the-tunnels-wing.txt`; the code is `67-wing-in-the-turn.patch`, on no branch. Step 0 repeats file 64 digit for digit.
+
+C_n with no fin:
+
+| α | Ω b/2V | Step 0 | Step 1, the deep pull | Step 2, the twist | Step 3, the scale | The tunnel | Off by |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 40° | 0.45 | +0.023 | +0.020 | +0.022 | −0.006 | −0.007 | 0.001 |
+| 50° | 0.45 | +0.010 | +0.004 | +0.005 | −0.010 | −0.012 | 0.002 |
+| 55° | 0.45 | +0.007 | 0.000 | 0.000 | −0.011 | −0.013 | 0.002 |
+| 60° | 0.45 | +0.007 | 0.000 | −0.002 | −0.009 | −0.014 | 0.005 |
+| 40° | 0.65 | +0.030 | +0.024 | +0.019 | −0.003 | −0.010 | 0.007 |
+| 50° | 0.65 | +0.022 | +0.014 | +0.015 | −0.011 | −0.018 | 0.007 |
+| 55° | 0.65 | +0.015 | +0.007 | +0.008 | −0.012 | −0.023 | **0.011** |
+| 60° | 0.65 | +0.010 | +0.003 | +0.002 | −0.011 | −0.024 | **0.013** |
+| 70° | 0.65 | +0.007 | +0.003 | +0.001 | −0.007 | −0.030 | 0.023 |
+| 80° | 0.65 | +0.002 | +0.004 | +0.002 | +0.001 | −0.036 | 0.037 |
+
+| Prediction | Held? |
+| --- | --- |
+| 1. Each step within 0.006 of the table | **Nine of 12.** Step 1 at 70°, and step 2 at 60 and 70°, resist less than I said |
+| 2. Step 3 has the tunnel's sign from 50 to 70°, short by 0.007 to 0.02 | **The sign, yes.** Short by 0.007, 0.013 and 0.023 |
+| 3. C_N at α 30° within 0.12 of the tunnel's; 0.3 to 0.5 too high from 60° | **The first, yes** (1.12 against 1.03). From 60° it's 0.59 to 0.66 too high, so no |
+
+**The rule's second row applies, narrowly.** Six of the eight points from 40 to 60° are within 0.010 and two are just outside. The sign is right in all eight. So:
+
+1. **The strip method carries the turn's yaw, given the right section data.** The wing's scale alone moves C_n by −0.011 to −0.028 there.
+2. **The tunnel's C_n isn't a target for our airplane** from 40 to 60°. Its outer wing has stalled where a full-size one still flies. What a full-size airplane does there, no measurement I've found says.
+3. **Something else resists as the airplane gets flatter,** and by 80° it's nearly all of the tunnel's yaw. It isn't the wing's data. CR-3246's airplane shows only a third as much there, so it may belong to this
+   airplane's body. That's not settled, and it doesn't have to be for the steeper spins.
+4. **Step 1 helps in proportion to the angle:** it takes 0.006 to 0.008 off the drive from 40 to 60°. **The twist helps only below 50°,** and hardly at all above.
+
+**One thing about the method.** A stalled strip's circulation is held at its section's best lift (m7-strip-b.md), not at what it really carries. So step 3's lower peak also halves some of the downwash, and C_N rises 5% at 90°, where the section
+didn't change. It's part of what step 3 moves. I haven't separated it.
+
+**A second gap, not in yaw.** Turning at 0.85, the tunnel's airplane pitches nose down harder than ours: C_m −1.27 against −0.96 at 50° (step 1), −1.43 against −1.09 at 60°. A harder nose-down moment steepens a spin and helps end it. No step here moves it much, and nobody
+has looked for its cause yet. It's the next thing to look at.
+
+## The spins with the two candidates
+
+The same flights as m7-spins-let-go.md's parts A and B, with the new drag, step 1's pull and step 2's twist, all at full scale. The harness and its rules don't change. Only the wing does.
+
+**Predictions, before the run:**
+1. **Part A:** unchanged flights equal run 01's to the bit. Of the six, 0 to 2 stop by 40 s. The rest end at α 40 to 58°, turning 10 to 35% slower than unchanged.
+2. 44a and 48a still stop, within 3 s of when they did.
+3. **Part B:** 5 to 10 of the 20 don't stop (6 as it is, 10 with the drag alone).
+4. The ends that match the F 172N's are 8 to 11 (8 as it is, 9 with the drag alone).
+
+I expect less than the pitch gap would need: on the rotary balance the whole airplane still drives the turn at 50° (+0.007).
+
+| Result | What follows |
+| --- | --- |
+| Fewer than 6 of the 20 don't stop | The three go into the profile's revision together, for review |
+| 6 to 10 | They stand on their sources. They don't fix the spins, and the pitch gap is next |
+| More than 10 | A finding against them. They wait for the pitch gap's cause |
