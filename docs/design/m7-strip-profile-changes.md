@@ -126,14 +126,18 @@ number past the stall.
 - **Why the lift stands.** The 4412's lift falls from 1.18 to 0.90 in the same two degrees. The lifting line reads the lift, so copying that would give its
   solve a steep new slope, at an angle that has no source for the 2412. The drag isn't read by the solve.
 - **What that costs:** the normal force is 27% over the 4412's section at 26° and 15% at 32°, against 15% and 3% now. From 40° up it's within 4%, where now it's
-  10 to 12% low. Holding the normal force instead, as Claude2's second run did, would keep today's figures and change the lift by up to 0.12.
+  10 to 12% low.
+- **It also raises our own normal force** by 5 to 11% from 40 to 70°. In the rotary balance's fastest turn ours already matches, so this may put it over. That
+  isn't run.
+- **The alternative is to hold the normal force,** as Claude2's second run did. It keeps that match, and changes the lift the solve reads by up to 0.12. I'd keep the
+  lift: a section's table should follow section data, and the solve stays untouched.
 - **The tail and the fin stay as they are.** Their 0009 is made the same way, and nothing here measured it.
 
 **The plate's drag (the profile's item 4) stays too, though the wing's length does matter.**
 - From α 40 to 90° the 4412 at aspect ratio 7.48, between the report's 6 and 9, carries **0.70 to 0.76** of the section's normal force. The profile
   takes the section's and says that the lifting line supplies the rest. Past the stall it doesn't.
 - That accounts for the rotary balance's airplane when it isn't turning, where ours is 32 to 35% high (α 70 to 90°).
-- When it turns, ours is within 6% (Ω b/2V 0.85). Lowering the plate's drag would spoil the spin to repair a deep stall that doesn't turn, so I'd
+- When it turns, ours is within 6% (α 40 to 80°, Ω b/2V 0.85). Lowering the plate's drag would spoil the spin to repair a deep stall that doesn't turn, so I'd
   record it and change nothing.
 
 ### 2. The turning fuselage
