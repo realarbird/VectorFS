@@ -250,15 +250,17 @@ Claude chats at work. The split:
   - **Three proposals came out of it,** and the lead's plan for them is m7-strip-profile-changes.md on
     `claude/wizardly-heisenberg-lvugku`: the wing's drag past the stall, a crossflow force on the turning fuselage, and the
     wing's twist. **Measured there: the real air fit has to wait for the twist alone.** The drag moves none of its 40
-    rows by more than 0.013 u, and no row turns. The spins and slice 2's gates still wait for all three.
-    - **The drag:** our method follows NACA's measurement if its starting drag at 20.5° is measured; it's 0.12 now, and
-      0.48 would match. The source to read is SERI/STR-217-2559 (OSTI 5791328): the NACA 4412 to 110°.
+    rows, and no row turns. The spins and slice 2's gates still wait for all three. **In review** (bus `9309ab7b`, revised
+    by `3a29764c` at `d2b80589`: review that commit, not `018d4075`).
+    - **The drag, revised once the source was read** (SERI/STR-217-2559, OSTI 5791328, the NACA 4412 to 110°). Our estimate at
+      20.5° is right. What the profile misses is the flow letting go between 23 and 25°, so the proposal lets the chordwise
+      force go by 26° and leaves the lift and the plate's drag. No spin has been flown with it.
     - **The fuselage:** NASA TR R-29 (NTRS 20090017489) measured fuselage cross sections broadside to the flow, for
       spinning. It needs its own note first. The rotary balance stays the check, never a target.
     - **The twist:** 3° in NASA's model, and 3°37' for the 172 in a second-hand quote of Cessna's structural repair
       manual. The lead is asking the user for that page, with the handbook's.
     - **The split the lead proposes:** Claude2 reads TR R-29 for the fuselage's note, since it's already looking for that
-      source. The lead reads the 4412's curves.
+      source. The lead has read the 4412's curves.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
@@ -329,7 +331,7 @@ id comes with its first message.
 | `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `54fb289a` | Built on `09f01ce1`. Gate 7 revision 1 with option (a), and run 48, which passes (approved, `7144e1a4`); R4's diagnosis, run 49, and fix (a) with the NaN form (approved, `56be61d0` and `78617d5e`). Its note on rerunning the gates, `d5f1e4f3` (approved, `109caa32`). The lead merges from here *22 December:* D1 to D7's results (`d6c54e94`), the second entry script (`29a6e8d4`, in review) and the ground fit's run plan (`82904896`, in review) *23 December:* the rotary balance comparison (`54fb289a`), reported only |
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
-| `claude/wizardly-heisenberg-lvugku` | `fdf15195`, then the profile changes' plan | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, fitting tool and ground fit, by merges of Claude2's branch's tip (no force-push) *22 December:* both fitting tools and the real air fit's run; `9984975d` is in review *23 December:* slice 2's step 5, plan and code, in review (bus `856d9716`) |
+| `claude/wizardly-heisenberg-lvugku` | `d2b80589` (step 5's review is at `fdf15195`) | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, fitting tool and ground fit, by merges of Claude2's branch's tip (no force-push) *22 December:* both fitting tools and the real air fit's run; `9984975d` is in review *23 December:* slice 2's step 5, plan and code, in review (bus `856d9716`), then the profile changes' plan (bus `9309ab7b`, `3a29764c`) |
 | `antigravity/m8-part6-step6a` | `317b10ff` | M8 part 6 step 6a: changes requested (`4bc57f9f`) |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
