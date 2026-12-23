@@ -1,0 +1,256 @@
+diff --git a/crates/vfs-sim/src/strips/fit.rs b/crates/vfs-sim/src/strips/fit.rs
+index b6a1cf9c..91b2c94f 100644
+--- a/crates/vfs-sim/src/strips/fit.rs
++++ b/crates/vfs-sim/src/strips/fit.rs
+@@ -20,7 +20,7 @@ pub(crate) mod optimizer;
+ mod real;
+ pub(super) mod report;
+ mod rows;
+-mod runs;
++pub(super) mod runs;
+ use optimizer::Bounded;
+ 
+ /// Section 2's table, in its order: A1 to A9.
+diff --git a/crates/vfs-sim/src/strips/fit/runs.rs b/crates/vfs-sim/src/strips/fit/runs.rs
+index d670d002..965ca826 100644
+--- a/crates/vfs-sim/src/strips/fit/runs.rs
++++ b/crates/vfs-sim/src/strips/fit/runs.rs
+@@ -407,7 +407,7 @@ fn with_the_drag_past_the_stall(h: &Harness, start: impl Fn(f64, f64) -> f64) ->
+ /// (m7-strip-profile-changes.md, section 1). From the last measured lift point's own the force runs
+ /// linearly to `force` at `by`; from there to 90° the drag is Viterna-Corrigan's started at `by`. To
+ /// 20.5° nothing changes, and the lift and the moment stand.
+-fn with_the_flow_let_go(h: &Harness, by: f64, force: f64) -> Harness {
++pub(in crate::strips) fn with_the_flow_let_go(h: &Harness, by: f64, force: f64) -> Harness {
+     use vfs_core::fdlibm::oracle::{cos, sin};
+     let mut d = h.d.clone();
+     let i = h.p.systems[super::super::geometry::WING].strips[0].polar;
+diff --git a/crates/vfs-sim/src/strips/rotary.rs b/crates/vfs-sim/src/strips/rotary.rs
+index d6e6b2f8..c4bd8e45 100644
+--- a/crates/vfs-sim/src/strips/rotary.rs
++++ b/crates/vfs-sim/src/strips/rotary.rs
+@@ -110,6 +110,7 @@ fn held(h: &Harness, alpha: f64, rate: f64, commands: Commands, sc: &mut Scratch
+         commands,
+         ground: None,
+         thrust_n: 0.0,
++        gradient: None,
+     };
+     let out = try_evaluate_with(&h.p, &h.settings, &input, Downwash::Instant, sc)?;
+     let qs = 0.5 * DENSITY * SPEED * SPEED * h.a.wing_area;
+@@ -134,7 +135,7 @@ fn held(h: &Harness, alpha: f64, rate: f64, commands: Commands, sc: &mut Scratch
+ }
+ 
+ /// `h` against the reads, surfaces neutral.
+-fn against(h: &Harness, sc: &mut Scratch) {
++pub(super) fn against(h: &Harness, sc: &mut Scratch) {
+     let neutral = Commands::default();
+     println!("odd in the rotation, model | tunnel; negative resists it");
+     println!(
+diff --git a/crates/vfs-sim/src/strips/spin_diagnosis.rs b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+index 1ae998d5..5836b473 100644
+--- a/crates/vfs-sim/src/strips/spin_diagnosis.rs
++++ b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+@@ -1551,3 +1551,204 @@ fn the_flip_bank_reads() {
+     assert_eq!(crossing(&[[8.0, -0.4, 7.0], [9.0, 0.4, 8.0]]), Some((8.5, 7.5)));
+     assert_eq!(crossing(&[[8.0, -0.4, 7.0], [9.0, -0.1, 8.0]]), None);
+ }
++
++// The spins flown with the revised drag (docs/design/m7-spins-let-go.md).
++
++/// The proposed drag past the wing's stall, m7-strip-profile-changes.md's section 1.
++fn with_the_let_go(h: &Harness) -> Harness {
++    super::fit::runs::with_the_flow_let_go(h, 26.0 * DEG, -0.02)
++}
++
++/// The recovery is followed this long, twice run 01's cap.
++const FOLLOWED_S: f64 = 40.0;
++
++/// One tick of a recovery: the flight, its sample and the commands that brought it there.
++type Step = (Flight, Sample, Controls);
++
++/// Run 01's recovery flown on from its first tick, on `old` and then on `new` from `switch_s`
++/// after it: every tick to the stop or to FOLLOWED_S, and whether it stopped.
++fn followed(
++    old: &Harness,
++    new: &Harness,
++    env: &EnvironmentSnapshot,
++    first: &Step,
++    switch_s: f64,
++) -> Result<(Vec<Step>, bool), FlightError> {
++    let engine = |h, flight: &Flight| -> Engine<'_> {
++        let h: &Harness = h;
++        Engine { h, model: Model::Strips, flight: flight.clone(), tick: h.scratch(), look: h.scratch() }
++    };
++    let from = (first.1.t / PHYSICS_DT).round() as u64;
++    let (mut on, mut c, mut switched) = (engine(old, &first.0), first.2, false);
++    let (mut recovery, mut steps) = (super::gate7r1::Recovery::default(), Vec::new());
++    for k in from.. {
++        let t = k as f64 * PHYSICS_DT;
++        if !switched && t - first.1.t >= switch_s - 1e-9 {
++            on = engine(new, &on.flight.clone());
++            switched = true;
++        }
++        let x = on.observe(env, &c, t)?;
++        let stopped = recovery.observe(&x).is_some();
++        steps.push((on.flight.clone(), x, c));
++        if stopped || t - first.1.t >= FOLLOWED_S - 1e-9 {
++            return Ok((steps, stopped));
++        }
++        // The harness's recovery (spin_entries.rs, Phase::Recover); the rest is the entry's own.
++        c = Controls { elevator: -0.2, aileron: 0.0, rudder: recovery.rudder, throttle: 0.0, ..c };
++        on.tick(env, &c)?;
++    }
++    unreachable!("the loop returns")
++}
++
++#[test]
++fn the_let_go_changes_the_wing_s_drag_alone() {
++    let h = the_harness();
++    let ((old, _), (new, _)) = (the_copy(&h).unwrap(), the_copy(&with_the_let_go(&h)).unwrap());
++    assert_eq!(old.a, new.a);
++    assert_eq!(format!("{:?}", old.settings), format!("{:?}", new.settings));
++    assert_eq!(format!("{:?}", old.propeller), format!("{:?}", new.propeller));
++    let mut d = new.d.clone();
++    let mut changed = 0;
++    for (one, two) in d.polars.iter_mut().zip(&old.d.polars) {
++        if one != two {
++            assert_eq!(one.id, "naca-2412");
++            one.cd.clone_from(&two.cd);
++            changed += 1;
++        }
++    }
++    assert_eq!((changed, &d), (1, &old.d));
++}
++
++#[test]
++#[ignore = "the spins with the revised drag, part A, reported only: by hand, in release, once, its output committed before it's read"]
++fn let_go_a_the_drag_switched_in_the_recovery() {
++    let env = env();
++    let h = the_harness();
++    let ((old, _), (new, _)) = (the_copy(&h).unwrap(), the_copy(&with_the_let_go(&h)).unwrap());
++    println!(
++        "Part A: run 01's recoveries flown on, with the drag as it is and with the let-go from 0 s or 10 s"
++    );
++    let mut summary = Vec::new();
++    for (number, right) in REPLAYED {
++        let entry = ENTRIES.iter().find(|e| e.number == number).expect("the entry");
++        let mut recorded = Vec::<Step>::new();
++        let mut pulled = false;
++        let mut watch = |flight: &Flight, x: &Sample, c: &Controls, phase: Phase| {
++            if phase == Phase::Recover || (phase == Phase::PullOut && !pulled) {
++                recorded.push((flight.clone(), *x, *c));
++            }
++            pulled |= phase == Phase::PullOut;
++        };
++        let mut out = String::new();
++        let flown = spin_entries::fly(&old, &env, entry, right, &mut out, None, Some(&mut watch));
++        let of_run_01 = run_01_s(entry, right, flown, &out);
++        println!("\n==== {of_run_01}");
++        let first = recorded[0].clone();
++        let mut columns = Vec::new();
++        for (name, switch) in [("unchanged", f64::INFINITY), ("from 0 s", 0.0), ("from 10 s", 10.0)] {
++            if switch == 10.0 && pulled {
++                continue;
++            }
++            let flown = followed(&old, &new, &env, &first, switch);
++            let Ok((steps, stopped)) = flown else {
++                println!("  {name}: no result: {}", flown.expect_err("an error"));
++                continue;
++            };
++            if switch == f64::INFINITY {
++                assert!(steps.len() >= recorded.len() && stopped == pulled, "{number}: another length");
++                for (k, (one, two)) in steps.iter().zip(&recorded).enumerate() {
++                    assert_eq!(format!("{one:?}"), format!("{two:?}"), "{number}, tick {k}: not run 01's");
++                }
++                println!("  the unchanged one is run 01's to the bit for its {} ticks", recorded.len());
++            }
++            let last = steps.last().expect("a tick").1;
++            let after = last.t - first.1.t;
++            let line = format!(
++                "{number}{} {name}: {} {after:.1} s, α {:.1}°, turn {:.0}°/s, {:.0} ft lost since the recovery began",
++                if right { 'b' } else { 'a' },
++                if stopped { "STOPPED after" } else { "not stopped by" },
++                last.alpha / DEG,
++                last.turn / DEG,
++                (first.1.altitude - last.altitude) / 0.3048
++            );
++            println!("  {line}");
++            summary.push(line);
++            columns.push((name, steps));
++        }
++        println!(
++            "  each 2 s: α, turn, EAS   {}",
++            columns.iter().map(|c| c.0).collect::<Vec<_>>().join(" | ")
++        );
++        for i in 0..=(FOLLOWED_S / 2.0) as usize {
++            let cells: Vec<String> = columns
++                .iter()
++                .map(|(_, steps)| match steps.get(i * 240) {
++                    Some((_, x, _)) => {
++                        format!("{:6.1} {:7.1} {:5.1}", x.alpha / DEG, x.turn / DEG, x.eas / KT)
++                    }
++                    None => format!("{:20}", ""),
++                })
++                .collect();
++            if cells.iter().any(|c| !c.trim().is_empty()) {
++                println!("  {:4} s  {}", 2 * i, cells.join(" | "));
++            }
++        }
++    }
++    println!("\nSummary\n{}", summary.join("\n"));
++}
++
++#[test]
++#[ignore = "the spins with the revised drag, part B, reported only: by hand, in release, once, its output committed before it's read"]
++fn let_go_b_the_20_entries() {
++    let env = env();
++    let h = the_harness();
++    let ((old, _), (new, _)) = (the_copy(&h).unwrap(), the_copy(&with_the_let_go(&h)).unwrap());
++    println!("Part B: the 20 entries from the start, as they were and with the let-go");
++    let (mut agree, mut never) = ([0u32; 2], [0u32; 2]);
++    for entry in &ENTRIES {
++        for right in [false, true] {
++            let recorded = entry.recorded[usize::from(right)];
++            let id = format!("{}{}", entry.number, if right { 'b' } else { 'a' });
++            println!("\n==== {id}, {:?}, flaps {}°; the F 172N: {recorded:?}", entry.power, entry.flaps_deg);
++            for (i, (name, h)) in [("as it was", &old), ("let go", &new)].into_iter().enumerate() {
++                let (mut out, mut began, mut stopped) = (String::new(), None::<f64>, None::<f64>);
++                let mut watch = |_: &Flight, x: &Sample, _: &Controls, phase: Phase| match phase {
++                    Phase::Recover => {
++                        began.get_or_insert(x.t);
++                    }
++                    Phase::PullOut => {
++                        stopped.get_or_insert(x.t);
++                    }
++                    _ => {}
++                };
++                let flown = spin_entries::fly(h, &env, entry, right, &mut out, None, Some(&mut watch));
++                let word = match &flown {
++                    Ok(state) => format!("{state:?}"),
++                    Err(e) => format!("no result: {e}"),
++                };
++                agree[i] += u32::from(matches!(flown, Ok(s) if s == recorded));
++                let end = match (began, stopped) {
++                    (Some(a), Some(b)) => format!("stopped after {:.1} s", b - a),
++                    _ => {
++                        never[i] += 1;
++                        "DIDN'T STOP".into()
++                    }
++                };
++                println!("{name}: {word}, {end}\n{out}");
++                if i == 0 {
++                    run_01_s(entry, right, flown, &out);
++                }
++            }
++        }
++    }
++    println!("\nas the F 172N's: {} as it was, {} with the let-go, of 20", agree[0], agree[1]);
++    println!("didn't stop: {} as it was, {} with the let-go, of 20", never[0], never[1]);
++}
++
++#[test]
++#[ignore = "the spins with the revised drag, part C, reported only: by hand, in release, once, its output committed before it's read"]
++fn let_go_c_the_rotary_balance() {
++    let h = with_the_let_go(&the_harness());
++    println!("Part C: the strips with the let-go; else as the rotary balance's first run\n");
++    super::rotary::against(&h, &mut h.scratch());
++}
