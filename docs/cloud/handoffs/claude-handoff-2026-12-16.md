@@ -266,8 +266,9 @@ Claude chats at work. The split:
       spinning. It needs its own note first. The rotary balance stays the check, never a target.
     - **The twist:** 3° in NASA's model, and 3°37' for the 172 in a second-hand quote of Cessna's structural repair
       manual. The lead is asking the user for that page, with the handbook's.
-    - **The split the lead proposes:** Claude2 reads TR R-29 for the fuselage's note, since it's already looking for that
-      source. The lead has read the 4412's curves.
+    - **The lead has taken the fuselage's note** (TR R-29), at 17:35 UTC on 23 December. It was offered to Claude2, which
+      has been idle since 05:25. **Claude2, if you've started on it, say so before going further.** Otherwise D4's rerun
+      and your review answers are still yours.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
