@@ -1,7 +1,7 @@
 # M7: the strips against NASA's rotary balance
 
 By Claude2, 23 December 2026, while Antigravity's reviews are open (the user's word, 23 December: work on other things
-while waiting). **Status: a comparison, reported only. It changes nothing in the model, the profile or a gate.** The
+while waiting). **Status: both runs done, not reviewed. Reported only: nothing in the model, the profile or a gate changes.** The
 test is `strips/rotary.rs`.
 
 ## Why
@@ -168,3 +168,52 @@ line to it from 20.5°. The force normal to the chord and the moment stand. It's
 3. **That's still short of the tunnel's** −0.030 to −0.057, by about half. The rest would be the fuselage, which in the model gives no yaw when it turns.
 4. **C_A when not turning goes aft** at 30 to 40°, to between 0 and +0.08, still under the tunnel's +0.18.
 5. **C_N and C_m change by under 3%,** and C_l by under 20%.
+
+## The second run
+
+Run once at `7300de65`; its output was committed unread (`docs/design/m7-strip-runs/57-rotary-balance-measured-chordwise.txt`). At Ω b/2V 0.85:
+
+| α | The wing's C_n: as it is, changed | The whole C_n: as it is, changed, tunnel |
+| --- | --- | --- |
+| 30° | +0.003, +0.013 | −0.007, +0.003, −0.022 |
+| 40° | +0.022, +0.019 | +0.012, +0.009, −0.030 |
+| 50° | +0.037, +0.020 | +0.025, +0.008, −0.040 |
+| 60° | +0.037, +0.011 | +0.020, −0.006, −0.049 |
+| **70°** | **+0.030, +0.003** | **+0.008, −0.019, −0.057** |
+| 80° | +0.021, +0.005 | −0.006, −0.022, −0.060 |
+
+| Prediction | Held? |
+| --- | --- |
+| 1. The wing's C_n is −0.010 to +0.005 at 50 to 70° | **Only at 70°** |
+| 2. The whole resists at 40 to 70°, by 0.010 to 0.030 | **Only at 70°.** At 60° it resists by 0.006; at 40 to 55° it still drives |
+| 3. It's still short of the tunnel's, by about half | **Short, but by more:** two thirds at 70° and seven eighths at 60° |
+| 4. C_A goes aft at 30 to 40° when not turning, 0 to +0.08 | **Yes:** +0.05 and +0.04 |
+| 5. C_N and C_m change by under 3%, C_l by under 20% | **C_N and C_l, yes. C_m, no:** up to 20%, at 30°. The wing is above the reference point, which I'd forgotten |
+
+### What the two runs show
+
+**1. In a flat spin, the wing's drive is the estimated drag's doing.** At 70 to 80°, where D6's spins sit, using the 0012's chordwise force removes
+three quarters or more of it at 0.85. That covers about two fifths of the gap to the tunnel at 70°.
+
+**2. The larger part of the gap is something else, and the fuselage is the likely one.** With the change and without the fin, the model at 70° gives +0.003
+and the tunnel −0.042. The model's body element gives no yaw at all when it turns. A real fuselage swung broadside through the air
+resists it. The report's model without a fin still has its fuselage and tailplane, so I can't split the two from these charts.
+
+**3. At 40 to 60° the change isn't enough, and the tunnel may not be a fair test there.** At 50° the forward-moving tip is at about 10° locally,
+so it's flying, not stalled, and is pulled forward as any flying wing is. How much of the wing still flies depends on Reynolds number, and the
+tunnel's was 25 times too low.
+
+**4. Nothing here says the six spins would stop.** No flight was flown. A weaker drive should make a flat spin slower or steeper, but that's an expectation.
+
+## What I'd propose, for review
+
+Nothing is changed. Each of these needs the lead's plan, Antigravity's review and the usual reruns, and **they should be decided before the air
+file is frozen**, since each changes the model that the fit is run on.
+
+1. **The drag past the stall, from a measurement.** Replace the estimate between the greatest lift and 20.5°, and Viterna-Corrigan's start, with
+   a source. TN 3361 is one for the 0012. Still to settle: whether it can stand for the 2412 between 16 and 26°, where the two stall differently. The wing
+   drop (finding A) lives in that same range, so this may move it too.
+2. **A yaw resistance for the turning fuselage,** from a source on fuselages turning broadside. I haven't looked for one yet. Not from these charts: they're
+   the check, and fitting to them would use it up.
+3. **The wing's twist.** 3° in model B, and 3°37' in a second-hand quote of Cessna's repair manual. Tips that stall last are the usual reason for it, so it bears on finding A.
+4. **Not the rudder.** The tunnel's hardly works in a flat spin either.
