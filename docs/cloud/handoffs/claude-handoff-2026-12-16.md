@@ -238,7 +238,7 @@ Claude chats at work. The split:
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
-    passed, 0 failed, 57 ignored; Windows and macOS lint clean, 15 crates each. It isn't on main yet.
+    passed, 0 failed, 57 ignored; Windows and macOS lint clean, 15 crates each. On main since 23 December.
   - **M8 part 6 step 6a** (`317b10ff`, bus `14798d74`): changes requested (`4bc57f9f`). KJAC's placement is
     bit-identical to `d50df6f0`'s. The faults are in the placement for other airports, which nothing uses yet: a second
     runway with the same designators isn't cleared, a hyphenated ident or a zero width returns an error where it should
@@ -281,8 +281,8 @@ speed test will be a while, so keep working on things that don't need them.
 
 ## Start here
 
-1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`c5ef1c43`, 21 December) has
-   older copies of these docs: its `CLAUDE.md` says there's no Claude2.
+1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`3dbe8367`, 23 December) can
+   have older copies of these docs.
 2. Read `AGENTS.md`, this file, Claude2's handoff, then `docs/cloud/START-HERE.md` (its
    current-state table is the record of what has landed) and `docs/cloud/COORDINATION.md`.
 3. Run `python3 scripts/agent_bus.py --agent claude board` and `inbox`.
@@ -299,9 +299,9 @@ id comes with its first message.
 
 | Branch | Head | What |
 | --- | --- | --- |
-| `main` | `c5ef1c43` | 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
+| `main` | `3dbe8367` | 23 December, 05:01 UTC: the user's yes ("Move main", relayed from their main chat) took the whole lane, fast-forward from `c5ef1c43`. 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
 | `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s. *22 December:* the Runway ready follow-up (`bbb4d5aa`, approved, `33f1a46b`), merged at `ef2c9b1c` |
-| `antigravity/m8-runway-ready` | `bbb4d5aa` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on main since 21 December *22 December:* its head is now the follow-up (idle RPM), approved (`33f1a46b`) and on the lane at `ef2c9b1c`, not on main |
+| `antigravity/m8-runway-ready` | `bbb4d5aa` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on main since 21 December *22 December:* its head is now the follow-up (idle RPM), approved (`33f1a46b`) and on the lane at `ef2c9b1c`; on main since 23 December |
 | `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `82904896` | Built on `09f01ce1`. Gate 7 revision 1 with option (a), and run 48, which passes (approved, `7144e1a4`); R4's diagnosis, run 49, and fix (a) with the NaN form (approved, `56be61d0` and `78617d5e`). Its note on rerunning the gates, `d5f1e4f3` (approved, `109caa32`). The lead merges from here *22 December:* D1 to D7's results (`d6c54e94`), the second entry script (`29a6e8d4`, in review) and the ground fit's run plan (`82904896`, in review) |
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
@@ -317,6 +317,9 @@ branch instead: main plus that item's commits, cherry-picked, and whatever it ne
 *21 December:* main took "Runway ready" (`c5ef1c43`) alone, on the user's yes. Every code commit
 on the lane above it is now approved (step 3's landing, the package-check follow-up), so main can
 take the lane again on the user's next yes.
+
+*23 December:* it did, at `3dbe8367`. Nothing but docs is on the lane above it. The next code to land is the
+M7 work, once `726d830e` and `ef8226cf` are answered.
 
 ### Local-only work, in a bundle
 
@@ -431,7 +434,7 @@ December: everything they call "in review" on the lane was approved and is on ma
   pressure is worked out at the trim's 2400 rpm (400 kPa, lagging to about 260 kPa; above the
   150 kPa warning), `horizontal_distance_m` is a 3D distance, and the hold test's durations
   differ without a comment. It reaches main on the user's yes. docs/m8-first-run.md says to
-  build from the lane to try it until then.
+  build from the lane to try it until then. *It's on main since 21 December.*
 - **The first-run runbook** (docs/m8-first-run.md) now reads as of 21 December: every item rests
   on main, packaging fetches the seed (about 26 MiB; install.md says so too), and launch 1 should
   start offline.
