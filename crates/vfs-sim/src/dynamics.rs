@@ -105,7 +105,7 @@ fn derivatives_inner(
 /// The packed state's rates from a force result at `s` (docs/design/m7-strip-step4.md, item 3):
 /// the translation, the quaternion, the angular rates by the inertia, the fuel flow, the RPM, the
 /// surfaces' actuators, the wheels and the friction. `derivatives_inner` calls it with the
-/// legacy's forces; slice 2's test-only flight harness, with its own.
+/// legacy's forces; slice 2's strips and their test-only flight harness, with their own.
 pub(crate) fn derivatives_from(
     s: &SimulationState,
     c: &Controls,
@@ -276,27 +276,49 @@ fn advance_core(
         if contact_mode {
             relax(&mut state, c, env, a, h / 2.0, check_flight_model)?;
         }
-        let base = if check_flight_model { state.clone() } else { copy_without_flight_model(&state) };
-        let result = rk4(&pack(&state), state.time, h, |time, x| {
-            let mut probe = unpack(x, &base, time);
-            crate::systems::allocate(&base, &mut probe, c, a)?;
-            derivatives_inner(&probe, c, env, a, check_flight_model)
+        state = step_from(state, c, env, a, h, autopilot, |probe| {
+            derivatives_inner(probe, c, env, a, check_flight_model)
         })?;
-        state = unpack(&result, &base, state.time + h);
-        crate::systems::allocate(&base, &mut state, c, a)?;
-        state.attitude = qnormalize(state.attitude)?;
-        state.fuel = max(0.0, state.fuel);
-        state.rpm = max(0.0, state.rpm);
-        crate::systems::finish(&base, &mut state, c, env, a, h, autopilot)?;
         if contact_mode {
             relax(&mut state, c, env, a, h / 2.0, check_flight_model)?;
         }
-        let here = from_ecef(state.position);
-        let surface = env.terrain.sample(here.lat, here.lon);
-        if here.altitude - surface.height_ellipsoid < 0.4 {
+        if below_the_crash_height(&state, env) {
             state.crashed = true;
             break;
         }
     }
     Ok(state)
+}
+
+/// One RK4 step of `h` from `base` on `rates`, with M3's systems as [`advance_core`] runs them:
+/// the fuel allocated at every stage, then the accepted step allocated, normalized, clamped and
+/// finished. The legacy's rates are `derivatives_inner`'s; slice 2's strips give their own
+/// (docs/design/m7-strip-step5.md, item 3).
+pub(crate) fn step_from(
+    base: SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    h: f64,
+    autopilot: bool,
+    mut rates: impl FnMut(&SimulationState) -> Result<PackedState, SimError>,
+) -> Result<SimulationState, SimError> {
+    let result = rk4(&pack(&base), base.time, h, |time, x| {
+        let mut probe = unpack(x, &base, time);
+        crate::systems::allocate(&base, &mut probe, c, a)?;
+        rates(&probe)
+    })?;
+    let mut state = unpack(&result, &base, base.time + h);
+    crate::systems::allocate(&base, &mut state, c, a)?;
+    state.attitude = qnormalize(state.attitude)?;
+    state.fuel = max(0.0, state.fuel);
+    state.rpm = max(0.0, state.rpm);
+    crate::systems::finish(&base, &mut state, c, env, a, h, autopilot)?;
+    Ok(state)
+}
+
+/// The crash rule: the CG under 0.4 m above the terrain below it.
+pub(crate) fn below_the_crash_height(s: &SimulationState, env: &EnvironmentSnapshot) -> bool {
+    let here = from_ecef(s.position);
+    here.altitude - env.terrain.sample(here.lat, here.lon).height_ellipsoid < 0.4
 }

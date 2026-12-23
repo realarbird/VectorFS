@@ -273,6 +273,7 @@ fn b1_held_out(p: &Prepared) -> B1 {
                     commands,
                     ground: None,
                     thrust_n: 0.0,
+                    gradient: None,
                 };
                 let out = try_evaluate(p, &s, &input, &mut scratch);
                 edges.record(&out, || format!("the edges: V {velocity:?}, rates {rates:?}, {commands:?}"));
@@ -730,6 +731,7 @@ fn tandem_input() -> Input {
         commands: Commands::default(),
         ground: None,
         thrust_n: 0.0,
+        gradient: None,
     }
 }
 

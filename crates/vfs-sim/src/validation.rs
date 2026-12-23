@@ -80,6 +80,9 @@ fn checked_state_flight_model(s: &SimulationState, a: &AircraftDefinition) -> Re
     if a.flight_model.is_none() && s.flight_model.is_none() {
         return Ok(());
     }
+    if crate::strips::live::checked_memory(a, s).is_err() {
+        return Err(SimError::InvalidInput("flight model evaluator unavailable"));
+    }
     let has_wind = a.flight_model.as_ref().is_some_and(|f| f.wind.is_some())
         || s.flight_model.as_ref().is_some_and(|f| f.wind.is_some());
     if has_wind {

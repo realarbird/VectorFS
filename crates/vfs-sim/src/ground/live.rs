@@ -22,14 +22,16 @@ use super::{
     support::support,
 };
 use crate::{
-    aerodynamics::{evaluate_forces_faded_downwash, mass_properties},
-    dynamics::{PHYSICS_DT, advance_legacy_view, copy_without_flight_model, derivatives},
+    aerodynamics::{evaluate_forces_faded_downwash, evaluate_forces_without_airframe, mass_properties},
+    dynamics::{PHYSICS_DT, advance_legacy_view, copy_without_flight_model, derivatives, derivatives_from},
     error::{GroundSolveFailure, SimError},
+    strips::live::{self as strips_live, Air, Fault, Strips},
 };
 use vfs_core::{
     flight_model::{
-        BrakeMode, ContactMaterialEdge, FlightModelState, GroundHandlingDefinition, GroundHandlingFrame,
-        GroundHandlingState, GroundMaterial, NoseSteeringState, WheelContactFrame, WheelGroundState,
+        BrakeMode, ContactMaterialEdge, FlightModelDefinition, FlightModelState, GroundHandlingDefinition,
+        GroundHandlingFrame, GroundHandlingState, GroundMaterial, NoseSteeringState, WheelContactFrame,
+        WheelGroundState,
     },
     geodesy::{EARTH_RATE, Geodetic, from_ecef, ned_basis, normal_gravity, to_ecef},
     math::{Vec3, add, dot, rotate, scale, sub, unit, unrotate},
@@ -115,18 +117,16 @@ fn fault_at(index: usize) -> Result<(), SimError> {
 }
 
 /// The installation's ground definition, when `a` is the installation (as
-/// [`checked_installation`] admits it) and `s` carries ground memory and no strip memory; None
-/// for every other aircraft and state, which take the legacy path, where a flight model is
-/// refused.
+/// [`checked_installation`] admits it) and `s` carries ground memory, and strip memory only with a
+/// strip group a test admits; None for every other aircraft and state, which take the legacy path,
+/// where a flight model is refused.
 pub(crate) fn installed<'a>(
     a: &'a AircraftDefinition,
     s: &SimulationState,
 ) -> Option<&'a GroundHandlingDefinition> {
     let fm = s.flight_model.as_ref()?;
     fm.ground.as_ref()?;
-    if fm.strips.is_some() {
-        return None;
-    }
+    strips_live::checked_memory(a, s).ok()?;
     let expect_wind = a.flight_model.as_ref()?.wind.is_some();
     if fm.wind.is_some() != expect_wind {
         return None;
@@ -162,6 +162,16 @@ pub(crate) fn parked_memory(
     })
 }
 
+/// The one model ID that `model`'s groups may carry with the ground group.
+pub(crate) fn model_id_of(model: &FlightModelDefinition) -> &'static str {
+    match (model.wind.is_some(), model.strips.is_some()) {
+        (false, false) => MODEL_ID,
+        (true, false) => crate::wind::field::GROUND_WIND_MODEL_ID,
+        (false, true) => strips_live::GROUND_MODEL_ID,
+        (true, true) => strips_live::GROUND_WIND_MODEL_ID,
+    }
+}
+
 /// Every material the profile must define, once each.
 const MATERIALS: [GroundMaterial; 5] = [
     GroundMaterial::Asphalt,
@@ -178,8 +188,8 @@ const MATERIALS: [GroundMaterial; 5] = [
 /// coefficients and roughness (`material::checked_surface`), an override wherever the material
 /// can't come from the canonical sample, one roughness band, the policy's speeds and
 /// multiplier, and a steering group naming a steering gear, with its caster, linkage and
-/// inertia as the assembly and the linkage require them. A strip group is refused: its
-/// evaluator isn't admitted yet (m7-strip-step1.md, item 2).
+/// inertia as the assembly and the linkage require them. A strip group is refused unless a test
+/// admits it (m7-strip-step1.md, item 2; m7-strip-step5.md, item 1).
 pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHandlingDefinition, SimError> {
     let refused = |what| Err(SimError::InvalidInput(what));
     let Some(model) = a.flight_model.as_ref() else {
@@ -188,12 +198,9 @@ pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHand
     let Some(profile) = model.ground.as_ref() else {
         return refused("ground installation");
     };
-    if model.strips.is_some() {
-        return refused("strip aerodynamics");
-    }
-    let expected_id = if model.wind.is_some() { crate::wind::field::GROUND_WIND_MODEL_ID } else { MODEL_ID };
+    strips_live::checked_group(a, model)?;
     if model.schema_version != vfs_core::flight_model::FLIGHT_MODEL_SCHEMA_VERSION
-        || model.model_id != expected_id
+        || model.model_id != model_id_of(model)
         || model.revision != 1
         || a.systems.is_none()
         || a.gear.len() != 3
@@ -270,7 +277,7 @@ pub(crate) fn checked_installation(a: &AircraftDefinition) -> Result<&GroundHand
 /// gear's order and IDs, steering memory for the steering gear, its numbers finite, the caster
 /// within its stops and the linkage within its travel (as the assembly and the linkage refuse
 /// them), and a chart only in contact mode, and then its own nearest node. Strip memory is
-/// refused: its evaluator isn't admitted yet (m7-strip-step1.md, item 2).
+/// refused but with the strip group a test admits (m7-strip-step5.md, item 1).
 pub(crate) fn checked_memory(
     s: &SimulationState,
     a: &AircraftDefinition,
@@ -280,9 +287,7 @@ pub(crate) fn checked_memory(
     let Some(fm) = s.flight_model.as_ref() else {
         return refused;
     };
-    if fm.strips.is_some() {
-        return Err(SimError::InvalidInput("strip memory"));
-    }
+    strips_live::checked_memory(a, s)?;
     let expect_wind = a.flight_model.as_ref().is_some_and(|m| m.wind.is_some());
     if fm.wind.is_some() != expect_wind {
         return refused;
@@ -511,6 +516,7 @@ fn advance_measured_at_geo(
     // Refuses memory that doesn't match the aircraft, or a chart off the lattice, before any
     // physics.
     checked_rebuild_memory(a, profile, memory_ref)?;
+    let strips = Strips::of(a, s)?;
     crate::systems::checked_pair(&public, c, a)?;
     // dynamics::advance_with_autopilot's decision, unchanged.
     let geo = precomputed_geo.unwrap_or_else(|| from_ecef(public.position));
@@ -518,11 +524,14 @@ fn advance_measured_at_geo(
     let contact_mode = if public.contact_mode { agl < 3.0 } else { agl < 2.0 };
     let (next, memory, substeps, mean) = if contact_mode {
         let tick = Tick::new(env, a, profile)?;
-        contact(&tick, public, memory_ref.clone(), c, autopilot)?
+        contact(&tick, public, memory_ref.clone(), strips.as_ref(), c, autopilot)?
     } else {
         // Validate roughness bands as Tick::new would, without cloning aircraft or building waves.
         let _ = field(profile, env)?;
-        let next = advance_legacy_view(&public, c, env, a, dt, autopilot, Some(geo))?;
+        let next = match &strips {
+            None => advance_legacy_view(&public, c, env, a, dt, autopilot, Some(geo))?,
+            Some(strips) => strips.advance_airborne(&public, c, env, a, autopilot)?,
+        };
         let mut memory = memory_ref.clone();
         for wheel in &mut memory.wheels {
             (wheel.tire_sticking, wheel.brake_holding) = (false, false);
@@ -530,7 +539,16 @@ fn advance_measured_at_geo(
         memory.roughness_chart = None;
         (next, memory, Vec::new(), None)
     };
-    let flight_model = FlightModelState { ground: Some(memory), wind: None, strips: None };
+    // The tick is accepted: the strips' memory advances, once, over the whole tick.
+    let strips = match &strips {
+        None => None,
+        Some(strips) => Some(
+            strips
+                .advanced(&next, c, env, a)
+                .map_err(|e| strips_live::in_substep(substeps.len().saturating_sub(1), e))?,
+        ),
+    };
+    let flight_model = FlightModelState { ground: Some(memory), wind: None, strips };
     Ok((SimulationState { flight_model: Some(flight_model), ..next }, substeps, mean))
 }
 
@@ -606,16 +624,17 @@ fn accepted<'a>(
 /// The force without gravity on the airframe at the accepted state `s`, read with `controls`,
 /// without the tyres' reactions, ECEF, N: the masked aerodynamic and propulsive force and the
 /// struts' support, as a substep at `s` applies them (m7-adapter-step3.md, item 3).
-pub(crate) fn sensed_force(
+fn sensed_force(
     s: &SimulationState,
     controls: &Controls,
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     profile: &GroundHandlingDefinition,
+    air: Air,
 ) -> Result<Vec3, SimError> {
     let (tick, public, state, chart) = accepted(s, env, a, profile)?;
     let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
-    Ok(prepare(&tick, &public, &state, controls, PHYSICS_DT / 4.0, rough)?.0)
+    Ok(prepare(&tick, &public, &state, controls, PHYSICS_DT / 4.0, rough, air)?.0)
 }
 
 /// The sensors at the accepted state `s`, read with `controls` (m7-adapter-step3.md, item 3):
@@ -623,6 +642,10 @@ pub(crate) fn sensed_force(
 /// gravity on the airframe. That force is `mean`, the last accepted contact tick's mean, where
 /// the engine holds one; otherwise, in contact mode, [`sensed_force`]; out of contact mode the
 /// legacy force, so airborne the frame is the legacy one.
+///
+/// With the strip group the forces are the strips' (m7-strip-step5.md, items 6 and 7). A frame
+/// they fail in is an error where a tick starts from it. For a snapshot, it's read without the
+/// airframe's forces, its stall 0, and marked not valid.
 pub(crate) fn read_sensors(
     s: &SimulationState,
     controls: &Controls,
@@ -630,15 +653,40 @@ pub(crate) fn read_sensors(
     a: &AircraftDefinition,
     profile: &GroundHandlingDefinition,
     mean: Option<Vec3>,
+    reading: Reading,
 ) -> Result<SensorFrame, SimError> {
-    let public = copy_without_flight_model(s);
-    let force = match mean {
-        Some(force) => Some(force),
-        None if public.contact_mode => Some(sensed_force(s, controls, env, a, profile)?),
-        None => None,
+    let read = |air| {
+        let public = copy_without_flight_model(s);
+        let force = match mean {
+            Some(force) => Some(force),
+            None if public.contact_mode => Some(sensed_force(s, controls, env, a, profile, air)?),
+            None => None,
+        };
+        let body = force.map(|f| unrotate(public.attitude, f));
+        crate::sensors::read_sensors_on(&public, controls, env, a, body, air)
     };
-    let body = force.map(|f| unrotate(public.attitude, f));
-    crate::sensors::read_sensors_with_force_legacy_view(&public, controls, env, a, body)
+    let Some(strips) = Strips::of(a, s)? else {
+        return read(Air::Legacy);
+    };
+    let fault = match reading {
+        Reading::ForTheTick => Fault::Before,
+        Reading::ForASnapshot => Fault::Snapshot,
+    };
+    match strips_live::fault_at(fault).and_then(|()| read(Air::Strips(&strips))) {
+        Err(SimError::AeroSolve { .. }) if reading == Reading::ForASnapshot => {
+            Ok(SensorFrame { valid: false, ..read(Air::Without)? })
+        }
+        frame => frame,
+    }
+}
+
+/// What a sensor frame is read for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reading {
+    /// The frame a tick starts from, which the autopilot flies on.
+    ForTheTick,
+    /// A published snapshot's.
+    ForASnapshot,
 }
 
 /// Each wheel's frame observation at the accepted state `s`, for the tick just run with
@@ -746,11 +794,13 @@ pub(super) fn observed(
 /// mean force without gravity its substeps applied (None if it flew none). A substep whose
 /// gear plane is degenerate with a wheel inside the contact band isn't flown: the flight ends
 /// there as crashed, as the crash rule ends it, the substeps already flown standing
-/// (m7-solver-convergence.md, "The degenerate plane").
+/// (m7-solver-convergence.md, "The degenerate plane"). With `strips`, their forces are the
+/// airframe's at every substep, on the memory they hold (m7-strip-step5.md, item 4).
 fn contact(
     tick: &Tick,
     public: SimulationState,
     mut memory: GroundHandlingState,
+    strips: Option<&Strips>,
     c: &Controls,
     autopilot: bool,
 ) -> Result<(SimulationState, GroundHandlingState, Substeps, Option<Vec3>), SimError> {
@@ -764,6 +814,7 @@ fn contact(
         }
     };
     let rough = tick.field.as_ref().map(|field| Rough { field, chart: &chart });
+    let air = strips.map_or(Air::Legacy, Air::Strips);
     let mut legacy = SimulationState { contact_mode: true, ..public };
     let mut state = rebuild(tick, &legacy, &memory)?;
     let policy = policy(tick.profile);
@@ -776,7 +827,11 @@ fn contact(
         let before = legacy.clone();
         crate::systems::prepare(&mut legacy, c, &tick.aircraft, h, autopilot);
         fault_at(i)?;
-        let (applied, prepared) = prepare(tick, &legacy, &state, c, h, rough)?;
+        if strips.is_some() {
+            strips_live::fault_at(Fault::Substep(i)).map_err(|e| strips_live::in_substep(i, e))?;
+        }
+        let (applied, prepared) =
+            prepare(tick, &legacy, &state, c, h, rough, air).map_err(|e| strips_live::in_substep(i, e))?;
         let Some(prepared) = prepared else {
             legacy = SimulationState { crashed: true, ..before };
             break;
@@ -793,7 +848,14 @@ fn contact(
         // pose; then M3's systems, as after each of the legacy evaluator's substeps.
         let base = legacy.clone();
         let mut out = probe(&legacy, &state);
-        let rates = derivatives(&out, c, tick.env, &tick.smooth)?;
+        // The strips' tick takes them from the same split as its forces.
+        let rates = match strips {
+            None => derivatives(&out, c, tick.env, &tick.smooth)?,
+            Some(_) => {
+                let f = evaluate_forces_without_airframe(&out, c, tick.env, &tick.smooth)?;
+                derivatives_from(&out, c, &tick.smooth, &f)?
+            }
+        };
         out.time = base.time + h;
         out.fuel = base.fuel + h * rates[13];
         out.rpm = base.rpm + h * rates[14];
@@ -1191,7 +1253,8 @@ fn bind(tick: &Tick, legacy: &SimulationState, s: &State, rough: Option<Rough>) 
 
 /// The force a substep at `s` applies without gravity or the tires (ECEF, N), and its solver
 /// input: None where the gear's plane is degenerate with a wheel in the band (no wheel has
-/// rows, and the substep isn't solved; the force stands, the struts on their own surfaces).
+/// rows, and the substep isn't solved; the force stands, the struts on their own surfaces). The
+/// airframe's aerodynamics are `air`'s.
 fn prepare<'a>(
     tick: &'a Tick,
     legacy: &SimulationState,
@@ -1199,12 +1262,18 @@ fn prepare<'a>(
     controls: &Controls,
     h: f64,
     rough: Option<Rough>,
+    air: Air,
 ) -> Result<(Vec3, Option<Prepared<'a>>), SimError> {
     let steering = tick.profile.steering.as_ref().ok_or(SimError::InvalidInput("ground steering"))?;
     let Binding { assembly, struts, mass, materials, degenerate } = bind(tick, legacy, s, rough)?;
     let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
     let held = support(s, &struts, &mass, &tick.gear, rolling, tick.profile.rolling_reference_speed_mps)?;
-    let forces = evaluate_forces_faded_downwash(&probe(legacy, s), controls, tick.env, &tick.smooth)?;
+    let at_pose = probe(legacy, s);
+    let forces = match air {
+        Air::Legacy => evaluate_forces_faded_downwash(&at_pose, controls, tick.env, &tick.smooth)?,
+        Air::Strips(strips) => strips.forces(&at_pose, controls, tick.env, &tick.smooth)?,
+        Air::Without => evaluate_forces_without_airframe(&at_pose, controls, tick.env, &tick.smooth)?,
+    };
     let at = from_ecef(s.position_ecef);
     let gravity = scale(ned_basis(at.lat, at.lon)[2], normal_gravity(at.lat, at.altitude));
     let applied: Vec3 = add(rotate(s.attitude, forces.force), held.loads.force_ecef);

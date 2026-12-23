@@ -9,7 +9,7 @@ pub mod sensors;
 pub mod systems;
 pub mod terrain;
 pub mod types;
-pub use error::{GroundSolveFailure, SimError};
+pub use error::{AeroSolveFailure, AeroSystem, GroundSolveFailure, SimError};
 /// The M7 gates' scripted pilot, for the `m7_tick_cost` example (`m7-harness` feature).
 #[cfg(feature = "m7-harness")]
 pub use ground::pilot;

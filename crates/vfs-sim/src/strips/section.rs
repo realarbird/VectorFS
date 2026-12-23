@@ -49,6 +49,15 @@ pub(crate) fn wrap(alpha: f64) -> f64 {
 }
 
 impl Polar {
+    /// Test-only: no lift, drag or moment at any angle, the rest of the polar as it was
+    /// (m7-strip-step5.md, gate S8: the body element's force alone).
+    #[cfg(test)]
+    pub(crate) fn silence(&mut self) {
+        for table in [&mut self.cl, &mut self.cd, &mut self.cm] {
+            table.fill(0.0);
+        }
+    }
+
     /// From a table running from exactly −π to exactly π, strictly increasing. The checks are
     /// the evaluator's own needs; a definition's polar is validated before it gets here.
     pub(crate) fn new(alpha: &[f64], cl: &[f64], cd: &[f64], cm: &[f64]) -> Result<Self, String> {

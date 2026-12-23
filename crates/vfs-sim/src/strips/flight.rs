@@ -54,8 +54,21 @@ thread_local! {
     static STAGES: RefCell<Option<Vec<StageMemory>>> = const { RefCell::new(None) };
     /// Gate H item 10: the stages' force is the legacy's whole, `evaluate_forces_legacy_view`.
     static LEGACY_FORCES: Cell<bool> = const { Cell::new(false) };
+    /// Step 5's gate S3: what shadows the flight, called after each accepted tick.
+    static SHADOW: RefCell<Option<Shadow>> = const { RefCell::new(None) };
     /// The reported tick cost: when set, the time spent in the strips' evaluations and targets.
     static STRIP_TIME: Cell<Option<Duration>> = const { Cell::new(None) };
+}
+
+/// The flight a tick started from, its controls and the flight it accepted.
+pub(crate) type Shadow = Box<dyn FnMut(&Flight, &Controls, &Flight)>;
+
+/// Runs `f` with `shadow` called after every tick the harness accepts.
+pub(crate) fn shadowed<R>(shadow: Shadow, f: impl FnOnce() -> R) -> R {
+    SHADOW.with(|c| *c.borrow_mut() = Some(shadow));
+    let r = f();
+    SHADOW.with(|c| *c.borrow_mut() = None);
+    r
 }
 
 /// Runs `f`, and returns the time it spent in the strips' evaluations and targets.
@@ -187,6 +200,22 @@ impl Harness {
         if a.systems.is_some() {
             return Err(FlightError::Refused("the harness flies an aircraft without systems"));
         }
+        Harness::build(a, d)
+    }
+
+    /// Step 5's gates S4 and S5 (m7-strip-step5.md): the same harness on an aircraft with M3's
+    /// systems, whose ticks make `advance_core`'s three systems calls.
+    pub(crate) fn with_systems(
+        a: AircraftDefinition,
+        d: StripAerodynamicsDefinition,
+    ) -> Result<Harness, FlightError> {
+        if a.systems.is_none() {
+            return Err(FlightError::Refused("the systems harness flies an aircraft with systems"));
+        }
+        Harness::build(a, d)
+    }
+
+    fn build(a: AircraftDefinition, d: StripAerodynamicsDefinition) -> Result<Harness, FlightError> {
         if a.flight_model.is_some() {
             return Err(FlightError::Refused("the harness flies an aircraft without a flight model"));
         }
@@ -249,6 +278,7 @@ impl Harness {
             },
             ground: Some(self.ground(env, s, f.cg)),
             thrust_n: f.thrust,
+            gradient: None,
         }
     }
 
@@ -375,6 +405,25 @@ impl Harness {
         scratch: &mut Scratch,
         dt: f64,
     ) -> Result<Flight, FlightError> {
+        let next = self.tick_with(env, flight, c, scratch, dt, false)?;
+        SHADOW.with(|cell| {
+            if let Some(shadow) = cell.borrow_mut().as_mut() {
+                shadow(flight, c, &next);
+            }
+        });
+        Ok(next)
+    }
+
+    /// [`Harness::tick`], with the autopilot's draw on the systems if `autopilot`.
+    pub(crate) fn tick_with(
+        &self,
+        env: &EnvironmentSnapshot,
+        flight: &Flight,
+        c: &Controls,
+        scratch: &mut Scratch,
+        dt: f64,
+        autopilot: bool,
+    ) -> Result<Flight, FlightError> {
         if !dt.is_finite() || dt <= 0.0 || dt > PHYSICS_DT + 1e-10 {
             return Err(FlightError::Sim(SimError::InvalidTimestep));
         }
@@ -382,9 +431,12 @@ impl Harness {
         if s.crashed {
             return Ok(flight.clone());
         }
-        if s.systems.is_some() || c.systems.is_some() || s.flight_model.is_some() {
+        if s.flight_model.is_some()
+            || self.a.systems.is_none() && (s.systems.is_some() || c.systems.is_some())
+        {
             return Err(FlightError::Refused("the harness flies without systems or a flight model"));
         }
+        crate::systems::checked_pair(s, c, &self.a)?;
         Harness::still(env)?;
         checked_memory(&self.d, &flight.memory).map_err(|e| match e {
             SimError::InvalidInput(why) => FlightError::Refused(why),
@@ -394,12 +446,15 @@ impl Harness {
         if contact_mode {
             return Err(FlightError::Refused("the harness flies airborne only, outside contact mode"));
         }
-        let base = SimulationState { contact_mode, ..s.clone() };
+        // M3's three calls, as `advance_core` makes them; each does nothing without systems.
+        let mut base = SimulationState { contact_mode, ..s.clone() };
+        crate::systems::prepare(&mut base, c, &self.a, dt, autopilot);
         let mut failure = None;
         let mut stage = 0u8;
         let result = rk4(&pack(&base), base.time, dt, |time, x| {
             stage += 1;
-            let probe = unpack(x, &base, time);
+            let mut probe = unpack(x, &base, time);
+            crate::systems::allocate(&base, &mut probe, c, &self.a)?;
             let rates = injected(Fault::Stage(stage))
                 .and_then(|()| self.derivatives(env, &probe, c, &flight.memory, scratch));
             rates.map_err(|e| {
@@ -412,9 +467,11 @@ impl Harness {
             Err(e) => return Err(failure.take().unwrap_or(FlightError::Sim(e))),
         };
         let mut state = unpack(&result, &base, base.time + dt);
+        crate::systems::allocate(&base, &mut state, c, &self.a)?;
         state.attitude = qnormalize(state.attitude)?;
         state.fuel = max(0.0, state.fuel);
         state.rpm = max(0.0, state.rpm);
+        crate::systems::finish(&base, &mut state, c, env, &self.a, dt, autopilot)?;
         let here = from_ecef(state.position);
         if here.altitude - env.terrain.sample(here.lat, here.lon).height_ellipsoid < 0.4 {
             state.crashed = true;
