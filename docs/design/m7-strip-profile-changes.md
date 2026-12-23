@@ -4,7 +4,7 @@ The lead, 23 December 2026. **Status: a plan for review, its first measurement r
 profile, the model or a gate changes here. **The result: the air fit has to wait for the twist alone.**
 
 **Revised since `018d4075`:** the NACA 4412's curves are read (section 1), and they replace that version's proposal for the drag. Question 2 changes
-with it. A second measurement covers the new proposal.
+with it. A second measurement covers the new proposal, and **none of the fit's 40 rows moves.**
 
 Claude2's comparison with NASA's rotary balance (m7-strip-rotary-balance.md, on its branch) proposes three changes, "decided
 before the air file is frozen":
@@ -65,7 +65,7 @@ Run once at `4650e07d`; its output was committed unread (`docs/design/m7-calibra
 I made no prediction for the glide. The twist improves it by 0.06 u.
 
 **What this doesn't show.** It's measured at the estimates, and the fit moves away from them. The drag's margin is about four times under the
-rule, so I don't expect that to matter, but the real run's report should repeat the drag versions at its answer. The spins and slice 2's
+rule, so I don't expect that to matter, but the real run's report should repeat the measurement at its answer. The spins and slice 2's
 gates do read the drag, so they still have to wait for it.
 
 ### The second measurement: the revised drag
@@ -76,6 +76,11 @@ The same test, with a fourth version: **"let go"**, section 1's proposal. The th
 1. Every row is identical to the bit. Nothing changes up to 20.5°, and I expect no strip to be past it at any row's answer.
 2. If one row moves, it's the stall at flaps 30, by less than 0.02 u.
 3. So the fit doesn't read the revised drag either.
+
+**The result:** run once at `0e8cf379`; its output was committed unread (`docs/design/m7-calibration-runs/20-rows-beside-the-revised-drag.txt`). **All 40
+rows are identical to the bit,** so all three predictions held. The first three versions repeat their first output exactly.
+
+It's measured at the estimates, as the first was, so the real run's report should repeat this version at its answer.
 
 ## Each change
 
