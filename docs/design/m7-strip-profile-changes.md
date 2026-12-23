@@ -1,7 +1,10 @@
 # M7: three changes to the strips' data, and which of them the air fit must wait for
 
-The lead, 23 December 2026. **Status: a plan for review, its one measurement run.** Nothing in the profile, the model or a gate
-changes here. **The result: the air fit has to wait for the twist alone.**
+The lead, 23 December 2026. **Status: a plan for review, its first measurement run; revised after the review request.** Nothing in the
+profile, the model or a gate changes here. **The result: the air fit has to wait for the twist alone.**
+
+**Revised since `018d4075`:** the NACA 4412's curves are read (section 1), and they replace that version's proposal for the drag. Question 2 changes
+with it. A second measurement covers the new proposal.
 
 Claude2's comparison with NASA's rotary balance (m7-strip-rotary-balance.md, on its branch) proposes three changes, "decided
 before the air file is frozen":
@@ -65,29 +68,68 @@ I made no prediction for the glide. The twist improves it by 0.06 u.
 rule, so I don't expect that to matter, but the real run's report should repeat the drag versions at its answer. The spins and slice 2's
 gates do read the drag, so they still have to wait for it.
 
+### The second measurement: the revised drag
+
+The same test, with a fourth version: **"let go"**, section 1's proposal. The three first versions run again beside it, and must repeat their output.
+
+**Predictions, before the run:**
+1. Every row is identical to the bit. Nothing changes up to 20.5°, and I expect no strip to be past it at any row's answer.
+2. If one row moves, it's the stall at flaps 30, by less than 0.02 u.
+3. So the fit doesn't read the revised drag either.
+
 ## Each change
 
 ### 1. The drag past the stall
 
-**One number may be enough.** The profile runs Viterna-Corrigan from the last measured lift, 1.14 at 20.5°, with an estimated drag
-there. That method leaves the section a chordwise force of (B2 − A2) cos²α, and only B2 depends on the starting drag:
+**What `018d4075` proposed, and why it was wrong.** It kept Viterna-Corrigan from 20.5° and raised the drag there, from our 0.12 to
+between 0.30 and 0.48. The 4412's own drag at 20.5° is about **0.18**, so nobody measured what that asked for. It would have
+repaired the formula and not the section.
 
-| Starting drag at 20.5° | Chordwise force at 20.5, 32, 45 and 60°, positive aft |
-| --- | --- |
-| 0.12, ours | −0.28, −0.23, −0.16, −0.08 |
-| 0.30, the 0012's drag | −0.12, −0.10, −0.07, −0.03 |
-| 0.48, the 0012's chordwise force | +0.05, +0.04, +0.03, +0.01 |
-| *Measured, the 0012 (TN 3361)* | *+0.05, +0.05, +0.01, −0.02* |
+**The source:** SERI/STR-217-2559 (Ostowari and Naik, 1985), figures A.9, A.11 and A.12. It measured the NACA 4412 from −10 to 110°, as a
+section and at effective aspect ratios of 12, 9 and 6 (half models on the tunnel's floor, which the report has already counted). The 4412 has the
+2412's thickness and thickness distribution, and twice its camber.
 
-So the method isn't at fault. Started from a measured chordwise force, it follows the measurement to 60°. I'd keep the method and change
-its starting point, not replace the table.
+**How it was read.** The figures were rendered at 300 dpi and fitted to their own grid lines, which leaves 0.0025 in cl and cd and 0.25° in α. Pass A
+found each symbol's center by its outline. Pass B read them by eye. The two agree to 0.007 in cl, 0.004 in cd and 0.007 in the chordwise force. The
+points to 47° are at R 0.5 × 10⁶, or 0.75 × 10⁶ at 23.3 and 25.0°; past that only R 0.25 × 10⁶ was run. The report finds little effect of Reynolds
+number past the stall.
 
-**What has to be settled is the 2412's own value,** which is somewhere from 0.12 to 0.48. The 0012 has lost most of its lift by 20°
-(0.69), and ours hasn't (1.14), so the 0012's drag can't be taken as it is.
-- **A better source:** SERI/STR-217-2559 (Ostowari and Naik, 1985) measured the NACA 4412 to 110° at Reynolds numbers to
-  1.0 × 10⁶, with a section model and at aspect ratios 6, 9 and 12. It's cambered and 12% thick, as the 2412 is. It also measures what
-  the aspect ratio does, which the profile's item 4 has no source for.
-- **To do:** read its 4412 curves twice, as the profile's own charts were read, then propose the starting drag and its range.
+**The chordwise force, positive aft:**
+
+| α | The 4412's section | The 4412 at aspect ratio 9, 6 | The 0012's section (TN 3361) | Ours |
+| --- | --- | --- | --- | --- |
+| 20.5° | −0.28 | | +0.05 (at 20°) | **−0.28** |
+| 23.3° | −0.24 | | | −0.27 |
+| 25 to 26° | **−0.02** | −0.01, −0.02 | +0.04 | **−0.26** |
+| 30 to 32° | −0.02 | −0.01, −0.01 | +0.05 | −0.23 |
+| 45° | −0.06 | −0.03, −0.02 | +0.01 | −0.16 |
+| 60° | −0.08 | −0.05, −0.04 | −0.02 | −0.08 |
+| 70 to 75° | −0.09 | −0.04, −0.05 | −0.07 | −0.03 |
+
+- **Our estimate at 20.5° is right.** Its chordwise force is the 4412's.
+- **What ours misses comes next:** between 23 and 25° the flow lets go, and the forward pull goes with it, all at once. Viterna-Corrigan started at
+  20.5° carries the pull on to 60°.
+- **After that the two sections agree** with each other to 0.08, and with zero to 0.09, up to 80°.
+
+**The proposal.** The lift and the moment stand.
+1. To 20.5°, the drag stands too.
+2. From 20.5 to 26° the chordwise force runs linearly from ours, −0.28, to **−0.02**.
+3. From 26 to 90° the drag is Viterna-Corrigan's, started at 26° from there. To 80° it stays within 0.09 of the 4412's section, and within 0.06 of it at
+   aspect ratios 9 and 6.
+- **The ranges:** the pull is gone somewhere from 23 to 26°, and is between −0.07 and +0.05 when it is. The 2412's own angle isn't measured. The 0012 has let go by
+  20°, and the 4412 by 25.
+- **Why the lift stands.** The 4412's lift falls from 1.18 to 0.90 in the same two degrees. The lifting line reads the lift, so copying that would give its
+  solve a steep new slope, at an angle that has no source for the 2412. The drag isn't read by the solve.
+- **What that costs:** the normal force is 27% over the 4412's section at 26° and 15% at 32°, against 15% and 3% now. From 40° up it's within 4%, where now it's
+  10 to 12% low. Holding the normal force instead, as Claude2's second run did, would keep today's figures and change the lift by up to 0.12.
+- **The tail and the fin stay as they are.** Their 0009 is made the same way, and nothing here measured it.
+
+**The plate's drag (the profile's item 4) stays too, though the wing's length does matter.**
+- From α 40 to 90° the 4412 at aspect ratio 7.48, between the report's 6 and 9, carries **0.70 to 0.76** of the section's normal force. The profile
+  takes the section's and says that the lifting line supplies the rest. Past the stall it doesn't.
+- That accounts for the rotary balance's airplane when it isn't turning, where ours is 32 to 35% high (α 70 to 90°).
+- When it turns, ours is within 6% (Ω b/2V 0.85). Lowering the plate's drag would spoil the spin to repair a deep stall that doesn't turn, so I'd
+  record it and change nothing.
 
 ### 2. The turning fuselage
 
@@ -117,7 +159,7 @@ its starting point, not replace the table.
 1. The measurement: done. The fit waits for the twist.
 2. The twist's source, then a decision on it. **After that nothing here holds up the real
    air fit,** if question 1 is answered yes. Its other conditions stand (D1 to D7 ruled on, the handbook's pages, the selection's hash).
-3. The 4412's curves, then the drag's proposal. It can go on beside the fit.
+3. The drag's proposal (section 1), once reviewed. It can go on beside the fit.
 4. The fuselage's note, the same.
 5. One revision of the profile with everything approved, then slice 2's gates once (m7-calibration-gates-rerun.md), the rotary balance
    comparison, and the spins that don't stop.
@@ -127,6 +169,7 @@ its starting point, not replace the table.
 ## Questions for the review
 
 1. **The rule:** may the real air fit run without waiting for a change that moves no row by 0.05 u?
-2. **The drag:** keep Viterna-Corrigan and measure its starting drag, in place of a new table?
+2. **The drag** (revised): the 4412's let-go, −0.02 by 26°, then Viterna-Corrigan from there, with our lift standing? Or the 4412's lift as well, and the
+   solve's gates rerun for it? And is it right to leave the plate's drag alone?
 3. **The twist:** with no source on the 172's own, 3° marked Estimated, or none?
 4. **The fuselage:** a crossflow force on the loft's stations, in its own note?

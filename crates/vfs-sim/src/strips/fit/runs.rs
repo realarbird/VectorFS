@@ -403,6 +403,36 @@ fn with_the_drag_past_the_stall(h: &Harness, start: impl Fn(f64, f64) -> f64) ->
     rebuilt(h, d)
 }
 
+/// `h` with its wing's chordwise force past 20.5° let go, as the NACA 4412's is measured to
+/// (m7-strip-profile-changes.md, section 1). From the last measured lift point's own the force runs
+/// linearly to `force` at `by`; from there to 90° the drag is Viterna-Corrigan's started at `by`. To
+/// 20.5° nothing changes, and the lift and the moment stand.
+fn with_the_flow_let_go(h: &Harness, by: f64, force: f64) -> Harness {
+    use vfs_core::fdlibm::oracle::{cos, sin};
+    let mut d = h.d.clone();
+    let i = h.p.systems[super::super::geometry::WING].strips[0].polar;
+    let cl = h.p.polars[i].at(by).cl;
+    let wing = d.polars.iter_mut().find(|p| p.id == "naca-2412").expect("the wing's section");
+    let a = &wing.alpha_rad;
+    let last = a.iter().rposition(|&x| x < 20.6 * vfs_core::math::DEG).expect("the last measured lift");
+    let right = a.iter().rposition(|&x| x < std::f64::consts::FRAC_PI_2 + 1e-9).expect("90°");
+    let plate = wing.cd[right];
+    let from = wing.cd[last] * cos(a[last]) - wing.cl[last] * sin(a[last]);
+    let b2 = ((force + cl * sin(by)) / cos(by) - plate * sin(by) * sin(by)) / cos(by);
+    let changed: Vec<f64> = (0..a.len())
+        .map(|k| match k {
+            _ if k <= last || k >= right => wing.cd[k],
+            _ if a[k] < by => {
+                let force = from + (force - from) * (a[k] - a[last]) / (by - a[last]);
+                (force + wing.cl[k] * sin(a[k])) / cos(a[k])
+            }
+            _ => plate * sin(a[k]) * sin(a[k]) + b2 * cos(a[k]),
+        })
+        .collect();
+    wing.cd = changed;
+    rebuilt(h, d)
+}
+
 /// `h`'s wing twisted: its incidence runs linearly in the span from `root` to `tip`.
 fn with_the_twist(h: &Harness, root: f64, tip: f64) -> Harness {
     let mut d = h.d.clone();
@@ -424,13 +454,14 @@ fn rebuilt(h: &Harness, d: vfs_core::flight_model::StripAerodynamicsDefinition) 
 }
 
 /// The measurement's versions of the model, by name.
-fn the_proposed_changes(h: &Harness) -> [(&'static str, Harness); 3] {
+fn the_proposed_changes(h: &Harness) -> [(&'static str, Harness); 4] {
     use vfs_core::{fdlibm::oracle as fdlibm, math::DEG};
     let aft = |a: f64, cl: f64| (0.05 + cl * fdlibm::sin(a)) / fdlibm::cos(a);
     [
         ("drag, low", with_the_drag_past_the_stall(h, |_, _| 0.30)),
         ("drag, high", with_the_drag_past_the_stall(h, aft)),
         ("twist", with_the_twist(h, 2.0 * DEG, -DEG)),
+        ("let go", with_the_flow_let_go(h, 26.0 * DEG, -0.02)),
     ]
 }
 
@@ -467,7 +498,7 @@ fn the_rows_beside_the_proposed_changes() {
 fn the_proposed_changes_are_the_note_s() {
     use vfs_core::{fdlibm::oracle as fdlibm, math::DEG};
     let h = harness(&estimates()).expect("the estimates' harness");
-    let [(_, low), (_, high), (_, twist)] = the_proposed_changes(&h);
+    let [(_, low), (_, high), (_, twist), (_, let_go)] = the_proposed_changes(&h);
     let wing = |h: &Harness| h.d.polars.iter().find(|p| p.id == "naca-2412").unwrap().clone();
     let (old, twisted) = (wing(&h), wing(&twist));
     assert_eq!(old, twisted, "the twist leaves the tables");
@@ -488,6 +519,17 @@ fn the_proposed_changes_are_the_note_s() {
         for (k, a) in polar.alpha_rad.iter().enumerate().filter(|(_, a)| **a < 15.8 * DEG || **a > 89.9 * DEG)
         {
             assert_eq!(polar.cd[k].to_bits(), old.cd[k].to_bits(), "{}°", a / DEG);
+        }
+    }
+    // The revised drag: ours to 20.5° to the bit, and let go by 26°.
+    let polar = wing(&let_go);
+    assert_eq!((&polar.cl, &polar.cm_quarter_chord), (&old.cl, &old.cm_quarter_chord));
+    for (k, a) in polar.alpha_rad.iter().enumerate() {
+        let stands = *a < 20.6 * DEG || *a > 89.9 * DEG;
+        assert_eq!(polar.cd[k].to_bits() == old.cd[k].to_bits(), stands, "{}°", a / DEG);
+        let force = polar.cd[k] * fdlibm::cos(*a) - polar.cl[k] * fdlibm::sin(*a);
+        if (25.9 * DEG..89.9 * DEG).contains(a) {
+            assert!((-0.021..0.0).contains(&force), "{}°: {force}", a / DEG);
         }
     }
     let panels: Vec<_> =
