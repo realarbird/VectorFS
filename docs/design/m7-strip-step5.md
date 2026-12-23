@@ -106,6 +106,9 @@ The app's message for the new pause reason is step 7's. Nothing can reach it bef
 With the group, the frame reads the branch's forces at the accepted state: the stall value is the strips' warning, and
 the slip and load factor come from the strips' force. In contact mode they come from the held contact force, as now.
 The autopilot disconnects on the same stall value.
+- **The stall horn** is the systems frame's, which evaluates the legacy's forces itself for its fuel flow and stall. With
+  the group it takes its fuel flow from the forces without the airframe, and its stall from the sensors' frame.
+  *(Amended 23 December, before any code: the first versions missed it.)*
 
 ## Gates, frozen before code
 
@@ -117,7 +120,9 @@ The autopilot disconnects on the same stall value.
 2. **S2, the guard.** On the ground factory and the wind factory, each with the group, the memory, and both: every entry
    point that step 1's gate 3 lists refuses them without the guard, takes the matched pair with it, still refuses the
    mismatched two, and refuses again once it drops. A definition or a memory that its check refuses is refused with the
-   guard as well. With the guard, the engine refuses to record or replay with the group.
+   guard as well. With the guard, the engine refuses to record or replay with the group. The entry points that build
+   their own state (`create_state`, the trims and the engine's `new`) refuse it with the guard too: they have no strip
+   memory to give it until step 7.
 3. **S3, airborne identical to the harness, without systems.** The branch, from the harness's start and with its
    controls tick by tick, gives the harness's state and memory **to the bit at every tick**, on:
    - the three hands-off 60 s flights step 4 reports (90 kt clean, 80 kt at flaps 10 and 30);
@@ -164,7 +169,7 @@ The autopilot disconnects on the same stall value.
 - the legacy's airframe added as well, or its rates used after a contact substep;
 - `systems::finish` or `allocate` left out;
 - the gradient added instead of subtracted, taken from the datum, left out of the tail, or scaled by the fin's factor;
-- the sensors' stall from the legacy;
+- the sensors' stall, or the stall horn's, from the legacy;
 - the snapshot's failure returned as an error, or its frame left valid;
 - the targets worked out after a crash;
 - the guard left on after a panic;
