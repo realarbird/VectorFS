@@ -371,3 +371,127 @@ fn m3_the_rows_beside_the_warning_s_margin() {
     let margin = h.d.stall_warning.margin_rad / vfs_core::math::DEG;
     println!("M3, air: margin {margin:.2} deg; {} rows; {:x}", rows().len(), hash.finalize());
 }
+
+/// `h`'s wing with its section's drag past the lift's peak changed, for the measurement of
+/// m7-strip-profile-changes.md. From the peak to the last measured lift point, 20.5°, the chordwise
+/// force runs linearly to the one that `start` gives; from there to 90° the drag is Viterna-Corrigan's
+/// from `start`. `start` is the drag at 20.5° from the lift there. The lift and the moment stand.
+fn with_the_drag_past_the_stall(h: &Harness, start: impl Fn(f64, f64) -> f64) -> Harness {
+    use vfs_core::fdlibm::oracle::{cos, sin};
+    let mut d = h.d.clone();
+    let wing = d.polars.iter_mut().find(|p| p.id == "naca-2412").expect("the wing's section");
+    let a = &wing.alpha_rad;
+    let last = a.iter().rposition(|&x| x < 20.6 * vfs_core::math::DEG).expect("the last measured lift");
+    let peak = (0..=last).max_by(|&i, &j| wing.cl[i].total_cmp(&wing.cl[j])).expect("a peak");
+    let right = a.iter().rposition(|&x| x < std::f64::consts::FRAC_PI_2 + 1e-9).expect("90°");
+    let plate = wing.cd[right];
+    let chordwise = |k: usize, cd: f64| cd * cos(a[k]) - wing.cl[k] * sin(a[k]);
+    let started = start(a[last], wing.cl[last]);
+    let (from, to) = (chordwise(peak, wing.cd[peak]), chordwise(last, started));
+    let b2 = (started - plate * sin(a[last]) * sin(a[last])) / cos(a[last]);
+    let changed: Vec<f64> = (0..a.len())
+        .map(|k| match k {
+            _ if k <= peak || k >= right => wing.cd[k],
+            _ if k <= last => {
+                let force = from + (to - from) * (a[k] - a[peak]) / (a[last] - a[peak]);
+                (force + wing.cl[k] * sin(a[k])) / cos(a[k])
+            }
+            _ => plate * sin(a[k]) * sin(a[k]) + b2 * cos(a[k]),
+        })
+        .collect();
+    wing.cd = changed;
+    rebuilt(h, d)
+}
+
+/// `h`'s wing twisted: its incidence runs linearly in the span from `root` to `tip`.
+fn with_the_twist(h: &Harness, root: f64, tip: f64) -> Harness {
+    let mut d = h.d.clone();
+    for s in d.surfaces.iter_mut().filter(|s| s.kind == vfs_core::flight_model::LiftingSurfaceKind::Wing) {
+        let half = s.panels.last().expect("a panel").tip_leading_edge_m[1].abs();
+        for p in &mut s.panels {
+            let at = |edge: [f64; 3]| root + (tip - root) * edge[1].abs() / half;
+            (p.root_incidence_rad, p.tip_incidence_rad) =
+                (at(p.root_leading_edge_m), at(p.tip_leading_edge_m));
+        }
+    }
+    rebuilt(h, d)
+}
+
+fn rebuilt(h: &Harness, d: vfs_core::flight_model::StripAerodynamicsDefinition) -> Harness {
+    let mut out = Harness::new(h.a.clone(), d).expect("a definition the evaluator takes");
+    out.propeller = h.propeller;
+    out
+}
+
+/// The measurement's versions of the model, by name.
+fn the_proposed_changes(h: &Harness) -> [(&'static str, Harness); 3] {
+    use vfs_core::{fdlibm::oracle as fdlibm, math::DEG};
+    let aft = |a: f64, cl: f64| (0.05 + cl * fdlibm::sin(a)) / fdlibm::cos(a);
+    [
+        ("drag, low", with_the_drag_past_the_stall(h, |_, _| 0.30)),
+        ("drag, high", with_the_drag_past_the_stall(h, aft)),
+        ("twist", with_the_twist(h, 2.0 * DEG, -DEG)),
+    ]
+}
+
+/// Which of the proposed changes to the profile the 40 rows read (m7-strip-profile-changes.md): each
+/// row's move from today's model, in its u. The model against itself: no observation is printed.
+#[test]
+#[ignore = "a measurement: m7-strip-profile-changes.md; by hand, in release, once, its output committed before it's read"]
+fn the_rows_beside_the_proposed_changes() {
+    let h = harness(&estimates()).expect("the estimates' harness");
+    let threads = super::optimizer::threads();
+    let today = rows::predict_on(&h, threads).expect("the estimates fly");
+    for (name, changed) in the_proposed_changes(&h) {
+        let moved = match rows::predict_on(&changed, threads) {
+            Ok(moved) => moved,
+            Err(e) => {
+                println!("{name}: a row doesn't fly: {e}");
+                continue;
+            }
+        };
+        let (mut largest, mut same) = (0.0f64, 0);
+        for (row, (old, new)) in rows().iter().zip(today.iter().zip(&moved)) {
+            let by = new.value - old.value;
+            let in_u = by / row.channel.u(row.observed);
+            largest = largest.max(in_u.abs());
+            same += usize::from(new.value.to_bits() == old.value.to_bits());
+            println!("{name} | {} | {by:+.4} {} | {in_u:+.4} u", row.source, row.channel.unit());
+        }
+        println!("{name}: {same} of {} rows identical, the largest move {largest:.4} u\n", moved.len());
+    }
+}
+
+/// Each version changes what it says and nothing else.
+#[test]
+fn the_proposed_changes_are_the_note_s() {
+    use vfs_core::{fdlibm::oracle as fdlibm, math::DEG};
+    let h = harness(&estimates()).expect("the estimates' harness");
+    let [(_, low), (_, high), (_, twist)] = the_proposed_changes(&h);
+    let wing = |h: &Harness| h.d.polars.iter().find(|p| p.id == "naca-2412").unwrap().clone();
+    let (old, twisted) = (wing(&h), wing(&twist));
+    assert_eq!(old, twisted, "the twist leaves the tables");
+    // The note's table of the chordwise force at 20.5, 32, 45 and 60°.
+    for (version, table) in [
+        (&h, [-0.28, -0.23, -0.16, -0.08]),
+        (&low, [-0.12, -0.10, -0.07, -0.03]),
+        (&high, [0.05, 0.04, 0.03, 0.01]),
+    ] {
+        let polar = wing(version);
+        assert_eq!((&polar.cl, &polar.cm_quarter_chord), (&old.cl, &old.cm_quarter_chord));
+        for (deg, expected) in [20.5, 32.0, 45.0, 60.0].into_iter().zip(table) {
+            let i = version.p.systems[super::super::geometry::WING].strips[0].polar;
+            let c = version.p.polars[i].at(deg * DEG);
+            let force = c.cd * fdlibm::cos(deg * DEG) - c.cl * fdlibm::sin(deg * DEG);
+            assert!((force - expected).abs() < 0.006, "{deg}°: {force} against {expected}");
+        }
+        for (k, a) in polar.alpha_rad.iter().enumerate().filter(|(_, a)| **a < 15.8 * DEG || **a > 89.9 * DEG)
+        {
+            assert_eq!(polar.cd[k].to_bits(), old.cd[k].to_bits(), "{}°", a / DEG);
+        }
+    }
+    let panels: Vec<_> =
+        twist.d.surfaces[0].panels.iter().map(|p| [p.root_incidence_rad, p.tip_incidence_rad]).collect();
+    assert_eq!((panels[0][0], panels[0][1]), (2.0 * DEG, panels[1][0]));
+    assert!((panels[1][1] + DEG).abs() < 1e-12 && panels[0][1] < 2.0 * DEG, "{panels:?}");
+}
