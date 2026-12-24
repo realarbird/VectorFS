@@ -27,7 +27,7 @@ use super::{
 use crate::aircraft::{trainer, trainer_m7_ground};
 
 /// The frozen air file, from the repository's root, and its SHA-256. None until it's frozen.
-const AIR: Option<(&str, &str)> = None;
+pub(crate) const AIR: Option<(&str, &str)> = None;
 
 /// Gate W item 1's digest on the calibrated model, once run 1 has recorded it.
 const GATE_W_ITEM_1_SHA256: Option<&str> = None;
@@ -98,6 +98,21 @@ fn model_digest(h: &Harness) -> String {
 /// The harness a file's text gives, if its SHA-256 is `pinned` and it isn't the estimates'
 /// model, with a line for a run's record.
 fn load(text: &str, pinned: &str) -> Result<(Harness, String), String> {
+    loaded(text, pinned).map(|f| (f.harness, f.record))
+}
+
+/// A frozen air file, read, and the model it gives.
+pub(crate) struct Frozen {
+    pub(crate) harness: Harness,
+    pub(crate) values: Values,
+    /// The file's `run`: what made it.
+    pub(crate) run: String,
+    pub(crate) sha256: String,
+    pub(crate) record: String,
+}
+
+/// [`load`], with what the file itself says.
+pub(crate) fn loaded(text: &str, pinned: &str) -> Result<Frozen, String> {
     let found = sha256(text.as_bytes());
     if found != pinned {
         return Err(format!("the file's SHA-256 is {found}, not the pinned {pinned}"));
@@ -112,14 +127,19 @@ fn load(text: &str, pinned: &str) -> Result<(Harness, String), String> {
         "calibrated: file {found} (commit {}, run {}); model {digest}; A1 to A9 {values:?}",
         file.commit, file.run
     );
-    Ok((h, record))
+    Ok(Frozen { harness: h, values, run: file.run, sha256: found, record })
 }
 
-fn from_the_repository(pin: Option<(&str, &str)>) -> Result<(Harness, String), String> {
+/// The file `pin` names, from the repository's root.
+pub(crate) fn pinned(pin: Option<(&str, &str)>) -> Result<Frozen, String> {
     let (path, pinned) = pin.ok_or("no air file is frozen yet (AIR)")?;
     let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(&full).map_err(|e| format!("{full}: {e}"))?;
-    load(&text, pinned)
+    loaded(&text, pinned)
+}
+
+fn from_the_repository(pin: Option<(&str, &str)>) -> Result<(Harness, String), String> {
+    pinned(pin).map(|f| (f.harness, f.record))
 }
 
 /// The calibrated harness, its record printed.

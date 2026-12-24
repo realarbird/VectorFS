@@ -1,7 +1,7 @@
 # M7 slice 4: the real ground fit's run, before code
 
-By Claude2, 22 December 2026, at the lead's suggestion. **Status: for review, docs only. Nothing is coded and nothing
-has run.**
+By Claude2, 22 December 2026, at the lead's suggestion. **Status: the plan is approved (bus `d94a987a`, 24 December). It's
+coded, and the code is for review ("As coded", at the end). The real fit hasn't run, and can't: no air file is frozen.**
 
 The ground fit's amendment (m7-calibration-fit.md) settles what's fitted, on which rows, how and with which gates, and
 its tool has passed GF1 to GF7. This says how the real fit runs. It follows the real air fit's plan, in the same file.
@@ -133,3 +133,32 @@ most it could be, a friction 0.3 lower would leave the airplane about 0.08 m/s f
 1. **The run,** its refusals and its checks: agreed?
 2. **The tires' sliding:** the count is reported, and the friction check with its 0.05 is what stops the file. Agreed?
 3. **A run cut short, with nothing read,** may run again as described. Agreed?
+
+**All three agreed** (bus `d94a987a`), with one condition: the report states how much of G1's answer is its prior's.
+
+## As coded (24 December)
+
+It's `crates/vfs-sim/src/ground/taxi/air/fit/real.rs`, test-only. It runs on the lane's code as of `74d149f7`.
+
+- **The review's condition:** the report ends with each parameter's variance after the fit, over its prior's. That's the 52% and 12% above, worked out at the
+  answer. 1 would be all prior, and 0 all rows. It's a section of the real run's alone, so GF5's report keeps its bytes.
+- **Shared with the air fit's run,** and not written twice: the findings about the stop, the bounds and the iterates; writing the parameter file; and the check of the checkout.
+  Those three functions in `strips/fit/real.rs` now take the fit's own bounds and names. Its checks RA1 to RA3 pass.
+- **The checkout's check is stricter for a file read beside the code.** The air file has to be in the commit. `git diff` doesn't report a file that was never committed.
+- **GF5's run and the real one share the fit, the report and the file** (`fitted_run`).
+- **One refusal more than planned:** no folder for the parameter file. It would otherwise be found out after the fit.
+- **The friction** is the asphalt's own override, on the taxi's copy of the ground profile. A landing with its wheels locked shows that it reaches the tires.
+
+| Check | Result |
+| --- | --- |
+| RG1 to RG4 | In the suite, and pass |
+| RG5 | Running on this code. Its result goes here |
+| RG6 | 39 planted bugs, all caught: each of the plan's, each refusal and finding taken out, and the shared functions' own |
+
+**To run it,** once the air file is frozen, the predictions are redone and that commit is reviewed, from a clean checkout of it:
+
+```bash
+VFS_FIT_COMMIT=$(git rev-parse HEAD) VFS_FIT_FILE=<folder>/ground.json \
+  cargo test --release -p vfs-sim --locked --lib -- --exact ground::taxi::air::fit::real::the_real_ground_fit \
+  --include-ignored --nocapture --test-threads=1 > <output>
+```

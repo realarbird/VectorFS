@@ -14,7 +14,7 @@ mod validation;
 mod vortex;
 
 #[cfg(test)]
-mod calibrated;
+pub(crate) mod calibrated;
 #[cfg(test)]
 mod cases;
 #[cfg(test)]

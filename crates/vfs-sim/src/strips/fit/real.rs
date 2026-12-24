@@ -10,14 +10,14 @@ use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
-use super::optimizer::{Fitted, Stop};
+use super::optimizer::{Bounded, Fitted, Stop};
 use super::rows::{Prediction, rows};
 use super::runs::{Kept, at, fitted_run};
 use super::{NAMES, PARAMETERS};
 
 /// The SHA-256 the holder gave for the held-out selection (m7-calibration.md, the protocol's step
 /// 3), as 64 lower-case hex digits. None until the holder has.
-const SELECTION: Option<&str> = None;
+pub(crate) const SELECTION: Option<&str> = None;
 
 /// What a run that may start goes by.
 #[derive(Debug)]
@@ -29,7 +29,7 @@ struct Ready {
     parameter_file: PathBuf,
 }
 
-fn is_hex(text: &str, digits: usize) -> bool {
+pub(crate) fn is_hex(text: &str, digits: usize) -> bool {
     text.len() == digits && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
@@ -75,16 +75,23 @@ const CODE: [&str; 6] = [
     ".cargo",
 ];
 
-/// Whether the code checked out at `root` is `commit`'s.
-fn checked_out(root: &Path, commit: &str) -> Result<(), String> {
-    let same = Command::new("git")
-        .current_dir(root)
-        .args(["diff", "--quiet", commit, "--"])
-        .args(CODE)
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|e| format!("git: {e}"))?;
-    if same.success() { Ok(()) } else { Err(format!("the code here isn't {commit}'s")) }
+/// Whether the code checked out at `root` is `commit`'s, and the files `beside` it that a run reads.
+pub(crate) fn checked_out(root: &Path, commit: &str, beside: &[&str]) -> Result<(), String> {
+    let git = |args: &[&str], paths: &[&str]| {
+        let mut git = Command::new("git");
+        git.current_dir(root).args(args).args(paths).stderr(Stdio::null());
+        git.status().map(|s| s.success()).map_err(|e| format!("git: {e}"))
+    };
+    if !git(&["diff", "--quiet", commit, "--"], &[&CODE[..], beside].concat())? {
+        return Err(format!("the code here isn't {commit}'s"));
+    }
+    for file in beside {
+        // A file that was never committed is no difference to `git diff`.
+        if !git(&["cat-file", "-e", &format!("{commit}:{file}")], &[])? {
+            return Err(format!("{commit} has no {file}"));
+        }
+    }
+    Ok(())
 }
 
 /// The fit to the handbook's values, on the rows as `at` gives them.
@@ -96,37 +103,36 @@ fn real_fit(
     fitted_run(&ready.title, &ready.commit, &observed, 1.0, at)
 }
 
-/// What sends the fit to review before its parameters can be frozen. A row that fails to fly is an
-/// error before this.
-fn findings(f: &Fitted) -> Vec<String> {
+/// What sends a fit to review before its parameters can be frozen; `gate` is the one that its bounds
+/// hold. A row that fails to fly is an error before this.
+pub(crate) fn findings(f: &Fitted, bounds: &[Bounded], names: &[&str], gate: &str) -> Vec<String> {
     let mut found = vec![];
     if f.stop != Stop::SmallDecrease {
         found.push(format!("it stopped by {:?}, not at a small decrease", f.stop));
     }
-    for ((p, b), name) in f.p.iter().zip(&PARAMETERS).zip(NAMES) {
+    for ((p, b), name) in f.p.iter().zip(bounds).zip(names) {
         // So written, a NaN isn't inside.
         let inside = b.low < *p && *p < b.high;
         if !inside {
             found.push(format!("{name} ends at {p}, not inside {} to {}", b.low, b.high));
         }
     }
-    let within = |p: &[f64]| p.iter().zip(&PARAMETERS).all(|(x, b)| (b.low..=b.high).contains(x));
+    let within = |p: &[f64]| p.iter().zip(bounds).all(|(x, b)| (b.low..=b.high).contains(x));
     let out = f.iterates.iter().filter(|i| !within(&i.p)).count();
     if out > 0 {
-        found.push(format!("F7: {out} of {} iterates are outside a bound", f.iterates.len()));
+        found.push(format!("{gate}: {out} of {} iterates are outside a bound", f.iterates.len()));
     }
     found
 }
 
-/// Writes the parameter file, where there's none, unless there's a finding; gives the findings.
-fn settle(f: &Fitted, text: &str, path: &Path) -> Result<Vec<String>, String> {
-    let found = findings(f);
-    if found.is_empty() {
-        std::fs::File::create_new(path)
-            .and_then(|mut file| file.write_all(text.as_bytes()))
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+/// Writes the parameter file, where there's none, unless there's a finding.
+pub(crate) fn settle(found: &[String], text: &str, path: &Path) -> Result<(), String> {
+    if !found.is_empty() {
+        return Ok(());
     }
-    Ok(found)
+    std::fs::File::create_new(path)
+        .and_then(|mut file| file.write_all(text.as_bytes()))
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 #[test]
@@ -134,16 +140,18 @@ fn settle(f: &Fitted, text: &str, path: &Path) -> Result<Vec<String>, String> {
 fn the_real_air_fit() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let said = |name: &str| std::env::var_os(name);
-    let ready =
-        ready(SELECTION, said("VFS_FIT_COMMIT"), said("VFS_FIT_KEPT"), |commit| checked_out(&root, commit))
-            .unwrap_or_else(|why| panic!("the real air fit can't start: {why}"));
+    let ready = ready(SELECTION, said("VFS_FIT_COMMIT"), said("VFS_FIT_KEPT"), |commit| {
+        checked_out(&root, commit, &[])
+    })
+    .unwrap_or_else(|why| panic!("the real air fit can't start: {why}"));
     let kept = RefCell::new(Kept::open(&ready.evaluations));
     let (fitted, text, file) = real_fit(&ready, |p| kept.borrow_mut().at(p, at))
         .unwrap_or_else(|why| panic!("a finding, and nothing to freeze: {why}"));
     let [before, now] = kept.borrow().counts;
     println!("{now} evaluations flown, {before} from the file\n{text}\n{file}");
     println!("the parameter file's SHA-256: {:x}", Sha256::digest(file.as_bytes()));
-    let found = settle(&fitted, &file, &ready.parameter_file).expect("the parameter file");
+    let found = findings(&fitted, &PARAMETERS, &NAMES, "F7");
+    settle(&found, &file, &ready.parameter_file).expect("the parameter file");
     assert!(found.is_empty(), "for review, and no parameter file is written: {found:#?}");
 }
 
@@ -236,14 +244,22 @@ mod tests {
         let commit = git(&["rev-parse", "HEAD"]);
         write("docs/design/notes.md", "two\n");
         git(&["commit", "-q", "-a", "-m", "two"]);
-        assert_eq!(checked_out(&root, &commit), Ok(()));
+        assert_eq!(checked_out(&root, &commit, &[]), Ok(()));
         for name in code {
             write(name, "two\n");
-            assert!(checked_out(&root, &commit).is_err(), "{name}");
+            assert!(checked_out(&root, &commit, &[]).is_err(), "{name}");
             write(name, "one\n");
         }
-        assert_eq!(checked_out(&root, &commit), Ok(()));
-        assert!(checked_out(&root, COMMIT).is_err());
+        assert_eq!(checked_out(&root, &commit, &[]), Ok(()));
+        assert!(checked_out(&root, COMMIT, &[]).is_err());
+        // A file a run reads beside the code: as committed, changed, and one never committed.
+        let notes = "docs/design/notes.md";
+        let now = git(&["rev-parse", "HEAD"]);
+        assert_eq!(checked_out(&root, &now, &[notes]), Ok(()));
+        assert!(checked_out(&root, &commit, &[notes]).is_err());
+        write("docs/design/new.md", "one\n");
+        let why = checked_out(&root, &now, &["docs/design/new.md"]).unwrap_err();
+        assert!(why.ends_with("has no docs/design/new.md"), "{why}");
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -281,14 +297,17 @@ mod tests {
                 bad.push((Fitted { iterates, ..good.clone() }, "F7: 1 of 2 iterates"));
             }
         }
+        let findings = |f: &Fitted| findings(f, &PARAMETERS, &NAMES, "F7");
         for (f, why) in bad {
-            let found = settle(&f, "the file", &path).unwrap();
+            let found = findings(&f);
+            settle(&found, "the file", &path).unwrap();
             assert!(found.len() == 1 && found[0].contains(why), "{why}: {found:?}");
             assert!(!path.exists(), "{why}");
         }
-        assert_eq!(settle(&good, "the file", &path), Ok(vec![]));
+        assert_eq!(findings(&good), Vec::<String>::new());
+        settle(&[], "the file", &path).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "the file");
-        assert!(settle(&good, "another", &path).is_err());
+        assert!(settle(&[], "another", &path).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "the file");
         std::fs::remove_dir_all(folder).unwrap();
     }
@@ -309,7 +328,7 @@ mod tests {
             Ok(all.map(|value| Prediction { value, note: String::new() }).collect())
         };
         let (fitted, text, file) = real_fit(&ready, made_up).expect("the fit runs");
-        assert_eq!(findings(&fitted), Vec::<String>::new());
+        assert_eq!(findings(&fitted, &PARAMETERS, &NAMES, "F7"), Vec::<String>::new());
         for (j, name) in NAMES.iter().enumerate() {
             // The static RPM's residual is 0 inside its range, so its row says nothing here.
             let says = |(i, r): &(usize, &Row)| i % 9 == j && !r.source.starts_with("section 2: static");

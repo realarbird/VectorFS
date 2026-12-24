@@ -14,6 +14,8 @@ use crate::strips::fit::{
     optimizer::{self, Bounded, Fitted, Method, jacobian, singular_values},
 };
 
+mod real;
+
 /// The amendment's table: G1 and G2.
 const NAMES: [&str; 2] = ["G1 rolling resistance, dry pavement", "G2 brake torque per main wheel, N m"];
 
@@ -47,11 +49,13 @@ pub(in super::super) struct Overlay {
     air: Values,
     rolling: f64,
     brake_nm: f64,
+    /// The asphalt's dry friction, where it isn't the ground's own: the real run's check of it.
+    friction: Option<f64>,
 }
 
 impl Overlay {
     fn new(air: &Values, p: &[f64]) -> Self {
-        Self { air: *air, rolling: p[0], brake_nm: p[1] }
+        Self { air: *air, rolling: p[0], brake_nm: p[1], friction: None }
     }
 
     pub(super) fn at_the_estimates() -> Self {
@@ -59,12 +63,16 @@ impl Overlay {
         Self::new(&air, &parameters(&air).map(|b| b.estimate))
     }
 
-    /// The rolling resistance on the asphalt every row rolls on, the brakes' torque on both main
+    /// The rolling resistance on the asphalt every row rolls on, its friction if one is given (the
+    /// sliding friction stays the profile's part of it), the brakes' torque on both main
     /// wheels, and the strips with the air fit's overlay, on this taxi's own copies.
     pub(super) fn put(&self, mut taxi: Taxi, controls: &Controls) -> Result<Taxi, FlightError> {
         for surface in &mut taxi.profile.surfaces {
             if surface.material == GroundMaterial::Asphalt {
                 surface.rolling_resistance_coefficient = self.rolling;
+                if self.friction.is_some() {
+                    surface.static_friction_override = self.friction;
+                }
             }
         }
         for aircraft in [&mut taxi.aircraft, &mut taxi.smooth] {
@@ -144,11 +152,16 @@ fn roll(row: &Row, overlay: Overlay) -> Result<Rolled, String> {
     })
 }
 
-/// Every row's roll, in [`rows`]' order. The first that fails, in that order, is the error.
-fn predict(overlay: Overlay, threads: usize) -> Result<Vec<Rolled>, String> {
+/// Every row's roll or its failure, in [`rows`]' order.
+fn each_roll(overlay: Overlay, threads: usize) -> Vec<Result<Rolled, String>> {
     let rows = rows();
     let flown = optimizer::in_order(rows.len(), threads, |i| roll(&rows[i], overlay));
     rows.iter().zip(flown).map(|(row, r)| r.map_err(|e| format!("{}: {e}", row.source))).collect()
+}
+
+/// Every row's roll. The first that fails, in their order, is the error.
+fn predict(overlay: Overlay, threads: usize) -> Result<Vec<Rolled>, String> {
+    each_roll(overlay, threads).into_iter().collect()
 }
 
 /// (prediction − observation) / u, row by row.
@@ -289,24 +302,50 @@ fn known(bounds: &[Bounded; 2]) -> [f64; 2] {
     bounds.map(|b| b.estimate + 0.3 * (b.high - b.estimate))
 }
 
+/// What a fit goes by, beside the rolls' model.
+struct Inputs<'a> {
+    title: &'a str,
+    commit: &'a str,
+    air_sha256: &'a str,
+    bounds: &'a [Bounded; 2],
+    observed: &'a [f64],
+    prior_weight: f64,
+}
+
+/// One fit from the start to its observations, on the rolls as `at` gives them: the answer, its
+/// rolls, the report and the parameter file.
+fn fitted_run(
+    inputs: &Inputs,
+    at: impl Fn(&[f64]) -> Result<Vec<Rolled>, String>,
+) -> Result<(Fitted, Vec<Rolled>, String, String), String> {
+    let Inputs { title, commit, air_sha256, bounds, observed, prior_weight } = *inputs;
+    let from = start(bounds);
+    let first = at(&from).map_err(|e| format!("the start: {e}"))?;
+    let fitted = optimizer::fit(&STEPPED, bounds, &from, prior_weight, |p| {
+        at(p).map(|rolls| residuals(observed, &rolls))
+    })?;
+    let end = at(&fitted.p).map_err(|e| format!("the answer: {e}"))?;
+    let report = Report { title, bounds, observed, start: &first, end: &end, fitted: &fitted };
+    let text = report.text().map_err(|e| e.to_string())?;
+    let file = parameter_file(commit, title, air_sha256, bounds, &fitted.p);
+    Ok((fitted, end, text, file))
+}
+
 fn known_answer(threads: usize) -> (Fitted, Vec<Rolled>, String, String) {
     let air = air::estimates();
     let bounds = parameters(&air);
     let at = |p: &[f64]| predict(Overlay::new(&air, p), threads);
     let rolls: Vec<Rolled> = at(&known(&bounds)).expect("p* rolls");
     let observed: Vec<f64> = rolls.iter().map(|r| r.roll_ft).collect();
-    let from = start(&bounds);
-    let first = at(&from).expect("the start rolls");
-    let fitted =
-        optimizer::fit(&STEPPED, &bounds, &from, 0.0, |p| at(p).map(|rolls| residuals(&observed, &rolls)))
-            .expect("the fit runs");
-    let end = at(&fitted.p).expect("the answer rolls");
-    let title = "GF5: the observations are the model's own at p*, the prior's weight 0";
-    let report =
-        Report { title, bounds: &bounds, observed: &observed, start: &first, end: &end, fitted: &fitted };
-    let text = report.text().expect("the report");
-    let file = parameter_file("this run's commit", title, "the estimates, no file", &bounds, &fitted.p);
-    (fitted, end, text, file)
+    let inputs = Inputs {
+        title: "GF5: the observations are the model's own at p*, the prior's weight 0",
+        commit: "this run's commit",
+        air_sha256: "the estimates, no file",
+        bounds: &bounds,
+        observed: &observed,
+        prior_weight: 0.0,
+    };
+    fitted_run(&inputs, at).expect("the fit runs")
 }
 
 /// Gates GF4, GF5 and GF7. The known answer found twice, the second time on one thread: the same
@@ -397,7 +436,10 @@ fn the_overlay_sets_its_own_fields() {
     let taxi = check_7_taxi(false);
     let mut values = air::estimates();
     values[A6] = 1.1;
-    let laid = Overlay::new(&values, &[0.03, 300.0]).put(taxi.clone(), &neutral_controls()).unwrap();
+    let overlay = Overlay::new(&values, &[0.03, 300.0]);
+    let laid = overlay.put(taxi.clone(), &neutral_controls()).unwrap();
+    let slippery = Overlay { friction: Some(0.5), ..overlay };
+    let slippery = slippery.put(taxi.clone(), &neutral_controls()).unwrap();
     let mut want = taxi;
     let asphalt = want.profile.surfaces.iter_mut().find(|s| s.material == GroundMaterial::Asphalt).unwrap();
     asphalt.rolling_resistance_coefficient = 0.03;
@@ -411,6 +453,11 @@ fn the_overlay_sets_its_own_fields() {
     let Air::Strips(harness) = &laid.air else { panic!("on the strips") };
     assert_eq!(json(&harness.a), json(&want.smooth));
     assert_eq!(harness.propeller, [1.1, 1.0]);
+    // A friction of its own changes that alone.
+    let asphalt = want.profile.surfaces.iter_mut().find(|s| s.material == GroundMaterial::Asphalt).unwrap();
+    asphalt.static_friction_override = Some(0.5);
+    assert_eq!(json(&slippery.profile), json(&want.profile));
+    assert_eq!(json(&slippery.aircraft), json(&laid.aircraft));
 }
 
 /// Compared by its text.

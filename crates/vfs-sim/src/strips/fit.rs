@@ -17,8 +17,8 @@ use super::profile;
 use super::section::Polar;
 
 pub(crate) mod optimizer;
-mod real;
-pub(super) mod report;
+pub(crate) mod real;
+pub(crate) mod report;
 mod rows;
 mod runs;
 use optimizer::Bounded;
