@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use vfs_airport::{
     BuildingFootprint, EmissionProfile, KitError, Layout, PlacedStructure, layout_for, place_kit,
-    procedural_kit, resolve_kit_glb_path,
+    procedural_kit, resolve_kit_glb_for_schema,
 };
 use vfs_core::geodesy::ned_basis;
 use vfs_core::math::DEG;
@@ -314,7 +314,20 @@ impl AirportKit {
     ) -> Result<Option<Self>> {
         let layout = match layout_for(&airport.icao)? {
             Some(curated) => curated,
-            None => procedural_kit(airport, pavement, buildings, pavement_settled),
+            None => {
+                let procedural = procedural_kit(airport, pavement, buildings, pavement_settled);
+                if procedural.structures.is_empty() {
+                    return Ok(None);
+                }
+                if let Err(error) = procedural.validate() {
+                    log::warn!(
+                        "{} airport kit: procedural layout failed validation, skipping: {error}",
+                        airport.icao
+                    );
+                    return Ok(None);
+                }
+                procedural
+            }
         };
         if layout.structures.is_empty() {
             return Ok(None);
@@ -350,14 +363,15 @@ impl AirportKit {
         let icao = layout.icao.clone();
 
         for spec in &layout.structures {
-            let glb_path = match resolve_kit_glb_path(&assets_root, &icao, &spec.kit_glb) {
-                Ok(path) => path,
-                Err(error) => {
-                    log::warn!("{icao} airport kit: invalid path for '{}': {error}", spec.id);
-                    missing.push(spec.id.clone());
-                    continue;
-                }
-            };
+            let glb_path =
+                match resolve_kit_glb_for_schema(&assets_root, &icao, &spec.kit_glb, layout.schema_version) {
+                    Ok(path) => path,
+                    Err(error) => {
+                        log::warn!("{icao} airport kit: invalid path for '{}': {error}", spec.id);
+                        missing.push(spec.id.clone());
+                        continue;
+                    }
+                };
             if !glb_path.is_file() {
                 missing.push(spec.id.clone());
                 continue;
@@ -1222,6 +1236,62 @@ mod tests {
         assert!(kit.placed && kit.settled);
         assert_eq!(kit.placed_count(), 1);
         assert!(kit.summary().starts_with("TJAC airport kit: 1/2"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn for_airport_accepts_hyphenated_ident_and_soft_fails_zero_width_runway() {
+        let Some(mut capture) = Capture::for_test(64, 64) else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("vfs-app-kit-tier2-edge-{}", std::process::id()));
+        let common_dir = dir.join("airports").join("common").join("kit");
+        std::fs::create_dir_all(&common_dir).unwrap();
+        let glb = minimal_glb();
+        std::fs::write(common_dir.join("common_windsock.glb"), &glb).unwrap();
+        std::fs::write(common_dir.join("common_beacon_tower.glb"), &glb).unwrap();
+
+        let view_layout = capture.renderer_mut().view_layout().clone();
+
+        // 1. Hyphenated OurAirports ident ("US-0001") loads cleanly.
+        let mut hyphen = find_airport("KJAC").unwrap();
+        hyphen.icao = "US-0001".to_owned();
+        let mut passes = Vec::new();
+        let kit = AirportKit::for_airport_in(
+            capture.gpu(),
+            &view_layout,
+            dir.clone(),
+            &hyphen,
+            None,
+            &[],
+            true,
+            |pass| passes.push(pass),
+        )
+        .expect("US-0001 must not error")
+        .expect("US-0001 loads common kit fixtures");
+        assert_eq!(kit.loaded_count(), 2);
+
+        // 2. Blank/zero runway width soft-fails to Ok(None) instead of blocking flight start.
+        let mut zero_width = find_airport("KJAC").unwrap();
+        zero_width.icao = "TZRW".to_owned();
+        for rwy in &mut zero_width.runways {
+            rwy.width = 0.0;
+        }
+        let mut zw_passes = Vec::new();
+        let zw_kit = AirportKit::for_airport_in(
+            capture.gpu(),
+            &view_layout,
+            dir.clone(),
+            &zero_width,
+            None,
+            &[],
+            true,
+            |pass| zw_passes.push(pass),
+        )
+        .expect("zero-width procedural airport must soft-fail, not Err");
+        assert!(zw_kit.is_none(), "zero-width procedural airport must return Ok(None)");
+        assert!(zw_passes.is_empty());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

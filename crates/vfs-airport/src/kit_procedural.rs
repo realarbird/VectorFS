@@ -158,7 +158,7 @@ fn empty_schema2_layout(airport: &Airport) -> Layout {
 fn primary_runway_frame(airport: &Airport) -> Option<(RunwayFrame, String, String)> {
     let mut best: Option<(RunwayFrame, String, String)> = None;
     for strip in strips(&airport.runways) {
-        let Ok(frame) = RunwayFrame::from_catalogue(airport, &strip.near.id, &strip.far.id) else {
+        let Ok(frame) = RunwayFrame::from_ends(&strip.near, &strip.far) else {
             continue;
         };
         let replace = match &best {
@@ -216,9 +216,10 @@ impl ProjectedObstacles {
 
         let mut runways = Vec::new();
         for strip in strips(&airport.runways) {
-            let Ok(rf) = RunwayFrame::from_catalogue(airport, &strip.near.id, &strip.far.id) else {
-                continue;
-            };
+            let rf = RunwayFrame::from_ends(&strip.near, &strip.far).ok()?;
+            if !rf.width_m.is_finite() || rf.width_m < 0.0 {
+                return None;
+            }
             let center_a = project(rf.start_lat_rad, rf.start_lon_rad);
             let center_b = project(rf.end_lat_rad, rf.end_lon_rad);
             let half_l = 0.5 * rf.length_m;
@@ -350,8 +351,11 @@ fn place_windsock(
     let half_l = 0.5 * primary.length_m;
     let clamp_l = (0.45 * primary.length_m).max(0.0);
     let tdz_inset = 300.0_f64.min(0.35 * primary.length_m);
-    let primary_tdz = -half_l + tdz_inset;
-    let recip_tdz = half_l - tdz_inset;
+    let start_disp =
+        if primary.start_displaced_m.is_finite() { primary.start_displaced_m.max(0.0) } else { 0.0 };
+    let end_disp = if primary.end_displaced_m.is_finite() { primary.end_displaced_m.max(0.0) } else { 0.0 };
+    let primary_tdz = (-half_l + start_disp + tdz_inset).clamp(-clamp_l, clamp_l);
+    let recip_tdz = (half_l - end_disp - tdz_inset).clamp(-clamp_l, clamp_l);
 
     let mut along_candidates = Vec::new();
     for delta in [0.0, 60.0, -60.0, 120.0, -120.0, 200.0, -180.0, 300.0] {

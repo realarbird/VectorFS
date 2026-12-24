@@ -241,9 +241,12 @@ impl Layout {
                 self.schema_version
             )));
         }
-        if self.icao.trim().is_empty()
-            || !self.icao.bytes().all(|b| b.is_ascii_alphanumeric())
-            || self.icao.len() > 8
+        let icao = self.icao.as_str();
+        if icao.is_empty()
+            || icao.len() > 10
+            || icao.starts_with('-')
+            || icao.ends_with('-')
+            || !icao.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
         {
             return Err(KitError::InvalidLayout(format!("invalid icao '{}'", self.icao)));
         }
@@ -467,7 +470,10 @@ pub fn resolve_kit_glb_path(assets_root: &Path, icao: &str, raw: &str) -> Result
     resolve_kit_glb_for_schema(assets_root, icao, raw, 2)
 }
 
-fn resolve_kit_glb_for_schema(
+/// Validates and resolves a `kit_glb` path under `assets_root` for layout `icao` using the given
+/// `schema_version`'s path rules (schema 1 accepts paths relative to `airports/<ICAO>/`; schema 2
+/// requires `kit/`, `common/kit/`, `airports/common/kit/`, or `airports/<ICAO>/kit/`).
+pub fn resolve_kit_glb_for_schema(
     assets_root: &Path,
     icao: &str,
     raw: &str,
@@ -534,6 +540,8 @@ pub struct RunwayFrame {
     pub end_lon_rad: f64,
     pub start_elevation_m: f64,
     pub end_elevation_m: f64,
+    pub start_displaced_m: f64,
+    pub end_displaced_m: f64,
     pub length_m: f64,
     pub width_m: f64,
     pub heading_rad: f64,
@@ -544,30 +552,12 @@ pub struct RunwayFrame {
 }
 
 impl RunwayFrame {
-    /// Builds the midpoint runway frame for `(primary_id, reciprocal_id)` from `airport`'s catalogue `geometry::strips`.
-    pub fn from_catalogue(
-        airport: &Airport,
-        primary_id: &str,
-        reciprocal_id: &str,
+    /// Builds the midpoint runway frame directly from a pair of runway end entries (preserving
+    /// distinct parallel strips even when they share the same designators).
+    pub fn from_ends(
+        start: &vfs_world::airports::Runway,
+        end: &vfs_world::airports::Runway,
     ) -> Result<Self, KitError> {
-        let all_strips = strips(&airport.runways);
-        let (start, end) = all_strips
-            .iter()
-            .find_map(|strip| {
-                if same_end(&strip.near.id, primary_id) && same_end(&strip.far.id, reciprocal_id) {
-                    Some((&strip.near, &strip.far))
-                } else if same_end(&strip.far.id, primary_id) && same_end(&strip.near.id, reciprocal_id) {
-                    Some((&strip.far, &strip.near))
-                } else {
-                    None
-                }
-            })
-            .ok_or_else(|| KitError::MissingRunwayStrip {
-                primary: primary_id.to_owned(),
-                reciprocal: reciprocal_id.to_owned(),
-            })?;
-
-        // Use both ends' threshold coordinates directly from their paired entries.
         let start_lat_rad = start.lat;
         let start_lon_rad = start.lon;
         let end_lat_rad = end.lat;
@@ -594,6 +584,8 @@ impl RunwayFrame {
             end_lon_rad,
             start_elevation_m: start.elevation,
             end_elevation_m: end.elevation,
+            start_displaced_m: start.displaced.unwrap_or(0.0),
+            end_displaced_m: end.displaced.unwrap_or(0.0),
             length_m,
             width_m: start.width,
             heading_rad,
@@ -602,6 +594,32 @@ impl RunwayFrame {
             along_ne,
             cross_ne,
         })
+    }
+
+    /// Builds the midpoint runway frame for `(primary_id, reciprocal_id)` from `airport`'s catalogue `geometry::strips`.
+    pub fn from_catalogue(
+        airport: &Airport,
+        primary_id: &str,
+        reciprocal_id: &str,
+    ) -> Result<Self, KitError> {
+        let all_strips = strips(&airport.runways);
+        let (start, end) = all_strips
+            .iter()
+            .find_map(|strip| {
+                if same_end(&strip.near.id, primary_id) && same_end(&strip.far.id, reciprocal_id) {
+                    Some((&strip.near, &strip.far))
+                } else if same_end(&strip.far.id, primary_id) && same_end(&strip.near.id, reciprocal_id) {
+                    Some((&strip.far, &strip.near))
+                } else {
+                    None
+                }
+            })
+            .ok_or_else(|| KitError::MissingRunwayStrip {
+                primary: primary_id.to_owned(),
+                reciprocal: reciprocal_id.to_owned(),
+            })?;
+
+        Self::from_ends(start, end)
     }
 
     /// Maps `(along_m, cross_m)` (unscaled SI metres from the catalogue strip midpoint) to geodetic `(lat_rad, lon_rad)`.
@@ -1630,44 +1648,297 @@ mod tests {
     }
 
     /// Gate 6.1: `place_kit` on `KJAC_LAYOUT_TOML` (and `layout_for("KJAC")`) produces bit-identical
-    /// ECEF origins, `model_to_ecef` matrices, and footprint vertices to `place_kjac_kit`.
+    /// ECEF origins, `model_to_ecef` matrices, and footprint vertices to `d50df6f0`'s `place_kjac_kit`
+    /// on Linux (and within 1 mm / 1e-6 elsewhere where platform `sin_cos` may differ by ULPs).
     #[test]
     fn gate_6_1_place_kit_kjac_is_bit_identical_to_place_kjac_kit() {
+        struct PinnedPlacement {
+            id: &'static str,
+            kit_glb: &'static str,
+            origin_ecef: [u64; 3],
+            model_to_ecef: [u64; 9],
+            seat: u64,
+            spread: u64,
+        }
+        struct PinnedFootprint {
+            id: &'static str,
+            corners: [(u64, u64); 4],
+        }
+
+        // Captured directly from `d50df6f0` on Linux x86_64.
+        const PINNED_PLACED: [PinnedPlacement; 7] = [
+            PinnedPlacement {
+                id: "kjac_terminal",
+                kit_glb: "/assets/airports/KJAC/kit/kjac_terminal.glb",
+                origin_ecef: [0xc139000d4c309958, 0xc15082317ff6b085, 0x4150b307f3aea902],
+                model_to_ecef: [
+                    0xbfe990fc154b0358,
+                    0x3fe19a24c08ba60f,
+                    0x3fcf1ea3d13e8880,
+                    0xbfd068ba8c8a3f12,
+                    0xbfe5abcbd06b831a,
+                    0x3fe611b74f3486c6,
+                    0x3fe16883596b704c,
+                    0x3fdf465ed7fdc394,
+                    0x3fe5d3be01cc4859,
+                ],
+                seat: 0x409e6fe7b5f0bbb8,
+                spread: 0x3ff0bcfa9a57fc00,
+            },
+            PinnedPlacement {
+                id: "kjac_fbo_hangar",
+                kit_glb: "/assets/airports/KJAC/kit/kjac_fbo_hangar.glb",
+                origin_ecef: [0xc13900610f14ea6e, 0xc150824b19afd622, 0x4150b2e66f07d63d],
+                model_to_ecef: [
+                    0xbfe990f6cc734a8b,
+                    0x3fe19a263d658248,
+                    0x3fcf1edbd121191d,
+                    0xbfd068f1e7eede2f,
+                    0xbfe5abedebed97f0,
+                    0x3fe6118b86a916d0,
+                    0x3fe1687e10a7422a,
+                    0x3fdf45fcf4a861d9,
+                    0x3fe5d3e548e1abc4,
+                ],
+                seat: 0x409e695ac548e36d,
+                spread: 0x3ff4914d37f65800,
+            },
+            PinnedPlacement {
+                id: "kjac_t_hangars",
+                kit_glb: "/assets/airports/KJAC/kit/kjac_t_hangars.glb",
+                origin_ecef: [0xc138fe4477296cd1, 0xc15081cf35474d1c, 0x4150b3948c99d805],
+                model_to_ecef: [
+                    0xbfe9912dffefec9d,
+                    0x3fe199f6481c461a,
+                    0x3fcf1db833a01e9c,
+                    0xbfd0678d8150683f,
+                    0xbfe5ab4933c33559,
+                    0x3fe6126f7f962321,
+                    0x3fe16880f86d7eb2,
+                    0x3fdf483167df420c,
+                    0x3fe5d318bf778d49,
+                ],
+                seat: 0x409e81ff568b7726,
+                spread: 0x3ff4dfefa9bfb000,
+            },
+            PinnedPlacement {
+                id: "kjac_tower_arff",
+                kit_glb: "/assets/airports/KJAC/kit/kjac_tower_arff.glb",
+                origin_ecef: [0xc138ffa07d30174d, 0xc1508221fc05f73f, 0x4150b3216f8af050],
+                model_to_ecef: [
+                    0xbfe9910bfe2bce53,
+                    0x3fe19a12605a7bee,
+                    0x3fcf1e78fc7ed832,
+                    0xbfd06872fd1fe280,
+                    0xbfe5abb7421dd9a7,
+                    0x3fe611d8cb952108,
+                    0x3fe1687cd8aaedea,
+                    0x3fdf46c12f2006b0,
+                    0x3fe5d39ff7345453,
+                ],
+                seat: 0x409e7168ada5543a,
+                spread: 0x3ff5b0c4c4284000,
+            },
+            PinnedPlacement {
+                id: "kjac_fuel_farm",
+                kit_glb: "/assets/airports/KJAC/kit/kjac_fuel_farm.glb",
+                origin_ecef: [0xc138fe0c59de769e, 0xc15081c262039f1b, 0x4150b3a6ab110a67],
+                model_to_ecef: [
+                    0xbfe99133be18269b,
+                    0x3fe199f14939502a,
+                    0x3fcf1d99eaa1aef7,
+                    0xbfd0676878bac5cb,
+                    0xbfe5ab3819540c1e,
+                    0x3fe612872b8a7f4b,
+                    0x3fe1688142af162d,
+                    0x3fdf486c09b9f500,
+                    0x3fe5d303819313ca,
+                ],
+                seat: 0x409e85793a0d904d,
+                spread: 0x3fed793e4ee7b800,
+            },
+            PinnedPlacement {
+                id: "kjac_windsock",
+                kit_glb: "/assets/airports/KJAC/kit/kjac_windsock.glb",
+                origin_ecef: [0xc138fed4790452f8, 0xc15081a8b1bc34f1, 0x4150b3ad8018bd9d],
+                model_to_ecef: [
+                    0x3fe168b5be54e1f0,
+                    0x3fdf480d6d1af05e,
+                    0x3fe5d2fb8b93c600,
+                    0xbfd067ebb4d9821f,
+                    0xbfe5ab1639235baf,
+                    0x3fe612900a9fc71f,
+                    0x3fe990faf4673709,
+                    0xbfe19a450627b002,
+                    0xbfcf1d8e90fcc7f1,
+                ],
+                seat: 0x409e87be6201e0fa,
+                spread: 0x3fb2142ac29b8000,
+            },
+            PinnedPlacement {
+                id: "kjac_taxiway_signs",
+                kit_glb: "/assets/airports/KJAC/kit/kjac_taxiway_signs.glb",
+                origin_ecef: [0xc138fdcce304636a, 0xc150817ce1ce1286, 0x4150b3f1e3aee518],
+                model_to_ecef: [
+                    0x3fe04692cccf14b5,
+                    0xbfe671536a6e0a37,
+                    0xbfdff6d9bd245fce,
+                    0xbfd0673e1275950d,
+                    0xbfe5aadbe18e0f9d,
+                    0x3fe612e992bc5acf,
+                    0xbfea4d81ddee3e2e,
+                    0xbfcc8600435fd8e8,
+                    0xbfe0c5c01919ca52,
+                ],
+                seat: 0x409e919d8588b533,
+                spread: 0x3fc57903be0dc000,
+            },
+        ];
+
+        const PINNED_FOOTPRINTS: [PinnedFootprint; 7] = [
+            PinnedFootprint {
+                id: "kjac_terminal",
+                corners: [
+                    (0x3fe85a34e90f15cc, 0xbffeec6708825e25),
+                    (0x3fe85a3967ccb6b4, 0xbffeec6fb5df4b24),
+                    (0x3fe85a64f95290f8, 0xbffeec65068783ad),
+                    (0x3fe85a607a94f010, 0xbffeec5c592a96ae),
+                ],
+            },
+            PinnedFootprint {
+                id: "kjac_fbo_hangar",
+                corners: [
+                    (0x3fe85a04e9d6b9bd, 0xbffeec6dd4181659),
+                    (0x3fe85a091dd3b4c6, 0xbffeec75f1195f80),
+                    (0x3fe85a1c0bbb70d3, 0xbffeec714cb2fd5f),
+                    (0x3fe85a17d7be75ca, 0xbffeec692fb1b438),
+                ],
+            },
+            PinnedFootprint {
+                id: "kjac_t_hangars",
+                corners: [
+                    (0x3fe85b3e4e8e57e0, 0xbffeec254c07b656),
+                    (0x3fe85b40bd7ee171, 0xbffeec29fead9602),
+                    (0x3fe85b585301fc5a, 0xbffeec2435d67082),
+                    (0x3fe85b55e41172c9, 0xbffeec1f833090d6),
+                ],
+            },
+            PinnedFootprint {
+                id: "kjac_tower_arff",
+                corners: [
+                    (0x3fe85a731ecc2cc3, 0xbffeec528eecb34b),
+                    (0x3fe85a7637a16cd2, 0xbffeec58896c5b46),
+                    (0x3fe85a8340275cc7, 0xbffeec555724242d),
+                    (0x3fe85a8027521cb8, 0xbffeec4f5ca47c32),
+                ],
+            },
+            PinnedFootprint {
+                id: "kjac_fuel_farm",
+                corners: [
+                    (0x3fe85b668f12ef86, 0xbffeec1be7ecd280),
+                    (0x3fe85b68c561f265, 0xbffeec202d41f0c5),
+                    (0x3fe85b7175ba949a, 0xbffeec1e0bad3d9a),
+                    (0x3fe85b6f3f6b91bb, 0xbffeec19c6581f55),
+                ],
+            },
+            PinnedFootprint {
+                id: "kjac_windsock",
+                corners: [
+                    (0x3fe85b7729fef98b, 0xbffeec50e494f2a2),
+                    (0x3fe85b7a4467c2b3, 0xbffeec5021bafe1a),
+                    (0x3fe85b795c38026b, 0xbffeec4e61762d78),
+                    (0x3fe85b7641cf3943, 0xbffeec4f24502200),
+                ],
+            },
+            PinnedFootprint {
+                id: "kjac_taxiway_signs",
+                corners: [
+                    (0x3fe85bf5a886a086, 0xbffeec25812639d4),
+                    (0x3fe85bf479fed3c9, 0xbffeec24a6a83078),
+                    (0x3fe85bf22fdbbdba, 0xbffeec26270531dc),
+                    (0x3fe85bf35e638a77, 0xbffeec2701833b38),
+                ],
+            },
+        ];
+
         let (kjac, surface) = kjac_world_surface();
-        let layout_a = Layout::kjac().expect("parse KJAC layout");
         let layout_b = layout_for("KJAC").expect("layout_for KJAC").expect("KJAC has layout");
         assert!(layout_for("KBOS").expect("layout_for KBOS").is_none());
 
-        let (frame_a, placed_a) =
-            place_kjac_kit(&kjac, surface.as_ref(), Path::new("/assets")).expect("place_kjac_kit");
-        let (frame_b, placed_b) =
+        let (_frame_b, placed_b) =
             place_kit(&layout_b, &kjac, surface.as_ref(), Path::new("/assets")).expect("place_kit");
-        assert_eq!(frame_a, frame_b);
-        assert_eq!(placed_a.len(), placed_b.len());
+        assert_eq!(placed_b.len(), PINNED_PLACED.len());
 
-        for (a, b) in placed_a.iter().zip(&placed_b) {
-            assert_eq!(a.id, b.id);
-            assert_eq!(a.kit_glb, b.kit_glb);
-            assert_eq!(a.emission_profile, None);
-            assert_eq!(b.emission_profile, None);
-            for k in 0..3 {
-                assert_eq!(a.origin_ecef[k].to_bits(), b.origin_ecef[k].to_bits());
+        for (got, pin) in placed_b.iter().zip(&PINNED_PLACED) {
+            assert_eq!(got.id, pin.id);
+            assert_eq!(got.kit_glb, Path::new(pin.kit_glb));
+            assert_eq!(got.emission_profile, None);
+            if cfg!(target_os = "linux") {
+                for k in 0..3 {
+                    assert_eq!(
+                        got.origin_ecef[k].to_bits(),
+                        pin.origin_ecef[k],
+                        "{} origin[{k}] bits",
+                        pin.id
+                    );
+                }
+                for (k, (&got_v, &pin_bits)) in
+                    got.model_to_ecef.to_cols_array().iter().zip(&pin.model_to_ecef).enumerate()
+                {
+                    assert_eq!(got_v.to_bits(), pin_bits, "{} mat[{k}] bits", pin.id);
+                }
+                assert_eq!(got.base_height_ellipsoid_m.to_bits(), pin.seat, "{} seat bits", pin.id);
+                assert_eq!(got.surface_spread_m.to_bits(), pin.spread, "{} spread bits", pin.id);
+            } else {
+                for k in 0..3 {
+                    assert!(
+                        (got.origin_ecef[k] - f64::from_bits(pin.origin_ecef[k])).abs() <= 1e-3,
+                        "{} origin[{k}] within 1 mm",
+                        pin.id
+                    );
+                }
+                for (k, (&got_v, &pin_bits)) in
+                    got.model_to_ecef.to_cols_array().iter().zip(&pin.model_to_ecef).enumerate()
+                {
+                    assert!(
+                        (got_v - f64::from_bits(pin_bits)).abs() <= 1e-6,
+                        "{} mat[{k}] within 1e-6",
+                        pin.id
+                    );
+                }
+                assert!(
+                    (got.base_height_ellipsoid_m - f64::from_bits(pin.seat)).abs() <= 1e-3,
+                    "{} seat within 1 mm",
+                    pin.id
+                );
+                assert!(
+                    (got.surface_spread_m - f64::from_bits(pin.spread)).abs() <= 1e-3,
+                    "{} spread within 1 mm",
+                    pin.id
+                );
             }
-            for (ca, cb) in a.model_to_ecef.to_cols_array().iter().zip(b.model_to_ecef.to_cols_array()) {
-                assert_eq!(ca.to_bits(), cb.to_bits());
-            }
-            assert_eq!(a.base_height_ellipsoid_m.to_bits(), b.base_height_ellipsoid_m.to_bits());
-            assert_eq!(a.surface_spread_m.to_bits(), b.surface_spread_m.to_bits());
         }
 
-        let fp_a = layout_a.structure_footprints(&kjac, 2.0).expect("fp_a");
         let fp_b = layout_b.structure_footprints(&kjac, 2.0).expect("fp_b");
-        assert_eq!(fp_a.len(), fp_b.len());
-        for (fa, fb) in fp_a.iter().zip(&fp_b) {
-            assert_eq!(fa.id, fb.id);
-            for ((la, lo), (lb, lbo)) in fa.corners.iter().zip(&fb.corners) {
-                assert_eq!(la.to_bits(), lb.to_bits());
-                assert_eq!(lo.to_bits(), lbo.to_bits());
+        assert_eq!(fp_b.len(), PINNED_FOOTPRINTS.len());
+        for (got, pin) in fp_b.iter().zip(&PINNED_FOOTPRINTS) {
+            assert_eq!(got.id, pin.id);
+            for (k, (&(glat, glon), &(plat_b, plon_b))) in got.corners.iter().zip(&pin.corners).enumerate() {
+                if cfg!(target_os = "linux") {
+                    assert_eq!(glat.to_bits(), plat_b, "{} corner[{k}] lat bits", pin.id);
+                    assert_eq!(glon.to_bits(), plon_b, "{} corner[{k}] lon bits", pin.id);
+                } else {
+                    assert!(
+                        (glat - f64::from_bits(plat_b)).abs() <= 1e-6,
+                        "{} corner[{k}] lat within 1e-6",
+                        pin.id
+                    );
+                    assert!(
+                        (glon - f64::from_bits(plon_b)).abs() <= 1e-6,
+                        "{} corner[{k}] lon within 1e-6",
+                        pin.id
+                    );
+                }
             }
         }
     }
@@ -1972,7 +2243,8 @@ emission_profile = "hangar"
         layout.structures.clear();
     }
 
-    /// Helper that independently verifies every Gate 6.3 clearance invariant on a procedural layout.
+    /// Helper that independently verifies every Gate 6.3 clearance invariant on a procedural layout
+    /// using literal frozen clearance numbers (so weakening a constant in `kit_procedural.rs` fails).
     fn assert_procedural_clearances(
         airport: &Airport,
         layout: &Layout,
@@ -1992,11 +2264,11 @@ emission_profile = "hangar"
         let rwy_data: Vec<RwyBox> = strips(&airport.runways)
             .into_iter()
             .filter_map(|s| {
-                let rf = RunwayFrame::from_catalogue(airport, &s.near.id, &s.far.id).ok()?;
+                let rf = RunwayFrame::from_ends(&s.near, &s.far).ok()?;
                 let center_a = project(rf.start_lat_rad, rf.start_lon_rad);
                 let center_b = project(rf.end_lat_rad, rf.end_lon_rad);
                 let hl = 0.5 * rf.length_m;
-                let hw = 0.5 * rf.width_m + RUNWAY_SHOULDER_M;
+                let hw = 0.5 * rf.width_m + 3.0;
                 let strip_quad = [
                     rf.geodetic_at(-hl, -hw),
                     rf.geodetic_at(hl, -hw),
@@ -2009,41 +2281,59 @@ emission_profile = "hangar"
             .collect();
 
         let footprints = layout.structure_footprints(airport, 0.0).expect("valid footprints");
-        for (spec, fp) in layout.structures.iter().zip(&footprints) {
-            let quad = fp.corners.map(|(la, lo)| project(la, lo));
+        let quads: Vec<[[f64; 2]; 4]> =
+            footprints.iter().map(|fp| fp.corners.map(|(la, lo)| project(la, lo))).collect();
+        for i in 0..quads.len() {
+            for j in (i + 1)..quads.len() {
+                let pair_d = quad_to_quad_distance(&quads[i], &quads[j]);
+                assert!(
+                    pair_d >= 20.0 - 1e-6,
+                    "{}: fixture pair separation {pair_d:.2} m < 20.0 m",
+                    airport.icao
+                );
+            }
+        }
+
+        for (spec, quad) in layout.structures.iter().zip(&quads) {
             let is_beacon = spec.id == "procedural_beacon_tower";
             let min_rwy_strip = rwy_data
                 .iter()
-                .map(|r| quad_to_quad_distance(&quad, &r.strip_quad))
+                .map(|r| quad_to_quad_distance(quad, &r.strip_quad))
                 .fold(f64::INFINITY, f64::min);
             let min_rwy_cl = rwy_data
                 .iter()
-                .map(|r| segment_to_quad_distance(r.center_a, r.center_b, &quad))
+                .map(|r| segment_to_quad_distance(r.center_a, r.center_b, quad))
                 .fold(f64::INFINITY, f64::min);
 
             if is_beacon {
                 assert!(
-                    min_rwy_cl >= BEACON_CENTERLINE_CLEARANCE_M - 1e-6,
-                    "{} {}: beacon centerline clearance {min_rwy_cl:.2} m < {BEACON_CENTERLINE_CLEARANCE_M} m",
+                    min_rwy_cl >= 150.0 - 1e-6,
+                    "{} {}: beacon centerline clearance {min_rwy_cl:.2} m < 150.0 m",
+                    airport.icao,
+                    spec.id
+                );
+                assert!(
+                    min_rwy_strip >= 20.0 - 1e-6,
+                    "{} {}: beacon strip clearance {min_rwy_strip:.2} m < 20.0 m",
                     airport.icao,
                     spec.id
                 );
             } else {
                 assert!(
-                    min_rwy_strip >= WINDSOCK_RUNWAY_CLEARANCE_M - 1e-6,
-                    "{} {}: windsock strip clearance {min_rwy_strip:.2} m < {WINDSOCK_RUNWAY_CLEARANCE_M} m",
+                    min_rwy_strip >= 20.0 - 1e-6,
+                    "{} {}: windsock strip clearance {min_rwy_strip:.2} m < 20.0 m",
                     airport.icao,
                     spec.id
                 );
             }
 
             if let Some(pav) = pavement {
-                let req = if is_beacon { BEACON_PAVEMENT_CLEARANCE_M } else { WINDSOCK_PAVEMENT_CLEARANCE_M };
+                let req = if is_beacon { 25.0 } else { 20.0 };
                 for twy in pav.taxiways {
                     let pts: Vec<[f64; 2]> = twy.points.iter().map(|p| project(p[0], p[1])).collect();
                     let min_d = pts
                         .windows(2)
-                        .map(|e| (segment_to_quad_distance(e[0], e[1], &quad) - 0.5 * twy.width_m).max(0.0))
+                        .map(|e| (segment_to_quad_distance(e[0], e[1], quad) - 0.5 * twy.width_m).max(0.0))
                         .fold(f64::INFINITY, f64::min);
                     assert!(
                         min_d >= req - 1e-6,
@@ -2055,7 +2345,7 @@ emission_profile = "hangar"
                 for apron in pav.aprons {
                     let rings: Vec<Vec<[f64; 2]>> =
                         apron.rings.iter().map(|r| r.iter().map(|p| project(p[0], p[1])).collect()).collect();
-                    let d = quad_to_multipolygon_clearance(&quad, &rings);
+                    let d = quad_to_multipolygon_clearance(quad, &rings);
                     assert!(
                         d >= req - 1e-6,
                         "{} {}: apron clearance {d:.2} m < {req} m",
@@ -2065,13 +2355,13 @@ emission_profile = "hangar"
                 }
             }
 
-            let req_bld = if is_beacon { BEACON_BUILDING_CLEARANCE_M } else { WINDSOCK_BUILDING_CLEARANCE_M };
+            let req_bld = 10.0;
             for bld in buildings {
                 let mut ring: Vec<[f64; 2]> = bld.ring.iter().map(|&(la, lo)| project(la, lo)).collect();
                 if ring.first() != ring.last() {
                     ring.push(ring[0]);
                 }
-                let d = quad_to_polygon_clearance(&quad, &ring);
+                let d = quad_to_polygon_clearance(quad, &ring);
                 assert!(
                     d >= req_bld - 1e-6,
                     "{} {}: building clearance {d:.2} m < {req_bld} m",
@@ -2083,8 +2373,9 @@ emission_profile = "hangar"
     }
 
     /// Gate 6.3: Procedural placement safety across featured exclusion, settled gating, determinism,
-    /// synthetic single-runway, crossing-runway, building-at-preferred-spot, crowded-apron,
-    /// offline/no-pavement, and all 6 table airports' real runway geometries.
+    /// synthetic single-runway, crossing-runway, duplicate-designator parallel strips, displaced
+    /// thresholds, hyphenated idents, invalid strips, tight both-sides clearance thresholds,
+    /// clearer-side scoring, fixture pair separation, crowded-apron, and all 6 table airports.
     #[test]
     fn gate_6_3_procedural_kit_safety_and_clearances() {
         // 1. All 6 featured table airports stay off Tier 2 even when settled.
@@ -2118,10 +2409,84 @@ emission_profile = "hangar"
         // Windsock sits near primary TDZ (~300 m from threshold -> along ~ -700 m on 2000 m runway).
         let rf_single = RunwayFrame::from_catalogue(&single, "09", "27").unwrap();
         let ws = &single_a.structures[0];
+        let bc = &single_a.structures[1];
         let (ws_along, ws_cross) =
             rf_single.project_geodetic(ws.lat_deg.unwrap() * DEG, ws.lon_deg.unwrap() * DEG);
+        let (bc_along, bc_cross) =
+            rf_single.project_geodetic(bc.lat_deg.unwrap() * DEG, bc.lon_deg.unwrap() * DEG);
         assert!((ws_along - (-700.0)).abs() < 5.0, "expected windsock near TDZ (-700 m), got {ws_along:.1}");
         assert!((ws_cross.abs() - 67.5).abs() < 2.0, "expected lateral ~67.5 m, got {ws_cross:.1}");
+        assert!(bc_along.abs() < 1e-3, "expected beacon near midpoint, got {bc_along:.1}");
+        assert!((bc_cross.abs() - 165.0).abs() < 1.0, "expected beacon lateral ~165 m, got {bc_cross:.1}");
+
+        // 2b. Hyphenated OurAirports ident ("US-0001") validates cleanly.
+        let hyphen = synthetic_airport(
+            "US-0001",
+            make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27").to_vec(),
+        );
+        let hyphen_layout = procedural_kit(&hyphen, None, &[], true);
+        assert_eq!(hyphen_layout.structures.len(), 2);
+        hyphen_layout.validate().expect("US-0001 must pass Layout::validate");
+        for bad_icao in ["", "-US01", "US01-", "US/01", "ABCDEFGHIJK"] {
+            let mut bad = hyphen_layout.clone();
+            bad.icao = bad_icao.to_owned();
+            assert!(bad.validate().is_err(), "icao '{bad_icao}' must fail validate");
+        }
+
+        // 2c. Duplicate-designator parallel strips ("18"/"36" spaced 107.5 m apart): both strips must
+        //     be cleared independently using RunwayFrame::from_ends.
+        let [m_lat, m_lon] = metres_per_radian(40.0 * DEG);
+        let dup_offset_lon = 107.5 / m_lon;
+        let mut dup_rwys =
+            make_runway_pair(40.0 * DEG, -105.0 * DEG, 180.0, 2000.0, 45.0, "18", "36").to_vec();
+        dup_rwys.extend(make_runway_pair(
+            40.0 * DEG,
+            -105.0 * DEG + dup_offset_lon,
+            180.0,
+            2000.0,
+            45.0,
+            "18",
+            "36",
+        ));
+        let dup = synthetic_airport("TDUP", dup_rwys);
+        let dup_layout = procedural_kit(&dup, None, &[], true);
+        assert_eq!(dup_layout.structures.len(), 2);
+        assert_procedural_clearances(&dup, &dup_layout, None, &[]);
+
+        // 2d. Degenerate second strip returns empty layout instead of silently skipping it.
+        let mut deg_rwys =
+            make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27").to_vec();
+        let mut bad_pair =
+            make_runway_pair(40.0 * DEG + 150.0 / m_lat, -105.0 * DEG, 90.0, 0.0, 45.0, "09L", "27R");
+        bad_pair[0].end_lat = bad_pair[0].lat;
+        bad_pair[0].end_lon = bad_pair[0].lon;
+        bad_pair[1].lat = bad_pair[0].lat;
+        bad_pair[1].lon = bad_pair[0].lon;
+        deg_rwys.extend(bad_pair);
+        let degenerate = synthetic_airport("TDEG", deg_rwys);
+        assert!(
+            procedural_kit(&degenerate, None, &[], true).structures.is_empty(),
+            "degenerate strip must yield empty layout rather than silently skipping clearance"
+        );
+
+        // 2e. Displaced threshold: 3000 m runway with 600 m displaced -> windsock ~300 m past
+        //     displaced threshold (along ~ -600 m, not -1200 m).
+        let mut disp_rwys =
+            make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 3000.0, 45.0, "09", "27").to_vec();
+        disp_rwys[0].displaced = Some(600.0);
+        let displaced = synthetic_airport("TDSP", disp_rwys);
+        let disp_layout = procedural_kit(&displaced, None, &[], true);
+        assert_eq!(disp_layout.structures.len(), 2);
+        let rf_disp = RunwayFrame::from_catalogue(&displaced, "09", "27").unwrap();
+        let (disp_ws_along, _) = rf_disp.project_geodetic(
+            disp_layout.structures[0].lat_deg.unwrap() * DEG,
+            disp_layout.structures[0].lon_deg.unwrap() * DEG,
+        );
+        assert!(
+            (disp_ws_along - (-600.0)).abs() < 5.0,
+            "expected displaced windsock near -600 m, got {disp_ws_along:.1}"
+        );
+        assert_procedural_clearances(&displaced, &disp_layout, None, &[]);
 
         // 3. Crossing-runway synthetic airport (09/27 crossed by 18/36).
         let mut crossing_rwys =
@@ -2132,53 +2497,220 @@ emission_profile = "hangar"
         assert_eq!(cross_layout.structures.len(), 2);
         assert_procedural_clearances(&crossing, &cross_layout, None, &[]);
 
-        // 4. Building-at-preferred-spot fixture: drop OSM buildings squarely on both preferred spots
-        //    and verify Tier 2 shifts cleanly to alternate clear spots (>= 10 m clearance).
-        let preferred_ws = &single_a.structures[0];
-        let preferred_bc = &single_a.structures[1];
-        let (ws_a, ws_c) = rf_single
-            .project_geodetic(preferred_ws.lat_deg.unwrap() * DEG, preferred_ws.lon_deg.unwrap() * DEG);
-        let (bc_a, bc_c) = rf_single
-            .project_geodetic(preferred_bc.lat_deg.unwrap() * DEG, preferred_bc.lon_deg.unwrap() * DEG);
-        let blocking_buildings = vec![
-            BuildingFootprint {
-                ring: box_ring(&rf_single, ws_a - 25.0, ws_a + 25.0, ws_c - 25.0, ws_c + 25.0),
-            },
-            BuildingFootprint {
-                ring: box_ring(&rf_single, bc_a - 25.0, bc_a + 25.0, bc_c - 25.0, bc_c + 25.0),
-            },
-        ];
-        let shifted = procedural_kit(&single, None, &blocking_buildings, true);
-        assert_eq!(shifted.structures.len(), 2, "must shift to alternate clear spots");
-        assert_ne!(
-            (shifted.structures[0].lat_deg, shifted.structures[0].lon_deg),
-            (preferred_ws.lat_deg, preferred_ws.lon_deg)
-        );
-        assert_ne!(
-            (shifted.structures[1].lat_deg, shifted.structures[1].lon_deg),
-            (preferred_bc.lat_deg, preferred_bc.lon_deg)
-        );
-        assert_procedural_clearances(&single, &shifted, None, &blocking_buildings);
-
-        // 4b. Taxiway corridor obstacle running along the preferred side forces shift to clearer side.
-        let parallel_twy = vfs_world::pavement::Taxiway {
-            name: Some("A".to_owned()),
-            points: vec![
-                {
-                    let (la, lo) = rf_single.geodetic_at(-950.0, ws_c);
-                    [la, lo]
-                },
-                {
-                    let (la, lo) = rf_single.geodetic_at(950.0, ws_c);
-                    [la, lo]
-                },
-            ],
-            width_m: 23.0,
+        // Helper checking whether a structure stayed at (along, ±cross) or shifted.
+        let at_preferred = |s: &StructureSpec, along: f64, abs_cross: f64| -> bool {
+            let (a, c) = rf_single.project_geodetic(s.lat_deg.unwrap() * DEG, s.lon_deg.unwrap() * DEG);
+            (a - along).abs() < 1.0 && (c.abs() - abs_cross).abs() < 1.0
         };
-        let twy_pav = PavementObstacles { taxiways: &[parallel_twy], aprons: &[] };
-        let twy_shifted = procedural_kit_with_obstacles(&single, Some(twy_pav), &[], true);
-        assert_eq!(twy_shifted.structures.len(), 2);
-        assert_procedural_clearances(&single, &twy_shifted, Some(twy_pav), &[]);
+
+        // 4a. Windsock building clearance (10.0 m): block BOTH sides at 9.5 m (shifts) vs 10.5 m (holds).
+        //     Preferred windsock spans along [-703.0, -697.0], |cross| [65.4, 69.6].
+        let ws_bld_tight = vec![
+            BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, 79.1, 89.1) },
+            BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, -89.1, -79.1) },
+        ];
+        let ws_bld_tight_out = procedural_kit(&single, None, &ws_bld_tight, true);
+        assert!(!at_preferred(&ws_bld_tight_out.structures[0], -700.0, 67.5), "ws must shift at 9.5 m bld");
+        assert_procedural_clearances(&single, &ws_bld_tight_out, None, &ws_bld_tight);
+
+        let ws_bld_clear = vec![
+            BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, 80.1, 90.1) },
+            BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, -90.1, -80.1) },
+        ];
+        let ws_bld_clear_out = procedural_kit(&single, None, &ws_bld_clear, true);
+        assert!(at_preferred(&ws_bld_clear_out.structures[0], -700.0, 67.5), "ws must hold at 10.5 m bld");
+
+        // 4b. Beacon building clearance (10.0 m): block BOTH sides at 9.5 m (shifts) vs 10.5 m (holds).
+        //     Preferred beacon spans along [-3.0, 3.0], |cross| [162.0, 168.0].
+        let bc_bld_tight = vec![
+            BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, 177.5, 187.5) },
+            BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, -187.5, -177.5) },
+        ];
+        let bc_bld_tight_out = procedural_kit(&single, None, &bc_bld_tight, true);
+        assert!(!at_preferred(&bc_bld_tight_out.structures[1], 0.0, 165.0), "bc must shift at 9.5 m bld");
+        assert_procedural_clearances(&single, &bc_bld_tight_out, None, &bc_bld_tight);
+
+        let bc_bld_clear = vec![
+            BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, 178.5, 188.5) },
+            BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, -188.5, -178.5) },
+        ];
+        let bc_bld_clear_out = procedural_kit(&single, None, &bc_bld_clear, true);
+        assert!(at_preferred(&bc_bld_clear_out.structures[1], 0.0, 165.0), "bc must hold at 10.5 m bld");
+
+        // 4c. Windsock runway strip + shoulder (20.0 m + 3.0 m): parallel runways on BOTH sides.
+        let make_parallel_rwy = |cross_center: f64, id_p: &str, id_r: &str| {
+            let (la, lo) = rf_single.geodetic_at(0.0, cross_center);
+            make_runway_pair(la, lo, 90.0, 2000.0, 40.0, id_p, id_r)
+        };
+        let mut ws_rwy_tight_rwys =
+            make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27").to_vec();
+        ws_rwy_tight_rwys.extend(make_parallel_rwy(112.1, "09R", "27L")); // strip edge 89.1 -> 19.5 m
+        ws_rwy_tight_rwys.extend(make_parallel_rwy(-112.1, "09L", "27R"));
+        let ws_rwy_tight = synthetic_airport("TWRT", ws_rwy_tight_rwys);
+        let ws_rwy_tight_out = procedural_kit(&ws_rwy_tight, None, &[], true);
+        assert!(
+            !at_preferred(&ws_rwy_tight_out.structures[0], -700.0, 67.5),
+            "ws must shift at 19.5 m strip clearance (incl. 3.0 m shoulder)"
+        );
+        assert_procedural_clearances(&ws_rwy_tight, &ws_rwy_tight_out, None, &[]);
+
+        let mut ws_rwy_clear_rwys =
+            make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27").to_vec();
+        ws_rwy_clear_rwys.extend(make_parallel_rwy(113.1, "09R", "27L")); // strip edge 90.1 -> 20.5 m
+        ws_rwy_clear_rwys.extend(make_parallel_rwy(-113.1, "09L", "27R"));
+        let ws_rwy_clear = synthetic_airport("TWRC", ws_rwy_clear_rwys);
+        let ws_rwy_clear_out = procedural_kit(&ws_rwy_clear, None, &[], true);
+        assert!(
+            at_preferred(&ws_rwy_clear_out.structures[0], -700.0, 67.5),
+            "ws must hold at 20.5 m strip clearance"
+        );
+
+        // 4d. Beacon runway centerline clearance (150.0 m): parallel centerlines on BOTH sides.
+        let mut bc_cl_tight_rwys =
+            make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27").to_vec();
+        bc_cl_tight_rwys.extend(make_parallel_rwy(12.5, "09R", "27L")); // cl 149.5 m from 162.0
+        bc_cl_tight_rwys.extend(make_parallel_rwy(-12.5, "09L", "27R"));
+        let bc_cl_tight = synthetic_airport("TBCT", bc_cl_tight_rwys);
+        let bc_cl_tight_out = procedural_kit(&bc_cl_tight, None, &[], true);
+        assert!(
+            !at_preferred(&bc_cl_tight_out.structures[1], 0.0, 165.0),
+            "beacon must shift at 149.5 m centerline clearance"
+        );
+        assert_procedural_clearances(&bc_cl_tight, &bc_cl_tight_out, None, &[]);
+
+        let mut bc_cl_clear_rwys =
+            make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27").to_vec();
+        bc_cl_clear_rwys.extend(make_parallel_rwy(11.5, "09R", "27L")); // cl 150.5 m from 162.0
+        bc_cl_clear_rwys.extend(make_parallel_rwy(-11.5, "09L", "27R"));
+        let bc_cl_clear = synthetic_airport("TBCC", bc_cl_clear_rwys);
+        let bc_cl_clear_out = procedural_kit(&bc_cl_clear, None, &[], true);
+        assert!(
+            at_preferred(&bc_cl_clear_out.structures[1], 0.0, 165.0),
+            "beacon must hold at 150.5 m centerline clearance"
+        );
+
+        // 4e. Wide taxiways (24.0 m -> half-width 12.0 m) on BOTH sides test both half-width and
+        //     pavement clearances (20.0 m windsock, 25.0 m beacon).
+        let make_twy_pair = |cross_center: f64, width_m: f64| -> Vec<vfs_world::pavement::Taxiway> {
+            [cross_center, -cross_center]
+                .into_iter()
+                .map(|c| {
+                    let (la0, lo0) = rf_single.geodetic_at(-950.0, c);
+                    let (la1, lo1) = rf_single.geodetic_at(950.0, c);
+                    vfs_world::pavement::Taxiway {
+                        name: Some("P".to_owned()),
+                        points: vec![[la0, lo0], [la1, lo1]],
+                        width_m,
+                    }
+                })
+                .collect()
+        };
+        let ws_twy_tight = make_twy_pair(101.1, 24.0); // edge 89.1 -> 19.5 m from 69.6
+        let ws_twy_tight_pav = PavementObstacles { taxiways: &ws_twy_tight, aprons: &[] };
+        let ws_twy_tight_out = procedural_kit_with_obstacles(&single, Some(ws_twy_tight_pav), &[], true);
+        assert!(
+            !at_preferred(&ws_twy_tight_out.structures[0], -700.0, 67.5),
+            "ws must shift at 19.5 m taxiway edge clearance"
+        );
+        assert_procedural_clearances(&single, &ws_twy_tight_out, Some(ws_twy_tight_pav), &[]);
+
+        let ws_twy_clear = make_twy_pair(102.1, 24.0); // edge 90.1 -> 20.5 m from 69.6
+        let ws_twy_clear_pav = PavementObstacles { taxiways: &ws_twy_clear, aprons: &[] };
+        let ws_twy_clear_out = procedural_kit_with_obstacles(&single, Some(ws_twy_clear_pav), &[], true);
+        assert!(
+            at_preferred(&ws_twy_clear_out.structures[0], -700.0, 67.5),
+            "ws must hold at 20.5 m taxiway edge clearance"
+        );
+
+        let bc_twy_tight = make_twy_pair(204.5, 24.0); // edge 192.5 -> 24.5 m from 168.0
+        let bc_twy_tight_pav = PavementObstacles { taxiways: &bc_twy_tight, aprons: &[] };
+        let bc_twy_tight_out = procedural_kit_with_obstacles(&single, Some(bc_twy_tight_pav), &[], true);
+        assert!(
+            !at_preferred(&bc_twy_tight_out.structures[1], 0.0, 165.0),
+            "beacon must shift at 24.5 m taxiway edge clearance"
+        );
+        assert_procedural_clearances(&single, &bc_twy_tight_out, Some(bc_twy_tight_pav), &[]);
+
+        let bc_twy_clear = make_twy_pair(205.5, 24.0); // edge 193.5 -> 25.5 m from 168.0
+        let bc_twy_clear_pav = PavementObstacles { taxiways: &bc_twy_clear, aprons: &[] };
+        let bc_twy_clear_out = procedural_kit_with_obstacles(&single, Some(bc_twy_clear_pav), &[], true);
+        assert!(
+            at_preferred(&bc_twy_clear_out.structures[1], 0.0, 165.0),
+            "beacon must hold at 25.5 m taxiway edge clearance"
+        );
+
+        // 4f. Clearer-side choice: both sides clear >= 10.0 m, one side has 15.0 m clearance, other
+        //     side is open -> must choose the open side.
+        let ws_plus_tight =
+            vec![BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, 84.6, 94.6) }];
+        let ws_plus_out = procedural_kit(&single, None, &ws_plus_tight, true);
+        let (_, c_neg) = rf_single.project_geodetic(
+            ws_plus_out.structures[0].lat_deg.unwrap() * DEG,
+            ws_plus_out.structures[0].lon_deg.unwrap() * DEG,
+        );
+        assert!(c_neg < 0.0, "must choose open - side over constrained + side, got {c_neg:.1}");
+        let ws_minus_tight =
+            vec![BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, -94.6, -84.6) }];
+        let ws_minus_out = procedural_kit(&single, None, &ws_minus_tight, true);
+        let (_, c_pos) = rf_single.project_geodetic(
+            ws_minus_out.structures[0].lat_deg.unwrap() * DEG,
+            ws_minus_out.structures[0].lon_deg.unwrap() * DEG,
+        );
+        assert!(c_pos > 0.0, "must choose open + side over constrained - side, got {c_pos:.1}");
+
+        let bc_plus_tight = vec![BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, 183.0, 193.0) }];
+        let bc_plus_out = procedural_kit(&single, None, &bc_plus_tight, true);
+        let (_, bc_c_neg) = rf_single.project_geodetic(
+            bc_plus_out.structures[1].lat_deg.unwrap() * DEG,
+            bc_plus_out.structures[1].lon_deg.unwrap() * DEG,
+        );
+        assert!(bc_c_neg < 0.0, "beacon must choose open - side over constrained + side, got {bc_c_neg:.1}");
+        let bc_minus_tight =
+            vec![BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, -193.0, -183.0) }];
+        let bc_minus_out = procedural_kit(&single, None, &bc_minus_tight, true);
+        let (_, bc_c_pos) = rf_single.project_geodetic(
+            bc_minus_out.structures[1].lat_deg.unwrap() * DEG,
+            bc_minus_out.structures[1].lon_deg.unwrap() * DEG,
+        );
+        assert!(bc_c_pos > 0.0, "beacon must choose open + side over constrained - side, got {bc_c_pos:.1}");
+
+        // 4g. Fixture-to-fixture 20.0 m separation: on a 900 m runway, windsock lands at (-150, +142.5)
+        //     (17.4 m from beacon candidate (-150, +165.0)); blocking beacon's along = 0 and -150/-side
+        //     must push beacon from (-150, +165.0) to (-150, +200.0).
+        let short = synthetic_airport(
+            "TSHT",
+            make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 900.0, 45.0, "09", "27").to_vec(),
+        );
+        let rf_short = RunwayFrame::from_catalogue(&short, "09", "27").unwrap();
+        let pair_blds = vec![
+            // Push windsock outward to cross = +142.5 (142.5 - 2.1 = 140.4 >= 110 + 10 = 120) and block - side.
+            BuildingFootprint { ring: box_ring(&rf_short, -170.0, -130.0, 50.0, 130.0) },
+            BuildingFootprint { ring: box_ring(&rf_short, -170.0, -130.0, -160.0, -50.0) },
+            // Block beacon's preferred along = 0.0 on both sides.
+            BuildingFootprint { ring: box_ring(&rf_short, -5.0, 5.0, 155.0, 210.0) },
+            BuildingFootprint { ring: box_ring(&rf_short, -5.0, 5.0, -210.0, -155.0) },
+            // Block beacon's (-150, -165) and (-150, -200) so it tries (-150, +165) first.
+            BuildingFootprint { ring: box_ring(&rf_short, -160.0, -140.0, -220.0, -155.0) },
+        ];
+        let pair_out = procedural_kit(&short, None, &pair_blds, true);
+        assert_eq!(pair_out.structures.len(), 2);
+        let (pws_a, pws_c) = rf_short.project_geodetic(
+            pair_out.structures[0].lat_deg.unwrap() * DEG,
+            pair_out.structures[0].lon_deg.unwrap() * DEG,
+        );
+        let (pbc_a, pbc_c) = rf_short.project_geodetic(
+            pair_out.structures[1].lat_deg.unwrap() * DEG,
+            pair_out.structures[1].lon_deg.unwrap() * DEG,
+        );
+        assert!(
+            (pws_a - (-150.0)).abs() < 1.0 && (pws_c - 142.5).abs() < 1.0,
+            "ws at ({pws_a:.1}, {pws_c:.1})"
+        );
+        assert!(
+            !((pbc_a - (-150.0)).abs() < 1.0 && (pbc_c - 165.0).abs() < 1.0),
+            "beacon must not sit 17.4 m from windsock at (-150, 165), got ({pbc_a:.1}, {pbc_c:.1})"
+        );
+        assert_procedural_clearances(&short, &pair_out, None, &pair_blds);
 
         // 5. Crowded synthetic fixture: massive apron covering all candidate zones -> empty placement cleanly.
         let giant_apron = vfs_world::pavement::Apron {
