@@ -91,7 +91,7 @@ because the ground agrees.
 **Approaches.** Each end gets the longest of 3, 2 or 1 NM from which the ground stays under a
 surface rising 1.5° from the threshold (half the glide path, and never less than 15 m), read from
 the zoom 10 tiles to 600 m beyond the start. Otherwise it gets none, and a flight there starts on the
-runway. 30,867 ends have 3 NM, 405 have 2, 504 have 1 and 2,092 have none. At 326 runways both ends
+runway. 30,871 ends have 3 NM, 404 have 2, 504 have 1 and 2,089 have none. At 326 runways both ends
 have none, Paro (VQPR) among them. Aspen's (KASE) runway 33 has none.
 
 **The six aren't in the table's flight data.** `airport_data.rs` stays as it is and wins. The
@@ -114,6 +114,11 @@ pixel. That's its own piece of work, and the lead's to schedule.
 The app adds the geoid's height to those, so the runway lies on the ground as drawn. The cost is an
 altimeter that reads wrong there by the same amount: about 217 ft high at Keflavík. When the
 terrain is corrected, that addition goes, and the data doesn't change.
+
+**The tiles are read mended,** as the app reads them (`tiles.rs`, `mend`): this source has false
+spikes of hundreds of metres. *Amended on 24 December, before any code: the first version read them
+raw. The same runways are accepted; six ends' approach distances changed, and a spike no longer
+closes Eastport's (KEPM) runway 14.*
 
 ## The database
 

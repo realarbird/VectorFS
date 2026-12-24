@@ -209,8 +209,9 @@ def candidates(folder):
             continue
         airports[a["ident"]] = dict(name=a["name"], city=a["municipality"], country=a["iso_country"], at=here,
                                     kind=a["type"], field=num(a["elevation_ft"]), icao=a["icao_code"],
-                                    iata=a["iata_code"], gps=a["gps_code"], local=a["local_code"])
+                                    iata=a["iata_code"], gps=a["gps_code"], local=a["local_code"], beacon="-")
         if site is not None:
+            airports[a["ident"]]["beacon"] = base[site]["BCN_LENS_COLOR"]
             from_faa(a["ident"], site, {frozenset((norm(r["le_ident"]), norm(r["he_ident"]))): r for r in runways[a["id"]]
                                         if r["closed"] == "0" and None not in sum(placed(r)[:2], ())})
             continue
@@ -234,7 +235,7 @@ def candidates(folder):
             continue
         airports[ident] = dict(name=title(b["ARPT_NAME"]), city=title(b["CITY"]), country="US", at=where(b),
                                kind="small_airport", field=num(b["ELEV"]), icao=b["ICAO_ID"], iata="", gps="",
-                               local=b["ARPT_ID"])
+                               local=b["ARPT_ID"], beacon=b["BCN_LENS_COLOR"])
         out["(added) airport: the FAA's alone"] += 1
         from_faa(ident, site, {})
     return airports, rows, out
@@ -327,6 +328,53 @@ def ground_of(job):
     return row
 
 
+def mended(z, row, h):
+    """The tile as the app reads it (`tiles.rs`, `mend`): spikes and impossible heights are dropped,
+    then filled from the ground around them."""
+    import numpy as np
+    lat = math.atan(math.sinh(math.pi * (1 - 2 * (row + 0.5) / (1 << z))))
+    needle = max(300.0, 3 * 2 * math.pi * 6378137 * math.cos(lat) / (1 << z) / 256)
+    gone = (h < -11500) | (h > 9000)
+    pad = np.pad(h, 1, mode="edge")
+    near = np.stack([pad[1 + j:257 + j, 1 + i:257 + i] for j in (-1, 0, 1) for i in (-1, 0, 1) if i or j])
+    judge = {tuple(v) for v in np.argwhere(np.abs(near - h).max(axis=0) > needle)}
+    if not judge and not gone.any():
+        return h
+
+    def around(j, i, r):
+        return [(b, a) for b in range(max(j - r, 0), min(j + r, 255) + 1)
+                for a in range(max(i - r, 0), min(i + r, 255) + 1) if (b, a) != (j, i)]
+    judge |= {n for v in np.argwhere(gone) for n in around(*map(int, v), 3)}
+    h = h.copy()
+    while judge:
+        needles = []
+        for v in judge:
+            if gone[v]:
+                continue
+            for r in (1, 2, 3):
+                kept = sorted(h[n] for n in around(*v, r) if not gone[n])
+                if len(kept) >= 3:
+                    break
+            if len(kept) >= 3 and abs(h[v] - (kept[(len(kept) - 1) // 2] + kept[len(kept) // 2]) / 2) > needle:
+                needles.append(v)
+        for v in needles:
+            gone[v] = True
+        judge = {n for v in needles for n in around(*map(int, v), 3) if not gone[n]}
+    left = [tuple(map(int, v)) for v in np.argwhere(gone)]
+    if len(left) == h.size:
+        raise ValueError("no ground in the tile")
+    while left:
+        filled = [(v, [h[n] for n in around(*v, 1) if not gone[n]]) for v in left]
+        for v, kept in filled:
+            if kept:
+                h[v] = sum(kept) / len(kept)
+        for v, kept in filled:
+            if kept:
+                gone[v] = False
+        left = [v for v in left if gone[v]]
+    return h
+
+
 CACHE = collections.OrderedDict()
 
 
@@ -334,8 +382,8 @@ def tile(folder, z, x, y):
     import numpy as np
     from PIL import Image
     if (z, x, y) not in CACHE:
-        rgb = np.asarray(Image.open(f"{folder}/{z}/{x}/{y}.png").convert("RGB"), dtype=np.float64)
-        CACHE[z, x, y] = rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
+        rgb = np.asarray(Image.open(f"{folder}/{z}/{x}/{y}").convert("RGB"), dtype=np.float64)
+        CACHE[z, x, y] = mended(z, y, rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768)
         if len(CACHE) > 300:
             CACHE.popitem(last=False)
     return CACHE[z, x, y]
@@ -362,7 +410,7 @@ def fetch(rows, folder, made):
     import urllib.request
     from concurrent.futures import ThreadPoolExecutor
     name = lambda k: "%d/%d/%d" % k
-    path = lambda k: f"{folder}/{name(k)}.png"
+    path = lambda k: f"{folder}/{name(k)}"
     missing = [k for k in wanted(rows) if not os.path.exists(path(k))]
     north = {(12, *(math.floor(v) for v in tile_at(12, *e))) for r in rows for e in (r["p"], r["q"]) if e[0] > 48}
 
@@ -412,11 +460,14 @@ def load_geoid(path):
         raw = f.read()[-1440 * 721 * 2:]
     at = lambda i, j: int.from_bytes(raw[(o := 2 * (j * 1440 + i % 1440)):o + 2], "big") * 0.003 - 108
 
+    def cubic(a, b, c, d, t):                   # as `geoid.rs` reads the grid
+        return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+
     def sample(lat, lon):
-        x, y = lon % 360 * 4, (90 - lat) * 4
-        i, j = int(x), min(int(y), 719)
-        u, v = x - i, y - j
-        return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+        x, y = lon % 360 * 4, min(max((90 - lat) * 4, 0), 720)
+        i, j = math.floor(x), min(math.floor(y), 719)
+        rows = [cubic(*(at(i + k, min(max(j + m, 0), 720)) for k in (-1, 0, 1, 2)), x - i) for m in (-1, 0, 1, 2)]
+        return cubic(*rows, y - j)
     return sample
 
 
@@ -511,6 +562,15 @@ def table(args):
     with open(args.out, "w", encoding="utf-8", newline="") as o:
         o.writelines("\t".join(map(str, v)) + "\n" for v in lines)
     have = {r["ident"] for r in rows}
+    if args.airports:
+        said = []
+        for ident, a in airports.items():
+            if ident in have or a["kind"] != "small_airport":
+                said.append([ident, a["icao"], a["iata"], a["gps"], a["local"], a["name"], a["city"], a["country"],
+                             LAND[a["kind"]], *(nearest(v * 1e7) for v in a["at"]),
+                             "" if a["field"] is None else nearest(a["field"] * FT * 10), a["beacon"]])
+        with open(args.airports, "w", encoding="utf-8", newline="") as o:
+            o.writelines("\t".join(map(str, v)) + "\n" for v in sorted(said))
     print(json.dumps({"runways": len(rows), "airports": len(have),
                       "large or medium airports with no usable runway":
                           sum(a["kind"] != "small_airport" for i, a in airports.items() if i not in have),
@@ -538,6 +598,7 @@ def main():
             s.add_argument("--tile-sources", required=True)
         else:
             s.add_argument("--ground", required=True)
+            s.add_argument("--airports", help="also write the airports kept, with their codes")
             s.add_argument("--geoid", default=os.path.join(here, "../../public/assets/geoid-egm96-15.pgm"))
     args = top.parse_args()
     csv.field_size_limit(1 << 24)
