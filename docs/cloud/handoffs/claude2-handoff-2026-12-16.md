@@ -7,6 +7,13 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**24 December:** docs/design/m7-idle-spins.md takes on why the model spins at idle, on top of the lead's four changes. The elevator's
+large-deflection factors are 1 because their source was never read, so full travel does 1.6 times what a full-scale tail's does. With
+NACA Report 688's measured factors none of the 8 idle entries spins and a wing no longer drops before the rudder, but 5 of the 9 spins with
+power are lost. Those entries break before the rudder either way, so they wait for the second script. **For the lead: the factors' source
+should be settled before the air file is frozen.** Unreviewed. The code is patches 80, 82 and 86 in docs/design/m7-strip-runs, on no
+branch. The next free run number there is 88.
+
 **Newest first (21 December, 23:35 UTC):**
 - **The branch is now `claude/vibrant-dirac-duhjqb`** (the user's choice); the lead merges from it.
   Where the text below says `claude/affectionate-shannon-ypabrh`, read this one.

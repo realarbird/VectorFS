@@ -1,6 +1,7 @@
 # M7: why the model spins at idle
 
-By Claude2, 24 December 2026. **Status: the first test is run and read. The second is planned and predicted, and not run.** Test-only. Nothing in the model, the profile or a gate changes.
+By Claude2, 24 December 2026. **Status: the first test is run and read. So is the second. Unreviewed.** With NACA's measured elevator, none of the eight idle entries spins, as
+the F 172N's didn't. Five of the nine spins it did have with power are lost too, so by the table set before the run this isn't proposed as the spins' fix. Test-only. Nothing in the model, the profile or a gate changes.
 
 With the lead's four changes every test spin stops (m7-wing-twist.md), but **the spins still start too easily:** seven of the eight entries at idle spin, and the F 172N
 never did. The lead calls that the largest disagreement left, and nothing proposed touches it. This note takes it on. It also takes the pitch gap that
@@ -121,3 +122,50 @@ Only the ordinary tests have been run on this code: they check the tables, and p
 | Tail 1's elevator leaves 3 idle spins or fewer, and the F 172N's own power spins still happen | The measured table is proposed to the lead, with the carried wake kept or dropped on what it adds |
 | It leaves 6 or 7 | The table is still better sourced than 1s, but isn't why the model spins at idle |
 | It loses the power spins the F 172N had, or a spin stops stopping | That's reported beside whatever it gains, and it isn't proposed for the spins |
+
+## What the second test found
+
+Run once each: `m7-strip-runs/83-near-the-stall-elevator.txt`, `84-rows-elevator.txt` and `85a` to `85e`. The control repeats `79-stabilizer-spins.txt` line for line.
+
+| On top of the four changes | Full up elevator holds | Idle entries that spin (F 172N: 0 of 8) | The F 172N's 9 spins with power, kept | Its 3 spirals called spins | As the F 172N's, of 20 | Don't stop |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nothing (the control) | 22.5° | 7 | 9 | 3 | 10 | 0 |
+| The carried wake | 20.75° | 7 | 8 | 3 | 9 | **1** (47a) |
+| **Tail 1's elevator** | **16.75°** | **0** | **4** | 2 | **12** | 0 |
+| Tail 2's elevator | 18.25° | 5 | 8 | 3 | 11 | 0 |
+| Tail 1's and the carried wake | 16.75° | 6, but see below | 3 | 1 | 5 | 0 |
+
+| | Prediction | Result | |
+| --- | --- | --- | --- |
+| 1 | Balance at 17 to 18.5° (tail 1), 19 to 20.5° (tail 2); the wake takes off 0.5 to 1.5° | 16.75°, 18.25°; 0 and 0.5° | **Wrong,** all lower than I said. The first is inside the 16 to 17° estimated for the tunnel |
+| 2 | 23° down at 8° moves C_m by −0.45 to −0.55 | −0.49 | Right |
+| 3 | The 40 rows move by less than 0.1 u | 0.012 u at most | Right |
+| 4 | Idle spins: 5 to 7, 2 to 5, 4 to 7, 1 to 4 | 7, 0, 5, 6 | **Two of four wrong** |
+| 5 | At least 9 of the 12 with power still spin | 11, 6, 11, 4 | **Wrong** with tail 1's elevator |
+| 6 | Every spin stops | 47a doesn't, with the carried wake | **Wrong** |
+
+### How near the line they are
+
+The rule calls a turn of 24°/s with the warning on a spin. So after reading the results I printed each entry's state (patch 86; `87a`, `87c`, `87e`). **This was chosen after the result, and predicted
+nothing.**
+
+- **The model was departing before the rudder.** At idle with the four changes, all eight entries reach the stick's stop already rolling and turning, at 53 to 152°/s and 76 to 87 kt. The pull alone does it. With tail 1's
+  elevator all eight reach it with the wings level, not turning, at 49 to 50 kt. This is finding A, "a wing drops by itself at idle" (m7-stall-spin-diagnosis.md), and **the elevator's strength explains it.**
+- **The idle entries then mush, as a 172 does.** After 7 s of full rudder α is 13 to 15°. Three of the eight still turn at 20 to 21°/s, near the rule's 24. They're turns and not spins, but the label has little room.
+- **That's all the last row's six "spins" are:** 25 to 29°/s, at α 12.5 to 14°, and out of it in no time.
+- **With power most entries still break before the rudder,** in all three versions printed. The pull starts near 50 kt, and most reach the stop at 63 to 94 kt, some banked by up to 122°. Some are later upside down. So those
+  twelve depend on which way the airplane happened to fall, and neither the 4 nor the 9 says much about spins.
+- **These flights aren't the record's.** My handoff of 22 December says not to fly the 20 entries again without review. That's about the estimates' recorded run (m7-calibration-gates-rerun.md, section 7),
+  which stands. These fly the same script on changed test models, reported only, as the lead's runs 71 to 79 did.
+
+## What follows
+
+By the table: tail 1's elevator loses power spins that the F 172N had, so **it isn't proposed as the spins' fix.** What stands without that:
+
+1. **For the lead and Antigravity: the elevator's factors need a source, and Report 688 is one.** 1 everywhere is a placeholder. It gives the elevator 1.6 times the effect of a full-scale tail at full travel, and twice the
+   tunnel's. The change barely moves the handbook rows, so the calibration won't find it. It belongs before the air file is frozen. **Which tail to use is a choice to make on the tails, not on the spins.**
+   Tail 1 is the nearer in Reynolds number. A second reading of both figures should come first; these are one reading, by eye.
+2. **The rudder's and ailerons' factors are 1 for the same reason.** Nobody has checked them against a source. The rudder's matters for stopping a spin.
+3. **The carried wake is dropped.** It matches the tunnel's nose-drop better, but it doesn't stop an idle spin, and it keeps one spin from stopping.
+4. **The power entries wait for the second script** (`29a6e8d4`, in review), which starts the rudder with the elevator 23% of the way back, before anything has departed. It should be flown with and without tail 1's
+   elevator, predictions first. Until then nothing here says whether the measured elevator is wrong with power.
