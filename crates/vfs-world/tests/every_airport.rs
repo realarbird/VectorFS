@@ -9,6 +9,7 @@ use vfs_core::math::DEG;
 use vfs_core::types::TerrainSampler;
 use vfs_world::airports::{airports, find_airport};
 use vfs_world::catalogue::{Catalogue, Entry, catalogue};
+use vfs_world::dress::{Paint, Surface};
 use vfs_world::geoid::Geoid;
 use vfs_world::pavement::area;
 use vfs_world::surface::SurfaceSnapshot;
@@ -204,6 +205,56 @@ fn gate_3_every_airport_passes_the_pure_checks() {
     }
     assert_eq!(airports, 13_348);
     println!("{runways} runways not typed in; generated pavement refused at {refused} airports");
+}
+
+/// Every end is dressed by its own row's words and nothing else, read here apart from
+/// `Dress::new`. What's drawn is checked against the dress in vfs-airport.
+#[test]
+fn gate_4_every_end_has_what_its_data_lists() {
+    let mut listed = [0; 6];
+    for entry in catalogue().entries() {
+        let Some(airport) = entry.airport().filter(|a| a.runways[0].dress.is_some()) else { continue };
+        let ends = entry.row().runways.iter().flat_map(|r| [(r, 0), (r, 1)]);
+        assert_eq!(ends.clone().count(), airport.runways.len());
+        for ((row, end), runway) in ends.zip(&airport.runways) {
+            let id = format!("{} {}", airport.icao, runway.id);
+            let dress = runway.dress.as_ref().unwrap();
+            let words = &row.fixtures[end];
+            let word = |i: usize| words.split('|').nth(i).unwrap_or("");
+            let faa = !words.is_empty();
+            assert_eq!((dress.surface, dress.faa), (row.surface, faa), "{id}");
+            let hard = matches!(row.surface, Surface::Asphalt | Surface::Concrete);
+            let paint = match (hard, faa, word(0)) {
+                (false, ..) => Paint::None,
+                (true, false, _) if runway.length < 1_200.0 => Paint::Basic,
+                (true, false, _) | (true, true, "NPI") => Paint::NonPrecision,
+                (true, true, "PIR") => Paint::Precision,
+                (true, true, "BSC") => Paint::Basic,
+                (true, true, "NRS") => Paint::Numbers,
+                (true, true, _) => Paint::None,
+            };
+            assert_eq!(dress.paint, paint, "{id}");
+            let lit = if faa { ["LOW", "MED", "HIGH"].contains(&row.edge.as_str()) } else { row.edge == "1" };
+            assert_eq!(dress.edge_lights.is_some(), lit, "{id}");
+            let units = |code: &str| ["P2L", "P2R", "P4L", "P4R"].contains(&code).then(|| code.to_owned());
+            let papi = dress.papi.map(|p| format!("P{}{}", p.units, if p.right { "R" } else { "L" }));
+            assert_eq!(papi, units(word(1)), "{id}");
+            if let (Some(papi), Ok(angle)) = (dress.papi, word(2).parse::<f64>()) {
+                assert!(papi.angle == angle || !(2.0..=7.0).contains(&angle) && papi.angle == 3.0, "{id}");
+            }
+            let system = dress.approach.map(|a| format!("{a:?}").to_uppercase());
+            let drawn = ["MALS", "MALSF", "MALSR", "SSALR", "ALSF1", "ALSF2"];
+            assert_eq!(system, drawn.contains(&word(3)).then(|| word(3).to_owned()), "{id}");
+            let flags = [dress.identifier_lights, dress.centerline_lights, dress.touchdown_lights];
+            assert_eq!(flags, [4, 5, 6].map(|i| word(i) == "Y"), "{id}");
+            let has = [lit, papi.is_some(), system.is_some(), flags[0], flags[1], flags[2]];
+            for (count, has) in listed.iter_mut().zip(has) {
+                *count += usize::from(has);
+            }
+        }
+    }
+    println!("ends with edge lights, PAPI, approach, identifier, centerline, touchdown: {listed:?}");
+    assert!(listed.iter().all(|&count| count > 100), "{listed:?}");
 }
 
 /// Gate 6's times, in a release build: `cargo test --release ... -- --ignored gate_6`.
