@@ -35,6 +35,14 @@ const PROP_HUB_X_M: f64 = 1.865;
 const WING_DIHEDRAL_RAD: f64 = 1.5 * DEG;
 const WING_REFERENCE_Y_M: f64 = 2.60;
 const WING_REFERENCE_Z_M: f64 = -0.75;
+/// The wing's incidence from the root to the break: second hand, Jane's 1977-78 as a performance
+/// study quotes it (m7-wing-twist.md). It was the legacy's 2°.
+const WING_ROOT_INCIDENCE_RAD: f64 = 1.5 * DEG;
+/// The washout from the break to the tip: Cessna's service manual for the 1969 to 1976 Model 172,
+/// 3°, none of it inboard of the lift strut (m7-wing-twist.md).
+const WING_WASHOUT_RAD: f64 = 3.0 * DEG;
+/// The stabilizer's incidence, from the same page of the manual: -3°30'. It was the legacy's -1.5°.
+const TAIL_INCIDENCE_RAD: f64 = -3.5 * DEG;
 
 /// A wing station's leading edge, on the side `side` (-1 left, +1 right).
 fn wing_leading_edge(y: f64, chord: f64, side: f64) -> [f64; 3] {
@@ -73,22 +81,22 @@ fn control(
 }
 
 fn wing(id: &str, mirror_of: Option<&str>, side: f64, tables: &Tables) -> LiftingSurfaceDefinition {
-    let incidence = 2.0 * DEG;
+    let level = WING_ROOT_INCIDENCE_RAD;
     let root = wing_leading_edge(0.0, WING_ROOT_CHORD_M, side);
     let brk = wing_leading_edge(WING_BREAK_Y_M, WING_ROOT_CHORD_M, side);
     let tip = wing_leading_edge(WING_TIP_Y_M, WING_TIP_CHORD_M, side);
-    let panel = |a: [f64; 3], b: [f64; 3], ca: f64, cb: f64| PanelDefinition {
+    let panel = |a: [f64; 3], b: [f64; 3], ca: f64, cb: f64, washout: f64| PanelDefinition {
         root_leading_edge_m: a,
         tip_leading_edge_m: b,
         root_chord_m: ca,
         tip_chord_m: cb,
-        root_incidence_rad: incidence,
-        tip_incidence_rad: incidence,
+        root_incidence_rad: level,
+        tip_incidence_rad: level - washout,
         polar: "naca-2412".into(),
     };
     let panels = vec![
-        panel(root, brk, WING_ROOT_CHORD_M, WING_ROOT_CHORD_M),
-        panel(brk, tip, WING_ROOT_CHORD_M, WING_TIP_CHORD_M),
+        panel(root, brk, WING_ROOT_CHORD_M, WING_ROOT_CHORD_M, 0.0),
+        panel(brk, tip, WING_ROOT_CHORD_M, WING_TIP_CHORD_M, WING_WASHOUT_RAD),
     ];
     // Both panels have the same spanwise step, so their spans are equal to the bit.
     let inner = hypot(&[brk[1] - root[1], brk[2] - root[2]]);
@@ -124,7 +132,6 @@ fn wing(id: &str, mirror_of: Option<&str>, side: f64, tables: &Tables) -> Liftin
 /// The half-tails: carried to the centerline, chords by the loft's law scaled to 3.6 m², the
 /// MAC's quarter chord at the legacy x -4.25, flat at the legacy z +0.05.
 fn half_tail(id: &str, mirror_of: Option<&str>, side: f64, tables: &Tables) -> LiftingSurfaceDefinition {
-    let incidence = -1.5 * DEG;
     let span = 1.72;
     LiftingSurfaceDefinition {
         id: id.into(),
@@ -135,8 +142,8 @@ fn half_tail(id: &str, mirror_of: Option<&str>, side: f64, tables: &Tables) -> L
             tip_leading_edge_m: [-4.1168, side * span, 0.05],
             root_chord_m: 1.3222,
             tip_chord_m: 0.7708,
-            root_incidence_rad: incidence,
-            tip_incidence_rad: incidence,
+            root_incidence_rad: TAIL_INCIDENCE_RAD,
+            tip_incidence_rad: TAIL_INCIDENCE_RAD,
             polar: "naca-0009".into(),
         }],
         strips: 8,
@@ -251,6 +258,15 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
         }
     }
     entry(
+        "strips.incidence.wing-root".into(),
+        "Second hand: Jane's All the World's Aircraft 1977-78 for the Skyhawk II/100, as a \
+         performance study quotes it. Nobody here has read that Jane's (m7-wing-twist.md)",
+        "1.5° from the root to the panels' break at y 2.75 m. The legacy's was 2.0°, with no source.",
+        ProvenanceStatus::Estimated,
+    );
+    entry("strips.incidence.wing-twist".into(), CESSNA_MANUAL, WING_TWIST_METHOD, ProvenanceStatus::Published);
+    entry("strips.incidence.tail".into(), CESSNA_MANUAL, TAIL_INCIDENCE_METHOD, ProvenanceStatus::Published);
+    entry(
         "strips.body".into(),
         "The legacy evaluator's drag estimate (aerodynamics.rs); USAF DATCOM section 5.2.2.1's \
          wing-height term as Grasmeyer transcribes it (VPI-AOE-254, equation 3-23)",
@@ -294,9 +310,21 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
     (definition, entries)
 }
 
+const CESSNA_MANUAL: &str = "Cessna, Model 172 Skyhawk Series Service Manual, 1969 thru 1976, \
+     D972-4-13, Revision 4 (1 March 2004), paragraph 18-8 on page 18-2 and figure 18-2 on page 18-7";
+
+const WING_TWIST_METHOD: &str = "3° of washout, linear from the panels' break at y 2.75 m to the tip. The \
+     manual puts all of it between the lift strut's station (2.553 m) and the tip rib; the break has \
+     to fall on a strip's edge. It's the 1969 to 1976 airplane's manual, not the 172S's \
+     (m7-wing-twist.md).";
+
+const TAIL_INCIDENCE_METHOD: &str = "−3°30' over the whole half-tail. The legacy's was −1.5°, with no \
+     source. It's the 1969 to 1976 airplane's manual, not the 172S's (m7-wing-twist.md).";
+
 const REPORT_824_2412: &str = "NACA Report 824 (Abbott, von Doenhoff and Stivers, 1945), Appendix V, \
      page 136: NACA 2412 at R = 3.1 × 10⁶ (the circles), and past −8.26° the R = 5.7 × 10⁶ \
-     squares, the only negative stall plotted";
+     squares, the only negative stall plotted. From 20.50° to 110°, the force along the chord: \
+     SERI/STR-217-2559 (Ostowari and Naik, 1985), the NACA 4412, and NACA TN 3361, the NACA 0012";
 
 const NACA_2412_METHOD: &str = "Digitized twice, at 300 and 400 dpi, under m7-strip-step1.md's \
      rules; the table holds pass A's lift symbols read in both passes, −18.32° to 20.50°. cm is \
@@ -310,7 +338,14 @@ const NACA_2412_METHOD: &str = "Digitized twice, at 300 and 400 dpi, under m7-st
      point on each side: Viterna-Corrigan to ±90° with cd_max 2.01, a flat plate to ±180° with \
      cd_min 0.006431, and cm from the center of pressure, anchored there and blended linearly to \
      0.50 at ±90° and 0.75 at ±180°; sampled every 1° to 30°, every 2° to 90° and every 5° to \
-     180°. At ±180° cl and cm are 0 and cd is cd_min.";
+     180°. At ±180° cl and cm are 0 and cd is cd_min. Between 20.50° and 110° that's changed, \
+     Estimated (m7-strip-profile-revision.md, part A): to 26° the force along the chord runs \
+     linearly from the table's own to −0.02, where the 4412's flow has let go, and the drag \
+     follows; from 26° the drag is Viterna-Corrigan's started there, and to 90° the force along \
+     the chord is the 4412's and the 0012's mean, linear between −0.02 at 26°, −0.025 at 45°, \
+     −0.05 at 60° and −0.08 at 72.5° and 90°; it runs out linearly to the plate's by 110°. The \
+     force square to the chord and cm stand. That the mean of a cambered and a symmetrical \
+     section is the 2412's is an assumption.";
 
 const REPORT_824_0009: &str = "NACA Report 824 (Abbott, von Doenhoff and Stivers, 1945), Appendix V, \
      page 132: NACA 0009 at R = 3.0 × 10⁶ (the circles)";
@@ -503,7 +538,9 @@ fn warning_margin() -> f64 {
 // ±90° with cd_max 2.01, a flat plate to ±180°, and cm from the center of pressure, anchored at
 // α_s and blended linearly to 0.50 at ±90° and 0.75 at ±180°. Sampled every 1° to 30°, every 2°
 // to 90° and every 5° to 180°. At ±180° cl and cm are 0 and cd the plate's cd_min, so the ends
-// match to the bit (the formulas give under 3 × 10⁻¹⁶ there).
+// match to the bit (the formulas give under 3 × 10⁻¹⁶ there). The 2412's cl and cd between
+// 20.499168° and 110° are the revision's (m7-strip-profile-revision.md, part A; printed by
+// m7-strip-runs/88-revision-table.py).
 
 /// NACA 2412, Report 824 page 136, R = 3.1 × 10⁶ (the circles); past −8.26° the R = 5.7 × 10⁶
 /// squares, the only negative stall plotted. α_s is −18.322211° and 20.499168°; cl_min is at
@@ -593,49 +630,49 @@ const NACA_2412: [[f64; 4]; 142] = [
     [16.377351, 1.502311, 0.033978199019991134, -0.05168648642345906], // measured cl; cd Viterna-Corrigan's from cl_max's angle
     [18.457453, 1.209713, 0.07707678512364567, -0.07635298284000548], // measured cl; cd Viterna-Corrigan's from cl_max's angle
     [20.499168, 1.140355, 0.12365878863153941, -0.098036], // measured cl; cm held, cd Viterna-Corrigan's from cl_max's angle
-    [21.0, 1.1394386375947676, 0.1357066463755486, -0.0994159831424286], // Viterna-Corrigan from α_s; x_cp blended
-    [22.0, 1.138751333897176, 0.16046956409620716, -0.10233149822473105], // Viterna-Corrigan from α_s; x_cp blended
-    [23.0, 1.1393087061864873, 0.18615030727246523, -0.10544924877984145], // Viterna-Corrigan from α_s; x_cp blended
-    [24.0, 1.140822794696436, 0.21271838822179753, -0.10875758954714489], // Viterna-Corrigan from α_s; x_cp blended
-    [25.0, 1.1430481192241508, 0.2401422717770883, -0.1122464936019816], // Viterna-Corrigan from α_s; x_cp blended
-    [26.0, 1.145773750724794, 0.2683894134533462, -0.11590722847750651], // Viterna-Corrigan from α_s; x_cp blended
-    [27.0, 1.1488171512806034, 0.29742629883396093, -0.11973210391298988], // Viterna-Corrigan from α_s; x_cp blended
-    [28.0, 1.15201933997301, 0.3272184841285941, -0.12371427332069528], // Viterna-Corrigan from α_s; x_cp blended
-    [29.0, 1.1552410642378521, 0.3577306378533756, -0.12784757600466493], // Viterna-Corrigan from α_s; x_cp blended
-    [30.0, 1.1583597417202167, 0.38892658358271187, -0.13212641062360173], // Viterna-Corrigan from α_s; x_cp blended
-    [32.0, 1.1638666713665666, 0.4532211842389675, -0.14110047189973263], // Viterna-Corrigan from α_s; x_cp blended
-    [34.0, 1.1678101835894994, 0.5197976628952251, -0.15059938581009794], // Viterna-Corrigan from α_s; x_cp blended
-    [36.0, 1.1696100667935432, 0.5883407743231852, -0.16059013018608823], // Viterna-Corrigan from α_s; x_cp blended
-    [38.0, 1.1688027282198437, 0.6585261760139226, -0.17104231613212403], // Viterna-Corrigan from α_s; x_cp blended
-    [40.0, 1.1650181083403228, 0.7300219966548309, -0.18192718376537212], // Viterna-Corrigan from α_s; x_cp blended
-    [42.0, 1.1579632429736488, 0.8024904407107575, -0.1932168733313419], // Viterna-Corrigan from α_s; x_cp blended
-    [44.0, 1.147410320770374, 0.8755894213069045, -0.20488388517494419], // Viterna-Corrigan from α_s; x_cp blended
-    [46.0, 1.1331878321531772, 0.9489742134738853, -0.21690067231906174], // Viterna-Corrigan from α_s; x_cp blended
-    [48.0, 1.1151738737888597, 1.0222991197167701, -0.22923932831692245], // Viterna-Corrigan from α_s; x_cp blended
-    [50.0, 1.093290972391623, 1.0952191398105715, -0.24187134514219333], // Viterna-Corrigan from α_s; x_cp blended
-    [52.0, 1.067501987830439, 1.167391636704651, -0.2547674237819198], // Viterna-Corrigan from α_s; x_cp blended
-    [54.0, 1.0378067864873877, 1.2384779904380745, -0.2678973254548966], // Viterna-Corrigan from α_s; x_cp blended
-    [56.0, 1.0042394648719382, 1.3081452320269533, -0.2812297549345098], // Viterna-Corrigan from α_s; x_cp blended
-    [58.0, 0.9668659650889462, 1.3760676493829187, -0.2947322698956675], // Viterna-Corrigan from α_s; x_cp blended
-    [60.0, 0.9257819670368916, 1.441928357458693, -0.3083712119007496], // Viterna-Corrigan from α_s; x_cp blended
-    [62.0, 0.8811109730808085, 1.5054208249914902, -0.32211165582865314], // Viterna-Corrigan from α_s; x_cp blended
-    [64.0, 0.8330025232747288, 1.5662503504269345, -0.3359173753909091], // Viterna-Corrigan from α_s; x_cp blended
-    [66.0, 0.7816304955828227, 1.6241354798542174, -0.3497508229741047], // Viterna-Corrigan from α_s; x_cp blended
-    [68.0, 0.7271914577125689, 1.6788093600661749, -0.3635731224692067], // Viterna-Corrigan from α_s; x_cp blended
-    [70.0, 0.6699030463238685, 1.730021020174418, -0.3773440740443294], // Viterna-Corrigan from α_s; x_cp blended
-    [72.0, 0.6100023563457387, 1.7775365755581356, -0.39102217002165746], // Viterna-Corrigan from α_s; x_cp blended
-    [74.0, 0.5477443285005421, 1.8211403483038817, -0.40456462115515335], // Viterna-Corrigan from α_s; x_cp blended
-    [76.0, 0.48340012731912574, 1.860635898700868, -0.41792739269000545], // Viterna-Corrigan from α_s; x_cp blended
-    [78.0, 0.41725550522639027, 1.895846962789892, -0.4310652496293087], // Viterna-Corrigan from α_s; x_cp blended
-    [80.0, 0.3496091509016622, 1.9266182914219872, -0.4439318106465611], // Viterna-Corrigan from α_s; x_cp blended
-    [82.0, 0.28077102223024014, 1.9528163867629733, -0.45647961007013765], // Viterna-Corrigan from α_s; x_cp blended
-    [84.0, 0.21106066587916833, 1.974330132679917, -0.468660167331929], // Viterna-Corrigan from α_s; x_cp blended
-    [86.0, 0.14080552694003884, 1.991071315962694, -0.48042406321944836], // Viterna-Corrigan from α_s; x_cp blended
-    [88.0, 0.07033925325183163, 2.0029750358658274, -0.49172102220025693], // Viterna-Corrigan from α_s; x_cp blended
-    [90.0, 1.2307700331430898e-16, 2.01, -0.5025], // Viterna-Corrigan from α_s; x_cp blended
-    [95.0, -0.17451641855526512, 1.9947806424474581, -0.5284111132071934], // the flat plate
-    [100.0, -0.34373024404229696, 1.9495850022677006, -0.5499040432990303], // the flat plate
-    [105.0, -0.5025000000000002, 1.8757863261174919, -0.5663953829218973], // the flat plate
+    [21.0, 1.1394386375947676, 0.1594011017183767, -0.0994159831424286], // the pull let go
+    [22.0, 1.138751333897176, 0.2318462785469409, -0.10233149822473105], // the pull let go
+    [23.0, 1.1393087061864873, 0.30575466453392836, -0.10544924877984145], // the pull let go
+    [24.0, 1.140822794696436, 0.3811574072003562, -0.10875758954714489], // the pull let go
+    [25.0, 1.1430481192241508, 0.45808731563228344, -0.1122464936019816], // the pull let go
+    [26.0, 1.145773750724794, 0.5365791585423161, -0.11590722847750651], // the pull let go
+    [27.0, 1.149093283258098, 0.5627503979005203, -0.11973210391298988], // Viterna-Corrigan from 26°, the measured pull
+    [28.0, 1.1525945978845447, 0.5895979280631385, -0.12371427332069528], // Viterna-Corrigan from 26°, the measured pull
+    [29.0, 1.1561383799441014, 0.6170882394291685, -0.12784757600466493], // Viterna-Corrigan from 26°, the measured pull
+    [30.0, 1.1596019344250719, 0.6451870039746153, -0.13212641062360173], // Viterna-Corrigan from 26°, the measured pull
+    [32.0, 1.1658663717049678, 0.703068735396033, -0.14110047189973263], // Viterna-Corrigan from 26°, the measured pull
+    [34.0, 1.1706560509007444, 0.7629537114482188, -0.15059938581009794], // Viterna-Corrigan from 26°, the measured pull
+    [36.0, 1.1733880442100195, 0.8245421459545131, -0.16059013018608823], // Viterna-Corrigan from 26°, the measured pull
+    [38.0, 1.1735952549339441, 0.8875253137725915, -0.17104231613212403], // Viterna-Corrigan from 26°, the measured pull
+    [40.0, 1.17090335492602, 0.9515870321995301, -0.18192718376537212], // Viterna-Corrigan from 26°, the measured pull
+    [42.0, 1.1650143776193027, 1.0164051806620282, -0.1932168733313419], // Viterna-Corrigan from 26°, the measured pull
+    [44.0, 1.1556948139691634, 1.0816532517013053, -0.20488388517494419], // Viterna-Corrigan from 26°, the measured pull
+    [46.0, 1.143776406725454, 1.1460269669726402, -0.21690067231906174], // Viterna-Corrigan from 26°, the measured pull
+    [48.0, 1.1292305394471571, 1.2093032727413953, -0.22923932831692245], // Viterna-Corrigan from 26°, the measured pull
+    [50.0, 1.1109897122019132, 1.27216851995649, -0.24187134514219333], // Viterna-Corrigan from 26°, the measured pull
+    [52.0, 1.0890009275388002, 1.3343010856527546, -0.2547674237819198], // Viterna-Corrigan from 26°, the measured pull
+    [54.0, 1.063247489486158, 1.3953825568469491, -0.2678973254548966], // Viterna-Corrigan from 26°, the measured pull
+    [56.0, 1.0337463166202183, 1.4550993021995213, -0.2812297549345098], // Viterna-Corrigan from 26°, the measured pull
+    [58.0, 1.0005456508927688, 1.5131440236482236, -0.2947322698956675], // Viterna-Corrigan from 26°, the measured pull
+    [60.0, 0.9637230462640194, 1.569217280554333, -0.3083712119007496], // Viterna-Corrigan from 26°, the measured pull
+    [62.0, 0.9246785418291132, 1.6223404206990828, -0.32211165582865314], // Viterna-Corrigan from 26°, the measured pull
+    [64.0, 0.8822944905506388, 1.6730139302310134, -0.3359173753909091], // Viterna-Corrigan from 26°, the measured pull
+    [66.0, 0.8367211452809179, 1.7209730509932128, -0.3497508229741047], // Viterna-Corrigan from 26°, the measured pull
+    [68.0, 0.7881313164682381, 1.7659663325074768, -0.3635731224692067], // Viterna-Corrigan from 26°, the measured pull
+    [70.0, 0.7367188599881758, 1.8077569066917951, -0.3773440740443294], // Viterna-Corrigan from 26°, the measured pull
+    [72.0, 0.682697173077726, 1.8461236938304184, -0.39102217002165746], // Viterna-Corrigan from 26°, the measured pull
+    [74.0, 0.6228371435139414, 1.8818548281676684, -0.40456462115515335], // Viterna-Corrigan from 26°, the measured pull
+    [76.0, 0.5596178541400079, 1.9138193798958876, -0.41792739269000545], // Viterna-Corrigan from 26°, the measured pull
+    [78.0, 0.49446049370722017, 1.9414749790630381, -0.4310652496293087], // Viterna-Corrigan from 26°, the measured pull
+    [80.0, 0.4276585778422983, 1.9646706788691, -0.4439318106465611], // Viterna-Corrigan from 26°, the measured pull
+    [82.0, 0.3595175996196884, 1.9832769202519616, -0.45647961007013765], // Viterna-Corrigan from 26°, the measured pull
+    [84.0, 0.29035339222247386, 1.9971862154440039, -0.468660167331929], // Viterna-Corrigan from 26°, the measured pull
+    [86.0, 0.22049047448931414, 2.0063137263594446, -0.48042406321944836], // Viterna-Corrigan from 26°, the measured pull
+    [88.0, 0.15026038357286806, 2.010597734553189, -0.49172102220025693], // Viterna-Corrigan from 26°, the measured pull
+    [90.0, 0.08000000000000013, 2.01, -0.5025], // Viterna-Corrigan from 26°, the measured pull
+    [95.0, -0.11474791773095644, 2.000009708705525, -0.5284111132071934], // the flat plate, the pull running out by 110°
+    [100.0, -0.30435451491965615, 1.9565280056970902, -0.5499040432990303], // the flat plate, the pull running out by 110°
+    [105.0, -0.483208408181352, 1.8809554925660097, -0.5663953829218973], // the flat plate, the pull running out by 110°
     [110.0, -0.6460015477349719, 1.775626949427724, -0.5773438866527275], // the flat plate
     [115.0, -0.7698746653345727, 1.6521501641760252, -0.5822576666010522], // the flat plate
     [120.0, -0.8703555308033605, 1.50910775, -0.5807011379832188], // the flat plate

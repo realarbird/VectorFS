@@ -30,7 +30,7 @@
 use serde_json::Value;
 use std::collections::BTreeMap;
 use vfs_core::{
-    flight_model::{SectionPolarDefinition, StripAerodynamicsDefinition, StripControl},
+    flight_model::{LiftingSurfaceKind, SectionPolarDefinition, StripAerodynamicsDefinition, StripControl},
     math::DEG,
     types::{Provenance, ProvenanceStatus},
 };
@@ -1261,12 +1261,111 @@ fn gate_4_the_joins() {
                 "{id}: the plate at {side}"
             );
             let i = p.alpha_rad.iter().position(|&a| a == side).expect("a node at ±90°");
-            assert!(p.cl[i].abs() <= 1e-12, "{id}: cl at {side}");
+            // The 2412's measured pull is 0.08 there, on its positive side alone
+            // (m7-strip-profile-revision.md, part A).
+            let pull = if id == "naca-2412" && side > 0.0 { 0.08 } else { 0.0 };
+            assert!((p.cl[i] - pull).abs() <= 1e-12, "{id}: cl at {side}");
             assert!((p.cd[i] - CD_MAX).abs() <= 1e-12, "{id}: cd at {side}");
             // x_cp = 0.25 − cm/cn is 0.50 at ±90°.
             let cn = p.cl[i] * c + p.cd[i] * s;
             let x_cp = 0.25 - p.cm_quarter_chord[i] / cn;
             assert!((x_cp - 0.5).abs() <= 1e-12, "{id}: x_cp at {side}");
+        }
+    }
+}
+
+/// Where the revision changed the 2412's cl and cd (m7-strip-profile-revision.md, part A), both
+/// ends left out: the last measured lift point's own angle and 110°.
+const REVISED_DEG: (f64, f64) = (20.499168, 110.0);
+
+// Part A's rule at every row it changed, worked out here from the measured stall alone.
+#[test]
+fn gate_4_the_2412s_revised_rows_are_the_note_s() {
+    const CD_MAX: f64 = 2.01;
+    const BY: f64 = 26.0;
+    let (d, _) = profile::strip_profile();
+    let p = polar(&d, "naca-2412");
+    let row = |deg: f64| p.alpha_rad.iter().position(|&a| a == deg * DEG).expect("a node");
+    let (alpha_s, stall) = (REVISED_DEG.0 * DEG, row(REVISED_DEG.0));
+    let (cl_s, cd_s) = (p.cl[stall], p.cd[stall]);
+    // The lift before the pull: Viterna-Corrigan's from α_s, which the revision left alone.
+    let lift = |a: f64| viterna(a, alpha_s, cl_s, cd_s, CD_MAX).0;
+    let on_chord = |a: f64, cl: f64, cd: f64| (cl * a.cos() + cd * a.sin(), cd * a.cos() - cl * a.sin());
+    let start = on_chord(alpha_s, cl_s, cd_s).1;
+    let let_go = (-0.02 + lift(BY * DEG) * (BY * DEG).sin()) / (BY * DEG).cos();
+    let cd_min = least(&both_read(&list_pairs(&passes(), "2412-drag"), Pass::A)).unwrap();
+    let mut rows = 0;
+    for i in stall + 1..row(REVISED_DEG.1) {
+        let a = p.alpha_rad[i];
+        let deg = a / DEG;
+        // The force square to the chord and the one along it.
+        let (square, along) = if deg <= BY {
+            let along = start + (-0.02 - start) * (deg - REVISED_DEG.0) / (BY - REVISED_DEG.0);
+            let cd = (along + lift(a) * a.sin()) / a.cos();
+            (on_chord(a, lift(a), cd).0, along)
+        } else if deg <= 90.0 {
+            let cd = viterna(a, BY * DEG, lift(BY * DEG), let_go, CD_MAX).1;
+            let along = match deg {
+                _ if deg <= 45.0 => -0.02 - 0.005 * (deg - 26.0) / 19.0,
+                _ if deg <= 60.0 => -0.025 - 0.025 * (deg - 45.0) / 15.0,
+                _ if deg <= 72.5 => -0.05 - 0.03 * (deg - 60.0) / 12.5,
+                _ => -0.08,
+            };
+            (on_chord(a, lift(a), cd).0, along)
+        } else {
+            let (cl, cd) = (CD_MAX * a.sin() * a.cos(), cd_min + (CD_MAX - cd_min) * a.sin().powi(2));
+            let (square, plates) = on_chord(a, cl, cd);
+            (square, -0.08 + (plates + 0.08) * (deg - 90.0) / 20.0)
+        };
+        let (cl, cd) = (square * a.cos() - along * a.sin(), square * a.sin() + along * a.cos());
+        assert!((p.cl[i] - cl).abs() <= 1e-12, "cl at {deg}°: {} against {cl}", p.cl[i]);
+        assert!((p.cd[i] - cd).abs() <= 1e-12, "cd at {deg}°: {} against {cd}", p.cd[i]);
+        rows += 1;
+    }
+    assert_eq!(rows, 43, "every row between the stall's and 110°");
+}
+
+/// Every number in both tables that the revision left alone, to the bit: a digest of the profile
+/// at 74d149f7, taken by this function on that file.
+#[test]
+fn gate_4_the_revision_left_the_rest_of_the_tables_alone() {
+    use sha2::{Digest, Sha256};
+    let (d, _) = profile::strip_profile();
+    let mut hash = Sha256::new();
+    for id in ["naca-2412", "naca-0009"] {
+        let p = polar(&d, id);
+        for i in 0..p.alpha_rad.len() {
+            let revised = id == "naca-2412"
+                && p.alpha_rad[i] > REVISED_DEG.0 * DEG
+                && p.alpha_rad[i] < REVISED_DEG.1 * DEG;
+            hash.update(p.alpha_rad[i].to_le_bytes());
+            hash.update(p.cm_quarter_chord[i].to_le_bytes());
+            if !revised {
+                hash.update(p.cl[i].to_le_bytes());
+                hash.update(p.cd[i].to_le_bytes());
+            }
+        }
+    }
+    const LEFT_ALONE_SHA256: &str = "7c8bf525b5a23a2dae88ee4f7899aa99b7208bb3fb5fe2ee05e4e4771b81d1b5";
+    assert_eq!(format!("{:x}", hash.finalize()), LEFT_ALONE_SHA256);
+}
+
+// Part A's incidences: the wing's level to the break and 3° less at the tip, the half-tails' at
+// −3.5° (m7-strip-profile-revision.md; m7-wing-twist.md). The fin's stay 0.
+#[test]
+fn gate_4_the_incidences_are_the_manual_s() {
+    let (d, _) = profile::strip_profile();
+    for s in &d.surfaces {
+        let got: Vec<[f64; 2]> =
+            s.panels.iter().map(|p| [p.root_incidence_rad / DEG, p.tip_incidence_rad / DEG]).collect();
+        let want: &[[f64; 2]] = match s.kind {
+            LiftingSurfaceKind::Wing => &[[1.5, 1.5], [1.5, -1.5]],
+            LiftingSurfaceKind::HorizontalTail => &[[-3.5, -3.5]],
+            LiftingSurfaceKind::Fin => &[[0.0, 0.0]],
+        };
+        assert_eq!(got.len(), want.len(), "{}", s.id);
+        for (g, w) in got.iter().flatten().zip(want.iter().flatten()) {
+            assert!((g - w).abs() <= 1e-12, "{}: {got:?} against {want:?}", s.id);
         }
     }
 }
@@ -1459,7 +1558,12 @@ fn gate_4_provenance_covers_every_value() {
             assert_eq!(status(&key), want, "{key}");
         }
     }
-    for key in ["strips.body", "strips.interference", "strips.warning"] {
+    // The incidences: the manual's twist and stabilizer, and the root's second-hand figure
+    // (m7-strip-profile-revision.md, part A).
+    for key in ["strips.incidence.wing-twist", "strips.incidence.tail"] {
+        assert_eq!(status(key), ProvenanceStatus::Published, "{key}");
+    }
+    for key in ["strips.body", "strips.interference", "strips.warning", "strips.incidence.wing-root"] {
         assert_eq!(status(key), ProvenanceStatus::Estimated, "{key}");
     }
 }
@@ -1473,8 +1577,9 @@ fn gate_4_the_profile_is_pinned() {
     // step 3 added the propwash and the lag to the profile (m7-strip-step3.md, item 2), and moved
     // again by the flaps' profile commit, which reads their tables from Report 661
     // (m7-strip-flaps.md, section 5), and again by the rudder's certified travel
-    // (m7-control-travels.md). It was e5f4b2eb…, then 5e3769ac….
-    const PROFILE_SHA256: &str = "78781f3746ecdfc3878f5e1c3b97e7b7a73576feffcdb9209881d08849d43153";
+    // (m7-control-travels.md), and again by the revision of 24 December
+    // (m7-strip-profile-revision.md). It was e5f4b2eb…, then 5e3769ac…, then 78781f37….
+    const PROFILE_SHA256: &str = "24c654ee84c4d1e64fb6b7f0cf33e426a697560147ca624191d65aaebc37ec17";
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
 }
 

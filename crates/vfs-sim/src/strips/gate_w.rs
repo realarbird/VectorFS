@@ -42,7 +42,11 @@ fn report(failures: &[String]) {
 /// Moved again by the rudder's certified travel, which eight of the cases reach
 /// (m7-control-travels.md). It was 0e62fcb6…, which 07d11e08 still gives with the approved
 /// profile and cases; the new digest is 07d11e08's with the new profile and `cases.rs` copied in.
-const STEP_2_SHA256: &str = "51b8b93f98989d1ee0f1547c48f81d3d22ec67b23dd2854da84cc4634be9614e";
+///
+/// Moved again by the profile's revision (m7-strip-profile-revision.md). It was 51b8b93f…, which
+/// 07d11e08 still gives with that travel's profile and `cases.rs`; the new digest is the same
+/// tree's with the revised profile.
+const STEP_2_SHA256: &str = "c053377b7962f6e346135601672708b843742027334bceb6f13382cb81c02340";
 
 // Item 1. Zero thrust is step 2.
 #[test]
