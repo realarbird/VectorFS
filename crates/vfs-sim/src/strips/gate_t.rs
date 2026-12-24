@@ -679,17 +679,35 @@ fn values(v: &Value, at: &str, out: &mut Vec<(String, Value)>) {
     }
 }
 
+/// The path of every list in `v` that isn't empty.
+fn lists(v: &Value, at: &str, out: &mut Vec<String>) {
+    match v {
+        Value::Object(m) => m.iter().for_each(|(k, v)| lists(v, &format!("{at}/{k}"), out)),
+        Value::Array(a) => {
+            if !a.is_empty() {
+                out.push(at.to_owned());
+            }
+            a.iter().enumerate().for_each(|(i, v)| lists(v, &format!("{at}/{i}"), out));
+        }
+        _ => {}
+    }
+}
+
 fn strips_of(a: &AircraftDefinition) -> &StripAerodynamicsDefinition {
     a.flight_model.as_ref().unwrap().strips.as_ref().unwrap()
 }
 
-/// `a` with the value at `path` of its strip definition replaced.
-fn edited(a: &AircraftDefinition, path: &str, value: Value) -> AircraftDefinition {
+/// `a` with the value at `path` of its strip definition replaced; None if it's no definition then.
+fn try_edited(a: &AircraftDefinition, path: &str, value: Value) -> Option<AircraftDefinition> {
     let mut d = serde_json::to_value(strips_of(a)).unwrap();
     *d.pointer_mut(path).unwrap() = value;
     let mut a = a.clone();
-    a.flight_model.as_mut().unwrap().strips = Some(serde_json::from_value(d).unwrap());
-    a
+    a.flight_model.as_mut().unwrap().strips = Some(serde_json::from_value(d).ok()?);
+    Some(a)
+}
+
+fn edited(a: &AircraftDefinition, path: &str, value: Value) -> AircraftDefinition {
+    try_edited(a, path, value).unwrap_or_else(|| panic!("{path}: no definition"))
 }
 
 /// `a` with each number of its strip definition one ulp up (a count, one up), each name changed and
@@ -934,14 +952,24 @@ fn t8_any_change_of_the_key_is_checked_and_prepared_again() {
     let original = kept::prepared(&a, strips_of(&a)).unwrap();
     assert_eq!(prepares(|| kept::prepared(&a, strips_of(&a)).unwrap()).0, 0, "the entry is used");
     let mut changes = one_change_each(&a);
-    for (path, value) in {
-        let mut all = vec![];
-        values(&serde_json::to_value(strips_of(&a)).unwrap(), "", &mut all);
-        all
-    } {
-        if value.as_f64().is_some_and(|x| x == 0.0) && value.is_f64() {
+    let json = serde_json::to_value(strips_of(&a)).unwrap();
+    let mut all = vec![];
+    values(&json, "", &mut all);
+    for (path, value) in all {
+        if value.is_f64() && value.as_f64() == Some(0.0) {
             let other = -value.as_f64().unwrap();
             changes.push((format!("{path}'s sign"), edited(&a, &path, Value::from(other))));
+        }
+    }
+    // Each list one short; a point's three numbers and a table's rows of two can't be.
+    let (mut paths, mut short) = (vec![], 0);
+    lists(&json, "", &mut paths);
+    for path in paths {
+        let mut list = json.pointer(&path).unwrap().as_array().unwrap().clone();
+        list.pop();
+        if let Some(b) = try_edited(&a, &path, Value::Array(list)) {
+            changes.push((format!("{path}, one short"), b));
+            short += 1;
         }
     }
     let signs = changes.iter().filter(|(path, _)| path.ends_with("sign")).count();
@@ -964,7 +992,12 @@ fn t8_any_change_of_the_key_is_checked_and_prepared_again() {
         let (back, now) = prepares(|| kept::prepared(&a, strips_of(&a)).unwrap());
         assert_eq!((back, now == original), (u64::from(got.is_ok()), true), "{path}: the original again");
     }
-    eprintln!("{} changes, {signs} of them a zero's sign; {failed} fail a check", changes.len());
+    eprintln!(
+        "{} changes, {signs} of them a zero's sign and {} a list's length; {failed} fail a check",
+        changes.len(),
+        short
+    );
+    assert!(short > 20);
     assert!(signs > 0 && failed > 0 && failed < changes.len());
 }
 
