@@ -93,12 +93,12 @@ fn initial_ground_memory(aircraft: &AircraftDefinition) -> GroundHandlingState {
 /// Multi-tile east-west Gaussian ridge world (`ridge-tile-west`, `ridge-tile-center`,
 /// `ridge-tile-east`) with independent per-tile readiness and content revision.
 #[derive(Debug)]
-struct MultiTileRidgeWorld {
+pub(crate) struct MultiTileRidgeWorld {
     origin_ecef: Vec3,
     east: Vec3,
     up: Vec3,
     ready_west: AtomicBool,
-    ready_center: AtomicBool,
+    pub(crate) ready_center: AtomicBool,
     ready_east: AtomicBool,
     rev_west: AtomicU8,
     rev_center: AtomicU8,
@@ -106,7 +106,7 @@ struct MultiTileRidgeWorld {
 }
 
 impl MultiTileRidgeWorld {
-    fn new() -> Arc<Self> {
+    pub(crate) fn new() -> Arc<Self> {
         let [_n, e, d] = ned_basis(ORIGIN_LAT, ORIGIN_LON);
         Arc::new(Self {
             origin_ecef: to_ecef(ORIGIN_LAT, ORIGIN_LON, 0.0),
@@ -292,7 +292,7 @@ impl Trace {
     }
 }
 
-fn flight_a_engine(
+pub(crate) fn flight_a_engine(
     world: Arc<MultiTileRidgeWorld>,
     aircraft: AircraftDefinition,
 ) -> (SimulationEngine, Controls) {
@@ -365,7 +365,7 @@ fn flight_a_engine(
     (engine, controls)
 }
 
-fn apply_flight_a_script(tick: u32, base_controls: Controls, engine: &mut SimulationEngine) {
+pub(crate) fn apply_flight_a_script(tick: u32, base_controls: Controls, engine: &mut SimulationEngine) {
     let mut c = base_controls;
     if tick >= 300 {
         c.elevator = -0.02;

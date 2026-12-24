@@ -49,7 +49,7 @@ const EDGE_REACH_M: f64 = 8.0;
 const START_LAT: f64 = 40.05 * DEG - 70.0 / 6_361_867.0;
 const START_LON: f64 = -75.0 * DEG;
 /// The circuit's start, metres north of the taxi's: on the asphalt, well south.
-const CIRCUIT_START_M: f64 = -1200.0;
+pub(crate) const CIRCUIT_START_M: f64 = -1200.0;
 
 const ASPHALT_ID: &str = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
 const DIRT_ID: &str = "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1";
@@ -59,7 +59,7 @@ const OTHER_ID: &str = "f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2
 /// What the world answers differently from the recorded one (check 6), or how it floods the
 /// capture (check 8).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Change {
+pub(crate) enum Change {
     None,
     /// 6.1: the dirt answered as concrete.
     DirtAsConcrete,
@@ -94,7 +94,7 @@ struct Tally {
 /// to 160 m, and nothing beyond, where the material is inferred from the canonical sample; the
 /// asphalt-dirt change answered as an edge within 8 m of it, the dirt-inferred change not.
 #[derive(Debug)]
-struct World {
+pub(crate) struct World {
     plane: AnalyticTerrain,
     origin: Vec3,
     north: Vec3,
@@ -105,7 +105,7 @@ struct World {
 }
 
 impl World {
-    fn new(revision: u8, change: Change) -> Arc<Self> {
+    pub(crate) fn new(revision: u8, change: Change) -> Arc<Self> {
         Arc::new(Self {
             plane: AnalyticTerrain::new(START_LAT, START_LON, 0.0),
             origin: to_ecef(START_LAT, START_LON, 0.0),
@@ -244,7 +244,7 @@ fn engine_at(world: Arc<World>, north_m: f64) -> (SimulationEngine, Controls) {
 }
 
 /// [`engine_at`] with another aircraft and environment seed, for the diagnosis.
-fn engine_with(
+pub(crate) fn engine_with(
     world: Arc<World>,
     north_m: f64,
     aircraft: AircraftDefinition,
@@ -279,7 +279,7 @@ fn engine_with(
 
 /// Either flight's script.
 #[derive(Clone, Copy, Debug)]
-enum Script {
+pub(crate) enum Script {
     Taxi(TaxiScript),
     Circuit(CircuitScript),
 }
@@ -288,7 +288,12 @@ impl Script {
     /// The next tick's controls from the accepted state, the systems' running controls on them;
     /// None once the flight is over. The script's clock is the state's, so a flight resumed
     /// from a checkpoint continues it.
-    fn next(&mut self, engine: &SimulationEngine, running: &Controls, world: &World) -> Option<Controls> {
+    pub(crate) fn next(
+        &mut self,
+        engine: &SimulationEngine,
+        running: &Controls,
+        world: &World,
+    ) -> Option<Controls> {
         let s = &engine.state;
         let p = pose(s, &engine.environment);
         let t = s.time;

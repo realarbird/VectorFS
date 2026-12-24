@@ -1,4 +1,4 @@
-//! Native recording v2, v3 (M3's systems) and v4 (M7's ground model): an inspectable JSON
+//! Native recording v2, v3 (M3's systems) and v4 (M7's flight models): an inspectable JSON
 //! header and a bounded exact-bit body.
 //! Digests identify compatibility and corruption; they do not authenticate a recording.
 use crate::{dynamics::PHYSICS_DT, error::SimError, types::*, validation::*};
@@ -220,23 +220,13 @@ impl Recording {
     ) -> Result<Self, SimError> {
         let mut bytes = Vec::new();
         encode(&serde_json::to_value(&body)?, &mut bytes)?;
-        let strips = aircraft.flight_model.as_ref().is_some_and(|f| f.strips.is_some());
-        let (version, physics_model) = if strips {
-            // The strips aren't recorded until slice 2's step 6 (m7-strip-step5.md).
-            return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
-        } else if let Some(fm) = aircraft.flight_model.as_ref() {
+        let (version, physics_model) = if let Some(fm) = aircraft.flight_model.as_ref() {
+            // The groups' ID, which admission uses; `validate` refuses groups that aren't admitted.
             let id = match (fm.ground.is_some(), fm.wind.is_some()) {
-                (true, true) => crate::wind::field::GROUND_WIND_MODEL_ID,
-                (true, false) => GROUND_PHYSICS_MODEL_ID,
+                (true, _) => crate::ground::live::model_id_of(fm),
                 #[cfg(test)]
                 (false, true) => crate::wind::field::WIND_MODEL_ID,
-                #[cfg(not(test))]
-                (false, true) => {
-                    return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
-                }
-                (false, false) => {
-                    return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
-                }
+                _ => return Err(SimError::InvalidRecording("incompatible version, aircraft or duration")),
             };
             (4, id)
         } else if aircraft.systems.is_some() {
@@ -300,49 +290,36 @@ impl Recording {
                     && aircraft.systems.is_some()
                     && self.body.initial.systems.is_some()
             }
-            // Admitted M7 installations by identity: ground-only (step 4) and ground+wind
-            // (step 7a); standalone wind-only stays cfg(test).
+            // Admitted M7 installations by identity: ground-only (step 4), ground+wind (step 7a),
+            // and with the strips where a test admits them (m7-strip-step6.md); standalone wind-only
+            // stays cfg(test).
             4 => {
-                let ground_only = h.physics_model == GROUND_PHYSICS_MODEL_ID
-                    && crate::ground::live::checked_installation(aircraft).is_ok()
-                    && aircraft.flight_model.as_ref().is_some_and(|f| f.wind.is_none())
-                    && self.body.initial.systems.is_some()
-                    && self
-                        .body
-                        .initial
-                        .flight_model
-                        .as_ref()
-                        .is_some_and(|f| f.ground.is_some() && f.wind.is_none());
-                let wind_admitted = crate::wind::field::checked_wind_installation(aircraft).is_ok()
-                    && match h.physics_model.as_str() {
-                        crate::wind::field::GROUND_WIND_MODEL_ID => {
-                            crate::ground::live::checked_installation(aircraft).is_ok()
-                                && self.body.initial.systems.is_some()
-                                && self
-                                    .body
-                                    .initial
-                                    .flight_model
-                                    .as_ref()
-                                    .is_some_and(|f| f.ground.is_some() && f.wind.is_some())
-                        }
-                        #[cfg(test)]
-                        crate::wind::field::WIND_MODEL_ID => {
-                            aircraft.flight_model.as_ref().is_some_and(|f| f.ground.is_none())
-                                && self
-                                    .body
-                                    .initial
-                                    .flight_model
-                                    .as_ref()
-                                    .is_some_and(|f| f.ground.is_none() && f.wind.is_some())
-                        }
-                        _ => false,
-                    };
-                ground_only || wind_admitted
+                let memory = self.body.initial.flight_model.as_ref();
+                match aircraft.flight_model.as_ref() {
+                    Some(model) if model.ground.is_some() => {
+                        h.physics_model == crate::ground::live::model_id_of(model)
+                            && crate::ground::live::checked_installation(aircraft).is_ok()
+                            && self.body.initial.systems.is_some()
+                            && memory.is_some_and(|f| {
+                                f.ground.is_some()
+                                    && f.wind.is_some() == model.wind.is_some()
+                                    // The strips' memory without their group is left to the
+                                    // state's validation below, which refuses it as it always has.
+                                    && (f.strips.is_some() || model.strips.is_none())
+                            })
+                    }
+                    #[cfg(test)]
+                    Some(_) => {
+                        h.physics_model == crate::wind::field::WIND_MODEL_ID
+                            && crate::wind::field::checked_wind_installation(aircraft).is_ok()
+                            && memory.is_some_and(|f| f.ground.is_none() && f.wind.is_some())
+                    }
+                    _ => false,
+                }
             }
             _ => false,
         };
         if !compatible
-            || aircraft.flight_model.as_ref().is_some_and(|f| f.strips.is_some())
             || h.tick_rate != 120
             || from_bits(&h.physics_dt_bits)?.to_bits() != PHYSICS_DT.to_bits()
             || h.ticks > MAX_TICKS
