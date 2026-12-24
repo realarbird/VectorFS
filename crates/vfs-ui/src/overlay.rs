@@ -11,6 +11,7 @@ use vfs_render::glam::DVec3;
 use vfs_render::{CAPTURE_FORMAT, Capture, FrameInputs, Gpu, OverlayPass};
 use winit::event::WindowEvent;
 
+use crate::airport_finder::AirportSource;
 use crate::controls_calibration::{ControlsAction, ControlsCalibration};
 use crate::first_run::{FirstRunAction, FirstRunSheet};
 use crate::fonts::UiFonts;
@@ -250,7 +251,8 @@ impl<S: FlightSummary> UiOverlay<S> {
             match screen {
                 UiScreen::WorldMapPlanner => self.world_map.set_back_label(back_label_for(from)),
                 UiScreen::WeatherTime => {
-                    let station = self.world_map.active_launch().map_or("KJAC", |(icao, _)| icao).to_owned();
+                    let flown = self.world_map.flown().or(self.world_map.active_launch());
+                    let station = flown.map_or("KJAC", |(icao, _)| icao).to_owned();
                     self.weather_sheet.set_context(
                         &station,
                         back_label_for(from),
@@ -744,7 +746,8 @@ impl<S: FlightSummary> UiOverlayState<S> {
             match screen {
                 UiScreen::WorldMapPlanner => self.world_map.set_back_label(back_label_for(from)),
                 UiScreen::WeatherTime => {
-                    let station = self.world_map.active_launch().map_or("KJAC", |(icao, _)| icao).to_owned();
+                    let flown = self.world_map.flown().or(self.world_map.active_launch());
+                    let station = flown.map_or("KJAC", |(icao, _)| icao).to_owned();
                     self.weather_sheet.set_context(
                         &station,
                         back_label_for(from),
@@ -1124,14 +1127,21 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
         }
     }
 
-    /// Updates `WorldMapPlanner`'s active `(icao, runway)` start-mode & launch CTA labels.
+    /// Tells `WorldMapPlanner` the flight's `(icao, runway)`, every frame. A new one is chosen there;
+    /// the same one leaves the airport chosen on the map alone.
     pub fn set_world_map_launch(&self, icao: &str, runway: &str) {
         let mut state = self.lock();
-        if state.world_map.active_launch() != Some((icao, runway)) {
-            state.world_map.set_active_launch(icao, runway);
-            if state.screen == UiScreen::WorldMapPlanner {
-                state.scene_dirty = true;
-            }
+        if state.world_map.set_flown(icao, runway) && state.screen == UiScreen::WorldMapPlanner {
+            state.scene_dirty = true;
+        }
+    }
+
+    /// Gives the world map every airport there is to find.
+    pub fn set_world_map_source(&self, source: Arc<dyn AirportSource>) {
+        let mut state = self.lock();
+        state.world_map.set_airport_source(source);
+        if state.screen == UiScreen::WorldMapPlanner {
+            state.scene_dirty = true;
         }
     }
 

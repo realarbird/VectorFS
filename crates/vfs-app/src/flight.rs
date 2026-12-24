@@ -23,7 +23,7 @@ use vfs_sim::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngi
 use vfs_sim::recording::Recording;
 use vfs_sim::trim::InitialCondition;
 use vfs_sim::validation::{checked_autopilot, checked_weather};
-use vfs_world::airports::{Airport, approach_point};
+use vfs_world::airports::{Airport, Runway, approach_point};
 use vfs_world::{SurfaceSnapshot, WorldTerrain};
 
 /// Ticks run at most this far behind real time; anything older is dropped, not replayed.
@@ -104,14 +104,30 @@ pub fn engine(
     Ok((engine, aircraft))
 }
 
-/// Where a flight starts on final: the web build's "3 nm" spawn, on the approach slope.
+/// Nautical miles of final a flight can start on to `runway`: the web build's 3 where nobody has
+/// measured its ground, fewer where terrain reaches the slope before that, and 0 where it leaves none.
+pub fn final_nm(runway: &Runway) -> u8 {
+    runway.dress.as_ref().map_or(3, |dress| dress.final_nm)
+}
+
+/// Whether a flight to `runway_id` can only start on the runway, terrain leaving it no final.
+pub fn no_final(airport: &Airport, runway_id: &str) -> bool {
+    airport.runways.iter().any(|r| r.id == runway_id && final_nm(r) == 0)
+}
+
+/// Where a flight starts on final: the web build's "3 nm" spawn, on the approach slope, or as much
+/// closer as terrain has it.
 pub fn approach_start(
     airport: &Airport,
     runway_id: &str,
     surface: &SurfaceSnapshot,
 ) -> Result<InitialCondition> {
-    let mut start = on_final(airport, runway_id, surface, 3.0 * 1852.0)?;
-    start.altitude_msl = start.altitude_msl.max(airport.elevation + 200.0);
+    let runway = airport.runways.iter().find(|r| r.id == runway_id);
+    let miles = f64::from(runway.map_or(3, final_nm));
+    ensure!(miles > 0.0, "terrain leaves {} runway {runway_id} no final to start on", airport.icao);
+    let mut start = on_final(airport, runway_id, surface, miles * 1852.0)?;
+    // As far over the airport as that far out allows: 200 m at 3 nautical miles.
+    start.altitude_msl = start.altitude_msl.max(airport.elevation + 200.0 * miles / 3.0);
     Ok(start)
 }
 

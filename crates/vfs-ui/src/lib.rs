@@ -6,6 +6,8 @@
 //! - Uses vendored `Barlow`, `B612`, and `B612 Mono` fonts (SIL OFL 1.1).
 //! - Renders after tone mapping via [`vfs_render::OverlayPass`].
 
+mod airport_chart;
+pub mod airport_finder;
 pub mod controls_calibration;
 pub mod credits;
 pub mod first_run;
@@ -22,6 +24,7 @@ pub mod tooltip;
 pub mod weather_sheet;
 pub mod world_map;
 
+pub use airport_finder::{AirportSize, AirportSource, ChartPoint};
 pub use controls_calibration::{
     AxisCalibration, ControlsAction, ControlsCalibration, ControlsCalibrationLayout, FlightAxis,
 };
@@ -43,6 +46,8 @@ pub use overlay::{
 pub use pause_menu::{FlightSummary, PauseAction, PauseMenu, PauseMenuLayout, SampleFlightSummary};
 pub use preflight_sheet::{AircraftHandbookSpecs, PreflightAction, PreflightLayout, PreflightSheet};
 pub use tooltip::{Tooltip, TooltipHandle};
+/// What a screen's scene is built with.
+pub use vello;
 pub use weather_sheet::{
     CLOUD_BASE_MAX_FT, CLOUD_BASE_MIN_FT, HPA_PER_INHG, QNH_MAX_HPA, QNH_MIN_HPA, SeasonChoice,
     WIND_GUST_MAX_KT, WIND_SPEED_MAX_KT, WeatherAction, WeatherDraft, WeatherTimeLayout, WeatherTimeSheet,

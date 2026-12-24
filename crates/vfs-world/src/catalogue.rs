@@ -6,7 +6,7 @@ pub mod table;
 use std::cmp::Reverse;
 use std::sync::OnceLock;
 
-use vfs_core::fdlibm::oracle as math;
+use vfs_core::geodesy::{WGS84_A, WGS84_E2};
 use vfs_core::math::DEG;
 
 use crate::airports::{Airport, Runway, airports};
@@ -70,10 +70,6 @@ impl Catalogue {
                 fold(&row.city, &mut text);
                 let city = text.len();
                 fold(table.countries.get(&row.country).map_or("", String::as_str), &mut text);
-                let length = |r: &RunwayRow| {
-                    let [near, far] = r.ends.map(radians);
-                    Runway::between(near, far).length as u32
-                };
                 let longest = row.runways.iter().map(length).max().unwrap_or(0);
                 Place { text, ends: [name, city], up: up(radians(row.at)), longest }
             })
@@ -174,7 +170,7 @@ impl Catalogue {
             found.truncate(limit);
         }
         found.sort_unstable_by(order);
-        let metres = |chord2: f64| 2.0 * EARTH_M * math::asin((0.5 * math::sqrt(chord2)).min(1.0));
+        let metres = |chord2: f64| 2.0 * EARTH_M * (0.5 * chord2.sqrt()).min(1.0).asin();
         found.into_iter().map(|(chord2, index)| (self.entry(index), metres(chord2))).collect()
     }
 }
@@ -242,9 +238,11 @@ impl<'a> Entry<'a> {
     /// The airport as the app flies it, or none where no runway of it is usable. The six typed-in
     /// airports are theirs (`airport_data.rs`).
     pub fn airport(self) -> Option<Airport> {
+        // Made once: a search asks for fifty airports at a time.
+        static TYPED: OnceLock<Vec<Airport>> = OnceLock::new();
         let row = self.row();
-        if let Some(typed) = airports().into_iter().find(|a| a.icao == row.ident) {
-            return Some(typed);
+        if let Some(typed) = TYPED.get_or_init(airports).iter().find(|a| a.icao == row.ident) {
+            return Some(typed.clone());
         }
         let runways: Vec<Runway> = row.runways.iter().flat_map(ends).collect();
         let first = runways.first()?;
@@ -287,9 +285,23 @@ fn radians(at: [i32; 2]) -> (f64, f64) {
     (lat, lon)
 }
 
+// What follows orders and measures airports for people to read, and nothing flies by it. So it takes
+// the platform's mathematics: the simulation's own, the same to the last bit everywhere, takes a
+// tenth of a second over them all.
+
+/// A runway's length, whole metres, as `Runway::between` has it.
+fn length(row: &RunwayRow) -> u32 {
+    let [(lat, lon), (end_lat, end_lon)] = row.ends.map(radians);
+    let (sin, cos) = (0.5 * (lat + end_lat)).sin_cos();
+    let w = 1.0 - WGS84_E2 * sin * sin;
+    let north = (end_lat - lat) * WGS84_A * (1.0 - WGS84_E2) / (w * w.sqrt());
+    let east = (end_lon - lon) * WGS84_A / w.sqrt() * cos;
+    north.hypot(east) as u32
+}
+
 fn up((lat, lon): (f64, f64)) -> [f64; 3] {
-    let across = math::cos(lat);
-    [across * math::cos(lon), across * math::sin(lon), math::sin(lat)]
+    let ((sin, cos), (east, along)) = (lat.sin_cos(), lon.sin_cos());
+    [cos * along, cos * east, sin]
 }
 
 /// Adds `text`'s words to `out`, each after a space, in lower case without accents. Apostrophes
@@ -384,6 +396,16 @@ mod tests {
             let mut out = String::new();
             fold(text, &mut out);
             assert_eq!(out, is, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_runway_is_as_long_for_the_order_as_it_is_to_fly() {
+        for entry in catalogue().entries().filter(|e| e.usable()) {
+            for row in &entry.row().runways {
+                let true_length = ends(row)[0].length;
+                assert!((f64::from(length(row)) - true_length).abs() <= 1.0, "{entry:?} {true_length}");
+            }
         }
     }
 

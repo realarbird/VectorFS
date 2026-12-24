@@ -179,8 +179,7 @@ don't move.
 - A lighted runway gets edge, threshold and end lights. It gets no PAPI and no approach lights.
 - A paved runway gets its number and a centerline, and from 1,200 m threshold bars and an aiming
   point. That's inferred from ICAO's marking standard (Annex 14, 5.2), not from data about that
-  runway. I have the standard from memory: the paint's code waits until it's checked against a
-  published text.
+  runway. Checked against EASA's CS-ADR-DSN Issue 7, which follows it.
 - An unpaved or unknown one gets no paint.
 
 **An unlit airport has no lights of any kind:** none on its taxiways, no floodlights and no
@@ -199,18 +198,31 @@ beacon. A beacon elsewhere needs the FAA to list one, or a lighted runway outsid
 
 **The world map's screen** is Antigravity's design. Its components and tokens stay. What changes:
 - the search box, today only drawn, takes typing;
-- the six chips become the results, in the same chip style, in one scrolling column;
+- the six chips hold the chosen airport and the five nearest it, and the results open under the
+  search box, in the chips' style, in one scrolling column;
 - the chart is drawn from the catalogue: a Mercator map with a real graticule and scale bar, points
   by kind, names as room allows, drag to move, wheel to zoom, click to choose;
 - an airport with no usable runway is shown greyed, with the reason;
 - "3 nm final" gives the end's real distance, and is greyed with "terrain" where it has none;
 - a runway's line adds its surface, and "est." where a value is.
 
-**The hand-drawn Teton chart stays** while KJAC is chosen and the chart hasn't been moved.
+**The hand-drawn Teton chart stays** while KJAC is chosen and the chart hasn't been moved. The
+terrain profile under it is Teton Pass's, so under the real chart that pane lists the chosen
+airport's runways instead. The real chart has no coasts, terrain, airspace, stations or wind: there's
+no data for them here, so those layers are greyed.
+
+**Typing.** A letter or a click opens the search box. While it's open, Enter takes the highlighted
+result, the arrows move it, and Escape closes the box. While it's closed the keys do what they did.
+
+**A flight** starts on the end's own final. Where terrain leaves none, it starts on the runway. With
+no runway named, it takes the longest that has a final.
+
+**Scenery.** Mapped buildings, roads and trees within 15 m of a runway are left out.
 
 **Weather.** An airport with no ICAO code or no report asks the nearest large and medium airports
 within 100 km, up to four, in order of distance. The label names the station and how far it is. With
-none, it says so and leaves the weather as it was.
+none, it says so and leaves the weather as it was. A borrowed report's cloud heights are over its own
+station, so they're moved by the difference in elevation.
 
 ## Choices for the user, with the default taken
 

@@ -44,16 +44,20 @@
 //! than freezing it.
 
 mod bench;
+mod clearing;
 mod cockpit;
 mod crash;
 mod data_status;
 mod dev;
+#[cfg(test)]
+mod every_airport;
 mod flight;
 mod keys;
 mod kit;
 mod lights;
 mod locations;
 mod log_file;
+mod map_airports;
 mod model;
 mod pavement;
 mod presets;
@@ -63,6 +67,7 @@ mod settings_store;
 mod smoke;
 mod snow;
 mod stage;
+mod stations;
 mod sun;
 mod ui;
 mod world;
@@ -1403,8 +1408,8 @@ fn capture_airport(
     for pass in kit_passes {
         capture.renderer_mut().add_pass(pass);
     }
-    if let (Some(scenery), Some(kit)) = (&scenery, &airport_kit) {
-        scenery.set_exclusions(kit.exclusion_polygons(&airport))?;
+    if let Some(scenery) = &scenery {
+        scenery.set_exclusions(clearing::exclusions(airport_kit.as_ref(), &airport))?;
     }
     // With `--generated-pavement`, the layout generated from the streamed tiles, settled and
     // installed before the views as the window installs it before a flight, and drawn with its
@@ -1664,7 +1669,12 @@ fn capture_flight(
     );
     dev.set_season(season);
     capture.renderer_mut().add_overlay(Box::new(pass));
-    let initial = flight::approach_start(&world.airport, &runway, &world.terrain().snapshot())?;
+    let surface = world.terrain().snapshot();
+    let initial = if flight::no_final(&world.airport, &runway) {
+        flight::runway_start(&world.airport, &runway, &surface, &flight::Model::Systems.aircraft())?
+    } else {
+        flight::approach_start(&world.airport, &runway, &surface)?
+    };
     let flight = flight::Flight::start(
         world.terrain(),
         &initial,
@@ -2233,7 +2243,7 @@ impl Shell {
                 .map_or_else(|| "Disabled (checkout default)".to_owned(), |p| p.display().to_string());
             let cache_size_mb =
                 cache_root.map(|p| settings::known_cache_size_bytes(p) as f64 / (1024.0 * 1024.0));
-            ui_handle.set_world_map_airports(ui::airport_choices());
+            ui_handle.set_world_map_source(Arc::new(map_airports::Database));
             ui_handle.set_world_map_launch(&world.airport.icao, &runway);
             let aircraft = self.start.model().aircraft();
             ui_handle.set_preflight_specs(ui::preflight_specs_from(
@@ -2343,6 +2353,7 @@ impl Shell {
         let world = self.world.as_ref().context("no world")?;
         let surface = world.terrain().snapshot();
         let model = self.start.model();
+        let on_runway = on_runway || flight::no_final(&world.airport, runway);
         let (start, condition) = if on_runway {
             (
                 flight::runway_start(&world.airport, runway, &surface, &model.aircraft())?,
@@ -2380,9 +2391,9 @@ impl Shell {
         }
         if let Some(kit) = &mut self.kit {
             kit.set_airport(&world.airport);
-            if let Some(scenery) = &self.scenery {
-                scenery.set_exclusions(kit.exclusion_polygons(&world.airport))?;
-            }
+        }
+        if let Some(scenery) = &self.scenery {
+            scenery.set_exclusions(clearing::exclusions(self.kit.as_ref(), &world.airport))?;
         }
         flight.set_held(true);
         self.input.set_base(flight.trimmed);
