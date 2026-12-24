@@ -528,12 +528,18 @@ and turning at under 2°/s, in all 20. The 1.33 came from the plot, not from thi
 - With power on, at least 9 of 12 lose over 300 ft.
 - Withdrawn with the rules, before any flight: the old rule would find fewer spins than the new one.
 
+**Added on 24 December, before the flight.** Antigravity approved the code to fly once (bus `d1b4ced3`), and D4 to run again in full. The three predictions above stand as written
+on 22 December. Since then I've read the lead's flights and mine on changed models with run 01's script (m7-idle-spins.md). There, a full pull made the model drop a wing before the
+rudder even at idle, because its elevator is too strong. So I now have less faith in the first prediction than when I wrote it, and I'm not changing it. Two more:
+- If an entry does depart before the rudder, it's one at idle, where the pull starts fastest.
+- Most of the 20 slow at over 1 kt/s in the last 3 s before the pull, as 48b did.
+
 ## Questions for the review
 
 1. **D1 to D7:** approved to run, with these predictions, D4's 2° and D7's lines? (Approved, 22 December.)
 2. **The second script:** its timings, and the 3 s floor with what's said about it? (Approved, 22 December.)
 3. **The three measures:** should the two rules go? (Both dropped, 22 December.)
-4. **The second script's code:** approved to fly once at the estimates, slowing faster than the trials did?
+4. **The second script's code:** approved to fly once at the estimates, slowing faster than the trials did? (Approved, 24 December.)
 
 ## Sources
 
