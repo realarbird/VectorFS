@@ -1412,4 +1412,115 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn common_kit_glbs_meet_gate_6_4_budgets_and_joints() {
+        const MAX_TOTAL_BYTES: u64 = 1_500_000;
+        let Some(common_dir) = crate::locations::get()
+            .assets
+            .as_ref()
+            .map(|r| r.join("airports").join("common").join("kit"))
+            .filter(|d| d.is_dir())
+        else {
+            eprintln!("Skipping Gate 6.4 common kit test: $VFS_ASSETS_OUT/airports/common/kit not set");
+            return;
+        };
+
+        let specs: [(&str, usize, Option<&str>, EmissionProfile); 6] = [
+            ("common_windsock", 600, Some("windsock_swivel"), EmissionProfile::Windsock),
+            ("common_beacon_tower", 1200, Some("beacon_head"), EmissionProfile::Beacon),
+            ("common_atc_tower", 4500, Some("beacon_head"), EmissionProfile::Tower),
+            ("common_ga_hangar", 2500, None, EmissionProfile::Hangar),
+            ("common_fuel_farm", 1500, None, EmissionProfile::FuelFarm),
+            ("common_terminal_bay", 3000, None, EmissionProfile::Terminal),
+        ];
+
+        let mut total_bytes = 0_u64;
+        let gpu_available = Capture::for_test(160, 90).is_some();
+        let [north, east, down] =
+            ned_basis(42.36 * std::f64::consts::PI / 180.0, -71.0 * std::f64::consts::PI / 180.0)
+                .map(DVec3::from_array);
+        let up = -down;
+        let origin = DVec3::from_array(vfs_core::geodesy::to_ecef(
+            42.36 * std::f64::consts::PI / 180.0,
+            -71.0 * std::f64::consts::PI / 180.0,
+            10.0,
+        ));
+        let pose = BodyTransform::new(origin, vfs_render::glam::DMat3::from_cols(north, east, down));
+
+        for (id, tri_budget, joint_name, profile) in specs {
+            let path = common_dir.join(format!("{id}.glb"));
+            assert!(path.is_file(), "missing common kit GLB: {}", path.display());
+            let bytes = std::fs::metadata(&path).expect("metadata").len();
+            total_bytes += bytes;
+
+            let asset = vfs_model::GlbAsset::load_from_path(&path).expect("GlbAsset loads");
+            let tris = asset.total_triangles();
+            assert!(tris > 0 && tris <= tri_budget, "{id}: {tris} tris (budget {tri_budget})");
+            assert!(!asset.materials.is_empty(), "{id}: expected non-empty materials");
+            for mesh in &asset.meshes {
+                for prim in &mesh.primitives {
+                    assert!(
+                        prim.material_index < asset.materials.len(),
+                        "{id}: mesh {} material_index {} out of range",
+                        mesh.name,
+                        prim.material_index
+                    );
+                }
+            }
+
+            if let Some(jname) = joint_name {
+                let node = asset
+                    .nodes
+                    .iter()
+                    .find(|n| n.name == jname)
+                    .unwrap_or_else(|| panic!("{id}: missing required joint node {jname}"));
+                let q = node.base_rotation.to_array();
+                let identity = [0.0_f32, 0.0, 0.0, 1.0];
+                let diff = q.iter().zip(identity).map(|(a, b)| (a - b).abs()).fold(0.0_f32, f32::max);
+                assert!(diff < 1e-5, "{id}: joint {jname} rest rotation {q:?} is not identity");
+            }
+
+            let emission = emission_for_profile(Some(profile), id, 1.0);
+            let mut matched_lamps = Vec::new();
+            for prefix in emission.lamps.keys().filter(|k| k.starts_with("common_")) {
+                assert!(
+                    asset.nodes.iter().any(|n| n.name.starts_with(prefix)),
+                    "{id}: emission prefix {prefix:?} matched no node in {id}.glb"
+                );
+                matched_lamps.push(prefix.clone());
+            }
+            let asset_mats = asset.materials.len();
+            if gpu_available {
+                let mut cap = Capture::for_test(160, 90).expect("capture");
+                let layout = cap.renderer_mut().view_layout().clone();
+                let mut pass = vfs_model::AircraftModelPass::from_asset(cap.gpu(), &layout, Arc::new(asset));
+                pass.set_pose(pose);
+                pass.set_emission(emission);
+                cap.renderer_mut().add_pass(Box::new(pass));
+                let target = origin + up * 6.0;
+                let eye = target + east * 32.0 - north * 32.0 + up * 16.0;
+                let inputs = FrameInputs {
+                    eye_ecef: eye,
+                    forward: (target - eye).normalize().as_vec3(),
+                    up: up.as_vec3(),
+                    fov_y: 45.0_f32.to_radians(),
+                    sun: (up * 0.65 + east * 0.55 - north * 0.52).normalize().as_vec3(),
+                    exposure: Exposure::Manual(10.0),
+                    dt: 1.0 / 60.0,
+                };
+                let pixels = cap.frame(&inputs).unwrap_or_else(|e| panic!("{id}: render failed: {e}"));
+                assert_eq!(pixels.len(), 160 * 90 * 4, "{id}: unexpected framebuffer size");
+            }
+            eprintln!(
+                "gate 6.4 {id}.glb: {bytes} bytes, {tris}/{tri_budget} tris, mats={asset_mats}, joint={joint_name:?}, lamps={matched_lamps:?}"
+            );
+        }
+
+        assert!(
+            total_bytes <= MAX_TOTAL_BYTES,
+            "common kit total size {total_bytes} bytes exceeds {MAX_TOTAL_BYTES} byte budget"
+        );
+        eprintln!("gate 6.4 total: {total_bytes}/{MAX_TOTAL_BYTES} bytes");
+    }
 }
