@@ -266,6 +266,11 @@ impl TerrainSampler for GroundWindWorld {
     }
 }
 
+/// Slice 2 step 6's T7 (docs/design/m7-strip-step6.md): the two flights' recordings, byte for byte,
+/// as they were at 743d4647, before the strips were recorded.
+const FLIGHT_A_SHA256: &str = "e5db4c05b5f58c73e588ba0f9adfa3b910dc2e25c7a424d0d0b56f3e7fd78c48";
+const FLIGHT_B_SHA256: &str = "9c8fa0d1250919cf30750971930b6d26664b5b472fceb20ed889dc61918a1826";
+
 fn state_digest(s: &SimulationState) -> [u8; 32] {
     Sha256::digest(serde_json::to_string(s).unwrap()).into()
 }
@@ -466,6 +471,7 @@ fn gate9_exact_replay_resume_ridge_stencil_and_fail_closed() {
     assert_eq!(rec_a.header.physics_model, GROUND_WIND_MODEL_ID);
     assert_eq!(rec_a.header.ticks, 1200);
     let bytes_a = rec_a.to_bytes().unwrap();
+    assert_eq!(format!("{:x}", Sha256::digest(&bytes_a)), FLIGHT_A_SHA256, "Flight A's bytes");
     let decoded_a = Recording::from_bytes(&bytes_a, &aircraft).unwrap();
     assert_eq!(decoded_a, rec_a);
     assert_eq!(decoded_a.to_bytes().unwrap(), bytes_a);
@@ -810,6 +816,7 @@ fn gate9_exact_replay_resume_ridge_stencil_and_fail_closed() {
     assert_eq!(rec_b.header.physics_model, GROUND_WIND_MODEL_ID);
     assert!(!rec_b.body.materials.is_empty(), "Flight B must record ground contact materials");
     let bytes_b = rec_b.to_bytes().unwrap();
+    assert_eq!(format!("{:x}", Sha256::digest(&bytes_b)), FLIGHT_B_SHA256, "Flight B's bytes");
     let dec_b = Recording::from_bytes(&bytes_b, &aircraft).unwrap();
     assert_eq!(dec_b, rec_b);
     for run in 0..2 {

@@ -611,6 +611,14 @@ impl Flight {
         }
     }
 
+    /// Its recording's bytes at 743d4647.
+    fn recording_sha256(self) -> &'static str {
+        match self {
+            Flight::Taxi => "f72fe878d27f58727c23b9f7647515767a8095f7f8464ba408b83468e8244c6f",
+            Flight::Circuit => "5d48326397d48429ac00497cbcba07fc4c773fabf609c1454be0c726f6ada58e",
+        }
+    }
+
     fn script(self) -> Script {
         match self {
             Flight::Taxi => Script::Taxi(TaxiScript::default()),
@@ -750,6 +758,8 @@ fn round_trip_and_replay(flight: Flight) {
     assert_eq!(recording.header.version, 4);
     assert_eq!(recording.header.physics_model, live::MODEL_ID);
     let bytes = recording.to_bytes().unwrap();
+    // Slice 2 step 6's T7 (m7-strip-step6.md): the bytes it was before the strips were recorded.
+    assert_eq!(format!("{:x}", Sha256::digest(&bytes)), flight.recording_sha256(), "{flight:?}");
     let decoded = Recording::from_bytes(&bytes, &installation()).unwrap();
     assert_eq!(&decoded, recording);
     assert_eq!(decoded.to_bytes().unwrap(), bytes);
