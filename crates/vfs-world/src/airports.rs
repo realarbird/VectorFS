@@ -49,6 +49,13 @@ pub(crate) struct RawRunway {
     pub displaced: f64,
     pub undulation: f64,
 }
+impl Airport {
+    /// Whether its data gives none of its runways a light of any kind, and so it has none anywhere.
+    /// The six typed-in airports' data doesn't say, and they're lit.
+    pub fn unlit(&self) -> bool {
+        self.runways.iter().all(|runway| runway.dress.as_ref().is_some_and(|dress| !dress.lit()))
+    }
+}
 impl Runway {
     /// A bare runway from one point to another (latitude and longitude, radians), its length and
     /// true heading worked out from them.

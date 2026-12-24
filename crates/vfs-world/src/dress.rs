@@ -105,6 +105,9 @@ pub enum ApproachSystem {
 #[serde(rename_all = "camelCase")]
 pub struct Dress {
     pub surface: Surface,
+    /// Whether the FAA lists this end's fixtures: its paint and lights then follow the FAA's
+    /// circulars, and any other runway's follow ICAO's standard.
+    pub faa: bool,
     pub paint: Paint,
     pub edge_lights: Option<EdgeLights>,
     pub centerline_lights: bool,
@@ -201,6 +204,7 @@ impl Dress {
         };
         Self {
             surface,
+            faa: end.known(),
             paint,
             edge_lights,
             centerline_lights: end.field(5) == "Y",
@@ -235,7 +239,7 @@ mod tests {
         assert_eq!(end.paint, Paint::Precision);
         assert_eq!(end.papi, Some(Papi { units: 4, right: false, angle: 2.85 }));
         assert_eq!(end.approach, Some(ApproachSystem::Malsr));
-        assert!(end.centerline_lights && !end.touchdown_lights && !end.identifier_lights);
+        assert!(end.faa && end.centerline_lights && !end.touchdown_lights && !end.identifier_lights);
         // Nothing listed is nothing, however long the runway.
         let bare = Dress::new(Surface::Asphalt, "-", Fixtures("||||||"), 3000.0, 3);
         assert_eq!(bare.paint, Paint::None);
@@ -256,7 +260,7 @@ mod tests {
         }
         let lit = Dress::new(Surface::Grass, "1", Fixtures(""), 900.0, 3);
         assert_eq!(lit.edge_lights, Some(EdgeLights::Lit));
-        assert!(lit.papi.is_none() && lit.approach.is_none());
+        assert!(!lit.faa && lit.papi.is_none() && lit.approach.is_none());
         assert!(!Dress::new(Surface::Grass, "0", Fixtures(""), 900.0, 3).lit());
     }
 
