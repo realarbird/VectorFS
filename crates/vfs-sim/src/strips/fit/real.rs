@@ -85,8 +85,20 @@ pub(crate) fn checked_out(root: &Path, commit: &str, beside: &[&str]) -> Result<
     if !git(&["diff", "--quiet", commit, "--"], &[&CODE[..], beside].concat())? {
         return Err(format!("the code here isn't {commit}'s"));
     }
+    // A file that was never committed is no difference to `git diff`, and cargo can still build it.
+    let listed = Command::new("git")
+        .current_dir(root)
+        .args(["ls-files", "--others", "--exclude-standard", "--"])
+        .args(CODE)
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    if !listed.status.success() {
+        return Err("git can't list the files that aren't committed".into());
+    }
+    if let Some(first) = String::from_utf8_lossy(&listed.stdout).lines().next() {
+        return Err(format!("{first} isn't committed"));
+    }
     for file in beside {
-        // A file that was never committed is no difference to `git diff`.
         if !git(&["cat-file", "-e", &format!("{commit}:{file}")], &[])? {
             return Err(format!("{commit} has no {file}"));
         }
@@ -252,6 +264,12 @@ mod tests {
         }
         assert_eq!(checked_out(&root, &commit, &[]), Ok(()));
         assert!(checked_out(&root, COMMIT, &[]).is_err());
+        // Code that was never committed, and gone again.
+        std::fs::create_dir_all(root.join("crates/x")).unwrap();
+        write("crates/x/build.rs", "one\n");
+        assert_eq!(checked_out(&root, &commit, &[]), Err("crates/x/build.rs isn't committed".into()));
+        std::fs::remove_file(root.join("crates/x/build.rs")).unwrap();
+        assert_eq!(checked_out(&root, &commit, &[]), Ok(()));
         // A file a run reads beside the code: as committed, changed, and one never committed.
         let notes = "docs/design/notes.md";
         let now = git(&["rev-parse", "HEAD"]);

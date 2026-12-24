@@ -145,6 +145,8 @@ It's `crates/vfs-sim/src/ground/taxi/air/fit/real.rs`, test-only. It runs on the
 - **Shared with the air fit's run,** and not written twice: the findings about the stop, the bounds and the iterates; writing the parameter file; and the check of the checkout.
   Those three functions in `strips/fit/real.rs` now take the fit's own bounds and names. Its checks RA1 to RA3 pass.
 - **The checkout's check is stricter for a file read beside the code.** The air file has to be in the commit. `git diff` doesn't report a file that was never committed.
+- **It also refuses code that was never committed,** and names the first such file. An untracked `build.rs` would have been built in and passed. This came after RG5 started, and it changes only what refuses to start.
+  With the new check taken out, its test fails.
 - **GF5's run and the real one share the fit, the report and the file** (`fitted_run`).
 - **One refusal more than planned:** no folder for the parameter file. It would otherwise be found out after the fit.
 - **The friction** is the asphalt's own override, on the taxi's copy of the ground profile. A landing with its wheels locked shows that it reaches the tires.
