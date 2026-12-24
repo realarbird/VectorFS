@@ -52,6 +52,11 @@ get it back past 5°, right where it trims.
 | Rudder | 1 | 0.97 | | 0.96 at 16°10' | 8.8°, was 10.4° |
 | Ailerons | 1 | 0.97 | 0.92 at 20° | | 10.1°, was 12.4° |
 
+- **Amended on 24 December, before part B's code or any run: the elevator has a fifth point, 0.89 at 22.5°.** Claude2 found
+  the reason. The model draws the factor as a straight line between points and multiplies it by the deflection. From 0.99 at
+  20° to 0.81 at 25°, the elevator's effect peaks at 23.75° and falls 0.28% by 25°, so a trim there could have two answers.
+  The charts rise all the way. With 0.89 at 22.5° the effect itself is close to a straight line, and the largest fall left is
+  0.003%. **That point is interpolated, not read.** The rudder's and the ailerons' effects rise all the way without one.
 - **Step 1 left k out on purpose,** "kept on file for slice 4's control-power calibration, but not applied". Slice 4 has no such calibration: none of its nine parameters moves a control. So if it isn't applied here, it never is.
 - **The flaps keep theirs.** Report 661's own k is 0.873, for a plain flap. The 172's flaps are slotted, which work better, and I have no source for how much. They're approved as they are.
 - **The section's moment from a control** stays theory's times the factor, without k. Nobody has read those charts.
@@ -108,7 +113,8 @@ For parts A and B together, unless said.
 
 ## Questions for the review
 
-1. **Part B:** does it go in, in this form: k = 0.885 on the three controls and the factors above? If it doesn't, part A is coded alone.
+1. **Part B:** does it go in, in this form: k = 0.885 on the three controls, and the factors above with the elevator's 0.89
+   at 22.5°? If it doesn't, part A is coded alone.
 2. **The flaps:** right to leave them at step 1's normalized factor, given that they're slotted?
 3. **Gate 7's P flights** ask for a spin at idle by the handbook's technique. EASA's F 172N didn't spin at idle in 8 of 8, at a loading unlike P1 to P4's. If G5 fails as I predict, is that a fault in the model or in the
    gate? I'd rather have the answer before the run than after it.
