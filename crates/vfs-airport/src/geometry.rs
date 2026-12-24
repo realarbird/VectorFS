@@ -947,6 +947,7 @@ mod tests {
                 heading: 0.0,
                 displaced: None,
                 undulation: None,
+                dress: None,
             }],
         }
     }

@@ -36,6 +36,8 @@ struct RunwayPatch {
     half_width: f64,
     h0: f64,
     h1: f64,
+    /// Whether its wheels' surface is asphalt, or grass as every unpaved runway's is.
+    paved: bool,
     min_lat: f64,
     max_lat: f64,
     min_lon: f64,
@@ -263,7 +265,10 @@ impl SurfaceSnapshot {
             [r.end_lat, r.end_lon, r.lat, r.lon, r.end_elevation, r.elevation, r.width]
         };
         let numbers: Result<Vec<_>, _> = endpoints.iter().copied().map(js_number).collect();
-        let hash = fnv1a(&format!("[{}]", numbers?.join(",")));
+        // An unpaved runway says so in its identity. A paved one's stays as it always was.
+        let paved = r.dress.as_ref().is_none_or(|dress| dress.surface.paved());
+        let class = if paved { "" } else { "unpaved" };
+        let hash = fnv1a(&format!("[{}]{class}", numbers?.join(",")));
         if self.patches.iter().any(|p| p.hash == hash) {
             return Ok(());
         }
@@ -287,6 +292,7 @@ impl SurfaceSnapshot {
             half_width: r.width / 2.0,
             h0: r.elevation,
             h1: r.end_elevation,
+            paved,
             min_lat: min(r.lat, r.end_lat) - reach / metres_lat,
             max_lat: max(r.lat, r.end_lat) + reach / metres_lat,
             min_lon: min(r.lon, r.end_lon) - reach / metres_lon,
@@ -366,7 +372,7 @@ impl SurfaceSnapshot {
             if w > weight {
                 weight = w;
             }
-            if across <= p.half_width && along >= -OVERRUN && along <= p.length + OVERRUN {
+            if p.paved && across <= p.half_width && along >= -OVERRUN && along <= p.length + OVERRUN {
                 surface = Some(TerrainSurface::Asphalt);
                 runway_paved = true;
             } else if surface.is_none() {
@@ -675,6 +681,46 @@ mod tests {
     use serde_json::{Value, json};
     use std::sync::OnceLock;
     use vfs_core::math::DEG;
+
+    /// Grass under the wheels on an unpaved runway, under another identity than the same strip
+    /// paved; and where it crosses a paved one, that one's asphalt, whichever comes first.
+    #[test]
+    fn an_unpaved_runway_feels_like_grass_and_is_told_from_a_paved_one() {
+        let surfaced = |surface| {
+            let mut a = find_airport("00AN").unwrap();
+            for r in &mut a.runways {
+                r.dress.as_mut().unwrap().surface = surface;
+            }
+            a.runways
+        };
+        let on = |runways: &[Runway], along: f64| {
+            let mut s = flat(20.0);
+            s.set_runways(runways).unwrap();
+            let r = &runways[0];
+            let at = [r.lat + (r.end_lat - r.lat) * along, r.lon + (r.end_lon - r.lon) * along];
+            (s.sample(at[0], at[1]), s.patch_hash().to_owned())
+        };
+        let (gravel, paved) =
+            (surfaced(crate::dress::Surface::Gravel), surfaced(crate::dress::Surface::Concrete));
+        let (soft, soft_hash) = on(&gravel, 0.5);
+        let (hard, hard_hash) = on(&paved, 0.5);
+        assert_eq!((soft.surface, soft.friction), (TerrainSurface::Grass, 0.42));
+        assert_eq!((hard.surface, hard.friction), (TerrainSurface::Asphalt, 0.78));
+        assert_eq!(soft.height_msl, hard.height_msl);
+        assert_ne!(soft_hash, hard_hash);
+        let mut undressed = paved.clone();
+        undressed.iter_mut().for_each(|r| r.dress = None);
+        assert_eq!(on(&undressed, 0.5).1, hard_hash);
+        // A grass strip across the paved one's middle.
+        let mut across = gravel[0].clone();
+        let (lat, lon) = ((across.lat + across.end_lat) / 2.0, (across.lon + across.end_lon) / 2.0);
+        (across.lat, across.lon, across.end_lat, across.end_lon) = (lat - 1e-4, lon, lat + 1e-4, lon);
+        for both in [[paved[0].clone(), across.clone()], [across, paved[0].clone()]] {
+            let mut s = flat(20.0);
+            s.set_runways(&both).unwrap();
+            assert_eq!(s.sample(lat, lon).surface, TerrainSurface::Asphalt);
+        }
+    }
 
     fn geoid() -> Arc<Geoid> {
         static GEOID: OnceLock<Arc<Geoid>> = OnceLock::new();

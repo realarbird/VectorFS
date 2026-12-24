@@ -190,8 +190,10 @@ beacon. A beacon elsewhere needs the FAA to list one, or a lighted runway outsid
 
 **Search.** One box takes a code, a name, a city, a country, or coordinates.
 - Case and accents don't matter ("Vagar" finds Vágar).
-- Order: exact ICAO or ident, exact IATA, exact local code, code prefix, a word's start in the
-  name, a word's start in the city, anywhere. Within each, large airports first, then by ident.
+- Order: exact ident, exact ICAO, exact IATA, exact local or GPS code, a code's start, every word
+  typed starting a word of the name, city or country, every word typed anywhere in them. Within
+  each, large airports first, then those whose name alone matches, then name and city, then the
+  longest runway.
 - An empty box lists the airports nearest the chosen one.
 - Coordinates list the nearest airports to that point.
 
@@ -252,7 +254,8 @@ Screenshots of each go to the user before this lands.
      the runway, the taxiways, the floodlights or the beacon;
    - an unpaved or unknown runway has no paint vertex. A US runway's paint is its code's.
 5. **Finding one:**
-   - every airport is found first by its own ident; every ICAO and IATA code finds its airport first;
+   - every airport is found first by its own ident; every ICAO and IATA code finds its airport first,
+     or second for the three that are another airport's ident (OIBH, SVSN and CJJ);
    - a fixed list of 40 queries, written before the search, gives its expected first result;
    - nearest agrees with a brute-force great-circle check at 1,000 points, both poles and the
      antimeridian among them.
@@ -269,6 +272,12 @@ Screenshots of each go to the user before this lands.
 8. **Weather:** an airport with no station names the station used and its distance. With none in
    range, the weather is unchanged and the label says so. No test uses the network.
 9. **The full `cargo xtask verify` and `scripts/cloud/cross-check.sh`** pass.
+
+*Amended on 24 December, before the search was written: the order above had name before city
+whatever the airports' sizes, which could put a farm strip over São Paulo's airport; and gate 5 asked for both
+airports with one code to come first. Later that day, by the first run of gate 5: ties went by ident,
+which put Akureyri before Keflavík for "iceland". They now go by the longest runway. The list of
+queries hasn't changed.*
 
 **Planted bugs, each caught by the gate named:** a source's byte changed (1); the length rule off
 (1); a fitted height off by 1 m (1); the six read from the database (2); a surface class hashed for
