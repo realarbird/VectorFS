@@ -149,6 +149,11 @@ fn half_tail(id: &str, mirror_of: Option<&str>, side: f64, tables: &Tables) -> L
     }
 }
 
+/// The rudder's travel each way: 16°10', the 172S's certified travel measured parallel to the
+/// waterline, as the fin's strips are cut (EASA's type certificate data sheet IM.A.051, issue 11,
+/// page 21, item 21; m7-control-travels.md). It was the legacy limit's 25°, which has no source.
+const RUDDER_TRAVEL_DEG: f64 = 16.0 + 10.0 / 60.0;
+
 /// The fin: on a reflection plane at its root, the MAC's quarter chord at the legacy (x, z)
 /// (-4.0, -0.8).
 fn fin(tables: &Tables) -> LiftingSurfaceDefinition {
@@ -171,7 +176,7 @@ fn fin(tables: &Tables) -> LiftingSurfaceDefinition {
             StripControl::Rudder,
             [0.0, height],
             0.28,
-            25.0 * DEG,
+            RUDDER_TRAVEL_DEG * DEG,
             tables.rudder.clone(),
             vec![],
         )],
@@ -335,12 +340,18 @@ fn control_provenance(control: StripControl) -> (&'static str, &'static str) {
             "8° of the whole section's angle per unit command, with the elevator's sign",
         ),
         StripControl::Flaps => (FLAPS_SOURCE, FLAPS_METHOD),
+        StripControl::Rudder => (RUDDER_SOURCE, GLAUERT_METHOD),
         _ => (GLAUERT_SOURCE, GLAUERT_METHOD),
     }
 }
 
 const GLAUERT_SOURCE: &str = "Glauert's thin-airfoil flap theory, unreduced (m7-strip-step1.md, \
      answer 5 and option (d))";
+
+const RUDDER_SOURCE: &str = "Glauert's thin-airfoil flap theory, unreduced (m7-strip-step1.md, \
+     answer 5 and option (d)). Its travel is the 172S's certified 16°10', parallel to the \
+     waterline (EASA type certificate data sheet IM.A.051, issue 11, page 21, item 21; \
+     m7-control-travels.md)";
 
 const GLAUERT_METHOD: &str = "Option (d): the section's angle moves by τ times the deflection, \
      τ from the control's chord fraction, and the large-deflection factor is 1 at every \
@@ -408,7 +419,7 @@ fn factor_tables() -> FactorTables {
     FactorTables {
         aileron: ones(&[-20.0, 0.0, 20.0]),
         elevator: ones(&[-25.0, 0.0, 25.0]),
-        rudder: ones(&[-25.0, 0.0, 25.0]),
+        rudder: ones(&[-RUDDER_TRAVEL_DEG, 0.0, RUDDER_TRAVEL_DEG]),
     }
 }
 

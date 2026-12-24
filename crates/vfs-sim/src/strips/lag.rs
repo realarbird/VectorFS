@@ -27,6 +27,10 @@ pub(crate) fn try_targets(
     scratch: &mut Scratch,
 ) -> Result<Targets, Failure> {
     try_wing_targets(p, s, input, scratch)?;
+    #[cfg(test)]
+    super::tap::values(
+        scratch.tail_wake.iter().chain(&scratch.fin_wake).chain(&scratch.tail_tau).chain(&scratch.fin_tau),
+    );
     Ok(Targets {
         tail: scratch.tail_wake.clone(),
         fin: scratch.fin_wake.clone(),

@@ -106,6 +106,15 @@ fn injected(at: Fault) -> Result<(), FlightError> {
     if FAULT.with(Cell::get) == Some(at) { Err(FlightError::Fault(at)) } else { Ok(()) }
 }
 
+/// The legacy's contact-mode decision (`advance_core`'s): under 3 m above the ground under the CG
+/// if `s` is already in contact mode, under 2 m if not. Step 4's tick and the ground-roll
+/// harness's tick (m7-calibration-ground-harness.md, item 1) both decide by it.
+pub(crate) fn contact_mode(env: &EnvironmentSnapshot, s: &SimulationState) -> bool {
+    let geo = from_ecef(s.position);
+    let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
+    if s.contact_mode { agl < 3.0 } else { agl < 2.0 }
+}
+
 /// Why a tick, an evaluation or a trim didn't run or failed.
 #[derive(Debug)]
 pub(crate) enum FlightError {
@@ -154,13 +163,22 @@ pub(crate) struct Harness {
     pub(crate) d: StripAerodynamicsDefinition,
     pub(crate) p: Prepared,
     pub(crate) settings: Settings,
+    /// Slice 4's factors on the propeller's thrust and torque (m7-calibration-fit.md, A6 and
+    /// A7): 1 and 1 but in the fitting tool's overlay.
+    pub(crate) propeller: [f64; 2],
 }
 
 impl Harness {
     /// `trainer()` and the profile, under B as admitted.
     pub(crate) fn trainer() -> Result<Harness, FlightError> {
+        Harness::with_profile(trainer())
+    }
+
+    /// `a` and the profile, under B as admitted: the ground-roll harness's, on its taxi's
+    /// aircraft (m7-calibration-ground-harness.md, item 6).
+    pub(crate) fn with_profile(a: AircraftDefinition) -> Result<Harness, FlightError> {
         let (d, _) = profile::strip_profile();
-        Harness::new(trainer(), d)
+        Harness::new(a, d)
     }
 
     /// Refuses an aircraft with systems or a flight model, and a definition `checked_definition`
@@ -174,7 +192,7 @@ impl Harness {
         }
         checked_definition(&a, &d)?;
         let p = prepare(&d, a.wing_area, a.prop_diameter).map_err(FlightError::Prepare)?;
-        Ok(Harness { a, d, p, settings: Settings::bounded() })
+        Ok(Harness { a, d, p, settings: Settings::bounded(), propeller: [1.0; 2] })
     }
 
     pub(crate) fn scratch(&self) -> Scratch {
@@ -182,7 +200,7 @@ impl Harness {
     }
 
     /// Still air only (item 1): no wind, gust or turbulence, and no active slice 3 field.
-    fn still(env: &EnvironmentSnapshot) -> Result<(), FlightError> {
+    pub(crate) fn still(env: &EnvironmentSnapshot) -> Result<(), FlightError> {
         let Weather { wind_speed, gust, turbulence, .. } = env.weather;
         if wind_speed != 0.0 || gust != 0.0 || turbulence != 0.0 {
             return Err(FlightError::Refused("the harness flies in still air"));
@@ -234,6 +252,28 @@ impl Harness {
         }
     }
 
+    /// The legacy's forces without its airframe, with the propeller's thrust and torque times the
+    /// harness's factors. At 1 both corrections are zero times a finite number, so the bits
+    /// stand. At throttle 0 the engine's torque is 0, so the RPM's rate there, less the friction's
+    /// share, is the propeller's torque alone, on the ground or off it.
+    pub(crate) fn split(
+        &self,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+    ) -> Result<ForceResult, FlightError> {
+        let mut f = evaluate_forces_without_airframe(s, c, env, &self.a)?;
+        let idle = evaluate_forces_without_airframe(s, &Controls { throttle: 0.0, ..*c }, env, &self.a)?;
+        let [thrust, torque] = self.propeller;
+        let friction = 2.0 * vfs_core::fdlibm::oracle::tanh(s.rpm / 80.0);
+        let per_torque = 30.0 / (std::f64::consts::PI * self.a.prop_inertia);
+        let propeller = -idle.rpm_derivative / per_torque - friction;
+        f.rpm_derivative -= (torque - 1.0) * propeller * per_torque;
+        f.force[0] += (thrust - 1.0) * f.thrust;
+        f.thrust += (thrust - 1.0) * f.thrust;
+        Ok(f)
+    }
+
     /// The harness's force at `s`, whose attitude the caller has normalized, with the memory in
     /// `downwash` (item 2): the legacy's without its airframe, plus the strips' moved to the CG,
     /// the stall the strips' warning. Also the strips' output.
@@ -245,7 +285,7 @@ impl Harness {
         downwash: Downwash,
         scratch: &mut Scratch,
     ) -> Result<(ForceResult, Output), FlightError> {
-        let mut f = evaluate_forces_without_airframe(s, c, env, &self.a)?;
+        let mut f = self.split(env, s, c)?;
         let input = self.input(env, s, c, &f);
         let out = timed(|| try_evaluate_with(&self.p, &self.settings, &input, downwash, scratch))
             .map_err(FlightError::Strips)?;
@@ -307,7 +347,7 @@ impl Harness {
         scratch: &mut Scratch,
     ) -> Result<Targets, FlightError> {
         let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..s.clone() };
-        let f = evaluate_forces_without_airframe(&normalized, c, env, &self.a)?;
+        let f = self.split(env, &normalized, c)?;
         let input = self.input(env, &normalized, c, &f);
         timed(|| try_targets(&self.p, &self.settings, &input, scratch)).map_err(FlightError::Strips)
     }
@@ -350,9 +390,7 @@ impl Harness {
             SimError::InvalidInput(why) => FlightError::Refused(why),
             other => FlightError::Sim(other),
         })?;
-        let geo = from_ecef(s.position);
-        let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
-        let contact_mode = if s.contact_mode { agl < 3.0 } else { agl < 2.0 };
+        let contact_mode = contact_mode(env, s);
         if contact_mode {
             return Err(FlightError::Refused("the harness flies airborne only, outside contact mode"));
         }
@@ -385,6 +423,73 @@ impl Harness {
         let targets = self.targets(env, &state, c, scratch)?;
         let memory = advance(&flight.memory, &targets, dt);
         Ok(Flight { state, memory })
+    }
+}
+
+/// What the ground-roll harness's contact substeps need (m7-calibration-ground-harness.md):
+/// the forces at a state with the memory as it was at the tick's start, and the memory's update
+/// once the tick is accepted, by step 4's item 4 rule.
+impl Harness {
+    /// The checks `tick` makes before it flies: still air and a memory the definition accepts.
+    pub(crate) fn checked(
+        &self,
+        env: &EnvironmentSnapshot,
+        memory: &StripAerodynamicsState,
+    ) -> Result<(), FlightError> {
+        Harness::still(env)?;
+        checked_memory(&self.d, memory).map_err(|e| match e {
+            SimError::InvalidInput(why) => FlightError::Refused(why),
+            other => FlightError::Sim(other),
+        })
+    }
+
+    /// The harness's force at `s`, its attitude normalized here, with the memory `m`: as one of
+    /// `tick`'s stages evaluates it.
+    pub(crate) fn lagged_forces(
+        &self,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+        m: &StripAerodynamicsState,
+    ) -> Result<ForceResult, FlightError> {
+        let normalized = SimulationState { attitude: qnormalize(s.attitude)?, ..s.clone() };
+        let mut scratch = self.scratch();
+        self.forces(env, &normalized, c, Downwash::Lagged(m), &mut scratch).map(|(f, _)| f)
+    }
+
+    /// The harness's force at `s` with its motion taken out: no velocity, no rates but the Earth's
+    /// and nothing in the memory. The attitude is normalized once, before the Earth's rate is set
+    /// from it, so the rates the strips read are exactly zero (gate R2a).
+    pub(crate) fn forces_at_rest(
+        &self,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+    ) -> Result<ForceResult, FlightError> {
+        let attitude = qnormalize(s.attitude)?;
+        let omega = unrotate(attitude, EARTH_RATE);
+        let still = SimulationState { attitude, omega, velocity: [0.0; 3], ..s.clone() };
+        let strips = |k: usize| self.p.systems[k].strips.len();
+        let memory = StripAerodynamicsState {
+            tail_downwash_mps: vec![0.0; strips(super::geometry::TAIL)],
+            fin_sidewash_mps: vec![0.0; strips(super::geometry::FIN)],
+        };
+        self.forces(env, &still, c, Downwash::Lagged(&memory), &mut self.scratch()).map(|(f, _)| f)
+    }
+
+    /// The memory after an accepted step of `dt` ending at `s`: the targets there, then
+    /// `advance` from `m`, as `tick` updates it.
+    pub(crate) fn advanced(
+        &self,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+        m: &StripAerodynamicsState,
+        dt: f64,
+    ) -> Result<StripAerodynamicsState, FlightError> {
+        let mut scratch = self.scratch();
+        let targets = self.targets(env, s, c, &mut scratch)?;
+        Ok(advance(m, &targets, dt))
     }
 }
 

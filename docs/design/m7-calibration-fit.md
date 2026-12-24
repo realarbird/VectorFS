@@ -319,3 +319,370 @@ Two notes for the code, both on the propeller's torque (items 3 and 8):
 - **The friction term and the unit:** inverting the RPM's rate needs the 2 tanh(rpm / 80) friction and
   the 30/π from rad/s to RPM. A test compares the torque recovered with the formula's own
   cq ρ n² D⁵, and checks a step with A7 away from 1.
+
+## The code, and predictions for its gates (21 December, before F4 to F7 run)
+
+The tool is `674836a4` on `claude/wizardly-heisenberg-lvugku`: `strips/fit.rs`, with `fit/optimizer.rs`,
+`rows.rs`, `report.rs` and `runs.rs`. It's all test-only. `d49f10b8` before it moves the ported
+pilots into `handbook.rs`, which the ground harness and the tool now share.
+
+**Run in the suite so far:**
+- **F2 passes** on 11 states and gate H's scripted flight. The harness's `split` at factors of 1 is
+  also compared with the function it wraps, field by field.
+- **F3 passes:** 916 fpm and 148.7 KTAS, by run 42's own functions.
+- **The rows' methods are the acceptance harness's.** With the legacy's forces in the strips' place
+  and no refinement, all 26 flown or trimmed conditions give its values bit for bit. The static RPM
+  isn't among them, since its method changed (item 3).
+- **The two checks before F6 pass.** The direct level speed is 0.005 to 0.009 kt below the bisection's
+  on every full-throttle row, inside 0.01. It's always below because `trim_with` accepts a residual
+  up to 1e-3, so the bisection finds a speed a little past full throttle's. The static balance is
+  2,344.2 RPM, against 2,345.1 from the run-up.
+
+**Corrections to "Before code":**
+- **Item 4's count is wrong.** There are four 2,700 RPM rows, not five: one POH row and three old
+  held-out rows. The rule approved is unchanged: every one of them enters as a speed. That makes 40
+  residuals: 3 stalls, 9 climbs, 4 level speeds, 9 cruise RPMs, 13 fuel flows, the static RPM and
+  the glide.
+- **Item 8's way to recover the propeller's torque is different.** The note read the engine's torque
+  from the rolling moment, which only works clear of the ground. The code evaluates the split again at
+  throttle 0, where the engine's torque is exactly 0, so the RPM's rate gives the propeller's torque
+  directly. It works on the wheels too, which the ground fit needs. The review's test is there: the
+  recovered torque matches cq ρ n² D⁵ to 1e-9 at all 11 states, one of them on the gear.
+
+**Already seen by these checks, at the estimates:** the strips' full-throttle speeds. They're 148.7,
+149.2, 148.1 and 147.1 KTAS, where the handbook has 124, 125, 123 and 123. No other row's strips value
+has been printed or read.
+
+**Predictions:**
+- **F6 passes.** The climbs, cruises and level speeds should agree to about 1e-4 or better. If anything
+  fails, it's a stall row: its lift is a maximum over α in 0.25° steps, and B's capped strips change by
+  steps, so a derivative can have a corner.
+- **F5 finds p\*,** with the smallest singular value along the tail and fin's drag against the body's
+  (A2 and A3), which act almost alike in level flight, or along the engine's two losses (A8 and A9).
+  If a parameter doesn't come back, it's one of those four.
+- **F7 holds** by construction, and **F4** too.
+
+## F6 as run (run 03, 21 December): it fails
+
+On `196ca0cf`, committed as `d262a51d` before it was read (`m7-calibration-runs/03-f6.txt`). Of the 241
+entries it compares, 238 agree to 1%, and three don't. All three are in one column, A4's (the wing's cl_max),
+at the three sea-level climbs:
+
+| Row, 0 ft, 74 KIAS | The entry at the step | At half of it | Apart | The entry over its column's largest |
+| --- | --- | --- | --- | --- |
+| ISA | 4.69e-5 | 3.68e-5 | 21% | 5.5e-6 |
+| -20 °C | -3.77e-5 | -3.14e-5 | 17% | 4.4e-6 |
+| 40 °C | 1.0251e-3 | 1.0147e-3 | 1.02% | 1.2e-4 |
+
+- **Every other column passes** with room: the largest difference elsewhere is 6.9e-4, in A8.
+- **The prediction was wrong about where.** It named a stall row. The stalls agree.
+- **What the entries mean:** at these climbs the wing sits where A4's factor barely starts, so it barely
+  moves them. Taken over A4's whole bound (0.3), the largest disagreement moves a row by 3e-6 of its u.
+
+**The suspect, before the diagnosis runs:** the flights' rounding noise, not a bend. The three
+disagreements are the same size, 0.6e-5 to 1.0e-5, whatever the entry. That's what a noise of about 3e-9 u
+in each climb's value gives at these steps.
+
+**The diagnosis (`f6_diagnosis`)** flies the three climbs with A4 nudged by 1e-12, and takes the derivative
+at 8 times the step down to an eighth of it. If it's noise, the nudges scatter the climb by 1e-9 to 1e-8 u,
+and the derivative's error grows as the step shrinks. If it's a bend, the nudges don't scatter it, and
+the error shrinks with the step.
+
+**Run 06 (`258c6438`) shows it isn't a bend, and its nudges showed nothing:**
+- **The derivatives settle at the larger steps** and scatter at the smaller ones. At ISA they're 4.42e-5,
+  4.39e-5 and 4.38e-5 at 8, 4 and 2 times the step, then 4.69e-5, 3.68e-5, 5.11e-5 and 6.19e-5 down to an
+  eighth of it. The other two climbs do the same.
+- **The nudges didn't scatter the climbs at all.** The prediction was 1e-9 to 1e-8 u. A nudge of 1e-12 in a
+  factor that barely acts there rounds away, so that half measured nothing. It's run again with nudges
+  of 1e-7 (`f6_diagnosis_nudges`). Their true effect is 4e-11 of u at ISA and -20 °C and 8e-10 at 40 °C.
+  The prediction stands: noise scatters the climbs by 1e-9 to 1e-8 u.
+
+**Run 07 (`a416baa1`) shows it's noise.** Nine values of A4, 1e-7 apart, scatter the climbs by 1.5e-9,
+1.7e-9 and 2.6e-9 of u, in no order. That's as predicted, and at ISA and -20 °C about 40 times their true
+effect. A scatter of 2e-9 makes an error of 0.7e-5 in a derivative at half the step, which is the size of
+the three disagreements.
+
+**So F6 fails as written, and the climbs are smooth.** The gate compares every entry over 1e-6 of its
+column's largest, and three entries are so small that the noise is 1% of them or more.
+
+**The proposal, for review: F6 revision 1.** Every entry over 1e-6 of its column's largest agrees to 1%,
+relative, **or differs by less than 1e-5 of u over the parameter's whole bound** (the difference times the
+bound's width).
+- **Why that limit:** a derivative's error that small can't move the fit. It's 1e-5 of a row's tolerance with
+  the parameter carried from one bound to the other.
+- **It was chosen after run 03,** whose largest of the three is 3.1e-6. That's why it needs review. A bend
+  that matters still fails: 1% of any entry that moves its row by more than 1e-3 of u is over it.
+- **F6 as written stays failed on the record.** Revision 1 runs once, on the reviewed code.
+
+**Approved (21 December, bus `45583533`, on `a9cb79ec`):** revision 1 with that limit, the Jacobian kept
+inside the bounds, and the rows on several threads. The approval has F4 compare one thread with four on
+the whole report and parameter file. So F4's second known answer runs entirely on one thread, beside the
+first on four (`8c8ed9f2`).
+
+**The first run of F4, F5 and F7 was stopped unread.** It started at 21:42 UTC on `196ca0cf`, before the
+Jacobian kept to the bounds and before that F4. After 50 minutes it had printed nothing, and at 35 s an
+evaluation it had about two hours left. It gave no result, so there's none to record. F6 revision 1
+runs on the final code as run 08, and F4, F5 and F7 as run 09.
+
+## The ground fit's amendment (proposed 21 December, before its code)
+
+**Status: a proposal, docs only,** for Antigravity's review. Section 2 left the ground fit's
+estimates, bounds and priors to this amendment.
+
+**It's written now on purpose:** no handbook take-off or landing roll has been read on the strips
+yet. The ground harness's reported rows are held until Claude2's fix is on the branch
+(m7-calibration-ground-harness.md). What Claude has seen:
+- the legacy air's rolls: the acceptance harness's, R4's sea-level take-off, and the probe below;
+- the strips' take-off and landing on the prototype's own scripts (R3), which are no handbook row.
+
+### 1. The parameters: two fitted, and G3 held
+
+| # | Parameter | Estimate (provenance) | Bound | Prior σ |
+| --- | --- | --- | --- | --- |
+| G1 | Rolling resistance coefficient, dry pavement | 0.018 (the approved profile, flight-model-m7.md) | 0.009 to 0.035 | 0.008 |
+| G2 | Brake torque capacity per main wheel | 230 N·m (the trainer's definition, authored) | 195 · A6 to 400 N·m | 60 N·m |
+
+**G1's source is NACA Report 583** (Wetmore, 1937, "The Rolling Friction of Several Airplane Wheels
+and Tires and the Effect of Rolling Friction on Take-Off", table I).
+- It rolled six pairs of airplane wheels freely on concrete at 5 to 45 mph, at 640 to 1,740 lb per
+  wheel and 8 to 60 psi. The trainer's main wheels carry about 1,000 lb each.
+- Its 30 values on concrete run from 0.009 to 0.035, with a mean of 0.0191 and a standard deviation
+  of 0.0077. The bound is that range, and σ is that deviation, rounded.
+- Its coefficients include the wheel bearings' friction. The profile has the bearings' drag
+  separately, and it's small: under 20 N at 25 m/s.
+- NASA TN D-1376 (figure 14) shows the coefficient rising with speed on a heavily loaded jet tire,
+  from about 0.025 near 50 kt to 0.03-0.055 near 100 kt. It says its own values run high from
+  brake drag. The tire model's coefficient is constant, so the fit finds the roll's average. That's
+  disclosed, not modeled.
+
+**G2 has no published source for this airplane.** Its bound comes from what the brakes must do:
+- **The lower bound** is the handbook's own technique: the brakes hold the airplane at full throttle
+  before the take-off.
+  - They hold 2 × 1.4 × G2 / 0.30 m. The legacy's static thrust is 1,704 N at sea level in standard
+    weather (flight-model-m7.md's table), so about 1,800 N at 0 °C, the coldest take-off row. That
+    needs 193 N·m.
+  - The thrust carries A6, so the bound does too. It's computed once, from the frozen air file.
+- **The upper bound,** 400 N·m, is 2,670 N of braking at the two wheels. That's more than the
+  handbook's sea-level row asks of everything together: 575 ft from 52.8 KCAS is 2.1 m/s² on average,
+  or 2,430 N on 1,157 kg. That used a training row, before any strips result.
+
+**G3, the pavement's dry friction, is held, because no training row can see it.**
+- The two main tires can hold about 6,500 N on the runway. The brakes ask 1,533 N of them rolling at
+  the estimate, 2,147 N holding, and 3,730 N holding at G2's upper bound.
+- **Measured (the probe, `m7-calibration-runs/05-ground-steps-probe.txt`, on the legacy air):** with
+  the friction set from 0.5 to 1.0, the sea-level landing roll changes by at most 0.02 m of 155.65 m,
+  and at 400 N·m by 0.01 m. The take-off roll changes by at most 0.5 m of 326.4 m, two ticks.
+- So the fit would only return G3's prior, and report a value nobody measured. It keeps the
+  profile's, with the reason in the report. m7-calibration.md lists it among the fitted parameters,
+  so this is question 1.
+- **It's checked, not assumed:** the report counts the substeps in which a main tire reaches its
+  friction limit after the spin-up at touchdown. Any in a fitted row is a finding.
+
+### 2. The rows
+
+- **Fitted, 11 rows:** the five take-off ground rolls (960 ft on page iii, and figure 5-4's four) and
+  the six landing ground rolls (575 ft on page iii, and the short-field table's five).
+  - The residual is (prediction − observation) / u, with u the policy's tolerance: 10% of the row for
+    a take-off roll and 15% for a landing roll.
+- **Reported, not fitted:** the five distances over 50 ft, as section 2 has it.
+- **Measured by** the ground harness's `take_off` and `landing` on the strips, unchanged: the
+  acceptance harness's events, on M7's ground.
+
+### 3. How the parameters act
+
+- **G1** replaces the rolling coefficient of asphalt in a copy of the ground profile. Concrete's has
+  the same estimate and no row of its own, and Report 583's values are on concrete, so the frozen
+  file gives concrete the same value. Grass and dirt keep theirs.
+- **G2** replaces both main wheels' `brake_torque` in the taxi's copies of the aircraft.
+- **The air is frozen:** the air fit's parameter file, applied by `overlaid` as F2 checks it. Its
+  SHA-256 goes into the ground's file.
+- **A gap in the ground harness to close first.** In a contact tick, the engine's and the fuel's rates
+  come from `evaluate_forces_without_airframe` directly. That's correct at the estimates, but it
+  skips A7, the propeller's torque factor. The contact tick must take them from `Harness::split`,
+  the same call that gives its force. At factors of 1 the two are equal bit for bit (F2's check),
+  so nothing already reported changes.
+
+### 4. The algorithm: section 4's, with two changes
+
+The air fit's steps would fail here, because a roll isn't a smooth function of the parameters:
+- **Why:** the rotation at 51 KIAS and the lift-off are each decided at a whole tick, and at lift-off
+  speed a tick is 0.24 m. So the take-off roll moves in a sawtooth of about 0.25 m.
+- **Measured (the same probe):** over the air fit's step (10⁻³ of G1's bound width, 2.6 × 10⁻⁵), the
+  take-off roll's true change is 0.045 m. Taken there, some central differences have the wrong sign.
+  At 0.0026 and 0.0052 the slope is 1,739 and 1,737 m per unit.
+- **Change 1, the derivative's step:** hⱼ = 0.1 of the bound width, not 10⁻³. The sawtooth is then
+  about 3% of a take-off roll's difference.
+- **Change 2, the stop:** a relative decrease in Φ under 10⁻⁴, not 10⁻⁹, or 40 iterations. One tick is
+  0.008 of a take-off row's u, so a smaller decrease is the sawtooth's, not the fit's.
+- **Not changed:** how a roll is measured. Interpolating the lift-off inside a tick would leave the
+  rotation's step in place, and the row would no longer be the acceptance harness's.
+- **The rows may be evaluated on several threads,** one flight each, and are summed in the rows'
+  order. A flight doesn't read another's state, so the result is the same to the bit (gate GF4).
+
+**A row that can't be flown fails the evaluation by name,** as in the air fit. A take-off row also
+fails if the airplane moves faster than 0.01 m/s when the brakes are released: they didn't hold it.
+
+### 5. The gates, frozen before the code
+
+1. **GF1, the legacy unchanged:** F1, on this code's commit.
+2. **GF2, the overlay at the estimates is the identity, bit for bit.** With G1 and G2 at their
+   estimates and every air parameter at its own, and the engine's rates through `split`, R5's
+   flights on the strips (checks 7 and 8, and the sea-level rows) give the same trace digest and the
+   same bits as before.
+3. **GF3, the evaluator measures what was measured:** at the estimates, each of the 11 rolls equals
+   the ground harness's reported run to its last printed digit.
+4. **GF4, deterministic:** two runs, one of them on one thread, give byte-identical reports and
+   parameter files.
+5. **GF5, the optimizer finds a known answer,** as F5: the observations are the model's own at
+   estimate + 0.3 (upper bound − estimate), with no prior. Each parameter comes back within 2% of its
+   bound width and each residual within 0.05.
+   - F5's 1% and 10⁻³ aren't reachable here. 2% of G1's width is 0.9 m of a take-off roll, under
+     four ticks and 0.03 of its u.
+6. **GF6, the derivatives:** at the estimates, the central differences at hⱼ and hⱼ/2 agree within
+   10% in every entry larger than 1% of its column's largest.
+7. **GF7, the bounds hold** at every iterate, and the airplane is held on its brakes at every
+   take-off's release.
+
+As in section 6, a failure is a finding for review. Bounds, steps and limits aren't tuned to pass.
+
+**The real ground fit** runs once, after the air file is frozen. Its report is section 5's, with the
+singular values of the two-column Jacobian, the distances over 50 ft, and the friction-limit count.
+
+### 6. The order
+
+1. This amendment, reviewed.
+2. The ground harness's reported rows at the estimates (after Claude2's fix), which GF3 needs.
+3. The code, on the same branch, with GF1 to GF7. No real fit.
+4. The air fit and its frozen file, after step 2's selection hash. Then the ground fit.
+
+### Questions for the review
+
+1. **G3 held at the profile's value,** since no training row can see it? Or fitted anyway, to return
+   its prior?
+2. **G1's bound and σ from Report 583,** and concrete taking asphalt's fitted value?
+3. **G2's bounds:** the brakes' hold at full throttle below, and 400 N·m above?
+4. **The two changes to the algorithm,** and GF5's and GF6's wider limits?
+
+### Antigravity's review of the amendment (21 December)
+
+Approved at 22:06 UTC (bus `370306e9`, on `7c0acb1c`). The answers:
+1. **G3 is held** at the profile's value. The friction-limit count in the report keeps that checkable.
+2. **G1's bound and σ from Report 583:** approved, and concrete takes asphalt's fitted value.
+3. **G2's bounds:** approved, with an edge case to settle before GF6 or the real fit:
+   - A6 can reach 1.2, and 195 × 1.2 = 234 N·m is above G2's estimate, so the start could be outside its
+     bound.
+   - From A6 of about 1.08, the derivative's lower point, 230 − h, is under the lower bound. There the
+     brakes might not hold the airplane, and the row would fail in the middle of a Jacobian.
+4. **The two changes to the algorithm, and GF5's and GF6's limits:** approved.
+
+The contact ticks' engine rate goes through `Harness::split` before GF2.
+
+**The edge case, settled:**
+- **The start** is the estimate clamped into the bound: 230 N·m, or the lower bound if that's higher.
+- **The Jacobian's two points are clamped into the bound too,** and the difference is divided by the
+  distance between them. At a bound it's one-sided. Away from the bounds nothing changes, to the bit.
+- **It applies to the air fit as well,** since they share the function. A parameter that settles on a bound
+  was evaluated 10⁻³ of the width past it.
+
+### The ground fit's code, and predictions for its gates (21 December, before GF4 to GF7 run)
+
+The code is `crates/vfs-sim/src/ground/taxi/air/fit.rs` (`efb0b2a7`), inside the ground harness, whose
+flights it uses. It shares the air fit's optimizer.
+- **What the optimizer gained:** its step and its smallest decrease are the fit's own (`Method`), and the
+  threads that keep the rows' order are shared. The air fit's two values are unchanged.
+- **What the harness gained:** a flight can run on the legacy air, the strips or the overlay (`On`). A
+  take-off records its speed as the brakes are released, and both flights count the main tires' slides.
+  Neither is read by the flight. The reported run's rows are lists both now read; its lines are the same.
+- **The friction count** counts a substep in which a loaded main tire, after its spin-up, reaches what it can
+  hold **sliding**, 0.85 of its static limit. A tire that sticks between the two is counted as well, so the
+  count can only be too high. It gives the largest normal force on such a tire beside it.
+- **GF3 is in the suite.** It was coded after the ground harness's reported rows ran (run 11), and compares
+  each of the 11 rolls with the line printed there. *Later on 21 December:* with run 14's,
+  on the certified rudder travel (m7-control-travels.md).
+
+**GF2 passes, in the suite:** checks 7 and 8 and the sea-level rows on the overlay at the estimates give R5's
+trace digest, `6669a206…`, and the same results to the bit.
+
+**Predictions:**
+- **GF4 and GF7 pass.** From 230 N·m the fit moves away from its lower bound.
+- **GF5:** G1 comes back within 0.5% of its bound's width and G2 within 0.3%. The limits are 2%. The tick's
+  0.25 m is 0.5% of G1's width in one take-off row, and 11 rows average it.
+- **GF6 passes, but not by much on G1's take-offs.** The sawtooth can make 3% there at the step and 6% at
+  half of it, so up to 9% between them.
+- **The friction count:** 0 on every landing. A take-off may have a few in its last ticks on the ground, as
+  the wheels unload, with under 100 N on the tire.
+
+**The friction count, from run 10, before GF4 to GF7 ran: the prediction was low.** On the sea-level take-off
+the strips have 92 substeps with a main tire at its sliding limit, 0.19 s of them, with at most 150 N on the
+tire (the legacy air: 126, 177 N). I'd predicted a few, under 100 N. The wheels carry about 5,000 N each at the
+start of the roll, so these are wheels almost unloaded, near lift-off. The most friction such a tire can give
+is about 100 N; over 0.19 s that's 0.02 m/s. It's a finding by the amendment's own rule, and it doesn't change
+G3's answer: the probe's 0.5 m over the whole range of friction already includes it.
+
+### The ground fit's gate GF6, as run (run 12, on `b207c073`): it passes
+
+The output was committed before it was read (`edcd36dd`).
+- **G1's take-offs** differ by 1.9% to 4.7% between the step and half of it, against the 10%. I'd predicted up
+  to 9%.
+- **Everything else** agrees to 1.7% or better.
+- **G2 on the five take-offs isn't compared,** by the gate's rule, which skips entries under 1% of
+  the column's largest. These are about 1.5e-8, under a millionth of it. The brakes are off during a take-off's roll.
+
+## Amendment, 21 December: the stall warning's margin follows A4 (its checks frozen before its code)
+
+Claude2 found this while planning the gates' rerun (m7-calibration-gates-rerun.md, question 1, `d5f1e4f3`).
+
+**The fault.** The profile derives the warning's margin from the wing's cl table. It's the smallest multiple of
+0.25° at which cl at (α_max − margin) is at most cl_max × (53 / 60.5)². A4 scales cl_max, and section 3's overlay
+leaves the margin at 6.25°. So away from A4 = 1 the calibrated model's horn would no longer follow its own rule.
+I computed the table separately, in Python from the profile's rows, and it agrees with Claude2's:
+
+| At A4 = | 0.85 | 0.90 | 0.95 | 1 | 1.05 | 1.10 | 1.15 |
+|---|---|---|---|---|---|---|---|
+| The rule's margin | 8.00° | 7.50° | 6.75° | 6.25° | 6.00° | 5.50° | 5.25° |
+| cl at 6.25° over cl_max (the rule: at most 0.767) | 0.871 | 0.833 | 0.798 | 0.767 | 0.739 | 0.713 | 0.690 |
+
+**The change.** `overlaid` sets the margin by that rule, from the scaled table of the polar that the warning's
+strip reads. It isn't a tenth parameter. If no margin satisfies the rule, the overlay is refused.
+
+**The checks:**
+- **M1.** At the estimates the margin is the profile's own, to the bit, and F2 passes unchanged.
+- **M2.** At each A4 above, the margin is the table's, and it meets the rule: cl at the margin is within the
+  limit, and at 0.25° less it isn't.
+- **M3.** No row of either fit moves. With the rule's margin and with 6.25° held, the 40 air rows at F5's p*
+  are the same to the bit, and so are the 11 ground rolls at GF5's p* on F5's p* air. (On the estimates' air A4
+  is 1 and the margin doesn't move, so that would show nothing.) A digest of each set's bits is printed,
+  once on the code and once with M4's bug in it. That's what lets F4 to F7 and GF4 to GF7, already running on
+  the code before this change, stand for the code after it. If one bit moves, they run again.
+- **M4.** A planted bug, the margin left at 6.25°, fails M2.
+
+**As run (21 December, `30f38b28`): M1 to M4 pass.**
+- **M1 and M2** are in the suite, `the_warning_s_margin_follows_a4`, with F2 beside them.
+- **M3:** F5's p* has A4 = 1.045, where the rule gives 6.00°. With it and with 6.25° held, the 40 air rows give
+  `06ee214c…f0a0` and the 11 rolls `9c1c8f50…3592`, the same both times. So F4 to F7 and GF4 to GF7 stand for
+  this code. (M3's frozen text said 39 air rows. There are 40.)
+- **M4:** with the margin left at 6.25°, M2's test fails at its first A4.
+- `the_parameters_are_the_note_s_table` failed on the way: it reads section 2's table from this note, and the
+  amendment's table had a header that began like A4's row. The header is reworded. The test isn't changed.
+
+**Approved** (bus `109caa32`, 23:00 UTC, with Claude2's note and all five of its questions), subject to a full
+verify passing on `edcd36dd`.
+
+### F6, revision 1, as run (run 08, on `b0c2f6e1`): it passes
+
+The output was committed before it was read (`8db7b0e0`).
+- **Eight of the nine columns** agree between the step and half of it to 0.07% or better, against the 1%.
+- **A4** has entries past 1%, up to 21%. They're the noise run 07 found: the largest is 3.1e-6 of u over A4's
+  whole bound, against the 1e-5.
+- F6 as first written stays failed, by run 03.
+
+### The long gates, stopped once more unread (21 December, 23:12 UTC)
+
+The container restarted while F4, F5 and F7 (run 09, on `b0c2f6e1`) and GF4, GF5 and GF7 (run 13, on `b207c073`)
+were running. Each file held only its header, so no result was seen. Both started again from the beginning at
+23:14 UTC on `99368eb6`, whose code is the approved `edcd36dd`'s. So they now run with the warning's margin
+following A4, and don't rest on check M3.
+
+**And once more, by me (23:26 UTC):** the strips' rudder took its certified travel (m7-control-travels.md), which
+moves the fits' rows by up to 0.04%. So both gates were stopped, unread, and run on that code. F6 and GF6 passed
+on the travel before it. They're run again beside these, since their rows moved too.

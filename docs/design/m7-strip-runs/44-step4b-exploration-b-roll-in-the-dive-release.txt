@@ -1,0 +1,41 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::explore7::explore_7b_the_roll_in_the_dive --include-ignored --nocapture --test-threads=1
+# commit: a6a803f44be52672853912f3072d5314670ff7f3
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T23:35:55Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::explore7::explore_7b_the_roll_in_the_dive ... the windmilling RPM isn't bracketed in 100 to 8,000; the trim's is used
+exploration (b), not a gate: P2's recovery dive at 70.0 s, rebuilt at sea level, TAS = EAS
+TAS 270.71 kt, α -2.03°, β +18.36°, p -43.5 q -0.7 r +0.4 °/s, elevator -0.2, rudder -1.0, idle, RPM 1659
+C_l = M_x / (q S b), C_n = M_z / (q S b), C_m = M_y / (q S c); p̂ = p b / 2V; right roll, nose up, nose right positive
+
+as recorded
+recorded     p  -43.5 (p̂ -0.0300) β +18.36 rudder -1.0 | strips C_l -0.00085 [wing +0.00986 tail +0.00021 fin -0.00183 body -0.00909] C_n +0.00002 C_m +0.00025 wing α_e -0.50° | legacy C_l +0.01627 [wing +0.01704 tail +0.00000 fin -0.00078 rest +0.00000] C_n +0.00340
+
+p swept, β and the rudder as recorded
+p            p  -80.0 (p̂ -0.0551) β +18.36 rudder -1.0 | strips C_l +0.01355 [wing +0.02409 tail +0.00030 fin -0.00176 body -0.00908] C_n -0.00046 C_m -0.00004 wing α_e -0.50° | legacy C_l +0.03058 [wing +0.03127 tail +0.00000 fin -0.00069 rest +0.00000] C_n +0.00266
+p            p  -60.0 (p̂ -0.0414) β +18.36 rudder -1.0 | strips C_l +0.00572 [wing +0.01635 tail +0.00025 fin -0.00180 body -0.00908] C_n -0.00020 C_m +0.00019 wing α_e -0.50° | legacy C_l +0.02274 [wing +0.02348 tail +0.00000 fin -0.00074 rest +0.00000] C_n +0.00306
+p            p  -43.5 (p̂ -0.0300) β +18.36 rudder -1.0 | strips C_l -0.00085 [wing +0.00986 tail +0.00021 fin -0.00183 body -0.00909] C_n +0.00002 C_m +0.00025 wing α_e -0.50° | legacy C_l +0.01627 [wing +0.01704 tail +0.00000 fin -0.00078 rest +0.00000] C_n +0.00340
+p            p  -30.0 (p̂ -0.0207) β +18.36 rudder -1.0 | strips C_l -0.00633 [wing +0.00444 tail +0.00018 fin -0.00186 body -0.00909] C_n +0.00020 C_m +0.00017 wing α_e -0.50° | legacy C_l +0.01096 [wing +0.01177 tail +0.00000 fin -0.00081 rest +0.00000] C_n +0.00367
+p            p  -15.0 (p̂ -0.0103) β +18.36 rudder -1.0 | strips C_l -0.01257 [wing -0.00174 tail +0.00014 fin -0.00188 body -0.00909] C_n +0.00040 C_m -0.00005 wing α_e -0.50° | legacy C_l +0.00505 [wing +0.00589 tail +0.00000 fin -0.00084 rest +0.00000] C_n +0.00397
+p            p   +0.0 (p̂ +0.0000) β +18.36 rudder -1.0 | strips C_l -0.01874 [wing -0.00785 tail +0.00011 fin -0.00191 body -0.00909] C_n +0.00060 C_m -0.00040 wing α_e -0.50° | legacy C_l -0.00087 [wing +0.00001 tail +0.00000 fin -0.00088 rest +0.00000] C_n +0.00428
+p            p  +15.0 (p̂ +0.0103) β +18.36 rudder -1.0 | strips C_l -0.02473 [wing -0.01377 tail +0.00007 fin -0.00194 body -0.00909] C_n +0.00080 C_m -0.00090 wing α_e -0.50° | legacy C_l -0.00680 [wing -0.00588 tail +0.00000 fin -0.00092 rest +0.00000] C_n +0.00458
+
+β swept at p 0, the rudder as recorded and neutral
+β            p   +0.0 (p̂ +0.0000) β  +0.00 rudder -1.0 | strips C_l +0.00581 [wing +0.00002 tail -0.00000 fin +0.00579 body -0.00000] C_n -0.03714 C_m +0.02253 wing α_e -0.50° | legacy C_l +0.00683 [wing +0.00001 tail +0.00000 fin +0.00682 rest +0.00000] C_n -0.03320
+β            p   +0.0 (p̂ +0.0000) β  +6.00 rudder -1.0 | strips C_l -0.00270 [wing -0.00274 tail +0.00004 fin +0.00317 body -0.00316] C_n -0.02434 C_m +0.02255 wing α_e -0.50° | legacy C_l +0.00432 [wing +0.00001 tail +0.00000 fin +0.00430 rest +0.00000] C_n -0.02095
+β            p   +0.0 (p̂ +0.0000) β +12.00 rudder -1.0 | strips C_l -0.01089 [wing -0.00538 tail +0.00007 fin +0.00061 body -0.00618] C_n -0.01182 C_m +0.01522 wing α_e -0.50° | legacy C_l +0.00180 [wing +0.00001 tail +0.00000 fin +0.00179 rest +0.00000] C_n -0.00870
+β            p   +0.0 (p̂ +0.0000) β +18.36 rudder -1.0 | strips C_l -0.01874 [wing -0.00785 tail +0.00011 fin -0.00191 body -0.00909] C_n +0.00060 C_m -0.00040 wing α_e -0.50° | legacy C_l -0.00087 [wing +0.00001 tail +0.00000 fin -0.00088 rest +0.00000] C_n +0.00428
+β            p   +0.0 (p̂ +0.0000) β  +0.00 rudder +0.0 | strips C_l +0.00003 [wing +0.00002 tail -0.00000 fin +0.00000 body -0.00000] C_n -0.00002 C_m +0.00436 wing α_e -0.50° | legacy C_l +0.00002 [wing +0.00001 tail +0.00000 fin +0.00000 rest +0.00000] C_n -0.00003
+β            p   +0.0 (p̂ +0.0000) β  +6.00 rudder +0.0 | strips C_l -0.00837 [wing -0.00274 tail +0.00004 fin -0.00251 body -0.00316] C_n +0.01219 C_m +0.00040 wing α_e -0.50° | legacy C_l -0.00250 [wing +0.00001 tail +0.00000 fin -0.00251 rest +0.00000] C_n +0.01222
+β            p   +0.0 (p̂ +0.0000) β +12.00 rudder +0.0 | strips C_l -0.01648 [wing -0.00538 tail +0.00007 fin -0.00499 body -0.00618] C_n +0.02432 C_m -0.01130 wing α_e -0.50° | legacy C_l -0.00501 [wing +0.00001 tail +0.00000 fin -0.00503 rest +0.00000] C_n +0.02447
+β            p   +0.0 (p̂ +0.0000) β +18.36 rudder +0.0 | strips C_l -0.02395 [wing -0.00785 tail +0.00011 fin -0.00712 body -0.00909] C_n +0.03476 C_m -0.02974 wing α_e -0.50° | legacy C_l -0.00768 [wing +0.00001 tail +0.00000 fin -0.00769 rest +0.00000] C_n +0.03745
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 347 filtered out; finished in 0.01s
+
+
+# end: 2026-12-15T23:35:55Z, 0 s, exit 0
