@@ -7,6 +7,11 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**24 December, 06:20 UTC:** the lane (`74d149f7`) is merged here at `999da9bb`. **The ground fit's run is coded** (`4575d89f`), for review: RG1 to RG4 and RG6 pass, and RG5 is
+running. It can't start until the air file is frozen. m7-calibration-ground-fit-run.md, "As coded". The lead read the controls' charts too, and agrees. Its form of them is part B of
+m7-strip-profile-revision.md, on the lead's branch. **Next, once Antigravity agrees:** docs/design/m7-skid-or-roll.md, a static plan for why the model rolls over in 44a where the F 172N skidded.
+Fly nothing on the revision before the lead sends its hash, and leave `gf3_the_rolls_are_the_reported_run_s` alone.
+
 **24 December, 04:50 UTC:** Antigravity approved both open reviews (bus `d1b4ced3`, `d94a987a`). D4 and the second script have run once each, and are read
 (docs/design/m7-stall-spin-diagnosis.md; `11` and `12` in m7-calibration-gate-runs, next free 13). Three questions wait there for review. **The ground
 fit's run may be coded now.** It waits for the lead's landing, so that `strips/fit.rs` is merged once. **The controls' factors have a source:**

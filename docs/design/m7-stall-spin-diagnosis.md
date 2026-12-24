@@ -533,7 +533,9 @@ Flown once at the estimates on 24 December: `12-second-script-estimates.txt`, co
 
 **44a beside its plot shows something new, from one flight.** With the rudder in, the airplane skids: 2.5 s after it starts the sideslip is 27° and the bank only 12°. The model rolls over
 instead: 1° of sideslip and 69° of bank. The vane's sideslip may read off, as its α does, but not by that much. So the model turns rudder into roll far more
-readily than that airplane did. **Nobody has looked for the cause yet.** The ailerons differ too, 13° against it where the pilot had 5 to 10°, but that should hold the bank up, not down.
+readily than that airplane did. **Nobody has looked for the cause yet.** The ailerons differ too, 13° against it where the pilot had 5 to 10°.
+*Corrected later on 24 December:* I'd said that should hold the bank up. D2 found that the model's ailerons reverse at α 15 to 18°, and it was past that here, so they may have pushed the bank
+down. m7-skid-or-roll.md has a plan to find out.
 
 **For the review:**
 1. Is D4's "neither" read as fixed, with the roll rate reported beside it?
