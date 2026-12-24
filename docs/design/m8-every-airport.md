@@ -1,0 +1,283 @@
+# M8: every airport
+
+**Status: note, 24 December 2026. The gates below are frozen; no code yet.** It's Claude3's, from
+`docs/cloud/handoffs/claude3-brief-2026-12-24.md`, part A. It lands after Antigravity's
+airport-kit stack (`317b10ff..503fe530`).
+
+## The problem
+
+The app knows six airports: KBOS, KJFK, KLAX, EGLL, RJTT and KJAC. They're typed into
+`crates/vfs-world/src/airport_data.rs`, and the screens were laid out for six. The overhaul plan
+ends with every OurAirports airport.
+
+With the rules below, the pinned sources give **16,934 runways at 13,348 airports**, the six
+included. They fit in about 0.65 MiB.
+
+## The sources, pinned
+
+| Source | What it gives | Pin | Terms |
+| --- | --- | --- | --- |
+| OurAirports | The world's airports and runways | Commit `43299cf4f504f743eca25bf0ba21758eea37ff1c` of `davidmegginson/ourairports-data` | Public domain (Unlicense) |
+| FAA NASR, airports | US runways, with their paint and lights | Cycle of 24 December 2026, `24_Dec_2026_APT_CSV.zip` | A US government work, so no copyright (17 U.S.C. 105). Neither the file's readme nor the FAA's pages state other terms |
+| NOAA WMM2025 | Magnetic variation, to check runway numbers | `WMM2025COF.zip` | "In the public domain"; a notice is asked for |
+| Terrarium tiles | The ground under each runway and its approaches | 33,663 tiles, zooms 10 and 12 | As NOTICE.md has them |
+| EGM96 | Geoid heights | The bundled grid | As NOTICE.md has it |
+
+SHA-256, in full in the recipe's manifest:
+- `airports.csv` `7826a668…`, `runways.csv` `95fd8290…`, `countries.csv` `2a9dbee6…`;
+- the FAA's zip `986971fd…`;
+- NOAA's zip `2e765693…`.
+
+**The FAA's old cycles may not stay up.** Its server answered for cycles back to December 2025, but
+promises nothing. A copy of the zip belongs beside the authored assets in the repository's
+release. Publishing there is the lead's to decide.
+
+## The rules
+
+`scripts/airports/reference.py` is the rules in Python, written first. The recipe in Rust is written
+from this section, not from the script, and the two have to agree (gate 1).
+
+**Which source wins.** In the US, the FAA's list decides which runways exist, where their ends are,
+and their surface, paint and lights.
+- An OurAirports airport is matched to the FAA's by local code, ICAO code, GPS code, then ident,
+  within 5 km.
+- Where the FAA lists a runway but doesn't place its ends, OurAirports' ends are used.
+- 145 airports only the FAA has are added.
+- An airport the FAA lists as closed is left out.
+
+**What's left out, in this order, and how many:**
+
+| Left out | Count |
+| --- | --- |
+| Heliports, closed airports, seaplane bases, balloonports | 23,395, 13,794, 1,281 and 62 airports |
+| Airports closed by the FAA's list | 229 airports |
+| The FAA's alone, with its code taken or no runway | 176 airports |
+| Closed runways | 449 |
+| Runways whose ends nobody has placed | 18,716 |
+| US runways that aren't on the FAA's list | 128 |
+| The FAA's helipads and one-ended rows | 347 |
+| On water, or a helipad | 29 and 2 |
+| Poleward of 85° (NZSP: the tiles stop there) | 1 |
+| Shorter than 150 m, or longer than 5,600 m | 30 and 3 |
+| Ends further from the stated length than 100 m and 15% | 357 |
+| A displaced threshold past the middle | 3 |
+| Ends over 25° from the runway's number, read as magnetic and as true | 22 |
+| Over 10 km from its airport | 4 |
+| Stated elevations over 100 m from runway-like ground | 7 |
+| Steeper than 5%, where the ground disagrees | 3 |
+| No elevations, and ground that isn't a runway's | 116 |
+| No elevations, and ground over 100 m from the airport's stated elevation | 28 |
+| A second row for another runway's strip | 17 |
+
+**No runway is worked out from a reference point.** 927 large and medium airports end up with no
+usable runway, among them Yangon (VYYY), Valencia (LEVC) and Vágar (EKVG). They're kept by name, so a
+search finds them and says why they can't be flown.
+
+**What's mended, and marked:**
+- **Ends that are really landing thresholds (36 runways).** Some rows place the thresholds, not the
+  pavement's ends. Where adding both displaced lengths gives the stated length within 30 m, the
+  ends move out by them. Dubai's two runways are the best known.
+- **Elevations from the ground (3,478 runways).** Where neither source states both, a line is
+  fitted to the zoom 12 tiles every 30 m along the runway (least absolute deviations, so trees and
+  buildings don't pull it). It's used if nine tenths of the samples are within 8 m of it and it
+  slopes under 5%. Marked estimated.
+- **Elevations 30 to 100 m from runway-like ground (51).** The ground's are used, marked estimated.
+- **No usable width (171).** 18 m, marked estimated. A width outside 18 to 500 ft counts as none.
+
+A stated elevation is kept where the ground isn't runway-like. Istanbul (LTFM) was built after the
+tiles were made, and its surveyed heights are right. Real slopes are kept too: Lukla's 12% stands,
+because the ground agrees.
+
+**Approaches.** Each end gets the longest of 3, 2 or 1 NM from which the ground stays under a
+surface rising 1.5° from the threshold (half the glide path, and never less than 15 m), read from
+the zoom 10 tiles to 600 m beyond the start. Otherwise it gets none, and a flight there starts on the
+runway. 30,867 ends have 3 NM, 405 have 2, 504 have 1 and 2,092 have none. At 326 runways both ends
+have none, Paro (VQPR) among them. Aspen's (KASE) runway 33 has none.
+
+**The six aren't in the table's flight data.** `airport_data.rs` stays as it is and wins. The
+database adds only their codes and city, for search.
+
+## A fault this found in the far north's terrain
+
+**The tiles made from ArcticDEM hold heights over the ellipsoid, and the app reads them as heights
+over the sea.** It then adds the geoid again. So Iceland is drawn about 65 m too high, and
+northern Canada up to about 49 m too low.
+- The tiles' own headers name their sources (`x-amz-meta-x-imagery-sources`, `pgdc_5m`).
+- 485 runways with stated elevations lie on such tiles. The ground is a median 10.4 m from them as
+  read, and 2.3 m once the geoid is taken off.
+- Tiles made from other sources agree: Tromsø's, from Norway's survey, do.
+
+Correcting the terrain changes what's drawn over the whole Arctic, and tiles mix sources pixel by
+pixel. That's its own piece of work, and the lead's to schedule.
+
+**Until then,** the database holds true elevations and one bit for each of the 455 runways concerned.
+The app adds the geoid's height to those, so the runway lies on the ground as drawn. The cost is an
+altimeter that reads wrong there by the same amount: about 217 ft high at Keflavík. When the
+terrain is corrected, that addition goes, and the data doesn't change.
+
+## The database
+
+- **`crates/vfs-world/data/airports/airports.bin`,** in the binary (`include_bytes!`): columns,
+  deflated, little-endian. Coordinates to 1e-7° (about 1 cm), heights to 0.1 m. **At most 1 MiB.**
+- **`ground.csv.gz`** beside it, about 0.4 MiB, not bundled: what the tiles say about each
+  candidate runway. It lets the database be rebuilt without 2.3 GB of tiles.
+- **`manifest.json`:** each source's URL, size and SHA-256, the output's SHA-256, and every count in
+  this note.
+- **`cargo xtask airports [--from DIR] [--check]`** fetches the pinned files or takes them from
+  `DIR`, checks their hashes, and writes the database. `--check` compares instead of writing.
+- **`cargo xtask airports ground --tiles DIR`** rebuilds `ground.csv.gz`, fetching tiles that aren't
+  in `DIR`.
+- No new dependency. A small CSV reader and zip reader are written in `xtask`.
+- NOTICE.md's OurAirports line is replaced, and gains the FAA's and NOAA's.
+
+## In the app
+
+**`vfs_world::catalogue`,** a new module, decodes the database once, when it's first asked for.
+- An entry has the ident, ICAO, IATA, GPS and local codes, name, city, country, position, kind and
+  runways, or no runway.
+- `entry.airport()` makes the `Airport` the rest of the app already uses.
+- `airports()` still returns the six. `find_airport` looks for an exact code among the six, then
+  an exact code in the catalogue, then a name among the six, then the best search result.
+
+**`Runway` gains one field,** `dress: Option<Dress>`: the surface, paint, lights, start distance
+and which values are estimated. It's `None` for the six and isn't serialized then, so they draw,
+hash and record as today.
+
+### Surfaces
+
+| Surface | Runways | Drawn as | The wheels feel |
+| --- | --- | --- | --- |
+| Asphalt | 10,221 | Asphalt, as today | Asphalt |
+| Concrete | 1,682 | Concrete, paler | Asphalt's friction, as today's pavement |
+| Grass | 3,640 | Mown grass, no hard edge | Grass |
+| Gravel, dirt | 507, 219 | Gravel, bare earth | Grass's friction |
+| Snow or ice | 3 | Snow | Grass's friction |
+| Unpaved, kind unknown | 144 | Bare earth | Grass's friction |
+| Unknown | 518 | Bare earth, no paint | Grass's friction |
+
+The contact model has asphalt, grass and water. Gravel, dirt and ice of their own would be M7's.
+A runway's class joins the surface's identity only when it isn't paved, so the six's identities
+don't move.
+
+### Paint and lights
+
+**In the US, only what the FAA lists for that end.**
+- **Paint:** precision, non-precision, basic or numbers only, as coded. No code, no paint.
+- **Edge lights:** where the FAA gives an intensity, with threshold and end lights.
+- **Centerline lights:** where listed.
+- **PAPI:** four-light and two-light, on the listed side, at the listed angle.
+- **Approach lights:** the systems that can be drawn from a published layout (MALS, MALSF, MALSR,
+  SSALR and the ALSFs). An end with any other system, or a VASI, gets none, and the ends are
+  counted in the as-run.
+
+**Elsewhere, OurAirports says only "lighted" and the surface.**
+- A lighted runway gets edge, threshold and end lights. It gets no PAPI and no approach lights.
+- A paved runway gets its number and a centerline, and from 1,200 m threshold bars and an aiming
+  point. That's inferred from ICAO's marking standard (Annex 14, 5.2), not from data about that
+  runway. I have the standard from memory: the paint's code waits until it's checked against a
+  published text.
+- An unpaved or unknown one gets no paint.
+
+**An unlit airport has no lights of any kind:** none on its taxiways, no floodlights and no
+beacon. A beacon elsewhere needs the FAA to list one, or a lighted runway outside the US.
+
+### Finding one
+
+**Search.** One box takes a code, a name, a city, a country, or coordinates.
+- Case and accents don't matter ("Vagar" finds Vágar).
+- Order: exact ICAO or ident, exact IATA, exact local code, code prefix, a word's start in the
+  name, a word's start in the city, anywhere. Within each, large airports first, then by ident.
+- An empty box lists the airports nearest the chosen one.
+- Coordinates list the nearest airports to that point.
+
+**The world map's screen** is Antigravity's design. Its components and tokens stay. What changes:
+- the search box, today only drawn, takes typing;
+- the six chips become the results, in the same chip style, in one scrolling column;
+- the chart is drawn from the catalogue: a Mercator map with a real graticule and scale bar, points
+  by kind, names as room allows, drag to move, wheel to zoom, click to choose;
+- an airport with no usable runway is shown greyed, with the reason;
+- "3 nm final" gives the end's real distance, and is greyed with "terrain" where it has none;
+- a runway's line adds its surface, and "est." where a value is.
+
+**The hand-drawn Teton chart stays** while KJAC is chosen and the chart hasn't been moved.
+
+**Weather.** An airport with no ICAO code or no report asks the nearest large and medium airports
+within 100 km, up to four, in order of distance. The label names the station and how far it is. With
+none, it says so and leaves the weather as it was.
+
+## Choices for the user, with the default taken
+
+1. **How unpaved runways look.** Default: the table above.
+2. **Paint inferred from the standard outside the US.** Default: yes, as above. The alternative is
+   bare asphalt.
+3. **The real chart, and when the Teton drawing shows.** Default: as above.
+4. **The Arctic altimeter error** until the terrain is corrected. Default: runways lie on the ground
+   as drawn.
+
+Screenshots of each go to the user before this lands.
+
+## Gates (frozen before code)
+
+1. **The database rebuilds and matches the reference.**
+   - `cargo xtask airports --check` with the pinned files reproduces `airports.bin` byte for byte.
+     One changed byte in any source fails on its hash.
+   - `cargo xtask airports ground` reproduces `ground.csv.gz` byte for byte from the tiles.
+   - The accepted runways, read back from `airports.bin`, equal the reference script's table: the
+     same runways, and every value equal, except that a height taken from the ground may differ by
+     0.1 m. Every count equals this note's.
+   - `airports.bin` is at most 1 MiB.
+2. **The six don't change.** Against main `3dbe8367`:
+   - `airports()` serializes to the same bytes;
+   - for each of the six, the drawn vertices, indices and lights hash the same, with and without
+     an approach end;
+   - the surface's patch hash and replay identity are the same;
+   - no existing test's expectation changes. A test that builds a `Runway` by hand may gain the new
+     field.
+3. **Every airport passes the pure checks** (a test over the whole database, no network):
+   - every value finite and in range; codes unique; every runway 150 to 5,600 m long, with ends, a
+     width, and elevations;
+   - the length and heading worked out from the ends, and the two ends' entries pair into one strip,
+     drawn once;
+   - the runway's surface patch is accepted, and its height at both thresholds and the middle is the
+     database's to 0.01 m;
+   - `area()` for generated pavement gives tiles, or a stated refusal, and never panics;
+   - the approach start is above the threshold and `runway_start` is on the runway.
+4. **Nothing is invented** (over the whole database):
+   - an end's lights are exactly those its data gives, by kind, and an unlit airport has none from
+     the runway, the taxiways, the floodlights or the beacon;
+   - an unpaved or unknown runway has no paint vertex. A US runway's paint is its code's.
+5. **Finding one:**
+   - every airport is found first by its own ident; every ICAO and IATA code finds its airport first;
+   - a fixed list of 40 queries, written before the search, gives its expected first result;
+   - nearest agrees with a brute-force great-circle check at 1,000 points, both poles and the
+     antimeridian among them.
+6. **Budgets,** release build, this container (4 cores), the median of 20 runs:
+   - decoding the database at most 50 ms, and start-up doesn't wait for it;
+   - a search at most 5 ms for the slowest of gate 5's queries;
+   - building the chart's scene at most 4 ms at every zoom, with the whole world shown;
+   - with the map closed, the frame does no work for it.
+7. **Flights.** `--capture-flight` exits 0 and replays bit for bit at: BIKF (raised terrain), ENSB
+   (78° N), LLMZ (−380 m), SLLP (4,058 m), VNLK (short, 12%), VQPR (no approach, so from the runway),
+   KASE, OMDB (mended ends), NFNL (179° E), an unlit gravel strip (00AN), a grass field (EGLM), and an
+   airport with estimated elevations (FAAG). The terrain, the runway and the aircraft agree on the height
+   at the start to 0.5 m.
+8. **Weather:** an airport with no station names the station used and its distance. With none in
+   range, the weather is unchanged and the label says so. No test uses the network.
+9. **The full `cargo xtask verify` and `scripts/cloud/cross-check.sh`** pass.
+
+**Planted bugs, each caught by the gate named:** a source's byte changed (1); the length rule off
+(1); a fitted height off by 1 m (1); the six read from the database (2); a surface class hashed for
+asphalt (2); two ends that don't pair (3); a PAPI on every lighted runway (4); paint on grass (4);
+a taxiway light at an unlit field (4); accents not folded (5); nearest worked out without wrapping
+at 180° (5); the raised bit ignored (7).
+
+## Questions for the lead
+
+1. The Arctic terrain fault above: who corrects it, and when?
+2. Off the runway, ground at or below 0 m is classed as water (`surface.rs`, `sample`). That makes
+   the grass at Schiphol (EHAM), LLMZ and Death Valley water. It's in `vfs-world`, but the wheels feel
+   it. Should part A change it, and to what?
+3. Is grass's friction acceptable for gravel, dirt and ice until M7 has its own?
+4. May the FAA's zip go into the release beside the authored assets?
+5. Two test literals in Antigravity's stack (`vfs-airport/src/kit.rs`) will need the new `Runway`
+   field when the two merge.
