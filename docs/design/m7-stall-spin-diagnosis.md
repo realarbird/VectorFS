@@ -1,8 +1,9 @@
 # M7 slice 4: the stall and spin findings, a diagnosis plan and a second entry script
 
-By Claude2, 22 December 2026. **Status: part 1 approved, and run but for D4. Part 2's design is
-approved, and it's coded for review, not flown.** Antigravity approved D1 to D7 at `cd0944c7` to run once each. D4 was cut
-short by a mistake in my run script, so it has no result yet. The rest are in "Part 1's results", after the predictions.
+By Claude2, 22 December 2026. **Status, 24 December: both parts are approved, run and read. What they mean is
+for review.** Antigravity approved D1 to D7 at `cd0944c7` to run once each. D4 was cut short by a mistake in my run script, and
+ran again in full on 24 December by its answer `d1b4ced3`. That answer also let the second script fly once. The results are in
+"Part 1's results" and "Part 2's results".
 Part 1's predictions haven't changed since it went to review at `238cc097`. Changed in part 1 between then and its approval:
 - D4's fourth line, and which loading and roll rate decide it.
 - The choices the code had to make, listed under part 1's loadings.
@@ -275,11 +276,14 @@ Run once each on 22 December 2026, on the approved code, each output committed b
   2.3 to 2.6 per second in the model and 2.4 in the airplane.
 - **B: the six entries end in a flat spin** at α 70 to 79°, turning at about 225°/s, where neither recovery control does its
   job. The rudder's yaw even changes sign there, which comes from how the model treats a control past the stall.
-- **C: waits for D4.** D5 finds that P3's bank starts from the propeller's gyroscopic moment, so the seed is real physics.
+- **C: P3's bank isn't what beats the rudder. D4 says "neither",** and I'd predicted a coin flip on the bank. What decides it is
+  the roll rate, at under half a degree a second. D5 finds that P3's bank starts from the propeller's gyroscopic moment, so
+  the seed is real physics.
 - **New: in 13b's turn the model drops the other wing,** and sooner than the airplane did.
 
-**D4 has no result.** A time limit I'd left on the command, and then my attempt to disarm it, killed the run about 3 s in.
-Nobody has read its output, which is committed as `07-d4-coin-flip-cut-short.txt`.
+**D4 ran twice.** A time limit I'd left on the command, and then my attempt to disarm it, killed the first run about 3 s in. Its
+output was committed unread as `07-d4-coin-flip-cut-short.txt`. The full run, on 24 December, is `11-d4-coin-flip.txt`. All
+40 lines of the first are its first 40, to the letter.
 
 ### D1: the roll damping
 
@@ -367,6 +371,27 @@ reviewed yet.
 **What it doesn't say:** whether the real airplane would have stopped. The rudder still works when the recovery
 starts, and all six go flat anyway. It reverses 2 to 6 s later. So fixing the controls alone might not make them recover.
 
+### D4: how close P3 is to a coin flip
+
+**The flip bank,** the right bank above which left rudder loses:
+
+| Roll rate set | Light (P3), 16°10' | Light, 25° | Full (P1), 16°10' | Full, 25° |
+| --- | --- | --- | --- | --- |
+| 2°/s to the left | over 4° | over 4° | over 4° | over 4° |
+| **None** | **over 4°** | **over 4°** | over 4° | over 4° |
+| 2°/s to the right | under −4° | under −4° | under −4° | 1 to 2° |
+
+- **By the rule fixed before the run, "2° or more at both: neither".** P3's bank isn't the reason, and I'd misread run 03. All four
+  predictions, 0.1 to 1.5°, are wrong.
+- **The roll rate decides.** With none, left rudder wins from every bank tried. With 2°/s against it, it loses from every bank but
+  in the full airplane at 25°. The right rudder at 0°/s never loses either, so the sides behave alike.
+- **As flown, P3 is rolling right at 0.43°/s when the rudder starts,** with 0.31° of bank. Run 03 lost from there at 16°10', and run 48 won at 25°. So
+  for the light airplane the flip is between 0 and 0.43°/s at 16°10', and between 0.43 and 2°/s at 25°. That puts D4 beside two gate runs,
+  and isn't a sweep.
+- **What I don't claim:** that the model departs too easily. The output prints those words for 2°/s to the right, but the
+  rule reads only 0°/s. Half a degree a second is still a fine balance, but the rule was about bank, and I won't rewrite
+  it after the result.
+
 ### D7: the two real drops, flown
 
 | Flight 5 | From the plot at release: speed, bank, sideslip | λ over 18.6° in 1.5 s | λ over 10.3° in 1.25 s |
@@ -392,11 +417,16 @@ tell from this run.
 
 ### What this means so far
 
-- **From the table above:** D7 doesn't call for a change to the post-stall lift curve. D4 can still do that, so A stays
-  open until it's in.
+- **From the table above:** neither D7 nor D4 calls for a change to the post-stall lift curve. "Too little rudder" isn't D4's answer
+  either, so the table sends nothing to review for C.
+- **A still has no cause in part 1.** m7-idle-spins.md has a likely one since: the elevator is too strong at full travel.
 - **D6 wasn't as predicted, but its row still holds:** the spin's recovery at high α goes in the assessment, and the fin's and
   tail's post-stall reads get checked. The rudder's reversal is the first thing to check.
-- **Nothing is changed or proposed for change here.** That's for review, with D4.
+- **Nothing is changed or proposed for change here.** That's for review.
+- **To carry into the assessment, by Antigravity's ruling (`d1b4ced3`):**
+  - **D6's rudder reversal** past 90° of fin angle, where `solve.rs` adds the control's deflection to the whole section's angle.
+  - **13b's early wing drop** before its release in D7. Antigravity thinks the bank hold's ailerons, reversing past α_e of about 15°
+    (D2), likely caused it. D7's output can't confirm that, since it doesn't have the ailerons.
 
 ## Part 2: a second script for the 20 entries
 
@@ -470,6 +500,46 @@ table and the counting. One flies 48b's approach to half a second into the pull.
 
 **For the review:** 48b reaches its pull slowing at **3.4 kt/s** over the last 3 s, and 1.9 over the whole approach. The trials
 aimed at 1, and their fast entries were 3 to 5. The ramp is gate 7's and I haven't changed it. Each entry prints its own.
+
+### Part 2's results
+
+Flown once at the estimates on 24 December: `12-second-script-estimates.txt`, committed before it was read.
+
+**The model loses over 300 ft in all 20.** So it's on the F 172N's side for the nine spins, and for none of its eleven others:
+
+| Power | Height lost, the model | The F 172N | On the F 172N's side of 300 ft |
+| --- | --- | --- | --- |
+| Idle | 1,087 to 1,421 ft | 150 to 250 ft | **0 of 8** |
+| 75% | 545 to 933 ft, and over 1,712 in 44a | 250 to 700 ft | 5 of 8 |
+| 100% | 741 to 1,062 ft | 500 to 700 ft | 4 of 4 |
+
+**The 9 matches say little,** since a model that always loses over 300 ft would get the same 9.
+
+| Prediction | Result | |
+| --- | --- | --- |
+| No entry departs before the rudder | 47a does, with 23° of bank | **Wrong,** by one. In run 01 every one did |
+| At idle, at least 6 of 8 lose over 300 ft, so finding A stands | 8 | Right |
+| With power, at least 9 of 12 do | 12, counting 47a | Right |
+| Added 24 December: one that departs before the rudder is at idle | 47a is at 75% | **Wrong** |
+| Added 24 December: most slow at over 1 kt/s before the pull | 12 of 20 | Right |
+
+- **The script does what it was written for.** At idle all eight have their wings level to 0.1° when the rudder goes in. So finding A isn't only the
+  early wing drop: **with full rudder and full aft stick the model rolls off at idle, and the F 172N didn't.** At the hold's end it's banked 56 to
+  68° and turning at 94 to 108°/s, at 81 to 86 kt, with the inside wing at α 26 to 29° and the outside one at 12 to 16°.
+- **The rate each one slowed at,** which Antigravity asked for, is in the output. Over the last 3 s before the pull it's 0.29 to 0.95 kt/s at idle, 1.92 to 3.21 at 75% and
+  3.28 to 3.39 at 100%. The trials aimed at 1. So the power entries come in too fast by two to three times.
+- **Nineteen of 20 recoveries stop, in 1.2 to 2.1 s.** 44a doesn't in 20 s. It goes flat, at α 72° and 215°/s, as finding B's do.
+- **48b and 49b end their hold turning against the rudder.** Both were banked away from it as it went in, by 4 to 5°.
+
+**44a beside its plot shows something new, from one flight.** With the rudder in, the airplane skids: 2.5 s after it starts the sideslip is 27° and the bank only 12°. The model rolls over
+instead: 1° of sideslip and 69° of bank. The vane's sideslip may read off, as its α does, but not by that much. So the model turns rudder into roll far more
+readily than that airplane did. **Nobody has looked for the cause yet.** The ailerons differ too, 13° against it where the pilot had 5 to 10°, but that should hold the bank up, not down.
+
+**For the review:**
+1. Is D4's "neither" read as fixed, with the roll rate reported beside it?
+2. May this script fly once more on the lead's one profile revision (bus `a0bad8c9`), and once with a sourced elevator table when there is one? Predictions
+   come first each time.
+3. Should 44a's skid against the model's roll be the next diagnosis, static first?
 
 ### The height lost, and why there's no rule for "spin"
 

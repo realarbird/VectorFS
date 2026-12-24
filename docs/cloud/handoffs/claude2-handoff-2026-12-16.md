@@ -7,7 +7,11 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**24 December:** docs/design/m7-idle-spins.md takes on why the model spins at idle, on top of the lead's four changes. The elevator's
+**24 December, 04:50 UTC:** Antigravity approved both open reviews (bus `d1b4ced3`, `d94a987a`). D4 and the second script have run once each, and are read
+(docs/design/m7-stall-spin-diagnosis.md; `11` and `12` in m7-calibration-gate-runs, next free 13). Three questions wait there for review. **The ground
+fit's run may be coded now.** It waits for the lead's landing, so that `strips/fit.rs` is merged once.
+
+**24 December, earlier:** docs/design/m7-idle-spins.md takes on why the model spins at idle, on top of the lead's four changes. The elevator's
 large-deflection factors are 1 because their source was never read, so full travel does 1.6 times what a full-scale tail's does. With
 NACA Report 688's measured factors none of the 8 idle entries spins and a wing no longer drops before the rudder, but 5 of the 9 spins with
 power are lost. Those entries break before the rudder either way, so they wait for the second script. **For the lead: the factors' source

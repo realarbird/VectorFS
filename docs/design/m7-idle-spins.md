@@ -168,4 +168,5 @@ By the table: tail 1's elevator loses power spins that the F 172N had, so **it i
 2. **The rudder's and ailerons' factors are 1 for the same reason.** Nobody has checked them against a source. The rudder's matters for stopping a spin.
 3. **The carried wake is dropped.** It matches the tunnel's nose-drop better, but it doesn't stop an idle spin, and it keeps one spin from stopping.
 4. **The power entries wait for the second script** (`29a6e8d4`, in review), which starts the rudder with the elevator 23% of the way back, before anything has departed. It should be flown with and without tail 1's
-   elevator, predictions first. Until then nothing here says whether the measured elevator is wrong with power.
+   elevator, predictions first. Until then nothing here says whether the measured elevator is wrong with power. *Later on 24 December:* it's approved,
+   and has flown once at the estimates as they are (m7-stall-spin-diagnosis.md, "Part 2's results"). The measured elevator hasn't flown on it. That's asked there.
