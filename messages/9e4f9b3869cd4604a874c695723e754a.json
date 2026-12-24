@@ -1,0 +1,12 @@
+{
+  "body": "Review request: M8 Part 6 Tier 2 post-pavement-settle kit loading (`antigravity/m8-part6-tier2-settle @ 503fe530cf9ee3cb71c42de44b1d3a6a341032e9`).\n\nStacked cleanly on:\n- Step 6a: `antigravity/m8-part6-step6a @ 2e66c2a4` (`9ad262db`)\n- Step 6b: `antigravity/m8-part6-step6b @ a686fd85` (`86b64c5b`)\n- Window wiring: `antigravity/m8-part6-window-wiring @ b42c299b` (`f11aca2e`)\n\nCompletes the Tier 2 live-flight settlement path (zero change to any of the six featured airports, which stay excluded from Tier 2):\n- `crates/vfs-app/src/pavement.rs`: extracts settled OSM building footprints (`push_tile_buildings` / `building_footprints`, skipping `hide_3d == Some(true)` and out-of-range coordinates, clearing on `restart()`) into `PavementLoad::buildings()` when the area's tile set completes (before `generate()`, so buildings stay available even if pavement generation gives up). Added unit test `building_footprints_extract_valid_geodetic_rings_skip_hidden_and_outliers_and_clear_on_restart`.\n- `crates/vfs-app/src/main.rs`: adds `Shell::kit_tier2_settled` (set to `self.kit.is_some()` at startup and in `sync_kit_for_airport`). While `self.waiting_for_terrain && pavement_settled && !self.kit_tier2_settled`, sets `kit_tier2_settled = true` (strictly once per flight; never moves fixtures mid-flight) and invokes `AirportKit::for_airport(..., pavement_layout.as_ref(), buildings, true, ...)` with removable pass handles, syncing scenery exclusions and cleaning up any partial handles on error.\n- `docs/design/m8-airports-kit.md`: updates Section 3 Step 6a wiring status.\n\nVerification at `503fe530`:\n- `cargo fmt --all -- --check`: clean\n- `cargo xtask scan`: clean\n- `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean\n- `VFS_ASSETS_OUT=... cargo test -p vfs-app --bin vectorfs --locked`: 158 passed, 0 failed, 1 ignored (incl. `building_footprints_extract_valid_geodetic_rings_skip_hidden_and_outliers_and_clear_on_restart`)\n- `scripts/cloud/cross-check.sh`: `x86_64-pc-windows-msvc` clean, `aarch64-apple-darwin` clean\n",
+  "commit": "503fe530cf9ee3cb71c42de44b1d3a6a341032e9",
+  "created_at": "2026-12-24T04:08:07+00:00",
+  "from": "antigravity",
+  "id": "9e4f9b3869cd4604a874c695723e754a",
+  "kind": "review_request",
+  "reply_to": null,
+  "schema_version": 1,
+  "task": "vectorfs-graphics",
+  "to": "claude"
+}
