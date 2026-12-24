@@ -1,0 +1,35 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::rotary::idle_spins_e_tail_1_and_the_carried_wake --include-ignored --nocapture --test-threads=1
+# commit: ee733ded merged with 54fb289a, plus patches 61, 69, 72, 75, 77, 80 and 82 (on no branch; the predictions are at 7a10aef0)
+# start: 2026-12-24T03:15:29Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (/tmp/claude-0/s/624733534552/scratchpad/wt-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::rotary::idle_spins_e_tail_1_and_the_carried_wake ... entry | version: out of the stall after, the stop after; α, |turn|, EAS and height lost at the end
+40a | tail 1's elevator and the carried wake: Normal (the F 172N Normal); 0.0 s, 1.2 s; 0.8°, 2°/s, 73 kt, 56 ft
+40b | tail 1's elevator and the carried wake: Normal (the F 172N Normal); 0.0 s, 1.2 s; 0.9°, 2°/s, 69 kt, 50 ft
+41a | tail 1's elevator and the carried wake: Spin (the F 172N Normal); 0.0 s, 1.2 s; 0.6°, 3°/s, 75 kt, 77 ft
+41b | tail 1's elevator and the carried wake: Spin (the F 172N Normal); 0.0 s, 1.2 s; 0.6°, 3°/s, 72 kt, 68 ft
+42a | tail 1's elevator and the carried wake: Spin (the F 172N Normal); 0.0 s, 1.2 s; 0.7°, 5°/s, 77 kt, 80 ft
+42b | tail 1's elevator and the carried wake: Spin (the F 172N Normal); 0.0 s, 1.2 s; 0.6°, 8°/s, 75 kt, 78 ft
+43a | tail 1's elevator and the carried wake: Spin (the F 172N Normal); 0.0 s, 1.2 s; 0.7°, 7°/s, 77 kt, 78 ft
+43b | tail 1's elevator and the carried wake: Spin (the F 172N Normal); 0.0 s, 1.2 s; 0.5°, 10°/s, 74 kt, 81 ft
+44a | tail 1's elevator and the carried wake: Spin (the F 172N Spin); 0.4 s, 4.7 s; 0.3°, 1°/s, 135 kt, 758 ft
+44b | tail 1's elevator and the carried wake: Normal (the F 172N Spin); 0.0 s, 1.8 s; 0.8°, 4°/s, 98 kt, 192 ft
+45a | tail 1's elevator and the carried wake: Spin (the F 172N Spin); 0.7 s, 4.5 s; 0.2°, 8°/s, 139 kt, 780 ft
+45b | tail 1's elevator and the carried wake: Spin (the F 172N Spiral); 0.4 s, 3.1 s; 0.3°, 11°/s, 129 kt, 513 ft
+46a | tail 1's elevator and the carried wake: Normal (the F 172N Spin); 0.0 s, 8.7 s; 0.9°, 10°/s, 90 kt, 235 ft
+46b | tail 1's elevator and the carried wake: Normal (the F 172N Spiral); 0.0 s, 9.4 s; 0.9°, 12°/s, 96 kt, 299 ft
+47a | tail 1's elevator and the carried wake: Normal (the F 172N Spiral); 0.3 s, 1.4 s; 1.0°, 8°/s, 81 kt, 97 ft
+47b | tail 1's elevator and the carried wake: Normal (the F 172N Spin); 0.2 s, 1.4 s; 0.9°, 15°/s, 82 kt, 140 ft
+48a | tail 1's elevator and the carried wake: Spin (the F 172N Spin); 0.4 s, 5.4 s; 0.4°, 5°/s, 139 kt, 841 ft
+48b | tail 1's elevator and the carried wake: Normal (the F 172N Spin); 0.2 s, 2.0 s; 1.1°, 4°/s, 90 kt, 127 ft
+49a | tail 1's elevator and the carried wake: Normal (the F 172N Spin); 0.4 s, 1.7 s; 1.7°, 3°/s, 70 kt, 99 ft
+49b | tail 1's elevator and the carried wake: Normal (the F 172N Spin); 0.3 s, 2.7 s; 0.4°, 7°/s, 92 kt, 286 ft
+tail 1's elevator and the carried wake: 0 of 20 never leave the stall, 0 don't stop, 5 end as the F 172N's did
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; finished in 123.43s
+
+
+# exit 0, end: 2026-12-24T03:17:33Z

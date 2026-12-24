@@ -1,0 +1,97 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::rotary::the_measured_elevators_in_the_rows --include-ignored --nocapture --test-threads=1
+# commit: ee733ded merged with 54fb289a, plus patches 61, 69, 72, 75, 77, 80 and 82 (on no branch; the predictions are at 7a10aef0)
+# start: 2026-12-24T03:12:42Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (/tmp/claude-0/s/624733534552/scratchpad/wt-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::rotary::the_measured_elevators_in_the_rows ... tail 1's elevator | figure 5-3, page 5-12: flaps 0, bank 0 | +0.0000 KCAS | +0.0000 u
+tail 1's elevator | figure 5-3, page 5-12: flaps 10, bank 0 | -0.0000 KCAS | -0.0000 u
+tail 1's elevator | figure 5-3, page 5-12: flaps 30, bank 0 | +0.0000 KCAS | +0.0000 u
+tail 1's elevator | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | +0.0258 fpm | +0.0004 u
+tail 1's elevator | figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | +0.2550 fpm | +0.0063 u
+tail 1's elevator | section 2: static, full throttle, 2300 to 2400 RPM | +0.0000 RPM | +0.0000 u
+tail 1's elevator | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | -0.0000 KTAS | -0.0000 u
+tail 1's elevator | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | +0.0000 gph | +0.0000 u
+tail 1's elevator | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | +0.0000 RPM | +0.0000 u
+tail 1's elevator | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | +0.0000 gph | +0.0000 u
+tail 1's elevator | figure 3-1, page 3-14: 68 KIAS, 18 nm from 12000 ft | +0.0006 ratio | +0.0005 u
+tail 1's elevator | figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C | -0.0983 fpm | -0.0012 u
+tail 1's elevator | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | +0.7529 fpm | +0.0117 u
+tail 1's elevator | figure 5-6, page 5-17: 2000 ft, 73 KIAS, 20 C | +0.7412 fpm | +0.0119 u
+tail 1's elevator | figure 5-6, page 5-17: 4000 ft, 73 KIAS, 0 C | +0.7006 fpm | +0.0113 u
+tail 1's elevator | figure 5-6, page 5-17: 6000 ft, 73 KIAS, 20 C | +0.3156 fpm | +0.0070 u
+tail 1's elevator | figure 5-6, page 5-17: 10000 ft, 72 KIAS, 0 C | -0.1935 fpm | -0.0065 u
+tail 1's elevator | figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | -0.1659 fpm | -0.0065 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.0000 RPM | +0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.0000 gph | +0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | +0.0000 RPM | +0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | +0.0000 gph | +0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | +0.0000 KTAS | +0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | -0.0000 gph | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | +0.0000 KTAS | +0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | -0.0000 gph | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | -0.0000 KTAS | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | +0.0000 RPM | +0.0000 u
+tail 1's elevator | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | +0.0000 gph | +0.0000 u
+tail 1's elevator: 3 of 40 rows identical, the largest move 0.0119 u
+
+tail 2's elevator | figure 5-3, page 5-12: flaps 0, bank 0 | -0.0000 KCAS | -0.0000 u
+tail 2's elevator | figure 5-3, page 5-12: flaps 10, bank 0 | +0.0000 KCAS | +0.0000 u
+tail 2's elevator | figure 5-3, page 5-12: flaps 30, bank 0 | -0.0000 KCAS | -0.0000 u
+tail 2's elevator | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | +0.0093 fpm | +0.0001 u
+tail 2's elevator | figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | +0.1408 fpm | +0.0035 u
+tail 2's elevator | section 2: static, full throttle, 2300 to 2400 RPM | +0.0000 RPM | +0.0000 u
+tail 2's elevator | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | +0.0000 KTAS | +0.0000 u
+tail 2's elevator | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | +0.0000 gph | +0.0000 u
+tail 2's elevator | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | +0.0000 RPM | +0.0000 u
+tail 2's elevator | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | +0.0000 gph | +0.0000 u
+tail 2's elevator | figure 3-1, page 3-14: 68 KIAS, 18 nm from 12000 ft | +0.0003 ratio | +0.0002 u
+tail 2's elevator | figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C | -0.0462 fpm | -0.0005 u
+tail 2's elevator | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | +0.3703 fpm | +0.0057 u
+tail 2's elevator | figure 5-6, page 5-17: 2000 ft, 73 KIAS, 20 C | +0.3667 fpm | +0.0059 u
+tail 2's elevator | figure 5-6, page 5-17: 4000 ft, 73 KIAS, 0 C | +0.3467 fpm | +0.0056 u
+tail 2's elevator | figure 5-6, page 5-17: 6000 ft, 73 KIAS, 20 C | +0.1586 fpm | +0.0035 u
+tail 2's elevator | figure 5-6, page 5-17: 10000 ft, 72 KIAS, 0 C | -0.0952 fpm | -0.0032 u
+tail 2's elevator | figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | -0.0821 fpm | -0.0032 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.0000 RPM | +0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.0000 gph | +0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | +0.0000 RPM | +0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | +0.0000 gph | +0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | +0.0000 KTAS | +0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | +0.0000 gph | +0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | +0.0000 KTAS | +0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | -0.0000 gph | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | +0.0000 KTAS | +0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | +0.0000 gph | +0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | -0.0000 RPM | -0.0000 u
+tail 2's elevator | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | -0.0000 gph | -0.0000 u
+tail 2's elevator: 8 of 40 rows identical, the largest move 0.0059 u
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; finished in 35.21s
+
+
+# exit 0, end: 2026-12-24T03:13:18Z

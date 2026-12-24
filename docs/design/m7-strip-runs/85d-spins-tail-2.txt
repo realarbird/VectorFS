@@ -1,0 +1,39 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::rotary::idle_spins_d_tail_2 --include-ignored --nocapture --test-threads=1
+# commit: ee733ded merged with 54fb289a, plus patches 61, 69, 72, 75, 77, 80 and 82 (on no branch; the predictions are at 7a10aef0)
+# start: 2026-12-24T03:13:18Z
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.26s
+     Running unittests src/lib.rs (/tmp/claude-0/s/624733534552/scratchpad/wt-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::rotary::idle_spins_d_tail_2 ... entry | version: out of the stall after, the stop after; α, |turn|, EAS and height lost at the end
+40a | tail 2's elevator: Spin (the F 172N Normal); 1.3 s, 4.2 s; 0.0°, 1°/s, 124 kt, 621 ft
+40b | tail 2's elevator: Spin (the F 172N Normal); 0.7 s, 4.0 s; -0.1°, 0°/s, 128 kt, 630 ft
+41a | tail 2's elevator: Normal (the F 172N Normal); 0.0 s, 5.2 s; -0.5°, 11°/s, 122 kt, 597 ft
+41b | tail 2's elevator: Normal (the F 172N Normal); never, 1.0 s; 0.5°, 9°/s, 62 kt, -92 ft
+42a | tail 2's elevator: Spin (the F 172N Normal); 1.7 s, 4.9 s; -0.1°, 10°/s, 120 kt, 680 ft
+42b | tail 2's elevator: Spin (the F 172N Normal); 0.5 s, 3.6 s; -0.1°, 1°/s, 118 kt, 531 ft
+43a | tail 2's elevator: Spin (the F 172N Normal); 0.5 s, 3.6 s; -0.1°, 12°/s, 122 kt, 541 ft
+43b | tail 2's elevator: Normal (the F 172N Normal); 0.1 s, 1.5 s; 0.7°, 9°/s, 89 kt, -6 ft
+44a | tail 2's elevator: Spin (the F 172N Spin); 2.4 s, 5.8 s; -0.1°, 8°/s, 130 kt, 848 ft
+44b | tail 2's elevator: Spin (the F 172N Spin); 0.5 s, 4.9 s; -0.1°, 13°/s, 157 kt, 955 ft
+45a | tail 2's elevator: Spin (the F 172N Spin); 9.6 s, 12.6 s; -0.3°, 2°/s, 121 kt, 1340 ft
+45b | tail 2's elevator: Spin (the F 172N Spiral); 0.7 s, 3.5 s; -0.2°, 0°/s, 125 kt, 534 ft
+46a | tail 2's elevator: Spin (the F 172N Spin); 1.8 s, 4.9 s; -0.1°, 7°/s, 120 kt, 680 ft
+46b | tail 2's elevator: Spin (the F 172N Spiral); 0.8 s, 3.7 s; -0.0°, 5°/s, 117 kt, 509 ft
+47a | tail 2's elevator: Spin (the F 172N Spiral); 9.7 s, 12.8 s; -0.1°, 3°/s, 112 kt, 1277 ft
+47b | tail 2's elevator: Spin (the F 172N Spin); 0.3 s, 3.5 s; -0.3°, 15°/s, 121 kt, 505 ft
+48a | tail 2's elevator: Spin (the F 172N Spin); 1.6 s, 4.7 s; -0.0°, 6°/s, 128 kt, 715 ft
+48b | tail 2's elevator: Spin (the F 172N Spin); 0.8 s, 3.9 s; -0.1°, 9°/s, 131 kt, 632 ft
+49a | tail 2's elevator: Spin (the F 172N Spin); 1.0 s, 4.0 s; -0.0°, 3°/s, 130 kt, 655 ft
+49b | tail 2's elevator: Normal (the F 172N Spin); 0.2 s, 1.8 s; 0.2°, 7°/s, 115 kt, 228 ft
+tail 2's elevator: 1 of 20 never leave the stall, 0 don't stop, 11 end as the F 172N's did
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; finished in 133.22s
+
+
+# exit 0, end: 2026-12-24T03:15:31Z
