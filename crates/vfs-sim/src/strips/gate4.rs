@@ -1381,8 +1381,13 @@ fn gate_4_the_controls() {
     let (d, _) = profile::strip_profile();
     for s in &d.surfaces {
         for c in &s.controls {
-            let tau = if c.control == StripControl::Trim { 1.0 } else { glauert(c.chord_fraction) };
-            let want = tau * c.deflection_per_command_rad;
+            // k is part B's of m7-strip-profile-revision.md, for the three plain-flapped controls.
+            let effect = match c.control {
+                StripControl::Trim => 1.0,
+                StripControl::Flaps => glauert(c.chord_fraction),
+                _ => 0.885 * glauert(c.chord_fraction),
+            };
+            let want = effect * c.deflection_per_command_rad;
             assert!(
                 (c.angle_per_command_rad - want).abs() <= 1e-12,
                 "{} {:?}: {} against {want}",
@@ -1431,19 +1436,20 @@ fn gate_4_the_controls() {
 }
 
 // The control tables. Restated by the flaps' profile commit (m7-strip-flaps.md, sections 4 and
-// 5), before it runs: the flaps' tables are Report 661's, the others stay option (d)'s.
+// 5), before it runs: the flaps' tables are Report 661's. Restated again by the profile's revision,
+// part B: the ailerons', elevator's and rudder's are the note's, where they were option (d)'s 1s.
 // - The flaps: the factor table and the cl_max increment are `report_661_flaps()`'s, to the bit,
 //   which D2 checked against the reads file's hand computation. The factor table starts at (0, 1),
 //   ends at the flaps' range, has a node at each of Table I's deflections read and no other, and
 //   every factor is in (0, 1]. The increment starts at (0, 0), at the same nodes, and each entry
 //   is Table I's c_l_max(δ) − c_l_max(0) scaled by τ(the surface's flap chord fraction) / 0.550.
-// - The ailerons, elevator and rudder: option (d)'s (m7-strip-step1.md, "If Antigravity
-//   declines, option (d)", applied by the lead): every factor is 1, written as its points, (0, 1)
-//   and each end of the control's range, its deflection per command (checked against the signs
-//   table in `gate_4_the_controls`), and no other node; no cl_max increment. Compared to the bit.
+// - The ailerons, elevator and rudder: m7-strip-profile-revision.md's table, written out here, the
+//   same for both signs and through (0, 1); its last point is the control's range, its deflection
+//   per command (checked against the signs table in `gate_4_the_controls`), to the bit. The effect,
+//   the factor times the deflection, doesn't fall by more than 0.005% anywhere. No cl_max increment.
 // - Trim: both tables empty.
 #[test]
-fn gate_4_the_control_tables_are_report_661_s_and_option_d_s() {
+fn gate_4_the_control_tables_are_report_661_s_and_the_revision_s() {
     let (d, _) = profile::strip_profile();
     let (flaps_factor, flaps_increment) = profile::report_661_flaps();
     let rows = profile::REPORT_661_PLAIN_FLAP;
@@ -1492,8 +1498,36 @@ fn gate_4_the_control_tables_are_report_661_s_and_option_d_s() {
                     }
                 }
                 StripControl::Aileron | StripControl::Elevator | StripControl::Rudder => {
-                    let want = vec![[-range, 1.0], [0.0, 1.0], [range, 1.0]];
+                    let up: &[[f64; 2]] = match c.control {
+                        StripControl::Aileron => &[[10.0, 1.0], [15.0, 0.97], [20.0, 0.92]],
+                        StripControl::Rudder => &[[10.0, 1.0], [15.0, 0.97], [16.0 + 10.0 / 60.0, 0.96]],
+                        _ => &[[10.0, 1.0], [15.0, 1.0], [20.0, 0.99], [22.5, 0.89], [25.0, 0.81]],
+                    };
+                    let mut want = vec![[0.0, 1.0]];
+                    for &[deg, factor] in up {
+                        want.push([deg * DEG, factor]);
+                        want.insert(0, [-deg * DEG, factor]);
+                    }
                     assert_eq!(bits(table), bits(&want), "{what}: {table:?} against {want:?}");
+                    assert_eq!(
+                        table.last().map(|p| p[0].to_bits()),
+                        Some(range.to_bits()),
+                        "{what}: its range"
+                    );
+                    let mut most = 0.0f64;
+                    for pair in table.windows(2).filter(|pair| pair[0][0] >= 0.0) {
+                        for step in 0..=1000 {
+                            let part = f64::from(step) / 1000.0;
+                            let [delta, factor] =
+                                [0, 1].map(|n| pair[0][n] + (pair[1][n] - pair[0][n]) * part);
+                            assert!(
+                                delta * factor >= most * (1.0 - 5e-5),
+                                "{what}: falls at {}°",
+                                delta / DEG
+                            );
+                            most = most.max(delta * factor);
+                        }
+                    }
                     assert!(c.cl_max_increment.is_empty(), "{what}: only the flaps have a cl_max increment");
                 }
             }
@@ -1578,8 +1612,9 @@ fn gate_4_the_profile_is_pinned() {
     // again by the flaps' profile commit, which reads their tables from Report 661
     // (m7-strip-flaps.md, section 5), and again by the rudder's certified travel
     // (m7-control-travels.md), and again by the revision of 24 December
-    // (m7-strip-profile-revision.md). It was e5f4b2eb…, then 5e3769ac…, then 78781f37….
-    const PROFILE_SHA256: &str = "24c654ee84c4d1e64fb6b7f0cf33e426a697560147ca624191d65aaebc37ec17";
+    // (m7-strip-profile-revision.md). It was e5f4b2eb…, then 5e3769ac…, then 78781f37…, then
+    // 24c654ee… with the revision's part A alone.
+    const PROFILE_SHA256: &str = "40bf75a10cf265747c950c040f8c4121c28aefe7b915f30dc08a24248a8969a0";
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
 }
 

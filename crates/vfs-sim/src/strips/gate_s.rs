@@ -902,7 +902,7 @@ fn s10_the_trimmed_frame_reads_the_strips() {
 }
 
 /// The autopilot holding the heading alone, so the wings stay level, while the elevator comes aft
-/// slowly from the trim's at 60 kt: the stall comes before it's 0.3 further aft, which would take the
+/// slowly from the trim's at 55 kt: the stall comes before it's 0.3 further aft, which would take the
 /// autopilot off. The throttle isn't closed: at idle the vacuum pump doesn't hold the gyros, and the
 /// autopilot goes off for that. It started at 80 kt until the profile's revision, and the wings swung
 /// 11° on the way down (m7-strip-profile-revision.md, "A finding").
@@ -911,7 +911,7 @@ fn s10_the_autopilot_disconnects_on_the_strips_warning() {
     let _admit = Admit::new();
     let h = Harness::with_systems(trainer_with_systems(), strip_profile().0).unwrap();
     let a = installation(false);
-    let (flight, c) = trimmed_with_systems(60.0, 1.0);
+    let (flight, c) = trimmed_with_systems(55.0, 1.0);
     let mut c = Controls { throttle: 0.1, ..c };
     let s = public(&a, &flight.state, &flight.memory);
     let mut engine = SimulationEngine::from_state(env(), s, c, a).unwrap();

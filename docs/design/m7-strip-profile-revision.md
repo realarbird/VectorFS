@@ -137,7 +137,7 @@ and 8 failed. No gate's rule or tolerance was among the reasons:
 | `d7_s_entries_follow_the_plot` | Its entries fly 10% over run 03's stall speed, 54.0 kt, and one now stalls before its release | The same, with the revision's stall speed |
 | `the_proposed_changes_are_the_note_s` | It built the proposed changes on top of the old profile | The copies are removed, 166 lines that were never reviewed. Runs 19 and 20 used them, and the spin runs of 23 December used patches on top. `0e8cf379` still has them |
 | U3 | It needs a tail solve that cycles at rest. Those began at 5.5° of pitch, and with the stabilizer 2° lower they begin at 14.1° | The test's pitch is 15°, was 6° |
-| S10's autopilot | The wings were 8° down at the disconnect, against the test's 5° for "wings level" | The test starts at 60 kt, was 80. Below |
+| S10's autopilot | The wings were 8° down at the disconnect, against the test's 5° for "wings level" | The test starts at 55 kt, was 80. Below |
 
 ### A finding: the heading hold swings the wings at low speed
 
@@ -156,8 +156,20 @@ holding the heading alone (`m7-strip-runs/89-heading-hold.txt`), the largest ban
   the stall. The current model's roll dies away from 65 kt, in a rougher test: it wasn't trimmed, so it slowed down as it went.
 - **Nobody flies the strips yet,** so no player meets it. It belongs with step 7, before the strips are switched on: the roll
   gains need a look at 60 to 75 kt with the flaps up.
-- **The test** now starts at 60 kt with the flaps down and the autopilot on from the first tick. The wings stay within 1.7° to
-  the stall, and the autopilot goes off at a warning of 0.850, as before. Its assertions aren't changed.
+- **The test** now starts at 55 kt with the flaps down and the autopilot on from the first tick. The wings stay within 1.8° to
+  the stall with either part of the revision, and the autopilot goes off at a warning of 0.85, as before. Its assertions aren't changed.
 
 **Part A already misses prediction 7:** the first take-off roll goes from 998 to 1,044 ft, 4.6% longer, where I said under 3%. All
 11 are in the reported run.
+
+## As coded: part B
+
+**It's coded before its ruling, in a commit of its own,** so that a no takes nothing else with it. No long gate and no spin has
+run on it. The step 2 pin with it is `0f0a8530…`, and that tree still gives part A's with part A.
+
+**Every mutation is caught by its own new check:** k left out, k on the flaps too, the 22.5° point left out, 0.82 at 25°, and the
+table given to one sign only. Gate 4 now also checks that no control's effect falls as it deflects, to 0.005%.
+
+**One more test had to be restated, and my list above missed it.** Check C8's test took the rudder's table for (0, 1) and 1 at each
+end, and damaged that. It now sets that table itself, checks it's accepted, and damages it the same nine ways. The refusals it
+expects are unchanged.

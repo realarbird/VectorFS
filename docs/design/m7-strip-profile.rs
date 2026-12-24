@@ -1,8 +1,9 @@
 // The Trainer 180's strip aerodynamics profile (m7-strip-profile.md, option A, as
 // m7-strip-step1.md settles it). Geometry from the profile note's tables; section data from NACA
 // Report 824 (public domain), as the gated passes read it. The flaps' large-deflection factors and
-// cl_max increment are NACA Report 661's (public domain), as m7-strip-flaps.md reads it; the other
-// controls' factors are option (d)'s, 1 at every deflection (m7-strip-step1.md, "The held reads").
+// cl_max increment are NACA Report 661's (public domain), as m7-strip-flaps.md reads it; the elevator's,
+// the rudder's and the ailerons' effect is two NACA wartime reports' (public domain), as
+// m7-strip-profile-revision.md reads them.
 use std::collections::BTreeMap;
 use vfs_core::{
     fdlibm::{acos, sin, tan},
@@ -67,14 +68,18 @@ fn control(
     large_deflection: Vec<[f64; 2]>,
     cl_max_increment: Vec<[f64; 2]>,
 ) -> ControlSpanDefinition {
-    let tau = if control == StripControl::Trim { 1.0 } else { glauert_tau(chord_fraction) };
+    let effect = match control {
+        StripControl::Trim => 1.0,
+        StripControl::Flaps => glauert_tau(chord_fraction),
+        _ => CONTROL_EFFECT * glauert_tau(chord_fraction),
+    };
     ControlSpanDefinition {
         control,
         span_start_m: span[0],
         span_end_m: span[1],
         chord_fraction,
         deflection_per_command_rad: deflection,
-        angle_per_command_rad: tau * deflection,
+        angle_per_command_rad: effect * deflection,
         large_deflection,
         cl_max_increment,
     }
@@ -192,7 +197,8 @@ fn fin(tables: &Tables) -> LiftingSurfaceDefinition {
 }
 
 /// The control tables: the flaps' large-deflection factors and cl_max increment, Report 661's
-/// (m7-strip-flaps.md), and the other controls' factors, option (d)'s.
+/// (m7-strip-flaps.md), and the other controls' factors (m7-strip-profile-revision.md,
+/// part B).
 struct Tables {
     flaps: Vec<[f64; 2]>,
     flaps_cl_max: Vec<[f64; 2]>,
@@ -248,7 +254,7 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
             let key = format!("strips.control.{}.{:?}", s.id, c.control).to_lowercase();
             let (source, method) = control_provenance(c.control);
             // The flaps' tables are read from Report 661's Table I: Published (m7-strip-flaps.md,
-            // section 5). The other controls' are option (d)'s: Estimated.
+            // section 5). The other controls' come from other flaps and gaps than theirs: Estimated.
             let status = if c.control == StripControl::Flaps {
                 ProvenanceStatus::Published
             } else {
@@ -364,10 +370,8 @@ const NACA_0009_METHOD: &str = "Digitized twice, at 300 and 400 dpi, under m7-st
      180°. At ±180° cl and cm are 0 and cd is cd_min.";
 
 /// Each control's provenance. The flaps' factor table and cl_max increment are Report 661's
-/// (m7-strip-flaps.md), Published. The other controls' large-deflection factor is option (d)'s
-/// (m7-strip-step1.md, "If Antigravity declines, option (d)", applied by the lead on 13
-/// December): 1 at every deflection, Estimated; their method says why page 202's factors are
-/// unread.
+/// (m7-strip-flaps.md), Published. The other controls' effect is measured on other flaps than the
+/// trainer's (m7-strip-profile-revision.md, part B): Estimated.
 fn control_provenance(control: StripControl) -> (&'static str, &'static str) {
     match control {
         StripControl::Trim => (
@@ -375,25 +379,32 @@ fn control_provenance(control: StripControl) -> (&'static str, &'static str) {
             "8° of the whole section's angle per unit command, with the elevator's sign",
         ),
         StripControl::Flaps => (FLAPS_SOURCE, FLAPS_METHOD),
-        StripControl::Rudder => (RUDDER_SOURCE, GLAUERT_METHOD),
-        _ => (GLAUERT_SOURCE, GLAUERT_METHOD),
+        StripControl::Rudder => (RUDDER_SOURCE, PLAIN_FLAPS_METHOD),
+        _ => (PLAIN_FLAPS_SOURCE, PLAIN_FLAPS_METHOD),
     }
 }
 
-const GLAUERT_SOURCE: &str = "Glauert's thin-airfoil flap theory, unreduced (m7-strip-step1.md, \
-     answer 5 and option (d))";
+const PLAIN_FLAPS_SOURCE: &str = "NACA ARR L4I11f (Garner, 1944; NTRS 19930092893), figure 4(a): a tail of \
+     aspect ratio 3 with the NACA 0009 and a 0.30c plain flap, its gap 0.005c; and NACA ARR L5C01 (1945; \
+     NTRS 19930092894), figure 2: the section with a 0.40c flap and the same gap. Glauert's thin-airfoil \
+     flap theory for τ (m7-strip-step1.md, answer 5)";
 
-const RUDDER_SOURCE: &str = "Glauert's thin-airfoil flap theory, unreduced (m7-strip-step1.md, \
-     answer 5 and option (d)). Its travel is the 172S's certified 16°10', parallel to the \
+const RUDDER_SOURCE: &str = "NACA ARR L4I11f (Garner, 1944; NTRS 19930092893), figure 4(a): a tail of \
+     aspect ratio 3 with the NACA 0009 and a 0.30c plain flap, its gap 0.005c. Glauert's thin-airfoil flap \
+     theory for τ (m7-strip-step1.md, answer 5). Its travel is the 172S's certified 16°10', parallel to the \
      waterline (EASA type certificate data sheet IM.A.051, issue 11, page 21, item 21; \
      m7-control-travels.md)";
 
-const GLAUERT_METHOD: &str = "Option (d): the section's angle moves by τ times the deflection, \
-     τ from the control's chord fraction, and the large-deflection factor is 1 at every \
-     deflection over the control's range. α_L0(0) is unread under ruling 2(c), because no symbol \
-     was read in both passes. So page 202's r(δ), N₊ and N₋ are unread, along with the ailerons', \
-     elevator's and rudder's factor tables. Report 661's negative rows aren't carried over: the \
-     23012 is cambered and the tails' sections aren't (m7-strip-flaps.md, section 2, the lead).";
+const PLAIN_FLAPS_METHOD: &str = "The section's angle moves by k τ times the deflection, times the \
+     large-deflection factor, with τ from the control's own chord fraction and k = 0.885. Two readers read \
+     each chart (m7-control-factors-reads.json, m7-control-factors-second-read.json): the change of angle at \
+     the same lift, over τ of the chart's own flap times the deflection. k is its least-squares slope through \
+     the origin over 5° and 10°, and the factor is what's left over k, rounded to 0.01 and never over 1 \
+     (m7-strip-profile-revision.md, part B). The elevator's case is a tail at 9° nose up and its chord's \
+     place between 0.30c and 0.40c; the rudder's and the ailerons' is the 0.30c tail at 0°. The elevator's \
+     0.89 at 22.5° is interpolated, not read. Estimated: the trainer's chords are 0.38, 0.28 and 0.26, the \
+     ailerons' wing is cambered, and its gaps aren't known. The section's own moment takes the factor and \
+     not k, which nobody has read for it.";
 
 const FLAPS_SOURCE: &str = "NACA Report 661 (Abbott and Greenberg, \"Tests in the Variable-Density \
      Wind Tunnel of the N.A.C.A. 23012 Airfoil with Plain and Split Flaps\", 1939; NTRS \
@@ -424,7 +435,7 @@ fn surface_inner_span() -> f64 {
 
 /// The control tables (m7-strip-step1.md, "The large-deflection factor, normalized", and "The
 /// elevator's and rudder's tables"). The flaps' are Report 661's (m7-strip-flaps.md); the other
-/// controls' are option (d)'s.
+/// controls' are `factor_tables`'s.
 fn tables() -> Tables {
     let (flaps, flaps_cl_max) = report_661_flaps();
     let factors = factor_tables();
@@ -443,18 +454,25 @@ struct FactorTables {
     rudder: Vec<[f64; 2]>,
 }
 
-/// The ailerons', elevator's and rudder's large-deflection factors: option (d)'s, 1 at every
-/// deflection. Page 202's are unread, since α_L0(0) is unread under ruling 2(c)
-/// (m7-strip-step1.md, "The held reads"), and Report 661's negative rows aren't carried over
-/// (m7-strip-flaps.md, section 2, the lead). An empty table is refused, so a factor of 1
-/// everywhere is written as its points: (0, 1) and each end of the control's range, as `wing`,
-/// `half_tail` and `fin` give it.
+/// The small-deflection effect of the elevator, the rudder and the ailerons over thin-airfoil
+/// theory's: k, the least-squares slope over 5° and 10° of the two charts
+/// (m7-strip-profile-revision.md, part B).
+const CONTROL_EFFECT: f64 = 0.885;
+
+/// The ailerons', elevator's and rudder's large-deflection factors: what's left of the charts'
+/// measured effect over `CONTROL_EFFECT`, never over 1, as (δ°, factor) and the same for both signs
+/// (m7-strip-profile-revision.md, part B). The elevator's 22.5° is interpolated, so that its effect
+/// rises all the way; every other point is read. The ends are the controls' travels, as `wing`,
+/// `half_tail` and `fin` give them.
 fn factor_tables() -> FactorTables {
-    let ones = |range_deg: &[f64]| range_deg.iter().map(|&d| [d * DEG, 1.0]).collect();
+    let both = |points: &[[f64; 2]]| {
+        let side = |sign: f64| points.iter().map(move |&[deg, factor]| [sign * deg * DEG, factor]);
+        side(-1.0).rev().chain([[0.0, 1.0]]).chain(side(1.0)).collect()
+    };
     FactorTables {
-        aileron: ones(&[-20.0, 0.0, 20.0]),
-        elevator: ones(&[-25.0, 0.0, 25.0]),
-        rudder: ones(&[-RUDDER_TRAVEL_DEG, 0.0, RUDDER_TRAVEL_DEG]),
+        aileron: both(&[[10.0, 1.0], [15.0, 0.97], [20.0, 0.92]]),
+        elevator: both(&[[10.0, 1.0], [15.0, 1.0], [20.0, 0.99], [22.5, 0.89], [25.0, 0.81]]),
+        rudder: both(&[[10.0, 1.0], [15.0, 0.97], [RUDDER_TRAVEL_DEG, 0.96]]),
     }
 }
 
