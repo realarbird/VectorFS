@@ -1,8 +1,8 @@
 {
   "airports": 13348,
   "airports.bin": {
-    "bytes": 888199,
-    "sha256": "6b649b5c743882df64e8c31fbf85fb4ffd9870e1ba26f1c3e566224a711f4463"
+    "bytes": 888215,
+    "sha256": "bc31952e0a77cb9307f633184bc13653fc883dc82da3bb2cbfc6bd3b408b333e"
   },
   "counts": {
     "(added) airport: the FAA's alone": 145,
@@ -37,19 +37,19 @@
   },
   "design": "docs/design/m8-every-airport.md",
   "ends by miles of clear final": [
-    2089,
-    504,
-    404,
-    30871
+    2110,
+    506,
+    398,
+    30854
   ],
   "ground": {
-    "bytes": 384224,
-    "sha256": "c1533fc614b24774b6c36bd99dc393e6fee954ea441233f8161f668a979fd522"
+    "bytes": 384225,
+    "sha256": "55c6cb13e95ed8857b0699aa0124276f3cad0ae6b5e68155922028629c23389a"
   },
   "large or medium airports with no usable runway": 927,
   "runways": 16934,
   "runways on ground raised by the geoid": 455,
-  "runways with neither final clear": 326,
+  "runways with neither final clear": 329,
   "sources": [
     {
       "bytes": 12792648,
@@ -91,5 +91,9 @@
     "Snow": 3,
     "Unknown": 518,
     "Unpaved": 144
+  },
+  "what's read of the FAA's zip": {
+    "bytes": 935299,
+    "sha256": "7107ee05b0849bf73a04fa60158eeab2122716557097143d274d6c38baad7a87"
   }
 }

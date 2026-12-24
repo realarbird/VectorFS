@@ -91,8 +91,19 @@ because the ground agrees.
 **Approaches.** Each end gets the longest of 3, 2 or 1 NM from which the ground stays under a
 surface rising 1.5° from the threshold (half the glide path, and never less than 15 m), read from
 the zoom 10 tiles to 600 m beyond the start. Otherwise it gets none, and a flight there starts on the
-runway. 30,871 ends have 3 NM, 404 have 2, 504 have 1 and 2,089 have none. At 326 runways both ends
+runway. 30,854 ends have 3 NM, 398 have 2, 506 have 1 and 2,110 have none. At 329 runways both ends
 have none, Paro (VQPR) among them. Aspen's (KASE) runway 33 has none.
+
+*Amended on 24 December, on the lead's reading of this note.* The ground and the threshold are both
+compared as heights over the sea. The first version compared the tiles as read with the runway as
+raised (below), but the fault that raises a runway depends on the zoom: at Keflavík the zoom 12 tile
+is ArcticDEM's and the zoom 10 one isn't.
+- A zoom 10 tile made from ArcticDEM alone has the geoid taken off.
+- One made from ArcticDEM and another land source is taken as whichever reading is higher, as the
+  header doesn't say which pixels are whose. Of 3,306 zoom 10 tiles read in the far north, 36 are
+  ArcticDEM's alone, 111 are mixed, and the rest hold none.
+- 52 runways' finals changed, and no other value did. Airports by the Ob in Russia gained theirs, and
+  some in Finland, Alaska and Greenland lost one.
 
 **The six aren't in the table's flight data.** `airport_data.rs` stays as it is and wins. The
 database adds only their codes and city, for search.
@@ -108,9 +119,17 @@ northern Canada up to about 49 m too low.
 - Tiles made from other sources agree: Tromsø's, from Norway's survey, do.
 
 Correcting the terrain changes what's drawn over the whole Arctic, and tiles mix sources pixel by
-pixel. That's its own piece of work, and the lead's to schedule.
+pixel. That's its own piece of work, with its own note, after this part.
+
+**It depends on the zoom, too.** Around Keflavík the tiles are ArcticDEM's from zoom 12, mixed at 11,
+and others' at 10 and coarser, so the drawn ground steps by about 65 m where the zoom changes. From
+3 NM out at 1080p the runway and the ground round it are drawn from zoom 14, a node splitting while a
+cell of it covers over 7 pixels. Zoom 10 begins some 90 km off, and the runway's own ground is laid
+over every zoom. At Resolute it's ArcticDEM's from zoom 10.
 
 **Until then,** the database holds true elevations and one bit for each of the 455 runways concerned.
+The bit is decided at zoom 12, from the tiles under the runway's ends and, where its elevations are
+stated, by which reading they fit better. Contact reads zoom 14, which gate 7's flights check.
 The app adds the geoid's height to those, so the runway lies on the ground as drawn. The cost is an
 altimeter that reads wrong there by the same amount: about 217 ft high at Keflavík. When the
 terrain is corrected, that addition goes, and the data doesn't change.
@@ -126,10 +145,13 @@ closes Eastport's (KEPM) runway 14.*
   deflated, little-endian. Coordinates to 1e-7° (about 1 cm), heights to 0.1 m. **At most 1 MiB.**
 - **`ground.csv.gz`** beside it, about 0.4 MiB, not bundled: what the tiles say about each
   candidate runway. It lets the database be rebuilt without 2.3 GB of tiles.
+- **`faa.csv.gz`** beside it, 0.9 MiB, not bundled: the columns and rows the rules read of the FAA's
+  zip, whose link the FAA takes down some cycles later. `cargo xtask airports faa` makes it from the
+  pinned zip, and nothing else needs the zip. *(The lead's answer, in place of a release upload.)*
 - **`manifest.json`:** each source's URL, size and SHA-256, the output's SHA-256, and every count in
   this note.
-- **`cargo xtask airports [--from DIR] [--check]`** fetches the pinned files or takes them from
-  `DIR`, checks their hashes, and writes the database. `--check` compares instead of writing.
+- **`cargo xtask airports [--from DIR] [--check]`** fetches the pinned files, but for the FAA's, or
+  takes them from `DIR`, checks their hashes, and writes the database. `--check` compares instead of writing.
 - **`cargo xtask airports ground --tiles DIR`** rebuilds `ground.csv.gz`, fetching tiles that aren't
   in `DIR`.
 - No new dependency. A small CSV reader and zip reader are written in `xtask`.
@@ -161,7 +183,17 @@ hash and record as today.
 | Unknown | 518 | Bare earth, no paint | Grass's friction |
 
 The contact model has asphalt, grass and water. Gravel, dirt and ice of their own would be M7's.
-A runway's class joins the surface's identity only when it isn't paved, so the six's identities
+**Until then ice brakes far too well:** at the three runways of snow or ice the wheels grip as on
+grass, 0.42, several times what ice gives.
+
+**Below the sea's level** the ground off a runway is classed as water where it's at or under 0 m,
+as at Schiphol, Bar Yehuda and Death Valley. *From the lead's answer:* within a database runway's
+strip, 150 m each side of the centerline and 60 m past each end, it never is. A runway's patch
+already makes its ground grass out to 130 m and half its width, so this reaches only beside runways
+under 40 m wide. The six, and everything outside a strip, are as they were: the grass between
+Schiphol's far taxiways is still water to the wheels.
+
+A database runway says so in the surface's identity, and whether it's paved. The six's identities
 don't move.
 
 ### Paint and lights
@@ -297,7 +329,11 @@ asphalt (2); two ends that don't pair (3); a PAPI on every lighted runway (4); p
 a taxiway light at an unlit field (4); accents not folded (5); nearest worked out without wrapping
 at 180° (5); the raised bit ignored (7).
 
-## Questions for the lead
+## Questions for the lead, and the answers
+
+*Answered on 24 December.* 1: this branch, with its own note, after this part. 2: only within a
+database runway's strip, as above. 3: yes, and the note says what it gets wrong. 4: no; a reduced
+extract is committed. 5: when the stack lands, here.
 
 1. The Arctic terrain fault above: who corrects it, and when?
 2. Off the runway, ground at or below 0 m is classed as water (`surface.rs`, `sample`). That makes

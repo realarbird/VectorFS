@@ -296,17 +296,38 @@ def tile_at(z, lat, lon):
     return (lon + 180) / 360 * n, (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * n
 
 
+SOURCES, GEOID = {}, []                         # each tile's header, and the geoid, for the workers
+
+
+def surveyor(made, geoid):
+    SOURCES.update(made)
+    GEOID.append(load_geoid(geoid))
+
+
+def sea_level(z, x, y, lat, lon):
+    """What turns a tile's height into one over the sea. ArcticDEM's are over the ellipsoid; where a
+    tile holds another land source's too, nobody can say which is where, so the higher is taken."""
+    names = [n.strip().split("/")[0] for n in (SOURCES.get("%d/%d/%d" % (z, x, y)) or "").split(",")]
+    if "pgdc_5m" not in names:
+        return 0.0
+    drop = -GEOID[0](lat, lon)
+    return drop if set(names) <= {"pgdc_5m", "etopo1"} else max(drop, 0.0)
+
+
 def ground_of(job):
     import numpy as np
     r, tiles, arctic = job
 
-    def height(z, lat, lon):
-        x, y = (v * 256 - 0.5 for v in tile_at(z, lat, wrap(lon)))
+    def height(z, lat, lon, change=None):
+        lon = wrap(lon)
+        x, y = (v * 256 - 0.5 for v in tile_at(z, lat, lon))
         x0, y0, total = math.floor(x), math.floor(y), 0.0
         for dx, wx in ((0, 1 - x + x0), (1, x - x0)):
             for dy, wy in ((0, 1 - y + y0), (1, y - y0)):
                 c, d = (x0 + dx) % (256 << z), min(max(y0 + dy, 0), (256 << z) - 1)
                 total += wx * wy * tile(tiles, z, c >> 8, d >> 8)[d & 255, c & 255]
+                if change:
+                    total += wx * wy * change(z, c >> 8, d >> 8, lat, lon)
         return float(total)
 
     p, q, L = r["p"], r["q"], r["L"]
@@ -322,7 +343,7 @@ def ground_of(job):
         w = np.sqrt(1 / np.maximum(off, 0.5))
     row = [*key(r), round(float(c[0]), 2), round(float(c[1]), 2), round(float(np.quantile(off, 0.9)), 2), int(arctic)]
     for end in (0, 1):                          # the least threshold height each approach clears
-        need = [(d, height(10, *at(-d if end == 0 else L + d)) - max(15, d * math.tan(math.radians(1.5))))
+        need = [(d, height(10, *at(-d if end == 0 else L + d), sea_level) - max(15, d * math.tan(math.radians(1.5))))
                 for d in range(200, 6001, 200)]
         row += [round(max(h for d, h in need if d <= nm * NM + 600), 2) for nm in (1, 2, 3)]
     return row
@@ -413,6 +434,7 @@ def fetch(rows, folder, made):
     path = lambda k: f"{folder}/{name(k)}"
     missing = [k for k in wanted(rows) if not os.path.exists(path(k))]
     north = {(12, *(math.floor(v) for v in tile_at(12, *e))) for r in rows for e in (r["p"], r["q"]) if e[0] > 48}
+    north |= {k for k in wanted(rows) if k[0] == 10 and k[2] < tile_at(10, 48, 0)[1]}
 
     def get(k, method):
         ask = urllib.request.Request(f"https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{name(k)}.png", method=method)
@@ -446,7 +468,7 @@ def ground(args):
         return any("pgdc_5m" in (made.get("12/%d/%d" % tuple(math.floor(v) for v in tile_at(12, *e))) or "")
                    for e in (r["p"], r["q"]))
     kept.sort(key=lambda r: (math.floor(r["p"][0]), r["p"][1]))
-    with Pool(4) as pool:
+    with Pool(4, surveyor, (made, args.geoid)) as pool:
         table = pool.map(ground_of, [(r, args.tiles, arctic(r)) for r in kept], chunksize=100)
     table.sort()
     with open(args.out, "w", encoding="utf-8", newline="") as f:
@@ -508,7 +530,7 @@ def heights(airports, rows, ground, geoid, out):
         r["start"] = []
         for end in (0, 1):                      # 3, 2 or 1 NM out, or 0: start on the runway
             n = 0
-            while n < 3 and need[3 * end + n] <= r["z"][end] + s:
+            while n < 3 and need[3 * end + n] <= r["z"][end]:
                 n += 1
             r["start"].append(n)
         kept.append(r)
@@ -593,13 +615,13 @@ def main():
         s = sub.add_parser(name)
         s.add_argument("--sources", required=True)
         s.add_argument("--out", required=True)
+        s.add_argument("--geoid", default=os.path.join(here, "../../public/assets/geoid-egm96-15.pgm"))
         if name == "ground":
             s.add_argument("--tiles", required=True)
             s.add_argument("--tile-sources", required=True)
         else:
             s.add_argument("--ground", required=True)
             s.add_argument("--airports", help="also write the airports kept, with their codes")
-            s.add_argument("--geoid", default=os.path.join(here, "../../public/assets/geoid-egm96-15.pgm"))
     args = top.parse_args()
     csv.field_size_limit(1 << 24)
     (ground if args.command == "ground" else table)(args)

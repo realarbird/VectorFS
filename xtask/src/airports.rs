@@ -1,7 +1,10 @@
 //! `cargo xtask airports`: the airport database (docs/design/m8-every-airport.md), made from
 //! pinned files and from what the elevation tiles say of the ground.
 //! - `airports [--from DIR] [--check]` writes `airports.bin` and its manifest, or with `--check`
-//!   compares them with the ones there. The pinned files are taken from `DIR`, or else fetched.
+//!   compares them with the ones there. The pinned files are taken from `DIR`, or else fetched;
+//!   the FAA's isn't needed, only what's kept of it.
+//! - `airports faa [--from DIR] [--check]` does the same for `faa.csv.gz`, what the rules read of
+//!   the FAA's zip.
 //! - `airports ground --tiles DIR [--from DIR] [--check]` does the same for `ground.csv.gz`, the
 //!   tiles taken from `DIR` (`<z>/<x>/<y>`), or else fetched into it.
 //! - `airports dump --runways FILE --airports FILE` writes what `airports.bin` holds in the form
@@ -58,7 +61,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
-            "ground" | "dump" => what = arg,
+            "faa" | "ground" | "dump" => what = arg,
             "--check" => check = true,
             "--from" | "--tiles" | "--runways" | "--airports" => {
                 let path = rest.next().ok_or_else(|| format!("{arg} needs a path"))?;
@@ -70,27 +73,43 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let from = flags.get("--from").map(PathBuf::as_path);
     match what {
         "ground" => make_ground(from, flags.get("--tiles").ok_or("ground needs --tiles DIR")?, check),
+        "faa" => make_extract(from, check),
         "dump" => dump(flags.get("--runways"), flags.get("--airports")),
         _ => make_table(from, check),
     }
 }
 
+fn make_extract(from: Option<&Path>, check: bool) -> Result<(), String> {
+    let packed = table::gzip(sources::faa_extract(from)?.as_bytes()).map_err(|e| e.to_string())?;
+    put(&folder().join(sources::EXTRACT), &packed, check)
+}
+
+/// A gzipped text beside the database, and its bytes as they are.
+fn kept(name: &str) -> Result<(String, Vec<u8>), String> {
+    let packed = read(&folder().join(name))?;
+    let text = table::gunzip(&packed).map_err(|e| format!("{name}: {e}"))?;
+    Ok((String::from_utf8(text).map_err(|e| format!("{name}: {e}"))?, packed))
+}
+
+fn geoid() -> Result<Geoid, String> {
+    Geoid::parse_pgm(&read(&root().join("public/assets/geoid-egm96-15.pgm"))?).map_err(|e| e.to_string())
+}
+
 fn make_ground(from: Option<&Path>, tiles: &Path, check: bool) -> Result<(), String> {
-    let sources = sources::load(from)?;
+    let sources = sources::load(from, &kept(sources::EXTRACT)?.0)?;
     let (airports, rows, mut counts) = rules::candidates(&sources);
     let rows = rules::shaped(&airports, rows, &mut counts);
-    let text = ground::write(&ground::survey(&rows, tiles)?);
+    let text = ground::write(&ground::survey(&rows, tiles, &geoid()?)?);
     let packed = table::gzip(text.as_bytes()).map_err(|e| e.to_string())?;
     put(&folder().join("ground.csv.gz"), &packed, check)
 }
 
 fn make_table(from: Option<&Path>, check: bool) -> Result<(), String> {
-    let sources = sources::load(from)?;
-    let packed = read(&folder().join("ground.csv.gz"))?;
-    let ground = table::gunzip(&packed).map_err(|e| e.to_string())?;
-    let ground = ground::read(&String::from_utf8(ground).map_err(|e| e.to_string())?)?;
-    let geoid = Geoid::parse_pgm(&read(&root().join("public/assets/geoid-egm96-15.pgm"))?)
-        .map_err(|e| e.to_string())?;
+    let (extract, faa) = kept(sources::EXTRACT)?;
+    let sources = sources::load(from, &extract)?;
+    let (ground, packed) = kept("ground.csv.gz")?;
+    let ground = ground::read(&ground)?;
+    let geoid = geoid()?;
     let (airports, rows, mut counts) = rules::candidates(&sources);
     let rows = rules::shaped(&airports, rows, &mut counts);
     let rows = rules::grounded(&airports, rows, &ground, &geoid, &mut counts)?;
@@ -100,12 +119,12 @@ fn make_table(from: Option<&Path>, check: bool) -> Result<(), String> {
     if bytes.len() > MOST_BYTES {
         return Err(format!("the database is {} bytes, over its {MOST_BYTES}", bytes.len()));
     }
-    let manifest = manifest(&table, &bytes, &packed, &counts);
+    let manifest = manifest(&table, &bytes, [&faa, &packed], &counts);
     put(&folder().join("airports.bin"), &bytes, check)?;
     put(&folder().join("manifest.json"), manifest.as_bytes(), check)
 }
 
-fn manifest(table: &Table, bytes: &[u8], ground: &[u8], counts: &Counts) -> String {
+fn manifest(table: &Table, bytes: &[u8], [faa, ground]: [&[u8]; 2], counts: &Counts) -> String {
     let runways: Vec<_> = table.airports.iter().flat_map(|a| &a.runways).collect();
     let mut surfaces: BTreeMap<&str, u64> = BTreeMap::new();
     let mut finals = [0_u64; 4];
@@ -121,6 +140,7 @@ fn manifest(table: &Table, bytes: &[u8], ground: &[u8], counts: &Counts) -> Stri
         "sources": sources::PINS.iter().map(|pin| json!({
             "name": pin.name, "url": pin.url, "bytes": pin.bytes, "sha256": pin.sha256,
         })).collect::<Vec<_>>(),
+        "what's read of the FAA's zip": { "sha256": sha256(faa), "bytes": faa.len() },
         "ground": { "sha256": sha256(ground), "bytes": ground.len() },
         "airports.bin": { "sha256": sha256(bytes), "bytes": bytes.len() },
         "runways": runways.len(),

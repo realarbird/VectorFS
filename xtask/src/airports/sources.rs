@@ -1,6 +1,7 @@
 //! The pinned files the airport database is made from, and readers for their formats.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
@@ -51,7 +52,49 @@ pub const PINS: [Pin; 5] = [
     },
 ];
 
-/// The pinned files' contents, unpacked.
+/// The FAA's zip, which it takes down some cycles later. What's read of it is kept in `EXTRACT`.
+const FAA_ZIP: &str = "24_Dec_2026_APT_CSV.zip";
+pub const EXTRACT: &str = "faa.csv.gz";
+/// The files in it that the rules read, and the columns they read, of land airports' rows.
+const FAA_READ: [(&str, &[&str]); 3] = [
+    (
+        "APT_BASE.csv",
+        &[
+            "SITE_NO",
+            "ARPT_ID",
+            "ICAO_ID",
+            "ARPT_NAME",
+            "CITY",
+            "LAT_DECIMAL",
+            "LONG_DECIMAL",
+            "ELEV",
+            "ARPT_STATUS",
+            "BCN_LENS_COLOR",
+        ],
+    ),
+    ("APT_RWY.csv", &["SITE_NO", "RWY_ID", "RWY_LEN", "RWY_WIDTH", "SURFACE_TYPE_CODE", "RWY_LGT_CODE"]),
+    (
+        "APT_RWY_END.csv",
+        &[
+            "SITE_NO",
+            "RWY_ID",
+            "RWY_END_ID",
+            "LAT_DECIMAL",
+            "LONG_DECIMAL",
+            "RWY_END_ELEV",
+            "DISPLACED_THR_LEN",
+            "RWY_MARKING_TYPE_CODE",
+            "VGSI_CODE",
+            "VISUAL_GLIDE_PATH_ANGLE",
+            "APCH_LGT_SYSTEM_CODE",
+            "RWY_END_LGTS_FLAG",
+            "CNTRLN_LGTS_AVBL_FLAG",
+            "TDZ_LGT_AVBL_FLAG",
+        ],
+    ),
+];
+
+/// The pinned files' contents, unpacked. The FAA's hold land airports alone.
 pub struct Sources {
     pub airports: Csv,
     pub runways: Csv,
@@ -85,10 +128,47 @@ pub fn check(pin: &Pin, bytes: &[u8], whence: &str) -> Result<(), String> {
     Err(format!("{whence} isn't the pinned {}: {} bytes, SHA-256 {hash}", pin.name, bytes.len()))
 }
 
-pub fn load(from: Option<&Path>) -> Result<Sources, String> {
+/// What the rules read of the FAA's zip: each file as CSV, under a line with its name.
+pub fn faa_extract(from: Option<&Path>) -> Result<String, String> {
+    let pin = PINS.iter().find(|pin| pin.name == FAA_ZIP).expect("the FAA's is pinned");
+    let zip = pinned(pin, from, &Network::default())?;
+    let mut out = String::new();
+    for (name, columns) in FAA_READ {
+        // The FAA writes Latin-1, whose bytes are its characters.
+        let text: String = unzip(&zip, name)?.iter().map(|&b| char::from(b)).collect();
+        let csv = Csv::parse(&text)?;
+        writeln!(out, "# {name}\n{}", columns.join(",")).expect("a string");
+        for row in csv.rows().filter(|row| row.text("SITE_TYPE_CODE") == "A") {
+            let cells: Vec<String> = columns.iter().map(|column| quoted(row.text(column))).collect();
+            out.push_str(&cells.join(","));
+            out.push('\n');
+        }
+    }
+    Ok(out)
+}
+
+/// A cell as CSV has it.
+fn quoted(cell: &str) -> String {
+    if cell.contains(['"', ',', '\n', '\r']) {
+        format!("\"{}\"", cell.replace('"', "\"\""))
+    } else {
+        cell.to_owned()
+    }
+}
+
+/// The part of an extract under `name`. A row's first cell is a site's number, never a `#`.
+fn part<'a>(extract: &'a str, name: &str) -> Result<&'a str, String> {
+    let title = format!("# {name}\n");
+    let start = extract.find(&title).ok_or_else(|| format!("the FAA extract has no {name}"))? + title.len();
+    let rest = &extract[start..];
+    Ok(rest.find("\n# ").map_or(rest, |end| &rest[..=end]))
+}
+
+/// The pinned files, but for the FAA's, whose `extract` stands in for it.
+pub fn load(from: Option<&Path>, extract: &str) -> Result<Sources, String> {
     let network = Network::default();
     let mut files = HashMap::new();
-    for pin in &PINS {
+    for pin in PINS.iter().filter(|pin| pin.name != FAA_ZIP) {
         files.insert(pin.name, pinned(pin, from, &network)?);
     }
     let utf8 = |name: &str| {
@@ -96,23 +176,19 @@ pub fn load(from: Option<&Path>) -> Result<Sources, String> {
             .map_err(|e| format!("{name}: {e}"))
             .and_then(|t| Csv::parse(&t))
     };
-    // The FAA writes Latin-1, whose bytes are its characters.
-    let faa = |name: &str| {
-        let bytes = unzip(&files["24_Dec_2026_APT_CSV.zip"], name)?;
-        Csv::parse(&bytes.iter().map(|&b| char::from(b)).collect::<String>())
-    };
     let model = unzip(&files["WMM2025COF.zip"], "WMM2025.COF")?;
     let bundled = crate::root().join("crates/vfs-world/data/magnetic/WMM2025.COF");
     if fs::read(&bundled).map_err(|e| format!("{}: {e}", bundled.display()))? != model {
         return Err("the bundled WMM2025.COF isn't NOAA's".to_owned());
     }
+    let [faa_base, faa_runways, faa_ends] = FAA_READ.map(|(name, _)| Csv::parse(part(extract, name)?));
     Ok(Sources {
         airports: utf8("airports.csv")?,
         runways: utf8("runways.csv")?,
         countries: utf8("countries.csv")?,
-        faa_base: faa("APT_BASE.csv")?,
-        faa_runways: faa("APT_RWY.csv")?,
-        faa_ends: faa("APT_RWY_END.csv")?,
+        faa_base: faa_base?,
+        faa_runways: faa_runways?,
+        faa_ends: faa_ends?,
     })
 }
 
@@ -233,6 +309,19 @@ mod tests {
         assert_eq!((rows[1].text("a"), rows[1].number("b")), ("", None));
         assert!(Csv::parse("a,b\n1\"").is_err());
         assert!(Csv::parse("a,b,c\n1,2\n").is_err());
+    }
+
+    #[test]
+    fn an_extracts_parts_read_back() {
+        let extract = format!("# A.csv\nN,V\n1,{}\n2,\n# B.csv\nN,V\n3,x\n", quoted("a \"b\",\n# c"));
+        let csv = Csv::parse(part(&extract, "B.csv").unwrap()).unwrap();
+        assert_eq!(csv.rows().map(|r| r.text("V").to_owned()).collect::<Vec<_>>(), ["x"]);
+        assert!(part(&extract, "C.csv").is_err());
+        assert_eq!(quoted("PLAIN"), "PLAIN");
+        assert_eq!(
+            Csv::parse(&format!("N\n{}\n", quoted("a \"b\", c"))).unwrap().rows().next().unwrap().text("N"),
+            "a \"b\", c"
+        );
     }
 
     #[test]

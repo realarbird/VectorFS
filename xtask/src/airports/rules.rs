@@ -211,15 +211,16 @@ pub fn candidates(sources: &Sources) -> (Airports, Vec<Candidate>, Counts) {
     for r in sources.runways.rows() {
         ours.entry(r.text("airport_ref")).or_default().push(r);
     }
-    let land = |r: &Row| r.text("SITE_TYPE_CODE") == "A";
     let mut ends: HashMap<(&str, &str), HashMap<&str, Row>> = HashMap::new();
-    for e in sources.faa_ends.rows().filter(land) {
+    for e in sources.faa_ends.rows() {
         ends.entry((e.text("SITE_NO"), e.text("RWY_ID"))).or_default().insert(e.text("RWY_END_ID"), e);
     }
-    let mut faa: BTreeMap<&str, FaaSite> = (sources.faa_base.rows().filter(land))
+    let mut faa: BTreeMap<&str, FaaSite> = sources
+        .faa_base
+        .rows()
         .map(|base| (base.text("SITE_NO"), FaaSite { base, runways: Vec::new() }))
         .collect();
-    for w in sources.faa_runways.rows().filter(land) {
+    for w in sources.faa_runways.rows() {
         if let Some(site) = faa.get_mut(w.text("SITE_NO")) {
             let ends = ends.remove(&(w.text("SITE_NO"), w.text("RWY_ID"))).unwrap_or_default();
             site.runways.push((w, ends));
@@ -596,9 +597,8 @@ pub fn grounded(
             count(counts, &format!("runway: {why}"));
             continue;
         }
-        let raise = if r.raised { raise } else { 0.0 };
         r.finals = std::array::from_fn(|end| {
-            said.needs[end].iter().take_while(|need| **need <= r.heights[end] + raise).count() as u8
+            said.needs[end].iter().take_while(|need| **need <= r.heights[end]).count() as u8
         });
         kept.push(r);
     }

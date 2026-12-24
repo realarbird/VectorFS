@@ -9,9 +9,10 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use vfs_world::geoid::Geoid;
 use vfs_world::seed::Network;
 use vfs_world::stream::{TERRARIUM_URL, tile_path};
-use vfs_world::tiles::{TILE_SIZE, TerrainTile, TileKey, mercator_u, mercator_v};
+use vfs_world::tiles::{TILE_SIZE, TerrainTile, TileKey, inverse_mercator_v, mercator_u, mercator_v};
 use vfs_world::vfs_core::fdlibm::oracle as math;
 use vfs_world::vfs_core::math::DEG;
 
@@ -27,8 +28,10 @@ const CLEAR_SLOPE: f64 = 1.5 * DEG;
 const CLEAR_LEAST_M: f64 = 15.0;
 const BEYOND_START_M: f64 = 600.0;
 /// ArcticDEM's name in the header that says what a tile was made from, and how far south it's
-/// looked for.
+/// looked for. Its heights are over the ellipsoid, and every other source's are over the sea.
 const ARCTIC: &str = "pgdc_5m";
+/// The seabed's, which gives a tile no ground.
+const SEABED: &str = "etopo1";
 const ARCTIC_LATITUDE: f64 = 48.0;
 const MADE_FROM: &str = "x-amz-meta-x-imagery-sources";
 const WORKERS: usize = 4;
@@ -41,9 +44,9 @@ pub struct Ground {
     pub ends: [f64; 2],
     /// Nine tenths of the samples lie within this of it.
     pub rough: f64,
-    /// Whether its tiles are ArcticDEM's, whose heights are over the ellipsoid.
+    /// Whether its zoom 12 tiles hold ArcticDEM's heights, which are over the ellipsoid.
     pub arctic: bool,
-    /// By end, the least threshold height that clears 1, 2 and 3 NM of final.
+    /// By end, the least threshold height over the sea that clears 1, 2 and 3 NM of final.
     pub needs: [[f64; 3]; 2],
 }
 
@@ -175,7 +178,43 @@ fn height(tiles: &mut Tiles, (lat, lon): (f64, f64), zoom: u8) -> Result<f64, St
         .try_fold(0.0, |sum, (key, pixel, weight)| Ok(sum + weight * f64::from(tiles(key)?.heights()[pixel])))
 }
 
-fn measure(r: &Candidate, arctic: bool, tiles: &mut Tiles) -> Result<Ground, String> {
+/// Whose heights a tile holds, by the header that says what it was made from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Made {
+    /// Over the sea.
+    Sea,
+    /// ArcticDEM's alone.
+    Arctic,
+    /// ArcticDEM's in places, and another's in others. The header doesn't say which are where.
+    Mixed,
+}
+
+fn made(header: Option<&str>) -> Made {
+    let header = header.unwrap_or_default();
+    let mut lands = header.split(',').map(str::trim).filter(|s| !s.is_empty() && !s.starts_with(SEABED));
+    match (header.contains(ARCTIC), lands.all(|s| s.starts_with(ARCTIC))) {
+        (false, _) => Made::Sea,
+        (true, true) => Made::Arctic,
+        (true, false) => Made::Mixed,
+    }
+}
+
+/// How far a tile's ground can be over the sea above what it reads, where the geoid is `geoid`
+/// over the ellipsoid. A mixed tile's is taken as whichever is higher.
+fn over_the_sea(made: Made, geoid: f64) -> f64 {
+    match made {
+        Made::Sea => 0.0,
+        Made::Arctic => -geoid,
+        Made::Mixed => (-geoid).max(0.0),
+    }
+}
+
+fn measure(
+    r: &Candidate,
+    arctic: bool,
+    tiles: &mut Tiles,
+    lift: &dyn Fn(TileKey, (f64, f64)) -> f64,
+) -> Result<Ground, String> {
     let n = along_samples(r);
     let heights: Vec<f64> = (0..=n)
         .map(|i| height(tiles, at(r, r.length * i as f64 / n as f64), ALONG_ZOOM))
@@ -185,7 +224,12 @@ fn measure(r: &Candidate, arctic: bool, tiles: &mut Tiles) -> Result<Ground, Str
     for (end, needs) in needs.iter_mut().enumerate() {
         for d in final_distances() {
             let clear = (d * math::tan(CLEAR_SLOPE)).max(CLEAR_LEAST_M);
-            let need = height(tiles, at(r, before(r, end, d)), FINAL_ZOOM)? - clear;
+            let spot = at(r, before(r, end, d));
+            let lift: f64 = pixels(spot.0, spot.1, FINAL_ZOOM)
+                .into_iter()
+                .map(|(key, _, weight)| weight * lift(key, spot))
+                .sum();
+            let need = height(tiles, spot, FINAL_ZOOM)? + lift - clear;
             for (miles, needs) in needs.iter_mut().enumerate() {
                 if d <= (miles + 1) as f64 * NAUTICAL_MILE_M + BEYOND_START_M {
                     *needs = needs.max(need);
@@ -196,12 +240,18 @@ fn measure(r: &Candidate, arctic: bool, tiles: &mut Tiles) -> Result<Ground, Str
     Ok(Ground { ends, rough, arctic, needs })
 }
 
-/// The zoom 12 tile under each of a runway's ends, in the far north, whose makers are asked for.
+/// The zoom 12 tile under each of a runway's ends, in the far north. Whether the runway is raised
+/// is decided by them.
 fn northern(r: &Candidate) -> impl Iterator<Item = TileKey> + '_ {
     r.ends
         .iter()
         .filter(|end| end[0] > ARCTIC_LATITUDE)
         .filter_map(|end| TileKey::at(end[0] * DEG, end[1] * DEG, ALONG_ZOOM).ok())
+}
+
+/// Whether a tile's north edge is far enough north to hold ArcticDEM's heights.
+fn reaches_north(key: TileKey) -> bool {
+    inverse_mercator_v(f64::from(key.y) / f64::from(1_u32 << key.z)) > ARCTIC_LATITUDE * DEG
 }
 
 /// Runs `job` on each item over `threads` threads; the first error stops them.
@@ -230,7 +280,7 @@ fn each<T: Sync>(
 /// Every candidate's ground from the tiles in `folder` (`<z>/<x>/<y>`, as the app's cache keeps
 /// them), fetching what isn't there. `folder/made-from.json` keeps what the northern tiles were
 /// made from, which only their HTTP headers say.
-pub fn survey(candidates: &[Candidate], folder: &Path) -> Result<GroundTable, String> {
+pub fn survey(candidates: &[Candidate], folder: &Path, geoid: &Geoid) -> Result<GroundTable, String> {
     let network = Network::default();
     let mut wanted = BTreeSet::new();
     for r in candidates {
@@ -258,20 +308,26 @@ pub fn survey(candidates: &[Candidate], folder: &Path) -> Result<GroundTable, St
     })?;
 
     let kept = folder.join("made-from.json");
-    let made: BTreeMap<String, Option<String>> =
+    let headers: BTreeMap<String, Option<String>> =
         fs::read(&kept).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    let made = Mutex::new(made);
-    let ask: BTreeSet<TileKey> = candidates.iter().flat_map(northern).collect();
+    let headers = Mutex::new(headers);
+    let mut ask: BTreeSet<TileKey> = candidates.iter().flat_map(northern).collect();
+    ask.extend(wanted.iter().filter(|key| key.z == FINAL_ZOOM && reaches_north(**key)));
     let ask: Vec<TileKey> =
-        ask.into_iter().filter(|key| !made.lock().expect("no panic").contains_key(&key.name())).collect();
+        ask.into_iter().filter(|key| !headers.lock().expect("no panic").contains_key(&key.name())).collect();
     each(&ask, FETCHERS, |key| {
         let said = network.header_of(&url(key), MADE_FROM).map_err(|e| format!("{}: {e}", key.name()))?;
-        made.lock().expect("no panic").insert(key.name(), said);
+        headers.lock().expect("no panic").insert(key.name(), said);
         Ok(())
     })?;
-    let made = made.into_inner().expect("no panic");
-    fs::write(&kept, serde_json::to_string(&made).expect("strings are JSON"))
+    let headers = headers.into_inner().expect("no panic");
+    fs::write(&kept, serde_json::to_string(&headers).expect("strings are JSON"))
         .map_err(|e| format!("{}: {e}", kept.display()))?;
+    let made_from = |key: TileKey| made(headers.get(&key.name()).and_then(Option::as_deref));
+    let lift = |key: TileKey, (lat, lon): (f64, f64)| match made_from(key) {
+        Made::Sea => 0.0,
+        other => over_the_sea(other, geoid.sample(lat, lon)),
+    };
 
     // Neighbors are taken together, so a worker's few tiles serve many runways.
     let mut order: Vec<&Candidate> = candidates.iter().collect();
@@ -293,10 +349,8 @@ pub fn survey(candidates: &[Candidate], folder: &Path) -> Result<GroundTable, St
             Ok(tile)
         };
         for r in *batch {
-            let arctic = northern(r).any(|key| {
-                made.get(&key.name()).and_then(Option::as_deref).is_some_and(|m| m.contains(ARCTIC))
-            });
-            let ground = measure(r, arctic, &mut tiles)?;
+            let arctic = northern(r).any(|key| made_from(key) != Made::Sea);
+            let ground = measure(r, arctic, &mut tiles, &lift)?;
             table.lock().expect("no panic").insert(r.key(), ground);
         }
         Ok(())
@@ -331,6 +385,23 @@ mod tests {
         let table: GroundTable = [(("00AN".to_owned(), "03/21".to_owned()), ground)].into();
         assert_eq!(read(&write(&table)).unwrap(), table);
         assert!(read("00AN,03/21,1.0").is_err());
+    }
+
+    /// Keflavík's zoom 10 tile is over the sea and its zoom 12 one isn't: the geoid comes off the
+    /// one alone.
+    #[test]
+    fn the_geoid_comes_off_arcticdem_alone() {
+        let arctic = "pgdc_5m/14_51_2_2_5m_v2.0.tif, pgdc_5m/14_51_2_1_5m_v2.0.tif";
+        for (header, whose, iceland, nunavut) in [
+            (None, Made::Sea, 0.0, 0.0),
+            (Some("eudem/a.tif, gmted/b.tif, etopo1/c.tif"), Made::Sea, 0.0, 0.0),
+            (Some(arctic), Made::Arctic, -65.0, 49.0),
+            (Some("pgdc_5m/a.tif, etopo1/c.tif"), Made::Arctic, -65.0, 49.0),
+            (Some("nrcan_cdem/a.tif, pgdc_5m/b.tif"), Made::Mixed, 0.0, 49.0),
+        ] {
+            assert_eq!(made(header), whose, "{header:?}");
+            assert_eq!([over_the_sea(whose, 65.0), over_the_sea(whose, -49.0)], [iceland, nunavut]);
+        }
     }
 
     #[test]
