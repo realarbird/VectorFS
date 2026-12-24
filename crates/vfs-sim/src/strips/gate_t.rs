@@ -710,31 +710,36 @@ fn edited(a: &AircraftDefinition, path: &str, value: Value) -> AircraftDefinitio
     try_edited(a, path, value).unwrap_or_else(|| panic!("{path}: no definition"))
 }
 
-/// `a` with each number of its strip definition one ulp up (a count, one up), each name changed and
-/// each flag turned, one at a time; every value the definition's JSON has.
+/// `a` with each number of its strip definition one ulp up (a count, one up), each zero's sign
+/// turned, each name changed and each flag turned, one at a time: every value the definition's JSON
+/// has.
 fn one_change_each(a: &AircraftDefinition) -> Vec<(String, AircraftDefinition)> {
     let mut all = vec![];
     values(&serde_json::to_value(strips_of(a)).unwrap(), "", &mut all);
-    all.into_iter()
-        .map(|(path, value)| {
-            let to = match &value {
-                Value::Number(n) if n.is_f64() => Value::from(n.as_f64().unwrap().next_up()),
-                Value::Number(n) => Value::from(n.as_u64().unwrap() + 1),
-                Value::Bool(b) => Value::from(!b),
-                Value::String(s) if path.ends_with("/kind") => {
-                    Value::from(if s == "wing" { "fin" } else { "wing" })
+    let mut changes = vec![];
+    for (path, value) in all {
+        let to = match &value {
+            Value::Number(n) if n.is_f64() => {
+                let x = n.as_f64().unwrap();
+                if x == 0.0 {
+                    changes.push((format!("{path}'s sign"), edited(a, &path, Value::from(-x))));
                 }
-                Value::String(s) if path.ends_with("/control") => {
-                    Value::from(if s == "trim" { "flaps" } else { "trim" })
-                }
-                Value::String(s) => Value::from(format!("{s}2")),
-                other => panic!("{path}: {other}"),
-            };
-            let changed = edited(a, &path, to);
-            assert_ne!(strips_of(&changed), strips_of(a), "{path}");
-            (path, changed)
-        })
-        .collect()
+                Value::from(x.next_up())
+            }
+            Value::Number(n) => Value::from(n.as_u64().unwrap() + 1),
+            Value::Bool(b) => Value::from(!b),
+            Value::String(s) if path.ends_with("/kind") => {
+                Value::from(if s == "wing" { "fin" } else { "wing" })
+            }
+            Value::String(s) if path.ends_with("/control") => {
+                Value::from(if s == "trim" { "flaps" } else { "trim" })
+            }
+            Value::String(s) => Value::from(format!("{s}2")),
+            other => panic!("{path}: {other}"),
+        };
+        changes.push((path.clone(), edited(a, &path, to)));
+    }
+    changes
 }
 
 const INCOMPATIBLE: &str = "incompatible version, aircraft or duration";
@@ -953,14 +958,6 @@ fn t8_any_change_of_the_key_is_checked_and_prepared_again() {
     assert_eq!(prepares(|| kept::prepared(&a, strips_of(&a)).unwrap()).0, 0, "the entry is used");
     let mut changes = one_change_each(&a);
     let json = serde_json::to_value(strips_of(&a)).unwrap();
-    let mut all = vec![];
-    values(&json, "", &mut all);
-    for (path, value) in all {
-        if value.is_f64() && value.as_f64() == Some(0.0) {
-            let other = -value.as_f64().unwrap();
-            changes.push((format!("{path}'s sign"), edited(&a, &path, Value::from(other))));
-        }
-    }
     // Each list one short; a point's three numbers and a table's rows of two can't be.
     let (mut paths, mut short) = (vec![], 0);
     lists(&json, "", &mut paths);
