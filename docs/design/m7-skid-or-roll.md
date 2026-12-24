@@ -36,7 +36,7 @@ profile, and the revision's airplane wouldn't pass through those. **This note wi
   35°: C_l and C_n. The question is whether both ever come under the airplane's 0.003 and 0.005 together. The rudder is tried at 20°, where the plot's axis ends, and at 25°.
   - **Why from 10°.** The vane averages 32° over those 3 s. With the wings level it reads 8 to 16° too high, by the report's own pitch and climb angle (m7-stall-spin-diagnosis.md), so that puts the
     airplane at 16 to 24°. Nobody has measured the error in a skid. 10° allows for one of 22°, and it's below the model's stall, so the sweep covers a wing that hasn't stalled too.
-  - **Why the sideslip from 15°.** That vane read 5 to 8° before the rudder went in, with the wings nearly level. If that's its own offset, the skid's 28 to 33° is really 20 to 28°.
+  - **Why the sideslip from 15°.** That vane read 5 to 8° before the rudder went in, with the wings nearly level. If that's its own offset, the skid's 27 to 33° is really 19 to 28°.
 - **K3, the parts of that balance.** The roll from sideslip alone, and from 10° of aileron alone, against α from 8 to 36°.
 - **Beside K3, a search for measurements** of either past the stall, on a high-wing airplane of this shape. NASA CR-3097's model B is one place to look. Nothing is chosen for how it changes a spin.
 
