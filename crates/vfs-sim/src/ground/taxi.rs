@@ -834,14 +834,8 @@ impl Taxi {
             checked_controls(&Controls { systems: controls.systems.or(live.running), ..*controls })?;
         let accepted = (self.legacy.clone(), live.memory.clone(), self.state, live.strips.clone());
         *self.strips_failure.borrow_mut() = None;
-        let result = if PRODUCTION.get() {
-            if matches!(self.air, Air::Strips(_)) {
-                return Err(SimError::InvalidInput("production flies the legacy air").into());
-            }
-            self.advance_production(&controls)
-        } else {
-            self.advance_live(&controls)
-        };
+        let result =
+            if PRODUCTION.get() { self.advance_production(&controls) } else { self.advance_live(&controls) };
         if result.is_ok() {
             TRACE.with_borrow_mut(|trace| {
                 if let Some(trace) = trace {
@@ -864,6 +858,9 @@ impl Taxi {
                             .map(|v| v.to_bits())
                             .collect();
                         line.push_str(&format!(" {bits:x?}"));
+                        // And the contact tick's mean force, which the sensors read.
+                        let mean = self.live.as_ref().and_then(|l| l.mean_force);
+                        line.push_str(&format!(" {:x?}", mean.map(|f| f.map(f64::to_bits))));
                     }
                     trace.push(line);
                 }
@@ -916,14 +913,19 @@ impl Taxi {
                 self.profile.clone()
             }
         };
+        // With the strips' air, their definition and memory (m7-strip-step5.md, gate S5).
+        let (model_id, strips) = match &self.air {
+            Air::Legacy => (super::live::MODEL_ID, None),
+            Air::Strips(harness) => (crate::strips::live::GROUND_MODEL_ID, Some(harness.d.clone())),
+        };
         let installation = AircraftDefinition {
             flight_model: Some(FlightModelDefinition {
                 schema_version: FLIGHT_MODEL_SCHEMA_VERSION,
-                model_id: super::live::MODEL_ID.into(),
+                model_id: model_id.into(),
                 revision: 1,
                 ground: Some(profile.clone()),
                 wind: None,
-                strips: None,
+                strips,
                 provenance: Default::default(),
             }),
             ..self.aircraft.clone()
@@ -932,7 +934,7 @@ impl Taxi {
             flight_model: Some(FlightModelState {
                 ground: Some(live.memory.clone()),
                 wind: None,
-                strips: None,
+                strips: live.strips.clone(),
             }),
             ..self.legacy.clone()
         };
@@ -949,7 +951,9 @@ impl Taxi {
         let (env, profile, installation, public) = self.production()?;
         let admit = super::live::Admit::new();
         admit.fault_at_substep(live.fault_at_substep);
-        let result = super::live::advance_observed(
+        let on_strips = matches!(self.air, Air::Strips(_));
+        let strips_admit = on_strips.then(crate::strips::live::Admit::new);
+        let result = super::live::advance_measured(
             &public,
             controls,
             &env,
@@ -958,13 +962,14 @@ impl Taxi {
             PHYSICS_DT,
             false,
         );
-        drop(admit);
-        let (next, substeps) = result?;
-        let memory =
-            next.flight_model.clone().and_then(|f| f.ground).ok_or(SimError::InvalidInput("taxi memory"))?;
+        drop((admit, strips_admit));
+        let (next, substeps, mean) = result?;
+        let model = next.flight_model.clone().ok_or(SimError::InvalidInput("taxi memory"))?;
+        let memory = model.ground.ok_or(SimError::InvalidInput("taxi memory"))?;
         self.resume(SimulationState { flight_model: None, ..next }, memory)?;
         if let Some(live) = &mut self.live {
-            live.mean_force = None;
+            live.strips = model.strips;
+            live.mean_force = mean.filter(|_| on_strips);
         }
         Ok(substeps)
     }
@@ -3269,7 +3274,7 @@ pub(super) mod tests {
     /// prototype and then through the production branch (`ground::live`), every accepted live
     /// tick's public state and memory traced (the chart left out, which only production holds),
     /// and the two traces identical. Each gate's own assertions pass on both routes.
-    fn the_same_through_production(gates: &[(&str, fn())]) {
+    pub(super) fn the_same_through_production(gates: &[(&str, fn())]) {
         for (name, gate) in gates {
             let run = |production: bool| {
                 LIVE.set(true);

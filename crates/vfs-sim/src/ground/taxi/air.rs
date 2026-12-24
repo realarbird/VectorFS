@@ -106,6 +106,19 @@ impl Taxi {
         Ok(self)
     }
 
+    /// A live taxi of the systems trainer ([`Taxi::live`]) on the strips' air from its public state,
+    /// on the harness that makes M3's calls (m7-strip-step5.md, gate S5).
+    fn with_strips_and_systems(mut self, controls: &Controls) -> Result<Self, FlightError> {
+        let running = self.live.as_ref().and_then(|l| l.running);
+        if running.is_none() {
+            return Err(FlightError::Refused("a live taxi, its systems running"));
+        }
+        let (d, _) = crate::strips::profile::strip_profile();
+        self.air = Air::Strips(Arc::new(Harness::with_systems(self.smooth.clone(), d)?));
+        self.settle_strips(&Controls { systems: running, ..*controls })?;
+        Ok(self)
+    }
+
     /// The strips' memory at its targets at the public state under `controls`: a settled start
     /// (step 4's item 5). Nothing with the legacy air.
     pub(super) fn settle_strips(&mut self, controls: &Controls) -> Result<(), FlightError> {
@@ -1203,5 +1216,124 @@ fn r2_r4_diagnosis() {
     for drop in [0.05, 0.1, 0.2, 0.4] {
         let t = Taxi::handbook(Field::default(), drop, 0.0).unwrap();
         println!("R4's start raised {drop} m, 700 rpm: {:?}", memory(&t, 700.0));
+    }
+}
+
+/// Slice 2 step 5's gate S5 (docs/design/m7-strip-step5.md): the strips' contact ticks through the
+/// production branch are the ground-roll harness's, to the bit, at every tick: the public state,
+/// the ground memory, the strips' memory and the contact tick's mean force.
+mod through_production {
+    use super::*;
+    use crate::ground::taxi::tests::the_same_through_production;
+
+    /// The two traces' ticks both in contact mode and out of it, so the hand-over is in them.
+    fn both_modes(contact: &[bool]) {
+        assert!(contact.contains(&true) && contact.contains(&false), "{:?}", runs(contact));
+    }
+
+    fn handbook_take_off() {
+        let t = take_off(Field::default(), true, 4).unwrap();
+        assert!(t.over_50ft_ft > t.ground_roll_ft && t.ground_roll_ft > 0.0, "it rolls and it climbs");
+    }
+
+    fn handbook_landing() {
+        assert!(landing(Field::default(), true).unwrap().ground_roll_ft > 0.0);
+    }
+
+    /// Check 7's start on the systems trainer, its systems running, on the strips.
+    fn systems_taxi() -> Taxi {
+        Taxi::live(0.0, 144.0, [0.0; 2]).unwrap().with_strips_and_systems(&neutral_controls()).unwrap()
+    }
+
+    fn check_7_with_systems() {
+        let mut taxi = systems_taxi();
+        let start = pose(&taxi.legacy, &taxi.env).height;
+        let mut pilot = Pilot::default();
+        let up = scripted(&mut taxi, 70.0, |p, t| pilot.take_off(p, t), |p, _| p.height - start >= 15.24);
+        assert!(up.failure.is_none() && !up.crashed, "{:?}", up.failure);
+        assert!(up.poses.last().unwrap().height - start >= 15.24, "it reaches 50 ft");
+        both_modes(&up.contact);
+    }
+
+    /// Check 8's start: the strips' trim at 55 kt, 30 m up, with the systems running.
+    fn landing_with_systems() -> Taxi {
+        let mut taxi = systems_taxi();
+        let trimmed = check_8_taxi(true);
+        let systems = taxi.legacy.systems.clone();
+        let live = taxi.live.as_ref().unwrap();
+        let (memory, running) = (live.memory.clone(), live.running);
+        taxi.resume(SimulationState { systems, ..trimmed.legacy }, memory).unwrap();
+        taxi.settle_strips(&Controls { systems: running, ..neutral_controls() }).unwrap();
+        taxi
+    }
+
+    fn check_8_with_systems() {
+        let mut taxi = landing_with_systems();
+        let mut pilot = Pilot::default();
+        let down =
+            scripted(&mut taxi, 120.0, |p, t| pilot.land(p, t), |p: &Pose, t| t > 5.0 && p.speed < 0.3);
+        assert!(down.failure.is_none() && !down.crashed, "{:?}", down.failure);
+        assert!(down.poses.last().unwrap().speed < 0.3, "it comes to rest");
+        both_modes(&down.contact);
+    }
+
+    /// Gate S7 in the landing roll: from the public state and its memories alone, through JSON, one
+    /// second after the wheels take the weight, the next 20 s are the uninterrupted flight's at every
+    /// tick. The air's is in strips/gate_s.rs.
+    #[test]
+    fn s7_a_landing_roll_resumes_from_its_state_and_memory_to_the_bit() {
+        PRODUCTION.set(true);
+        let mut taxi = landing_with_systems();
+        let running = taxi.live.as_ref().unwrap().running;
+        let mut pilot = Pilot::default();
+        let mut fly = |taxi: &mut Taxi, tick: usize| {
+            let controls = pilot.land(&pose(&taxi.legacy, &taxi.env), tick as f64 / 120.0);
+            taxi.tick(&controls).unwrap_or_else(|e| panic!("tick {tick}: {e:?}"));
+            checked_controls(&Controls { systems: running, ..controls }).unwrap()
+        };
+        let (mut tick, mut rolling) = (0, 0);
+        while rolling < 120 {
+            fly(&mut taxi, tick);
+            tick += 1;
+            rolling += usize::from(taxi.legacy.contact_mode && wheels_turn(&taxi));
+            assert!(tick < 120 * 60, "it lands");
+        }
+        let (env, _, installation, public) = taxi.production().unwrap();
+        let speed = norm(public.velocity);
+        assert!(public.contact_mode && speed > 5.0, "still rolling, at {speed} m/s");
+        let json = serde_json::to_string(&public).unwrap();
+        let mut resumed: SimulationState = serde_json::from_str(&json).unwrap();
+        for k in 1..=2400 {
+            let controls = fly(&mut taxi, tick);
+            tick += 1;
+            let (_, _, _, straight) = taxi.production().unwrap();
+            let admit = crate::strips::live::Admit::new();
+            resumed = crate::dynamics::advance(&resumed, &controls, &env, &installation, PHYSICS_DT).unwrap();
+            drop(admit);
+            assert_eq!(format!("{resumed:?}"), format!("{straight:?}"), "tick {k}");
+        }
+        eprintln!("S7: 2400 ticks identical from {speed:.1} m/s in the landing roll");
+        PRODUCTION.set(false);
+    }
+
+    /// Whether the wheels turn, as they do from the touchdown.
+    fn wheels_turn(taxi: &Taxi) -> bool {
+        taxi.legacy.wheels.iter().any(|w| w.abs() > 1.0)
+    }
+
+    #[test]
+    fn s5_the_handbook_take_off_and_landing_are_the_harness_s() {
+        the_same_through_production(&[
+            ("the handbook take-off", handbook_take_off),
+            ("the handbook landing", handbook_landing),
+        ]);
+    }
+
+    #[test]
+    fn s5_checks_7_and_8_with_systems_are_the_harness_s() {
+        the_same_through_production(&[
+            ("check 7 with systems", check_7_with_systems),
+            ("check 8 with systems", check_8_with_systems),
+        ]);
     }
 }

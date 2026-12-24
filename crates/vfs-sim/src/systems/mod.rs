@@ -482,17 +482,28 @@ pub fn frame(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<Option<SystemsFrame>, SimError> {
-    frame_inner(s, c, env, a, false, true)
+    let forces = || crate::aerodynamics::evaluate_forces_internal(s, c, env, a);
+    frame_inner(s, c, env, a, false, forces)
 }
 
+/// The frame of an admitted flight model's state. `stall` is the strips' stall value, which the
+/// sensors' frame has read already, where the airframe is theirs: the legacy's surfaces are then
+/// not evaluated (docs/design/m7-strip-step5.md, item 7).
 pub(crate) fn frame_with_autopilot_legacy_view(
     s: &SimulationState,
     c: &Controls,
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     autopilot: bool,
+    stall: Option<f64>,
 ) -> Result<Option<SystemsFrame>, SimError> {
-    frame_inner(s, c, env, a, autopilot, false)
+    frame_inner(s, c, env, a, autopilot, || match stall {
+        None => crate::aerodynamics::evaluate_forces_legacy_view(s, c, env, a),
+        Some(stall) => {
+            let f = crate::aerodynamics::evaluate_forces_without_airframe(s, c, env, a)?;
+            Ok(ForceResult { stall, ..f })
+        }
+    })
 }
 
 fn frame_inner(
@@ -501,7 +512,7 @@ fn frame_inner(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     autopilot: bool,
-    check_flight_model: bool,
+    forces: impl FnOnce() -> Result<ForceResult, SimError>,
 ) -> Result<Option<SystemsFrame>, SimError> {
     checked_pair(s, c, a)?;
     let Some(d) = &a.systems else { return Ok(None) };
@@ -514,11 +525,7 @@ fn frame_inner(
         crate::dynamics::PHYSICS_DT,
         electrical::Demand::new(s, c, a, autopilot),
     );
-    let force = if check_flight_model {
-        crate::aerodynamics::evaluate_forces_internal(s, c, env, a)?
-    } else {
-        crate::aerodynamics::evaluate_forces_legacy_view(s, c, env, a)?
-    };
+    let force = forces()?;
     let starved = !can_burn(s, command, d)
         && (available(s, command, d) <= 0.0 || sys.fuel.feed_pressure_pa < d.fuel.minimum_feed_pressure_pa);
     let masses = tank_masses(s, d)?;

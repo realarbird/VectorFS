@@ -102,6 +102,7 @@ fn rest(thrust: f64) -> Input {
         commands: Commands::default(),
         ground: None,
         thrust_n: thrust,
+        gradient: None,
     }
 }
 

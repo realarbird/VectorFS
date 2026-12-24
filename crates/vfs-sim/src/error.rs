@@ -44,6 +44,39 @@ pub enum SimError {
     /// An M7 contact substep's solve failed; the tick committed nothing.
     #[error("ground contact solve failed in substep {substep}: {reason}")]
     GroundSolve { substep: usize, reason: GroundSolveFailure },
+    /// The strips' solve failed closed (docs/design/m7-strip-b.md, section 3); the tick committed
+    /// nothing. Out of contact mode the substep is 0.
+    #[error("strip aerodynamics failed in substep {substep}: {system}, {reason}")]
+    AeroSolve { substep: usize, system: AeroSystem, reason: AeroSolveFailure },
+}
+
+/// The strips' system whose solve failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum AeroSystem {
+    #[error("the wing")]
+    Wing,
+    #[error("the horizontal tail")]
+    Tail,
+    #[error("the fin")]
+    Fin,
+    /// Every strip's force is finite and their sum with the body element's isn't.
+    #[error("the forces' sum")]
+    Sum,
+}
+
+/// Why a strips' solve failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum AeroSolveFailure {
+    #[error("its matrix failed the check")]
+    Check,
+    #[error("still cycling after the fallback")]
+    Cycle,
+    #[error("still changing at the last update")]
+    StillChanging,
+    #[error("not converged")]
+    Residual,
+    #[error("a value isn't finite")]
+    NonFinite,
 }
 
 /// Why an M7 contact substep's solve failed.

@@ -488,8 +488,9 @@ fn the_slides_are_counted_after_the_spin_up() {
         slides.count(&[substep(wheels)], 0.5);
         slides.substeps
     };
-    // The spin-up: both mains slide. Then the left holds and the right still slides.
-    assert_eq!(count(&mut slides, [(0.0, 0.0), (10.0, 5.0), (10.0, 5.0)]), 0);
+    // The spin-up: both mains slide, and the nose holds, so that it could count from here on. Then
+    // the left holds, and the right and the nose slide.
+    assert_eq!(count(&mut slides, [(10.0, 1.0), (10.0, 5.0), (10.0, 5.0)]), 0);
     assert_eq!(count(&mut slides, [(10.0, 5.0), (10.0, 4.9), (10.0, 5.0)]), 0);
     // The left slides again, then both do, and then only the nose, or a wheel with no load.
     assert_eq!(count(&mut slides, [(0.0, 0.0), (12.0, 6.0), (10.0, 4.0)]), 1);

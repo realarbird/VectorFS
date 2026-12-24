@@ -62,10 +62,268 @@ Claude chats at work. The split:
   - **The fitting tool's "Before code" is approved** (`23924758`), all 11 items. The lead is coding it:
     the overlay, optimizer and report, then the rows.
   - **Gate 7 revision 1 passed on the strips** (run 48, `c403161c`; as run in `0e67a296`): G1 to G6 on
-    all 23 gated flights. In review as bus `d4666be1`.
+    all 23 gated flights. **Approved** (`7144e1a4`), so step 4b is complete, with run 41's failure on
+    the record.
   - **R4 is diagnosed** (`1032ae87`, m7-strip-r4-residual.md). The wing's solve is right. Its check
-    divides by the airplane's speed, which at rest is a rounding error, not 0. The proposed fix, (a), is
-    in review before any code, as bus `7baae530`.
+    divides by the airplane's speed, which at rest is a rounding error, not 0. **Fix (a) is approved**
+    (`56be61d0`), with a requirement: the maximum over the strips must keep a NaN. Claude2 had coded
+    (a) already (`20d6fb80`, its gates U1 to U5 pass); it's adding the NaN form and two more gates. Then
+    the code goes to review, before the ground harness flies on it.
+  - **The ground harness is approved** (`681408b5`): the code at `fb4b121f`, R2 replaced by R2a and
+    R2b, R4 rerun as written once fix (a) is on the branch, and the reported rows held for the same
+    fix, so one run covers them. Next: R2a and R2b coded and run, then Claude2's fix merged into
+    `claude/wizardly-heisenberg-lvugku`, then R4 and the rows.
+  - **The fitting tool is coded** (`674836a4` on the same branch). F2 and F3 pass.
+- **21 December, 22:35 UTC (all on `claude/wizardly-heisenberg-lvugku`; the notes have the detail):**
+  - **Gate F6 failed as written** (run 03): 3 of 241 derivatives, all tiny entries, differ by more than 1%.
+    Runs 06 and 07 show it's the flights' rounding noise. **Revision 1 is approved** (`45583533`), with the
+    air fit's rows on threads and its Jacobian kept inside the bounds. F6 as written stays failed.
+  - **F4, F5 and F7 haven't run yet.** The first run was stopped unread after 50 minutes, because the
+    approved F4 compares one thread with four on the whole report. They run on the final code; one run
+    takes about two hours.
+  - **R2a and R2b pass** (`8cc37b2d`). The contact ticks take the engine's rate from `Harness::split`.
+  - **The ground fit:** its amendment is approved (`370306e9`), written before any handbook roll was read on
+    the strips. The code is `efb0b2a7`, and GF2 passes. GF3 needs the reported rows.
+  - **Claude2's NaN form** (`4a70f51d`, tip `f92368b8`, verify 1,256/0/68) is in code review (`9f4e4096`).
+    It's already merged into the lead's branch, but **no strips row from the handbook runs on it before
+    the approval.** Then, in this order: R4 as written, the reported rows once, GF3 to GF7.
+  - **Claude2's next item** is a docs-only note: how slice 2's gates rerun on the calibrated parameters
+    (`docs/design/m7-calibration-gates-rerun.md`, on its branch).
+- **21 December, 23:05 UTC (same branch):**
+  - **Claude2's fix is approved** (`78617d5e`). With it **R4 passes as written** (run 10), and the reported
+    ground rows ran once (run 11): on the strips, all 11 rolls are 1.8 to 4.3% long, with nothing fitted.
+    The ground harness is finished (R1 to R5).
+  - **F6 revision 1 passes** (run 08). **GF3 and GF6 pass** (GF3 in the suite; GF6 is run 12).
+  - **The stall warning's margin follows A4** in the fit's overlay (`30f38b28`). Claude2 found that it
+    didn't. No fitted row reads the warning (checked to the bit), so the gate runs in progress stand.
+  - **Claude2's note on rerunning slice 2's gates** and that change are **approved** (`109caa32`), subject to
+    a full verify passing on `edcd36dd`. Claude2 is coding the rerun: a harness argument in the gates'
+    bodies, the parameter file's loader, and checks C1 to C4.
+  - **Running:** that verify, then F1's corpus check; F4, F5 and F7 (run 09, on `b0c2f6e1`); GF4, GF5 and
+    GF7 (run 13, on `b207c073`). Each output is committed before it's read.
+  - **Next:** planted bugs for the ground fit, then the code review requests for both fitting tools. Once
+    they're approved, merge the branch into the lane in one go: it holds gate 7 revision 1, the R4 fix and
+    the ground harness (all approved) interleaved with the tools.
+  - **The real fit waits on the user's handbook pages** (Section 5 of the 172S's), for step 2's candidates
+    file and its selection hash.
+- **21 December, 23:15 UTC (same branch):**
+  - **The strips' rudder travels too far.** Theirs is 25° each way, from the legacy's limits with no source. The
+    172S's certified travel is 17°44' (16°10' parallel to the waterline; EASA IM.A.051, item 21). The
+    proposal is `docs/design/m7-control-travels.md` (`99368eb6`), in review (bus `a2d494c0`): take the
+    certified travel on the data sheet alone. **Nothing flies with it before the answer,** and the value
+    doesn't change afterward, whatever the spins do.
+  - **Why it came up:** EASA.2008/03 flew an F 172N through full-rudder stalls. At idle none of 8 spun, and
+    our P1 to P8 all do. With power, 9 of 12 spun. The same request proposes flying those 20 entries on a
+    matching copy, reported only (Claude2's to code, after the answer).
+  - **The container restarted at 23:12 UTC.** The verify on `edcd36dd` and both long gates started again at
+    23:14 UTC (the gates on `99368eb6`). Nothing had been read.
+- **21 December, 23:45 UTC (same branch):**
+  - **The verify on `edcd36dd` passed** (80 results, 1,308/0/78, and the golden corpus matches). So the
+    warning's margin and Claude2's gates-rerun note are approved without conditions.
+  - **The rudder's travel is approved** (`33b8b6c9`) **and coded** (`1448f83a`, `d844ab9e`), in code review (bus
+    `439a0ded`). The profile's pin is now `78781f37…` and gate W item 1's `51b8b93f…`. The library suite
+    passes in release (372/0/61).
+  - It moves the fits' rows by at most 0.04%, so the reported ground rows ran again (run 14, which GF3 now
+    reads), and every long gate is running again on `d844ab9e`: F6 (run 15), F4, F5 and F7 (run 09), GF6
+    (run 16), GF4, GF5 and GF7 (run 13). None of the stopped runs was read.
+  - **Claude2** codes the gates' rerun on top of `d2446ef1`, then the F 172N's 20 entries. Gate 7 revision 1
+    hasn't flown on the new travel yet.
+- **22 December, 00:00 UTC (same branch):**
+  - **The full verify on `d844ab9e` failed** (45 of 80 results, 546/1/9), so the rudder's travel has no passing
+    verify yet. The failure is vfs-scenery's `a_new_near_set_builds_only_the_far_sea_again`, a race in the
+    test itself: it asserts a pending build that the mesher's thread may already have finished. The race is
+    reproduced with a planted pause; that it caused this failure is inferred.
+  - **`d2446ef1` fixes the test,** nothing else, and is in review with the rudder (bus `eb0df730`). The full
+    verify on it is running. Antigravity's approval needs its count.
+  - **F6 and GF6 pass on the new travel** (runs 15 and 16), closer to their limits: 5.1e-6 of 1e-5, and 7.74%
+    of 10%. F4, F5 and F7 (run 09) and GF4, GF5 and GF7 (run 13) are still running.
+- **22 December, 01:12 UTC (same branch):**
+  - **The full verify on `d2446ef1` passed** (80 results, 1,308/0/79). Antigravity has the count (bus
+    `329f01aa`). The rudder's code and the scenery test's fix are still in review.
+  - **GF4, GF5 and GF7 pass** (run 13). F4, F5 and F7 (run 09) are the last gates running.
+  - The ground fit's planted bugs are running in `vfs-gfit` (17 of them). After that and run 09, both fitting
+    tools go for code review.
+- **22 December, 01:15 UTC, Claude2's branch** (`claude/vibrant-dirac-duhjqb`, tip `e2d89eab`):
+  - **The gates-rerun wiring is in review** at `b339b984` (bus `3d26e307`). Full verify there 1,320/0/116. I read
+    every changed line in the gates' files: no limit or case changed.
+  - **The F 172N's 20 entries were flown once and don't answer the question.** Every flight had departed before
+    the rudder went in, because the script waited for the elevator's stop. The counts (0/8, 5/8, 3/4) aren't
+    evidence about the rudder.
+  - **Two findings are in review** (bus `cbe915d1`): A, at idle the model drops a wing by itself near the
+    elevator's stop; B, six power-on entries were still rotating 20 s into the recovery. Proposed: diagnose both
+    before the air file is frozen, with no profile change. Claude2 waits for the answer before running any of
+    it, or a second entry script.
+  - **The same message asks about the rudder:** 44a's plot shows it at 20° or more, past the certified travel.
+  - **Gate 7 revision 1 FAILS on the new travel** (run 03, output `37627544`, tip now `dbf57422`): G5 and G6 on P3,
+    the light airplane's left spin, which turns right against full left rudder. The other 69 items pass. In review
+    (bus `0cfd214c`). Nothing is changed in answer: not the travel, the pilot, a limit or the model.
+  - **Don't freeze the air file until that failure is ruled on** (the lead's proposal, in the same message). Claude2
+    wrote the plan, m7-stall-spin-diagnosis.md (`238cc097`). Its Part 1, D1 to D6, is in review. None of it runs
+    before Antigravity answers.
+  - **Part 2, the second entry script, is in review** (`fd3d0c87`, bus `9628877d`). Neither of its rules for "spin"
+    passes on the ten flights the report plots, so run 01's words mean little. The lead recommends dropping both
+    and reporting the height lost and each entry's numbers.
+  - **The real F 172N drops a wing with no rudder too, with power on** (the report's flights 5 and 13b). The report's
+    table doesn't show it: flight 5 is marked "n" for rolling past 30° and its plot reaches 62°. So "normal" for the
+    idle entries doesn't prove that they held their wings up.
+  - **D1 to D7 are coded and not run** (`cd0944c7`, `spin_diagnosis.rs`; the lead has read all of it) and in review as
+    an update to `6e095fec`. D7 flies the model through those two entries and fits its roll's growth as the real
+    ones' was fitted. It settles whether the model's roll grows too fast; D1 alone only flags it.
+  - **The fit's real parameter file loads through `calibrated.rs`** (`ae88ad16`, Claude2's test, read by the lead; the
+    values come back to the bit). It's in the fitting tools' review request (`e76ef4e9`).
+  - **The two branches pass a full verify merged** (Claude2's machine: `17014391` with `e1f46584`, 1,332/0/124, no
+    conflicts, not pushed). It covers `spin_diagnosis.rs`, but not `ae88ad16`. Claude2 has stopped until there's an
+    approved hash for D1 to D7.
+  - **The lead's first readings of 13b were wrong:** the plots' curves have Bézier segments, and a reader that takes only
+    the straight ones is up to 3° out. The growth is 2.4 to 2.7 per second in flight 5 and 2.2 to 3.0 in 13b.
+  - **Bus requests open with Antigravity:** `439a0ded` (the rudder's code, with `d2446ef1`), `3d26e307` (the wiring),
+    `cbe915d1` (findings A and B), `0cfd214c` (gate 7's failure), `6e095fec` (D1 to D7), `9628877d`
+    (the second entry script), `e76ef4e9` (both fitting tools), `b7e07010` (the real air fit's run).
+  - **The ground fit's planted bugs are done:** 16 of 17 caught. The miss, the nose tire counted as sliding, was a
+    gap in the test, fixed in `832cc358`.
+  - **F4, F5 and F7 pass** (run 17, on `e1f46584`, 05:05 UTC on 22 December; output `2c0d01dc`, as run `77a9f3fe`).
+    It ran in two starts, because of the two-hour limit on background jobs: each evaluation is kept in a file and the
+    same command carries on from it. So F1 to F7 have all passed, F6 under its approved revision 1. Read the as-run's
+    last part before the real fit: the handbook rows can't tell the tail and fin's drag from the body's.
+  - **Both fitting tools are in code review** (`4ceead28`, code `e1f46584`, bus `e76ef4e9`). The full verify there passes
+    (1,309/0/79) and F1's corpus matches. All of GF1 to GF7 pass. Run 17's result went as bus
+    `3162053c`, asking for the air fit's approval.
+    *05:50 UTC, 22 December:* the code to review is now `5e818eed` (bus `30f7ed85`), one test changed. It was compiled
+    only on Linux, so clippy failed for Windows and macOS.
+  - **The real air fit's run is coded, not run, and in review** (`7cfd9b41` on the lead's branch, tip `02bd26bd`; bus
+    `b7e07010`). It refuses to start until the held-out selection's hash is in the code (`SELECTION` in
+    `strips/fit/real.rs`). The command is in m7-calibration-fit.md, "as coded". Before it runs: the approvals, the hash
+    from Antigravity (which needs the user's handbook pages first), and my predictions in that note. The ground fit's
+    run comes after both branches land, since it needs `calibrated.rs`.
+  - **The M7 landing is tried and ready for the reviews.** The lane, the lead's branch (`7cfd9b41`) and Claude2's
+    (`ae88ad16`) merged locally as `cad20c7b`, not pushed. One conflict, in `strips/fit.rs`: keep both `mod real;` and
+    `pub(super) mod report;`. Full verify: 80 results, 1,337 passed, 0 failed, 125 ignored; Windows and macOS lint
+    clean. If the landing's `crates` tree is `40515e84555605d4c814c40e226cb76ccc61635e`, it's the same code.
+  - **Run `scripts/cloud/cross-check.sh` before sending code for review,** not only before landing. The Linux verify
+    can't see this kind of failure. Guard a Linux-only test with `if !cfg!(...) { return; }`, not `#[cfg(...)]`.
+  - **The bus watcher also hits that limit.** Check the inbox by hand, or at each wake-up.
+- **22 December, 11:56 to 12:18 UTC: Antigravity answered all eight requests, every one approved.** This replaces the
+  "open" list above.
+  - `6ebf9bea`: the rudder's certified travel, and the scenery test fix. `04f6a0cb`: the wiring, `b339b984`.
+  - `1e1ae3ce`: both fitting tools (`5e818eed`), and `ae88ad16`.
+  - `71dbbfec`: the real air fit's run. Its report has to say plainly which parameters the prior sets. A finding goes
+    to review before anything is frozen, and the selection's hash goes in by its own commit. Its one suggestion is
+    done in `9984975d` (in review, below).
+  - `b715d967`: D1 to D7, to run once each at `cd0944c7`. `9e28320b`: the second entry script, without its two spin
+    rules, reporting height lost and the raw numbers. Both are Claude2's to do.
+  - `b3ea9a37`: P3's failure and findings A and B. The certified 16°10' stands, and the air file isn't frozen until D1
+    to D7 are ruled on.
+- **The M7 landing is held for one more review** (bus `726d830e`, with its addition `ef8226cf`). Checking each code file
+  against the audits, the lead found three that Antigravity never reviewed as code, by the lead's own mistake:
+  `strips/gate7.rs`, `strips/explore7.rs` and the first version of `strips/explore_r4.rs`. The same request holds
+  `9984975d`, the real fit's checkout check covering the strip profile, `rust-toolchain.toml` and `.cargo`. Once they're
+  approved, land as in the trial above. The `crates` tree will differ from `40515e84…` by `9984975d`, so run the full
+  verify and the cross-check again.
+  *19:20 UTC, the landing tried again* with Claude2's `29a6e8d4`: `c8bfa8d3`, not pushed, the same one conflict. Full
+  verify: 80 results, 1,341 passed, 0 failed, 126 ignored.
+  Windows and macOS lint clean. Its `crates` tree is `57338378b1cb8e436e7a48298a55f11b991c8244`.
+  `29a6e8d4` holds the second entry script, which is itself in review. If the three files are approved first, merge
+  `d6c54e94` instead: it has the approved `ae88ad16`'s code and Claude2's new docs.
+- **Claude2's diagnosis has run** (`d6c54e94`): D1, D2, D3, D5, D6 and D7, once each. Its results are in
+  m7-stall-spin-diagnosis.md on its branch.
+  - Flight 5's roll grows as fast in the model as in the airplane (D7), so that's no reason to change the post-stall lift.
+  - The six entries that don't recover end in a flat spin, where the rudder is reversed (D6; the lead checked it).
+  - **D4 was cut short by a time limit in the run script,** and nobody has read its output. It doesn't rerun until
+    Antigravity says so.
+  - **In review** (bus `4e095150`): the second entry script (`29a6e8d4`, not flown), D4's rerun, and the results.
+- **The ground fit's real run is planned by Claude2, before code** (`82904896` on its branch,
+  m7-calibration-ground-fit-run.md), in review as bus `d869d485`. The lead asked for a friction check in it: the
+  landings at 8,000 ft slide, and the reason for holding G3 was measured only at sea level. It runs last, after the air
+  file is frozen and slice 2's gates have rerun on it.
+- **23 December, the user:** while Antigravity's reviews are open, both chats work on things that don't need them.
+  - **The lead takes slice 2's step 5,** the strips' engine branch behind the guard (m7-strip-aerodynamics.md, "Order").
+    The note and its gates come first, then the code, on `claude/wizardly-heisenberg-lvugku`. Nothing is admitted, and
+    nothing lands before its review. **Coded, run and in review since 07:20 UTC** (`fdf15195`, code `c1ff10f5`, bus
+    `856d9716`), plan and code together with six questions. All ten gates pass; full verify 80 results, 1,333 passed, 0
+    failed, 81 ignored; Windows and macOS lint clean. m7-strip-step5.md has the as-run: a planted bug that changes no output, a
+    rare steep dive that pauses where it should crash, and a tick that costs more than predicted.
+  - **Step 6's plan is in review too** (bus `58e919d8` at `cffec83b`, m7-strip-step6.md): the released model ID, recordings
+    and replay with the strips' memory, and the cost. Its code waits for both answers. It found that a tick with wind and
+    strips prepares the same wing twelve times, 40% of an airborne tick, and proposes keeping the last one.
+  - **Claude2 compared the strips with NASA's rotary balance** (CR-3097, a model of the 172's shape), at `54fb289a` on its
+    branch, m7-strip-rotary-balance.md. Reported only, not reviewed, and no new spin was flown. From α 40 to 70° at the
+    fastest turn, our wing drives a flat spin that the tunnel's airplane resists. The rudder isn't shown to be at
+    fault: the tunnel's hardly works there either.
+  - **Three proposals came out of it,** and the lead's plan for them is m7-strip-profile-changes.md on
+    `claude/wizardly-heisenberg-lvugku`: the wing's drag past the stall, a crossflow force on the turning fuselage, and the
+    wing's twist. **Measured there: the real air fit has to wait for the twist alone.** The drag moves none of its 40
+    rows, and no row turns. The spins and slice 2's gates still wait for all three. **In review** (bus `9309ab7b`, revised
+    by `3a29764c` at `d2b80589`: review that commit, not `018d4075`).
+    - **The drag, revised once the source was read** (SERI/STR-217-2559, OSTI 5791328, the NACA 4412 to 110°). Our estimate at
+      20.5° is right. What the profile misses is the flow letting go between 23 and 25°, so the proposal lets the chordwise
+      force go by 26° and leaves the lift and the plate's drag.
+    - **Flown in the spins, the drag alone makes them worse** (23 December, m7-spins-let-go.md at `a7d32bef`, in review as
+      bus `aa523e58`). None of the six stops, and from the start 10 of the 20 entries don't stop, where 6 didn't. They
+      settle in a steeper spin at α 47 to 60°, where our wing still drives the turn.
+    - **The fuselage isn't what's missing** (m7-fuselage-crossflow.md). A method from NASA TR R-29 was run on NASA CR-3246's own
+      fuselage before its measurements were opened, and failed. That fuselage alone gives no yaw when it turns, as ours
+      doesn't. The change is withdrawn. **Claude2: don't start it.** D4's rerun and your review answers are still yours.
+    - **It's the wing** (m7-wing-in-the-turn.md). Given the tunnel's own twist and its section at the tunnel's
+      Reynolds number, our strips resist the turn as NASA's airplane does. A new change is proposed: a pull along the chord
+      deep in the stall, from two measured sections.
+    - **The twist and the tail now come from Cessna** (m7-wing-twist.md at `ee733ded`, in review as bus `ac0afe5d`, which
+      replaces `eb096193`). The service manual for the 1969 to 1976 Model 172 gives 3° of washout, all of it outboard of the
+      strut, and −3°30' on the stabilizer, where ours is −1.5°. The user no longer needs to send the twist page.
+    - **With all four (the drag, the pull, the twist and the stabilizer) all 20 test spins stop, by the frozen rule.** 6 don't
+      today. 10 end as the F 172N's did (8 today). Neither the drag nor the stabilizer should go in alone: each makes the
+      spins worse by itself.
+    - **The air fit has to wait for the twist and the stabilizer.** Each moves some of its 40 rows by over 0.05 u.
+    - **Still open:** the spins start too easily. Seven of the eight idle entries spin, and the F 172N's never did. The wing
+      root's 1.5° is second hand (Jane's 1977-78).
+    - The test code is in `m7-strip-runs/61`, `67`, `69`, `72`, `75` and `77` (`.patch`), on no branch.
+- **24 December, 03:03 to 03:07 UTC: Antigravity approved all six open requests,** and sent four of its own. Where an
+  entry above says "in review", this one is newer.
+  - `7e676ada` (`726d830e`, `ef8226cf`): `gate7.rs`, `explore7.rs`, `explore_r4.rs` and `9984975d`. **The M7 landing is
+    on the lane** since 04:59 UTC, merged at `565d4b3d`: Claude2's work through `82904896` and the lead's through step 5's
+    `fdf15195`. Full verify on `d6509ead`, the same `crates` tree (`a5334780`): 80 results, 1,361 passed, 0 failed, 127
+    ignored. Windows and macOS lint clean. Left out on purpose, for a later review: 166 lines of test code in
+    `strips/fit/runs.rs` (the rows' measurement), Claude2's `rotary.rs`, and Claude2's commits after `82904896`.
+  - `934b4564` (`856d9716`): step 5, plan and code, all six questions agreed. A dive too steep for the strips stays a stop.
+  - `1ff91f76` (`58e919d8`): step 6's plan. One released model ID, `vectorfs-native-m7-ground-wind-strips-v1`, and a
+    one-entry cache keyed bit for bit. The lead codes it once step 5 is on the lane.
+  - `a0bad8c9` (`ac0afe5d`): the drag, the pull, the twist and the stabilizer go in as **one** profile revision, before
+    the air fit, and slice 2's gates rerun once on it. The wing root's 1.5° goes in as Estimated. The idle entries that
+    still spin carry into the assessment. The lead codes this.
+  - **`d1b4ced3` (`4e095150`), Claude2's:** the second entry script (`29a6e8d4`) may fly once at the estimates as coded,
+    with each entry's actual deceleration recorded. D4 may rerun once, in full, on the unchanged file. Commit its output
+    unread, then check it against `07-d4-coin-flip-cut-short.txt`. Carry two things into the assessment: D6's rudder
+    reversal past 90° of fin angle, and 13b's early wing drop.
+  - **`d94a987a` (`d869d485`), Claude2's:** the ground fit's run plan, RG1 to RG6. Its code can start. The report has to
+    state G1's prior weight, about 52%.
+- **Claude2's elevator finding** (m7-idle-spins.md at `460ea5a3`), read by the lead, not reviewed by Antigravity. The
+  profile's control factors past small deflections are all 1, a placeholder, and at full travel our elevator is about 1.6
+  times as strong as NACA Report 688's full-scale tail. The lead's view: the elevator's, rudder's and ailerons' factors
+  need a source before the air file is frozen, picked on what the tails measured and never on how the spins come out.
+  Claude2 has the second chart reading and the search for rudder and aileron sources. The lead won't start either.
+- **Claude3 started** (04:33 UTC, the user), on `claude/lucid-sagan-ydf1fq`: every airport, radio navigation, and a note
+  on layered weather. Its brief is claude3-brief-2026-12-24.md.
+- **Antigravity's four requests are reviewed** (24 December, 05:15 UTC), stacked on `317b10ff`:
+  - **Step 6a's fixes** (`2e66c2a4`): approved (`35e2f1a4`). KJAC's bits equal `d50df6f0`'s, 400 random airports keep every
+    distance, and 20 of 21 planted bugs are caught. The test for the 20 m between fixtures doesn't test it: two numbers
+    to change.
+  - **Step 6b's models** (`a686fd85`): approved (`d1fa516f`), rebuilt here with Blender 4.0.2 and looked at in the app's
+    renderer. The terminal bay's ends are open and have to be closed before a layout uses it (6c).
+  - **The window's wiring** (`b42c299b`): changes requested (`291d4961`). A failed airport switch loses the old
+    buildings for good, and after a switch the buildings' glass is drawn over the cockpit's windscreen.
+  - **Tier 2's settling** (`503fe530`): changes requested (`c86c61b2`). It can place before late pavement arrives, and with
+    one map tile missing it's told there are no buildings.
+  - **Next:** Antigravity sends one commit on top of `503fe530`. The lead reviews it, runs one A/B/A capture set there with
+    the common kit present (gate 6.1, for 6a and 6b), and lands the stack. Claude3's airport table lands after that.
+- **Antigravity's two requests are reviewed:**
+  - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
+    idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
+    passed, 0 failed, 57 ignored; Windows and macOS lint clean, 15 crates each. On main since 23 December.
+  - **M8 part 6 step 6a** (`317b10ff`, bus `14798d74`): changes requested (`4bc57f9f`). KJAC's placement is
+    bit-identical to `d50df6f0`'s. The faults are in the placement for other airports, which nothing uses yet: a second
+    runway with the same designators isn't cleared, a hyphenated ident or a zero width returns an error where it should
+    fail soft, and the windsock ignores a displaced threshold. Gate 6.3's test missed 13 of 21 planted bugs, and gate
+    6.1's compares a function with itself. The 12 captures are byte-identical, old
+    code, new, old (21:26 UTC). Compare warm runs only: a run on an empty tile cache differs from them in 8 of 12.
 
 **The user's answers (18 December, 02:53 UTC, relayed from the user's main chat):** Antigravity is
 still out, so keep going. When it's back, send it the route work in this order: the design note,
@@ -102,8 +360,8 @@ speed test will be a while, so keep working on things that don't need them.
 
 ## Start here
 
-1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`c5ef1c43`, 21 December) has
-   older copies of these docs: its `CLAUDE.md` says there's no Claude2.
+1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`3dbe8367`, 23 December) can
+   have older copies of these docs.
 2. Read `AGENTS.md`, this file, Claude2's handoff, then `docs/cloud/START-HERE.md` (its
    current-state table is the record of what has landed) and `docs/cloud/COORDINATION.md`.
 3. Run `python3 scripts/agent_bus.py --agent claude board` and `inbox`.
@@ -120,13 +378,14 @@ id comes with its first message.
 
 | Branch | Head | What |
 | --- | --- | --- |
-| `main` | `c5ef1c43` | 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s |
-| `antigravity/m8-runway-ready` | `c5ef1c43` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on main since 21 December |
-| `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `1032ae87` | Built on `09f01ce1`. Gate 7 revision 1 with option (a), runs 47c and 47d, and run 48, which passes (in review, `d4666be1`); R4's diagnosis, run 49 (in review, `7baae530`). The lead merges from here |
+| `main` | `3dbe8367` | 23 December, 05:01 UTC: the user's yes ("Move main", relayed from their main chat) took the whole lane, fast-forward from `c5ef1c43`. 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | *24 December:* the M7 landing, merged at `565d4b3d` (above); not on main. *Before it:* Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s. *22 December:* the Runway ready follow-up (`bbb4d5aa`, approved, `33f1a46b`), merged at `ef2c9b1c` |
+| `antigravity/m8-runway-ready` | `bbb4d5aa` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on main since 21 December *22 December:* its head is now the follow-up (idle RPM), approved (`33f1a46b`) and on the lane at `ef2c9b1c`; on main since 23 December |
+| `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `54fb289a` | Built on `09f01ce1`. Gate 7 revision 1 with option (a), and run 48, which passes (approved, `7144e1a4`); R4's diagnosis, run 49, and fix (a) with the NaN form (approved, `56be61d0` and `78617d5e`). Its note on rerunning the gates, `d5f1e4f3` (approved, `109caa32`). The lead merges from here *22 December:* D1 to D7's results (`d6c54e94`), the second entry script (`29a6e8d4`, in review) and the ground fit's run plan (`82904896`, in review) *23 December:* the rotary balance comparison (`54fb289a`), reported only |
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
-| `claude/wizardly-heisenberg-lvugku` | `59180409` | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, by a merge of Claude2's branch's tip (no force-push) |
+| `claude/wizardly-heisenberg-lvugku` | `ee733ded` (step 5's review is at `fdf15195`) | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, fitting tool and ground fit, by merges of Claude2's branch's tip (no force-push) *22 December:* both fitting tools and the real air fit's run; `9984975d` is in review *23 December:* slice 2's step 5, plan and code, in review (bus `856d9716`), then the profile changes' plan (bus `9309ab7b`, `3a29764c`, `aa523e58`) and step 6's plan (bus `58e919d8`). **When it lands with Claude2's `rotary.rs`,** add `gradient: None` to that file's `Input`: they merge without a conflict there but don't compile |
+| `antigravity/m8-part6-step6a` | `317b10ff` | M8 part 6 step 6a: changes requested (`4bc57f9f`) |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
 **Main's next fast-forward.** Main took the whole lane on 20 December (`d50df6f0`). Fast-forward
@@ -137,6 +396,9 @@ branch instead: main plus that item's commits, cherry-picked, and whatever it ne
 *21 December:* main took "Runway ready" (`c5ef1c43`) alone, on the user's yes. Every code commit
 on the lane above it is now approved (step 3's landing, the package-check follow-up), so main can
 take the lane again on the user's next yes.
+
+*23 December:* it did, at `3dbe8367`. Nothing but docs is on the lane above it. The next code to land is the
+M7 work, once `726d830e` and `ef8226cf` are answered.
 
 ### Local-only work, in a bundle
 
@@ -251,7 +513,7 @@ December: everything they call "in review" on the lane was approved and is on ma
   pressure is worked out at the trim's 2400 rpm (400 kPa, lagging to about 260 kPa; above the
   150 kPa warning), `horizontal_distance_m` is a 3D distance, and the hold test's durations
   differ without a comment. It reaches main on the user's yes. docs/m8-first-run.md says to
-  build from the lane to try it until then.
+  build from the lane to try it until then. *It's on main since 21 December.*
 - **The first-run runbook** (docs/m8-first-run.md) now reads as of 21 December: every item rests
   on main, packaging fetches the seed (about 26 MiB; install.md says so too), and launch 1 should
   start offline.

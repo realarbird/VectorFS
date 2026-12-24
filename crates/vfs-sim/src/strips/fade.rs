@@ -73,6 +73,7 @@ impl SplitMix {
             commands,
             ground,
             thrust_n: 0.0,
+            gradient: None,
         }
     }
 

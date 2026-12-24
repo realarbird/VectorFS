@@ -749,10 +749,14 @@ mod tests {
 
     /// The port flies the acceptance harness's rows: with the legacy's forces in the strips'
     /// place, every stall, climb, cruise, level speed and the glide equal its values to the bit.
-    /// Compared where the values came from: some methods use the platform's sine.
     #[test]
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     fn the_rows_methods_are_the_acceptance_harness_s() {
+        // Compared where the values came from: some methods use the platform's sine. Elsewhere the
+        // test compiles, so the Windows and macOS lints see what it uses, and returns.
+        if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+            eprintln!("the values were printed on x86_64 Linux; not run here");
+            return;
+        }
         let h = at_the_estimates();
         let mut wrong = vec![];
         for ((condition, rows), want) in conditions().into_iter().zip(ACCEPTANCE) {

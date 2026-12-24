@@ -110,6 +110,7 @@ fn held(h: &Harness, alpha: f64, rate: f64, commands: Commands, sc: &mut Scratch
         commands,
         ground: None,
         thrust_n: 0.0,
+        gradient: None,
     };
     let out = try_evaluate_with(&h.p, &h.settings, &input, Downwash::Instant, sc)?;
     let qs = 0.5 * DENSITY * SPEED * SPEED * h.a.wing_area;

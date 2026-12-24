@@ -18,7 +18,7 @@ use vfs_core::{
         WindDisturbanceFrame, WindDisturbanceState,
     },
     geodesy::{Geodetic, from_ecef, ned_basis},
-    math::{DEG, Quat, Vec3, add, norm, rotate, scale, sub, unrotate},
+    math::{DEG, Mat3, Quat, Vec3, add, norm, rotate, scale, sub, unrotate},
     types::{AircraftDefinition, Controls, EnvironmentSnapshot, SimulationState, Weather},
 };
 
@@ -83,7 +83,8 @@ pub(crate) fn checked_wind_installation(
         return Err(SimError::InvalidInput("wind installation"));
     }
     if model.ground.is_some() {
-        if model.model_id != GROUND_WIND_MODEL_ID {
+        // `GROUND_WIND_MODEL_ID`, or with the strip group its test-only ID.
+        if model.model_id != crate::ground::live::model_id_of(model) {
             return Err(SimError::InvalidInput("wind installation"));
         }
         // Validates the complete ground + wind installation (including `checked_wind_definition`).
@@ -92,7 +93,7 @@ pub(crate) fn checked_wind_installation(
     }
     #[cfg(test)]
     {
-        if model.model_id != WIND_MODEL_ID {
+        if model.model_id != WIND_MODEL_ID || model.strips.is_some() {
             return Err(SimError::InvalidInput("wind installation"));
         }
         checked_wind_definition(wind)?;
@@ -131,17 +132,16 @@ pub(crate) fn checked_wind_memory(s: &SimulationState) -> Result<&WindDisturbanc
 }
 
 /// Returns the wind definition when `a` and `s` carry a valid, matching wind installation and memory,
-/// and `s` no strip memory (m7-strip-step1.md, "Slice 3's wind": `live::installed` refuses it, so
-/// without this the tick would run without its ground model).
+/// and `s` strip memory only with a strip group a test admits (m7-strip-step1.md, "Slice 3's wind":
+/// `live::installed` refuses it otherwise, so without this the tick would run without its ground
+/// model).
 pub(crate) fn installed<'a>(
     a: &'a AircraftDefinition,
     s: &SimulationState,
 ) -> Option<&'a WindDisturbanceDefinition> {
     let fm = s.flight_model.as_ref()?;
     fm.wind.as_ref()?;
-    if fm.strips.is_some() {
-        return None;
-    }
+    crate::strips::live::checked_memory(a, s).ok()?;
     let expect_ground = a.flight_model.as_ref()?.ground.is_some();
     if fm.ground.is_some() != expect_ground {
         return None;
@@ -490,6 +490,19 @@ impl TickAirField {
         let [rx, ry, _rz] = r_body_m;
         let grad_0 = [0.0, -rg * rx, qg * rx + pg * ry];
         if attitude == self.attitude_0 { grad_0 } else { unrotate(attitude, rotate(self.attitude_0, grad_0)) }
+    }
+
+    /// The gradient J itself in body axes at `attitude`, for the strips, which read it at each of
+    /// their points (m7-strip-step5.md, item 5): its columns are [`Self::gradient_body_at`] of the
+    /// axes. None when the disturbance is 0, so a still tick's strips do the arithmetic they do
+    /// without a wind installation.
+    pub(crate) fn gradient_body(&self, attitude: Quat) -> Option<Mat3> {
+        if self.zero_disturbance {
+            return None;
+        }
+        let [x, y, z] =
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|r| self.gradient_body_at(attitude, r));
+        Some([x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]])
     }
 
     /// Air velocity at the pitot probe in ECEF (`mean + R_0 (g + J r_pitot) + R_n (ridge + thermal)`).

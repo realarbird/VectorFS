@@ -17,6 +17,7 @@ use super::profile;
 use super::section::Polar;
 
 pub(crate) mod optimizer;
+mod real;
 pub(super) mod report;
 mod rows;
 mod runs;

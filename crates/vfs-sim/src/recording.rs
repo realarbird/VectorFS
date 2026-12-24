@@ -220,7 +220,11 @@ impl Recording {
     ) -> Result<Self, SimError> {
         let mut bytes = Vec::new();
         encode(&serde_json::to_value(&body)?, &mut bytes)?;
-        let (version, physics_model) = if let Some(fm) = aircraft.flight_model.as_ref() {
+        let strips = aircraft.flight_model.as_ref().is_some_and(|f| f.strips.is_some());
+        let (version, physics_model) = if strips {
+            // The strips aren't recorded until slice 2's step 6 (m7-strip-step5.md).
+            return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
+        } else if let Some(fm) = aircraft.flight_model.as_ref() {
             let id = match (fm.ground.is_some(), fm.wind.is_some()) {
                 (true, true) => crate::wind::field::GROUND_WIND_MODEL_ID,
                 (true, false) => GROUND_PHYSICS_MODEL_ID,
@@ -338,6 +342,7 @@ impl Recording {
             _ => false,
         };
         if !compatible
+            || aircraft.flight_model.as_ref().is_some_and(|f| f.strips.is_some())
             || h.tick_rate != 120
             || from_bits(&h.physics_dt_bits)?.to_bits() != PHYSICS_DT.to_bits()
             || h.ticks > MAX_TICKS
