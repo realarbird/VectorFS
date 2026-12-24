@@ -126,12 +126,13 @@ sign-off):
      `procedural_kit` (once pavement settles), resolving `.glb` paths through
      `crate::locations::get().assets` (M8 Part 1, falling back cleanly if Part 1 hasn't landed
      yet on the branch base).
-   - **Wiring status (updated in `antigravity/m8-part6-window-wiring`)**: `crates/vfs-app/src/main.rs`
+   - **Wiring status (updated in `antigravity/m8-part6-tier2-settle`)**: `crates/vfs-app/src/main.rs`
      (`Shell` startup, airport switch in `fly_from_mode` / rollback in `fly_at`, and
-     `capture_views`) now loads through `AirportKit::for_airport` and removes/reloads kit passes on
-     airport switch via `Renderer::add_removable_pass` / `Renderer::remove_pass`, ready for Step 6c
-     `KBOS`. Tier 2 post-pavement-settle loading (`settled = true` with settled `PavementLayout`
-     and OSM building footprints) remains to be connected for non-featured airports.
+     `capture_views`) loads through `AirportKit::for_airport` and removes/reloads kit passes on
+     airport switch via `Renderer::add_removable_pass` / `Renderer::remove_pass`. For non-featured
+     airports without a curated layout, `PavementLoad` now extracts settled OSM building footprints
+     and `Shell` attempts Tier 2 `AirportKit::for_airport(..., pavement_layout, buildings, true, ...)`
+     once per flight when pavement settles while held before takeoff. Ready for Step 6c `KBOS`.
    - Zero visual change to KJAC or KBOS; zero new `.glb` files yet (Gates 6.1–6.3).
 2. **Step 6b — Shared Common Kit Bake (`assets-src/airports/common/`) + `xtask package` update**:
    - Headless Blender script (`build_common_kit.py`) producing the shared common `.glb` modules

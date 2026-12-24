@@ -2089,6 +2089,9 @@ struct Shell {
     kit: Option<kit::AirportKit>,
     kit_passes: Vec<vfs_render::PassHandle>,
     kit_icao: Option<String>,
+    /// True once this flight has resolved its kit (either curated Tier 1 or a post-pavement-settle
+    /// Tier 2 attempt), so Tier 2 fixtures are placed at most once per flight.
+    kit_tier2_settled: bool,
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
@@ -2191,6 +2194,7 @@ impl Shell {
             })?;
         self.kit_passes = kit_passes;
         self.kit_icao = Some(world.airport.icao.clone());
+        self.kit_tier2_settled = self.kit.is_some();
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
         self.pavement = pavement::PavementLoad::new(&world.airport, self.scenery.is_some());
         // One clock for the trees and the ground.
@@ -2434,6 +2438,7 @@ impl Shell {
             }
             self.kit_icao = Some(airport.icao.clone());
         }
+        self.kit_tier2_settled = self.kit.is_some();
         if let Some(scenery) = &self.scenery {
             let exclusions = self.kit.as_ref().map_or_else(Vec::new, |kit| kit.exclusion_polygons(airport));
             scenery.set_exclusions(exclusions)?;
@@ -2935,6 +2940,51 @@ impl Shell {
         }
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
         let pavement_settled = self.pavement.as_ref().is_none_or(pavement::PavementLoad::settled);
+        // Tier 2 procedural fixtures are placed strictly once per flight from settled pavement and
+        // building footprints while still held before start, never moving mid-flight.
+        if self.waiting_for_terrain && pavement_settled && !self.kit_tier2_settled {
+            self.kit_tier2_settled = true;
+            if self.kit.is_none()
+                && let Some(gpu) = &self.gpu
+            {
+                let pavement_layout =
+                    self.pavement.as_ref().and_then(pavement::PavementLoad::installed).and_then(|gp| {
+                        vfs_world::pavement::PavementLayout::generated(&world.airport, gp).ok()
+                    });
+                let buildings = self.pavement.as_ref().map_or(&[][..], pavement::PavementLoad::buildings);
+                let view_layout = renderer.view_layout().clone();
+                let mut kit_passes = Vec::new();
+                match kit::AirportKit::for_airport(
+                    gpu,
+                    &view_layout,
+                    &world.airport,
+                    pavement_layout.as_ref(),
+                    buildings,
+                    true,
+                    |pass| kit_passes.push(renderer.add_removable_pass(pass)),
+                ) {
+                    Ok(Some(kit)) => {
+                        if let Some(scenery) = &self.scenery
+                            && let Err(error) = scenery.set_exclusions(kit.exclusion_polygons(&world.airport))
+                        {
+                            log::warn!(
+                                "{} airport kit: failed to set scenery exclusions: {error:#}",
+                                world.airport.icao
+                            );
+                        }
+                        self.kit = Some(kit);
+                        self.kit_passes = kit_passes;
+                    }
+                    Ok(None) => {}
+                    Err(error) => {
+                        for handle in kit_passes {
+                            renderer.remove_pass(handle);
+                        }
+                        log::warn!("{} airport kit: Tier 2 load skipped: {error:#}", world.airport.icao);
+                    }
+                }
+            }
+        }
         let mut just_released = false;
         if self.waiting_for_terrain && may_start(world, &snapshot, loading, pavement_settled) {
             self.waiting_for_terrain = false;

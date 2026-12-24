@@ -105,6 +105,55 @@ pub struct PavementLoad {
     state: State,
     /// The area's tiles that got no answer and haven't come since: still to come, asked for again.
     unanswered: BTreeSet<TileKey>,
+    /// Settled OSM building footprints extracted from the area's tiles for Tier 2 procedural kit
+    /// clearance checks.
+    buildings: Vec<vfs_airport::BuildingFootprint>,
+}
+
+fn push_tile_buildings(
+    key: TileKey,
+    buildings: &[vfs_world::vector::VectorFeature<vfs_world::vector::Building>],
+    out: &mut Vec<vfs_airport::BuildingFootprint>,
+) {
+    let n = f64::from(1_u32 << key.z);
+    for feature in buildings {
+        if feature.attributes.hide_3d == Some(true) || feature.extent == 0 || feature.extent > 1 << 20 {
+            continue;
+        }
+        let vfs_world::vector::Geometry::Polygons(polygons) = &feature.geometry else { continue };
+        let bound = i64::from(feature.extent) * 16;
+        let extent = f64::from(feature.extent);
+        for polygon in polygons {
+            if polygon.exterior.len() < 3
+                || polygon
+                    .exterior
+                    .iter()
+                    .any(|p| i64::from(p.x).abs() > bound || i64::from(p.y).abs() > bound)
+            {
+                continue;
+            }
+            let ring = polygon
+                .exterior
+                .iter()
+                .map(|p| {
+                    let u = (f64::from(key.x) + f64::from(p.x) / extent) / n;
+                    let v = (f64::from(key.y) + f64::from(p.y) / extent) / n;
+                    let lat = vfs_world::tiles::inverse_mercator_v(v);
+                    let lon = u * std::f64::consts::TAU - std::f64::consts::PI;
+                    (lat, lon)
+                })
+                .collect();
+            out.push(vfs_airport::BuildingFootprint { ring });
+        }
+    }
+}
+
+fn building_footprints(tiles: &[&VectorTile]) -> Vec<vfs_airport::BuildingFootprint> {
+    let mut out = Vec::new();
+    for tile in tiles {
+        push_tile_buildings(tile.key, &tile.buildings, &mut out);
+    }
+    out
 }
 
 impl PavementLoad {
@@ -124,7 +173,7 @@ impl PavementLoad {
                 (Vec::new(), State::GaveUp(Missing::NotMade))
             }
         };
-        Self { airport: airport.clone(), area, state, unanswered: BTreeSet::new() }
+        Self { airport: airport.clone(), area, state, unanswered: BTreeSet::new(), buildings: Vec::new() }
     }
 
     /// The tiles still to come, to ask the stream for: the area's while collecting, else none.
@@ -145,6 +194,7 @@ impl PavementLoad {
             return;
         }
         let ordered: Vec<&VectorTile> = tiles.values().map(Arc::as_ref).collect();
+        self.buildings = building_footprints(&ordered);
         self.state = match generate(&self.airport, &ordered) {
             Ok(layout) => {
                 let report = layout.report();
@@ -190,6 +240,7 @@ impl PavementLoad {
         if let State::Waiting(tiles) = &mut self.state {
             tiles.clear();
             self.unanswered.clear();
+            self.buildings.clear();
         }
     }
 
@@ -235,6 +286,12 @@ impl PavementLoad {
             State::Installed(layout) => Some(layout),
             _ => None,
         }
+    }
+
+    /// Settled OSM building footprints extracted from this area's tiles (empty until the area
+    /// completes or if the stream restarted before completion).
+    pub fn buildings(&self) -> &[vfs_airport::BuildingFootprint] {
+        &self.buildings
     }
 
     /// Why a flight started now flies without the layout, or `None` with it installed.
@@ -513,5 +570,82 @@ mod tests {
         }
         assert!(!load.install(true, |_| anyhow::bail!("no")));
         assert_eq!(load.missing(), Some(Missing::NotMade));
+    }
+
+    #[test]
+    fn building_footprints_extract_valid_geodetic_rings_skip_hidden_and_outliers_and_clear_on_restart() {
+        use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};
+
+        let mut load = PavementLoad::generating(&kjac(), true);
+        let tile_list = tiles();
+        assert!(load.buildings().is_empty());
+        for tile in &tile_list {
+            load.offer(tile);
+        }
+        assert!(!load.buildings().is_empty(), "expected KJAC fixture tiles to contain building footprints");
+        for fp in load.buildings() {
+            assert!(fp.ring.len() >= 3);
+            for &(lat, lon) in &fp.ring {
+                assert!(lat.is_finite() && lat.abs() < std::f64::consts::FRAC_PI_2);
+                assert!(lon.is_finite() && lon.abs() <= std::f64::consts::PI);
+            }
+        }
+
+        // Direct filtering checks for hide_3d and out-of-range coordinates.
+        let key = tile_list[0].key;
+        let extent = 4096_u32;
+        let features = vec![
+            VectorFeature {
+                id: Some(1),
+                ordinal: 0,
+                extent,
+                geometry: Geometry::Polygons(vec![Polygon {
+                    exterior: vec![
+                        Point { x: 100, y: 100 },
+                        Point { x: 200, y: 100 },
+                        Point { x: 200, y: 200 },
+                    ],
+                    holes: Vec::new(),
+                }]),
+                attributes: Building::default(),
+            },
+            VectorFeature {
+                id: Some(2),
+                ordinal: 1,
+                extent,
+                geometry: Geometry::Polygons(vec![Polygon {
+                    exterior: vec![
+                        Point { x: 100, y: 100 },
+                        Point { x: 200, y: 100 },
+                        Point { x: 200, y: 200 },
+                    ],
+                    holes: Vec::new(),
+                }]),
+                attributes: Building { hide_3d: Some(true), ..Building::default() },
+            },
+            VectorFeature {
+                id: Some(3),
+                ordinal: 2,
+                extent,
+                geometry: Geometry::Polygons(vec![Polygon {
+                    exterior: vec![
+                        Point { x: 100, y: 100 },
+                        Point { x: (extent * 17) as i32, y: 100 },
+                        Point { x: 200, y: 200 },
+                    ],
+                    holes: Vec::new(),
+                }]),
+                attributes: Building::default(),
+            },
+        ];
+        let mut extracted = Vec::new();
+        push_tile_buildings(key, &features, &mut extracted);
+        assert_eq!(extracted.len(), 1, "must keep only visible in-bounds polygon");
+
+        // restart() clears buildings while waiting.
+        let mut waiting = PavementLoad::generating(&kjac(), true);
+        waiting.buildings.push(extracted[0].clone());
+        waiting.restart();
+        assert!(waiting.buildings().is_empty());
     }
 }
