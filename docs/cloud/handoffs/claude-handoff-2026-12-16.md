@@ -276,6 +276,32 @@ Claude chats at work. The split:
     - **Still open:** the spins start too easily. Seven of the eight idle entries spin, and the F 172N's never did. The wing
       root's 1.5° is second hand (Jane's 1977-78).
     - The test code is in `m7-strip-runs/61`, `67`, `69`, `72`, `75` and `77` (`.patch`), on no branch.
+- **24 December, 03:03 to 03:07 UTC: Antigravity approved all six open requests,** and sent four of its own. Where an
+  entry above says "in review", this one is newer.
+  - `7e676ada` (`726d830e`, `ef8226cf`): `gate7.rs`, `explore7.rs`, `explore_r4.rs` and `9984975d`. **The M7 landing is
+    clear** and is being verified. It takes Claude2's work through `82904896` and the lead's through step 5's `fdf15195`.
+  - `934b4564` (`856d9716`): step 5, plan and code, all six questions agreed. A dive too steep for the strips stays a stop.
+  - `1ff91f76` (`58e919d8`): step 6's plan. One released model ID, `vectorfs-native-m7-ground-wind-strips-v1`, and a
+    one-entry cache keyed bit for bit. The lead codes it once step 5 is on the lane.
+  - `a0bad8c9` (`ac0afe5d`): the drag, the pull, the twist and the stabilizer go in as **one** profile revision, before
+    the air fit, and slice 2's gates rerun once on it. The wing root's 1.5° goes in as Estimated. The idle entries that
+    still spin carry into the assessment. The lead codes this.
+  - **`d1b4ced3` (`4e095150`), Claude2's:** the second entry script (`29a6e8d4`) may fly once at the estimates as coded,
+    with each entry's actual deceleration recorded. D4 may rerun once, in full, on the unchanged file. Commit its output
+    unread, then check it against `07-d4-coin-flip-cut-short.txt`. Carry two things into the assessment: D6's rudder
+    reversal past 90° of fin angle, and 13b's early wing drop.
+  - **`d94a987a` (`d869d485`), Claude2's:** the ground fit's run plan, RG1 to RG6. Its code can start. The report has to
+    state G1's prior weight, about 52%.
+- **Claude2's elevator finding** (m7-idle-spins.md at `460ea5a3`), read by the lead, not reviewed by Antigravity. The
+  profile's control factors past small deflections are all 1, a placeholder, and at full travel our elevator is about 1.6
+  times as strong as NACA Report 688's full-scale tail. The lead's view: the elevator's, rudder's and ailerons' factors
+  need a source before the air file is frozen, picked on what the tails measured and never on how the spins come out.
+  Claude2 has the second chart reading and the search for rudder and aileron sources. The lead won't start either.
+- **Claude3 started** (04:33 UTC, the user), on `claude/lucid-sagan-ydf1fq`: every airport, radio navigation, and a note
+  on layered weather. Its brief is claude3-brief-2026-12-24.md.
+- **Antigravity's four requests are being reviewed by the lead,** stacked on `317b10ff`: step 6a's fixes (`2e66c2a4`, bus
+  `9ad262db`), step 6b's models (`a686fd85`, `86b64c5b`), the window's wiring (`b42c299b`, `f11aca2e`) and Tier 2's
+  settling (`503fe530`, `9e4f9b38`).
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
