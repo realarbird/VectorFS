@@ -1,0 +1,309 @@
+//! M7 slice 2 step 5 (docs/design/m7-strip-step5.md): the strips in the production tick, airborne
+//! here and in contact mode through `ground::live`, behind a guard.
+//!
+//! **Nothing is admitted.** [`admitted`] is false in every build but the crate's unit tests, where
+//! a test holding an [`Admit`] turns it on. Without it the strip group and its memory are refused
+//! as before, by [`checked_group`] and [`checked_memory`], and [`Strips::of`] refuses them again.
+//!
+//! With the group, all the airframe's aerodynamics are the strips' and the body element's; the
+//! propeller, the engine, the systems and the contact stay. The memory is read as it was at the
+//! tick's start by every stage and substep, and advances once the tick is accepted.
+use std::cell::RefCell;
+
+use vfs_core::flight_model::{FlightModelDefinition, StripAerodynamicsDefinition, StripAerodynamicsState};
+use vfs_core::geodesy::{EARTH_RATE, from_ecef, ned_basis};
+use vfs_core::math::{add, cross, dot, qnormalize, rotate, scale, sub, unit, unrotate};
+use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, ForceResult, SimulationState};
+
+use super::evaluate::{
+    Commands, Downwash, FORCES, Failure, Ground, Input, Scratch, Settings, try_evaluate_with,
+};
+use super::geometry::{FIN, Prepared, TAIL, WING, prepare};
+use super::lag::{self, try_targets};
+use super::solve::Why;
+use super::validation::checked_definition;
+use crate::aerodynamics::evaluate_forces_without_airframe;
+use crate::dynamics::{
+    PHYSICS_DT, below_the_crash_height, copy_without_flight_model, derivatives_from, step_from,
+};
+use crate::error::{AeroSolveFailure, AeroSystem, SimError};
+
+/// The guarded installations' flight models, test-only: step 6 settles the released one.
+pub(crate) const GROUND_MODEL_ID: &str = "vectorfs-native-m7-ground-strips-v1";
+pub(crate) const GROUND_WIND_MODEL_ID: &str = "vectorfs-native-m7-ground-wind-strips-v1";
+
+#[cfg(test)]
+thread_local! {
+    static ADMITTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static FAULT: std::cell::Cell<Option<Fault>> = const { std::cell::Cell::new(None) };
+    /// The strips' evaluations and targets on this thread, for step 5's reported cost.
+    pub(crate) static EVALUATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+fn count_an_evaluation() {
+    #[cfg(test)]
+    EVALUATIONS.with(|c| c.set(c.get() + 1));
+}
+
+/// Whether the strips may fly: only on a test's thread that holds an [`Admit`].
+pub(crate) fn admitted() -> bool {
+    #[cfg(test)]
+    {
+        ADMITTED.with(std::cell::Cell::get)
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
+/// Test-only: while it lives, its thread's strips are admitted. Dropping it, a panicking gate
+/// included, refuses them again and clears any fault.
+#[cfg(test)]
+pub(crate) struct Admit(());
+
+#[cfg(test)]
+impl Admit {
+    pub(crate) fn new() -> Self {
+        ADMITTED.with(|c| c.set(true));
+        Self(())
+    }
+
+    /// Fails every strips evaluation at this place until it's changed.
+    pub(crate) fn fault(&self, at: Option<Fault>) {
+        FAULT.with(|c| c.set(at));
+    }
+}
+
+#[cfg(test)]
+impl Drop for Admit {
+    fn drop(&mut self) {
+        ADMITTED.with(|c| c.set(false));
+        FAULT.with(|c| c.set(None));
+    }
+}
+
+/// Where a gate plants a failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fault {
+    /// The frame the tick starts from.
+    Before,
+    /// The k-th RK stage of an airborne tick, from 1.
+    Stage(u8),
+    /// The contact substep with this index.
+    Substep(usize),
+    /// The targets after the tick's last substep.
+    Targets,
+    /// The snapshot's frame.
+    Snapshot,
+}
+
+pub(crate) fn fault_at(at: Fault) -> Result<(), SimError> {
+    #[cfg(test)]
+    if FAULT.with(std::cell::Cell::get) == Some(at) {
+        return Err(failed(Failure { system: WING, why: Why::Check }));
+    }
+    let _ = at;
+    Ok(())
+}
+
+/// The strip group of `model`, on `a`: refused unless it's admitted and one the evaluator takes.
+/// The caller has checked that the ground group is with it.
+pub(crate) fn checked_group(a: &AircraftDefinition, model: &FlightModelDefinition) -> Result<(), SimError> {
+    let Some(d) = &model.strips else { return Ok(()) };
+    if !admitted() {
+        return Err(SimError::InvalidInput("strip aerodynamics"));
+    }
+    checked_definition(a, d)
+}
+
+fn group(a: &AircraftDefinition) -> Option<&StripAerodynamicsDefinition> {
+    a.flight_model.as_ref()?.strips.as_ref()
+}
+
+/// `s`'s strip memory against `a`'s group: both absent, or both present, admitted, and the memory
+/// one the group's strips take.
+pub(crate) fn checked_memory(a: &AircraftDefinition, s: &SimulationState) -> Result<(), SimError> {
+    match (group(a), s.flight_model.as_ref().and_then(|f| f.strips.as_ref())) {
+        (None, None) => Ok(()),
+        (Some(d), Some(m)) if admitted() => lag::checked_memory(d, m),
+        _ => Err(SimError::InvalidInput("strip memory")),
+    }
+}
+
+/// A solve that failed closed, as the typed error, its substep not yet known.
+fn failed(f: Failure) -> SimError {
+    let system = match f.system {
+        WING => AeroSystem::Wing,
+        TAIL => AeroSystem::Tail,
+        FIN => AeroSystem::Fin,
+        FORCES.. => AeroSystem::Sum,
+    };
+    let reason = match f.why {
+        Why::Check => AeroSolveFailure::Check,
+        Why::Cycle => AeroSolveFailure::Cycle,
+        Why::StillChanging => AeroSolveFailure::StillChanging,
+        Why::Residual => AeroSolveFailure::Residual,
+        Why::NonFinite => AeroSolveFailure::NonFinite,
+    };
+    SimError::AeroSolve { substep: 0, system, reason }
+}
+
+/// `error`, a strips' failure among them as `substep`'s.
+pub(crate) fn in_substep(substep: usize, error: SimError) -> SimError {
+    match error {
+        SimError::AeroSolve { system, reason, .. } => SimError::AeroSolve { substep, system, reason },
+        other => other,
+    }
+}
+
+/// Whose aerodynamics the airframe's force and moment are.
+#[derive(Clone, Copy)]
+pub(crate) enum Air<'a> {
+    /// The legacy evaluator's surfaces.
+    Legacy,
+    Strips(&'a Strips<'a>),
+    /// Neither: the frame of a snapshot whose strips fail.
+    Without,
+}
+
+/// The strips at one state: the definition prepared for the aircraft, the evaluator's admitted
+/// settings (B, as proposed), and the state's memory. Built once in each public call and kept by
+/// none, so a tick is a function of its arguments alone (item 2).
+pub(crate) struct Strips<'a> {
+    prepared: Prepared,
+    pub(super) settings: Settings,
+    memory: &'a StripAerodynamicsState,
+    pub(super) scratch: RefCell<Scratch>,
+}
+
+impl<'a> Strips<'a> {
+    /// `a`'s strips with `s`'s memory; None without the group. Refuses a group without its memory,
+    /// a memory without its group, and both unless they're admitted.
+    pub(crate) fn of(a: &AircraftDefinition, s: &'a SimulationState) -> Result<Option<Self>, SimError> {
+        checked_memory(a, s)?;
+        let (Some(d), Some(memory)) = (group(a), s.flight_model.as_ref().and_then(|f| f.strips.as_ref()))
+        else {
+            return Ok(None);
+        };
+        // `checked_definition`'s last checks prepare the definition, so an admitted one does.
+        let prepared = prepare(d, a.wing_area, a.prop_diameter)
+            .map_err(|_| SimError::InvalidInput("strip aerodynamics"))?;
+        let scratch = RefCell::new(Scratch::new(&prepared));
+        Ok(Some(Self { prepared, settings: Settings::bounded(), memory, scratch }))
+    }
+
+    /// The evaluator's input at `s`, whose attitude is normalized, from the forces without the
+    /// airframe at it (m7-strip-step4.md, item 2; m7-strip-step5.md, item 5).
+    pub(super) fn input(
+        &self,
+        s: &SimulationState,
+        c: &Controls,
+        env: &EnvironmentSnapshot,
+        a: &AircraftDefinition,
+        f: &ForceResult,
+    ) -> Input {
+        let l = &a.limits;
+        let datum = sub(s.position, rotate(s.attitude, f.cg));
+        let g = from_ecef(datum);
+        let sample = env.terrain.sample(g.lat, g.lon);
+        let normal = unit(sample.normal);
+        let up = scale(ned_basis(g.lat, g.lon)[2], -1.0);
+        Input {
+            point: f.cg,
+            velocity: unrotate(s.attitude, sub(s.velocity, f.wind)),
+            rates: sub(s.omega, unrotate(s.attitude, EARTH_RATE)),
+            density: f.atmosphere.density,
+            commands: Commands {
+                elevator: s.surfaces[0] / l.elevator,
+                aileron: s.surfaces[1] / l.aileron,
+                rudder: s.surfaces[2] / l.rudder,
+                trim: c.trim,
+                flaps: s.surfaces[3] / l.flaps,
+            },
+            ground: Some(Ground {
+                normal: unrotate(s.attitude, normal),
+                datum_height: (g.altitude - sample.height_ellipsoid) * dot(normal, up),
+            }),
+            thrust_n: f.thrust,
+            gradient: crate::wind::field::with_active_field_ref(|field| {
+                field.and_then(|field| field.gradient_body(s.attitude))
+            }),
+        }
+    }
+
+    /// The force result at `s` on `a`: the legacy evaluator's without its airframe, and the strips'
+    /// force and moment, moved from the datum to the CG, with their warning as the stall value.
+    pub(crate) fn forces(
+        &self,
+        s: &SimulationState,
+        c: &Controls,
+        env: &EnvironmentSnapshot,
+        a: &AircraftDefinition,
+    ) -> Result<ForceResult, SimError> {
+        let s = SimulationState { attitude: qnormalize(s.attitude)?, ..copy_without_flight_model(s) };
+        let mut f = evaluate_forces_without_airframe(&s, c, env, a)?;
+        let input = self.input(&s, c, env, a, &f);
+        count_an_evaluation();
+        let mut scratch = self.scratch.borrow_mut();
+        let lagged = Downwash::Lagged(self.memory);
+        let out = try_evaluate_with(&self.prepared, &self.settings, &input, lagged, &mut scratch)
+            .map_err(failed)?;
+        f.force = add(f.force, out.force);
+        f.moment = add(f.moment, sub(out.moment, cross(f.cg, out.force)));
+        f.stall = out.warning;
+        if !f.force.iter().chain(&f.moment).chain([&f.stall]).all(|v| v.is_finite()) {
+            return Err(failed(Failure { system: FORCES, why: Why::NonFinite }));
+        }
+        Ok(f)
+    }
+
+    /// The memory after the tick accepted at `next`: from the tick's start, toward the targets
+    /// there, over the whole tick, in contact mode too (item 4). A wreck keeps the memory it had:
+    /// its pose may have no targets, and nothing reads it (item 6).
+    pub(crate) fn advanced(
+        &self,
+        next: &SimulationState,
+        c: &Controls,
+        env: &EnvironmentSnapshot,
+        a: &AircraftDefinition,
+    ) -> Result<StripAerodynamicsState, SimError> {
+        if next.crashed {
+            return Ok(self.memory.clone());
+        }
+        fault_at(Fault::Targets)?;
+        let s = SimulationState { attitude: qnormalize(next.attitude)?, ..copy_without_flight_model(next) };
+        let f = evaluate_forces_without_airframe(&s, c, env, a)?;
+        let input = self.input(&s, c, env, a, &f);
+        count_an_evaluation();
+        let targets = try_targets(&self.prepared, &self.settings, &input, &mut self.scratch.borrow_mut())
+            .map_err(failed)?;
+        Ok(lag::advance(self.memory, &targets, PHYSICS_DT))
+    }
+
+    /// An airborne tick from `s`, without its memory's update: `dynamics::advance_core`'s path
+    /// out of contact mode, one RK4 step of 1/120 s, on the strips' forces (item 3).
+    pub(crate) fn advance_airborne(
+        &self,
+        s: &SimulationState,
+        c: &Controls,
+        env: &EnvironmentSnapshot,
+        a: &AircraftDefinition,
+        autopilot: bool,
+    ) -> Result<SimulationState, SimError> {
+        let mut state = copy_without_flight_model(s);
+        if state.crashed {
+            return Ok(state);
+        }
+        state.contact_mode = false;
+        crate::systems::prepare(&mut state, c, a, PHYSICS_DT, autopilot);
+        let mut stage = 0;
+        let mut state = step_from(state, c, env, a, PHYSICS_DT, autopilot, |probe| {
+            stage += 1;
+            fault_at(Fault::Stage(stage))?;
+            derivatives_from(probe, c, a, &self.forces(probe, c, env, a)?)
+        })?;
+        state.crashed = below_the_crash_height(&state, env);
+        Ok(state)
+    }
+}

@@ -32,9 +32,13 @@ pub fn create_state(
     alpha: f64,
 ) -> Result<SimulationState, SimError> {
     // M7's one installation starts with its parked ground memory (adapter step 4, item 3);
-    // every other flight model is refused as before.
-    let ground = match a.flight_model {
+    // every other flight model is refused as before. So is the strip group, admitted or not: its
+    // initial memory is slice 2's step 7's (m7-strip-step5.md).
+    let ground = match &a.flight_model {
         None => None,
+        Some(m) if m.strips.is_some() => {
+            return Err(SimError::InvalidInput("flight model evaluator unavailable"));
+        }
         Some(_) => Some(
             crate::ground::live::checked_installation(a)
                 .map_err(|_| SimError::InvalidInput("flight model evaluator unavailable"))?,

@@ -1,8 +1,9 @@
 //! Sensor measurements from dynamics, with source validity and altitude semantics.
 use crate::{
-    aerodynamics::{evaluate_forces_internal, evaluate_forces_legacy_view},
+    aerodynamics::{evaluate_forces_internal, evaluate_forces_legacy_view, evaluate_forces_without_airframe},
     atmosphere::{altitude_at_qnh, altitude_from_pressure, calibrated_airspeed},
     error::SimError,
+    strips::live::Air,
     types::*,
 };
 use vfs_core::fdlibm::oracle as fdlibm;
@@ -24,7 +25,7 @@ pub(crate) fn read_sensors_with_force(
     a: &AircraftDefinition,
     force: Option<Vec3>,
 ) -> Result<SensorFrame, SimError> {
-    read_sensors_inner(s, c, env, a, force, true)
+    read_sensors_inner(s, c, env, a, force, || evaluate_forces_internal(s, c, env, a))
 }
 
 /// Borrowed variant of [`read_sensors_with_force`] for already-validated flight-model
@@ -36,7 +37,25 @@ pub(crate) fn read_sensors_with_force_legacy_view(
     a: &AircraftDefinition,
     force: Option<Vec3>,
 ) -> Result<SensorFrame, SimError> {
-    read_sensors_inner(s, c, env, a, force, false)
+    read_sensors_on(s, c, env, a, force, Air::Legacy)
+}
+
+/// [`read_sensors_with_force_legacy_view`] on `air`'s airframe: with the strips, the stall value is
+/// their warning, and the slip and load factor, where `force` isn't given, come from their force
+/// (docs/design/m7-strip-step5.md, item 7).
+pub(crate) fn read_sensors_on(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    force: Option<Vec3>,
+    air: Air,
+) -> Result<SensorFrame, SimError> {
+    read_sensors_inner(s, c, env, a, force, || match air {
+        Air::Legacy => evaluate_forces_legacy_view(s, c, env, a),
+        Air::Strips(strips) => strips.forces(s, c, env, a),
+        Air::Without => evaluate_forces_without_airframe(s, c, env, a),
+    })
 }
 
 fn read_sensors_inner(
@@ -45,18 +64,14 @@ fn read_sensors_inner(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     force: Option<Vec3>,
-    check_flight_model: bool,
+    forces: impl FnOnce() -> Result<ForceResult, SimError>,
 ) -> Result<SensorFrame, SimError> {
     let location = from_ecef(s.position);
     let terrain = env.terrain.sample(location.lat, location.lon);
     let [n, e, d] = ned_basis(location.lat, location.lon);
     let attitude = qmul(qconj(ned_quaternion(location.lat, location.lon)?), s.attitude);
     let angles = euler(attitude);
-    let f = if check_flight_model {
-        evaluate_forces_internal(s, c, env, a)?
-    } else {
-        evaluate_forces_legacy_view(s, c, env, a)?
-    };
+    let f = forces()?;
     let force = force.unwrap_or(f.force);
     let vn = dot(s.velocity, n);
     let ve = dot(s.velocity, e);

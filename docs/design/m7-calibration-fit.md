@@ -686,3 +686,210 @@ following A4, and don't rest on check M3.
 **And once more, by me (23:26 UTC):** the strips' rudder took its certified travel (m7-control-travels.md), which
 moves the fits' rows by up to 0.04%. So both gates were stopped, unread, and run on that code. F6 and GF6 passed
 on the travel before it. They're run again beside these, since their rows moved too.
+
+### F6 and GF6 on the certified rudder travel, as run (runs 15 and 16, on `d844ab9e`): both pass, closer to their limits
+
+The outputs were committed before they were read (`14abc287`).
+- **F6:** eight of the nine columns agree to 0.02% or better. A4 has entries past 1%, up to 40% (21% in run 08).
+  The largest is 5.1e-6 of u over A4's whole bound, against the 1e-5 (3.1e-6 in run 08).
+- **GF6:** the worst entry is 7.74%, against the 10%: G1 on the take-off at 0 ft and 0 °C (3.75% in run 12). Run
+  12's worst, 4.65% at 4,000 ft and 0 °C, is 0.07% here. Every landing agrees to 1.7% or better. G2 on the
+  take-offs isn't compared, as before.
+- So a travel change that moves these rolls by a foot or less moves single entries of G1's column by several
+  percent, up and down. I read that as the lift-off's tick, but haven't checked it. The limits stay as they are.
+
+### GF4, GF5 and GF7, as run (run 13, on `d844ab9e`): they pass
+
+The output was committed before it was read (`12d0e567`). It took 80 minutes beside other jobs.
+- **GF5:** G1 comes back within 0.03% of its bound's width and G2 within 0.0001%, against the 2%. I'd predicted
+  0.5% and 0.3%. The largest residual at the end is 6.5e-4, against the 0.05.
+- **GF4:** the second run, on one thread, gives the same bytes.
+- **GF7:** no iterate leaves a bound, and no row fails. The airplane moves at 1.5e-5 m/s at most when a
+  take-off's brakes are released.
+- **Sliding at p\*:** none on four of the six landings. The two at 8,000 ft have 13 and 43 substeps with a main
+  tire at its sliding limit, under up to 2,015 N. **I'd predicted none on any landing, so that was wrong.** p\*'s
+  brakes are 22% stronger than the estimate's, which may be why. I have no landing counts at the estimates to
+  compare. If the real fit's answer slides on a landing, the report shows it.
+- This is a known answer without noise or the handbook's own errors, so it says the optimizer works. It says
+  nothing yet about how well the model fits the handbook.
+
+### Planted bugs in the ground fit (22 December, on `b125afca`'s code)
+
+17 bugs, one at a time, against the ground fit's and the optimizer's tests in the suite (19 tests; without a bug,
+all pass). **16 were caught.** They covered the overlay's fields, the brakes on each copy and wheel, the rows'
+weights, the held-brakes check, the slide count, the report's columns, the threads' order, the stopping rule, and
+the engine's factors.
+
+**One was missed:** counting the nose tire's slides. The test meant to cover it, but its nose tire never spun up,
+so the count skipped it either way. The test now has the nose hold first and then slide, and it catches the bug
+(`832cc358`). The code was right.
+
+### F4, F5 and F7, stopped a fourth time unread, and a run that can carry on (22 December)
+
+Run 09, on `d844ab9e`, was stopped at about 01:43 UTC after an hour and three quarters, by this machine's two-hour
+limit on a background job. Its file held only its header, so there's no result to record. The run on one
+thread, which F4 needs, takes longer than that limit here.
+
+**So the gate's runs now keep each evaluation in a file, and carry on from it** (`Kept`, in `strips/fit/runs.rs`).
+- **The gate doesn't change:** not a limit, the known answer, the optimizer or a row.
+- **The run on four threads and the one on one thread keep separate files.** So F4 still compares two sets of
+  flights, each flown on its own count of threads.
+- **What's kept is exact:** each value's bits. A line cut short is dropped, and that evaluation is flown again
+  (`a_run_cut_short_carries_on`, in the suite).
+- **A file belongs to one commit's code,** and is named for it. While the gate runs I read only how many
+  lines the files have, not what's in them.
+- The output says how many evaluations were flown in the last start and how many came from the file.
+
+### F1 and GF1, as run (22 December, on `e1f46584`): they pass
+
+- **The corpus:** 8,715 checkpoints, and their sorted SHA-256 is `821a53d7…a3a99e3`, as frozen
+  (`m7-calibration-runs/18-f1-corpus.txt`).
+- **The full verify:** 80 results, 1,309 passed, 0 failed, 79 ignored. It includes the legacy acceptance suite, the
+  replays and the contract tests.
+
+So all of GF1 to GF7 have passed. F4, F5 and F7 were still running then; run 17 is below.
+
+### F4, F5 and F7, as run (run 17, on `e1f46584`, 22 December): they pass
+
+The output was committed before it was read (`2c0d01dc`, `m7-calibration-runs/17-f4-f5-f7.txt`). It took two
+starts, 01:48 to 03:48 UTC and 03:48 to 05:05. The two-hour limit stopped the first.
+- **F5, the known answer:** every parameter comes back to within 2e-6% of its bound's width, against the 1%. The
+  largest of the 40 residuals at the end is 4.0e-10, against the 10⁻³. The prior's weight is 0, as frozen.
+- **F7, the bounds:** none of the 41 iterates leaves a bound. The closest is A2, at 2.44 of its 2.5, on the second
+  and third trials. This is F7 on F5's run; the real fit has its own.
+- **F4, the same bytes:** the run on one thread gives the same report and parameter file.
+  - The run on four threads flew all its 296 evaluations in the first start, without a break. The one on one
+    thread flew 162 in the first start and 134 in the second.
+  - The two files of kept evaluations are the same to the byte too, in the same order (SHA-256 `7567c8b3…`). So
+    every evaluation agrees, not only the ones the report shows.
+  - Eight of the 296 repeat an earlier point, and each repeat gives the same bits.
+- **It stopped at its 40 trials, not at a small decrease.** With no noise in the observations, Φ falls to rounding
+  (about 1e-18) by the eighth trial, and none of the accepted steps after that was under 10⁻⁹ of it. The parameters
+  don't change from there on, to the six decimals printed. In the real fit Φ doesn't fall to zero, so I expect the
+  small decrease to stop it.
+
+**The predictions held.** F5 finds p\*, and the smallest singular value is along the tail and fin's drag against
+the body's (0.992 A2 − 0.123 A3).
+
+**What the rows can't tell apart, for whoever reads the real fit.** At p\* the scaled singular values are 37.9, 6.8,
+2.3, 1.3, 1.1, 0.81, 0.24, 0.067 and 0.0064, in units of u for a move of σ. The prior counts as 1 in each
+direction. So where a value is under 1, the prior outweighs the handbook:
+- **0.0064, the tail and fin's drag against the body's.** The rows say almost nothing about it, so the
+  prior will set it: near p\*, the real fit's A2 would move about 0.12 σ for each σ that A3 moves. An A2 near its
+  estimate won't be evidence that the estimate is right.
+- **0.067, the flaps' cl_max increment (A5).** Only the two stalls with flaps reach it, at u = 3 KCAS. I expect
+  it to stay near its estimate too.
+- F5 finds both only because its observations have no error and its prior has no weight.
+
+This changes no gate, parameter or bound. The frozen prior is there for this, and the real fit's report prints the
+same table at its own answer.
+
+**So F1 to F7 have all passed,** F6 under its approved revision 1 (as written it failed, and that stays on the
+record). The air fit's code is in review (bus `e76ef4e9`). The real fit waits for step 2's selection hash.
+
+### One test changed after the gates (22 December, `5e818eed`)
+
+A trial merge of the lane, this branch and Claude2's passed the full verify on Linux but failed
+`scripts/cloud/cross-check.sh`. The test that compares the rows' methods with the acceptance harness was compiled
+only on x86_64 Linux, so on Windows and macOS its import and its recorded values were unused, which clippy denies.
+It now compiles everywhere and returns early elsewhere, as `tick_identity`'s gate 4 does. Nothing else changed, so
+the gates' runs on `e1f46584` stand.
+
+With the fix, on the trial merge `639b23a6` (not pushed): Windows and macOS are clean, and the full verify gives 80
+results, 1,333 passed, 0 failed, 124 ignored.
+
+## The real air fit's run, before code (22 December)
+
+The tool has its gates' runs, but nothing runs it on the handbook's rows yet. Section 6 says when the real air fit
+runs (once, after the selection's hash) and on what (the training rows). This says how, so that its code can be
+reviewed before the hash exists. **It can't run until then: the code refuses.** Nothing here changes a row, a bound,
+a prior, the optimizer or a gate.
+
+**What's fixed already:** the 40 rows' handbook values, the estimates as the start, the prior's weight 1, the steps
+and the stopping rule of section 4, and the report of section 5.
+
+**The run:**
+1. **It refuses to start** unless all of these hold:
+   - the selection's SHA-256 is in the code (`SELECTION`, none today), as 64 lower-case hex digits. It's the
+     holder's, from the bus. It goes in by its own commit, and the report and the parameter file carry it;
+   - the commit it's told it runs on (`VFS_FIT_COMMIT`) is a full hash, and the checkout's `crates`, `Cargo.toml` and
+     `Cargo.lock` are that commit's;
+   - it's told where to keep its evaluations (`VFS_FIT_KEPT`), because of the two-hour limit;
+   - no parameter file from an earlier run is there.
+2. **It carries on if it's stopped,** as F4's run did. The evaluations' file is named for the commit, so a run on
+   other code can't carry on from it.
+3. **It runs once,** on several threads. F4 has shown that the count of threads doesn't change a byte.
+4. **It prints** the report, the parameter file and its SHA-256. The output is committed before it's read.
+
+**What stops the file from being frozen.** Each of these is a finding for review. The run then fails and writes no
+parameter file, though its output still shows the values:
+- it stopped at the 40 trials, or with every parameter held, and not at a small decrease;
+- a parameter ends at a bound: the handbook wants a value outside the range its sources give;
+- an iterate is outside a bound (gate F7);
+- a row fails to fly at the start, in a Jacobian or at the answer.
+
+**A large residual isn't one of them.** Calibration gate 2 asks for every residual to be reported and sets no limit.
+Nothing is refitted because of a residual, and no setting is changed and run again.
+
+**The checks, frozen before the code:**
+- **RA1.** In the suite: each refusal in item 1, one at a time, and that a run with everything in place starts.
+- **RA2.** In the suite: each finding above, one at a time, and none for a fit that stopped at a small decrease inside
+  its bounds.
+- **RA3.** In the suite, on a made-up model that's quick to evaluate: the real run fits the rows' handbook values
+  with the prior's weight 1, and its report and file carry the commit and the selection's hash.
+- **RA4.** F4, F5 and F7's run shares the new code. Replayed from run 17's kept evaluations, it flies none again and
+  prints run 17's report, parameter file and gate lines to the byte.
+- **RA5.** Planted bugs: the prior's weight 0, the start's rows as the observed, each refusal and each finding removed.
+  Each one is caught.
+
+**Before the run,** once the hash exists, my predictions for it go in this note.
+
+**The ground fit's run isn't here.** It needs the frozen air file's loader, which is on Claude2's branch
+(`calibrated.rs`). It follows the same rules once both branches are on the lane.
+
+**Questions for review:**
+1. A parameter at a bound, or a stop at the 40 trials, sends the fit to review before anything is frozen. Agreed?
+2. The selection's hash as a constant in the code, by its own commit: agreed?
+
+### The real air fit's run, as coded (22 December, `7cfd9b41`)
+
+It's `strips/fit/real.rs`, test-only. **It hasn't run, and can't:** `SELECTION` is None. RA1 to RA5 pass.
+- **RA1:** seven kinds of refusal, each alone, and a run with everything in place starts. The checkout's check runs
+  against a small repository the test makes: a commit's own code passes whatever notes changed since, and changed code
+  or an unknown commit doesn't.
+- **RA2:** every finding, for each of the nine parameters at both bounds, and a NaN. None leaves a parameter file. The
+  file is never written over another.
+- **RA3:** on a linear made-up model with a known answer, the run lands within 1e-6 σ of it. The answer lies between
+  the rows' own and the prior's, so a wrong weight or wrong observations move it.
+- **RA4:** the known answer's run now shares the fit, the report and the file with the real one (`fitted_run`).
+  Replayed from run 17's kept evaluations, it flies none again and prints the same bytes, from the title to the
+  gates' lines.
+- **RA5:** 28 planted bugs, all caught.
+
+**One correction to the plan:** if a row fails to fly, there's no answer, so the output has the row's error and no
+values. The evaluations up to there are kept.
+
+**To run it,** once the hash is in and that commit is reviewed, from a clean checkout of it:
+
+```bash
+VFS_FIT_COMMIT=$(git rev-parse HEAD) VFS_FIT_KEPT=<folder>/real \
+  cargo test --release -p vfs-sim --locked --lib -- --exact strips::fit::real::the_real_air_fit \
+  --include-ignored --nocapture --test-threads=1 > <output>
+```
+
+The same command carries on if it's stopped. F5's 296 evaluations took about 75 minutes on four threads, beside the
+run on one thread.
+
+**When Claude2's branch lands beside this one,** `strips/fit.rs` has a one-line conflict: keep both `mod real;` and
+`pub(super) mod report;`.
+
+**The checks on the trial merge** (`cad20c7b`: the lane, this branch and Claude2's `ae88ad16`; not pushed): the full
+verify gives 80 results, 1,337 passed, 0 failed, 125 ignored, and Windows and macOS lint clean. Run by hand today, the
+real fit refuses: "the held-out selection's hash isn't committed yet".
+
+### The checkout's check covers more (22 December, after the review)
+
+**Approved** (`71dbbfec`, on `02bd26bd`): the plan, the code and both questions. The review suggested one change: the
+strip profile is compiled in from `docs/design/m7-strip-profile.rs`, so the checkout's check has to compare it too.
+It does now, with `rust-toolchain.toml` and `.cargo`, which decide the compiler and its flags. The test changes each
+of the six alone.

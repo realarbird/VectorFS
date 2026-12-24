@@ -49,6 +49,7 @@ pub(crate) fn flight(
         commands,
         ground: None,
         thrust_n: 0.0,
+        gradient: None,
     }
 }
 
@@ -577,6 +578,7 @@ pub(crate) fn finiteness(p: &Prepared, settings: &Settings, grid: &Grid) -> Vec<
         commands: Commands::default(),
         ground: None,
         thrust_n: 0.0,
+        gradient: None,
     };
     let out = evaluate(p, settings, &rest, &mut s);
     if out.force != [0.0; 3] || out.moment != [0.0; 3] {

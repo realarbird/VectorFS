@@ -114,9 +114,8 @@ pub(crate) fn evaluate_forces_legacy_view(
 /// item 2): the propeller, its torque and gyroscopic moment, the crash points and the gear, with
 /// `stall` 0. For slice 2's strips, which are the airframe's aerodynamics in their place. Like
 /// [`evaluate_forces_legacy_view`], its results are never published, the viscosity is NaN, and
-/// the flight model isn't checked: its one caller, the strips' test-only flight harness, refuses
-/// an aircraft with one. Nothing in production calls it until step 5's engine branch.
-#[cfg_attr(not(test), allow(dead_code))]
+/// the flight model isn't checked: its callers have, the strips' branch (`strips::live`) by its
+/// admission, and their test-only flight harness by refusing an aircraft with one.
 pub(crate) fn evaluate_forces_without_airframe(
     s: &SimulationState,
     c: &Controls,

@@ -210,6 +210,7 @@ pub(crate) fn strips(
         commands: x.commands(),
         ground: None,
         thrust_n: 0.0,
+        gradient: None,
     };
     let mut out: Output = evaluate(p, settings, &input, scratch);
     out.moment = sub(out.moment, cross(cg, out.force));

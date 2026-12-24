@@ -45,6 +45,7 @@ fn level(speed: f64, alpha: f64, thrust: f64, elevator: f64) -> Input {
         commands: Commands { elevator, ..Commands::default() },
         ground: None,
         thrust_n: thrust,
+        gradient: None,
     }
 }
 

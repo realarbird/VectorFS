@@ -37,6 +37,7 @@ pub(crate) fn mirrored(s: &Input) -> Input {
         commands: Commands { aileron: -s.commands.aileron, rudder: -s.commands.rudder, ..s.commands },
         ground: s.ground.map(|g| Ground { normal: flip(g.normal), datum_height: g.datum_height }),
         thrust_n: s.thrust_n,
+        gradient: None,
     }
 }
 
@@ -119,6 +120,7 @@ mod tests {
             commands: Commands { elevator: 0.3, aileron: -0.4, rudder: 0.6, trim: 0.2, flaps: 0.5 },
             ground: Some(Ground { normal: [0.07, -0.5, -0.86], datum_height: 3.0 }),
             thrust_n: 800.0,
+            gradient: None,
         };
         let m = mirrored(&s);
         assert_eq!((m.velocity, m.rates, m.thrust_n), ([39.0, -3.0, 2.5], [-0.4, -0.2, -0.1], 800.0));
