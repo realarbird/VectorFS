@@ -67,6 +67,7 @@ mod settings_store;
 mod smoke;
 mod snow;
 mod stage;
+mod start_check;
 mod stations;
 mod sun;
 mod ui;
@@ -1596,6 +1597,9 @@ fn capture_flight(
     const BUILDINGS_LIMIT: Duration = Duration::from_secs(180);
     std::fs::create_dir_all(dir)?;
     let (mut world, runway) = start.world()?;
+    if let Some(heights) = start_check::check(&mut world, &runway, &flight::Model::Systems.aircraft())? {
+        println!("{heights}");
+    }
     // What it shows: `--metar`'s report, read as the window reads a fetched one, or the default
     // weather; `--wind` ripples the water and carries rain and snow as that many knots from the
     // west would. Look only.
