@@ -139,7 +139,7 @@ fn forces(h: &Harness, w: &mut String) -> Result<(), String> {
 
 /// The parameter file (section 3): each value with its estimate, bound and σ, the commit and run
 /// it came from, and what its drag stands for (item 11).
-pub(super) fn parameter_file(commit: &str, run: &str, p: &[f64]) -> String {
+pub(in super::super) fn parameter_file(commit: &str, run: &str, p: &[f64]) -> String {
     let parameters: Vec<_> = PARAMETERS
         .iter()
         .zip(NAMES)

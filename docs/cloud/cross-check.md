@@ -60,3 +60,6 @@ MSVC, and `TargetConditionals.h` for Apple. ring's objects are never linked.
 - 10 December 2026, Claude's lane at `673d02cb`: main `51a8519` (step 4, admission by identity,
   and the replay gate's revision), then A1 and docs. Both targets clean, the whole workspace
   with its tests (Windows 39 s, macOS 36 s of checking, warm), exit 0.
+- 22 December 2026, a trial merge of the lane, the lead's M7 branch and Claude2's (`8d3bdd02`): **both targets
+  failed** in `vfs-sim`'s tests. A test compiled only on x86_64 Linux left an import and a constant unused. With the
+  fix (`5e818eed`, merged as `639b23a6`): both clean, all 15 crates with their tests, exit 0.

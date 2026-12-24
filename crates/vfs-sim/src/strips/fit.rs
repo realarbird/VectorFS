@@ -18,7 +18,7 @@ use super::section::Polar;
 
 pub(crate) mod optimizer;
 mod real;
-mod report;
+pub(super) mod report;
 mod rows;
 mod runs;
 use optimizer::Bounded;

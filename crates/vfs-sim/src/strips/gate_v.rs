@@ -14,7 +14,10 @@ use vfs_core::flight_model::{
 use vfs_core::math::{DEG, hypot};
 use vfs_core::types::AircraftDefinition;
 
+use super::flight::Harness;
+use super::gate_h::the_harness;
 use super::profile;
+use super::tap;
 use super::validation::checked_definition;
 use crate::aircraft::trainer_m7_ground;
 use crate::error::SimError;
@@ -146,11 +149,18 @@ fn split(s: &mut LiftingSurfaceDefinition, k: usize, e: f64, from_tip: bool) {
 
 #[test]
 fn gate_v_1_the_profile_is_accepted() {
-    let d = the_profile();
+    item_1_on(&the_harness());
+}
+
+pub(super) fn item_1_on(h: &Harness) {
+    let d = &h.d;
+    tap::values(d.polars.iter().flat_map(|p| p.cl.iter().chain(&p.cd)));
     // The helper's own check: the profile's right surfaces are their left's mirrors, to the bit.
     assert_eq!(mirror(&d.surfaces[LEFT_WING], "right-wing", "left-wing"), d.surfaces[RIGHT_WING]);
     assert_eq!(mirror(&d.surfaces[LEFT_TAIL], "right-tail", "left-tail"), d.surfaces[RIGHT_TAIL]);
-    assert!(matches!(checked_definition(&trainer_m7_ground(), &d), Ok(())));
+    // The ground trainer carries the harness's engine losses, which are its own at the estimates.
+    let a = AircraftDefinition { engine_loss: h.a.engine_loss, ..trainer_m7_ground() };
+    assert!(matches!(checked_definition(&a, d), Ok(())));
 }
 
 // 2. One refusal test per check.

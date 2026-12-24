@@ -129,7 +129,7 @@ const FROZEN_LINES: [&str; 31] = [
 const T_S: f64 = 8.0;
 /// The spin entry's elevator ramp, from the warning's onset to full aft, s (section 2). It moves
 /// in 0.5 s steps, by section 5's rule, within [T_E_MIN, T_E_MAX].
-const T_E: f64 = 3.0;
+pub(super) const T_E: f64 = 3.0;
 /// The rudder's ramp over the elevator's last T_R, s, unless T_E is below 2 s (section 5).
 const T_R: f64 = 1.0;
 
@@ -148,14 +148,14 @@ const T_E_MIN: f64 = 1.5;
 const T_E_MAX: f64 = 6.0;
 
 /// T_r for a T_e (section 5): T_R, or T_e / 2 when T_e is below 2 s.
-fn t_r(t_e: f64) -> f64 {
+pub(super) fn t_r(t_e: f64) -> f64 {
     if t_e < 2.0 { t_e / 2.0 } else { T_R }
 }
 
 /// The spin entry's commands τ s after the warning's onset (section 2, item 2): the elevator
 /// from `e0`, its command at the onset, to full aft over `t_e`, and the rudder from 0 to full in
 /// `direction` over the last `t_r` of it, so both reach full together.
-fn ramps(tau: f64, e0: f64, direction: f64, t_e: f64, t_r: f64) -> (f64, f64) {
+pub(super) fn ramps(tau: f64, e0: f64, direction: f64, t_e: f64, t_r: f64) -> (f64, f64) {
     let elevator = e0 + (1.0 - e0) * (tau / t_e).clamp(0.0, 1.0);
     let rudder = direction * ((tau - (t_e - t_r)) / t_r).clamp(0.0, 1.0);
     (elevator, rudder)
@@ -163,16 +163,16 @@ fn ramps(tau: f64, e0: f64, direction: f64, t_e: f64, t_r: f64) -> (f64, f64) {
 
 /// A model in flight, as gate7.rs's: the state (and the strips' memory), the tick's scratch and
 /// the observer's.
-struct Engine<'h> {
-    h: &'h Harness,
-    model: Model,
-    flight: Flight,
-    tick: Scratch,
-    look: Scratch,
+pub(super) struct Engine<'h> {
+    pub(super) h: &'h Harness,
+    pub(super) model: Model,
+    pub(super) flight: Flight,
+    pub(super) tick: Scratch,
+    pub(super) look: Scratch,
 }
 
 impl Engine<'_> {
-    fn tick(&mut self, env: &EnvironmentSnapshot, c: &Controls) -> Result<(), FlightError> {
+    pub(super) fn tick(&mut self, env: &EnvironmentSnapshot, c: &Controls) -> Result<(), FlightError> {
         match self.model {
             Model::Strips => self.flight = self.h.tick(env, &self.flight, c, &mut self.tick, PHYSICS_DT)?,
             Model::Legacy => self.flight.state = advance(&self.flight.state, c, env, &self.h.a, PHYSICS_DT)?,
@@ -184,7 +184,12 @@ impl Engine<'_> {
     }
 
     /// The state as it is, with `c` the commands in effect.
-    fn observe(&mut self, env: &EnvironmentSnapshot, c: &Controls, t: f64) -> Result<Sample, FlightError> {
+    pub(super) fn observe(
+        &mut self,
+        env: &EnvironmentSnapshot,
+        c: &Controls,
+        t: f64,
+    ) -> Result<Sample, FlightError> {
         let s = &self.flight.state;
         let attitude = qnormalize(s.attitude)?;
         let normalized = SimulationState { attitude, ..s.clone() };
@@ -304,7 +309,7 @@ impl Tail {
 
 /// The stop, from the window that completed (section 3, step 3).
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Stop {
+pub(super) struct Stop {
     /// The window's first tick.
     at: f64,
     /// The absolute turns from the first recovery action to it.
@@ -317,9 +322,9 @@ struct Stop {
 /// The spin recovery's rudder and its stop (section 3), tick by tick from the first recovery
 /// action.
 #[derive(Debug, Clone, Default)]
-struct Recovery {
+pub(super) struct Recovery {
     /// The rudder now: 0, or full against the rotation measured when it last went in.
-    rudder: f64,
+    pub(super) rudder: f64,
     /// The open window's start: the rate has been below STOPPED_RATE since then.
     quiet: Held,
     /// The absolute turns since the first recovery action, and at the open window's start.
@@ -336,7 +341,7 @@ struct Recovery {
 impl Recovery {
     /// One tick at `x`, the first recovery action's tick first. It sets the rudder for the next
     /// tick, and returns the stop at the tick its window completes.
-    fn observe(&mut self, x: &Sample) -> Option<Stop> {
+    pub(super) fn observe(&mut self, x: &Sample) -> Option<Stop> {
         let below = x.turn.abs() < STOPPED_RATE;
         let was_open = self.quiet.0.is_some();
         let complete = self.quiet.for_at_least(below, x.t, STOPPED_S);
@@ -1161,10 +1166,14 @@ fn gate_7_revision_1_shakedown_the_pilot_on_the_legacy() {
 #[test]
 #[ignore = "gate 7 revision 1 on the strips (run 48): run once by hand, in release, its output committed before it's read"]
 fn gate_7_revision_1_the_strips() {
-    let h = the_harness();
+    the_strips_on(&the_harness());
+}
+
+/// The preamble's legacy is always the trainer's, whatever `h` is.
+pub(super) fn the_strips_on(h: &Harness) {
     let env = env();
-    preamble(&h, &env);
-    let records = fly_all(&h, &env, Model::Strips);
+    preamble(&the_harness(), &env);
+    let records = fly_all(h, &env, Model::Strips);
     let verdicts = verdicts(&records);
     println!("\ngate 7 revision 1's items on the strips (gated):");
     for (item, ok, why) in &verdicts {

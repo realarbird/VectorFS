@@ -506,6 +506,20 @@ pub(crate) fn try_evaluate_with(
     downwash: Downwash,
     scratch: &mut Scratch,
 ) -> Result<Output, Failure> {
+    let r = stages(p, s, input, downwash, scratch);
+    #[cfg(test)]
+    super::tap::evaluation(&r);
+    r
+}
+
+/// [`try_evaluate_with`]'s work: the three stages, then the forces.
+fn stages(
+    p: &Prepared,
+    s: &Settings,
+    input: &Input,
+    downwash: Downwash,
+    scratch: &mut Scratch,
+) -> Result<Output, Failure> {
     let (flow, wing) = wing_stage(p, s, input, scratch)?;
     let (omega, datum) = (flow.omega, flow.datum);
     let context = |k: usize| Context {

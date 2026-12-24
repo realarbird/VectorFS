@@ -7,6 +7,7 @@ use super::cost::{EVALUATIONS, cost, sets};
 use super::evaluate::{Input, Settings, try_evaluate};
 use super::explore_r4::{RPM, at_the_ground, input as parked_input, parked};
 use super::fade::record_bits;
+use super::flight::Harness;
 use super::gate_h::the_harness;
 use super::geometry::TAIL;
 use super::solve::{B_RESIDUAL, Formulation, Status};
@@ -66,7 +67,10 @@ fn u2_the_digest_and_u5_the_cost() {
 /// with ρ at rounding size.
 #[test]
 fn u1_the_solves_converge_at_rest_with_the_propeller_turning() {
-    let h = the_harness();
+    u1_on(&the_harness());
+}
+
+pub(super) fn u1_on(h: &Harness) {
     let env = at_the_ground();
     let mut scratch = h.scratch();
     let mut failures = vec![];
@@ -80,7 +84,7 @@ fn u1_the_solves_converge_at_rest_with_the_propeller_turning() {
         }
         Err(e) => failures.push(format!("{what}: {e}")),
     };
-    let base = Input { rates: [0.0; 3], ..parked_input(&h, &env, &parked(&h, &env, 0.0, 0.0, RPM)) };
+    let base = Input { rates: [0.0; 3], ..parked_input(h, &env, &parked(h, &env, 0.0, 0.0, RPM)) };
     assert!(base.thrust_n > 0.0, "the propeller pulls");
     for u in std::iter::once(0.0).chain((-21..=1).map(|e| 10f64.powi(e))) {
         check(format!("{u:e} m/s"), &Input { velocity: [u, 0.0, 0.0], ..base });
@@ -88,7 +92,7 @@ fn u1_the_solves_converge_at_rest_with_the_propeller_turning() {
     let mut rounding = 0;
     for pitch in [0.0, 1.0, 2.0, 3.0, 4.0, 4.504906863607022, 5.0, 6.0] {
         for heading in [0.0, 45.0, 90.0, 144.0, 200.0, 270.0, 333.0] {
-            let i = parked_input(&h, &env, &parked(&h, &env, pitch * DEG, heading * DEG, RPM));
+            let i = parked_input(h, &env, &parked(h, &env, pitch * DEG, heading * DEG, RPM));
             rounding += u32::from(norm(sub(i.velocity, cross(i.rates, i.point))) != 0.0);
             check(format!("pitch {pitch}°, heading {heading}°"), &i);
         }
