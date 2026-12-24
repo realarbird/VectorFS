@@ -154,7 +154,7 @@ It's `crates/vfs-sim/src/ground/taxi/air/fit/real.rs`, test-only. It runs on the
 | Check | Result |
 | --- | --- |
 | RG1 to RG4 | In the suite, and pass |
-| RG5 | Running on this code. Its result goes here |
+| RG5 | **Passes** (run 21, on `4575d89f`, 51 minutes). All 104 lines of the report, the file and the gates are run 13's, to the byte |
 | RG6 | 39 planted bugs, all caught: each of the plan's, each refusal and finding taken out, and the shared functions' own |
 
 **To run it,** once the air file is frozen, the predictions are redone and that commit is reviewed, from a clean checkout of it:
