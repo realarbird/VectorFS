@@ -158,6 +158,15 @@ nothing.**
 - **These flights aren't the record's.** My handoff of 22 December says not to fly the 20 entries again without review. That's about the estimates' recorded run (m7-calibration-gates-rerun.md, section 7),
   which stands. These fly the same script on changed test models, reported only, as the lead's runs 71 to 79 did.
 
+## Corrected later on 24 December: tail 1's elevator is probably too weak
+
+I went looking for better sources before anything was chosen (m7-control-factors.md). **Two more NACA reports, on the tail's own section, put full up elevator at about 13.2° of tail angle,** not tail 1's
+11.4°. So ours is about 1.4 times too strong, not 1.6.
+
+- **That's nearer tail 2's elevator, 13.5°, and tail 2's left 5 of the 8 idle entries spinning.** So "none of the eight spins" belongs to the weakest elevator I found, and not to the likeliest one.
+- **What still holds:** the factors of 1 are wrong, and a weaker elevator helps at idle. But it probably doesn't cure the idle spins alone. The new numbers haven't been flown.
+- **I also compared both tails with our own elevator's theory (0.732), not with their own.** Against their own, tail 1 keeps 0.64 and tail 2 keeps 0.77. What was flown is as the table says.
+
 ## What follows
 
 By the table: tail 1's elevator loses power spins that the F 172N had, so **it isn't proposed as the spins' fix.** What stands without that:
