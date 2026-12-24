@@ -43,15 +43,6 @@ const EXCLUSION_MARGIN_M: f64 = 2.0;
 /// unchanged box (docs/design/m8-kit-placement.md). `content_over` widens it further.
 const CONTENT_MARGIN_M: f64 = 2.0;
 
-/// The authored assets (`crate::locations`) when the built `airports/KJAC/kit/` directory exists.
-pub fn assets_root() -> Option<PathBuf> {
-    kjac_assets_root_in(crate::locations::get().assets.as_ref()?)
-}
-
-fn kjac_assets_root_in(assets_out: &Path) -> Option<PathBuf> {
-    assets_out.join("airports").join("KJAC").join("kit").is_dir().then(|| assets_out.to_path_buf())
-}
-
 /// The authored assets (`crate::locations`) when either `airports/<ICAO>/kit/` or
 /// `airports/common/kit/` exists.
 pub fn assets_root_for(icao: &str) -> Option<PathBuf> {
@@ -254,23 +245,6 @@ pub struct AirportKit {
 }
 
 impl AirportKit {
-    /// Loads the KJAC kit `.glb` assets from `airports/KJAC/kit/` in the authored assets
-    /// (`crate::locations`; `$VFS_ASSETS_OUT` in a checkout), registering one
-    /// terrain-shadow-casting [`AircraftModelPass`] per structure with `add_pass`.
-    ///
-    /// Returns `Ok(None)` when there are no authored assets or the KJAC kit directory is absent.
-    pub fn new(
-        gpu: &Gpu,
-        view_layout: &wgpu::BindGroupLayout,
-        add_pass: impl FnMut(Box<dyn GeometryPass>),
-    ) -> Result<Option<Self>> {
-        let Some(assets_root) = assets_root() else {
-            log::info!("KJAC airport kit: not built (set VFS_ASSETS_OUT with airports/KJAC/kit/*.glb)");
-            return Ok(None);
-        };
-        Self::from_assets_root(gpu, view_layout, assets_root, add_pass)
-    }
-
     /// Loads the kit for `airport`: uses curated `vfs_airport::layout_for(&airport.icao)` when
     /// available, otherwise falls back to Tier 2 `procedural_kit` once pavement has settled.
     ///
@@ -336,6 +310,7 @@ impl AirportKit {
     }
 
     /// Loads the KJAC kit `.glb` assets from an explicit `assets_root` (containing `airports/KJAC/kit/*.glb`).
+    #[cfg(test)]
     pub fn from_assets_root(
         gpu: &Gpu,
         view_layout: &wgpu::BindGroupLayout,
@@ -438,6 +413,12 @@ impl AirportKit {
             last_dusk: None,
             logged_waiting: false,
         }))
+    }
+
+    /// ICAO identifier of the layout currently loaded in this kit.
+    #[cfg(test)]
+    pub fn icao(&self) -> &str {
+        &self.layout.icao
     }
 
     /// Resets placement state after an airport switch; hides structures immediately if leaving this
@@ -937,7 +918,9 @@ mod tests {
 
     #[test]
     fn reviewed_kjac_kit_glbs_load_place_and_render_when_present() {
-        let Some(root) = assets_root() else {
+        let Some(root) =
+            assets_root_for("KJAC").filter(|r| r.join("airports").join("KJAC").join("kit").is_dir())
+        else {
             eprintln!("Skipping real KJAC kit render test: $VFS_ASSETS_OUT/airports/KJAC/kit not set");
             return;
         };
@@ -1522,5 +1505,88 @@ mod tests {
             "common kit total size {total_bytes} bytes exceeds {MAX_TOTAL_BYTES} byte budget"
         );
         eprintln!("gate 6.4 total: {total_bytes}/{MAX_TOTAL_BYTES} bytes");
+    }
+
+    #[test]
+    fn switching_airports_removes_old_kit_passes_and_loads_new_kit_with_updated_exclusions() {
+        let Some(mut capture) = Capture::for_test(64, 64) else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("vfs-app-kit-switch-test-{}", std::process::id()));
+        let kjac_dir = dir.join("airports").join("KJAC");
+        let common_dir = dir.join("airports").join("common").join("kit");
+        std::fs::create_dir_all(kjac_dir.join("kit")).unwrap();
+        std::fs::create_dir_all(&common_dir).unwrap();
+        let glb = minimal_glb();
+        for spec in &Layout::kjac().unwrap().structures {
+            std::fs::write(kjac_dir.join(&spec.kit_glb), &glb).unwrap();
+        }
+        std::fs::write(common_dir.join("common_windsock.glb"), &glb).unwrap();
+        std::fs::write(common_dir.join("common_beacon_tower.glb"), &glb).unwrap();
+
+        let view_layout = capture.renderer_mut().view_layout().clone();
+        let kjac = find_airport("KJAC").unwrap();
+        let mut passes_a = Vec::new();
+        let kit_a = AirportKit::for_airport_in(
+            capture.gpu(),
+            &view_layout,
+            dir.clone(),
+            &kjac,
+            None,
+            &[],
+            false,
+            |pass| passes_a.push(pass),
+        )
+        .unwrap()
+        .expect("KJAC kit loads");
+        let mut handles_a: Vec<_> =
+            passes_a.into_iter().map(|pass| capture.renderer_mut().add_removable_pass(pass)).collect();
+        assert_eq!(kit_a.icao(), "KJAC");
+        assert_eq!(handles_a.len(), 7);
+        assert_eq!(kit_a.exclusion_polygons(&kjac).len(), 7);
+
+        // Remove all KJAC passes before loading a non-featured Tier 2 kit.
+        for h in handles_a.drain(..) {
+            assert!(capture.renderer_mut().remove_pass(h));
+            assert!(!capture.renderer_mut().remove_pass(h));
+        }
+
+        let mut other = kjac.clone();
+        other.icao = "TSWT".to_owned();
+        let mut passes_b = Vec::new();
+        let kit_b = AirportKit::for_airport_in(
+            capture.gpu(),
+            &view_layout,
+            dir.clone(),
+            &other,
+            None,
+            &[],
+            true,
+            |pass| passes_b.push(pass),
+        )
+        .unwrap()
+        .expect("Tier 2 kit loads after switch");
+        let handles_b: Vec<_> =
+            passes_b.into_iter().map(|pass| capture.renderer_mut().add_removable_pass(pass)).collect();
+        assert_eq!(kit_b.icao(), "TSWT");
+        assert_eq!(handles_b.len(), 2);
+        assert_eq!(kit_b.exclusion_polygons(&other).len(), 2);
+        assert!(kit_b.exclusion_polygons(&kjac).is_empty());
+
+        let [north, _, down] = ned_basis(other.lat, other.lon).map(DVec3::from_array);
+        let up = -down;
+        let origin = DVec3::from_array(vfs_core::geodesy::to_ecef(other.lat, other.lon, 1950.0));
+        let inputs = FrameInputs {
+            eye_ecef: origin + up * 40.0 - north * 60.0,
+            forward: (origin - (origin + up * 40.0 - north * 60.0)).normalize().as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 45.0_f32.to_radians(),
+            sun: (up * 0.7 + north * 0.7).normalize().as_vec3(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        assert_eq!(capture.frame(&inputs).unwrap().len(), 64 * 64 * 4);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

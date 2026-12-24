@@ -1395,11 +1395,10 @@ fn capture_airport(
     }
     let view_layout = capture.renderer_mut().view_layout().clone();
     let mut kit_passes = Vec::new();
-    let mut airport_kit = if kjac {
-        kit::AirportKit::new(capture.gpu(), &view_layout, |pass| kit_passes.push(pass))?
-    } else {
-        None
-    };
+    let mut airport_kit =
+        kit::AirportKit::for_airport(capture.gpu(), &view_layout, &airport, None, &[], false, |pass| {
+            kit_passes.push(pass)
+        })?;
     for pass in kit_passes {
         capture.renderer_mut().add_pass(pass);
     }
@@ -2086,8 +2085,10 @@ struct Shell {
     /// The start airport's runways, and when they were last laid on the surface.
     runways: Option<vfs_airport::AirportController>,
     runways_laid: Option<Instant>,
-    /// Standalone modular airport building kit (KJAC) seated on streamed terrain.
+    /// Standalone modular airport building kit seated on streamed terrain.
     kit: Option<kit::AirportKit>,
+    kit_passes: Vec<vfs_render::PassHandle>,
+    kit_icao: Option<String>,
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
@@ -2183,7 +2184,13 @@ impl Shell {
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
         let view_layout = renderer.view_layout().clone();
-        self.kit = kit::AirportKit::new(&gpu, &view_layout, |pass| renderer.add_pass(pass))?;
+        let mut kit_passes = Vec::new();
+        self.kit =
+            kit::AirportKit::for_airport(&gpu, &view_layout, &world.airport, None, &[], false, |pass| {
+                kit_passes.push(renderer.add_removable_pass(pass))
+            })?;
+        self.kit_passes = kit_passes;
+        self.kit_icao = Some(world.airport.icao.clone());
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
         self.pavement = pavement::PavementLoad::new(&world.airport, self.scenery.is_some());
         // One clock for the trees and the ground.
@@ -2373,16 +2380,12 @@ impl Shell {
             (false, true) => settings::StartState::RunwayReady,
             (false, false) => settings::StartState::FinalApproach,
         };
+        let airport = world.airport.clone();
         if let Some(runways) = &self.runways {
-            runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
+            runways.set_airport(Some(airport.clone()), Some(runway.to_owned()));
             self.runways_laid = None;
         }
-        if let Some(kit) = &mut self.kit {
-            kit.set_airport(&world.airport);
-            if let Some(scenery) = &self.scenery {
-                scenery.set_exclusions(kit.exclusion_polygons(&world.airport))?;
-            }
-        }
+        self.sync_kit_for_airport(&airport)?;
         flight.set_held(true);
         self.input.set_base(flight.trimmed);
         self.waiting_for_terrain = true;
@@ -2399,6 +2402,41 @@ impl Shell {
         self.flight = Some(flight);
         if let Some(dev) = &mut self.dev {
             dev.restarted();
+        }
+        Ok(())
+    }
+
+    /// Ensures `self.kit` matches `airport`, removing old kit passes and reloading via
+    /// `AirportKit::for_airport` when switching to a different airport, and always syncing scenery
+    /// building exclusions.
+    fn sync_kit_for_airport(&mut self, airport: &vfs_world::airports::Airport) -> Result<()> {
+        if self.kit_icao.as_deref().is_some_and(|cur| cur.eq_ignore_ascii_case(&airport.icao)) {
+            if let Some(kit) = &mut self.kit {
+                kit.set_airport(airport);
+            }
+        } else {
+            if let Some(renderer) = &mut self.renderer {
+                for handle in self.kit_passes.drain(..) {
+                    renderer.remove_pass(handle);
+                }
+            } else {
+                self.kit_passes.clear();
+            }
+            self.kit = None;
+            if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
+                let view_layout = renderer.view_layout().clone();
+                let mut kit_passes = Vec::new();
+                self.kit =
+                    kit::AirportKit::for_airport(gpu, &view_layout, airport, None, &[], false, |pass| {
+                        kit_passes.push(renderer.add_removable_pass(pass))
+                    })?;
+                self.kit_passes = kit_passes;
+            }
+            self.kit_icao = Some(airport.icao.clone());
+        }
+        if let Some(scenery) = &self.scenery {
+            let exclusions = self.kit.as_ref().map_or_else(Vec::new, |kit| kit.exclusion_polygons(airport));
+            scenery.set_exclusions(exclusions)?;
         }
         Ok(())
     }
@@ -2538,7 +2576,7 @@ impl Shell {
             let world = self.world.as_mut().context("no world")?;
             // If the world cannot go back, the old flight stays frozen rather than fly elsewhere.
             world
-                .set_airport(previous)
+                .set_airport(previous.clone())
                 .with_context(|| format!("{error:#}, and the world could not go back"))?;
             // With its generated layout, if it had one: the old flight's ground stays as it was.
             if let Some(layout) = previous_pavement.as_ref().and_then(pavement::PavementLoad::installed) {
@@ -2547,6 +2585,7 @@ impl Shell {
                     .with_context(|| format!("{error:#}, and the world could not go back"))?;
             }
             self.pavement = previous_pavement;
+            let _ = self.sync_kit_for_airport(&previous);
             if let Some(flight) = &self.flight {
                 flight.thaw();
             }

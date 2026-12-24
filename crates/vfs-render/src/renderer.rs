@@ -80,6 +80,15 @@ const BLOOM_STRENGTH: f32 = 0.03;
 const SHARPENING: f32 = 0.4;
 const SHARPENING_PER_SCALE: f32 = 0.4;
 
+/// Opaque handle identifying a geometry pass registered with [`Renderer::add_removable_pass`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PassHandle(u64);
+
+struct RegisteredPass {
+    handle: PassHandle,
+    pass: Box<dyn GeometryPass>,
+}
+
 pub struct Renderer {
     targets: Targets,
     atmosphere: Atmosphere,
@@ -111,7 +120,8 @@ pub struct Renderer {
     tonemap_pipeline: Hot<wgpu::RenderPipeline>,
     tonemap_layout: wgpu::BindGroupLayout,
     tonemap_group: wgpu::BindGroup,
-    passes: Vec<Box<dyn GeometryPass>>,
+    passes: Vec<RegisteredPass>,
+    next_pass_handle: u64,
     /// Last frame's pre-exposure ([`pre_exposure`]).
     pre_exposure: f32,
     /// Whether the next frame starts the adapted exposure over ([`Renderer::restart`]).
@@ -397,6 +407,7 @@ impl Renderer {
             tonemap_layout,
             tonemap_group,
             passes: Vec::new(),
+            next_pass_handle: 1,
             pre_exposure: 1.0,
             restart_exposure: false,
             uplight_serials: Vec::new(),
@@ -447,7 +458,25 @@ impl Renderer {
     }
 
     pub fn add_pass(&mut self, pass: Box<dyn GeometryPass>) {
-        self.passes.push(pass);
+        let _ = self.add_removable_pass(pass);
+    }
+
+    pub fn add_removable_pass(&mut self, pass: Box<dyn GeometryPass>) -> PassHandle {
+        let handle = PassHandle(self.next_pass_handle);
+        self.next_pass_handle += 1;
+        self.passes.push(RegisteredPass { handle, pass });
+        handle
+    }
+
+    /// Removes a pass previously added via [`Self::add_removable_pass`], preserving draw order of
+    /// remaining passes and resetting cached uplight serials. Returns `true` if the pass existed.
+    pub fn remove_pass(&mut self, handle: PassHandle) -> bool {
+        let Some(idx) = self.passes.iter().position(|entry| entry.handle == handle) else {
+            return false;
+        };
+        self.passes.remove(idx);
+        self.uplight_serials.clear();
+        true
     }
 
     /// The cloud layer drawn from the next frame on; `None` is a clear sky.
@@ -565,8 +594,8 @@ impl Renderer {
         self.precipitation.reload(gpu, &mut reloads);
         self.forward_light.reload(gpu, &mut reloads);
         self.stand_in.reload(gpu, &mut reloads);
-        for pass in &mut self.passes {
-            pass.reload(gpu, &mut reloads);
+        for entry in &mut self.passes {
+            entry.pass.reload(gpu, &mut reloads);
         }
         reloads
     }
@@ -949,8 +978,8 @@ impl Renderer {
             cascades: fitted.map(|c| CascadeViews { matrices: c.map(|(m, _)| m), texels: c.map(|(_, t)| t) }),
             dt: inputs.dt,
         };
-        for pass in &mut self.passes {
-            pass.prepare(gpu, &frame_view);
+        for entry in &mut self.passes {
+            entry.pass.prepare(gpu, &frame_view);
         }
 
         self.timer.begin_frame();
@@ -973,7 +1002,7 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.shadow.view_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().map(|entry| &entry.pass) {
                 geometry.draw_shadow(&mut pass, ShadowTarget::Aircraft);
             }
         }
@@ -994,7 +1023,7 @@ impl Renderer {
                     ..Default::default()
                 });
                 pass.set_bind_group(0, &self.cascades.view_groups[i], &[]);
-                for geometry in &self.passes {
+                for geometry in self.passes.iter().map(|entry| &entry.pass) {
                     geometry.draw_shadow(&mut pass, ShadowTarget::Terrain(i as u32));
                 }
             }
@@ -1031,7 +1060,7 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.view_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().map(|entry| &entry.pass) {
                 geometry.draw(&mut pass);
             }
         }
@@ -1055,7 +1084,7 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.view_group, &[]);
             pass.set_bind_group(2, &self.decal_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().map(|entry| &entry.pass) {
                 geometry.draw_decals(&mut pass);
             }
         }
@@ -1082,7 +1111,7 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.view_group, &[]);
             pass.set_bind_group(2, &self.wet_decal_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().map(|entry| &entry.pass) {
                 geometry.draw_wet_decals(&mut pass);
             }
         }
@@ -1093,10 +1122,14 @@ impl Renderer {
         // The clouds move on and draw the shadow the resolve dims the sun by, and take the lamps'
         // light going up where any pass's has changed.
         let serials: Vec<Option<u64>> =
-            self.passes.iter().map(|p| p.uplight().map(|(serial, _)| serial)).collect();
+            self.passes.iter().map(|entry| entry.pass.uplight().map(|(serial, _)| serial)).collect();
         if serials != self.uplight_serials {
-            let all: Vec<crate::Uplight> =
-                self.passes.iter().filter_map(|p| p.uplight()).flat_map(|(_, set)| set.to_vec()).collect();
+            let all: Vec<crate::Uplight> = self
+                .passes
+                .iter()
+                .filter_map(|entry| entry.pass.uplight())
+                .flat_map(|(_, set)| set.to_vec())
+                .collect();
             self.clouds.set_uplight(all.into());
             self.uplight_serials = serials;
         }
@@ -1134,7 +1167,7 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.view_group, &[]);
             pass.set_bind_group(2, &self.lamp_light_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().map(|entry| &entry.pass) {
                 geometry.draw_lamp_light(&mut pass);
             }
         }
@@ -1198,7 +1231,7 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.view_group, &[]);
             pass.set_bind_group(3, &self.forward_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().map(|entry| &entry.pass) {
                 geometry.draw_transparent(&mut pass);
             }
         }
@@ -1714,5 +1747,47 @@ mod tests {
         r.set_rain(0.6);
         r.set_surface_rain(None);
         assert_eq!(r.surface_rain(), 0.6);
+    }
+
+    #[test]
+    fn removable_pass_handles_are_distinct_and_remove_preserves_remaining_passes() {
+        struct ProbePass {
+            id: usize,
+            draws: std::sync::Arc<std::sync::Mutex<Vec<usize>>>,
+        }
+        impl GeometryPass for ProbePass {
+            fn prepare(&mut self, _gpu: &Gpu, _view: &FrameView) {}
+            fn draw(&self, _pass: &mut wgpu::RenderPass<'_>) {
+                self.draws.lock().unwrap().push(self.id);
+            }
+        }
+
+        let Some(mut capture) = crate::Capture::for_test(64, 64) else { return };
+        let draws = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let r = capture.renderer_mut();
+        let h1 = r.add_removable_pass(Box::new(ProbePass { id: 1, draws: std::sync::Arc::clone(&draws) }));
+        let h2 = r.add_removable_pass(Box::new(ProbePass { id: 2, draws: std::sync::Arc::clone(&draws) }));
+        let h3 = r.add_removable_pass(Box::new(ProbePass { id: 3, draws: std::sync::Arc::clone(&draws) }));
+        assert_ne!(h1, h2);
+        assert_ne!(h2, h3);
+        assert_ne!(h1, h3);
+
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::new(6_378_137.0 + 100.0, 0.0, 0.0),
+            forward: Vec3::new(0.0, 1.0, 0.0),
+            up: Vec3::new(1.0, 0.0, 0.0),
+            fov_y: 50.0_f32.to_radians(),
+            sun: Vec3::new(0.5, 0.5, 0.7).normalize(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        assert_eq!(capture.frame(&inputs).unwrap().len(), 64 * 64 * 4);
+        assert_eq!(*draws.lock().unwrap(), vec![1, 2, 3]);
+
+        draws.lock().unwrap().clear();
+        assert!(capture.renderer_mut().remove_pass(h2));
+        assert!(!capture.renderer_mut().remove_pass(h2));
+        assert_eq!(capture.frame(&inputs).unwrap().len(), 64 * 64 * 4);
+        assert_eq!(*draws.lock().unwrap(), vec![1, 3]);
     }
 }
