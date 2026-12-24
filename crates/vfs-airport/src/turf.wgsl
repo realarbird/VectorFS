@@ -125,9 +125,11 @@ fn fs_grass(in: TurfOut) -> Blended {
     return albedo_only(vec4f(clamp(0.5 * gain, vec3f(0.0), vec3f(1.0)), 0.0));
 }
 
-// Gravel, bare earth and packed snow, their own colours. Estimates.
-const GRAVEL: vec3f = vec3f(0.27, 0.245, 0.21);
-const EARTH: vec3f = vec3f(0.225, 0.17, 0.115);
+// Gravel, bare earth and packed snow, their own colours, and how much of the ground's colour gravel
+// and earth cover: the ground's picture often shows the runway itself. Estimates.
+const GRAVEL: vec3f = vec3f(0.31, 0.27, 0.2);
+const EARTH: vec3f = vec3f(0.24, 0.175, 0.11);
+const BARE_COVER: f32 = 0.72;
 
 @fragment
 fn fs_bare(in: TurfOut) -> Blended {
@@ -145,6 +147,6 @@ fn fs_bare(in: TurfOut) -> Blended {
     let ground = select(EARTH, GRAVEL, in.material < 1.5) * texture;
     // Grass and stones of the ground around show through where it's thin.
     let thin = 0.12 * seen_noise(in.at, 6.0, footprint, 19u);
-    let cover = turf_cover(in, footprint) * (1.0 - thin) * (1.0 - turf_snow(in, footprint));
+    let cover = BARE_COVER * turf_cover(in, footprint) * (1.0 - thin) * (1.0 - turf_snow(in, footprint));
     return albedo_only(vec4f(wet_albedo(ground, wet), cover));
 }

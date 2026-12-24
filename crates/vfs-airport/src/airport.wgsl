@@ -138,9 +138,10 @@ fn asphalt_grain(p: vec2f, footprint: f32) -> f32 {
     return sum;
 }
 
-// Weathered concrete, as the scenery's roads have it: paler than asphalt, in slabs, each a little
-// lighter or darker than the next, with dark sealed joints between. Estimates.
-const CONCRETE: vec3f = vec3f(0.27, 0.26, 0.24);
+// Weathered concrete, which reflects about a third of the light: paler and warmer than asphalt, in
+// slabs, each a little lighter or darker than the next, with dark sealed joints between. Estimates,
+// set beside Denver's photographed taxiways.
+const CONCRETE: vec3f = vec3f(0.36, 0.34, 0.275);
 const SLAB_M: vec2f = vec2f(7.5, 5.7);
 const JOINT_M: f32 = 0.02;
 
