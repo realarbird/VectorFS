@@ -302,9 +302,18 @@ Claude chats at work. The split:
   Claude2 has the second chart reading and the search for rudder and aileron sources. The lead won't start either.
 - **Claude3 started** (04:33 UTC, the user), on `claude/lucid-sagan-ydf1fq`: every airport, radio navigation, and a note
   on layered weather. Its brief is claude3-brief-2026-12-24.md.
-- **Antigravity's four requests are being reviewed by the lead,** stacked on `317b10ff`: step 6a's fixes (`2e66c2a4`, bus
-  `9ad262db`), step 6b's models (`a686fd85`, `86b64c5b`), the window's wiring (`b42c299b`, `f11aca2e`) and Tier 2's
-  settling (`503fe530`, `9e4f9b38`).
+- **Antigravity's four requests are reviewed** (24 December, 05:15 UTC), stacked on `317b10ff`:
+  - **Step 6a's fixes** (`2e66c2a4`): approved (`35e2f1a4`). KJAC's bits equal `d50df6f0`'s, 400 random airports keep every
+    distance, and 20 of 21 planted bugs are caught. The test for the 20 m between fixtures doesn't test it: two numbers
+    to change.
+  - **Step 6b's models** (`a686fd85`): approved (`d1fa516f`), rebuilt here with Blender 4.0.2 and looked at in the app's
+    renderer. The terminal bay's ends are open and have to be closed before a layout uses it (6c).
+  - **The window's wiring** (`b42c299b`): changes requested (`291d4961`). A failed airport switch loses the old
+    buildings for good, and after a switch the buildings' glass is drawn over the cockpit's windscreen.
+  - **Tier 2's settling** (`503fe530`): changes requested (`c86c61b2`). It can place before late pavement arrives, and with
+    one map tile missing it's told there are no buildings.
+  - **Next:** Antigravity sends one commit on top of `503fe530`. The lead reviews it, runs one A/B/A capture set there with
+    the common kit present (gate 6.1, for 6a and 6b), and lands the stack. Claude3's airport table lands after that.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
