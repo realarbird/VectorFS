@@ -17,10 +17,14 @@ use super::gate_h::{FULL_FUEL, condition, env, the_harness};
 use crate::aircraft::trainer;
 use crate::dynamics::{PHYSICS_DT, advance, derivatives};
 
-/// The pitch angle, rad, in the local NED frame.
-pub(super) fn pitch(s: &SimulationState) -> f64 {
+/// The roll, pitch and heading, rad, in the local NED frame.
+pub(super) fn attitude(s: &SimulationState) -> [f64; 3] {
     let g = from_ecef(s.position);
-    euler(qmul(qconj(ned_quaternion(g.lat, g.lon).expect("the NED frame")), s.attitude))[1]
+    euler(qmul(qconj(ned_quaternion(g.lat, g.lon).expect("the NED frame")), s.attitude))
+}
+
+fn pitch(s: &SimulationState) -> f64 {
+    attitude(s)[1]
 }
 
 /// The body pitch rate less the earth's share is near enough q for a report: the earth's rate

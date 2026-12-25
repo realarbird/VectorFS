@@ -1,5 +1,5 @@
 //! The solver's jump as a surface's air comes from behind and crosses 180° (docs/design/m7-jump-at-180.md):
-//! run 189's map of it for the whole airplane, and run 190's second look, by hand. Reported only.
+//! run 189's map of it for the whole airplane, and runs 190 and 191 on the live airplane, by hand. Reported only.
 use std::cell::RefCell;
 
 use vfs_core::flight_model::StripAerodynamicsState;
@@ -16,11 +16,11 @@ use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, the_harness};
 use super::gate_s::range;
 use super::geometry::{FIN, Prepared, TAIL, WING};
 use super::live::Admit;
-use super::report4::pitch;
+use super::report4::attitude;
 use super::solve::flow;
 use crate::aerodynamics::mass_properties;
 use crate::engine::SimulationEngine;
-use crate::trim::{InitialCondition, create_state_with_systems};
+use crate::trim::{InitialCondition, create_state_with_systems, settle_strips};
 
 const WINDS: [f64; 3] = [10.0, 25.0, 40.0];
 /// Pitches, in hundredths of a degree.
@@ -85,7 +85,7 @@ fn parked_pitch(fuel: f64) -> f64 {
     for tick in 0..1200 {
         assert!(!engine.step().expect("a step").paused, "tick {tick}");
     }
-    pitch(&engine.state) / DEG
+    attitude(&engine.state)[1] / DEG
 }
 
 #[test]
@@ -162,20 +162,24 @@ fn a_crossing_is_past_180_and_not_past_0() {
 }
 
 /// A live flight's ticks: how many had the air from behind on half of the wing, how many had a
-/// crossing by the wing, the tail and the fin, the pitch's range, °, and the largest change in one
-/// tick of the force, roll, pitch and yaw, without a crossing and with one.
+/// crossing by the wing, the tail and the fin, how many changed the roll by over [`KICK`], the roll's
+/// and the pitch's range, °, and the largest change in one tick of the force, roll, pitch and yaw,
+/// without a crossing and with one.
 struct Watch {
     behind: usize,
     crossings: [usize; 3],
-    pitch: [f64; 2],
+    kicks: usize,
+    least_kick: f64,
+    range: [[f64; 2]; 2],
     largest: [[f64; 4]; 2],
     last: Option<Seen>,
 }
 
 impl Watch {
-    fn new() -> Self {
-        let pitch = [f64::INFINITY, f64::NEG_INFINITY];
-        Self { behind: 0, crossings: [0; 3], pitch, largest: [[0.0; 4]; 2], last: None }
+    fn new(kt: f64) -> Self {
+        let range = [[f64::INFINITY, f64::NEG_INFINITY]; 2];
+        let least_kick = KICK * (kt / 25.0) * (kt / 25.0);
+        Self { behind: 0, crossings: [0; 3], kicks: 0, least_kick, range, largest: [[0.0; 4]; 2], last: None }
     }
 
     /// Flies `ticks` ticks; whether it got through them.
@@ -188,8 +192,10 @@ impl Watch {
                 return false;
             }
             let now = SEEN.with(|seen| seen.borrow_mut().take()).expect("the tick's evaluation");
-            let theta = pitch(&engine.state) / DEG;
-            self.pitch = [self.pitch[0].min(theta), self.pitch[1].max(theta)];
+            let angles = attitude(&engine.state);
+            for (range, angle) in self.range.iter_mut().zip(angles) {
+                *range = [range[0].min(angle / DEG), range[1].max(angle / DEG)];
+            }
             let wing = &now.angles[WING];
             let behind = 2 * wing.iter().filter(|a| a.abs() > 90.0 * DEG).count() >= wing.len();
             self.behind += usize::from(behind);
@@ -198,6 +204,7 @@ impl Watch {
                 (0..3).for_each(|k| self.crossings[k] += usize::from(crossing[k]));
                 let [f, m] = [0, 1].map(|i| sub(now.loads[i], last.loads[i]));
                 let change = [norm(f), m[0].abs(), m[1].abs(), m[2].abs()];
+                self.kicks += usize::from(change[1] > self.least_kick);
                 let row = &mut self.largest[usize::from(crossing.contains(&true))];
                 (0..4).for_each(|i| row[i] = row[i].max(change[i]));
             }
@@ -208,20 +215,29 @@ impl Watch {
 }
 
 const TICKS_A_SECOND: usize = 120;
+/// The least change in roll counted as a kick at 25 kt, N m.
+const KICK: f64 = 500.0;
 
-/// A flight on the wheels: `rolling`, or on the parking brake, in `kt` from `from`, `rough` or steady.
+/// A flight on the wheels: `rolling`, or on the parking brake, in `kt` from `from`, `rough` or
+/// steady. It starts at a standstill, which `create_state`'s zero airspeed isn't: that moves with the
+/// wind. It's watched after 10 s.
 fn on_the_wheels((rolling, kt, from, rough): (bool, f64, f64, bool)) -> String {
     let _admit = Admit::new();
     let (a, env, at) = (released(), windy(range(), kt, from, rough), super::gate_a::parked());
-    let (state, c) = if rolling {
+    let (mut state, c) = if rolling {
         runway_ready(&a, &env, &at)
     } else {
         create_state_with_systems(&a, &env, &at, 0.0, SystemsInitialCondition::ColdAndDark)
     }
     .expect("the start");
+    state.velocity = [0.0; 3];
+    settle_strips(&a, &env, &mut state, &c).expect("the memory");
     let mut engine = SimulationEngine::from_state(env, state, c, a).expect("the engine");
     engine.paused = false;
-    let mut watch = Watch::new();
+    for tick in 0..10 * TICKS_A_SECOND {
+        assert!(!engine.step().expect("a step").paused, "{kt} kt from {from}°: tick {tick}");
+    }
+    let mut watch = Watch::new(kt);
     let through = if rolling {
         let mut c = c;
         c.systems.as_mut().expect("the systems").parking_brake = false;
@@ -232,14 +248,14 @@ fn on_the_wheels((rolling, kt, from, rough): (bool, f64, f64, bool)) -> String {
             watch.fly(&mut engine, 6 * TICKS_A_SECOND)
         }
     } else {
-        watch.fly(&mut engine, 60 * TICKS_A_SECOND)
+        watch.fly(&mut engine, 50 * TICKS_A_SECOND)
     };
-    let Watch { behind, crossings: [wing, tail, fin], pitch: [low, high], largest: [without, with], .. } =
-        watch;
+    let Watch { behind, crossings: [wing, tail, fin], kicks, range, largest: [without, with], .. } = watch;
+    let [roll, pitch] = range.map(|[low, high]| format!("{low:+.2} to {high:+.2}°"));
     let show = |v: [f64; 4]| format!("{:6.1} N, {:6.1} {:6.1} {:6.1} N m", v[0], v[1], v[2], v[3]);
     format!(
-        "{}, {kt} kt from {from}°, {}: pitch {low:+.2} to {high:+.2}°; behind for {:.1} s; ticks with a \
-         crossing: wing {wing}, tail {tail}, fin {fin}; largest change in a tick (force; roll, pitch, yaw): \
+        "{}, {kt} kt from {from}°, {}: roll {roll}, pitch {pitch}; behind for {:.1} s; ticks with a \
+         crossing: wing {wing}, tail {tail}, fin {fin}; kicks {kicks}; largest change in a tick (force; roll, pitch, yaw): \
          without {}; with {}{}",
         if rolling { "rolling" } else { "parked" },
         if rough { "rough" } else { "steady" },
@@ -251,13 +267,18 @@ fn on_the_wheels((rolling, kt, from, rough): (bool, f64, f64, bool)) -> String {
 }
 
 #[test]
-#[ignore = "run 190, the jump at 180° below −4° and on the live airplane, a report: by hand, in release, once"]
-fn the_jump_at_180_on_the_wheels() {
+#[ignore = "run 190's half, the jump at 180° below −4°, a report: by hand, in release"]
+fn the_jump_at_180_below_the_map() {
     map(-800..=-400, &[25.0]);
+}
+
+#[test]
+#[ignore = "run 191, the jump at 180° on the live airplane, a report: by hand, in release, once"]
+fn the_jump_at_180_on_the_wheels() {
     let mut cases = vec![];
     for rough in [false, true] {
         for kt in WINDS {
-            cases.extend([120.0, 135.0, 150.0, 165.0, 180.0].map(|from| (false, kt, from, rough)));
+            cases.extend([0.0, 30.0, 120.0, 135.0, 150.0, 165.0, 180.0].map(|from| (false, kt, from, rough)));
         }
         for kt in [10.0, 25.0] {
             cases.extend([150.0, 165.0, 180.0].map(|from| (true, kt, from, rough)));
