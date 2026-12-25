@@ -1,0 +1,207 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::gate_b::gate_b4_the_fin_s_floor --include-ignored --nocapture --test-threads=1
+# commit: f3dd8fdbb97185e858af2ca4f47557d6d73b6d21, its built test program, beside a full verify
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-25T05:40:52Z
+
+running 1 test
+test strips::gate_b::gate_b4_the_fin_s_floor ... B4 (a): the fin's least dominance margin over the slice 1.950391e-1
+B4 (b): evaluations where neither floor acts on the fin's own images, by height: [("free air", 765), ("h/b 0.25", 225), ("h/b 0.3", 585)]
+B4 (c): exempt: α 0°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +1.670238e-4, Cn_ground +1.906850e-4
+B4 (c): exempt: α 0°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +1.670238e-4, Cn_ground +1.906850e-4
+B4 (c): exempt: α 0°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +1.670238e-4, Cn_ground +1.906850e-4
+B4 (c): exempt: α 0°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -1.670238e-4, Cn_ground -1.906850e-4
+B4 (c): exempt: α 0°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -1.670238e-4, Cn_ground -1.906850e-4
+B4 (c): exempt: α 0°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -1.670238e-4, Cn_ground -1.906850e-4
+B4 (c): exempt: α 1°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +2.080840e-4, Cn_ground +2.296006e-4
+B4 (c): exempt: α 1°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +2.080840e-4, Cn_ground +2.296006e-4
+B4 (c): exempt: α 1°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +2.080840e-4, Cn_ground +2.296006e-4
+B4 (c): exempt: α 1°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -2.080840e-4, Cn_ground -2.296006e-4
+B4 (c): exempt: α 1°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -2.080840e-4, Cn_ground -2.296006e-4
+B4 (c): exempt: α 1°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -2.080840e-4, Cn_ground -2.296006e-4
+B4 (c): exempt: α 2°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +2.596053e-4, Cn_ground +2.828050e-4
+B4 (c): exempt: α 2°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +2.596053e-4, Cn_ground +2.828050e-4
+B4 (c): exempt: α 2°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +2.596053e-4, Cn_ground +2.828050e-4
+B4 (c): exempt: α 2°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -2.596053e-4, Cn_ground -2.828050e-4
+B4 (c): exempt: α 2°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -2.596053e-4, Cn_ground -2.828050e-4
+B4 (c): exempt: α 2°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -2.596053e-4, Cn_ground -2.828050e-4
+B4 (c): exempt: α 3°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +3.236859e-4, Cn_ground +3.440968e-4
+B4 (c): exempt: α 3°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +3.236859e-4, Cn_ground +3.440968e-4
+B4 (c): exempt: α 3°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +3.236859e-4, Cn_ground +3.440968e-4
+B4 (c): exempt: α 3°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -3.236859e-4, Cn_ground -3.440968e-4
+B4 (c): exempt: α 3°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -3.236859e-4, Cn_ground -3.440968e-4
+B4 (c): exempt: α 3°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -3.236859e-4, Cn_ground -3.440968e-4
+B4 (c): exempt: α 4°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +3.887149e-4, Cn_ground +4.081782e-4
+B4 (c): exempt: α 4°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +3.887149e-4, Cn_ground +4.081782e-4
+B4 (c): exempt: α 4°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +3.887149e-4, Cn_ground +4.081782e-4
+B4 (c): exempt: α 4°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -3.887149e-4, Cn_ground -4.081782e-4
+B4 (c): exempt: α 4°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -3.887149e-4, Cn_ground -4.081782e-4
+B4 (c): exempt: α 4°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -3.887149e-4, Cn_ground -4.081782e-4
+B4 (c): exempt: α 5°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +4.463046e-4, Cn_ground +4.614963e-4
+B4 (c): exempt: α 5°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +4.463046e-4, Cn_ground +4.614963e-4
+B4 (c): exempt: α 5°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +4.463046e-4, Cn_ground +4.614963e-4
+B4 (c): exempt: α 5°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -4.463046e-4, Cn_ground -4.614963e-4
+B4 (c): exempt: α 5°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -4.463046e-4, Cn_ground -4.614963e-4
+B4 (c): exempt: α 5°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -4.463046e-4, Cn_ground -4.614963e-4
+B4 (c): exempt: α 6°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +4.938678e-4, Cn_ground +5.150044e-4
+B4 (c): exempt: α 6°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +4.938678e-4, Cn_ground +5.150044e-4
+B4 (c): exempt: α 6°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +4.938678e-4, Cn_ground +5.150044e-4
+B4 (c): exempt: α 6°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -4.938678e-4, Cn_ground -5.150044e-4
+B4 (c): exempt: α 6°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -4.938678e-4, Cn_ground -5.150044e-4
+B4 (c): exempt: α 6°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -4.938678e-4, Cn_ground -5.150044e-4
+B4 (c): exempt: α 7°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +5.528161e-4, Cn_ground +6.000436e-4
+B4 (c): exempt: α 7°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +5.528161e-4, Cn_ground +6.000436e-4
+B4 (c): exempt: α 7°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +5.528161e-4, Cn_ground +6.000436e-4
+B4 (c): exempt: α 7°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -5.528161e-4, Cn_ground -6.000436e-4
+B4 (c): exempt: α 7°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -5.528161e-4, Cn_ground -6.000436e-4
+B4 (c): exempt: α 7°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -5.528161e-4, Cn_ground -6.000436e-4
+B4 (c): exempt: α 8°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +6.776503e-4, Cn_ground +7.814258e-4
+B4 (c): exempt: α 8°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +6.776503e-4, Cn_ground +7.814258e-4
+B4 (c): exempt: α 8°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +6.776503e-4, Cn_ground +7.814258e-4
+B4 (c): exempt: α 8°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -6.776503e-4, Cn_ground -7.814258e-4
+B4 (c): exempt: α 8°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -6.776503e-4, Cn_ground -7.814258e-4
+B4 (c): exempt: α 8°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -6.776503e-4, Cn_ground -7.814258e-4
+B4 (c): exempt: α 9°, β 10°, rudder -1, h/b 0.19, Linear: Cn_free +8.855293e-4, Cn_ground +1.008082e-3
+B4 (c): exempt: α 9°, β 10°, rudder -1, h/b 0.19, Zero: Cn_free +8.855293e-4, Cn_ground +1.008082e-3
+B4 (c): exempt: α 9°, β 10°, rudder -1, h/b 0.19, Decoupled: Cn_free +8.855293e-4, Cn_ground +1.008082e-3
+B4 (c): exempt: α 9°, β -10°, rudder 1, h/b 0.19, Linear: Cn_free -8.855293e-4, Cn_ground -1.008082e-3
+B4 (c): exempt: α 9°, β -10°, rudder 1, h/b 0.19, Zero: Cn_free -8.855293e-4, Cn_ground -1.008082e-3
+B4 (c): exempt: α 9°, β -10°, rudder 1, h/b 0.19, Decoupled: Cn_free -8.855293e-4, Cn_ground -1.008082e-3
+B4 (c): exempt: α 0°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +1.670238e-4, Cn_ground +1.763623e-4
+B4 (c): exempt: α 0°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +1.670238e-4, Cn_ground +1.763623e-4
+B4 (c): exempt: α 0°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +1.670238e-4, Cn_ground +1.763623e-4
+B4 (c): exempt: α 0°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -1.670238e-4, Cn_ground -1.763623e-4
+B4 (c): exempt: α 0°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -1.670238e-4, Cn_ground -1.763623e-4
+B4 (c): exempt: α 0°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -1.670238e-4, Cn_ground -1.763623e-4
+B4 (c): exempt: α 1°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +2.080840e-4, Cn_ground +2.182771e-4
+B4 (c): exempt: α 1°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +2.080840e-4, Cn_ground +2.182771e-4
+B4 (c): exempt: α 1°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +2.080840e-4, Cn_ground +2.182771e-4
+B4 (c): exempt: α 1°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -2.080840e-4, Cn_ground -2.182771e-4
+B4 (c): exempt: α 1°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -2.080840e-4, Cn_ground -2.182771e-4
+B4 (c): exempt: α 1°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -2.080840e-4, Cn_ground -2.182771e-4
+B4 (c): exempt: α 2°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +2.596053e-4, Cn_ground +2.751600e-4
+B4 (c): exempt: α 2°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +2.596053e-4, Cn_ground +2.751600e-4
+B4 (c): exempt: α 2°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +2.596053e-4, Cn_ground +2.751600e-4
+B4 (c): exempt: α 2°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -2.596053e-4, Cn_ground -2.751600e-4
+B4 (c): exempt: α 2°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -2.596053e-4, Cn_ground -2.751600e-4
+B4 (c): exempt: α 2°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -2.596053e-4, Cn_ground -2.751600e-4
+B4 (c): exempt: α 3°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +3.236859e-4, Cn_ground +3.413060e-4
+B4 (c): exempt: α 3°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +3.236859e-4, Cn_ground +3.413060e-4
+B4 (c): exempt: α 3°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +3.236859e-4, Cn_ground +3.413060e-4
+B4 (c): exempt: α 3°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -3.236859e-4, Cn_ground -3.413060e-4
+B4 (c): exempt: α 3°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -3.236859e-4, Cn_ground -3.413060e-4
+B4 (c): exempt: α 3°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -3.236859e-4, Cn_ground -3.413060e-4
+B4 (c): exempt: α 4°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +3.887149e-4, Cn_ground +4.103929e-4
+B4 (c): exempt: α 4°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +3.887149e-4, Cn_ground +4.103929e-4
+B4 (c): exempt: α 4°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +3.887149e-4, Cn_ground +4.103929e-4
+B4 (c): exempt: α 4°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -3.887149e-4, Cn_ground -4.103929e-4
+B4 (c): exempt: α 4°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -3.887149e-4, Cn_ground -4.103929e-4
+B4 (c): exempt: α 4°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -3.887149e-4, Cn_ground -4.103929e-4
+B4 (c): exempt: α 5°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +4.463046e-4, Cn_ground +4.679844e-4
+B4 (c): exempt: α 5°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +4.463046e-4, Cn_ground +4.679844e-4
+B4 (c): exempt: α 5°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +4.463046e-4, Cn_ground +4.679844e-4
+B4 (c): exempt: α 5°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -4.463046e-4, Cn_ground -4.679844e-4
+B4 (c): exempt: α 5°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -4.463046e-4, Cn_ground -4.679844e-4
+B4 (c): exempt: α 5°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -4.463046e-4, Cn_ground -4.679844e-4
+B4 (c): exempt: α 6°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +4.938678e-4, Cn_ground +5.212841e-4
+B4 (c): exempt: α 6°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +4.938678e-4, Cn_ground +5.212841e-4
+B4 (c): exempt: α 6°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +4.938678e-4, Cn_ground +5.212841e-4
+B4 (c): exempt: α 6°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -4.938678e-4, Cn_ground -5.212841e-4
+B4 (c): exempt: α 6°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -4.938678e-4, Cn_ground -5.212841e-4
+B4 (c): exempt: α 6°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -4.938678e-4, Cn_ground -5.212841e-4
+B4 (c): exempt: α 7°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +5.528161e-4, Cn_ground +5.912968e-4
+B4 (c): exempt: α 7°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +5.528161e-4, Cn_ground +5.912968e-4
+B4 (c): exempt: α 7°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +5.528161e-4, Cn_ground +5.912968e-4
+B4 (c): exempt: α 7°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -5.528161e-4, Cn_ground -5.912968e-4
+B4 (c): exempt: α 7°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -5.528161e-4, Cn_ground -5.912968e-4
+B4 (c): exempt: α 7°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -5.528161e-4, Cn_ground -5.912968e-4
+B4 (c): exempt: α 8°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +6.776503e-4, Cn_ground +7.826880e-4
+B4 (c): exempt: α 8°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +6.776503e-4, Cn_ground +7.826880e-4
+B4 (c): exempt: α 8°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +6.776503e-4, Cn_ground +7.826880e-4
+B4 (c): exempt: α 8°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -6.776503e-4, Cn_ground -7.826880e-4
+B4 (c): exempt: α 8°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -6.776503e-4, Cn_ground -7.826880e-4
+B4 (c): exempt: α 8°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -6.776503e-4, Cn_ground -7.826880e-4
+B4 (c): exempt: α 9°, β 10°, rudder -1, h/b 0.25, Linear: Cn_free +8.855293e-4, Cn_ground +1.005284e-3
+B4 (c): exempt: α 9°, β 10°, rudder -1, h/b 0.25, Zero: Cn_free +8.855293e-4, Cn_ground +1.005284e-3
+B4 (c): exempt: α 9°, β 10°, rudder -1, h/b 0.25, Decoupled: Cn_free +8.855293e-4, Cn_ground +1.005284e-3
+B4 (c): exempt: α 9°, β -10°, rudder 1, h/b 0.25, Linear: Cn_free -8.855293e-4, Cn_ground -1.005284e-3
+B4 (c): exempt: α 9°, β -10°, rudder 1, h/b 0.25, Zero: Cn_free -8.855293e-4, Cn_ground -1.005284e-3
+B4 (c): exempt: α 9°, β -10°, rudder 1, h/b 0.25, Decoupled: Cn_free -8.855293e-4, Cn_ground -1.005284e-3
+B4 (c): exempt: α 0°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +1.670238e-4, Cn_ground +1.646230e-4
+B4 (c): exempt: α 0°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +1.670238e-4, Cn_ground +1.646230e-4
+B4 (c): exempt: α 0°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +1.670238e-4, Cn_ground +1.646230e-4
+B4 (c): exempt: α 0°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -1.670238e-4, Cn_ground -1.646230e-4
+B4 (c): exempt: α 0°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -1.670238e-4, Cn_ground -1.646230e-4
+B4 (c): exempt: α 0°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -1.670238e-4, Cn_ground -1.646230e-4
+B4 (c): exempt: α 1°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +2.080840e-4, Cn_ground +2.049317e-4
+B4 (c): exempt: α 1°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +2.080840e-4, Cn_ground +2.049317e-4
+B4 (c): exempt: α 1°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +2.080840e-4, Cn_ground +2.049317e-4
+B4 (c): exempt: α 1°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -2.080840e-4, Cn_ground -2.049317e-4
+B4 (c): exempt: α 1°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -2.080840e-4, Cn_ground -2.049317e-4
+B4 (c): exempt: α 1°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -2.080840e-4, Cn_ground -2.049317e-4
+B4 (c): exempt: α 2°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +2.596053e-4, Cn_ground +2.591305e-4
+B4 (c): exempt: α 2°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +2.596053e-4, Cn_ground +2.591305e-4
+B4 (c): exempt: α 2°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +2.596053e-4, Cn_ground +2.591305e-4
+B4 (c): exempt: α 2°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -2.596053e-4, Cn_ground -2.591305e-4
+B4 (c): exempt: α 2°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -2.596053e-4, Cn_ground -2.591305e-4
+B4 (c): exempt: α 2°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -2.596053e-4, Cn_ground -2.591305e-4
+B4 (c): exempt: α 3°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +3.236859e-4, Cn_ground +3.234306e-4
+B4 (c): exempt: α 3°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +3.236859e-4, Cn_ground +3.234306e-4
+B4 (c): exempt: α 3°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +3.236859e-4, Cn_ground +3.234306e-4
+B4 (c): exempt: α 3°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -3.236859e-4, Cn_ground -3.234306e-4
+B4 (c): exempt: α 3°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -3.236859e-4, Cn_ground -3.234306e-4
+B4 (c): exempt: α 3°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -3.236859e-4, Cn_ground -3.234306e-4
+B4 (c): exempt: α 4°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +3.887149e-4, Cn_ground +3.877351e-4
+B4 (c): exempt: α 4°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +3.887149e-4, Cn_ground +3.877351e-4
+B4 (c): exempt: α 4°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +3.887149e-4, Cn_ground +3.877351e-4
+B4 (c): exempt: α 4°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -3.887149e-4, Cn_ground -3.877351e-4
+B4 (c): exempt: α 4°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -3.887149e-4, Cn_ground -3.877351e-4
+B4 (c): exempt: α 4°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -3.887149e-4, Cn_ground -3.877351e-4
+B4 (c): exempt: α 5°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +4.463046e-4, Cn_ground +4.447848e-4
+B4 (c): exempt: α 5°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +4.463046e-4, Cn_ground +4.447848e-4
+B4 (c): exempt: α 5°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +4.463046e-4, Cn_ground +4.447848e-4
+B4 (c): exempt: α 5°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -4.463046e-4, Cn_ground -4.447848e-4
+B4 (c): exempt: α 5°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -4.463046e-4, Cn_ground -4.447848e-4
+B4 (c): exempt: α 5°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -4.463046e-4, Cn_ground -4.447848e-4
+B4 (c): exempt: α 6°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +4.938678e-4, Cn_ground +4.986556e-4
+B4 (c): exempt: α 6°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +4.938678e-4, Cn_ground +4.986556e-4
+B4 (c): exempt: α 6°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +4.938678e-4, Cn_ground +4.986556e-4
+B4 (c): exempt: α 6°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -4.938678e-4, Cn_ground -4.986556e-4
+B4 (c): exempt: α 6°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -4.938678e-4, Cn_ground -4.986556e-4
+B4 (c): exempt: α 6°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -4.938678e-4, Cn_ground -4.986556e-4
+B4 (c): exempt: α 7°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +5.528161e-4, Cn_ground +5.624597e-4
+B4 (c): exempt: α 7°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +5.528161e-4, Cn_ground +5.624597e-4
+B4 (c): exempt: α 7°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +5.528161e-4, Cn_ground +5.624597e-4
+B4 (c): exempt: α 7°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -5.528161e-4, Cn_ground -5.624597e-4
+B4 (c): exempt: α 7°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -5.528161e-4, Cn_ground -5.624597e-4
+B4 (c): exempt: α 7°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -5.528161e-4, Cn_ground -5.624597e-4
+B4 (c): exempt: α 8°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +6.776503e-4, Cn_ground +7.382596e-4
+B4 (c): exempt: α 8°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +6.776503e-4, Cn_ground +7.382596e-4
+B4 (c): exempt: α 8°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +6.776503e-4, Cn_ground +7.382596e-4
+B4 (c): exempt: α 8°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -6.776503e-4, Cn_ground -7.382596e-4
+B4 (c): exempt: α 8°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -6.776503e-4, Cn_ground -7.382596e-4
+B4 (c): exempt: α 8°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -6.776503e-4, Cn_ground -7.382596e-4
+B4 (c): exempt: α 9°, β 10°, rudder -1, h/b 0.3, Linear: Cn_free +8.855293e-4, Cn_ground +9.737496e-4
+B4 (c): exempt: α 9°, β 10°, rudder -1, h/b 0.3, Zero: Cn_free +8.855293e-4, Cn_ground +9.737496e-4
+B4 (c): exempt: α 9°, β 10°, rudder -1, h/b 0.3, Decoupled: Cn_free +8.855293e-4, Cn_ground +9.737496e-4
+B4 (c): exempt: α 9°, β -10°, rudder 1, h/b 0.3, Linear: Cn_free -8.855293e-4, Cn_ground -9.737496e-4
+B4 (c): exempt: α 9°, β -10°, rudder 1, h/b 0.3, Zero: Cn_free -8.855293e-4, Cn_ground -9.737496e-4
+B4 (c): exempt: α 9°, β -10°, rudder 1, h/b 0.3, Decoupled: Cn_free -8.855293e-4, Cn_ground -9.737496e-4
+B4 (c): 1656 signs compared; free air's smallest |Cn| among them 1.108e-3
+B4 (c): 180 exempt, |Cn_free| < 1e-3, by β and rudder: {("β -10°", "rudder 1"): 90, ("β 10°", "rudder -1"): 90}
+B4 (d): α 0.00°: h₀/b 0.221882, d 1.640700 to 1.640700 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 0.00°: reported: with the fin's own floor the largest change 1.175e-10 (CZ), without it 1.199e-10 (CZ)
+B4 (d): α 0.00°: the floor's own change, the largest 2.382e-11 (CY); by coefficient CX +4.280e-12, CY -2.382e-11, CZ -2.414e-12, Cl -1.576e-12, Cm -8.535e-12, Cn +8.587e-12
+B4 (d): α 5.00°: h₀/b 0.253768, d 1.613615 to 1.613615 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 5.00°: reported: with the fin's own floor the largest change 4.947e-10 (Cm), without it 5.043e-10 (Cm)
+B4 (d): α 5.00°: the floor's own change, the largest 2.418e-11 (CY); by coefficient CX +4.840e-12, CY -2.418e-11, CZ -2.729e-12, Cl -1.523e-12, Cm -9.574e-12, Cn +8.677e-12
+B4 (d): α 10.00°: h₀/b 0.283895, d 1.576153 to 1.576153 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 10.00°: reported: with the fin's own floor the largest change 9.838e-10 (Cm), without it 9.948e-10 (Cm)
+B4 (d): α 10.00°: the floor's own change, the largest 2.412e-11 (CY); by coefficient CX +5.559e-12, CY -2.412e-11, CZ -3.135e-12, Cl -1.543e-12, Cm -1.102e-11, Cn +8.672e-12
+B4 (d): α 15.06°: h₀/b 0.312377, d 1.527933 to 1.527933 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 15.06°: reported: with the fin's own floor the largest change 1.402e-9 (Cm), without it 1.417e-9 (Cm)
+B4 (d): α 15.06°: the floor's own change, the largest 3.020e-11 (CY); by coefficient CX +7.340e-12, CY -3.020e-11, CZ -4.139e-12, Cl -2.055e-12, Cm -1.469e-11, Cn +1.090e-11
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 560 filtered out; finished in 0.51s
+
+# exit: 0, 2026-12-25T05:40:53Z

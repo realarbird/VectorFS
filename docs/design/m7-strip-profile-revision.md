@@ -111,13 +111,26 @@ For parts A and B together, unless said.
 | 3 or more never leave the stall, or don't stop | The change that causes it is found by leaving each out, and reported. The sources still decide |
 | Fewer idle entries spin than 3 | Better than I expect. Checked against the entries with power, which must not be lost for it |
 
-## Questions for the review
+**Added on 25 December for the second entry script,** which the rulings below let fly once here. Written before any run on the
+revision. At the estimates it lost over 300 ft in all 20, where the F 172N did in 9.
 
-1. **Part B:** does it go in, in this form: k = 0.885 on the three controls, and the factors above with the elevator's 0.89
-   at 22.5°? If it doesn't, part A is coded alone.
-2. **The flaps:** right to leave them at step 1's normalized factor, given that they're slotted?
-3. **Gate 7's P flights** ask for a spin at idle by the handbook's technique. EASA's F 172N didn't spin at idle in 8 of 8, at a loading unlike P1 to P4's. If G5 fails as I predict, is that a fault in the model or in the
-   gate? I'd rather have the answer before the run than after it.
+9. **Before the rudder:** at most 1 entry departs.
+10. **At idle:** 4 to 7 of the 8 lose over 300 ft. The weaker elevator helps, but the roll-off with full rudder has another cause.
+11. **With power:** at least 9 of the 12 lose over 300 ft.
+12. **The recoveries:** at most 2 don't stop in 20 s.
+13. **44a still rolls where the airplane skids:** 2.5 s after the rudder starts, over 40° of bank and under 10° of sideslip.
+
+## The rulings
+
+Antigravity, 25 December (bus `197c35b9`), on the six questions of `00cc4e2d`:
+
+1. **Part B goes in,** with the elevator's 0.89 at 22.5°.
+2. **The flaps stay** at step 1's normalized factor, since the 172's are slotted.
+3. **Gate 7's G5 stays frozen.** A failure is reported as a finding and moves no number. What replaces it, if anything, is decided from the handbook's own
+   words on entering a spin, and not from our result.
+4. **D4's "neither" stands,** with the roll rate as the rudder goes in reported beside it.
+5. **The second entry script flies once more, on the revision,** predictions first. With part B in, it needs no run of its own with a sourced elevator.
+6. **44a's skid is the next diagnosis,** static first, on the revision's model.
 
 ## As coded: part A
 
@@ -133,7 +146,7 @@ and 8 failed. No gate's rule or tolerance was among the reasons:
 
 | Failed | Why | What's done |
 | --- | --- | --- |
-| GF3, F3, `the_replay_is_run_03_s`, `a_watched_entry_is_run_01_s` | Each holds the model to a recorded run, and the runs are the old profile's | They're moved to the revision's own runs when those exist. **Until then they fail on this branch** |
+| GF3, F3, `the_replay_is_run_03_s`, `a_watched_entry_is_run_01_s` (now `…_run_125_s` and `…_run_13_s`) | Each holds the model to a recorded run, and the runs are the old profile's | They're moved to the revision's own runs when those exist. **Until then they fail on this branch** |
 | `d7_s_entries_follow_the_plot` | Its entries fly 10% over run 03's stall speed, 54.0 kt, and one now stalls before its release | The same, with the revision's stall speed |
 | `the_proposed_changes_are_the_note_s` | It built the proposed changes on top of the old profile | The copies are removed, 166 lines that were never reviewed. Runs 19 and 20 used them, and the spin runs of 23 December used patches on top. `0e8cf379` still has them |
 | U3 | It needs a tail solve that cycles at rest. Those began at 5.5° of pitch, and with the stabilizer 2° lower they begin at 14.1° | The test's pitch is 15°, was 6° |
@@ -142,7 +155,7 @@ and 8 failed. No gate's rule or tolerance was among the reasons:
 ### A finding: the heading hold swings the wings at low speed
 
 **S10 failed because the autopilot itself rocks the airplane.** With the flaps up, a small roll disturbance and the autopilot
-holding the heading alone (`m7-strip-runs/89-heading-hold.txt`), the largest bank in each 5 s:
+holding the heading and the altitude (`m7-strip-runs/89-heading-hold.txt`), the largest bank in each 5 s:
 
 | Trimmed at, flaps up | Before the revision | With part A |
 | --- | --- | --- |
@@ -159,6 +172,14 @@ holding the heading alone (`m7-strip-runs/89-heading-hold.txt`), the largest ban
 - **The test** now starts at 55 kt with the flaps down and the autopilot on from the first tick. The wings stay within 1.8° to
   the stall with either part of the revision, and the autopilot goes off at a warning of 0.85, as before. Its assertions aren't changed.
 
+**25 December: Claude2 found the cause** (m7-strip-heading-hold.md, `6f746968` on its branch), and corrects this section twice:
+- The table's last column is part A alone. With part B in, 60 kt ends at 3.7° of bank after a minute and not past 18°, and 70 kt slowly dies away.
+- I wrote that the autopilot held the heading alone. The probe holds the altitude too, which makes little difference.
+
+**The cause is the heading loop:** it turns each degree the nose swings into 1.4° of bank, and that feeds the airplane's own
+yaw-and-roll swing. The current model does the same below about 59 kt; the strips move that up to about 69. The proposal, half
+the bank's gain and only with the strips, is step 7's. Its three questions come with this note's review.
+
 **Part A already misses prediction 7:** the first take-off roll goes from 998 to 1,044 ft, 4.6% longer, where I said under 3%. All
 11 are in the reported run.
 
@@ -173,3 +194,126 @@ table given to one sign only. Gate 4 now also checks that no control's effect fa
 **One more test had to be restated, and my list above missed it.** Check C8's test took the rudder's table for (0, 1) and 1 at each
 end, and damaged that. It now sets that table itself, checks it's accepted, and damages it the same nine ways. The refusals it
 expects are unchanged.
+
+## G6's two failures: a diagnosis, planned before it's flown
+
+Gate 7 revision 1 ran once on the revision (`m7-strip-runs/125-revision-gate-7-r1.txt`). G6 fails twice, both at light fuel: P3 is
+still spinning when the 20 s cap ends its recovery, at α 44° and 190°/s, and P4 takes 1.44 turns to stop, where the gate allows one. The gate stands as
+failed. **This looks for the cause and changes nothing.** It's reported only, flown once.
+
+**Two suspects:**
+- **The gate's pilot.** It recovers with the stick held at −0.2, a fifth of the way forward, on every spin. That number was frozen in m7-strip-step4b.md with no
+  source, when the model's elevator was up to 1.4 times stronger than the charts say.
+- **One of the revision's own changes.**
+
+**What's flown:** gate 7's P1 to P4, by its own script, in ten ways:
+
+| | The stick in the recovery | The profile |
+| --- | --- | --- |
+| 1 to 4 | −0.2, −0.4, −0.6, −1.0 | the revision's |
+| 5 to 9 | −0.2 | the revision's with one change left out: the 2412's rows, the twist and root incidence, the stabilizer, the elevator's effect, the rudder's |
+| 10 | −0.2 | today's, before the revision |
+
+The first must repeat run 125's four flights, and the last run 03's, or the diagnosis is void.
+
+**Predicted:**
+1. **More stick cures it.** At −0.4 P4 stops within a turn and P3 stops at all. At −0.6 or further all four pass G6's turn limit.
+2. **The dive gets faster with more stick,** and at −1.0 at least one flight passes 163 kt.
+3. **Leaving out the 2412's rows** also cures both: with less drag past the stall, the old wing left the stall by itself.
+4. **Leaving out the elevator's effect** makes P3 stop. So does leaving out the stabilizer. The twist and the rudder change neither result.
+
+| If | Then |
+| --- | --- |
+| More stick cures it | The failure is the pilot's fixed −0.2. What the pilot should do is to be decided from the handbook's spin recovery, which the user has been asked to photograph, and not from this run |
+| It doesn't, at −1.0 | The model can't recover from a spin the real airplane is certified to recover from. That's the model's fault, and the review decides which change is suspect |
+
+### The diagnosis, as flown
+
+`m7-strip-runs/128-g6-diagnosis.txt`, with its code in `127-g6-diagnosis.patch`. **It's valid:** the first way repeats run 125's P1 to P4 and the last repeats run
+03's. Turns to stop, "never" within 20 s; G6 allows 1.0:
+
+| | P1 | P2 | P3 | P4 |
+| --- | --- | --- | --- | --- |
+| The revision, stick −0.2 | 0.59 | 0.46 | **never** | **1.44** |
+| Stick −0.4 | **never** | **never** | **never** | **never** |
+| Stick −0.6 | **2.38** | **2.25** | **never** | **2.81** |
+| Stick −1.0 | **never** | **never** | **never** | **2.38** |
+| Without the 2412's rows | 0.13 | 0.13 | 0.08 | 0.08 |
+| Without the twist and root incidence | 0.77 | 0.60 | 0.13, after a spin against its rudder | **3.05** |
+| Without the stabilizer | 0.65, then 234 kt | hardly spins | hardly spins | hardly spins |
+| Without the elevator's effect | 0.50 | 0.49 | **1.19** | 0.83 |
+| Without the rudder's effect | 0.58 | 0.47 | **never** | **1.30** |
+| Before the revision | 0.21 | 0.21 | 0.09, after a spin against its rudder | 0.17 |
+
+**Prediction 1 was wrong, and it was the one that mattered. The pilot isn't the cause.**
+- **P3 stays in at any stick.** From −0.2 to full forward its α goes from 44.4 to 45.8°, and its turn from 190 to 195°/s. That's a steady spin which the elevator can't change.
+- **More stick makes the other three worse.** They leave the stall at once, some with α below −10°, and then the recovery's own rudder turns them in the dive. That part is the script's.
+
+**So by the table above it's the model's fault.** 2 held in part: only −1.0 passes 163 kt for the stick's reason, but −0.4 does too, in the rudder's dives. 3 was right. 4 was
+half right: without the elevator's effect P3 stops, in 1.19 turns, and the rudder changes nothing. Without the stabilizer the spins hardly start, so that says nothing about stopping one.
+
+**What it points at, not yet shown:**
+1. **The elevator past the tail's stall.** The model moves the section's angle by the elevator's effect. Past the stall the lift is nearly flat against angle, so there the elevator does almost nothing. Neither chart in part B
+   goes that deep.
+2. **The skid.** P3 spins with 30° of sideslip, and nothing on our body resists one but its drag, along the airflow. 44a's question, why the model rolls where the airplane skids, is about the same missing side force.
+
+Leaving out the 2412's rows cures G6, and that's no reason to: they're from measurements, and nobody has flown the F 172N's entries on the rest of the revision without them.
+
+## As run
+
+On `f3dd8fdb`, the revision's code (`682fc8c1`) plus one reported test, each run once and committed before it was read. Runs 120 to 126 are in `m7-strip-runs`, 22 to 24 in
+`m7-calibration-runs`, and 13 to 15 in `m7-calibration-gate-runs`.
+
+| | Result |
+| --- | --- |
+| Gate E, item 5 (run 120) | **Passes.** 1,168,128 evaluations a formulation, 0 failures |
+| B1 and B2 (121) | **Pass.** 634,629 evaluations, 0 failures, 0 second solutions, every check passed |
+| B4 (122) and the fade's F2, F3(a), F3(b), F4 with their mutations (123) | **Pass** |
+| Gate 6 (124) | **Passes,** all 50 gated trims |
+| **Gate 7 revision 1 (125)** | **Fails, on G6 for P3 and P4.** G1 to G5 pass, and G5 for the first time on all four |
+
+**Beside the F 172N's 20 entries** (runs 13 and 14):
+
+| | Before | The revision |
+| --- | --- | --- |
+| End as the F 172N's did | 8 of 20 | **13 of 20** |
+| At idle | 0 of 8 | **5 of 8** |
+| At 75%, at 100% | 5 of 8, 3 of 4 | 5 of 8, 3 of 4 |
+| Don't stop within 20 s | 6 | **0** |
+
+- One entry, 46a, takes 14.3 s to leave the stall. It's the nearest of the 20 to P3's case.
+- Run 14 counts 43a as never leaving it. Its recovery took 1.0 s in all, with 13 ft lost, so there was no full second to count.
+
+**The second entry script** (run 15): all 20 recover, where 44a didn't. **All eight idle entries still lose over 300 ft,** 665 to 1,611, where the F 172N lost 150 to 250. So finding A
+isn't cured: with full rudder and full aft stick at idle, the model still rolls off where the airplane didn't. 44a is at 55° of bank and 5° of sideslip 2.5 s after its rudder starts; the airplane was at 12
+and 27.
+
+**The rows and the rolls:** the three stalls are 0.5 to 0.6 kt faster, the level speeds 0.2 to 0.3 kt slower and the climbs 2 to 4 fpm lower. The take-off rolls are 4.8 to 5.2% longer and the landing rolls
+2.3 to 3.0%, so all 11 are now 4 to 9% over the handbook's. The ground fit has to take that up.
+
+### The predictions, scored
+
+| | Predicted | Found | |
+| --- | --- | --- | --- |
+| 1 | The standing gates pass, only the pins move | They pass, but eight tests failed (above) | **Wrong** |
+| 2 | Gate 4: at most 3 of its 93 cases change sides | All 6 that were past the stall under B are now attached | **Wrong** |
+| 3 | Gate 6 passes; the slowest trims need more elevator, up to 0.75 | It passes. They need less, 0.05 for 0.10 at 65 kt, since the stabilizer took over. The most is 0.45, forward | Half |
+| 4 | E, B1, B2, B4 and the fade pass | They do | Right |
+| 5 | Gate 7 fails on G5; G6 passes; the wing drops are under 17.9 and 19.3° | G5 passes, G6 fails, and the drops are 21.6 and 23.7° | **Wrong** |
+| 6 | The largest row moves 0.25 to 0.40 u, a level speed; the stalls 0.15 to 0.25 u, faster | 0.33 u, a level speed; 0.17 to 0.21 u, faster. Part B alone wasn't run | Right |
+| 7 | Each take-off changes by under 3% | 4.8 to 5.2% | **Wrong** |
+| 8 | 0 or 1 never leave the stall, 0 to 2 don't stop, 3 to 6 idle entries spin, 9 to 12 end as the F 172N's | 1 (43a, see above), 0, 3, 13 | Right, but for one match more |
+| 9 | Second script: at most 1 departs before its rudder | 2, 45a and 47a | **Wrong** |
+| 10 | 4 to 7 of 8 idle entries lose over 300 ft | 8 | **Wrong** |
+| 11 | At least 9 of 12 with power do | 12 | Right |
+| 12 | At most 2 don't stop | 0 | Right |
+| 13 | 44a still rolls where the airplane skids | It does | Right |
+
+## What the review is asked
+
+1. **Does the revision land, with G6's failure recorded as a finding?** I recommend yes. Its numbers come from their sources and not from any flight, every other gate passes, and the
+   F 172N's 20 entries agree better. It stays test-only.
+2. **The strips aren't switched on for players until G6 passes.** I recommend making that a condition of step 7's last part. Before the revision the gate failed as well, on P3 alone.
+3. **The next diagnosis is 44a's, already ruled.** I'd add P3's steady spin to its fixed states, with the tail's elevator past its stall and the body's missing side force as the two suspects. Is that right?
+4. **The air fit needn't wait for that.** Its 40 rows are flown straight and unstalled, but for the three stalls, where the tail isn't stalled and there's no sideslip. A side force on the body or an elevator past the tail's stall
+   should change none of them, and running the rows before and after would show it. Agreed?

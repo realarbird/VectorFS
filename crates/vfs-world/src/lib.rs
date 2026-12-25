@@ -4,9 +4,12 @@
 mod airport_data;
 pub mod airports;
 pub mod cache;
+pub mod catalogue;
+pub mod dress;
 pub mod error;
 pub mod geoid;
 pub mod landcover;
+pub mod magnetic;
 pub mod pavement;
 pub mod seed;
 pub mod tiles;
@@ -15,6 +18,8 @@ pub mod stream;
 pub mod surface;
 pub use stream::{ElevationStream, Fetcher, TileSource};
 pub use surface::{SurfaceHeight, SurfaceSnapshot, WorldTerrain};
+/// For `xtask`'s airport recipe, which has the platform-independent math from here.
+pub use vfs_core;
 
 pub mod metar;
 

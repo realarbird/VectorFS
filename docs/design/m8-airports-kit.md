@@ -126,6 +126,12 @@ sign-off):
      `procedural_kit` (once pavement settles), resolving `.glb` paths through
      `crate::locations::get().assets` (M8 Part 1, falling back cleanly if Part 1 hasn't landed
      yet on the branch base).
+   - **Wiring status in Step 6a**: `AirportKit::for_airport` exists and is unit-tested, but Tier 2
+     is not yet connected to live flights — `Stage` still passes `settled = false` with no pavement
+     or building footprints, and `crates/vfs-app/src/main.rs` (`~line 2186`) still calls
+     `kit::AirportKit::new` (KJAC-only). Switching `main.rs` to `AirportKit::for_airport` and
+     reloading the kit when the airport changes are required before KBOS Step 6c (otherwise live
+     flights would not match KBOS captures).
    - Zero visual change to KJAC or KBOS; zero new `.glb` files yet (Gates 6.1–6.3).
 2. **Step 6b — Shared Common Kit Bake (`assets-src/airports/common/`) + `xtask package` update**:
    - Headless Blender script (`build_common_kit.py`) producing the shared common `.glb` modules

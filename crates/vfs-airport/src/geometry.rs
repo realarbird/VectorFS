@@ -9,9 +9,11 @@ use vfs_core::math::DEG;
 use vfs_core::types::TerrainSampler;
 use vfs_world::airports::{Airport, Runway, metres_per_radian};
 
+mod dressed;
 mod markings;
 mod taxiways;
 
+pub use dressed::{Turf, TurfVertex};
 pub use taxiways::{BLUE, FACADE_HEIGHT, FACADE_LUMENS, MAST_HEIGHT, MAST_LUMENS, MAST_SPACING, TaxiwayPlan};
 
 /// Longest edge of the asphalt mesh along the runway, short enough to follow patch crossings.
@@ -105,7 +107,7 @@ pub const RED: [f32; 3] = [1.0, 0.1, 0.06];
 pub struct Vertex {
     /// Relative to the airport's anchor, ECEF axes, metres.
     pub position: [f32; 3],
-    /// 0 asphalt, 1 white paint, 2 yellow paint.
+    /// 0 asphalt, 1 white paint, 2 yellow paint, 3 concrete, 4 concrete with no rubber on it.
     pub paint: f32,
     /// Up, ECEF axes.
     pub normal: [f32; 3],
@@ -116,12 +118,15 @@ pub struct Vertex {
     pub across: f32,
 }
 
-/// What a vertex is: bare asphalt, or white runway or yellow taxiway paint.
+/// What a vertex is: bare asphalt, white runway or yellow taxiway paint, or bare concrete, which
+/// a runway few airliners use has no rubber on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Paint {
     None,
     White,
     Yellow,
+    Concrete,
+    CleanConcrete,
 }
 
 impl Paint {
@@ -130,6 +135,8 @@ impl Paint {
             Self::None => 0.0,
             Self::White => 1.0,
             Self::Yellow => 2.0,
+            Self::Concrete => 3.0,
+            Self::CleanConcrete => 4.0,
         }
     }
 }
@@ -149,6 +156,17 @@ pub enum LightKind {
     Centreline,
     /// PAPI unit `n`, nearest the runway first.
     Papi(usize),
+    /// A PAPI unit that turns from red to white at this angle over the horizontal, radians.
+    PapiUnit(f64),
+    /// Flasher `index` of a system's `of`, counted outward from the threshold.
+    Flasher {
+        index: u32,
+        of: u32,
+    },
+    /// One of the pair of flashers beside a threshold that mark the runway's end.
+    Identifier,
+    /// A touchdown zone light.
+    TouchdownZone,
     /// The rotating beacon's white lens (`false`) or its green one (`true`).
     Beacon(bool),
 }
@@ -161,11 +179,14 @@ impl LightKind {
         match self {
             LightKind::Edge => Some(EDGE_LIGHT_LIFT),
             LightKind::Threshold | LightKind::End => Some(BAR_LIGHT_LIFT),
-            LightKind::Centreline => Some(CENTRELINE_LIFT),
+            LightKind::Centreline | LightKind::TouchdownZone => Some(CENTRELINE_LIFT),
             LightKind::TaxiwayEdge
             | LightKind::Approach(_)
             | LightKind::ApproachSteady
             | LightKind::Papi(_)
+            | LightKind::PapiUnit(_)
+            | LightKind::Flasher { .. }
+            | LightKind::Identifier
             | LightKind::Beacon(_) => None,
         }
     }
@@ -210,8 +231,12 @@ pub const BAR_BEAM: (f64, f64) = (80.0 * DEG, 100.0 * DEG);
 
 /// The share of a one-way lamp's light the eye gets: 1 within `inner` of the lamp's level `aim`,
 /// fading to 0 at `outer`. Only the azimuth counts, so an eye straight above gets it all.
-pub fn beam(aim: DVec3, light: DVec3, eye: DVec3, (inner, outer): (f64, f64)) -> f32 {
-    let up = geodetic_up(light);
+pub fn beam(aim: DVec3, light: DVec3, eye: DVec3, width: (f64, f64)) -> f32 {
+    beam_over(geodetic_up(light), aim, light, eye, width)
+}
+
+/// [`beam`], given the lamp's own up, which a caller drawing it every frame keeps.
+pub(crate) fn beam_over(up: DVec3, aim: DVec3, light: DVec3, eye: DVec3, (inner, outer): (f64, f64)) -> f32 {
     let to_eye = eye - light;
     let level = to_eye - up * to_eye.dot(up);
     if level.length() < 1e-6 * to_eye.length().max(1.0) {
@@ -237,6 +262,8 @@ pub struct Geometry {
     pub lights: Vec<Light>,
     /// The aprons' floodlight masts.
     pub floods: Vec<FloodMast>,
+    /// The unpaved runways, laid over the ground the terrain draws.
+    pub turf: Turf,
 }
 
 /// An apron floodlight, on its own mast or on a building's face: the ground at its foot, ECEF,
@@ -255,6 +282,8 @@ struct Frame<'a> {
     surface: &'a dyn TerrainSampler,
     dir: (f64, f64),
     right: (f64, f64),
+    /// Whether landing aircraft leave rubber on it.
+    rubber: bool,
 }
 
 impl<'a> Frame<'a> {
@@ -268,12 +297,18 @@ impl<'a> Frame<'a> {
         let dir = ((runway.end_lat - runway.lat) / length, (runway.end_lon - runway.lon) / length);
         let span = (dir.0 * metres_lat).hypot(dir.1 * metres_lon).max(1e-12);
         let right = (-dir.1 * metres_lon / metres_lat / span, dir.0 * metres_lat / metres_lon / span);
-        Self { runway, surface, dir, right }
+        Self { runway, surface, dir, right, rubber: true }
+    }
+
+    /// The latitude and longitude of a point on the runway.
+    fn at(&self, along: f64, across: f64) -> (f64, f64) {
+        let lat = self.runway.lat + self.dir.0 * along + self.right.0 * across;
+        let lon = self.runway.lon + self.dir.1 * along + self.right.1 * across;
+        (lat, lon)
     }
 
     fn place(&self, along: f64, across: f64, lift: f64) -> (DVec3, DVec3) {
-        let lat = self.runway.lat + self.dir.0 * along + self.right.0 * across;
-        let lon = self.runway.lon + self.dir.1 * along + self.right.1 * across;
+        let (lat, lon) = self.at(along, across);
         on_surface(self.surface, lat, lon, lift, self.runway.elevation)
     }
 
@@ -328,8 +363,12 @@ pub fn same_end(a: &str, b: &str) -> bool {
 const SAME_END_M: f64 = 100.0;
 
 /// Whether `b` is `a` listed from its other end: the reciprocal designator, from `a`'s end to
-/// its start.
+/// its start. Two dressed ends come from one line of the airport database, so they're each
+/// other's by position alone, whatever they're called ("N" and "S").
 fn reciprocal_entry(a: &Runway, b: &Runway) -> bool {
+    if a.dress.is_some() && b.dress.is_some() {
+        return (a.lat, a.lon, a.end_lat, a.end_lon) == (b.end_lat, b.end_lon, b.lat, b.lon);
+    }
     let [north, east] = metres_per_radian(0.5 * (a.lat + a.end_lat));
     let apart =
         |lat0: f64, lon0: f64, lat1: f64, lon1: f64| ((lat1 - lat0) * north).hypot((lon1 - lon0) * east);
@@ -411,9 +450,15 @@ impl Geometry {
         let anchor =
             DVec3::from(to_ecef(first.lat, first.lon, first.elevation + surface.geoid(first.lat, first.lon)));
         let mut geometry = Self { anchor, ..Self::default() };
-        for strip in strips(&airport.runways) {
+        let strips = strips(&airport.runways);
+        for strip in &strips {
             let near = Frame::new(&strip.near, surface);
             let far = Frame::new(&strip.far, surface);
+            if let (Some(a), Some(b)) = (&strip.near.dress, &strip.far.dress) {
+                let shorter = |other: &&Strip| other.near.length < strip.near.length;
+                geometry.dressed([near, far], [a, b], strips.iter().filter(shorter).count());
+                continue;
+            }
             let active = approach.and_then(|id| {
                 if same_end(id, &strip.near.id) {
                     Some(Active::Near)
@@ -438,8 +483,9 @@ impl Geometry {
     /// A vertex on `frame`'s runway, `along` from its start and `across` right of its
     /// centreline, `lift` over the surface, knowing where on the runway it is.
     fn runway_vertex(&mut self, frame: &Frame, along: f64, across: f64, lift: f64, paint: Paint) -> u32 {
-        let touchdown = along.min(frame.runway.length - along).max(0.0);
-        self.vertex_at(frame.place(along, across, lift), paint, touchdown as f32, across as f32)
+        let touchdown =
+            if frame.rubber { along.min(frame.runway.length - along).max(0.0) as f32 } else { -1.0 };
+        self.vertex_at(frame.place(along, across, lift), paint, touchdown, across as f32)
     }
 
     fn vertex_at(&mut self, (ecef, up): (DVec3, DVec3), paint: Paint, touchdown: f32, across: f32) -> u32 {
@@ -782,7 +828,7 @@ pub fn papi_side(icao: &str, end: &str) -> f64 {
 }
 
 /// The ellipsoid's up at `ecef`: the direction a level glide path is measured from.
-fn geodetic_up(ecef: DVec3) -> DVec3 {
+pub(crate) fn geodetic_up(ecef: DVec3) -> DVec3 {
     let at = from_ecef(ecef.to_array());
     -DVec3::from(ned_basis(at.lat, at.lon)[2])
 }
@@ -791,11 +837,16 @@ fn geodetic_up(ecef: DVec3) -> DVec3 {
 /// of a degree. The angle is measured from the unit's local level, normal to the ellipsoid; the
 /// geocentric direction differs from it by up to a fifth of a degree at mid latitudes.
 pub fn papi_colour(unit: DVec3, eye: DVec3, index: usize) -> [f32; 3] {
+    papi_unit_colour(unit, eye, PAPI_SETTINGS[index.min(3)])
+}
+
+/// [`papi_colour`] for a unit set to `setting`, radians over the horizontal.
+pub fn papi_unit_colour(unit: DVec3, eye: DVec3, setting: f64) -> [f32; 3] {
     let up = geodetic_up(unit);
     let to = eye - unit;
     let height = to.dot(up);
     let ground = (to.length_squared() - height * height).max(1.0).sqrt();
-    let angle = height.atan2(ground) - PAPI_SETTINGS[index.min(3)];
+    let angle = height.atan2(ground) - setting;
     let t = ((angle + 0.05 * DEG) / (0.1 * DEG)).clamp(0.0, 1.0);
     let white = (t * t * (3.0 - 2.0 * t)) as f32;
     [1.0, (0.1 + 0.85 * white).clamp(0.0, 1.0), (0.06 + 0.76 * white).clamp(0.0, 1.0)]
@@ -947,6 +998,7 @@ mod tests {
                 heading: 0.0,
                 displaced: None,
                 undulation: None,
+                dress: None,
             }],
         }
     }

@@ -1,0 +1,99 @@
+{
+  "airports": 13348,
+  "airports.bin": {
+    "bytes": 888215,
+    "sha256": "bc31952e0a77cb9307f633184bc13653fc883dc82da3bb2cbfc6bd3b408b333e"
+  },
+  "counts": {
+    "(added) airport: the FAA's alone": 145,
+    "(mended) runway: ends were its landing thresholds": 36,
+    "(mended) runway: no elevations, the ground's used": 3478,
+    "(mended) runway: no usable width, 18 m used": 171,
+    "(mended) runway: stated elevations 30 to 100 m from the ground, the ground's used": 51,
+    "airport: balloonport": 62,
+    "airport: closed": 13794,
+    "airport: closed, by the FAA's list": 229,
+    "airport: heliport": 23395,
+    "airport: seaplane base": 1281,
+    "airport: the FAA's alone, its code taken or no runway": 176,
+    "runway: a displaced threshold past its middle": 3,
+    "runway: a helipad": 2,
+    "runway: another runway's strip": 17,
+    "runway: closed": 449,
+    "runway: ends not placed": 18716,
+    "runway: its ends disagree with its number": 22,
+    "runway: its ends disagree with its stated length": 357,
+    "runway: its stated elevations are over 100 m from the ground": 7,
+    "runway: longer than 5,600 m": 3,
+    "runway: no elevations, and the ground is over 100 m from the airport's": 28,
+    "runway: no elevations, and the ground isn't a runway's": 116,
+    "runway: not on the FAA's list": 128,
+    "runway: on water": 29,
+    "runway: over 10 km from its airport": 4,
+    "runway: poleward of 85 degrees": 1,
+    "runway: shorter than 150 m": 30,
+    "runway: steeper than 5%, and the ground disagrees": 3,
+    "runway: the FAA lists a helipad or one end": 347
+  },
+  "design": "docs/design/m8-every-airport.md",
+  "ends by miles of clear final": [
+    2110,
+    506,
+    398,
+    30854
+  ],
+  "ground": {
+    "bytes": 384225,
+    "sha256": "55c6cb13e95ed8857b0699aa0124276f3cad0ae6b5e68155922028629c23389a"
+  },
+  "large or medium airports with no usable runway": 927,
+  "runways": 16934,
+  "runways on ground raised by the geoid": 455,
+  "runways with neither final clear": 329,
+  "sources": [
+    {
+      "bytes": 12792648,
+      "name": "airports.csv",
+      "sha256": "7826a6680bbd1b8a5199cf62df5fd5d6a7c3debac5d10cb7ee7c49d7d19cd73d",
+      "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/43299cf4f504f743eca25bf0ba21758eea37ff1c/airports.csv"
+    },
+    {
+      "bytes": 4093418,
+      "name": "runways.csv",
+      "sha256": "95fd8290f8ab0170ab63940bdb17a4a6c8dbffe12e9cf381a583cccc1541de68",
+      "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/43299cf4f504f743eca25bf0ba21758eea37ff1c/runways.csv"
+    },
+    {
+      "bytes": 24583,
+      "name": "countries.csv",
+      "sha256": "2a9dbee691125b0cdb8ceb5fe227c48c903f99c488963b8e53e2ab366521c639",
+      "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/43299cf4f504f743eca25bf0ba21758eea37ff1c/countries.csv"
+    },
+    {
+      "bytes": 8505908,
+      "name": "24_Dec_2026_APT_CSV.zip",
+      "sha256": "986971fd334d2233df13be9879c1882584d2c7b18317ded4b8777b75897b3031",
+      "url": "https://nfdc.faa.gov/webContent/28DaySub/extra/24_Dec_2026_APT_CSV.zip"
+    },
+    {
+      "bytes": 42887,
+      "name": "WMM2025COF.zip",
+      "sha256": "2e76569370d081f2cd7919490218bd094ca9afde347b198eff5621e0af460d03",
+      "url": "https://www.ncei.noaa.gov/sites/default/files/2024-12/WMM2025COF.zip"
+    }
+  ],
+  "surfaces": {
+    "Asphalt": 10221,
+    "Concrete": 1682,
+    "Dirt": 219,
+    "Grass": 3640,
+    "Gravel": 507,
+    "Snow": 3,
+    "Unknown": 518,
+    "Unpaved": 144
+  },
+  "what's read of the FAA's zip": {
+    "bytes": 935299,
+    "sha256": "7107ee05b0849bf73a04fa60158eeab2122716557097143d274d6c38baad7a87"
+  }
+}

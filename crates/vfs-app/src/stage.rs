@@ -76,18 +76,16 @@ impl Stage {
             capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
         }
         let layout = capture.renderer_mut().view_layout().clone();
-        let kit = if world.airport.icao.eq_ignore_ascii_case("KJAC") {
-            let mut kit_passes = Vec::new();
-            let kit = kit::AirportKit::new(capture.gpu(), &layout, |pass| kit_passes.push(pass))?;
-            for pass in kit_passes {
-                capture.renderer_mut().add_pass(pass);
-            }
-            kit
-        } else {
-            None
-        };
-        if let (Some(scenery), Some(kit)) = (&scenery, &kit) {
-            scenery.set_exclusions(kit.exclusion_polygons(&world.airport))?;
+        let mut kit_passes = Vec::new();
+        let kit =
+            kit::AirportKit::for_airport(capture.gpu(), &layout, &world.airport, None, &[], false, |pass| {
+                kit_passes.push(pass)
+            })?;
+        for pass in kit_passes {
+            capture.renderer_mut().add_pass(pass);
+        }
+        if let Some(scenery) = &scenery {
+            scenery.set_exclusions(crate::clearing::exclusions(kit.as_ref(), &world.airport))?;
         }
         let cockpit = cockpit::Cockpit::new(capture.gpu(), &layout)?.map(|(cockpit, pass)| {
             capture.renderer_mut().add_pass(Box::new(pass));

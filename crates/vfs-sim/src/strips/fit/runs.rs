@@ -24,11 +24,11 @@ fn harness(p: &[f64]) -> Result<Harness, String> {
     overlaid(poh_aircraft(), &p).map_err(|e| e.to_string())
 }
 
-/// Gate F3: at the estimates, by run 42's method and at its conditions (`report_7_r1_the_drag_gap`),
-/// the sea-level climb at 74 KIAS and the level speed at 8,000 ft are its printed 916 fpm and
-/// 148.7 KTAS.
+/// Gate F3: at the estimates, by run 126's method and at its conditions (`report_7_r1_the_drag_gap`),
+/// the sea-level climb at 74 KIAS and the level speed at 8,000 ft are its printed 913 fpm and
+/// 148.4 KTAS. Run 126 is run 42 again, on the revised profile.
 #[test]
-fn f3_the_overlay_measures_what_run_42_measured() {
+fn f3_the_overlay_measures_what_run_126_measured() {
     let h = overlaid(trainer(), &estimates()).unwrap();
     let env = env();
     let climb = full_throttle(0.0, 15.0, 0.01, |deg| {
@@ -36,11 +36,11 @@ fn f3_the_overlay_measures_what_run_42_measured() {
     });
     let (deg, (_, _, tas)) = climb.expect("a climb");
     let fpm = tas * (deg * vfs_core::math::DEG).sin() * 60.0 / 0.3048;
-    assert_eq!(format!("{fpm:.0}"), "916");
+    assert_eq!(format!("{fpm:.0}"), "913");
     let high = |kt| InitialCondition { altitude_msl: 8000.0 * 0.3048, ..condition(kt, FULL_FUEL, 0.0) };
     let top = full_throttle(60.0, 160.0, 0.1, |kt| throttle_at(&h, &env, Model::Strips, &high(kt)));
     let (_, (_, _, tas)) = top.expect("a level speed");
-    assert_eq!(format!("{:.1}", tas / KNOT), "148.7");
+    assert_eq!(format!("{:.1}", tas / KNOT), "148.4");
 }
 
 /// A run's evaluations, each kept as a line of its file, so that a run that's cut short carries on

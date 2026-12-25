@@ -12,9 +12,9 @@ use vfs_core::math::{DEG, FOOT, KNOT};
 use vfs_core::types::{AircraftDefinition, SimulationSnapshot, Weather};
 use vfs_input::{AxisMapping, Pad};
 use vfs_ui::{
-    AircraftHandbookSpecs, AirportChoice, CameraMode, ControlsAction, ControlsCalibration, FlightAxis,
-    FlightSummary, GraphicsAction, HangarAction, InFlightAction, RunwayChoice, SeasonChoice, UiEventAction,
-    UiOverlayHandle, UiScreen, WeatherDraft, WorldMapAction,
+    AircraftHandbookSpecs, CameraMode, ControlsAction, ControlsCalibration, FlightAxis, FlightSummary,
+    GraphicsAction, HangarAction, InFlightAction, SeasonChoice, UiEventAction, UiOverlayHandle, UiScreen,
+    WeatherDraft, WorldMapAction,
 };
 use vfs_world::airports::{Airport, Runway};
 use winit::event::{ElementState, KeyEvent, WindowEvent};
@@ -281,11 +281,11 @@ impl FlightSummary for LiveFlightSummary {
     }
 }
 
-fn finite_or(v: f64, fallback: f64) -> f64 {
+pub(crate) fn finite_or(v: f64, fallback: f64) -> f64 {
     if v.is_finite() { v } else { fallback }
 }
 
-fn normalize_deg(deg: f64) -> f64 {
+pub(crate) fn normalize_deg(deg: f64) -> f64 {
     if deg.is_finite() { deg.rem_euclid(360.0) } else { 0.0 }
 }
 
@@ -598,7 +598,11 @@ impl UiController {
         );
         let airport_code = format!("{} · RWY {runway_id}", airport.icao);
         let route_title = short_airport_name(&airport.name);
-        let start_kind = hangar_start_kind(cold, on_runway);
+        let final_nm = airport.runways.iter().find(|r| r.id == runway_id).map_or(3, crate::flight::final_nm);
+        let start_kind = match (cold, on_runway) {
+            (false, false) => format!("{final_nm} nm final"),
+            _ => hangar_start_kind(cold, on_runway).to_owned(),
+        };
         let meta = format!("{start_kind} · {}", summary.pause_clock_text());
         self.handle.set_weather_summary(toolbar_weather);
         self.handle.set_hangar_release(&airport_code, &route_title, &meta, &aircraft.name);
@@ -701,25 +705,9 @@ pub(crate) fn ui_attribution_lines(mut session_credits: Vec<String>) -> Vec<Stri
 
 /// Converts every airport in `vfs_world::airports::airports()` into [`AirportChoice`] entries with
 /// true headings (`T`) and dimensions in feet for `WorldMapPlanner`.
-pub(crate) fn airport_choices() -> Vec<AirportChoice> {
-    vfs_world::airports::airports()
-        .iter()
-        .map(|ap| AirportChoice {
-            icao: ap.icao.clone(),
-            name: ap.name.clone(),
-            elevation_ft: finite_or(ap.elevation / FOOT, 0.0).round() as i32,
-            runways: ap
-                .runways
-                .iter()
-                .map(|r| RunwayChoice {
-                    id: r.id.clone(),
-                    heading_true_deg: normalize_deg(r.heading / DEG).round() as i32 % 360,
-                    length_ft: finite_or(r.length / FOOT, 0.0).round() as i32,
-                    width_ft: finite_or(r.width / FOOT, 0.0).round() as i32,
-                })
-                .collect(),
-        })
-        .collect()
+#[cfg(test)]
+pub(crate) fn airport_choices() -> Vec<vfs_ui::AirportChoice> {
+    vfs_world::airports::airports().iter().map(crate::map_airports::choice).collect()
 }
 
 /// Builds read-only [`AircraftHandbookSpecs`] strictly from `aircraft` and the single-source start
@@ -839,6 +827,7 @@ pub(crate) struct UiMetarSession {
     metar: dev::Metar,
     live: dev::Live,
     pub(crate) last_raw: Option<String>,
+    /// When the last report was made, and where it's another airport's, whose and how far away.
     pub(crate) last_observed: Option<String>,
     pub(crate) last_error: Option<String>,
 }
@@ -900,7 +889,9 @@ impl UiMetarSession {
             Some(Ok(obs)) => {
                 status_changed = true;
                 self.last_raw = Some(obs.raw.clone());
-                self.last_observed = Some(obs.observed_at.clone());
+                let away = crate::stations::away(airport, &obs.station);
+                let from = away.map_or(String::new(), |away| format!("; {away}"));
+                self.last_observed = Some(format!("{}{from}", obs.observed_at));
                 self.last_error = None;
                 let to = dev::Shown {
                     weather: dev::weather_from_metar(&obs),
@@ -1824,6 +1815,73 @@ mod tests {
                 if let Some(dir) = &out_dir {
                     write_rgba_png(&dir.join(format!("{name}-{scale_name}.png")), width, height, &pixels)?;
                 }
+            }
+        }
+        Ok(())
+    }
+
+    /// The map with every airport to find: the six airports' chart, a search, and the real chart from
+    /// close by to the whole world, at two sizes. `VFS_M8_UI_CAPTURES` keeps the pictures.
+    #[test]
+    fn the_world_map_draws_every_airport() -> anyhow::Result<()> {
+        let out_dir = std::env::var_os("VFS_M8_UI_CAPTURES").map(std::path::PathBuf::from);
+        if let Some(dir) = &out_dir {
+            std::fs::create_dir_all(dir)?;
+        }
+        for (width, height) in [(1920_u32, 1080_u32), (1280, 720)] {
+            let Some(mut capture) = Capture::for_test(width, height) else {
+                return Ok(());
+            };
+            let (pass, handle) = UiOverlayPass::new(
+                capture.gpu(),
+                CAPTURE_FORMAT,
+                width,
+                height,
+                LiveFlightSummary::default(),
+            )?;
+            handle.set_world_map_source(std::sync::Arc::new(crate::map_airports::Database));
+            handle.set_world_map_launch("KJAC", "19");
+            capture.renderer_mut().add_overlay(Box::new(pass));
+            handle.set_screen(UiScreen::HangarHome);
+            handle.set_screen(UiScreen::WorldMapPlanner);
+            let [north, _, down] = vfs_core::geodesy::ned_basis(0.0, 0.0);
+            let vector = |v: [f64; 3]| vfs_render::glam::Vec3::new(v[0] as f32, v[1] as f32, v[2] as f32);
+            let inputs = vfs_render::FrameInputs {
+                eye_ecef: vfs_render::glam::DVec3::from(vfs_core::geodesy::to_ecef(0.0, 0.0, 300.0)),
+                forward: vector(north),
+                up: -vector(down),
+                fov_y: 55_f32.to_radians(),
+                sun: -vector(down),
+                exposure: vfs_render::Exposure::Manual(10.0),
+                dt: 1.0 / 60.0,
+            };
+            let mut last = Vec::new();
+            for (name, fly, find, zoom) in [
+                ("1-kjac", None, "", 0.0),
+                ("2-search", None, "sao paulo", 0.0),
+                ("3-vagar", Some(("EKVG", "12")), "", 0.0),
+                ("4-paro-region", Some(("VQPR", "15")), "", -7.0),
+                ("5-europe", Some(("EDDF", "07C")), "", -16.0),
+                ("6-world", None, "", -30.0),
+                ("7-denver", Some(("KDEN", "16R")), "", 0.0),
+            ] {
+                if let Some((airport, runway)) = fly {
+                    handle.set_world_map_launch(airport, runway);
+                    capture.frame(&inputs)?;
+                }
+                handle.with_world_map_mut(|map| {
+                    if zoom != 0.0 {
+                        map.zoom_chart(zoom / 4.0);
+                        (0..3).for_each(|_| map.zoom_chart(zoom / 4.0));
+                    }
+                    map.type_text(find);
+                });
+                let pixels = capture.frame(&inputs)?;
+                assert!(pixels != last, "{name} at {width} by {height} draws nothing new");
+                if let Some(dir) = &out_dir {
+                    write_rgba_png(&dir.join(format!("map-{name}-{height}.png")), width, height, &pixels)?;
+                }
+                last = pixels;
             }
         }
         Ok(())

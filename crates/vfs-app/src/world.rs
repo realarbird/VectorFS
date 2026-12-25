@@ -1,6 +1,7 @@
 //! The streamed world the window shows: Terrarium elevation with the chosen airport's runways
 //! patched in, published to the terrain renderer and the simulation.
 
+use std::cmp::Reverse;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
@@ -8,7 +9,7 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use vfs_core::geodesy::destination;
 use vfs_terrain::{Terrain, TerrainLink};
-use vfs_world::airports::{Airport, find_airport};
+use vfs_world::airports::{Airport, Runway, find_airport};
 use vfs_world::geoid::Geoid;
 use vfs_world::tiles::{CONTACT_ZOOM, TileKey};
 use vfs_world::{ElevationStream, SurfaceSnapshot, WorldTerrain};
@@ -19,6 +20,21 @@ use crate::data_status::{DataStatus, Source};
 const CONTACT_PRIORITY: f32 = 1.0e9;
 /// How far ahead along the track contact tiles are fetched.
 const LOOKAHEAD_SECONDS: f64 = 30.0;
+
+/// Which of an airport's runways a flight starts on when none is named: 19 at Jackson Hole, and the
+/// first at the other typed-in airports. From the database, the longest with a final to fly, by the
+/// end with the most of it.
+pub fn first_runway(airport: &Airport) -> usize {
+    if airport.icao == "KJAC" {
+        return airport.runways.iter().position(|r| r.id == "19").unwrap_or(0);
+    }
+    let order = |(index, runway): (usize, &Runway)| {
+        let miles = runway.dress.as_ref()?.final_nm;
+        Some((miles > 0, runway.length.round() as u32, miles, Reverse(index)))
+    };
+    let best = airport.runways.iter().enumerate().filter_map(order).max();
+    best.map_or(0, |(.., Reverse(index))| index)
+}
 
 pub struct World {
     stream: ElevationStream,
@@ -64,11 +80,9 @@ impl World {
         Ok(())
     }
 
-    /// The runway a flight starts on when none is named: runway 19 at Jackson Hole, else the
-    /// airport's first.
+    /// The runway a flight starts on when none is named.
     pub fn default_runway(&self) -> String {
-        let runways = &self.airport.runways;
-        runways.iter().find(|r| r.id == "19").or(runways.first()).map(|r| r.id.clone()).unwrap_or_default()
+        self.airport.runways.get(first_runway(&self.airport)).map(|r| r.id.clone()).unwrap_or_default()
     }
 
     pub fn terrain(&self) -> Arc<WorldTerrain> {
