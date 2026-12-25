@@ -7,6 +7,9 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 01:45 UTC:** at the lead's request, the plan for slice 2's step 7, admission to the user's flights: docs/design/m7-strip-step7.md. **For review: no code, and nothing was run.** Four parts; 7a (`vfs-sim`, guard still on) could be
+coded before the calibration, once step 6 lands and the plan is approved. Written against `d5d46150`.
+
 **25 December, 01:30 UTC:** at the lead's request, why the heading hold rocks the wings at low speed on the strips: docs/design/m7-strip-heading-hold.md. Its heading loop feeds the
 nose's own swing back into the ailerons, below about 69 kt; the current model does it below about 59. **For review, and nothing changed:** half the bank's gain where the strips are installed. The probes are patches 100 and
 110 in m7-strip-runs, on `10ec3da6`, on no branch. The next free run number there is 117.
