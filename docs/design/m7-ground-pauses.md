@@ -289,3 +289,13 @@ And what each wheel does once a second: its load, its sideways and lengthways im
 2. **With 8 rounds it doesn't pause, and it still creeps, by the same 0.64 m to 1 cm at that tick.** With 84 it's the same as with 8 to the bit.
 3. At least one main is on its friction limit while it creeps. So it's a skid, and not the solver.
 4. At least 40 of the 48 directions stay within 2 cm and 0.5°.
+
+### Run 197, as read
+
+At `9d8ec75b`, committed unread as `7432c539`. **Prediction 1 fails, so by the rule above the lead's creep isn't answered.** I haven't got the lead's start.
+
+- **On our test's flat ground that start doesn't creep.** In 60 s it never gets more than 25 mm from where it stood, it turns 0.003°, and it doesn't pause. In every row printed all three tires are held, at 0.0000 mm/s. No solve goes on, so 1, 8 and 84 rounds print the same.
+- **What could differ:** the ground under it (the app's runway isn't a flat test range), the fuel, or how the start is made. I've asked the lead.
+- **Prediction 4 holds:** facing north, all 48 directions stay within 19 mm and 0.01° for a minute, and none pauses.
+
+**Something else shows, which isn't a creep.** With the wind from 95° off the nose, the airplane rocks on its held tires for the whole minute and doesn't settle. Its CG moves at up to 36 mm/s and stays within about 12 mm. From the other directions the rocking has died out, or nearly, by 60 s; from 90 and 270° it's down to 1 to 2 mm/s. I've sampled it once a second only, and haven't looked for its cause.

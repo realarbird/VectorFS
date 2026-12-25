@@ -164,3 +164,13 @@ At `972abf80`, committed unread as `b19b6b25`. The change from the forward or le
 ## Run 195 (written before its code): the controls centered
 
 Run 194 again, with the moments at 0 command printed too. **Prediction:** the yaw with the rudder centered, from exactly 180° at 25 kt, is 321 N m in size with the section alone, 49 with both and 16 today, each to 1. The rows of run 194 come out the same.
+
+## Run 195, as read
+
+At `9d8ec75b`, committed unread as `7432c539`. Run 194's rows come out the same. **The prediction fails, and my reasoning behind it was wrong.**
+
+- **With the rudder centered and the wind from exactly 180° at 25 kt,** the airplane is pushed by −413 N m of yaw with the section alone and with both, and by −164 today. I'd worked out 321, 49 and 16.
+- **It should be 0.** The airplane is symmetrical and the wind is straight behind. So the jump is bigger than I'd worked out, and the measured section makes it 2.5 times as big.
+- **Two mistakes of mine:** the two stops don't mirror each other as I'd supposed, because the jump is in them too. And scaling a control can't change what the airplane does with it centered, so "both" had to equal "the section alone".
+
+**So the rudder's shares from 180° in run 194 can't be used.** Its rows from 150° and the elevator's stand. The rudder's are run again after the repair.

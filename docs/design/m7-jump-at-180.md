@@ -1,6 +1,6 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, answered its first half, and its second half started wrongly. Run 191 flew that half again, and by the rule fixed beforehand the jump has to be repaired. Run 192 compared two of the ways: they're the same on the ground and differ in the air past 90°, so both have to be tried. No solver code is written, and nothing in the model changes.**
+By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, answered its first half, and its second half started wrongly. Run 191 flew that half again, and by the rule fixed beforehand the jump has to be repaired. Run 196 flew it once more from a properly settled stand, and the answer is the same. Run 192 compared two of the ways: they're the same on the ground and differ in the air past 90°, so both have to be tried. No solver code is written, and nothing in the model changes.**
 
 **In short:** when a surface's air comes from behind and crosses 180°, our solver takes that surface from lifting its hardest one way to lifting its hardest the other way, at once. A real one lifts almost nothing there. It was seen first in the fin (m7-strip-profile-revision-2.md, "As coded"), and then in the wing (runs 183 and 184). It's older than the second profile revision.
 
@@ -156,6 +156,22 @@ At `bc6d1636`, committed unread as `88abd02c`.
 
 **If 4 fails in all five directions, run 191's answer falls with it,** and the jump is a flaw to list. Otherwise the answer stands on this run and not on 191's.
 
+## Run 196, as read
+
+At `9d8ec75b`, committed unread as `7432c539`.
+
+| Prediction | Result |
+| --- | --- |
+| 1. In a steady wind the heading ends within 0.5° of the start's | Holds: 0.03° at most, at 40 kt too |
+| 2. With the wind steady and exactly behind, the fin still flips at 10 and 25 kt | Holds: 257 and 191 ticks of 6,000. **At 40 kt as well,** 125, where run 191 had none |
+| 3. In a steady 10 or 25 kt neither the wing nor the tail crosses | Holds |
+| 4. In the rough 25 kt the wing crosses on over 10% of ticks from all five directions, with 400 to 600 kicks from 180° | Holds: 36 to 39%, and 498 kicks |
+| 5. At least one steady rolling start has a crossing by the tail | Holds: all six |
+
+**So run 191's answer stands, on this run now: the jump is repaired before any strips' airplane is released on the ground.** The rough rows are close to run 191's, the kicks at 25 kt within 7 and the largest change in roll the same 2,047 N m. So the swing the lead found can't have mattered much to them. Run 191 printed no heading, so I can't say how far it swung.
+
+**One correction:** run 191 said the fin flips at 10 and 25 kt only. From a settled stand it does at 40 kt too, changing the yaw by up to 842 N m in a tick.
+
 ## Run 192: what A's wrong sign does (the lead's question, written before its code)
 
 **A's fault is that the wing's wake keeps its wrong sign from 90 to 180°.** How much does that matter to the tail and the fin?
@@ -229,7 +245,7 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 | J1 | Nothing in front moves | Every state in gate W's cases and P1 to P8 whose strips all have their air within 90° of ahead is the same to the bit |
 | J1b | What's past 90° is reported | How P1 to P8 and the flat spins move, for each that has a strip past 90° (the lead's addition). A report, with no bar. It waits for the long reruns to be released |
 | J2 | The solver | Gates E item 5, B1 and B2, on the grid and at the stops |
-| J3 | No jumps | Run 189's map again, from −8 to +6°: no step over 5 N or 5 N m at 25 kt. R7's own test passes on the fin. And run 191 again: in the steady 25 kt from 180° the fin stops flipping |
+| J3 | No jumps | Run 189's map again, from −8 to +6°: no step over 5 N or 5 N m at 25 kt. R7's own test passes on the fin. And run 196 again: in the steady 10, 25 and 40 kt from 180° the fin stops flipping |
 | J4 | Mirror | R2, every state to rounding, the 18 of α 60 to 90° at no sideslip included. **They fail today** |
 | J5 | Its own mutation | With the repair cut out, J3 fails |
 | J6 | The cost | The tick's 99th percentile is within 5% of today's |
