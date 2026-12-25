@@ -1,0 +1,12 @@
+V3 Systems, Running: the height moves 0.0005 m and the pitch 0.1504 degrees
+V7 Systems, Running: a start takes 0.69 s
+V3 Systems, ColdAndDark: the height moves 0.0000 m and the pitch 0.0049 degrees
+V7 Systems, ColdAndDark: a start takes 0.69 s
+V3 M7GroundWind, Running: the height moves 0.0000 m and the pitch 0.0150 degrees
+V7 M7GroundWind, Running: a start takes 0.84 s
+V3 M7GroundWind, ColdAndDark: the height moves 0.0000 m and the pitch 0.0073 degrees
+V7 M7GroundWind, ColdAndDark: a start takes 0.80 s
+test flight::tests::a_runway_start_has_already_stood_on_its_wheels ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 205 filtered out; finished in 8.63s
+

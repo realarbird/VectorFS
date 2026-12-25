@@ -1,0 +1,66 @@
+W9 5 kt from 0, Running: 0.000 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.004 at most: stands
+W9 5 kt from 0, ColdAndDark: 0.000 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.003 at most: stands
+W9 5 kt from 45, Running: 0.000 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.002 at most: stands
+W9 5 kt from 45, ColdAndDark: 0.000 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.002 at most: stands
+W9 5 kt from 90, Running: 0.001 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.004 at most: stands
+W9 5 kt from 90, ColdAndDark: 0.000 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.003 at most: stands
+W9 5 kt from 135, Running: 0.002 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.012 at most: stands
+W9 5 kt from 135, ColdAndDark: 0.001 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.006 at most: stands
+W9 5 kt from 180, Running: 0.001 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.003 at most: stands
+W9 5 kt from 180, ColdAndDark: 0.000 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.002 at most: stands
+W9 5 kt from 225, Running: 0.000 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.001 at most: stands
+W9 5 kt from 225, ColdAndDark: 0.000 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.001 at most: stands
+W9 5 kt from 270, Running: 0.001 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.005 at most: stands
+W9 5 kt from 270, ColdAndDark: 0.001 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.003 at most: stands
+W9 5 kt from 315, Running: 0.001 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.004 at most: stands
+W9 5 kt from 315, ColdAndDark: 0.000 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.002 at most: stands
+W9 10 kt from 0, Running: 0.001 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.008 at most: stands
+W9 10 kt from 0, ColdAndDark: 0.001 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.009 at most: stands
+W9 10 kt from 45, Running: 0.001 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.003 at most: stands
+W9 10 kt from 45, ColdAndDark: 0.001 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.007 at most: stands
+W9 10 kt from 90, Running: 0.001 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.008 at most: stands
+W9 10 kt from 90, ColdAndDark: 0.001 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.009 at most: stands
+W9 10 kt from 135, Running: 0.004 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.024 at most: stands
+W9 10 kt from 135, ColdAndDark: 0.005 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.026 at most: stands
+W9 10 kt from 180, Running: 0.000 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.003 at most: stands
+W9 10 kt from 180, ColdAndDark: 0.002 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 10 kt from 225, Running: 0.002 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.009 at most: stands
+W9 10 kt from 225, ColdAndDark: 0.001 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.006 at most: stands
+W9 10 kt from 270, Running: 0.001 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.007 at most: stands
+W9 10 kt from 270, ColdAndDark: 0.003 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.016 at most: stands
+W9 10 kt from 315, Running: 0.001 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.006 at most: stands
+W9 10 kt from 315, ColdAndDark: 0.001 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.005 at most: stands
+W9 25 kt from 0, Running: 0.008 m, 0.077 degrees, 0.00 kt at the start, 0.00 at the end and 0.046 at most: stands
+W9 25 kt from 0, ColdAndDark: 0.006 m, 0.008 degrees, 0.00 kt at the start, 0.04 at the end and 0.047 at most: stands, paused: Some(GroundSolveFailed { tick: 37, substep: 2, reason: NotConverged { residual_mps: 2.6132916397860227e-6 } })
+W9 25 kt from 45, Running: 0.006 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.036 at most: stands
+W9 25 kt from 45, ColdAndDark: 0.006 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.036 at most: stands
+W9 25 kt from 90, Running: 0.008 m, 0.275 degrees, 0.00 kt at the start, 0.00 at the end and 0.046 at most: stands
+W9 25 kt from 90, ColdAndDark: 0.008 m, 0.009 degrees, 0.00 kt at the start, 0.00 at the end and 0.046 at most: stands
+W9 25 kt from 135, Running: 0.020 m, 0.089 degrees, 0.00 kt at the start, 0.00 at the end and 0.111 at most: stands
+W9 25 kt from 135, ColdAndDark: 0.685 m, 3.282 degrees, 0.00 kt at the start, 0.04 at the end and 0.127 at most: FAILS, paused: Some(GroundSolveFailed { tick: 1928, substep: 0, reason: NotConverged { residual_mps: 1.7486365758486521e-6 } })
+W9 25 kt from 180, Running: 0.014 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.078 at most: stands
+W9 25 kt from 180, ColdAndDark: 0.015 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.085 at most: stands
+W9 25 kt from 225, Running: 0.007 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.041 at most: stands
+W9 25 kt from 225, ColdAndDark: 0.007 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.040 at most: stands
+W9 25 kt from 270, Running: 0.012 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.064 at most: stands
+W9 25 kt from 270, ColdAndDark: 0.020 m, 0.061 degrees, 0.00 kt at the start, 0.00 at the end and 0.106 at most: stands
+W9 25 kt from 315, Running: 0.003 m, 0.006 degrees, 0.00 kt at the start, 0.00 at the end and 0.014 at most: stands
+W9 25 kt from 315, ColdAndDark: 0.004 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.021 at most: stands
+W9 40 kt from 0, Running: 0.886 m, 49.084 degrees, 0.00 kt at the start, 0.00 at the end and 0.750 at most: reported
+W9 40 kt from 0, ColdAndDark: 0.833 m, 48.562 degrees, 0.00 kt at the start, 0.00 at the end and 0.731 at most: reported
+W9 40 kt from 45, Running: 0.017 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.098 at most: reported
+W9 40 kt from 45, ColdAndDark: 0.015 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.086 at most: reported
+W9 40 kt from 90, Running: 1.281 m, 62.064 degrees, 0.00 kt at the start, 0.00 at the end and 0.906 at most: reported
+W9 40 kt from 90, ColdAndDark: 1.196 m, 61.588 degrees, 0.00 kt at the start, 0.00 at the end and 0.883 at most: reported, paused: Some(GroundSolveFailed { tick: 733, substep: 0, reason: NotConverged { residual_mps: 2.795721303027218e-6 } })
+W9 40 kt from 135, Running: 3.205 m, 112.189 degrees, 0.00 kt at the start, 0.00 at the end and 1.666 at most: reported
+W9 40 kt from 135, ColdAndDark: 0.000 m, 0.000 degrees, 0.00 kt at the start, 0.03 at the end and 0.026 at most: reported, paused: Some(GroundSolveFailed { tick: 1, substep: 3, reason: NotConverged { residual_mps: 1.1605304367513839e-6 } })
+W9 40 kt from 180, Running: 7.101 m, 162.340 degrees, 0.00 kt at the start, 0.00 at the end and 2.870 at most: reported
+W9 40 kt from 180, ColdAndDark: 7.140 m, 162.428 degrees, 0.00 kt at the start, 0.00 at the end and 2.897 at most: reported
+W9 40 kt from 225, Running: 0.016 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.091 at most: reported
+W9 40 kt from 225, ColdAndDark: 0.018 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.103 at most: reported
+W9 40 kt from 270, Running: 6.975 m, 152.535 degrees, 0.00 kt at the start, 0.00 at the end and 2.983 at most: reported
+W9 40 kt from 270, ColdAndDark: 7.110 m, 152.724 degrees, 0.00 kt at the start, 0.00 at the end and 3.040 at most: reported
+W9 40 kt from 315, Running: 0.010 m, 0.008 degrees, 0.00 kt at the start, 0.00 at the end and 0.048 at most: reported
+W9 40 kt from 315, ColdAndDark: 0.009 m, 0.007 degrees, 0.00 kt at the start, 0.00 at the end and 0.041 at most: reported
+W9: 0 of 48 fail without a pause, 4 of 64 paused, 0.127 kt at most in the 48
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 205 filtered out; finished in 190.83s
