@@ -1,6 +1,7 @@
 # M7: why our nose doesn't drop harder in a turn
 
-By Claude2, 25 December 2026. **Status: the first test is run once and read, unreviewed. Its trial rule isn't proposed, and six of its ten predictions failed as written. The second test is run and read too: its rule fits the tail, and is offered for review for the tail alone.**
+By Claude2, 25 December 2026. **Status: the first test is run once and read, unreviewed. Its trial rule isn't proposed, and six of its ten predictions failed as written. The second test's rule fits the tail, and is offered for review for the tail alone.**
+**Flown on all of gate 7's flights (runs 153 to 156): P3 stops, slowly, and P7 gets worse. It isn't a cure, and G6 stays failed. The fin comes next.**
 Static, test-only and reported only. Nothing in the model, the profile or a gate changes.
 
 Not turning, our airplane pitches nose down about as hard as NASA's rotary balance model (CR-3097). Turning, theirs pitches down far harder and ours hardly changes. m7-wing-in-the-turn.md found this and left it
@@ -400,3 +401,60 @@ It's to see whether the answer leans on the form. **Neither form is offered beca
 | P3 stops in arms 2 and 4 | The answer doesn't lean on the form |
 | It stops in one of them | The form matters, and nothing is claimed for the spin until the source's own numbers are used |
 | It stops in neither | The tail's missing wind isn't what holds P3, by either form |
+
+## As flown
+
+Runs 153 (the static parts), 154 (arms 1 to 3), 155 (arm 4) and 156 (the rows), each committed before it was read. **They're valid:** arm 1 repeats all 261 of run 125's summary lines, both times. Runs 150 and 151 still repeat exactly.
+
+**In short: the tail's rule gets P3 out, slowly, and makes P7 worse. The fin decides how fast these spins stop, and we don't have the fin right.** G6 stays failed.
+
+Turns to stop, "never" within 20 s. G6 allows 1.0, and only for P1 to P4:
+
+| | Fuel, turns held | 1: today | 2: the rule on the tail | 4: the first rule on the tail | 3: the tail and the fin (known wrong) |
+| --- | --- | --- | --- | --- | --- |
+| P1 | full, 1 | 0.59 | 0.59 | 0.59 | 0.22 |
+| P2 | full, 1 | 0.46 | 0.48 | 0.47 | 0.24 |
+| P3 | light, 1 | **never** | **3.32** | **5.04** | 0.19 |
+| P4 | light, 1 | **1.44** | **1.24** | **1.27** | 0.18 |
+| P5 | full, 3 | 1.06 | 0.99 | 0.99 | 0.25 |
+| P6 | full, 3 | 0.75 | 0.73 | 0.73 | 0.25 |
+| P7 | light, 3 | **never** | **never** | **never** | 0.21 |
+| P8 | light, 3 | 2.67 | 1.79 | 1.84 | 0.20 |
+
+- **What got worse in arm 2: P7.** Today it settles at α 44° and 190°/s. With the rule it settles at 55° and 208°/s, and in arm 4 at 66° and 245°/s. P1 and P2 take 0.004 and 0.011 of a turn longer.
+- The solver refused no evaluation in any arm, and its largest residual is 1.3e-14 against the limit of 1e-6.
+- **The 15 stalls and the four skids never stall a tail strip,** and all 19 are the same to the bit in every arm.
+- **The 40 handbook rows aren't,** as the search for the 1 g stall goes far enough past the lift's peak to stall some tail strips. **No row's answer moves by a bit** (run 156). The rows with a stalled strip don't come under the note's test, so the run isn't void.
+
+### The predictions
+
+| | | |
+| --- | --- | --- |
+| 1 | The static parts with the rule as offered | Held: −0.743 at 50°, −1.060 at 90°, P3's C_m −0.584 and the stick 0.169. At α 30° it's 0.6% weaker than run 151, where I'd said 1 to 5% |
+| 2 | Nothing refused | Held |
+| 3 | Arm 2: P3 and P7 stop, P3 after more than one turn | **Failed for P7.** Held for P3 |
+| 4 | Arm 2: P4 under 1.44, and P1 and P2 still pass | Held |
+| 5 | Arm 3 stops P3 sooner than arm 2 | Held |
+| 6 | G5 holds for P1 to P4 in arms 2 and 3 | Held |
+| 7 | At least 10 of the 15 stalls, and the rows, the same to the bit | Held for the stalls, all 15. **Failed for the rows** |
+| Second set: 1 | P3's tail −0.57 to −0.61 | Held, −0.584 |
+| 2 | P3 stops in arm 4 as in arm 2 | Held |
+| 3 | The same side of G5 and G6, and within 0.3 of a turn | **Failed for P3's turns:** 5.04 against 3.32. The rest held |
+| 4 | Nothing refused, the same to the bit | Held |
+
+### What it means, by the tables
+
+- **The second row of the first table applies.** P3 stops in arms 2 and 3, and not all four pass in arm 2. So the rule helps P3 and isn't a cure. It goes for review on its source, with P7 named first.
+- **P3 stops in arms 2 and 4,** so whether it stops doesn't lean on the form. How long it takes does.
+
+**What the tables didn't foresee:**
+1. **A stronger tail isn't better.** The first rule is the stronger of the two in P3's last state (−0.584 against −0.544), and P3 takes longer with it and P7 goes flatter. In P7 the rule adds to the turn and to α, and doesn't lower the nose. So a missing nose-down moment isn't by itself what holds these spins,
+   which is the idea this note set out from. Why it goes that way isn't tested.
+2. **The fin matters far more than the tail.** With the rule on it as well, all eight stop within about a quarter of a turn. The fin alone wasn't flown.
+3. **That's no promise.** Arm 3's fin is about twice too strong against the tunnel's behind its tailplane at α 30° (−0.016 against −0.010 at 0.65, −0.039 against −0.0185 at 0.85), and twelve times at 40°
+   (−0.047 against −0.004 at 0.65).
+4. **A right fin may not stop P3 at all.** P3 turns at 0.52. At α 40 to 50° and 0.45 to 0.65 the tunnel's shielded fin gives +0.006 to −0.004, and ours today gives −0.005 to −0.008. So there ours already resists the turn more than the tunnel's. That's with the rudder neutral and no sideslip, and P3 has full rudder against it and 30° of sideslip.
+
+**Next: the fin's shielding, sources first,** with CR-3097 as a check and never a target. How fast these spins stop depends on it, so it belongs in the same request as the tail's rule.
+
+**For that request, to be said first:** the source is about any stalled surface, and the rule is offered for the tail only. The reason is measured (the tailplane shields the fin, and we have no model of that), but it's still a choice, and P3 stops with it.

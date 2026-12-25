@@ -7,12 +7,18 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 09:55 UTC:** the tail's rule has flown, test-only, on the lead's conditions (m7-pitch-in-the-turn.md, "As flown", runs 153 to 156).
+- **P3 stops in 3.3 turns, where today it never does. P7 still never stops and gets flatter and faster.** P4 goes from 1.44 to 1.24. G6 stays failed.
+- **The fin decides how fast they stop,** and ours is wrong in two ways that cancel. With the rule on the fin and nothing shielding it, all eight stop within about a quarter of a turn, but that fin is far too strong.
+- **Next, agreed with the lead: the tailplane's shielding of the fin,** sources first, CR-3097 as a check and never a target. It goes to Antigravity in one request with the tail's rule, and not as an addition to `d0536b38`.
+- `9f60bfed` passed the lead's full verify and cross-check. Everything after it still needs both, as one set with its request.
+- Next free number in m7-strip-runs: 157.
+
 **25 December, 09:35 UTC:** the one request is with Antigravity (bus `d0536b38`, 13 questions). While it's in review, the pitch in a turn is done: **docs/design/m7-pitch-in-the-turn.md,** runs 150 to 152.
 - **Found:** our strips drop the wind along their span, and a stalled surface feels all of it (NACA TN 2445). In P3 that halves the tail's nose-down moment.
 - **Offered for review, for the tail alone:** a stalled strip takes the whole oncoming wind's pressure at the wind's true angle to it. No code outside tests, and no flight has been flown with it.
 - **The fin isn't ready.** It needs the same rule and the tailplane's shielding together. CR-3097's figure A61 gives the shielding.
 - **Don't try a third form against CR-3097's tail:** both of us have seen its numbers.
-- Next free number in m7-strip-runs: 153.
 
 **25 December, 09:10 UTC:** **7a is approved** (bus `12f4dad1`), all eight items, and it's on the lane at `b6aa549c`. Item 5's refusal under 70 kt is dropped (bus `995df94f`). **One request covers the next three pieces, and none of them has code yet:**
 - **docs/design/m7-ground-pauses.md:** all its runs are done. In a minute on the parking brake 64 of 1,152 starts pause, and letting the brake off gets out of every one. The proposal is G: a solve that misses its limit goes on for up to 21 rounds. Its
