@@ -215,6 +215,12 @@ pub fn layout_for(icao: &str) -> Result<Option<Layout>, KitError> {
 }
 
 impl Layout {
+    /// Whether two layouts hold the same values. Not `==`: a structure's unused anchor is NaN, which
+    /// equals nothing, itself included. Debug prints a number's every digit.
+    pub fn same_as(&self, other: &Self) -> bool {
+        format!("{self:?}") == format!("{other:?}")
+    }
+
     /// Parses and validates the embedded KJAC reference `layout.toml`.
     pub fn kjac() -> Result<Self, KitError> {
         Self::from_toml(KJAC_LAYOUT_TOML)
