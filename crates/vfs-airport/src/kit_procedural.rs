@@ -178,6 +178,35 @@ fn primary_runway_frame(airport: &Airport) -> Option<(RunwayFrame, String, Strin
     best
 }
 
+/// A circle round some points: how near they could be, without working out how near they are.
+struct Bounds {
+    centre: [f64; 2],
+    radius: f64,
+}
+
+impl Bounds {
+    fn of<'a>(points: impl Iterator<Item = &'a [f64; 2]> + Clone) -> Self {
+        let mut low = [f64::INFINITY; 2];
+        let mut high = [f64::NEG_INFINITY; 2];
+        for p in points.clone() {
+            for axis in 0..2 {
+                low[axis] = low[axis].min(p[axis]);
+                high[axis] = high[axis].max(p[axis]);
+            }
+        }
+        let centre = [0, 1].map(|axis| 0.5 * (low[axis] + high[axis]));
+        let radius = points.map(|p| (p[0] - centre[0]).hypot(p[1] - centre[1])).fold(0.0, f64::max);
+        Self { centre, radius }
+    }
+
+    /// Whether nothing in this circle, widened by `margin`, is as near to anything in `other` as `d`.
+    /// Rounding is a millionth of the millimetre allowed for it.
+    fn farther_than(&self, other: &Self, margin: f64, d: f64) -> bool {
+        let apart = (self.centre[0] - other.centre[0]).hypot(self.centre[1] - other.centre[1]);
+        apart - self.radius - other.radius - margin > d + 1e-3
+    }
+}
+
 struct ProjectedRunway {
     center_a: [f64; 2],
     center_b: [f64; 2],
@@ -186,6 +215,7 @@ struct ProjectedRunway {
 
 struct ProjectedCorridor {
     points: Vec<[f64; 2]>,
+    bounds: Bounds,
     half_width_m: f64,
 }
 
@@ -196,8 +226,10 @@ struct ProjectedObstacles {
     metres_lon: f64,
     runways: Vec<ProjectedRunway>,
     corridors: Vec<ProjectedCorridor>,
-    aprons: Vec<Vec<Vec<[f64; 2]>>>,
-    buildings: Vec<Vec<[f64; 2]>>,
+    /// Each apron's rings, and each building's: tens of thousands of them round a city's airport,
+    /// tried against every place a fixture might go.
+    aprons: Vec<(Bounds, Vec<Vec<[f64; 2]>>)>,
+    buildings: Vec<(Bounds, Vec<[f64; 2]>)>,
 }
 
 impl ProjectedObstacles {
@@ -242,8 +274,9 @@ impl ProjectedObstacles {
         if let Some(pav) = pavement {
             for twy in pav.taxiways {
                 if twy.points.len() >= 2 && twy.width_m.is_finite() && twy.width_m > 0.0 {
-                    let points = twy.points.iter().map(|pt| project(pt[0], pt[1])).collect();
-                    corridors.push(ProjectedCorridor { points, half_width_m: 0.5 * twy.width_m });
+                    let points: Vec<_> = twy.points.iter().map(|pt| project(pt[0], pt[1])).collect();
+                    let bounds = Bounds::of(points.iter());
+                    corridors.push(ProjectedCorridor { points, bounds, half_width_m: 0.5 * twy.width_m });
                 }
             }
             for apron in pav.aprons {
@@ -258,7 +291,7 @@ impl ProjectedObstacles {
                     }
                 }
                 if !rings.is_empty() {
-                    aprons.push(rings);
+                    aprons.push((Bounds::of(rings.iter().flatten()), rings));
                 }
             }
         }
@@ -267,7 +300,7 @@ impl ProjectedObstacles {
         for bld in buildings {
             let closed = close_ring_projected(bld.ring.iter().map(|&(lat, lon)| project(lat, lon)));
             if closed.len() >= 4 {
-                projected_buildings.push(closed);
+                projected_buildings.push((Bounds::of(closed.iter()), closed));
             }
         }
 
@@ -315,21 +348,34 @@ impl ProjectedObstacles {
     }
 
     fn min_pavement_clearance(&self, quad: &[[f64; 2]; 4]) -> f64 {
+        let around = Bounds::of(quad.iter());
         let mut min_d = f64::INFINITY;
         for corridor in &self.corridors {
+            if corridor.bounds.farther_than(&around, corridor.half_width_m, min_d) {
+                continue;
+            }
             for seg in corridor.points.windows(2) {
                 let d = (segment_to_quad_distance(seg[0], seg[1], quad) - corridor.half_width_m).max(0.0);
                 min_d = min_d.min(d);
             }
         }
-        for rings in &self.aprons {
-            min_d = min_d.min(quad_to_multipolygon_clearance(quad, rings));
+        for (bounds, rings) in &self.aprons {
+            if !bounds.farther_than(&around, 0.0, min_d) {
+                min_d = min_d.min(quad_to_multipolygon_clearance(quad, rings));
+            }
         }
         min_d
     }
 
     fn min_building_clearance(&self, quad: &[[f64; 2]; 4]) -> f64 {
-        self.buildings.iter().map(|ring| quad_to_polygon_clearance(quad, ring)).fold(f64::INFINITY, f64::min)
+        let around = Bounds::of(quad.iter());
+        let mut min_d = f64::INFINITY;
+        for (bounds, ring) in &self.buildings {
+            if !bounds.farther_than(&around, 0.0, min_d) {
+                min_d = min_d.min(quad_to_polygon_clearance(quad, ring));
+            }
+        }
+        min_d
     }
 }
 
@@ -614,4 +660,65 @@ pub(crate) fn quad_to_multipolygon_clearance(quad: &[[f64; 2]; 4], rings: &[Vec<
         .flat_map(|r| r.windows(2))
         .map(|e| segment_to_quad_distance(e[0], e[1], quad))
         .fold(f64::INFINITY, f64::min)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The circles only save work: every distance is the one found by measuring to everything.
+    #[test]
+    fn the_nearest_of_many_obstacles_is_the_one_a_full_search_finds() {
+        let airport =
+            Airport { icao: "TEST".to_owned(), ..vfs_world::airports::find_airport("KBOS").unwrap() };
+        let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+        let mut random = |low: f64, high: f64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            low + (high - low) * (seed >> 11) as f64 / (1_u64 << 53) as f64
+        };
+        let [north, east] = metres_per_radian(airport.lat);
+        let mut shape = |points: usize, size: f64| -> Vec<[f64; 2]> {
+            let (x, y) = (random(-3e3, 3e3), random(-3e3, 3e3));
+            let near = |random: &mut dyn FnMut(f64, f64) -> f64| {
+                [
+                    airport.lat + (y + random(-size, size)) / north,
+                    airport.lon + (x + random(-size, size)) / east,
+                ]
+            };
+            (0..points).map(|_| near(&mut random)).collect()
+        };
+        let taxiways: Vec<_> =
+            (0..60).map(|i| Taxiway { name: None, points: shape(2 + i % 7, 400.0), width_m: 23.0 }).collect();
+        let aprons: Vec<_> = (0..20).map(|_| Apron { name: None, rings: vec![shape(9, 200.0)] }).collect();
+        let buildings: Vec<_> = (0..3_000)
+            .map(|_| BuildingFootprint { ring: shape(7, 30.0).into_iter().map(|p| (p[0], p[1])).collect() })
+            .collect();
+        let pavement = PavementObstacles { taxiways: &taxiways, aprons: &aprons };
+        let (_, all) = ProjectedObstacles::build(&airport, Some(pavement), &buildings).unwrap();
+        assert_eq!((all.corridors.len(), all.aprons.len(), all.buildings.len()), (60, 20, 3_000));
+
+        let (mut touching, mut clear) = (0, 0);
+        for _ in 0..400 {
+            let spot = shape(1, 0.0)[0];
+            let quad = all.candidate_quad(spot[0], spot[1], 0.7, 6.0, 4.2);
+            let building = (all.buildings.iter())
+                .map(|(_, ring)| quad_to_polygon_clearance(&quad, ring))
+                .fold(f64::INFINITY, f64::min);
+            assert_eq!(all.min_building_clearance(&quad).to_bits(), building.to_bits());
+            let taxiway = (all.corridors.iter())
+                .flat_map(|c| c.points.windows(2).map(move |s| (s, c.half_width_m)))
+                .map(|(s, half)| (segment_to_quad_distance(s[0], s[1], &quad) - half).max(0.0))
+                .fold(f64::INFINITY, f64::min);
+            let pavement = (all.aprons.iter())
+                .map(|(_, rings)| quad_to_multipolygon_clearance(&quad, rings))
+                .fold(taxiway, f64::min);
+            assert_eq!(all.min_pavement_clearance(&quad).to_bits(), pavement.to_bits());
+            for d in [building, pavement] {
+                if d == 0.0 { touching += 1 } else { clear += 1 }
+            }
+        }
+        assert!(touching > 20 && clear > 200, "{touching} touching, {clear} clear");
+    }
 }
