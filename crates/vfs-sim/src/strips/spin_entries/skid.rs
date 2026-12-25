@@ -26,13 +26,15 @@ const SKID_AILERON: f64 = (10.5 + 8.7 + 9.8) / 3.0;
 const PARTS: [&str; 5] = ["the wing", "the tail", "the fin", "the body", "the rest"];
 
 /// C_l, C_m, C_n and C_Y, about the CG, body axes.
-type Four = [f64; 4];
+pub(super) type Four = [f64; 4];
 
 /// The loads at `s`, whole and by [`PARTS`], and each strip of the tail's and the fin's α_e and its
 /// stall's, °.
-struct Loads {
+pub(super) struct Loads {
     all: Four,
-    parts: [Four; 5],
+    pub(super) parts: [Four; 5],
+    /// The CG they're about, body axes, m.
+    pub(super) cg: Vec3,
     tail: Vec<[f64; 2]>,
 }
 
@@ -40,7 +42,7 @@ fn four(moment: Vec3, side: f64, qs: f64, a: &vfs_core::types::AircraftDefinitio
     [moment[0] / (qs * a.wing_span), moment[1] / (qs * a.chord), moment[2] / (qs * a.wing_span), side / qs]
 }
 
-fn loads(
+pub(super) fn loads(
     h: &Harness,
     env: &EnvironmentSnapshot,
     s: &SimulationState,
@@ -59,6 +61,7 @@ fn loads(
     let tail = sc.work[TAIL].records.iter().zip(&sc.work[TAIL].terms).zip(&h.p.systems[TAIL].strips);
     Loads {
         all: four(read.f.moment, read.f.force[1], qs, &h.a),
+        cg: read.f.cg,
         parts: std::array::from_fn(|k| four(read.parts[k], side[k], qs, &h.a)),
         tail: tail
             .map(|((r, terms), strip)| {

@@ -22,7 +22,7 @@ use crate::error::SimError;
 use crate::trim::{InitialCondition, create_state, create_state_with_systems, settle_strips, trim_installed};
 
 /// The released combination: ground, wind and the strips, with its systems.
-fn released() -> AircraftDefinition {
+pub(super) fn released() -> AircraftDefinition {
     with_group(trainer_m7_ground_wind())
 }
 
@@ -312,7 +312,7 @@ fn tr3_a_failed_trial_halves_the_step() {
 }
 
 /// The app's "Runway ready": a running engine set to its ground idle, and the parking brake.
-fn runway_ready(
+pub(super) fn runway_ready(
     a: &AircraftDefinition,
     env: &EnvironmentSnapshot,
     at: &InitialCondition,
@@ -327,7 +327,7 @@ fn runway_ready(
 }
 
 /// At rest on the range, heading north.
-fn parked() -> InitialCondition {
+pub(super) fn parked() -> InitialCondition {
     InitialCondition {
         lat: 40.0 * DEG,
         lon: -75.0 * DEG,
@@ -338,7 +338,7 @@ fn parked() -> InitialCondition {
 }
 
 /// `env` in a wind of `kt` from `from`, that gusts and is rough where `rough`.
-fn windy(env: EnvironmentSnapshot, kt: f64, from: f64, rough: bool) -> EnvironmentSnapshot {
+pub(super) fn windy(env: EnvironmentSnapshot, kt: f64, from: f64, rough: bool) -> EnvironmentSnapshot {
     let wind_speed = kt * KT;
     let (gust, turbulence) = if rough { (wind_speed + 5.0, 0.5) } else { (wind_speed, 0.0) };
     let weather = Weather { wind_direction: from, wind_speed, gust, turbulence, ..Weather::default() };

@@ -22,6 +22,8 @@ pub(crate) mod profile {
 pub(crate) mod replay_gate;
 mod roughness;
 mod solver;
+#[cfg(test)]
+pub(crate) use solver::{capture, pauses};
 mod steering;
 mod support;
 #[cfg(test)]

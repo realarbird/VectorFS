@@ -352,6 +352,10 @@ pub(crate) fn solve_with_stop(
     outcome
 }
 
+/// Test-only: what a captured solve was doing (m7-ground-pauses.md).
+#[cfg(test)]
+pub(crate) mod pauses;
+
 /// Test-only: the solves' inputs and outcomes, kept on this thread while a [`capture::Capture`]
 /// lives, for the convergence diagnosis (m7-solver-convergence.md). It only records: no solve
 /// reads it, and without a live `Capture` it keeps nothing.
