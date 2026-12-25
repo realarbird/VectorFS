@@ -49,7 +49,7 @@ const EDGE_REACH_M: f64 = 8.0;
 const START_LAT: f64 = 40.05 * DEG - 70.0 / 6_361_867.0;
 const START_LON: f64 = -75.0 * DEG;
 /// The circuit's start, metres north of the taxi's: on the asphalt, well south.
-const CIRCUIT_START_M: f64 = -1200.0;
+pub(crate) const CIRCUIT_START_M: f64 = -1200.0;
 
 const ASPHALT_ID: &str = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
 const DIRT_ID: &str = "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1";
@@ -59,7 +59,7 @@ const OTHER_ID: &str = "f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2
 /// What the world answers differently from the recorded one (check 6), or how it floods the
 /// capture (check 8).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Change {
+pub(crate) enum Change {
     None,
     /// 6.1: the dirt answered as concrete.
     DirtAsConcrete,
@@ -94,7 +94,7 @@ struct Tally {
 /// to 160 m, and nothing beyond, where the material is inferred from the canonical sample; the
 /// asphalt-dirt change answered as an edge within 8 m of it, the dirt-inferred change not.
 #[derive(Debug)]
-struct World {
+pub(crate) struct World {
     plane: AnalyticTerrain,
     origin: Vec3,
     north: Vec3,
@@ -105,7 +105,7 @@ struct World {
 }
 
 impl World {
-    fn new(revision: u8, change: Change) -> Arc<Self> {
+    pub(crate) fn new(revision: u8, change: Change) -> Arc<Self> {
         Arc::new(Self {
             plane: AnalyticTerrain::new(START_LAT, START_LON, 0.0),
             origin: to_ecef(START_LAT, START_LON, 0.0),
@@ -244,7 +244,7 @@ fn engine_at(world: Arc<World>, north_m: f64) -> (SimulationEngine, Controls) {
 }
 
 /// [`engine_at`] with another aircraft and environment seed, for the diagnosis.
-fn engine_with(
+pub(crate) fn engine_with(
     world: Arc<World>,
     north_m: f64,
     aircraft: AircraftDefinition,
@@ -279,7 +279,7 @@ fn engine_with(
 
 /// Either flight's script.
 #[derive(Clone, Copy, Debug)]
-enum Script {
+pub(crate) enum Script {
     Taxi(TaxiScript),
     Circuit(CircuitScript),
 }
@@ -288,7 +288,12 @@ impl Script {
     /// The next tick's controls from the accepted state, the systems' running controls on them;
     /// None once the flight is over. The script's clock is the state's, so a flight resumed
     /// from a checkpoint continues it.
-    fn next(&mut self, engine: &SimulationEngine, running: &Controls, world: &World) -> Option<Controls> {
+    pub(crate) fn next(
+        &mut self,
+        engine: &SimulationEngine,
+        running: &Controls,
+        world: &World,
+    ) -> Option<Controls> {
         let s = &engine.state;
         let p = pose(s, &engine.environment);
         let t = s.time;
@@ -611,6 +616,14 @@ impl Flight {
         }
     }
 
+    /// Its recording's bytes at 743d4647.
+    fn recording_sha256(self) -> &'static str {
+        match self {
+            Flight::Taxi => "f72fe878d27f58727c23b9f7647515767a8095f7f8464ba408b83468e8244c6f",
+            Flight::Circuit => "5d48326397d48429ac00497cbcba07fc4c773fabf609c1454be0c726f6ada58e",
+        }
+    }
+
     fn script(self) -> Script {
         match self {
             Flight::Taxi => Script::Taxi(TaxiScript::default()),
@@ -750,6 +763,8 @@ fn round_trip_and_replay(flight: Flight) {
     assert_eq!(recording.header.version, 4);
     assert_eq!(recording.header.physics_model, live::MODEL_ID);
     let bytes = recording.to_bytes().unwrap();
+    // Slice 2 step 6's T7 (m7-strip-step6.md): the bytes it was before the strips were recorded.
+    assert_eq!(format!("{:x}", Sha256::digest(&bytes)), flight.recording_sha256(), "{flight:?}");
     let decoded = Recording::from_bytes(&bytes, &installation()).unwrap();
     assert_eq!(&decoded, recording);
     assert_eq!(decoded.to_bytes().unwrap(), bytes);

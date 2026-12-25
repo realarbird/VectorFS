@@ -217,7 +217,7 @@ are `47bbd60c`, before any code.
 | Gate | Result |
 | --- | --- |
 | S1 | Full verify at `c1ff10f5`: 80 results, 1,333 passed, 0 failed, 81 ignored. Windows and macOS lint clean |
-| S2 | Passes on both factories. A panic drops the guard |
+| S2 | Passes on both factories. A panic drops the guard. *25 December:* step 6 records the pair with the guard held, so S2's "refuses to record" is reversed there (m7-strip-step6.md) |
 | S3 | Identical at every tick: the three 60 s flights, and all 27 of gate 7 revision 1's flights, its four ungated ones too |
 | S4 | Identical: three flights of 1,200 ticks, and one with the autopilot's draw. Gate H passes unchanged |
 | S5 | Identical at every live tick: the handbook take-off (4,382) and landing (2,088); checks 7 (4,941) and 8 (4,108) with systems |

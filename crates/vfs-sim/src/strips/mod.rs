@@ -5,6 +5,7 @@
 
 mod evaluate;
 mod geometry;
+mod kept;
 mod lag;
 pub(crate) mod live;
 mod propwash;
@@ -67,6 +68,8 @@ mod gate_e_profile;
 mod gate_h;
 #[cfg(test)]
 mod gate_s;
+#[cfg(test)]
+mod gate_t;
 #[cfg(test)]
 mod gate_u;
 #[cfg(test)]
