@@ -1,6 +1,7 @@
 # M8: radio navigation that's real
 
-Status: built and run, 25 December 2026 ("As run", at the end), waiting for review. Part B of the lead's brief
+Status: built and run, 25 December 2026 ("As run", at the end), waiting for review.
+The lead read it first, and rule 4's last two sentences come from that. Part B of the lead's brief
 of 24 December. The rules and gates below were frozen before any code. The autopilot's NAV and APR get their own note, and no code
 until the lead says step 6 has landed.
 
@@ -51,6 +52,8 @@ nothing free says which. So a station outside the US may have closed.
    without one gets none. The app says so where a player would look for it.
 4. **Class,** for range: the FAA's own. Where it gives a VOR none (13), Terminal, the smallest.
    Outside the US, from OurAirports' use: terminal is T; low, RNAV or blank is L; high or both is H.
+   *Added in review:* where the FAA leaves only a DME's class blank, it's its VOR's (17 stations, all
+   outside the US: 16 High, 1 Low). Terminal is only for the 39 where both are blank.
 5. **A VOR's north** is the variation it was set to, not today's: the FAA's `MAG_VARN`, else
    OurAirports' slaved variation (1,870 of 2,603 have one), else WMM2025 at the station, marked
    estimated. That's why a radial can differ from a compass by a few degrees, as it does in life.
@@ -237,7 +240,7 @@ Code tip `1b3c15d8`, 25 December, in the lead's container size (4 cores, 15 GB, 
 
 | Gate | Result |
 | --- | --- |
-| 1 | Pass. `cargo xtask stations` reproduces `stations.bin` (240,922 bytes) and `faa.csv.gz`. The reference script makes the same 13,805 lines and the same counts: 9,599 stations, 1,541 localizers, 1,374 glideslopes, 919 DMEs, 372 markers. |
+| 1 | Pass. `cargo xtask stations` reproduces `stations.bin` (240,908 bytes) and `faa.csv.gz`. The reference script makes the same 13,805 lines and the same counts: 9,599 stations, 1,541 localizers, 1,374 glideslopes, 919 DMEs, 372 markers. |
 | 2 | Pass. |
 | 3 | Pass, 2,000 of 2,000 cases with the same flags. The worst needle is 0.0001 dots off, radial 0.0004°, distance 0.06 m. |
 | 4 | Pass, 1,477 localizers on their centerlines, the worst 0.0001 dots at 5 NM; 2,196 edges at two dots, and 758 where the width is held. |
@@ -249,6 +252,13 @@ Code tip `1b3c15d8`, 25 December, in the lead's container size (4 cores, 15 GB, 
 | 10 | Pass. Five captured finals, each exit 0 and replayed bit for bit: KJAC 19 (3,870 ticks), KBOS 04R (3,805), KLAX 24R (3,880), KDEN 35L (3,751), LFPG 26L (3,672). The needles are below. |
 | 11 | Pass, release build, nothing else running: reading the stations 6.2 ms, every receiver once 17.6 µs. The first run failed at 21.8 ms: each landing aid worked out its runway's length and never used it. It doesn't now (`1318a3ca`), and all 1,541 aids come out the same to the bit. |
 | 12 | Pass: the verify above, and the cross-check clean for Windows and macOS. |
+
+**After the lead's reading** (rule 4's addition), gates 1, 2, 3 and 6 ran again and pass, as do the tests of
+everything the change touches. The full verify above is from before it.
+- The database differs from the one before by those 17 DMEs' classes and nothing else.
+- Of gate 3's old 2,000 cases, 33 then failed, each by its distance alone, at 11 of the 17. The same script then drew
+  the cases again, from the same seed. All 2,000 pass: the worst needle 0.0001 dots off, radial 0.0003°, distance 0.07 m.
+- A new test reads both classes from the FAA's extract. It fails on the database from before.
 
 The verify ran in a checkout and a build folder of its own. Two checkouts sharing one folder can each pick up the
 other's crates, since cargo names them by their path in the workspace.
@@ -295,6 +305,12 @@ Each was put into the code, its tests run, and the code put back.
   the AIM's table meet, the longer reach counts.
 - **A station with no stated height** (93) stands on ground like that under the aircraft.
 - **Not checked against a source:** the VOR's 40° cone, and that a localizer shows TO.
+- **KBUR 08's flag shows from 0.4 to 0.07 NM out.** Its antenna stands 307 m before the threshold, not past
+  the far end, so an aircraft on the slope passes more than 7° above it. That's the airport and not a slip in the
+  data: the FAA's own remark is "LOC UNUSBL INSIDE 0.9 NM TO THLD". No other plain localizer stands before its
+  threshold.
+- **The FAA's remarks aren't read.** 294 of its 1,551 localizers have one that says where the localizer isn't
+  usable, KBUR's among them. There the needle works farther than it does in life.
 - **The marker's ellipse** has no top. The glideslope's 8° are measured from the course's line, not from its antenna.
 - **The compass's turning error** keeps the northern hemisphere's sign everywhere.
 - **COM frequencies** are still KJAC's at every airport.
