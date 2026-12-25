@@ -100,36 +100,6 @@ fn report_p1_what_the_parked_pauses_were_doing() {
     println!("all {}: {}", all.len(), tally(all.iter()));
 }
 
-#[test]
-#[ignore = "a report (m7-ground-pauses.md, P3), about 3 min in release"]
-fn report_p3_how_often_a_parked_player_is_paused() {
-    let mut all = vec![];
-    for (idle, rough) in [(false, false), (true, false), (false, true), (true, true)] {
-        let how = if idle { "at idle" } else { "cold and dark" };
-        let air = if rough { "gusts and turbulence" } else { "steady" };
-        for kt in [0.0, 3.0, 5.0, 10.0, 15.0, 25.0] {
-            let paused = round(trainer_m7_ground_wind, (idle, kt, rough), 7200);
-            let within = |s: usize| paused.iter().filter(|p| p.tick < 120 * s).count();
-            println!(
-                "{how}, {kt} kt, {air}: of 48, {} pause within 3 s, {} within 10 s, {} within 60 s; fail again {}, go on with the brake off {}; {}",
-                within(3),
-                within(10),
-                paused.len(),
-                paused.iter().filter(|p| p.again).count(),
-                paused.iter().filter(|p| p.off).count(),
-                tally(paused.iter())
-            );
-            all.extend(paused);
-        }
-    }
-    println!(
-        "all {}: {}; with the brake off {} go on",
-        all.len(),
-        tally(all.iter()),
-        all.iter().filter(|p| p.off).count()
-    );
-}
-
 /// The trial's rounds: 84 of 48 sweeps in all, 4,032 (m7-ground-pauses.md says why).
 pub(super) const ROUNDS: usize = 84;
 
@@ -189,43 +159,80 @@ fn flown(
     (ticks, None)
 }
 
-#[test]
-#[ignore = "a trial (m7-ground-pauses.md, P4), some minutes in release"]
-fn report_p4_parked_with_the_failing_solves_going_on() {
-    let mut all = WentOn::default();
-    let mut paused = 0;
-    let short =
-        MODELS.map(|(name, make)| (name, make, vec![(false, false)], vec![3.0, 5.0, 7.0, 10.0, 15.0], 360));
-    let ways = vec![(false, false), (true, false), (false, true), (true, true)];
-    let long = ("no strips", MODELS[0].1, ways, vec![0.0, 3.0, 5.0, 10.0, 15.0, 25.0], 7200);
-    for (name, make, ways, speeds, ticks) in short.into_iter().chain([long]) {
-        for (idle, rough) in ways {
-            let mut here = WentOn::default();
-            let (mut stopped, mut flew) = (vec![], 0);
-            for &kt in &speeds {
-                let rows = in_order(48, threads(), |k| {
-                    let from = 7.5 * k as f64;
-                    let (end, on) = going_on(|| flown(make(), (idle, kt, from, rough), ticks));
-                    (kt, from, end, on)
-                });
-                for (kt, from, (ticks, why), on) in rows {
-                    here.add(&on);
-                    all.add(&on);
-                    flew += ticks;
-                    stopped.extend(why.map(|why| format!("    {kt} kt from {from}°, tick {ticks}: {why:?}")));
-                }
-            }
-            let how = if idle { "at idle" } else { "cold and dark" };
-            let air = if rough { "gusts and turbulence" } else { "steady wind" };
-            println!(
-                "{name}, {how}, {air}, {} s: {} pause in {flew} ticks; {}",
-                ticks / 120,
-                stopped.len(),
-                here.text()
-            );
-            stopped.iter().for_each(|s| println!("{s}"));
-            paused += stopped.len();
+/// 48 directions flown to `ticks` with the failing solves going on: the ticks in all, the pauses
+/// that are left, what went on, and the directions in which any did.
+fn trial(
+    make: Make,
+    (idle, kt, rough): (bool, f64, bool),
+    ticks: usize,
+) -> (usize, Vec<String>, WentOn, Vec<f64>) {
+    let rows = in_order(48, threads(), |k| {
+        let from = 7.5 * k as f64;
+        (from, going_on(|| flown(make(), (idle, kt, from, rough), ticks)))
+    });
+    let (mut flew, mut stopped, mut all, mut any) = (0, vec![], WentOn::default(), vec![]);
+    for (from, ((ticks, why), on)) in rows {
+        flew += ticks;
+        all.add(&on);
+        stopped.extend(why.map(|why| format!("    from {from}°, tick {ticks}: {why:?}")));
+        if !on.is_empty() {
+            any.push(from);
         }
     }
-    println!("all: {paused} pause; {}", all.text());
+    (flew, stopped, all, any)
+}
+
+#[test]
+#[ignore = "a trial (m7-ground-pauses.md, P4 on P1's starts), about 2 min in release"]
+fn report_p4_p1_s_starts_with_the_failing_solves_going_on() {
+    for (name, make) in MODELS {
+        for kt in [3.0, 5.0, 7.0, 10.0, 15.0] {
+            let (flew, stopped, on, any) = trial(make, (false, kt, false), 360);
+            println!(
+                "{name}, {kt} kt: {} of 48 pause in {flew} ticks; in {} directions, {}",
+                stopped.len(),
+                any.len(),
+                on.text()
+            );
+            stopped.iter().for_each(|s| println!("{s}"));
+        }
+    }
+}
+
+/// P3 and P4 on the same starts. The two fly alike until a solve fails, so P3's own flight, to its
+/// first pause, is only flown again for the starts in which one did.
+#[test]
+#[ignore = "a report and a trial (m7-ground-pauses.md, P3 and P4), about an hour in release"]
+fn report_p3_and_p4_a_minute_parked() {
+    let make = MODELS[0].1;
+    let mut all = vec![];
+    for (idle, rough) in [(false, false), (true, false), (false, true), (true, true)] {
+        let how = if idle { "at idle" } else { "cold and dark" };
+        let air = if rough { "gusts and turbulence" } else { "steady" };
+        for kt in [0.0, 3.0, 5.0, 10.0, 15.0, 25.0] {
+            let (flew, stopped, on, any) = trial(make, (idle, kt, rough), 7200);
+            let paused = in_order(any.len(), threads(), |i| {
+                parked_until(make(), (idle, kt, any[i], rough), 7200).expect("a solve failed, so it pauses")
+            });
+            let within = |s: usize| paused.iter().filter(|p| p.tick < 120 * s).count();
+            println!(
+                "{how}, {kt} kt, {air}\n  P3: of 48, {} pause within 3 s, {} within 10 s, {} within 60 s; fail again {}, go on with the brake off {}; {}",
+                within(3),
+                within(10),
+                paused.len(),
+                paused.iter().filter(|p| p.again).count(),
+                paused.iter().filter(|p| p.off).count(),
+                tally(paused.iter())
+            );
+            println!("  P4: {} pause in {flew} ticks; {}", stopped.len(), on.text());
+            stopped.iter().for_each(|s| println!("{s}"));
+            all.extend(paused);
+        }
+    }
+    println!(
+        "P3, all {}: {}; with the brake off {} go on",
+        all.len(),
+        tally(all.iter()),
+        all.iter().filter(|p| p.off).count()
+    );
 }

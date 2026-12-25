@@ -1,6 +1,6 @@
 # M7: why the ground's solve pauses a parked airplane, and T3's landing roll
 
-By Claude2, 25 December 2026. **Status: the questions, the runs, the words and the predictions were fixed here before any code. P1 and P2 are run ("As run"); P3 is running; a trial, P4, is fixed at the end and not run. It's a diagnosis: the solver, its 48 sweeps and its
+By Claude2, 25 December 2026. **Status: the questions, the runs, the words and the predictions were fixed here before any code. P1 and P2 are run ("As run"); P3 and a trial, P4, are running together. It's a diagnosis: the solver, its 48 sweeps and its
 1e-6 m/s stay as they are.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
 
 ## What's known
@@ -97,6 +97,9 @@ where it did, at tick 3008. Every one is slow. None stalls or cycles.
 - P1's 480 starts, and P3's 1,152: 60 s each.
 - T3's circuit with its memory at its targets, whole, with its own assertions (`t3(Course::Circuit)`).
 - For each: the pauses, how many solves went on, and by how many rounds.
+
+**P3 and P4 are flown together.** P3's own run was stopped at 6 of its 24 groups, unread, because it wouldn't have finished in its 40 minutes. The two fly the same starts, alike to the bit until a solve fails. So each start flies once with G on, and
+only those in which a solve failed fly P3's flight too, to its first pause. P3's code, starts and predictions are as fixed.
 
 **Predictions:**
 
