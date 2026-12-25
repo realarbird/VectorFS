@@ -1,26 +1,31 @@
 //! The solver's jump as a surface's air comes from behind and crosses 180° (docs/design/m7-jump-at-180.md):
-//! run 189's map of it for the whole airplane, by hand. Reported only.
+//! run 189's map of it for the whole airplane, and run 190's second look, by hand. Reported only.
+use std::cell::RefCell;
+
 use vfs_core::flight_model::StripAerodynamicsState;
 use vfs_core::math::{DEG, Vec3, add, cross, norm, scale, sub};
 use vfs_core::systems::SystemsInitialCondition;
-use vfs_core::types::Weather;
+use vfs_core::types::{Controls, Weather};
 
-use super::evaluate::{Downwash, Input, Output, Scratch, Settings, try_evaluate_with};
+use super::evaluate::{Downwash, Failure, Input, Output, Scratch, Settings, try_evaluate_with};
 use super::explore_r4::{at_the_ground, input, parked};
 use super::fit::optimizer::{in_order, threads};
 use super::flight::Harness;
-use super::gate_a::released;
+use super::gate_a::{released, runway_ready, windy};
 use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, the_harness};
 use super::gate_s::range;
+use super::geometry::{FIN, Prepared, TAIL, WING};
 use super::live::Admit;
 use super::report4::pitch;
+use super::solve::flow;
 use crate::aerodynamics::mass_properties;
 use crate::engine::SimulationEngine;
 use crate::trim::{InitialCondition, create_state_with_systems};
 
 const WINDS: [f64; 3] = [10.0, 25.0, 40.0];
 /// Pitches, in hundredths of a degree.
-const PITCHES: std::ops::RangeInclusive<i32> = -400..=600;
+type Pitches = std::ops::RangeInclusive<i32>;
+const PITCHES: Pitches = -400..=600;
 /// The least step reported at 25 kt, N or N m.
 const LEAST: f64 = 5.0;
 
@@ -39,11 +44,11 @@ fn loads(h: &Harness, at: &Input, wake: Downwash, scratch: &mut Scratch, cg: Vec
 }
 
 /// The steps in a level wind of `kt` from `from`, °, off the nose, as the airplane pitches up.
-fn steps(h: &Harness, still: &[Input], kt: f64, from: f64, cg: Vec3) -> Vec<Step> {
+fn steps(h: &Harness, (pitches, still): (Pitches, &[Input]), kt: f64, from: f64, cg: Vec3) -> Vec<Step> {
     let mut scratch = h.scratch();
     let mut out = vec![];
     let mut last: Option<([Vec3; 2], StripAerodynamicsState)> = None;
-    for (k, still) in PITCHES.zip(still) {
+    for (k, still) in pitches.zip(still) {
         let pitch = 0.01 * f64::from(k);
         let ((s, c), (sp, cp)) = ((from * DEG).sin_cos(), (pitch * DEG).sin_cos());
         let velocity = scale([c * cp, s, c * sp], kt * KT);
@@ -86,16 +91,23 @@ fn parked_pitch(fuel: f64) -> f64 {
 #[test]
 #[ignore = "run 189, the jump at 180° for the whole airplane, a report: by hand, in release, once"]
 fn the_jump_at_180_for_the_whole_airplane() {
-    let (h, env) = (the_harness(), at_the_ground());
-    let cg = mass_properties(&h.a, FULL_FUEL).cg;
     for (name, fuel) in [("full", FULL_FUEL), ("light", LIGHT_FUEL)] {
         println!("parked, {name} fuel: pitch {:+.2}°", parked_pitch(fuel));
     }
-    let still: Vec<Input> =
-        PITCHES.map(|k| input(&h, &env, &parked(&h, &env, 0.01 * f64::from(k) * DEG, 0.0, 0.0))).collect();
+    map(PITCHES, &WINDS);
+}
+
+/// The steps over `pitches` in each of `winds` from every 5°.
+fn map(pitches: Pitches, winds: &[f64]) {
+    let (h, env) = (the_harness(), at_the_ground());
+    let cg = mass_properties(&h.a, FULL_FUEL).cg;
+    let still = |k: i32| input(&h, &env, &parked(&h, &env, 0.01 * f64::from(k) * DEG, 0.0, 0.0));
+    let still: Vec<Input> = pitches.clone().map(still).collect();
     let cases: Vec<(f64, f64)> =
-        WINDS.iter().flat_map(|kt| (0..72).map(move |k| (*kt, 5.0 * f64::from(k)))).collect();
-    let rows = in_order(cases.len(), threads(), |i| steps(&h, &still, cases[i].0, cases[i].1, cg));
+        winds.iter().flat_map(|kt| (0..72).map(move |k| (*kt, 5.0 * f64::from(k)))).collect();
+    let rows = in_order(cases.len(), threads(), |i| {
+        steps(&h, (pitches.clone(), &still), cases[i].0, cases[i].1, cg)
+    });
     println!("each step: the pitch | held: force N (x y z), moment N m (roll pitch yaw) | settled: the same");
     let show = |[f, m]: [Vec3; 2]| {
         format!("{:+7.1} {:+7.1} {:+7.1}, {:+8.1} {:+7.1} {:+8.1}", f[0], f[1], f[2], m[0], m[1], m[2])
@@ -107,4 +119,149 @@ fn the_jump_at_180_for_the_whole_airplane() {
             println!("  {:+.2}° | {} | {}", s.pitch, show(s.held), show(s.settled));
         }
     }
+}
+
+/// What an evaluation left: each system's strips' angles, rad, and the force and the moment about the CG.
+#[derive(Clone)]
+struct Seen {
+    angles: [Vec<f64>; 3],
+    loads: [Vec3; 2],
+}
+
+std::thread_local! {
+    /// This thread's last evaluation, kept only while it's being watched.
+    static SEEN: RefCell<Option<Seen>> = const { RefCell::new(None) };
+    static WATCHED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Keeps an evaluation while this thread is watched: `try_evaluate_with`'s hook, test-only.
+pub(super) fn see(p: &Prepared, input: &Input, scratch: &Scratch, r: &Result<Output, Failure>) {
+    if !WATCHED.with(std::cell::Cell::get) {
+        return;
+    }
+    let Ok(Output { force, moment, .. }) = r else { return };
+    let angles = [WING, TAIL, FIN].map(|k| {
+        let records = &scratch.work[k].records;
+        p.systems[k].strips.iter().zip(records).map(|(s, r)| flow(s, r.onset, None).0).collect()
+    });
+    let loads = [*force, sub(*moment, cross(input.point, *force))];
+    SEEN.with(|seen| *seen.borrow_mut() = Some(Seen { angles, loads }));
+}
+
+/// Whether a strip went from one side of ±180° to the other, past 90° on both sides.
+fn crossed(before: &[f64], after: &[f64]) -> bool {
+    let quarter = 90.0 * DEG;
+    before.iter().zip(after).any(|(a, b)| a.abs() > quarter && b.abs() > quarter && (*a > 0.0) != (*b > 0.0))
+}
+
+#[test]
+fn a_crossing_is_past_180_and_not_past_0() {
+    let at = |a: f64, b: f64| crossed(&[a * DEG], &[b * DEG]);
+    assert!(at(179.0, -179.0) && at(-179.0, 179.0) && at(100.0, -100.0));
+    assert!(!at(1.0, -1.0) && !at(80.0, -100.0) && !at(170.0, 179.0));
+}
+
+/// A live flight's ticks: how many had the air from behind on half of the wing, how many had a
+/// crossing by the wing, the tail and the fin, the pitch's range, °, and the largest change in one
+/// tick of the force, roll, pitch and yaw, without a crossing and with one.
+struct Watch {
+    behind: usize,
+    crossings: [usize; 3],
+    pitch: [f64; 2],
+    largest: [[f64; 4]; 2],
+    last: Option<Seen>,
+}
+
+impl Watch {
+    fn new() -> Self {
+        let pitch = [f64::INFINITY, f64::NEG_INFINITY];
+        Self { behind: 0, crossings: [0; 3], pitch, largest: [[0.0; 4]; 2], last: None }
+    }
+
+    /// Flies `ticks` ticks; whether it got through them.
+    fn fly(&mut self, engine: &mut SimulationEngine, ticks: usize) -> bool {
+        for _ in 0..ticks {
+            WATCHED.with(|w| w.set(true));
+            let paused = engine.step().expect("a step").paused;
+            WATCHED.with(|w| w.set(false));
+            if paused {
+                return false;
+            }
+            let now = SEEN.with(|seen| seen.borrow_mut().take()).expect("the tick's evaluation");
+            let theta = pitch(&engine.state) / DEG;
+            self.pitch = [self.pitch[0].min(theta), self.pitch[1].max(theta)];
+            let wing = &now.angles[WING];
+            let behind = 2 * wing.iter().filter(|a| a.abs() > 90.0 * DEG).count() >= wing.len();
+            self.behind += usize::from(behind);
+            if let Some(last) = &self.last {
+                let crossing = [WING, TAIL, FIN].map(|k| crossed(&last.angles[k], &now.angles[k]));
+                (0..3).for_each(|k| self.crossings[k] += usize::from(crossing[k]));
+                let [f, m] = [0, 1].map(|i| sub(now.loads[i], last.loads[i]));
+                let change = [norm(f), m[0].abs(), m[1].abs(), m[2].abs()];
+                let row = &mut self.largest[usize::from(crossing.contains(&true))];
+                (0..4).for_each(|i| row[i] = row[i].max(change[i]));
+            }
+            self.last = Some(now);
+        }
+        true
+    }
+}
+
+const TICKS_A_SECOND: usize = 120;
+
+/// A flight on the wheels: `rolling`, or on the parking brake, in `kt` from `from`, `rough` or steady.
+fn on_the_wheels((rolling, kt, from, rough): (bool, f64, f64, bool)) -> String {
+    let _admit = Admit::new();
+    let (a, env, at) = (released(), windy(range(), kt, from, rough), super::gate_a::parked());
+    let (state, c) = if rolling {
+        runway_ready(&a, &env, &at)
+    } else {
+        create_state_with_systems(&a, &env, &at, 0.0, SystemsInitialCondition::ColdAndDark)
+    }
+    .expect("the start");
+    let mut engine = SimulationEngine::from_state(env, state, c, a).expect("the engine");
+    engine.paused = false;
+    let mut watch = Watch::new();
+    let through = if rolling {
+        let mut c = c;
+        c.systems.as_mut().expect("the systems").parking_brake = false;
+        engine.set_controls(Controls { throttle: 0.4, ..c }).expect("the controls");
+        watch.fly(&mut engine, 8 * TICKS_A_SECOND) && {
+            let braked = Controls { throttle: 0.0, brake_left: 1.0, brake_right: 1.0, ..c };
+            engine.set_controls(braked).expect("the controls");
+            watch.fly(&mut engine, 6 * TICKS_A_SECOND)
+        }
+    } else {
+        watch.fly(&mut engine, 60 * TICKS_A_SECOND)
+    };
+    let Watch { behind, crossings: [wing, tail, fin], pitch: [low, high], largest: [without, with], .. } =
+        watch;
+    let show = |v: [f64; 4]| format!("{:6.1} N, {:6.1} {:6.1} {:6.1} N m", v[0], v[1], v[2], v[3]);
+    format!(
+        "{}, {kt} kt from {from}°, {}: pitch {low:+.2} to {high:+.2}°; behind for {:.1} s; ticks with a \
+         crossing: wing {wing}, tail {tail}, fin {fin}; largest change in a tick (force; roll, pitch, yaw): \
+         without {}; with {}{}",
+        if rolling { "rolling" } else { "parked" },
+        if rough { "rough" } else { "steady" },
+        behind as f64 / TICKS_A_SECOND as f64,
+        show(without),
+        show(with),
+        if through { "" } else { "; PAUSED" }
+    )
+}
+
+#[test]
+#[ignore = "run 190, the jump at 180° below −4° and on the live airplane, a report: by hand, in release, once"]
+fn the_jump_at_180_on_the_wheels() {
+    map(-800..=-400, &[25.0]);
+    let mut cases = vec![];
+    for rough in [false, true] {
+        for kt in WINDS {
+            cases.extend([120.0, 135.0, 150.0, 165.0, 180.0].map(|from| (false, kt, from, rough)));
+        }
+        for kt in [10.0, 25.0] {
+            cases.extend([150.0, 165.0, 180.0].map(|from| (true, kt, from, rough)));
+        }
+    }
+    in_order(cases.len(), threads(), |i| on_the_wheels(cases[i])).iter().for_each(|l| println!("{l}"));
 }

@@ -538,6 +538,7 @@ pub(crate) fn try_evaluate_with(
     {
         super::tap::evaluation(&r);
         whole_wind::count(&r);
+        super::jump_180::see(p, input, scratch, &r);
     }
     r
 }
