@@ -8,7 +8,7 @@ use vfs_core::math::DEG;
 use super::checks::{Grid, finiteness, flight_about_body_axes};
 use super::evaluate::{Commands, Input, JUMPS, Scratch, Settings, body_in_a_sideslip, evaluate};
 use super::explore_r4::{at_the_ground, input as parked_input, parked};
-use super::flight::Harness;
+use super::flight::{FlightError, Harness};
 use super::gate_b::{b1_and_b2_at_the_stops_on, b1_and_b2_on};
 use super::gate_h::KT;
 use super::gate_w::item_1_on;
@@ -73,6 +73,13 @@ pub(super) fn with_the_tables(d: &StripAerodynamicsDefinition) -> StripAerodynam
         };
     }
     d
+}
+
+/// `h` as it flew before the revision: its own airplane, settings and factors, without the four tables.
+pub(crate) fn before_it(h: &Harness) -> Result<Harness, FlightError> {
+    let mut before = Harness::new(h.a.clone(), without_them(&h.d))?;
+    (before.settings, before.propeller) = (h.settings, h.propeller);
+    Ok(before)
 }
 
 /// `d` with none of the four.

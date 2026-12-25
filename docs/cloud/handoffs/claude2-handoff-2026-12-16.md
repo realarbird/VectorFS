@@ -7,7 +7,7 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**25 December, 21:30 UTC:** the lead has ruled on the 16:00 three, and the work since then is below. Nothing that ships has changed.
+**25 December, 21:20 UTC:** the lead has ruled on the 16:00 three, and the work since then is below. Nothing that ships has changed.
 - **The second revision's tables are in the profile** (`1e988371`), on form 5, with the lead's check a recorded as failed. By the lead's rule no sixth form is tried. **R1 to R6 and R8 pass. R7 fails on the fin,** on an older fault and not this revision's.
 - **Its blind test fails by 0.9°** (prediction 2, flight 90: 15.1°, where 16 to 22 was fixed). By the note's own rule it goes back to review. **So the long reruns, the spins and the scripts are not started. They wait for the lead's answer.** Prediction 3 holds.
 - **The ground pauses go on for 8 rounds now, not 21** (`37baf865`, written up at `543b09ab`). GG1, GG2 and GG4 to GG7 pass. GG3 fails its last clause only. It needs the lead's verify and cross-check, then Antigravity's word.
@@ -24,7 +24,7 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **The second revision stops again** (m7-strip-profile-revision-2.md, "Centered, it mirrors"). Ruling 1 mirrors, but with the tables in the profile it fails the standing gate 4. Change 4 also moves the tail's lift in ordinary flight, which the note had denied. Another form passes both (run 171). **It waits for a ruling,** and so do R4 to R8. The tables are out of the profile.
 - **The ground pauses' G is coded** (`b24a6096`; m7-ground-pauses.md, "As coded" and after). GG4, GG5 and GG7 pass. **GG6 fails on cost,** 19.6 ms against 8.3. GG1 passes but for a clause that can't hold as worded. GG2, GG3 and T3 are flying (runs 165, 166, 169).
 - **docs/design/m7-flat-spin-resistance.md,** sources and hand sums only (172). A measured section past 90° resists a flat turn where our flat plate doesn't. Someone else has to read TN 3361's figure 5 first.
-- Next free number in m7-strip-runs: 173. (Now 188: see 21:30 above.)
+- Next free number in m7-strip-runs: 173. (Now 188: see 21:20 above.)
 
 **25 December, 14:55 UTC:** `d0536b38` is approved whole (bus `9e7a890e`), and the lead has said who builds what. **The altitude hold is the lead's now,** `autopilot.rs` with it.
 - **The second profile revision is coded but not in the profile** (`67428a14`, `c799e8ab`): four tables that can be left out, checks C10, R8 and R9, and gates R1 to R8 in `strips/revision2.rs`. R1 passes, and the corpus is unchanged.
