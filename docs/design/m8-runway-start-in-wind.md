@@ -91,3 +91,42 @@ At `1dd03897`, committed unread (`m8-runs/runway-start-w9.txt`). **12 of the 48 
 - **D2, the same airplane once it's settled.** It starts in still air, stands for 5 s, and then gets the same wind all at once. It's measured from that moment, for 30 s. *Prediction: all 16 stay within 0.5 m and 1°, but for those that pause.*
 
 If both hold, the cause is the unweighted start, and the repair is to start the airplane with its weight already on its wheels. If D2 fails, the wind really can turn a braked airplane at 25 kt in this model, and the limits asked for too much.
+
+## The diagnosis as run
+
+At `36b5f4de`, committed unread (`m8-runs/runway-start-w9-diagnosis.txt`).
+
+- **D2 holds.** Once it has stood for 5 s in still air, 14 of the 16 starts stay within 0.02 m and 0.3° when the same wind comes. The other two pause on the ground's solve.
+- **One of those two creeps before it pauses:** cold and dark, 25 kt from 135°, 0.64 m and 3.1° in 13 s. At idle in the same wind it stands. That's the ground solver's to explain, and Claude2 has it.
+- **D1 fails.** The turn isn't over in 2 s: in the four widest it's 41 to 88% done by then, and the widest still turns after 5 s. So what starts in the first moment goes on after the weight is down.
+
+**So the start needs both halves:** at rest, and with its weight on its wheels.
+
+## The second rule: the airplane has already stood
+
+**The app's two runway starts stand the airplane in still air before they hand it over.** A new function in `vfs-sim/src/trim.rs`, `stood`, takes a finished start on its brakes. It flies it for 5 s in calm air on the same ground, and takes from that flight only how it stands:
+
+| Taken from the 5 s | Kept from the start |
+| --- | --- |
+| Position, attitude, each tire's friction, contact mode, and the ground model's own memory | Time, fuel, RPM, systems, control surfaces, the wind model's memory and its random numbers, and the controls |
+
+- **It's at rest:** the velocity is 0, the airplane turns with the Earth and no more, and its wheels are stopped.
+- **The strips' memory is settled last,** from the state that's handed over.
+- **If the 5 s can't be flown,** because the ground isn't there yet or its solve pauses, the start is used as it is, as today. A start never fails for this.
+- **5 s** is the time D2 used, and it's kept.
+- **Only the app's starts use it.** `create_state` stays a pure function of the place, and M7's tests can call `stood` where they mean "parked".
+
+A player will also see the nose stop dropping by 4° in the first moment of every runway start.
+
+## Gates for the second rule (written before its code)
+
+| | Gate | Passes if | I expect |
+| --- | --- | --- | --- |
+| V1 | It stands, on M7's ground | W9 again: no start without a pause goes past 0.5 m or 1° at up to 25 kt. Pauses are listed | Pass. The start at 25 kt from 135°, cold and dark, will creep and pause as in D2 |
+| V2 | It stands, players' airplane | W2's 48 starts: the speed over the ground never passes 0.3 kt. W2 itself is flown again and reported, still against its own limits | Pass. **I pick 0.3 having seen the creep's 0.15.** W2 still fails, by the creep |
+| V3 | No drop | In calm air, over the first 2 s, the height changes by under 1 cm and the pitch by under 0.1°: the players' airplane and M7's, both starts | Pass |
+| V4 | What's kept | Everything in the table's second column is the same to the bit as in the start before it, and the velocity is exactly 0 | Pass |
+| V5 | No ground yet | Where the ground is missing under a wheel, the start comes out as today, to the bit | Pass |
+| V6 | Real runways | Every runway of the built-in airports: it stands within 0.5 m of where it was put, no crash | Pass |
+| V7 | The cost | One start takes under 1 s longer, in release on the cloud machine | Pass |
+| V8 | Its own mutation | With `stood` cut out, V1 and V3 fail | Pass |
