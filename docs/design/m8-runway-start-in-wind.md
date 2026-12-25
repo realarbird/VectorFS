@@ -229,6 +229,36 @@ D1 and D2 aren't flown again. They asked why W9 failed, and W9 comes first.
 4. The old start's slides are 5 to 10 times shorter than on water: 10 to 20 m at 25 kt.
 5. With the first rule alone the nose still drops by 4 to 5°. That's how the gear hangs, not friction.
 
+## On asphalt, the first run: W2 passes, and W9 is void
+
+At `f7bf7768`, committed unread (`m8-runs/runway-start-asphalt-*.txt`).
+
+**W9 tells us nothing.** The test says that 0 of 48 fail, but all 64 flights paused on their first tick, for want of terrain. M7's wind model reads the ground some way around the airplane, and I'd given it a runway with nothing beside it. A pause wasn't counted as a failure whatever its reason. **So the test is changed:** the ground around KBOS is there too, at the runway's height, and any pause but the ground solver's own stops the test. Both gates are flown again on that, with nothing else changed.
+
+**W2, the players' airplane, passes both ways,** and nothing pauses. The largest over the 16 starts at each wind:
+
+| Wind | First rule alone | Both rules |
+| --- | --- | --- |
+| 5 kt | 0.13 m, 0.21° | 0.03 m, 0.02° |
+| 10 kt | 0.13 m, 0.32° | 0.06 m, 0.04° |
+| 25 kt | 0.28 m, 0.92° | 0.26 m, 0.16° |
+| 40 kt, reported | 0.59 m, 2.9° | 0.59 m, 1.8° |
+
+**The fault's own rows,** with the old start, in place of the table at the top:
+
+| Wind | Start | Under 0.5 kt after | Distance |
+| --- | --- | --- | --- |
+| 5 kt, ahead | Runway ready | 1.7 s | 2 m |
+| 10 kt, ahead | Runway ready | 3.4 s | 9 m |
+| 25 kt, ahead | Runway ready | 8.8 s | 57 m |
+| 25 kt, ahead | Cold and dark | 9.7 s | 62 m |
+| 25 kt, from 120° | Cold and dark | 8.1 s | 35 m, and it turns 18° |
+| 25 kt, from behind | Runway ready | 10.6 s | 68 m |
+
+**Prediction 4 fails:** I'd said 10 to 20 m at 25 kt. On asphalt the tires hold and the wheels roll against the brakes, whose torque is what stops it, at about 1.4 m/s². So it doesn't skid, as I'd written, but it still rolls 57 to 68 m.
+
+**Prediction 5 is a little low:** without the standing the nose drops 5.4 to 5.5°, not 4 to 5.
+
 ## Left open
 
 - **The old friction's creep and rocking.** Not mended here, since the old model's bits are frozen and M7's ground replaces it.

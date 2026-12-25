@@ -831,10 +831,15 @@ mod tests {
 
     /// Level ground `reach` contact tiles each way from the one under `LAT`, `LON`.
     fn level_around(height: f32, reach: i32) -> SurfaceSnapshot {
+        level_at(LAT, LON, height, reach)
+    }
+
+    /// The same around `lat`, `lon`.
+    fn level_at(lat: f64, lon: f64, height: f32, reach: i32) -> SurfaceSnapshot {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
         let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
         let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
-        let centre = TileKey::at(LAT, LON, CONTACT_ZOOM).expect("tile");
+        let centre = TileKey::at(lat, lon, CONTACT_ZOOM).expect("tile");
         for (dx, dy) in (-reach..=reach).flat_map(|dx| (-reach..=reach).map(move |dy| (dx, dy))) {
             let key = TileKey::new(
                 CONTACT_ZOOM,
@@ -1550,13 +1555,13 @@ mod tests {
         Standing,
     }
 
-    /// KBOS and a start on its runway 04L: asphalt, near sea level, level to 0.3 m over its length.
-    /// Bare test ground won't do for standing on: at 0 m it's water, and as slippery as ice.
+    /// KBOS and a start on its runway 04L: asphalt, near sea level, level to 0.3 m over its length, with
+    /// the ground around it at the runway's height, since M7's wind model reads that too. Bare test ground
+    /// won't do for standing on: at 0 m it's water, and as slippery as ice.
     fn on_a_runway(aircraft: &AircraftDefinition) -> (Arc<SurfaceSnapshot>, InitialCondition) {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
-        let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
         let airport = &vfs_world::airports::airports()[0];
-        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        let runway = airport.runways.iter().find(|r| r.id == "04L").expect("04L");
+        let mut surface = level_at(runway.lat, runway.lon, runway.elevation as f32, 2);
         surface.set_airport(airport).expect("airport");
         let start = runway_start(airport, "04L", &surface, aircraft).expect("a start");
         assert_eq!(surface.sample(start.lat, start.lon).surface, TerrainSurface::Asphalt);
@@ -1625,7 +1630,13 @@ mod tests {
         for tick in 1..=(seconds / PHYSICS_DT).round() as u32 {
             let snapshot = engine.step().expect("a step");
             if snapshot.paused {
-                stood.paused = Some(format!("{:?}", engine.pause_reason));
+                // A pause for anything else, such as missing terrain, would pass a gate by not flying.
+                let why = engine.pause_reason.clone();
+                assert!(
+                    matches!(why, Some(PauseReason::GroundSolveFailed { .. })),
+                    "{kt} kt from {off}: {why:?}"
+                );
+                stood.paused = Some(format!("{why:?} at tick {tick}"));
                 break;
             }
             let heading = (snapshot.sensors.heading - first.heading + 540.0).rem_euclid(360.0) - 180.0;
