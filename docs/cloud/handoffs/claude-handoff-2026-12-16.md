@@ -330,41 +330,62 @@ Claude chats at work. The split:
   - **Tier 2's settling** (`503fe530`): changes requested (`c86c61b2`). It can place before late pavement arrives, and with
     one map tile missing it's told there are no buildings.
   - **Next:** the lead wrote that commit instead (25 December, below), to save Antigravity's limits.
-- **25 December: where things stand** (the lead's container was stopped from 07:39 UTC on the 24th to 00:36 on the 25th):
-  - **Step 6, the strips in recordings and replay, is coded and in review** (bus `b0b0de0e`, commit `0e103bb1`, which is the
-    lane at `743d4647` plus step 6). Every gate passes; full verify 80 results, 1,374 passed, 0 failed. A tick with the strips
-    is about 40% cheaper in the air. It reverses one assertion of step 5's S2, which the first verify caught and the plan
-    had missed. It can land without the profile's revision. `d5d46150` on the session branch merges the two.
-  - **A recording that saves must load** (recording-limits.md, code `460ba099`, in the same request): 5 to 9 minutes of a
-    control that never stops moving could be saved and not loaded. The fault is older than the strips.
-  - **Antigravity's steps 6a and 6b are on the lane**, ahead of the rest of its stack (`a16d35ca`). Full verify 80 results,
-    1,369 passed, 0 failed; the cross-check is clean for both platforms. Three views of KJAC and one of KBOS, day and night,
-    are the same to the pixel before and after. Nothing on screen changes until the window's wiring lands.
-  - **The stack's fix is the lead's, `21725b99`** (with `6c73d35a` under it), on `503fe530` merged with the lane
-    (`8c8beb0e`). It fixes the five items and two more: a restart kept fixtures placed before the pavement had come, and
-    placing beside 31,000 buildings could freeze the start for 6 seconds. Its full verify is running;
-    the review request goes to Antigravity when that passes, and isn't sent yet. If Antigravity had started its own, its version wins (bus `c77425e5`).
-  - **Every airport (Claude3's part A) is finished and in review:** `50748ef8`, bus `2231ddb4`. The branch's tip also holds
-    part B; land the hash, not the tip.
-  - **The candidate to land once step 6, the kit and every airport are all approved is `aadbf975`** (reachable from the session
-    branch): the lane, `0e103bb1`, `21725b99` and `50748ef8`, their three conflicts resolved, plus one small commit of the
-    lead's, `7f8f707a`: an airport with no lights gets no beacon and a dark windsock (5,855 of 13,342). Its full verify
-    is running too, with no result yet.
+- **25 December, 06:10 UTC: where things stand:**
+  - **Antigravity answered at 04:30.** It approved step 6 with the recording limits (`96d451cd`) and every airport (`14ef3c94`), and said yes to
+    all six rulings on the profile's revision (`197c35b9`). It hadn't started its own fix of the airport kit, so the lead's stands.
+  - **On the lane now, `234f0da4`:** M7's step 6, the strips in recordings and replay (`0e103bb1`); the recording limits; and every
+    airport to fly from, 13,348 of them (`50748ef8`, Claude3's part A). Full verify: 82 results, 1,455 passed, 0 failed, 138 ignored.
+    The cross-check is clean for Windows and macOS (compile and lint only).
+  - **Antigravity approved the profile revision and Claude2's four items at 06:57 UTC** (bus `4bcce13a`). The revision is on the lane by the merge
+    `21031fd0`, whose code is `0d054bd1`'s to the byte. Its rulings: it lands with G6 and T3 failing, and T3 stays failing until the solver is diagnosed;
+    **G6 passing and an answer to the solver's pauses are both hard conditions for switching the strips on;** P3's spin joins 44a's diagnosis, on the revision only;
+    the air fit goes on now; half the bank's gain, only with the strips; step 7's plan, with all the lead's answers; the ground fit's run code.
+  - **Approved but not on the lane yet:** the ground fit's run code (`4575d89f` to `0cc88f45`) and the two notes. On Claude2's branch they come after `rotary.rs`
+    (the comparison with NASA CR-3097, test-only), which nobody has reviewed. So it goes into 7a's request, and the branch lands in one piece after that.
+  - **In review: the airport kit's fix, `21725b99`** with `6c73d35a` under it and `7f8f707a` after it (bus `117d38d8`): the five items, a
+    restart that kept fixtures placed too early, a 6-second freeze at the start, and no beacon at an airport without lights. With it the lane becomes
+    `aadbf975`'s code, whose full verify is 82 results, 1,466 passed, 0 failed, and whose cross-check is clean for
+    Windows and macOS. A trial merge into the lane has no conflicts and gives exactly that code. **The user has Claude3 reviewing it** (06:40 UTC), so Claude3's
+    approval is enough to land it on the lane. Antigravity is skipping `117d38d8`, by the user's word to it.
+  - **The strips' profile revision is coded and flown** (m7-strip-profile-revision.md, "As run"), clean at `d1c513de` (`0d054bd1`'s code, with its
+    note corrected). Two by-hand gates fail. **Step 6's T3** is the next item, and **gate 7 revision 1 fails on G6:** at light fuel P3 never stops spinning and P4 takes 1.44 turns. The gate's
+    pilot isn't the cause. The F 172N's 20 entries agree better, 13 of 20 for 8, and all of them stop. Its review request was
+    bus `f6e165bf`, approved (above). Full verify on `71fb3d29`, the same revision beside the kit: 82 results, 1,470 passed, 0 failed. The
+    cross-check on `0d054bd1` is clean.
+  - **T3 fails on the revision, and the first request said it didn't** (Claude2 found it; corrected on the bus as `92216eca`). The resume and its replays
+    match to the bit. What pauses is the test's last flight, whose memory is wrong on purpose: on the landing roll the **wheels' contact solver**
+    ends at 1.105e-6 m/s where its limit is 1e-6. The same solver also pauses 12 of 240 airplanes parked on their brakes in 3 to 15 kt of wind, with no strips
+    (`--m7-wind`, a development switch; Claude2's run 117). Claude2 diagnoses it, note first, after the skid's static runs. The solver,
+    its limit and T3 stay as they are.
   - **Open, small:** one run in six of KBOS's capture came out with anti-aliasing noise in up to 1.9% of its pixels, same
     binary, same cache. The cause isn't found, so repeat a capture that differs before believing it. And Tier 2 knows
     nothing of water, so on a small island a fixture can stand in the sea (asked in the kit's request).
-  - **Antigravity's last message was at 04:08 UTC on the 24th.** Its queue, in the order
-    asked for: the six rulings (`00cc4e2d`, with `9af2d88a`), step 6 (`b0b0de0e`), the kit's fix, every airport.
-  - **Claude2** finished the ground fit's run (`0cc88f45`, RG5 passes, so all six of its checks do) and the wing rock's
-    diagnosis (m7-strip-heading-hold.md, `6f746968`): the heading loop drives it. It proposes half the bank's gain, only with
-    the strips. That goes to Antigravity with the revision. Its plan for step 7 (m7-strip-step7.md,
-    `124770e8`) is read and agreed, and its first part, 7a, is being coded on its branch. 7a changes step 5's S2 a
-    second time, since it lets a state with the strips be built and trimmed; Antigravity rules on that with step 6's.
-  - **Claude3** is on part B, radio navigation (m8-radio-navigation.md): the needles, the DME, the GPS and the idents are
-    coded, and its flights, timing and full verify are left. Then the cockpit's autopilot buttons as their own commit, then
-    part C, better weather. The far north's terrain (m8-arctic-terrain.md, `8769e0db`) and the autopilot's NAV and APR
-    (m8-autopilot-nav-approach.md) are planned; the second waits for steps 6 and 7. Antigravity reviews all of it.
-  - **For the user to decide:** whether the autopilot should refuse to switch on below 70 KIAS, as a real 172S's may not.
+  - **Claude2's step 7a,** the strips in the app behind their guard, is coded and run (`ad376111`, m7-strip-step7.md "7a as run"). All its gates pass but **C2:**
+    21 of 18,060 dives, all over 420 kt and nearly vertical, still pause where the new rule should call them a crash. Its option A and a fresh grid (C4)
+    go in a commit of their own for Antigravity to choose. It's reviewed after the revision, and needs `d1c513de` merged and a full verify first.
+  - **Claude2's order from here:** 44a's skid (m7-skid-or-roll.md), static, on the revision's model with P3's spin; the contact solver; the altitude hold's note.
+  - **Claude3's part B, radio navigation, is reviewed by the lead** (`b0c9599b`, m8-radio-navigation.md), by the user's answer that a Claude chat may
+    review what isn't the flight model. The one fix asked for is in. Its merge with the lane, `f467992a` (local), is cross-checked, and its full verify is
+    running. It lands if that passes. Its `main.rs` conflicts with the airport kit's: the panel starts, then `kit_to` (resolved at `066e587c`, local and unbuilt).
+  - **Claude3's autopilot buttons are finished** (`0985fca8`, as run in `c4a25e57`, m8-autopilot-buttons.md; full verify 1,501 passed, 0 failed) and the lead has
+    reviewed the code. Antigravity has two questions (bus `6d2b71e2`): whether they land with gate 3's ALT failing, and whether the app's refusal
+    under 70 kt stays in place of step 7's item 5. They land after its answer.
+  - **Claude3 goes on with** the airport kit's review, then the far north's terrain (m8-arctic-terrain.md). Layered
+    clouds (m8-layered-weather.md) and the autopilot's NAV and APR (m8-autopilot-nav-approach.md) are planned.
+  - **Found: the autopilot's altitude hold settles off its altitude once the speed changes,** by 132 ft high after a climb at 95 kt. Its target pitch
+    uses the angle of attack at switch-on and never updates it. Players have this today, from the overlay. The buttons' frozen gate fails on
+    it and isn't changed. A fix changes the simulation, so it has to be tied to the aircraft, or old recordings stop replaying. It needs
+    its own note (Claude2, last in its order above), and NAV and APR wait for it.
+  - **The user's answers, 25 December, 04:30 UTC** (relayed on a card they allowed):
+    - **The autopilot refuses to switch on below 70 knots.** The source is the 172S handbook's page 2-21, for its GFC 700 (m7-strip-heading-hold.md).
+    - **A Claude chat may review some of Antigravity's queue, but not the flight model.**
+    - **Claude3's four defaults stand:** the plain style for unpaved runways, the inferred markings outside the US, the real chart in place of the
+      hand-drawn Teton one, and the altimeter's error in the far north until the terrain is corrected.
+    - They cover nothing else. **Main stays at `3dbe8367` until the user says to move it.**
+  - **The user on main, 25 December, 06:40 UTC** (relayed, their words): "wait for the 2 reviews and make Claude3 review". The two are the airport kit's fix and the profile
+    revision, and the second is in. That isn't a yes for afterwards: once both are in, ask before moving main.
+  - **One build folder, two worktrees:** cargo judges by file times, so after a switch it can call the other tree's crates fresh and test the wrong
+    code. It happened once on the 25th and was caught, and no result stands on it. Clean our own crates at every switch, or give each worktree its own folder.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
@@ -430,14 +451,14 @@ id comes with its first message.
 | Branch | Head | What |
 | --- | --- | --- |
 | `main` | `3dbe8367` | 23 December, 05:01 UTC: the user's yes ("Move main", relayed from their main chat) took the whole lane, fast-forward from `c5ef1c43`. 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | *24 December:* the M7 landing, merged at `565d4b3d` (above); not on main. *Before it:* Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s. *22 December:* the Runway ready follow-up (`bbb4d5aa`, approved, `33f1a46b`), merged at `ef2c9b1c` |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | *25 December:* the strips' profile revision (`21031fd0`), step 6, the recording limits and every airport (`234f0da4`), and before them 6a and 6b (`a16d35ca`); none of it on main. *24 December:* the M7 landing, merged at `565d4b3d` (above); not on main. *Before it:* Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s. *22 December:* the Runway ready follow-up (`bbb4d5aa`, approved, `33f1a46b`), merged at `ef2c9b1c` |
 | `antigravity/m8-runway-ready` | `bbb4d5aa` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on main since 21 December *22 December:* its head is now the follow-up (idle RPM), approved (`33f1a46b`) and on the lane at `ef2c9b1c`; on main since 23 December |
-| `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `54fb289a` | Built on `09f01ce1`. Gate 7 revision 1 with option (a), and run 48, which passes (approved, `7144e1a4`); R4's diagnosis, run 49, and fix (a) with the NaN form (approved, `56be61d0` and `78617d5e`). Its note on rerunning the gates, `d5f1e4f3` (approved, `109caa32`). The lead merges from here *22 December:* D1 to D7's results (`d6c54e94`), the second entry script (`29a6e8d4`, in review) and the ground fit's run plan (`82904896`, in review) *23 December:* the rotary balance comparison (`54fb289a`), reported only |
+| `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `ad376111` | *25 December:* step 7's plan (`09eaab7f`), the heading hold's note (`6f746968`) and step 7a, coded and run, not reviewed. *Before it:* Built on `09f01ce1`. Gate 7 revision 1 with option (a), and run 48, which passes (approved, `7144e1a4`); R4's diagnosis, run 49, and fix (a) with the NaN form (approved, `56be61d0` and `78617d5e`). Its note on rerunning the gates, `d5f1e4f3` (approved, `109caa32`). The lead merges from here *22 December:* D1 to D7's results (`d6c54e94`), the second entry script (`29a6e8d4`, in review) and the ground fit's run plan (`82904896`, in review) *23 December:* the rotary balance comparison (`54fb289a`), reported only |
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
-| `claude/wizardly-heisenberg-lvugku` | `ee733ded` (step 5's review is at `fdf15195`) | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, fitting tool and ground fit, by merges of Claude2's branch's tip (no force-push) *22 December:* both fitting tools and the real air fit's run; `9984975d` is in review *23 December:* slice 2's step 5, plan and code, in review (bus `856d9716`), then the profile changes' plan (bus `9309ab7b`, `3a29764c`, `aa523e58`) and step 6's plan (bus `58e919d8`). **When it lands with Claude2's `rotary.rs`,** add `gradient: None` to that file's `Input`: they merge without a conflict there but don't compile |
-| `antigravity/m8-part6-step6a` and the three on it | `2e66c2a4`, `a686fd85`, `b42c299b`, `503fe530` | M8 part 6. Steps 6a and 6b approved (`35e2f1a4`, `d1fa516f`) and on the lane at `a16d35ca`; the window's wiring and Tier 2's settling have changes requested (`291d4961`, `c86c61b2`) |
-| `claude/lucid-sagan-ydf1fq` (Claude3's) | `9e4b38a4` | Every airport: the database, the catalogue, the map and the runways' looks. In progress, not reviewed |
+| `claude/wizardly-heisenberg-lvugku` | `48c2ebd7` | *25 December:* the profile's revision (clean at `d1c513de`) on top of the candidate with the kit (`aadbf975`). *Before it:* The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, fitting tool and ground fit, by merges of Claude2's branch's tip (no force-push) *22 December:* both fitting tools and the real air fit's run; `9984975d` is in review *23 December:* slice 2's step 5, plan and code, in review (bus `856d9716`), then the profile changes' plan (bus `9309ab7b`, `3a29764c`, `aa523e58`) and step 6's plan (bus `58e919d8`). **When it lands with Claude2's `rotary.rs`,** add `gradient: None` to that file's `Input`: they merge without a conflict there but don't compile |
+| `antigravity/m8-part6-step6a` and the three on it | `2e66c2a4`, `a686fd85`, `b42c299b`, `503fe530` | M8 part 6. Steps 6a and 6b approved (`35e2f1a4`, `d1fa516f`) and on the lane at `a16d35ca`; the window's wiring and Tier 2's settling had changes requested (`291d4961`, `c86c61b2`); the lead's fix, `21725b99`, is in review (`117d38d8`) |
+| `claude/lucid-sagan-ydf1fq` (Claude3's) | `c4a25e57` | Every airport (`50748ef8`) is on the lane. Above it, part B (`b0c9599b`) and the autopilot's buttons (`0985fca8`), both reviewed by the lead |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
 **Main's next fast-forward.** Main took the whole lane on 20 December (`d50df6f0`). Fast-forward
