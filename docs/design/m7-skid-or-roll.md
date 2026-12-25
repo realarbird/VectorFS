@@ -1,6 +1,6 @@
 # M7: why the model rolls over where the F 172N skidded, a static plan
 
-By Claude2, 24 December 2026. **Status: a plan, for review. Nothing is coded and nothing has run.** The question comes from entry 44a in
+By Claude2, 24 December 2026. **Status: ruled the next diagnosis on 25 December. The states and P3's part, at the end, were fixed before any code. Nothing has run.** The question comes from entry 44a in
 m7-stall-spin-diagnosis.md ("Part 2's results"). It starts only if Antigravity agrees that it's next, and it changes nothing in the model.
 
 ## What the two records already show
@@ -63,3 +63,47 @@ profile, and the revision's airplane wouldn't pass through those. **This note wi
 1. Is this next, ahead of the other open findings?
 2. On the revision only, or on today's profile too?
 3. Are 0.003 and 0.005 a fair reading of a skid that held for 3 s?
+
+## Fixed before the code (25 December)
+
+**The review's answer,** through the lead: this is the next diagnosis, static first, on the revision's model. The lead also asked for P3's steady spin as one more state. That part is a question to Antigravity, and the static runs don't
+wait for it.
+
+**What I'd seen when I wrote this:** the lead's run 15 (44a on the revision), run 125 and run 128 (gate 7 and P3). None of the loads below.
+
+**Which states K1 uses: the revision's own 44a,** as run 15 flew it (`m7-calibration-gate-runs/15-second-script-revision.txt`), on the profile at `0d054bd1`. The flight is flown again to the same numbers, and stopped 0, 0.5, 1.0, 1.5 and
+2.0 s after the rudder starts. If it isn't run 15's to the digits printed there, K1 is void.
+
+**What each word means:**
+- **Taken out alone,** the wake's memory held at the flight's: the ailerons and the rudder at 0; the roll rate and the yaw rate at 0; the sideslip at 0, with the same α and airspeed; the propeller's thrust and torque at 0, so its wash too.
+  What a part gives is the total less the total without it. These needn't add up, since the loads aren't linear there. What's left over is printed.
+- **Toward the turn** is the rudder's side: to the left in 44a.
+- **K2's skid** has no body rates, the F 172N copy's loading, 44a's own throttle and flaps, 40 kt, the elevator at the plot's 25.2° up, and the ailerons at its 9.7° against the turn, averaged over its three rows at 14, 15 and 16 s. The
+  plot's 13 s row is still moving. The wake's memory and the RPM are settled at each point. Steps of 1° of α.
+- **K3** has everything else at 0: no rates, idle, 50 kt. The sideslip's roll is half the difference between 10° each way, and the ailerons' the same.
+- **C_l, C_n and C_m** are about the CG in body axes, over q S b, q S b and q S c.
+
+### P3's steady spin
+
+**The state:** the last tick of run 125's P3, 20 s into its recovery, flown again by gate 7's own script. Run 125 has it at α 44.42°, β 30.21°, 67.75 kt and −190.3°/s. If mine isn't that, this part is void. It turns left, with the rudder full right,
+against it, and the stick at −0.2.
+
+- **S1, the balance.** C_l, C_m, C_n and C_Y by surface: the wing, the tail, the fin, the body, and the rest.
+- **S2, the elevator.** C_m and C_n with the stick from −1 to 1 every 0.2, the memory held, and then settled at each point. The same sweep in level flight at 70 kt, for size. Beside it, each tail strip's own α and its stall.
+- **S3, the rudder.** C_n with the rudder from −1 to 1 every 0.2, and the same in level flight.
+- **S4, the side force.** The body's C_Y and C_n here, at β 30°, beside the wing's and the fin's. How much more side force would matter isn't asked here, because the static loads can't say. A number for the body needs a measurement, and K3's search
+  takes that in.
+
+**Predictions:**
+5. **Every tail strip is past its stall,** at any stick.
+6. **From −0.2 to −1 the stick changes C_m by less than a quarter** of what it does in level flight.
+7. **The rudder gives less than half** the C_n per command that it does in level flight.
+8. **The wing drives the turn, and the fin resists it.** The fin resists more than the tail does.
+9. **The body gives under a fifth of the side force.** Most of it is the fin's.
+
+| Result | What I'd propose for review |
+| --- | --- |
+| 5 and 6 hold | The elevator past the tail's stall needs a measurement at those angles, before any change. A real elevator at 25° isn't a change of angle there |
+| 6 doesn't | The elevator works and something else holds the nose up: S1 says what |
+| 8 holds, the wing's drive the largest | It's m7-fuselage-crossflow.md's finding again, in the spin that won't stop. The wing past its stall comes before the tail or the body |
+| 9 holds | The model's body gives less side force than a real one may. What a measured body gives decides whether that matters |
