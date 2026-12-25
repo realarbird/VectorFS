@@ -1,5 +1,5 @@
 //! The solver's jump as a surface's air comes from behind and crosses 180° (docs/design/m7-jump-at-180.md):
-//! run 189's map of it for the whole airplane, and runs 190 and 191 on the live airplane, by hand. Reported only.
+//! run 189's map of it for the whole airplane, runs 190 and 191 on the live airplane, and run 192's wakes, by hand. Reported only.
 use std::cell::RefCell;
 
 use vfs_core::flight_model::StripAerodynamicsState;
@@ -7,7 +7,7 @@ use vfs_core::math::{DEG, Vec3, add, cross, norm, scale, sub};
 use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{Controls, Weather};
 
-use super::evaluate::{Downwash, Failure, Input, Output, Scratch, Settings, try_evaluate_with};
+use super::evaluate::{Downwash, Failure, Input, Output, Scratch, Settings, try_evaluate_with, wake};
 use super::explore_r4::{at_the_ground, input, parked};
 use super::fit::optimizer::{in_order, threads};
 use super::flight::Harness;
@@ -285,4 +285,122 @@ fn the_jump_at_180_on_the_wheels() {
         }
     }
     in_order(cases.len(), threads(), |i| on_the_wheels(cases[i])).iter().for_each(|l| println!("{l}"));
+}
+
+/// How run 192 gives the wing its circulation.
+#[derive(Clone, Copy, PartialEq)]
+enum Way {
+    Today,
+    /// A: both limits times cos² (α − 90°) past 90°.
+    Faded,
+    None,
+    /// B: past 90°, the table's own c_l at the oncoming angle.
+    Table,
+}
+
+/// The wing's circulation at the onset `scratch` holds, the controls at 0: B's equation solved again
+/// here, by projected Gauss–Seidel, with `way`'s limits.
+fn circulation(h: &Harness, scratch: &Scratch, way: Way) -> Vec<f64> {
+    let (system, w) = (&h.p.systems[WING], &scratch.work[WING]);
+    let n = system.len();
+    if way == Way::None {
+        return vec![0.0; n];
+    }
+    let mut gamma = vec![0.0; n];
+    // Each strip's k, right-hand side and least and greatest circulation.
+    let rows: Vec<(f64, f64, f64, f64)> = system
+        .strips
+        .iter()
+        .zip(&w.onset)
+        .map(|(s, onset)| {
+            let p = &h.p.polars[s.polar];
+            let (alpha, speed, den) = flow(s, *onset, None);
+            let angle = alpha + s.incidence;
+            let per_cl = 0.5 * s.chord * speed * speed / den;
+            let k = 0.5 * s.chord * p.lift_slope * speed / den;
+            let past = alpha.abs() > 90.0 * DEG;
+            let fade = if way == Way::Faded && past { alpha.sin().powi(2) } else { 1.0 };
+            let (low, high) = if way == Way::Table && past {
+                let cl = p.at(angle).cl;
+                (cl, cl)
+            } else {
+                (p.cl_min * fade, p.cl_max * fade)
+            };
+            (k, k * speed * (angle - p.alpha_zero_lift), per_cl * low, per_cl * high)
+        })
+        .collect();
+    for _ in 0..100_000 {
+        let mut change: f64 = 0.0;
+        for i in 0..n {
+            let (k, rhs, low, high) = rows[i];
+            let normal = system.strips[i].normal;
+            let m = |j: usize| k * vfs_core::math::dot(w.influence[i * n + j], normal);
+            let others: f64 = (0..n).filter(|&j| j != i).map(|j| m(j) * gamma[j]).sum();
+            let next = ((rhs - others) / (1.0 + m(i))).clamp(low, high);
+            change = change.max((next - gamma[i]).abs());
+            gamma[i] = next;
+        }
+        if change < 1e-14 {
+            return gamma;
+        }
+    }
+    panic!("the wing's circulation hasn't settled");
+}
+
+/// Run 192: the tail's and the fin's force with the wing's wake as today's, A's, none and B's.
+#[test]
+#[ignore = "run 192, what A's wake does past 90°, a report: by hand, in release, once"]
+fn the_wake_past_90() {
+    let (h, env) = (the_harness(), at_the_ground());
+    let still = input(&h, &env, &parked(&h, &env, -3.95 * DEG, 0.0, 0.0));
+    let still = Input { point: [0.0; 3], rates: [0.0; 3], thrust_n: 0.0, ..still };
+    let speed = 25.0 * KT;
+    let ground = [120.0, 135.0, 150.0, 165.0, 180.0].map(|from: f64| {
+        let ((s, c), (sp, cp)) = ((from * DEG).sin_cos(), (-3.95 * DEG).sin_cos());
+        (format!("parked, from {from}°"), Input { velocity: scale([c * cp, s, c * sp], speed), ..still })
+    });
+    let air = [100.0, 120.0, 135.0, 150.0, 165.0].map(|alpha: f64| {
+        let (s, c) = (alpha * DEG).sin_cos();
+        (
+            format!("in the air, α {alpha}°"),
+            Input { velocity: scale([c, 0.0, s], speed), ground: None, ..still },
+        )
+    });
+    for (name, at) in ground.iter().chain(&air) {
+        let mut scratch = h.scratch();
+        let solve = |wake: Downwash, scratch: &mut Scratch| {
+            try_evaluate_with(&h.p, &Settings::bounded(), at, wake, scratch).expect("it solves");
+        };
+        solve(Downwash::Instant, &mut scratch);
+        let own = scratch.work[WING].gamma.clone();
+        let again = circulation(&h, &scratch, Way::Today);
+        let largest = own.iter().fold(0.0, |m: f64, g| m.max(g.abs()));
+        let off = own.iter().zip(&again).fold(0.0, |m: f64, (a, b)| m.max((a - b).abs()));
+        assert!(off <= 1e-9 * largest, "{name}: the test's solve is {off} from the solver's, of {largest}");
+        println!("{name}");
+        for (label, way) in
+            [("today's", Way::Today), ("A's", Way::Faded), ("none", Way::None), ("B's", Way::Table)]
+        {
+            let mut look = h.scratch();
+            solve(Downwash::Instant, &mut look);
+            let gamma = circulation(&h, &look, way);
+            let n = |k: usize| 0..h.p.systems[k].len();
+            let memory = StripAerodynamicsState {
+                tail_downwash_mps: n(TAIL).map(|i| wake(&look.wing_at_tail, &gamma, i)[2]).collect(),
+                fin_sidewash_mps: n(FIN).map(|i| wake(&look.wing_at_fin, &gamma, i)[1]).collect(),
+            };
+            solve(Downwash::Lagged(&memory), &mut look);
+            let force =
+                |k: usize| look.work[k].records.iter().fold([0.0; 3], |f, r| add(f, add(r.lift, r.drag)));
+            let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+            let ([tx, _, tz], [_, fy, _]) = (force(TAIL), force(FIN));
+            let lift = gamma.iter().fold(0.0, |m: f64, g| if g.abs() > m.abs() { *g } else { m });
+            println!(
+                "  {label:8} largest circulation {lift:+7.3} m²/s; wake at the tail {:+7.3}, the fin {:+7.3} m/s; \
+                 tail x {tx:+7.1}, z {tz:+7.1} N; fin y {fy:+7.1} N",
+                mean(&memory.tail_downwash_mps),
+                mean(&memory.fin_sidewash_mps),
+            );
+        }
+    }
 }
