@@ -45,6 +45,9 @@ new = """        self.readback.unmap();
 assert text.count(old) == 1, "capture.rs reads frames back otherwise than this knows"
 open(path, "w").write(text.replace(old, new))
 PY
+    # Both checkouts build into one target folder, where a file older than what was last built there passes for
+    # built, whichever checkout it was built from. So everything here is newer.
+    find "$tree/crates" "$tree/tools" "$tree/xtask" -type f -exec touch {} +
     (cd "$tree" && VFS_FRAMES="$out/$side-frames" cargo test --quiet -p vfs-render "${tests[@]}")
     if [ "${4:-}" = --suite ]; then
         (cd "$tree" && cargo run --release --quiet -p vfs-app -- --bench-suite "$out/$side-suite" --frames 1)
