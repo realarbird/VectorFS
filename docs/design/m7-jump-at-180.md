@@ -236,7 +236,7 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 | **C. A backward wing's line** | Near 180° the line starts again from the backward no-lift angle, with its own slope and limits | The nearest to the physics | The wake still trails toward the tail, where in a tailwind it goes the other way. Needs TN 3361's numbers first |
 | **D. Leave it** | – | No work | A parked airplane gets a kick each time a gust crosses the angle |
 
-**What I'd do now:** try A and B side by side, in test code first, on the same gates. B's blend above 90° has to be written down before it's tried, since that's where it could make a new jump. C waits for the section past 90°. I haven't chosen, and none of this is coded in the solver.
+**What I'd do now:** try A and B side by side, in test code first, on the same gates. B's blend above 90° has to be written down before it's tried, since that's where it could make a new jump. (It is now, at the end.) C waits for the section past 90°. I haven't chosen, and none of this is coded in the solver.
 
 **Gates for whichever is chosen:**
 
@@ -249,3 +249,38 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 | J4 | Mirror | R2, every state to rounding, the 18 of α 60 to 90° at no sideslip included. **They fail today** |
 | J5 | Its own mutation | With the repair cut out, J3 fails |
 | J6 | The cost | The tick's 99th percentile is within 5% of today's |
+
+## A and B, exactly (written before any code, and waiting for the lead's word to try them)
+
+**What both share.** The angle is the oncoming air's own at the strip, before its incidence, its controls and what its surface induces. Up to 90° either way nothing is touched, to the bit. Past it only the two limits on the line change. They're set by the oncoming air alone, so there's still exactly one solution.
+
+**A.** Both limits are multiplied by sin² of that angle: all of them at 90°, half at 135°, none at 180°.
+
+**B.** Both limits go over to the section's own c_l, by smoothstep from 90 to 135°:
+
+- *The c_l* is what the strip's force would read from its table at the oncoming angle, with its incidence and its controls. It's the same function, so a section measured past 90° goes into the wake too when it comes.
+- *At 90°* the limits are today's. *From 135° on* the two are equal, so the circulation is that c_l whatever the line says.
+- *At 180°* the angle's two names, +180 and −180°, read the same place in the table. So there's nothing to jump.
+
+**Why 135°.** On the wing the lift in the wake then goes from +1.56 at 90° through 0 at 117° to −1.00 at 135°, by hand. That's at most 0.090 per degree, a little under the section's own attached lift slope. Ending at 120° would take 0.122, steeper than anything the strips do today. Ending at 150° keeps the wrong sign for longer. **The shape and the 135° have no source: Estimated.** So the result mustn't rest on it, and there's a check for that below.
+
+**What neither does.** From the stall to 90° the line stays at its limit while the real lift falls away toward 0. That's wrong too, and it reaches ordinary spins. J1 forbids touching it here. It would be an item of its own.
+
+**The trial:** both in test code, on J1 to J6 but J1b, with run 192's ten cases again. Then B with its end at 120 and at 150°.
+
+**Predictions:**
+
+1. Both pass J1, J2, J3, J4 and J6.
+2. **In the air at 25 kt B's tail force is −475 N at 100° and −527 N at 120°,** each to 15 N, by hand from run 192's rows. From 135° on it's run 192's B to 1 N.
+3. On the ground A and B are within 2 N of each other on the tail, as in run 192.
+4. **Moving B's end changes the tail's force by under 40 N at 100, 120 and 135°,** and by under 1 N on the ground.
+5. In the rough 25 kt from behind, either one takes run 196's 498 kicks to under 20, and the largest change in roll in a tick under 300 N m.
+
+**How it's decided, fixed here:**
+
+| Result | What follows |
+| --- | --- |
+| Both pass | **B is offered.** Its wake has the sign and size of the lift the strip really gives, and A's has the wrong sign from 90 to 180° |
+| Only one passes | That one is offered, with the other's failure beside it |
+| 4 fails | B isn't offered without a source for its shape. A is, if it passes, with its wrong sign stated |
+| Neither passes | Neither. What failed is read before a third is written down |
