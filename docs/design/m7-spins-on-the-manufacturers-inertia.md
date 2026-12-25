@@ -1,6 +1,6 @@
 # M7: the spins on the manufacturer's inertia
 
-By Claude2, 25 December 2026. **Status: the question, the flights, the predictions and what each result means are fixed here, before any code.** Asked for by the lead. It's test-only: today's profile, and nothing in the model changes.
+By Claude2, 25 December 2026. **Status: flown (run 170). On all three of the manufacturer's numbers every light spin stops, but how soon turns on how much of the 838 kg is fuel, which the source doesn't say. It goes to the lead.** The question, the flights, the predictions and what each result means were fixed before any code. It's test-only: today's profile, and nothing in the model changes.
 
 **The question:** is our guessed inertia what keeps the light left spins (P3 and P7) turning? m7-a-real-172-s-spins.md found the manufacturer's numbers, and that a light airplane of ours is far from them in roll less pitch.
 
@@ -69,3 +69,58 @@ I'm fairly sure of 2, 5 and 6. I'd give 3 two chances in three, and 1 and 4 a li
 | Prediction 6 fails, and the sideslip goes to the inside | That would be the first thing found that turns the skid, and it's read before anything else |
 
 **Whatever comes out, no number is moved to make a spin stop.** The manufacturer's three are flown as printed.
+
+## As run
+
+Run once at `e21c2d3d`, its output committed unread (`m7-strip-runs/170-spins-on-the-manufacturers-inertia.txt`). Today's own sixteen flights repeat run 125's and run 154's, so the run counts.
+
+**Turns to stop, on today's strips:**
+
+| | P1 | P2 | **P3** | P4 | P5 | P6 | **P7** | P8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Today | 0.59 | 0.46 | **never** | 1.44 | 1.06 | 0.75 | **never** | 2.67 |
+| A, roll alone | 0.49 | 0.35 | 1.49 | 0.86 | 0.78 | 0.57 | 2.65 | 1.23 |
+| A, pitch alone | 0.40 | 0.20 | 0.82 | 0.57 | 0.66 | 0.53 | 1.47 | 0.90 |
+| A, yaw alone | 0.57 | 0.45 | **never** | 1.34 | 0.99 | 0.68 | **never** | 1.91 |
+| **A, all three** | 0.24 | 0.18 | **0.57** | 0.41 | 0.52 | 0.27 | **0.85** | 0.56 |
+| B, roll alone | 0.87 | 0.63 | **never** | **never** | 1.78 | 1.27 | **never** | **never** |
+| B, pitch alone | 0.40 | 0.20 | 0.82 | 0.56 | 0.65 | 0.53 | 1.46 | 0.90 |
+| B, yaw alone | 0.48 | 0.37 | 1.74 | 0.98 | 0.67 | 0.51 | 1.48 | 0.93 |
+| **B, all three** | 0.45 | 0.33 | **1.34** | 0.74 | 0.64 | 0.49 | **1.84** | 0.99 |
+
+With the tail's rule as well, today's P3 stops in 3.32 and P7 never does. A's three give P3 0.56 and P7 0.81. B's give 1.17 and 1.51.
+
+**At the first recovery action they're all spins:** none of the eight on A's or B's three is under α 21° or 106°/s. For the light left ones:
+
+| | P3: turn rate, EAS, α, sideslip | P7: turn rate, EAS, α, sideslip |
+| --- | --- | --- |
+| Today | −150°/s, 66 kt, 37°, +29° | −175°/s, 72 kt, 44°, +32° |
+| A, all three | −142°/s, 67 kt, 31°, +26° | −191°/s, 77 kt, 37°, +28° |
+| B, all three | −151°/s, 67 kt, 37°, +30° | −188°/s, 74 kt, 42°, +32° |
+
+**Beside the recorded spin, after three turns to the left:**
+
+| | The real 172 | P5, today | P5 on A's three | P5 on B's three |
+| --- | --- | --- | --- | --- |
+| EAS | 111 kt, rising | 79 kt | 92 kt | 82 kt |
+| α | 26° | 37° | 32° | 34° |
+| **Sideslip** | **−8°** | **+24°** | **+22°** | **+24°** |
+| p, q, °/s | −178, +42 | −152, −54 | −170, −48 | −157, −55 |
+| n_z | 2.5 | 1.9 | 2.5 | 2.0 |
+
+| Prediction | Result |
+| --- | --- |
+| 1. Pitch alone stops P3 and P7, and roll alone doesn't; B's roll alone makes it worse | **Half wrong.** Pitch does it both ways, and B's roll is worse. But A's roll alone stops both too, slowly |
+| 2. Yaw alone doesn't | **Wrong in B:** 1.74 and 1.48. I'd said I was fairly sure |
+| 3. A's three stop both, P3 within a turn | Held |
+| 4. B's three leave at least one that never stops | **Wrong:** both stop, in 1.34 and 1.84 |
+| 5. The full airplane's still stop, none over 0.3 turns later but on B's roll alone | Held. All of them stop sooner |
+| 6. The skid stays over 10° outward, and EAS under 95 kt, in P5 and P7 | Held. On A's three P6, to the right, reaches 100 kt with its skid down to 14° |
+| 7. The tail's rule adds one or more | Held: today's P3, and P3 and P7 on A's yaw |
+
+- **By the table fixed above, only A is cured.** In B both stop, but P3 takes 1.34 turns where gate 7 allows one.
+- **So the inertia is a large part of what holds the light spins,** whatever is aboard. Every way with all three numbers stops every spin, and today's doesn't.
+- **I missed the yaw inertia.** A lighter airplane in yaw is easier for the rudder to stop, and I'd only looked at what drives the turn.
+- **It doesn't touch the skid.** The nose still sits 22 to 32° out where the real one has come back through. So the inertia isn't why ours don't look like the recorded spin. That's left for the second revision's body side force.
+- **What would settle it:** how much of the 838 kg is fuel. Or an inertia worked out from a 172's own weights and arms. Neither is started.
+- **Nothing is proposed here as a number.** That's the lead's, and then Antigravity's.

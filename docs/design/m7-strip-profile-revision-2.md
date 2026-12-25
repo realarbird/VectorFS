@@ -195,3 +195,35 @@ between the two changes, and +2.5° is all of one. The code does what the note s
 2. **R2's wording: agreed, on the same terms.** The gate also prints the largest difference with and without the tables, so that the 1e-8 can be judged beside the real rounding.
 3. **The older fault in the fin** goes on the open list as its own item. This revision doesn't change it.
 4. **Before the long gates, P1 to P8 fly on the manufacturer's inertia** (m7-spins-on-the-manufacturers-inertia.md). If that's what holds P3, both go to Antigravity together.
+
+### Centered, it mirrors, and then a standing gate fails
+
+25 December, 16:00 UTC. With the 5° centered (`21b191d1`) and the tables in the profile, the pins move as they should, and **one standing gate fails that has nothing to do with a pin: gate 4, how much the answer depends on the number of strips.** At α 0° with 10° of elevator the pitching moment moves by 2.84% from 16 strips to 32, and 2.5% is allowed.
+**So the tables are out of the profile again,** and R4 to R8 still haven't been run.
+
+**The cause is wider than the 5°, and it's in change 4 as approved too.** A change of the limit is applied the way the flaps' is: the section's lift line slides along by change over slope. That leaves a straight line where it was. **The tail's and fin's measured line isn't straight.** Its slope is 0.08 a degree near zero lift and 0.16 by 1.5°. So its waves slide too.
+
+- **In ordinary flight, far from any stall, change 4 moves the tail's lift by up to 0.04.** At α 0° with 10° of elevator, the airplane's pitching moment goes from −0.077 to −0.101. I said above that "it should hardly show". That's wrong.
+- Centered, the change itself also varies fastest at 0°, where the tail is in that case, and that's what fails the gate.
+
+**A trial of five forms** (run 171, `171-limit-change-forms.txt`, its code kept as a patch and not in the tree). All have the same table of numbers. Only how the two sides' changes come in differs:
+
+| | Not mirrored past rounding, sideslip 4 to 30° | Gate 3's failures | Gate 4's worst, pitch | Moves the tail's lift, −5 to 8°, 10° of elevator: mean, most |
+| --- | --- | --- | --- | --- |
+| 1. As approved, over the 5° below no lift | 149 of 1,035 | 36 | 1.61% | 0.022, 0.042 |
+| 2. The 5° centered (ruling 1) | 0 | 0 | **2.84%, fails** | 0.022, 0.046 |
+| 3. Each side over 5° from no lift, on its own side | 0 | 0 | 1.61% | 0.016, 0.048 |
+| 4. Each side from no lift to the plain section's stall | 0 | 0 | 1.61% | 0.006, 0.030 |
+| **5. Each side from no lift to its own stall, as the control moves it** | **0** | **0** | **1.61%** | **0.007, 0.038** |
+
+**Proposed: form 5, in place of the 5° altogether.** Each side's change grows from nothing at the angle of no lift to all of it at that side's own stall, on the same smooth curve.
+
+- **It's what the measurements are:** a change of the highest and lowest lift, and not of the lift in between.
+- **It has one number less.** The 5° goes, and the stall's angle is already the section's own.
+- **From the stall on it's the approved rule exactly.** Form 4 isn't: where a control lowers the limit, the stall comes sooner, and form 4 has only part of the change by then. That's why it's not form 4, which moves the lift slightly less.
+- **I chose it after seeing this table,** and not blind. No flight, and none of R4 to R8, was run on any of the five.
+
+**Something the trial also shows, in all five:** the 10° fade is as approved, and where a control lowers the limit it lets the lift come back. With 25° of elevator the table asks for no more than −0.43 of lift, and the section does stall there, at about −4°. By −14° the change has faded and the lift is the plain section's again, about −1.0.
+I don't know what a real one does there. Both of the fade's measured points are for the control up and within 9° of the stall.
+
+**For the lead:** is it form 5 instead of ruling 1? It would go to Antigravity in ruling 1's place. The tree holds ruling 1 until then, and nothing that ships has the tables.

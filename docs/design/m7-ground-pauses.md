@@ -1,6 +1,6 @@
 # M7: why the ground's solve pauses a parked airplane, and T3's landing roll
 
-By Claude2, 25 December 2026. **Status: G, "let a failing solve go on", is approved and coded on this branch, and its flying gates are running ("As coded", at the end). It isn't on main.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
+By Claude2, 25 December 2026. **Status: G, "let a failing solve go on", is approved and coded on this branch. Its landing rolls pass, its cost gate fails, and the other flying gates are running (at the end). It isn't on main.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
 
 ## What's known
 
@@ -212,3 +212,21 @@ If GG4 fails on how often and not on a pause, G still ends the freezes, and the 
 - **What it can't see:** the tests in `tests/` use the ordinary build, which doesn't log rounds. For those I rest on the argument: a solve that goes on would have paused the flight before G, and those tests fail on a pause or compare bits.
 
 **The runs:** 165 is GG2, 166 is GG3, 167 is GG4, 168 is GG6's made-up solve, and 169 is T3. In GG4 "to a stop" is 3 s under 0.05 m/s, or 180 s, since the engine's idle may keep an unbraked airplane rolling. The pilot holds the heading and the wings, with the throttle closed and full flaps.
+
+## As run: GG4 passes, and GG6 fails
+
+Runs 167 and 168, at `b24a6096`, committed unread. GG2, GG3 and T3 are still flying.
+
+- **GG4 passes.** 70 landing rolls, 503,669 ticks: no pause, and three solves go on, each for one more round. All three are the slow phase, with the nosewheel on its stop. **I'd picked it as the likeliest to fail,** for a handover with one brake in a crosswind. There's none.
+- **GG6 fails.** The made-up solve takes **15.1 ms, and 19.6 ms with the nosewheel on its stop,** where 8.3 is allowed. I'd predicted 2 to 7. It bisects three or four discs for each wheel in a sweep, and my "20 times" was a guess.
+- **The worst real tick, in GG4,** takes 1.5 ms, against 1.0 ms up to the point where it stops today. I'd said under 0.2 ms longer. Other work was running on the machine, so that one's loose.
+
+**No number moves for this by my hand.** What the lead could choose:
+
+| | What it does | Against it |
+| --- | --- | --- |
+| **8 rounds in all, 384 sweeps** | By the same measure 7.5 ms, inside a tick. No solve in the trial's 1,632 starts took more than 4 rounds. A flight whose solves all end within 8 comes out the same to the bit, so GG2 to GG4 wouldn't need flying again if none goes past 8 | It's a new number for an approved one, chosen after the result |
+| 21 rounds, and the gate counts only solves that could be real | Nothing changes | The gate was fixed as it is, and it failed |
+| A quicker way to bisect a disc | Leaves the 21 | It changes the bits of every solve, so of every recording |
+
+**I'd take 8.** What a player would notice of the difference is small either way: a solve that uses every round then pauses the flight, so its 20 ms comes once, just before the pause.
