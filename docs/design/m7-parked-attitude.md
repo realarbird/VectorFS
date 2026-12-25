@@ -1,6 +1,6 @@
 # M7: how the airplane stands on its wheels
 
-By Claude2, 25 December 2026, asked for by the lead. **Status: a finding. The real airplane's side is read; ours is measured for one of its three versions and predicted for the other two. The gear isn't changed: the ground fits rest on it.**
+By Claude2, 25 December 2026, asked for by the lead. **Status: a finding. The real airplane's side is read; ours is measured for all three of its versions, the players' among them. The gear isn't changed: the ground fits rest on it.**
 
 **In short:** a real 172 stands about 5° nose-up. Ours stands about 4° nose-down, so it's about 9° out, and the wrong way.
 
@@ -23,7 +23,13 @@ Two of Cessna's handbooks, Section 1 only. Neither drawing is in this repository
 
 - **The cause is in the gear's three positions.** The mains' tires reach 1.38 m below the datum and the nose's 1.25 m, 1.65 m apart. That's 4.5° nose-down before any strut moves. For 5° nose-up the nose wheel would have to reach about 0.14 m lower than the mains, not 0.13 m higher. They're the legacy trainer's numbers, marked "Estimated" there.
 - **The released combination stands at −3.95° at full fuel and −4.09° light** (run 189).
-- **Prediction for run 193:** the legacy trainer that players fly today, and the ground and wind version, both stand within 0.3° of those. They have the same three positions.
+- **All three versions stand alike** (run 193, at `ac169e5e`). I'd predicted the first two within 0.3° of the third, since they have the same three positions, and they are:
+
+| | Full fuel | Light |
+| --- | --- | --- |
+| **The legacy trainer, which players fly today** | **−3.88°** | **−4.03°** |
+| Ground and wind | −3.95° | −4.09° |
+| Released, with the strips | −3.95° | −4.09° |
 
 ## What it touches
 

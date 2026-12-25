@@ -1,6 +1,6 @@
 # M7: a measured section past 90°, the plan
 
-By Claude2, 25 December 2026, by the lead's word. **Status: a plan for the lead to rule on. No code is written, nothing is flown and nothing in the model changes.** It follows m7-flat-spin-resistance.md. It's an item of its own, and not part of the second profile revision.
+By Claude2, 25 December 2026, by the lead's word. **Status: the lead has answered the four questions, with additions, and rules on the whole once the jump at 180° is settled (m7-jump-at-180.md). It goes to Antigravity with that repair, as one request, after the second revision is answered. No model code is written and nothing is flown.** It follows m7-flat-spin-resistance.md. It's an item of its own, and not part of the second profile revision.
 
 **In short:** past 90°, where the air meets a surface from behind, our sections are a bare flat plate. [NACA TN 3361](https://ntrs.nasa.gov/citations/19930084501) measured a 0012 all the way round. I'd put its numbers in from 90 to 180° on the wing, the tail and the fin. **Two things have to go with it:** the solver's jump at 180° is mended first, and a control's effect is cut down where its hinge is on the wrong side of the wind.
 
@@ -75,7 +75,8 @@ The wing's "pull running out by 110°" (m7-strip-profile-revision.md, part A) go
 | S3 | The solver | Gates E item 5, B1 and B2 | Pass, with more fallback runs near 180° than today |
 | S4 | No jumps | R7's grid on all three surfaces: no step over 1% of its largest | **Fails today, and passes only with the jump mended** |
 | S5 | A mirrored state | R2 | Pass |
-| S6 | The controls | Rudder and elevator at both stops, wind from behind: the force moves the same way as from thin-airfoil theory, and by its size to a third | Pass |
+| S6 | The controls | Rudder, elevator, ailerons and flaps, each at its stops with the wind from behind: the force moves the same way as from thin-airfoil theory, and by its size to a third. And the rudder's and elevator's sign is the one the taxiing advice needs ("What a player would notice") | Pass |
+| S7 | The ground's cost (the lead's addition) | GG2's parked starts in a wind from behind, before and after: no more pauses, and no solve over 8 rounds. The lift near 180° rises three times as fast, and that's what the ground's solver sees | Pass. **From a true standstill as well as from GG2's own start,** which moves with the wind (m7-jump-at-180.md, run 190) |
 
 **Checked beside them, and never a target:** C_n with no fin at Ω b/2V 0.65, by hand (run 187), on the tunnel's small-scale section below 90°:
 
@@ -107,9 +108,30 @@ Run 160's way 3 again, the drawn fin in the wake: P1 to P8, on the profile witho
 
 **No number is moved for any of these.** The section is offered on its source, whatever the spins do.
 
-## For the lead to rule on
+## The lead's answers (25 December, 21:35 UTC)
 
-1. **All three surfaces, or the wing alone?** I'd say all three.
-2. **The jump at 180° first?** I'd say yes, and in its own note. The test-only flights don't have to wait for it, since they compare one section with another on the same solver.
-3. **The controls' scaling:** in this item, or its own? I'd say in this one, because this section makes the error worse.
-4. **The camber's 2.6°:** left out, as above?
+- **All three surfaces, the lead's reading as the nodes, the join at 96° with our own 90° kept, and no camber near 180°:** yes to all four.
+- **The jump at 180° first:** yes, and S4 rests on it.
+- **Scaling the controls:** yes in principle, in this item. The plan has to say what a player would notice, which is below. The ailerons and flaps go into S6 too.
+- **The ground's cost** is gate S7.
+
+## What a player would notice (run 194, written before its code)
+
+**The advice for taxiing with the wind behind is to hold the stick forward.** The wind then meets the lowered elevator from behind and holds the tail down. The rudder likewise pushes the other way from usual. A model has to keep those signs, or the advice makes things worse.
+
+**A calculation in the test code:** the airplane parked at −3.95°, wind level at 10 and 25 kt from 180 and 150°, with the elevator and then the rudder at each stop. The whole airplane's pitching or yawing moment about the CG, less the same with the controls at 0, four ways:
+
+- *Today's.*
+- *The section alone:* the lead's reading in place of the plate past 90°, on all three surfaces.
+- *The scaling alone:* each control's angle times its ratio in the table above.
+- *Both.*
+
+All the air here is within 8° of straight behind, where the smoothstep is all but finished, so multiplying by the ratio is the same as the rule. The solver's jump is still there. These are single states, so it doesn't show.
+
+**Predictions:**
+
+1. **The sign is right in all four ways:** the elevator down pushes the tail down, and the rudder's push is the reverse of its usual one.
+2. **Today, from stop to stop, the elevator changes the pitch by 1,000 to 2,000 N m** at 25 kt from straight behind.
+3. **The section alone is within 40% of today's,** because at the stops the plate and the measured section lift about alike.
+4. **With both it's 30 to 70% of today's.** So a player would find the stick and pedals about half as strong in a tailwind.
+5. **The scaling alone leaves under 25% of today's,** which is why the two belong together.
