@@ -19,7 +19,7 @@ the developer overlay works the autopilot.
 | VS | Holds the vertical speed it has, to the nearest 100 ft a minute, or gives pitch back |
 | SPD | Holds the airspeed it has with the throttle, or gives the throttle back |
 | UP, DN | The next 100 ft a minute, to 900 either way, while VS is on |
-| The altitude knob | The next 100 ft a click, 20 with Shift, 0 to 20,000 ft. With ALT on, the aircraft goes there |
+| The altitude knob | The next 100 ft a click, 20 with Shift, −1,000 to 20,000 ft. With ALT on, the aircraft goes there |
 | The heading knob | Moves the bug 1° a click, half a degree with Shift |
 
 - **HDG, ALT, VS and SPD can be chosen with the autopilot off.** The display shows them in amber, and AP then
@@ -123,6 +123,10 @@ in the code as frozen, marked as failing. NAV and APR wait for that fix.
 
 **A question for the review:** do the buttons land with this as a known fault, which the overlay already has, or wait for
 the fix? The lead recommends landing.
+
+**After the lead's reading,** 25 December: the altitude knob goes down to −1,000 ft, as the overlay does and the simulation takes.
+It stopped at 0, so where the field lies under the sea, as at Death Valley, a click up from what ALT had taken jumped to 0.
+The cockpit's map still gives the knob 0 to 20,000 ft, so below the sea it isn't drawn turning.
 
 **Also for the review:** the plan of the strips' step 7 has the same 70 knots refusal in the simulation, for aircraft with the
 strips only. This one is in the app, for every aircraft. One of the two should go when they meet.

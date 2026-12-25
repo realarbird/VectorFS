@@ -12,7 +12,8 @@ use vfs_model::{Detent, Interaction};
 /// minute.
 const CLIMB_STEP: f64 = 100.0 * FOOT / 60.0;
 const MOST_CLIMB: f64 = 9.0 * CLIMB_STEP;
-/// The highest the altitude knob goes, metres.
+/// The lowest and the highest the altitude knob goes, metres. Some airports lie below the sea.
+const LOWEST: f64 = -1_000.0 * FOOT;
 const HIGHEST: f64 = 20_000.0 * FOOT;
 /// The slowest it switches on at, m/s: 70 KIAS, by the user's word and a flight school's card for the
 /// KAP 140 in the 172R and S. One that's on stays on below it.
@@ -218,7 +219,8 @@ impl Press {
             Self::Climb(_) => {}
             Self::TurnBug(by) => ap.heading = wrap360(ap.heading + by),
             Self::Select { clicks, step } => {
-                ap.altitude = stepped(ap.altitude, clicks, step).clamp(0.0, HIGHEST);
+                // Not −0, as above.
+                ap.altitude = stepped(ap.altitude, clicks, step).clamp(LOWEST, HIGHEST) + 0.0;
             }
         }
         // `wrap360` rounds a hair under 0 up to 360, which the simulation refuses.
@@ -426,7 +428,13 @@ mod tests {
             assert_eq!(feet(turned("knob_ap_alt_sel", -1, ap)), 5_000.0);
             assert_eq!(feet(turned("knob_ap_alt_sel", 1, turned("knob_ap_alt_sel", 1, ap))), 5_200.0);
             assert_eq!(feet(turned("knob_ap_alt_sel", 400, ap)), 20_000.0);
-            assert_eq!(feet(turned("knob_ap_alt_sel", -400, ap)), 0.0);
+            assert_eq!(feet(turned("knob_ap_alt_sel", -400, ap)), -1_000.0);
+            // From Death Valley's 210 ft below the sea, and up through it.
+            let valley = AutopilotCommand { altitude: -210.0 * FOOT, ..ap };
+            assert_eq!(feet(turned("knob_ap_alt_sel", 1, valley)), -200.0);
+            assert_eq!(feet(turned("knob_ap_alt_sel", -1, valley)), -300.0);
+            let sea = turned("knob_ap_alt_sel", 3, valley);
+            assert_eq!(sea.altitude.to_bits(), 0.0_f64.to_bits(), "not -0");
             assert_eq!(turned("knob_dg_heading_bug", 3, ap), AutopilotCommand { heading: 103.0, ..ap });
             assert_eq!(turned("knob_dg_heading_bug", -101, ap).heading, 359.0);
             for name in ["knob_ap_alt_sel", "knob_dg_heading_bug"] {
