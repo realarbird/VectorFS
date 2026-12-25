@@ -612,6 +612,16 @@ fn report_what_t3_s_circuit_was_doing_when_it_paused() {
     }
 }
 
+/// Not a gate: T3's whole circuit with the solves that fail going on (m7-ground-pauses.md, P4).
+#[test]
+#[ignore = "a trial, about 70 s in release"]
+fn report_t3_s_circuit_with_the_failing_solves_going_on() {
+    let ((), on) = super::ground_pauses::going_on(|| t3(Course::Circuit));
+    let mut all = super::ground_pauses::WentOn::default();
+    all.add(&on);
+    println!("T3's circuit passes; {}", all.text());
+}
+
 // ---------------------------------------------------------------------------------------------
 // T4.
 

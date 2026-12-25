@@ -129,3 +129,103 @@ fn report_p3_how_often_a_parked_player_is_paused() {
         all.iter().filter(|p| p.off).count()
     );
 }
+
+/// The trial's rounds: 84 of 48 sweeps in all, 4,032 (m7-ground-pauses.md says why).
+pub(super) const ROUNDS: usize = 84;
+
+/// What the solves that went on took and left.
+#[derive(Default)]
+pub(super) struct WentOn {
+    /// How many took each number of rounds.
+    rounds: BTreeMap<usize, usize>,
+    left: f64,
+}
+
+impl WentOn {
+    pub(super) fn add(&mut self, solves: &[(usize, f64)]) {
+        for &(rounds, left) in solves {
+            *self.rounds.entry(rounds).or_default() += 1;
+            self.left = self.left.max(left);
+        }
+    }
+
+    pub(super) fn text(&self) -> String {
+        let all: usize = self.rounds.values().sum();
+        let by: Vec<_> = self.rounds.iter().map(|(r, n)| format!("{r}: {n}")).collect();
+        format!("{all} solves went on, at most {:.1e} m/s left; by rounds, {}", self.left, by.join(", "))
+    }
+}
+
+/// `run` with [`ROUNDS`] allowed on this thread: what it gives, and the solves that went on.
+pub(super) fn going_on<R>(run: impl FnOnce() -> R) -> (R, Vec<(usize, f64)>) {
+    pauses::WENT_ON.with(|w| w.borrow_mut().clear());
+    pauses::MORE_ROUNDS.with(|m| m.set(ROUNDS - 1));
+    let out = run();
+    pauses::MORE_ROUNDS.with(|m| m.set(0));
+    (out, pauses::WENT_ON.with(|w| w.take()))
+}
+
+/// A parked start flown to its end or its first pause: the ticks it flew, and why it stopped.
+fn flown(
+    a: AircraftDefinition,
+    (idle, kt, from, rough): (bool, f64, f64, bool),
+    ticks: usize,
+) -> (usize, Option<PauseReason>) {
+    let _admit = Admit::new();
+    let env = windy(range(), kt, from, rough);
+    let (state, c) = if idle {
+        runway_ready(&a, &env, &parked())
+    } else {
+        create_state_with_systems(&a, &env, &parked(), 0.0, SystemsInitialCondition::ColdAndDark)
+    }
+    .unwrap();
+    let mut engine = SimulationEngine::from_state(env, state, c, a).unwrap();
+    engine.paused = false;
+    for tick in 0..ticks {
+        if engine.step().unwrap().paused {
+            return (tick, engine.pause_reason.clone());
+        }
+    }
+    (ticks, None)
+}
+
+#[test]
+#[ignore = "a trial (m7-ground-pauses.md, P4), some minutes in release"]
+fn report_p4_parked_with_the_failing_solves_going_on() {
+    let mut all = WentOn::default();
+    let mut paused = 0;
+    let short =
+        MODELS.map(|(name, make)| (name, make, vec![(false, false)], vec![3.0, 5.0, 7.0, 10.0, 15.0], 360));
+    let ways = vec![(false, false), (true, false), (false, true), (true, true)];
+    let long = ("no strips", MODELS[0].1, ways, vec![0.0, 3.0, 5.0, 10.0, 15.0, 25.0], 7200);
+    for (name, make, ways, speeds, ticks) in short.into_iter().chain([long]) {
+        for (idle, rough) in ways {
+            let mut here = WentOn::default();
+            let (mut stopped, mut flew) = (vec![], 0);
+            for &kt in &speeds {
+                let rows = in_order(48, threads(), |k| {
+                    let from = 7.5 * k as f64;
+                    let (end, on) = going_on(|| flown(make(), (idle, kt, from, rough), ticks));
+                    (kt, from, end, on)
+                });
+                for (kt, from, (ticks, why), on) in rows {
+                    here.add(&on);
+                    all.add(&on);
+                    flew += ticks;
+                    stopped.extend(why.map(|why| format!("    {kt} kt from {from}°, tick {ticks}: {why:?}")));
+                }
+            }
+            let how = if idle { "at idle" } else { "cold and dark" };
+            let air = if rough { "gusts and turbulence" } else { "steady wind" };
+            println!(
+                "{name}, {how}, {air}, {} s: {} pause in {flew} ticks; {}",
+                ticks / 120,
+                stopped.len(),
+                here.text()
+            );
+            stopped.iter().for_each(|s| println!("{s}"));
+            paused += stopped.len();
+        }
+    }
+    println!("all: {paused} pause; {}", all.text());
+}

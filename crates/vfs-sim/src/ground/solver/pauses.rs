@@ -17,6 +17,42 @@ fn left(c: &Captured, sweeps: usize) -> f64 {
     super::capture::residual(&outcome).unwrap_or_else(|| panic!("{outcome:?}"))
 }
 
+thread_local! {
+    /// The trial (m7-ground-pauses.md): how many more rounds of [`SWEEPS`] a solve that misses its
+    /// limit may take. None, unless a test asks.
+    pub(crate) static MORE_ROUNDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The solves that went on: the rounds each took in all, and what it left, m/s.
+    pub(crate) static WENT_ON: std::cell::RefCell<Vec<(usize, f64)>> = const { std::cell::RefCell::new(vec![]) };
+}
+
+/// The trial: a solve that `failed` its limit goes on for whole rounds until it meets it or runs
+/// out of them. It's flown again from its start with the longer budget, which is the same sweeps.
+pub(super) fn gone_on(
+    a: &Matrix,
+    velocity: [f64; ROWS],
+    limits: [Limits; WHEELS],
+    stop: Option<Stop>,
+    energy: f64,
+    failed: Result<Solution, Failure>,
+) -> Result<Solution, Failure> {
+    let more = MORE_ROUNDS.with(std::cell::Cell::get);
+    if more == 0 || !matches!(failed, Err(Failure::NotConverged { .. })) {
+        return failed;
+    }
+    let mut outcome = failed;
+    for rounds in 2..=1 + more {
+        SWEEP_BUDGET.with(|b| b.set(rounds * SWEEPS));
+        outcome = sweep(a, velocity, limits, stop, energy, true);
+        SWEEP_BUDGET.with(|b| b.set(SWEEPS));
+        if !matches!(outcome, Err(Failure::NotConverged { .. })) || rounds == 1 + more {
+            let left = super::capture::residual(&outcome).unwrap_or(f64::NAN);
+            WENT_ON.with(|w| w.borrow_mut().push((rounds, left)));
+            break;
+        }
+    }
+    outcome
+}
+
 /// What the test's copy of the sweeps may do that the solver doesn't.
 #[derive(Clone, Copy, PartialEq)]
 enum Try {
