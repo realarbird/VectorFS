@@ -357,3 +357,46 @@ I'm least sure of 3. In the G6 diagnosis more stick also pushed the nose down ha
 | A flight or a row that should be the same to the bit isn't | The code is wrong. The run is void, and both are said |
 
 "P3 stops" means that the script's own test finds the rotation stopped within its 20 s. The rule isn't changed after this, whatever comes out.
+
+## A fourth arm, and more of the source: written before run 154 was read
+
+The lead read TN 2445's figures 21 and 22 too, and went further up them than I had. This section was written while run 154 was flying or committed unread. Force square to the surface over the whole wind's pressure, worked out from lift and drag:
+
+| Surface | Yaw | α | The lead's | Mine | The wind's true angle |
+| --- | --- | --- | --- | --- | --- |
+| Plate | 45° | 28° | 0.97 | 0.97 | 19° |
+| Plate | 45° | 32° | 1.06 | 1.06 | 22° |
+| Plate | 45° | 35° | 1.13 | 1.13 | 24° |
+| Plate | 45° | 40° | 1.23 | 1.21 | 27° |
+| Plate | 45° | 45° | 1.28 | 1.28 | 30° |
+| 0012 | 45° | 45° | 1.21 | not read | 30° |
+| 0012 | 60° | 45° | 0.77 | 0.77 | 21° |
+| 0012 | 75° | 45° | 0.30 | not read | 11° |
+
+**I'd seen the lead's numbers before I read mine,** so it isn't a blind check. By eye, good to 0.03 at best. From 40° mine are the middle of what lift alone and drag alone give, which are 0.11 to 0.25 apart.
+
+**What it says about the rule that's offered:**
+- **At 45° of yaw it's about 30% too weak at α 40 to 45°,** and not the 15% that I gave from the reading at 28°. A plate yawed 15°, at nearly the same true angle, gives 0.87. So the force of a stalled plate doesn't go by the true angle alone.
+- At 60° it's about 15% too weak. At 75° it's too strong, which is the slow fin's fault in run 151.
+- **The first rule is nearer at 45° and too strong from 60°,** if an unyawed surface gives about 1.05 at 45°, which this report doesn't have.
+- **P3's tail is yawed 42 to 51°, so the source there is above the rule that's offered, and near or above the first one.** Both forms are more likely too weak in P3 than too strong.
+
+**So one more arm, at the lead's request:**
+
+| Arm | The rule is on | |
+| --- | --- | --- |
+| 4 | The tail | The first rule (the strip's own angle), with R from the oncoming wind. Flown beside arm 1 again, as the second set |
+
+It's to see whether the answer leans on the form. **Neither form is offered because of how it flies.** If the form turns out to matter, the next step is the report's own table by α and yaw, as a new rule with its own review. That isn't started.
+
+**Predicted, with run 154 unread:**
+1. In P3's last state the tail's C_m comes to −0.57 to −0.61, from −0.544 with the offered rule.
+2. P3 stops in arm 4 if it stops in arm 2, and not otherwise.
+3. P1 to P4 come out on the same side of G5 and G6 as in arm 2, and their turns to stop are within 0.3 of arm 2's.
+4. The solver refuses nothing, and the flights with no tail strip past its stall are the same to the bit.
+
+| If | Then |
+| --- | --- |
+| P3 stops in arms 2 and 4 | The answer doesn't lean on the form |
+| It stops in one of them | The form matters, and nothing is claimed for the spin until the source's own numbers are used |
+| It stops in neither | The tail's missing wind isn't what holds P3, by either form |
