@@ -7,6 +7,16 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 22:45 UTC:** the second revision and the ground pauses' 8 rounds are with Antigravity as one request (bus `2eb8da5e`). **The long reruns, the spins and the scripts stay held until the lead says its answer.** Nothing that ships has changed.
+- **The jump at 180° is measured** (m7-jump-at-180.md, runs 189 to 192 and 196). It has to be repaired before any strips' airplane is released on the ground, and before the section past 90°. Four ways are in the note. I'd try A and B side by side in test code, with B's blend written down first. **It waits for the lead's ruling, and no solver code is written.**
+- **Always park from a settled stand:** 5 s in still air on the brakes, then the weather (`stood` in `strips/ground_pauses.rs`). `create_state` at 0 airspeed moves with the wind, and at 0 speed there's no weight on the wheels. Players have the first one today. The lead has taken it, with `trim.rs`. A test-only switch, `DRIFTING_START`, will come for `a_known_pause_is_logged_and_timed`.
+- **How the airplane stands** (m7-parked-attitude.md, run 193): 3.9 to 4.1° nose-down in all three versions, the players' among them. A real one stands about 5° nose-up. A report only.
+- **The section past 90°** (m7-section-past-90-plan.md): the lead's four yeses and additions are in, with runs 194 and 195. In a tailwind the stick and pedals push the right way. The rudder's numbers from straight behind wait for the jump's repair.
+- **By-hand reports from before the second revision leave its tables out** (`before_the_tables`). Runs 149, 158 and 159 come out the same with it, line for line.
+- **The lead's creep** (m7-ground-pauses.md, run 197) doesn't show on flat ground, so I haven't got the lead's start. Asked.
+- **Then, once the hold is off:** J1b, GF3 back on the profile against its new run, the four spin ways on the revision, and run 160's flat spins with the measured section.
+- Next free number in m7-strip-runs: 198.
+
 **25 December, 21:20 UTC:** the lead has ruled on the 16:00 three, and the work since then is below. Nothing that ships has changed.
 - **The second revision's tables are in the profile** (`1e988371`), on form 5, with the lead's check a recorded as failed. By the lead's rule no sixth form is tried. **R1 to R6 and R8 pass. R7 fails on the fin,** on an older fault and not this revision's.
 - **Its blind test fails by 0.9°** (prediction 2, flight 90: 15.1°, where 16 to 22 was fixed). By the note's own rule it goes back to review. **So the long reruns, the spins and the scripts are not started. They wait for the lead's answer.** Prediction 3 holds.
@@ -17,7 +27,7 @@ from "Where things stand" down is the 16 December record, kept as it was.
   - **The jump at 180°.** The solver changes its answer all at once as a surface's air comes from behind and crosses 180°. It's in the fin and the wing (runs 183, 184), and a parked airplane in a tailwind sits there.
   - The lift that comes back past the stall as change 4's 10° fade runs out.
   - A fixed surer entry without the aileron, and the elevator's 28°, which has no source past 25°.
-- Next free number in m7-strip-runs: 189.
+- Next free number in m7-strip-runs: 189. (Now 198: see 22:45 above.)
 
 **25 December, 16:00 UTC:** three results, and each needs the lead. Nothing that ships has changed.
 - **The manufacturer's inertia is a large part of P3** (m7-spins-on-the-manufacturers-inertia.md, run 170). With all three numbers every light spin stops: P3 in 0.57 turns if none of the 838 kg is fuel, 1.34 if 76 kg is. The source doesn't say. The skid stays. **Ours matches a published set that's most likely a Cessna 182's.** Next: a 172's inertia from its own weights and arms, sources only.
