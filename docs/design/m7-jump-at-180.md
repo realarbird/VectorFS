@@ -64,7 +64,7 @@ At `81903a1d`, committed unread as `29bffe85`. The table above stays as it was w
 - **The wing's.** From straight behind both halves cross at level pitch. With the wind 30° to one side, one half crosses at −0.86° and the other at +0.87°, each with about 750 N m of roll. Between those two pitches the airplane is rolled by that much, one way.
 - **The tail's.** With the wind within 45° of straight behind, it steps near −2.9, −2.3, +1.35 and +1.7°. The largest is 490 N m in pitch and 108 N down, which is an arm of 4.5 m, the tail's. The wing's wake moves it: when the wing's wake flips, at level pitch, it carries the tail back across too.
 
-**Where the airplane stands.** Our parked airplane is nose-down by 3.95° at full fuel and 4.09° light. Its nose wheel reaches 0.13 m less far down than the mains do. The nearest step is the tail's at −2.9°, 1.05° above it. I haven't checked how a real one stands, and if the gear is ever changed toward level, it stands where the wing's own step is.
+**Where the airplane stands.** Our parked airplane is nose-down by 3.95° at full fuel and 4.09° light. Its nose wheel reaches 0.13 m less far down than the mains do. The nearest step is the tail's at −2.9°, 1.05° above it. A real one stands about 5° nose-up (m7-parked-attitude.md, written later). There it would be over 3° above the tail's last step.
 
 **What the map can't say.** I chose −4° as its lower end before knowing where the airplane stands, and that's right at the edge. So a step just below isn't seen. It's also a level, steady wind, and gusts have rising and sinking air in them. In a 25 kt wind, 1.05° is 0.46 kt of it.
 
