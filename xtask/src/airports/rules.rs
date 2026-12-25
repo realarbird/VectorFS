@@ -37,7 +37,7 @@ const FAA_COUNTRIES: [&str; 10] = ["US", "PR", "VI", "GU", "AS", "MP", "UM", "MH
 
 pub type Counts = BTreeMap<String, u64>;
 
-fn count(counts: &mut Counts, why: &str) {
+pub fn count(counts: &mut Counts, why: &str) {
     *counts.entry(why.to_owned()).or_default() += 1;
 }
 
@@ -66,9 +66,14 @@ fn middle([p, q]: [Point; 2]) -> Point {
     [(p[0] + q[0]) / 2.0, wrap(p[1] + wrap(q[1] - p[1]) / 2.0)]
 }
 
+/// The turn from one bearing to another, degrees, clockwise.
+pub fn turn(from: f64, to: f64) -> f64 {
+    (to - from + 180.0).rem_euclid(360.0) - 180.0
+}
+
 /// The angle between two bearings, degrees.
 fn apart(a: f64, b: f64) -> f64 {
-    ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
+    turn(b, a).abs()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -150,7 +155,7 @@ fn surface(text: &str) -> Option<Surface> {
 }
 
 /// A runway end's name without leading zeros, so "9L" and "09L" are one.
-fn plain(id: &str) -> String {
+pub fn plain(id: &str) -> String {
     let id = id.trim().to_uppercase();
     let zeros = id.len() - id.trim_start_matches('0').len();
     let keep =
@@ -167,7 +172,7 @@ fn number(id: &str) -> Option<f64> {
 }
 
 /// "Moundville" for the FAA's "MOUNDVILLE".
-fn title(text: &str) -> String {
+pub fn title(text: &str) -> String {
     let word = |w: &str| {
         let mut letters = w.chars();
         letters.next().map_or(String::new(), |first| {

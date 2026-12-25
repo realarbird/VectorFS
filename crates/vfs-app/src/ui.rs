@@ -20,7 +20,7 @@ use vfs_world::airports::{Airport, Runway};
 use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 
-use crate::{dev, flight};
+use crate::{dev, flight, panel};
 
 /// Standard ICAO / WMO conversion: 1 inHg = 33.86389 hPa (`25.4 mmHg * 133.322387415 Pa/mmHg / 100`).
 const HPA_PER_INHG: f64 = 33.863_89;
@@ -138,7 +138,7 @@ impl LiveFlightSummary {
         let ias_kt = finite_or(s.ias.max(0.0) / KNOT, 0.0);
         let on_ground = s.weight_on_wheels || snapshot.state.contact_mode;
         let airspeed_regime = airspeed_regime(on_ground, s.ias, snapshot.controls.flaps, aircraft).to_owned();
-        let heading_mag_deg = normalize_deg(s.heading);
+        let heading_mag_deg = finite_or(panel::magnetic_heading_deg(s), 0.0);
         let track_true_deg = normalize_deg(s.track);
 
         let fuel_kg = finite_or(snapshot.state.fuel.max(0.0), 0.0);
@@ -446,6 +446,7 @@ impl UiController {
         waiting_for_terrain: bool,
     ) -> RouteResult {
         let was_modal = self.handle.is_modal();
+        let was_typing = self.handle.is_typing();
         let action = self.handle.handle_screen_event(event);
         let is_modal = self.handle.is_modal();
 
@@ -475,7 +476,7 @@ impl UiController {
                 ..
             } => false,
             WindowEvent::KeyboardInput { event: KeyEvent { state: ElementState::Pressed, .. }, .. } => {
-                was_modal || is_modal || action.is_some()
+                was_modal || is_modal || was_typing || action.is_some()
             }
             WindowEvent::MouseInput { state: ElementState::Pressed, .. } | WindowEvent::MouseWheel { .. } => {
                 was_modal || is_modal || self.handle.wants_pointer()
@@ -1037,7 +1038,8 @@ mod tests {
         assert!((kjac_sum.altitude_agl_ft() - 889.0).abs() < 1e-6);
         assert!((kjac_sum.airspeed_kt() - 108.0).abs() < 1e-6);
         assert_eq!(kjac_sum.airspeed_regime(), "IAS · Cruise");
-        assert!((kjac_sum.heading_mag_deg() - 194.0).abs() < 1e-6);
+        // 194° true, with 10.5° of easterly variation there in 2026.
+        assert!((kjac_sum.heading_mag_deg() - 183.5).abs() < 0.3, "{}", kjac_sum.heading_mag_deg());
         assert!((kjac_sum.track_true_deg() - 196.0).abs() < 1e-6);
         assert!((kjac_sum.fuel_remaining_gal() - 36.0).abs() < 1e-6);
         assert_eq!(kjac_sum.endurance_hm(), (4, 0));
@@ -1817,6 +1819,59 @@ mod tests {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// The GPS's search over the flight finds the VOR beside Jackson Hole as well as the airport, takes
+    /// the click on it, and leaves the keys to the flight again. `VFS_M8_UI_CAPTURES` keeps its picture.
+    #[test]
+    fn the_direct_to_search_opens_over_the_flight() -> anyhow::Result<()> {
+        let (width, height) = (1920_u32, 1080_u32);
+        let Some(mut capture) = Capture::for_test(width, height) else {
+            return Ok(());
+        };
+        let summary = LiveFlightSummary::default();
+        let (pass, handle) = UiOverlayPass::new(capture.gpu(), CAPTURE_FORMAT, width, height, summary)?;
+        capture.renderer_mut().add_overlay(Box::new(pass));
+        let up = vfs_render::glam::Vec3::X;
+        let inputs = vfs_render::FrameInputs {
+            eye_ecef: vfs_render::glam::DVec3::from(vfs_core::geodesy::to_ecef(0.0, 0.0, 300.0)),
+            forward: vfs_render::glam::Vec3::Z,
+            up,
+            fov_y: 55_f32.to_radians(),
+            sun: up,
+            exposure: vfs_render::Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let before = capture.frame(&inputs)?;
+        assert!(!handle.is_typing());
+        let here = vfs_core::geodesy::Geodetic { lat: 0.761, lon: -1.932, altitude: 2_500.0 };
+        handle.with_in_flight_mut(|hud| {
+            hud.open_direct_to(std::sync::Arc::new(crate::places::Places { here }));
+            assert!(hud.type_direct_to("jac"));
+        });
+        assert!(handle.is_typing() && !handle.is_modal());
+        let pixels = capture.frame(&inputs)?;
+        assert!(pixels != before, "the search draws nothing");
+        if let Some(dir) = std::env::var_os("VFS_M8_UI_CAPTURES").map(std::path::PathBuf::from) {
+            std::fs::create_dir_all(&dir)?;
+            write_rgba_png(&dir.join("direct-to.png"), width, height, &pixels)?;
+        }
+        // The second result, under the box.
+        let device_id = winit::event::DeviceId::dummy();
+        let position = winit::dpi::PhysicalPosition::new(900.0, 160.0 + 4.0 + 44.0 * 1.5);
+        handle.handle_screen_event(&WindowEvent::CursorMoved { device_id, position });
+        assert!(handle.wants_pointer());
+        let press = WindowEvent::MouseInput {
+            device_id,
+            state: ElementState::Pressed,
+            button: winit::event::MouseButton::Left,
+        };
+        let action = handle.handle_screen_event(&press);
+        assert_eq!(action, Some(UiEventAction::InFlight(InFlightAction::DirectTo)));
+        let chosen = handle.with_in_flight_mut(|hud| hud.take_direct_to()).unwrap();
+        assert_eq!((chosen.icao.as_str(), chosen.station.is_some()), ("JAC", true));
+        assert!(!handle.is_typing());
         Ok(())
     }
 

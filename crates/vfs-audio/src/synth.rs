@@ -14,6 +14,7 @@ use crate::cue::{Cue, Listener, toggle};
 use crate::dsp::{
     Biquad, Noise, Shape, Smooth, advance, band, below, coefficient, decay, noise_gain, smoothstep,
 };
+use crate::radio::Voice;
 
 /// Below this a gear leg is off the ground, as in the sensor model's weight-on-wheels test.
 const CONTACT_N: f32 = 50.0;
@@ -230,6 +231,7 @@ pub struct Synth {
     cabin_engine: Biquad,
     exterior_engine: Biquad,
     prop_noise: Biquad,
+    radio: Voice,
 }
 
 impl Synth {
@@ -299,6 +301,7 @@ impl Synth {
             cabin_engine: lp(950.0),
             exterior_engine: lp(7_000.0),
             prop_noise: bp(900.0, 0.8),
+            radio: Voice::new(rate),
         }
     }
 
@@ -316,6 +319,7 @@ impl Synth {
             }
             self.seen = Some(cue);
         }
+        self.radio.hear(cue.radio);
         self.cue = cue;
     }
 
@@ -575,7 +579,11 @@ impl Synth {
             wind_r = blend(1);
         }
 
-        let mono = cabin * mono_cabin + outside * mono_exterior;
+        let mut mono = cabin * mono_cabin + outside * mono_exterior;
+        // Nothing on the radio leaves the rest as it is, bit for bit.
+        if let Some(radio) = self.radio.sample() {
+            mono += cabin * radio;
+        }
         let l = master * (mono + wind_l + left);
         let r = master * (mono + wind_r + right);
         (limit(l), limit(r))

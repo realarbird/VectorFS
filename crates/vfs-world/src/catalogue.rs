@@ -24,6 +24,17 @@ pub struct Catalogue {
     places: Vec<Place>,
 }
 
+/// A runway end as the app draws it: where it is and the other end, latitude and longitude in
+/// radians, its height over the sea, and how far in its threshold is, metres.
+pub(crate) struct RunwayEnd {
+    pub near: (f64, f64),
+    pub far: (f64, f64),
+    pub elevation: f64,
+    pub displaced: f64,
+    /// The height of the pavement there as surveyed.
+    pub surveyed: f64,
+}
+
 /// What finding an airport needs, worked out once.
 struct Place {
     /// Its name, city and country in `fold`'s letters, each word after a space.
@@ -99,6 +110,34 @@ impl Catalogue {
         Some(self.entry(found))
     }
 
+    /// The runway end `end` of the airport `ident` names. Its length and bearing aren't worked out:
+    /// that's most of what a `Runway` takes, and what stands by a runway has no use for them.
+    pub(crate) fn end(&self, ident: &str, end: &str) -> Option<RunwayEnd> {
+        let row = self.by_ident(ident)?.row();
+        let (runway, side) =
+            row.runways.iter().find_map(|r| Some((r, r.ids.iter().position(|id| same_end(id, end))?)))?;
+        let surveyed = f64::from(runway.heights[side]) / 10.0;
+        Some(match typed(ident) {
+            Some(airport) => {
+                let r = airport.runways.iter().find(|r| same_end(&r.id, end))?;
+                RunwayEnd {
+                    near: (r.lat, r.lon),
+                    far: (r.end_lat, r.end_lon),
+                    elevation: r.elevation,
+                    displaced: r.displaced.unwrap_or(0.0),
+                    surveyed,
+                }
+            }
+            None => RunwayEnd {
+                near: radians(runway.ends[side]),
+                far: radians(runway.ends[1 - side]),
+                elevation: height(runway, side),
+                displaced: f64::from(runway.displaced[side]) / 10.0,
+                surveyed,
+            },
+        })
+    }
+
     /// The airport with exactly this code: its ident, else its ICAO, IATA, local or GPS code.
     /// Case and the space around it don't matter.
     pub fn by_exact_code(&self, code: &str) -> Option<Entry<'_>> {
@@ -109,6 +148,11 @@ impl Catalogue {
         let ranked =
             |e: Entry| e.code_rank(&code).filter(|rank| *rank < 4).map(|r| (r, e.row().kind, e.index));
         self.entries().filter_map(ranked).min().map(|(.., index)| self.entry(index))
+    }
+
+    /// The name of the country with the two-letter `code`, or the code where nobody has one.
+    pub fn country<'a>(&'a self, code: &'a str) -> &'a str {
+        self.table.countries.get(code).map_or(code, String::as_str)
     }
 
     /// The airports `query` finds, best first and at most `limit`: a code, words of a name, city
@@ -221,8 +265,7 @@ impl<'a> Entry<'a> {
     }
 
     pub fn country(self) -> &'a str {
-        let code = &self.row().country;
-        self.catalogue.table.countries.get(code).map_or(code.as_str(), String::as_str)
+        self.catalogue.country(&self.row().country)
     }
 
     /// Its latitude and longitude, radians.
@@ -238,10 +281,8 @@ impl<'a> Entry<'a> {
     /// The airport as the app flies it, or none where no runway of it is usable. The six typed-in
     /// airports are theirs (`airport_data.rs`).
     pub fn airport(self) -> Option<Airport> {
-        // Made once: a search asks for fifty airports at a time.
-        static TYPED: OnceLock<Vec<Airport>> = OnceLock::new();
         let row = self.row();
-        if let Some(typed) = TYPED.get_or_init(airports).iter().find(|a| a.icao == row.ident) {
+        if let Some(typed) = typed(&row.ident) {
             return Some(typed.clone());
         }
         let runways: Vec<Runway> = row.runways.iter().flat_map(ends).collect();
@@ -255,14 +296,30 @@ impl<'a> Entry<'a> {
     }
 }
 
+/// Whether two names are one runway end's: the typed-in Los Angeles has "6L" for "06L".
+pub fn same_end(a: &str, b: &str) -> bool {
+    a.trim_start_matches('0') == b.trim_start_matches('0')
+}
+
+/// The typed-in airport `ident` names.
+fn typed(ident: &str) -> Option<&'static Airport> {
+    // Made once: a search asks for fifty airports at a time.
+    static TYPED: OnceLock<Vec<Airport>> = OnceLock::new();
+    TYPED.get_or_init(airports).iter().find(|a| a.icao == ident)
+}
+
+/// How high the app has a row's runway at `end`, metres over the sea. A raised one's tiles hold
+/// heights over the ellipsoid, and the app reads them as over the sea. Until they're corrected the
+/// runway goes up or down with its ground.
+fn height(row: &RunwayRow, end: usize) -> f64 {
+    let raise = if row.raised { f64::from(row.geoid[end]) / 100.0 } else { 0.0 };
+    f64::from(row.heights[end]) / 10.0 + raise
+}
+
 /// A row's two ends, each as the runway it starts.
 fn ends(row: &RunwayRow) -> [Runway; 2] {
     let at = row.ends.map(radians);
     let undulation = row.geoid.map(|cm| f64::from(cm) / 100.0);
-    // Its tiles hold heights over the ellipsoid, and the app reads them as over the sea. Until
-    // they're corrected the runway goes up or down with its ground.
-    let height =
-        |end: usize| f64::from(row.heights[end]) / 10.0 + if row.raised { undulation[end] } else { 0.0 };
     [(0, 1), (1, 0)].map(|(near, far)| {
         let mut runway = Runway::between(at[near], at[far]);
         let fixtures = Fixtures(&row.fixtures[near]);
@@ -270,8 +327,8 @@ fn ends(row: &RunwayRow) -> [Runway; 2] {
         dress.estimated_heights = row.estimated_heights;
         dress.estimated_width = row.estimated_width;
         runway.id.clone_from(&row.ids[near]);
-        runway.elevation = height(near);
-        runway.end_elevation = height(far);
+        runway.elevation = height(row, near);
+        runway.end_elevation = height(row, far);
         runway.width = f64::from(row.width) / 10.0;
         runway.displaced = Some(f64::from(row.displaced[near]) / 10.0);
         runway.undulation = Some(undulation[near]);
@@ -306,7 +363,7 @@ fn up((lat, lon): (f64, f64)) -> [f64; 3] {
 
 /// Adds `text`'s words to `out`, each after a space, in lower case without accents. Apostrophes
 /// join what they part ("O'Hare" is "ohare"), and anything else between letters parts them.
-fn fold(text: &str, out: &mut String) {
+pub(crate) fn fold(text: &str, out: &mut String) {
     let mut fresh = true;
     for c in text.chars() {
         // An apostrophe, or an accent written after its letter.

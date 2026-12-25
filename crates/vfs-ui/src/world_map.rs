@@ -21,7 +21,7 @@ use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 use std::sync::Arc;
 
 use crate::airport_chart::Chart;
-use crate::airport_finder::{AirportSource, Finder, fit};
+use crate::airport_finder::{AirportSource, Finder, MAP_WORDS, fit};
 use crate::fonts::{TextSpec, UiFonts, format_thin_grouped_int};
 use crate::tokens;
 
@@ -135,6 +135,8 @@ pub struct AirportChoice {
     pub first_runway: usize,
     /// Why it can't be flown from, where it can't.
     pub unusable: Option<String>,
+    /// Its kind and frequency, where it's a radio station and no airport.
+    pub station: Option<String>,
 }
 
 impl AirportChoice {
@@ -2425,7 +2427,7 @@ impl WorldMapPlanner {
             &RoundedRect::from_rect(sbox.inset(0.75), tokens::RADIUS_SM),
         );
         if self.source.is_some() {
-            self.finder.draw(scene, fonts, sbox);
+            self.finder.draw(scene, fonts, sbox, MAP_WORDS);
         } else {
             fonts.draw_text(
                 scene,
