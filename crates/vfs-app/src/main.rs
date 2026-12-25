@@ -59,7 +59,9 @@ mod locations;
 mod log_file;
 mod map_airports;
 mod model;
+mod panel;
 mod pavement;
+mod places;
 mod presets;
 mod scenery;
 mod settings;
@@ -79,6 +81,7 @@ use vfs_core::systems::SystemsInitialCondition::{ColdAndDark, Running};
 
 use anyhow::{Context, Result, ensure};
 use cockpit::Grip;
+use panel::Pressed;
 use vfs_audio::{Cue, Listener};
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::{DEG, FOOT, KNOT};
@@ -229,6 +232,19 @@ fn credits(buildings: bool, snow: bool) -> Vec<String> {
         lines.push(vfs_world::snow::ATTRIBUTION.to_owned());
     }
     lines
+}
+
+/// Leaves the scenery's buildings out of the footprints of `kit`'s at `airport`.
+fn exclude_kit(
+    scenery: Option<&scenery::Scenery>,
+    kit: &kit::WindowKit,
+    airport: &vfs_world::airports::Airport,
+) {
+    if let Some(scenery) = scenery
+        && let Err(error) = scenery.set_exclusions(clearing::exclusions(kit.kit(), airport))
+    {
+        log::warn!("{} airport kit: the scenery keeps its buildings there: {error:#}", airport.icao);
+    }
 }
 
 /// The window's credits: `credits`, and the pavement's own line while a layout generated from the
@@ -1401,11 +1417,10 @@ fn capture_airport(
     }
     let view_layout = capture.renderer_mut().view_layout().clone();
     let mut kit_passes = Vec::new();
-    let mut airport_kit = if kjac {
-        kit::AirportKit::new(capture.gpu(), &view_layout, |pass| kit_passes.push(pass))?
-    } else {
-        None
-    };
+    let mut airport_kit =
+        kit::AirportKit::for_airport(capture.gpu(), &view_layout, &airport, None, &[], false, |pass| {
+            kit_passes.push(pass)
+        })?;
     for pass in kit_passes {
         capture.renderer_mut().add_pass(pass);
     }
@@ -1690,6 +1705,9 @@ fn capture_flight(
     flight.set_held(true);
     // At night the lights are on and the panel lit, as a pilot would have them.
     let base = if night { lit(flight.trimmed, &flight.aircraft) } else { flight.trimmed };
+    if let (Some(cockpit), Some(snapshot)) = (&mut cockpit, flight.snapshot()) {
+        cockpit.start_panel(&world.airport, &runway, &snapshot);
+    }
     let (mut joints, mut propeller, mut wheels) = (JointValues::default(), 0.0, [0.0; 3]);
     let chase = Chase::default();
     let started = Instant::now();
@@ -2100,8 +2118,8 @@ struct Shell {
     /// The start airport's runways, and when they were last laid on the surface.
     runways: Option<vfs_airport::AirportController>,
     runways_laid: Option<Instant>,
-    /// Standalone modular airport building kit (KJAC) seated on streamed terrain.
-    kit: Option<kit::AirportKit>,
+    /// Standalone modular airport building kit seated on streamed terrain.
+    kit: Option<kit::WindowKit>,
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
@@ -2196,8 +2214,9 @@ impl Shell {
         runways.controller().set_build_in_background(true);
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
-        let view_layout = renderer.view_layout().clone();
-        self.kit = kit::AirportKit::new(&gpu, &view_layout, |pass| renderer.add_pass(pass))?;
+        let mut kit = kit::WindowKit::new(&mut renderer);
+        kit.move_to(&gpu, &mut renderer, kit::assets_root_for(&world.airport.icao), &world.airport);
+        self.kit = Some(kit);
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
         self.pavement = pavement::PavementLoad::new(&world.airport, self.scenery.is_some());
         // One clock for the trees and the ground.
@@ -2389,16 +2408,15 @@ impl Shell {
             (false, true) => settings::StartState::RunwayReady,
             (false, false) => settings::StartState::FinalApproach,
         };
+        let airport = world.airport.clone();
         if let Some(runways) = &self.runways {
-            runways.set_airport(Some(world.airport.clone()), Some(runway.to_owned()));
+            runways.set_airport(Some(airport.clone()), Some(runway.to_owned()));
             self.runways_laid = None;
         }
-        if let Some(kit) = &mut self.kit {
-            kit.set_airport(&world.airport);
+        if let (Some(cockpit), Some(snapshot)) = (&mut self.cockpit, flight.snapshot()) {
+            cockpit.start_panel(&airport, runway, &snapshot);
         }
-        if let Some(scenery) = &self.scenery {
-            scenery.set_exclusions(clearing::exclusions(self.kit.as_ref(), &world.airport))?;
-        }
+        self.kit_to(&airport);
         flight.set_held(true);
         self.input.set_base(flight.trimmed);
         self.waiting_for_terrain = true;
@@ -2417,6 +2435,18 @@ impl Shell {
             dev.restarted();
         }
         Ok(())
+    }
+
+    /// A flight from `airport` is to start: its kit in place of another airport's, and the scenery's
+    /// buildings left out of that kit's footprints. It can't fail, so the flight either has started
+    /// or hasn't touched the old one's kit.
+    fn kit_to(&mut self, airport: &vfs_world::airports::Airport) {
+        let Some(kit) = &mut self.kit else { return };
+        if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
+            kit.move_to(gpu, renderer, kit::assets_root_for(&airport.icao), airport);
+        }
+        kit.begin(airport);
+        exclude_kit(self.scenery.as_ref(), kit, airport);
     }
 
     fn request(&mut self, request: dev::Request) {
@@ -2563,6 +2593,7 @@ impl Shell {
                     .with_context(|| format!("{error:#}, and the world could not go back"))?;
             }
             self.pavement = previous_pavement;
+            // The kit is still the old flight's: a new one's goes in only once its flight has started.
             if let Some(flight) = &self.flight {
                 flight.thaw();
             }
@@ -2587,8 +2618,30 @@ impl Shell {
         event_loop.exit();
     }
 
+    /// Opens the GPS's search, if it has power.
+    fn ask_direct_to(&mut self) {
+        let here = self.flight.as_ref().and_then(|flight| flight.snapshot()).map(|s| s.sensors.location);
+        if let (Some(here), Some(ui)) = (here, &self.ui)
+            && self.cockpit.as_ref().is_some_and(cockpit::Cockpit::gps_powered)
+        {
+            ui.handle.with_in_flight_mut(|hud| hud.open_direct_to(Arc::new(places::Places { here })));
+        }
+    }
+
+    /// Sends the GPS to what was chosen in its search.
+    fn fly_direct(&mut self) {
+        let chosen = self.ui.as_ref().and_then(|ui| ui.handle.with_in_flight_mut(|hud| hud.take_direct_to()));
+        let here = self.flight.as_ref().and_then(|flight| flight.snapshot()).map(|s| s.sensors.location);
+        if let (Some(place), Some(here), Some(cockpit)) = (chosen, here, &mut self.cockpit) {
+            cockpit.fly_direct(&place, here);
+        }
+    }
+
     /// Lets go of whatever the mouse holds: a cockpit control, the view or the chase camera.
     fn let_go(&mut self) {
+        if let Some(cockpit) = &mut self.cockpit {
+            cockpit.release_panel();
+        }
         if let Some(grip) = self.grip.take() {
             grip.release(&mut self.input);
         }
@@ -2633,6 +2686,7 @@ impl Shell {
             UiEventAction::InFlight(InFlightAction::SelectCamera(CameraMode::Exterior)) => {
                 self.set_cockpit_view(false);
             }
+            UiEventAction::InFlight(InFlightAction::DirectTo) => self.fly_direct(),
             UiEventAction::InFlight(InFlightAction::ToggleMute(muted)) => {
                 self.settings.audio_muted = muted;
             }
@@ -2915,8 +2969,21 @@ impl Shell {
         let mut just_released = false;
         if self.waiting_for_terrain && may_start(world, &snapshot, loading, pavement_settled) {
             self.waiting_for_terrain = false;
-            if let Some(notice) = self.pavement.as_ref().and_then(pavement::PavementLoad::notice) {
+            let pavement = self.pavement.as_ref();
+            if let Some(notice) = pavement.and_then(pavement::PavementLoad::notice) {
                 log::warn!("{notice}");
+            }
+            // The last frame the pavement above could go in: from here on it's what the flight has.
+            if let (Some(kit), Some(gpu)) = (&mut self.kit, &self.gpu)
+                && kit.place(
+                    gpu,
+                    renderer,
+                    kit::assets_root_for(&world.airport.icao),
+                    &world.airport,
+                    pavement,
+                )
+            {
+                exclude_kit(self.scenery.as_ref(), kit, &world.airport);
             }
             flight.release();
             if self.ui.as_mut().is_some_and(ui::UiController::terrain_released_under_modal) {
@@ -2924,7 +2991,7 @@ impl Shell {
             }
             just_released = true;
         }
-        if let Some(kit) = &mut self.kit {
+        if let Some(kit) = self.kit.as_mut().and_then(kit::WindowKit::kit_mut) {
             kit.update(
                 &world.airport,
                 world.terrain().snapshot(),
@@ -2990,7 +3057,8 @@ impl Shell {
             let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer)
                 || self.ui.as_ref().is_some_and(|u| u.handle.wants_pointer());
             let pointed = self.cursor.filter(|_| self.in_cockpit && !self.looking && !over_overlay);
-            let held = self.grip.as_ref().map(cockpit::Grip::interaction);
+            let held = (self.grip.as_ref().map(cockpit::Grip::interaction))
+                .or_else(|| self.cockpit.as_ref()?.held_on_panel());
             let control = held.or_else(|| {
                 pointed.zip(self.cockpit.as_ref()).and_then(|(cursor, cockpit)| {
                     let size = (f64::from(size.width), f64::from(size.height));
@@ -2998,6 +3066,9 @@ impl Shell {
                 })
             });
             let text = control.map(|control| {
+                if let Some(says) = self.cockpit.as_ref().and_then(|c| c.describe_panel(control)) {
+                    return says;
+                }
                 let wiring = cockpit::Wiring::of(&flight.aircraft, Some(&snapshot));
                 cockpit::describe(
                     control,
@@ -3115,7 +3186,9 @@ impl Shell {
                 self.ui.as_ref().map_or(!self.waiting_for_terrain && !held && !snapshot.paused, |u| {
                     u.audio_active(self.waiting_for_terrain, held, snapshot.paused)
                 });
-            speaker.set(Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active));
+            let radio = self.cockpit.as_ref().map(cockpit::Cockpit::radio).unwrap_or_default();
+            let cue = Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active);
+            speaker.set(Cue { radio, ..cue });
         }
         let mut requests = match &mut self.dev {
             Some(dev) => {
@@ -3247,9 +3320,13 @@ impl ApplicationHandler for Shell {
         // release.
         if let WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Released, .. } =
             event
-            && let Some(grip) = self.grip.take()
         {
-            grip.release(&mut self.input);
+            if let Some(cockpit) = &mut self.cockpit {
+                cockpit.release_panel();
+            }
+            if let Some(grip) = self.grip.take() {
+                grip.release(&mut self.input);
+            }
         }
         if let (Some(dev), Some(window)) = (&mut self.dev, &self.window)
             && dev.on_window_event(window, &event)
@@ -3331,8 +3408,16 @@ impl ApplicationHandler for Shell {
                             && let Some(cursor) = self.cursor
                             && let Some(control) = self.control_under(cursor).cloned()
                         {
-                            let wiring = wiring(self.flight.as_ref());
-                            self.grip = Grip::take(&control, &mut self.input, cursor, wiring);
+                            let pressed = (self.cockpit.as_mut())
+                                .map_or(Pressed::Elsewhere, |cockpit| cockpit.press_panel(&control, cursor));
+                            match pressed {
+                                Pressed::Panel => {}
+                                Pressed::DirectTo => self.ask_direct_to(),
+                                Pressed::Elsewhere => {
+                                    let wiring = wiring(self.flight.as_ref());
+                                    self.grip = Grip::take(&control, &mut self.input, cursor, wiring);
+                                }
+                            }
                         }
                     }
                     MouseButton::Left => self.chase.dragging = pressed,
@@ -3354,8 +3439,12 @@ impl ApplicationHandler for Shell {
                     && notches != 0.0
                     && let Some(control) = self.control_under(cursor).cloned()
                 {
-                    let wiring = wiring(self.flight.as_ref());
-                    cockpit::scroll(&control, notches, self.fine, &mut self.input, wiring);
+                    let on_panel = (self.cockpit.as_mut())
+                        .is_some_and(|cockpit| cockpit.scroll_panel(&control, notches, self.fine));
+                    if !on_panel {
+                        let wiring = wiring(self.flight.as_ref());
+                        cockpit::scroll(&control, notches, self.fine, &mut self.input, wiring);
+                    }
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -3365,6 +3454,9 @@ impl ApplicationHandler for Shell {
                 let height = self.window.as_ref().map_or(1.0, |window| f64::from(window.inner_size().height));
                 if let Some(grip) = &mut self.grip {
                     grip.drag((position.x, position.y), height, self.fine, &mut self.input);
+                }
+                if let Some(cockpit) = &mut self.cockpit {
+                    cockpit.drag_panel((position.x, position.y), self.fine);
                 }
                 self.cursor = Some((position.x, position.y));
                 self.chase.cursor_moved(position.x, position.y);

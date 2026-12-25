@@ -4,10 +4,13 @@
 //! `assets-src/aircraft/trainer180/interaction_map.toml` and drives both the 3D cockpit
 //! instrument atlas and the detached 2D displays.
 
-use vfs_core::geodesy::{Geodetic, distance_bearing};
+use vfs_core::geodesy::Geodetic;
 use vfs_core::math::{DEG, FOOT, KNOT, clamp, wrap_pi, wrap360};
 use vfs_core::systems::{ElectricalLoadKind, SystemsDefinition, SystemsFrame};
 use vfs_core::types::{AutopilotCommand, SensorFrame, SimulationSnapshot, Weather};
+
+use crate::gps::DirectTo;
+use crate::signals::Signals;
 
 /// Pound-mass to US gallons of 100LL Avgas (`6.0 lb/gal` = `2.721554 kg/gal`).
 pub const KG_PER_US_GAL_100LL: f64 = 2.721_554;
@@ -156,8 +159,11 @@ pub struct AvionicsState {
     pub attitude_ref_offset: f64,
     /// Directional gyro cage push-knob (`inst.dg_caged`).
     pub dg_caged: bool,
-    /// Directional gyro accumulated drift + manual sync offset in degrees (`inst.dg_drift_corr_rad`).
+    /// What the directional gyro reads over the true heading, degrees: how it was set, by the
+    /// compass at the start or by hand since, and its drift (`inst.dg_drift_corr_rad`).
     pub dg_drift_deg: f64,
+    /// How far its knob has been turned by hand, degrees.
+    pub dg_turned_deg: f64,
     /// VOR/LOC 1 omni-bearing selector course in degrees (`0.0..360.0`, `nav.obs1_course_deg`).
     pub obs1_course_deg: f64,
     /// Exhaust gas temperature reference bug (`0.0..=1.0`, `inst.egt_ref_bug`).
@@ -186,6 +192,8 @@ pub struct AvionicsState {
     pub nav1_stby_khz: u32,
     /// Course deviation indicator source (`nav.cdi_source`).
     pub cdi_source: CdiSource,
+    /// Where the GPS leads; `None` with nowhere entered.
+    pub direct: Option<DirectTo>,
     /// Moving-map range zoom in nautical miles (`2 | 5 | 10 | 20 | 40`, `avionics.map_range_nm`).
     pub map_range_nm: u32,
     /// Transponder mode (`avionics.xpdr_mode`).
@@ -196,6 +204,8 @@ pub struct AvionicsState {
     pub xpdr_cursor: u8,
     /// Transponder IDENT pulse active (`avionics.xpdr_ident`).
     pub xpdr_ident: bool,
+    /// How much longer it is, seconds.
+    pub xpdr_ident_s: f64,
     /// Total engine Hobbs / recording tach hours.
     pub hobbs_hours: f64,
     /// Elapsed flight timer in seconds.
@@ -217,6 +227,7 @@ impl Default for AvionicsState {
             attitude_ref_offset: 0.0,
             dg_caged: false,
             dg_drift_deg: 0.0,
+            dg_turned_deg: 0.0,
             obs1_course_deg: 194.0,
             egt_ref_bug: 0.68,
             annun_mode: AnnunMode::Brt,
@@ -231,11 +242,13 @@ impl Default for AvionicsState {
             nav1_active_khz: 115_400, // JAC VOR/DME
             nav1_stby_khz: 109_100,   // I-JAC ILS Rwy 19
             cdi_source: CdiSource::Gps,
+            direct: None,
             map_range_nm: 10,
             xpdr_mode: XpdrMode::Alt,
             xpdr_code: 0o1200,
             xpdr_cursor: 0,
             xpdr_ident: false,
+            xpdr_ident_s: 0.0,
             hobbs_hours: 412.6,
             flight_timer_sec: 1_125.0,
             master_bat: true,
@@ -308,6 +321,8 @@ impl AvionicsState {
 #[derive(Clone, Debug, PartialEq)]
 pub struct InstrumentReadings {
     initialized: bool,
+    /// What comes from outside the aircraft, set before each update.
+    pub signals: Signals,
     /// Indicated airspeed in knots (`KIAS`), pitot-lagged (`tau = 0.12 s`).
     pub ias_knots: f64,
     /// True airspeed in knots (`KTAS`).
@@ -326,7 +341,7 @@ pub struct InstrumentReadings {
     pub roll_deg: f64,
     /// Attitude indicator pitch angle in degrees (`+` nose up), including low-vacuum sag.
     pub pitch_deg: f64,
-    /// Directional gyro heading in degrees (`0..360`), including gyro drift.
+    /// Directional gyro heading in degrees (`0..360`): magnetic as set, then with its drift.
     pub dg_heading_deg: f64,
     /// True heading in degrees (`0..360`).
     pub true_heading_deg: f64,
@@ -346,10 +361,16 @@ pub struct InstrumentReadings {
     pub cdi_to_from: ToFromFlag,
     /// Whether glideslope signal is valid (no red `GS` flag).
     pub gs_valid: bool,
+    /// What NAV 1's station sends in Morse, once it's heard.
+    pub nav_ident: Option<String>,
+    /// The DME on NAV 1's frequency: its ident and slant range, nautical miles.
+    pub dme: Option<(String, f64)>,
     /// Distance to active waypoint/threshold in nautical miles.
     pub active_distance_nm: f64,
-    /// Bearing to active waypoint/threshold in degrees (`0..360`).
+    /// Magnetic bearing to active waypoint/threshold in degrees (`0..360`).
     pub active_bearing_deg: f64,
+    /// The magnetic track of the GPS's line here, degrees (`0..360`).
+    pub active_track_deg: f64,
     /// Active waypoint identifier (e.g. `"KJAC"`).
     pub active_waypoint_id: String,
     /// Engine propeller speed in RPM (`0..=3000`).
@@ -447,6 +468,7 @@ impl Default for InstrumentReadings {
     fn default() -> Self {
         Self {
             initialized: false,
+            signals: Signals::default(),
             ias_knots: 78.0,
             tas_knots: 87.0,
             ground_speed_knots: 81.0,
@@ -468,6 +490,9 @@ impl Default for InstrumentReadings {
             gs_valid: true,
             active_distance_nm: 3.1,
             active_bearing_deg: 194.0,
+            active_track_deg: 194.0,
+            nav_ident: None,
+            dme: None,
             active_waypoint_id: "KJAC".to_owned(),
             rpm: 2_380.0,
             fuel_left_gal: 19.2,
@@ -548,18 +573,14 @@ impl InstrumentReadings {
     /// sea-level QNH (`1013.25 hPa`) and default [`AvionicsState`].
     pub fn from_sensors(sensors: &SensorFrame) -> Self {
         let avionics = AvionicsState { altimeter_qnh_hpa: STD_QNH_HPA, ..AvionicsState::default() };
-        Self::from_sensors_with(sensors, &avionics, &NavRunway::default())
+        Self::from_sensors_with(sensors, &avionics)
     }
 
-    /// Builds steady-state [`InstrumentReadings`] from `sensors`, `avionics`, and `target_runway`.
-    pub fn from_sensors_with(
-        sensors: &SensorFrame,
-        avionics: &AvionicsState,
-        target_runway: &NavRunway,
-    ) -> Self {
+    /// Builds steady-state [`InstrumentReadings`] from `sensors` and `avionics`.
+    pub fn from_sensors_with(sensors: &SensorFrame, avionics: &AvionicsState) -> Self {
         let mut readings = Self::default();
         let mut av = avionics.clone();
-        readings.update_from_sensors(sensors, &mut av, target_runway, 0.0, None, None);
+        readings.update_from_sensors(sensors, &mut av, 0.0, None, None);
         readings
     }
 
@@ -570,22 +591,16 @@ impl InstrumentReadings {
         if let Some(ctx) = &snapshot.context {
             av.altimeter_qnh_hpa = ctx.weather.qnh;
         }
-        readings.update(snapshot, &mut av, &NavRunway::default(), 0.0);
+        readings.update(snapshot, &mut av, 0.0);
         readings
     }
 
     /// Steps all instrument needles, capsule lags, gyro drift, and engine gauges by `dt` seconds
-    /// from `snapshot`, `avionics`, and `target_runway`. With the aircraft's systems in the
+    /// from `snapshot` and `avionics`. With the aircraft's systems in the
     /// snapshot, the switches are the simulator's, and the engine, fuel and electrical gauges and
     /// their annunciators read its systems rather than estimating from RPM.
-    pub fn update(
-        &mut self,
-        snapshot: &SimulationSnapshot,
-        avionics: &mut AvionicsState,
-        target_runway: &NavRunway,
-        dt: f64,
-    ) {
-        self.update_wired(snapshot, None, avionics, target_runway, dt);
+    pub fn update(&mut self, snapshot: &SimulationSnapshot, avionics: &mut AvionicsState, dt: f64) {
+        self.update_wired(snapshot, None, avionics, dt);
     }
 
     /// [`Self::update`] for an aircraft wired as `definition` says, so each radio has power only
@@ -595,7 +610,6 @@ impl InstrumentReadings {
         snapshot: &SimulationSnapshot,
         definition: Option<&SystemsDefinition>,
         avionics: &mut AvionicsState,
-        target_runway: &NavRunway,
         dt: f64,
     ) {
         if let Some(systems) = &snapshot.systems {
@@ -608,7 +622,6 @@ impl InstrumentReadings {
         self.step(
             &snapshot.sensors,
             avionics,
-            target_runway,
             dt,
             Some(snapshot.autopilot),
             snapshot.context.as_ref().map(|c| c.weather),
@@ -669,12 +682,11 @@ impl InstrumentReadings {
         &mut self,
         s: &SensorFrame,
         avionics: &mut AvionicsState,
-        target_runway: &NavRunway,
         dt: f64,
         autopilot_override: Option<AutopilotCommand>,
         weather_override: Option<Weather>,
     ) {
-        self.step(s, avionics, target_runway, dt, autopilot_override, weather_override, None, None);
+        self.step(s, avionics, dt, autopilot_override, weather_override, None, None);
     }
 
     /// [`Self::update_from_sensors`], with the engine, fuel and electrical gauges and their
@@ -684,7 +696,6 @@ impl InstrumentReadings {
         &mut self,
         s: &SensorFrame,
         avionics: &mut AvionicsState,
-        target_runway: &NavRunway,
         dt: f64,
         autopilot_override: Option<AutopilotCommand>,
         weather_override: Option<Weather>,
@@ -806,13 +817,21 @@ impl InstrumentReadings {
         self.roll_deg = (s.roll / DEG) * vac_factor + gyro_sag_roll;
         self.pitch_deg = (s.pitch / DEG) * vac_factor + gyro_sag_pitch;
 
+        let turned = wrap_pi((s.heading - self.true_heading_deg) * DEG) / DEG;
         self.true_heading_deg = wrap360(s.heading);
         self.track_deg = wrap360(s.track);
-        if !avionics.dg_caged {
+        if first {
+            // Set to the compass before the flight, and not again by itself.
+            avionics.dg_drift_deg -= self.signals.variation_deg;
+        }
+        if avionics.dg_caged && !first {
+            // Caged, the card stays where it is as the aircraft turns, and goes on from there.
+            avionics.dg_drift_deg -= turned;
+        } else {
             // Realistic ~3 deg / 15 min gyro precession drift
             avionics.dg_drift_deg += dt * (3.0 / 900.0);
-            self.dg_heading_deg = wrap360(self.true_heading_deg + avionics.dg_drift_deg);
         }
+        self.dg_heading_deg = wrap360(self.true_heading_deg + avionics.dg_drift_deg);
 
         // Electric turn coordinator rate gyro (standard rate = 3.0 deg/s)
         let raw_turn_deg_s =
@@ -824,50 +843,45 @@ impl InstrumentReadings {
         self.slip_ball = low_pass(self.slip_ball, target_slip, eff_dt, 0.18);
 
         // Wet magnetic compass with northerly turning dip error
-        let north_dip = -16.0 * s.roll.sin() * (self.true_heading_deg * DEG).cos();
-        let target_compass = wrap360(self.true_heading_deg + north_dip);
-        self.wet_compass_deg = low_pass_angle_deg(self.wet_compass_deg, target_compass, eff_dt, 0.65);
-
-        // 4. Course Deviation Indicator (CDI 1) & Glideslope relative to `target_runway`
-        let [dist_m, brg_rad] = distance_bearing(
-            s.location,
-            Geodetic { lat: target_runway.lat, lon: target_runway.lon, altitude: target_runway.elevation_m },
-        );
-        self.active_distance_nm = (dist_m / 1_852.0).max(0.0);
-        self.active_bearing_deg = wrap360(brg_rad / DEG);
-        self.active_waypoint_id = format!("KJAC RW{}", target_runway.id);
-
-        let selected_course = match avionics.cdi_source {
-            CdiSource::Gps => target_runway.heading_deg,
-            CdiSource::Vloc => avionics.obs1_course_deg,
-        };
-        let course_err_deg = wrap_pi((self.active_bearing_deg - selected_course) * DEG) / DEG;
-        let receiver = match avionics.cdi_source {
-            CdiSource::Gps => self.power.gps,
-            CdiSource::Vloc => self.power.nav_com,
-        };
-        if !receiver {
-            self.cdi_to_from = ToFromFlag::Off;
-            self.cdi_deflection_dots = 0.0;
-            self.gs_deflection_dots = 0.0;
-            self.gs_valid = false;
-        } else {
-            self.cdi_to_from = if course_err_deg.abs() <= 90.0 { ToFromFlag::To } else { ToFromFlag::From };
-            let signed_err = if self.cdi_to_from == ToFromFlag::To {
-                course_err_deg
-            } else {
-                wrap_pi((course_err_deg - 180.0) * DEG) / DEG
-            };
-            // Full scale = 5 deg (2.5 dots -> 2 deg/dot)
-            self.cdi_deflection_dots = clamp(signed_err / 2.0, -2.5, 2.5);
-
-            // 3.0 deg ILS glideslope to threshold elevation + 50 ft TCH
-            let height_above_tdz_m = (s.msl - (target_runway.elevation_m + 15.24)).max(0.0);
-            let gs_angle_deg = height_above_tdz_m.atan2(dist_m.max(50.0)) / DEG;
-            self.gs_valid = self.active_distance_nm <= 18.0 && self.cdi_to_from == ToFromFlag::To;
-            // +dots means glideslope beam is ABOVE aircraft (fly up); 0.35 deg per dot
-            self.gs_deflection_dots = clamp((3.0 - gs_angle_deg) / 0.35, -2.5, 2.5);
+        let magnetic = self.signals.magnetic(self.true_heading_deg);
+        let north_dip = -16.0 * s.roll.sin() * (magnetic * DEG).cos();
+        if let Some(lag) = self.signals.compass_lag() {
+            let target = wrap360(magnetic + north_dip);
+            self.wet_compass_deg = low_pass_angle_deg(self.wet_compass_deg, target, eff_dt, 0.65 * lag);
         }
+
+        // 4. The GPS's way, the course indicator and the glideslope.
+        let leg = avionics.direct.as_ref().map(|direct| direct.leg(s.location));
+        self.active_waypoint_id = avionics.direct.as_ref().map_or(String::new(), |d| d.ident.clone());
+        self.active_distance_nm = leg.map_or(0.0, |leg| leg.distance_nm);
+        self.active_bearing_deg = leg.map_or(0.0, |leg| self.signals.magnetic(leg.bearing_deg));
+        self.active_track_deg = leg.map_or(0.0, |leg| self.signals.magnetic(leg.track_deg));
+
+        let nav1 = self.power.nav_com.then_some(&self.signals.nav1);
+        self.nav_ident = nav1.and_then(|nav| nav.ident.clone());
+        self.dme = nav1.and_then(|nav| nav.dme.clone());
+        let (needle, slope) = match avionics.cdi_source {
+            CdiSource::Gps => {
+                let shown = leg
+                    .filter(|_| self.power.gps)
+                    .map(|leg| (leg.dots, if leg.ahead { ToFromFlag::To } else { ToFromFlag::From }));
+                (shown, None)
+            }
+            CdiSource::Vloc => (
+                nav1.and_then(|nav| nav.course).map(|course| course.needle(avionics.obs1_course_deg)),
+                nav1.and_then(|nav| nav.slope_dots),
+            ),
+        };
+        // Without a signal the needles rest in the middle, under their flags.
+        let (dots, to_from) = needle.unwrap_or((0.0, ToFromFlag::Off));
+        self.cdi_deflection_dots = clamp(dots, -2.5, 2.5);
+        self.cdi_to_from = to_from;
+        self.gs_valid = slope.is_some();
+        self.gs_deflection_dots = clamp(slope.unwrap_or(0.0), -2.5, 2.5);
+
+        // The transponder's IDENT stops by itself.
+        avionics.xpdr_ident_s = (avionics.xpdr_ident_s - dt).max(0.0);
+        avionics.xpdr_ident &= avionics.xpdr_ident_s > 0.0;
 
         // 5. Annunciator Warnings & Snapshot Metadata
         self.location = s.location;

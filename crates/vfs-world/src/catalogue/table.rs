@@ -5,12 +5,11 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
+use crate::columns::{BAD, In, MOST_BYTES, Out};
 use crate::dress::Surface;
 use crate::error::WorldError;
 
 const MAGIC: &[u8; 8] = b"VFSAIR01";
-/// More than the file can ever need to unpack to: a damaged one can't ask for more.
-const MOST_BYTES: u64 = 16 << 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
@@ -87,68 +86,6 @@ impl Words {
         u16::try_from(self.0.binary_search(word).expect("a word of the column")).expect("few words")
     }
 }
-
-#[derive(Default)]
-struct Out(Vec<u8>);
-
-impl Out {
-    fn count(&mut self, n: usize) {
-        self.0.extend(u32::try_from(n).expect("a small table").to_le_bytes());
-    }
-    fn text<'a>(&mut self, lines: impl Iterator<Item = &'a str>) {
-        let mut all = String::new();
-        for line in lines {
-            assert!(!line.contains('\n'), "a line break in {line:?}");
-            all.push_str(line);
-            all.push('\n');
-        }
-        self.count(all.len());
-        self.0.extend(all.bytes());
-    }
-    /// Values with their like bytes together, which deflates better.
-    fn column<const N: usize>(&mut self, values: impl Iterator<Item = [u8; N]> + Clone) {
-        for byte in 0..N {
-            self.0.extend(values.clone().map(|v| v[byte]));
-        }
-    }
-}
-
-struct In<'a>(&'a [u8]);
-
-impl<'a> In<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8], WorldError> {
-        let (taken, rest) = self.0.split_at_checked(n).ok_or(BAD)?;
-        self.0 = rest;
-        Ok(taken)
-    }
-    fn count(&mut self) -> Result<usize, WorldError> {
-        Ok(u32::from_le_bytes(self.take(4)?.try_into().map_err(|_| BAD)?) as usize)
-    }
-    fn text(&mut self) -> Result<Vec<&'a str>, WorldError> {
-        let n = self.count()?;
-        let all = std::str::from_utf8(self.take(n)?).map_err(|_| BAD)?;
-        if all.is_empty() {
-            return Ok(Vec::new());
-        }
-        Ok(all.strip_suffix('\n').ok_or(BAD)?.split('\n').collect())
-    }
-    fn lines(&mut self, n: usize) -> Result<std::vec::IntoIter<&'a str>, WorldError> {
-        let lines = self.text()?;
-        if lines.len() == n { Ok(lines.into_iter()) } else { Err(BAD) }
-    }
-    fn column<const N: usize>(&mut self, n: usize) -> Result<Vec<[u8; N]>, WorldError> {
-        let bytes = self.take(n.checked_mul(N).ok_or(BAD)?)?;
-        Ok((0..n).map(|i| std::array::from_fn(|byte| bytes[byte * n + i])).collect())
-    }
-    fn i32s(&mut self, n: usize) -> Result<Vec<i32>, WorldError> {
-        Ok(self.column(n)?.into_iter().map(i32::from_le_bytes).collect())
-    }
-    fn u16s(&mut self, n: usize) -> Result<Vec<u16>, WorldError> {
-        Ok(self.column(n)?.into_iter().map(u16::from_le_bytes).collect())
-    }
-}
-
-const BAD: WorldError = WorldError::Airports("the file is damaged");
 
 impl Table {
     pub fn encode(&self) -> Vec<u8> {
@@ -300,7 +237,7 @@ impl Table {
 pub fn inflate(packed: &[u8], size: usize) -> Result<Vec<u8>, WorldError> {
     let mut out = Vec::with_capacity(size);
     flate2::read::DeflateDecoder::new(packed).take(size as u64 + 1).read_to_end(&mut out)?;
-    if out.len() == size { Ok(out) } else { Err(WorldError::Airports("a zip entry of the wrong size")) }
+    if out.len() == size { Ok(out) } else { Err(WorldError::Database("a zip entry of the wrong size")) }
 }
 
 /// A gzip file's contents, and contents as one, with nothing in its header that changes from run
