@@ -1510,6 +1510,119 @@ mod tests {
         assert!(runway_start(&vfs_world::airports::airports()[0], "99X", &level(0.0), &aircraft).is_err());
     }
 
+    /// What a start left alone in wind did: how far it got (m), the most its heading changed (degrees),
+    /// its speed over the ground at the start and at the end (kt), and why it paused, if it did.
+    #[derive(Debug)]
+    struct Stood {
+        far: f64,
+        turned: f64,
+        first: f64,
+        last: f64,
+        paused: Option<String>,
+    }
+
+    impl Stood {
+        /// Within gate W2's limits (docs/design/m8-runway-start-in-wind.md): 0.5 m and 1 degree.
+        fn still(&self) -> bool {
+            self.first == 0.0 && self.far <= 0.5 && self.turned <= 1.0
+        }
+    }
+
+    /// The app's own start of `model` on level ground, facing 40.1 degrees, in `kt` of steady wind from
+    /// `from`, left alone for `seconds` or until it pauses.
+    fn left_standing(
+        model: Model,
+        (kt, from, condition): (f64, f64, SystemsInitialCondition),
+        seconds: f64,
+    ) -> Stood {
+        use vfs_core::math::{norm, sub};
+        let surface = Arc::new(level(0.0));
+        let wind = kt * KNOT;
+        let weather = Weather { wind_speed: wind, gust: wind, wind_direction: from, ..Weather::default() };
+        let environment = EnvironmentSnapshot {
+            terrain: surface.clone(),
+            weather,
+            utc: UTC,
+            turbulence_seed: TURBULENCE_SEED,
+        };
+        let start = parked_at(LAT, LON, 0.7, &surface, &model.aircraft()).expect("a start");
+        let (mut engine, _) = engine(environment, &start, condition, model).expect("an engine");
+        let first = engine.snapshot().expect("a snapshot").sensors;
+        let (origin, speed) = (engine.state.position, first.ground_speed / KNOT);
+        let mut stood = Stood { far: 0.0, turned: 0.0, first: speed, last: speed, paused: None };
+        for _ in 0..(seconds / PHYSICS_DT).round() as u32 {
+            let snapshot = engine.step().expect("a step");
+            if snapshot.paused {
+                stood.paused = Some(format!("{:?}", engine.pause_reason));
+                break;
+            }
+            let heading = (snapshot.sensors.heading - first.heading + 540.0).rem_euclid(360.0) - 180.0;
+            stood.far = stood.far.max(norm(sub(engine.state.position, origin)));
+            stood.turned = stood.turned.max(heading.abs());
+            stood.last = snapshot.sensors.ground_speed / KNOT;
+        }
+        assert!(!engine.state.crashed, "{kt} kt from {from}");
+        stood
+    }
+
+    /// Gate W2 on `model`: 48 starts of 30 s, and 16 more at 40 kt that are only reported.
+    fn stands_in_wind(gate: &str, model: Model) {
+        let conditions = [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark];
+        let starts: Vec<(f64, f64, SystemsInitialCondition)> = [5.0, 10.0, 25.0, 40.0]
+            .into_iter()
+            .flat_map(|kt| (0..8).map(move |k| (kt, 45.0 * f64::from(k))))
+            .flat_map(|(kt, from)| conditions.map(|c| (kt, from, c)))
+            .collect();
+        // Four threads, each with every fourth start.
+        let quarter = |t: usize| -> Vec<Stood> {
+            starts.iter().skip(t).step_by(4).map(|s| left_standing(model, *s, 30.0)).collect()
+        };
+        let mut quarters: Vec<_> = std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..4)
+                .map(|t| {
+                    let quarter = &quarter;
+                    scope.spawn(move || quarter(t))
+                })
+                .collect();
+            threads.into_iter().map(|t| t.join().expect("a thread").into_iter()).collect()
+        });
+        let rows: Vec<Stood> = (0..starts.len()).map(|k| quarters[k % 4].next().expect("a row")).collect();
+        let (mut failures, mut paused) = (vec![], 0);
+        for ((kt, from, condition), stood) in starts.iter().zip(&rows) {
+            let verdict = match (*kt > 25.0, stood.still()) {
+                (true, _) => "reported",
+                (_, true) => "stands",
+                _ => "FAILS",
+            };
+            println!(
+                "{gate} {kt} kt from {from}, {condition:?}: {:.3} m, {:.3} degrees, {:.2} kt at the start and {:.2} at the end: {verdict}{}",
+                stood.far,
+                stood.turned,
+                stood.first,
+                stood.last,
+                stood.paused.as_ref().map_or(String::new(), |why| format!(", paused: {why}")),
+            );
+            paused += usize::from(stood.paused.is_some());
+            if verdict == "FAILS" {
+                failures.push((kt, from, condition));
+            }
+        }
+        println!("{gate}: {} of 48 fail, {paused} of 64 paused", failures.len());
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    #[ignore = "gate W2, 48 starts of 30 s: by hand, in release. It fails: the old friction creeps"]
+    fn w2_the_players_airplane_stands_in_wind() {
+        stands_in_wind("W2", Model::Systems);
+    }
+
+    #[test]
+    #[ignore = "gate W9, W2's starts on M7's ground: by hand, in release"]
+    fn w9_m7_s_airplane_stands_in_wind() {
+        stands_in_wind("W9", Model::M7GroundWind);
+    }
+
     #[test]
     fn a_recording_s_missing_systems_commands_are_the_running_ones() {
         let aircraft = trainer_with_systems();

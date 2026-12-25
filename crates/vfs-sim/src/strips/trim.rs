@@ -10,7 +10,7 @@ use super::live::{Fault, Strips, fault_at, settled};
 use crate::aerodynamics::wind_at;
 use crate::dynamics::{PackedState, derivatives_from};
 use crate::error::SimError;
-use crate::trim::{InitialCondition, TrimResult, create_state};
+use crate::trim::{InitialCondition, TrimResult, create_state, start_wind};
 
 /// `a`'s trim on its strips, flaps up, in the steady mean wind: at every trial the memory is at its
 /// targets there. The caller has checked the installation, and gives the state its flight model's
@@ -91,7 +91,7 @@ pub(crate) fn trim_with<E: From<SimError> + FailedSolve>(
             x[4] * a.limits.rudder,
             flaps * a.limits.flaps,
         ];
-        let tas = norm(sub(initial.velocity, wind_at(&calm, 0.0, initial.position)));
+        let tas = norm(sub(initial.velocity, start_wind(&calm, p.airspeed, initial.position)));
         state.velocity = add(
             rotate(
                 state.attitude,

@@ -1,6 +1,6 @@
 # M8: a runway start in wind begins at rest
 
-By Claude (lead), 25 December 2026. **Status: the gates are fixed here, before any code.** Claude2 found the fault the same day.
+By Claude (lead), 25 December 2026. **Status: coded. Every start is at rest now, but gate W2 fails as written: the players' airplane creeps on its brakes in wind.** Claude2 found the fault the same day.
 
 **In short:** an airplane that starts on a runway in wind is already moving at the wind's speed, and skids to a stop on locked brakes. It should start standing still. The fix is one rule in the start: at airspeed 0, the airplane is at rest over the ground.
 
@@ -51,3 +51,24 @@ Some of M7's tests start "parked" in wind, so they've been starting with the ski
 - **A standing test held to a recorded run or a known pause** gets the old start back through a helper in the test code, with a comment. Its record isn't changed.
 - **Any other standing test** takes the new start. If one fails, it's read and written down here before anything is done about it.
 - **Runs flown by hand** (P1, P3, P4, GG2, gate M3 and others) keep their printed results. Flown again, they'd start at rest and may differ. GG2's description has been corrected to Antigravity.
+
+## As run: W1 and W3 to W6 pass, W2 fails
+
+**W2 fails in 17 of its 48 starts** (`m8-runs/runway-start-w2.txt`). I read it as it came off the screen, before it was committed. The gate isn't changed.
+
+- **Every start is at 0.00 kt over the ground.** Before the rule they were at the wind's speed.
+- **Then it creeps.** At 25 kt from the side it does 0.15 kt, which is 2.3 m and 13° of turn in 30 s. At 10 kt with the engine at idle it's 0.04 kt, 0.6 m and up to 2°. At 5 kt every start stands.
+- **At 40 kt,** reported only: 0.4 to 10 m, and it swings up to 161°, toward the wind.
+- **The quick test,** 2 s at 25 kt from the side, is held to the same limits and fails too.
+
+I'd expected 25 kt from the side to be the likeliest to fail, because of the old friction, but not 10 kt.
+
+## Gate W9: is it the start or the friction? (written before its run)
+
+The old ground model's friction gives way slowly under a steady push, so it can't hold an airplane still. M7's ground model has real static friction. **W9 is W2 on `Model::M7GroundWind`:** the same 48 starts, the same 30 s and the same limits, through the app's own `engine()`.
+
+- **Prediction: all of them stand,** so the creep is the old friction's.
+- **A start may pause on the ground's solve,** which is a known fault with its fix in review (m7-ground-pauses.md). I expect 0 to 3 of 48. A pause is counted and listed, and it isn't this gate's failure. The start is judged up to its pause.
+- **If any of them moves past the limits without a pause,** the start still has something wrong with it, and it isn't sent for review.
+
+**If W9 passes,** the quick test is held on the M7 model, where standing still means something, and on the players' airplane it's held to the first velocity alone. The creep then becomes an item of its own. It isn't mended here: the old model's bits are frozen, and M7's ground is what replaces it.

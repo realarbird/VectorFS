@@ -14,6 +14,8 @@ pub struct InitialCondition {
     pub lon: f64,
     pub altitude_msl: f64,
     pub heading: f64,
+    /// Along the nose, relative to the air. At exactly 0 the airplane stands on the ground, at rest
+    /// over it, whatever the wind.
     pub airspeed: f64,
     pub fuel: Option<f64>,
     pub flight_path: Option<f64>,
@@ -53,6 +55,19 @@ pub fn settle_strips(
     let model = state.flight_model.as_mut().ok_or(SimError::InvalidInput("strip memory"))?;
     model.strips = Some(memory);
     Ok(())
+}
+#[cfg(test)]
+thread_local! {
+    /// For tests: a start at airspeed 0 moves with the wind again, as every start did before
+    /// docs/design/m8-runway-start-in-wind.md.
+    pub(crate) static DRIFTING_START: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// The wind that a start at `airspeed` moves with over the ground: none at 0, where the airplane
+/// stands on it (docs/design/m8-runway-start-in-wind.md).
+pub(crate) fn start_wind(env: &EnvironmentSnapshot, airspeed: f64, position: Vec3) -> Vec3 {
+    #[cfg(test)]
+    let airspeed = if DRIFTING_START.with(std::cell::Cell::get) { f64::NAN } else { airspeed };
+    if airspeed == 0.0 { [0.0; 3] } else { wind_at(env, 0.0, position) }
 }
 /// [`create_state`] without the strips' memory, which its callers make once the state is finished.
 fn unsettled_state(
@@ -104,7 +119,7 @@ fn unsettled_state(
         position,
         velocity: add(
             rotate(attitude, [tas * fdlibm::cos(alpha), 0.0, tas * fdlibm::sin(alpha)]),
-            wind_at(env, 0.0, position),
+            start_wind(env, p.airspeed, position),
         ),
         attitude,
         omega: unrotate(attitude, EARTH_RATE),
@@ -168,7 +183,7 @@ pub fn trim_aircraft(
         let mut state = create_state(a, &calm, p, x[0])?;
         state.rpm = x[6];
         state.surfaces = [x[1] * a.limits.elevator, x[3] * a.limits.aileron, x[4] * a.limits.rudder, 0.0];
-        let tas = norm(sub(initial.velocity, wind_at(&calm, 0.0, initial.position)));
+        let tas = norm(sub(initial.velocity, start_wind(&calm, p.airspeed, initial.position)));
         state.velocity = add(
             rotate(
                 state.attitude,
@@ -314,4 +329,165 @@ pub fn rotational_acceleration(inertia: Mat3, omega: Vec3, moment: Vec3) -> Resu
             moment[2] - (omega[0] * h[1] - omega[1] * h[0]),
         ],
     ))
+}
+
+/// Gates W1 and W3 to W6 of docs/design/m8-runway-start-in-wind.md. W2 flies the app's own starts, in
+/// vfs-app's flight.rs.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::aircraft::{trainer_m7_ground, trainer_m7_ground_wind, trainer_with_systems};
+    use crate::engine::{ReplayProgress, SimulationEngine};
+    use crate::recording::Recording;
+    use std::sync::Arc;
+    use vfs_core::{KNOT, systems::SystemsInitialCondition};
+
+    const DIRECTIONS: [f64; 8] = [0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0];
+    const CONDITIONS: [SystemsInitialCondition; 2] =
+        [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark];
+
+    /// Level ground at sea level under a wind of `kt` from `from`, that gusts and is rough where `rough`.
+    fn windy(kt: f64, from: f64, rough: bool) -> EnvironmentSnapshot {
+        let wind_speed = kt * KNOT;
+        let (gust, turbulence) = if rough { (wind_speed + 5.0, 0.5) } else { (wind_speed, 0.0) };
+        EnvironmentSnapshot {
+            terrain: Arc::new(crate::terrain::AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0)),
+            weather: Weather { wind_direction: from, wind_speed, gust, turbulence, ..Weather::default() },
+            utc: 1793545200000.0,
+            turbulence_seed: 172,
+        }
+    }
+
+    fn at(airspeed: f64) -> InitialCondition {
+        let altitude_msl = if airspeed == 0.0 { 1.32 } else { 1000.0 };
+        InitialCondition {
+            lat: 40.0 * DEG,
+            lon: -75.0 * DEG,
+            altitude_msl,
+            heading: 0.7,
+            airspeed,
+            ..Default::default()
+        }
+    }
+
+    /// `f` with the starts as they were before the rule.
+    fn drifting<T>(f: impl FnOnce() -> T) -> T {
+        DRIFTING_START.with(|d| d.set(true));
+        let out = f();
+        DRIFTING_START.with(|d| d.set(false));
+        out
+    }
+
+    fn start(
+        a: &AircraftDefinition,
+        env: &EnvironmentSnapshot,
+        p: &InitialCondition,
+        condition: SystemsInitialCondition,
+    ) -> (SimulationState, Controls) {
+        create_state_with_systems(a, env, p, 0.0, condition).expect("a start")
+    }
+
+    #[test]
+    fn w1_a_start_at_airspeed_0_is_at_rest() {
+        let mut drifted = 0;
+        for a in [trainer_with_systems(), trainer_m7_ground(), trainer_m7_ground_wind()] {
+            for kt in [5.0, 10.0, 25.0, 40.0] {
+                for from in DIRECTIONS {
+                    for (rough, condition) in
+                        [false, true].into_iter().flat_map(|r| CONDITIONS.map(|c| (r, c)))
+                    {
+                        let env = windy(kt, from, rough);
+                        let (s, _) = start(&a, &env, &at(0.0), condition);
+                        assert_eq!(s.velocity, [0.0; 3], "{kt} kt from {from}, {rough}, {condition:?}");
+                        let plain = create_state(&a, &env, &at(0.0), 0.0).expect("a start");
+                        assert_eq!(plain.velocity, [0.0; 3], "{kt} kt from {from}, {rough}");
+                        // W8: the same start as it was moves.
+                        let (s, _) = drifting(|| start(&a, &env, &at(0.0), condition));
+                        drifted += usize::from(norm(s.velocity) > 0.9 * kt * KNOT);
+                    }
+                }
+            }
+        }
+        assert_eq!(drifted, 3 * 4 * 8 * 4, "every one of them moved before the rule");
+    }
+
+    #[test]
+    fn w3_a_calm_start_keeps_its_bits() {
+        for a in [trainer_with_systems(), trainer_m7_ground(), trainer_m7_ground_wind()] {
+            for (from, condition) in DIRECTIONS.into_iter().flat_map(|d| CONDITIONS.map(|c| (d, c))) {
+                let env = windy(0.0, from, false);
+                let (now, then) =
+                    (start(&a, &env, &at(0.0), condition), drifting(|| start(&a, &env, &at(0.0), condition)));
+                // Debug tells -0 from 0, and prints every other value to its last bit.
+                assert_eq!(format!("{now:?}"), format!("{then:?}"), "calm, from {from}, {condition:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn w4_a_flying_start_keeps_its_bits() {
+        let a = trainer_with_systems();
+        for (kt, from) in [5.0, 10.0, 25.0, 40.0].into_iter().flat_map(|kt| DIRECTIONS.map(|d| (kt, d))) {
+            for (rough, knots) in [false, true].into_iter().flat_map(|r| [45.0, 60.0, 85.0].map(|v| (r, v))) {
+                let (env, p, alpha) = (windy(kt, from, rough), at(knots * KNOT), 0.05);
+                let s = create_state(&a, &env, &p, alpha).expect("a start");
+                let isa = isa_with_qnh(p.altitude_msl, env.weather.temperature_delta, env.weather.qnh);
+                let tas = true_airspeed(p.airspeed, &isa);
+                let nose = [tas * fdlibm::cos(alpha), 0.0, tas * fdlibm::sin(alpha)];
+                let want = add(rotate(s.attitude, nose), wind_at(&env, 0.0, s.position));
+                assert_eq!(
+                    s.velocity.map(f64::to_bits),
+                    want.map(f64::to_bits),
+                    "{knots} kt in {kt} from {from}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn w5_a_trim_at_airspeed_0_keeps_its_answer() {
+        let a = trainer_with_systems();
+        // The strips' solver on the legacy's rates, which is enough to read its airspeed back.
+        let strips = |env: &EnvironmentSnapshot| {
+            let rates =
+                |s: &SimulationState, c: &Controls, env: &EnvironmentSnapshot| derivatives(s, c, env, &a);
+            format!("{:?}", crate::strips::trim::trim_with(&a, env, &at(0.0), 0.0, rates))
+        };
+        for from in [0.0, 90.0, 200.0] {
+            let env = windy(10.0, from, false);
+            let old = |p: &InitialCondition| format!("{:?}", trim_aircraft(&a, &env, p));
+            let now = old(&at(0.0));
+            assert_eq!(now, drifting(|| old(&at(0.0))), "the legacy's, from {from}");
+            assert_eq!(strips(&env), drifting(|| strips(&env)), "the strips', from {from}");
+        }
+    }
+
+    #[test]
+    fn w6_a_recording_from_before_the_rule_replays_exactly() {
+        let a = trainer_with_systems();
+        let env = windy(10.0, 90.0, true);
+        let engine = |(s, c): (SimulationState, Controls)| {
+            let mut e = SimulationEngine::from_state(env.clone(), s, c, a.clone()).expect("an engine");
+            e.paused = false;
+            e
+        };
+        let condition = SystemsInitialCondition::Running;
+        let mut flown = drifting(|| engine(start(&a, &env, &at(0.0), condition)));
+        assert!(norm(flown.state.velocity) > 5.0, "it starts with the wind");
+        for _ in 0..240 {
+            flown.step().expect("a step");
+        }
+        let bytes = flown.recording().expect("a recording").to_bytes().expect("its bytes");
+        let recording = Recording::from_bytes(&bytes, &a).expect("read back");
+        let mut other = engine(start(&a, &env, &at(0.0), condition));
+        let mut session = other.begin_replay(recording).expect("a replay");
+        loop {
+            match session.advance(&mut other, 60).expect("it replays") {
+                ReplayProgress::Advanced { .. } => {}
+                ReplayProgress::Complete(_) => break,
+                ReplayProgress::WaitingForTerrain { tick, .. } => panic!("waiting at {tick}"),
+            }
+        }
+        assert_eq!(format!("{:?}", other.state), format!("{:?}", flown.state));
+    }
 }
