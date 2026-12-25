@@ -299,3 +299,29 @@ At `9d8ec75b`, committed unread as `7432c539`. **Prediction 1 fails, so by the r
 - **Prediction 4 holds:** facing north, all 48 directions stay within 19 mm and 0.01° for a minute, and none pauses.
 
 **Something else shows, which isn't a creep.** With the wind from 95° off the nose, the airplane rocks on its held tires for the whole minute and doesn't settle. Its CG moves at up to 36 mm/s and stays within about 12 mm. From the other directions the rocking has died out, or nearly, by 60 s; from 90 and 270° it's down to 1 to 2 mm/s. I've sampled it once a second only, and haven't looked for its cause.
+
+## The lead's creep, from the lead's own start (run 203, written before its code)
+
+**What differs from run 197, found by reading the lead's branch** (`d063e26e`): the ground's material. The lead's test makes its ground at exactly 0 m, with no runway on it. The world takes bare ground at 0 m or below for **water**, with a friction of 0.08 (`surface.rs`, `sample`). Above 0 m it's grass, 0.42. Run 197's flat range is asphalt, 0.8.
+
+**If that's it, the airplane wasn't creeping on a runway. It was sliding on water.** The lead's gates W2, W9, and V2 to V4 park on the same ground.
+
+**The run:** the start in `w9_diagnosis_when_it_turns_and_once_settled`: 43.6° N, 110.7° W, facing 0.7 rad, full fuel, 5 s in still air and then the wind. It's flown for 30 s on five grounds:
+
+1. The app's ground at 0 m, as the lead's.
+2. The app's ground at 1 m, and at 2,000 m.
+3. The flat range as water, 0.08.
+4. The flat range as grass, 0.42.
+5. The flat range as asphalt, 0.78.
+
+- **Part 1:** 25 kt from 135°, cold and dark, on M7's ground, with 1 round and with 8. What each wheel does is printed once a second.
+- **Part 2:** W2's 48 starts (5, 10 and 25 kt from eight directions, idle and cold and dark) on each ground, for M7's airplane and for the players'. How many break W2's limits, 0.5 m and 1°, how many pause, and the largest of each. It isn't W2 itself: these stand for 5 s first, where the lead's stand for 3.
+
+**Predictions:**
+
+1. The app's ground at 0 m says water, 0.08. At 1 m and at 2,000 m it says grass, 0.42.
+2. On it, with 1 round, the lead's row comes out again: 0.638 m, 3.114°, and the pause at tick 1,615. **If it doesn't, I still haven't got the lead's start, and part 1 isn't read further.**
+3. The flat range as water slides too, by 0.2 to 2 m before a pause or in 30 s. So it's the friction, and not noise in the ground's height.
+4. With 8 rounds it slides the same way and doesn't pause.
+5. On grass and asphalt, whichever ground it is, M7's airplane stays within 5 cm and 0.5° in all 48.
+6. **The players' airplane still moves on asphalt,** because the old friction gives way under any steady push, but fewer than 17 of its 48 break the limits.

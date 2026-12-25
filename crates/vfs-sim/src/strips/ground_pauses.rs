@@ -1,21 +1,28 @@
 //! Why the ground's solve pauses a parked airplane (docs/design/m7-ground-pauses.md): P1 and P3, and
-//! whether one creeps (run 197).
+//! whether one creeps (runs 197 and 203).
 //! P2, T3's landing roll, is beside T3 in gate_t.rs. These are reports, not gates, and they
 //! change nothing.
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use vfs_core::math::{DEG, norm, sub};
 use vfs_core::systems::SystemsInitialCondition;
-use vfs_core::types::{AircraftDefinition, Controls};
+use vfs_core::types::{
+    AircraftDefinition, Controls, EnvironmentSnapshot, TerrainSample, TerrainSampler, TerrainSurface,
+};
+use vfs_world::SurfaceSnapshot;
+use vfs_world::geoid::Geoid;
+use vfs_world::tiles::{CONTACT_ZOOM, TILE_SIZE, TerrainTile, TileKey};
 
 use super::fit::optimizer::{in_order, threads};
 use super::gate_a::{parked, released, runway_ready, windy};
 use super::gate_s::range;
 use super::live::Admit;
-use crate::aircraft::trainer_m7_ground_wind;
+use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
 use crate::engine::{PauseReason, SimulationEngine};
 use crate::ground::pilot::pose;
 use crate::ground::{Rule, capture::Capture, pauses};
+use crate::terrain::AnalyticTerrain;
 use crate::trim::{InitialCondition, create_state_with_systems};
 
 /// A parked start's pause.
@@ -252,7 +259,18 @@ pub(super) fn stood(
     (idle, heading): (bool, f64),
     (kt, from, rough): (f64, f64, bool),
 ) -> SimulationEngine {
-    let (env, at) = (range(), InitialCondition { heading: heading * DEG, ..parked() });
+    stood_on(range(), InitialCondition { heading: heading * DEG, ..parked() }, a, idle, (kt, from, rough))
+}
+
+/// [`stood`] at `at` in `env`, whose own air is still.
+fn stood_on(
+    env: EnvironmentSnapshot,
+    at: InitialCondition,
+    a: AircraftDefinition,
+    idle: bool,
+    (kt, from, rough): (f64, f64, bool),
+) -> SimulationEngine {
+    let still = env.clone();
     let (state, c) = if idle {
         runway_ready(&a, &env, &at)
     } else {
@@ -265,7 +283,7 @@ pub(super) fn stood(
     for tick in 0..SETTLE {
         assert!(!engine.step().expect("a step").paused, "still air, tick {tick}");
     }
-    engine.environment.weather = windy(range(), kt, from, rough).weather;
+    engine.environment.weather = windy(still, kt, from, rough).weather;
     engine
 }
 
@@ -368,4 +386,137 @@ fn report_a_parked_airplane_that_creeps() {
         )
     });
     rows.iter().for_each(|r| println!("  {r}"));
+}
+
+/// Where the lead's start stands (vfs-app's flight.rs).
+const JACKSON: [f64; 2] = [43.6 * DEG, -110.7 * DEG];
+
+/// The app's ground with no airport on it, level at `height`, as the lead's `level` makes it.
+fn the_app_s_ground(height: f32) -> SurfaceSnapshot {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+    let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("the geoid's file")).expect("the geoid");
+    let mut ground = SurfaceSnapshot::new(Arc::new(geoid));
+    let [lat, lon] = JACKSON;
+    let centre = TileKey::at(lat, lon, CONTACT_ZOOM).expect("a tile");
+    for (dx, dy) in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy))) {
+        let (x, y) = (centre.x.wrapping_add_signed(dx), centre.y.wrapping_add_signed(dy));
+        let key = TileKey::new(CONTACT_ZOOM, x, y).expect("a tile");
+        let tile = TerrainTile::from_heights(key, vec![height; TILE_SIZE * TILE_SIZE]).expect("heights");
+        ground.insert_tile(Arc::new(tile)).expect("it goes in");
+    }
+    ground
+}
+
+/// The flat range as another material.
+#[derive(Debug)]
+struct Flat(AnalyticTerrain, TerrainSurface, f64);
+
+impl TerrainSampler for Flat {
+    fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+        TerrainSample { surface: self.1, friction: self.2, ..self.0.sample(lat, lon) }
+    }
+    fn geoid(&self, lat: f64, lon: f64) -> f64 {
+        self.0.geoid(lat, lon)
+    }
+    fn ready(&self, lat: f64, lon: f64) -> bool {
+        self.0.ready(lat, lon)
+    }
+    fn replay_identity(&self, _lat: f64, _lon: f64) -> Option<String> {
+        None
+    }
+}
+
+/// Run 203: the lead's start on five grounds, and gate W2's 48 on each.
+#[test]
+#[ignore = "run 203, the lead's creep by the ground's material, a report: by hand, in release, once"]
+fn report_the_lead_s_creep_by_its_ground() {
+    let [lat, lon] = JACKSON;
+    let flat = |surface, friction| -> Arc<dyn TerrainSampler> {
+        Arc::new(Flat(AnalyticTerrain::new(lat, lon, 0.0), surface, friction))
+    };
+    let grounds: [(&str, Arc<dyn TerrainSampler>); 6] = [
+        ("the app's at 0 m", Arc::new(the_app_s_ground(0.0))),
+        ("the app's at 1 m", Arc::new(the_app_s_ground(1.0))),
+        ("the app's at 2000 m", Arc::new(the_app_s_ground(2000.0))),
+        ("flat water", flat(TerrainSurface::Water, 0.08)),
+        ("flat grass", flat(TerrainSurface::Grass, 0.42)),
+        ("flat asphalt", flat(TerrainSurface::Asphalt, 0.78)),
+    ];
+    let start = |ground: &Arc<dyn TerrainSampler>, a: AircraftDefinition, idle: bool, kt: f64, from: f64| {
+        let wheels = a.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+        let altitude_msl = ground.sample(lat, lon).height_msl + wheels;
+        let at = InitialCondition { lat, lon, heading: 0.7, altitude_msl, ..Default::default() };
+        stood_on(EnvironmentSnapshot { terrain: ground.clone(), ..range() }, at, a, idle, (kt, from, false))
+    };
+    for (name, ground) in &grounds {
+        let s = ground.sample(lat, lon);
+        println!("{name}: {:?}, friction {}, {} m", s.surface, s.friction, s.height_msl);
+    }
+    for (name, ground) in &grounds {
+        for rounds in [1, Rule::FLOWN.rounds] {
+            pauses::under(Rule { rounds, ..Rule::FLOWN }, || {
+                let _admit = Admit::new();
+                let mut engine = start(ground, trainer_m7_ground_wind(), false, 25.0, 135.0);
+                let (gone, capture) = (Gone::new(&engine), Capture::new(1.0));
+                let (mut most, mut lines, mut paused) = ([0.0f64; 2], vec![], String::new());
+                for tick in 1..=3600 {
+                    if engine.step().expect("a step").paused {
+                        paused = format!(", paused at tick {tick}");
+                        break;
+                    }
+                    let now = gone.at(&engine);
+                    most = [0, 1].map(|i| most[i].max(now[i].abs()));
+                    if tick % 120 == 0 && tick <= 1800 {
+                        lines.push(format!(
+                            "  {tick}: {:.3} m, {:+.3}°; {}",
+                            now[0],
+                            now[1],
+                            wheels(&capture)
+                        ));
+                    }
+                }
+                println!("{name}, {rounds} rounds: {:.3} m and {:.3}° at most{paused}", most[0], most[1]);
+                lines.iter().for_each(|l| println!("{l}"));
+            });
+        }
+    }
+    let cases: Vec<(f64, f64, bool)> = [5.0, 10.0, 25.0]
+        .into_iter()
+        .flat_map(|kt| (0..8).flat_map(move |k| [true, false].map(|idle| (kt, 45.0 * f64::from(k), idle))))
+        .collect();
+    let airplanes: [(&str, fn() -> AircraftDefinition); 2] =
+        [("M7's", trainer_m7_ground_wind), ("the players'", trainer_with_systems)];
+    for (whose, airplane) in airplanes {
+        for (name, ground) in &grounds {
+            let rows = in_order(cases.len(), threads(), |i| {
+                let _admit = Admit::new();
+                let (kt, from, idle) = cases[i];
+                let mut engine = start(ground, airplane(), idle, kt, from);
+                let (gone, mut most, mut paused) = (Gone::new(&engine), [0.0f64; 2], None);
+                for tick in 1..=3600 {
+                    if engine.step().expect("a step").paused {
+                        paused = Some(tick);
+                        break;
+                    }
+                    let now = gone.at(&engine);
+                    most = [0, 1].map(|j| most[j].max(now[j].abs()));
+                }
+                (most, paused, gone.at(&engine))
+            });
+            let past = |r: &([f64; 2], Option<i32>, [f64; 2])| r.0[0] > 0.5 || r.0[1] > 1.0;
+            let largest = |j: usize| rows.iter().map(|r| r.0[j]).fold(0.0, f64::max);
+            println!(
+                "{whose} on {name}: {} of 48 past 0.5 m or 1°, {} paused; {:.3} m and {:.3}° at most",
+                rows.iter().filter(|r| past(r)).count(),
+                rows.iter().filter(|r| r.1.is_some()).count(),
+                largest(0),
+                largest(1)
+            );
+            for ((kt, from, idle), r) in cases.iter().zip(&rows).filter(|(_, r)| past(r) || r.1.is_some()) {
+                let pause = r.1.map_or(String::new(), |t| format!(", paused at tick {t}"));
+                let start = if *idle { "idle" } else { "cold and dark" };
+                println!("  {kt} kt from {from}°, {start}: {:.3} m, {:.3}°{pause}", r.0[0], r.0[1]);
+            }
+        }
+    }
 }
