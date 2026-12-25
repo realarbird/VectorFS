@@ -1,0 +1,142 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::h1_the_swing -- --ignored --exact --nocapture
+# 10ec3da6 with m7-strip-runs/100-heading-hold-probe.patch (0461b5e7)
+# Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T00:58:11Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+the strips, 60 kt, 0.1°/s, Autopilot(false): swing at 10-20 s  2.191°, at 50-60 s  3.140° | period  3.32 s, growth +0.0059/s
+    heading: 0.9991 of the bank, +115°
+    sideslip: 0.9391 of the bank, -54°
+    roll rate: 2.0770 of the bank, -99°
+    yaw rate: 1.8531 of the bank, +25°
+    aileron: 3.4720 of the bank, -123°
+    rudder: 2.4070 of the bank, -81°
+the strips, 60 kt, 0.1°/s, Nobody: swing at 10-20 s  0.041°, at 50-60 s  3.664° | no swing
+the strips, 60 kt, 3°/s, Autopilot(false): swing at 10-20 s  2.454°, at 50-60 s  3.175° | period  3.31 s, growth +0.0048/s
+    heading: 0.9990 of the bank, +115°
+    sideslip: 0.9390 of the bank, -54°
+    roll rate: 2.0773 of the bank, -99°
+    yaw rate: 1.8533 of the bank, +25°
+    aileron: 3.4695 of the bank, -123°
+    rudder: 2.4042 of the bank, -81°
+the strips, 60 kt, 3°/s, Nobody: swing at 10-20 s  1.281°, at 50-60 s  5.681° | no swing
+the strips, 65 kt, 0.1°/s, Autopilot(false): swing at 10-20 s  0.613°, at 50-60 s  1.828° | period  3.30 s, growth +0.0241/s
+    heading: 0.9987 of the bank, +121°
+    sideslip: 0.9570 of the bank, -49°
+    roll rate: 2.0839 of the bank, -97°
+    yaw rate: 1.9049 of the bank, +32°
+    aileron: 3.2033 of the bank, -118°
+    rudder: 2.4940 of the bank, -76°
+the strips, 65 kt, 0.1°/s, Nobody: swing at 10-20 s  0.021°, at 50-60 s  0.732° | no swing
+the strips, 65 kt, 3°/s, Autopilot(false): swing at 10-20 s  1.029°, at 50-60 s  1.829° | period  3.26 s, growth +0.0076/s
+    heading: 0.9986 of the bank, +121°
+    sideslip: 0.9560 of the bank, -50°
+    roll rate: 2.0908 of the bank, -97°
+    yaw rate: 1.9118 of the bank, +31°
+    aileron: 3.2065 of the bank, -118°
+    rudder: 2.4851 of the bank, -77°
+the strips, 65 kt, 3°/s, Nobody: swing at 10-20 s  0.674°, at 50-60 s  9.421° | no swing
+the strips, 70 kt, 0.1°/s, Autopilot(false): swing at 10-20 s  0.159°, at 50-60 s  0.063° | period  3.07 s, growth -0.0232/s
+    heading: 0.9790 of the bank, +126°
+    sideslip: 0.9460 of the bank, -47°
+    roll rate: 2.1777 of the bank, -96°
+    yaw rate: 1.9929 of the bank, +34°
+    aileron: 2.9489 of the bank, -117°
+    rudder: 2.4830 of the bank, -75°
+the strips, 70 kt, 0.1°/s, Nobody: swing at 10-20 s  0.012°, at 50-60 s  0.174° | no swing
+the strips, 70 kt, 3°/s, Autopilot(false): swing at 10-20 s  0.259°, at 50-60 s  0.102° | period  3.07 s, growth -0.0232/s
+    heading: 0.9836 of the bank, +126°
+    sideslip: 0.9498 of the bank, -47°
+    roll rate: 2.1809 of the bank, -96°
+    yaw rate: 1.9893 of the bank, +35°
+    aileron: 2.9474 of the bank, -117°
+    rudder: 2.4913 of the bank, -75°
+the strips, 70 kt, 3°/s, Nobody: swing at 10-20 s  0.367°, at 50-60 s  5.239° | no swing
+the strips, 75 kt, 0.1°/s, Autopilot(false): swing at 10-20 s  0.058°, at 50-60 s  0.001° | period  2.82 s, growth -0.1092/s
+    heading: 0.9723 of the bank, +123°
+    sideslip: 0.9137 of the bank, -48°
+    roll rate: 2.2997 of the bank, -99°
+    yaw rate: 2.1916 of the bank, +32°
+    aileron: 2.9258 of the bank, -120°
+    rudder: 2.4298 of the bank, -81°
+the strips, 75 kt, 0.1°/s, Nobody: swing at 10-20 s  0.007°, at 50-60 s  0.055° | no swing
+the strips, 75 kt, 3°/s, Autopilot(false): swing at 10-20 s  0.092°, at 50-60 s  0.001° | period  2.82 s, growth -0.1092/s
+    heading: 0.9573 of the bank, +125°
+    sideslip: 0.9174 of the bank, -48°
+    roll rate: 2.2682 of the bank, -98°
+    yaw rate: 2.1626 of the bank, +31°
+    aileron: 2.8735 of the bank, -120°
+    rudder: 2.4131 of the bank, -80°
+the strips, 75 kt, 3°/s, Nobody: swing at 10-20 s  0.217°, at 50-60 s  1.847° | no swing
+the current model, 60 kt, 0.1°/s, Autopilot(false): swing at 10-20 s  0.328°, at 50-60 s  0.197° | period  2.71 s, growth -0.0129/s
+    heading: 0.8100 of the bank, +121°
+    sideslip: 0.8025 of the bank, -47°
+    roll rate: 2.5166 of the bank, -97°
+    yaw rate: 1.8300 of the bank, +31°
+    aileron: 2.7993 of the bank, -132°
+    rudder: 2.0715 of the bank, -78°
+the current model, 60 kt, 0.1°/s, Nobody: swing at 10-20 s  0.113°, at 50-60 s 14.582° | no swing
+the current model, 60 kt, 3°/s, Autopilot(false): swing at 10-20 s  0.489°, at 50-60 s  0.288° | period  2.72 s, growth -0.0130/s
+    heading: 0.8109 of the bank, +121°
+    sideslip: 0.8030 of the bank, -47°
+    roll rate: 2.5231 of the bank, -97°
+    yaw rate: 1.8323 of the bank, +31°
+    aileron: 2.8049 of the bank, -132°
+    rudder: 2.0759 of the bank, -78°
+the current model, 60 kt, 3°/s, Nobody: swing at 10-20 s  3.435°, at 50-60 s  1.623° | no swing
+the current model, 65 kt, 0.1°/s, Autopilot(false): swing at 10-20 s  0.083°, at 50-60 s  0.001° | period  2.49 s, growth -0.1164/s
+    heading: 0.7616 of the bank, +124°
+    sideslip: 0.7540 of the bank, -47°
+    roll rate: 2.5832 of the bank, -98°
+    yaw rate: 1.9400 of the bank, +29°
+    aileron: 2.6086 of the bank, -136°
+    rudder: 1.9547 of the bank, -82°
+the current model, 65 kt, 0.1°/s, Nobody: swing at 10-20 s  0.054°, at 50-60 s  5.437° | no swing
+the current model, 65 kt, 3°/s, Autopilot(false): swing at 10-20 s  0.125°, at 50-60 s  0.001° | period  2.49 s, growth -0.1164/s
+    heading: 0.7714 of the bank, +125°
+    sideslip: 0.7636 of the bank, -46°
+    roll rate: 2.5866 of the bank, -97°
+    yaw rate: 1.9234 of the bank, +29°
+    aileron: 2.5851 of the bank, -135°
+    rudder: 1.9692 of the bank, -81°
+the current model, 65 kt, 3°/s, Nobody: swing at 10-20 s  1.667°, at 50-60 s  4.380° | no swing
+the current model, 70 kt, 0.1°/s, Autopilot(false): swing at 10-20 s  0.021°, at 50-60 s  0.000° | period  2.29 s, growth -0.2261/s
+    heading: 0.7584 of the bank, +120°
+    sideslip: 0.7436 of the bank, -53°
+    roll rate: 3.0587 of the bank, -103°
+    yaw rate: 2.1869 of the bank, +29°
+    aileron: 2.7104 of the bank, -138°
+    rudder: 2.1189 of the bank, -91°
+the current model, 70 kt, 0.1°/s, Nobody: swing at 10-20 s  0.029°, at 50-60 s  1.264° | no swing
+the current model, 70 kt, 3°/s, Autopilot(false): swing at 10-20 s  0.031°, at 50-60 s  0.000° | period  2.29 s, growth -0.2365/s
+    heading: 0.7926 of the bank, +119°
+    sideslip: 0.7229 of the bank, -51°
+    roll rate: 2.9508 of the bank, -103°
+    yaw rate: 2.1705 of the bank, +29°
+    aileron: 2.6727 of the bank, -139°
+    rudder: 2.0370 of the bank, -90°
+the current model, 70 kt, 3°/s, Nobody: swing at 10-20 s  0.909°, at 50-60 s  7.579° | no swing
+the current model, 75 kt, 0.1°/s, Autopilot(false): swing at 10-20 s  0.007°, at 50-60 s  0.000° | period  3.38 s, growth -0.1746/s
+    heading: 0.5721 of the bank, +168°
+    sideslip: 0.4892 of the bank, -53°
+    roll rate: 1.5935 of the bank, -116°
+    yaw rate: 1.4860 of the bank, +1°
+    aileron: 1.3138 of the bank, -176°
+    rudder: 1.0072 of the bank, -99°
+the current model, 75 kt, 0.1°/s, Nobody: swing at 10-20 s  0.017°, at 50-60 s  0.376° | no swing
+the current model, 75 kt, 3°/s, Autopilot(false): swing at 10-20 s  0.011°, at 50-60 s  0.000° | period  2.12 s, growth -0.3763/s
+    heading: 0.5569 of the bank, +60°
+    sideslip: 0.8869 of the bank, -50°
+    roll rate: 3.6579 of the bank, -96°
+    yaw rate: 2.4238 of the bank, +31°
+    aileron: 2.7135 of the bank, -136°
+    rudder: 2.4577 of the bank, -86°
+the current model, 75 kt, 3°/s, Nobody: swing at 10-20 s  0.543°, at 50-60 s  7.800° | no swing
+test strips::heading_hold::h1_the_swing ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 543 filtered out; finished in 26.56s
+
+# exit 0
+# end 2026-12-25T00:58:38Z
