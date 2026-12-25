@@ -500,9 +500,10 @@ impl SimulationEngine {
             _ => None,
         };
         let sensors = self.sensors_in(&self.state, &controls, env, ground, None, Reading::ForASnapshot)?;
-        // With the strips the stall horn is theirs, from the frame that has just read them.
-        let strips = self.state.flight_model.as_ref().is_some_and(|f| f.strips.is_some());
-        let strips_stall = (ground.is_some() && strips).then_some(sensors.stall);
+        // With the strips the stall horn is theirs, from the frame that has just read them. The
+        // state's memory and the aircraft's group come together (`checked_memory`).
+        let strips = ground.and(self.aircraft.flight_model.as_ref()).and_then(|m| m.strips.as_ref());
+        let strips = strips.map(|d| (sensors.stall, d.propeller));
         Ok(SimulationSnapshot {
             state: self.state.clone(),
             sensors,
@@ -519,7 +520,7 @@ impl SimulationEngine {
                 env,
                 &self.aircraft,
                 self.ap.enabled,
-                strips_stall,
+                strips,
             )?,
         })
     }

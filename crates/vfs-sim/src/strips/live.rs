@@ -11,7 +11,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use vfs_core::flight_model::{FlightModelDefinition, StripAerodynamicsDefinition, StripAerodynamicsState};
+use vfs_core::flight_model::{
+    FlightModelDefinition, PropellerFactorsDefinition, StripAerodynamicsDefinition, StripAerodynamicsState,
+};
 use vfs_core::geodesy::{EARTH_RATE, from_ecef, ned_basis};
 use vfs_core::math::{add, cross, dot, qnormalize, rotate, scale, sub, unit, unrotate};
 use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, ForceResult, SimulationState};
@@ -23,7 +25,7 @@ use super::geometry::{FIN, Prepared, TAIL, WING};
 use super::kept;
 use super::lag::{self, try_targets};
 use super::solve::Why;
-use crate::aerodynamics::evaluate_forces_without_airframe;
+use crate::aerodynamics::evaluate_forces_for_strips;
 use crate::dynamics::{
     PHYSICS_DT, below_the_crash_height, copy_without_flight_model, derivatives_from, step_from,
 };
@@ -166,8 +168,8 @@ pub(crate) enum Air<'a> {
     /// The legacy evaluator's surfaces.
     Legacy,
     Strips(&'a Strips<'a>),
-    /// Neither: the frame of a snapshot whose strips fail.
-    Without,
+    /// Neither: the frame of a snapshot whose strips fail, with their propeller.
+    Without(PropellerFactorsDefinition),
 }
 
 /// The strips at one state: the definition prepared for the aircraft, the evaluator's admitted
@@ -177,6 +179,8 @@ pub(crate) enum Air<'a> {
 pub(crate) struct Strips<'a> {
     pub(super) prepared: Rc<Prepared>,
     pub(super) settings: Settings,
+    /// The group's own. The contact tick's aircraft carry no flight model to read it from.
+    pub(crate) propeller: PropellerFactorsDefinition,
     memory: &'a StripAerodynamicsState,
     pub(super) scratch: RefCell<Scratch>,
 }
@@ -192,7 +196,7 @@ impl<'a> Strips<'a> {
         };
         let prepared = kept::prepared(a, d)?;
         let scratch = RefCell::new(Scratch::new(&prepared));
-        Ok(Some(Self { prepared, settings: Settings::bounded(), memory, scratch }))
+        Ok(Some(Self { prepared, settings: Settings::bounded(), propeller: d.propeller, memory, scratch }))
     }
 
     /// The evaluator's input at `s`, whose attitude is normalized, from the forces without the
@@ -244,7 +248,7 @@ impl<'a> Strips<'a> {
         a: &AircraftDefinition,
     ) -> Result<ForceResult, SimError> {
         let s = SimulationState { attitude: qnormalize(s.attitude)?, ..copy_without_flight_model(s) };
-        let mut f = evaluate_forces_without_airframe(&s, c, env, a)?;
+        let mut f = evaluate_forces_for_strips(&s, c, env, a, self.propeller)?;
         let input = self.input(&s, c, env, a, &f);
         count_an_evaluation();
         let mut scratch = self.scratch.borrow_mut();
@@ -275,7 +279,7 @@ impl<'a> Strips<'a> {
         }
         fault_at(Fault::Targets)?;
         let s = SimulationState { attitude: qnormalize(next.attitude)?, ..copy_without_flight_model(next) };
-        let f = evaluate_forces_without_airframe(&s, c, env, a)?;
+        let f = evaluate_forces_for_strips(&s, c, env, a, self.propeller)?;
         let input = self.input(&s, c, env, a, &f);
         count_an_evaluation();
         let targets = try_targets(&self.prepared, &self.settings, &input, &mut self.scratch.borrow_mut())

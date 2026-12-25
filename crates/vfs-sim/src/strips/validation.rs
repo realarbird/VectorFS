@@ -1,8 +1,8 @@
 //! Step 3a's validation of a strip definition (docs/design/m7-strip-step3a.md): step 1's item 3
-//! refusal list, as Antigravity's review amends it, and step 3's fields' bounds. Dead in
-//! production until admission (step 7).
+//! refusal list, as Antigravity's review amends it, and step 3's fields' bounds. Step 7 widens Q1
+//! and adds T1 (docs/design/m7-strip-step7.md). Dead in production until its admission.
 //!
-//! `checked_definition` is the plan's 43 checks, one function each, called in the plan's order.
+//! `checked_definition` is the plan's 43 checks and T1, one function each, called in the plan's order.
 //! A later check relies on the earlier ones: the comparisons with `==` on finiteness, the strip
 //! edges on the panels, E1 and N3 on everything.
 use std::collections::BTreeSet;
@@ -77,6 +77,7 @@ pub(super) fn checked_prepared(
     r7_warning_margin(d)?;
     n1_edge_band(a, d)?;
     n2_minimum_airspeed(d)?;
+    t1_propeller(d)?;
     let built = build(d, a.wing_area, a.prop_diameter);
     e1_prepares(&built)?;
     n3_aft_of_the_wing(&built)?;
@@ -151,6 +152,7 @@ fn f1_finite(d: &StripAerodynamicsDefinition) -> Checked {
     numbers.extend(d.propwash.hub_m);
     numbers.push(d.propwash.edge_band_m);
     numbers.push(d.lag.minimum_airspeed_mps);
+    numbers.extend([d.propeller.thrust_factor, d.propeller.power_factor]);
     refuse(!numbers.iter().all(|x| x.is_finite()), "strip definition F1: a number isn't finite")
 }
 
@@ -421,8 +423,8 @@ fn c9_cl_max_increment(d: &StripAerodynamicsDefinition) -> Checked {
 fn q1_ids(d: &StripAerodynamicsDefinition) -> Checked {
     let mut seen = BTreeSet::new();
     refuse(
-        d.polars.iter().any(|p| !seen.insert(p.id.as_str())),
-        "strip definition Q1: two polars have the same id",
+        d.polars.iter().any(|p| p.id.is_empty() || !seen.insert(p.id.as_str())),
+        "strip definition Q1: a polar id is empty or repeated",
     )
 }
 
@@ -529,6 +531,16 @@ fn n2_minimum_airspeed(d: &StripAerodynamicsDefinition) -> Checked {
     refuse(
         d.lag.minimum_airspeed_mps <= 0.0,
         "strip definition N2: the lag's minimum airspeed isn't positive",
+    )
+}
+
+// Step 7's fields.
+
+fn t1_propeller(d: &StripAerodynamicsDefinition) -> Checked {
+    let bad = |x: f64| !(0.5..=2.0).contains(&x);
+    refuse(
+        bad(d.propeller.thrust_factor) || bad(d.propeller.power_factor),
+        "strip definition T1: a propeller factor is out of bounds",
     )
 }
 

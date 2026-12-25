@@ -10,7 +10,9 @@
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
-use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState};
+use vfs_core::flight_model::{
+    PropellerFactorsDefinition, StripAerodynamicsDefinition, StripAerodynamicsState,
+};
 use vfs_core::geodesy::{EARTH_RATE, from_ecef, ned_basis};
 use vfs_core::math::{add, clamp, cross, dot, max, qnormalize, rotate, scale, solve, sub, unit, unrotate};
 use vfs_core::types::{
@@ -220,6 +222,11 @@ impl Harness {
             return Err(FlightError::Refused("the harness flies an aircraft without a flight model"));
         }
         checked_definition(&a, &d)?;
+        // The harness applies the factors itself, in `split`: the group's would then count twice
+        // (m7-strip-step7.md, the lead's additions).
+        if d.propeller != PropellerFactorsDefinition::UNCHANGED {
+            return Err(FlightError::Refused("the harness takes the propeller's factors on its own"));
+        }
         let p = prepare(&d, a.wing_area, a.prop_diameter).map_err(FlightError::Prepare)?;
         Ok(Harness { a, d, p, settings: Settings::bounded(), propeller: [1.0; 2] })
     }

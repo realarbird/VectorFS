@@ -2,12 +2,14 @@
 //! two fields, the strips' own trim and first memory, and the crash rule. The autopilot's gates
 //! are m7-strip-heading-hold.md's. Everything here still flies behind the guard.
 use sha2::{Digest, Sha256};
-use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, SimulationState};
+use vfs_core::flight_model::PropellerFactorsDefinition;
+use vfs_core::math::norm;
+use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, SimulationState, Weather};
 
 use super::fit::tests::{State, loads, states};
 use super::flight::Harness;
 use super::gate_h::{env, scripted, trimmed};
-use super::gate_s::{fly, public, trimmed_with_systems, with_group};
+use super::gate_s::{At, engine_on, fly, public, trimmed_with_systems, with_group};
 use super::live::{Admit, Strips};
 use crate::aircraft::{trainer, trainer_m7_ground_wind};
 use crate::engine::SimulationEngine;
@@ -81,6 +83,86 @@ fn p2_the_propeller_s_factors_at_1_change_nothing() {
     }
     let got = [harness, live, flight, format!("{:x}", flown.finalize())];
     assert_eq!(got, P2, "{got:#?}");
+}
+
+/// Gate P3: with the factors away from 1, production's loads are the harness's, which applies them in
+/// its own way, to 1e-9 of their size. They can't be the same to the bit: the harness adds a share
+/// of the thrust afterwards, and gets the torque back from a second evaluation.
+#[test]
+fn p3_the_group_s_factors_are_the_harness_s() {
+    let _admit = Admit::new();
+    let plain = Harness::trainer().unwrap();
+    let states = states(&plain);
+    let factors =
+        [[0.8, 1.0], [1.2, 1.0], [1.0, 0.8], [1.0, 1.2], [0.8, 0.8], [0.8, 1.2], [1.2, 0.8], [1.2, 1.2]];
+    let mut worst = 0.0f64;
+    for [thrust, power] in factors {
+        let mut h = Harness::trainer().unwrap();
+        h.propeller = [thrust, power];
+        let mut a = without_systems();
+        a.flight_model.as_mut().unwrap().strips.as_mut().unwrap().propeller =
+            PropellerFactorsDefinition { thrust_factor: thrust, power_factor: power };
+        for State { name, env, s, c } in &states {
+            let what = format!("{name}, thrust x {thrust}, power x {power}");
+            let memory = h.initial_memory(env, s, c, &mut h.scratch()).expect("the memory");
+            let public = public(&a, s, &memory);
+            let strips = Strips::of(&a, &public).expect("admitted").expect("the group");
+            let own = strips.forces(&public, c, env, &a).expect("the forces");
+            let theirs = h.lagged_forces(env, s, c, &memory).expect("the harness's");
+            let next = strips.advanced(&public, c, env, &a).expect("the memory's step");
+            let mut close = |part: &str, a: &[f64], b: &[f64]| {
+                let size = b.iter().map(|x| x * x).sum::<f64>().sqrt();
+                let off = a.iter().zip(b).map(|(a, b)| (a - b) * (a - b)).sum::<f64>().sqrt();
+                worst = worst.max(off / size);
+                assert!(a.len() == b.len() && off <= 1e-9 * size, "{what}: {part} off by {off} of {size}");
+            };
+            close("the force", &own.force, &theirs.force);
+            close("the moment", &own.moment, &theirs.moment);
+            close("the thrust", &[own.thrust], &[theirs.thrust]);
+            close("the RPM's rate", &[own.rpm_derivative], &[theirs.rpm_derivative]);
+            // The memory starts at the harness's targets, so production's own hold it there.
+            close("the tail's targets", &next.tail_downwash_mps, &memory.tail_downwash_mps);
+            close("the fin's targets", &next.fin_sidewash_mps, &memory.fin_sidewash_mps);
+            assert_eq!(own.fuel_flow, theirs.fuel_flow, "{what}: the fuel flow");
+            assert!(norm(own.force) > 0.0);
+        }
+    }
+    println!("P3: the furthest is {worst:.1e} of its size");
+}
+
+/// The contact tick works out the engine's rates apart from its forces, on aircraft without their flight
+/// model, so a factor could be lost there alone. On the brakes at full throttle the power's factor slows
+/// the engine, by about its square root, and the thrust's hardly does.
+#[test]
+fn p3_the_factors_reach_the_contact_tick() {
+    let _admit = Admit::new();
+    let settled = |thrust_factor, power_factor| {
+        let mut engine = engine_on(released(), At::Runway, Weather::default());
+        let model = engine.aircraft.flight_model.as_mut().unwrap();
+        model.strips.as_mut().unwrap().propeller = PropellerFactorsDefinition { thrust_factor, power_factor };
+        let c = engine.controls;
+        engine.set_controls(Controls { brake_left: 1.0, brake_right: 1.0, ..c }).unwrap();
+        fly(&mut engine, 5 * 120).state.rpm
+    };
+    // RPM² goes as 1 / the power's factor where the engine's torque holds.
+    let (plain, thrust, power) = (settled(1.0, 1.0), settled(1.2, 1.0), settled(1.0, 1.2));
+    println!(
+        "P3: full throttle on the brakes, {plain:.1} RPM; thrust x 1.2, {thrust:.1}; power x 1.2, {power:.1}"
+    );
+    assert!((thrust - plain).abs() < 0.03 * plain, "the thrust's factor: {thrust} against {plain}");
+    assert!((0.88..0.96).contains(&(power / plain)), "the power's factor: {power} against {plain}");
+}
+
+/// The harness applies the factors itself, so it refuses a group that carries its own: they'd count
+/// twice.
+#[test]
+fn p3_the_harness_refuses_a_group_with_factors() {
+    let mut d = super::profile::strip_profile().0;
+    assert!(Harness::new(trainer(), d.clone()).is_ok());
+    for (thrust_factor, power_factor) in [(1.1, 1.0), (1.0, 0.9)] {
+        d.propeller = PropellerFactorsDefinition { thrust_factor, power_factor };
+        assert!(Harness::new(trainer(), d.clone()).is_err(), "{:?}", d.propeller);
+    }
 }
 
 const P2: [&str; 4] = [

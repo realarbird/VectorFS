@@ -189,7 +189,12 @@ pub(crate) mod tests {
     /// Everything F2 compares at a state: the forces, moments, thrust, the RPM's rate (where the
     /// propeller's torque acts), the fuel flow and the stall; the packed state's rates; and the
     /// memory's targets.
-    pub(crate) fn loads(h: &Harness, env: &EnvironmentSnapshot, s: &SimulationState, c: &Controls) -> Vec<u64> {
+    pub(crate) fn loads(
+        h: &Harness,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+    ) -> Vec<u64> {
         let mut scratch = h.scratch();
         let memory = h.initial_memory(env, s, c, &mut scratch).expect("the memory");
         let f = h.lagged_forces(env, s, c, &memory).expect("the forces");

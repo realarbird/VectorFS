@@ -254,6 +254,8 @@ fn gate_v_f1_a_number_isnt_finite() {
             case("propwash hub z", move |d| d.propwash.hub_m[2] = n),
             case("propwash edge band", move |d| d.propwash.edge_band_m = n),
             case("lag minimum airspeed", move |d| d.lag.minimum_airspeed_mps = n),
+            case("propeller thrust", move |d| d.propeller.thrust_factor = n),
+            case("propeller power", move |d| d.propeller.power_factor = n),
         ],
     );
 }
@@ -763,13 +765,26 @@ fn gate_v_c9_cl_max_increment_tables() {
 }
 
 #[test]
-fn gate_v_q1_repeated_polar_id() {
+fn gate_v_q1_empty_or_repeated_polar_id() {
     refused(
-        "strip definition Q1: two polars have the same id",
-        vec![case("naca-2412 twice", |d| {
-            let p = d.polars[NACA_2412].clone();
-            d.polars.push(p);
-        })],
+        "strip definition Q1: a polar id is empty or repeated",
+        vec![
+            case("naca-2412 twice", |d| {
+                let p = d.polars[NACA_2412].clone();
+                d.polars.push(p);
+            }),
+            case("an empty id, which the wing's panels name", |d| {
+                let id = std::mem::take(&mut d.polars[NACA_2412].id);
+                for p in d.surfaces.iter_mut().flat_map(|s| &mut s.panels).filter(|p| p.polar == id) {
+                    p.polar.clear();
+                }
+            }),
+            case("an empty id that no panel names", |d| {
+                let mut p = d.polars[NACA_2412].clone();
+                p.id.clear();
+                d.polars.push(p);
+            }),
+        ],
     );
 }
 
@@ -981,6 +996,21 @@ fn gate_v_n2_minimum_airspeed() {
         vec![
             case("0", |d| d.lag.minimum_airspeed_mps = 0.0),
             case("-5", |d| d.lag.minimum_airspeed_mps = -5.0),
+        ],
+    );
+}
+
+#[test]
+fn gate_v_t1_propeller() {
+    refused(
+        "strip definition T1: a propeller factor is out of bounds",
+        vec![
+            case("thrust 0", |d| d.propeller.thrust_factor = 0.0),
+            case("thrust -1", |d| d.propeller.thrust_factor = -1.0),
+            case("thrust below 0.5", |d| d.propeller.thrust_factor = 0.5f64.next_down()),
+            case("thrust above 2", |d| d.propeller.thrust_factor = 2.0f64.next_up()),
+            case("power below 0.5", |d| d.propeller.power_factor = 0.5f64.next_down()),
+            case("power above 2", |d| d.propeller.power_factor = 2.0f64.next_up()),
         ],
     );
 }

@@ -134,6 +134,7 @@ fn group() -> StripAerodynamicsDefinition {
             margin_rad: 0.1,
         },
         propwash: PropwashDefinition { hub_m: [1.865, 0.0, -0.02], edge_band_m: 0.2 },
+        propeller: PropellerFactorsDefinition::UNCHANGED,
         lag: LagDefinition { minimum_airspeed_mps: 5.0 },
     }
 }

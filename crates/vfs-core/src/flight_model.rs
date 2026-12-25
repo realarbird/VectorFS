@@ -147,6 +147,8 @@ pub struct StripAerodynamicsDefinition {
     pub propwash: PropwashDefinition,
     /// The tail's downwash and the fin's sidewash lags (m7-strip-step3.md, item 3).
     pub lag: LagDefinition,
+    /// The propeller of the aircraft these strips were fitted on (m7-strip-step7.md, item 2).
+    pub propeller: PropellerFactorsDefinition,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -293,6 +295,20 @@ pub struct PropwashDefinition {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LagDefinition {
     pub minimum_airspeed_mps: f64,
+}
+
+/// Slice 4's factors on the propeller's thrust and on the torque it takes (m7-calibration-fit.md,
+/// A6 and A7), after the coefficients' clamps: 1 is the propeller of every aircraft without strips.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PropellerFactorsDefinition {
+    pub thrust_factor: f64,
+    pub power_factor: f64,
+}
+
+impl PropellerFactorsDefinition {
+    /// The propeller as it is: a finite number times 1 keeps its bits.
+    pub const UNCHANGED: Self = Self { thrust_factor: 1.0, power_factor: 1.0 };
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

@@ -275,6 +275,7 @@ pub(crate) fn definition(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDe
         },
         propwash: propwash(),
         lag: lag(),
+        propeller: PropellerFactorsDefinition::UNCHANGED,
     };
     let area = wing_area(&d);
     (d, area)
@@ -477,6 +478,7 @@ pub(crate) fn swept(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDefinit
         },
         propwash: propwash(),
         lag: lag(),
+        propeller: PropellerFactorsDefinition::UNCHANGED,
     };
     let area = wing_area(&d);
     (d, area)

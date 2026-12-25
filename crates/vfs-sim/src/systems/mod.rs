@@ -8,6 +8,7 @@ use crate::{error::SimError, types::*};
 pub use vfs_core::systems::*;
 use vfs_core::{
     fdlibm::oracle as fdlibm,
+    flight_model::PropellerFactorsDefinition,
     math::{clamp, lerp, max, min, norm, sub},
 };
 mod definition;
@@ -486,8 +487,8 @@ pub fn frame(
     frame_inner(s, c, env, a, false, forces)
 }
 
-/// The frame of an admitted flight model's state. `stall` is the strips' stall value, which the
-/// sensors' frame has read already, where the airframe is theirs: the legacy's surfaces are then
+/// The frame of an admitted flight model's state. `strips` is the strips' stall value, which the
+/// sensors' frame has read already, and their propeller, where the airframe is theirs: the legacy's surfaces are then
 /// not evaluated (docs/design/m7-strip-step5.md, item 7).
 pub(crate) fn frame_with_autopilot_legacy_view(
     s: &SimulationState,
@@ -495,12 +496,12 @@ pub(crate) fn frame_with_autopilot_legacy_view(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
     autopilot: bool,
-    stall: Option<f64>,
+    strips: Option<(f64, PropellerFactorsDefinition)>,
 ) -> Result<Option<SystemsFrame>, SimError> {
-    frame_inner(s, c, env, a, autopilot, || match stall {
+    frame_inner(s, c, env, a, autopilot, || match strips {
         None => crate::aerodynamics::evaluate_forces_legacy_view(s, c, env, a),
-        Some(stall) => {
-            let f = crate::aerodynamics::evaluate_forces_without_airframe(s, c, env, a)?;
+        Some((stall, propeller)) => {
+            let f = crate::aerodynamics::evaluate_forces_for_strips(s, c, env, a, propeller)?;
             Ok(ForceResult { stall, ..f })
         }
     })
