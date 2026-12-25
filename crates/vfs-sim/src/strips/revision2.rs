@@ -201,17 +201,20 @@ fn revision_2_r3_r9_the_fin_s_fade() {
     );
 }
 
-// ---- R2: a state's mirror image gives the mirrored forces, to the bit. ----
+// ---- R2: a state's mirror image gives the mirrored forces. The lead's wording, 25 December: no state
+// that's within 1e-8 N or N m without the tables goes past it with them, and the body's new terms
+// mirror to the bit. ----
 
 #[test]
 #[ignore = "the second profile revision's gate R2: by hand, in release, once"]
 fn revision_2_r2_the_mirror() {
-    let mut failures = vec![];
+    const ROUNDING: f64 = 1e-8;
+    let (mut failures, mut off_by) = (vec![], vec![]);
     for (what, h) in [("without the tables", harness(without_them)), ("with them", harness(with_the_tables))]
     {
         let (p, s) = (&h.p, Settings::bounded());
         let (mut scratch, mut at_beta) = (Scratch::new(p), BTreeMap::new());
-        let (mut cases, mut whole, mut past, mut terms, mut worst) = (0, 0, 0, 0, 0.0f64);
+        let (mut whole, mut past, mut terms, mut offs) = (0, 0, 0, vec![]);
         for alpha in (-20..=90).step_by(5).map(f64::from) {
             for beta in [0.0, 4.0, 8.0, 15.0, 22.0, 30.0] {
                 for rates in [[0.0; 3], [0.3, -0.05, 0.2], [-0.1, 0.1, 0.4]] {
@@ -232,13 +235,11 @@ fn revision_2_r2_the_mirror() {
                             (a.moment[1], b.moment[1]),
                             (-a.moment[2], b.moment[2]),
                         ];
-                        cases += 1;
                         // By value, so that 0 and -0 agree.
                         whole += usize::from(pairs.iter().any(|(x, y)| x != y));
                         let off = pairs.iter().map(|(x, y)| (x - y).abs()).fold(0.0, f64::max);
-                        worst = worst.max(off);
-                        // Rounding alone gives up to 4e-11 N or N m here.
-                        if off > 1e-8 {
+                        offs.push(off);
+                        if off > ROUNDING {
                             past += 1;
                             *at_beta.entry(beta as i32).or_insert(0) += 1;
                         }
@@ -249,17 +250,34 @@ fn revision_2_r2_the_mirror() {
                 }
             }
         }
+        let largest = offs.iter().copied().fold(0.0, f64::max);
         println!(
-            "R2, {what}: {cases} states; the whole force or moment differs from its mirror in {whole}, by up \
-             to {worst:.2e} N or N m; past rounding in {past}, by sideslip {at_beta:?}; the body's new terms \
-             in {terms}"
+            "R2, {what}: {} states; the whole force or moment differs from its mirror in {whole}, by up to \
+             {largest:.2e} N or N m; past rounding in {past}, by sideslip {at_beta:?}; the body's new terms \
+             in {terms}",
+            offs.len()
         );
         // Gate 3's own cases and bound, on the same definition.
         let a = trainer();
         println!("gate 3, {what}: {} past its bound", gate_3(&h.d, a.wing_area, a.prop_diameter).len());
-        if what == "with them" && whole + terms > 0 {
-            failures.push(format!("{whole} states aren't mirrored to the bit, and {terms} of the new terms"));
+        if what == "with them" && terms > 0 {
+            failures.push(format!("{terms} of the new terms aren't mirrored to the bit"));
         }
+        off_by.push(offs);
+    }
+    let [without, with] = &off_by[..] else { unreachable!() };
+    let (mut largest, mut new) = ([0.0f64; 2], 0);
+    for (&without, &with) in without.iter().zip(with).filter(|(without, _)| **without <= ROUNDING) {
+        largest = [largest[0].max(without), largest[1].max(with)];
+        new += usize::from(with > ROUNDING);
+    }
+    println!(
+        "R2, the states within {ROUNDING:.0e} without the tables: by up to {:.2e} without them and {:.2e} with \
+         them; {new} go past it",
+        largest[0], largest[1]
+    );
+    if new > 0 {
+        failures.push(format!("{new} states go past rounding"));
     }
     assert!(failures.is_empty(), "R2 fails: {failures:?}");
 }

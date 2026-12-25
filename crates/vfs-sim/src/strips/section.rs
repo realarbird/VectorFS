@@ -250,13 +250,15 @@ impl Polar {
 
     /// What the ailerons, the elevator and the rudder add to cl through the section's limits
     /// (m7-strip-profile-revision-2.md, change 4): `upper` in positive lift and `lower` in negative,
-    /// one giving way to the other over the 5° below α_L0 and each fading out past its own stall.
+    /// one giving way to the other over the 5° centered on α_L0 and each fading out past its own stall.
+    /// A half is each one's at α_L0, by a cubic that's odd to the bit, so that a mirrored fin mirrors.
     pub(crate) fn limit_change(&self, alpha_e: f64, c: &ControlTerms, s: &SectionSettings) -> f64 {
         let [low, high] = self.stalls(c);
-        let rise = smoothstep(self.alpha_zero_lift - s.flap_rise, self.alpha_zero_lift, alpha_e);
+        let x = ((alpha_e - self.alpha_zero_lift) / (0.5 * s.flap_rise)).clamp(-1.0, 1.0);
+        let odd = 0.25 * x * (3.0 - x * x);
         let above = 1.0 - smoothstep(high, high + s.limit_fade, alpha_e);
         let below = 1.0 - smoothstep(-low, -low + s.limit_fade, -alpha_e);
-        c.upper * rise * above + c.lower * (1.0 - rise) * below
+        c.upper * (0.5 + odd) * above + c.lower * (0.5 - odd) * below
     }
 
     /// The section at the effective angle, with its controls' terms: the flapped table
@@ -410,5 +412,29 @@ pub(crate) mod tests {
         assert_eq!(p.moment_fade(90.0 * DEG, stalls, &s), 0.0);
         assert_eq!(p.moment_fade(-90.0 * DEG, stalls, &s), 0.0);
         assert_eq!(p.moment_fade(-170.0 * DEG, stalls, &s), 0.0);
+    }
+
+    /// Change 4 of m7-strip-profile-revision-2.md, its 5° centered: half of each side's change at the
+    /// angle of no lift, all of one 2.5° away, and the mirrored section's change mirrored to the bit.
+    #[test]
+    fn a_limit_s_change_is_odd_about_the_angle_of_no_lift() {
+        let p = Polar { alpha_zero_lift: 0.0, ..thin_airfoil() };
+        let s = SectionSettings::default();
+        let terms = |upper: f64, lower: f64| ControlTerms {
+            upper,
+            lower,
+            angle_shift: upper / p.lift_slope,
+            lower_shift: lower / p.lift_slope,
+            ..ControlTerms::default()
+        };
+        // A rudder one way, and the other way in the mirror.
+        let (one, other) = (terms(0.47, 0.67), terms(-0.67, -0.47));
+        assert_eq!(p.limit_change(0.0, &one, &s), 0.5 * (0.47 + 0.67));
+        assert_eq!(p.limit_change(2.5 * DEG, &one, &s), 0.47);
+        assert_eq!(p.limit_change(-2.5 * DEG, &one, &s), 0.67);
+        for k in -1800..=1800 {
+            let a = 0.1 * f64::from(k) * DEG;
+            assert_eq!(p.limit_change(a, &one, &s), -p.limit_change(-a, &other, &s), "{a}");
+        }
     }
 }
