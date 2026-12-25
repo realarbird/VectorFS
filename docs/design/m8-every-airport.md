@@ -258,6 +258,8 @@ station, so they're moved by the difference in elevation.
 
 ## Choices for the user, with the default taken
 
+**Decided on 25 December 2026:** the user said yes to all four defaults, in words the lead passed on.
+
 1. **How unpaved runways look.** Default: the table above.
 2. **Paint inferred from the standard outside the US.** Default: yes, as above. The alternative is
    bare asphalt.
@@ -433,7 +435,7 @@ end's codes apart from `Dress::new` and compares them, over the whole database.
    six airports' identities, which must not move.
 3. `Dress::new` in `vfs-world/src/dress.rs`: gate 4 had a hole there once.
 
-**The four choices the user has yet to make,** each with its default taken: how unpaved runways look,
+**The four choices were the user's, and they took the default for each** (25 December): how unpaved runways look,
 paint inferred from the standard outside the US, the real chart and when the Teton drawing shows, and the
 Arctic altimeter error. They're listed above, under "Choices for the user".
 
