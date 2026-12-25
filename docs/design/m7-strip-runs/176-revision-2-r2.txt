@@ -1,0 +1,28 @@
+# command: cargo test --release --locked -p vfs-sim --lib revision_2_r2_the_mirror -- --ignored --nocapture
+# on: 1e988371, from a copy of its test binary
+# started: 20:56 UTC
+
+running 1 test
+R2, without the tables: 1242 states; the whole force or moment differs from its mirror in 1242, by up to 2.21e4 N or N m; past rounding in 18, by sideslip {0: 18}; the body's new terms in 0
+gate 3, B at 12, 6, 6, 93 cases: CX 2.08e-17, CY 1.39e-17, CZ 4.44e-16, Cl 6.86e-17, Cm 1.11e-16, Cn 2.13e-17
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 3.82e-17, CY 2.48e-17, CZ 3.33e-16, Cl 6.13e-17, Cm 1.11e-16, Cn 7.32e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 6.94e-17, CY 1.39e-17, CZ 3.33e-16, Cl 9.71e-17, Cm 8.33e-17, Cn 1.31e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 2.78e-17, CY 1.78e-17, CZ 3.33e-16, Cl 1.10e-16, Cm 5.55e-17, Cn 6.94e-18
+gate 3, B at 32, 16, 16, 93 cases: CX 6.94e-17, CY 3.18e-17, CZ 6.66e-16, Cl 9.71e-17, Cm 4.44e-16, Cn 1.56e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 4.16e-17, CY 2.78e-17, CZ 4.44e-16, Cl 6.33e-17, Cm 1.11e-16, Cn 2.50e-17
+gate 3, without the tables: 0 past its bound
+R2, with them: 1242 states; the whole force or moment differs from its mirror in 1242, by up to 2.21e4 N or N m; past rounding in 6, by sideslip {0: 6}; the body's new terms in 0
+gate 3, B at 12, 6, 6, 93 cases: CX 2.08e-17, CY 1.39e-17, CZ 3.33e-16, Cl 6.94e-17, Cm 1.11e-16, Cn 2.13e-17
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 2.78e-17, CY 2.48e-17, CZ 3.33e-16, Cl 6.13e-17, Cm 5.55e-17, Cn 7.32e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 8.33e-17, CY 1.39e-17, CZ 5.55e-16, Cl 9.71e-17, Cm 8.33e-17, Cn 1.39e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 2.78e-17, CY 1.78e-17, CZ 3.33e-16, Cl 1.10e-16, Cm 1.11e-16, Cn 6.06e-18
+gate 3, B at 32, 16, 16, 93 cases: CX 4.16e-17, CY 3.18e-17, CZ 6.66e-16, Cl 9.71e-17, Cm 2.22e-16, Cn 1.73e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 2.78e-17, CY 2.78e-17, CZ 4.44e-16, Cl 7.63e-17, Cm 8.33e-17, Cn 2.50e-17
+gate 3, with them: 0 past its bound
+R2, the states within 1e-8 without the tables: by up to 3.64e-11 without them and 5.09e-11 with them; 0 go past it
+test strips::revision2::revision_2_r2_the_mirror ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 650 filtered out; finished in 0.95s
+
+# exit 0
+# ended: 20:56 UTC
