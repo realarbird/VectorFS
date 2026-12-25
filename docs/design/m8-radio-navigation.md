@@ -1,7 +1,7 @@
 # M8: radio navigation that's real
 
-Status: draft for the lead, 25 December 2026, part B of the lead's brief of 24 December. The rules and
-gates below are frozen before any code. The autopilot's NAV and APR get their own note, and no code
+Status: built and run, 25 December 2026 ("As run", at the end), waiting for review. Part B of the lead's brief
+of 24 December. The rules and gates below were frozen before any code. The autopilot's NAV and APR get their own note, and no code
 until the lead says step 6 has landed.
 
 ## The problem
@@ -229,3 +229,78 @@ both ends of a runway on the air (3).
 2. Beyond the published range, flag or fading needle? I've taken the flag.
 3. KJAC's typed-in runway is about 20 m to one side of the FAA's survey. The rule above works round it. Is
    moving the runway wanted some day?
+
+## As run
+
+Code tip `1b3c15d8`, 25 December, in the lead's container size (4 cores, 15 GB, software rendering). The full
+`cargo xtask verify` exits 0: 1,480 tests passed, none failed, 130 ignored.
+
+| Gate | Result |
+| --- | --- |
+| 1 | Pass. `cargo xtask stations` reproduces `stations.bin` (240,922 bytes) and `faa.csv.gz`. The reference script makes the same 13,805 lines and the same counts: 9,599 stations, 1,541 localizers, 1,374 glideslopes, 919 DMEs, 372 markers. |
+| 2 | Pass. |
+| 3 | Pass, 2,000 of 2,000 cases with the same flags. The worst needle is 0.0001 dots off, radial 0.0004°, distance 0.06 m. |
+| 4 | Pass, 1,477 localizers on their centerlines, the worst 0.0001 dots at 5 NM; 2,196 edges at two dots, and 758 where the width is held. |
+| 5 | Pass, 1,336 slopes, a median of 53 ft over the threshold. KRND 33L is the one outside 25 to 100 ft. |
+| 6 | Pass. |
+| 7 | Pass. |
+| 8 | Pass at 20 airports, 0.97° at worst. The test first made its own signals, so the variation turned the wrong way in the panel passed it. It now reads through the panel (`56d3e4f5`) and catches that. |
+| 9 | Pass, 200 of 200: 100 VORs and 100 localizers, some of them over the engine at cruise. With nothing on the radio, the old and new synthesizers give the same bits: two listeners, three sample rates, every other sound in turn. |
+| 10 | Pass. Five captured finals, each exit 0 and replayed bit for bit: KJAC 19 (3,870 ticks), KBOS 04R (3,805), KLAX 24R (3,880), KDEN 35L (3,751), LFPG 26L (3,672). The needles are below. |
+| 11 | Pass, release build, nothing else running: reading the stations 6.2 ms, every receiver once 17.6 µs. The first run failed at 21.8 ms: each landing aid worked out its runway's length and never used it. It doesn't now (`1318a3ca`), and all 1,541 aids come out the same to the bit. |
+| 12 | Pass: the verify above, and the cross-check clean for Windows and macOS. |
+
+The verify ran in a checkout and a build folder of its own. Two checkouts sharing one folder can each pick up the
+other's crates, since cargo names them by their path in the workspace.
+
+### The needles where the final starts
+
+| Runway | Localizer | Across | On the slope | DME |
+| --- | --- | --- | --- | --- |
+| KJAC 19 | IJAC, 109.10 | −0.009 dots | +0.072 | 4.2 NM |
+| KBOS 04R | IBOS, 110.30 | +0.011 | +0.034 | 4.8 |
+| KLAX 24R | IOSS | −0.018 | +0.096 | |
+| KDEN 35L | IAQD, 108.50 | 0.000 | +0.052 | 5.2 |
+| LFPG 26L | None on any frequency | GPS direct | Flagged | |
+
+Gate 10's "flagged at LFPG" is read as no localizer and no glideslope there. The course needle itself is on
+the GPS, which works.
+
+### The planted bugs
+
+Each was put into the code, its tests run, and the code put back.
+
+| Bug | Gate | Caught |
+| --- | --- | --- |
+| Today's variation for a VOR's radials; ground distance for slant range, by a station's DME and an ILS's; the cone left out; both ends of a runway on the air; the wind ignored; a marker as wide as it's long | 3 | 7 of 7 |
+| The needle reversed; the antenna at its surveyed place at KJAC | 4 | 2 of 2 |
+| The slope measured from the threshold; the glide angle's scale | 5 | 2 of 2 |
+| A T station heard to 40 NM; the curve of the Earth left out | 6 | 2 of 2 |
+| A localizer made up at LFPG; a frequency off by one channel; OurAirports' US rows let in | 2, 3 | 3 of 3 |
+| NAV 1 without its breaker; the kHz knob carrying into the MHz; the OBS knob dead; the ident button dead | 7 | 4 of 4 |
+| Variation with the wrong sign; the gyro left true | 8 | 2 of 2 |
+| The I left off a localizer; the DME on the station's tone; a wrong letter in the Morse table; five idents a minute; a marker without power | 9 | 5 of 5 |
+| The glideslope drawn on GPS; the wrong runway tuned; the needle 0.6 dots off | 10 | 3 of 3 |
+| The direct-to list not by distance | – | Its own two tests |
+
+### What it does not do, and what it found
+
+- **A replay shows the panel as it stands,** not as the flight's start would set it: the knobs aren't recorded.
+- **Markers are heard and not seen.** The panel has no marker lights. The back course marker is silent.
+- **Idents:** half of the localizers' are too long to send, with their DME's, six times a minute at seven words
+  a minute: 750 of 1,541. With a DME they come 4½ to 6 times.
+- **The marker tones:** the outer and middle from the FAA's Pilot/Controller Glossary, the inner's 3,000 Hz from ICAO's
+  Annex 10 as the Philippines adopted it (CAR-ANS part 6, 6.3.1.7.4.1), which gives the other two the same.
+- **DL and DH DMEs** stop at 130 NM low down too, and an ILS's DME is heard 18 NM all round. Where two steps of
+  the AIM's table meet, the longer reach counts.
+- **A station with no stated height** (93) stands on ground like that under the aircraft.
+- **Not checked against a source:** the VOR's 40° cone, and that a localizer shows TO.
+- **The marker's ellipse** has no top. The glideslope's 8° are measured from the course's line, not from its antenna.
+- **The compass's turning error** keeps the northern hemisphere's sign everywhere.
+- **COM frequencies** are still KJAC's at every airport.
+- **The kHz and transponder knobs** barely turn on screen, 0.47° a click: the map gives them the whole
+  band for one turn.
+- **The direct-to search** needs the GPS powered, lists 15 stations at most, and the flight goes on under it.
+- **The old needles' runway** was 194° true. KJAC 19 is 199.5°.
+- **Open: KJAC's typed-in runway is 18 to 21 m from the FAA's survey.** The landing aids are laid off to the runway
+  as drawn. Moving it would change frozen traces, so it isn't done.
