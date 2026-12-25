@@ -92,7 +92,7 @@ pub struct Candidate {
     ids: [String; 2],
     /// Latitude and longitude, degrees.
     pub ends: [Point; 2],
-    stated_heights: [Option<f64>; 2],
+    pub stated_heights: [Option<f64>; 2],
     /// Displaced thresholds, metres.
     displaced: [f64; 2],
     stated_length: Option<f64>,
@@ -448,7 +448,7 @@ impl<'a> Reader<'a> {
 }
 
 impl Candidate {
-    fn blank() -> Self {
+    pub(super) fn blank() -> Self {
         Self {
             ident: String::new(),
             source: Source::Faa,

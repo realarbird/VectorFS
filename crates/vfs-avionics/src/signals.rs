@@ -14,6 +14,8 @@ pub struct Signals {
     pub field_nt: f64,
     /// What NAV 1 is picking up on its active frequency.
     pub nav1: NavSignal,
+    /// While "AP OFF" flashes on the autopilot's display, whether it's lit now.
+    pub autopilot_off: Option<bool>,
 }
 
 /// What a navigation receiver picks up. Nothing at all shows its flags.
@@ -62,7 +64,7 @@ impl NavCourse {
 impl Default for Signals {
     /// A place where magnetic north is true north, with a field like the northern US's.
     fn default() -> Self {
-        Self { variation_deg: 0.0, field_nt: 20_000.0, nav1: NavSignal::default() }
+        Self { variation_deg: 0.0, field_nt: 20_000.0, nav1: NavSignal::default(), autopilot_off: None }
     }
 }
 
