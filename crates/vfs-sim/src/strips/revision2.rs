@@ -517,6 +517,61 @@ fn where_the_fin_s_force_steps() {
     }
 }
 
+/// Whether the fin's steps away from straight behind are jumps (run 183): at 25 kt from each direction,
+/// the largest step's interval is cut in ten, and the largest of those again, five times over. A jump
+/// keeps its size. Then the wing's strips on either side of what's left, and its wake at the fin.
+#[test]
+#[ignore = "whether the fin's force jumps in a wind from behind, a report: by hand, in release"]
+fn whether_the_fin_s_steps_are_jumps() {
+    let env = at_the_ground();
+    let h = harness(with_the_tables);
+    let still = parked_input(&h, &env, &parked(&h, &env, 0.0, 0.0, 0.0));
+    let mut scratch = Scratch::new(&h.p);
+    for from in [110, 130, 150, 170, 175, 180] {
+        let (sin, cos) = (f64::from(from) * DEG).sin_cos();
+        let mut read = |w: f64| {
+            let velocity = [25.0 * KT * cos, 25.0 * KT * sin, w];
+            let at = Input { velocity, point: [0.0; 3], rates: [0.0; 3], thrust_n: 0.0, ..still };
+            evaluate(&h.p, &Settings::bounded(), &at, &mut scratch);
+            let mut force = [0.0f64; 3];
+            for r in &scratch.work[FIN].records {
+                (0..3).for_each(|i| force[i] += r.lift[i] + r.drag[i]);
+            }
+            let wing: String = scratch.work[WING]
+                .records
+                .iter()
+                .map(|r| format!(" {:.2}/{:+.3}", r.alpha_e / DEG, r.cl))
+                .collect();
+            (force, scratch.fin_wake.iter().map(|v| format!(" {v:+.3}")).collect::<String>(), wing)
+        };
+        let (mut low, mut wide) = (-0.5, 1.0);
+        println!("{from}°:");
+        for cut in [100, 10, 10, 10, 10, 10] {
+            let part = wide / f64::from(cut);
+            let mut last = read(low);
+            let mut most = (0.0f64, low);
+            for k in 1..=cut {
+                let w = low + part * f64::from(k);
+                let now = read(w);
+                let d: [f64; 3] = std::array::from_fn(|i| now.0[i] - last.0[i]);
+                let step = d.iter().map(|x| x * x).sum::<f64>().sqrt();
+                if step > most.0 {
+                    most = (step, w - part);
+                }
+                last = now;
+            }
+            (low, wide) = (most.1, part);
+            println!("  {part:.1e} m/s wide, from w {low:+.7}: {:.4} N", most.0);
+        }
+        for w in [low, low + wide] {
+            let (force, wake, wing) = read(w);
+            println!(
+                "  w {w:+.7}: the fin's force {force:.3?}\n    the wing's wake there{wake}\n    the wing{wing}"
+            );
+        }
+    }
+}
+
 // ---- R8: the files. ----
 
 /// The strip group without the tables, then with each one alone, into `VFS_REVISION_2_OUT`, for the build
