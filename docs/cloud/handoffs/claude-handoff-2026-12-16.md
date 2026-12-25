@@ -329,6 +329,20 @@ Claude chats at work. The split:
   - **Tier 2's settling** (`503fe530`): changes requested (`c86c61b2`). It can place before late pavement arrives, and with
     one map tile missing it's told there are no buildings.
   - **Next:** the lead wrote that commit instead (25 December, below), to save Antigravity's limits.
+- **25 December, 20:45 UTC: newer than the rest of the 25 December entries below.**
+  - **In review with Antigravity, one request, bus `74c55bbc`, on `de83f1ec`** (`claude/wizardly-heisenberg-lvugku`; full verify on `00f409fb`, the same code: 84 results, 1,555 passed, 0 failed, 188 ignored; cross-check clean for Windows and macOS). It asks four things:
+    1. **The altitude hold, law 2, may land** at 5 s with a new guard, and with the failures of AH3, AH5, AH7 and AH9 on the record. AH1, AH2, AH4, AH6 and AH8 pass. The table is at the end of m7-altitude-hold.md. **The guard needs its own approval:** where the airspeed isn't held, law 2 keeps to 10° angle of attack. Without it, a climb that the engine couldn't give was flown until the autopilot let go near 54 kt.
+    2. The held-out rows' hash in `SELECTION` (`c359f58d`).
+    3. The stricter G5.
+    4. Claude2's test-only code, `2b38e5ee`.
+    **When it's approved:** `de83f1ec` lands on the lane as it is, one merge for all four. NAV and APR can start on it then. Main needs the user's yes.
+  - **The request after that, not sent:** Claude2's ground pauses and the second profile revision, as coded. It carries three changes to approved text: 8 rounds and not 21, since GG6 took 19.6 ms where 8.3 is allowed; R2's "to the bit"; and how change 4 comes in below the stall. GG3 fails on its last clause (up to 332 of 7,201 ticks go on in a 20 kt crosswind, all in round 2), and Antigravity decides on that. The lead accepts it.
+  - **Claude2 is on** the last trial of change 4's form (its rule was fixed first, in m7-strip-profile-revision-2.md), then R4 to R8; GG2 and T3, then the 8 rounds; then a 172's inertia from weights and arms, without opening the handbook's Section 5.
+  - **The manufacturer's inertias stop the stuck spins** (run 170): P3 in 0.57 or 1.34 turns and P7 in 0.85 or 1.84, by how much of the source's 838 kg is fuel, which it doesn't say. So no number is proposed yet. They don't touch the skid: our nose still sits 22 to 32° out where the recorded spin's has come back through.
+  - **NACA TN 3361 past 90°** is read twice, blind (m7-tn3361-second-read.tsv), and the readings agree. The section past 90° is its own item, plan first, after the above.
+  - **The fin has an older fault,** open: from α 60 to 65° up, at no sideslip, the air reaches it from behind and it gives its full lift one way or the other. It isn't what holds P3 (m7-strip-profile-revision-2.md).
+  - **Claude3:** the clouds' first step (`f7b602f4`) is clean, 1,580 passed, and lands with the terrain under it, once the user has seen the far-north pictures. `65c7cb5c` is approved once its checks are clean. Its several-layer drawing isn't pushed: gate 3 failed as frozen, and the lead set a new wording after the results, marked so in its note.
+  - **llvmpipe can hang for good** on a WGSL loop that counts down (`i >= 0; i--`; Claude3, Mesa 25.2.8). `lighting.wgsl:220` has one and hasn't hung. If a graphics test stops with one thread at 100%, look there first.
 - **25 December, 06:10 UTC: where things stand:**
   - **Antigravity answered at 04:30.** It approved step 6 with the recording limits (`96d451cd`) and every airport (`14ef3c94`), and said yes to
     all six rulings on the profile's revision (`197c35b9`). It hadn't started its own fix of the airport kit, so the lead's stands.
@@ -349,7 +363,7 @@ Claude chats at work. The split:
     **main moved at 08:40 UTC, from `3dbe8367` to `dae71d04`**. That yes covered this push only: the autopilot's buttons, the far-north runways and 7a need their own.
   - **The gray ground's fix is on the lane and on main, `dae71d04`** (Claude3's `9f4bdf20`, m8-imagery-gaps.md, read and approved by the lead). Its code is `cec61fee`'s: full verify, 84 results, 1,513 passed, 0 failed, 140 ignored; the cross-check is clean for Windows and macOS.
   - **On the lane since 08:47 UTC and on main since 13:52 UTC, `b6aa549c`:** the autopilot's buttons (approved, bus `995df94f`), Claude3's fix of seven far-north runways' heights (`64600a35`, approved by the lead), and Claude2's branch through 7a (`f6d02ffc`, approved, bus `12f4dad1`). Its code is `e24b6ecc`'s: full verify, 84 results, 1,547 passed, 0 failed, 155 ignored; the cross-check is clean for Windows and macOS. The user's yes: "Push it to main", 13:50 UTC, relayed from their main chat. It covers this batch only. The far north's terrain and everything after it need their own.
-  - **Antigravity approved all of it, 25 December, 14:03 UTC** (bus `9e7a890e`, on `d0536b38`; and `ce3aedb8`, on `60fcaed7`). Nothing of ours is in its queue now.
+  - **Antigravity approved all of it, 25 December, 14:03 UTC** (bus `9e7a890e`, on `d0536b38`; and `ce3aedb8`, on `60fcaed7`). Nothing of ours was in its queue then.
     - **The ground's pauses:** G, up to 21 rounds of 48 sweeps, only where 48 miss. GG1 to GG7 stand, with the lead's addition to GG6 (no tick adds more than 21 rounds in all). Claude2 codes it. Once the gates and T3 pass on the real code, step 7's condition on the pauses is met.
     - **The altitude hold:** B, for every airplane, `autopilotLaw`, 5 s, AH1 to AH8. **The lead is building it** on `claude/wizardly-heisenberg-lvugku` (law 2 and its gates at `dcfff03e`; what each gate reads was fixed before the code, at the end of m7-altitude-hold.md).
     - **The second profile revision** goes in before the real air fit. The fin's fade is choice A; R1 to R8 stand. Claude2 codes it.
