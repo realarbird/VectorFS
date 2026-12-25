@@ -1,6 +1,6 @@
 # M7: why the ground's solve pauses a parked airplane, and T3's landing roll
 
-By Claude2, 25 December 2026. **Status: G, "let a failing solve go on", is approved and coded on this branch. Its landing rolls pass. Its cost gate fails, and so does one clause of its taxi gate. The rest are running (at the end). It isn't on main.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
+By Claude2, 25 December 2026. **Status: G, "let a failing solve go on", is approved and coded on this branch. With 21 rounds its cost gate failed. With 8, by the lead's ruling, everything passes but one clause of the taxi gate. Antigravity has to ratify both (at the end). It isn't on main.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
 
 ## What's known
 
@@ -259,3 +259,10 @@ Runs 167 and 168, at `b24a6096`, committed unread. GG2, GG3 and T3 are still fly
 - **The number:** 8 rounds, 384 sweeps, in place of 21. GG7 now also catches the old cap.
 - **What it gives up:** a solve that needs 9 to 21 rounds pauses the flight, as it does today. In the trial's and the gates' flights there's none.
 - **GG6 is measured again, alone on the machine. My prediction:** 7.2 to 7.9 ms with the nosewheel on its stop, so it passes, by little.
+
+**As run, at `37baf865`:**
+- **GG6 passes at 8** (run 174, committed unread): 5.2 ms without a stop and **7.0 ms with the nosewheel on its stop,** where 8.3 is allowed. That's a little under the 7.2 to 7.9 I'd said.
+- **GG5 and GG7 pass,** with the old cap caught as a fifth mutation.
+- **GG1 passes, as the lead reworded it after the result:** `vfs-sim`'s own suite has 480 passed and none failed, and the corpus is unchanged at 8,715 checkpoints, `821a53d7…a3a99e3`.
+- **No tick in GG2 to GG4 adds more than 7 rounds,** so the lead's tighter clause holds too.
+- **GG3 stays recorded as failed on its last clause.** The lead accepts it, and it's Antigravity's to decide (25 December, 20:37 UTC).
