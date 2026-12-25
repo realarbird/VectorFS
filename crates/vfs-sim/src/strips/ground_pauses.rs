@@ -12,7 +12,7 @@ use super::gate_s::range;
 use super::live::Admit;
 use crate::aircraft::trainer_m7_ground_wind;
 use crate::engine::{PauseReason, SimulationEngine};
-use crate::ground::{capture::Capture, pauses};
+use crate::ground::{Rule, capture::Capture, pauses};
 use crate::trim::create_state_with_systems;
 
 /// A parked start's pause.
@@ -65,9 +65,11 @@ fn parked_until(
     Some(Pause { from, tick, substep, verdict, lines, again, off })
 }
 
-/// 48 directions, and what stopped each that paused.
+/// 48 directions, and what stopped each that paused, as it was before G.
 fn round(make: Make, (idle, kt, rough): (bool, f64, bool), ticks: usize) -> Vec<Pause> {
-    let rows = in_order(48, threads(), |k| parked_until(make(), (idle, kt, 7.5 * k as f64, rough), ticks));
+    let rows = in_order(48, threads(), |k| {
+        pauses::under(pauses::ONE_ROUND, || parked_until(make(), (idle, kt, 7.5 * k as f64, rough), ticks))
+    });
     rows.into_iter().flatten().collect()
 }
 
@@ -129,9 +131,7 @@ impl WentOn {
 /// `run` with [`ROUNDS`] allowed on this thread: what it gives, and the solves that went on.
 pub(super) fn going_on<R>(run: impl FnOnce() -> R) -> (R, Vec<(usize, f64)>) {
     pauses::WENT_ON.with(|w| w.borrow_mut().clear());
-    pauses::MORE_ROUNDS.with(|m| m.set(ROUNDS - 1));
-    let out = run();
-    pauses::MORE_ROUNDS.with(|m| m.set(0));
+    let out = pauses::under(Rule { rounds: ROUNDS, ..Rule::FLOWN }, run);
     (out, pauses::WENT_ON.with(|w| w.take()))
 }
 
@@ -212,7 +212,8 @@ fn report_p3_and_p4_a_minute_parked() {
         for kt in [0.0, 3.0, 5.0, 10.0, 15.0, 25.0] {
             let (flew, stopped, on, any) = trial(make, (idle, kt, rough), 7200);
             let paused = in_order(any.len(), threads(), |i| {
-                parked_until(make(), (idle, kt, any[i], rough), 7200).expect("a solve failed, so it pauses")
+                pauses::under(pauses::ONE_ROUND, || parked_until(make(), (idle, kt, any[i], rough), 7200))
+                    .expect("a solve failed, so it pauses")
             });
             let within = |s: usize| paused.iter().filter(|p| p.tick < 120 * s).count();
             println!(

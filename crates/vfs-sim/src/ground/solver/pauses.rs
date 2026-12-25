@@ -11,46 +11,55 @@ const EDGE: f64 = 1.0 - 1e-9;
 
 /// The residual the solver itself leaves after `sweeps`.
 fn left(c: &Captured, sweeps: usize) -> f64 {
-    SWEEP_BUDGET.with(|b| b.set(sweeps));
-    let outcome = sweep(&c.a, c.velocity, c.limits, c.stop, c.available_energy_j, true);
-    SWEEP_BUDGET.with(|b| b.set(SWEEPS));
+    let outcome = under(Rule { sweeps, rounds: 1, ..Rule::FLOWN }, || {
+        sweep(&c.a, c.velocity, c.limits, c.stop, c.available_energy_j, true)
+    });
     super::capture::residual(&outcome).unwrap_or_else(|| panic!("{outcome:?}"))
 }
 
 thread_local! {
-    /// The trial (m7-ground-pauses.md): how many more rounds of [`SWEEPS`] a solve that misses its
-    /// limit may take. None, unless a test asks.
-    pub(crate) static MORE_ROUNDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// The solves that went on: the rounds each took in all, and what it left, m/s.
+    /// This thread's rule, [`Rule::FLOWN`] but [`under`] another.
+    pub(crate) static RULE: std::cell::Cell<Rule> = const { std::cell::Cell::new(Rule::FLOWN) };
+    /// The solves that went on past their first round: the rounds each took in all, and what it left,
+    /// m/s.
     pub(crate) static WENT_ON: std::cell::RefCell<Vec<(usize, f64)>> = const { std::cell::RefCell::new(vec![]) };
+    /// The round the last solve ended in.
+    pub(super) static LAST_ROUND: std::cell::Cell<usize> = const { std::cell::Cell::new(1) };
+    /// The discs solved, and those that bisected, while it's Some.
+    pub(super) static DISCS: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
 }
 
-/// The trial: a solve that `failed` its limit goes on for whole rounds until it meets it or runs
-/// out of them. It's flown again from its start with the longer budget, which is the same sweeps.
-pub(super) fn gone_on(
-    a: &Matrix,
-    velocity: [f64; ROWS],
-    limits: [Limits; WHEELS],
-    stop: Option<Stop>,
-    energy: f64,
-    failed: Result<Solution, Failure>,
-) -> Result<Solution, Failure> {
-    let more = MORE_ROUNDS.with(std::cell::Cell::get);
-    if more == 0 || !matches!(failed, Err(Failure::NotConverged { .. })) {
-        return failed;
-    }
-    let mut outcome = failed;
-    for rounds in 2..=1 + more {
-        SWEEP_BUDGET.with(|b| b.set(rounds * SWEEPS));
-        outcome = sweep(a, velocity, limits, stop, energy, true);
-        SWEEP_BUDGET.with(|b| b.set(SWEEPS));
-        if !matches!(outcome, Err(Failure::NotConverged { .. })) || rounds == 1 + more {
-            let left = super::capture::residual(&outcome).unwrap_or(f64::NAN);
-            WENT_ON.with(|w| w.borrow_mut().push((rounds, left)));
-            break;
+/// As it was before G: 48 sweeps, once.
+pub(crate) const ONE_ROUND: Rule = Rule { rounds: 1, ..Rule::FLOWN };
+
+/// `run` with `rule` on this thread.
+pub(crate) fn under<R>(rule: Rule, run: impl FnOnce() -> R) -> R {
+    struct Back(Rule);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            RULE.with(|r| r.set(self.0));
         }
     }
-    outcome
+    let _back = Back(RULE.with(|r| r.replace(rule)));
+    run()
+}
+
+/// How a solve ended: kept if it went on past its first round.
+pub(super) fn ended(round: usize, left: f64) {
+    LAST_ROUND.with(|l| l.set(round));
+    if round > 1 {
+        WENT_ON.with(|w| w.borrow_mut().push((round, left)));
+        // Gate GG1's list of the tests in which a solve goes on.
+        if let Some(out) = std::env::var_os("VFS_WENT_ON_OUT") {
+            let mut out = std::fs::OpenOptions::new().create(true).append(true).open(out).unwrap();
+            let thread = std::thread::current();
+            std::io::Write::write_all(
+                &mut out,
+                format!("{} round {round}\n", thread.name().unwrap_or("a test's own thread")).as_bytes(),
+            )
+            .unwrap();
+        }
+    }
 }
 
 /// What the test's copy of the sweeps may do that the solver doesn't.
@@ -287,4 +296,115 @@ pub(crate) fn report(c: &Captured) -> (String, String) {
         by_hand(c, SWEEPS, Try::Handover).1
     ));
     (verdict, out)
+}
+
+/// Three real solves.
+mod solves;
+
+/// G's gates on single solves (m7-ground-pauses.md, GG5 to GG7). Its flights are in
+/// strips/gate_gg.rs.
+mod gates {
+    use super::super::tests::the_stall;
+    use super::*;
+
+    /// A captured solve, again.
+    fn again(c: &Captured) -> Result<Solution, Failure> {
+        solve_with_stop(&c.a, c.velocity, c.limits, c.stop, c.available_energy_j)
+    }
+
+    fn bits(x: &[f64; ROWS]) -> [u64; ROWS] {
+        x.map(f64::to_bits)
+    }
+
+    /// What G promises of a solve, on real ones: whole rounds of 48, only for a solve that misses
+    /// 1e-6 m/s, and 21 at most. The numbers are written out, not the solver's constants.
+    fn as_promised() -> Result<(), String> {
+        let rounds = || WENT_ON.with(|w| w.take()).iter().map(|w| w.0).collect::<Vec<_>>();
+        rounds();
+        for (name, c, sweeps, went_on) in [
+            ("a held solve", solves::held(), 96, vec![2]),
+            ("a handover", solves::handover(), 96, vec![2]),
+            ("a solve that passes", solves::passing(), 48, vec![]),
+        ] {
+            let got = again(&c).map_err(|e| format!("{name} fails: {e:?}"))?;
+            let took = rounds();
+            if took != went_on {
+                return Err(format!("{name} goes on for {took:?} rounds, not {went_on:?}"));
+            }
+            if got.residual_mps > 1e-6 {
+                return Err(format!("{name} leaves {:e} m/s", got.residual_mps));
+            }
+            let by_hand = by_hand(&c, sweeps, Try::Nothing).0;
+            if bits(&got.impulses) != bits(&by_hand[sweeps - 1]) {
+                return Err(format!("{name} isn't {sweeps} sweeps"));
+            }
+        }
+        let (a, velocity, limits, energy) = the_stall();
+        match solve(&a, velocity, limits, energy) {
+            Err(Failure::NotConverged { residual_mps }) if (1.9e-6..2.1e-6).contains(&residual_mps) => {}
+            other => {
+                let left = other.map(|s| s.residual_mps);
+                return Err(format!("the stall ends in round {:?} with {left:?}", rounds()));
+            }
+        }
+        let took = rounds();
+        if took != [21] { Err(format!("the stall takes {took:?} rounds")) } else { Ok(()) }
+    }
+
+    #[test]
+    fn gg7_g_is_tested() {
+        as_promised().unwrap();
+        // One more sweep would show in the solve that passes, or the check of it would be empty.
+        let c = solves::passing();
+        let after = by_hand(&c, 49, Try::Nothing).0;
+        assert_ne!(bits(&after[47]), bits(&after[48]));
+        for (what, rule, caught) in [
+            ("one round only", ONE_ROUND, "a held solve fails"),
+            ("1e-5 for the limit", Rule { limit_mps: 1e-5, ..Rule::FLOWN }, "a held solve goes on for []"),
+            ("one sweep more", Rule { sweeps: 49, ..Rule::FLOWN }, "a held solve isn't 96 sweeps"),
+            ("no cap", Rule { rounds: 10_000, ..Rule::FLOWN }, "the stall ends in round ["),
+        ] {
+            let why = under(rule, as_promised).expect_err(what);
+            println!("{what}: {why}");
+            assert!(why.starts_with(caught), "{what}: {why}");
+        }
+    }
+
+    /// GG6's made-up solve: real rows with every tire sliding fast on its limit, so that every disc
+    /// bisects in every sweep, and a limit that no solve meets, so that it takes every round.
+    #[test]
+    #[ignore = "gate GG6, the made-up solve's time: by hand, in release, alone"]
+    fn gg6_the_longest_solve_there_can_be() {
+        let mut worst = 0.0f64;
+        for (name, c, stop) in [
+            ("without a stop", solves::passing(), None),
+            ("with the nose wheel on its stop", solves::held(), solves::held().stop),
+        ] {
+            let velocity = [20.0, 6.0, 12.0, 21.0, 5.0, 13.0, 19.0, 7.0, 11.0, 0.5];
+            let limits = [Limits { tire: 4.0, brake: 1.6 }; WHEELS];
+            let rule = Rule { limit_mps: -1.0, ..Rule::FLOWN };
+            let run = || under(rule, || solve_with_stop(&c.a, velocity, limits, stop, 1e6));
+            WENT_ON.with(|w| w.borrow_mut().clear());
+            DISCS.with(|d| d.set(Some([0; 2])));
+            assert!(matches!(run(), Err(Failure::NotConverged { .. })));
+            let [discs, bisected] = DISCS.with(|d| d.take()).unwrap();
+            assert_eq!(WENT_ON.with(|w| w.take())[0].0, 21);
+            let mut ms: Vec<f64> = (0..201)
+                .map(|_| {
+                    let start = std::time::Instant::now();
+                    let _ = std::hint::black_box(run());
+                    1e3 * start.elapsed().as_secs_f64()
+                })
+                .collect();
+            ms.sort_by(f64::total_cmp);
+            println!(
+                "GG6, {name}: {bisected} of {discs} discs bisect; the median of 201 is {:.2} ms, the slowest \
+                 {:.2} ms",
+                ms[100], ms[200]
+            );
+            assert_eq!(discs, bisected, "every disc bisects");
+            worst = worst.max(ms[100]);
+        }
+        assert!(worst < 8.3, "GG6 fails: {worst:.2} ms");
+    }
 }

@@ -1,7 +1,6 @@
 # M7: why the ground's solve pauses a parked airplane, and T3's landing roll
 
-By Claude2, 25 December 2026. **Status: every run is done and written up. The questions, runs and predictions were fixed before any code. The answer proposed is G, "let a failing solve go on", with its gates at the end. No code for it outside a test:
-the solver, its 48 sweeps and its 1e-6 m/s stay as they are until it's reviewed.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
+By Claude2, 25 December 2026. **Status: G, "let a failing solve go on", is approved and coded on this branch, and its flying gates are running ("As coded", at the end). It isn't on main.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
 
 ## What's known
 
@@ -196,3 +195,20 @@ If GG4 fails on how often and not on a pause, G still ends the freezes, and the 
 1. **Is G the answer you want?** It raises the 48 for a solve that fails, and only for that. The number is yours and the lead's.
 2. **Does it need a new revision of the ground model?** I'd say no: no flight that finishes today differs, and an older build stops rather than differs.
 3. **Does it answer your condition on step 7's last part,** once its gates pass?
+
+## As coded
+
+25 December, 15:35 UTC. Approved whole as `9e7a890e` (`d0536b38`). **Everything here was written before GG2, GG3, GG4 or GG6 had flown.**
+
+- **One loop in `ground/solver.rs`** takes rounds of 48 sweeps until the solve meets 1e-6 m/s or has used 21. The sweeps, the check and the numbers aren't changed.
+- **GG5, GG7 and GG6's made-up solve** are in `ground/solver/pauses.rs`. The rest are in `strips/gate_gg.rs`. GG5 and GG7 run in the suite. The others are by hand, one run each.
+- **GG7's solves are real ones:** a slow phase and a handover of P4's, each needing a second round, a parked one that passes, and the stall. All four mutations are caught.
+- **The trial's own flights** (P1, P2 and P3) now ask for one round, so that they still show what the pauses were.
+
+**GG1, read before the others flew:** the older model's 8,715 recorded states keep their bits, and `vfs-sim`'s 585 tests pass.
+
+- **But its last clause fails as worded.** "No solve in them goes on" isn't so in one gate, M3, which parks 192 starts for a second each and counts the ground's pauses without failing for them. **Two of its starts paused before G (5 kt from 90° and 105°), and now they go on.** With one round it still counts 2.
+- So nothing that passed has moved. The clause should have said "in no flight that finished". I leave it as it is and ask the lead how to read it.
+- **What it can't see:** the tests in `tests/` use the ordinary build, which doesn't log rounds. For those I rest on the argument: a solve that goes on would have paused the flight before G, and those tests fail on a pause or compare bits.
+
+**The runs:** 165 is GG2, 166 is GG3, 167 is GG4, 168 is GG6's made-up solve, and 169 is T3. In GG4 "to a stop" is 3 s under 0.05 m/s, or 180 s, since the engine's idle may keep an unbraked airplane rolling. The pilot holds the heading and the wings, with the throttle closed and full flaps.
