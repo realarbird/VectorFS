@@ -477,3 +477,27 @@ So it comes with the revision's data, and 7a doesn't move it. It isn't the strip
 **Files outside `strips/` that 7a touches:** `aerodynamics.rs`, `autopilot.rs`, `engine.rs`, `ground/live.rs`, `sensors.rs`, `systems/mod.rs`, `trim.rs`, and `flight_model.rs` in `vfs-core`. The refusal under 70 kt isn't in 7a.
 
 **Run numbers.** Runs 130 to 136 were first pushed as 120 to 126, and moved because the lead's own 120 to 128 came first. Their contents are as written, so 135 names its input by the old number.
+
+## Rule A and gate C4, frozen before any code (25 December)
+
+The lead agrees with A and leaves the choice to Antigravity, since it changes a rule after a result. **C2 stays recorded as failed, at 21.** A is coded in a commit of its own, on top, so that a "no" takes nothing else with it.
+
+**Rule A.** A failed solve in an airborne tick ends it as a crash if the stage that failed is under the crash height, as now, *or* if the place its starting velocity leads to in one tick is. Over level ground that's the starting height less the
+starting sink over the tick, as I put it above. Taking the place itself also reads the ground there and not where the tick began.
+
+**It can't touch a slow or shallow descent.** Under 2 m a tick is in contact mode, so an airborne one starts at 2 m or higher, and has to fall 1.6 m in 1/120 s to meet the new clause. That's a sink over 192 m/s, 373 kt. Rising ground could make up
+part of it, but only at a like closing speed.
+
+**Where it can be wrong:** the tick might have ended just over 0.4 m, still flying. I've seen one: 300 m/s at 88° from 2.80 m, by the clause 0.30 m and in fact 0.41 m, without a failed solve. The flight would then crash one tick sooner than it might have.
+
+**One of my own assertions reverses.** C3's gate is "well above the ground", and that stays. My test also said that a failure at the *first* stage of a 60° dive at 300 m/s from 2.05 m still pauses. Under A that dive is going into the ground, so it crashes.
+
+**Gate C4:**
+1. **Fast:** 210 to 310 m/s every 20, 71 to 89° down every 2, from 2.005 m every 1 cm to 4.995 m: 18,000 dives. No point is C2's or the probe's. None ends on a failed solve, and every tick that doesn't take the rule's way out is the same to the bit as without the rule.
+2. **The clause's word:** every tick of those that meets the new clause with a solve that works ends as a crash, or the next one does.
+3. **Slow and shallow:** 30 to 180 m/s every 30, at 3, 10, 20, 35, 50 and 65° down, from 2.005 m every 5 cm: 2,160 descents, each to its crash, its contact mode or 2 s. The new clause is never met, and no solve fails.
+4. **C3 again,** with planted failures at every stage of two more dives that must still pause: 300 m/s at 10° from 2.5 m, which is fast but isn't sinking, and 60 m/s at 45° from 2.05 m, which is low but slow.
+
+**Predictions:** the new clause takes 15 to 60 of the 18,000, and the old one 2,400 to 3,200. Between 50 and 500 ticks meet the clause and end flying, and all of those crash on the next. Part 3 has none of either.
+
+**Bugs to plant:** the clause without a failed solve; the airspeed for the sink; the starting height alone; two ticks for one.
