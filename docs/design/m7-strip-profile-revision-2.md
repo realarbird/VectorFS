@@ -156,3 +156,34 @@ airplane's sideslip only and not for its turning: NASA CR-3246's body gave almos
 3. **R6** is now predicted to fail, with its band as it was.
 4. **The rudder's row** has its 25° column.
 5. **R8** is new, for the format's two conditions.
+
+## As coded: the mirror gate fails, and one rule has to change
+
+25 December. The four tables, the evaluator, the checks and gates R1 to R8 are written (`67428a14`, `c799e8ab`). R1 passes. **The profile doesn't have the tables yet,** so nothing the game or the standing gates fly has changed. The gates put the tables on themselves.
+
+**R2 fails** (run 164, `m7-strip-runs/164-revision-2-mirror.txt`). I saw the cause first, from two standing tests that failed once the tables were in the profile: gate 3 and gate W's item 4. Their bound is 1e-11 and they were off by up to 9e-4.
+
+| 1,242 states | Not mirrored past rounding (1e-8 N or N m) | Gate 3's failures |
+| --- | --- | --- |
+| Without the tables | 18, all at no sideslip and no rotation, α 65 to 90° | 0 |
+| With them, as approved | 186 | 36 |
+| With them, the 5° centered (a trial, not kept) | 6, all at no sideslip | 0 |
+
+**1. The rule itself isn't symmetrical.** Change 4 says that "over the 5° below the angle of no lift, one side's change gives way to the other's". On the wing and the tail that's harmless, because a mirrored state swaps the two halves and each keeps its own section. The fin is one surface, so its section is what gets mirrored: −2.5° is halfway
+between the two changes, and +2.5° is all of one. The code does what the note says. The mistake is mine, in the note.
+
+**Proposed: the same 5°, centered on the angle of no lift,** 2.5° each way. One function changes and no number does. It's where the lift is a straight line, so on the wing and the tail it should hardly show.
+
+**2. "To the bit" can't be met by anything.** Without the tables every one of the 1,242 states already differs from its mirror by rounding, up to 4e-11 N or N m. **Proposed wording for R2:** no state that's within 1e-8 without the tables goes past it with them, and the body's own new terms mirror to the bit. The new terms already do, in all 1,242.
+
+**3. The other 18 states are an older fault, in the fin.** Somewhere from α 60 to 65° up, with no sideslip, the air reaches the fin from behind, less the wing's wake. There the solver takes the fin's angle as +180° or −180°, by which side of zero the crossflow falls on, and gives it its full lift one way or the other. The side force at a sideslip speed of a billionth of a meter per second, at 78 kt:
+
+| α | 60° | 65° | 70° | 80° | 89° | 90° |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fin's side force, N | 0 | 0.6 | 6.6 | 115 | 6,600 | 8,100 |
+
+- It should be nothing at all of them. At 90° the air runs along the fin's span. 8,100 N is 4.6 times the wind's pressure on the whole fin (1.80 m²), where a plate held broadside gets about 2 at most.
+- **It isn't what holds P3.** On that spin's last state the air meets the fin from ahead and the side, at 41 to 46°, and the force changes smoothly with sideslip.
+- It isn't part of this revision and nothing here changes it. It needs its own item: where the flat spins reach α 80° it may matter.
+
+**Waiting on 1 and 2.** R4 to R8 haven't been run, so their results can't have shaped either proposal. The profile's numbers and their provenance are ready as `m7-strip-runs/164-revision-2-profile.patch`.

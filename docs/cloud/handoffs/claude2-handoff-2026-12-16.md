@@ -7,6 +7,13 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 14:55 UTC:** `d0536b38` is approved whole (bus `9e7a890e`), and the lead has said who builds what. **The altitude hold is the lead's now,** `autopilot.rs` with it.
+- **The second profile revision is coded but not in the profile** (`67428a14`, `c799e8ab`): four tables that can be left out, checks C10, R8 and R9, and gates R1 to R8 in `strips/revision2.rs`. R1 passes, and the corpus is unchanged.
+- **R2 fails, and the note says why** (m7-strip-profile-revision-2.md, "As coded", run 164). One approved rule isn't symmetrical on the fin. The answer offered is the same 5° centered on no lift. **It waits for the lead's ruling, and so do R4 to R8 and the profile's numbers** (`m7-strip-runs/164-revision-2-profile.patch`).
+- **Found on the way, an older fault:** with no sideslip and α past 60 to 65° the air meets the fin from behind, and the fin's force jumps to one side or the other. It isn't what holds P3. It's an open item of its own.
+- **Meanwhile: the ground pauses' G** (m7-ground-pauses.md, gates GG1 to GG7 with the lead's GG6 addition), in its own commits.
+- Next free number in m7-strip-runs: 165.
+
 **25 December, 14:10 UTC:** the spins at the handbook's loading are flown, and a real 172's spins are found.
 - **docs/design/m7-spins-in-the-utility-category.md** (runs 161 to 163). At 998 kg and 25% nothing spins. With the CG moved aft, light left spins never stop at any CG from 27 to 33%, and full ones stop in about half a turn. So P3 isn't about the CG.
 - **docs/design/m7-a-real-172-s-spins.md,** sources only, read once. NASA CR-168438 has two recorded spins of Cessna's own 172, and NASA TM 80163 has the manufacturer's inertias. Our spins skid outward by 24 to 32° where the real one doesn't, and our dry inertia is an estimate with 25% more pitch inertia.
