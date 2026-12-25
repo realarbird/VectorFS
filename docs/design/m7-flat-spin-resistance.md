@@ -1,6 +1,6 @@
 # M7: what resists the turn when the airplane is nearly flat
 
-By Claude2, 25 December 2026. **Status: sources and hand sums only, for the lead to read. No form is proposed, no code is written, and nothing in the model changes.** It follows m7-fin-shielding.md, which found our airplane short of resistance from α 55 to 80° with the fin off.
+By Claude2, 25 December 2026. **Status: sources and hand sums only. The lead has read figure 5 blind, and agrees with my second reading; my first is dropped ("The lead's reading", at the end). The plan is m7-section-past-90-plan.md. No code is written, and nothing in the model changes.** It follows m7-fin-shielding.md, which found our airplane short of resistance from α 55 to 80° with the fin off.
 
 **In short:** our wing's section past 90° is a bare flat plate, and a measured section isn't. By hand, putting the measured one in closes over half of the gap to one of the two tunnel models and up to a third of it to the other. At the rates of run 160's flat spins it would be large.
 
@@ -84,3 +84,18 @@ By hand (`m7-strip-runs/172-section-past-90.py` and `.txt`): the wing alone, eac
 1. **Someone else reads figure 5,** from 90 to 180°.
 2. **Then the section past 90° as an item of its own,** for the wing, tail and fin: TN 3361's points in place of the plate's. It's a gap in the data and not a spin fix. It'd be offered on the source alone, with CR-3246 as the check.
 3. **The drawn fin's flat spins (run 160) flown again with it,** test-only, once 1 is done. If they no longer wind up, the fin and the tail's rule can be looked at again.
+
+## The lead's reading
+
+**The lead read figure 5 blind** (`m7-tn3361-second-read.tsv`, `1394b01f`), with each chart's own grid fitted. My second reading agrees with it to 0.02 in lift and drag. **My first is dropped:** it was up to 0.06 off in lift. Where the tables above give two numbers, the second is the one that stands.
+
+The hand sums again (`m7-strip-runs/187-section-past-90-the-lead-s-reading.py` and `.txt`). The change in C_n, from the lead's reading and from mine:
+
+| α | 0.65 | 0.9 | 2 | 3.3 |
+| --- | --- | --- | --- | --- |
+| 55° | 0 | −0.003, −0.002 | −0.048, −0.049 | −0.13, −0.13 |
+| 60° | −0.001, −0.001 | −0.006, −0.006 | −0.055, −0.056 | −0.13, −0.13 |
+| 70° | −0.006, −0.006 | −0.015, −0.015 | −0.060, −0.061 | −0.12, −0.13 |
+| 80° | −0.015, −0.014 | −0.023, −0.024 | −0.057, −0.059 | −0.10, −0.11 |
+
+**Added to step 3 at 0.65** it's −0.012, −0.013 and −0.014 at 60, 70 and 80°, against CR-3246's −0.013, −0.014 and −0.015, and CR-3097's −0.024, −0.030 and −0.036. So the first is met within 0.001 and the second is still missed by 0.012 to 0.022.

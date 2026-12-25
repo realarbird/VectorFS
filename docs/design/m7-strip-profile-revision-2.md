@@ -280,6 +280,8 @@ If either fails, I stop and tell the lead. If both pass, the tables go into the 
 
 The tables went into the profile at `1e988371`, on form 5. Runs 176 to 181 were flown there once each and committed unread at `622a0c9c`.
 
+**One old record moved outside the strips' own tests,** and my commit message says that none would. Gate GF3 holds the 11 ground rolls to run 23, on the profile before this one. One of them is 612 ft now, where it was 614. That's 0.3%, inside prediction 4's 0.5%. GF3 rolls without the four tables now, like the other three recorded runs.
+
 | | Result | |
 | --- | --- | --- |
 | R2 | Passes, as it's worded now | No state goes past its mirror's rounding that didn't without the tables. The body's new terms mirror to the bit |
