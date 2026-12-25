@@ -568,6 +568,60 @@ fn t3_the_ridge_and_the_spin_resume_from_their_state_and_memory() {
     t3(Course::Spin);
 }
 
+/// Not a gate: what T3's circuit was doing when the ground's solve paused it, resumed with its
+/// memory at its targets (m7-ground-pauses.md, P2).
+#[test]
+#[ignore = "a report, about 40 s in release"]
+fn report_what_t3_s_circuit_was_doing_when_it_paused() {
+    let _admit = Admit::new();
+    let (course, a) = (Course::Circuit, released());
+    let at = &source(course).checkpoints[0];
+    let env = EnvironmentSnapshot {
+        terrain: course.place().sampler(),
+        weather: at.weather,
+        utc: 1793545200000.0,
+        turbulence_seed: 172,
+    };
+    let there = settled(&a, &at.state, &at.controls, &env);
+    let mut f = course.start(&a);
+    f.engine.environment.weather = at.weather;
+    f.engine.reset(with_memory(&at.state, there), at.controls).unwrap();
+    f.engine.paused = false;
+    f.script = at.script;
+    let capture = crate::ground::capture::Capture::new(1e-7);
+    while f.input() {
+        if f.engine.step().unwrap().paused {
+            break;
+        }
+    }
+    let (p, c) = (pose(&f.engine.state, &f.engine.environment), &f.engine.controls);
+    println!(
+        "{:?} at tick {}, {:.1} kt, brakes {:.2} and {:.2}, rudder {:+.2}, aileron {:+.2}",
+        f.engine.pause_reason,
+        f.engine.ticks(),
+        p.speed * 3600.0 / 1852.0,
+        c.brake_left,
+        c.brake_right,
+        c.rudder,
+        c.aileron
+    );
+    println!("{} solves; those at 1e-7 m/s or more:", capture.solves());
+    for solve in capture.kept() {
+        let (verdict, lines) = crate::ground::pauses::report(&solve);
+        print!("    solve {}: {verdict}\n{lines}", solve.index);
+    }
+}
+
+/// Not a gate: T3's whole circuit with the solves that fail going on (m7-ground-pauses.md, P4).
+#[test]
+#[ignore = "a trial, about 70 s in release"]
+fn report_t3_s_circuit_with_the_failing_solves_going_on() {
+    let ((), on) = super::ground_pauses::going_on(|| t3(Course::Circuit));
+    let mut all = super::ground_pauses::WentOn::default();
+    all.add(&on);
+    println!("T3's circuit passes; {}", all.text());
+}
+
 // ---------------------------------------------------------------------------------------------
 // T4.
 

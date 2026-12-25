@@ -348,9 +348,15 @@ pub(crate) fn solve_with_stop(
     let _clock = crate::timing::Clock::start();
     let outcome = sweep(a, velocity, limits, stop, available_energy_j, true);
     #[cfg(test)]
+    let outcome = pauses::gone_on(a, velocity, limits, stop, available_energy_j, outcome);
+    #[cfg(test)]
     capture::record(a, velocity, limits, stop, available_energy_j, &outcome);
     outcome
 }
+
+/// Test-only: what a captured solve was doing (m7-ground-pauses.md).
+#[cfg(test)]
+pub(crate) mod pauses;
 
 /// Test-only: the solves' inputs and outcomes, kept on this thread while a [`capture::Capture`]
 /// lives, for the convergence diagnosis (m7-solver-convergence.md). It only records: no solve
@@ -1657,6 +1663,11 @@ mod tests {
             let r = residual(budget);
             assert!((r / residual(SWEEPS) - 1.0).abs() < 1e-7, "{budget}: {r}");
         }
+        // Nor does going on help it (m7-ground-pauses.md, the trial): a stall still fails.
+        pauses::MORE_ROUNDS.with(|m| m.set(83));
+        let r = residual(SWEEPS);
+        pauses::MORE_ROUNDS.with(|m| m.set(0));
+        assert!((r / residual(SWEEPS) - 1.0).abs() < 1e-5, "{r}");
     }
 
     #[test]

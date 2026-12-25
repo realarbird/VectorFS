@@ -151,7 +151,7 @@ It never balances. At every sideslip and with either rudder, the nearest point i
 
 - **The roll is toward the turn,** by 8 to 12 times the airplane's limit from α 20 to 28°. The body's term (the high wing's share of the sideslip's roll) and the torque give most of it, and 9.7° of aileron no longer holds against them past the stall.
 - **The yaw is out of the turn.** At 30° of sideslip the fin swings the nose back into the wind harder than 20° of rudder holds it out. The airplane held 27 to 33° for 3 s. I hadn't predicted this.
-- **At 15 to 20° of sideslip the yaw does come near balance** at some α. So if the vane read 8° high, the fin may be right, and only the roll wrong.
+- **At 15 to 20° of sideslip the yaw does come near balance** at some α. So if the vane read 8° high, the fin may be right, and only the roll wrong. (Since then: the vane doesn't read 8° high, and a full-size airplane's yaw from sideslip is under half of ours. m7-sideslip-at-full-scale.md.)
 
 ### K3
 

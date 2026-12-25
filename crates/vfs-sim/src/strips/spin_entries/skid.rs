@@ -2,13 +2,13 @@
 //! (docs/design/m7-skid-or-roll.md). Static loads at fixed states, reported only: nothing is gated
 //! on them. Run once by hand, in release, the output committed before it's read.
 use vfs_core::flight_model::StripAerodynamicsState;
-use vfs_core::math::{DEG, Vec3, sub, unrotate};
+use vfs_core::math::{DEG, Vec3, dot, scale, sub, unrotate};
 
 use super::super::evaluate::Downwash;
 use super::super::explore7::{qs, strips_read, with_air, with_rates};
 use super::super::gate7::{Sample, flights};
 use super::super::gate7r1::{self, LAST};
-use super::super::geometry::{FIN, TAIL, WING};
+use super::super::geometry::{FIN, TAIL, WING, length};
 use super::super::spin_diagnosis::{Air, STEADY, Still, still};
 use super::script2::{Stage, TRIALS, fly_2};
 use super::*;
@@ -26,21 +26,28 @@ const SKID_AILERON: f64 = (10.5 + 8.7 + 9.8) / 3.0;
 const PARTS: [&str; 5] = ["the wing", "the tail", "the fin", "the body", "the rest"];
 
 /// C_l, C_m, C_n and C_Y, about the CG, body axes.
-type Four = [f64; 4];
+pub(super) type Four = [f64; 4];
 
 /// The loads at `s`, whole and by [`PARTS`], and each strip of the tail's and the fin's α_e and its
 /// stall's, °.
-struct Loads {
-    all: Four,
-    parts: [Four; 5],
-    tail: Vec<[f64; 2]>,
+pub(super) struct Loads {
+    pub(super) all: Four,
+    pub(super) parts: [Four; 5],
+    /// The CG they're about, body axes, m.
+    pub(super) cg: Vec3,
+    /// Each strip's α_e and its stall's, °, on the tail and the wing.
+    pub(super) tail: Vec<[f64; 2]>,
+    pub(super) wing: Vec<[f64; 2]>,
+    /// The fin's strips' the same, and their speed across their own span line over their whole speed.
+    pub(super) fin: Vec<[f64; 2]>,
+    pub(super) fin_speed: Vec<f64>,
 }
 
 fn four(moment: Vec3, side: f64, qs: f64, a: &vfs_core::types::AircraftDefinition) -> Four {
     [moment[0] / (qs * a.wing_span), moment[1] / (qs * a.chord), moment[2] / (qs * a.wing_span), side / qs]
 }
 
-fn loads(
+pub(super) fn loads(
     h: &Harness,
     env: &EnvironmentSnapshot,
     s: &SimulationState,
@@ -56,16 +63,28 @@ fn loads(
     }
     side[4] = h.split(env, s, c).expect("splits").force[1];
     side[3] = read.f.force[1] - side.iter().sum::<f64>();
-    let tail = sc.work[TAIL].records.iter().zip(&sc.work[TAIL].terms).zip(&h.p.systems[TAIL].strips);
-    Loads {
-        all: four(read.f.moment, read.f.force[1], qs, &h.a),
-        parts: std::array::from_fn(|k| four(read.parts[k], side[k], qs, &h.a)),
-        tail: tail
+    let fin_speed = sc.work[FIN].records.iter().zip(&h.p.systems[FIN].strips).map(|(r, strip)| {
+        let v = r.onset;
+        length(sub(v, scale(strip.span_axis, dot(v, strip.span_axis)))) / length(v)
+    });
+    let fin_speed = fin_speed.collect();
+    let angles = |k: usize| {
+        let strips = sc.work[k].records.iter().zip(&sc.work[k].terms).zip(&h.p.systems[k].strips);
+        strips
             .map(|((r, terms), strip)| {
                 let stall = h.p.polars[strip.polar].alpha_max + terms.angle_shift;
                 [r.alpha_e / DEG, stall / DEG]
             })
-            .collect(),
+            .collect()
+    };
+    Loads {
+        all: four(read.f.moment, read.f.force[1], qs, &h.a),
+        cg: read.f.cg,
+        parts: std::array::from_fn(|k| four(read.parts[k], side[k], qs, &h.a)),
+        tail: angles(TAIL),
+        wing: angles(WING),
+        fin: angles(FIN),
+        fin_speed,
     }
 }
 
@@ -81,7 +100,7 @@ fn print_loads(x: &Loads) {
 }
 
 /// `s` with the surface `k` (the elevator, the aileron, the rudder) at `at`, rad.
-fn moved(s: &SimulationState, k: usize, at: f64) -> SimulationState {
+pub(super) fn moved(s: &SimulationState, k: usize, at: f64) -> SimulationState {
     let mut surfaces = s.surfaces;
     surfaces[k] = at;
     SimulationState { surfaces, ..s.clone() }
@@ -121,7 +140,7 @@ fn the_44a(h: &Harness, env: &EnvironmentSnapshot) -> Vec<(Flight, Controls, Sam
 }
 
 /// The last tick of gate 7 revision 1's P3, still spinning: its state is run 125's.
-fn the_p3(h: &Harness, env: &EnvironmentSnapshot) -> (Flight, Controls) {
+pub(super) fn the_p3(h: &Harness, env: &EnvironmentSnapshot) -> (Flight, Controls) {
     let spec = flights().into_iter().find(|s| s.id == "P3").expect("P3 is in the list");
     let record = gate7r1::fly(h, env, super::super::gate7::Model::Strips, &spec);
     let last = record.base.history.last().expect("its history");

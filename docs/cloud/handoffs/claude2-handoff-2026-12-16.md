@@ -7,6 +7,29 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 09:10 UTC:** **7a is approved** (bus `12f4dad1`), all eight items, and it's on the lane at `b6aa549c`. Item 5's refusal under 70 kt is dropped (bus `995df94f`). **One request covers the next three pieces, and none of them has code yet:**
+- **docs/design/m7-ground-pauses.md:** all its runs are done. In a minute on the parking brake 64 of 1,152 starts pause, and letting the brake off gets out of every one. The proposal is G: a solve that misses its limit goes on for up to 21 rounds. Its
+  gates and predictions are fixed at the end of the note.
+- **docs/design/m7-altitude-hold.md:** its first question is A or B, since the ruling's words read closer to A. `autopilot.rs` is free for it once that's answered.
+- **docs/design/m7-strip-profile-revision-2.md:** four sourced changes to the strips' profile. The lead has read it and its corrections are in. It goes before the real air fit if Antigravity agrees.
+
+Two notes behind the last one are run and written up:
+- **docs/design/m7-controls-at-the-stall.md.** Our ailerons fade early because they add no maximum lift. With the measured amount they hold to α 16° as a full-size airplane's do.
+- **docs/design/m7-fin-at-high-alpha.md.** Our fin loses its yaw from sideslip past 30° because each strip feels only the air across its span line. By that note's own table it isn't why P3 won't stop. In a turn the gap to the tunnel is the wing's.
+
+**Don't open Section 5 of the 172S handbook** (m7-calibration-candidates.md): the held-out rows are chosen from it. Next free number in m7-strip-runs: 150.
+
+**25 December, 08:20 UTC:** **7a is ready for review.** Its request, for the lead to send, is the last section of docs/design/m7-strip-step7.md. It asks for four rulings and names four older pieces that only the lead has read. **The full verify passed on
+`f6d02ffc`:** 1,484 passed, 0 failed, 153 ignored, every source rebuilt. Everything since is notes and test-only code. At `a49cf857` the corpus is still 8,715 checkpoints, `821a53d7…a3a99e3`, and the lint passes for
+Linux, Windows and macOS.
+Three notes beside it, all unreviewed, and nothing in the model changed for any of them:
+- **docs/design/m7-ground-pauses.md,** the solver's pauses, one of the two conditions on step 7's last part. The 29 captured solves are slow, not stuck, and all would have met 1e-6 by about 104 sweeps. A trial that lets a failing solve go on takes T3's
+  circuit to its end. A minute parked, 1,152 starts, is running.
+- **docs/design/m7-sideslip-at-full-scale.md,** a full-size high-wing single measured in sideslip (NASA TN D-7149). Ours turns into the wind 1.6 to 2.5 times too hard, because its fin doesn't fade with α and its body has almost no side force or yaw. Three
+  sourced changes are proposed.
+- **docs/design/m7-altitude-hold.md,** why the altitude hold settles off its altitude after a change of speed, and a fix with its gates. No code.
+The next free number in m7-strip-runs is 148 (144 is kept for the run going now).
+
 **25 December, 01:45 UTC:** at the lead's request, the plan for slice 2's step 7, admission to the user's flights: docs/design/m7-strip-step7.md. **For review: no code, and nothing was run.** Four parts; 7a (`vfs-sim`, guard still on) could be
 coded before the calibration, once step 6 lands and the plan is approved. Written against `d5d46150`.
 

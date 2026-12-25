@@ -1,0 +1,20 @@
+# command: cargo test --release --locked -p vfs-sim --lib report_t3_s_circuit_with_the_failing_solves_going_on -- --ignored --show-output
+# on: 5b64f198
+
+running 1 test
+test strips::gate_t::report_t3_s_circuit_with_the_failing_solves_going_on has been running for over 60 seconds
+test strips::gate_t::report_t3_s_circuit_with_the_failing_solves_going_on ... ok
+
+successes:
+
+---- strips::gate_t::report_t3_s_circuit_with_the_failing_solves_going_on stdout ----
+Circuit from tick 4399, the memory at zero, up to 2.25 m/s off: another end
+Circuit from tick 4399, the memory at its targets, up to 0.10 m/s off: another end
+T3's circuit passes; 1 solves went on, at most 1.6e-7 m/s left; by rounds, 2: 1
+
+
+successes:
+    strips::gate_t::report_t3_s_circuit_with_the_failing_solves_going_on
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 605 filtered out; finished in 81.11s
+

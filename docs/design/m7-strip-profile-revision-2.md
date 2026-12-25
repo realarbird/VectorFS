@@ -1,0 +1,158 @@
+# M7: the strips' second profile revision, as proposed
+
+By Claude2, 25 December 2026. **Status: the sources, numbers, gates and predictions are fixed here, before any code. The lead has read it, and its corrections are in ("The lead's reading", at the end). Antigravity hasn't. No code is written.** Its reasons are in
+m7-sideslip-at-full-scale.md, m7-controls-at-the-stall.md and m7-skid-or-roll.md.
+
+**In short:** four changes, each from a measurement and none fitted to a flight.
+
+1. The body pushes back in a sideslip.
+2. The body turns the nose away from the wind, up to the stall.
+3. The fin loses effect as α rises toward the stall. The rudder doesn't.
+4. The ailerons, elevator and rudder change the maximum lift, as real ones do.
+
+**They come before the real air fit,** so the gates are rerun once. That order is the lead's, and Antigravity is asked to confirm it.
+
+## The source, and how it's carried over
+
+Changes 1 to 3 are from the full-size airplane of [NASA TN D-7149](https://ntrs.nasa.gov/citations/19730016341), α 0 to 18° and up to 8° of sideslip. **What our model lacks is the measured value less our own,** with
+the fin off (run 143). It's scaled to our body, by its side for the push and its volume for the turn:
+
+| | The mockup | Ours | Ours over theirs, as a coefficient |
+| --- | --- | --- | --- |
+| Side area, no fin | 7.3 m², measured off its drawing | 6.55 m², from the loft | 0.90 |
+| Depth × width × length, summed | 7.3 m³ | 6.2 m³ | 0.86 |
+
+The mockup's figures are by eye, good to about 5%. **It had its wheels up and no struts.** The 172's gear and struts add to the push, and I have no source for how much, so nothing is added.
+
+## The changes
+
+u, v and w are the airplane's velocity through the air along its body axes, and V its size. **Every table is read at one angle, asin(w/V),** worked out as atan2(w, √(u² + v²)). It's α when there's no sideslip, and 0.04 to 0.18° less at 8° of
+sideslip. With α itself the forces would jump: in a wind from abeam or behind, w crossing zero throws atan2(w, u) from one end of a table to the other. By hand, a parked airplane's push in a 25 kt crosswind would go from 442 to 639 N. Each table is linear between its points and held at its ends. The new terms are for the
+airplane's sideslip only and not for its turning: NASA CR-3246's body gave almost no yaw at any rate (m7-fuselage-crossflow.md).
+
+**1. The body's side force:** −½ρ S |V| v × c. It acts at 13.7% of the mean chord and at the datum's height, where the tunnel took its moments.
+
+| α | 0° and under | 8° | 16° and up |
+| --- | --- | --- | --- |
+| c, per radian | 0.27 | 0.30 | 0.39 |
+
+**A check from another source:** broadside on, 0.39 is a drag coefficient of 0.96 on our body's side. NASA TR R-29's sections give 0.7 to 1.4.
+
+**2. The body's yaw:** ½ρ S b u v × n, about the body's z axis.
+
+| α | 4° and under | 8° | 12° | 16° and up |
+| --- | --- | --- | --- | --- |
+| n, per radian | −0.030 | −0.022 | −0.013 | 0 |
+
+**3. The fin's sideslip factor** is 0.8607 now, at every α. It's multiplied by:
+
+| α | 0° and under | 4° | 8° | 12° | 16° | 18° | 25° and up |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Multiplier | 1 | 0.90 | 0.75 | 0.57 | 0.38 | 0.36 | **1** |
+
+- To 18° it's how much faster the measured fin fades than ours. It's the mean of the yaw's fade and the side force's, which agree to 0.13.
+- The rudder's effect, the yaw rate's and the propeller's don't pass through this factor today, and still won't. The tunnel measured the rudder's as steady to 16°.
+
+**4. The controls' maximum lift.** The change of the section's limit for a control that pushes the way the lift points, and for one against it:
+
+| Change of c_l,max | 5° | 10° | 15° | 20° | 25° |
+| --- | --- | --- | --- | --- | --- |
+| Ailerons and rudder, with the lift | 0.14 | 0.25 | 0.32 | 0.47 | 0.52 |
+| Ailerons and rudder, against it | −0.16 | −0.35 | −0.51 | −0.67 | −0.76 |
+| Elevator, with the lift | 0.08 | 0.21 | 0.25 | 0.36 | 0.45 |
+| Elevator, against it | −0.18 | −0.37 | −0.55 | −0.76 | **−0.82** |
+
+- **Sources:** ARR L4I11f and ARR L5C01, as m7-controls-at-the-stall.md has them, rounded to 0.01. The lead read both charts again: every point is within 0.005 (m7-control-limits-second-read.json; it isn't blind, and says so).
+- **The 25° column is for the F 172N copy's rudder.** Our own rudder stops at 16.2° and the ailerons at 20°.
+- **One number sets a measured point aside: −0.82, Estimated, for −1.07.** The section's lowest lift at 25° was measured, −0.001 at −16.1°. It's out of line with its neighbors at 20° and 30° by 0.31, so I take their middle. The tail's own 25° point
+  goes the same way by about 0.10, so part of it may be real. **Gate 7's P3 and the second script fly once with −1.07 too,** reported only.
+- **It works for negative lift too,** with the two rows' places exchanged. Between, over the 5° below the angle of no lift, one side's change gives way to the other's.
+- **Past the strip's own stall it fades to nothing in 10°,** by the same curve as the flaps'. The flaps' own stay as they are, to 90°.
+- **The 10° is Estimated,** from one section: Gregorek's 0.38c aileron, 10° up. Worked by hand on our tail's section, 10° up would take 0.24 at 6° past the stall and 0.10 at 9° past. Measured, it's 0.15 and 0.14.
+
+## What the fin's fade past 18° rests on
+
+**Nothing at full scale.** The full-size readings stop at 18°. Past it there's one small model, NASA CR-3201's, at a Reynolds number of 119,000. Its turning effect is weakest at 18 to 20° and back by 25 to 30°. The choices:
+
+| | Past 18° | For | Against |
+| --- | --- | --- | --- |
+| **A, proposed** | Back to 1 by 25° | It has the only measured shape. From 25° up the fin is exactly as now | One small model, and the 25° is mine |
+| B | Held at 0.36 | It needs no other source | CR-3201 shows the opposite, and the fin would be a third as strong in every spin |
+| C | No fade at all | Nothing changes in the spins | It drops a full-scale measurement at the angles where the airplane stalls |
+
+**The body's push past 18° is held at 0.39** on the broadside check above, and its yaw stays at 0 on CR-3246's.
+
+## What it leaves out
+
+- **The roll from sideslip past 12°.** Ours falls to a quarter of the measured by 16°, and CR-3201's stays high through the stall too. But the gap opens as our outer wing stalls, and the mockup's wing has another section. So I can't tell what's the
+  body's and what's the wing's, and I don't propose a number.
+- **The elevator with the stick forward in a spin.** There's still no source.
+- **Our fin past 30°.** It stalls there because each strip feels only the air across its span line (m7-fin-at-high-alpha.md). The rudder's measurements favor that and the sideslip's don't, so nothing is proposed.
+
+**So this isn't a cure for G6.** In P3's steady spin, at α 44°, only the body's push changes much.
+
+## In the code
+
+- `BodyElementDefinition` gains the two tables and the point. `WingBodyInterferenceDefinition` gains the fin's table. `ControlSpanDefinition` gains a table of (deflection, with, against), empty for the flaps and the trim.
+- **All four can be left out.** Without them the evaluator does what it does today, to the bit, and a field that's left out isn't written, so today's files and digests keep their bytes.
+- C9 stays as it is. New checks refuse a table that isn't increasing, a control's that doesn't start at zero or doesn't reach its travel, and numbers out of bounds.
+- **No new format version** (the lead). The strips have flown only in tests, and an older build refuses a file with a field that it doesn't know. Once players fly the strips, any later field needs a version.
+
+## Gates
+
+| | Gate | Passes if |
+| --- | --- | --- |
+| R1 | Left out is today's | With the four left out: gate W's digests and the legacy corpus are unchanged |
+| R2 | Mirror | A state and its mirror image give mirrored forces to the bit, at α −20 to 90° and sideslip to 30° |
+| R3 | The numbers | Gate 4 holds every table's points and provenance. Each check is caught by a mutation |
+| R4 | The solver | Gate E item 5, B1 and B2 pass with the controls at both stops |
+| R5 | Beside the full-size airplane | Run 143's comparison again: C_n within 4 and C_Y within 12 of the measured at every α from 0 to 18° |
+| R6 | The ailerons | At 16° they give 0.025 to 0.037, where 0.031 is measured |
+| R7 | No jumps | Parked, wind of 15 and 25 kt from every degree around, w from −0.5 to +0.5 m/s in steps of 0.01: no step moves the push, the yaw or the fin's force by over 1% of its largest. **With atan2(w, u) it must fail** |
+| R8 | The file | Without the new fields every strip file and digest keeps its bytes. The build before the change refuses a file with any one of them, by name |
+
+**R5 and R6 aren't blind:** the numbers come from the same report. They show only that the code does what this note says. **The blind test is flight 90,** below, which was flown by an F 172N and isn't used for any number.
+
+**Rerun, once each,** beside the standing suite: gates E item 5, B1, B2, B4, the fade's, 6 and 7 revision 1; step 6's T1 to T8; the heading hold's HH2 to HH6; the 40 air rows and 11 ground rolls; both spin scripts. The fitting tool's gates run after the review.
+
+**A gate that fails is a finding.** No number here moves for it.
+
+## Predictions
+
+1. **All pass but R6.** By hand, R5's C_n is +16, +14, +12, +10, +8 and +7 from α 0 to 18°, and its C_Y −104 to −87. Its tightest point is α 4°, 3.6 of the 4 allowed.
+   **R6 should fail, by about 0.001.** I set its band without checking it against run 148, which gave 0.0377 at 16°. I'd have said that the 10° fade brings it down, and it can't: in that run no strip with an aileron was past its stall at 16°, so no fade
+   acts there. The band stays. The ailerons are about 1.2 times too strong at 16°, as they already are at 6 to 12°, and a failure is recorded as that.
+2. **Flight 90, blind:** at α 9° and 17.5° of rudder the yaw balances at 16 to 22° of sideslip. The F 172N held 17 to 23°.
+3. **K2's skid:** 25° of rudder at α 16° balances the yaw at 25 to 40° of sideslip, where it's 15° now.
+4. **The 40 rows** move by under 0.02 u, and the 11 rolls by under 0.5%. All are flown straight.
+5. **The nose's swing slows** by 15 to 25% at 65 to 90 kt. I expect the heading hold's half gain to pass HH2 to HH5, and HH6 to fail somewhere at 55 to 60 kt.
+6. **Gate 7:** G1 to G5 pass. **G6 still fails on P3,** whose steady spin moves by under 3° of α and 15% of its turn.
+7. **44a:** 2.5 s after the rudder starts the sideslip is over 12°, where it's 5° now and 27° was flown. The bank is under 45°, where it's 55° now and 12° was flown.
+8. **The first script:** 11 to 15 of 20 end as the F 172N's did, where it's 13 now.
+9. **The second script:** 5 to 8 of the 8 idle entries still lose over 300 ft, where it's 8 now.
+
+| Result | What follows |
+| --- | --- |
+| 2 fails | The fin's fade is wrong for our airplane at the angles it was measured at. It goes back to review before anything else is run |
+| 5 fails | The heading hold's gain is looked at again before step 7's last part. The profile doesn't move |
+| 6 fails because P3 stops | It's reported with each change left out in turn, so the cause is known, and not claimed as a cure |
+| 8 falls under 11 | The change that causes it is found the same way. The sources still decide |
+
+**Reported beside them, and not a choice:** gate 7's P1 to P4 and 44a, once each with the fin's return ending at 22° and at 35° instead of 25°. That shows how much rests on my 25°.
+
+## Questions for the review
+
+1. **Does this go in before the real air fit?** The lead says yes. If prediction 4 holds, the fit's rows hardly see it, so nothing is lost but the gates' time.
+2. **Choice A for the fin past 18°?** The lead's choice too.
+3. **Four things as Estimated:** the ailerons' maximum lift from a symmetrical 9% tail; the 10° fade past the stall, from one section at one deflection; the elevator's −0.82; and the body's size against the mockup's, by eye.
+4. **The roll from sideslip:** left out until its cause is known. Agreed?
+
+## The lead's reading
+
+25 December, before any code. It changed five things here:
+
+1. **The tables' angle** was atan2(w, u), which jumps in a wind from abeam or behind. It's asin(w/V) now, and gate R7 is new.
+2. **The reason for −0.82** was wrong. I'd said that the curve ends before its lowest point, and it doesn't. The two flights with −1.07 are new.
+3. **R6** is now predicted to fail, with its band as it was.
+4. **The rudder's row** has its 25° column.
+5. **R8** is new, for the format's two conditions.
