@@ -60,7 +60,16 @@ pub fn settle_strips(
 thread_local! {
     /// For tests: a start at airspeed 0 moves with the wind again, as every start did before
     /// docs/design/m8-runway-start-in-wind.md.
-    pub(crate) static DRIFTING_START: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static DRIFTING_START: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// `f` with its starts at airspeed 0 moving with the wind, for a test that's held to a flight recorded
+/// before they stood still.
+#[cfg(test)]
+pub(crate) fn drifting<T>(f: impl FnOnce() -> T) -> T {
+    DRIFTING_START.with(|d| d.set(true));
+    let out = f();
+    DRIFTING_START.with(|d| d.set(false));
+    out
 }
 /// The wind that a start at `airspeed` moves with over the ground: none at 0, where the airplane
 /// stands on it (docs/design/m8-runway-start-in-wind.md).
@@ -454,14 +463,6 @@ mod tests {
             airspeed,
             ..Default::default()
         }
-    }
-
-    /// `f` with the starts as they were before the rule.
-    fn drifting<T>(f: impl FnOnce() -> T) -> T {
-        DRIFTING_START.with(|d| d.set(true));
-        let out = f();
-        DRIFTING_START.with(|d| d.set(false));
-        out
     }
 
     fn start(

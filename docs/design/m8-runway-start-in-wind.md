@@ -188,6 +188,12 @@ At `7163e4b1`, committed unread (`m8-runs/runway-start-3s-*.txt`).
 
 **What a player sees:** the runway starts stand still in wind, and the nose no longer drops at the start. In a strong side wind the players' airplane still creeps on its brakes, by up to 2.5 m in 30 s at 25 kt. It did that before too, once it had stopped sliding. M7's ground doesn't creep.
 
+## The full check, and the one test that needed its old start
+
+The first full check, on `fed8cf09`, fails one test: `gate9_exact_replay_resume_ridge_stencil_and_fail_closed`, which holds a recorded flight to its bytes. The flight starts parked in an 8 m/s wind. By the rule above it gets the old start back, through `drifting` in the test code. Its hash isn't changed, and it passes.
+
+**What differs in such a start, besides the velocity, is one number:** the pressure in the airspeed line. It now begins at the wind's pressure, as in an airplane that has stood there. Before, it began in still air and climbed to it in the first moments.
+
 ## Left open
 
 - **The old friction's creep and rocking.** Not mended here, since the old model's bits are frozen and M7's ground replaces it.
