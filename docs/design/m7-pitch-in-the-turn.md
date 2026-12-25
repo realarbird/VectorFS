@@ -1,6 +1,7 @@
 # M7: why our nose doesn't drop harder in a turn
 
-By Claude2, 25 December 2026. **Status: the first test is run once and read, unreviewed. Its trial rule isn't proposed, and six of its ten predictions failed as written. A second test is planned and predicted at the end, with no code yet.** Static, test-only and reported only. Nothing in the model, the profile or a gate changes.
+By Claude2, 25 December 2026. **Status: the first test is run once and read, unreviewed. Its trial rule isn't proposed, and six of its ten predictions failed as written. The second test is run and read too: its rule fits the tail, and is offered for review for the tail alone.**
+Static, test-only and reported only. Nothing in the model, the profile or a gate changes.
 
 Not turning, our airplane pitches nose down about as hard as NASA's rotary balance model (CR-3097). Turning, theirs pitches down far harder and ours hardly changes. m7-wing-in-the-turn.md found this and left it
 as "the next thing to look at". m7-idle-spins.md then looked at the pitch only up to α 25° and not turning. It matters because a harder nose-down moment steepens a spin and helps end it, and P3 never ends (G6).
@@ -232,3 +233,78 @@ I worked the tail's and the fin's out by hand from run 150, so these aren't blin
 | 6 holds | Our wing's force stays near the quarter chord where the tunnel's moves back. What moves it is the next question |
 
 **This is the last form I try against this balance.** Two is already enough for one of them to fit by luck.
+
+## As run: the second test
+
+Run once at `7c6e9365`, its output committed unread (`m7-strip-runs/151-pitch-in-the-turn-true-angle.txt`). Run 150 repeats exactly on the same code.
+
+**The lead suggested this same rule,** in a message sent while I was fixing it here (`f88be5b4`) and read after the run. Neither of us is blind to the balance: both had seen run 150. **So a better fit to the balance's tail isn't evidence for this rule.** What stands for it is TN 2445 and that a
+plate's force goes by the wind through it. The fin is the fairer check, and there it only half works.
+
+### The tail
+
+| α | Ω b/2V | As it is | With the rule | The tunnel's | Off by: as it is, with the rule | It grows by: with the rule, the tunnel's |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30° | 0.85 | −0.506 | −0.535 | −0.515 | −2%, +4% | ×1.14, 1.33 |
+| 40° | 0.85 | −0.553 | −0.627 | −0.730 | −24%, −14% | ×1.23, 1.46 |
+| 50° | 0.85 | −0.637 | −0.761 | −0.805 | −21%, −5% | ×1.26, 1.31 |
+| 55° | 0.85 | −0.686 | −0.833 | −0.857 | −20%, −3% | ×1.28, 1.32 |
+| 60° | 0.85 | −0.724 | −0.900 | −0.915 | −21%, −2% | ×1.29, 1.34 |
+| 70° | 0.75 | −0.799 | −0.972 | −0.880 | −9%, +10% | ×1.25, 1.20 |
+| 80° | 0.75 | −0.860 | −1.055 | −0.940 | −9%, +12% | ×1.27, 1.17 |
+| 90° | 0.75 | −0.895 | −1.104 | −0.960 | −7%, +15% | ×1.27, 1.18 |
+
+- **From 40 to 60° it's nearer than today's everywhere.** From 70° it's as far over as today's is under.
+- **Against TN 2445's plate at 45° of yaw,** worked by hand as force square to the plate: 0.63 at 16°, 0.72 at 20° and 0.84 at 28°, where the plate has 0.59, 0.73 and 0.99. So it's 15% low at the last. At 8° it would be too high, so a flying strip has to keep today's rule, as it does here.
+
+### The fin
+
+| α | 0.45: as it is, with the rule, the tunnel's with no tailplane | The fast turn: the same |
+| --- | --- | --- |
+| 40° | −0.005, −0.035, −0.0165 | −0.011, −0.037, −0.040 |
+| 50° | −0.005, −0.052, −0.0235 | −0.013, −0.042, −0.057 |
+| 60° | −0.005, −0.044, −0.034 | −0.014, −0.044, −0.0635 |
+| 90° | −0.009, −0.018, −0.0325 | −0.025, −0.042, −0.059 |
+
+- **Fast, it's much nearer:** 70 to 92% of the tunnel's from 40 to 90°, where today's is 21 to 43%.
+- **Slow, it's about twice too strong at 40 to 55°.** The wind then lies nearly along the fin and meets it at a small angle, where the rule takes the section's flying lift. A surface as short as the fin wouldn't have that much.
+- **Behind the tailplane it's at least twice too strong at 0.65 and 0.85, and mostly far more,** because nothing in the model shields it.
+
+### P3
+
+With the rule on the tail alone C_m goes from −0.351 to **−0.605,** and the stick's effect from 0.091 to **0.182** per 1 of command. The first rule gave −0.651 and 0.280. **So two forms of the rule agree on the nose-down moment, and not on the stick.**
+
+### The wing
+
+Its growth in C_m over its growth in C_N, ours for the wing alone and the tunnel's with the tail off (our fin and body add about 0.001 to C_m):
+
+| | 40° | 50° | 55° | 60° | 70° | 80° | 90° |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Ours | 0.32 | 0.34 | 0.34 | 0.33 | 0.24 | 0.20 | 0.14 |
+| The tunnel's | 0.36 | 0.37 | 0.39 | 0.41 | 0.40 | 0.33 | 0.39 |
+| Our C_N grows by | 0.26 | 0.29 | 0.27 | 0.25 | 0.17 | 0.16 | 0.17 |
+| The tunnel's | 0.63 | 0.74 | 0.65 | 0.62 | 0.54 | 0.57 | 0.62 |
+
+**Up to 60° our extra force acts nearly where the tunnel's does. There's just far less of it.** That's the fault that m7-strip-rotary-balance.md already found: our stalled wing is a fifth to a third too strong when it isn't turning, and about right when it is, so it has less left to grow by.
+
+### The predictions
+
+| | | |
+| --- | --- | --- |
+| 1 | The tail's growth, at all seven angles, and its distance from the tunnel's | Held |
+| 2 | The fin at 0.85: −0.045 to −0.062 at 50 and 55° | **Failed at 50°,** −0.042. Held at 55°, −0.045, by a hair |
+| 3 | The fin at 0.45 is up to twice too strong at 50° | **Failed, narrowly:** 2.2 times |
+| 4 | P3's tail and fin | Held: −0.565 and +0.049 |
+| 5 | The stick 0.18 to 0.28 | Held, at the edge: 0.182 |
+| 6 | The wing's ratio 0.10 to 0.25 | **Failed:** 0.32 to 0.34 up to 60° |
+| 7 | Level flight | Held |
+
+### What follows, by the table
+
+**The second row applies: the tail's part goes for review alone, and the fin stays as it is.** No third form is tried against this balance.
+
+**Offered for review, no code outside a test:**
+1. **A tailplane strip past its stall takes the whole wind's pressure at the wind's true angle to it.** The source is TN 2445. The fade over 5° is a choice (its plate takes about 7° and its 0012 about 4°).
+2. **Which wind, still open:** the test used the wind with the wing's and tail's own induced flow in it. The lead points out that TN 2445 measures over the free wind, which gives a smaller ratio. That's to be settled on the source and not on the balance.
+3. **The fin needs two things together,** this rule and the tailplane's shielding, and each alone makes it worse. CR-3097 now gives the shielding: 35% at α 30°, 70% at 40° and 80% at 50 to 55°, in the fast turn. Our rudder's effect in a spin depends on both.
+4. **The solve isn't touched,** and no flight without a stalled tail strip moves by a bit. The handbook rows and every gate would have to be rerun to show it.
