@@ -282,7 +282,7 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 
 | Result | What follows |
 | --- | --- |
-| Both pass | The rule below, whichever half of it the lead takes |
+| Both pass | B, by the lead's ruling at the end |
 | Only one passes | That one is offered, with the other's failure beside it |
 | 4 fails | B isn't offered without a source for its shape. A is, if it passes, with its wrong sign stated |
 | Neither passes | Neither. What failed is read before a third is written down |
@@ -306,3 +306,12 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 - *J4:* R2 as it is. It passes with no state past rounding.
 - *J5:* today's way on J3's map, which has to fail.
 - *J6:* the evaluator's 99th percentile on the cost harness's two sets, today's and the repair interleaved.
+
+**The lead's ruling, 25 December, 22:55 UTC,** committed here before the outputs of runs 198 to 201 were read (they were committed unread at `2da6887a`). The 10% rule is withdrawn.
+
+- **B, if it passes J1 to J6 as written here.** A only if B fails a gate that A passes. If both fail, neither.
+- **Why B comes first:** it has the right sign and size past 90°, and A is known to have the wrong sign there. It's chosen on that principle and not on the numbers.
+- **This isn't blind.** The rule was made after run 192 had been seen, by the lead and by me.
+- **If B costs more than A it still wins,** as long as J6 holds.
+- **J1b keeps a veto.** If the spins move with B in a way that the wake's sign past 90° doesn't explain, it goes back to the lead before it goes to Antigravity.
+- **A's numbers are given beside B's on every gate.**
