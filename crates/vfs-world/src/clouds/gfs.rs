@@ -99,6 +99,22 @@ pub fn ranges(index: &str) -> Result<[Range<u64>; FIELDS], WorldError> {
     Ok(found)
 }
 
+/// One of the fields from its message, by its place in [`ranges`]' order. It's refused if it isn't
+/// the one its index gives, or has a value it can't have: the message has no checksum.
+pub fn field(which: usize, message: &[u8]) -> Result<Field, WorldError> {
+    let wanted = &WANTED[which];
+    let field = decode(message)?;
+    if (field.parameter, field.surface) != (wanted.parameter, wanted.surface) {
+        return Err(WorldError::Forecast("a field isn't the one its index gives"));
+    }
+    let [least, most] = wanted.within;
+    // Only an edge has points without a value.
+    if field.values.iter().any(|v| !(least..=most).contains(v) && !(wanted.average && v.is_nan())) {
+        return Err(WorldError::Forecast("a field has a value it can't have"));
+    }
+    Ok(field)
+}
+
 const LAPSE: f64 = 0.0065;
 const GAS: f64 = 287.052_87;
 const GRAVITY: f64 = 9.806_65;
@@ -140,17 +156,8 @@ impl Forecast {
     /// From the fields' messages, in [`ranges`]' order.
     pub fn read(messages: [&[u8]; FIELDS]) -> Result<Self, WorldError> {
         let mut fields = Vec::with_capacity(FIELDS);
-        for (message, wanted) in messages.into_iter().zip(&WANTED) {
-            let field = decode(message)?;
-            if (field.parameter, field.surface) != (wanted.parameter, wanted.surface) {
-                return Err(WorldError::Forecast("a field isn't the one its index gives"));
-            }
-            let [least, most] = wanted.within;
-            // Only an edge has points without a value.
-            if field.values.iter().any(|v| !(least..=most).contains(v) && !(wanted.average && v.is_nan())) {
-                return Err(WorldError::Forecast("a field has a value it can't have"));
-            }
-            fields.push(field);
+        for (which, message) in messages.into_iter().enumerate() {
+            fields.push(field(which, message)?);
         }
         let fields: [Field; FIELDS] = fields.try_into().expect("one for each");
         let (run, hours) = (fields[0].run, fields[0].hours);

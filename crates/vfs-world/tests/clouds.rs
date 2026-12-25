@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::path::PathBuf;
 
 use vfs_core::types::Weather;
-use vfs_world::clouds::gfs::{FIELDS, Forecast, blend, ranges};
+use vfs_world::clouds::gfs::{FIELDS, Forecast, blend, field, ranges};
 use vfs_world::clouds::grib::{GribError, POINTS, decode};
 use vfs_world::clouds::{Clouds, Layer, ModelLayer, Source, over_station};
 use vfs_world::metar::parse_metar;
@@ -142,7 +142,12 @@ fn gate_2_a_cut_a_longer_or_a_changed_message_is_never_more_than_refused() {
         random as usize
     };
     let (mut refused, mut read) = (0, 0);
-    for message in [LOW_COVER, MIDDLE_BASE, HEIGHT] {
+    // Each message's place among a forecast's, and what its values can be: a cover in percent, a
+    // pressure in Pa that a cloud can be at, and the height of 250 mb.
+    let kinds =
+        [(LOW_COVER, 0, 0.0..=100.0), (MIDDLE_BASE, 4, 100.0..=110_000.0), (HEIGHT, 12, 8_000.0..=12_500.0)];
+    for (message, which, can_be) in kinds {
+        assert!(field(which, message).is_ok());
         let before = HELD.get().0;
         HELD.set((before, before));
         for cut in (0..220).chain((0..50).map(|_| next() % message.len())) {
@@ -161,10 +166,12 @@ fn gate_2_a_cut_a_longer_or_a_changed_message_is_never_more_than_refused() {
             let mut changed = message.to_vec();
             let at = if k % 3 == 0 { next() % message.len() } else { next() % 300 };
             changed[at] ^= (1 + next() % 255) as u8;
-            match decode(&changed) {
+            match field(which, &changed) {
                 Ok(field) => {
                     read += 1;
                     assert_eq!(field.values.len(), POINTS);
+                    let missing = |v: &f32| which == 4 && v.is_nan();
+                    assert!(field.values.iter().all(|v| can_be.contains(v) || missing(v)), "octet {at}");
                 }
                 Err(_) => refused += 1,
             }
@@ -173,6 +180,7 @@ fn gate_2_a_cut_a_longer_or_a_changed_message_is_never_more_than_refused() {
         assert!(most < 8 << 20, "{most} bytes held at once");
     }
     // Some changes only make another value, as the format can't tell.
+    println!("{refused} refused, {read} read");
     assert!(refused > 300 && read > 50, "{refused} refused, {read} read");
 }
 

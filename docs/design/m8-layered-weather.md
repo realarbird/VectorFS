@@ -179,7 +179,8 @@ let over a station's report (7).
 
   Between those levels, what's added to the standard atmosphere's height goes with the pressure's logarithm. The worst point is
   78 m off up to 300 mb and 122 m at 200. So the fetch is 1.0 MB an hour, not 0.7 (choice 4).
-- **Gate 2 can't ask that every changed message is refused.** GRIB2 has no checksum, so a changed value is still a value.
+- **Gate 2 can't ask that every changed message is refused.** GRIB2 has no checksum, so a changed value is still a value. The lead
+  agreed, and asked in its place for what the gate now says: refused, or values that can exist (cover 0 to 100%).
 - **Rule 1 over a full layer.** The covers can't say what's above one, so a layer reported there has its cover as reported.
 
 **The parts,** in `vfs-world`, with no new dependency and nothing wired to the app:
@@ -199,12 +200,11 @@ let over a station's report (7).
   thickness of the class its base is in.
 - An automated report is one with `AUTO` in it. One that isn't and has no clouds sees everything where it says `SKC` or `CLR`,
   and to 5,000 ft where it says `CAVOK` or `NSC`, since those only say no cloud matters.
-- **Only what's before `TEMPO`, `BECMG`, `INTER`, `NOSIG` or `RMK` is the report.** The rest is a forecast or remarks. The app's
-  one layer reads the clouds there too: of 4,979 reports, 26 are drawn with cloud from after the report, and four of them
-  report no cloud that matters and get a ceiling. That's today's app and the simulation's weather, so this leaves it alone.
+- **Only what's before `TEMPO`, `BECMG`, `NOSIG` or `RMK` is the report.** The rest is a forecast or remarks. The layers are of the
+  report as the app's own parser reads it, which now stops there too ([m8-weather-reports.md](m8-weather-reports.md)).
 - Cloud based 6,000 m or more over the station is drawn as the cirrus, as today. Of several, it's at the one with the most
   cover and covers what they all do together. Where the report has any, the model's isn't used. *(The cover was the one layer's own
-  at first. Gate 3 failed on CYTE's `FEW180 SCT210 BKN240`, 0.64 of the sky for a report of 0.75, and this is the mend.)*
+  at first, and gate 3 failed: see "As run". The change follows from rule 1, that cover adds up with height, and the lead accepted it.)*
 
 **Fixtures.** Three messages, cut from real files: a cover, a base with a bitmap, and a height. The thirteen fields of three
 runs are 3 MB, so that check runs from files outside the repository, as the far north's real tiles do. `scripts/clouds/reference.py`
@@ -215,11 +215,17 @@ from the Rust.
 
 | Gate | Result |
 | --- | --- |
-| 2 | Pass. All thirteen fields of three runs are ecCodes' values, to 0.003 Pa and 0.0005 m, which is single precision's rounding, with the same missing points. The model's clouds over 1,500 places, 3,011 layers, agree with the Python to 0.05 m and 1e-5 of cover. Of 1,200 messages with one octet changed, some are read as another value and none panics. Never more than 8 MB is held. One field takes 5 ms at most. |
-| 3 | Pass. 40 real reports, alone and under a made-up sky, give the layers the Python lists. In the Python, the covers add up for all 4,979 reports of that hour, and none has more than three layers under its cirrus. |
+| 2 | Pass. All thirteen fields of three runs are ecCodes' values, to 0.003 Pa and 0.0005 m, which is single precision's rounding, with the same missing points. The model's clouds over 1,500 places, 3,011 layers, agree with the Python to 0.05 m and 1e-5 of cover. Of 1,200 messages with one octet changed, 1,001 are refused and 199 are read, each with only values its field can have (cover 0 to 100%, a pressure of 100 to 110,000 Pa, a height near its level's). None panics. Never more than 8 MB is held. One field takes 5 ms at most. |
+| 3, first run | **Failed** (09:55Z), on CYTE's `FEW180 SCT210 BKN240`: the layers drawn covered 0.64 of the sky, and the report says 0.75. Two of its layers are high, and only one was drawn. It was the only one of the 40 whose cover didn't add up. The cirrus rule above was then changed. |
+| 3, second run | **Failed** (09:56Z), on SBNM's `FEW040CB`, which the parser didn't read. The first run stopped before it. The code was then mended to read `CB` and `TCU`. |
+| 3 | Pass, on the third run. 40 real reports, alone and under a made-up sky, give the layers the Python lists. In the Python, the covers add up for all 4,979 reports of that hour, and none has more than three layers under its cirrus. |
 | 11 | Not run yet. |
 
-**Planted bugs,** twelve of twelve caught:
+**The expected answers of gate 3** were made again after the first run, by the Python with the changed rule. One of the 40 differs: CYTE's
+cirrus covers 0.688 of the sky, from 0.545, alone and under the made-up sky. That's the rule's change, as 0.2 and 0.688 make up
+0.75 together. The gate's words are as they were frozen.
+
+**Planted bugs,** thirteen of thirteen caught:
 
 | Bug | Caught by |
 | --- | --- |
@@ -227,11 +233,10 @@ from the Rust.
 | The bitmap ignored; first differences for second | 2 |
 | The globe's seam; north for south; the sea-level pressure left out | `gfs.rs`'s own tests, and 2 with the outside files |
 | The groups' lengths unchecked | 2: a changed message then asks for all the memory there is |
+| A field's values not held to what they can be | 2 |
 
-**Found in today's app, and not changed here:** its report parser misses a layer marked `CB` or `TCU`. Of the 4,979 reports
-60 have one, 11 of them have no other cloud and are drawn clear, and for six it's a ceiling. As with the forecast's clouds
-above, that's the simulation's weather too, as the web build had it, so changing it is the lead's to decide. These layers
-read both rightly.
+**Found on the way, and mended first:** the app's parser read a forecast's and the remarks' clouds as the report's, and missed layers
+marked `CB` or `TCU`. That has its own note and commit, [m8-weather-reports.md](m8-weather-reports.md), which these layers stand on.
 
 ## Questions for the lead
 
