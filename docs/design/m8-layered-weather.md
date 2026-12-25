@@ -1,7 +1,8 @@
 # M8: more than one layer of cloud
 
 Status: a plan, 25 December 2026, part C of the lead's brief of 24 December. **The first step of its order of work is
-built,** at the lead's word: the layers as data, which nothing draws yet. It waits for its full verify and review. The look is the
+built,** at the lead's word: the layers as data, which nothing draws yet. The lead approved it on
+condition that its full verify and cross-check came back clean, and they have (gate 11). The look is the
 user's to approve, and its cost has to be measured on the user's Mac. The wind the airplane feels belongs to
 M7, and nothing here changes it.
 
@@ -236,7 +237,7 @@ from the Rust.
 | 3, second run | **Failed** (09:56Z), on SBNM's `FEW040CB`, which the parser didn't read. The first run stopped before it. The code was then mended to read `CB` and `TCU`. |
 | 3 | Pass, on the third run. 40 real reports, alone and under a made-up sky, give the layers the Python lists. In the Python, the covers add up for all 4,979 reports of that hour, and none has more than three layers under its cirrus. |
 | 3, after the review | Pass, with two reports more, KCPR's and KVAF's, which say `CLR` without `AUTO`. They aren't among the frozen 40. The old rule fails on the first. |
-| 11 | Not run yet. |
+| 11 | Pass, on `f7b602f4`. The full verify: 1,580 passed, 0 failed, 162 ignored, exit 0. The cross-check for Windows and macOS is clean. |
 
 **The expected answers of gate 3** were made again after the first run, by the Python with the changed rule. One of the 40 differs: CYTE's
 cirrus covers 0.688 of the sky, from 0.545, alone and under the made-up sky. That's the rule's change, as 0.2 and 0.688 make up
