@@ -1,0 +1,44 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::h8_at_8000_ft -- --ignored --exact --nocapture
+# 10ec3da6 with m7-strip-runs/100-heading-hold-probe.patch (0461b5e7) and 110-heading-hold-options.patch (a8a8d097)
+# Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T01:13:16Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+60 kt at 8,000 ft, today's: swing at 10-20 s  2.834°, at 50-60 s  8.419° | period  3.16 s, growth +0.0285/s
+60 kt at 8,000 ft, heading 1.0: swing at 10-20 s  0.346°, at 50-60 s  0.268° | period  3.58 s, growth -0.0066/s
+60 kt at 8,000 ft, heading 0.7: swing at 10-20 s  0.073°, at 50-60 s  0.000° | period  3.54 s, growth -0.1363/s
+60 kt at 8,000 ft, bank 1.25: swing at 10-20 s  0.080°, at 50-60 s  0.000° | period  3.67 s, growth -0.1701/s
+60 kt at 8,000 ft, roll rate 0.8: swing at 10-20 s  1.895°, at 50-60 s  2.520° | period  3.01 s, growth +0.0054/s
+60 kt at 8,000 ft, yaw rate 1.2: swing at 10-20 s  0.895°, at 50-60 s  1.737° | period  3.57 s, growth +0.0139/s
+65 kt at 8,000 ft, today's: swing at 10-20 s  1.427°, at 50-60 s  2.029° | period  3.07 s, growth +0.0037/s
+65 kt at 8,000 ft, heading 1.0: swing at 10-20 s  0.130°, at 50-60 s  0.006° | period  3.24 s, growth -0.0761/s
+65 kt at 8,000 ft, heading 0.7: swing at 10-20 s  0.023°, at 50-60 s  0.000° | period  3.19 s, growth -0.2744/s
+65 kt at 8,000 ft, bank 1.25: swing at 10-20 s  0.025°, at 50-60 s  0.000° | period  3.70 s, growth -0.1853/s
+65 kt at 8,000 ft, roll rate 0.8: swing at 10-20 s  0.820°, at 50-60 s  1.537° | period  2.99 s, growth +0.0093/s
+65 kt at 8,000 ft, yaw rate 1.2: swing at 10-20 s  0.206°, at 50-60 s  0.015° | period  3.31 s, growth -0.0670/s
+70 kt at 8,000 ft, today's: swing at 10-20 s  0.345°, at 50-60 s  0.325° | period  2.99 s, growth -0.0013/s
+70 kt at 8,000 ft, heading 1.0: swing at 10-20 s  0.054°, at 50-60 s  0.000° | period  2.94 s, growth -0.1404/s
+70 kt at 8,000 ft, heading 0.7: swing at 10-20 s  0.015°, at 50-60 s  0.000° | no swing
+70 kt at 8,000 ft, bank 1.25: swing at 10-20 s  0.014°, at 50-60 s  0.000° | period  2.92 s, growth -0.3344/s
+70 kt at 8,000 ft, roll rate 0.8: swing at 10-20 s  0.238°, at 50-60 s  0.123° | period  2.85 s, growth -0.0163/s
+70 kt at 8,000 ft, yaw rate 1.2: swing at 10-20 s  0.056°, at 50-60 s  0.000° | period  3.01 s, growth -0.1800/s
+75 kt at 8,000 ft, today's: swing at 10-20 s  0.133°, at 50-60 s  0.005° | period  2.75 s, growth -0.0800/s
+75 kt at 8,000 ft, heading 1.0: swing at 10-20 s  0.027°, at 50-60 s  0.000° | period  2.70 s, growth -0.2570/s
+75 kt at 8,000 ft, heading 0.7: swing at 10-20 s  0.014°, at 50-60 s  0.000° | no swing
+75 kt at 8,000 ft, bank 1.25: swing at 10-20 s  0.012°, at 50-60 s  0.000° | period 18.76 s, growth -0.2288/s
+75 kt at 8,000 ft, roll rate 0.8: swing at 10-20 s  0.088°, at 50-60 s  0.003° | period  2.63 s, growth -0.0882/s
+75 kt at 8,000 ft, yaw rate 1.2: swing at 10-20 s  0.018°, at 50-60 s  0.000° | period  2.77 s, growth -0.3940/s
+80 kt at 8,000 ft, today's: swing at 10-20 s  0.045°, at 50-60 s  0.000° | period  2.56 s, growth -0.1582/s
+80 kt at 8,000 ft, heading 1.0: swing at 10-20 s  0.010°, at 50-60 s  0.000° | period  2.51 s, growth -0.9362/s
+80 kt at 8,000 ft, heading 0.7: swing at 10-20 s  0.009°, at 50-60 s  0.000° | no swing
+80 kt at 8,000 ft, bank 1.25: swing at 10-20 s  0.008°, at 50-60 s  0.000° | no swing
+80 kt at 8,000 ft, roll rate 0.8: swing at 10-20 s  0.038°, at 50-60 s  0.000° | period  2.45 s, growth -0.1586/s
+80 kt at 8,000 ft, yaw rate 1.2: swing at 10-20 s  0.008°, at 50-60 s  0.000° | no swing
+test strips::heading_hold::h8_at_8000_ft ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 546 filtered out; finished in 31.71s
+
+# exit 0
+# end 2026-12-25T01:13:48Z
