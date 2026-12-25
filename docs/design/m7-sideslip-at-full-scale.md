@@ -162,4 +162,15 @@ scatter from −2 to +19, so I don't use them.
 
 - **The turning effect is weakest near the stall and comes back,** to about 0.0025 per degree at 30 to 40°, then goes by 70°. At 18 to 20° its 0.0011 is close to the full-size airplane's 0.0009, though the axes differ.
 - **The roll from sideslip stays** at 0.002 or more through the stall and past it. Ours is down to 0.0003 at 18°.
-- **It's one model at a Reynolds number of 119,000,** so the shape is worth more than the numbers. Ours hasn't been put beside it yet. That's the next static run, with its predictions fixed first.
+- **It's one model at a Reynolds number of 119,000,** so the shape is worth more than the numbers. Ours is put beside it next.
+
+**The run, fixed before its code:** the first comparison's states and loads, with these changes. α 18, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80 and 90°. 10° of sideslip each way, the difference halved. Moments about 0.216 of the mean chord, body axes.
+No propeller, no rates.
+
+**Predictions,** knowing K3 and the first run:
+
+1. Our C_n falls all the way from 18 to 70°, with no weak spot near the stall.
+2. It's over 15 at 18 to 20°, where theirs is 11, and within 8 of theirs at 30 to 50°. So our fin is too strong near the stall and about right in a spin.
+3. Our C_l is under half of theirs from 18 to 40°.
+
+If 2 holds, a fade carried past 20° would make the spin worse, and a change has to stop there. If ours is over theirs at 30 to 50° too, the fin is too strong in the spin as well, and that goes to the lead beside G6.
