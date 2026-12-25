@@ -289,58 +289,93 @@ mod tests {
 
     const DT: f64 = 1.0 / 120.0;
 
-    /// The kept angle after each of `climbs`, held for 60 s: the climbs flown, m/s, at an angle of attack
-    /// of `alpha`°, with a climb of `asked` m/s asked for, the airspeed held or not, and the pitch flown
-    /// always the pitch wanted.
-    fn followed(law: Law, climbs: &[f64], alpha: f64, asked: f64, throttle_hold: bool) -> Vec<f64> {
-        let a = trainer();
-        let at = InitialCondition { altitude_msl: 1_000.0, airspeed: 46.0, ..Default::default() };
-        let env = EnvironmentSnapshot {
-            terrain: std::sync::Arc::new(AnalyticTerrain::new(at.lat, at.lon, 0.0)),
-            weather: Weather::default(),
-            utc: 0.0,
-            turbulence_seed: 172,
-        };
-        let state = create_state(&a, &env, &at, 0.0).unwrap();
-        let input = Controls::default();
-        let mut s = read_sensors(&state, &input, &env, &a).unwrap();
-        let mut command = AutopilotCommand {
-            enabled: true,
-            vertical_mode: VerticalMode::VerticalSpeed,
-            vertical_speed: asked,
-            throttle_hold,
-            airspeed: s.ias,
-            ..Default::default()
-        };
-        let mut ap = Autopilot::new();
-        ap.set_law(law);
-        let mut after = vec![];
-        for climb in climbs {
-            s.vertical_speed = *climb;
-            s.alpha = alpha * DEG;
-            for _ in 0..7_200 {
-                s.pitch = clamp(ap.alpha, LOWEST_PITCH, HIGHEST_PITCH);
-                ap.update(&mut command, &input, &s, DT).unwrap();
-            }
-            after.push(ap.alpha / DEG);
+    /// What the autopilot reads and is asked for, to see where the kept angle goes.
+    #[derive(Clone, Copy)]
+    struct Flown {
+        law: Law,
+        /// Degrees.
+        angle_of_attack: f64,
+        /// The climb asked for, m/s.
+        asked: f64,
+        speed_held: bool,
+        /// Degrees, where the airplane's pitch doesn't come along. Otherwise it's always the pitch wanted.
+        stuck_at: Option<f64>,
+        /// Where the elevator was as the autopilot went on.
+        elevator: f64,
+    }
+
+    /// Level flight asked of the second law, with the throttle left alone, well under 7° of angle of attack.
+    const LEVEL: Flown = Flown {
+        law: Law::FollowedAngle,
+        angle_of_attack: 3.0,
+        asked: 0.0,
+        speed_held: false,
+        stuck_at: None,
+        elevator: 0.0,
+    };
+
+    impl Flown {
+        /// The kept angle, degrees, after each of `climbs`, held for 60 s: the climbs flown, m/s.
+        fn after<const N: usize>(self, climbs: [f64; N]) -> [f64; N] {
+            let a = trainer();
+            let at = InitialCondition { altitude_msl: 1_000.0, airspeed: 46.0, ..Default::default() };
+            let env = EnvironmentSnapshot {
+                terrain: std::sync::Arc::new(AnalyticTerrain::new(at.lat, at.lon, 0.0)),
+                weather: Weather::default(),
+                utc: 0.0,
+                turbulence_seed: 172,
+            };
+            let state = create_state(&a, &env, &at, 0.0).unwrap();
+            let input = Controls { elevator: self.elevator, ..Default::default() };
+            let mut s = read_sensors(&state, &input, &env, &a).unwrap();
+            s.alpha = self.angle_of_attack * DEG;
+            let mut command = AutopilotCommand {
+                enabled: true,
+                vertical_mode: VerticalMode::VerticalSpeed,
+                vertical_speed: self.asked,
+                throttle_hold: self.speed_held,
+                airspeed: s.ias,
+                ..Default::default()
+            };
+            let mut ap = Autopilot::new();
+            ap.set_law(self.law);
+            let after = climbs.map(|climb| {
+                s.vertical_speed = climb;
+                for _ in 0..7_200 {
+                    s.pitch = self
+                        .stuck_at
+                        .map_or_else(|| clamp(ap.alpha, LOWEST_PITCH, HIGHEST_PITCH), |pitch| pitch * DEG);
+                    ap.update(&mut command, &input, &s, DT).unwrap();
+                }
+                ap.alpha / DEG
+            });
+            assert!(command.enabled);
+            after
         }
-        assert!(command.enabled);
-        after
     }
 
     /// In air that it can't climb or sink through, the kept angle goes to the pitch's limit and no
     /// further, so once the air is still it comes off the limit at once.
     #[test]
     fn the_kept_angle_stops_at_the_pitch_s_limits_and_comes_back() {
-        let [sinking, climbing] = followed(Law::FollowedAngle, &[-5.0, 5.0], 3.0, 0.0, false)[..] else {
-            panic!()
-        };
+        let [sinking, climbing] = LEVEL.after([-5.0, 5.0]);
         assert!((sinking - 15.0).abs() < 0.01 && (climbing + 10.0).abs() < 0.01, "{sinking} {climbing}");
         // As fast off the limit as onto it: 0.1 m/s at 46 m/s is 0.12°, a 5 s part of it each second.
-        let [_, off] = followed(Law::FollowedAngle, &[-5.0, 0.1], 3.0, 0.0, false)[..] else { panic!() };
+        let [_, off] = LEVEL.after([-5.0, 0.1]);
         assert!(off < 15.0 - 1.0 && off > 15.0 - 2.0, "{off}");
+        // The limit is on the pitch asked for, so a climb's or a descent's own angle leaves less for it.
+        let [up] = Flown { asked: 5.0, ..LEVEL }.after([-5.0]);
+        let [down] = Flown { asked: -5.0, ..LEVEL }.after([5.0]);
+        assert!(up < 15.0 - 5.0 && down > -10.0 + 5.0, "{up} {down}");
+        // And it stops where the pitch controller does, or sooner, the elevator.
+        let stuck = Flown { stuck_at: Some(3.0), ..LEVEL };
+        let ([up], [down]) = (stuck.after([-5.0]), stuck.after([5.0]));
+        assert!(up > 3.0 && up < 15.0 - 1.0 && down < 3.0 && down > -10.0 + 1.0, "{up} {down}");
+        let [sooner] = Flown { elevator: 0.6, ..stuck }.after([-5.0]);
+        let [lower] = Flown { elevator: -0.6, ..stuck }.after([5.0]);
+        assert!(sooner < up - 0.5 && lower > down + 0.5, "{sooner} {up} {lower} {down}");
         // The first law keeps what it had.
-        let [first, then] = followed(Law::KeptAngle, &[-5.0, 5.0], 3.0, 0.0, false)[..] else { panic!() };
+        let [first, then] = Flown { law: Law::KeptAngle, ..LEVEL }.after([-5.0, 5.0]);
         assert_eq!(first.to_bits(), then.to_bits());
     }
 
@@ -348,20 +383,24 @@ mod tests {
     /// asked for, and asks for less of a climb on the way there.
     #[test]
     fn the_second_law_guards_the_angle_of_attack_unless_the_airspeed_is_held() {
-        let one = |law, climb, alpha, asked, held| followed(law, &[climb], alpha, asked, held)[0];
         // Sinking at 11°: from there the kept angle comes down by a 5 s part of 1° each second.
-        let slow = one(Law::FollowedAngle, -0.5, 11.0, 0.0, false);
-        assert!((slow + 1.0).abs() < 0.01, "{slow}");
+        let slow = Flown { angle_of_attack: 11.0, ..LEVEL };
+        let [nose] = slow.after([-0.5]);
+        assert!((nose + 1.0).abs() < 0.01, "{nose}");
         // Halfway through the fade, half of the climb is all that it asks for.
-        let half = one(Law::FollowedAngle, 1.25, 8.5, 2.5, false);
-        assert!((half - 8.5).abs() < 0.01, "{half}");
+        let half = Flown { angle_of_attack: 8.5, asked: 2.5, ..LEVEL };
+        let [nose] = half.after([1.25]);
+        assert!((nose - 8.5).abs() < 0.01, "{nose}");
         // A descent is asked for in full.
-        let down = one(Law::FollowedAngle, -2.5, 8.5, -2.5, false);
-        assert!((down - 8.5).abs() < 0.01, "{down}");
+        let [nose] = Flown { asked: -2.5, ..half }.after([-2.5]);
+        assert!((nose - 8.5).abs() < 0.01, "{nose}");
         // With the airspeed held, neither: the nose goes up for the climb.
-        assert!(one(Law::FollowedAngle, -0.5, 11.0, 0.0, true) > 11.0);
-        assert!(one(Law::FollowedAngle, 1.25, 8.5, 2.5, true) > 8.6);
+        let [nose] = Flown { speed_held: true, ..slow }.after([-0.5]);
+        assert!(nose > 11.0, "{nose}");
+        let [nose] = Flown { speed_held: true, ..half }.after([1.25]);
+        assert!(nose > 8.6, "{nose}");
         // Nor on the first law, which keeps its angle.
-        assert_eq!(one(Law::KeptAngle, -0.5, 11.0, 0.0, false), one(Law::KeptAngle, 0.5, 11.0, 0.0, false));
+        let [first, then] = Flown { law: Law::KeptAngle, ..slow }.after([-0.5, 0.5]);
+        assert_eq!(first.to_bits(), then.to_bits());
     }
 }
