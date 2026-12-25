@@ -2452,7 +2452,9 @@ mod tests {
         };
         let aircraft = Model::Systems.aircraft();
         let header = |bytes: &[u8]| {
-            String::from_utf8(bytes.split(|b| *b == b'\n').next().unwrap().to_vec()).expect("a header")
+            // The first two lines: what the file is, and the header.
+            let end = bytes.iter().enumerate().filter(|(_, b)| **b == b'\n').nth(1).expect("two lines").0;
+            String::from_utf8(bytes[..end].to_vec()).expect("a header")
         };
 
         let (mut engine, shared) = started(Law::NEWEST);

@@ -474,7 +474,7 @@ mod tests {
         [first, feet(&fly(engine, 180.0)) - next]
     }
 
-    /// Gate 3, but for ALT without SPD.
+    /// Gate 3, but for ALT without SPD, which is the next test.
     #[test]
     fn gate_3_it_flies_what_was_pressed() {
         let mut engine = climbing_with_ap();
@@ -498,10 +498,9 @@ mod tests {
         assert!(off_heading(&after, bug) <= 2.0 && off.abs() <= 5.0 && after.autopilot.enabled);
     }
 
-    /// Gate 3's ALT as it was frozen, which fails. The simulation's altitude hold goes by the angle
-    /// of attack it was switched on at, so it settles high or low once the airspeed has changed.
+    /// Gate 3's ALT as it was frozen, without SPD. It failed until the autopilot's second law
+    /// (docs/design/m7-altitude-hold.md): 76 ft off, and 107 after five clicks.
     #[test]
-    #[ignore = "fails: the simulation holds 130 ft high after a climb unless SPD is on; with the lead"]
     fn gate_3_alt_alone_holds_within_fifty_feet() {
         let off = altitude_held(&mut climbing_with_ap());
         println!("ALT alone: {:+.0} ft off, and {:+.0} after five clicks", off[0], off[1]);
