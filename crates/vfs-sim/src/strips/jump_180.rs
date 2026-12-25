@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use vfs_core::flight_model::StripAerodynamicsState;
 use vfs_core::math::{DEG, Vec3, add, cross, norm, scale, sub};
 use vfs_core::systems::SystemsInitialCondition;
-use vfs_core::types::{Controls, Weather};
+use vfs_core::types::{AircraftDefinition, Controls, Weather};
 
 use super::evaluate::{Downwash, Failure, Input, Output, Scratch, Settings, try_evaluate_with, wake};
 use super::explore_r4::{at_the_ground, input, parked};
@@ -19,6 +19,7 @@ use super::live::Admit;
 use super::report4::attitude;
 use super::solve::flow;
 use crate::aerodynamics::mass_properties;
+use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
 use crate::engine::SimulationEngine;
 use crate::trim::{InitialCondition, create_state_with_systems, settle_strips};
 
@@ -72,15 +73,14 @@ fn steps(h: &Harness, (pitches, still): (Pitches, &[Input]), kt: f64, from: f64,
     out
 }
 
-/// The live airplane's pitch, °, after 10 s on its wheels in still air, cold and dark.
-fn parked_pitch(fuel: f64) -> f64 {
+/// `a`'s pitch, °, after 10 s on its wheels in still air, cold and dark.
+fn parked_pitch(a: AircraftDefinition, fuel: f64) -> f64 {
     let _admit = Admit::new();
     let at = InitialCondition { fuel: Some(fuel), ..super::gate_a::parked() };
     let env = vfs_core::types::EnvironmentSnapshot { weather: Weather::default(), ..range() };
-    let (state, c) =
-        create_state_with_systems(&released(), &env, &at, 0.0, SystemsInitialCondition::ColdAndDark)
-            .expect("the start");
-    let mut engine = SimulationEngine::from_state(env, state, c, released()).expect("the engine");
+    let (state, c) = create_state_with_systems(&a, &env, &at, 0.0, SystemsInitialCondition::ColdAndDark)
+        .expect("the start");
+    let mut engine = SimulationEngine::from_state(env, state, c, a).expect("the engine");
     engine.paused = false;
     for tick in 0..1200 {
         assert!(!engine.step().expect("a step").paused, "tick {tick}");
@@ -92,7 +92,7 @@ fn parked_pitch(fuel: f64) -> f64 {
 #[ignore = "run 189, the jump at 180° for the whole airplane, a report: by hand, in release, once"]
 fn the_jump_at_180_for_the_whole_airplane() {
     for (name, fuel) in [("full", FULL_FUEL), ("light", LIGHT_FUEL)] {
-        println!("parked, {name} fuel: pitch {:+.2}°", parked_pitch(fuel));
+        println!("parked, {name} fuel: pitch {:+.2}°", parked_pitch(released(), fuel));
     }
     map(PITCHES, &WINDS);
 }
@@ -402,5 +402,20 @@ fn the_wake_past_90() {
                 mean(&memory.fin_sidewash_mps),
             );
         }
+    }
+}
+
+/// Run 193 (docs/design/m7-parked-attitude.md): how the players' airplane and the others stand.
+#[test]
+#[ignore = "run 193, how the airplanes stand, a report: by hand, in release, once"]
+fn how_the_airplanes_stand() {
+    let airplanes = [
+        ("the legacy trainer", trainer_with_systems as fn() -> AircraftDefinition),
+        ("ground and wind", trainer_m7_ground_wind),
+        ("released, with the strips", released),
+    ];
+    for (name, make) in airplanes {
+        let [full, light] = [FULL_FUEL, LIGHT_FUEL].map(|fuel| parked_pitch(make(), fuel));
+        println!("{name}: pitch {full:+.2}° at full fuel, {light:+.2}° light");
     }
 }
