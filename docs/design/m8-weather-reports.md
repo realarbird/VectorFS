@@ -1,0 +1,80 @@
+# M8: reading a weather report as what it reports
+
+**Status: note, 25 December 2026. The gates below are frozen; no code yet.** It's Claude3's, asked for by the lead, who
+reviews it. It lands on its own, before the layered clouds ([m8-layered-weather.md](m8-layered-weather.md)).
+
+## The faults
+
+A METAR says what's there now. A forecast for the next two hours can follow (`TEMPO`, `BECMG`, `NOSIG`), and then remarks
+(`RMK`). `parse_metar` in `crates/vfs-world/src/metar.rs`, a copy of the web build's, searches all of it for each field.
+
+1. **What comes after the report is read as the report.** Where the report leaves a field out, the first match after it counts:
+   - Canada's automatic stations often give no visibility, but a pressure tendency in their remarks. `CWZW … M08/M10 RMK AO1
+     SOG 22 1006 SLP962` sets a visibility of 1,006 m.
+   - `LFLB … 0450 0350 … FG VV/// 03/03 Q1031 BECMG CAVOK` is fog, forecast to clear. It gives 50 km, as `CAVOK` counts
+     wherever it stands.
+   - The clouds are added up, so `UUEE … OVC006 … TEMPO 2000 FZDZ SN OVC003` puts the overcast at 300 ft.
+   - `TUPJ … A3001 RMK Q1016` takes the remark's rounded pressure over the report's own.
+2. **A layer marked as a thunderstorm's (`CB`) or a towering cumulus's (`TCU`) isn't read:** `FEW020CB` is no cloud.
+
+The same reading sets the live flight's weather, so these faults reach the flight and not only the picture.
+
+The hour of reports the clouds' note uses is NOAA's `metars.cache.csv.gz` of 25 December, 02:13Z: 4,979 reports. A second one,
+from 10:11Z, has 5,118. With each field's own pattern, before and after the cut below:
+
+| Field | 02:13Z | 10:11Z |
+| --- | --- | --- |
+| Visibility taken from after the report | 143, all but two from remarks; 52 of them under 5 km | 155, all but one from remarks; 86 under 5 km |
+| Clouds taken from after it | 36 | 46 |
+| Pressure | 1 | 0 |
+| `CAVOK` from after it | 0 | 2 |
+| Wind or temperature from after it | 0 | 0 |
+| A layer marked `CB` or `TCU` | 60 | 100 |
+
+- **No wind came from a forecast in either hour.** It could, where a report's own wind is missing and its forecast has one.
+- **No other marker is in either hour.** `INTER` and `PROB` aren't there at all. `FM`, `TL` and `AT` with a time come only
+  after `TEMPO` or `BECMG`. Some stations' names begin with `FM`.
+- **No report has a pressure only in its remarks** in a form the parser reads, so there's nothing to fall back on. *(217 and
+  215 reports have no altimeter setting, but give the sea-level pressure as a remark, `SLP962`. It isn't read today. See "Found,
+  and left".)*
+
+## The rules
+
+1. **Every field is read only up to the first `TEMPO`, `BECMG`, `NOSIG` or `RMK`.** A field the report leaves out keeps the weather there
+   was before it, as now when no match is found.
+2. **One function finds that place,** `metar::observed`. `parse_metar` uses it, and so do the two in `dev.rs` that already stop
+   there with their own copies: the rain and snow falling, and the temperature that says whether snow lies.
+3. **A height with `CB` or `TCU` after it is a layer like the others.** What kind it is isn't kept, as nothing uses it.
+
+**What changes for a player.** Live weather changes, in flight too. A visibility or a ceiling taken from remarks or a forecast is gone,
+and storm clouds show. A wind taken from a forecast would be gone too. **Recordings don't change:** one keeps the weather
+itself, at its start (`initial_weather`) and with every change of input (`InputEvent::weather`), and no report. The bench's
+reports have no forecast, remarks, `CB` or `TCU`, so its pictures stay as they are.
+
+It's no longer the web build's reading where a report has one of these. The fixture recorded from that build has none, so it stays as it is.
+
+## Found, and left
+
+These are other things the parser gets wrong, seen while comparing it with a strict reading. They aren't in this change.
+
+| | 02:13Z | 10:11Z | What happens |
+| --- | --- | --- | --- |
+| `M1/4SM`, less than a quarter mile | 1 | 0 | Reads as 4 miles: thick fog is drawn as haze. It's what an American station gives in fog, so a foggy morning has more |
+| `0300NDV`, a visibility with no directions given | 16 | 20 | No visibility read |
+| `06/` or `11///`, no dew point | 8 | 8 | No temperature read. The code says it's deliberate, to match the web build |
+| No altimeter, `SLP` in the remarks | 217 | 215 | The pressure stays what it was, 1013 at the start |
+
+## Gates (frozen before the code)
+
+1. **The 31 reports recorded from the web build read the same to the bit,** and no test that's there now is edited.
+2. **Real reports,** 24 of them or more, in a fixture with what each field should be, by a reader in Python written apart from the Rust.
+   They have each marker, each field that was taken from after the report, `CB`, `TCU`, and a report that's cut to nothing but its
+   station and time.
+3. **Both hours, every report:** the Rust agrees with the Python, other than in the kinds listed under "Found, and left" and text run together
+   by a station's own fault, each listed. Every report whose reading changes is counted by field, with examples of each.
+   None changes that has neither a marker nor a `CB` or `TCU`.
+4. **The rain, the snow and the temperature in `dev.rs`** stop at the same word as before in every report of both hours.
+5. The full verify and the cross-check.
+
+**Planted bugs, each caught by gate 2 or the unit tests:** each of the four markers left out (4); each field read from the whole text
+again: wind, pressure, temperature, visibility, clouds, `CAVOK` (6); `CB` not read, `TCU` not read (2).
