@@ -438,7 +438,7 @@ The rest of C2 held: 2,540 dives take the new way out, and every other one is th
 
 ### Step 6's T3 fails on the revision
 
-T3's circuit pauses at tick 3,008 with the **ground** contact solver's `NotConverged` (residual 1.1048975769543807e-6 m/s).
+T3's circuit ends in a pause from the **ground** contact solver, `NotConverged` (residual 1.1048975769543807e-6 m/s). **The resume itself passes,** and so do its replays and the flight with the memory at zero. The one that pauses is the last, resumed with the memory put "at its targets" on purpose: 3,008 ticks after the resume at 4,399, in the landing roll at about 37 kt. (Corrected by the lead, who read it from the log.)
 
 | Commit | T3's circuit |
 | --- | --- |
