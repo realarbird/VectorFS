@@ -1,0 +1,164 @@
+Where a tick with the strips goes. commit d2b805897eeb3f3329690fa7747b03f40f543450 plus the timing probe below, which is on no branch.
+cargo test --release -p vfs-sim --lib -- --ignored --exact strips::gate_s::report_5_the_tick_s_cost --nocapture
+
+Run 1
+Air, ground+strips: median 949 µs, p99 1015 µs, 7.00 strips evaluations a tick, contact at the end false
+    check definition: 3.00 a tick, 45.1 µs each, 135 µs a tick
+    prepare: 3.00 a tick, 44.2 µs each, 133 µs a tick
+    evaluate: 6.00 a tick, 24.2 µs each, 145 µs a tick
+    targets: 1.00 a tick, 18.5 µs each, 18 µs a tick
+    forces without airframe: 7.00 a tick, 31.3 µs each, 219 µs a tick
+    input: 7.00 a tick, 1.1 µs each, 8 µs a tick
+Air, ground+wind+strips: median 1313 µs, p99 1398 µs, 7.00 strips evaluations a tick, contact at the end false
+    check definition: 9.00 a tick, 44.3 µs each, 398 µs a tick
+    prepare: 3.00 a tick, 44.0 µs each, 132 µs a tick
+    evaluate: 6.00 a tick, 24.4 µs each, 146 µs a tick
+    targets: 1.00 a tick, 18.4 µs each, 18 µs a tick
+    forces without airframe: 7.00 a tick, 31.4 µs each, 220 µs a tick
+    input: 7.00 a tick, 1.2 µs each, 8 µs a tick
+Air, ground: median 387 µs, p99 490 µs, 0.00 strips evaluations a tick, contact at the end false
+Air, ground+wind: median 478 µs, p99 583 µs, 0.00 strips evaluations a tick, contact at the end false
+Runway, ground+strips: median 1917 µs, p99 1982 µs, 7.00 strips evaluations a tick, contact at the end true
+    check definition: 3.00 a tick, 46.1 µs each, 138 µs a tick
+    prepare: 3.00 a tick, 44.2 µs each, 133 µs a tick
+    evaluate: 6.00 a tick, 103.6 µs each, 621 µs a tick
+    targets: 1.00 a tick, 100.5 µs each, 100 µs a tick
+    forces without airframe: 7.00 a tick, 36.4 µs each, 255 µs a tick
+    input: 7.00 a tick, 1.1 µs each, 8 µs a tick
+Runway, ground+wind+strips: median 2302 µs, p99 2353 µs, 7.00 strips evaluations a tick, contact at the end true
+    check definition: 9.00 a tick, 45.0 µs each, 405 µs a tick
+    prepare: 3.00 a tick, 44.5 µs each, 134 µs a tick
+    evaluate: 6.00 a tick, 103.7 µs each, 622 µs a tick
+    targets: 1.00 a tick, 98.5 µs each, 98 µs a tick
+    forces without airframe: 7.00 a tick, 36.3 µs each, 254 µs a tick
+    input: 7.00 a tick, 1.1 µs each, 8 µs a tick
+Runway, ground: median 856 µs, p99 887 µs, 0.00 strips evaluations a tick, contact at the end true
+Runway, ground+wind: median 988 µs, p99 1033 µs, 0.00 strips evaluations a tick, contact at the end true
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 461 filtered out; finished in 12.24s
+
+Run 2
+Air, ground+strips: median 942 µs, p99 1019 µs, 7.00 strips evaluations a tick, contact at the end false
+    check definition: 3.00 a tick, 44.5 µs each, 134 µs a tick
+    prepare: 3.00 a tick, 43.5 µs each, 131 µs a tick
+    evaluate: 6.00 a tick, 24.1 µs each, 145 µs a tick
+    targets: 1.00 a tick, 18.4 µs each, 18 µs a tick
+    forces without airframe: 7.00 a tick, 31.2 µs each, 219 µs a tick
+    input: 7.00 a tick, 1.1 µs each, 8 µs a tick
+Air, ground+wind+strips: median 1302 µs, p99 1373 µs, 7.00 strips evaluations a tick, contact at the end false
+    check definition: 9.00 a tick, 43.7 µs each, 393 µs a tick
+    prepare: 3.00 a tick, 43.5 µs each, 130 µs a tick
+    evaluate: 6.00 a tick, 24.2 µs each, 145 µs a tick
+    targets: 1.00 a tick, 18.2 µs each, 18 µs a tick
+    forces without airframe: 7.00 a tick, 31.3 µs each, 219 µs a tick
+    input: 7.00 a tick, 1.2 µs each, 8 µs a tick
+Air, ground: median 386 µs, p99 487 µs, 0.00 strips evaluations a tick, contact at the end false
+Air, ground+wind: median 479 µs, p99 584 µs, 0.00 strips evaluations a tick, contact at the end false
+Runway, ground+strips: median 1915 µs, p99 1954 µs, 7.00 strips evaluations a tick, contact at the end true
+    check definition: 3.00 a tick, 46.1 µs each, 138 µs a tick
+    prepare: 3.00 a tick, 44.1 µs each, 132 µs a tick
+    evaluate: 6.00 a tick, 103.5 µs each, 621 µs a tick
+    targets: 1.00 a tick, 100.7 µs each, 101 µs a tick
+    forces without airframe: 7.00 a tick, 36.4 µs each, 255 µs a tick
+    input: 7.00 a tick, 1.1 µs each, 8 µs a tick
+Runway, ground+wind+strips: median 2289 µs, p99 2343 µs, 7.00 strips evaluations a tick, contact at the end true
+    check definition: 9.00 a tick, 43.6 µs each, 393 µs a tick
+    prepare: 3.00 a tick, 43.1 µs each, 129 µs a tick
+    evaluate: 6.00 a tick, 103.8 µs each, 623 µs a tick
+    targets: 1.00 a tick, 98.4 µs each, 98 µs a tick
+    forces without airframe: 7.00 a tick, 36.4 µs each, 255 µs a tick
+    input: 7.00 a tick, 1.1 µs each, 8 µs a tick
+Runway, ground: median 857 µs, p99 894 µs, 0.00 strips evaluations a tick, contact at the end true
+Runway, ground+wind: median 989 µs, p99 1041 µs, 0.00 strips evaluations a tick, contact at the end true
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 461 filtered out; finished in 12.20s
+
+The probe:
+
+diff --git a/crates/vfs-sim/src/strips/gate_s.rs b/crates/vfs-sim/src/strips/gate_s.rs
+index 86d69e24..7e87627b 100644
+--- a/crates/vfs-sim/src/strips/gate_s.rs
++++ b/crates/vfs-sim/src/strips/gate_s.rs
+@@ -962,10 +962,11 @@ fn s10_the_autopilot_disconnects_on_the_strips_warning() {
+ fn report_5_the_tick_s_cost() {
+     let _admit = Admit::new();
+     for at in [At::Air, At::Runway] {
+-        for (name, a) in [("with the strips", installation(false)), ("without", trainer_m7_ground())] {
++        for (name, a) in [("ground+strips", installation(false)), ("ground+wind+strips", installation(true)), ("ground", trainer_m7_ground()), ("ground+wind", crate::aircraft::trainer_m7_ground_wind())] {
+             let mut engine = engine_on(a, at, Weather::default());
+             fly(&mut engine, 120);
+             EVALUATIONS.with(|c| c.set(0));
++            super::live::PROBE.with(|p| *p.borrow_mut() = [(0, 0.0); 6]);
+             let mut us: Vec<f64> = (0..1200)
+                 .map(|_| {
+                     let start = std::time::Instant::now();
+@@ -981,6 +982,9 @@ fn report_5_the_tick_s_cost() {
+                 EVALUATIONS.with(Cell::get) as f64 / 1200.0,
+                 engine.state.contact_mode
+             );
++            super::live::PROBE.with(|p| for (n, (k, t)) in ["check definition", "prepare", "evaluate", "targets", "forces without airframe", "input"].iter().zip(p.borrow().iter()) {
++                println!("    {n}: {:.2} a tick, {:.1} µs each, {:.0} µs a tick", *k as f64 / 1200.0, t * 1e6 / (*k).max(1) as f64, t * 1e6 / 1200.0);
++            });
+         }
+     }
+ }
+diff --git a/crates/vfs-sim/src/strips/live.rs b/crates/vfs-sim/src/strips/live.rs
+index 480dbc3c..af27c45f 100644
+--- a/crates/vfs-sim/src/strips/live.rs
++++ b/crates/vfs-sim/src/strips/live.rs
+@@ -187,6 +187,7 @@ impl<'a> Strips<'a> {
+             return Ok(None);
+         };
+         // `checked_definition`'s last checks prepare the definition, so an admitted one does.
++        let _p = Probe::at(1);
+         let prepared = prepare(d, a.wing_area, a.prop_diameter)
+             .map_err(|_| SimError::InvalidInput("strip aerodynamics"))?;
+         let scratch = RefCell::new(Scratch::new(&prepared));
+@@ -242,12 +243,12 @@ impl<'a> Strips<'a> {
+         a: &AircraftDefinition,
+     ) -> Result<ForceResult, SimError> {
+         let s = SimulationState { attitude: qnormalize(s.attitude)?, ..copy_without_flight_model(s) };
+-        let mut f = evaluate_forces_without_airframe(&s, c, env, a)?;
+-        let input = self.input(&s, c, env, a, &f);
++        let mut f = { let _p = Probe::at(4); evaluate_forces_without_airframe(&s, c, env, a)? };
++        let input = { let _p = Probe::at(5); self.input(&s, c, env, a, &f) };
+         count_an_evaluation();
+         let mut scratch = self.scratch.borrow_mut();
+         let lagged = Downwash::Lagged(self.memory);
+-        let out = try_evaluate_with(&self.prepared, &self.settings, &input, lagged, &mut scratch)
++        let out = { let _p = Probe::at(2); try_evaluate_with(&self.prepared, &self.settings, &input, lagged, &mut scratch) }
+             .map_err(failed)?;
+         f.force = add(f.force, out.force);
+         f.moment = add(f.moment, sub(out.moment, cross(f.cg, out.force)));
+@@ -273,9 +274,10 @@ impl<'a> Strips<'a> {
+         }
+         fault_at(Fault::Targets)?;
+         let s = SimulationState { attitude: qnormalize(next.attitude)?, ..copy_without_flight_model(next) };
+-        let f = evaluate_forces_without_airframe(&s, c, env, a)?;
+-        let input = self.input(&s, c, env, a, &f);
++        let f = { let _p = Probe::at(4); evaluate_forces_without_airframe(&s, c, env, a)? };
++        let input = { let _p = Probe::at(5); self.input(&s, c, env, a, &f) };
+         count_an_evaluation();
++        let _p = Probe::at(3);
+         let targets = try_targets(&self.prepared, &self.settings, &input, &mut self.scratch.borrow_mut())
+             .map_err(failed)?;
+         Ok(lag::advance(self.memory, &targets, PHYSICS_DT))
+@@ -307,3 +309,8 @@ impl<'a> Strips<'a> {
+         Ok(state)
+     }
+ }
++
++thread_local! { pub(crate) static PROBE: std::cell::RefCell<[(u64, f64); 6]> = const { std::cell::RefCell::new([(0, 0.0); 6]) }; }
++pub(crate) struct Probe(usize, std::time::Instant);
++impl Probe { pub(crate) fn at(i: usize) -> Self { Self(i, std::time::Instant::now()) } }
++impl Drop for Probe { fn drop(&mut self) { let t = self.1.elapsed().as_secs_f64(); PROBE.with(|p| { let mut p = p.borrow_mut(); p[self.0].0 += 1; p[self.0].1 += t; }); } }
+diff --git a/crates/vfs-sim/src/strips/validation.rs b/crates/vfs-sim/src/strips/validation.rs
+index 24e238f4..ef6c8c62 100644
+--- a/crates/vfs-sim/src/strips/validation.rs
++++ b/crates/vfs-sim/src/strips/validation.rs
+@@ -26,6 +26,7 @@ fn refuse(refused: bool, message: &'static str) -> Checked {
+ 
+ /// Refuses a strip definition the evaluator can't take (the plan's checks, in its order).
+ pub(crate) fn checked_definition(a: &AircraftDefinition, d: &StripAerodynamicsDefinition) -> Checked {
++    let _p = super::live::Probe::at(0);
+     a1_aircraft(a)?;
+     f1_finite(d)?;
+     s1_ids(d)?;

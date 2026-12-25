@@ -1,4 +1,4 @@
-//! Native recording v2, v3 (M3's systems) and v4 (M7's ground model): an inspectable JSON
+//! Native recording v2, v3 (M3's systems) and v4 (M7's flight models): an inspectable JSON
 //! header and a bounded exact-bit body.
 //! Digests identify compatibility and corruption; they do not authenticate a recording.
 use crate::{dynamics::PHYSICS_DT, error::SimError, types::*, validation::*};
@@ -15,6 +15,9 @@ pub const MAX_TICKS: u32 = 120 * 3600;
 /// The most distinct entries in each of a recording's terrain, material and edge lists.
 pub const MAX_REFERENCES: usize = 65536;
 const MAX_BODY: usize = 64 * 1024 * 1024;
+/// The most values in a body. An event takes 18 bytes a value, so a flight reaches `MAX_BODY`
+/// first (docs/design/recording-limits.md).
+const MAX_VALUES: usize = 4_000_000;
 const MAX_HEADER: usize = 16 * 1024;
 const MAGIC: &[u8] = b"VECTORFS-RECORDING\n";
 
@@ -218,25 +221,14 @@ impl Recording {
         ticks: u32,
         body: RecordingBody,
     ) -> Result<Self, SimError> {
-        let mut bytes = Vec::new();
-        encode(&serde_json::to_value(&body)?, &mut bytes)?;
-        let strips = aircraft.flight_model.as_ref().is_some_and(|f| f.strips.is_some());
-        let (version, physics_model) = if strips {
-            // The strips aren't recorded until slice 2's step 6 (m7-strip-step5.md).
-            return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
-        } else if let Some(fm) = aircraft.flight_model.as_ref() {
+        let bytes = body_bytes(&body)?;
+        let (version, physics_model) = if let Some(fm) = aircraft.flight_model.as_ref() {
+            // The groups' ID, which admission uses; `validate` refuses groups that aren't admitted.
             let id = match (fm.ground.is_some(), fm.wind.is_some()) {
-                (true, true) => crate::wind::field::GROUND_WIND_MODEL_ID,
-                (true, false) => GROUND_PHYSICS_MODEL_ID,
+                (true, _) => crate::ground::live::model_id_of(fm),
                 #[cfg(test)]
                 (false, true) => crate::wind::field::WIND_MODEL_ID,
-                #[cfg(not(test))]
-                (false, true) => {
-                    return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
-                }
-                (false, false) => {
-                    return Err(SimError::InvalidRecording("incompatible version, aircraft or duration"));
-                }
+                _ => return Err(SimError::InvalidRecording("incompatible version, aircraft or duration")),
             };
             (4, id)
         } else if aircraft.systems.is_some() {
@@ -300,49 +292,36 @@ impl Recording {
                     && aircraft.systems.is_some()
                     && self.body.initial.systems.is_some()
             }
-            // Admitted M7 installations by identity: ground-only (step 4) and ground+wind
-            // (step 7a); standalone wind-only stays cfg(test).
+            // Admitted M7 installations by identity: ground-only (step 4), ground+wind (step 7a),
+            // and with the strips where a test admits them (m7-strip-step6.md); standalone wind-only
+            // stays cfg(test).
             4 => {
-                let ground_only = h.physics_model == GROUND_PHYSICS_MODEL_ID
-                    && crate::ground::live::checked_installation(aircraft).is_ok()
-                    && aircraft.flight_model.as_ref().is_some_and(|f| f.wind.is_none())
-                    && self.body.initial.systems.is_some()
-                    && self
-                        .body
-                        .initial
-                        .flight_model
-                        .as_ref()
-                        .is_some_and(|f| f.ground.is_some() && f.wind.is_none());
-                let wind_admitted = crate::wind::field::checked_wind_installation(aircraft).is_ok()
-                    && match h.physics_model.as_str() {
-                        crate::wind::field::GROUND_WIND_MODEL_ID => {
-                            crate::ground::live::checked_installation(aircraft).is_ok()
-                                && self.body.initial.systems.is_some()
-                                && self
-                                    .body
-                                    .initial
-                                    .flight_model
-                                    .as_ref()
-                                    .is_some_and(|f| f.ground.is_some() && f.wind.is_some())
-                        }
-                        #[cfg(test)]
-                        crate::wind::field::WIND_MODEL_ID => {
-                            aircraft.flight_model.as_ref().is_some_and(|f| f.ground.is_none())
-                                && self
-                                    .body
-                                    .initial
-                                    .flight_model
-                                    .as_ref()
-                                    .is_some_and(|f| f.ground.is_none() && f.wind.is_some())
-                        }
-                        _ => false,
-                    };
-                ground_only || wind_admitted
+                let memory = self.body.initial.flight_model.as_ref();
+                match aircraft.flight_model.as_ref() {
+                    Some(model) if model.ground.is_some() => {
+                        h.physics_model == crate::ground::live::model_id_of(model)
+                            && crate::ground::live::checked_installation(aircraft).is_ok()
+                            && self.body.initial.systems.is_some()
+                            && memory.is_some_and(|f| {
+                                f.ground.is_some()
+                                    && f.wind.is_some() == model.wind.is_some()
+                                    // The strips' memory without their group is left to the
+                                    // state's validation below, which refuses it as it always has.
+                                    && (f.strips.is_some() || model.strips.is_none())
+                            })
+                    }
+                    #[cfg(test)]
+                    Some(_) => {
+                        h.physics_model == crate::wind::field::WIND_MODEL_ID
+                            && crate::wind::field::checked_wind_installation(aircraft).is_ok()
+                            && memory.is_some_and(|f| f.ground.is_none() && f.wind.is_some())
+                    }
+                    _ => false,
+                }
             }
             _ => false,
         };
         if !compatible
-            || aircraft.flight_model.as_ref().is_some_and(|f| f.strips.is_some())
             || h.tick_rate != 120
             || from_bits(&h.physics_dt_bits)?.to_bits() != PHYSICS_DT.to_bits()
             || h.ticks > MAX_TICKS
@@ -434,9 +413,7 @@ impl Recording {
         if h.terrain_set_digest != terrain_digest(h.version, &self.body)? {
             return Err(SimError::InvalidRecording("terrain-set digest mismatch"));
         }
-        let mut bytes = Vec::new();
-        encode(&serde_json::to_value(&self.body)?, &mut bytes)?;
-        if bytes.len() > MAX_BODY || h.body_digest != digest(&bytes) {
+        if h.body_digest != digest(&body_bytes(&self.body)?) {
             return Err(SimError::InvalidRecording("body size or checksum mismatch"));
         }
         Ok(())
@@ -449,10 +426,7 @@ impl Recording {
         }
         out.extend(header);
         out.push(b'\n');
-        encode(&serde_json::to_value(&self.body)?, &mut out)?;
-        if out.len() > MAX_HEADER + MAX_BODY + MAGIC.len() {
-            return Err(SimError::InvalidRecording("oversized body"));
-        }
+        out.extend(body_bytes(&self.body)?);
         Ok(out)
     }
     pub fn from_bytes(bytes: &[u8], aircraft: &AircraftDefinition) -> Result<Self, SimError> {
@@ -491,6 +465,28 @@ impl Recording {
         encode(&serde_json::to_value(&self.body)?, &mut bytes)?;
         self.header.body_digest = digest(&bytes);
         Ok(())
+    }
+}
+/// The body encoded, if it's within the limits that reading it back has.
+fn body_bytes(body: &RecordingBody) -> Result<Vec<u8>, SimError> {
+    let value = serde_json::to_value(body)?;
+    let mut bytes = Vec::new();
+    encode(&value, &mut bytes)?;
+    checked_size(bytes.len(), values(&value))?;
+    Ok(bytes)
+}
+fn checked_size(bytes: usize, values: usize) -> Result<(), SimError> {
+    if bytes > MAX_BODY || values > MAX_VALUES {
+        return Err(SimError::InvalidRecording("oversized body"));
+    }
+    Ok(())
+}
+/// The values in `value` as the reader counts them: itself and everything in it.
+fn values(value: &Value) -> usize {
+    1 + match value {
+        Value::Array(a) => a.iter().map(values).sum(),
+        Value::Object(m) => m.values().map(values).sum(),
+        _ => 0,
     }
 }
 fn length(n: usize, out: &mut Vec<u8>) -> Result<(), SimError> {
@@ -575,7 +571,7 @@ impl Reader<'_> {
     }
     fn read(&mut self, depth: u32) -> Result<Value, SimError> {
         self.nodes += 1;
-        if depth > 32 || self.nodes > 2_000_000 {
+        if depth > 32 || self.nodes > MAX_VALUES {
             return Err(SimError::InvalidRecording("binary structure exceeds limits"));
         }
         Ok(match self.take::<1>()?[0] {
@@ -613,5 +609,77 @@ impl Reader<'_> {
             }
             _ => return Err(SimError::InvalidRecording("unknown binary type")),
         })
+    }
+}
+
+/// docs/design/recording-limits.md, gates L1 and L2.
+#[cfg(test)]
+mod limits {
+    use super::*;
+    use crate::{
+        aircraft::trainer_m7_ground_wind, engine::SimulationEngine, terrain::AnalyticTerrain,
+        trim::InitialCondition, trim::create_state_with_systems,
+    };
+    use vfs_core::{math::DEG, systems::SystemsInitialCondition};
+
+    const UTC: f64 = 1_793_545_200_000.0;
+    const SEED: u32 = 172;
+
+    #[test]
+    fn l1_the_longest_recording_that_saves_loads() {
+        let env = EnvironmentSnapshot {
+            terrain: std::sync::Arc::new(AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0)),
+            weather: Weather::default(),
+            utc: UTC,
+            turbulence_seed: SEED,
+        };
+        let parked = InitialCondition {
+            lat: 40.0 * DEG,
+            lon: -75.0 * DEG,
+            altitude_msl: 1.32,
+            fuel: Some(144.0),
+            ..Default::default()
+        };
+        let a = trainer_m7_ground_wind();
+        let running = SystemsInitialCondition::Running;
+        let (state, c) = create_state_with_systems(&a, &env, &parked, 0.0, running).unwrap();
+        let mut engine = SimulationEngine::from_state(env, state, c, a.clone()).unwrap();
+        engine.paused = false;
+        engine.step().unwrap();
+        let body = engine.recording().unwrap().body;
+        // A control that moves on every tick.
+        let flown = |ticks: u32| {
+            let mut body = body.clone();
+            let event = body.events[0].clone();
+            body.events = (0..ticks).map(|tick| InputEvent { tick, ..event.clone() }).collect();
+            for event in &mut body.events {
+                event.controls.elevator = f64::from(event.tick) * 1e-6;
+            }
+            Recording::new(&a, UTC, SEED, ticks, body)
+        };
+        let longest = flown(67_000).unwrap();
+        let loaded = Recording::from_bytes(&longest.to_bytes().unwrap(), &a).unwrap();
+        assert!(loaded == longest, "another recording came back");
+        let longer = flown(68_000);
+        assert!(matches!(longer, Err(SimError::InvalidRecording("oversized body"))), "68,000 events");
+    }
+
+    #[test]
+    fn l2_what_is_saved_and_what_is_read_have_the_same_limits() {
+        assert!(checked_size(MAX_BODY, MAX_VALUES).is_ok());
+        for (bytes, values) in [(MAX_BODY + 1, 1), (1, MAX_VALUES + 1)] {
+            let refused = checked_size(bytes, values);
+            assert!(matches!(refused, Err(SimError::InvalidRecording("oversized body"))), "{bytes} {values}");
+        }
+        for (inside, taken) in [(MAX_VALUES - 1, true), (MAX_VALUES, false)] {
+            let list = Value::Array(vec![Value::Null; inside]);
+            assert_eq!(values(&list), inside + 1);
+            let mut bytes = Vec::new();
+            encode(&list, &mut bytes).unwrap();
+            let read = Reader { bytes: &bytes, offset: 0, nodes: 0 }.read(0);
+            assert_eq!(read.is_ok(), taken, "{inside} values in a list");
+        }
+        // Values counted inside objects, and inside what they hold.
+        assert_eq!(values(&serde_json::json!({"a": [1, {"b": null}], "c": "d"})), 6);
     }
 }

@@ -12,6 +12,6 @@ pub(crate) mod profile {
 }
 
 #[cfg(test)]
-mod replay;
+pub(crate) mod replay;
 #[cfg(test)]
 mod tests;
