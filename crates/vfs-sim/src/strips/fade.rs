@@ -18,6 +18,8 @@ use super::evaluate::{
     Commands, Ground, Input, LEG_FADE, Output, Scratch, Settings, evaluate, legs_angle, legs_weight,
     try_evaluate,
 };
+use super::flight::Harness;
+use super::gate_h::the_harness;
 use super::geometry::{Prepared, prepare};
 use super::profile;
 use super::solve::{SolveReport, Status};
@@ -71,6 +73,7 @@ impl SplitMix {
             commands,
             ground,
             thrust_n: 0.0,
+            gradient: None,
         }
     }
 
@@ -262,10 +265,10 @@ const CELLS: [(f64, f64, f64); 15] = [
 ];
 
 /// F3(a) under B and under D at ω 0.1 as `settings` gives them from their own settings.
-fn f3a(settings: fn(Settings) -> Settings) -> Vec<String> {
+fn f3a(h: &Harness, settings: fn(Settings) -> Settings) -> Vec<String> {
     let mut f = Vec::new();
-    let (d, area) = the_profile();
-    let p = prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).unwrap();
+    let (d, area, diameter) = (&h.d, h.a.wing_area, h.a.prop_diameter);
+    let p = prepare(&at_counts(d, 16, 8, 8), area, diameter).unwrap();
     let b = p.reference.span;
     let mut rng = SplitMix(SEED);
     let (mut ground_scratch, mut free_scratch) = (Scratch::new(&p), Scratch::new(&p));
@@ -302,7 +305,11 @@ fn f3a(settings: fn(Settings) -> Settings) -> Vec<String> {
 #[test]
 #[ignore = "gate F3(a): 16,800 evaluations under B and D at ω 0.1; by hand, in release, once"]
 fn fade_f3a_the_scan_s_failing_cells_past_the_fade_are_free_air_s() {
-    let f = f3a(|s| s);
+    f3a_on(&the_harness());
+}
+
+pub(super) fn f3a_on(h: &Harness) {
+    let f = f3a(h, |s| s);
     assert!(f.is_empty(), "F3(a):\n{}", f.join("\n"));
 }
 
@@ -321,7 +328,7 @@ fn fade_f3a_fails_with_the_fade_off() {
     // closed and `evaluate` panics. That panic counts as the gate failing; any other is resumed.
     F3A_CALLS.with(|c| c.set(0));
     let run = std::panic::catch_unwind(|| {
-        f3a(|s| {
+        f3a(&the_harness(), |s| {
             F3A_CALLS.with(|c| c.set(c.get() + 1));
             Settings { leg_fade: None, ..s }
         })
@@ -400,8 +407,8 @@ impl<'a> Compare<'a> {
 
 /// F4 under B with K_B 16 and D at ω 0.05, 0.1 and 0.2, as `settings` gives them from their own
 /// settings, against `leg_fade: None`.
-fn f4(settings: fn(Settings) -> Settings) -> Vec<String> {
-    let (d, area) = the_profile();
+fn f4(h: &Harness, settings: fn(Settings) -> Settings) -> Vec<String> {
+    let (d, area, diameter) = (&h.d, h.a.wing_area, h.a.prop_diameter);
     let mut f = Vec::new();
     let mut report = |what: &str, c: Compare| {
         println!("F4: {what}: {} evaluations, {} differ", c.compared, c.differ.len());
@@ -409,7 +416,7 @@ fn f4(settings: fn(Settings) -> Settings) -> Vec<String> {
     };
 
     // The diagnostic's ground slice, each point from the three starts, at the profile's counts.
-    let p = prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).unwrap();
+    let p = prepare(&at_counts(d, 16, 8, 8), area, diameter).unwrap();
     let mut c = Compare::new(&p);
     let points = diagnostic::slice();
     for (name, s) in formulations() {
@@ -426,7 +433,7 @@ fn f4(settings: fn(Settings) -> Settings) -> Vec<String> {
 
     // Slice gate 4's cases with a height, at its three counts.
     for (wing, tail, fin) in COUNTS {
-        let q = prepare(&at_counts(&d, wing, tail, fin), area, trainer().prop_diameter).unwrap();
+        let q = prepare(&at_counts(d, wing, tail, fin), area, diameter).unwrap();
         let mut c = Compare::new(&q);
         for case in cases::gate_4().iter().filter(|c| c.height.is_some()) {
             let input = cases::input(&q, case);
@@ -439,7 +446,7 @@ fn f4(settings: fn(Settings) -> Settings) -> Vec<String> {
 
     // Item 6's ground checks (checks::ground), on the profile as prepared there: free air's bits
     // from 2 b, the fade's and the floor's ends at ±1e-9 b, and h/b 0.1. Pitch 0.
-    let q = prepare(&d, area, trainer().prop_diameter).unwrap();
+    let q = prepare(d, area, diameter).unwrap();
     let b = q.reference.span;
     let base = flight(&q, 6.0 * DEG, 0.0, 40.0, 0.0, Commands::default());
     let g60 = ground_at(&q, 0.0, 60.0 * DEG);
@@ -500,14 +507,18 @@ fn f4(settings: fn(Settings) -> Settings) -> Vec<String> {
 #[test]
 #[ignore = "gate F4: 47,000 evaluations under B and D; by hand, in release, once"]
 fn fade_f4_the_slice_s_landing_attitudes_are_bit_identical() {
-    let f = f4(|s| s);
+    f4_on(&the_harness());
+}
+
+pub(super) fn f4_on(h: &Harness) {
+    let f = f4(h, |s| s);
     assert!(f.is_empty(), "F4:\n{}", f.join("\n"));
 }
 
 #[test]
 #[ignore = "F4's mutation: as long as the gate; by hand, in release, with it"]
 fn fade_f4_fails_with_psi_0_at_10_degrees() {
-    assert!(!f4(|s| Settings { leg_fade: Some((10.0 * DEG, LEG_FADE.1)), ..s }).is_empty());
+    assert!(!f4(&the_harness(), |s| Settings { leg_fade: Some((10.0 * DEG, LEG_FADE.1)), ..s }).is_empty());
 }
 
 // F2 and F3(b), under B as admitted (the note's section 3; m7-strip-b.md, section 5).
@@ -516,10 +527,10 @@ fn fade_f4_fails_with_psi_0_at_10_degrees() {
 /// bank in [−30°, 30°], at h/b 0.5 (even-numbered draws, from 0) or 1 (odd); each evaluated on
 /// the scan's plane at ψ₀ and ψ₁ ± 10⁻⁷ rad. A draw is drawn again, whole, unless the aircraft
 /// is clear of all four planes.
-fn f2(settings: fn(Settings) -> Settings) -> Vec<String> {
+fn f2(h: &Harness, settings: fn(Settings) -> Settings) -> Vec<String> {
     let mut f = Vec::new();
-    let (d, area) = the_profile();
-    let p = prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).unwrap();
+    let (d, area, diameter) = (&h.d, h.a.wing_area, h.a.prop_diameter);
+    let p = prepare(&at_counts(d, 16, 8, 8), area, diameter).unwrap();
     let b = p.reference.span;
     let s = settings(Settings::bounded());
     let q = 0.5 * DENSITY * SPEED * SPEED;
@@ -576,7 +587,11 @@ fn f2(settings: fn(Settings) -> Settings) -> Vec<String> {
 #[test]
 #[ignore = "gate F2: 1,600 evaluations under B as admitted; by hand, in release, once, with B's gates"]
 fn fade_f2_the_forces_are_continuous_at_the_fade_s_edges() {
-    let f = f2(|s| s);
+    f2_on(&the_harness());
+}
+
+pub(super) fn f2_on(h: &Harness) {
+    let f = f2(h, |s| s);
     assert!(f.is_empty(), "F2:\n{}", f.join("\n"));
 }
 
@@ -584,7 +599,7 @@ fn fade_f2_the_forces_are_continuous_at_the_fade_s_edges() {
 #[ignore = "F2's mutation, v as a step at ψ₀; by hand, in release, with it"]
 fn fade_f2_fails_with_a_step_at_psi_0() {
     // A band of no width: v is 1 at and below ψ₀ and 0 above it (legs_weight's branches).
-    assert!(!f2(|s| Settings { leg_fade: Some((LEG_FADE.0, LEG_FADE.0)), ..s }).is_empty());
+    assert!(!f2(&the_harness(), |s| Settings { leg_fade: Some((LEG_FADE.0, LEG_FADE.0)), ..s }).is_empty());
 }
 
 /// The fade's scan grid's 21 pitches, degrees (the note's F3(b)).
@@ -596,10 +611,10 @@ const PITCHES: [f64; 21] = [
 /// F3(b) under B as admitted: every evaluation settles, in the 15 cells, in the note's order (the
 /// first 14 drawing F3(a)'s flows), then over the scan grid, bank by bank, height by height and
 /// pitch by pitch. A cell that isn't clear of the plane draws nothing.
-fn f3b() -> Vec<String> {
+fn f3b(h: &Harness) -> Vec<String> {
     let mut f = Vec::new();
-    let (d, area) = the_profile();
-    let p = prepare(&at_counts(&d, 16, 8, 8), area, trainer().prop_diameter).unwrap();
+    let (d, area, diameter) = (&h.d, h.a.wing_area, h.a.prop_diameter);
+    let p = prepare(&at_counts(d, 16, 8, 8), area, diameter).unwrap();
     let b = p.reference.span;
     let s = Settings::bounded();
     let mut cells: Vec<(f64, f64, f64)> = CELLS.to_vec();
@@ -650,6 +665,10 @@ fn f3b() -> Vec<String> {
 #[test]
 #[ignore = "gate F3(b): 15 cells and the scan grid, 300 flows each, under B as admitted; by hand, in release, once"]
 fn fade_f3b_every_evaluation_settles_over_the_scan() {
-    let f = f3b();
+    f3b_on(&the_harness());
+}
+
+pub(super) fn f3b_on(h: &Harness) {
+    let f = f3b(h);
     assert!(f.is_empty(), "F3(b):\n{}", f.join("\n"));
 }

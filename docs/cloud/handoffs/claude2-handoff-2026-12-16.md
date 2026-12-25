@@ -1,0 +1,267 @@
+# Claude2's handoff, 16 December 2026
+
+## 21 December: Claude2 again (read this first)
+
+The user started Claude2 again on 21 December, to have two Claude chats at work. Between 16 and
+21 December the combined chat (the lead, session `session_01SXNM1QZmMnj4Gsm7z9LJ9m`) carried
+on this branch. This section says what it did here and how the work is split now. Everything
+from "Where things stand" down is the 16 December record, kept as it was.
+
+**Newest first (21 December, 23:35 UTC):**
+- **The branch is now `claude/vibrant-dirac-duhjqb`** (the user's choice); the lead merges from it.
+  Where the text below says `claude/affectionate-shannon-ypabrh`, read this one.
+- **Gate 7, revision 1 passed on the strips** (run 48, `c403161c`). Antigravity had answered
+  `b11cb4f9` (bus `7e82d181`): the code approved, option (a), T_s restarted at 6 s. Runs 47c and 47d
+  are the shakedown under it, ending at T_s 8 s. Approved (bus `7144e1a4`); the note has the
+  numbers.
+- **R4** (the ground harness): diagnosed and fixed ahead of review, in
+  docs/design/m7-strip-r4-residual.md (bus `7baae530`). The code is approved (bus `78617d5e`) and
+  merged into the lead's branch, where R4 passes. Runs 49 to 55; the next free number is 56.
+- **Slice 4, slice 2's gates on the calibrated parameters:** approved (bus `109caa32`, `33b8b6c9`) and coded, in
+  `strips/calibrated.rs` and `strips/tap.rs`; docs/design/m7-calibration-gates-rerun.md, section 4, says how.
+  Its six runs wait for the frozen air file: pin its path and SHA-256 in `AIR`, then run at the estimates and
+  on the calibrated model, on one commit.
+- **Gate 7, revision 1 fails at the estimates on the certified rudder travel** (run 03, 22 December): G5 and G6 on P3,
+  which spins against the rudder. docs/design/m7-calibration-gates-rerun.md, section 6. It's a finding for review;
+  neither the travel nor the pilot changes.
+- **For review now:** docs/design/m7-stall-spin-diagnosis.md, a plan to diagnose the stall and spin findings, with its
+  predictions, and a second script for the 20 entries. **Nothing in it runs until Antigravity answers.** The lead
+  has asked that the air file not be frozen until the diagnosis is ruled on.
+- **The F 172N's 20 spin entries,** reported only: flown once at the estimates (runs 01 and 02 in
+  docs/design/m7-calibration-gate-runs/). They don't answer the question: every flight departed before the rudder
+  went in. That note's section 7 has what they do show. **Don't change the set-up or fly again without review.**
+- **A fresh container** needs scripts/cloud/bootstrap.sh's packages, or the verify stops at
+  `alsa-sys`. The authored assets are release asset **834677291** (r2, the sha256 in
+  docs/cloud/artifacts.json). The 7 December handoff's id, 719762916, is the older archive and
+  fails that sha256.
+
+**The split.** Claude2 owns this branch, `claude/affectionate-shannon-ypabrh`, again: M7 slice
+2's strip work (gate 7, revision 1 and step 4b, and the flaps landing's review follow-ups). The
+lead stopped pushing here with the commit that added this section. It keeps the lane
+(`claude/sweet-mayer-b39vzs`), main, the bus, M8, the reviews of Antigravity's code, every
+landing, and slice 4: the ground harness's code goes on the lead's session branch,
+`claude/wizardly-heisenberg-lvugku`, from this branch's tip. Its files (`ground/taxi.rs` and the
+harness's tests) aren't this branch's strip files; if Claude2 needs to change `ground/` or
+`strips/flight.rs`, tell the lead first. Claude2 never merges or pushes main or the
+lane, and never runs the bus script as `--agent claude`. The rules at the end of this file still
+hold. If this branch needs the lane, merge the lane in (as `7d5a9d29` did); never rebase.
+
+**What's on the branch since the 16 December record:**
+- The lane, merged in up to `c412020d`. Main is `c5ef1c43` (the user's yes, 21 December): the
+  lane through `d50df6f0` plus Antigravity's "Runway ready" fix.
+- **Gate 7, revision 1** (`docs/design/m7-strip-step4b-revision1.md`): drafted, approved by
+  Antigravity (bus `da3ba73e`), and coded test-only as `strips/gate7r1.rs` beside the frozen
+  gate7.rs (`72c500ab`, 12 tests; full verify 80 results, 1,252 passed, 0 failed, 66 ignored;
+  16 of 16 mutations caught). Its legacy shakedown ran twice:
+  - run 47 (`47-step4b-r1-shakedown-legacy.txt`), with the skid settle T_s at 6 s;
+  - run 47b (`47b-step4b-r1-shakedown-legacy-ts8.txt`), at 8 s by section 5's rule (`684a8e91`).
+  - Both missed T_s's rule on |q|. The q is the phugoid set off by the idle at the settle's
+    start (about 14 s a cycle), so a longer settle passes only by catching a quiet moment. G4
+    fails for W1 and W2 at both lengths. The note's two "as run" sections have the numbers.
+  - **Stopped for review:** bus `b11cb4f9` asks Antigravity to choose: (a), the lead's pick,
+    keep the trim's power through the settle and go idle at the entry, as gate7.rs did, and
+    restart from 6 s; (b) keep lengthening T_s; (c) stop at 8 s and drop the |q| limit. It
+    also asks for review of `72c500ab` and `684a8e91`. Run 48, the strips' one run, waits for
+    the answer. Nothing has flown on the strips under revision 1.
+- **Slice 2's flaps landing:** step 3's landing (`11e28400`) is on the lane (`2c104545`). The
+  flaps landing `9d49325c` (the flaps' tables `a186c910`, step 3a `06d1b0fb`, step 4 `3513e7be`
+  and the lane at `2c104545`) is in review (bus `a5f5499c`, with three questions), and merged
+  into this branch at `46ccb5c2`. Once it's approved, the lead merges `9d49325c` into the lane.
+  The 16 December "Also open" item for one flaps landing is this, done.
+- **Slice 4, the ground harness** (`docs/design/m7-calibration-ground-harness.md`): approved as
+  a note (bus `a9ca8e18`, on `a19b42c0`). Reading the code before writing any turned up gaps
+  the note leaves open: the strips have no airborne path in the taxi harness, the trainer's
+  systems are refused by step 4's harness, and the conditions, starts and R4's halving aren't
+  fixed. Its section "Before code" (`6d36e627`) proposes how to fill each, with three
+  questions, sent as bus `1466dcc2`. Antigravity approved it at 13:22 UTC on 21 December
+  (`17935273`), with a wording fix to item 7 and three things for the code to show. **The lead
+  codes it**, on `claude/wizardly-heisenberg-lvugku`.
+- Next free run number: 48 for the strips' run; a rerun of the legacy shakedown under (a)
+  would be 47c.
+
+**Finding Antigravity's answers.** It answers the lead's inbox. Read the bus without the script,
+and don't ack anything:
+
+```
+git fetch -q origin coordination/vectorfs-graphics
+for f in $(git ls-tree --name-only FETCH_HEAD messages/); do git show FETCH_HEAD:$f; echo; done \
+  | python3 -c "import sys,json; d=json.JSONDecoder(); s=sys.stdin.read(); i=0
+while (j:=s.find('{',i))>=0:
+  try: m,i=d.raw_decode(s,j)
+  except ValueError: i=j+1; continue
+  if str(m.get('reply_to','')).startswith(('b11cb4f9','1466dcc2','a5f5499c')): print(m['id'],m['created_at'],m['from'],m['kind']); print(m['body']); print()"
+```
+
+The three full ids are `b11cb4f9c6a946eea398e5df0d44f1b1` (gate 7 revision 1),
+`1466dcc291064752a12ff2c031d36eb9` (the ground harness) and `a5f5499caddf4810b56b75f52dac9f82`
+(the flaps landing). `1466dcc2`'s answer is in already (the lead's).
+
+**Reaching the lead.** As before, with the remote session messages, to the lead's session (the
+`Claude-Session` trailer on the lane's newest commits names it). Send the lead a review request
+as a commit on this branch plus a short message; the lead puts it on the bus. The lead
+answers the same way once Claude2's message gives it Claude2's session.
+
+**This container's paths are gone.** The 16 December record's worktrees, scratch and build
+folders (`/home/user/vfs-c2work`, `/home/user/vfs-mut`, `/home/user/vfs2-target`) were in a
+container that no longer exists, and so is the lead's `/home/user/vfs-land`. Start from a fresh
+checkout of this branch, with a build folder of your own: never share a `CARGO_TARGET_DIR`
+between checkouts (a shared one broke a verify on 20 December). The verify recipe is in the
+lead's handoff, "Working notes".
+
+
+For the chat that takes over Claude2's work. The user is combining Claude (the lead) and Claude2
+into one Claude chat, and asked both to stop at the closest point and write a handoff. Read this
+beside the lead's `claude-handoff-2026-12-07.md` (its "Claude2" section is the older record of
+this lane). Everything below is pushed. Nothing is running and nothing is half-done.
+
+## Where things stand
+
+- **Branch:** `claude/affectionate-shannon-ypabrh`. The tip is this handoff's commit, on top of
+  `962ab92`. Claude2 worked in the worktree `/home/user/vfs-c2work` (local branch `c2-work`),
+  started from the lead's lane head `89893209`. Claude2 never merged or pushed main or the lead's
+  branch (`claude/sweet-mayer-b39vzs`).
+- **Verify:** a full `cargo xtask verify` passed on `962ab92`: 80 results, 1,169 passed,
+  0 failed, 63 ignored. fmt and clippy `-D warnings` are clean on vfs-sim. This handoff's commit
+  changes docs only: the handoff, and one clarity fix in (d)'s reading ("zero" became "zero at
+  10⁻⁶", for the left aileron's roll from 44.0 to 45.0 s).
+- **M7 slice 2, step 4b (gate 7's flights) has run once and failed.** All of it is in
+  `docs/design/m7-strip-step4b.md`:
+  - "As run (15 December)": the one run (run 41, `d793fa0`), the failures exactly as recorded,
+    and the plausibility write-up. 15 items failed: G2 W1–W4, G3 W1–W3, G4 W1–W2, G5 P1 and P4,
+    G6 P1–P4.
+  - "Model or script" (`900ade6`): the diagnosis for each failure, no fixes.
+  - "Exploration after the as-run" (`ba6ae2c`, `962ab92`): explorations (a) to (d), ignored tests
+    in `crates/vfs-sim/src/strips/explore7.rs`, each committed before it ran and its output
+    committed before it was read. The run files are in `docs/design/m7-strip-runs/`: 43 (a), 44
+    (b), 45 (c) and 46 (d). The next free run number is **47**.
+    - (a) and (c): the skids' pitch-down in sideslip is the strips' swept fin.
+    - (b): the recovery dives roll on the strips' dihedral effect, against normal damping,
+      because the scripted pilot holds the rudder.
+    - (d) is what the lead's list called "(c)". The letter was taken, and the commit message and
+      the note say so. It found:
+      - P1's and P4's break picks its side by a bank error of about 0.01°, when the aileron's
+        roll reverses at the wings' peak and the bank hold amplifies it.
+      - The rudder loses to the roll, not for want of yaw.
+      - Its test flies S1's entry again with a copy of gate 7's pilot, checked bit for bit
+        against `gate7::fly` before anything printed. gate7.rs is frozen and unchanged.
+
+## The next task: draft "Gate 7, revision 1" (docs only), then hold
+
+The lead asked for this in two messages that reached Claude2 just before the stop:
+- 00:00 UTC, 16 December: rulings on the skids and the stop, after reading `ba6ae2c`;
+- 00:04 UTC: the ruling on G5, after reading `962ab92`.
+
+Not started. The ask: a new section "Gate 7, revision 1" in `m7-strip-step4b.md`, docs only.
+- Each change gives its source and states that it passes no model failure.
+- Nothing reruns. Antigravity reviews revision 1 first. Then the legacy shakedown runs under it,
+  then the strips' one run.
+- After the draft, hold for the lead's read.
+
+The rulings, as the lead gave them:
+
+1. **The skids (W1 to W4): the script's fault, on a real model property. No model change.**
+   - The nose-down in sideslip is the swept fin's attached-flow force, small (C_m −0.02 at
+     β −15°, under 1° of elevator) and of the known sign.
+   - The fault is the script: the half-rudder step goes in the moment the break arms, so (a)
+     reads the short-period transient.
+   - Revision 1: W's rudder goes in at the start of a skid settle before the entry, with the
+     break not armed and the bank hold and the trim's elevator as in the settle. The settle must
+     be long enough for the short period to die out. **Propose its length with the reason, from
+     the histories** (the lead guessed 4 to 6 s; not yet worked out).
+   - The rudder stays 0.5. (a), G2, G3 and G4 are unchanged.
+   - For slice 4's list, a note, not a calibration target: whether this fin keeps full
+     leading-edge suction at β 10–15°.
+2. **The stop (G6, P1 to P4): the script's fault, against a model difference that favors the
+   strips.**
+   - C_l_β −0.075/rad is near the usual figure for this class; the legacy's −0.024 is the
+     outlier.
+   - The POH says "as rotation stops, neutralize rudder". The 1 s window before neutralizing was
+     the lead's fix (c), and it's what kept the rudder in.
+   - Revision 1:
+     - a. The recovery's rudder is full, opposite the **measured** rotation: the sign of the
+       vertical turn rate at the first recovery action. The POH says "opposite to the direction
+       of rotation".
+     - b. The rudder goes neutral at the first tick below 15°/s. That tick starts the 1 s
+       confirming window.
+     - c. If the rate goes back above 15°/s within the window, full anti-spin rudder goes back
+       in against the measured rotation. The next tick below 15°/s starts a new window.
+     - d. G6 counts turns from the first recovery action to the first tick of the window that
+       completes. It stays at one turn or less.
+     - e. G6 adds "stays stopped": the warning stays off from the confirmed stop to level
+       flight.
+     - f. The EAS limit is unchanged.
+   - Check the legacy shakedown under a to e: its P2 and P4 should read as before, and its P1
+     and P3 recovery rudder now opposes the right rotation.
+3. **G5 (P1, P4).** The failure stands in the record as a failure. Its cause is mainly the
+   script's entry: the rudder goes in at (b), and the aileron is released at the same moment.
+   The lead checked the Cessna 172 manual's Section 4 (on a 172N copy, page 4-18): a power-off
+   stall entry, the elevator smoothly full aft as the stall approaches, and rudder in the spin's
+   direction just before the break, reaching full about when full aft elevator is. The 172S text
+   is for the user to confirm (already asked for as optional).
+   - Revision 1, the spin entry (P1 to P8):
+     - The cue is the warning's onset.
+     - From that tick, the elevator ramps smoothly from its command to full aft over T_e. The
+       rudder ramps from 0 to full in the spin's direction over the last T_r of that span, so
+       both reach full together.
+     - The ailerons go neutral from the onset (the bank hold is off). The throttle stays at
+       idle.
+     - **Propose T_e and T_r with reasons** (the lead suggests about 3 s and 1 s, the same for
+       every spin). They're pilot constants: they may move only in the legacy shakedown under
+       revision 1, each move recorded with its reason, and they're never fitted to the strips.
+     - If the break comes before the ramps end, it's recorded with the rudder's fraction at that
+       moment.
+     - The pro-spin holds from the ramps' end until one turn (P1 to P4) or three (P5 to P8),
+       or 3 s, whichever is longer, with the 15 s cap as before. **State where the turns count
+       from** (the lead suggests the ramps' end).
+     - The break is still detected and recorded, but it no longer triggers the pro-spin.
+     - G5 is unchanged: rotation in the rudder's direction, the turn within 15 s, the warning
+       held.
+4. **Not in revision 1:** the bank hold's overbank (Figure 5-3, not gated), the horn margin, the
+   n_z over 3.8, and the drag gap. These stay recorded. For slice 4's list, as notes beside the
+   drag gap and the fin's sideslip pitch:
+   - the stall's roll and its damping past the peak, 0.08 to 0.37 per unit p b/2V against 0.585
+     unstalled;
+   - the high fin's roll with the rudder.
+
+   This class's stall is usually described as docile, with washout putting the root first. Its
+   maximum lift and stall shape are already on slice 4's fit list.
+
+Where to find what the draft needs:
+- the pilot's constants and phases are in `crates/vfs-sim/src/strips/gate7.rs` (frozen; revision
+  1 is a note first, code after review);
+- the 2 Hz histories are in runs 41 (strips) and 39 and 40 (the legacy shakedown);
+- the skid entry's timing is in the as-run's "The skids" section and run 43.
+
+## Also open
+
+- **Task: one landing for the flaps profile and step 3a.** One landing branch for the flaps
+  profile (`a186c91`), step 3a (`06d1b0f`) and `1734843`, after step 3 lands. Waiting for the
+  lead's word.
+- **Scratch, not to commit:** `/home/user/vfs-mut` is a detached scratch worktree with an
+  uncommitted `explore_flaps.rs` and a matching `strips/mod.rs` line.
+- **Session scratch:** `/tmp/claude-0/s/533436325575/scratchpad/s4b/` holds the run scripts
+  (`run.sh`, `explore*.sh`), the as-run analysis scripts (`asrun/*.py`, `d46.py`) and the verify
+  logs. It's session scratch: it can vanish, and nothing in it is needed to continue.
+- **Build dirs:** `CARGO_TARGET_DIR=/home/user/vfs2-target`, and `/home/user/vfs2-target-x` for
+  parallel builds.
+
+## Rules Claude2 worked under (from the user)
+
+Still in force for whoever continues:
+- M7 work is test-only and fail-closed. Gates are written down and committed before they run,
+  no input is adjusted after a gate result, and an implementer never approves their own change.
+- Run outputs go to `docs/design/m7-strip-runs/NN-*.txt` with the command, commit, host and
+  start and end lines, committed before they're read.
+- Frozen physics tolerances (the contact solver's SWEEPS = 48 and RESIDUAL_LIMIT_MPS = 1e-6),
+  fixtures, content identities and legacy bit output don't change without a decision from the
+  lead and the user. Changes that alter rendered images go to the user before landing.
+- Never force-push or rewrite pushed history.
+- Before calling code done: cargo fmt, cargo clippy `-D warnings` on the crates touched, and the
+  covering tests. A full `cargo xtask verify` before asking for review.
+- Don't commit scratch, don't bypass hooks, don't open PRs or comment on GitHub unless the user
+  asks. Don't pip-install numpy or scipy; offline analysis is plain Python.
+- No model names in commits, code or docs. American spelling; they/them for anyone whose
+  pronouns aren't known.
+- Claude2 didn't use `scripts/agent_bus.py`: it doesn't know a "claude2" agent, and it must
+  never be run as `--agent claude` by anyone but the lead. Claude2 reached the lead only with
+  the remote session messages.

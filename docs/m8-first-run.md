@@ -6,11 +6,11 @@ Mac. This page is the checklist. The results go on a sign-off page, as the earli
 Nothing on the cloud VM can stand in for it: the cloud can build and run the Linux tree, but it
 can't link or open the macOS app.
 
-## Where each item stands (21 December)
+## Where each item stands (23 December)
 
 Antigravity approved the whole lane on 20 December, and main took it the same day (`d50df6f0`).
-On 21 December main also took Antigravity's "Runway ready" fix (`c5ef1c43`). So everything the
-six items need is on main.
+On 21 December main also took Antigravity's "Runway ready" fix (`c5ef1c43`), and on 23 December
+its follow-up, with the rest of the lane (`3dbe8367`). So everything the six items need is on main.
 
 | Item | State | What it rests on |
 | --- | --- | --- |
@@ -29,13 +29,14 @@ six items need is on main.
   Antigravity's (M8 part 3), not started.
 - **"Runway ready."** Fixed on main since `c5ef1c43` (21 December). Before it, UI step 2's
   "Runway ready" start couldn't start a flight (bus `4108cf8a`). Antigravity's fix (approved, bus
-  `748e2533`) starts on the runway with the engine idling and the parking brake set.
+  `748e2533`) starts on the runway with the engine idling and the parking brake set. Since
+  `3dbe8367` (23 December) the systems start from the idle RPM too.
 
 ## Before you start
 
 In your usual account, with the checkout:
 
-1. Check out `main` at `c5ef1c43` or later.
+1. Check out `main` at `3dbe8367` or later.
 2. Build the app, as `docs/install.md` says:
 
 ```bash

@@ -1,0 +1,34 @@
+# command: VFS_GOLDEN_BITS_OUT=<dir> cargo test -p vfs-sim --test golden, its files' lines counted and sorted into one SHA-256
+# commit: e1f46584fa509e7e18bc695e1fea9ccd448551e1
+# start: 2026-12-22T02:30:55Z
+   Compiling ring v0.17.14
+   Compiling rustls v0.23.46
+   Compiling rustls-webpki v0.103.16
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling ureq v3.4.2
+   Compiling vfs-world v0.2.0 (/home/user/vfs-land/crates/vfs-world)
+   Compiling vfs-sim v0.2.0 (/home/user/vfs-land/crates/vfs-sim)
+    Finished `test` profile [optimized + debuginfo] target(s) in 26.32s
+     Running tests/golden.rs (/home/user/vfs-target/strip/debug/deps/golden-3dea22af08e141c9)
+
+running 13 tests
+test analytic_clean_stall_trace ... ok
+test analytic_derivatives_and_accepted_steps_match_frozen_typescript ... ok
+test analytic_flapped_stall_trace ... ok
+test analytic_cruise_2500_trace ... ok
+test analytic_cruise_2700_trace ... ok
+test analytic_glide_trace ... ok
+test analytic_high_altitude_climb_trace ... ok
+test analytic_sea_level_climb_trace ... ok
+test input_validation_pid_and_rk4_match_source_cases ... ok
+test source_trim_initialization_matches_frozen_autopilot_start ... ok
+test analytic_autopilot_trace ... ok
+test analytic_landing_trace ... ok
+test analytic_takeoff_trace ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.76s
+
+checkpoints: 8715
+sorted SHA-256: 821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3
+the corpus:     821a53d70a89f3060b37c147b7a9cf08a54a5e808ed949fd1061c2a25a3a99e3
+# end: 2026-12-22T02:31:30Z

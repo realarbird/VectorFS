@@ -1,0 +1,60 @@
+commit 729529a87bea1c51a72d73444265f4f248862e7e (its crates are c1ff10f5's)
+cargo test --release -p vfs-sim --lib -- gate_s:: through_production:: --nocapture --test-threads 2
+
+running 21 tests
+the handbook take-off: 4382 live ticks, identical through production, trace d7252375f39e49044609abbd680aa705a560fbcd269b54901a5cecbc7111e04d
+check 7 with systems: 4941 live ticks, identical through production, trace 11040d4cbf6a2e29f59c55c6061b321c3850c52477fac2af0ca7f090d53aafbf
+the handbook landing: 2088 live ticks, identical through production, trace ae599e3cb6812bedf247011a00e8e7bf08d330a49e09e6667512c2755d6882e0
+.check 8 with systems: 4108 live ticks, identical through production, trace a4fd8463c65675bf8ad2d3e85d1f1daf25e0bc8f3066dba84738dba4137b848a
+.iS10: off at tick 3031, the warning 0.850, 26.74 m/s indicated, α 10.06°
+.S10: the load factor is within 1.5e-8 of the path's
+.
+thread 'strips::gate_s::s2_a_panic_drops_the_guard_and_its_fault' (14801) panicked at crates/vfs-sim/src/strips/gate_s.rs:314:9:
+a gate that fails
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+..S7: 2400 ticks identical from 27.3 m/s in the landing roll
+.S3 B1: 7387 ticks identical
+S3 S2: 7507 ticks identical
+S3 S1: 7533 ticks identical
+S3 flaps 0, 90 kt: 7200 ticks identical
+S3 S3: 8346 ticks identical
+S3 B2: 7433 ticks identical
+S3 flaps 10, 80 kt: 7200 ticks identical
+S3 B4: 8280 ticks identical
+S3 B3: 8251 ticks identical
+S3 B5: 7949 ticks identical
+S3 B6: 7979 ticks identical
+S3 flaps 30, 80 kt: 7200 ticks identical
+.S3 B7: 8569 ticks identical
+S3 B8: 8601 ticks identical
+S4 flaps 0, 90 kt: 1200 ticks identical
+S3 B9: 8060 ticks identical
+S4 flaps 10, 80 kt: 1200 ticks identical
+S3 B10: 8102 ticks identical
+S4 flaps 30, 80 kt: 1200 ticks identical
+.S3 B11: 8857 ticks identical
+..S3 W1: 7467 ticks identical
+S3 B12: 8889 ticks identical
+test strips::gate_s::s3_gate_7_s_flights_are_the_harness_s_too has been running for over 60 seconds
+S3 W2: 7462 ticks identical
+.S3 P1: 3824 ticks identical
+.S3 P2: 3676 ticks identical
+S3 W3: 7764 ticks identical
+S3 W4: 7740 ticks identical
+S3 P3: 5079 ticks identical
+S3 P4: 4041 ticks identical
+S3 P5: 4257 ticks identical
+S3 P6: 4150 ticks identical
+.S3 P7: 5079 ticks identical
+S3 P8: 4504 ticks identical
+.S8 p +0.05 rad/s: +663.3 N m on the strips, +726.8 on the legacy
+S8 p -0.05 rad/s: -661.5 N m on the strips, -726.8 on the legacy
+S8 q +0.05 rad/s: -282.9 N m on the strips, -369.4 on the legacy
+S8 q -0.05 rad/s: +282.9 N m on the strips, +369.2 on the legacy
+S8 r +0.05 rad/s: -123.0 N m on the strips, -118.6 on the legacy
+S8 r -0.05 rad/s: +123.0 N m on the strips, +118.4 on the legacy
+.S8: the onsets are off J (r - CG) by at most 4.5e-15 m/s, at 42.82 m/s
+....
+test result: ok. 20 passed; 0 failed; 1 ignored; 0 measured; 439 filtered out; finished in 118.03s
+
+exit 0

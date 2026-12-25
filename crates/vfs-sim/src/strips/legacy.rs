@@ -20,6 +20,7 @@ use vfs_core::{
 use super::cases::{DENSITY, SPEED};
 use super::checks::coefficients;
 use super::evaluate::{Commands, Input, Output, Scratch, Settings, evaluate};
+use super::flight::Harness;
 use super::geometry::Prepared;
 use crate::{
     aerodynamics::{evaluate_forces_internal, mass_properties},
@@ -111,14 +112,26 @@ impl Legacy {
     /// The legacy's static thrust at 2,700 RPM, N: its propeller at full throttle and rest in
     /// still air at sea level (m7-strip-step3.md, gate 5 item 2 and gate W item 5).
     pub(crate) fn static_thrust(&self) -> f64 {
+        let (s, c) = self.static_state();
+        let f = evaluate_forces_internal(&s, &c, &self.env, &self.a).expect("the legacy's forces");
+        assert!((f.atmosphere.density - DENSITY).abs() < 1e-3, "sea level: {}", f.atmosphere.density);
+        f.thrust
+    }
+
+    /// [`Legacy::static_thrust`]'s state and controls.
+    fn static_state(&self) -> (SimulationState, Controls) {
         let mut s = self.s.clone();
         s.rpm = 2700.0;
         s.velocity = [0.0; 3];
         s.omega = unrotate(s.attitude, EARTH_RATE);
-        let c = Controls { throttle: 1.0, ..self.c };
-        let f = evaluate_forces_internal(&s, &c, &self.env, &self.a).expect("the legacy's forces");
-        assert!((f.atmosphere.density - DENSITY).abs() < 1e-3, "sea level: {}", f.atmosphere.density);
-        f.thrust
+        (s, Controls { throttle: 1.0, ..self.c })
+    }
+
+    /// The static thrust of `h`'s propeller, its factor applied: the legacy's own, to the bit,
+    /// where the factor is 1 (m7-calibration-gates-rerun.md, section 4).
+    pub(crate) fn static_thrust_of(&self, h: &Harness) -> f64 {
+        let (s, c) = self.static_state();
+        h.split(&self.env, &s, &c).expect("the split's forces").thrust
     }
 
     /// The legacy's force and moment about its CG, body axes, and its thrust, at a body velocity
@@ -197,6 +210,7 @@ pub(crate) fn strips(
         commands: x.commands(),
         ground: None,
         thrust_n: 0.0,
+        gradient: None,
     };
     let mut out: Output = evaluate(p, settings, &input, scratch);
     out.moment = sub(out.moment, cross(cg, out.force));

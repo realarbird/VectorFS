@@ -1,0 +1,22 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::fit::runs::f6_the_derivatives_are_smooth --include-ignored --nocapture --test-threads=1
+# commit: d844ab9e725c888d61eddda40b7b40487cc586a6
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-21T23:44:01Z
+
+running 1 test
+test strips::fit::runs::f6_the_derivatives_are_smooth ... name | the column's largest entry | entries compared | the largest relative difference | its row | the largest difference over the bound of those past 1%, u
+A1 wing profile drag | 1.5729e1 | 39 | 2.87e-6 | figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | 0.0e0
+A2 tail and fin profile drag | 5.5623e0 | 39 | 4.72e-6 | figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | 0.0e0
+A3 body drag area, m2 | 1.4727e2 | 39 | 7.49e-6 | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | 0.0e0
+A4 wing cl_max | 8.5985e0 | 13 | 4.02e-1 | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | 5.1e-6
+A5 flaps cl_max increment | 7.3488e-1 | 2 | 3.81e-9 | figure 5-3, page 5-12: flaps 30, bank 0 | 0.0e0
+A6 propeller thrust | 5.4936e1 | 39 | 2.12e-5 | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | 0.0e0
+A7 propeller power | 7.8802e1 | 36 | 5.88e-5 | figure 3-1, page 3-14: 68 KIAS, 18 nm from 12000 ft | 0.0e0
+A8 induction exponent | 1.0017e1 | 17 | 1.94e-4 | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | 0.0e0
+A9 pumping fraction | 3.5111e1 | 17 | 1.80e-4 | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | 0.0e0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 432 filtered out; finished in 875.63s
+
+# exit: 0
+# end: 2026-12-21T23:58:37Z

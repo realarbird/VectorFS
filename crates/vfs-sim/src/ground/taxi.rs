@@ -23,10 +23,11 @@ use super::{
     support::support,
 };
 use crate::{
-    aerodynamics::{evaluate_forces_faded_downwash, mass_properties},
+    aerodynamics::{evaluate_forces_faded_downwash, evaluate_forces_without_airframe, mass_properties},
     aircraft::{trainer, trainer_with_systems},
-    dynamics::{PHYSICS_DT, advance_with_autopilot, derivatives},
+    dynamics::{PHYSICS_DT, advance_with_autopilot, derivatives, derivatives_from},
     error::SimError,
+    strips::flight::{self, FlightError, Harness},
     terrain::AnalyticTerrain,
     trim::{InitialCondition, create_state, create_state_with_systems},
     validation::checked_controls,
@@ -36,14 +37,15 @@ use vfs_core::{
     flight_model::{
         BrakeMode, ContactMaterialEdge, ContactMaterialSample, FLIGHT_MODEL_SCHEMA_VERSION,
         FlightModelDefinition, FlightModelState, GroundHandlingDefinition, GroundHandlingFrame,
-        GroundHandlingState, GroundMaterial, GroundSurfaceDefinition, NoseSteeringState, WheelGroundState,
+        GroundHandlingState, GroundMaterial, GroundSurfaceDefinition, NoseSteeringState,
+        StripAerodynamicsState, WheelGroundState,
     },
     geodesy::{EARTH_RATE, from_ecef, ned_basis, normal_gravity, to_ecef},
     math::{DEG, Vec3, add, cross, dot, rotate, scale, sub, unit, unrotate},
     systems::{SystemsControls, SystemsInitialCondition},
     types::{
-        AircraftDefinition, Controls, EnvironmentSnapshot, GearDefinition, SimulationState, TerrainSample,
-        TerrainSampler, TerrainSurface, Weather,
+        AircraftDefinition, Controls, EnvironmentSnapshot, ForceResult, GearDefinition, SimulationState,
+        TerrainSample, TerrainSampler, TerrainSurface, Weather,
     },
 };
 
@@ -60,6 +62,29 @@ thread_local! {
     /// Gate 4c: production's world answers every edge malformed this way (see
     /// [`GatesWorld::malformed`]).
     static MALFORMED_EDGE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    /// The ground-roll harness's gates (m7-calibration-ground-harness.md): when set, each
+    /// strips evaluation's force and moment (body axes, N and N m) and the memory it read.
+    static AIR: std::cell::RefCell<Option<Vec<AirRecord>>> = const { std::cell::RefCell::new(None) };
+    /// Item 8's planted failure: the strips evaluation this many from now fails.
+    static STRIPS_FAULT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// One strips evaluation in a contact substep, as [`AIR`] records it.
+#[derive(Clone, Debug)]
+pub(super) struct AirRecord {
+    pub force: Vec3,
+    pub moment: Vec3,
+    pub memory: StripAerodynamicsState,
+}
+
+/// Where the taxi's aerodynamic and propulsive force and moment come from
+/// (m7-calibration-ground-harness.md): the legacy evaluator's, on the copy whose wheels can't
+/// reach the ground, or step 4's strips on that same copy. The strips fly only through the
+/// adapter prototype's tick, whose [`Live::strips`] holds their memory.
+#[derive(Clone)]
+pub(super) enum Air {
+    Legacy,
+    Strips(Arc<Harness>),
 }
 
 /// Step 2b's world for the gates through production (docs/design/m7-adapter-step2.md): the
@@ -281,6 +306,11 @@ pub(super) struct Taxi {
     /// The adapter prototype (docs/design/m7-adapter-prototype.md); None for the harness's own
     /// tick.
     pub live: Option<Live>,
+    /// The air; [`Air::Legacy`] unless a ground-roll gate chose the strips.
+    pub air: Air,
+    /// The text of the last tick's strips failure, which `Failure` can't carry: the tick fails
+    /// with `Failure::Model` and the text stays here (item 8).
+    strips_failure: std::cell::RefCell<Option<String>>,
     /// The force without gravity that the last [`Taxi::prepare`] put on the airframe, ECEF, N:
     /// the masked aerodynamic and propulsive force and the struts' support. Observed only, for
     /// the sensors' measurement.
@@ -292,8 +322,13 @@ pub(super) struct Taxi {
 pub(super) struct Live {
     /// The ground memory: with the public state, all a tick reads.
     pub memory: GroundHandlingState,
-    /// The systems command the taxi was initialized running with, for controls without one.
-    pub running: SystemsControls,
+    /// The systems command the taxi was initialized running with, for controls without one;
+    /// None on an aircraft without systems (the ground-roll harness, item 2), whose ticks pass
+    /// the controls' own (none).
+    pub running: Option<SystemsControls>,
+    /// The strips' memory with [`Air::Strips`], read as it was at the tick's start through its
+    /// substeps and advanced once the tick is accepted; None with the legacy air.
+    pub strips: Option<StripAerodynamicsState>,
     /// Test-only: fail the substep with this index, to check that a failed tick changes nothing.
     pub fault_at_substep: Option<usize>,
     /// The last tick's mean force without gravity on the airframe, ECEF, N: what the
@@ -349,6 +384,8 @@ impl Taxi {
             substeps: 4,
             ground: None,
             live: None,
+            air: Air::Legacy,
+            strips_failure: std::cell::RefCell::new(None),
             applied: std::cell::Cell::new([0.0; 3]),
         })
     }
@@ -383,7 +420,8 @@ impl Taxi {
         taxi.legacy = legacy;
         taxi.live = Some(Live {
             memory: GroundHandlingState { wheels: Vec::new(), steering: None, roughness_chart: None },
-            running,
+            running: Some(running),
+            strips: None,
             fault_at_substep: None,
             mean_force: None,
         });
@@ -640,6 +678,50 @@ impl Taxi {
         Ok(Binding { assembly, struts, mass, materials, degenerate })
     }
 
+    /// The aerodynamic and propulsive force and moment at `probe` from the taxi's air: the
+    /// legacy's with the tail's downwash faded in from rest, or the strips' with the memory as
+    /// it was at the tick's start (m7-calibration-ground-harness.md, section 3).
+    fn air_forces(&self, probe: &SimulationState, controls: &Controls) -> Result<ForceResult, SimError> {
+        let Air::Strips(harness) = &self.air else {
+            return evaluate_forces_faded_downwash(probe, controls, &self.env, &self.smooth);
+        };
+        let memory = self
+            .live
+            .as_ref()
+            .and_then(|l| l.strips.as_ref())
+            .ok_or(SimError::InvalidInput("taxi strips memory"))?;
+        let forces = harness.lagged_forces(&self.env, probe, controls, memory).map_err(|e| self.failed(e))?;
+        let planted = STRIPS_FAULT.get();
+        STRIPS_FAULT.set(planted.map(|k| k.wrapping_sub(1)));
+        if planted == Some(0) {
+            STRIPS_FAULT.set(None);
+            return Err(self.failed(FlightError::Refused("a planted strips failure (item 8)")));
+        }
+        AIR.with_borrow_mut(|air| {
+            if let Some(air) = air {
+                air.push(AirRecord { force: forces.force, moment: forces.moment, memory: memory.clone() });
+            }
+        });
+        Ok(forces)
+    }
+
+    /// A strips failure as the tick's error: a `SimError` goes out as it is; any other keeps its
+    /// text in [`Taxi::strips_failure`] beside the tick's `Failure::Model`.
+    fn failed(&self, e: FlightError) -> SimError {
+        let text = e.to_string();
+        let error = match e {
+            FlightError::Sim(e) => e,
+            _ => SimError::InvalidInput("the strips' air failed"),
+        };
+        *self.strips_failure.borrow_mut() = Some(text);
+        error
+    }
+
+    /// The last strips failure's text, if the last tick failed on the strips.
+    pub fn strips_failure(&self) -> Option<String> {
+        self.strips_failure.borrow().clone()
+    }
+
     /// A substep's solver input at `s`, the force it applies without gravity or the tires left in
     /// `applied`; None where the gear's plane is degenerate with a wheel in the band (no wheel has
     /// rows, and the substep isn't solved; the force stands, the struts on their own surfaces).
@@ -655,7 +737,7 @@ impl Taxi {
         let Binding { assembly, struts, mass, materials, degenerate } = self.bind(s)?;
         let rolling = materials.map(|m| m.map_or(0.0, |m| m.rolling_resistance));
         let held = support(s, &struts, &mass, gear, rolling, self.profile.rolling_reference_speed_mps)?;
-        let forces = evaluate_forces_faded_downwash(&self.probe(s), controls, &self.env, &self.smooth)?;
+        let forces = self.air_forces(&self.probe(s), controls)?;
         let at = from_ecef(s.position_ecef);
         let gravity = scale(ned_basis(at.lat, at.lon)[2], normal_gravity(at.lat, at.altitude));
         self.applied.set(add(rotate(s.attitude, forces.force), held.loads.force_ecef));
@@ -699,6 +781,9 @@ impl Taxi {
     pub fn tick(&mut self, controls: &Controls) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
         if self.live.is_some() {
             return self.tick_live(controls);
+        }
+        if !matches!(self.air, Air::Legacy) {
+            return Err(SimError::InvalidInput("the strips fly only through the prototype's tick").into());
         }
         match self.substeps {
             4 => self.tick_with::<4>(controls),
@@ -746,8 +831,9 @@ impl Taxi {
     fn tick_live(&mut self, controls: &Controls) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
         let live = self.live.as_ref().ok_or(SimError::InvalidInput("taxi live"))?;
         let controls =
-            checked_controls(&Controls { systems: controls.systems.or(Some(live.running)), ..*controls })?;
-        let accepted = (self.legacy.clone(), live.memory.clone(), self.state);
+            checked_controls(&Controls { systems: controls.systems.or(live.running), ..*controls })?;
+        let accepted = (self.legacy.clone(), live.memory.clone(), self.state, live.strips.clone());
+        *self.strips_failure.borrow_mut() = None;
         let result =
             if PRODUCTION.get() { self.advance_production(&controls) } else { self.advance_live(&controls) };
         if result.is_ok() {
@@ -760,10 +846,23 @@ impl Taxi {
                     let s = &self.legacy;
                     let words: Vec<u64> =
                         crate::dynamics::pack(s).iter().chain([&s.time]).map(|v| v.to_bits()).collect();
-                    trace.push(format!(
-                        "{words:x?} {:?} {} {} {memory:?}",
-                        s.systems, s.contact_mode, s.crashed
-                    ));
+                    let mut line =
+                        format!("{words:x?} {:?} {} {} {memory:?}", s.systems, s.contact_mode, s.crashed);
+                    // The strips' memory, bit for bit; nothing with the legacy air, whose lines
+                    // stay as gate R1 recorded them.
+                    if let Some(m) = self.live.as_ref().and_then(|l| l.strips.as_ref()) {
+                        let bits: Vec<u64> = m
+                            .tail_downwash_mps
+                            .iter()
+                            .chain(&m.fin_sidewash_mps)
+                            .map(|v| v.to_bits())
+                            .collect();
+                        line.push_str(&format!(" {bits:x?}"));
+                        // And the contact tick's mean force, which the sensors read.
+                        let mean = self.live.as_ref().and_then(|l| l.mean_force);
+                        line.push_str(&format!(" {:x?}", mean.map(|f| f.map(f64::to_bits))));
+                    }
+                    trace.push(line);
                 }
             });
         }
@@ -771,6 +870,7 @@ impl Taxi {
             (self.legacy, self.state) = (accepted.0, accepted.2);
             if let Some(live) = &mut self.live {
                 live.memory = accepted.1;
+                live.strips = accepted.3;
             }
         }
         result
@@ -813,14 +913,19 @@ impl Taxi {
                 self.profile.clone()
             }
         };
+        // With the strips' air, their definition and memory (m7-strip-step5.md, gate S5).
+        let (model_id, strips) = match &self.air {
+            Air::Legacy => (super::live::MODEL_ID, None),
+            Air::Strips(harness) => (crate::strips::live::GROUND_MODEL_ID, Some(harness.d.clone())),
+        };
         let installation = AircraftDefinition {
             flight_model: Some(FlightModelDefinition {
                 schema_version: FLIGHT_MODEL_SCHEMA_VERSION,
-                model_id: super::live::MODEL_ID.into(),
+                model_id: model_id.into(),
                 revision: 1,
                 ground: Some(profile.clone()),
                 wind: None,
-                strips: None,
+                strips,
                 provenance: Default::default(),
             }),
             ..self.aircraft.clone()
@@ -829,7 +934,7 @@ impl Taxi {
             flight_model: Some(FlightModelState {
                 ground: Some(live.memory.clone()),
                 wind: None,
-                strips: None,
+                strips: live.strips.clone(),
             }),
             ..self.legacy.clone()
         };
@@ -846,7 +951,9 @@ impl Taxi {
         let (env, profile, installation, public) = self.production()?;
         let admit = super::live::Admit::new();
         admit.fault_at_substep(live.fault_at_substep);
-        let result = super::live::advance_observed(
+        let on_strips = matches!(self.air, Air::Strips(_));
+        let strips_admit = on_strips.then(crate::strips::live::Admit::new);
+        let result = super::live::advance_measured(
             &public,
             controls,
             &env,
@@ -855,13 +962,14 @@ impl Taxi {
             PHYSICS_DT,
             false,
         );
-        drop(admit);
-        let (next, substeps) = result?;
-        let memory =
-            next.flight_model.clone().and_then(|f| f.ground).ok_or(SimError::InvalidInput("taxi memory"))?;
+        drop((admit, strips_admit));
+        let (next, substeps, mean) = result?;
+        let model = next.flight_model.clone().ok_or(SimError::InvalidInput("taxi memory"))?;
+        let memory = model.ground.ok_or(SimError::InvalidInput("taxi memory"))?;
         self.resume(SimulationState { flight_model: None, ..next }, memory)?;
         if let Some(live) = &mut self.live {
-            live.mean_force = None;
+            live.strips = model.strips;
+            live.mean_force = mean.filter(|_| on_strips);
         }
         Ok(substeps)
     }
@@ -869,24 +977,45 @@ impl Taxi {
     fn advance_live(&mut self, controls: &Controls) -> Result<Vec<(Diagnostics, [WheelLimit; 3])>, Failure> {
         let live = self.live.as_ref().ok_or(SimError::InvalidInput("taxi live"))?;
         let (fault, mut memory) = (live.fault_at_substep, live.memory.clone());
+        let strips = match (&self.air, &live.strips) {
+            (Air::Legacy, None) => None,
+            (Air::Strips(harness), Some(m)) => Some((harness.clone(), m.clone())),
+            _ => return Err(SimError::InvalidInput("taxi air and strips memory").into()),
+        };
         let public = self.legacy.clone();
         if public.crashed {
             return Ok(Vec::new());
         }
         crate::systems::checked_pair(&public, controls, &self.aircraft)?;
-        // dynamics::advance_with_autopilot's decision, unchanged.
-        let geo = from_ecef(public.position);
-        let agl = geo.altitude - self.env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
-        let contact_mode = if public.contact_mode { agl < 3.0 } else { agl < 2.0 };
+        if let Some((harness, m)) = &strips {
+            harness.checked(&self.env, m).map_err(|e| self.failed(e))?;
+        }
+        // dynamics::advance_with_autopilot's decision, unchanged, in the one place step 4's
+        // tick decides it too (m7-calibration-ground-harness.md, item 1).
+        let contact_mode = flight::contact_mode(&self.env, &public);
         if !contact_mode {
-            let next =
-                advance_with_autopilot(&public, controls, &self.env, &self.aircraft, PHYSICS_DT, false)?;
+            // Out of contact mode, the legacy's airborne advance or step 4's tick, which reads
+            // the strips' memory as this tick started and advances it once it's accepted.
+            let (next, strips) = match strips {
+                None => (
+                    advance_with_autopilot(&public, controls, &self.env, &self.aircraft, PHYSICS_DT, false)?,
+                    None,
+                ),
+                Some((harness, m)) => {
+                    let flight = flight::Flight { state: public, memory: m };
+                    let next = harness
+                        .tick(&self.env, &flight, controls, &mut harness.scratch(), PHYSICS_DT)
+                        .map_err(|e| self.failed(e))?;
+                    (next.state, Some(next.memory))
+                }
+            };
             for wheel in &mut memory.wheels {
                 (wheel.tire_sticking, wheel.brake_holding) = (false, false);
             }
             self.resume(next, memory)?;
             if let Some(live) = &mut self.live {
                 live.mean_force = None;
+                live.strips = strips;
             }
             return Ok(Vec::new());
         }
@@ -894,10 +1023,15 @@ impl Taxi {
         self.state = self.rebuild(&self.legacy, &memory)?;
         let policy = self.policy();
         check(&self.state, policy)?;
-        let h = PHYSICS_DT / 4.0;
-        let mut substeps = Vec::with_capacity(4);
+        // The step-halving gate (R4) halves it: four substeps a tick, or eight (item 5).
+        let n = match self.substeps {
+            n @ (4 | 8) => n,
+            _ => return Err(SimError::InvalidInput("taxi substeps").into()),
+        };
+        let h = PHYSICS_DT / n as f64;
+        let mut substeps = Vec::with_capacity(n);
         let mut force = [0.0; 3];
-        for i in 0..4 {
+        for i in 0..n {
             let before = self.legacy.clone();
             crate::systems::prepare(&mut self.legacy, controls, &self.aircraft, h, false);
             if fault == Some(i) {
@@ -918,7 +1052,18 @@ impl Taxi {
             // pose; then M3's systems, as after each of the legacy evaluator's substeps.
             let base = self.legacy.clone();
             let mut out = self.probe(&self.state);
-            let rates = derivatives(&out, controls, &self.env, &self.smooth)?;
+            // With the strips, their harness's rates: the fuel flow, the engine's speed and the
+            // surfaces' actuators read only the propeller, the engine and the controls, which
+            // its split holds, with the propeller's factors, as `Harness::derivatives`'s do.
+            let rates = match &strips {
+                None => derivatives(&out, controls, &self.env, &self.smooth)?,
+                Some((harness, _)) => derivatives_from(
+                    &out,
+                    controls,
+                    &self.smooth,
+                    &harness.split(&self.env, &out, controls).map_err(|e| self.failed(e))?,
+                )?,
+            };
             out.time = base.time + h;
             out.fuel = base.fuel + h * rates[13];
             out.rpm = base.rpm + h * rates[14];
@@ -936,8 +1081,19 @@ impl Taxi {
             }
         }
         let memory = self.memory_of(&self.state)?;
+        // The tick is accepted: the strips' targets at its end, then their memory advanced from
+        // the tick's start, as step 4's tick does after its stages (item 4's rule).
+        let strips = match strips {
+            None => None,
+            Some((harness, m)) => Some(
+                harness
+                    .advanced(&self.env, &self.legacy, controls, &m, PHYSICS_DT)
+                    .map_err(|e| self.failed(e))?,
+            ),
+        };
         if let Some(live) = &mut self.live {
             live.memory = memory;
+            live.strips = strips;
             live.mean_force = (!substeps.is_empty()).then(|| scale(force, 1.0 / substeps.len() as f64));
         }
         Ok(substeps)
@@ -1003,6 +1159,10 @@ impl Taxi {
         super::live::observed(s, &assembly, held.normal_n, found, gear, &self.profile, self.brakes(controls))
     }
 }
+
+/// The ground-roll harness's gates (m7-calibration-ground-harness.md).
+mod air;
+pub(crate) use air::static_run_up_rpm;
 
 #[cfg(test)]
 pub(super) mod tests {
@@ -1421,8 +1581,8 @@ pub(super) mod tests {
         }
         taxi.legacy.rpm = 0.0;
         // The adapter prototype's systems engine could relight; its mixture goes to cut-off.
-        if let Some(live) = &mut taxi.live {
-            live.running.engine.mixture = 0.0;
+        if let Some(running) = taxi.live.as_mut().and_then(|l| l.running.as_mut()) {
+            running.engine.mixture = 0.0;
         }
         taxi
     }
@@ -2479,7 +2639,7 @@ pub(super) mod tests {
             if done(&p, t) || s.crashed {
                 break;
             }
-            let controls = checked_controls(&Controls { systems: Some(running), ..script(&p, t) }).unwrap();
+            let controls = checked_controls(&Controls { systems: running, ..script(&p, t) }).unwrap();
             s = advance_with_autopilot(&s, &controls, &taxi.env, &taxi.aircraft, PHYSICS_DT, false).unwrap();
             let forces =
                 crate::aerodynamics::evaluate_forces(&s, &controls, &taxi.env, &taxi.aircraft).unwrap();
@@ -2509,7 +2669,7 @@ pub(super) mod tests {
             let controls = script(&p, t);
             let substeps = taxi.tick(&controls).unwrap_or_else(|e| panic!("the tick at {t} s failed: {e:?}"));
             let live = taxi.live.as_ref().unwrap();
-            let controls = checked_controls(&Controls { systems: Some(live.running), ..controls }).unwrap();
+            let controls = checked_controls(&Controls { systems: live.running, ..controls }).unwrap();
             let smooth = taxi.smooth_force(&controls).unwrap();
             let mean = live.mean_force.unwrap_or(smooth);
             let mass = mass_properties(&taxi.aircraft, taxi.legacy.fuel).mass;
@@ -2865,8 +3025,7 @@ pub(super) mod tests {
                     }
                 }
                 let live = taxi.live.as_ref().unwrap();
-                let checked =
-                    checked_controls(&Controls { systems: Some(live.running), ..controls }).unwrap();
+                let checked = checked_controls(&Controls { systems: live.running, ..controls }).unwrap();
                 let smooth = taxi.smooth_force(&checked).unwrap();
                 let mean = live.mean_force.unwrap_or(smooth);
                 let mass = mass_properties(&taxi.aircraft, taxi.legacy.fuel).mass;
@@ -2940,7 +3099,7 @@ pub(super) mod tests {
             // Coasting from 15 kt with the engine cut: the contact's work is the same.
             let mut controls = Controls { throttle: 0.0, ..neutral_controls() };
             if let Some(live) = &taxi.live {
-                controls = checked_controls(&Controls { systems: Some(live.running), ..controls }).unwrap();
+                controls = checked_controls(&Controls { systems: live.running, ..controls }).unwrap();
             }
             let h = 1.0 / 480.0;
             let (mut ticks, mut prepares, mut rates) = (Vec::new(), Vec::new(), Vec::new());
@@ -3006,11 +3165,9 @@ pub(super) mod tests {
             if lifted(&s, &taxi.env) {
                 break;
             }
-            let controls = checked_controls(&Controls {
-                systems: Some(running),
-                ..pilot.take_off(&pose(&s, &taxi.env), t)
-            })
-            .unwrap();
+            let controls =
+                checked_controls(&Controls { systems: running, ..pilot.take_off(&pose(&s, &taxi.env), t) })
+                    .unwrap();
             let next =
                 advance_with_autopilot(&s, &controls, &taxi.env, &taxi.aircraft, PHYSICS_DT, false).unwrap();
             legacy.push((s, controls, next.clone()));
@@ -3026,7 +3183,7 @@ pub(super) mod tests {
             let before = taxi.legacy.clone();
             let controls = pilot.take_off(&pose(&before, &taxi.env), t);
             taxi.tick(&controls).unwrap_or_else(|e| panic!("the tick at {t} s failed: {e:?}"));
-            let checked = checked_controls(&Controls { systems: Some(running), ..controls }).unwrap();
+            let checked = checked_controls(&Controls { systems: running, ..controls }).unwrap();
             prototype.push((before, checked, taxi.legacy.clone()));
         }
         /// Per band: ticks, distance (m), the aerodynamic-and-propulsive and the ground's force
@@ -3117,7 +3274,7 @@ pub(super) mod tests {
     /// prototype and then through the production branch (`ground::live`), every accepted live
     /// tick's public state and memory traced (the chart left out, which only production holds),
     /// and the two traces identical. Each gate's own assertions pass on both routes.
-    fn the_same_through_production(gates: &[(&str, fn())]) {
+    pub(super) fn the_same_through_production(gates: &[(&str, fn())]) {
         for (name, gate) in gates {
             let run = |production: bool| {
                 LIVE.set(true);
@@ -3191,6 +3348,31 @@ pub(super) mod tests {
         };
         (installation, public)
     }
+
+    /// Gate R1 of the ground-roll harness (m7-calibration-ground-harness.md): with the legacy
+    /// air, the prototype's take-off and landing (checks 7 and 8) trace every live tick's public
+    /// state and memory as they did before the air provider existed. The tick counts and
+    /// digests were recorded on `71fd9767`, before any change to the taxi.
+    #[test]
+    fn r1_the_legacy_air_flies_checks_7_and_8_as_recorded() {
+        let take_off = traced(the_prototype_takes_off);
+        let landing = traced(the_prototype_lands);
+        eprintln!("check 7: {take_off:?}\ncheck 8: {landing:?}");
+        // The pilot scripts read std's `asin` and `atan2`, so the digests hold where they were
+        // recorded, as `tick_identity`'s gate 4 has it. Elsewhere the flights' own checks stand.
+        if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+            eprintln!("R1: the digests were recorded on x86_64 Linux; not compared here");
+            return;
+        }
+        assert_eq!(take_off, (R1_TAKE_OFF.0, R1_TAKE_OFF.1.to_owned()));
+        assert_eq!(landing, (R1_LANDING.0, R1_LANDING.1.to_owned()));
+    }
+
+    /// Checks 7's and 8's live ticks and their trace's SHA-256, as recorded on `71fd9767`.
+    const R1_TAKE_OFF: (usize, &str) =
+        (5505, "db1dcf68e288602a7cb1b794792250a71899830386db44a206c9dfee59393152");
+    const R1_LANDING: (usize, &str) =
+        (4096, "7dc464816828756f94f809fa1eb719003b19a7c1c8ad2758db518c3655ed1b86");
 
     /// Step 2's gate 2: airborne, never in contact mode, the systems trainer's legacy advance.
     #[test]
@@ -3289,7 +3471,7 @@ pub(super) mod tests {
         let live = taxi.live.as_ref().unwrap();
         let mut parked = neutral_controls();
         (parked.throttle, parked.brake_left, parked.brake_right) = (IDLE, 1.0, 1.0);
-        let mut on_battery = live.running;
+        let mut on_battery = live.running.unwrap();
         on_battery.electrical.master_alternator = false;
         assert!(on_battery.electrical.master_battery && on_battery.electrical.avionics_master);
         let controls = checked_controls(&Controls { systems: Some(on_battery), ..parked }).unwrap();
@@ -3468,8 +3650,7 @@ pub(super) mod tests {
             let (mut taxi, posed, id, cg_height) = banked(clearance);
             let live = taxi.live.as_ref().unwrap();
             let (memory, running) = (live.memory.clone(), live.running);
-            let controls =
-                checked_controls(&Controls { systems: Some(running), ..neutral_controls() }).unwrap();
+            let controls = checked_controls(&Controls { systems: running, ..neutral_controls() }).unwrap();
             taxi.resume(posed.clone(), memory).unwrap();
             let binding = taxi.bind(&taxi.state).unwrap();
             let twice_area = {
@@ -3605,8 +3786,7 @@ pub(super) mod tests {
     fn the_dispatcher_takes_the_branch_only_when_admitted() {
         let taxi = Taxi::live(0.0, 144.0, [0.0; 2]).unwrap();
         let live = taxi.live.as_ref().unwrap();
-        let controls =
-            checked_controls(&Controls { systems: Some(live.running), ..neutral_controls() }).unwrap();
+        let controls = checked_controls(&Controls { systems: live.running, ..neutral_controls() }).unwrap();
         let (installation, public) = installed(&taxi);
         let mut revised = installation.clone();
         revised.flight_model.as_mut().unwrap().revision = 2;
@@ -3655,7 +3835,7 @@ pub(super) mod tests {
         LIVE.set(false);
         let live = taxi.live.as_ref().unwrap();
         let controls =
-            checked_controls(&Controls { throttle: 0.0, systems: Some(live.running), ..neutral_controls() })
+            checked_controls(&Controls { throttle: 0.0, systems: live.running, ..neutral_controls() })
                 .unwrap();
         let mut prototype = taxi.clone();
         let mut ticks = Vec::new();

@@ -26,3 +26,5 @@ mod steering;
 mod support;
 #[cfg(test)]
 mod taxi;
+#[cfg(test)]
+pub(crate) use taxi::static_run_up_rpm;

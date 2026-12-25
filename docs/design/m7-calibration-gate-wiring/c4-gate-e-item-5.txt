@@ -1,0 +1,9 @@
+C4 on run 4: test strips::calibrated::c4_the_file_reaches_gate_e_item_5, release, on bf7570dd's code.
+
+running 1 test
+test strips::calibrated::c4_the_file_reaches_gate_e_item_5 has been running for over 60 seconds
+C4: gate_e_item_5, A1 to A9: differs
+C4: gate_e_item_5, A6 to A9: doesn't
+test strips::calibrated::c4_the_file_reaches_gate_e_item_5 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 472 filtered out; finished in 2268.56s

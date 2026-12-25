@@ -5333,7 +5333,10 @@ fn a_new_near_set_builds_only_the_far_sea_again() {
             .filter(|k| k.z == key().z)
             .collect();
     link.set_near(moved.clone()).unwrap();
-    assert!(link.status().pending > 0, "settled only once the far sea is built again");
+    // One reading: the worker may finish the build before this thread runs again, and it counts a
+    // build before it stops being pending.
+    let after = link.status();
+    assert!(after.pending > 0 || after.builds > 3, "settled only once the far sea is built again: {after:?}");
     let far = await_mesh(&link, |m| m.key == far_key());
     let mut uncovered = 0;
     for t in far.triangle_vertices() {

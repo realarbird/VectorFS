@@ -14,7 +14,10 @@ use vfs_core::flight_model::{
 use vfs_core::math::{DEG, hypot};
 use vfs_core::types::AircraftDefinition;
 
+use super::flight::Harness;
+use super::gate_h::the_harness;
 use super::profile;
+use super::tap;
 use super::validation::checked_definition;
 use crate::aircraft::trainer_m7_ground;
 use crate::error::SimError;
@@ -146,11 +149,18 @@ fn split(s: &mut LiftingSurfaceDefinition, k: usize, e: f64, from_tip: bool) {
 
 #[test]
 fn gate_v_1_the_profile_is_accepted() {
-    let d = the_profile();
+    item_1_on(&the_harness());
+}
+
+pub(super) fn item_1_on(h: &Harness) {
+    let d = &h.d;
+    tap::values(d.polars.iter().flat_map(|p| p.cl.iter().chain(&p.cd)));
     // The helper's own check: the profile's right surfaces are their left's mirrors, to the bit.
     assert_eq!(mirror(&d.surfaces[LEFT_WING], "right-wing", "left-wing"), d.surfaces[RIGHT_WING]);
     assert_eq!(mirror(&d.surfaces[LEFT_TAIL], "right-tail", "left-tail"), d.surfaces[RIGHT_TAIL]);
-    assert!(matches!(checked_definition(&trainer_m7_ground(), &d), Ok(())));
+    // The ground trainer carries the harness's engine losses, which are its own at the estimates.
+    let a = AircraftDefinition { engine_loss: h.a.engine_loss, ..trainer_m7_ground() };
+    assert!(matches!(checked_definition(&a, d), Ok(())));
 }
 
 // 2. One refusal test per check.
@@ -682,7 +692,8 @@ fn gate_v_c8_large_deflection_tables() {
     };
     let d0 = the_profile();
     let r = &d0.surfaces[FIN].controls[0];
-    // The test's own premise: the rudder's table is (-25°, 1), (0, 1), (25°, 1) under option (d).
+    // The test's own premise: the rudder's table is (0, 1) and 1 at each end of its travel,
+    // 16°10' (m7-control-travels.md; it was 25°), under option (d).
     assert_eq!(
         r.large_deflection,
         vec![[-r.deflection_per_command_rad, 1.0], [0.0, 1.0], [r.deflection_per_command_rad, 1.0]]
@@ -694,8 +705,8 @@ fn gate_v_c8_large_deflection_tables() {
             case("not increasing", rudder(|t| t.swap(0, 1))),
             case("a repeated deflection", rudder(|t| t[0][0] = 0.0)),
             case("no (0, 1)", rudder(|t| t[1][1] = 0.99)),
-            case("a first deflection short of the range", rudder(|t| t[0][0] = -20.0 * DEG)),
-            case("a last deflection short of the range", rudder(|t| t[2][0] = 20.0 * DEG)),
+            case("a first deflection short of the range", rudder(|t| t[0][0] = -12.0 * DEG)),
+            case("a last deflection short of the range", rudder(|t| t[2][0] = 12.0 * DEG)),
             case("a factor 0", rudder(|t| t[2][1] = 0.0)),
             case("a factor below 0", rudder(|t| t[2][1] = -0.5)),
             case("a factor above 1", rudder(|t| t[2][1] = 1.01)),

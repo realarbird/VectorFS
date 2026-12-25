@@ -2,7 +2,8 @@
 use crate::{
     autopilot::Autopilot,
     dynamics::PHYSICS_DT,
-    error::{GroundSolveFailure, SimError},
+    error::{AeroSolveFailure, AeroSystem, GroundSolveFailure, SimError},
+    ground::live::Reading,
     recording::{
         EdgeReference, InputEvent, MAX_REFERENCES, MAX_TICKS, MaterialReference, Recording, RecordingBody,
         TerrainReference, from_bits,
@@ -34,6 +35,14 @@ pub enum PauseReason {
         tick: u32,
         substep: usize,
         reason: GroundSolveFailure,
+    },
+    /// The strips' solve failed closed in this tick's substep, 0 out of contact mode; the tick
+    /// committed nothing, and resuming retries it (docs/design/m7-strip-step5.md, item 6).
+    AeroSolveFailed {
+        tick: u32,
+        substep: usize,
+        system: AeroSystem,
+        reason: AeroSolveFailure,
     },
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -456,9 +465,12 @@ impl SimulationEngine {
         } else {
             &self.environment
         };
+        // The installation's own ID, which its admission has checked against its groups.
+        let model_id =
+            || self.aircraft.flight_model.as_ref().map_or_else(String::new, |m| m.model_id.clone());
         let flight_model = match (ground, wind_installed) {
             (Some(profile), false) => Some(FlightModelFrame {
-                model_id: crate::ground::live::MODEL_ID.into(),
+                model_id: model_id(),
                 ground: Some(crate::ground::live::frame(
                     &self.state,
                     &controls,
@@ -469,7 +481,7 @@ impl SimulationEngine {
                 wind: None,
             }),
             (Some(profile), true) => Some(FlightModelFrame {
-                model_id: crate::wind::field::GROUND_WIND_MODEL_ID.into(),
+                model_id: model_id(),
                 ground: Some(crate::ground::live::frame(
                     &self.state,
                     &controls,
@@ -487,9 +499,13 @@ impl SimulationEngine {
             }),
             _ => None,
         };
+        let sensors = self.sensors_in(&self.state, &controls, env, ground, None, Reading::ForASnapshot)?;
+        // With the strips the stall horn is theirs, from the frame that has just read them.
+        let strips = self.state.flight_model.as_ref().is_some_and(|f| f.strips.is_some());
+        let strips_stall = (ground.is_some() && strips).then_some(sensors.stall);
         Ok(SimulationSnapshot {
             state: self.state.clone(),
-            sensors: self.sensors_in(&self.state, &controls, env, ground, None)?,
+            sensors,
             controls,
             autopilot: self.ap,
             paused: self.paused,
@@ -503,6 +519,7 @@ impl SimulationEngine {
                 env,
                 &self.aircraft,
                 self.ap.enabled,
+                strips_stall,
             )?,
         })
     }
@@ -513,8 +530,9 @@ impl SimulationEngine {
             _ => Some(crate::wind::dryden::cached_span_factor(wind_def.dryden.wing_span_m)),
         }
     }
-    /// The sensors at `s` with `controls`: the legacy frame, or with M7's installation, its
-    /// frame on the legacy views with the slip and load factor from the held contact force.
+    /// The sensors at `s` with `controls`, which a tick from it starts on: the legacy frame, or
+    /// with M7's installation, its frame on the legacy views with the slip and load factor from
+    /// the held contact force.
     fn sensors_at(
         &self,
         s: &SimulationState,
@@ -522,7 +540,7 @@ impl SimulationEngine {
         ground: Option<&GroundHandlingDefinition>,
         precomputed: Option<(Geodetic, [Vec3; 3])>,
     ) -> Result<SensorFrame, SimError> {
-        self.sensors_in(s, controls, &self.environment, ground, precomputed)
+        self.sensors_in(s, controls, &self.environment, ground, precomputed, Reading::ForTheTick)
     }
     fn sensors_in(
         &self,
@@ -531,6 +549,7 @@ impl SimulationEngine {
         env: &EnvironmentSnapshot,
         ground: Option<&GroundHandlingDefinition>,
         precomputed: Option<(Geodetic, [Vec3; 3])>,
+        reading: Reading,
     ) -> Result<SensorFrame, SimError> {
         if let Some(wind_def) = crate::wind::field::installed(&self.aircraft, s) {
             let field = crate::wind::field::TickAirField::prepare_for_sensors(
@@ -550,6 +569,7 @@ impl SimulationEngine {
                     &self.aircraft,
                     profile,
                     self.ground_force,
+                    reading,
                 ),
                 None => crate::sensors::read_sensors_with_force_legacy_view(
                     s,
@@ -568,9 +588,31 @@ impl SimulationEngine {
                 &self.aircraft,
                 profile,
                 self.ground_force,
+                reading,
             ),
             None => read_sensors(s, controls, env, &self.aircraft),
         }
+    }
+    /// The pause for a solve that failed closed in the tick being tried; None for any other error,
+    /// which the step returns.
+    fn failed_solve(&self, error: &SimError) -> Option<PauseReason> {
+        let tick = self.ticks;
+        match *error {
+            SimError::GroundSolve { substep, reason } => {
+                Some(PauseReason::GroundSolveFailed { tick, substep, reason })
+            }
+            SimError::AeroSolve { substep, system, reason } => {
+                Some(PauseReason::AeroSolveFailed { tick, substep, system, reason })
+            }
+            _ => None,
+        }
+    }
+    /// A tick whose solve failed commits nothing: no input, tick, state or contact answer. The
+    /// engine pauses with the failure, and resuming retries the tick.
+    fn pause_on(&mut self, reason: PauseReason) -> Result<SimulationSnapshot, SimError> {
+        self.paused = true;
+        self.pause_reason = Some(reason);
+        self.snapshot()
     }
     fn contact_possible_at(&self, geo: Geodetic, ned: [Vec3; 3]) -> bool {
         #[cfg(feature = "golden-compat")]
@@ -651,9 +693,16 @@ impl SimulationEngine {
             {
                 command.enabled = false;
             }
-            let mut before = self
+            let mut before = match self
                 .sensors_at(base, &controls, ground, Some((geo, ned)))
-                .inspect_err(|_| guard(&self.capture).drop_tick())?;
+                .inspect_err(|_| guard(&self.capture).drop_tick())
+            {
+                Ok(before) => before,
+                Err(error) => match self.failed_solve(&error) {
+                    Some(reason) if ground.is_some() => return self.pause_on(reason),
+                    _ => return Err(error),
+                },
+            };
             if command.enabled {
                 crate::systems::guidance(base, &controls, &self.environment, &self.aircraft, &mut before);
             }
@@ -717,15 +766,10 @@ impl SimulationEngine {
             }
             let (state, ground_force) = match advanced {
                 Ok(advanced) => advanced,
-                // A failed contact solve commits nothing: no input, tick, state or contact
-                // answer; the engine pauses with the failure, and resuming retries the tick.
-                Err(SimError::GroundSolve { substep, reason }) if ground.is_some() => {
-                    self.paused = true;
-                    self.pause_reason =
-                        Some(PauseReason::GroundSolveFailed { tick: self.ticks, substep, reason });
-                    return self.snapshot();
-                }
-                Err(error) => return Err(error),
+                Err(error) => match self.failed_solve(&error) {
+                    Some(reason) if ground.is_some() => return self.pause_on(reason),
+                    _ => return Err(error),
+                },
             };
             let event = InputEvent {
                 tick: self.ticks,
@@ -869,6 +913,25 @@ impl SimulationEngine {
         self.paused = true;
         guard(&self.capture).expected = Some(Expected::new(&recording.body));
         Ok(ReplaySession { recording, tick: 0, event_index: 0, probed })
+    }
+    /// Test-only: all that a failed tick must leave as it was (m7-strip-step5.md, gate S6), but the
+    /// pause itself, as text: `{:?}` prints an f64 so that it reads back to the bit.
+    #[cfg(test)]
+    pub(crate) fn held(&self) -> String {
+        let log = guard(&self.capture);
+        format!(
+            "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+            (&self.state, &self.controls, &self.ap, &self.autopilot, &self.environment.weather),
+            (self.ticks, self.sequence, &self.events),
+            (&self.accepted_faults, &self.pending_faults),
+            (&self.last_actual, &self.ground_force, &self.wind_frame),
+            (log.tick, &log.references),
+            log.materials,
+            log.edges,
+            log.unavailable,
+            log.unidentified,
+            log.changed,
+        )
     }
     /// What a replayed tick may change, for putting it back.
     fn accepted(&self) -> Accepted {

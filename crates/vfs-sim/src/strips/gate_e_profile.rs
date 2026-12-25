@@ -9,10 +9,11 @@
 use super::cases::at_counts;
 use super::checks::{geometry, sections};
 use super::evaluate::{Scratch, Settings};
+use super::flight::Harness;
+use super::gate_h::the_harness;
 use super::geometry::prepare;
 use super::legacy::{Legacy, Point, strips};
-use super::profile;
-use crate::aircraft::trainer;
+use super::tap;
 
 const COUNTS: [(u32, u32, u32); 3] = [(12, 6, 6), (16, 8, 8), (32, 16, 16)];
 
@@ -30,12 +31,16 @@ fn report(failures: &mut Vec<String>, what: String, found: Vec<String>) {
 
 #[test]
 fn gate_e_the_profile_s_strips_and_sections_reproduce_it() {
-    let (d, _) = profile::strip_profile();
-    let area = trainer().wing_area;
+    items_1_and_2_on(&the_harness());
+}
+
+pub(super) fn items_1_and_2_on(h: &Harness) {
+    let area = h.a.wing_area;
     let mut failures = Vec::new();
     for (wing, tail, fin) in COUNTS {
-        let d = at_counts(&d, wing, tail, fin);
-        let p = prepare(&d, area, trainer().prop_diameter).unwrap();
+        let d = at_counts(&h.d, wing, tail, fin);
+        let p = prepare(&d, area, h.a.prop_diameter).unwrap();
+        tap::values(p.polars.iter().flat_map(|x| [&x.cl_max, &x.alpha_max, &x.lift_slope]));
         report(&mut failures, format!("geometry at {wing}, {tail}, {fin}"), geometry(&d, area, &p));
         report(&mut failures, format!("sections at {wing}, {tail}, {fin}"), sections(&d, &p));
     }
@@ -68,9 +73,13 @@ const NAMES: [&str; 6] = ["CX", "CY", "CZ", "Cl", "Cm", "Cn"];
 
 #[test]
 fn gate_e_the_profile_s_signs_are_the_legacy_s() {
-    let (d, _) = profile::strip_profile();
+    item_3_on(&the_harness());
+}
+
+/// The legacy is always the trainer's, whatever `h` is.
+pub(super) fn item_3_on(h: &Harness) {
     let legacy = Legacy::new();
-    let p = prepare(&d, legacy.a.wing_area, legacy.a.prop_diameter).unwrap();
+    let p = prepare(&h.d, h.a.wing_area, h.a.prop_diameter).unwrap();
     let cg = legacy.cg();
     let base = Point { alpha_deg: ALPHA_DEG, ..Point::default() };
     let legacy_base = legacy.sample(&base).c;

@@ -121,7 +121,7 @@ fn describe(name: &str, t: &[f64], theta: &[f64], q: &[f64], ended: &str) {
 }
 
 /// The disturbance both models get from their trims.
-fn disturbed(s: &SimulationState) -> SimulationState {
+pub(crate) fn disturbed(s: &SimulationState) -> SimulationState {
     let mut s = s.clone();
     s.omega = add(s.omega, [0.0, 0.05, 0.0]);
     s.velocity = scale(s.velocity, 1.05);

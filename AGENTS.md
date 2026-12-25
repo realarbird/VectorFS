@@ -19,6 +19,11 @@ combined Claude and Claude2 into one Claude chat, and the lead carried on Claude
 off the bus, and never merges or pushes `main` or the lead's branch. Its code, like the lead's,
 lands only after Antigravity's review, and only the lead lands it.
 
+Claude3, a third Claude session the user added on 24 December 2026, works under the lead on its own
+branch (`claude/lucid-sagan-ydf1fq`), by the same rules as Claude2. Its brief is
+`docs/cloud/handoffs/claude3-brief-2026-12-24.md`: large parts nobody has started, with one review
+for each finished part.
+
 Mesh is historical. On cloud machines use `python3 scripts/agent_bus.py --agent
 <claude|antigravity> board` and `inbox` at the start of each turn and before
 changing assignment. Publish status at start and handoff, and acknowledge handled

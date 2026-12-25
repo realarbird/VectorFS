@@ -9,7 +9,7 @@ pub mod sensors;
 pub mod systems;
 pub mod terrain;
 pub mod types;
-pub use error::{GroundSolveFailure, SimError};
+pub use error::{AeroSolveFailure, AeroSystem, GroundSolveFailure, SimError};
 /// The M7 gates' scripted pilot, for the `m7_tick_cost` example (`m7-harness` feature).
 #[cfg(feature = "m7-harness")]
 pub use ground::pilot;
@@ -22,6 +22,10 @@ pub mod trim;
 pub mod validation;
 
 pub mod engine;
+/// The acceptance harness's conditions and pilots, for the M7 calibration's tests
+/// (docs/design/m7-calibration-ground-harness.md, m7-calibration-fit.md).
+#[cfg(test)]
+mod handbook;
 pub mod recording;
 /// The tick atmosphere fix's identity gates (docs/design/m7-tick-cost-proposal.md).
 #[cfg(test)]

@@ -1,0 +1,44 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::spin_diagnosis::d5_where_p3_s_bank_comes_from --include-ignored --nocapture --test-threads=1
+# commit: bcfab9b24a6f48ff8863d9c47224b866afc5c603
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-22T18:24:31Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::spin_diagnosis::d5_where_p3_s_bank_comes_from ... D5: P3's entry every 0.25 s from the warning's onset to the rudder's start
+C_l and C_n about the CG; gyro is the propeller's gyroscopic moment, propeller the rest of its own
+t  16.42 α  9.64° β -0.006° φ +0.0056° p -0.001 q +0.439 r +0.007°/s rpm  851 α_e left 8.90° right 8.90°
+    C_l +0.000000: wings -0.000005 tail -0.000000 fin +0.000003 body +0.000003 propeller -0.000000 gyro +0.000000
+    C_n -0.000000: wings +0.000001 tail -0.000000 fin -0.000014 body +0.000000 propeller +0.000000 gyro +0.000012
+t  16.67 α  9.79° β -0.005° φ +0.0061° p +0.004 q +1.197 r +0.011°/s rpm  848 α_e left 9.02° right 9.02°
+    C_l +0.000005: wings +0.000000 tail -0.000000 fin +0.000002 body +0.000003 propeller -0.000000 gyro +0.000000
+    C_n +0.000022: wings -0.000002 tail -0.000000 fin -0.000010 body +0.000000 propeller +0.000000 gyro +0.000034
+t  16.92 α 10.33° β -0.008° φ +0.0089° p +0.014 q +3.658 r +0.037°/s rpm  845 α_e left 9.46° right 9.46°
+    C_l +0.000011: wings +0.000003 tail -0.000000 fin +0.000004 body +0.000004 propeller -0.000000 gyro +0.000000
+    C_n +0.000079: wings -0.000007 tail -0.000000 fin -0.000020 body +0.000000 propeller +0.000000 gyro +0.000105
+t  17.17 α 11.36° β -0.019° φ +0.0174° p +0.039 q +6.242 r +0.089°/s rpm  841 α_e left 10.30° right 10.31°
+    C_l +0.000034: wings +0.000016 tail -0.000001 fin +0.000009 body +0.000010 propeller -0.000000 gyro +0.000000
+    C_n +0.000116: wings -0.000018 tail -0.000000 fin -0.000046 body +0.000000 propeller +0.000000 gyro +0.000180
+t  17.42 α 12.70° β -0.041° φ +0.0382° p +0.085 q +7.967 r +0.148°/s rpm  837 α_e left 11.39° right 11.40°
+    C_l +0.000048: wings +0.000012 tail -0.000003 fin +0.000017 body +0.000021 propeller -0.000000 gyro +0.000000
+    C_n +0.000102: wings -0.000043 tail -0.000001 fin -0.000086 body +0.000000 propeller +0.000000 gyro +0.000231
+t  17.67 α 14.12° β -0.069° φ +0.0768° p +0.152 q +8.728 r +0.189°/s rpm  833 α_e left 12.54° right 12.57°
+    C_l +0.000080: wings +0.000022 tail -0.000004 fin +0.000026 body +0.000036 propeller -0.000000 gyro +0.000000
+    C_n +0.000053: wings -0.000072 tail -0.000001 fin -0.000129 body +0.000000 propeller +0.000000 gyro +0.000256
+t  17.92 α 15.50° β -0.094° φ +0.1373° p +0.219 q +8.770 r +0.199°/s rpm  828 α_e left 13.68° right 13.71°
+    C_l +0.000060: wings -0.000014 tail -0.000006 fin +0.000032 body +0.000048 propeller -0.000000 gyro +0.000000
+    C_n -0.000014: wings -0.000113 tail -0.000002 fin -0.000160 body +0.000000 propeller +0.000000 gyro +0.000260
+t  18.17 α 16.70° β -0.106° φ +0.2148° p +0.274 q +7.433 r +0.171°/s rpm  822 α_e left 14.73° right 14.78°
+    C_l +0.000083: wings +0.000005 tail -0.000009 fin +0.000033 body +0.000054 propeller -0.000000 gyro +0.000000
+    C_n -0.000096: wings -0.000153 tail -0.000003 fin -0.000164 body +0.000000 propeller +0.000000 gyro +0.000224
+t  18.42 α 17.65° β -0.093° φ +0.3101° p +0.428 q +5.438 r +0.127°/s rpm  815 α_e left 15.61° right 15.69°
+    C_l +0.000482: wings +0.000421 tail -0.000012 fin +0.000026 body +0.000047 propeller -0.000000 gyro +0.000000
+    C_n -0.000026: wings -0.000059 tail -0.000003 fin -0.000131 body +0.000000 propeller +0.000000 gyro +0.000167
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 501 filtered out; finished in 0.95s
+
+
+# exit: 0
+# end: 2026-12-22T18:24:32Z
