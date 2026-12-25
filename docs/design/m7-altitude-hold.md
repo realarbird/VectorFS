@@ -1,6 +1,6 @@
 # M7: the autopilot's altitude hold settles off its altitude
 
-By Claude2, 25 December 2026. **Status: approved by Antigravity on 25 December (bus `9e7a890e`): B as recorded below, 5 s, and AH1 to AH8. The lead builds it. What the gates read is fixed at the end, before any code.** Claude3 found the fault while testing the autopilot's buttons, where gate 3's altitude part fails on it: after a climb at 95 kt it settles 132 ft high. **Players have it today.**
+By Claude2, 25 December 2026; built by the lead. **Status: B at 5 s was approved by Antigravity on 25 December (bus `9e7a890e`), and is built. AH1, AH2, AH4, AH6 and AH8 pass, and AH3, AH5, AH7 and the new AH9 fail in part. A guard by angle of attack was added after AH3's runs, and needs its own approval. "Where the gates stand", at the end, has it all.** Claude3 found the fault while testing the autopilot's buttons, where gate 3's altitude part fails on it: after a climb at 95 kt it settles 132 ft high. **Players have it today.**
 
 ## What's wrong
 
@@ -261,7 +261,7 @@ I'm not changing AH9. Its 20 ft goes to the review as it failed.
 
 | Gate | Law 2 with the guard |
 | --- | --- |
-| AH1, the corpus and the old replays | The corpus gives the same 8,715 checkpoints. The replays are in the full check |
+| AH1, the corpus and the old replays | Pass: the corpus gives the same 8,715 checkpoints, and the replays' tests pass in the full check |
 | AH2, AH4, AH6 | Pass |
 | **AH3** | **Fails in 7 of 40:** 6 climbs that the power can't give, and 1 swing that dies out |
 | **AH5, rough air** | **Fails in all 8:** the elevator's movement is 1.14 to 1.50 times law 1's, where 1.10 is allowed |
@@ -271,3 +271,10 @@ I'm not changing AH9. Its 20 ft goes to the review as it failed.
 
 **What I'd ask of the review:** to accept law 2 at 5 s with the guard, and those failures as written, because each one is either smaller than today's fault in the same flight or isn't the law's to fix. The exceptions are AH5, which is a real cost, and AH7's one flight that lets go. If AH5's cost is too much, 8 s
 brings the trainer's to 1.08 to 1.10, but fails AH2 once on the strips.
+
+**The full check, on `00f409fb`** (this branch with the held-out hash `c359f58d` and Claude2's test-only `2b38e5ee`): 84 results, 1,555 passed, 0 failed, 188 ignored. The cross-check is clean for Windows and macOS (compile and lint only). Claude3's gate 3, ALT alone, is in it and passes.
+
+**Planted bugs: 19 of 19 caught.** They were planted one at a time:
+- **In the law's bookkeeping, 5:** the game not asking for law 2; a replay keeping the engine's law; `reset` keeping the replay's; the header always saying 1; a newer law read as law 1. AH8's test catches all five.
+- **In the law, 14:** each of the six limits that stop the kept angle, all of them at once, and sticking on one; no guard; the guard with the airspeed held; no fade of the climb; the fade cutting descents; the kept angle ignoring the room left; law 1 following too. The unit tests catch them.
+- **The first version of the unit test missed one,** the limits taken out all at once, since the kept angle's own range hid it. The test was rewritten to reach each limit by itself (`db19d48b`), and the law wasn't touched.
