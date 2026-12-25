@@ -18,6 +18,7 @@ use vfs_core::types::{
 };
 use vfs_sim::GroundSolveFailure;
 use vfs_sim::aircraft::{trainer_m7_ground, trainer_m7_ground_wind, trainer_with_systems};
+use vfs_sim::autopilot::Law;
 use vfs_sim::dynamics::PHYSICS_DT;
 use vfs_sim::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
 use vfs_sim::error::SimError;
@@ -80,8 +81,8 @@ const GROUND_IDLE_RPM: f64 = 650.0;
 /// `state.rpm = GROUND_IDLE_RPM`, runs `vfs_sim::systems::initialize` so oil pressure and other
 /// systems supplies match idle RPM rather than 2400 RPM, sets the parking brake, and constructs
 /// the engine with `SimulationEngine::from_state`, since `new_with_systems` only trims running
-/// starts in the air. `Flight::start` builds every flight with it, and the tests build theirs the
-/// same way.
+/// starts in the air. Its autopilot flies the newest law, until a replay brings an older one.
+/// `Flight::start` builds every flight with it, and the tests build theirs the same way.
 pub fn engine(
     environment: EnvironmentSnapshot,
     start: &InitialCondition,
@@ -101,6 +102,7 @@ pub fn engine(
     } else {
         SimulationEngine::new_with_systems(environment, start, aircraft.clone(), condition)?
     };
+    engine.set_autopilot_law(Law::NEWEST)?;
     engine.paused = false;
     Ok((engine, aircraft))
 }
@@ -649,7 +651,7 @@ fn play(
 ) -> Result<(SimulationSnapshot, bool)> {
     let Some(session) = replay else { return Ok((engine.snapshot()?, false)) };
     let progress = session.advance(engine, 1);
-    let (notice, finished) = match &progress {
+    let (mut notice, finished) = match &progress {
         Ok(ReplayProgress::Advanced { tick, .. }) => (format!("Replaying tick {tick}"), false),
         Ok(ReplayProgress::WaitingForTerrain { tick, missing }) => {
             (format!("Replay waiting for {} terrain tiles at tick {tick}", missing.len()), false)
@@ -657,11 +659,15 @@ fn play(
         Ok(ReplayProgress::Complete(_)) => ("Replay finished; Space resumes from here".to_owned(), true),
         Err(error) => (format!("Replay stopped: {error}"), true),
     };
-    *lock(&shared.notice) = Some(notice);
     if finished {
+        // What's flown on from here goes into one recording with what was replayed, on its law.
+        if engine.autopilot.law() != Law::NEWEST {
+            notice += ". This flight keeps the older altitude hold";
+        }
         *replay = None;
         *lock(&shared.takeover) = Some(engine.controls);
     }
+    *lock(&shared.notice) = Some(notice);
     Ok((engine.snapshot()?, finished))
 }
 
@@ -2405,6 +2411,104 @@ mod tests {
             }
             assert_eq!(dropped, Some(10), "{press:?}");
         }
+    }
+
+    /// Gate AH8 (docs/design/m7-altitude-hold.md): a flight on the newest law replays to the bit. One
+    /// from before it replays on its own, and flown on from there stays on it, in one recording. A
+    /// law this version doesn't know is refused, and the flight that was running goes on.
+    #[test]
+    fn ah8_a_recording_keeps_its_altitude_hold() {
+        use crate::autopilot::Press;
+        const OLDER: &str = "This flight keeps the older altitude hold";
+        let surface = Arc::new(level_around(2000.0, 3));
+        let climb = |engine: &mut SimulationEngine, shared: &Shared| {
+            for press in [Press::On, Press::Climb(3), Press::Altitude] {
+                apply(engine, &mut None, shared, Command::Press(press));
+                ticked(engine, &surface, shared, ticks(5.0));
+            }
+            format!("{:?}", engine.state)
+        };
+        let started = |law: Law| {
+            let (mut engine, shared) = airborne(&surface);
+            engine.reset(engine.state.clone(), engine.controls).expect("a new flight");
+            assert_eq!(engine.autopilot.law(), Law::NEWEST, "the window's flights");
+            engine.set_autopilot_law(law).expect("not flown yet");
+            engine.paused = false;
+            (engine, shared)
+        };
+        let replayed = |recording: &Recording| {
+            let (mut engine, shared) = airborne(&surface);
+            let mut replay = None;
+            apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(recording.clone())));
+            shared.held.store(false, Ordering::Release);
+            for _ in 0..recording.header.ticks {
+                assert!(replay.is_some(), "{:?}", lock(&shared.notice));
+                tick(&mut engine, &mut replay, &surface, &shared).expect("replayed");
+            }
+            assert!(replay.is_none() && shared.held.load(Ordering::Acquire), "every tick");
+            let notice = lock(&shared.notice).clone().expect("a notice");
+            assert!(notice.starts_with("Replay finished"), "{notice}");
+            (engine, shared, notice)
+        };
+        let aircraft = Model::Systems.aircraft();
+        let header = |bytes: &[u8]| {
+            // The first two lines: what the file is, and the header.
+            let end = bytes.iter().enumerate().filter(|(_, b)| **b == b'\n').nth(1).expect("two lines").0;
+            String::from_utf8(bytes[..end].to_vec()).expect("a header")
+        };
+
+        let (mut engine, shared) = started(Law::NEWEST);
+        let newest = climb(&mut engine, &shared);
+        let recording = recorded(&mut engine, &shared);
+        let bytes = recording.to_bytes().expect("saved");
+        assert!(header(&bytes).contains("\"autopilotLaw\":2"), "{}", header(&bytes));
+        assert_eq!(Recording::from_bytes(&bytes, &aircraft).expect("loaded"), recording);
+        let (again, _, notice) = replayed(&recording);
+        assert_eq!(format!("{:?}", again.state), newest);
+        assert!(!notice.contains(OLDER), "{notice}");
+
+        // One from before there was a second law: its bytes don't name one.
+        let (mut engine, shared) = started(Law::KeptAngle);
+        let before = climb(&mut engine, &shared);
+        assert_ne!(before, newest, "the laws fly differently");
+        assert!(engine.set_autopilot_law(Law::NEWEST).is_err(), "once flown");
+        let recording = recorded(&mut engine, &shared);
+        let bytes = recording.to_bytes().expect("saved");
+        assert!(!header(&bytes).contains("autopilotLaw"), "{}", header(&bytes));
+        let old = Recording::from_bytes(&bytes, &aircraft).expect("loaded");
+        let (mut engine, shared, notice) = replayed(&old);
+        assert_eq!(format!("{:?}", engine.state), before);
+        assert!(notice.contains(OLDER), "{notice}");
+        shared.held.store(false, Ordering::Release);
+        let flown_on = climb(&mut engine, &shared);
+        let taken_over = recorded(&mut engine, &shared);
+        assert_eq!((taken_over.header.autopilot_law, taken_over.header.ticks), (1, 2 * old.header.ticks));
+        assert_eq!(format!("{:?}", replayed(&taken_over).0.state), flown_on);
+        // The next flight is on the newest again.
+        apply(&mut engine, &mut None, &shared, Command::Begin);
+        assert_eq!(engine.autopilot.law(), Law::NEWEST);
+
+        // A law from later on, from a file and by hand.
+        let (mut engine, shared) = airborne(&surface);
+        climb(&mut engine, &shared);
+        let mut recording = recorded(&mut engine, &shared);
+        let bytes = recording.to_bytes().expect("saved");
+        let at = header(&bytes).find("\"autopilotLaw\":2").expect("named") + "\"autopilotLaw\":".len();
+        let refused = "recorded with a newer autopilot (law 3); this version knows 1 and 2";
+        let mut newer = bytes.clone();
+        newer[at] = b'3';
+        assert_eq!(Recording::from_bytes(&newer, &aircraft).unwrap_err().to_string(), refused);
+        newer[at] = b'0';
+        assert!(Recording::from_bytes(&newer, &aircraft).is_err());
+        recording.header.autopilot_law = 3;
+        let (running, mut replay) = (format!("{:?}", engine.state), None);
+        apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(recording)));
+        assert_eq!(lock(&shared.notice).as_deref(), Some(refused));
+        assert!(replay.is_none() && engine.ap.enabled && engine.autopilot.law() == Law::NEWEST);
+        assert_eq!(format!("{:?}", engine.state), running);
+        let sequence = engine.snapshot().expect("a snapshot").sequence;
+        let on = ticked(&mut engine, &surface, &shared, 120);
+        assert_eq!(on.last().expect("flown").0.sequence, sequence + 120, "it goes on");
     }
 
     /// Gate 6: a flight with every control used replays to the bit, one input a press, and what's

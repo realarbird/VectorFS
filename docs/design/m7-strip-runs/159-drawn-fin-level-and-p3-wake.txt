@@ -1,0 +1,22 @@
+# command: cargo test --release --locked -p vfs-sim --lib the_drawn_fin_level_and_p3_s_wake -- --ignored --nocapture
+# on: 0f6a2a5e
+
+running 1 test
+A: level at 70 kt, C_n per degree of sideslip × 10,000, 2° each way: the fin's, the plate's, the airplane's with both
+    ours       +15.83, +0.00, +15.05
+    the drawn  +13.89, +1.54, +14.65
+P3's last line, run 125's too:
+     45.33  67.82  44.41  30.28   33.63 -42.34  -127.9   -78.1  -116.9  -190.1  1.59  -789.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+B: P3's wind at the tailplane, body axes, m/s: 20.7 ahead, 25.6 right, 14.6 down; α 35.2°, the stall 12.3°
+    for each meter up it goes 1.42 m aft and 1.76 m sideways
+    the straight line: 0.53 of the fin, strips 0.83 0.78 0.68 0.60 0.51 0.37 0.12 0.00; its C_n with the plate +0.0226
+    the ellipse there: 0.49 of the fin, strips 0.98 0.86 0.71 0.55 0.35 0.05 0.00 0.00; its C_n with the plate +0.0247
+D: the drawn fin's C_n at 0.65, wake and plate | the tunnel's behind its tailplane
+    α 30: -0.0186 | -0.0100
+    α 40: -0.0151 | -0.0040
+    α 50: -0.0047 | +0.0025
+    α 55: -0.0036 | +0.0060
+test strips::spin_entries::shielding::the_drawn_fin_level_and_p3_s_wake ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 620 filtered out; finished in 3.20s
+

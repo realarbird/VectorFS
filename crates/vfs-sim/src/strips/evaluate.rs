@@ -508,7 +508,10 @@ pub(crate) fn try_evaluate_with(
 ) -> Result<Output, Failure> {
     let r = stages(p, s, input, downwash, scratch);
     #[cfg(test)]
-    super::tap::evaluation(&r);
+    {
+        super::tap::evaluation(&r);
+        whole_wind::count(&r);
+    }
     r
 }
 
@@ -576,12 +579,20 @@ fn stages(
     for (k, range) in &p.surfaces {
         for i in range.clone() {
             let strip = &p.systems[*k].strips[i];
+            #[cfg(test)]
+            let shift = scratch.work[*k].terms[i].angle_shift;
             let r = &mut scratch.work[*k].records[i];
             let v = add(r.onset, r.induced);
             let vs = sub(v, scale(strip.span_axis, dot(v, strip.span_axis)));
             let u = length(vs);
             if u > 0.0 {
                 let qcl = 0.5 * input.density * u * u * strip.chord * strip.length;
+                #[cfg(test)]
+                let qcl = {
+                    let whole = whole_wind::over_the_span(r.onset, strip.span_axis, dot(v, v) / (u * u));
+                    let clear = if *k == FIN { tail_wake::clear(&flow, i) } else { 1.0 };
+                    qcl * whole_wind::factor(*k, r.alpha_e, &p.polars[strip.polar], shift, whole) * clear
+                };
                 r.lift = scale(cross(vs, strip.span_axis), qcl * r.cl / u);
                 r.drag = scale(vs, qcl * r.cd / u);
                 r.moment = scale(strip.span_axis, qcl * strip.chord * r.cm);
@@ -594,6 +605,11 @@ fn stages(
             force = add(force, f);
             moment = add(moment, add(cross(strip.reference, f), r.moment));
         }
+    }
+    #[cfg(test)]
+    if let Some([f, m]) = tail_wake::low_rudder(&flow, input) {
+        force = add(force, f);
+        moment = add(moment, m);
     }
     let body = &p.body;
     let vd = flow.moving(body.drag_point);
@@ -632,6 +648,224 @@ fn stages(
         None => 0.0,
     };
     Ok(Output { force, moment, warning, solves, induced: flow.induced, forward: flow.forward })
+}
+
+/// The trial rule of m7-pitch-in-the-turn.md: a strip past its stall feels the whole wind's pressure
+/// and not only the part across its span. Off, unless a test asks. The solve never sees it.
+#[cfg(test)]
+pub(crate) mod whole_wind {
+    use vfs_core::math::{DEG, clamp, dot};
+
+    use super::super::section::Polar;
+    use super::{Failure, Output, Vec3, fdlibm};
+
+    /// It comes in linearly from the greatest lift's angle to this far past it.
+    pub(crate) const FADE: f64 = 5.0 * DEG;
+
+    thread_local! {
+        /// Which of the wing, the tail and the fin have it.
+        pub(crate) static ON: std::cell::Cell<[bool; 3]> = const { std::cell::Cell::new([false; 3]) };
+        /// The second test's rule: the wind's true angle to the surface, not the strip's own.
+        pub(crate) static TRUE_ANGLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// The rule as offered: the whole wind's ratio from the oncoming wind alone.
+        pub(crate) static ONCOMING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// What this thread's evaluations came to since it was last set.
+        pub(crate) static SEEN: std::cell::Cell<Seen> =
+            const { std::cell::Cell::new(Seen { stalled: [0; 3], refused: 0, worst: 0.0 }) };
+    }
+
+    /// The strip evaluations past the stall on the wing, the tail and the fin, with the rule on or
+    /// off; the evaluations the solver refused; and the largest residual of the others.
+    #[derive(Debug, Clone, Copy, Default)]
+    pub(crate) struct Seen {
+        pub(crate) stalled: [u64; 3],
+        pub(crate) refused: u64,
+        pub(crate) worst: f64,
+    }
+
+    /// One evaluation, for [`SEEN`].
+    pub(super) fn count(r: &Result<Output, Failure>) {
+        let mut seen = SEEN.with(std::cell::Cell::get);
+        match r {
+            Ok(o) => seen.worst = o.solves.iter().fold(seen.worst, |w, s| w.max(s.residual)),
+            Err(_) => seen.refused += 1,
+        }
+        SEEN.with(|s| s.set(seen));
+    }
+
+    /// The whole wind's pressure over the part across the span: `with_induced`, or the oncoming
+    /// wind's own under [`ONCOMING`]. Finite wherever that wind isn't all along the span.
+    pub(super) fn over_the_span(onset: Vec3, span: Vec3, with_induced: f64) -> f64 {
+        if !ONCOMING.with(std::cell::Cell::get) {
+            return with_induced;
+        }
+        let (whole, along) = (dot(onset, onset), dot(onset, span));
+        whole / (whole - along * along)
+    }
+
+    /// 0 while the strip flies, 1 from [`FADE`] past its stall.
+    pub(crate) fn share(alpha_e: f64, polar: &Polar, shift: f64) -> f64 {
+        let past = (alpha_e - (polar.alpha_max + shift)).max(polar.alpha_min - alpha_e);
+        clamp(past / FADE, 0.0, 1.0)
+    }
+
+    /// What multiplies the pressure across the span; `whole` is the whole wind's over it.
+    pub(super) fn factor(k: usize, alpha_e: f64, polar: &Polar, shift: f64, whole: f64) -> f64 {
+        let share = share(alpha_e, polar, shift);
+        if share == 0.0 {
+            return 1.0;
+        }
+        let mut seen = SEEN.with(std::cell::Cell::get);
+        seen.stalled[k] += 1;
+        SEEN.with(|s| s.set(seen));
+        if !ON.with(std::cell::Cell::get)[k] {
+            return 1.0;
+        }
+        let ratio =
+            if TRUE_ANGLE.with(std::cell::Cell::get) { true_angle(alpha_e, polar, whole) } else { 1.0 };
+        1.0 + share * (whole * ratio - 1.0)
+    }
+
+    /// C_N at the wind's angle γ to the surface over C_N at the strip's own α: sin γ = sin α / √whole,
+    /// on α's own side of the vertical.
+    fn true_angle(alpha: f64, polar: &Polar, whole: f64) -> f64 {
+        let normal = |a: f64| {
+            let c = polar.at(a);
+            c.cl * fdlibm::cos(a) + c.cd * fdlibm::sin(a)
+        };
+        let near = fdlibm::asin(clamp(fdlibm::sin(alpha) / fdlibm::sqrt(whole), -1.0, 1.0));
+        let back = fdlibm::cos(alpha) < 0.0;
+        let gamma = if back { std::f64::consts::PI.copysign(alpha) - near } else { near };
+        normal(gamma) / normal(alpha)
+    }
+}
+
+/// The tailplane's wake over the fin, and the rudder below the tailplane (docs/design/
+/// m7-fin-shielding.md, "The form"). Neither is there unless a test sets it. The solve sees neither.
+#[cfg(test)]
+pub(crate) mod tail_wake {
+    use vfs_core::math::{DEG, add, clamp, cross, dot, scale};
+
+    use super::{Flow, Input, Vec3, fdlibm, length};
+
+    /// Below this angle a strip's share comes in linearly from nothing at the stall, °.
+    const FROM: usize = 40;
+
+    /// Each fin strip's share in NASA TM 4009's ellipse, at each whole degree from [`FROM`] to 180.
+    #[derive(Debug, Clone)]
+    pub(crate) struct Wake {
+        /// Where the wind's angle is taken, and the tailplane's stall, °.
+        pub(crate) at: Vec3,
+        pub(crate) stall: f64,
+        pub(crate) shares: Vec<Vec<f64>>,
+    }
+
+    /// A strip's two edges, root first: z, the leading edge's x and the trailing edge's.
+    pub(crate) type Edges = [Vec3; 2];
+
+    impl Wake {
+        /// Behind a tailplane whose chord on the centerline has its leading edge at `nose` and is `chord` long.
+        pub(crate) fn new(nose: Vec3, chord: f64, stall: f64, strips: &[Edges]) -> Self {
+            let at_degree =
+                |a: usize| strips.iter().map(|s| inside(nose, chord, a as f64 * DEG, s)).collect();
+            Self {
+                at: add(nose, [-0.25 * chord, 0.0, 0.0]),
+                stall,
+                shares: (FROM..=180).map(at_degree).collect(),
+            }
+        }
+
+        /// Strip `i`'s share in the wake with the wind at `alpha`, °.
+        pub(crate) fn share(&self, i: usize, alpha: f64) -> f64 {
+            if alpha.is_nan() || alpha <= self.stall {
+                return 0.0;
+            }
+            let from = FROM as f64;
+            if alpha < from {
+                return self.shares[0][i] * (alpha - self.stall) / (from - self.stall);
+            }
+            let k = ((alpha - from) as usize).min(self.shares.len() - 2);
+            let t = alpha - from - k as f64;
+            self.shares[k][i] + t * (self.shares[k + 1][i] - self.shares[k][i])
+        }
+    }
+
+    /// The share of a strip's area in the ellipse at `alpha`: 3.8c sin α along the wind from 1.4c sin α
+    /// ahead of the chord's middle, and √2 c sin α across it.
+    pub(crate) fn inside(nose: Vec3, chord: f64, alpha: f64, [root, tip]: &Edges) -> f64 {
+        const N: usize = 60;
+        let (sin, cos) = (fdlibm::sin(alpha), fdlibm::cos(alpha));
+        let (half_length, half_width) = (1.9 * chord * sin, 0.5 * std::f64::consts::SQRT_2 * chord * sin);
+        let middle = 0.5 * chord * sin;
+        let (mut all, mut shaded) = (0.0, 0.0);
+        for j in 0..N {
+            let t = (j as f64 + 0.5) / N as f64;
+            let [z, front, back] = std::array::from_fn(|k| root[k] + t * (tip[k] - root[k]));
+            for q in 0..N {
+                let x = front + (back - front) * (q as f64 + 0.5) / N as f64;
+                let (aft, up) = (nose[0] - 0.5 * chord - x, nose[2] - z);
+                let along = (aft * cos + up * sin - middle) / half_length;
+                let across = (up * cos - aft * sin) / half_width;
+                all += front - back;
+                if along * along + across * across <= 1.0 {
+                    shaded += front - back;
+                }
+            }
+        }
+        shaded / all
+    }
+
+    /// The rudder below the tailplane, a flat plate: its area, its middle and the rudder's travel, rad.
+    #[derive(Debug, Clone, Copy)]
+    pub(crate) struct Plate {
+        pub(crate) area: f64,
+        pub(crate) at: Vec3,
+        pub(crate) travel: f64,
+    }
+
+    thread_local! {
+        pub(crate) static WAKE: std::cell::RefCell<Option<Wake>> = const { std::cell::RefCell::new(None) };
+        pub(crate) static PLATE: std::cell::Cell<Option<Plate>> = const { std::cell::Cell::new(None) };
+        /// The plate's force and its moment about the datum, as last evaluated.
+        pub(crate) static GAVE: std::cell::Cell<[Vec3; 2]> = const { std::cell::Cell::new([[0.0; 3]; 2]) };
+    }
+
+    /// The wind's angle at `at`, °, from the motion and the turning.
+    fn wind_angle(flow: &Flow, at: Vec3) -> f64 {
+        let v = flow.at_strip(at);
+        fdlibm::atan2(v[2], v[0]) / DEG
+    }
+
+    /// The share of fin strip `i` outside the wake: 1 without one.
+    pub(super) fn clear(flow: &Flow, i: usize) -> f64 {
+        WAKE.with(|w| w.borrow().as_ref().map_or(1.0, |w| 1.0 - w.share(i, wind_angle(flow, w.at))))
+    }
+
+    /// Figure 26's shape, set to a square plate's 1.17 at 90°: °, C_N.
+    const SQUARE: [[f64; 2]; 6] =
+        [[0.0, 0.0], [10.0, 0.71], [20.0, 1.14], [35.0, 1.57], [38.0, 1.17], [90.0, 1.17]];
+
+    fn square_plate(degrees: f64) -> f64 {
+        let k = SQUARE.iter().skip(1).position(|p| degrees <= p[0]).unwrap_or(SQUARE.len() - 2);
+        let ([a, x], [b, y]) = (SQUARE[k], SQUARE[k + 1]);
+        x + (y - x) * (degrees - a) / (b - a)
+    }
+
+    /// The plate's force, and its moment about the datum.
+    pub(super) fn low_rudder(flow: &Flow, input: &Input) -> Option<[Vec3; 2]> {
+        let plate = PLATE.with(std::cell::Cell::get)?;
+        let v = scale(flow.at_strip(plate.at), -1.0);
+        let speed = length(v);
+        // The rudder's command turns the plate as it turns the fin's sections.
+        let turned = plate.travel * input.commands.rudder;
+        let square = [fdlibm::sin(turned), fdlibm::cos(turned), 0.0];
+        let sine = if speed > 0.0 { clamp(dot(v, square) / speed, -1.0, 1.0) } else { 0.0 };
+        let c = square_plate(fdlibm::asin(sine.abs()) / DEG).copysign(sine);
+        let f = scale(square, 0.5 * input.density * speed * speed * plate.area * c);
+        let gave = [f, cross(plate.at, f)];
+        GAVE.with(|g| g.set(gave));
+        Some(gave)
+    }
 }
 
 #[cfg(test)]

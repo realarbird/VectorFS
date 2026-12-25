@@ -853,7 +853,9 @@ Nothing is refitted because of a residual, and no setting is changed and run aga
 
 ### The real air fit's run, as coded (22 December, `7cfd9b41`)
 
-It's `strips/fit/real.rs`, test-only. **It hasn't run, and can't:** `SELECTION` is None. RA1 to RA5 pass.
+It's `strips/fit/real.rs`, test-only. **It hasn't run.** `SELECTION` was None until 25 December, when it became Antigravity's
+hash (bus `ce3aedb8`). Two things still come before the run: the profile's second revision, as Antigravity ruled (bus
+`9e7a890e`), with F4 to F7 flown again on it, and my predictions in this note. RA1 to RA5 pass.
 - **RA1:** seven kinds of refusal, each alone, and a run with everything in place starts. The checkout's check runs
   against a small repository the test makes: a commit's own code passes whatever notes changed since, and changed code
   or an unknown commit doesn't.

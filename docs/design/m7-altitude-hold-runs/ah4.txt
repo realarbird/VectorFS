@@ -1,0 +1,44 @@
+# dcfff03e, ah4, 2026-12-25T14:28:09Z
+
+running 1 test
+AH4 trainer (70.0, 0.0)
+    law 2: in the turn ft 13.38 of 60.00; after ft 3.56 of 20.00; swing ft 0.06 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 40.20 of 60.00; after ft 0.54 of 20.00; swing ft 0.06 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (90.0, 0.0)
+    law 2: in the turn ft 10.56 of 60.00; after ft 1.41 of 20.00; swing ft 0.02 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 38.18 of 60.00; after ft 0.55 of 20.00; swing ft 0.03 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (110.0, 0.0)
+    law 2: in the turn ft 9.74 of 60.00; after ft 0.50 of 20.00; swing ft 0.01 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 38.63 of 60.00; after ft 0.87 of 20.00; swing ft 0.04 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (70.0, 2438.4)
+    law 2: in the turn ft 13.65 of 60.00; after ft 5.07 of 20.00; swing ft 0.16 of 1.00; swing ° 0.01 of 0.05
+    law 1: in the turn ft 43.20 of 60.00; after ft 1.03 of 20.00; swing ft 0.09 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (90.0, 2438.4)
+    law 2: in the turn ft 11.18 of 60.00; after ft 2.24 of 20.00; swing ft 0.05 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 41.53 of 60.00; after ft 0.42 of 20.00; swing ft 0.05 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (110.0, 2438.4)
+    law 2: in the turn ft 12.68 of 60.00; after ft 1.01 of 20.00; swing ft 0.02 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 44.00 of 60.00; after ft 9.71 of 20.00; swing ft 0.16 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (70.0, 0.0)
+    law 2: in the turn ft 16.55 of 60.00; after ft 3.93 of 20.00; swing ft 0.07 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 47.61 of 60.00; after ft 1.79 of 20.00; swing ft 0.04 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (90.0, 0.0)
+    law 2: in the turn ft 13.91 of 60.00; after ft 1.93 of 20.00; swing ft 0.03 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 47.52 of 60.00; after ft 0.71 of 20.00; swing ft 0.04 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (110.0, 0.0)
+    law 2: in the turn ft 11.43 of 60.00; after ft 0.73 of 20.00; swing ft 0.01 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 43.24 of 60.00; after ft 1.14 of 20.00; swing ft 0.04 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (70.0, 2438.4)
+    law 2: in the turn ft 16.96 of 60.00; after ft 6.64 of 20.00; swing ft 0.21 of 1.00; swing ° 0.01 of 0.05
+    law 1: in the turn ft 50.99 of 60.00; after ft 2.83 of 20.00; swing ft 0.13 of 1.22; swing ° 0.01 of 0.05
+AH4 strips (90.0, 2438.4)
+    law 2: in the turn ft 14.70 of 60.00; after ft 3.10 of 20.00; swing ft 0.08 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 51.88 of 60.00; after ft 0.97 of 20.00; swing ft 0.05 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (110.0, 2438.4)
+    law 2: in the turn ft 12.18 of 60.00; after ft 1.23 of 20.00; swing ft 0.03 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 47.41 of 60.00; after ft 1.06 of 20.00; swing ft 0.05 of 1.00; swing ° 0.00 of 0.05
+AH4: 12 flights, 0 fail, 0 let go on both laws
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 615 filtered out; finished in 170.67s
+
+exit 0
