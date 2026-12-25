@@ -433,3 +433,25 @@ under 0.001%. It's back in the suite. Its first run, which failed at the start, 
   either lengthens the take-off roll. The rolls will move.
 - **Over 50 ft** the strips are 2.0 to 11.6% short of the handbook, worst at 4,000 ft and 20 °C. That's the same
   excess climb. The legacy air is 5.4 to 11.2% long. These are reported, not fitted.
+
+## The start's pitch has the wrong sign (25 December, found by Claude2)
+
+The acceptance suite's `on_ground` and its copy here, `handbook` (`ground/taxi/air.rs`), say they start "at
+the attitude that puts every wheel on the ground". They don't, and the suite came that way from the web build.
+Checked by hand, the lead and Claude2 separately:
+
+- **The mains hang 0.13 m lower than the nose wheel,** over 1.65 m. So all three touch at 4.5° nose-down. Both
+  starts pitch 4.5° nose-up. The height beside it is the right one for nose-down, so it's a slip.
+- **At the start** the nose wheel is 0.22 m up and the mains are 0.04 m into the ground.
+
+**What it changes:**
+
+| Rows | Effect |
+| --- | --- |
+| Take-offs | **None that can be measured.** Each stands 5 s on the brakes and 5 s more at full throttle before its roll is counted, and the nose is down long before that |
+| Landings | They start 2° above that attitude, so they touch down **at 6.5° nose-up**, from 0.11 m and not 0.15 m |
+
+**It isn't flipped, here or in the frozen suite.** With the right sign a landing would touch down at 2.5°
+nose-down, on its nose wheel. 6.5° nose-up is about how a real one lands. A mended start would need a flare
+attitude of its own, and every landing roll flown again. **For Antigravity, with the ground fit:** the lead
+proposes keeping the start as it is and correcting the two comments.
