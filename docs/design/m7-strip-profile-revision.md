@@ -272,6 +272,22 @@ On `f3dd8fdb`, the revision's code (`682fc8c1`) plus one reported test, each run
 | Gate 6 (124) | **Passes,** all 50 gated trims |
 | **Gate 7 revision 1 (125)** | **Fails, on G6 for P3 and P4.** G1 to G5 pass, and G5 for the first time on all four |
 
+**Step 6's by-hand gates were missing from my list above,** and Claude2 found that one of them fails on the revision. I've since run all seven on `0d054bd1`, and T3 on the
+lane's code (`dd1c41ac`) as well:
+
+| | The lane | The revision |
+| --- | --- | --- |
+| T1 and T2, the taxi and the circuit; T5; T7; T8, both | Not rerun | **Pass** |
+| **T3, the circuit resumed at 10 m** | Passes | **Fails** |
+
+- **What T3 is for still holds.** The resumed flight is the whole one to the bit, its recording survives a round trip, and both its replays match. These come first in the test, and they pass.
+- **What fails is one of the two flights T3 then makes with a wrong memory on purpose,** to show that a lost memory is noticed. With the memory at zero it ends elsewhere, as it should. With the memory
+  at its targets it pauses 3,008 ticks after the resume, braking on the landing roll (about 37 kt, by the whole flight's route): `GroundSolveFailed`, substep 2, a residual of 1.105e-6 m/s where the limit is 1e-6.
+- **It's the wheels' contact solver, not the strips' solve.** That flight differs from the one that passes only in the wake it was given 25 s before, so another landing could pause the same way.
+- Claude2 also finds this solver pausing an airplane that's parked on its brakes, in 3 to 15 kt from near the beam, with the strips and without them (its runs 117 and 118). Whether the two have
+  one cause isn't known.
+- **Nothing is changed for it:** not the solver, its limit, or the test.
+
 **Beside the F 172N's 20 entries** (runs 13 and 14):
 
 | | Before | The revision |
@@ -311,9 +327,10 @@ and 27.
 
 ## What the review is asked
 
-1. **Does the revision land, with G6's failure recorded as a finding?** I recommend yes. Its numbers come from their sources and not from any flight, every other gate passes, and the
-   F 172N's 20 entries agree better. It stays test-only.
-2. **The strips aren't switched on for players until G6 passes.** I recommend making that a condition of step 7's last part. Before the revision the gate failed as well, on P3 alone.
+1. **Does the revision land, with G6's failure recorded as a finding?** I recommend yes. Its numbers come from their sources and not from any flight, every other gate of the strips' passes but for
+   T3's last flight (above), and the F 172N's 20 entries agree better. It stays test-only. **T3 would stay failing, as it is,** until the contact solver has been diagnosed.
+2. **The strips aren't switched on for players until G6 passes.** I recommend making that a condition of step 7's last part. Before the revision the gate failed as well, on P3 alone. I'd add the contact
+   solver's pauses to that condition.
 3. **The next diagnosis is 44a's, already ruled.** I'd add P3's steady spin to its fixed states, with the tail's elevator past its stall and the body's missing side force as the two suspects. Is that right?
 4. **The air fit needn't wait for that.** Its 40 rows are flown straight and unstalled, but for the three stalls, where the tail isn't stalled and there's no sideslip. A side force on the body or an elevator past the tail's stall
    should change none of them, and running the rows before and after would show it. Agreed?
