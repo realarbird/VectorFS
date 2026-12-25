@@ -122,5 +122,22 @@ With the tail's rule as well, today's P3 stops in 3.32 and P7 never does. A's th
 - **So the inertia is a large part of what holds the light spins,** whatever is aboard. Every way with all three numbers stops every spin, and today's doesn't.
 - **I missed the yaw inertia.** A lighter airplane in yaw is easier for the rudder to stop, and I'd only looked at what drives the turn.
 - **It doesn't touch the skid.** The nose still sits 22 to 32° out where the real one has come back through. So the inertia isn't why ours don't look like the recorded spin. That's left for the second revision's body side force.
-- **What would settle it:** how much of the 838 kg is fuel. Or an inertia worked out from a 172's own weights and arms. Neither is started.
+- **What would settle it:** the next section, and how much of the 838 kg is fuel. Or an inertia worked out from a 172's own weights and arms. Neither is started.
 - **Nothing is proposed here as a number.** That's the lead's, and then Antigravity's.
+
+## A second published set, and it agrees with ours
+
+Found after the flights, 25 December, 16:05 UTC. **It weakens the case for a change, so it belongs beside the result.**
+
+| kg·m² | Mass | Roll | Pitch | Yaw | Roll less pitch |
+| --- | --- | --- | --- | --- | --- |
+| The university's flight model of a 172 | 1,043 kg | 1,285 | 1,825 | 2,667 | −540 |
+| Ours with 5 kg of fuel | 1,018 kg | 1,274 | 1,850 | 2,674 | −576 |
+| The manufacturer's (TM 80163) | 838 kg | 1,395 | 1,480 | 2,563 | −85 |
+
+- **Where it's from:** the [data page of the University of Illinois's Cessna 172 model](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html), kept with FlightGear: 948, 1,346 and 1,967 slug·ft² at 2,300 lb. It gives only its own code as the source.
+- **The same three are copied elsewhere with another weight.** A post on a news group has them from a table in one of Roskam's books, at 2,645 lb. I've seen only a search engine's account of that post, and not the book.
+- **So their origin isn't known,** and neither is what's aboard. The manufacturer's set is the only one of the two whose source says where it came from.
+- **It's within 1.4% of our light airplane's in all three.** Our estimate may well have come from it. `docs/coefficients.md` doesn't say.
+- **The two sets differ by 345 in pitch,** and 205 kg more aboard isn't obviously enough for that: two people 1 m behind the CG add about 150.
+- **So "25% too much pitch inertia" is one source against another,** and not a known fault of ours. Weights and arms would show which of them a 172 can have. That's now worth more than the fuel question.

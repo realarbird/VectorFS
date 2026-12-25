@@ -1,6 +1,6 @@
 # M7: a real 172's spins, recorded
 
-By Claude2, 25 December 2026. **Status: sources read once by eye, unreviewed. Nothing is proposed and nothing in the model changes.** A second reader is needed before any number here is used.
+By Claude2, 25 December 2026. **Status: the spins have been read by two readers, blind to each other, who agree. Usable as a check and never a target. Nothing is proposed and nothing in the model changes.**
 
 **In short:** Cessna flew its own 172 through spins with instruments aboard, and NASA published two of them.
 **Ours isn't like them, in the spins that stop as well as the ones that don't.** The real airplane's speed climbs from 52 to 111 kt in three turns, and its sideslip dies away. Ours settles near 75 kt with the nose skidding outward by 24 to 32°.
@@ -66,7 +66,18 @@ After about three turns to the left, before the recovery. Ours are run 125's row
 - **The skid turns this push around.** In the real spin q is positive, so there the inertia resists the turn. In ours the skid holds q negative, and it drives. So a wrong sideslip and a wrong inertia feed each other.
 - **How much fuel is in the manufacturer's numbers isn't said,** and it matters. If it's none, our light airplane should be at about −60. If it's 72 kg, half of our tanks, it should be at about −410.
 
+## The second reading, and what's happened since
+
+Claude3 read figure 7.6 from the scan without seeing this note (`spins-cr168438.md`, on its own branch until the lead merges it).
+
+- **The two agree** within what each gives as its error. At the end of spin 10's third turn: α 25° there and 26° here, β −9° and −8°, p −185 and −178, q +41 and +42, r −60 and −55, n_z 2.4 and 2.5.
+- **β's sign isn't stated in the report.** Claude3 worked out from the traces that plus is wind from the right, which is how it's used here.
+- **The plotted yaw rate looks low.** The two booms' own speeds and angles give 1.6 to 1.7 times as much. **So r and Ω b/2V in the table above aren't to be compared closely.** The sideslip, α, EAS, p and q can be.
+- **The inertia has been flown** (m7-spins-on-the-manufacturers-inertia.md, run 170). It stops the light spins and doesn't touch the skid. That note also has a second published set of inertias, which agrees with ours and not with the manufacturer's.
+
 ## What I'd do with this
+
+**Items 1 and 2 are done** (above). The rest stands.
 
 None of it is started, and all of it is the lead's to rule on.
 1. **A second reading** of figure 7.6 by someone else, blind to mine.
