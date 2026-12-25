@@ -294,15 +294,15 @@ fn the_jump_at_180_on_the_wheels() {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Past90 {
     Today,
-    /// A: both times sin² of the angle.
-    Faded,
+    /// A: both times |sin| of the angle to this power, A's own being 2.
+    Faded(i32),
     /// B: over to the section's own c_l, by smoothstep from 90° to this angle, °.
     Table(f64),
     /// No circulation: the section by itself. Run 202's measure and not a repair.
     Nothing,
 }
 
-const A: Past90 = Past90::Faded;
+const A: Past90 = Past90::Faded(2);
 const B: Past90 = Past90::Table(135.0);
 
 impl Past90 {
@@ -315,7 +315,7 @@ impl Past90 {
         match self {
             Self::Today => today,
             Self::Nothing => [0.0; 2],
-            Self::Faded => today.map(|c| c * alpha.sin().powi(2)),
+            Self::Faded(power) => today.map(|c| c * alpha.sin().abs().powi(power)),
             Self::Table(end) => {
                 let (own, t) = (own(), smoothstep(quarter, end * DEG, alpha.abs()));
                 today.map(|c| (1.0 - t) * c + t * own)
@@ -332,7 +332,8 @@ pub(crate) fn chosen() -> Past90 {
         Err(_) => Past90::Today,
         Ok("A") => A,
         Ok("B") => B,
-        Ok(other) => panic!("VFS_PAST_90 is A or B, not {other}"),
+        Ok("section") => Past90::Nothing,
+        Ok(other) => panic!("VFS_PAST_90 is A, B or section, not {other}"),
     })
 }
 
@@ -481,6 +482,43 @@ fn the_wake_past_90_under_the_repairs() {
             println!("  {label:10} tail x {tx:+7.1}, z {tz:+7.1} N; fin y {fy:+7.1} N");
         }
     }
+}
+
+/// Run 204: the same ten with A in two other shapes, and how far each moves the tail from A.
+#[test]
+#[ignore = "run 204, A's shape, a report: by hand, in release"]
+fn a_s_shape_on_the_ten() {
+    let h = the_harness();
+    let ways = [("|sin|", Past90::Faded(1)), ("sin⁴", Past90::Faded(4)), ("no circulation", Past90::Nothing)];
+    for (name, at) in the_ten(&h) {
+        let of = |way: Past90| {
+            let mut look = h.scratch();
+            try_evaluate_with(&h.p, &by(way), &at, Downwash::Instant, &mut look).expect("it solves");
+            let force =
+                |k: usize| look.work[k].records.iter().fold([0.0; 3], |f, r| add(f, add(r.lift, r.drag)));
+            [force(TAIL)[2], force(FIN)[1]]
+        };
+        let [tail, fin] = of(A);
+        println!("{name}: A's tail {tail:+7.1} N, fin {fin:+7.1} N");
+        for (label, way) in ways {
+            let [t, f] = of(way);
+            println!(
+                "  {label:14} tail {t:+7.1} N, moved {:+6.1}; fin {f:+7.1} N, moved {:+6.1}",
+                t - tail,
+                f - fin
+            );
+        }
+    }
+}
+
+/// Run 205: run 196's rolls at 25 kt, on whichever way `VFS_PAST_90` says.
+#[test]
+#[ignore = "run 205, the roll downwind, a report: by hand, in release"]
+fn the_roll_downwind() {
+    println!("on {:?}", chosen());
+    let cases: Vec<_> =
+        [false, true].iter().flat_map(|&r| [150.0, 165.0, 180.0].map(|from| (true, 25.0, from, r))).collect();
+    in_order(cases.len(), threads(), |i| on_the_wheels(cases[i])).iter().for_each(|l| println!("{l}"));
 }
 
 /// Run 202: a surface's force under each way against its section's by itself, and which way the flow it

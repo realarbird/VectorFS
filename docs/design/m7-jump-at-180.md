@@ -1,6 +1,8 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, answered its first half, and its second half started wrongly. Run 191 flew that half again, and by the rule fixed beforehand the jump has to be repaired. Run 196 flew it once more from a properly settled stand, and the answer is the same. Run 192 compared two of the ways: they're the same on the ground and differ in the air past 90°, so both have to be tried. No solver code is written, and nothing in the model changes.**
+By Claude2, 25 December 2026, by the lead's word. **Status: repair A is chosen, by the lead, and only a test build has it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A still has the lead's test of its shape to face (run 204), and then gate J1b on the spins.**
+
+**What A is:** past 90° both limits on the lift line are multiplied by sin² of the angle, so they meet at 0 at 180°. **Its known fault:** past 90° the wing's wake still reaches the tail with the wrong sign. At 135° in 25 kt it takes 43 N of the tail's 483, where a little should be added. **Its sin² has no source.** It was chosen to end the jump. None of the choosing was blind.
 
 **In short:** when a surface's air comes from behind and crosses 180°, our solver takes that surface from lifting its hardest one way to lifting its hardest the other way, at once. A real one lifts almost nothing there. It was seen first in the fin (m7-strip-profile-revision-2.md, "As coded"), and then in the wing (runs 183 and 184). It's older than the second profile revision.
 
@@ -399,3 +401,34 @@ At `32968445`. All three predictions hold. The force along the surface's normal,
 | C, not written | Would take away, by the section's own c_l | Would have the right sign, and be weak, since the wake goes toward the nose | A design, code and all the gates. The vortices' turn at 90° has to be made without a new jump |
 
 **What I'd choose: A now, and C only if something later needs it.** The jump is the fault that has to go, and A removes it with no part of the airplane pushing harder than its section. Its wrong sign on the tail goes in the note as a known fault. That's a view and not a ruling.
+
+## The lead rules again: A (25 December, 23:10 UTC)
+
+The ruling for B is withdrawn, because its reason was wrong. A surface's own trailing vortices only take from its lift. A does that at every angle, and B adds up to 22%. A's remaining fault is also the smaller: 43 N against 84. **None of this is blind.** C goes on the open list, and is needed only if J1b or the section past 90° asks for it. Before A goes to Antigravity:
+
+1. A faces the test that B failed: its shape is changed and the tail mustn't move (run 204).
+2. The roll downwind from 150° gets a row with no circulation past 90° (run 205).
+3. The known fault stands in this note's first lines.
+4. J1b keeps its veto. And with the section past 90° in, the J gates run again on A.
+
+### Run 204: A with two other shapes (written before its code)
+
+**The run:** prediction 4's ten cases, with |sin| and sin⁴ in place of sin². **The bar is B's:** the tail's force across moves by under 40 N in the air at 100, 120 and 135°, and by under 1 N on the ground. If A fails, it isn't dropped, since something has to end the jump. The request then says so plainly and gives the range.
+
+**Prediction: A fails too, by less than B did.** In newtons against sin², + for less push:
+
+| | 100° | 120° | 135° | On the ground, from 180° |
+| --- | --- | --- | --- | --- |
+| \|sin\| | +4 | +26 | +41 | +5 to +25 |
+| sin⁴ | −7 | −42 | −49 | −1 to −4 |
+
+The first three columns are drawn along a straight line between today's row and A's in run 200. So they aren't blind. B moved by 135 N at 120°.
+
+### Run 205: the roll downwind with no circulation past 90° (written before its code)
+
+**The run:** run 196's rolls at 25 kt, steady and rough, from 150, 165 and 180°, with both limits at 0 past 90°. The section by itself is what A can be judged against: it has no flow of its own at all, right or wrong. It isn't a repair, since it makes a jump of its own at 90°.
+
+**Predictions:**
+
+1. From 150° in the steady wind it turns between A's 31° and B's 87°, and nearer to A's.
+2. From 165 and 180° it's within 5° of A.
