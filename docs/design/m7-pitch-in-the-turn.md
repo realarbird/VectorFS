@@ -1,6 +1,6 @@
 # M7: why our nose doesn't drop harder in a turn
 
-By Claude2, 25 December 2026. **Status: sources read, test and predictions fixed. No code yet.** Static, test-only and reported only. Nothing in the model, the profile or a gate changes.
+By Claude2, 25 December 2026. **Status: run once and read, unreviewed. The trial rule isn't proposed. Six of the ten predictions failed as written.** Static, test-only and reported only. Nothing in the model, the profile or a gate changes.
 
 Not turning, our airplane pitches nose down about as hard as NASA's rotary balance model (CR-3097). Turning, theirs pitches down far harder and ours hardly changes. m7-wing-in-the-turn.md found this and left it
 as "the next thing to look at". m7-idle-spins.md then looked at the pitch only up to α 25° and not turning. It matters because a harder nose-down moment steepens a spin and helps end it, and P3 never ends (G6).
@@ -99,3 +99,79 @@ I've seen run 68's totals and runs 137, 148 and 149. I haven't seen our C_m by p
 | 2 holds | The rest's half stays open and is the next question. Nothing here explains it |
 
 **Nothing is tuned to these charts.** The rule has one chosen number, the 5°, and it doesn't move after the run.
+
+## As run
+
+Run once at `aa4c8ef2`, its output committed unread (`m7-strip-runs/150-pitch-in-the-turn.txt`).
+
+**In short:**
+- **Dropping the wind along the span is wrong for a stalled strip,** by TN 2445. In P3 it halves the tail's nose-down moment and takes away two thirds of the stick.
+- **The trial rule isn't the answer as it stands.** It fits the tunnel's tail up to about α 50 to 55°, goes too far past that, and is badly wrong on the fin.
+- **About half of the pitch gap isn't the tail's** (43 to 53% from 40 to 60°). It's nearly all the wing's, and has no cause yet.
+
+### A: the tail's share of C_m in the fastest turn
+
+| α | As it is | With the rule | The tunnel's | Off by: as it is, with the rule | It grows by: as it is, with the rule, the tunnel's |
+| --- | --- | --- | --- | --- | --- |
+| 30° | −0.506 | −0.547 | −0.515 | −2%, +6% | ×1.08, 1.16, 1.33 |
+| 40° | −0.553 | −0.674 | −0.730 | −24%, **−8%** | ×1.08, 1.32, 1.46 |
+| 50° | −0.637 | −0.863 | −0.805 | −21%, **+7%** | ×1.06, 1.43, 1.31 |
+| 55° | −0.686 | −0.969 | −0.857 | −20%, +13% | ×1.05, 1.49, 1.32 |
+| 60° | −0.724 | −1.072 | −0.915 | −21%, +17% | ×1.04, 1.54, 1.34 |
+| 70° | −0.799 | −1.162 | −0.880 | −9%, +32% | ×1.03, 1.50, 1.20 |
+| 80° | −0.860 | −1.294 | −0.940 | −9%, +38% | ×1.03, 1.55, 1.17 |
+| 90° | −0.895 | −1.361 | −0.960 | −7%, +42% | ×1.03, 1.56, 1.18 |
+
+- **In the slower turn, 0.45, the rule is nearer from 40 to 60°:** 4 to 9% short, where as it is ours is 14 to 18% short.
+- **Not turning, ours is right:** within 3% of the tunnel's from 40 to 60°.
+- **TN 2445's plate was run to a strip's own α of 45°.** Past that the rule goes beyond its source, and that's where it goes too far.
+- **The rest,** which is nearly all the wing, grows by −0.08 to −0.10 from 40 to 60°, where the tunnel's grows by −0.23 to −0.27. The rule doesn't touch it.
+
+**The fin's C_n against the turn at 0.85:** as it is, −0.013 at α 50° and −0.017 at 60°, where the tunnel's is −0.011 and −0.012. With the rule it's −0.088 and −0.106. Our fin's span line leans back 29°, so near α 60° the wind from below runs along it. Almost nothing is left across it, and the
+rule then multiplies that by a very large number. TN 2445 says nothing about yaw over 45° on a plate.
+
+### B: P3's last state
+
+| | As it is | The rule on the tail | On the fin | On all three |
+| --- | --- | --- | --- | --- |
+| C_m | −0.351 | **−0.651** | −0.327 | −0.646 |
+| The tail's part | −0.311 | −0.611 | −0.311 | −0.611 |
+| C_n, plus resists the turn | +0.015 | +0.015 | +0.053 | +0.053 |
+| The stick from full aft to full forward: C_m | −0.214 to −0.397 | **−0.282 to −0.843** | not run | −0.277 to −0.838 |
+
+- **The tail's wind there is at the edge of the source's range:** 42 to 51° of yaw by strip, where the plate was run to 45° and the 0012 to 75°. The balance's nearest points are α 40 to 50° at 0.45 (P3 turns at 0.52), where the rule is 8 to 9% short of the tunnel's.
+- **So the nose-down moment in P3 is probably nearer twice ours than ours.** That's for the tail alone. It isn't shown that P3 would then stop: a static load can't say.
+- **The stick gets three times its effect,** 0.280 per 1 of command against 0.091. In level flight it's 0.676.
+
+### C
+
+Level flight at 70 kt is the same to the bit.
+
+### The predictions
+
+| | | |
+| --- | --- | --- |
+| 1 | Our tail grows by less than 5% from 40 to 60° | **Failed, narrowly:** 8, 6, 5 and 4%. The tunnel's grows by 31 to 46% |
+| 2 | Our rest grows by −0.07 to −0.15 | Held |
+| 3 | With the rule ×1.2 to 1.4, within 0.10 of the tunnel's from 50 to 60° | **Failed:** over by 0.12, 0.17 and 0.20 |
+| 4 | It closes 35 to 65% of the gap at 50 to 60° | **Failed:** 71 to 93%, but only because the tail goes too far and hides the rest's gap |
+| 5 | The wing moves by under 0.005 | Held |
+| 6 | The fin's C_n at 50° goes to between −0.016 and −0.026 | **Failed:** −0.088. Worse than I said, the same way |
+| 7 | P3's tail to −0.53 to −0.65, the whole to −0.57 to −0.75 | Held |
+| 8 | P3's fin to +0.050 to +0.065 | **Failed:** +0.070 |
+| 9 | The stick's effect to 0.12 to 0.19 | **Failed:** 0.280 |
+| 10 | Level flight doesn't move | Held |
+
+### What follows, by the table
+
+- **The first row doesn't apply,** since 1 and 3 failed. So the rule isn't proposed.
+- **1's failure isn't the one the table meant.** It says "our tail already grows, and the idea is wrong". Ours grows by a fifth or less of the tunnel's. I wrote the line too tight, and I'm saying so and not moving it.
+- **3's row applies:** the fit I worked out by hand was partly luck. The rule keeps its source up to 45°, and the balance doesn't support it past about 55°.
+- **6's row applies:** nothing is proposed for the fin.
+- **2's row applies:** the rest's half is the next question.
+
+### What I'd do next
+
+1. **A source for a stalled plate past 45°,** at yaw and α together. The rule needs a form that's right to 90°, and one that doesn't blow up when the wind runs along the span. Then a new test with its own predictions, on the fin as well.
+2. **The rest's half:** why the turn adds only a third of the tunnel's nose-down moment to our wing. The test didn't print where our wing's extra force acts, so that comes first.
+3. **No flight yet.** One with the rule on the tail alone would say whether P3 stops. I'd wait for 1, so that a flight doesn't choose the rule.
