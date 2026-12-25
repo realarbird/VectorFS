@@ -44,10 +44,10 @@ index 6bbe3c10..6d6b3f10 100644
          let snap = engine.step().unwrap_or_else(|e| panic!("tick {k}: {e}"));
 diff --git a/crates/vfs-sim/src/strips/heading_hold.rs b/crates/vfs-sim/src/strips/heading_hold.rs
 new file mode 100644
-index 00000000..6da3ff8e
+index 00000000..f76eb5dd
 --- /dev/null
 +++ b/crates/vfs-sim/src/strips/heading_hold.rs
-@@ -0,0 +1,640 @@
+@@ -0,0 +1,683 @@
 +//! Why the autopilot's heading hold rocks the wings at low speed on the strips
 +//! (docs/design/m7-strip-heading-hold.md). Reported only: nothing is gated on it, and nothing here
 +//! changes the autopilot or the model. Each run is by hand, in release, its output committed before
@@ -684,6 +684,49 @@ index 00000000..6da3ff8e
 +            slowest / 0.514444,
 +            wrap_pi((last.heading - e.ap.heading) * DEG) / DEG,
 +            off.map_or(String::new(), |t| format!("; the autopilot went off at {t:.1} s"))
++        )
++    });
++    println!("{}", lines.join("\n"));
++}
++
++/// Run H0b, added after H0: H0's five conditions on the engine with the systems, as the lead's probe
++/// flew them, the altitude held.
++#[test]
++#[ignore = "m7-strip-heading-hold.md, run H0b: by hand, in release"]
++fn h0b_the_lead_s_table_on_the_engine() {
++    let cases = [(75.0, 0.0), (70.0, 0.0), (65.0, 0.0), (60.0, 0.0), (60.0, 1.0)];
++    let lines = in_order(cases.len(), threads(), |i| {
++        let (kt, flaps) = cases[i];
++        let _admit = Admit::new();
++        let a = installation(false);
++        let (flight, c) = trimmed_with_systems(kt, flaps);
++        let mut s = public(&a, &flight.state, &flight.memory);
++        s.omega[0] += 3.0 * DEG;
++        let mut e = SimulationEngine::from_state(env(), s, c, a).expect("the engine takes it");
++        e.paused = false;
++        let f = e.snapshot().unwrap().sensors;
++        e.ap = AutopilotCommand {
++            enabled: true,
++            heading_hold: true,
++            vertical_mode: VerticalMode::Altitude,
++            heading: f.heading,
++            altitude: f.altitude_indicated,
++            airspeed: f.ias,
++            ..Default::default()
++        };
++        let mut peaks = vec![];
++        for _ in 0..12 {
++            let mut most = 0.0f64;
++            for _ in 0..600 {
++                most = most.max(fly(&mut e, 1).sensors.roll.abs() / DEG);
++            }
++            peaks.push(format!("{most:.2}"));
++        }
++        format!(
++            "{kt} kt flaps {:.0}: largest bank each 5 s: {}{}",
++            30.0 * flaps,
++            peaks.join(" "),
++            if e.ap.enabled { "" } else { ", the autopilot off" }
 +        )
 +    });
 +    println!("{}", lines.join("\n"));
