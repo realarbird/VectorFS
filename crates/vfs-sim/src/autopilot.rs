@@ -26,6 +26,10 @@ impl PID {
         self.update_with_feed_forward(error, dt, 0.0)
     }
     pub fn update_with_feed_forward(&mut self, error: f64, dt: f64, feed_forward: f64) -> f64 {
+        self.update_with_gain(self.kp, error, dt, feed_forward)
+    }
+    /// With `kp` in place of the controller's own.
+    fn update_with_gain(&mut self, kp: f64, error: f64, dt: f64, feed_forward: f64) -> f64 {
         let rate = match self.last {
             None => 0.0,
             Some(last) => (error - last) / dt,
@@ -36,7 +40,7 @@ impl PID {
             -self.limit / max(self.ki, 1e-6),
             self.limit / max(self.ki, 1e-6),
         );
-        let raw = self.kp * error + self.ki * next + self.kd * rate + feed_forward;
+        let raw = kp * error + self.ki * next + self.kd * rate + feed_forward;
         let out = clamp(raw, self.minimum, self.limit);
         let sign = |x: f64| {
             if x == 0.0 {
@@ -53,6 +57,25 @@ impl PID {
         out
     }
 }
+/// The heading hold's gain on the bank's error.
+const BANK_GAIN: f64 = 2.5;
+/// With the strip group: the airplane's own yaw and roll swing grows under 70 kt with the whole of it
+/// (m7-strip-heading-hold.md, option 1).
+const STRIPS_BANK_GAIN: f64 = 1.25;
+#[cfg(test)]
+thread_local! {
+    /// Test-only: the gain in place of the aircraft's, to compare the two on the strips.
+    pub(crate) static BANK_GAIN_OVER: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+/// `a`'s own gain, read at each use and kept nowhere, so that no reset, replay or change of the
+/// aircraft can leave another's behind.
+fn bank_gain(a: &AircraftDefinition) -> f64 {
+    #[cfg(test)]
+    if let Some(gain) = BANK_GAIN_OVER.with(std::cell::Cell::get) {
+        return gain;
+    }
+    if a.flight_model.as_ref().is_some_and(|m| m.strips.is_some()) { STRIPS_BANK_GAIN } else { BANK_GAIN }
+}
 #[derive(Debug, Clone)]
 pub struct Autopilot {
     roll: PID,
@@ -65,7 +88,7 @@ pub struct Autopilot {
 impl Default for Autopilot {
     fn default() -> Self {
         Self {
-            roll: PID::new(2.5, 0.15, 0.4, 0.7),
+            roll: PID::new(BANK_GAIN, 0.15, 0.4, 0.7),
             pitch: PID::new(3.2, 0.35, 0.55, 0.65),
             speed: PID::with_minimum(0.07, 0.012, 0.0, 1.0, 0.0),
             active: false,
@@ -85,8 +108,30 @@ impl Autopilot {
         self.active = false;
         self.reference = None;
     }
+    /// An aircraft without the strips. The engine calls [`Autopilot::update_on`].
     pub fn update(
         &mut self,
+        command: &mut AutopilotCommand,
+        input: &Controls,
+        s: &SensorFrame,
+        dt: f64,
+    ) -> Result<Controls, SimError> {
+        self.update_with(BANK_GAIN, command, input, s, dt)
+    }
+    /// The controls for `a` at `s`.
+    pub(crate) fn update_on(
+        &mut self,
+        a: &AircraftDefinition,
+        command: &mut AutopilotCommand,
+        input: &Controls,
+        s: &SensorFrame,
+        dt: f64,
+    ) -> Result<Controls, SimError> {
+        self.update_with(bank_gain(a), command, input, s, dt)
+    }
+    fn update_with(
+        &mut self,
+        bank_gain: f64,
         command: &mut AutopilotCommand,
         input: &Controls,
         s: &SensorFrame,
@@ -128,7 +173,8 @@ impl Autopilot {
         let mut output = *input;
         if command.heading_hold {
             let bank = clamp(wrap_pi((command.heading - s.heading) * DEG) * 1.4, -25.0 * DEG, 25.0 * DEG);
-            output.aileron = clamp(reference.aileron + self.roll.update(bank - s.roll, dt), -1.0, 1.0);
+            let roll = self.roll.update_with_gain(bank_gain, bank - s.roll, dt, 0.0);
+            output.aileron = clamp(reference.aileron + roll, -1.0, 1.0);
             output.rudder = clamp(reference.rudder + 2.5 * s.beta - 0.6 * s.yaw_rate, -1.0, 1.0);
         }
         if command.vertical_mode != VerticalMode::Off {

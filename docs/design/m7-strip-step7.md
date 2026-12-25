@@ -370,3 +370,26 @@ Antigravity still has the last word on all of it.
 
 **A correction to the table of changed tests (25 December, before the trim's code).** I had S2 changing only in 7b. With the guard on it also says that no entry point can build a state with the group, and building one is what 7a adds. It's the slip
 step 6 made with the same test. The new row is above. `trim_installed` and `create_state` take the released pair only; the one without wind stays refused, guard or not.
+
+## The search behind the table (25 December, before the gain's and the crash rule's code)
+
+The lead asked for this after S2 was missed twice. I searched `gate_s.rs` and `gate_t.rs` for every assertion that something is refused, isn't built or pauses. Each one that runs with the guard on is here, and so are the ones that say what the guard itself does.
+
+| Test | What it says | 7a | 7b |
+| --- | --- | --- | --- |
+| S2 | Guard on: the group alone and the memory alone are refused by `from_state`, `reset`, `step` and `advance` | No | No |
+| S2 | Guard on: no entry point builds a state for either pair | **Yes:** the pair with wind is built | The pair without wind: as the first table says |
+| S2 | Guard on: the factory's own recording, under the group's names, is refused | No | No |
+| S2 | Guard on: a surface with no strips, a short memory, one that isn't finite, the factory's ID, and no ground group are refused | No | No |
+| S2 | Guard off, or dropped: all of it is refused, the pair's own recording too | No | **Yes,** as the first table says |
+| S2, the panic | The guard and its fault are gone after a panic | No | **Yes,** if the guard stays for the pair without wind it keeps its meaning for that pair alone |
+| S6, a failed tick | A failure planted in the first frame, at each stage, at each substep or in the targets pauses and commits nothing | No: its stages are 10 km up, far over the crash height | No |
+| S6, a snapshot | It comes back not valid, and doesn't pause | No | No |
+| S6, a crash | It ends as `Crashed`, with a failure planted in the targets too | No: neither dive's stages fail | No |
+| T4 | A step that waits for terrain pauses and changes nothing | No | No |
+| T5 | 21 planted failures each pause and leave nothing in the recording | No: the air's are planted 5 m up or higher | No |
+| T6 | A changed aircraft, memory or header is refused before anything is replaced | No | No |
+| T7 | Guard off: every strip recording is refused | No | **Yes,** as the first table says |
+| T8, the key | A changed definition that fails its checks isn't kept | No | No |
+
+So nothing but S2's second row changes in 7a, and the first table was right about the rest. The panic test's row is new: 7b has to say what it means then.

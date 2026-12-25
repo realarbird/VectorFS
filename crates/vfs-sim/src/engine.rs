@@ -709,7 +709,7 @@ impl SimulationEngine {
             }
             let mut controller = self.autopilot.clone();
             let actual = controller
-                .update(&mut command, &controls, &before, dt)
+                .update_on(&self.aircraft, &mut command, &controls, &before, dt)
                 .inspect_err(|_| guard(&self.capture).drop_tick())?;
             let wind = crate::wind::field::installed(&self.aircraft, base);
             let (advanced, next_wind_frame) = if let Some(wind_def) = wind {

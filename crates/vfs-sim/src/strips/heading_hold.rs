@@ -1,0 +1,398 @@
+//! The autopilot's gates on the strips, HH2 to HH6 (docs/design/m7-strip-heading-hold.md, taken over
+//! by m7-strip-step7.md, item 5). HH1 is every existing autopilot test and the corpus.
+//!
+//! The flights are the engine's, with the systems and the released pair's own trim, so that the gain
+//! is the one the engine takes from the aircraft. The bank's rms is over the last of two minutes.
+use vfs_core::flight_model::StripAerodynamicsState;
+use vfs_core::math::{DEG, Vec3, add, cross, qconj, qmul, qnormalize, rotate, sub, unrotate, wrap_pi};
+use vfs_core::types::{
+    AircraftDefinition, AutopilotCommand, Controls, EnvironmentSnapshot, SimulationState, VerticalMode,
+    Weather,
+};
+
+use super::fit::optimizer::{in_order, threads};
+use super::flight::{Flight, Harness, trim_strips};
+use super::gate_h::{FULL_FUEL, LIGHT_FUEL, condition, env, the_harness};
+use super::gate_s::{fly, installation, public};
+use super::live::Admit;
+use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
+use crate::autopilot::BANK_GAIN_OVER;
+use crate::engine::{ReplayProgress, SimulationEngine};
+use crate::sensors::read_sensors;
+use crate::trim::{InitialCondition, create_state_with_systems, trim_installed};
+use vfs_core::systems::SystemsInitialCondition;
+
+/// The gain the current model keeps.
+const TODAY: f64 = 2.5;
+const FT_8000: f64 = 2438.4;
+
+/// `f` with `gain` in place of the aircraft's own, on this thread.
+fn with_gain<T>(gain: Option<f64>, f: impl FnOnce() -> T) -> T {
+    BANK_GAIN_OVER.with(|g| g.set(gain));
+    let out = f();
+    BANK_GAIN_OVER.with(|g| g.set(None));
+    out
+}
+
+/// The current model with its wind and without its thermals, as `installation(true)` has the strips'.
+fn current() -> AircraftDefinition {
+    let mut a = trainer_m7_ground_wind();
+    a.flight_model.as_mut().unwrap().wind.as_mut().unwrap().thermals = None;
+    a
+}
+
+/// `a` trimmed level at `kt`, sea level, full fuel, flaps up.
+fn trimmed(a: AircraftDefinition, kt: f64, weather: Weather, seed: u32) -> SimulationEngine {
+    let t = trim_installed(&a, &env(), &condition(kt, FULL_FUEL, 0.0)).expect("it trims");
+    let env = EnvironmentSnapshot { weather, turbulence_seed: seed, ..env() };
+    let mut e = SimulationEngine::from_state(env, t.state, t.controls, a).expect("the engine takes it");
+    e.paused = false;
+    e
+}
+
+/// Holds the engine's heading, and its altitude and speed where asked.
+fn hold(e: &mut SimulationEngine, altitude: bool, speed: bool) {
+    let f = e.snapshot().unwrap().sensors;
+    e.ap = AutopilotCommand {
+        enabled: true,
+        heading_hold: true,
+        vertical_mode: if altitude { VerticalMode::Altitude } else { VerticalMode::Off },
+        throttle_hold: speed,
+        heading: f.heading,
+        altitude: f.altitude_indicated,
+        airspeed: f.ias,
+        ..Default::default()
+    };
+}
+
+fn rms(x: &[f64]) -> f64 {
+    (x.iter().map(|b| b * b).sum::<f64>() / x.len() as f64).sqrt()
+}
+
+/// The gain in use is the aircraft's own: the strips', half of it, with the group, and today's
+/// without; after a reset, in a replay and after a change of the engine's aircraft too.
+#[test]
+fn hh_the_gain_is_the_aircraft_s_own_at_each_use() {
+    let _admit = Admit::new();
+    // 2 s of a 30° change, as the engine's state at its end.
+    let turned = |e: &mut SimulationEngine| {
+        hold(e, true, false);
+        e.ap.heading = (e.ap.heading + 30.0) % 360.0;
+        fly(e, 240);
+        format!("{:?}", e.state)
+    };
+    let start = |a: fn() -> AircraftDefinition| trimmed(a(), 80.0, Weather::default(), 172);
+    let strips: fn() -> AircraftDefinition = || installation(true);
+    let [on_strips, on_current] = [(strips, 1.25), (current as fn() -> _, TODAY)].map(|(a, own)| {
+        let own_turn = turned(&mut start(a));
+        let [half, whole] = [1.25, TODAY].map(|g| with_gain(Some(g), || turned(&mut start(a))));
+        assert_ne!(half, whole);
+        assert_eq!(own_turn, if own == TODAY { whole } else { half }, "a gain of {own}");
+        own_turn
+    });
+
+    // One engine flies the current model, then the strips, then the current model again.
+    let mut e = start(current);
+    for (a, want) in [(strips, &on_strips), (current as fn() -> _, &on_current), (strips, &on_strips)] {
+        turned(&mut e);
+        let fresh = start(a);
+        e.aircraft = a();
+        e.reset(fresh.state.clone(), fresh.controls).unwrap();
+        e.paused = false;
+        assert_eq!(&turned(&mut e), want, "after a change of the aircraft and a reset");
+    }
+    // And a replay of it, in an engine that has flown something else.
+    let recording = e.recording().unwrap();
+    let mut other = start(strips);
+    turned(&mut other);
+    let mut session = other.begin_replay(recording).unwrap();
+    while !matches!(session.advance(&mut other, 1).unwrap(), ReplayProgress::Complete(_)) {}
+    assert_eq!(format!("{:?}", other.state), on_strips, "a replay");
+}
+
+/// Gate HH2: after 3°/s of roll in still air, with the heading held, the swing at 50 to 60 s is under
+/// 0.1° at every speed that trims from 55 to 90 kt, both fuel loads, flaps 0, 10 and 30, at sea level
+/// and 8,000 ft. The swing is half the bank's range, as in the runs before it.
+#[test]
+#[ignore = "slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands"]
+fn hh2_the_swing_dies_away() {
+    let mut cases = vec![];
+    for ft in [0.0, FT_8000] {
+        for flaps in [0.0, 1.0 / 3.0, 1.0] {
+            for fuel in [FULL_FUEL, LIGHT_FUEL] {
+                cases.extend((0..8).map(|k| (55.0 + 5.0 * f64::from(k), flaps, fuel, ft)));
+            }
+        }
+    }
+    let h = the_harness();
+    let rows = in_order(cases.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let (kt, flaps, fuel, altitude_msl) = cases[i];
+        let at = InitialCondition { altitude_msl, ..condition(kt, fuel, 0.0) };
+        let (flight, c, _) = trim_strips(&h, &env(), &at, flaps, &mut h.scratch()).ok()?;
+        let running = SystemsInitialCondition::Running;
+        let (r, rc) = create_state_with_systems(&trainer_with_systems(), &env(), &at, 0.0, running).unwrap();
+        let a = installation(true);
+        let state = SimulationState { systems: r.systems, ..flight.state };
+        let mut s = public(&a, &state, &flight.memory);
+        s.omega[0] += 3.0 * DEG;
+        let c = Controls { systems: rc.systems, ..c };
+        let mut e = SimulationEngine::from_state(env(), s, c, a).expect("the engine takes it");
+        e.paused = false;
+        hold(&mut e, false, false);
+        let banks: Vec<f64> = (0..60 * 120).map(|_| fly(&mut e, 1).sensors.roll / DEG).collect();
+        let last = &banks[50 * 120..];
+        let (low, high) = last.iter().fold((f64::MAX, f64::MIN), |(l, h), b| (l.min(*b), h.max(*b)));
+        Some((0.5 * (high - low), e.ap.enabled))
+    });
+    let (mut failures, mut flown) = (vec![], 0);
+    for (case, row) in cases.iter().zip(rows) {
+        let Some((swing, on)) = row else {
+            println!("HH2 {case:?}: no trim");
+            continue;
+        };
+        flown += 1;
+        println!("HH2 {case:?}: {swing:.4}°{}", if on { "" } else { ", and the autopilot went off" });
+        if !on || swing.is_nan() || swing >= 0.1 {
+            failures.push(case);
+        }
+    }
+    println!("HH2: {flown} of {} trim and fly, {} fail", cases.len(), failures.len());
+    assert!(flown > 80 && failures.is_empty(), "{failures:?}");
+}
+
+/// Two minutes with the heading and altitude held in `turbulence`: the last minute's rms of bank, °,
+/// or when the autopilot went off, s.
+fn rough(a: AircraftDefinition, kt: f64, turbulence: f64, seed: u32) -> Result<f64, f64> {
+    let mut e = trimmed(a, kt, Weather { turbulence, ..Weather::default() }, seed);
+    hold(&mut e, true, false);
+    let mut banks = vec![];
+    for t in 0..120 * 120 {
+        banks.push(fly(&mut e, 1).sensors.roll / DEG);
+        if !e.ap.enabled {
+            return Err(f64::from(t) / 120.0);
+        }
+    }
+    Ok(rms(&banks[60 * 120..]))
+}
+
+/// Gate HH3: in moderate and severe turbulence at 65, 75 and 90 kt the bank's rms is at most 1.1 times
+/// what today's gain gives on the strips, and the autopilot stays on wherever it does with today's.
+/// The gate is on the seed of the runs before it; two more are printed, and gate nothing.
+#[test]
+#[ignore = "slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands"]
+fn hh3_in_rough_air() {
+    let mut cases = vec![];
+    for seed in [172, 1, 2] {
+        for turbulence in [2.0 / 3.0, 1.0] {
+            cases.extend([65.0, 75.0, 90.0].map(|kt| (seed, turbulence, kt)));
+        }
+    }
+    let rows = in_order(cases.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let (seed, turbulence, kt) = cases[i];
+        [None, Some(TODAY)].map(|gain| with_gain(gain, || rough(installation(true), kt, turbulence, seed)))
+    });
+    let mut failures = vec![];
+    for (case, [own, today]) in cases.iter().zip(rows) {
+        println!("HH3 (seed, turbulence, kt) {case:?}: {own:.3?}, with today's gain {today:.3?}");
+        let fine = match (own, today) {
+            (Ok(own), Ok(today)) => own <= 1.1 * today,
+            (Err(_), Ok(_)) => false,
+            (_, Err(_)) => true,
+        };
+        if case.0 == 172 && !fine {
+            failures.push(case);
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+/// Gate HH4: in light turbulence at 60 to 90 kt the bank's rms is at most the current model's and
+/// 0.05°.
+#[test]
+#[ignore = "slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands"]
+fn hh4_in_light_turbulence_beside_the_current_model() {
+    let speeds = [60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0];
+    let rows = in_order(speeds.len(), threads(), |i| {
+        let _admit = Admit::new();
+        [installation(true), current()].map(|a| rough(a, speeds[i], 1.0 / 3.0, 172))
+    });
+    let mut failures = vec![];
+    for (kt, [strips, current]) in speeds.iter().zip(rows) {
+        println!("HH4 {kt} kt: {strips:.3?}, the current model {current:.3?}");
+        if !matches!((strips, current), (Ok(s), Ok(c)) if s <= c + 0.05) {
+            failures.push(kt);
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+/// Gate HH5: a 90° change at 65 to 90 kt in still air, the altitude and speed held, goes at most 1°
+/// past, and is within 2° for good no later than with today's gain.
+#[test]
+#[ignore = "slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands"]
+fn hh5_a_quarter_turn() {
+    let speeds = [65.0, 70.0, 75.0, 80.0, 85.0, 90.0];
+    let rows = in_order(speeds.len(), threads(), |i| {
+        let _admit = Admit::new();
+        [None, Some(TODAY)].map(|gain| {
+            with_gain(gain, || {
+                let mut e = trimmed(installation(true), speeds[i], Weather::default(), 172);
+                hold(&mut e, true, true);
+                let to = (e.ap.heading + 90.0) % 360.0;
+                fly(&mut e, 5 * 120);
+                e.ap.heading = to;
+                let errors: Vec<f64> = (0..115 * 120)
+                    .map(|_| wrap_pi((fly(&mut e, 1).sensors.heading - to) * DEG) / DEG)
+                    .collect();
+                let past = errors.iter().fold(0.0f64, |m, e| m.max(*e));
+                let within = errors.iter().rposition(|e| e.abs() > 2.0).map_or(0.0, |t| t as f64 / 120.0);
+                (past, within, e.ap.enabled)
+            })
+        })
+    });
+    let mut failures = vec![];
+    for (kt, [(past, within, on), (past_today, within_today, _)]) in speeds.iter().zip(rows) {
+        println!(
+            "HH5 {kt} kt: {past:.2}° past, within 2° after {within:.1} s; with today's gain \
+             {past_today:.2}°, {within_today:.1} s"
+        );
+        if !on || past > 1.0 || within > within_today {
+            failures.push(kt);
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+// ---------------------------------------------------------------------------------------------
+// HH6, the linear model.
+
+/// The state about a trim: a small turn of the body (3), the velocity in body axes (3), the rates
+/// (3), the elevator, aileron and rudder, and the RPM.
+const N: usize = 13;
+
+struct About<'a> {
+    h: &'a Harness,
+    env: EnvironmentSnapshot,
+    flight: Flight,
+    c: Controls,
+}
+
+impl About<'_> {
+    fn state(&self, x: &[f64; N]) -> SimulationState {
+        let s = &self.flight.state;
+        let attitude =
+            qnormalize(qmul(s.attitude, [1.0, 0.5 * x[0], 0.5 * x[1], 0.5 * x[2]])).expect("an attitude");
+        let body = add(unrotate(s.attitude, s.velocity), [x[3], x[4], x[5]]);
+        SimulationState {
+            attitude,
+            velocity: rotate(attitude, body),
+            omega: add(s.omega, [x[6], x[7], x[8]]),
+            surfaces: [s.surfaces[0] + x[9], s.surfaces[1] + x[10], s.surfaces[2] + x[11], s.surfaces[3]],
+            rpm: s.rpm + x[12],
+            ..s.clone()
+        }
+    }
+
+    fn rates(&self, s: &SimulationState, m: &StripAerodynamicsState) -> [f64; N] {
+        let d = self.h.derivatives(&self.env, s, &self.c, m, &mut self.h.scratch()).expect("its rates");
+        let turn = qmul(qconj(s.attitude), [d[6], d[7], d[8], d[9]]);
+        let turn: Vec3 = [2.0 * turn[1], 2.0 * turn[2], 2.0 * turn[3]];
+        let body = unrotate(s.attitude, s.velocity);
+        let accel = sub(unrotate(s.attitude, [d[3], d[4], d[5]]), cross(turn, body));
+        [
+            turn[0], turn[1], turn[2], accel[0], accel[1], accel[2], d[10], d[11], d[12], d[15], d[16],
+            d[17], d[14],
+        ]
+    }
+
+    fn memory(&self, s: &SimulationState) -> (Vec<f64>, Vec<f64>) {
+        let t = self.h.targets(&self.env, s, &self.c, &mut self.h.scratch()).expect("its targets");
+        ([t.tail, t.fin].concat(), [t.tail_tau, t.fin_tau].concat())
+    }
+
+    /// Roll, heading, sideslip and yaw rate, as the autopilot reads them.
+    fn read(&self, s: &SimulationState) -> [f64; 4] {
+        let f = read_sensors(s, &self.c, &self.env, &self.h.a).expect("its sensors");
+        [f.roll, wrap_pi(f.heading * DEG), f.beta, f.yaw_rate]
+    }
+
+    /// Central differences of a step `size` times (0.01°, 0.005 m/s, 0.01°/s, 0.01°, 0.1 RPM).
+    fn print(&self, size: f64) {
+        let steps: [f64; N] = std::array::from_fn(|j| {
+            size * match j {
+                0..=2 | 6..=11 => 0.01 * DEG,
+                3..=5 => 0.005,
+                _ => 0.1,
+            }
+        });
+        let at = |j: usize, by: f64| {
+            let mut x = [0.0; N];
+            x[j] = by;
+            self.state(&x)
+        };
+        let row = |name: &str, i: usize, v: &[f64]| {
+            let v: Vec<String> = v.iter().map(|x| format!("{x:.9e}")).collect();
+            println!("{name} {i} {}", v.join(" "));
+        };
+        let m = &self.flight.memory;
+        let (_, tau) = self.memory(&self.flight.state);
+        row("tau", 0, &tau);
+        for (j, h) in steps.iter().enumerate() {
+            let (up, down) = (at(j, *h), at(j, -h));
+            let slope =
+                |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| (a - b) / (2.0 * h)).collect::<Vec<_>>();
+            row("A", j, &slope(&self.rates(&up, m), &self.rates(&down, m)));
+            row("T", j, &slope(&self.memory(&up).0, &self.memory(&down).0));
+            row("C", j, &slope(&self.read(&up), &self.read(&down)));
+        }
+        let tail = m.tail_downwash_mps.len();
+        for j in 0..tau.len() {
+            let h = 0.005 * size;
+            let moved = |by: f64| {
+                let mut m = m.clone();
+                if j < tail {
+                    m.tail_downwash_mps[j] += by;
+                } else {
+                    m.fin_sidewash_mps[j - tail] += by;
+                }
+                self.rates(&self.flight.state, &m)
+            };
+            let (up, down) = (moved(h), moved(-h));
+            row("G", j, &up.iter().zip(&down).map(|(a, b)| (a - b) / (2.0 * h)).collect::<Vec<_>>());
+        }
+    }
+}
+/// Gate HH6's matrices: the linear model at 55 to 90 kt, at sea level and 8,000 ft, printed by columns
+/// for m7-strip-runs' 101-heading-hold-linear.py: the state's rates by the state (A) and by the wake's
+/// memory (G), the memory's targets by the state (T), its time constants, and what the autopilot reads
+/// by the state (C). 119-hh6.py closes the loop round them and is the gate.
+#[test]
+#[ignore = "prints HH6's matrices, by hand, in release"]
+fn hh6_the_linear_model_s_matrices() {
+    let h = the_harness();
+    for (name, altitude_msl) in [("strips", 0.0), ("strips-8000ft", FT_8000)] {
+        for kt in (0..8).map(|k| 55.0 + 5.0 * f64::from(k)) {
+            let at = InitialCondition { altitude_msl, ..condition(kt, FULL_FUEL, 0.0) };
+            let (flight, c, _) = match trim_strips(&h, &env(), &at, 0.0, &mut h.scratch()) {
+                Ok(start) => start,
+                Err(why) => {
+                    println!("# {name} {kt}: {why}");
+                    continue;
+                }
+            };
+            let about = About { h: &h, env: env(), flight, c };
+            let s = read_sensors(&about.flight.state, &c, &about.env, &h.a).expect("its sensors");
+            let l = &h.a.limits;
+            println!(
+                "case {name} kt {kt} flaps 0 fuel {FULL_FUEL} step 1 alpha {:.3} tas {:.3} aileron {:.5} rudder {:.5}",
+                s.alpha / DEG,
+                s.tas,
+                l.aileron,
+                l.rudder
+            );
+            about.print(1.0);
+        }
+    }
+}

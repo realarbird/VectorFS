@@ -55,7 +55,7 @@ pub(super) fn with_group(mut a: AircraftDefinition) -> AircraftDefinition {
 
 /// The ground installation with the group, and with the wind's if `wind`, without thermals: what
 /// they add in calm weather isn't zero.
-fn installation(wind: bool) -> AircraftDefinition {
+pub(super) fn installation(wind: bool) -> AircraftDefinition {
     if !wind {
         return with_group(trainer_m7_ground());
     }

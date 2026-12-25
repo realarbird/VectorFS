@@ -80,6 +80,8 @@ mod gate_v;
 #[cfg(test)]
 mod gate_w;
 #[cfg(test)]
+mod heading_hold;
+#[cfg(test)]
 mod legacy;
 #[cfg(test)]
 mod profile_runs;
