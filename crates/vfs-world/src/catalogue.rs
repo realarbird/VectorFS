@@ -99,6 +99,19 @@ impl Catalogue {
         Some(self.entry(found))
     }
 
+    /// The runway end `end` of the airport `ident` names, as the app draws it, and the height of
+    /// the pavement there as surveyed, metres over the sea.
+    pub(crate) fn end(&self, ident: &str, end: &str) -> Option<(Runway, f64)> {
+        let row = self.by_ident(ident)?.row();
+        let (runway, side) =
+            row.runways.iter().find_map(|r| Some((r, r.ids.iter().position(|id| same_end(id, end))?)))?;
+        let drawn = match typed(ident) {
+            Some(airport) => airport.runways.iter().find(|r| same_end(&r.id, end))?.clone(),
+            None => ends(runway).into_iter().nth(side)?,
+        };
+        Some((drawn, f64::from(runway.heights[side]) / 10.0))
+    }
+
     /// The airport with exactly this code: its ident, else its ICAO, IATA, local or GPS code.
     /// Case and the space around it don't matter.
     pub fn by_exact_code(&self, code: &str) -> Option<Entry<'_>> {
@@ -238,10 +251,8 @@ impl<'a> Entry<'a> {
     /// The airport as the app flies it, or none where no runway of it is usable. The six typed-in
     /// airports are theirs (`airport_data.rs`).
     pub fn airport(self) -> Option<Airport> {
-        // Made once: a search asks for fifty airports at a time.
-        static TYPED: OnceLock<Vec<Airport>> = OnceLock::new();
         let row = self.row();
-        if let Some(typed) = TYPED.get_or_init(airports).iter().find(|a| a.icao == row.ident) {
+        if let Some(typed) = typed(&row.ident) {
             return Some(typed.clone());
         }
         let runways: Vec<Runway> = row.runways.iter().flat_map(ends).collect();
@@ -253,6 +264,18 @@ impl<'a> Entry<'a> {
         let (lat, lon) = self.position();
         Some(Airport { icao: self.code().to_owned(), name: row.name.clone(), lat, lon, elevation, runways })
     }
+}
+
+/// Whether two names are one runway end's: the typed-in Los Angeles has "6L" for "06L".
+pub(crate) fn same_end(a: &str, b: &str) -> bool {
+    a.trim_start_matches('0') == b.trim_start_matches('0')
+}
+
+/// The typed-in airport `ident` names.
+fn typed(ident: &str) -> Option<&'static Airport> {
+    // Made once: a search asks for fifty airports at a time.
+    static TYPED: OnceLock<Vec<Airport>> = OnceLock::new();
+    TYPED.get_or_init(airports).iter().find(|a| a.icao == ident)
 }
 
 /// A row's two ends, each as the runway it starts.

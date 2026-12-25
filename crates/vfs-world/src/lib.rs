@@ -12,6 +12,7 @@ pub mod geoid;
 pub mod landcover;
 pub mod magnetic;
 pub mod pavement;
+pub mod radio;
 pub mod seed;
 pub mod stations;
 pub mod tiles;
