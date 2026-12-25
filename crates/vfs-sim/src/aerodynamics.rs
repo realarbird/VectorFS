@@ -51,6 +51,11 @@ pub fn lift_polar_with_critical(
     let attached = clamp(zero_lift + slope * alpha, -cl_max, cl_max);
     LiftPolar { cl: lerp(attached, 1.05 * fdlibm::sin(2.0 * alpha), separation), separation }
 }
+#[cfg(test)]
+thread_local! {
+    /// Test-only: how fast all the air rises, m/s, in both models' winds (m7-altitude-hold.md, AH6).
+    pub(crate) static RISING_AIR: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
 /// A continuous seeded field; RK stages never consume RNG values.
 pub fn wind_at(env: &EnvironmentSnapshot, time: f64, position: Vec3) -> Vec3 {
     let g = from_ecef(position);
@@ -61,6 +66,9 @@ pub fn wind_at(env: &EnvironmentSnapshot, time: f64, position: Vec3) -> Vec3 {
     let spatial = (position[0] + position[1] * 0.71 + position[2] * 0.19) * 0.0002;
     let gust = max(0.0, w.gust - w.wind_speed) * (0.5 + 0.5 * fdlibm::sin(time * 0.43 + phase));
     let intensity = w.turbulence * 3.0;
+    let down = intensity * 0.6 * fdlibm::sin(1.7 * time + phase * 1.9);
+    #[cfg(test)]
+    let down = down - RISING_AIR.with(std::cell::Cell::get);
     add(
         add(
             scale(
@@ -74,7 +82,7 @@ pub fn wind_at(env: &EnvironmentSnapshot, time: f64, position: Vec3) -> Vec3 {
                     + intensity * fdlibm::sin(1.13 * time - spatial + phase * 1.3),
             ),
         ),
-        scale(d, intensity * 0.6 * fdlibm::sin(1.7 * time + phase * 1.9)),
+        scale(d, down),
     )
 }
 pub fn evaluate_forces(

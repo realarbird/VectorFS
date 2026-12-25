@@ -156,12 +156,15 @@ pub(crate) fn installed<'a>(
 pub(crate) fn mean_wind_ecef_from_ned(ned: [Vec3; 3], weather: &Weather) -> Vec3 {
     let [n, e, d] = ned;
     let dir = weather.wind_direction * DEG;
+    let down = 0.0;
+    #[cfg(test)]
+    let down = down - crate::aerodynamics::RISING_AIR.with(std::cell::Cell::get);
     add(
         add(
             scale(n, -fdlibm::cos(dir) * weather.wind_speed),
             scale(e, -fdlibm::sin(dir) * weather.wind_speed),
         ),
-        scale(d, 0.0),
+        scale(d, down),
     )
 }
 

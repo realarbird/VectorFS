@@ -1,0 +1,12 @@
+# 440bfe77, at_idle, 2026-12-25T15:24:34Z
+
+running 1 test
+test strips::altitude_hold::at_idle_with_the_altitude_held ... idle, strips false, FollowedAngle: Err((31.9, 53.2)), -110 ft off, pitch 10.8°, 53.2 kt
+idle, strips false, KeptAngle: Err((44.4, 56.2)), -277 ft off, pitch 8.3°, 56.2 kt
+idle, strips true, FollowedAngle: Err((37.3, 55.2)), -116 ft off, pitch 11.0°, 55.2 kt
+idle, strips true, KeptAngle: Err((56.6, 57.4)), -324 ft off, pitch 9.0°, 57.4 kt
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 619 filtered out; finished in 12.48s
+
+exit 0

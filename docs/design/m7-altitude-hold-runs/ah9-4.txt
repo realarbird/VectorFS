@@ -1,0 +1,71 @@
+# cc8c9b8e, ah9, 2026-12-25T15:30:37Z
+
+running 1 test
+test strips::altitude_hold::ah9_a_climb_the_power_cannot_give ... AH9 (start, mode) trainer ((75.0, 0.0), VerticalSpeed)
+    law 2: under 58 kt by -4.14 of 0.00; under the start ft 0.01 of 20.00; slowest kt 62.14, not judged; the last minute's kt 62.15, not judged; its climb ft/min 2.30, not judged; gained ft 92.08, not judged
+    law 1: under 58 kt by -3.23 of 0.00; under the start ft 0.00 of 20.00; slowest kt 61.23, not judged; the last minute's kt 61.23, not judged; its climb ft/min -1.22, not judged; gained ft 84.32, not judged
+AH9 (start, mode) trainer ((75.0, 0.0), Altitude)
+    law 2: under 58 kt by -4.14 of 0.00; under the start ft 0.01 of 20.00; slowest kt 62.14, not judged; the last minute's kt 62.14, not judged; its climb ft/min 2.29, not judged; gained ft 90.95, not judged
+    law 1: the autopilot let go after 85.8 s at 54.5 kt
+AH9 (start, mode) trainer ((75.0, 2438.4), VerticalSpeed)
+    law 2: under 58 kt by -3.96 of 0.00; under the start ft 0.00 of 20.00; slowest kt 61.96, not judged; the last minute's kt 62.13, not judged; its climb ft/min -12.32, not judged; gained ft 36.51, not judged
+    law 1: under 58 kt by -4.38 of 0.00; under the start ft -0.00 of 20.00; slowest kt 62.38, not judged; the last minute's kt 62.39, not judged; its climb ft/min -11.57, not judged; gained ft 44.28, not judged
+AH9 (start, mode) trainer ((75.0, 2438.4), Altitude)
+    law 2: under 58 kt by -4.00 of 0.00; under the start ft 0.01 of 20.00; slowest kt 62.00, not judged; the last minute's kt 62.13, not judged; its climb ft/min -12.22, not judged; gained ft 34.54, not judged
+    law 1: the autopilot let go after 108.2 s at 55.9 kt
+AH9 (start, mode) trainer ((90.0, 0.0), VerticalSpeed)
+    law 2: under 58 kt by -5.26 of 0.00; under the start ft 0.00 of 20.00; slowest kt 63.26, not judged; the last minute's kt 63.28, not judged; its climb ft/min 88.06, not judged; gained ft 637.62, not judged
+    law 1: under 58 kt by -15.97 of 0.00; under the start ft -0.00 of 20.00; slowest kt 73.97, not judged; the last minute's kt 74.01, not judged; its climb ft/min 97.78, not judged; gained ft 604.89, not judged
+AH9 (start, mode) trainer ((90.0, 0.0), Altitude)
+    law 2: under 58 kt by -4.79 of 0.00; under the start ft 0.01 of 20.00; slowest kt 62.79, not judged; the last minute's kt 62.80, not judged; its climb ft/min 86.03, not judged; gained ft 631.78, not judged
+    law 1: under 58 kt by -6.57 of 0.00; under the start ft 0.00 of 20.00; slowest kt 64.57, not judged; the last minute's kt 64.59, not judged; its climb ft/min 92.58, not judged; gained ft 657.45, not judged
+AH9 (start, mode) trainer ((90.0, 2438.4), VerticalSpeed)
+    law 2: under 58 kt by -4.89 of 0.00; under the start ft -0.00 of 20.00; slowest kt 62.89, not judged; the last minute's kt 62.91, not judged; its climb ft/min 60.33, not judged; gained ft 574.19, not judged
+    law 1: under 58 kt by -17.04 of 0.00; under the start ft -0.01 of 20.00; slowest kt 75.04, not judged; the last minute's kt 75.10, not judged; its climb ft/min 81.06, not judged; gained ft 557.09, not judged
+AH9 (start, mode) trainer ((90.0, 2438.4), Altitude)
+    law 2: under 58 kt by -4.57 of 0.00; under the start ft 0.00 of 20.00; slowest kt 62.57, not judged; the last minute's kt 62.59, not judged; its climb ft/min 58.75, not judged; gained ft 565.67, not judged
+    law 1: under 58 kt by -8.41 of 0.00; under the start ft -0.00 of 20.00; slowest kt 66.41, not judged; the last minute's kt 66.46, not judged; its climb ft/min 74.15, not judged; gained ft 616.96, not judged
+AH9 (start, mode) strips ((75.0, 0.0), VerticalSpeed) FAILS
+    law 2: under 58 kt by -4.12 of 0.00; under the start ft 31.28 of 20.00; slowest kt 62.12, not judged; the last minute's kt 62.44, not judged; its climb ft/min -21.78, not judged; gained ft -31.28, not judged
+    law 1: under 58 kt by -2.33 of 0.00; under the start ft 60.23 of 20.00; slowest kt 60.33, not judged; the last minute's kt 60.33, not judged; its climb ft/min -32.15, not judged; gained ft -60.23, not judged
+AH9 (start, mode) strips ((75.0, 0.0), Altitude) FAILS
+    law 2: under 58 kt by -4.31 of 0.00; under the start ft 32.51 of 20.00; slowest kt 62.31, not judged; the last minute's kt 62.44, not judged; its climb ft/min -21.76, not judged; gained ft -32.51, not judged
+    law 1: under 58 kt by 3.62 of 0.00; under the start ft 355.61 of 20.00; slowest kt 54.38, not judged; the last minute's kt 54.39, not judged; its climb ft/min -103.11, not judged; gained ft -355.61, not judged
+AH9 (start, mode) strips ((75.0, 2438.4), VerticalSpeed) FAILS
+    law 2: under 58 kt by -4.07 of 0.00; under the start ft 112.73 of 20.00; slowest kt 62.07, not judged; the last minute's kt 62.48, not judged; its climb ft/min -39.21, not judged; gained ft -112.73, not judged
+    law 1: under 58 kt by -3.46 of 0.00; under the start ft 124.31 of 20.00; slowest kt 61.46, not judged; the last minute's kt 61.52, not judged; its climb ft/min -45.03, not judged; gained ft -124.31, not judged
+AH9 (start, mode) strips ((75.0, 2438.4), Altitude) FAILS
+    law 2: under 58 kt by -4.26 of 0.00; under the start ft 115.05 of 20.00; slowest kt 62.26, not judged; the last minute's kt 62.48, not judged; its climb ft/min -39.08, not judged; gained ft -115.05, not judged
+    law 1: under 58 kt by 2.41 of 0.00; under the start ft 374.65 of 20.00; slowest kt 55.59, not judged; the last minute's kt 55.64, not judged; its climb ft/min -102.46, not judged; gained ft -374.65, not judged
+AH9 (start, mode) strips ((90.0, 0.0), VerticalSpeed)
+    law 2: under 58 kt by -4.56 of 0.00; under the start ft -0.00 of 20.00; slowest kt 62.56, not judged; the last minute's kt 62.58, not judged; its climb ft/min 19.10, not judged; gained ft 296.73, not judged
+    law 1: under 58 kt by -14.37 of 0.00; under the start ft -0.01 of 20.00; slowest kt 72.37, not judged; the last minute's kt 72.38, not judged; its climb ft/min 47.04, not judged; gained ft 364.61, not judged
+AH9 (start, mode) strips ((90.0, 0.0), Altitude)
+    law 2: under 58 kt by -4.42 of 0.00; under the start ft 0.00 of 20.00; slowest kt 62.42, not judged; the last minute's kt 62.48, not judged; its climb ft/min 18.69, not judged; gained ft 290.29, not judged
+    law 1: under 58 kt by -4.38 of 0.00; under the start ft -0.01 of 20.00; slowest kt 62.38, not judged; the last minute's kt 62.39, not judged; its climb ft/min 18.01, not judged; gained ft 303.66, not judged
+AH9 (start, mode) strips ((90.0, 2438.4), VerticalSpeed)
+    law 2: under 58 kt by -4.09 of 0.00; under the start ft -0.01 of 20.00; slowest kt 62.09, not judged; the last minute's kt 62.43, not judged; its climb ft/min -22.91, not judged; gained ft 141.24, not judged
+    law 1: under 58 kt by -15.37 of 0.00; under the start ft -0.02 of 20.00; slowest kt 73.37, not judged; the last minute's kt 73.39, not judged; its climb ft/min 19.35, not judged; gained ft 264.45, not judged
+AH9 (start, mode) strips ((90.0, 2438.4), Altitude)
+    law 2: under 58 kt by -4.03 of 0.00; under the start ft -0.00 of 20.00; slowest kt 62.03, not judged; the last minute's kt 62.43, not judged; its climb ft/min -22.34, not judged; gained ft 131.49, not judged
+    law 1: under 58 kt by -6.17 of 0.00; under the start ft -0.02 of 20.00; slowest kt 64.17, not judged; the last minute's kt 64.18, not judged; its climb ft/min -14.53, not judged; gained ft 183.22, not judged
+AH9 (start, mode): 16 flights, 4 fail, 0 let go on both laws
+
+thread 'strips::altitude_hold::ah9_a_climb_the_power_cannot_give' (25418) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:205:5:
+[
+    "strips ((75.0, 0.0), VerticalSpeed)",
+    "strips ((75.0, 0.0), Altitude)",
+    "strips ((75.0, 2438.4), VerticalSpeed)",
+    "strips ((75.0, 2438.4), Altitude)",
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    strips::altitude_hold::ah9_a_climb_the_power_cannot_give
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 620 filtered out; finished in 198.44s
+
+exit 101
