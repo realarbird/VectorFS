@@ -1,0 +1,15 @@
+# v8_a_start_that_has_not_stood_drops_its_nose at f7bf7768, release
+
+running 1 test
+test flight::tests::v8_a_start_that_has_not_stood_drops_its_nose ... V8 Systems, Running: the pitch moves 5.4276 degrees
+V8 Systems, ColdAndDark: the pitch moves 5.3790 degrees
+V8 M7GroundWind, Running: the pitch moves 5.5365 degrees
+V8 M7GroundWind, ColdAndDark: the pitch moves 5.5040 degrees
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 205 filtered out; finished in 2.12s
+
+
+real	0m2.122s
+user	0m2.105s
+sys	0m0.008s
