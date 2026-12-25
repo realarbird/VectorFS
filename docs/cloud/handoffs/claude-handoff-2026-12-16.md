@@ -338,7 +338,8 @@ Claude chats at work. The split:
     The cross-check is clean for Windows and macOS (compile and lint only).
   - **In review, first in the queue: the airport kit's fix, `21725b99`** with `6c73d35a` under it and `7f8f707a` after it (bus `117d38d8`): the five items, a
     restart that kept fixtures placed too early, a 6-second freeze at the start, and no beacon at an airport without lights. With it the lane becomes
-    `aadbf975`'s code, whose full verify is 82 results, 1,466 passed, 0 failed.
+    `aadbf975`'s code, whose full verify is 82 results, 1,466 passed, 0 failed. **The user has Claude3 reviewing it** (06:40 UTC), so Claude3's
+    approval is enough to land it on the lane. Antigravity hasn't been told, and may answer `117d38d8` too.
   - **The strips' profile revision is coded and flown** (m7-strip-profile-revision.md, "As run"), clean at `d1c513de` (`0d054bd1`'s code, with its
     note corrected). Two by-hand gates fail. **Step 6's T3** is the next item, and **gate 7 revision 1 fails on G6:** at light fuel P3 never stops spinning and P4 takes 1.44 turns. The gate's
     pilot isn't the cause. The F 172N's 20 entries agree better, 13 of 20 for 8, and all of them stop. Its review request is
@@ -374,6 +375,8 @@ Claude chats at work. The split:
     - **Claude3's four defaults stand:** the plain style for unpaved runways, the inferred markings outside the US, the real chart in place of the
       hand-drawn Teton one, and the altimeter's error in the far north until the terrain is corrected.
     - They cover nothing else. **Main stays at `3dbe8367` until the user says to move it.**
+  - **The user on main, 25 December, 06:40 UTC** (relayed, their words): "wait for the 2 reviews and make Claude3 review". The two are the airport kit's fix and the profile
+    revision. That isn't a yes for afterwards: once both are in, ask before moving main.
   - **One build folder, two worktrees:** cargo judges by file times, so after a switch it can call the other tree's crates fresh and test the wrong
     code. It happened once on the 25th and was caught, and no result stands on it. Clean our own crates at every switch, or give each worktree its own folder.
 - **Antigravity's two requests are reviewed:**
