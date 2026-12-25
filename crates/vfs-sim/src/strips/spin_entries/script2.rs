@@ -33,7 +33,7 @@ const LINE_FT: f64 = 300.0;
 
 /// The table's own numbers for a pair, the left entry's then the right's: V_S1 in kt, N in s
 /// ("stop after N s"; none at idle) and the height lost in ft.
-struct Trial {
+pub(super) struct Trial {
     stall_kt: [f64; 2],
     stop_after_s: Option<[f64; 2]>,
     lost_ft: [f64; 2],
@@ -44,7 +44,7 @@ const fn trial(stall_kt: [f64; 2], stop_after_s: Option<[f64; 2]>, lost_ft: [f64
 }
 
 /// Page 141, in [`ENTRIES`]'s order.
-const TRIALS: [Trial; 10] = [
+pub(super) const TRIALS: [Trial; 10] = [
     trial([45.0, 45.0], None, [200.0, 250.0]),
     trial([45.0, 43.0], None, [200.0, 250.0]),
     trial([43.0, 42.0], None, [200.0, 250.0]),
@@ -102,7 +102,7 @@ fn hold_for(stop_after_s: Option<f64>) -> f64 {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Stage {
+pub(super) enum Stage {
     Settle,
     Approach,
     Pull,
@@ -113,7 +113,7 @@ enum Stage {
 
 /// How an entry ended.
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Outcome {
+pub(super) struct Outcome {
     /// Past the break's bank or turn when the rudder went in.
     departed: bool,
     /// From the rudder's start to the lowest point, ft; a least value unless `level`.
@@ -154,10 +154,10 @@ fn state(x: &Sample, side: f64, heading: f64) -> String {
 
 /// What a flight shows its watcher each tick: its sample, the commands in effect, the stage and
 /// the seconds from the pull. It returns true to end the flight there.
-type Look<'l> = &'l mut dyn FnMut(&Sample, &Controls, Stage, f64) -> bool;
+pub(super) type Look<'l> = &'l mut dyn FnMut(&Sample, &Controls, Stage, f64) -> bool;
 
 /// One entry by the second script: how it ended, or none where `look` ended it.
-fn fly_2(
+pub(super) fn fly_2(
     h: &Harness,
     env: &EnvironmentSnapshot,
     (entry, trial): (&Pair, &Trial),

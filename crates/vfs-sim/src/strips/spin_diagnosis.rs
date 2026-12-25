@@ -59,33 +59,33 @@ fn loadings() -> Vec<(&'static str, Harness, f64)> {
 }
 
 /// One static condition: the state with no added roll, its commands and its settled memory.
-struct Still {
-    s: SimulationState,
-    c: Controls,
-    memory: StripAerodynamicsState,
+pub(super) struct Still {
+    pub(super) s: SimulationState,
+    pub(super) c: Controls,
+    pub(super) memory: StripAerodynamicsState,
     tas: f64,
     rates: Vec3,
 }
 
 /// What a sweep holds while α moves. Angles in rad, a positive β from the right.
 #[derive(Clone, Copy)]
-struct Air {
-    eas_kt: f64,
-    altitude_ft: f64,
-    throttle: f64,
-    beta: f64,
+pub(super) struct Air {
+    pub(super) eas_kt: f64,
+    pub(super) altitude_ft: f64,
+    pub(super) throttle: f64,
+    pub(super) beta: f64,
     /// The command: positive rolls right.
-    aileron: f64,
+    pub(super) aileron: f64,
     /// The body rates with no added roll.
-    rates: Vec3,
+    pub(super) rates: Vec3,
 }
 
 /// The diagnosis's own sweeps: wings level, β 0, idle, the surfaces at 0, at EAS_KT.
-const STEADY: Air =
+pub(super) const STEADY: Air =
     Air { eas_kt: EAS_KT, altitude_ft: 0.0, throttle: 0.0, beta: 0.0, aileron: 0.0, rates: [0.0; 3] };
 
 /// `air` at `alpha`, from `base`'s state, with the propeller and the memory settled.
-fn still(
+pub(super) fn still(
     h: &Harness,
     env: &EnvironmentSnapshot,
     base: &Flight,
