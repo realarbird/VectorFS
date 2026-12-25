@@ -108,15 +108,24 @@ that's on (8).
 | 4 | Pass: on the ground, the breaker out, the master off, the flight stopped, each with its own reason. |
 | 5 | Pass for seven controls, each used on every tick from ten before the drop to thirty after. |
 | 6 | Pass: twelve presses, at most one input each. The replay ends on the same bits, meddled with or not. |
-| 7 | Not run yet. The next commit to this note has it. |
+| 7 | Pass, on `0985fca8`: the full verify exits 0 with 1,501 tests passed, none failed, 140 ignored. The cross-check is clean for Windows and macOS. |
 | 8 | Pass: refused at 68 KIAS and on at 72, by the button and by the overlay, and still on as it slows through 65. |
 
 **Why ALT alone fails, and it isn't the buttons.** The simulation's altitude hold aims the nose by the vertical speed it wants
 and **the angle of attack at the moment it was switched on**, which it never updates. When the airspeed changes, the
 angle of attack does too, and the aircraft settles off by a steady amount: 132 ft high after a climb at 95 kt levels off to
 113 kt, and 134 ft low after the throttle comes back 12%. The overlay's autopilot does the same. With SPD on, the airspeed
-stays and so does the altitude. The fix is in `autopilot.rs`, which isn't this commit's to change. The test is
-in the code as frozen, marked as failing.
+stays and so does the altitude.
+
+**The gate stays as frozen, and so does the hold,** by the lead's word of 25 December. Players fly the hold today and recordings
+are replayed through it, so a fix has to be tied to the aircraft and needs its own note, after the strips' step 7a. The test is
+in the code as frozen, marked as failing. NAV and APR wait for that fix.
+
+**A question for the review:** do the buttons land with this as a known fault, which the overlay already has, or wait for
+the fix? The lead recommends landing.
+
+**Also for the review:** the plan of the strips' step 7 has the same 70 knots refusal in the simulation, for aircraft with the
+strips only. This one is in the app, for every aircraft. One of the two should go when they meet.
 
 **Planted bugs,** twelve of twelve caught:
 
