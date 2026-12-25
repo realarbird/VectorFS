@@ -1551,3 +1551,71 @@ fn the_flip_bank_reads() {
     assert_eq!(crossing(&[[8.0, -0.4, 7.0], [9.0, 0.4, 8.0]]), Some((8.5, 7.5)));
     assert_eq!(crossing(&[[8.0, -0.4, 7.0], [9.0, -0.1, 8.0]]), None);
 }
+
+/// When each of the 20 entries leaves the stall: the first time after the recovery began from
+/// which α stays under 15° for as long as the recovery lasts, and at least a second. Run 72 counted
+/// it this way (m7-wing-in-the-turn.md). It's reported beside the stop's rule, not in its place.
+#[test]
+#[ignore = "the 20 entries' time out of the stall, reported only: by hand, in release, once"]
+fn the_entries_out_of_the_stall() {
+    let (h, env) = (the_copy(&the_harness()).unwrap().0, env());
+    println!("entry: ends as (the F 172N); out of the stall after, the stop after; at the recovery's end");
+    let (mut never, mut stopless, mut agree) = (0, 0, 0);
+    for entry in &ENTRIES {
+        for right in [false, true] {
+            let mut samples = Vec::<Sample>::new();
+            let mut stopped = None::<f64>;
+            let mut watch = |_: &Flight, x: &Sample, _: &Controls, phase: Phase| match phase {
+                Phase::Recover => samples.push(*x),
+                Phase::PullOut => {
+                    stopped.get_or_insert(x.t);
+                }
+                _ => {}
+            };
+            let flown = spin_entries::fly(&h, &env, entry, right, &mut String::new(), None, Some(&mut watch));
+            let recorded = entry.recorded[usize::from(right)];
+            agree += u32::from(matches!(flown, Ok(s) if s == recorded));
+            let state = flown.map_or("no result".into(), |s| format!("{s:?}"));
+            let name = format!("{}{}", entry.number, if right { 'b' } else { 'a' });
+            let (Some(from), Some(end)) = (samples.first(), samples.last()) else {
+                println!("{name}: {state} (the F 172N {recorded:?}), no recovery");
+                continue;
+            };
+            let out = out_of_the_stall(samples.iter().map(|x| (x.t, x.alpha))).map(|t| t - from.t);
+            never += u32::from(out.is_none());
+            stopless += u32::from(stopped.is_none());
+            let word = |t: Option<f64>| t.map_or("never".into(), |t| format!("{t:.1} s"));
+            println!(
+                "{name}: {state} (the F 172N {recorded:?}); {}, {}; {:.1}°, {:.0}°/s, {:.0} kt, {:.0} ft",
+                word(out),
+                word(stopped.map(|t| t - from.t)),
+                end.alpha / DEG,
+                end.turn.abs() / DEG,
+                end.eas / KT,
+                (from.altitude - end.altitude) / 0.3048
+            );
+        }
+    }
+    println!("of 20: {never} never leave the stall, {stopless} don't stop, {agree} end as the F 172N's did");
+}
+
+/// The time from which α stays under 15° to the end, if that's at least a second before it.
+fn out_of_the_stall(samples: impl Iterator<Item = (f64, f64)>) -> Option<f64> {
+    let (mut since, mut end) = (None::<f64>, 0.0);
+    for (t, alpha) in samples {
+        since = if alpha < 15.0 * DEG { since.or(Some(t)) } else { None };
+        end = t;
+    }
+    since.filter(|s| end - s >= 0.99)
+}
+
+#[test]
+fn the_time_out_of_the_stall_reads() {
+    let read =
+        |alphas: &[f64]| out_of_the_stall(alphas.iter().enumerate().map(|(i, a)| (0.5 * i as f64, a * DEG)));
+    assert_eq!(read(&[40.0, 14.0, 13.0, 12.0]), Some(0.5));
+    assert_eq!(read(&[40.0, 14.0, 16.0, 14.0, 13.0, 12.0]), Some(1.5), "back in, it starts again");
+    assert_eq!(read(&[40.0, 30.0, 14.0, 13.0]), None, "half a second isn't a second");
+    assert_eq!(read(&[14.0, 13.0, 12.0, 15.0]), None);
+    assert_eq!(read(&[]), None);
+}

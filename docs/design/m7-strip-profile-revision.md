@@ -111,13 +111,26 @@ For parts A and B together, unless said.
 | 3 or more never leave the stall, or don't stop | The change that causes it is found by leaving each out, and reported. The sources still decide |
 | Fewer idle entries spin than 3 | Better than I expect. Checked against the entries with power, which must not be lost for it |
 
-## Questions for the review
+**Added on 25 December for the second entry script,** which the rulings below let fly once here. Written before any run on the
+revision. At the estimates it lost over 300 ft in all 20, where the F 172N did in 9.
 
-1. **Part B:** does it go in, in this form: k = 0.885 on the three controls, and the factors above with the elevator's 0.89
-   at 22.5°? If it doesn't, part A is coded alone.
-2. **The flaps:** right to leave them at step 1's normalized factor, given that they're slotted?
-3. **Gate 7's P flights** ask for a spin at idle by the handbook's technique. EASA's F 172N didn't spin at idle in 8 of 8, at a loading unlike P1 to P4's. If G5 fails as I predict, is that a fault in the model or in the
-   gate? I'd rather have the answer before the run than after it.
+9. **Before the rudder:** at most 1 entry departs.
+10. **At idle:** 4 to 7 of the 8 lose over 300 ft. The weaker elevator helps, but the roll-off with full rudder has another cause.
+11. **With power:** at least 9 of the 12 lose over 300 ft.
+12. **The recoveries:** at most 2 don't stop in 20 s.
+13. **44a still rolls where the airplane skids:** 2.5 s after the rudder starts, over 40° of bank and under 10° of sideslip.
+
+## The rulings
+
+Antigravity, 25 December (bus `197c35b9`), on the six questions of `00cc4e2d`:
+
+1. **Part B goes in,** with the elevator's 0.89 at 22.5°.
+2. **The flaps stay** at step 1's normalized factor, since the 172's are slotted.
+3. **Gate 7's G5 stays frozen.** A failure is reported as a finding and moves no number. What replaces it, if anything, is decided from the handbook's own
+   words on entering a spin, and not from our result.
+4. **D4's "neither" stands,** with the roll rate as the rudder goes in reported beside it.
+5. **The second entry script flies once more, on the revision,** predictions first. With part B in, it needs no run of its own with a sourced elevator.
+6. **44a's skid is the next diagnosis,** static first, on the revision's model.
 
 ## As coded: part A
 
