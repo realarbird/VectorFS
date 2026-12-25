@@ -403,7 +403,7 @@ impl CockpitAvionicsAtlas {
         dt: f64,
     ) -> Result<bool> {
         if let Some(snap) = snapshot {
-            self.readings.update_wired(snap, systems, &mut self.avionics, &self.runway, dt);
+            self.readings.update_wired(snap, systems, &mut self.avionics, dt);
         }
         self.render_if_changed(gpu)
     }

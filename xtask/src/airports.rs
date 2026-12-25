@@ -11,8 +11,8 @@
 //!   `scripts/airports/reference.py` writes its own answer.
 
 mod ground;
-mod rules;
-mod sources;
+pub mod rules;
+pub mod sources;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -34,12 +34,12 @@ fn folder() -> PathBuf {
     root().join("crates/vfs-world/data/airports")
 }
 
-fn read(path: &Path) -> Result<Vec<u8>, String> {
+pub fn read(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| format!("can't read {}: {e}", path.display()))
 }
 
 /// Writes `bytes`, or with `check` compares them with what's there.
-fn put(path: &Path, bytes: &[u8], check: bool) -> Result<(), String> {
+pub fn put(path: &Path, bytes: &[u8], check: bool) -> Result<(), String> {
     if check {
         return if read(path)? == bytes {
             eprintln!("{} is as made", path.display());

@@ -51,6 +51,17 @@ const LONGEST_QUERY: usize = 64;
 const ROW: f64 = 44.0;
 const ROWS: usize = 8;
 
+/// What the box says while it's empty, and what the list says when nothing is found.
+#[derive(Clone, Copy)]
+pub(crate) struct Words {
+    pub(crate) hint: &'static str,
+    pub(crate) nothing: &'static str,
+}
+
+/// The world map's.
+pub(crate) const MAP_WORDS: Words =
+    Words { hint: "Find an airport, city or coordinates…", nothing: "No airport found." };
+
 /// The search box and its results.
 #[derive(Default)]
 pub(crate) struct Finder {
@@ -149,17 +160,12 @@ impl Finder {
     }
 
     /// The box's text, or what to type while it's empty, and the results.
-    pub(crate) fn draw(&self, scene: &mut Scene, fonts: &mut UiFonts, search_box: Rect) {
+    pub(crate) fn draw(&self, scene: &mut Scene, fonts: &mut UiFonts, search_box: Rect, words: Words) {
         let x = search_box.x0 + f64::from(tokens::SP_3);
         let y = search_box.y0 + (search_box.height() - 16.0) * 0.5;
         let room = (search_box.width() - 2.0 * f64::from(tokens::SP_3)) as f32;
         if self.query.is_empty() {
-            let hint = fit(
-                fonts,
-                "Find an airport, city or coordinates…",
-                TextSpec::ui(tokens::TYPE_13, 400, tokens::INK_1),
-                room,
-            );
+            let hint = fit(fonts, words.hint, TextSpec::ui(tokens::TYPE_13, 400, tokens::INK_1), room);
             fonts.draw_text(scene, &hint, x, y, TextSpec::ui(tokens::TYPE_13, 400, tokens::INK_1), None);
         }
         let mut caret = x;
@@ -178,7 +184,7 @@ impl Finder {
         scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_RAISED, None, &card);
         if self.results.is_empty() {
             let spec = TextSpec::ui(tokens::TYPE_13, 400, tokens::INK_1);
-            let text = fit(fonts, "No airport found.", spec, room);
+            let text = fit(fonts, words.nothing, spec, room);
             fonts.draw_text(scene, &text, list.x0 + 12.0, list.y0 + 14.0, spec, None);
         }
         for (index, rect) in self.rows(list) {
@@ -220,8 +226,8 @@ impl Finder {
         let name_spec = TextSpec::ui(tokens::TYPE_13, 600, strong);
         let name = fit(fonts, &airport.name, name_spec, (x1 - name_x) as f32);
         fonts.draw_text(scene, &name, name_x, rect.y0 + 5.0, name_spec, None);
-        let what = match &airport.unusable {
-            Some(why) => why.clone(),
+        let what = match airport.station.as_ref().or(airport.unusable.as_ref()) {
+            Some(what) => what.clone(),
             None => airport.longest_runway().map_or(String::new(), |runway| {
                 let length = format_thin_grouped_int(i64::from(runway.length_ft));
                 format!("{length} ft {}", runway.surface).trim_end().to_owned()

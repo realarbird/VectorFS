@@ -10,6 +10,7 @@ mod airport_chart;
 pub mod airport_finder;
 pub mod controls_calibration;
 pub mod credits;
+mod direct_to;
 pub mod first_run;
 pub mod fonts;
 pub mod graphics_sheet;

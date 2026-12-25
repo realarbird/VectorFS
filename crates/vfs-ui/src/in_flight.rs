@@ -7,6 +7,8 @@
 //! - Pressing `K` or clicking `Checklist` opens the top-right `356 px` printed POH kneeboard card
 //!   with interactive check boxes and B612 target values.
 
+use std::sync::Arc;
+
 use taffy::prelude::*;
 use vello::Scene;
 use vello::kurbo::{Affine, BezPath, Line as KurboLine, Point, Rect as KurboRect, RoundedRect, Stroke};
@@ -14,8 +16,11 @@ use vello::peniko::Fill;
 use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 
+use crate::airport_finder::AirportSource;
+use crate::direct_to::{Asked, DirectToPane};
 use crate::fonts::{TextSpec, UiFonts};
 use crate::tokens;
+use crate::world_map::AirportChoice;
 
 /// Idle timeout in seconds before the in-flight toolbar auto-hides when no popover/kneeboard is open.
 pub const POINTER_AUTO_HIDE_SECONDS: f32 = 2.5;
@@ -108,6 +113,8 @@ pub enum InFlightAction {
     OpenWeatherAndTime,
     ToggleMute(bool),
     PauseSimulation,
+    /// A place was chosen for the GPS: [`InFlightHud::take_direct_to`] has it.
+    DirectTo,
 }
 
 /// A single row on the printed POH kneeboard checklist.
@@ -411,6 +418,9 @@ pub struct InFlightHud {
     modifiers: ModifiersState,
     cached_size: (u32, u32),
     cached_layout: InFlightLayout,
+    /// The GPS's search, while it's open, and what was last chosen from it.
+    direct_to: Option<DirectToPane>,
+    chosen: Option<AirportChoice>,
 }
 
 impl Default for InFlightHud {
@@ -440,6 +450,8 @@ impl InFlightHud {
             modifiers: ModifiersState::empty(),
             cached_size: initial_size,
             cached_layout: InFlightLayout::compute(initial_size.0, initial_size.1),
+            direct_to: None,
+            chosen: None,
         }
     }
 
@@ -448,7 +460,30 @@ impl InFlightHud {
     /// Per `docs/design/ui.md` §5.1, the toolbar stays visible while `pointer_idle_seconds < 2.5`
     /// or while the POH kneeboard is open.
     pub fn is_toolbar_visible(&self) -> bool {
-        self.kneeboard_open || self.pointer_idle_seconds < POINTER_AUTO_HIDE_SECONDS
+        self.kneeboard_open
+            || self.direct_to.is_some()
+            || self.pointer_idle_seconds < POINTER_AUTO_HIDE_SECONDS
+    }
+
+    /// Opens the GPS's search over the flight, finding what `source` has. It takes every key
+    /// until something's chosen or it's closed.
+    pub fn open_direct_to(&mut self, source: Arc<dyn AirportSource>) {
+        self.direct_to = Some(DirectToPane::new(source));
+    }
+
+    /// Types `text` into the GPS's search, as a key would. Returns whether it's open.
+    pub fn type_direct_to(&mut self, text: &str) -> bool {
+        self.direct_to.as_mut().is_some_and(|pane| pane.type_text(text))
+    }
+
+    /// Whether what's typed goes to the GPS's search and not to the flight.
+    pub fn is_typing(&self) -> bool {
+        self.direct_to.is_some()
+    }
+
+    /// What was chosen in the GPS's search, once.
+    pub fn take_direct_to(&mut self) -> Option<AirportChoice> {
+        self.chosen.take()
     }
 
     /// True while the pointer lies over an interactive HUD region (the visible toolbar or the open
@@ -461,7 +496,9 @@ impl InFlightHud {
             return false;
         };
         let contains = |r: &KurboRect| x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
-        contains(&self.cached_layout.toolbar_rect)
+        let width = f64::from(self.cached_size.0);
+        self.direct_to.as_ref().is_some_and(|pane| pane.contains((x, y).into(), width))
+            || contains(&self.cached_layout.toolbar_rect)
             || (self.kneeboard_open && contains(&self.cached_layout.kneeboard_rect))
     }
 
@@ -548,6 +585,21 @@ impl InFlightHud {
 
     /// Processes a `winit::event::WindowEvent` and returns `(visual_state_changed, triggered_action)`.
     pub fn handle_window_event(&mut self, event: &WindowEvent) -> (bool, Option<InFlightAction>) {
+        if let Some(pane) = &mut self.direct_to {
+            let at = self.cursor_position.map(Into::into);
+            match pane.handle(event, self.modifiers, at, f64::from(self.cached_size.0)) {
+                Asked::Nothing => {}
+                Asked::Taken => return (true, None),
+                Asked::Closed => {
+                    self.direct_to = None;
+                    return (true, None);
+                }
+                Asked::Chosen(place) => {
+                    (self.direct_to, self.chosen) = (None, Some(*place));
+                    return (true, Some(InFlightAction::DirectTo));
+                }
+            }
+        }
         match event {
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 self.set_scale_factor(*scale_factor);
@@ -673,6 +725,13 @@ impl InFlightHud {
     }
 
     fn encode_logical_scene(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &InFlightLayout) {
+        self.encode_hud(scene, fonts, layout);
+        if let Some(pane) = &self.direct_to {
+            pane.draw(scene, fonts, f64::from(self.cached_size.0));
+        }
+    }
+
+    fn encode_hud(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &InFlightLayout) {
         // 1. Top Mouse-Reveal Toolbar (`--night-surface` / `SLATE_1`, `1.5 px` `SLATE_RULE_STRONG` border)
         if self.is_toolbar_visible() {
             let tb_rrect = RoundedRect::from_rect(layout.toolbar_rect, tokens::RADIUS_SM);
