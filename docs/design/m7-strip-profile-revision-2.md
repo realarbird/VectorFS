@@ -226,4 +226,17 @@ between the two changes, and +2.5° is all of one. The code does what the note s
 **Something the trial also shows, in all five:** the 10° fade is as approved, and where a control lowers the limit it lets the lift come back. With 25° of elevator the table asks for no more than −0.43 of lift, and the section does stall there, at about −4°. By −14° the change has faded and the lift is the plain section's again, about −1.0.
 I don't know what a real one does there. Both of the fade's measured points are for the control up and within 9° of the stall.
 
-**For the lead:** is it form 5 instead of ruling 1? It would go to Antigravity in ruling 1's place. The tree holds ruling 1 until then, and nothing that ships has the tables.
+**The lead's ruling, 25 December, 16:03 UTC:** yes to form 5 in place of ruling 1. **It isn't approved yet.** It goes to Antigravity for ratification, with the order things happened in, and with my having chosen it after seeing run 171's table. The lift that comes back past the stall stays as approved, and is listed as open.
+
+**One more check first, fixed by the lead before it was run.** For the tail, the fin and an aileron section, at every whole degree of deflection to the stops, from 30° below to 30° above no lift in steps of 0.25°:
+- **a.** between the two stalls the lift never falls as the angle grows, except where the plain section's own lift does;
+- **b.** at each side's stall the change is the table's, to rounding.
+
+If either fails, I stop and tell the lead. If both pass, the tables go into the profile and R4 to R8 follow.
+
+**As coded** (`revision_2_the_change_between_the_stalls`), with what I had to pin down:
+- The strip with the most of the control on it. The two stalls and the stops themselves are added to the angles and deflections.
+- "Where the plain section's own does" is read strictly: where the table falls between the two angles it's read at, and those two are in order.
+- The same numbers for the rule as approved are printed beside it, for the report alone.
+
+**My prediction, before the run: b passes, and a fails** for the elevator from somewhere between 15 and 20° up, on the side it works against. At 25° that stall is only about 4° from no lift, so the whole change of 0.82 comes in over 4°, and it doesn't have the shape of the section's own curve there. I'd expect the approved rule to do no better.

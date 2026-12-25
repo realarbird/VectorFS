@@ -282,6 +282,111 @@ fn revision_2_r2_the_mirror() {
     assert!(failures.is_empty(), "R2 fails: {failures:?}");
 }
 
+// ---- The lead's check of change 4, 25 December, fixed before it was run: at every whole degree of
+// deflection to the stops, (a) between the two stalls the lift never falls as the angle grows, except
+// where the plain section's own does, and (b) at each stall the change is the table's. ----
+
+#[test]
+#[ignore = "the second profile revision's check of change 4 between the stalls: by hand, in release, once"]
+fn revision_2_the_change_between_the_stalls() {
+    let h = harness(with_the_tables);
+    let s = super::section::SectionSettings::default();
+    let mut failures = vec![];
+    for (surface, kind) in
+        [(1, StripControl::Elevator), (FIN, StripControl::Rudder), (0, StripControl::Aileron)]
+    {
+        let system = &h.p.systems[surface];
+        let at = system.controls.iter().position(|c| c.kind == kind).expect("the control");
+        let stop = system.controls[at].deflection_per_command.abs() / DEG;
+        // The strip with the most of the control on it.
+        let share = |i: usize| system.strips[i].controls.iter().find(|c| c.0 == at).map_or(0.0, |c| c.1);
+        let most = (0..system.strips.len()).max_by(|&a, &b| share(a).total_cmp(&share(b))).unwrap();
+        let strip = &system.strips[most];
+        let polar = &h.p.polars[strip.polar];
+        let zero = polar.alpha_zero_lift;
+        println!("{kind:?}: strip {most}, share {:.3}, to {stop:.2}°", share(most));
+        let whole = stop.floor() as i32;
+        let mut deflections: Vec<f64> = (-whole..=whole).filter(|&d| d != 0).map(f64::from).collect();
+        if stop > f64::from(whole) {
+            deflections.extend([-stop, stop]);
+        }
+        for d in deflections {
+            let mut commands = Commands::default();
+            match kind {
+                StripControl::Elevator => commands.elevator = d / stop,
+                StripControl::Rudder => commands.rudder = d / stop,
+                _ => commands.aileron = d / stop,
+            }
+            let c = super::solve::control_terms(system, strip, polar, &commands);
+            let [low, high] = polar.stalls(&c);
+            // (b)
+            for (stall, table) in [(low, c.lower), (high, c.upper)] {
+                let change = polar.limit_change(stall, &c, &s);
+                if (change - table).abs() > 1e-12 {
+                    failures.push(format!("{kind:?} {d}°, b: {change} at {:.2}°, not {table}", stall / DEG));
+                }
+            }
+            if !(low < zero && zero < high) {
+                failures.push(format!("{kind:?} {d}°: no lift isn't between the stalls"));
+                continue;
+            }
+            // (a), on the lead's angles between the stalls and the stalls themselves.
+            let angles: Vec<f64> = std::iter::once(low)
+                .chain(
+                    (-120..=120).map(|k| zero + 0.25 * f64::from(k) * DEG).filter(|x| low < *x && *x < high),
+                )
+                .chain([high])
+                .collect();
+            // As approved, for the report alone: over the 5° below no lift.
+            let approved = |x: f64| {
+                let rise = vfs_core::math::smoothstep(zero - 5.0 * DEG, zero, x);
+                c.upper * rise + c.lower * (1.0 - rise)
+            };
+            for (form, change) in [
+                ("this form", &(|x| polar.limit_change(x, &c, &s)) as &dyn Fn(f64) -> f64),
+                ("as approved", &approved),
+            ] {
+                let read = |x: f64| x - change(x) / polar.lift_slope;
+                let lift = |x: f64| polar.at(read(x)).cl + change(x);
+                let (mut falls, mut own, mut most) = (0, 0, (0.0f64, 0.0));
+                let mut top = (f64::NEG_INFINITY, 0.0);
+                for w in angles.windows(2) {
+                    top = if lift(w[0]) > top.0 { (lift(w[0]), w[0]) } else { top };
+                    if lift(w[1]) - lift(w[0]) < -1e-12 {
+                        // The plain section's own, where the table is read and at the same angles.
+                        let plain = |a: f64, b: f64| polar.at(b).cl < polar.at(a).cl;
+                        if plain(read(w[0]), read(w[1])) && read(w[1]) > read(w[0]) {
+                            own += 1;
+                        } else {
+                            falls += 1;
+                        }
+                    }
+                    if top.0 - lift(w[1]) > most.0 {
+                        most = (top.0 - lift(w[1]), w[1]);
+                    }
+                }
+                println!(
+                    "  {d:6.2}°, {form}: stalls at {:.2}° and {:.2}°, lift {:+.3} and {:+.3}; {falls} of {} steps \
+                     fall, and {own} where the section's own does; at most {:.3} under an earlier lift, at {:.2}°",
+                    low / DEG,
+                    high / DEG,
+                    lift(low),
+                    lift(high),
+                    angles.len() - 1,
+                    most.0,
+                    most.1 / DEG
+                );
+                if form == "this form" && falls > 0 {
+                    failures.push(format!("{kind:?} {d}°, a: {falls} steps fall"));
+                }
+            }
+        }
+    }
+    println!("{} failures", failures.len());
+    failures.iter().for_each(|f| println!("fails: {f}"));
+    assert!(failures.is_empty(), "the check of change 4 fails");
+}
+
 // ---- R4: the solver, with the controls at both stops. ----
 
 #[test]
