@@ -138,6 +138,10 @@ into one Claude chat, and asked both to stop at the closest point and write a ha
 beside the lead's `claude-handoff-2026-12-07.md` (its "Claude2" section is the older record of
 this lane). Everything below is pushed. Nothing is running and nothing is half-done.
 
+### 25 December: step 7a is coded, and stopped on two things
+
+`docs/design/m7-strip-step7.md`, "7a as run", has all of it. Gate C2 fails (21 of 18,060 dives still pause), and the rule stays as frozen until the lead or Antigravity picks A, B or C there. Step 6's T3 fails on the profile revision, from the ground solver, not from 7a. After those: the skid note's K1 to K3 (`m7-skid-or-roll.md`) on `0d054bd1`'s model, with P3's steady spin added as the lead asked and its predictions written first. New run numbers start at 137.
+
 ## Where things stand
 
 - **Branch:** `claude/affectionate-shannon-ypabrh`. The tip is this handoff's commit, on top of

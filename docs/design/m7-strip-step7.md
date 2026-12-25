@@ -1,6 +1,6 @@
 # M7 slice 2, step 7: admission, the factory and the app's switch
 
-Claude2, 25 December 2026, at the lead's request. **Status: a plan for review. Nothing is coded, and nothing here has been run.** The gates below were frozen at `124770e8`; the lead's additions, at the end, came before any code. 7a is being coded ahead of Antigravity's review, at the lead's request, and lands only after it.
+Claude2, 25 December 2026, at the lead's request. **Status: a plan for review. 7a is coded and run, and it isn't finished: gate C2 fails ("7a as run", at the end). 7b to 7d aren't coded.** The gates below were frozen at `124770e8`; the lead's additions, at the end, came before any code. 7a is being coded ahead of Antigravity's review, at the lead's request, and lands only after it.
 
 It's the last step of m7-strip-aerodynamics.md's order, the one that lets the user fly the strips. It's written against `d5d46150`: step 6 and the recording limits, on top of the profile's
 revision. Step 6 itself is still in review (`0e103bb1`), so an answer there can change this.
@@ -393,3 +393,87 @@ The lead asked for this after S2 was missed twice. I searched `gate_s.rs` and `g
 | T8, the key | A changed definition that fails its checks isn't kept | No | No |
 
 So nothing but S2's second row changes in 7a, and the first table was right about the rest. The panic test's row is new: 7b has to say what it means then.
+
+## 7a as run (25 December)
+
+**The code is five commits on `claude/vibrant-dirac-duhjqb`,** with the guard still on: the fields `e118bb44`, the trim `b2474540`, the memory `b489849c`, the gain `71c1b83f`, the crash rule `491a1b7e`. P2's digests were taken before the first, at `582a5e4d`.
+
+| Gate | Result |
+| --- | --- |
+| P1, the corpus | Pass: 8,715 checkpoints, `821a53d7…a3a99e3`, on the final code |
+| P1, the older gates | **One fails, and not from 7a:** step 6's T3, the circuit. See below |
+| P2, factors of 1 | Pass |
+| P3, factors away from 1; Q1 | Pass, within 3.8e-15 |
+| TR1 | Pass, 40 starts: residual at most 5.5e-6; in 10 s, at most 0.0067 kt, 0.004° of pitch, 0.0005° of bank |
+| TR2 | Pass: all 216 trim, in 3 steps each |
+| TR3 | Pass: 3 steps, and 4 past a failed trial |
+| M1, M2 | Pass |
+| M3 | Pass for the strips: no failure in 192 starts. **Two of the 192 didn't fly their full second,** because the ground's solver failed: cold, 5 kt from 90° and from 105° |
+| HH1 | Pass |
+| HH2 (run 130) | Pass: 96 of 96 cases trim and fly; the worst swing is 0.0024° |
+| HH3 (run 131) | Pass: the bank's rms is 0.84 to 0.97 of what today's gain gives. It holds on at 75 and 90 kt in moderate turbulence, and at 90 in severe, as today's does |
+| HH4 (run 132) | Pass: at worst 0.006° over the current model, at 90 kt. At 60 kt it's 0.42° against 1.23° |
+| HH5 (run 133) | Pass: at most 0.03° past, and within 2° sooner than with today's gain at every speed. At 65 kt it takes 15.9 s against 38.3 |
+| HH6 (runs 134 and 135) | Pass, 16 of 16: the slowest dies away at 0.117 per second, at 55 kt and 8,000 ft. With today's gain, six of the 16 grow |
+| C1 | Pass |
+| **C2 (run 136)** | **Fail: 21 of 18,060 dives still pause** |
+| C3 | Pass |
+
+**The suite:** `vfs-sim` and `vfs-core` in release, 593 passed and 5 failed. The 5 are GF3, F3, `the_replay_is_run_03_s`, `a_watched_entry_is_run_01_s` and `d7_s_entries_follow_the_plot`. They failed with the same numbers before 7a, and `0d054bd1` updates them for the revision. A full verify hasn't been run on this branch.
+
+### C2 fails, and the rule is left as it is
+
+The 21 dives are all at 86 or 88° down and 220 m/s or faster. Each pauses because the wing's solve fails at a stage a little over the crash height. In the ones I traced (300 m/s at 88°), it was at 0.409 and 0.438 m. The rule only takes failures under 0.4 m. Step 5 put the failures "under about 0.4 m at 89°", and I took that for a limit; it was a rough reading, from fewer heights.
+
+**I haven't changed the rule or the gate,** since both were frozen before the run. A probe of 303 dives, before I committed the rule, had already shown me 4 such heights, so I expected this result.
+
+**The choice, for the lead and Antigravity:**
+- **A, proposed: ask where the tick was going.** A failed solve ends the tick as a crash if its stage is under the crash height, *or* if the tick's starting height less its starting sink over the tick is. All 21 dives would have ended their tick at 0.23 to 0.29 m by that sum. Like the rule now, it changes only ticks that would have paused. A new C2 would need another grid beside this one, since the rule would have been chosen from this one's failures.
+- **B, a higher line,** 0.5 m say. It's simpler, but the number would come from the failures themselves.
+- **C, leave it.** All 21 are over 420 kt and nearly vertical, and the pause is fail-closed. C2 would then have to be recorded as failed.
+
+The rest of C2 held: 2,540 dives take the new way out, and every other one is the same to the bit as without the rule.
+
+**C1's dive has its controls at neutral.** With the trim's controls from 90 kt, as step 5 flew it, the revised profile's dive gets past the failure and crashes in the ordinary way. It starts at 2.01 m.
+
+### Step 6's T3 fails on the revision
+
+T3's circuit pauses at tick 3,008 with the **ground** contact solver's `NotConverged` (residual 1.1048975769543807e-6 m/s).
+
+| Commit | T3's circuit |
+| --- | --- |
+| The lane, `dd1c41ac` | Passes |
+| The profile revision, `0d054bd1` | Fails |
+| This branch before 7a, `582a5e4d` | Fails, with the same digits |
+| This branch with 7a | Fails, with the same digits |
+
+So it comes with the revision's data, and 7a doesn't move it. It isn't the strips' solve. It's a by-hand test, so a full verify doesn't show it.
+
+**The same solver pauses an airplane that's only parked, without the strips too.** On the landed model (`--m7-ground --m7-wind`), cold and dark on the brakes in 3 to 15 kt from near the beam, about 12 of 240 directions pause within 3 s, and a retry of the tick fails again. With the strips it's 16 of 240 (run 117). After a power cut on the brakes it's 12 of 192, and the strips fail in none (run 118). m7-solver-convergence.md doesn't cover this case. It's outside 7a, and nothing is changed for it.
+
+### Against the predictions
+
+- **TR2's steps were wrong:** 3 everywhere, not 5 to 12.
+- **C2's count was wrong:** 2,540, not 100 to 2,000. They start at 70°, not mostly at 75° and up.
+- **"The likeliest to fail is HH3 or HH6" was wrong.** Both pass. C2 failed, and I hadn't named it.
+- P1 to P3, TR1 and M3 went as predicted, but for T3.
+
+### The bugs planted
+
+- **Caught, 6 for the fields, 3 for the trim, 4 for the memory, 2 for the gain, 5 for the crash rule.** The last was first missed: C1's recording filled in the lost input from the start's own. C1 now changes the QNH before its step, and it's caught.
+- **One isn't caught, because it changes nothing:** the trim without its systems gives the same bits, since a running start's controls have to be at the engine's reference anyway (`systems/validation.rs`).
+
+### For the review
+
+**S2 changes again,** the second change to the same frozen test. Both need Antigravity's yes; it has given it for the first only.
+
+| | Before | After |
+| --- | --- | --- |
+| Step 6, approved | With the guard, the engine refuses to record or replay the pair | With the guard, the pair's recording is made and valid; once the guard drops, it's refused |
+| 7a, not ruled on | With the guard, no entry point builds a state for either pair | With the guard, every entry point builds the pair with wind and the engine flies it. The pair without wind is refused, as before |
+
+**This branch isn't the lane's code.** It has the profile revision's parts A and B under 7a. The profile's pin and P2's digests were taken on it, so on the lane alone those would have to be taken again.
+
+**Files outside `strips/` that 7a touches:** `aerodynamics.rs`, `autopilot.rs`, `engine.rs`, `ground/live.rs`, `sensors.rs`, `systems/mod.rs`, `trim.rs`, and `flight_model.rs` in `vfs-core`. The refusal under 70 kt isn't in 7a.
+
+**Run numbers.** Runs 130 to 136 were first pushed as 120 to 126, and moved because the lead's own 120 to 128 came first. Their contents are as written, so 135 names its input by the old number.
