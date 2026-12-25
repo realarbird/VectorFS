@@ -1,0 +1,75 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::fade::fade_f2_the_forces_are_continuous_at_the_fade_s_edges strips::fade::fade_f2_fails_with_a_step_at_psi_0 strips::fade::fade_f3a_the_scan_s_failing_cells_past_the_fade_are_free_air_s strips::fade::fade_f3a_fails_with_the_fade_off strips::fade::fade_f3b_every_evaluation_settles_over_the_scan strips::fade::fade_f4_the_slice_s_landing_attitudes_are_bit_identical strips::fade::fade_f4_fails_with_psi_0_at_10_degrees --include-ignored --nocapture --test-threads=1
+# commit: f3dd8fdbb97185e858af2ca4f47557d6d73b6d21, its built test program, beside a full verify
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-25T05:40:53Z
+
+running 7 tests
+test strips::fade::fade_f2_fails_with_a_step_at_psi_0 ... F2: 400 draws, 0 drawn again; 1600 evaluations, 0 fail
+F2: across ψ₀, the largest change 4.970e-2 at draw 236, bank 0.772°, h/b 0.5
+F2: across ψ₁, the largest change 0.000e0 at 
+ok
+test strips::fade::fade_f2_the_forces_are_continuous_at_the_fade_s_edges ... F2: 400 draws, 0 drawn again; 1600 evaluations, 0 fail
+F2: across ψ₀, the largest change 1.599e-8 at draw 50, bank 2.411°, h/b 0.5
+F2: across ψ₁, the largest change 1.688e-14 at draw 50, bank 2.411°, h/b 0.5
+ok
+test strips::fade::fade_f3a_fails_with_the_fade_off ... F3(a): bank 0°, θ 50°, h/b 0.5: ψ 50.000°, 600 of 600 differ
+
+thread 'strips::fade::fade_f3a_fails_with_the_fade_off' (16428) panicked at crates/vfs-sim/src/strips/evaluate.rs:319:29:
+the evaluation failed closed: the fin's solve fails: Check
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+F3(a)'s mutation: failed closed in cell 2 of the 14 evaluated, bank 0°, θ 60°, h/b 0.5, at its call 1 of 600: the evaluation failed closed: the fin's solve fails: Check
+F3(a)'s mutation: 1 cells finished before it; each one's line above gives how many of its 600 differ
+ok
+test strips::fade::fade_f3a_the_scan_s_failing_cells_past_the_fade_are_free_air_s ... F3(a): bank 0°, θ 50°, h/b 0.5: ψ 50.000°, 0 of 600 differ
+F3(a): bank 0°, θ 60°, h/b 0.5: ψ 60.000°, 0 of 600 differ
+F3(a): bank 0°, θ 70°, h/b 0.5: ψ 70.000°, 0 of 600 differ
+F3(a): bank 0°, θ 80°, h/b 0.5: ψ 80.000°, 0 of 600 differ
+F3(a): bank 0°, θ 80°, h/b 1: ψ 80.000°, 0 of 600 differ
+F3(a): bank 0°, θ 90°, h/b 0.5: ψ 90.000°, 0 of 600 differ
+F3(a): bank 0°, θ 90°, h/b 1: ψ 90.000°, 0 of 600 differ
+F3(a): bank 0°, θ 90°, h/b 1.5: ψ 90.000°, 0 of 600 differ
+F3(a): bank 30°, θ 80°, h/b 0.5: ψ 58.525°, 0 of 600 differ
+F3(a): bank 30°, θ 90°, h/b 0.5: ψ 60.000°, 0 of 600 differ
+F3(a): bank 180°, θ -90°, h/b 0.5: ψ 90.000°, 0 of 600 differ
+F3(a): bank 180°, θ -90°, h/b 1: ψ 90.000°, 0 of 600 differ
+F3(a): bank 180°, θ -90°, h/b 1.5: ψ 90.000°, 0 of 600 differ
+F3(a): bank 180°, θ -60°, h/b 0.5: ψ 60.000°, 0 of 600 differ
+F3(a): 8400 evaluations compared with free air's
+ok
+test strips::fade::fade_f3b_every_evaluation_settles_over_the_scan ... F3(b): cell 0, bank 0°, θ 50°, h/b 0.5: ψ 50.000°, 0 of 300 fail
+F3(b): cell 1, bank 0°, θ 60°, h/b 0.5: ψ 60.000°, 0 of 300 fail
+F3(b): cell 2, bank 0°, θ 70°, h/b 0.5: ψ 70.000°, 0 of 300 fail
+F3(b): cell 3, bank 0°, θ 80°, h/b 0.5: ψ 80.000°, 0 of 300 fail
+F3(b): cell 4, bank 0°, θ 80°, h/b 1: ψ 80.000°, 0 of 300 fail
+F3(b): cell 5, bank 0°, θ 90°, h/b 0.5: ψ 90.000°, 0 of 300 fail
+F3(b): cell 6, bank 0°, θ 90°, h/b 1: ψ 90.000°, 0 of 300 fail
+F3(b): cell 7, bank 0°, θ 90°, h/b 1.5: ψ 90.000°, 0 of 300 fail
+F3(b): cell 8, bank 30°, θ 80°, h/b 0.5: ψ 58.525°, 0 of 300 fail
+F3(b): cell 9, bank 30°, θ 90°, h/b 0.5: ψ 60.000°, 0 of 300 fail
+F3(b): cell 10, bank 180°, θ -90°, h/b 0.5: ψ 90.000°, 0 of 300 fail
+F3(b): cell 11, bank 180°, θ -90°, h/b 1: ψ 90.000°, 0 of 300 fail
+F3(b): cell 12, bank 180°, θ -90°, h/b 1.5: ψ 90.000°, 0 of 300 fail
+F3(b): cell 13, bank 180°, θ -60°, h/b 0.5: ψ 60.000°, 0 of 300 fail
+F3(b): cell 14, bank 180°, θ -35°, h/b 0.3: ψ 35.000°, 0 of 300 fail
+F3(b): 897 cells, 585 clear of the plane and 312 not; 175500 evaluations, 0 fail
+ok
+test strips::fade::fade_f4_fails_with_psi_0_at_10_degrees ... F4: the diagnostic's ground slice: 15300 evaluations, 4320 differ
+F4: slice gate 4's ground cases at (12, 6, 6): 24 evaluations, 0 differ
+F4: slice gate 4's ground cases at (16, 8, 8): 24 evaluations, 0 differ
+F4: slice gate 4's ground cases at (32, 16, 16): 24 evaluations, 0 differ
+F4: item 6's ground checks: 40 evaluations, 0 differ
+F4: landing draws: 2,000, 1009 drawn again, the largest ψ 19.773°
+F4: the landing draws: 8000 evaluations, 1952 differ
+ok
+test strips::fade::fade_f4_the_slice_s_landing_attitudes_are_bit_identical ... F4: the diagnostic's ground slice: 15300 evaluations, 0 differ
+F4: slice gate 4's ground cases at (12, 6, 6): 24 evaluations, 0 differ
+F4: slice gate 4's ground cases at (16, 8, 8): 24 evaluations, 0 differ
+F4: slice gate 4's ground cases at (32, 16, 16): 24 evaluations, 0 differ
+F4: item 6's ground checks: 40 evaluations, 0 differ
+F4: landing draws: 2,000, 1009 drawn again, the largest ψ 19.773°
+F4: the landing draws: 8000 evaluations, 0 differ
+ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 554 filtered out; finished in 133.37s
+
+# exit: 0, 2026-12-25T05:43:06Z
