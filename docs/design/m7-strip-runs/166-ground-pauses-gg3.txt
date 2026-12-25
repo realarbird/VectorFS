@@ -1,0 +1,28 @@
+# command: cargo test --release --locked -p vfs-sim --lib gg3_ordinary_taxiing -- --ignored --nocapture
+# on: b24a6096, from a copy of its test binary
+# started: 15:42 UTC
+
+running 1 test
+test strips::gate_gg::gg3_ordinary_taxiing has been running for over 60 seconds
+GG3: 256 flights, 1843456 ticks, 0 crashed; 14 have a solve that goes on, in 560 ticks; 2114 such solves, by rounds 2: 2114; at most 2.9e-7 m/s left
+GG3: what they were doing: {"slow, held, stop": 2114}
+GG3: the worst tick adds 4 rounds: tick 878 of flight 254, 2.859 ms, where with 48 sweeps it stops after 1.361 ms
+GG3 fails: no strips, 20 kt from 45°, gusts, the taxi: 16 of its 7201 ticks have a solve that goes on
+GG3 fails: strips, 20 kt from 67.5°, the taxi: 165 of its 7201 ticks have a solve that goes on
+GG3 fails: strips, 20 kt from 90°, the taxi: 332 of its 7201 ticks have a solve that goes on
+GG3 fails: strips, 20 kt from 90°, gusts, the taxi: 30 of its 7201 ticks have a solve that goes on
+
+thread 'strips::gate_gg::gg3_ordinary_taxiing' (32662) panicked at crates/vfs-sim/src/strips/gate_gg.rs:208:9:
+GG3: 4 failures
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test strips::gate_gg::gg3_ordinary_taxiing ... FAILED
+
+failures:
+
+failures:
+    strips::gate_gg::gg3_ordinary_taxiing
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 645 filtered out; finished in 1335.83s
+
+# exit 101
+# ended: 16:05 UTC
