@@ -9,6 +9,7 @@ mod builder;
 mod geometry;
 pub mod kit;
 mod kit_procedural;
+mod turf;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -22,9 +23,12 @@ use vfs_render::{
 };
 use vfs_world::airports::Airport;
 
+use turf::{TurfMesh, TurfPipelines};
+
 pub use geometry::{
     APPROACH_BEAM, BAR_BEAM, BLUE, FACADE_HEIGHT, FACADE_LUMENS, FloodMast, Geometry, Light, LightKind,
-    MAST_HEIGHT, MAST_LUMENS, MAST_SPACING, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, reciprocal,
+    MAST_HEIGHT, MAST_LUMENS, MAST_SPACING, PAPI_BEAM, TaxiwayPlan, beam, papi_colour, papi_unit_colour,
+    reciprocal,
 };
 pub use kit::{
     BuildingFootprint, EmissionProfile, FEATURED_AIRPORT_ICAOS, KJAC_LAYOUT_TOML, KitError, Layout,
@@ -75,19 +79,39 @@ struct LightInstance {
 /// white or red by the eye's angle, a flasher dark until its turn and then boosted, and a one-way
 /// lamp dimmed by how far the eye is off its beam.
 pub fn shown_colour(light: &Light, eye: DVec3, lit: Option<u32>) -> [f32; 3] {
+    shown_colour_over(geometry::geodetic_up(light.ecef), light, eye, lit)
+}
+
+/// [`shown_colour`], given the light's own up.
+fn shown_colour_over(up: DVec3, light: &Light, eye: DVec3, lit: Option<u32>) -> [f32; 3] {
     let colour = match light.kind {
         LightKind::Papi(index) => papi_colour(light.ecef, eye, index),
         LightKind::Approach(flasher) if Some(flasher) == lit => light.colour.map(|c| c * FLASH_BOOST),
         LightKind::Approach(_) => [0.0; 3],
+        LightKind::PapiUnit(setting) => papi_unit_colour(light.ecef, eye, setting),
         _ => light.colour,
     };
     let width = match light.kind {
-        LightKind::Papi(_) => PAPI_BEAM,
-        LightKind::Threshold | LightKind::End => BAR_BEAM,
+        LightKind::Papi(_) | LightKind::PapiUnit(_) => PAPI_BEAM,
+        // An edge or centreline light that shows each way its own colour is split as a threshold
+        // bar's is.
+        LightKind::Threshold | LightKind::End | LightKind::Edge | LightKind::Centreline => BAR_BEAM,
         _ => APPROACH_BEAM,
     };
-    let share = light.aim.map_or(1.0, |aim| beam(aim, light.ecef, eye, width));
+    let share = light.aim.map_or(1.0, |aim| geometry::beam_over(up, aim, light.ecef, eye, width));
     colour.map(|c| c * share)
+}
+
+/// How bright a flashing lamp of this kind is `seconds` into the flash, as a multiple of a steady
+/// one: a system's flashers one after another towards the threshold twice a second, and the pair
+/// that marks a runway's end together, as often and as long as a MALSR's. 1 for a steady lamp.
+pub fn flash(kind: LightKind, seconds: f64) -> f32 {
+    let lit = match kind {
+        LightKind::Flasher { index, of } => flashing_bar(seconds, of - 1) == index,
+        LightKind::Identifier => (seconds / FLASH_PERIOD).rem_euclid(1.0) < 0.2,
+        _ => return 1.0,
+    };
+    if lit { FLASH_BOOST } else { 0.0 }
 }
 
 /// The rotating beacon turns at 12 rpm, its white and green lenses half a turn apart, so each
@@ -318,7 +342,11 @@ struct Mesh {
     indices: wgpu::Buffer,
     index_count: u32,
     lights: Vec<Light>,
+    /// The ellipsoid's up at each light.
+    light_ups: Vec<DVec3>,
     instances: wgpu::Buffer,
+    /// The unpaved runways, where there are any.
+    turf: Option<TurfMesh>,
     /// The apron floodlight masts, one instance each, and how many.
     floods: Option<(wgpu::Buffer, u32)>,
     /// The light they send up, onto a cloud layer's base.
@@ -334,7 +362,10 @@ pub struct AirportPass {
     uniform: wgpu::Buffer,
     group: wgpu::BindGroup,
     pipelines: Hot<Pipelines>,
+    turf: TurfPipelines,
     scratch: Vec<LightInstance>,
+    /// How many lamps this frame shows the eye anything.
+    shown: u32,
     /// Seconds of frames drawn, for the approach lights' flash.
     clock: f64,
     /// Counts the meshes built, for the floodlights' light going up.
@@ -380,6 +411,7 @@ impl AirportPass {
             bind_group_layouts: &[Some(view_layout), Some(&layout), Some(&lamp_light)],
             immediate_size: 0,
         });
+        let turf = TurfPipelines::new(gpu, pipeline_layout.clone());
         let pipelines = Hot::new(gpu, "airport", shader_sources(), move |gpu, source| {
             pipelines(&gpu.device, &pipeline_layout, &light_layout, source)
         });
@@ -390,7 +422,9 @@ impl AirportPass {
             uniform,
             group,
             pipelines,
+            turf,
             scratch: Vec::new(),
+            shown: 0,
             clock: 0.0,
             built: 0,
         }
@@ -402,7 +436,7 @@ impl AirportPass {
 
     /// A built mesh, uploaded in place of the one drawn.
     fn upload(&mut self, gpu: &Gpu, built: Geometry) {
-        if built.indices.is_empty() {
+        if built.indices.is_empty() && built.turf.is_empty() {
             self.mesh = None;
             return;
         }
@@ -436,8 +470,10 @@ impl AirportPass {
                 wgpu::BufferUsages::INDEX,
             ),
             index_count: built.indices.len() as u32,
+            light_ups: built.lights.iter().map(|light| geometry::geodetic_up(light.ecef)).collect(),
             lights: built.lights,
             instances,
+            turf: TurfMesh::new(gpu, &built.turf),
             floods: flood_buffer(gpu, &floods),
             uplight: floods.iter().map(|lamp| lamp.uplight(built.anchor)).collect(),
             up: zenith(built.anchor),
@@ -449,6 +485,7 @@ impl AirportPass {
 impl GeometryPass for AirportPass {
     fn reload(&mut self, gpu: &Gpu, reloads: &mut Reloads) {
         self.pipelines.refresh(gpu, reloads);
+        self.turf.refresh(gpu, reloads);
     }
 
     fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
@@ -479,7 +516,7 @@ impl GeometryPass for AirportPass {
             .max();
         let lit = bars.map(|farthest| flashing_bar(self.clock, farthest));
         self.scratch.clear();
-        for light in &mesh.lights {
+        for (light, &lamp_up) in mesh.lights.iter().zip(&mesh.light_ups) {
             let colour = match light.kind {
                 LightKind::Beacon(green) => {
                     // The eye's bearing and elevation from the beacon, in its local frame.
@@ -498,8 +535,18 @@ impl GeometryPass for AirportPass {
                     };
                     light.colour.map(|c| c * share)
                 }
-                _ => shown_colour(light, view.eye_ecef, lit),
+                kind => {
+                    let flash = flash(kind, self.clock);
+                    if flash == 0.0 {
+                        continue;
+                    }
+                    shown_colour_over(lamp_up, light, view.eye_ecef, lit).map(|c| c * flash)
+                }
             };
+            // A lamp that shows this eye nothing isn't drawn.
+            if colour == [0.0; 3] {
+                continue;
+            }
             let strip = light.strip.filter(|_| light.kind.on_pavement().is_some());
             self.scratch.push(LightInstance {
                 centre: (light.ecef - mesh.anchor).as_vec3().to_array(),
@@ -512,13 +559,18 @@ impl GeometryPass for AirportPass {
                 strip_end: strip.map_or([0.0; 3], |s| (s.end - mesh.anchor).as_vec3().to_array()),
             });
         }
+        self.shown = self.scratch.len() as u32;
         gpu.queue.write_buffer(&mesh.instances, 0, bytemuck::cast_slice(&self.scratch));
     }
 
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         let Some(mesh) = &self.mesh else { return };
-        pass.set_pipeline(&self.pipelines.surface);
         pass.set_bind_group(1, &self.group, &[]);
+        // First, so pavement that crosses a grass runway covers it.
+        if let Some(turf) = &mesh.turf {
+            self.turf.draw(pass, turf);
+        }
+        pass.set_pipeline(&self.pipelines.surface);
         pass.set_vertex_buffer(0, mesh.vertices.slice(..));
         pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..mesh.index_count, 0, 0..1);
@@ -547,16 +599,16 @@ impl GeometryPass for AirportPass {
             pass.set_vertex_buffer(0, floods.slice(..));
             pass.draw(0..6, 0..*count);
         }
-        if mesh.lights.is_empty() {
+        if self.shown == 0 {
             return;
         }
         pass.set_pipeline(&self.pipelines.light);
         pass.set_vertex_buffer(0, mesh.instances.slice(..));
-        pass.draw(0..6, 0..mesh.lights.len() as u32);
+        pass.draw(0..6, 0..self.shown);
         // Their reflections in wet pavement, in REFLECTION_PIECES quads each; a dry frame's
         // vertices make no fragments.
         pass.set_pipeline(&self.pipelines.reflection);
-        pass.draw(0..6 * REFLECTION_PIECES, 0..mesh.lights.len() as u32);
+        pass.draw(0..6 * REFLECTION_PIECES, 0..self.shown);
     }
 }
 

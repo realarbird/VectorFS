@@ -447,7 +447,8 @@ impl TaxiwayPlan {
     /// The plan for a layout generated from the streamed tiles (`docs/design/m8-pavement.md`,
     /// "Drawing"): its asphalt and, with `paint_and_lights`, its yellow centrelines and blue edge
     /// lights, as at KJAC. Masts, facades, the beacon and mapped markings are KJAC's own, from its
-    /// kit and extract, and aren't drawn here.
+    /// kit and extract, and aren't drawn here. An airport whose data gives it no lights gets no
+    /// edge lights either.
     pub fn generated(airport: &Airport, layout: &PavementLayout, paint_and_lights: bool) -> Self {
         let dressing = if paint_and_lights { Dressing::PaintAndLights } else { Dressing::Asphalt };
         Self::dressed(airport, layout, dressing)
@@ -466,11 +467,13 @@ impl TaxiwayPlan {
         let runways = Runways::new(airport, &local);
         let mut plan = Self::default();
         let mut lights: Vec<Point> = Vec::new();
-        // A blue edge light at `p`, unless it would stand on pavement, by a runway, or within
-        // `MERGE` of one already placed.
+        // A blue edge light at `p`, unless the airport has no lights, or it would stand on pavement,
+        // by a runway, or within `MERGE` of one already placed.
+        let unlit = airport.unlit();
         let mut edge_light = |p: Point, plan: &mut Self| {
             let (lat, lon) = local.geodetic(p);
-            if layout.paved(lat, lon)
+            if unlit
+                || layout.paved(lat, lon)
                 || runways.near(p, RUNWAY_CLEARANCE)
                 || lights.iter().any(|&q| length(sub(p, q)) < MERGE)
             {

@@ -223,8 +223,10 @@ impl KitStructure {
             || self.id == "kjac_tower_arff"
     }
 
+    /// By its name too: an unlit airport's has no light to know it by.
     fn has_windsock(&self) -> bool {
-        matches!(self.emission_profile, Some(EmissionProfile::Windsock)) || self.id == "kjac_windsock"
+        matches!(self.emission_profile, Some(EmissionProfile::Windsock))
+            || matches!(self.id.as_str(), "kjac_windsock" | "procedural_windsock")
     }
 }
 
@@ -279,8 +281,13 @@ impl WindowKit {
         self.kit.as_mut()
     }
 
+    pub fn kit(&self) -> Option<&AirportKit> {
+        self.kit.as_ref()
+    }
+
     /// The footprints at `airport` the scenery leaves its own buildings out of.
-    pub fn exclusions(&self, airport: &Airport) -> Vec<ExclusionPolygon> {
+    #[cfg(test)]
+    fn exclusions(&self, airport: &Airport) -> Vec<ExclusionPolygon> {
         self.kit.as_ref().map_or_else(Vec::new, |kit| kit.exclusion_polygons(airport))
     }
 
@@ -1723,6 +1730,29 @@ mod tests {
         kit.begin(&kbos);
         assert!(!place(&mut kit, renderer, &kbos, None));
         assert_eq!(loaded(&kit), None);
+    }
+
+    #[test]
+    fn an_unlit_airports_windsock_is_dark_and_still_swings() {
+        let Some(mut capture) = Capture::for_test(64, 64) else { return };
+        let assets = Assets::new("kit-unlit");
+        let (gpu, renderer) = capture.parts();
+        let mut kit = WindowKit::new(renderer);
+        // A gravel strip in Alaska, and Denver.
+        for (code, windsock_lit, beacons) in [("00AN", false, 0), ("KDEN", true, 1)] {
+            let airport = find_airport(code).unwrap();
+            assert_eq!(airport.unlit(), !windsock_lit, "{code}");
+            kit.move_to(gpu, renderer, assets.root(), &airport);
+            kit.begin(&airport);
+            assert!(kit.place(gpu, renderer, assets.root(), &airport, None));
+            let structures = &kit.kit.as_ref().unwrap().structures;
+            assert_eq!(structures.len(), 1 + beacons, "{code}");
+            assert_eq!(structures.iter().filter(|s| s.has_beacon()).count(), beacons, "{code}");
+            let windsock = &structures[0];
+            assert!(windsock.has_windsock() && windsock.true_heading_rad.is_none(), "{code}");
+            let night = emission_for_profile(windsock.emission_profile, &windsock.id, 1.0);
+            assert_eq!(night != Emission::dark(), windsock_lit, "{code}");
+        }
     }
 
     /// The review of b42c299b, item 1.

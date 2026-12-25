@@ -141,6 +141,10 @@ sign-off):
        come during the last one. Fixtures that would stand where they stand are kept.
      - **`PavementLoad` keeps each tile's building footprints as it comes,** whatever becomes of the
        layout. One lost tile takes only its own buildings with it.
+     - **An airport whose data gives it no light of any kind** (`Airport::unlit`) gets no beacon, and its
+       windsock no red lamp. That's 5,855 of the 13,342 airports with no curated kit.
+     - **Not yet known: water.** The placement clears runways, pavement and buildings only, so on a small
+       island or a filled shore a fixture can stand in the sea.
    - Zero visual change to KJAC or KBOS; zero new `.glb` files yet (Gates 6.1–6.3).
 2. **Step 6b — Shared Common Kit Bake (`assets-src/airports/common/`) + `xtask package` update**:
    - Headless Blender script (`build_common_kit.py`) producing the shared common `.glb` modules

@@ -104,15 +104,22 @@ pub fn procedural_kit_with_obstacles(
         return layout;
     };
 
+    // An airport whose data gives it no light of any kind has none on these either: no beacon, and a
+    // windsock without its red lamp.
+    let unlit = airport.unlit();
+
     // 1. Primary windsock near the primary (longest) runway's touchdown zone (~300 m from primary threshold).
     let windsock = place_windsock(&primary_frame, &obstacles);
     let windsock_quad = windsock.as_ref().map(|(_, quad)| *quad);
-    if let Some((spec, _)) = windsock {
+    if let Some((mut spec, _)) = windsock {
+        if unlit {
+            spec.emission_profile = Some(EmissionProfile::None);
+        }
         layout.structures.push(spec);
     }
 
     // 2. Rotating aerodrome beacon outside the 150 m centerline strip and pavement/building setbacks.
-    if let Some(spec) = place_beacon(&primary_frame, &obstacles, windsock_quad.as_ref()) {
+    if !unlit && let Some(spec) = place_beacon(&primary_frame, &obstacles, windsock_quad.as_ref()) {
         layout.structures.push(spec);
     }
 
@@ -665,6 +672,33 @@ pub(crate) fn quad_to_multipolygon_clearance(quad: &[[f64; 2]; 4], rings: &[Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vfs_world::catalogue::catalogue;
+
+    /// Every airport there is to fly from: a windsock at each, and a beacon where there are lights.
+    #[test]
+    fn an_unlit_airport_has_a_windsock_without_its_lamp_and_no_beacon() {
+        let (mut lit, mut unlit) = (0, 0);
+        for airport in catalogue().entries().filter_map(|entry| entry.airport()) {
+            if is_featured_airport(&airport.icao) {
+                continue;
+            }
+            let kit = procedural_kit(&airport, None, &[], true);
+            kit.validate().unwrap_or_else(|error| panic!("{}: {error}", airport.icao));
+            let has: Vec<_> = kit.structures.iter().map(|s| (s.id.as_str(), s.emission_profile)).collect();
+            if airport.unlit() {
+                unlit += 1;
+                assert_eq!(has, [("procedural_windsock", Some(EmissionProfile::None))], "{}", airport.icao);
+            } else {
+                lit += 1;
+                let both = [
+                    ("procedural_windsock", Some(EmissionProfile::Windsock)),
+                    ("procedural_beacon_tower", Some(EmissionProfile::Beacon)),
+                ];
+                assert_eq!(has, both, "{}", airport.icao);
+            }
+        }
+        assert!(lit > 7_000 && unlit > 5_000, "{lit} lit, {unlit} unlit");
+    }
 
     /// The circles only save work: every distance is the one found by measuring to everything.
     #[test]

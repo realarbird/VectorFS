@@ -15,10 +15,14 @@ use vello::kurbo::{
     Affine, BezPath, Circle, Ellipse, Line as KurboLine, Point, Rect as KurboRect, RoundedRect, Stroke,
 };
 use vello::peniko::{Color, Fill};
-use winit::event::{ElementState, KeyEvent, MouseButton, WindowEvent};
+use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 
-use crate::fonts::{TextSpec, UiFonts};
+use std::sync::Arc;
+
+use crate::airport_chart::Chart;
+use crate::airport_finder::{AirportSource, Finder, fit};
+use crate::fonts::{TextSpec, UiFonts, format_thin_grouped_int};
 use crate::tokens;
 
 /// Initial aircraft state selectable in the World-Map Flight Planner.
@@ -72,15 +76,38 @@ impl ChartLayer {
 }
 
 /// Runway summary entry for the live airport selector (true heading in degrees, dimensions in feet).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct RunwayChoice {
     pub id: String,
     pub heading_true_deg: i32,
     pub length_ft: i32,
     pub width_ft: i32,
+    /// What it's made of, or empty where nobody says.
+    pub surface: String,
+    /// Its lights, or empty where nobody says.
+    pub lights: String,
+    /// How far out a flight can start on final to it, nautical miles: 0 where terrain leaves none.
+    pub final_nm: u8,
+    /// Which of its values are estimates, or empty.
+    pub estimated: String,
 }
 
 impl RunwayChoice {
+    /// What there is to know of it in a line, but its name: size, surface, final and lights.
+    pub fn facts(&self) -> String {
+        let length = format_thin_grouped_int(i64::from(self.length_ft));
+        let mut facts = vec![format!("{length} × {} ft", self.width_ft)];
+        facts.extend([&self.surface, &self.lights].into_iter().filter(|s| !s.is_empty()).cloned());
+        facts.push(match self.final_nm {
+            0 => "no final: terrain".to_owned(),
+            nm => format!("{nm} nm final"),
+        });
+        if !self.estimated.is_empty() {
+            facts.push(format!("est. {}", self.estimated));
+        }
+        facts.join(" · ")
+    }
+
     /// Formatted briefing line with true heading labeled `T`.
     pub fn display_label(&self) -> String {
         format!(
@@ -94,13 +121,36 @@ impl RunwayChoice {
 }
 
 /// Airport summary entry for the live multi-airport selector in [`WorldMapPlanner`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct AirportChoice {
     pub icao: String,
     pub name: String,
     pub elevation_ft: i32,
     pub runways: Vec<RunwayChoice>,
+    /// Its city and country.
+    pub place: String,
+    /// Latitude and longitude, degrees.
+    pub at: [f64; 2],
+    /// Which of its runways to start with.
+    pub first_runway: usize,
+    /// Why it can't be flown from, where it can't.
+    pub unusable: Option<String>,
 }
+
+impl AirportChoice {
+    pub fn longest_runway(&self) -> Option<&RunwayChoice> {
+        self.runways.iter().rev().max_by_key(|runway| runway.length_ft)
+    }
+}
+
+/// The airport the hand-drawn Teton chart is of.
+const TETON_AIRPORT: &str = "KJAC";
+/// How many airports the sheet lists: the chosen one and those nearest it.
+const NEARBY: usize = 6;
+/// How far a pressed pointer moves before it's dragging the chart, pixels.
+const DRAG: f64 = 4.0;
+/// Runways listed under the chart: a row's height.
+const RUNWAY_ROW: f64 = 18.0;
 
 /// High-level actions emitted by the World-Map Flight Planner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -521,6 +571,16 @@ pub struct WorldMapPlanner {
     airports: Vec<AirportChoice>,
     selected_airport: usize,
     selected_runway: usize,
+    /// Every airport there is to find, where the app has given it.
+    source: Option<Arc<dyn AirportSource>>,
+    /// The `(icao, runway_id)` being flown, as the host last said it.
+    flown: Option<(String, String)>,
+    /// Whether the airports listed are still to be looked up.
+    unlisted: bool,
+    finder: Finder,
+    chart: Chart,
+    /// Where the pointer was pressed on the chart, and whether it's dragged it since.
+    pressed: Option<(Point, bool)>,
 }
 
 impl Default for WorldMapPlanner {
@@ -573,22 +633,26 @@ impl WorldMapPlanner {
 
     /// Returns the currently selected `(icao, runway, initial_state)` for launching a flight.
     pub fn selected_launch(&self) -> Option<(&str, &str, InitialAircraftState)> {
-        if let (Some(ap), Some(rwy)) = (self.selected_airport(), self.selected_runway()) {
-            return Some((ap.icao.as_str(), rwy.id.as_str(), self.initial_state));
+        let state = self.start_state();
+        if let (Some(ap), Some(rwy)) = (self.selected_airport(), self.selected_runway())
+            && !self.unlisted
+        {
+            return Some((ap.icao.as_str(), rwy.id.as_str(), state));
         }
-        self.active_launch.as_ref().map(|(icao, rwy)| (icao.as_str(), rwy.as_str(), self.initial_state))
+        self.active_launch.as_ref().map(|(icao, rwy)| (icao.as_str(), rwy.as_str(), state))
     }
 
-    /// Selects airport index `idx` (clamped), resets runway to its first runway, and updates `active_launch`.
+    /// Selects airport index `idx` (clamped), takes the runway it starts with, and updates `active_launch`.
     pub fn select_airport(&mut self, idx: usize) {
         if idx >= self.airports.len() {
             return;
         }
         self.selected_airport = idx;
-        self.selected_runway = 0;
         let ap = &self.airports[idx];
-        let rwy = ap.runways.first().map_or("", |r| r.id.as_str());
+        self.selected_runway = ap.first_runway;
+        let rwy = ap.runways.get(ap.first_runway).map_or("", |r| r.id.as_str());
         self.active_launch = Some((ap.icao.clone(), rwy.to_owned()));
+        self.chart.look_at(ap.at);
     }
 
     /// Selects runway index `idx` on the active airport and updates `active_launch`.
@@ -602,6 +666,7 @@ impl WorldMapPlanner {
     }
 
     fn sync_selection_from_launch(&mut self, icao: &str, runway: &str) {
+        self.unlisted |= self.source.is_some();
         if let Some(a_idx) = self.airports.iter().position(|a| a.icao.eq_ignore_ascii_case(icao)) {
             self.selected_airport = a_idx;
             self.selected_runway = self.airports[a_idx]
@@ -627,7 +692,8 @@ impl WorldMapPlanner {
             Some((_, rwy)) => match state {
                 InitialAircraftState::RampColdAndDark => format!("Cold & dark, Rwy {rwy}"),
                 InitialAircraftState::RunwayReady => format!("Runway {rwy} ready"),
-                InitialAircraftState::FinalApproach => format!("3 nm final, Rwy {rwy}"),
+                InitialAircraftState::FinalApproach if self.final_nm() == 0 => "No final: terrain".to_owned(),
+                InitialAircraftState::FinalApproach => format!("{} nm final, Rwy {rwy}", self.final_nm()),
             },
             None => state.segment_label().to_owned(),
         }
@@ -635,11 +701,15 @@ impl WorldMapPlanner {
 
     /// Label for the primary launch CTA, reflecting [`Self::active_launch`] when set.
     pub fn launch_button_label_for(&self, state: InitialAircraftState) -> String {
+        let final_nm = self.final_nm();
         match &self.active_launch {
             Some((icao, rwy)) => match state {
                 InitialAircraftState::RampColdAndDark => format!("Fly {icao} {rwy}, cold & dark"),
                 InitialAircraftState::RunwayReady => format!("Fly {icao} {rwy}, runway ready"),
-                InitialAircraftState::FinalApproach => format!("Fly {icao} {rwy}, 3 nm final"),
+                InitialAircraftState::FinalApproach if final_nm == 0 => {
+                    format!("Fly {icao} {rwy}, runway ready")
+                }
+                InitialAircraftState::FinalApproach => format!("Fly {icao} {rwy}, {final_nm} nm final"),
             },
             None => state.launch_button_label().to_owned(),
         }
@@ -666,7 +736,254 @@ impl WorldMapPlanner {
             airports: Vec::new(),
             selected_airport: 0,
             selected_runway: 0,
+            source: None,
+            flown: None,
+            unlisted: false,
+            finder: Finder::default(),
+            chart: Chart::default(),
+            pressed: None,
         }
+    }
+
+    /// Gives the map every airport `source` has to search, list and chart. It isn't asked for any
+    /// until the map is drawn or used.
+    pub fn set_airport_source(&mut self, source: Arc<dyn AirportSource>) {
+        self.source = Some(source);
+        self.unlisted = true;
+    }
+
+    /// The `(icao, runway)` being flown.
+    pub fn flown(&self) -> Option<(&str, &str)> {
+        self.flown.as_ref().map(|(icao, runway)| (icao.as_str(), runway.as_str()))
+    }
+
+    /// The flight is now from `icao`'s `runway`, so the map starts with it chosen. It's said every
+    /// frame, and only a new one changes the choice.
+    pub fn set_flown(&mut self, icao: &str, runway: &str) -> bool {
+        if self.flown() == Some((icao, runway)) {
+            return false;
+        }
+        self.flown = Some((icao.to_owned(), runway.to_owned()));
+        self.finder.close();
+        self.set_active_launch(icao, runway);
+        true
+    }
+
+    /// Looks up what the map shows, once it's to be seen: the chosen airport and those nearest it,
+    /// and every airport's place on the chart.
+    fn look_up(&mut self) {
+        if !self.unlisted {
+            return;
+        }
+        let Some(source) = self.source.clone() else { return };
+        self.unlisted = false;
+        if !self.chart.has_points() {
+            self.chart.set_points(source.points());
+        }
+        let (icao, runway) =
+            self.active_launch.clone().unwrap_or_else(|| (TETON_AIRPORT.to_owned(), String::new()));
+        if let Some(airport) = source.find(&icao) {
+            self.list_around(airport, source.as_ref());
+            if let Some(found) = self.airports[0].runways.iter().position(|r| r.id == runway) {
+                self.selected_runway = found;
+            }
+            self.name_launch();
+        }
+    }
+
+    /// Lists `airport`, chosen, and those nearest it, and centers the chart on it.
+    fn list_around(&mut self, airport: AirportChoice, source: &dyn AirportSource) {
+        let near = source.nearest(airport.at[0], airport.at[1], NEARBY);
+        self.chart.look_at(airport.at);
+        self.selected_airport = 0;
+        self.selected_runway = airport.first_runway.min(airport.runways.len().saturating_sub(1));
+        let others = near.into_iter().filter(|other| other.icao != airport.icao).take(NEARBY - 1);
+        let others: Vec<AirportChoice> = others.collect();
+        self.airports = std::iter::once(airport).chain(others).collect();
+    }
+
+    /// Takes the chosen airport and runway as those to launch from.
+    fn name_launch(&mut self) {
+        if let (Some(airport), Some(runway)) = (self.selected_airport(), self.selected_runway()) {
+            self.active_launch = Some((airport.icao.clone(), runway.id.clone()));
+        }
+    }
+
+    /// Chooses an airport found by searching or on the chart, unless it can't be flown from.
+    fn choose(&mut self, airport: AirportChoice) {
+        let Some(source) = self.source.clone() else { return };
+        if airport.unusable.is_some() || airport.runways.is_empty() {
+            return;
+        }
+        self.finder.close();
+        self.list_around(airport, source.as_ref());
+        self.name_launch();
+    }
+
+    /// Whether the chart is the real one: the hand-drawn Teton chart stays until its airport isn't
+    /// the one chosen, or the chart is moved.
+    fn charted(&self) -> bool {
+        self.source.is_some()
+            && (self.chart.moved || self.selected_airport().is_none_or(|a| a.icao != TETON_AIRPORT))
+    }
+
+    /// Nautical miles of final the chosen runway has: 3 for one nobody has measured.
+    fn final_nm(&self) -> u8 {
+        self.selected_runway().map_or(3, |runway| runway.final_nm)
+    }
+
+    /// The state a flight starts in: the one chosen, or on the runway where that's a final and
+    /// terrain leaves none.
+    pub fn start_state(&self) -> InitialAircraftState {
+        match self.initial_state {
+            InitialAircraftState::FinalApproach if self.final_nm() == 0 => InitialAircraftState::RunwayReady,
+            state => state,
+        }
+    }
+
+    /// Whether a point of the screen is on the chart itself, not on what stands over it.
+    fn on_chart(&self, at: Point) -> bool {
+        let layout = &self.cached_layout;
+        self.source.is_some()
+            && layout.chart_stage_rect.contains(at)
+            && !layout.search_box_rect.contains(at)
+            && !layout.layer_strip_rect.contains(at)
+            && self.finder.list_rect(layout.search_box_rect).is_none_or(|list| !list.contains(at))
+    }
+
+    /// Takes what's typed on the map: into the search box, which a letter opens. Returns whether it
+    /// was taken.
+    pub fn type_text(&mut self, text: &str) -> bool {
+        let Some(source) = self.source.clone() else { return false };
+        // Closed, a digit chooses the initial state and a space does nothing.
+        if !self.finder.focused && !text.starts_with(char::is_alphabetic) {
+            return false;
+        }
+        let typed = self.finder.type_text(text, source.as_ref());
+        self.finder.focused |= typed;
+        typed
+    }
+
+    /// Takes a key while the search box has the keyboard: whether it was taken.
+    fn finder_key(&mut self, code: KeyCode) -> bool {
+        let Some(source) = self.source.clone().filter(|_| self.finder.focused) else { return false };
+        match code {
+            KeyCode::Escape => self.finder.close(),
+            KeyCode::Backspace => self.finder.backspace(source.as_ref()),
+            KeyCode::ArrowDown => self.finder.step(1),
+            KeyCode::ArrowUp => self.finder.step(-1),
+            KeyCode::Enter | KeyCode::NumpadEnter => {
+                if let Some(found) = self.finder.highlighted().cloned() {
+                    self.choose(found);
+                } else if self.finder.query().trim().is_empty() {
+                    self.finder.close();
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Handles a press of the pointer on the search box, its results or the chart: whether it was
+    /// one.
+    fn press_chart(&mut self, at: Point) -> bool {
+        if self.source.is_none() {
+            return false;
+        }
+        let search_box = self.cached_layout.search_box_rect;
+        if search_box.contains(at) {
+            self.finder.focus();
+            return true;
+        }
+        if let Some(found) = self.finder.result_at(search_box, at).cloned() {
+            self.choose(found);
+            return true;
+        }
+        self.finder.focused = false;
+        // The real chart has nothing to switch.
+        if self.charted() && self.cached_layout.layer_strip_rect.contains(at) {
+            return true;
+        }
+        if self.on_chart(at) {
+            self.pressed = Some((at, false));
+            return true;
+        }
+        false
+    }
+
+    /// Handles the pointer's moving by `(dx, dy)` to `at` with the chart pressed: whether the chart
+    /// moved.
+    fn drag_chart(&mut self, at: Point, dx: f64, dy: f64) -> bool {
+        let Some((from, dragging)) = &mut self.pressed else { return false };
+        let stage = self.cached_layout.chart_stage_rect;
+        if *dragging {
+            self.chart.drag(stage, dx, dy);
+        } else if from.distance(at) >= DRAG {
+            *dragging = true;
+            let all = at - *from;
+            self.chart.drag(stage, all.x, all.y);
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Handles the pointer's release: a press that didn't drag picks the airport under it. Whether
+    /// one was picked.
+    fn release_chart(&mut self) -> bool {
+        let Some((at, false)) = self.pressed.take() else { return false };
+        if !self.charted() {
+            return false;
+        }
+        let stage = self.cached_layout.chart_stage_rect;
+        let picked = self.chart.pick(stage, at).map(|point| point.code.clone());
+        let found = picked.and_then(|code| self.source.as_ref()?.find(&code));
+        let some = found.is_some();
+        found.into_iter().for_each(|airport| self.choose(airport));
+        some
+    }
+
+    /// Zooms the chart in about its middle by `steps` of the wheel, or out by less than none.
+    pub fn zoom_chart(&mut self, steps: f64) {
+        let stage = self.cached_layout.chart_stage_rect;
+        self.chart.zoom(stage, stage.center(), steps);
+    }
+
+    /// Handles the wheel, `steps` up: over the results it scrolls them, over the chart it zooms.
+    fn wheel(&mut self, steps: f64) -> bool {
+        let Some((x, y)) = self.cursor_position else { return false };
+        let at = Point::new(x, y);
+        let list = self.finder.list_rect(self.cached_layout.search_box_rect);
+        if list.is_some_and(|list| list.contains(at)) {
+            self.finder.scroll(-steps.round() as isize);
+        } else if self.on_chart(at) {
+            self.chart.zoom(self.cached_layout.chart_stage_rect, at, steps);
+        } else {
+            return false;
+        }
+        true
+    }
+
+    /// Where the chosen airport's runways are listed under the real chart, each with its place in
+    /// the list: down each of up to three columns.
+    fn runway_row_rects(&self, layout: &WorldMapLayout) -> Vec<KurboRect> {
+        if !self.charted() {
+            return Vec::new();
+        }
+        let count = self.selected_airport().map_or(0, |airport| airport.runways.len());
+        let pane = layout.profile_pane_rect;
+        let (x0, x1) = (pane.x0 + f64::from(tokens::SP_6), pane.x1 - f64::from(tokens::SP_6));
+        let (y0, gap) = (pane.y0 + 40.0, 24.0);
+        let rows = ((pane.y1 - 6.0 - y0) / RUNWAY_ROW).floor().max(1.0) as usize;
+        let columns = count.div_ceil(rows).clamp(1, 3);
+        let wide = (x1 - x0 - gap * (columns - 1) as f64) / columns as f64;
+        (0..count.min(rows * columns))
+            .map(|i| {
+                let x = x0 + (i / rows) as f64 * (wide + gap);
+                let y = y0 + (i % rows) as f64 * RUNWAY_ROW;
+                KurboRect::new(x, y, x + wide, y + RUNWAY_ROW)
+            })
+            .collect()
     }
 
     fn airport_chip_rects(&self, layout: &WorldMapLayout) -> Vec<KurboRect> {
@@ -700,20 +1017,24 @@ impl WorldMapPlanner {
         let Some(ap) = self.selected_airport() else {
             return Vec::new();
         };
-        let n = ap.runways.len().min(8);
+        // One row of up to eight, or two shorter ones.
+        let n = ap.runways.len().min(16);
         if n == 0 {
             return Vec::new();
         }
         let y0 = layout.route_totals_rect.y0 - 34.0;
-        let y1 = layout.route_totals_rect.y0 - 6.0;
+        let rows = if n > 8 { 2.0 } else { 1.0 };
+        let n_row = if n > 8 { n.div_ceil(2) } else { n };
+        let tall = (28.0 - 2.0 * (rows - 1.0)) / rows;
         let x_start = layout.route_box_rect.x0 + 8.0;
         let x_end = layout.route_box_rect.x1 - 8.0;
         let gap = 4.0;
-        let w = ((x_end - x_start - gap * (n as f64 - 1.0)) / n as f64).max(28.0);
+        let w = ((x_end - x_start - gap * (n_row as f64 - 1.0)) / n_row as f64).max(28.0);
         (0..n)
             .map(|i| {
-                let x0 = x_start + (i as f64) * (w + gap);
-                KurboRect::new(x0, y0, x0 + w, y1)
+                let x0 = x_start + ((i % n_row) as f64) * (w + gap);
+                let y0 = y0 + (i / n_row) as f64 * (tall + 2.0);
+                KurboRect::new(x0, y0, x0 + w, y0 + tall)
             })
             .collect()
     }
@@ -750,6 +1071,10 @@ impl WorldMapPlanner {
         self.hovered_launch = contains(&self.cached_layout.launch_button_rect);
         self.hovered_segment = self.cached_layout.state_segment_rects.iter().position(contains);
         self.hovered_layer = self.cached_layout.layer_button_rects.iter().position(contains);
+        // The real chart has nothing yet for the other layers to show.
+        if self.charted() {
+            self.hovered_layer = None;
+        }
     }
 
     /// Processes a `winit::event::WindowEvent` and returns `(visual_state_changed, triggered_action)`.
@@ -761,6 +1086,7 @@ impl WorldMapPlanner {
         if !self.visible {
             return (false, None);
         }
+        self.look_up();
 
         match event {
             WindowEvent::ModifiersChanged(mods) => {
@@ -769,7 +1095,10 @@ impl WorldMapPlanner {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 let (x, y) = (position.x / self.scale_factor, position.y / self.scale_factor);
-                self.cursor_position = Some((x, y));
+                let (x0, y0) = self.cursor_position.replace((x, y)).unwrap_or((x, y));
+                if self.drag_chart(Point::new(x, y), x - x0, y - y0) {
+                    return (true, None);
+                }
                 let prev = (self.hovered_back, self.hovered_launch, self.hovered_segment, self.hovered_layer);
                 self.update_hover(x, y);
                 let next = (self.hovered_back, self.hovered_launch, self.hovered_segment, self.hovered_layer);
@@ -785,17 +1114,37 @@ impl WorldMapPlanner {
                 self.hovered_launch = false;
                 self.hovered_segment = None;
                 self.hovered_layer = None;
+                self.pressed = None;
                 (changed, None)
+            }
+            WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Released, .. } => {
+                (self.release_chart(), None)
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let steps = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => f64::from(*y),
+                    MouseScrollDelta::PixelDelta(by) => by.y / self.scale_factor / 40.0,
+                };
+                (self.wheel(steps), None)
             }
             WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Pressed, .. } => {
                 if self.hovered_back {
                     return (true, Some(WorldMapAction::Back));
                 }
                 if self.hovered_launch {
-                    return (true, Some(WorldMapAction::LaunchFlight(self.initial_state)));
+                    return (true, Some(WorldMapAction::LaunchFlight(self.start_state())));
                 }
                 if let Some((cx, cy)) = self.cursor_position {
                     let pt = Point::new(cx, cy);
+                    if self.press_chart(pt) {
+                        return (true, None);
+                    }
+                    let runway =
+                        self.runway_row_rects(&self.cached_layout).iter().position(|r| r.contains(pt));
+                    if let Some(idx) = runway {
+                        self.select_runway(idx);
+                        return (true, None);
+                    }
                     for (idx, rect) in self.airport_chip_rects(&self.cached_layout).into_iter().enumerate() {
                         if rect.contains(pt) {
                             self.select_airport(idx);
@@ -825,56 +1174,70 @@ impl WorldMapPlanner {
                 (false, None)
             }
             WindowEvent::KeyboardInput {
-                event: KeyEvent { physical_key: PhysicalKey::Code(code), state: ElementState::Pressed, .. },
+                event: KeyEvent { physical_key, text, state: ElementState::Pressed, .. },
                 ..
-            } => match code {
-                KeyCode::Escape => (true, Some(WorldMapAction::Back)),
-                KeyCode::Enter | KeyCode::NumpadEnter => {
-                    (true, Some(WorldMapAction::LaunchFlight(self.initial_state)))
+            } => {
+                let code = if let PhysicalKey::Code(code) = physical_key { Some(*code) } else { None };
+                if code.is_some_and(|code| self.finder_key(code)) {
+                    return (true, None);
                 }
-                KeyCode::ArrowDown if !self.airports.is_empty() => {
-                    self.select_airport((self.selected_airport + 1) % self.airports.len());
-                    (true, None)
+                // A shortcut's letter isn't typed.
+                let shortcut = self.modifiers.control_key() || self.modifiers.super_key();
+                if !shortcut && text.as_ref().is_some_and(|text| self.type_text(text)) {
+                    return (true, None);
                 }
-                KeyCode::ArrowUp if !self.airports.is_empty() => {
-                    self.select_airport(
-                        (self.selected_airport + self.airports.len() - 1) % self.airports.len(),
-                    );
-                    (true, None)
+                code.map_or((false, None), |code| self.key(code))
+            }
+            _ => (false, None),
+        }
+    }
+
+    /// Handles a key the search box didn't take.
+    fn key(&mut self, code: KeyCode) -> (bool, Option<WorldMapAction>) {
+        match code {
+            KeyCode::Escape => (true, Some(WorldMapAction::Back)),
+            KeyCode::Enter | KeyCode::NumpadEnter => {
+                (true, Some(WorldMapAction::LaunchFlight(self.start_state())))
+            }
+            KeyCode::ArrowDown if !self.airports.is_empty() => {
+                self.select_airport((self.selected_airport + 1) % self.airports.len());
+                (true, None)
+            }
+            KeyCode::ArrowUp if !self.airports.is_empty() => {
+                self.select_airport((self.selected_airport + self.airports.len() - 1) % self.airports.len());
+                (true, None)
+            }
+            KeyCode::ArrowRight => {
+                if let Some(ap) = self.selected_airport()
+                    && !ap.runways.is_empty()
+                {
+                    self.select_runway((self.selected_runway + 1) % ap.runways.len());
+                    return (true, None);
                 }
-                KeyCode::ArrowRight => {
-                    if let Some(ap) = self.selected_airport()
-                        && !ap.runways.is_empty()
-                    {
-                        self.select_runway((self.selected_runway + 1) % ap.runways.len());
-                        return (true, None);
-                    }
-                    (false, None)
+                (false, None)
+            }
+            KeyCode::ArrowLeft => {
+                if let Some(ap) = self.selected_airport()
+                    && !ap.runways.is_empty()
+                {
+                    let n = ap.runways.len();
+                    self.select_runway((self.selected_runway + n - 1) % n);
+                    return (true, None);
                 }
-                KeyCode::ArrowLeft => {
-                    if let Some(ap) = self.selected_airport()
-                        && !ap.runways.is_empty()
-                    {
-                        let n = ap.runways.len();
-                        self.select_runway((self.selected_runway + n - 1) % n);
-                        return (true, None);
-                    }
-                    (false, None)
-                }
-                KeyCode::Digit1 => {
-                    self.initial_state = InitialAircraftState::RampColdAndDark;
-                    (true, Some(WorldMapAction::SelectInitialState(self.initial_state)))
-                }
-                KeyCode::Digit2 => {
-                    self.initial_state = InitialAircraftState::RunwayReady;
-                    (true, Some(WorldMapAction::SelectInitialState(self.initial_state)))
-                }
-                KeyCode::Digit3 => {
-                    self.initial_state = InitialAircraftState::FinalApproach;
-                    (true, Some(WorldMapAction::SelectInitialState(self.initial_state)))
-                }
-                _ => (false, None),
-            },
+                (false, None)
+            }
+            KeyCode::Digit1 => {
+                self.initial_state = InitialAircraftState::RampColdAndDark;
+                (true, Some(WorldMapAction::SelectInitialState(self.initial_state)))
+            }
+            KeyCode::Digit2 => {
+                self.initial_state = InitialAircraftState::RunwayReady;
+                (true, Some(WorldMapAction::SelectInitialState(self.initial_state)))
+            }
+            KeyCode::Digit3 => {
+                self.initial_state = InitialAircraftState::FinalApproach;
+                (true, Some(WorldMapAction::SelectInitialState(self.initial_state)))
+            }
             _ => (false, None),
         }
     }
@@ -886,6 +1249,7 @@ impl WorldMapPlanner {
             return;
         }
 
+        self.look_up();
         let (logical_w, logical_h) = self.logical_size(phys_width, phys_height);
         let scale = self.scale_factor;
         let layout = self.ensure_layout(logical_w, logical_h).clone();
@@ -899,18 +1263,29 @@ impl WorldMapPlanner {
         }
     }
 
-    fn encode_logical_scene(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &WorldMapLayout) {
+    fn encode_logical_scene(&mut self, scene: &mut Scene, fonts: &mut UiFonts, layout: &WorldMapLayout) {
         let compact = layout.compact_vertical;
 
         // =========================================================================
         // 1. Right Procedural VFR Sectional Chart (`chart_stage_rect`)
         // =========================================================================
-        self.encode_sectional_chart(scene, fonts, layout);
+        let charted = self.charted();
+        if charted {
+            let chosen = self.airports.get(self.selected_airport);
+            self.chart.draw(scene, fonts, layout.chart_stage_rect, chosen);
+        } else {
+            self.encode_sectional_chart(scene, fonts, layout);
+        }
+        self.encode_chart_controls(scene, fonts, layout, charted);
 
         // =========================================================================
         // 2. Bottom Vertical Terrain Clearance Profile (`profile_pane_rect`)
         // =========================================================================
-        self.encode_profile_pane(scene, fonts, layout);
+        if charted {
+            self.encode_runways_pane(scene, fonts, layout);
+        } else {
+            self.encode_profile_pane(scene, fonts, layout);
+        }
 
         // =========================================================================
         // 3. Left POH / ICAO Flight-Plan Sheet (`sheet_rect`)
@@ -956,7 +1331,7 @@ impl WorldMapPlanner {
         );
         fonts.draw_text_right(
             scene,
-            "VFR · Teton sectional",
+            if charted { "VFR · World airports" } else { "VFR · Teton sectional" },
             content_x1,
             back_r.y0 + 7.0,
             TextSpec::ui(tokens::TYPE_12, 400, tokens::INK_2),
@@ -983,7 +1358,11 @@ impl WorldMapPlanner {
         );
         fonts.draw_text(
             scene,
-            "Click any airport, navaid, or ridge on the chart to insert a leg.",
+            if charted {
+                "Click an airport on the chart, or type to find one."
+            } else {
+                "Click any airport, navaid, or ridge on the chart to insert a leg."
+            },
             content_x0,
             title_y + if compact { 22.0 } else { 30.0 },
             TextSpec::ui(tokens::TYPE_12, 400, tokens::INK_2),
@@ -1049,7 +1428,12 @@ impl WorldMapPlanner {
                     ),
                 );
                 if rect.height() >= 30.0 {
-                    let short_name: String = ap.name.chars().take(15).collect();
+                    let short_name = if self.source.is_some() {
+                        let spec = TextSpec::ui(tokens::TYPE_11, 400, tokens::INK_1);
+                        fit(fonts, &ap.name, spec, rect.width() as f32 - 10.0)
+                    } else {
+                        ap.name.chars().take(15).collect()
+                    };
                     fonts.draw_text(
                         scene,
                         &short_name,
@@ -1089,7 +1473,7 @@ impl WorldMapPlanner {
                         scene,
                         &rwy.id,
                         rect.x0 + 5.0,
-                        rect.y0 + 6.0,
+                        rect.y0 + (0.5 * rect.height() - 8.0).max(0.0),
                         TextSpec::data(tokens::TYPE_11, 700, ink),
                         None,
                     );
@@ -1271,8 +1655,10 @@ impl WorldMapPlanner {
 
         for (idx, state) in InitialAircraftState::ALL.iter().copied().enumerate() {
             let sr = layout.state_segment_rects[idx];
-            let active = self.initial_state == state;
-            let hovered = self.hovered_segment == Some(idx);
+            let active = self.start_state() == state;
+            // Terrain leaves this runway no final to start on.
+            let shut = state == InitialAircraftState::FinalApproach && self.final_nm() == 0;
+            let hovered = self.hovered_segment == Some(idx) && !shut;
 
             if active {
                 scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SIGN_YELLOW, None, &sr);
@@ -1289,7 +1675,11 @@ impl WorldMapPlanner {
                 );
             }
 
-            let fg = if active { tokens::SIGN_YELLOW_INK } else { tokens::INK_0 };
+            let fg = match (active, shut) {
+                (true, _) => tokens::SIGN_YELLOW_INK,
+                (false, true) => tokens::INK_2,
+                (false, false) => tokens::INK_0,
+            };
             let weight = if active { 600 } else { 500 };
             let seg_label = self.segment_label_for(state);
             let shaped = fonts.shape(
@@ -1427,7 +1817,7 @@ impl WorldMapPlanner {
         let ms = layout.metar_strip_rect;
         fonts.draw_text(
             scene,
-            "Weather & time (Live METAR · 16:15 local / 22:15 UTC)",
+            if charted { "Weather & time" } else { "Weather & time (Live METAR · 16:15 local / 22:15 UTC)" },
             ms.x0,
             ms.y0 - 18.0,
             TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_1),
@@ -1449,7 +1839,7 @@ impl WorldMapPlanner {
         );
         fonts.draw_text(
             scene,
-            &self.metar_text,
+            if charted { "Set in flight, under Weather & time" } else { &self.metar_text },
             ms.x0 + f64::from(tokens::SP_3),
             ms.y0 + (ms.height() - 14.0) * 0.5,
             TextSpec::mono(tokens::TYPE_11, 400, tokens::INK_0),
@@ -1479,7 +1869,7 @@ impl WorldMapPlanner {
             None,
             &RoundedRect::from_rect(lb.inset(0.75), tokens::RADIUS_SM),
         );
-        let launch_label = self.launch_button_label_for(self.initial_state);
+        let launch_label = self.launch_button_label_for(self.start_state());
         let launch_shaped = fonts.shape(
             &launch_label,
             TextSpec::ui(tokens::TYPE_15, 600, tokens::SIGN_YELLOW_INK).with_line_height(1.15),
@@ -2009,8 +2399,16 @@ impl WorldMapPlanner {
         fonts.draw_text(scene, "0", sb_x0 - 2.0, sb_rect.y0 + 4.0, sb_spec, None);
         fonts.draw_text(scene, "5", sb_xm - 3.0, sb_rect.y0 + 4.0, sb_spec, None);
         fonts.draw_text(scene, "10 nm", sb_x1 - 24.0, sb_rect.y0 + 4.0, sb_spec, None);
+    }
 
-        // Floating top chart controls (`search_box_rect` + `layer_strip_rect`)
+    /// Floating top chart controls (`search_box_rect` + `layer_strip_rect`), over either chart.
+    fn encode_chart_controls(
+        &self,
+        scene: &mut Scene,
+        fonts: &mut UiFonts,
+        layout: &WorldMapLayout,
+        charted: bool,
+    ) {
         let sbox = layout.search_box_rect;
         scene.fill(
             Fill::NonZero,
@@ -2026,14 +2424,18 @@ impl WorldMapPlanner {
             None,
             &RoundedRect::from_rect(sbox.inset(0.75), tokens::RADIUS_SM),
         );
-        fonts.draw_text(
-            scene,
-            "Find airport, VOR, or coordinates…",
-            sbox.x0 + f64::from(tokens::SP_3),
-            sbox.y0 + (sbox.height() - 16.0) * 0.5,
-            TextSpec::ui(tokens::TYPE_13, 400, tokens::INK_1),
-            None,
-        );
+        if self.source.is_some() {
+            self.finder.draw(scene, fonts, sbox);
+        } else {
+            fonts.draw_text(
+                scene,
+                "Find airport, VOR, or coordinates…",
+                sbox.x0 + f64::from(tokens::SP_3),
+                sbox.y0 + (sbox.height() - 16.0) * 0.5,
+                TextSpec::ui(tokens::TYPE_13, 400, tokens::INK_1),
+                None,
+            );
+        }
 
         let lstrip = layout.layer_strip_rect;
         scene.fill(
@@ -2045,7 +2447,8 @@ impl WorldMapPlanner {
         );
         for (idx, layer) in ChartLayer::ALL.iter().copied().enumerate() {
             let lr = layout.layer_button_rects[idx];
-            let on = self.layers_enabled[idx];
+            // The real chart is one layer; it has nothing yet for the others to show.
+            let on = if charted { idx == 0 } else { self.layers_enabled[idx] };
             let hovered = self.hovered_layer == Some(idx);
             if on {
                 scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::INK_0, None, &lr);
@@ -2061,9 +2464,13 @@ impl WorldMapPlanner {
                     &KurboLine::new((lr.x0 + 0.5, lr.y0), (lr.x0 + 0.5, lr.y1)),
                 );
             }
-            let fg = if on { tokens::PAPER_0 } else { tokens::INK_0 };
+            let fg = match (on, charted) {
+                (true, _) => tokens::PAPER_0,
+                (false, true) => tokens::INK_2,
+                (false, false) => tokens::INK_0,
+            };
             let shaped = fonts.shape(
-                layer.label(),
+                if charted && idx == 0 { "Airports" } else { layer.label() },
                 TextSpec::ui(tokens::TYPE_12, 500, fg).with_line_height(1.1),
                 None,
             );
@@ -2081,6 +2488,37 @@ impl WorldMapPlanner {
             None,
             &RoundedRect::from_rect(lstrip.inset(0.75), tokens::RADIUS_SM),
         );
+    }
+
+    /// Under the real chart, the chosen airport's runways as the database has them.
+    fn encode_runways_pane(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &WorldMapLayout) {
+        let pane = layout.profile_pane_rect;
+        scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::PAPER_0, None, &pane);
+        let rule = KurboLine::new((pane.x0, pane.y0 + 1.0), (pane.x1, pane.y0 + 1.0));
+        scene.stroke(&Stroke::new(2.0), Affine::IDENTITY, tokens::INK_0, None, &rule);
+        let Some(airport) = self.selected_airport() else { return };
+        let (x0, x1) = (pane.x0 + f64::from(tokens::SP_6), pane.x1 - f64::from(tokens::SP_6));
+        let y = pane.y0 + f64::from(tokens::SP_3);
+        let place = TextSpec::ui(tokens::TYPE_12, 500, tokens::INK_1);
+        let place_width = fonts.draw_text_right(scene, &airport.place, x1, y + 1.0, place).0;
+        let title = TextSpec::ui(tokens::TYPE_15, 600, tokens::INK_0);
+        let room = (x1 - x0) as f32 - place_width - 24.0;
+        let name = fit(fonts, &format!("Runways at {}", airport.name), title, room);
+        fonts.draw_text(scene, &name, x0, y, title, None);
+        let rects = self.runway_row_rects(layout);
+        for (index, (runway, rect)) in airport.runways.iter().zip(&rects).enumerate() {
+            let chosen = index == self.selected_runway;
+            if chosen {
+                let row = KurboRect::new(rect.x0 - 6.0, rect.y0, rect.x1 + 6.0, rect.y1);
+                scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SIGN_YELLOW, None, &row);
+            }
+            let ink = if chosen { tokens::SIGN_YELLOW_INK } else { tokens::INK_0 };
+            let id = TextSpec::data(tokens::TYPE_12, 700, ink);
+            fonts.draw_text(scene, &runway.id, rect.x0, rect.y0 + 2.0, id, None);
+            let facts = TextSpec::ui(tokens::TYPE_12, 500, ink);
+            let text = fit(fonts, &runway.facts(), facts, (rect.width() - 40.0) as f32);
+            fonts.draw_text(scene, &text, rect.x0 + 40.0, rect.y0 + 1.5, facts, None);
+        }
     }
 
     fn encode_profile_pane(&self, scene: &mut Scene, fonts: &mut UiFonts, layout: &WorldMapLayout) {
@@ -2256,6 +2694,9 @@ fn draw_polyline(scene: &mut Scene, pts: &[Point], color: Color, width: f64) {
 }
 
 #[cfg(test)]
+mod every_airport;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use winit::dpi::PhysicalPosition;
@@ -2346,14 +2787,19 @@ mod tests {
                         heading_true_deg: 194,
                         length_ft: 6_300,
                         width_ft: 150,
+                        final_nm: 3,
+                        ..Default::default()
                     },
                     RunwayChoice {
                         id: "01".to_owned(),
                         heading_true_deg: 14,
                         length_ft: 6_300,
                         width_ft: 150,
+                        final_nm: 3,
+                        ..Default::default()
                     },
                 ],
+                ..Default::default()
             },
             AirportChoice {
                 icao: "KBOS".to_owned(),
@@ -2365,14 +2811,19 @@ mod tests {
                         heading_true_deg: 20,
                         length_ft: 7_864,
                         width_ft: 150,
+                        final_nm: 3,
+                        ..Default::default()
                     },
                     RunwayChoice {
                         id: "22R".to_owned(),
                         heading_true_deg: 200,
                         length_ft: 7_864,
                         width_ft: 150,
+                        final_nm: 3,
+                        ..Default::default()
                     },
                 ],
+                ..Default::default()
             },
         ];
         planner.set_airports(airports);

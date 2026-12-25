@@ -84,8 +84,8 @@ impl Stage {
         for pass in kit_passes {
             capture.renderer_mut().add_pass(pass);
         }
-        if let (Some(scenery), Some(kit)) = (&scenery, &kit) {
-            scenery.set_exclusions(kit.exclusion_polygons(&world.airport))?;
+        if let Some(scenery) = &scenery {
+            scenery.set_exclusions(crate::clearing::exclusions(kit.as_ref(), &world.airport))?;
         }
         let cockpit = cockpit::Cockpit::new(capture.gpu(), &layout)?.map(|(cockpit, pass)| {
             capture.renderer_mut().add_pass(Box::new(pass));

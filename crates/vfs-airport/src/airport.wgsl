@@ -138,24 +138,49 @@ fn asphalt_grain(p: vec2f, footprint: f32) -> f32 {
     return sum;
 }
 
+// Weathered concrete, which reflects about a third of the light: paler and warmer than asphalt, in
+// slabs, each a little lighter or darker than the next, with dark sealed joints between. Estimates,
+// set beside Denver's photographed taxiways.
+const CONCRETE: vec3f = vec3f(0.36, 0.34, 0.275);
+const SLAB_M: vec2f = vec2f(7.5, 5.7);
+const JOINT_M: f32 = 0.02;
+
+// How a slab at `at` (metres along and across the runway) differs from plain concrete, its joints
+// included, where a pixel covers `footprint` metres.
+fn slabs(at: vec2f, footprint: f32) -> f32 {
+    let p = at / SLAB_M;
+    let shown = smoothstep(1.5, 4.0, SLAB_M.y / footprint);
+    let tone = 1.0 + 0.1 * shown * grain_lattice(vec2i(floor(p)), 23);
+    let to_joint = (0.5 - abs(fract(p) - 0.5)) * SLAB_M;
+    // The share of the pixel the nearest joints cover.
+    let joints = clamp(JOINT_M / footprint, 0.0, 1.0) * (1.0 - smoothstep(vec2f(0.0), vec2f(max(footprint, JOINT_M)), to_joint));
+    return tone * (1.0 - 0.6 * shown * max(joints.x, joints.y));
+}
+
 @fragment
 fn fs_surface(in: SurfaceOut) -> GBuffer {
     // Taken first, in uniform control flow.
     let footprint = max(max(length(dpdx(in.local.xy)), length(dpdy(in.local.xy))), 1e-4);
     let grain = asphalt_grain(in.local.xy, footprint);
-    let asphalt = vec3f(0.095, 0.095, 0.1) * (1.0 + 2.0 * GRAIN_CONTRAST * grain);
+    // `paint` past 2 is bare concrete: 3, or 4 where no rubber lies.
+    let concrete = in.paint > 2.5;
+    var asphalt = vec3f(0.095, 0.095, 0.1) * (1.0 + 2.0 * GRAIN_CONTRAST * grain);
+    if (concrete) {
+        asphalt = CONCRETE * (1.0 + GRAIN_CONTRAST * grain) * slabs(vec2f(in.touchdown, in.across), footprint);
+    }
     // `paint` is 0 for bare asphalt, 1 for white runway paint and 2 for yellow taxiway paint.
     // Yellow is an estimate of FAA taxiway yellow's reflectance, not a measured value.
     let white = vec3f(0.78, 0.78, 0.76);
     let yellow = vec3f(0.72, 0.52, 0.07);
     let paint = select(white, yellow, in.paint > 1.5) * (1.0 + 0.5 * GRAIN_CONTRAST * grain);
-    let painted = min(in.paint, 1.0);
+    let painted = select(min(in.paint, 1.0), 0.0, concrete);
     // Wet pavement: water darkens porous asphalt more than sealed paint, fills the texture so the
     // surface turns smooth, and mirrors the sky and sun (`detail.y`; 0 when dry, which leaves
     // every value as it was).
     let wet = clamp(view.detail.y, 0.0, 1.0);
     let darkened = mix(1.0, mix(WET_ASPHALT_DARKENING, WET_PAINT_DARKENING, painted), wet);
-    let rubbed = 1.0 - RUBBER_DARKENING * mix(1.0, 0.5, painted) * rubber(in.touchdown, in.across);
+    let landed = select(in.touchdown, -1.0, in.paint > 3.5);
+    let rubbed = 1.0 - RUBBER_DARKENING * mix(1.0, 0.5, painted) * rubber(landed, in.across);
     var out: GBuffer;
     out.albedo = vec4f(mix(asphalt, paint, painted) * darkened * rubbed, 1.0);
     out.normal = vec4f(normalize(in.normal), mix(mix(0.85, 0.6, painted), WET_ROUGHNESS, wet));
