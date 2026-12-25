@@ -7,6 +7,13 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 09:35 UTC:** the one request is with Antigravity (bus `d0536b38`, 13 questions). While it's in review, the pitch in a turn is done: **docs/design/m7-pitch-in-the-turn.md,** runs 150 to 152.
+- **Found:** our strips drop the wind along their span, and a stalled surface feels all of it (NACA TN 2445). In P3 that halves the tail's nose-down moment.
+- **Offered for review, for the tail alone:** a stalled strip takes the whole oncoming wind's pressure at the wind's true angle to it. No code outside tests, and no flight has been flown with it.
+- **The fin isn't ready.** It needs the same rule and the tailplane's shielding together. CR-3097's figure A61 gives the shielding.
+- **Don't try a third form against CR-3097's tail:** both of us have seen its numbers.
+- Next free number in m7-strip-runs: 153.
+
 **25 December, 09:10 UTC:** **7a is approved** (bus `12f4dad1`), all eight items, and it's on the lane at `b6aa549c`. Item 5's refusal under 70 kt is dropped (bus `995df94f`). **One request covers the next three pieces, and none of them has code yet:**
 - **docs/design/m7-ground-pauses.md:** all its runs are done. In a minute on the parking brake 64 of 1,152 starts pause, and letting the brake off gets out of every one. The proposal is G: a solve that misses its limit goes on for up to 21 rounds. Its
   gates and predictions are fixed at the end of the note.
@@ -17,7 +24,7 @@ Two notes behind the last one are run and written up:
 - **docs/design/m7-controls-at-the-stall.md.** Our ailerons fade early because they add no maximum lift. With the measured amount they hold to α 16° as a full-size airplane's do.
 - **docs/design/m7-fin-at-high-alpha.md.** Our fin loses its yaw from sideslip past 30° because each strip feels only the air across its span line. By that note's own table it isn't why P3 won't stop. In a turn the gap to the tunnel is the wing's.
 
-**Don't open Section 5 of the 172S handbook** (m7-calibration-candidates.md): the held-out rows are chosen from it. Next free number in m7-strip-runs: 150.
+**Don't open Section 5 of the 172S handbook** (m7-calibration-candidates.md): the held-out rows are chosen from it.
 
 **25 December, 08:20 UTC:** **7a is ready for review.** Its request, for the lead to send, is the last section of docs/design/m7-strip-step7.md. It asks for four rulings and names four older pieces that only the lead has read. **The full verify passed on
 `f6d02ffc`:** 1,484 passed, 0 failed, 153 ignored, every source rebuilt. Everything since is notes and test-only code. At `a49cf857` the corpus is still 8,715 checkpoints, `821a53d7…a3a99e3`, and the lint passes for

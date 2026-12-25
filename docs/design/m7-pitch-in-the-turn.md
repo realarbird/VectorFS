@@ -305,6 +305,7 @@ Its growth in C_m over its growth in C_N, ours for the wing alone and the tunnel
 
 **Offered for review, no code outside a test:**
 1. **A tailplane strip past its stall takes the whole wind's pressure at the wind's true angle to it.** The source is TN 2445. The fade over 5° is a choice (its plate takes about 7° and its 0012 about 4°).
-2. **Which wind, still open:** the test used the wind with the wing's and tail's own induced flow in it. The lead points out that TN 2445 measures over the free wind, which gives a smaller ratio. That's to be settled on the source and not on the balance.
+2. **Which wind: I'd take the oncoming one,** without the wing's and tail's induced flow. TN 2445 measured over the free wind, as the lead pointed out. Run 152 prints both by strip. The induced flow raises the pressure's ratio by 3% at α 40°, 5% at 50°, 7% at 60° and 10% at 90° on
+   average, and by up to a third at a tip. **The test above had it in,** so the rule as offered is a little weaker than what was run. It hasn't been run that way, and it's chosen on the source and not on the balance.
 3. **The fin needs two things together,** this rule and the tailplane's shielding, and each alone makes it worse. CR-3097 now gives the shielding: 35% at α 30°, 70% at 40° and 80% at 50 to 55°, in the fast turn. Our rudder's effect in a spin depends on both.
 4. **The solve isn't touched,** and no flight without a stalled tail strip moves by a bit. The handbook rows and every gate would have to be rerun to show it.
