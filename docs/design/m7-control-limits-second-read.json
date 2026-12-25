@@ -1,0 +1,13 @@
+{
+ "what": "The highest and lowest lift at each flap deflection, read a second time by the lead on 25 December 2026, for m7-strip-profile-revision-2.md's change 4: [angle of attack deg, C_L] at the extreme marker, by deflection in degrees, down positive. NOT blind: the first reads were seen before. Each place is the center of the white area inside the marker (300 dpi render), or by eye on an enlarged crop where lines cross it. The scales are a fit to some 450 crossings of each printed grid, good to 0.02 deg and 0.0013 in C_L.",
+ "agreement": "With m7-controls-at-the-stall.md's table: every point within 0.005. The revision's table rebuilt from these: within 0.011, the worst an aileron at 5 deg against the lift (-0.149 for -0.16).",
+ "charts": {
+  "tail": {"source": "ARR L4I11f figure 4(a)",
+   "highest": {"0": [17.1, 0.920], "5": [16.3, 1.035], "10": [15.5, 1.126], "15": [14.4, 1.187], "20": [14.8, 1.308], "25": [13.8, 1.356], "30": [14.9, 1.363]},
+   "lowest": {"0": [-18.1, -0.982], "5": [-18.8, -0.855], "10": [-18.7, -0.681], "15": [-19.3, -0.547], "20": [-19.0, -0.410], "25": [-19.8, -0.336], "30": [-20.0, -0.433]}},
+  "section": {"source": "ARR L5C01 figure 2",
+   "highest": {"0": [12.2, 1.091], "5": [10.2, 1.155], "10": [10.2, 1.294], "15": [8.1, 1.317], "20": [8.2, 1.427], "25": [8.2, 1.523], "30": [8.2, 1.554]},
+   "lowest": {"0": [-13.2, -1.152], "5": [-14.3, -0.969], "10": [-15.2, -0.783], "15": [-16.3, -0.596], "20": [-18.3, -0.378], "25": [-16.1, -0.001], "30": [-18.2, -0.252]},
+   "note": "25 deg has a point past its lowest: [-17.2, 0.117]. So its lowest point was measured."}
+ }
+}
