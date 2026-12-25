@@ -27,6 +27,9 @@ pub enum MetarError {
     Observation(&'static str),
     #[error("METAR service unavailable: {0}")]
     Unavailable(String),
+    /// The service answered, and has no report for this station.
+    #[error("no current METAR for {0}")]
+    NoReport(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]

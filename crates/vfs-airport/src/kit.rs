@@ -1604,6 +1604,7 @@ mod tests {
                 heading: hdg,
                 displaced: None,
                 undulation: None,
+                dress: None,
             },
             vfs_world::airports::Runway {
                 id: id_reciprocal.to_owned(),
@@ -1618,6 +1619,7 @@ mod tests {
                 heading: recip_hdg,
                 displaced: None,
                 undulation: None,
+                dress: None,
             },
         ]
     }

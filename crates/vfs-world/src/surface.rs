@@ -21,6 +21,10 @@ use vfs_core::{
 const OVERRUN: f64 = 45.0;
 const SHOULDER: f64 = 10.0;
 const PATCH_BLEND: f64 = 120.0;
+/// How far from a database runway's centerline, and past its ends, the ground is never water,
+/// however low it lies: about the strip ICAO keeps clear beside a precision runway.
+const STRIP_HALF_WIDTH: f64 = 150.0;
+const STRIP_BEYOND: f64 = 60.0;
 /// How far round its box `content_over` looks: past the 8 m a sample's normal reads, with room.
 pub const CONTENT_MARGIN: f64 = 64.0;
 #[derive(Debug, Clone)]
@@ -36,6 +40,10 @@ struct RunwayPatch {
     half_width: f64,
     h0: f64,
     h1: f64,
+    /// Whether its wheels' surface is asphalt, or grass as every unpaved runway's is.
+    paved: bool,
+    /// Whether it has a strip that's never water: a database runway's has, the six airports' don't.
+    strip: bool,
     min_lat: f64,
     max_lat: f64,
     min_lon: f64,
@@ -263,7 +271,16 @@ impl SurfaceSnapshot {
             [r.end_lat, r.end_lon, r.lat, r.lon, r.end_elevation, r.elevation, r.width]
         };
         let numbers: Result<Vec<_>, _> = endpoints.iter().copied().map(js_number).collect();
-        let hash = fnv1a(&format!("[{}]", numbers?.join(",")));
+        // A database runway says so in its identity, and whether it's paved: the ground beside it
+        // and under it is classed by that. The six airports' stays as it always was.
+        let strip = r.dress.is_some();
+        let paved = r.dress.as_ref().is_none_or(|dress| dress.surface.paved());
+        let class = match (strip, paved) {
+            (false, _) => "",
+            (true, true) => "strip",
+            (true, false) => "unpaved strip",
+        };
+        let hash = fnv1a(&format!("[{}]{class}", numbers?.join(",")));
         if self.patches.iter().any(|p| p.hash == hash) {
             return Ok(());
         }
@@ -287,6 +304,8 @@ impl SurfaceSnapshot {
             half_width: r.width / 2.0,
             h0: r.elevation,
             h1: r.end_elevation,
+            paved,
+            strip,
             min_lat: min(r.lat, r.end_lat) - reach / metres_lat,
             max_lat: max(r.lat, r.end_lat) + reach / metres_lat,
             min_lon: min(r.lon, r.end_lon) - reach / metres_lon,
@@ -354,6 +373,11 @@ impl SurfaceSnapshot {
             let north = (lat - p.lat) * p.metres_lat;
             let along = east * p.along_east + north * p.along_north;
             let across = math::fabs(east * p.along_north - north * p.along_east);
+            let in_strip =
+                across <= STRIP_HALF_WIDTH && along >= -STRIP_BEYOND && along <= p.length + STRIP_BEYOND;
+            if p.strip && in_strip && surface.is_none() {
+                surface = Some(TerrainSurface::Grass);
+            }
             let beyond = max(max(0.0, -OVERRUN - along), along - p.length - OVERRUN);
             let outside = max(0.0, across - p.half_width - SHOULDER);
             let w = 1.0 - smoothstep(0.0, PATCH_BLEND, hypot(&[beyond, outside]));
@@ -366,7 +390,7 @@ impl SurfaceSnapshot {
             if w > weight {
                 weight = w;
             }
-            if across <= p.half_width && along >= -OVERRUN && along <= p.length + OVERRUN {
+            if p.paved && across <= p.half_width && along >= -OVERRUN && along <= p.length + OVERRUN {
                 surface = Some(TerrainSurface::Asphalt);
                 runway_paved = true;
             } else if surface.is_none() {
@@ -675,6 +699,86 @@ mod tests {
     use serde_json::{Value, json};
     use std::sync::OnceLock;
     use vfs_core::math::DEG;
+
+    /// Grass under the wheels on an unpaved runway, under another identity than the same strip
+    /// paved; and where it crosses a paved one, that one's asphalt, whichever comes first.
+    #[test]
+    fn an_unpaved_runway_feels_like_grass_and_is_told_from_a_paved_one() {
+        let surfaced = |surface| {
+            let mut a = find_airport("00AN").unwrap();
+            for r in &mut a.runways {
+                r.dress.as_mut().unwrap().surface = surface;
+            }
+            a.runways
+        };
+        let on = |runways: &[Runway], along: f64| {
+            let mut s = flat(20.0);
+            s.set_runways(runways).unwrap();
+            let r = &runways[0];
+            let at = [r.lat + (r.end_lat - r.lat) * along, r.lon + (r.end_lon - r.lon) * along];
+            (s.sample(at[0], at[1]), s.patch_hash().to_owned())
+        };
+        let (gravel, paved) =
+            (surfaced(crate::dress::Surface::Gravel), surfaced(crate::dress::Surface::Concrete));
+        let (soft, soft_hash) = on(&gravel, 0.5);
+        let (hard, hard_hash) = on(&paved, 0.5);
+        assert_eq!((soft.surface, soft.friction), (TerrainSurface::Grass, 0.42));
+        assert_eq!((hard.surface, hard.friction), (TerrainSurface::Asphalt, 0.78));
+        assert_eq!(soft.height_msl, hard.height_msl);
+        assert_ne!(soft_hash, hard_hash);
+        let mut undressed = paved.clone();
+        undressed.iter_mut().for_each(|r| r.dress = None);
+        assert_ne!(on(&undressed, 0.5).1, hard_hash);
+        // A grass strip across the paved one's middle.
+        let mut across = gravel[0].clone();
+        let (lat, lon) = ((across.lat + across.end_lat) / 2.0, (across.lon + across.end_lon) / 2.0);
+        (across.lat, across.lon, across.end_lat, across.end_lon) = (lat - 1e-4, lon, lat + 1e-4, lon);
+        for both in [[paved[0].clone(), across.clone()], [across, paved[0].clone()]] {
+            let mut s = flat(20.0);
+            s.set_runways(&both).unwrap();
+            assert_eq!(s.sample(lat, lon).surface, TerrainSurface::Asphalt);
+        }
+    }
+
+    /// Below the sea's level, a database runway's strip is dry ground: 150 m each side of the
+    /// centerline and 60 m past each end. Beyond its reach the ground is classed as it was, and so
+    /// is the same strip typed in, as the six airports are.
+    #[test]
+    fn ground_beside_a_runway_below_the_sea_isnt_water() {
+        for (icao, height) in [("EHAM", -4.0), ("LLMZ", -380.0)] {
+            let airport = find_airport(icao).unwrap();
+            let mut narrow = 0;
+            for r in &airport.runways {
+                let mut s = flat(height);
+                s.set_runways(std::slice::from_ref(r)).unwrap();
+                let mut typed_in = r.clone();
+                typed_in.dress = None;
+                let mut six = flat(height);
+                six.set_runways(&[typed_in]).unwrap();
+                let [north, east] = metres_per_radian((r.lat + r.end_lat) / 2.0);
+                let (de, dn) = ((r.end_lon - r.lon) * east, (r.end_lat - r.lat) * north);
+                let length = de.hypot(dn);
+                let at = |along: f64, across: f64| {
+                    let (e, n) = ((along * de + across * dn) / length, (along * dn - across * de) / length);
+                    (r.lat + n / north, r.lon + e / east)
+                };
+                for along in [-59.0, 0.0, length / 2.0, length, length + 59.0] {
+                    for across in [-149.0_f64, -146.0, -60.0, 0.0, 60.0, 146.0, 149.0] {
+                        let (lat, lon) = at(along, across);
+                        let surface = s.sample(lat, lon).surface;
+                        assert_ne!(surface, TerrainSurface::Water, "{icao} {} {along} {across}", r.id);
+                        narrow += usize::from(six.sample(lat, lon).surface == TerrainSurface::Water);
+                    }
+                }
+                for (along, across) in [(length / 2.0, 250.0), (length / 2.0, -250.0), (-300.0, 0.0)] {
+                    let (lat, lon) = at(along, across);
+                    assert_eq!(s.sample(lat, lon).surface, TerrainSurface::Water, "{icao} {}", r.id);
+                }
+            }
+            // Bar Yehuda's runway is narrow enough for its own patch to fall short of 150 m.
+            assert_eq!(narrow > 0, icao == "LLMZ", "{icao}: {narrow} points");
+        }
+    }
 
     fn geoid() -> Arc<Geoid> {
         static GEOID: OnceLock<Arc<Geoid>> = OnceLock::new();

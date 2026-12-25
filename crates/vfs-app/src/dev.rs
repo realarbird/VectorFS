@@ -23,6 +23,7 @@ use winit::event::WindowEvent;
 use winit::window::Window;
 
 use crate::flight::{Command, GroundRecord, model_label};
+use crate::stations;
 
 /// Telemetry rows kept for the CSV export: a minute at 60 frames a second, as the web build kept.
 const HISTORY: usize = 3600;
@@ -1645,10 +1646,10 @@ impl Metar {
     }
 }
 
-/// Fetches the airport's METAR on its own thread, so the window never waits on the network.
+/// Fetches the airport's METAR, or the nearest there is, on its own thread, so the window never waits on the network.
 fn fetch_metar(airport: &Airport, base: Weather) -> Receiver<MetarReply> {
     let (reply, received) = channel();
-    let (station, elevation) = (airport.icao.clone(), airport.elevation);
+    let airport = airport.clone();
     let folder = crate::locations::get()
         .cache
         .clone()
@@ -1656,10 +1657,10 @@ fn fetch_metar(airport: &Airport, base: Weather) -> Receiver<MetarReply> {
         .join(vfs_world::metar::CACHE_DIR);
     std::thread::spawn(move || {
         let now = now_ms();
-        let result = MetarCache::new(folder)
-            .and_then(|mut cache| cache.lookup(&station, now))
-            .and_then(|report| report.observation(base, now, elevation))
-            .map_err(|error| error.to_string());
+        let stations = stations::stations(&airport);
+        let result = MetarCache::new(folder).map_err(|error| error.to_string()).and_then(|mut cache| {
+            stations::observe(&stations, airport.elevation, base, now, |station| cache.lookup(station, now))
+        });
         let _ = reply.send(result);
     });
     received

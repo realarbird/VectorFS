@@ -211,7 +211,7 @@ impl MetarCache {
         }
         let request_started = Instant::now();
         match get(&self.agent, station, now_ms)
-            .and_then(|r| r.ok_or_else(|| MetarError::Unavailable(format!("no current METAR for {station}"))))
+            .and_then(|r| r.ok_or_else(|| MetarError::NoReport(station.to_owned())))
         {
             Ok(report) => {
                 let stored = Stored { report: report.clone(), fetched_ms: now_ms };

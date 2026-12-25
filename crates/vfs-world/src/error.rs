@@ -7,6 +7,8 @@ pub enum WorldError {
     Tile(&'static str),
     #[error("invalid runway: {0}")]
     Runway(&'static str),
+    #[error("invalid airport database: {0}")]
+    Airports(&'static str),
     #[error("invalid pavement: {0}")]
     Pavement(&'static str),
     #[error("invalid snow map: {0}")]

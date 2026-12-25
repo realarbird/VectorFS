@@ -128,6 +128,13 @@ impl Network {
         Ok(bytes)
     }
 
+    /// What the header `name` says of the file at `url`, without its body: how Terrarium says what
+    /// a tile was made from.
+    pub fn header_of(&self, url: &str, name: &str) -> Result<Option<String>, WorldError> {
+        let response = self.agent.head(url).call().map_err(|e| WorldError::Fetch(e.to_string()))?;
+        Ok(response.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_owned))
+    }
+
     /// A file's bytes. A block needs its square's layout.
     pub fn get(&self, file: SeedFile, layout: Option<&Cog>) -> Result<Vec<u8>, WorldError> {
         match file {
