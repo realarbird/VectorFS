@@ -1,0 +1,143 @@
+# M7: the strips' second profile revision, as proposed
+
+By Claude2, 25 December 2026. **Status: the sources, numbers, gates and predictions are fixed here, before any code. Not reviewed, and no code is written.** Its reasons are in
+m7-sideslip-at-full-scale.md, m7-controls-at-the-stall.md and m7-skid-or-roll.md.
+
+**In short:** four changes, each from a measurement and none fitted to a flight.
+
+1. The body pushes back in a sideslip.
+2. The body turns the nose away from the wind, up to the stall.
+3. The fin loses effect as α rises toward the stall. The rudder doesn't.
+4. The ailerons, elevator and rudder change the maximum lift, as real ones do.
+
+**They come before the real air fit,** so the gates are rerun once. That order is the lead's, and Antigravity is asked to confirm it.
+
+## The source, and how it's carried over
+
+Changes 1 to 3 are from the full-size airplane of [NASA TN D-7149](https://ntrs.nasa.gov/citations/19730016341), α 0 to 18° and up to 8° of sideslip. **What our model lacks is the measured value less our own,** with
+the fin off (run 143). It's scaled to our body, by its side for the push and its volume for the turn:
+
+| | The mockup | Ours | Ours over theirs, as a coefficient |
+| --- | --- | --- | --- |
+| Side area, no fin | 7.3 m², measured off its drawing | 6.55 m², from the loft | 0.90 |
+| Depth × width × length, summed | 7.3 m³ | 6.2 m³ | 0.86 |
+
+The mockup's figures are by eye, good to about 5%. **It had its wheels up and no struts.** The 172's gear and struts add to the push, and I have no source for how much, so nothing is added.
+
+## The changes
+
+u, v and w are the airplane's velocity through the air along its body axes, and α is atan2(w, u). Each table is linear between its points and held at its ends. The new terms are for the
+airplane's sideslip only and not for its turning: NASA CR-3246's body gave almost no yaw at any rate (m7-fuselage-crossflow.md).
+
+**1. The body's side force:** −½ρ S |V| v × c. It acts at 13.7% of the mean chord and at the datum's height, where the tunnel took its moments.
+
+| α | 0° and under | 8° | 16° and up |
+| --- | --- | --- | --- |
+| c, per radian | 0.27 | 0.30 | 0.39 |
+
+**A check from another source:** broadside on, 0.39 is a drag coefficient of 0.96 on our body's side. NASA TR R-29's sections give 0.7 to 1.4.
+
+**2. The body's yaw:** ½ρ S b u v × n, about the body's z axis.
+
+| α | 4° and under | 8° | 12° | 16° and up |
+| --- | --- | --- | --- | --- |
+| n, per radian | −0.030 | −0.022 | −0.013 | 0 |
+
+**3. The fin's sideslip factor** is 0.8607 now, at every α. It's multiplied by:
+
+| α | 0° and under | 4° | 8° | 12° | 16° | 18° | 25° and up |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Multiplier | 1 | 0.90 | 0.75 | 0.57 | 0.38 | 0.36 | **1** |
+
+- To 18° it's how much faster the measured fin fades than ours. It's the mean of the yaw's fade and the side force's, which agree to 0.13.
+- The rudder's effect, the yaw rate's and the propeller's don't pass through this factor today, and still won't. The tunnel measured the rudder's as steady to 16°.
+
+**4. The controls' maximum lift.** The change of the section's limit for a control that pushes the way the lift points, and for one against it:
+
+| Change of c_l,max | 5° | 10° | 15° | 20° | 25° |
+| --- | --- | --- | --- | --- | --- |
+| Ailerons and rudder, with the lift | 0.14 | 0.25 | 0.32 | 0.47 | |
+| Ailerons and rudder, against it | −0.16 | −0.35 | −0.51 | −0.67 | |
+| Elevator, with the lift | 0.08 | 0.21 | 0.25 | 0.36 | 0.45 |
+| Elevator, against it | −0.18 | −0.37 | −0.55 | −0.76 | **−0.82** |
+
+- **Sources:** ARR L4I11f and ARR L5C01, as m7-controls-at-the-stall.md has them, rounded to 0.01. **One number differs from its trial, −0.82 for −1.07.** The section's curve for 25° ends before its lowest point, so I take the middle of 20° and 30°
+  there.
+- **It works for negative lift too,** with the two rows' places exchanged. Between, over the 5° below the angle of no lift, one side's change gives way to the other's.
+- **Past the strip's own stall it fades to nothing in 10°,** by the same curve as the flaps'. The flaps' own stay as they are, to 90°.
+- **The 10° is Estimated,** from one section: Gregorek's 0.38c aileron, 10° up. Worked by hand on our tail's section, 10° up would take 0.24 at 6° past the stall and 0.10 at 9° past. Measured, it's 0.15 and 0.14.
+
+## What the fin's fade past 18° rests on
+
+**Nothing at full scale.** The full-size readings stop at 18°. Past it there's one small model, NASA CR-3201's, at a Reynolds number of 119,000. Its turning effect is weakest at 18 to 20° and back by 25 to 30°. The choices:
+
+| | Past 18° | For | Against |
+| --- | --- | --- | --- |
+| **A, proposed** | Back to 1 by 25° | It has the only measured shape. From 25° up the fin is exactly as now | One small model, and the 25° is mine |
+| B | Held at 0.36 | It needs no other source | CR-3201 shows the opposite, and the fin would be a third as strong in every spin |
+| C | No fade at all | Nothing changes in the spins | It drops a full-scale measurement at the angles where the airplane stalls |
+
+**The body's push past 18° is held at 0.39** on the broadside check above, and its yaw stays at 0 on CR-3246's.
+
+## What it leaves out
+
+- **The roll from sideslip past 12°.** Ours falls to a quarter of the measured by 16°, and CR-3201's stays high through the stall too. But the gap opens as our outer wing stalls, and the mockup's wing has another section. So I can't tell what's the
+  body's and what's the wing's, and I don't propose a number.
+- **The elevator with the stick forward in a spin.** There's still no source.
+- **Why our fin dies past 30°.** It isn't traced yet.
+
+**So this isn't a cure for G6.** In P3's steady spin, at α 44°, only the body's push changes much.
+
+## In the code
+
+- `BodyElementDefinition` gains the two tables and the point. `WingBodyInterferenceDefinition` gains the fin's table. `ControlSpanDefinition` gains a table of (deflection, with, against), empty for the flaps and the trim.
+- **All four can be left out.** Without them the evaluator does what it does today, to the bit.
+- C9 stays as it is. New checks refuse a table that isn't increasing, a control's that doesn't start at zero or doesn't reach its travel, and numbers out of bounds.
+- The strips have flown only in tests, so I'd give this no new format version. That's the lead's to say.
+
+## Gates
+
+| | Gate | Passes if |
+| --- | --- | --- |
+| R1 | Left out is today's | With the four left out: gate W's digests and the legacy corpus are unchanged |
+| R2 | Mirror | A state and its mirror image give mirrored forces to the bit, at α −20 to 90° and sideslip to 30° |
+| R3 | The numbers | Gate 4 holds every table's points and provenance. Each check is caught by a mutation |
+| R4 | The solver | Gate E item 5, B1 and B2 pass with the controls at both stops |
+| R5 | Beside the full-size airplane | Run 143's comparison again: C_n within 4 and C_Y within 12 of the measured at every α from 0 to 18° |
+| R6 | The ailerons | At 16° they give 0.025 to 0.037, where 0.031 is measured |
+
+**R5 and R6 aren't blind:** the numbers come from the same report. They show only that the code does what this note says. **The blind test is flight 90,** below, which was flown by an F 172N and isn't used for any number.
+
+**Rerun, once each,** beside the standing suite: gates E item 5, B1, B2, B4, the fade's, 6 and 7 revision 1; step 6's T1 to T8; the heading hold's HH2 to HH6; the 40 air rows and 11 ground rolls; both spin scripts. The fitting tool's gates run after the review.
+
+**A gate that fails is a finding.** No number here moves for it.
+
+## Predictions
+
+1. **R1 to R6 pass.** By hand, R5's C_n is +16, +14, +12, +10, +8 and +7 from α 0 to 18°, and its C_Y −104 to −86.
+2. **Flight 90, blind:** at α 9° and 17.5° of rudder the yaw balances at 16 to 22° of sideslip. The F 172N held 17 to 23°.
+3. **K2's skid:** 25° of rudder at α 16° balances the yaw at 25 to 40° of sideslip, where it's 15° now.
+4. **The 40 rows** move by under 0.02 u, and the 11 rolls by under 0.5%. All are flown straight.
+5. **The nose's swing slows** by 15 to 25% at 65 to 90 kt. I expect the heading hold's half gain to pass HH2 to HH5, and HH6 to fail somewhere at 55 to 60 kt.
+6. **Gate 7:** G1 to G5 pass. **G6 still fails on P3,** whose steady spin moves by under 3° of α and 15% of its turn.
+7. **44a:** 2.5 s after the rudder starts the sideslip is over 12°, where it's 5° now and 27° was flown. The bank is under 45°, where it's 55° now and 12° was flown.
+8. **The first script:** 11 to 15 of 20 end as the F 172N's did, where it's 13 now.
+9. **The second script:** 5 to 8 of the 8 idle entries still lose over 300 ft, where it's 8 now.
+
+| Result | What follows |
+| --- | --- |
+| 2 fails | The fin's fade is wrong for our airplane at the angles it was measured at. It goes back to review before anything else is run |
+| 5 fails | The heading hold's gain is looked at again before step 7's last part. The profile doesn't move |
+| 6 fails because P3 stops | It's reported with each change left out in turn, so the cause is known, and not claimed as a cure |
+| 8 falls under 11 | The change that causes it is found the same way. The sources still decide |
+
+**Reported beside them, and not a choice:** gate 7's P1 to P4 and 44a, once each with the fin's return ending at 22° and at 35° instead of 25°. That shows how much rests on my 25°.
+
+## Questions for the review
+
+1. **Does this go in before the real air fit?** The lead says yes. If prediction 4 holds, the fit's rows hardly see it, so nothing is lost but the gates' time.
+2. **Choice A for the fin past 18°?**
+3. **The maximum lift for the ailerons,** from a symmetrical 9% tail, on our cambered 12% wing: is that acceptable as Estimated? The controls' other factors were taken the same way.
+4. **The 10° fade past the stall,** from one section at one deflection: accepted, or left out so that the change ends at the stall?
+5. **The roll from sideslip:** left out until its cause is known. Agreed?
+6. **A second reader:** the lead read the charts for part B. The new numbers were read by me alone.
