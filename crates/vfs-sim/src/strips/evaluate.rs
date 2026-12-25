@@ -792,7 +792,7 @@ pub(crate) mod tail_wake {
 
     /// The share of a strip's area in the ellipse at `alpha`: 3.8c sin α along the wind from 1.4c sin α
     /// ahead of the chord's middle, and √2 c sin α across it.
-    fn inside(nose: Vec3, chord: f64, alpha: f64, [root, tip]: &Edges) -> f64 {
+    pub(crate) fn inside(nose: Vec3, chord: f64, alpha: f64, [root, tip]: &Edges) -> f64 {
         const N: usize = 60;
         let (sin, cos) = (fdlibm::sin(alpha), fdlibm::cos(alpha));
         let (half_length, half_width) = (1.9 * chord * sin, 0.5 * std::f64::consts::SQRT_2 * chord * sin);

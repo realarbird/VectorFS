@@ -1,9 +1,9 @@
 //! The tailplane's shielding of the fin (docs/design/m7-fin-shielding.md): P3's and P7's last states,
 //! then the fin as drawn and the wake over it. Reported only.
 use vfs_core::flight_model::LiftingSurfaceKind;
-use vfs_core::math::{Vec3, cross, mat_vec, sub};
+use vfs_core::math::{Vec3, add, cross, mat_vec, sub};
 
-use super::super::evaluate::tail_wake::{Edges, GAVE, PLATE, Plate, WAKE, Wake};
+use super::super::evaluate::tail_wake::{Edges, GAVE, PLATE, Plate, WAKE, Wake, inside};
 use super::super::evaluate::whole_wind::{ON, ONCOMING, TRUE_ANGLE};
 use super::super::evaluate::{Commands, Downwash};
 use super::super::explore7::{qs, strips_read};
@@ -69,9 +69,8 @@ fn with_fin(fin: &Fin) -> Harness {
     out
 }
 
-/// The wake over `h`'s fin.
-fn the_wake(h: &Harness) -> Wake {
-    let (nose, chord) = tailplane(h);
+/// The fin's strips' edges, root first.
+fn edges(h: &Harness) -> Vec<Edges> {
     let fin = h.d.surfaces.iter().find(|s| s.kind == LiftingSurfaceKind::Fin).expect("a fin");
     let mut edges: Vec<Edges> = vec![];
     let whole: f64 = fin.panels.iter().map(|p| p.root_leading_edge_m[2] - p.tip_leading_edge_m[2]).sum();
@@ -87,8 +86,14 @@ fn the_wake(h: &Harness) -> Wake {
         edges.extend((0..n).map(|i| [at(i as f64 / n as f64), at((i + 1) as f64 / n as f64)]));
     }
     assert_eq!(edges.len(), h.p.systems[FIN].strips.len(), "an edge pair for each strip");
+    edges
+}
+
+/// The wake over `h`'s fin.
+fn the_wake(h: &Harness) -> Wake {
+    let (nose, chord) = tailplane(h);
     let stall = h.p.polars[h.p.systems[TAIL].strips[0].polar].alpha_max / DEG;
-    Wake::new(nose, chord, stall, &edges)
+    Wake::new(nose, chord, stall, &edges(h))
 }
 
 /// The rudder below the tailplane, turning as far as the profile's rudder.
@@ -231,6 +236,97 @@ fn the_drawn_fin_and_the_wake() {
                 );
             });
         }
+    }
+}
+
+/// The lead's points on run 158: the yaw stiffness in level flight, P3's wind and shares at the tailplane,
+/// what the straight line under 40° does there, and the tunnel's middle rate.
+#[test]
+#[ignore = "the drawn fin in level flight, P3's wake and the middle rate, reported only: by hand, in release, once"]
+fn the_drawn_fin_level_and_p3_s_wake() {
+    const FIN_ONLY: [bool; 3] = [false, false, true];
+    let env = env();
+    let (ours, drawn) = (the_harness(), with_fin(&DRAWN));
+    let plate = the_plate(&drawn, &DRAWN);
+    let the_low = |cg: Vec3| {
+        let [f, m] = GAVE.with(std::cell::Cell::get);
+        sub(m, cross(cg, f))[2]
+    };
+
+    println!(
+        "A: level at 70 kt, C_n per degree of sideslip × 10,000, 2° each way: the fin's, the plate's, the airplane's with both"
+    );
+    let level = condition(70.0, super::super::gate_h::LIGHT_FUEL, 0.0);
+    for (name, h, low) in [("ours", &ours, None), ("the drawn", &drawn, Some(plate))] {
+        let (base, held_at, _) = trim_strips(h, &env, &level, 0.0, &mut h.scratch()).expect("it trims");
+        let at = |beta: f64| {
+            let air = Air { eas_kt: 70.0, beta: beta * DEG, ..STEADY };
+            let alpha = {
+                let (f, _) = h
+                    .forces(&env, &base.state, &held_at, Downwash::Instant, &mut h.scratch())
+                    .expect("evaluates");
+                f.alpha
+            };
+            let mut x = still(h, &env, &base, &air, alpha).expect("the static state");
+            x.s.surfaces = [0.0; 4];
+            x.memory = h.initial_memory(&env, &x.s, &x.c, &mut h.scratch()).expect("its memory");
+            behind(low.map(|_| the_wake(h)), low, || {
+                let l = loads(h, &env, &x.s, &x.c, Downwash::Lagged(&x.memory));
+                let plate = if low.is_some() { the_low(l.cg) / f_per(h, &env, &x.s, &x.c) } else { 0.0 };
+                [l.parts[FIN][2], plate, l.all[2]]
+            })
+        };
+        let (left, right) = (at(-2.0), at(2.0));
+        let per = |i: usize| (right[i] - left[i]) / 4.0 * 1e4;
+        println!("    {name:<10} {:+.2}, {:+.2}, {:+.2}", per(0), per(1), per(2));
+    }
+
+    let (p3, c) = the_p3(&ours, &env);
+    let s = &p3.state;
+    let wake = the_wake(&drawn);
+    let mut sc = drawn.scratch();
+    let read = strips_read(&drawn, &env, s, &c, Downwash::Lagged(&p3.memory), &mut sc).expect("evaluates");
+    let input = drawn.input(&env, s, &c, &read.f);
+    let v = add(input.velocity, cross(input.rates, sub(wake.at, input.point)));
+    let alpha = v[2].atan2(v[0]) / DEG;
+    println!(
+        "B: P3's wind at the tailplane, body axes, m/s: {:.1} ahead, {:.1} right, {:.1} down; α {alpha:.1}°, the stall {:.1}°",
+        v[0], v[1], v[2], wake.stall
+    );
+    println!(
+        "    for each meter up it goes {:.2} m aft and {:.2} m sideways",
+        v[0] / v[2],
+        (v[1] / v[2]).abs()
+    );
+    let strips = &drawn.p.systems[FIN].strips;
+    let area: f64 = strips.iter().map(|s| s.chord * s.length).sum();
+    let (nose, chord) = tailplane(&drawn);
+    let direct: Vec<f64> = edges(&drawn).iter().map(|e| inside(nose, chord, alpha * DEG, e)).collect();
+    let line: Vec<f64> = (0..strips.len()).map(|i| wake.share(i, alpha)).collect();
+    // The ellipse's own shares at this angle, whatever the angle asked for: no straight line.
+    let without = Wake { stall: -1e12, shares: vec![direct.clone(); wake.shares.len()], ..wake.clone() };
+    for (name, shares, wake) in [("the straight line", line, wake), ("the ellipse there", direct, without)] {
+        let mean = strips.iter().zip(&shares).map(|(s, x)| s.chord * s.length * x).sum::<f64>() / area;
+        let each: Vec<_> = shares.iter().map(|x| format!("{x:.2}")).collect();
+        let fin = behind(Some(wake), Some(plate), || {
+            let x = ruled(FIN_ONLY, true, || loads(&drawn, &env, s, &c, Downwash::Lagged(&p3.memory)));
+            x.parts[FIN][2] + the_low(x.cg) / f_per(&drawn, &env, s, &c)
+        });
+        println!(
+            "    {name}: {} of the fin, strips {}; its C_n with the plate {fin:+.4}",
+            format_args!("{mean:.2}"),
+            each.join(" ")
+        );
+    }
+
+    println!("D: the drawn fin's C_n at 0.65, wake and plate | the tunnel's behind its tailplane");
+    for alpha in [30.0, 40.0, 50.0, 55.0] {
+        let run =
+            || held(&drawn, alpha * DEG, 0.65, Commands::default(), &mut drawn.scratch()).expect("evaluates");
+        let x = behind(Some(the_wake(&drawn)), Some(plate), || ruled(FIN_ONLY, true, run));
+        let per = 0.5 * 1.225 * 25.0 * 25.0 * drawn.a.wing_area * drawn.a.wing_span;
+        let low = the_low([drawn.p.reference.mean_point[0], 0.0, 0.0]) / per;
+        println!("    α {alpha}: {:+.4} | {:+.4}", x.yaw[FIN] + low, their_fin(alpha)[1]);
     }
 }
 
