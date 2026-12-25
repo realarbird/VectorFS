@@ -48,6 +48,8 @@ thread_local! {
     /// Test-only: whether a solve that fails under the crash height ends the tick as a crash, and how
     /// many have on this thread.
     pub(crate) static CRASH_RULE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    /// Test-only: how many of those the stage alone wouldn't have ended.
+    pub(crate) static BY_ITS_PATH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     pub(crate) static INTO_THE_GROUND: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
@@ -207,10 +209,18 @@ pub(super) fn settled(
     Ok(StripAerodynamicsState { tail_downwash_mps: t.tail, fin_sidewash_mps: t.fin })
 }
 
-/// Whether a stage whose evaluation gave `r` ended in the ground: the strips' own solve failed with the
-/// CG under the crash height, where nothing says that it has a solution.
+/// Whether the velocity of a tick's start `s` leads under the crash height within the tick.
+pub(crate) fn into_the_ground(s: &SimulationState, env: &EnvironmentSnapshot) -> bool {
+    let position = std::array::from_fn(|i| s.position[i] + s.velocity[i] * PHYSICS_DT);
+    below_the_crash_height(&SimulationState { position, ..copy_without_flight_model(s) }, env)
+}
+
+/// Whether a stage at `probe`, of a tick from `s`, whose evaluation gave `r` ended in the ground: the
+/// strips' own solve failed, and the CG is under the crash height there or would be by the tick's
+/// end (m7-strip-step7.md, rule A).
 fn failed_in_the_ground<T>(
     r: &Result<T, SimError>,
+    s: &SimulationState,
     probe: &SimulationState,
     env: &EnvironmentSnapshot,
 ) -> bool {
@@ -218,7 +228,14 @@ fn failed_in_the_ground<T>(
     if !CRASH_RULE.with(std::cell::Cell::get) {
         return false;
     }
-    matches!(r, Err(SimError::AeroSolve { .. })) && below_the_crash_height(probe, env)
+    if !matches!(r, Err(SimError::AeroSolve { .. })) {
+        return false;
+    }
+    let below = below_the_crash_height(probe, env);
+    let crash = below || into_the_ground(s, env);
+    #[cfg(test)]
+    BY_ITS_PATH.with(|n| n.set(n.get() + u64::from(crash && !below)));
+    crash
 }
 
 /// The strips' memory for a start at `s`: settled in the steady mean wind, by `trim_aircraft`'s rule;
@@ -398,7 +415,7 @@ impl<'a> Strips<'a> {
         let stepped = step_from(state, c, env, a, PHYSICS_DT, autopilot, |probe| {
             stage += 1;
             let forces = fault_at(Fault::Stage(stage)).and_then(|()| self.forces(probe, c, env, a));
-            in_the_ground = failed_in_the_ground(&forces, probe, env);
+            in_the_ground = failed_in_the_ground(&forces, s, probe, env);
             derivatives_from(probe, c, a, &forces?)
         });
         if in_the_ground {

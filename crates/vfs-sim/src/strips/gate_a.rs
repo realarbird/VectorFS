@@ -14,7 +14,7 @@ use super::fit::tests::{State, loads, states};
 use super::flight::Harness;
 use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env, memory_bits, scripted, trimmed};
 use super::gate_s::{At, engine_on, fly, public, range, strips_memory, trimmed_with_systems, with_group};
-use super::live::{Admit, CRASH_RULE, Fault, INTO_THE_GROUND, Strips};
+use super::live::{Admit, BY_ITS_PATH, CRASH_RULE, Fault, INTO_THE_GROUND, Strips, into_the_ground};
 use crate::aircraft::{trainer, trainer_m7_ground_wind, trainer_with_systems};
 use crate::dynamics::{PHYSICS_DT, advance, copy_without_flight_model, derivatives_from};
 use crate::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
@@ -717,11 +717,112 @@ fn c3_only_the_strips_failures_and_only_in_the_ground() {
     assert_ne!(crash.position, low.position, "and it moved");
     admit.fault(Some(Fault::OtherAtStage(4)));
     assert!(matches!(step(), Err(SimError::NonFinite("a planted error"))), "another error");
+    // Its first stage is above the ground, and its path isn't: rule A.
     admit.fault(Some(Fault::Stage(1)));
-    assert!(matches!(step(), Err(SimError::AeroSolve { .. })), "its first stage is above the ground");
+    let ended = step().expect("a crash by its path");
+    assert!(ended.crashed && ended.position == low.position && taken() == before + 1);
     admit.fault(Some(Fault::Stage(4)));
     let ended = step().expect("a crash");
-    assert!(ended.crashed && ended.position == low.position && taken() == before + 1);
+    assert!(ended.crashed && ended.position == low.position && taken() == before + 2);
+    // Gate C4, part 4: fast but not sinking, and low but slow.
+    for (mps, down, height) in [(300.0, 10.0, 2.5), (60.0, 45.0, 2.05)] {
+        let s = dive(&a, mps, down, height).unwrap();
+        for stage in 1..=4 {
+            admit.fault(Some(Fault::Stage(stage)));
+            let r = advance(&s, &c, &range(), &a, PHYSICS_DT);
+            assert!(matches!(r, Err(SimError::AeroSolve { .. })), "{mps} m/s, {down}°, stage {stage}: {r:?}");
+        }
+    }
+}
+
+/// Gate C4 (m7-strip-step7.md, rule A), parts 1 to 3, on dives and descents that aren't C2's.
+#[test]
+#[ignore = "slow (minutes in release); must pass before a change to the strips' crash rule or numbers lands"]
+fn c4_the_rule_by_the_tick_s_path() {
+    let mut dives = vec![];
+    for mps in (0..6).map(|k| 210.0 + 20.0 * f64::from(k)) {
+        for down in (0..10).map(|k| 71.0 + 2.0 * f64::from(k)) {
+            dives.extend((0..300).map(|k| (mps, down, 2.005 + 0.01 * f64::from(k))));
+        }
+    }
+    let fast = dives.len();
+    for mps in (1..=6).map(|k| 30.0 * f64::from(k)) {
+        for down in [3.0, 10.0, 20.0, 35.0, 50.0, 65.0] {
+            dives.extend((0..60).map(|k| (mps, down, 2.005 + 0.05 * f64::from(k))));
+        }
+    }
+    assert_eq!((fast, dives.len() - fast), (18_000, 2_160));
+    /// How a dive went: whether it took the rule's way out, and by its path; and of the ticks that
+    /// meet the clause with a solve that works, how many crash and how many crash on the next.
+    #[derive(Default, Clone, Copy)]
+    struct Went {
+        took: bool,
+        by_path: bool,
+        at_once: u64,
+        next: u64,
+    }
+    let rows = in_order(dives.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let ((mps, down, height), a, env) = (dives[i], in_still_air(), range());
+        let c = neutral_controls();
+        let mut s = dive(&a, mps, down, height).map_err(|e| format!("the start: {e}"))?;
+        let (mut went, mut pending) = (Went::default(), false);
+        for tick in 0..240 {
+            // A slow descent is flown to its contact mode; a fast one through it, to its crash.
+            if i >= fast && s.contact_mode {
+                return Ok(went);
+            }
+            let clause = !s.contact_mode && into_the_ground(&s, &env);
+            CRASH_RULE.with(|r| r.set(false));
+            let without = advance(&s, &c, &env, &a, PHYSICS_DT);
+            CRASH_RULE.with(|r| r.set(true));
+            let counts = || (INTO_THE_GROUND.with(|n| n.get()), BY_ITS_PATH.with(|n| n.get()));
+            let before = counts();
+            let next = advance(&s, &c, &env, &a, PHYSICS_DT).map_err(|e| format!("tick {tick}: {e}"))?;
+            let after = counts();
+            (went.took, went.by_path) = (after.0 > before.0, after.1 > before.1);
+            match without {
+                Err(SimError::AeroSolve { .. }) if went.took => {}
+                Ok(same) if !went.took && format!("{same:?}") == format!("{next:?}") => {}
+                other => {
+                    return Err(format!("tick {tick}, the rule taken: {}, without it {other:?}", went.took));
+                }
+            }
+            if pending {
+                if !next.crashed {
+                    return Err(format!("tick {tick}: the clause's crash didn't come"));
+                }
+                went.next += 1;
+            }
+            pending = clause && !went.took && !next.crashed;
+            went.at_once += u64::from(clause && !went.took && next.crashed);
+            if next.crashed {
+                return Ok(went);
+            }
+            s = next;
+        }
+        if i >= fast { Ok(went) } else { Err("it doesn't reach the ground".into()) }
+    });
+    let failures: Vec<_> = dives
+        .iter()
+        .zip(&rows)
+        .filter_map(|(d, r)| r.as_ref().err().map(|e| format!("{d:?}: {e}")))
+        .collect();
+    for (name, rows) in [("fast", &rows[..fast]), ("slow and shallow", &rows[fast..])] {
+        let went: Vec<Went> = rows.iter().flatten().copied().collect();
+        println!(
+            "C4, {name}: of {}, {} take the rule's way out, {} of them by the path alone; the clause met with a \
+             solve that works: {} crash at once, {} on the next tick",
+            rows.len(),
+            went.iter().filter(|w| w.took).count(),
+            went.iter().filter(|w| w.by_path).count(),
+            went.iter().map(|w| w.at_once).sum::<u64>(),
+            went.iter().map(|w| w.next).sum::<u64>()
+        );
+    }
+    let slow = rows[fast..].iter().flatten().any(|w| w.took || w.by_path || w.at_once + w.next > 0);
+    let some: Vec<_> = failures.iter().take(20).collect();
+    assert!(failures.is_empty() && !slow, "slow: {slow}; {} fail, the first {some:#?}", failures.len());
 }
 
 const P2: [&str; 4] = [
