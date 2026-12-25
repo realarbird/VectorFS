@@ -141,9 +141,14 @@ Pure functions of the station, the aircraft's place, the ground under it and the
 - The ident in Morse with the NAV 1 ident button pressed and a signal: 1,020 Hz, about 7 words a minute, six
   times
   or more a minute. A localizer's starts with I.
-- With a DME, one ident in four is the DME's, at 1,350 Hz.
+- With a DME, one ident in four is the DME's, at 1,350 Hz, about every 30 s (AIM 1-1-7).
 - Markers with the marker button pressed: dashes, dot-dash and dots by kind. **Their tones need a
-  source before they're coded:** AIM gives the codes and not the pitch.
+  source before they're coded:** AIM gives the codes and not the pitch. *Found while coding:* the FAA's
+  Pilot/Controller Glossary has the outer (400 Hz, two dashes a second), the middle (1,300 Hz, 95 dot-dash
+  pairs a minute) and the inner's six dots a second, without its pitch. The Instrument Flying Handbook and
+  14 CFR 171 have none of them. The inner's 3,000 Hz is ICAO's Annex 10, read in the Philippines' adoption of
+  it (CAR-ANS part 6, 6.3.1.7.4.1), which gives the other two the same. The back course marker's has no
+  source, so it's silent.
 - Nothing playing leaves the sound as it is today, bit for bit.
 
 ## Where the code goes

@@ -15,6 +15,9 @@ pub const DME_HZ: f32 = 1_350.0;
 pub const DOT_S: f64 = 1.2 / 7.0;
 /// An ident is sent this often, at least six times a minute (the same), unless it's too long.
 const EVERY_S: f64 = 10.0;
+/// And this often where the station and a DME share the time, so the station still has its six, and
+/// the DME one about every 30 s (AIM 1-1-7).
+const SHARED_S: f64 = 7.5;
 /// One ident in this many is the DME's.
 const DME_IN: u64 = 4;
 /// How loud each is, beside a full-power cabin at about 0.3. By ear in a real aircraft it's what
@@ -33,7 +36,8 @@ pub enum Beacon {
 }
 
 impl Beacon {
-    /// Its tone (ICAO Annex 10, volume I, 3.1.7.4.1).
+    /// Its tone: the outer's and the middle's from the FAA's Pilot/Controller Glossary, the inner's
+    /// from ICAO's Annex 10 as the Philippines adopted it (CAR-ANS part 6, 6.3.1.7.4.1).
     pub fn hz(self) -> f32 {
         match self {
             Self::Outer => 400.0,
@@ -190,7 +194,8 @@ impl Voice {
         let mut out = 0.0;
         if idents {
             let longest = f64::from(self.station.len.max(self.dme.len)) * DOT_S;
-            let every = (EVERY_S.max(longest + 1.0) * rate) as u64;
+            let every = if self.dme.len > 0 { SHARED_S } else { EVERY_S };
+            let every = (every.max(longest + 1.0) * rate) as u64;
             let (turn, at) = (self.ident.clock / every, self.ident.clock % every);
             let dot = (at as f64 / (DOT_S * rate)) as u64;
             // The station's three times, then the DME's once, whichever of them there is.
@@ -243,10 +248,11 @@ mod tests {
     }
 
     #[test]
-    fn an_ident_comes_six_times_a_minute_and_a_dme_s_alone_every_forty_seconds() {
+    fn an_ident_comes_six_times_a_minute_and_a_dme_s_every_thirty_seconds() {
         let e = |text| ident(text);
         assert_eq!(starts(&heard(Radio { station: e("E"), ..Radio::default() }, 59.0)), 6);
-        assert_eq!(starts(&heard(Radio { dme: e("E"), ..Radio::default() }, 79.0)), 2);
+        assert_eq!(starts(&heard(Radio { dme: e("E"), ..Radio::default() }, 89.0)), 3);
+        assert_eq!(starts(&heard(Radio { station: e("E"), dme: e("E"), ..Radio::default() }, 59.0)), 8);
         // The longest there could be still ends before it's sent again.
         let long = Keyed::of(&ident("000000"));
         assert!(long.len <= 192 && !long.sounding(u64::from(long.len)));

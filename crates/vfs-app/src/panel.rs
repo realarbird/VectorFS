@@ -784,9 +784,12 @@ mod tests {
         let mut readings = InstrumentReadings::default();
         (readings.nav_ident, readings.dme) = (Some("IJAC".to_owned()), Some(("IJAC".to_owned(), 4.2)));
         let avionics = AvionicsState { audio_nav1_id: true, ..AvionicsState::default() };
-        let rendered = cabin(sound(&readings, &avionics, None), 0.0, 40.0);
+        let rendered = cabin(sound(&readings, &avionics, None), 0.0, 32.0);
         let [station, dme] = [1_020.0, 1_350.0].map(|hz| decoded(&rendered, 8_000.0, hz));
-        assert!(station.len() == 3 && dme.len() == 1 && dme[0].0 > 29.9, "{station:?} {dme:?}");
+        assert!(
+            station.len() == 3 && dme.len() == 1 && (dme[0].0 - 3.0 * station[1].0).abs() < 0.1,
+            "{station:?} {dme:?}"
+        );
         assert!(station.iter().chain(&dme).all(|(_, text)| text == "IJAC"));
     }
 
