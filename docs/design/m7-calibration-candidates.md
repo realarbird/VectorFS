@@ -1,6 +1,7 @@
 # M7 slice 4, step 2: the candidates for the held-out rows (25 December)
 
-**Status: proposed, docs only. For Antigravity, who picks and holds the rows.** It's the lead's, and step 2 of
+**Status: approved by Antigravity on 25 December (bus `ce3aedb8`), who picked 20 cells and holds them: 5 take-off, 5 climb,
+6 cruise and 4 landing. The hash is in `SELECTION`.** It's the lead's, and step 2 of
 m7-calibration.md's order. The list is `m7-calibration-candidates/candidates.csv`: 560 cells of the 172S
 handbook's tables, by place and not by value.
 
