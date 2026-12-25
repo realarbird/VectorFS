@@ -194,3 +194,35 @@ table given to one sign only. Gate 4 now also checks that no control's effect fa
 **One more test had to be restated, and my list above missed it.** Check C8's test took the rudder's table for (0, 1) and 1 at each
 end, and damaged that. It now sets that table itself, checks it's accepted, and damages it the same nine ways. The refusals it
 expects are unchanged.
+
+## G6's two failures: a diagnosis, planned before it's flown
+
+Gate 7 revision 1 ran once on the revision (`m7-strip-runs/125-revision-gate-7-r1.txt`). G6 fails twice, both at light fuel: P3 is
+still spinning when the 20 s cap ends its recovery, at α 44° and 190°/s, and P4 takes 1.44 turns to stop, where the gate allows one. The gate stands as
+failed. **This looks for the cause and changes nothing.** It's reported only, flown once.
+
+**Two suspects:**
+- **The gate's pilot.** It recovers with the stick held at −0.2, a fifth of the way forward, on every spin. That number was frozen in m7-strip-step4b.md with no
+  source, when the model's elevator was up to 1.4 times stronger than the charts say.
+- **One of the revision's own changes.**
+
+**What's flown:** gate 7's P1 to P4, by its own script, in ten ways:
+
+| | The stick in the recovery | The profile |
+| --- | --- | --- |
+| 1 to 4 | −0.2, −0.4, −0.6, −1.0 | the revision's |
+| 5 to 9 | −0.2 | the revision's with one change left out: the 2412's rows, the twist and root incidence, the stabilizer, the elevator's effect, the rudder's |
+| 10 | −0.2 | today's, before the revision |
+
+The first must repeat run 125's four flights, and the last run 03's, or the diagnosis is void.
+
+**Predicted:**
+1. **More stick cures it.** At −0.4 P4 stops within a turn and P3 stops at all. At −0.6 or further all four pass G6's turn limit.
+2. **The dive gets faster with more stick,** and at −1.0 at least one flight passes 163 kt.
+3. **Leaving out the 2412's rows** also cures both: with less drag past the stall, the old wing left the stall by itself.
+4. **Leaving out the elevator's effect** makes P3 stop. So does leaving out the stabilizer. The twist and the rudder change neither result.
+
+| If | Then |
+| --- | --- |
+| More stick cures it | The failure is the pilot's fixed −0.2. What the pilot should do is to be decided from the handbook's spin recovery, which the user has been asked to photograph, and not from this run |
+| It doesn't, at −1.0 | The model can't recover from a spin the real airplane is certified to recover from. That's the model's fault, and the review decides which change is suspect |
