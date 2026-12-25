@@ -1,0 +1,15 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::profile_runs::gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest --include-ignored --nocapture --test-threads=1
+# commit: f3dd8fdbb97185e858af2ca4f47557d6d73b6d21, its built test program, beside a full verify
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-25T05:40:29Z
+
+running 1 test
+test strips::profile_runs::gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest ... finiteness: 1168128 evaluations
+B: 0 failures, 128.0 s
+finiteness: 1168128 evaluations
+D at ω 0.2: 0 failures, 620.0 s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 560 filtered out; finished in 748.03s
+
+# exit: 0, 2026-12-25T05:52:57Z

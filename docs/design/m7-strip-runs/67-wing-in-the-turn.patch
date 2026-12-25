@@ -1,0 +1,245 @@
+diff --git a/crates/vfs-sim/src/strips/fit/runs.rs b/crates/vfs-sim/src/strips/fit/runs.rs
+index 965ca826..44ac6517 100644
+--- a/crates/vfs-sim/src/strips/fit/runs.rs
++++ b/crates/vfs-sim/src/strips/fit/runs.rs
+@@ -434,7 +434,7 @@ pub(in crate::strips) fn with_the_flow_let_go(h: &Harness, by: f64, force: f64)
+ }
+ 
+ /// `h`'s wing twisted: its incidence runs linearly in the span from `root` to `tip`.
+-fn with_the_twist(h: &Harness, root: f64, tip: f64) -> Harness {
++pub(in crate::strips) fn with_the_twist(h: &Harness, root: f64, tip: f64) -> Harness {
+     let mut d = h.d.clone();
+     for s in d.surfaces.iter_mut().filter(|s| s.kind == vfs_core::flight_model::LiftingSurfaceKind::Wing) {
+         let half = s.panels.last().expect("a panel").tip_leading_edge_m[1].abs();
+@@ -447,7 +447,10 @@ fn with_the_twist(h: &Harness, root: f64, tip: f64) -> Harness {
+     rebuilt(h, d)
+ }
+ 
+-fn rebuilt(h: &Harness, d: vfs_core::flight_model::StripAerodynamicsDefinition) -> Harness {
++pub(in crate::strips) fn rebuilt(
++    h: &Harness,
++    d: vfs_core::flight_model::StripAerodynamicsDefinition,
++) -> Harness {
+     let mut out = Harness::new(h.a.clone(), d).expect("a definition the evaluator takes");
+     out.propeller = h.propeller;
+     out
+diff --git a/crates/vfs-sim/src/strips/rotary.rs b/crates/vfs-sim/src/strips/rotary.rs
+index c4bd8e45..a7e626d5 100644
+--- a/crates/vfs-sim/src/strips/rotary.rs
++++ b/crates/vfs-sim/src/strips/rotary.rs
+@@ -334,3 +334,215 @@ fn the_reads_resist_the_rotation() {
+         assert_eq!(r.roll[2] < 0.0, r.alpha < 90.0, "α {}", r.alpha);
+     }
+ }
++
++/// Which wing strips drive the turn, and at what angle: a diagnosis, reported only
++/// (docs/design/m7-wing-in-the-turn.md).
++#[test]
++#[ignore = "the wing's yaw strip by strip in the turn, reported only: by hand, in release"]
++fn the_wings_yaw_by_strip() {
++    let old = the_harness();
++    let new = super::fit::runs::with_the_flow_let_go(&old, 26.0 * DEG, -0.02);
++    println!(
++        "yaw: the strip's share of C_n x 1000, plus drives the turn; force: its chordwise coefficient, plus aft"
++    );
++    for (name, h) in [("as it is", &old), ("let go", &new)] {
++        let mut sc = h.scratch();
++        for (alpha, rate) in [(40.0, 0.65), (50.0, 0.65), (60.0, 0.65), (50.0, 0.45), (50.0, 0.85)] {
++            let m = held(h, alpha * DEG, rate, Commands::default(), &mut sc).expect("a result");
++            println!("\n{name}, alpha {alpha}, rate {rate}: the wing's C_n {:+.4}", m.yaw[WING]);
++            println!("  y/(b/2)  alpha_e     cl     cd  force  (V/V0)^2    yaw");
++            let center = [h.p.reference.mean_point[0], 0.0, 0.0];
++            let qsb = 0.5 * 1.225 * 625.0 * h.a.wing_area * h.a.wing_span;
++            // By the strip's own angle: under 14, to 20.5, to 26, to 40, over.
++            let mut bands = [0.0; 5];
++            for (strip, r) in h.p.systems[WING].strips.iter().zip(&sc.work[WING].records) {
++                let yaw = add(cross(sub(strip.reference, center), add(r.lift, r.drag)), r.moment)[2] / qsb;
++                let deg = (r.alpha_e / DEG + 180.0).rem_euclid(360.0) - 180.0;
++                bands[[14.0, 20.5, 26.0, 40.0].iter().filter(|&&b| deg > b).count()] += yaw;
++                println!(
++                    "  {:+7.3}  {deg:7.1}  {:+.3}  {:.3}  {:+.3}  {:7.2}  {:+6.2}",
++                    strip.reference[1] / (0.5 * h.a.wing_span),
++                    r.cl,
++                    r.cd,
++                    on_chord(r.alpha_e, r.cl, r.cd).1,
++                    r.onset.iter().map(|v| v * v).sum::<f64>() / 625.0,
++                    1000.0 * yaw
++                );
++            }
++            println!(
++                "  by angle, under 14, to 20.5, to 26, to 40, over: {}",
++                bands.map(|b| format!("{:+.4}", b)).join("  ")
++            );
++        }
++    }
++}
++
++// The steps toward the tunnel's wing (docs/design/m7-wing-in-the-turn.md).
++
++/// The mean of the 4412's and the 0012's chordwise force deep in the stall, positive aft.
++const DEEP: [(f64, f64); 5] = [(26.0, -0.02), (45.0, -0.025), (60.0, -0.05), (72.5, -0.08), (90.0, -0.08)];
++/// Report 586's 2412 at 0.08 and 0.17 million: the lift.
++const SLOW_LIFT: [(f64, f64); 7] =
++    [(8.9, 0.97), (10.6, 1.01), (12.9, 0.97), (14.9, 0.935), (17.2, 0.885), (21.3, 0.83), (27.2, 0.82)];
++/// And its chordwise force: Report 586's drag to the peak, then CR-3246's figure 9.
++const SLOW_FORCE: [(f64, f64); 9] = [
++    (8.9, -0.116),
++    (10.6, -0.13),
++    (14.5, 0.0),
++    (16.0, 0.045),
++    (20.0, 0.056),
++    (27.0, 0.055),
++    (30.0, 0.043),
++    (35.0, 0.037),
++    (45.0, -0.025),
++];
++
++fn along(nodes: &[(f64, f64)], x: f64) -> f64 {
++    let j = nodes.iter().rposition(|n| n.0 <= x).expect("past the first").min(nodes.len() - 2);
++    let ((x0, y0), (x1, y1)) = (nodes[j], nodes[j + 1]);
++    y0 + (y1 - y0) * (x - x0) / (x1 - x0)
++}
++
++/// `h` with its wing's section put on 0.5° nodes from 6.5 to 110°, and there `force(deg, c_n, c_a)`
++/// in place of its (c_n, c_a) on the chord.
++fn with_the_section(h: &Harness, force: impl Fn(f64, f64, f64) -> (f64, f64)) -> Harness {
++    let mut d = h.d.clone();
++    let i = h.p.systems[WING].strips[0].polar;
++    let (old, polar) = (h.d.polars[i].clone(), &h.p.polars[i]);
++    let new = &mut d.polars[i];
++    for column in [&mut new.alpha_rad, &mut new.cl, &mut new.cd, &mut new.cm_quarter_chord] {
++        column.clear();
++    }
++    let mut push = |a: f64, cl: f64, cd: f64, cm: f64| {
++        new.alpha_rad.push(a);
++        new.cl.push(cl);
++        new.cd.push(cd);
++        new.cm_quarter_chord.push(cm);
++    };
++    let kept = |k: &usize| (old.alpha_rad[*k], old.cl[*k], old.cd[*k], old.cm_quarter_chord[*k]);
++    let within = |a: f64| (6.5 * DEG - 1e-9..=110.0 * DEG + 1e-9).contains(&a);
++    let split = old.alpha_rad.iter().position(|&a| a >= 6.5 * DEG - 1e-9).expect("a node past 6.5°");
++    for (a, cl, cd, cm) in (0..split).map(|k| kept(&k)) {
++        push(a, cl, cd, cm);
++    }
++    for n in 13..=220 {
++        let deg = 0.5 * f64::from(n);
++        let a = deg * DEG;
++        let c = polar.at(a);
++        let (c_n, c_a) = on_chord(a, c.cl, c.cd);
++        let (c_n, c_a) = force(deg, c_n, c_a);
++        let (sin, cos) = (vfs_core::fdlibm::oracle::sin(a), vfs_core::fdlibm::oracle::cos(a));
++        push(a, c_n * cos - c_a * sin, c_n * sin + c_a * cos, c.cm);
++    }
++    for (a, cl, cd, cm) in (split..old.alpha_rad.len()).map(|k| kept(&k)).filter(|n| !within(n.0)) {
++        push(a, cl, cd, cm);
++    }
++    super::fit::runs::rebuilt(h, d)
++}
++
++fn let_go(h: &Harness) -> Harness {
++    super::fit::runs::with_the_flow_let_go(h, 26.0 * DEG, -0.02)
++}
++
++/// Step 1: the deep stall's pull, the force square to the chord standing.
++pub(super) fn with_the_deep_pull(h: &Harness) -> Harness {
++    with_the_section(h, |deg, c_n, c_a| {
++        let pull = match deg {
++            _ if deg <= 26.0 => c_a,
++            _ if deg <= 90.0 => along(&DEEP, deg),
++            _ => -0.08 + (c_a + 0.08) * (deg - 90.0) / 20.0,
++        };
++        (c_n, pull)
++    })
++}
++
++/// Step 2: the tunnel's twist.
++pub(super) fn with_the_tunnels_twist(h: &Harness) -> Harness {
++    super::fit::runs::with_the_twist(h, 1.5 * DEG, -1.5 * DEG)
++}
++
++/// Step 3: the 2412 at the tunnel's Reynolds number. The solver's peak is the first one, 10.6°, not
++/// the plate's lift at 45°.
++fn at_the_tunnels_scale(h: &Harness) -> Harness {
++    let i = h.p.systems[WING].strips[0].polar;
++    let of = |deg: f64| {
++        let a = deg * DEG;
++        let c = h.p.polars[i].at(a);
++        (c.cl, on_chord(a, c.cl, c.cd))
++    };
++    let (start, end) = (of(6.5), of(45.0).1.0);
++    let lift: Vec<_> = std::iter::once((6.5, start.0)).chain(SLOW_LIFT).collect();
++    let pull: Vec<_> = std::iter::once((6.5, start.1.1)).chain(SLOW_FORCE).collect();
++    let square = |deg: f64| {
++        let (sin, cos) = (vfs_core::fdlibm::oracle::sin(deg * DEG), vfs_core::fdlibm::oracle::cos(deg * DEG));
++        // c_n from the lift and the force along the chord.
++        (along(&lift, deg) + along(&pull, deg) * sin) / cos
++    };
++    let last = SLOW_LIFT[6].0;
++    let mut out = with_the_section(h, |deg, c_n, c_a| match deg {
++        _ if deg >= 45.0 => (c_n, c_a),
++        _ if deg <= last => (square(deg), along(&pull, deg)),
++        _ => (along(&[(last, square(last)), (45.0, end)], deg), along(&pull, deg)),
++    });
++    let polar = &mut out.p.polars[i];
++    polar.alpha_max = 10.5 * DEG;
++    polar.cl_max = polar.at(10.5 * DEG).cl;
++    out
++}
++
++/// The steps are the note's: what each changes, and that nothing else moves.
++#[test]
++fn the_steps_toward_the_tunnels_wing_are_the_note_s() {
++    let zero = let_go(&the_harness());
++    let one = with_the_deep_pull(&zero);
++    let two = with_the_tunnels_twist(&one);
++    let three = at_the_tunnels_scale(&two);
++    let i = zero.p.systems[WING].strips[0].polar;
++    let at = |h: &Harness, deg: f64| {
++        let c = h.p.polars[i].at(deg * DEG);
++        (c.cl, on_chord(deg * DEG, c.cl, c.cd))
++    };
++    for deg in [-30.0, -4.0, 3.0, 6.0, 10.0, 16.0, 20.5, 25.0, 110.0, 130.0, 170.0] {
++        let ((cl, (n, a)), (cl1, (n1, a1))) = (at(&zero, deg), at(&one, deg));
++        assert!((cl - cl1).abs() + (n - n1).abs() + (a - a1).abs() < 2e-3, "{deg}: {a} {a1}");
++    }
++    for (deg, pull) in DEEP {
++        let ((_, (n, _)), (_, (n1, a1))) = (at(&zero, deg), at(&one, deg));
++        assert!((n - n1).abs() < 2e-3 && (a1 - pull).abs() < 1e-3, "{deg}: {n} {n1} {a1}");
++    }
++    assert_eq!(one.p.polars[i], two.p.polars[i]);
++    for strip in &two.p.systems[WING].strips {
++        let out = strip.reference[1].abs() / (0.5 * two.a.wing_span);
++        assert!((strip.incidence / DEG - (1.5 - 3.0 * out)).abs() < 0.05, "{out}: {}", strip.incidence / DEG);
++    }
++    for (deg, cl) in SLOW_LIFT {
++        assert!((at(&three, deg).0 - cl).abs() < 6e-3, "{deg}: {} {cl}", at(&three, deg).0);
++    }
++    for (deg, pull) in SLOW_FORCE {
++        assert!((at(&three, deg).1.1 - pull).abs() < 6e-3, "{deg}: {} {pull}", at(&three, deg).1.1);
++    }
++    for deg in [3.0, 6.0, 45.0, 60.0, 85.0, 120.0] {
++        assert!((at(&two, deg).0 - at(&three, deg).0).abs() < 1e-9, "{deg}");
++    }
++    let (slope, slow) = (two.p.polars[i].lift_slope, three.p.polars[i].lift_slope);
++    assert_eq!(slope.to_bits(), slow.to_bits());
++}
++
++/// The run: reported only.
++#[test]
++#[ignore = "the rotary balance toward the tunnel's wing, reported only: by hand, in release, once, its output committed before it's read"]
++fn the_strips_toward_the_tunnels_wing() {
++    let zero = let_go(&the_harness());
++    let one = with_the_deep_pull(&zero);
++    let two = with_the_tunnels_twist(&one);
++    let three = at_the_tunnels_scale(&two);
++    for (name, h) in [
++        ("step 0: the new drag", &zero),
++        ("step 1: and the deep stall's pull", &one),
++        ("step 2: and the tunnel's twist", &two),
++        ("step 3: and the tunnel's scale", &three),
++    ] {
++        println!("\n==== {name}");
++        against(h, &mut h.scratch());
++    }
++}

@@ -1,0 +1,107 @@
+diff --git a/crates/vfs-sim/src/strips/fit/runs.rs b/crates/vfs-sim/src/strips/fit/runs.rs
+index d75a7abc..6913c0d6 100644
+--- a/crates/vfs-sim/src/strips/fit/runs.rs
++++ b/crates/vfs-sim/src/strips/fit/runs.rs
+@@ -459,6 +459,16 @@ pub(in crate::strips) fn with_the_manuals_twist(h: &Harness, root: f64) -> Harne
+     rebuilt(h, d)
+ }
+ 
++/// `h`'s half-tails at `incidence`, root to tip: the manual's stabilizer (m7-wing-twist.md).
++pub(in crate::strips) fn with_the_stabilizer(h: &Harness, incidence: f64) -> Harness {
++    let mut d = h.d.clone();
++    let tail = vfs_core::flight_model::LiftingSurfaceKind::HorizontalTail;
++    for p in d.surfaces.iter_mut().filter(|s| s.kind == tail).flat_map(|s| &mut s.panels) {
++        (p.root_incidence_rad, p.tip_incidence_rad) = (incidence, incidence);
++    }
++    rebuilt(h, d)
++}
++
+ pub(in crate::strips) fn rebuilt(
+     h: &Harness,
+     d: vfs_core::flight_model::StripAerodynamicsDefinition,
+@@ -486,10 +496,18 @@ fn the_proposed_changes(h: &Harness) -> [(&'static str, Harness); 4] {
+ #[ignore = "a measurement: m7-strip-profile-changes.md; by hand, in release, once, its output committed before it's read"]
+ fn the_rows_beside_the_proposed_changes() {
+     let h = harness(&estimates()).expect("the estimates' harness");
++    the_rows_moved(&h, &the_proposed_changes(&h));
++}
++
++pub(in crate::strips) fn the_estimates() -> Harness {
++    harness(&estimates()).expect("the estimates' harness")
++}
++
++pub(in crate::strips) fn the_rows_moved(h: &Harness, versions: &[(&str, Harness)]) {
+     let threads = super::optimizer::threads();
+-    let today = rows::predict_on(&h, threads).expect("the estimates fly");
+-    for (name, changed) in the_proposed_changes(&h) {
+-        let moved = match rows::predict_on(&changed, threads) {
++    let today = rows::predict_on(h, threads).expect("the estimates fly");
++    for (name, changed) in versions {
++        let moved = match rows::predict_on(changed, threads) {
+             Ok(moved) => moved,
+             Err(e) => {
+                 println!("{name}: a row doesn't fly: {e}");
+diff --git a/crates/vfs-sim/src/strips/spin_diagnosis.rs b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+index 41596feb..3f00cb9b 100644
+--- a/crates/vfs-sim/src/strips/spin_diagnosis.rs
++++ b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+@@ -1954,6 +1954,59 @@ fn the_manuals_twist() {
+     ]);
+ }
+ 
++/// The manual's stabilizer: alone, with the manual's wing, and with the drag and the pull as well.
++fn with_the_manuals_stabilizer(h: &Harness) -> [(&'static str, Harness); 3] {
++    use super::{
++        fit::runs::{with_the_manuals_twist, with_the_stabilizer},
++        rotary::with_the_deep_pull,
++    };
++    let both = with_the_deep_pull(&with_the_let_go(h));
++    let tail = |h: &Harness| with_the_stabilizer(h, -3.5 * DEG);
++    [
++        ("the stabilizer alone", tail(h)),
++        ("the manual's wing and stabilizer", tail(&with_the_manuals_twist(h, 1.5 * DEG))),
++        ("all of it", tail(&with_the_manuals_twist(&both, 1.5 * DEG))),
++    ]
++}
++
++#[test]
++#[ignore = "the 20 entries with the manual's stabilizer, reported only: by hand, in release, once, its output committed before it's read"]
++fn the_manuals_stabilizer_in_the_spins() {
++    out_of_the_stall(
++        with_the_manuals_stabilizer(&the_harness()).map(|(name, h)| (name, the_copy(&h).unwrap().0)),
++    );
++}
++
++#[test]
++#[ignore = "the 40 rows with the manual's stabilizer, reported only: by hand, in release, once, its output committed before it's read"]
++fn the_manuals_stabilizer_in_the_rows() {
++    let h = super::fit::runs::the_estimates();
++    super::fit::runs::the_rows_moved(&h, &with_the_manuals_stabilizer(&h));
++}
++
++/// The half-tails' incidence moves and nothing else does.
++#[test]
++fn the_manuals_stabilizer_is_the_note_s() {
++    let h = the_harness();
++    let [(_, new), ..] = with_the_manuals_stabilizer(&h);
++    assert_eq!(h.a, new.a);
++    for strip in &new.p.systems[super::geometry::TAIL].strips {
++        assert!((strip.incidence + 3.5 * DEG).abs() < 1e-12);
++    }
++    let mut d = new.d.clone();
++    let mut moved = 0;
++    for (one, two) in d.surfaces.iter_mut().zip(&h.d.surfaces) {
++        if one.kind == vfs_core::flight_model::LiftingSurfaceKind::HorizontalTail {
++            for (p, q) in one.panels.iter_mut().zip(&two.panels) {
++                assert_eq!((q.root_incidence_rad, q.tip_incidence_rad), (-1.5 * DEG, -1.5 * DEG));
++                (p.root_incidence_rad, p.tip_incidence_rad) = (q.root_incidence_rad, q.tip_incidence_rad);
++                moved += 1;
++            }
++        }
++    }
++    assert_eq!((moved, d), (2, h.d.clone()));
++}
++
+ /// The inner wing is level, the outer one washes out by 3°, and nothing else in the definition moves.
+ #[test]
+ fn the_manuals_twist_is_the_note_s() {
