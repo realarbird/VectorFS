@@ -1,0 +1,344 @@
+# 319fd003, other_times_to_follow, 2026-12-25T14:38:33Z
+
+running 1 test
+test strips::altitude_hold::other_times_to_follow ... AH2 trainer 70 kt at 0 m, +20.00
+    law 1: off 248.2 ft
+    3 s: off 0.2 ft
+    5 s: off 0.8 ft
+    8 s: off 2.6 ft
+    12 s: off 4.9 ft
+AH2 trainer 70 kt at 0 m, -20.00
+    law 1: let go after 50.8 s at 55.4 kt
+    3 s: let go after 44.2 s at 52.5 kt
+    5 s: let go after 45.0 s at 52.7 kt
+    8 s: let go after 46.2 s at 52.9 kt
+    12 s: let go after 47.2 s at 53.2 kt
+AH2 trainer 90 kt at 0 m, +20.00
+    law 1: off 152.2 ft
+    3 s: off 0.3 ft
+    5 s: off 0.6 ft
+    8 s: off 1.4 ft
+    12 s: off 2.7 ft
+AH2 trainer 90 kt at 0 m, -20.00
+    law 1: off 196.8 ft
+    3 s: off 4.9 ft
+    5 s: off 8.1 ft
+    8 s: off 10.8 ft
+    12 s: off 10.6 ft
+AH2 trainer 110 kt at 0 m, +20.00
+    law 1: off 102.4 ft
+    3 s: off 0.5 ft
+    5 s: off 0.9 ft
+    8 s: off 1.9 ft
+    12 s: off 4.0 ft
+AH2 trainer 110 kt at 0 m, -20.00
+    law 1: off 126.5 ft
+    3 s: off 3.1 ft
+    5 s: off 4.0 ft
+    8 s: off 5.1 ft
+    12 s: off 5.7 ft
+AH2 trainer 70 kt at 2438 m, +20.00
+    law 1: off 279.3 ft
+    3 s: off 1.3 ft
+    5 s: off 2.3 ft
+    8 s: off 3.3 ft
+    12 s: off 4.3 ft
+AH2 trainer 70 kt at 2438 m, -20.00
+    law 1: let go after 56.7 s at 53.7 kt
+    3 s: let go after 45.4 s at 52.3 kt
+    5 s: let go after 46.5 s at 52.5 kt
+    8 s: let go after 47.3 s at 52.9 kt
+    12 s: let go after 48.2 s at 53.3 kt
+AH2 trainer 90 kt at 2438 m, +20.00
+    law 1: off 157.1 ft
+    3 s: off 1.8 ft
+    5 s: off 3.3 ft
+    8 s: off 6.2 ft
+    12 s: off 11.3 ft
+AH2 trainer 90 kt at 2438 m, -20.00
+    law 1: off 225.1 ft
+    3 s: off 11.4 ft
+    5 s: off 16.0 ft
+    8 s: off 18.8 ft
+    12 s: off 19.2 ft
+AH2 trainer 110 kt at 2438 m, +20.00
+    law 1: off 4.5 ft
+    3 s: off 0.1 ft
+    5 s: off 0.1 ft
+    8 s: off 0.2 ft
+    12 s: off 0.3 ft
+AH2 trainer 110 kt at 2438 m, -20.00
+    law 1: off 144.0 ft
+    3 s: off 6.1 ft
+    5 s: off 7.5 ft
+    8 s: off 8.3 ft
+    12 s: off 7.8 ft
+AH5 trainer 75 kt at 0 m, +0.67
+    law 1: elevator 0.03825, its steps 0.00072, altitude 5.45 ft and 93.1 at most, pitch 1.241°, climb 235 ft/min
+    3 s: elevator 0.05012, its steps 0.00073, altitude 6.93 ft and 40.7 at most, pitch 1.864°, climb 311 ft/min
+    5 s: elevator 0.04457, its steps 0.00075, altitude 6.27 ft and 41.2 at most, pitch 1.610°, climb 281 ft/min
+    8 s: elevator 0.04193, its steps 0.00073, altitude 5.92 ft and 41.3 at most, pitch 1.470°, climb 263 ft/min
+    12 s: elevator 0.04059, its steps 0.00071, altitude 5.73 ft and 41.7 at most, pitch 1.391°, climb 253 ft/min
+AH5 trainer 75 kt at 0 m, +1.00
+    law 1: elevator 0.06138, its steps 0.00115, altitude 8.31 ft and 142.0 at most, pitch 1.933°, climb 359 ft/min
+    3 s: elevator 0.08133, its steps 0.00116, altitude 10.77 ft and 60.6 at most, pitch 2.975°, climb 481 ft/min
+    5 s: elevator 0.07218, its steps 0.00113, altitude 9.76 ft and 61.8 at most, pitch 2.565°, climb 434 ft/min
+    8 s: elevator 0.06781, its steps 0.00111, altitude 9.22 ft and 62.2 at most, pitch 2.337°, climb 407 ft/min
+    12 s: elevator 0.06558, its steps 0.00113, altitude 8.92 ft and 62.8 at most, pitch 2.208°, climb 391 ft/min
+AH6 trainer 75 kt at 0 m, +1.00
+    law 1: off 72.1 ft
+    3 s: off 0.0 ft
+    5 s: off 0.1 ft
+    8 s: off 0.3 ft
+    12 s: off 0.3 ft
+AH6 trainer 75 kt at 0 m, -1.00
+    law 1: off 71.5 ft
+    3 s: off 0.3 ft
+    5 s: off 0.4 ft
+    8 s: off 0.6 ft
+    12 s: off 1.0 ft
+AH7 trainer 75 kt at 0 m, +10.00
+    law 1: let go after 10.0 s at 77.5 kt
+    3 s: let go after 10.0 s at 77.5 kt
+    5 s: let go after 10.0 s at 77.5 kt
+    8 s: let go after 10.0 s at 77.5 kt
+    12 s: let go after 10.0 s at 77.5 kt
+AH7 trainer 75 kt at 0 m, -10.00
+    law 1: let go after 40.0 s at 74.4 kt
+    3 s: let go after 40.0 s at 65.8 kt
+    5 s: let go after 40.0 s at 65.8 kt
+    8 s: let go after 40.0 s at 65.8 kt
+    12 s: let go after 40.0 s at 65.9 kt
+AH7 with edges trainer 75 kt at 0 m, +10.00
+    law 1: away 687 ft, past 0 ft, settled 3.2 ft, slowest 73 kt
+    3 s: away 106 ft, past 52 ft, settled 1.4 ft, slowest 71 kt
+    5 s: away 143 ft, past 77 ft, settled 2.1 ft, slowest 71 kt
+    8 s: away 189 ft, past 109 ft, settled 4.4 ft, slowest 71 kt
+    12 s: away 239 ft, past 142 ft, settled 8.6 ft, slowest 71 kt
+AH7 with edges trainer 75 kt at 0 m, -10.00
+    law 1: away 748 ft, past 0 ft, settled 3.5 ft, slowest 71 kt
+    3 s: away 608 ft, past 0 ft, settled 5.2 ft, slowest 65 kt
+    5 s: away 616 ft, past 0 ft, settled 5.8 ft, slowest 65 kt
+    8 s: away 625 ft, past 0 ft, settled 5.6 ft, slowest 65 kt
+    12 s: away 633 ft, past 0 ft, settled 6.8 ft, slowest 65 kt
+AH5 trainer 90 kt at 0 m, +0.67
+    law 1: elevator 0.02580, its steps 0.00054, altitude 4.39 ft and 73.4 at most, pitch 0.940°, climb 207 ft/min
+    3 s: elevator 0.03234, its steps 0.00055, altitude 5.71 ft and 38.9 at most, pitch 1.314°, climb 266 ft/min
+    5 s: elevator 0.02934, its steps 0.00055, altitude 5.21 ft and 39.2 at most, pitch 1.165°, climb 243 ft/min
+    8 s: elevator 0.02787, its steps 0.00054, altitude 4.92 ft and 39.2 at most, pitch 1.080°, climb 230 ft/min
+    12 s: elevator 0.02713, its steps 0.00054, altitude 4.74 ft and 39.2 at most, pitch 1.032°, climb 222 ft/min
+AH5 trainer 90 kt at 0 m, +1.00
+    law 1: elevator 0.04097, its steps 0.00086, altitude 6.68 ft and 111.3 at most, pitch 1.458°, climb 314 ft/min
+    3 s: elevator 0.05167, its steps 0.00086, altitude 8.80 ft and 57.8 at most, pitch 2.072°, climb 407 ft/min
+    5 s: elevator 0.04681, its steps 0.00084, altitude 8.02 ft and 58.7 at most, pitch 1.833°, climb 372 ft/min
+    8 s: elevator 0.04443, its steps 0.00086, altitude 7.55 ft and 58.8 at most, pitch 1.696°, climb 351 ft/min
+    12 s: elevator 0.04322, its steps 0.00085, altitude 7.28 ft and 58.8 at most, pitch 1.619°, climb 339 ft/min
+AH6 trainer 90 kt at 0 m, +1.00
+    law 1: off 72.8 ft
+    3 s: off 0.1 ft
+    5 s: off 0.1 ft
+    8 s: off 0.2 ft
+    12 s: off 0.4 ft
+AH6 trainer 90 kt at 0 m, -1.00
+    law 1: off 72.3 ft
+    3 s: off 0.2 ft
+    5 s: off 0.3 ft
+    8 s: off 0.4 ft
+    12 s: off 0.6 ft
+AH7 trainer 90 kt at 0 m, +10.00
+    law 1: away 686 ft, past 0 ft, settled 3.5 ft, slowest 88 kt
+    3 s: away 91 ft, past 59 ft, settled 1.1 ft, slowest 86 kt
+    5 s: away 127 ft, past 80 ft, settled 1.6 ft, slowest 86 kt
+    8 s: away 173 ft, past 108 ft, settled 2.5 ft, slowest 86 kt
+    12 s: away 220 ft, past 135 ft, settled 4.5 ft, slowest 86 kt
+AH7 trainer 90 kt at 0 m, -10.00
+    law 1: away 743 ft, past 0 ft, settled 4.0 ft, slowest 87 kt
+    3 s: let go after 40.0 s at 72.9 kt
+    5 s: let go after 40.0 s at 72.9 kt
+    8 s: let go after 40.0 s at 72.9 kt
+    12 s: let go after 40.0 s at 73.0 kt
+AH7 with edges trainer 90 kt at 0 m, +10.00
+    law 1: away 674 ft, past 0 ft, settled 3.2 ft, slowest 88 kt
+    3 s: away 87 ft, past 62 ft, settled 1.0 ft, slowest 86 kt
+    5 s: away 125 ft, past 84 ft, settled 1.5 ft, slowest 86 kt
+    8 s: away 171 ft, past 111 ft, settled 2.3 ft, slowest 86 kt
+    12 s: away 218 ft, past 139 ft, settled 4.0 ft, slowest 86 kt
+AH7 with edges trainer 90 kt at 0 m, -10.00
+    law 1: away 728 ft, past 0 ft, settled 3.4 ft, slowest 87 kt
+    3 s: away 504 ft, past 0 ft, settled 4.0 ft, slowest 72 kt
+    5 s: away 515 ft, past 0 ft, settled 4.2 ft, slowest 72 kt
+    8 s: away 525 ft, past 0 ft, settled 4.2 ft, slowest 72 kt
+    12 s: away 533 ft, past 0 ft, settled 3.7 ft, slowest 73 kt
+AH2 strips 70 kt at 0 m, +20.00
+    law 1: off 251.1 ft
+    3 s: off 3.1 ft
+    5 s: off 3.1 ft
+    8 s: off 1.1 ft
+    12 s: off 5.6 ft
+AH2 strips 70 kt at 0 m, -20.00
+    law 1: let go after 56.8 s at 57.0 kt
+    3 s: let go after 46.0 s at 54.9 kt
+    5 s: let go after 47.4 s at 54.9 kt
+    8 s: let go after 48.9 s at 55.0 kt
+    12 s: let go after 50.3 s at 55.2 kt
+AH2 strips 90 kt at 0 m, +20.00
+    law 1: off 163.2 ft
+    3 s: off 0.2 ft
+    5 s: off 0.4 ft
+    8 s: off 1.2 ft
+    12 s: off 2.6 ft
+AH2 strips 90 kt at 0 m, -20.00
+    law 1: off 198.3 ft
+    3 s: off 5.1 ft
+    5 s: off 9.0 ft
+    8 s: off 12.9 ft
+    12 s: off 13.9 ft
+AH2 strips 110 kt at 0 m, +20.00
+    law 1: off 101.2 ft
+    3 s: off 0.2 ft
+    5 s: off 0.4 ft
+    8 s: off 0.9 ft
+    12 s: off 1.7 ft
+AH2 strips 110 kt at 0 m, -20.00
+    law 1: off 135.0 ft
+    3 s: off 2.8 ft
+    5 s: off 4.1 ft
+    8 s: off 5.7 ft
+    12 s: off 6.5 ft
+AH2 strips 70 kt at 2438 m, +20.00
+    law 1: off 283.1 ft
+    3 s: off 6.5 ft
+    5 s: off 7.8 ft
+    8 s: off 9.1 ft
+    12 s: off 4.5 ft
+AH2 strips 70 kt at 2438 m, -20.00
+    law 1: let go after 63.9 s at 55.7 kt
+    3 s: let go after 47.3 s at 54.8 kt
+    5 s: let go after 48.7 s at 54.8 kt
+    8 s: let go after 50.2 s at 54.9 kt
+    12 s: let go after 51.7 s at 55.1 kt
+AH2 strips 90 kt at 2438 m, +20.00
+    law 1: off 183.9 ft
+    3 s: off 0.7 ft
+    5 s: off 1.4 ft
+    8 s: off 2.1 ft
+    12 s: off 3.1 ft
+AH2 strips 90 kt at 2438 m, -20.00
+    law 1: off 229.6 ft
+    3 s: off 12.4 ft
+    5 s: off 18.0 ft
+    8 s: off 23.0 ft
+    12 s: off 25.5 ft
+AH2 strips 110 kt at 2438 m, +20.00
+    law 1: off 113.1 ft
+    3 s: off 1.0 ft
+    5 s: off 2.0 ft
+    8 s: off 3.7 ft
+    12 s: off 6.8 ft
+AH2 strips 110 kt at 2438 m, -20.00
+    law 1: off 153.2 ft
+    3 s: off 6.8 ft
+    5 s: off 9.0 ft
+    8 s: off 10.5 ft
+    12 s: off 10.4 ft
+AH5 strips 75 kt at 0 m, +0.67
+    law 1: elevator 0.01984, its steps 0.00352, altitude 17.77 ft and 166.2 at most, pitch 0.712°, climb 260 ft/min
+    3 s: elevator 0.03294, its steps 0.00138, altitude 19.28 ft and 71.3 at most, pitch 1.960°, climb 247 ft/min
+    5 s: elevator 0.02984, its steps 0.00139, altitude 22.57 ft and 77.8 at most, pitch 1.789°, climb 272 ft/min
+    8 s: elevator 0.02590, its steps 0.00150, altitude 26.72 ft and 97.8 at most, pitch 1.619°, climb 289 ft/min
+    12 s: elevator 0.02237, its steps 0.00156, altitude 32.46 ft and 117.9 at most, pitch 1.454°, climb 293 ft/min
+AH5 strips 75 kt at 0 m, +1.00
+    law 1: elevator 0.05760, its steps 0.01899, altitude 174.50 ft and 879.2 at most, pitch 1.741°, climb 739 ft/min
+    3 s: elevator 0.07357, its steps 0.00547, altitude 114.02 ft and 554.6 at most, pitch 1.819°, climb 749 ft/min
+    5 s: elevator 0.07312, its steps 0.00527, altitude 114.12 ft and 571.6 at most, pitch 1.601°, climb 762 ft/min
+    8 s: elevator 0.07300, its steps 0.00493, altitude 115.13 ft and 613.5 at most, pitch 1.535°, climb 770 ft/min
+    12 s: elevator 0.07311, its steps 0.00486, altitude 115.43 ft and 648.6 at most, pitch 1.534°, climb 772 ft/min
+AH6 strips 75 kt at 0 m, +1.00
+    law 1: off 68.0 ft
+    3 s: off 0.2 ft
+    5 s: off 0.3 ft
+    8 s: off 0.8 ft
+    12 s: off 0.4 ft
+AH6 strips 75 kt at 0 m, -1.00
+    law 1: off 67.9 ft
+    3 s: off 0.4 ft
+    5 s: off 0.5 ft
+    8 s: off 0.6 ft
+    12 s: off 1.0 ft
+AH7 strips 75 kt at 0 m, +10.00
+    law 1: let go after 10.0 s at 77.5 kt
+    3 s: let go after 10.0 s at 77.5 kt
+    5 s: let go after 10.0 s at 77.5 kt
+    8 s: let go after 10.0 s at 77.5 kt
+    12 s: let go after 10.0 s at 77.5 kt
+AH7 strips 75 kt at 0 m, -10.00
+    law 1: let go after 40.0 s at 74.1 kt
+    3 s: let go after 40.0 s at 66.6 kt
+    5 s: let go after 40.0 s at 66.6 kt
+    8 s: let go after 40.0 s at 66.6 kt
+    12 s: let go after 40.0 s at 66.6 kt
+AH7 with edges strips 75 kt at 0 m, +10.00
+    law 1: away 687 ft, past 0 ft, settled 4.1 ft, slowest 73 kt
+    3 s: away 112 ft, past 45 ft, settled 1.6 ft, slowest 72 kt
+    5 s: away 149 ft, past 70 ft, settled 2.7 ft, slowest 72 kt
+    8 s: away 197 ft, past 103 ft, settled 6.2 ft, slowest 71 kt
+    12 s: away 247 ft, past 137 ft, settled 11.8 ft, slowest 71 kt
+AH7 with edges strips 75 kt at 0 m, -10.00
+    law 1: away 740 ft, past 0 ft, settled 3.1 ft, slowest 71 kt
+    3 s: away 574 ft, past 0 ft, settled 3.8 ft, slowest 66 kt
+    5 s: away 582 ft, past 0 ft, settled 5.2 ft, slowest 66 kt
+    8 s: away 592 ft, past 0 ft, settled 5.8 ft, slowest 66 kt
+    12 s: away 602 ft, past 0 ft, settled 4.6 ft, slowest 66 kt
+AH5 strips 90 kt at 0 m, +0.67
+    law 1: elevator 0.01444, its steps 0.00251, altitude 20.08 ft and 151.6 at most, pitch 0.646°, climb 283 ft/min
+    3 s: elevator 0.02178, its steps 0.00115, altitude 18.59 ft and 67.9 at most, pitch 1.624°, climb 256 ft/min
+    5 s: elevator 0.02009, its steps 0.00117, altitude 21.79 ft and 69.9 at most, pitch 1.480°, climb 285 ft/min
+    8 s: elevator 0.01827, its steps 0.00234, altitude 25.17 ft and 81.6 at most, pitch 1.340°, climb 304 ft/min
+    12 s: elevator 0.01823, its steps 0.01049, altitude 29.19 ft and 100.2 at most, pitch 1.197°, climb 310 ft/min
+AH5 strips 90 kt at 0 m, +1.00
+    law 1: elevator 0.04368, its steps 0.01450, altitude 133.77 ft and 741.2 at most, pitch 1.545°, climb 814 ft/min
+    3 s: elevator 0.06667, its steps 0.00724, altitude 74.79 ft and 292.2 at most, pitch 3.850°, climb 746 ft/min
+    5 s: elevator 0.06120, its steps 0.00729, altitude 68.14 ft and 267.1 at most, pitch 3.500°, climb 790 ft/min
+    8 s: elevator 0.05852, its steps 0.00781, altitude 68.64 ft and 259.3 at most, pitch 3.179°, climb 824 ft/min
+    12 s: elevator 0.05782, its steps 0.00837, altitude 70.79 ft and 294.4 at most, pitch 2.922°, climb 840 ft/min
+AH6 strips 90 kt at 0 m, +1.00
+    law 1: off 69.9 ft
+    3 s: off 0.0 ft
+    5 s: off 0.1 ft
+    8 s: off 0.2 ft
+    12 s: off 0.3 ft
+AH6 strips 90 kt at 0 m, -1.00
+    law 1: off 69.6 ft
+    3 s: off 0.3 ft
+    5 s: off 0.4 ft
+    8 s: off 0.5 ft
+    12 s: off 0.7 ft
+AH7 strips 90 kt at 0 m, +10.00
+    law 1: away 677 ft, past 0 ft, settled 3.0 ft, slowest 88 kt
+    3 s: away 92 ft, past 51 ft, settled 1.2 ft, slowest 87 kt
+    5 s: away 129 ft, past 73 ft, settled 1.8 ft, slowest 87 kt
+    8 s: away 174 ft, past 102 ft, settled 3.1 ft, slowest 87 kt
+    12 s: away 222 ft, past 132 ft, settled 5.9 ft, slowest 87 kt
+AH7 strips 90 kt at 0 m, -10.00
+    law 1: let go after 40.0 s at 89.4 kt
+    3 s: let go after 40.0 s at 73.6 kt
+    5 s: let go after 40.0 s at 73.6 kt
+    8 s: let go after 40.0 s at 73.7 kt
+    12 s: let go after 40.0 s at 73.8 kt
+AH7 with edges strips 90 kt at 0 m, +10.00
+    law 1: away 665 ft, past 0 ft, settled 2.7 ft, slowest 88 kt
+    3 s: away 88 ft, past 53 ft, settled 1.1 ft, slowest 87 kt
+    5 s: away 126 ft, past 75 ft, settled 1.7 ft, slowest 87 kt
+    8 s: away 172 ft, past 105 ft, settled 2.7 ft, slowest 87 kt
+    12 s: away 220 ft, past 135 ft, settled 5.2 ft, slowest 87 kt
+AH7 with edges strips 90 kt at 0 m, -10.00
+    law 1: away 725 ft, past 0 ft, settled 2.7 ft, slowest 87 kt
+    3 s: away 450 ft, past 0 ft, settled 2.7 ft, slowest 73 kt
+    5 s: away 464 ft, past 0 ft, settled 3.2 ft, slowest 73 kt
+    8 s: away 478 ft, past 0 ft, settled 3.7 ft, slowest 73 kt
+    12 s: away 489 ft, past 0 ft, settled 2.7 ft, slowest 74 kt
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 616 filtered out; finished in 1796.69s
+
+exit 0

@@ -1,0 +1,33 @@
+# cc8c9b8e, ah6, 2026-12-25T15:49:41Z
+
+running 1 test
+test strips::altitude_hold::ah6_rising_air ... AH6 (kt, rising m/s) trainer (75.0, 1.0)
+    law 2: off ft 0.11 of 20.00
+    law 1: off ft 72.11 of 20.00
+AH6 (kt, rising m/s) trainer (75.0, -1.0)
+    law 2: off ft 0.45 of 20.00
+    law 1: off ft 71.48 of 20.00
+AH6 (kt, rising m/s) trainer (90.0, 1.0)
+    law 2: off ft 0.11 of 20.00
+    law 1: off ft 72.82 of 20.00
+AH6 (kt, rising m/s) trainer (90.0, -1.0)
+    law 2: off ft 0.31 of 20.00
+    law 1: off ft 72.31 of 20.00
+AH6 (kt, rising m/s) strips (75.0, 1.0)
+    law 2: off ft 0.30 of 20.00
+    law 1: off ft 67.99 of 20.00
+AH6 (kt, rising m/s) strips (75.0, -1.0)
+    law 2: off ft 0.54 of 20.00
+    law 1: off ft 67.87 of 20.00
+AH6 (kt, rising m/s) strips (90.0, 1.0)
+    law 2: off ft 0.13 of 20.00
+    law 1: off ft 69.92 of 20.00
+AH6 (kt, rising m/s) strips (90.0, -1.0)
+    law 2: off ft 0.36 of 20.00
+    law 1: off ft 69.56 of 20.00
+AH6 (kt, rising m/s): 8 flights, 0 fail, 0 let go on both laws
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 620 filtered out; finished in 62.86s
+
+exit 0

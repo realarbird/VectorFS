@@ -376,6 +376,73 @@ fn ah7_back_from_a_limit() {
     });
 }
 
+/// Gate AH9: a climb that the power can't give, with the throttle left alone. The autopilot stays on,
+/// no slower than 58 kt, and no more than 20 ft under where it started.
+#[test]
+#[ignore = "slow (minutes in release); must pass before a change to the altitude hold lands"]
+fn ah9_a_climb_the_power_cannot_give() {
+    let mut cases = vec![];
+    for kt in [75.0, 90.0] {
+        for altitude_msl in [0.0, FT_8000] {
+            cases.extend(
+                [VerticalMode::VerticalSpeed, VerticalMode::Altitude].map(|m| ((kt, altitude_msl), m)),
+            );
+        }
+    }
+    judged("AH9 (start, mode)", &cases, |strips, law, (start, mode)| {
+        let mut h = Held::new(strips, law, start, false, 0.0);
+        h.fly(10.0)?;
+        let from = h.e.ap.altitude / FOOT;
+        h.e.ap.vertical_mode = mode;
+        h.e.ap.vertical_speed = CLIMB;
+        h.e.ap.altitude += 1_000.0 * FOOT;
+        h.fly(300.0)?;
+        let climbing = &h.rows[ticks(10.0)..];
+        let slowest = -most(climbing.iter().map(|r| -r.ias));
+        let under = most(climbing.iter().map(|r| from - r.altitude));
+        let last = &climbing[climbing.len() - ticks(60.0)..];
+        let mean = |of: fn(&Row) -> f64| last.iter().map(of).sum::<f64>() / last.len() as f64;
+        Ok(vec![
+            at_most("under 58 kt by", 0.0, 58.0 - slowest),
+            at_most("under the start ft", 20.0, under),
+            Read { name: "slowest kt", value: slowest, limit: None },
+            Read { name: "the last minute's kt", value: mean(|r| r.ias), limit: None },
+            Read { name: "its climb ft/min", value: mean(|r| r.climb), limit: None },
+            Read { name: "gained ft", value: climbing.last().unwrap().altitude - from, limit: None },
+        ])
+    });
+}
+
+/// Reported only: AH3's climb from 70 kt at 8,000 ft on the strips, whose altitude swings by 1.17 ft
+/// in the last 30 s it's judged on, for 10 minutes more: the half range of each 30 s.
+#[test]
+#[ignore = "reported only: by hand, in release"]
+fn does_the_slow_swing_die_out() {
+    for law in [Law::FollowedAngle, Law::KeptAngle] {
+        let _admit = Admit::new();
+        let mut h = Held::new(true, law, (70.0, FT_8000), true, 0.0);
+        h.fly(10.0).unwrap();
+        let to = h.e.ap.altitude + 1_000.0 * FOOT;
+        h.e.ap.vertical_mode = VerticalMode::VerticalSpeed;
+        h.e.ap.vertical_speed = CLIMB;
+        assert!(h.until(300.0, |r| r.altitude >= (to - TAKEOVER) / FOOT).unwrap());
+        h.e.ap.vertical_mode = VerticalMode::Altitude;
+        h.e.ap.altitude = to;
+        let takeover = h.rows.len();
+        h.fly(750.0).unwrap();
+        let half: Vec<_> = h.rows[takeover..]
+            .chunks(ticks(30.0))
+            .map(|rows| {
+                let of = |of: fn(&Row) -> f64| {
+                    0.5 * (most(rows.iter().map(of)) + most(rows.iter().map(|r| -of(r))))
+                };
+                format!("{:.2} ft {:.3}° {:.2} kt", of(|r| r.altitude), of(|r| r.pitch), of(|r| r.ias))
+            })
+            .collect();
+        println!("{law:?}: {}", half.join("; "));
+    }
+}
+
 /// Reported only: the engine at idle with the altitude held, from 90 kt: when each law's autopilot lets go.
 #[test]
 #[ignore = "reported only: m7-altitude-hold.md, the danger the plan doesn't name"]
@@ -498,6 +565,33 @@ fn other_times_to_follow() {
             match said {
                 Ok(said) => println!("    {law}: {said}"),
                 Err((s, kt)) => println!("    {law}: let go after {s:.1} s at {kt:.1} kt"),
+            }
+        }
+    }
+}
+
+/// Reported only: each airplane trimmed level, its angle of attack and stall value by airspeed.
+#[test]
+#[ignore = "reported only: by hand"]
+fn the_angle_of_attack_by_airspeed() {
+    let _admit = Admit::new();
+    for strips in [false, true] {
+        for (altitude_msl, fuel) in [(0.0, FULL_FUEL), (FT_8000, FULL_FUEL), (0.0, 20.0)] {
+            for kt in [52.0, 54.0, 56.0, 58.0, 60.0, 62.0, 65.0, 70.0, 75.0, 90.0] {
+                let a = if strips { installation(true) } else { trainer_with_systems() };
+                let at = InitialCondition { altitude_msl, ..condition(kt, fuel, 0.0) };
+                match SimulationEngine::new_with_systems(env(), &at, a, SystemsInitialCondition::Running) {
+                    Ok(e) => {
+                        let f = e.snapshot().unwrap().sensors;
+                        println!(
+                            "strips {strips}, {altitude_msl:.0} m, {fuel} kg, {kt} kt: {:.2}°, stall {:.3}, throttle {:.2}",
+                            f.alpha / DEG,
+                            f.stall,
+                            f.throttle
+                        );
+                    }
+                    Err(e) => println!("strips {strips}, {altitude_msl:.0} m, {fuel} kg, {kt} kt: {e}"),
+                }
             }
         }
     }
