@@ -1,0 +1,237 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::spin_entries::script2::the_second_script_at_the_estimates --include-ignored --nocapture --test-threads=1
+# commit: f3dd8fdbb97185e858af2ca4f47557d6d73b6d21, its built test program, beside a full verify
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-25T05:50:32Z
+
+running 1 test
+test strips::spin_entries::script2::the_second_script_at_the_estimates ... the F 172N's 20 entries by the second script; no rule calls a spin
+the height is from the rudder's start to the lowest point. Page 73 links over 300 ft to spiral
+dives as well as spins, some type H flights lost 500 to 700 ft with no tendency to spin, and the
+recovery here isn't the trial's
+
+40a, Idle, flaps 0°: over 300 ft; the F 172N: 200 ft, recorded as Normal
+  start 70 kt, path 0.00°, throttle 0.000, 0.0 hp at 1534 rpm
+  the pull at 17.1 s, 59.8 kt, elevator +0.233; slowing at 0.67 kt/s over the approach and 1.20 over its last 3 s, the trial's 1
+  the rudder at 19.4 s: bank -0.0° and turn -0.0°/s toward the rudder, heading changed 0°, α 11.5° (left 9.5°, right 9.5°), β -0.0°, 56.4 kt, the warning 0.08
+  the hold's end, 9.0 s from the rudder: bank -11.2° and turn 151.8°/s toward the rudder, heading changed 338°, α 30.1° (left 38.1°, right 16.1°), β 28.9°, 79.3 kt, the warning 1.00; the peak α 30.1°
+  the recovery stopped it in 4.0 s
+  1611 ft lost from the rudder's start; the trial's 200
+
+
+40b, Idle, flaps 0°: over 300 ft; the F 172N: 250 ft, recorded as Normal
+  start 70 kt, path 0.00°, throttle 0.000, 0.0 hp at 1534 rpm
+  the pull at 17.1 s, 59.8 kt, elevator +0.233; slowing at 0.67 kt/s over the approach and 1.20 over its last 3 s, the trial's 1
+  the rudder at 19.4 s: bank 0.0° and turn 0.0°/s toward the rudder, heading changed 0°, α 11.5° (left 9.5°, right 9.5°), β -0.0°, 56.4 kt, the warning 0.08
+  the hold's end, 9.0 s from the rudder: bank 1.4° and turn -1.9°/s toward the rudder, heading changed 111°, α 15.8° (left 12.7°, right 13.4°), β -10.1°, 91.6 kt, the warning 0.89; the peak α 20.1°
+  the recovery stopped it in 1.6 s
+  665 ft lost from the rudder's start; the trial's 250
+
+
+41a, Idle, flaps 10°: over 300 ft; the F 172N: 200 ft, recorded as Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1505 rpm
+  the pull at 13.6 s, 59.8 kt, elevator +0.109; slowing at 0.44 kt/s over the approach and 0.41 over its last 3 s, the trial's 1
+  the rudder at 15.9 s: bank -0.0° and turn -0.0°/s toward the rudder, heading changed 0°, α 9.9° (left 10.3°, right 10.3°), β -0.1°, 56.6 kt, the warning 0.15
+  the hold's end, 8.8 s from the rudder: bank -25.9° and turn 152.7°/s toward the rudder, heading changed 361°, α 31.5° (left 42.5°, right 18.5°), β 31.2°, 72.2 kt, the warning 1.00; the peak α 32.3°
+  the recovery stopped it in 4.0 s
+  1256 ft lost from the rudder's start; the trial's 200
+
+
+41b, Idle, flaps 10°: over 300 ft; the F 172N: 250 ft, recorded as Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1505 rpm
+  the pull at 16.1 s, 57.2 kt, elevator +0.147; slowing at 0.55 kt/s over the approach and 1.00 over its last 3 s, the trial's 1
+  the rudder at 18.4 s: bank 0.0° and turn 0.0°/s toward the rudder, heading changed 0°, α 10.6° (left 10.8°, right 10.8°), β -0.0°, 53.8 kt, the warning 0.27
+  the hold's end, 8.7 s from the rudder: bank -22.4° and turn 142.7°/s toward the rudder, heading changed 361°, α 28.2° (left 16.7°, right 38.0°), β -30.4°, 75.2 kt, the warning 1.00; the peak α 29.7°
+  the recovery stopped it in 3.8 s
+  1353 ft lost from the rudder's start; the trial's 250
+
+
+42a, Idle, flaps 20°: over 300 ft; the F 172N: 200 ft, recorded as Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1564 rpm
+  the pull at 16.2 s, 57.2 kt, elevator +0.009; slowing at 0.55 kt/s over the approach and 0.87 over its last 3 s, the trial's 1
+  the rudder at 18.5 s: bank -0.0° and turn -0.0°/s toward the rudder, heading changed 0°, α 8.8° (left 11.3°, right 11.3°), β -0.1°, 53.6 kt, the warning 0.25
+  the hold's end, 8.7 s from the rudder: bank -24.3° and turn 140.9°/s toward the rudder, heading changed 361°, α 29.3° (left 41.5°, right 19.4°), β 31.1°, 71.7 kt, the warning 1.00; the peak α 30.4°
+  the recovery stopped it in 3.9 s
+  1155 ft lost from the rudder's start; the trial's 200
+
+
+42b, Idle, flaps 20°: over 300 ft; the F 172N: 250 ft, recorded as Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1564 rpm
+  the pull at 17.3 s, 55.9 kt, elevator +0.026; slowing at 0.60 kt/s over the approach and 1.07 over its last 3 s, the trial's 1
+  the rudder at 19.6 s: bank 0.0° and turn 0.0°/s toward the rudder, heading changed 0°, α 9.1° (left 11.5°, right 11.5°), β -0.0°, 52.6 kt, the warning 0.31
+  the hold's end, 8.8 s from the rudder: bank -17.8° and turn 131.4°/s toward the rudder, heading changed 360°, α 25.6° (left 17.2°, right 36.4°), β -28.8°, 74.0 kt, the warning 1.00; the peak α 27.7°
+  the recovery stopped it in 3.6 s
+  1173 ft lost from the rudder's start; the trial's 250
+
+
+43a, Idle, flaps 40°: over 300 ft; the F 172N: 200 ft, recorded as Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1600 rpm
+  the pull at 18.3 s, 54.5 kt, elevator -0.011; slowing at 0.64 kt/s over the approach and 1.16 over its last 3 s, the trial's 1
+  the rudder at 20.6 s: bank -0.0° and turn -0.0°/s toward the rudder, heading changed 0°, α 8.7° (left 12.0°, right 12.0°), β -0.0°, 51.6 kt, the warning 0.35
+  the hold's end, 8.8 s from the rudder: bank -22.5° and turn 135.5°/s toward the rudder, heading changed 361°, α 28.3° (left 40.8°, right 19.7°), β 30.8°, 72.0 kt, the warning 1.00; the peak α 29.1°
+  the recovery stopped it in 3.8 s
+  1124 ft lost from the rudder's start; the trial's 200
+
+
+43b, Idle, flaps 40°: over 300 ft; the F 172N: 150 ft, recorded as Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1600 rpm
+  the pull at 17.2 s, 55.9 kt, elevator -0.027; slowing at 0.60 kt/s over the approach and 1.04 over its last 3 s, the trial's 1
+  the rudder at 19.5 s: bank 0.0° and turn 0.0°/s toward the rudder, heading changed 0°, α 8.4° (left 11.8°, right 11.8°), β -0.1°, 52.4 kt, the warning 0.30
+  the hold's end, 8.9 s from the rudder: bank -10.5° and turn 123.8°/s toward the rudder, heading changed 360°, α 23.5° (left 16.9°, right 34.4°), β -26.4°, 74.1 kt, the warning 1.00; the peak α 26.0°
+  the recovery stopped it in 3.5 s
+  1098 ft lost from the rudder's start; the trial's 150
+
+
+44a, ThreeQuarters, flaps 0°: over 300 ft; the F 172N: 650 ft, recorded as Spin
+  start 70 kt, path 7.19°, throttle 0.900, 120.0 hp at 2221 rpm
+  the pull at 13.3 s, 50.5 kt, elevator +0.123; slowing at 1.71 kt/s over the approach and 2.82 over its last 3 s, the trial's 1
+  the rudder at 15.7 s: bank 3.5° and turn 1.0°/s toward the rudder, heading changed 0°, α 14.7° (left 12.0°, right 11.3°), β -0.5°, 46.2 kt, the warning 0.73
+  at the table's 6 s: bank -11.0° and turn 119.9°/s toward the rudder, heading changed 245°, α 43.6° (left 51.8°, right 24.9°), β 31.9°, 58.9 kt, the warning 1.00
+  the hold's end, 6.0 s from the rudder: bank -11.0° and turn 119.9°/s toward the rudder, heading changed 245°, α 43.6° (left 51.8°, right 24.9°), β 31.9°, 58.9 kt, the warning 1.00; the peak α 49.0°
+  the recovery stopped it in 4.7 s
+  1506 ft lost from the rudder's start; the trial's 650
+
+
+44b, ThreeQuarters, flaps 0°: over 300 ft; the F 172N: 700 ft, recorded as Spin
+  start 70 kt, path 7.19°, throttle 0.900, 120.0 hp at 2221 rpm
+  the pull at 12.3 s, 53.2 kt, elevator +0.107; slowing at 1.63 kt/s over the approach and 2.91 over its last 3 s, the trial's 1
+  the rudder at 14.6 s: bank -3.1° and turn -0.8°/s toward the rudder, heading changed 0°, α 14.1° (left 11.5°, right 10.9°), β -0.4°, 47.1 kt, the warning 0.61
+  at the table's 2 s: bank 2.0° and turn 6.8°/s toward the rudder, heading changed 5°, α 20.3° (left 13.2°, right 20.2°), β -8.5°, 41.5 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank 35.8° and turn 14.4°/s toward the rudder, heading changed 17°, α 35.6° (left 21.1°, right 41.7°), β -16.3°, 37.6 kt, the warning 1.00; the peak α 35.6°
+  the recovery stopped it in 2.0 s
+  816 ft lost from the rudder's start; the trial's 700
+
+
+45a, ThreeQuarters, flaps 10°: departed before the rudder, so no match; the F 172N: 700 ft, recorded as Spin
+  start 65 kt, path 7.26°, throttle 0.904, 120.0 hp at 2211 rpm
+  the pull at 24.7 s, 46.5 kt, elevator +0.228; slowing at 0.81 kt/s over the approach and 1.52 over its last 3 s, the trial's 1
+  DEPARTED BEFORE THE RUDDER at 27.0 s: bank 15.7° and turn -0.0°/s toward the rudder, heading changed 0°, α 18.9° (left 21.5°, right 13.7°), β -2.7°, 41.1 kt, the warning 1.00
+  at the table's 1 s: bank 48.7° and turn 21.8°/s toward the rudder, heading changed 11°, α 23.1° (left 31.3°, right 13.4°), β -0.3°, 39.3 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank -105.9° and turn 65.5°/s toward the rudder, heading changed 97°, α 32.0° (left 42.8°, right 19.4°), β 20.1°, 49.7 kt, the warning 1.00; the peak α 32.0°
+  the recovery stopped it in 4.3 s
+  884 ft lost from the rudder's start; the trial's 700
+
+
+45b, ThreeQuarters, flaps 10°: over 300 ft; the F 172N: 300 ft, recorded as Spiral
+  start 65 kt, path 7.26°, throttle 0.904, 120.0 hp at 2211 rpm
+  the pull at 12.2 s, 50.5 kt, elevator +0.040; slowing at 1.41 kt/s over the approach and 2.41 over its last 3 s, the trial's 1
+  the rudder at 14.5 s: bank -3.4° and turn -1.0°/s toward the rudder, heading changed 0°, α 13.3° (left 12.9°, right 12.2°), β -0.5°, 45.8 kt, the warning 0.86
+  at the table's 3 s: bank 35.8° and turn 10.9°/s toward the rudder, heading changed 13°, α 33.2° (left 23.0°, right 39.4°), β -11.3°, 37.9 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank 35.8° and turn 10.9°/s toward the rudder, heading changed 13°, α 33.2° (left 23.0°, right 39.4°), β -11.3°, 37.9 kt, the warning 1.00; the peak α 33.2°
+  the recovery stopped it in 1.9 s
+  652 ft lost from the rudder's start; the trial's 300
+
+
+46a, ThreeQuarters, flaps 20°: over 300 ft; the F 172N: 500 ft, recorded as Spin
+  start 65 kt, path 6.77°, throttle 0.904, 119.9 hp at 2211 rpm
+  the pull at 24.5 s, 46.5 kt, elevator +0.105; slowing at 0.82 kt/s over the approach and 1.49 over its last 3 s, the trial's 1
+  the rudder at 26.8 s: bank 8.7° and turn 0.0°/s toward the rudder, heading changed 0°, α 16.3° (left 18.9°, right 15.3°), β -1.5°, 41.1 kt, the warning 1.00
+  at the table's 3 s: bank 109.1° and turn 60.3°/s toward the rudder, heading changed 78°, α 28.0° (left 41.5°, right 18.0°), β 11.6°, 44.4 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank 109.1° and turn 60.3°/s toward the rudder, heading changed 78°, α 28.0° (left 41.5°, right 18.0°), β 11.6°, 44.4 kt, the warning 1.00; the peak α 28.0°
+  the recovery stopped it in 3.7 s
+  822 ft lost from the rudder's start; the trial's 500
+
+
+46b, ThreeQuarters, flaps 20°: over 300 ft; the F 172N: 250 ft, recorded as Spiral
+  start 65 kt, path 6.77°, throttle 0.904, 119.9 hp at 2211 rpm
+  the pull at 13.0 s, 49.2 kt, elevator -0.066; slowing at 1.43 kt/s over the approach and 2.19 over its last 3 s, the trial's 1
+  the rudder at 15.3 s: bank -3.3° and turn -1.1°/s toward the rudder, heading changed 0°, α 11.5° (left 13.3°, right 12.7°), β -0.4°, 46.0 kt, the warning 0.85
+  at the table's 2 s: bank 1.3° and turn 6.3°/s toward the rudder, heading changed 4°, α 17.2° (left 16.1°, right 19.9°), β -8.2°, 42.0 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank 30.8° and turn 9.0°/s toward the rudder, heading changed 13°, α 32.5° (left 25.0°, right 40.1°), β -13.0°, 38.2 kt, the warning 1.00; the peak α 32.5°
+  the recovery stopped it in 1.9 s
+  574 ft lost from the rudder's start; the trial's 250
+
+
+47a, ThreeQuarters, flaps 40°: departed before the rudder, so no match; the F 172N: 250 ft, recorded as Spiral
+  start 65 kt, path 6.46°, throttle 0.904, 120.0 hp at 2211 rpm
+  the pull at 26.2 s, 42.5 kt, elevator +0.085; slowing at 0.93 kt/s over the approach and 2.10 over its last 3 s, the trial's 1
+  DEPARTED BEFORE THE RUDDER at 28.5 s: bank 15.2° and turn 3.5°/s toward the rudder, heading changed 0°, α 16.7° (left 21.7°, right 15.1°), β -2.2°, 40.0 kt, the warning 1.00
+  at the table's 2 s: bank 74.0° and turn 44.4°/s toward the rudder, heading changed 46°, α 20.6° (left 32.6°, right 13.7°), β 7.9°, 42.8 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank 104.4° and turn 67.0°/s toward the rudder, heading changed 104°, α 27.9° (left 40.7°, right 19.3°), β 15.9°, 50.0 kt, the warning 1.00; the peak α 27.9°
+  the recovery stopped it in 3.4 s
+  834 ft lost from the rudder's start; the trial's 250
+
+
+47b, ThreeQuarters, flaps 40°: over 300 ft; the F 172N: 700 ft, recorded as Spin
+  start 65 kt, path 6.46°, throttle 0.904, 120.0 hp at 2211 rpm
+  the pull at 24.3 s, 46.5 kt, elevator +0.058; slowing at 0.83 kt/s over the approach and 1.47 over its last 3 s, the trial's 1
+  the rudder at 26.6 s: bank -7.6° and turn -0.7°/s toward the rudder, heading changed 0°, α 15.5° (left 18.5°, right 15.8°), β -1.3°, 41.1 kt, the warning 1.00
+  at the table's 1 s: bank -23.1° and turn -4.6°/s toward the rudder, heading changed -1°, α 19.1° (left 25.8°, right 15.7°), β -3.5°, 38.8 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank -95.4° and turn -42.9°/s toward the rudder, heading changed -37°, α 18.7° (left 26.8°, right 15.1°), β -22.3°, 43.4 kt, the warning 1.00; the peak α 20.0°
+  the recovery stopped it in 1.3 s
+  787 ft lost from the rudder's start; the trial's 700
+
+
+48a, Full, flaps 0°: over 300 ft; the F 172N: 600 ft, recorded as Spin
+  start 70 kt, path 8.52°, throttle 1.000, 139.6 hp at 2329 rpm
+  the pull at 12.1 s, 53.2 kt, elevator +0.095; slowing at 1.67 kt/s over the approach and 3.05 over its last 3 s, the trial's 1
+  the rudder at 14.4 s: bank 3.6° and turn 0.8°/s toward the rudder, heading changed 0°, α 14.3° (left 11.7°, right 11.0°), β -0.5°, 46.3 kt, the warning 0.66
+  at the table's 2 s: bank 38.6° and turn 9.5°/s toward the rudder, heading changed 4°, α 22.7° (left 27.0°, right 12.0°), β 2.3°, 39.5 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank 93.9° and turn 30.1°/s toward the rudder, heading changed 24°, α 28.6° (left 37.9°, right 14.3°), β -1.9°, 37.6 kt, the warning 1.00; the peak α 29.0°
+  the recovery stopped it in 1.2 s
+  1021 ft lost from the rudder's start; the trial's 600
+
+
+48b, Full, flaps 0°: over 300 ft; the F 172N: 500 ft, recorded as Spin
+  start 70 kt, path 8.52°, throttle 1.000, 139.6 hp at 2329 rpm
+  the pull at 13.0 s, 50.5 kt, elevator +0.109; slowing at 1.77 kt/s over the approach and 3.06 over its last 3 s, the trial's 1
+  the rudder at 15.3 s: bank -4.1° and turn -1.0°/s toward the rudder, heading changed 0°, α 15.0° (left 12.2°, right 11.5°), β -0.5°, 45.1 kt, the warning 0.79
+  at the table's 2 s: bank 0.2° and turn 3.3°/s toward the rudder, heading changed 3°, α 20.8° (left 14.4°, right 19.7°), β -8.1°, 41.2 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank 35.5° and turn 11.6°/s toward the rudder, heading changed 12°, α 34.4° (left 21.8°, right 38.4°), β -11.7°, 38.2 kt, the warning 1.00; the peak α 34.4°
+  the recovery stopped it in 2.0 s
+  788 ft lost from the rudder's start; the trial's 500
+
+
+49a, Full, flaps 0°: over 300 ft; the F 172N: 700 ft, recorded as Spin
+  start 70 kt, path 8.52°, throttle 1.000, 139.6 hp at 2329 rpm
+  the pull at 13.0 s, 50.5 kt, elevator +0.109; slowing at 1.77 kt/s over the approach and 3.06 over its last 3 s, the trial's 1
+  the rudder at 15.3 s: bank 4.1° and turn 1.0°/s toward the rudder, heading changed 0°, α 15.0° (left 12.2°, right 11.5°), β -0.5°, 45.1 kt, the warning 0.79
+  at the table's 1 s: bank 8.2° and turn 2.5°/s toward the rudder, heading changed 2°, α 17.8° (left 16.0°, right 12.5°), β 0.2°, 42.9 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank 101.2° and turn 38.6°/s toward the rudder, heading changed 32°, α 26.5° (left 35.0°, right 13.2°), β -2.0°, 40.3 kt, the warning 1.00; the peak α 27.1°
+  the recovery stopped it in 1.4 s
+  1060 ft lost from the rudder's start; the trial's 700
+
+
+49b, Full, flaps 0°: over 300 ft; the F 172N: 500 ft, recorded as Spin
+  start 70 kt, path 8.52°, throttle 1.000, 139.6 hp at 2329 rpm
+  the pull at 14.1 s, 47.9 kt, elevator +0.125; slowing at 1.83 kt/s over the approach and 2.79 over its last 3 s, the trial's 1
+  the rudder at 16.4 s: bank -4.7° and turn -1.3°/s toward the rudder, heading changed 0°, α 15.5° (left 12.7°, right 11.8°), β -0.6°, 44.9 kt, the warning 0.86
+  at the table's 2 s: bank -1.1° and turn 2.6°/s toward the rudder, heading changed 2°, α 19.9° (left 15.1°, right 17.1°), β -7.4°, 43.4 kt, the warning 1.00
+  the hold's end, 3.0 s from the rudder: bank 28.7° and turn 8.7°/s toward the rudder, heading changed 7°, α 31.6° (left 22.8°, right 31.6°), β -8.6°, 41.0 kt, the warning 1.00; the peak α 31.6°
+  the recovery stopped it in 1.9 s
+  656 ft lost from the rudder's start; the trial's 500
+
+idle: 0 of 8 on the F 172N's side of 300 ft
+75%: 4 of 8 on the F 172N's side of 300 ft
+100%: 4 of 4 on the F 172N's side of 300 ft
+
+44a beside its plot, in the report's signs; the plot's rudder stops at its axis's 20°, its α is
+the vane's, which reads high, and the heading is the change since the pull
+                s    kt    elev  rudder    ail    bank heading      α      β
+  F 172N     -0.2   52.1    -7.4     0.9    -2.0    -4.0     0.0   16.0    5.0
+  F 172N      0.0   50.6    -7.4     0.9    -1.7    -1.0     0.0   18.0    5.0
+  the model   0.0   50.5    -3.1     0.2    -1.3    -2.4     0.0   10.0   -0.1
+  F 172N      1.8   47.7   -10.8     0.9    -2.0    -4.0     1.0   23.0    8.0
+  the model   1.8   47.1    -7.0     0.4    -1.6    -3.1    -1.5   13.5   -0.3
+  F 172N      2.3   46.0   -11.9     1.2    -2.0    -1.0     1.0   23.0    8.0
+  the model   2.3   46.2    -8.1     0.6    -1.9    -3.5    -1.9   14.7   -0.5
+  F 172N      3.8   44.6   -13.5    15.1    -5.1    -4.0    -8.0   24.0   18.0
+  the model   3.8   43.6    -9.9    18.0    -9.2   -13.6    -5.9   18.4    1.9
+  F 172N      4.3   46.0   -15.9    17.8    -9.3    -9.0   -12.0   27.0   20.0
+  the model   4.3   42.6   -13.7    24.9   -13.1   -30.9    -9.5   21.5    3.4
+  F 172N      4.8   44.6   -20.5    19.6   -10.5   -12.0   -17.0   29.0   27.0
+  the model   4.8   41.3   -17.7    25.0   -10.1   -55.3   -19.0   27.0    4.7
+  F 172N      5.8   40.0   -24.0    20.0   -10.5   -13.0   -20.0   33.0   33.0
+  the model   5.8   41.8   -21.1    25.0   -10.0  -107.8   -52.1   28.4    4.9
+  F 172N      6.8   40.0   -25.2    20.0    -8.7   -13.0   -20.0   34.0   31.0
+  the model   6.8   49.9   -23.3    25.0   -10.0    77.6  -103.2   39.0   24.3
+  F 172N      7.8   40.0   -26.5    20.0    -9.8   -16.0   -23.0   31.0   28.0
+  the model   7.8   56.4   -24.4    25.0   -10.0    31.3  -190.6   48.6   32.9
+  F 172N      8.8   40.0   -26.7    20.0   -13.5   -40.0   -32.0   29.0   25.0
+  the model   8.8   61.5     5.0   -25.0    -0.0    11.7  -311.9   30.0   30.5
+  F 172N      9.3   41.7    -5.5     0.4   -11.4   -58.0   -33.0   25.0   10.0
+  the model   9.3   67.2     5.0   -25.0    -0.0    92.9  -384.8   17.6   35.6
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 560 filtered out; finished in 36.85s
+
+# exit: 0, 2026-12-25T05:51:08Z
