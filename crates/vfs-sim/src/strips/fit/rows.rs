@@ -229,6 +229,12 @@ pub(super) fn predict_on(h: &Harness, threads: usize) -> Result<Vec<Prediction>,
     Ok(out)
 }
 
+/// Every condition measured on this thread alone, for a test that sets what's this thread's; how
+/// many rows they give. The values stay here.
+pub(crate) fn measured_here(h: &Harness) -> Result<usize, String> {
+    conditions().into_iter().try_fold(0, |n, (condition, _)| Ok(n + measure(h, condition, true)?.len()))
+}
+
 /// The one condition whose rows' source is `source`, for F6's diagnosis.
 pub(super) fn predict_only(h: &Harness, source: &str) -> Result<Vec<Prediction>, String> {
     let (condition, _) = conditions()

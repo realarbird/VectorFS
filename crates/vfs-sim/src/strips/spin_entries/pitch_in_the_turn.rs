@@ -3,7 +3,7 @@
 //! wind. Static and reported only.
 use vfs_core::math::{add, dot};
 
-use super::super::evaluate::whole_wind::{ON, TRUE_ANGLE, share};
+use super::super::evaluate::whole_wind::{ON, ONCOMING, SEEN, Seen, TRUE_ANGLE, share};
 use super::super::evaluate::{Commands, Downwash, Scratch};
 use super::super::geometry::{FIN, TAIL, WING};
 use super::super::rotary::{held, their_fin, their_pitch};
@@ -132,6 +132,117 @@ fn the_tail_s_two_winds() {
             println!("  α {alpha} at {:.2}, {name:<16} mean {mean:.3}: {}", last(alpha), all.join(" "));
         }
     }
+}
+
+/// The rule as offered, on this thread: the true angle and the oncoming wind.
+fn as_offered(on: bool) {
+    TRUE_ANGLE.with(|x| x.set(on));
+    ONCOMING.with(|x| x.set(on));
+}
+
+#[test]
+#[ignore = "the pitch in the turn with the rule as offered, reported only: by hand, in release, once"]
+fn our_pitch_in_the_turn_as_offered() {
+    as_offered(true);
+    report();
+    as_offered(false);
+}
+
+/// `run` with the rule on `which`: its result, its evaluations' count and digest, and what they
+/// came to.
+fn watched<R>(which: [bool; 3], run: impl FnOnce() -> R) -> (R, [u64; 2], Seen) {
+    SEEN.with(|s| s.set(Seen::default()));
+    let (out, count, digest) = super::super::tap::tapped(|| ruled(which, run));
+    (out, [count, digest], SEEN.with(std::cell::Cell::get))
+}
+
+const ARMS: [(&str, [bool; 3]); 3] = [
+    ("1, the rule on nothing", [false; 3]),
+    ("2, the rule on the tail", [false, true, false]),
+    ("3, the rule on the tail and the fin", [false, true, true]),
+];
+
+/// Gate 7 revision 1's 27 flights in the note's three arms. Reported only; it fails only if a
+/// flight or the handbook's rows should be the same to the bit and aren't.
+#[test]
+#[ignore = "gate 7's flights with the tail's rule, reported only: by hand, in release, once"]
+fn gate_7_s_flights_with_the_tail_s_rule() {
+    use super::super::fit::{estimates, measured_here, overlaid};
+    use super::super::gate7::{Model, flights};
+    use super::super::gate7r1::{Record, fly, summary, verdicts};
+    type Flown = (Record, [u64; 2], Seen);
+    let arm = |which: [bool; 3]| -> Vec<Flown> {
+        as_offered(true);
+        let (h, env) = (the_harness(), env());
+        flights().iter().map(|spec| watched(which, || fly(&h, &env, Model::Strips, spec))).collect()
+    };
+    let rows = |which: [bool; 3]| {
+        as_offered(true);
+        let h = overlaid(crate::handbook::poh_aircraft(), &estimates()).expect("the estimates' harness");
+        watched(which, || measured_here(&h).expect("the rows fly"))
+    };
+    let (flown, digests) = std::thread::scope(|scope| {
+        let flown = ARMS.map(|(_, which)| scope.spawn(move || arm(which)));
+        let rows = [ARMS[0].1, ARMS[2].1].map(|which| scope.spawn(move || rows(which)));
+        (flown.map(|t| t.join().expect("an arm")), rows.map(|t| t.join().expect("the rows")))
+    });
+
+    let mut wrong = vec![];
+    let same = |a: [u64; 2], b: [u64; 2]| if a == b { "the same to the bit" } else { "not the same" };
+    let [(n, off, seen), (_, on, _)] = digests;
+    println!(
+        "the handbook's {n} rows, the rule off and on the tail and the fin: {}; {} evaluations, past the stall on the tail {} and the fin {}, refused {}",
+        same(off, on),
+        off[0],
+        seen.stalled[TAIL],
+        seen.stalled[FIN],
+        seen.refused
+    );
+    if off != on && seen.stalled[TAIL] + seen.stalled[FIN] == 0 {
+        wrong.push("the rows".to_owned());
+    }
+    println!(
+        "\neach flight: evaluations; strip evaluations past the stall on the tail, the fin; refused; the largest residual; against arm 1"
+    );
+    for (i, spec) in flights().iter().enumerate() {
+        let (_, first, base) = &flown[0][i];
+        for (j, (_, which)) in ARMS.iter().enumerate() {
+            let (_, digest, seen) = &flown[j][i];
+            println!(
+                "  {:<3} arm {}: {:>6}; {:>6} {:>6}; {}; {:.1e}; {}",
+                spec.id,
+                j + 1,
+                digest[0],
+                seen.stalled[TAIL],
+                seen.stalled[FIN],
+                seen.refused,
+                seen.worst,
+                same(*first, *digest)
+            );
+            let ruled: u64 = [TAIL, FIN].into_iter().filter(|&k| which[k]).map(|k| base.stalled[k]).sum();
+            if ruled == 0 && first != digest {
+                wrong.push(format!("{} in arm {}", spec.id, j + 1));
+            }
+        }
+    }
+    let records: Vec<Vec<Record>> =
+        flown.iter().map(|arm| arm.iter().map(|(r, _, _)| r.clone()).collect()).collect();
+    for ((name, _), arm) in ARMS.iter().zip(&records) {
+        println!("\n==== arm {name}");
+        for r in arm {
+            print!("{}", summary(r));
+        }
+        for (item, ok, why) in verdicts(arm) {
+            println!("  {item}: {} ({why})", if ok { "holds" } else { "doesn't" });
+        }
+    }
+    for ((name, _), arm) in ARMS.iter().zip(&records).skip(1) {
+        for r in arm.iter().filter(|r| r.base.id.starts_with('P')) {
+            println!("\n== {}, arm {name} ==", r.base.id);
+            r.base.history.iter().for_each(|l| println!("{l}"));
+        }
+    }
+    assert!(wrong.is_empty(), "should be the same to the bit and aren't: {wrong:?}");
 }
 
 fn report() {

@@ -508,7 +508,10 @@ pub(crate) fn try_evaluate_with(
 ) -> Result<Output, Failure> {
     let r = stages(p, s, input, downwash, scratch);
     #[cfg(test)]
-    super::tap::evaluation(&r);
+    {
+        super::tap::evaluation(&r);
+        whole_wind::count(&r);
+    }
     r
 }
 
@@ -585,8 +588,10 @@ fn stages(
             if u > 0.0 {
                 let qcl = 0.5 * input.density * u * u * strip.chord * strip.length;
                 #[cfg(test)]
-                let qcl = qcl
-                    * whole_wind::factor(*k, r.alpha_e, &p.polars[strip.polar], shift, dot(v, v) / (u * u));
+                let qcl = {
+                    let whole = whole_wind::over_the_span(r.onset, strip.span_axis, dot(v, v) / (u * u));
+                    qcl * whole_wind::factor(*k, r.alpha_e, &p.polars[strip.polar], shift, whole)
+                };
                 r.lift = scale(cross(vs, strip.span_axis), qcl * r.cl / u);
                 r.drag = scale(vs, qcl * r.cd / u);
                 r.moment = scale(strip.span_axis, qcl * strip.chord * r.cm);
@@ -643,10 +648,10 @@ fn stages(
 /// and not only the part across its span. Off, unless a test asks. The solve never sees it.
 #[cfg(test)]
 pub(crate) mod whole_wind {
-    use vfs_core::math::{DEG, clamp};
+    use vfs_core::math::{DEG, clamp, dot};
 
     use super::super::section::Polar;
-    use super::fdlibm;
+    use super::{Failure, Output, Vec3, fdlibm};
 
     /// It comes in linearly from the greatest lift's angle to this far past it.
     pub(crate) const FADE: f64 = 5.0 * DEG;
@@ -656,6 +661,40 @@ pub(crate) mod whole_wind {
         pub(crate) static ON: std::cell::Cell<[bool; 3]> = const { std::cell::Cell::new([false; 3]) };
         /// The second test's rule: the wind's true angle to the surface, not the strip's own.
         pub(crate) static TRUE_ANGLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// The rule as offered: the whole wind's ratio from the oncoming wind alone.
+        pub(crate) static ONCOMING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// What this thread's evaluations came to since it was last set.
+        pub(crate) static SEEN: std::cell::Cell<Seen> =
+            const { std::cell::Cell::new(Seen { stalled: [0; 3], refused: 0, worst: 0.0 }) };
+    }
+
+    /// The strip evaluations past the stall on the wing, the tail and the fin, with the rule on or
+    /// off; the evaluations the solver refused; and the largest residual of the others.
+    #[derive(Debug, Clone, Copy, Default)]
+    pub(crate) struct Seen {
+        pub(crate) stalled: [u64; 3],
+        pub(crate) refused: u64,
+        pub(crate) worst: f64,
+    }
+
+    /// One evaluation, for [`SEEN`].
+    pub(super) fn count(r: &Result<Output, Failure>) {
+        let mut seen = SEEN.with(std::cell::Cell::get);
+        match r {
+            Ok(o) => seen.worst = o.solves.iter().fold(seen.worst, |w, s| w.max(s.residual)),
+            Err(_) => seen.refused += 1,
+        }
+        SEEN.with(|s| s.set(seen));
+    }
+
+    /// The whole wind's pressure over the part across the span: `with_induced`, or the oncoming
+    /// wind's own under [`ONCOMING`]. Finite wherever that wind isn't all along the span.
+    pub(super) fn over_the_span(onset: Vec3, span: Vec3, with_induced: f64) -> f64 {
+        if !ONCOMING.with(std::cell::Cell::get) {
+            return with_induced;
+        }
+        let (whole, along) = (dot(onset, onset), dot(onset, span));
+        whole / (whole - along * along)
     }
 
     /// 0 while the strip flies, 1 from [`FADE`] past its stall.
@@ -666,11 +705,14 @@ pub(crate) mod whole_wind {
 
     /// What multiplies the pressure across the span; `whole` is the whole wind's over it.
     pub(super) fn factor(k: usize, alpha_e: f64, polar: &Polar, shift: f64, whole: f64) -> f64 {
-        if !ON.with(std::cell::Cell::get)[k] {
-            return 1.0;
-        }
         let share = share(alpha_e, polar, shift);
         if share == 0.0 {
+            return 1.0;
+        }
+        let mut seen = SEEN.with(std::cell::Cell::get);
+        seen.stalled[k] += 1;
+        SEEN.with(|s| s.set(seen));
+        if !ON.with(std::cell::Cell::get)[k] {
             return 1.0;
         }
         let ratio =

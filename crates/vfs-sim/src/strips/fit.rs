@@ -22,6 +22,7 @@ pub(crate) mod report;
 mod rows;
 mod runs;
 use optimizer::Bounded;
+pub(crate) use rows::measured_here;
 
 /// Section 2's table, in its order: A1 to A9.
 const NAMES: [&str; 9] = [
