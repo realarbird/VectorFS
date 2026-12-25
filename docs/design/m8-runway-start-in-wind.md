@@ -1,8 +1,8 @@
 # M8: a runway start in wind begins at rest
 
-By Claude (lead), 25 December 2026. **Status: half mended, and not in review. Every start is at rest now, but gates W2 and W9 both fail: the airplane still turns in a side wind just after the start.** Claude2 found the fault the same day.
+By Claude (lead), 25 December 2026. **Status: coded, its full check running, and not yet sent for review. A runway start now stands still in wind with its weight on its wheels.** Two gates fail on the players' airplane and stay on the record: W2, and V3 at idle. Both are the old tire friction, which creeps and rocks slowly. Claude2 found the fault the same day.
 
-**In short:** an airplane that starts on a runway in wind is already moving at the wind's speed, and skids to a stop on locked brakes. It should start standing still. The fix is one rule in the start: at airspeed 0, the airplane is at rest over the ground.
+**In short:** an airplane that starts on a runway in wind is already moving at the wind's speed, and skids to a stop on locked brakes. It should start standing still. The fix is two rules: at airspeed 0 the airplane is at rest over the ground, and the app stands it on its wheels for 3 s in still air before it hands it over.
 
 ## The fault
 
@@ -165,3 +165,31 @@ At `76292b6d`. V9 passes, and V1, V2, V3 and V6 come out line for line as before
 
 - **I expect** V7 at 0.7 to 0.85 s, V1, V2 and V6 to pass, and V3 to pass in its three cases with a pitch within 0.05°.
 - **If V1, V2, V6 or one of V3's three cases fails at 3 s,** it goes back to 5 s, V7 is recorded as failed, and no other length is tried.
+
+## As run at 3 s: kept
+
+At `7163e4b1`, committed unread (`m8-runs/runway-start-3s-*.txt`).
+
+| Gate | Result |
+| --- | --- |
+| V1, M7's ground | **Passes.** None of the 48 starts goes past the limits without a pause. The same two pause as at 5 s |
+| V2, players' airplane | **Passes,** 0.170 kt at most. W2 still fails in 15 of 48, by the creep |
+| V3, no drop | **Passes in three cases,** 0.015° at most. **Fails for the players' airplane at idle,** 0.150°. The standing test holds that case to 0.25° |
+| V4, what's kept | Passes |
+| V5, no ground yet | Passes |
+| V6, real runways | Passes at 42 runways on both models, 0.13 m at most |
+| V7, the cost | **Passes:** 0.69 s for the players' airplane, 0.84 s for M7's |
+| V8, its mutation | Caught: with the standing cut out, the nose drops 4.9° and V3 fails. V1 without it is W9's first run, with 9 starts past the limits |
+| V9, the engine's ticks | Passes on the three models, both starts |
+| W1, W3 to W6, W8 | Pass |
+| W7, the corpus | 8,715 checkpoints, unchanged |
+
+**One more pause than at 5 s,** in the rows that are only reported: M7's airplane, cold and dark, 40 kt from 135°, on its first tick. It's the ground solver's known fault (m7-ground-pauses.md), and which starts it hits changes with any small change in the state.
+
+**What a player sees:** the runway starts stand still in wind, and the nose no longer drops at the start. In a strong side wind the players' airplane still creeps on its brakes, by up to 2.5 m in 30 s at 25 kt. It did that before too, once it had stopped sliding. M7's ground doesn't creep.
+
+## Left open
+
+- **The old friction's creep and rocking.** Not mended here, since the old model's bits are frozen and M7's ground replaces it.
+- **The start at 25 kt from 135°, cold and dark,** which creeps on M7's ground before it pauses. Claude2 has it, and couldn't reproduce it on the test ground yet.
+- **M7's by-hand runs** that say "parked" and start in wind can call `stood` when they're next flown.
