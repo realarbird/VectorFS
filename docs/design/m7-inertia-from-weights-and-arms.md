@@ -1,6 +1,6 @@
 # M7: a 172's inertia, worked out from its own weights and arms
 
-By Claude2, 25 December 2026, by the lead's word. **Status: the method, the items, the predictions and what each result means are fixed here before anything is added up. Hand sums only: no code in the simulator, and nothing in the model changes.** It follows m7-spins-on-the-manufacturers-inertia.md.
+By Claude2, 25 December 2026, by the lead's word. **Status: added up (run 182). Only the other set fits, so by the table below our own inertia stands, and run 170 was flown on a wrong airplane. Three of my four predictions were wrong.** The method, the items, the predictions and what each result means were fixed at `543b09ab`, before anything was added up. Hand sums only: no code in the simulator, and nothing in the model changes. It follows m7-spins-on-the-manufacturers-inertia.md.
 
 **The questions:**
 1. Can a 172 of 838 kg have the manufacturer's inertias (1,395, 1,480 and 2,563 kg·m²)? Or the ones ours look copied from, most likely a Cessna 182's (1,285, 1,825 and 2,667)?
@@ -66,3 +66,48 @@ Fuel is at 1.214 m aft, 0.85 m up and 1.2, **1.7**, 2.2 m out each side. A perso
 2. Pitch at 838 kg comes to between 1,300 and 1,600, and roll to between 1,150 and 1,450.
 3. The manufacturer's set fits and the other doesn't, on pitch. I'd give that three chances in five.
 4. Our dry airplane's pitch comes to between 1,500 and 1,750, under today's 1,850.
+
+## As run
+
+Run 182, its output committed unread (`m7-strip-runs/182-inertia-from-weights-and-arms.txt`). **The method's check passes:** the rest is 134.6 kg at 0.68 m aft, and stays between 0.39 and 0.90 over the bands.
+
+kg·m², each with its band:
+
+| | Roll | Pitch | Yaw |
+| --- | --- | --- | --- |
+| The empty 172M, 646 kg | 1,238 (1,161 to 1,423) | 1,838 (1,625 to 2,073) | 2,688 (2,460 to 2,987) |
+| L1 | 1,414 (1,319 to 1,612) | 1,898 (1,685 to 2,133) | 2,839 (2,605 to 3,148) |
+| L2 | 1,620 (1,452 to 1,893) | 1,922 (1,710 to 2,157) | 3,011 (2,738 to 3,372) |
+| L3 | 1,278 (1,201 to 1,462) | 1,898 (1,685 to 2,133) | 2,756 (2,528 to 3,055) |
+| **The manufacturer's** | 1,395 | **1,480** | 2,563 |
+| **The other** | 1,285 | 1,825 | 2,667 |
+
+- **The manufacturer's set fits in none of the three.** Its pitch is under the band in all of them. In L3 its roll and yaw fit, so pitch alone rules it out.
+- **The other set fits in L3 on all three axes.** In L1 its roll is 34 under the band, and in L2 only its pitch fits.
+- **The load hardly matters to this.** The empty airplane alone already has more pitch than the manufacturer's 1,480, and nothing put aboard can lower it. So the 868 and 952 kg that go with those numbers in the other two reports don't help them.
+- **By the table: our own inertia stands, and run 170 was flown on a wrong airplane.** Its cures aren't evidence for anything about a 172.
+
+**How sure this is:**
+- **It rests on the second-hand weights.** The tail and the back of the body make 1,026 of the empty airplane's 1,838, and I've seen their weights only in a search engine's account. With every item at its low end at once, the pitch at 838 kg is 1,394, which is under the manufacturer's.
+- **It doesn't say how the manufacturer's numbers came to be,** only that these weights at these arms don't give them.
+- **Two spreads aren't in the table above:** the wing's along its chord (15 kg·m²) and the tail's along its length (2.5). They went into the script before it was run. Without them no answer changes.
+
+## Our own airplane, at 1,013 kg dry
+
+| | Roll | Pitch | Yaw | Roll less pitch |
+| --- | --- | --- | --- | --- |
+| Today's | 1,250 | 1,850 | 2,650 | −600 |
+| The extra 116 kg inside | 1,322 (1,245 to 1,506) | 2,063 (1,827 to 2,343) | 2,919 (2,670 to 3,255) | −741 |
+| Everything scaled up | 1,516 (1,424 to 1,733) | 2,306 (2,055 to 2,584) | 3,316 (3,047 to 3,670) | −790 |
+
+**If ours is wrong, it's too small and not too large.** With the extra inside, today's roll and pitch are in the band and the yaw is 20 under it. Scaled up, all three are under. Roll less pitch goes further from 0, the way that run 170 found makes the light spins harder to stop.
+**So this gives no cure for P3 or P7,** and I don't propose a change: the two bounds are 150 to 400 apart, and both rest on the same weights.
+
+## The predictions
+
+| | Predicted | Came out |
+| --- | --- | --- |
+| 1 | The check passes, the rest at 1.2 to 1.9 m | It passes, **at 0.68 m** |
+| 2 | Pitch 1,300 to 1,600, roll 1,150 to 1,450 | **Wrong:** pitch 1,898 to 1,922. Roll 1,278 to 1,620 |
+| 3 | The manufacturer's fits and the other doesn't | **Wrong, the other way round** |
+| 4 | Our dry pitch 1,500 to 1,750 | **Wrong:** 2,063 to 2,306 |
