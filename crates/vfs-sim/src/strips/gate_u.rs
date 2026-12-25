@@ -103,12 +103,14 @@ pub(super) fn u1_on(h: &Harness) {
 }
 
 /// U3: a solve that hasn't settled still shows it at a rounding-size datum speed: the tail's cycle
-/// at 6° of pitch, with B's updates and without the fallback that settles it.
+/// at 15° of pitch, with B's updates and without the fallback that settles it. It was at 6° until the
+/// stabilizer moved from −1.5° to −3.5° (m7-strip-profile-revision.md), and the cycles that are over
+/// the limit from 5.5° up to 14.1° up.
 #[test]
 fn u3_an_unsettled_solve_at_rest_is_still_over_the_limit() {
     let h = the_harness();
     let env = at_the_ground();
-    let i = parked_input(&h, &env, &parked(&h, &env, 6.0 * DEG, 45.0 * DEG, RPM));
+    let i = parked_input(&h, &env, &parked(&h, &env, 15.0 * DEG, 45.0 * DEG, RPM));
     let u = norm(sub(i.velocity, cross(i.rates, i.point)));
     assert!(u > 0.0 && u < 1e-15, "a datum speed of rounding size: {u:e}");
     let no_fallback = Settings { formulation: Formulation::Bounded { updates: 24 }, ..Settings::bounded() };

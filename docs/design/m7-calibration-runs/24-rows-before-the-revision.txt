@@ -1,0 +1,52 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::fit::runs::the_rows_at_the_estimates --include-ignored --nocapture --test-threads=1
+# commit: aadbf975ec05fcc5fc2a9f0a7421a61e99ccbf1d, its built test program, beside a full verify
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-25T05:44:08Z
+
+running 1 test
+test strips::fit::runs::the_rows_at_the_estimates ... the rudder's travel: 16.1667 deg
+figure 5-3, page 5-12: flaps 0, bank 0 | KCAS | 5.484207616e1 | lift peaks at 16.25 deg; failed at [] deg
+figure 5-3, page 5-12: flaps 10, bank 0 | KCAS | 5.398974640e1 | lift peaks at 14.25 deg; failed at [] deg
+figure 5-3, page 5-12: flaps 30, bank 0 | KCAS | 5.275660868e1 | lift peaks at 11.25 deg; failed at [] deg
+figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | fpm | 9.214809551e2 | the start's trim to 2.7e-15
+figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | fpm | 5.742533428e2 | the start's trim to 5.4e-15
+section 2: static, full throttle, 2300 to 2400 RPM | RPM | 2.344195386e3 | the propeller's and engine's balance
+figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | KTAS | 1.487251783e2 | 2896.4 RPM, throttle 1.0000, the trim to 2.2e-13
+figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | gph | 1.081870345e1 | 
+figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | RPM | 2.258256038e3 | 112.00 KTAS, throttle 0.6542, the trim to 5.3e-15
+figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | gph | 6.268147133e0 | 
+figure 3-1, page 3-14: 68 KIAS, 18 nm from 12000 ft | ratio | 1.135927313e1 | the start's trim to 2.2e-15
+figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C | fpm | 1.064861630e3 | the start's trim to 1.8e-15
+figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | fpm | 8.319415937e2 | the start's trim to 1.7e-15
+figure 5-6, page 5-17: 2000 ft, 73 KIAS, 20 C | fpm | 8.001193262e2 | the start's trim to 3.7e-15
+figure 5-6, page 5-17: 4000 ft, 73 KIAS, 0 C | fpm | 7.768282314e2 | the start's trim to 9.6e-16
+figure 5-6, page 5-17: 6000 ft, 73 KIAS, 20 C | fpm | 6.163449545e2 | the start's trim to 3.5e-15
+figure 5-6, page 5-17: 10000 ft, 72 KIAS, 0 C | fpm | 4.804961517e2 | the start's trim to 1.2e-15
+figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | fpm | 4.334544667e2 | the start's trim to 1.8e-15
+figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | RPM | 2.326610412e3 | 117.99 KTAS, throttle 0.6287, the trim to 4.4e-15
+figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | gph | 7.479640549e0 | 
+figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | RPM | 2.283869130e3 | 114.99 KTAS, throttle 0.6215, the trim to 5.9e-15
+figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | gph | 6.911684349e0 | 
+figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | RPM | 2.072149306e3 | 102.00 KTAS, throttle 0.5344, the trim to 3.2e-15
+figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | gph | 5.726328023e0 | 
+figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | RPM | 2.277894705e3 | 113.99 KTAS, throttle 0.6368, the trim to 5.3e-15
+figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | gph | 6.615724750e0 | 
+figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | RPM | 2.074934565e3 | 101.01 KTAS, throttle 0.5616, the trim to 2.8e-15
+figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | gph | 5.567690469e0 | 
+figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | KTAS | 1.492465405e2 | 2900.0 RPM, throttle 1.0000, the trim to 5.5e-14
+figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | gph | 1.149438616e1 | 
+figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | KTAS | 1.480824980e2 | 2891.6 RPM, throttle 1.0000, the trim to 1.5e-13
+figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | gph | 1.022516504e1 | 
+figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | KTAS | 1.471396901e2 | 2874.0 RPM, throttle 1.0000, the trim to 1.7e-14
+figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | gph | 1.011508722e1 | 
+figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | RPM | 2.259415808e3 | 111.01 KTAS, throttle 0.6899, the trim to 4.1e-15
+figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | gph | 6.060863236e0 | 
+figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | RPM | 2.400402218e3 | 119.00 KTAS, throttle 0.7658, the trim to 5.5e-15
+figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | gph | 6.547263981e0 | 
+figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | RPM | 2.251426082e3 | 109.03 KTAS, throttle 0.7369, the trim to 4.3e-15
+figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | gph | 5.835892031e0 | 
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 555 filtered out; finished in 39.34s
+
+# exit: 0, 2026-12-25T05:44:47Z

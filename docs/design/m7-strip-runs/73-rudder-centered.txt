@@ -1,0 +1,20 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::spin_diagnosis::the_three_s_dives_with_the_rudder_centered --include-ignored --nocapture --test-threads=1
+# commit: as 72, plus the test in 72-out-of-the-stall.patch. Chosen after 70 to 72 were read
+# start: 2026-12-23T17:56:26Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 28.89s
+     Running unittests src/lib.rs (/home/user/vfs-target/s5/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::spin_diagnosis::the_three_s_dives_with_the_rudder_centered ... 40a: centered at 2.4 s, 13°/s, 95 kt; STOPPED at 4.8 s, α -2.9°, 5°/s, 132 kt
+40b: centered at 1.8 s, 7°/s, 90 kt; STOPPED at 4.7 s, α -3.1°, -1°/s, 135 kt
+44a: centered at 3.7 s, 5°/s, 98 kt; STOPPED at 6.5 s, α -2.9°, -3°/s, 141 kt
+44b: centered at 1.6 s, -19°/s, 110 kt; STOPPED at 4.2 s, α -3.0°, 4°/s, 148 kt
+48a: centered at 2.7 s, 4°/s, 100 kt; STOPPED at 5.5 s, α -2.9°, -2°/s, 142 kt
+48b: centered at 1.9 s, 25°/s, 97 kt; STOPPED at 4.9 s, α -3.1°, 4°/s, 142 kt
+49a: centered at 2.4 s, 10°/s, 104 kt; STOPPED at 5.0 s, α -2.9°, -4°/s, 144 kt
+49b: centered at 1.4 s, -2°/s, 106 kt; STOPPED at 3.9 s, α -2.9°, -1°/s, 144 kt
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 552 filtered out; finished in 38.70s
+
+# exit: 0, 2026-12-23T17:57:34Z

@@ -1,0 +1,30 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::gate_b::gate_b1_b_converges_over_the_plan_and_held_out_points strips::gate_b::gate_b2_the_check_passes_in_every_solve_of_b1 --include-ignored --nocapture --test-threads=1
+# commit: f3dd8fdbb97185e858af2ca4f47557d6d73b6d21, its built test program, beside a full verify
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-25T05:40:29Z
+
+running 2 tests
+test strips::gate_b::gate_b1_b_converges_over_the_plan_and_held_out_points ... B1: grid: 24696 evaluations, 0 fail
+B1: α sweep: 353976 evaluations, 0 fail
+B1: Ω̂ sweep: 192080 evaluations, 0 fail
+B1: slice: 3825 evaluations, 0 fail
+B1: near the grid: 20000 evaluations, 0 fail
+B1: the envelope: 40000 evaluations, 0 fail
+B1: the edges: 52 evaluations, 0 fail
+B1: the envelope's planes drawn again: 2393
+B1: 0 failures, 0 second solutions, 0 sweeps not memoryless
+B1: the least dominance margin 6.902358e-2, tail, at the edges: V [0.0, 40.0, 0.0], rates [0.0, 0.0, 0.0], Commands { elevator: 0.0, aileron: 0.0, rudder: 0.0, trim: 0.0, flaps: 0.0 }
+B1: the most fallback runs 1 of 4, wing, at grid, α 10°, β 0°, Ω̂ 0.4, elevator 0, rudder 0, flaps 1, Decoupled
+B1: the most updates 13 of 24, fin, at α sweep 6, up, α 83°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 1
+B1: wing: 35 of 634629 solves have a positive off-diagonal entry
+B1: tail: 7 of 634629 solves have a positive off-diagonal entry
+B1: fin: 0 of 634629 solves have a positive off-diagonal entry
+ok
+test strips::gate_b::gate_b2_the_check_passes_in_every_solve_of_b1 ... B2: wing: the check fails in 0 solves; 634629 solves ran and passed it
+B2: tail: the check fails in 0 solves; 634629 solves ran and passed it
+B2: fin: the check fails in 0 solves; 634629 solves ran and passed it
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 559 filtered out; finished in 22.84s
+
+# exit: 0, 2026-12-25T05:40:52Z

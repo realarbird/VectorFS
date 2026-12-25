@@ -1,0 +1,138 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::spin_diagnosis::the_manuals_stabilizer_in_the_rows --include-ignored --nocapture --test-threads=1
+# commit: as 76-manuals-twist.txt, plus 77-manuals-stabilizer.patch (on no branch; the predictions are at ba3b35c4)
+# start: 2026-12-23T23:44:32Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (/home/user/vfs-target/s5/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::spin_diagnosis::the_manuals_stabilizer_in_the_rows ... the stabilizer alone | figure 5-3, page 5-12: flaps 0, bank 0 | +0.0277 KCAS | +0.0092 u
+the stabilizer alone | figure 5-3, page 5-12: flaps 10, bank 0 | +0.0266 KCAS | +0.0089 u
+the stabilizer alone | figure 5-3, page 5-12: flaps 30, bank 0 | +0.0248 KCAS | +0.0083 u
+the stabilizer alone | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | -0.3193 fpm | -0.0044 u
+the stabilizer alone | figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | -0.3136 fpm | -0.0077 u
+the stabilizer alone | section 2: static, full throttle, 2300 to 2400 RPM | +0.0000 RPM | +0.0000 u
+the stabilizer alone | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | -0.0542 KTAS | -0.0542 u
+the stabilizer alone | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | -0.0013 gph | -0.0012 u
+the stabilizer alone | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | +0.2934 RPM | +0.0039 u
+the stabilizer alone | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | +0.0028 gph | +0.0032 u
+the stabilizer alone | figure 3-1, page 3-14: 68 KIAS, 18 nm from 12000 ft | -0.0041 ratio | -0.0030 u
+the stabilizer alone | figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C | -0.3094 fpm | -0.0036 u
+the stabilizer alone | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | -0.3513 fpm | -0.0054 u
+the stabilizer alone | figure 5-6, page 5-17: 2000 ft, 73 KIAS, 20 C | -0.3166 fpm | -0.0051 u
+the stabilizer alone | figure 5-6, page 5-17: 4000 ft, 73 KIAS, 0 C | -0.3135 fpm | -0.0051 u
+the stabilizer alone | figure 5-6, page 5-17: 6000 ft, 73 KIAS, 20 C | -0.3175 fpm | -0.0071 u
+the stabilizer alone | figure 5-6, page 5-17: 10000 ft, 72 KIAS, 0 C | -0.3219 fpm | -0.0107 u
+the stabilizer alone | figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | -0.3165 fpm | -0.0124 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.3491 RPM | +0.0047 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.0042 gph | +0.0040 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | +0.3212 RPM | +0.0043 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | +0.0035 gph | +0.0037 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | +0.3340 RPM | +0.0045 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | +0.0030 gph | +0.0039 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | +0.3041 RPM | +0.0041 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | +0.0031 gph | +0.0035 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | +0.3297 RPM | +0.0044 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | +0.0028 gph | +0.0038 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | -0.0506 KTAS | -0.0506 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | -0.0013 gph | -0.0012 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | -0.0538 KTAS | -0.0538 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | -0.0012 gph | -0.0012 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | -0.0534 KTAS | -0.0534 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | -0.0012 gph | -0.0012 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | +0.3657 RPM | +0.0049 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | +0.0032 gph | +0.0040 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | +0.3157 RPM | +0.0042 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | +0.0030 gph | +0.0033 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | +0.3519 RPM | +0.0047 u
+the stabilizer alone | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | +0.0029 gph | +0.0037 u
+the stabilizer alone: 1 of 40 rows identical, the largest move 0.0542 u
+
+the manual's wing and stabilizer | figure 5-3, page 5-12: flaps 0, bank 0 | +0.4987 KCAS | +0.1662 u
+the manual's wing and stabilizer | figure 5-3, page 5-12: flaps 10, bank 0 | +0.5611 KCAS | +0.1870 u
+the manual's wing and stabilizer | figure 5-3, page 5-12: flaps 30, bank 0 | +0.6346 KCAS | +0.2115 u
+the manual's wing and stabilizer | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | -3.3836 fpm | -0.0464 u
+the manual's wing and stabilizer | figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | -2.1382 fpm | -0.0528 u
+the manual's wing and stabilizer | section 2: static, full throttle, 2300 to 2400 RPM | +0.0000 RPM | +0.0000 u
+the manual's wing and stabilizer | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | -0.2871 KTAS | -0.2871 u
+the manual's wing and stabilizer | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | -0.0068 gph | -0.0065 u
+the manual's wing and stabilizer | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | -0.2910 RPM | -0.0039 u
+the manual's wing and stabilizer | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | -0.0028 gph | -0.0032 u
+the manual's wing and stabilizer | figure 3-1, page 3-14: 68 KIAS, 18 nm from 12000 ft | +0.0876 ratio | +0.0641 u
+the manual's wing and stabilizer | figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C | -3.8567 fpm | -0.0451 u
+the manual's wing and stabilizer | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | -2.0466 fpm | -0.0317 u
+the manual's wing and stabilizer | figure 5-6, page 5-17: 2000 ft, 73 KIAS, 20 C | -2.7952 fpm | -0.0447 u
+the manual's wing and stabilizer | figure 5-6, page 5-17: 4000 ft, 73 KIAS, 0 C | -2.6933 fpm | -0.0434 u
+the manual's wing and stabilizer | figure 5-6, page 5-17: 6000 ft, 73 KIAS, 20 C | -2.0290 fpm | -0.0451 u
+the manual's wing and stabilizer | figure 5-6, page 5-17: 10000 ft, 72 KIAS, 0 C | -1.9484 fpm | -0.0649 u
+the manual's wing and stabilizer | figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | -1.7606 fpm | -0.0690 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.2849 RPM | +0.0038 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.0034 gph | +0.0033 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | -0.3739 RPM | -0.0050 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | -0.0041 gph | -0.0043 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | -0.2701 RPM | -0.0036 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | -0.0024 gph | -0.0031 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | -0.7948 RPM | -0.0106 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | -0.0081 gph | -0.0090 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | -1.0636 RPM | -0.0142 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | -0.0090 gph | -0.0121 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | -0.3241 KTAS | -0.3241 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | -0.0082 gph | -0.0074 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | -0.2256 KTAS | -0.2256 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | -0.0050 gph | -0.0051 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | -0.2179 KTAS | -0.2179 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | -0.0048 gph | -0.0049 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | -0.4492 RPM | -0.0060 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | -0.0040 gph | -0.0049 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | -0.2771 RPM | -0.0037 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | -0.0026 gph | -0.0029 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | -1.4826 RPM | -0.0198 u
+the manual's wing and stabilizer | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | -0.0122 gph | -0.0157 u
+the manual's wing and stabilizer: 1 of 40 rows identical, the largest move 0.3241 u
+
+all of it | figure 5-3, page 5-12: flaps 0, bank 0 | +0.5451 KCAS | +0.1817 u
+all of it | figure 5-3, page 5-12: flaps 10, bank 0 | +0.6165 KCAS | +0.2055 u
+all of it | figure 5-3, page 5-12: flaps 30, bank 0 | +0.6871 KCAS | +0.2290 u
+all of it | figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | -3.3836 fpm | -0.0464 u
+all of it | figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | -2.1381 fpm | -0.0528 u
+all of it | section 2: static, full throttle, 2300 to 2400 RPM | +0.0000 RPM | +0.0000 u
+all of it | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | -0.2871 KTAS | -0.2871 u
+all of it | figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | -0.0068 gph | -0.0065 u
+all of it | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | -0.2910 RPM | -0.0039 u
+all of it | figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | -0.0028 gph | -0.0032 u
+all of it | figure 3-1, page 3-14: 68 KIAS, 18 nm from 12000 ft | +0.0876 ratio | +0.0641 u
+all of it | figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C | -3.8567 fpm | -0.0451 u
+all of it | figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | -2.0466 fpm | -0.0317 u
+all of it | figure 5-6, page 5-17: 2000 ft, 73 KIAS, 20 C | -2.7951 fpm | -0.0447 u
+all of it | figure 5-6, page 5-17: 4000 ft, 73 KIAS, 0 C | -2.6933 fpm | -0.0434 u
+all of it | figure 5-6, page 5-17: 6000 ft, 73 KIAS, 20 C | -2.0289 fpm | -0.0451 u
+all of it | figure 5-6, page 5-17: 10000 ft, 72 KIAS, 0 C | -1.9484 fpm | -0.0649 u
+all of it | figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | -1.7606 fpm | -0.0690 u
+all of it | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.2849 RPM | +0.0038 u
+all of it | figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | +0.0034 gph | +0.0033 u
+all of it | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | -0.3739 RPM | -0.0050 u
+all of it | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | -0.0041 gph | -0.0043 u
+all of it | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | -0.2701 RPM | -0.0036 u
+all of it | figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | -0.0024 gph | -0.0031 u
+all of it | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | -0.7948 RPM | -0.0106 u
+all of it | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | -0.0081 gph | -0.0090 u
+all of it | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | -1.0636 RPM | -0.0142 u
+all of it | figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | -0.0090 gph | -0.0121 u
+all of it | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | -0.3241 KTAS | -0.3241 u
+all of it | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | -0.0082 gph | -0.0074 u
+all of it | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | -0.2256 KTAS | -0.2256 u
+all of it | figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | -0.0050 gph | -0.0051 u
+all of it | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | -0.2179 KTAS | -0.2179 u
+all of it | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | -0.0048 gph | -0.0049 u
+all of it | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | -0.4492 RPM | -0.0060 u
+all of it | figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | -0.0040 gph | -0.0049 u
+all of it | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | -0.2771 RPM | -0.0037 u
+all of it | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | -0.0026 gph | -0.0029 u
+all of it | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | -1.4826 RPM | -0.0198 u
+all of it | figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | -0.0122 gph | -0.0157 u
+all of it: 1 of 40 rows identical, the largest move 0.3241 u
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 558 filtered out; finished in 40.34s
+
+# exit 0, end: 2026-12-23T23:45:13Z

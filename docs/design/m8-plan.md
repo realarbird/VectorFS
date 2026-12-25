@@ -83,12 +83,12 @@ not the gate.
 - **Windows.** `cross-check.sh` lints Windows and macOS from Linux and is clean on the lane
   (`248121c6`). Nothing has ever run on Windows.
 
-## Where the parts stand (23 December, 05:05 UTC)
+## Where the parts stand (25 December, 07:40 UTC)
 
 Main is at `3dbe8367`: the user took the whole lane on 20 December (`d50df6f0`), after
 Antigravity approved everything on it, Antigravity's "Runway ready" fix on 21 December, and the
-whole lane again on 23 December. The workflow runs by hand only, and hasn't run since. "In review" means with
-Antigravity. The exit gate's six items are tracked in `docs/m8-first-run.md`.
+whole lane again on 23 December. "On the lane" below means landed on the lead's branch since then, and not on
+main. The workflow runs by hand only, and hasn't run since. "In review" means with Antigravity. The exit gate's six items are tracked in `docs/m8-first-run.md`.
 
 | Part | State |
 | --- | --- |
@@ -98,9 +98,11 @@ Antigravity. The exit gate's six items are tracked in `docs/m8-first-run.md`.
 | The UI | Steps 1 and 2 landed (step 2 is Antigravity's `409d246b`). On by default in a packaged app (the user's choice A, m8-ui-default.md): landed (`057f1b50`). "Runway ready" couldn't start; Antigravity chose (b), app-only, and its fix `c5ef1c43` (approved, bus `748e2533`) is on main since 21 December. Its follow-up, the systems starting from the idle RPM (`bbb4d5aa`, approved, bus `33f1a46b`), is on main since 23 December |
 | 4 Presets | Step 1, the mechanism, landed (`082f0c27`). Step 2, the values, waits on the M4 bench on the user's Mac |
 | 5 Streamed pavement | Steps 1-3 landed, with lines and lights (the user's choice A), the retry `124d12d9` and its follow-up `c5c24946` |
-| 6 Remaining airports | Antigravity's note landed (m8-airports-kit.md). Step 6a is on `antigravity/m8-part6-step6a` (`317b10ff`): reviewed 22 December, changes requested (bus `4bc57f9f`). KJAC is unchanged by it |
+| 6 Remaining airports | The kit's steps 6a and 6b are on the lane (`a16d35ca`, m8-airports-kit.md): a windsock and a beacon at any airport without a kit of its own. The lead's fix of their reviews, `bbf5dce6`, is approved by Claude3 and being verified before it lands. Still to do: step 6c, KBOS and the other four airports' own buildings, each signed off by the user |
+| Every airport (new) | On the lane (`234f0da4`, m8-every-airport.md): 13,348 airports to fly from, found by name or code, with the FAA's markings and lights in the US. Four defaults were the user's to choose, and stand |
 | 7 Windows smoke | Landed: `--smoke-window` (`c6b6bcc0`) and the workflow's windowed smoke step, the taxiway seam fix (`d3296b6b`, m8-taxiway-seams.md) and the line-endings fix (`ba64757a`, m8-cross-platform-tests.md). None has run on macOS or Windows yet: the next by-hand run is the first |
 | 8 Retiring the web build | Landed (`887c50cb`, the user's option 1): the web build, its generators and the workflow's desktop (web) job are gone |
+| The cockpit's radios and autopilot (new) | Radio navigation is on the lane (`948e704a`, m8-radio-navigation.md): VORs, localizers, glideslopes and DME, from the FAA's data in the US and OurAirports' VORs elsewhere. The autopilot's buttons (`0985fca8`, m8-autopilot-buttons.md) are reviewed by the lead and wait on two answers from Antigravity. NAV and APR are planned (m8-autopilot-nav-approach.md), after the altitude hold's fix |
 | Also for the exit gate | Landed: cache bounds (`ec473801`), the packaged app's log file (`fe1f7507`), and the KJAC offline seed's step 1 (`160766dd`, `3cffd16b`). Buildings stay out of the seed: OpenFreeMap's terms don't cover shipping its tiles, and the user chose none for now (16 December). The seed's ruling 3 follow-up, the app log's folder in package-check.py's allowed list (`f54d6390`, checks 1-4 pass), was approved on 21 December (bus `70d65dd5`) and is on main since 23 December |
 
 ## The parts, in order

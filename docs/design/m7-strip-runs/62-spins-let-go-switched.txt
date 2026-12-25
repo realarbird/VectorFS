@@ -1,0 +1,271 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::spin_diagnosis::let_go_a_the_drag_switched_in_the_recovery --include-ignored --nocapture --test-threads=1
+# commit: d19008d9 merged with 54fb289a, plus 61-spins-let-go.patch (on no branch)
+# start: 2026-12-23T12:36:43Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (/home/user/vfs-target/s5/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::spin_diagnosis::let_go_a_the_drag_switched_in_the_recovery ... Part A: run 01's recoveries flown on, with the drag as it is and with the let-go from 0 s or 10 s
+
+==== 44a, ThreeQuarters, flaps 0°: Spin; the F 172N: Spin
+  start 70 kt, path 7.20°, throttle 0.899, 119.9 hp at 2221 rpm
+  the stop at 67.4 s: 105.1 kt, bank 17.8°, turn -173.9°/s
+  Spin after 2.2 s: turn toward the rudder at least 144.9°/s over the last second, the warning on in 121 of 121; bank -14.9°, heading 360°, α 26.4° (left 34.9°, right 14.3°), β 14.2°, 103.6 kt
+  level again at 80.4 s, 2558 ft lost from the rudder
+  slowed at 1.88 kt/s to the warning at 49.2 kt
+
+  the unchanged one is run 01's to the bit for its 761 ticks
+  44a unchanged: STOPPED after 6.3 s, α -3.0°, turn -6°/s, 1466 ft lost since the recovery began
+  44a from 0 s: STOPPED after 5.7 s, α -3.0°, turn -7°/s, 1267 ft lost since the recovery began
+  each 2 s: α, turn, EAS   unchanged | from 0 s
+     0 s    26.4  -161.5 103.6 |   26.4  -161.5 103.6
+     2 s    -2.6   -25.7 130.6 |   -2.3    18.6 126.3
+     4 s    -3.2    22.4 157.1 |   -3.2     2.0 153.3
+     6 s    -3.1    -4.6 180.4 |                     
+
+==== 48a, Full, flaps 0°: Spin; the F 172N: Spin
+  start 70 kt, path 8.54°, throttle 1.000, 139.6 hp at 2329 rpm
+  the stop at 67.8 s: 104.2 kt, bank 25.4°, turn -181.3°/s
+  Spin after 2.3 s: turn toward the rudder at least 152.4°/s over the last second, the warning on in 121 of 121; bank 18.9°, heading 360°, α 26.5° (left 35.0°, right 14.4°), β 9.6°, 106.2 kt
+  level again at 77.3 s, 1508 ft lost from the rudder
+  slowed at 1.95 kt/s to the warning at 48.9 kt
+
+  the unchanged one is run 01's to the bit for its 260 ticks
+  48a unchanged: STOPPED after 2.2 s, α -3.2°, turn 4°/s, 418 ft lost since the recovery began
+  48a from 0 s: STOPPED after 3.2 s, α -3.0°, turn -8°/s, 635 ft lost since the recovery began
+  each 2 s: α, turn, EAS   unchanged | from 0 s
+     0 s    26.5  -185.0 106.2 |   26.5  -185.0 106.2
+     2 s    -3.1    -2.9 133.6 |   -3.1   -15.2 128.7
+
+==== 44b, ThreeQuarters, flaps 0°: Spin; the F 172N: Spin
+  start 70 kt, path 7.20°, throttle 0.899, 119.9 hp at 2221 rpm
+  the stop at 67.4 s: 105.1 kt, bank 17.8°, turn -173.9°/s
+  Spin after 3.7 s: turn toward the rudder at least 232.3°/s over the last second, the warning on in 121 of 121; bank -31.4°, heading 363°, α 67.6° (left 30.7°, right 99.1°), β -14.5°, 65.2 kt
+  NOT level: the cap ended it at 91.0 s, 1832 ft lost from the rudder
+  slowed at 1.88 kt/s to the warning at 49.2 kt
+
+  the unchanged one is run 01's to the bit for its 2401 ticks
+  44b unchanged: not stopped by 40.0 s, α 70.5°, turn 218°/s, 2613 ft lost since the recovery began
+  44b from 0 s: not stopped by 40.0 s, α 47.0°, turn 192°/s, 3315 ft lost since the recovery began
+  44b from 10 s: not stopped by 40.0 s, α 47.0°, turn 192°/s, 3154 ft lost since the recovery began
+  each 2 s: α, turn, EAS   unchanged | from 0 s | from 10 s
+     0 s    67.6   339.3  65.2 |   67.6   339.3  65.2 |   67.6   339.3  65.2
+     2 s    62.7   317.2  40.2 |   61.8   272.6  40.2 |   62.7   317.2  40.2
+     4 s    88.2   264.9  37.6 |   77.0   234.7  39.0 |   88.2   264.9  37.6
+     6 s    71.8   258.1  37.7 |   73.1   197.6  39.3 |   71.8   258.1  37.7
+     8 s    73.0   243.2  38.3 |   61.8   186.8  41.5 |   73.0   243.2  38.3
+    10 s    74.2   235.4  39.0 |   56.7   179.4  44.7 |   74.2   235.4  39.0
+    12 s    73.9   228.1  39.4 |   52.6   174.6  48.5 |   71.1   200.9  39.4
+    14 s    72.2   226.2  39.9 |   47.7   179.1  52.5 |   63.5   185.5  41.5
+    16 s    72.0   223.0  40.3 |   44.3   190.2  55.9 |   57.8   176.1  44.5
+    18 s    71.2   221.9  40.5 |   43.1   198.5  57.8 |   52.3   174.1  48.4
+    20 s    71.2   220.7  40.7 |   43.4   200.4  58.2 |   47.0   180.1  52.7
+    22 s    70.9   219.9  40.8 |   45.1   197.8  57.6 |   44.2   190.7  56.0
+    24 s    70.8   219.4  40.9 |   46.1   195.5  56.6 |   42.9   198.8  57.8
+    26 s    70.7   219.0  40.9 |   46.7   194.3  55.8 |   43.2   201.1  58.4
+    28 s    70.7   218.8  41.0 |   47.3   192.3  55.2 |   44.9   198.5  57.8
+    30 s    70.6   218.6  41.0 |   47.1   191.5  55.1 |   46.1   195.8  56.6
+    32 s    70.6   218.5  41.0 |   46.9   192.1  55.2 |   46.7   194.5  55.8
+    34 s    70.6   218.4  41.0 |   47.0   191.9  55.2 |   47.4   192.3  55.2
+    36 s    70.6   218.4  41.1 |   47.0   191.8  55.2 |   47.1   191.5  55.1
+    38 s    70.6   218.3  41.1 |   47.0   191.9  55.2 |   46.9   192.1  55.2
+    40 s    70.5   218.3  41.1 |   47.0   191.9  55.2 |   47.0   191.9  55.2
+
+==== 45a, ThreeQuarters, flaps 10°: Spin; the F 172N: Spin
+  start 65 kt, path 7.36°, throttle 0.904, 119.9 hp at 2211 rpm
+  the stop at 71.1 s: 107.8 kt, bank -23.2°, turn -143.2°/s
+  Spin after 1.8 s: turn toward the rudder at least 199.1°/s over the last second, the warning on in 121 of 121; bank -11.8°, heading 361°, α 66.7° (left 90.9°, right 39.2°), β 18.3°, 67.4 kt
+  NOT level: the cap ended it at 92.9 s, 1515 ft lost from the rudder
+  slowed at 1.53 kt/s to the warning at 50.2 kt
+
+  the unchanged one is run 01's to the bit for its 2401 ticks
+  45a unchanged: not stopped by 40.0 s, α 73.9°, turn -221°/s, 2574 ft lost since the recovery began
+  45a from 0 s: not stopped by 40.0 s, α 53.0°, turn -175°/s, 3064 ft lost since the recovery began
+  45a from 10 s: not stopped by 40.0 s, α 53.0°, turn -175°/s, 2927 ft lost since the recovery began
+  each 2 s: α, turn, EAS   unchanged | from 0 s | from 10 s
+     0 s    66.7  -264.2  67.4 |   66.7  -264.2  67.4 |   66.7  -264.2  67.4
+     2 s    84.6  -247.9  42.6 |   70.5  -222.4  42.8 |   84.6  -247.9  42.6
+     4 s    76.3  -241.0  39.3 |   83.7  -195.1  40.4 |   76.3  -241.0  39.3
+     6 s    71.1  -247.2  38.7 |   72.8  -182.2  40.2 |   71.1  -247.2  38.7
+     8 s    76.0  -232.0  38.5 |   62.8  -178.4  41.5 |   76.0  -232.0  38.5
+    10 s    74.5  -230.6  38.9 |   59.0  -175.9  43.4 |   74.5  -230.6  38.9
+    12 s    77.7  -224.5  39.0 |   57.4  -172.0  45.3 |   74.5  -198.7  38.9
+    14 s    73.8  -225.2  39.1 |   56.1  -169.8  47.1 |   68.1  -183.2  40.2
+    16 s    74.6  -223.8  39.3 |   54.2  -169.6  48.7 |   62.6  -175.7  42.1
+    18 s    74.2  -222.6  39.3 |   52.3  -173.4  50.0 |   59.4  -171.9  44.0
+    20 s    73.5  -222.9  39.4 |   52.4  -175.4  50.4 |   56.9  -170.2  45.8
+    22 s    74.3  -221.7  39.4 |   52.9  -175.4  50.2 |   55.0  -169.4  47.7
+    24 s    73.9  -221.4  39.4 |   53.1  -174.8  50.0 |   53.0  -171.2  49.3
+    26 s    73.9  -221.2  39.5 |   53.0  -174.7  50.0 |   52.3  -174.3  50.2
+    28 s    74.1  -220.8  39.5 |   53.0  -174.7  50.0 |   52.7  -175.4  50.3
+    30 s    73.8  -220.9  39.5 |   53.0  -174.8  50.0 |   53.1  -175.0  50.1
+    32 s    73.9  -220.8  39.5 |   53.0  -174.8  50.0 |   53.1  -174.7  50.0
+    34 s    73.9  -220.7  39.5 |   53.0  -174.8  50.0 |   53.0  -174.7  50.0
+    36 s    73.8  -220.7  39.5 |   53.0  -174.8  50.0 |   53.0  -174.7  50.0
+    38 s    73.9  -220.7  39.5 |   53.0  -174.8  50.0 |   53.0  -174.7  50.0
+    40 s    73.9  -220.6  39.5 |   53.0  -174.8  50.0 |   53.0  -174.7  50.0
+
+==== 46a, ThreeQuarters, flaps 20°: Spin; the F 172N: Spin
+  start 65 kt, path 6.96°, throttle 0.904, 120.0 hp at 2211 rpm
+  the stop at 78.1 s: 96.5 kt, bank -41.4°, turn -125.1°/s
+  Spin after 2.0 s: turn toward the rudder at least 177.6°/s over the last second, the warning on in 121 of 121; bank 8.7°, heading 361°, α 55.3° (left 78.6°, right 34.4°), β 24.3°, 72.8 kt
+  NOT level: the cap ended it at 100.1 s, 1572 ft lost from the rudder
+  slowed at 1.57 kt/s to the warning at 48.4 kt
+
+  the unchanged one is run 01's to the bit for its 2401 ticks
+  46a unchanged: not stopped by 40.0 s, α 74.3°, turn -222°/s, 2583 ft lost since the recovery began
+  46a from 0 s: not stopped by 40.0 s, α 58.2°, turn -172°/s, 2893 ft lost since the recovery began
+  46a from 10 s: not stopped by 40.0 s, α 58.2°, turn -172°/s, 2792 ft lost since the recovery began
+  each 2 s: α, turn, EAS   unchanged | from 0 s | from 10 s
+     0 s    55.3  -238.7  72.8 |   55.3  -238.7  72.8 |   55.3  -238.7  72.8
+     2 s    76.2  -229.6  46.4 |   65.1  -205.1  47.0 |   76.2  -229.6  46.4
+     4 s    82.8  -226.0  40.1 |   71.7  -188.3  42.2 |   82.8  -226.0  40.1
+     6 s    69.0  -236.6  39.0 |   69.8  -178.6  41.5 |   69.0  -236.6  39.0
+     8 s    75.1  -230.4  38.7 |   64.5  -173.8  41.9 |   75.1  -230.4  38.7
+    10 s    73.2  -228.2  38.8 |   60.7  -172.7  42.9 |   73.2  -228.2  38.8
+    12 s    75.2  -226.3  38.9 |   59.4  -172.6  43.8 |   71.3  -201.3  38.8
+    14 s    76.1  -223.3  38.9 |   59.0  -172.6  44.3 |   68.5  -185.1  39.9
+    16 s    74.3  -224.0  39.0 |   58.9  -172.3  44.6 |   64.9  -176.7  41.2
+    18 s    74.9  -223.2  39.0 |   58.8  -172.0  44.9 |   62.0  -172.7  42.5
+    20 s    74.3  -222.9  39.0 |   58.7  -171.8  45.0 |   60.4  -172.4  43.4
+    22 s    74.1  -223.0  39.0 |   58.5  -171.7  45.1 |   59.8  -172.1  44.0
+    24 s    74.5  -222.4  39.0 |   58.4  -171.7  45.2 |   59.3  -171.9  44.3
+    26 s    74.3  -222.4  39.0 |   58.2  -171.8  45.2 |   58.9  -171.7  44.6
+    28 s    74.3  -222.3  39.0 |   58.2  -171.9  45.3 |   58.6  -171.7  44.9
+    30 s    74.4  -222.1  39.0 |   58.1  -172.0  45.3 |   58.4  -171.7  45.1
+    32 s    74.3  -222.2  39.0 |   58.2  -171.9  45.3 |   58.3  -171.8  45.2
+    34 s    74.4  -222.1  39.0 |   58.2  -171.9  45.3 |   58.2  -171.8  45.3
+    36 s    74.3  -222.1  39.0 |   58.2  -171.9  45.3 |   58.2  -171.9  45.3
+    38 s    74.3  -222.2  39.0 |   58.2  -171.9  45.3 |   58.2  -171.9  45.3
+    40 s    74.3  -222.1  39.0 |   58.2  -171.9  45.3 |   58.2  -171.9  45.3
+
+==== 46b, ThreeQuarters, flaps 20°: Spin; the F 172N: Spiral
+  start 65 kt, path 6.96°, throttle 0.904, 120.0 hp at 2211 rpm
+  the stop at 78.1 s: 96.5 kt, bank -41.4°, turn -125.1°/s
+  Spin after 4.6 s: turn toward the rudder at least 209.8°/s over the last second, the warning on in 121 of 121; bank -38.1°, heading 361°, α 65.6° (left 38.5°, right 93.8°), β -20.5°, 61.3 kt
+  NOT level: the cap ended it at 102.7 s, 1828 ft lost from the rudder
+  slowed at 1.57 kt/s to the warning at 48.4 kt
+
+  the unchanged one is run 01's to the bit for its 2401 ticks
+  46b unchanged: not stopped by 40.0 s, α 73.6°, turn 231°/s, 2526 ft lost since the recovery began
+  46b from 0 s: not stopped by 40.0 s, α 56.7°, turn 179°/s, 2852 ft lost since the recovery began
+  46b from 10 s: not stopped by 40.0 s, α 56.7°, turn 179°/s, 2749 ft lost since the recovery began
+  each 2 s: α, turn, EAS   unchanged | from 0 s | from 10 s
+     0 s    65.6   256.3  61.3 |   65.6   256.3  61.3 |   65.6   256.3  61.3
+     2 s    73.9   246.1  41.9 |   76.4   213.9  41.9 |   73.9   246.1  41.9
+     4 s    68.3   261.2  39.1 |   61.3   211.4  39.8 |   68.3   261.2  39.1
+     6 s    79.2   239.6  38.1 |   63.2   199.1  40.0 |   79.2   239.6  38.1
+     8 s    76.0   238.1  38.1 |   65.5   185.0  40.9 |   76.0   238.1  38.1
+    10 s    75.4   234.9  38.3 |   63.5   179.0  41.9 |   75.4   234.9  38.3
+    12 s    73.0   236.7  38.4 |   60.7   179.0  42.9 |   70.5   209.5  38.3
+    14 s    74.0   234.3  38.5 |   59.0   179.3  43.7 |   67.2   194.3  39.5
+    16 s    73.5   233.8  38.6 |   58.3   179.6  44.3 |   64.5   186.7  40.7
+    18 s    74.0   232.6  38.6 |   58.1   179.1  44.7 |   62.5   182.3  41.7
+    20 s    73.7   232.2  38.6 |   57.8   178.6  45.1 |   60.7   179.5  42.7
+    22 s    73.7   231.9  38.7 |   57.3   178.6  45.3 |   59.4   179.2  43.6
+    24 s    73.7   231.7  38.7 |   56.9   178.7  45.5 |   58.7   179.1  44.2
+    26 s    73.7   231.6  38.7 |   56.7   178.8  45.7 |   58.1   178.8  44.7
+    28 s    73.6   231.5  38.7 |   56.6   179.0  45.8 |   57.6   178.7  45.0
+    30 s    73.6   231.5  38.7 |   56.7   179.1  45.8 |   57.3   178.7  45.3
+    32 s    73.6   231.4  38.7 |   56.7   179.1  45.8 |   57.0   178.7  45.5
+    34 s    73.6   231.4  38.7 |   56.7   179.1  45.8 |   56.7   178.7  45.7
+    36 s    73.6   231.4  38.7 |   56.7   179.1  45.8 |   56.7   179.0  45.8
+    38 s    73.6   231.4  38.7 |   56.7   179.1  45.8 |   56.7   179.1  45.8
+    40 s    73.6   231.4  38.7 |   56.7   179.1  45.8 |   56.7   179.1  45.8
+
+==== 47a, ThreeQuarters, flaps 40°: Spin; the F 172N: Spiral
+  start 65 kt, path 6.67°, throttle 0.904, 119.9 hp at 2211 rpm
+  the stop at 80.9 s: 99.7 kt, bank -12.9°, turn -69.5°/s
+  Spin after 2.2 s: turn toward the rudder at least 174.7°/s over the last second, the warning on in 121 of 121; bank 8.4°, heading 361°, α 68.9° (left 93.3°, right 46.9°), β 22.6°, 70.3 kt
+  NOT level: the cap ended it at 103.1 s, 1575 ft lost from the rudder
+  slowed at 1.57 kt/s to the warning at 47.7 kt
+
+  the unchanged one is run 01's to the bit for its 2401 ticks
+  47a unchanged: not stopped by 40.0 s, α 74.3°, turn -221°/s, 2560 ft lost since the recovery began
+  47a from 0 s: not stopped by 40.0 s, α 60.4°, turn -173°/s, 2794 ft lost since the recovery began
+  47a from 10 s: not stopped by 40.0 s, α 60.4°, turn -173°/s, 2728 ft lost since the recovery began
+  each 2 s: α, turn, EAS   unchanged | from 0 s | from 10 s
+     0 s    68.9  -233.1  70.3 |   68.9  -233.1  70.3 |   68.9  -233.1  70.3
+     2 s    60.4  -261.2  44.0 |   57.9  -218.4  43.7 |   60.4  -261.2  44.0
+     4 s    87.2  -237.6  39.6 |   58.6  -218.2  41.1 |   87.2  -237.6  39.6
+     6 s    76.9  -231.3  38.5 |   68.3  -192.0  40.4 |   76.9  -231.3  38.5
+     8 s    75.9  -230.1  38.4 |   67.8  -176.4  40.8 |   75.9  -230.1  38.4
+    10 s    74.3  -226.3  38.6 |   64.0  -172.1  41.6 |   74.3  -226.3  38.6
+    12 s    72.2  -228.4  38.8 |   61.4  -171.7  42.6 |   69.1  -202.1  38.7
+    14 s    75.6  -224.0  38.9 |   60.3  -172.5  43.3 |   67.2  -186.3  39.8
+    16 s    74.4  -223.0  38.9 |   60.1  -172.8  43.6 |   65.3  -176.8  41.0
+    18 s    74.6  -222.6  39.0 |   60.2  -172.8  43.7 |   63.1  -172.0  42.1
+    20 s    75.0  -221.3  38.9 |   60.3  -172.6  43.7 |   61.2  -171.6  43.0
+    22 s    74.1  -221.6  39.0 |   60.3  -172.6  43.7 |   60.5  -172.2  43.4
+    24 s    74.3  -221.4  39.0 |   60.4  -172.6  43.6 |   60.4  -172.5  43.5
+    26 s    74.3  -221.1  39.0 |   60.4  -172.6  43.6 |   60.4  -172.6  43.6
+    28 s    74.1  -221.3  39.0 |   60.4  -172.6  43.6 |   60.4  -172.6  43.6
+    30 s    74.3  -221.1  39.0 |   60.4  -172.6  43.6 |   60.4  -172.6  43.6
+    32 s    74.3  -221.1  39.0 |   60.4  -172.6  43.6 |   60.4  -172.6  43.6
+    34 s    74.2  -221.1  39.0 |   60.4  -172.6  43.6 |   60.4  -172.6  43.6
+    36 s    74.3  -221.1  39.0 |   60.4  -172.6  43.6 |   60.4  -172.6  43.6
+    38 s    74.3  -221.1  39.0 |   60.4  -172.6  43.6 |   60.4  -172.6  43.6
+    40 s    74.3  -221.1  39.0 |   60.4  -172.6  43.6 |   60.4  -172.6  43.6
+
+==== 48b, Full, flaps 0°: Spin; the F 172N: Spin
+  start 70 kt, path 8.54°, throttle 1.000, 139.6 hp at 2329 rpm
+  the stop at 67.8 s: 104.2 kt, bank 25.4°, turn -181.3°/s
+  Spin after 5.7 s: turn toward the rudder at least 183.1°/s over the last second, the warning on in 121 of 121; bank -49.8°, heading 362°, α 55.7° (left 31.2°, right 72.4°), β -29.1°, 81.4 kt
+  NOT level: the cap ended it at 93.5 s, 2182 ft lost from the rudder
+  slowed at 1.95 kt/s to the warning at 48.9 kt
+
+  the unchanged one is run 01's to the bit for its 2401 ticks
+  48b unchanged: not stopped by 40.0 s, α 70.5°, turn 218°/s, 2765 ft lost since the recovery began
+  48b from 0 s: not stopped by 40.0 s, α 47.0°, turn 192°/s, 3560 ft lost since the recovery began
+  48b from 10 s: not stopped by 40.0 s, α 47.0°, turn 192°/s, 3318 ft lost since the recovery began
+  each 2 s: α, turn, EAS   unchanged | from 0 s | from 10 s
+     0 s    55.7   216.7  81.4 |   55.7   216.7  81.4 |   55.7   216.7  81.4
+     2 s    53.6   233.7  57.7 |   46.7   200.8  58.7 |   53.6   233.7  57.7
+     4 s    63.2   231.3  47.0 |   45.4   200.3  53.6 |   63.2   231.3  47.0
+     6 s    73.7   217.7  42.8 |   47.0   191.5  53.3 |   73.7   217.7  42.8
+     8 s    71.4   218.3  41.4 |   46.4   190.0  54.4 |   71.4   218.3  41.4
+    10 s    71.0   219.5  41.2 |   46.0   192.2  55.5 |   71.0   219.5  41.2
+    12 s    71.0   218.4  41.1 |   46.1   193.3  55.9 |   67.2   191.9  41.0
+    14 s    70.5   219.1  41.1 |   46.5   193.4  55.8 |   60.6   178.9  43.1
+    16 s    70.7   218.7  41.0 |   46.9   193.1  55.4 |   54.5   173.8  46.6
+    18 s    70.6   218.6  41.0 |   47.2   191.8  55.1 |   49.4   176.1  50.7
+    20 s    70.6   218.5  41.0 |   47.0   191.7  55.2 |   45.5   185.6  54.5
+    22 s    70.6   218.4  41.0 |   47.0   192.0  55.2 |   43.4   195.4  57.0
+    24 s    70.6   218.3  41.1 |   47.0   191.9  55.2 |   43.1   199.8  58.1
+    26 s    70.6   218.3  41.1 |   47.0   191.9  55.2 |   44.1   199.7  58.0
+    28 s    70.5   218.3  41.1 |   47.0   191.9  55.2 |   45.9   196.2  57.0
+    30 s    70.5   218.3  41.1 |   47.0   191.9  55.2 |   46.4   194.8  56.2
+    32 s    70.5   218.3  41.1 |   47.0   191.9  55.2 |   47.0   193.5  55.5
+    34 s    70.5   218.2  41.1 |   47.0   191.9  55.2 |   47.4   191.5  55.1
+    36 s    70.5   218.2  41.1 |   47.0   191.9  55.2 |   47.0   191.8  55.2
+    38 s    70.5   218.2  41.1 |   47.0   191.9  55.2 |   46.9   192.1  55.2
+    40 s    70.5   218.3  41.1 |   47.0   191.9  55.2 |   47.0   191.8  55.2
+
+Summary
+44a unchanged: STOPPED after 6.3 s, α -3.0°, turn -6°/s, 1466 ft lost since the recovery began
+44a from 0 s: STOPPED after 5.7 s, α -3.0°, turn -7°/s, 1267 ft lost since the recovery began
+48a unchanged: STOPPED after 2.2 s, α -3.2°, turn 4°/s, 418 ft lost since the recovery began
+48a from 0 s: STOPPED after 3.2 s, α -3.0°, turn -8°/s, 635 ft lost since the recovery began
+44b unchanged: not stopped by 40.0 s, α 70.5°, turn 218°/s, 2613 ft lost since the recovery began
+44b from 0 s: not stopped by 40.0 s, α 47.0°, turn 192°/s, 3315 ft lost since the recovery began
+44b from 10 s: not stopped by 40.0 s, α 47.0°, turn 192°/s, 3154 ft lost since the recovery began
+45a unchanged: not stopped by 40.0 s, α 73.9°, turn -221°/s, 2574 ft lost since the recovery began
+45a from 0 s: not stopped by 40.0 s, α 53.0°, turn -175°/s, 3064 ft lost since the recovery began
+45a from 10 s: not stopped by 40.0 s, α 53.0°, turn -175°/s, 2927 ft lost since the recovery began
+46a unchanged: not stopped by 40.0 s, α 74.3°, turn -222°/s, 2583 ft lost since the recovery began
+46a from 0 s: not stopped by 40.0 s, α 58.2°, turn -172°/s, 2893 ft lost since the recovery began
+46a from 10 s: not stopped by 40.0 s, α 58.2°, turn -172°/s, 2792 ft lost since the recovery began
+46b unchanged: not stopped by 40.0 s, α 73.6°, turn 231°/s, 2526 ft lost since the recovery began
+46b from 0 s: not stopped by 40.0 s, α 56.7°, turn 179°/s, 2852 ft lost since the recovery began
+46b from 10 s: not stopped by 40.0 s, α 56.7°, turn 179°/s, 2749 ft lost since the recovery began
+47a unchanged: not stopped by 40.0 s, α 74.3°, turn -221°/s, 2560 ft lost since the recovery began
+47a from 0 s: not stopped by 40.0 s, α 60.4°, turn -173°/s, 2794 ft lost since the recovery began
+47a from 10 s: not stopped by 40.0 s, α 60.4°, turn -173°/s, 2728 ft lost since the recovery began
+48b unchanged: not stopped by 40.0 s, α 70.5°, turn 218°/s, 2765 ft lost since the recovery began
+48b from 0 s: not stopped by 40.0 s, α 47.0°, turn 192°/s, 3560 ft lost since the recovery began
+48b from 10 s: not stopped by 40.0 s, α 47.0°, turn 192°/s, 3318 ft lost since the recovery began
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 544 filtered out; finished in 85.60s
+
+# exit: 0, 2026-12-23T12:38:09Z

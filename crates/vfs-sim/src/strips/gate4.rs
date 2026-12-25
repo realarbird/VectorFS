@@ -30,7 +30,7 @@
 use serde_json::Value;
 use std::collections::BTreeMap;
 use vfs_core::{
-    flight_model::{SectionPolarDefinition, StripAerodynamicsDefinition, StripControl},
+    flight_model::{LiftingSurfaceKind, SectionPolarDefinition, StripAerodynamicsDefinition, StripControl},
     math::DEG,
     types::{Provenance, ProvenanceStatus},
 };
@@ -1261,12 +1261,111 @@ fn gate_4_the_joins() {
                 "{id}: the plate at {side}"
             );
             let i = p.alpha_rad.iter().position(|&a| a == side).expect("a node at ±90°");
-            assert!(p.cl[i].abs() <= 1e-12, "{id}: cl at {side}");
+            // The 2412's measured pull is 0.08 there, on its positive side alone
+            // (m7-strip-profile-revision.md, part A).
+            let pull = if id == "naca-2412" && side > 0.0 { 0.08 } else { 0.0 };
+            assert!((p.cl[i] - pull).abs() <= 1e-12, "{id}: cl at {side}");
             assert!((p.cd[i] - CD_MAX).abs() <= 1e-12, "{id}: cd at {side}");
             // x_cp = 0.25 − cm/cn is 0.50 at ±90°.
             let cn = p.cl[i] * c + p.cd[i] * s;
             let x_cp = 0.25 - p.cm_quarter_chord[i] / cn;
             assert!((x_cp - 0.5).abs() <= 1e-12, "{id}: x_cp at {side}");
+        }
+    }
+}
+
+/// Where the revision changed the 2412's cl and cd (m7-strip-profile-revision.md, part A), both
+/// ends left out: the last measured lift point's own angle and 110°.
+const REVISED_DEG: (f64, f64) = (20.499168, 110.0);
+
+// Part A's rule at every row it changed, worked out here from the measured stall alone.
+#[test]
+fn gate_4_the_2412s_revised_rows_are_the_note_s() {
+    const CD_MAX: f64 = 2.01;
+    const BY: f64 = 26.0;
+    let (d, _) = profile::strip_profile();
+    let p = polar(&d, "naca-2412");
+    let row = |deg: f64| p.alpha_rad.iter().position(|&a| a == deg * DEG).expect("a node");
+    let (alpha_s, stall) = (REVISED_DEG.0 * DEG, row(REVISED_DEG.0));
+    let (cl_s, cd_s) = (p.cl[stall], p.cd[stall]);
+    // The lift before the pull: Viterna-Corrigan's from α_s, which the revision left alone.
+    let lift = |a: f64| viterna(a, alpha_s, cl_s, cd_s, CD_MAX).0;
+    let on_chord = |a: f64, cl: f64, cd: f64| (cl * a.cos() + cd * a.sin(), cd * a.cos() - cl * a.sin());
+    let start = on_chord(alpha_s, cl_s, cd_s).1;
+    let let_go = (-0.02 + lift(BY * DEG) * (BY * DEG).sin()) / (BY * DEG).cos();
+    let cd_min = least(&both_read(&list_pairs(&passes(), "2412-drag"), Pass::A)).unwrap();
+    let mut rows = 0;
+    for i in stall + 1..row(REVISED_DEG.1) {
+        let a = p.alpha_rad[i];
+        let deg = a / DEG;
+        // The force square to the chord and the one along it.
+        let (square, along) = if deg <= BY {
+            let along = start + (-0.02 - start) * (deg - REVISED_DEG.0) / (BY - REVISED_DEG.0);
+            let cd = (along + lift(a) * a.sin()) / a.cos();
+            (on_chord(a, lift(a), cd).0, along)
+        } else if deg <= 90.0 {
+            let cd = viterna(a, BY * DEG, lift(BY * DEG), let_go, CD_MAX).1;
+            let along = match deg {
+                _ if deg <= 45.0 => -0.02 - 0.005 * (deg - 26.0) / 19.0,
+                _ if deg <= 60.0 => -0.025 - 0.025 * (deg - 45.0) / 15.0,
+                _ if deg <= 72.5 => -0.05 - 0.03 * (deg - 60.0) / 12.5,
+                _ => -0.08,
+            };
+            (on_chord(a, lift(a), cd).0, along)
+        } else {
+            let (cl, cd) = (CD_MAX * a.sin() * a.cos(), cd_min + (CD_MAX - cd_min) * a.sin().powi(2));
+            let (square, plates) = on_chord(a, cl, cd);
+            (square, -0.08 + (plates + 0.08) * (deg - 90.0) / 20.0)
+        };
+        let (cl, cd) = (square * a.cos() - along * a.sin(), square * a.sin() + along * a.cos());
+        assert!((p.cl[i] - cl).abs() <= 1e-12, "cl at {deg}°: {} against {cl}", p.cl[i]);
+        assert!((p.cd[i] - cd).abs() <= 1e-12, "cd at {deg}°: {} against {cd}", p.cd[i]);
+        rows += 1;
+    }
+    assert_eq!(rows, 43, "every row between the stall's and 110°");
+}
+
+/// Every number in both tables that the revision left alone, to the bit: a digest of the profile
+/// at 74d149f7, taken by this function on that file.
+#[test]
+fn gate_4_the_revision_left_the_rest_of_the_tables_alone() {
+    use sha2::{Digest, Sha256};
+    let (d, _) = profile::strip_profile();
+    let mut hash = Sha256::new();
+    for id in ["naca-2412", "naca-0009"] {
+        let p = polar(&d, id);
+        for i in 0..p.alpha_rad.len() {
+            let revised = id == "naca-2412"
+                && p.alpha_rad[i] > REVISED_DEG.0 * DEG
+                && p.alpha_rad[i] < REVISED_DEG.1 * DEG;
+            hash.update(p.alpha_rad[i].to_le_bytes());
+            hash.update(p.cm_quarter_chord[i].to_le_bytes());
+            if !revised {
+                hash.update(p.cl[i].to_le_bytes());
+                hash.update(p.cd[i].to_le_bytes());
+            }
+        }
+    }
+    const LEFT_ALONE_SHA256: &str = "7c8bf525b5a23a2dae88ee4f7899aa99b7208bb3fb5fe2ee05e4e4771b81d1b5";
+    assert_eq!(format!("{:x}", hash.finalize()), LEFT_ALONE_SHA256);
+}
+
+// Part A's incidences: the wing's level to the break and 3° less at the tip, the half-tails' at
+// −3.5° (m7-strip-profile-revision.md; m7-wing-twist.md). The fin's stay 0.
+#[test]
+fn gate_4_the_incidences_are_the_manual_s() {
+    let (d, _) = profile::strip_profile();
+    for s in &d.surfaces {
+        let got: Vec<[f64; 2]> =
+            s.panels.iter().map(|p| [p.root_incidence_rad / DEG, p.tip_incidence_rad / DEG]).collect();
+        let want: &[[f64; 2]] = match s.kind {
+            LiftingSurfaceKind::Wing => &[[1.5, 1.5], [1.5, -1.5]],
+            LiftingSurfaceKind::HorizontalTail => &[[-3.5, -3.5]],
+            LiftingSurfaceKind::Fin => &[[0.0, 0.0]],
+        };
+        assert_eq!(got.len(), want.len(), "{}", s.id);
+        for (g, w) in got.iter().flatten().zip(want.iter().flatten()) {
+            assert!((g - w).abs() <= 1e-12, "{}: {got:?} against {want:?}", s.id);
         }
     }
 }
@@ -1282,8 +1381,13 @@ fn gate_4_the_controls() {
     let (d, _) = profile::strip_profile();
     for s in &d.surfaces {
         for c in &s.controls {
-            let tau = if c.control == StripControl::Trim { 1.0 } else { glauert(c.chord_fraction) };
-            let want = tau * c.deflection_per_command_rad;
+            // k is part B's of m7-strip-profile-revision.md, for the three plain-flapped controls.
+            let effect = match c.control {
+                StripControl::Trim => 1.0,
+                StripControl::Flaps => glauert(c.chord_fraction),
+                _ => 0.885 * glauert(c.chord_fraction),
+            };
+            let want = effect * c.deflection_per_command_rad;
             assert!(
                 (c.angle_per_command_rad - want).abs() <= 1e-12,
                 "{} {:?}: {} against {want}",
@@ -1332,19 +1436,20 @@ fn gate_4_the_controls() {
 }
 
 // The control tables. Restated by the flaps' profile commit (m7-strip-flaps.md, sections 4 and
-// 5), before it runs: the flaps' tables are Report 661's, the others stay option (d)'s.
+// 5), before it runs: the flaps' tables are Report 661's. Restated again by the profile's revision,
+// part B: the ailerons', elevator's and rudder's are the note's, where they were option (d)'s 1s.
 // - The flaps: the factor table and the cl_max increment are `report_661_flaps()`'s, to the bit,
 //   which D2 checked against the reads file's hand computation. The factor table starts at (0, 1),
 //   ends at the flaps' range, has a node at each of Table I's deflections read and no other, and
 //   every factor is in (0, 1]. The increment starts at (0, 0), at the same nodes, and each entry
 //   is Table I's c_l_max(δ) − c_l_max(0) scaled by τ(the surface's flap chord fraction) / 0.550.
-// - The ailerons, elevator and rudder: option (d)'s (m7-strip-step1.md, "If Antigravity
-//   declines, option (d)", applied by the lead): every factor is 1, written as its points, (0, 1)
-//   and each end of the control's range, its deflection per command (checked against the signs
-//   table in `gate_4_the_controls`), and no other node; no cl_max increment. Compared to the bit.
+// - The ailerons, elevator and rudder: m7-strip-profile-revision.md's table, written out here, the
+//   same for both signs and through (0, 1); its last point is the control's range, its deflection
+//   per command (checked against the signs table in `gate_4_the_controls`), to the bit. The effect,
+//   the factor times the deflection, doesn't fall by more than 0.005% anywhere. No cl_max increment.
 // - Trim: both tables empty.
 #[test]
-fn gate_4_the_control_tables_are_report_661_s_and_option_d_s() {
+fn gate_4_the_control_tables_are_report_661_s_and_the_revision_s() {
     let (d, _) = profile::strip_profile();
     let (flaps_factor, flaps_increment) = profile::report_661_flaps();
     let rows = profile::REPORT_661_PLAIN_FLAP;
@@ -1393,8 +1498,36 @@ fn gate_4_the_control_tables_are_report_661_s_and_option_d_s() {
                     }
                 }
                 StripControl::Aileron | StripControl::Elevator | StripControl::Rudder => {
-                    let want = vec![[-range, 1.0], [0.0, 1.0], [range, 1.0]];
+                    let up: &[[f64; 2]] = match c.control {
+                        StripControl::Aileron => &[[10.0, 1.0], [15.0, 0.97], [20.0, 0.92]],
+                        StripControl::Rudder => &[[10.0, 1.0], [15.0, 0.97], [16.0 + 10.0 / 60.0, 0.96]],
+                        _ => &[[10.0, 1.0], [15.0, 1.0], [20.0, 0.99], [22.5, 0.89], [25.0, 0.81]],
+                    };
+                    let mut want = vec![[0.0, 1.0]];
+                    for &[deg, factor] in up {
+                        want.push([deg * DEG, factor]);
+                        want.insert(0, [-deg * DEG, factor]);
+                    }
                     assert_eq!(bits(table), bits(&want), "{what}: {table:?} against {want:?}");
+                    assert_eq!(
+                        table.last().map(|p| p[0].to_bits()),
+                        Some(range.to_bits()),
+                        "{what}: its range"
+                    );
+                    let mut most = 0.0f64;
+                    for pair in table.windows(2).filter(|pair| pair[0][0] >= 0.0) {
+                        for step in 0..=1000 {
+                            let part = f64::from(step) / 1000.0;
+                            let [delta, factor] =
+                                [0, 1].map(|n| pair[0][n] + (pair[1][n] - pair[0][n]) * part);
+                            assert!(
+                                delta * factor >= most * (1.0 - 5e-5),
+                                "{what}: falls at {}°",
+                                delta / DEG
+                            );
+                            most = most.max(delta * factor);
+                        }
+                    }
                     assert!(c.cl_max_increment.is_empty(), "{what}: only the flaps have a cl_max increment");
                 }
             }
@@ -1459,7 +1592,12 @@ fn gate_4_provenance_covers_every_value() {
             assert_eq!(status(&key), want, "{key}");
         }
     }
-    for key in ["strips.body", "strips.interference", "strips.warning"] {
+    // The incidences: the manual's twist and stabilizer, and the root's second-hand figure
+    // (m7-strip-profile-revision.md, part A).
+    for key in ["strips.incidence.wing-twist", "strips.incidence.tail"] {
+        assert_eq!(status(key), ProvenanceStatus::Published, "{key}");
+    }
+    for key in ["strips.body", "strips.interference", "strips.warning", "strips.incidence.wing-root"] {
         assert_eq!(status(key), ProvenanceStatus::Estimated, "{key}");
     }
 }
@@ -1473,8 +1611,10 @@ fn gate_4_the_profile_is_pinned() {
     // step 3 added the propwash and the lag to the profile (m7-strip-step3.md, item 2), and moved
     // again by the flaps' profile commit, which reads their tables from Report 661
     // (m7-strip-flaps.md, section 5), and again by the rudder's certified travel
-    // (m7-control-travels.md). It was e5f4b2eb…, then 5e3769ac….
-    const PROFILE_SHA256: &str = "78781f3746ecdfc3878f5e1c3b97e7b7a73576feffcdb9209881d08849d43153";
+    // (m7-control-travels.md), and again by the revision of 24 December
+    // (m7-strip-profile-revision.md). It was e5f4b2eb…, then 5e3769ac…, then 78781f37…, then
+    // 24c654ee… with the revision's part A alone.
+    const PROFILE_SHA256: &str = "40bf75a10cf265747c950c040f8c4121c28aefe7b915f30dc08a24248a8969a0";
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
 }
 
