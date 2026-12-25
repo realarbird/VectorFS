@@ -278,3 +278,37 @@ Once at `ae304391`, its output committed unread (`m7-strip-runs/160-gate-7-drawn
 - **So neither the drawn fin nor the wake is offered by itself.** By the table fixed beforehand, 3 to 8 didn't all come out, so its first row doesn't apply as written.
 - **A next step I'd propose, once the revision is ruled on:** the same four ways on top of it, with TM 4009's secondary force as an arm. Its sign is the open question between two NASA reports.
 - **The drawn fin's place stands on two drawings,** whatever the spins do. It's a profile change, and every gate would run again.
+
+## Our yaw with no fin, beside the tunnel's
+
+The lead asked for this before anything else is chosen. No new run: ours is run 158's wing and tail (our body gives no yaw), the tunnel's is figure A67. C_n, where plus drives the turn. Each of the tunnel's numbers is two readings by eye, good to about 0.003.
+
+| α | Ω b/2V | Ours, no fin | The tunnel's, no fin | Ours drives harder by |
+| --- | --- | --- | --- | --- |
+| 30° | 0.45 | +0.0225 | −0.0005 | 0.023 |
+| 40° | 0.45 | +0.0202 | −0.0070 | 0.027 |
+| 50° | 0.45 | +0.0054 | −0.0115 | 0.017 |
+| 55° | 0.45 | +0.0004 | −0.0125 | 0.013 |
+| 30° | 0.85 | +0.0035 | −0.0035 | 0.007 |
+| 40° | 0.85 | +0.0122 | −0.0180 | 0.030 |
+| 50° | 0.85 | +0.0189 | −0.0285 | 0.047 |
+| 55° | 0.85 | +0.0166 | −0.0330 | 0.050 |
+
+**Ours drives harder at every point,** by 2 to 17 times the reading error. Nearly all of ours is the wing's, and the tail gives under 0.001. In the middle of the table the gap is as large as all that the fin does.
+
+**But at P3's rate, the tunnel's small scale explains it.** The lead's file 68 (m7-wing-in-the-turn.md) put the tunnel's own section, at its Reynolds number of 119,000, on our strips:
+
+| α, at 0.45 | What that change of scale took away | The gap above | Then off the tunnel by |
+| --- | --- | --- | --- |
+| 40° | 0.028 | 0.027 | 0.001 |
+| 50° | 0.015 | 0.017 | 0.002 |
+| 55° | 0.011 | 0.013 | 0.002 |
+
+- **So for P3, at α 44° and about 0.5, this table can't call our wing wrong.** A full-size outer wing still flies where the small one has stalled, and it may really push the turn. No measurement I know of says.
+- **Deeper and faster, something is missing whatever the scale.** With the tunnel's own section, file 68 still falls short at 0.65: by 0.011 at 55°, 0.013 at 60°, 0.023 at 70° and 0.037 at 80°. The tunnel's airplane resists there with no fin, and ours gives about nothing. That's where P7 with the tail's rule sits (α 54°,
+  about 0.7) and where the flat spins go. NASA's fuselage alone doesn't resist either (CR-3246), so it's the wing deep in the stall, or the wing and body together.
+- **At 0.85 file 68 has no numbers,** so I can't split those gaps.
+
+**What it can't say about P3's skid.** A67 is at no sideslip, and P3 slips at 30°. The report's runs with sideslip (figures A7 to A12, 10°) have the fin on. In P3 our wing drives by 0.0147, inside the range above, so the skid doesn't add much to it in our model. Whether it would in a real one isn't in this report.
+
+**So both of the lead's answers are partly right:** the wing's push holds P3 in, but it may be real. What the fin and the body give against it is then what counts. For the flat end, the missing resistance is neither the fin's nor the fuselage's alone.
