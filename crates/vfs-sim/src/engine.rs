@@ -1,6 +1,6 @@
 //! Fixed 120 Hz lifecycle and resumable, resident-terrain replay.
 use crate::{
-    autopilot::Autopilot,
+    autopilot::{Autopilot, Law},
     dynamics::PHYSICS_DT,
     error::{AeroSolveFailure, AeroSystem, GroundSolveFailure, SimError},
     ground::live::Reading,
@@ -273,6 +273,8 @@ pub struct SimulationEngine {
     pub environment: EnvironmentSnapshot,
     pub aircraft: AircraftDefinition,
     pub autopilot: Autopilot,
+    /// The autopilot's law that a flight here starts on. A replay flies its recording's.
+    autopilot_law: Law,
     pub pause_reason: Option<PauseReason>,
     initial_utc: f64,
     initial_seed: u32,
@@ -367,6 +369,7 @@ impl SimulationEngine {
             environment,
             aircraft,
             autopilot: Autopilot::new(),
+            autopilot_law: Law::default(),
             pause_reason: None,
             events: Vec::new(),
             ticks: 0,
@@ -406,11 +409,22 @@ impl SimulationEngine {
         self.wind_span_factor = cached_wind_span(&self.aircraft);
         self.ap = autopilot_off();
         self.autopilot.reset();
+        self.autopilot.set_law(self.autopilot_law);
         self.sequence = 0;
         self.ticks = 0;
         self.events.clear();
         self.pause_reason = None;
         *guard(&self.capture) = CaptureLog::default();
+        Ok(())
+    }
+    /// Starts this flight, and those after a [`reset`](Self::reset), on the autopilot's `law`. The
+    /// recording has one law for all of its ticks, so it's refused once there are any.
+    pub fn set_autopilot_law(&mut self, law: Law) -> Result<(), SimError> {
+        if self.ticks > 0 {
+            return Err(SimError::InvalidInput("the autopilot's law changed in flight"));
+        }
+        self.autopilot_law = law;
+        self.autopilot.set_law(law);
         Ok(())
     }
     pub fn set_controls(&mut self, controls: Controls) -> Result<(), SimError> {
@@ -875,7 +889,7 @@ impl SimulationEngine {
                 systems_faults: None,
             });
         }
-        Recording::new(
+        let mut recording = Recording::new(
             &self.aircraft,
             self.environment.utc,
             self.environment.turbulence_seed,
@@ -890,10 +904,13 @@ impl SimulationEngine {
                 edges: log.edges.values().cloned().collect(),
                 events,
             },
-        )
+        )?;
+        recording.header.autopilot_law = self.autopilot.law().number();
+        Ok(recording)
     }
     pub fn begin_replay(&mut self, recording: Recording) -> Result<ReplaySession, SimError> {
         recording.validate(&self.aircraft)?;
+        let law = recording.header.law()?;
         // Where the terrain is already the recording's, the world's contact answers at the
         // recorded probes must be too; otherwise they're checked once it is.
         let probed = recording.body.terrain.iter().all(|r| r.matches(self.terrain.as_ref()));
@@ -903,6 +920,7 @@ impl SimulationEngine {
         // Validation is complete before any running state is replaced.
         let utc = from_bits(&recording.header.utc_bits)?;
         self.reset(recording.body.initial.clone(), recording.body.initial_controls)?;
+        self.autopilot.set_law(law);
         self.environment.utc = utc;
         self.environment.turbulence_seed = recording.header.seed;
         self.initial_utc = utc;

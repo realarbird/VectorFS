@@ -16,6 +16,8 @@ mod validation;
 mod vortex;
 
 #[cfg(test)]
+mod altitude_hold;
+#[cfg(test)]
 pub(crate) mod calibrated;
 #[cfg(test)]
 mod cases;

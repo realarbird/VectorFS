@@ -76,18 +76,55 @@ fn bank_gain(a: &AircraftDefinition) -> f64 {
     }
     if a.flight_model.as_ref().is_some_and(|m| m.strips.is_some()) { STRIPS_BANK_GAIN } else { BANK_GAIN }
 }
+/// How the vertical modes aim the nose (docs/design/m7-altitude-hold.md). A recording names the one it
+/// was flown by, so an old one still replays.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Law {
+    /// The climb asked for, and the angle of attack there was when the autopilot came on. At any other
+    /// airspeed it settles off its altitude.
+    #[default]
+    KeptAngle,
+    /// The kept angle follows what the climb flown is short of the climb asked for.
+    FollowedAngle,
+}
+impl Law {
+    /// What a game that flies the newest starts its flights on.
+    pub const NEWEST: Self = Self::FollowedAngle;
+    /// Its number in a recording's header.
+    pub fn number(self) -> u32 {
+        match self {
+            Self::KeptAngle => 1,
+            Self::FollowedAngle => 2,
+        }
+    }
+    pub fn numbered(number: u32) -> Option<Self> {
+        [Self::KeptAngle, Self::FollowedAngle].into_iter().find(|law| law.number() == number)
+    }
+}
+/// How long the kept angle takes to follow the climb's error, seconds: between the pitch's 2 to 3 and
+/// the altitude's 22.
+const ANGLE_FOLLOWS_S: f64 = 5.0;
+/// The pitch the vertical modes may ask for, radians.
+const LOWEST_PITCH: f64 = -10.0 * DEG;
+const HIGHEST_PITCH: f64 = 15.0 * DEG;
+/// The slowest airspeed a climb's angle is worked out at, m/s.
+const SLOWEST_TAS: f64 = 25.0;
 #[derive(Debug, Clone)]
 pub struct Autopilot {
+    law: Law,
     roll: PID,
     pitch: PID,
     speed: PID,
     active: bool,
     reference: Option<Controls>,
+    /// The wing's angle the pitch is aimed by: the angle of attack at switch-on, and on
+    /// [`Law::FollowedAngle`] what it has followed to since.
     alpha: f64,
 }
 impl Default for Autopilot {
     fn default() -> Self {
         Self {
+            law: Law::default(),
             roll: PID::new(BANK_GAIN, 0.15, 0.4, 0.7),
             pitch: PID::new(3.2, 0.35, 0.55, 0.65),
             speed: PID::with_minimum(0.07, 0.012, 0.0, 1.0, 0.0),
@@ -100,6 +137,13 @@ impl Default for Autopilot {
 impl Autopilot {
     pub fn new() -> Self {
         Self::default()
+    }
+    /// The law it flies by, which a reset leaves as it is.
+    pub fn law(&self) -> Law {
+        self.law
+    }
+    pub(crate) fn set_law(&mut self, law: Law) {
+        self.law = law;
     }
     pub fn reset(&mut self) {
         self.roll.reset();
@@ -187,10 +231,22 @@ impl Autopilot {
             if command.throttle_hold && target_vs > 0.0 {
                 target_vs = clamp(target_vs + 0.6 * min(0.0, s.ias - command.airspeed), -2.0, target_vs);
             }
-            let target_pitch =
-                clamp(fdlibm::atan2(target_vs, max(25.0, s.tas)) + self.alpha, -10.0 * DEG, 15.0 * DEG);
-            output.elevator =
-                clamp(reference.elevator + self.pitch.update(target_pitch - s.pitch, dt), -1.0, 1.0);
+            let climb = fdlibm::atan2(target_vs, max(SLOWEST_TAS, s.tas));
+            let aimed = climb + self.alpha;
+            let target_pitch = clamp(aimed, LOWEST_PITCH, HIGHEST_PITCH);
+            let pitch = self.pitch.update(target_pitch - s.pitch, dt);
+            let elevator = reference.elevator + pitch;
+            output.elevator = clamp(elevator, -1.0, 1.0);
+            if self.law == Law::FollowedAngle {
+                let short = climb - fdlibm::atan2(s.vertical_speed, max(SLOWEST_TAS, s.tas));
+                // Against a limit it only comes back.
+                let highest = aimed >= HIGHEST_PITCH || pitch >= self.pitch.limit || elevator >= 1.0;
+                let lowest = aimed <= LOWEST_PITCH || pitch <= self.pitch.minimum || elevator <= -1.0;
+                if !(short > 0.0 && highest || short < 0.0 && lowest) {
+                    self.alpha =
+                        clamp(self.alpha + short * dt / ANGLE_FOLLOWS_S, LOWEST_PITCH, HIGHEST_PITCH);
+                }
+            }
         }
         if command.throttle_hold {
             output.throttle =

@@ -16,6 +16,8 @@ pub enum SimError {
         "recording is not replayable: systems model {recorded} was replaced by {supported} (EGT thermal model changed)"
     )]
     RecordingSystemsModelChanged { recorded: String, supported: &'static str },
+    #[error("recorded with a newer autopilot (law {recorded}); this version knows 1 and 2")]
+    RecordingAutopilotNewer { recorded: u32 },
     #[error("incompatible or malformed recording: {0}")]
     InvalidRecording(&'static str),
     #[error("recording is not replayable: terrain {tile_key} was unavailable at tick {tick}")]
