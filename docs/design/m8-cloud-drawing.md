@@ -1,7 +1,7 @@
 # M8: drawing more than one layer of cloud
 
 Status: the plan was approved by the lead before any code, 25 December 2026, with two additions (marked). **The code is on this branch,
-unreviewed and not finished: gate 3's test fails from over** (see "Where gate 3 stands"), and the reruns on this code aren't all done. It's step 2 of
+unreviewed and not finished: gate 3 isn't passed** (see "Where gate 3 stands"), and the reruns on this code aren't all done. It's step 2 of
 [m8-layered-weather.md](m8-layered-weather.md)'s order of work. Step 1, the layers as data, is built.
 
 **In short:** up to three layers are marched in one pass that shares its steps between them. Each keeps its own picture until
@@ -122,22 +122,44 @@ From the earlier note's timings in this container, and its ratio to the user's M
 | Three layers at the cap: 52 steps more | 114 to 166 ms | 2.0 to 2.9 ms |
 | One layer | nothing | nothing |
 
-The rows at the cap were added with it, and are the rows above them scaled by the steps, not timed. **At the cap three layers are at or over choice
-2's 2 ms.** Without it, three layers in the worst view are close to that. That view has the most cloud in it, so it's also where the nearer ones hide the
+The rows at the cap were added with it, and are the rows above them scaled by the steps, not timed. **So three layers may miss gate 9 on the Mac:** at the cap they're
+at 2.0 to 2.9 ms against choice 2's 2. Only the timing there settles it, and the cap stays where it is until then (the lead). Away from the cap, three layers in the worst view are close to 2 ms. That view has the most cloud in it, so it's also where the nearer ones hide the
 farther, and the figure leaves that out. If the Mac says more than 2 ms, in this order: 64 steps for three layers and not 80, then
 the third layer as a sheet.
 
 ## Where gate 3 stands
 
-Not passed. The frozen text is below, unchanged. The lead has reworded it three times, each time after results; "As run" will give every
-wording with its results. In the fourth, (b) compares light before the tone curve: the drawn change against (1 - the nearer's opacity) times the
+Not passed yet. The frozen text is below, unchanged. **It has been changed five times after results, each time by the lead;** "As run" will give every
+wording with its results.
+
+**(b), fourth wording,** compares light before the tone curve: the drawn change against (1 - the nearer's opacity) times the
 farther's change with the nearer taken away, 3 levels allowed.
 
-- **From under it passes:** 1.11 levels. With the farther layer planted at 1.5 times its share it's 5.39, and at half its share 9.34, so both are caught.
-- **From over it fails:** 13.94 levels, 115 of 2,911 pixels over 3. Taking the nearer, upper overcast away also takes its shadow off the lower one, which is four
-  times as bright without it. With that shadow and the dimmed sky left out of the drawing it's 1.35.
-- Measured against the lower one's own light as it's lit in the stack, it's 0.32 from over. But that can't serve as a gate at 3 levels: the two planted bugs only
-  reach 0.50 and 0.45 there.
+- **From under it passes, and stays a gate:** 1.11 levels. With the farther layer planted at 1.5 times its share it's 5.39, and at half its share 9.34, so both are caught.
+- **From over it failed:** 13.94 levels, 115 of 2,911 pixels over 3. Taking the nearer, upper overcast away also takes its shadow off the lower one, which is four
+  times as bright without it, so the two lower layers compared aren't alike. With that shadow and the dimmed sky left out of the drawing it's 1.35. Against the
+  lower one's own light as it's lit in the stack it's 0.32, but the two planted bugs only reach 0.50 and 0.45 there, so that can't serve as a gate. **From over
+  all three numbers are reported only** (the fifth change, the lead's).
+
+**(e), new, from over.** Set by the lead after seeing (b) fail from over, and before (e) had ever been run. From 8,000 m looking 40° down with the sun 40° up:
+an overcast at 1,500 to 3,000 m under half cover at 4,500 to 6,000 m. At every pixel where the nearer hides 0.1 to 0.9, averaged over 32 frames, and there must
+be 200 of them, the drawn light before the tone curve is within 3 levels of what the two layers' own targets give:
+
+    nearer's own + (1 - nearer's opacity) x (farther's own + (1 - farther's opacity) x the frame with no clouds)
+
+It's multiplied within each frame and then averaged. The farther layer planted at 1.5 times its share, and at half its share, must both go over 3.
+
+**What I expect of (e), written before the test was:**
+
+| | At most |
+| --- | --- |
+| As it is | under 2 levels, and under 1 nearly everywhere |
+| Farther at 1.5 times its share | 8 to 13 levels |
+| Farther at half its share | 25 to 40 levels |
+
+The planted figures are worked out from the lower layer's own light, 0.026 in full shade and 0.105 in the sun, and the curve's slope. The most comes where the nearer hides
+least, 0.1. Where it hides 0.9 even a planted share is only worth 0.6 to 2.4 levels, so not every pixel can show it. **What could push the unplanted case up:** the frame with no
+clouds has sunlit ground in it, and under the clouds the ground is shaded. It only comes in where the lower overcast is thin.
 
 ## Gates (frozen before code)
 
