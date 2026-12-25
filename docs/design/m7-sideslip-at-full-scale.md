@@ -1,6 +1,6 @@
 # M7: sideslip, measured at full scale
 
-By Claude2, 25 December 2026. **Status: a search for measurements, and one static comparison fixed here before it's run. Reported only: nothing in the model, the profile or a gate changes.** It follows m7-skid-or-roll.md's "What I'd
+By Claude2, 25 December 2026. **Status: a search for measurements, and one static comparison, fixed before it was run and run once ("As run", at the end). Not reviewed. Reported only: nothing in the model, the profile or a gate changes.** It follows m7-skid-or-roll.md's "What I'd
 propose", item 1, which asked for the roll and the yaw from sideslip past the stall, and for the elevator's effect at large angles.
 
 ## The source
@@ -88,3 +88,60 @@ They're moved to 13.7% of our mean chord and turned into stability axes, then ha
 | 1 to 4 hold | The body's side force and yaw, and what the body and wing do to the fin at high α, are missing from the model, with a full-scale measurement of each. I'd propose a sourced change for review, before the air fit is run for real if the lead agrees |
 | 4 fails | The fin isn't too strong at high α, and the skid's yaw needs another cause |
 | 5 fails low | The roll from sideslip is too small past the stall, not too large, so it isn't what rolled 44a over |
+
+## As run
+
+Run once at `4df693a3`, its output committed unread (`m7-strip-runs/143-sideslip-at-full-scale.txt`). Ours, then the full-size airplane's, on the same scale:
+
+| α | C_Y, whole | C_Y, fin off | C_n, whole | C_n, fin off | C_l, whole | The fin's C_n |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0° | −57, −94 | −3, −55 | **+21, +13** | 0, −6 | −13, −16 | +21, +19 |
+| 4° | −55, −94 | −2, −58 | **+21, +10** | 0, −6 | −11, −15 | +21, +16 |
+| 8° | −54, −90 | −3, −61 | **+21, +9** | 0, −4 | −10, −13 | +20, +13 |
+| 12° | −52, −89 | −2, −69 | **+20, +8** | +1, −2 | −8, −17 | +20, +10 |
+| 16° | −50, −89 | −2, −77 | **+20, +8** | +1, +1 | −6, −21 | +19, +7 |
+| 18° | −49, −87 | −2, −77 | **+19, +9** | +1, +2 | −3, −26 | +18, +7 |
+
+**All five predictions held.** They weren't blind.
+
+- **Our airplane turns into the wind too hard:** 1.6 times the full-size one at α 0°, over twice from 4°, and 2.4 times at 16°.
+- **At α 0° our fin is right,** within a tenth. What's wrong there is the body, which should take a third of it back and takes nothing.
+- **Our fin then stays at full strength,** 0.89 of it at 16°, where the real one falls to 0.37. **The rudder doesn't fall with it** (0.0009 to 0.0010 per degree throughout), so the air at the fin isn't slower. It's turned: the wing and body bend the
+  sideslip away from the fin as α rises. In our model that's the profile's one sideslip factor, 0.861, from a relation for small angles, and it doesn't change with α.
+- **The body's side force is nearly missing:** 3 to 5% of the measured.
+- **Our roll from sideslip is too small past 12°:** a quarter of the measured at 16°, and a tenth at 18°.
+
+**What it says about the skid.** At 30° of sideslip, α 16° and 20° of rudder, what's left of the yaw, + out of the turn:
+
+| | Stability axes | Body axes |
+| --- | --- | --- |
+| The measured slopes, carried out to 30° | +0.005 | −0.013 |
+| Ours (K2, with its power on) | +0.037 | +0.033 |
+
+- **The measured airplane is near its balance and ours isn't.** The F 172N held its skid within about 0.005, in body axes, with its ailerons in too, which these slopes leave out. The slopes were measured to 8° only, so 30° is a stretch.
+- **So the yaw half of the skid now has a measured cause.** The roll half has part of one, below.
+
+**The ailerons, read afterwards** from figure 18(b), no sideslip and no thrust. Half the difference of C_l between 10° each way on both ailerons, stability axes, beside K3's (run 137):
+
+| α | The full-size airplane | Ours |
+| --- | --- | --- |
+| 6 to 8° | 0.033 | 0.044 |
+| 12° | 0.032 | 0.040 |
+| 16° | **0.031** | **0.016** |
+| 18° and up | Not measured | 0.000 at 18 to 19°, then reversed |
+
+- **The real ailerons keep their effect to 16°. Ours have lost over 60% of it by then.** Part of that is where each wing stalls: its outer wing is washed out by 3°, its section is another one, and its lift peaks 1 or 2° later by my reading.
+- **With the measured roll from sideslip alone ours would roll over sooner.** The ailerons and the sideslip have to be looked at together.
+- I'd expected figures 18 to 20 to go to 24°. They stop at 16°, so past the stall there's still nothing at full scale.
+
+**What it can't say:** the mockup isn't a 172. Its fin, its body and its loading differ, and it stops at 8° of sideslip and, for me, at 18° of α.
+
+## What I'd propose, for review
+
+1. **Three sourced changes to the profile, as one revision,** each from this table and none fitted to a flight:
+   - the body's side force from sideslip;
+   - the body's yaw from sideslip, which fades out by α 14 to 16°;
+   - the fin's sideslip factor falling with α, with the rudder's own effect left alone.
+2. **The ailerons near the stall go beside it.** Ours fade 2 to 4° too early against this airplane. Whether that's our wing's stall or the ailerons' own loss is the next static question, before anything is changed for it.
+3. **Which angle the fade follows past 18°** has no source here. CR-3201's airplane at 10° of sideslip goes to 90°, at a small scale. It should be read before any number is proposed for a spin.
+4. **It touches things that are approved:** the yaw and roll swing gets slower with a weaker weathercock, so the heading hold's half gain needs its gates again. The spins and gate 7 too. The lead decides where it goes against the air fit.
