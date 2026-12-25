@@ -129,7 +129,7 @@ the third layer as a sheet.
 
 ## Where gate 3 stands
 
-Not passed yet. The frozen text is below, unchanged. **It has been changed five times after results, each time by the lead;** "As run" will give every
+Not passed yet. The frozen text is below, unchanged. **It has been changed six times after results, each time by the lead;** "As run" will give every
 wording with its results.
 
 **(b), fourth wording,** compares light before the tone curve: the drawn change against (1 - the nearer's opacity) times the
@@ -171,7 +171,25 @@ clouds has sunlit ground in it, and under the clouds the ground is shaded. It on
 
 The 11 pixels are one hole in the lower overcast, where it hides 0.37 to 0.72 and the ground shows. The cloudless frame's ground is sunlit, and the
 drawn one is in the clouds' shade, as it should be. With that shade left out of the drawing, only to find the cause, the unplanted case is within 0.03 everywhere, and the two bugs
-give 11.34 and 33.32. Neither the check nor the drawing has been changed since; what (e) should ask of those pixels is the lead's to say.
+give 11.34 and 33.32. The drawing hasn't been changed.
+
+**(e), changed by the lead after that (the sixth change):** it judges the pixels where the nearer hides 0.1 to 0.9 on average *and* the farther hides at least 98.5% in every one
+of the 32 frames, as (a) takes it. They must be at least half of all the partly hidden ones. 3 levels at every one of them. The rest are left out because
+the ground shows there, in the clouds' shade, which the frame with no clouds doesn't have; how many they are and how far off is reported only.
+
+**The wrong order, from over.** (a) can't see it there: planted, (a) from over stays at 1.00 level, as unplanted, since the farther layer isn't marched where the
+nearer hides 98.5%. (e) as first worded gave 88.19. So now, by the lead's condition, (e) must catch it by itself.
+
+**What I expect of the changed (e), written before it was run:**
+
+| | At most |
+| --- | --- |
+| As it is | under 0.5 levels: the ground can count for 1.5% at most |
+| Farther at 1.5 times its share | 8 to 13 |
+| Farther at half its share | 25 to 40 |
+| Wrong order | 50 to 90 |
+
+And 3,000 to 3,900 of the 4,341 pixels are kept.
 
 ## Gates (frozen before code)
 
