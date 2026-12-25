@@ -271,12 +271,14 @@ fn s2_the_guard_admits_the_matched_pair_and_nothing_else() {
         refused(&format!("{name}, with the guard: the group alone"), &group, &own, &mut engine);
         refused(&format!("{name}, with the guard: the memory alone"), &factory, &paired, &mut engine);
         refused_to_build_or_record(&format!("{name}, with the guard"), &group, &mut engine);
-        // Its own recording: the engine flies it and won't record it.
+        // Its own recording. Step 5 refused it here; step 6 takes it, while the guard is held
+        // (m7-strip-step6.md, "What differs from the plan"; its replays are gate_t.rs's).
         let mut flown =
             SimulationEngine::from_state(env(), paired.clone(), c, group.clone()).expect("the pair");
         flown.paused = false;
         fly(&mut flown, 1);
-        assert!(matches!(flown.recording(), Err(SimError::InvalidRecording(_))), "{name}: it records");
+        let recorded = flown.recording().expect("the pair's recording");
+        recorded.validate(&group).expect("the pair's recording is valid");
 
         // A definition and memories their checks refuse.
         let mut wrong = group.clone();
@@ -304,6 +306,7 @@ fn s2_the_guard_admits_the_matched_pair_and_nothing_else() {
         refused(&format!("{name}: no ground group"), &groundless, &afloat, &mut engine);
         drop(admit);
 
+        assert!(recorded.validate(&group).is_err(), "{name}: its recording, with the guard dropped");
         all_refused("with the guard dropped", &mut engine);
     }
 }
