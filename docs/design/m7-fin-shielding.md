@@ -1,6 +1,6 @@
 # M7: the tailplane's shielding of the fin
 
-By Claude2, 25 December 2026. **Status: sources, geometry and one static look (run 157). No form is chosen, and nothing in the model changes.** Follows m7-pitch-in-the-turn.md, "As flown", and the lead's order of 25 December.
+By Claude2, 25 December 2026. **Status: the form is fixed and its static look planned; nothing coded. Test-only, and nothing in the model changes.** Follows m7-pitch-in-the-turn.md, "As flown", and the lead's order of 25 December.
 
 **Why:** in the flights with the tail's rule, the fin decided how fast a spin stops, and ours is wrong in two ways that cancel. It drops most of the wind along its span, and nothing shields it from the tailplane. Fixing one alone makes it worse.
 
@@ -8,7 +8,7 @@ By Claude2, 25 December 2026. **Status: sources, geometry and one static look (r
 
 - **At P3's angle our whole rudder would stand in the tailplane's wake,** and today it gets full air.
 - **The wake isn't dead air.** NASA's pressure taps show the fin above the tailplane driving the spin, and the fuselage below it holding the spin back. So a fin with its shielded part switched off would still resist too much.
-- **Our fin has nothing below the tailplane,** and on a real 172 the rudder reaches down past it. That's a gap of its own, and no size for it has a source here yet.
+- **Our fin stands over half a meter too far forward,** and has nothing below the tailplane. Two drawings agree on that. On a real 172 the rudder reaches down past the tailplane.
 - So the right fin probably resists P3's turn less than today's. **I'd expect G6 to fail by more, not less.**
 
 ## The sources
@@ -40,7 +40,7 @@ The share of each fin strip's area in the wake, root to tip, by hand from the pr
 
 - **It covers less of the fin than the tunnel's loss:** 33 to 44% of the area at 45°, where CR-3097 loses 70 to 80% of the yaw. That fits TP-2939: the shielded part doesn't just go quiet.
 - **The rudder is covered first,** as it's at the back. CR-3097's rudder fades out by about 50° too.
-- **Our fin's root is 0.17 m above the tailplane** and nothing is below it. That missing area would be outside the wake, and it matters most with full opposite rudder. I need a drawing with a scale before I give it a size.
+- **Our fin's root is 0.17 m above the tailplane** and nothing is below it. That missing area would be outside the wake. It's measured in "Our fin stands in the wrong place".
 
 ## A static look at P3 and P7: expected before its code
 
@@ -82,8 +82,57 @@ Once at `a145dc99`, its output committed unread (`m7-strip-runs/157-last-states-
 - **So a harder nose-down moment is met by a faster turn at a higher α.** The airspeed falls too, so C_m has to rise by far more than the moment does. By itself it can't end these spins. The yaw decides.
 - **In P3 the rudder is only 8% of what the fin gives against the turn.** Shielding all of it takes away 0.0026. The fixed fin is what counts, and that's the part TP-2939 found driving the spin above the tailplane.
 
-## What's open before a form is frozen
+## Our fin stands in the wrong place
 
-1. **Which source sets the form.** TM 4009's ellipse, with nothing inside it, is the only complete method here. TP-2939 and CR-3097 both say that's too kind: at α 50° and 0.45 the tunnel's fin drives the turn by 0.006. A driving pressure would need numbers from TP-2939's charts, for a low-wing trainer.
-2. **The fin and rudder below the tailplane.** It needs a drawing of the real tail with a scale.
-3. **What's flown,** by the lead's order: today, the tail's rule alone, the tail and the shielded fin, and the shielded fin alone.
+The lead scaled the 172S handbook's side view (172SPHAUS-05, figure 1-1, sheet 2, by its 27 ft 2 in length), and asked me to check it against CR-3097's own drawing of its model. I scaled that one (figure 5) by its 123.57 cm. **The two agree, and ours doesn't:**
+
+| | Ours | The handbook's | CR-3097's model, full scale |
+| --- | --- | --- | --- |
+| The fin's mean quarter chord, aft of the tailplane's root leading edge | **0.13 m** | 0.70 m | 0.60 m |
+| Its top above the tailplane | 1.73 m | 1.54 m | 1.49 m |
+| Its area above the tailplane, as cut into strips | 1.80 m² | 1.33 m² | 1.48 m² |
+| Rudder below the tailplane | none | 0.079 m² | 0.108 m² |
+| The wake's share at α 40, 45, 50° (the ellipse) | 0.25, 0.33, 0.43 | **0.64, 0.82, 0.96** | 0.63, 0.80, 0.94 |
+
+- **Our tailplane is about right:** its root's leading edge is 3.87 m behind the CG, and the model's is 4.06 m. It's the fin that's too far forward, by over half a meter.
+- **The lead's shares and mine differ.** By the lines at 45° the lead has 0.84 of the drawn fin and I have 0.99, for our fin 0.33 and 0.44. A front line 5 to 10° lower gives the lead's, so the lines are touchy. The form below doesn't use them.
+- **So most of the difference from the tunnel's 70 to 80% may be where the fin stands.** That's what the next look tests.
+
+## The form, fixed before its code
+
+By the lead's ruling of 25 December: TM 4009's ellipse, nothing inside it, and the whole-wind rule outside it.
+
+1. **The wake.** For a tailplane of root chord c at angle α: an ellipse 3.8c·sin α long and √2·c·sin α wide, along the wind, starting 1.4c·sin α ahead of the chord's middle. From the stall to 40° each strip's share rises in a straight line from nothing to its share at 40°.
+2. **α is the wind's angle on the centerline at the tailplane,** from the airplane's motion and its turning, without downwash. In the tunnel's spin that's the airplane's α, which is what TM 4009 uses. In a real one the nose's own pitching changes it: about 36° in P3, not 44°.
+3. **A strip's force and moment are multiplied by its clear share.** The solve never sees the wake.
+4. **The rule outside:** as offered for the tail.
+5. **The rudder below the tailplane** is a flat plate outside the solve, as a strip surface can't step in chord. 0.079 m² at 1.02 m aft and 0.07 m below, turning with the rudder. Its force is square to it, by the whole wind's pressure. The coefficient has figure 26's shape, set to a square plate's 1.17 at 90°: 0, 0.71, 1.14, 1.57 and 1.17 at 0, 10, 20, 35 and 38°, then flat.
+6. **The drawn fin** is two panels with 3 and 5 strips: root, break and tip 0.19, 0.696 and 1.54 m up; leading edges 0.159, 0.284 and 1.000 m aft; chords 1.121, 1.140 and 0.663 m. The drawing's points are turned 3.5° to the body's axes, the tailplane's own setting in CR-3097. Its rudder is 0.325 of the chord, the drawn areas' ratio.
+7. **The model's own fin,** for the comparison with the tunnel only: 0.089, 0.615 and 1.49 m up; −0.190, 0.250 and 0.980 m aft; chords 1.445, 1.157 and 0.654 m; rudder 0.36; the plate 0.108 m², 1.00 m aft and 0.14 m below.
+
+**Left out, on purpose:** TM 4009's secondary side force (TP-2939 found the opposite sign); a driving pressure in the wake; the fuselage under the tailplane; and any shift of a strip's force toward its clear part. The rudder's share is its strip's, so on our own fin its shading is understated.
+
+**Fixed beforehand, by the lead:** if P3 doesn't stop with the ellipse, a driving pressure could only make it worse, so it isn't needed. If P3 does stop, nothing is claimed until one is flown.
+
+## The static look: expected before its code
+
+The tunnel's spin at α 30 to 55°, at 0.45 and 0.85, and P3's last state. The rule is on the fin throughout. C_n is the fin's, the plate's in it, negative against a clockwise turn.
+
+| | Expected |
+| --- | --- |
+| 1. The drawn fin, no wake | 0.75 to 1.05 times ours at α 40 to 55° |
+| 2. The drawn fin in the wake, at 0.85 | −0.017 to −0.027 at 30°, −0.009 to −0.016 at 40°, −0.004 to −0.009 at 50 and 55°. The tunnel has −0.0185, −0.012, −0.011 and −0.0125 |
+| 3. The same at 0.45 | It still resists at 40 to 55°, by 0.003 to 0.012. The tunnel's drives, by 0.0015 to 0.010 |
+| 4. Our own fin in the wake | Loses 20 to 50% at 40 to 50°, where the tunnel loses 70 to 81% |
+| 5. The model's own fin | Within 25% of the drawn one's, or within 0.003 |
+| 6. P3's last state, full opposite rudder | The drawn fin in the wake gives +0.012 to +0.024, where today's gives +0.032 |
+| 7. The rudder there, neutral to full against | Under +0.002 |
+
+| Result | What follows |
+| --- | --- |
+| 2 holds and 4 holds | Where the fin stands explains most of the tailplane's effect in a fast turn. It isn't a proof, and nothing is set by it |
+| 2 fails toward too much force | The wake isn't enough by itself, and a driving pressure is missing from the form |
+| 3 holds | The form is too kind at P3's rate, about 0.5. That goes in the request |
+| 6 holds | P3's whole yaw, +0.015 today, falls to about nothing, so I'd expect it not to stop |
+
+The flights' predictions are written after this look and before any flight. **Nothing in the form changes after a result.**
