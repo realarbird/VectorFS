@@ -11,6 +11,7 @@ use super::flight::{Flight, FlightError, Harness, trim_strips};
 use super::gate_h::{KT, condition, env, the_harness};
 use super::gate7::{Model, Sample};
 use super::gate7r1::{Engine, Recovery};
+use super::revision2::{harness, without_them};
 use crate::aerodynamics::mass_properties;
 use crate::dynamics::PHYSICS_DT;
 
@@ -23,6 +24,13 @@ mod script2;
 mod shielding;
 mod skid;
 mod utility;
+
+/// The trainer without the second profile revision's four tables, as every by-hand report here flew it
+/// before them. Flown again beside its own run, a report has to start from this and not from the
+/// profile (m7-strip-profile-revision-2.md).
+fn before_the_tables() -> Harness {
+    harness(without_them)
+}
 
 // The aircraft.
 const PAYLOAD_KG: f64 = 71.0;

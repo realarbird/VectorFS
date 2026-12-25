@@ -45,7 +45,7 @@ fn tailplane(h: &Harness) -> (Vec3, f64) {
 
 /// The harness with `fin` in place of its own.
 pub(super) fn with_fin(fin: &Fin) -> Harness {
-    let h = the_harness();
+    let h = before_the_tables();
     let (nose, _) = tailplane(&h);
     let mut d = h.d.clone();
     let own = d.surfaces.iter_mut().find(|s| s.kind == LiftingSurfaceKind::Fin).expect("a fin");
@@ -160,7 +160,7 @@ fn the_drawn_fin_and_the_wake() {
     // Figure A61 less A67, the tailplane off, at 0.45 and 0.85 (m7-pitch-in-the-turn.md).
     const ALONE: [[f64; 2]; 4] = [[-0.010, -0.0285], [-0.0165, -0.040], [-0.0235, -0.057], [-0.0275, -0.064]];
     let env = env();
-    let ours = the_harness();
+    let ours = before_the_tables();
     let fins = [
         ("ours", ours, None),
         ("the drawn", with_fin(&DRAWN), Some(&DRAWN)),
@@ -246,7 +246,7 @@ fn the_drawn_fin_and_the_wake() {
 fn the_drawn_fin_level_and_p3_s_wake() {
     const FIN_ONLY: [bool; 3] = [false, false, true];
     let env = env();
-    let (ours, drawn) = (the_harness(), with_fin(&DRAWN));
+    let (ours, drawn) = (before_the_tables(), with_fin(&DRAWN));
     let plate = the_plate(&drawn, &DRAWN);
     let the_low = |cg: Vec3| {
         let [f, m] = GAVE.with(std::cell::Cell::get);
@@ -343,7 +343,7 @@ fn gate_7_s_flights_with_the_drawn_fin() {
         ("4, both", true, true),
     ];
     let way = |tail: bool, drawn: bool| -> Vec<(Record, u64)> {
-        let (h, env) = (if drawn { with_fin(&DRAWN) } else { the_harness() }, env());
+        let (h, env) = (if drawn { with_fin(&DRAWN) } else { before_the_tables() }, env());
         let (wake, plate) =
             if drawn { (Some(the_wake(&h)), Some(the_plate(&h, &DRAWN))) } else { (None, None) };
         let one = |spec| {
@@ -396,7 +396,7 @@ pub(super) fn ruled<R>(which: [bool; 3], true_angle: bool, run: impl FnOnce() ->
 #[ignore = "P3's and P7's last states, reported only: by hand, in release, once"]
 fn the_last_states_pitch_and_rudder() {
     const TAIL_ONLY: [bool; 3] = [false, true, false];
-    let (h, env) = (the_harness(), env());
+    let (h, env) = (before_the_tables(), env());
     // Full right rudder against a left spin, as the script holds it.
     let c = Controls { elevator: -0.2, rudder: 1.0, ..vfs_core::types::neutral_controls() };
     let states = [

@@ -38,11 +38,11 @@ fn dry(b: bool) -> [f64; 3] {
 
 /// The nine airplanes: today's, then ways A and B by axis.
 fn airplanes() -> Vec<(String, Harness)> {
-    let mut v = vec![("today".to_owned(), the_harness())];
+    let mut v = vec![("today".to_owned(), before_the_tables())];
     for (way, b) in [("A", false), ("B", true)] {
         let dry = dry(b);
         for (name, axes) in AXES {
-            let mut h = the_harness();
+            let mut h = before_the_tables();
             for i in 0..3 {
                 if axes[i] {
                     h.a.empty_inertia[4 * i] = dry[i];
