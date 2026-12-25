@@ -1,0 +1,40 @@
+# cargo test --release --locked -p vfs-sim --lib strips::gate_a::c4_the_rule_by_the_tick_s_path -- --ignored --exact --nocapture
+# e291d612; Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T07:05:31Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+C4, fast: of 18000, 3254 take the rule's way out, 31 of them by the path alone; the clause met with a solve that works: 14695 crash at once, 1162 on the next tick
+C4, slow and shallow: of 2160, 0 take the rule's way out, 0 of them by the path alone; the clause met with a solve that works: 85 crash at once, 0 on the next tick
+
+thread 'strips::gate_a::c4_the_rule_by_the_tick_s_path' (4046) panicked at crates/vfs-sim/src/strips/gate_a.rs:825:5:
+slow: true; 15 fail, the first [
+    "(210.0, 89.0, 2.045): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(210.0, 89.0, 2.0549999999999997): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(210.0, 89.0, 3.7649999999999997): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(210.0, 89.0, 3.775): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(230.0, 89.0, 2.205): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(230.0, 89.0, 2.215): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(230.0, 89.0, 4.095): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(230.0, 89.0, 4.105): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(250.0, 89.0, 2.3649999999999998): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(250.0, 89.0, 2.375): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(250.0, 89.0, 4.415): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(250.0, 89.0, 4.425): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(270.0, 89.0, 2.5549999999999997): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(290.0, 89.0, 2.715): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(310.0, 89.0, 2.875): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test strips::gate_a::c4_the_rule_by_the_tick_s_path ... FAILED
+
+failures:
+
+failures:
+    strips::gate_a::c4_the_rule_by_the_tick_s_path
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 599 filtered out; finished in 49.56s
+
+error: test failed, to rerun pass `-p vfs-sim --lib`
+# exit 101, end 2026-12-25T07:06:20Z
