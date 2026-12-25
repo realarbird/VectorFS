@@ -135,6 +135,9 @@ The app adds the geoid's height to those, so the runway lies on the ground as dr
 altimeter that reads wrong there by the same amount: about 217 ft high at Keflavík. When the
 terrain is corrected, that addition goes, and the data doesn't change.
 
+**The terrain's correction is built and not landed yet** ([m8-arctic-terrain.md](m8-arctic-terrain.md)). With it the app adds
+nothing and an altimeter reads right. The bit stays in the data, and nothing reads it.
+
 *Amended on 25 December, after part A landed.* The last rule is new, and it mends the data. A zoom 12 tile
 covers some 5 km there, so it can name ArcticDEM for ground that isn't the runway's. The heights of a runway
 with none stated come from the ground, less the geoid's height where the bit is set. Seven had the bit on
@@ -502,6 +505,9 @@ VFS_M8_UI_CAPTURES=OUT/map cargo test -p vfs-app --bin vectorfs -- the_world_map
   with the tile's name. It isn't replayed to a different end.
 
 ### Open: far-north runways whose tiles change survey between zooms
+
+*The terrain's correction ([m8-arctic-terrain.md](m8-arctic-terrain.md)) closes most of this once it lands.* This is how it is
+without it.
 
 The raised bit is decided at zoom 12, and the ground is drawn and touched at zoom 14. Where zoom 14 is
 made from another survey, the runway is laid at the wrong one of the two heights. I compared both ends of
