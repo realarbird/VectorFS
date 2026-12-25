@@ -1,6 +1,6 @@
 # M7 slice 2, step 7: admission, the factory and the app's switch
 
-Claude2, 25 December 2026, at the lead's request. **Status: a plan for review. Nothing is coded, and nothing here has been run.** The gates below are frozen with this commit.
+Claude2, 25 December 2026, at the lead's request. **Status: a plan for review. Nothing is coded, and nothing here has been run.** The gates below were frozen at `124770e8`; the lead's additions, at the end, came before any code. 7a is being coded ahead of Antigravity's review, at the lead's request, and lands only after it.
 
 It's the last step of m7-strip-aerodynamics.md's order, the one that lets the user fly the strips. It's written against `d5d46150`: step 6 and the recording limits, on top of the profile's
 revision. Step 6 itself is still in review (`0e103bb1`), so an answer there can change this.
@@ -348,3 +348,21 @@ The other mentions aren't this step's. m7-strip-step1.md's three, `wind/field.rs
 6. **1 ms for the strips' own p99,** as the point where someone looks?
 
 **For the user, and nothing waits on them yet:** the autopilot's 70 knots (item 5), and later whether the strips become the default (item 9).
+
+## The lead's answers (25 December, before any code)
+
+Antigravity still has the last word on all of it.
+
+1. **Four parts, with 7a coded now.** It lands only once Antigravity has approved this plan, step 6 and the code.
+2. **The generated file,** checked against the frozen one.
+3. **The held-out evaluation before 7b.** One more reason: a user's flights before it could steer a refit.
+4. **The narrow crash rule.**
+5. **The calibrated ground numbers in the new factory only.**
+6. **1 ms.**
+
+**Added to the gates and the bugs, before the code:**
+- **P3: the harness and the fields.** The harness applies A6 and A7 itself, so a group with fields away from 1 would get them twice there. The harness refuses a group whose fields aren't exactly 1. **A bug to plant:** without that refusal.
+- **A1 and A2 also read a recording from its bytes** (`Recording::from_bytes`). A file of the pair without wind is the likeliest way in.
+- **TR1:** if the bank fails, its growth rate is reported beside it, and the limit stays.
+- **One commit each** for the fields (with Q1), the trim, the memory, the gain and the crash rule.
+- **If the corpus or an older gate moves, the work stops** and the lead is told.
