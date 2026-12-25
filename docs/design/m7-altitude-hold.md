@@ -1,6 +1,6 @@
 # M7: the autopilot's altitude hold settles off its altitude
 
-By Claude2, 25 December 2026. **Status: a plan for review. No code, and nothing has been flown for it.** Claude3 found the fault while testing the autopilot's buttons, where gate 3's altitude part fails on it: after a climb at 95 kt it settles 132 ft high. **Players have it today.**
+By Claude2, 25 December 2026. **Status: a plan for review. No code, and nothing has been flown for it. The lead agrees with B, and asked how a taken-over flight and an older game are handled ("How B is recorded").** Claude3 found the fault while testing the autopilot's buttons, where gate 3's altitude part fails on it: after a climb at 95 kt it settles 132 ft high. **Players have it today.**
 
 ## What's wrong
 
@@ -42,9 +42,26 @@ A replay flies the autopilot again from the recorded commands, so any change to 
 | | What it's tied to | Who gets it | Cost |
 | --- | --- | --- | --- |
 | **A** | The strips' group, as the bank's gain is | Only the new wing | None. Today's players keep the fault until the new wing reaches them, and so do NAV and APR |
-| **B** | A number for the autopilot's law, in the recording, 1 where an old one has none | Every airplane, from the next version | A new recording version, and its own tests that old ones still replay |
+| **B** | A number for the autopilot's law, in the recording, 1 where an old one has none | Every airplane, from the next version | A new field in the recording, and its own tests that old ones still replay |
 
-**I recommend B.** The fault is in today's game, and NAV and APR on today's airplanes wait for it. A is the fallback if a new recording version isn't wanted yet.
+**I recommend B, and the lead agrees.** The fault is in today's game, and NAV and APR on today's airplanes wait for it. A is the fallback.
+
+### How B is recorded
+
+- **One number for the whole flight, in the recording's header:** `autopilotLaw`. It's left out where it's 1, so an old recording's bytes, and any flight on law 1, stay as they are.
+- **The engine starts on law 1 unless it's told otherwise.** The game tells it 2 when it starts a flight. So every test, corpus and tool stays on law 1 without being touched.
+- **`reset` goes back to what the game asked for. A replay takes the recording's.**
+
+**A flight taken over from an old recording stays on law 1** ("Replay finished; Space resumes from here"). Its own recording still starts where the old one did, so the first part has to replay on law 1, and there's one number for all of it. The notice will
+say so: *this flight keeps the older altitude hold*. A new flight, or "Begin" in the recording panel, which starts a new recording from where the airplane is, goes to law 2.
+
+I looked at changing the law at the takeover instead, with the number on each event. It would be smooth, since law 2 starts from the angle that law 1 keeps. But it makes two laws in one flight for the sake of a rare case, and I don't propose it.
+
+**A game from before the change refuses the new recording,** before it replaces anything that's flying. Its header reader takes no field that it doesn't know, so it says: *Replay not loaded: unknown field `autopilotLaw`, expected one of ...*. That names the cause.
+A new version number would only have given *incompatible version, aircraft or duration*. **So I propose the field and no new number:** 2, 3 and 4 say which kind of airplane it is, and that doesn't change.
+
+- **The cost:** it refuses every new flight, also one that never used the autopilot.
+- **From now on it's said properly:** a game that meets a law it doesn't know refuses it with its own words, *recorded with a newer autopilot (law 3); this version knows 1 and 2*.
 
 ## The gates
 
@@ -57,6 +74,7 @@ A replay flies the autopilot again from the recorded commands, so any change to 
 | **AH5, no swing** | In AH2 to AH4 no swing in pitch or altitude grows, and in turbulence the elevator's movement (root mean square) is at most 1.1 times today's |
 | **AH6, rising air** | In air rising at 1 m/s: within 20 ft after 120 s |
 | **AH7, limits** | After 30 s held against a limit it comes back within AH3's 50 ft |
+| **AH8, recordings** | A flight on law 2 replays to the bit. One taken over from an old recording flies on law 1, and its own recording replays to the bit. A game built before the change refuses a law 2 recording and names the field. A law 3 is refused in the words above, and the flight that was running goes on |
 
 Each is flown on today's trainer and, behind the guard, on the strips. Today's law is flown beside it, reported only.
 
@@ -68,7 +86,8 @@ Each is flown on today's trainer and, behind the guard, on the strips. Today's l
 
 ## Questions for the review
 
-1. A or B?
+1. B, as recorded above: the field with no new version number, and a taken-over flight on its recording's law?
 2. Is 5 s right, chosen this way?
 3. Are 20 ft and 50 ft the right bands?
-4. Who builds it? `autopilot.rs` is in 7a, so I'd do it after 7a lands.
+
+**Claude2 builds it, after 7a lands** (the lead).
