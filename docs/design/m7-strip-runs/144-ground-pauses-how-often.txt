@@ -1,0 +1,82 @@
+# command: cargo test --release --locked -p vfs-sim --lib report_p3_and_p4_a_minute_parked -- --ignored --nocapture
+# on: a49cf857
+
+running 1 test
+test strips::ground_pauses::report_p3_and_p4_a_minute_parked has been running for over 60 seconds
+cold and dark, 0 kt, steady
+  P3: of 48, 0 pause within 3 s, 0 within 10 s, 0 within 60 s; fail again 0, go on with the brake off 0; 
+  P4: 0 pause in 345600 ticks; 0 solves went on, at most 0.0e0 m/s left; by rounds, 
+cold and dark, 3 kt, steady
+  P3: of 48, 2 pause within 3 s, 2 within 10 s, 2 within 60 s; fail again 2, go on with the brake off 2; 2 slow, handover
+  P4: 0 pause in 345600 ticks; 2 solves went on, at most 6.3e-7 m/s left; by rounds, 2: 1, 4: 1
+cold and dark, 5 kt, steady
+  P3: of 48, 4 pause within 3 s, 4 within 10 s, 4 within 60 s; fail again 4, go on with the brake off 4; 4 slow, held, stop
+  P4: 0 pause in 345600 ticks; 4 solves went on, at most 2.7e-7 m/s left; by rounds, 2: 4
+cold and dark, 10 kt, steady
+  P3: of 48, 4 pause within 3 s, 4 within 10 s, 4 within 60 s; fail again 4, go on with the brake off 4; 4 slow, held, stop
+  P4: 0 pause in 345600 ticks; 4 solves went on, at most 2.1e-7 m/s left; by rounds, 2: 4
+cold and dark, 15 kt, steady
+  P3: of 48, 1 pause within 3 s, 3 within 10 s, 3 within 60 s; fail again 3, go on with the brake off 3; 1 slow, handover; 2 slow, held, stop
+  P4: 0 pause in 345600 ticks; 3 solves went on, at most 4.6e-7 m/s left; by rounds, 2: 3
+cold and dark, 25 kt, steady
+  P3: of 48, 1 pause within 3 s, 2 within 10 s, 2 within 60 s; fail again 2, go on with the brake off 2; 2 slow, held, stop
+  P4: 0 pause in 345600 ticks; 2 solves went on, at most 1.5e-7 m/s left; by rounds, 2: 2
+at idle, 0 kt, steady
+  P3: of 48, 0 pause within 3 s, 0 within 10 s, 0 within 60 s; fail again 0, go on with the brake off 0; 
+  P4: 0 pause in 345600 ticks; 0 solves went on, at most 0.0e0 m/s left; by rounds, 
+at idle, 3 kt, steady
+  P3: of 48, 1 pause within 3 s, 1 within 10 s, 1 within 60 s; fail again 1, go on with the brake off 1; 1 slow, handover
+  P4: 0 pause in 345600 ticks; 1 solves went on, at most 4.1e-8 m/s left; by rounds, 2: 1
+at idle, 5 kt, steady
+  P3: of 48, 4 pause within 3 s, 4 within 10 s, 4 within 60 s; fail again 4, go on with the brake off 4; 1 slow, handover; 3 slow, held, stop
+  P4: 0 pause in 345600 ticks; 8 solves went on, at most 8.2e-7 m/s left; by rounds, 2: 8
+at idle, 10 kt, steady
+  P3: of 48, 4 pause within 3 s, 4 within 10 s, 4 within 60 s; fail again 4, go on with the brake off 4; 4 slow, held, stop
+  P4: 0 pause in 345600 ticks; 4 solves went on, at most 2.0e-7 m/s left; by rounds, 2: 4
+at idle, 15 kt, steady
+  P3: of 48, 1 pause within 3 s, 2 within 10 s, 2 within 60 s; fail again 2, go on with the brake off 2; 2 slow, held, stop
+  P4: 0 pause in 345600 ticks; 2 solves went on, at most 2.6e-7 m/s left; by rounds, 2: 2
+at idle, 25 kt, steady
+  P3: of 48, 0 pause within 3 s, 1 within 10 s, 1 within 60 s; fail again 1, go on with the brake off 1; 1 slow, held, stop
+  P4: 0 pause in 345600 ticks; 1 solves went on, at most 1.4e-7 m/s left; by rounds, 2: 1
+cold and dark, 0 kt, gusts and turbulence
+  P3: of 48, 4 pause within 3 s, 4 within 10 s, 4 within 60 s; fail again 4, go on with the brake off 4; 1 slow, handover, stop; 3 slow, held, stop
+  P4: 0 pause in 345600 ticks; 4 solves went on, at most 8.4e-7 m/s left; by rounds, 2: 4
+cold and dark, 3 kt, gusts and turbulence
+  P3: of 48, 5 pause within 3 s, 5 within 10 s, 5 within 60 s; fail again 5, go on with the brake off 5; 1 slow, handover; 4 slow, held, stop
+  P4: 0 pause in 345600 ticks; 6 solves went on, at most 7.0e-7 m/s left; by rounds, 2: 5, 3: 1
+cold and dark, 5 kt, gusts and turbulence
+  P3: of 48, 6 pause within 3 s, 6 within 10 s, 6 within 60 s; fail again 6, go on with the brake off 6; 1 slow, handover; 5 slow, held, stop
+  P4: 0 pause in 345600 ticks; 6 solves went on, at most 3.5e-7 m/s left; by rounds, 2: 5, 3: 1
+cold and dark, 10 kt, gusts and turbulence
+  P3: of 48, 1 pause within 3 s, 2 within 10 s, 2 within 60 s; fail again 2, go on with the brake off 2; 2 slow, held, stop
+  P4: 0 pause in 345600 ticks; 2 solves went on, at most 1.3e-7 m/s left; by rounds, 2: 2
+cold and dark, 15 kt, gusts and turbulence
+  P3: of 48, 1 pause within 3 s, 1 within 10 s, 1 within 60 s; fail again 1, go on with the brake off 1; 1 slow, held, stop
+  P4: 0 pause in 345600 ticks; 1 solves went on, at most 1.1e-7 m/s left; by rounds, 2: 1
+cold and dark, 25 kt, gusts and turbulence
+  P3: of 48, 1 pause within 3 s, 4 within 10 s, 7 within 60 s; fail again 7, go on with the brake off 7; 4 slow, handover; 3 slow, held, stop
+  P4: 0 pause in 345600 ticks; 15 solves went on, at most 9.8e-7 m/s left; by rounds, 2: 12, 3: 3
+at idle, 0 kt, gusts and turbulence
+  P3: of 48, 0 pause within 3 s, 0 within 10 s, 0 within 60 s; fail again 0, go on with the brake off 0; 
+  P4: 0 pause in 345600 ticks; 0 solves went on, at most 0.0e0 m/s left; by rounds, 
+at idle, 3 kt, gusts and turbulence
+  P3: of 48, 3 pause within 3 s, 3 within 10 s, 3 within 60 s; fail again 3, go on with the brake off 3; 3 slow, held, stop
+  P4: 0 pause in 345600 ticks; 3 solves went on, at most 2.3e-7 m/s left; by rounds, 2: 3
+at idle, 5 kt, gusts and turbulence
+  P3: of 48, 4 pause within 3 s, 4 within 10 s, 4 within 60 s; fail again 4, go on with the brake off 4; 4 slow, held, stop
+  P4: 0 pause in 345600 ticks; 4 solves went on, at most 1.7e-7 m/s left; by rounds, 2: 4
+at idle, 10 kt, gusts and turbulence
+  P3: of 48, 1 pause within 3 s, 1 within 10 s, 1 within 60 s; fail again 1, go on with the brake off 1; 1 slow, held, stop
+  P4: 0 pause in 345600 ticks; 1 solves went on, at most 6.0e-8 m/s left; by rounds, 2: 1
+at idle, 15 kt, gusts and turbulence
+  P3: of 48, 2 pause within 3 s, 2 within 10 s, 2 within 60 s; fail again 2, go on with the brake off 2; 2 slow, held, stop
+  P4: 0 pause in 345600 ticks; 2 solves went on, at most 2.0e-7 m/s left; by rounds, 2: 2
+at idle, 25 kt, gusts and turbulence
+  P3: of 48, 1 pause within 3 s, 1 within 10 s, 2 within 60 s; fail again 2, go on with the brake off 2; 1 slow, handover; 1 slow, held, stop
+  P4: 0 pause in 345600 ticks; 2 solves went on, at most 7.3e-7 m/s left; by rounds, 2: 2
+P3, all 64: 12 slow, handover; 1 slow, handover, stop; 51 slow, held, stop; with the brake off 64 go on
+test strips::ground_pauses::report_p3_and_p4_a_minute_parked ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 605 filtered out; finished in 3078.10s
+
