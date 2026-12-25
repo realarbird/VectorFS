@@ -130,3 +130,29 @@ A player will also see the nose stop dropping by 4° in the first moment of ever
 | V6 | Real runways | Every runway of the built-in airports: it stands within 0.5 m of where it was put, no crash | Pass |
 | V7 | The cost | One start takes under 1 s longer, in release on the cloud machine | Pass |
 | V8 | Its own mutation | With `stood` cut out, V1 and V3 fail | Pass |
+
+## The second rule as run: V3 and V7 fail
+
+At `35a64502`, committed unread (`m8-runs/runway-start-v1.txt` to `-v6.txt`).
+
+| Gate | Result |
+| --- | --- |
+| V1 | **Passes.** No start goes past the limits without a pause, where 9 did. Two of the 48 pause, both cold and dark at 25 kt: from 0°, and from 135°, which creeps 0.69 m and 3.3° first, as in D2 |
+| V2 | **Passes:** 0.170 kt at most. W2 still fails, in 15 of 48 where it was 17, all of it the creep |
+| V3 | **Fails in one of the four cases:** the players' airplane at idle. Its pitch moves 0.164° where 0.1 is allowed. The other three move by 0.0007° or less |
+| V4 | Passes, once V3 no longer stops the test before it |
+| V5 | Passes |
+| V6 | Passes at every built-in runway, 0.13 m at most, which is mostly the nose settling |
+| V7 | **Fails:** a start takes 1.56 to 1.76 s, where 1 s more is allowed |
+
+- **The first V3 number was wrong.** The test measured the nose's whole movement and stopped at the first case, at 0.102°. The gate says pitch, so it now measures pitch, over the whole 2 s. That made the result worse, not better.
+- **V3's cause is the old friction again.** At idle the nose rocks slowly between −3.98 and −4.14° for as long as I watched, 15 s, with the engine steady at 650 rpm. I'd guessed that the engine's speed jumped at the handover, and it doesn't. On M7's ground the same start moves 0.0007°. **V3 stays failed for that case.** It was meant to catch the 4° drop, and that's gone.
+- **V7 is mended, not excused.** Stopping early doesn't do it: the gear needs 3.5 to 5 s to be still. But each tick was also flown through the recorder and a full snapshot of the instruments, and nobody reads either. So `stood` now calls the same tick functions as the engine, without those two.
+
+**One more gate, written before its run:**
+
+| | Gate | Passes if | I expect |
+| --- | --- | --- | --- |
+| V9 | The same 5 s | `stood` gives the same state, to the bit, as 600 of the engine's own steps: the three models, both starts | Pass |
+
+V1 to V7 are run again on it. By V9 nothing but V7 should change.

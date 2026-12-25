@@ -185,15 +185,10 @@ pub fn stood(
         ..env.clone()
     };
     let stand = || -> Option<SimulationState> {
-        let engine = crate::engine::SimulationEngine::from_state(calm, start.clone(), *controls, a.clone());
-        let mut engine = engine.ok()?;
-        engine.paused = false;
+        let mut stands = start.clone();
         for _ in 0..(STANDS_S / crate::dynamics::PHYSICS_DT).round() as u32 {
-            if engine.step().ok()?.paused || engine.state.crashed {
-                return None;
-            }
+            stands = tick_standing(a, &calm, &stands, controls).filter(|s| !s.crashed)?;
         }
-        let stands = &engine.state;
         let mut state = SimulationState {
             position: stands.position,
             attitude: stands.attitude,
@@ -211,6 +206,52 @@ pub fn stood(
         Some(state)
     };
     stand().unwrap_or_else(|| start.clone())
+}
+/// The engine's own tick, from the same functions, without its autopilot, its recorder and its
+/// snapshot, none of which [`stood`] needs: together they cost more than the flying. None where the
+/// engine would pause.
+fn tick_standing(
+    a: &AircraftDefinition,
+    env: &EnvironmentSnapshot,
+    s: &SimulationState,
+    c: &Controls,
+) -> Option<SimulationState> {
+    use crate::dynamics::PHYSICS_DT;
+    use crate::wind::field::{WindStep, advance_sensed_with_wind};
+    let geo = from_ecef(s.position);
+    if !env.terrain.ready(geo.lat, geo.lon) {
+        return None;
+    }
+    let ground = crate::ground::live::installed(a, s);
+    if let Some(wind) = crate::wind::field::installed(a, s) {
+        let span = crate::wind::dryden::cached_span_factor(wind.dryden.wing_span_m);
+        let terrain = env.terrain.as_ref();
+        let step = advance_sensed_with_wind(
+            s,
+            c,
+            env,
+            terrain,
+            a,
+            ground,
+            wind,
+            PHYSICS_DT,
+            false,
+            Some((geo, ned_basis(geo.lat, geo.lon))),
+            Some(span),
+        );
+        return match step.ok()? {
+            WindStep::Advanced { state, .. } => Some(state),
+            WindStep::TerrainUnavailable { .. } => None,
+        };
+    }
+    match ground {
+        Some(profile) => {
+            crate::ground::live::advance_sensed_at_geo(s, c, env, a, profile, PHYSICS_DT, false, Some(geo))
+                .ok()
+                .map(|(state, _)| state)
+        }
+        None => crate::dynamics::advance_with_autopilot(s, c, env, a, PHYSICS_DT, false).ok(),
+    }
 }
 pub fn trim_aircraft(
     a: &AircraftDefinition,
@@ -560,5 +601,37 @@ mod tests {
         let ground = crate::terrain::AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0);
         let late = EnvironmentSnapshot { terrain: Arc::new(Late(ground)), ..env };
         assert_eq!(format!("{:?}", stood(&a, &late, &s, &c)), format!("{s:?}"));
+    }
+
+    /// Gate V9: `stood` flies the engine's own ticks.
+    #[test]
+    fn v9_it_stands_as_the_engine_would() {
+        for a in [trainer_with_systems(), trainer_m7_ground(), trainer_m7_ground_wind()] {
+            for condition in CONDITIONS {
+                let env = windy(12.0, 70.0, true);
+                let (mut s, mut c) = start(&a, &env, &at(0.0), condition);
+                if condition == SystemsInitialCondition::Running {
+                    s.rpm = 650.0;
+                    crate::systems::initialize(&mut s, &mut c, &a, &env, condition).unwrap();
+                    c.systems.as_mut().unwrap().parking_brake = true;
+                }
+                let calm = windy(0.0, 70.0, false);
+                let mut engine = SimulationEngine::from_state(calm, s.clone(), c, a.clone()).unwrap();
+                engine.paused = false;
+                for _ in 0..600 {
+                    assert!(!engine.step().unwrap().paused, "{condition:?}");
+                }
+                let (there, e) = (stood(&a, &env, &s, &c), &engine.state);
+                let taken = |s: &SimulationState| {
+                    let ground = s.flight_model.as_ref().map(|m| m.ground.clone());
+                    format!(
+                        "{:?} {:?} {:?} {} {ground:?}",
+                        s.position, s.attitude, s.friction, s.contact_mode
+                    )
+                };
+                assert_eq!(taken(&there), taken(e), "{condition:?}");
+                assert_ne!(taken(&there), taken(&s), "{condition:?}: it has moved on");
+            }
+        }
     }
 }
