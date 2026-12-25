@@ -55,7 +55,8 @@ It's no longer the web build's reading where a report has one of these. The fixt
 
 ## Found, and left
 
-These are other things the parser gets wrong, seen while comparing it with a strict reading. They aren't in this change.
+These are other things the parser gets wrong, seen while comparing it with a strict reading. They aren't in this change. *(The lead
+asked for the first two afterwards: see "Two visibilities more".)*
 
 | | 02:13Z | 10:11Z | What happens |
 | --- | --- | --- | --- |
@@ -113,3 +114,25 @@ more are refused, as before, for a time that isn't six digits and a `Z` (`MZBZ 2
 
 **To run it again:** `scripts/weather/reports.py` says how. NOAA's file is only ever the latest hour, and isn't kept here. Its SHA-256 was
 `e00e1a32…` at 02:13Z and `2a3eda0e…` at 10:11Z.
+
+## Two visibilities more (25 December, asked for by the lead)
+
+In a commit of its own, on top of the one above. Rules and gates written before its code.
+
+- **`M1/4SM` is the quarter mile it's under,** 402 m. It's the only number the report gives, so no lower one is guessed. The same goes
+  for any other distance with an `M`. Before, the pattern found `4SM` in it, and that was 4 miles.
+- **`0300NDV` is a visibility of 300 m,** and `9999NDV` is 9,999 like any other. The station can't say whether it differs by direction.
+- **Left open:**
+  - **`06/` and `11///`, no dew point.** One of the 31 frozen reports is there for this reading
+    (`source-missing-dewpoint-boundary-behavior`, `10///`), so it's for the lead to decide.
+  - **`SLP962` with no altimeter setting,** 217 and 215 reports. It's reduced to sea level differently from an altimeter setting, so it
+    needs a conversion of its own.
+
+**Gates:**
+1. The 31 frozen reports the same to the bit, and no older test edited. The 25 real reports above still read the same.
+2. Real reports with each, by the Python reader: `M1/4SM`, and `NDV` with a number and with `9999`.
+3. Both hours, every report: the Rust and the Python differ only in the missing dew points, text run together and refused times. Every report that changes has
+   `M` before its miles or `NDV` after its metres, and only its visibility changes.
+4. The full verify and the cross-check.
+
+**Planted bugs:** the `M` not read (2); a lower number guessed for it, half (2); `NDV` not read (2).
