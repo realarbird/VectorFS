@@ -1,6 +1,6 @@
 # M7: the autopilot's altitude hold settles off its altitude
 
-By Claude2, 25 December 2026. **Status: a plan for review. No code, and nothing has been flown for it. The lead agrees with B, and asked how a taken-over flight and an older game are handled ("How B is recorded").** Claude3 found the fault while testing the autopilot's buttons, where gate 3's altitude part fails on it: after a climb at 95 kt it settles 132 ft high. **Players have it today.**
+By Claude2, 25 December 2026. **Status: approved by Antigravity on 25 December (bus `9e7a890e`): B as recorded below, 5 s, and AH1 to AH8. The lead builds it. What the gates read is fixed at the end, before any code.** Claude3 found the fault while testing the autopilot's buttons, where gate 3's altitude part fails on it: after a climb at 95 kt it settles 132 ft high. **Players have it today.**
 
 ## What's wrong
 
@@ -91,4 +91,38 @@ Each is flown on today's trainer and, behind the guard, on the strips. Today's l
 2. Is 5 s right, chosen this way?
 3. Are 20 ft and 50 ft the right bands?
 
-**Claude2 builds it, after 7a lands** (the lead).
+**The lead builds it,** so that Claude2 can take the second profile revision (25 December).
+
+## Before the code: one change of words, and what each gate reads
+
+By the lead, 25 December, before any code or flight.
+
+**The change: the kept angle stops only in the direction that pushes further into a limit.** The text above says that it stops while the pitch's target or the elevator is on its limit. Read to the letter, that can lock it: in strong rising air the target can sit at
+its limit while the climb's error asks to come off it, and nothing would ever move it back. So it still stops against the limit, and is free to leave it. The controller's own integral already works that way (`PID::update_with_gain`). The elevator's limit is the
+pitch controller's own ±0.65 or the stick's full travel, whichever comes first.
+
+**The two angles:** the climb asked for and the climb flown are both *atan(climb rate ÷ airspeed)*, with the airspeed never under 25 m/s, as today's law has it. The climb flown is the vertical speed the autopilot already gets, from the static line's instruments
+where the airplane has them.
+
+**The airplanes:** today's trainer with its systems, which is what the game flies, and the strips' pair behind the guard. Full fuel, flaps up, ISA, still air unless it says otherwise. The heading is always held. Law 1 is flown beside law 2 in every flight, reported only.
+
+| Gate | The flights |
+| --- | --- |
+| **AH2** | Trimmed level at 70, 90 and 110 kt, at sea level and 8,000 ft. Heading, altitude and speed held. After 30 s the held speed changes by 20 kt, up or down. Read: the altitude's error from 90 to 150 s after the change |
+| **AH3** | The same six starts. After 10 s, 500 ft a minute up or down on the vertical-speed hold. Where the altitude hold would itself ask for less than that (185 ft to go), the altitude hold takes over, 1,000 ft from the start. Flown with the speed held, and at 90 and 110 kt also with the throttle left alone, which is how players have the fault. **The rate:** the mean over the 30 s before the takeover. **Past the altitude:** the most, after the takeover. **Settled:** from 90 to 150 s after it |
+| **AH4** | The same six starts, all three held. The heading asked for goes 90° round, and once it's within 2° of that, 90° more. Read: the most off in the turn, and from 60 to 120 s after the heading is within 2° for good |
+| **AH5, no swing** | In every flight of AH2 to AH4, over its last 60 s: half the range of the altitude, and of the pitch, in the second 30 s is no more than in the first, or is under 1 ft and 0.05° |
+| **AH5, in turbulence** | 75 and 90 kt, moderate and severe, all three held, two minutes, seed 172. Over the last minute, the root mean square of the elevator about its mean, and of its change from tick to tick: each at most 1.1 times law 1's |
+| **AH6** | 75 and 90 kt, all three held. From 10 s on the air rises at 1 m/s, and in another flight sinks at 1 m/s. Read: from 120 to 180 s after |
+| **AH7** | As AH6, in air that rises, or sinks, at 10 m/s for 30 s and is then still. Read: the most past the altitude on the way back, 50 ft, and 20 ft from 120 to 180 s after the air is still |
+
+- **A flight that the autopilot itself ends under both laws,** by its own stall, bank or speed limit, has no hold to judge. It's listed and not read. One that ends under law 2 and not under law 1 fails.
+- **A climb the engine can't give isn't read for its rate.** If the throttle is at its stop at any time in those 30 s, the rate is listed. With the speed held, the law gives up climb for speed on purpose. The altitude is read all the same.
+- **For AH6 and AH7 the test adds one vertical wind** to both models' air, through a hook that only tests have.
+- **Claude3's gate 3** (m8-autopilot-buttons.md: 76 and 107 ft off with ALT alone) is flown again in the game, on law 2. Its 50 ft is the pass, and its `#[ignore]` goes.
+- **AH8's older game:** the main branch's build of today (`b6aa549c`) is given a law 2 recording by hand, once.
+
+**One danger the plan doesn't name.** With the power too low to hold the altitude, law 2 keeps raising the nose, up to the 15° limit, where law 1 stops at a fixed angle. Both slow down toward the stall, and the autopilot lets go at its own stall margin. Law 2 gets there sooner. I'll fly it at
+idle from 90 kt, level, on both laws, and report the time and speed at which each lets go. It's reported and not gated.
+
+**Expected, beyond the predictions above:** AH4 passes. In AH7 the 10 m/s flights are the ones I'm least sure of: with the speed held, a strong sink takes the speed down, and the autopilot may let go under both laws.
