@@ -426,14 +426,22 @@ def wanted(rows):
     return out
 
 
+def name(k):
+    return "%d/%d/%d" % k
+
+
+def under(z, end):
+    return (z, *(math.floor(v) for v in tile_at(z, *end)))
+
+
 def fetch(rows, folder, made):
     """Downloads the tiles that aren't there, and learns what the far north's were made from."""
     import urllib.request
     from concurrent.futures import ThreadPoolExecutor
-    name = lambda k: "%d/%d/%d" % k
     path = lambda k: f"{folder}/{name(k)}"
     missing = [k for k in wanted(rows) if not os.path.exists(path(k))]
-    north = {(12, *(math.floor(v) for v in tile_at(12, *e))) for r in rows for e in (r["p"], r["q"]) if e[0] > 48}
+    north = {under(z, e) for r in rows for e in (r["p"], r["q"]) if e[0] > 48
+             for z in ((12, 14) if None in r["elev"] else (12,))}
     north |= {k for k in wanted(rows) if k[0] == 10 and k[2] < tile_at(10, 48, 0)[1]}
 
     def get(k, method):
@@ -465,8 +473,8 @@ def ground(args):
         json.dump(made, f, sort_keys=True)
 
     def arctic(r):
-        return any("pgdc_5m" in (made.get("12/%d/%d" % tuple(math.floor(v) for v in tile_at(12, *e))) or "")
-                   for e in (r["p"], r["q"]))
+        its = [["pgdc_5m" in (made.get(name(under(z, e))) or "") for e in (r["p"], r["q"])] for z in (12, 14)]
+        return any(its[0]) and (None not in r["elev"] or all(its[1]))
     kept.sort(key=lambda r: (math.floor(r["p"][0]), r["p"][1]))
     with Pool(4, surveyor, (made, args.geoid)) as pool:
         table = pool.map(ground_of, [(r, args.tiles, arctic(r)) for r in kept], chunksize=100)

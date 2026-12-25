@@ -91,7 +91,7 @@ because the ground agrees.
 **Approaches.** Each end gets the longest of 3, 2 or 1 NM from which the ground stays under a
 surface rising 1.5° from the threshold (half the glide path, and never less than 15 m), read from
 the zoom 10 tiles to 600 m beyond the start. Otherwise it gets none, and a flight there starts on the
-runway. 30,854 ends have 3 NM, 398 have 2, 506 have 1 and 2,110 have none. At 329 runways both ends
+runway. 30,858 ends have 3 NM, 398 have 2, 506 have 1 and 2,106 have none. At 328 runways both ends
 have none, Paro (VQPR) among them. Aspen's (KASE) runway 33 has none.
 
 *Amended on 24 December, on the lead's reading of this note.* The ground and the threshold are both
@@ -127,12 +127,29 @@ and others' at 10 and coarser, so the drawn ground steps by about 65 m where the
 cell of it covers over 7 pixels. Zoom 10 begins some 90 km off, and the runway's own ground is laid
 over every zoom. At Resolute it's ArcticDEM's from zoom 10.
 
-**Until then,** the database holds true elevations and one bit for each of the 455 runways concerned.
+**Until then,** the database holds true elevations and one bit for each of the 448 runways concerned.
 The bit is decided at zoom 12, from the tiles under the runway's ends and, where its elevations are
-stated, by which reading they fit better. Contact reads zoom 14, which gate 7's flights check.
+stated, by which reading they fit better. Where they aren't, the zoom 14 tiles under both ends have to
+name ArcticDEM too. Contact reads zoom 14, which gate 7's flights check.
 The app adds the geoid's height to those, so the runway lies on the ground as drawn. The cost is an
 altimeter that reads wrong there by the same amount: about 217 ft high at Keflavík. When the
 terrain is corrected, that addition goes, and the data doesn't change.
+
+*Amended on 25 December, after part A landed.* The last rule is new, and it mends the data. A zoom 12 tile
+covers some 5 km there, so it can name ArcticDEM for ground that isn't the runway's. The heights of a runway
+with none stated come from the ground, less the geoid's height where the bit is set. Seven had the bit on
+another survey's ground, so they were kept 11 to 18 m too low (6 m at AA16): EFKY 16/34, EFLA 07/25 and
+12/30, EFRN 18/36, MTF 06/24, and AA16 02/20 and 16/34. The app added the same height back, so all seven were
+drawn right and an altimeter read wrong.
+- Now the bit is off and the heights are the ground's. The runways lie where they did, to the
+  database's 0.1 m, and an altimeter reads right.
+- Their finals were judged from the low heights. EFKY 16, EFLA 07 and both of EFLA 12/30's ends had none, and
+  have 3 NM. Nothing else in the table changed, and `stations.bin` is the same bytes.
+- 52 runways with no stated heights keep the bit. The corrected terrain
+  ([m8-arctic-terrain.md](m8-arctic-terrain.md)) is how this was found. Where the geoid is over 8 m high, 50 of
+  the 52 are there and lie within 3 m of it, and the first five above were 11 to 18 m under it.
+- The recipe and the reference script agree on all of it: the ground's 17,105 rows to 0.01 m, and the table to
+  the last character.
 
 **The tiles are read mended,** as the app reads them (`tiles.rs`, `mend`): this source has false
 spikes of hundreds of metres. *Amended on 24 December, before any code: the first version read them
@@ -257,6 +274,8 @@ none, it says so and leaves the weather as it was. A borrowed report's cloud hei
 station, so they're moved by the difference in elevation.
 
 ## Choices for the user, with the default taken
+
+**Decided on 25 December 2026:** the user said yes to all four defaults, in words the lead passed on.
 
 1. **How unpaved runways look.** Default: the table above.
 2. **Paint inferred from the standard outside the US.** Default: yes, as above. The alternative is
@@ -433,7 +452,7 @@ end's codes apart from `Dress::new` and compares them, over the whole database.
    six airports' identities, which must not move.
 3. `Dress::new` in `vfs-world/src/dress.rs`: gate 4 had a hole there once.
 
-**The four choices the user has yet to make,** each with its default taken: how unpaved runways look,
+**The four choices were the user's, and they took the default for each** (25 December): how unpaved runways look,
 paint inferred from the standard outside the US, the real chart and when the Teton drawing shows, and the
 Arctic altimeter error. They're listed above, under "Choices for the user".
 
