@@ -576,12 +576,17 @@ fn stages(
     for (k, range) in &p.surfaces {
         for i in range.clone() {
             let strip = &p.systems[*k].strips[i];
+            #[cfg(test)]
+            let shift = scratch.work[*k].terms[i].angle_shift;
             let r = &mut scratch.work[*k].records[i];
             let v = add(r.onset, r.induced);
             let vs = sub(v, scale(strip.span_axis, dot(v, strip.span_axis)));
             let u = length(vs);
             if u > 0.0 {
                 let qcl = 0.5 * input.density * u * u * strip.chord * strip.length;
+                #[cfg(test)]
+                let qcl = qcl
+                    * whole_wind::factor(*k, r.alpha_e, &p.polars[strip.polar], shift, dot(v, v) / (u * u));
                 r.lift = scale(cross(vs, strip.span_axis), qcl * r.cl / u);
                 r.drag = scale(vs, qcl * r.cd / u);
                 r.moment = scale(strip.span_axis, qcl * strip.chord * r.cm);
@@ -632,6 +637,37 @@ fn stages(
         None => 0.0,
     };
     Ok(Output { force, moment, warning, solves, induced: flow.induced, forward: flow.forward })
+}
+
+/// The trial rule of m7-pitch-in-the-turn.md: a strip past its stall feels the whole wind's pressure
+/// and not only the part across its span. Off, unless a test asks. The solve never sees it.
+#[cfg(test)]
+pub(crate) mod whole_wind {
+    use vfs_core::math::{DEG, clamp};
+
+    use super::super::section::Polar;
+
+    /// It comes in linearly from the greatest lift's angle to this far past it.
+    pub(crate) const FADE: f64 = 5.0 * DEG;
+
+    thread_local! {
+        /// Which of the wing, the tail and the fin have it.
+        pub(crate) static ON: std::cell::Cell<[bool; 3]> = const { std::cell::Cell::new([false; 3]) };
+    }
+
+    /// 0 while the strip flies, 1 from [`FADE`] past its stall.
+    pub(crate) fn share(alpha_e: f64, polar: &Polar, shift: f64) -> f64 {
+        let past = (alpha_e - (polar.alpha_max + shift)).max(polar.alpha_min - alpha_e);
+        clamp(past / FADE, 0.0, 1.0)
+    }
+
+    /// What multiplies the pressure across the span; `whole` is the whole wind's over it.
+    pub(super) fn factor(k: usize, alpha_e: f64, polar: &Polar, shift: f64, whole: f64) -> f64 {
+        if !ON.with(std::cell::Cell::get)[k] {
+            return 1.0;
+        }
+        1.0 + share(alpha_e, polar, shift) * (whole - 1.0)
+    }
 }
 
 #[cfg(test)]

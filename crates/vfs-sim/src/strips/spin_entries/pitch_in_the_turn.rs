@@ -1,0 +1,160 @@
+//! Why our nose doesn't drop harder in a turn (docs/design/m7-pitch-in-the-turn.md): C_m by part
+//! against NASA CR-3097's, and P3's loads, as they are and with a stalled strip feeling the whole
+//! wind. Static and reported only.
+use super::super::evaluate::whole_wind::{ON, share};
+use super::super::evaluate::{Commands, Downwash, Scratch};
+use super::super::geometry::{FIN, TAIL, WING};
+use super::super::rotary::{held, their_fin, their_pitch};
+use super::skid::{loads, moved, print_loads, the_p3};
+use super::*;
+
+/// Figure A63, the horizontal tail off: C_m not turning, at Ω b/2V 0.45, and at the last rate of
+/// [`last`]; the mean of the two directions.
+const TAIL_OFF: [(f64, [f64; 3]); 8] = [
+    (30.0, [-0.112, -0.18, -0.36]),
+    (40.0, [-0.139, -0.20, -0.365]),
+    (50.0, [-0.194, -0.26, -0.465]),
+    (55.0, [-0.226, -0.286, -0.478]),
+    (60.0, [-0.263, -0.322, -0.515]),
+    (70.0, [-0.334, -0.43, -0.55]),
+    (80.0, [-0.387, -0.465, -0.574]),
+    (90.0, [-0.437, -0.548, -0.68]),
+];
+/// Figure A3 at 0.75, where the tail-off chart stops from 70°.
+const WHOLE_AT_075: [(f64, f64); 3] = [(70.0, -1.43), (80.0, -1.514), (90.0, -1.64)];
+
+fn last(alpha: f64) -> f64 {
+    if alpha < 65.0 { 0.85 } else { 0.75 }
+}
+
+/// `run` with the trial rule on `which` of the wing, the tail and the fin, on this thread.
+fn ruled<R>(which: [bool; 3], run: impl FnOnce() -> R) -> R {
+    ON.with(|on| on.set(which));
+    let out = run();
+    ON.with(|on| on.set([false; 3]));
+    out
+}
+
+const RULES: [(&str, [bool; 3]); 5] = [
+    ("as it is", [false; 3]),
+    ("the tail", [false, true, false]),
+    ("the fin", [false, false, true]),
+    ("the wing", [true, false, false]),
+    ("all three", [true; 3]),
+];
+
+/// How many of each surface's strips the rule has come in on partly, and wholly.
+fn came_in(h: &Harness, sc: &Scratch) -> String {
+    let of = |k: usize| {
+        let strips = sc.work[k].records.iter().zip(&sc.work[k].terms).zip(&h.p.systems[k].strips);
+        let shares: Vec<f64> =
+            strips.map(|((r, t), strip)| share(r.alpha_e, &h.p.polars[strip.polar], t.angle_shift)).collect();
+        let partly = shares.iter().filter(|s| **s > 0.0 && **s < 1.0).count();
+        format!("{partly}+{}/{}", shares.iter().filter(|s| **s >= 1.0).count(), shares.len())
+    };
+    format!("wing {} tail {} fin {}", of(WING), of(TAIL), of(FIN))
+}
+
+#[test]
+#[ignore = "the pitch in the turn, reported only: by hand, in release, once"]
+fn our_pitch_in_the_turn() {
+    let (h, env) = (the_harness(), env());
+    let mut sc = h.scratch();
+    let neutral = Commands::default();
+
+    println!("A: C_m about the quarter chord, turning clockwise: the tail's share, and the rest's");
+    println!(
+        "   ours as it is | with the rule on all three | the tunnel's; strips it's come in on, partly+wholly"
+    );
+    for (alpha, off) in TAIL_OFF {
+        let mut whole = their_pitch(alpha);
+        if let Some(&(_, at)) = WHOLE_AT_075.iter().find(|w| w.0 == alpha) {
+            whole[2] = at;
+        }
+        let mut first = [[0.0; 2]; 3];
+        for (i, rate) in [0.0, 0.45, last(alpha)].into_iter().enumerate() {
+            let mut of = |which| {
+                let x = ruled(which, || held(&h, alpha * DEG, rate, neutral, &mut sc)).expect("evaluates");
+                (x, came_in(&h, &sc))
+            };
+            let ((is, _), (rule, strips)) = (of([false; 3]), of([true; 3]));
+            let theirs = whole[i] - off[i];
+            let two = |x: &super::super::rotary::Held| [x.pitch[TAIL], x.moment[1] - x.pitch[TAIL]];
+            let now = [two(&is), two(&rule), [theirs, off[i]]];
+            if i == 0 {
+                first = now;
+            }
+            println!(
+                "  α {alpha} at {rate:.2}: tail {:+.3} | {:+.3} | {:+.3}; rest {:+.3} | {:+.3} | {:+.3}; {strips}",
+                now[0][0], now[1][0], now[2][0], now[0][1], now[1][1], now[2][1]
+            );
+            if i > 0 {
+                let grown = |j: usize| now[j][0] / first[j][0];
+                let more = |j: usize| now[j][1] - first[j][1];
+                println!(
+                    "      the tail grows ×{:.2} | ×{:.2} | ×{:.2}; the rest by {:+.3} | {:+.3} | {:+.3}",
+                    grown(0),
+                    grown(1),
+                    grown(2),
+                    more(0),
+                    more(1),
+                    more(2)
+                );
+                let parts = |x: &super::super::rotary::Held| x.pitch.map(|v| format!("{v:+.3}")).join(" ");
+                println!("      wing, tail, fin, body: {} | {}", parts(&is), parts(&rule));
+            }
+        }
+    }
+
+    println!("\nA, the fin's C_n at 0.45, 0.65 and 0.85: ours as it is | with the rule | the tunnel's");
+    for (alpha, _) in TAIL_OFF {
+        let theirs = their_fin(alpha);
+        let row: Vec<_> = [0.45, 0.65, 0.85]
+            .into_iter()
+            .zip(theirs)
+            .map(|(rate, t)| {
+                let mut of = |which| {
+                    let x = ruled(which, || held(&h, alpha * DEG, rate, neutral, &mut sc));
+                    x.expect("evaluates").yaw[FIN]
+                };
+                format!("{:+.4} | {:+.4} | {t:+.4}", of([false; 3]), of([true; 3]))
+            })
+            .collect();
+        println!("  α {alpha}: {}", row.join("   "));
+    }
+
+    println!("\nB: P3's last state, its memory held; it turns left, so a negative C_n drives the turn");
+    let (p3, c) = the_p3(&h, &env);
+    let at = |s: &SimulationState| loads(&h, &env, s, &c, Downwash::Lagged(&p3.memory));
+    let two = |v: &[f64]| v.iter().map(|x| format!("{x:.2}")).collect::<Vec<_>>().join(" ");
+    let x = at(&p3.state);
+    println!("    speed across the span over the whole: the tail's strips {}", two(&x.tail_speed));
+    println!("    the fin's {}", two(&x.fin_speed));
+    for (name, which) in RULES {
+        println!("  the rule on: {name}");
+        ruled(which, || print_loads(&at(&p3.state)));
+    }
+    println!("  the stick (1 is aft), C_m: as it is | the tail | all three");
+    let mut ends = vec![];
+    for k in -5..=5 {
+        let s = moved(&p3.state, 0, 0.2 * f64::from(k) * h.a.limits.elevator);
+        let row = [RULES[0].1, RULES[1].1, RULES[4].1].map(|which| ruled(which, || at(&s).all[1]));
+        println!("    {:+.1}: {:+.4} | {:+.4} | {:+.4}", 0.2 * f64::from(k), row[0], row[1], row[2]);
+        ends.push(row);
+    }
+    let per = |j: usize| 0.5 * (ends[10][j] - ends[0][j]);
+    println!("    per 1 of command, −1 to 1: {:+.4} | {:+.4} | {:+.4}", per(0), per(1), per(2));
+
+    let level = condition(70.0, super::super::gate_h::LIGHT_FUEL, 0.0);
+    let (level, lc, _) = trim_strips(&h, &env, &level, 0.0, &mut h.scratch()).expect("it trims");
+    let bits = |which| {
+        let x = ruled(which, || loads(&h, &env, &level.state, &lc, Downwash::Lagged(&level.memory)));
+        let all: Vec<u64> = x.parts.iter().chain([&x.all]).flatten().map(|v| v.to_bits()).collect();
+        all
+    };
+    let same = bits([false; 3]) == bits([true; 3]);
+    println!(
+        "\nC: level at 70 kt, the loads with the rule on all three: {}",
+        if same { "the same to the bit" } else { "DIFFERENT" }
+    );
+}

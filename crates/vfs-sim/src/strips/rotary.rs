@@ -84,19 +84,37 @@ const RUDDER: [(f64, [f64; 3], [f64; 3]); 8] = [
 ];
 
 /// The model at one condition: the forces C_A, C_Y and C_N, the moments C_l, C_m and C_n about
-/// the MAC's quarter chord at the datum's height, and C_n by the wing, tail, fin and body.
+/// the MAC's quarter chord at the datum's height, and C_n and C_m by the wing, tail, fin and body.
 #[derive(Debug, Clone, Copy)]
-struct Held {
+pub(super) struct Held {
     axial: f64,
     side: f64,
     normal: f64,
-    moment: Vec3,
-    yaw: [f64; 4],
+    pub(super) moment: Vec3,
+    pub(super) yaw: [f64; 4],
+    pub(super) pitch: [f64; 4],
+}
+
+/// The tunnel's fin at `alpha`°, by RATES: figure A1 less A67.
+pub(super) fn their_fin(alpha: f64) -> [f64; 3] {
+    let r = READS.iter().find(|r| r.alpha == alpha).expect("it's read there");
+    std::array::from_fn(|i| r.yaw[i] - r.yaw_without_fin[i])
+}
+
+/// The tunnel's whole C_m at `alpha`°, at no rotation, 0.45 and 0.85.
+pub(super) fn their_pitch(alpha: f64) -> [f64; 3] {
+    READS.iter().find(|r| r.alpha == alpha).expect("it's read there").pitch
 }
 
 /// `h` at `alpha` in still air away from the ground, turning clockwise at `rate` = Ω b/2V about
 /// the wind through the quarter chord (the report's spin radius 0), with no propeller.
-fn held(h: &Harness, alpha: f64, rate: f64, commands: Commands, sc: &mut Scratch) -> Result<Held, Failure> {
+pub(super) fn held(
+    h: &Harness,
+    alpha: f64,
+    rate: f64,
+    commands: Commands,
+    sc: &mut Scratch,
+) -> Result<Held, Failure> {
     const SPEED: f64 = 25.0;
     const DENSITY: f64 = 1.225;
     let (sin, cos) = (vfs_core::fdlibm::oracle::sin(alpha), vfs_core::fdlibm::oracle::cos(alpha));
@@ -116,21 +134,24 @@ fn held(h: &Harness, alpha: f64, rate: f64, commands: Commands, sc: &mut Scratch
     let qs = 0.5 * DENSITY * SPEED * SPEED * h.a.wing_area;
     let (b, c) = (h.a.wing_span, h.a.chord);
     let about = sub(out.moment, cross(center, out.force));
-    let mut yaw = [0.0; 4];
+    let (mut yaw, mut pitch) = ([0.0; 4], [0.0; 4]);
     for k in [WING, TAIL, FIN] {
         for (strip, r) in h.p.systems[k].strips.iter().zip(&sc.work[k].records) {
             let one = add(cross(sub(strip.reference, center), add(r.lift, r.drag)), r.moment);
             yaw[k] += one[2] / (qs * b);
+            pitch[k] += one[1] / (qs * c);
         }
     }
     let total = about[2] / (qs * b);
     yaw[3] = total - yaw[0] - yaw[1] - yaw[2];
+    pitch[3] = about[1] / (qs * c) - pitch[0] - pitch[1] - pitch[2];
     Ok(Held {
         axial: -out.force[0] / qs,
         side: out.force[1] / qs,
         normal: -out.force[2] / qs,
         moment: [about[0] / (qs * b), about[1] / (qs * c), total],
         yaw,
+        pitch,
     })
 }
 
