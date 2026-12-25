@@ -266,3 +266,25 @@ Runs 167 and 168, at `b24a6096`, committed unread. GG2, GG3 and T3 are still fly
 - **GG1 passes, as the lead reworded it after the result:** `vfs-sim`'s own suite has 480 passed and none failed, and the corpus is unchanged at 8,715 checkpoints, `821a53d7…a3a99e3`.
 - **No tick in GG2 to GG4 adds more than 7 rounds,** so the lead's tighter clause holds too.
 - **GG3 stays recorded as failed on its last clause.** The lead accepts it, and it's Antigravity's to decide (25 December, 20:37 UTC).
+
+## Does a parked airplane creep? (run 197, the lead's question, written before its code)
+
+**What the lead saw** (25 December, 22:25 UTC, on the 48-sweep solver): the players' airplane, cold and dark, facing 40.1°, settled for 5 s in still air and then in 25 kt from 135°. It doesn't hold. It moves 0.64 m and turns 3.1° over 13 s, then pauses at tick 1,615. The same wind at idle holds to 0.09°.
+
+**Why it matters:** a creep doesn't pause the flight, and no gate here looks for one.
+
+**Two causes are possible:**
+
+- *The solve's shortfall.* A solve may stop with up to 1e-6 m/s left. Were it all one way at every substep, that's 0.01 mm in 13 s. **So a solve that passes can't make 0.64 m,** and going on for more rounds can't cure it.
+- *A real skid.* The wind's push on the airplane is more than the tires can hold, or it's enough to unload one of them. Then it should move at any number of sweeps.
+
+**The run:** that start on 48 sweeps, on 8 rounds and on 84, for 60 s. For each: how far it moves and turns, its largest speed, when it stops, the solves that go on, and any pause.
+
+And what each wheel does once a second: its load, its sideways and lengthways impulse as a share of its friction limit, and its speed over the ground. Then the 48 directions at 25 kt with 8 rounds, settled the same way: how far each has moved and turned after 60 s.
+
+**Predictions:**
+
+1. On 48 sweeps it repeats the lead's: 0.64 m, 3.1°, and the pause at tick 1,615. If it doesn't, I haven't got the lead's start and the rest isn't read.
+2. **With 8 rounds it doesn't pause, and it still creeps, by the same 0.64 m to 1 cm at that tick.** With 84 it's the same as with 8 to the bit.
+3. At least one main is on its friction limit while it creeps. So it's a skid, and not the solver.
+4. At least 40 of the 48 directions stay within 2 cm and 0.5°.

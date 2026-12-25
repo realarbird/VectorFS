@@ -135,3 +135,32 @@ All the air here is within 8° of straight behind, where the smoothstep is all b
 3. **The section alone is within 40% of today's,** because at the stops the plate and the measured section lift about alike.
 4. **With both it's 30 to 70% of today's.** So a player would find the stick and pedals about half as strong in a tailwind.
 5. **The scaling alone leaves under 25% of today's,** which is why the two belong together.
+
+## Run 194, as read
+
+At `972abf80`, committed unread as `b19b6b25`. The change from the forward or left stop to the other one, N m, in 25 kt. In 10 kt the shares are the same to 0.02.
+
+| | Elevator, from 180° | From 150° | Rudder, from 180° | From 150° |
+| --- | --- | --- | --- | --- |
+| Today's | 1,863 | 1,403 | 525 | 431 |
+| The section alone | 2,667 (1.43) | 1,965 (1.40) | 888 (1.69) | 339 (0.79) |
+| The scaling alone | 624 (0.34) | 472 (0.34) | 166 (0.32) | 152 (0.35) |
+| **Both** | **1,588 (0.85)** | **1,176 (0.84)** | **288 (0.55)** | **98 (0.23)** |
+
+| Prediction | Result |
+| --- | --- |
+| 1. The sign is right in all four ways | **Holds,** in every row. Stick forward holds the tail down |
+| 2. Today's elevator, stop to stop, is 1,000 to 2,000 N m at 25 kt from behind | Holds: 1,863 |
+| 3. The section alone is within 40% of today's | **Fails,** by a little on the elevator and by a lot on the rudder |
+| 4. With both it's 30 to 70% of today's | **Fails on the elevator,** which keeps 85%. The rudder keeps 55% from 180° and 23% from 150° |
+| 5. The scaling alone leaves under 25% | **Fails:** it leaves about a third |
+
+**What a player would notice, then:** a stick that works nearly as it does today in a tailwind, and pedals that do half as much or less. Both still push the right way.
+
+**The jump shows here, and I'd said it wouldn't.** From straight behind, the section alone gives the rudder +765 one way and −123 the other, where a symmetrical airplane should give the same both ways. If the two stops mirror each other, then the rudder centered already pushes 321 N m to one side. With both changes it's 49, and today 16. **I haven't printed the centered moment, so that's worked out and not measured.** Run 195 prints it.
+
+**So these numbers from 180° are provisional,** the rudder's most of all. They're to be run again once the jump is repaired.
+
+## Run 195 (written before its code): the controls centered
+
+Run 194 again, with the moments at 0 command printed too. **Prediction:** the yaw with the rudder centered, from exactly 180° at 25 kt, is 321 N m in size with the section alone, 49 with both and 16 today, each to 1. The rows of run 194 come out the same.

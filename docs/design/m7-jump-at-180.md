@@ -140,6 +140,22 @@ At `bc6d1636`, committed unread as `88abd02c`.
 
 **The fin does it in a steady wind too.** Parked with 10 or 25 kt from exactly behind, the fin goes from one side to the other 2.5 to 4.5 times a second for the whole 50 s, changing the yaw by up to 329 N m each time. Nothing in that air is moving but the airplane. So there the jump keeps the airplane rocking by itself, by a few hundredths of a degree.
 
+## Run 196, the parked rows again from a settled stand (written before its code)
+
+**The lead found a fault in run 191's start** (25 December, 22:25 UTC). At a speed of 0 the wheels only just touch, with no weight on them. So a side wind swings the airplane before the tires grip, by up to 17.8° in 25 kt. It then holds. Run 191 didn't print the heading, so **its parked rows may be for another wind direction than the one they name.**
+
+**What's different:** 5 s in still air on the brakes first (600 ticks), and then the weather. After that it's as run 191: 10 s before anything is counted, and 50 s watched. The heading is printed, as its change from the start and its range while watched. The rolling rows are flown again too, from the same settled stand at idle.
+
+**Predictions.** Run 191's rows have been read, so none of these is blind but the first two:
+
+1. **In a steady wind the heading ends within 0.5° of the start's.** A start that doesn't is named.
+2. **With the wind steady and exactly behind, the fin still flips,** at 10 and at 25 kt.
+3. In a steady 10 or 25 kt neither the wing nor the tail crosses.
+4. In the rough 25 kt from behind, the wing crosses on over 10% of ticks from all five directions, and the kicks from 180° are 400 to 600.
+5. At least one steady rolling start has a crossing by the tail.
+
+**If 4 fails in all five directions, run 191's answer falls with it,** and the jump is a flaw to list. Otherwise the answer stands on this run and not on 191's.
+
 ## Run 192: what A's wrong sign does (the lead's question, written before its code)
 
 **A's fault is that the wing's wake keeps its wrong sign from 90 to 180°.** How much does that matter to the tail and the fin?
