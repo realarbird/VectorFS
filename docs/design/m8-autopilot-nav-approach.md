@@ -1,9 +1,8 @@
 # M8: the autopilot follows a course and flies an approach
 
-Status: a plan, 25 December 2026, part B item 5 of the lead's brief of 24 December. **No code until the
-lead says step 6 (`m7-strip-step6.md`) has landed.** Claude2 has found that the heading hold rocks the
-wings on the coming flight model, and step 7 may change its gains, so this waits for those too. The
-gates below are frozen now.
+Status: a plan, 25 December 2026, part B item 5 of the lead's brief of 24 December, approved by the lead the
+same day with three additions (marked). **No code until steps 6 and 7 of the strips are on the lane:** Claude2 is
+changing `autopilot.rs` now, the bank's gain with the strips. The gates below are frozen.
 
 ## The problem
 
@@ -57,7 +56,8 @@ pub struct Slope {
 4. **It lets go at 200 ft above the runway,** and the disconnect shows. It doesn't land or flare.
 5. **When the receiver's flag comes up** the line is taken away within half a second: wings level,
    vertical speed held, the mode flashing. One exception: over a VOR, in its cone, the line stands for up to
-   two minutes, as the pilot would hold the heading there.
+   two minutes, as the pilot would hold the heading there. *(Lead)* It ends sooner if the needle comes back
+   outside 2 dots, or NAV 1 is tuned to something else.
 6. **Tuning, the OBS or a new direct-to** while following sends the new line, or arms again if its
    needle is outside 2 dots.
 7. Everything that disconnects it today still does. Losing the radio alone doesn't.
@@ -85,14 +85,12 @@ no aircraft in it but a bank with a lag, so it says nothing about the wings. The
 1. **The buttons.** The cockpit has no NAV or APR. Default: two more in the row, in the same style, which is
    a change to the cockpit model and Antigravity's to draw. Until then, only the overlay has them.
 2. **Whether it may fly to the ground.** Default: no, it lets go at 200 ft.
-3. **Whether the autopilot works in the cockpit at all before this.** The existing seven buttons and two
-   knobs could be wired now, with no change to the simulation. Default: with this part, so that they
-   come at once.
 
 ## Gates (frozen before code)
 
 1. **Nothing changes without a guide.** Every frozen trace, the replay corpus and the bytes of every existing
-   recording are the same.
+   recording are the same. *(Lead)* An old recording with an autopilot command in it decodes and encodes again to
+   the same bytes.
 2. **Recordings.** A flight with NAV, APR, a retune and a flag in it encodes and decodes to the same bytes,
    replays bit for bit twice, and resumes from a checkpoint in the middle of the slope to the same end.
    No more than 20 inputs are recorded for it.
@@ -110,7 +108,9 @@ no aircraft in it but a bank with a lag, so it says nothing about the wings. The
    turn: the line gone within half a second, the bank under 30° after, the mode flashing.
 10. **Any frame rate:** the same flight with the app at 20, 60 and 144 frames a second takes the same path,
     if its inputs fall on the same ticks.
-11. **Both flight models:** gates 4 to 9 on the legacy trainer and on the M7 one that's released by then.
+11. **Both flight models:** gates 4 to 9 on the legacy trainer and on the M7 one that's released by then, its
+    strips included. *(Lead)* If the strips fail one that the legacy trainer passes, NAV and APR stay off for the
+    strips and it's reported. No gain is tuned to pass.
 12. **Cost:** a tick with a guide at most 2 µs more, release build, this container.
 13. **The full verify and the cross-check.**
 
@@ -119,8 +119,10 @@ no aircraft in it but a bank with a lag, so it says nothing about the wings. The
 above (6); the line kept after its flag (9); the line dropped in the cone (7); a rhumb line for a great
 circle (8); the guide left out of the checkpoint (2); the field written when it's empty (1).
 
-## Questions for the lead
+## Questions for the lead, and the answers
 
-1. Is a new optional field on `AutopilotCommand` all right, once steps 6 and 7 are in? It touches the
-   recordings' form, which is yours.
-2. Should the existing autopilot buttons be wired from the cockpit sooner, on their own (choice 3)?
+1. Is a new optional field on `AutopilotCommand` all right? *Yes, once steps 6 and 7 are on the lane.*
+2. Should the seven existing buttons and two knobs be wired from the cockpit sooner, on their own? *Yes, as
+   their own commit; it needs no change to the simulation. While the flight model may still refuse the
+   autopilot (a cold start, a stopped flight), a refused press shows on the panel, not only in the log. Whether it
+   refuses below 70 KIAS is the user's choice and still open, so it isn't built in.*
