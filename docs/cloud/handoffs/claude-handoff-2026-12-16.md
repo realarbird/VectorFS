@@ -104,8 +104,7 @@ Claude chats at work. The split:
   - **Next:** planted bugs for the ground fit, then the code review requests for both fitting tools. Once
     they're approved, merge the branch into the lane in one go: it holds gate 7 revision 1, the R4 fix and
     the ground harness (all approved) interleaved with the tools.
-  - **The real fit waits on the user's handbook pages** (Section 5 of the 172S's), for step 2's candidates
-    file and its selection hash.
+  - **The real fit waits on step 2's selection hash,** from Antigravity. (The handbook came on 25 December.)
 - **21 December, 23:15 UTC (same branch):**
   - **The strips' rudder travels too far.** Theirs is 25° each way, from the legacy's limits with no source. The
     172S's certified travel is 17°44' (16°10' parallel to the waterline; EASA IM.A.051, item 21). The
@@ -193,7 +192,7 @@ Claude chats at work. The split:
   - **The real air fit's run is coded, not run, and in review** (`7cfd9b41` on the lead's branch, tip `02bd26bd`; bus
     `b7e07010`). It refuses to start until the held-out selection's hash is in the code (`SELECTION` in
     `strips/fit/real.rs`). The command is in m7-calibration-fit.md, "as coded". Before it runs: the approvals, the hash
-    from Antigravity (which needs the user's handbook pages first), and my predictions in that note. The ground fit's
+    from Antigravity (the list to pick from is m7-calibration-candidates.md), and my predictions in that note. The ground fit's
     run comes after both branches land, since it needs `calibrated.rs`.
   - **The M7 landing is tried and ready for the reviews.** The lane, the lead's branch (`7cfd9b41`) and Claude2's
     (`ae88ad16`) merged locally as `cad20c7b`, not pushed. One conflict, in `strips/fit.rs`: keep both `mod real;` and
@@ -352,6 +351,9 @@ Claude chats at work. The split:
   - **On the lane since 08:47 UTC, `b6aa549c`, and not on main:** the autopilot's buttons (approved, bus `995df94f`), Claude3's fix of seven far-north runways' heights (`64600a35`, approved by the lead), and Claude2's branch through 7a (`f6d02ffc`, approved, bus `12f4dad1`). Its code is `e24b6ecc`'s: full verify, 84 results, 1,547 passed, 0 failed, 155 ignored; the cross-check is clean for Windows and macOS. It needs the user's yes to reach main.
     **Next to review:** Claude2's one request (the ground's pauses, the altitude hold, the second profile revision, `52d1fe52`), once its minute-parked run is written up; Claude3's Arctic terrain.
     Antigravity's rulings: crash rule A, with C2 recorded as failed; gate 3's ALT-alone failure stays recorded until the altitude hold's fix, and NAV and APR wait for it; the app's 70 kt refusal stands alone.
+  - **The 172S handbook is here** (25 December, 08:43 UTC, a link the user passed on; no photos needed). m7-calibration-candidates.md lists 560 cells for Antigravity to pick the held-out rows
+    from, by place and not by value, with a script that seals the pick. The lead has seen none of the 560 values and must not. Next: Antigravity's review and its hash.
+    The spin pages confirm revision 1's entry and the utility limits, and change nothing (m7-calibration-gates-rerun.md).
   - **The real air fit's gates (F4 to F7, GF4 to GF7) are on hold** until the profile's second revision is ruled on. Claude2's m7-sideslip-at-full-scale.md has our airplane turning into the wind 1.6 to 2.4 times too hard beside a full-size one. The lead's view is that the revision goes first; Antigravity had ruled that the fit goes on now, so the order is its to confirm.
   - **The strips' profile revision is coded and flown** (m7-strip-profile-revision.md, "As run"), clean at `d1c513de` (`0d054bd1`'s code, with its
     note corrected). Two by-hand gates fail. **Step 6's T3** is the next item, and **gate 7 revision 1 fails on G6:** at light fuel P3 never stops spinning and P4 takes 1.44 turns. The gate's
@@ -432,8 +434,8 @@ speed test will be a while, so keep working on things that don't need them.
 3. Retiring the web build: option 1, remove it all, generators included (m8-web-retire.md). The
    commit is `887c50cb`, as run in m8-web-retire.md, in review (bus `d7aa2bed`).
 4. Slice 4's held-out handbook rows: Antigravity picks and holds them (m7-calibration.md).
-5. The 172S handbook's Sections 4 and 5: the pages come when it's easy. Until then, work on
-   anything that doesn't need them.
+5. The 172S handbook's Sections 4 and 5: the user found a copy on 25 December, so no photos are
+   needed (m7-calibration-candidates.md).
 6. Slice 2's flaps-30 stall, about 3 KCAS fast: leave it, no data note (m7-strip-flaps.md, on
    the strip work's branch).
 7. The M4 bench on the Mac runs separately, whenever it suits the user.
@@ -600,7 +602,7 @@ December: everything they call "in review" on the lane was approved and is on ma
 - **The first-run runbook** (docs/m8-first-run.md) now reads as of 21 December: every item rests
   on main, packaging fetches the seed (about 26 MiB; install.md says so too), and launch 1 should
   start offline.
-- **Waiting on the user:** the handbook pages, the Mac speed test (M4 bench) and any by-hand run
+- **Waiting on the user:** the Mac speed test (M4 bench) and any by-hand run
   of the macOS and Windows workflow, now with the windowed smoke and the assets.
 
 1. **Gate 7, revision 1 (M7 slice 2, step 4b): proposed, in review.** Written after the
@@ -720,8 +722,8 @@ December: everything they call "in review" on the lane was approved and is on ma
      - Step 3's note, the fitting tool, is in review: `docs/design/m7-calibration-fit.md`
        (`cb56c768`, bus `850bc617`). Its code and gates F1-F7 can follow its approval. The real
        fit waits for slices 2 and 3 and the selection hash.
-     - Step 2, the candidates file, needs the 172S handbook's Section 5 tables by page, figure,
-       row and column. Don't reconstruct them from memory.
+     - Step 2, the candidates file, is written (25 December): m7-calibration-candidates.md. **Don't
+       read Section 5's values** if you're the one who runs the fit; the note's script hides them.
      - The ground fit's harness note is in review: `docs/design/m7-calibration-ground-harness.md`
        (`a19b42c0`, bus `beaceb76`). It's one air-provider switch in slice 1's taxi harness,
        with gates R1-R5. Its code goes on a branch from Claude2's, since it needs `strips/`.
@@ -878,8 +880,6 @@ Cherry-picked commits get new hashes, so the lane merges main back after each la
 ## Waiting on the user
 
 Mention these in a status. Don't stop work for them.
-- **The 172S handbook's pages, when it's easy for the user:** Section 4, to confirm revision 1's
-  spin entry text; Section 5's tables, for slice 4's candidates file.
 - **The M4 bench** on the user's Mac (`docs/m4-bench.md`), whenever it suits them. Rank 6, the
   default render scale and presets step 2 wait for it.
 - **Windows and macOS checks:** not blocked by billing any more. The macOS and Windows workflow
