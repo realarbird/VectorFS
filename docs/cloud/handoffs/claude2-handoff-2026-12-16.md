@@ -7,7 +7,7 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**25 December, 22:45 UTC:** the second revision and the ground pauses' 8 rounds are with Antigravity as one request (bus `2eb8da5e`). **The long reruns, the spins and the scripts stay held until the lead says its answer.** Nothing that ships has changed.
+**25 December, 22:35 UTC:** the second revision and the ground pauses' 8 rounds are with Antigravity as one request (bus `2eb8da5e`). **The long reruns, the spins and the scripts stay held until the lead says its answer.** Nothing that ships has changed.
 - **The jump at 180° is measured** (m7-jump-at-180.md, runs 189 to 192 and 196). It has to be repaired before any strips' airplane is released on the ground, and before the section past 90°. Four ways are in the note. I'd try A and B side by side in test code, with B's blend written down first. **It waits for the lead's ruling, and no solver code is written.**
 - **Always park from a settled stand:** 5 s in still air on the brakes, then the weather (`stood` in `strips/ground_pauses.rs`). `create_state` at 0 airspeed moves with the wind, and at 0 speed there's no weight on the wheels. Players have the first one today. The lead has taken it, with `trim.rs`. A test-only switch, `DRIFTING_START`, will come for `a_known_pause_is_logged_and_timed`.
 - **How the airplane stands** (m7-parked-attitude.md, run 193): 3.9 to 4.1° nose-down in all three versions, the players' among them. A real one stands about 5° nose-up. A report only.
@@ -27,7 +27,7 @@ from "Where things stand" down is the 16 December record, kept as it was.
   - **The jump at 180°.** The solver changes its answer all at once as a surface's air comes from behind and crosses 180°. It's in the fin and the wing (runs 183, 184), and a parked airplane in a tailwind sits there.
   - The lift that comes back past the stall as change 4's 10° fade runs out.
   - A fixed surer entry without the aileron, and the elevator's 28°, which has no source past 25°.
-- Next free number in m7-strip-runs: 189. (Now 198: see 22:45 above.)
+- Next free number in m7-strip-runs: 189. (Now 198: see 22:35 above.)
 
 **25 December, 16:00 UTC:** three results, and each needs the lead. Nothing that ships has changed.
 - **The manufacturer's inertia is a large part of P3** (m7-spins-on-the-manufacturers-inertia.md, run 170). With all three numbers every light spin stops: P3 in 0.57 turns if none of the 838 kg is fuel, 1.34 if 76 kg is. The source doesn't say. The skid stays. **Ours matches a published set that's most likely a Cessna 182's.** Next: a 172's inertia from its own weights and arms, sources only.
