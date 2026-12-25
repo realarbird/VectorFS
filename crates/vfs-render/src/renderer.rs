@@ -80,6 +80,12 @@ const BLOOM_STRENGTH: f32 = 0.03;
 const SHARPENING: f32 = 0.4;
 const SHARPENING_PER_SCALE: f32 = 0.4;
 
+/// A place among a renderer's passes whose own passes can change ([`Renderer::fill_slot`]). They're
+/// drawn after the passes added before it and ahead of those added after, whenever they come:
+/// glass blends in the order it's drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PassSlot(usize);
+
 pub struct Renderer {
     targets: Targets,
     atmosphere: Atmosphere,
@@ -111,7 +117,8 @@ pub struct Renderer {
     tonemap_pipeline: Hot<wgpu::RenderPipeline>,
     tonemap_layout: wgpu::BindGroupLayout,
     tonemap_group: wgpu::BindGroup,
-    passes: Vec<Box<dyn GeometryPass>>,
+    /// In draw order, by slot: one a slot for `add_pass`'s, any number for `add_slot`'s.
+    passes: Vec<Vec<Box<dyn GeometryPass>>>,
     /// Last frame's pre-exposure ([`pre_exposure`]).
     pre_exposure: f32,
     /// Whether the next frame starts the adapted exposure over ([`Renderer::restart`]).
@@ -447,7 +454,21 @@ impl Renderer {
     }
 
     pub fn add_pass(&mut self, pass: Box<dyn GeometryPass>) {
-        self.passes.push(pass);
+        self.passes.push(vec![pass]);
+    }
+
+    /// Keeps a place here for passes that come later, or change.
+    pub fn add_slot(&mut self) -> PassSlot {
+        self.passes.push(Vec::new());
+        PassSlot(self.passes.len() - 1)
+    }
+
+    /// Draws `passes` in `slot` from the next frame on, in place of those there. `slot` is one of
+    /// this renderer's.
+    pub fn fill_slot(&mut self, slot: PassSlot, passes: Vec<Box<dyn GeometryPass>>) {
+        self.passes[slot.0] = passes;
+        // The new passes' light on the clouds can have the serial the old ones' had.
+        self.uplight_serials.clear();
     }
 
     /// The cloud layer drawn from the next frame on; `None` is a clear sky.
@@ -565,7 +586,7 @@ impl Renderer {
         self.precipitation.reload(gpu, &mut reloads);
         self.forward_light.reload(gpu, &mut reloads);
         self.stand_in.reload(gpu, &mut reloads);
-        for pass in &mut self.passes {
+        for pass in self.passes.iter_mut().flatten() {
             pass.reload(gpu, &mut reloads);
         }
         reloads
@@ -949,7 +970,7 @@ impl Renderer {
             cascades: fitted.map(|c| CascadeViews { matrices: c.map(|(m, _)| m), texels: c.map(|(_, t)| t) }),
             dt: inputs.dt,
         };
-        for pass in &mut self.passes {
+        for pass in self.passes.iter_mut().flatten() {
             pass.prepare(gpu, &frame_view);
         }
 
@@ -973,7 +994,7 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.shadow.view_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().flatten() {
                 geometry.draw_shadow(&mut pass, ShadowTarget::Aircraft);
             }
         }
@@ -994,7 +1015,7 @@ impl Renderer {
                     ..Default::default()
                 });
                 pass.set_bind_group(0, &self.cascades.view_groups[i], &[]);
-                for geometry in &self.passes {
+                for geometry in self.passes.iter().flatten() {
                     geometry.draw_shadow(&mut pass, ShadowTarget::Terrain(i as u32));
                 }
             }
@@ -1031,7 +1052,7 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.view_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().flatten() {
                 geometry.draw(&mut pass);
             }
         }
@@ -1055,7 +1076,7 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.view_group, &[]);
             pass.set_bind_group(2, &self.decal_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().flatten() {
                 geometry.draw_decals(&mut pass);
             }
         }
@@ -1082,7 +1103,7 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.view_group, &[]);
             pass.set_bind_group(2, &self.wet_decal_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().flatten() {
                 geometry.draw_wet_decals(&mut pass);
             }
         }
@@ -1093,10 +1114,15 @@ impl Renderer {
         // The clouds move on and draw the shadow the resolve dims the sun by, and take the lamps'
         // light going up where any pass's has changed.
         let serials: Vec<Option<u64>> =
-            self.passes.iter().map(|p| p.uplight().map(|(serial, _)| serial)).collect();
+            self.passes.iter().flatten().map(|p| p.uplight().map(|(serial, _)| serial)).collect();
         if serials != self.uplight_serials {
-            let all: Vec<crate::Uplight> =
-                self.passes.iter().filter_map(|p| p.uplight()).flat_map(|(_, set)| set.to_vec()).collect();
+            let all: Vec<crate::Uplight> = self
+                .passes
+                .iter()
+                .flatten()
+                .filter_map(|p| p.uplight())
+                .flat_map(|(_, set)| set.to_vec())
+                .collect();
             self.clouds.set_uplight(all.into());
             self.uplight_serials = serials;
         }
@@ -1134,7 +1160,7 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.view_group, &[]);
             pass.set_bind_group(2, &self.lamp_light_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().flatten() {
                 geometry.draw_lamp_light(&mut pass);
             }
         }
@@ -1198,7 +1224,7 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.view_group, &[]);
             pass.set_bind_group(3, &self.forward_group, &[]);
-            for geometry in &self.passes {
+            for geometry in self.passes.iter().flatten() {
                 geometry.draw_transparent(&mut pass);
             }
         }
@@ -1714,5 +1740,50 @@ mod tests {
         r.set_rain(0.6);
         r.set_surface_rain(None);
         assert_eq!(r.surface_rain(), 0.6);
+    }
+
+    #[test]
+    fn a_slots_passes_are_drawn_in_its_place_however_often_they_change() {
+        struct ProbePass {
+            id: usize,
+            draws: std::sync::Arc<std::sync::Mutex<Vec<usize>>>,
+        }
+        impl GeometryPass for ProbePass {
+            fn prepare(&mut self, _gpu: &Gpu, _view: &FrameView) {}
+            fn draw(&self, _pass: &mut wgpu::RenderPass<'_>) {
+                self.draws.lock().unwrap().push(self.id);
+            }
+            fn draw_transparent(&self, _pass: &mut wgpu::RenderPass<'_>) {
+                self.draws.lock().unwrap().push(100 + self.id);
+            }
+        }
+
+        let Some(mut capture) = crate::Capture::for_test(64, 64) else { return };
+        let draws = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let probe =
+            |id| Box::new(ProbePass { id, draws: std::sync::Arc::clone(&draws) }) as Box<dyn GeometryPass>;
+        let r = capture.renderer_mut();
+        r.add_pass(probe(1));
+        let slot = r.add_slot();
+        r.add_pass(probe(9));
+
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::new(6_378_137.0 + 100.0, 0.0, 0.0),
+            forward: Vec3::new(0.0, 1.0, 0.0),
+            up: Vec3::new(1.0, 0.0, 0.0),
+            fov_y: 50.0_f32.to_radians(),
+            sun: Vec3::new(0.5, 0.5, 0.7).normalize(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        // None at first, as at an airport with no buildings of its own; then some, others, and none.
+        for ids in [vec![], vec![2, 3], vec![4], vec![5, 6, 7], vec![]] {
+            capture.renderer_mut().fill_slot(slot, ids.iter().map(|&id| probe(id)).collect());
+            draws.lock().unwrap().clear();
+            assert_eq!(capture.frame(&inputs).unwrap().len(), 64 * 64 * 4);
+            let order: Vec<usize> = [vec![1], ids, vec![9]].concat();
+            let glass = order.iter().map(|id| 100 + id);
+            assert_eq!(*draws.lock().unwrap(), order.iter().copied().chain(glass).collect::<Vec<_>>());
+        }
     }
 }

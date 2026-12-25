@@ -87,6 +87,11 @@ impl Capture {
         &mut self.renderer
     }
 
+    /// The device and the renderer at once, as the window's code holds them.
+    pub fn parts(&mut self) -> (&Gpu, &mut Renderer) {
+        (&self.gpu, &mut self.renderer)
+    }
+
     /// [`Renderer::set_render_scale`] on this capture's device.
     pub fn set_render_scale(&mut self, scale: f32) {
         self.renderer.set_render_scale(&self.gpu, scale);
