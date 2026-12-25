@@ -144,6 +144,6 @@ In a commit of its own, on top of the one above. Rules and gates written before 
 | 1 | Pass. |
 | 2 | Pass, with four reports more in the fixture: KSFZ's `M1/4SM`, SKMD's `9999NDV`, and SKUI's `0400NDV` and `0550NDV`. |
 | 3 | Pass. 17 reports change in the first hour and 20 in the second, each only in its visibility: KSFZ's from 4 miles to a quarter, the others from none read to what they say. 8 in each hour still differ from the Python, all with no dew point. The three with text run together and the six refused are as before. |
-| 4 | Not run yet. |
+| 4 | Pass, on `65c7cb5c`, on the second run. The full verify: 1,572 passed, 0 failed, 161 ignored, exit 0. The cross-check for Windows and macOS is clean. The first run failed at `gate_2_a_frame_never_waits_for_the_airport_s_mesh`: a frame took 124 ms, and the limit is 100. Two picture runs and a test of mine were on the same four cores then, and this commit touches only the reading of reports. The second run had the machine to itself until that test had passed. |
 
 Three of three planted bugs caught.
