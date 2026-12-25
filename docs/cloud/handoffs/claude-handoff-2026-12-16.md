@@ -391,9 +391,9 @@ Claude chats at work. The split:
     **It now waits only for the user to look at the before and after pictures** (sent 09:06 UTC in Claude3's own chat, no answer yet).
     **An older fault it turned up:** Maniitsoq's runway (BGMQ) is at -9 and -12 m in the airport database, and the airport is at 27.7 m. Its height came from the sea bed under a gap in
     ArcticDEM. **Mended** in `ae1cf285` and `9746ecb5`: ground under the sea never replaces stated heights over it. One row of 16,934 changes. The lead has reviewed and approved it, once its full verify and cross-check are clean.
-  - **The report decoder, next for Claude3** (the lead's word, 25 December, 10:10 UTC; the lead reviews it). `parse_metar` misses a layer marked CB or TCU, and it reads the forecast and remarks after a report as if they were now: clouds always, and wind, visibility and temperature where the report lacks its own.
+  - **The report decoder, next for Claude3** (the lead's word, 25 December, 10:09 UTC; the lead reviews it). `parse_metar` misses a layer marked CB or TCU, and it reads the forecast and remarks after a report as if they were now: clouds always, and wind, visibility and temperature where the report lacks its own.
     It's to stop at the first RMK, TEMPO, BECMG or NOSIG. The 31 frozen reports hold none of these, so they mustn't move. After that, the clouds' first step (the layers as data, nothing drawn).
-  - **Claude3 goes on with** that. Layered
+  - **After those, Claude3 goes on with** layered
     clouds (m8-layered-weather.md) and the autopilot's NAV and APR (m8-autopilot-nav-approach.md) are planned.
   - **Found: the autopilot's altitude hold settles off its altitude once the speed changes,** by 132 ft high after a climb at 95 kt. Its target pitch
     uses the angle of attack at switch-on and never updates it. Players have this today, from the overlay. The buttons' frozen gate fails on
