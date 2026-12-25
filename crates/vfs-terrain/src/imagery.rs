@@ -23,10 +23,13 @@ const UPLOADS_PER_FRAME: usize = 24;
 /// take the hundreds that arrive meanwhile rather than 24 each.
 const MAX_UPLOADS_PER_PUMP: usize = 10 * UPLOADS_PER_FRAME;
 
+/// Where there's no picture as fine as asked for, Esri draws a gray tile that says so, unless it's asked
+/// not to: then it answers 404 (docs/design/m8-imagery-gaps.md).
 fn esri() -> TileSource {
     TileSource {
         name: "esri-world-imagery",
-        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}\
+              ?blankTile=false",
         max_zoom: MAX_ZOOM,
         cache: None,
         seed: None,
@@ -118,6 +121,8 @@ pub struct Imagery {
     /// The tiles in `arrived`, which are not asked for again while they wait.
     queued: HashSet<TileKey>,
     textures: HashMap<TileKey, Resident>,
+    /// The tiles there's no picture for. The ground under one wants the next coarser.
+    absent: HashSet<TileKey>,
     backoff: Backoff,
     /// The last failure's text (m8-data-status.md).
     last_error: Option<String>,
@@ -189,6 +194,7 @@ impl Imagery {
             arrived: Vec::new(),
             queued: HashSet::new(),
             textures: HashMap::new(),
+            absent: HashSet::new(),
             backoff: Backoff::default(),
             last_error: None,
             pace: Pace::default(),
@@ -226,10 +232,19 @@ impl Imagery {
         }
     }
 
+    /// The finest imagery tile there is for a node at `key`, as far as is known.
+    fn finest(&self, key: TileKey) -> TileKey {
+        let mut finest = ancestor(key, MAX_ZOOM);
+        while finest.z > 0 && self.absent.contains(&finest) {
+            finest = ancestor(finest, finest.z - 1);
+        }
+        finest
+    }
+
     /// The imagery tile a node at `key` would like, if it is neither resident nor waiting to
     /// upload, and may be asked for.
     pub fn missing(&self, key: TileKey) -> Option<TileKey> {
-        let wanted = ancestor(key, MAX_ZOOM);
+        let wanted = self.finest(key);
         (!self.textures.contains_key(&wanted)
             && !self.queued.contains(&wanted)
             && self.backoff.may_ask(wanted)
@@ -240,7 +255,7 @@ impl Imagery {
     /// The imagery tile a node at `key` would like, if it failed since it last succeeded and isn't
     /// resident: missing data, whether or not its retry is due (m8-data-status.md).
     pub fn failing(&self, key: TileKey) -> Option<TileKey> {
-        let wanted = ancestor(key, MAX_ZOOM);
+        let wanted = self.finest(key);
         (!self.textures.contains_key(&wanted) && self.backoff.failing(wanted)).then_some(wanted)
     }
 
@@ -289,6 +304,11 @@ impl Imagery {
                     let texture = create_texture(gpu, SIZE, &decoded.levels);
                     let group = group(gpu, &self.layout, &self.sampler, &texture);
                     self.textures.insert(key, Resident { group, last_used: frame });
+                    self.backoff.succeeded(key);
+                }
+                Err(WorldError::NoSuchTile) if key.z > 0 => {
+                    log::debug!("imagery {}: no picture this fine", key.name());
+                    self.absent.insert(key);
                     self.backoff.succeeded(key);
                 }
                 Err(error) => {
@@ -431,5 +451,85 @@ mod tests {
         imagery.pump(gpu, 2);
         assert!(imagery.group(key).is_some());
         assert_eq!(imagery.failing(key), None, "resident again");
+    }
+
+    /// Fetches what the nodes at `keys` want from `load`, as the terrain does each frame, until
+    /// there's nothing more to ask for. The tiles asked for, in the order they were.
+    fn settle(
+        gpu: &Gpu,
+        keys: &[TileKey],
+        load: impl Fn(TileKey) -> Result<Decoded, WorldError> + Send + Sync + 'static,
+    ) -> (Imagery, Vec<TileKey>) {
+        let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let log = std::sync::Arc::clone(&asked);
+        let fetcher = Fetcher::with_loader(1, move |key| {
+            log.lock().unwrap().push(key);
+            load(key)
+        });
+        let mut imagery = Imagery::with(gpu, Some(fetcher));
+        for frame in 0..5_000 {
+            imagery.pump(gpu, frame);
+            let wanted: Vec<_> = keys.iter().filter_map(|&key| Some((imagery.missing(key)?, 1.0))).collect();
+            if wanted.is_empty() && imagery.uploading() == 0 {
+                break;
+            }
+            imagery.want(wanted);
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let asked = asked.lock().unwrap().clone();
+        (imagery, asked)
+    }
+
+    /// m8-imagery-gaps.md, gates 2 and 4: where there's no picture as fine as a node would like, the
+    /// next coarser is asked for and drawn, each once. Elsewhere the finest is, and nothing else.
+    #[test]
+    fn the_ground_without_a_close_up_picture_wants_the_next_coarser_once() {
+        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
+        // The four tiles of one parent, and a deeper node in the first of them.
+        let parent = TileKey::new(MAX_ZOOM - 1, 24_500, 47_500).unwrap();
+        let four = [(0, 0), (1, 0), (0, 1), (1, 1)]
+            .map(|(x, y)| TileKey::new(MAX_ZOOM, 2 * parent.x + x, 2 * parent.y + y).unwrap());
+        let deeper = TileKey::new(MAX_ZOOM + 1, 2 * four[0].x, 2 * four[0].y).unwrap();
+        let nodes = [four.as_slice(), &[deeper]].concat();
+        for finest in [MAX_ZOOM, MAX_ZOOM - 1, MAX_ZOOM - 2] {
+            let (imagery, mut asked) = settle(capture.gpu(), &nodes, move |key| {
+                if key.z > finest { Err(WorldError::NoSuchTile) } else { tile() }
+            });
+            let mut expected = four.to_vec();
+            expected.extend((finest..MAX_ZOOM).rev().map(|z| ancestor(parent, z)));
+            asked.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(asked, expected, "zoom {finest}");
+            for node in nodes.iter().copied() {
+                let (drawn, _) = imagery.best(node).unwrap();
+                assert_eq!(drawn, ancestor(node, finest));
+                assert_eq!((imagery.missing(node), imagery.failing(node)), (None, None), "zoom {finest}");
+            }
+            assert_eq!(imagery.last_error(), None);
+        }
+    }
+
+    /// Gate 3: any other failure is the server's or the network's, so the same tile is wanted still,
+    /// after its wait, and counts as failing.
+    #[test]
+    fn a_picture_that_fails_to_come_is_still_wanted() {
+        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
+        let gpu = capture.gpu();
+        let key = TileKey::new(MAX_ZOOM, 49_000, 95_000).unwrap();
+        for text in ["http status: 500", "timeout: global", "imagery decode"] {
+            let (mut imagery, asked) = settle(gpu, &[key], move |_| Err(WorldError::Fetch(text.to_owned())));
+            assert_eq!(asked, [key], "{text}: its wait isn't over");
+            assert_eq!((imagery.missing(key), imagery.failing(key)), (None, Some(key)), "{text}");
+            assert!(imagery.last_error().is_some_and(|error| error.contains(text)));
+            imagery.receive(vec![(key, tile())]);
+            imagery.pump(gpu, 9_000);
+            assert_eq!(imagery.best(key).unwrap().0, key);
+        }
+    }
+
+    /// The map server's own option, without which it draws its gray tile.
+    #[test]
+    fn esri_is_asked_not_to_draw_a_tile_it_hasnt_got() {
+        assert!(esri().url.ends_with("/tile/{z}/{y}/{x}?blankTile=false"), "{}", esri().url);
     }
 }

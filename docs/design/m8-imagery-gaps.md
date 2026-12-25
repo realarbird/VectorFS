@@ -1,6 +1,6 @@
 # M8: no gray ground where the satellite pictures run out
 
-Status: gates frozen before code, 25 December 2026. Found while reviewing the airport kit, at Saba (TNCS).
+Status: built, 25 December 2026; gates 1 to 5 pass ("As run", at the end). Found while reviewing the airport kit, at Saba (TNCS).
 
 ## The problem
 
@@ -18,6 +18,9 @@ ground. At Saba the ground beside the runway is brown until the tile comes, and 
    over the same ground, and so on up. It doesn't ask for the missing one again.
 3. **It isn't missing data.** The best picture there is gets drawn, so nothing is reported as failing.
 4. Every other failure is as it was: asked for again later, and reported.
+
+**Gray tiles already on players' disks:** there are none. Esri's terms for storing its pictures are unconfirmed, so they're kept in
+memory only and go when the app closes.
 
 | File | What |
 | --- | --- |
@@ -38,3 +41,21 @@ No choice here is the user's, but the look changes at those airports, so picture
 
 **Planted bugs, each caught by the gate named:** the coarser tile never asked for (2); a missing tile counted as failing (2); one asked
 for again (2); a 500 taken for a missing picture (3); the option left off (5).
+
+## As run
+
+25 December, in the cloud container, with a software GPU.
+
+| Gate | Result |
+| --- | --- |
+| 1 | Pass: forty of forty the same. |
+| 2 | Pass, with zoom 18 there, missing, and missing along with zoom 17. Each tile is asked for once. |
+| 3 | Pass. Only a 404 counts: a 500, a 410 and a closed connection fail as before. |
+| 4 | Pass: where zoom 18 comes, the four tiles asked for are the four before. |
+| 5 | Pass. Before, the ground beside Saba's runway turned pale gray within 25 s. After, it's the satellite's to the end of a 15 s flight, after starting there, going to Jackson Hole and coming back. 88 tiles had no picture. |
+| 6 | Not run yet. The next commit to this note has it. |
+
+**Planted bugs:** five of five caught, but the option left off by a test of the address, not by the pictures. The gate names
+those, and the run before the fix shows what they'd look like.
+
+**Not looked at:** how many airports have no zoom 17 either. None of the 240 did.
