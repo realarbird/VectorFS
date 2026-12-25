@@ -70,6 +70,20 @@ Once at `00faee5b`, its output committed unread (`m7-strip-runs/149-fin-at-high-
 - **So by my own table, the span-line rule isn't G6's cause.** In P3 the fin meets so much sideways wind that every strip is stalled both ways, at 31 to 67°. Upright does hold the turn back harder, 0.0245 against 0.0150 at full rudder, but it has no source.
 - **It is why our fin loses its yaw from sideslip past 30°.** The strips see less air and stall.
 - **Our rudder's fade looks about right.** The small model gave +0.006 to +0.014 for 25° at α 30°, +0.003 to +0.006 at 40° and 0 to +0.002 at 50°. Ours, for 16.2° and not turning, gives 0.008, 0.004 and 0.001. Upright gives far too much.
-- **The two measurements don't agree on the rule.** The rudder's favors ours and the sideslip's favors upright. The small model's body may be giving part of its yaw from sideslip. The report can't say: its runs without the fin
-  (figures A55 to A60) are all at zero sideslip. They do turn, so with and without the fin they give what a fin does in a turn. That's the next thing to read for G6.
+- **The two measurements don't agree on the rule.** The rudder's favors ours and the sideslip's favors upright. The small model's body may be giving part of its yaw from sideslip. Its runs without the fin are all at zero
+  sideslip, so they can't say.
+
+**In a turn our fin isn't too weak.** I'd meant to read this next, and it was already read: NASA CR-3097's airplane, with its fin less without (m7-strip-rotary-balance.md; ours from `64-rotary-balance-let-go.txt`, on the profile before its revision,
+whose fin is the same). C_n about the center, minus resists the turn:
+
+| α | Ω b/2V | Our fin | Their fin | Ours without it | Theirs without it |
+| --- | --- | --- | --- | --- | --- |
+| 40° | 0.45 | −0.005 | +0.002 | +0.023 | −0.007 |
+| 40° | 0.65 | −0.008 | −0.004 | +0.030 | −0.010 |
+| 50° | 0.65 | −0.008 | +0.003 | +0.022 | −0.018 |
+| 50° | 0.85 | −0.013 | −0.011 | +0.031 | −0.029 |
+
+- **Our fin resists the turn at least as hard as theirs.** P3 turns at about 0.65.
+- **What's wrong is the wing:** ours drives the turn and theirs resists it, by 0.03 to 0.05 between them. That's several times what the fin or the rudder gives. The lead found this on 23 December (m7-fuselage-crossflow.md), and it stays the first
+  suspect for G6.
 - **For the second revision:** nothing changes. Its fin table goes back to 1 by 25°, and what the fin does past that is left as it is.
