@@ -259,3 +259,10 @@ If either fails, I stop and tell the lead. If both pass, the tables go into the 
 | Another way of bringing it in, that can't fall by its making | Ends the question | New text and a new reading of the source |
 
 **I'd try the second,** on the mirror, gates 3 and 4 and this check together, before anyone chooses.
+
+**The lead's ruling on that, 25 December, 20:37 UTC:** the second, as the last trial. Fixed before it's run:
+- **It's judged on all of these together:** the mirror (R2), gates 3 and 4, and the check's a and b. The lift it moves in ordinary flight is reported beside the five forms, for information.
+- **If it passes them all,** it replaces form 5, the tables go into the profile, and R4 to R8 follow.
+- **If it fails any,** no sixth form is tried. Form 5 goes to Antigravity with check a recorded as failed (one aileron down, in negative lift, 0.028 at most), and R4 to R8 run on form 5.
+
+**My prediction, before the run: it fails a, and I should have seen that before I offered it.** With an aileron 19 or 20° down the stall is 4.9 and 4.6° from no lift, which is nearer than 5°. So there it's form 5 to the letter, and form 5 falls there by 0.019 and 0.028. The rest should pass: with 10° of elevator it's form 3, which passed gates 3 and 4.
