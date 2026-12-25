@@ -270,6 +270,41 @@ fn the_flights(arms: &[Arm]) {
     assert!(wrong.is_empty(), "should be the same to the bit and aren't: {wrong:?}");
 }
 
+/// Where a handbook row stalls a tail strip, which run 154 didn't expect, and whether the rule moves
+/// its answer. Expected before it's run: only in the 1 g stalls, whose search goes past the lift's
+/// peak, and no row's answer moves.
+#[test]
+#[ignore = "the handbook's rows with the tail's rule, by kind, reported only: by hand, in release, once"]
+fn where_the_rows_stall_the_tail() {
+    use super::super::fit::{each_measured_here, estimates, overlaid};
+    as_offered(true);
+    let h = overlaid(crate::handbook::poh_aircraft(), &estimates()).expect("the estimates' harness");
+    let of = |which| {
+        let mut out = vec![];
+        SEEN.with(|s| s.set(Seen::default()));
+        ruled(which, || {
+            each_measured_here(&h, |kind, values| {
+                out.push((kind, values, SEEN.with(|s| s.replace(Seen::default())).stalled[TAIL]));
+            })
+        })
+        .expect("the rows fly");
+        out
+    };
+    let (off, on) = (of([false; 3]), of([false, true, false]));
+    println!("each condition: tail strip evaluations past the stall with the rule off, on; its answers");
+    for ((kind, a, n), (_, b, m)) in off.iter().zip(&on) {
+        let most = a.iter().zip(b).map(|(a, b)| ((b - a) / a).abs()).fold(0.0, f64::max);
+        let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        let same = if bits(a) == bits(b) {
+            "the same to the bit".into()
+        } else {
+            format!("moved by {most:.1e} of itself")
+        };
+        println!("  {kind}: {n}, {m}; {same}");
+    }
+    as_offered(false);
+}
+
 fn report() {
     let (h, env) = (the_harness(), env());
     let mut sc = h.scratch();
