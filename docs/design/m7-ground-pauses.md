@@ -1,7 +1,7 @@
 # M7: why the ground's solve pauses a parked airplane, and T3's landing roll
 
-By Claude2, 25 December 2026. **Status: the questions, the runs, the words and the predictions were fixed here before any code. P1 and P2 are run ("As run"); P3 and a trial, P4, are running together. It's a diagnosis: the solver, its 48 sweeps and its
-1e-6 m/s stay as they are.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
+By Claude2, 25 December 2026. **Status: every run is done and written up. The questions, runs and predictions were fixed before any code. The answer proposed is G, "let a failing solve go on", with its gates at the end. No code for it outside a test:
+the solver, its 48 sweeps and its 1e-6 m/s stay as they are until it's reviewed.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
 
 ## What's known
 
@@ -109,3 +109,90 @@ only those in which a solve failed fly P3's flight too, to its first pause. P3's
 4. The stall still fails.
 
 **If 1 or 2 fails, G isn't the answer either,** and the captured solve that stopped it is the next thing to read. If they hold, G is a proposal for review, with its gates to be written before any code outside a test.
+
+## As run: P3, a minute parked
+
+Run once at `a49cf857`, its output committed unread (`m7-strip-runs/144-ground-pauses-how-often.txt`). The players' airplane, no strips, 1,152 starts of 60 s.
+
+**64 pause, 5.6%.** Of the 48 directions in each:
+
+| Wind | Steady: cold and dark, at idle | With gusts and turbulence: cold and dark, at idle |
+| --- | --- | --- |
+| 0 kt | 0, 0 | 4, 0 |
+| 3 kt | 2, 1 | 5, 3 |
+| 5 kt | 4, 4 | 6, 4 |
+| 10 kt | 4, 4 | 2, 1 |
+| 15 kt | 3, 2 | 1, 2 |
+| 25 kt | 2, 1 | 7, 2 |
+
+- **Most come at once:** 51 of the 64 in the first 3 s, while the airplane settles onto its wheels, and 60 in the first 10 s.
+- **A player gets out by letting the parking brake off.** Trying the tick again fails in all 64. With the brake off it goes through in all 64.
+- **They're the same two mechanisms:** 51 are the slow phase, 12 the handover, and 1 is both. All are slow, and none stalls or cycles.
+
+| Prediction | Result |
+| --- | --- |
+| 5. 5 to 30% pause in steady 3 to 15 kt, none in still air, fewer at 25 kt than at 5 | **Held:** 24 of 384, 6.3%; none; 3 against 8. In gusts 25 kt is about as bad as 5, with 9 against 10 |
+| 6. With the brake off, at least 90% go on | **Held:** all 64 |
+
+## As run: P4, a failing solve goes on
+
+Runs 144 (P3's starts), 145 (T3's circuit) and 146 (P1's starts). **I read part of 146 while it was still running, before it was committed.** Its code and predictions were frozen by then, and nothing was changed after it.
+
+- **No start pauses:** none of P3's 1,152, which is 8.3 million ticks, or 19 hours of parking. None of P1's 480.
+- **T3's circuit passes,** with all of its own assertions.
+- **96 solves went on,** counting once the 11 that P1 and P3 share. The most left at the end is 9.8e-7 m/s.
+
+| Rounds of 48 | 2 | 3 | 4 | More |
+| --- | --- | --- | --- | --- |
+| Solves | 89 | 6 | 1 | 0 |
+
+| Prediction | Result |
+| --- | --- |
+| 1. No parked start pauses | **Held** |
+| 2. T3's circuit passes | **Held** |
+| 3. At least 99% finish in round 2, and none takes more than 10 | **Failed in its first half,** 93%. None takes more than 4 |
+| 4. The stall still fails | **Held** |
+
+1 and 2 are the ones that decide, and they held. **So G is the proposal.**
+
+## The proposal: G
+
+**A contact solve that misses 1e-6 m/s after its 48 sweeps goes on for whole rounds of 48 until it meets it, up to 21 rounds in all, 1,008 sweeps. If it doesn't, the flight pauses as today.**
+
+- **21 and not the trial's 84, for its cost.** A sweep takes about 0.29 µs (step 6's 55 µs for four solves). A solve that goes all the way would take 0.3 ms, or about 6 ms if every sweep had to bisect every disc, by the 20 times guessed above. That's
+  still inside a tick, 8.3 ms, and 84 rounds wouldn't be. No solve in the trial took more than 4 rounds, so all of those flights come out the same to the bit.
+- **No flight that finishes today changes.** G begins only where today's flight stops. So every recording made so far replays as it did.
+- **A new recording on an older build** pauses at the first solve that went on, as that build does today. It can't go on wrongly without saying so.
+- **Considered and not proposed:**
+  - *96 sweeps for every solve* changes every flight's bits, and 7 of the 96 would still have failed.
+  - *A looser limit* would let the stalls through as well.
+  - *I and H,* above: neither answers all of the pauses.
+
+### Gates, fixed before its code
+
+| | Gate | Passes if |
+| --- | --- | --- |
+| GG1 | Nothing that passes today moves | The corpus, every ground and strips gate, and every recording in the suite are unchanged to the bit, and no solve in them goes on |
+| GG2 | Parked, on new starts | No pause and no solve over 10 rounds in 20 s, with the strips and without: 48 directions at 3.75° between the trial's; 4, 7, 12 and 20 kt; steady and with gusts; cold and dark; light and full fuel. 1,536 starts |
+| GG3 | Ordinary taxiing | T1's taxi in wind from 16 directions at 5, 10, 15 and 20 kt, steady and with gusts, with the strips and without: 256 flights. No pause, no solve over 10 rounds, and in no flight does more than 1 tick in 1,000 have a solve that goes on |
+| GG4 | Landing rolls | On the wheels at 50 kt, crosswind of 0, 5, 10 and 15 kt from each side; no brake, half, full, and one side only; rolled to a stop, with the strips and without. As GG3 |
+| GG5 | A stall still stops the flight | The stall's replica fails with every round used, with the same reason and its residual |
+| GG6 | The cost | A made-up solve that uses all 21 rounds and bisects its discs in every sweep takes under 8.3 ms on the cloud machine. The worst tick of GG2 to GG4 is reported beside the same tick's with 48 sweeps |
+| GG7 | It's really tested | Each of these must be caught: one round only; 1e-5 for the limit; going on by one sweep more after a solve that passes; no cap on the rounds |
+
+**Reported beside them:** the same flights as today's, with how many pause, and each solve that went on by its mechanism.
+
+### Predictions
+
+1. GG1, GG2, GG5 and GG7 pass. In GG2, 3 to 9% of the starts have a solve that goes on, and at least 85% of those solves end in round 2.
+2. **GG3 passes with under 1 tick in 10,000 over all of its flights.** Most are in the last seconds, as the airplane stops on its brakes.
+3. **GG4 is the likeliest to fail,** with one brake only in a crosswind. There one main skids while the other holds for seconds on end, and that's the handover.
+4. GG6: the made-up solve takes 2 to 7 ms. The worst tick in the flights is under 0.2 ms longer than with 48 sweeps.
+
+If GG4 fails on how often and not on a pause, G still ends the freezes, and the handover needs H as well. That goes back to review and isn't added here.
+
+### Questions for the review
+
+1. **Is G the answer you want?** It raises the 48 for a solve that fails, and only for that. The number is yours and the lead's.
+2. **Does it need a new revision of the ground model?** I'd say no: no flight that finishes today differs, and an older build stops rather than differs.
+3. **Does it answer your condition on step 7's last part,** once its gates pass?
