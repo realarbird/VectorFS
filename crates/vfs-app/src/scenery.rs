@@ -177,7 +177,7 @@ impl Scenery {
         }
         // The area's tiles resident before the layout was asked for come from the stream's store.
         if let Some(load) = pavement {
-            for key in load.wanted().to_vec() {
+            for key in load.untaken() {
                 if let Some(tile) = self.stream.tile(key) {
                     load.offer(&tile);
                 }

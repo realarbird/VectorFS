@@ -26,10 +26,12 @@ use vfs_model::{
     Visibility,
 };
 use vfs_render::glam::{DVec3, Vec3};
-use vfs_render::{GeometryPass, Gpu};
+use vfs_render::{GeometryPass, Gpu, PassSlot, Renderer};
 use vfs_scenery::ExclusionPolygon;
 use vfs_world::airports::Airport;
 use vfs_world::pavement::PavementLayout;
+
+use crate::pavement::PavementLoad;
 
 /// Minimum interval between re-placements when streamed tiles publish new snapshots after initial
 /// placement, matching the runway pass's 2-second cadence.
@@ -226,6 +228,144 @@ impl KitStructure {
     }
 }
 
+/// The layout `airport`'s kit is loaded from: its curated one, or once the pavement has settled the
+/// procedural one, or `None` where there's nothing to place.
+fn chosen_layout(
+    airport: &Airport,
+    pavement: Option<&PavementLayout>,
+    buildings: &[BuildingFootprint],
+    pavement_settled: bool,
+) -> Result<Option<Layout>> {
+    let layout = match layout_for(&airport.icao)? {
+        Some(curated) => curated,
+        None => {
+            let procedural = procedural_kit(airport, pavement, buildings, pavement_settled);
+            if !procedural.structures.is_empty()
+                && let Err(error) = procedural.validate()
+            {
+                log::warn!(
+                    "{} airport kit: procedural layout failed validation, skipping: {error}",
+                    airport.icao
+                );
+                return Ok(None);
+            }
+            procedural
+        }
+    };
+    Ok((!layout.structures.is_empty()).then_some(layout))
+}
+
+/// The window's kit: what's drawn, the airport it's for, and its place among the renderer's passes.
+///
+/// No kit stops a flight or leaves one half changed. A new one is loaded before the old one goes,
+/// and one that doesn't load is logged and flown without.
+pub struct WindowKit {
+    slot: PassSlot,
+    /// The airport the kit is for, whether or not it has one.
+    icao: Option<String>,
+    kit: Option<AirportKit>,
+    /// Whether the flight that's to start still has its Tier 2 fixtures to place.
+    to_place: bool,
+}
+
+impl WindowKit {
+    /// None yet. It'll be drawn after the passes `renderer` has, and ahead of those it's given next:
+    /// a cockpit's glass has to go over a tower's.
+    pub fn new(renderer: &mut Renderer) -> Self {
+        Self { slot: renderer.add_slot(), icao: None, kit: None, to_place: false }
+    }
+
+    pub fn kit_mut(&mut self) -> Option<&mut AirportKit> {
+        self.kit.as_mut()
+    }
+
+    /// The footprints at `airport` the scenery leaves its own buildings out of.
+    pub fn exclusions(&self, airport: &Airport) -> Vec<ExclusionPolygon> {
+        self.kit.as_ref().map_or_else(Vec::new, |kit| kit.exclusion_polygons(airport))
+    }
+
+    /// Takes `airport`'s curated kit in place of another airport's.
+    pub fn move_to(
+        &mut self,
+        gpu: &Gpu,
+        renderer: &mut Renderer,
+        assets: Option<PathBuf>,
+        airport: &Airport,
+    ) {
+        if self.icao.as_deref().is_some_and(|icao| icao.eq_ignore_ascii_case(&airport.icao)) {
+            return;
+        }
+        self.icao = Some(airport.icao.clone());
+        self.swap(gpu, renderer, assets, chosen_layout(airport, None, &[], false));
+    }
+
+    /// A flight from `airport` is to start.
+    pub fn begin(&mut self, airport: &Airport) {
+        if let Some(kit) = &mut self.kit {
+            kit.set_airport(airport);
+        }
+        self.to_place = matches!(layout_for(&airport.icao), Ok(None));
+    }
+
+    /// Places the Tier 2 fixtures of an airport without a curated kit, once for each flight and in
+    /// the frame that starts it: nothing the flight will have can come after, and nothing moves
+    /// while it's flown. Where the pavement hasn't settled, or the last flight's fixtures stand
+    /// where these would, what's there stays. Returns whether the kit changed.
+    pub fn place(
+        &mut self,
+        gpu: &Gpu,
+        renderer: &mut Renderer,
+        assets: Option<PathBuf>,
+        airport: &Airport,
+        pavement: Option<&PavementLoad>,
+    ) -> bool {
+        if !std::mem::take(&mut self.to_place) || !pavement.is_none_or(PavementLoad::settled) {
+            return false;
+        }
+        let paved = pavement
+            .and_then(PavementLoad::installed)
+            .and_then(|generated| PavementLayout::generated(airport, generated).ok());
+        let buildings = pavement.map_or_else(Vec::new, PavementLoad::buildings);
+        let layout = chosen_layout(airport, paved.as_ref(), &buildings, true);
+        if let Ok(layout) = &layout
+            && match (&self.kit, layout) {
+                (Some(kit), Some(layout)) => kit.layout.same_as(layout),
+                (kit, layout) => kit.is_none() && layout.is_none(),
+            }
+        {
+            return false;
+        }
+        self.swap(gpu, renderer, assets, layout);
+        true
+    }
+
+    /// Loads `layout`'s kit, and only then lets the one there go. Without one, or with one that
+    /// doesn't load, there's none.
+    fn swap(
+        &mut self,
+        gpu: &Gpu,
+        renderer: &mut Renderer,
+        assets: Option<PathBuf>,
+        layout: Result<Option<Layout>>,
+    ) {
+        let mut passes = Vec::new();
+        let loaded = layout.and_then(|layout| match (assets, layout) {
+            (Some(assets), Some(layout)) => {
+                let view_layout = renderer.view_layout();
+                AirportKit::from_layout_in(gpu, view_layout, assets, layout, |pass| passes.push(pass))
+            }
+            _ => Ok(None),
+        });
+        self.kit = loaded.unwrap_or_else(|error| {
+            let icao = self.icao.as_deref().unwrap_or_default();
+            log::error!("{icao} airport kit: not loaded, so the flight goes without: {error:#}");
+            passes.clear();
+            None
+        });
+        renderer.fill_slot(self.slot, passes);
+    }
+}
+
 /// Manages the loaded airport building-kit passes and their terrain-refinement lifecycle for a
 /// curated Tier 1 `Layout` or a Tier 2 procedural layout.
 pub struct AirportKit {
@@ -286,27 +426,10 @@ impl AirportKit {
         pavement_settled: bool,
         add_pass: impl FnMut(Box<dyn GeometryPass>),
     ) -> Result<Option<Self>> {
-        let layout = match layout_for(&airport.icao)? {
-            Some(curated) => curated,
-            None => {
-                let procedural = procedural_kit(airport, pavement, buildings, pavement_settled);
-                if procedural.structures.is_empty() {
-                    return Ok(None);
-                }
-                if let Err(error) = procedural.validate() {
-                    log::warn!(
-                        "{} airport kit: procedural layout failed validation, skipping: {error}",
-                        airport.icao
-                    );
-                    return Ok(None);
-                }
-                procedural
-            }
-        };
-        if layout.structures.is_empty() {
-            return Ok(None);
+        match chosen_layout(airport, pavement, buildings, pavement_settled)? {
+            Some(layout) => Self::from_layout_in(gpu, view_layout, assets_root, layout, add_pass),
+            None => Ok(None),
         }
-        Self::from_layout_in(gpu, view_layout, assets_root, layout, add_pass)
     }
 
     /// Loads the KJAC kit `.glb` assets from an explicit `assets_root` (containing `airports/KJAC/kit/*.glb`).
@@ -1507,86 +1630,217 @@ mod tests {
         eprintln!("gate 6.4 total: {total_bytes}/{MAX_TOTAL_BYTES} bytes");
     }
 
+    /// A folder of stand-in models for KJAC's kit and the common one, gone when it's dropped.
+    struct Assets(PathBuf);
+
+    impl Assets {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("vfs-app-{name}-{}", std::process::id()));
+            let glb = minimal_glb();
+            let common = dir.join("airports/common/kit");
+            std::fs::create_dir_all(&common).unwrap();
+            std::fs::create_dir_all(dir.join("airports/KJAC/kit")).unwrap();
+            for spec in &Layout::kjac().unwrap().structures {
+                std::fs::write(dir.join("airports/KJAC").join(&spec.kit_glb), &glb).unwrap();
+            }
+            std::fs::write(common.join("common_windsock.glb"), &glb).unwrap();
+            std::fs::write(common.join("common_beacon_tower.glb"), &glb).unwrap();
+            Self(dir)
+        }
+        fn root(&self) -> Option<PathBuf> {
+            Some(self.0.clone())
+        }
+    }
+
+    impl Drop for Assets {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// KJAC's runways under a name with no curated kit and no baked pavement.
+    fn plain_airport(icao: &str) -> Airport {
+        Airport { icao: icao.to_owned(), ..find_airport("KJAC").unwrap() }
+    }
+
+    /// `airport`'s pavement with KJAC's tiles offered to it, but for the one at `without`, which
+    /// got no answer.
+    fn pavement(airport: &Airport, without: Option<usize>) -> PavementLoad {
+        let mut load = PavementLoad::new(airport, true).unwrap();
+        for (i, tile) in crate::pavement::tests::tiles().iter().enumerate() {
+            if without == Some(i) {
+                load.failed(tile.key, &vfs_world::vector::VectorError::Unreached("offline".into()));
+            } else {
+                load.offer(tile);
+            }
+        }
+        load
+    }
+
+    fn loaded(kit: &WindowKit) -> Option<(&str, usize)> {
+        kit.kit.as_ref().map(|kit| (kit.icao(), kit.loaded_count()))
+    }
+
     #[test]
-    fn switching_airports_removes_old_kit_passes_and_loads_new_kit_with_updated_exclusions() {
-        let Some(mut capture) = Capture::for_test(64, 64) else {
-            return;
-        };
-        let dir = std::env::temp_dir().join(format!("vfs-app-kit-switch-test-{}", std::process::id()));
-        let kjac_dir = dir.join("airports").join("KJAC");
-        let common_dir = dir.join("airports").join("common").join("kit");
-        std::fs::create_dir_all(kjac_dir.join("kit")).unwrap();
-        std::fs::create_dir_all(&common_dir).unwrap();
-        let glb = minimal_glb();
-        for spec in &Layout::kjac().unwrap().structures {
-            std::fs::write(kjac_dir.join(&spec.kit_glb), &glb).unwrap();
-        }
-        std::fs::write(common_dir.join("common_windsock.glb"), &glb).unwrap();
-        std::fs::write(common_dir.join("common_beacon_tower.glb"), &glb).unwrap();
+    fn the_windows_kit_follows_the_flight_from_airport_to_airport() {
+        let Some(mut capture) = Capture::for_test(64, 64) else { return };
+        let assets = Assets::new("kit-switch");
+        let (kjac, other) = (find_airport("KJAC").unwrap(), plain_airport("TSWT"));
+        let (gpu, renderer) = capture.parts();
+        let mut kit = WindowKit::new(renderer);
+        let place =
+            |kit: &mut WindowKit, renderer: &mut Renderer, at: &Airport, load: Option<&PavementLoad>| {
+                kit.place(gpu, renderer, assets.root(), at, load)
+            };
 
-        let view_layout = capture.renderer_mut().view_layout().clone();
+        // A curated kit is there at once, and nothing's placed at the start.
+        kit.move_to(gpu, renderer, assets.root(), &kjac);
+        kit.begin(&kjac);
+        assert_eq!(loaded(&kit), Some(("KJAC", 7)));
+        assert_eq!(kit.exclusions(&kjac).len(), 7);
+        assert!(!place(&mut kit, renderer, &kjac, None));
+        assert_eq!(loaded(&kit), Some(("KJAC", 7)));
+
+        // An airport without one has none until its flight starts, and then its fixtures.
+        kit.move_to(gpu, renderer, assets.root(), &other);
+        kit.begin(&other);
+        assert_eq!(loaded(&kit), None);
+        assert!(kit.exclusions(&other).is_empty() && kit.exclusions(&kjac).is_empty());
+        assert!(place(&mut kit, renderer, &other, None));
+        assert_eq!(loaded(&kit), Some(("TSWT", 2)));
+        assert_eq!(kit.exclusions(&other).len(), 2);
+        // Once a flight.
+        kit.kit = None;
+        assert!(!place(&mut kit, renderer, &other, None));
+        assert_eq!(loaded(&kit), None);
+
+        // Back again, and to one of the six that has none yet.
+        kit.move_to(gpu, renderer, assets.root(), &kjac);
+        kit.begin(&kjac);
+        assert_eq!(loaded(&kit), Some(("KJAC", 7)));
+        let kbos = find_airport("KBOS").unwrap();
+        kit.move_to(gpu, renderer, assets.root(), &kbos);
+        kit.begin(&kbos);
+        assert!(!place(&mut kit, renderer, &kbos, None));
+        assert_eq!(loaded(&kit), None);
+    }
+
+    /// The review of b42c299b, item 1.
+    #[test]
+    fn a_kit_that_doesnt_load_leaves_the_flight_without_one_and_the_next_with_its_own() {
+        let Some(mut capture) = Capture::for_test(64, 64) else { return };
+        let assets = Assets::new("kit-broken");
         let kjac = find_airport("KJAC").unwrap();
-        let mut passes_a = Vec::new();
-        let kit_a = AirportKit::for_airport_in(
-            capture.gpu(),
-            &view_layout,
-            dir.clone(),
-            &kjac,
-            None,
-            &[],
-            false,
-            |pass| passes_a.push(pass),
-        )
-        .unwrap()
-        .expect("KJAC kit loads");
-        let mut handles_a: Vec<_> =
-            passes_a.into_iter().map(|pass| capture.renderer_mut().add_removable_pass(pass)).collect();
-        assert_eq!(kit_a.icao(), "KJAC");
-        assert_eq!(handles_a.len(), 7);
-        assert_eq!(kit_a.exclusion_polygons(&kjac).len(), 7);
-
-        // Remove all KJAC passes before loading a non-featured Tier 2 kit.
-        for h in handles_a.drain(..) {
-            assert!(capture.renderer_mut().remove_pass(h));
-            assert!(!capture.renderer_mut().remove_pass(h));
+        let mut broken = Layout::kjac().unwrap();
+        broken.schema_version = 99;
+        let (gpu, renderer) = capture.parts();
+        let mut kit = WindowKit::new(renderer);
+        for layout in [Ok(Some(broken)), Err(anyhow::anyhow!("no"))] {
+            kit.move_to(gpu, renderer, assets.root(), &kjac);
+            assert_eq!(loaded(&kit), Some(("KJAC", 7)));
+            kit.icao = Some("TBAD".to_owned());
+            kit.swap(gpu, renderer, assets.root(), layout);
+            assert_eq!(loaded(&kit), None);
         }
+        kit.move_to(gpu, renderer, None, &kjac);
+        assert_eq!(loaded(&kit), None, "no assets, no kit");
+    }
 
-        let mut other = kjac.clone();
-        other.icao = "TSWT".to_owned();
-        let mut passes_b = Vec::new();
-        let kit_b = AirportKit::for_airport_in(
-            capture.gpu(),
-            &view_layout,
-            dir.clone(),
-            &other,
-            None,
-            &[],
-            true,
-            |pass| passes_b.push(pass),
-        )
-        .unwrap()
-        .expect("Tier 2 kit loads after switch");
-        let handles_b: Vec<_> =
-            passes_b.into_iter().map(|pass| capture.renderer_mut().add_removable_pass(pass)).collect();
-        assert_eq!(kit_b.icao(), "TSWT");
-        assert_eq!(handles_b.len(), 2);
-        assert_eq!(kit_b.exclusion_polygons(&other).len(), 2);
-        assert!(kit_b.exclusion_polygons(&kjac).is_empty());
+    /// The review of 503fe530, item 2: a building in a tile that came moves the windsock, though
+    /// another tile didn't come and there's no layout.
+    #[test]
+    fn a_fixture_keeps_clear_of_a_building_in_the_tiles_that_came() {
+        use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};
 
-        let [north, _, down] = ned_basis(other.lat, other.lon).map(DVec3::from_array);
-        let up = -down;
-        let origin = DVec3::from_array(vfs_core::geodesy::to_ecef(other.lat, other.lon, 1950.0));
-        let inputs = FrameInputs {
-            eye_ecef: origin + up * 40.0 - north * 60.0,
-            forward: (origin - (origin + up * 40.0 - north * 60.0)).normalize().as_vec3(),
-            up: up.as_vec3(),
-            fov_y: 45.0_f32.to_radians(),
-            sun: (up * 0.7 + north * 0.7).normalize().as_vec3(),
-            exposure: Exposure::Manual(10.0),
-            dt: 1.0 / 60.0,
-        };
-        assert_eq!(capture.frame(&inputs).unwrap().len(), 64 * 64 * 4);
+        let Some(mut capture) = Capture::for_test(64, 64) else { return };
+        let assets = Assets::new("kit-building");
+        let airport = plain_airport("TBLD");
+        let open = procedural_kit(&airport, None, &[], true);
+        let spot = [open.structures[0].lat_deg.unwrap(), open.structures[0].lon_deg.unwrap()];
+        let mut load = PavementLoad::new(&airport, true).unwrap();
+        let mut built = false;
+        let tiles = crate::pavement::tests::tiles();
+        let n = f64::from(1_u32 << tiles[0].key.z);
+        let u = (spot[1] / 360.0 + 0.5) * n;
+        let v = vfs_world::tiles::mercator_v(spot[0].to_radians()) * n;
+        let (x, y) = (u.floor(), v.floor());
+        let lost = tiles.iter().position(|t| (f64::from(t.key.x), f64::from(t.key.y)) != (x, y)).unwrap();
+        for (i, tile) in tiles.into_iter().enumerate() {
+            let mut tile = Arc::into_inner(tile).unwrap();
+            tile.buildings.clear();
+            if (f64::from(tile.key.x), f64::from(tile.key.y)) == (x, y) {
+                let at = |f: f64| ((f - f.floor()) * 4_096.0) as i32;
+                let corner = |dx: i32, dy: i32| Point { x: at(u) + dx, y: at(v) + dy };
+                let exterior = vec![corner(-8, -8), corner(8, -8), corner(8, 8), corner(-8, 8)];
+                tile.buildings.push(VectorFeature {
+                    id: Some(1),
+                    ordinal: 0,
+                    extent: 4_096,
+                    geometry: Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]),
+                    attributes: Building::default(),
+                });
+                built = true;
+            }
+            if i == lost {
+                load.failed(tile.key, &vfs_world::vector::VectorError::Http("connection reset".into()));
+            } else {
+                load.offer(&Arc::new(tile));
+            }
+        }
+        assert!(built && load.installed().is_none());
+        assert_eq!(load.buildings().len(), 1);
+        let (gpu, renderer) = capture.parts();
+        let mut kit = WindowKit::new(renderer);
+        kit.move_to(gpu, renderer, assets.root(), &airport);
+        kit.begin(&airport);
+        assert!(kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));
+        let layout = &kit.kit.as_ref().unwrap().layout;
+        assert_eq!(layout.structures[0].id, open.structures[0].id);
+        let moved = [layout.structures[0].lat_deg.unwrap(), layout.structures[0].lon_deg.unwrap()];
+        assert_ne!(moved, spot, "the windsock stands in the building");
+    }
 
-        let _ = std::fs::remove_dir_all(&dir);
+    /// The review of 503fe530, item 1: fixtures are placed with the pavement the flight has, and
+    /// so are the next flight's.
+    #[test]
+    fn each_flights_fixtures_go_by_the_pavement_and_buildings_it_starts_with() {
+        let Some(mut capture) = Capture::for_test(64, 64) else { return };
+        let assets = Assets::new("kit-placing");
+        let airport = plain_airport("TPAV");
+        let (gpu, renderer) = capture.parts();
+        let mut kit = WindowKit::new(renderer);
+        kit.move_to(gpu, renderer, assets.root(), &airport);
+
+        // One tile got no answer: no layout, and the other tiles' buildings.
+        let mut load = pavement(&airport, Some(5));
+        assert!(load.settled() && load.installed().is_none() && !load.buildings().is_empty());
+        let bare = procedural_kit(&airport, None, &load.buildings(), true);
+        kit.begin(&airport);
+        assert!(kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));
+        assert!(kit.kit.as_ref().unwrap().layout.same_as(&bare));
+
+        // It comes while that flight's in the air. Nothing moves.
+        load.offer(&crate::pavement::tests::tiles()[5]);
+        assert!(!kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));
+
+        // The next flight has the layout, and its fixtures keep clear of it.
+        assert!(load.install(true, |_| Ok(())));
+        let layout = PavementLayout::generated(&airport, load.installed().unwrap()).unwrap();
+        let clear = procedural_kit(&airport, Some(&layout), &load.buildings(), true);
+        assert!(!clear.same_as(&bare), "the taxiways don't matter here, so this shows nothing");
+        kit.begin(&airport);
+        assert!(kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));
+        assert!(kit.kit.as_ref().unwrap().layout.same_as(&clear));
+
+        // One from the same place, with the same around it, keeps the kit it has.
+        kit.begin(&airport);
+        assert!(!kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));
+        assert_eq!(loaded(&kit), Some(("TPAV", 2)));
+
+        // Started by the time limit, before the tiles have settled: what's there stays.
+        let waiting = PavementLoad::new(&airport, true).unwrap();
+        kit.begin(&airport);
+        assert!(!waiting.settled() && !kit.place(gpu, renderer, assets.root(), &airport, Some(&waiting)));
+        assert!(kit.kit.as_ref().unwrap().layout.same_as(&clear));
     }
 }

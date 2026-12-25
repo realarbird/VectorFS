@@ -126,13 +126,21 @@ sign-off):
      `procedural_kit` (once pavement settles), resolving `.glb` paths through
      `crate::locations::get().assets` (M8 Part 1, falling back cleanly if Part 1 hasn't landed
      yet on the branch base).
-   - **Wiring status (updated in `antigravity/m8-part6-tier2-settle`)**: `crates/vfs-app/src/main.rs`
-     (`Shell` startup, airport switch in `fly_from_mode` / rollback in `fly_at`, and
-     `capture_views`) loads through `AirportKit::for_airport` and removes/reloads kit passes on
-     airport switch via `Renderer::add_removable_pass` / `Renderer::remove_pass`. For non-featured
-     airports without a curated layout, `PavementLoad` now extracts settled OSM building footprints
-     and `Shell` attempts Tier 2 `AirportKit::for_airport(..., pavement_layout, buildings, true, ...)`
-     once per flight when pavement settles while held before takeoff. Ready for Step 6c `KBOS`.
+   - **Wiring status (25 December, the lead's fix of the reviews `291d4961` and `c86c61b2`)**: the
+     window holds a `WindowKit` (`vfs-app/src/kit.rs`), and the captures load through
+     `AirportKit::for_airport`.
+     - **Its passes have a fixed place in the draw order** (`Renderer::add_slot`, `fill_slot`), after the
+       runways and ahead of the aircraft and the cockpit, so a tower's glass never goes over the windscreen.
+     - **A new kit is loaded before the old one goes.** One that doesn't load is logged, and the flight
+       goes without. The kit is the last thing a new flight changes and can't fail it, so a flight that
+       doesn't start leaves the old one's kit untouched.
+     - **Tier 2 is placed in the frame the flight starts,** not when the pavement first settles: a tile
+       that got no answer counts as settled, and can still come while the flight is held. If the start's
+       time limit passes with the pavement unsettled, nothing is placed.
+     - **Each flight decides again,** a restart at the same airport included, since the pavement may have
+       come during the last one. Fixtures that would stand where they stand are kept.
+     - **`PavementLoad` keeps each tile's building footprints as it comes,** whatever becomes of the
+       layout. One lost tile takes only its own buildings with it.
    - Zero visual change to KJAC or KBOS; zero new `.glb` files yet (Gates 6.1–6.3).
 2. **Step 6b — Shared Common Kit Bake (`assets-src/airports/common/`) + `xtask package` update**:
    - Headless Blender script (`build_common_kit.py`) producing the shared common `.glb` modules

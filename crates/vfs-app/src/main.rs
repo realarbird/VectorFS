@@ -225,6 +225,19 @@ fn credits(buildings: bool, snow: bool) -> Vec<String> {
     lines
 }
 
+/// Leaves the scenery's buildings out of the footprints of `kit`'s at `airport`.
+fn exclude_kit(
+    scenery: Option<&scenery::Scenery>,
+    kit: &kit::WindowKit,
+    airport: &vfs_world::airports::Airport,
+) {
+    if let Some(scenery) = scenery
+        && let Err(error) = scenery.set_exclusions(kit.exclusions(airport))
+    {
+        log::warn!("{} airport kit: the scenery keeps its buildings there: {error:#}", airport.icao);
+    }
+}
+
 /// The window's credits: `credits`, and the pavement's own line while a layout generated from the
 /// streamed tiles is installed (`docs/design/m8-pavement.md`, "Credit"). Without buildings,
 /// `credits` carries that line already.
@@ -2086,12 +2099,7 @@ struct Shell {
     runways: Option<vfs_airport::AirportController>,
     runways_laid: Option<Instant>,
     /// Standalone modular airport building kit seated on streamed terrain.
-    kit: Option<kit::AirportKit>,
-    kit_passes: Vec<vfs_render::PassHandle>,
-    kit_icao: Option<String>,
-    /// True once this flight has resolved its kit (either curated Tier 1 or a post-pavement-settle
-    /// Tier 2 attempt), so Tier 2 fixtures are placed at most once per flight.
-    kit_tier2_settled: bool,
+    kit: Option<kit::WindowKit>,
     start: Start,
     opened: Option<Instant>,
     last_frame: Option<Instant>,
@@ -2186,15 +2194,9 @@ impl Shell {
         runways.controller().set_build_in_background(true);
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
-        let view_layout = renderer.view_layout().clone();
-        let mut kit_passes = Vec::new();
-        self.kit =
-            kit::AirportKit::for_airport(&gpu, &view_layout, &world.airport, None, &[], false, |pass| {
-                kit_passes.push(renderer.add_removable_pass(pass))
-            })?;
-        self.kit_passes = kit_passes;
-        self.kit_icao = Some(world.airport.icao.clone());
-        self.kit_tier2_settled = self.kit.is_some();
+        let mut kit = kit::WindowKit::new(&mut renderer);
+        kit.move_to(&gpu, &mut renderer, kit::assets_root_for(&world.airport.icao), &world.airport);
+        self.kit = Some(kit);
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
         self.pavement = pavement::PavementLoad::new(&world.airport, self.scenery.is_some());
         // One clock for the trees and the ground.
@@ -2390,7 +2392,7 @@ impl Shell {
             runways.set_airport(Some(airport.clone()), Some(runway.to_owned()));
             self.runways_laid = None;
         }
-        self.sync_kit_for_airport(&airport)?;
+        self.kit_to(&airport);
         flight.set_held(true);
         self.input.set_base(flight.trimmed);
         self.waiting_for_terrain = true;
@@ -2411,40 +2413,16 @@ impl Shell {
         Ok(())
     }
 
-    /// Ensures `self.kit` matches `airport`, removing old kit passes and reloading via
-    /// `AirportKit::for_airport` when switching to a different airport, and always syncing scenery
-    /// building exclusions.
-    fn sync_kit_for_airport(&mut self, airport: &vfs_world::airports::Airport) -> Result<()> {
-        if self.kit_icao.as_deref().is_some_and(|cur| cur.eq_ignore_ascii_case(&airport.icao)) {
-            if let Some(kit) = &mut self.kit {
-                kit.set_airport(airport);
-            }
-        } else {
-            if let Some(renderer) = &mut self.renderer {
-                for handle in self.kit_passes.drain(..) {
-                    renderer.remove_pass(handle);
-                }
-            } else {
-                self.kit_passes.clear();
-            }
-            self.kit = None;
-            if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
-                let view_layout = renderer.view_layout().clone();
-                let mut kit_passes = Vec::new();
-                self.kit =
-                    kit::AirportKit::for_airport(gpu, &view_layout, airport, None, &[], false, |pass| {
-                        kit_passes.push(renderer.add_removable_pass(pass))
-                    })?;
-                self.kit_passes = kit_passes;
-            }
-            self.kit_icao = Some(airport.icao.clone());
+    /// A flight from `airport` is to start: its kit in place of another airport's, and the scenery's
+    /// buildings left out of that kit's footprints. It can't fail, so the flight either has started
+    /// or hasn't touched the old one's kit.
+    fn kit_to(&mut self, airport: &vfs_world::airports::Airport) {
+        let Some(kit) = &mut self.kit else { return };
+        if let (Some(gpu), Some(renderer)) = (&self.gpu, &mut self.renderer) {
+            kit.move_to(gpu, renderer, kit::assets_root_for(&airport.icao), airport);
         }
-        self.kit_tier2_settled = self.kit.is_some();
-        if let Some(scenery) = &self.scenery {
-            let exclusions = self.kit.as_ref().map_or_else(Vec::new, |kit| kit.exclusion_polygons(airport));
-            scenery.set_exclusions(exclusions)?;
-        }
-        Ok(())
+        kit.begin(airport);
+        exclude_kit(self.scenery.as_ref(), kit, airport);
     }
 
     fn request(&mut self, request: dev::Request) {
@@ -2582,7 +2560,7 @@ impl Shell {
             let world = self.world.as_mut().context("no world")?;
             // If the world cannot go back, the old flight stays frozen rather than fly elsewhere.
             world
-                .set_airport(previous.clone())
+                .set_airport(previous)
                 .with_context(|| format!("{error:#}, and the world could not go back"))?;
             // With its generated layout, if it had one: the old flight's ground stays as it was.
             if let Some(layout) = previous_pavement.as_ref().and_then(pavement::PavementLoad::installed) {
@@ -2591,7 +2569,7 @@ impl Shell {
                     .with_context(|| format!("{error:#}, and the world could not go back"))?;
             }
             self.pavement = previous_pavement;
-            let _ = self.sync_kit_for_airport(&previous);
+            // The kit is still the old flight's: a new one's goes in only once its flight has started.
             if let Some(flight) = &self.flight {
                 flight.thaw();
             }
@@ -2941,56 +2919,24 @@ impl Shell {
         }
         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
         let pavement_settled = self.pavement.as_ref().is_none_or(pavement::PavementLoad::settled);
-        // Tier 2 procedural fixtures are placed strictly once per flight from settled pavement and
-        // building footprints while still held before start, never moving mid-flight.
-        if self.waiting_for_terrain && pavement_settled && !self.kit_tier2_settled {
-            self.kit_tier2_settled = true;
-            if self.kit.is_none()
-                && let Some(gpu) = &self.gpu
-            {
-                let pavement_layout =
-                    self.pavement.as_ref().and_then(pavement::PavementLoad::installed).and_then(|gp| {
-                        vfs_world::pavement::PavementLayout::generated(&world.airport, gp).ok()
-                    });
-                let buildings = self.pavement.as_ref().map_or(&[][..], pavement::PavementLoad::buildings);
-                let view_layout = renderer.view_layout().clone();
-                let mut kit_passes = Vec::new();
-                match kit::AirportKit::for_airport(
-                    gpu,
-                    &view_layout,
-                    &world.airport,
-                    pavement_layout.as_ref(),
-                    buildings,
-                    true,
-                    |pass| kit_passes.push(renderer.add_removable_pass(pass)),
-                ) {
-                    Ok(Some(kit)) => {
-                        if let Some(scenery) = &self.scenery
-                            && let Err(error) = scenery.set_exclusions(kit.exclusion_polygons(&world.airport))
-                        {
-                            log::warn!(
-                                "{} airport kit: failed to set scenery exclusions: {error:#}",
-                                world.airport.icao
-                            );
-                        }
-                        self.kit = Some(kit);
-                        self.kit_passes = kit_passes;
-                    }
-                    Ok(None) => {}
-                    Err(error) => {
-                        for handle in kit_passes {
-                            renderer.remove_pass(handle);
-                        }
-                        log::warn!("{} airport kit: Tier 2 load skipped: {error:#}", world.airport.icao);
-                    }
-                }
-            }
-        }
         let mut just_released = false;
         if self.waiting_for_terrain && may_start(world, &snapshot, loading, pavement_settled) {
             self.waiting_for_terrain = false;
-            if let Some(notice) = self.pavement.as_ref().and_then(pavement::PavementLoad::notice) {
+            let pavement = self.pavement.as_ref();
+            if let Some(notice) = pavement.and_then(pavement::PavementLoad::notice) {
                 log::warn!("{notice}");
+            }
+            // The last frame the pavement above could go in: from here on it's what the flight has.
+            if let (Some(kit), Some(gpu)) = (&mut self.kit, &self.gpu)
+                && kit.place(
+                    gpu,
+                    renderer,
+                    kit::assets_root_for(&world.airport.icao),
+                    &world.airport,
+                    pavement,
+                )
+            {
+                exclude_kit(self.scenery.as_ref(), kit, &world.airport);
             }
             flight.release();
             if self.ui.as_mut().is_some_and(ui::UiController::terrain_released_under_modal) {
@@ -2998,7 +2944,7 @@ impl Shell {
             }
             just_released = true;
         }
-        if let Some(kit) = &mut self.kit {
+        if let Some(kit) = self.kit.as_mut().and_then(kit::WindowKit::kit_mut) {
             kit.update(
                 &world.airport,
                 world.terrain().snapshot(),

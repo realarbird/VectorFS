@@ -105,16 +105,17 @@ pub struct PavementLoad {
     state: State,
     /// The area's tiles that got no answer and haven't come since: still to come, asked for again.
     unanswered: BTreeSet<TileKey>,
-    /// Settled OSM building footprints extracted from the area's tiles for Tier 2 procedural kit
-    /// clearance checks.
-    buildings: Vec<vfs_airport::BuildingFootprint>,
+    /// The building footprints of each of the area's tiles that has come, whatever became of the
+    /// layout: what an airport's Tier 2 fixtures keep clear of.
+    buildings: BTreeMap<TileKey, Vec<vfs_airport::BuildingFootprint>>,
 }
 
-fn push_tile_buildings(
+/// The footprints of a tile's buildings that are drawn.
+fn footprints(
     key: TileKey,
     buildings: &[vfs_world::vector::VectorFeature<vfs_world::vector::Building>],
-    out: &mut Vec<vfs_airport::BuildingFootprint>,
-) {
+) -> Vec<vfs_airport::BuildingFootprint> {
+    let mut out = Vec::new();
     let n = f64::from(1_u32 << key.z);
     for feature in buildings {
         if feature.attributes.hide_3d == Some(true) || feature.extent == 0 || feature.extent > 1 << 20 {
@@ -146,13 +147,6 @@ fn push_tile_buildings(
             out.push(vfs_airport::BuildingFootprint { ring });
         }
     }
-}
-
-fn building_footprints(tiles: &[&VectorTile]) -> Vec<vfs_airport::BuildingFootprint> {
-    let mut out = Vec::new();
-    for tile in tiles {
-        push_tile_buildings(tile.key, &tile.buildings, &mut out);
-    }
     out
 }
 
@@ -173,7 +167,13 @@ impl PavementLoad {
                 (Vec::new(), State::GaveUp(Missing::NotMade))
             }
         };
-        Self { airport: airport.clone(), area, state, unanswered: BTreeSet::new(), buildings: Vec::new() }
+        Self {
+            airport: airport.clone(),
+            area,
+            state,
+            unanswered: BTreeSet::new(),
+            buildings: BTreeMap::new(),
+        }
     }
 
     /// The tiles still to come, to ask the stream for: the area's while collecting, else none.
@@ -181,20 +181,26 @@ impl PavementLoad {
         if matches!(self.state, State::Waiting(_)) { &self.area } else { &[] }
     }
 
-    /// Takes a tile that has arrived or is resident. Tiles outside the area are ignored. Once the
-    /// area is complete, generates the layout.
+    /// The area's tiles that haven't been taken, to offer where they're resident. Unlike `wanted`,
+    /// they're not none once the layout is given up: their buildings are still drawn.
+    pub fn untaken(&self) -> Vec<TileKey> {
+        self.area.iter().copied().filter(|key| !self.buildings.contains_key(key)).collect()
+    }
+
+    /// Takes a tile that has arrived or is resident. Tiles outside the area are ignored. Its
+    /// buildings are kept; once the area is complete, generates the layout.
     pub fn offer(&mut self, tile: &Arc<VectorTile>) {
-        let State::Waiting(tiles) = &mut self.state else { return };
         if self.area.binary_search(&tile.key).is_err() {
             return;
         }
+        self.buildings.entry(tile.key).or_insert_with(|| footprints(tile.key, &tile.buildings));
+        let State::Waiting(tiles) = &mut self.state else { return };
         self.unanswered.remove(&tile.key);
         tiles.insert(tile.key, Arc::clone(tile));
         if tiles.len() < self.area.len() {
             return;
         }
         let ordered: Vec<&VectorTile> = tiles.values().map(Arc::as_ref).collect();
-        self.buildings = building_footprints(&ordered);
         self.state = match generate(&self.airport, &ordered) {
             Ok(layout) => {
                 let report = layout.report();
@@ -236,11 +242,16 @@ impl PavementLoad {
     /// The stream took OpenFreeMap's newer planet: what was collected is of the old one, and a
     /// layout's tiles must be of one planet. The area is collected afresh, so a tile that got no
     /// answer of the old planet is still to be asked of the new (Antigravity's review).
+    /// A layout already made stays, and so do the buildings of its tiles.
     pub fn restart(&mut self) {
-        if let State::Waiting(tiles) = &mut self.state {
-            tiles.clear();
-            self.unanswered.clear();
-            self.buildings.clear();
+        match &mut self.state {
+            State::Waiting(tiles) => {
+                tiles.clear();
+                self.unanswered.clear();
+                self.buildings.clear();
+            }
+            State::GaveUp(_) => self.buildings.clear(),
+            State::Ready(_) | State::Installed(_) => {}
         }
     }
 
@@ -288,10 +299,10 @@ impl PavementLoad {
         }
     }
 
-    /// Settled OSM building footprints extracted from this area's tiles (empty until the area
-    /// completes or if the stream restarted before completion).
-    pub fn buildings(&self) -> &[vfs_airport::BuildingFootprint] {
-        &self.buildings
+    /// The footprints of the buildings in the area's tiles that have come, the same in whatever
+    /// order they came.
+    pub fn buildings(&self) -> Vec<vfs_airport::BuildingFootprint> {
+        self.buildings.values().flatten().cloned().collect()
     }
 
     /// Why a flight started now flies without the layout, or `None` with it installed.
@@ -324,7 +335,7 @@ pub fn may_start(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use vfs_world::geoid::Geoid;
     use vfs_world::surface::SurfaceSnapshot;
@@ -339,7 +350,7 @@ mod tests {
 
     /// KJAC's whole area, 12 tiles, from vfs-world's fixtures. KJAC has a bake, so these tests
     /// generate there with `generating`, as the app does at an airport without one.
-    fn tiles() -> Vec<Arc<VectorTile>> {
+    pub(crate) fn tiles() -> Vec<Arc<VectorTile>> {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../vfs-world/tests/fixtures/vector/kjac");
         area(&kjac())
             .unwrap()
@@ -573,7 +584,7 @@ mod tests {
     }
 
     #[test]
-    fn building_footprints_extract_valid_geodetic_rings_skip_hidden_and_outliers_and_clear_on_restart() {
+    fn building_footprints_are_geodetic_rings_without_hidden_buildings_or_outliers() {
         use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};
 
         let mut load = PavementLoad::generating(&kjac(), true);
@@ -638,14 +649,70 @@ mod tests {
                 attributes: Building::default(),
             },
         ];
-        let mut extracted = Vec::new();
-        push_tile_buildings(key, &features, &mut extracted);
-        assert_eq!(extracted.len(), 1, "must keep only visible in-bounds polygon");
+        assert_eq!(footprints(key, &features).len(), 1, "must keep only visible in-bounds polygon");
+    }
 
-        // restart() clears buildings while waiting.
-        let mut waiting = PavementLoad::generating(&kjac(), true);
-        waiting.buildings.push(extracted[0].clone());
-        waiting.restart();
-        assert!(waiting.buildings().is_empty());
+    /// The review of 503fe530, item 2: a tile that doesn't come takes only its own buildings with it.
+    #[test]
+    fn the_buildings_of_the_tiles_that_came_are_kept_whatever_becomes_of_the_layout() {
+        let tiles = tiles();
+        let of = |tiles: &[Arc<VectorTile>]| -> Vec<vfs_airport::BuildingFootprint> {
+            tiles.iter().flat_map(|t| footprints(t.key, &t.buildings)).collect()
+        };
+        let all = of(&tiles);
+        assert!(all.len() > 500, "{}", all.len());
+        let unreached = VectorError::Unreached("offline".into());
+        let refused = VectorError::Http("connection reset".into());
+        for lost in 0..tiles.len() {
+            let others: Vec<_> = tiles.iter().filter(|t| t.key != tiles[lost].key).cloned().collect();
+            assert!(of(&others).len() > 300, "{lost}");
+            for error in [&unreached, &refused] {
+                // The tile fails last, first, and between the others.
+                for at in [others.len(), 0, 5] {
+                    let mut load = PavementLoad::generating(&kjac(), true);
+                    for tile in &others[..at] {
+                        load.offer(tile);
+                    }
+                    load.failed(tiles[lost].key, error);
+                    // As the stream offers those already resident (`Scenery::update`).
+                    for key in load.untaken() {
+                        if let Some(tile) = others.iter().find(|t| t.key == key) {
+                            load.offer(tile);
+                        }
+                    }
+                    assert_eq!(load.buildings(), of(&others), "{lost} {error} at {at}");
+                    assert_eq!(load.untaken(), [tiles[lost].key]);
+                    // It comes after all.
+                    load.offer(&tiles[lost]);
+                    assert_eq!(load.buildings(), all);
+                    assert!(load.untaken().is_empty());
+                }
+            }
+        }
+    }
+
+    /// A newer planet's tiles are taken afresh, but for a layout already made of the old one's.
+    #[test]
+    fn a_newer_planet_clears_the_buildings_but_a_made_layouts() {
+        let tiles = tiles();
+        let refused = VectorError::Http("connection reset".into());
+        for error in [None, Some(&refused)] {
+            let mut load = PavementLoad::generating(&kjac(), true);
+            load.offer(&tiles[0]);
+            if let Some(error) = error {
+                load.failed(tiles[1].key, error);
+            }
+            assert_eq!(load.untaken().len(), tiles.len() - 1);
+            load.restart();
+            assert!(load.buildings().is_empty() && load.untaken().len() == tiles.len(), "{error:?}");
+        }
+        let mut load = PavementLoad::generating(&kjac(), true);
+        tiles.iter().rev().for_each(|tile| load.offer(tile));
+        let made = load.buildings();
+        load.restart();
+        assert_eq!(load.buildings(), made);
+        assert!(install(&mut load, true, &mut surface()));
+        load.restart();
+        assert_eq!(load.buildings(), made);
     }
 }
