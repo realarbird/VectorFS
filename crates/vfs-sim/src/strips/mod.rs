@@ -11,6 +11,7 @@ pub(crate) mod live;
 mod propwash;
 mod section;
 mod solve;
+pub(crate) mod trim;
 mod validation;
 mod vortex;
 

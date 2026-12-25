@@ -16,14 +16,16 @@ use vfs_core::flight_model::{
 };
 use vfs_core::geodesy::{EARTH_RATE, from_ecef, ned_basis};
 use vfs_core::math::{add, cross, dot, qnormalize, rotate, scale, sub, unit, unrotate};
-use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, ForceResult, SimulationState};
+use vfs_core::types::{
+    AircraftDefinition, Controls, EnvironmentSnapshot, ForceResult, SimulationState, Weather,
+};
 
 use super::evaluate::{
     Commands, Downwash, FORCES, Failure, Ground, Input, Scratch, Settings, try_evaluate_with,
 };
 use super::geometry::{FIN, Prepared, TAIL, WING};
 use super::kept;
-use super::lag::{self, try_targets};
+use super::lag::{self, Targets, try_targets};
 use super::solve::Why;
 use crate::aerodynamics::evaluate_forces_for_strips;
 use crate::dynamics::{
@@ -101,6 +103,8 @@ pub(crate) enum Fault {
     Targets,
     /// The snapshot's frame.
     Snapshot,
+    /// The trim's evaluation with this number, from 1: the first guess.
+    Trim(u32),
 }
 
 pub(crate) fn fault_at(at: Fault) -> Result<(), SimError> {
@@ -172,6 +176,35 @@ pub(crate) enum Air<'a> {
     Without(PropellerFactorsDefinition),
 }
 
+/// The memory of an airplane that has been at `s` for a while: its targets there, in `env`'s wind as
+/// it is. A start's `env` is the steady mean wind (m7-strip-step7.md, items 3 and 4).
+pub(super) fn settled(
+    a: &AircraftDefinition,
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+) -> Result<StripAerodynamicsState, SimError> {
+    // The targets read no memory, so there's none to give them.
+    let none = StripAerodynamicsState { tail_downwash_mps: Vec::new(), fin_sidewash_mps: Vec::new() };
+    let t = Strips::with(a, &none)?.targets(s, c, env, a)?;
+    Ok(StripAerodynamicsState { tail_downwash_mps: t.tail, fin_sidewash_mps: t.fin })
+}
+
+/// The strips' memory for a start at `s`: settled in the steady mean wind, by `trim_aircraft`'s rule;
+/// None without the group. If the targets fail, so does the start: zeros would look like a good one.
+pub(crate) fn first_memory(
+    a: &AircraftDefinition,
+    env: &EnvironmentSnapshot,
+    s: &SimulationState,
+    c: &Controls,
+) -> Result<Option<StripAerodynamicsState>, SimError> {
+    if group(a).is_none() {
+        return Ok(None);
+    }
+    let weather = Weather { turbulence: 0.0, gust: env.weather.wind_speed, ..env.weather };
+    settled(a, s, c, &EnvironmentSnapshot { weather, ..env.clone() }).map(Some)
+}
+
 /// The strips at one state: the definition prepared for the aircraft, the evaluator's admitted
 /// settings (B, as proposed), and the state's memory. Built once in each public call and kept by
 /// none, so a tick is a function of its arguments alone (item 2); the prepared definition is the
@@ -194,9 +227,23 @@ impl<'a> Strips<'a> {
         else {
             return Ok(None);
         };
+        Self::on(a, d, memory).map(Some)
+    }
+
+    /// `a`'s strips on `memory`, for the trim, whose trial states carry none.
+    pub(super) fn with(a: &AircraftDefinition, memory: &'a StripAerodynamicsState) -> Result<Self, SimError> {
+        let d = group(a).filter(|_| admitted()).ok_or(SimError::InvalidInput("strip aerodynamics"))?;
+        Self::on(a, d, memory)
+    }
+
+    fn on(
+        a: &AircraftDefinition,
+        d: &StripAerodynamicsDefinition,
+        memory: &'a StripAerodynamicsState,
+    ) -> Result<Self, SimError> {
         let prepared = kept::prepared(a, d)?;
         let scratch = RefCell::new(Scratch::new(&prepared));
-        Ok(Some(Self { prepared, settings: Settings::bounded(), propeller: d.propeller, memory, scratch }))
+        Ok(Self { prepared, settings: Settings::bounded(), propeller: d.propeller, memory, scratch })
     }
 
     /// The evaluator's input at `s`, whose attitude is normalized, from the forces without the
@@ -278,13 +325,22 @@ impl<'a> Strips<'a> {
             return Ok(self.memory.clone());
         }
         fault_at(Fault::Targets)?;
-        let s = SimulationState { attitude: qnormalize(next.attitude)?, ..copy_without_flight_model(next) };
+        Ok(lag::advance(self.memory, &self.targets(next, c, env, a)?, PHYSICS_DT))
+    }
+
+    /// The memory's targets at `s`, which don't depend on the memory.
+    fn targets(
+        &self,
+        s: &SimulationState,
+        c: &Controls,
+        env: &EnvironmentSnapshot,
+        a: &AircraftDefinition,
+    ) -> Result<Targets, SimError> {
+        let s = SimulationState { attitude: qnormalize(s.attitude)?, ..copy_without_flight_model(s) };
         let f = evaluate_forces_for_strips(&s, c, env, a, self.propeller)?;
         let input = self.input(&s, c, env, a, &f);
         count_an_evaluation();
-        let targets = try_targets(&self.prepared, &self.settings, &input, &mut self.scratch.borrow_mut())
-            .map_err(failed)?;
-        Ok(lag::advance(self.memory, &targets, PHYSICS_DT))
+        try_targets(&self.prepared, &self.settings, &input, &mut self.scratch.borrow_mut()).map_err(failed)
     }
 
     /// An airborne tick from `s`, without its memory's update: `dynamics::advance_core`'s path

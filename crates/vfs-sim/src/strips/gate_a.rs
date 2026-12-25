@@ -3,16 +3,20 @@
 //! are m7-strip-heading-hold.md's. Everything here still flies behind the guard.
 use sha2::{Digest, Sha256};
 use vfs_core::flight_model::PropellerFactorsDefinition;
-use vfs_core::math::norm;
+use vfs_core::math::{DEG, hypot, norm, unrotate};
 use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, SimulationState, Weather};
 
+use super::fit::optimizer::{in_order, threads};
 use super::fit::tests::{State, loads, states};
 use super::flight::Harness;
-use super::gate_h::{env, scripted, trimmed};
+use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env, scripted, trimmed};
 use super::gate_s::{At, engine_on, fly, public, trimmed_with_systems, with_group};
-use super::live::{Admit, Strips};
+use super::live::{Admit, Fault, Strips};
 use crate::aircraft::{trainer, trainer_m7_ground_wind};
+use crate::dynamics::derivatives_from;
 use crate::engine::SimulationEngine;
+use crate::error::SimError;
+use crate::trim::{InitialCondition, trim_installed};
 
 /// The released combination: ground, wind and the strips, with its systems.
 fn released() -> AircraftDefinition {
@@ -163,6 +167,142 @@ fn p3_the_harness_refuses_a_group_with_factors() {
         d.propeller = PropellerFactorsDefinition { thrust_factor, power_factor };
         assert!(Harness::new(trainer(), d.clone()).is_err(), "{:?}", d.propeller);
     }
+}
+
+/// The released combination without its thermals, which stir even calm air: for flights in still air.
+fn in_still_air() -> AircraftDefinition {
+    let mut a = released();
+    a.flight_model.as_mut().unwrap().wind.as_mut().unwrap().thermals = None;
+    a
+}
+
+/// `trim_aircraft`'s residual at `s`, on production's own forces with `s`'s own memory.
+fn residual(a: &AircraftDefinition, env: &EnvironmentSnapshot, s: &SimulationState, c: &Controls) -> f64 {
+    let strips = Strips::of(a, s).expect("admitted").expect("the group");
+    let d = derivatives_from(s, c, a, &strips.forces(s, c, env, a).expect("the forces")).expect("the rates");
+    let acc = unrotate(s.attitude, [d[3], d[4], d[5]]);
+    hypot(&[acc[0], acc[1], acc[2], d[10], d[11], d[12], d[14] / 200.0])
+}
+
+const FT: f64 = 0.3048;
+
+/// Gate TR1: the trim is the airplane's own. Its residual on the engine's own rates is a trim's, and
+/// flown 10 s with the controls untouched in still air, the airplane stays where it was.
+#[test]
+fn tr1_the_trim_holds_for_ten_seconds() {
+    let starts: Vec<(f64, f64, f64)> = (0..10)
+        .flat_map(|k| [FULL_FUEL, LIGHT_FUEL].map(|fuel| (65.0 + 5.0 * f64::from(k), fuel)))
+        .flat_map(|(kt, fuel)| [0.0, 8000.0].map(|ft| (kt, fuel, ft)))
+        .collect();
+    let rows = in_order(starts.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let ((kt, fuel, ft), a, env) = (starts[i], in_still_air(), env());
+        let at = InitialCondition { altitude_msl: ft * FT, ..condition(kt, fuel, 0.0) };
+        let t = trim_installed(&a, &env, &at).unwrap_or_else(|e| panic!("{kt} kt, {fuel} kg, {ft} ft: {e}"));
+        let off = residual(&a, &env, &t.state, &t.controls);
+        let mut engine = SimulationEngine::from_state(env, t.state, t.controls, a).unwrap();
+        let from = engine.snapshot().unwrap().sensors;
+        engine.paused = false;
+        let (mut worst, mut banks) = ([0.0f64; 3], vec![from.roll]);
+        for _ in 0..10 {
+            for _ in 0..120 {
+                let now = fly(&mut engine, 1).sensors;
+                let by =
+                    [(now.ias - from.ias) / KT, (now.pitch - from.pitch) / DEG, (now.roll - from.roll) / DEG];
+                worst = std::array::from_fn(|k| worst[k].max(by[k].abs()));
+            }
+            banks.push(engine.snapshot().unwrap().sensors.roll);
+        }
+        // The bank's growth rate over the last 5 s, 1/s: for a bank that runs away, and nothing else.
+        let growth = ((banks[10] - from.roll) / (banks[5] - from.roll)).abs().ln() / 5.0;
+        (off, t.iterations, from.roll / DEG, worst, growth)
+    });
+    let mut failures = vec![];
+    for ((kt, fuel, ft), (off, steps, bank, [speed, pitch, roll], growth)) in starts.iter().zip(rows) {
+        let row = format!(
+            "TR1 {kt} kt, {fuel} kg, {ft} ft: residual {off:.1e} in {steps}; bank {bank:.3}°; in 10 s off by \
+             {speed:.4} kt, {pitch:.4}° of pitch, {roll:.4}° of bank"
+        );
+        println!("{row}");
+        if off > 1e-3 || speed > 0.5 || pitch > 0.5 || roll > 1.0 {
+            failures.push(format!("{row}; the bank's growth {growth:+.2} a second"));
+        }
+    }
+    assert!(failures.is_empty(), "{} of {} starts:\n{}", failures.len(), starts.len(), failures.join("\n"));
+}
+
+/// Gate TR2: every start the app can make on final trims, and its residual is a trim's in that wind.
+#[test]
+fn tr2_every_start_on_final_trims() {
+    let mut starts = vec![];
+    for ft in [0.0, 3000.0, 6451.0, 9000.0] {
+        for warmer in [-20.0, 0.0, 30.0] {
+            for fuel in [FULL_FUEL, LIGHT_FUEL] {
+                starts.push((ft, warmer, fuel, 0.0, 0.0));
+                for from in [0.0, 90.0, 180.0, 270.0] {
+                    starts.extend([15.0, 30.0].map(|kt| (ft, warmer, fuel, kt, from)));
+                }
+            }
+        }
+    }
+    assert_eq!(starts.len(), 216);
+    let rows = in_order(starts.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let ((ft, warmer, fuel, kt, from), a) = (starts[i], released());
+        let wind = kt * KT;
+        let steady = Weather {
+            wind_direction: from,
+            wind_speed: wind,
+            gust: wind,
+            temperature_delta: warmer,
+            ..Weather::default()
+        };
+        // The app's weather can gust and be rough: the trim is in the mean wind all the same.
+        let given = Weather { gust: wind + 5.0, turbulence: 0.5, ..steady };
+        let at = InitialCondition { altitude_msl: ft * FT, ..condition(85.0, fuel, 0.0) };
+        let t = trim_installed(&a, &EnvironmentSnapshot { weather: given, ..env() }, &at)?;
+        let steady = EnvironmentSnapshot { weather: steady, ..env() };
+        Ok::<_, SimError>((t.iterations, residual(&a, &steady, &t.state, &t.controls)))
+    });
+    let (mut failures, mut steps, mut worst) = (vec![], vec![], 0.0f64);
+    for (start, row) in starts.iter().zip(rows) {
+        match row {
+            Ok((n, off)) if off <= 1e-3 => {
+                steps.push(n);
+                worst = worst.max(off);
+            }
+            other => failures.push(format!("{start:?}: {other:?}")),
+        }
+    }
+    println!("TR2: {} trims in {:?} to {:?} steps", steps.len(), steps.iter().min(), steps.iter().max());
+    println!("TR2: the largest residual is {worst:.1e}");
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// Gate TR3: a trial of the line search that fails halves the step, and the trim finishes. A
+/// failure at the first guess or in the Jacobian ends it with the solve's own error.
+#[test]
+fn tr3_a_failed_trial_halves_the_step() {
+    let admit = Admit::new();
+    let (a, env, at) = (released(), env(), condition(85.0, FULL_FUEL, 0.0));
+    let plain = trim_installed(&a, &env, &at).expect("it trims");
+    // The first guess is evaluation 1, the first Jacobian 2 to 8, and the first trial 9.
+    for at_evaluation in [1, 2, 5, 8] {
+        admit.fault(Some(Fault::Trim(at_evaluation)));
+        let r = trim_installed(&a, &env, &at);
+        assert!(matches!(r, Err(SimError::AeroSolve { .. })), "evaluation {at_evaluation}: {r:?}");
+    }
+    admit.fault(Some(Fault::Trim(9)));
+    let halved = trim_installed(&a, &env, &at).expect("it trims past a failed trial");
+    println!("TR3: {} steps, and {} past a failed trial", plain.iterations, halved.iterations);
+    assert_ne!(format!("{:?}", halved.state), format!("{:?}", plain.state), "the trial failed");
+    admit.fault(None);
+    for t in [&plain, &halved] {
+        let off = residual(&a, &env, &t.state, &t.controls);
+        assert!(off <= 1e-3 && t.residual <= 1e-3, "{off}, {}", t.residual);
+    }
+    let off = (halved.controls.elevator - plain.controls.elevator).abs();
+    assert!(off < 1e-4, "both find the same trim: the elevator is off by {off}");
 }
 
 const P2: [&str; 4] = [

@@ -241,8 +241,9 @@ pub fn trim_aircraft(
 /// installed): at zero disturbance intensity they fly airborne bit for bit as that view, and with
 /// wind active the trim is the steady-mean-wind legacy trim. Every other flight model is refused.
 ///
-/// The legacy-view trim is scoped strictly to these two model IDs (bus `effed86b`, `5de37aca`):
-/// slice 2's strip aerodynamics must never trim on the legacy wing.
+/// The legacy-view trim is scoped strictly to these two model IDs (bus `effed86b`, `5de37aca`).
+/// The strips' released model never trims on the legacy wing: it has its own trim, on its own rates
+/// (m7-strip-step7.md, item 3), and is refused until it's admitted.
 pub fn trim_installed(
     a: &AircraftDefinition,
     env: &EnvironmentSnapshot,
@@ -251,19 +252,26 @@ pub fn trim_installed(
     let Some(fm) = &a.flight_model else {
         return trim_aircraft(a, env, p);
     };
-    let has_wind = match fm.model_id.as_str() {
-        crate::recording::GROUND_PHYSICS_MODEL_ID => false,
-        crate::wind::field::GROUND_WIND_MODEL_ID => true,
+    let (has_wind, has_strips) = match fm.model_id.as_str() {
+        crate::recording::GROUND_PHYSICS_MODEL_ID => (false, false),
+        crate::wind::field::GROUND_WIND_MODEL_ID => (true, false),
+        crate::strips::live::GROUND_WIND_MODEL_ID => (true, true),
         _ => return Err(SimError::InvalidInput("flight model evaluator unavailable")),
     };
     let profile = crate::ground::live::checked_installation(a)
         .map_err(|_| SimError::InvalidInput("flight model evaluator unavailable"))?;
-    let legacy = AircraftDefinition { flight_model: None, ..a.clone() };
-    let mut trimmed = trim_aircraft(&legacy, env, p)?;
+    let mut trimmed = if has_strips {
+        crate::strips::trim::trim(a, env, p)?
+    } else {
+        let legacy = AircraftDefinition { flight_model: None, ..a.clone() };
+        trim_aircraft(&legacy, env, p)?
+    };
+    // Made last, from the finished state.
+    let strips = crate::strips::live::first_memory(a, env, &trimmed.state, &trimmed.controls)?;
     let ground = crate::ground::live::parked_memory(a, profile)?;
     let wind = has_wind.then(vfs_core::flight_model::WindDisturbanceState::default);
     trimmed.state.flight_model =
-        Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind, strips: None });
+        Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind, strips });
     Ok(trimmed)
 }
 pub fn rotational_acceleration(inertia: Mat3, omega: Vec3, moment: Vec3) -> Result<Vec3, SimError> {

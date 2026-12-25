@@ -217,8 +217,8 @@ fn taken(what: &str, a: &AircraftDefinition, s: &SimulationState, factory: &Simu
     assert_ne!(memory_bits(strips_memory(&next)), memory_bits(strips_memory(s)), "{what}: the memory moves");
 }
 
-/// The entry points that build their own state refuse the group, and so do the recordings.
-fn refused_to_build_or_record(what: &str, a: &AircraftDefinition, factory: &mut SimulationEngine) {
+/// The entry points that build their own state refuse the group.
+fn refused_to_build(what: &str, a: &AircraftDefinition) {
     const WHY: &str = "flight model evaluator unavailable";
     let (env, at) = (env(), condition(90.0, FULL_FUEL, 0.0));
     invalid(SimulationEngine::new(env.clone(), &at, a.clone()), WHY, &format!("{what}: new"));
@@ -229,7 +229,29 @@ fn refused_to_build_or_record(what: &str, a: &AircraftDefinition, factory: &mut 
         invalid(built, WHY, &format!("{what}: create_state_with_systems {how:?}"));
     }
     invalid(trim_installed(a, &env, &at), WHY, &format!("{what}: trim_installed"));
+}
 
+/// They build the released pair's, with its memory, and the engine flies it (step 7a,
+/// m7-strip-step7.md, items 3 and 4).
+fn builds(what: &str, a: &AircraftDefinition) {
+    let (env, at) = (env(), condition(90.0, FULL_FUEL, 0.0));
+    let running = SystemsInitialCondition::Running;
+    for mut engine in [
+        SimulationEngine::new(env.clone(), &at, a.clone()),
+        SimulationEngine::new_with_systems(env.clone(), &at, a.clone(), running),
+    ]
+    .map(|r| r.unwrap_or_else(|e| panic!("{what}: {e}")))
+    {
+        engine.paused = false;
+        fly(&mut engine, 1);
+    }
+    let trimmed = trim_installed(a, &env, &at).unwrap_or_else(|e| panic!("{what}: trim_installed: {e}"));
+    let profile = ground_live::checked_installation(a).unwrap();
+    ground_live::checked_memory(&trimmed.state, a, profile).unwrap_or_else(|e| panic!("{what}: {e}"));
+}
+
+/// The factory's own recording under the group's names is refused.
+fn refused_to_record(what: &str, a: &AircraftDefinition, factory: &mut SimulationEngine) {
     let mut recording = factory.recording().unwrap();
     recording.header.aircraft_digest = crate::recording::definition_hash(a).unwrap();
     recording.header.physics_model = a.flight_model.as_ref().unwrap().model_id.clone();
@@ -262,7 +284,8 @@ fn s2_the_guard_admits_the_matched_pair_and_nothing_else() {
             refused(&format!("{name}, {when}: the group"), &group, &own, engine);
             refused(&format!("{name}, {when}: the memory"), &factory, &paired, engine);
             refused(&format!("{name}, {when}: both"), &group, &paired, engine);
-            refused_to_build_or_record(&format!("{name}, {when}"), &group, engine);
+            refused_to_build(&format!("{name}, {when}"), &group);
+            refused_to_record(&format!("{name}, {when}"), &group, engine);
         };
         all_refused("without the guard", &mut engine);
 
@@ -270,7 +293,13 @@ fn s2_the_guard_admits_the_matched_pair_and_nothing_else() {
         taken(&format!("{name}, with the guard"), &group, &paired, &engine);
         refused(&format!("{name}, with the guard: the group alone"), &group, &own, &mut engine);
         refused(&format!("{name}, with the guard: the memory alone"), &factory, &paired, &mut engine);
-        refused_to_build_or_record(&format!("{name}, with the guard"), &group, &mut engine);
+        // The pair without wind stays refused: only the released one is built.
+        if factory.flight_model.as_ref().unwrap().wind.is_some() {
+            builds(&format!("{name}, with the guard"), &group);
+        } else {
+            refused_to_build(&format!("{name}, with the guard"), &group);
+        }
+        refused_to_record(&format!("{name}, with the guard"), &group, &mut engine);
         // Its own recording. Step 5 refused it here; step 6 takes it, while the guard is held
         // (m7-strip-step6.md, "What differs from the plan"; its replays are gate_t.rs's).
         let mut flown =
