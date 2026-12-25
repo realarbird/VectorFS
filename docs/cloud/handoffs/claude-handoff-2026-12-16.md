@@ -338,7 +338,8 @@ Claude chats at work. The split:
     The cross-check is clean for Windows and macOS (compile and lint only).
   - **In review, first in the queue: the airport kit's fix, `21725b99`** with `6c73d35a` under it and `7f8f707a` after it (bus `117d38d8`): the five items, a
     restart that kept fixtures placed too early, a 6-second freeze at the start, and no beacon at an airport without lights. With it the lane becomes
-    `aadbf975`'s code, whose full verify is 82 results, 1,466 passed, 0 failed. **The user has Claude3 reviewing it** (06:40 UTC), so Claude3's
+    `aadbf975`'s code, whose full verify is 82 results, 1,466 passed, 0 failed, and whose cross-check is clean for
+    Windows and macOS. A trial merge into the lane has no conflicts and gives exactly that code. **The user has Claude3 reviewing it** (06:40 UTC), so Claude3's
     approval is enough to land it on the lane. Antigravity hasn't been told, and may answer `117d38d8` too.
   - **The strips' profile revision is coded and flown** (m7-strip-profile-revision.md, "As run"), clean at `d1c513de` (`0d054bd1`'s code, with its
     note corrected). Two by-hand gates fail. **Step 6's T3** is the next item, and **gate 7 revision 1 fails on G6:** at light fuel P3 never stops spinning and P4 takes 1.44 turns. The gate's
