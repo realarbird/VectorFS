@@ -1,7 +1,7 @@
 # M8: drawing more than one layer of cloud
 
-Status: a plan, 25 December 2026, for the lead to read before any code. It's step 2 of
-[m8-layered-weather.md](m8-layered-weather.md)'s order of work. Step 1, the layers as data, is built. Nothing here is.
+Status: a plan, 25 December 2026, approved by the lead before any code, with two additions (marked). It's step 2 of
+[m8-layered-weather.md](m8-layered-weather.md)'s order of work. Step 1, the layers as data, is built.
 
 **In short:** up to three layers are marched in one pass that shares its steps between them. Each keeps its own picture until
 the composite, since a mountain can stand between two. One layer goes through today's code and shaders and comes out the same to
@@ -74,6 +74,18 @@ the one there is.
 4. Each layer writes its own target, by layer and not by nearness, so neighboring pixels that are filtered together always hold the same
    layer.
 
+**What it writes** *(asked for by the lead)*. Each layer's target is `Rgba16Float`, light and opacity, as the one march's is today: 8 bytes a
+sample. **Three are 24 bytes a sample,** under the 32 every device has to allow, and three attachments of the eight. No layer writes a
+depth: the composite works out where a ray meets each layer from the ray itself, as it does now. The app asks for all its device has.
+
+| At 4K, full scale | One layer, today | Several |
+| --- | --- | --- |
+| The march, at half size (1920 × 1080) | 16.6 MB | 49.8 MB |
+| The shadow map | 0.5 MB | 2.1 MB, with one layer too |
+
+The two more targets are made the first time there's a layer above, so one layer never pays for them. The composite reads three marches, the
+noise, the depth and three small maps: 8 textures of the 16 a stage may have.
+
 **The light.**
 1. **The sun on a lower layer** comes through the shadow map of each one above it: one lookup each, at the sample.
 2. **Past the map's edge, 24 km out, today's rule is "lit".** Under an overcast that would show as a bright lower deck beyond a gray one. With
@@ -115,7 +127,9 @@ They're the earlier note's 1, 4, 5, 6, 9, 10 and 11, with how each is checked he
 it's the 8-bit picture, 1/255 a level.
 
 1. **One layer is as it was, to the bit.** Every picture of the renderer's cloud, rain, reflection and city-glow tests, and the bench suite's shots, raw
-   from the commit before and after, the same bytes. Those tests aren't edited. The one-layer cost differs by
+   from the commit before and after, the same bytes. A script runs both in one session on one machine, and the note gives both commits and each
+   picture's SHA-256 *(the lead)*. Those tests aren't edited. One new test stays: with nothing above and a layer as deep as today's, today's
+   pipelines are the ones chosen. The one-layer cost differs by
    no more than two runs of the commit before do, medians of five.
 2. **The new path agrees with the old.** One layer as deep as today's sent down the new path, with the shortest step off: within 1 level
    everywhere, from under, in and over it.
@@ -133,21 +147,24 @@ it's the 8-bit picture, 1/255 a level.
    it's only checked that they run.
 10. **(11) The full verify and the cross-check.**
 
+**One number to report, not a gate** *(asked for by the lead)*: the grain near the horizon. In a still view 2° to 5° up, how much a pixel changes from one frame
+to the next with the temporal pass on, for one layer as today, and for two and three.
+
 **Planted bugs, each caught by the gate named:** the layers sorted the wrong way (3); the farther layer drawn over a mountain between them (3, with a surface in
 it); the upper layer's shadow left out (4); a channel read on the wrong base (4); density not raised (6); "lit" past the map's edge (7);
 the new path taken for one layer (1); the sky's light not dimmed under the upper layer (4).
 
 ## Then the user's choices
 
-The earlier note's five skies, before and after, go to the user before anything lands or the flag comes off. Two things to ask then:
+The earlier note's five skies, before and after, go to the user before anything lands or the flag comes off, and with them the view 2° to 5° up where the
+grain is measured *(the lead)*. Two things to ask then:
 - Whether middle cloud should have finer cells than low cloud. In this plan they're the same pattern, at another height.
 - Whether the third layer is worth its time on their Mac.
 
-## Questions for the lead
+## Asked, and the lead's answers
 
-1. All three marched, and the sheet only if the time says so. All right?
-2. Gate 1 compares two commits, so it's a script's run and its numbers in this note, not a test that stays. Is that enough beside the
-   existing tests, unedited?
-3. Past the map's edge, the ground under one layer is lit today, whatever the cover. I'd leave that, as gate 1 asks for the same bits, and use
-   the average only with several layers. Then a second thin layer changes the far ground's light more than it should. Leave it, or mend
-   both as its own change, with pictures?
+1. All three marched, and the sheet only if the time says so? *Yes.*
+2. Is a script's run enough for gate 1? *Yes, with what gate 1 now says.*
+3. Past the map's edge, the ground under one layer is lit today, whatever the cover. *Leave it.* **Open:** with several layers it gets the average
+   light their covers let through, so a second thin layer changes the far ground's light more than it should. Mending one layer is a change of its own,
+   with pictures for the user.
