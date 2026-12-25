@@ -453,7 +453,8 @@ Turns to stop, "never" within 20 s. G6 allows 1.0, and only for P1 to P4:
 2. **The fin matters far more than the tail.** With the rule on it as well, all eight stop within about a quarter of a turn. The fin alone wasn't flown.
 3. **That's no promise.** Arm 3's fin is about twice too strong against the tunnel's behind its tailplane at α 30° (−0.016 against −0.010 at 0.65, −0.039 against −0.0185 at 0.85), and twelve times at 40°
    (−0.047 against −0.004 at 0.65).
-4. **A right fin may not stop P3 at all.** P3 turns at 0.52. At α 40 to 50° and 0.45 to 0.65 the tunnel's shielded fin gives +0.006 to −0.004, and ours today gives −0.005 to −0.008. So there ours already resists the turn more than the tunnel's. That's with the rudder neutral and no sideslip, and P3 has full rudder against it and 30° of sideslip.
+4. **A right fin may not stop P3 at all.** P3 turns at 0.52. At α 40 to 50° and 0.45 to 0.65 the tunnel's shielded fin gives +0.006 to −0.004, and ours today gives −0.005 to −0.008. So there ours already resists the turn more than the tunnel's.
+   That's with the rudder neutral and no sideslip, and P3 has full rudder against it and 30° of sideslip.
 
 **Next: the fin's shielding, sources first,** with CR-3097 as a check and never a target. How fast these spins stop depends on it, so it belongs in the same request as the tail's rule.
 

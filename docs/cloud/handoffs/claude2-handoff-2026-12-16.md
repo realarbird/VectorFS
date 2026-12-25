@@ -7,7 +7,7 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**25 December, 09:55 UTC:** the tail's rule has flown, test-only, on the lead's conditions (m7-pitch-in-the-turn.md, "As flown", runs 153 to 156).
+**25 December, 09:48 UTC:** the tail's rule has flown, test-only, on the lead's conditions (m7-pitch-in-the-turn.md, "As flown", runs 153 to 156).
 - **P3 stops in 3.3 turns, where today it never does. P7 still never stops and gets flatter and faster.** P4 goes from 1.44 to 1.24. G6 stays failed.
 - **The fin decides how fast they stop,** and ours is wrong in two ways that cancel. With the rule on the fin and nothing shielding it, all eight stop within about a quarter of a turn, but that fin is far too strong.
 - **Next, agreed with the lead: the tailplane's shielding of the fin,** sources first, CR-3097 as a check and never a target. It goes to Antigravity in one request with the tail's rule, and not as an addition to `d0536b38`.
