@@ -153,14 +153,17 @@ At `bc6d1636`, committed unread as `88abd02c`.
 
 *Printed:* the wake at the tail and the fin in m/s, and the tail's and the fin's force in N. The tail's and the fin's own solves are today's in all four, so their own jump is still there.
 
-**Predictions:**
+**Corrected before the code: my first predictions here (in `21af6841`) rested on a mistake.** I took a wind from 120° for a section angle of 120°. A section only sees the air across its own span. So a level wind from anywhere behind meets the wing at 180° less the pitch, and a few degrees of dihedral: 173 to 179° in all five. A's limits there are under 2% of full. The 120° I had in mind is met in a tailslide, a tumble or the inner wing of a flat spin. So the run gets a second set:
 
-1. **A's tail force is within 25 N of no wake's from 150 to 180°,** because near 180° A's limits are nearly gone.
-2. **At 120° A's is over 25 N from no wake's,** since three quarters of the limit is left there.
-3. **B's wake on the tail has the other sign from A's** at 120 and 135°.
-4. **The fin's force differs by under 10 N between A and none at every angle.**
+- **In the air,** no ground, no sideslip, the air at 100, 120, 135, 150 and 165° to the airplane, at the same 25 kt so that the newtons compare. They go with the speed squared: at 50 kt they're four times as large.
 
-**How it's read:** if A and none are within 25 N on the tail and 10 N on the fin at every angle, A's wrong sign is a flaw to list. If they aren't, B with a blend above 90° has to be tried beside A. 25 N on the tail is about 110 N m in pitch, a fifth of the largest step there now.
+**Predictions, in place of the first ones:**
+
+1. **On the ground, A and none are within 5 N on the tail and 5 N on the fin** in all five winds.
+2. **In the air at 120 and 135°, A and none differ by over 25 N on the tail.**
+3. **There, B's wake on the tail has the other sign from A's.**
+
+**How it's read:** if A and none are within 25 N on the tail and 10 N on the fin in every wind on the ground, A's wrong sign is a flaw to list for the ground. If any case in the air is over 25 N, B with a blend above 90° has to be tried beside A before either is chosen. 25 N on the tail is about 110 N m in pitch, a fifth of the largest step there now.
 
 ## Ways to repair it
 
