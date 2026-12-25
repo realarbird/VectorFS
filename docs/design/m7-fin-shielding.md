@@ -1,6 +1,6 @@
 # M7: the tailplane's shielding of the fin
 
-By Claude2, 25 December 2026. **Status: the form's static look is in (run 158) and a second is planned. Test-only, and nothing in the model changes.** Follows m7-pitch-in-the-turn.md, "As flown", and the lead's order of 25 December.
+By Claude2, 25 December 2026. **Status: run and flown (runs 157 to 160). With the drawn fin in the wake, five spins stop sooner and three wind up into a flat spin, so it isn't offered by itself. Test-only, and nothing in the model changes.** Follows m7-pitch-in-the-turn.md, "As flown", and the lead's order of 25 December.
 
 **Why:** in the flights with the tail's rule, the fin decided how fast a spin stops, and ours is wrong in two ways that cancel. It drops most of the wind along its span, and nothing shields it from the tailplane. Fixing one alone makes it worse.
 
@@ -9,7 +9,7 @@ By Claude2, 25 December 2026. **Status: the form's static look is in (run 158) a
 - **At P3's angle our whole rudder would stand in the tailplane's wake,** and today it gets full air.
 - **The wake isn't dead air.** NASA's pressure taps show the fin above the tailplane driving the spin, and the fuselage below it holding the spin back. So a fin with its shielded part switched off would still resist too much.
 - **Our fin stands over half a meter too far forward,** and has nothing below the tailplane. Two drawings agree on that. On a real 172 the rudder reaches down past the tailplane.
-- So the right fin probably resists P3's turn less than today's. **I'd expect G6 to fail by more, not less.**
+- So the right fin resists P3's turn less than today's. **Flown, it makes three spins far worse and five better.** Our wing pushes the turn along, and today's fin was hiding that.
 
 ## The sources
 
@@ -231,3 +231,50 @@ Gate 7 revision 1's 27 flights, four ways, by the lead's order:
 | P3 stops in way 3 or 4 | Nothing is claimed until a driving pressure in the wake is flown |
 | 2 fails | The drawn fin costs a stall or skid gate. That's reported before anything about spins |
 | 1 fails | The code changed something it shouldn't. Stop and find it |
+
+## As flown
+
+Once at `ae304391`, its output committed unread (`m7-strip-runs/160-gate-7-drawn-fin.txt`). Turns to stop after the first recovery action. G6 judges P1 to P4 and allows one turn.
+
+| Spin | 1. Today | 2. The tail's rule | 3. The drawn fin in the wake | 4. Both |
+| --- | --- | --- | --- | --- |
+| P1, left, 1 turn, full fuel | 0.59 | 0.59 | 0.33 | 0.33 |
+| P2, right, 1 turn, full fuel | 0.46 | 0.48 | 0.19 | 0.19 |
+| P3, left, 1 turn, light | never | 3.32 | **never, and it goes flat** | **never, and it goes flat** |
+| P4, right, 1 turn, light | 1.44 | 1.24 | 1.20 | 0.99 |
+| P5, left, 3 turns, full fuel | 1.06 | 0.99 | 0.56 | 0.56 |
+| P6, right, 3 turns, full fuel | 0.75 | 0.73 | 0.26 | 0.27 |
+| P7, left, 3 turns, light | never | never | **never, and it goes flat** | **never, and it goes flat** |
+| P8, right, 3 turns, light | 2.67 | 1.79 | **never, and it goes flat** | **never, and it goes flat** |
+| G6 | fails P3, P4 | fails P3, P4 | fails P3, P4 | fails P3 |
+
+| Expected | |
+| --- | --- |
+| 1. Ways 1 and 2 are run 154's | Held, line for line. No evaluation was refused in any way |
+| 2. G1 to G5 hold with the drawn fin | Held, all of them. The stalls' breaks move by up to 0.8 s and their recoveries by under 0.03 s |
+| 3. P3 and P7 don't stop in way 3 | Held |
+| 4. P1, P2, P5 and P6 take 1.1 to 3 times as long | **Failed, all four.** They stop in 0.34 to 0.55 of today's turns |
+| 5. P4 and P8 slower, or never | **P4 failed:** 1.20 against 1.44. P8 held |
+| 6. P7 never stops in way 4, faster and flatter | Held |
+| 7. P3 in way 4 slower than 3.32 turns, or never | Held |
+| 8. G6 fails by more | **Failed as a count:** two, and then one, against today's two. By how badly, it's much worse |
+
+**What got worse, first:**
+
+- **P3, P7 and P8 wind up into a flat spin.** All three have light fuel. At the end α is 85 to 89° and the turn 520 to 594°/s, in way 3 and in way 4. **P8 stops today and doesn't with the drawn fin.** No 172 is known to do that, and nothing here says one would.
+- **The end of those flights is outside everything we have.** The tunnel stops at Ω b/2V 0.85 to 0.9. These pass 0.9 after 0.4 to 2.8 turns of recovery and end at 3 to 4.5.
+- **The form is at its worst there.** TM 4009 takes the wake as independent of the turn's rate. At 500°/s the air at the tail goes mostly sideways and
+  would carry the wake off the fin. The secondary force that was left out grows with the rate, too, and it resists. So the flat spins show that the form runs away and not what an airplane does.
+- **Failing G6 doesn't rest on that.** P3 has made 2.8 and 2.7 turns when it leaves the tunnel's range, and one is allowed.
+
+**What got better:** the four spins with full fuel stop in 0.34 to 0.55 of today's turns, and P4 a little sooner. They also enter more gently: at the first recovery action they turn at 111 to 183°/s, where today it's 133 to 195. The rudder that starts the spin is in the wake as well. I haven't tested that as the reason.
+
+**What it means:**
+
+- **Today's fin holds back a push from the wing.** In run 158 our wing drives the turn at every angle, by +0.0002 to +0.0218, and the tunnel's airplane without its fin resists at every one. Take away the fin's extra grip and, with light fuel, the wing wins.
+- **That push may be real at full scale.** The lead's changes to the wing's drag, pull and twist, and the stabilizer's, are already in the profile flown here. m7-wing-in-the-turn.md found that most of what's left is the tunnel's small scale, and that nothing measured says what a
+  full-size airplane does there. So I don't call the wing wrong.
+- **What's still missing would have to resist the turn or the skid.** P3 spins with 30° of sideslip, and our body hardly resists one. The second profile revision gives it a push in a sideslip. It's waiting for Antigravity (bus `d0536b38`), so it has no code and hasn't been flown with this.
+- **So neither the drawn fin nor the wake is offered by itself.** By the table fixed beforehand, 3 to 8 didn't all come out, so its first row doesn't apply as written.
+- **A next step I'd propose, once the revision is ruled on:** the same four ways on top of it, with TM 4009's secondary force as an arm. Its sign is the open question between two NASA reports.
+- **The drawn fin's place stands on two drawings,** whatever the spins do. It's a profile change, and every gate would run again.
