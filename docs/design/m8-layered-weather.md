@@ -119,6 +119,9 @@ nothing else running (lavapipe, which draws on the processor), medians of five f
 - **The eye inside a sheet** would show an edge. A layer the aircraft is within 600 m of, up or down, is always one of the two that are
   marched, and they change over by a fade.
 
+*(The drawing has since been planned in detail, and some of this changed: [m8-cloud-drawing.md](m8-cloud-drawing.md). Option C's steps
+come out 50% longer than today's where two 1,500 m layers share them evenly, not 25% to 30%.)*
+
 ## Choices for the user, with the default taken
 
 1. **How it looks.** Pictures of five skies before and after, for approval before it lands: broken under

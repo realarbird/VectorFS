@@ -1,0 +1,153 @@
+# M8: drawing more than one layer of cloud
+
+Status: a plan, 25 December 2026, for the lead to read before any code. It's step 2 of
+[m8-layered-weather.md](m8-layered-weather.md)'s order of work. Step 1, the layers as data, is built. Nothing here is.
+
+**In short:** up to three layers are marched in one pass that shares its steps between them. Each keeps its own picture until
+the composite, since a mountain can stand between two. One layer goes through today's code and shaders and comes out the same to
+the bit. It stays behind a developer flag until it's been timed on the user's Mac and the user has seen pictures.
+
+## What I measured first
+
+With the clouds' own noise and density, copied into Python from `cloud_noise.rs` and `clouds.wgsl`
+(`scripts/clouds/drawing.py`), over 700 rays for the march and 5,000 to 6,000 places for the rest. "Up"
+is the angle over the horizon.
+
+**1. A thin layer would be see-through.** Today every layer is 1,500 m deep, and the density is set for that. The real layers are
+thinner. Looking straight up through an overcast:
+
+| Depth | Sky hidden, today's density | Sunlight through | Sky hidden, density raised by 1,500 m / depth | Sunlight through |
+| --- | --- | --- | --- | --- |
+| 1,500 m | 96% | 1% | the same | the same |
+| 600 m | 81% | 12% | 94% | 1% |
+| 300 m | 60% | 32% | 94% | 1% |
+| 150 m | 38% | 56% | 85% (raised 5 times, the most) | 8% |
+
+**2. The gaps of two layers would line up.** Both read the same noise, whose largest pattern is 46 km across, so where one is thin the
+other is too. For two half covers 2 km apart, the opacities' correlation is 0.43, and the clear sky shows through both over 38% of the
+view, where 30% is right for layers that have nothing to do with each other. With the upper one's lookups moved half a pattern along,
+the correlation is −0.02.
+
+**3. How coarse the march may be.** One frame's error in opacity (rms), for scattered cloud 1,500 m deep, based at 1,000 m:
+
+| Steps | 2° up | 5° | 15° | 60° |
+| --- | --- | --- | --- | --- |
+| **48, today** | **0.13** | **0.09** | **0.02** | **0.003** |
+| 32 | 0.16 | 0.12 | 0.03 | 0.006 |
+| 24 | 0.22 | 0.16 | 0.05 | 0.010 |
+| 16 | 0.27 | 0.24 | 0.09 | 0.018 |
+
+- It goes with the step's length. **High up, today's march is far finer than it needs to be; near the horizon it's as coarse as it
+  should get.** The temporal pass averages the error out over frames, so it shows as grain while things move.
+- **The earlier note was wrong here:** it said 64 shared steps are 25% to 30% longer than today's for two 1,500 m layers. Shared
+  evenly they're 50% longer, and a frame's error near the horizon goes from 0.13 to 0.16.
+
+**4. The shadow map** can't have fewer than its 16 steps. With 8, the light through a scattered layer under a sun 20° up is off by 0.11
+(rms), against 0.04.
+
+**5. The light a layer lets through isn't one minus its cover.** Under a high sun it's 0.88, 0.52, 0.32, 0.03 and 0 for covers of 0.2,
+0.4, 0.5, 0.75 and 1. `1 − smoothstep(0, 0.85, cover)` gives 0.86, 0.54, 0.37, 0.04 and 0.
+
+## What changes from the plan in the earlier note
+
+- **All three layers are marched.** The earlier plan drew the third as a flat sheet. That needs a second look to design, a rule for which two are
+  marched, and a fade as they change over, for the 10% of stations with three layers. It would save perhaps 0.6 ms on the
+  Mac in those. The sheet stays as the way back if the Mac says three marches cost too much.
+- The upper layers' density and noise, from 1 and 2 above.
+
+## How it's drawn
+
+**What the app hands over.** `set_clouds(Option<CloudLayer>)` stays, for the lowest layer, the ground, the wind, the visibility and the
+cirrus. A new `set_clouds_above` takes up to two more, each a base, a top and its own cover, lowest first.
+
+**Two paths, chosen each frame.** With nothing above, and a layer as deep as today's: today's three pipelines, untouched. Else the new
+ones. The shaders' helpers (`density`, `shell`, `light_march`, `entry`) take the layer as an argument, and today's entry points pass
+the one there is.
+
+**The march.**
+1. Of each layer a ray's first crossing is drawn, as today. Those never overlap, as the layers don't, so they're taken in order of
+   where they start.
+2. **Steps:** 48 for a ray that meets one layer, 64 to share for two, 80 for three, by the length crossed, with 16 to 48 for each. None
+   is shorter than 60 m, which saves steps high up, where 3 shows they're wasted.
+3. A farther layer gets fewer steps as the nearer ones hide it, down to a third, and none once 98.5% is hidden, which is where today's
+   march stops.
+4. Each layer writes its own target, by layer and not by nearness, so neighboring pixels that are filtered together always hold the same
+   layer.
+
+**The light.**
+1. **The sun on a lower layer** comes through the shadow map of each one above it: one lookup each, at the sample.
+2. **Past the map's edge, 24 km out, today's rule is "lit".** Under an overcast that would show as a bright lower deck beyond a gray one. With
+   several layers it eases to what a layer of that cover lets through on average, by the formula in 5.
+3. **The sky's light goes down through the layers,** top to bottom: under each one it's what today's `sky_light` makes of what reaches
+   that one's top. So a deck under a deck is lit gray and dim, and so is the ground.
+4. **The town's lamps light the lowest layer only.** Through a gap in it, an upper deck over a town stays dark. That's a simplification.
+
+**The shadow map** gets a channel for each layer, each on its own base, all 16 steps. Its format goes from one half float to four, 0.5
+to 2 MB. The ground takes the product.
+
+**The composite** takes the layers nearest first. Each is cut by the surface in front of it and dimmed by the haze before it, as the
+one is now. The cirrus goes behind them all.
+
+**Everything else that asks about the clouds** goes through `cloud_light`, `overcast`, `sky_light`, `deck_light` and `under_cover`: the ground, water's
+reflections, glass, rain and the haze. Each gets a branch for layers above, and today's line without one.
+
+**In the app:** a new module, `cloud_stack.rs`, turns `vfs_world::clouds`' layers into the renderer's. `main.rs` and `bench.rs` each call it where they set
+the clouds now, one line each. It's on only with `--cloud-layers`, for `--capture-flight --metar` and the bench suite. No layer is the
+model's yet, so all are 1,500 m deep but where the next one's base cuts them short.
+
+## What I expect it to cost
+
+From the earlier note's timings in this container, and its ratio to the user's Mac, which is a guide and not a measurement:
+
+| | Here | Perhaps on the Mac |
+| --- | --- | --- |
+| Two layers: 16 steps more, and a shadow channel | 35 to 51 ms | 0.6 to 0.9 ms |
+| Three layers: 32 steps more, and two channels | 70 to 102 ms | 1.2 to 1.8 ms |
+| One layer | nothing | nothing |
+
+Three layers in the worst view are close to choice 2's 2 ms. That view has the most cloud in it, so it's also where the nearer ones hide the
+farther, and the figure leaves that out. If the Mac says more than 2 ms, in this order: 64 steps for three layers and not 80, then
+the third layer as a sheet.
+
+## Gates (frozen before code)
+
+They're the earlier note's 1, 4, 5, 6, 9, 10 and 11, with how each is checked here, and three new ones. Where a gate compares pictures,
+it's the 8-bit picture, 1/255 a level.
+
+1. **One layer is as it was, to the bit.** Every picture of the renderer's cloud, rain, reflection and city-glow tests, and the bench suite's shots, raw
+   from the commit before and after, the same bytes. Those tests aren't edited. The one-layer cost differs by
+   no more than two runs of the commit before do, medians of five.
+2. **The new path agrees with the old.** One layer as deep as today's sent down the new path, with the shortest step off: within 1 level
+   everywhere, from under, in and over it.
+3. **(4) Order.** Two overcasts, from under, between and above: moving the farther one 500 m changes no pixel by more than 2 levels. Two at
+   half cover: where the nearer one alone hides under 2%, the picture is the farther one's alone within 3 levels.
+4. **(5) Shadows.** Each channel is that layer's own map, drawn alone, within 0.001. The ground's sunlight under two half covers is the product
+   within 3%. The lower layer is darker under the upper: under an overcast, by half at least.
+5. **(6) Nothing jumps.** Climbing 1 m a frame from under three layers to over them: no pixel's change from one frame to the next is more than a tenth
+   over the most that one layer gives today on the same climb.
+6. **Thin layers.** An overcast 300 m deep hides 90% of the sky straight up, and lets under 3% of a high sun through.
+7. **No edge at the map's.** A lower overcast under an upper one, seen from between them: across the map's edge the picture's brightness, averaged over
+   a band, changes by no more than 5%.
+8. **(9) The simulation:** a recording made with and without the flag is the same bytes.
+9. **(10) Cost** on the user's Mac: choice 2's limits, with two reports added to the bench suite, one of two layers and one of three. Here
+   it's only checked that they run.
+10. **(11) The full verify and the cross-check.**
+
+**Planted bugs, each caught by the gate named:** the layers sorted the wrong way (3); the farther layer drawn over a mountain between them (3, with a surface in
+it); the upper layer's shadow left out (4); a channel read on the wrong base (4); density not raised (6); "lit" past the map's edge (7);
+the new path taken for one layer (1); the sky's light not dimmed under the upper layer (4).
+
+## Then the user's choices
+
+The earlier note's five skies, before and after, go to the user before anything lands or the flag comes off. Two things to ask then:
+- Whether middle cloud should have finer cells than low cloud. In this plan they're the same pattern, at another height.
+- Whether the third layer is worth its time on their Mac.
+
+## Questions for the lead
+
+1. All three marched, and the sheet only if the time says so. All right?
+2. Gate 1 compares two commits, so it's a script's run and its numbers in this note, not a test that stays. Is that enough beside the
+   existing tests, unedited?
+3. Past the map's edge, the ground under one layer is lit today, whatever the cover. I'd leave that, as gate 1 asks for the same bits, and use
+   the average only with several layers. Then a second thin layer changes the far ground's light more than it should. Leave it, or mend
+   both as its own change, with pictures?
