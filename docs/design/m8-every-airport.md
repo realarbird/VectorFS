@@ -504,6 +504,45 @@ VFS_M8_UI_CAPTURES=OUT/map cargo test -p vfs-app --bin vectorfs -- the_world_map
   `f18b8380` is refused: its surface identity differs, and the engine answers `RecordingTerrainChanged`
   with the tile's name. It isn't replayed to a different end.
 
+### Ground under the sea (25 December, after the terrain's correction)
+
+**The fault.** BGMQ 16/34 (Maniitsoq, Greenland) is in the database at −8.6 and −11.7 m. Its stated elevations are 25.6 and
+27.1 m (84 and 89 ft), and the airport's is 27.7 m. The rules use the ground's heights where the stated ones are 30 to
+100 m from ground that's like a runway's. There that ground is the sea bed's, from ETOPO1, where ArcticDEM has a hole. The lead found it.
+
+**The rule: ground under the sea at either end never replaces stated elevations that are both over it.** The stated ones
+are kept, and the runway isn't marked as estimated.
+- **It isn't the rule the lead suggested,** which keeps the stated elevations wherever a zoom 14 tile under an end names ETOPO1.
+  Of the 51 runways whose stated elevations the ground replaced, that would change four, and three of them for the worse:
+
+  | | Stated | The ground, now used | What else says so |
+  | --- | --- | --- | --- |
+  | MMPS 09/27, Puerto Escondido | 89.6, 89.6 m | 51.4, 89.7 m | One source has the thresholds at 163 and 292 ft (49.7 and 89.0 m) |
+  | SPJI 03/21, Juanjui | 349.9, 346.3 m | 277.4, 270.9 m | GeoNames has 272 m by SRTM and 266 by ASTER |
+  | SPMS 09/27, Yurimaguas | 173.7, 178.9 m | 143.0, 146.7 m | GeoNames has 142 m by SRTM |
+
+  Their tiles name ETOPO1 beside SRTM, and the ground under them is rough, as SRTM's is and the bed's isn't.
+- Of the 51, only BGMQ's ground is under the sea. No tile's header has to be read, so `ground.csv.gz` stays as it is.
+- **Runways with no stated elevations stay as they are.** Five have an end under the sea on a tile that names ETOPO1: EKAE
+  15/33, EPDA 04/22, K1B2 03/21 and 06/24, and K66Y 18/36 ([m8-arctic-terrain.md](m8-arctic-terrain.md), "Open"). Being a few
+  metres under isn't proof, and we don't guess.
+- **What a player sees:** the ground round it is still the sea bed, some 36 m under the runway, so it stands on a raised
+  bank. Before, it lay on the bed, under the sea's level. The check of a captured start refuses BGMQ, as the ground is over
+  30 m from the runway. That limit stays, since it's what finds a tile read at the wrong height.
+
+**Gates (frozen before the database is built):**
+1. **No row changes but those the rule names,** each listed here with its old and new heights. BGMQ is one. `ground.csv.gz` and
+   `stations.bin` are the same bytes.
+2. BGMQ's ends are at their stated 25.6 and 27.1 m, not marked as estimated, and neither final is shorter than it was.
+3. The recipe and the reference script, each changed on its own, agree to the last character.
+4. The rule's edges, in a unit test: stated elevations under the sea too are still replaced, and so are those over ground
+   that's just over it. One end under the sea is enough. On raised ground, it's the height with the geoid off that counts.
+5. A picture of BGMQ, looked at: the runway is over the water, on its bank.
+6. The full verify and the cross-check.
+
+**Planted bugs:** the rule left out (1, 2); the rule used wherever the ground is lower than stated (1); the stated elevations'
+own sign not looked at (4); the geoid left on (4).
+
 ### Open: far-north runways whose tiles change survey between zooms
 
 *Mostly closed by the terrain's correction.* What's left is under "Open" in [m8-arctic-terrain.md](m8-arctic-terrain.md). This
