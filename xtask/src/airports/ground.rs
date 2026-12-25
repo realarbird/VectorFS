@@ -20,6 +20,8 @@ use super::rules::{Candidate, nearest, wrap};
 
 const ALONG_ZOOM: u8 = 12;
 const FINAL_ZOOM: u8 = 10;
+/// The zoom under the wheels.
+const NEAR_ZOOM: u8 = 14;
 const ALONG_STEP_M: f64 = 30.0;
 const FINAL_STEP_M: f64 = 200.0;
 const NAUTICAL_MILE_M: f64 = 1_852.0;
@@ -44,7 +46,8 @@ pub struct Ground {
     pub ends: [f64; 2],
     /// Nine tenths of the samples lie within this of it.
     pub rough: f64,
-    /// Whether its zoom 12 tiles hold ArcticDEM's heights, which are over the ellipsoid.
+    /// Whether it's on ArcticDEM's heights, which are over the ellipsoid: its zoom 12 tiles hold
+    /// them, and for a runway with no stated heights to judge by, so do both its zoom 14 ones.
     pub arctic: bool,
     /// By end, the least threshold height over the sea that clears 1, 2 and 3 NM of final.
     pub needs: [[f64; 3]; 2],
@@ -240,13 +243,25 @@ fn measure(
     Ok(Ground { ends, rough, arctic, needs })
 }
 
-/// The zoom 12 tile under each of a runway's ends, in the far north. Whether the runway is raised
-/// is decided by them.
-fn northern(r: &Candidate) -> impl Iterator<Item = TileKey> + '_ {
+/// The tile under each of a runway's ends, in the far north. Whether the runway is raised is
+/// decided by them.
+fn northern(r: &Candidate, zoom: u8) -> impl Iterator<Item = TileKey> + '_ {
     r.ends
         .iter()
         .filter(|end| end[0] > ARCTIC_LATITUDE)
-        .filter_map(|end| TileKey::at(end[0] * DEG, end[1] * DEG, ALONG_ZOOM).ok())
+        .filter_map(move |end| TileKey::at(end[0] * DEG, end[1] * DEG, zoom).ok())
+}
+
+/// Whether a runway's stated heights can say which its ground's are over.
+fn judged(r: &Candidate) -> bool {
+    r.stated_heights.iter().all(Option::is_some)
+}
+
+/// Whether a runway is on ArcticDEM's heights, by what its tiles were made from. A zoom 12 tile
+/// covers some 5 km, so it can name ArcticDEM for ground that isn't the runway's.
+fn on_arctic(r: &Candidate, made_from: impl Fn(TileKey) -> Made) -> bool {
+    let its = |key| made_from(key) != Made::Sea;
+    northern(r, ALONG_ZOOM).any(its) && (judged(r) || northern(r, NEAR_ZOOM).all(its))
 }
 
 /// Whether a tile's north edge is far enough north to hold ArcticDEM's heights.
@@ -311,15 +326,24 @@ pub fn survey(candidates: &[Candidate], folder: &Path, geoid: &Geoid) -> Result<
     let headers: BTreeMap<String, Option<String>> =
         fs::read(&kept).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     let headers = Mutex::new(headers);
-    let mut ask: BTreeSet<TileKey> = candidates.iter().flat_map(northern).collect();
-    ask.extend(wanted.iter().filter(|key| key.z == FINAL_ZOOM && reaches_north(**key)));
-    let ask: Vec<TileKey> =
-        ask.into_iter().filter(|key| !headers.lock().expect("no panic").contains_key(&key.name())).collect();
-    each(&ask, FETCHERS, |key| {
-        let said = network.header_of(&url(key), MADE_FROM).map_err(|e| format!("{}: {e}", key.name()))?;
-        headers.lock().expect("no panic").insert(key.name(), said);
-        Ok(())
-    })?;
+    let learn = |ask: BTreeSet<TileKey>| {
+        let known = |key: &TileKey| headers.lock().expect("no panic").contains_key(&key.name());
+        let ask: Vec<TileKey> = ask.into_iter().filter(|key| !known(key)).collect();
+        each(&ask, FETCHERS, |key| {
+            let said = network.header_of(&url(key), MADE_FROM).map_err(|e| format!("{}: {e}", key.name()))?;
+            headers.lock().expect("no panic").insert(key.name(), said);
+            Ok(())
+        })
+    };
+    let finals = wanted.iter().copied().filter(|key| key.z == FINAL_ZOOM && reaches_north(*key));
+    learn(candidates.iter().flat_map(|r| northern(r, ALONG_ZOOM)).chain(finals).collect())?;
+    let near = |r: &Candidate| {
+        let headers = headers.lock().expect("no panic");
+        let made_from = |key: TileKey| made(headers.get(&key.name()).and_then(Option::as_deref));
+        let look = !judged(r) && northern(r, ALONG_ZOOM).any(|key| made_from(key) != Made::Sea);
+        look.then(|| northern(r, NEAR_ZOOM).collect::<Vec<_>>()).unwrap_or_default()
+    };
+    learn(candidates.iter().flat_map(near).collect())?;
     let headers = headers.into_inner().expect("no panic");
     fs::write(&kept, serde_json::to_string(&headers).expect("strings are JSON"))
         .map_err(|e| format!("{}: {e}", kept.display()))?;
@@ -349,8 +373,7 @@ pub fn survey(candidates: &[Candidate], folder: &Path, geoid: &Geoid) -> Result<
             Ok(tile)
         };
         for r in *batch {
-            let arctic = northern(r).any(|key| made_from(key) != Made::Sea);
-            let ground = measure(r, arctic, &mut tiles, &lift)?;
+            let ground = measure(r, on_arctic(r, made_from), &mut tiles, &lift)?;
             table.lock().expect("no panic").insert(r.key(), ground);
         }
         Ok(())
@@ -401,6 +424,37 @@ mod tests {
         ] {
             assert_eq!(made(header), whose, "{header:?}");
             assert_eq!([over_the_sea(whose, 65.0), over_the_sea(whose, -49.0)], [iceland, nunavut]);
+        }
+    }
+
+    /// Kymi's zoom 12 tile names ArcticDEM, and the zoom 14 ones under its runway don't.
+    #[test]
+    fn a_runway_isnt_raised_for_ground_that_isnt_its_own() {
+        let mut kymi = Candidate::blank();
+        kymi.ends = [[60.578102, 26.892143], [60.570801, 26.8965]];
+        let whose = |coarse: Made, near: [Made; 2]| {
+            move |key: TileKey| match (key.z, key.y) {
+                (ALONG_ZOOM, _) => coarse,
+                (NEAR_ZOOM, 4704) => near[0],
+                (NEAR_ZOOM, _) => near[1],
+                _ => panic!("{key:?}"),
+            }
+        };
+        let rows: Vec<u32> = northern(&kymi, NEAR_ZOOM).map(|key| key.y).collect();
+        assert_eq!(rows, [4704, 4705]);
+        use Made::{Arctic, Mixed, Sea};
+        for (coarse, near, by_tiles, by_heights) in [
+            (Mixed, [Sea, Sea], false, true),
+            (Mixed, [Sea, Arctic], false, true),
+            (Mixed, [Mixed, Arctic], true, true),
+            (Arctic, [Arctic, Arctic], true, true),
+            (Sea, [Arctic, Arctic], false, false),
+        ] {
+            kymi.stated_heights = [None, Some(61.0)];
+            assert_eq!(on_arctic(&kymi, whose(coarse, near)), by_tiles, "{coarse:?} {near:?}");
+            // With both heights stated, they decide it later.
+            kymi.stated_heights = [Some(61.0); 2];
+            assert_eq!(on_arctic(&kymi, whose(coarse, near)), by_heights, "{coarse:?} {near:?}");
         }
     }
 

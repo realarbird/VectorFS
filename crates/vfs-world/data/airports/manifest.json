@@ -1,8 +1,8 @@
 {
   "airports": 13348,
   "airports.bin": {
-    "bytes": 888215,
-    "sha256": "bc31952e0a77cb9307f633184bc13653fc883dc82da3bb2cbfc6bd3b408b333e"
+    "bytes": 888207,
+    "sha256": "87d2aaf47e41b7d881a3b55702c89e71c0bea5c9148cb1541d5603fa5dd4426d"
   },
   "counts": {
     "(added) airport: the FAA's alone": 145,
@@ -37,19 +37,19 @@
   },
   "design": "docs/design/m8-every-airport.md",
   "ends by miles of clear final": [
-    2110,
+    2106,
     506,
     398,
-    30854
+    30858
   ],
   "ground": {
-    "bytes": 384225,
-    "sha256": "55c6cb13e95ed8857b0699aa0124276f3cad0ae6b5e68155922028629c23389a"
+    "bytes": 384222,
+    "sha256": "3d1838ae793435c23b10a62f98760037a9723a5400835d1eb606265d80f00b30"
   },
   "large or medium airports with no usable runway": 927,
   "runways": 16934,
-  "runways on ground raised by the geoid": 455,
-  "runways with neither final clear": 329,
+  "runways on ground raised by the geoid": 448,
+  "runways with neither final clear": 328,
   "sources": [
     {
       "bytes": 12792648,
