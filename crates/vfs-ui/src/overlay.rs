@@ -1027,6 +1027,12 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
         self.lock().wants_pointer()
     }
 
+    /// Whether keys go to what's typed over the flight, and not to the flight.
+    pub fn is_typing(&self) -> bool {
+        let state = self.lock();
+        !state.is_modal() && state.in_flight.is_typing()
+    }
+
     pub fn handle_screen_event(&self, event: &WindowEvent) -> Option<UiEventAction> {
         self.lock().handle_screen_event(event)
     }

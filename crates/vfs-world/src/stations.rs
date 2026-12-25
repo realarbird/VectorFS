@@ -11,7 +11,7 @@ use vfs_core::geodesy::to_ecef;
 use vfs_core::math::{DEG, FOOT, Vec3, add, cross, dot, scale, sub, unit};
 
 use crate::airports::Runway;
-use crate::catalogue::catalogue;
+use crate::catalogue::{catalogue, fold};
 use crate::radio::{Antenna, flat};
 use table::{LandingRow, LocalizerKind, Marker, Spot, StationRow, Table};
 
@@ -106,6 +106,43 @@ impl Stations {
         let from = self.aids.partition_point(|a| a.row.airport.as_str() < ident);
         let to = self.aids.partition_point(|a| a.row.airport.as_str() <= ident);
         &self.aids[from..to]
+    }
+
+    /// The stations `query` finds, at most `limit`: those of just that ident, then those whose
+    /// ident starts with it, then those with its words in their names, each nearest `here`
+    /// (latitude and longitude, radians) first.
+    pub fn search(&self, query: &str, here: (f64, f64), limit: usize) -> Vec<&StationRow> {
+        let ident = query.trim().to_uppercase();
+        let mut words = String::new();
+        fold(query, &mut words);
+        // Each with the space before it, which only a word's start has.
+        let words: Vec<String> = words.split_whitespace().map(|word| format!(" {word}")).collect();
+        if words.is_empty() {
+            return Vec::new();
+        }
+        let up = |lat: f64, lon: f64| [lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin()];
+        let here = up(here.0, here.1);
+        let mut name = String::new();
+        let mut found: Vec<(u8, f64, &StationRow)> = Vec::new();
+        for station in &self.stations {
+            let rank = if station.ident == ident {
+                0
+            } else if station.ident.starts_with(&ident) {
+                1
+            } else {
+                name.clear();
+                fold(&station.name, &mut name);
+                if !words.iter().all(|word| name.contains(word.as_str())) {
+                    continue;
+                }
+                2
+            };
+            let [lat, lon] = station.at.map(|v| f64::from(v) / 1e7 * DEG);
+            found.push((rank, -dot(up(lat, lon), here), station));
+        }
+        // The order they're kept in, by ident, settles a tie.
+        found.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        found.into_iter().take(limit).map(|(.., station)| station).collect()
     }
 
     pub(crate) fn tuned(&self, khz: u32) -> &[Tuned] {

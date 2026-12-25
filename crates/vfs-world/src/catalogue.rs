@@ -124,6 +124,11 @@ impl Catalogue {
         self.entries().filter_map(ranked).min().map(|(.., index)| self.entry(index))
     }
 
+    /// The name of the country with the two-letter `code`, or the code where nobody has one.
+    pub fn country<'a>(&'a self, code: &'a str) -> &'a str {
+        self.table.countries.get(code).map_or(code, String::as_str)
+    }
+
     /// The airports `query` finds, best first and at most `limit`: a code, words of a name, city
     /// or country, or coordinates. An empty one finds nothing.
     pub fn search(&self, query: &str, limit: usize) -> Vec<Entry<'_>> {
@@ -234,8 +239,7 @@ impl<'a> Entry<'a> {
     }
 
     pub fn country(self) -> &'a str {
-        let code = &self.row().country;
-        self.catalogue.table.countries.get(code).map_or(code.as_str(), String::as_str)
+        self.catalogue.country(&self.row().country)
     }
 
     /// Its latitude and longitude, radians.
@@ -329,7 +333,7 @@ fn up((lat, lon): (f64, f64)) -> [f64; 3] {
 
 /// Adds `text`'s words to `out`, each after a space, in lower case without accents. Apostrophes
 /// join what they part ("O'Hare" is "ohare"), and anything else between letters parts them.
-fn fold(text: &str, out: &mut String) {
+pub(crate) fn fold(text: &str, out: &mut String) {
     let mut fresh = true;
     for c in text.chars() {
         // An apostrophe, or an accent written after its letter.

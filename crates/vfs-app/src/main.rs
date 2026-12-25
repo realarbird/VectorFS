@@ -61,6 +61,7 @@ mod map_airports;
 mod model;
 mod panel;
 mod pavement;
+mod places;
 mod presets;
 mod scenery;
 mod settings;
@@ -2595,6 +2596,25 @@ impl Shell {
         event_loop.exit();
     }
 
+    /// Opens the GPS's search, if it has power.
+    fn ask_direct_to(&mut self) {
+        let here = self.flight.as_ref().and_then(|flight| flight.snapshot()).map(|s| s.sensors.location);
+        if let (Some(here), Some(ui)) = (here, &self.ui)
+            && self.cockpit.as_ref().is_some_and(cockpit::Cockpit::gps_powered)
+        {
+            ui.handle.with_in_flight_mut(|hud| hud.open_direct_to(Arc::new(places::Places { here })));
+        }
+    }
+
+    /// Sends the GPS to what was chosen in its search.
+    fn fly_direct(&mut self) {
+        let chosen = self.ui.as_ref().and_then(|ui| ui.handle.with_in_flight_mut(|hud| hud.take_direct_to()));
+        let here = self.flight.as_ref().and_then(|flight| flight.snapshot()).map(|s| s.sensors.location);
+        if let (Some(place), Some(here), Some(cockpit)) = (chosen, here, &mut self.cockpit) {
+            cockpit.fly_direct(&place, here);
+        }
+    }
+
     /// Lets go of whatever the mouse holds: a cockpit control, the view or the chase camera.
     fn let_go(&mut self) {
         if let Some(cockpit) = &mut self.cockpit {
@@ -2644,6 +2664,7 @@ impl Shell {
             UiEventAction::InFlight(InFlightAction::SelectCamera(CameraMode::Exterior)) => {
                 self.set_cockpit_view(false);
             }
+            UiEventAction::InFlight(InFlightAction::DirectTo) => self.fly_direct(),
             UiEventAction::InFlight(InFlightAction::ToggleMute(muted)) => {
                 self.settings.audio_muted = muted;
             }
@@ -3350,12 +3371,15 @@ impl ApplicationHandler for Shell {
                             && let Some(cursor) = self.cursor
                             && let Some(control) = self.control_under(cursor).cloned()
                         {
-                            let on_panel = (self.cockpit.as_mut()).is_some_and(|cockpit| {
-                                cockpit.press_panel(&control, cursor) == Pressed::Panel
-                            });
-                            if !on_panel {
-                                let wiring = wiring(self.flight.as_ref());
-                                self.grip = Grip::take(&control, &mut self.input, cursor, wiring);
+                            let pressed = (self.cockpit.as_mut())
+                                .map_or(Pressed::Elsewhere, |cockpit| cockpit.press_panel(&control, cursor));
+                            match pressed {
+                                Pressed::Panel => {}
+                                Pressed::DirectTo => self.ask_direct_to(),
+                                Pressed::Elsewhere => {
+                                    let wiring = wiring(self.flight.as_ref());
+                                    self.grip = Grip::take(&control, &mut self.input, cursor, wiring);
+                                }
                             }
                         }
                     }

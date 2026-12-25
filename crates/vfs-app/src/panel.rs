@@ -11,6 +11,7 @@ use vfs_core::geodesy::{Geodetic, distance_bearing};
 use vfs_core::math::{DEG, wrap360};
 use vfs_core::types::{SensorFrame, SimulationSnapshot};
 use vfs_model::Interaction;
+use vfs_ui::AirportChoice;
 use vfs_world::airports::Airport;
 use vfs_world::catalogue::{catalogue, table::Kind};
 use vfs_world::magnetic::{Field, MagneticModel};
@@ -18,6 +19,7 @@ use vfs_world::radio::{Course, InUse, Place};
 use vfs_world::stations::{LandingAid, stations, table::StationRow};
 
 use crate::cockpit::Cockpit;
+use crate::places;
 
 const NM: f64 = 1_852.0;
 /// The years the bundled model is good for. Any other date is given the nearest of them.
@@ -69,6 +71,8 @@ pub enum Pressed {
     /// It isn't the panel's.
     Elsewhere,
     Panel,
+    /// The GPS's direct-to button, for which a place has to be asked.
+    DirectTo,
 }
 
 fn knob(interaction: &Interaction) -> Option<Knob> {
@@ -241,6 +245,9 @@ impl Panel {
             return if on_panel(control) { Pressed::Panel } else { Pressed::Elsewhere };
         };
         knob.press(avionics);
+        if knob == Knob::DirectTo {
+            return Pressed::DirectTo;
+        }
         self.held = Some(Held { knob, interaction: control.clone(), cursor: at, part: 0.0 });
         Pressed::Panel
     }
@@ -262,6 +269,16 @@ impl Panel {
         if let Some(held) = self.held.take() {
             held.knob.release(avionics);
         }
+    }
+}
+
+/// The leg from `here` to `place`, an airport or a station.
+fn direct(place: &AirportChoice, here: Geodetic) -> DirectTo {
+    DirectTo {
+        ident: place.icao.clone(),
+        from: here,
+        to: places::position(place),
+        airport: place.station.is_none(),
     }
 }
 
@@ -299,6 +316,16 @@ impl Cockpit {
 
     pub fn press_panel(&mut self, control: &Interaction, at: (f64, f64)) -> Pressed {
         self.panel.press(&mut self.atlas.avionics, control, at)
+    }
+
+    /// Whether the GPS has power, to be asked for a place.
+    pub fn gps_powered(&self) -> bool {
+        self.atlas.readings.power.gps
+    }
+
+    /// Sends the GPS direct to `place` from `here`.
+    pub fn fly_direct(&mut self, place: &AirportChoice, here: Geodetic) {
+        self.atlas.avionics.direct = Some(direct(place, here));
     }
 
     pub fn drag_panel(&mut self, to: (f64, f64), fine: bool) {
@@ -597,7 +624,9 @@ mod tests {
             let mut panel = Panel::default();
             // Pressed and let go, turned by the wheel, and dragged: between them each one moves.
             let before = avionics.clone();
-            assert_eq!(panel.press(&mut avionics, control, (0.0, 0.0)), Pressed::Panel, "{node}");
+            let asks = knob(control) == Some(Knob::DirectTo);
+            let does = if asks { Pressed::DirectTo } else { Pressed::Panel };
+            assert_eq!(panel.press(&mut avionics, control, (0.0, 0.0)), does, "{node}");
             let pressed = avionics != before;
             panel.release(&mut avionics);
             avionics = before.clone();
@@ -613,8 +642,13 @@ mod tests {
             assert!(says.starts_with(&control.label), "{node}: {says}");
             match (knob(control), pressed, turned, dragged) {
                 (None, false, false, false) => nothing.push(control.channel.as_str()),
-                // Its place has to be asked for.
-                (Some(Knob::DirectTo), false, false, false) => worked.push(node),
+                (Some(Knob::DirectTo), false, false, false) => {
+                    let place =
+                        AirportChoice { icao: "KDEN".to_owned(), at: [39.9, -104.7], ..Default::default() };
+                    avionics.direct = Some(direct(&place, Geodetic { lat: 0.76, lon: -1.9, altitude: 0.0 }));
+                    assert!(describe(&avionics, control).unwrap().ends_with(": KDEN"));
+                    worked.push(node);
+                }
                 (Some(_), true, false, true) | (Some(_), false, true, true) => worked.push(node),
                 other => panic!("{node}: {other:?}"),
             }
