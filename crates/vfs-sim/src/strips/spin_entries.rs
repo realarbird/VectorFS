@@ -110,17 +110,18 @@ pub(super) fn the_copy(h: &Harness) -> Result<(Harness, f64), FlightError> {
     let mut a = h.a.clone();
     a.payload_mass = PAYLOAD_KG;
     a.power *= POWER_RATIO;
-    at_the_quarter_chord(h, a, FUEL_KG)
+    behind_the_quarter_chord(h, a, FUEL_KG, 0.0)
 }
 
-/// `h` flown as `a`, its airframe moved along x to put the CG with `fuel` at the wing's quarter
-/// chord, and how far it moved.
-fn at_the_quarter_chord(
+/// `h` flown as `a`, its airframe moved along x to put the CG with `fuel` `aft` meters behind the
+/// wing's quarter chord, and how far it moved.
+fn behind_the_quarter_chord(
     h: &Harness,
     a: vfs_core::types::AircraftDefinition,
     fuel: f64,
+    aft: f64,
 ) -> Result<(Harness, f64), FlightError> {
-    let by = mass_properties(&a, fuel).cg[0] - quarter_chord_x(h);
+    let by = mass_properties(&a, fuel).cg[0] + aft - quarter_chord_x(h);
     let mut d = h.d.clone();
     for panel in d.surfaces.iter_mut().flat_map(|s| &mut s.panels) {
         panel.root_leading_edge_m[0] += by;
