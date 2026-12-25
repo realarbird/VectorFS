@@ -1,7 +1,5 @@
 # command: cargo test --release --locked -p vfs-sim --lib report_the_lead_s_creep_by_its_ground -- --ignored --nocapture
-# on: 98ddb627, started 23:09 UTC
-    Finished `release` profile [optimized + debuginfo] target(s) in 0.10s
-     Running unittests src/lib.rs (.cache/runtime/target/claude2-b/release/deps/vfs_sim-98138784198dac43)
+# on: 98ddb627, started 23:19 UTC, again in full: the first try, c0810a36, was cut off by my own time limit after part 1
 
 running 1 test
 the app's at 0 m: Water, friction 0.08, 0 m
@@ -187,4 +185,65 @@ flat asphalt, 1 rounds: 0.026 m and 0.003° at most
 flat asphalt, 8 rounds: 0.026 m and 0.003° at most
   120: 0.014 m, +0.002°; nose 4.666 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.825 N s, -0.07 +0.04 held 0.0000 mm/s; right 6.615 N s, -0.06 +0.01 held 0.0000 mm/s
   240: 0.016 m, +0.002°; nose 4.829 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.735 N s, -0.08 +0.04 held 0.0000 mm/s; right 6.526 N s, -0.07 +0.01 held 0.0000 mm/s
-  360: 0.018 m, +0.002°; nose 5.002 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.642 N s, -0.09 +0.04 held 0.0000 mm/s; right 6.433 N s# exit 124, ended 23:19 UTC
+  360: 0.018 m, +0.002°; nose 5.002 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.642 N s, -0.09 +0.04 held 0.0000 mm/s; right 6.433 N s, -0.08 +0.01 held 0.0000 mm/s
+  480: 0.020 m, +0.002°; nose 5.210 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.529 N s, -0.10 +0.04 held 0.0000 mm/s; right 6.322 N s, -0.10 +0.01 held 0.0000 mm/s
+  600: 0.021 m, +0.002°; nose 5.441 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.401 N s, -0.12 +0.04 held 0.0000 mm/s; right 6.197 N s, -0.12 +0.01 held 0.0000 mm/s
+  720: 0.023 m, +0.002°; nose 5.670 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.266 N s, -0.13 +0.04 held 0.0000 mm/s; right 6.064 N s, -0.13 +0.01 held 0.0000 mm/s
+  840: 0.024 m, +0.002°; nose 5.866 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.134 N s, -0.15 +0.04 held 0.0000 mm/s; right 5.934 N s, -0.15 +0.01 held 0.0000 mm/s
+  960: 0.025 m, +0.002°; nose 6.001 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.024 N s, -0.15 +0.04 held 0.0000 mm/s; right 5.826 N s, -0.15 +0.01 held 0.0000 mm/s
+  1080: 0.024 m, +0.002°; nose 6.054 N s, +0.00 +0.00 held 0.0000 mm/s; left 5.965 N s, -0.14 +0.04 held 0.0000 mm/s; right 5.769 N s, -0.14 +0.01 held 0.0000 mm/s
+  1200: 0.023 m, +0.002°; nose 6.024 N s, +0.00 +0.00 held 0.0000 mm/s; left 5.969 N s, -0.13 +0.04 held 0.0000 mm/s; right 5.773 N s, -0.13 +0.01 held 0.0000 mm/s
+  1320: 0.022 m, +0.002°; nose 5.928 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.020 N s, -0.12 +0.04 held 0.0000 mm/s; right 5.825 N s, -0.12 +0.01 held 0.0000 mm/s
+  1440: 0.020 m, +0.002°; nose 5.779 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.102 N s, -0.11 +0.04 held 0.0000 mm/s; right 5.907 N s, -0.11 +0.01 held 0.0000 mm/s
+  1560: 0.018 m, +0.002°; nose 5.589 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.205 N s, -0.09 +0.04 held 0.0000 mm/s; right 6.010 N s, -0.09 +0.01 held 0.0000 mm/s
+  1680: 0.016 m, +0.002°; nose 5.368 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.327 N s, -0.08 +0.04 held 0.0000 mm/s; right 6.131 N s, -0.08 +0.01 held 0.0000 mm/s
+  1800: 0.015 m, +0.003°; nose 5.134 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.466 N s, -0.06 +0.04 held 0.0000 mm/s; right 6.268 N s, -0.06 +0.01 held 0.0000 mm/s
+M7's on the app's at 0 m: 1 of 48 past 0.5 m or 1°, 0 paused; 0.864 m and 3.882° at most
+  25 kt from 135°, cold and dark: 0.864 m, 3.882°
+M7's on the app's at 1 m: 0 of 48 past 0.5 m or 1°, 0 paused; 0.025 m and 0.011° at most
+M7's on the app's at 2000 m: 0 of 48 past 0.5 m or 1°, 0 paused; 0.021 m and 0.009° at most
+M7's on flat water: 1 of 48 past 0.5 m or 1°, 0 paused; 0.864 m and 3.886° at most
+  25 kt from 135°, cold and dark: 0.864 m, 3.886°
+M7's on flat grass: 0 of 48 past 0.5 m or 1°, 0 paused; 0.025 m and 0.011° at most
+M7's on flat asphalt: 0 of 48 past 0.5 m or 1°, 0 paused; 0.026 m and 0.011° at most
+the players' on the app's at 0 m: 15 of 48 past 0.5 m or 1°, 0 paused; 2.527 m and 2.146° at most
+  10 kt from 0°, idle: 0.579 m, 0.095°
+  10 kt from 90°, idle: 0.561 m, 0.082°
+  10 kt from 315°, idle: 0.546 m, 0.070°
+  25 kt from 0°, idle: 2.311 m, 1.083°
+  25 kt from 0°, cold and dark: 2.116 m, 1.099°
+  25 kt from 90°, idle: 2.527 m, 2.146°
+  25 kt from 90°, cold and dark: 2.259 m, 1.322°
+  25 kt from 135°, idle: 1.601 m, 0.464°
+  25 kt from 135°, cold and dark: 1.007 m, 1.104°
+  25 kt from 180°, idle: 0.719 m, 0.042°
+  25 kt from 180°, cold and dark: 0.872 m, 0.093°
+  25 kt from 270°, idle: 0.822 m, 0.032°
+  25 kt from 270°, cold and dark: 0.989 m, 0.203°
+  25 kt from 315°, idle: 1.943 m, 0.281°
+  25 kt from 315°, cold and dark: 1.164 m, 0.039°
+the players' on the app's at 1 m: 0 of 48 past 0.5 m or 1°, 0 paused; 0.476 m and 0.180° at most
+the players' on the app's at 2000 m: 0 of 48 past 0.5 m or 1°, 0 paused; 0.392 m and 0.145° at most
+the players' on flat water: 15 of 48 past 0.5 m or 1°, 0 paused; 2.527 m and 2.146° at most
+  10 kt from 0°, idle: 0.579 m, 0.095°
+  10 kt from 90°, idle: 0.561 m, 0.082°
+  10 kt from 315°, idle: 0.546 m, 0.070°
+  25 kt from 0°, idle: 2.311 m, 1.083°
+  25 kt from 0°, cold and dark: 2.116 m, 1.099°
+  25 kt from 90°, idle: 2.527 m, 2.146°
+  25 kt from 90°, cold and dark: 2.259 m, 1.322°
+  25 kt from 135°, idle: 1.601 m, 0.464°
+  25 kt from 135°, cold and dark: 1.007 m, 1.115°
+  25 kt from 180°, idle: 0.719 m, 0.042°
+  25 kt from 180°, cold and dark: 0.872 m, 0.093°
+  25 kt from 270°, idle: 0.822 m, 0.032°
+  25 kt from 270°, cold and dark: 0.989 m, 0.203°
+  25 kt from 315°, idle: 1.943 m, 0.281°
+  25 kt from 315°, cold and dark: 1.164 m, 0.039°
+the players' on flat grass: 0 of 48 past 0.5 m or 1°, 0 paused; 0.476 m and 0.180° at most
+the players' on flat asphalt: 0 of 48 past 0.5 m or 1°, 0 paused; 0.258 m and 0.155° at most
+test strips::ground_pauses::report_the_lead_s_creep_by_its_ground ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 683 filtered out; finished in 1492.32s
+
+# exit 0, ended 23:44 UTC
