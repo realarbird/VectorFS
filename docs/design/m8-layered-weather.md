@@ -1,6 +1,7 @@
 # M8: more than one layer of cloud
 
-Status: a plan, 25 December 2026, part C of the lead's brief of 24 December. **A note only.** The look is the
+Status: a plan, 25 December 2026, part C of the lead's brief of 24 December. **The first step of its order of work is under
+way,** at the lead's word: the layers as data, which nothing draws yet. The look is the
 user's to approve, and its cost has to be measured on the user's Mac. The wind the airplane feels belongs to
 M7, and nothing here changes it.
 
@@ -127,15 +128,15 @@ nothing else running (lavapipe, which draws on the processor), medians of five f
    the plan's 28 ms at the 99th percentile still held. Past that, the third layer goes first.
 3. **Cloud from the model where no station reports.** Default: on with live weather. It's a forecast, so it can be
    wrong, and the weather panel says where each layer came from.
-4. **The download.** Default: 0.7 MB an hour, only with live weather on.
+4. **The download.** Default: 1.0 MB an hour, only with live weather on (0.7 for the clouds and 0.3 for their heights).
 
 ## Gates (frozen before code)
 
 1. **One layer is drawn as it is today,** bit for bit, on every picture the tests compare, with no cost
    beyond the noise.
-2. **The decoder** gives the same values as ecCodes for all nine fields of three runs, to half the packing's
-   step, and the same missing points. A cut, changed or oversized message is refused, with no panic and no more
-   than 64 MB allocated.
+2. **The decoder** gives the same values as ecCodes for all thirteen fields of three runs, to half the packing's
+   step, and the same missing points. A cut or oversized message is refused. A changed one is refused, or gives only values
+   that its field can have, since the format has no checksum. None panics or has more than 64 MB allocated.
 3. **The layers** for 40 real reports, listed in the test with what each should give, and for each: in order,
    none overlapping, 150 m thick at least, and their covers adding up to the report's within 0.02.
 4. **Order:** two overcast layers seen from under, between and above show only the nearer one.
@@ -163,6 +164,44 @@ let over a station's report (7).
    polished.
 3. The pictures for the user.
 4. The model away from stations.
+
+## The first step, in detail (written before its code)
+
+**Three things are changed from the plan above, before any code or result:**
+- **Thirteen fields, not nine.** The model gives a cloud's base and top as pressures, and the plan didn't say how they become
+  heights. I tried it against the model's own heights, at 1°, for two runs (area-weighted root mean square, m):
+
+  | Heights from | 925 mb | 700 mb | 400 to 300 mb | 200 mb | More to fetch |
+  | --- | --- | --- | --- | --- | --- |
+  | The standard atmosphere | 113 | 189 | 493 at 300 | 583 | none |
+  | The same, from the model's sea-level pressure | 38 | 148 | 473 at 300 | 568 | 84 KB |
+  | **That, and the model's heights of 850, 500 and 250 mb** | **4** | **12** | **14 to 17** | **53** | **0.3 MB** |
+
+  Between those levels, what's added to the standard atmosphere's height goes with the pressure's logarithm. The worst point is
+  78 m off up to 300 mb and 122 m at 200. So the fetch is 1.0 MB an hour, not 0.7 (choice 4).
+- **Gate 2 can't ask that every changed message is refused.** GRIB2 has no checksum, so a changed value is still a value.
+- **Rule 1 over a full layer.** The covers can't say what's above one, so a layer reported there has its cover as reported.
+
+**The parts,** in `vfs-world`, with no new dependency and nothing wired to the app:
+1. `clouds.rs`: a layer is its base and top in metres over the sea, its own cover, and whether a report or the model gave it.
+   From a report's layers and the station's height, by rules 1 to 3, at most three. Then rule 4's from the model.
+2. `clouds/grib.rs`: the decoder. It takes only what these fields are: the 1° global grid from 90° N and 0° E, template 3.0,
+   packing 5.3 of the first or second order with no missing-value groups, a bitmap or none. Anything else is refused by
+   name. The grid's size is fixed, so a message can't ask for more memory than that.
+3. `clouds/gfs.rs`: the `.idx` lines to byte ranges, the thirteen fields to one table by place, and the clouds over a place at a
+   time. Between points, cover is linear in both directions, and a base or top is taken over the points that have one. The same
+   goes for time.
+4. The fetch and its cache come with the step that first shows them, so this one downloads nothing in the app.
+
+**What decides a layer, where the plan left it open:**
+- A layer whose own cover is under 0.02 is no layer.
+- Low, middle and high are the model's own: under 642 mb's height, up to 350 mb's, and over that. A report's layer takes the
+  thickness of the class its base is in.
+- An automated report is one with `AUTO` in it.
+
+**Fixtures.** Three messages, cut from real files: a cover, a base with a bitmap, and a height. The thirteen fields of three
+runs are 3 MB, so that check runs from files outside the repository, as the far north's real tiles do, and its reference is
+a hash of ecCodes' values in the test.
 
 ## Questions for the lead
 
