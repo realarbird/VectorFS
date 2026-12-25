@@ -1,0 +1,19 @@
+The heading hold on the strips (89-heading-hold-probe.patch, release, on the cloud VM): trimmed at sea level with full
+fuel, a 3 degrees/s roll rate added, then 60 s with the autopilot holding the heading alone.
+
+before the revision (the profile of 74d149f7)
+75 kt flaps 0: largest bank each 5 s: 0.37 0.18 0.14 0.09 0.06 0.04 0.03 0.03 0.02 0.02 0.01 0.01
+70 kt flaps 0: largest bank each 5 s: 0.44 0.36 0.34 0.35 0.36 0.38 0.39 0.40 0.42 0.43 0.45 0.47
+65 kt flaps 0: largest bank each 5 s: 0.54 0.72 1.06 1.60 1.97 2.02 2.06 2.06 2.06 2.07 2.07 2.07
+60 kt flaps 0: largest bank each 5 s: 0.72 1.78 2.55 3.07 3.61 4.31 5.31 6.57 8.11 9.58 12.13 15.00
+60 kt flaps 30: largest bank each 5 s: 0.54 0.39 0.32 0.30 0.27 0.24 0.23 0.20 0.19 0.16 0.15 0.14
+
+after it, part A alone
+75 kt flaps 0: largest bank each 5 s: 0.46 0.21 0.15 0.09 0.06 0.04 0.03 0.02 0.02 0.02 0.01 0.01
+70 kt flaps 0: largest bank each 5 s: 0.55 0.42 0.37 0.36 0.36 0.36 0.35 0.35 0.35 0.34 0.34 0.34
+65 kt flaps 0: largest bank each 5 s: 0.67 0.82 1.21 1.72 1.92 1.96 1.99 2.00 2.00 2.00 2.00 2.00
+60 kt flaps 0: largest bank each 5 s: 0.87 1.92 2.58 3.12 3.68 4.46 5.54 7.39 8.86 10.60 13.33 18.70
+60 kt flaps 30: largest bank each 5 s: 0.70 0.48 0.35 0.31 0.25 0.22 0.20 0.16 0.14 0.11 0.10 0.08
+
+the current model, before the revision (it doesn't read the profile), at 65 kt flaps 0: 0.31 0.04 0.03 0.02 0.02 0.02
+0.02 0.02, then off at 40.2 s for low vacuum: its entry wasn't trimmed, so it slowed down with the throttle closed.

@@ -1,0 +1,43 @@
+diff --git a/crates/vfs-sim/src/strips/gate_s.rs b/crates/vfs-sim/src/strips/gate_s.rs
+index 86d69e24..b7498d68 100644
+--- a/crates/vfs-sim/src/strips/gate_s.rs
++++ b/crates/vfs-sim/src/strips/gate_s.rs
+@@ -984,3 +984,38 @@ fn report_5_the_tick_s_cost() {
+         }
+     }
+ }
++
++#[test]
++fn probe_ap_roll() {
++    let _admit = Admit::new();
++    let legacy = trainer_m7_ground();
++    for (kt, flaps) in [(75.0, 0.0), (70.0, 0.0), (65.0, 0.0), (60.0, 0.0), (60.0, 1.0)] {
++        for strips in [true] {
++            let (a, mut s, c) = if strips {
++                let a = installation(false);
++                let (f, c) = trimmed_with_systems(kt, flaps);
++                let s = public(&a, &f.state, &f.memory);
++                (a, s, c)
++            } else {
++                let at = condition(kt, FULL_FUEL, 0.0);
++                let (r, rc) = create_state_with_systems(&trainer_with_systems(), &env(), &at, flaps, SystemsInitialCondition::Running).unwrap();
++                let model = legacy.flight_model.as_ref().unwrap();
++                let s = SimulationState { flight_model: Some(FlightModelState {
++                    ground: Some(ground_live::parked_memory(&legacy, model.ground.as_ref().unwrap()).unwrap()), wind: None, strips: None }), ..r };
++                (legacy.clone(), s, rc)
++            };
++            s.omega[0] += 3.0 * DEG;
++            let mut e = match SimulationEngine::from_state(env(), s, c, a) { Ok(e) => e, Err(x) => { println!("PROBE {kt} {flaps:.2} strips {strips}: {x}"); continue } };
++            e.paused = false;
++            hold(&mut e);
++            let mut peaks = vec![]; let mut m = 0.0f64;
++            for t in 0..60 * 120 {
++                fly(&mut e, 1);
++                m = m.max((e.snapshot().unwrap().sensors.roll / DEG).abs());
++                if t % 600 == 599 { peaks.push(format!("{m:.2}")); m = 0.0; }
++                if !e.ap.enabled { let f = e.snapshot().unwrap(); let q = &f.sensors; peaks.push(format!("OFF at {:.1} s: valid {} wow {} stall {:.2} ias {:.1} roll {:.2} el {:.3}/{:.3} ail {:.3}/{:.3} alt {:.0} volts {:?}", t as f64 / 120.0, q.valid, q.weight_on_wheels, q.stall, q.ias, q.roll/DEG, e.controls.elevator, c.elevator, e.controls.aileron, c.aileron, q.altitude_indicated, f.systems.as_ref().map(|s| format!("{:?}", s.annunciators)))); break; }
++            }
++            println!("PROBE {kt} kt flaps {:.0} {}: largest bank each 5 s: {}", flaps * 30.0, if strips { "strips" } else { "legacy" }, peaks.join(" "));
++        }
++    }
++}
