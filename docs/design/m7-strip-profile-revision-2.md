@@ -266,3 +266,12 @@ If either fails, I stop and tell the lead. If both pass, the tables go into the 
 - **If it fails any,** no sixth form is tried. Form 5 goes to Antigravity with check a recorded as failed (one aileron down, in negative lift, 0.028 at most), and R4 to R8 run on form 5.
 
 **My prediction, before the run: it fails a, and I should have seen that before I offered it.** With an aileron 19 or 20° down the stall is 4.9 and 4.6° from no lift, which is nearer than 5°. So there it's form 5 to the letter, and form 5 falls there by 0.019 and 0.028. The rest should pass: with 10° of elevator it's form 3, which passed gates 3 and 4.
+
+**As run** (run 175, on `59827350` with the trial kept as a patch, committed unread): **it fails a,** for one aileron 16 to 20° down in negative lift, by 0.028 at most and the same as form 5 at 19 and 20°. My prediction held.
+
+| | Mirror (R2) | Gate 3 | Gate 4 | a | b | Moves the tail's lift, 10° of elevator: mean, most |
+| --- | --- | --- | --- | --- | --- | --- |
+| Form 5 | passes | passes | passes | **fails, 13 to 20°, 0.028 at most** | passes | 0.007, 0.038 |
+| The last trial | passes | passes | passes | **fails, 16 to 20°, 0.028 at most** | passes | 0.016, 0.048 |
+
+**So form 5 stands, by the rule above.** It goes to Antigravity with check a recorded as failed, and the tables go into the profile for R4 to R8.
