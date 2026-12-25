@@ -350,7 +350,7 @@ Claude chats at work. The split:
   - **The gray ground's fix is on the lane and on main, `dae71d04`** (Claude3's `9f4bdf20`, m8-imagery-gaps.md, read and approved by the lead). Its code is `cec61fee`'s: full verify, 84 results, 1,513 passed, 0 failed, 140 ignored; the cross-check is clean for Windows and macOS.
   - **On the lane since 08:47 UTC, `b6aa549c`, and not on main:** the autopilot's buttons (approved, bus `995df94f`), Claude3's fix of seven far-north runways' heights (`64600a35`, approved by the lead), and Claude2's branch through 7a (`f6d02ffc`, approved, bus `12f4dad1`). Its code is `e24b6ecc`'s: full verify, 84 results, 1,547 passed, 0 failed, 155 ignored; the cross-check is clean for Windows and macOS. It needs the user's yes to reach main.
     **In review with Antigravity:** Claude2's one request (the ground's pauses, the altitude hold, the second profile revision, and the test-only code behind them, `9f60bfed`), bus `d0536b38`, 13 questions; and the held-out rows' pick, bus `60fcaed7`. The lead added one thing to the pauses' gate GG6: no tick adds more than 21 rounds in all.
-    The test-only code lands once it's approved and the lead's full verify and cross-check on `9f60bfed` pass. **Claude2 meanwhile** looks at the pitch in a turn, the gap m7-wing-in-the-turn.md left open and the next suspect for the stuck spin (G6). Its note, m7-pitch-in-the-turn.md (`8f64e8fd`, on its branch), has the test and its predictions and no code yet.
+    The test-only code lands once it's approved and the lead's full verify and cross-check on `9f60bfed` pass. **Claude2 meanwhile** looks at the pitch in a turn, the gap m7-wing-in-the-turn.md left open and the next suspect for the stuck spin (G6). Its note, m7-pitch-in-the-turn.md (`073641fa`, on its branch, unreviewed), has the best lead yet: a stalled strip should feel the wind along its span too (NACA TN 2445), and ours drops it. Six of its ten predictions failed, its trial rule goes too far past α 55° and is wrong on the fin, and it isn't proposed. Next: a source past 45°, then where the wing's extra force acts. No flights until the rule is settled.
     Antigravity's rulings: crash rule A, with C2 recorded as failed; gate 3's ALT-alone failure stays recorded until the altitude hold's fix, and NAV and APR wait for it; the app's 70 kt refusal stands alone.
   - **The 172S handbook is here** (25 December, 08:43 UTC, a link the user passed on; no photos needed). m7-calibration-candidates.md lists 560 cells for Antigravity to pick the held-out rows
     from, by place and not by value, with a script that seals the pick. The lead has seen none of the 560 values and must not. Next: Antigravity's review and its hash.
@@ -381,11 +381,11 @@ Claude chats at work. The split:
   - **Claude3's autopilot buttons are finished** (`0985fca8`, as run in `c4a25e57`, m8-autopilot-buttons.md; full verify 1,501 passed, 0 failed) and the lead has
     reviewed the code. Antigravity has two questions (bus `6d2b71e2`): whether they land with gate 3's ALT failing, and whether the app's refusal
     under 70 kt stays in place of step 7's item 5. They land after its answer.
-  - **Claude3's far-north terrain is reviewed and approved by the lead, with one fix before it lands** (`b5ff5a00`, m8-arctic-terrain.md; 25 December, 09:22 UTC). It isn't the flight model, so the
-    user's word that a Claude chat may review covers it. The fix: a replay whose runways differ is promised a minute once its tiles are here, and the count also runs while
-    they're still coming. It lands once Claude3 sends the fix with a full verify and a cross-check, **and the user has seen the before and after pictures** (sent 09:06 UTC, no answer yet).
-    The lead ran none of its gates, only read them. **An older fault it turned up:** Maniitsoq's runway (BGMQ) is at -9 and -12 m in the airport database, and the airport is at 27.7 m.
-    Its height came from the sea bed under a gap in ArcticDEM. Claude3 has it, as a small change of its own.
+  - **Claude3's far-north terrain is reviewed and approved by the lead** (`b5ff5a00` with its fix `06264f2d`, m8-arctic-terrain.md; 25 December, 09:28 UTC). It isn't the flight model, so the
+    user's word that a Claude chat may review covers it. The lead read the code and ran none of its gates. It lands once Claude3 sends a clean full verify and cross-check on `06264f2d`,
+    **and the user has seen the before and after pictures** (sent 09:06 UTC, no answer yet).
+    **An older fault it turned up:** Maniitsoq's runway (BGMQ) is at -9 and -12 m in the airport database, and the airport is at 27.7 m. Its height came from the sea bed under a gap in
+    ArcticDEM. Claude3 mends that next, as a commit of its own.
   - **Claude3 goes on with** that. Layered
     clouds (m8-layered-weather.md) and the autopilot's NAV and APR (m8-autopilot-nav-approach.md) are planned.
   - **Found: the autopilot's altitude hold settles off its altitude once the speed changes,** by 132 ft high after a climb at 95 kt. Its target pitch
