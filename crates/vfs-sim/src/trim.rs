@@ -167,8 +167,8 @@ pub fn create_state_with_systems(
     settle_strips(a, env, &mut state, &controls)?;
     Ok((state, controls))
 }
-/// How long [`stood`] stands an airplane in still air, s.
-const STANDS_S: f64 = 5.0;
+/// How long [`stood`] stands an airplane in still air, s: its gear has all but stopped moving by then.
+const STANDS_S: f64 = 3.0;
 /// `start`, a start on its wheels and its brakes, as it is once it has stood in still air for
 /// [`STANDS_S`]: at rest, with its weight on its wheels, so that a wind finds tires that grip
 /// (docs/design/m8-runway-start-in-wind.md). Only how it stands comes from that time. Its clock, fuel,
@@ -618,7 +618,7 @@ mod tests {
                 let calm = windy(0.0, 70.0, false);
                 let mut engine = SimulationEngine::from_state(calm, s.clone(), c, a.clone()).unwrap();
                 engine.paused = false;
-                for _ in 0..600 {
+                for _ in 0..(STANDS_S / crate::dynamics::PHYSICS_DT).round() as u32 {
                     assert!(!engine.step().unwrap().paused, "{condition:?}");
                 }
                 let (there, e) = (stood(&a, &env, &s, &c), &engine.state);

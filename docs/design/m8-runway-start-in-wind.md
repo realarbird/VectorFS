@@ -156,3 +156,12 @@ At `35a64502`, committed unread (`m8-runs/runway-start-v1.txt` to `-v6.txt`).
 | V9 | The same 5 s | `stood` gives the same state, to the bit, as 600 of the engine's own steps: the three models, both starts | Pass |
 
 V1 to V7 are run again on it. By V9 nothing but V7 should change.
+
+## Again, on the engine's ticks alone: V7 still fails, and 3 s is tried once
+
+At `76292b6d`. V9 passes, and V1, V2, V3 and V6 come out line for line as before. **V7 still fails:** 1.16 s for the players' airplane and 1.36 s for M7's. The window waits for that second when a flight starts.
+
+**So `stood` goes from 5 s to 3 s, tried once** (written before its run). The gear's swing is down to 0.2° a second by then, and the handover stops it. The gates and their limits stay as they are.
+
+- **I expect** V7 at 0.7 to 0.85 s, V1, V2 and V6 to pass, and V3 to pass in its three cases with a pitch within 0.05°.
+- **If V1, V2, V6 or one of V3's three cases fails at 3 s,** it goes back to 5 s, V7 is recorded as failed, and no other length is tried.

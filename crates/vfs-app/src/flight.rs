@@ -1627,7 +1627,7 @@ mod tests {
     }
 
     /// Gates V3, V4 and V7: a start in still air doesn't move or drop, a start in wind is the one
-    /// without its 5 s in everything but how it stands, and the 5 s cost little.
+    /// that hasn't stood in everything but how it stands, and standing costs little.
     #[test]
     fn a_runway_start_has_already_stood_on_its_wheels() {
         use vfs_core::math::{dot, rotate, sub, unit};
@@ -1664,7 +1664,7 @@ mod tests {
             let rocks = model == Model::Systems && condition == SystemsInitialCondition::Running;
             let most = if rocks { 0.25 } else { 0.1 };
             assert!(rise < 0.01 && nod < most, "{what}: {rise} m, {nod} degrees");
-            // V4, against the same start before its 5 s.
+            // V4, against the same start before it has stood.
             let env = field(20.0);
             let began = std::time::Instant::now();
             let (windy, _) = engine(env.clone(), &start, condition, model).expect("an engine");
