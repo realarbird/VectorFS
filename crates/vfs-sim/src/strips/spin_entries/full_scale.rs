@@ -18,11 +18,11 @@ const MEASURED: [(f64, [[f64; 2]; 3]); 6] = [
 ];
 const BETA: f64 = 8.0;
 /// Where the tunnel took its moments, in mean chords from the leading edge.
-const THEIR_CENTER: f64 = 0.137;
+pub(super) const THEIR_CENTER: f64 = 0.137;
 
 /// One state's C_Y, C_n and C_l, whole and without the fin, about a tunnel's center, in mean
 /// chords from the leading edge, in axes turned by `alpha` from the body's.
-fn theirs(x: &Loads, their_center: f64, alpha: f64, span: f64) -> [[f64; 2]; 3] {
+pub(super) fn theirs(x: &Loads, their_center: f64, alpha: f64, span: f64) -> [[f64; 2]; 3] {
     // The tunnel's center on ours: from the wing's quarter chord, at the datum's height.
     let center = 0.12 + (0.25 - their_center) * 1.514;
     let (arm_x, arm_z) = (x.cg[0] - center, x.cg[2]);

@@ -31,11 +31,13 @@ pub(super) type Four = [f64; 4];
 /// The loads at `s`, whole and by [`PARTS`], and each strip of the tail's and the fin's α_e and its
 /// stall's, °.
 pub(super) struct Loads {
-    all: Four,
+    pub(super) all: Four,
     pub(super) parts: [Four; 5],
     /// The CG they're about, body axes, m.
     pub(super) cg: Vec3,
-    tail: Vec<[f64; 2]>,
+    /// Each strip's α_e and its stall's, °, on the tail and the wing.
+    pub(super) tail: Vec<[f64; 2]>,
+    pub(super) wing: Vec<[f64; 2]>,
 }
 
 fn four(moment: Vec3, side: f64, qs: f64, a: &vfs_core::types::AircraftDefinition) -> Four {
@@ -58,17 +60,21 @@ pub(super) fn loads(
     }
     side[4] = h.split(env, s, c).expect("splits").force[1];
     side[3] = read.f.force[1] - side.iter().sum::<f64>();
-    let tail = sc.work[TAIL].records.iter().zip(&sc.work[TAIL].terms).zip(&h.p.systems[TAIL].strips);
-    Loads {
-        all: four(read.f.moment, read.f.force[1], qs, &h.a),
-        cg: read.f.cg,
-        parts: std::array::from_fn(|k| four(read.parts[k], side[k], qs, &h.a)),
-        tail: tail
+    let angles = |k: usize| {
+        let strips = sc.work[k].records.iter().zip(&sc.work[k].terms).zip(&h.p.systems[k].strips);
+        strips
             .map(|((r, terms), strip)| {
                 let stall = h.p.polars[strip.polar].alpha_max + terms.angle_shift;
                 [r.alpha_e / DEG, stall / DEG]
             })
-            .collect(),
+            .collect()
+    };
+    Loads {
+        all: four(read.f.moment, read.f.force[1], qs, &h.a),
+        cg: read.f.cg,
+        parts: std::array::from_fn(|k| four(read.parts[k], side[k], qs, &h.a)),
+        tail: angles(TAIL),
+        wing: angles(WING),
     }
 }
 
@@ -84,7 +90,7 @@ fn print_loads(x: &Loads) {
 }
 
 /// `s` with the surface `k` (the elevator, the aileron, the rudder) at `at`, rad.
-fn moved(s: &SimulationState, k: usize, at: f64) -> SimulationState {
+pub(super) fn moved(s: &SimulationState, k: usize, at: f64) -> SimulationState {
     let mut surfaces = s.surfaces;
     surfaces[k] = at;
     SimulationState { surfaces, ..s.clone() }
@@ -124,7 +130,7 @@ fn the_44a(h: &Harness, env: &EnvironmentSnapshot) -> Vec<(Flight, Controls, Sam
 }
 
 /// The last tick of gate 7 revision 1's P3, still spinning: its state is run 125's.
-fn the_p3(h: &Harness, env: &EnvironmentSnapshot) -> (Flight, Controls) {
+pub(super) fn the_p3(h: &Harness, env: &EnvironmentSnapshot) -> (Flight, Controls) {
     let spec = flights().into_iter().find(|s| s.id == "P3").expect("P3 is in the list");
     let record = gate7r1::fly(h, env, super::super::gate7::Model::Strips, &spec);
     let last = record.base.history.last().expect("its history");
