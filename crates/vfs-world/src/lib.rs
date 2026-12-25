@@ -6,6 +6,7 @@ pub mod airports;
 mod arctic;
 pub mod cache;
 pub mod catalogue;
+pub mod clouds;
 mod columns;
 pub mod dress;
 pub mod error;

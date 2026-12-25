@@ -1,7 +1,7 @@
 # M8: more than one layer of cloud
 
-Status: a plan, 25 December 2026, part C of the lead's brief of 24 December. **The first step of its order of work is under
-way,** at the lead's word: the layers as data, which nothing draws yet. The look is the
+Status: a plan, 25 December 2026, part C of the lead's brief of 24 December. **The first step of its order of work is
+built,** at the lead's word: the layers as data, which nothing draws yet. It waits for its full verify and review. The look is the
 user's to approve, and its cost has to be measured on the user's Mac. The wind the airplane feels belongs to
 M7, and nothing here changes it.
 
@@ -197,11 +197,41 @@ let over a station's report (7).
 - A layer whose own cover is under 0.02 is no layer.
 - Low, middle and high are the model's own: under 642 mb's height, up to 350 mb's, and over that. A report's layer takes the
   thickness of the class its base is in.
-- An automated report is one with `AUTO` in it.
+- An automated report is one with `AUTO` in it. One that isn't and has no clouds sees everything where it says `SKC` or `CLR`,
+  and to 5,000 ft where it says `CAVOK` or `NSC`, since those only say no cloud matters.
+- **Only what's before `TEMPO`, `BECMG`, `INTER`, `NOSIG` or `RMK` is the report.** The rest is a forecast or remarks. The app's
+  one layer reads the clouds there too: of 4,979 reports, 26 are drawn with cloud from after the report, and four of them
+  report no cloud that matters and get a ceiling. That's today's app and the simulation's weather, so this leaves it alone.
+- Cloud based 6,000 m or more over the station is drawn as the cirrus, as today. Of several, it's at the one with the most
+  cover and covers what they all do together. Where the report has any, the model's isn't used. *(The cover was the one layer's own
+  at first. Gate 3 failed on CYTE's `FEW180 SCT210 BKN240`, 0.64 of the sky for a report of 0.75, and this is the mend.)*
 
 **Fixtures.** Three messages, cut from real files: a cover, a base with a bitmap, and a height. The thirteen fields of three
-runs are 3 MB, so that check runs from files outside the repository, as the far north's real tiles do, and its reference is
-a hash of ecCodes' values in the test.
+runs are 3 MB, so that check runs from files outside the repository, as the far north's real tiles do. `scripts/clouds/reference.py`
+fetches them and writes ecCodes' values beside them, and works out the model's clouds over 500 places of each run apart
+from the Rust.
+
+### As run, the first step (25 December)
+
+| Gate | Result |
+| --- | --- |
+| 2 | Pass. All thirteen fields of three runs are ecCodes' values, to 0.003 Pa and 0.0005 m, which is single precision's rounding, with the same missing points. The model's clouds over 1,500 places, 3,011 layers, agree with the Python to 0.05 m and 1e-5 of cover. Of 1,200 messages with one octet changed, some are read as another value and none panics. Never more than 8 MB is held. One field takes 5 ms at most. |
+| 3 | Pass. 40 real reports, alone and under a made-up sky, give the layers the Python lists. In the Python, the covers add up for all 4,979 reports of that hour, and none has more than three layers under its cirrus. |
+| 11 | Not run yet. |
+
+**Planted bugs,** twelve of twelve caught:
+
+| Bug | Caught by |
+| --- | --- |
+| Cover taken as reported; tops not cut short; close layers not joined; the model let over a report; the forecast after a report read; a thunderstorm's layer missed | 3 |
+| The bitmap ignored; first differences for second | 2 |
+| The globe's seam; north for south; the sea-level pressure left out | `gfs.rs`'s own tests, and 2 with the outside files |
+| The groups' lengths unchecked | 2: a changed message then asks for all the memory there is |
+
+**Found in today's app, and not changed here:** its report parser misses a layer marked `CB` or `TCU`. Of the 4,979 reports
+60 have one, 11 of them have no other cloud and are drawn clear, and for six it's a ceiling. As with the forecast's clouds
+above, that's the simulation's weather too, as the web build had it, so changing it is the lead's to decide. These layers
+read both rightly.
 
 ## Questions for the lead
 

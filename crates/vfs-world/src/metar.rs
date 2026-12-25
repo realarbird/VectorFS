@@ -75,6 +75,13 @@ static MILES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(?:([0-9]+)\s+)?(P?
 static METRES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\s([0-9]{4})\s"));
 static CLOUDS: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(FEW|SCT|BKN|OVC|VV)([0-9]{3})\b"));
 
+/// The same with a kind of cloud after them.
+static CLOUDS_AND_KINDS: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"\b(FEW|SCT|BKN|OVC|VV)([0-9]{3})(?:CB|TCU)?\b"));
+
+/// What a report's forecast or its remarks start with.
+static AFTER: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(TEMPO|BECMG|INTER|NOSIG|RMK)\b"));
+
 fn number(text: &str) -> f64 {
     text.parse().expect("numeric METAR capture")
 }
@@ -119,6 +126,31 @@ fn isa_temperature(altitude_msl: f64) -> f64 {
         }
     }
     t
+}
+
+/// The cloud groups `groups` finds in a report's text, in capitals, as they come.
+fn clouds_in(groups: &Regex, text: &str) -> Vec<CloudLayer> {
+    let read = groups.captures_iter(text).map(|cloud| {
+        let coverage = match &cloud[1] {
+            "FEW" => 0.2,
+            "SCT" => 0.45,
+            "BKN" => 0.75,
+            _ => 1.0,
+        };
+        CloudLayer { amount: cloud[1].to_owned(), coverage, base_agl: number(&cloud[2]) * 100.0 * 0.3048 }
+    });
+    read.collect()
+}
+
+/// The part of a report that says what's there now, without the forecast and remarks after it.
+pub(crate) fn observed(text: &str) -> &str {
+    AFTER.find(text).map_or(text, |after| &text[..after.start()])
+}
+
+/// The clouds a report says are there now. `cloud_layers` is as the web build's was: it has those
+/// of the forecast after it too, and leaves out a thunderstorm's or a towering cumulus's.
+pub(crate) fn clouds_now(text: &str) -> Vec<CloudLayer> {
+    clouds_in(&CLOUDS_AND_KINDS, observed(text))
 }
 
 /// Decodes the same raw tokens, unit conversions and month-rollover rule as the TypeScript source.
@@ -175,18 +207,10 @@ pub fn parse_metar(
     }
     weather.cloud_coverage = 0.0;
     weather.cloud_base = 3000.0;
-    let mut cloud_layers = Vec::new();
-    for cloud in CLOUDS.captures_iter(&text) {
-        let coverage = match &cloud[1] {
-            "FEW" => 0.2,
-            "SCT" => 0.45,
-            "BKN" => 0.75,
-            _ => 1.0,
-        };
-        let base_agl = number(&cloud[2]) * 100.0 * 0.3048;
-        weather.cloud_coverage = max(weather.cloud_coverage, coverage);
-        weather.cloud_base = min(weather.cloud_base, base_agl);
-        cloud_layers.push(CloudLayer { amount: cloud[1].to_owned(), coverage, base_agl });
+    let cloud_layers = clouds_in(&CLOUDS, &text);
+    for layer in &cloud_layers {
+        weather.cloud_coverage = max(weather.cloud_coverage, layer.coverage);
+        weather.cloud_base = min(weather.cloud_base, layer.base_agl);
     }
     if text.contains("CAVOK") {
         weather.visibility = 50000.0;
