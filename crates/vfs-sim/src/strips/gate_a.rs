@@ -295,6 +295,9 @@ fn tr3_a_failed_trial_halves_the_step() {
         let r = trim_installed(&a, &env, &at);
         assert!(matches!(r, Err(SimError::AeroSolve { .. })), "evaluation {at_evaluation}: {r:?}");
     }
+    admit.fault(Some(Fault::OtherAtTrim(9)));
+    let other = trim_installed(&a, &env, &at);
+    assert!(matches!(other, Err(SimError::NonFinite("a planted error"))), "a trial's other error: {other:?}");
     admit.fault(Some(Fault::Trim(9)));
     let halved = trim_installed(&a, &env, &at).expect("it trims past a failed trial");
     println!("TR3: {} steps, and {} past a failed trial", plain.iterations, halved.iterations);

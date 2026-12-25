@@ -487,9 +487,9 @@ pub fn frame(
     frame_inner(s, c, env, a, false, forces)
 }
 
-/// The frame of an admitted flight model's state. `strips` is the strips' stall value, which the
-/// sensors' frame has read already, and their propeller, where the airframe is theirs: the legacy's surfaces are then
-/// not evaluated (docs/design/m7-strip-step5.md, item 7).
+/// The frame of an admitted flight model's state. Where the airframe is the strips', `strips` is
+/// their stall value, which the sensors' frame has read already, and their propeller's factors. The
+/// legacy's surfaces aren't evaluated then (docs/design/m7-strip-step5.md, item 7).
 pub(crate) fn frame_with_autopilot_legacy_view(
     s: &SimulationState,
     c: &Controls,

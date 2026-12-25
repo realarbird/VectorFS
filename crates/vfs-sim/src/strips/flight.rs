@@ -154,6 +154,12 @@ impl std::fmt::Display for FlightError {
     }
 }
 
+impl super::trim::FailedSolve for FlightError {
+    fn failed_solve(&self) -> bool {
+        matches!(self, FlightError::Strips(_) | FlightError::Sim(SimError::AeroSolve { .. }))
+    }
+}
+
 impl From<SimError> for FlightError {
     fn from(e: SimError) -> Self {
         FlightError::Sim(e)

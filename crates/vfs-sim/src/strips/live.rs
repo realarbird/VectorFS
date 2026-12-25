@@ -111,6 +111,8 @@ pub(crate) enum Fault {
     Snapshot,
     /// The trim's evaluation with this number, from 1: the first guess.
     Trim(u32),
+    /// The same, with an error that isn't the strips' own.
+    OtherAtTrim(u32),
 }
 
 pub(crate) fn fault_at(at: Fault) -> Result<(), SimError> {
@@ -120,6 +122,9 @@ pub(crate) fn fault_at(at: Fault) -> Result<(), SimError> {
             return Err(failed(Failure { system: WING, why: Why::Check }));
         }
         (Some(Fault::OtherAtStage(k)), Fault::Stage(stage)) if k == stage => {
+            return Err(SimError::NonFinite("a planted error"));
+        }
+        (Some(Fault::OtherAtTrim(k)), Fault::Trim(evaluation)) if k == evaluation => {
             return Err(SimError::NonFinite("a planted error"));
         }
         _ => {}

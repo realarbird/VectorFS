@@ -108,7 +108,8 @@ impl Autopilot {
         self.active = false;
         self.reference = None;
     }
-    /// An aircraft without the strips. The engine calls [`Autopilot::update_on`].
+    /// The controls at `s`, always with the bank gain of an aircraft without the strips, whatever is
+    /// flown: it isn't told which. The engine calls `update_on`, which reads the gain from the aircraft.
     pub fn update(
         &mut self,
         command: &mut AutopilotCommand,

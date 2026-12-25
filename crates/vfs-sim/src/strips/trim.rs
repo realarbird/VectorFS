@@ -44,15 +44,25 @@ pub(crate) struct Trimmed {
     pub(crate) x: [f64; 7],
 }
 
+/// Whether an error is the strips' own solve failing.
+pub(crate) trait FailedSolve {
+    fn failed_solve(&self) -> bool;
+}
+impl FailedSolve for SimError {
+    fn failed_solve(&self) -> bool {
+        matches!(self, SimError::AeroSolve { .. })
+    }
+}
+
 /// `trim_aircraft`'s statements in its order (trim.rs), generic over a derivatives function
 /// from a state, controls and the calm environment to the packed rates, with the flaps a fixed
 /// input: `controls.flaps = flaps` and `surfaces[3] = flaps × limits.flaps` (item 5, finding 3).
 /// At flaps 0 on the legacy's `derivatives` it is `trim_aircraft` (gate H item 9).
 ///
-/// It differs where the rates can fail, which the legacy's don't: a trial of the line search that
-/// fails is no improvement, and the step is halved. A failure at the first guess or in the Jacobian
-/// ends the trim with its own error (m7-strip-step7.md, item 3).
-pub(crate) fn trim_with<E: From<SimError>>(
+/// It differs where the rates can fail, which the legacy's don't: a trial of the line search whose
+/// solve fails is no improvement, and the step is halved. Any other error, and a failure at the
+/// first guess or in the Jacobian, ends the trim with its own error (m7-strip-step7.md, item 3).
+pub(crate) fn trim_with<E: From<SimError> + FailedSolve>(
     a: &AircraftDefinition,
     env: &EnvironmentSnapshot,
     p: &InitialCondition,
@@ -149,15 +159,19 @@ pub(crate) fn trim_with<E: From<SimError>>(
         let mut fraction = 1.0;
         while fraction >= 1.0 / 128.0 {
             let trial = bounds(std::array::from_fn(|i| x[i] + delta[i] * fraction));
-            if let Ok(rr) = residual(&trial) {
-                let ee = hypot(&rr);
-                if ee < error {
-                    x = trial;
-                    r = rr;
-                    error = ee;
-                    improved = true;
-                    break;
+            match residual(&trial) {
+                Ok(rr) => {
+                    let ee = hypot(&rr);
+                    if ee < error {
+                        x = trial;
+                        r = rr;
+                        error = ee;
+                        improved = true;
+                        break;
+                    }
                 }
+                Err(e) if e.failed_solve() => {}
+                Err(e) => return Err(e),
             }
             fraction /= 2.0;
         }
