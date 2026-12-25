@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 
 use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState, StripControl};
-use vfs_core::math::{DEG, Vec3, add, cross, norm, scale, smoothstep, sub};
+use vfs_core::math::{DEG, Vec3, add, cross, dot, norm, scale, smoothstep, sub};
 use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{AircraftDefinition, Controls, Weather};
 
@@ -298,6 +298,8 @@ pub(crate) enum Past90 {
     Faded,
     /// B: over to the section's own c_l, by smoothstep from 90° to this angle, °.
     Table(f64),
+    /// No circulation: the section by itself. Run 202's measure and not a repair.
+    Nothing,
 }
 
 const A: Past90 = Past90::Faded;
@@ -312,6 +314,7 @@ impl Past90 {
         }
         match self {
             Self::Today => today,
+            Self::Nothing => [0.0; 2],
             Self::Faded => today.map(|c| c * alpha.sin().powi(2)),
             Self::Table(end) => {
                 let (own, t) = (own(), smoothstep(quarter, end * DEG, alpha.abs()));
@@ -480,6 +483,49 @@ fn the_wake_past_90_under_the_repairs() {
     }
 }
 
+/// Run 202: a surface's force under each way against its section's by itself, and which way the flow it
+/// makes at its own strips goes.
+#[test]
+#[ignore = "run 202, a surface against its own section past 90°, a report: by hand, in release"]
+fn a_surface_against_its_section_past_90() {
+    let (h, env) = (the_harness(), at_the_ground());
+    let still = input(&h, &env, &parked(&h, &env, 0.0, 0.0, 0.0));
+    let ways = [("today's", Past90::Today), ("A", A), ("B", B), ("the section", Past90::Nothing)];
+    println!("the force along the normal over the section's; the surface's own flow, m/s, + where it adds");
+    for (kind, name) in [(TAIL, "the tail"), (WING, "the wing")] {
+        for alpha in [30.0, 60.0, 100.0, 120.0, 135.0, 150.0, 165.0] {
+            let (s, c) = (alpha * DEG).sin_cos();
+            let velocity = scale([c, 0.0, s], 25.0 * KT);
+            let (point, rates) = ([0.0; 3], [0.0; 3]);
+            let at = Input { velocity, point, rates, thrust_n: 0.0, ground: None, ..still };
+            // No wake from the wing at the tail.
+            let memory = StripAerodynamicsState {
+                tail_downwash_mps: vec![0.0; h.p.systems[TAIL].len()],
+                fin_sidewash_mps: vec![0.0; h.p.systems[FIN].len()],
+            };
+            let of = |way: Past90| {
+                let mut look = h.scratch();
+                try_evaluate_with(&h.p, &by(way), &at, Downwash::Lagged(&memory), &mut look)
+                    .expect("it solves");
+                let strips = &h.p.systems[kind].strips;
+                let (mut force, mut own) = (0.0, 0.0);
+                for (strip, r) in strips.iter().zip(&look.work[kind].records) {
+                    force += dot(add(r.lift, r.drag), strip.normal);
+                    let across = dot(r.onset, strip.normal);
+                    own += dot(r.induced, strip.normal) * across.signum() / strips.len() as f64;
+                }
+                [force, own]
+            };
+            let [alone, _] = of(Past90::Nothing);
+            let row = ways.map(|(name, way)| {
+                let [force, own] = of(way);
+                format!("{name} {force:+7.1} N ({:.2}), {own:+.2}", force / alone)
+            });
+            println!("  {name}, α {alpha}°: {}", row.join("; "));
+        }
+    }
+}
+
 /// How run 192 gives the wing its circulation.
 #[derive(Clone, Copy, PartialEq)]
 enum Way {
@@ -527,7 +573,7 @@ fn circulation(h: &Harness, scratch: &Scratch, way: Way) -> Vec<f64> {
         for i in 0..n {
             let (k, rhs, low, high) = rows[i];
             let normal = system.strips[i].normal;
-            let m = |j: usize| k * vfs_core::math::dot(w.influence[i * n + j], normal);
+            let m = |j: usize| k * dot(w.influence[i * n + j], normal);
             let others: f64 = (0..n).filter(|&j| j != i).map(|j| m(j) * gamma[j]).sum();
             let next = ((rhs - others) / (1.0 + m(i))).clamp(low, high);
             change = change.max((next - gamma[i]).abs());

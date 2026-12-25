@@ -315,3 +315,62 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 - **If B costs more than A it still wins,** as long as J6 holds.
 - **J1b keeps a veto.** If the spins move with B in a way that the wake's sign past 90° doesn't explain, it goes back to the lead before it goes to Antigravity.
 - **A's numbers are given beside B's on every gate.**
+
+## Runs 198 to 201, as read: the trial
+
+At `f2ec5f98`, committed unread as `2da6887a`.
+
+**The gates. Both pass every one, and today's way fails J3 as it must:**
+
+| | Today | A | B |
+| --- | --- | --- | --- |
+| J1, 20,302 states with all their air ahead | – | None moved | None moved |
+| J2, item 5, B1 and B2, and both at the stops | Passed (runs 176 and 177) | No failure, no second solution | The same |
+| J3, steps over 5 N or N m at 25 kt, −8 to +6° | **611** | 0 | 0 |
+| J3, R7: the fin's largest step in 25 kt | Failed | 0.23% | 0.18% |
+| J3, the fin's flips in a steady wind from 180°, at 10, 25 and 40 kt | 257, 191, 125 | 0 | 0 |
+| J4, states past rounding of 1,242, the four tables in | 18 | 0 | 0 |
+| J5, today's way fails J3 | Yes | | |
+| J6, the 99th percentile, at worst | – | +0.1% | +0.6% |
+
+J1's part on P1 to P8 waits with J1b.
+
+**Parked in the rough 25 kt, from 180°:** the kicks go from 498 to 0 under both. The largest change in roll in a tick goes from 1,967 N m to 145 under A and 177 under B.
+
+| Prediction | Result |
+| --- | --- |
+| 1. Both pass | Holds |
+| 2. B's tail force in the air is −475 N at 100°, −527 at 120°, and run 192's from 135° on | **Fails, by a lot:** −497, −707, and −747 where run 192 had −483 |
+| 3. On the ground A and B are within 2 N on the tail | **Fails:** 4 N from 120° and 18 N from 180°, −94 against −112 |
+| 4. Moving B's end moves the tail by under 40 N in the air and 1 N on the ground | **Fails:** 135 N at 120°. On the ground the tail holds, but the fin moves by up to 26 N from 120° |
+| 5. Under 20 kicks, and under 300 N m | Holds |
+
+**Why 2 and 3 fail: run 192 changed only the wing's wake.** A repair changes every surface's own circulation too, so the tail also feels its own. I hadn't thought of that when I set the numbers.
+
+**Two rules now disagree.** By the table I fixed before any code, "4 fails" means that B isn't offered without a source for its shape. By the lead's ruling B is offered if it passes J1 to J6, and it does. **So it's the lead's again.** And there's something that matters more than either.
+
+## B's sign is right for the lift and wrong for the flow (found in reading the trial)
+
+**Under B the tail pushes harder than its own section can.** At 135° in 25 kt its section, with no wake at all, would give about −519 N by hand (3.61 m², a normal-force coefficient of 1.42). A gives −439 and B −747, which is 44% over. **A real surface of finite span always pushes less than its section, never more.**
+
+**The cause:** our trailing vortices always run toward the tail, whichever way the air goes. When the air comes from behind, the real ones run toward the nose. On the surface's own line, turning them round is the same as changing the circulation's sign. So:
+
+- *B* has the lift's true sign and the trailing vortices on the wrong side. The flow it makes at its own strips **adds** to the lift, where it should take from it.
+- *A* and today's way have the wrong sign and the wrong side. Two errors cancel, so the flow at their own strips takes from the lift, as it should. How much is another matter.
+- *On another surface,* as the wing's wake at the tail, it's as we've said: A's sign is wrong and B's is right, though B's is too strong, since the real wake goes the other way.
+
+**So "B has the right sign and size, and A the wrong one" is only half true, and it's what the ruling rests on.** I wrote it, and the lead took it from my note. I should have seen it before the trial.
+
+**It shows on the ground.** Rolling downwind in 25 kt from 150°, the airplane turns 22° in 14 s today and 31° under A. Under B it swings round by 87°.
+
+## Run 202 (written before its code)
+
+**The check:** the tail alone, with no wake from the wing, and the wing alone, at α 30, 60, 100, 120, 135, 150 and 165°, 25 kt, no sideslip. Under today's way, A, B, and with no circulation past 90°, which is the section by itself. For each: the force along the surface's normal over the section's, and the mean flow the surface makes at its own strips, counted positive where it adds to the oncoming flow across the surface.
+
+**Predictions,** not blind, since the trial has been read:
+
+1. **B's force on both surfaces is over the section's at 135, 150 and 165°,** by at least 20% on the tail. Its own flow adds.
+2. **A's is under the section's at 120 and 135° on both,** and its own flow takes away at every angle.
+3. At 30 and 60° today's flow takes away, as it does in any wing.
+
+**If 1 and 2 hold, B as it stands can't be offered on the ground that it's right past 90°.** Then the choice is the lead's among A, B, and a third way that isn't written yet: the section's own c_l as in B, with the trailing vortices turned round when the air comes from behind.
