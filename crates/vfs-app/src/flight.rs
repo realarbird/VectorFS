@@ -1624,6 +1624,65 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "a diagnosis of gate W9, D1 and D2: by hand, in release, once"]
+    fn w9_diagnosis_when_it_turns_and_once_settled() {
+        use vfs_core::math::{norm, sub};
+        let surface = Arc::new(level(0.0));
+        let wind = 25.0 * KNOT;
+        let fly = |settled: bool, from: f64, condition: SystemsInitialCondition| -> String {
+            let weather =
+                Weather { wind_speed: wind, gust: wind, wind_direction: from, ..Weather::default() };
+            let environment = EnvironmentSnapshot {
+                terrain: surface.clone(),
+                weather: if settled { Weather::default() } else { weather },
+                utc: UTC,
+                turbulence_seed: TURBULENCE_SEED,
+            };
+            let model = Model::M7GroundWind;
+            let start = parked_at(LAT, LON, 0.7, &surface, &model.aircraft()).expect("a start");
+            let (mut e, _) = engine(environment, &start, condition, model).expect("an engine");
+            if settled {
+                for _ in 0..600 {
+                    assert!(!e.step().expect("a step").paused, "it settles in still air");
+                }
+                e.environment.weather = weather;
+            }
+            let (origin, first) = (e.state.position, e.snapshot().expect("a snapshot").sensors);
+            let (mut far, mut most) = (0.0, 0.0);
+            let mut out = format!("{} 25 kt from {from}, {condition:?}:", if settled { "D2" } else { "D1" });
+            for tick in 1..=3600 {
+                let snapshot = e.step().expect("a step");
+                if snapshot.paused {
+                    return format!("{out} {far:.3} m and {most:.3} degrees at most, paused at tick {tick}");
+                }
+                let turned = (snapshot.sensors.heading - first.heading + 540.0).rem_euclid(360.0) - 180.0;
+                far = f64::max(far, norm(sub(e.state.position, origin)));
+                most = f64::max(most, turned.abs());
+                if [60, 120, 240, 600, 3600].contains(&tick) {
+                    out += &format!(" {turned:.3} at {} s,", f64::from(tick) * PHYSICS_DT);
+                }
+            }
+            format!("{out} {far:.3} m and {most:.3} degrees at most")
+        };
+        let conditions = [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark];
+        std::thread::scope(|scope| {
+            let fly = &fly;
+            let threads: Vec<_> = [false, true]
+                .into_iter()
+                .flat_map(|settled| conditions.map(|c| (settled, c)))
+                .map(|(settled, c)| {
+                    scope.spawn(move || {
+                        (0..8).map(|k| fly(settled, 45.0 * f64::from(k), c)).collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            for line in threads.into_iter().flat_map(|t| t.join().expect("a thread")) {
+                println!("{line}");
+            }
+        });
+    }
+
+    #[test]
     fn a_recording_s_missing_systems_commands_are_the_running_ones() {
         let aircraft = trainer_with_systems();
         let running = aircraft.systems.as_ref().unwrap().running_controls;

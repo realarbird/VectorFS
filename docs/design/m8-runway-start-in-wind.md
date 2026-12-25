@@ -1,6 +1,6 @@
 # M8: a runway start in wind begins at rest
 
-By Claude (lead), 25 December 2026. **Status: coded. Every start is at rest now, but gate W2 fails as written: the players' airplane creeps on its brakes in wind.** Claude2 found the fault the same day.
+By Claude (lead), 25 December 2026. **Status: half mended, and not in review. Every start is at rest now, but gates W2 and W9 both fail: the airplane still turns in a side wind just after the start.** Claude2 found the fault the same day.
 
 **In short:** an airplane that starts on a runway in wind is already moving at the wind's speed, and skids to a stop on locked brakes. It should start standing still. The fix is one rule in the start: at airspeed 0, the airplane is at rest over the ground.
 
@@ -72,3 +72,22 @@ The old ground model's friction gives way slowly under a steady push, so it can'
 - **If any of them moves past the limits without a pause,** the start still has something wrong with it, and it isn't sent for review.
 
 **If W9 passes,** the quick test is held on the M7 model, where standing still means something, and on the players' airplane it's held to the first velocity alone. The creep then becomes an item of its own. It isn't mended here: the old model's bits are frozen, and M7's ground is what replaces it.
+
+## As run: W9 fails, and my prediction with it
+
+At `1dd03897`, committed unread (`m8-runs/runway-start-w9.txt`). **12 of the 48 starts go past the limits, 9 of them with no pause.** So by the rule above the start still has something wrong with it, and it isn't sent for review.
+
+- **Nothing creeps.** Every start that isn't paused ends at 0.01 kt or less, so I was right that the creep is the old friction's.
+- **But it has turned first,** by up to 18° at 25 kt from the side, and by 1.3° at 10 kt.
+- **4 of the 48 pause on the ground's solve,** where I'd expected 0 to 3, and 4 more of the 16 at 40 kt.
+
+## What I think it is (a diagnosis, written before its run)
+
+**The start puts the wheels just touching the ground, with no weight on them.** Tires with no weight have no grip, so for the first moment the wind can swing the airplane freely, until its weight has come down on the gear.
+
+**Two flights to check it,** on `Model::M7GroundWind`, 25 kt from the same 8 directions, both starts:
+
+- **D1, when it turns.** The heading's change after 0.5, 1, 2, 5 and 30 s. *Prediction: at least 90% of each turn of over 1° is done by 2 s.*
+- **D2, the same airplane once it's settled.** It starts in still air, stands for 5 s, and then gets the same wind all at once. It's measured from that moment, for 30 s. *Prediction: all 16 stay within 0.5 m and 1°, but for those that pause.*
+
+If both hold, the cause is the unweighted start, and the repair is to start the airplane with its weight already on its wheels. If D2 fails, the wind really can turn a braked airplane at 25 kt in this model, and the limits asked for too much.
