@@ -1,6 +1,6 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, is fixed here and hasn't flown. No solver code is written, and nothing in the model changes.**
+By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, answered its first half, and its second half started wrongly. Run 191 flies that half again; it's fixed here and hasn't flown. No solver code is written, and nothing in the model changes.**
 
 **In short:** when a surface's air comes from behind and crosses 180°, our solver takes that surface from lifting its hardest one way to lifting its hardest the other way, at once. A real one lifts almost nothing there. It was seen first in the fin (m7-strip-profile-revision-2.md, "As coded"), and then in the wing (runs 183 and 184). It's older than the second profile revision.
 
@@ -87,6 +87,34 @@ At `81903a1d`, committed unread as `29bffe85`. The table above stays as it was w
 5. **At least one rolling start in a steady wind has a crossing by the wing or the tail,** because opening the throttle and braking tip the airplane.
 
 **How run 189's table is read:** "a parked airplane reaches it" means prediction 3's crossings happen, by the wing or the tail, in the rough 25 kt on the brakes from at least one direction. If none does, it's a flaw to list.
+
+## Run 190, as read
+
+At `b7d26e03`, committed unread as `35e589b6`.
+
+**A. Prediction 1 holds.** Below −4° there are steps only from 105, 110, 250 and 255°. From 110 and 250° it's at −4.12°. So the parked airplane is within 1° of a step at 110, 115, 245 and 250° only, and run 189's prediction 5 fails for good: 4 of 35 directions.
+
+**B. The live half began wrongly, and it can't be read for a steady wind.** I started it as gate M3 does, at an airspeed of 0. That start doesn't stand still: it moves over the ground with the wind, at 12.9 m/s in 25 kt, and skids to a stop on its brakes over 5 to 15 s. From 120 and 135° it even tips to −26° of pitch on the way. So every steady row counts crossings of the skid, and predictions 2, 4 and 5 can't be judged. The players' airplane starts the same way. That's a finding of its own and it's with the lead.
+
+**Prediction 3 holds by far, with the same warning.** In the rough 25 kt a wing strip crosses on 33 to 35% of all ticks from every direction, and a tail strip on 22 to 24%. The skid is at most a quarter of that minute. The largest change in roll in one tick is about 2,000 N m, twice run 189's.
+
+## Run 191, the live half again (written after run 190, before its code)
+
+**What's different:**
+
+- **A true standstill.** The start's speed over the ground is set to 0, the strips' memory is settled there, and it stands for 10 s before anything is counted. Parked starts are then watched for 50 s. Rolling starts stand for 10 s at idle on the brakes, and are watched from the moment the brakes come off.
+- **A control.** The same parked flights with the wind from 0 and 30°, where nothing is near 180°. It shows what rough air does by itself.
+- **Also printed:** the range of roll, and the ticks whose change in roll is over 500 N m at 25 kt, the bar going with the wind's square.
+
+**Predictions.** Those marked * aren't blind: run 190's rows, skid and all, have been read.
+
+1. **Parked in a steady wind of 10 or 25 kt, neither the wing nor the tail crosses.**
+2. *Parked in the rough 25 kt, the wing crosses on more than 10% of ticks from all five directions behind.
+3. *The largest change in roll in a tick with a crossing there is 1,000 to 2,500 N m.
+4. **From 0 and 30° in the same rough air there's no crossing, and no change in roll over 500 N m in a tick at 25 kt.**
+5. **At least one of the six rolling starts in a steady wind has a crossing by the wing or the tail.**
+
+**How run 189's table is read stays the same:** by the crossings in the rough 25 kt, on the brakes.
 
 ## Ways to repair it
 
