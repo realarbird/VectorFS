@@ -1,7 +1,7 @@
 # M7: the strips' second profile revision, as proposed
 
 By Claude2, 25 December 2026. **Status: the sources, numbers, gates and predictions are fixed here, before any code. The lead has read it, and its corrections are in ("The lead's reading", at the end). Antigravity
-has approved it whole (`9e7a890e`). It's coded with its tables out, and one rule changes, which Antigravity has still to ratify ("As coded").** Its reasons are in
+has approved it whole (`9e7a890e`). It's coded, and its tables are in the profile. Of R1 to R8 all pass but R7, whose jump is an older fault and not this revision's ("R2 and R4 to R8, as run", at the end). One rule changed, which Antigravity has still to ratify ("As coded").** Its reasons are in
 m7-sideslip-at-full-scale.md, m7-controls-at-the-stall.md and m7-skid-or-roll.md.
 
 **In short:** four changes, each from a measurement and none fitted to a flight.
@@ -285,13 +285,26 @@ The tables went into the profile at `1e988371`, on form 5. Runs 176 to 181 were 
 | R2 | Passes, as it's worded now | No state goes past its mirror's rounding that didn't without the tables. The body's new terms mirror to the bit |
 | R3 | Passes | In the standing suite |
 | R4 | Passes | 1,168,128 evaluations finite. B1 and B2: no failure and no second solution, on the grid and at the stops |
-| R5 | Passes | C_n is within 3.7 of the measured (4 allowed), and C_Y within 9.7 (12 allowed) |
+| R5 | Passes | C_n is within 3.73 of the measured (4 allowed), and C_Y within 9.7 (12 allowed) |
 | R6 | Passes, by 0.0003 | 0.0367 at 16°, where 0.037 is the most allowed |
 | **R7** | **Fails, on the fin alone** | The push steps by 0.11% at most and the yaw by nothing. The fin's force steps by 27.6% of its largest |
-| R8 | First half passes | The second half, the older build, is run below |
+| R8 | Passes | The older build (`2b38e5ee`) reads the file without the tables back to the same bytes, and refuses each of the five fields by name (run 185) |
 
 **R7's failure, before I look for its place.** R2 found an older fault: air that meets the fin from straight behind gives it its full lift one way or the other. I think this is the same fault, and I check it so: R7's grid again, with the four tables and without them, and the wind's direction and the fin's angle at each one's largest step.
 
 - **I expect** the same step without the tables, to 3 points of its 27.6%, in a wind from within 5° of straight behind, with the fin's own angle at 180°.
 - **If so,** the fault isn't the revision's. R7 is still recorded as failed on the fin, and it goes to the lead beside the older fault's own item.
 - **If the step isn't there without the tables,** the revision makes it, and its fin's fade goes back to review.
+
+**As run** (runs 183 and 184, at 15 and 25 kt):
+
+- **The step isn't the revision's.** Without the tables it's the same, 27.61% at 15 kt. In every direction I compared, the two are within 0.1 of a point of each other.
+- **From straight behind, within 2°, it's the fault I expected:** the fin's angle goes from +177° to −176° and its force from one side to the other, 57 N at 25 kt.
+- **There's a second place I didn't expect: the wing.** In a wind from 100 to 260°, the fin's force also jumps by 1 to 4%, by up to 8 N at 25 kt. It's a true jump: the interval was cut to 10⁻⁷ m/s and it kept its size.
+  - The wing makes it. In a sideslip its two halves meet 180° at slightly different w. Between the two they lift opposite ways, by a c_l of 1.0 each at the root, and the wake shed there reaches the fin.
+  - So the older fault is in the wing as well, and most likely in every surface: **when air comes from behind and crosses 180°, the solver changes its answer all at once.**
+- **It matters most on the ground.** The wing's jump came at w between 0 and −0.32 m/s in a 25 kt wind from behind, which is under 1.5° of slope. A parked airplane sits there. In the air only a very flat or backward attitude reaches it.
+
+**So R7 is recorded as failed on the fin,** with the cause outside this revision. The revision's own three terms pass it: the push at 0.11%, the yaw at nothing, and the fin's fade, which moves no step. The older fault stays an item of its own, with the wing added to it.
+
+**Prediction 1 was wrong twice.** I said that all would pass but R6. R6 passes, and R7 fails. **R6 passes only because the form changed:** run 148's 0.0377 was on the approved rule, and form 5 brings it to 0.0367. I didn't look at R6 when form 5 was chosen, but the reader should know. R5's numbers came out as predicted, to 1 in 10,000 per degree.
