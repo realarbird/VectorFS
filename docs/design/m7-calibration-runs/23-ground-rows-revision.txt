@@ -1,0 +1,33 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact ground::taxi::air::ground_rows_at_the_estimates --include-ignored --nocapture --test-threads=1
+# commit: f3dd8fdbb97185e858af2ca4f47557d6d73b6d21, its built test program, beside a full verify
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-25T05:45:23Z
+
+running 1 test
+test ground::taxi::air::ground_rows_at_the_estimates ... take-off | POH page iii, sea level ISA | legacy | roll 1071 ft (handbook 960, +11.6%) | over 50 ft 1805 ft (handbook 1630, +10.7%) | lift-off 57.9 KIAS | 50 ft 61.6 KIAS | residual 8.5e-17 m/s
+take-off | POH page iii, sea level ISA | strips | roll 1048 ft (handbook 960, +9.1%) | over 50 ft 1629 ft (handbook 1630, -0.0%) | lift-off 58.5 KIAS | 50 ft 61.7 KIAS | residual 8.6e-17 m/s
+take-off | Fig. 5-4, 0 ft, 0 C | legacy | roll 947 ft (handbook 860, +10.2%) | over 50 ft 1629 ft (handbook 1465, +11.2%) | lift-off 57.8 KIAS | 50 ft 62.1 KIAS | residual 1.0e-16 m/s
+take-off | Fig. 5-4, 0 ft, 0 C | strips | roll 932 ft (handbook 860, +8.4%) | over 50 ft 1483 ft (handbook 1465, +1.2%) | lift-off 58.4 KIAS | 50 ft 62.1 KIAS | residual 9.7e-17 m/s
+take-off | Fig. 5-4, 0 ft, 30 C | legacy | roll 1205 ft (handbook 1070, +12.6%) | over 50 ft 1994 ft (handbook 1810, +10.2%) | lift-off 58.0 KIAS | 50 ft 61.2 KIAS | residual 8.0e-17 m/s
+take-off | Fig. 5-4, 0 ft, 30 C | strips | roll 1171 ft (handbook 1070, +9.4%) | over 50 ft 1785 ft (handbook 1810, -1.4%) | lift-off 58.6 KIAS | 50 ft 61.3 KIAS | residual 8.9e-17 m/s
+take-off | Fig. 5-4, 4000 ft, 0 C | legacy | roll 1383 ft (handbook 1235, +12.0%) | over 50 ft 2255 ft (handbook 2120, +6.3%) | lift-off 58.1 KIAS | 50 ft 60.7 KIAS | residual 9.3e-17 m/s
+take-off | Fig. 5-4, 4000 ft, 0 C | strips | roll 1331 ft (handbook 1235, +7.8%) | over 50 ft 1987 ft (handbook 2120, -6.3%) | lift-off 58.7 KIAS | 50 ft 60.7 KIAS | residual 7.8e-17 m/s
+take-off | Fig. 5-4, 4000 ft, 20 C | legacy | roll 1635 ft (handbook 1440, +13.6%) | over 50 ft 2613 ft (handbook 2480, +5.4%) | lift-off 58.2 KIAS | 50 ft 60.2 KIAS | residual 8.0e-17 m/s
+take-off | Fig. 5-4, 4000 ft, 20 C | strips | roll 1556 ft (handbook 1440, +8.0%) | over 50 ft 2263 ft (handbook 2480, -8.7%) | lift-off 58.8 KIAS | 50 ft 60.2 KIAS | residual 1.0e-16 m/s
+landing | POH page iii, sea level ISA | legacy | roll 511 ft (handbook 575, -11.2%) | touchdown 46.9 KIAS, sink 2.96 m/s | at rest at 17.04 s | residual 1.2e-16 m/s
+landing | POH page iii, sea level ISA | strips | roll 614 ft (handbook 575, +6.8%) | touchdown 50.1 KIAS, sink 2.61 m/s | at rest at 17.77 s | residual 8.1e-16 m/s
+landing | Section 5 table, 0 ft, 0 C | legacy | roll 485 ft (handbook 545, -11.0%) | touchdown 47.1 KIAS, sink 2.94 m/s | at rest at 16.62 s | residual 5.2e-17 m/s
+landing | Section 5 table, 0 ft, 0 C | strips | roll 584 ft (handbook 545, +7.2%) | touchdown 50.0 KIAS, sink 2.44 m/s | at rest at 17.32 s | residual 8.1e-16 m/s
+landing | Section 5 table, 0 ft, 40 C | legacy | roll 555 ft (handbook 625, -11.3%) | touchdown 47.0 KIAS, sink 3.15 m/s | at rest at 17.73 s | residual 1.6e-15 m/s
+landing | Section 5 table, 0 ft, 40 C | strips | roll 665 ft (handbook 625, +6.4%) | touchdown 49.9 KIAS, sink 2.66 m/s | at rest at 18.51 s | residual 8.1e-16 m/s
+landing | Section 5 table, 4000 ft, 10 C | legacy | roll 580 ft (handbook 655, -11.4%) | touchdown 47.4 KIAS, sink 3.49 m/s | at rest at 18.12 s | residual 1.0e-16 m/s
+landing | Section 5 table, 4000 ft, 10 C | strips | roll 693 ft (handbook 655, +5.8%) | touchdown 49.7 KIAS, sink 2.66 m/s | at rest at 18.92 s | residual 4.7e-16 m/s
+landing | Section 5 table, 8000 ft, 0 C | legacy | roll 650 ft (handbook 735, -11.6%) | touchdown 47.1 KIAS, sink 3.50 m/s | at rest at 19.16 s | residual 4.7e-16 m/s
+landing | Section 5 table, 8000 ft, 0 C | strips | roll 773 ft (handbook 735, +5.1%) | touchdown 49.5 KIAS, sink 2.77 m/s | at rest at 20.02 s | residual 9.5e-16 m/s
+landing | Section 5 table, 8000 ft, 40 C | legacy | roll 739 ft (handbook 840, -12.0%) | touchdown 47.3 KIAS, sink 3.91 m/s | at rest at 20.40 s | residual 9.5e-16 m/s
+landing | Section 5 table, 8000 ft, 40 C | strips | roll 875 ft (handbook 840, +4.1%) | touchdown 49.5 KIAS, sink 3.06 m/s | at rest at 21.37 s | residual 7.1e-10 m/s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 560 filtered out; finished in 89.41s
+
+# exit: 0, 2026-12-25T05:46:53Z
