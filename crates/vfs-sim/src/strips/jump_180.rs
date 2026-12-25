@@ -1,10 +1,11 @@
 //! The solver's jump as a surface's air comes from behind and crosses 180° (docs/design/m7-jump-at-180.md):
 //! run 189's map of it for the whole airplane, runs 190 and 191 on the live airplane, run 192's wakes,
-//! run 194's controls in a tailwind and run 196's settled stand, by hand. Reported only.
+//! run 194's controls in a tailwind and run 196's settled stand, and the trial of the two repairs, A and B.
+//! By hand but for the unit tests, and test-only.
 use std::cell::RefCell;
 
 use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState, StripControl};
-use vfs_core::math::{DEG, Vec3, add, cross, norm, scale, sub};
+use vfs_core::math::{DEG, Vec3, add, cross, norm, scale, smoothstep, sub};
 use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{AircraftDefinition, Controls, Weather};
 
@@ -103,7 +104,7 @@ fn the_jump_at_180_for_the_whole_airplane() {
 }
 
 /// The steps over `pitches` in each of `winds` from every 5°.
-fn map(pitches: Pitches, winds: &[f64]) {
+fn map(pitches: Pitches, winds: &[f64]) -> usize {
     let (h, env) = (the_harness(), at_the_ground());
     let cg = mass_properties(&h.a, FULL_FUEL).cg;
     let still = |k: i32| input(&h, &env, &parked(&h, &env, 0.01 * f64::from(k) * DEG, 0.0, 0.0));
@@ -124,6 +125,7 @@ fn map(pitches: Pitches, winds: &[f64]) {
             println!("  {:+.2}° | {} | {}", s.pitch, show(s.held), show(s.settled));
         }
     }
+    rows.iter().map(Vec::len).sum()
 }
 
 /// What an evaluation left: each system's strips' angles, rad, and the force and the moment about the CG.
@@ -287,6 +289,197 @@ fn the_jump_at_180_on_the_wheels() {
     in_order(cases.len(), threads(), |i| on_the_wheels(cases[i])).iter().for_each(|l| println!("{l}"));
 }
 
+/// The repairs on trial: what the limits on a strip's line do where its oncoming air is past 90°
+/// (docs/design/m7-jump-at-180.md, "A and B, exactly").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Past90 {
+    Today,
+    /// A: both times sin² of the angle.
+    Faded,
+    /// B: over to the section's own c_l, by smoothstep from 90° to this angle, °.
+    Table(f64),
+}
+
+const A: Past90 = Past90::Faded;
+const B: Past90 = Past90::Table(135.0);
+
+impl Past90 {
+    /// The least and the greatest c_l at the oncoming angle `alpha`, from today's and the section's `own`.
+    pub(crate) fn limits(self, alpha: f64, today: [f64; 2], own: impl Fn() -> f64) -> [f64; 2] {
+        let quarter = 90.0 * DEG;
+        if alpha.abs() <= quarter {
+            return today;
+        }
+        match self {
+            Self::Today => today,
+            Self::Faded => today.map(|c| c * alpha.sin().powi(2)),
+            Self::Table(end) => {
+                let (own, t) = (own(), smoothstep(quarter, end * DEG, alpha.abs()));
+                today.map(|c| (1.0 - t) * c + t * own)
+            }
+        }
+    }
+}
+
+/// The way this process's gates run, by `VFS_PAST_90`: today's without it, so that every gate runs as
+/// it is on a repair, on whatever threads it uses.
+pub(crate) fn chosen() -> Past90 {
+    static CHOSEN: std::sync::OnceLock<Past90> = std::sync::OnceLock::new();
+    *CHOSEN.get_or_init(|| match std::env::var("VFS_PAST_90").as_deref() {
+        Err(_) => Past90::Today,
+        Ok("A") => A,
+        Ok("B") => B,
+        Ok(other) => panic!("VFS_PAST_90 is A or B, not {other}"),
+    })
+}
+
+/// The evaluator's settings with `past_90`.
+fn by(past_90: Past90) -> Settings {
+    let s = Settings::bounded();
+    Settings { section: super::section::SectionSettings { past_90, ..s.section }, ..s }
+}
+
+/// Up to 90° the limits are today's; at 180° the two sides agree; B's meet from its end on.
+#[test]
+fn the_repairs_limits_are_the_note_s() {
+    let (today, own) = ([-1.07, 1.56], |a: f64| -(2.0 * (180.0 * DEG - a.abs())).sin() * a.signum());
+    for way in [A, B, Past90::Table(120.0), Past90::Table(150.0)] {
+        for a in [0.0, 30.0, 90.0, -90.0] {
+            assert_eq!(way.limits(a * DEG, today, || own(a * DEG)), today, "{way:?} at {a}°");
+        }
+        let at = |a: f64| way.limits(a * DEG, today, || own(a * DEG));
+        let near = at(90.0 + 1e-6).iter().zip(today).all(|(x, y)| (x - y).abs() < 1e-6);
+        assert!(near, "{way:?} just past 90°");
+        for k in 0..2 {
+            assert!((at(180.0)[k] - at(-180.0)[k]).abs() < 1e-12 && at(180.0)[k].abs() < 1e-12);
+            assert!(at(100.0)[0] <= at(100.0)[1]);
+        }
+    }
+    let half = A.limits(135.0 * DEG, today, || unreachable!());
+    assert!((half[0] + 0.535).abs() < 1e-12 && (half[1] - 0.78).abs() < 1e-12);
+    let [low, high] = B.limits(150.0 * DEG, today, || own(150.0 * DEG));
+    assert!(low == high && low == own(150.0 * DEG));
+}
+
+/// Gate J1, but for P1 to P8's states: over gate W's first item's cases and the grid at the controls'
+/// stops, a state whose strips all have their air within 90° of ahead is the same to the bit.
+#[test]
+#[ignore = "gate J1, 21,952 states and gate W's cases, two ways: by hand, in release"]
+fn gate_j1_nothing_in_front_moves() {
+    let h = the_harness();
+    let cases = super::cases::gate_4().into_iter().filter(|c| c.height.is_none());
+    let mut inputs: Vec<Input> = cases
+        .flat_map(|c| {
+            let at = super::cases::input(&h.p, &c);
+            [0.0, -500.0].map(|thrust_n| Input { thrust_n, ..at })
+        })
+        .collect();
+    let gate_w = inputs.len();
+    inputs.extend(super::diagnostic::at_the_stops().iter().map(|pt| super::diagnostic::input(&h.p, pt)));
+    for (name, way) in [("A", A), ("B", B)] {
+        let (mut scratch, mut count, mut moved) = (h.scratch(), [0; 2], [0; 2]);
+        for (k, at) in inputs.iter().enumerate() {
+            let mut run = |way: Past90| {
+                let out = try_evaluate_with(&h.p, &by(way), at, Downwash::Instant, &mut scratch)
+                    .expect("it solves");
+                let bits: Vec<u64> = out.force.iter().chain(&out.moment).map(|x| x.to_bits()).collect();
+                let mut angles = [WING, TAIL, FIN].into_iter().flat_map(|k| {
+                    let records = &scratch.work[k].records;
+                    let strips = h.p.systems[k].strips.iter().zip(records);
+                    strips.map(|(s, r)| flow(s, r.onset, None).0.abs()).collect::<Vec<_>>()
+                });
+                (bits, angles.all(|a| a <= 90.0 * DEG))
+            };
+            let ((today, ahead), (now, _)) = (run(Past90::Today), run(way));
+            let past = usize::from(!ahead);
+            count[past] += 1;
+            moved[past] += usize::from(today != now);
+            assert!(!(ahead && today != now), "J1 fails under {name} at state {k}");
+        }
+        println!(
+            "J1, {name}: {} states, {gate_w} of them gate W's: {} with all of the air ahead, {} of them moved; \
+             {} with a strip past 90°, {} moved",
+            inputs.len(),
+            count[0],
+            moved[0],
+            count[1],
+            moved[1]
+        );
+    }
+}
+
+/// Gate J3's map, −8 to +6° at 25 kt, on this process's way.
+#[test]
+#[ignore = "gate J3's map, and J5's on today's way: by hand, in release"]
+fn gate_j3_no_steps() {
+    let steps = map(-800..=600, &[25.0]);
+    println!("J3, {:?}: {steps} steps over {LEAST} N or N m at 25 kt", chosen());
+    assert_eq!(steps, 0, "J3 fails");
+}
+
+/// Gate J6: the evaluator's cost, today's and each repair's in alternating blocks, on the cost's sets and
+/// on the parked airplane's states in winds from behind.
+#[test]
+#[ignore = "gate J6, the repairs' cost: by hand, in release, alone on the machine"]
+fn gate_j6_the_cost() {
+    use super::cost::{EVALUATIONS, interleaved, sets};
+    let (h, env) = (the_harness(), at_the_ground());
+    let still = input(&h, &env, &parked(&h, &env, -3.95 * DEG, 0.0, 0.0));
+    let behind = (90..=270).step_by(3).map(|from| {
+        let ((s, c), (sp, cp)) = ((f64::from(from) * DEG).sin_cos(), (-3.95 * DEG).sin_cos());
+        let velocity = scale([c * cp, s, c * sp], 25.0 * KT);
+        Input { velocity, point: [0.0; 3], rates: [0.0; 3], thrust_n: 0.0, ..still }
+    });
+    let of = |cases: Vec<super::cases::Case>| cases.iter().map(|c| super::cases::input(&h.p, c)).collect();
+    let mut all: Vec<(&str, Vec<Input>)> = sets().map(|(name, cases)| (name, of(cases))).into();
+    all.push(("parked, from behind", behind.collect()));
+    let mut failures = vec![];
+    for (name, way) in [("A", A), ("B", B)] {
+        for (set, inputs) in &all {
+            let [today, now] = interleaved(&h.p, &by(Past90::Today), &by(way), inputs, EVALUATIONS);
+            let more = |k: usize| 100.0 * (now.time_us[k] / today.time_us[k] - 1.0);
+            println!(
+                "J6, {name}, {set}: median {:.2} against {:.2} µs ({:+.1}%), 99th percentile {:.2} against {:.2} ({:+.1}%)",
+                now.time_us[0],
+                today.time_us[0],
+                more(0),
+                now.time_us[1],
+                today.time_us[1],
+                more(1)
+            );
+            if more(1) > 5.0 {
+                failures.push(format!("{name}, {set}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "J6 fails: {failures:?}");
+}
+
+/// Run 192's ten cases under the repairs, in the solver itself, and B with its end moved.
+#[test]
+#[ignore = "run 192's cases under A and B, a report: by hand, in release"]
+fn the_wake_past_90_under_the_repairs() {
+    let h = the_harness();
+    let ways = [
+        ("today's", Past90::Today),
+        ("A", A),
+        ("B", B),
+        ("B to 120°", Past90::Table(120.0)),
+        ("B to 150°", Past90::Table(150.0)),
+    ];
+    for (name, at) in the_ten(&h) {
+        println!("{name}");
+        for (label, way) in ways {
+            let mut look = h.scratch();
+            try_evaluate_with(&h.p, &by(way), &at, Downwash::Instant, &mut look).expect("it solves");
+            let force =
+                |k: usize| look.work[k].records.iter().fold([0.0; 3], |f, r| add(f, add(r.lift, r.drag)));
+            let ([tx, _, tz], [_, fy, _]) = (force(TAIL), force(FIN));
+            println!("  {label:10} tail x {tx:+7.1}, z {tz:+7.1} N; fin y {fy:+7.1} N");
+        }
+    }
+}
+
 /// How run 192 gives the wing its circulation.
 #[derive(Clone, Copy, PartialEq)]
 enum Way {
@@ -347,12 +540,10 @@ fn circulation(h: &Harness, scratch: &Scratch, way: Way) -> Vec<f64> {
     panic!("the wing's circulation hasn't settled");
 }
 
-/// Run 192: the tail's and the fin's force with the wing's wake as today's, A's, none and B's.
-#[test]
-#[ignore = "run 192, what A's wake does past 90°, a report: by hand, in release, once"]
-fn the_wake_past_90() {
-    let (h, env) = (the_harness(), at_the_ground());
-    let still = input(&h, &env, &parked(&h, &env, -3.95 * DEG, 0.0, 0.0));
+/// Run 192's ten cases at 25 kt: five parked and five in the air.
+fn the_ten(h: &Harness) -> Vec<(String, Input)> {
+    let env = at_the_ground();
+    let still = input(h, &env, &parked(h, &env, -3.95 * DEG, 0.0, 0.0));
     let still = Input { point: [0.0; 3], rates: [0.0; 3], thrust_n: 0.0, ..still };
     let speed = 25.0 * KT;
     let ground = [120.0, 135.0, 150.0, 165.0, 180.0].map(|from: f64| {
@@ -366,7 +557,15 @@ fn the_wake_past_90() {
             Input { velocity: scale([c, 0.0, s], speed), ground: None, ..still },
         )
     });
-    for (name, at) in ground.iter().chain(&air) {
+    ground.into_iter().chain(air).collect()
+}
+
+/// Run 192: the tail's and the fin's force with the wing's wake as today's, A's, none and B's.
+#[test]
+#[ignore = "run 192, what A's wake does past 90°, a report: by hand, in release, once"]
+fn the_wake_past_90() {
+    let h = the_harness();
+    for (name, at) in &the_ten(&h) {
         let mut scratch = h.scratch();
         let solve = |wake: Downwash, scratch: &mut Scratch| {
             try_evaluate_with(&h.p, &Settings::bounded(), at, wake, scratch).expect("it solves");

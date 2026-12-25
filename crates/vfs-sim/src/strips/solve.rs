@@ -325,6 +325,13 @@ impl Context<'_> {
                 cap_max: p.cl_max + w.terms[i].cl_max_increment + w.terms[i].upper,
                 cap_min: p.cl_min + w.terms[i].lower,
             };
+            // The repairs of the jump at 180° on trial (m7-jump-at-180.md, A and B).
+            #[cfg(test)]
+            {
+                let (terms, l) = (&w.terms[i], &mut w.lines[i]);
+                let own = || p.section(alpha + (s.incidence + terms.angle), terms, self.section).cl;
+                [l.cap_min, l.cap_max] = self.section.past_90.limits(alpha, [l.cap_min, l.cap_max], own);
+            }
             for j in 0..n {
                 let delta = if i == j { 1.0 } else { 0.0 };
                 w.matrix[i * n + j] = delta + k * dot(w.influence[i * n + j], s.normal);

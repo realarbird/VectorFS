@@ -189,6 +189,8 @@ pub(crate) struct SectionSettings {
     /// The controls' moment (question 3's option (b)). On; off only in the legacy comparison's
     /// "without the controls' Δcm" (m7-strip-step2.md, "The legacy comparison").
     pub(crate) controls_moment: bool,
+    #[cfg(test)]
+    pub(crate) past_90: super::jump_180::Past90,
 }
 
 impl Default for SectionSettings {
@@ -199,6 +201,8 @@ impl Default for SectionSettings {
             moment_fade_end: 90.0 * DEG,
             limit_fade: 10.0 * DEG,
             controls_moment: true,
+            #[cfg(test)]
+            past_90: super::jump_180::chosen(),
         }
     }
 }
