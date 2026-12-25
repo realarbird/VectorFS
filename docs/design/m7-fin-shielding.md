@@ -261,8 +261,8 @@ Once at `ae304391`, its output committed unread (`m7-strip-runs/160-gate-7-drawn
 
 **What got worse, first:**
 
-- **P3, P7 and P8 wind up into a flat spin.** All three have light fuel. At the end α is 85 to 89° and the turn 520 to 594°/s, in way 3 and in way 4. **P8 stops today and doesn't with the drawn fin.** No 172 is known to do that, and nothing here says one would.
-- **The end of those flights is outside everything we have.** The tunnel stops at Ω b/2V 0.85 to 0.9. These pass 0.9 after 0.4 to 2.8 turns of recovery and end at 3 to 4.5.
+- **P3, P7 and P8 wind up into a flat spin.** All three have light fuel. At the end α is 85 to 89° and the turn 520 to 631°/s, in way 3 and in way 4. **P8 stops today and doesn't with the drawn fin.** No 172 is known to do that, and nothing here says one would.
+- **The end of those flights is outside everything we have.** The tunnel stops at Ω b/2V 0.85 to 0.9. These pass 0.9 after 0.4 to 2.8 turns of recovery and end at 3.3 to 5.
 - **The form is at its worst there.** TM 4009 takes the wake as independent of the turn's rate. At 500°/s the air at the tail goes mostly sideways and
   would carry the wake off the fin. The secondary force that was left out grows with the rate, too, and it resists. So the flat spins show that the form runs away and not what an airplane does.
 - **Failing G6 doesn't rest on that.** P3 has made 2.8 and 2.7 turns when it leaves the tunnel's range, and one is allowed.
