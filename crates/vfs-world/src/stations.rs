@@ -10,8 +10,7 @@ use vfs_core::fdlibm::oracle as math;
 use vfs_core::geodesy::to_ecef;
 use vfs_core::math::{DEG, FOOT, Vec3, add, cross, dot, scale, sub, unit};
 
-use crate::airports::Runway;
-use crate::catalogue::{catalogue, fold};
+use crate::catalogue::{RunwayEnd, catalogue, fold};
 use crate::radio::{Antenna, flat};
 use table::{LandingRow, LocalizerKind, Marker, Spot, StationRow, Table};
 
@@ -70,9 +69,9 @@ impl Stations {
             .landing
             .into_iter()
             .map(|row| {
-                let (runway, surveyed) =
+                let end =
                     catalogue().end(&row.airport, &row.end).expect("each is laid off against the catalogue");
-                LandingAid::new(row, &runway, surveyed)
+                LandingAid::new(row, &end)
             })
             .collect();
         let mut by_khz: HashMap<u32, Vec<Tuned>> = HashMap::new();
@@ -151,16 +150,15 @@ impl Stations {
 }
 
 impl LandingAid {
-    /// `row`'s antennas about `runway`, whose near end the FAA's survey has `surveyed` metres
-    /// over the sea.
-    fn new(row: LandingRow, runway: &Runway, surveyed: f64) -> Self {
-        let near = to_ecef(runway.lat, runway.lon, 0.0);
+    /// `row`'s antennas about `runway`.
+    fn new(row: LandingRow, runway: &RunwayEnd) -> Self {
+        let near = to_ecef(runway.near.0, runway.near.1, 0.0);
         let up = unit(flat(near));
         // Along the runway, level at its near end.
-        let run = sub(to_ecef(runway.end_lat, runway.end_lon, 0.0), near);
+        let run = sub(to_ecef(runway.far.0, runway.far.1, 0.0), near);
         let along = unit(level(run, up));
         let right = cross(along, up);
-        let lift = runway.elevation - surveyed;
+        let lift = runway.elevation - runway.surveyed;
         let lay = |spot: Spot| {
             let [ahead, across, elevation] =
                 [spot.along, spot.across, spot.elevation].map(|dm| f64::from(dm) / 10.0);
@@ -174,7 +172,7 @@ impl LandingAid {
         let half_width = if row.kind == LocalizerKind::Sdf {
             WIDEST
         } else {
-            let threshold = add(near, scale(along, runway.displaced.unwrap_or(0.0)));
+            let threshold = add(near, scale(along, runway.displaced));
             let away = level(sub(threshold, localizer.at), localizer.up);
             let distance = dot(away, away).sqrt();
             math::atan2(HALF_WIDTH_M, distance).clamp(NARROWEST, WIDEST)

@@ -24,6 +24,17 @@ pub struct Catalogue {
     places: Vec<Place>,
 }
 
+/// A runway end as the app draws it: where it is and the other end, latitude and longitude in
+/// radians, its height over the sea, and how far in its threshold is, metres.
+pub(crate) struct RunwayEnd {
+    pub near: (f64, f64),
+    pub far: (f64, f64),
+    pub elevation: f64,
+    pub displaced: f64,
+    /// The height of the pavement there as surveyed.
+    pub surveyed: f64,
+}
+
 /// What finding an airport needs, worked out once.
 struct Place {
     /// Its name, city and country in `fold`'s letters, each word after a space.
@@ -99,17 +110,32 @@ impl Catalogue {
         Some(self.entry(found))
     }
 
-    /// The runway end `end` of the airport `ident` names, as the app draws it, and the height of
-    /// the pavement there as surveyed, metres over the sea.
-    pub(crate) fn end(&self, ident: &str, end: &str) -> Option<(Runway, f64)> {
+    /// The runway end `end` of the airport `ident` names. Its length and bearing aren't worked out:
+    /// that's most of what a `Runway` takes, and what stands by a runway has no use for them.
+    pub(crate) fn end(&self, ident: &str, end: &str) -> Option<RunwayEnd> {
         let row = self.by_ident(ident)?.row();
         let (runway, side) =
             row.runways.iter().find_map(|r| Some((r, r.ids.iter().position(|id| same_end(id, end))?)))?;
-        let drawn = match typed(ident) {
-            Some(airport) => airport.runways.iter().find(|r| same_end(&r.id, end))?.clone(),
-            None => ends(runway).into_iter().nth(side)?,
-        };
-        Some((drawn, f64::from(runway.heights[side]) / 10.0))
+        let surveyed = f64::from(runway.heights[side]) / 10.0;
+        Some(match typed(ident) {
+            Some(airport) => {
+                let r = airport.runways.iter().find(|r| same_end(&r.id, end))?;
+                RunwayEnd {
+                    near: (r.lat, r.lon),
+                    far: (r.end_lat, r.end_lon),
+                    elevation: r.elevation,
+                    displaced: r.displaced.unwrap_or(0.0),
+                    surveyed,
+                }
+            }
+            None => RunwayEnd {
+                near: radians(runway.ends[side]),
+                far: radians(runway.ends[1 - side]),
+                elevation: height(runway, side),
+                displaced: f64::from(runway.displaced[side]) / 10.0,
+                surveyed,
+            },
+        })
     }
 
     /// The airport with exactly this code: its ident, else its ICAO, IATA, local or GPS code.
@@ -282,14 +308,18 @@ fn typed(ident: &str) -> Option<&'static Airport> {
     TYPED.get_or_init(airports).iter().find(|a| a.icao == ident)
 }
 
+/// How high the app has a row's runway at `end`, metres over the sea. A raised one's tiles hold
+/// heights over the ellipsoid, and the app reads them as over the sea. Until they're corrected the
+/// runway goes up or down with its ground.
+fn height(row: &RunwayRow, end: usize) -> f64 {
+    let raise = if row.raised { f64::from(row.geoid[end]) / 100.0 } else { 0.0 };
+    f64::from(row.heights[end]) / 10.0 + raise
+}
+
 /// A row's two ends, each as the runway it starts.
 fn ends(row: &RunwayRow) -> [Runway; 2] {
     let at = row.ends.map(radians);
     let undulation = row.geoid.map(|cm| f64::from(cm) / 100.0);
-    // Its tiles hold heights over the ellipsoid, and the app reads them as over the sea. Until
-    // they're corrected the runway goes up or down with its ground.
-    let height =
-        |end: usize| f64::from(row.heights[end]) / 10.0 + if row.raised { undulation[end] } else { 0.0 };
     [(0, 1), (1, 0)].map(|(near, far)| {
         let mut runway = Runway::between(at[near], at[far]);
         let fixtures = Fixtures(&row.fixtures[near]);
@@ -297,8 +327,8 @@ fn ends(row: &RunwayRow) -> [Runway; 2] {
         dress.estimated_heights = row.estimated_heights;
         dress.estimated_width = row.estimated_width;
         runway.id.clone_from(&row.ids[near]);
-        runway.elevation = height(near);
-        runway.end_elevation = height(far);
+        runway.elevation = height(row, near);
+        runway.end_elevation = height(row, far);
         runway.width = f64::from(row.width) / 10.0;
         runway.displaced = Some(f64::from(row.displaced[near]) / 10.0);
         runway.undulation = Some(undulation[near]);
