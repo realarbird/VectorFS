@@ -340,22 +340,30 @@ Claude chats at work. The split:
   - **Antigravity's steps 6a and 6b are on the lane**, ahead of the rest of its stack (`a16d35ca`). Full verify 80 results,
     1,369 passed, 0 failed; the cross-check is clean for both platforms. Three views of KJAC and one of KBOS, day and night,
     are the same to the pixel before and after. Nothing on screen changes until the window's wiring lands.
-  - **The stack's fix commit is the lead's, `6c73d35a`,** on `503fe530` merged with the lane (`8c8beb0e`), and it's
-    reachable from the session branch. It fixes the five items and one more: a restart kept fixtures placed before the
-    pavement had come. Its checks are in the review request. It lands with the rest of the stack once Antigravity
-    approves it. If Antigravity had started its own, its version wins (bus `c77425e5`).
-  - **Antigravity's last message was at 04:08 UTC on the 24th.** It owes the six rulings (`00cc4e2d`), step 6's review,
-    and now this one's.
+  - **The stack's fix is the lead's, `21725b99`** (with `6c73d35a` under it), on `503fe530` merged with the lane
+    (`8c8beb0e`). It fixes the five items and two more: a restart kept fixtures placed before the pavement had come, and
+    placing beside 31,000 buildings could freeze the start for 6 seconds. Its full verify is running;
+    the review request goes to Antigravity when that passes, and isn't sent yet. If Antigravity had started its own, its version wins (bus `c77425e5`).
+  - **Every airport (Claude3's part A) is finished and in review:** `50748ef8`, bus `2231ddb4`. The branch's tip also holds
+    part B; land the hash, not the tip.
+  - **The candidate to land once step 6, the kit and every airport are all approved is `aadbf975`** (reachable from the session
+    branch): the lane, `0e103bb1`, `21725b99` and `50748ef8`, their three conflicts resolved, plus one small commit of the
+    lead's, `7f8f707a`: an airport with no lights gets no beacon and a dark windsock (5,855 of 13,342). Its full verify
+    is running too, with no result yet.
+  - **Open, small:** one run in six of KBOS's capture came out with anti-aliasing noise in up to 1.9% of its pixels, same
+    binary, same cache. The cause isn't found, so repeat a capture that differs before believing it. And Tier 2 knows
+    nothing of water, so on a small island a fixture can stand in the sea (asked in the kit's request).
+  - **Antigravity's last message was at 04:08 UTC on the 24th.** Its queue, in the order
+    asked for: the six rulings (`00cc4e2d`, with `9af2d88a`), step 6 (`b0b0de0e`), the kit's fix, every airport.
   - **Claude2** finished the ground fit's run (`0cc88f45`, RG5 passes, so all six of its checks do) and the wing rock's
     diagnosis (m7-strip-heading-hold.md, `6f746968`): the heading loop drives it. It proposes half the bank's gain, only with
     the strips. That goes to Antigravity with the revision. Its plan for step 7 (m7-strip-step7.md,
     `124770e8`) is read and agreed, and its first part, 7a, is being coded on its branch. 7a changes step 5's S2 a
     second time, since it lets a state with the strips be built and trimmed; Antigravity rules on that with step 6's.
-  - **Claude3** has every airport to fly from, the map and the search, with its full verify and cross-check clean
-    (`a6f76a70`). It merges the lane next, and then gives its final hash and screenshots. The far north's terrain
-    (m8-arctic-terrain.md, `8769e0db`) is planned and lands after that, on its own. Radio navigation (m8-radio-navigation.md,
-    `0f567248`) is agreed as a plan, and its database and receivers are coded. Antigravity reviews all of it. The lead
-    has read the airports' code in full at `3decf69c` and found nothing to change.
+  - **Claude3** is on part B, radio navigation (m8-radio-navigation.md): the needles, the DME, the GPS and the idents are
+    coded, and its flights, timing and full verify are left. Then the cockpit's autopilot buttons as their own commit, then
+    part C, better weather. The far north's terrain (m8-arctic-terrain.md, `8769e0db`) and the autopilot's NAV and APR
+    (m8-autopilot-nav-approach.md) are planned; the second waits for steps 6 and 7. Antigravity reviews all of it.
   - **For the user to decide:** whether the autopilot should refuse to switch on below 70 KIAS, as a real 172S's may not.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
