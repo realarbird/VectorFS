@@ -1,0 +1,35 @@
+Slice 2's step 6: the planted bugs. Each was planted alone and the file restored after it. Release.
+1 to 13 are the plan's; 14 to 16 are extra.
+
+At c616a40e, against gate_t's in-suite gates (6 against T5 as well):
+ 1 the memory left out of a resume: caught by t3_the_ridge_and_the_spin_resume_from_their_state_and_memory, t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay, t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced, t4_waiting_consumes_nothing, the_taxi_s_start_round_trips_and_replays
+ 2 the memory taken after the first tick: caught by t3_the_ridge_and_the_spin_resume_from_their_state_and_memory, t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay, t4_waiting_consumes_nothing, t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced, the_taxi_s_start_round_trips_and_replays
+ 3 the ID taken from the header: caught by t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced
+ 4 validate not asking for the strips' memory: caught by t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced
+ 5 a refusal after the reset: caught by t6_a_changed_aircraft_is_refused_before_anything_is_replaced, t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced, t7_the_guard_off_refuses_every_strip_recording
+ 6 a failed tick leaving its input event: caught by t5_a_failed_solve_leaves_no_trace_in_the_recording (slow)
+ 7 the key without the wing's area: caught by t8_any_change_of_the_key_is_checked_and_prepared_again
+ 8 the key without the propeller's diameter: caught by t8_any_change_of_the_key_is_checked_and_prepared_again
+ 9 the key without the polars: caught by t8_any_change_of_the_key_is_checked_and_prepared_again
+10 the key without a control's table: caught by t8_any_change_of_the_key_is_checked_and_prepared_again
+11 the key by value: caught by t8_any_change_of_the_key_is_checked_and_prepared_again
+12 a failed check kept as a pass: caught by t8_any_change_of_the_key_is_checked_and_prepared_again
+13 the kept definition used with the guard off: caught by t7_the_guard_off_refuses_every_strip_recording
+14 (extra) new taking the ID without the strips: caught by t3_the_ridge_and_the_spin_resume_from_their_state_and_memory, t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay, t6_a_changed_aircraft_is_refused_before_anything_is_replaced, t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced, t7_the_guard_off_refuses_every_strip_recording, t8_the_ridge_the_spin_and_the_dive_are_the_same_with_nothing_kept, t8_two_aircraft_in_turns_are_each_as_flown_alone, t4_waiting_consumes_nothing, the_taxi_s_start_round_trips_and_replays
+15 (extra) a pass never kept: caught by t8_any_change_of_the_key_is_checked_and_prepared_again, t9_the_definition_is_prepared_once
+16 (extra) a zero-length compare: lengths ignored: NOT CAUGHT
+
+At f55c98ec, with T8 taking the last entry off each list, against T8 alone:
+ 7 the key without the wing's area: caught
+ 8 the key without the propeller's diameter: caught
+ 9 the key without the polars: caught
+10 the key without a control's table: caught
+11 the key by value: caught
+12 a failed check kept as a pass: caught
+15 (extra) a pass never kept: caught
+16 (extra) a zero-length compare: lengths ignored: caught
+
+The recording limits (recording-limits.md), at 460ba099, against recording::limits:
+ 1 the reader's limit back at 2,000,000: caught by L1 and L2
+ 2 the check without the values: caught by L2
+ 3 the check without the size: caught by L1 and L2
