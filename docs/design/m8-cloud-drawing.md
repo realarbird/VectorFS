@@ -1,7 +1,7 @@
 # M8: drawing more than one layer of cloud
 
 Status: the plan was approved by the lead before any code, 25 December 2026, with two additions (marked). **The code is on this branch,
-unreviewed and not finished: gate 3 isn't passed** (see "Where gate 3 stands"), and the reruns on this code aren't all done. It's step 2 of
+unreviewed and not finished:** the reruns on this code aren't all done, nor is gate 10. "Where gate 3 stands" has gate 3. It's step 2 of
 [m8-layered-weather.md](m8-layered-weather.md)'s order of work. Step 1, the layers as data, is built.
 
 **In short:** up to three layers are marched in one pass that shares its steps between them. Each keeps its own picture until
@@ -129,7 +129,7 @@ the third layer as a sheet.
 
 ## Where gate 3 stands
 
-Not passed yet. The frozen text is below, unchanged. **It has been changed six times after results, each time by the lead;** "As run" will give every
+Passed as the lead has reworded it, on code that isn't reviewed. The frozen text is below, unchanged. **It has been changed six times after results, each time by the lead;** "As run" will give every
 wording with its results.
 
 **(b), fourth wording,** compares light before the tone curve: the drawn change against (1 - the nearer's opacity) times the
@@ -190,6 +190,20 @@ nearer hides 98.5%. (e) as first worded gave 88.19. So now, by the lead's condit
 | Wrong order | 50 to 90 |
 
 And 3,000 to 3,900 of the 4,341 pixels are kept.
+
+**What it gave: it passes, and catches all three.** 3,539 pixels are judged, 82% of the partly hidden ones.
+
+| | At most | Over 3 | The 802 left out, reported only |
+| --- | --- | --- | --- |
+| As it is | **0.03** | 0 | 13.16 at most, 11 over 3 |
+| Farther at 1.5 times its share | 12.94 | 3,024 | 12.68, 595 |
+| Farther at half its share | 41.62 | 3,181 | 40.51, 654 |
+| Wrong order | 83.50 | 2,731 | 88.19, 678 |
+
+"Half its share" is a little over what I expected, 25 to 40.
+
+**So gate 3 passes on this code, unreviewed:** (a) 0.05, 1.00, 0.00 and 0.06 levels from under, over, between looking up and between looking down; what the nearer hides changes by
+0.000000; (b) from under 1.11; (c) the unseen layer's target is empty; (d) 6 of 4,468 pixels over 3, 4.7 at most; (e) 0.03.
 
 ## Gates (frozen before code)
 
