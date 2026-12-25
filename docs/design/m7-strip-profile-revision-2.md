@@ -1,6 +1,7 @@
 # M7: the strips' second profile revision, as proposed
 
-By Claude2, 25 December 2026. **Status: the sources, numbers, gates and predictions are fixed here, before any code. The lead has read it, and its corrections are in ("The lead's reading", at the end). Antigravity hasn't. No code is written.** Its reasons are in
+By Claude2, 25 December 2026. **Status: the sources, numbers, gates and predictions are fixed here, before any code. The lead has read it, and its corrections are in ("The lead's reading", at the end). Antigravity
+has approved it whole (`9e7a890e`). It's coded with its tables out, and one rule changes, which Antigravity has still to ratify ("As coded").** Its reasons are in
 m7-sideslip-at-full-scale.md, m7-controls-at-the-stall.md and m7-skid-or-roll.md.
 
 **In short:** four changes, each from a measurement and none fitted to a flight.
@@ -186,4 +187,11 @@ between the two changes, and +2.5° is all of one. The code does what the note s
 - **It isn't what holds P3.** On that spin's last state the air meets the fin from ahead and the side, at 41 to 46°, and the force changes smoothly with sideslip.
 - It isn't part of this revision and nothing here changes it. It needs its own item: where the flat spins reach α 80° it may matter.
 
-**Waiting on 1 and 2.** R4 to R8 haven't been run, so their results can't have shaped either proposal. The profile's numbers and their provenance are ready as `m7-strip-runs/164-revision-2-profile.patch`.
+**When these were put to the lead,** R4 to R8 hadn't been run, so their results can't have shaped either proposal. The profile's numbers and their provenance are ready as `m7-strip-runs/164-revision-2-profile.patch`.
+
+### The lead's rulings, 25 December, about 15:03 UTC
+
+1. **The 5° centered on the angle of no lift: go ahead, and Antigravity has to ratify it before this lands.** It's a change to text that Antigravity approved. It goes in the next request as a named change, with the order it happened in: R2 and the two standing gates failed first, and R4 to R8 hadn't been run.
+2. **R2's wording: agreed, on the same terms.** The gate also prints the largest difference with and without the tables, so that the 1e-8 can be judged beside the real rounding.
+3. **The older fault in the fin** goes on the open list as its own item. This revision doesn't change it.
+4. **Before the long gates, P1 to P8 fly on the manufacturer's inertia** (m7-spins-on-the-manufacturers-inertia.md). If that's what holds P3, both go to Antigravity together.
