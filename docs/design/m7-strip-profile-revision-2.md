@@ -1,7 +1,7 @@
 # M7: the strips' second profile revision, as proposed
 
 By Claude2, 25 December 2026. **Status: the sources, numbers, gates and predictions are fixed here, before any code. The lead has read it, and its corrections are in ("The lead's reading", at the end). Antigravity
-has approved it whole (`9e7a890e`). It's coded, and its tables are in the profile. Of R1 to R8 all pass but R7, whose jump is an older fault and not this revision's ("R2 and R4 to R8, as run", at the end). One rule changed, which Antigravity has still to ratify ("As coded").** Its reasons are in
+has approved it whole (`9e7a890e`). It's coded, and its tables are in the profile. Of R1 to R8 all pass but R7, whose jump is an older fault and not this revision's ("R2 and R4 to R8, as run", at the end). One rule changed, which Antigravity has still to ratify ("As coded"). Its blind test, prediction 2, fails by 0.9°, so by its own rule it goes back to review and nothing more is run on it.** Its reasons are in
 m7-sideslip-at-full-scale.md, m7-controls-at-the-stall.md and m7-skid-or-roll.md.
 
 **In short:** four changes, each from a measurement and none fitted to a flight.
@@ -316,3 +316,17 @@ Fixed before they're run, since the predictions gave only α, the rudder and the
 - **2, flight 90:** 58 kt, the middle of its 62 to 54. α 9°, rudder 17.5° left with the wind from the right, the other controls at 0. Throttle 0.57, its power lever's 57%. **That row is the test.** Idle and full are printed beside it.
 - **3, K2's skid:** as run 137 had it: 40 kt, throttle 0.9, the skid's own elevator and ailerons, α 16°, rudder 25° left.
 - **Each with the four tables and without them.** Without, 3 should be near run 137's 15°.
+
+**As run** (run 186 at `a24635eb`, committed unread):
+
+| Balances at | Without the tables | With them | Predicted | The airplane |
+| --- | --- | --- | --- | --- |
+| **2, flight 90, throttle 0.57** | 8.1° | **15.1°** | **16 to 22°** | 17 to 23° |
+| Beside it, idle | 6.8° | 14.0°, and it wavers about 0 at 25 to 30° | – | – |
+| Beside it, full | 8.9° | 16.4° | – | – |
+| **3, K2's skid** | 14.6° | **34.3°** | 25 to 40° | 27 to 33° |
+
+- **2 fails, by 0.9°.** By the table above, that means the fin's fade is wrong for our airplane at the angles it was measured at, and **it goes back to review before anything else is run.** So none of the long reruns is started, and no spin or script has been flown on the revision.
+- **It's short in the same direction as before,** with too much pull back to the wind for the rudder it has. The tables close 7.0 of the 8.9° between the old balance and the low end of the airplane's.
+- **What the reader should weigh, and I don't count any of it in 2's favor.** The vane's own zero is only good to about 4°. Taking the lever's 57% as a throttle of 0.57 is mine, and full throttle would be inside the band. The other controls are at 0, and I haven't read what the flight's were.
+- **3 holds,** and without the tables it's run 137's 15°.
