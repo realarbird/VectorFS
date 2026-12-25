@@ -156,3 +156,49 @@ AH5 and AH7 pull in opposite directions: a longer time than 5 s moves the elevat
 - **AH7 with edges:** the same air, arriving and leaving over 5 s and not in one tick. A step of 10 m/s changes the wing's angle by 12 to 15° at once, which no real air does. **Expected:** fewer flights let go, and about the same overshoot.
 
 **The approved 5 s doesn't change here,** whatever these show. If another looks better, it goes to Antigravity with all of the numbers.
+
+## AH3, and the other times (25 December, `319fd003`, committed at `e8e1f29f` before they were read)
+
+**AH3 fails in 7 of 40 flights.** The other 33 hold their rate within 39 ft a minute, pass the altitude by 14 ft at most and settle within 13 ft. Law 1, with the throttle left alone, is up to 349 ft a minute and 89 ft off.
+
+| The failures | Law 2 | Law 1 |
+| --- | --- | --- |
+| **Climbs from 90 kt, throttle left alone** (both airplanes, both altitudes: 4) | **The autopilot raises the nose until it lets go at 54 kt,** after 87 to 106 s | Climbs slowly and never gets there: 395 to 736 ft to go after 5 minutes |
+| **Climbs from 110 kt, throttle left alone,** strips (2) | The pitch sits on a limit. 99 and 210 ft low at the end | 64 and 76 ft low |
+| **70 kt, 8,000 ft, speed held,** strips (1) | The altitude's half range is 1.17 ft in the second 30 s, where 1.00 is allowed | 0.27 ft |
+
+**The first two rows are one fault, and players would meet it.** With the throttle left alone the engine has no such climb to give, and law 2 keeps asking the nose for it. In the game that's cruise at 90 kt, five clicks up on ALT, and no hand on the throttle. Today's law forgives that. Law 2 as approved
+flies it to the edge of the stall. It's the danger I named for idle, in a place where people will find it.
+
+**The other times:** as expected, none passes both AH5 and AH7.
+
+| | 3 s | 5 s | 8 s | 12 s |
+| --- | --- | --- | --- | --- |
+| AH2 to 50 kt aside, the most off, ft | 12 | 18 | **23** | **26** |
+| AH5, the elevator over law 1's, trainer | 1.25 to 1.33 | 1.14 to 1.18 | 1.08 to 1.10 | 1.05 to 1.07 |
+| AH5, strips | 1.28 to 1.66 | 1.27 to 1.50 | 1.27 to 1.34 | 1.13 to 1.32 |
+| AH7's overshoot in rising air, ft | 51 to 59 | 73 to 80 | 102 to 108 | 132 to 135 |
+
+- **What the elevator buys:** the most the trainer is off its altitude in rough air is 41 to 62 ft, where law 1 has 73 to 142. On the strips it's 70 to 572 ft against 152 to 879. From tick to tick the elevator is no busier.
+- **With edges of 5 s nothing lets go in any AH7 flight,** and the overshoot is about the same: 70 to 84 ft at 5 s, after being 125 to 149 ft away. Law 1 is 665 to 687 ft away in the same air.
+- **I'd keep 5 s.** 8 and 12 s fail AH2 on the strips, and 3 s makes AH5 worse without passing AH7.
+
+## A climb the engine can't give: a proposal, before its code
+
+**When the airspeed isn't held, law 2 asks for less climb below 70 kt, and for none at 58 kt and under.** Between them it fades in a straight line:
+
+    climb asked for = climb asked for × (airspeed − 58 kt) ÷ 12 kt, kept within 0 and 1 times
+
+- **Only a climb is cut.** Level flight and descents are asked for as before, so an approach at 65 kt isn't touched.
+- **With the airspeed held nothing changes:** the law already gives up climb for speed there. So AH2, AH4, AH5, AH6 and AH7 don't change by a bit.
+- **70 kt** is where the user had the switch-on refused below. **58 kt** is 1.2 times 48, the bottom of the airspeed indicator's green arc.
+- **It isn't stall protection.** At idle the autopilot still lets go, as today.
+
+**Gate AH9, new:** from level at 75 and 90 kt, at sea level and 8,000 ft, on both airplanes, the throttle left alone. After 10 s, 500 ft a minute up on the vertical-speed hold, and in another flight the altitude hold 1,000 ft up. For 5 minutes: the autopilot stays on, the airspeed is never under 58 kt, and
+it's never more than 20 ft under where it started. Law 1 is beside it, reported.
+
+**AH3's six climbs with the throttle left alone stay failed as written:** no law can give them. I'd ask Antigravity to let AH9 stand in their place.
+
+**Expected:** the speed settles between 60 and 66 kt with a climb under 250 ft a minute, and AH9 passes. The likeliest failure is the speed dipping under 58 kt on the way, since the fade doesn't look ahead.
+
+**Also flown, reported only:** AH3's seventh failure for 10 minutes more, with the half range of each 30 s, to see whether that swing dies out.
