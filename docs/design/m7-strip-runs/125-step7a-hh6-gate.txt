@@ -1,0 +1,18 @@
+HH6 strips 55 kt: -0.1608/s, 5.11 s; -1.0199/s, 10.43 s; -8.9050/s, 53.18 s | with today's gain: +0.2318/s, 4.36 s; -2.6840/s, 2.19 s
+HH6 strips 60 kt: -0.2274/s, 3.80 s; -0.6992/s, 13.66 s; -7.5633/s, 1.94 s | with today's gain: +0.1322/s, 3.73 s; -4.0141/s, 2.34 s; -8.4961/s, 30.52 s
+HH6 strips 65 kt: -0.2783/s, 3.33 s; -0.6593/s, 15.54 s; -7.7517/s, 1.63 s | with today's gain: +0.0539/s, 3.39 s; -4.5362/s, 2.41 s; -7.8052/s, 11.10 s
+HH6 strips 70 kt: -0.3110/s, 2.98 s; -0.6580/s, 19.03 s; -7.9745/s, 1.38 s | with today's gain: -0.0232/s, 3.07 s; -5.6450/s, 2.30 s
+HH6 strips 75 kt: -0.3596/s, 2.71 s; -0.6434/s, 22.32 s; -8.2065/s, 1.24 s | with today's gain: -0.1093/s, 2.82 s; -6.5526/s, 1.81 s
+HH6 strips 80 kt: -0.4174/s, 2.50 s; -0.6370/s, 26.53 s; -8.2139/s, 1.21 s | with today's gain: -0.1963/s, 2.62 s; -6.5741/s, 1.71 s
+HH6 strips 85 kt: -0.4678/s, 2.32 s; -0.6532/s, 44.07 s; -8.2177/s, 1.15 s | with today's gain: -0.2739/s, 2.44 s; -6.5743/s, 1.56 s
+HH6 strips 90 kt: -0.5128/s, 2.17 s; -8.4376/s, 1.03 s | with today's gain: -0.3499/s, 2.26 s; -6.9504/s, 1.30 s
+HH6 strips-8000ft 55 kt: -0.1171/s, 4.63 s | with today's gain: +0.2364/s, 4.16 s; -2.4471/s, 2.14 s
+HH6 strips-8000ft 60 kt: -0.1624/s, 3.67 s; -0.8003/s, 41.76 s; -7.1694/s, 2.28 s | with today's gain: +0.1416/s, 3.60 s; -3.5669/s, 2.07 s
+HH6 strips-8000ft 65 kt: -0.2147/s, 3.26 s; -7.3351/s, 1.81 s | with today's gain: +0.0699/s, 3.28 s; -3.9454/s, 2.04 s; -8.5143/s, 19.58 s
+HH6 strips-8000ft 70 kt: -0.2519/s, 2.93 s; -7.5325/s, 1.48 s | with today's gain: -0.0013/s, 2.99 s; -4.5582/s, 1.93 s
+HH6 strips-8000ft 75 kt: -0.3023/s, 2.68 s; -7.7389/s, 1.30 s | with today's gain: -0.0800/s, 2.75 s; -5.2741/s, 1.83 s
+HH6 strips-8000ft 80 kt: -0.3596/s, 2.48 s; -7.7419/s, 1.27 s | with today's gain: -0.1587/s, 2.56 s; -5.3639/s, 1.75 s
+HH6 strips-8000ft 85 kt: -0.4096/s, 2.30 s; -7.7409/s, 1.20 s | with today's gain: -0.2303/s, 2.39 s; -5.4894/s, 1.60 s
+HH6 strips-8000ft 90 kt: -0.4547/s, 2.15 s; -7.9328/s, 1.07 s | with today's gain: -0.3022/s, 2.22 s; -6.0398/s, 1.35 s
+HH6: 16 cases, 0 fail
+# python3 -I 119-hh6.py 124-step7a-hh6.txt; exit 0
