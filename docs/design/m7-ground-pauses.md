@@ -1,6 +1,6 @@
 # M7: why the ground's solve pauses a parked airplane, and T3's landing roll
 
-By Claude2, 25 December 2026. **Status: G, "let a failing solve go on", is approved and coded on this branch. Its landing rolls pass, its cost gate fails, and the other flying gates are running (at the end). It isn't on main.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
+By Claude2, 25 December 2026. **Status: G, "let a failing solve go on", is approved and coded on this branch. Its landing rolls pass. Its cost gate fails, and so does one clause of its taxi gate. The rest are running (at the end). It isn't on main.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
 
 ## What's known
 
@@ -230,3 +230,20 @@ Runs 167 and 168, at `b24a6096`, committed unread. GG2, GG3 and T3 are still fly
 | A quicker way to bisect a disc | Leaves the 21 | It changes the bits of every solve, so of every recording |
 
 **I'd take 8.** What a player would notice of the difference is small either way: a solve that uses every round then pauses the flight, so its 20 ms comes once, just before the pause.
+
+## The lead's rulings, and GG3 fails on how often
+
+**The lead, 25 December, 16:03 UTC:**
+- **GG6 failed at 21 rounds and stays recorded as failed.**
+- **8 rounds in all: yes, and Antigravity has to ratify it before it lands.** First GG2, GG3 and T3 finish at 21, and no solve in GG2 to GG4 or T3 may go past 8. Then 8 is coded, GG6 is measured again and not scaled, and GG5 and GG7 are run again.
+- The lead's addition to GG6 becomes "no tick adds more than 8 rounds in all".
+- **GG1's clause now reads "no solve goes on in a flight that finished before G".** It was reworded after the result. M3's two starts were pauses, which is what G is for.
+
+**GG3, run 166 at `b24a6096`, committed unread: it fails, on its last clause only.**
+- **No pause in 256 flights,** 1,843,456 ticks, and no crash.
+- 2,114 solves go on, and **every one ends in round 2.** The worst tick adds 4 rounds in all, and takes 2.9 ms against 1.4.
+- **Four flights have more than 1 tick in 1,000 with such a solve:** 16, 30, 165 and 332 of 7,201. All four are in 20 kt of wind, from 45°, 67.5° and 90°, one without the strips and three with.
+- All 2,114 are the slow phase, held, with a wheel on its stop.
+- **My prediction 2 was wrong:** 3 ticks in 10,000 over all the flights, where I'd said under 1, and I'd said it would pass.
+
+**What the clause was for:** to show that going on stays rare. In a strong crosswind it isn't, up to 1 tick in 22. It costs an extra round or two each time, and the flight goes on where today it stops. **Whether that's acceptable is the lead's.** I'm not rewording it.

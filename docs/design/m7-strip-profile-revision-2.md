@@ -240,3 +240,22 @@ If either fails, I stop and tell the lead. If both pass, the tables go into the 
 - The same numbers for the rule as approved are printed beside it, for the report alone.
 
 **My prediction, before the run: b passes, and a fails** for the elevator from somewhere between 15 and 20° up, on the side it works against. At 25° that stall is only about 4° from no lift, so the whole change of 0.82 comes in over 4°, and it doesn't have the shape of the section's own curve there. I'd expect the approved rule to do no better.
+
+**As run** (run 173 at `94a282d1`, committed unread): **b passes everywhere, and a fails. So the work stops here for the lead,** the tables stay out of the profile, and R4 to R8 haven't been run.
+
+- **Where it fails:** one aileron down by 13 to 20°, in negative lift, from its stall at −7 to −9.5° up to about −6°. One to three steps of about 114 fall.
+- **By how much:** 0.028 of lift at most, at 20°. At 15° it's 0.006.
+- **The elevator and the rudder pass at every deflection,** and so does an aileron going up, or down by 12° or less.
+- **The approved rule does better here.** It has one falling step in the whole table, by under 0.0005, at 20° of aileron down.
+- **My prediction was wrong twice:** it isn't the elevator, and the approved rule does do better.
+- **Why:** the 2412's lift bends early on its negative side, from about −10°. The change comes in fastest halfway to the stall, and there the table is already read from that bend. The tail's and fin's section is nearly straight up to a sharp stall, so it isn't touched.
+
+**What could be done, for the lead to choose. None of it has been tried:**
+
+| | For | Against |
+| --- | --- | --- |
+| Keep form 5, and list this | Small, and only in negative lift with an aileron well down. Gates 3 and 4 and the mirror pass | It breaks a condition set before the run |
+| Each side over 5° from no lift, or up to its own stall where that's nearer | Closer to the approved rule, which has almost none of this. b holds by its making | The 5° is back. It moves ordinary lift about twice as much as form 5 does. Not known to pass a |
+| Another way of bringing it in, that can't fall by its making | Ends the question | New text and a new reading of the source |
+
+**I'd try the second,** on the mirror, gates 3 and 4 and this check together, before anyone chooses.
