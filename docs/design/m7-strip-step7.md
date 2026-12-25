@@ -526,7 +526,7 @@ part of it, but only at a like closing speed.
 
 **If the answer is C (leave it) or B,** the rule's commit and the fix on top of it are reverted, and nothing else goes with them.
 
-**The full verify** is recorded in the handoff with the commit it ran on.
+**The full verify passed on `f6d02ffc`,** which has this code and the lane at `5bcc6961`: 1,484 passed, 0 failed, 153 ignored, every source rebuilt.
 
 ## The review request for 7a (for the lead to send)
 
