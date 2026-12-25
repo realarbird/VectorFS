@@ -1597,7 +1597,13 @@ fn gate_4_provenance_covers_every_value() {
     for key in ["strips.incidence.wing-twist", "strips.incidence.tail"] {
         assert_eq!(status(key), ProvenanceStatus::Published, "{key}");
     }
-    for key in ["strips.body", "strips.interference", "strips.warning", "strips.incidence.wing-root"] {
+    for key in [
+        "strips.body",
+        "strips.interference",
+        "strips.warning",
+        "strips.incidence.wing-root",
+        "strips.propeller",
+    ] {
         assert_eq!(status(key), ProvenanceStatus::Estimated, "{key}");
     }
 }
@@ -1613,8 +1619,9 @@ fn gate_4_the_profile_is_pinned() {
     // (m7-strip-flaps.md, section 5), and again by the rudder's certified travel
     // (m7-control-travels.md), and again by the revision of 24 December
     // (m7-strip-profile-revision.md). It was e5f4b2eb…, then 5e3769ac…, then 78781f37…, then
-    // 24c654ee… with the revision's part A alone.
-    const PROFILE_SHA256: &str = "40bf75a10cf265747c950c040f8c4121c28aefe7b915f30dc08a24248a8969a0";
+    // 24c654ee… with the revision's part A alone, then 40bf75a1… with part B. Step 7's propeller
+    // factors, both 1, moved it last (m7-strip-step7.md, item 2).
+    const PROFILE_SHA256: &str = "65c47349c45807be1e076ac7b03e20aa2fb927e98158b9bc64d03545ac005ff3";
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
 }
 

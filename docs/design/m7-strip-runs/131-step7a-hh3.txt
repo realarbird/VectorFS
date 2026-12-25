@@ -1,0 +1,31 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::hh3_in_rough_air -- --ignored --exact --nocapture
+# 71c1b83f; Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T05:46:42Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::heading_hold::hh3_in_rough_air has been running for over 60 seconds
+HH3 (seed, turbulence, kt) (172, 0.6666666666666666, 65.0): Err(112.033), with today's gain Err(111.058)
+HH3 (seed, turbulence, kt) (172, 0.6666666666666666, 75.0): Ok(2.122), with today's gain Ok(2.521)
+HH3 (seed, turbulence, kt) (172, 0.6666666666666666, 90.0): Ok(1.961), with today's gain Ok(2.030)
+HH3 (seed, turbulence, kt) (172, 1.0, 65.0): Err(4.767), with today's gain Err(4.767)
+HH3 (seed, turbulence, kt) (172, 1.0, 75.0): Err(96.900), with today's gain Err(92.292)
+HH3 (seed, turbulence, kt) (172, 1.0, 90.0): Ok(6.256), with today's gain Ok(6.562)
+HH3 (seed, turbulence, kt) (1, 0.6666666666666666, 65.0): Err(67.408), with today's gain Err(54.625)
+HH3 (seed, turbulence, kt) (1, 0.6666666666666666, 75.0): Err(104.867), with today's gain Err(96.108)
+HH3 (seed, turbulence, kt) (1, 0.6666666666666666, 90.0): Ok(2.258), with today's gain Ok(2.303)
+HH3 (seed, turbulence, kt) (1, 1.0, 65.0): Err(20.258), with today's gain Err(8.208)
+HH3 (seed, turbulence, kt) (1, 1.0, 75.0): Err(48.208), with today's gain Err(48.500)
+HH3 (seed, turbulence, kt) (1, 1.0, 90.0): Err(74.817), with today's gain Err(75.275)
+HH3 (seed, turbulence, kt) (2, 0.6666666666666666, 65.0): Ok(2.425), with today's gain Ok(3.131)
+HH3 (seed, turbulence, kt) (2, 0.6666666666666666, 75.0): Ok(2.193), with today's gain Ok(2.450)
+HH3 (seed, turbulence, kt) (2, 0.6666666666666666, 90.0): Ok(1.981), with today's gain Ok(2.045)
+HH3 (seed, turbulence, kt) (2, 1.0, 65.0): Err(42.633), with today's gain Err(33.575)
+HH3 (seed, turbulence, kt) (2, 1.0, 75.0): Err(43.925), with today's gain Err(43.792)
+HH3 (seed, turbulence, kt) (2, 1.0, 90.0): Ok(6.189), with today's gain Ok(6.246)
+test strips::heading_hold::hh3_in_rough_air ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 590 filtered out; finished in 100.49s
+
+# exit 0, end 2026-12-25T05:48:23Z

@@ -1,0 +1,14 @@
+# cargo test --release --locked -p vfs-sim --lib strips::gate_a::c4_the_rule_by_the_tick_s_path -- --ignored --exact --nocapture
+# 59eb377b; Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T07:09:42Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+C4, fast: of 18000, 3269 take the rule's way out, 46 of them by the path alone; the clause met with a solve that works: 1209 crash at once, 1126 on the next tick
+C4, slow and shallow: of 2160, 0 take the rule's way out, 0 of them by the path alone; the clause met with a solve that works: 0 crash at once, 0 on the next tick
+test strips::gate_a::c4_the_rule_by_the_tick_s_path ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 599 filtered out; finished in 46.29s
+
+# exit 0, end 2026-12-25T07:10:28Z

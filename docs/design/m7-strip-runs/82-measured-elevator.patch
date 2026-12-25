@@ -1,0 +1,172 @@
+diff --git a/crates/vfs-sim/src/strips/rotary.rs b/crates/vfs-sim/src/strips/rotary.rs
+index 8d27462c..2e5b52f1 100644
+--- a/crates/vfs-sim/src/strips/rotary.rs
++++ b/crates/vfs-sim/src/strips/rotary.rs
+@@ -617,8 +617,12 @@ fn near_the_stall_versions() -> [(&'static str, Harness); 3] {
+ #[test]
+ #[ignore = "the strips near the stall against CR-3097, reported only: by hand, in release, once, its output committed before it's read"]
+ fn the_strips_near_the_stall() {
++    print_near_the_stall(&near_the_stall_versions());
++}
++
++fn print_near_the_stall(versions: &[(&str, Harness)]) {
+     use super::evaluate::CARRIED;
+-    for (name, h) in near_the_stall_versions() {
++    for (name, h) in versions {
+         let mut sc = h.scratch();
+         for carried in [false, true] {
+             CARRIED.with(|c| c.set(carried));
+@@ -633,7 +637,7 @@ fn the_strips_near_the_stall() {
+                 "   α   as built          tail's            no tail           elevator 23° down   downwash   up"
+             );
+             let of = |alpha: f64, elevator: f64, sc: &mut Scratch| {
+-                near_the_stall(&h, alpha * DEG, 0.0, 0.0, Commands { elevator, ..Commands::default() }, sc)
++                near_the_stall(h, alpha * DEG, 0.0, 0.0, Commands { elevator, ..Commands::default() }, sc)
+             };
+             for (alpha, built, down, bare) in STILL {
+                 let (m, d, u) =
+@@ -661,7 +665,7 @@ fn the_strips_near_the_stall() {
+             for (alpha, tunnel) in ROLLED {
+                 let row = |slip: f64, k: usize, sc: &mut Scratch| {
+                     SLOW_RATES.map(|r| {
+-                        let m = near_the_stall(&h, alpha * DEG, r, slip * r, Commands::default(), sc);
++                        let m = near_the_stall(h, alpha * DEG, r, slip * r, Commands::default(), sc);
+                         format!("{:+.3}", m[k])
+                     })
+                 };
+@@ -701,3 +705,116 @@ fn the_carried_wake_changes_only_a_stalled_wing_s_wake() {
+     assert_eq!(a.1, b.1);
+     assert!(b.0[4] < 0.95 * a.0[4], "{:?} {:?}", a.0, b.0);
+ }
++
++/// NACA Report 688's elevators: how much of the model's own effect each deflection keeps, up or
++/// down alike, as (degrees, factor). Read at a tail angle of 9° (m7-idle-spins.md). Tail surface 1
++/// is a full-scale tail at R 1.96 million, and tail surface 2 keeps the most of any that was read.
++const REPORT_688_TAIL_1: [(f64, f64); 5] =
++    [(1.0, 0.74), (5.0, 0.73), (10.0, 0.72), (20.0, 0.68), (25.0, 0.62)];
++const REPORT_688_TAIL_2: [(f64, f64); 4] = [(1.0, 0.85), (10.0, 0.84), (20.0, 0.84), (25.0, 0.74)];
++
++/// `h` with its elevators' large-deflection factors from `table`, in place of 1 everywhere.
++fn with_the_elevator(h: &Harness, table: &[(f64, f64)]) -> Harness {
++    use vfs_core::flight_model::StripControl;
++    let mut points: Vec<[f64; 2]> = table.iter().rev().map(|&(d, f)| [-d * DEG, f]).collect();
++    points.push([0.0, 1.0]);
++    points.extend(table.iter().map(|&(d, f)| [d * DEG, f]));
++    let mut d = h.d.clone();
++    let controls = d.surfaces.iter_mut().flat_map(|s| &mut s.controls);
++    for c in controls.filter(|c| c.control == StripControl::Elevator) {
++        c.large_deflection.clone_from(&points);
++    }
++    super::fit::runs::rebuilt(h, d)
++}
++
++/// The lead's four changes, and those with each measured elevator.
++fn measured_elevators() -> [(&'static str, Harness); 3] {
++    let [_, (_, four), _] = near_the_stall_versions();
++    let one = with_the_elevator(&four, &REPORT_688_TAIL_1);
++    let two = with_the_elevator(&four, &REPORT_688_TAIL_2);
++    [("the four changes", four), ("tail 1's elevator", one), ("tail 2's elevator", two)]
++}
++
++#[test]
++#[ignore = "the measured elevators near the stall, reported only: by hand, in release, once, its output committed before it's read"]
++fn the_measured_elevators_near_the_stall() {
++    print_near_the_stall(&measured_elevators()[1..]);
++}
++
++#[test]
++#[ignore = "the 40 rows with the measured elevators, reported only: by hand, in release, once, its output committed before it's read"]
++fn the_measured_elevators_in_the_rows() {
++    use super::fit::runs::{the_estimates, the_rows_moved, with_the_manuals_twist, with_the_stabilizer};
++    let h = the_estimates();
++    let both = with_the_deep_pull(&let_go(&h));
++    let four = with_the_stabilizer(&with_the_manuals_twist(&both, 1.5 * DEG), -3.5 * DEG);
++    let one = with_the_elevator(&four, &REPORT_688_TAIL_1);
++    let two = with_the_elevator(&four, &REPORT_688_TAIL_2);
++    the_rows_moved(&four, &[("tail 1's elevator", one), ("tail 2's elevator", two)]);
++}
++
++/// The 20 entries with the four changes and one of this note's versions. One test each, so that
++/// they can be flown side by side.
++fn idle_spins(name: &str, version: usize, carried: bool) {
++    let h = &measured_elevators()[version].1;
++    super::evaluate::CARRIED.with(|c| c.set(carried));
++    super::spin_diagnosis::out_of_the_stall([(name, super::spin_entries::the_copy(h).expect("the copy").0)]);
++    super::evaluate::CARRIED.with(|c| c.set(false));
++}
++
++#[test]
++#[ignore = "the 20 entries, reported only: by hand, in release, once, its output committed before it's read"]
++fn idle_spins_a_the_four_changes() {
++    idle_spins("the four changes", 0, false);
++}
++
++#[test]
++#[ignore = "the 20 entries, reported only: by hand, in release, once, its output committed before it's read"]
++fn idle_spins_b_the_carried_wake() {
++    idle_spins("the carried wake", 0, true);
++}
++
++#[test]
++#[ignore = "the 20 entries, reported only: by hand, in release, once, its output committed before it's read"]
++fn idle_spins_c_tail_1() {
++    idle_spins("tail 1's elevator", 1, false);
++}
++
++#[test]
++#[ignore = "the 20 entries, reported only: by hand, in release, once, its output committed before it's read"]
++fn idle_spins_d_tail_2() {
++    idle_spins("tail 2's elevator", 2, false);
++}
++
++#[test]
++#[ignore = "the 20 entries, reported only: by hand, in release, once, its output committed before it's read"]
++fn idle_spins_e_tail_1_and_the_carried_wake() {
++    idle_spins("tail 1's elevator and the carried wake", 1, true);
++}
++
++/// The elevators' factors move and nothing else does, and full up elevator is worth the angle the
++/// note reads: 11.4° on tail 1, 13.5° on tail 2, against the model's 18.3°.
++#[test]
++fn the_measured_elevators_are_the_note_s() {
++    use vfs_core::flight_model::StripControl;
++    let [(_, four), (_, one), (_, two)] = measured_elevators();
++    for (new, angle) in [(&one, 11.4_f64), (&two, 13.5)] {
++        assert_eq!(four.a, new.a);
++        let mut d = new.d.clone();
++        let mut moved = 0;
++        for (p, q) in d.surfaces.iter_mut().zip(&four.d.surfaces) {
++            for (c, was) in p.controls.iter_mut().zip(&q.controls) {
++                if c.control == StripControl::Elevator {
++                    let ends = [c.large_deflection.first(), c.large_deflection.last()];
++                    for (&[at, kept], full) in ends.into_iter().flatten().zip([-25.0, 25.0]) {
++                        assert_eq!(at.to_bits(), (full * DEG).to_bits());
++                        assert!((0.732 * 25.0 * kept - angle).abs() < 0.06, "{kept}");
++                    }
++                    c.large_deflection.clone_from(&was.large_deflection);
++                    moved += 1;
++                }
++            }
++        }
++        assert_eq!((moved, d), (2, four.d.clone()));
++    }
++}
+diff --git a/crates/vfs-sim/src/strips/spin_diagnosis.rs b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+index 3f00cb9b..a2783fa3 100644
+--- a/crates/vfs-sim/src/strips/spin_diagnosis.rs
++++ b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+@@ -2032,12 +2032,12 @@ fn the_manuals_twist_is_the_note_s() {
+     }
+ }
+ 
+-fn out_of_the_stall(versions: [(&str, Harness); 3]) {
++pub(super) fn out_of_the_stall<const N: usize>(versions: [(&str, Harness); N]) {
+     let env = env();
+     println!(
+         "entry | version: out of the stall after, the stop after; α, |turn|, EAS and height lost at the end"
+     );
+-    let (mut never, mut stopless, mut agree) = ([0u32; 3], [0u32; 3], [0u32; 3]);
++    let (mut never, mut stopless, mut agree) = ([0u32; N], [0u32; N], [0u32; N]);
+     for entry in &ENTRIES {
+         for right in [false, true] {
+             for (i, (name, h)) in versions.iter().enumerate() {

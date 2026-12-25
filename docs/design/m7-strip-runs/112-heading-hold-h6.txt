@@ -1,0 +1,22 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::h6_a_tiny_push -- --ignored --exact --nocapture
+# 10ec3da6 with m7-strip-runs/100-heading-hold-probe.patch (0461b5e7) and 110-heading-hold-options.patch (a8a8d097)
+# Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T01:05:42Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+the strips, 60 kt: period 3.52 s, growth +0.0656/s | swing at 25-30 s 2.71506°
+the strips, 65 kt: period 3.39 s, growth +0.0537/s | swing at 25-30 s 1.03608°
+the strips, 70 kt: period 3.07 s, growth -0.0235/s | swing at 25-30 s 0.11251°
+the strips, 75 kt: period 2.82 s, growth -0.1088/s | swing at 25-30 s 0.01020°
+the current model, 60 kt: period 2.72 s, growth -0.0127/s | swing at 25-30 s 0.26670°
+the current model, 65 kt: period 2.49 s, growth -0.1168/s | swing at 25-30 s 0.01445°
+the current model, 70 kt: period 2.30 s, growth -0.2243/s | swing at 25-30 s 0.00069°
+the current model, 75 kt: period 2.12 s, growth -0.3319/s | swing at 25-30 s 0.00004°
+test strips::heading_hold::h6_a_tiny_push ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 546 filtered out; finished in 3.15s
+
+# exit 0
+# end 2026-12-25T01:05:46Z

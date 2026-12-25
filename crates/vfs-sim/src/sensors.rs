@@ -1,6 +1,6 @@
 //! Sensor measurements from dynamics, with source validity and altitude semantics.
 use crate::{
-    aerodynamics::{evaluate_forces_internal, evaluate_forces_legacy_view, evaluate_forces_without_airframe},
+    aerodynamics::{evaluate_forces_for_strips, evaluate_forces_internal, evaluate_forces_legacy_view},
     atmosphere::{altitude_at_qnh, altitude_from_pressure, calibrated_airspeed},
     error::SimError,
     strips::live::Air,
@@ -54,7 +54,7 @@ pub(crate) fn read_sensors_on(
     read_sensors_inner(s, c, env, a, force, || match air {
         Air::Legacy => evaluate_forces_legacy_view(s, c, env, a),
         Air::Strips(strips) => strips.forces(s, c, env, a),
-        Air::Without => evaluate_forces_without_airframe(s, c, env, a),
+        Air::Without(propeller) => evaluate_forces_for_strips(s, c, env, a, propeller),
     })
 }
 

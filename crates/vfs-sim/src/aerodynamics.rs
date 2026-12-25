@@ -5,7 +5,7 @@ use crate::{
     types::*,
 };
 use vfs_core::fdlibm::oracle as fdlibm;
-use vfs_core::{geodesy::*, math::*};
+use vfs_core::{flight_model::PropellerFactorsDefinition, geodesy::*, math::*};
 
 #[derive(Debug, Clone, Copy)]
 pub struct MassProperties {
@@ -83,7 +83,7 @@ pub fn evaluate_forces(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, true, isa_with_qnh, Airframe::Legacy)
+    forces(s, c, env, a, false, true, isa_with_qnh, Airframe::Legacy, PropellerFactorsDefinition::UNCHANGED)
 }
 
 /// [`evaluate_forces`] for the crate's own evaluations, whose results are never published: the
@@ -95,7 +95,17 @@ pub(crate) fn evaluate_forces_internal(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, true, isa_without_viscosity, Airframe::Legacy)
+    forces(
+        s,
+        c,
+        env,
+        a,
+        false,
+        true,
+        isa_without_viscosity,
+        Airframe::Legacy,
+        PropellerFactorsDefinition::UNCHANGED,
+    )
 }
 
 /// Internal legacy force evaluation on a borrowed aircraft and state whose flight model has
@@ -107,7 +117,17 @@ pub(crate) fn evaluate_forces_legacy_view(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, false, isa_without_viscosity, Airframe::Legacy)
+    forces(
+        s,
+        c,
+        env,
+        a,
+        false,
+        false,
+        isa_without_viscosity,
+        Airframe::Legacy,
+        PropellerFactorsDefinition::UNCHANGED,
+    )
 }
 
 /// The legacy evaluator without the airframe's aerodynamics (docs/design/m7-strip-step4.md,
@@ -116,13 +136,29 @@ pub(crate) fn evaluate_forces_legacy_view(
 /// [`evaluate_forces_legacy_view`], its results are never published, the viscosity is NaN, and
 /// the flight model isn't checked: its callers have, the strips' branch (`strips::live`) by its
 /// admission, and their test-only flight harness by refusing an aircraft with one.
+///
+/// `propeller` is the strip group's own. It's an argument, not read from `a`, because the contact
+/// tick's aircraft carry no flight model, where a missing factor would pass for 1.
+pub(crate) fn evaluate_forces_for_strips(
+    s: &SimulationState,
+    c: &Controls,
+    env: &EnvironmentSnapshot,
+    a: &AircraftDefinition,
+    propeller: PropellerFactorsDefinition,
+) -> Result<ForceResult, SimError> {
+    forces(s, c, env, a, false, false, isa_without_viscosity, Airframe::None, propeller)
+}
+
+/// [`evaluate_forces_for_strips`] with the propeller as it is, for the harnesses, which apply the
+/// factors themselves, and the gates. Test-only, so production can't leave the factors out.
+#[cfg(test)]
 pub(crate) fn evaluate_forces_without_airframe(
     s: &SimulationState,
     c: &Controls,
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, false, false, isa_without_viscosity, Airframe::None)
+    evaluate_forces_for_strips(s, c, env, a, PropellerFactorsDefinition::UNCHANGED)
 }
 
 /// The airspeed at and above which `evaluate_forces_faded_downwash` is the legacy evaluator, m/s.
@@ -143,14 +179,24 @@ pub(crate) fn evaluate_forces_faded_downwash(
     env: &EnvironmentSnapshot,
     a: &AircraftDefinition,
 ) -> Result<ForceResult, SimError> {
-    forces(s, c, env, a, true, true, isa_without_viscosity, Airframe::Legacy)
+    forces(
+        s,
+        c,
+        env,
+        a,
+        true,
+        true,
+        isa_without_viscosity,
+        Airframe::Legacy,
+        PropellerFactorsDefinition::UNCHANGED,
+    )
 }
 
 /// Whether [`forces`] includes the airframe's aerodynamics (docs/design/m7-strip-step4.md,
 /// item 2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Airframe {
-    /// The legacy's: every evaluator but [`evaluate_forces_without_airframe`].
+    /// The legacy's: every evaluator but [`evaluate_forces_for_strips`].
     Legacy,
     /// Without the four surfaces' loop, the body terms and the buffet.
     None,
@@ -166,6 +212,7 @@ fn forces(
     check_flight_model: bool,
     air: fn(f64, f64, f64) -> Atmosphere,
     airframe: Airframe,
+    propeller: PropellerFactorsDefinition,
 ) -> Result<ForceResult, SimError> {
     if check_flight_model {
         crate::validation::checked_flight_model(Some(s), a)?;
@@ -213,8 +260,10 @@ fn forces(
         -0.09,
         0.09,
     ) - 0.04 * smoothstep(0.85, 1.1, advance);
-    let thrust = ct * atmosphere.density * turns * turns * fdlibm::pow(a.prop_diameter, 4.0);
-    let prop_torque = cq * atmosphere.density * turns * turns * fdlibm::pow(a.prop_diameter, 5.0);
+    let thrust =
+        ct * atmosphere.density * turns * turns * fdlibm::pow(a.prop_diameter, 4.0) * propeller.thrust_factor;
+    let prop_torque =
+        cq * atmosphere.density * turns * turns * fdlibm::pow(a.prop_diameter, 5.0) * propeller.power_factor;
     let rpm_ratio = s.rpm / 2700.0;
     let rpm_diff = rpm_ratio - 0.8;
     let torque_shape = clamp((1.0 - 0.32 * (rpm_diff * rpm_diff)) / 0.9872, 0.1, 1.02);

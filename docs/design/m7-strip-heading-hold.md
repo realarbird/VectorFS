@@ -1,0 +1,192 @@
+# M7: why the heading hold rocks the wings at low speed on the strips
+
+By Claude2, 25 December 2026, at the lead's request. **Status: run, unreviewed.** It's a diagnosis and a plan. Nothing in the model or the autopilot changes, and any fix is step 7's,
+after Antigravity's review. The plan and the predictions were frozen at `8f82ac0e`, before any run.
+
+## The answer
+
+- **The heading loop drives it.** The autopilot turns every degree of heading into 1.4° of bank. In this swing the nose goes from side to side as far as the wings do, about a third of a cycle apart, and the
+  autopilot answers that as if the airplane were turning. Its ailerons then feed the swing. With the bank just held level and the heading left alone, it's gone at every speed.
+- **The airplane is stable by itself.** With nobody flying, the same swing dies away at 55 to 90 kt.
+- **It isn't new.** The current model does the same below about 59 kt. The strips move that up to about 69 kt, at full weight with the flaps up.
+- **A player would meet it.** Switching on is enough to start it, and light turbulence keeps it going at 60 and 65 kt.
+- **A real 172S's autopilot may not be switched on below 70 KIAS.** That alone wouldn't cure ours: 70 kt is where the swing starts, and at 8,000 ft it neither grows nor dies there.
+- **What I'd do:** halve the bank's gain, from 2.5 to 1.25, only where the strips are installed. Whether ours should also refuse to switch on below 70 KIAS is the user's choice.
+
+**What the lead found** (m7-strip-profile-revision.md, "A finding", on the lead's branch at `10ec3da6`; run 89): trimmed with the flaps up and given a 3°/s roll rate, the heading hold
+lets the wings swing. It dies away at 75 kt, stays at about 0.35° at 70, reaches 2° at 65, and passes 15° within a minute at 60. With 30° of flap at 60 kt it dies away.
+
+**One thing to check first.** The lead's note says the autopilot held the heading alone. Its probe starts it with `hold()`, which holds the altitude too. H0 flies it both ways.
+
+## What the heading hold does
+
+From `autopilot.rs`, on the difference from the controls it was switched on at:
+- **Ailerons:** it asks for 1.4° of bank for each degree of heading, up to 25°. The bank's error goes through a gain of 2.5, an integral of 0.15 and a rate of 0.4.
+- **Rudder:** 2.5 times the sideslip, less 0.6 times the yaw rate.
+- Neither changes with speed. The surfaces follow with a lag of 0.09 s.
+
+## The runs
+
+The code is `m7-strip-runs/100-heading-hold-probe.patch`, on `10ec3da6` (the revision, parts A and B). It's on no branch. Outputs are 102 onward, each committed before it's read.
+
+- **H0, the control:** the lead's five conditions, both ways. The law written out for these runs has to be the autopilot's to the bit, or the run fails.
+- **H1, what the swing is:** 60, 65, 70 and 75 kt, after 0.1 and 3°/s, with the heading hold and with **nobody flying**, on the strips and on the current model **from the same kind of trim** (the lead's wasn't
+  trimmed). Its period, its growth, and how the sideslip, yaw and both controls follow the bank.
+- **H2, the linear model:** every derivative at 55 to 90 kt, taken from the strips over steps of 0.01 and 0.3°, with the wake's memory. `101-heading-hold-linear.py` closes the loop round them tick by tick. It takes out
+  each term of the law and each part of the airplane alone, and puts each derivative back to its value at 75 kt.
+- **H3:** each term of the law taken out, flown, at 60, 65 and 70 kt.
+- **H4, the edge:** 50 to 80 kt, flaps 0, 10 and 30, full and nearly no fuel, on both models.
+- **H5, as a player flies it:** heading and altitude held, 60 to 90 kt, for two minutes: in light turbulence with no other disturbance, and through a 90° heading change with the speed held.
+
+**How they're read, fixed now.** The "swing" is half the range of bank in the last 10 s of a minute.
+- **Dies away:** under 0.1°. **Stays:** 0.1 to 1°. **Swings:** 1° or more, or the autopilot goes off.
+- **A part "stops it"** if, without it, the linear model's swing decays at 60 and at 65 kt. For a term of the law, H3's flights at both speeds have to die away as well. If the two disagree, I say so and trust the flights.
+- **The linear model counts** only if its growth has the same sign as H1's flights after 0.1°/s at all four speeds, and its period is within 10%.
+
+**Added after H0 to H5 were read,** so they carry no predictions and choose nothing by themselves:
+- **H0b:** H0 on the engine, because H0's 60 kt row didn't match the lead's.
+- **H6:** H1's flights after a push of 0.001°/s, read from 8 to 25 s. By H1's 20 s the 60 kt flight had already grown to its limit, so H1 can't check the linear model there.
+- **H7, H8, H9:** six sets of gains, on the engine in light turbulence and through a 90° change, at 8,000 ft, and in the linear model (`111-heading-hold-options.py`). Their code is
+  `110-heading-hold-options.patch`, on top of the first. It lets a test change `autopilot.rs`'s gains, in that worktree only.
+
+## Predictions
+
+1. **H0** repeats run 89's part A lines closely with the altitude held, and not to the last digit: part B is in here and wasn't there. The altitude hold makes little difference.
+2. **H1:** with nobody flying it dies away at all four speeds. So it's the loop, and not the airplane's own swing.
+3. **The period is 2 to 6 s,** the airplane's own yaw-and-roll swing, and not the slower weave of a heading loop.
+4. **The rudder's sideslip term is what drives it.** Taking that alone out stops it. I'd put that at 60%. The ailerons' loop is the next likeliest.
+5. **The wake's lag isn't the cause,** and neither is the surfaces' alone.
+6. **The current model** dies away at all four speeds.
+7. **H4:** nearly no fuel moves the edge down by 2 to 5 kt, 10° of flap moves it down too, and 30° has no swing down to 50 kt.
+8. **H5:** at 60 and 65 kt, light turbulence keeps the strips' wings swinging at over twice the current model's rms. At 60 kt the heading change takes the autopilot off on the stall warning.
+
+## Is it real? What a 172's autopilot is allowed to do
+
+Public sources only. I took one limitations page from the handbook and deleted the rest unread, since its Section 5 has the rows the calibration holds out.
+
+| Autopilot | Lowest speed | Flaps | Source |
+| --- | --- | --- | --- |
+| Garmin GFC 700, in the 172S Nav III | **70 KIAS,** to engage | | The 172S handbook, page 2-21 |
+| Bendix/King KAP 140, in the 172R and S | **70 KIAS,** and 80 on an approach | 10° at most | A quick-reference card, which defers to the handbook |
+| Garmin GFC 500, a retrofit | It lowers the nose to hold **60 KIAS** | 10° at most, to engage | Garmin's flight manual supplement, pages 2-1 and 7-1 |
+
+- **So at 60 and 65 kt a real 172S's own autopilot isn't allowed to be switched on.** Ours holds down to 26 m/s, 51 kt, or to a stall warning of 0.85.
+- **And it has no rudder.** The KAP 140's card says "the pilot must always control power and yaw". Ours works the rudder all the time.
+
+[The 172S handbook, 172SPHBUS-00](https://sanfernando35.cap.gov/media/documents/c172gfc700poh_F8505EA32059C.pdf), [the KAP 140 card](https://www.touringmachine.com/PDFs-Txt/Cessna172/KAP140%20Autopilot%20Quick%20Reference%20Card.pdf),
+[Garmin 190-02291-02, revision 9](https://static.garmin.com/pumac/190-02291-02_09.pdf).
+
+## Results
+
+**H0 and H0b: the lead's table is right, for part A.** The law written out here is the autopilot's to the bit, and the engine gives the same table as this harness, within 0.01°. Part B, the controls' measured
+effect, tames it: after a minute at 60 kt the bank reaches 3.7°, and not 18.7. At 65 kt it's 1.85° (2.00), and at 70 it dies away slowly. Holding the altitude too makes little difference.
+
+**H1, H2, H6: what it is.** On the strips, full fuel, flaps up; growth per second, so a minus dies away:
+
+| kt | Heading hold: growth, period | Nobody: growth, period | The current model, heading hold |
+| --- | --- | --- | --- |
+| 55 | +0.23, 4.4 s | -0.55, 3.4 s | +0.10, 3.0 s |
+| 60 | +0.13, 3.7 s | -0.45, 3.4 s | -0.01, 2.7 s |
+| 65 | +0.05, 3.4 s | -0.42, 3.2 s | -0.12, 2.5 s |
+| 70 | -0.02, 3.1 s | -0.41, 3.0 s | -0.22, 2.3 s |
+| 75 | -0.11, 2.8 s | -0.40, 2.8 s | -0.33, 2.1 s |
+| 90 | -0.35, 2.3 s | -0.41, 2.4 s | -0.67, 1.7 s |
+
+- **Does the linear model count? By my frozen check, no.** At 60 kt the flight's period was 11% off, and 10% was the limit. By then that swing had grown to its full size, where the model doesn't apply.
+  H6b, added later, starts quietly, and there the strips' flights match it at all four speeds: the growth within 0.006 per second and the period to 0.01 s. I use it on that ground.
+- **It stops growing** at about 1.8° at 65 kt and 3.2° at 60. I haven't looked into what limits it.
+- **In the swing,** the heading moves 0.96 to 1.0° for each degree of bank. A steady turn at that rhythm would give about 0.15°. So nearly all the heading the autopilot sees is the nose swinging.
+- **What starts it:** the law adds 2.5 times the sideslip to a rudder that's already trimmed for it. At the trim that's 0.5 to 0.9° of sideslip, so switching on moves the rudder by 2 to 4% of its travel at once.
+
+**H3 and H2: what stops it, taken out alone.** Growth in the linear model, and the swing at 50 to 60 s in flight:
+
+| Taken out | 60 kt | 65 kt | Stops it? |
+| --- | --- | --- | --- |
+| Nothing | +0.13, 3.2° | +0.05, 1.8° | |
+| **The heading: the bank held level** | -0.57, 0.00° | -0.60, 0.00° | **Yes** |
+| **Half the bank's gain** | -0.23, 0.00° | -0.28, 0.00° | **Yes** |
+| **The nose's yaw from rolling** (the airplane's) | -0.27 | -0.32 | **Yes** |
+| The sideslip to the rudder | +0.14, 6.5° | +0.06, 2.6° | No |
+| The yaw rate to the rudder | +0.24, 19.0° | +0.19, 17.3° | No, far worse |
+| The ailerons' own yaw | +0.26 | +0.17 | No, worse |
+| The wake's lag | +0.13 | +0.05 | No |
+| The surfaces' lag, nearly | +0.07 | -0.02 | Only at 65 kt |
+
+- With no ailerons at all the swing also dies (-0.57 and -0.56), but then nothing holds the wings level, and they wander off.
+- **Why low speed?** No single derivative put back to its 75 kt value stops it at 60 kt. Three do most: the wings damp the roll less, rolling yaws the nose more, and the rudder does less. Stronger
+  ailerons would make it worse, which is why part B helped.
+- Rolling yaws the nose by 1.02 per second at 60 kt, against 0.77 at 75. I haven't checked that against anything published.
+
+**H4: where it starts,** between these two speeds:
+
+| | Strips | Current model |
+| --- | --- | --- |
+| Flaps up, full fuel | 67.5 and 70 kt | 57.5 and 60 |
+| Flaps up, 5 kg of fuel | 60 and 62.5 | 52.5 and 55 |
+| Flaps 10, full fuel | 62.5 and 65 | 57.5 and 60 |
+| Flaps 30, full fuel | 57.5 and 60 | 52.5 and 55 |
+
+**H5: as a player flies it,** heading and altitude held. The bank's rms over the last minute:
+
+| kt | Light turbulence: strips, current | After a 90° change: strips, current |
+| --- | --- | --- |
+| 60 | 4.19°, 1.23° | 8.01°, 0.74° |
+| 65 | 1.32°, 0.42° | 1.29°, 0.01° |
+| 70 | 0.70°, 0.38° | 0.18°, 0.01° |
+| 75 | 0.49°, 0.36° | 0.01°, 0.01° |
+| 90 | 0.34°, 0.32° | 0.01°, 0.01° |
+
+At 60 kt on the strips the turn goes 11° past the new heading, and it takes almost the whole two minutes to settle within 2° of it.
+
+## The predictions
+
+1. **H0: wrong at 60 and 70 kt.** I expected part B to change only the last digits. The altitude hold's part was right.
+2. **Nobody flying: right about the swing.** By my own measure it doesn't "die away", because the bank slowly wanders off with nobody holding it.
+3. **The period: right,** 2.8 to 3.7 s at 60 to 75 kt.
+4. **The rudder's sideslip term: wrong.** It neither drives nor stops it. The ailerons' loop, my second guess, is the one.
+5. **The lags: right.**
+6. **The current model: wrong at 60 kt,** where 0.29° is left after a minute.
+7. **The edge: half right.** Little fuel moves it down by about 7 kt, more than I said. Flaps 10 moves it down. Flaps 30 does swing, below about 58 kt.
+8. **As a player: right about turbulence, wrong about the turn.** The autopilot stays on at 60 kt.
+
+## The options
+
+H7 to H9 tried them after the results above were read. On the strips:
+
+| | Growth at 60, 65, 70 kt | Light turbulence, 60, 65, 70, 90 kt: rms of bank | A 90° change at 65, 90 kt: within 2° after |
+| --- | --- | --- | --- |
+| Today's | +0.13, +0.05, -0.02 | 4.19, 1.32, 0.70, 0.34° | 38.3, 20.2 s |
+| **Bank's gain 1.25** | -0.23, -0.28, -0.31 | 0.42, 0.39, 0.37, 0.33° | 15.9, 19.5 s |
+| Heading's gain 0.7 | -0.17, -0.24, -0.30 | 0.33, 0.31, 0.28, 0.24° | 22.4, 29.2 s |
+| Heading's gain 1.0 | -0.03, -0.11, -0.18 | 0.61, 0.48, 0.36, 0.28° | 18.8, 23.4 s |
+| Yaw rate's gain 1.2 | +0.03, -0.08, -0.19 | 1.20, 0.71, 0.45, 0.33° | 16.6, 20.0 s |
+| Roll rate's gain 0.8 | +0.11, +0.04, -0.04 | 1.45, 1.08, 0.73, 0.33° | 24.8, 20.0 s |
+
+1. **Halve the bank's gain, only with the strips installed. I'd take this one.** It dies away at every speed flown, at sea level and at 8,000 ft, and it turns as fast as today's. *Cost:* the autopilot has to know
+   which model it's flying. It holds the bank less tightly, and I've flown that in nothing rougher than light turbulence.
+2. **Halve the heading's gain.** Calmest in turbulence. *Cost:* turns take up to half as long again.
+3. **A 70 KIAS minimum, and nothing else.** True to the real airplane. *Cost:* it isn't enough. At 70 kt light turbulence still gives nearly twice the current model's bank, and at 8,000 ft the swing stays. A player who
+   slows down below 70 with it on would still meet it.
+4. **1 and 3 together.** *Cost:* a player who can use the autopilot at 60 kt today couldn't any more. If it applied to the current model too, that would change, so there it's a separate decision.
+5. **Leave it.** *Cost:* H5's table.
+
+**Not a cure, but worth a look with step 7:** measuring the sideslip from its value at switch-on would take the kick out. The swing would still grow by itself.
+
+## The gates I'd freeze for option 1
+
+I know H7's and H8's results, so the gates that repeat them aren't blind. HH3 is, and so is HH6 at 8,000 ft.
+
+- **HH1.** Without the strip group every existing autopilot test and the whole corpus give the same bits.
+- **HH2.** After 3°/s, still air, on the strips: every trimmed speed from 55 to 90 kt, both fuel loads, flaps 0, 10 and 30, at sea level and 8,000 ft. The swing at 50 to 60 s is under 0.1°.
+- **HH3.** In moderate and severe turbulence at 65, 75 and 90 kt the bank's rms is no more than 1.1 times today's gains', and the autopilot stays on wherever it does with today's.
+- **HH4.** In light turbulence at 60 to 90 kt the bank's rms is no more than the current model's plus 0.05°.
+- **HH5.** A 90° change at 65 to 90 kt goes no more than 1° past, and is within 2° no later than with today's gains.
+- **HH6.** The linear model, at 55 to 90 kt and at 8,000 ft: every swing dies away by at least 0.1 per second.
+
+## For the review
+
+1. Is the bank's gain the right place, or the heading's?
+2. Should the strips' autopilot refuse to switch on below 70 KIAS? What a player feels is the user's to decide, so this goes to the user as well.
+3. Is it right to use the linear model on H6b's evidence, after it failed the check I froze?
+
+**Runs:** 102 (H0), 103 (H0b), 104 and 109 (H2), 105 (H1), 106 (H3), 107 (H4), 108 (H5), 112 (H6), 116 (H6b), 113 (H7), 114 (H8), 115 (H9), in `m7-strip-runs`.

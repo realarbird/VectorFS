@@ -242,6 +242,7 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
         },
         propwash: PropwashDefinition { hub_m: [PROP_HUB_X_M, 0.0, -0.02], edge_band_m: 0.2 },
         lag: LagDefinition { minimum_airspeed_mps: 5.0 },
+        propeller: PropellerFactorsDefinition::UNCHANGED,
     };
     let mut entries = BTreeMap::new();
     let mut entry = |key: String, source: &str, method: &str, status: ProvenanceStatus| {
@@ -303,6 +304,12 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
         "No source: a numerical bound (m7-strip-step3.md, item 3, the lead's answer 3)",
         "The lags' time constant is a strip's distance aft of the wing's mean quarter chord over \
          its onset's aft-going speed, bounded below at 5 m/s, below every flying speed.",
+        ProvenanceStatus::Estimated,
+    );
+    entry(
+        "strips.propeller".into(),
+        "No source: the propeller every VectorFS aircraft has, an estimate",
+        "Both factors are 1 until slice 4's air file is frozen (m7-strip-step7.md, item 2).",
         ProvenanceStatus::Estimated,
     );
     entry(
