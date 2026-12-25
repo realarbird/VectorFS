@@ -472,6 +472,7 @@ mod tests {
     #[test]
     fn gate_8_the_compass_gyro_and_gps_read_the_faas_magnetic_courses() {
         let mut worst: f64 = 0.0;
+        let (_, mut snapshot, _) = on_final("KJAC", "19", |_| {});
         for (code, end, course, variation) in COURSES {
             let airport = catalogue().by_exact_code(code).and_then(|e| e.airport()).unwrap();
             let runway = airport.runways.iter().find(|r| r.id == end).unwrap();
@@ -485,16 +486,15 @@ mod tests {
             };
             let sensors = level(before, distance_bearing(threshold, far)[1] / DEG);
 
-            let field_here = field(sensors.location, sensors.utc);
-            let mut readings = InstrumentReadings::default();
-            readings.signals = Signals {
-                variation_deg: field_here.declination() / DEG,
-                field_nt: field_here.horizontal(),
-                ..Signals::default()
-            };
+            snapshot.sensors = sensors;
+
             let direct = DirectTo { ident: String::new(), from: before, to: threshold, airport: true };
             let mut avionics = AvionicsState { direct: Some(direct), ..AvionicsState::default() };
-            readings.update_from_sensors(&sensors, &mut avionics, 0.0, None, None);
+            let mut readings = InstrumentReadings::default();
+            // By the panel's own signals, as the app has them.
+            readings.signals = Panel::default().signals(&snapshot, &avionics);
+            let sensors = &snapshot.sensors;
+            readings.update_from_sensors(sensors, &mut avionics, 0.0, None, None);
 
             let today = field(sensors.location, sensors.utc).declination() / DEG;
             let allowed = 1.0 + (today - variation).abs();
@@ -503,7 +503,7 @@ mod tests {
                 ("gyro", readings.dg_heading_deg),
                 ("GPS", readings.active_bearing_deg),
                 ("GPS's track", readings.active_track_deg),
-                ("pause menu", magnetic_heading_deg(&sensors)),
+                ("pause menu", magnetic_heading_deg(sensors)),
             ] {
                 let off = turn(reads, course);
                 assert!(
