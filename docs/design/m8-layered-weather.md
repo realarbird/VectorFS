@@ -198,15 +198,28 @@ let over a station's report (7).
 - A layer whose own cover is under 0.02 is no layer.
 - Low, middle and high are the model's own: under 642 mb's height, up to 350 mb's, and over that. A report's layer takes the
   thickness of the class its base is in.
-- An automated report is one with `AUTO` in it. One that isn't and has no clouds sees everything where it says `SKC` or `CLR`,
-  and to 5,000 ft where it says `CAVOK` or `NSC`, since those only say no cloud matters.
+- An automated report is one with `AUTO` in it, or one that says `CLR`, which is an automated station's word and covers up to
+  12,000 ft (FMH-1, chapter 9). Many American stations send `CLR` without `AUTO`: 183 of the 4,979 reports, 150 of them with the
+  automated station's `AO1` or `AO2` in their remarks. An observer's word is `SKC`, and that sees everything. Without any cloud,
+  `CAVOK` and `NSC` see to 5,000 ft, since those only say no cloud matters. *(At first `CLR` without `AUTO` was taken as clear
+  all the way up. The lead found it in review, and none of the 40 reports had one.)*
 - **Only what's before `TEMPO`, `BECMG`, `NOSIG` or `RMK` is the report.** The rest is a forecast or remarks. The layers are of the
   report as the app's own parser reads it, which now stops there too ([m8-weather-reports.md](m8-weather-reports.md)).
 - Cloud based 6,000 m or more over the station is drawn as the cirrus, as today. Of several, it's at the one with the most
   cover and covers what they all do together. Where the report has any, the model's isn't used. *(The cover was the one layer's own
   at first, and gate 3 failed: see "As run". The change follows from rule 1, that cover adds up with height, and the lead accepted it.)*
 
-**Fixtures.** Three messages, cut from real files: a cover, a base with a bitmap, and a height. The thirteen fields of three
+**Fixtures.** Three messages, a cover, a base with a bitmap, and a height, and the `.idx` they were found by. All are from NOAA's
+`https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.20261225/00/atmos/gfs.t00z.pgrb2.1p00.f003`, the run of 25 December, 00Z, three
+hours on (US government work):
+
+| Field | Bytes of the file |
+| --- | --- |
+| `LCDC`, low cloud layer, 3 hour forecast | 36,438,385 to 36,507,056 |
+| `PRES`, middle cloud bottom level, 0 to 3 hour average | 37,189,057 to 37,263,365 |
+| `HGT`, 250 mb, 3 hour forecast | 16,902,867 to 16,968,813 |
+
+The thirteen fields of three
 runs are 3 MB, so that check runs from files outside the repository, as the far north's real tiles do. `scripts/clouds/reference.py`
 fetches them and writes ecCodes' values beside them, and works out the model's clouds over 500 places of each run apart
 from the Rust.
@@ -219,17 +232,18 @@ from the Rust.
 | 3, first run | **Failed** (09:55Z), on CYTE's `FEW180 SCT210 BKN240`: the layers drawn covered 0.64 of the sky, and the report says 0.75. Two of its layers are high, and only one was drawn. It was the only one of the 40 whose cover didn't add up. The cirrus rule above was then changed. |
 | 3, second run | **Failed** (09:56Z), on SBNM's `FEW040CB`, which the parser didn't read. The first run stopped before it. The code was then mended to read `CB` and `TCU`. |
 | 3 | Pass, on the third run. 40 real reports, alone and under a made-up sky, give the layers the Python lists. In the Python, the covers add up for all 4,979 reports of that hour, and none has more than three layers under its cirrus. |
+| 3, after the review | Pass, with two reports more, KCPR's and KVAF's, which say `CLR` without `AUTO`. They aren't among the frozen 40. The old rule fails on the first. |
 | 11 | Not run yet. |
 
 **The expected answers of gate 3** were made again after the first run, by the Python with the changed rule. One of the 40 differs: CYTE's
 cirrus covers 0.688 of the sky, from 0.545, alone and under the made-up sky. That's the rule's change, as 0.2 and 0.688 make up
 0.75 together. The gate's words are as they were frozen.
 
-**Planted bugs,** thirteen of thirteen caught:
+**Planted bugs,** fourteen of fourteen caught:
 
 | Bug | Caught by |
 | --- | --- |
-| Cover taken as reported; tops not cut short; close layers not joined; the model let over a report; the forecast after a report read; a thunderstorm's layer missed | 3 |
+| Cover taken as reported; tops not cut short; close layers not joined; the model let over a report; the forecast after a report read; a thunderstorm's layer missed; `CLR` without `AUTO` clear all the way up | 3 |
 | The bitmap ignored; first differences for second | 2 |
 | The globe's seam; north for south; the sea-level pressure left out | `gfs.rs`'s own tests, and 2 with the outside files |
 | The groups' lengths unchecked | 2: a changed message then asks for all the memory there is |

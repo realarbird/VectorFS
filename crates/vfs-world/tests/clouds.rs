@@ -102,7 +102,7 @@ fn gate_3_real_reports_give_the_layers_listed() {
         let most = report.cloud_layers.iter().map(|l| l.coverage).fold(0.0, f64::max);
         assert!((1.0 - open - most).abs() <= 0.02, "{raw}: {open}, not {most}");
     }
-    assert_eq!(reports, 40);
+    assert_eq!(reports, 42);
 }
 
 /// A field's packed whole numbers, by the reference value and the scales its message has, 2 to the

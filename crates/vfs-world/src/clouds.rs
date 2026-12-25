@@ -88,16 +88,17 @@ fn reported(clouds: &[CloudLayer], station_m: f64) -> Vec<Layer> {
     layers
 }
 
-/// How high over the sea a station's report tells of cloud.
+/// How high over the sea a station's report tells of cloud. `CLR` is an automated station's word,
+/// with `AUTO` or without; an observer's is `SKC`.
 fn sees_to(report: &str, clouds: &[CloudLayer], station_m: f64) -> f64 {
     let says = |word: &str| report.split_whitespace().any(|w| w.trim_end_matches('=') == word);
     let highest = clouds.iter().map(|l| l.base_agl).fold(f64::NEG_INFINITY, f64::max);
     station_m
-        + if says("AUTO") {
+        + if says("AUTO") || says("CLR") {
             AUTOMATED_M.max(highest)
         } else if highest.is_finite() {
             highest
-        } else if says("SKC") || says("CLR") {
+        } else if says("SKC") {
             f64::INFINITY
         } else {
             SIGNIFICANT_M

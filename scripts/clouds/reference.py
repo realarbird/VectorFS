@@ -29,9 +29,9 @@ def layers(raw,elev,model=(None,None,None)):
             now=min(open_,1-c); own=1-now/open_; open_=now
         if own>=.02: out.append([elev+b,own,'r',None])
     words=[w.rstrip('=') for w in body.split()]; tops=[b for b,_ in said]
-    if 'AUTO' in words: reach=max([12000*FT]+tops)
+    if 'AUTO' in words or 'CLR' in words: reach=max([12000*FT]+tops)
     elif tops: reach=max(tops)
-    elif 'SKC' in words or 'CLR' in words: reach=float('inf')
+    elif 'SKC' in words: reach=float('inf')
     else: reach=5000*FT
     for m in model[1:]:
         if m and m[0]>=.02 and m[1]>=elev+reach and (not out or m[1]-out[-1][0]>=150): out.append([m[1],m[0],'m',m[2]-m[1]])
@@ -74,6 +74,7 @@ def pick(path):
         if not c:
             for k in ('SKC','CLR','NSC','NCD'):
                 if k in w: put(k,r,2)
+            if 'CLR' in w and 'AUTO' not in w: put('CLR without AUTO',r,2)
         if any(a>b for a,b in zip(d,d[1:])): put('out of order',r,2)
         if 'CB' in raw and c: put('with CB',r,1)
         if amounts in (['BKN','OVC'],['SCT','BKN']): put('two',r,3)
