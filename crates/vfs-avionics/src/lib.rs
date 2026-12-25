@@ -3,6 +3,8 @@
 pub mod atlas;
 pub mod displays;
 pub mod fonts;
+pub mod gps;
+pub mod knobs;
 pub mod palette;
 pub mod radio_stack;
 pub mod signals;
@@ -16,8 +18,10 @@ pub use atlas::{
 };
 pub use displays::{draw_engine, draw_engineering, draw_nd, draw_pfd};
 pub use fonts::{AvionicsFonts, TextAlign};
+pub use gps::DirectTo;
+pub use knobs::Knob;
 pub use radio_stack::{DisplayRectKind, draw_rectangular_display};
-pub use signals::Signals;
+pub use signals::{NavCourse, NavSignal, Signals};
 pub use state::{
     AnnunMode, AvionicsState, CdiSource, ClockBottomMode, ClockTopMode, InstrumentReadings,
     KG_PER_US_GAL_100LL, NavAirport, NavRunway, PanelPower, STD_QNH_HPA, ToFromFlag, XpdrMode,
@@ -84,7 +88,7 @@ mod tests {
         let running = SimulationEngine::new(env.clone(), &ic, trainer_with_systems())?.snapshot()?;
         let systems = running.systems.clone().expect("systems");
         let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
-        readings.update(&running, &mut av, &NavRunway::default(), 0.0);
+        readings.update(&running, &mut av, 0.0);
         let fahrenheit = |kelvin: f64| (kelvin - 273.15) * 1.8 + 32.0;
         assert!((readings.egt_fahrenheit - fahrenheit(systems.engine.egt_k)).abs() < 1e-9);
         assert!((readings.oil_temp_fahrenheit - fahrenheit(systems.engine.oil_temperature_k)).abs() < 1e-9);
@@ -100,7 +104,7 @@ mod tests {
         let mut dropped = running.clone();
         dropped.systems.as_mut().unwrap().engine.oil_pressure_pa = 0.0;
         let before = readings.oil_press_psi;
-        readings.update(&dropped, &mut av, &NavRunway::default(), 0.3);
+        readings.update(&dropped, &mut av, 0.3);
         assert!(
             (readings.oil_press_psi / before - (-1.0_f64).exp()).abs() < 1e-9,
             "{}",
@@ -117,7 +121,6 @@ mod tests {
         read.update(
             &lines,
             &mut AvionicsState { altimeter_qnh_hpa: STD_QNH_HPA, ..AvionicsState::default() },
-            &NavRunway::default(),
             0.0,
         );
         assert!(
@@ -139,7 +142,7 @@ mod tests {
         )?
         .snapshot()?;
         let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
-        readings.update(&cold, &mut av, &NavRunway::default(), 0.0);
+        readings.update(&cold, &mut av, 0.0);
         assert!(!av.master_bat && !av.master_alt && !av.avionics_master && av.mixture == 0.0);
         assert_eq!((readings.bus_volts, readings.oil_press_psi, readings.fuel_flow_gph), (0.0, 0.0, 0.0));
         assert!(readings.low_oil_press && readings.low_volts, "the warnings stand, on an unpowered strip");
@@ -165,13 +168,7 @@ mod tests {
             }
             engine.set_controls(controls)?;
             let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
-            readings.update_wired(
-                &engine.snapshot()?,
-                definition.as_ref(),
-                &mut av,
-                &NavRunway::default(),
-                0.0,
-            );
+            readings.update_wired(&engine.snapshot()?, definition.as_ref(), &mut av, 0.0);
             Ok(readings.power)
         };
         let all = PanelPower {
@@ -204,7 +201,7 @@ mod tests {
         let (mut av, mut readings) = (AvionicsState::default(), InstrumentReadings::default());
         let alternator_only = engine.snapshot()?;
         assert!(alternator_only.systems.as_ref().unwrap().electrical.main_bus_v > 27.0);
-        readings.update(&alternator_only, &mut av, &NavRunway::default(), 0.0);
+        readings.update(&alternator_only, &mut av, 0.0);
         assert!(!av.master_bat, "the panel's switch is the simulator's");
         assert!(readings.power.gps && readings.power.nav_com && readings.power.annunciators);
         assert!(readings.power.turn_coordinator);
@@ -243,18 +240,17 @@ mod tests {
     #[test]
     fn kollsman_qnh_and_vsi_capsule_lag_behave_physically() -> Result<()> {
         let mut snap = sample_trimmed_snapshot()?;
-        let rwy = NavRunway::kjac_rwy_19();
         let mut av = AvionicsState::default();
         let mut readings = InstrumentReadings::default();
 
         av.altimeter_qnh_hpa = STD_QNH_HPA;
-        readings.update(&snap, &mut av, &rwy, 0.0);
+        readings.update(&snap, &mut av, 0.0);
         let alt_std = readings.indicated_altitude_ft;
 
         // Increasing Kollsman QNH by +10 hPa (~280 ft) increases indicated altitude
         av.altimeter_qnh_hpa = STD_QNH_HPA + 10.0;
         for _ in 0..30 {
-            readings.update(&snap, &mut av, &rwy, 0.1);
+            readings.update(&snap, &mut av, 0.1);
         }
         let alt_high_qnh = readings.indicated_altitude_ft;
         assert!(
@@ -266,14 +262,14 @@ mod tests {
 
         // Step change in vertical speed from ~-400 fpm to +1000 fpm lags behind instantaneous value
         snap.sensors.vertical_speed = 1_000.0 * FOOT / 60.0;
-        readings.update(&snap, &mut av, &rwy, 1.0);
+        readings.update(&snap, &mut av, 1.0);
         assert!(
             readings.vsi_fpm > -400.0 && readings.vsi_fpm < 300.0,
             "expected VSI capsule lag after 1.0 s step to be intermediate, got {:.1} fpm",
             readings.vsi_fpm
         );
         for _ in 0..25 {
-            readings.update(&snap, &mut av, &rwy, 1.0);
+            readings.update(&snap, &mut av, 1.0);
         }
         assert!(
             (readings.vsi_fpm - 1_000.0).abs() < 5.0,
@@ -303,7 +299,7 @@ mod tests {
         let mut readings = InstrumentReadings::default();
         let rwy = NavRunway::kjac_rwy_19();
         let airports = default_teton_airports();
-        readings.update(&snap, &mut av, &rwy, 0.0);
+        readings.update(&snap, &mut av, 0.0);
 
         let mut history = Vec::with_capacity(60);
         for i in 0..60 {

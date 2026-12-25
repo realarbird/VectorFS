@@ -80,6 +80,7 @@ use vfs_core::systems::SystemsInitialCondition::{ColdAndDark, Running};
 
 use anyhow::{Context, Result, ensure};
 use cockpit::Grip;
+use panel::Pressed;
 use vfs_audio::{Cue, Listener};
 use vfs_core::geodesy::{ned_basis, to_ecef};
 use vfs_core::math::{DEG, FOOT, KNOT};
@@ -1691,6 +1692,9 @@ fn capture_flight(
     flight.set_held(true);
     // At night the lights are on and the panel lit, as a pilot would have them.
     let base = if night { lit(flight.trimmed, &flight.aircraft) } else { flight.trimmed };
+    if let (Some(cockpit), Some(snapshot)) = (&mut cockpit, flight.snapshot()) {
+        cockpit.start_panel(&world.airport, &runway, &snapshot);
+    }
     let (mut joints, mut propeller, mut wheels) = (JointValues::default(), 0.0, [0.0; 3]);
     let chase = Chase::default();
     let started = Instant::now();
@@ -2397,6 +2401,9 @@ impl Shell {
         if let Some(kit) = &mut self.kit {
             kit.set_airport(&world.airport);
         }
+        if let (Some(cockpit), Some(snapshot)) = (&mut self.cockpit, flight.snapshot()) {
+            cockpit.start_panel(&world.airport, runway, &snapshot);
+        }
         if let Some(scenery) = &self.scenery {
             scenery.set_exclusions(clearing::exclusions(self.kit.as_ref(), &world.airport))?;
         }
@@ -2590,6 +2597,9 @@ impl Shell {
 
     /// Lets go of whatever the mouse holds: a cockpit control, the view or the chase camera.
     fn let_go(&mut self) {
+        if let Some(cockpit) = &mut self.cockpit {
+            cockpit.release_panel();
+        }
         if let Some(grip) = self.grip.take() {
             grip.release(&mut self.input);
         }
@@ -2991,7 +3001,8 @@ impl Shell {
             let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer)
                 || self.ui.as_ref().is_some_and(|u| u.handle.wants_pointer());
             let pointed = self.cursor.filter(|_| self.in_cockpit && !self.looking && !over_overlay);
-            let held = self.grip.as_ref().map(cockpit::Grip::interaction);
+            let held = (self.grip.as_ref().map(cockpit::Grip::interaction))
+                .or_else(|| self.cockpit.as_ref()?.held_on_panel());
             let control = held.or_else(|| {
                 pointed.zip(self.cockpit.as_ref()).and_then(|(cursor, cockpit)| {
                     let size = (f64::from(size.width), f64::from(size.height));
@@ -2999,6 +3010,9 @@ impl Shell {
                 })
             });
             let text = control.map(|control| {
+                if let Some(says) = self.cockpit.as_ref().and_then(|c| c.describe_panel(control)) {
+                    return says;
+                }
                 let wiring = cockpit::Wiring::of(&flight.aircraft, Some(&snapshot));
                 cockpit::describe(
                     control,
@@ -3248,9 +3262,13 @@ impl ApplicationHandler for Shell {
         // release.
         if let WindowEvent::MouseInput { button: MouseButton::Left, state: ElementState::Released, .. } =
             event
-            && let Some(grip) = self.grip.take()
         {
-            grip.release(&mut self.input);
+            if let Some(cockpit) = &mut self.cockpit {
+                cockpit.release_panel();
+            }
+            if let Some(grip) = self.grip.take() {
+                grip.release(&mut self.input);
+            }
         }
         if let (Some(dev), Some(window)) = (&mut self.dev, &self.window)
             && dev.on_window_event(window, &event)
@@ -3332,8 +3350,13 @@ impl ApplicationHandler for Shell {
                             && let Some(cursor) = self.cursor
                             && let Some(control) = self.control_under(cursor).cloned()
                         {
-                            let wiring = wiring(self.flight.as_ref());
-                            self.grip = Grip::take(&control, &mut self.input, cursor, wiring);
+                            let on_panel = (self.cockpit.as_mut()).is_some_and(|cockpit| {
+                                cockpit.press_panel(&control, cursor) == Pressed::Panel
+                            });
+                            if !on_panel {
+                                let wiring = wiring(self.flight.as_ref());
+                                self.grip = Grip::take(&control, &mut self.input, cursor, wiring);
+                            }
                         }
                     }
                     MouseButton::Left => self.chase.dragging = pressed,
@@ -3355,8 +3378,12 @@ impl ApplicationHandler for Shell {
                     && notches != 0.0
                     && let Some(control) = self.control_under(cursor).cloned()
                 {
-                    let wiring = wiring(self.flight.as_ref());
-                    cockpit::scroll(&control, notches, self.fine, &mut self.input, wiring);
+                    let on_panel = (self.cockpit.as_mut())
+                        .is_some_and(|cockpit| cockpit.scroll_panel(&control, notches, self.fine));
+                    if !on_panel {
+                        let wiring = wiring(self.flight.as_ref());
+                        cockpit::scroll(&control, notches, self.fine, &mut self.input, wiring);
+                    }
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -3366,6 +3393,9 @@ impl ApplicationHandler for Shell {
                 let height = self.window.as_ref().map_or(1.0, |window| f64::from(window.inner_size().height));
                 if let Some(grip) = &mut self.grip {
                     grip.drag((position.x, position.y), height, self.fine, &mut self.input);
+                }
+                if let Some(cockpit) = &mut self.cockpit {
+                    cockpit.drag_panel((position.x, position.y), self.fine);
                 }
                 self.cursor = Some((position.x, position.y));
                 self.chase.cursor_moved(position.x, position.y);

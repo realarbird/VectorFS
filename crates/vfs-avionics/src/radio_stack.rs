@@ -197,6 +197,23 @@ pub fn draw_navcom_lcd(
         palette::DIAL_MUTED,
         TextAlign::Left,
     );
+    // The station by its Morse, and the DME, once they're heard.
+    let heard = match (&readings.nav_ident, &readings.dme) {
+        (_, Some((ident, nm))) => Some(format!("{ident} {nm:.1}")),
+        (Some(ident), None) => Some(ident.clone()),
+        (None, None) => None,
+    };
+    if let Some(heard) = heard {
+        fonts.draw_mid_bold(
+            scene,
+            &heard,
+            rect.x0 + w * 0.58,
+            mid_y + h * 0.11,
+            (h * 0.085) as f32,
+            palette::LED_GREEN,
+            TextAlign::Center,
+        );
+    }
     fonts.draw_mid_bold(
         scene,
         cdi_tag,
@@ -339,16 +356,13 @@ pub fn draw_gps_moving_map(
         (cx + (rel.sin() * dist_m / range_m) * map_r, cy - (rel.cos() * dist_m / range_m) * map_r)
     };
 
-    // Active course line to threshold
+    // The line the GPS leads along, and the flight's runway
+    if let Some(direct) = &avionics.direct {
+        let [from, to] = [direct.from, direct.to].map(|place| project(place.lat, place.lon));
+        scene.stroke(&Stroke::new(2.0), Affine::IDENTITY, palette::GPS_COURSE, None, &Line::new(from, to));
+    }
     let (rx0, ry0) = project(runway.lat, runway.lon);
     let (rx1, ry1) = project(runway.end_lat, runway.end_lon);
-    scene.stroke(
-        &Stroke::new(2.0),
-        Affine::IDENTITY,
-        palette::GPS_COURSE,
-        None,
-        &Line::new((cx, cy), (rx0, ry0)),
-    );
     scene.stroke(
         &Stroke::new(3.5),
         Affine::IDENTITY,
@@ -409,7 +423,7 @@ pub fn draw_gps_moving_map(
     );
     fonts.draw_mid_bold(
         scene,
-        &format!("DTK {:03.0}", readings.active_bearing_deg.round()),
+        &format!("DTK {:03.0}", readings.active_track_deg.round()),
         rect.x0 + w * 0.50,
         fy,
         (h * 0.078) as f32,

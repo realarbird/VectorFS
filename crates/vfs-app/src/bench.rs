@@ -387,6 +387,9 @@ fn take(
     let mut joints = JointValues::default();
     let (mut propeller, mut wheels) = (0.0, [0.0; 3]);
     joints.step_from_snapshot(&snapshot, &aircraft, 1.0 / 30.0, &mut propeller, &mut wheels);
+    if let Some(cockpit) = &mut stage.cockpit {
+        cockpit.start_panel(&airport, shot.runway, &snapshot);
+    }
     let held = Held { snapshot, aircraft, joints };
     let snapshot = &held.snapshot;
     let seat = shot.camera == Camera::Seat;

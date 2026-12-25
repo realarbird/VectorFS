@@ -616,7 +616,7 @@ pub fn draw_cdi1(
 ) {
     let (c, r) = dial_frame(scene, rect);
     let course_deg = match avionics.cdi_source {
-        CdiSource::Gps => readings.active_bearing_deg,
+        CdiSource::Gps => readings.active_track_deg,
         CdiSource::Vloc => avionics.obs1_course_deg,
     };
 
@@ -735,6 +735,16 @@ pub fn draw_cdi1(
             palette::NEEDLE_ORANGE,
             None,
             &Line::new((c.x - r * 0.44, gs_y), (c.x + r * 0.44, gs_y)),
+        );
+    } else {
+        fonts.draw_mid_bold(
+            scene,
+            "GS",
+            c.x - r * 0.24,
+            c.y + r * 0.24,
+            (r * 0.088) as f32,
+            palette::NEEDLE_RED,
+            TextAlign::Center,
         );
     }
 

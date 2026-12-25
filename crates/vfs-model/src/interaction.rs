@@ -43,6 +43,9 @@ pub struct Interaction {
     /// The value's lowest and highest, such as `[0, 1]`.
     #[serde(default)]
     pub range: Option<[f64; 2]>,
+    /// Which part of its value it sets, such as `freq_mhz`, where two controls share a channel.
+    #[serde(default)]
+    pub input_mode: Option<String>,
     /// How far the part turns or slides across `range`: radians or metres along `axis`.
     #[serde(default)]
     pub travel: Option<[f64; 2]>,
@@ -120,6 +123,13 @@ impl Interaction {
                 return None;
             }
             return self.detent_angles.get(value.round() as usize).copied().map(part);
+        }
+        let gates = self.numeric_detents();
+        if !gates.is_empty() && self.detent_angles.len() == gates.len() {
+            // Its angles go with its numbers, lowest first.
+            let nearest = (0..gates.len())
+                .min_by(|&a, &b| (gates[a] - value).abs().total_cmp(&(gates[b] - value).abs()))?;
+            return Some(part(self.detent_angles[nearest]));
         }
         let range = self.range.or((self.value_type == "bool").then_some([0.0, 1.0]));
         let ([low, high], [from, to]) = (range?, self.travel?);

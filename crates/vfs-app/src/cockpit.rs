@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use vfs_avionics::{CockpitAvionicsAtlas, cockpit_panel_uv_rects};
+use vfs_avionics::{CockpitAvionicsAtlas, Knob, cockpit_panel_uv_rects};
 use vfs_core::systems::SystemsDefinition;
 use vfs_core::types::{AircraftDefinition, Controls, SimulationSnapshot};
 use vfs_input::{Channel, Input, MAGNETOS, magneto_named};
@@ -16,6 +16,7 @@ use vfs_model::{
 use vfs_render::glam::DVec3;
 use vfs_render::{Exposure, FrameInputs, Gpu};
 
+use crate::panel::{self, Panel};
 use crate::sun;
 
 /// The left seat's design eye point in model metres (+X forward, +Y up, +Z right).
@@ -522,7 +523,8 @@ pub fn describe(interaction: &Interaction, controls: &Controls, flaps_rad: f64, 
 pub struct Cockpit {
     asset: Arc<GlbAsset>,
     pub controller: ModelController,
-    atlas: CockpitAvionicsAtlas,
+    pub(crate) atlas: CockpitAvionicsAtlas,
+    pub(crate) panel: Panel,
     map: InteractionMap,
     /// The joints it was last drawn with, its levers and wheels moved to the flight controls.
     posed: JointValues,
@@ -543,7 +545,10 @@ impl Cockpit {
         controller.set_panel(atlas.view().clone(), cockpit_panel_uv_rects());
         controller.set_visibility(cockpit_visibility(false));
         let map = InteractionMap::trainer180();
-        Ok(Some((Self { asset, controller, atlas, map, posed: JointValues::default() }, pass)))
+        Ok(Some((
+            Self { asset, controller, atlas, panel: Panel::default(), map, posed: JointValues::default() },
+            pass,
+        )))
     }
 
     /// Poses the cockpit with the exterior and `aircraft`'s controls and, while it is shown, steps
@@ -560,11 +565,13 @@ impl Cockpit {
         self.controller.set_pose(BodyTransform::from_snapshot(snapshot));
         let controls = crate::flight::canonical(snapshot.controls, aircraft);
         self.posed = posed(&self.map, joints, &controls, Wiring::of(aircraft, Some(snapshot)));
+        let avionics = &self.atlas.avionics;
+        self.map.pose(&mut self.posed, |channel| Knob::of(channel, None)?.stands(avionics));
         self.controller.set_joints(self.posed.clone());
         self.controller.set_visibility(cockpit_visibility(shown));
         self.controller.set_emission(crate::lights::cockpit(snapshot));
         if shown {
-            self.atlas.readings.signals = crate::panel::signals(&snapshot.sensors);
+            panel::listen(&mut self.panel, &mut self.atlas, snapshot);
         }
         if shown
             && let Err(error) =
