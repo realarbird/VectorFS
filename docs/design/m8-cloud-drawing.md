@@ -122,6 +122,9 @@ From the earlier note's timings in this container, and its ratio to the user's M
 | Three layers at the cap: 52 steps more | 114 to 166 ms | 2.0 to 2.9 ms |
 | One layer | nothing | nothing |
 
+**This isn't the whole cost.** It counts the march's steps and the shadow map's channels. It leaves out what the review found besides: a lit sample in a lower layer also looks up one shadow for each
+layer over it, and a farther layer's sky and sun are worked out once a ray. So expect more than these figures.
+
 The rows at the cap were added with it, and are the rows above them scaled by the steps, not timed. **So three layers may miss gate 9 on the Mac:** at the cap they're
 at 2.0 to 2.9 ms against choice 2's 2. Only the timing there settles it, and the cap stays where it is until then (the lead). Away from the cap, three layers in the worst view are close to 2 ms. That view has the most cloud in it, so it's also where the nearer ones hide the
 farther, and the figure leaves that out. If the Mac says more than 2 ms, in this order: 64 steps for three layers and not 80, then

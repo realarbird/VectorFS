@@ -8,6 +8,10 @@
 # bench suite's twelve shots, which stream ground: give both the same VFS_CACHE. The table goes to
 # DIR/frames.tsv. Both run here, one after the other, on one adapter: the hashes are only good for
 # comparing with each other.
+#
+# It leaves the two checkouts, DIR/before and DIR/after, registered as worktrees of this repository, so a
+# second run needn't build all again. To remove them:
+#   git worktree remove --force DIR/before; git worktree remove --force DIR/after
 set -euo pipefail
 repo=$(git rev-parse --show-toplevel)
 before=$(git rev-parse "$1^{commit}")
@@ -53,5 +57,6 @@ done
     printf 'picture\tbefore %s\tafter %s\n' "$before" "$after"
     join -t "$(printf '\t')" -a 1 -a 2 -e missing -o 0,1.2,2.2 "$out/before.tsv" "$out/after.tsv"
 } > "$out/frames.tsv"
+echo "To remove the checkouts: git worktree remove --force $out/before; git worktree remove --force $out/after"
 awk -F '\t' 'NR > 1 && $2 != $3 { print $1 " differs"; differ++ }
     END { print NR - 1 " pictures, " differ + 0 " differ"; exit differ > 0 }' "$out/frames.tsv"

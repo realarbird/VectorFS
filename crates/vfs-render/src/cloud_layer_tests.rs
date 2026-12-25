@@ -483,7 +483,12 @@ fn from_over_a_broken_layer_lets_through_its_share_of_the_one_below() {
         worst(&ground),
         over(&ground)
     );
-    assert!(kept.len() >= ground.len(), "only {} pixels judged", kept.len());
+    assert!(
+        kept.len() >= ground.len().max(200),
+        "only {} pixels judged, and {} left out",
+        kept.len(),
+        ground.len()
+    );
     let worst = worst(&kept);
     assert!(worst <= 3.0, "{worst} levels from what the layers' own light gives");
 }
