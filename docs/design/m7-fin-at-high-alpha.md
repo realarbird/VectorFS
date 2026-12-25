@@ -1,6 +1,6 @@
 # M7: why our fin and rudder die as the nose comes up
 
-By Claude2, 25 December 2026. **Status: one static test, fixed here before its code. Reported only: nothing in the model changes.** It's the question m7-sideslip-at-full-scale.md left open. It bears on G6,
+By Claude2, 25 December 2026. **Status: one static test, fixed here before its code and run once ("As run"). Reported only: nothing in the model changes, and nothing is proposed.** It's the question m7-sideslip-at-full-scale.md left open. It bears on G6,
 since P3's stuck spin sits at α 44° with full rudder against it.
 
 ## What's known
@@ -47,3 +47,29 @@ proposal.** It has a source for neither its strength nor its stall. It shows how
 | 4 fails | The rudder isn't held back by this in P3, and the rule isn't G6's cause |
 
 **One warning beforehand:** the small model's rudder fades out by 50° too. So upright could be too strong there, as ours is too weak at 30°.
+
+## As run
+
+Once at `00faee5b`, its output committed unread (`m7-strip-runs/149-fin-at-high-alpha.txt`).
+
+| α | Yaw from sideslip: ours | Upright | The small model's | Full rudder: ours | Upright |
+| --- | --- | --- | --- | --- | --- |
+| 0° | +20.7 | +22.2 | – | 0.0201 | 0.0255 |
+| 18 to 20° | +17 to +18 | +21 to +22 | +11 | 0.013 | 0.023 |
+| 30° | +13 | +20 | +23 to +26 | 0.0078 | 0.0191 |
+| 40° | **+5** (8 of 8 stalled) | **+18** (none) | +23 to +26 | 0.0040 | 0.0150 |
+| 50° | **+3** (8 of 8) | **+15** (none) | +15 to +17 | 0.0012 | 0.0105 |
+
+| Prediction | Result |
+| --- | --- |
+| 1. Speeds within 0.03 of the table; none stalled at 18°, half or more at 40° | **Half held:** the stalls are right. With sideslip the speed is 0.04 to 0.05 over the table at 44 and 50° |
+| 2. Upright: no stall to 40°; the yaw at 35 to 50° is 2 to 4 times ours | **Half held:** no stall. The yaw is 2.6 to 5.4 times ours |
+| 3. The rudder: ours under 35% at 30° and 15% at 44°; upright over 60% and 40% | **Failed by a little at 30°,** 39%. The other three held: 13, 75 and 52% |
+| 4. In P3, upright's rudder does at least 3 times what ours does | **Failed:** 2.2 times, 0.0147 against 0.0067 from full left to full right |
+
+- **So by my own table, the span-line rule isn't G6's cause.** In P3 the fin meets so much sideways wind that every strip is stalled both ways, at 31 to 67°. Upright does hold the turn back harder, 0.0245 against 0.0150 at full rudder, but it has no source.
+- **It is why our fin loses its yaw from sideslip past 30°.** The strips see less air and stall.
+- **Our rudder's fade looks about right.** The small model gave +0.006 to +0.014 for 25° at α 30°, +0.003 to +0.006 at 40° and 0 to +0.002 at 50°. Ours, for 16.2° and not turning, gives 0.008, 0.004 and 0.001. Upright gives far too much.
+- **The two measurements don't agree on the rule.** The rudder's favors ours and the sideslip's favors upright. The small model's body may be giving part of its yaw from sideslip. Its runs without the fin (figures A55 to A60) would say, and they're
+  the next thing to read.
+- **For the second revision:** nothing changes. Its fin table goes back to 1 by 25°, and what the fin does past that is left as it is.

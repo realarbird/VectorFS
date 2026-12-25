@@ -84,7 +84,7 @@ airplane's sideslip only and not for its turning: NASA CR-3246's body gave almos
 - **The roll from sideslip past 12°.** Ours falls to a quarter of the measured by 16°, and CR-3201's stays high through the stall too. But the gap opens as our outer wing stalls, and the mockup's wing has another section. So I can't tell what's the
   body's and what's the wing's, and I don't propose a number.
 - **The elevator with the stick forward in a spin.** There's still no source.
-- **Why our fin dies past 30°.** It isn't traced yet.
+- **Our fin past 30°.** It stalls there because each strip feels only the air across its span line (m7-fin-at-high-alpha.md). The rudder's measurements favor that and the sideslip's don't, so nothing is proposed.
 
 **So this isn't a cure for G6.** In P3's steady spin, at α 44°, only the body's push changes much.
 
