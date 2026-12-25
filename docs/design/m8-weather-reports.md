@@ -1,7 +1,7 @@
 # M8: reading a weather report as what it reports
 
-**Status: note, 25 December 2026. The gates below are frozen; no code yet.** It's Claude3's, asked for by the lead, who
-reviews it. It lands on its own, before the layered clouds ([m8-layered-weather.md](m8-layered-weather.md)).
+**Status: code and gates 1 to 4 done, 25 December 2026; the full verify is still to run.** The gates were frozen before the
+code. It's Claude3's, asked for by the lead, who reviews it. It lands on its own, before the layered clouds ([m8-layered-weather.md](m8-layered-weather.md)).
 
 ## The faults
 
@@ -78,3 +78,38 @@ These are other things the parser gets wrong, seen while comparing it with a str
 
 **Planted bugs, each caught by gate 2 or the unit tests:** each of the four markers left out (4); each field read from the whole text
 again: wind, pressure, temperature, visibility, clouds, `CAVOK` (6); `CB` not read, `TCU` not read (2).
+
+## As run, 25 December
+
+| Gate | Result |
+| --- | --- |
+| 1 | Pass. The 31 read the same to the bit, and no older test was edited. |
+| 2 | Pass. 25 real reports, `crates/vfs-world/tests/fixtures/weather-reports.tsv`. The parser as it was fails on the first. A made-up report has the wind and the temperature only after each marker, as no real one does. |
+| 3 | Pass, both hours, below. |
+| 4 | Pass. The words up to the marker are the same in all 10,097 reports. |
+| 5 | Not run yet. |
+
+**What changes (gate 3).** 235 reports of 4,979, and 298 of 5,118. A report can count under more than one field. None changes
+that has neither a marker nor a `CB` or `TCU`.
+
+| Field | 02:13Z | 10:11Z | An example |
+| --- | --- | --- | --- |
+| Visibility | 138 | 154 | `CWZW … RMK AO1 SOG 22 1006 SLP962`: 1,006 m, now what it was before the report |
+| | | | `LFLB … 0450 0350 … FG VV/// 03/03 Q1031 BECMG CAVOK`: 50 km, now 450 m |
+| Cloud layers | 96 | 144 | `SBPA … BKN008 SCT040 FEW045TCU BKN090`: three layers, now four |
+| Lowest base | 45 | 70 | `URRP … BKN013 07/04 Q1018 … TEMPO 0200 FG OVC001`: 100 ft, now 1,300 ft |
+| Most cover | 16 | 30 | `UZST … OVC039CB M01/M02 Q1036 NOSIG`: clear, now overcast |
+| Pressure | 1 | 0 | `TUPJ … A3001 RMK Q1016`: 1016.0 hPa, now 1016.3 |
+| Wind, temperature | 0 | 0 | |
+
+The first table has 143 and 155 visibilities. `CAVOK` in the report itself already won over five of the first and three of the
+second, and the two with `CAVOK` after the report are added here.
+
+**Where the Rust and the Python still differ (gate 3):** the kinds listed above, 25 reports and 27. Three more have text run
+together: `/FEW075` and `/SCT044` from KQFT, and `SCT0:!OVC031` from KNBT, whose layers the Rust reads and the Python doesn't. Six
+more are refused, as before, for a time that isn't six digits and a `Z` (`MZBZ 250200`, `SAAV 25090Z`).
+
+**Planted bugs:** 12 of 12 caught.
+
+**To run it again:** `scripts/weather/reports.py` says how. NOAA's file is only ever the latest hour, and isn't kept here. Its SHA-256 was
+`e00e1a32…` at 02:13Z and `2a3eda0e…` at 10:11Z.
