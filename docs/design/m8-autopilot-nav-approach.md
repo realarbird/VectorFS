@@ -1,0 +1,126 @@
+# M8: the autopilot follows a course and flies an approach
+
+Status: a plan, 25 December 2026, part B item 5 of the lead's brief of 24 December. **No code until the
+lead says step 6 (`m7-strip-step6.md`) has landed.** Claude2 has found that the heading hold rocks the
+wings on the coming flight model, and step 7 may change its gains, so this waits for those too. The
+gates below are frozen now.
+
+## The problem
+
+- The needles now read real stations (`m8-radio-navigation.md`), and the autopilot can't follow
+  them. It holds a heading, an altitude or a vertical speed, and an airspeed.
+- The panel has buttons for AP, HDG, ALT, VS and SPD, and for up and down. **It has none for NAV or
+  APR,** and none of the buttons works from the cockpit yet. Only the developer overlay sets them.
+
+## Where it goes: the simulation is given a line to fly
+
+| Way | For | Against |
+| --- | --- | --- |
+| **The app steers,** sending headings and vertical speeds through today's modes | No change to the simulation or to recordings' form | Every change of the command writes the whole input again (controls, weather and command), several times a second. The path depends on the frame rate. Each step of the heading kicks the ailerons for one tick, through the roll hold's rate term |
+| **The simulation is given the line** and steers by its own sensors, each tick | One recorded input when it's engaged. The same path at any frame rate, live, replayed or headless | A new optional field in `AutopilotCommand`, so in recordings |
+
+**I take the second.** A localizer's course, a VOR's radial and the way direct to a place are each a
+line over the ground, some with a slope. So the simulation learns nothing of stations or receivers:
+
+```rust
+/// On AutopilotCommand, left out of the encoding when it's None.
+pub guide: Option<Guide>,
+
+pub struct Guide {
+    /// A point on the line, radians, and the true course along it there, degrees.
+    pub latitude: f64, pub longitude: f64, pub course: f64,
+    pub slope: Option<Slope>,
+}
+pub struct Slope {
+    /// Where it meets the ground, metres along the line from that point; its height over the sea, metres;
+    /// and its angle, degrees.
+    pub along: f64, pub elevation: f64, pub angle: f64,
+}
+```
+
+- **Old recordings keep their bytes,** as `systemsFaults` did when it was added the same way. An older build
+  refuses a recording that has a guide, since unknown fields are refused, and no version changes.
+- The line is the great circle through the point. The app takes it from the course the receiver
+  already holds, on the runway as the app draws it.
+
+## The rules
+
+1. **Pressing NAV or APR arms it.** The aircraft goes on as it was, on the heading bug or wings level, until
+   the needle comes inside 2 dots. Then the line is sent. Pressed with the needle inside already, at once.
+2. **Following:** it closes at `atan(distance off / (20 s × ground speed))`, at most 45°, and banks
+   1.4° for each degree the ground track is off that, at most 25°. The ground track is a sensor already,
+   so a crosswind needs no term of its own.
+3. **APR** takes only a localizer with its front course. It holds the altitude, or the vertical speed it had,
+   until the aircraft reaches the slope from below, then flies the slope: ground speed ×
+   tan(angle) down, and an eighth of the height it's off each second. From above it stays armed and
+   doesn't dive for it.
+4. **It lets go at 200 ft above the runway,** and the disconnect shows. It doesn't land or flare.
+5. **When the receiver's flag comes up** the line is taken away within half a second: wings level,
+   vertical speed held, the mode flashing. One exception: over a VOR, in its cone, the line stands for up to
+   two minutes, as the pilot would hold the heading there.
+6. **Tuning, the OBS or a new direct-to** while following sends the new line, or arms again if its
+   needle is outside 2 dots.
+7. Everything that disconnects it today still does. Losing the radio alone doesn't.
+8. **The back course isn't offered.** The FAA lists 219 of its 1,551 localizers as usable from behind. The
+   needle leads the wrong way there, so a real autopilot has another button for it (BC).
+
+**The 20 seconds** come from a point aircraft: five cases at 70 to 120 kt, joining at 30° and 45° from 1 to
+2 NM off, in winds to 20 kt. It never went past the course, and settled within 0.25 dots in 86 to 192 s. 15
+and 30 seconds did as well. At 40 the 120 kt case was still 0.18 dots off in its last minute. That model has
+no aircraft in it but a bank with a lag, so it says nothing about the wings. The gates below decide.
+
+## Where the code goes
+
+| File | What |
+| --- | --- |
+| `vfs-core/src/types.rs` | `Guide`, `Slope`, the optional field |
+| `vfs-sim/src/guide.rs`, new | The line's geometry and the two laws, giving a bank and a vertical speed |
+| `vfs-sim/src/autopilot.rs` | A branch each, only with a guide. Without one, today's code untouched |
+| `vfs-sim/src/validation.rs` | What a guide may hold |
+| `vfs-app/src/panel.rs` | Arming, capture, flags, taking the line from the receiver |
+| `vfs-avionics/src/radio_stack.rs` | NAV, APR and GS on the display, armed and following |
+
+## Choices for the user, with the default taken
+
+1. **The buttons.** The cockpit has no NAV or APR. Default: two more in the row, in the same style, which is
+   a change to the cockpit model and Antigravity's to draw. Until then, only the overlay has them.
+2. **Whether it may fly to the ground.** Default: no, it lets go at 200 ft.
+3. **Whether the autopilot works in the cockpit at all before this.** The existing seven buttons and two
+   knobs could be wired now, with no change to the simulation. Default: with this part, so that they
+   come at once.
+
+## Gates (frozen before code)
+
+1. **Nothing changes without a guide.** Every frozen trace, the replay corpus and the bytes of every existing
+   recording are the same.
+2. **Recordings.** A flight with NAV, APR, a retune and a flag in it encodes and decodes to the same bytes,
+   replays bit for bit twice, and resumes from a checkpoint in the middle of the slope to the same end.
+   No more than 20 inputs are recorded for it.
+3. **Refused, with no tick taken:** a number that isn't finite, a latitude or longitude out of range, a
+   course outside 0 to 360, a slope outside 1° to 10°, an elevation outside −1,000 to 20,000 m.
+4. **Joining a localizer:** 20 of the FAA's, at 90 and 120 kt, from both sides, at 30° and 45°, 12 NM out,
+   in still air and in 20 kt across. Past the course by no more than 0.5 dots, and inside 0.25 dots from 5 NM
+   in to 1 NM, the bank changing sign no more than four times in the last three minutes.
+5. **The approach:** the same 20, coupled to 200 ft. Within 0.5 dots of both needles from 1,000 ft in still
+   air, 1 dot in 20 kt across with the live wind's gusts, and the airspeed hold within 5 kt.
+6. **From above the slope** it never exceeds 1,500 ft a minute down and stays armed.
+7. **A VOR** followed in, over it and out 20 NM: inside 0.5 dots outside the cone, bank under 10° in it.
+8. **Direct to a place 60 NM off** in 20 kt across: within 0.1 NM of the great circle after the first 5 NM.
+9. **Flags:** the breaker pulled, the station out of range and the master off, each at the worst moment of a
+   turn: the line gone within half a second, the bank under 30° after, the mode flashing.
+10. **Any frame rate:** the same flight with the app at 20, 60 and 144 frames a second takes the same path,
+    if its inputs fall on the same ticks.
+11. **Both flight models:** gates 4 to 9 on the legacy trainer and on the M7 one that's released by then.
+12. **Cost:** a tick with a guide at most 2 µs more, release build, this container.
+13. **The full verify and the cross-check.**
+
+**Planted bugs, each caught by the gate named:** the course's sign reversed (4); heading used for ground track
+(4, in wind); the slope's height from the threshold, not from where it meets the ground (5); the slope taken from
+above (6); the line kept after its flag (9); the line dropped in the cone (7); a rhumb line for a great
+circle (8); the guide left out of the checkpoint (2); the field written when it's empty (1).
+
+## Questions for the lead
+
+1. Is a new optional field on `AutopilotCommand` all right, once steps 6 and 7 are in? It touches the
+   recordings' form, which is yours.
+2. Should the existing autopilot buttons be wired from the cockpit sooner, on their own (choice 3)?
