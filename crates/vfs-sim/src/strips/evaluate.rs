@@ -6,7 +6,7 @@ use vfs_core::math::{DEG, Mat3, Vec3, add, clamp, cross, dot, mat_vec, scale, sm
 
 use super::geometry::{FIN, Prepared, Strip, System, TAIL, WING, length};
 use super::propwash::{increment, induced_velocity, share, slipstream_radius};
-use super::section::SectionSettings;
+use super::section::{SectionSettings, table};
 use super::solve::{Context, Formulation, SolveReport, Start, Why, Work};
 use super::vortex::{AFT, Mirror};
 
@@ -364,6 +364,23 @@ impl Flow {
     }
 }
 
+/// The body's tables' angle, asin(w / |V|), of the datum's velocity through the air. It's α without
+/// a sideslip, and unlike atan2(w, u) it doesn't jump as w crosses 0 in a wind from behind.
+pub(crate) fn table_angle(v: Vec3) -> f64 {
+    fdlibm::atan2(v[2], fdlibm::sqrt(v[0] * v[0] + v[1] * v[1]))
+}
+
+/// The body in a sideslip (m7-strip-profile-revision-2.md, changes 1 and 2): its push, N, at the
+/// side force's point, and its yaw about the body z-axis, N m. By the datum's velocity through the air
+/// alone: the rotation gives it nothing.
+pub(crate) fn body_in_a_sideslip(p: &Prepared, density: f64, datum: Vec3) -> (Vec3, f64) {
+    let angle = table_angle(datum);
+    let pressure = 0.5 * density * p.reference.area * datum[1];
+    let push = -pressure * length(datum) * table(&p.body.side_force, angle, 0.0);
+    let yaw = pressure * datum[0] * p.reference.span * table(&p.body.yaw, angle, 0.0);
+    ([0.0, push, 0.0], yaw)
+}
+
 /// The aft-going propwash at strip `i` of system `k`, s Δu, or None without one.
 fn propwash_at(flow: &Flow, scratch: &Scratch, k: usize, i: usize) -> Option<f64> {
     (flow.induced != 0.0).then(|| scratch.share[k][i] * scratch.increment[k][i])
@@ -555,7 +572,9 @@ fn stages(
 
     // The fin: the datum's lateral velocity scaled, then the rotation and the air's gradient, then
     // the sidewash, then the propwash, which the factor doesn't scale.
-    let side = [datum[0], p.fin_sideslip_factor * datum[1], datum[2]];
+    let angle = table_angle(datum);
+    let factor = p.fin_sideslip_factor * table(&p.fin_sideslip_fade, angle, 1.0);
+    let side = [datum[0], factor * datum[1], datum[2]];
     for (i, strip) in p.systems[FIN].strips.iter().enumerate() {
         let w = match downwash {
             Downwash::Instant => scratch.fin_wake[i],
@@ -580,7 +599,7 @@ fn stages(
         for i in range.clone() {
             let strip = &p.systems[*k].strips[i];
             #[cfg(test)]
-            let shift = scratch.work[*k].terms[i].angle_shift;
+            let terms = scratch.work[*k].terms[i];
             let r = &mut scratch.work[*k].records[i];
             let v = add(r.onset, r.induced);
             let vs = sub(v, scale(strip.span_axis, dot(v, strip.span_axis)));
@@ -591,7 +610,7 @@ fn stages(
                 let qcl = {
                     let whole = whole_wind::over_the_span(r.onset, strip.span_axis, dot(v, v) / (u * u));
                     let clear = if *k == FIN { tail_wake::clear(&flow, i) } else { 1.0 };
-                    qcl * whole_wind::factor(*k, r.alpha_e, &p.polars[strip.polar], shift, whole) * clear
+                    qcl * whole_wind::factor(*k, r.alpha_e, &p.polars[strip.polar], &terms, whole) * clear
                 };
                 r.lift = scale(cross(vs, strip.span_axis), qcl * r.cl / u);
                 r.drag = scale(vs, qcl * r.cd / u);
@@ -624,6 +643,11 @@ fn stages(
         * p.reference.area
         * p.reference.span;
     moment = add(moment, [roll, 0.0, 0.0]);
+    if !(body.side_force.is_empty() && body.yaw.is_empty()) {
+        let (push, yaw) = body_in_a_sideslip(p, input.density, datum);
+        force = add(force, push);
+        moment = add(moment, add(cross(body.side_point, push), [0.0, 0.0, yaw]));
+    }
 
     // Proposal 3: every strip's force and moment finite, then their sum's.
     if matches!(s.formulation, Formulation::Checked { .. }) {
@@ -656,7 +680,7 @@ fn stages(
 pub(crate) mod whole_wind {
     use vfs_core::math::{DEG, clamp, dot};
 
-    use super::super::section::Polar;
+    use super::super::section::{ControlTerms, Polar};
     use super::{Failure, Output, Vec3, fdlibm};
 
     /// It comes in linearly from the greatest lift's angle to this far past it.
@@ -704,14 +728,15 @@ pub(crate) mod whole_wind {
     }
 
     /// 0 while the strip flies, 1 from [`FADE`] past its stall.
-    pub(crate) fn share(alpha_e: f64, polar: &Polar, shift: f64) -> f64 {
-        let past = (alpha_e - (polar.alpha_max + shift)).max(polar.alpha_min - alpha_e);
+    pub(crate) fn share(alpha_e: f64, polar: &Polar, terms: &ControlTerms) -> f64 {
+        let [low, high] = polar.stalls(terms);
+        let past = (alpha_e - high).max(low - alpha_e);
         clamp(past / FADE, 0.0, 1.0)
     }
 
     /// What multiplies the pressure across the span; `whole` is the whole wind's over it.
-    pub(super) fn factor(k: usize, alpha_e: f64, polar: &Polar, shift: f64, whole: f64) -> f64 {
-        let share = share(alpha_e, polar, shift);
+    pub(super) fn factor(k: usize, alpha_e: f64, polar: &Polar, terms: &ControlTerms, whole: f64) -> f64 {
+        let share = share(alpha_e, polar, terms);
         if share == 0.0 {
             return 1.0;
         }

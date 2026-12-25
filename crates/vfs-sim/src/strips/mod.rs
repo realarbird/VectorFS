@@ -92,6 +92,8 @@ mod report3;
 #[cfg(test)]
 mod report4;
 #[cfg(test)]
+mod revision2;
+#[cfg(test)]
 mod rotary;
 #[cfg(test)]
 mod spin_diagnosis;

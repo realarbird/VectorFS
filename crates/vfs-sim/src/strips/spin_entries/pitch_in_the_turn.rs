@@ -50,7 +50,7 @@ fn came_in(h: &Harness, sc: &Scratch) -> String {
     let of = |k: usize| {
         let strips = sc.work[k].records.iter().zip(&sc.work[k].terms).zip(&h.p.systems[k].strips);
         let shares: Vec<f64> =
-            strips.map(|((r, t), strip)| share(r.alpha_e, &h.p.polars[strip.polar], t.angle_shift)).collect();
+            strips.map(|((r, t), strip)| share(r.alpha_e, &h.p.polars[strip.polar], t)).collect();
         let partly = shares.iter().filter(|s| **s > 0.0 && **s < 1.0).count();
         format!("{partly}+{}/{}", shares.iter().filter(|s| **s >= 1.0).count(), shares.len())
     };

@@ -93,8 +93,16 @@ fn same_definition(a: &StripAerodynamicsDefinition, b: &StripAerodynamicsDefinit
         lag,
         propeller,
     } = a;
-    let BodyElementDefinition { drag_area_m2, drag_point_m, wing_height_roll_per_rad } = body;
-    let WingBodyInterferenceDefinition { fuselage_half_width_m, fin_sideslip_factor } = interference;
+    let BodyElementDefinition {
+        drag_area_m2,
+        drag_point_m,
+        wing_height_roll_per_rad,
+        side_force_per_rad,
+        side_force_point_m,
+        yaw_per_rad,
+    } = body;
+    let WingBodyInterferenceDefinition { fuselage_half_width_m, fin_sideslip_factor, fin_sideslip_fade } =
+        interference;
     let StallWarningDefinition { surface, span_station_m, margin_rad } = stall_warning;
     let PropwashDefinition { hub_m, edge_band_m } = propwash;
     let LagDefinition { minimum_airspeed_mps } = lag;
@@ -104,8 +112,15 @@ fn same_definition(a: &StripAerodynamicsDefinition, b: &StripAerodynamicsDefinit
         && same(*drag_area_m2, b.body.drag_area_m2)
         && same_all(drag_point_m, &b.body.drag_point_m)
         && same(*wing_height_roll_per_rad, b.body.wing_height_roll_per_rad)
+        && same_all(side_force_per_rad.as_flattened(), b.body.side_force_per_rad.as_flattened())
+        && same_all(
+            side_force_point_m.as_slice().as_flattened(),
+            b.body.side_force_point_m.as_slice().as_flattened(),
+        )
+        && same_all(yaw_per_rad.as_flattened(), b.body.yaw_per_rad.as_flattened())
         && same(*fuselage_half_width_m, b.interference.fuselage_half_width_m)
         && same(*fin_sideslip_factor, b.interference.fin_sideslip_factor)
+        && same_all(fin_sideslip_fade.as_flattened(), b.interference.fin_sideslip_fade.as_flattened())
         && *surface == b.stall_warning.surface
         && same(*span_station_m, b.stall_warning.span_station_m)
         && same(*margin_rad, b.stall_warning.margin_rad)
@@ -156,6 +171,7 @@ fn same_control(a: &ControlSpanDefinition, b: &ControlSpanDefinition) -> bool {
         angle_per_command_rad,
         large_deflection,
         cl_max_increment,
+        lift_limit_change,
     } = a;
     *control == b.control
         && same(*span_start_m, b.span_start_m)
@@ -165,6 +181,7 @@ fn same_control(a: &ControlSpanDefinition, b: &ControlSpanDefinition) -> bool {
         && same(*angle_per_command_rad, b.angle_per_command_rad)
         && same_all(large_deflection.as_flattened(), b.large_deflection.as_flattened())
         && same_all(cl_max_increment.as_flattened(), b.cl_max_increment.as_flattened())
+        && same_all(lift_limit_change.as_flattened(), b.lift_limit_change.as_flattened())
 }
 
 fn same_polar(a: &SectionPolarDefinition, b: &SectionPolarDefinition) -> bool {
