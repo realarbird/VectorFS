@@ -1,6 +1,6 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, answered its first half, and its second half started wrongly. Run 191 flies that half again; it's fixed here and hasn't flown. No solver code is written, and nothing in the model changes.**
+By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, answered its first half, and its second half started wrongly. Run 191 flew that half again, and by the rule fixed beforehand the jump has to be repaired. No solver code is written, and nothing in the model changes.**
 
 **In short:** when a surface's air comes from behind and crosses 180°, our solver takes that surface from lifting its hardest one way to lifting its hardest the other way, at once. A real one lifts almost nothing there. It was seen first in the fin (m7-strip-profile-revision-2.md, "As coded"), and then in the wing (runs 183 and 184). It's older than the second profile revision.
 
@@ -116,6 +116,52 @@ At `b7d26e03`, committed unread as `35e589b6`.
 
 **How run 189's table is read stays the same:** by the crossings in the rough 25 kt, on the brakes.
 
+## Run 191, as read
+
+At `bc6d1636`, committed unread as `88abd02c`.
+
+| Prediction | Result |
+| --- | --- |
+| 1. Parked in a steady 10 or 25 kt, neither the wing nor the tail crosses | Holds, and at 40 kt too |
+| 2.* In the rough 25 kt, the wing crosses on over 10% of ticks from all five directions behind | Holds: 36 to 39%. The tail, 24 to 31% |
+| 3.* The largest change in roll in a tick there is 1,000 to 2,500 N m | Holds: 2,047, from 165° |
+| 4. From 0 and 30° in the same air there's no crossing, and no change in roll over 500 N m in a tick at 25 kt | **Half fails.** No crossing, but from 30° three ticks are over 500 N m, 633 the largest |
+| 5. At least one rolling start in a steady wind has a crossing by the wing or the tail | Holds: all six, by the tail |
+
+**Changes in roll of over 500 N m in a tick, in 50 s of the rough 25 kt:**
+
+| From | 0° | 30° | 120° | 135° | 150° | 165° | 180° |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Ticks | 0 | 3 | 29 | 168 | 351 | 442 | 503 |
+
+**The answer, by run 189's table: a parked airplane reaches it, so it's repaired before any strips' airplane is released on the ground, and before the section past 90°.** From straight behind it's kicked in roll about ten times a second.
+
+**What that doesn't mean.** The kicks go both ways and mostly cancel. The airplane rolls over a range of 0.6° in that wind from behind, and 1.0° in the same wind from ahead. So a player wouldn't see it as a shake. It's the forces on the wheels and the solver's work that carry it. I can't say how much less it would rock without the jump until there's a repair to fly.
+
+**The fin does it in a steady wind too.** Parked with 10 or 25 kt from exactly behind, the fin goes from one side to the other 2.5 to 4.5 times a second for the whole 50 s, changing the yaw by up to 329 N m each time. Nothing in that air is moving but the airplane. So there the jump keeps the airplane rocking by itself, by a few hundredths of a degree.
+
+## Run 192: what A's wrong sign does (the lead's question, written before its code)
+
+**A's fault is that the wing's wake keeps its wrong sign from 90 to 180°.** How much does that matter to the tail and the fin?
+
+**By a calculation in the test code, with the solver as it is.** For the airplane parked at −3.95° in 25 kt from 120, 135, 150, 165 and 180°, controls at 0, I work out the wing's circulation four ways and give each one's wake to today's tail and fin through the wake's memory:
+
+- *Today's*, solved again in the test. It has to give the solver's own circulation to 1 part in 10⁹, or the run stops.
+- *A's*, with both limits times cos² (α − 90°), which is 1 at 90° and 0 at 180°. The shape is only for this run.
+- *None*, no wake.
+- *B's*, the section table's own c_l at the oncoming angle, with no blend.
+
+*Printed:* the wake at the tail and the fin in m/s, and the tail's and the fin's force in N. The tail's and the fin's own solves are today's in all four, so their own jump is still there.
+
+**Predictions:**
+
+1. **A's tail force is within 25 N of no wake's from 150 to 180°,** because near 180° A's limits are nearly gone.
+2. **At 120° A's is over 25 N from no wake's,** since three quarters of the limit is left there.
+3. **B's wake on the tail has the other sign from A's** at 120 and 135°.
+4. **The fin's force differs by under 10 N between A and none at every angle.**
+
+**How it's read:** if A and none are within 25 N on the tail and 10 N on the fin at every angle, A's wrong sign is a flaw to list. If they aren't, B with a blend above 90° has to be tried beside A. 25 N on the tail is about 110 N m in pitch, a fifth of the largest step there now.
+
 ## Ways to repair it
 
 None is chosen here. **The proof that there's one solution holds for any limits, as long as they're set by the oncoming air alone** and don't depend on the answer. So each way below keeps it.
@@ -134,8 +180,9 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 | | Gate | Passes if |
 | --- | --- | --- |
 | J1 | Nothing in front moves | Every state in gate W's cases and P1 to P8 whose strips all have their air within 90° of ahead is the same to the bit |
+| J1b | What's past 90° is reported | How P1 to P8 and the flat spins move, for each that has a strip past 90° (the lead's addition). A report, with no bar. It waits for the long reruns to be released |
 | J2 | The solver | Gates E item 5, B1 and B2, on the grid and at the stops |
-| J3 | No jumps | Run 189's map again: no step over 5 N or 5 N m at 25 kt. And R7's own test passes on the fin |
+| J3 | No jumps | Run 189's map again, from −8 to +6°: no step over 5 N or 5 N m at 25 kt. R7's own test passes on the fin. And run 191 again: in the steady 25 kt from 180° the fin stops flipping |
 | J4 | Mirror | R2, every state to rounding, the 18 of α 60 to 90° at no sideslip included. **They fail today** |
 | J5 | Its own mutation | With the repair cut out, J3 fails |
 | J6 | The cost | The tick's 99th percentile is within 5% of today's |
