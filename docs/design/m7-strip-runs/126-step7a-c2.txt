@@ -1,0 +1,55 @@
+# cargo test --release --locked -p vfs-sim --lib strips::gate_a::c2_no_dive_ends_on_a_failed_solve -- --ignored --exact --nocapture
+# 491a1b7e; Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T06:14:49Z
+   Compiling vfs-sim v0.2.0 (/home/user/VectorFS/crates/vfs-sim)
+    Finished `release` profile [optimized + debuginfo] target(s) in 53.62s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+C2: 2540 of 18060 dives take the crash rule's way out
+    70° down: 95 of 1806
+    72° down: 131 of 1806
+    74° down: 167 of 1806
+    76° down: 204 of 1806
+    78° down: 248 of 1806
+    80° down: 282 of 1806
+    82° down: 313 of 1806
+    84° down: 350 of 1806
+    86° down: 380 of 1806
+    88° down: 370 of 1806
+
+thread 'strips::gate_a::c2_no_dive_ends_on_a_failed_solve' (23023) panicked at crates/vfs-sim/src/strips/gate_a.rs:687:5:
+21 fail, the first [
+    "(220.0, 88.0, 2.12): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(240.0, 86.0, 4.22): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(240.0, 88.0, 2.28): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(240.0, 88.0, 4.25): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(260.0, 88.0, 2.43): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(260.0, 88.0, 2.44): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(260.0, 88.0, 4.59): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(260.0, 88.0, 4.6): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(280.0, 86.0, 2.56): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(280.0, 88.0, 2.57): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(280.0, 88.0, 2.58): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(280.0, 88.0, 2.59): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(280.0, 88.0, 2.6): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(280.0, 88.0, 4.9): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(280.0, 88.0, 4.91): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(280.0, 88.0, 4.92): tick 1: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(300.0, 86.0, 2.72): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(300.0, 88.0, 2.73): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(300.0, 88.0, 2.74): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+    "(300.0, 88.0, 2.75): tick 0: strip aerodynamics failed in substep 0: the wing, its matrix failed the check",
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test strips::gate_a::c2_no_dive_ends_on_a_failed_solve ... FAILED
+
+failures:
+
+failures:
+    strips::gate_a::c2_no_dive_ends_on_a_failed_solve
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 593 filtered out; finished in 14.87s
+
+error: test failed, to rerun pass `-p vfs-sim --lib`
+# exit 101, end 2026-12-25T06:15:58Z
