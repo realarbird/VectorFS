@@ -1,13 +1,13 @@
 diff --git a/crates/vfs-sim/src/autopilot.rs b/crates/vfs-sim/src/autopilot.rs
-index 5add058b..3d80a97f 100644
+index 5add058b..36ef4e69 100644
 --- a/crates/vfs-sim/src/autopilot.rs
 +++ b/crates/vfs-sim/src/autopilot.rs
 @@ -1,6 +1,20 @@
  //! Autopilot acts through the same control surfaces and engine as manual input.
  use crate::{error::SimError, types::*};
  use vfs_core::{fdlibm::oracle as fdlibm, math::*};
-+/// Test-only: the heading hold's gains (heading, kp, ki, kd, sideslip, yaw rate), for
-+/// m7-strip-heading-hold.md's options.
++// Test-only: the heading hold's gains (heading, kp, ki, kd, sideslip, yaw rate), for
++// m7-strip-heading-hold.md's options.
 +#[cfg(test)]
 +thread_local! {
 +    pub(crate) static GAINS: std::cell::Cell<[f64; 6]> = const { std::cell::Cell::new([1.4, 2.5, 0.15, 0.4, 2.5, 0.6]) };
