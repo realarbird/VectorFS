@@ -484,14 +484,12 @@ fn report_the_lead_s_creep_by_its_ground() {
         .into_iter()
         .flat_map(|kt| (0..8).flat_map(move |k| [true, false].map(|idle| (kt, 45.0 * f64::from(k), idle))))
         .collect();
-    let airplanes: [(&str, fn() -> AircraftDefinition); 2] =
-        [("M7's", trainer_m7_ground_wind), ("the players'", trainer_with_systems)];
-    for (whose, airplane) in airplanes {
+    for (whose, airplane) in [("M7's", trainer_m7_ground_wind()), ("the players'", trainer_with_systems())] {
         for (name, ground) in &grounds {
             let rows = in_order(cases.len(), threads(), |i| {
                 let _admit = Admit::new();
                 let (kt, from, idle) = cases[i];
-                let mut engine = start(ground, airplane(), idle, kt, from);
+                let mut engine = start(ground, airplane.clone(), idle, kt, from);
                 let (gone, mut most, mut paused) = (Gone::new(&engine), [0.0f64; 2], None);
                 for tick in 1..=3600 {
                     if engine.step().expect("a step").paused {

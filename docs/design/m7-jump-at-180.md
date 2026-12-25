@@ -1,8 +1,8 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: repair A is chosen, by the lead, and only a test build has it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A still has the lead's test of its shape to face (run 204), and then gate J1b on the spins.**
+By Claude2, 25 December 2026, by the lead's word. **Status: repair A is chosen, by the lead, and only a test build has it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A's own shape matters too, by up to 51 N on the tail (run 204). Gate J1b, on the spins, is still to come.**
 
-**What A is:** past 90° both limits on the lift line are multiplied by sin² of the angle, so they meet at 0 at 180°. **Its known fault:** past 90° the wing's wake still reaches the tail with the wrong sign. At 135° in 25 kt it takes 43 N of the tail's 483, where a little should be added. **Its sin² has no source.** It was chosen to end the jump. None of the choosing was blind.
+**What A is:** past 90° both limits on the lift line are multiplied by sin² of the angle, so they meet at 0 at 180°. **Its known fault:** past 90° the wing's wake still reaches the tail with the wrong sign. At 135° in 25 kt it takes 43 N of the tail's 483, where a little should be added. **Its sin² has no source, and the tail feels the choice:** with |sin| or sin⁴ instead, the tail's push at 135° changes by 41 or 51 N of 439. It was chosen to end the jump. None of the choosing was blind.
 
 **In short:** when a surface's air comes from behind and crosses 180°, our solver takes that surface from lifting its hardest one way to lifting its hardest the other way, at once. A real one lifts almost nothing there. It was seen first in the fin (m7-strip-profile-revision-2.md, "As coded"), and then in the wing (runs 183 and 184). It's older than the second profile revision.
 
@@ -432,3 +432,33 @@ The first three columns are drawn along a straight line between today's row and 
 
 1. From 150° in the steady wind it turns between A's 31° and B's 87°, and nearer to A's.
 2. From 165 and 180° it's within 5° of A.
+
+### Run 204, as read: A fails the test too
+
+At `ee56e2a2`. What the tail's force does when sin² is changed, + for less push:
+
+| | 100° | 120° | 135° | 150° | 165° | Ground, largest |
+| --- | --- | --- | --- | --- | --- | --- |
+| A's tail, N | −467 | −471 | −439 | −356 | −220 | −94 |
+| \|sin\| | +4 | +26 | **+41.5** | +44 | +30 | **+6.9** |
+| sin⁴ | −7 | **−42.8** | **−51.3** | −35 | −11 | −0.5 |
+
+- **It fails the 40 N in the air** at 120 and 135°, by up to 51 N or 12%. B's worst was 135 N of 707, 19%. **It fails the 1 N on the ground** with |sin|, by 7 N of 94. With sin⁴ it passes there.
+- **The prediction holds but for one column:** sin⁴ on the ground moved it by 0.5 N, where I'd said 1 to 4.
+- **The fin moves too,** which I hadn't predicted: on the ground from 135°, by +10 and −11 N of 157.
+- By the lead's word A isn't dropped for this. The request says it plainly and gives this range.
+
+### Run 205, as read: a roll that tips over
+
+At `ee56e2a2`. A's six rows are run 198's again, to the last digit printed. The heading at the end of 14 s, steady and rough:
+
+| From | A | No circulation past 90° | B (run 199) |
+| --- | --- | --- | --- |
+| 150° | 31 and 32° | 73 and 65° | 87 and 80° |
+| 165° | 16 and 15° | 17 and 16° | 23 and 26° |
+| 180° | −1 and −3° | −1 and −3° | −1 and −5° |
+
+- **Prediction 1 half fails:** 73° is between A's and B's, but nearer to B's. Prediction 2 holds.
+- **From 150° the roll is close to tipping over,** so it's a poor judge of a repair. Standing in that wind, A's fin pushes only 6% less than its section (118 N against 126). Yet one turns 31° and the other swings right past sideways to the wind.
+- **By lifting-line theory a real fin pushes less than its section,** so the 73° is on the far side. A's 31° is on the side a real one should be. How far the real one turns, this can't say.
+
