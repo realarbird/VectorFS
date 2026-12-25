@@ -1,7 +1,7 @@
 # A recording that saves must load
 
-The lead, 25 December 2026. **Status: a plan and its gates, committed before the code.** It goes to review with slice 2's step 6 (m7-strip-step6.md), as its own commit. The fault is older than the strips and has
-nothing to do with them.
+The lead, 25 December 2026. **Status: coded, its gates pass, and it waits for review** with slice 2's step 6 (m7-strip-step6.md), as its own commit. The gates were committed before the code. The
+fault is older than the strips and has nothing to do with them.
 
 ## The finding
 
@@ -38,3 +38,9 @@ No existing recording's bytes, digests or replay change.
 
 Nine minutes is short for a player's flight, though no player can save one yet. Storing only the fields that changed would make an event about 40 bytes, and an hour of moving controls about 17 MB. That's a new
 version of the format, and it belongs with whatever first lets a player save a flight.
+
+## As run
+
+25 December 2026, at `460ba099`. L1 to L3 pass, and each of the three planted bugs is caught (`m7-strip-runs/91-step6-planted-bugs.txt`). The full verify is 80 results, 1,374 passed, 0 failed.
+
+L1's two recordings take about 5 seconds to make, save and load in release, so it runs in the suite.
