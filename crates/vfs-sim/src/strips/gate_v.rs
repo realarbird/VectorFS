@@ -687,17 +687,20 @@ fn gate_v_c7_a_trims_table() {
 
 #[test]
 fn gate_v_c8_large_deflection_tables() {
+    // Each case starts from (0, 1) and 1 at each end of the rudder's travel, which was the
+    // profile's own table until its revision (m7-strip-profile-revision.md, part B).
     let rudder = |f: fn(&mut Vec<[f64; 2]>)| {
-        move |d: &mut StripAerodynamicsDefinition| f(&mut d.surfaces[FIN].controls[0].large_deflection)
+        move |d: &mut StripAerodynamicsDefinition| {
+            let c = &mut d.surfaces[FIN].controls[0];
+            let r = c.deflection_per_command_rad;
+            c.large_deflection = vec![[-r, 1.0], [0.0, 1.0], [r, 1.0]];
+            f(&mut c.large_deflection);
+        }
     };
-    let d0 = the_profile();
-    let r = &d0.surfaces[FIN].controls[0];
-    // The test's own premise: the rudder's table is (0, 1) and 1 at each end of its travel,
-    // 16°10' (m7-control-travels.md; it was 25°), under option (d).
-    assert_eq!(
-        r.large_deflection,
-        vec![[-r.deflection_per_command_rad, 1.0], [0.0, 1.0], [r.deflection_per_command_rad, 1.0]]
-    );
+    // The test's own premise: that table is taken.
+    let mut plain = the_profile();
+    rudder(|_| ())(&mut plain);
+    checked_definition(&trainer_m7_ground(), &plain).expect("the cases' starting table");
     refused(
         "strip definition C8: a large-deflection table is invalid",
         vec![

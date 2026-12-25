@@ -9,6 +9,7 @@
 //! propeller, the engine, the systems and the contact stay. The memory is read as it was at the
 //! tick's start by every stage and substep, and advances once the tick is accepted.
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use vfs_core::flight_model::{FlightModelDefinition, StripAerodynamicsDefinition, StripAerodynamicsState};
 use vfs_core::geodesy::{EARTH_RATE, from_ecef, ned_basis};
@@ -18,18 +19,20 @@ use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, ForceRe
 use super::evaluate::{
     Commands, Downwash, FORCES, Failure, Ground, Input, Scratch, Settings, try_evaluate_with,
 };
-use super::geometry::{FIN, Prepared, TAIL, WING, prepare};
+use super::geometry::{FIN, Prepared, TAIL, WING};
+use super::kept;
 use super::lag::{self, try_targets};
 use super::solve::Why;
-use super::validation::checked_definition;
 use crate::aerodynamics::evaluate_forces_without_airframe;
 use crate::dynamics::{
     PHYSICS_DT, below_the_crash_height, copy_without_flight_model, derivatives_from, step_from,
 };
 use crate::error::{AeroSolveFailure, AeroSystem, SimError};
 
-/// The guarded installations' flight models, test-only: step 6 settles the released one.
+/// The strips without the wind group: test-only, for steps 4 and 5's gates.
 pub(crate) const GROUND_MODEL_ID: &str = "vectorfs-native-m7-ground-strips-v1";
+/// The one released flight model with the strips, at revision 1 (m7-strip-step6.md, item 1). It fixes
+/// the code: once step 7 admits it, a change that moves one bit of a flight takes a v2.
 pub(crate) const GROUND_WIND_MODEL_ID: &str = "vectorfs-native-m7-ground-wind-strips-v1";
 
 #[cfg(test)]
@@ -114,7 +117,7 @@ pub(crate) fn checked_group(a: &AircraftDefinition, model: &FlightModelDefinitio
     if !admitted() {
         return Err(SimError::InvalidInput("strip aerodynamics"));
     }
-    checked_definition(a, d)
+    kept::prepared(a, d).map(drop)
 }
 
 fn group(a: &AircraftDefinition) -> Option<&StripAerodynamicsDefinition> {
@@ -169,9 +172,10 @@ pub(crate) enum Air<'a> {
 
 /// The strips at one state: the definition prepared for the aircraft, the evaluator's admitted
 /// settings (B, as proposed), and the state's memory. Built once in each public call and kept by
-/// none, so a tick is a function of its arguments alone (item 2).
+/// none, so a tick is a function of its arguments alone (item 2); the prepared definition is the
+/// thread's last where it's the same to the bit ([`kept`]).
 pub(crate) struct Strips<'a> {
-    prepared: Prepared,
+    pub(super) prepared: Rc<Prepared>,
     pub(super) settings: Settings,
     memory: &'a StripAerodynamicsState,
     pub(super) scratch: RefCell<Scratch>,
@@ -186,9 +190,7 @@ impl<'a> Strips<'a> {
         else {
             return Ok(None);
         };
-        // `checked_definition`'s last checks prepare the definition, so an admitted one does.
-        let prepared = prepare(d, a.wing_area, a.prop_diameter)
-            .map_err(|_| SimError::InvalidInput("strip aerodynamics"))?;
+        let prepared = kept::prepared(a, d)?;
         let scratch = RefCell::new(Scratch::new(&prepared));
         Ok(Some(Self { prepared, settings: Settings::bounded(), memory, scratch }))
     }

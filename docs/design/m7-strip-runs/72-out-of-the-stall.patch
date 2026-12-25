@@ -1,0 +1,157 @@
+diff --git a/crates/vfs-sim/src/strips/spin_diagnosis.rs b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+index bec3b6b1..dc7e44f7 100644
+--- a/crates/vfs-sim/src/strips/spin_diagnosis.rs
++++ b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+@@ -1909,3 +1909,152 @@ fn the_three_b_the_20_entries() {
+     println!("\nas the F 172N's: {} as it was, {} with the three, of 20", agree[0], agree[1]);
+     println!("didn't stop: {} as it was, {} with the three, of 20", never[0], never[1]);
+ }
++
++/// When each of the 20 entries leaves the stall: the first time after the recovery began from
++/// which α stays under 15° to the flight's end, for at least a second. Chosen after the three's
++/// flights were read (m7-wing-in-the-turn.md): it counts beside the stop's rule, not in its place.
++#[test]
++#[ignore = "the 20 entries' time out of the stall, reported only: by hand, in release"]
++fn the_three_b_out_of_the_stall() {
++    let h = the_harness();
++    out_of_the_stall([
++        ("as it was", the_copy(&h).unwrap().0),
++        ("the drag", the_copy(&with_the_let_go(&h)).unwrap().0),
++        ("the three", the_copy(&with_the_three(&h)).unwrap().0),
++    ]);
++}
++
++/// The same with one of the three left out in turn.
++#[test]
++#[ignore = "the 20 entries without each of the three, reported only: by hand, in release"]
++fn the_three_b_without_each() {
++    use super::rotary::{with_the_deep_pull, with_the_tunnels_twist};
++    let h = the_harness();
++    out_of_the_stall([
++        ("no twist", the_copy(&with_the_deep_pull(&with_the_let_go(&h))).unwrap().0),
++        ("no pull", the_copy(&with_the_tunnels_twist(&with_the_let_go(&h))).unwrap().0),
++        ("the twist alone", the_copy(&with_the_tunnels_twist(&h)).unwrap().0),
++    ]);
++}
++
++fn out_of_the_stall(versions: [(&str, Harness); 3]) {
++    let env = env();
++    println!(
++        "entry | version: out of the stall after, the stop after; α, |turn|, EAS and height lost at the end"
++    );
++    let (mut never, mut stopless, mut agree) = ([0u32; 3], [0u32; 3], [0u32; 3]);
++    for entry in &ENTRIES {
++        for right in [false, true] {
++            for (i, (name, h)) in versions.iter().enumerate() {
++                let (mut out, mut began, mut stopped) = (String::new(), None::<Sample>, None::<f64>);
++                let (mut since, mut last) = (None::<f64>, None::<Sample>);
++                let mut watch = |_: &Flight, x: &Sample, _: &Controls, phase: Phase| {
++                    if phase == Phase::Recover {
++                        began.get_or_insert(*x);
++                    }
++                    if phase == Phase::PullOut {
++                        stopped.get_or_insert(x.t);
++                    } else if phase == Phase::Recover {
++                        since = if x.alpha < 15.0 * DEG { since.or(Some(x.t)) } else { None };
++                        last = Some(*x);
++                    }
++                };
++                let flown = spin_entries::fly(h, &env, entry, right, &mut out, None, Some(&mut watch));
++                let recorded = entry.recorded[usize::from(right)];
++                agree[i] += u32::from(matches!(flown, Ok(s) if s == recorded));
++                let state = flown.map_or("no result".into(), |s| format!("{s:?}"));
++                let (Some(from), Some(end)) = (began, last) else {
++                    println!(
++                        "{}{} | {name}: {state} (the F 172N {recorded:?}), no recovery",
++                        entry.number,
++                        if right { 'b' } else { 'a' }
++                    );
++                    continue;
++                };
++                let out_after = since.filter(|s| end.t - s >= 0.99).map(|s| s - from.t);
++                never[i] += u32::from(out_after.is_none());
++                stopless[i] += u32::from(stopped.is_none());
++                let word = |t: Option<f64>| t.map_or("never".into(), |t| format!("{t:.1} s"));
++                println!(
++                    "{}{} | {name}: {state} (the F 172N {recorded:?}); {}, {}; {:.1}°, {:.0}°/s, {:.0} kt, {:.0} ft",
++                    entry.number,
++                    if right { 'b' } else { 'a' },
++                    word(out_after),
++                    word(stopped.map(|t| t - from.t)),
++                    end.alpha / DEG,
++                    end.turn.abs() / DEG,
++                    end.eas / KT,
++                    (from.altitude - end.altitude) / 0.3048
++                );
++            }
++        }
++    }
++    for (i, (name, _)) in versions.iter().enumerate() {
++        println!(
++            "{name}: {} of 20 never leave the stall, {} don't stop, {} end as the F 172N's did",
++            never[i], stopless[i], agree[i]
++        );
++    }
++}
++
++/// The three's entries that don't stop, with the rudder centered for good once α has been under 15°
++/// for a second: is what turns them in the dive the recovery's own rudder? Chosen after the three's
++/// flights were read (m7-wing-in-the-turn.md).
++#[test]
++#[ignore = "the dives with the rudder centered, reported only: by hand, in release"]
++fn the_three_s_dives_with_the_rudder_centered() {
++    let env = env();
++    let h = the_copy(&with_the_three(&the_harness())).unwrap().0;
++    let dives =
++        [(40, false), (40, true), (44, false), (44, true), (48, false), (48, true), (49, false), (49, true)];
++    for (number, right) in dives {
++        let entry = ENTRIES.iter().find(|e| e.number == number).expect("the entry");
++        let mut first = None::<Step>;
++        let mut watch = |flight: &Flight, x: &Sample, c: &Controls, phase: Phase| {
++            if phase == Phase::Recover && first.is_none() {
++                first = Some((flight.clone(), *x, *c));
++            }
++        };
++        let _ = spin_entries::fly(&h, &env, entry, right, &mut String::new(), None, Some(&mut watch));
++        let (flight, began, mut c) = first.expect("a recovery");
++        let mut on = Engine { h: &h, model: Model::Strips, flight, tick: h.scratch(), look: h.scratch() };
++        let (mut recovery, mut out, mut quiet) =
++            (super::gate7r1::Recovery::default(), None::<f64>, None::<f64>);
++        let mut centered = None::<f64>;
++        let mut line = String::new();
++        for k in (began.t / PHYSICS_DT).round() as u64.. {
++            let t = k as f64 * PHYSICS_DT;
++            let x = on.observe(&env, &c, t).expect("a sample");
++            recovery.observe(&x);
++            out = if x.alpha < 15.0 * DEG { out.or(Some(t)) } else { None };
++            if centered.is_none() && out.is_some_and(|s| t - s >= 1.0) {
++                centered = Some(t);
++                line += &format!(
++                    "centered at {:.1} s, {:.0}°/s, {:.0} kt",
++                    t - began.t,
++                    x.turn / DEG,
++                    x.eas / KT
++                );
++            }
++            if centered.is_some() {
++                quiet = if x.turn.abs() < 15.0 * DEG { quiet.or(Some(t)) } else { None };
++            }
++            let stopped = quiet.is_some_and(|s| t - s >= 1.0);
++            if stopped || t - began.t >= 20.0 {
++                let word = if stopped { "STOPPED" } else { "not stopped" };
++                line += &format!(
++                    "; {word} at {:.1} s, α {:.1}°, {:.0}°/s, {:.0} kt",
++                    t - began.t,
++                    x.alpha / DEG,
++                    x.turn / DEG,
++                    x.eas / KT
++                );
++                break;
++            }
++            let rudder = if centered.is_some() { 0.0 } else { recovery.rudder };
++            c = Controls { elevator: -0.2, aileron: 0.0, rudder, throttle: 0.0, ..c };
++            on.tick(&env, &c).expect("a tick");
++        }
++        println!("{number}{}: {line}", if right { 'b' } else { 'a' });
++    }
++}

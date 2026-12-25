@@ -1,0 +1,76 @@
+diff --git a/crates/vfs-sim/src/strips/fit/runs.rs b/crates/vfs-sim/src/strips/fit/runs.rs
+index 44ac6517..d75a7abc 100644
+--- a/crates/vfs-sim/src/strips/fit/runs.rs
++++ b/crates/vfs-sim/src/strips/fit/runs.rs
+@@ -447,6 +447,18 @@ pub(in crate::strips) fn with_the_twist(h: &Harness, root: f64, tip: f64) -> Har
+     rebuilt(h, d)
+ }
+ 
++/// `h`'s wing with the 172's own twist (m7-wing-twist.md): `root` as far as the panels' break, then
++/// 3° of washout to the tip.
++pub(in crate::strips) fn with_the_manuals_twist(h: &Harness, root: f64) -> Harness {
++    let mut d = h.d.clone();
++    for s in d.surfaces.iter_mut().filter(|s| s.kind == vfs_core::flight_model::LiftingSurfaceKind::Wing) {
++        let [inner, outer] = &mut s.panels[..] else { panic!("two panels") };
++        (inner.root_incidence_rad, inner.tip_incidence_rad) = (root, root);
++        (outer.root_incidence_rad, outer.tip_incidence_rad) = (root, root - 3.0 * vfs_core::math::DEG);
++    }
++    rebuilt(h, d)
++}
++
+ pub(in crate::strips) fn rebuilt(
+     h: &Harness,
+     d: vfs_core::flight_model::StripAerodynamicsDefinition,
+diff --git a/crates/vfs-sim/src/strips/spin_diagnosis.rs b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+index dc7e44f7..41596feb 100644
+--- a/crates/vfs-sim/src/strips/spin_diagnosis.rs
++++ b/crates/vfs-sim/src/strips/spin_diagnosis.rs
+@@ -1937,6 +1937,48 @@ fn the_three_b_without_each() {
+     ]);
+ }
+ 
++/// The 172's own twist, from Cessna's manual (m7-wing-twist.md).
++#[test]
++#[ignore = "the 20 entries with the manual's twist, reported only: by hand, in release, once, its output committed before it's read"]
++fn the_manuals_twist() {
++    use super::{fit::runs::with_the_manuals_twist, rotary::with_the_deep_pull};
++    let h = the_harness();
++    let both = with_the_deep_pull(&with_the_let_go(&h));
++    out_of_the_stall([
++        ("the manual's twist alone", the_copy(&with_the_manuals_twist(&h, 1.5 * DEG)).unwrap().0),
++        ("the same with our root", the_copy(&with_the_manuals_twist(&h, 2.0 * DEG)).unwrap().0),
++        (
++            "the drag, the pull and the manual's twist",
++            the_copy(&with_the_manuals_twist(&both, 1.5 * DEG)).unwrap().0,
++        ),
++    ]);
++}
++
++/// The inner wing is level, the outer one washes out by 3°, and nothing else in the definition moves.
++#[test]
++fn the_manuals_twist_is_the_note_s() {
++    use super::fit::runs::with_the_manuals_twist;
++    let h = the_harness();
++    for root in [1.5, 2.0] {
++        let new = with_the_manuals_twist(&h, root * DEG);
++        assert_eq!(h.a, new.a);
++        for strip in &new.p.systems[super::geometry::WING].strips {
++            let y = strip.reference[1].abs();
++            let want = root - 3.0 * ((y - 2.75) / 2.75).max(0.0);
++            assert!((strip.incidence / DEG - want).abs() < 1e-9, "{y}: {} {want}", strip.incidence / DEG);
++        }
++        let mut d = new.d.clone();
++        for (one, two) in d.surfaces.iter_mut().zip(&h.d.surfaces) {
++            if one.kind == vfs_core::flight_model::LiftingSurfaceKind::Wing {
++                for (p, q) in one.panels.iter_mut().zip(&two.panels) {
++                    (p.root_incidence_rad, p.tip_incidence_rad) = (q.root_incidence_rad, q.tip_incidence_rad);
++                }
++            }
++        }
++        assert_eq!(d, h.d);
++    }
++}
++
+ fn out_of_the_stall(versions: [(&str, Harness); 3]) {
+     let env = env();
+     println!(

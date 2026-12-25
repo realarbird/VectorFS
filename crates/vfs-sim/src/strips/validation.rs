@@ -26,6 +26,16 @@ fn refuse(refused: bool, message: &'static str) -> Checked {
 
 /// Refuses a strip definition the evaluator can't take (the plan's checks, in its order).
 pub(crate) fn checked_definition(a: &AircraftDefinition, d: &StripAerodynamicsDefinition) -> Checked {
+    checked_prepared(a, d).map(drop)
+}
+
+/// [`checked_definition`], and what its last checks built: `prepare`'s own, since N3 refuses all that
+/// `prepare` does beyond `build`. Of `a` the checks and `prepare` read the wing's area and the
+/// propeller's diameter alone, which `kept` relies on.
+pub(super) fn checked_prepared(
+    a: &AircraftDefinition,
+    d: &StripAerodynamicsDefinition,
+) -> Result<Prepared, SimError> {
     a1_aircraft(a)?;
     f1_finite(d)?;
     s1_ids(d)?;
@@ -69,7 +79,8 @@ pub(crate) fn checked_definition(a: &AircraftDefinition, d: &StripAerodynamicsDe
     n2_minimum_airspeed(d)?;
     let built = build(d, a.wing_area, a.prop_diameter);
     e1_prepares(&built)?;
-    n3_aft_of_the_wing(&built)
+    n3_aft_of_the_wing(&built)?;
+    built.map_err(|_| SimError::InvalidInput("strip aerodynamics"))
 }
 
 /// A surface's span S: its panels' spans summed in panel order, as `prepare` sums them.

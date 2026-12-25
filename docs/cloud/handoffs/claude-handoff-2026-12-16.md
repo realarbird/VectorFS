@@ -296,12 +296,29 @@ Claude chats at work. The split:
   - **`d94a987a` (`d869d485`), Claude2's:** the ground fit's run plan, RG1 to RG6. Its code can start. The report has to
     state G1's prior weight, about 52%.
 - **Claude2's elevator finding** (m7-idle-spins.md at `460ea5a3`), read by the lead, not reviewed by Antigravity. The
-  profile's control factors past small deflections are all 1, a placeholder, and at full travel our elevator is about 1.6
-  times as strong as NACA Report 688's full-scale tail. The lead's view: the elevator's, rudder's and ailerons' factors
-  need a source before the air file is frozen, picked on what the tails measured and never on how the spins come out.
-  Claude2 has the second chart reading and the search for rudder and aileron sources. The lead won't start either.
+  profile's control factors past small deflections were all 1, a placeholder. **Corrected on 24 December:** at full travel
+  our elevator is about 1.4 times too strong, not 1.6. Claude2 found the source (two NACA wartime reports on the tail's own
+  section, m7-control-factors.md), and the lead read both charts a second time. It's part B of the revision, below.
+- **The profile revision is coded on `claude/wizardly-heisenberg-lvugku`** (24 December, 06:22 UTC), not flown:
+  - **The note** is m7-strip-profile-revision.md, frozen at `436e8a17` before code. Part A is the four approved changes
+    (`d87d6898`). Part B is the controls' measured effect (`10ec3da6`), in a commit of its own because it isn't ruled on.
+  - **Six rulings are asked of Antigravity** in one request, `00cc4e2d`, with one change to part B in `9af2d88a`: whether
+    part B goes in, whether the flaps stay, whether a G5 failure is the model's or the gate's, D4's "neither", the second
+    script once more on the revision, and 44a's skid as the next diagnosis.
+  - **Five tests fail on that branch until the revision's own runs exist:** GF3, F3, `the_replay_is_run_03_s`,
+    `a_watched_entry_is_run_01_s` and `d7_s_entries_follow_the_plot`. They hold the model to the old profile's recorded
+    runs. The long gates run once, after the answers. Then one review request takes the code, the runs and Claude2's.
+  - **Found on the way:** the autopilot's heading hold rocks the wings on the strips at 60 to 70 kt with the flaps up, with
+    or without the revision. It's for step 7, before the strips are switched on.
+- **Claude2** (`d0a366bd`): the ground fit's run is coded, and the lead has read it. Its long gate RG5 is running. 44a's static
+  plan (m7-skid-or-roll.md) is written. Both go to Antigravity in the revision's review request.
 - **Claude3 started** (04:33 UTC, the user), on `claude/lucid-sagan-ydf1fq`: every airport, radio navigation, and a note
-  on layered weather. Its brief is claude3-brief-2026-12-24.md.
+  on layered weather. Its brief is claude3-brief-2026-12-24.md. At 05:51 UTC (`7ef991a1`) it had the airport
+  database (16,934 runways), the catalogue that finds and builds any of them, and the runways' surfaces, paint and
+  lights. None of it is reviewed. Its note is m8-every-airport.md, and its four choices for the user are below.
+- **Claude3's four choices for the user,** each with a default taken: how unpaved runways look; painted markings inferred
+  outside the US; a real chart in place of the hand-drawn Teton one once the map moves; and the altimeter reading wrong at
+  far-north airports until the terrain is corrected. The user sees screenshots before it lands.
 - **Antigravity's four requests are reviewed** (24 December, 05:15 UTC), stacked on `317b10ff`:
   - **Step 6a's fixes** (`2e66c2a4`): approved (`35e2f1a4`). KJAC's bits equal `d50df6f0`'s, 400 random airports keep every
     distance, and 20 of 21 planted bugs are caught. The test for the 20 m between fixtures doesn't test it: two numbers
@@ -385,7 +402,8 @@ id comes with its first message.
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
 | `claude/wizardly-heisenberg-lvugku` | `ee733ded` (step 5's review is at `fdf15195`) | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, fitting tool and ground fit, by merges of Claude2's branch's tip (no force-push) *22 December:* both fitting tools and the real air fit's run; `9984975d` is in review *23 December:* slice 2's step 5, plan and code, in review (bus `856d9716`), then the profile changes' plan (bus `9309ab7b`, `3a29764c`, `aa523e58`) and step 6's plan (bus `58e919d8`). **When it lands with Claude2's `rotary.rs`,** add `gradient: None` to that file's `Input`: they merge without a conflict there but don't compile |
-| `antigravity/m8-part6-step6a` | `317b10ff` | M8 part 6 step 6a: changes requested (`4bc57f9f`) |
+| `antigravity/m8-part6-step6a` and the three on it | `2e66c2a4`, `a686fd85`, `b42c299b`, `503fe530` | M8 part 6. Steps 6a and 6b approved (`35e2f1a4`, `d1fa516f`); the window's wiring and Tier 2's settling have changes requested (`291d4961`, `c86c61b2`) |
+| `claude/lucid-sagan-ydf1fq` (Claude3's) | `7ef991a1` | Every airport: the database, the catalogue and the runways' looks. In progress, not reviewed |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
 **Main's next fast-forward.** Main took the whole lane on 20 December (`d50df6f0`). Fast-forward

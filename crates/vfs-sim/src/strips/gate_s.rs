@@ -45,7 +45,7 @@ const HANDS_OFF: [(&str, f64, f64); 3] =
 // The guarded installations and their starts.
 
 /// `a` with the profile's strip group, and the model ID its groups go by.
-fn with_group(mut a: AircraftDefinition) -> AircraftDefinition {
+pub(super) fn with_group(mut a: AircraftDefinition) -> AircraftDefinition {
     let model = a.flight_model.as_mut().expect("a flight model");
     model.strips = Some(strip_profile().0);
     let id = if model.wind.is_some() { GROUND_WIND_MODEL_ID } else { GROUND_MODEL_ID };
@@ -65,7 +65,11 @@ fn installation(wind: bool) -> AircraftDefinition {
 }
 
 /// `s` as `a`'s public state: its groups' memories at their starts, the strips' `strips`.
-fn public(a: &AircraftDefinition, s: &SimulationState, strips: &StripAerodynamicsState) -> SimulationState {
+pub(super) fn public(
+    a: &AircraftDefinition,
+    s: &SimulationState,
+    strips: &StripAerodynamicsState,
+) -> SimulationState {
     let model = a.flight_model.as_ref().unwrap();
     let profile = model.ground.as_ref().unwrap();
     SimulationState {
@@ -79,7 +83,7 @@ fn public(a: &AircraftDefinition, s: &SimulationState, strips: &StripAerodynamic
 }
 
 /// The strips' trim over `env()` at `kt` and `flaps`, on the systems trainer, its systems running.
-fn trimmed_with_systems(kt: f64, flaps: f64) -> (Flight, Controls) {
+pub(super) fn trimmed_with_systems(kt: f64, flaps: f64) -> (Flight, Controls) {
     let (h, env, at) = (the_harness(), env(), condition(kt, FULL_FUEL, 0.0));
     let (flight, c, _) = trim_strips(&h, &env, &at, flaps, &mut h.scratch()).expect("the strips trim");
     let (running, rc) =
@@ -90,7 +94,7 @@ fn trimmed_with_systems(kt: f64, flaps: f64) -> (Flight, Controls) {
 }
 
 /// A level range at sea level.
-fn range() -> EnvironmentSnapshot {
+pub(super) fn range() -> EnvironmentSnapshot {
     EnvironmentSnapshot {
         terrain: Arc::new(AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0)),
         weather: Weather::default(),
@@ -118,13 +122,13 @@ fn on_the_runway() -> (Flight, Controls) {
     (Flight { state, memory }, c)
 }
 
-fn weather(turbulence: f64) -> Weather {
+pub(super) fn weather(turbulence: f64) -> Weather {
     Weather { wind_direction: 240.0, wind_speed: 4.0, gust: 4.0, turbulence, ..Weather::default() }
 }
 
 /// Where the engines start.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum At {
+pub(super) enum At {
     /// Trimmed at 90 kt, 10 km up.
     Air,
     /// The take-off roll's start.
@@ -132,7 +136,7 @@ enum At {
 }
 
 /// An engine on `a` from `at`, not paused.
-fn engine_on(a: AircraftDefinition, at: At, weather: Weather) -> SimulationEngine {
+pub(super) fn engine_on(a: AircraftDefinition, at: At, weather: Weather) -> SimulationEngine {
     let (env, (flight, c)) = match at {
         At::Air => (env(), trimmed_with_systems(90.0, 0.0)),
         At::Runway => (range(), on_the_runway()),
@@ -144,7 +148,7 @@ fn engine_on(a: AircraftDefinition, at: At, weather: Weather) -> SimulationEngin
     engine
 }
 
-fn fly(engine: &mut SimulationEngine, ticks: usize) -> SimulationSnapshot {
+pub(super) fn fly(engine: &mut SimulationEngine, ticks: usize) -> SimulationSnapshot {
     let mut last = None;
     for k in 0..ticks {
         let snap = engine.step().unwrap_or_else(|e| panic!("tick {k}: {e}"));
@@ -159,7 +163,7 @@ fn public_text(s: &SimulationState) -> String {
     format!("{:?}", copy_without_flight_model(s))
 }
 
-fn strips_memory(s: &SimulationState) -> &StripAerodynamicsState {
+pub(super) fn strips_memory(s: &SimulationState) -> &StripAerodynamicsState {
     s.flight_model.as_ref().and_then(|f| f.strips.as_ref()).expect("strip memory")
 }
 
@@ -267,12 +271,14 @@ fn s2_the_guard_admits_the_matched_pair_and_nothing_else() {
         refused(&format!("{name}, with the guard: the group alone"), &group, &own, &mut engine);
         refused(&format!("{name}, with the guard: the memory alone"), &factory, &paired, &mut engine);
         refused_to_build_or_record(&format!("{name}, with the guard"), &group, &mut engine);
-        // Its own recording: the engine flies it and won't record it.
+        // Its own recording. Step 5 refused it here; step 6 takes it, while the guard is held
+        // (m7-strip-step6.md, "What differs from the plan"; its replays are gate_t.rs's).
         let mut flown =
             SimulationEngine::from_state(env(), paired.clone(), c, group.clone()).expect("the pair");
         flown.paused = false;
         fly(&mut flown, 1);
-        assert!(matches!(flown.recording(), Err(SimError::InvalidRecording(_))), "{name}: it records");
+        let recorded = flown.recording().expect("the pair's recording");
+        recorded.validate(&group).expect("the pair's recording is valid");
 
         // A definition and memories their checks refuse.
         let mut wrong = group.clone();
@@ -300,6 +306,7 @@ fn s2_the_guard_admits_the_matched_pair_and_nothing_else() {
         refused(&format!("{name}: no ground group"), &groundless, &afloat, &mut engine);
         drop(admit);
 
+        assert!(recorded.validate(&group).is_err(), "{name}: its recording, with the guard dropped");
         all_refused("with the guard dropped", &mut engine);
     }
 }
@@ -581,14 +588,10 @@ fn s6_a_snapshot_whose_strips_fail_is_returned_and_not_valid() {
     assert!(!snap.sensors.valid && snap.sensors.stall == 0.0);
 }
 
-#[test]
-fn s6_a_crash_ends_as_a_crash_with_the_memory_it_started_with() {
-    let admit = Admit::new();
-    let a = installation(false);
-    let (flight, c) = trimmed_with_systems(90.0, 0.0);
-    // 2.05 m up, out of contact mode, in a 45° dive at 300 m/s: under 0.4 m within the tick. Nose
-    // down 75° or more, the wing's solve fails with the CG under about 0.35 m, where only a stage of
-    // a tick falling at over 200 m/s gets (the as-run in m7-strip-step5.md).
+/// 2.05 m up, out of contact mode, in a 45° dive at 300 m/s: under 0.4 m within the tick. Nose
+/// down 75° or more, the wing's solve fails with the CG under about 0.35 m, where only a stage of
+/// a tick falling at over 200 m/s gets (the as-run in m7-strip-step5.md).
+pub(super) fn the_dive() -> (SimulationState, InitialCondition) {
     let at = InitialCondition {
         lat: 40.0 * DEG,
         lon: -75.0 * DEG,
@@ -606,7 +609,15 @@ fn s6_a_crash_ends_as_a_crash_with_the_memory_it_started_with() {
         SystemsInitialCondition::Running,
     )
     .unwrap();
-    let dive = SimulationState { contact_mode: false, ..dive };
+    (SimulationState { contact_mode: false, ..dive }, at)
+}
+
+#[test]
+fn s6_a_crash_ends_as_a_crash_with_the_memory_it_started_with() {
+    let admit = Admit::new();
+    let a = installation(false);
+    let (flight, c) = trimmed_with_systems(90.0, 0.0);
+    let (dive, at) = the_dive();
     // And from contact mode, 0.45 m up and sinking 60 m/s.
     let low = InitialCondition { altitude_msl: 0.45, airspeed: 5.0, flight_path: None, ..at };
     let (low, _) = create_state_with_systems(
@@ -902,15 +913,16 @@ fn s10_the_trimmed_frame_reads_the_strips() {
 }
 
 /// The autopilot holding the heading alone, so the wings stay level, while the elevator comes aft
-/// slowly: engaged with it 0.25 aft of the trim's, and stalled before it's 0.3 further, which would
-/// take the autopilot off. The throttle isn't closed: at idle the vacuum pump doesn't hold the gyros,
-/// and the autopilot goes off for that.
+/// slowly from the trim's at 55 kt: the stall comes before it's 0.3 further aft, which would take the
+/// autopilot off. The throttle isn't closed: at idle the vacuum pump doesn't hold the gyros, and the
+/// autopilot goes off for that. It started at 80 kt until the profile's revision, and the wings swung
+/// 11° on the way down (m7-strip-profile-revision.md, "A finding").
 #[test]
 fn s10_the_autopilot_disconnects_on_the_strips_warning() {
     let _admit = Admit::new();
     let h = Harness::with_systems(trainer_with_systems(), strip_profile().0).unwrap();
     let a = installation(false);
-    let (flight, c) = trimmed_with_systems(80.0, 1.0);
+    let (flight, c) = trimmed_with_systems(55.0, 1.0);
     let mut c = Controls { throttle: 0.1, ..c };
     let s = public(&a, &flight.state, &flight.memory);
     let mut engine = SimulationEngine::from_state(env(), s, c, a).unwrap();
@@ -921,15 +933,10 @@ fn s10_the_autopilot_disconnects_on_the_strips_warning() {
         engine.set_controls(c).unwrap();
     };
     const RATE: f64 = 0.02 * PHYSICS_DT;
-    const ENGAGED: i32 = 1500;
-    for tick in 0..ENGAGED {
-        pull(&mut engine, RATE * f64::from(tick));
-        fly(&mut engine, 1);
-    }
     hold(&mut engine);
     engine.ap.vertical_mode = VerticalMode::Off;
     let mut off = None;
-    for tick in ENGAGED..ENGAGED + 1700 {
+    for tick in 0..1700 {
         pull(&mut engine, RATE * f64::from(tick));
         let c = engine.controls;
         // The frame the coming tick starts from, by the harness's own evaluation.
