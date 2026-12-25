@@ -646,6 +646,7 @@ pub(crate) mod whole_wind {
     use vfs_core::math::{DEG, clamp};
 
     use super::super::section::Polar;
+    use super::fdlibm;
 
     /// It comes in linearly from the greatest lift's angle to this far past it.
     pub(crate) const FADE: f64 = 5.0 * DEG;
@@ -653,6 +654,8 @@ pub(crate) mod whole_wind {
     thread_local! {
         /// Which of the wing, the tail and the fin have it.
         pub(crate) static ON: std::cell::Cell<[bool; 3]> = const { std::cell::Cell::new([false; 3]) };
+        /// The second test's rule: the wind's true angle to the surface, not the strip's own.
+        pub(crate) static TRUE_ANGLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
 
     /// 0 while the strip flies, 1 from [`FADE`] past its stall.
@@ -666,7 +669,26 @@ pub(crate) mod whole_wind {
         if !ON.with(std::cell::Cell::get)[k] {
             return 1.0;
         }
-        1.0 + share(alpha_e, polar, shift) * (whole - 1.0)
+        let share = share(alpha_e, polar, shift);
+        if share == 0.0 {
+            return 1.0;
+        }
+        let ratio =
+            if TRUE_ANGLE.with(std::cell::Cell::get) { true_angle(alpha_e, polar, whole) } else { 1.0 };
+        1.0 + share * (whole * ratio - 1.0)
+    }
+
+    /// C_N at the wind's angle γ to the surface over C_N at the strip's own α: sin γ = sin α / √whole,
+    /// on α's own side of the vertical.
+    fn true_angle(alpha: f64, polar: &Polar, whole: f64) -> f64 {
+        let normal = |a: f64| {
+            let c = polar.at(a);
+            c.cl * fdlibm::cos(a) + c.cd * fdlibm::sin(a)
+        };
+        let near = fdlibm::asin(clamp(fdlibm::sin(alpha) / fdlibm::sqrt(whole), -1.0, 1.0));
+        let back = fdlibm::cos(alpha) < 0.0;
+        let gamma = if back { std::f64::consts::PI.copysign(alpha) - near } else { near };
+        normal(gamma) / normal(alpha)
     }
 }
 

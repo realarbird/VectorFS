@@ -93,6 +93,8 @@ pub(super) struct Held {
     pub(super) moment: Vec3,
     pub(super) yaw: [f64; 4],
     pub(super) pitch: [f64; 4],
+    /// C_N by the wing alone.
+    pub(super) wing_normal: f64,
 }
 
 /// The tunnel's fin at `alpha`°, by RATES: figure A1 less A67.
@@ -134,12 +136,15 @@ pub(super) fn held(
     let qs = 0.5 * DENSITY * SPEED * SPEED * h.a.wing_area;
     let (b, c) = (h.a.wing_span, h.a.chord);
     let about = sub(out.moment, cross(center, out.force));
-    let (mut yaw, mut pitch) = ([0.0; 4], [0.0; 4]);
+    let (mut yaw, mut pitch, mut wing_normal) = ([0.0; 4], [0.0; 4], 0.0);
     for k in [WING, TAIL, FIN] {
         for (strip, r) in h.p.systems[k].strips.iter().zip(&sc.work[k].records) {
             let one = add(cross(sub(strip.reference, center), add(r.lift, r.drag)), r.moment);
             yaw[k] += one[2] / (qs * b);
             pitch[k] += one[1] / (qs * c);
+            if k == WING {
+                wing_normal -= (r.lift[2] + r.drag[2]) / qs;
+            }
         }
     }
     let total = about[2] / (qs * b);
@@ -152,6 +157,7 @@ pub(super) fn held(
         moment: [about[0] / (qs * b), about[1] / (qs * c), total],
         yaw,
         pitch,
+        wing_normal,
     })
 }
 

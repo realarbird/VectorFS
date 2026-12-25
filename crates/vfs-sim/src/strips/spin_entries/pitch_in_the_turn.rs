@@ -1,7 +1,7 @@
 //! Why our nose doesn't drop harder in a turn (docs/design/m7-pitch-in-the-turn.md): C_m by part
 //! against NASA CR-3097's, and P3's loads, as they are and with a stalled strip feeling the whole
 //! wind. Static and reported only.
-use super::super::evaluate::whole_wind::{ON, share};
+use super::super::evaluate::whole_wind::{ON, TRUE_ANGLE, share};
 use super::super::evaluate::{Commands, Downwash, Scratch};
 use super::super::geometry::{FIN, TAIL, WING};
 use super::super::rotary::{held, their_fin, their_pitch};
@@ -58,6 +58,53 @@ fn came_in(h: &Harness, sc: &Scratch) -> String {
 #[test]
 #[ignore = "the pitch in the turn, reported only: by hand, in release, once"]
 fn our_pitch_in_the_turn() {
+    report();
+}
+
+/// Figure A61 less A67, the fin with the tailplane off: C_n at Ω b/2V 0.45, and at 0.85 to 55° and
+/// 0.75 from 60°.
+const FIN_ALONE: [(f64, [f64; 2]); 8] = [
+    (30.0, [-0.010, -0.0285]),
+    (40.0, [-0.0165, -0.040]),
+    (50.0, [-0.0235, -0.057]),
+    (55.0, [-0.0275, -0.064]),
+    (60.0, [-0.034, -0.0635]),
+    (70.0, [-0.0405, -0.0575]),
+    (80.0, [-0.0325, -0.054]),
+    (90.0, [-0.0325, -0.059]),
+];
+
+#[test]
+#[ignore = "the pitch in the turn with the true angle's rule, reported only: by hand, in release, once"]
+fn our_pitch_in_the_turn_at_the_true_angle() {
+    TRUE_ANGLE.with(|on| on.set(true));
+    report();
+    println!("\nD: the fin's C_n: ours as it is | with the rule | the tunnel's with its tailplane off");
+    let h = the_harness();
+    let mut sc = h.scratch();
+    for (alpha, theirs) in FIN_ALONE {
+        let fast = if alpha < 57.0 { 0.85 } else { 0.75 };
+        let row = [0.45, fast].into_iter().zip(theirs).map(|(rate, t)| {
+            let mut of = |which| {
+                let x = ruled(which, || held(&h, alpha * DEG, rate, Commands::default(), &mut sc));
+                x.expect("evaluates").yaw[FIN]
+            };
+            format!("at {rate:.2} {:+.4} | {:+.4} | {t:+.4}", of([false; 3]), of([true; 3]))
+        });
+        println!("  α {alpha}: {}", row.collect::<Vec<_>>().join("   "));
+    }
+    println!("\nE: the wing's growth in C_m over its growth in C_N, from no rotation");
+    for (alpha, _) in TAIL_OFF {
+        let mut of =
+            |rate: f64| held(&h, alpha * DEG, rate, Commands::default(), &mut sc).expect("evaluates");
+        let (rest, turning) = (of(0.0), of(last(alpha)));
+        let (m, n) = (turning.pitch[WING] - rest.pitch[WING], turning.wing_normal - rest.wing_normal);
+        println!("  α {alpha} at {:.2}: C_m {m:+.3}, C_N {n:+.3}: {:.2}", last(alpha), -m / n);
+    }
+    TRUE_ANGLE.with(|on| on.set(false));
+}
+
+fn report() {
     let (h, env) = (the_harness(), env());
     let mut sc = h.scratch();
     let neutral = Commands::default();
