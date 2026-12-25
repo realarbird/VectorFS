@@ -310,7 +310,7 @@ The tables went into the profile at `1e988371`, on form 5. Runs 176 to 181 were 
 - **The step isn't the revision's.** Without the tables it's the same, 27.61% at 15 kt. In every direction I compared, the two are within 0.1 of a point of each other.
 - **From straight behind, within 2°, it's the fault I expected:** the fin's angle goes from +177° to −176° and its force from one side to the other, 57 N at 25 kt.
 - **There's a second place I didn't expect: the wing.** In a wind from 100 to 260°, the fin's force also jumps by 1 to 4%, by up to 8 N at 25 kt. It's a true jump: the interval was cut to 10⁻⁷ m/s and it kept its size.
-  - The wing makes it. In a sideslip its two halves meet 180° at slightly different w. Between the two they lift opposite ways, by a c_l of 1.0 each at the root, and the wake shed there reaches the fin.
+  - The wing makes it. In a sideslip its two halves meet 180° at slightly different w. Between the two they lift opposite ways, by a c_l of 1.0 each at the root, and the wake shed there reaches the fin. (It isn't a second solution: m7-jump-at-180.md.)
   - So the older fault is in the wing as well, and most likely in every surface: **when air comes from behind and crosses 180°, the solver changes its answer all at once.**
 - **It matters most on the ground.** The wing's jump came at w between 0 and −0.32 m/s in a 25 kt wind from behind, which is under 1.5° of slope. A parked airplane sits there. In the air only a very flat or backward attitude reaches it.
 
