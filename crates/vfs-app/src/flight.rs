@@ -816,6 +816,7 @@ fn stopped(engine: &SimulationEngine, shared: &Shared, messages: &Receiver<Messa
 mod tests {
     use super::*;
     use vfs_core::math::DEG;
+    use vfs_core::types::TerrainSurface;
     use vfs_world::geoid::Geoid;
     use vfs_world::tiles::{CONTACT_ZOOM, TILE_SIZE, TerrainTile, TileKey};
 
@@ -1518,7 +1519,7 @@ mod tests {
     }
 
     /// What a start left alone in wind did: how far it got (m), the most its heading changed (degrees),
-    /// its speed over the ground at the start and at the end (kt), and why it paused, if it did.
+    /// its speed over the ground at the start, at the end and at most (kt), and why it paused, if it did.
     #[derive(Debug)]
     struct Stood {
         far: f64,
@@ -1526,6 +1527,8 @@ mod tests {
         first: f64,
         last: f64,
         fastest: f64,
+        /// When it was last over 0.5 kt, s.
+        stops: f64,
         paused: Option<String>,
     }
 
@@ -1536,30 +1539,90 @@ mod tests {
         }
     }
 
-    /// The app's own start of `model` on level ground, facing 40.1 degrees, in `kt` of steady wind from
-    /// `from`, left alone for `seconds` or until it pauses.
+    /// How a start on a runway begins (docs/design/m8-runway-start-in-wind.md).
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Began {
+        /// Moving with the wind, as every start did before the note's two rules.
+        Moving,
+        /// At rest, its wheels just touching: the first rule alone.
+        Resting,
+        /// The app's own: at rest, and it has stood on its wheels.
+        Standing,
+    }
+
+    /// KBOS and a start on its runway 04L: asphalt, near sea level, level to 0.3 m over its length.
+    /// Bare test ground won't do for standing on: at 0 m it's water, and as slippery as ice.
+    fn on_a_runway(aircraft: &AircraftDefinition) -> (Arc<SurfaceSnapshot>, InitialCondition) {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
+        let airport = &vfs_world::airports::airports()[0];
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        surface.set_airport(airport).expect("airport");
+        let start = runway_start(airport, "04L", &surface, aircraft).expect("a start");
+        assert_eq!(surface.sample(start.lat, start.lon).surface, TerrainSurface::Asphalt);
+        (Arc::new(surface), start)
+    }
+
+    /// The state and controls [`engine`] makes of a runway start, before it has stood.
+    fn before_it_stood(
+        aircraft: &AircraftDefinition,
+        env: &EnvironmentSnapshot,
+        start: &InitialCondition,
+        condition: SystemsInitialCondition,
+    ) -> (vfs_core::types::SimulationState, Controls) {
+        if condition == SystemsInitialCondition::ColdAndDark {
+            return vfs_sim::trim::create_state_with_systems(aircraft, env, start, 0.0, condition).unwrap();
+        }
+        let mut state = vfs_sim::trim::create_state(aircraft, env, start, 0.0).unwrap();
+        state.rpm = GROUND_IDLE_RPM;
+        let mut controls = vfs_core::types::neutral_controls();
+        vfs_sim::systems::initialize(&mut state, &mut controls, aircraft, env, condition).unwrap();
+        controls.systems.as_mut().unwrap().parking_brake = true;
+        (state, controls)
+    }
+
+    /// `model` on the runway, in `kt` of steady wind from `off` degrees off its nose, left alone for
+    /// `seconds` or until it pauses.
     fn left_standing(
         model: Model,
-        (kt, from, condition): (f64, f64, SystemsInitialCondition),
+        began: Began,
+        (kt, off, condition): (f64, f64, SystemsInitialCondition),
         seconds: f64,
     ) -> Stood {
         use vfs_core::math::{norm, sub};
-        let surface = Arc::new(level(0.0));
+        let aircraft = model.aircraft();
+        let (surface, start) = on_a_runway(&aircraft);
         let wind = kt * KNOT;
-        let weather = Weather { wind_speed: wind, gust: wind, wind_direction: from, ..Weather::default() };
+        let wind_direction = (start.heading / DEG + off).rem_euclid(360.0);
         let environment = EnvironmentSnapshot {
             terrain: surface.clone(),
-            weather,
+            weather: Weather { wind_speed: wind, gust: wind, wind_direction, ..Weather::default() },
             utc: UTC,
             turbulence_seed: TURBULENCE_SEED,
         };
-        let start = parked_at(LAT, LON, 0.7, &surface, &model.aircraft()).expect("a start");
-        let (mut engine, _) = engine(environment, &start, condition, model).expect("an engine");
+        let mut engine = if began == Began::Standing {
+            engine(environment, &start, condition, model).expect("an engine").0
+        } else {
+            let (mut state, controls) = before_it_stood(&aircraft, &environment, &start, condition);
+            if began == Began::Moving {
+                state.velocity = vfs_sim::aerodynamics::wind_at(&environment, 0.0, state.position);
+            }
+            let mut engine = SimulationEngine::from_state(environment, state, controls, aircraft).unwrap();
+            engine.paused = false;
+            engine
+        };
         let first = engine.snapshot().expect("a snapshot").sensors;
         let (origin, speed) = (engine.state.position, first.ground_speed / KNOT);
-        let mut stood =
-            Stood { far: 0.0, turned: 0.0, first: speed, last: speed, fastest: speed, paused: None };
-        for _ in 0..(seconds / PHYSICS_DT).round() as u32 {
+        let mut stood = Stood {
+            far: 0.0,
+            turned: 0.0,
+            first: speed,
+            last: speed,
+            fastest: speed,
+            stops: 0.0,
+            paused: None,
+        };
+        for tick in 1..=(seconds / PHYSICS_DT).round() as u32 {
             let snapshot = engine.step().expect("a step");
             if snapshot.paused {
                 stood.paused = Some(format!("{:?}", engine.pause_reason));
@@ -1570,22 +1633,29 @@ mod tests {
             stood.turned = stood.turned.max(heading.abs());
             stood.last = snapshot.sensors.ground_speed / KNOT;
             stood.fastest = stood.fastest.max(stood.last);
+            if stood.last > 0.5 {
+                stood.stops = f64::from(tick) * PHYSICS_DT;
+            }
         }
-        assert!(!engine.state.crashed, "{kt} kt from {from}");
+        assert!(!engine.state.crashed, "{kt} kt from {off}");
+        let end = vfs_core::geodesy::from_ecef(engine.state.position);
+        assert_eq!(surface.sample(end.lat, end.lon).surface, TerrainSurface::Asphalt, "off the runway");
         stood
     }
 
-    /// Gate W2 on `model`: 48 starts of 30 s, and 16 more at 40 kt that are only reported.
-    fn stands_in_wind(gate: &str, model: Model) {
+    /// Gate W2 on `model`: 48 starts of 30 s, and 16 more at 40 kt that are only reported. The winds'
+    /// angles off the nose are those of the first runs. Returns how many go past the limits without a
+    /// pause.
+    fn stands_in_wind(gate: &str, model: Model, began: Began) -> usize {
         let conditions = [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark];
         let starts: Vec<(f64, f64, SystemsInitialCondition)> = [5.0, 10.0, 25.0, 40.0]
             .into_iter()
-            .flat_map(|kt| (0..8).map(move |k| (kt, 45.0 * f64::from(k))))
+            .flat_map(|kt| (0..8).map(move |k| (kt, 45.0 * f64::from(k) - 0.7 / DEG)))
             .flat_map(|(kt, from)| conditions.map(|c| (kt, from, c)))
             .collect();
         // Four threads, each with every fourth start.
         let quarter = |t: usize| -> Vec<Stood> {
-            starts.iter().skip(t).step_by(4).map(|s| left_standing(model, *s, 30.0)).collect()
+            starts.iter().skip(t).step_by(4).map(|s| left_standing(model, began, *s, 30.0)).collect()
         };
         let mut quarters: Vec<_> = std::thread::scope(|scope| {
             let threads: Vec<_> = (0..4)
@@ -1597,7 +1667,7 @@ mod tests {
             threads.into_iter().map(|t| t.join().expect("a thread").into_iter()).collect()
         });
         let rows: Vec<Stood> = (0..starts.len()).map(|k| quarters[k % 4].next().expect("a row")).collect();
-        let (mut failures, mut paused) = (vec![], 0);
+        let (mut failures, mut paused) = (0, 0);
         for ((kt, from, condition), stood) in starts.iter().zip(&rows) {
             let verdict = match (*kt > 25.0, stood.still()) {
                 (true, _) => "reported",
@@ -1605,7 +1675,7 @@ mod tests {
                 _ => "FAILS",
             };
             println!(
-                "{gate} {kt} kt from {from}, {condition:?}: {:.3} m, {:.3} degrees, {:.2} kt at the start, {:.2} at the end and {:.3} at most: {verdict}{}",
+                "{gate} {began:?}, {kt} kt from {from:.1} off the nose, {condition:?}: {:.3} m, {:.3} degrees, {:.2} kt at the start, {:.2} at the end and {:.3} at most: {verdict}{}",
                 stood.far,
                 stood.turned,
                 stood.first,
@@ -1615,15 +1685,14 @@ mod tests {
             );
             paused += usize::from(stood.paused.is_some());
             if verdict == "FAILS" && stood.paused.is_none() {
-                failures.push((kt, from, condition));
+                failures += 1;
             }
         }
         let fastest = rows[..48].iter().map(|r| r.fastest).fold(0.0, f64::max);
         println!(
-            "{gate}: {} of 48 fail without a pause, {paused} of 64 paused, {fastest:.3} kt at most in the 48",
-            failures.len()
+            "{gate} {began:?}: {failures} of 48 fail without a pause, {paused} of 64 paused, {fastest:.3} kt at most in the 48"
         );
-        assert!(failures.is_empty(), "{failures:?}");
+        failures
     }
 
     /// Gates V3, V4 and V7: a start in still air doesn't move or drop, a start in wind is the one
@@ -1631,22 +1700,20 @@ mod tests {
     #[test]
     fn a_runway_start_has_already_stood_on_its_wheels() {
         use vfs_core::math::{dot, rotate, sub, unit};
-        let surface = Arc::new(level(0.0));
         let conditions = [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark];
         for (model, condition) in
             [Model::Systems, Model::M7GroundWind].into_iter().flat_map(|m| conditions.map(|c| (m, c)))
         {
             let what = format!("{model:?}, {condition:?}");
             let aircraft = model.aircraft();
-            let start = parked_at(LAT, LON, 0.7, &surface, &aircraft).expect("a start");
+            let (surface, start) = on_a_runway(&aircraft);
             let field = |kt: f64| EnvironmentSnapshot {
                 terrain: surface.clone(),
                 weather: Weather { wind_speed: kt * KNOT, gust: kt * KNOT, ..Weather::default() },
                 utc: UTC,
                 turbulence_seed: TURBULENCE_SEED,
             };
-            // V3: its height and its pitch. Its heading, which the engine at idle turns a little on the
-            // old friction, is W2's.
+            // V3: its height and its pitch.
             let (mut calm, _) = engine(field(0.0), &start, condition, model).expect("an engine");
             let up = unit(calm.state.position);
             let pitch =
@@ -1659,26 +1726,13 @@ mod tests {
                 nod = f64::max(nod, (pitch(&calm) - first).abs());
             }
             println!("V3 {what}: the height moves {rise:.4} m and the pitch {nod:.4} degrees");
-            // The players' airplane fails V3 at idle: on the old friction its nose rocks by 0.16 degrees.
-            // It's held there to a quarter of a degree, which still catches the drop of 4.
-            let rocks = model == Model::Systems && condition == SystemsInitialCondition::Running;
-            let most = if rocks { 0.25 } else { 0.1 };
-            assert!(rise < 0.01 && nod < most, "{what}: {rise} m, {nod} degrees");
+            assert!(rise < 0.01 && nod < 0.1, "{what}: {rise} m, {nod} degrees");
             // V4, against the same start before it has stood.
             let env = field(20.0);
             let began = std::time::Instant::now();
             let (windy, _) = engine(env.clone(), &start, condition, model).expect("an engine");
             println!("V7 {what}: a start takes {:.2} s", began.elapsed().as_secs_f64());
-            let (bare, controls) = if condition == SystemsInitialCondition::Running {
-                let mut state = vfs_sim::trim::create_state(&aircraft, &env, &start, 0.0).unwrap();
-                state.rpm = GROUND_IDLE_RPM;
-                let mut c = vfs_core::types::neutral_controls();
-                vfs_sim::systems::initialize(&mut state, &mut c, &aircraft, &env, condition).unwrap();
-                c.systems.as_mut().unwrap().parking_brake = true;
-                (state, c)
-            } else {
-                vfs_sim::trim::create_state_with_systems(&aircraft, &env, &start, 0.0, condition).unwrap()
-            };
+            let (bare, controls) = before_it_stood(&aircraft, &env, &start, condition);
             assert_eq!(windy.controls, controls, "{what}: the controls");
             assert_eq!(windy.state.velocity, [0.0; 3], "{what}: at rest");
             assert_ne!(windy.state.attitude, bare.attitude, "{what}: it has settled");
@@ -1731,74 +1785,66 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "gate W2, 48 starts of 30 s: by hand, in release. It fails: the old friction creeps"]
-    fn w2_the_players_airplane_stands_in_wind() {
-        stands_in_wind("W2", Model::Systems);
+    #[ignore = "gates W2 and W9, 256 flights of 30 s: by hand, in release"]
+    fn w2_and_w9_a_start_stands_in_wind_on_a_runway() {
+        let gates = [("W2", Model::Systems), ("W9", Model::M7GroundWind)];
+        let failures = gates.map(|(gate, model)| {
+            [Began::Resting, Began::Standing].map(|began| stands_in_wind(gate, model, began))
+        });
+        println!(
+            "past the limits without a pause, [resting, standing]: W2 {:?}, W9 {:?}",
+            failures[0], failures[1]
+        );
+        assert_eq!([failures[0][1], failures[1][1]], [0, 0], "the app's own starts");
     }
 
     #[test]
-    #[ignore = "gate W9, W2's starts on M7's ground: by hand, in release"]
-    fn w9_m7_s_airplane_stands_in_wind() {
-        stands_in_wind("W9", Model::M7GroundWind);
+    #[ignore = "what a start moving with the wind did, the note's six rows: by hand, in release"]
+    fn a_start_that_moves_with_the_wind_slides() {
+        use SystemsInitialCondition::{ColdAndDark, Running};
+        for (kt, off, condition) in [
+            (5.0, 0.0, Running),
+            (10.0, 0.0, Running),
+            (25.0, 0.0, Running),
+            (25.0, 0.0, ColdAndDark),
+            (25.0, 120.0, ColdAndDark),
+            (25.0, 180.0, Running),
+        ] {
+            let slid = left_standing(Model::Systems, Began::Moving, (kt, off, condition), 30.0);
+            println!("{kt} kt from {off} off the nose, {condition:?}: {slid:?}");
+        }
     }
 
+    /// Gate V8, and what the nose does under the first rule alone: V3's flight without having stood.
     #[test]
-    #[ignore = "a diagnosis of gate W9, D1 and D2: by hand, in release, once"]
-    fn w9_diagnosis_when_it_turns_and_once_settled() {
-        use vfs_core::math::{norm, sub};
-        let surface = Arc::new(level(0.0));
-        let wind = 25.0 * KNOT;
-        let fly = |settled: bool, from: f64, condition: SystemsInitialCondition| -> String {
-            let weather =
-                Weather { wind_speed: wind, gust: wind, wind_direction: from, ..Weather::default() };
-            let environment = EnvironmentSnapshot {
-                terrain: surface.clone(),
-                weather: if settled { Weather::default() } else { weather },
+    #[ignore = "gate V8, V3's flight without the standing: by hand"]
+    fn v8_a_start_that_has_not_stood_drops_its_nose() {
+        use vfs_core::math::{dot, rotate, unit};
+        for (model, condition) in [Model::Systems, Model::M7GroundWind].into_iter().flat_map(|m| {
+            [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark].map(|c| (m, c))
+        }) {
+            let aircraft = model.aircraft();
+            let (surface, start) = on_a_runway(&aircraft);
+            let env = EnvironmentSnapshot {
+                terrain: surface,
+                weather: Weather::default(),
                 utc: UTC,
                 turbulence_seed: TURBULENCE_SEED,
             };
-            let model = Model::M7GroundWind;
-            let start = parked_at(LAT, LON, 0.7, &surface, &model.aircraft()).expect("a start");
-            let (mut e, _) = engine(environment, &start, condition, model).expect("an engine");
-            if settled {
-                for _ in 0..600 {
-                    assert!(!e.step().expect("a step").paused, "it settles in still air");
-                }
-                e.environment.weather = weather;
+            let (state, controls) = before_it_stood(&aircraft, &env, &start, condition);
+            let mut e = SimulationEngine::from_state(env, state, controls, aircraft).unwrap();
+            e.paused = false;
+            let pitch = |e: &SimulationEngine| {
+                dot(rotate(e.state.attitude, [1.0, 0.0, 0.0]), unit(e.state.position)).asin() / DEG
+            };
+            let (first, mut nod) = (pitch(&e), 0.0);
+            for _ in 0..240 {
+                assert!(!e.step().expect("a step").paused);
+                nod = f64::max(nod, (pitch(&e) - first).abs());
             }
-            let (origin, first) = (e.state.position, e.snapshot().expect("a snapshot").sensors);
-            let (mut far, mut most) = (0.0, 0.0);
-            let mut out = format!("{} 25 kt from {from}, {condition:?}:", if settled { "D2" } else { "D1" });
-            for tick in 1..=3600 {
-                let snapshot = e.step().expect("a step");
-                if snapshot.paused {
-                    return format!("{out} {far:.3} m and {most:.3} degrees at most, paused at tick {tick}");
-                }
-                let turned = (snapshot.sensors.heading - first.heading + 540.0).rem_euclid(360.0) - 180.0;
-                far = f64::max(far, norm(sub(e.state.position, origin)));
-                most = f64::max(most, turned.abs());
-                if [60, 120, 240, 600, 3600].contains(&tick) {
-                    out += &format!(" {turned:.3} at {} s,", f64::from(tick) * PHYSICS_DT);
-                }
-            }
-            format!("{out} {far:.3} m and {most:.3} degrees at most")
-        };
-        let conditions = [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark];
-        std::thread::scope(|scope| {
-            let fly = &fly;
-            let threads: Vec<_> = [false, true]
-                .into_iter()
-                .flat_map(|settled| conditions.map(|c| (settled, c)))
-                .map(|(settled, c)| {
-                    scope.spawn(move || {
-                        (0..8).map(|k| fly(settled, 45.0 * f64::from(k), c)).collect::<Vec<_>>()
-                    })
-                })
-                .collect();
-            for line in threads.into_iter().flat_map(|t| t.join().expect("a thread")) {
-                println!("{line}");
-            }
-        });
+            println!("V8 {model:?}, {condition:?}: the pitch moves {nod:.4} degrees");
+            assert!(nod > 0.1);
+        }
     }
 
     #[test]
