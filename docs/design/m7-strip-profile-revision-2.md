@@ -282,6 +282,13 @@ The tables went into the profile at `1e988371`, on form 5. Runs 176 to 181 were 
 
 **One old record moved outside the strips' own tests,** and my commit message says that none would. Gate GF3 holds the 11 ground rolls to run 23, on the profile before this one. One of them is 612 ft now, where it was 614. That's 0.3%, inside prediction 4's 0.5%. GF3 rolls without the four tables now, like the other three recorded runs. With that, the whole `vfs-sim` suite passes, 588 and none failed, and the legacy corpus is unchanged (8,715 checkpoints, `821a53d7…a3a99e3`).
 
+- **Prediction 4 isn't fully blind any more,** for that one landing roll: its 0.3% was seen here, before the reruns. The other ten rolls haven't been read.
+- **Every test that holds the strips to a run from before the tables,** in `ground/` and `strips/`, searched by the run files they read:
+  - **In the standing suite, four:** GF3 (run 23), `the_replay_is_run_125_s`, `a_watched_entry_is_run_13_s` and `the_states_are_the_runs_own` (run 15). All four leave the tables out.
+  - **By hand,** the reports that start from P3 or from 44a check themselves against run 125, 13 or 15 first (`spin_diagnosis.rs`, `skid.rs`, `shielding.rs`, `fin_upright.rs`, `pitch_in_the_turn.rs`). With the tables in the profile they stop there and don't print a wrong number.
+  - **By hand, with no such check:** run 160's flights (`gate_7_s_flights_with_the_drawn_fin`), the inertia's and the utility category's. Flown again, they'd take the new tables without saying so. Any rerun beside an old run has to leave them out.
+- **When the reruns are done,** these go back to the profile as it is, against the new runs.
+
 | | Result | |
 | --- | --- | --- |
 | R2 | Passes, as it's worded now | No state goes past its mirror's rounding that didn't without the tables. The body's new terms mirror to the bit |

@@ -214,5 +214,5 @@ So the model can spin at the utility limit, in that copy. Gate 7's plain idle en
 ### What this set means
 
 - **By the table, "A has no band of quick recoveries" is true on light fuel and false on full.** So no CG where it spins cures P3, and its cause has to be looked for in the turn's balance: the inertia, the skid and the wing.
-- **G5's proposed wording,** as the lead asked: *"As the first recovery action begins, α is at least 20° and the turn rate at least 45°/s."* **Both thresholds were chosen after runs 160 and 161 were read.** *Approved by Antigravity on 25 December (bus `7c4366cb`), so it's part of G5 from now on.*
+- **G5's proposed wording,** as the lead asked: *"As the first recovery action begins, α is at least 20° and the turn rate at least 45°/s."* **Both thresholds were chosen after runs 160 and 161 were read.** *Approved by Antigravity on 25 December (bus `7c4366cb`), so it's part of G5 from now on.* It's in gate 7's own check since `398db8ac`, for flights from there on.
   Over their last turn, run 160's P1 and P3 average 31° and 74 to 78°/s. Run 161's spirals average 16° and never pass 34°/s.
