@@ -1,0 +1,72 @@
+C4 on runs 1, 2, 3, 5 and 6: test strips::calibrated::c4_the_file_reaches_every_gate, release, on bf7570dd's code.
+
+
+running 1 test
+C4: slice_gate_3, A1 to A9: differs
+C4: slice_gate_3, A6 to A9: doesn't
+C4: slice_gate_4_and_its_changes, A1 to A9: differs
+C4: slice_gate_4_and_its_changes, A6 to A9: doesn't
+C4: the_warning_s_margin, A1 to A9: differs
+C4: the_warning_s_margin, A6 to A9: doesn't
+C4: gate_5_item_1, A1 to A9: doesn't
+C4: gate_5_item_1, A6 to A9: doesn't
+C4: gate_5_item_2, A1 to A9: differs
+C4: gate_5_item_2, A6 to A9: differs
+C4: gate_5_item_3, A1 to A9: differs
+C4: gate_5_item_3, A6 to A9: doesn't
+C4: gate_5_item_4, A1 to A9: differs
+C4: gate_5_item_4, A6 to A9: doesn't
+C4: gate_5_item_5, A1 to A9: differs
+C4: gate_5_item_5, A6 to A9: doesn't
+C4: gate_5_item_6, A1 to A9: differs
+C4: gate_5_item_6, A6 to A9: doesn't
+C4: gate_e_items_1_and_2, A1 to A9: differs
+C4: gate_e_items_1_and_2, A6 to A9: doesn't
+C4: gate_e_item_3, A1 to A9: differs
+C4: gate_e_item_3, A6 to A9: doesn't
+C4: gate_e_items_4_6_and_7, A1 to A9: differs
+C4: gate_e_items_4_6_and_7, A6 to A9: doesn't
+C4: flaps_f1_to_f3, A1 to A9: differs
+C4: flaps_f1_to_f3, A6 to A9: doesn't
+C4: gate_h_items_2_and_3, A1 to A9: differs
+C4: gate_h_items_2_and_3, A6 to A9: differs
+C4: gate_h_item_4, A1 to A9: differs
+C4: gate_h_item_4, A6 to A9: differs
+C4: gate_h_item_5, A1 to A9: differs
+C4: gate_h_item_5, A6 to A9: differs
+C4: gate_h_item_6, A1 to A9: differs
+C4: gate_h_item_6, A6 to A9: differs
+C4: gate_h_item_8, A1 to A9: differs
+C4: gate_h_item_8, A6 to A9: differs
+C4: gate_v_item_1, A1 to A9: differs
+C4: gate_v_item_1, A6 to A9: doesn't
+C4: gate_w_item_1, A1 to A9: differs
+C4: gate_w_item_1, A6 to A9: doesn't
+C4: gate_w_item_4, A1 to A9: differs
+C4: gate_w_item_4, A6 to A9: doesn't
+C4: gate_w_item_5, A1 to A9: differs
+C4: gate_w_item_5, A6 to A9: differs
+C4: gate_w_item_6, A1 to A9: differs
+C4: gate_w_item_6, A6 to A9: doesn't
+C4: gate_u1, A1 to A9: differs
+C4: gate_u1, A6 to A9: differs
+test strips::calibrated::c4_the_file_reaches_every_gate has been running for over 60 seconds
+C4: gate_b1_and_b2, A1 to A9: differs
+C4: gate_b1_and_b2, A6 to A9: doesn't
+C4: gate_b4, A1 to A9: differs
+C4: gate_b4, A6 to A9: doesn't
+C4: fade_f2, A1 to A9: differs
+C4: fade_f2, A6 to A9: doesn't
+C4: fade_f3a, A1 to A9: differs
+C4: fade_f3a, A6 to A9: doesn't
+C4: fade_f3b, A1 to A9: differs
+C4: fade_f3b, A6 to A9: doesn't
+C4: fade_f4, A1 to A9: differs
+C4: fade_f4, A6 to A9: doesn't
+C4: slice_gate_6, A1 to A9: differs
+C4: slice_gate_6, A6 to A9: differs
+C4: gate_7_revision_1, A1 to A9: differs
+C4: gate_7_revision_1, A6 to A9: differs
+test strips::calibrated::c4_the_file_reaches_every_gate ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 472 filtered out; finished in 569.51s

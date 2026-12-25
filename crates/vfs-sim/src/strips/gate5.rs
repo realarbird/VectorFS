@@ -11,6 +11,7 @@ use vfs_core::math::DEG;
 use super::cases::{Case, gate_4, input as case_input};
 use super::checks::{flight, ground_at};
 use super::evaluate::{Commands, Downwash, Input, Output, Scratch, Settings, evaluate_with};
+use super::gate_h::the_harness;
 use super::geometry::{FIN, Prepared, TAIL, prepare};
 use super::lag::{Targets, advance, checked_memory, initial_memory, targets};
 use super::legacy::Legacy;
@@ -101,6 +102,7 @@ fn rest(thrust: f64) -> Input {
         commands: Commands::default(),
         ground: None,
         thrust_n: thrust,
+        gradient: None,
     }
 }
 
@@ -120,18 +122,22 @@ fn values(m: &StripAerodynamicsState, k: usize) -> &[f64] {
 // Item 1. The step response is exact.
 #[test]
 fn gate_5_item_1_the_step_response_is_exact() {
-    let (_, p) = the_profile();
+    item_1_on(&the_harness());
+}
+
+pub(super) fn item_1_on(h: &super::flight::Harness) {
+    let p = &h.p;
     let settings = Settings::bounded();
     let (speed, alpha) = (40.0, 4.0 * DEG);
     // V 40 m/s, α 4°, β 0, no rotation and thrust 0.
-    let input = flight(&p, alpha, 0.0, speed, 0.0, Commands::default());
+    let input = flight(p, alpha, 0.0, speed, 0.0, Commands::default());
     assert_eq!((input.rates, input.thrust_n, input.velocity[1]), ([0.0; 3], 0.0, 0.0));
     let v_cos_alpha = speed * fdlibm::cos(alpha);
     assert_eq!(input.velocity[0], v_cos_alpha);
-    let t = targets(&p, &settings, &input, &mut Scratch::new(&p));
+    let t = targets(p, &settings, &input, &mut Scratch::new(p));
     let mut f = Vec::new();
     for (name, k, target, tau) in lags(&t) {
-        let d = distances(&p, k);
+        let d = distances(p, k);
         assert_eq!((target.len(), tau.len()), (d.len(), d.len()), "{name}");
         for (i, di) in d.iter().enumerate() {
             let want = di / v_cos_alpha;
@@ -142,7 +148,7 @@ fn gate_5_item_1_the_step_response_is_exact() {
     }
     let within = |got: f64, want: f64, target: f64| (got - want).abs() <= 1e-13 * target.abs() + 1e-15;
     // n steps of h from memory 0, n up to 240.
-    let mut m = filled(&p, 0.0, 0.0);
+    let mut m = filled(p, 0.0, 0.0);
     for n in 1..=240 {
         m = advance(&m, &t, H);
         for (name, k, target, tau) in lags(&t) {
@@ -155,7 +161,7 @@ fn gate_5_item_1_the_step_response_is_exact() {
         }
     }
     // One step of 2h against two of h.
-    let zero = filled(&p, 0.0, 0.0);
+    let zero = filled(p, 0.0, 0.0);
     let (once, twice) = (advance(&zero, &t, 2.0 * H), advance(&advance(&zero, &t, H), &t, H));
     for (name, k, target, _) in lags(&t) {
         for (i, (&a, &b)) in values(&once, k).iter().zip(values(&twice, k)).enumerate() {
@@ -176,16 +182,20 @@ fn gate_5_item_1_the_step_response_is_exact() {
 // Item 2. At rest, thrust 0; and at rest with thrust.
 #[test]
 fn gate_5_item_2_at_rest() {
-    let (d, p) = the_profile();
+    item_2_on(&the_harness());
+}
+
+pub(super) fn item_2_on(h: &super::flight::Harness) {
+    let (d, p) = (&h.d, &h.p);
     let settings = Settings::bounded();
     let minimum = d.lag.minimum_airspeed_mps;
     let mut f = Vec::new();
-    for ground in [None, Some(ground_at(&p, 0.2 * p.reference.span, 0.0))] {
+    for ground in [None, Some(ground_at(p, 0.2 * p.reference.span, 0.0))] {
         let input = Input { ground, ..rest(0.0) };
-        let t = targets(&p, &settings, &input, &mut Scratch::new(&p));
-        let after = advance(&filled(&p, 1.0, 1.0), &t, H);
+        let t = targets(p, &settings, &input, &mut Scratch::new(p));
+        let after = advance(&filled(p, 1.0, 1.0), &t, H);
         for (name, k, target, tau) in lags(&t) {
-            for (i, di) in distances(&p, k).iter().enumerate() {
+            for (i, di) in distances(p, k).iter().enumerate() {
                 if target[i] != 0.0 {
                     f.push(format!("{name} {i} ({ground:?}): target {} at rest", target[i]));
                 }
@@ -203,14 +213,14 @@ fn gate_5_item_2_at_rest() {
             }
         }
     }
-    // At rest with the legacy's static full-power thrust.
-    let thrust = Legacy::new().static_thrust();
+    // At rest with the propeller's static full-power thrust, the legacy's where its factor is 1.
+    let thrust = Legacy::new().static_thrust_of(h);
     let input = rest(thrust);
-    let mut s = Scratch::new(&p);
-    evaluate_with(&p, &settings, &input, Downwash::Instant, &mut s);
-    let t = targets(&p, &settings, &input, &mut Scratch::new(&p));
+    let mut s = Scratch::new(p);
+    evaluate_with(p, &settings, &input, Downwash::Instant, &mut s);
+    let t = targets(p, &settings, &input, &mut Scratch::new(p));
     for (name, k, _, tau) in lags(&t) {
-        for (i, di) in distances(&p, k).iter().enumerate() {
+        for (i, di) in distances(p, k).iter().enumerate() {
             let speed = (s.share[k][i] * s.increment[k][i]).max(minimum);
             let want = di / speed;
             if !near(tau[i], want, 1e-15 * want) {
@@ -261,18 +271,22 @@ fn state(p: &Prepared, alpha_deg: f64, beta_deg: f64, q: f64, thrust: f64) -> In
 // Item 3. Nothing is committed but an accepted step's update.
 #[test]
 fn gate_5_item_3_only_an_acceptance_commits() {
-    let (_, p) = the_profile();
+    item_3_on(&the_harness());
+}
+
+pub(super) fn item_3_on(flown: &super::flight::Harness) {
+    let p = &flown.p;
     let settings = Settings::bounded();
-    let start = state(&p, 3.0, 2.0, 0.05, 1600.0);
-    let memory = initial_memory(&p, &settings, &start, &mut Scratch::new(&p));
+    let start = state(p, 3.0, 2.0, 0.05, 1600.0);
+    let memory = initial_memory(p, &settings, &start, &mut Scratch::new(p));
     let before = memory_bits(&memory);
-    let mut h = Harness { p: &p, settings, memory, scratch: Scratch::new(&p) };
+    let mut h = Harness { p, settings, memory, scratch: Scratch::new(p) };
     // Four stages at four different states, then a rejection.
     for x in [
-        state(&p, 3.5, 2.0, 0.08, 1500.0),
-        state(&p, 4.5, 1.0, 0.12, 1200.0),
-        state(&p, 6.0, -1.0, 0.2, 900.0),
-        state(&p, 5.0, 0.0, -0.1, 0.0),
+        state(p, 3.5, 2.0, 0.08, 1500.0),
+        state(p, 4.5, 1.0, 0.12, 1200.0),
+        state(p, 6.0, -1.0, 0.2, 900.0),
+        state(p, 5.0, 0.0, -0.1, 0.0),
     ] {
         h.stage(&x);
     }
@@ -281,8 +295,8 @@ fn gate_5_item_3_only_an_acceptance_commits() {
         f.push("four stages and a rejection changed the memory".into());
     }
     // An acceptance stores the update, and only it.
-    let accepted = state(&p, 4.0, 1.5, 0.1, 1400.0);
-    let want = advance(&h.memory, &targets(&p, &settings, &accepted, &mut Scratch::new(&p)), H);
+    let accepted = state(p, 4.0, 1.5, 0.1, 1400.0);
+    let want = advance(&h.memory, &targets(p, &settings, &accepted, &mut Scratch::new(p)), H);
     h.accept(&accepted, H);
     if memory_bits(&h.memory) != memory_bits(&want) {
         f.push("the acceptance's memory isn't advance(memory, targets(accepted), h)".into());
@@ -327,20 +341,23 @@ fn run(
 // Item 4. Resume.
 #[test]
 fn gate_5_item_4_a_resumed_run_is_the_uninterrupted_run() {
-    let (d, p) = the_profile();
+    item_4_on(&the_harness());
+}
+
+pub(super) fn item_4_on(h: &super::flight::Harness) {
+    let (d, p) = (&h.d, &h.p);
     let settings = Settings::bounded();
-    let initial = initial_memory(&p, &settings, &ramp(&p, 0), &mut Scratch::new(&p));
+    let initial = initial_memory(p, &settings, &ramp(p, 0), &mut Scratch::new(p));
     // The uninterrupted run.
     let mut memory = initial.clone();
-    let whole = run(&p, &mut memory, 1, 240);
+    let whole = run(p, &mut memory, 1, 240);
     // 120 steps, the memory encoded and decoded as JSON, then 120 more from a fresh preparation.
     let mut memory = initial;
-    let first = run(&p, &mut memory, 1, 120);
+    let first = run(p, &mut memory, 1, 120);
     let json = serde_json::to_string(&memory).expect("the memory encodes");
     drop(memory);
     let mut resumed: StripAerodynamicsState = serde_json::from_str(&json).expect("the memory decodes");
-    let a = trainer();
-    let fresh = prepare(&d, a.wing_area, a.prop_diameter).expect("the profile prepares");
+    let fresh = prepare(d, h.a.wing_area, h.a.prop_diameter).expect("the profile prepares");
     let rest = run(&fresh, &mut resumed, 121, 240);
     let mut f = Vec::new();
     for (k, (a, b)) in whole.iter().zip(first.iter().chain(&rest)).enumerate() {
@@ -365,16 +382,20 @@ fn gate_5_item_4_a_resumed_run_is_the_uninterrupted_run() {
 // Item 5. One way.
 #[test]
 fn gate_5_item_5_the_targets_don_t_depend_on_the_memory() {
-    let (_, p) = the_profile();
+    item_5_on(&the_harness());
+}
+
+pub(super) fn item_5_on(h: &super::flight::Harness) {
+    let p = &h.p;
     let settings = Settings::bounded();
     let mut f = Vec::new();
-    for ground in [None, Some(ground_at(&p, 0.2 * p.reference.span, 0.0))] {
-        let input = Input { ground, ..state(&p, 6.0, 3.0, 0.1, 1600.0) };
-        let t = targets(&p, &settings, &input, &mut Scratch::new(&p));
-        let mut s = Scratch::new(&p);
+    for ground in [None, Some(ground_at(p, 0.2 * p.reference.span, 0.0))] {
+        let input = Input { ground, ..state(p, 6.0, 3.0, 0.1, 1600.0) };
+        let t = targets(p, &settings, &input, &mut Scratch::new(p));
+        let mut s = Scratch::new(p);
         let mut seen = Vec::new();
-        for m in [filled(&p, 0.0, 0.0), filled(&p, 3.0, -2.0)] {
-            evaluate_with(&p, &settings, &input, Downwash::Lagged(&m), &mut s);
+        for m in [filled(p, 0.0, 0.0), filled(p, 3.0, -2.0)] {
+            evaluate_with(p, &settings, &input, Downwash::Lagged(&m), &mut s);
             let reported = Targets {
                 tail: s.tail_wake.clone(),
                 fin: s.fin_wake.clone(),
@@ -383,7 +404,7 @@ fn gate_5_item_5_the_targets_don_t_depend_on_the_memory() {
             };
             seen.push(target_bits(&reported));
             // targets() itself, after an evaluation under this memory in the same scratch.
-            seen.push(target_bits(&targets(&p, &settings, &input, &mut s)));
+            seen.push(target_bits(&targets(p, &settings, &input, &mut s)));
         }
         if seen.iter().any(|b| *b != target_bits(&t)) {
             f.push(format!("the targets differ under two memories ({ground:?})"));
@@ -395,21 +416,25 @@ fn gate_5_item_5_the_targets_don_t_depend_on_the_memory() {
 // Item 6. Step 2 unchanged.
 #[test]
 fn gate_5_item_6_lagged_at_the_targets_is_instant() {
-    let (_, p) = the_profile();
+    item_6_on(&the_harness());
+}
+
+pub(super) fn item_6_on(h: &super::flight::Harness) {
+    let p = &h.p;
     let free: Vec<Case> = gate_4().into_iter().filter(|c| c.height.is_none()).collect();
     assert_eq!(free.len(), 87);
     let mut f = Vec::new();
     let mut count = 0;
     for (name, settings) in [("B", Settings::bounded()), ("D at ω 0.2", Settings::damped(0.2))] {
-        let mut s = Scratch::new(&p);
+        let mut s = Scratch::new(p);
         for height in [None, Some(0.2), Some(0.5)] {
             for case in &free {
-                let input = case_input(&p, &Case { height, ..case.clone() });
+                let input = case_input(p, &Case { height, ..case.clone() });
                 assert_eq!(input.thrust_n, 0.0);
-                let m = as_memory(&targets(&p, &settings, &input, &mut s));
-                let instant = evaluate_with(&p, &settings, &input, Downwash::Instant, &mut s);
+                let m = as_memory(&targets(p, &settings, &input, &mut s));
+                let instant = evaluate_with(p, &settings, &input, Downwash::Instant, &mut s);
                 let a = force_moment_records(&instant, &s);
-                let lagged = evaluate_with(&p, &settings, &input, Downwash::Lagged(&m), &mut s);
+                let lagged = evaluate_with(p, &settings, &input, Downwash::Lagged(&m), &mut s);
                 if force_moment_records(&lagged, &s) != a {
                     f.push(format!("{name}: {} at h/b {height:?}: Lagged isn't Instant", case.name));
                 }

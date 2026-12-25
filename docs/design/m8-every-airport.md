@@ -346,9 +346,10 @@ extract is committed. 5: when the stack lands, here.
 
 ## As run
 
-Code tip `a6f76a70`, 24 and 25 December, in the lead's container size (4 cores, 15 GB, software
-rendering). The full `cargo xtask verify` exits 0:
-1,312 passed, 0 failed, 59 ignored.
+Code tip `e4e0fc2f`, 24 and 25 December, in the lead's container size (4 cores, 15 GB, software
+rendering). It holds the lane at `5ccdfe45`, with Antigravity's kit steps 6a and 6b. The full
+`cargo xtask verify` on it exits 0: 1,442 passed, 0 failed, 129 ignored (33 minutes, 25 December). The
+flights, timings and planted bugs below were run on `a6f76a70`, before that merge.
 
 | Gate | Result |
 | --- | --- |
@@ -360,7 +361,7 @@ rendering). The full `cargo xtask verify` exits 0:
 | 6 | Pass, release build, nothing else running, medians: the database is read in 34 to 38 ms of 50; the slowest search ("united states") takes 3.4 ms of 5; the chart takes 1.3 to 3.3 ms of 4 at every zoom. Opening the map takes 17 ms once. |
 | 7 | Pass: 12 flights of 12, below. |
 | 8 | Pass. |
-| 9 | Pass: the full verify above, and `scripts/cloud/cross-check.sh` clean for Windows and macOS. |
+| 9 | Pass on `e4e0fc2f`: the full verify above, and `scripts/cloud/cross-check.sh` clean for Windows (`x86_64-pc-windows-msvc`) and macOS (`aarch64-apple-darwin`). |
 
 ### The flights (gate 7)
 
@@ -423,6 +424,89 @@ end's codes apart from `Dress::new` and compares them, over the whole database.
   runways 30 ft wide. The colors of concrete, gravel, earth and mown grass, and the 15 m scenery
   margin, are by eye.
 
+### For the review request
+
+**Where to look first:**
+1. Raised runways: `raised` in the recipe (`xtask/src/airports/rules.rs`), and `ends` in
+   `vfs-world/src/catalogue.rs`, which lays a far-north runway by its tiles and not by its true height.
+2. `sample` in `vfs-world/src/surface.rs`: what the wheels feel on and beside a database runway, and the
+   six airports' identities, which must not move.
+3. `Dress::new` in `vfs-world/src/dress.rs`: gate 4 had a hole there once.
+
+**The four choices the user has yet to make,** each with its default taken: how unpaved runways look,
+paint inferred from the standard outside the US, the real chart and when the Teton drawing shows, and the
+Arctic altimeter error. They're listed above, under "Choices for the user".
+
+**A known fault, in the user's words: the needles point at Jackson Hole from every airport.** The course
+indicator and glideslope still follow KJAC's runway wherever the flight is, as they did before.
+Radio navigation, the next part, replaces them with real stations. Pointing them at the
+chosen runway here would draw a glideslope at airports that have none, and the next part would
+then take it away.
+
+**The screenshots** went to the user on 24 December. They're 0.2 to 1.8 MB each, so they aren't in the
+repository. These make them again in `OUT`, by day and by night:
+
+```sh
+vectorfs --capture-airport OUT/den --airport KDEN \
+  --view final:39.909294,-104.695928,-179.49,120,-5 --view low:39.896337,-104.696077,-179.49,12,-6
+vectorfs --capture-airport OUT/an00 --airport 00AN \
+  --view final:59.085552,-156.469754,42.13,60,-6 --view low:59.088622,-156.464358,42.13,10,-8
+vectorfs --capture-airport OUT/eglm --airport EGLM \
+  --view final:51.502379,-0.767842,-115.41,30,-6 --view low:51.501491,-0.770840,-115.41,4,-5
+VFS_M8_UI_CAPTURES=OUT/map cargo test -p vfs-app --bin vectorfs -- the_world_map_draws_every_airport
+```
+
+**The map's screen** is in `bc9d7d7d` with other app work. Its own files:
+- `crates/vfs-ui/src/world_map.rs`
+- `crates/vfs-ui/src/world_map/every_airport.rs`
+- `crates/vfs-ui/src/airport_chart.rs`
+- `crates/vfs-ui/src/airport_finder.rs`
+- `crates/vfs-ui/src/overlay.rs`
+- `crates/vfs-app/src/map_airports.rs`
+
+(`crates/vfs-ui/src/lib.rs` only names and re-exports them.)
+
+**Two changes to what the wheels feel,** both only at airports from the database (`surface.rs`):
+1. Ground at or below 0 m is grass, not water, within 150 m of a runway's centerline and 60 m past its
+   ends. A runway's own patch already did that out to 130 m plus half its width, so only runways
+   under 40 m wide change: LLMZ does, and EHAM doesn't.
+2. A gravel, dirt, grass, snow or ice runway is grass under the wheels, friction 0.42. Ice brakes far too
+   well.
+
+**A database runway has its own surface identity,** one for paved and one for unpaved.
+- A recording from any of the six airports still replays: their runways' identities are the same bits,
+  which gate 2 checks.
+- Nobody could record at any other airport before this part. A recording made on this branch before
+  `f18b8380` is refused: its surface identity differs, and the engine answers `RecordingTerrainChanged`
+  with the tile's name. It isn't replayed to a different end.
+
+### Open: far-north runways whose tiles change survey between zooms
+
+The raised bit is decided at zoom 12, and the ground is drawn and touched at zoom 14. Where zoom 14 is
+made from another survey, the runway is laid at the wrong one of the two heights. I compared both ends of
+each of the 455 raised runways, and of the 191 others in the region where the geoid is over 8 m high, with zoom 14:
+
+| Runway | Laid | Ground at zoom 14, by end | What a player sees |
+| --- | --- | --- | --- |
+| ESNZ 12/30, Östersund, Sweden | 364 to 376 m | 393, 405 m | The runway at the bottom of a cutting 30 m deep |
+| ESSD 14/32, ESNN 16/34, Sweden | True height | Up to 26 and 24 m higher | The same |
+| BIGJ 04/22, Gjögur, Iceland | 30 m | 92, 10 m | A cutting 62 m deep at one end and a bank at the other |
+| BIBD 04/22, Bíldudalur, Iceland | 68 to 73 m | 34, 3 m | A runway on a bank up to 70 m high |
+| BIVO 04/22, Vopnafjörður, Iceland | 67 m | 67, 5 m | The same, at one end |
+| ESUV 04/22, Älvsbyn, Sweden | 100 to 103 m | 101, 59 m | The same, up to 44 m |
+| BGGH 04/22, Nuuk, Greenland | 112 m | 70, 91 m | The same, up to 42 m |
+| CYRT 13T/31T, Rankin Inlet, Canada | −20 to −17 m | −33, −16 m | A bank 13 m high at one end |
+
+- 15 raised runways, and 14 of the others with ArcticDEM's ground under them, are off by over 10 m at
+  an end. One of the 14 is another kind of fault: Upernavik's (BGUK) tile is up to 128 m from its
+  stated height, with a geoid of 23 m.
+- **Canada:** Rankin Inlet's 13 m is the worst. The 49 m I gave before is the geoid's height there, a bound that no
+  runway reaches.
+- Contact and the drawn ground read the same patch, so each can be flown. The patch joins the runway to
+  the ground round it.
+- Where one end's tile is one survey's and the other end's is another's, no height is right for both.
+  Correcting the terrain ([m8-arctic-terrain.md](m8-arctic-terrain.md)) mends them all, and the bit then goes.
+
 ### What it does not do, and what it found
 
 1. **The side letter.** On the six, the letter of 04L or 22R is painted beyond the number. The FAA's figure A-1
@@ -433,6 +517,5 @@ end's codes apart from `Dress::new` and compares them, over the whole database.
 4. **OurAirports may list airports that have closed.** In the US the FAA's list settles it (229
    removed). Nothing does elsewhere.
 5. **Ice brakes far too well,** as above.
-6. **Antigravity's stack:** two `Runway {` literals in `vfs-airport/src/kit.rs` need the new field, and its
-   generic kit has to leave out floodlights and beacons where an airport has none. Both wait for
-   the stack to land.
+6. **Antigravity's generic kit** isn't on in the app yet. When it is, it has to leave out floodlights and
+   beacons where an airport has none. Its two test runways in `vfs-airport/src/kit.rs` have the new field.

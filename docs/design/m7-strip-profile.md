@@ -203,7 +203,7 @@ here; the file holds radians. The right half is given; the left mirrors it to th
 | Root | a reflection plane at z −0.1193 (an image fin mirrored there) | proposal 4 |
 | Aspect ratio | 1.35 geometric, 2.70 on the reflection plane | derived |
 | Section | NACA 0009 | loft: 9% |
-| Rudder | full height, cf/c 0.28, ±25° | loft's hinge at 0.72; legacy limit |
+| Rudder | full height, cf/c 0.28, ±16°10' (it was ±25° until 21 December, m7-control-travels.md) | loft's hinge at 0.72; the 172S's certified travel, EASA IM.A.051, item 21 |
 | Sideslip factor | 0.861 on the lateral part of the air-relative velocity | DATCOM's wing-body sidewash, proposal 4 |
 | Strips | 8 | approved |
 
@@ -846,7 +846,8 @@ tail's angle.
    step 1's commands:
    - aileron x° is −x/20;
    - elevator x° is −x/25;
-   - rudder x° is +x/25;
+   - rudder x° is +x/25 (*21 December:* over the certified travel, 16°10'; the cases at ±25° moved to
+     ±16°10', m7-control-travels.md);
    - flaps x° are x/30;
    - trim ±1 is ±1.
 3. **Ground cases.** The flight path is level and the wings are level, so the plane's upward

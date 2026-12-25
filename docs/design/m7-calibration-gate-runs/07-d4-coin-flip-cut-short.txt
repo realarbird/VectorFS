@@ -1,0 +1,50 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::spin_diagnosis::d4_how_close_the_entry_is_to_a_coin_flip --include-ignored --nocapture --test-threads=1
+# commit: a321f17fa17d059d722efc66e7c9fe0dac458a4c
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-22T18:24:06Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::spin_diagnosis::d4_how_close_the_entry_is_to_a_coin_flip ... D4: gate 7 revision 1's entry, its bank and roll rate set where the rudder starts in
+a bank against the rudder is positive below; a flight stops at 45° of bank or after 8 s
+
+== light (P3): the rudder starts at 18.42 s; as flown the bank is +0.310° and p +0.428°/s ==
+left rudder, 16°10', p -2°/s:
+  -4.00° against: with the rudder, bank  -45.5° after 1.24 s, turn -3.4°/s, α 21.8°
+  -2.00° against: with the rudder, bank  -45.5° after 1.27 s, turn -3.3°/s, α 22.0°
+  -1.00° against: with the rudder, bank  -45.5° after 1.29 s, turn -3.3°/s, α 22.0°
+  -0.50° against: with the rudder, bank  -45.5° after 1.30 s, turn -3.3°/s, α 22.1°
+  -0.25° against: with the rudder, bank  -45.3° after 1.30 s, turn -3.2°/s, α 22.1°
+  +0.00° against: with the rudder, bank  -45.5° after 1.31 s, turn -3.2°/s, α 22.1°
+  +0.25° against: with the rudder, bank  -45.2° after 1.31 s, turn -3.2°/s, α 22.1°
+  +0.50° against: with the rudder, bank  -45.5° after 1.32 s, turn -3.2°/s, α 22.2°
+  +1.00° against: with the rudder, bank  -45.5° after 1.32 s, turn -3.2°/s, α 22.2°
+  +2.00° against: with the rudder, bank  -45.5° after 1.34 s, turn -3.1°/s, α 22.3°
+  +4.00° against: with the rudder, bank  -45.4° after 1.38 s, turn -3.0°/s, α 22.4°
+  the flip bank: over 4°: the rudder never loses
+left rudder, 25°, p -2°/s:
+  -4.00° against: with the rudder, bank  -45.1° after 1.20 s, turn -4.2°/s, α 22.2°
+  -2.00° against: with the rudder, bank  -45.3° after 1.23 s, turn -4.1°/s, α 22.5°
+  -1.00° against: with the rudder, bank  -45.4° after 1.25 s, turn -4.1°/s, α 22.6°
+  -0.50° against: with the rudder, bank  -45.4° after 1.26 s, turn -4.0°/s, α 22.6°
+  -0.25° against: with the rudder, bank  -45.1° after 1.26 s, turn -3.9°/s, α 22.6°
+  +0.00° against: with the rudder, bank  -45.5° after 1.27 s, turn -4.0°/s, α 22.7°
+  +0.25° against: with the rudder, bank  -45.2° after 1.27 s, turn -3.9°/s, α 22.7°
+  +0.50° against: with the rudder, bank  -45.5° after 1.27 s, turn -4.0°/s, α 22.7°
+  +1.00° against: with the rudder, bank  -45.6° after 1.28 s, turn -3.9°/s, α 22.8°
+  +2.00° against: with the rudder, bank  -45.0° after 1.29 s, turn -3.7°/s, α 22.9°
+  +4.00° against: with the rudder, bank  -45.2° after 1.32 s, turn -3.5°/s, α 23.1°
+  the flip bank: over 4°: the rudder never loses
+left rudder, p -2°/s: 2° or more at both: neither
+left rudder, 16°10', p +0°/s:
+  -4.00° against: with the rudder, bank  -45.1° after 1.64 s, turn -5.2°/s, α 23.7°
+  -2.00° against: with the rudder, bank  -45.4° after 1.75 s, turn -5.3°/s, α 23.8°
+  -1.00° against: with the rudder, bank  -45.0° after 1.80 s, turn -5.3°/s, α 23.9°
+  -0.50° against: with the rudder, bank  -45.3° after 1.83 s, turn -5.5°/s, α 23.8°
+  -0.25° against: with the rudder, bank  -45.5° after 1.85 s, turn -5.6°/s, α 23.8°
+  +0.00° against: with the rudder, bank  -45.6° after 1.87 s, turn -5.7°/s, α 23.8°
+  +0.25° against: with the rudder, bank  -45.0° after 1.88 s, turn -5.6°/s, α 23.9°
+  +0.50° against: with the rudder, bank  -45.1° after 1.89 s, turn -5.6°/s, α 23.8°
+
+# cut short: the run was killed about 3 s in by a mistake in the script around it, not by the test; not read before this was committed

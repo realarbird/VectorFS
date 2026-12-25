@@ -2,7 +2,7 @@
 //! solves in order (the wing alone, then the tail, then the fin) and the forces and moments.
 use vfs_core::fdlibm::oracle as fdlibm;
 use vfs_core::flight_model::{StripAerodynamicsState, StripControl};
-use vfs_core::math::{DEG, Vec3, add, clamp, cross, dot, scale, smoothstep, sub};
+use vfs_core::math::{DEG, Mat3, Vec3, add, clamp, cross, dot, mat_vec, scale, smoothstep, sub};
 
 use super::geometry::{FIN, Prepared, Strip, System, TAIL, WING, length};
 use super::propwash::{increment, induced_velocity, share, slipstream_radius};
@@ -54,6 +54,10 @@ pub(crate) struct Input {
     /// The propeller's thrust along the body x-axis, N, as the legacy computes it (step 3,
     /// item 1). Negative thrust gives no propwash.
     pub(crate) thrust_n: f64,
+    /// J, the air's velocity gradient about the point P, body axes, 1/s (docs/design/
+    /// m7-strip-step5.md, item 5): the air at r moves J (r - P) faster than at P. It's read at
+    /// each strip, not by the body element or the propeller's hub. None in uniform air.
+    pub(crate) gradient: Option<Mat3>,
 }
 
 /// Where the tail's downwash and the fin's sidewash come from (m7-strip-step3.md, item 1).
@@ -335,18 +339,57 @@ struct Flow {
     induced: f64,
     forward: f64,
     speed: f64,
+    /// `Input::gradient` and the point P it's about.
+    gradient: Option<(Mat3, Vec3)>,
 }
 
 impl Flow {
-    /// A body point's velocity through the air: the datum's plus ω × r.
+    /// A body point's velocity through the air: the datum's plus ω × r. Without the air's
+    /// gradient, which only the strips read ([`Flow::at_strip`]).
     fn moving(&self, r: Vec3) -> Vec3 {
         add(self.datum, cross(self.omega, r))
+    }
+
+    /// A strip's velocity through the air at its reference point `r`: [`Flow::moving`]'s, less
+    /// the air's own there over its at P.
+    fn at_strip(&self, r: Vec3) -> Vec3 {
+        self.less_the_gradient(self.moving(r), r)
+    }
+
+    fn less_the_gradient(&self, v: Vec3, r: Vec3) -> Vec3 {
+        match &self.gradient {
+            None => v,
+            Some((j, about)) => sub(v, mat_vec(*j, sub(r, *about))),
+        }
     }
 }
 
 /// The aft-going propwash at strip `i` of system `k`, s Δu, or None without one.
 fn propwash_at(flow: &Flow, scratch: &Scratch, k: usize, i: usize) -> Option<f64> {
     (flow.induced != 0.0).then(|| scratch.share[k][i] * scratch.increment[k][i])
+}
+
+/// U, ρ's speed: the greater of the datum's air speed and the fastest strip's onset, its propwash
+/// included. At rest with the propeller turning, the datum's own can be of rounding size without
+/// being 0, and ρ would divide the propwash's rounding error by it (m7-strip-r4-residual.md). Only
+/// ρ reads U. A NaN in the datum or at any strip makes it NaN, so the solve fails closed;
+/// `f64::max` would drop it.
+fn residual_speed(p: &Prepared, flow: &Flow, scratch: &Scratch) -> f64 {
+    let mut fastest = length(flow.datum);
+    for (k, system) in p.systems.iter().enumerate() {
+        for (i, strip) in system.strips.iter().enumerate() {
+            let mut v = flow.at_strip(strip.reference);
+            if let Some(wash) = propwash_at(flow, scratch, k, i) {
+                v[0] += wash;
+            }
+            let speed = length(v);
+            // Once NaN, it stays NaN: `speed > NaN` is false.
+            if speed.is_nan() || speed > fastest {
+                fastest = speed;
+            }
+        }
+    }
+    fastest
 }
 
 /// An evaluation's first stage, and all of `targets` (m7-strip-step3.md, items 2 and 3): the
@@ -361,7 +404,8 @@ fn wing_stage(
     let omega = input.rates;
     // The datum's velocity through the air; a strip's onset is that plus ω × r.
     let datum = sub(input.velocity, cross(omega, input.point));
-    let mut flow = Flow { omega, datum, induced: 0.0, forward: 0.0, speed: 0.0 };
+    let gradient = input.gradient.map(|j| (j, input.point));
+    let mut flow = Flow { omega, datum, induced: 0.0, forward: 0.0, speed: 0.0, gradient };
 
     let images = images(p, s, input.ground);
     for k in 0..3 {
@@ -395,24 +439,11 @@ fn wing_stage(
         }
     }
 
-    // U, ρ's speed: the datum's air speed, or with none the fastest strip's onset, its
-    // propwash included.
-    flow.speed = length(datum);
-    if flow.speed == 0.0 {
-        for (k, system) in p.systems.iter().enumerate() {
-            for (i, strip) in system.strips.iter().enumerate() {
-                let mut v = flow.moving(strip.reference);
-                if let Some(wash) = propwash_at(&flow, scratch, k, i) {
-                    v[0] += wash;
-                }
-                flow.speed = flow.speed.max(length(v));
-            }
-        }
-    }
+    flow.speed = residual_speed(p, &flow, scratch);
 
     // The wing, alone.
     for (i, strip) in p.systems[WING].strips.iter().enumerate() {
-        let mut onset = scale(flow.moving(strip.reference), -1.0);
+        let mut onset = scale(flow.at_strip(strip.reference), -1.0);
         if let Some(wash) = propwash_at(&flow, scratch, WING, i) {
             onset[0] -= wash;
         }
@@ -442,7 +473,7 @@ fn wing_stage(
     if let Some(lag) = &p.lag {
         for (k, distances) in [(TAIL, &lag.tail_distance), (FIN, &lag.fin_distance)] {
             for (i, strip) in p.systems[k].strips.iter().enumerate() {
-                let u = flow.moving(strip.reference)[0] + scratch.share[k][i] * scratch.increment[k][i];
+                let u = flow.at_strip(strip.reference)[0] + scratch.share[k][i] * scratch.increment[k][i];
                 let tau = distances[i] / if u > lag.minimum_speed { u } else { lag.minimum_speed };
                 if k == TAIL {
                     scratch.tail_tau[i] = tau;
@@ -475,9 +506,22 @@ pub(crate) fn try_evaluate_with(
     downwash: Downwash,
     scratch: &mut Scratch,
 ) -> Result<Output, Failure> {
+    let r = stages(p, s, input, downwash, scratch);
+    #[cfg(test)]
+    super::tap::evaluation(&r);
+    r
+}
+
+/// [`try_evaluate_with`]'s work: the three stages, then the forces.
+fn stages(
+    p: &Prepared,
+    s: &Settings,
+    input: &Input,
+    downwash: Downwash,
+    scratch: &mut Scratch,
+) -> Result<Output, Failure> {
     let (flow, wing) = wing_stage(p, s, input, scratch)?;
     let (omega, datum) = (flow.omega, flow.datum);
-    let moving = |r: Vec3| flow.moving(r);
     let context = |k: usize| Context {
         system: &p.systems[k],
         polars: &p.polars,
@@ -496,7 +540,7 @@ pub(crate) fn try_evaluate_with(
             Downwash::Lagged(m) => m.tail_downwash_mps[i],
         };
         scratch.tail_used[i] = w;
-        let mut onset = add(scale(moving(strip.reference), -1.0), [0.0, 0.0, w]);
+        let mut onset = add(scale(flow.at_strip(strip.reference), -1.0), [0.0, 0.0, w]);
         if let Some(wash) = propwash_at(&flow, scratch, TAIL, i) {
             onset[0] -= wash;
         }
@@ -506,8 +550,8 @@ pub(crate) fn try_evaluate_with(
         .solve(&mut scratch.work[TAIL], s.formulation, s.start)
         .map_err(|why| Failure { system: TAIL, why })?;
 
-    // The fin: the datum's lateral velocity scaled, then the rotation, then the sidewash, then
-    // the propwash, which the factor doesn't scale.
+    // The fin: the datum's lateral velocity scaled, then the rotation and the air's gradient, then
+    // the sidewash, then the propwash, which the factor doesn't scale.
     let side = [datum[0], p.fin_sideslip_factor * datum[1], datum[2]];
     for (i, strip) in p.systems[FIN].strips.iter().enumerate() {
         let w = match downwash {
@@ -515,7 +559,7 @@ pub(crate) fn try_evaluate_with(
             Downwash::Lagged(m) => m.fin_sidewash_mps[i],
         };
         scratch.fin_used[i] = w;
-        let v = add(side, cross(omega, strip.reference));
+        let v = flow.less_the_gradient(add(side, cross(omega, strip.reference)), strip.reference);
         let mut onset = add(scale(v, -1.0), [0.0, w, 0.0]);
         if let Some(wash) = propwash_at(&flow, scratch, FIN, i) {
             onset[0] -= wash;
@@ -552,7 +596,7 @@ pub(crate) fn try_evaluate_with(
         }
     }
     let body = &p.body;
-    let vd = moving(body.drag_point);
+    let vd = flow.moving(body.drag_point);
     let drag = scale(vd, -0.5 * input.density * length(vd) * body.drag_area);
     force = add(force, drag);
     moment = add(moment, cross(body.drag_point, drag));
@@ -593,9 +637,81 @@ pub(crate) fn try_evaluate_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::strips::explore_r4::{RPM, at_the_ground, input as parked_input, parked};
+    use crate::strips::gate_h::the_harness;
     use crate::strips::geometry::{Body, Reference};
     use crate::strips::section::tests::thin_airfoil;
     use vfs_core::math::DEG;
+
+    /// U6 (m7-strip-r4-residual.md): U is NaN with a NaN in the datum's velocity, or with a finite
+    /// datum in any one strip's onset or propwash, and each such evaluation fails closed.
+    #[test]
+    fn u6_a_nan_in_the_air_makes_u_nan_and_fails_closed() {
+        let h = the_harness();
+        let env = at_the_ground();
+        let base = parked_input(&h, &env, &parked(&h, &env, 0.0, 0.0, RPM));
+        let base = Input { velocity: [20.0, 0.0, 1.0], ..base };
+        let mut scratch = h.scratch();
+        // An evaluation that passes, so `scratch` holds its propwash and its flow is this one.
+        let out = try_evaluate(&h.p, &h.settings, &base, &mut scratch).expect("the base evaluates");
+        assert!(out.induced > 0.0, "with propwash");
+        let datum = sub(base.velocity, cross(base.rates, base.point));
+        let (induced, forward) = (out.induced, out.forward);
+        let flow = Flow { omega: base.rates, datum, induced, forward, speed: 0.0, gradient: None };
+        let u = residual_speed(&h.p, &flow, &scratch);
+        assert!(u.is_finite() && u > length(datum), "the propwash's strips are faster: {u}");
+
+        // The datum's, in each component.
+        for axis in 0..3 {
+            let mut velocity = base.velocity;
+            velocity[axis] = f64::NAN;
+            let datum = sub(velocity, cross(base.rates, base.point));
+            assert!(residual_speed(&h.p, &Flow { datum, ..flow }, &scratch).is_nan(), "datum axis {axis}");
+            let i = Input { velocity, ..base };
+            assert!(try_evaluate(&h.p, &h.settings, &i, &mut h.scratch()).is_err(), "datum axis {axis}");
+        }
+        // One strip's onset, then one strip's propwash, the datum finite: each system's first,
+        // middle and last strip.
+        for k in 0..3 {
+            let n = h.p.systems[k].len();
+            for i in [0, n / 2, n - 1] {
+                let mut p = h.p.clone();
+                p.systems[k].strips[i].reference = [f64::NAN; 3];
+                assert!(residual_speed(&p, &flow, &scratch).is_nan(), "system {k}, strip {i}'s onset");
+                assert!(
+                    try_evaluate(&p, &h.settings, &base, &mut h.scratch()).is_err(),
+                    "system {k}, strip {i}'s onset"
+                );
+                let mut one = scratch.clone();
+                one.share[k][i] = f64::NAN;
+                assert!(residual_speed(&h.p, &flow, &one).is_nan(), "system {k}, strip {i}'s propwash");
+            }
+        }
+        // Every strip's propwash, from the thrust.
+        let i = Input { thrust_n: f64::NAN, ..base };
+        assert!(try_evaluate(&h.p, &h.settings, &i, &mut h.scratch()).is_err(), "a NaN thrust");
+    }
+
+    /// U7: at exact rest with the propeller stopped U is 0, and every solve's ρ is 0, not 0 / 0.
+    #[test]
+    fn u7_at_exact_rest_without_propwash_the_residual_is_0() {
+        let h = the_harness();
+        let env = at_the_ground();
+        let i = parked_input(&h, &env, &parked(&h, &env, 0.0, 0.0, 0.0));
+        assert_eq!((i.velocity, i.rates, i.thrust_n), ([0.0; 3], [0.0; 3], 0.0), "exact rest");
+        let mut scratch = h.scratch();
+        let out = try_evaluate(&h.p, &h.settings, &i, &mut scratch).expect("it evaluates at rest");
+        let flow = Flow {
+            omega: i.rates,
+            datum: i.velocity,
+            induced: 0.0,
+            forward: 0.0,
+            speed: 0.0,
+            gradient: None,
+        };
+        assert_eq!(residual_speed(&h.p, &flow, &scratch).to_bits(), 0.0f64.to_bits());
+        assert_eq!(out.solves.map(|r| r.residual.to_bits()), [0.0f64.to_bits(); 3]);
+    }
 
     /// A wing of `n` strips per half, chord `chord(y)`, with dihedral `dihedral`, its strips
     /// from the left tip to the right tip as the reference's `planar()` and `wing()` order them.
@@ -647,6 +763,7 @@ mod tests {
             commands: Commands::default(),
             ground: None,
             thrust_n: 0.0,
+            gradient: None,
         };
         let mut scratch = Scratch::new(p);
         let out = evaluate(p, &Settings::bounded(), &input, &mut scratch);
@@ -703,6 +820,7 @@ mod tests {
             commands: Commands::default(),
             ground: None,
             thrust_n: 0.0,
+            gradient: None,
         };
         let mut b = Scratch::new(&p);
         let rb = evaluate(&p, &Settings::bounded(), &input, &mut b).solves[WING];
@@ -732,6 +850,7 @@ mod tests {
             commands: Commands::default(),
             ground: None,
             thrust_n: 0.0,
+            gradient: None,
         };
         for base in [Settings::bounded(), Settings::damped(0.2)] {
             let mut first: Option<Vec<f64>> = None;

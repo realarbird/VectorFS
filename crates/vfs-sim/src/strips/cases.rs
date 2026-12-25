@@ -4,7 +4,9 @@
 //!
 //! - V 40 m/s at sea-level standard density, no propwash, trim neutral but where stated.
 //! - A control angle is the reference's: aileron x° is the command −x/20, elevator x° is −x/25,
-//!   rudder x° is +x/25, flaps x° are x/30, and trim ±1 is the command ±1.
+//!   rudder x° is +x over its travel, flaps x° are x/30, and trim ±1 is the command ±1.
+//! - The rudder's travel is the certified 16°10' since m7-control-travels.md. The eight cases at
+//!   full pedal, ±25° until then, moved to it; the ones at ±10° are the same angles.
 //! - Rates are body rates: p̂ = p b / 2V, q̂ = q c̄ / 2V, r̂ = r b / 2V.
 //! - The ground cases fly a level path with the wings level: the plane's upward normal in body
 //!   axes is (sin α, 0, −cos α), and h is the legacy wing point's height above it.
@@ -17,6 +19,8 @@ use super::geometry::Prepared;
 
 /// Gate 4's speed, m/s.
 pub(crate) const SPEED: f64 = 40.0;
+/// The rudder's travel each way: 16°10' (m7-control-travels.md).
+pub(crate) const RUDDER_TRAVEL_DEG: f64 = 16.0 + 10.0 / 60.0;
 /// Sea-level standard density, kg/m³.
 pub(crate) const DENSITY: f64 = 1.225;
 /// The legacy wing point, body axes, m (amendment 3).
@@ -46,7 +50,7 @@ pub(crate) fn named(mut c: Case) -> Case {
     let mut parts = vec![format!("α {}°", c.alpha_deg)];
     let mut add = |what: &str, v: f64, unit: &str| {
         if v != 0.0 {
-            parts.push(format!("{what} {v}{unit}"));
+            parts.push(format!("{what} {}{unit}", (v * 100.0).round() / 100.0));
         }
     };
     add("β", c.beta_deg, "°");
@@ -98,7 +102,7 @@ pub(crate) fn gate_4() -> Vec<Case> {
         for v in [10.0, -10.0, 25.0, -25.0] {
             cases.push(Case { elevator_deg: v, ..base.clone() });
         }
-        for v in [10.0, -10.0, 25.0, -25.0] {
+        for v in [10.0, -10.0, RUDDER_TRAVEL_DEG, -RUDDER_TRAVEL_DEG] {
             cases.push(Case { rudder_deg: v, ..base.clone() });
         }
         for trim in [1.0, -1.0] {
@@ -106,9 +110,9 @@ pub(crate) fn gate_4() -> Vec<Case> {
         }
     }
     // Combined.
-    cases.push(Case { beta_deg: 10.0, aileron_deg: 20.0, rudder_deg: -25.0, ..at(4.0, 0.0) });
+    cases.push(Case { beta_deg: 10.0, aileron_deg: 20.0, rudder_deg: -RUDDER_TRAVEL_DEG, ..at(4.0, 0.0) });
     cases.push(Case { rates: [0.05, 0.0, 0.05], aileron_deg: -20.0, elevator_deg: -25.0, ..at(8.0, 0.0) });
-    cases.push(Case { beta_deg: -10.0, rudder_deg: 25.0, ..at(0.0, 30.0) });
+    cases.push(Case { beta_deg: -10.0, rudder_deg: RUDDER_TRAVEL_DEG, ..at(0.0, 30.0) });
     // Ground effect.
     for (alpha, flaps) in [(4.0, 0.0), (0.0, 30.0)] {
         for h in [0.1, 0.2, 0.5] {
@@ -123,7 +127,7 @@ pub(crate) fn commands(c: &Case) -> Commands {
     Commands {
         aileron: -c.aileron_deg / 20.0,
         elevator: -c.elevator_deg / 25.0,
-        rudder: c.rudder_deg / 25.0,
+        rudder: c.rudder_deg / RUDDER_TRAVEL_DEG,
         flaps: c.flaps_deg / 30.0,
         trim: c.trim,
     }
@@ -148,7 +152,16 @@ pub(crate) fn input(p: &Prepared, c: &Case) -> Input {
         let normal = [fdlibm::sin(alpha), 0.0, -fdlibm::cos(alpha)];
         Ground { normal, datum_height: h * r.span - dot(normal, LEGACY_WING_POINT) }
     });
-    Input { point: [0.0; 3], velocity, rates, density: DENSITY, commands: commands(c), ground, thrust_n: 0.0 }
+    Input {
+        point: [0.0; 3],
+        velocity,
+        rates,
+        density: DENSITY,
+        commands: commands(c),
+        ground,
+        thrust_n: 0.0,
+        gradient: None,
+    }
 }
 
 /// The dynamic pressure of gate 4's flow, Pa.
@@ -193,7 +206,7 @@ mod tests {
         let ends = commands(&Case {
             aileron_deg: 20.0,
             elevator_deg: -25.0,
-            rudder_deg: 25.0,
+            rudder_deg: RUDDER_TRAVEL_DEG,
             flaps_deg: 30.0,
             trim: -1.0,
             ..Case::default()

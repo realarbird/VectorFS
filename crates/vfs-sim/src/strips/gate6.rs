@@ -8,7 +8,7 @@
 //! −2° path. Below the gated range, and the level trims at 120 and 125 kt clean, are reported.
 use vfs_core::math::DEG;
 
-use super::flight::{trim_strips, trim_with};
+use super::flight::{Harness, trim_strips, trim_with};
 use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env, the_harness};
 use super::solve::Status;
 use crate::aircraft::trainer;
@@ -74,8 +74,12 @@ fn grid() -> Vec<Point> {
 #[test]
 #[ignore = "slice gate 6: 50 gated trims and 18 reported, each of the strips and the legacy; run once, in release"]
 fn slice_gate_6_the_strips_trim_across_the_envelope() {
+    gate_6_on(&the_harness());
+}
+
+/// The legacy beside it is always the trainer's, whatever `h` is.
+pub(super) fn gate_6_on(h: &Harness) {
     let a = trainer();
-    let h = the_harness();
     let env = env();
     let mut scratch = h.scratch();
     let points = grid();
@@ -104,7 +108,7 @@ fn slice_gate_6_the_strips_trim_across_the_envelope() {
             ),
             Err(e) => println!("{head} | legacy | | | | | | | | | | failed: {e}"),
         }
-        let strips = trim_strips(&h, &env, &ic, p.flaps, &mut scratch);
+        let strips = trim_strips(h, &env, &ic, p.flaps, &mut scratch);
         let mut why = vec![];
         match &strips {
             Ok((flight, controls, t)) => {

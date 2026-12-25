@@ -87,7 +87,7 @@ fn controls_bits(c: &Controls) -> Vec<u64> {
 }
 
 /// The strips' trim at `kt`, flaps 0, full fuel, level.
-fn trimmed(h: &Harness, env: &EnvironmentSnapshot, kt: f64) -> (Flight, Controls) {
+pub(crate) fn trimmed(h: &Harness, env: &EnvironmentSnapshot, kt: f64) -> (Flight, Controls) {
     let mut scratch = h.scratch();
     let (flight, controls, _) =
         trim_strips(h, env, &condition(kt, FULL_FUEL, 0.0), 0.0, &mut scratch).expect("the strips trim");
@@ -154,7 +154,7 @@ fn airborne(
 
 /// On its gear on the analytic plane at sea level, level, rolling at 10 kt, every gear
 /// compressed by at least 3 cm.
-fn on_the_gear() -> (EnvironmentSnapshot, SimulationState, Controls) {
+pub(crate) fn on_the_gear() -> (EnvironmentSnapshot, SimulationState, Controls) {
     let a = trainer();
     let env = EnvironmentSnapshot { terrain: Arc::new(AnalyticTerrain::new(LAT, LON, 0.0)), ..env() };
     let mut s = create_state(&a, &env, &condition(10.0, FULL_FUEL, 0.0), 0.0).expect("a state");
@@ -175,23 +175,32 @@ fn on_the_gear() -> (EnvironmentSnapshot, SimulationState, Controls) {
     (env, s, c)
 }
 
-#[test]
-fn gate_h_1_the_split_is_the_legacy_without_its_airframe() {
-    let a = trainer();
-    let env = env();
-    // (name, state, controls, at altitude, throttle 0)
+/// A state in the air for item 1: its name, state and controls, whether it's at altitude, and
+/// whether its throttle is 0.
+pub(crate) type Case = (&'static str, SimulationState, Controls, bool, bool);
+
+/// Item 1's states in the air. The fitting tool's gate F2 evaluates them too.
+pub(crate) fn cases(env: &EnvironmentSnapshot) -> Vec<Case> {
     let mut cases = vec![];
-    let level = |kt, alpha, rates, rpm| airborne(&env, kt, (alpha, 0.0, 0.0), rates, (0.7, rpm, 0.0));
+    let level = |kt, alpha, rates, rpm| airborne(env, kt, (alpha, 0.0, 0.0), rates, (0.7, rpm, 0.0));
     let (s, c) = level(60.0, 6.0, [0.01, 0.02, -0.01], 2300.0);
     cases.push(("level 60 kt", s, c, true, false));
     let (s, c) = level(120.0, 0.0, [-0.02, 0.01, 0.03], 2600.0);
     cases.push(("level 120 kt", s, c, true, false));
-    let (s, c) = airborne(&env, 90.0, (3.0, 0.0, 30.0), [0.05, 0.03, 0.08], (0.0, 1800.0, 0.0));
+    let (s, c) = airborne(env, 90.0, (3.0, 0.0, 30.0), [0.05, 0.03, 0.08], (0.0, 1800.0, 0.0));
     cases.push(("30° bank, 90 kt", s, c, true, true));
-    let (s, c) = airborne(&env, 90.0, (3.0, 10.0, 0.0), [-0.1, 0.02, -0.05], (0.0, 1800.0, 0.0));
+    let (s, c) = airborne(env, 90.0, (3.0, 10.0, 0.0), [-0.1, 0.02, -0.05], (0.0, 1800.0, 0.0));
     cases.push(("β 10°, 90 kt", s, c, true, true));
-    let (s, c) = airborne(&env, 70.0, (4.0, 0.0, 0.0), [0.02, -0.03, 0.01], (0.7, 2500.0, 1.0));
+    let (s, c) = airborne(env, 70.0, (4.0, 0.0, 0.0), [0.02, -0.03, 0.01], (0.7, 2500.0, 1.0));
     cases.push(("flaps 30, 70 kt", s, c, true, false));
+    cases
+}
+
+#[test]
+fn gate_h_1_the_split_is_the_legacy_without_its_airframe() {
+    let a = trainer();
+    let env = env();
+    let cases = cases(&env);
     let (ground_env, s, c) = on_the_gear();
 
     let mut failures = vec![];
@@ -241,7 +250,7 @@ fn gate_h_1_the_split_is_the_legacy_without_its_airframe() {
 
 /// The disturbed start: the 90 kt trim with q 0.2 rad/s added, the air turned 5° to the right
 /// (β 5°), and the aileron at 0.3; the memory is the trim's.
-fn disturbed(f: &Flight, c: &Controls) -> (Flight, Controls) {
+pub(crate) fn disturbed(f: &Flight, c: &Controls) -> (Flight, Controls) {
     let mut s = f.state.clone();
     let body = unrotate(s.attitude, s.velocity);
     let (sb, cb) = (vfs_core::fdlibm::oracle::sin(5.0 * DEG), vfs_core::fdlibm::oracle::cos(5.0 * DEG));
@@ -286,16 +295,19 @@ fn own_step(h: &Harness, env: &EnvironmentSnapshot, start: &Flight, c: &Controls
 
 #[test]
 fn gate_h_2_and_3_one_step_is_rk4_at_the_start_s_memory() {
-    let h = the_harness();
+    items_2_and_3_on(&the_harness());
+}
+
+pub(super) fn items_2_and_3_on(h: &Harness) {
     let env = env();
-    let (trim, c0) = trimmed(&h, &env, 90.0);
+    let (trim, c0) = trimmed(h, &env, 90.0);
     let (bumped, c1) = disturbed(&trim, &c0);
     let mut failures = vec![];
     for (name, start, c) in [("trimmed", &trim, &c0), ("disturbed", &bumped, &c1)] {
         let mut scratch = h.scratch();
         let (got, stages) = capturing_stages(|| h.tick(&env, start, c, &mut scratch, PHYSICS_DT));
         let got = got.expect("the tick");
-        let want = own_step(&h, &env, start, c);
+        let want = own_step(h, &env, start, c);
         if state_bits(&got.state) != state_bits(&want.state) {
             failures.push(format!("item 2, {name}: the state isn't the test's RK4's"));
         }
@@ -335,9 +347,12 @@ fn gate_h_2_and_3_one_step_is_rk4_at_the_start_s_memory() {
 
 #[test]
 fn gate_h_4_a_failed_tick_commits_nothing() {
-    let h = the_harness();
+    item_4_on(&the_harness());
+}
+
+pub(super) fn item_4_on(h: &Harness) {
     let env = env();
-    let (trim, c0) = trimmed(&h, &env, 90.0);
+    let (trim, c0) = trimmed(h, &env, 90.0);
     let (start, c) = disturbed(&trim, &c0);
     let mut scratch = h.scratch();
     let clean = h.tick(&env, &start, &c, &mut scratch, PHYSICS_DT).expect("the clean tick");
@@ -375,14 +390,17 @@ fn run(h: &Harness, env: &EnvironmentSnapshot, from: &Flight, c: &Controls, tick
 
 #[test]
 fn gate_h_5_a_flight_resumes_from_json_to_the_bit() {
-    let h = the_harness();
+    item_5_on(&the_harness());
+}
+
+pub(super) fn item_5_on(h: &Harness) {
     let env = env();
-    let (trim, c) = trimmed(&h, &env, 90.0);
-    let straight = run(&h, &env, &trim, &c, 1200);
-    let half = run(&h, &env, &trim, &c, 600);
+    let (trim, c) = trimmed(h, &env, 90.0);
+    let straight = run(h, &env, &trim, &c, 1200);
+    let half = run(h, &env, &trim, &c, 600);
     let json = serde_json::to_string(&half).expect("the flight writes");
     let read: Flight = serde_json::from_str(&json).expect("the flight reads");
-    let resumed = run(&h, &env, &read, &c, 600);
+    let resumed = run(h, &env, &read, &c, 600);
     println!("item 5: {} bytes of JSON at tick 600, t = {} s", json.len(), resumed.state.time);
     assert_eq!(flight_bits(&resumed), flight_bits(&straight), "the resumed flight differs");
 }
@@ -392,11 +410,14 @@ fn gate_h_5_a_flight_resumes_from_json_to_the_bit() {
 
 #[test]
 fn gate_h_6_the_trimmed_start_is_settled() {
-    let h = the_harness();
+    item_6_on(&the_harness());
+}
+
+pub(super) fn item_6_on(h: &Harness) {
     let env = env();
     let mut scratch = h.scratch();
     let (trim, c, t) =
-        trim_strips(&h, &env, &condition(90.0, FULL_FUEL, 0.0), 0.0, &mut scratch).expect("the strips trim");
+        trim_strips(h, &env, &condition(90.0, FULL_FUEL, 0.0), 0.0, &mut scratch).expect("the strips trim");
     let targets = h.targets(&env, &trim.state, &c, &mut scratch).expect("the targets");
     let want = StripAerodynamicsState {
         tail_downwash_mps: targets.tail.clone(),
@@ -460,7 +481,7 @@ fn gate_h_7_refusals_change_nothing() {
 // Item 8: determinism.
 
 /// Item 8's script: flaps 0 to 30 at 1 s and back at 6 s, the elevator 0.1 down from 3 s to 4 s.
-fn scripted(
+pub(crate) fn scripted(
     h: &Harness,
     env: &EnvironmentSnapshot,
     from: &Flight,
@@ -482,11 +503,14 @@ fn scripted(
 
 #[test]
 fn gate_h_8_a_scripted_flight_is_deterministic() {
-    let h = the_harness();
+    item_8_on(&the_harness());
+}
+
+pub(super) fn item_8_on(h: &Harness) {
     let env = env();
-    let (trim, c) = trimmed(&h, &env, 80.0);
-    let first = scripted(&h, &env, &trim, &c);
-    let second = scripted(&h, &env, &trim, &c);
+    let (trim, c) = trimmed(h, &env, 80.0);
+    let first = scripted(h, &env, &trim, &c);
+    let second = scripted(h, &env, &trim, &c);
     let differ = first.iter().zip(&second).position(|(a, b)| a != b);
     println!("item 8: {} ticks each; first difference at {differ:?}", first.len());
     assert_eq!(differ, None, "the two runs differ");

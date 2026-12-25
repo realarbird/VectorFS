@@ -1,0 +1,15 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::fit::runs::f6_diagnosis_nudges --include-ignored --nocapture --test-threads=1
+# commit: fb71cf734b3a37ec14ef9a91068cc14e65a007b6
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-21T22:14:01Z
+
+running 1 test
+test strips::fit::runs::f6_diagnosis_nudges ... figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA: spread 1.5e-9: +1.1e-9 +8.8e-10 +5.0e-10 +2.5e-10 +0.0e0 +1.3e-10 +0.0e0 -3.8e-10 -3.8e-10
+figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C: spread 1.7e-9: -2.1e-10 -7.5e-10 -4.3e-10 -1.2e-9 +0.0e0 +0.0e0 +5.4e-10 -2.1e-10 -6.4e-10
+figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C: spread 2.6e-9: -7.1e-10 +0.0e0 +5.7e-10 -5.7e-10 +0.0e0 -7.1e-10 +0.0e0 +7.1e-10 +1.8e-9
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 410 filtered out; finished in 43.56s
+
+# exit: 0
+# end: 2026-12-21T22:14:45Z

@@ -34,6 +34,8 @@ function parseCli(argv) {
     glbPath: null,
     cockpit: false,
     airport: false,
+    commonKit: false,
+    commonKitDir: null,
     tomlPath: null,
     layoutPath: null,
     lodOfPath: null,
@@ -45,6 +47,11 @@ function parseCli(argv) {
       opts.cockpit = true;
     } else if (a === '--airport') {
       opts.airport = true;
+    } else if (a === '--common-kit') {
+      opts.commonKit = true;
+      if (i + 1 < argv.length && !argv[i + 1].startsWith('-')) {
+        opts.commonKitDir = argv[++i];
+      }
     } else if (a === '--toml') {
       opts.cockpit = true;
       opts.tomlPath = argv[++i];
@@ -65,7 +72,10 @@ function parseCli(argv) {
       throw new Error(`Unknown argument: ${a}`);
     }
   }
-  if (!opts.glbPath && process.env.VFS_ASSETS_OUT) {
+  if (opts.commonKit && !opts.commonKitDir && process.env.VFS_ASSETS_OUT) {
+    opts.commonKitDir = resolve(process.env.VFS_ASSETS_OUT, 'airports/common/kit');
+  }
+  if (!opts.commonKit && !opts.glbPath && process.env.VFS_ASSETS_OUT) {
     opts.glbPath = resolve(
       process.env.VFS_ASSETS_OUT,
       opts.airport
@@ -75,10 +85,10 @@ function parseCli(argv) {
           : 'trainer180/trainer180_exterior.glb',
     );
   }
-  if (opts.glbPath && basename(opts.glbPath).toLowerCase().includes('cockpit')) {
+  if (!opts.commonKit && opts.glbPath && basename(opts.glbPath).toLowerCase().includes('cockpit')) {
     opts.cockpit = true;
   }
-  if (opts.glbPath && basename(opts.glbPath).toLowerCase().includes('kjac')) {
+  if (!opts.commonKit && opts.glbPath && basename(opts.glbPath).toLowerCase().includes('kjac')) {
     opts.airport = true;
   }
   if (opts.cockpit && !opts.tomlPath) {
@@ -1084,15 +1094,124 @@ async function validateAirport(opts) {
   console.log(`  Scene geometry:   ${meshes.length} meshes, ${totalVertices} vertices, ${totalTriangles} triangles`);
 }
 
-const cli = parseCli(process.argv.slice(2));
-if (!cli.glbPath) {
-  console.error(
-    'usage: node assets-src/tools/validate-glb.mjs <path/to/model.glb> [--cockpit] [--toml <interaction_map.toml>] [--airport] [--layout <layout.toml>] [--lod-of <lod0.glb> --expect-ratio <min:max>]',
-  );
-  process.exit(2);
+async function validateCommonKit(opts) {
+  const { stat } = await import('node:fs/promises');
+  const dir = opts.commonKitDir;
+  if (!dir) {
+    console.error('usage: node assets-src/tools/validate-glb.mjs --common-kit [dir]');
+    process.exit(2);
+  }
+  const MAX_TOTAL_BYTES = 1_500_000;
+  const specs = [
+    { id: 'common_windsock', triBudget: 600, joint: 'windsock_swivel' },
+    { id: 'common_beacon_tower', triBudget: 1200, joint: 'beacon_head' },
+    { id: 'common_atc_tower', triBudget: 4500, joint: 'beacon_head' },
+    { id: 'common_ga_hangar', triBudget: 2500, joint: null },
+    { id: 'common_fuel_farm', triBudget: 1500, joint: null },
+    { id: 'common_terminal_bay', triBudget: 3000, joint: null },
+  ];
+  const errors = [];
+  let totalBytes = 0;
+  const summary = [];
+
+  for (const spec of specs) {
+    const glbPath = resolve(dir, `${spec.id}.glb`);
+    let fileStat;
+    try {
+      fileStat = await stat(glbPath);
+    } catch {
+      errors.push(`Missing common kit GLB: ${glbPath}`);
+      continue;
+    }
+    totalBytes += fileStat.size;
+    let gltf;
+    try {
+      ({ gltf } = await loadGlb(glbPath));
+    } catch (err) {
+      errors.push(`${spec.id}.glb: ${err.message}`);
+      continue;
+    }
+
+    for (const extList of [gltf.extensionsUsed ?? [], gltf.extensionsRequired ?? []]) {
+      if (extList.includes('KHR_texture_transform')) {
+        errors.push(`${spec.id}.glb: forbidden extension KHR_texture_transform present`);
+      }
+    }
+
+    const meshes = gltf.meshes ?? [];
+    const materials = gltf.materials ?? [];
+    const accessors = gltf.accessors ?? [];
+    if (meshes.length === 0) errors.push(`${spec.id}.glb: has zero meshes`);
+    if (materials.length === 0) errors.push(`${spec.id}.glb: has zero materials`);
+    for (let mi = 0; mi < materials.length; mi++) {
+      if (!materials[mi].pbrMetallicRoughness) {
+        errors.push(`${spec.id}.glb: material ${mi} (${materials[mi].name ?? 'unnamed'}) lacks pbrMetallicRoughness`);
+      }
+    }
+
+    let tris = 0;
+    for (const mesh of meshes) {
+      for (const prim of mesh.primitives ?? []) {
+        if (prim.material == null || prim.material < 0 || prim.material >= materials.length) {
+          errors.push(`${spec.id}.glb: mesh ${mesh.name ?? 'unnamed'} has invalid material index ${prim.material}`);
+        }
+        if (prim.indices != null) {
+          tris += Math.floor((accessors[prim.indices]?.count ?? 0) / 3);
+        } else if (prim.attributes?.POSITION != null) {
+          tris += Math.floor((accessors[prim.attributes.POSITION]?.count ?? 0) / 3);
+        }
+      }
+    }
+    if (tris <= 0 || tris > spec.triBudget) {
+      errors.push(`${spec.id}.glb: triangle count ${tris} outside 1..=${spec.triBudget}`);
+    }
+
+    if (spec.joint) {
+      const node = (gltf.nodes ?? []).find((n) => n.name === spec.joint);
+      if (!node) {
+        errors.push(`${spec.id}.glb: missing required articulated joint node '${spec.joint}'`);
+      } else {
+        const rot = node.rotation ?? [0, 0, 0, 1];
+        const idRot = [0, 0, 0, 1];
+        const rotErr = Math.max(...rot.map((v, i) => Math.abs(v - idRot[i])));
+        if (rotErr > 1e-5) {
+          errors.push(`${spec.id}.glb: joint '${spec.joint}' rotation ${JSON.stringify(rot)} != identity`);
+        }
+        const scl = node.scale ?? [1, 1, 1];
+        const sclErr = Math.max(...scl.map((v) => Math.abs(v - 1)));
+        if (sclErr > 1e-5) {
+          errors.push(`${spec.id}.glb: joint '${spec.joint}' scale ${JSON.stringify(scl)} != unit`);
+        }
+      }
+    }
+
+    summary.push(`  ${spec.id}.glb: ${fileStat.size} bytes, ${tris}/${spec.triBudget} tris, ${materials.length} mats${spec.joint ? `, joint=${spec.joint}` : ''}`);
+  }
+
+  if (totalBytes > MAX_TOTAL_BYTES) {
+    errors.push(`Total common kit size ${totalBytes} bytes exceeds ${MAX_TOTAL_BYTES} byte budget`);
+  }
+
+  if (errors.length > 0) {
+    console.error('Common kit GLB Gate 6.4 FAILED:');
+    for (const e of errors) console.error(`  - ${e}`);
+    process.exit(1);
+  }
+
+  console.log(`Common kit GLB Gate 6.4 PASSED: ${dir}`);
+  for (const line of summary) console.log(line);
+  console.log(`  Total: ${totalBytes}/${MAX_TOTAL_BYTES} bytes`);
 }
 
-if (cli.airport) {
+const cli = parseCli(process.argv.slice(2));
+if (cli.commonKit) {
+  await validateCommonKit(cli);
+} else if (!cli.glbPath) {
+  console.error(
+    'usage: node assets-src/tools/validate-glb.mjs <path/to/model.glb> [--cockpit] [--toml <interaction_map.toml>] [--airport] [--layout <layout.toml>] [--common-kit [dir]] [--lod-of <lod0.glb> --expect-ratio <min:max>]',
+  );
+  process.exit(2);
+} else if (cli.airport) {
   await validateAirport(cli);
 } else if (cli.cockpit) {
   await validateCockpit(cli);

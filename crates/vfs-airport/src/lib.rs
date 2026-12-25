@@ -8,6 +8,7 @@
 mod builder;
 mod geometry;
 pub mod kit;
+mod kit_procedural;
 mod turf;
 
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -30,8 +31,10 @@ pub use geometry::{
     reciprocal,
 };
 pub use kit::{
-    KJAC_LAYOUT_TOML, KitError, Layout, LayoutCatalogueDelta, PlacedStructure, RunwayFrame, RunwaySpec,
-    StructureFootprint, StructureSpec, model_to_ecef_rotation, place_kit, place_kjac_kit,
+    BuildingFootprint, EmissionProfile, FEATURED_AIRPORT_ICAOS, KJAC_LAYOUT_TOML, KitError, Layout,
+    LayoutCatalogueDelta, PavementObstacles, PlacedStructure, RunwayFrame, RunwaySpec, StructureFootprint,
+    StructureSpec, is_featured_airport, layout_for, model_to_ecef_rotation, place_kit, place_kjac_kit,
+    procedural_kit, procedural_kit_with_obstacles, resolve_kit_glb_for_schema, resolve_kit_glb_path,
 };
 
 const AIRPORT_WGSL: Shader = vfs_render::shader!("airport.wgsl");

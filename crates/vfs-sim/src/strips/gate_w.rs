@@ -11,8 +11,10 @@ use super::cases::{COUNTS, Case, at_counts, dynamic_pressure, gate_4, input as c
 use super::checks::{Grid, coefficients, flight, ground_at};
 use super::evaluate::{Commands, Downwash, Input, Scratch, Settings, evaluate_with, try_evaluate_with};
 use super::fade::record_bits;
+use super::flight::Harness;
+use super::gate_h::the_harness;
 use super::gate3::{Symmetry, mirrored};
-use super::gate5::{all_bits, as_memory, near, the_profile};
+use super::gate5::{all_bits, as_memory, near};
 use super::geometry::{FIN, Prepared, Propwash, TAIL, prepare};
 use super::lag::{targets, try_targets};
 use super::legacy::Legacy;
@@ -36,22 +38,38 @@ fn report(failures: &[String]) {
 /// Moved by the flaps' profile commit, whose cases include flaps 30° (m7-strip-flaps.md, section
 /// 5). It was ae20f2bc…, which 07d11e08's tree still gives with the old profile; the new digest
 /// is item 1's on 07d11e08 with the new profile file copied in, the same at both thrusts.
-const STEP_2_SHA256: &str = "0e62fcb6e1271d5d2d583f71375a2eb37f9d620d0ba945ac4635ca6eb8dbd9ae";
+///
+/// Moved again by the rudder's certified travel, which eight of the cases reach
+/// (m7-control-travels.md). It was 0e62fcb6…, which 07d11e08 still gives with the approved
+/// profile and cases; the new digest is 07d11e08's with the new profile and `cases.rs` copied in.
+const STEP_2_SHA256: &str = "51b8b93f98989d1ee0f1547c48f81d3d22ec67b23dd2854da84cc4634be9614e";
 
 // Item 1. Zero thrust is step 2.
 #[test]
 fn gate_w_item_1_zero_thrust_is_step_2() {
-    let (_, p) = the_profile();
+    let (digests, mut f) = item_1_on(&the_harness());
+    for (thrust, digest) in digests {
+        if digest != STEP_2_SHA256 {
+            f.push(format!("thrust {thrust}: the outputs' digest {digest} isn't step 2's {STEP_2_SHA256}"));
+        }
+    }
+    report(&f);
+}
+
+/// Each thrust with its outputs' digest, and every case where a Δu isn't 0.0.
+pub(super) fn item_1_on(h: &Harness) -> (Vec<(f64, String)>, Vec<String>) {
+    let p = &h.p;
+    let mut digests = Vec::new();
     let free: Vec<Case> = gate_4().into_iter().filter(|c| c.height.is_none()).collect();
     assert_eq!(free.len(), 87);
     let mut f = Vec::new();
     for thrust in [0.0, -500.0] {
         let mut hash = Sha256::new();
         for (name, settings) in formulations() {
-            let mut s = Scratch::new(&p);
+            let mut s = Scratch::new(p);
             for case in &free {
-                let input = Input { thrust_n: thrust, ..case_input(&p, case) };
-                let out = evaluate_with(&p, &settings, &input, Downwash::Instant, &mut s);
+                let input = Input { thrust_n: thrust, ..case_input(p, case) };
+                let out = evaluate_with(p, &settings, &input, Downwash::Instant, &mut s);
                 if s.increment.iter().flatten().any(|&du| du.to_bits() != 0.0f64.to_bits()) {
                     f.push(format!("{name}, thrust {thrust}: {}: a Δu isn't 0.0", case.name));
                 }
@@ -65,11 +83,9 @@ fn gate_w_item_1_zero_thrust_is_step_2() {
         }
         let digest = format!("{:x}", hash.finalize());
         println!("item 1, thrust {thrust}: {digest}");
-        if digest != STEP_2_SHA256 {
-            f.push(format!("thrust {thrust}: the outputs' digest {digest} isn't step 2's {STEP_2_SHA256}"));
-        }
+        digests.push((thrust, digest));
     }
-    report(&f);
+    (digests, f)
 }
 
 // Item 2. Momentum theory.
@@ -198,12 +214,15 @@ fn nearby(p: &Prepared, case: &Case, thrust: f64) -> Input {
 // Item 4. Symmetry with thrust.
 #[test]
 fn gate_w_item_4_symmetry_with_thrust() {
-    let (d, _) = profile::strip_profile();
-    let a = trainer();
+    item_4_on(&the_harness());
+}
+
+pub(super) fn item_4_on(h: &Harness) {
+    let (d, a) = (&h.d, &h.a);
     let q = dynamic_pressure();
     let mut f = Vec::new();
     for (wing, tail, fin) in COUNTS {
-        let p = prepare(&at_counts(&d, wing, tail, fin), a.wing_area, a.prop_diameter).unwrap();
+        let p = prepare(&at_counts(d, wing, tail, fin), a.wing_area, a.prop_diameter).unwrap();
         let mut s = Scratch::new(&p);
         for (name, settings) in formulations() {
             let mut sym = Symmetry::default();
@@ -231,14 +250,18 @@ fn gate_w_item_4_symmetry_with_thrust() {
 // Item 5. Finiteness.
 #[test]
 fn gate_w_item_5_finiteness_with_thrust() {
-    let (_, p) = the_profile();
-    let full = Legacy::new().static_thrust();
+    item_5_on(&the_harness());
+}
+
+pub(super) fn item_5_on(h: &Harness) {
+    let p = &h.p;
+    let full = Legacy::new().static_thrust_of(h);
     let speeds: [f64; 10] = [-20.0, -10.0, -5.0, 0.0, 5.0, 10.0, 20.0, 40.0, 60.0, 80.0];
     let rates = Grid::gate().rates;
     let mut f = Vec::new();
     let mut count = 0;
     for (name, settings) in formulations() {
-        let mut s = Scratch::new(&p);
+        let mut s = Scratch::new(p);
         for fraction in [0.0, 0.25, 0.5, 0.75, 1.0] {
             let thrust = fraction * full;
             for u in speeds {
@@ -249,10 +272,10 @@ fn gate_w_item_5_finiteness_with_thrust() {
                         velocity: [u, 0.0, 0.0],
                         rates: hat.map(|r| r * scale),
                         thrust_n: thrust,
-                        ..flight(&p, 0.0, 0.0, 1.0, 0.0, Commands::default())
+                        ..flight(p, 0.0, 0.0, 1.0, 0.0, Commands::default())
                     };
                     let at = format!("{name}: thrust {thrust:.1}, u {u}, Ω̂ {hat:?}");
-                    let t = match try_targets(&p, &settings, &input, &mut s) {
+                    let t = match try_targets(p, &settings, &input, &mut s) {
                         Ok(t) => t,
                         Err(e) => {
                             f.push(format!("{at}: the targets failed closed: {e}"));
@@ -265,7 +288,7 @@ fn gate_w_item_5_finiteness_with_thrust() {
                     }
                     let m = as_memory(&t);
                     for downwash in [Downwash::Instant, Downwash::Lagged(&m)] {
-                        match try_evaluate_with(&p, &settings, &input, downwash, &mut s) {
+                        match try_evaluate_with(p, &settings, &input, downwash, &mut s) {
                             Ok(out) => {
                                 let solves = out.solves.iter().flat_map(|r| [r.residual, r.residual_half]);
                                 let all = all_bits(&out, &s).into_iter().map(f64::from_bits).chain(solves);
@@ -289,46 +312,49 @@ fn gate_w_item_5_finiteness_with_thrust() {
 // Item 6. Determinism, with thrust and memory.
 #[test]
 fn gate_w_item_6_determinism_with_thrust_and_memory() {
-    let (d, p) = the_profile();
-    let a = trainer();
+    item_6_on(&the_harness());
+}
+
+pub(super) fn item_6_on(h: &Harness) {
+    let (d, p, a) = (&h.d, &h.p, &h.a);
     let mut f = Vec::new();
     for (name, settings) in formulations() {
         let mut input = flight(
-            &p,
+            p,
             12.0 * DEG,
             7.0 * DEG,
             33.0,
             0.15,
             Commands { elevator: 0.3, aileron: -0.4, rudder: 0.6, trim: 0.2, flaps: 0.5 },
         );
-        input.ground = Some(ground_at(&p, 0.4 * p.reference.span, 10.0 * DEG));
+        input.ground = Some(ground_at(p, 0.4 * p.reference.span, 10.0 * DEG));
         input.thrust_n = 800.0;
         let near = Input {
             velocity: [input.velocity[0], input.velocity[1] - 1.0, input.velocity[2] + 1.0],
             ..input
         };
-        let mut s = Scratch::new(&p);
-        let m = as_memory(&targets(&p, &settings, &near, &mut s));
+        let mut s = Scratch::new(p);
+        let m = as_memory(&targets(p, &settings, &near, &mut s));
         let once = |p: &Prepared, s: &mut Scratch| {
             let out = evaluate_with(p, &settings, &input, Downwash::Lagged(&m), s);
             all_bits(&out, s)
         };
-        let first = once(&p, &mut s);
-        if once(&p, &mut s) != first {
+        let first = once(p, &mut s);
+        if once(p, &mut s) != first {
             f.push(format!("{name}: the same input twice gave different bits"));
         }
         for mut other in [
-            flight(&p, -30.0 * DEG, 0.0, 60.0, -0.3, Commands::default()),
-            flight(&p, 80.0 * DEG, 20.0 * DEG, 5.0, 0.4, Commands::default()),
+            flight(p, -30.0 * DEG, 0.0, 60.0, -0.3, Commands::default()),
+            flight(p, 80.0 * DEG, 20.0 * DEG, 5.0, 0.4, Commands::default()),
         ] {
             other.thrust_n = 1600.0;
-            evaluate_with(&p, &settings, &other, Downwash::Lagged(&m), &mut s);
-            targets(&p, &settings, &other, &mut s);
+            evaluate_with(p, &settings, &other, Downwash::Lagged(&m), &mut s);
+            targets(p, &settings, &other, &mut s);
         }
-        if once(&p, &mut s) != first {
+        if once(p, &mut s) != first {
             f.push(format!("{name}: other evaluations between changed the bits"));
         }
-        let fresh = prepare(&d, a.wing_area, a.prop_diameter).unwrap();
+        let fresh = prepare(d, a.wing_area, a.prop_diameter).unwrap();
         let mut t = Scratch::new(&fresh);
         if once(&fresh, &mut t) != first {
             f.push(format!("{name}: a freshly prepared definition gave different bits"));

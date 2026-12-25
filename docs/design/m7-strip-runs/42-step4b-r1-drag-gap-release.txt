@@ -1,0 +1,19 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact strips::gate7::report_7_r1_the_drag_gap --include-ignored --nocapture --test-threads=1
+# commit: cc5c9531aaf5260fb76e335909934f20610df198
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-15T23:15:25Z
+
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (/home/user/vfs2-target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::gate7::report_7_r1_the_drag_gap ... strips: climb at 74 KCAS, sea level: γ 7.02° (throttle 0.99989, 2467 RPM), TAS 74.00 kt, 916 fpm, against 730 fpm
+strips: top speed at 8,000 ft: 132.1 KCAS, 148.7 KTAS at 2896 RPM (throttle 0.99980), against 124 KTAS at 2,700 RPM
+legacy: climb at 74 KCAS, sea level: γ 5.83° (throttle 0.99987, 2467 RPM), TAS 74.00 kt, 761 fpm, against 730 fpm
+legacy: top speed at 8,000 ft: 110.7 KCAS, 124.7 KTAS at 2694 RPM (throttle 0.99972), against 124 KTAS at 2,700 RPM
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 345 filtered out; finished in 0.17s
+
+
+# end: 2026-12-15T23:15:26Z, 1 s, exit 0
