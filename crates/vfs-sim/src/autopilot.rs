@@ -267,3 +267,62 @@ impl Autopilot {
         Ok(output)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::aircraft::trainer;
+    use crate::sensors::read_sensors;
+    use crate::terrain::AnalyticTerrain;
+    use crate::trim::{InitialCondition, create_state};
+
+    const DT: f64 = 1.0 / 120.0;
+
+    /// The kept angle after each of `climbs`, held for 60 s: the climbs flown, m/s, with a level
+    /// altitude hold asked for and the pitch flown always the pitch wanted.
+    fn followed(law: Law, climbs: &[f64]) -> Vec<f64> {
+        let a = trainer();
+        let at = InitialCondition { altitude_msl: 1_000.0, airspeed: 46.0, ..Default::default() };
+        let env = EnvironmentSnapshot {
+            terrain: std::sync::Arc::new(AnalyticTerrain::new(at.lat, at.lon, 0.0)),
+            weather: Weather::default(),
+            utc: 0.0,
+            turbulence_seed: 172,
+        };
+        let state = create_state(&a, &env, &at, 0.0).unwrap();
+        let input = Controls::default();
+        let mut s = read_sensors(&state, &input, &env, &a).unwrap();
+        let mut command = AutopilotCommand {
+            enabled: true,
+            vertical_mode: VerticalMode::VerticalSpeed,
+            ..Default::default()
+        };
+        let mut ap = Autopilot::new();
+        ap.set_law(law);
+        let mut after = vec![];
+        for climb in climbs {
+            s.vertical_speed = *climb;
+            for _ in 0..7_200 {
+                s.pitch = clamp(ap.alpha, LOWEST_PITCH, HIGHEST_PITCH);
+                ap.update(&mut command, &input, &s, DT).unwrap();
+            }
+            after.push(ap.alpha / DEG);
+        }
+        assert!(command.enabled);
+        after
+    }
+
+    /// In air that it can't climb or sink through, the kept angle goes to the pitch's limit and no
+    /// further, so once the air is still it comes off the limit at once.
+    #[test]
+    fn the_kept_angle_stops_at_the_pitch_s_limits_and_comes_back() {
+        let [sinking, climbing] = followed(Law::FollowedAngle, &[-5.0, 5.0])[..] else { panic!() };
+        assert!((sinking - 15.0).abs() < 0.01 && (climbing + 10.0).abs() < 0.01, "{sinking} {climbing}");
+        // As fast off the limit as onto it: 0.1 m/s at 46 m/s is 0.12°, a 5 s part of it each second.
+        let [_, off] = followed(Law::FollowedAngle, &[-5.0, 0.1])[..] else { panic!() };
+        assert!(off < 15.0 - 1.0 && off > 15.0 - 2.0, "{off}");
+        // The first law keeps what it had.
+        let [first, then] = followed(Law::KeptAngle, &[-5.0, 5.0])[..] else { panic!() };
+        assert_eq!(first.to_bits(), then.to_bits());
+    }
+}
