@@ -19,6 +19,7 @@ mod fin_upright;
 mod full_scale;
 mod pitch_in_the_turn;
 mod script2;
+mod shielding;
 mod skid;
 
 // The aircraft.
