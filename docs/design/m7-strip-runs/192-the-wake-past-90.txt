@@ -1,0 +1,58 @@
+# command: cargo test --release --locked -p vfs-sim --lib the_wake_past_90 -- --ignored --nocapture
+# on: 34c82031
+
+running 1 test
+parked, from 120°
+  today's  largest circulation  +7.989 m²/s; wake at the tail  +0.297, the fin  +0.001 m/s; tail x    +0.5, z    +6.6 N; fin y  -166.2 N
+  A's      largest circulation  +0.103 m²/s; wake at the tail  +0.002, the fin  +0.001 m/s; tail x    +1.1, z    -2.0 N; fin y  -166.2 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x    +1.1, z    -2.0 N; fin y  -166.2 N
+  B's      largest circulation  -0.999 m²/s; wake at the tail  -0.007, the fin  -0.011 m/s; tail x    +1.1, z    -2.0 N; fin y  -166.6 N
+parked, from 135°
+  today's  largest circulation +11.275 m²/s; wake at the tail  +0.420, the fin  +0.000 m/s; tail x    +1.2, z   +10.5 N; fin y  -133.0 N
+  A's      largest circulation  +0.101 m²/s; wake at the tail  +0.002, the fin  +0.001 m/s; tail x    +2.2, z    -6.5 N; fin y  -133.0 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x    +2.2, z    -6.5 N; fin y  -133.1 N
+  B's      largest circulation  -1.214 m²/s; wake at the tail  -0.010, the fin  -0.009 m/s; tail x    +2.2, z    -6.8 N; fin y  -133.3 N
+parked, from 150°
+  today's  largest circulation +13.796 m²/s; wake at the tail  +0.514, the fin  +0.000 m/s; tail x    +1.9, z   +14.4 N; fin y   -87.9 N
+  A's      largest circulation  +0.097 m²/s; wake at the tail  +0.003, the fin  +0.001 m/s; tail x    +3.4, z   -11.0 N; fin y   -87.8 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x    +3.4, z   -11.1 N; fin y   -87.9 N
+  B's      largest circulation  -1.350 m²/s; wake at the tail  -0.012, the fin  -0.006 m/s; tail x    +3.3, z   -11.6 N; fin y   -88.0 N
+parked, from 165°
+  today's  largest circulation +15.377 m²/s; wake at the tail  +0.573, the fin  +0.000 m/s; tail x    +2.2, z   +17.2 N; fin y   -30.1 N
+  A's      largest circulation  +0.088 m²/s; wake at the tail  +0.003, the fin  +0.000 m/s; tail x    +4.4, z   -14.3 N; fin y   -30.1 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x    +4.4, z   -14.4 N; fin y   -30.1 N
+  B's      largest circulation  -1.394 m²/s; wake at the tail  -0.014, the fin  -0.003 m/s; tail x    +4.5, z   -15.2 N; fin y   -30.2 N
+parked, from 180°
+  today's  largest circulation +15.912 m²/s; wake at the tail  +0.593, the fin  +0.000 m/s; tail x    +2.5, z   +18.3 N; fin y   +36.6 N
+  A's      largest circulation  +0.075 m²/s; wake at the tail  +0.003, the fin  +0.000 m/s; tail x    +4.6, z   -15.5 N; fin y   +36.6 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x    +4.6, z   -15.6 N; fin y   +36.6 N
+  B's      largest circulation  -1.343 m²/s; wake at the tail  -0.014, the fin  -0.000 m/s; tail x    +4.7, z   -16.5 N; fin y   +36.6 N
+in the air, α 100°
+  today's  largest circulation +15.907 m²/s; wake at the tail  +1.281, the fin  +0.000 m/s; tail x   +28.1, z  -459.3 N; fin y   -20.5 N
+  A's      largest circulation +15.427 m²/s; wake at the tail  +1.242, the fin  +0.000 m/s; tail x   +28.3, z  -462.3 N; fin y   +26.2 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x   +34.6, z  -564.7 N; fin y   -93.4 N
+  B's      largest circulation  -3.661 m²/s; wake at the tail  -0.313, the fin  -0.000 m/s; tail x   +36.3, z  -592.1 N; fin y   +14.0 N
+in the air, α 120°
+  today's  largest circulation +15.908 m²/s; wake at the tail  +1.281, the fin  +0.000 m/s; tail x   +26.1, z  -415.7 N; fin y   +28.1 N
+  A's      largest circulation +11.929 m²/s; wake at the tail  +0.961, the fin  +0.000 m/s; tail x   +27.5, z  -438.4 N; fin y   +42.2 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x   +31.7, z  -510.9 N; fin y   -70.8 N
+  B's      largest circulation  -9.126 m²/s; wake at the tail  -0.743, the fin  -0.000 m/s; tail x   +35.6, z  -570.4 N; fin y  -180.9 N
+in the air, α 135°
+  today's  largest circulation +15.909 m²/s; wake at the tail  +1.281, the fin  +0.000 m/s; tail x   +22.2, z  -341.4 N; fin y   -20.3 N
+  A's      largest circulation  +7.952 m²/s; wake at the tail  +0.640, the fin  +0.000 m/s; tail x   +24.8, z  -381.7 N; fin y  +173.1 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x   +27.2, z  -424.7 N; fin y   -68.9 N
+  B's      largest circulation -10.228 m²/s; wake at the tail  -0.823, the fin  -0.000 m/s; tail x   +30.9, z  -482.7 N; fin y  -207.2 N
+in the air, α 150°
+  today's  largest circulation +15.911 m²/s; wake at the tail  +1.281, the fin  +0.000 m/s; tail x   +16.3, z  -226.4 N; fin y  +166.3 N
+  A's      largest circulation  +3.976 m²/s; wake at the tail  +0.320, the fin  +0.000 m/s; tail x   +19.7, z  -280.8 N; fin y  +126.4 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x   +20.6, z  -299.8 N; fin y   -62.4 N
+  B's      largest circulation  -8.590 m²/s; wake at the tail  -0.682, the fin  -0.000 m/s; tail x   +23.3, z  -341.5 N; fin y  -143.1 N
+in the air, α 165°
+  today's  largest circulation +15.912 m²/s; wake at the tail  +1.281, the fin  +0.000 m/s; tail x    +7.7, z   -70.4 N; fin y   +29.5 N
+  A's      largest circulation  +1.065 m²/s; wake at the tail  +0.086, the fin  -0.000 m/s; tail x   +11.6, z  -135.8 N; fin y   -32.2 N
+  none     largest circulation  +0.000 m²/s; wake at the tail  +0.000, the fin  +0.000 m/s; tail x   +11.8, z  -140.6 N; fin y   -50.5 N
+  B's      largest circulation  -4.650 m²/s; wake at the tail  -0.359, the fin  -0.000 m/s; tail x   +12.8, z  -160.6 N; fin y   +17.3 N
+test strips::jump_180::the_wake_past_90 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 672 filtered out; finished in 0.01s
+
