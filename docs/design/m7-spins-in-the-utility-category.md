@@ -23,7 +23,8 @@ All at 998 kg, with the CG at the wing's quarter chord. That's 25% of the mean c
 
 - **How the CG gets there:** the airframe is moved along the body and the mass isn't, as `spin_entries.rs` does for its 905 kg copy. So the loads on the airframe are the same, and only the point they turn about moves.
 - **The inertia stays today's,** to about 1 kg·m², since the weight taken out sits at the datum. A real 172S in this category flies with its back seats and baggage empty, so its pitch and yaw inertia should be lower than ours. By how much, I have no source for.
-- **Why the third loading:** gate 7's two are extremes. In today's flights **the spins that stick are the light ones, though their CG is slightly farther forward.** What differs is the fuel in the wings, which adds half again to the roll inertia. So the CG may not be the whole story, and two people with a bit over half fuel is how this airplane would really be spun.
+- **Why the third loading:** gate 7's two are extremes.
+- **The CG may not be the whole story.** In today's flights **the spins that stick are the light ones, though their CG is slightly farther forward.** What differs is the fuel in the wings, which adds half again to the roll inertia. Two people with a bit over half fuel is nearer to how this airplane would really be spun.
 
 ## The flights
 
@@ -44,7 +45,8 @@ Gate 7 revision 1's own pilot and script, on the profile as it is now.
 ## What is read
 
 1. **Turns to stop** from the first recovery action, for the spins of one turn, against a quarter turn.
-2. **"A spiral by itself"**, for the spins of three and six turns, fixed now. It's one if, before the first recovery action, three of the record's half-second rows in a line have all of these: α under 16°, where the wing section's lift peaks; EAS at least 10 kt over its value at the end of the first turn; and n_z above its value there.
+2. **"A spiral by itself"**, for the spins of three and six turns, fixed now.
+    It's one if, before the first recovery action, three of the record's half-second rows in a line have all of these: α under 16°, where the wing section's lift peaks; EAS at least 10 kt over its value at the end of the first turn; and n_z above its value there.
 3. At the end of the pro-spin: α, the turn rate, EAS and n_z, beside today's loading from run 160.
 
 ## Predictions

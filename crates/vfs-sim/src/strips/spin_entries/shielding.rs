@@ -19,14 +19,14 @@ use super::*;
 /// A fin in three stations, m from the tailplane's root leading edge in the body's axes: up, the
 /// leading edge aft and the chord. Its panels have 3 and 5 strips. Then the rudder's share of the chord, and
 /// the rudder below the tailplane: its area, m², and its middle, aft and up.
-struct Fin {
+pub(super) struct Fin {
     stations: [[f64; 3]; 3],
     rudder: f64,
     low: [f64; 3],
 }
 
 /// The 172S handbook's, and that of CR-3097's model at full scale.
-const DRAWN: Fin = Fin {
+pub(super) const DRAWN: Fin = Fin {
     stations: [[0.19, 0.159, 1.121], [0.69625, 0.284, 1.140], [1.54, 1.000, 0.663]],
     rudder: 0.325,
     low: [0.079, 1.022, -0.008],
@@ -44,7 +44,7 @@ fn tailplane(h: &Harness) -> (Vec3, f64) {
 }
 
 /// The harness with `fin` in place of its own.
-fn with_fin(fin: &Fin) -> Harness {
+pub(super) fn with_fin(fin: &Fin) -> Harness {
     let h = the_harness();
     let (nose, _) = tailplane(&h);
     let mut d = h.d.clone();
@@ -90,14 +90,14 @@ fn edges(h: &Harness) -> Vec<Edges> {
 }
 
 /// The wake over `h`'s fin.
-fn the_wake(h: &Harness) -> Wake {
+pub(super) fn the_wake(h: &Harness) -> Wake {
     let (nose, chord) = tailplane(h);
     let stall = h.p.polars[h.p.systems[TAIL].strips[0].polar].alpha_max / DEG;
     Wake::new(nose, chord, stall, &edges(h))
 }
 
 /// The rudder below the tailplane, turning as far as the profile's rudder.
-fn the_plate(h: &Harness, fin: &Fin) -> Plate {
+pub(super) fn the_plate(h: &Harness, fin: &Fin) -> Plate {
     let ([x, y, z], _) = tailplane(h);
     let [area, aft, up] = fin.low;
     let own = h.d.surfaces.iter().find(|s| s.kind == LiftingSurfaceKind::Fin).expect("a fin");
@@ -105,7 +105,7 @@ fn the_plate(h: &Harness, fin: &Fin) -> Plate {
 }
 
 /// `run` with `wake` over the fin and `plate` below the tailplane.
-fn behind<R>(wake: Option<Wake>, plate: Option<Plate>, run: impl FnOnce() -> R) -> R {
+pub(super) fn behind<R>(wake: Option<Wake>, plate: Option<Plate>, run: impl FnOnce() -> R) -> R {
     WAKE.with(|w| *w.borrow_mut() = wake);
     PLATE.with(|p| p.set(plate));
     let out = run();
@@ -381,7 +381,7 @@ fn f_per(h: &Harness, env: &EnvironmentSnapshot, s: &SimulationState, c: &Contro
 }
 
 /// `run` with the whole-wind rule on `which`, from the oncoming wind, at the true angle or not.
-fn ruled<R>(which: [bool; 3], true_angle: bool, run: impl FnOnce() -> R) -> R {
+pub(super) fn ruled<R>(which: [bool; 3], true_angle: bool, run: impl FnOnce() -> R) -> R {
     ONCOMING.with(|x| x.set(true));
     TRUE_ANGLE.with(|x| x.set(true_angle));
     ON.with(|x| x.set(which));
