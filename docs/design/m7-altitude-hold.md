@@ -126,3 +126,33 @@ where the airplane has them.
 idle from 90 kt, level, on both laws, and report the time and speed at which each lets go. It's reported and not gated.
 
 **Expected, beyond the predictions above:** AH4 passes. In AH7 the 10 m/s flights are the ones I'm least sure of: with the speed held, a strong sink takes the speed down, and the autopilot may let go under both laws.
+
+## The first runs (25 December, `dcfff03e`, outputs in m7-altitude-hold-runs/, committed before they were read)
+
+| Gate | Law 2 | Law 1, beside it |
+| --- | --- | --- |
+| **AH2, passes** | At most 18 ft off, in the 20 flights that are read. The 4 that slow to 50 kt are ended by the autopilot under both laws, so they're listed | 101 to 283 ft off, but for one of 4 ft |
+| **AH3, not read yet** | The test stopped itself: some flights never came near the altitude in 300 s, and the test had no rule for that. No number of AH3's was printed | the same |
+| **AH4, passes** | At most 17 ft off in the turn and 7 ft after | 38 to 52 ft, and 10 ft |
+| **AH5, no swing, passes** in AH2 and AH4 | None grows | none |
+| **AH5, in turbulence, fails** in all 8 | The elevator's root mean square about its mean is 1.14 to 1.18 times law 1's on the trainer and 1.27 to 1.50 times on the strips. From tick to tick it's 0.98 to 1.04 times on the trainer, and 0.28 to 0.50 on the strips | |
+| **AH6, passes** | At most 0.5 ft off | 68 to 73 ft off |
+| **AH7, fails** in 3 of 8 | After 30 s in air rising at 10 m/s at 90 kt it goes 80 ft past (trainer) and 73 ft (strips), where 50 is allowed. After sinking air at 90 kt the trainer's autopilot lets go under law 2 only. The other 4 let go under both laws | It doesn't go past, but it was 681 ft off by then, where law 2 was 107 |
+
+**Prediction 3 was wrong:** the elevator moves 14 to 50% more about its mean, not under 2%.
+
+**At idle from 90 kt** law 2's autopilot lets go sooner, as I expected: after 31 and 35 s, at 52.5 and 55.0 kt. Law 1's does after 44 and 57 s, at 56.2 and 57.4 kt.
+
+### AH3's missing rule (before it's flown again)
+
+I've seen none of AH3's numbers, only that flights never came near. The rule for the rate already says that a climb the engine can't give isn't read, so the same goes for the altitude: **if it isn't within the takeover's distance after 300 s and the throttle has been at its stop in
+the last 30 s, the flight is listed.** It fails if the throttle wasn't at its stop, or if law 1 got there and law 2 didn't.
+
+### What I'll look at next, reported only
+
+AH5 and AH7 pull in opposite directions: a longer time than 5 s moves the elevator less, and goes further past. So before anything goes back to review:
+- **AH2, AH5, AH6 and AH7 at 3, 8 and 12 s,** beside 5. **Expected:** no one time passes both AH5 and AH7. At 3 s the overshoot is near 50 ft and the elevator is worse; at 12 s the elevator is near 1.1 on the trainer and the overshoot is over 120 ft.
+- **AH5 with what the elevator buys:** the altitude's and the pitch's root mean square, on both laws.
+- **AH7 with edges:** the same air, arriving and leaving over 5 s and not in one tick. A step of 10 m/s changes the wing's angle by 12 to 15° at once, which no real air does. **Expected:** fewer flights let go, and about the same overshoot.
+
+**The approved 5 s doesn't change here,** whatever these show. If another looks better, it goes to Antigravity with all of the numbers.
