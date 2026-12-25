@@ -330,7 +330,28 @@ Claude chats at work. The split:
   - **Tier 2's settling** (`503fe530`): changes requested (`c86c61b2`). It can place before late pavement arrives, and with
     one map tile missing it's told there are no buildings.
   - **Next:** Antigravity sends one commit on top of `503fe530`. The lead reviews it, runs one A/B/A capture set there with
-    the common kit present (gate 6.1, for 6a and 6b), and lands the stack. Claude3's airport table lands after that.
+    the common kit present (gate 6.1, for 6a and 6b), and lands the rest of the stack.
+- **25 December: where things stand** (the lead's container was stopped from 07:39 UTC on the 24th to 00:36 on the 25th):
+  - **Step 6, the strips in recordings and replay, is coded and in review** (bus `b0b0de0e`, commit `0e103bb1`, which is the
+    lane at `743d4647` plus step 6). Every gate passes; full verify 80 results, 1,374 passed, 0 failed. A tick with the strips
+    is about 40% cheaper in the air. It reverses one assertion of step 5's S2, which the first verify caught and the plan
+    had missed. It can land without the profile's revision. `d5d46150` on the session branch merges the two.
+  - **A recording that saves must load** (recording-limits.md, code `460ba099`, in the same request): 5 to 9 minutes of a
+    control that never stops moving could be saved and not loaded. The fault is older than the strips.
+  - **Antigravity's steps 6a and 6b are on the lane**, ahead of the rest of its stack (`a16d35ca`). Full verify 80 results,
+    1,369 passed, 0 failed; the cross-check is clean for both platforms. Three views of KJAC and one of KBOS, day and night,
+    are the same to the pixel before and after. Nothing on screen changes until the window's wiring lands.
+  - **Antigravity's last message was at 04:08 UTC on the 24th.** It owes the stack's fix commit, the six rulings
+    (`00cc4e2d`) and step 6's review.
+  - **Claude2** finished the ground fit's run (`0cc88f45`, RG5 passes, so all six of its checks do) and the wing rock's
+    diagnosis (m7-strip-heading-hold.md, `6f746968`): the heading loop drives it. It proposes half the bank's gain, only with
+    the strips. That goes to Antigravity with the revision. Its plan for step 7 (m7-strip-step7.md,
+    `124770e8`) is being read by the lead.
+  - **Claude3** has every airport to fly from, the map and the search, with its full verify and cross-check clean
+    (`a6f76a70`). It merges the lane next, and then gives its final hash and screenshots. The far north's terrain
+    (m8-arctic-terrain.md, `8769e0db`) is planned and lands after that, on its own. Radio navigation (m8-radio-navigation.md,
+    `0f567248`) is agreed as a plan, and its database and receivers are coded. Antigravity reviews all of it.
+  - **For the user to decide:** whether the autopilot should refuse to switch on below 70 KIAS, as a real 172S's may not.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
     idle RPM, so the oil starts at 260 kPa and not 400. **On the lane** at `ef2c9b1c`: full verify 80 results, 1,240
@@ -402,8 +423,8 @@ id comes with its first message.
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
 | `claude/wizardly-heisenberg-lvugku` | `ee733ded` (step 5's review is at `fdf15195`) | The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, fitting tool and ground fit, by merges of Claude2's branch's tip (no force-push) *22 December:* both fitting tools and the real air fit's run; `9984975d` is in review *23 December:* slice 2's step 5, plan and code, in review (bus `856d9716`), then the profile changes' plan (bus `9309ab7b`, `3a29764c`, `aa523e58`) and step 6's plan (bus `58e919d8`). **When it lands with Claude2's `rotary.rs`,** add `gradient: None` to that file's `Input`: they merge without a conflict there but don't compile |
-| `antigravity/m8-part6-step6a` and the three on it | `2e66c2a4`, `a686fd85`, `b42c299b`, `503fe530` | M8 part 6. Steps 6a and 6b approved (`35e2f1a4`, `d1fa516f`); the window's wiring and Tier 2's settling have changes requested (`291d4961`, `c86c61b2`) |
-| `claude/lucid-sagan-ydf1fq` (Claude3's) | `7ef991a1` | Every airport: the database, the catalogue and the runways' looks. In progress, not reviewed |
+| `antigravity/m8-part6-step6a` and the three on it | `2e66c2a4`, `a686fd85`, `b42c299b`, `503fe530` | M8 part 6. Steps 6a and 6b approved (`35e2f1a4`, `d1fa516f`) and on the lane at `a16d35ca`; the window's wiring and Tier 2's settling have changes requested (`291d4961`, `c86c61b2`) |
+| `claude/lucid-sagan-ydf1fq` (Claude3's) | `9e4b38a4` | Every airport: the database, the catalogue, the map and the runways' looks. In progress, not reviewed |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
 **Main's next fast-forward.** Main took the whole lane on 20 December (`d50df6f0`). Fast-forward
