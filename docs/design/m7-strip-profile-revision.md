@@ -142,7 +142,7 @@ and 8 failed. No gate's rule or tolerance was among the reasons:
 ### A finding: the heading hold swings the wings at low speed
 
 **S10 failed because the autopilot itself rocks the airplane.** With the flaps up, a small roll disturbance and the autopilot
-holding the heading alone (`m7-strip-runs/89-heading-hold.txt`), the largest bank in each 5 s:
+holding the heading and the altitude (`m7-strip-runs/89-heading-hold.txt`), the largest bank in each 5 s:
 
 | Trimmed at, flaps up | Before the revision | With part A |
 | --- | --- | --- |
@@ -158,6 +158,14 @@ holding the heading alone (`m7-strip-runs/89-heading-hold.txt`), the largest ban
   gains need a look at 60 to 75 kt with the flaps up.
 - **The test** now starts at 55 kt with the flaps down and the autopilot on from the first tick. The wings stay within 1.8° to
   the stall with either part of the revision, and the autopilot goes off at a warning of 0.85, as before. Its assertions aren't changed.
+
+**25 December: Claude2 found the cause** (m7-strip-heading-hold.md, `6f746968` on its branch), and corrects this section twice:
+- The table's last column is part A alone. With part B in, 60 kt ends at 3.7° of bank after a minute and not past 18°, and 70 kt slowly dies away.
+- I wrote that the autopilot held the heading alone. The probe holds the altitude too, which makes little difference.
+
+**The cause is the heading loop:** it turns each degree the nose swings into 1.4° of bank, and that feeds the airplane's own
+yaw-and-roll swing. The current model does the same below about 59 kt; the strips move that up to about 69. The proposal, half
+the bank's gain and only with the strips, is step 7's. Its three questions come with this note's review.
 
 **Part A already misses prediction 7:** the first take-off roll goes from 998 to 1,044 ft, 4.6% longer, where I said under 3%. All
 11 are in the reported run.
