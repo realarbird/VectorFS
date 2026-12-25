@@ -164,7 +164,7 @@ AH5 and AH7 pull in opposite directions: a longer time than 5 s moves the elevat
 | The failures | Law 2 | Law 1 |
 | --- | --- | --- |
 | **Climbs from 90 kt, throttle left alone** (both airplanes, both altitudes: 4) | **The autopilot raises the nose until it lets go at 54 kt,** after 87 to 106 s | Climbs slowly and never gets there: 395 to 736 ft to go after 5 minutes |
-| **Climbs from 110 kt, throttle left alone,** strips (2) | The pitch sits on a limit. 99 and 210 ft low at the end | 64 and 76 ft low |
+| **Climbs from 110 kt, throttle left alone,** strips (2) | 99 and 210 ft low at the end. The pitch doesn't move, so it's likely on its limit | 64 and 76 ft low |
 | **70 kt, 8,000 ft, speed held,** strips (1) | The altitude's half range is 1.17 ft in the second 30 s, where 1.00 is allowed | 0.27 ft |
 
 **The first two rows are one fault, and players would meet it.** With the throttle left alone the engine has no such climb to give, and law 2 keeps asking the nose for it. In the game that's cruise at 90 kt, five clicks up on ALT, and no hand on the throttle. Today's law forgives that. Law 2 as approved
@@ -179,7 +179,7 @@ flies it to the edge of the stall. It's the danger I named for idle, in a place 
 | AH5, strips | 1.28 to 1.66 | 1.27 to 1.50 | 1.27 to 1.34 | 1.13 to 1.32 |
 | AH7's overshoot in rising air, ft | 51 to 59 | 73 to 80 | 102 to 108 | 132 to 135 |
 
-- **What the elevator buys:** the most the trainer is off its altitude in rough air is 41 to 62 ft, where law 1 has 73 to 142. On the strips it's 70 to 572 ft against 152 to 879. From tick to tick the elevator is no busier.
+- **What the elevator buys:** the most the trainer is off its altitude in rough air is 39 to 62 ft, where law 1 has 73 to 142. On the strips it's 70 to 572 ft against 152 to 879. From tick to tick the elevator is no busier.
 - **With edges of 5 s nothing lets go in any AH7 flight,** and the overshoot is about the same: 70 to 84 ft at 5 s, after being 125 to 149 ft away. Law 1 is 665 to 687 ft away in the same air.
 - **I'd keep 5 s.** 8 and 12 s fail AH2 on the strips, and 3 s makes AH5 worse without passing AH7.
 

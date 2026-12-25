@@ -119,6 +119,11 @@ fn angle_follows() -> f64 {
 /// The pitch the vertical modes may ask for, radians.
 const LOWEST_PITCH: f64 = -10.0 * DEG;
 const HIGHEST_PITCH: f64 = 15.0 * DEG;
+/// Where the airspeed isn't held, [`Law::FollowedAngle`] asks for less of a climb under this, m/s, or
+/// one that the power can't give would take it to the stall.
+const FULL_CLIMB: f64 = 70.0 * KNOT;
+/// And for none here: 1.2 times 48 KIAS, the bottom of the trainer's green arc.
+const NO_CLIMB: f64 = 58.0 * KNOT;
 /// The slowest airspeed a climb's angle is worked out at, m/s.
 const SLOWEST_TAS: f64 = 25.0;
 #[derive(Debug, Clone)]
@@ -242,6 +247,8 @@ impl Autopilot {
             };
             if command.throttle_hold && target_vs > 0.0 {
                 target_vs = clamp(target_vs + 0.6 * min(0.0, s.ias - command.airspeed), -2.0, target_vs);
+            } else if self.law == Law::FollowedAngle && target_vs > 0.0 {
+                target_vs *= clamp((s.ias - NO_CLIMB) / (FULL_CLIMB - NO_CLIMB), 0.0, 1.0);
             }
             let climb = fdlibm::atan2(target_vs, max(SLOWEST_TAS, s.tas));
             let aimed = climb + self.alpha;
