@@ -59,6 +59,7 @@ mod locations;
 mod log_file;
 mod map_airports;
 mod model;
+mod panel;
 mod pavement;
 mod presets;
 mod scenery;

@@ -5,6 +5,7 @@ pub mod displays;
 pub mod fonts;
 pub mod palette;
 pub mod radio_stack;
+pub mod signals;
 pub mod state;
 pub mod steam_gauges;
 
@@ -16,6 +17,7 @@ pub use atlas::{
 pub use displays::{draw_engine, draw_engineering, draw_nd, draw_pfd};
 pub use fonts::{AvionicsFonts, TextAlign};
 pub use radio_stack::{DisplayRectKind, draw_rectangular_display};
+pub use signals::Signals;
 pub use state::{
     AnnunMode, AvionicsState, CdiSource, ClockBottomMode, ClockTopMode, InstrumentReadings,
     KG_PER_US_GAL_100LL, NavAirport, NavRunway, PanelPower, STD_QNH_HPA, ToFromFlag, XpdrMode,

@@ -9,6 +9,8 @@ use vfs_core::math::{DEG, FOOT, KNOT, clamp, wrap_pi, wrap360};
 use vfs_core::systems::{ElectricalLoadKind, SystemsDefinition, SystemsFrame};
 use vfs_core::types::{AutopilotCommand, SensorFrame, SimulationSnapshot, Weather};
 
+use crate::signals::Signals;
+
 /// Pound-mass to US gallons of 100LL Avgas (`6.0 lb/gal` = `2.721554 kg/gal`).
 pub const KG_PER_US_GAL_100LL: f64 = 2.721_554;
 
@@ -156,7 +158,8 @@ pub struct AvionicsState {
     pub attitude_ref_offset: f64,
     /// Directional gyro cage push-knob (`inst.dg_caged`).
     pub dg_caged: bool,
-    /// Directional gyro accumulated drift + manual sync offset in degrees (`inst.dg_drift_corr_rad`).
+    /// What the directional gyro reads over the true heading, degrees: how it was set, by the
+    /// compass at the start or by hand since, and its drift (`inst.dg_drift_corr_rad`).
     pub dg_drift_deg: f64,
     /// VOR/LOC 1 omni-bearing selector course in degrees (`0.0..360.0`, `nav.obs1_course_deg`).
     pub obs1_course_deg: f64,
@@ -308,6 +311,8 @@ impl AvionicsState {
 #[derive(Clone, Debug, PartialEq)]
 pub struct InstrumentReadings {
     initialized: bool,
+    /// What comes from outside the aircraft, set before each update.
+    pub signals: Signals,
     /// Indicated airspeed in knots (`KIAS`), pitot-lagged (`tau = 0.12 s`).
     pub ias_knots: f64,
     /// True airspeed in knots (`KTAS`).
@@ -326,7 +331,7 @@ pub struct InstrumentReadings {
     pub roll_deg: f64,
     /// Attitude indicator pitch angle in degrees (`+` nose up), including low-vacuum sag.
     pub pitch_deg: f64,
-    /// Directional gyro heading in degrees (`0..360`), including gyro drift.
+    /// Directional gyro heading in degrees (`0..360`): magnetic as set, then with its drift.
     pub dg_heading_deg: f64,
     /// True heading in degrees (`0..360`).
     pub true_heading_deg: f64,
@@ -447,6 +452,7 @@ impl Default for InstrumentReadings {
     fn default() -> Self {
         Self {
             initialized: false,
+            signals: Signals::default(),
             ias_knots: 78.0,
             tas_knots: 87.0,
             ground_speed_knots: 81.0,
@@ -808,6 +814,10 @@ impl InstrumentReadings {
 
         self.true_heading_deg = wrap360(s.heading);
         self.track_deg = wrap360(s.track);
+        if first {
+            // Set to the compass before the flight, and not again by itself.
+            avionics.dg_drift_deg -= self.signals.variation_deg;
+        }
         if !avionics.dg_caged {
             // Realistic ~3 deg / 15 min gyro precession drift
             avionics.dg_drift_deg += dt * (3.0 / 900.0);
@@ -824,9 +834,12 @@ impl InstrumentReadings {
         self.slip_ball = low_pass(self.slip_ball, target_slip, eff_dt, 0.18);
 
         // Wet magnetic compass with northerly turning dip error
-        let north_dip = -16.0 * s.roll.sin() * (self.true_heading_deg * DEG).cos();
-        let target_compass = wrap360(self.true_heading_deg + north_dip);
-        self.wet_compass_deg = low_pass_angle_deg(self.wet_compass_deg, target_compass, eff_dt, 0.65);
+        let magnetic = self.signals.magnetic(self.true_heading_deg);
+        let north_dip = -16.0 * s.roll.sin() * (magnetic * DEG).cos();
+        if let Some(lag) = self.signals.compass_lag() {
+            let target = wrap360(magnetic + north_dip);
+            self.wet_compass_deg = low_pass_angle_deg(self.wet_compass_deg, target, eff_dt, 0.65 * lag);
+        }
 
         // 4. Course Deviation Indicator (CDI 1) & Glideslope relative to `target_runway`
         let [dist_m, brg_rad] = distance_bearing(
@@ -834,11 +847,11 @@ impl InstrumentReadings {
             Geodetic { lat: target_runway.lat, lon: target_runway.lon, altitude: target_runway.elevation_m },
         );
         self.active_distance_nm = (dist_m / 1_852.0).max(0.0);
-        self.active_bearing_deg = wrap360(brg_rad / DEG);
+        self.active_bearing_deg = self.signals.magnetic(brg_rad / DEG);
         self.active_waypoint_id = format!("KJAC RW{}", target_runway.id);
 
         let selected_course = match avionics.cdi_source {
-            CdiSource::Gps => target_runway.heading_deg,
+            CdiSource::Gps => self.signals.magnetic(target_runway.heading_deg),
             CdiSource::Vloc => avionics.obs1_course_deg,
         };
         let course_err_deg = wrap_pi((self.active_bearing_deg - selected_course) * DEG) / DEG;

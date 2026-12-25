@@ -1115,7 +1115,7 @@ impl PauseMenu {
         let cells_data: [(&str, &str, &str, &str); 6] = [
             ("Altitude", &alt_msl, "ft", &alt_agl),
             ("Airspeed", &ias_str, "kt", summary.airspeed_regime()),
-            ("Heading / Track", &hdg_str, "T", &trk_str),
+            ("Heading / Track", &hdg_str, "M", &trk_str),
             ("Fuel remaining", &fuel_str, "gal", &endur_str),
             ("Surface wind", &wind_dir_str, &wind_spd_unit, summary.wind_crosswind_note()),
             ("Altimeter", &altim_inhg, "inHg", &altim_hpa),

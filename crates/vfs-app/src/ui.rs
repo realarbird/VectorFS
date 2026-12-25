@@ -20,7 +20,7 @@ use vfs_world::airports::{Airport, Runway};
 use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 
-use crate::{dev, flight};
+use crate::{dev, flight, panel};
 
 /// Standard ICAO / WMO conversion: 1 inHg = 33.86389 hPa (`25.4 mmHg * 133.322387415 Pa/mmHg / 100`).
 const HPA_PER_INHG: f64 = 33.863_89;
@@ -138,7 +138,7 @@ impl LiveFlightSummary {
         let ias_kt = finite_or(s.ias.max(0.0) / KNOT, 0.0);
         let on_ground = s.weight_on_wheels || snapshot.state.contact_mode;
         let airspeed_regime = airspeed_regime(on_ground, s.ias, snapshot.controls.flaps, aircraft).to_owned();
-        let heading_mag_deg = normalize_deg(s.heading);
+        let heading_mag_deg = finite_or(panel::magnetic_heading_deg(s), 0.0);
         let track_true_deg = normalize_deg(s.track);
 
         let fuel_kg = finite_or(snapshot.state.fuel.max(0.0), 0.0);
@@ -1037,7 +1037,8 @@ mod tests {
         assert!((kjac_sum.altitude_agl_ft() - 889.0).abs() < 1e-6);
         assert!((kjac_sum.airspeed_kt() - 108.0).abs() < 1e-6);
         assert_eq!(kjac_sum.airspeed_regime(), "IAS · Cruise");
-        assert!((kjac_sum.heading_mag_deg() - 194.0).abs() < 1e-6);
+        // 194° true, with 10.5° of easterly variation there in 2026.
+        assert!((kjac_sum.heading_mag_deg() - 183.5).abs() < 0.3, "{}", kjac_sum.heading_mag_deg());
         assert!((kjac_sum.track_true_deg() - 196.0).abs() < 1e-6);
         assert!((kjac_sum.fuel_remaining_gal() - 36.0).abs() < 1e-6);
         assert_eq!(kjac_sum.endurance_hm(), (4, 0));

@@ -563,6 +563,9 @@ impl Cockpit {
         self.controller.set_joints(self.posed.clone());
         self.controller.set_visibility(cockpit_visibility(shown));
         self.controller.set_emission(crate::lights::cockpit(snapshot));
+        if shown {
+            self.atlas.readings.signals = crate::panel::signals(&snapshot.sensors);
+        }
         if shown
             && let Err(error) =
                 self.atlas.update_and_render(gpu, Some(snapshot), aircraft.systems.as_ref(), dt)

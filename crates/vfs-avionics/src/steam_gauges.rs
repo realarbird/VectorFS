@@ -908,8 +908,8 @@ pub fn draw_dg(scene: &mut Scene, fonts: &mut AvionicsFonts, rect: Rect, reading
         }
     }
 
-    // Orange heading bug on the outer compass card rim
-    let bug_deg = wrap360(readings.autopilot.heading) + card_rot_deg;
+    // Orange heading bug on the outer compass card rim. The autopilot flies a true heading.
+    let bug_deg = readings.signals.magnetic(readings.autopilot.heading) + card_rot_deg;
     stroke_arc_cw(scene, c, r * 0.89, bug_deg - 6.0, bug_deg - 1.5, r * 0.065, palette::NEEDLE_ORANGE);
     stroke_arc_cw(scene, c, r * 0.89, bug_deg + 1.5, bug_deg + 6.0, r * 0.065, palette::NEEDLE_ORANGE);
 
