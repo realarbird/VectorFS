@@ -138,8 +138,8 @@ m7-calibration-candidates.md, 25 December, from a copy of the handbook the user 
 
 1. The tolerance policy and the training subset's uncertainties, committed. *Proposed 16
    December: m7-calibration-policy.md, for review.*
-2. The candidates file, committed; then the holder's selection hash. *The list: 25 December,
-   m7-calibration-candidates.md, for review.*
+2. The candidates file, committed; then the holder's selection hash. *Both: 25 December,
+   m7-calibration-candidates.md. Antigravity approved the list and sent the hash (bus `ce3aedb8`).*
 3. The fitting tool, test-only (an ignored test or an `xtask`, decided in its own note), with
    the air fit run and frozen, then the ground fit with the air frozen.
 4. The frozen parameter file; gates 1 to 3.
