@@ -1,6 +1,6 @@
 # M7: what a control does when its surface stalls
 
-By Claude2, 25 December 2026. **Status: the sources are read, and one static test is fixed here before its code. Nothing in the model changes.** The lead asked why our ailerons lose their effect 2 to 4° before a full-size airplane's (m7-sideslip-at-full-scale.md). The
+By Claude2, 25 December 2026. **Status: the sources are read, and one static test was fixed before its code and run once ("As run"). Not reviewed. Nothing in the model changes.** The lead asked why our ailerons lose their effect 2 to 4° before a full-size airplane's (m7-sideslip-at-full-scale.md). The
 stuck spin has the same question about its elevator, which keeps 9% of its normal effect forward of the flight's stick (m7-skid-or-roll.md, S2).
 
 ## The suspect
@@ -74,3 +74,39 @@ stuck spin has the same question about its elevator, which keeps 9% of its norma
 | 2 fails low | Something else stalls the outer wing early, and that's looked for first |
 | 3 holds | It's a candidate for the spin that won't stop. Only flights can say, and those need the revision approved first |
 | 4 holds | Past the stall the flaps' fade isn't good enough for these controls, and Gregorek's numbers are the only ones there are. The proposal says how it uses them |
+
+## As run
+
+Once at `31b708b5`, its output committed unread (`m7-strip-runs/148-controls-at-the-stall.txt`).
+
+**A, the ailerons,** 10° each way:
+
+| α | As it is | Lowered strips stalled | With the rule | The full-size airplane |
+| --- | --- | --- | --- | --- |
+| 6 to 8° | 0.044 | 0 of 7 | 0.042 | 0.033 |
+| 12° | 0.040 | 0 of 7 | 0.041 | 0.032 |
+| 16° | **0.016** | 4 of 7 | **0.038** | **0.031** |
+| 18° | 0.000 | 6 of 7 | 0.034 | – |
+| 20° | −0.014 | 6 of 7 | 0.030 | – |
+
+**B, the elevator's C_m over the whole stick:** in the stuck spin 0.091, which is 13.5% of level flight's 0.676. With the rule 0.193, 29% of 0.665.
+
+**C, the tail's section, what 10° up does to c_l:**
+
+| α | As it is | With the rule | Gregorek's section |
+| --- | --- | --- | --- |
+| 15 to 18° | +0.14 to +0.39 | +0.11 to −0.40 | – |
+| 21° | −0.09 | −0.41 | −0.21 |
+| 27 to 30° | −0.10 to −0.09 | −0.39 to −0.38 | −0.15 to −0.14 |
+
+| Prediction | Result |
+| --- | --- |
+| 1. The lowered strips start to stall by 12°; over half at 16° | **Half held:** they start at 15°, and it's 4 of 7 at 16° |
+| 2. With the rule, 0.030 to 0.045 at 16°; under 3% at 6 to 10° | **Held at 16°. Failed below:** it moves by 4 to 6% |
+| 3. With the rule, 20 to 45% of level flight's in the spin; level flight's by under 3% | **Held:** 29%, and 1.6% |
+| 4. As it is, 10° up adds lift somewhere from 18 to 30°; with the rule it never does, and takes 1.5 to 3 times too much | **Held but for one part:** with the rule it still adds lift at 15° |
+
+- **The ailerons' early fade is explained.** With the measured maximum lift they hold to 16° as the full-size airplane's do. They're then about 1.2 times too strong there, as they already are at 6 to 12°.
+- **Past the stall the rule is wrong.** Its fade is far too slow: it takes 2.6 times too much at 27 to 30°, where the model as it is takes two thirds of the measured. **So B's 29% is too high, and I don't claim it for the spin.**
+- **I called lift added by an up control "the wrong way round". It isn't always:** an up control delays the stall a little, and just past it the section that's not stalled has more lift. The tail in the table gains about 1° at 10° up. Ours gains 6°.
+- **For the proposal:** the table at the stall, for the ailerons, the elevator and the rudder, with a fade that ends soon after the stall. The stick forward in a spin still has no source, so nothing here can be said to cure G6.

@@ -143,6 +143,7 @@ Run once at `4df693a3`, its output committed unread (`m7-strip-runs/143-sideslip
    - the body's yaw from sideslip, which fades out by α 14 to 16°;
    - the fin's sideslip factor falling with α, with the rudder's own effect left alone.
 2. **The ailerons near the stall go beside it.** Ours fade 2 to 4° too early against this airplane. Whether that's our wing's stall or the ailerons' own loss is the next static question, before anything is changed for it.
+   (Answered in m7-controls-at-the-stall.md: our ailerons add no maximum lift, so they stall their own strips.)
 3. **The fade mustn't be carried on past about 18°.** CR-3201's airplane, below, has its turning effect back by 25 to 40°.
 4. **It touches things that are approved:** the yaw and roll swing gets slower with a weaker weathercock, so the heading hold's half gain needs its gates again. The spins and gate 7 too. The lead decides where it goes against the air fit.
 
