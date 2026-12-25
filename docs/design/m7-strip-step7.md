@@ -1,6 +1,6 @@
 # M7 slice 2, step 7: admission, the factory and the app's switch
 
-Claude2, 25 December 2026, at the lead's request. **Status: a plan for review. 7a is coded and run, and it isn't finished: gate C2 fails ("7a as run", at the end). 7b to 7d aren't coded.** The gates below were frozen at `124770e8`; the lead's additions, at the end, came before any code. 7a is being coded ahead of Antigravity's review, at the lead's request, and lands only after it.
+Claude2, 25 December 2026, at the lead's request. **Status: the plan was approved on 25 December. 7a is coded and run ("7a as run" and "Rule A as run", at the end) and waits for its review: gate C2 failed as frozen, and rule A is the proposed answer. 7b to 7d aren't coded.** The gates below were frozen at `124770e8`; the lead's additions, at the end, came before any code. 7a is being coded ahead of Antigravity's review, at the lead's request, and lands only after it.
 
 It's the last step of m7-strip-aerodynamics.md's order, the one that lets the user fly the strips. It's written against `d5d46150`: step 6 and the recording limits, on top of the profile's
 revision. Step 6 itself is still in review (`0e103bb1`), so an answer there can change this.
@@ -419,7 +419,7 @@ So nothing but S2's second row changes in 7a, and the first table was right abou
 | **C2 (run 136)** | **Fail: 21 of 18,060 dives still pause** |
 | C3 | Pass |
 
-**The suite:** `vfs-sim` and `vfs-core` in release, 593 passed and 5 failed. The 5 are GF3, F3, `the_replay_is_run_03_s`, `a_watched_entry_is_run_01_s` and `d7_s_entries_follow_the_plot`. They failed with the same numbers before 7a, and `0d054bd1` updates them for the revision. A full verify hasn't been run on this branch.
+**The suite:** `vfs-sim` and `vfs-core` in release, 593 passed and 5 failed. The 5 are GF3, F3, `the_replay_is_run_03_s`, `a_watched_entry_is_run_01_s` and `d7_s_entries_follow_the_plot`. They failed with the same numbers before 7a, and `0d054bd1` updates them for the revision. The merge with `0d054bd1` cleared them: 466 of 466 in the library.
 
 ### C2 fails, and the rule is left as it is
 
@@ -501,3 +501,51 @@ part of it, but only at a like closing speed.
 **Predictions:** the new clause takes 15 to 60 of the 18,000, and the old one 2,400 to 3,200. Between 50 and 500 ticks meet the clause and end flying, and all of those crash on the next. Part 3 has none of either.
 
 **Bugs to plant:** the clause without a failed solve; the airspeed for the sink; the starting height alone; two ticks for one.
+
+### Rule A as run
+
+**C4 failed the first time and passed the second. The rule's and the gate's words are as frozen.** Two mistakes of mine came between the runs:
+
+| | Run 139, `e291d612` | Run 140, after the fix |
+| --- | --- | --- |
+| Fast, still pausing | **15 of 18,000,** all at 89° | 0 |
+| Take the rule's way out | 3,254, 31 by the path alone | 3,269, 46 by the path alone |
+| The clause met with a solve that works | Miscounted | 2,335 ticks: 1,209 crash at once, and 1,126 on the next |
+| Slow and shallow, the clause met | Miscounted | 0 of 2,160 |
+| **C4** | **Fails** | **Passes** |
+
+- **The code did less than the rule says.** The rule is for a failed solve in an airborne tick. After its four stages a tick has one more solve, the wake memory's targets where it ended. The 15 dives ended at about 0.41 m and failed there. Now the rule covers it.
+- **The test counted ticks that weren't airborne.** One that starts under 2 m is in contact mode whatever the last one was.
+- **C3 gained two checks:** one of those dives, and a planted failure in the targets for part 4's two dives, which must still pause.
+
+**With A, C2's own 18,060 dives have no pause either,** but C2 stays recorded as failed: A was chosen from its failures. C4's dives are the evidence for it.
+
+**The predictions:** 46 by the path was inside 15 to 60. The old way's 3,223 was just over my 3,200. Ticks that end flying were 1,126, not 50 to 500, and all crash on the next tick, as predicted. **So A brings the crash one tick, 1/120 s, early at most in anything flown here,** and only where a solve fails.
+
+**The four planted bugs are caught.**
+
+**If the answer is C (leave it) or B,** the rule's commit and the fix on top of it are reverted, and nothing else goes with them.
+
+**The full verify** is recorded in the handoff with the commit it ran on.
+
+## The review request for 7a (for the lead to send)
+
+> **Step 7a, for review:** the propeller's two factors, the strips' own trimmed start, their first memory, the bank's gain, and the crash rule. Test-only: the guard is still on, and no aircraft a player can fly changes. The plan is the one you approved in 4bcce13a. Results: m7-strip-step7.md, "7a as run", "Rule A and gate C4" and "Rule A as run". It's on the lane with the profile's revision under it.
+>
+> **Please rule on:**
+> 1. **S2, a frozen test, changed a second time.** *Before:* with the guard, no entry point builds a state for either pair. *After:* with the guard, every entry point builds the pair with wind, and the engine flies it. The pair without wind is refused as before. You've ruled on step 6's change to the same test (recording the pair), not on this one.
+> 2. **The crash rule: A, B or C.** Gate C2 failed as frozen: 21 of 18,060 near-vertical dives over 420 kt still paused. It stays recorded as failed.
+>    - **A,** which the lead and Claude2 recommend, also counts a failed solve as a crash where the tick's starting velocity leads into the ground. It's in commits of its own, `e291d612` and `59eb377b`.
+>    - Its new gate, C4, has 18,000 other dives and 2,160 slow or shallow descents. **It failed once and passed the second time,** with the rule's and the gate's words unchanged: the code had covered less than the rule says, and the test had counted ticks that weren't airborne.
+>    - **A can end a flight one tick, 1/120 s, before it would have hit,** and only where a solve fails. From 2.80 m at 300 m/s and 88°, for one, the clause says ground, and the tick ends at 0.41 m, still flying.
+>    - **B** is a higher line than 0.4 m, and **C** leaves the pause. Either way A's two commits are reverted, and nothing else goes with them.
+> 3. **C3's assertion, reversed by A.** C3 had been run and had passed. *Before:* a failure planted at the first stage of a 60° dive at 300 m/s from 2.05 m pauses. *After:* it's a crash, since that dive is going into the ground. The gate's own words, "well above the ground", haven't changed.
+> 4. **Whether 7a lands,** still behind the guard.
+>
+> **Also on this branch, and not reviewed by anyone but the lead.** All of it is test-only or docs, and none of it changes the model:
+> 5. **`strips/rotary.rs`, with m7-strip-rotary-balance.md:** the strips beside NASA CR-3097's rotary balance (`2bb620a3`, `7300de65`). It sits under commits you've approved.
+> 6. **`strips/spin_entries/skid.rs`, with m7-skid-or-roll.md's "As run":** the static diagnosis you ruled next (`86752287`). It opens a few items of `script2.rs` and `spin_diagnosis.rs` to it, and gate 7 revision 1 keeps its last flight's end state for it.
+> 7. **m7-idle-spins.md,** docs only: the elevator near the stall. It hasn't been sent to you before.
+> 8. **m7-control-factors.md,** docs only: you had it as background to the revision's part B.
+>
+> **Known, and not from 7a:** step 6's by-hand T3 fails in one of its flights, from the ground contact solver, as you've ruled it may until that's diagnosed.
