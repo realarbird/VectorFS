@@ -337,12 +337,13 @@ fn changes(a: &Seen, b: &Seen, i: usize) -> ([f32; 3], [f32; 3]) {
 
 const TURNED_DOWN: f64 = -40.0;
 
-/// Gate 3a, b and c, in the lead's fourth wording. Moving the farther of two overcasts 500 m doesn't
+/// Gate 3a, b and c, in the lead's words after four changes. Moving the farther of two overcasts 500 m doesn't
 /// show where the nearer hides 98.5%, which is where a march stops. Where it's thinner, the light
 /// changes by what the nearer lets through of the same change without it, to within what 3 levels
 /// are at that pixel. From between them the one behind isn't marched. Where the layer that moves is
 /// above the one in front its shadow moves on that one, so there the change in the nearer's own light
-/// is taken away first (gate 4 checks it), and what the nearer hides may not change.
+/// is taken away first (gate 4 checks it), and what the nearer hides may not change. From over, the
+/// farther one without the nearer is also without its shadow, so there b is only printed.
 #[test]
 fn an_overcast_hides_what_is_behind_it() {
     let Some(mut capture) = capture(WIDTH, HEIGHT) else { return };
@@ -421,8 +422,57 @@ fn an_overcast_hides_what_is_behind_it() {
         let over = thin.iter().filter(|i| off(**i) > 3.0).count();
         println!("  b: {} thinner ones within {worst:.2} levels of their share, {over} over 3", thin.len());
         assert!(thin.len() > 200, "only {} thinner pixels", thin.len());
-        assert!(worst <= 3.0, "{worst} levels from its share");
+        assert!(worst <= 3.0 || !shadowed, "{worst} levels from its share");
     }
+}
+
+/// Gate 3e, the lead's: from over, through a broken layer that hides a tenth to nine tenths, the
+/// frame's light is what the two layers' own targets give over the frame with no clouds, to within
+/// what 3 levels are at each pixel. The layers share their dither, so it's put together frame by
+/// frame and then averaged.
+#[test]
+fn from_over_a_broken_layer_lets_through_its_share_of_the_one_below() {
+    let Some(mut capture) = capture(WIDTH, HEIGHT) else { return };
+    let inputs = view(8_000.0, TURNED_DOWN, 50.0, 40.0);
+    let frame = |capture: &mut Capture| {
+        let hdr = capture.renderer_mut().targets.hdr_texture.clone();
+        texels(capture, &hdr)
+    };
+    shot(&mut capture, &inputs, None, &[]);
+    let clear = frame(&mut capture);
+    let lower = layer(1_500.0, 3_000.0, 1.0);
+    let upper = [above(4_500.0, 6_000.0, 0.5)];
+    let mut drawn = vec![[0.0_f32; 3]; clear.len()];
+    let mut given = drawn.clone();
+    let mut hidden = vec![0.0_f32; clear.len()];
+    let part = 1.0 / FRAMES as f32;
+    for n in 0..FRAMES {
+        match n {
+            0 => shot(&mut capture, &inputs, Some(lower), &upper),
+            _ => capture.frame(&inputs).expect("frame"),
+        };
+        let light = frame(&mut capture);
+        let [far, near] = [0, 1].map(|i| filtered(&marched(&mut capture, i)));
+        for i in 0..clear.len() {
+            hidden[i] += part * near[i][3];
+            for c in 0..3 {
+                let behind = far[i][c] + (1.0 - far[i][3]) * clear[i][c];
+                drawn[i][c] += part * light[i][c];
+                given[i][c] += part * (near[i][c] + (1.0 - near[i][3]) * behind);
+            }
+        }
+    }
+    let some: Vec<usize> = (0..hidden.len()).filter(|i| (0.1..=0.9).contains(&hidden[*i])).collect();
+    let off = |i: usize| worth(drawn[i], std::array::from_fn(|c| drawn[i][c] - given[i][c]));
+    let worst = some.iter().map(|i| off(*i)).fold(0.0, f32::max);
+    let mean = some.iter().map(|i| off(*i)).sum::<f32>() / some.len() as f32;
+    let over = some.iter().filter(|i| off(**i) > 3.0).count();
+    println!(
+        "{} pixels partly hidden: {worst:.2} levels off at most, {mean:.2} on average, {over} over 3",
+        some.len()
+    );
+    assert!(some.len() >= 200, "only {} pixels partly hidden", some.len());
+    assert!(worst <= 3.0, "{worst} levels from what the layers' own light gives");
 }
 
 /// Gate 3d: through the gaps of the nearer layer the farther one is as it is alone, once the march's

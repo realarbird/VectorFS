@@ -161,6 +161,18 @@ The planted figures are worked out from the lower layer's own light, 0.026 in fu
 least, 0.1. Where it hides 0.9 even a planted share is only worth 0.6 to 2.4 levels, so not every pixel can show it. **What could push the unplanted case up:** the frame with no
 clouds has sunlit ground in it, and under the clouds the ground is shaded. It only comes in where the lower overcast is thin.
 
+**What (e) gave: it fails unplanted,** by 13.16 levels at most. 11 of 4,341 pixels are over 3, and the average is 0.06. My "under 2" was wrong.
+
+| | At most | On average | Over 3 |
+| --- | --- | --- | --- |
+| As it is | **13.16** | 0.06 | 11 |
+| Farther at 1.5 times its share | 12.94 | 6.36 | 3,619 |
+| Farther at half its share | 41.62 | 14.42 | 3,835 |
+
+The 11 pixels are one hole in the lower overcast, where it hides 0.37 to 0.72 and the ground shows. The cloudless frame's ground is sunlit, and the
+drawn one is in the clouds' shade, as it should be. With that shade left out of the drawing, only to find the cause, the unplanted case is within 0.03 everywhere, and the two bugs
+give 11.34 and 33.32. Neither the check nor the drawing has been changed since; what (e) should ask of those pixels is the lead's to say.
+
 ## Gates (frozen before code)
 
 They're the earlier note's 1, 4, 5, 6, 9, 10 and 11, with how each is checked here, and three new ones. Where a gate compares pictures,
