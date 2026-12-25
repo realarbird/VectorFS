@@ -1,0 +1,114 @@
+# python3 -I 111-heading-hold-options.py 104-heading-hold-h2-matrices.txt, at 4169711c
+strips, 55 kt, flaps 0
+  today's        +0.2318/s,  4.36 s
+  heading 1.0    +0.0729/s,  4.40 s
+  heading 0.7    -0.0722/s,  4.43 s
+  bank 1.25      -0.1608/s,  5.11 s
+  roll rate 0.8  +0.2001/s,  4.08 s
+  yaw rate 1.2   +0.1566/s,  4.41 s
+strips, 60 kt, flaps 0
+  today's        +0.1322/s,  3.73 s
+  heading 1.0    -0.0290/s,  3.71 s
+  heading 0.7    -0.1697/s,  3.66 s
+  bank 1.25      -0.2274/s,  3.80 s
+  roll rate 0.8  +0.1082/s,  3.52 s
+  yaw rate 1.2   +0.0272/s,  3.78 s
+strips, 65 kt, flaps 0
+  today's        +0.0539/s,  3.39 s
+  heading 1.0    -0.1056/s,  3.34 s
+  heading 0.7    -0.2401/s,  3.28 s
+  bank 1.25      -0.2783/s,  3.33 s
+  roll rate 0.8  +0.0352/s,  3.20 s
+  yaw rate 1.2   -0.0796/s,  3.44 s
+strips, 70 kt, flaps 0
+  today's        -0.0232/s,  3.07 s
+  heading 1.0    -0.1754/s,  3.02 s
+  heading 0.7    -0.2995/s,  2.96 s
+  bank 1.25      -0.3110/s,  2.98 s
+  roll rate 0.8  -0.0359/s,  2.91 s
+  yaw rate 1.2   -0.1912/s,  3.12 s
+strips, 75 kt, flaps 0
+  today's        -0.1093/s,  2.82 s
+  heading 1.0    -0.2527/s,  2.76 s
+  heading 0.7    -0.3660/s,  2.71 s
+  bank 1.25      -0.3596/s,  2.71 s
+  roll rate 0.8  -0.1127/s,  2.68 s
+  yaw rate 1.2   -0.3171/s,  2.87 s
+strips, 80 kt, flaps 0
+  today's        -0.1963/s,  2.62 s
+  heading 1.0    -0.3311/s,  2.56 s
+  heading 0.7    -0.4351/s,  2.50 s
+  bank 1.25      -0.4174/s,  2.50 s
+  roll rate 0.8  -0.1892/s,  2.49 s
+  yaw rate 1.2   -0.4476/s,  2.66 s
+strips, 90 kt, flaps 0
+  today's        -0.3499/s,  2.26 s
+  heading 1.0    -0.4642/s,  2.21 s
+  heading 0.7    -0.5497/s,  2.17 s
+  bank 1.25      -0.5128/s,  2.17 s
+  roll rate 0.8  -0.3282/s,  2.17 s
+  yaw rate 1.2   -0.7056/s,  2.29 s
+strips, 60 kt, flaps 30
+  today's        -0.0569/s,  3.60 s
+  heading 1.0    -0.2117/s,  3.50 s
+  heading 0.7    -0.3354/s,  3.40 s
+  bank 1.25      -0.3955/s,  3.40 s
+  roll rate 0.8  -0.0761/s,  3.38 s
+  yaw rate 1.2   -0.1953/s,  3.70 s
+current, 55 kt, flaps 0
+  today's        +0.0975/s,  3.02 s
+  heading 1.0    -0.0748/s,  3.02 s
+  heading 0.7    -0.2265/s,  3.01 s
+  bank 1.25      -0.3282/s,  3.19 s
+  roll rate 0.8  +0.0370/s,  2.82 s
+  yaw rate 1.2   -0.1097/s,  3.13 s
+current, 60 kt, flaps 0
+  today's        -0.0129/s,  2.72 s
+  heading 1.0    -0.1821/s,  2.69 s
+  heading 0.7    -0.3262/s,  2.67 s
+  bank 1.25      -0.3813/s,  2.75 s
+  roll rate 0.8  -0.0640/s,  2.55 s
+  yaw rate 1.2   -0.2840/s,  2.81 s
+current, 65 kt, flaps 0
+  today's        -0.1164/s,  2.49 s
+  heading 1.0    -0.2807/s,  2.46 s
+  heading 0.7    -0.4168/s,  2.43 s
+  bank 1.25      -0.4504/s,  2.47 s
+  roll rate 0.8  -0.1601/s,  2.35 s
+  yaw rate 1.2   -0.4561/s,  2.58 s
+current, 70 kt, flaps 0
+  today's        -0.2234/s,  2.30 s
+  heading 1.0    -0.3803/s,  2.26 s
+  heading 0.7    -0.5070/s,  2.22 s
+  bank 1.25      -0.5207/s,  2.25 s
+  roll rate 0.8  -0.2581/s,  2.17 s
+  yaw rate 1.2   -0.6454/s,  2.38 s
+current, 75 kt, flaps 0
+  today's        -0.3331/s,  2.12 s
+  heading 1.0    -0.4807/s,  2.09 s
+  heading 0.7    -0.5973/s,  2.05 s
+  bank 1.25      -0.5945/s,  2.07 s
+  roll rate 0.8  -0.3579/s,  2.02 s
+  yaw rate 1.2   -0.8528/s,  2.20 s
+current, 80 kt, flaps 0
+  today's        -0.4449/s,  1.97 s
+  heading 1.0    -0.5820/s,  1.94 s
+  heading 0.7    -0.6883/s,  1.91 s
+  bank 1.25      -0.6725/s,  1.92 s
+  roll rate 0.8  -0.4592/s,  1.88 s
+  yaw rate 1.2   -1.0796/s,  2.04 s
+current, 90 kt, flaps 0
+  today's        -0.6731/s,  1.72 s
+  heading 1.0    -0.7874/s,  1.69 s
+  heading 0.7    -0.8735/s,  1.66 s
+  bank 1.25      -0.8403/s,  1.67 s
+  roll rate 0.8  -0.6665/s,  1.65 s
+  yaw rate 1.2   -1.5976/s,  1.75 s
+current, 60 kt, flaps 30
+  today's        -0.1399/s,  2.85 s
+  heading 1.0    -0.3264/s,  2.77 s
+  heading 0.7    -0.4723/s,  2.69 s
+  bank 1.25      -0.5778/s,  2.71 s
+  roll rate 0.8  -0.1760/s,  2.64 s
+  yaw rate 1.2   -0.4626/s,  3.02 s
+# exit 0

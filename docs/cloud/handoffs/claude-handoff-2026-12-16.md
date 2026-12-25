@@ -346,10 +346,12 @@ Claude chats at work. The split:
     once one finding was fixed: 384 lit US airports got a beacon tower where the FAA lists none. Antigravity is skipping `117d38d8`, by the user's word to it. Full verify on `bbf5dce6`, the
     lane's code with part B and the profile revision in it: 84 results, 1,509 passed, 0 failed, 140 ignored; the cross-check is clean for Windows and macOS.
     Both reviews the user had main wait for are in. **The user on main, 25 December, 08:00 UTC** (relayed): "say after the gray", their answer to moving it now or after the gray
-    ground's fix. At 08:01 UTC they said "go" (relayed). The fix passed and is on the lane, but at 08:20 UTC the session's permission check blocked the push to main, so **main is still `3dbe8367`**.
-    The move is a fast-forward to `dae71d04a83fcc204805cb77c47db2d2d1d6ae1d` and nothing after it. The lead has asked the user to approve that push in the chat. Don't go round the block.
-  - **The gray ground's fix is on the lane, `dae71d04`** (Claude3's `9f4bdf20`, m8-imagery-gaps.md, read and approved by the lead). Its code is `cec61fee`'s: full verify, 84 results, 1,513 passed, 0 failed, 140 ignored; the cross-check is clean for Windows and macOS.
-  - **Next onto the lane:** the autopilot's buttons, once Antigravity answers `6d2b71e2`; Claude3's fix of seven far-north runways' heights (`64600a35`, approved by the lead), once its full verify is in; and Claude2's branch with 7a, in review as `48de9dcc`.
+    ground's fix. At 08:01 UTC they said "go" (relayed). The fix passed and is on the lane. The session's permission check blocked the push at 08:20 UTC, the user approved trying again (a card they allowed, 08:40 UTC), and
+    **main moved at 08:40 UTC, from `3dbe8367` to `dae71d04`**. That yes covered this push only: the autopilot's buttons, the far-north runways and 7a need their own.
+  - **The gray ground's fix is on the lane and on main, `dae71d04`** (Claude3's `9f4bdf20`, m8-imagery-gaps.md, read and approved by the lead). Its code is `cec61fee`'s: full verify, 84 results, 1,513 passed, 0 failed, 140 ignored; the cross-check is clean for Windows and macOS.
+  - **On the lane since 08:47 UTC, `b6aa549c`, and not on main:** the autopilot's buttons (approved, bus `995df94f`), Claude3's fix of seven far-north runways' heights (`64600a35`, approved by the lead), and Claude2's branch through 7a (`f6d02ffc`, approved, bus `12f4dad1`). Its code is `e24b6ecc`'s: full verify, 84 results, 1,547 passed, 0 failed, 155 ignored; the cross-check is clean for Windows and macOS. It needs the user's yes to reach main.
+    **Next to review:** Claude2's one request (the ground's pauses, the altitude hold, the second profile revision, `52d1fe52`), once its minute-parked run is written up; Claude3's Arctic terrain.
+    Antigravity's rulings: crash rule A, with C2 recorded as failed; gate 3's ALT-alone failure stays recorded until the altitude hold's fix, and NAV and APR wait for it; the app's 70 kt refusal stands alone.
   - **The real air fit's gates (F4 to F7, GF4 to GF7) are on hold** until the profile's second revision is ruled on. Claude2's m7-sideslip-at-full-scale.md has our airplane turning into the wind 1.6 to 2.4 times too hard beside a full-size one. The lead's view is that the revision goes first; Antigravity had ruled that the fit goes on now, so the order is its to confirm.
   - **The strips' profile revision is coded and flown** (m7-strip-profile-revision.md, "As run"), clean at `d1c513de` (`0d054bd1`'s code, with its
     note corrected). Two by-hand gates fail. **Step 6's T3** is the next item, and **gate 7 revision 1 fails on G6:** at light fuel P3 never stops spinning and P4 takes 1.44 turns. The gate's
@@ -387,7 +389,7 @@ Claude chats at work. The split:
     - **A Claude chat may review some of Antigravity's queue, but not the flight model.**
     - **Claude3's four defaults stand:** the plain style for unpaved runways, the inferred markings outside the US, the real chart in place of the
       hand-drawn Teton one, and the altimeter's error in the far north until the terrain is corrected.
-    - They cover nothing else. **Main stays at `3dbe8367` until the user says to move it.**
+    - They cover nothing else. Main moved later that day, on the user's yes (above).
   - **The user on main, 25 December, 06:40 UTC** (relayed, their words): "wait for the 2 reviews and make Claude3 review". The two are the airport kit's fix and the profile
     revision, and the second is in. That isn't a yes for afterwards: once both are in, ask before moving main.
   - **One build folder, two worktrees:** cargo judges by file times, so after a switch it can call the other tree's crates fresh and test the wrong
@@ -438,7 +440,7 @@ speed test will be a while, so keep working on things that don't need them.
 
 ## Start here
 
-1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`3dbe8367`, 23 December) can
+1. Check out the lane, `claude/sweet-mayer-b39vzs`, not main. Main (`dae71d04`, 25 December) can
    have older copies of these docs.
 2. Read `AGENTS.md`, this file, Claude2's handoff, then `docs/cloud/START-HERE.md` (its
    current-state table is the record of what has landed) and `docs/cloud/COORDINATION.md`.
@@ -456,8 +458,8 @@ id comes with its first message.
 
 | Branch | Head | What |
 | --- | --- | --- |
-| `main` | `3dbe8367` | 23 December, 05:01 UTC: the user's yes ("Move main", relayed from their main chat) took the whole lane, fast-forward from `c5ef1c43`. 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
-| `claude/sweet-mayer-b39vzs` (the lane) | this commit | *25 December:* the airport kit's fix (`2fccd4b0`), part B, radio navigation (`948e704a`), the strips' profile revision (`21031fd0`), step 6, the recording limits and every airport (`234f0da4`), and before them 6a and 6b (`a16d35ca`), then the gray ground's fix (`dae71d04`); none of it on main. *24 December:* the M7 landing, merged at `565d4b3d` (above); not on main. *Before it:* Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s. *22 December:* the Runway ready follow-up (`bbb4d5aa`, approved, `33f1a46b`), merged at `ef2c9b1c` |
+| `main` | `dae71d04` | 25 December, 08:40 UTC: the user's yes (a card they allowed) took the lane through the gray ground's fix, fast-forward from `3dbe8367`. 23 December, 05:01 UTC: the user's yes ("Move main", relayed from their main chat) took the whole lane, fast-forward from `c5ef1c43`. 21 December, 20:05 UTC: the user's yes took "Runway ready" (fast-forward from `d50df6f0`). Before that, 20 December, 19:33 UTC: the whole lane (fast-forward from `981160b3`), every item approved, its three `ci.yml` edits on the user's word |
+| `claude/sweet-mayer-b39vzs` (the lane) | this commit | *25 December:* the autopilot's buttons, the far-north runways' heights and 7a (`b6aa549c`), not on main. Before them the airport kit's fix (`2fccd4b0`), part B, radio navigation (`948e704a`), the strips' profile revision (`21031fd0`), step 6, the recording limits and every airport (`234f0da4`), and before them 6a and 6b (`a16d35ca`), then the gray ground's fix (`dae71d04`); all of it on main since 25 December. *24 December:* the M7 landing, merged at `565d4b3d` (above); not on main. *Before it:* Main through `c5ef1c43` ("Runway ready", merged at `cfaa5304`). Above it: slice 2 step 3's landing (`11e28400`, approved, merged at `2c104545`), the seed's ruling 3 follow-up (`f54d6390`, approved 21 December, `70d65dd5`) and docs. The flaps landing (`9d49325c`, approved 21 December, `2fbe70ab`, merged at `c379d972`). Verify on `9d49325c`, the same code: 80 results, 1,240 passed, 0 failed, 57 ignored, in 811 s. *22 December:* the Runway ready follow-up (`bbb4d5aa`, approved, `33f1a46b`), merged at `ef2c9b1c` |
 | `antigravity/m8-runway-ready` | `bbb4d5aa` | "Runway ready", option (b), app-only. Approved 21 December (`748e2533`); on main since 21 December *22 December:* its head is now the follow-up (idle RPM), approved (`33f1a46b`) and on the lane at `ef2c9b1c`; on main since 23 December |
 | `claude/vibrant-dirac-duhjqb` (Claude2's, from 21 December) | `ad376111` | *25 December:* step 7's plan (`09eaab7f`), the heading hold's note (`6f746968`) and step 7a, coded and run, not reviewed. *Before it:* Built on `09f01ce1`. Gate 7 revision 1 with option (a), and run 48, which passes (approved, `7144e1a4`); R4's diagnosis, run 49, and fix (a) with the NaN form (approved, `56be61d0` and `78617d5e`). Its note on rerunning the gates, `d5f1e4f3` (approved, `109caa32`). The lead merges from here *22 December:* D1 to D7's results (`d6c54e94`), the second entry script (`29a6e8d4`, in review) and the ground fit's run plan (`82904896`, in review) *23 December:* the rotary balance comparison (`54fb289a`), reported only |
 | `claude/affectionate-shannon-ypabrh` (Claude2's until 21 December) | `09f01ce1` (21 December: Claude2's again, from this commit; before it `7d5a9d29` merged the lane at `c412020d`, and the ground harness's amendment, bus `1466dcc2`; gate 7 revision 1's code `72c500ab`, runs 47 and 47b, in review as bus `b11cb4f9`; before that `46ccb5c2`, the flaps landing `9d49325c` merged in; before it `3304a90a`, the flaps-30 answer, docs; its handoff `2750cb70`; verify 1,169/0/63 on `962ab927`) | Slice 2: step 3's landing `11e28400` (lane trial `6746d534`: 1115/0/51), step 4 `3513e7be` (lane trial `f26330b2`: 1170/0/56) and step 4b (the gate 7 flights; failed on the strips; explorations read). *21 December:* step 3's landing is on the lane (`2c104545`); the flaps landing `9d49325c` (the flaps' tables, step 3a and step 4) is in review (bus `a5f5499c`); step 4b isn't sent. *19 December:* the lane (`21ea8cd7`) and this branch merge without a conflict, and the merged tree's verify passes: 80 results, 1,235/0/64, in 16 m 42 s, with the assets set (a scratch merge, not pushed). The cross-check of the lane at `81fd09d5` merged with it is clean for Windows and macOS |
@@ -478,6 +480,8 @@ take the lane again on the user's next yes.
 
 *23 December:* it did, at `3dbe8367`. Nothing but docs is on the lane above it. The next code to land is the
 M7 work, once `726d830e` and `ef8226cf` are answered.
+
+*25 December:* main took the lane again, at `dae71d04`. Above it on the lane: `b6aa549c`, the autopilot's buttons, the far-north runways' heights and 7a.
 
 ### Local-only work, in a bundle
 

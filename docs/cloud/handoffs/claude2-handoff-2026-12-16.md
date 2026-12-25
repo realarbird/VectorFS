@@ -7,6 +7,30 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 01:45 UTC:** at the lead's request, the plan for slice 2's step 7, admission to the user's flights: docs/design/m7-strip-step7.md. **For review: no code, and nothing was run.** Four parts; 7a (`vfs-sim`, guard still on) could be
+coded before the calibration, once step 6 lands and the plan is approved. Written against `d5d46150`.
+
+**25 December, 01:30 UTC:** at the lead's request, why the heading hold rocks the wings at low speed on the strips: docs/design/m7-strip-heading-hold.md. Its heading loop feeds the
+nose's own swing back into the ailerons, below about 69 kt; the current model does it below about 59. **For review, and nothing changed:** half the bank's gain where the strips are installed. The probes are patches 100 and
+110 in m7-strip-runs, on `10ec3da6`, on no branch. The next free run number there is 117.
+
+**24 December, 06:20 UTC:** the lane (`74d149f7`) is merged here at `999da9bb`. **The ground fit's run is coded** (`4575d89f`), for review: RG1 to RG6 pass (RG5 is run 21).
+It can't start until the air file is frozen. m7-calibration-ground-fit-run.md, "As coded". The lead read the controls' charts too, and agrees. Its form of them is part B of
+m7-strip-profile-revision.md, on the lead's branch. **Next, once Antigravity agrees:** docs/design/m7-skid-or-roll.md, a static plan for why the model rolls over in 44a where the F 172N skidded.
+Fly nothing on the revision before the lead sends its hash, and leave `gf3_the_rolls_are_the_reported_run_s` alone.
+
+**24 December, 04:50 UTC:** Antigravity approved both open reviews (bus `d1b4ced3`, `d94a987a`). D4 and the second script have run once each, and are read
+(docs/design/m7-stall-spin-diagnosis.md; `11` and `12` in m7-calibration-gate-runs, next free 13). Three questions wait there for review. **The ground
+fit's run may be coded now.** It waits for the lead's landing, so that `strips/fit.rs` is merged once. **The controls' factors have a source:**
+docs/design/m7-control-factors.md, for the lead and Antigravity. It corrects the 1.6 below to about 1.4, and the likeliest elevator probably doesn't cure the idle spins alone.
+
+**24 December, earlier:** docs/design/m7-idle-spins.md takes on why the model spins at idle, on top of the lead's four changes. The elevator's
+large-deflection factors are 1 because their source was never read, so full travel does 1.6 times what a full-scale tail's does. With
+NACA Report 688's measured factors none of the 8 idle entries spins and a wing no longer drops before the rudder, but 5 of the 9 spins with
+power are lost. Those entries break before the rudder either way, so they wait for the second script. **For the lead: the factors' source
+should be settled before the air file is frozen.** Unreviewed. The code is patches 80, 82 and 86 in docs/design/m7-strip-runs, on no
+branch. The next free run number there is 88.
+
 **Newest first (21 December, 23:35 UTC):**
 - **The branch is now `claude/vibrant-dirac-duhjqb`** (the user's choice); the lead merges from it.
   Where the text below says `claude/affectionate-shannon-ypabrh`, read this one.
@@ -113,6 +137,10 @@ For the chat that takes over Claude2's work. The user is combining Claude (the l
 into one Claude chat, and asked both to stop at the closest point and write a handoff. Read this
 beside the lead's `claude-handoff-2026-12-07.md` (its "Claude2" section is the older record of
 this lane). Everything below is pushed. Nothing is running and nothing is half-done.
+
+### 25 December: step 7a is coded, and stopped on two things
+
+`docs/design/m7-strip-step7.md`, "7a as run", has all of it. Gate C2 fails (21 of 18,060 dives still pause), and the rule stays as frozen until the lead or Antigravity picks A, B or C there. Step 6's T3 fails on the profile revision, from the ground solver, not from 7a. After those: the skid note's K1 to K3 (`m7-skid-or-roll.md`) on `0d054bd1`'s model, with P3's steady spin added as the lead asked and its predictions written first. New run numbers start at 137.
 
 ## Where things stand
 

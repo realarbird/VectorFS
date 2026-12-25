@@ -22,7 +22,7 @@ use super::{
     support::support,
 };
 use crate::{
-    aerodynamics::{evaluate_forces_faded_downwash, evaluate_forces_without_airframe, mass_properties},
+    aerodynamics::{evaluate_forces_faded_downwash, evaluate_forces_for_strips, mass_properties},
     dynamics::{PHYSICS_DT, advance_legacy_view, copy_without_flight_model, derivatives, derivatives_from},
     error::{GroundSolveFailure, SimError},
     strips::live::{self as strips_live, Air, Fault, Strips},
@@ -524,7 +524,7 @@ fn advance_measured_at_geo(
     let geo = precomputed_geo.unwrap_or_else(|| from_ecef(public.position));
     let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
     let contact_mode = if public.contact_mode { agl < 3.0 } else { agl < 2.0 };
-    let (next, memory, substeps, mean) = if contact_mode {
+    let (mut next, memory, substeps, mean) = if contact_mode {
         let tick = Tick::new(env, a, profile)?;
         contact(&tick, public, memory_ref.clone(), strips.as_ref(), c, autopilot)?
     } else {
@@ -544,6 +544,7 @@ fn advance_measured_at_geo(
     // The tick is accepted: the strips' memory advances, once, over the whole tick.
     let strips = match &strips {
         None => None,
+        Some(strips) if !contact_mode => Some(strips.advanced_in_the_air(s, &mut next, c, env, a)?),
         Some(strips) => Some(
             strips
                 .advanced(&next, c, env, a)
@@ -676,7 +677,7 @@ pub(crate) fn read_sensors(
     };
     match strips_live::fault_at(fault).and_then(|()| read(Air::Strips(&strips))) {
         Err(SimError::AeroSolve { .. }) if reading == Reading::ForASnapshot => {
-            Ok(SensorFrame { valid: false, ..read(Air::Without)? })
+            Ok(SensorFrame { valid: false, ..read(Air::Without(strips.propeller))? })
         }
         frame => frame,
     }
@@ -853,8 +854,8 @@ fn contact(
         // The strips' tick takes them from the same split as its forces.
         let rates = match strips {
             None => derivatives(&out, c, tick.env, &tick.smooth)?,
-            Some(_) => {
-                let f = evaluate_forces_without_airframe(&out, c, tick.env, &tick.smooth)?;
+            Some(strips) => {
+                let f = evaluate_forces_for_strips(&out, c, tick.env, &tick.smooth, strips.propeller)?;
                 derivatives_from(&out, c, &tick.smooth, &f)?
             }
         };
@@ -1274,7 +1275,9 @@ fn prepare<'a>(
     let forces = match air {
         Air::Legacy => evaluate_forces_faded_downwash(&at_pose, controls, tick.env, &tick.smooth)?,
         Air::Strips(strips) => strips.forces(&at_pose, controls, tick.env, &tick.smooth)?,
-        Air::Without => evaluate_forces_without_airframe(&at_pose, controls, tick.env, &tick.smooth)?,
+        Air::Without(propeller) => {
+            evaluate_forces_for_strips(&at_pose, controls, tick.env, &tick.smooth, propeller)?
+        }
     };
     let at = from_ecef(s.position_ecef);
     let gravity = scale(ned_basis(at.lat, at.lon)[2], normal_gravity(at.lat, at.altitude));
@@ -1363,7 +1366,8 @@ mod strips {
             "interference": { "fuselageHalfWidthM": 0.5, "finSideslipFactor": 0.8607 },
             "stallWarning": { "surface": "left-wing", "spanStationM": 1.5, "marginRad": 0.1 },
             "propwash": { "hubM": [1.865, 0.0, -0.02], "edgeBandM": 0.2 },
-            "lag": { "minimumAirspeedMps": 5.0 }
+            "lag": { "minimumAirspeedMps": 5.0 },
+            "propeller": { "thrustFactor": 1.0, "powerFactor": 1.0 }
         }))
         .unwrap();
         let model: &mut FlightModelDefinition = a.flight_model.as_mut().unwrap();

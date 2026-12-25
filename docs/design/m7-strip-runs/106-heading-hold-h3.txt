@@ -1,0 +1,41 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::h3_the_terms_taken_out -- --ignored --exact --nocapture
+# 10ec3da6 with m7-strip-runs/100-heading-hold-probe.patch (0461b5e7)
+# Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T00:58:38Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+60 kt, the whole law: swing at 10-20 s  2.454°, at 50-60 s  3.175° | period  3.31 s, growth +0.0048/s
+60 kt, no heading: the bank held level: swing at 10-20 s  0.007°, at 50-60 s  0.001° | no swing
+60 kt, no integral: swing at 10-20 s  2.281°, at 50-60 s  2.758° | period  3.30 s, growth +0.0027/s
+60 kt, no roll-rate term: swing at 10-20 s  6.921°, at 50-60 s 15.526° | period  3.42 s, growth +0.0079/s
+60 kt, half the bank's gain: swing at 10-20 s  0.039°, at 50-60 s  0.000° | period  5.34 s, growth -0.1363/s
+60 kt, no ailerons: swing at 10-20 s  5.511°, at 50-60 s  1.821° | no swing
+60 kt, no sideslip to the rudder: swing at 10-20 s  2.247°, at 50-60 s  6.472° | period  3.99 s, growth +0.0185/s
+60 kt, no yaw rate to the rudder: swing at 10-20 s  9.822°, at 50-60 s 18.964° | period  4.11 s, growth +0.0073/s
+60 kt, no rudder: swing at 10-20 s  8.323°, at 50-60 s 16.110° | period  3.70 s, growth +0.0021/s
+65 kt, the whole law: swing at 10-20 s  1.029°, at 50-60 s  1.829° | period  3.26 s, growth +0.0076/s
+65 kt, no heading: the bank held level: swing at 10-20 s  0.006°, at 50-60 s  0.000° | no swing
+65 kt, no integral: swing at 10-20 s  0.898°, at 50-60 s  1.750° | period  3.26 s, growth +0.0104/s
+65 kt, no roll-rate term: swing at 10-20 s  3.186°, at 50-60 s  4.412° | period  3.23 s, growth +0.0062/s
+65 kt, half the bank's gain: swing at 10-20 s  0.014°, at 50-60 s  0.000° | period  6.91 s, growth -0.1000/s
+65 kt, no ailerons: swing at 10-20 s  3.119°, at 50-60 s  3.656° | no swing
+65 kt, no sideslip to the rudder: swing at 10-20 s  0.527°, at 50-60 s  2.633° | period  4.02 s, growth +0.0403/s
+65 kt, no yaw rate to the rudder: swing at 10-20 s  4.258°, at 50-60 s 17.320° | period  2.99 s, growth +0.0275/s
+65 kt, no rudder: swing at 10-20 s  3.416°, at 50-60 s 14.780° | period  3.35 s, growth +0.0281/s
+70 kt, the whole law: swing at 10-20 s  0.259°, at 50-60 s  0.102° | period  3.07 s, growth -0.0232/s
+70 kt, no heading: the bank held level: swing at 10-20 s  0.005°, at 50-60 s  0.000° | no swing
+70 kt, no integral: swing at 10-20 s  0.241°, at 50-60 s  0.084° | period  3.06 s, growth -0.0265/s
+70 kt, no roll-rate term: swing at 10-20 s  1.101°, at 50-60 s  2.560° | period  3.18 s, growth +0.0166/s
+70 kt, half the bank's gain: swing at 10-20 s  0.007°, at 50-60 s  0.000° | period 10.00 s, growth +0.0889/s
+70 kt, no ailerons: swing at 10-20 s  1.961°, at 50-60 s  5.693° | no swing
+70 kt, no sideslip to the rudder: swing at 10-20 s  0.121°, at 50-60 s  0.040° | period  3.73 s, growth -0.0268/s
+70 kt, no yaw rate to the rudder: swing at 10-20 s  2.482°, at 50-60 s  7.815° | period  2.65 s, growth +0.0299/s
+70 kt, no rudder: swing at 10-20 s  1.550°, at 50-60 s  5.806° | period  3.25 s, growth +0.0207/s
+test strips::heading_hold::h3_the_terms_taken_out ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 543 filtered out; finished in 34.42s
+
+# exit 0
+# end 2026-12-25T00:59:12Z

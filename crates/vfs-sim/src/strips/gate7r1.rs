@@ -460,6 +460,11 @@ fn start<'h>(
     Ok((Engine { h, model, flight, tick, look }, c, alpha))
 }
 
+thread_local! {
+    /// The last flight's state at its end, for a diagnosis that starts there.
+    pub(super) static LAST: std::cell::RefCell<Option<Flight>> = const { std::cell::RefCell::new(None) };
+}
+
 /// Flies `spec` on `model` by revision 1's script, recording as it goes. A harness error ends
 /// the flight with its record so far and the error.
 pub(crate) fn fly(h: &Harness, env: &EnvironmentSnapshot, model: Model, spec: &Spec) -> Record {
@@ -772,6 +777,7 @@ fn fly_into(
             rec.history.push(line(&x, &c, phase));
         }
         if done {
+            LAST.set(Some(engine.flight.clone()));
             break;
         }
         engine.tick(env, &c)?;

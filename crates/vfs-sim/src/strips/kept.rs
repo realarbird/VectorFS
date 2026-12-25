@@ -9,8 +9,8 @@ use std::rc::Rc;
 
 use vfs_core::flight_model::{
     BodyElementDefinition, ControlSpanDefinition, LagDefinition, LiftingSurfaceDefinition, PanelDefinition,
-    PropwashDefinition, SectionPolarDefinition, StallWarningDefinition, StripAerodynamicsDefinition,
-    WingBodyInterferenceDefinition,
+    PropellerFactorsDefinition, PropwashDefinition, SectionPolarDefinition, StallWarningDefinition,
+    StripAerodynamicsDefinition, WingBodyInterferenceDefinition,
 };
 use vfs_core::types::AircraftDefinition;
 
@@ -83,13 +83,22 @@ fn same_each<T>(a: &[T], b: &[T], same: impl Fn(&T, &T) -> bool) -> bool {
 }
 
 fn same_definition(a: &StripAerodynamicsDefinition, b: &StripAerodynamicsDefinition) -> bool {
-    let StripAerodynamicsDefinition { surfaces, polars, body, interference, stall_warning, propwash, lag } =
-        a;
+    let StripAerodynamicsDefinition {
+        surfaces,
+        polars,
+        body,
+        interference,
+        stall_warning,
+        propwash,
+        lag,
+        propeller,
+    } = a;
     let BodyElementDefinition { drag_area_m2, drag_point_m, wing_height_roll_per_rad } = body;
     let WingBodyInterferenceDefinition { fuselage_half_width_m, fin_sideslip_factor } = interference;
     let StallWarningDefinition { surface, span_station_m, margin_rad } = stall_warning;
     let PropwashDefinition { hub_m, edge_band_m } = propwash;
     let LagDefinition { minimum_airspeed_mps } = lag;
+    let PropellerFactorsDefinition { thrust_factor, power_factor } = propeller;
     same_each(surfaces, &b.surfaces, same_surface)
         && same_each(polars, &b.polars, same_polar)
         && same(*drag_area_m2, b.body.drag_area_m2)
@@ -103,6 +112,8 @@ fn same_definition(a: &StripAerodynamicsDefinition, b: &StripAerodynamicsDefinit
         && same_all(hub_m, &b.propwash.hub_m)
         && same(*edge_band_m, b.propwash.edge_band_m)
         && same(*minimum_airspeed_mps, b.lag.minimum_airspeed_mps)
+        && same(*thrust_factor, b.propeller.thrust_factor)
+        && same(*power_factor, b.propeller.power_factor)
 }
 
 fn same_surface(a: &LiftingSurfaceDefinition, b: &LiftingSurfaceDefinition) -> bool {

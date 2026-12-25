@@ -15,6 +15,7 @@ use crate::aerodynamics::mass_properties;
 use crate::dynamics::PHYSICS_DT;
 
 mod script2;
+mod skid;
 
 // The aircraft.
 const PAYLOAD_KG: f64 = 71.0;

@@ -1,0 +1,45 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::h7_the_options -- --ignored --exact --nocapture
+# 10ec3da6 with m7-strip-runs/100-heading-hold-probe.patch (0461b5e7) and 110-heading-hold-options.patch (a8a8d097)
+# Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T01:05:46Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::heading_hold::h7_the_options has been running for over 60 seconds
+60 kt, today's: light turbulence 4.19° rms of bank, 4.25° of heading | the change: over by 11.3°, within 2° after 115.0 s, then 8.01° rms of bank
+60 kt, heading 1.0: light turbulence 0.61° rms of bank, 0.77° of heading | the change: over by 0.7°, within 2° after 26.2 s, then 0.12° rms of bank
+60 kt, heading 0.7: light turbulence 0.33° rms of bank, 0.47° of heading | the change: over by 0.0°, within 2° after 22.0 s, then 0.02° rms of bank
+60 kt, bank 1.25: light turbulence 0.42° rms of bank, 0.44° of heading | the change: over by 0.0°, within 2° after 16.9 s, then 0.01° rms of bank
+60 kt, roll rate 0.8: light turbulence 1.45° rms of bank, 1.74° of heading | the change: over by 3.2°, within 2° after 114.3 s, then 1.33° rms of bank
+60 kt, yaw rate 1.2: light turbulence 1.20° rms of bank, 1.10° of heading | the change: over by 1.7°, within 2° after 33.9 s, then 1.14° rms of bank
+65 kt, today's: light turbulence 1.32° rms of bank, 1.31° of heading | the change: over by 1.9°, within 2° after 38.3 s, then 1.29° rms of bank
+65 kt, heading 1.0: light turbulence 0.48° rms of bank, 0.58° of heading | the change: over by 0.0°, within 2° after 18.8 s, then 0.01° rms of bank
+65 kt, heading 0.7: light turbulence 0.31° rms of bank, 0.43° of heading | the change: over by 0.0°, within 2° after 22.4 s, then 0.01° rms of bank
+65 kt, bank 1.25: light turbulence 0.39° rms of bank, 0.37° of heading | the change: over by 0.0°, within 2° after 15.9 s, then 0.01° rms of bank
+65 kt, roll rate 0.8: light turbulence 1.08° rms of bank, 1.26° of heading | the change: over by 1.7°, within 2° after 24.8 s, then 0.98° rms of bank
+65 kt, yaw rate 1.2: light turbulence 0.71° rms of bank, 0.63° of heading | the change: over by 0.3°, within 2° after 16.6 s, then 0.01° rms of bank
+70 kt, today's: light turbulence 0.70° rms of bank, 0.65° of heading | the change: over by 0.8°, within 2° after 19.4 s, then 0.18° rms of bank
+70 kt, heading 1.0: light turbulence 0.36° rms of bank, 0.41° of heading | the change: over by 0.0°, within 2° after 18.9 s, then 0.01° rms of bank
+70 kt, heading 0.7: light turbulence 0.28° rms of bank, 0.39° of heading | the change: over by 0.0°, within 2° after 23.7 s, then 0.01° rms of bank
+70 kt, bank 1.25: light turbulence 0.37° rms of bank, 0.33° of heading | the change: over by 0.0°, within 2° after 15.8 s, then 0.01° rms of bank
+70 kt, roll rate 0.8: light turbulence 0.73° rms of bank, 0.79° of heading | the change: over by 0.5°, within 2° after 16.3 s, then 0.07° rms of bank
+70 kt, yaw rate 1.2: light turbulence 0.45° rms of bank, 0.37° of heading | the change: over by 0.0°, within 2° after 16.7 s, then 0.01° rms of bank
+75 kt, today's: light turbulence 0.49° rms of bank, 0.43° of heading | the change: over by 0.0°, within 2° after 17.1 s, then 0.01° rms of bank
+75 kt, heading 1.0: light turbulence 0.32° rms of bank, 0.34° of heading | the change: over by 0.0°, within 2° after 19.6 s, then 0.01° rms of bank
+75 kt, heading 0.7: light turbulence 0.27° rms of bank, 0.36° of heading | the change: over by 0.0°, within 2° after 25.0 s, then 0.01° rms of bank
+75 kt, bank 1.25: light turbulence 0.35° rms of bank, 0.29° of heading | the change: over by 0.0°, within 2° after 16.5 s, then 0.01° rms of bank
+75 kt, roll rate 0.8: light turbulence 0.40° rms of bank, 0.37° of heading | the change: over by 0.0°, within 2° after 16.9 s, then 0.01° rms of bank
+75 kt, yaw rate 1.2: light turbulence 0.38° rms of bank, 0.30° of heading | the change: over by 0.0°, within 2° after 17.2 s, then 0.01° rms of bank
+90 kt, today's: light turbulence 0.34° rms of bank, 0.25° of heading | the change: over by 0.0°, within 2° after 20.2 s, then 0.01° rms of bank
+90 kt, heading 1.0: light turbulence 0.28° rms of bank, 0.28° of heading | the change: over by 0.0°, within 2° after 23.4 s, then 0.01° rms of bank
+90 kt, heading 0.7: light turbulence 0.24° rms of bank, 0.32° of heading | the change: over by 0.0°, within 2° after 29.2 s, then 0.01° rms of bank
+90 kt, bank 1.25: light turbulence 0.33° rms of bank, 0.25° of heading | the change: over by 0.0°, within 2° after 19.5 s, then 0.01° rms of bank
+90 kt, roll rate 0.8: light turbulence 0.33° rms of bank, 0.26° of heading | the change: over by 0.0°, within 2° after 20.0 s, then 0.01° rms of bank
+90 kt, yaw rate 1.2: light turbulence 0.33° rms of bank, 0.24° of heading | the change: over by 0.0°, within 2° after 20.0 s, then 0.01° rms of bank
+test strips::heading_hold::h7_the_options ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 546 filtered out; finished in 449.72s
+
+# exit 0
+# end 2026-12-25T01:13:16Z
