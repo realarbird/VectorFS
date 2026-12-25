@@ -1,0 +1,88 @@
+# command: cargo test --release --locked -p vfs-sim --lib the_cg_walk -- --ignored --nocapture
+# on: 99e3f96f
+
+running 1 test
+
+==== way 1, today; 5 kg of fuel
+  25% left  doesn't spin; 0.91 turns held, stops in 0.01; as the recovery starts 92.5 kt 15.9° -27°/s 3.00; at the end 106.1 kt 4.7° -8°/s 1.89
+  25% right doesn't spin; 1.00 turns held, stops in 0.02; as the recovery starts 96.2 kt 15.9° +30°/s 3.24; at the end 107.3 kt 4.6° +9°/s 1.91
+  26% left  doesn't spin; 0.61 turns held, stops in 0.00; as the recovery starts 72.2 kt 15.7° -17°/s 1.82; at the end 107.5 kt 4.7° -4°/s 1.94
+  26% right doesn't spin; 0.91 turns held, stops in 0.01; as the recovery starts 93.1 kt 16.1° +27°/s 3.05; at the end 104.9 kt 4.6° +8°/s 1.84
+  27% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 72.3 kt 31.5° -155°/s 1.70; at the end 63.6 kt 47.0° -199°/s 1.52
+  27% right doesn't spin; 0.55 turns held, stops in 0.00; as the recovery starts 66.4 kt 15.7° +16°/s 1.53; at the end 106.7 kt 4.6° +4°/s 1.91
+  28% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 69.2 kt 35.3° -164°/s 1.59; at the end 64.2 kt 46.5° -198°/s 1.53
+  28% right SPINS; 1.00 turns held, stops in 1.29; as the recovery starts 72.0 kt 31.5° +158°/s 1.65; at the end 130.5 kt 4.3° -0°/s 2.74
+  29% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 67.7 kt 36.0° -161°/s 1.51; at the end 64.8 kt 46.1° -196°/s 1.54
+  29% right SPINS; 1.00 turns held, stops in 1.46; as the recovery starts 69.2 kt 33.4° +159°/s 1.53; at the end 122.8 kt 4.3° +0°/s 2.44
+  30% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 66.6 kt 36.1° -156°/s 1.45; at the end 65.4 kt 45.7° -194°/s 1.55
+  30% right SPINS; 1.00 turns held, stops in 1.50; as the recovery starts 67.7 kt 33.9° +155°/s 1.46; at the end 121.9 kt 4.3° +1°/s 2.41
+  31% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 65.7 kt 36.1° -150°/s 1.39; at the end 66.0 kt 45.2° -192°/s 1.57
+  31% right SPINS; 1.00 turns held, stops in 1.51; as the recovery starts 66.6 kt 34.1° +151°/s 1.40; at the end 121.6 kt 4.3° +1°/s 2.39
+  32% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 66.4 kt 38.0° -154°/s 1.45; at the end 66.6 kt 44.8° -190°/s 1.58
+  32% right SPINS; 1.00 turns held, stops in 1.48; as the recovery starts 67.6 kt 35.6° +154°/s 1.47; at the end 121.5 kt 4.2° +1°/s 2.38
+  33% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 65.7 kt 37.1° -150°/s 1.41; at the end 67.2 kt 44.4° -188°/s 1.60
+  33% right SPINS; 1.00 turns held, stops in 1.46; as the recovery starts 66.8 kt 35.0° +150°/s 1.43; at the end 121.3 kt 4.2° +1°/s 2.37
+
+==== way 1, today; 144 kg of fuel
+  25% left  doesn't spin; 1.00 turns held, stops in 0.01; as the recovery starts 86.1 kt 15.7° -32°/s 2.58; at the end 109.1 kt 4.6° -9°/s 1.98
+  25% right doesn't spin; 1.00 turns held, stops in 0.02; as the recovery starts 88.5 kt 15.7° +33°/s 2.72; at the end 111.4 kt 4.6° +10°/s 2.05
+  26% left  doesn't spin; 0.94 turns held, stops in 0.01; as the recovery starts 88.4 kt 15.9° -28°/s 2.74; at the end 107.6 kt 4.6° -8°/s 1.93
+  26% right doesn't spin; 1.00 turns held, stops in 0.01; as the recovery starts 91.9 kt 15.9° +31°/s 2.96; at the end 108.6 kt 4.6° +9°/s 1.95
+  27% left  doesn't spin; 0.74 turns held, stops in 0.01; as the recovery starts 74.6 kt 15.8° -22°/s 1.94; at the end 108.6 kt 4.6° -5°/s 1.97
+  27% right doesn't spin; 0.94 turns held, stops in 0.01; as the recovery starts 89.3 kt 16.1° +28°/s 2.81; at the end 106.6 kt 4.6° +8°/s 1.89
+  28% left  SPINS; 1.00 turns held, stops in 0.11; as the recovery starts 82.9 kt 20.1° -107°/s 2.06; at the end 122.3 kt 4.4° -3°/s 2.44
+  28% right doesn't spin; 0.62 turns held, stops in 0.01; as the recovery starts 57.4 kt 15.8° +21°/s 1.13; at the end 108.8 kt 4.6° +3°/s 1.97
+  29% left  SPINS; 1.00 turns held, stops in 0.53; as the recovery starts 70.8 kt 29.1° -145°/s 1.56; at the end 121.4 kt 4.4° +1°/s 2.40
+  29% right SPINS; 1.00 turns held, stops in 0.39; as the recovery starts 78.0 kt 26.0° +144°/s 1.86; at the end 123.6 kt 4.3° -1°/s 2.48
+  30% left  SPINS; 1.00 turns held, stops in 0.53; as the recovery starts 69.0 kt 29.4° -141°/s 1.48; at the end 120.7 kt 4.3° +0°/s 2.37
+  30% right SPINS; 1.00 turns held, stops in 0.41; as the recovery starts 70.8 kt 27.6° +138°/s 1.51; at the end 120.4 kt 4.3° -1°/s 2.36
+  31% left  SPINS; 1.00 turns held, stops in 0.53; as the recovery starts 70.4 kt 29.6° -142°/s 1.57; at the end 120.1 kt 4.3° +0°/s 2.34
+  31% right SPINS; 1.00 turns held, stops in 0.41; as the recovery starts 72.0 kt 27.4° +137°/s 1.59; at the end 119.6 kt 4.3° -1°/s 2.32
+  32% left  SPINS; 1.00 turns held, stops in 0.53; as the recovery starts 69.1 kt 29.8° -139°/s 1.51; at the end 119.7 kt 4.3° +0°/s 2.32
+  32% right SPINS; 1.00 turns held, stops in 0.41; as the recovery starts 70.8 kt 27.5° +135°/s 1.54; at the end 118.9 kt 4.3° -1°/s 2.30
+  33% left  SPINS; 1.00 turns held, stops in 0.53; as the recovery starts 67.9 kt 30.2° -135°/s 1.46; at the end 119.3 kt 4.2° +0°/s 2.30
+  33% right SPINS; 1.00 turns held, stops in 0.41; as the recovery starts 69.5 kt 27.9° +132°/s 1.49; at the end 118.5 kt 4.2° -1°/s 2.28
+
+==== way 3, the drawn fin in the wake; 5 kg of fuel
+  25% left  doesn't spin; 1.00 turns held, stops in 0.01; as the recovery starts 91.7 kt 15.8° -30°/s 2.94; at the end 106.0 kt 4.7° -9°/s 1.88
+  25% right doesn't spin; 1.00 turns held, stops in 0.02; as the recovery starts 90.1 kt 15.7° +33°/s 2.82; at the end 110.3 kt 4.6° +10°/s 2.01
+  26% left  doesn't spin; 0.93 turns held, stops in 0.01; as the recovery starts 93.6 kt 16.1° -27°/s 3.08; at the end 104.6 kt 4.7° -8°/s 1.84
+  26% right doesn't spin; 1.00 turns held, stops in 0.02; as the recovery starts 93.4 kt 16.0° +31°/s 3.06; at the end 107.8 kt 4.6° +9°/s 1.93
+  27% left  doesn't spin; 0.67 turns held, stops in 0.01; as the recovery starts 78.4 kt 16.0° -18°/s 2.16; at the end 106.4 kt 4.7° -4°/s 1.90
+  27% right doesn't spin; 0.96 turns held, stops in 0.02; as the recovery starts 95.9 kt 16.2° +28°/s 3.25; at the end 104.2 kt 4.6° +9°/s 1.81
+  28% left  SPINS; 1.00 turns held, stops in 0.35; as the recovery starts 76.2 kt 26.4° -138°/s 1.80; at the end 121.5 kt 4.4° +2°/s 2.40
+  28% right doesn't spin; 0.73 turns held, stops in 0.01; as the recovery starts 86.4 kt 16.3° +20°/s 2.64; at the end 104.3 kt 4.6° +6°/s 1.82
+  29% left  SPINS; 1.00 turns held, stops in 1.16; as the recovery starts 70.2 kt 30.3° -144°/s 1.58; at the end 128.8 kt 4.3° -0°/s 2.67
+  29% right SPINS; 1.00 turns held, stops in 0.27; as the recovery starts 76.3 kt 24.8° +131°/s 1.77; at the end 123.1 kt 4.3° -1°/s 2.46
+  30% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 68.2 kt 32.5° -146°/s 1.52; at the end 26.9 kt 88.3° -552°/s 1.07
+  30% right SPINS; 1.00 turns held, stops in 0.60; as the recovery starts 72.0 kt 30.2° +146°/s 1.63; at the end 118.5 kt 4.4° +2°/s 2.29
+  31% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 68.4 kt 35.7° -154°/s 1.55; at the end 27.3 kt 88.5° -545°/s 1.08
+  31% right SPINS; 1.00 turns held, stops in 0.85; as the recovery starts 70.0 kt 32.1° +149°/s 1.56; at the end 124.2 kt 4.2° +4°/s 2.48
+  32% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 67.3 kt 35.9° -152°/s 1.50; at the end 28.2 kt 88.1° -528°/s 1.08
+  32% right SPINS; 1.00 turns held, stops in 1.02; as the recovery starts 68.7 kt 32.8° +149°/s 1.51; at the end 127.0 kt 4.2° +2°/s 2.58
+  33% left  SPINS; 1.00 turns held, stops in never; as the recovery starts 66.4 kt 36.1° -149°/s 1.44; at the end 29.0 kt 87.5° -513°/s 1.08
+  33% right SPINS; 1.00 turns held, stops in 1.16; as the recovery starts 67.6 kt 33.2° +147°/s 1.46; at the end 126.2 kt 4.1° +0°/s 2.54
+
+==== way 3, the drawn fin in the wake; 144 kg of fuel
+  25% left  doesn't spin; 1.00 turns held, stops in 0.02; as the recovery starts 88.2 kt 15.7° -32°/s 2.70; at the end 110.0 kt 4.6° -9°/s 2.01
+  25% right doesn't spin; 1.00 turns held, stops in 0.02; as the recovery starts 86.4 kt 15.6° +34°/s 2.58; at the end 112.1 kt 4.6° +10°/s 2.07
+  26% left  doesn't spin; 0.99 turns held, stops in 0.01; as the recovery starts 91.2 kt 16.0° -30°/s 2.92; at the end 107.4 kt 4.6° -9°/s 1.92
+  26% right doesn't spin; 1.00 turns held, stops in 0.02; as the recovery starts 89.5 kt 15.9° +32°/s 2.79; at the end 110.4 kt 4.5° +9°/s 2.01
+  27% left  doesn't spin; 0.94 turns held, stops in 0.01; as the recovery starts 89.2 kt 16.1° -28°/s 2.80; at the end 106.5 kt 4.6° -8°/s 1.90
+  27% right doesn't spin; 1.00 turns held, stops in 0.01; as the recovery starts 92.8 kt 16.1° +30°/s 3.03; at the end 106.9 kt 4.6° +9°/s 1.89
+  28% left  doesn't spin; 0.79 turns held, stops in 0.01; as the recovery starts 81.9 kt 16.2° -22°/s 2.37; at the end 106.8 kt 4.6° -6°/s 1.91
+  28% right doesn't spin; 0.96 turns held, stops in 0.01; as the recovery starts 92.8 kt 16.3° +28°/s 3.05; at the end 104.8 kt 4.6° +9°/s 1.83
+  29% left  SPINS; 1.00 turns held, stops in 0.18; as the recovery starts 79.9 kt 21.6° -114°/s 1.94; at the end 122.7 kt 4.4° -1°/s 2.45
+  29% right doesn't spin; 0.77 turns held, stops in 0.00; as the recovery starts 75.2 kt 16.2° +16°/s 1.99; at the end 107.7 kt 4.5° +4°/s 1.93
+  30% left  SPINS; 1.00 turns held, stops in 0.25; as the recovery starts 74.1 kt 24.8° -129°/s 1.67; at the end 119.8 kt 4.3° +1°/s 2.34
+  30% right SPINS; 1.00 turns held, stops in 0.17; as the recovery starts 79.5 kt 21.2° +112°/s 1.89; at the end 122.5 kt 4.3° +2°/s 2.43
+  31% left  SPINS; 1.00 turns held, stops in 0.28; as the recovery starts 71.9 kt 25.8° -131°/s 1.58; at the end 118.1 kt 4.3° +1°/s 2.27
+  31% right SPINS; 1.00 turns held, stops in 0.16; as the recovery starts 74.3 kt 22.8° +119°/s 1.65; at the end 119.9 kt 4.3° +1°/s 2.33
+  32% left  SPINS; 1.00 turns held, stops in 0.29; as the recovery starts 70.3 kt 26.7° -131°/s 1.52; at the end 117.3 kt 4.3° +1°/s 2.24
+  32% right SPINS; 1.00 turns held, stops in 0.19; as the recovery starts 72.2 kt 24.0° +122°/s 1.55; at the end 119.1 kt 4.3° +0°/s 2.30
+  33% left  SPINS; 1.00 turns held, stops in 0.30; as the recovery starts 69.0 kt 27.7° -130°/s 1.47; at the end 116.6 kt 4.3° +1°/s 2.21
+  33% right SPINS; 1.00 turns held, stops in 0.21; as the recovery starts 70.7 kt 24.9° +123°/s 1.49; at the end 118.5 kt 4.2° +0°/s 2.28
+test strips::spin_entries::utility::the_cg_walk ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 626 filtered out; finished in 53.80s
+
