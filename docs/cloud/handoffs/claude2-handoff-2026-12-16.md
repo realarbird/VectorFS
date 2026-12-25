@@ -7,6 +7,17 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 08:20 UTC:** **7a is ready for review.** Its request, for the lead to send, is the last section of docs/design/m7-strip-step7.md. It asks for four rulings and names four older pieces that only the lead has read. **The full verify passed on
+`f6d02ffc`:** 1,484 passed, 0 failed, 153 ignored, every source rebuilt. Everything since is notes and test-only code. At `a49cf857` the corpus is still 8,715 checkpoints, `821a53d7…a3a99e3`, and the lint passes for
+Linux, Windows and macOS.
+Three notes beside it, all unreviewed, and nothing in the model changed for any of them:
+- **docs/design/m7-ground-pauses.md,** the solver's pauses, one of the two conditions on step 7's last part. The 29 captured solves are slow, not stuck, and all would have met 1e-6 by about 104 sweeps. A trial that lets a failing solve go on takes T3's
+  circuit to its end. A minute parked, 1,152 starts, is running.
+- **docs/design/m7-sideslip-at-full-scale.md,** a full-size high-wing single measured in sideslip (NASA TN D-7149). Ours turns into the wind 1.6 to 2.5 times too hard, because its fin doesn't fade with α and its body has almost no side force or yaw. Three
+  sourced changes are proposed.
+- **docs/design/m7-altitude-hold.md,** why the altitude hold settles off its altitude after a change of speed, and a fix with its gates. No code.
+The next free number in m7-strip-runs is 147.
+
 **25 December, 01:45 UTC:** at the lead's request, the plan for slice 2's step 7, admission to the user's flights: docs/design/m7-strip-step7.md. **For review: no code, and nothing was run.** Four parts; 7a (`vfs-sim`, guard still on) could be
 coded before the calibration, once step 6 lands and the plan is approved. Written against `d5d46150`.
 
