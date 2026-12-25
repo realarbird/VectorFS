@@ -387,10 +387,12 @@ Claude chats at work. The split:
     reviewed the code. Antigravity has two questions (bus `6d2b71e2`): whether they land with gate 3's ALT failing, and whether the app's refusal
     under 70 kt stays in place of step 7's item 5. They land after its answer.
   - **Claude3's far-north terrain is reviewed and approved by the lead** (`b5ff5a00` with its fix `06264f2d`, m8-arctic-terrain.md; 25 December, 09:28 UTC). It isn't the flight model, so the
-    user's word that a Claude chat may review covers it. The lead read the code and ran none of its gates. The lead checked it merged with Claude2's `9f60bfed` (local merge `73231515`, 25 December, 10:00 UTC): full verify 85 results, 1,568 passed, 0 failed, 169 ignored; the cross-check is clean. So either can land without another wait. It lands once Claude3's own checks on `06264f2d` are in
-    **and the user has seen the before and after pictures** (sent 09:06 UTC, no answer yet).
+    user's word that a Claude chat may review covers it. The lead read the code and ran none of its gates. The lead checked it merged with Claude2's `9f60bfed` (local merge `73231515`, 25 December, 10:00 UTC): full verify 85 results, 1,568 passed, 0 failed, 169 ignored; the cross-check is clean. So either can land without another wait. Claude3's own full verify on `06264f2d` passed as well (1,568 passed, 0 failed, 160 ignored), and its clippy for Windows and macOS is clean.
+    **It now waits only for the user to look at the before and after pictures** (sent 09:06 UTC in Claude3's own chat, no answer yet).
     **An older fault it turned up:** Maniitsoq's runway (BGMQ) is at -9 and -12 m in the airport database, and the airport is at 27.7 m. Its height came from the sea bed under a gap in
-    ArcticDEM. Claude3 mends that next, as a commit of its own.
+    ArcticDEM. **Mended** in `ae1cf285` and `9746ecb5`: ground under the sea never replaces stated heights over it. One row of 16,934 changes. The lead has reviewed and approved it, once its full verify and cross-check are clean.
+  - **The report decoder, next for Claude3** (the lead's word, 25 December, 10:10 UTC; the lead reviews it). `parse_metar` misses a layer marked CB or TCU, and it reads the forecast and remarks after a report as if they were now: clouds always, and wind, visibility and temperature where the report lacks its own.
+    It's to stop at the first RMK, TEMPO, BECMG or NOSIG. The 31 frozen reports hold none of these, so they mustn't move. After that, the clouds' first step (the layers as data, nothing drawn).
   - **Claude3 goes on with** that. Layered
     clouds (m8-layered-weather.md) and the autopilot's NAV and APR (m8-autopilot-nav-approach.md) are planned.
   - **Found: the autopilot's altitude hold settles off its altitude once the speed changes,** by 132 ft high after a climb at 95 kt. Its target pitch
