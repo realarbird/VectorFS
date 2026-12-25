@@ -123,8 +123,9 @@ In a commit of its own, on top of the one above. Rules and gates written before 
   for any other distance with an `M`. Before, the pattern found `4SM` in it, and that was 4 miles.
 - **`0300NDV` is a visibility of 300 m,** and `9999NDV` is 9,999 like any other. The station can't say whether it differs by direction.
 - **Left open:**
-  - **`06/` and `11///`, no dew point.** One of the 31 frozen reports is there for this reading
-    (`source-missing-dewpoint-boundary-behavior`, `10///`), so it's for the lead to decide.
+  - **`06/` and `11///`, no dew point, so no temperature is read:** 8 reports in each hour. One of the 31 frozen reports is there for
+    this reading (`source-missing-dewpoint-boundary-behavior`, `10///`). The lead decided to leave it: a frozen fixture isn't
+    reinterpreted for 8 stations in 5,000.
   - **`SLP962` with no altimeter setting,** 217 and 215 reports. It's reduced to sea level differently from an altimeter setting, so it
     needs a conversion of its own.
 
@@ -136,3 +137,14 @@ In a commit of its own, on top of the one above. Rules and gates written before 
 4. The full verify and the cross-check.
 
 **Planted bugs:** the `M` not read (2); a lower number guessed for it, half (2); `NDV` not read (2).
+
+**As run, 25 December:**
+
+| Gate | Result |
+| --- | --- |
+| 1 | Pass. |
+| 2 | Pass, with four reports more in the fixture: KSFZ's `M1/4SM`, SKMD's `9999NDV`, and SKUI's `0400NDV` and `0550NDV`. |
+| 3 | Pass. 17 reports change in the first hour and 20 in the second, each only in its visibility: KSFZ's from 4 miles to a quarter, the others from none read to what they say. 8 in each hour still differ from the Python, all with no dew point. The three with text run together and the six refused are as before. |
+| 4 | Not run yet. |
+
+Three of three planted bugs caught.

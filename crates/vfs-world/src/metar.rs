@@ -72,8 +72,10 @@ static QNH: LazyLock<Regex> = LazyLock::new(|| pattern(r"\bQ([0-9]{4})\b"));
 static ALTIMETER: LazyLock<Regex> = LazyLock::new(|| pattern(r"\bA([0-9]{4})\b"));
 // The trailing word boundary deliberately retains the source's treatment of a missing dewpoint.
 static TEMPERATURE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(M?[0-9]{2})/(M?[0-9]{2}|//)\b"));
-static MILES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(?:([0-9]+)\s+)?(P?[0-9]+(?:/[0-9]+)?)SM\b"));
-static METRES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\s([0-9]{4})\s"));
+/// Over (`P`) or under (`M`) what the station can measure is that distance.
+static MILES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(?:([0-9]+)\s+)?([PM]?[0-9]+(?:/[0-9]+)?)SM\b"));
+/// `NDV` is an automated station's that can't tell directions apart.
+static METRES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\s([0-9]{4})(?:NDV)?\s"));
 /// A cloud layer, a thunderstorm's or a towering cumulus's among them.
 static CLOUDS: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(FEW|SCT|BKN|OVC|VV)([0-9]{3})(?:CB|TCU)?\b"));
 /// What a report's forecast or its remarks start with.
@@ -178,7 +180,7 @@ pub fn parse_metar(
             celsius(&temperature[1]) + 273.15 - isa_temperature(station_elevation_msl);
     }
     if let Some(sm) = MILES.captures(text) {
-        let value = sm[2].replace('P', "");
+        let value = sm[2].replace(['P', 'M'], "");
         let fraction = value.split_once('/').map_or_else(|| number(&value), |(n, d)| number(n) / number(d));
         weather.visibility = (sm.get(1).map_or(0.0, |m| number(m.as_str())) + fraction) * 1609.344;
     } else if let Some(metres) = METRES.captures(text) {
