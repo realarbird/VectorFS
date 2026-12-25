@@ -1,6 +1,6 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code. The measurements and predictions are fixed here before they're run. No solver code is written, and nothing in the model changes.**
+By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, is fixed here and hasn't flown. No solver code is written, and nothing in the model changes.**
 
 **In short:** when a surface's air comes from behind and crosses 180°, our solver takes that surface from lifting its hardest one way to lifting its hardest the other way, at once. A real one lifts almost nothing there. It was seen first in the fin (m7-strip-profile-revision-2.md, "As coded"), and then in the wing (runs 183 and 184). It's older than the second profile revision.
 
@@ -46,6 +46,47 @@ For each strip the solver needs the circulation, which sets the wake and what th
 | --- | --- |
 | The roll step at 25 kt is under 1% of 13.8 kN m, or no parked attitude is within 1° of one | It's a flaw to list. It needn't come before the section past 90° |
 | It's larger, and a parked airplane reaches it | It's repaired before any strips' airplane is released on the ground, and before that section |
+
+## Run 189, as read
+
+At `81903a1d`, committed unread as `29bffe85`. The table above stays as it was written.
+
+| Prediction | Result |
+| --- | --- |
+| 1. No step within 85° of the nose | Holds. The first is at 95° |
+| 2. The largest step in roll at 25 kt is 600 to 1,200 N m | Holds: 1,012 N m, 7% of what lifts a wheel. That's one half of the wing, the wind from straight behind |
+| 3. The largest step in force is under 300 N | Holds: 171 N |
+| 4. The size goes with the wind's square, and the pitch doesn't move | Holds: 2.55 to 2.57 times from 25 to 40 kt, where the square is 2.56 |
+| 5. The parked airplane is within 1° of a step for at least half of the directions from behind | **Fails on what was mapped:** 2 of the 35 directions that have a step |
+
+**There are two kinds of step.**
+
+- **The wing's.** From straight behind both halves cross at level pitch. With the wind 30° to one side, one half crosses at −0.86° and the other at +0.87°, each with about 750 N m of roll. Between those two pitches the airplane is rolled by that much, one way.
+- **The tail's.** With the wind within 45° of straight behind, it steps near −2.9, −2.3, +1.35 and +1.7°. The largest is 490 N m in pitch and 108 N down, which is an arm of 4.5 m, the tail's. The wing's wake moves it: when the wing's wake flips, at level pitch, it carries the tail back across too.
+
+**Where the airplane stands.** Our parked airplane is nose-down by 3.95° at full fuel and 4.09° light. Its nose wheel reaches 0.13 m less far down than the mains do. The nearest step is the tail's at −2.9°, 1.05° above it. I haven't checked how a real one stands, and if the gear is ever changed toward level, it stands where the wing's own step is.
+
+**What the map can't say.** I chose −4° as its lower end before knowing where the airplane stands, and that's right at the edge. So a step just below isn't seen. It's also a level, steady wind, and gusts have rising and sinking air in them. In a 25 kt wind, 1.05° is 0.46 kt of it.
+
+## Run 190, the second look (written after run 189, before its code)
+
+**A. The map's lower end:** the same map from −8 to −4° at 25 kt.
+
+**B. The live airplane.** The released combination on its wheels, with its own wind model. At each tick's last evaluation I read every strip's angle. **A crossing** is a strip that goes from one side of ±180° to the other in one tick, past 90° on both sides.
+
+- *Parked:* on the parking brake, cold and dark, for 60 s, in 10, 25 and 40 kt from 120, 135, 150, 165 and 180°, steady and rough (5 kt of gust, turbulence at 0.5, as gate M3's).
+- *Rolling:* from idle, the brakes off and the throttle at 0.4 for 8 s, then full brakes for 6 s, in 10 and 25 kt from 150, 165 and 180°, steady and rough.
+- *Printed for each:* the pitch's range, how long the air came from behind, the ticks with a crossing by the wing, the tail and the fin, and the largest change in one tick of the force, roll, pitch and yaw, with a crossing and without.
+
+**Predictions:**
+
+1. **Below −4° there are steps only from 105 to 115° and 245 to 255°.** So the parked airplane is within 1° of one at 110, 115, 245 and 250° only, and run 189's prediction 5 stays failed.
+2. **Parked in a steady wind of 10 or 25 kt, neither the wing nor the tail ever crosses.**
+3. **Parked in the rough 25 kt, the wing or the tail crosses from all five directions,** and on more than 10 ticks a minute from 150 to 180°.
+4. **The largest change in roll in a tick with a crossing at 25 kt is 300 to 1,000 N m,** and at least three times the largest in a tick without.
+5. **At least one rolling start in a steady wind has a crossing by the wing or the tail,** because opening the throttle and braking tip the airplane.
+
+**How run 189's table is read:** "a parked airplane reaches it" means prediction 3's crossings happen, by the wing or the tail, in the rough 25 kt on the brakes from at least one direction. If none does, it's a flaw to list.
 
 ## Ways to repair it
 
