@@ -115,8 +115,8 @@ neither is available.
 
 **The user's answer (16 December): Antigravity picks and holds them.** Antigravity selects the
 cells from the candidates file and keeps the salt, under the protocol above, and needs its own
-copy of the handbook to check the transcriptions. The candidates file (step 2) waits on the
-handbook's Section 5 pages, which the user will send.
+copy of the handbook to check the transcriptions. The candidates file (step 2) is
+m7-calibration-candidates.md, 25 December, from a copy of the handbook the user found online.
 
 ## Gates, frozen before each step
 
@@ -138,7 +138,8 @@ handbook's Section 5 pages, which the user will send.
 
 1. The tolerance policy and the training subset's uncertainties, committed. *Proposed 16
    December: m7-calibration-policy.md, for review.*
-2. The candidates file, committed; then the holder's selection hash.
+2. The candidates file, committed; then the holder's selection hash. *The list: 25 December,
+   m7-calibration-candidates.md, for review.*
 3. The fitting tool, test-only (an ignored test or an `xtask`, decided in its own note), with
    the air fit run and frozen, then the ground fit with the air frozen.
 4. The frozen parameter file; gates 1 to 3.
