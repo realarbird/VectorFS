@@ -25,18 +25,48 @@ pub struct TrimResult {
     pub residual: f64,
     pub iterations: u32,
 }
+/// A state at `p`, at 2,400 RPM, with its flight model's memory. A caller that then changes the state
+/// or its engine on an aircraft with the strips calls [`settle_strips`] last.
 pub fn create_state(
     a: &AircraftDefinition,
     env: &EnvironmentSnapshot,
     p: &InitialCondition,
     alpha: f64,
 ) -> Result<SimulationState, SimError> {
+    let mut state = unsettled_state(a, env, p, alpha)?;
+    settle_strips(a, env, &mut state, &neutral_controls())?;
+    Ok(state)
+}
+/// Gives `state` its first strip memory: what an airplane that has been there for a while, in the
+/// steady mean wind, would have. Made last, from the finished state, since it holds the
+/// propeller's wash (m7-strip-step7.md, item 4). Without the strips it does nothing. If the strips'
+/// solve fails there, it returns that error and leaves the state as it was.
+pub fn settle_strips(
+    a: &AircraftDefinition,
+    env: &EnvironmentSnapshot,
+    state: &mut SimulationState,
+    controls: &Controls,
+) -> Result<(), SimError> {
+    let Some(memory) = crate::strips::live::first_memory(a, env, state, controls)? else {
+        return Ok(());
+    };
+    let model = state.flight_model.as_mut().ok_or(SimError::InvalidInput("strip memory"))?;
+    model.strips = Some(memory);
+    Ok(())
+}
+/// [`create_state`] without the strips' memory, which its callers make once the state is finished.
+fn unsettled_state(
+    a: &AircraftDefinition,
+    env: &EnvironmentSnapshot,
+    p: &InitialCondition,
+    alpha: f64,
+) -> Result<SimulationState, SimError> {
     // M7's one installation starts with its parked ground memory (adapter step 4, item 3);
-    // every other flight model is refused as before. So is the strip group, admitted or not: its
-    // initial memory is slice 2's step 7's (m7-strip-step5.md).
+    // every other flight model is refused as before. So is the strip group, but for its released
+    // pair, which `checked_installation` refuses until it's admitted (m7-strip-step7.md).
     let ground = match &a.flight_model {
         None => None,
-        Some(m) if m.strips.is_some() => {
+        Some(m) if m.strips.is_some() && m.model_id != crate::strips::live::GROUND_WIND_MODEL_ID => {
             return Err(SimError::InvalidInput("flight model evaluator unavailable"));
         }
         Some(_) => Some(
@@ -116,9 +146,10 @@ pub fn create_state_with_systems(
     alpha: f64,
     condition: vfs_core::systems::SystemsInitialCondition,
 ) -> Result<(SimulationState, Controls), SimError> {
-    let mut state = create_state(a, env, p, alpha)?;
+    let mut state = unsettled_state(a, env, p, alpha)?;
     let mut controls = neutral_controls();
     crate::systems::initialize(&mut state, &mut controls, a, env, condition)?;
+    settle_strips(a, env, &mut state, &controls)?;
     Ok((state, controls))
 }
 pub fn trim_aircraft(
@@ -266,12 +297,11 @@ pub fn trim_installed(
         let legacy = AircraftDefinition { flight_model: None, ..a.clone() };
         trim_aircraft(&legacy, env, p)?
     };
-    // Made last, from the finished state.
-    let strips = crate::strips::live::first_memory(a, env, &trimmed.state, &trimmed.controls)?;
     let ground = crate::ground::live::parked_memory(a, profile)?;
     let wind = has_wind.then(vfs_core::flight_model::WindDisturbanceState::default);
     trimmed.state.flight_model =
-        Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind, strips });
+        Some(vfs_core::flight_model::FlightModelState { ground: Some(ground), wind, strips: None });
+    settle_strips(a, env, &mut trimmed.state, &trimmed.controls)?;
     Ok(trimmed)
 }
 pub fn rotational_acceleration(inertia: Mat3, omega: Vec3, moment: Vec3) -> Result<Vec3, SimError> {

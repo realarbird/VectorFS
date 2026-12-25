@@ -235,10 +235,17 @@ fn refused_to_build(what: &str, a: &AircraftDefinition) {
 /// m7-strip-step7.md, items 3 and 4).
 fn builds(what: &str, a: &AircraftDefinition) {
     let (env, at) = (env(), condition(90.0, FULL_FUEL, 0.0));
-    let running = SystemsInitialCondition::Running;
+    let [running, cold] = [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark];
+    let built = |how| {
+        let (s, c) = create_state_with_systems(a, &env, &at, 0.0, how)?;
+        SimulationEngine::from_state(env.clone(), s, c, a.clone())
+    };
     for mut engine in [
         SimulationEngine::new(env.clone(), &at, a.clone()),
         SimulationEngine::new_with_systems(env.clone(), &at, a.clone(), running),
+        SimulationEngine::new_with_systems(env.clone(), &at, a.clone(), cold),
+        built(running),
+        built(cold),
     ]
     .map(|r| r.unwrap_or_else(|e| panic!("{what}: {e}")))
     {

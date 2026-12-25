@@ -4,19 +4,22 @@
 use sha2::{Digest, Sha256};
 use vfs_core::flight_model::PropellerFactorsDefinition;
 use vfs_core::math::{DEG, hypot, norm, unrotate};
-use vfs_core::types::{AircraftDefinition, Controls, EnvironmentSnapshot, SimulationState, Weather};
+use vfs_core::systems::{MagnetoPosition, SystemsInitialCondition};
+use vfs_core::types::{
+    AircraftDefinition, Controls, EnvironmentSnapshot, SimulationState, Weather, neutral_controls,
+};
 
 use super::fit::optimizer::{in_order, threads};
 use super::fit::tests::{State, loads, states};
 use super::flight::Harness;
-use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env, scripted, trimmed};
-use super::gate_s::{At, engine_on, fly, public, trimmed_with_systems, with_group};
+use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env, memory_bits, scripted, trimmed};
+use super::gate_s::{At, engine_on, fly, public, range, strips_memory, trimmed_with_systems, with_group};
 use super::live::{Admit, Fault, Strips};
-use crate::aircraft::{trainer, trainer_m7_ground_wind};
-use crate::dynamics::derivatives_from;
-use crate::engine::SimulationEngine;
+use crate::aircraft::{trainer, trainer_m7_ground_wind, trainer_with_systems};
+use crate::dynamics::{copy_without_flight_model, derivatives_from};
+use crate::engine::{PauseReason, ReplayProgress, SimulationEngine};
 use crate::error::SimError;
-use crate::trim::{InitialCondition, trim_installed};
+use crate::trim::{InitialCondition, create_state, create_state_with_systems, settle_strips, trim_installed};
 
 /// The released combination: ground, wind and the strips, with its systems.
 fn released() -> AircraftDefinition {
@@ -303,6 +306,260 @@ fn tr3_a_failed_trial_halves_the_step() {
     }
     let off = (halved.controls.elevator - plain.controls.elevator).abs();
     assert!(off < 1e-4, "both find the same trim: the elevator is off by {off}");
+}
+
+/// The app's "Runway ready": a running engine set to its ground idle, and the parking brake.
+fn runway_ready(
+    a: &AircraftDefinition,
+    env: &EnvironmentSnapshot,
+    at: &InitialCondition,
+) -> Result<(SimulationState, Controls), SimError> {
+    let mut state = create_state(a, env, at, 0.0)?;
+    state.rpm = 650.0;
+    let mut c = neutral_controls();
+    crate::systems::initialize(&mut state, &mut c, a, env, SystemsInitialCondition::Running)?;
+    c.systems.as_mut().unwrap().parking_brake = true;
+    settle_strips(a, env, &mut state, &c)?;
+    Ok((state, c))
+}
+
+/// At rest on the range, heading north.
+fn parked() -> InitialCondition {
+    InitialCondition {
+        lat: 40.0 * DEG,
+        lon: -75.0 * DEG,
+        altitude_msl: 1.32,
+        fuel: Some(FULL_FUEL),
+        ..Default::default()
+    }
+}
+
+/// `env` in a wind of `kt` from `from`, that gusts and is rough where `rough`.
+fn windy(env: EnvironmentSnapshot, kt: f64, from: f64, rough: bool) -> EnvironmentSnapshot {
+    let wind_speed = kt * KT;
+    let (gust, turbulence) = if rough { (wind_speed + 5.0, 0.5) } else { (wind_speed, 0.0) };
+    let weather = Weather { wind_direction: from, wind_speed, gust, turbulence, ..Weather::default() };
+    EnvironmentSnapshot { weather, ..env }
+}
+
+/// Gate M1: a start's memory is the harness's targets at its final state in the mean wind, to the
+/// bit, the engine's speed there included. Cold and dark in still air it's all zeros.
+#[test]
+fn m1_a_start_s_memory_is_its_final_state_s() {
+    let _admit = Admit::new();
+    let a = released();
+    let h = Harness::with_systems(trainer_with_systems(), super::profile::strip_profile().0).unwrap();
+    let final_ = condition(85.0, FULL_FUEL, 0.0);
+    let [running, cold] = [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark];
+    type Start = Result<(SimulationState, Controls), SimError>;
+    let engine = |e: Result<SimulationEngine, SimError>| e.map(|e| (e.state.clone(), e.controls));
+    for (kt, from) in [(0.0, 0.0), (20.0, 60.0)] {
+        let (air, field) = (windy(env(), kt, from, kt > 0.0), windy(range(), kt, from, kt > 0.0));
+        let starts: [(&str, &EnvironmentSnapshot, Start); 7] = [
+            ("trim_installed", &air, trim_installed(&a, &air, &final_).map(|t| (t.state, t.controls))),
+            ("new", &air, engine(SimulationEngine::new(air.clone(), &final_, a.clone()))),
+            ("create_state", &air, create_state(&a, &air, &final_, 0.05).map(|s| (s, neutral_controls()))),
+            ("running", &field, create_state_with_systems(&a, &field, &parked(), 0.0, running)),
+            ("cold", &field, create_state_with_systems(&a, &field, &parked(), 0.0, cold)),
+            (
+                "new, cold",
+                &field,
+                engine(SimulationEngine::new_with_systems(field.clone(), &parked(), a.clone(), cold)),
+            ),
+            ("runway ready", &field, runway_ready(&a, &field, &parked())),
+        ];
+        for (name, env, start) in starts {
+            let (s, c) = start.unwrap_or_else(|e| panic!("{name}, {kt} kt: {e}"));
+            let mean = windy(env.clone(), kt, from, false);
+            let bare = copy_without_flight_model(&s);
+            let want = h.initial_memory(&mean, &bare, &c, &mut h.scratch()).expect("the harness's targets");
+            let got = strips_memory(&s);
+            assert_eq!(memory_bits(got), memory_bits(&want), "{name}, {kt} kt");
+            let mut all = got.tail_downwash_mps.iter().chain(&got.fin_sidewash_mps);
+            let zeros = all.all(|v| *v == 0.0);
+            assert_eq!(zeros, name.ends_with("cold") && kt == 0.0, "{name}, {kt} kt: {got:?}");
+        }
+    }
+    // A solve that fails there fails the start, and leaves the caller's state as it was. Without the
+    // strips nothing is worked out, and nothing changes.
+    let (mut s, c) = runway_ready(&a, &range(), &parked()).unwrap();
+    s.velocity[0] = f64::NAN;
+    let before = format!("{s:?}");
+    assert!(settle_strips(&a, &range(), &mut s, &c).is_err());
+    assert_eq!(format!("{s:?}"), before, "a failed start changes nothing");
+    let plain = trainer_m7_ground_wind();
+    let mut s = create_state(&plain, &range(), &parked(), 0.0).unwrap();
+    let before = format!("{s:?}");
+    settle_strips(&plain, &range(), &mut s, &neutral_controls()).unwrap();
+    assert_eq!(format!("{s:?}"), before, "without the strips");
+}
+
+/// Gate M2: a reset, the recording restarted once the terrain is in, a replay and flying on after it
+/// all keep the state's own memory, here one that a pull has left behind its targets.
+#[test]
+fn m2_a_given_memory_is_kept() {
+    let _admit = Admit::new();
+    let a = released();
+    let mut engine = SimulationEngine::new(env(), &condition(85.0, FULL_FUEL, 0.0), a.clone()).unwrap();
+    engine.paused = false;
+    let level = engine.controls;
+    let pull = |e: &mut SimulationEngine, by| {
+        e.set_controls(Controls { elevator: level.elevator + by, ..level }).unwrap();
+        fly(e, 30);
+    };
+    pull(&mut engine, -0.2);
+    let (state, c) = (engine.state.clone(), engine.controls);
+    let kept = memory_bits(strips_memory(&state));
+    let mut settled = state.clone();
+    settle_strips(&a, &env(), &mut settled, &c).unwrap();
+    assert_ne!(memory_bits(strips_memory(&settled)), kept, "the memory is behind its targets");
+
+    let memory = |e: &SimulationEngine| memory_bits(strips_memory(&e.state));
+    let given = SimulationEngine::from_state(env(), state.clone(), c, a.clone()).unwrap();
+    assert_eq!(memory(&given), kept, "from_state");
+    // The app's `Begin` is a reset with the engine's own state.
+    engine.reset(engine.state.clone(), engine.controls).unwrap();
+    assert_eq!(memory(&engine), kept, "reset");
+
+    engine.paused = false;
+    pull(&mut engine, 0.1);
+    let (end, recording) = (memory(&engine), engine.recording().unwrap());
+    assert_ne!(end, kept);
+    let mut other = SimulationEngine::new(env(), &condition(100.0, LIGHT_FUEL, 0.0), a.clone()).unwrap();
+    let mut session = other.begin_replay(recording).unwrap();
+    assert_eq!(memory(&other), kept, "a replay's start");
+    while !matches!(session.advance(&mut other, 1).unwrap(), ReplayProgress::Complete(_)) {}
+    assert_eq!(memory(&other), end, "a replay's end");
+    // Flying on, the replay beside the flight it came from.
+    other.paused = false;
+    for e in [&mut engine, &mut other] {
+        pull(e, 0.0);
+    }
+    assert_eq!(memory(&other), memory(&engine), "flying on after a replay");
+
+    // Without one it's refused, and never made up.
+    let mut without = state;
+    without.flight_model.as_mut().unwrap().strips = None;
+    assert!(SimulationEngine::from_state(env(), without.clone(), c, a).is_err(), "from_state");
+    let before = engine.held();
+    assert!(engine.reset(without, c).is_err(), "reset");
+    assert_eq!(engine.held(), before, "a refused reset changes nothing");
+}
+
+/// A start at rest on the range in `kt` from `from`, at idle or cold, flown `ticks` ticks on the
+/// brakes: the tick it paused at and why, if it did.
+fn parked_in(
+    a: AircraftDefinition,
+    (idle, kt, from): (bool, f64, f64),
+    ticks: usize,
+) -> Result<Option<(usize, PauseReason)>, SimError> {
+    let env = windy(range(), kt, from, false);
+    let (state, c) = if idle {
+        runway_ready(&a, &env, &parked())?
+    } else {
+        create_state_with_systems(&a, &env, &parked(), 0.0, SystemsInitialCondition::ColdAndDark)?
+    };
+    let mut engine = SimulationEngine::from_state(env, state, c, a)?;
+    engine.paused = false;
+    for tick in 0..ticks {
+        if engine.step()?.paused {
+            return Ok(Some((tick, engine.pause_reason.clone().expect("a reason"))));
+        }
+    }
+    Ok(None)
+}
+
+/// Gate M3: parked in wind from every side, cold and dark or at idle, every start gives a memory,
+/// and the strips' solve doesn't fail in the first second. The ground's solve can pause one of
+/// these, with or without the strips ([`report_the_ground_s_solve_parked_in_wind`]): that's
+/// counted and printed, and isn't the strips' failure.
+#[test]
+fn m3_parked_in_wind() {
+    let starts: Vec<(bool, f64, f64)> = [false, true]
+        .into_iter()
+        .flat_map(|idle| [5.0, 15.0, 25.0, 40.0].map(|kt| (idle, kt)))
+        .flat_map(|(idle, kt)| (0..24).map(move |k| (idle, kt, 15.0 * f64::from(k))))
+        .collect();
+    assert_eq!(starts.len(), 192);
+    let rows = in_order(starts.len(), threads(), |i| {
+        let _admit = Admit::new();
+        parked_in(released(), starts[i], 120)
+    });
+    let (mut failures, mut ground) = (vec![], 0);
+    for (start, row) in starts.iter().zip(rows) {
+        match row {
+            Ok(None) => {}
+            Ok(Some((tick, why @ PauseReason::GroundSolveFailed { .. }))) => {
+                ground += 1;
+                println!("M3 {start:?}: the ground's solve, not the strips', at tick {tick}: {why:?}");
+            }
+            other => failures.push(format!("{start:?}: {other:?}")),
+        }
+    }
+    println!("M3: {} starts, {} failed; the ground's solve stopped {ground}", starts.len(), failures.len());
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// Not a gate: how often the ground's solve pauses a cold start in its first 3 s on the brakes, with
+/// the current model's wing and with the strips.
+#[test]
+#[ignore = "a report for the ground's solver, about 2.5 min in release"]
+fn report_the_ground_s_solve_parked_in_wind() {
+    let speeds = [0.0, 2.0, 3.0, 5.0, 7.0, 10.0, 15.0];
+    for (name, make) in [("no strips", trainer_m7_ground_wind as fn() -> _), ("strips", released)] {
+        for kt in speeds {
+            let rows = in_order(48, threads(), |k| {
+                let _admit = Admit::new();
+                let from = 7.5 * k as f64;
+                (from, parked_in(make(), (false, kt, from), 360).unwrap())
+            });
+            let paused: Vec<_> = rows.into_iter().filter_map(|(from, r)| r.map(|r| (from, r))).collect();
+            println!("{name}, {kt} kt: {} of 48 directions pause", paused.len());
+            for (from, (tick, why)) in paused {
+                println!("    from {from}°, tick {tick}: {why:?}");
+            }
+        }
+    }
+}
+
+/// Not a gate: the power cut on the brakes in wind, where the memory still holds a fast propeller's
+/// wash. A tail solved with that wash and a stopped propeller can fail, so this flies the quickest
+/// way there: 5 s at full throttle, then 5 s at idle, or with the mixture and the magnetos off.
+#[test]
+#[ignore = "a report, about 3 min in release"]
+fn report_a_power_cut_parked_in_wind() {
+    for (off, kt) in [false, true].into_iter().flat_map(|off| [0.0, 5.0, 15.0, 25.0].map(|kt| (off, kt))) {
+        let rows = in_order(24, threads(), |k| {
+            let _admit = Admit::new();
+            let (a, env) = (released(), windy(range(), kt, 15.0 * k as f64, false));
+            let (state, c) = runway_ready(&a, &env, &parked()).unwrap();
+            let mut engine = SimulationEngine::from_state(env, state, c, a).unwrap();
+            engine.paused = false;
+            let braked = Controls { brake_left: 1.0, brake_right: 1.0, ..c };
+            engine.set_controls(Controls { throttle: 1.0, ..braked }).unwrap();
+            for tick in 0..1200 {
+                if tick == 600 {
+                    let mut cut = Controls { throttle: 0.0, ..braked };
+                    if off {
+                        let e = &mut cut.systems.as_mut().unwrap().engine;
+                        (e.mixture, e.magnetos) = (0.0, MagnetoPosition::Off);
+                    }
+                    engine.set_controls(cut).unwrap();
+                }
+                if engine.step().unwrap().paused {
+                    return engine.pause_reason.clone();
+                }
+            }
+            None
+        });
+        let ground = |r: &&PauseReason| matches!(r, PauseReason::GroundSolveFailed { .. });
+        let paused: Vec<_> = rows.iter().flatten().collect();
+        let theirs = paused.iter().filter(|r| ground(r)).count();
+        println!(
+            "engine off {off}, {kt} kt: of 24 directions the ground's solve pauses {theirs}, anything else {}",
+            paused.len() - theirs
+        );
+    }
 }
 
 const P2: [&str; 4] = [
