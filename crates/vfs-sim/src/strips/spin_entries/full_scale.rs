@@ -20,10 +20,11 @@ const BETA: f64 = 8.0;
 /// Where the tunnel took its moments, in mean chords from the leading edge.
 const THEIR_CENTER: f64 = 0.137;
 
-/// One state's C_Y, C_n and C_l, whole and without the fin, in the tunnel's axes.
-fn theirs(x: &Loads, alpha: f64, span: f64) -> [[f64; 2]; 3] {
+/// One state's C_Y, C_n and C_l, whole and without the fin, about a tunnel's center, in mean
+/// chords from the leading edge, in axes turned by `alpha` from the body's.
+fn theirs(x: &Loads, their_center: f64, alpha: f64, span: f64) -> [[f64; 2]; 3] {
     // The tunnel's center on ours: from the wing's quarter chord, at the datum's height.
-    let center = 0.12 + (0.25 - THEIR_CENTER) * 1.514;
+    let center = 0.12 + (0.25 - their_center) * 1.514;
     let (arm_x, arm_z) = (x.cg[0] - center, x.cg[2]);
     let turned = |part: Four| -> [f64; 3] {
         let [roll, _, yaw, side] = part;
@@ -54,7 +55,8 @@ fn our_sideslip_beside_a_full_size_airplane_s() {
             let mut x = still(&h, &env, &base, &air, alpha * DEG).expect("the static state");
             x.s.surfaces = [0.0; 4];
             x.memory = h.initial_memory(&env, &x.s, &x.c, &mut h.scratch()).expect("its memory");
-            theirs(&loads(&h, &env, &x.s, &x.c, Downwash::Lagged(&x.memory)), alpha * DEG, h.a.wing_span)
+            let x = loads(&h, &env, &x.s, &x.c, Downwash::Lagged(&x.memory));
+            theirs(&x, THEIR_CENTER, alpha * DEG, h.a.wing_span)
         };
         let (right, left) = (at(BETA), at(-BETA));
         let ours: [[f64; 2]; 3] =
@@ -75,4 +77,48 @@ fn our_sideslip_beside_a_full_size_airplane_s() {
     }
     let share = |j: usize| kept[4][j] / kept[0][j];
     println!("the fin keeps {:.2} of its C_n from α 0 to 16°, against {:.2}", share(0), share(1));
+}
+
+/// α, °; then C_n and C_l at 10° of sideslip and no rotation, times 1,000: a small high-wing
+/// model's, NASA CR-3201's figures A7 and A8, by eye. Body axes, 21.6% of the mean chord.
+const PAST_THE_STALL: [(f64, &str, &str); 12] = [
+    (18.0, "+11", "-25"),
+    (20.0, "+11", "-25"),
+    (25.0, "+19", "-25"),
+    (30.0, "+23 to +26", "-20 to -25"),
+    (35.0, "+23 to +26", "-20 to -25"),
+    (40.0, "+23 to +26", "-20 to -25"),
+    (45.0, "+15 to +17", "-20"),
+    (50.0, "+15 to +17", "-20"),
+    (60.0, "+7 to +21", "-20 to -30"),
+    (70.0, "0 to -9", "-25 to -40"),
+    (80.0, "0 to -9", "-25 to -40"),
+    (90.0, "0 to -9", "-25 to -40"),
+];
+
+#[test]
+#[ignore = "our sideslip beside CR-3201's, reported only: by hand, in release, once"]
+fn our_sideslip_past_the_stall_beside_a_small_model_s() {
+    const BETA: f64 = 10.0;
+    let (h, env) = (the_harness(), env());
+    let level = condition(70.0, super::super::gate_h::LIGHT_FUEL, 0.0);
+    let (base, _, _) = trim_strips(&h, &env, &level, 0.0, &mut h.scratch()).expect("it trims");
+    println!("per degree of sideslip, times 10,000: ours, whole, then without the fin | the small model's");
+    for (alpha, yaw, roll) in PAST_THE_STALL {
+        let at = |beta: f64| {
+            let air = Air { eas_kt: 53.3, beta: beta * DEG, ..STEADY };
+            let mut x = still(&h, &env, &base, &air, alpha * DEG).expect("the static state");
+            x.s.surfaces = [0.0; 4];
+            x.memory = h.initial_memory(&env, &x.s, &x.c, &mut h.scratch()).expect("its memory");
+            let x = loads(&h, &env, &x.s, &x.c, Downwash::Lagged(&x.memory));
+            theirs(&x, 0.216, 0.0, h.a.wing_span)
+        };
+        let (right, left) = (at(BETA), at(-BETA));
+        let ours: [[f64; 2]; 3] =
+            std::array::from_fn(|i| std::array::from_fn(|j| 1e4 * (right[i][j] - left[i][j]) / (2.0 * BETA)));
+        println!(
+            "  α {alpha:2}°: C_n {:+6.1} {:+6.1} | {yaw:<10}  C_l {:+6.1} {:+6.1} | {roll}",
+            ours[1][0], ours[1][1], ours[2][0], ours[2][1]
+        );
+    }
 }
