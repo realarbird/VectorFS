@@ -209,7 +209,7 @@ The handbook says aileron into the spin helps an entry, so there ours goes again
 **The 905 kg copy at this same CG does spin with power on.** From m7-calibration-gate-runs 13 and 14, not flown again: the F 172N entered a spin in 9 of its 12 entries with power, and ours in 11, eight of them the same ones. All 12 of ours stopped, 11 of them 3.1 to 5.9 s after the recovery began, and 46a after 17.3 s.
 So the model can spin at the utility limit, in that copy. Gate 7's plain idle entry doesn't get it there.
 
-**The elevator's 28°:** our effect table ends at 25°, where it's 0.81 of its small-angle value and falling. I haven't found a reading past 25°, so flying 28° would extend it by guess. The real spins' elevator reads about 29°.
+**The elevator's 28°:** our effect table ends at 25°, where it's 0.81 of its small-angle value and falling. **Corrected on 25 December:** I wrote here that there's no reading past 25°, and there is, at 30°. By it 28° is worth 0.6 to 0.7% more than 25° at the stall (m7-control-factors.md, "The elevator past 25°"). Neither reaches a spin's tail angles. The real spins' elevator reads about 29°.
 
 ### What this set means
 

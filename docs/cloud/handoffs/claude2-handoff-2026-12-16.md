@@ -13,7 +13,8 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **The lead's creep was water** (m7-ground-pauses.md, run 203). The test ground at exactly 0 m counts as water, friction 0.08. On grass and asphalt M7's airplane stays within 0.03 m, and the players' within 0.48 and 0.26 m in 30 s. The ground solver is cleared. The lead has set the runway start's measurements aside and flies them again.
 - **The two test starts' pitch sign is a slip,** by the lead's own hand sum too. The lead has taken it. Leave both files alone, and don't flip it: the landings rely on it.
 - **Checks:** the full vfs-sim suite passes at `29414b26` (lib 487 passed, 196 ignored). At `e401e687` the frozen flights are unchanged (8,715 checkpoints, `821a53d7…`).
-- **Next, not held:** nothing is owed to the lead. Open: the elevator's 28°, and a surer spin entry without the aileron.
+- **The elevator's 28° is answered from reads we already had** (m7-control-factors.md, its end): it's worth 0.6 to 0.7% more than 25° at the stall. Not worth a change, and it says nothing about a spin.
+- **Next, not held:** nothing is owed to the lead. Open: a surer spin entry without the aileron, which has to wait with the spins.
 - Next free number in m7-strip-runs: 206.
 
 **25 December, 23:05 UTC:** repairs A and B of the jump at 180° have been tried in test builds, and the choice is back with the lead. Nothing that ships has changed. The hold on the long reruns, the spins and the scripts below still stands.
