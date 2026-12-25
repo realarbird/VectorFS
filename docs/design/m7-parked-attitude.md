@@ -38,4 +38,36 @@ Two of Cessna's handbooks, Section 1 only. Neither drawing is in this repository
 - **The landing itself.** The nose wheel touches first below about −4.5° in ours and below about +5° in the real one. So ours forgives flat landings that a real one doesn't.
 - **The jump at 180°** (m7-jump-at-180.md). At +5° the airplane would stand further from it, not nearer: over 3° above the tail's last step for winds within 45° of straight behind, where today it's 1.05° under the first. In rough air it would probably still cross.
 
-**Not proposed here:** any change. It's a model change that moves every ground result, so it needs its own plan and review.
+## A short proposal, for Antigravity to rule on with the ground fit (25 December)
+
+**By the lead's word this isn't for now, and nothing is changed.** The question is whether our gear should stand the airplane as a real one stands, and what that would cost.
+
+**How far:** lengthening the nose leg by 0.13 m brings it level. The handbook's printed 5° needs about 0.27 m, because the nose wheel has to end 0.14 m lower than the mains. That can also be shared out, with a longer nose leg and shorter mains, which would keep the CG's height. **The three positions need a source first.** The 172S handbook's page 1-4 prints a wheelbase of 65 inches, 1.651 m, and ours is 1.65. It gives no number for the legs. It does print the propeller's clearance over the ground, 11¼ inches or 0.286 m, which with the hub's height on the airplane would fix the nose leg. So there are two numbers to aim at, that one and the F 172N's 5°, and neither has been tried against ours.
+
+**Where it would go:** the positions are in the legacy trainer's own definition, and its flights are frozen to the bit. So the legacy stays as it is, and only the new models' airplane changes, under a new version.
+
+**What would have to be flown again:**
+
+| | Why |
+| --- | --- |
+| The ground fit: its 11 rolls, and GF1 to GF7 | The wing's angle while rolling sets the lift, the drag and the weight on the tires. The real fit hasn't run, so doing this first costs only the gates |
+| The taxi harness's take-off and landing, and R2 to R5 | The same, and the time to raise the nose |
+| T1 to T3: the taxi, the circuit and the landing roll | The pilots' scripts were tuned on today's attitude |
+| The pauses, GG1 to GG4, and every parked run | Another share of the weight on the nose wheel, and other rows in the solve |
+| M3 and the static hold | The same |
+| The hard landings, and the limits of the struts | The mains now touch first at a flat landing |
+| The jump at 180°: runs 189 and 196 | The parked airplane sits at another angle to the wind |
+| The tail's clearance as the nose comes up | It starts 9° nearer to the ground |
+| What the app draws: the wheels, the shadow and the view from the seat | Not looked at |
+
+**What wouldn't change:** anything in the air. The gear carries no drag of its own there but the body's, and its place isn't in the strips.
+
+**I'd do it before the real ground fit and not after it.** A fit made on the wrong attitude would put the attitude's error into the friction and the engine's idle.
+
+## A sign to check in two test starts
+
+**The handbook tests' ground start pitches the airplane the wrong way.** `on_ground` in `tests/acceptance.rs`, and `handbook` in `ground/taxi/air.rs` which copies it, mean to start "at the attitude that puts all wheels on the ground". They pitch it 4.5° nose-up, where these three positions need 4.5° nose-down. By hand the nose wheel then starts about 0.22 m in the air and the mains 0.04 m into the ground. With the other sign, and the height they already compute, all three just touch.
+
+- **The take-offs** hold their brakes for 5 s first, so the airplane has come down onto its nose wheel by then. I'd expect little effect.
+- **The landings** ask for 2° more than that, dropped 0.15 m. So they touch down at 6.5° nose-up, where the wheels' own attitude and 2° would be 2.5° nose-down. The first is nearer to a real landing. But it isn't what the code says it does.
+- **I've read this in the code and worked it out by hand, and haven't run it.** Both are frozen tests, so I've changed nothing. It's the lead's and Antigravity's to rule on.
