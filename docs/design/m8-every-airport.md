@@ -508,7 +508,8 @@ VFS_M8_UI_CAPTURES=OUT/map cargo test -p vfs-app --bin vectorfs -- the_world_map
 
 **The fault.** BGMQ 16/34 (Maniitsoq, Greenland) is in the database at −8.6 and −11.7 m. Its stated elevations are 25.6 and
 27.1 m (84 and 89 ft), and the airport's is 27.7 m. The rules use the ground's heights where the stated ones are 30 to
-100 m from ground that's like a runway's. There that ground is the sea bed's, from ETOPO1, where ArcticDEM has a hole. The lead found it.
+100 m from ground that's like a runway's. There that ground is the sea bed's, from ETOPO1, where ArcticDEM has a hole. The
+lead found it.
 
 **The rule: ground under the sea at either end never replaces stated elevations that are both over it.** The stated ones
 are kept, and the runway isn't marked as estimated.
@@ -542,6 +543,21 @@ are kept, and the runway isn't marked as estimated.
 
 **Planted bugs:** the rule left out (1, 2); the rule used wherever the ground is lower than stated (1); the stated elevations'
 own sign not looked at (4); the geoid left on (4).
+
+**As run, 25 December:**
+
+| Gate | Result |
+| --- | --- |
+| 1 | Pass. One row of 16,934 changed: BGMQ 16/34, from −8.6 and −11.7 m to 25.6 and 27.1. `airports.bin` is 888,205 bytes. `ground.csv.gz` and `stations.bin` are the same bytes, and the stations' manifest names the new database. The count of stated elevations replaced is 50, from 51. |
+| 2 | Pass. It isn't marked as estimated, and both finals are 3 NM, as before. |
+| 3 | Pass. The same 16,934 runways and 14,275 airports, to the last character. |
+| 4 | Pass (`ground_under_the_sea_never_replaces_stated_heights_over_it`). |
+| 5 | Pass, by two pictures against the old database's: from 2 km out and from beside it. The runway is on a bank over the water. Before, it was at the water's edge, under the cliffs. The third view, down the final, ran out of time and wasn't taken. |
+| 6 | Not run yet. |
+
+A captured start there is refused: "the ground is -34.6 m off the runway laid on it".
+
+**Planted bugs:** four of four caught, all by the unit test, and the first two by `cargo xtask airports --check` too.
 
 ### Open: far-north runways whose tiles change survey between zooms
 

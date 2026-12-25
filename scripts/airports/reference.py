@@ -515,7 +515,7 @@ def heights(airports, rows, ground, geoid, out):
             s = u if r["raised"] else 0.0
             if like and miss(s) > 100:
                 why = "its stated elevations are over 100 m from the ground"
-            elif like and miss(s) > 30:
+            elif like and miss(s) > 30 and (min(stated) <= 0 or min(a, b) >= s):    # never the sea bed's
                 r["z"], r["estimated"] = [a - s, b - s], 1
                 out["(mended) runway: stated elevations 30 to 100 m from the ground, the ground's used"] += 1
             elif abs(stated[1] - stated[0]) / L > 0.05 and not (rough <= 8 and miss(s) <= 30):
