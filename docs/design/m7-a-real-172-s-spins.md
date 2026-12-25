@@ -73,7 +73,7 @@ Claude3 read figure 7.6 from the scan without seeing this note (`spins-cr168438.
 - **The two agree** within what each gives as its error. At the end of spin 10's third turn: α 25° there and 26° here, β −9° and −8°, p −185 and −178, q +41 and +42, r −60 and −55, n_z 2.4 and 2.5.
 - **β's sign isn't stated in the report.** Claude3 worked out from the traces that plus is wind from the right, which is how it's used here.
 - **The plotted yaw rate looks low.** The two booms' own speeds and angles give 1.6 to 1.7 times as much. **So r and Ω b/2V in the table above aren't to be compared closely.** The sideslip, α, EAS, p and q can be.
-- **The inertia has been flown** (m7-spins-on-the-manufacturers-inertia.md, run 170). It stops the light spins and doesn't touch the skid. That note also has a second published set of inertias, which agrees with ours and not with the manufacturer's.
+- **The inertia has been flown** (m7-spins-on-the-manufacturers-inertia.md, run 170). It stops the light spins and doesn't touch the skid. That note also has a second published set, which matches ours and is most likely a Cessna 182's.
 
 ## What I'd do with this
 
