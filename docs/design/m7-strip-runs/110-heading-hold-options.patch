@@ -1,0 +1,170 @@
+diff --git a/crates/vfs-sim/src/autopilot.rs b/crates/vfs-sim/src/autopilot.rs
+index 5add058b..3d80a97f 100644
+--- a/crates/vfs-sim/src/autopilot.rs
++++ b/crates/vfs-sim/src/autopilot.rs
+@@ -1,6 +1,20 @@
+ //! Autopilot acts through the same control surfaces and engine as manual input.
+ use crate::{error::SimError, types::*};
+ use vfs_core::{fdlibm::oracle as fdlibm, math::*};
++/// Test-only: the heading hold's gains (heading, kp, ki, kd, sideslip, yaw rate), for
++/// m7-strip-heading-hold.md's options.
++#[cfg(test)]
++thread_local! {
++    pub(crate) static GAINS: std::cell::Cell<[f64; 6]> = const { std::cell::Cell::new([1.4, 2.5, 0.15, 0.4, 2.5, 0.6]) };
++}
++#[cfg(not(test))]
++fn gains() -> [f64; 6] {
++    [1.4, 2.5, 0.15, 0.4, 2.5, 0.6]
++}
++#[cfg(test)]
++fn gains() -> [f64; 6] {
++    GAINS.with(|g| g.get())
++}
+ #[derive(Debug, Clone)]
+ pub struct PID {
+     pub integral: f64,
+@@ -65,7 +79,7 @@ pub struct Autopilot {
+ impl Default for Autopilot {
+     fn default() -> Self {
+         Self {
+-            roll: PID::new(2.5, 0.15, 0.4, 0.7),
++            roll: PID::new(gains()[1], gains()[2], gains()[3], 0.7),
+             pitch: PID::new(3.2, 0.35, 0.55, 0.65),
+             speed: PID::with_minimum(0.07, 0.012, 0.0, 1.0, 0.0),
+             active: false,
+@@ -127,9 +141,11 @@ impl Autopilot {
+         }
+         let mut output = *input;
+         if command.heading_hold {
+-            let bank = clamp(wrap_pi((command.heading - s.heading) * DEG) * 1.4, -25.0 * DEG, 25.0 * DEG);
++            let bank =
++                clamp(wrap_pi((command.heading - s.heading) * DEG) * gains()[0], -25.0 * DEG, 25.0 * DEG);
+             output.aileron = clamp(reference.aileron + self.roll.update(bank - s.roll, dt), -1.0, 1.0);
+-            output.rudder = clamp(reference.rudder + 2.5 * s.beta - 0.6 * s.yaw_rate, -1.0, 1.0);
++            output.rudder =
++                clamp(reference.rudder + gains()[4] * s.beta - gains()[5] * s.yaw_rate, -1.0, 1.0);
+         }
+         if command.vertical_mode != VerticalMode::Off {
+             let mut target_vs = if command.vertical_mode == VerticalMode::Altitude {
+diff --git a/crates/vfs-sim/src/strips/heading_hold.rs b/crates/vfs-sim/src/strips/heading_hold.rs
+index f76eb5dd..d82922fb 100644
+--- a/crates/vfs-sim/src/strips/heading_hold.rs
++++ b/crates/vfs-sim/src/strips/heading_hold.rs
+@@ -681,3 +681,117 @@ fn h0b_the_lead_s_table_on_the_engine() {
+     });
+     println!("{}", lines.join("\n"));
+ }
++
++/// The gains an option flies with, on this thread.
++fn with_gains(l: Law) {
++    crate::autopilot::GAINS.with(|g| g.set([l.heading, l.kp, l.ki, l.kd, l.beta, l.yaw]));
++}
++
++const OPTIONS: [(&str, Law); 6] = [
++    ("today's", LAW),
++    ("heading 1.0", Law { heading: 1.0, ..LAW }),
++    ("heading 0.7", Law { heading: 0.7, ..LAW }),
++    ("bank 1.25", Law { kp: 1.25, ..LAW }),
++    ("roll rate 0.8", Law { kd: 0.8, ..LAW }),
++    ("yaw rate 1.2", Law { yaw: 1.2, ..LAW }),
++];
++
++/// Run H6, added after H5: H1's flights after a push of only 0.001 deg/s, read before they've grown.
++#[test]
++#[ignore = "m7-strip-heading-hold.md, run H6: by hand, in release"]
++fn h6_a_tiny_push() {
++    let ons = [On::strips(), On::current()];
++    let lines = in_order(8, threads(), |i| {
++        let (which, kt) = (i / 4, [60.0, 65.0, 70.0, 75.0][i % 4]);
++        let start = ons[which].trimmed(&env(), kt, 0.0, FULL_FUEL).expect("it trims");
++        let f = fly_on(&ons[which], &start, 0.001, Pilot::Autopilot(false), 30.0);
++        format!(
++            "{}, {kt} kt: {} | swing at 25-30 s {:.5}\u{b0}",
++            ["the strips", "the current model"][which],
++            f.mode(8.0, 25.0)
++                .map_or("no swing".into(), |(t, g)| format!("period {t:.2} s, growth {g:+.4}/s")),
++            f.swing(25.0, 30.0)
++        )
++    });
++    println!("{}", lines.join("\n"));
++}
++
++/// Run H7, added after H5: each option on the strips, on the engine as H5 flies: the bank in light
++/// turbulence, and a 90\u{b0} heading change's overshoot and the time until it stays within 2\u{b0}.
++#[test]
++#[ignore = "m7-strip-heading-hold.md, run H7: by hand, in release"]
++fn h7_the_options() {
++    let speeds = [60.0, 65.0, 70.0, 75.0, 90.0];
++    let lines = in_order(speeds.len() * OPTIONS.len(), threads(), |i| {
++        let (kt, (name, law)) = (speeds[i / OPTIONS.len()], OPTIONS[i % OPTIONS.len()]);
++        let _admit = Admit::new();
++        with_gains(law);
++        let flown = [1.0 / 3.0, 0.0].map(|turbulence| {
++            let a = installation(true);
++            let (flight, c) = trimmed_with_systems(kt, 0.0);
++            let s = public(&a, &flight.state, &flight.memory);
++            let weather = Weather { turbulence, ..Weather::default() };
++            let mut e = SimulationEngine::from_state(EnvironmentSnapshot { weather, ..env() }, s, c, a)
++                .expect("the engine takes it");
++            e.paused = false;
++            let f = e.snapshot().unwrap().sensors;
++            let turn = turbulence == 0.0;
++            e.ap = AutopilotCommand {
++                enabled: true,
++                heading_hold: true,
++                vertical_mode: VerticalMode::Altitude,
++                throttle_hold: turn,
++                heading: f.heading,
++                altitude: f.altitude_indicated,
++                airspeed: f.ias,
++                ..Default::default()
++            };
++            let (mut banks, mut errors) = (vec![], vec![]);
++            for t in 0..120 * 120 {
++                if turn && t == 5 * 120 {
++                    e.ap.heading = (f.heading + 90.0) % 360.0;
++                }
++                let s = fly(&mut e, 1).sensors;
++                banks.push(s.roll / DEG);
++                errors.push(wrap_pi((s.heading - e.ap.heading) * DEG) / DEG);
++            }
++            (banks, errors, e.ap.enabled)
++        });
++        with_gains(LAW);
++        let rms = |x: &[f64]| (x.iter().map(|b| b * b).sum::<f64>() / x.len() as f64).sqrt();
++        let (banks, errors, on) = &flown[0];
++        let (turn, off, turned) = &flown[1];
++        let within = off.iter().rposition(|e| e.abs() > 2.0).unwrap_or(0) as f64 / 120.0 - 5.0;
++        format!(
++            "{kt} kt, {name}: light turbulence {:.2}\u{b0} rms of bank, {:.2}\u{b0} of heading | the change: over by \
++             {:.1}\u{b0}, within 2\u{b0} after {within:.1} s, then {:.2}\u{b0} rms of bank{}",
++            rms(&banks[60 * 120..]),
++            rms(&errors[60 * 120..]),
++            off[5 * 120..].iter().fold(0.0f64, |m, e| m.max(*e)),
++            rms(&turn[60 * 120..]),
++            if *on && *turned { "" } else { " | the autopilot went off" }
++        )
++    });
++    println!("{}", lines.join("\n"));
++}
++
++/// Run H8, added after H5: the edge at 8,000 ft, each option, still air, as H4.
++#[test]
++#[ignore = "m7-strip-heading-hold.md, run H8: by hand, in release"]
++fn h8_at_8000_ft() {
++    let on = On::strips();
++    let On::Strips(h) = &on else { unreachable!() };
++    let speeds = [60.0, 65.0, 70.0, 75.0, 80.0];
++    let lines = in_order(speeds.len() * OPTIONS.len(), threads(), |i| {
++        let (kt, (name, law)) = (speeds[i / OPTIONS.len()], OPTIONS[i % OPTIONS.len()]);
++        let at = crate::trim::InitialCondition { altitude_msl: 2438.4, ..condition(kt, FULL_FUEL, 0.0) };
++        match trim_strips(h, &env(), &at, 0.0, &mut h.scratch()) {
++            Err(why) => format!("{kt} kt at 8,000 ft, {name}: {why}"),
++            Ok((flight, c, _)) => {
++                let f = fly_on(&on, &(flight, c), 3.0, Pilot::Law(law), 60.0);
++                format!("{kt} kt at 8,000 ft, {name}: {}", f.line())
++            }
++        }
++    });
++    println!("{}", lines.join("\n"));
++}

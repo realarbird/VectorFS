@@ -33,6 +33,12 @@ The code is `m7-strip-runs/100-heading-hold-probe.patch`, on `10ec3da6` (the rev
 - **A part "stops it"** if, without it, the linear model's swing decays at 60 and at 65 kt. For a term of the law, H3's flights at both speeds have to die away as well. If the two disagree, I say so and trust the flights.
 - **The linear model counts** only if its growth has the same sign as H1's flights after 0.1°/s at all four speeds, and its period is within 10%.
 
+**Added after H0 to H5 were read,** so they carry no predictions and choose nothing by themselves:
+- **H0b:** H0 on the engine, because H0's 60 kt row didn't match the lead's.
+- **H6:** H1's flights after a push of 0.001°/s, read from 8 to 25 s. By H1's 20 s the 60 kt flight had already grown to its limit, so H1 can't check the linear model there.
+- **H7, H8, H9:** six sets of gains, on the engine in light turbulence and through a 90° change, at 8,000 ft, and in the linear model (`111-heading-hold-options.py`). Their code is
+  `110-heading-hold-options.patch`, on top of the first. It lets a test change `autopilot.rs`'s gains, in that worktree only.
+
 ## Predictions
 
 1. **H0** repeats run 89's part A lines closely with the altitude held, and not to the last digit: part B is in here and wasn't there. The altitude hold makes little difference.
