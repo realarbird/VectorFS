@@ -6,11 +6,13 @@ Mac. This page is the checklist. The results go on a sign-off page, as the earli
 Nothing on the cloud VM can stand in for it: the cloud can build and run the Linux tree, but it
 can't link or open the macOS app.
 
-## Where each item stands (23 December)
+## Where each item stands (25 December)
 
 Antigravity approved the whole lane on 20 December, and main took it the same day (`d50df6f0`).
 On 21 December main also took Antigravity's "Runway ready" fix (`c5ef1c43`), and on 23 December
 its follow-up, with the rest of the lane (`3dbe8367`). So everything the six items need is on main.
+On 25 December main took the lane again (`dae71d04`): 13,348 airports to fly from, windsocks and
+beacons, radio navigation, long recordings, and no gray ground where Esri has no close-up picture.
 
 | Item | State | What it rests on |
 | --- | --- | --- |
@@ -36,7 +38,7 @@ its follow-up, with the rest of the lane (`3dbe8367`). So everything the six ite
 
 In your usual account, with the checkout:
 
-1. Check out `main` at `3dbe8367` or later.
+1. Check out `main` at `dae71d04` or later.
 2. Build the app, as `docs/install.md` says:
 
 ```bash
