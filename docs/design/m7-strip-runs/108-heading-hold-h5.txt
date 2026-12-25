@@ -1,0 +1,39 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::h5_as_a_player_flies_it -- --ignored --exact --nocapture
+# 10ec3da6 with m7-strip-runs/100-heading-hold-probe.patch (0461b5e7)
+# Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T01:00:32Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+test strips::heading_hold::h5_as_a_player_flies_it has been running for over 60 seconds
+the strips, 60 kt, light turbulence: bank over the last minute 4.19° rms, 11.99° at most; at most 11.99° in all; the slowest 58.8 kt, the warning 0.37, the heading +12.1° from the target
+the strips, 60 kt, a 90° change: bank over the last minute 8.01° rms, 11.56° at most; at most 28.91° in all; the slowest 58.6 kt, the warning 0.39, the heading +5.3° from the target
+the strips, 65 kt, light turbulence: bank over the last minute 1.32° rms, 2.61° at most; at most 2.61° in all; the slowest 62.9 kt, the warning 0.00, the heading -1.6° from the target
+the strips, 65 kt, a 90° change: bank over the last minute 1.29° rms, 1.86° at most; at most 27.63° in all; the slowest 63.7 kt, the warning 0.02, the heading -0.4° from the target
+the strips, 70 kt, light turbulence: bank over the last minute 0.70° rms, 1.78° at most; at most 1.78° in all; the slowest 67.8 kt, the warning 0.00, the heading +1.5° from the target
+the strips, 70 kt, a 90° change: bank over the last minute 0.18° rms, 0.47° at most; at most 27.03° in all; the slowest 68.7 kt, the warning 0.00, the heading -0.0° from the target
+the strips, 75 kt, light turbulence: bank over the last minute 0.49° rms, 1.29° at most; at most 1.29° in all; the slowest 72.7 kt, the warning 0.00, the heading +0.1° from the target
+the strips, 75 kt, a 90° change: bank over the last minute 0.01° rms, 0.01° at most; at most 26.57° in all; the slowest 73.8 kt, the warning 0.00, the heading +0.0° from the target
+the strips, 80 kt, light turbulence: bank over the last minute 0.38° rms, 1.13° at most; at most 1.13° in all; the slowest 77.6 kt, the warning 0.00, the heading +0.1° from the target
+the strips, 80 kt, a 90° change: bank over the last minute 0.01° rms, 0.01° at most; at most 26.30° in all; the slowest 78.9 kt, the warning 0.00, the heading +0.0° from the target
+the strips, 90 kt, light turbulence: bank over the last minute 0.34° rms, 0.96° at most; at most 0.96° in all; the slowest 87.7 kt, the warning 0.00, the heading -0.1° from the target
+the strips, 90 kt, a 90° change: bank over the last minute 0.01° rms, 0.01° at most; at most 25.93° in all; the slowest 88.8 kt, the warning 0.00, the heading +0.0° from the target
+the current model, 60 kt, light turbulence: bank over the last minute 1.23° rms, 2.89° at most; at most 2.89° in all; the slowest 58.0 kt, the warning 0.26, the heading +2.2° from the target
+the current model, 60 kt, a 90° change: bank over the last minute 0.74° rms, 1.58° at most; at most 27.93° in all; the slowest 58.9 kt, the warning 0.44, the heading +0.0° from the target
+the current model, 65 kt, light turbulence: bank over the last minute 0.42° rms, 1.20° at most; at most 1.20° in all; the slowest 62.9 kt, the warning 0.00, the heading -0.3° from the target
+the current model, 65 kt, a 90° change: bank over the last minute 0.01° rms, 0.02° at most; at most 27.18° in all; the slowest 63.9 kt, the warning 0.06, the heading +0.0° from the target
+the current model, 70 kt, light turbulence: bank over the last minute 0.38° rms, 0.96° at most; at most 0.96° in all; the slowest 67.8 kt, the warning 0.00, the heading -0.1° from the target
+the current model, 70 kt, a 90° change: bank over the last minute 0.01° rms, 0.01° at most; at most 26.68° in all; the slowest 68.9 kt, the warning 0.00, the heading +0.0° from the target
+the current model, 75 kt, light turbulence: bank over the last minute 0.36° rms, 0.94° at most; at most 0.94° in all; the slowest 72.7 kt, the warning 0.00, the heading -0.2° from the target
+the current model, 75 kt, a 90° change: bank over the last minute 0.01° rms, 0.01° at most; at most 26.33° in all; the slowest 74.0 kt, the warning 0.00, the heading +0.0° from the target
+the current model, 80 kt, light turbulence: bank over the last minute 0.34° rms, 0.93° at most; at most 0.93° in all; the slowest 77.7 kt, the warning 0.00, the heading -0.2° from the target
+the current model, 80 kt, a 90° change: bank over the last minute 0.01° rms, 0.01° at most; at most 26.07° in all; the slowest 79.0 kt, the warning 0.00, the heading +0.0° from the target
+the current model, 90 kt, light turbulence: bank over the last minute 0.32° rms, 0.90° at most; at most 0.91° in all; the slowest 87.7 kt, the warning 0.00, the heading -0.2° from the target
+the current model, 90 kt, a 90° change: bank over the last minute 0.01° rms, 0.01° at most; at most 25.74° in all; the slowest 89.1 kt, the warning 0.00, the heading +0.0° from the target
+test strips::heading_hold::h5_as_a_player_flies_it ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 543 filtered out; finished in 130.53s
+
+# exit 0
+# end 2026-12-25T01:02:43Z
