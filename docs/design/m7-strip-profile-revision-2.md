@@ -275,3 +275,23 @@ If either fails, I stop and tell the lead. If both pass, the tables go into the 
 | The last trial | passes | passes | passes | **fails, 16 to 20°, 0.028 at most** | passes | 0.016, 0.048 |
 
 **So form 5 stands, by the rule above.** It goes to Antigravity with check a recorded as failed, and the tables go into the profile for R4 to R8.
+
+## R2 and R4 to R8, as run
+
+The tables went into the profile at `1e988371`, on form 5. Runs 176 to 181 were flown there once each and committed unread at `622a0c9c`.
+
+| | Result | |
+| --- | --- | --- |
+| R2 | Passes, as it's worded now | No state goes past its mirror's rounding that didn't without the tables. The body's new terms mirror to the bit |
+| R3 | Passes | In the standing suite |
+| R4 | Passes | 1,168,128 evaluations finite. B1 and B2: no failure and no second solution, on the grid and at the stops |
+| R5 | Passes | C_n is within 3.7 of the measured (4 allowed), and C_Y within 9.7 (12 allowed) |
+| R6 | Passes, by 0.0003 | 0.0367 at 16°, where 0.037 is the most allowed |
+| **R7** | **Fails, on the fin alone** | The push steps by 0.11% at most and the yaw by nothing. The fin's force steps by 27.6% of its largest |
+| R8 | First half passes | The second half, the older build, is run below |
+
+**R7's failure, before I look for its place.** R2 found an older fault: air that meets the fin from straight behind gives it its full lift one way or the other. I think this is the same fault, and I check it so: R7's grid again, with the four tables and without them, and the wind's direction and the fin's angle at each one's largest step.
+
+- **I expect** the same step without the tables, to 3 points of its 27.6%, in a wind from within 5° of straight behind, with the fin's own angle at 180°.
+- **If so,** the fault isn't the revision's. R7 is still recorded as failed on the fin, and it goes to the lead beside the older fault's own item.
+- **If the step isn't there without the tables,** the revision makes it, and its fin's fade goes back to review.
