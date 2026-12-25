@@ -1,8 +1,10 @@
-//! Why the ground's solve pauses a parked airplane (docs/design/m7-ground-pauses.md): P1 and P3.
+//! Why the ground's solve pauses a parked airplane (docs/design/m7-ground-pauses.md): P1 and P3, and
+//! whether one creeps (run 197).
 //! P2, T3's landing roll, is beside T3 in gate_t.rs. These are reports, not gates, and they
 //! change nothing.
 use std::collections::BTreeMap;
 
+use vfs_core::math::{DEG, norm, sub};
 use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{AircraftDefinition, Controls};
 
@@ -12,8 +14,9 @@ use super::gate_s::range;
 use super::live::Admit;
 use crate::aircraft::trainer_m7_ground_wind;
 use crate::engine::{PauseReason, SimulationEngine};
+use crate::ground::pilot::pose;
 use crate::ground::{Rule, capture::Capture, pauses};
-use crate::trim::create_state_with_systems;
+use crate::trim::{InitialCondition, create_state_with_systems};
 
 /// A parked start's pause.
 struct Pause {
@@ -236,4 +239,133 @@ fn report_p3_and_p4_a_minute_parked() {
         tally(all.iter()),
         all.iter().filter(|p| p.off).count()
     );
+}
+
+/// The still air a stand begins with, ticks.
+const SETTLE: usize = 600;
+
+/// `a` facing `heading`, °, on its parking brake, `idle` or cold and dark: 5 s in still air, so that its
+/// tires carry it, and then in `kt` from `from`, `rough` or steady. A start in the wind itself has no
+/// weight on its wheels, and a side wind swings it before they grip.
+pub(super) fn stood(
+    a: AircraftDefinition,
+    (idle, heading): (bool, f64),
+    (kt, from, rough): (f64, f64, bool),
+) -> SimulationEngine {
+    let (env, at) = (range(), InitialCondition { heading: heading * DEG, ..parked() });
+    let (state, c) = if idle {
+        runway_ready(&a, &env, &at)
+    } else {
+        create_state_with_systems(&a, &env, &at, 0.0, SystemsInitialCondition::ColdAndDark)
+    }
+    .expect("the start");
+    assert!(c.systems.expect("the systems").parking_brake);
+    let mut engine = SimulationEngine::from_state(env, state, c, a).expect("the engine");
+    engine.paused = false;
+    for tick in 0..SETTLE {
+        assert!(!engine.step().expect("a step").paused, "still air, tick {tick}");
+    }
+    engine.environment.weather = windy(range(), kt, from, rough).weather;
+    engine
+}
+
+/// How far, m, an airplane has gone from where it stood, and how far it has turned, °.
+struct Gone {
+    from: [f64; 3],
+    heading: f64,
+}
+
+impl Gone {
+    fn new(e: &SimulationEngine) -> Self {
+        Self { from: e.state.position, heading: pose(&e.state, &e.environment).heading }
+    }
+
+    fn at(&self, e: &SimulationEngine) -> [f64; 2] {
+        let turned = pose(&e.state, &e.environment).heading - self.heading;
+        [norm(sub(e.state.position, self.from)), turned.sin().atan2(turned.cos()) / DEG]
+    }
+}
+
+/// Each wheel in the last solve: its tire's limit, N s, its share of it forward and sideways, whether
+/// it's held or slides, and its contact's speed over the ground after the solve, mm/s.
+fn wheels(capture: &Capture) -> String {
+    let recent = capture.recent();
+    let c = recent.last().expect("a solve");
+    let Ok(s) = &c.outcome else { return "the solve failed".to_owned() };
+    let speed = |row: usize| c.velocity[row] + (0..10).map(|j| c.a[row][j] * s.impulses[j]).sum::<f64>();
+    let wheel = |(w, name): (usize, &str)| {
+        let limit = c.limits[w].tire;
+        let held = c.note.expect("its note").tyre_static[w];
+        format!(
+            "{name} {limit:.3} N s, {:+.2} {:+.2} {} {:.4} mm/s",
+            s.impulses[3 * w] / limit,
+            s.impulses[3 * w + 1] / limit,
+            if held { "held" } else { "slides" },
+            1e3 * speed(3 * w).hypot(speed(3 * w + 1))
+        )
+    };
+    [(0, "nose"), (1, "left"), (2, "right")].map(wheel).join("; ")
+}
+
+/// Run 197: does the lead's parked airplane creep, and is it the solver?
+#[test]
+#[ignore = "run 197, a parked airplane that creeps, a report: by hand, in release, once"]
+fn report_a_parked_airplane_that_creeps() {
+    const MINUTE: usize = 7200;
+    let airplane = trainer_m7_ground_wind;
+    for rounds in [1, Rule::FLOWN.rounds, ROUNDS] {
+        println!("facing 40.1° in 25 kt from 135°, {rounds} rounds");
+        pauses::under(Rule { rounds, ..Rule::FLOWN }, || {
+            let _admit = Admit::new();
+            let mut engine = stood(airplane(), (false, 40.1), (25.0, 135.0, false));
+            let gone = Gone::new(&engine);
+            let capture = Capture::new(1.0);
+            pauses::WENT_ON.with(|w| w.take());
+            for tick in 0..MINUTE {
+                let paused = engine.step().expect("a step").paused;
+                if tick == 1614 || tick % 120 == 119 || paused {
+                    let [moved, turned] = gone.at(&engine);
+                    println!(
+                        "  tick {}: moved {moved:.4} m, turned {turned:+.3}°, {:.4} mm/s; {}",
+                        tick + 1,
+                        1e3 * norm(engine.state.velocity),
+                        wheels(&capture)
+                    );
+                }
+                if paused {
+                    println!("  paused at tick {tick}: {:?}", engine.pause_reason);
+                    break;
+                }
+            }
+            let mut on: BTreeMap<usize, usize> = BTreeMap::new();
+            pauses::WENT_ON.with(|w| w.take()).iter().for_each(|w| *on.entry(w.0).or_default() += 1);
+            println!("  solves that went on, by the round they ended in: {on:?}");
+        });
+    }
+    println!("facing north for 60 s in 25 kt, {} rounds", Rule::FLOWN.rounds);
+    let rows = in_order(48, threads(), |k| {
+        let _admit = Admit::new();
+        let from = 7.5 * k as f64;
+        let mut engine = stood(airplane(), (false, 0.0), (25.0, from, false));
+        let gone = Gone::new(&engine);
+        let mut ten = [0.0; 2];
+        for tick in 0..MINUTE {
+            if engine.step().expect("a step").paused {
+                return format!("from {from}°: paused at tick {tick}: {:?}", engine.pause_reason);
+            }
+            if tick == 1199 {
+                ten = gone.at(&engine);
+            }
+        }
+        let end = gone.at(&engine);
+        format!(
+            "from {from}°: after 10 s moved {:.4} m, turned {:+.3}°; after 60 s {:.4} m, {:+.3}°, at {:.4} mm/s",
+            ten[0],
+            ten[1],
+            end[0],
+            end[1],
+            1e3 * norm(engine.state.velocity)
+        )
+    });
+    rows.iter().for_each(|r| println!("  {r}"));
 }

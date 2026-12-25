@@ -1,5 +1,6 @@
 //! The solver's jump as a surface's air comes from behind and crosses 180° (docs/design/m7-jump-at-180.md):
-//! run 189's map of it for the whole airplane, runs 190 and 191 on the live airplane, run 192's wakes and run 194's controls in a tailwind, by hand. Reported only.
+//! run 189's map of it for the whole airplane, runs 190 and 191 on the live airplane, run 192's wakes,
+//! run 194's controls in a tailwind and run 196's settled stand, by hand. Reported only.
 use std::cell::RefCell;
 
 use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState, StripControl};
@@ -13,17 +14,19 @@ use super::evaluate::{
 use super::explore_r4::{at_the_ground, input, parked};
 use super::fit::optimizer::{in_order, threads};
 use super::flight::Harness;
-use super::gate_a::{released, runway_ready, windy};
+use super::gate_a::released;
 use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, the_harness};
 use super::gate_s::range;
 use super::geometry::{FIN, Prepared, TAIL, WING, prepare};
+use super::ground_pauses::stood;
 use super::live::Admit;
 use super::report4::attitude;
 use super::solve::flow;
 use crate::aerodynamics::mass_properties;
 use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
 use crate::engine::SimulationEngine;
-use crate::trim::{InitialCondition, create_state_with_systems, settle_strips};
+use crate::ground::pilot::pose;
+use crate::trim::{InitialCondition, create_state_with_systems};
 
 const WINDS: [f64; 3] = [10.0, 25.0, 40.0];
 /// Pitches, in hundredths of a degree.
@@ -221,24 +224,18 @@ const TICKS_A_SECOND: usize = 120;
 const KICK: f64 = 500.0;
 
 /// A flight on the wheels: `rolling`, or on the parking brake, in `kt` from `from`, `rough` or
-/// steady. It starts at a standstill, which `create_state`'s zero airspeed isn't: that moves with the
-/// wind. It's watched after 10 s.
+/// steady. It stands in still air first (run 196), and it's watched 10 s after the wind comes. The
+/// heading is its change since then, and at the end.
 fn on_the_wheels((rolling, kt, from, rough): (bool, f64, f64, bool)) -> String {
     let _admit = Admit::new();
-    let (a, env, at) = (released(), windy(range(), kt, from, rough), super::gate_a::parked());
-    let (mut state, c) = if rolling {
-        runway_ready(&a, &env, &at)
-    } else {
-        create_state_with_systems(&a, &env, &at, 0.0, SystemsInitialCondition::ColdAndDark)
-    }
-    .expect("the start");
-    state.velocity = [0.0; 3];
-    settle_strips(&a, &env, &mut state, &c).expect("the memory");
-    let mut engine = SimulationEngine::from_state(env, state, c, a).expect("the engine");
-    engine.paused = false;
+    let mut engine = stood(released(), (rolling, 0.0), (kt, from, rough));
+    let c = engine.controls;
+    let heading = |e: &SimulationEngine| pose(&e.state, &e.environment).heading / DEG;
+    let start = heading(&engine);
     for tick in 0..10 * TICKS_A_SECOND {
         assert!(!engine.step().expect("a step").paused, "{kt} kt from {from}°: tick {tick}");
     }
+    let swung = heading(&engine) - start;
     let mut watch = Watch::new(kt);
     let through = if rolling {
         let mut c = c;
@@ -256,11 +253,12 @@ fn on_the_wheels((rolling, kt, from, rough): (bool, f64, f64, bool)) -> String {
     let [roll, pitch] = range.map(|[low, high]| format!("{low:+.2} to {high:+.2}°"));
     let show = |v: [f64; 4]| format!("{:6.1} N, {:6.1} {:6.1} {:6.1} N m", v[0], v[1], v[2], v[3]);
     format!(
-        "{}, {kt} kt from {from}°, {}: roll {roll}, pitch {pitch}; behind for {:.1} s; ticks with a \
+        "{}, {kt} kt from {from}°, {}: heading {swung:+.2}°, at the end {:+.2}°; roll {roll}, pitch {pitch}; behind for {:.1} s; ticks with a \
          crossing: wing {wing}, tail {tail}, fin {fin}; kicks {kicks}; largest change in a tick (force; roll, pitch, yaw): \
          without {}; with {}{}",
         if rolling { "rolling" } else { "parked" },
         if rough { "rough" } else { "steady" },
+        heading(&engine) - start,
         behind as f64 / TICKS_A_SECOND as f64,
         show(without),
         show(with),
@@ -275,7 +273,7 @@ fn the_jump_at_180_below_the_map() {
 }
 
 #[test]
-#[ignore = "run 191, the jump at 180° on the live airplane, a report: by hand, in release, once"]
+#[ignore = "run 196, the jump at 180° on the live airplane, a report: by hand, in release, once"]
 fn the_jump_at_180_on_the_wheels() {
     let mut cases = vec![];
     for rough in [false, true] {
@@ -486,7 +484,7 @@ fn with_the_controls_scaled(d: &StripAerodynamicsDefinition) -> StripAerodynamic
 
 /// Run 194: the stick's and the pedals' moments with the wind from behind, four ways.
 #[test]
-#[ignore = "run 194, the controls in a tailwind, a report: by hand, in release, once"]
+#[ignore = "runs 194 and 195, the controls in a tailwind, a report: by hand, in release, once"]
 fn the_controls_in_a_tailwind() {
     let (own, env) = (the_harness(), at_the_ground());
     let cg = mass_properties(&own.a, FULL_FUEL).cg;
@@ -520,11 +518,13 @@ fn the_controls_in_a_tailwind() {
             let elevator = |x: f64| moment(Commands { elevator: x, ..Default::default() })[1] - neutral[1];
             let rudder = |x: f64| moment(Commands { rudder: x, ..Default::default() })[2] - neutral[2];
             println!(
-                "  {name:18} elevator {:+8.1} {:+8.1}; rudder {:+8.1} {:+8.1}",
+                "  {name:18} elevator {:+8.1} {:+8.1}; rudder {:+8.1} {:+8.1}; at 0 command pitch {:+8.1}, yaw {:+8.1}",
                 elevator(-1.0),
                 elevator(1.0),
                 rudder(-1.0),
-                rudder(1.0)
+                rudder(1.0),
+                neutral[1],
+                neutral[2]
             );
         }
     }

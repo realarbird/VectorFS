@@ -273,10 +273,11 @@ Runs 167 and 168, at `b24a6096`, committed unread. GG2, GG3 and T3 are still fly
 
 **Why it matters:** a creep doesn't pause the flight, and no gate here looks for one.
 
-**Two causes are possible:**
+**Three causes are possible:**
 
 - *The solve's shortfall.* A solve may stop with up to 1e-6 m/s left. Were it all one way at every substep, that's 0.01 mm in 13 s. **So a solve that passes can't make 0.64 m,** and going on for more rounds can't cure it.
 - *A real skid.* The wind's push on the airplane is more than the tires can hold, or it's enough to unload one of them. Then it should move at any number of sweeps.
+- *A tire let go by mistake.* A tire that's held is put on its lower, sliding friction once the solve gives it over 1e-6 m/s. A solve that's stopped short could leave just over that, on a tire that was holding. Then more rounds would cure it.
 
 **The run:** that start on 48 sweeps, on 8 rounds and on 84, for 60 s. For each: how far it moves and turns, its largest speed, when it stops, the solves that go on, and any pause.
 
