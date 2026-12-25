@@ -78,7 +78,7 @@ fn revision_2_r5_beside_the_full_size_airplane() {
 #[test]
 #[ignore = "our sideslip beside TN D-7149's, reported only: by hand, in release, once"]
 fn our_sideslip_beside_a_full_size_airplane_s() {
-    let (h, env) = (before_the_tables(), env());
+    let (h, env) = (the_harness(), env());
     let level = condition(70.0, super::super::gate_h::LIGHT_FUEL, 0.0);
     let (base, _, _) = trim_strips(&h, &env, &level, 0.0, &mut h.scratch()).expect("it trims");
     println!(
@@ -126,7 +126,7 @@ const PAST_THE_STALL: [(f64, &str, &str); 12] = [
 #[ignore = "our sideslip beside CR-3201's, reported only: by hand, in release, once"]
 fn our_sideslip_past_the_stall_beside_a_small_model_s() {
     const BETA: f64 = 10.0;
-    let (h, env) = (before_the_tables(), env());
+    let (h, env) = (the_harness(), env());
     let level = condition(70.0, super::super::gate_h::LIGHT_FUEL, 0.0);
     let (base, _, _) = trim_strips(&h, &env, &level, 0.0, &mut h.scratch()).expect("it trims");
     println!("per degree of sideslip, times 10,000: ours, whole, then without the fin | the small model's");
