@@ -3,7 +3,7 @@
 //! between ticks.
 
 use std::borrow::Cow;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
@@ -21,7 +21,7 @@ use vfs_sim::aircraft::{trainer_m7_ground, trainer_m7_ground_wind, trainer_with_
 use vfs_sim::dynamics::PHYSICS_DT;
 use vfs_sim::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
 use vfs_sim::error::SimError;
-use vfs_sim::recording::Recording;
+use vfs_sim::recording::{Recording, TerrainReference};
 use vfs_sim::trim::InitialCondition;
 use vfs_sim::validation::{checked_autopilot, checked_weather};
 use vfs_world::airports::{Airport, Runway, approach_point};
@@ -254,6 +254,8 @@ struct Shared {
     failure: Mutex<Option<String>>,
     /// The last command that was refused, or how a replay is going.
     notice: Mutex<Option<String>>,
+    /// How many ticks a replay has waited for its terrain.
+    waited: AtomicU32,
     /// Controls a finished replay left the aircraft with, for the pilot to take over from.
     takeover: Mutex<Option<Controls>>,
     /// The flight's failed ground solves.
@@ -633,6 +635,7 @@ fn apply(
             None
         }
         Command::Replay(recording) => {
+            shared.waited.store(0, Ordering::Relaxed);
             engine.begin_replay(*recording).map(|session| *replay = Some(session)).err()
         }
         Command::Begin => engine.reset(engine.state.clone(), engine.controls).err(),
@@ -640,15 +643,39 @@ fn apply(
     *lock(&shared.notice) = refused.map(|error| error.to_string());
 }
 
+/// The tile a replay would wait for without end, `waited` ticks into it: it's here and isn't as the
+/// recording has it. The runways and pavement count too, and an airport's own pavement can come
+/// after its tiles, so where those differ the replay waits a minute for them.
+fn changed(missing: &[TerrainReference], surface: &SurfaceSnapshot, waited: u32) -> Option<String> {
+    const PATIENCE: u32 = (60.0 / PHYSICS_DT) as u32;
+    let here = |r: &&TerrainReference| surface.replay_identity(r.latitude, r.longitude).is_some();
+    let tile = missing.iter().find(|r| r.patch_hash == surface.patch_hash() && here(r));
+    let anything = || missing.first().filter(|_| waited >= PATIENCE && missing.iter().all(|r| here(&r)));
+    tile.or_else(anything).map(|r| r.tile_key.clone())
+}
+
 /// Plays one recorded tick. Returns the snapshot and whether the replay is over: once the
 /// recording ends or turns out invalid, the caller holds the flight after publishing it.
 fn play(
     engine: &mut SimulationEngine,
     replay: &mut Option<ReplaySession>,
+    surface: &SurfaceSnapshot,
     shared: &Shared,
 ) -> Result<(SimulationSnapshot, bool)> {
     let Some(session) = replay else { return Ok((engine.snapshot()?, false)) };
-    let progress = session.advance(engine, 1);
+    let progress = match session.advance(engine, 1) {
+        Ok(ReplayProgress::WaitingForTerrain { tick, missing }) => {
+            let waited = shared.waited.fetch_add(1, Ordering::Relaxed);
+            match changed(&missing, surface, waited) {
+                Some(tile_key) => Err(SimError::RecordingTerrainChanged { tick, tile_key }),
+                None => Ok(ReplayProgress::WaitingForTerrain { tick, missing }),
+            }
+        }
+        progress => {
+            shared.waited.store(0, Ordering::Relaxed);
+            progress
+        }
+    };
     let (notice, finished) = match &progress {
         Ok(ReplayProgress::Advanced { tick, .. }) => (format!("Replaying tick {tick}"), false),
         Ok(ReplayProgress::WaitingForTerrain { tick, missing }) => {
@@ -690,7 +717,7 @@ fn tick(
         engine.paused = true;
         (engine.step()?, false)
     } else if replay.is_some() {
-        play(engine, replay, shared)?
+        play(engine, replay, surface, shared)?
     } else {
         resume(engine, surface)?;
         engine.set_controls(*lock(&shared.controls))?;
@@ -1800,7 +1827,7 @@ mod tests {
         // A reader may run here. Terrain is immutable; no sleeps or streaming are involved.
         let surface = Arc::new(level(2000.0));
         let environment = EnvironmentSnapshot {
-            terrain: surface,
+            terrain: surface.clone(),
             weather: Weather::default(),
             utc: UTC,
             turbulence_seed: TURBULENCE_SEED,
@@ -1832,7 +1859,7 @@ mod tests {
         assert_ne!(initial_bits, final_bits, "one tick changes the physical state");
 
         // Ignore the return shape, so this works before/after play() gains a finished result.
-        let _completed = play(&mut engine, &mut replay, &shared).expect("final replay tick");
+        let _completed = play(&mut engine, &mut replay, &surface, &shared).expect("final replay tick");
         assert_eq!(vfs_sim::dynamics::pack(&engine.state).map(f64::to_bits), final_bits);
         // A false flag keeps the reader waiting; a true flag must make the final data visible.
         if shared.held.load(Ordering::Acquire) {
@@ -2228,6 +2255,79 @@ mod tests {
             assert!(ticks >= 120, "{icao} {runway} {model:?}: only {ticks} ticks recorded");
             eprintln!("runway_ready replay {icao} {runway} {model:?}: {ticks} ticks replayed bit for bit");
         }
+    }
+
+    /// Gate 10 of docs/design/m8-arctic-terrain.md: a flight recorded at Keflavík while its ground
+    /// was read a geoid's height too high is refused, by the tile that changed.
+    #[test]
+    fn a_flight_recorded_on_the_far_north_s_old_ground_is_refused_by_its_tile() {
+        use vfs_world::catalogue::catalogue;
+        let airport = catalogue().by_exact_code("BIKF").expect("Keflavík").airport().expect("its runways");
+        let raised = {
+            let mut airport = airport.clone();
+            for runway in &mut airport.runways {
+                let up = runway.undulation.expect("the geoid there");
+                (runway.elevation, runway.end_elevation) = (runway.elevation + up, runway.end_elevation + up);
+            }
+            airport
+        };
+        let (lat, lon) = (airport.lat, airport.lon);
+        let ground = |height: f32, airport: &Airport| {
+            let mut surface = level(2000.0);
+            let under = TileKey::at(lat, lon, CONTACT_ZOOM).expect("tile");
+            for key in under.neighbours().chain([under]) {
+                let heights = vec![height; TILE_SIZE * TILE_SIZE];
+                let tile = TerrainTile::from_heights(key, heights).expect("heights");
+                surface.insert_tile(Arc::new(tile)).expect("insert");
+            }
+            surface.set_airport(airport).expect("its runways");
+            Arc::new(surface)
+        };
+        let start = InitialCondition {
+            lat,
+            lon,
+            altitude_msl: 600.0,
+            airspeed: 85.0 * KNOT,
+            ..InitialCondition::default()
+        };
+        let flying = |surface: &Arc<SurfaceSnapshot>| {
+            let running = SystemsInitialCondition::Running;
+            let (mut engine, _) =
+                engine(environment(surface), &start, running, Model::Systems).expect("engine");
+            let shared = Shared::default();
+            apply(&mut engine, &mut None, &shared, Command::Begin);
+            *lock(&shared.controls) = engine.controls;
+            (engine, shared)
+        };
+        let now = ground(52.0, &airport);
+        // The tiles alone changed, or its runways came down with them.
+        for (before, waits) in [(ground(118.0, &airport), 1), (ground(118.0, &raised), ticks(60.0) + 1)] {
+            let (mut old, shared) = flying(&before);
+            ticked(&mut old, &before, &shared, 60);
+            let recording = old.recording().expect("recording");
+            let (mut engine, shared) = flying(&now);
+            let mut replay = None;
+            apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(recording)));
+            let start = engine.snapshot().expect("snapshot").state;
+            for waited in 1..=waits {
+                assert!(replay.is_some(), "gave up after {waited}");
+                tick(&mut engine, &mut replay, &now, &shared).expect("tick");
+            }
+            assert!(replay.is_none(), "{:?}", lock(&shared.notice));
+            let name = TileKey::at(lat, lon, CONTACT_ZOOM).expect("tile").name();
+            let notice = lock(&shared.notice).clone().expect("a notice");
+            assert!(notice.contains(&format!("terrain {name} changed content at tick 0")), "{notice}");
+            assert_eq!(format!("{:?}", engine.snapshot().expect("snapshot").state), format!("{start:?}"));
+        }
+        // On the ground it was recorded on, it plays.
+        let (mut old, shared) = flying(&now);
+        ticked(&mut old, &now, &shared, 60);
+        let recording = old.recording().expect("recording");
+        let (mut engine, shared) = flying(&now);
+        let mut replay = None;
+        apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(recording)));
+        (0..60).for_each(|_| tick(&mut engine, &mut replay, &now, &shared).expect("tick"));
+        assert!(replay.is_none() && lock(&shared.notice).as_deref().is_some_and(|n| n.contains("finished")));
     }
 
     /// The trainer at 85 kt over level ground, released and with its controls where they trimmed.

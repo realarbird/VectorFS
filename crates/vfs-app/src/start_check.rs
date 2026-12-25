@@ -6,7 +6,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
-use vfs_core::types::{AircraftDefinition, TerrainQuality, TerrainSampler};
+use vfs_core::systems::SystemsInitialCondition;
+use vfs_core::types::{AircraftDefinition, EnvironmentSnapshot, TerrainQuality, TerrainSampler, Weather};
+use vfs_sim::engine::SimulationEngine;
+use vfs_sim::trim::InitialCondition;
 use vfs_world::SurfaceSnapshot;
 use vfs_world::airports::{approach_point, metres_per_radian};
 use vfs_world::tiles::TileKey;
@@ -45,6 +48,8 @@ struct Heights {
     wheels: f64,
     /// The elevation tiles, without the runway.
     tiles: f64,
+    /// What that airplane's altimeter reads on a standard day, less its own height over its wheels.
+    altimeter: f64,
 }
 
 /// Checks the start of `runway_id`, waiting for the elevation tiles around it: the runway's first
@@ -73,12 +78,13 @@ pub fn check(world: &mut World, runway_id: &str, aircraft: &AircraftDefinition) 
         runway: runway.elevation + (runway.end_elevation - runway.elevation) * along / runway.length,
         wheels: parked.altitude_msl - gear,
         tiles: bare.sample(lat, lon).height_msl,
+        altimeter: altimeter(&surface, &parked, aircraft)? - gear,
     };
     agree(&heights).with_context(named)?;
-    let Heights { contact: touched, drawn: shown, runway: line, wheels, tiles } = heights;
+    let Heights { contact: touched, drawn: shown, runway: line, wheels, tiles, altimeter } = heights;
     let mut found = format!(
         "start heights agree: contact {touched:.2} m, drawn {shown:.2}, runway {line:.2}, wheels \
-         {wheels:.2}; the tiles alone {tiles:.1}"
+         {wheels:.2}, altimeter {altimeter:.2}; the tiles alone {tiles:.1}"
     );
     let miles = flight::final_nm(runway);
     if miles > 0 {
@@ -95,6 +101,23 @@ pub fn check(world: &mut World, runway_id: &str, aircraft: &AircraftDefinition) 
         )?;
     }
     Ok(Some(found))
+}
+
+/// What the altimeter of an airplane stood at `parked` reads on a standard day, set to its pressure.
+fn altimeter(
+    surface: &Arc<SurfaceSnapshot>,
+    parked: &InitialCondition,
+    aircraft: &AircraftDefinition,
+) -> Result<f64> {
+    let environment = EnvironmentSnapshot {
+        terrain: surface.clone(),
+        weather: Weather::default(),
+        utc: 0.0,
+        turbulence_seed: 0,
+    };
+    let cold = SystemsInitialCondition::ColdAndDark;
+    let engine = SimulationEngine::new_with_systems(environment, parked, aircraft.clone(), cold)?;
+    Ok(engine.snapshot()?.sensors.altitude_indicated)
 }
 
 /// The surface once every elevation tile contact asks for around a place is in it.
@@ -131,6 +154,10 @@ fn agree(at: &Heights) -> Result<()> {
         let off = height - at.contact;
         ensure!(off.abs() <= AGREE_M, "the {what} is {off:.2} m off the surface contact has");
     }
+    // It counts in lighter gravity higher up: 2.5 m less at 4,000 m.
+    let off = at.altimeter - at.contact;
+    let agree = AGREE_M + at.contact.abs() / 1000.0;
+    ensure!(off.abs() <= agree, "the altimeter reads {off:.2} m off the surface contact has");
     let off = at.tiles - at.runway;
     ensure!(off.abs() <= GROUND_M, "the ground is {off:.1} m off the runway laid on it");
     Ok(())
@@ -161,14 +188,16 @@ mod tests {
 
     #[test]
     fn heights_that_disagree_are_refused() {
-        let right = Heights { contact: 10.0, drawn: 10.2, runway: 9.8, wheels: 10.0, tiles: 14.0 };
+        let right =
+            Heights { contact: 10.0, drawn: 10.2, runway: 9.8, wheels: 10.0, tiles: 14.0, altimeter: 10.1 };
         agree(&right).unwrap();
         for wrong in [
             Heights { drawn: 10.6, ..right },
             Heights { runway: 9.4, ..right },
             Heights { wheels: 11.0, ..right },
-            // Keflavík's, if the bit that says its tiles are raised were ignored.
+            // Keflavík's, if its tiles were read a geoid's height too high.
             Heights { tiles: 75.0, ..right },
+            Heights { altimeter: 9.4, ..right },
         ] {
             assert!(agree(&wrong).is_err(), "{wrong:?}");
         }

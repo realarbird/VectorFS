@@ -117,6 +117,10 @@ impl SurfaceSnapshot {
     pub fn tiles(&self) -> &BTreeMap<TileKey, Arc<TerrainTile>> {
         &self.tiles
     }
+    /// The geoid itself, for what puts heights over it.
+    pub(crate) fn shared_geoid(&self) -> Arc<Geoid> {
+        self.geoid.clone()
+    }
     /// Identity of the immutable geoid used by visual meshes to invalidate their placement.
     pub fn geoid_hash(&self) -> &str {
         self.geoid.content_hash()

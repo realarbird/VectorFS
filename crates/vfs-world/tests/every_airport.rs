@@ -223,6 +223,26 @@ fn gate_3_every_airport_passes_the_pure_checks() {
     println!("{runways} runways not typed in; generated pavement refused at {refused} airports");
 }
 
+/// Gate 7 of docs/design/m8-arctic-terrain.md: a runway and its airport are at the heights the
+/// database has for them, whatever its elevation tiles held.
+#[test]
+fn a_runway_on_ground_that_was_raised_is_at_its_own_height() {
+    let mut raised = 0;
+    for entry in catalogue().entries() {
+        let Some(airport) = entry.airport().filter(|a| a.runways[0].dress.is_some()) else { continue };
+        for (row, ends) in entry.row().runways.iter().zip(airport.runways.as_chunks::<2>().0) {
+            for (runway, height) in ends.iter().zip(row.heights) {
+                assert_eq!(runway.elevation, f64::from(height) / 10.0, "{} {}", airport.icao, runway.id);
+            }
+            raised += usize::from(row.raised);
+        }
+        if let Some(stated) = entry.row().elevation {
+            assert_eq!(airport.elevation, f64::from(stated) / 10.0, "{}", airport.icao);
+        }
+    }
+    assert_eq!(raised, 448);
+}
+
 /// Every end is dressed by its own row's words and nothing else, read here apart from
 /// `Dress::new`. What's drawn is checked against the dress in vfs-airport.
 #[test]

@@ -287,10 +287,7 @@ impl<'a> Entry<'a> {
         }
         let runways: Vec<Runway> = row.runways.iter().flat_map(ends).collect();
         let first = runways.first()?;
-        // On raised ground its stated elevation is raised with it, as its runways are.
-        let raised = row.runways[0].raised;
-        let raise = if raised { first.undulation.unwrap_or(0.0) } else { 0.0 };
-        let elevation = row.elevation.map_or(first.elevation, |dm| f64::from(dm) / 10.0 + raise);
+        let elevation = row.elevation.map_or(first.elevation, |dm| f64::from(dm) / 10.0);
         let (lat, lon) = self.position();
         Some(Airport { icao: self.code().to_owned(), name: row.name.clone(), lat, lon, elevation, runways })
     }
@@ -308,12 +305,9 @@ fn typed(ident: &str) -> Option<&'static Airport> {
     TYPED.get_or_init(airports).iter().find(|a| a.icao == ident)
 }
 
-/// How high the app has a row's runway at `end`, metres over the sea. A raised one's tiles hold
-/// heights over the ellipsoid, and the app reads them as over the sea. Until they're corrected the
-/// runway goes up or down with its ground.
+/// How high a row's runway is at `end`, metres over the sea.
 fn height(row: &RunwayRow, end: usize) -> f64 {
-    let raise = if row.raised { f64::from(row.geoid[end]) / 100.0 } else { 0.0 };
-    f64::from(row.heights[end]) / 10.0 + raise
+    f64::from(row.heights[end]) / 10.0
 }
 
 /// A row's two ends, each as the runway it starts.

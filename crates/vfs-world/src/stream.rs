@@ -3,6 +3,7 @@
 //! the result back. Callers replace the wanted list every frame, so stale requests never reach the
 //! network.
 pub(crate) mod cache;
+mod north;
 
 use crate::airports::Airport;
 use crate::error::WorldError;
@@ -10,6 +11,7 @@ use crate::seed::SeedLayer;
 use crate::surface::{SurfaceSnapshot, WorldTerrain};
 use crate::tiles::{CONTACT_ZOOM, TerrainTile, TileKey};
 use cache::CacheBudget;
+use north::{Elevation, ask};
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 use std::path::{Path, PathBuf};
@@ -36,6 +38,21 @@ pub struct TileSource {
     /// A read-only folder of tiles in the cache's layout, read on a cache miss before the network
     /// and never written (m8-offline-seed.md). `None` for no seed.
     pub seed: Option<PathBuf>,
+}
+
+impl TileSource {
+    fn url_of(&self, key: TileKey) -> String {
+        self.url
+            .replace("{z}", &key.z.to_string())
+            .replace("{x}", &key.x.to_string())
+            .replace("{y}", &key.y.to_string())
+    }
+
+    /// What Terrarium's cache folder may hold.
+    fn budget(&self) -> Option<Arc<CacheBudget>> {
+        let root = self.cache.as_ref().filter(|_| self.name == "terrarium")?;
+        Some(CacheBudget::for_root(root.clone(), cache::limit_from_env(), "Terrarium"))
+    }
 }
 
 /// Terrarium's folder under the cache root.
@@ -108,13 +125,8 @@ impl<T: Send + 'static> Fetcher<T> {
         decode: impl Fn(TileKey, &[u8]) -> Result<T, WorldError> + Send + Sync + 'static,
     ) -> Self {
         let agent = agent();
-        let cache_budget = source
-            .cache
-            .as_ref()
-            .filter(|_| source.name == "terrarium")
-            .map(|root| CacheBudget::for_root(root.clone(), cache::limit_from_env(), "Terrarium"));
-        let what = if source.name == "terrarium" { "elevation" } else { source.name };
-        let seed = source.seed.clone().map(|root| SeedLayer::new(root, what));
+        let cache_budget = source.budget();
+        let seed = source.seed.clone().map(|root| SeedLayer::new(root, source.name));
         Self::with_loader(workers, move |key| {
             load(&source, key, cache_budget.as_deref(), seed.as_ref(), &decode, &|url| download(&agent, url))
         })
@@ -266,12 +278,7 @@ fn load<T>(
             }
         }
     }
-    let url = source
-        .url
-        .replace("{z}", &key.z.to_string())
-        .replace("{x}", &key.x.to_string())
-        .replace("{y}", &key.y.to_string());
-    let bytes = get(&url)?;
+    let bytes = get(&source.url_of(key))?;
     if let Some(cache) = &source.cache {
         keep(&cache.join(&relative), &bytes, cache_budget);
     }
@@ -280,10 +287,18 @@ fn load<T>(
 
 /// A tile's bytes over HTTPS.
 pub(crate) fn download(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, WorldError> {
-    let mut response = agent.get(url).call().map_err(|e| match e {
+    body(&mut reply(agent, url)?)
+}
+
+/// What the server answers for `url`.
+fn reply(agent: &ureq::Agent, url: &str) -> Result<ureq::http::Response<ureq::Body>, WorldError> {
+    agent.get(url).call().map_err(|e| match e {
         ureq::Error::StatusCode(404) => WorldError::NoSuchTile,
         e => WorldError::Fetch(e.to_string()),
-    })?;
+    })
+}
+
+fn body(response: &mut ureq::http::Response<ureq::Body>) -> Result<Vec<u8>, WorldError> {
     response
         .body_mut()
         .with_config()
@@ -298,7 +313,7 @@ fn keep(path: &Path, bytes: &[u8], cache_budget: Option<&CacheBudget>) {
         && std::fs::create_dir_all(folder).is_ok()
     {
         // Write then rename, so a reader never sees half a tile.
-        let partial = path.with_extension("partial");
+        let partial = path.with_added_extension("partial");
         if std::fs::write(&partial, bytes).is_ok()
             && std::fs::rename(&partial, path).is_ok()
             && let Some(budget) = cache_budget
@@ -379,10 +394,12 @@ impl ElevationStream {
     /// Terrarium's tiles, from the cache under `cache_root`, then the seed under `seed_root`, then
     /// the network.
     pub fn new(initial: SurfaceSnapshot, cache_root: Option<PathBuf>, seed_root: Option<PathBuf>) -> Self {
-        Self::with_fetcher(
-            initial,
-            Fetcher::new(terrarium(cache_root, seed_root), 4, TerrainTile::from_png_mended),
-        )
+        let agent = agent();
+        let elevation =
+            Elevation::new(terrarium(cache_root, seed_root), initial.shared_geoid(), move |url| {
+                ask(&agent, url)
+            });
+        Self::with_fetcher(initial, Fetcher::with_loader(4, move |key| elevation.load(key)))
     }
 
     /// A stream whose tiles come from `load`, for tests.

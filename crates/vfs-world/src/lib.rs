@@ -3,6 +3,7 @@
 
 mod airport_data;
 pub mod airports;
+mod arctic;
 pub mod cache;
 pub mod catalogue;
 mod columns;
