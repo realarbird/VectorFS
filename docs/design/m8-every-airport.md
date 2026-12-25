@@ -150,6 +150,8 @@ drawn right and an altimeter read wrong.
   the 52 are there and lie within 3 m of it, and the first five above were 11 to 18 m under it.
 - The recipe and the reference script agree on all of it: the ground's 17,105 rows to 0.01 m, and the table to
   the last character.
+- It's on the lane at `b6aa549c`. The lead's full verify of that code (`e24b6ecc`) passed 1,547 tests, none
+  failed, 155 ignored, and the cross-check is clean for Windows and macOS.
 
 **The tiles are read mended,** as the app reads them (`tiles.rs`, `mend`): this source has false
 spikes of hundreds of metres. *Amended on 24 December, before any code: the first version read them
