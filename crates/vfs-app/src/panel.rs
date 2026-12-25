@@ -2,6 +2,8 @@
 //! (docs/design/m8-radio-navigation.md), and the mouse on its knobs. The simulation, its autopilot
 //! and its recordings fly by true north; only what a pilot reads by a compass is magnetic.
 
+use vfs_audio::radio::ident;
+use vfs_audio::{Beacon, Radio};
 use vfs_avionics::knobs::WITHOUT_EFFECT;
 use vfs_avionics::{
     AvionicsState, CdiSource, CockpitAvionicsAtlas, DirectTo, InstrumentReadings, Knob, NavAirport,
@@ -16,7 +18,7 @@ use vfs_world::airports::Airport;
 use vfs_world::catalogue::{catalogue, table::Kind};
 use vfs_world::magnetic::{Field, MagneticModel};
 use vfs_world::radio::{Course, InUse, Place};
-use vfs_world::stations::{LandingAid, stations, table::StationRow};
+use vfs_world::stations::{LandingAid, stations, table::Marker, table::StationRow};
 
 use crate::cockpit::Cockpit;
 use crate::places;
@@ -53,6 +55,8 @@ pub struct Panel {
     /// The flight's airport, by its ident in the catalogue, and its runway end.
     in_use: Option<(String, String)>,
     held: Option<Held>,
+    /// The marker beacon the aircraft is over.
+    marker: Option<Marker>,
     /// Where the map's airports were last looked up from.
     looked_from: Option<Geodetic>,
 }
@@ -90,23 +94,42 @@ fn step(interaction: &Interaction, fine: bool) -> f64 {
     if fine { interaction.fine_step.unwrap_or(step * FINE) } else { step }
 }
 
+/// Where the aircraft in `snapshot` is, for a receiver.
+fn place(snapshot: &SimulationSnapshot) -> Place {
+    let s = &snapshot.sensors;
+    Place { lat: s.location.lat, lon: s.location.lon, altitude: s.msl, ground: s.msl - s.agl.max(0.0) }
+}
+
+/// What the radios say, with `readings` on the panel and its audio buttons as `avionics` has them.
+fn sound(readings: &InstrumentReadings, avionics: &AvionicsState, marker: Option<Marker>) -> Radio {
+    let mut radio = Radio::default();
+    if avionics.audio_nav1_id {
+        radio.station = readings.nav_ident.as_deref().map_or(radio.station, ident);
+        radio.dme = readings.dme.as_ref().map_or(radio.dme, |(station, _)| ident(station));
+    }
+    if avionics.audio_mkr && readings.power.nav_com {
+        radio.beacon = marker.and_then(|marker| match marker {
+            Marker::Outer => Some(Beacon::Outer),
+            Marker::Middle => Some(Beacon::Middle),
+            Marker::Inner => Some(Beacon::Inner),
+            // The FAA lists none, and its tone has no source.
+            Marker::BackCourse => None,
+        });
+    }
+    radio
+}
+
 impl Panel {
     /// What the panel has to go by in `snapshot`, tuned as `avionics` is.
     pub fn signals(&self, snapshot: &SimulationSnapshot, avionics: &AvionicsState) -> Signals {
         let s = &snapshot.sensors;
         let field = field(s.location, s.utc);
-        let place = Place {
-            lat: s.location.lat,
-            lon: s.location.lon,
-            altitude: s.msl,
-            ground: s.msl - s.agl.max(0.0),
-        };
         let wind = snapshot
             .context
             .as_ref()
             .map_or((0.0, 0.0), |context| (context.weather.wind_direction * DEG, context.weather.wind_speed));
         let runway = self.in_use.as_ref().map(|(airport, end)| (airport.as_str(), end.as_str()));
-        let heard = stations().receive(avionics.nav1_active_khz, &place, &InUse { runway, wind });
+        let heard = stations().receive(avionics.nav1_active_khz, &place(snapshot), &InUse { runway, wind });
         Signals {
             variation_deg: field.declination() / DEG,
             field_nt: field.horizontal(),
@@ -232,6 +255,7 @@ fn localizer(ident: &str, runway: &str) -> Option<&'static LandingAid> {
 /// Steps the panel's outside world: what it hears, and what its map shows.
 pub fn listen(panel: &mut Panel, atlas: &mut CockpitAvionicsAtlas, snapshot: &SimulationSnapshot) {
     atlas.readings.signals = panel.signals(snapshot, &atlas.avionics);
+    panel.marker = stations().marker(&place(snapshot));
     if let Some(airports) = panel.airports(snapshot.sensors.location) {
         atlas.airports = airports;
     }
@@ -338,6 +362,11 @@ impl Cockpit {
 
     pub fn scroll_panel(&mut self, control: &Interaction, notches: f64, fine: bool) -> bool {
         scroll(&mut self.atlas.avionics, control, notches, fine)
+    }
+
+    /// What the panel's radios say.
+    pub fn radio(&self) -> Radio {
+        sound(&self.atlas.readings, &self.atlas.avionics, self.panel.marker)
     }
 
     /// The panel's control that the mouse holds.
@@ -661,5 +690,118 @@ mod tests {
         let mut avionics = AvionicsState::default();
         assert!(!scroll(&mut avionics, throttle, 1.0, false) && describe(&avionics, throttle).is_none());
         assert_eq!(Panel::default().press(&mut avionics, throttle, (0.0, 0.0)), Pressed::Elsewhere);
+    }
+
+    /// The Morse in `sound` at `hz`, as letters, each ident's from when it starts, seconds.
+    fn decoded(sound: &[f32], rate: f32, hz: f32) -> Vec<(f64, String)> {
+        // How loud the tone is every 10 ms, by its two quadratures.
+        let window = (rate * 0.01) as usize;
+        let on: Vec<bool> = (sound.chunks_exact(window).enumerate())
+            .map(|(k, part)| {
+                let (mut a, mut b) = (0.0_f32, 0.0_f32);
+                for (i, x) in part.iter().enumerate() {
+                    let turn = std::f32::consts::TAU * hz * ((k * window + i) as f32 / rate).fract();
+                    (a, b) = (a + x * turn.cos(), b + x * turn.sin());
+                }
+                2.0 * a.hypot(b) / window as f32 > 0.025
+            })
+            .collect();
+        let (mut idents, mut letter, mut text) = (Vec::new(), String::new(), String::new());
+        let (mut started, mut run) = (0.0, 0);
+        for k in 1..=on.len() {
+            run += 1;
+            if k < on.len() && on[k] == on[k - 1] {
+                continue;
+            }
+            let dots = run as f64 * 0.01 / vfs_audio::radio::DOT_S;
+            run = 0;
+            if on[k - 1] {
+                if text.is_empty() && letter.is_empty() {
+                    started = k as f64 * 0.01 - dots * vfs_audio::radio::DOT_S;
+                }
+                letter.push(if dots > 2.0 { '-' } else { '.' });
+            } else if dots > 2.0 || k == on.len() {
+                let sent = (b'A'..=b'Z').chain(b'0'..=b'9').find(|c| vfs_audio::radio::code(*c) == letter);
+                text.extend(sent.map(char::from));
+                letter.clear();
+                if (dots > 5.0 || k == on.len()) && !text.is_empty() {
+                    idents.push((started, std::mem::take(&mut text)));
+                }
+            }
+        }
+        idents
+    }
+
+    /// `seconds` of the cabin with `radio` on, its engine turning at `rpm`.
+    fn cabin(radio: Radio, rpm: f32, seconds: f32) -> Vec<f32> {
+        const RATE: f32 = 8_000.0;
+        let mut synth = vfs_audio::Synth::new(RATE);
+        let load = if rpm > 0.0 { 0.6 } else { 0.0 };
+        let silent = vfs_audio::Cue::silent();
+        let cue = vfs_audio::Cue { active: true, rpm, combusting: rpm > 0.0, load, ..silent };
+        // The cabin fades in before the radio's on.
+        synth.set_cue(cue);
+        (0..RATE as usize).for_each(|_| _ = synth.frame());
+        synth.set_cue(vfs_audio::Cue { radio, ..cue });
+        (0..(seconds * RATE) as usize).map(|_| synth.frame().0).collect()
+    }
+
+    /// Gate 9: the ident in the rendered sound is the station's, for 200 stations and localizers. A
+    /// DME's is the fourth, on its own tone.
+    #[test]
+    fn gate_9_the_ident_heard_is_the_station_s() {
+        let vors = stations().all().iter().filter(|s| s.vor.is_some()).map(|s| s.ident.as_str());
+        let localizers = stations().aids().iter().map(|aid| aid.row.call.as_str());
+        let every = |all: Vec<&'static str>| -> Vec<&'static str> {
+            (0..100).map(|i| all[i * all.len() / 100]).collect()
+        };
+        let mut heard = every(vors.collect());
+        let localizers = every(localizers.collect());
+        assert!(localizers.iter().all(|ident| ident.len() == 4 && ident.starts_with('I')), "{localizers:?}");
+        heard.extend(localizers);
+        assert_eq!(heard.len(), 200);
+        std::thread::scope(|scope| {
+            for part in heard.chunks(50) {
+                scope.spawn(move || {
+                    for (i, name) in part.iter().enumerate() {
+                        let mut readings = InstrumentReadings::default();
+                        readings.nav_ident = Some((*name).to_owned());
+                        let mut avionics = AvionicsState { audio_nav1_id: true, ..AvionicsState::default() };
+                        let radio = sound(&readings, &avionics, None);
+                        // Some in cruise, over the engine.
+                        let rpm = if i % 10 == 0 { 2_300.0 } else { 0.0 };
+                        let sent = decoded(&cabin(radio, rpm, 20.0), 8_000.0, 1_020.0);
+                        let texts: Vec<&str> = sent.iter().map(|(_, text)| text.as_str()).collect();
+                        assert_eq!(texts, [*name, *name], "at {rpm} rpm");
+                        assert!((sent[1].0 - sent[0].0 - 10.0).abs() < 0.03, "{name}: {sent:?}");
+                        // The button out.
+                        avionics.audio_nav1_id = false;
+                        assert_eq!(sound(&readings, &avionics, None), Radio::default());
+                    }
+                });
+            }
+        });
+        let mut readings = InstrumentReadings::default();
+        (readings.nav_ident, readings.dme) = (Some("IJAC".to_owned()), Some(("IJAC".to_owned(), 4.2)));
+        let avionics = AvionicsState { audio_nav1_id: true, ..AvionicsState::default() };
+        let rendered = cabin(sound(&readings, &avionics, None), 0.0, 40.0);
+        let [station, dme] = [1_020.0, 1_350.0].map(|hz| decoded(&rendered, 8_000.0, hz));
+        assert!(station.len() == 3 && dme.len() == 1 && dme[0].0 > 29.9, "{station:?} {dme:?}");
+        assert!(station.iter().chain(&dme).all(|(_, text)| text == "IJAC"));
+    }
+
+    /// A marker is heard over its antenna with the button in and the radio on.
+    #[test]
+    fn a_marker_sounds_with_its_button_in_and_the_power_on() {
+        let mut readings = InstrumentReadings::default();
+        readings.power.nav_com = true;
+        let mut avionics = AvionicsState { audio_mkr: true, ..AvionicsState::default() };
+        let marker = Some(Marker::Outer);
+        assert_eq!(sound(&readings, &avionics, marker).beacon, Some(Beacon::Outer));
+        readings.power.nav_com = false;
+        assert_eq!(sound(&readings, &avionics, marker), Radio::default());
+        readings.power.nav_com = true;
+        avionics.audio_mkr = false;
+        assert_eq!(sound(&readings, &avionics, marker), Radio::default());
     }
 }

@@ -3151,7 +3151,9 @@ impl Shell {
                 self.ui.as_ref().map_or(!self.waiting_for_terrain && !held && !snapshot.paused, |u| {
                     u.audio_active(self.waiting_for_terrain, held, snapshot.paused)
                 });
-            speaker.set(Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active));
+            let radio = self.cockpit.as_ref().map(cockpit::Cockpit::radio).unwrap_or_default();
+            let cue = Cue::from_snapshot(&snapshot, &flight.aircraft, listener, active);
+            speaker.set(Cue { radio, ..cue });
         }
         let mut requests = match &mut self.dev {
             Some(dev) => {

@@ -3,6 +3,8 @@
 use vfs_core::systems::{ElectricalLoadKind, MagnetoPosition, SystemsDefinition, SystemsFrame};
 use vfs_core::types::{AircraftDefinition, SimulationSnapshot};
 
+use crate::radio::Radio;
+
 /// Where the listener is. The cabin hears the airframe-borne engine, the panel and the
 /// electrics; outside hears the propeller and exhaust directly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -68,6 +70,8 @@ pub struct Cue {
     /// Ignition key detent index, OFF 0 to START 4.
     pub key: u8,
     pub fuel_selector: u8,
+    /// What the navigation radios are heard to say, which the app sets from its panel.
+    pub radio: Radio,
 }
 
 impl Cue {
@@ -99,6 +103,7 @@ impl Cue {
             breakers_closed: 0,
             key: 0,
             fuel_selector: 0,
+            radio: Radio::default(),
         }
     }
 
