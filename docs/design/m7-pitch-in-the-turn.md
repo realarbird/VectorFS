@@ -449,7 +449,8 @@ Turns to stop, "never" within 20 s. G6 allows 1.0, and only for P1 to P4:
 
 **What the tables didn't foresee:**
 1. **A stronger tail isn't better.** The first rule is the stronger of the two in P3's last state (−0.584 against −0.544), and P3 takes longer with it and P7 goes flatter. In P7 the rule adds to the turn and to α, and doesn't lower the nose. So a missing nose-down moment isn't by itself what holds these spins,
-   which is the idea this note set out from. Why it goes that way isn't tested.
+   which is the idea this note set out from. Since then (run 157, m7-fin-shielding.md): in the last states
+   the air's nose-down moment equals the inertia's nose-up one within 0.5%, so more of it is met by a faster turn.
 2. **The fin matters far more than the tail.** With the rule on it as well, all eight stop within about a quarter of a turn. The fin alone wasn't flown.
 3. **That's no promise.** Arm 3's fin is about twice too strong against the tunnel's behind its tailplane at α 30° (−0.016 against −0.010 at 0.65, −0.039 against −0.0185 at 0.85), and twelve times at 40°
    (−0.047 against −0.004 at 0.65).

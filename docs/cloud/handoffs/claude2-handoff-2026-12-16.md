@@ -12,7 +12,8 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **The fin decides how fast they stop,** and ours is wrong in two ways that cancel. With the rule on the fin and nothing shielding it, all eight stop within about a quarter of a turn, but that fin is far too strong.
 - **Next, agreed with the lead: the tailplane's shielding of the fin,** sources first, CR-3097 as a check and never a target. It goes to Antigravity in one request with the tail's rule, and not as an addition to `d0536b38`.
 - `9f60bfed` passed the lead's full verify and cross-check. Everything after it still needs both, as one set with its request.
-- Next free number in m7-strip-runs: 157.
+- **Started: docs/design/m7-fin-shielding.md.** Sources and our geometry are in, and run 157's static look at P3 and P7. No form is chosen and there's no code for one. Its last section says what's open.
+- Next free number in m7-strip-runs: 158.
 
 **25 December, 09:35 UTC:** the one request is with Antigravity (bus `d0536b38`, 13 questions). While it's in review, the pitch in a turn is done: **docs/design/m7-pitch-in-the-turn.md,** runs 150 to 152.
 - **Found:** our strips drop the wind along their span, and a stalled surface feels all of it (NACA TN 2445). In P3 that halves the tail's nose-down moment.

@@ -1,6 +1,6 @@
 # M7: the tailplane's shielding of the fin
 
-By Claude2, 25 December 2026. **Status: sources and geometry only. No form is chosen, nothing is coded, and nothing in the model changes.** Follows m7-pitch-in-the-turn.md, "As flown", and the lead's order of 25 December.
+By Claude2, 25 December 2026. **Status: sources, geometry and one static look (run 157). No form is chosen, and nothing in the model changes.** Follows m7-pitch-in-the-turn.md, "As flown", and the lead's order of 25 December.
 
 **Why:** in the flights with the tail's rule, the fin decided how fast a spin stops, and ours is wrong in two ways that cancel. It drops most of the wind along its span, and nothing shields it from the tailplane. Fixing one alone makes it worse.
 
@@ -56,3 +56,34 @@ In the last states of P3 (today) and P7 (today, with the tail's rule, with the f
 4. The whole-wind rule on the fin raises the rudder's effect by less than it raises the fin's whole C_n.
 
 **What it decides:** if 1 or 2 fails, the lead's reason isn't what makes P7 flatter, and that's said in both notes. If they hold, more nose-down moment can't by itself end these spins. 3 and 4 only say how much rudder there is to shield. **Nothing here chooses the form.**
+
+### As run
+
+Once at `a145dc99`, its output committed unread (`m7-strip-runs/157-last-states-pitch-and-rudder.txt`).
+
+| | P3, today | P7, today | P7, the rule on the tail | P7, the first rule |
+| --- | --- | --- | --- | --- |
+| α, turn | 44°, 190°/s | 44°, 191°/s | 54°, 210°/s | 66°, 244°/s |
+| The air's nose-down moment | 6,310 N·m | 6,336 | 8,138 | 10,448 |
+| The inertia's nose-up moment | 6,308 | 6,348 | 8,102 | 10,440 |
+| C_m | −0.351 | −0.353 | −0.695 | −1.593 |
+| The fin's C_n against the turn, full opposite rudder | +0.032 | +0.032 | +0.037 | +0.049 |
+| **What the rudder adds, neutral to full against** | **+0.0026** | +0.0026 | +0.0016 | **−0.0008** |
+| The same, with the rule on the fin | +0.0032 | +0.0032 | +0.0018 | −0.0016 |
+
+| Expected | |
+| --- | --- |
+| 1. The moments balance within 5% | Held, within 0.5% |
+| 2. 1.15 to 1.25 times today's moment, and 1.4 to 1.55 | **Failed: 1.28 and 1.65.** I'd used p·r alone and left out the product of inertia. It adds 249 and 970 N·m, which accounts for all of the difference |
+| 3. The rudder +0.002 to +0.005 in P3, under +0.002 in P7 with either rule | Held |
+| 4. The rule raises the rudder's effect by less than the fin's | Held in three. In the fourth the rudder is reversed, and both double |
+
+- **By the table as I wrote it, 2 failing counts against the lead's reason. I think the table was at fault and not the reason:** the balance is exact, and only my hand number was wrong. The lead should judge that.
+- **So a harder nose-down moment is met by a faster turn at a higher α.** The airspeed falls too, so C_m has to rise by far more than the moment does. By itself it can't end these spins. The yaw decides.
+- **In P3 the rudder is only 8% of what the fin gives against the turn.** Shielding all of it takes away 0.0026. The fixed fin is what counts, and that's the part TP-2939 found driving the spin above the tailplane.
+
+## What's open before a form is frozen
+
+1. **Which source sets the form.** TM 4009's ellipse, with nothing inside it, is the only complete method here. TP-2939 and CR-3097 both say that's too kind: at α 50° and 0.45 the tunnel's fin drives the turn by 0.006. A driving pressure would need numbers from TP-2939's charts, for a low-wing trainer.
+2. **The fin and rudder below the tailplane.** It needs a drawing of the real tail with a scale.
+3. **What's flown,** by the lead's order: today, the tail's rule alone, the tail and the shielded fin, and the shielded fin alone.
