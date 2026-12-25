@@ -156,7 +156,7 @@ Runs 144 (P3's starts), 145 (T3's circuit) and 146 (P1's starts). **I read part 
 
 ## The proposal: G
 
-**A contact solve that misses 1e-6 m/s after its 48 sweeps goes on for whole rounds of 48 until it meets it, up to 21 rounds in all, 1,008 sweeps. If it doesn't, the flight pauses as today.**
+**A contact solve that misses 1e-6 m/s after its 48 sweeps goes on for whole rounds of 48 until it meets it, up to 21 rounds in all, 1,008 sweeps. If it doesn't, the flight pauses as today.** (Now 8 rounds, 384 sweeps, by the lead's ruling and for Antigravity to ratify: see the end.)
 
 - **21 and not the trial's 84, for its cost.** A sweep takes about 0.29 µs (step 6's 55 µs for four solves). A solve that goes all the way would take 0.3 ms, or about 6 ms if every sweep had to bisect every disc, by the 20 times guessed above. That's
   still inside a tick, 8.3 ms, and 84 rounds wouldn't be. No solve in the trial took more than 4 rounds, so all of those flights come out the same to the bit.
@@ -247,3 +247,15 @@ Runs 167 and 168, at `b24a6096`, committed unread. GG2, GG3 and T3 are still fly
 - **My prediction 2 was wrong:** 3 ticks in 10,000 over all the flights, where I'd said under 1, and I'd said it would pass.
 
 **What the clause was for:** to show that going on stays rare. In a strong crosswind it isn't, up to 1 tick in 22. It costs an extra round or two each time, and the flight goes on where today it stops. **Whether that's acceptable is the lead's.** I'm not rewording it.
+
+**GG2, run 165, passes.** 1,536 parked starts and 3,686,400 ticks: no pause and no crash. 98 starts (6.4%) have a solve that goes on, 108 solves in all, and 102 of those (94%) end in round 2. The longest takes 6. The worst tick adds 7 rounds, and takes 4.1 ms against 2.0. Prediction 1 held for it.
+
+**T3, run 169, passes,** with all of its own assertions.
+
+## 8 rounds in all
+
+25 December, 20:45 UTC. GG2 to GG4 and T3 have all flown at 21, and **no solve took more than 6 rounds and no tick added more than 7.** So the lead's condition is met, and those flights come out the same to the bit with 8.
+
+- **The number:** 8 rounds, 384 sweeps, in place of 21. GG7 now also catches the old cap.
+- **What it gives up:** a solve that needs 9 to 21 rounds pauses the flight, as it does today. In the trial's and the gates' flights there's none.
+- **GG6 is measured again, alone on the machine. My prediction:** 7.2 to 7.9 ms with the nosewheel on its stop, so it passes, by little.

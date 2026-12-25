@@ -317,7 +317,7 @@ mod gates {
     }
 
     /// What G promises of a solve, on real ones: whole rounds of 48, only for a solve that misses
-    /// 1e-6 m/s, and 21 at most. The numbers are written out, not the solver's constants.
+    /// 1e-6 m/s, and 8 at most. The numbers are written out, not the solver's constants.
     fn as_promised() -> Result<(), String> {
         let rounds = || WENT_ON.with(|w| w.take()).iter().map(|w| w.0).collect::<Vec<_>>();
         rounds();
@@ -348,7 +348,7 @@ mod gates {
             }
         }
         let took = rounds();
-        if took != [21] { Err(format!("the stall takes {took:?} rounds")) } else { Ok(()) }
+        if took != [8] { Err(format!("the stall takes {took:?} rounds")) } else { Ok(()) }
     }
 
     #[test]
@@ -362,6 +362,7 @@ mod gates {
             ("one round only", ONE_ROUND, "a held solve fails"),
             ("1e-5 for the limit", Rule { limit_mps: 1e-5, ..Rule::FLOWN }, "a held solve goes on for []"),
             ("one sweep more", Rule { sweeps: 49, ..Rule::FLOWN }, "a held solve isn't 96 sweeps"),
+            ("the first cap, 21", Rule { rounds: 21, ..Rule::FLOWN }, "the stall takes [21] rounds"),
             ("no cap", Rule { rounds: 10_000, ..Rule::FLOWN }, "the stall ends in round ["),
         ] {
             let why = under(rule, as_promised).expect_err(what);
@@ -388,7 +389,7 @@ mod gates {
             DISCS.with(|d| d.set(Some([0; 2])));
             assert!(matches!(run(), Err(Failure::NotConverged { .. })));
             let [discs, bisected] = DISCS.with(|d| d.take()).unwrap();
-            assert_eq!(WENT_ON.with(|w| w.take())[0].0, 21);
+            assert_eq!(WENT_ON.with(|w| w.take())[0].0, 8);
             let mut ms: Vec<f64> = (0..201)
                 .map(|_| {
                     let start = std::time::Instant::now();

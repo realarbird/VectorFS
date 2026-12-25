@@ -104,7 +104,7 @@ fn cost((mut engine, mut script): (SimulationEngine, Script), tick: usize) -> [f
 }
 
 /// A gate over its flights: each passes with no pause, no solve over 10 rounds, at most `share` of its
-/// ticks with a solve that goes on, and no tick that adds more than 21 rounds.
+/// ticks with a solve that goes on, and no tick that adds more than 8 rounds.
 struct Gate {
     name: &'static str,
     share: Option<f64>,
@@ -165,7 +165,7 @@ impl Gate {
         if self.share.is_some_and(|share| f.with as f64 > share * f.ticks as f64) {
             fails(format!("{} of its {} ticks have a solve that goes on", f.with, f.ticks));
         }
-        if f.most.0 > 21 {
+        if f.most.0 > 8 {
             fails(format!("tick {} adds {} rounds", f.most.1, f.most.0));
         }
     }

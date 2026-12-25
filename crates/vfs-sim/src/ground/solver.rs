@@ -12,9 +12,9 @@ pub(crate) const ROWS: usize = WHEELS * 3 + 1;
 const STOP_ROW: usize = ROWS - 1;
 pub(crate) const SWEEPS: usize = 48;
 /// A solve that misses [`RESIDUAL_LIMIT_MPS`] after its [`SWEEPS`] goes on from where it is, for whole
-/// rounds of them, until it meets it: up to this many rounds in all, 1,008 sweeps, and then it fails
+/// rounds of them, until it meets it: up to this many rounds in all, 384 sweeps, and then it fails
 /// (m7-ground-pauses.md, G). A solve that meets it in its first round takes that one alone.
-pub(crate) const ROUNDS: usize = 21;
+pub(crate) const ROUNDS: usize = 8;
 pub(crate) const RESIDUAL_LIMIT_MPS: f64 = 1e-6;
 const RADIAL_STEPS: usize = 48;
 
@@ -1695,7 +1695,7 @@ mod tests {
         pauses::WENT_ON.with(|w| w.borrow_mut().clear());
         let r = residual(SWEEPS, ROUNDS);
         assert!((r / once - 1.0).abs() < 1e-5, "{r}");
-        assert_eq!(pauses::WENT_ON.with(|w| w.take()), [(21, r)]);
+        assert_eq!(pauses::WENT_ON.with(|w| w.take()), [(8, r)]);
     }
 
     #[test]
