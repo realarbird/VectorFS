@@ -97,6 +97,9 @@ impl Point {
         let c = &self.commands;
         let mut s = format!("α {}°, β {}°, Ω̂ {}", self.alpha_deg, self.beta_deg, self.rate);
         s += &format!(", elevator {}, rudder {}, flaps {}", c.elevator, c.rudder, c.flaps);
+        if c.aileron != 0.0 {
+            s += &format!(", ailerons {}", c.aileron);
+        }
         if let Some(h) = self.height {
             s += &format!(", h/b {h}");
         }
@@ -134,6 +137,26 @@ pub(crate) fn grid() -> Vec<Point> {
                 for &c in &CONTROLS {
                     for &f in &FLAPS {
                         v.push(Point::spin(a, b, r, c, f, side(r)));
+                    }
+                }
+            }
+        }
+    }
+    v
+}
+
+/// The grid's α, sideslip, rotation and flaps with the elevator, the ailerons and the rudder each at both
+/// of its stops, every combination: 21,952 points (the second profile revision's gate R4).
+pub(crate) fn at_the_stops() -> Vec<Point> {
+    const ENDS: [f64; 2] = [1.0, -1.0];
+    let mut v = Vec::new();
+    for mut point in grid().into_iter().step_by(CONTROLS.len() * FLAPS.len()) {
+        for flaps in [0.0, 1.0] {
+            for elevator in ENDS {
+                for aileron in ENDS {
+                    for rudder in ENDS {
+                        point.commands = Commands { elevator, aileron, rudder, flaps, trim: 0.0 };
+                        v.push(point);
                     }
                 }
             }

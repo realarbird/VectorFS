@@ -6,8 +6,6 @@ use vfs_core::math::{Vec3, add, clamp, cross, dot, scale, sub};
 use super::evaluate::Commands;
 use super::geometry::{Strip, System, length};
 use super::section::{Coefficients, ControlTerms, Polar, SectionSettings, table};
-#[cfg(test)]
-use vfs_core::flight_model::StripControl;
 
 /// B's update count is at most this, so its set history has a fixed size: item 5's K_B of 16
 /// for frozen B, 24 for B as proposed (m7-strip-b.md, proposal 1).
@@ -272,50 +270,10 @@ pub(crate) fn control_terms(system: &System, s: &Strip, polar: &Polar, commands:
             t.upper += against;
             t.lower -= with;
         }
-        #[cfg(test)]
-        {
-            let angle = control.angle_per_command * command;
-            t.cl_max_increment += share * at_stall::increment(control.kind, angle, delta);
-        }
     }
     t.angle_shift = (t.cl_max_increment + t.upper) / polar.lift_slope;
     t.lower_shift = t.lower / polar.lift_slope;
     t
-}
-
-/// The trial rule of m7-controls-at-the-stall.md: what the ailerons and the elevator do to their
-/// section's maximum lift. Off, unless a test asks. It takes the lift to point the way a positive
-/// angle has it.
-#[cfg(test)]
-pub(crate) mod at_stall {
-    use super::{StripControl, table};
-    use vfs_core::math::DEG;
-
-    thread_local! {
-        pub(crate) static ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
-
-    /// The change of c_l,max every 5° from 0 to 30°, with the lift and against it.
-    const AILERONS: [[f64; 7]; 2] =
-        [[0.0, 0.138, 0.247, 0.315, 0.465, 0.517, 0.525], [0.0, 0.155, 0.351, 0.512, 0.672, 0.760, 0.646]];
-    const ELEVATOR: [[f64; 7]; 2] =
-        [[0.0, 0.080, 0.212, 0.245, 0.363, 0.450, 0.478], [0.0, 0.177, 0.367, 0.549, 0.758, 1.072, 0.849]];
-
-    /// `angle` is what the control adds to its section's angle, for its sign.
-    pub(super) fn increment(kind: StripControl, angle: f64, delta: f64) -> f64 {
-        let rows = match kind {
-            StripControl::Aileron => AILERONS,
-            StripControl::Elevator => ELEVATOR,
-            _ => return 0.0,
-        };
-        if !ON.with(std::cell::Cell::get) || angle == 0.0 {
-            return 0.0;
-        }
-        let row = rows[usize::from(angle < 0.0)];
-        let points: Vec<[f64; 2]> =
-            row.iter().zip(0..).map(|(v, k)| [5.0 * f64::from(k) * DEG, *v]).collect();
-        table(&points, delta.abs(), 0.0).copysign(angle)
-    }
 }
 
 /// The evaluation-fixed parts of one solve.

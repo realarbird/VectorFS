@@ -1,10 +1,19 @@
 //! The strips' second profile revision (docs/design/m7-strip-profile-revision-2.md): its tables,
 //! written out here from the note and not from the profile, and its gates R1 to R8.
+use std::collections::BTreeMap;
+
 use vfs_core::flight_model::{LiftingSurfaceDefinition, StripAerodynamicsDefinition, StripControl};
 use vfs_core::math::DEG;
 
+use super::checks::{Grid, finiteness, flight_about_body_axes};
+use super::evaluate::{Commands, Input, JUMPS, Scratch, Settings, body_in_a_sideslip, evaluate};
+use super::explore_r4::{at_the_ground, input as parked_input, parked};
 use super::flight::Harness;
+use super::gate_b::{b1_and_b2_at_the_stops_on, b1_and_b2_on};
+use super::gate_h::KT;
 use super::gate_w::item_1_on;
+use super::gate3::{gate_3, mirrored};
+use super::geometry::FIN;
 use super::profile;
 use super::validation::checked_definition;
 use crate::aircraft::trainer;
@@ -83,8 +92,8 @@ fn profile_with(
     edit(&profile::strip_profile().0)
 }
 
-/// The harness on the trainer with the four left out, and with them.
-fn harness(edit: fn(&StripAerodynamicsDefinition) -> StripAerodynamicsDefinition) -> Harness {
+/// The harness on the trainer with the four left out, or with them.
+pub(super) fn harness(edit: fn(&StripAerodynamicsDefinition) -> StripAerodynamicsDefinition) -> Harness {
     Harness::new(trainer(), profile_with(edit)).expect("the harness builds")
 }
 
@@ -190,4 +199,181 @@ fn revision_2_r3_r9_the_fin_s_fade() {
             ("over 1.5", Box::new(|d| d.interference.fin_sideslip_fade[4][1] = 1.51)),
         ],
     );
+}
+
+// ---- R2: a state's mirror image gives the mirrored forces, to the bit. ----
+
+#[test]
+#[ignore = "the second profile revision's gate R2: by hand, in release, once"]
+fn revision_2_r2_the_mirror() {
+    let mut failures = vec![];
+    for (what, h) in [("without the tables", harness(without_them)), ("with them", harness(with_the_tables))]
+    {
+        let (p, s) = (&h.p, Settings::bounded());
+        let (mut scratch, mut at_beta) = (Scratch::new(p), BTreeMap::new());
+        let (mut cases, mut whole, mut past, mut terms, mut worst) = (0, 0, 0, 0, 0.0f64);
+        for alpha in (-20..=90).step_by(5).map(f64::from) {
+            for beta in [0.0, 4.0, 8.0, 15.0, 22.0, 30.0] {
+                for rates in [[0.0; 3], [0.3, -0.05, 0.2], [-0.1, 0.1, 0.4]] {
+                    for commands in [
+                        Commands::default(),
+                        Commands { elevator: 1.0, aileron: 1.0, rudder: 1.0, trim: 0.5, flaps: 0.0 },
+                        Commands { elevator: -1.0, aileron: 1.0, rudder: -1.0, trim: 0.0, flaps: 1.0 },
+                    ] {
+                        let at = flight_about_body_axes(p, alpha * DEG, beta * DEG, 40.0, rates, commands);
+                        let other = mirrored(&at);
+                        let (a, b) =
+                            (evaluate(p, &s, &at, &mut scratch), evaluate(p, &s, &other, &mut scratch));
+                        let pairs = [
+                            (a.force[0], b.force[0]),
+                            (-a.force[1], b.force[1]),
+                            (a.force[2], b.force[2]),
+                            (-a.moment[0], b.moment[0]),
+                            (a.moment[1], b.moment[1]),
+                            (-a.moment[2], b.moment[2]),
+                        ];
+                        cases += 1;
+                        // By value, so that 0 and -0 agree.
+                        whole += usize::from(pairs.iter().any(|(x, y)| x != y));
+                        let off = pairs.iter().map(|(x, y)| (x - y).abs()).fold(0.0, f64::max);
+                        worst = worst.max(off);
+                        // Rounding alone gives up to 4e-11 N or N m here.
+                        if off > 1e-8 {
+                            past += 1;
+                            *at_beta.entry(beta as i32).or_insert(0) += 1;
+                        }
+                        let of = |i: &Input| body_in_a_sideslip(p, i.density, i.velocity);
+                        let ((push, yaw), (push_m, yaw_m)) = (of(&at), of(&other));
+                        terms += usize::from(-push[1] != push_m[1] || -yaw != yaw_m);
+                    }
+                }
+            }
+        }
+        println!(
+            "R2, {what}: {cases} states; the whole force or moment differs from its mirror in {whole}, by up \
+             to {worst:.2e} N or N m; past rounding in {past}, by sideslip {at_beta:?}; the body's new terms \
+             in {terms}"
+        );
+        // Gate 3's own cases and bound, on the same definition.
+        let a = trainer();
+        println!("gate 3, {what}: {} past its bound", gate_3(&h.d, a.wing_area, a.prop_diameter).len());
+        if what == "with them" && whole + terms > 0 {
+            failures.push(format!("{whole} states aren't mirrored to the bit, and {terms} of the new terms"));
+        }
+    }
+    assert!(failures.is_empty(), "R2 fails: {failures:?}");
+}
+
+// ---- R4: the solver, with the controls at both stops. ----
+
+#[test]
+#[ignore = "the second profile revision's gate R4, gate E's item 5: by hand, in release, once"]
+fn revision_2_r4_item_5_finiteness() {
+    // The grid has every control neutral, then at one stop, then at the other.
+    let failures = finiteness(&harness(with_the_tables).p, &Settings::bounded(), &Grid::gate());
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+#[ignore = "the second profile revision's gate R4, B1 and B2: by hand, in release, once"]
+fn revision_2_r4_b1_and_b2() {
+    b1_and_b2_on(&harness(with_the_tables));
+}
+
+#[test]
+#[ignore = "the second profile revision's gate R4, B1 and B2 at the stops: by hand, in release, once"]
+fn revision_2_r4_b1_and_b2_at_the_stops() {
+    b1_and_b2_at_the_stops_on(&harness(with_the_tables));
+}
+
+// ---- R7: no jumps in a wind from any side. ----
+
+/// Parked, `wind_kt` from every degree around, w from -0.5 to 0.5 m/s in steps of 0.01: the largest step
+/// of the body's push, its yaw and the fin's force, each over its largest value at that wind.
+fn largest_steps(h: &Harness, wind_kt: f64) -> [f64; 3] {
+    let env = at_the_ground();
+    let still = parked_input(h, &env, &parked(h, &env, 0.0, 0.0, 0.0));
+    let (mut largest, mut step) = ([0.0f64; 3], [0.0f64; 3]);
+    let mut scratch = Scratch::new(&h.p);
+    for from in 0..360 {
+        let (sin, cos) = (f64::from(from) * DEG).sin_cos();
+        let mut last: Option<[[f64; 3]; 3]> = None;
+        for k in -50..=50 {
+            let velocity = [wind_kt * KT * cos, wind_kt * KT * sin, 0.01 * f64::from(k)];
+            let at = Input { velocity, point: [0.0; 3], rates: [0.0; 3], thrust_n: 0.0, ..still };
+            evaluate(&h.p, &Settings::bounded(), &at, &mut scratch);
+            let mut fin = [0.0; 3];
+            for r in &scratch.work[FIN].records {
+                (0..3).for_each(|i| fin[i] += r.lift[i] + r.drag[i]);
+            }
+            let (push, yaw) = body_in_a_sideslip(&h.p, at.density, velocity);
+            let now = [push, [0.0, 0.0, yaw], fin];
+            let size = |v: [f64; 3]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
+            for i in 0..3 {
+                largest[i] = largest[i].max(size(now[i]));
+                if let Some(last) = &last {
+                    step[i] = step[i].max(size(std::array::from_fn(|j| now[i][j] - last[i][j])));
+                }
+            }
+            last = Some(now);
+        }
+    }
+    std::array::from_fn(|i| step[i] / largest[i])
+}
+
+#[test]
+#[ignore = "the second profile revision's gate R7: by hand, in release, once"]
+fn revision_2_r7_no_jumps() {
+    let h = harness(with_the_tables);
+    let mut passes = [true; 2];
+    for (row, jumps) in [false, true].into_iter().enumerate() {
+        JUMPS.with(|j| j.set(jumps));
+        for wind in [15.0, 25.0] {
+            let steps = largest_steps(&h, wind);
+            println!(
+                "R7, {}, {wind} kt: the largest step is {:.3}% of the push, {:.3}% of the yaw, {:.3}% of the \
+                 fin's force",
+                if jumps { "atan2(w, u)" } else { "asin(w / V)" },
+                100.0 * steps[0],
+                100.0 * steps[1],
+                100.0 * steps[2]
+            );
+            passes[row] &= steps.iter().all(|s| *s <= 0.01);
+        }
+        JUMPS.with(|j| j.set(false));
+    }
+    assert!(passes[0], "R7 fails");
+    assert!(!passes[1], "R7's mutation passes");
+}
+
+// ---- R8: the files. ----
+
+/// The strip group without the tables, then with each one alone, into `VFS_REVISION_2_OUT`, for the build
+/// before the revision to read.
+#[test]
+#[ignore = "the second profile revision's gate R8: writes files, by hand"]
+fn revision_2_r8_files() {
+    let out = std::path::PathBuf::from(std::env::var("VFS_REVISION_2_OUT").expect("VFS_REVISION_2_OUT"));
+    let (none, all) = (profile_with(without_them), profile_with(with_the_tables));
+    let mut files = vec![("without", none.clone())];
+    let mut one = |name, edit: &dyn Fn(&mut StripAerodynamicsDefinition)| {
+        let mut d = none.clone();
+        edit(&mut d);
+        files.push((name, d));
+    };
+    one("sideForcePerRad", &|d| d.body.side_force_per_rad.clone_from(&all.body.side_force_per_rad));
+    one("sideForcePointM", &|d| d.body.side_force_point_m = all.body.side_force_point_m);
+    one("yawPerRad", &|d| d.body.yaw_per_rad.clone_from(&all.body.yaw_per_rad));
+    one("finSideslipFade", &|d| {
+        d.interference.fin_sideslip_fade.clone_from(&all.interference.fin_sideslip_fade);
+    });
+    one("liftLimitChange", &|d| {
+        let at = d.surfaces.iter_mut().zip(&all.surfaces);
+        for (c, whole) in at.flat_map(|(s, t)| s.controls.iter_mut().zip(&t.controls)) {
+            c.lift_limit_change.clone_from(&whole.lift_limit_change);
+        }
+    });
+    for (name, d) in files {
+        std::fs::write(out.join(format!("{name}.json")), serde_json::to_vec(&d).unwrap()).unwrap();
+    }
 }

@@ -364,9 +364,19 @@ impl Flow {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The tables read at atan2(w, u), as the revision's gate R7 has it fail.
+    pub(crate) static JUMPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// The body's tables' angle, asin(w / |V|), of the datum's velocity through the air. It's α without
 /// a sideslip, and unlike atan2(w, u) it doesn't jump as w crosses 0 in a wind from behind.
 pub(crate) fn table_angle(v: Vec3) -> f64 {
+    #[cfg(test)]
+    if JUMPS.with(std::cell::Cell::get) {
+        return fdlibm::atan2(v[2], v[0]);
+    }
     fdlibm::atan2(v[2], fdlibm::sqrt(v[0] * v[0] + v[1] * v[1]))
 }
 

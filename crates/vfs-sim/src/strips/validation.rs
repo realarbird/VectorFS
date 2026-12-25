@@ -64,7 +64,6 @@ pub(super) fn checked_prepared(
     c7_trim_tables(d)?;
     c8_large_deflection(d)?;
     c9_cl_max_increment(d)?;
-    c10_lift_limit_change(d)?;
     q1_ids(d)?;
     q2_reynolds_numbers(d)?;
     q3_lengths(d)?;
@@ -72,6 +71,7 @@ pub(super) fn checked_prepared(
     q5_increasing(d)?;
     q6_values(d)?;
     q7_ends_equal(d)?;
+    c10_lift_limit_change(d)?; // It reads the polars, so it follows their checks.
     r1_drag_area(d)?;
     r2_wing_height(d)?;
     r3_half_width(d)?;
