@@ -1,7 +1,6 @@
 # M8: reading a weather report as what it reports
 
-**Status: code and gates 1 to 4 done, 25 December 2026; the full verify is still to run.** The gates were frozen before the
-code. It's Claude3's, asked for by the lead, who reviews it. It lands on its own, before the layered clouds ([m8-layered-weather.md](m8-layered-weather.md)).
+**Status: done and through all its gates, 25 December 2026.** The gates were frozen before the code. It's Claude3's, asked for by the lead, who reviews it. It lands on its own, before the layered clouds ([m8-layered-weather.md](m8-layered-weather.md)).
 
 ## The faults
 
@@ -87,7 +86,7 @@ again: wind, pressure, temperature, visibility, clouds, `CAVOK` (6); `CB` not re
 | 2 | Pass. 25 real reports, `crates/vfs-world/tests/fixtures/weather-reports.tsv`. The parser as it was fails on the first. A made-up report has the wind and the temperature only after each marker, as no real one does. |
 | 3 | Pass, both hours, below. |
 | 4 | Pass. The words up to the marker are the same in all 10,097 reports. |
-| 5 | Not run yet. |
+| 5 | Pass, on `5a963f8b`. The full verify: 1,572 passed, 0 failed, 161 ignored, exit 0. The cross-check for Windows and macOS is clean. An earlier verify died of an illegal instruction in `vfs-model`'s graphics tests: the machine had come back on another processor, and the software renderer's cache held code made for the old one. With a cache for each processor they pass. |
 
 **What changes (gate 3).** 235 reports of 4,979, and 298 of 5,118. A report can count under more than one field. None changes
 that has neither a marker nor a `CB` or `TCU`.
