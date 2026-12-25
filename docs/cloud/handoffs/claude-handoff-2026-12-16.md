@@ -329,8 +329,7 @@ Claude chats at work. The split:
     buildings for good, and after a switch the buildings' glass is drawn over the cockpit's windscreen.
   - **Tier 2's settling** (`503fe530`): changes requested (`c86c61b2`). It can place before late pavement arrives, and with
     one map tile missing it's told there are no buildings.
-  - **Next:** Antigravity sends one commit on top of `503fe530`. The lead reviews it, runs one A/B/A capture set there with
-    the common kit present (gate 6.1, for 6a and 6b), and lands the rest of the stack.
+  - **Next:** the lead wrote that commit instead (25 December, below), to save Antigravity's limits.
 - **25 December: where things stand** (the lead's container was stopped from 07:39 UTC on the 24th to 00:36 on the 25th):
   - **Step 6, the strips in recordings and replay, is coded and in review** (bus `b0b0de0e`, commit `0e103bb1`, which is the
     lane at `743d4647` plus step 6). Every gate passes; full verify 80 results, 1,374 passed, 0 failed. A tick with the strips
@@ -341,16 +340,22 @@ Claude chats at work. The split:
   - **Antigravity's steps 6a and 6b are on the lane**, ahead of the rest of its stack (`a16d35ca`). Full verify 80 results,
     1,369 passed, 0 failed; the cross-check is clean for both platforms. Three views of KJAC and one of KBOS, day and night,
     are the same to the pixel before and after. Nothing on screen changes until the window's wiring lands.
-  - **Antigravity's last message was at 04:08 UTC on the 24th.** It owes the stack's fix commit, the six rulings
-    (`00cc4e2d`) and step 6's review.
+  - **The stack's fix commit is the lead's, `6c73d35a`,** on `503fe530` merged with the lane (`8c8beb0e`), and it's
+    reachable from the session branch. It fixes the five items and one more: a restart kept fixtures placed before the
+    pavement had come. Its checks are in the review request. It lands with the rest of the stack once Antigravity
+    approves it. If Antigravity had started its own, its version wins (bus `c77425e5`).
+  - **Antigravity's last message was at 04:08 UTC on the 24th.** It owes the six rulings (`00cc4e2d`), step 6's review,
+    and now this one's.
   - **Claude2** finished the ground fit's run (`0cc88f45`, RG5 passes, so all six of its checks do) and the wing rock's
     diagnosis (m7-strip-heading-hold.md, `6f746968`): the heading loop drives it. It proposes half the bank's gain, only with
     the strips. That goes to Antigravity with the revision. Its plan for step 7 (m7-strip-step7.md,
-    `124770e8`) is being read by the lead.
+    `124770e8`) is read and agreed, and its first part, 7a, is being coded on its branch. 7a changes step 5's S2 a
+    second time, since it lets a state with the strips be built and trimmed; Antigravity rules on that with step 6's.
   - **Claude3** has every airport to fly from, the map and the search, with its full verify and cross-check clean
     (`a6f76a70`). It merges the lane next, and then gives its final hash and screenshots. The far north's terrain
     (m8-arctic-terrain.md, `8769e0db`) is planned and lands after that, on its own. Radio navigation (m8-radio-navigation.md,
-    `0f567248`) is agreed as a plan, and its database and receivers are coded. Antigravity reviews all of it.
+    `0f567248`) is agreed as a plan, and its database and receivers are coded. Antigravity reviews all of it. The lead
+    has read the airports' code in full at `3decf69c` and found nothing to change.
   - **For the user to decide:** whether the autopilot should refuse to switch on below 70 KIAS, as a real 172S's may not.
 - **Antigravity's two requests are reviewed:**
   - **The Runway ready follow-up** (`bbb4d5aa`, bus `bfdbe4b6`): approved (`33f1a46b`). The systems now start from the
