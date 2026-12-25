@@ -1,6 +1,6 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, answered its first half, and its second half started wrongly. Run 191 flew that half again, and by the rule fixed beforehand the jump has to be repaired. No solver code is written, and nothing in the model changes.**
+By Claude2, 25 December 2026, by the lead's word. **Status: the cause is found by reading the code, and run 189 has measured it. Run 190, a second look, answered its first half, and its second half started wrongly. Run 191 flew that half again, and by the rule fixed beforehand the jump has to be repaired. Run 192 compared two of the ways: they're the same on the ground and differ in the air past 90°, so both have to be tried. No solver code is written, and nothing in the model changes.**
 
 **In short:** when a surface's air comes from behind and crosses 180°, our solver takes that surface from lifting its hardest one way to lifting its hardest the other way, at once. A real one lifts almost nothing there. It was seen first in the fin (m7-strip-profile-revision-2.md, "As coded"), and then in the wing (runs 183 and 184). It's older than the second profile revision.
 
@@ -165,6 +165,34 @@ At `bc6d1636`, committed unread as `88abd02c`.
 
 **How it's read:** if A and none are within 25 N on the tail and 10 N on the fin in every wind on the ground, A's wrong sign is a flaw to list for the ground. If any case in the air is over 25 N, B with a blend above 90° has to be tried beside A before either is chosen. 25 N on the tail is about 110 N m in pitch, a fifth of the largest step there now.
 
+## Run 192, as read
+
+At `34c82031`, committed unread as `777b2759`. The test's own solve gave the solver's circulation in all ten cases.
+
+**The tail's force, body z, in N at 25 kt:**
+
+| | Today's wake | A's | None | B's | A less none |
+| --- | --- | --- | --- | --- | --- |
+| Parked, from 120° | +6.6 | −2.0 | −2.0 | −2.0 | 0.0 |
+| Parked, from 150° | +14.4 | −11.0 | −11.1 | −11.6 | 0.1 |
+| Parked, from 180° | +18.3 | −15.5 | −15.6 | −16.5 | 0.1 |
+| In the air, 100° | −459 | −462 | −565 | −592 | 102 |
+| In the air, 120° | −416 | −438 | −511 | −570 | 73 |
+| In the air, 135° | −341 | −382 | −425 | −483 | 43 |
+| In the air, 150° | −226 | −281 | −300 | −342 | 19 |
+| In the air, 165° | −70 | −136 | −141 | −161 | 5 |
+
+1. **Prediction 1 holds.** On the ground A and none agree to 0.1 N on the tail and the fin in all five winds. So does B, to 1 N. Today's wake is 35 N away from them at the worst.
+2. **Prediction 2 holds:** 73 N at 120° and 43 N at 135°. It's largest at 100°, which I hadn't predicted.
+3. **Prediction 3 holds** at all five angles in the air.
+
+**The fin's numbers in the air mean nothing.** With no sideslip the fin's own jump gives it up to 200 N one way or the other, by rounding. That's the fault gate J4 is for.
+
+**What follows, by the rule above:**
+
+- **On the ground A's wrong sign is only a flaw to list.** Any repair that leaves nearly no lift near 180° gives the same airplane there.
+- **In the air B has to be tried beside A.** At 120° they're 132 N apart on the tail, at 25 kt. At 50 kt that's 530 N, or 2,400 N m in pitch. A flat spin's inner wing, a tailslide and a tumble are what would feel it.
+
 ## Ways to repair it
 
 None is chosen here. **The proof that there's one solution holds for any limits, as long as they're set by the oncoming air alone** and don't depend on the answer. So each way below keeps it.
@@ -176,7 +204,7 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 | **C. A backward wing's line** | Near 180° the line starts again from the backward no-lift angle, with its own slope and limits | The nearest to the physics | The wake still trails toward the tail, where in a tailwind it goes the other way. Needs TN 3361's numbers first |
 | **D. Leave it** | – | No work | A parked airplane gets a kick each time a gust crosses the angle |
 
-**I'd look at A first, and at B if A's wrong sign shows up in anything we can check.** I'd want the measurements before saying more.
+**What I'd do now:** try A and B side by side, in test code first, on the same gates. B's blend above 90° has to be written down before it's tried, since that's where it could make a new jump. C waits for the section past 90°. I haven't chosen, and none of this is coded in the solver.
 
 **Gates for whichever is chosen:**
 
