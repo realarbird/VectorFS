@@ -4,7 +4,7 @@ use vfs_core::flight_model::LiftingSurfaceKind;
 use vfs_core::math::{Vec3, add, cross, mat_vec, sub};
 
 use super::super::evaluate::tail_wake::{Edges, GAVE, PLATE, Plate, WAKE, Wake, inside};
-use super::super::evaluate::whole_wind::{ON, ONCOMING, TRUE_ANGLE};
+use super::super::evaluate::whole_wind::{ON, ONCOMING, SEEN, Seen, TRUE_ANGLE};
 use super::super::evaluate::{Commands, Downwash};
 use super::super::explore7::{qs, strips_read};
 use super::super::gate7::{Model, flights};
@@ -327,6 +327,50 @@ fn the_drawn_fin_level_and_p3_s_wake() {
         let per = 0.5 * 1.225 * 25.0 * 25.0 * drawn.a.wing_area * drawn.a.wing_span;
         let low = the_low([drawn.p.reference.mean_point[0], 0.0, 0.0]) / per;
         println!("    α {alpha}: {:+.4} | {:+.4}", x.yaw[FIN] + low, their_fin(alpha)[1]);
+    }
+}
+
+/// Gate 7 revision 1's 27 flights four ways: today, the tail's rule, the drawn fin in the wake, and both.
+/// Reported only.
+#[test]
+#[ignore = "gate 7's flights with the drawn fin in the wake, reported only: by hand, in release, once"]
+fn gate_7_s_flights_with_the_drawn_fin() {
+    use super::super::gate7r1::{Record, fly, summary, verdicts};
+    const WAYS: [(&str, bool, bool); 4] = [
+        ("1, today", false, false),
+        ("2, the tail's rule", true, false),
+        ("3, the drawn fin in the wake", false, true),
+        ("4, both", true, true),
+    ];
+    let way = |tail: bool, drawn: bool| -> Vec<(Record, u64)> {
+        let (h, env) = (if drawn { with_fin(&DRAWN) } else { the_harness() }, env());
+        let (wake, plate) =
+            if drawn { (Some(the_wake(&h)), Some(the_plate(&h, &DRAWN))) } else { (None, None) };
+        let one = |spec| {
+            SEEN.with(|s| s.set(Seen::default()));
+            let r = ruled([false, tail, drawn], true, || fly(&h, &env, Model::Strips, spec));
+            (r, SEEN.with(std::cell::Cell::get).refused)
+        };
+        let specs = flights();
+        behind(wake, plate, || specs.iter().map(one).collect())
+    };
+    let flown: Vec<Vec<(Record, u64)>> = std::thread::scope(|scope| {
+        let ways: Vec<_> = WAYS.iter().map(|&(_, t, d)| scope.spawn(move || way(t, d))).collect();
+        ways.into_iter().map(|t| t.join().expect("a way")).collect()
+    });
+    for ((name, ..), flown) in WAYS.iter().zip(&flown) {
+        println!("\n==== way {name}; evaluations refused {}", flown.iter().map(|f| f.1).sum::<u64>());
+        let records: Vec<Record> = flown.iter().map(|f| f.0.clone()).collect();
+        records.iter().for_each(|r| print!("{}", summary(r)));
+        for (item, ok, why) in verdicts(&records) {
+            println!("  {item}: {} ({why})", if ok { "holds" } else { "doesn't" });
+        }
+    }
+    for ((name, ..), flown) in WAYS.iter().zip(&flown).skip(2) {
+        for (r, _) in flown.iter().filter(|f| f.0.base.id.starts_with('P')) {
+            println!("\n== {}, way {name} ==", r.base.id);
+            r.base.history.iter().for_each(|l| println!("{l}"));
+        }
     }
 }
 
