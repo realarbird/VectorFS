@@ -43,7 +43,7 @@ C_Y and 2 for C_l. **From 20° up the points scatter, and the report's own summa
 
 - **The elevator at a tail α of 20 to 45°:** nothing at full scale. TN D-7149 shows the elevator's effect flat to α 20° (figure 50), where its tail hasn't stalled. NASA CR-3097 (used in m7-strip-rotary-balance.md) and
   **[NASA CR-3201](https://ntrs.nasa.gov/citations/19800023828)** (1980), another high-wing single, tested theirs deflected from α 8 to 90°, at a Reynolds number of 119,000. CR-3201's is a tail that moves whole. Those are the candidates.
-- **Sideslip past 24°:** CR-3201 also has its airplane at 10° of sideslip from α 8 to 90° (figures A7 to A12), at that same small scale. I haven't read them.
+- **Sideslip past 24°:** CR-3201 also has its airplane at 10° of sideslip from α 8 to 90° (figures A7 to A12), at that same small scale. Two of them are read at the end.
 - **The skid's vane:** below.
 
 ## The F 172N's vane, and one more of its flights
@@ -143,5 +143,23 @@ Run once at `4df693a3`, its output committed unread (`m7-strip-runs/143-sideslip
    - the body's yaw from sideslip, which fades out by α 14 to 16°;
    - the fin's sideslip factor falling with α, with the rudder's own effect left alone.
 2. **The ailerons near the stall go beside it.** Ours fade 2 to 4° too early against this airplane. Whether that's our wing's stall or the ailerons' own loss is the next static question, before anything is changed for it.
-3. **Which angle the fade follows past 18°** has no source here. CR-3201's airplane at 10° of sideslip goes to 90°, at a small scale. It should be read before any number is proposed for a spin.
+3. **The fade mustn't be carried on past about 18°.** CR-3201's airplane, below, has its turning effect back by 25 to 40°.
 4. **It touches things that are approved:** the yaw and roll swing gets slower with a weaker weathercock, so the heading hold's half gain needs its gates again. The spins and gate 7 too. The lead decides where it goes against the air fit.
+
+## Past the stall, at small scale
+
+CR-3201's figures A7 and A8, read by eye after the comparison above: 10° of sideslip, no rotation, controls neutral, body axes, about 0.21 of the chord. A tenth of each is given, as if per degree and × 10,000. Good to about ±3. Below 18° the still points
+scatter from −2 to +19, so I don't use them.
+
+| α | C_n | C_l |
+| --- | --- | --- |
+| 18 to 20° | +11 | −25 |
+| 25° | +19 | −25 |
+| 30 to 40° | +23 to +26 | −20 to −25 |
+| 45 to 50° | +15 to +17 | −20 |
+| 55 to 60° | +7 to +21 | −20 to −30 |
+| 70 to 90° | 0 to −9 | −25 to −40 |
+
+- **The turning effect is weakest near the stall and comes back,** to about 0.0025 per degree at 30 to 40°, then goes by 70°. At 18 to 20° its 0.0011 is close to the full-size airplane's 0.0009, though the axes differ.
+- **The roll from sideslip stays** at 0.002 or more through the stall and past it. Ours is down to 0.0003 at 18°.
+- **It's one model at a Reynolds number of 119,000,** so the shape is worth more than the numbers. Ours hasn't been put beside it yet. That's the next static run, with its predictions fixed first.
