@@ -7,6 +7,15 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 23:05 UTC:** repairs A and B of the jump at 180° have been tried in test builds, and the choice is back with the lead. Nothing that ships has changed. The hold on the long reruns, the spins and the scripts below still stands.
+- **Both pass J1 to J6** (m7-jump-at-180.md, runs 198 to 201). The jump goes, and it costs nothing worth naming. J1's part on P1 to P8 waits with J1b.
+- **The lead had ruled for B, because it has the right sign and size past 90°. That's only half true** (run 202). Our trailing vortices always run toward the tail, so with the air from behind B's own flow adds to the lift. The tail pushes 21% harder than its section, the wing 11%. My note said otherwise, and the ruling came from it. **So nothing goes to Antigravity until the lead rules again.** I'd choose A.
+- **How it's tried:** `VFS_PAST_90=A` or `B` in a test build (`Past90` in `strips/jump_180.rs`). Without it, a test build flies today's way.
+- **The parked attitude has its proposal** (m7-parked-attitude.md): what would be flown again if the nose leg were longer. It's Antigravity's to rule on with the ground fit, not now.
+- **A sign to check in two test starts** (the same note): the handbook tests' ground start pitches the airplane 4.5° nose-up where its wheels need 4.5° nose-down. By reading and by hand only. The tests are frozen, so nothing is changed.
+- **Next:** the lead's creep, from the app's own start (`w9_diagnosis_when_it_turns_and_once_settled` on `claude/wizardly-heisenberg-lvugku`). First whether the ground's height noise or the tire's material differs from flat ground.
+- Next free number in m7-strip-runs: 203.
+
 **25 December, 22:35 UTC:** the second revision and the ground pauses' 8 rounds are with Antigravity as one request (bus `2eb8da5e`). **The long reruns, the spins and the scripts stay held until the lead says its answer.** Nothing that ships has changed.
 - **The jump at 180° is measured** (m7-jump-at-180.md, runs 189 to 192 and 196). It has to be repaired before any strips' airplane is released on the ground, and before the section past 90°. Four ways are in the note. I'd try A and B side by side in test code, with B's blend written down first. **It waits for the lead's ruling, and no solver code is written.**
 - **Always park from a settled stand:** 5 s in still air on the brakes, then the weather (`stood` in `strips/ground_pauses.rs`). `create_state` at 0 airspeed moves with the wind, and at 0 speed there's no weight on the wheels. Players have the first one today. The lead has taken it, with `trim.rs`. A test-only switch, `DRIFTING_START`, will come for `a_known_pause_is_logged_and_timed`.
@@ -15,7 +24,7 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **By-hand reports from before the second revision leave its tables out** (`before_the_tables`). Runs 149, 158 and 159 come out the same with it, line for line.
 - **The lead's creep** (m7-ground-pauses.md, run 197) doesn't show on flat ground, so I haven't got the lead's start. Asked.
 - **Then, once the hold is off:** J1b, GF3 back on the profile against its new run, the four spin ways on the revision, and run 160's flat spins with the measured section.
-- Next free number in m7-strip-runs: 198.
+- Next free number in m7-strip-runs: 198. (Now 203: see the entry above.)
 
 **25 December, 21:20 UTC:** the lead has ruled on the 16:00 three, and the work since then is below. Nothing that ships has changed.
 - **The second revision's tables are in the profile** (`1e988371`), on form 5, with the lead's check a recorded as failed. By the lead's rule no sixth form is tried. **R1 to R6 and R8 pass. R7 fails on the fin,** on an older fault and not this revision's.

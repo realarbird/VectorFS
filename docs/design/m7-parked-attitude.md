@@ -42,7 +42,9 @@ Two of Cessna's handbooks, Section 1 only. Neither drawing is in this repository
 
 **By the lead's word this isn't for now, and nothing is changed.** The question is whether our gear should stand the airplane as a real one stands, and what that would cost.
 
-**How far:** lengthening the nose leg by 0.13 m brings it level. The handbook's printed 5° needs about 0.27 m, because the nose wheel has to end 0.14 m lower than the mains. That can also be shared out, with a longer nose leg and shorter mains, which would keep the CG's height. **The three positions need a source first.** The 172S handbook's page 1-4 prints a wheelbase of 65 inches, 1.651 m, and ours is 1.65. It gives no number for the legs. It does print the propeller's clearance over the ground, 11¼ inches or 0.286 m, which with the hub's height on the airplane would fix the nose leg. So there are two numbers to aim at, that one and the F 172N's 5°, and neither has been tried against ours.
+**How far:** lengthening the nose leg by 0.13 m brings it level. The handbook's printed 5° needs about 0.27 m, because the nose wheel has to end 0.14 m lower than the mains. That can also be shared out, with a longer nose leg and shorter mains, which would keep the CG's height.
+
+**The three positions need a source first.** The 172S handbook's page 1-4 prints a wheelbase of 65 inches, 1.651 m, and ours is 1.65. It gives no number for the legs. It does print the propeller's clearance over the ground, 11¼ inches or 0.286 m, which with the hub's height on the airplane would fix the nose leg. So there are two numbers to aim at, that one and the F 172N's 5°, and neither has been tried against ours.
 
 **Where it would go:** the positions are in the legacy trainer's own definition, and its flights are frozen to the bit. So the legacy stays as it is, and only the new models' airplane changes, under a new version.
 

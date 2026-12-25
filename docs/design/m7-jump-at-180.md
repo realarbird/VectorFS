@@ -327,9 +327,9 @@ At `f2ec5f98`, committed unread as `2da6887a`.
 | J1, 20,302 states with all their air ahead | – | None moved | None moved |
 | J2, item 5, B1 and B2, and both at the stops | Passed (runs 176 and 177) | No failure, no second solution | The same |
 | J3, steps over 5 N or N m at 25 kt, −8 to +6° | **611** | 0 | 0 |
-| J3, R7: the fin's largest step in 25 kt | Failed | 0.23% | 0.18% |
+| J3, R7: the fin's largest step in 25 kt, of its force | **27.6%** (run 180) | 0.23% | 0.18% |
 | J3, the fin's flips in a steady wind from 180°, at 10, 25 and 40 kt | 257, 191, 125 | 0 | 0 |
-| J4, states past rounding of 1,242, the four tables in | 18 | 0 | 0 |
+| J4, states past rounding of 1,242, without the tables and with them | 18 and 6 (run 176) | 0 and 0 | 0 and 0 |
 | J5, today's way fails J3 | Yes | | |
 | J6, the 99th percentile, at worst | – | +0.1% | +0.6% |
 
@@ -351,7 +351,7 @@ J1's part on P1 to P8 waits with J1b.
 
 ## B's sign is right for the lift and wrong for the flow (found in reading the trial)
 
-**Under B the tail pushes harder than its own section can.** At 135° in 25 kt its section, with no wake at all, would give about −519 N by hand (3.61 m², a normal-force coefficient of 1.42). A gives −439 and B −747, which is 44% over. **A real surface of finite span always pushes less than its section, never more.**
+**Under B the tail pushes harder than its own section does.** At 135° in 25 kt, with no wake from the wing, its section gives −547 N, A −483 and B −663 (run 202, below). The wing's wake then brings A to −439 and B to −747. In lifting-line theory a surface's own trailing vortices only ever take from its lift, so B's 21% over the section is an error and not a finding.
 
 **The cause:** our trailing vortices always run toward the tail, whichever way the air goes. When the air comes from behind, the real ones run toward the nose. On the surface's own line, turning them round is the same as changing the circulation's sign. So:
 
@@ -361,7 +361,7 @@ J1's part on P1 to P8 waits with J1b.
 
 **So "B has the right sign and size, and A the wrong one" is only half true, and it's what the ruling rests on.** I wrote it, and the lead took it from my note. I should have seen it before the trial.
 
-**It shows on the ground.** Rolling downwind in 25 kt from 150°, the airplane turns 22° in 14 s today and 31° under A. Under B it swings round by 87°.
+**On the ground the ways differ most in a roll downwind.** In a steady 25 kt from 150° the airplane turns 22° in 14 s today, 31° under A and 87° under B. A fin that pushes harder turns it further. How much of the 87° is B's error hasn't been separated.
 
 ## Run 202 (written before its code)
 
@@ -374,3 +374,28 @@ J1's part on P1 to P8 waits with J1b.
 3. At 30 and 60° today's flow takes away, as it does in any wing.
 
 **If 1 and 2 hold, B as it stands can't be offered on the ground that it's right past 90°.** Then the choice is the lead's among A, B, and a third way that isn't written yet: the section's own c_l as in B, with the trailing vortices turned round when the air comes from behind.
+
+## Run 202, as read
+
+At `32968445`. All three predictions hold. The force along the surface's normal, over its own section's:
+
+| α | Tail: today | Tail: A | Tail: B | Wing: today | Wing: A | Wing: B |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100° | 0.78 | 0.78 | 0.81 | 0.86 | 0.87 | 0.88 |
+| 120° | 0.78 | 0.83 | 1.05 | 0.86 | 0.89 | 1.02 |
+| 135° | 0.78 | 0.88 | **1.21** | 0.85 | 0.92 | **1.11** |
+| 150° | 0.74 | 0.93 | **1.22** | 0.82 | 0.95 | **1.11** |
+| 165° | 0.61 | 0.97 | **1.21** | 0.69 | 0.98 | **1.11** |
+
+- **B's own flow adds from 120° on,** by up to 1.30 m/s at the tail's strips. A's and today's take away at every angle.
+- At 30 and 60° no way changes anything, and the flow takes away, by 1.58 and 1.64 m/s on the tail.
+
+**So B can't be offered on the ground that it's right past 90°, and its ruling rested on that.** Nothing goes to Antigravity until the lead rules again. This isn't blind: the trial and this run have been read. The three ways:
+
+| | On its own surface | On another surface | What it needs |
+| --- | --- | --- | --- |
+| A | Takes away, as it should. The amount has no source | The wrong sign: the wing's wake takes 43 N of the tail's 483 at 135° | Nothing. It passes every gate |
+| B | **Adds, which is wrong,** by 21% on the tail and 11% on the wing | The right sign, too strong: 84 N more | Nothing. It passes every gate |
+| C, not written | Would take away, by the section's own c_l | Would have the right sign, and be weak, since the wake goes toward the nose | A design, code and all the gates. The vortices' turn at 90° has to be made without a new jump |
+
+**What I'd choose: A now, and C only if something later needs it.** The jump is the fault that has to go, and A removes it with no part of the airplane pushing harder than its section. Its wrong sign on the tail goes in the note as a known fault. That's a view and not a ruling.
