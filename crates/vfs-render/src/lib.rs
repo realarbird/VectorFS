@@ -45,7 +45,7 @@ pub use lamp_pools::{
 pub use lamps::{Hood, Lamp, MAX_LAMPS, SPRITE_PROFILE};
 pub use pace::{Pace, allowance};
 pub use post::Exposure;
-pub use renderer::{CLOCK_WRAP_S, FrameInputs, HDR_FORMAT, MIN_RENDER_SCALE, Renderer};
+pub use renderer::{CLOCK_WRAP_S, FrameInputs, HDR_FORMAT, MIN_RENDER_SCALE, PassSlot, Renderer};
 pub use shadow::{
     CASCADE_SIZE, CASCADE_SPLITS, SHADOW_FORMAT, SHADOW_SIZE, ShadowFocus, ShadowTarget, cascade,
 };

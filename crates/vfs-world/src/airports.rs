@@ -55,6 +55,17 @@ impl Airport {
     pub fn unlit(&self) -> bool {
         self.runways.iter().all(|runway| runway.dress.as_ref().is_some_and(|dress| !dress.lit()))
     }
+
+    /// Whether it has a rotating beacon: where the FAA lists its airports', only one it lists, and
+    /// elsewhere wherever there are lights. An unlit airport has none (`docs/design/m8-every-airport.md`).
+    pub fn has_beacon(&self) -> bool {
+        let listed = || {
+            crate::catalogue::catalogue()
+                .by_exact_code(&self.icao)
+                .is_none_or(|entry| !entry.row().beacon.is_empty())
+        };
+        !self.unlit() && listed()
+    }
 }
 impl Runway {
     /// A bare runway from one point to another (latitude and longitude, radians), its length and
