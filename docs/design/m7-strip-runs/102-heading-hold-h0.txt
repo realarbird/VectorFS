@@ -1,0 +1,29 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::h0_the_lead_s_table -- --ignored --exact --nocapture
+# 10ec3da6 with m7-strip-runs/100-heading-hold-probe.patch (8f82ac0e)
+# Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T00:55:57Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+75 kt flaps 0: largest bank each 5 s
+  heading and altitude: 0.41 0.22 0.12 0.07 0.04 0.03 0.02 0.02 0.01 0.01 0.01 0.01
+  heading alone:        0.41 0.22 0.12 0.07 0.04 0.03 0.02 0.02 0.01 0.01 0.01 0.01
+70 kt flaps 0: largest bank each 5 s
+  heading and altitude: 0.49 0.36 0.28 0.24 0.23 0.20 0.17 0.16 0.14 0.13 0.12 0.10
+  heading alone:        0.49 0.36 0.28 0.24 0.22 0.19 0.17 0.16 0.14 0.13 0.11 0.10
+65 kt flaps 0: largest bank each 5 s
+  heading and altitude: 0.60 0.65 0.81 1.10 1.41 1.70 1.79 1.83 1.84 1.85 1.85 1.85
+  heading alone:        0.60 0.65 0.80 1.09 1.39 1.68 1.77 1.82 1.83 1.84 1.84 1.84
+60 kt flaps 0: largest bank each 5 s
+  heading and altitude: 0.79 1.64 2.15 2.52 2.76 2.88 3.03 3.13 3.26 3.37 3.52 3.67
+  heading alone:        0.79 1.63 2.13 2.49 2.71 2.81 2.91 2.97 3.04 3.08 3.14 3.18
+60 kt flaps 30: largest bank each 5 s
+  heading and altitude: 0.63 0.40 0.25 0.21 0.17 0.12 0.10 0.07 0.06 0.05 0.04 0.03
+  heading alone:        0.63 0.40 0.25 0.20 0.17 0.12 0.10 0.07 0.06 0.05 0.03 0.03
+test strips::heading_hold::h0_the_lead_s_table ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 542 filtered out; finished in 24.31s
+
+# exit 0
+# end 2026-12-25T00:56:22Z
