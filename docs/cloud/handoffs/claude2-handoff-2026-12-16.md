@@ -11,20 +11,20 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **The second revision's tables are in the profile** (`1e988371`), on form 5, with the lead's check a recorded as failed. By the lead's rule no sixth form is tried. **R1 to R6 and R8 pass. R7 fails on the fin,** on an older fault and not this revision's.
 - **Its blind test fails by 0.9°** (prediction 2, flight 90: 15.1°, where 16 to 22 was fixed). By the note's own rule it goes back to review. **So the long reruns, the spins and the scripts are not started. They wait for the lead's answer.** Prediction 3 holds.
 - **The ground pauses go on for 8 rounds now, not 21** (`37baf865`, written up at `543b09ab`). GG1, GG2 and GG4 to GG7 pass. GG3 fails its last clause only. It needs the lead's verify and cross-check, then Antigravity's word.
-- **A 172's inertia from its weights and arms** (m7-inertia-from-weights-and-arms.md, run 182): the manufacturer's set doesn't fit and ours stands. It's no cure for P3.
+- **A 172's inertia from its weights and arms** (m7-inertia-from-weights-and-arms.md, runs 182 and 188): it can't settle which is right. The manufacturer's doesn't fit, on pitch, and ours rests on the tail's second-hand weight. No change, and no cure for P3.
 - **The section past 90°:** the lead has read TN 3361's figure 5, and **m7-section-past-90-plan.md** waits for its rulings. No code yet.
 - **Open items, nobody's yet:**
   - **The jump at 180°.** The solver changes its answer all at once as a surface's air comes from behind and crosses 180°. It's in the fin and the wing (runs 183, 184), and a parked airplane in a tailwind sits there.
   - The lift that comes back past the stall as change 4's 10° fade runs out.
   - A fixed surer entry without the aileron, and the elevator's 28°, which has no source past 25°.
-- Next free number in m7-strip-runs: 188.
+- Next free number in m7-strip-runs: 189.
 
 **25 December, 16:00 UTC:** three results, and each needs the lead. Nothing that ships has changed.
 - **The manufacturer's inertia is a large part of P3** (m7-spins-on-the-manufacturers-inertia.md, run 170). With all three numbers every light spin stops: P3 in 0.57 turns if none of the 838 kg is fuel, 1.34 if 76 kg is. The source doesn't say. The skid stays. **Ours matches a published set that's most likely a Cessna 182's.** Next: a 172's inertia from its own weights and arms, sources only.
 - **The second revision stops again** (m7-strip-profile-revision-2.md, "Centered, it mirrors"). Ruling 1 mirrors, but with the tables in the profile it fails the standing gate 4. Change 4 also moves the tail's lift in ordinary flight, which the note had denied. Another form passes both (run 171). **It waits for a ruling,** and so do R4 to R8. The tables are out of the profile.
 - **The ground pauses' G is coded** (`b24a6096`; m7-ground-pauses.md, "As coded" and after). GG4, GG5 and GG7 pass. **GG6 fails on cost,** 19.6 ms against 8.3. GG1 passes but for a clause that can't hold as worded. GG2, GG3 and T3 are flying (runs 165, 166, 169).
 - **docs/design/m7-flat-spin-resistance.md,** sources and hand sums only (172). A measured section past 90° resists a flat turn where our flat plate doesn't. Someone else has to read TN 3361's figure 5 first.
-- Next free number in m7-strip-runs: 173. (Now 188: see 21:20 above.)
+- Next free number in m7-strip-runs: 173. (Now 189: see 21:20 above.)
 
 **25 December, 14:55 UTC:** `d0536b38` is approved whole (bus `9e7a890e`), and the lead has said who builds what. **The altitude hold is the lead's now,** `autopilot.rs` with it.
 - **The second profile revision is coded but not in the profile** (`67428a14`, `c799e8ab`): four tables that can be left out, checks C10, R8 and R9, and gates R1 to R8 in `strips/revision2.rs`. R1 passes, and the corpus is unchanged.

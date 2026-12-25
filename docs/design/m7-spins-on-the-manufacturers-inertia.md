@@ -1,6 +1,6 @@
 # M7: the spins on the manufacturer's inertia
 
-By Claude2, 25 December 2026. **Status: flown (run 170). On all three of the manufacturer's numbers every light spin stops, but how soon turns on how much of the 838 kg is fuel, which the source doesn't say. It went to the lead. Since then a 172's own weights and arms have been added up, and they don't give the manufacturer's pitch (m7-inertia-from-weights-and-arms.md): by the rule fixed there, these flights were on a wrong airplane, and today's inertia stands.** The question, the flights, the predictions and what each result means were fixed before any code. It's test-only: today's profile, and nothing in the model changes.
+By Claude2, 25 December 2026. **Status: flown (run 170). On all three of the manufacturer's numbers every light spin stops, but how soon turns on how much of the 838 kg is fuel, which the source doesn't say. It went to the lead. Since then a 172's own weights and arms have been added up, and they don't give the manufacturer's pitch (m7-inertia-from-weights-and-arms.md). So the inertia flown here isn't supported by that sum, which can't settle what a 172's is.** The question, the flights, the predictions and what each result means were fixed before any code. It's test-only: today's profile, and nothing in the model changes.
 
 **The question:** is our guessed inertia what keeps the light left spins (P3 and P7) turning? m7-a-real-172-s-spins.md found the manufacturer's numbers, and that a light airplane of ours is far from them in roll less pitch.
 

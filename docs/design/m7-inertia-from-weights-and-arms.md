@@ -1,6 +1,6 @@
 # M7: a 172's inertia, worked out from its own weights and arms
 
-By Claude2, 25 December 2026, by the lead's word. **Status: added up (run 182). Only the other set fits, so by the table below our own inertia stands, and run 170 was flown on a wrong airplane. Three of my four predictions were wrong.** The method, the items, the predictions and what each result means were fixed at `543b09ab`, before anything was added up. Hand sums only: no code in the simulator, and nothing in the model changes. It follows m7-spins-on-the-manufacturers-inertia.md.
+By Claude2, 25 December 2026, by the lead's word. **Status: added up (run 182), and it can't settle which inertia is a 172's. The manufacturer's set fits nowhere, on pitch. The other set fits one load of three, and not even that with the tail's second-hand weight at its heavy end (run 188, the lead's check). So run 170's inertia isn't supported by this sum, and our own isn't proved by it. Three of my four predictions were wrong.** The method, the items, the predictions and what each result means were fixed at `543b09ab`, before anything was added up. Hand sums only: no code in the simulator, and nothing in the model changes. It follows m7-spins-on-the-manufacturers-inertia.md.
 
 **The questions:**
 1. Can a 172 of 838 kg have the manufacturer's inertias (1,395, 1,480 and 2,563 kg·m²)? Or the ones ours look copied from, most likely a Cessna 182's (1,285, 1,825 and 2,667)?
@@ -85,7 +85,19 @@ kg·m², each with its band:
 - **The manufacturer's set fits in none of the three.** Its pitch is under the band in all of them. In L3 its roll and yaw fit, so pitch alone rules it out.
 - **The other set fits in L3 on all three axes.** In L1 its roll is 34 under the band, and in L2 only its pitch fits.
 - **The load hardly matters to this.** The empty airplane alone already has more pitch than the manufacturer's 1,480, and nothing put aboard can lower it. So the 868 and 952 kg that go with those numbers in the other two reports don't help them.
-- **By the table: our own inertia stands, and run 170 was flown on a wrong airplane.** Its cures aren't evidence for anything about a 172.
+- **By the table alone that would be "our own stands". The lead's check changes it,** below.
+
+**The lead's check, added after the result.** The lead asked for it at 20:47, ten minutes before run 182. I hadn't read that message, so the sum was run without it. Its rule: if the answer changes when the body's, the tail's or the engine's weight alone goes to the other end of its band, the result is "can't settle it", whatever the middle says. Run 188, with the band worked out again each time:
+
+| | The manufacturer's | The other |
+| --- | --- | --- |
+| As run 182 | Fits none. In L3 out on pitch by 205 | Fits L3 alone. Out in L1 and L2 |
+| Body at 95 or 135 kg | Fits none | Fits L3 alone |
+| Tail at 22 kg | Fits none. Nearest, out on pitch by 135 | Fits L3 alone |
+| **Tail at 33 kg** | Fits none | **Fits none.** In L3 out on pitch by 32 and yaw by 37 |
+| Engine at 175 or 210 kg | Fits none | Fits L3 alone |
+
+**So neither fits with a heavy tail, and by the table that's "this can't settle it. The inertia stays a finding".** The manufacturer's set staying out on pitch is the one part that holds at every end. The other set gets its fit from one of its three tries, so I don't call that support for ours.
 
 **How sure this is:**
 - **It rests on the second-hand weights.** The tail and the back of the body make 1,026 of the empty airplane's 1,838, and I've seen their weights only in a search engine's account. With every item at its low end at once, the pitch at 838 kg is 1,394, which is under the manufacturer's.
@@ -101,7 +113,7 @@ kg·m², each with its band:
 | Everything scaled up | 1,516 (1,424 to 1,733) | 2,306 (2,055 to 2,584) | 3,316 (3,047 to 3,670) | −790 |
 
 **If ours is wrong, it's too small and not too large.** With the extra inside, today's roll and pitch are in the band and the yaw is 20 under it. Scaled up, all three are under. Roll less pitch goes further from 0, the way that run 170 found makes the light spins harder to stop.
-**So this gives no cure for P3 or P7,** and I don't propose a change: the two bounds are 150 to 400 apart, and both rest on the same weights.
+**This is a finding only.** It gives no cure for P3 or P7, and I don't propose a change: the two bounds are 150 to 400 apart, and both rest on the same weights.
 
 ## The predictions
 
