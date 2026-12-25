@@ -15,6 +15,7 @@ use crate::aerodynamics::mass_properties;
 use crate::dynamics::PHYSICS_DT;
 
 mod at_stall;
+mod fin_upright;
 mod full_scale;
 mod script2;
 mod skid;

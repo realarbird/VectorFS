@@ -2,13 +2,13 @@
 //! (docs/design/m7-skid-or-roll.md). Static loads at fixed states, reported only: nothing is gated
 //! on them. Run once by hand, in release, the output committed before it's read.
 use vfs_core::flight_model::StripAerodynamicsState;
-use vfs_core::math::{DEG, Vec3, sub, unrotate};
+use vfs_core::math::{DEG, Vec3, dot, scale, sub, unrotate};
 
 use super::super::evaluate::Downwash;
 use super::super::explore7::{qs, strips_read, with_air, with_rates};
 use super::super::gate7::{Sample, flights};
 use super::super::gate7r1::{self, LAST};
-use super::super::geometry::{FIN, TAIL, WING};
+use super::super::geometry::{FIN, TAIL, WING, length};
 use super::super::spin_diagnosis::{Air, STEADY, Still, still};
 use super::script2::{Stage, TRIALS, fly_2};
 use super::*;
@@ -38,6 +38,9 @@ pub(super) struct Loads {
     /// Each strip's α_e and its stall's, °, on the tail and the wing.
     pub(super) tail: Vec<[f64; 2]>,
     pub(super) wing: Vec<[f64; 2]>,
+    /// The fin's strips' the same, and their speed across their own span line over their whole speed.
+    pub(super) fin: Vec<[f64; 2]>,
+    pub(super) fin_speed: Vec<f64>,
 }
 
 fn four(moment: Vec3, side: f64, qs: f64, a: &vfs_core::types::AircraftDefinition) -> Four {
@@ -60,6 +63,11 @@ pub(super) fn loads(
     }
     side[4] = h.split(env, s, c).expect("splits").force[1];
     side[3] = read.f.force[1] - side.iter().sum::<f64>();
+    let fin_speed = sc.work[FIN].records.iter().zip(&h.p.systems[FIN].strips).map(|(r, strip)| {
+        let v = r.onset;
+        length(sub(v, scale(strip.span_axis, dot(v, strip.span_axis)))) / length(v)
+    });
+    let fin_speed = fin_speed.collect();
     let angles = |k: usize| {
         let strips = sc.work[k].records.iter().zip(&sc.work[k].terms).zip(&h.p.systems[k].strips);
         strips
@@ -75,6 +83,8 @@ pub(super) fn loads(
         parts: std::array::from_fn(|k| four(read.parts[k], side[k], qs, &h.a)),
         tail: angles(TAIL),
         wing: angles(WING),
+        fin: angles(FIN),
+        fin_speed,
     }
 }
 
