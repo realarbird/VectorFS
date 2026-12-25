@@ -99,9 +99,7 @@ fn gate_3_real_reports_give_the_layers_listed() {
         // Together the report's own layers cover what it says.
         let sky = over_station(&report, station, None);
         let open: f64 = sky.layers.iter().chain(&sky.cirrus).map(|l| 1.0 - l.cover).product();
-        let observed = raw.split(" TEMPO").next().unwrap().replace("CB ", " ");
-        let said = parse_metar(&observed, Weather::default(), now, station).unwrap().cloud_layers;
-        let most = said.iter().map(|l| l.coverage).fold(0.0, f64::max);
+        let most = report.cloud_layers.iter().map(|l| l.coverage).fold(0.0, f64::max);
         assert!((1.0 - open - most).abs() <= 0.02, "{raw}: {open}, not {most}");
     }
     assert_eq!(reports, 40);

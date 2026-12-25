@@ -15,7 +15,7 @@ RUNS = ['2026122418-9', '2026122406-9', '2026122500-3']
 MODEL = ((.5, 600., 1000.), (.4, 4500., 5600.), (.7, 9000., 11000.))
 FT=.3048; AMOUNT={'FEW':.2,'SCT':.45,'BKN':.75,'OVC':1.,'VV':1.}
 def layers(raw,elev,model=(None,None,None)):
-    raw=raw.upper(); body=re.split(r'\b(?:TEMPO|BECMG|INTER|NOSIG|RMK)\b',raw)[0]    # not the forecast or the remarks after it
+    raw=raw.upper(); body=re.split(r'\b(?:TEMPO|BECMG|NOSIG|RMK)\b',raw)[0]    # not the forecast or the remarks after it
     said=sorted(((int(h)*100*FT,AMOUNT[a]) for a,h in re.findall(r'\b(FEW|SCT|BKN|OVC|VV)(\d{3})',body)),key=lambda v:v[0])
     said=[(min(b,20000.),c) for b,c in said]
     groups=[]
@@ -61,7 +61,7 @@ def pick(path):
         if len(v)<n and float(r[e])<9000 and all(r[0]!=x[0] for w in kinds.values() for x in w): v.append((r[0],float(r[e])))
     for r in rows[1:]:
         if len(r)<=e or not re.match(r'^-?\d+(\.\d+)?$',r[e]) or len(r[0])>150: continue
-        raw=r[0]; whole=raw; raw=re.split(r'\b(?:TEMPO|BECMG|INTER|NOSIG|RMK)\b',raw)[0]; c=re.findall(r'\b(FEW|SCT|BKN|OVC|VV)(\d{3})',raw); w=raw.split(); d=[int(x[1])*100*FT for x in c]
+        raw=r[0]; whole=raw; raw=re.split(r'\b(?:TEMPO|BECMG|NOSIG|RMK)\b',raw)[0]; c=re.findall(r'\b(FEW|SCT|BKN|OVC|VV)(\d{3})',raw); w=raw.split(); d=[int(x[1])*100*FT for x in c]
         amounts=[x[0] for x in c]
         if len(c)>=4: put('four or more',r,3)
         if amounts==sorted(amounts,key=lambda a:AMOUNT[a]) and len(set(amounts))==3 and len(c)==3: put('three growing',r,3)

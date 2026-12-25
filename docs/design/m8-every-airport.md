@@ -553,7 +553,7 @@ own sign not looked at (4); the geoid left on (4).
 | 3 | Pass. The same 16,934 runways and 14,275 airports, to the last character. |
 | 4 | Pass (`ground_under_the_sea_never_replaces_stated_heights_over_it`). |
 | 5 | Pass, by two pictures against the old database's: from 2 km out and from beside it. The runway is on a bank over the water. Before, it was at the water's edge, under the cliffs. The third view, down the final, ran out of time and wasn't taken. |
-| 6 | Not run yet. |
+| 6 | Pass, on `9746ecb5`: 1,569 passed, 0 failed, 160 ignored, and its own exit is 0. The cross-check is clean for Windows and macOS. |
 
 A captured start there is refused: "the ground is -34.6 m off the runway laid on it".
 

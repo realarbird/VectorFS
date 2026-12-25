@@ -4,7 +4,7 @@
 pub mod gfs;
 pub mod grib;
 
-use crate::metar::{CloudLayer, MetarObservation, clouds_now, observed};
+use crate::metar::{CloudLayer, MetarObservation, observed};
 
 /// The model's cloud of one class over a place, metres over the sea.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -107,10 +107,9 @@ fn sees_to(report: &str, clouds: &[CloudLayer], station_m: f64) -> f64 {
 /// The clouds over a station by its report, and by the model's over it where there is one: the
 /// middle and high cloud above what the station can see, and how deep the report's layers are.
 pub fn over_station(report: &MetarObservation, station_m: f64, model: Option<&Clouds>) -> Sky {
-    let clouds = clouds_now(&report.raw);
-    let mut layers = reported(&clouds, station_m);
+    let mut layers = reported(&report.cloud_layers, station_m);
     let model = model.copied().unwrap_or_default();
-    let sees = sees_to(observed(&report.raw), &clouds, station_m);
+    let sees = sees_to(observed(&report.raw), &report.cloud_layers, station_m);
     for layer in model[1..].iter().flatten().filter(|l| l.cover >= LEAST_COVER && l.base_m >= sees) {
         if layers.last().is_none_or(|last| layer.base_m - last.base_m >= LEAST_M) {
             let ModelLayer { cover, base_m, top_m } = *layer;

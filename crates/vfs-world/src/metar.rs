@@ -1,4 +1,5 @@
-//! Source-compatible METAR decoding and a keyless AWC client.
+//! METAR decoding, source-compatible but for what a report's forecast, remarks and storm clouds
+//! say ([`observed`], docs/design/m8-weather-reports.md), and a keyless AWC client.
 //!
 //! `MetarObservation::weather` is the existing simulation input. Dewpoint (degrees C, as in the
 //! source decoder) and individual AGL cloud layers remain observation metadata; no sim contract
@@ -73,14 +74,16 @@ static ALTIMETER: LazyLock<Regex> = LazyLock::new(|| pattern(r"\bA([0-9]{4})\b")
 static TEMPERATURE: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(M?[0-9]{2})/(M?[0-9]{2}|//)\b"));
 static MILES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(?:([0-9]+)\s+)?(P?[0-9]+(?:/[0-9]+)?)SM\b"));
 static METRES: LazyLock<Regex> = LazyLock::new(|| pattern(r"\s([0-9]{4})\s"));
-static CLOUDS: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(FEW|SCT|BKN|OVC|VV)([0-9]{3})\b"));
-
-/// The same with a kind of cloud after them.
-static CLOUDS_AND_KINDS: LazyLock<Regex> =
-    LazyLock::new(|| pattern(r"\b(FEW|SCT|BKN|OVC|VV)([0-9]{3})(?:CB|TCU)?\b"));
-
+/// A cloud layer, a thunderstorm's or a towering cumulus's among them.
+static CLOUDS: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(FEW|SCT|BKN|OVC|VV)([0-9]{3})(?:CB|TCU)?\b"));
 /// What a report's forecast or its remarks start with.
-static AFTER: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(TEMPO|BECMG|INTER|NOSIG|RMK)\b"));
+static AFTER: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b(TEMPO|BECMG|NOSIG|RMK)\b"));
+
+/// The part of a report, in capitals, that says what's there now: up to the forecast (`TEMPO`,
+/// `BECMG`, `NOSIG`) or the remarks (`RMK`) after it.
+pub fn observed(report: &str) -> &str {
+    AFTER.find(report).map_or(report, |after| &report[..after.start()])
+}
 
 fn number(text: &str) -> f64 {
     text.parse().expect("numeric METAR capture")
@@ -128,32 +131,8 @@ fn isa_temperature(altitude_msl: f64) -> f64 {
     t
 }
 
-/// The cloud groups `groups` finds in a report's text, in capitals, as they come.
-fn clouds_in(groups: &Regex, text: &str) -> Vec<CloudLayer> {
-    let read = groups.captures_iter(text).map(|cloud| {
-        let coverage = match &cloud[1] {
-            "FEW" => 0.2,
-            "SCT" => 0.45,
-            "BKN" => 0.75,
-            _ => 1.0,
-        };
-        CloudLayer { amount: cloud[1].to_owned(), coverage, base_agl: number(&cloud[2]) * 100.0 * 0.3048 }
-    });
-    read.collect()
-}
-
-/// The part of a report that says what's there now, without the forecast and remarks after it.
-pub(crate) fn observed(text: &str) -> &str {
-    AFTER.find(text).map_or(text, |after| &text[..after.start()])
-}
-
-/// The clouds a report says are there now. `cloud_layers` is as the web build's was: it has those
-/// of the forecast after it too, and leaves out a thunderstorm's or a towering cumulus's.
-pub(crate) fn clouds_now(text: &str) -> Vec<CloudLayer> {
-    clouds_in(&CLOUDS_AND_KINDS, observed(text))
-}
-
-/// Decodes the same raw tokens, unit conversions and month-rollover rule as the TypeScript source.
+/// Decodes the same raw tokens, unit conversions and month-rollover rule as the TypeScript source,
+/// from what the report says is there now ([`observed`]). A field it leaves out stays `base`'s.
 /// `now_ms` is an explicit UTC Unix timestamp in milliseconds, so fixtures never read the clock.
 pub fn parse_metar(
     raw: &str,
@@ -164,11 +143,12 @@ pub fn parse_metar(
     if !station_elevation_msl.is_finite() {
         return Err(MetarError::Observation("non-finite station elevation"));
     }
-    let text = raw.trim().to_uppercase();
+    let raw = raw.trim().to_uppercase();
+    let text = observed(&raw);
     let station =
-        STATION.captures(&text).ok_or(MetarError::Observation("requires station and DDHHMMZ time"))?[1]
+        STATION.captures(text).ok_or(MetarError::Observation("requires station and DDHHMMZ time"))?[1]
             .to_owned();
-    let stamp = STAMP.captures(&text).ok_or(MetarError::Observation("requires DDHHMMZ time"))?;
+    let stamp = STAMP.captures(text).ok_or(MetarError::Observation("requires DDHHMMZ time"))?;
     let now = DateTime::<Utc>::from_timestamp_millis(now_ms)
         .ok_or(MetarError::Observation("invalid current time"))?;
     let (day, hour, minute) =
@@ -180,37 +160,45 @@ pub fn parse_metar(
         observation = observation_in_month(year, month, day, hour, minute)?;
     }
     let mut weather = base;
-    if let Some(wind) = WIND.captures(&text) {
+    if let Some(wind) = WIND.captures(text) {
         let factor = if &wind[4] == "KT" { 0.514444 } else { 1.0 };
         weather.wind_direction = if &wind[1] == "VRB" { base.wind_direction } else { number(&wind[1]) };
         weather.wind_speed = number(&wind[2]) * factor;
         weather.gust = number(wind.get(3).map_or(&wind[2], |m| m.as_str())) * factor;
         weather.turbulence = min(1.0, max(0.0, weather.gust - weather.wind_speed) / 12.0);
     }
-    if let Some(qnh) = QNH.captures(&text) {
+    if let Some(qnh) = QNH.captures(text) {
         weather.qnh = number(&qnh[1]);
-    } else if let Some(altimeter) = ALTIMETER.captures(&text) {
+    } else if let Some(altimeter) = ALTIMETER.captures(text) {
         weather.qnh = (number(&altimeter[1]) / 100.0) * 33.8638867;
     }
-    let temperature = TEMPERATURE.captures(&text);
+    let temperature = TEMPERATURE.captures(text);
     if let Some(temperature) = &temperature {
         weather.temperature_delta =
             celsius(&temperature[1]) + 273.15 - isa_temperature(station_elevation_msl);
     }
-    if let Some(sm) = MILES.captures(&text) {
+    if let Some(sm) = MILES.captures(text) {
         let value = sm[2].replace('P', "");
         let fraction = value.split_once('/').map_or_else(|| number(&value), |(n, d)| number(n) / number(d));
         weather.visibility = (sm.get(1).map_or(0.0, |m| number(m.as_str())) + fraction) * 1609.344;
-    } else if let Some(metres) = METRES.captures(&text) {
+    } else if let Some(metres) = METRES.captures(text) {
         let value = number(&metres[1]);
         weather.visibility = if value == 9999.0 { 50000.0 } else { value };
     }
     weather.cloud_coverage = 0.0;
     weather.cloud_base = 3000.0;
-    let cloud_layers = clouds_in(&CLOUDS, &text);
-    for layer in &cloud_layers {
-        weather.cloud_coverage = max(weather.cloud_coverage, layer.coverage);
-        weather.cloud_base = min(weather.cloud_base, layer.base_agl);
+    let mut cloud_layers = Vec::new();
+    for cloud in CLOUDS.captures_iter(text) {
+        let coverage = match &cloud[1] {
+            "FEW" => 0.2,
+            "SCT" => 0.45,
+            "BKN" => 0.75,
+            _ => 1.0,
+        };
+        let base_agl = number(&cloud[2]) * 100.0 * 0.3048;
+        weather.cloud_coverage = max(weather.cloud_coverage, coverage);
+        weather.cloud_base = min(weather.cloud_base, base_agl);
+        cloud_layers.push(CloudLayer { amount: cloud[1].to_owned(), coverage, base_agl });
     }
     if text.contains("CAVOK") {
         weather.visibility = 50000.0;
@@ -219,7 +207,7 @@ pub fn parse_metar(
     let dewpoint = temperature.as_ref().filter(|t| &t[2] != "//").map(|t| celsius(&t[2]));
     Ok(MetarObservation {
         station,
-        raw: text,
+        raw,
         observed_at: observation.to_rfc3339_opts(SecondsFormat::Millis, true),
         fetched_at: iso(now_ms)?,
         stale: now_ms.saturating_sub(observation.timestamp_millis()) > 90 * 60_000,
