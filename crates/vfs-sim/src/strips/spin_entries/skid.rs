@@ -41,6 +41,7 @@ pub(super) struct Loads {
     /// The fin's strips' the same, and their speed across their own span line over their whole speed.
     pub(super) fin: Vec<[f64; 2]>,
     pub(super) fin_speed: Vec<f64>,
+    pub(super) tail_speed: Vec<f64>,
 }
 
 fn four(moment: Vec3, side: f64, qs: f64, a: &vfs_core::types::AircraftDefinition) -> Four {
@@ -63,11 +64,14 @@ pub(super) fn loads(
     }
     side[4] = h.split(env, s, c).expect("splits").force[1];
     side[3] = read.f.force[1] - side.iter().sum::<f64>();
-    let fin_speed = sc.work[FIN].records.iter().zip(&h.p.systems[FIN].strips).map(|(r, strip)| {
-        let v = r.onset;
-        length(sub(v, scale(strip.span_axis, dot(v, strip.span_axis)))) / length(v)
-    });
-    let fin_speed = fin_speed.collect();
+    let across = |k: usize| {
+        let strips = sc.work[k].records.iter().zip(&h.p.systems[k].strips);
+        let speed = strips.map(|(r, strip)| {
+            let v = r.onset;
+            length(sub(v, scale(strip.span_axis, dot(v, strip.span_axis)))) / length(v)
+        });
+        speed.collect()
+    };
     let angles = |k: usize| {
         let strips = sc.work[k].records.iter().zip(&sc.work[k].terms).zip(&h.p.systems[k].strips);
         strips
@@ -84,7 +88,8 @@ pub(super) fn loads(
         tail: angles(TAIL),
         wing: angles(WING),
         fin: angles(FIN),
-        fin_speed,
+        fin_speed: across(FIN),
+        tail_speed: across(TAIL),
     }
 }
 
@@ -92,7 +97,7 @@ fn row(v: Four) -> String {
     format!("C_l {:+.4} C_m {:+.4} C_n {:+.4} C_Y {:+.4}", v[0], v[1], v[2], v[3])
 }
 
-fn print_loads(x: &Loads) {
+pub(super) fn print_loads(x: &Loads) {
     println!("    {:<22} {}", "all of it", row(x.all));
     for (name, part) in PARTS.iter().zip(x.parts) {
         println!("    {name:<22} {}", row(part));

@@ -177,7 +177,7 @@ Runs 144 (P3's starts), 145 (T3's circuit) and 146 (P1's starts). **I read part 
 | GG3 | Ordinary taxiing | T1's taxi in wind from 16 directions at 5, 10, 15 and 20 kt, steady and with gusts, with the strips and without: 256 flights. No pause, no solve over 10 rounds, and in no flight does more than 1 tick in 1,000 have a solve that goes on |
 | GG4 | Landing rolls | On the wheels at 50 kt, crosswind of 0, 5, 10 and 15 kt from each side; no brake, half, full, and one side only; rolled to a stop, with the strips and without. As GG3 |
 | GG5 | A stall still stops the flight | The stall's replica fails with every round used, with the same reason and its residual |
-| GG6 | The cost | A made-up solve that uses all 21 rounds and bisects its discs in every sweep takes under 8.3 ms on the cloud machine. The worst tick of GG2 to GG4 is reported beside the same tick's with 48 sweeps |
+| GG6 | The cost | A made-up solve that uses all 21 rounds and bisects its discs in every sweep takes under 8.3 ms on the cloud machine. The worst tick of GG2 to GG4 is reported beside the same tick's with 48 sweeps. **The lead's addition, 25 December, before any code:** no tick in GG2 to GG4 adds more than 21 rounds in all, since a tick can hold up to 56 solves (4 substeps, up to 7 friction passes, up to 2 solves each) |
 | GG7 | It's really tested | Each of these must be caught: one round only; 1e-5 for the limit; going on by one sweep more after a solve that passes; no cap on the rounds |
 
 **Reported beside them:** the same flights as today's, with how many pause, and each solve that went on by its mechanism.

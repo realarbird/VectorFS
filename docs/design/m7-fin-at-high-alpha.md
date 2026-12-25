@@ -85,5 +85,7 @@ whose fin is the same). C_n about the center, minus resists the turn:
 
 - **Our fin resists the turn at least as hard as theirs.** P3 turns at about 0.65.
 - **What's wrong is the wing:** ours drives the turn and theirs resists it, by 0.03 to 0.06 between them. That's several times what the fin or the rudder gives. The lead found this on 23 December (m7-fuselage-crossflow.md), and it stays the first
-  suspect for G6.
+  suspect for G6. *Corrected later on 25 December:* it isn't the suspect I called it. The lead had already shown (m7-wing-in-the-turn.md) that most of this gap is the tunnel's small scale, so it isn't a target for a full-size wing.
 - **For the second revision:** nothing changes. Its fin table goes back to 1 by 25°, and what the fin does past that is left as it is.
+
+**Later (25 December):** the small model's tailplane takes away 35 to 81% of its fin's yaw resistance in a fast turn, and our fin stands over half a meter too far forward to be in that wake. See m7-fin-shielding.md.

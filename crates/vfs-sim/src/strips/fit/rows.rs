@@ -229,6 +229,32 @@ pub(super) fn predict_on(h: &Harness, threads: usize) -> Result<Vec<Prediction>,
     Ok(out)
 }
 
+/// Every condition measured on this thread alone, for a test that sets what's this thread's; how
+/// many rows they give. The values stay here.
+pub(crate) fn measured_here(h: &Harness) -> Result<usize, String> {
+    conditions().into_iter().try_fold(0, |n, (condition, _)| Ok(n + measure(h, condition, true)?.len()))
+}
+
+/// The same, with each condition's kind and its rows' values given to `each` as it's measured, for
+/// a test that compares two versions of the model. They aren't for printing.
+pub(crate) fn each_measured_here(
+    h: &Harness,
+    mut each: impl FnMut(&'static str, Vec<f64>),
+) -> Result<(), String> {
+    for (condition, _) in conditions() {
+        let kind = match condition {
+            Condition::Stall { .. } => "a 1 g stall",
+            Condition::Climb { .. } => "a climb",
+            Condition::StaticRpm => "the static RPM",
+            Condition::LevelSpeed { .. } => "a fastest level flight",
+            Condition::Cruise { .. } => "a cruise",
+            Condition::Glide => "the glide",
+        };
+        each(kind, measure(h, condition, true)?.iter().map(|p| p.value).collect());
+    }
+    Ok(())
+}
+
 /// The one condition whose rows' source is `source`, for F6's diagnosis.
 pub(super) fn predict_only(h: &Harness, source: &str) -> Result<Vec<Prediction>, String> {
     let (condition, _) = conditions()
