@@ -1,6 +1,6 @@
 # M7: the tailplane's shielding of the fin
 
-By Claude2, 25 December 2026. **Status: the form is fixed and its static look planned; nothing coded. Test-only, and nothing in the model changes.** Follows m7-pitch-in-the-turn.md, "As flown", and the lead's order of 25 December.
+By Claude2, 25 December 2026. **Status: the form's static look is in (run 158) and a second is planned. Test-only, and nothing in the model changes.** Follows m7-pitch-in-the-turn.md, "As flown", and the lead's order of 25 December.
 
 **Why:** in the flights with the tail's rule, the fin decided how fast a spin stops, and ours is wrong in two ways that cancel. It drops most of the wind along its span, and nothing shields it from the tailplane. Fixing one alone makes it worse.
 
@@ -106,7 +106,7 @@ By the lead's ruling of 25 December: TM 4009's ellipse, nothing inside it, and t
 2. **α is the wind's angle on the centerline at the tailplane,** from the airplane's motion and its turning, without downwash. In the tunnel's spin that's the airplane's α, which is what TM 4009 uses. In a real one the nose's own pitching changes it: about 36° in P3, not 44°.
 3. **A strip's force and moment are multiplied by its clear share.** The solve never sees the wake.
 4. **The rule outside:** as offered for the tail.
-5. **The rudder below the tailplane** is a flat plate outside the solve, as a strip surface can't step in chord. 0.079 m² at 1.02 m aft and 0.07 m below, turning with the rudder. Its force is square to it, by the whole wind's pressure. The coefficient has figure 26's shape, set to a square plate's 1.17 at 90°: 0, 0.71, 1.14, 1.57 and 1.17 at 0, 10, 20, 35 and 38°, then flat.
+5. **The rudder below the tailplane** is a flat plate outside the solve, as a strip surface can't step in chord. 0.079 m² at 1.02 m aft and 0.07 m below, turning with the rudder. Its force is square to it, by the whole wind's pressure. The coefficient has the shape of TM 4009's figure 26, set to a square plate's 1.17 at 90°: 0, 0.71, 1.14, 1.57 and 1.17 at 0, 10, 20, 35 and 38°, then flat.
 6. **The drawn fin** is two panels with 3 and 5 strips: root, break and tip 0.19, 0.696 and 1.54 m up; leading edges 0.159, 0.284 and 1.000 m aft; chords 1.121, 1.140 and 0.663 m. The drawing's points are turned 3.5° to the body's axes, the tailplane's own setting in CR-3097. Its rudder is 0.325 of the chord, the drawn areas' ratio.
 7. **The model's own fin,** for the comparison with the tunnel only: 0.089, 0.615 and 1.49 m up; −0.190, 0.250 and 0.980 m aft; chords 1.445, 1.157 and 0.654 m; rudder 0.36; the plate 0.108 m², 1.00 m aft and 0.14 m below.
 
@@ -136,3 +136,54 @@ The tunnel's spin at α 30 to 55°, at 0.45 and 0.85, and P3's last state. The r
 | 6 holds | P3's whole yaw, +0.015 today, falls to about nothing, so I'd expect it not to stop |
 
 The flights' predictions are written after this look and before any flight. **Nothing in the form changes after a result.**
+
+### As run
+
+Once at `928e5790`, its output committed unread (`m7-strip-runs/158-drawn-fin-and-wake.txt`). C_n against a clockwise turn is negative.
+
+| α, Ω b/2V | The tunnel, no tailplane | The drawn fin, no wake | The tunnel, behind the tailplane | **The drawn fin, wake and plate** | Our fin, the wake |
+| --- | --- | --- | --- | --- | --- |
+| 30°, 0.85 | −0.0285 | −0.0299 | −0.0185 | **−0.0222** | −0.0320 |
+| 40°, 0.85 | −0.0400 | −0.0332 | −0.0120 | **−0.0164** | −0.0265 |
+| 50°, 0.85 | −0.0570 | −0.0379 | −0.0110 | **−0.0058** | −0.0220 |
+| 55°, 0.85 | −0.0640 | −0.0374 | −0.0125 | **−0.0047** | −0.0188 |
+| 40°, 0.45 | −0.0165 | −0.0305 | +0.0015 | **−0.0163** | −0.0249 |
+| 50°, 0.45 | −0.0235 | −0.0354 | +0.0060 | **−0.0039** | −0.0283 |
+| 55°, 0.45 | −0.0275 | −0.0270 | +0.0100 | **−0.0027** | −0.0198 |
+
+| Expected | |
+| --- | --- |
+| 1. The drawn fin 0.75 to 1.05 times ours, no wake | **Failed at 55° and 0.45,** 0.64. The other five held |
+| 2. The wake at 0.85 | **Failed at 40° by 0.0004.** Held at 30, 50 and 55° |
+| 3. Still resists at 0.45, by 0.003 to 0.012 | **Failed at both ends:** 0.016 at 40° and 0.0027 at 55°. It resists at all three, where the tunnel's drives |
+| 4. Our fin loses 20 to 50% at 40 to 50° | Held: 23 to 42% |
+| 5. The model's own fin near the drawn one's | Held |
+| 6. P3: +0.012 to +0.024 | Held: +0.0226, 0.0029 of it the plate's |
+| 7. The rudder under +0.002 | Held: +0.0011 |
+
+- **Where the fin stands does most of it.** In the wake our fin keeps 58 to 77% of its yaw at 40 to 50°. The drawn one's strips keep 4 to 46%.
+- **The form isn't right at either rate.** At 0.85 it gives half the tunnel's or less at 50 and 55°, so there it shades too much. At 0.45 it resists where the tunnel's fin drives, so there it's too kind.
+- **The whole-wind rule by itself is too strong at 0.45** and too weak at 0.85 from 50°, against the tunnel's fin with no tailplane. The wake hides most of that.
+- **P3's whole yaw falls from +0.0150 to +0.0055,** not to nothing. I'd still expect it not to stop.
+
+### The lead's four points
+
+They came while run 158 was being made, and I'd read it before I read them. **So the first point's two rows weren't fixed beforehand,** and they're marked that way.
+
+1. **The missing rows.**
+   - If our own fin had lost 60% or more, its place wouldn't matter and the case for moving it would rest on the drawings alone. It lost 23 to 42%.
+   - If the wake leaves too little force, the ellipse shades too much, and the rule fixed beforehand about a driving pressure doesn't apply. **Against the tunnel that's so at 50 and 55° and 0.85, and not at 0.45.** P3 turns at about 0.5, so there the rule stands. P7 with the tail's rule turns faster, so nothing is claimed for it.
+2. **The wake drifting sideways.** TM 4009 has it: the half tailplane on the outside of the spin has its wake "pushed towards the vertical tail" and the other's "is swept away". It takes the shielded area as independent of the turn's rate. That's assumed here too. Run 159 prints how far it drifts in P3.
+3. **The plate's coefficients** are TM 4009's figure 26, which it draws from Hoerner's square plate. It gives no Reynolds number. The 1.17 at 90° is Hoerner's from memory, as I couldn't settle the figure's reference area. The real piece is about 0.25 by 0.4 m, so a square is only near it, and its Reynolds number in P3 is about a million.
+4. **Ordinary flight:** run 159.
+
+**Run 159, expected before its code:**
+
+| | Expected |
+| --- | --- |
+| A. The fin's C_n per degree of sideslip, level at 70 kt, the plate in it | The drawn fin gives 0.85 to 0.95 times ours |
+| B. P3's share in the wake | 0.50 to 0.60 of the drawn fin, with α at the tailplane 34 to 38° |
+| C. The ellipse at P3's own angle in place of the straight line | Moves P3's fin by less than 0.003 |
+| D. The drawn fin, wake and plate, at 0.65 | −0.013 to −0.020 at 40°, −0.003 to −0.007 at 50 and 55°. The tunnel has −0.004, +0.0025 and +0.006 |
+
+If C fails, P3's flight leans on the straight line, and the request says so.
