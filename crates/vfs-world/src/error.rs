@@ -15,6 +15,9 @@ pub enum WorldError {
     SnowMap(&'static str),
     #[error("tile fetch failed: {0}")]
     Fetch(String),
+    /// The server answered that there's no such tile (404).
+    #[error("the server has no such tile")]
+    NoSuchTile,
     #[error(transparent)]
     Png(#[from] png::DecodingError),
     #[error(transparent)]

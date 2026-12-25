@@ -280,7 +280,10 @@ fn load<T>(
 
 /// A tile's bytes over HTTPS.
 pub(crate) fn download(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, WorldError> {
-    let mut response = agent.get(url).call().map_err(|e| WorldError::Fetch(e.to_string()))?;
+    let mut response = agent.get(url).call().map_err(|e| match e {
+        ureq::Error::StatusCode(404) => WorldError::NoSuchTile,
+        e => WorldError::Fetch(e.to_string()),
+    })?;
     response
         .body_mut()
         .with_config()
@@ -515,6 +518,34 @@ mod tests {
     use vfs_core::types::{TerrainSampler, TerrainSurface};
 
     type Arrival = (TileKey, Result<TerrainTile, WorldError>);
+
+    /// m8-imagery-gaps.md, gates 2 and 3: only a 404 says there's no such tile.
+    #[test]
+    fn a_tile_the_server_hasnt_got_is_told_from_one_that_failed_to_come() {
+        use std::io::{Read, Write};
+        let agent: ureq::Agent = ureq::Agent::config_builder().proxy(None).build().into();
+        let get = |reply: &'static str| {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/18/1/1", listener.local_addr().unwrap());
+            std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let _ = stream.read(&mut [0; 4096]);
+                stream.write_all(reply.as_bytes()).unwrap();
+            });
+            download(&agent, &url)
+        };
+        assert_eq!(get("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi").unwrap(), b"hi");
+        let missing = get("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+        assert!(matches!(missing, Err(WorldError::NoSuchTile)), "{missing:?}");
+        for reply in [
+            "HTTP/1.1 500 Oops\r\nContent-Length: 0\r\n\r\n",
+            "HTTP/1.1 410 Gone\r\nContent-Length: 0\r\n\r\n",
+            "",
+        ] {
+            let failed = get(reply);
+            assert!(matches!(failed, Err(WorldError::Fetch(_))), "{reply:?}: {failed:?}");
+        }
+    }
 
     fn surface() -> SurfaceSnapshot {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../public/assets/geoid-egm96-15.pgm");
