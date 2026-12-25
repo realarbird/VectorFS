@@ -469,6 +469,54 @@ fn revision_2_r7_no_jumps() {
     assert!(!passes[1], "R7's mutation passes");
 }
 
+/// Where the fin's force steps by over 1% of its largest on R7's grid, with the four tables and without:
+/// m7-strip-profile-revision-2.md, "R7's failure". At each such direction, its largest step, the w it's
+/// at and the fin's strips' angles and lift coefficients on either side of it.
+#[test]
+#[ignore = "where the fin's force steps in gate R7, a report: by hand, in release"]
+fn where_the_fin_s_force_steps() {
+    let env = at_the_ground();
+    for (name, h) in [("with them", harness(with_the_tables)), ("without", harness(without_them))] {
+        let still = parked_input(&h, &env, &parked(&h, &env, 0.0, 0.0, 0.0));
+        let mut scratch = Scratch::new(&h.p);
+        for wind in [15.0, 25.0] {
+            let (mut largest, mut found) = (0.0f64, vec![]);
+            for from in 0..360 {
+                let (sin, cos) = (f64::from(from) * DEG).sin_cos();
+                let mut last: Option<([f64; 3], String)> = None;
+                let mut most = (0.0f64, 0.0, String::new());
+                for k in -50..=50 {
+                    let w = 0.01 * f64::from(k);
+                    let velocity = [wind * KT * cos, wind * KT * sin, w];
+                    let at = Input { velocity, point: [0.0; 3], rates: [0.0; 3], thrust_n: 0.0, ..still };
+                    evaluate(&h.p, &Settings::bounded(), &at, &mut scratch);
+                    let (mut force, mut line) = ([0.0f64; 3], String::new());
+                    for r in &scratch.work[FIN].records {
+                        (0..3).for_each(|i| force[i] += r.lift[i] + r.drag[i]);
+                        line += &format!(" {:.2}/{:+.2}", r.alpha_e / DEG, r.cl);
+                    }
+                    let size = |v: [f64; 3]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
+                    largest = largest.max(size(force));
+                    if let Some((before, was)) = &last {
+                        let step = size(std::array::from_fn(|j| force[j] - before[j]));
+                        if step > most.0 {
+                            most = (step, w, format!("{was} | {line}"));
+                        }
+                    }
+                    last = Some((force, line));
+                }
+                found.push((from, most));
+            }
+            println!("{name}, {wind} kt, over 1% of the fin's largest force:");
+            for (from, (step, w, line)) in found.iter().filter(|f| f.1.0 > 0.01 * largest) {
+                println!("  {from}°, {:.2}% into w {w:+.2}: {line}", 100.0 * step / largest);
+            }
+            let rest = found.iter().map(|f| f.1.0 / largest).filter(|s| *s <= 0.01).fold(0.0, f64::max);
+            println!("  the largest step anywhere else: {:.3}%", 100.0 * rest);
+        }
+    }
+}
+
 // ---- R8: the files. ----
 
 /// The strip group without the tables, then with each one alone, into `VFS_REVISION_2_OUT`, for the build
