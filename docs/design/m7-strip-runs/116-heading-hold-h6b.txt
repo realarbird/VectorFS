@@ -1,0 +1,23 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::h6b_a_tiny_push_from_a_quiet_start -- --ignored --exact --nocapture
+# 10ec3da6 with m7-strip-runs/100-heading-hold-probe.patch (0461b5e7) and 110-heading-hold-options.patch (f8a59864)
+# Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T01:14:40Z
+   Compiling vfs-sim v0.2.0 (/tmp/claude-0/s/624733534552/scratchpad/hh/crates/vfs-sim)
+    Finished `release` profile [optimized + debuginfo] target(s) in 46.65s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+the strips, 60 kt: the start's rudder +0.0374, its sideslip +0.858° | period 3.73 s, growth +0.1326/s | swing at 5-10 s 0.000220°, at 25-30 s 0.002724°
+the strips, 65 kt: the start's rudder +0.0299, its sideslip +0.685° | period 3.39 s, growth +0.0532/s | swing at 5-10 s 0.000092°, at 25-30 s 0.000280°
+the strips, 70 kt: the start's rudder +0.0260, its sideslip +0.596° | period 3.07 s, growth -0.0230/s | swing at 5-10 s 0.000046°, at 25-30 s 0.000028°
+the strips, 75 kt: the start's rudder +0.0230, its sideslip +0.526° | period 2.82 s, growth -0.1036/s | swing at 5-10 s 0.000024°, at 25-30 s 0.000003°
+the current model, 60 kt: the start's rudder +0.0299, its sideslip +0.684° | period 2.71 s, growth -0.0124/s | swing at 5-10 s 0.000066°, at 25-30 s 0.000052°
+the current model, 65 kt: the start's rudder +0.0222, its sideslip +0.509° | period 2.49 s, growth -0.1153/s | swing at 5-10 s 0.000030°, at 25-30 s 0.000004°
+the current model, 70 kt: the start's rudder +0.0173, its sideslip +0.397° | period 2.28 s, growth -0.2666/s | swing at 5-10 s 0.000015°, at 25-30 s 0.000001°
+the current model, 75 kt: the start's rudder +0.0140, its sideslip +0.322° | period 3.46 s, growth +0.2104/s | swing at 5-10 s 0.000007°, at 25-30 s 0.000001°
+test strips::heading_hold::h6b_a_tiny_push_from_a_quiet_start ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 547 filtered out; finished in 3.51s
+
+# exit 0
+# end 2026-12-25T01:15:30Z

@@ -1,0 +1,59 @@
+# command: cargo test --release --locked -p vfs-sim --lib report_the_ground_s_solve_parked_in_wind -- --ignored --show-output
+# on: b2474540, with the memory's commit in the working tree
+
+running 1 test
+test strips::gate_a::report_the_ground_s_solve_parked_in_wind has been running for over 60 seconds
+test strips::gate_a::report_the_ground_s_solve_parked_in_wind ... ok
+
+successes:
+
+---- strips::gate_a::report_the_ground_s_solve_parked_in_wind stdout ----
+no strips, 0 kt: 0 of 48 directions pause
+no strips, 2 kt: 0 of 48 directions pause
+no strips, 3 kt: 2 of 48 directions pause
+    from 90°, tick 63: GroundSolveFailed { tick: 63, substep: 2, reason: NotConverged { residual_mps: 6.3463853576759425e-6 } }
+    from 262.5°, tick 32: GroundSolveFailed { tick: 32, substep: 1, reason: NotConverged { residual_mps: 6.1950655518772e-6 } }
+no strips, 5 kt: 4 of 48 directions pause
+    from 240°, tick 159: GroundSolveFailed { tick: 159, substep: 3, reason: NotConverged { residual_mps: 1.7377568105052343e-6 } }
+    from 247.5°, tick 134: GroundSolveFailed { tick: 134, substep: 3, reason: NotConverged { residual_mps: 3.928854879466889e-6 } }
+    from 255°, tick 118: GroundSolveFailed { tick: 118, substep: 3, reason: NotConverged { residual_mps: 1.0033485029433247e-5 } }
+    from 262.5°, tick 105: GroundSolveFailed { tick: 105, substep: 1, reason: NotConverged { residual_mps: 3.2932977406503453e-6 } }
+no strips, 7 kt: 1 of 48 directions pause
+    from 247.5°, tick 204: GroundSolveFailed { tick: 204, substep: 2, reason: NotConverged { residual_mps: 9.365342162660824e-6 } }
+no strips, 10 kt: 4 of 48 directions pause
+    from 105°, tick 263: GroundSolveFailed { tick: 263, substep: 0, reason: NotConverged { residual_mps: 5.05911664836302e-6 } }
+    from 120°, tick 320: GroundSolveFailed { tick: 320, substep: 2, reason: NotConverged { residual_mps: 2.3965601606120706e-6 } }
+    from 255°, tick 265: GroundSolveFailed { tick: 265, substep: 0, reason: NotConverged { residual_mps: 7.028528490058656e-6 } }
+    from 270°, tick 151: GroundSolveFailed { tick: 151, substep: 0, reason: NotConverged { residual_mps: 7.69016643764088e-6 } }
+no strips, 15 kt: 1 of 48 directions pause
+    from 270°, tick 264: GroundSolveFailed { tick: 264, substep: 3, reason: NotConverged { residual_mps: 2.595807763687303e-6 } }
+strips, 0 kt: 0 of 48 directions pause
+strips, 2 kt: 0 of 48 directions pause
+strips, 3 kt: 3 of 48 directions pause
+    from 90°, tick 62: GroundSolveFailed { tick: 62, substep: 2, reason: NotConverged { residual_mps: 5.1204877378548665e-6 } }
+    from 97.5°, tick 32: GroundSolveFailed { tick: 32, substep: 0, reason: NotConverged { residual_mps: 1.4776287785395147e-6 } }
+    from 262.5°, tick 32: GroundSolveFailed { tick: 32, substep: 1, reason: NotConverged { residual_mps: 6.509720471559818e-6 } }
+strips, 5 kt: 4 of 48 directions pause
+    from 82.5°, tick 51: GroundSolveFailed { tick: 51, substep: 3, reason: NotConverged { residual_mps: 1.9698231493226414e-6 } }
+    from 90°, tick 86: GroundSolveFailed { tick: 86, substep: 2, reason: NotConverged { residual_mps: 3.3790158617034634e-6 } }
+    from 105°, tick 116: GroundSolveFailed { tick: 116, substep: 3, reason: NotConverged { residual_mps: 9.505336646992033e-6 } }
+    from 240°, tick 157: GroundSolveFailed { tick: 157, substep: 0, reason: NotConverged { residual_mps: 7.704486644126309e-6 } }
+strips, 7 kt: 5 of 48 directions pause
+    from 90°, tick 111: GroundSolveFailed { tick: 111, substep: 3, reason: NotConverged { residual_mps: 1.1130961058655696e-5 } }
+    from 112.5°, tick 196: GroundSolveFailed { tick: 196, substep: 3, reason: NotConverged { residual_mps: 2.4419151726841043e-6 } }
+    from 240°, tick 216: GroundSolveFailed { tick: 216, substep: 3, reason: NotConverged { residual_mps: 6.000308913770571e-6 } }
+    from 247.5°, tick 200: GroundSolveFailed { tick: 200, substep: 3, reason: NotConverged { residual_mps: 4.790759490379096e-6 } }
+    from 255°, tick 165: GroundSolveFailed { tick: 165, substep: 2, reason: NotConverged { residual_mps: 2.8051037017431234e-6 } }
+strips, 10 kt: 3 of 48 directions pause
+    from 90°, tick 148: GroundSolveFailed { tick: 148, substep: 2, reason: NotConverged { residual_mps: 8.08357402025598e-6 } }
+    from 247.5°, tick 284: GroundSolveFailed { tick: 284, substep: 1, reason: NotConverged { residual_mps: 5.584290813311738e-6 } }
+    from 255°, tick 260: GroundSolveFailed { tick: 260, substep: 2, reason: NotConverged { residual_mps: 8.845636359923314e-6 } }
+strips, 15 kt: 1 of 48 directions pause
+    from 90°, tick 233: GroundSolveFailed { tick: 233, substep: 3, reason: NotConverged { residual_mps: 4.535264062183039e-6 } }
+
+
+successes:
+    strips::gate_a::report_the_ground_s_solve_parked_in_wind
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 584 filtered out; finished in 155.30s
+

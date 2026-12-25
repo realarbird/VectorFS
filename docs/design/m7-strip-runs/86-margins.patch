@@ -1,0 +1,33 @@
+diff --git a/crates/vfs-sim/src/strips/rotary.rs b/crates/vfs-sim/src/strips/rotary.rs
+index 2e5b52f1..09627cc7 100644
+--- a/crates/vfs-sim/src/strips/rotary.rs
++++ b/crates/vfs-sim/src/strips/rotary.rs
+@@ -818,3 +818,28 @@ fn the_measured_elevators_are_the_note_s() {
+         assert_eq!((moved, d), (2, four.d.clone()));
+     }
+ }
++
++/// How near each entry comes to the rule's line, printed after the results were read.
++fn margins(version: usize, carried: bool) {
++    super::evaluate::CARRIED.with(|c| c.set(carried));
++    super::spin_entries::entries_on(&measured_elevators()[version].1);
++    super::evaluate::CARRIED.with(|c| c.set(false));
++}
++
++#[test]
++#[ignore = "how near each entry comes to the rule's line, reported only: by hand, in release"]
++fn margins_a_the_four_changes() {
++    margins(0, false);
++}
++
++#[test]
++#[ignore = "how near each entry comes to the rule's line, reported only: by hand, in release"]
++fn margins_c_tail_1() {
++    margins(1, false);
++}
++
++#[test]
++#[ignore = "how near each entry comes to the rule's line, reported only: by hand, in release"]
++fn margins_e_tail_1_and_the_carried_wake() {
++    margins(1, true);
++}

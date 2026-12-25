@@ -11,11 +11,12 @@ pub(crate) mod live;
 mod propwash;
 mod section;
 mod solve;
+pub(crate) mod trim;
 mod validation;
 mod vortex;
 
 #[cfg(test)]
-mod calibrated;
+pub(crate) mod calibrated;
 #[cfg(test)]
 mod cases;
 #[cfg(test)]
@@ -57,6 +58,8 @@ mod gate7;
 #[cfg(test)]
 mod gate7r1;
 #[cfg(test)]
+mod gate_a;
+#[cfg(test)]
 mod gate_b;
 #[cfg(test)]
 mod gate_d2;
@@ -77,6 +80,8 @@ mod gate_v;
 #[cfg(test)]
 mod gate_w;
 #[cfg(test)]
+mod heading_hold;
+#[cfg(test)]
 mod legacy;
 #[cfg(test)]
 mod profile_runs;
@@ -84,6 +89,8 @@ mod profile_runs;
 mod report3;
 #[cfg(test)]
 mod report4;
+#[cfg(test)]
+mod rotary;
 #[cfg(test)]
 mod spin_diagnosis;
 #[cfg(test)]

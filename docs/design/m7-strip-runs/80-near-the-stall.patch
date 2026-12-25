@@ -1,0 +1,220 @@
+diff --git a/crates/vfs-sim/src/strips/evaluate.rs b/crates/vfs-sim/src/strips/evaluate.rs
+index 55e26490..03b69d3a 100644
+--- a/crates/vfs-sim/src/strips/evaluate.rs
++++ b/crates/vfs-sim/src/strips/evaluate.rs
+@@ -464,11 +464,12 @@ fn wing_stage(
+     // The targets: the downwash (body z) at each tail strip and the sidewash (body y) at each fin
+     // strip. τᵢ = dᵢ / max(Uᵢ, U_min), Uᵢ the aft-going speed of the strip's onset without the
+     // wake term (item 3).
++    let gamma = wake_circulation(p, &scratch.work[WING]);
+     for i in 0..p.systems[TAIL].len() {
+-        scratch.tail_wake[i] = wake(&scratch.wing_at_tail, &scratch.work[WING].gamma, i)[2];
++        scratch.tail_wake[i] = wake(&scratch.wing_at_tail, &gamma, i)[2];
+     }
+     for i in 0..p.systems[FIN].len() {
+-        scratch.fin_wake[i] = wake(&scratch.wing_at_fin, &scratch.work[WING].gamma, i)[1];
++        scratch.fin_wake[i] = wake(&scratch.wing_at_fin, &gamma, i)[1];
+     }
+     if let Some(lag) = &p.lag {
+         for (k, distances) in [(TAIL, &lag.tail_distance), (FIN, &lag.fin_distance)] {
+@@ -497,6 +498,37 @@ pub(crate) fn try_wing_targets(
+     wing_stage(p, s, input, scratch).map(|_| ())
+ }
+ 
++#[cfg(test)]
++thread_local! {
++    /// m7-idle-spins.md's test: the wing's wake carries the lift its stalled strips really have.
++    pub(crate) static CARRIED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++/// The wing's circulation as its wake has it at the tail and the fin: the solve's, or under
++/// CARRIED, a stalled strip's times its section's lift over its peak. 1 at the peak, so it's
++/// continuous. The solve, and the wing's own induced flow, never see it.
++fn wake_circulation(p: &Prepared, wing: &Work) -> Vec<f64> {
++    #[cfg(test)]
++    if CARRIED.with(std::cell::Cell::get) {
++        let strips = p.systems[WING].strips.iter().zip(&wing.records).zip(&wing.terms);
++        return strips
++            .zip(&wing.gamma)
++            .map(|(((strip, r), t), &gamma)| {
++                let polar = &p.polars[strip.polar];
++                if r.alpha_e > polar.alpha_max + t.angle_shift {
++                    gamma * r.cl / (polar.cl_max + t.cl_max_increment)
++                } else if r.alpha_e < polar.alpha_min {
++                    gamma * r.cl / polar.cl_min
++                } else {
++                    gamma
++                }
++            })
++            .collect();
++    }
++    let _ = p;
++    wing.gamma.clone()
++}
++
+ /// [`try_evaluate`] in a mode (m7-strip-step3.md, item 1). In `Lagged` mode the memory must
+ /// be one `checked_memory` accepts for the definition.
+ pub(crate) fn try_evaluate_with(
+diff --git a/crates/vfs-sim/src/strips/rotary.rs b/crates/vfs-sim/src/strips/rotary.rs
+index a7e626d5..8d27462c 100644
+--- a/crates/vfs-sim/src/strips/rotary.rs
++++ b/crates/vfs-sim/src/strips/rotary.rs
+@@ -546,3 +546,158 @@ fn the_strips_toward_the_tunnels_wing() {
+         against(h, &mut h.scratch());
+     }
+ }
++
++// Near the stall (docs/design/m7-idle-spins.md).
++
++/// CR-3097 at no rotation, δr 0: α, then C_m as built (figure A3), with the elevator 23° down
++/// (A21, whose rudder is over; none past 18°), and with no tailplane (A63).
++const STILL: [(f64, f64, Option<f64>, f64); 8] = [
++    (8.0, -0.07, Some(-0.42), -0.06),
++    (10.0, -0.115, Some(-0.475), -0.06),
++    (12.0, -0.16, Some(-0.51), -0.06),
++    (14.0, -0.20, Some(-0.55), -0.06),
++    (16.0, -0.36, Some(-0.72), -0.075),
++    (18.0, -0.475, Some(-0.735), -0.08),
++    (20.0, -0.485, None, -0.085),
++    (25.0, -0.50, None, -0.095),
++];
++const SLOW_RATES: [f64; 5] = [0.11, 0.19, 0.28, 0.375, 0.465];
++/// C_l odd in the rotation, figure A2, by SLOW_RATES: half the clockwise less the counterclockwise.
++const ROLLED: [(f64, [f64; 5]); 8] = [
++    (8.0, [-0.049, -0.063, -0.079, -0.110, -0.135]),
++    (10.0, [-0.040, -0.038, -0.059, -0.095, -0.130]),
++    (12.0, [-0.015, -0.023, -0.045, -0.080, -0.113]),
++    (14.0, [0.000, -0.013, -0.034, -0.067, -0.104]),
++    (16.0, [0.015, 0.006, -0.013, -0.042, -0.078]),
++    (18.0, [0.009, 0.006, -0.004, -0.026, -0.058]),
++    (20.0, [0.005, 0.004, -0.005, -0.023, -0.051]),
++    (25.0, [0.001, 0.000, -0.003, -0.016, -0.038]),
++];
++
++/// [C_l, C_m, C_Y, the tail's C_m, the mean downwash angle at the tail (degrees)] at `alpha`,
++/// turning at `rate`, the quarter chord moving to the left at `slip` times the airspeed.
++fn near_the_stall(h: &Harness, alpha: f64, rate: f64, slip: f64, c: Commands, sc: &mut Scratch) -> [f64; 5] {
++    const SPEED: f64 = 25.0;
++    let (sin, cos) = (vfs_core::fdlibm::oracle::sin(alpha), vfs_core::fdlibm::oracle::cos(alpha));
++    let along = [cos, 0.0, sin];
++    let center = [h.p.reference.mean_point[0], 0.0, 0.0];
++    let input = Input {
++        point: center,
++        velocity: add(scale(along, SPEED), [0.0, -slip * SPEED, 0.0]),
++        rates: scale(along, rate * 2.0 * SPEED / h.a.wing_span),
++        density: 1.225,
++        commands: c,
++        ground: None,
++        thrust_n: 0.0,
++        gradient: None,
++    };
++    let out = try_evaluate_with(&h.p, &h.settings, &input, Downwash::Instant, sc).expect("a result");
++    let qs = 0.5 * 1.225 * SPEED * SPEED * h.a.wing_area;
++    let about = sub(out.moment, cross(center, out.force));
++    let mut tail = 0.0;
++    for (strip, r) in h.p.systems[TAIL].strips.iter().zip(&sc.work[TAIL].records) {
++        tail += add(cross(sub(strip.reference, center), add(r.lift, r.drag)), r.moment)[1];
++    }
++    let wash = sc.tail_used.iter().sum::<f64>() / sc.tail_used.len() as f64;
++    let qsc = qs * h.a.chord;
++    [about[0] / (qs * h.a.wing_span), about[1] / qsc, out.force[1] / qs, tail / qsc, wash.abs() / SPEED / DEG]
++}
++
++/// The lead's four changes, and the tunnel's own wing and stabilizer.
++fn near_the_stall_versions() -> [(&'static str, Harness); 3] {
++    use super::fit::runs::{with_the_manuals_twist, with_the_stabilizer};
++    let h = the_harness();
++    let both = with_the_deep_pull(&let_go(&h));
++    let four = with_the_stabilizer(&with_the_manuals_twist(&both, 1.5 * DEG), -3.5 * DEG);
++    // The scale goes on last, since a rebuild would put the table's own peak back.
++    let tunnel = at_the_tunnels_scale(&with_the_stabilizer(&with_the_tunnels_twist(&both), -3.5 * DEG));
++    [("as it is", h), ("the four changes", four), ("the tunnel's wing and scale", tunnel)]
++}
++
++#[test]
++#[ignore = "the strips near the stall against CR-3097, reported only: by hand, in release, once, its output committed before it's read"]
++fn the_strips_near_the_stall() {
++    use super::evaluate::CARRIED;
++    for (name, h) in near_the_stall_versions() {
++        let mut sc = h.scratch();
++        for carried in [false, true] {
++            CARRIED.with(|c| c.set(carried));
++            println!(
++                "\n==== {name}; the wake {}",
++                if carried { "carries the stalled lift" } else { "as solved" }
++            );
++            println!(
++                "C_m not turning, model | tunnel; the last column is the model's with full up elevator, 25°"
++            );
++            println!(
++                "   α   as built          tail's            no tail           elevator 23° down   downwash   up"
++            );
++            let of = |alpha: f64, elevator: f64, sc: &mut Scratch| {
++                near_the_stall(&h, alpha * DEG, 0.0, 0.0, Commands { elevator, ..Commands::default() }, sc)
++            };
++            for (alpha, built, down, bare) in STILL {
++                let (m, d, u) =
++                    (of(alpha, 0.0, &mut sc), of(alpha, -23.0 / 25.0, &mut sc), of(alpha, 1.0, &mut sc));
++                println!(
++                    "{alpha:4.0}  {:+.3} | {built:+.3}   {:+.3} | {:+.3}   {:+.3} | {bare:+.3}   {:+.3} | {}   {:5.2}°   {:+.3}",
++                    m[1],
++                    m[3],
++                    built - bare,
++                    m[1] - m[3],
++                    d[1],
++                    down.map_or("  -   ".into(), |v| format!("{v:+.3}")),
++                    m[4],
++                    u[1]
++                );
++            }
++            let zero = (32..=240).map(|k| 0.25 * f64::from(k)).filter(|&a| of(a, 1.0, &mut sc)[1] < 0.0);
++            println!(
++                "full up elevator balances (C_m goes under 0) at α {:?}",
++                zero.take(1).collect::<Vec<_>>()
++            );
++            println!(
++                "C_l turning, model | tunnel: sideslip none; then the sideslip of a fixed attitude, and C_Y"
++            );
++            for (alpha, tunnel) in ROLLED {
++                let row = |slip: f64, k: usize, sc: &mut Scratch| {
++                    SLOW_RATES.map(|r| {
++                        let m = near_the_stall(&h, alpha * DEG, r, slip * r, Commands::default(), sc);
++                        format!("{:+.3}", m[k])
++                    })
++                };
++                // The report's 99 cm on its 1.68 m span: Ω R / V = (Ω b/2V) 2 R/b.
++                let fixed = 2.0 * 0.99 / 1.68;
++                println!(
++                    "{alpha:4.0}  {} | {} ; {} ; C_Y {}",
++                    row(0.0, 0, &mut sc).join(" "),
++                    tunnel.map(|v| format!("{v:+.3}")).join(" "),
++                    row(fixed, 0, &mut sc).join(" "),
++                    row(fixed, 2, &mut sc).join(" ")
++                );
++            }
++        }
++        CARRIED.with(|c| c.set(false));
++    }
++}
++
++/// The wake's switch: off, or with nothing stalled, every bit stands; past the stall the downwash
++/// falls and the wing's own forces don't move.
++#[test]
++fn the_carried_wake_changes_only_a_stalled_wing_s_wake() {
++    use super::evaluate::CARRIED;
++    let h = the_harness();
++    let mut sc = h.scratch();
++    let mut both = |alpha: f64, k: f64| {
++        [false, true].map(|on| {
++            CARRIED.with(|c| c.set(on));
++            let m = near_the_stall(&h, alpha * DEG, k, 0.0, Commands::default(), &mut sc);
++            CARRIED.with(|c| c.set(false));
++            (m, sc.work[WING].records.clone())
++        })
++    };
++    let [a, b] = both(8.0, 0.02);
++    assert_eq!(a.0.map(f64::to_bits), b.0.map(f64::to_bits));
++    let [a, b] = both(24.0, 0.0);
++    assert_eq!(a.1, b.1);
++    assert!(b.0[4] < 0.95 * a.0[4], "{:?} {:?}", a.0, b.0);
++}

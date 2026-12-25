@@ -1,0 +1,25 @@
+# command: cargo test --release --locked -p vfs-sim --lib report_a_power_cut_parked_in_wind -- --ignored --show-output
+# on: b2474540, with the memory's commit in the working tree
+
+running 1 test
+test strips::gate_a::report_a_power_cut_parked_in_wind has been running for over 60 seconds
+test strips::gate_a::report_a_power_cut_parked_in_wind ... ok
+
+successes:
+
+---- strips::gate_a::report_a_power_cut_parked_in_wind stdout ----
+engine off false, 0 kt: of 24 directions the ground's solve pauses 0, anything else 0
+engine off false, 5 kt: of 24 directions the ground's solve pauses 0, anything else 0
+engine off false, 15 kt: of 24 directions the ground's solve pauses 5, anything else 0
+engine off false, 25 kt: of 24 directions the ground's solve pauses 1, anything else 0
+engine off true, 0 kt: of 24 directions the ground's solve pauses 0, anything else 0
+engine off true, 5 kt: of 24 directions the ground's solve pauses 0, anything else 0
+engine off true, 15 kt: of 24 directions the ground's solve pauses 5, anything else 0
+engine off true, 25 kt: of 24 directions the ground's solve pauses 1, anything else 0
+
+
+successes:
+    strips::gate_a::report_a_power_cut_parked_in_wind
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 584 filtered out; finished in 187.44s
+

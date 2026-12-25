@@ -1,0 +1,19 @@
+# cargo test --release --locked -p vfs-sim --lib strips::heading_hold::hh4_in_light_turbulence_beside_the_current_model -- --ignored --exact --nocapture
+# 71c1b83f; Linux x86_64, 4 CPUs, rustc 1.99.1 (58cf8f9c3 2026-10-13)
+# start 2026-12-25T05:48:23Z
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+HH4 60 kt: Ok(0.420), the current model Ok(1.230)
+HH4 65 kt: Ok(0.393), the current model Ok(0.420)
+HH4 70 kt: Ok(0.369), the current model Ok(0.380)
+HH4 75 kt: Ok(0.353), the current model Ok(0.361)
+HH4 80 kt: Ok(0.343), the current model Ok(0.344)
+HH4 85 kt: Ok(0.337), the current model Ok(0.332)
+HH4 90 kt: Ok(0.331), the current model Ok(0.325)
+test strips::heading_hold::hh4_in_light_turbulence_beside_the_current_model ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 590 filtered out; finished in 47.04s
+
+# exit 0, end 2026-12-25T05:49:10Z
