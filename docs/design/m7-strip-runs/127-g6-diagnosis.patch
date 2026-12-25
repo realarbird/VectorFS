@@ -1,0 +1,130 @@
+diff --git a/crates/vfs-sim/src/strips/gate7r1.rs b/crates/vfs-sim/src/strips/gate7r1.rs
+index cd5b5a2e..77fcf5c4 100644
+--- a/crates/vfs-sim/src/strips/gate7r1.rs
++++ b/crates/vfs-sim/src/strips/gate7r1.rs
+@@ -753,7 +753,7 @@ fn fly_into(
+                 Controls { elevator: 1.0, aileron: 0.0, rudder: direction, throttle: 0.0, ..trim }
+             }
+             Phase::SpinRecover => Controls {
+-                elevator: SPIN_RECOVERY_ELEVATOR,
++                elevator: STICK.get(),
+                 aileron: 0.0,
+                 rudder: recovery.rudder,
+                 throttle: 0.0,
+@@ -1463,3 +1463,104 @@ fn g6_also_requires_the_rotation_to_stay_stopped() {
+     assert_eq!(g(Some(false)), (Some(true), Some(false)), "the warning back after the stop");
+     assert_eq!(g(None), (Some(true), Some(false)), "no stop recorded");
+ }
++
++thread_local! {
++    /// The recovery's stick, for the diagnosis alone.
++    static STICK: std::cell::Cell<f64> = const { std::cell::Cell::new(SPIN_RECOVERY_ELEVATOR) };
++}
++
++/// G6's two failures on the revision (m7-strip-profile-revision.md): P1 to P4 with more stick in
++/// the recovery, and with one of the revision's changes left out.
++#[test]
++#[ignore = "G6's diagnosis, reported only: by hand, in release, once"]
++fn g6_diagnosis() {
++    use vfs_core::flight_model::{StripAerodynamicsDefinition as Definition, StripControl};
++    let new = the_harness();
++    let old = super::profile_before::strip_profile().0;
++    let leave_out = |change: &dyn Fn(&mut Definition, &Definition)| {
++        let mut d = new.d.clone();
++        change(&mut d, &old);
++        assert!(d != new.d, "the change is left out");
++        let mut h = Harness::new(new.a.clone(), d).expect("it builds");
++        (h.settings, h.propeller) = (new.settings, new.propeller);
++        h
++    };
++    let incidence = |ids: &'static str| {
++        move |d: &mut Definition, old: &Definition| {
++            for (s, o) in d.surfaces.iter_mut().zip(&old.surfaces) {
++                if format!("{:?}", s.kind) == ids {
++                    for (p, q) in s.panels.iter_mut().zip(&o.panels) {
++                        (p.root_incidence_rad, p.tip_incidence_rad) = (q.root_incidence_rad, q.tip_incidence_rad);
++                    }
++                }
++            }
++        }
++    };
++    let effect = |control: StripControl| {
++        move |d: &mut Definition, old: &Definition| {
++            for (s, o) in d.surfaces.iter_mut().zip(&old.surfaces) {
++                for (c, q) in s.controls.iter_mut().zip(&o.controls).filter(|(c, _)| c.control == control) {
++                    *c = q.clone();
++                }
++            }
++        }
++    };
++    let rows = |d: &mut Definition, old: &Definition| {
++        let (p, o) = (0..d.polars.len())
++            .find_map(|i| (d.polars[i].id == "naca-2412").then(|| (i, &old.polars[i])))
++            .expect("the wing's section");
++        assert_eq!((&d.polars[p].id, &d.polars[p].alpha_rad), (&o.id, &o.alpha_rad));
++        d.polars[p] = o.clone();
++    };
++    let all = |d: &mut Definition, old: &Definition| *d = old.clone();
++    let ways: Vec<(&str, f64, Harness)> = vec![
++        ("the revision, stick -0.2", -0.2, with(&new)),
++        ("the revision, stick -0.4", -0.4, with(&new)),
++        ("the revision, stick -0.6", -0.6, with(&new)),
++        ("the revision, stick -1.0", -1.0, with(&new)),
++        ("without the 2412's rows", -0.2, leave_out(&rows)),
++        ("without the twist and root incidence", -0.2, leave_out(&incidence("Wing"))),
++        ("without the stabilizer", -0.2, leave_out(&incidence("HorizontalTail"))),
++        ("without the elevator's effect", -0.2, leave_out(&effect(StripControl::Elevator))),
++        ("without the rudder's effect", -0.2, leave_out(&effect(StripControl::Rudder))),
++        ("before the revision", -0.2, leave_out(&all)),
++    ];
++    let env = env();
++    let next = std::sync::atomic::AtomicUsize::new(0);
++    let texts: Vec<_> = ways.iter().map(|_| std::sync::Mutex::new(String::new())).collect();
++    std::thread::scope(|s| {
++        for _ in 0..4 {
++            s.spawn(|| {
++                while let i @ 0..10 = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) {
++                    let (name, stick, h) = &ways[i];
++                    STICK.set(*stick);
++                    let one = |spec: &Spec| fly(h, &env, Model::Strips, spec);
++                    let specs = flights();
++                    let records: Vec<Record> =
++                        specs.iter().filter(|s| ["P1", "P2", "P3", "P4"].contains(&s.id)).map(one).collect();
++                    let mut out = format!("\n== {name} ==\n");
++                    for (item, ok, why) in verdicts(&records) {
++                        out += &format!("  {item}: {} ({why})\n", if ok { "pass" } else { "FAIL" });
++                    }
++                    for r in &records {
++                        out += &summary(r);
++                        let recovery = |l: &&String| l.ends_with(" R");
++                        for l in r.base.history.iter().filter(recovery) {
++                            out += &format!("{l}\n");
++                        }
++                    }
++                    *texts[i].lock().unwrap() = out;
++                }
++            });
++        }
++    });
++    for t in texts {
++        print!("{}", t.into_inner().unwrap());
++    }
++}
++
++fn with(h: &Harness) -> Harness {
++    let mut copy = Harness::new(h.a.clone(), h.d.clone()).expect("the copy builds");
++    (copy.settings, copy.propeller) = (h.settings, h.propeller);
++    copy
++}
+diff --git a/crates/vfs-sim/src/strips/mod.rs b/crates/vfs-sim/src/strips/mod.rs
+index 7aea7a47..0ffb5c9c 100644
+--- a/crates/vfs-sim/src/strips/mod.rs
++++ b/crates/vfs-sim/src/strips/mod.rs
+@@ -96,3 +96,7 @@ pub(crate) mod tap;
+ pub(crate) mod profile {
+     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-strip-profile.rs"));
+ }
++/// The profile before the revision: `git show aadbf975:docs/design/m7-strip-profile.rs`.
++#[cfg(test)]
++#[allow(dead_code)]
++pub(crate) mod profile_before;
