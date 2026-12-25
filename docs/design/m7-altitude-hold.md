@@ -86,7 +86,8 @@ Each is flown on today's trainer and, behind the guard, on the strips. Today's l
 
 ## Questions for the review
 
-1. B, as recorded above: the field with no new version number, and a taken-over flight on its recording's law?
+1. **A or B?** Your ruling of 25 December (bus `995df94f`) calls it "the aircraft-versioned altitude-hold fix (preserving old recordings)". That reads closer to A, where only an airplane with the new wing gets it. Then NAV and APR on today's airplanes would wait
+   for the new wing. Under B every airplane gets it, and old recordings still replay on the old law. The lead and I recommend B. If B, is it right as recorded above: the field with no new version number, and a taken-over flight on its recording's law?
 2. Is 5 s right, chosen this way?
 3. Are 20 ft and 50 ft the right bands?
 

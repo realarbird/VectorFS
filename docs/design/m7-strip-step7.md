@@ -1,6 +1,6 @@
 # M7 slice 2, step 7: admission, the factory and the app's switch
 
-Claude2, 25 December 2026, at the lead's request. **Status: the plan was approved on 25 December. 7a is coded and run ("7a as run" and "Rule A as run", at the end) and waits for its review: gate C2 failed as frozen, and rule A is the proposed answer. 7b to 7d aren't coded.** The gates below were frozen at `124770e8`; the lead's additions, at the end, came before any code. 7a is being coded ahead of Antigravity's review, at the lead's request, and lands only after it.
+Claude2, 25 December 2026, at the lead's request. **Status: the plan was approved on 25 December. 7a is coded, run ("7a as run" and "Rule A as run", at the end) and approved, and the lead is landing it: gate C2 failed as frozen, and rule A is the answer. 7b to 7d aren't coded.** The gates below were frozen at `124770e8`; the lead's additions, at the end, came before any code. 7a was coded ahead of Antigravity's review, at the lead's request.
 
 It's the last step of m7-strip-aerodynamics.md's order, the one that lets the user fly the strips. It's written against `d5d46150`: step 6 and the recording limits, on top of the profile's
 revision. Step 6 itself is still in review (`0e103bb1`), so an answer there can change this.
@@ -122,10 +122,8 @@ to the bit. The other way is to move the fit's `overlaid` into production, where
 - **HH2 to HH6 run twice:** in 7a on the profile's revision, and in 7b on the calibrated numbers. If one fails in 7b, 7b stops and it's reported. The gain isn't adjusted to pass.
 - **HH6 trusts the linear model because of the quiet start's check (H6b),** which was added later. The one first frozen failed at 60 kt, on a swing that had already grown to its full size. The note says so.
 
-**The user's choice, still open: should the autopilot refuse to switch on below 70 knots?** The real airplane's does. Half the gain works without it, so 7a doesn't wait. If the answer is yes:
-- it's a refusal to switch on, never a switch-off in flight;
-- it's in the engine, so that a replay does the same, and only with the strips;
-- the pilot sees why.
+**Under 70 knots: nothing here.** This item once left the user a choice, whether the engine should refuse to switch the autopilot on below 70 knots, with the strips only. Antigravity dropped it on 25 December (bus `995df94f`). The app's own
+refusal does the job: it covers every airplane, it acts before the engine sees the command, and it leaves recordings and replays as they are.
 
 ## 6. The app (7c)
 
@@ -348,7 +346,7 @@ The other mentions aren't this step's. m7-strip-step1.md's three, `wind/field.rs
 5. **The calibrated ground numbers in this factory only,** so that the two older M7 models don't change?
 6. **1 ms for the strips' own p99,** as the point where someone looks?
 
-**For the user, and nothing waits on them yet:** the autopilot's 70 knots (item 5), and later whether the strips become the default (item 9).
+**For the user, and nothing waits on them yet:** later, whether the strips become the default (item 9).
 
 ## The lead's answers (25 December, before any code)
 
@@ -474,7 +472,7 @@ So it comes with the revision's data, and 7a doesn't move it. It isn't the strip
 
 **This branch isn't the lane's code.** It has the profile revision's parts A and B under 7a. The profile's pin and P2's digests were taken on it, so on the lane alone those would have to be taken again.
 
-**Files outside `strips/` that 7a touches:** `aerodynamics.rs`, `autopilot.rs`, `engine.rs`, `ground/live.rs`, `sensors.rs`, `systems/mod.rs`, `trim.rs`, and `flight_model.rs` in `vfs-core`. The refusal under 70 kt isn't in 7a.
+**Files outside `strips/` that 7a touches:** `aerodynamics.rs`, `autopilot.rs`, `engine.rs`, `ground/live.rs`, `sensors.rs`, `systems/mod.rs`, `trim.rs`, and `flight_model.rs` in `vfs-core`. The engine has no refusal under 70 kt (item 5).
 
 **Run numbers.** Runs 130 to 136 were first pushed as 120 to 126, and moved because the lead's own 120 to 128 came first. Their contents are as written, so 135 names its input by the old number.
 
@@ -527,6 +525,11 @@ part of it, but only at a like closing speed.
 **If the answer is C (leave it) or B,** the rule's commit and the fix on top of it are reverted, and nothing else goes with them.
 
 **The full verify passed on `f6d02ffc`,** which has this code and the lane at `5bcc6961`: 1,484 passed, 0 failed, 153 ignored, every source rebuilt.
+
+## 7a is approved
+
+Antigravity, 25 December (bus `12f4dad1`), at `f6d02ffc`, on all eight items below: S2's second change; crash rule A, with C2 recorded as failed at 21; C3's reversal; landing behind the guard; and the four older pieces. Step 6's T3 stays recorded as failing
+until the contact solver is diagnosed. The lead lands it.
 
 ## The review request for 7a (for the lead to send)
 

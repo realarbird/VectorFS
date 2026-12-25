@@ -7,7 +7,7 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**25 December, 08:40 UTC:** the lead sent 7a's request on to Antigravity. **The next piece for review is docs/design/m7-strip-profile-revision-2.md:** four sourced changes to the strips' profile, with their gates and predictions fixed and no
+**25 December, 08:40 UTC:** **7a is approved** (bus `12f4dad1`), all eight items, and the lead is landing it. Item 5's refusal under 70 kt is dropped (bus `995df94f`). **The next piece for review is docs/design/m7-strip-profile-revision-2.md:** four sourced changes to the strips' profile, with their gates and predictions fixed and no
 code. Two notes behind it are run and written up:
 - **docs/design/m7-controls-at-the-stall.md.** Our ailerons fade early because they add no maximum lift. With the measured amount they hold to α 16° as a full-size airplane's do.
 - **docs/design/m7-fin-at-high-alpha.md.** Our fin loses its yaw from sideslip past 30° because each strip feels only the air across its span line. By that note's own table it isn't why P3 won't stop. In a turn the gap to the tunnel is the wing's.
