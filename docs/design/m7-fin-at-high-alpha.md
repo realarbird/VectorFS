@@ -70,6 +70,6 @@ Once at `00faee5b`, its output committed unread (`m7-strip-runs/149-fin-at-high-
 - **So by my own table, the span-line rule isn't G6's cause.** In P3 the fin meets so much sideways wind that every strip is stalled both ways, at 31 to 67°. Upright does hold the turn back harder, 0.0245 against 0.0150 at full rudder, but it has no source.
 - **It is why our fin loses its yaw from sideslip past 30°.** The strips see less air and stall.
 - **Our rudder's fade looks about right.** The small model gave +0.006 to +0.014 for 25° at α 30°, +0.003 to +0.006 at 40° and 0 to +0.002 at 50°. Ours, for 16.2° and not turning, gives 0.008, 0.004 and 0.001. Upright gives far too much.
-- **The two measurements don't agree on the rule.** The rudder's favors ours and the sideslip's favors upright. The small model's body may be giving part of its yaw from sideslip. Its runs without the fin (figures A55 to A60) would say, and they're
-  the next thing to read.
+- **The two measurements don't agree on the rule.** The rudder's favors ours and the sideslip's favors upright. The small model's body may be giving part of its yaw from sideslip. The report can't say: its runs without the fin
+  (figures A55 to A60) are all at zero sideslip. They do turn, so with and without the fin they give what a fin does in a turn. That's the next thing to read for G6.
 - **For the second revision:** nothing changes. Its fin table goes back to 1 by 25°, and what the fin does past that is left as it is.
