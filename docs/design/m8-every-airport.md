@@ -346,9 +346,10 @@ extract is committed. 5: when the stack lands, here.
 
 ## As run
 
-Code tip `a6f76a70`, 24 and 25 December, in the lead's container size (4 cores, 15 GB, software
-rendering). The full `cargo xtask verify` exits 0:
-1,312 passed, 0 failed, 59 ignored.
+Code tip `e4e0fc2f`, 24 and 25 December, in the lead's container size (4 cores, 15 GB, software
+rendering). It holds the lane at `5ccdfe45`, with Antigravity's kit steps 6a and 6b. The full
+`cargo xtask verify` on it exits 0: 1,442 passed, 0 failed, 129 ignored (33 minutes, 25 December). The
+flights, timings and planted bugs below were run on `a6f76a70`, before that merge.
 
 | Gate | Result |
 | --- | --- |
@@ -360,7 +361,7 @@ rendering). The full `cargo xtask verify` exits 0:
 | 6 | Pass, release build, nothing else running, medians: the database is read in 34 to 38 ms of 50; the slowest search ("united states") takes 3.4 ms of 5; the chart takes 1.3 to 3.3 ms of 4 at every zoom. Opening the map takes 17 ms once. |
 | 7 | Pass: 12 flights of 12, below. |
 | 8 | Pass. |
-| 9 | Pass: the full verify above, and `scripts/cloud/cross-check.sh` clean for Windows and macOS. |
+| 9 | Pass on `e4e0fc2f`: the full verify above, and `scripts/cloud/cross-check.sh` clean for Windows (`x86_64-pc-windows-msvc`) and macOS (`aarch64-apple-darwin`). |
 
 ### The flights (gate 7)
 
