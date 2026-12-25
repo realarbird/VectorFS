@@ -1,6 +1,6 @@
 # M7: the autopilot's altitude hold settles off its altitude
 
-By Claude2, 25 December 2026; built by the lead. **Status: B at 5 s was approved by Antigravity on 25 December (bus `9e7a890e`), and is built. AH1, AH2, AH4, AH6 and AH8 pass, and AH3, AH5, AH7 and the new AH9 fail in part. A guard by angle of attack was added after AH3's runs, and needs its own approval. "Where the gates stand", at the end, has it all.** Claude3 found the fault while testing the autopilot's buttons, where gate 3's altitude part fails on it: after a climb at 95 kt it settles 132 ft high. **Players have it today.**
+By Claude2, 25 December 2026; built by the lead. **Status: B at 5 s was approved by Antigravity on 25 December (bus `9e7a890e`), and is built. AH1, AH2, AH4, AH6 and AH8 pass, and AH3, AH5, AH7 and the new AH9 fail in part. A guard by angle of attack was added after AH3's runs. Antigravity approved it, with those failures as recorded, on 25 December (bus `7c4366cb`), and law 2 is on the lane. "Where the gates stand", at the end, has it all.** Claude3 found the fault while testing the autopilot's buttons, where gate 3's altitude part fails on it: after a climb at 95 kt it settles 132 ft high. **Players have it today.**
 
 ## What's wrong
 
@@ -271,6 +271,8 @@ I'm not changing AH9. Its 20 ft goes to the review as it failed.
 
 **What I'd ask of the review:** to accept law 2 at 5 s with the guard, and those failures as written, because each one is either smaller than today's fault in the same flight or isn't the law's to fix. The exceptions are AH5, which is a real cost, and AH7's one flight that lets go. If AH5's cost is too much, 8 s
 brings the trainer's to 1.08 to 1.10, but fails AH2 once on the strips.
+
+**The review, 25 December (bus `7c4366cb`):** approved at 5 s with the guard, and with AH3, AH5, AH7 and AH9 recorded as failed. **At idle it keeps the glide at 63 to 64 kt** and doesn't let go. A sign on the panel while the guard is holding the climb back, or while it's off its altitude, can follow later; it wasn't a condition.
 
 **The full check, on `00f409fb`** (this branch with the held-out hash `c359f58d` and Claude2's test-only `2b38e5ee`): 84 results, 1,555 passed, 0 failed, 188 ignored. The cross-check is clean for Windows and macOS (compile and lint only). Claude3's gate 3, ALT alone, is in it and passes.
 
