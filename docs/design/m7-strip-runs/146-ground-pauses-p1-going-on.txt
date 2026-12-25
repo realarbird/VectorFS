@@ -1,0 +1,19 @@
+# command: cargo test --release --locked -p vfs-sim --lib report_p4_p1_s_starts_with_the_failing_solves_going_on -- --ignored --nocapture
+# on: a49cf857
+
+running 1 test
+no strips, 3 kt: 0 of 48 pause in 17280 ticks; in 2 directions, 2 solves went on, at most 6.3e-7 m/s left; by rounds, 2: 1, 4: 1
+no strips, 5 kt: 0 of 48 pause in 17280 ticks; in 4 directions, 4 solves went on, at most 2.7e-7 m/s left; by rounds, 2: 4
+no strips, 7 kt: 0 of 48 pause in 17280 ticks; in 1 directions, 1 solves went on, at most 2.3e-7 m/s left; by rounds, 2: 1
+no strips, 10 kt: 0 of 48 pause in 17280 ticks; in 4 directions, 4 solves went on, at most 2.1e-7 m/s left; by rounds, 2: 4
+test strips::ground_pauses::report_p4_p1_s_starts_with_the_failing_solves_going_on has been running for over 60 seconds
+no strips, 15 kt: 0 of 48 pause in 17280 ticks; in 1 directions, 1 solves went on, at most 6.4e-8 m/s left; by rounds, 2: 1
+strips, 3 kt: 0 of 48 pause in 17280 ticks; in 3 directions, 4 solves went on, at most 9.1e-7 m/s left; by rounds, 2: 3, 3: 1
+strips, 5 kt: 0 of 48 pause in 17280 ticks; in 4 directions, 4 solves went on, at most 4.4e-7 m/s left; by rounds, 2: 4
+strips, 7 kt: 0 of 48 pause in 17280 ticks; in 5 directions, 5 solves went on, at most 9.0e-7 m/s left; by rounds, 2: 5
+strips, 10 kt: 0 of 48 pause in 17280 ticks; in 3 directions, 3 solves went on, at most 5.7e-7 m/s left; by rounds, 2: 3
+strips, 15 kt: 0 of 48 pause in 17280 ticks; in 1 directions, 1 solves went on, at most 1.3e-7 m/s left; by rounds, 2: 1
+test strips::ground_pauses::report_p4_p1_s_starts_with_the_failing_solves_going_on ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 605 filtered out; finished in 178.61s
+

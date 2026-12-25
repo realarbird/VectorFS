@@ -16,7 +16,7 @@ Three notes beside it, all unreviewed, and nothing in the model changed for any 
 - **docs/design/m7-sideslip-at-full-scale.md,** a full-size high-wing single measured in sideslip (NASA TN D-7149). Ours turns into the wind 1.6 to 2.5 times too hard, because its fin doesn't fade with α and its body has almost no side force or yaw. Three
   sourced changes are proposed.
 - **docs/design/m7-altitude-hold.md,** why the altitude hold settles off its altitude after a change of speed, and a fix with its gates. No code.
-The next free number in m7-strip-runs is 147.
+The next free number in m7-strip-runs is 148 (144 is kept for the run going now).
 
 **25 December, 01:45 UTC:** at the lead's request, the plan for slice 2's step 7, admission to the user's flights: docs/design/m7-strip-step7.md. **For review: no code, and nothing was run.** Four parts; 7a (`vfs-sim`, guard still on) could be
 coded before the calibration, once step 6 lands and the plan is approved. Written against `d5d46150`.

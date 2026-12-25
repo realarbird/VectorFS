@@ -174,3 +174,28 @@ No propeller, no rates.
 3. Our C_l is under half of theirs from 18 to 40°.
 
 If 2 holds, a fade carried past 20° would make the spin worse, and a change has to stop there. If ours is over theirs at 30 to 50° too, the fin is too strong in the spin as well, and that goes to the lead beside G6.
+
+**As run,** once at `70c7811d`, its output committed unread (`m7-strip-runs/147-sideslip-past-the-stall.txt`). The first comparison repeats to the digit on the same code. Per degree, × 10,000:
+
+| α | C_n, ours | C_n, the small model's | C_l, ours | C_l, the small model's |
+| --- | --- | --- | --- | --- |
+| 18 to 20° | **+17 to +18** | +11 | −6 to −9 | −25 |
+| 25° | +17 | +19 | −10 | −25 |
+| 30° | +13 | +23 to +26 | −9 | −20 to −25 |
+| 35 to 40° | **+7 to +5** | +23 to +26 | −8 to −7 | −20 to −25 |
+| 45 to 50° | **+4 to +3** | +15 to +17 | −7 | −20 |
+| 60° | +2 | +7 to +21 | −6 | −20 to −30 |
+| 70 to 90° | +2 to −5 | 0 to −9 | −5 to −3 | −25 to −40 |
+
+| Prediction | Result |
+| --- | --- |
+| 1. Ours falls all the way, with no weak spot near the stall | **Half held:** there's no weak spot, but it rises by 1 to 20°, and by less at 70° |
+| 2. Over 15 at 18 to 20°; within 8 of theirs at 30 to 50° | **Failed in its second half:** 10 to 20 short |
+| 3. Our C_l is under half of theirs from 18 to 40° | **Held** |
+
+- **Our airplane has it backwards beside the small one.** Near the stall ours turns into the wind too hard. From 35 to 50° it hardly does at all, about a quarter of theirs, and that's where a spin sits.
+- **All of ours is the fin's.** Without it we have nothing from 25° up. The small model was in sideslip only with its fin on, so I can't say whether the rest of theirs is its fin or its body.
+- **Why our fin dies past 30° isn't traced.** Our strips see less wind along them as the nose rises, so the same sideslip is a steeper angle on the fin, and it may be stalling. That's a guess until it's printed.
+- **It may bear on the spin that won't stop (G6),** since yaw is what the rudder has to beat. It may not: a spin's fin meets far more than 10° of sideslip. The next static question is the fin's own force at a spin's angles and rates, beside
+  the rotary balance's fin-off runs (figures A55 to A60).
+- **For the profile:** the fade has to be a dip near the stall and not a slope carried on. One small model at a low Reynolds number isn't enough to set a number past 20°.
