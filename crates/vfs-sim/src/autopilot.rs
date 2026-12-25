@@ -104,6 +104,18 @@ impl Law {
 /// How long the kept angle takes to follow the climb's error, seconds: between the pitch's 2 to 3 and
 /// the altitude's 22.
 const ANGLE_FOLLOWS_S: f64 = 5.0;
+#[cfg(test)]
+thread_local! {
+    /// Test-only: the time in place of [`ANGLE_FOLLOWS_S`], to show what others would do.
+    pub(crate) static ANGLE_FOLLOWS_OVER: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+fn angle_follows() -> f64 {
+    #[cfg(test)]
+    if let Some(seconds) = ANGLE_FOLLOWS_OVER.with(std::cell::Cell::get) {
+        return seconds;
+    }
+    ANGLE_FOLLOWS_S
+}
 /// The pitch the vertical modes may ask for, radians.
 const LOWEST_PITCH: f64 = -10.0 * DEG;
 const HIGHEST_PITCH: f64 = 15.0 * DEG;
@@ -244,7 +256,7 @@ impl Autopilot {
                 let lowest = aimed <= LOWEST_PITCH || pitch <= self.pitch.minimum || elevator <= -1.0;
                 if !(short > 0.0 && highest || short < 0.0 && lowest) {
                     self.alpha =
-                        clamp(self.alpha + short * dt / ANGLE_FOLLOWS_S, LOWEST_PITCH, HIGHEST_PITCH);
+                        clamp(self.alpha + short * dt / angle_follows(), LOWEST_PITCH, HIGHEST_PITCH);
                 }
             }
         }

@@ -149,6 +149,9 @@ struct Read {
     limit: Option<f64>,
 }
 
+/// AH3's flights that the engine can't take to the altitude at the speed held: how far off they end.
+const NEVER_NEAR: &str = "never came near, ft to go";
+
 fn at_most(name: &'static str, limit: f64, value: f64) -> Read {
     Read { name, value, limit: Some(limit) }
 }
@@ -180,6 +183,8 @@ fn judged<C: Copy + Sync + std::fmt::Debug>(
     let (mut failures, mut listed) = (vec![], 0);
     for ((strips, case), [new, old]) in all.iter().zip(&rows) {
         let failed = match (new, old) {
+            // The first law got there, so the airplane could.
+            (Ok(new), Ok(old)) if new[0].name == NEVER_NEAR && old[0].name != NEVER_NEAR => true,
             (Ok(reads), _) => {
                 reads.iter().any(|r| r.limit.is_some_and(|limit| r.value.is_nan() || r.value > limit))
             }
@@ -236,10 +241,14 @@ fn ah3_a_climb_and_a_descent() {
         h.e.ap.vertical_speed = way * CLIMB;
         let near = (to - way * TAKEOVER) / FOOT;
         let there = h.until(300.0, |r| way * (r.altitude - near) >= 0.0)?;
-        assert!(there, "it never got near");
         let last = &h.rows[h.rows.len() - ticks(30.0)..];
         let mean = last.iter().map(|r| r.climb).sum::<f64>() / last.len() as f64;
         let stopped = last.iter().any(|r| r.throttle >= 1.0 || r.throttle <= 0.0);
+        if !there {
+            let to_go = way * (to / FOOT - h.rows.last().unwrap().altitude);
+            let limit = (!stopped).then_some(0.0);
+            return Ok(vec![Read { name: NEVER_NEAR, value: to_go, limit }]);
+        }
         let rate = (mean - way * 500.0).abs();
         h.e.ap.vertical_mode = VerticalMode::Altitude;
         h.e.ap.altitude = to;
@@ -387,6 +396,109 @@ fn at_idle_with_the_altitude_held() {
                 last.pitch,
                 last.ias
             );
+        }
+    }
+}
+
+/// Reported only (m7-altitude-hold.md, "What I'll look at next"): the second law with other times than
+/// its 5 s, beside the first. AH2 and AH6, AH5's elevator with what it buys, and AH7 as it's judged and
+/// with the air arriving and leaving over 5 s.
+#[test]
+#[ignore = "reported only: by hand, in release"]
+fn other_times_to_follow() {
+    use crate::autopilot::ANGLE_FOLLOWS_OVER;
+    // None is the first law.
+    let laws = [None, Some(3.0), Some(5.0), Some(8.0), Some(12.0)];
+    let mut flights: Vec<(&str, bool, (f64, f64), f64)> = vec![];
+    for strips in [false, true] {
+        for start in STARTS {
+            flights.extend([20.0, -20.0].map(|by| ("AH2", strips, start, by)));
+        }
+        for kt in [75.0, 90.0] {
+            let start = (kt, 0.0);
+            flights.extend([2.0 / 3.0, 1.0].map(|turbulence| ("AH5", strips, start, turbulence)));
+            flights.extend([1.0, -1.0].map(|rising| ("AH6", strips, start, rising)));
+            flights.extend([10.0, -10.0].map(|rising| ("AH7", strips, start, rising)));
+            flights.extend([10.0, -10.0].map(|rising| ("AH7 with edges", strips, start, rising)));
+        }
+    }
+    let one = |follows: Option<f64>, (gate, strips, start, by): (&str, bool, (f64, f64), f64)| {
+        let law = if follows.is_some() { Law::FollowedAngle } else { Law::KeptAngle };
+        let mut h = Held::new(strips, law, start, true, if gate == "AH5" { by } else { 0.0 });
+        let rms = |x: Vec<f64>| {
+            let mean = x.iter().sum::<f64>() / x.len() as f64;
+            (x.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / x.len() as f64).sqrt()
+        };
+        Ok::<_, LetGo>(match gate {
+            "AH2" => {
+                h.fly(30.0)?;
+                h.e.ap.airspeed += by * KNOT;
+                h.fly(150.0)?;
+                format!("off {:.1} ft", h.off(ticks(30.0), 90.0, 150.0))
+            }
+            "AH5" => {
+                h.fly(120.0)?;
+                let last = &h.rows[ticks(60.0)..];
+                let of = |of: fn(&Row) -> f64| rms(last.iter().map(of).collect());
+                let steps = rms(last.windows(2).map(|w| w[1].elevator - w[0].elevator).collect());
+                format!(
+                    "elevator {:.5}, its steps {steps:.5}, altitude {:.2} ft and {:.1} at most, pitch {:.3}°, climb {:.0} ft/min",
+                    of(|r| r.elevator),
+                    of(|r| r.altitude),
+                    h.off(0, 60.0, 120.0),
+                    of(|r| r.pitch),
+                    of(|r| r.climb)
+                )
+            }
+            "AH6" => {
+                h.fly(10.0)?;
+                let _air = Rising::at(by);
+                h.fly(180.0)?;
+                format!("off {:.1} ft", h.off(ticks(10.0), 120.0, 180.0))
+            }
+            _ => {
+                let edge = if gate == "AH7" { 0.0 } else { 5.0 };
+                h.fly(10.0)?;
+                let _air = Rising::at(0.0);
+                let long = 30.0 + edge;
+                for k in 1..=ticks(long) {
+                    let t = k as f64 / 120.0;
+                    let part = if edge > 0.0 { (t / edge).min((long - t) / edge).min(1.0) } else { 1.0 };
+                    RISING_AIR.with(|r| r.set(by * part));
+                    h.fly(1.0 / 120.0)?;
+                }
+                RISING_AIR.with(|r| r.set(0.0));
+                let still = h.rows.len();
+                h.fly(180.0)?;
+                let target = h.e.ap.altitude / FOOT;
+                let away = most(h.rows.iter().map(|r| by.signum() * (r.altitude - target)));
+                let past = most(h.rows.iter().map(|r| -by.signum() * (r.altitude - target)));
+                let slowest = -most(h.rows.iter().map(|r| -r.ias));
+                format!(
+                    "away {away:.0} ft, past {past:.0} ft, settled {:.1} ft, slowest {slowest:.0} kt",
+                    h.off(still, 120.0, 180.0)
+                )
+            }
+        })
+    };
+    let said = in_order(flights.len() * laws.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let follows = laws[i % laws.len()];
+        ANGLE_FOLLOWS_OVER.with(|f| f.set(follows));
+        let said = one(follows, flights[i / laws.len()]);
+        ANGLE_FOLLOWS_OVER.with(|f| f.set(None));
+        said
+    });
+    for (flight, said) in flights.iter().zip(said.chunks(laws.len())) {
+        let (gate, strips, (kt, altitude), by) = flight;
+        let name = if *strips { "strips" } else { "trainer" };
+        println!("{gate} {name} {kt} kt at {altitude:.0} m, {by:+.2}");
+        for (follows, said) in laws.iter().zip(said) {
+            let law = follows.map_or("law 1".to_owned(), |s| format!("{s} s"));
+            match said {
+                Ok(said) => println!("    {law}: {said}"),
+                Err((s, kt)) => println!("    {law}: let go after {s:.1} s at {kt:.1} kt"),
+            }
         }
     }
 }

@@ -137,7 +137,7 @@ idle from 90 kt, level, on both laws, and report the time and speed at which eac
 | **AH5, no swing, passes** in AH2 and AH4 | None grows | none |
 | **AH5, in turbulence, fails** in all 8 | The elevator's root mean square about its mean is 1.14 to 1.18 times law 1's on the trainer and 1.27 to 1.50 times on the strips. From tick to tick it's 0.98 to 1.04 times on the trainer, and 0.28 to 0.50 on the strips | |
 | **AH6, passes** | At most 0.5 ft off | 68 to 73 ft off |
-| **AH7, fails** in 3 of 8 | After 30 s in air rising at 10 m/s at 90 kt it goes 80 ft past (trainer) and 73 ft (strips), where 50 is allowed. After sinking air at 90 kt the trainer's autopilot lets go under law 2 only. The other 4 let go under both laws | It doesn't go past, but it was 681 ft off by then, where law 2 was 107 |
+| **AH7, fails** in 3 of 8 | After 30 s in air rising at 10 m/s at 90 kt it goes 80 ft past (trainer) and 73 ft (strips), where 50 is allowed. After sinking air at 90 kt the trainer's autopilot lets go under law 2 only. The other 5 let go under both laws | It doesn't go past, but it was 681 ft off by then, where law 2 was 107 |
 
 **Prediction 3 was wrong:** the elevator moves 14 to 50% more about its mean, not under 2%.
 
