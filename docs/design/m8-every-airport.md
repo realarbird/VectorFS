@@ -343,3 +343,96 @@ extract is committed. 5: when the stack lands, here.
 4. May the FAA's zip go into the release beside the authored assets?
 5. Two test literals in Antigravity's stack (`vfs-airport/src/kit.rs`) will need the new `Runway`
    field when the two merge.
+
+## As run
+
+Code tip `a6f76a70`, 24 and 25 December, in the lead's container size (4 cores, 15 GB, software
+rendering). The full `cargo xtask verify` exits 0:
+1,312 passed, 0 failed, 59 ignored.
+
+| Gate | Result |
+| --- | --- |
+| 1 | Pass. The recipe reproduces `airports.bin` (888,215 bytes), `ground.csv.gz` and `faa.csv.gz`, with or without the FAA's zip. The reference script agrees on all 16,934 runways and 14,275 airports, and on every count. |
+| 2 | Pass. |
+| 3 | Pass, over 13,348 airports with a runway. |
+| 4 | Pass, after a hole in it was closed (below). |
+| 5 | Pass. |
+| 6 | Pass, release build, nothing else running, medians: the database is read in 34 to 38 ms of 50; the slowest search ("united states") takes 3.4 ms of 5; the chart takes 1.3 to 3.3 ms of 4 at every zoom. Opening the map takes 17 ms once. |
+| 7 | Pass: 12 flights of 12, below. |
+| 8 | Pass. |
+| 9 | Pass: the full verify above, and `scripts/cloud/cross-check.sh` clean for Windows and macOS. |
+
+### The flights (gate 7)
+
+Each exits 0 and replays bit for bit. "Agree" is the most that contact, the drawn mesh, the runway's
+line and the wheels differ at the start.
+
+| Airport | Ticks | Ground at the start | Agree | Tiles alone | Over the ground at the final's start |
+| --- | --- | --- | --- | --- | --- |
+| BIKF | 3,640 | 99.64 m | 0.00 m | 99.5 m | 415 m |
+| ENSB | 3,758 | 51.59 m | 0.00 m | 53.0 m | 596 m |
+| LLMZ | 3,890 | −379.25 m | 0.00 m | −387.0 m | 325 m |
+| SLLP | 3,698 | 3,996.83 m | 0.00 m | 4,007.2 m | 354 m |
+| VNLK | 3,772 | 2,791.12 m | 0.00 m | 2,793.9 m | 523 m, from 2 NM |
+| VQPR | 2,961 | 2,242.03 m | 0.00 m | 2,235.8 m | From the runway |
+| KASE | 4,114 | 2,342.18 m | 0.00 m | 2,340.2 m | 435 m |
+| OMDB | 3,695 | 6.00 m | 0.00 m | 3.0 m | 311 m |
+| NFNL | 3,983 | 10.28 m | 0.00 m | 9.1 m | 316 m |
+| 00AN | 3,781 | 36.93 m | 0.00 m | 30.3 m | 317 m |
+| EGLM | 3,718 | 38.31 m | 0.04 m | 38.4 m | 293 m |
+| FAAG | 3,751 | 794.28 m | 0.00 m | 794.4 m | 314 m |
+
+### The planted bugs
+
+Each was put into the code, its gate run, and the code put back.
+
+| Bug | Gate | Caught by |
+| --- | --- | --- |
+| A source's byte changed (`runways.csv`, the zip, the extract) | 1 | Its hash |
+| The length rule off | 1 | The recipe: "no ground for SA12 17/35", a runway the rule drops |
+| A fitted height off by 1 m | 1 | `airports.bin` differs |
+| The geoid left on ArcticDEM under a final | 1 | A unit test |
+| The six read from the database | 2 | The six's own table |
+| A surface class hashed for asphalt | 2 | The six's identities |
+| The strip given to the six | 2 | Two unit tests |
+| Two ends that don't pair | 3 | The pure checks |
+| **A PAPI on every lighted runway** | 4 | **Missed at first;** the new test |
+| **Paint on grass** | 4 | **Missed at first;** the new test |
+| Identifier lights wherever there are edge lights (added) | 4 | The new test |
+| A taxiway light at an unlit field | 4 | The unlit test |
+| Accents not folded | 5 | The fixed queries |
+| Nearest without wrapping at 180° | 5 | The brute-force check |
+| The raised bit ignored | 7 | The flight at BIKF: "the ground is 66.0 m off the runway laid on it" |
+| The strip left out | – | The test at EHAM and LLMZ |
+| A start with no final put on one | – | Two start tests |
+
+**Gate 4 had a hole.** Its tests compared what's drawn with the runway's `Dress`, and nothing compared the
+`Dress` with the data. A bug there passed. `gate_4_every_end_has_what_its_data_lists` now reads every
+end's codes apart from `Dress::new` and compares them, over the whole database.
+
+### What the lights and paint were built from
+
+- **Paint:** FAA AC 150/5340-1M, and EASA CS-ADR-DSN Issue 7 for ICAO's.
+- **Lights:** AC 150/5340-30J, AC 150/5345-46E and Order JO 6850.2B. ALSF-1 is UFC 3-535-01's, cut at the
+  FAA's 2,400 ft.
+- **Drawn in the US,** by end, the six left out: PAPI, 6,916 ends (P4L 3,466, P2L 2,847, P4R 455, P2R 148).
+  Approach lights, 1,330 (MALSR 849, ALSF-2 176, ALSF-1 126, MALSF 94, MALS 71, SSALR 14).
+- **Listed but not drawn:** 152 ends' approach lights (ODALS 94, SALSF 19, SALS 15, RLLS 11, not
+  standard 11, SSALS 1, SSALF 1), and 582 ends' VASI or other slope lights (VASI 481, the rest 101).
+- **Liberties taken:** half a metre's grace on the touchdown bars' limits, and arrowheads narrowed on
+  runways 30 ft wide. The colors of concrete, gravel, earth and mown grass, and the 15 m scenery
+  margin, are by eye.
+
+### What it does not do, and what it found
+
+1. **The side letter.** On the six, the letter of 04L or 22R is painted beyond the number. The FAA's figure A-1
+   and ICAO's L-1 put it nearest the threshold, as database runways have it. The six aren't changed.
+2. **Height over the ground is over the seabed at sea.** The elevation tiles carry the sea floor, and
+   the sea is drawn over it. Off Svalbard that's 238 m too much. It was so before this part.
+3. **The map's "2 rwy" chips** count runway ends. That's the existing label.
+4. **OurAirports may list airports that have closed.** In the US the FAA's list settles it (229
+   removed). Nothing does elsewhere.
+5. **Ice brakes far too well,** as above.
+6. **Antigravity's stack:** two `Runway {` literals in `vfs-airport/src/kit.rs` need the new field, and its
+   generic kit has to leave out floodlights and beacons where an airport has none. Both wait for
+   the stack to land.
