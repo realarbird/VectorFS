@@ -84,6 +84,6 @@ whose fin is the same). C_n about the center, minus resists the turn:
 | 50° | 0.85 | −0.013 | −0.011 | +0.031 | −0.029 |
 
 - **Our fin resists the turn at least as hard as theirs.** P3 turns at about 0.65.
-- **What's wrong is the wing:** ours drives the turn and theirs resists it, by 0.03 to 0.05 between them. That's several times what the fin or the rudder gives. The lead found this on 23 December (m7-fuselage-crossflow.md), and it stays the first
+- **What's wrong is the wing:** ours drives the turn and theirs resists it, by 0.03 to 0.06 between them. That's several times what the fin or the rudder gives. The lead found this on 23 December (m7-fuselage-crossflow.md), and it stays the first
   suspect for G6.
 - **For the second revision:** nothing changes. Its fin table goes back to 1 by 25°, and what the fin does past that is left as it is.
