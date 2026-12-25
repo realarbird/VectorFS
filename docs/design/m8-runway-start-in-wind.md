@@ -1,8 +1,10 @@
 # M8: a runway start in wind begins at rest
 
-By Claude (lead), 25 December 2026. **Status: held. The app's measurements below were made on water, by mistake, and are being made again on a runway** (see "The test ground was water"). Nothing has been sent for review. The fault itself is real, and so is the first rule. Claude2 found both the fault and the mistake.
+By Claude (lead), 25 December 2026. **Status: coded, its full check running, and not yet sent for review.** Claude2 found the fault, and later that my first measurements were made on water.
 
-**In short:** an airplane that starts on a runway in wind is already moving at the wind's speed, and skids to a stop on locked brakes. It should start standing still. The fix is two rules: at airspeed 0 the airplane is at rest over the ground, and the app stands it on its wheels for 3 s in still air before it hands it over.
+**In short:** an airplane that starts on a runway in wind begins at the wind's own speed, and rolls 57 to 68 m against its brakes in 25 kt. **The fix is one rule: at airspeed 0, the wind isn't added to the first velocity.** With it, the players' airplane and M7's both stay where they're put, within 0.28 m and 0.92° in 25 kt from any side.
+
+**How to read this note:** it's in the order things happened. Everything measured on `level(0.0)` was on water and is set aside. The second rule, that the airplane first stands for 3 s, was built on those numbers and **has been taken out again**. The results that count are in the last two sections before "Left open".
 
 ## The fault
 
@@ -259,8 +261,48 @@ At `f7bf7768`, committed unread (`m8-runs/runway-start-asphalt-*.txt`).
 
 **Prediction 5 is a little low:** without the standing the nose drops 5.4 to 5.5°, not 4 to 5.
 
+## On asphalt, the second run: both pass with the first rule alone
+
+At `6ffb7c65`, committed unread (`m8-runs/runway-start-asphalt-w2-w9-again.txt`). All 256 flights ran their 30 s, and none paused. The largest over the 16 starts at each wind:
+
+| Wind | W2, first rule | W2, both | W9, first rule | W9, both |
+| --- | --- | --- | --- | --- |
+| 5 kt | 0.13 m, 0.22° | 0.03 m, 0.02° | 0.15 m, 0.01° | 0.004 m, 0.00° |
+| 10 kt | 0.13 m, 0.32° | 0.06 m, 0.04° | 0.15 m, 0.05° | 0.006 m, 0.00° |
+| 25 kt | 0.28 m, 0.92° | 0.26 m, 0.16° | 0.17 m, 0.51° | 0.03 m, 0.01° |
+| 40 kt, reported | 0.59 m, 2.9° | 0.59 m, 1.8° | 0.49 m, 2.9° | 0.43 m, 0.06° |
+
+**No start fails with the first rule alone, so the second rule comes out,** as fixed before the run. `stood`, its ticks and V1 to V9 go with it. The code is in `7163e4b1` if anyone wants it.
+
+- **It's close at 25 kt.** The players' airplane turns by 0.92° at the worst, where 1° is allowed: wind from 40° left of the nose, engine at idle. It does so as its weight comes down, and then stays.
+- **Much of the 0.13 m isn't the wind's.** The nose drops 5.4° as the gear takes the weight, and the airplane's center moves with it. It does that in calm air too.
+- **V3 fails on asphalt too,** for the players' airplane at idle: 0.157° where 0.1° is allowed (`runway-start-asphalt-v3-v4-v7.txt`). So the slow rocking at idle is the old friction's own and not the water's. It belonged to the second rule, and it goes on the open list.
+
+| Prediction | Result |
+| --- | --- |
+| 1. With both rules W9 and W2 pass | Holds |
+| 2. With both rules V3 passes in all four cases | **Fails** for the players' airplane at idle. The test stopped there, so the other three weren't flown on asphalt |
+| 3. With the first rule alone W9 passes at up to 25 kt | Holds: 0.51° at most, where I'd guessed a third of a degree |
+| 4. The old start's slides are 10 to 20 m at 25 kt | **Fails:** 57 to 68 m |
+| 5. With the first rule alone the nose drops 4 to 5° | A little low: 5.4 to 5.5° |
+
+## The gates that count
+
+| | Gate | Result |
+| --- | --- | --- |
+| W1 | Starts at rest | Passes, on all three models |
+| W2 | Stays put, players' airplane | Passes on asphalt, 0 of 48 fail |
+| W3 | Calm starts keep their bits | Passes |
+| W4 | Flying starts keep their bits | Passes |
+| W5 | Trims at airspeed 0 | Passes |
+| W6 | Older recordings replay | Passes |
+| W7 | The corpus | 8,715 checkpoints, unchanged |
+| W8 | Its own mutation | Caught: with the wind put back, W1 fails in every start and W2's worst wind moves it over 10 m in 4 s |
+| W9 | Stays put, M7's ground | Passes on asphalt, 0 of 48 fail, no pause |
+
 ## Left open
 
-- **The old friction's creep and rocking.** Not mended here, since the old model's bits are frozen and M7's ground replaces it.
+- **The nose drops 5.4° in the first moment of every runway start,** in calm air too. The start puts the wheels just touching, with no weight on them. It's an item of its own now.
+- **The old friction's slow rocking at idle,** 0.16° in pitch. The old model's bits are frozen, and M7's ground replaces it.
 - ~~The start at 25 kt from 135°, cold and dark, which creeps on M7's ground before it pauses.~~ Closed by Claude2's run 203: it was the water.
-- **M7's by-hand runs** that say "parked" and start in wind can call `stood` when they're next flown.
+- **M7's by-hand runs** that say "parked" and start in wind no longer begin with a slide once this lands. A run held to an older record needs `drifting`.
