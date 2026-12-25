@@ -9,6 +9,7 @@ use super::super::explore7::{qs, strips_read, with_air, with_rates};
 use super::super::gate7::{Sample, flights};
 use super::super::gate7r1::{self, LAST};
 use super::super::geometry::{FIN, TAIL, WING, length};
+use super::super::revision2::{harness, without_them};
 use super::super::spin_diagnosis::{Air, STEADY, Still, still};
 use super::script2::{Stage, TRIALS, fly_2};
 use super::*;
@@ -310,8 +311,9 @@ fn s_the_spin_that_won_t_stop() {
 /// The states are the ones the runs print, and the parts add up to the whole.
 #[test]
 fn the_states_are_the_runs_own() {
+    // Run 15 is older than the second profile revision, so its four tables are left out.
     let env = env();
-    let (h, _) = the_copy(&the_harness()).expect("the copy builds");
+    let (h, _) = the_copy(&harness(without_them)).expect("the copy builds");
     let states = the_44a(&h, &env);
     let (flight, c, x) = &states[3];
     let l = loads(&h, &env, &flight.state, c, Downwash::Lagged(&flight.memory));

@@ -129,6 +129,9 @@ fn behind_the_quarter_chord(
         panel.tip_leading_edge_m[0] += by;
     }
     d.body.drag_point_m[0] += by;
+    if let Some(point) = &mut d.body.side_force_point_m {
+        point[0] += by;
+    }
     d.propwash.hub_m[0] += by;
     let mut copy = Harness::new(a, d)?;
     (copy.settings, copy.propeller) = (h.settings, h.propeller);
