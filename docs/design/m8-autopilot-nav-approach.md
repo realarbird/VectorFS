@@ -64,6 +64,24 @@ pub struct Slope {
 8. **The back course isn't offered.** The FAA lists 219 of its 1,551 localizers as usable from behind. The
    needle leads the wrong way there, so a real autopilot has another button for it (BC).
 
+## With the altitude hold's new law
+
+*(25 December, from the lead's answers. The new law's code isn't reviewed yet; this plans against its note, `m7-altitude-hold.md`.)*
+- **What was wrong for an approach:** the pitch law of today aims at the angle of attack it had when it came on, so at any other airspeed the
+  climb it holds is off by a constant. On a slope that would be a constant height off, since rule 3 only asks for a climb.
+- **The new law** follows the climb's error with a time constant of 5 s, in the vertical speed mode too, so the error should go to nothing. **Measured,
+  says the lead, on code not yet reviewed:** within 14 ft/min of the 500 ft/min asked for, up or down, with the airspeed held; and with the throttle left
+  alone, within 5 ft/min in descents. An approach is a descent, so that's what it needs.
+- **A climb with SPD off may get less than it asks for.** At 90 kt from cruise power 500 ft/min isn't there, on either airplane, and there the law
+  raised the nose until the autopilot let go near 54 kt. The lead is trying a limit on the angle of attack for it. This plan leans on no such climb:
+  NAV holds what's held already, and APR waits for the slope from below at the altitude or vertical speed there is.
+- **It keeps one angle,** in `Autopilot`, which checkpoints clone already. Changing between the vertical modes leaves it alone, so taking the slope
+  doesn't kick.
+- **A guide comes only with the new law.** A recording's header names its law (`autopilotLaw`). One that has a guide and law 1 is refused.
+  That's one more case for gate 3. A flight taken over from an old recording stays on law 1, so there NAV and APR don't arm, and the panel
+  says why.
+- **No code** until that law is on the lane and the lead says so.
+
 **The 20 seconds** come from a point aircraft: five cases at 70 to 120 kt, joining at 30° and 45° from 1 to
 2 NM off, in winds to 20 kt. It never went past the course, and settled within 0.25 dots in 86 to 192 s. 15
 and 30 seconds did as well. At 40 the 120 kt case was still 0.18 dots off in its last minute. That model has
