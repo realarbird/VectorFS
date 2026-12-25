@@ -1,20 +1,22 @@
 //! The solver's jump as a surface's air comes from behind and crosses 180° (docs/design/m7-jump-at-180.md):
-//! run 189's map of it for the whole airplane, runs 190 and 191 on the live airplane, and run 192's wakes, by hand. Reported only.
+//! run 189's map of it for the whole airplane, runs 190 and 191 on the live airplane, run 192's wakes and run 194's controls in a tailwind, by hand. Reported only.
 use std::cell::RefCell;
 
-use vfs_core::flight_model::StripAerodynamicsState;
+use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState, StripControl};
 use vfs_core::math::{DEG, Vec3, add, cross, norm, scale, sub};
 use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{AircraftDefinition, Controls, Weather};
 
-use super::evaluate::{Downwash, Failure, Input, Output, Scratch, Settings, try_evaluate_with, wake};
+use super::evaluate::{
+    Commands, Downwash, Failure, Input, Output, Scratch, Settings, try_evaluate_with, wake,
+};
 use super::explore_r4::{at_the_ground, input, parked};
 use super::fit::optimizer::{in_order, threads};
 use super::flight::Harness;
 use super::gate_a::{released, runway_ready, windy};
 use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, the_harness};
 use super::gate_s::range;
-use super::geometry::{FIN, Prepared, TAIL, WING};
+use super::geometry::{FIN, Prepared, TAIL, WING, prepare};
 use super::live::Admit;
 use super::report4::attitude;
 use super::solve::flow;
@@ -417,5 +419,132 @@ fn how_the_airplanes_stand() {
     for (name, make) in airplanes {
         let [full, light] = [FULL_FUEL, LIGHT_FUEL].map(|fuel| parked_pitch(make(), fuel));
         println!("{name}: pitch {full:+.2}° at full fuel, {light:+.2}° light");
+    }
+}
+
+/// The lead's reading of TN 3361's figure 5 past 90° (docs/design/m7-tn3361-second-read.tsv): α, °, then
+/// c_l, c_d and c_m, a gap in a column filled in a straight line between its own neighbors.
+fn the_reading() -> Vec<[f64; 4]> {
+    let text = include_str!("../../../../docs/design/m7-tn3361-second-read.tsv");
+    let rows: Vec<Vec<Option<f64>>> = text
+        .lines()
+        .filter(|l| l.starts_with(|c: char| c.is_ascii_digit()))
+        .map(|l| {
+            let mut row: Vec<_> = l.split('\t').map(|v| v.trim().parse().ok()).collect();
+            row.resize(4, None);
+            row
+        })
+        .collect();
+    let at = |alpha: f64, k: usize| {
+        let known: Vec<[f64; 2]> =
+            rows.iter().filter_map(|r| Some([r[0].expect("an angle"), r[k]?])).collect();
+        let w = known.windows(2).find(|w| w[0][0] <= alpha && alpha <= w[1][0]).expect("inside the table");
+        w[0][1] + (w[1][1] - w[0][1]) * (alpha - w[0][0]) / (w[1][0] - w[0][0])
+    };
+    rows.iter().map(|r| r[0].expect("an angle")).map(|a| [a, at(a, 1), at(a, 2), at(a, 3)]).collect()
+}
+
+/// `d` with the reading past 90° on every section, and mirrored past −90°. At 180° the lift and the
+/// moment are 0 (docs/design/m7-section-past-90-plan.md).
+fn with_the_reading(d: &StripAerodynamicsDefinition) -> StripAerodynamicsDefinition {
+    let mut d = d.clone();
+    let past: Vec<[f64; 4]> = the_reading().into_iter().filter(|r| r[0] > 90.0).collect();
+    for p in &mut d.polars {
+        let inside = (0..p.alpha_rad.len()).filter(|&i| p.alpha_rad[i].abs() <= 90.0 * DEG + 1e-12);
+        let own = inside.map(|i| [p.alpha_rad[i], p.cl[i], p.cd[i], p.cm_quarter_chord[i]]);
+        let behind = |sign: f64| {
+            past.iter().map(move |&[a, cl, cd, cm]| {
+                if a == 180.0 {
+                    [sign * std::f64::consts::PI, 0.0, cd, 0.0]
+                } else {
+                    [sign * a * DEG, sign * cl, cd, sign * cm]
+                }
+            })
+        };
+        let nodes: Vec<[f64; 4]> = behind(-1.0).rev().chain(own).chain(behind(1.0)).collect();
+        let column = |k: usize| nodes.iter().map(|n| n[k]).collect();
+        (p.alpha_rad, p.cl) = (column(0), column(1));
+        (p.cd, p.cm_quarter_chord) = (column(2), column(3));
+    }
+    d
+}
+
+/// `d` with each control's angle times its ratio for a wind from straight behind (the plan's table). The
+/// trim keeps its own.
+fn with_the_controls_scaled(d: &StripAerodynamicsDefinition) -> StripAerodynamicsDefinition {
+    let mut d = d.clone();
+    for c in d.surfaces.iter_mut().flat_map(|s| &mut s.controls) {
+        c.angle_per_command_rad *= match c.control {
+            StripControl::Flaps | StripControl::Aileron => 0.10,
+            StripControl::Rudder => 0.11,
+            StripControl::Elevator => 0.16,
+            StripControl::Trim => 1.0,
+        };
+    }
+    d
+}
+
+/// Run 194: the stick's and the pedals' moments with the wind from behind, four ways.
+#[test]
+#[ignore = "run 194, the controls in a tailwind, a report: by hand, in release, once"]
+fn the_controls_in_a_tailwind() {
+    let (own, env) = (the_harness(), at_the_ground());
+    let cg = mass_properties(&own.a, FULL_FUEL).cg;
+    let still = input(&own, &env, &parked(&own, &env, -3.95 * DEG, 0.0, 0.0));
+    let still = Input { point: [0.0; 3], rates: [0.0; 3], thrust_n: 0.0, ..still };
+    let d = &own.d;
+    let ways = [
+        ("today's", d.clone()),
+        ("the section alone", with_the_reading(d)),
+        ("the scaling alone", with_the_controls_scaled(d)),
+        ("both", with_the_controls_scaled(&with_the_reading(d))),
+    ]
+    .map(|(name, d)| (name, prepare(&d, own.a.wing_area, own.a.prop_diameter).expect("it prepares")));
+    println!(
+        "the moment about the CG less the neutral controls', N m: the pitch for the elevator's commands"
+    );
+    println!("-1 (down, stick forward) and +1 (up), and the yaw for the rudder's -1 and +1");
+    for (kt, from) in [(10.0, 180.0), (10.0, 150.0), (25.0, 180.0), (25.0, 150.0), (25.0, 0.0)] {
+        println!("{kt} kt from {from}°");
+        let ((s, c), (sp, cp)) = ((from * DEG).sin_cos(), (-3.95 * DEG).sin_cos());
+        let at = Input { velocity: scale([c * cp, s, c * sp], kt * KT), ..still };
+        for (name, p) in &ways {
+            let moment = |commands: Commands| {
+                let mut scratch = Scratch::new(p);
+                let at = Input { commands, ..at };
+                let out = try_evaluate_with(p, &Settings::bounded(), &at, Downwash::Instant, &mut scratch)
+                    .expect("it solves");
+                sub(out.moment, cross(cg, out.force))
+            };
+            let neutral = moment(Commands::default());
+            let elevator = |x: f64| moment(Commands { elevator: x, ..Default::default() })[1] - neutral[1];
+            let rudder = |x: f64| moment(Commands { rudder: x, ..Default::default() })[2] - neutral[2];
+            println!(
+                "  {name:18} elevator {:+8.1} {:+8.1}; rudder {:+8.1} {:+8.1}",
+                elevator(-1.0),
+                elevator(1.0),
+                rudder(-1.0),
+                rudder(1.0)
+            );
+        }
+    }
+}
+
+/// The reading's gaps are filled, and the joined section is one the evaluator takes.
+#[test]
+fn the_reading_goes_in_past_90_only() {
+    let rows = the_reading();
+    assert_eq!((rows.len(), rows[0][0], rows[rows.len() - 1][0]), (30, 90.0, 180.0));
+    let d = the_harness().d;
+    let with = with_the_reading(&d);
+    for (own, p) in d.polars.iter().zip(&with.polars) {
+        let n = p.alpha_rad.len() - 1;
+        assert!(p.alpha_rad.windows(2).all(|w| w[0] < w[1]));
+        assert_eq!((p.alpha_rad[0], p.alpha_rad[n]), (-std::f64::consts::PI, std::f64::consts::PI));
+        assert_eq!((p.cl[0], p.cd[0]), (p.cl[n], p.cd[n]));
+        for (i, a) in own.alpha_rad.iter().enumerate().filter(|(_, a)| a.abs() <= 90.0 * DEG) {
+            let j = p.alpha_rad.iter().position(|b| b == a).expect("our own nodes stay");
+            assert_eq!((own.cl[i], own.cd[i]), (p.cl[j], p.cd[j]));
+        }
     }
 }
