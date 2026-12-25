@@ -1,6 +1,6 @@
 # M7: the strips' second profile revision, as proposed
 
-By Claude2, 25 December 2026. **Status: the sources, numbers, gates and predictions are fixed here, before any code. Not reviewed, and no code is written.** Its reasons are in
+By Claude2, 25 December 2026. **Status: the sources, numbers, gates and predictions are fixed here, before any code. The lead has read it, and its corrections are in ("The lead's reading", at the end). Antigravity hasn't. No code is written.** Its reasons are in
 m7-sideslip-at-full-scale.md, m7-controls-at-the-stall.md and m7-skid-or-roll.md.
 
 **In short:** four changes, each from a measurement and none fitted to a flight.
@@ -26,7 +26,8 @@ The mockup's figures are by eye, good to about 5%. **It had its wheels up and no
 
 ## The changes
 
-u, v and w are the airplane's velocity through the air along its body axes, and α is atan2(w, u). Each table is linear between its points and held at its ends. The new terms are for the
+u, v and w are the airplane's velocity through the air along its body axes, and V its size. **Every table is read at one angle, asin(w/V),** worked out as atan2(w, √(u² + v²)). It's α when there's no sideslip, and 0.04 to 0.18° less at 8° of
+sideslip. With α itself the forces would jump: in a wind from abeam or behind, w crossing zero throws atan2(w, u) from one end of a table to the other. By hand, a parked airplane's push in a 25 kt crosswind would go from 442 to 639 N. Each table is linear between its points and held at its ends. The new terms are for the
 airplane's sideslip only and not for its turning: NASA CR-3246's body gave almost no yaw at any rate (m7-fuselage-crossflow.md).
 
 **1. The body's side force:** −½ρ S |V| v × c. It acts at 13.7% of the mean chord and at the datum's height, where the tunnel took its moments.
@@ -56,13 +57,15 @@ airplane's sideslip only and not for its turning: NASA CR-3246's body gave almos
 
 | Change of c_l,max | 5° | 10° | 15° | 20° | 25° |
 | --- | --- | --- | --- | --- | --- |
-| Ailerons and rudder, with the lift | 0.14 | 0.25 | 0.32 | 0.47 | |
-| Ailerons and rudder, against it | −0.16 | −0.35 | −0.51 | −0.67 | |
+| Ailerons and rudder, with the lift | 0.14 | 0.25 | 0.32 | 0.47 | 0.52 |
+| Ailerons and rudder, against it | −0.16 | −0.35 | −0.51 | −0.67 | −0.76 |
 | Elevator, with the lift | 0.08 | 0.21 | 0.25 | 0.36 | 0.45 |
 | Elevator, against it | −0.18 | −0.37 | −0.55 | −0.76 | **−0.82** |
 
-- **Sources:** ARR L4I11f and ARR L5C01, as m7-controls-at-the-stall.md has them, rounded to 0.01. **One number differs from its trial, −0.82 for −1.07.** The section's curve for 25° ends before its lowest point, so I take the middle of 20° and 30°
-  there.
+- **Sources:** ARR L4I11f and ARR L5C01, as m7-controls-at-the-stall.md has them, rounded to 0.01. The lead read both charts again: every point is within 0.005 (m7-control-limits-second-read.json; it isn't blind, and says so).
+- **The 25° column is for the F 172N copy's rudder.** Our own rudder stops at 16.2° and the ailerons at 20°.
+- **One number sets a measured point aside: −0.82, Estimated, for −1.07.** The section's lowest lift at 25° was measured, −0.001 at −16.1°. It's out of line with its neighbors at 20° and 30° by 0.31, so I take their middle. The tail's own 25° point
+  goes the same way by about 0.10, so part of it may be real. **Gate 7's P3 and the second script fly once with −1.07 too,** reported only.
 - **It works for negative lift too,** with the two rows' places exchanged. Between, over the 5° below the angle of no lift, one side's change gives way to the other's.
 - **Past the strip's own stall it fades to nothing in 10°,** by the same curve as the flaps'. The flaps' own stay as they are, to 90°.
 - **The 10° is Estimated,** from one section: Gregorek's 0.38c aileron, 10° up. Worked by hand on our tail's section, 10° up would take 0.24 at 6° past the stall and 0.10 at 9° past. Measured, it's 0.15 and 0.14.
@@ -91,9 +94,9 @@ airplane's sideslip only and not for its turning: NASA CR-3246's body gave almos
 ## In the code
 
 - `BodyElementDefinition` gains the two tables and the point. `WingBodyInterferenceDefinition` gains the fin's table. `ControlSpanDefinition` gains a table of (deflection, with, against), empty for the flaps and the trim.
-- **All four can be left out.** Without them the evaluator does what it does today, to the bit.
+- **All four can be left out.** Without them the evaluator does what it does today, to the bit, and a field that's left out isn't written, so today's files and digests keep their bytes.
 - C9 stays as it is. New checks refuse a table that isn't increasing, a control's that doesn't start at zero or doesn't reach its travel, and numbers out of bounds.
-- The strips have flown only in tests, so I'd give this no new format version. That's the lead's to say.
+- **No new format version** (the lead). The strips have flown only in tests, and an older build refuses a file with a field that it doesn't know. Once players fly the strips, any later field needs a version.
 
 ## Gates
 
@@ -105,6 +108,8 @@ airplane's sideslip only and not for its turning: NASA CR-3246's body gave almos
 | R4 | The solver | Gate E item 5, B1 and B2 pass with the controls at both stops |
 | R5 | Beside the full-size airplane | Run 143's comparison again: C_n within 4 and C_Y within 12 of the measured at every α from 0 to 18° |
 | R6 | The ailerons | At 16° they give 0.025 to 0.037, where 0.031 is measured |
+| R7 | No jumps | Parked, wind of 15 and 25 kt from every degree around, w from −0.5 to +0.5 m/s in steps of 0.01: no step moves the push, the yaw or the fin's force by over 1% of its largest. **With atan2(w, u) it must fail** |
+| R8 | The file | Without the new fields every strip file and digest keeps its bytes. The build before the change refuses a file with any one of them, by name |
 
 **R5 and R6 aren't blind:** the numbers come from the same report. They show only that the code does what this note says. **The blind test is flight 90,** below, which was flown by an F 172N and isn't used for any number.
 
@@ -114,7 +119,9 @@ airplane's sideslip only and not for its turning: NASA CR-3246's body gave almos
 
 ## Predictions
 
-1. **R1 to R6 pass.** By hand, R5's C_n is +16, +14, +12, +10, +8 and +7 from α 0 to 18°, and its C_Y −104 to −87.
+1. **All pass but R6.** By hand, R5's C_n is +16, +14, +12, +10, +8 and +7 from α 0 to 18°, and its C_Y −104 to −87. Its tightest point is α 4°, 3.6 of the 4 allowed.
+   **R6 should fail, by about 0.001.** I set its band without checking it against run 148, which gave 0.0377 at 16°. I'd have said that the 10° fade brings it down, and it can't: in that run no strip with an aileron was past its stall at 16°, so no fade
+   acts there. The band stays. The ailerons are about 1.2 times too strong at 16°, as they already are at 6 to 12°, and a failure is recorded as that.
 2. **Flight 90, blind:** at α 9° and 17.5° of rudder the yaw balances at 16 to 22° of sideslip. The F 172N held 17 to 23°.
 3. **K2's skid:** 25° of rudder at α 16° balances the yaw at 25 to 40° of sideslip, where it's 15° now.
 4. **The 40 rows** move by under 0.02 u, and the 11 rolls by under 0.5%. All are flown straight.
@@ -136,8 +143,16 @@ airplane's sideslip only and not for its turning: NASA CR-3246's body gave almos
 ## Questions for the review
 
 1. **Does this go in before the real air fit?** The lead says yes. If prediction 4 holds, the fit's rows hardly see it, so nothing is lost but the gates' time.
-2. **Choice A for the fin past 18°?**
-3. **The maximum lift for the ailerons,** from a symmetrical 9% tail, on our cambered 12% wing: is that acceptable as Estimated? The controls' other factors were taken the same way.
-4. **The 10° fade past the stall,** from one section at one deflection: accepted, or left out so that the change ends at the stall?
-5. **The roll from sideslip:** left out until its cause is known. Agreed?
-6. **A second reader:** the lead read the charts for part B. The new numbers were read by me alone.
+2. **Choice A for the fin past 18°?** The lead's choice too.
+3. **Four things as Estimated:** the ailerons' maximum lift from a symmetrical 9% tail; the 10° fade past the stall, from one section at one deflection; the elevator's −0.82; and the body's size against the mockup's, by eye.
+4. **The roll from sideslip:** left out until its cause is known. Agreed?
+
+## The lead's reading
+
+25 December, before any code. It changed five things here:
+
+1. **The tables' angle** was atan2(w, u), which jumps in a wind from abeam or behind. It's asin(w/V) now, and gate R7 is new.
+2. **The reason for −0.82** was wrong. I'd said that the curve ends before its lowest point, and it doesn't. The two flights with −1.07 are new.
+3. **R6** is now predicted to fail, with its band as it was.
+4. **The rudder's row** has its 25° column.
+5. **R8** is new, for the format's two conditions.
