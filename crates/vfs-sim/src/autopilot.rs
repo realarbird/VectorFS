@@ -119,11 +119,11 @@ fn angle_follows() -> f64 {
 /// The pitch the vertical modes may ask for, radians.
 const LOWEST_PITCH: f64 = -10.0 * DEG;
 const HIGHEST_PITCH: f64 = 15.0 * DEG;
-/// Where the airspeed isn't held, [`Law::FollowedAngle`] asks for less of a climb under this, m/s, or
-/// one that the power can't give would take it to the stall.
-const FULL_CLIMB: f64 = 70.0 * KNOT;
-/// And for none here: 1.2 times 48 KIAS, the bottom of the trainer's green arc.
-const NO_CLIMB: f64 = 58.0 * KNOT;
+/// Where the airspeed isn't held, [`Law::FollowedAngle`] keeps to this angle of attack, radians, or a
+/// climb that the power can't give would take it to the stall. It's 62 kt at full weight, flaps up.
+const HIGHEST_ALPHA: f64 = 10.0 * DEG;
+/// The climb it asks for goes from all of it, this far under that angle, to none of it there.
+const CLIMB_FADES: f64 = 3.0 * DEG;
 /// The slowest airspeed a climb's angle is worked out at, m/s.
 const SLOWEST_TAS: f64 = 25.0;
 #[derive(Debug, Clone)]
@@ -247,8 +247,11 @@ impl Autopilot {
             };
             if command.throttle_hold && target_vs > 0.0 {
                 target_vs = clamp(target_vs + 0.6 * min(0.0, s.ias - command.airspeed), -2.0, target_vs);
-            } else if self.law == Law::FollowedAngle && target_vs > 0.0 {
-                target_vs *= clamp((s.ias - NO_CLIMB) / (FULL_CLIMB - NO_CLIMB), 0.0, 1.0);
+            }
+            let guarded = self.law == Law::FollowedAngle && !command.throttle_hold;
+            let room = HIGHEST_ALPHA - s.alpha;
+            if guarded && target_vs > 0.0 {
+                target_vs *= clamp(room / CLIMB_FADES, 0.0, 1.0);
             }
             let climb = fdlibm::atan2(target_vs, max(SLOWEST_TAS, s.tas));
             let aimed = climb + self.alpha;
@@ -258,6 +261,7 @@ impl Autopilot {
             output.elevator = clamp(elevator, -1.0, 1.0);
             if self.law == Law::FollowedAngle {
                 let short = climb - fdlibm::atan2(s.vertical_speed, max(SLOWEST_TAS, s.tas));
+                let short = if guarded { min(short, room) } else { short };
                 // Against a limit it only comes back.
                 let highest = aimed >= HIGHEST_PITCH || pitch >= self.pitch.limit || elevator >= 1.0;
                 let lowest = aimed <= LOWEST_PITCH || pitch <= self.pitch.minimum || elevator <= -1.0;
@@ -285,9 +289,9 @@ mod tests {
 
     const DT: f64 = 1.0 / 120.0;
 
-    /// The kept angle after each of `climbs`, held for 60 s: the climbs flown, m/s, with a level
-    /// altitude hold asked for and the pitch flown always the pitch wanted.
-    fn followed(law: Law, climbs: &[f64]) -> Vec<f64> {
+    /// The kept angle after each of `climbs`, held for 60 s: the climbs flown, m/s, at an angle of attack
+    /// of `alpha`°, with level flight asked for and the pitch flown always the pitch wanted.
+    fn followed(law: Law, climbs: &[f64], alpha: f64) -> Vec<f64> {
         let a = trainer();
         let at = InitialCondition { altitude_msl: 1_000.0, airspeed: 46.0, ..Default::default() };
         let env = EnvironmentSnapshot {
@@ -309,6 +313,7 @@ mod tests {
         let mut after = vec![];
         for climb in climbs {
             s.vertical_speed = *climb;
+            s.alpha = alpha * DEG;
             for _ in 0..7_200 {
                 s.pitch = clamp(ap.alpha, LOWEST_PITCH, HIGHEST_PITCH);
                 ap.update(&mut command, &input, &s, DT).unwrap();
@@ -323,13 +328,16 @@ mod tests {
     /// further, so once the air is still it comes off the limit at once.
     #[test]
     fn the_kept_angle_stops_at_the_pitch_s_limits_and_comes_back() {
-        let [sinking, climbing] = followed(Law::FollowedAngle, &[-5.0, 5.0])[..] else { panic!() };
+        let [sinking, climbing] = followed(Law::FollowedAngle, &[-5.0, 5.0], 3.0)[..] else { panic!() };
         assert!((sinking - 15.0).abs() < 0.01 && (climbing + 10.0).abs() < 0.01, "{sinking} {climbing}");
         // As fast off the limit as onto it: 0.1 m/s at 46 m/s is 0.12°, a 5 s part of it each second.
-        let [_, off] = followed(Law::FollowedAngle, &[-5.0, 0.1])[..] else { panic!() };
+        let [_, off] = followed(Law::FollowedAngle, &[-5.0, 0.1], 3.0)[..] else { panic!() };
         assert!(off < 15.0 - 1.0 && off > 15.0 - 2.0, "{off}");
+        // Sinking, but at 11° of angle of attack, the nose comes down: 1° of it a 5 s part each second.
+        let [slow] = followed(Law::FollowedAngle, &[-0.5], 11.0)[..] else { panic!() };
+        assert!((slow + 1.0).abs() < 0.01, "{slow}");
         // The first law keeps what it had.
-        let [first, then] = followed(Law::KeptAngle, &[-5.0, 5.0])[..] else { panic!() };
+        let [first, then] = followed(Law::KeptAngle, &[-5.0, 5.0], 3.0)[..] else { panic!() };
         assert_eq!(first.to_bits(), then.to_bits());
     }
 }

@@ -202,3 +202,32 @@ it's never more than 20 ft under where it started. Law 1 is beside it, reported.
 **Expected:** the speed settles between 60 and 66 kt with a climb under 250 ft a minute, and AH9 passes. The likeliest failure is the speed dipping under 58 kt on the way, since the fade doesn't look ahead.
 
 **Also flown, reported only:** AH3's seventh failure for 10 minutes more, with the half range of each 30 s, to see whether that swing dies out.
+
+## The fade by airspeed fails (`440bfe77`, committed at `95edb144` before it was read)
+
+**AH9 fails in 11 of 16 flights:** law 2's autopilot still lets go near 54 kt, after 75 to 284 s. The trainer passes in 3 from 90 kt, at 59 to 60 kt, and in 2 from 75 kt both laws let go. **Why:** at 58 kt the fade asks for level flight, and there isn't the power for that either. The slower the airplane,
+the more it needs, so the kept angle goes on rising. A guard has to let the nose come down.
+
+**The slow swing dies out:** 1.17 ft at that point, then 0.08, 0.23 and 0.01 ft in the next three 30 s, and nothing after that. So that failure of AH3's is the bound on a swing that's already ending, and the law is steady there.
+
+## The second try, before its code: guard by the angle of attack
+
+The autopilot reads the angle of attack already. Trimmed level, flaps up:
+
+| | 58 kt | 60 kt | 62 kt | 65 kt | 70 kt | 75 kt | 90 kt |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Trainer, full fuel | 12.0° | 11.0° | 10.1° | 8.9° | 7.2° | 5.8° | 3.0° |
+| Strips, full fuel | 12.2° | 11.1° | 10.2° | 9.0° | 7.3° | 6.0° | 3.1° |
+| Trainer, 20 kg of fuel | 10.4° | 9.5° | 8.7° | 7.6° | 6.0° | 4.8° | 2.3° |
+
+**Where the airspeed isn't held, law 2 does two things, in place of the fade by airspeed:**
+1. **The climb asked for fades** from all of it at an angle of attack of 7° to none at 10°. Only a climb: level flight and descents are asked for as before.
+2. **The kept angle follows the smaller of the climb's error and the room left to 10°.** Past 10° the room is negative, so the nose comes down, and the airplane flies at 10° with whatever climb or descent the power gives.
+
+- **10°** is the last whole degree at which neither airplane's stall reading has begun, with the flaps up. It's 62 kt at full weight. **7°** is 70 kt at full weight, where the user had the switch-on refused below. Being angles, they go with the weight, the bank and the flaps by themselves.
+- **It's steady, by hand:** at 62 kt, holding the angle with a 5 s follow swings with a 40 s period and about 0.4 of critical damping, more with the fade.
+- **It changes idle too.** The airplane glides down at about 62 kt with the autopilot on, where today it lets go near the stall. Below its altitude and with no power, that's the better of the two, but it says nothing to the player, so it's a question for the review.
+- **With the airspeed held nothing changes,** as before.
+
+**AH9 stays as it's written.** **Expected:** no flight lets go, and none is under 58 kt; they settle at 62 to 66 kt. **I expect AH9 to fail on the strips from 75 kt, on its 20 ft:** the strips need a little more power at 62 kt than at 75, so they sink slowly, as they do on law 1 today (60 to 375 ft in the 5 minutes). At idle
+no autopilot lets go in two minutes.

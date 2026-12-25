@@ -569,3 +569,30 @@ fn other_times_to_follow() {
         }
     }
 }
+
+/// Reported only: each airplane trimmed level, its angle of attack and stall value by airspeed.
+#[test]
+#[ignore = "reported only: by hand"]
+fn the_angle_of_attack_by_airspeed() {
+    let _admit = Admit::new();
+    for strips in [false, true] {
+        for (altitude_msl, fuel) in [(0.0, FULL_FUEL), (FT_8000, FULL_FUEL), (0.0, 20.0)] {
+            for kt in [52.0, 54.0, 56.0, 58.0, 60.0, 62.0, 65.0, 70.0, 75.0, 90.0] {
+                let a = if strips { installation(true) } else { trainer_with_systems() };
+                let at = InitialCondition { altitude_msl, ..condition(kt, fuel, 0.0) };
+                match SimulationEngine::new_with_systems(env(), &at, a, SystemsInitialCondition::Running) {
+                    Ok(e) => {
+                        let f = e.snapshot().unwrap().sensors;
+                        println!(
+                            "strips {strips}, {altitude_msl:.0} m, {fuel} kg, {kt} kt: {:.2}°, stall {:.3}, throttle {:.2}",
+                            f.alpha / DEG,
+                            f.stall,
+                            f.throttle
+                        );
+                    }
+                    Err(e) => println!("strips {strips}, {altitude_msl:.0} m, {fuel} kg, {kt} kt: {e}"),
+                }
+            }
+        }
+    }
+}
