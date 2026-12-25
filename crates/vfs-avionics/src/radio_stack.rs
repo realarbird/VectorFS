@@ -535,34 +535,40 @@ pub fn draw_autopilot_lcd(
     let cy = rect.center().y;
     let ap = &readings.autopilot;
 
-    let lat_mode = if !ap.enabled {
-        "MAN"
-    } else if ap.heading_hold {
-        "HDG"
-    } else {
-        "ROL"
+    // What's chosen shows with the autopilot off too, in amber: switching it on flies it.
+    let lat_mode = match (ap.heading_hold, ap.enabled) {
+        (true, _) => "HDG",
+        (false, true) => "---",
+        (false, false) => "MAN",
     };
-    let vert_mode = if !ap.enabled {
-        "---"
-    } else {
-        match ap.vertical_mode {
-            VerticalMode::Altitude => "ALT",
-            VerticalMode::VerticalSpeed => "VS",
-            VerticalMode::Off => "PIT",
-        }
+    let vert_mode = match ap.vertical_mode {
+        VerticalMode::Altitude => "ALT",
+        VerticalMode::VerticalSpeed => "VS",
+        VerticalMode::Off => "---",
     };
     let ap_col = if ap.enabled { palette::LED_GREEN } else { palette::LED_AMBER };
 
-    fonts.draw_mid_bold(scene, lat_mode, rect.x0 + 10.0, cy, (h * 0.42) as f32, ap_col, TextAlign::Left);
-    fonts.draw_mid_bold(
-        scene,
-        if ap.enabled { "AP" } else { "FD" },
-        rect.x0 + w * 0.28,
-        cy,
-        (h * 0.42) as f32,
-        ap_col,
-        TextAlign::Center,
-    );
+    let size = (h * 0.42) as f32;
+    if let Some(lit) = readings.signals.autopilot_off {
+        if lit {
+            fonts.draw_mid_bold(
+                scene,
+                "AP OFF",
+                rect.x0 + 10.0,
+                cy,
+                size,
+                palette::LED_AMBER,
+                TextAlign::Left,
+            );
+        }
+    } else {
+        fonts.draw_mid_bold(scene, lat_mode, rect.x0 + 10.0, cy, size, ap_col, TextAlign::Left);
+        let engaged = if ap.enabled { "AP" } else { "FD" };
+        fonts.draw_mid_bold(scene, engaged, rect.x0 + w * 0.28, cy, size, ap_col, TextAlign::Center);
+    }
+    if ap.throttle_hold {
+        fonts.draw_mid_bold(scene, "SPD", rect.x0 + w * 0.6, cy, size, ap_col, TextAlign::Center);
+    }
     fonts.draw_mid_bold(
         scene,
         vert_mode,

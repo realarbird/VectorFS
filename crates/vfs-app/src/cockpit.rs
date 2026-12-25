@@ -16,6 +16,7 @@ use vfs_model::{
 use vfs_render::glam::DVec3;
 use vfs_render::{Exposure, FrameInputs, Gpu};
 
+use crate::autopilot;
 use crate::panel::{self, Panel};
 use crate::sun;
 
@@ -566,7 +567,11 @@ impl Cockpit {
         let controls = crate::flight::canonical(snapshot.controls, aircraft);
         self.posed = posed(&self.map, joints, &controls, Wiring::of(aircraft, Some(snapshot)));
         let avionics = &self.atlas.avionics;
-        self.map.pose(&mut self.posed, |channel| Knob::of(channel, None)?.stands(avionics));
+        self.map.pose(&mut self.posed, |channel| {
+            autopilot::stands(channel, &snapshot.autopilot)
+                .or_else(|| Knob::of(channel, None)?.stands(avionics))
+        });
+        self.watch_autopilot(snapshot, dt);
         self.controller.set_joints(self.posed.clone());
         self.controller.set_visibility(cockpit_visibility(shown));
         self.controller.set_emission(crate::lights::cockpit(snapshot));
@@ -868,7 +873,7 @@ mod tests {
         Grip::take(&control("pull_alt_static"), &mut input, (0.0, 0.0), wiring).unwrap().release(&mut input);
         assert!(at(&input).alternate_static, "pulled open");
         let disconnect = Grip::take(&control("btn_yoke_ap_disc"), &mut input, (0.0, 0.0), wiring);
-        assert!(disconnect.is_none(), "autopilot controls are not worked from the cockpit yet");
+        assert!(disconnect.is_none(), "the autopilot's controls are the panel's, not a grip's");
 
         // The mixture slides like the throttle: up pushes it in, the wheel moves it by its step.
         let mut mixture = Grip::take(&control("plunger_mixture"), &mut input, (0.0, 0.0), wiring).unwrap();

@@ -43,6 +43,7 @@
 //! (see `crash.rs`), and one on the simulation thread stops the flight with its message rather
 //! than freezing it.
 
+mod autopilot;
 mod bench;
 mod clearing;
 mod cockpit;
@@ -3015,6 +3016,7 @@ impl Shell {
             model.set_windshield_drying(self.windshield_wetness.drying(falling));
         }
         if let Some(cockpit) = &mut self.cockpit {
+            cockpit.presses().into_iter().for_each(|press| flight.send(flight::Command::Press(press)));
             cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
         }
         if let Some(tooltip) = &self.tooltip {

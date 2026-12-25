@@ -20,6 +20,7 @@ use vfs_sim::GroundSolveFailure;
 use vfs_sim::aircraft::{trainer_m7_ground, trainer_m7_ground_wind, trainer_with_systems};
 use vfs_sim::dynamics::PHYSICS_DT;
 use vfs_sim::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
+use vfs_sim::error::SimError;
 use vfs_sim::recording::Recording;
 use vfs_sim::trim::InitialCondition;
 use vfs_sim::validation::{checked_autopilot, checked_weather};
@@ -223,6 +224,8 @@ pub fn canonical(mut controls: Controls, aircraft: &AircraftDefinition) -> Contr
 pub enum Command {
     Weather(Weather),
     Autopilot(AutopilotCommand),
+    /// One of the autopilot's controls, pressed or turned.
+    Press(crate::autopilot::Press),
     /// Replies with everything flown since the start, or why it cannot be replayed.
     Record(Sender<Result<Recording, String>>),
     Replay(Box<Recording>),
@@ -590,6 +593,24 @@ impl Drop for Flight {
     }
 }
 
+/// Gives the autopilot the command that `next` makes of the one it has and the last tick's snapshot,
+/// which is how the engine stands between ticks. It doesn't switch on below 70 kt.
+fn autopiloted(
+    engine: &mut SimulationEngine,
+    shared: &Shared,
+    next: impl FnOnce(AutopilotCommand, &SimulationSnapshot) -> AutopilotCommand,
+) -> Result<(), SimError> {
+    let latest = lock(&shared.latest);
+    let (snapshot, _) =
+        latest.as_ref().ok_or(SimError::InvalidInput("an autopilot command before a tick"))?;
+    let next = next(engine.ap, snapshot);
+    if crate::autopilot::too_slow(&engine.ap, &next, snapshot) {
+        return Err(SimError::InvalidInput("the autopilot switched on below 70 kt"));
+    }
+    engine.ap = checked_autopilot(&next)?;
+    Ok(())
+}
+
 /// Applies one command between ticks. A refused one leaves a notice rather than stopping flight.
 fn apply(
     engine: &mut SimulationEngine,
@@ -601,7 +622,12 @@ fn apply(
         Command::Weather(weather) => {
             checked_weather(&weather).map(|weather| engine.environment.weather = weather).err()
         }
-        Command::Autopilot(autopilot) => checked_autopilot(&autopilot).map(|ap| engine.ap = ap).err(),
+        // A replay flies what its recording holds, and would end elsewhere with this.
+        Command::Autopilot(_) | Command::Press(_) if replay.is_some() => {
+            Some(SimError::InvalidInput("autopilot command during a replay"))
+        }
+        Command::Autopilot(autopilot) => autopiloted(engine, shared, |_, _| autopilot).err(),
+        Command::Press(press) => autopiloted(engine, shared, |ap, snapshot| press.on(ap, snapshot)).err(),
         Command::Record(reply) => {
             let _ = reply.send(engine.recording().map_err(|error| error.to_string()));
             None
@@ -2201,6 +2227,233 @@ mod tests {
             let ticks = flight.replays_exactly().expect("runway ready flight replays");
             assert!(ticks >= 120, "{icao} {runway} {model:?}: only {ticks} ticks recorded");
             eprintln!("runway_ready replay {icao} {runway} {model:?}: {ticks} ticks replayed bit for bit");
+        }
+    }
+
+    /// The trainer at 85 kt over level ground, released and with its controls where they trimmed.
+    fn airborne(surface: &Arc<SurfaceSnapshot>) -> (SimulationEngine, Shared) {
+        airborne_at(surface, 85.0)
+    }
+
+    /// As much at `knots`, indicated.
+    fn airborne_at(surface: &Arc<SurfaceSnapshot>, knots: f64) -> (SimulationEngine, Shared) {
+        let start = InitialCondition {
+            lat: LAT,
+            lon: LON,
+            altitude_msl: 2_600.0,
+            airspeed: knots * KNOT,
+            ..InitialCondition::default()
+        };
+        let running = SystemsInitialCondition::Running;
+        let (mut engine, _) = engine(environment(surface), &start, running, Model::Systems).expect("engine");
+        let shared = Shared::default();
+        apply(&mut engine, &mut None, &shared, Command::Begin);
+        *lock(&shared.controls) = engine.controls;
+        ticked(&mut engine, surface, &shared, 10);
+        (engine, shared)
+    }
+
+    /// Gate 4 of docs/design/m8-autopilot-buttons.md: where the simulation refuses AP, it's off, and
+    /// the label says why.
+    #[test]
+    fn a_refused_autopilot_shows_as_refused_and_why() {
+        use crate::autopilot::{Control, Press, Watch};
+        use vfs_avionics::PanelPower;
+        let surface = Arc::new(level(2000.0));
+        let trainer = trainer_with_systems();
+        let definition = trainer.systems.as_ref().expect("systems");
+        let breaker =
+            definition.electrical.circuits.iter().find(|c| c.id == "autopilot").expect("its breaker");
+        let refused = |engine: &mut SimulationEngine, shared: &Shared| {
+            let mut watch = Watch::default();
+            watch.pressed(Press::On);
+            apply(engine, &mut None, shared, Command::Press(Press::On));
+            let mut flashed = false;
+            for (snapshot, _) in ticked(engine, &surface, shared, ticks(1.0)) {
+                assert!(!snapshot.autopilot.enabled);
+                let systems = snapshot.systems.as_ref().expect("systems");
+                let power = PanelPower::of_systems(systems, Some(definition)).expect("circuits");
+                watch.look(&snapshot, power, PHYSICS_DT);
+                flashed |= watch.flash().is_some();
+            }
+            assert!(flashed, "within a second");
+            Control::Engage.says(&engine.ap, &watch, |heading| heading)
+        };
+        let (mut engine, _, shared, _) = started_cold(Model::Systems, &surface, 1.0);
+        // The avionics switch is still off: no power. With it on, it's the ground.
+        assert_eq!(refused(&mut engine, &shared), "refused, it has no power");
+        lock(&shared.controls).systems.as_mut().expect("systems").electrical.avionics_master = true;
+        ticked(&mut engine, &surface, &shared, 10);
+        assert_eq!(refused(&mut engine, &shared), "refused, the wheels are on the ground");
+        for master in [false, true] {
+            let (mut engine, shared) = airborne(&surface);
+            let mut controls = *lock(&shared.controls);
+            let electrical = &mut controls.systems.as_mut().expect("systems").electrical;
+            if master {
+                (electrical.master_battery, electrical.master_alternator) = (false, false);
+            } else {
+                electrical.breakers_closed &= !(1 << breaker.slot);
+            }
+            *lock(&shared.controls) = controls;
+            ticked(&mut engine, &surface, &shared, 10);
+            assert_eq!(refused(&mut engine, &shared), "refused, it has no power", "master {master}");
+        }
+        let (flight, ..) = failing(Fault::Error);
+        flight.send(Command::Press(Press::On));
+        let mut watch = Watch::default();
+        watch.pressed(Press::On);
+        for _ in 0..12 {
+            std::thread::sleep(Duration::from_millis(50));
+            let snapshot = flight.snapshot().expect("the last one");
+            assert!(!snapshot.autopilot.enabled);
+            watch.look(&snapshot, PanelPower { autopilot: true, ..PanelPower::default() }, 0.05);
+        }
+        let label = Control::Engage.says(&AutopilotCommand::default(), &watch, |heading| heading);
+        assert_eq!((label.as_str(), watch.flash().is_some()), ("refused, the flight has stopped", true));
+    }
+
+    /// Gate 8: below 70 KIAS neither the button nor the overlay switches it on, and at 70 both do.
+    #[test]
+    fn the_autopilot_needs_seventy_knots_to_come_on_and_none_to_stay() {
+        use crate::autopilot::{Control, Press, Watch};
+        use vfs_avionics::PanelPower;
+        use vfs_core::types::VerticalMode;
+        let surface = Arc::new(level(2000.0));
+        let reads = |snapshot: &SimulationSnapshot| {
+            let lines = snapshot.systems.as_ref().and_then(|s| s.pitot_static.as_ref());
+            lines.expect("its instruments").indicated_airspeed_mps / KNOT
+        };
+        let level_off = AutopilotCommand {
+            enabled: true,
+            heading_hold: true,
+            vertical_mode: VerticalMode::VerticalSpeed,
+            ..AutopilotCommand::default()
+        };
+        for command in [Command::Press(Press::On), Command::Autopilot(level_off)] {
+            let button = matches!(command, Command::Press(_));
+            let sent = || if button { Command::Press(Press::On) } else { Command::Autopilot(level_off) };
+            let (mut engine, shared) = airborne_at(&surface, 68.0);
+            let slow = reads(&lock(&shared.latest).clone().expect("a tick").0);
+            assert!((65.0..70.0).contains(&slow), "{slow}");
+            let (before, mut watch) = (engine.ap, Watch::default());
+            watch.pressed(Press::On);
+            apply(&mut engine, &mut None, &shared, sent());
+            assert_eq!(engine.ap, before);
+            assert!(lock(&shared.notice).take().is_some_and(|notice| notice.contains("70 kt")));
+            for (snapshot, _) in ticked(&mut engine, &surface, &shared, ticks(1.0)) {
+                assert!(!snapshot.autopilot.enabled);
+                watch.look(&snapshot, PanelPower { autopilot: true, ..PanelPower::default() }, PHYSICS_DT);
+            }
+            assert!(watch.flash().is_some());
+            assert_eq!(
+                Control::Engage.says(&engine.ap, &watch, |heading| heading),
+                "refused, it needs 70 kt"
+            );
+
+            let (mut engine, shared) = airborne_at(&surface, 72.0);
+            let fast = reads(&lock(&shared.latest).clone().expect("a tick").0);
+            assert!((70.0..75.0).contains(&fast), "{fast}");
+            apply(&mut engine, &mut None, &shared, sent());
+            assert!(engine.ap.enabled);
+            // The power comes off, and it holds on as it slows. So does a command for one that's on.
+            lock(&shared.controls).throttle = 0.0;
+            let slowed = (0..60).find_map(|_| {
+                let (snapshot, _) = ticked(&mut engine, &surface, &shared, ticks(1.0)).pop().expect("ticks");
+                assert!(snapshot.autopilot.enabled, "at {:.0} kt", reads(&snapshot));
+                (reads(&snapshot) < 65.0).then_some(())
+            });
+            assert!(slowed.is_some(), "it never slowed");
+            let again = Command::Autopilot(engine.ap);
+            apply(&mut engine, &mut None, &shared, again);
+            assert!(engine.ap.enabled && lock(&shared.notice).is_none());
+        }
+    }
+
+    /// Gate 5: the pilot takes the yoke while knobs are turned, and it stays off.
+    #[test]
+    fn a_knob_turned_as_the_autopilot_drops_out_never_switches_it_on_again() {
+        use crate::autopilot::{Press, Watch};
+        let surface = Arc::new(level(2000.0));
+        let knobs = [
+            Press::TurnBug(1.0),
+            Press::Select { clicks: 1, step: 30.48 },
+            Press::Climb(1),
+            Press::Heading,
+            Press::Altitude,
+            Press::VerticalSpeed,
+            Press::Airspeed,
+        ];
+        for press in knobs {
+            let (mut engine, shared) = airborne(&surface);
+            apply(&mut engine, &mut None, &shared, Command::Press(Press::On));
+            let flying = ticked(&mut engine, &surface, &shared, ticks(1.0));
+            assert!(flying.iter().all(|(s, _)| s.autopilot.enabled));
+            let (mut dropped, mut watch) = (None, Watch::default());
+            for tick in 0..40 {
+                if tick == 10 {
+                    lock(&shared.controls).aileron += 0.5;
+                }
+                apply(&mut engine, &mut None, &shared, Command::Press(press));
+                assert_eq!(*lock(&shared.notice), None, "{press:?} is taken");
+                let (snapshot, _) = ticked(&mut engine, &surface, &shared, 1).remove(0);
+                watch.look(&snapshot, vfs_avionics::PanelPower::default(), PHYSICS_DT);
+                if !snapshot.autopilot.enabled {
+                    dropped = dropped.or(Some(tick));
+                }
+                assert_eq!(snapshot.autopilot.enabled, dropped.is_none(), "{press:?} at tick {tick}");
+                assert_eq!(watch.flash().is_some(), dropped.is_some(), "{press:?} at tick {tick}");
+            }
+            assert_eq!(dropped, Some(10), "{press:?}");
+        }
+    }
+
+    /// Gate 6: a flight with every control used replays to the bit, one input a press, and what's
+    /// pressed during the replay changes nothing.
+    #[test]
+    fn the_autopilot_s_buttons_replay_and_a_replay_ignores_them() {
+        use crate::autopilot::Press;
+        let surface = Arc::new(level_around(2000.0, 3));
+        let (mut engine, shared) = airborne(&surface);
+        let presses = [
+            Press::On,
+            Press::TurnBug(20.0),
+            Press::Climb(1),
+            Press::Airspeed,
+            Press::Altitude,
+            Press::Select { clicks: 2, step: 30.48 },
+            Press::VerticalSpeed,
+            Press::Climb(-1),
+            Press::Heading,
+            Press::Heading,
+            Press::Off,
+            Press::On,
+        ];
+        for press in presses {
+            apply(&mut engine, &mut None, &shared, Command::Press(press));
+            ticked(&mut engine, &surface, &shared, ticks(2.0));
+        }
+        let live = lock(&shared.latest).clone().expect("published").0;
+        assert!(live.autopilot.enabled, "still flying: {:?}", live.autopilot);
+        let recording = recorded(&mut engine, &shared);
+        assert!(recording.body.events.len() <= presses.len() + 1, "{} inputs", recording.body.events.len());
+        for meddling in [false, true] {
+            let mut replay = None;
+            apply(&mut engine, &mut replay, &shared, Command::Replay(Box::new(recording.clone())));
+            shared.held.store(false, Ordering::Release);
+            let mut count = 0;
+            while !shared.held.load(Ordering::Acquire) {
+                if meddling && count % 50 == 0 {
+                    apply(&mut engine, &mut replay, &shared, Command::Press(presses[count / 50 % 12]));
+                    apply(&mut engine, &mut replay, &shared, Command::Autopilot(AutopilotCommand::default()));
+                    assert!(lock(&shared.notice).as_ref().is_some_and(|notice| notice.contains("replay")));
+                }
+                tick(&mut engine, &mut replay, &surface, &shared).expect("replayed");
+                count += 1;
+                assert!(count <= recording.header.ticks as usize, "the replay runs on");
+            }
+            let again = lock(&shared.latest).clone().expect("published").0;
+            assert_eq!(count, recording.header.ticks as usize);
+            assert_eq!(format!("{:?}", again.state), format!("{:?}", live.state), "meddling {meddling}");
         }
     }
 }

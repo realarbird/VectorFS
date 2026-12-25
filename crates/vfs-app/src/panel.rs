@@ -20,6 +20,7 @@ use vfs_world::magnetic::{Field, MagneticModel};
 use vfs_world::radio::{Course, InUse, Place};
 use vfs_world::stations::{LandingAid, stations, table::Marker, table::StationRow};
 
+use crate::autopilot::{Control, Press, Watch};
 use crate::cockpit::Cockpit;
 use crate::places;
 
@@ -59,10 +60,20 @@ pub struct Panel {
     marker: Option<Marker>,
     /// Where the map's airports were last looked up from.
     looked_from: Option<Geodetic>,
+    /// What the autopilot's controls have asked for and isn't sent yet.
+    presses: Vec<Press>,
+    watch: Watch,
+}
+
+/// Whose a control of the panel's is.
+#[derive(Clone, Copy)]
+enum Part {
+    Avionics(Knob),
+    Autopilot(Control),
 }
 
 struct Held {
-    knob: Knob,
+    part_of: Part,
     interaction: Interaction,
     cursor: (f64, f64),
     /// Part of a click dragged so far.
@@ -142,6 +153,7 @@ impl Panel {
                 slope_dots: heard.slope,
                 dme: heard.distance.map(|dme| (dme.ident.to_owned(), dme.metres / NM)),
             },
+            autopilot_off: None,
         }
     }
 
@@ -255,6 +267,7 @@ fn localizer(ident: &str, runway: &str) -> Option<&'static LandingAid> {
 /// Steps the panel's outside world: what it hears, and what its map shows.
 pub fn listen(panel: &mut Panel, atlas: &mut CockpitAvionicsAtlas, snapshot: &SimulationSnapshot) {
     atlas.readings.signals = panel.signals(snapshot, &atlas.avionics);
+    atlas.readings.signals.autopilot_off = panel.watch.flash();
     panel.marker = stations().marker(&place(snapshot));
     if let Some(airports) = panel.airports(snapshot.sensors.location) {
         atlas.airports = airports;
@@ -265,6 +278,11 @@ impl Panel {
     /// Takes hold of `control` at window point `at` if it's the panel's, pressing a button.
     fn press(&mut self, avionics: &mut AvionicsState, control: &Interaction, at: (f64, f64)) -> Pressed {
         self.release(avionics);
+        if let Some(button) = Control::of(control) {
+            self.ask(button.press(self.watch.is_on()));
+            self.hold(Part::Autopilot(button), control, at);
+            return Pressed::Panel;
+        }
         let Some(knob) = knob(control) else {
             return if on_panel(control) { Pressed::Panel } else { Pressed::Elsewhere };
         };
@@ -272,27 +290,68 @@ impl Panel {
         if knob == Knob::DirectTo {
             return Pressed::DirectTo;
         }
-        self.held = Some(Held { knob, interaction: control.clone(), cursor: at, part: 0.0 });
+        self.hold(Part::Avionics(knob), control, at);
         Pressed::Panel
+    }
+
+    fn hold(&mut self, part_of: Part, control: &Interaction, at: (f64, f64)) {
+        self.held = Some(Held { part_of, interaction: control.clone(), cursor: at, part: 0.0 });
+    }
+
+    /// Keeps what the autopilot is asked for until it's sent.
+    fn ask(&mut self, press: Option<Press>) {
+        if let Some(press) = press {
+            self.watch.pressed(press);
+            self.presses.push(press);
+        }
     }
 
     /// Turns the knob the mouse holds as it moves to `to`, right for clockwise.
     fn drag(&mut self, avionics: &mut AvionicsState, to: (f64, f64), fine: bool) {
         let Some(held) = &mut self.held else { return };
-        let click = if held.knob.has_positions() { POSITION_PX } else { CLICK_PX };
+        let positions = matches!(held.part_of, Part::Avionics(knob) if knob.has_positions());
+        let click = if positions { POSITION_PX } else { CLICK_PX };
         held.part += (to.0 - held.cursor.0) / click;
         held.cursor = to;
         let clicks = held.part.trunc();
         held.part -= clicks;
         if clicks != 0.0 {
-            held.knob.turn(avionics, clicks as i32, step(&held.interaction, fine));
+            let (clicks, step) = (clicks as i32, step(&held.interaction, fine));
+            match held.part_of {
+                Part::Avionics(knob) => knob.turn(avionics, clicks, step),
+                Part::Autopilot(control) => self.ask(control.turn(clicks, step)),
+            }
         }
     }
 
     fn release(&mut self, avionics: &mut AvionicsState) {
-        if let Some(held) = self.held.take() {
-            held.knob.release(avionics);
+        if let Some(Held { part_of: Part::Avionics(knob), .. }) = self.held.take() {
+            knob.release(avionics);
         }
+    }
+
+    /// Turns `control` by `notches` of the mouse wheel, up for clockwise, if it's the panel's.
+    fn scroll(
+        &mut self,
+        avionics: &mut AvionicsState,
+        control: &Interaction,
+        notches: f64,
+        fine: bool,
+    ) -> bool {
+        let Some(button) = Control::of(control) else { return scroll(avionics, control, notches, fine) };
+        self.ask(button.turn(whole(notches), step(control, fine)));
+        true
+    }
+}
+
+/// The clicks in `notches` of the mouse wheel: at least one, if it moved.
+fn whole(notches: f64) -> i32 {
+    if notches == 0.0 || !notches.is_finite() {
+        0
+    } else if notches.abs() < 1.0 {
+        notches.signum() as i32
+    } else {
+        notches.round() as i32
     }
 }
 
@@ -306,12 +365,12 @@ fn direct(place: &AirportChoice, here: Geodetic) -> DirectTo {
     }
 }
 
-/// Turns `control` by `notches` of the mouse wheel, up for clockwise, if it's the panel's.
+/// Turns `control` by `notches` of the mouse wheel, if it's the avionics'.
 fn scroll(avionics: &mut AvionicsState, control: &Interaction, notches: f64, fine: bool) -> bool {
     let Some(knob) = knob(control) else { return on_panel(control) };
-    let clicks = if notches.abs() < 1.0 { notches.signum() } else { notches.round() };
-    if notches != 0.0 && clicks.is_finite() {
-        knob.turn(avionics, clicks as i32, step(control, fine));
+    let clicks = whole(notches);
+    if clicks != 0 {
+        knob.turn(avionics, clicks, step(control, fine));
         // The wheel can't hold a switch where it springs back from.
         knob.release(avionics);
     }
@@ -361,7 +420,17 @@ impl Cockpit {
     }
 
     pub fn scroll_panel(&mut self, control: &Interaction, notches: f64, fine: bool) -> bool {
-        scroll(&mut self.atlas.avionics, control, notches, fine)
+        self.panel.scroll(&mut self.atlas.avionics, control, notches, fine)
+    }
+
+    /// What the autopilot's controls have asked for since the last call.
+    pub fn presses(&mut self) -> Vec<Press> {
+        std::mem::take(&mut self.panel.presses)
+    }
+
+    /// Watches whether the simulation has the autopilot on, whichever view is shown.
+    pub fn watch_autopilot(&mut self, snapshot: &SimulationSnapshot, dt: f64) {
+        self.panel.watch.look(snapshot, self.atlas.readings.power, dt);
     }
 
     /// What the panel's radios say.
@@ -375,6 +444,12 @@ impl Cockpit {
     }
 
     pub fn describe_panel(&self, control: &Interaction) -> Option<String> {
+        if let Some(button) = Control::of(control) {
+            let readings = &self.atlas.readings;
+            let magnetic = |heading| readings.signals.magnetic(heading);
+            let says = button.says(&readings.autopilot, &self.panel.watch, magnetic);
+            return Some(format!("{}: {says}", control.label));
+        }
         describe(&self.atlas.avionics, control)
     }
 }
@@ -690,6 +765,44 @@ mod tests {
         let mut avionics = AvionicsState::default();
         assert!(!scroll(&mut avionics, throttle, 1.0, false) && describe(&avionics, throttle).is_none());
         assert_eq!(Panel::default().press(&mut avionics, throttle, (0.0, 0.0)), Pressed::Elsewhere);
+    }
+
+    /// Gate 2 of docs/design/m8-autopilot-buttons.md: the mouse on each of the autopilot's controls
+    /// asks for something, once.
+    #[test]
+    fn the_autopilot_s_controls_are_pressed_turned_and_dragged() {
+        let map = InteractionMap::trainer180();
+        let (mut buttons, mut knobs) = (0, 0);
+        for (node, control) in map.nodes.iter().filter(|(_, c)| c.domain == "autopilot") {
+            let mut avionics = AvionicsState::default();
+            let mut panel = Panel::default();
+            let mut asked = |work: &mut dyn FnMut(&mut Panel, &mut AvionicsState)| {
+                work(&mut panel, &mut avionics);
+                panel.release(&mut avionics);
+                std::mem::take(&mut panel.presses)
+            };
+            let pressed = asked(&mut |panel, avionics| {
+                assert_eq!(panel.press(avionics, control, (0.0, 0.0)), Pressed::Panel, "{node}");
+            });
+            let turned = asked(&mut |panel, avionics| assert!(panel.scroll(avionics, control, -1.0, false)));
+            let dragged = asked(&mut |panel, avionics| {
+                panel.press(avionics, control, (0.0, 0.0));
+                panel.presses.clear();
+                panel.drag(avionics, (-55.0, 0.0), true);
+            });
+            assert_eq!(avionics, AvionicsState::default(), "{node}");
+            if pressed.is_empty() {
+                knobs += 1;
+                let (coarse, fine) = (step(control, false), step(control, true));
+                let button = Control::of(control).unwrap();
+                assert_eq!(turned, Vec::from_iter(button.turn(-1, coarse)), "{node}");
+                assert_eq!(dragged, Vec::from_iter(button.turn(-5, fine)), "{node}");
+            } else {
+                buttons += 1;
+                assert_eq!((pressed.len(), turned.len(), dragged.len()), (1, 0, 0), "{node}");
+            }
+        }
+        assert_eq!((buttons, knobs), (8, 2));
     }
 
     /// The Morse in `sound` at `hz`, as letters, each ident's from when it starts, seconds.
