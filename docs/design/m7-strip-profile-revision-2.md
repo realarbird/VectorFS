@@ -114,7 +114,7 @@ airplane's sideslip only and not for its turning: NASA CR-3246's body gave almos
 
 ## Predictions
 
-1. **R1 to R6 pass.** By hand, R5's C_n is +16, +14, +12, +10, +8 and +7 from α 0 to 18°, and its C_Y −104 to −86.
+1. **R1 to R6 pass.** By hand, R5's C_n is +16, +14, +12, +10, +8 and +7 from α 0 to 18°, and its C_Y −104 to −87.
 2. **Flight 90, blind:** at α 9° and 17.5° of rudder the yaw balances at 16 to 22° of sideslip. The F 172N held 17 to 23°.
 3. **K2's skid:** 25° of rudder at α 16° balances the yaw at 25 to 40° of sideslip, where it's 15° now.
 4. **The 40 rows** move by under 0.02 u, and the 11 rolls by under 0.5%. All are flown straight.
