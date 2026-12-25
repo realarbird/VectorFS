@@ -305,7 +305,55 @@ Its growth in C_m over its growth in C_N, ours for the wing alone and the tunnel
 
 **Offered for review, no code outside a test:**
 1. **A tailplane strip past its stall takes the whole wind's pressure at the wind's true angle to it.** The source is TN 2445. The fade over 5° is a choice (its plate takes about 7° and its 0012 about 4°).
-2. **Which wind: I'd take the oncoming one,** without the wing's and tail's induced flow. TN 2445 measured over the free wind, as the lead pointed out. Run 152 prints both by strip. The induced flow raises the pressure's ratio by 3% at α 40°, 5% at 50°, 7% at 60° and 10% at 90° on
+2. **Which wind: I'd take the oncoming one,** which has the wing's downwash in it and not the tail's own induced flow. TN 2445 measured over the free wind, as the lead pointed out. Run 152 prints both by strip. The induced flow raises the pressure's ratio by 3% at α 40°, 5% at 50°, 7% at 60° and 10% at 90° on
    average, and by up to a third at a tip. **The test above had it in,** so the rule as offered is a little weaker than what was run. It hasn't been run that way, and it's chosen on the source and not on the balance.
 3. **The fin needs two things together,** this rule and the tailplane's shielding, and each alone makes it worse. CR-3097 now gives the shielding: 35% at α 30°, 70% at 40° and 80% at 50 to 55°, in the fast turn. Our rudder's effect in a spin depends on both.
 4. **The solve isn't touched,** and no flight without a stalled tail strip moves by a bit. The handbook rows and every gate would have to be rerun to show it.
+
+## The flights: planned and predicted before their code
+
+The lead agreed to these on 25 December, with conditions that are all in here: test-only, reported only, on every spin entry of gate 7, and with the fin as a third arm. **Nothing here can pass or fail G6.** It stays failed as recorded until a reviewed change to the profile and a new run of the gate.
+
+**The rule, exactly as offered.** A tail strip past its stall has today's section force and moment multiplied by R·C_N(γ)/C_N(α), coming in over 5°:
+- R is the whole wind's pressure over the part across the span, both from the oncoming wind. That's the free wind, the turning, the propwash and the wing's downwash, without the tail's own induced flow.
+- α is the strip's own angle, with the elevator's effect in it, and sin γ = sin α/√R.
+
+**It was chosen after run 152,** which only printed R both ways, and because of how TN 2445 measured. It's not a third form tried on the balance.
+
+**First, parts A, B and C again** with this rule, once. Then the flights.
+
+**Flown:** all 27 of gate 7 revision 1's flights, by its own script and pilot, at its own fuels, on today's profile, in three arms:
+
+| Arm | The rule is on | |
+| --- | --- | --- |
+| 1 | Nothing | Must repeat run 125's summaries line for line, or the run is void |
+| 2 | The tail | What's offered |
+| 3 | The tail and the fin | **Known to be wrong,** as nothing shields the fin. It shows how far the answer leans on leaving the fin out |
+
+**Also printed for each flight:** how many of its strip evaluations were past the stall on the tail and on the fin, how many evaluations the solver refused (each would pause the game), its largest residual against the limit of 1e-6, and a digest of every evaluation.
+
+**The same to the bit:** a flight with no tail strip past its stall in arm 1 must have arm 1's digest in arm 2. The same goes for arm 3 with no fin strip past its stall either. The calibration's 40 handbook rows are digested with the rule off and on, and their values aren't printed.
+
+**Predicted:**
+1. The tail comes out 1 to 5% weaker than in run 151: −0.73 to −0.755 at α 50° and 0.85, and −1.03 to −1.08 at 90° and 0.75. P3's last C_m with the tail alone is −0.57 to −0.60, and the stick's effect 0.16 to 0.19.
+2. The solver refuses nothing in any arm.
+3. **Arm 2: P3 stops,** but takes more than one turn, so it would still fail G6's limit. P7, the same entry held for three turns, stops too.
+4. Arm 2: P4 stops in fewer than its 1.44 turns. P1 and P2 still pass G5 and G6.
+5. **Arm 3: P3 stops in fewer turns than in arm 2,** since the fin's resistance goes up by about half.
+6. G5 holds for P1 to P4 in both arms.
+7. At least 10 of the 15 S and B stalls never stall a tail strip, and all of those are the same to the bit. So are the 40 rows.
+
+I'm least sure of 3. In the G6 diagnosis more stick also pushed the nose down harder, and it made P1, P2 and P4 worse: they left the stall at once and the recovery's rudder then turned them in the dive.
+
+**What each result means:**
+
+| P1 to P4, by G5 and G6's limits | Then |
+| --- | --- |
+| Arm 2 passes all four, and so does arm 3 | The tail's missing wind was what held P3. The rule goes for review with these flights, and the fin's shielding is work for later |
+| P3 stops in arm 2 and in arm 3, but not all four pass in arm 2 | The rule helps P3 and isn't a cure. It goes for review on its source, with every flight that got worse named first |
+| P3 stops in arm 2 and not in arm 3, or in arm 3 and not in arm 2 | **The answer leans on the fin, which we know is wrong.** Nothing is claimed for the spin. The shielding comes next and goes in the same request |
+| P3 stops in neither | The tail isn't the cure. The rule can still go for review on its source, and I'd look next at the wing's force before it turns |
+| Any flight in arm 2 ends in a refused solve | That flight's result doesn't count, and the rule isn't offered until I know why |
+| A flight or a row that should be the same to the bit isn't | The code is wrong. The run is void, and both are said |
+
+"P3 stops" means that the script's own test finds the rotation stopped within its 20 s. The rule isn't changed after this, whatever comes out.
