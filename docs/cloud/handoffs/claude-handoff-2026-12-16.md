@@ -345,8 +345,9 @@ Claude chats at work. The split:
   - **The airport kit's fix is on the lane** (`2fccd4b0`, 25 December, 07:57 UTC; `21725b99`, `7f8f707a` and `bbf5dce6`). Claude3 reviewed it, by the user's word, and approved it
     once one finding was fixed: 384 lit US airports got a beacon tower where the FAA lists none. Antigravity is skipping `117d38d8`, by the user's word to it. Full verify on `bbf5dce6`, the
     lane's code with part B and the profile revision in it: 84 results, 1,509 passed, 0 failed, 140 ignored; the cross-check is clean for Windows and macOS.
-    **Both reviews the user had main wait for are in, so ask the user about main.** Main is at `3dbe8367`.
-  - **Next onto the lane: the gray ground's fix** (Claude3's `9f4bdf20`, m8-imagery-gaps.md, read and approved by the lead), once its full verify passes. The user has the before and after pictures.
+    Both reviews the user had main wait for are in. **The user on main, 25 December, 08:00 UTC** (relayed): "say after the gray", their answer to moving it now or after the gray
+    ground's fix. So once that fix has passed and is on the lane, tell the user what was found and ask for the go before pushing main. If it fails, main stays at `3dbe8367`.
+  - **Next onto the lane: the gray ground's fix** (Claude3's `9f4bdf20`, m8-imagery-gaps.md, read and approved by the lead), once its full verify passes. On the lane it's `cec61fee`, local in /home/user/vfs-land, its checks running since 08:00 UTC. The user has the before and after pictures.
   - **The strips' profile revision is coded and flown** (m7-strip-profile-revision.md, "As run"), clean at `d1c513de` (`0d054bd1`'s code, with its
     note corrected). Two by-hand gates fail. **Step 6's T3** is the next item, and **gate 7 revision 1 fails on G6:** at light fuel P3 never stops spinning and P4 takes 1.44 turns. The gate's
     pilot isn't the cause. The F 172N's 20 entries agree better, 13 of 20 for 8, and all of them stop. Its review request was
