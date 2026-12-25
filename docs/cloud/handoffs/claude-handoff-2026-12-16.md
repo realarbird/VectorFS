@@ -364,17 +364,18 @@ Claude chats at work. The split:
     21 of 18,060 dives, all over 420 kt and nearly vertical, still pause where the new rule should call them a crash. Its option A and a fresh grid (C4)
     go in a commit of their own for Antigravity to choose. It's reviewed after the revision, and needs `d1c513de` merged and a full verify first.
   - **Claude2's order from here:** 44a's skid (m7-skid-or-roll.md), static, on the revision's model with P3's spin; the contact solver; the altitude hold's note.
-  - **Claude3's part B, radio navigation, is finished** (`e8731c72`, m8-radio-navigation.md "As run"; its full verify: 1,480 passed, 0 failed). The
-    lead has read all its code and asked for one fix first: 17 stations abroad whose DME has no stated class get the shortest range though
-    their VOR has a long one. Then the lead sends its request to Antigravity. It has four choices for the user, each built with its default.
-  - **Claude3 goes on with** the cockpit's autopilot buttons (m8-autopilot-buttons.md), then the far north's terrain (m8-arctic-terrain.md). Layered
+  - **Claude3's part B, radio navigation, is reviewed by the lead** (`b0c9599b`, m8-radio-navigation.md), by the user's answer that a Claude chat may
+    review what isn't the flight model. The one fix asked for is in. Its merge with the lane, `f467992a` (local), is cross-checked, and its full verify is
+    running. It lands if that passes. Its `main.rs` conflicts with the airport kit's: the panel starts, then `kit_to` (resolved at `066e587c`, local and unbuilt).
+  - **Claude3's autopilot buttons are finished** (`0985fca8`, as run in `c4a25e57`, m8-autopilot-buttons.md; full verify 1,501 passed, 0 failed) and the lead has
+    reviewed the code. Antigravity has two questions (bus `6d2b71e2`): whether they land with gate 3's ALT failing, and whether the app's refusal
+    under 70 kt stays in place of step 7's item 5. They land after its answer.
+  - **Claude3 goes on with** the airport kit's review, then the far north's terrain (m8-arctic-terrain.md). Layered
     clouds (m8-layered-weather.md) and the autopilot's NAV and APR (m8-autopilot-nav-approach.md) are planned.
   - **Found: the autopilot's altitude hold settles off its altitude once the speed changes,** by 132 ft high after a climb at 95 kt. Its target pitch
     uses the angle of attack at switch-on and never updates it. Players have this today, from the overlay. The buttons' frozen gate fails on
     it and isn't changed. A fix changes the simulation, so it has to be tied to the aircraft, or old recordings stop replaying. It needs
     its own note (Claude2, last in its order above), and NAV and APR wait for it.
-  - **For the review of the buttons:** two plans put the refusal under 70 knots in different places. Step 7's item 5 has it in the engine, only with
-    the strips; Claude3 has it in the app. One of them should go.
   - **The user's answers, 25 December, 04:30 UTC** (relayed on a card they allowed):
     - **The autopilot refuses to switch on below 70 knots.** The source is the 172S handbook's page 2-21, for its GFC 700 (m7-strip-heading-hold.md).
     - **A Claude chat may review some of Antigravity's queue, but not the flight model.**
@@ -457,7 +458,7 @@ id comes with its first message.
 | `antigravity/m8-ui-step2` | `409d246b` | UI step 2, approved (`d49d6099`). On main since `d50df6f0` |
 | `claude/wizardly-heisenberg-lvugku` | `48c2ebd7` | *25 December:* the profile's revision (clean at `d1c513de`) on top of the candidate with the kit (`aadbf975`). *Before it:* The first landing (main plus 15 approved commits). Superseded: main took the whole lane instead. *21 December:* the lead's branch for slice 4's ground harness, fitting tool and ground fit, by merges of Claude2's branch's tip (no force-push) *22 December:* both fitting tools and the real air fit's run; `9984975d` is in review *23 December:* slice 2's step 5, plan and code, in review (bus `856d9716`), then the profile changes' plan (bus `9309ab7b`, `3a29764c`, `aa523e58`) and step 6's plan (bus `58e919d8`). **When it lands with Claude2's `rotary.rs`,** add `gradient: None` to that file's `Input`: they merge without a conflict there but don't compile |
 | `antigravity/m8-part6-step6a` and the three on it | `2e66c2a4`, `a686fd85`, `b42c299b`, `503fe530` | M8 part 6. Steps 6a and 6b approved (`35e2f1a4`, `d1fa516f`) and on the lane at `a16d35ca`; the window's wiring and Tier 2's settling had changes requested (`291d4961`, `c86c61b2`); the lead's fix, `21725b99`, is in review (`117d38d8`) |
-| `claude/lucid-sagan-ydf1fq` (Claude3's) | `e8731c72` | Every airport (`50748ef8`) is approved and on the lane. Above it, part B, radio navigation, finished, read by the lead and not reviewed by Antigravity |
+| `claude/lucid-sagan-ydf1fq` (Claude3's) | `c4a25e57` | Every airport (`50748ef8`) is on the lane. Above it, part B (`b0c9599b`) and the autopilot's buttons (`0985fca8`), both reviewed by the lead |
 | `antigravity/m7-slice3-wind`, `-step7b` | | Slice 3, landed |
 
 **Main's next fast-forward.** Main took the whole lane on 20 December (`d50df6f0`). Fast-forward
