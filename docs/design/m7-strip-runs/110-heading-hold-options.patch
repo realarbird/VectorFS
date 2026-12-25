@@ -47,10 +47,10 @@ index 5add058b..36ef4e69 100644
          if command.vertical_mode != VerticalMode::Off {
              let mut target_vs = if command.vertical_mode == VerticalMode::Altitude {
 diff --git a/crates/vfs-sim/src/strips/heading_hold.rs b/crates/vfs-sim/src/strips/heading_hold.rs
-index f76eb5dd..d82922fb 100644
+index f76eb5dd..616b7e8d 100644
 --- a/crates/vfs-sim/src/strips/heading_hold.rs
 +++ b/crates/vfs-sim/src/strips/heading_hold.rs
-@@ -681,3 +681,117 @@ fn h0b_the_lead_s_table_on_the_engine() {
+@@ -681,3 +681,146 @@ fn h0b_the_lead_s_table_on_the_engine() {
      });
      println!("{}", lines.join("\n"));
  }
@@ -165,6 +165,35 @@ index f76eb5dd..d82922fb 100644
 +                format!("{kt} kt at 8,000 ft, {name}: {}", f.line())
 +            }
 +        }
++    });
++    println!("{}", lines.join("\n"));
++}
++
++/// Run H6b, added after H6: H6 with the law's own start taken out. At the trim's sideslip and yaw
++/// rate the law moves the rudder at once; here its reference makes up for that, so that at first it
++/// commands the trim's rudder.
++#[test]
++#[ignore = "m7-strip-heading-hold.md, run H6b: by hand, in release"]
++fn h6b_a_tiny_push_from_a_quiet_start() {
++    let ons = [On::strips(), On::current()];
++    let lines = in_order(8, threads(), |i| {
++        let (which, kt) = (i / 4, [60.0, 65.0, 70.0, 75.0][i % 4]);
++        let on = &ons[which];
++        let (flight, mut c) = on.trimmed(&env(), kt, 0.0, FULL_FUEL).expect("it trims");
++        let s = on.sensors(&env(), &flight, &c).expect("its sensors");
++        let jump = LAW.beta * s.beta - LAW.yaw * s.yaw_rate;
++        c.rudder -= jump;
++        let f = fly_on(on, &(flight, c), 0.001, Pilot::Law(LAW), 30.0);
++        format!(
++            "{}, {kt} kt: the start's rudder {jump:+.4}, its sideslip {:+.3}\u{b0} | {} | swing at 5-10 s \
++             {:.6}\u{b0}, at 25-30 s {:.6}\u{b0}",
++            ["the strips", "the current model"][which],
++            s.beta / DEG,
++            f.mode(8.0, 25.0)
++                .map_or("no swing".into(), |(t, g)| format!("period {t:.2} s, growth {g:+.4}/s")),
++            f.swing(5.0, 10.0),
++            f.swing(25.0, 30.0)
++        )
 +    });
 +    println!("{}", lines.join("\n"));
 +}
