@@ -231,7 +231,10 @@ fn ln(x: f64) -> f64 {
 /// How much likelier it is that a post `off` from zoom 9 is ArcticDEM's than another survey's.
 /// Both have a few posts very far off, so a far one counts for little more than a near one.
 fn likelier(off: i32, geoid: i32) -> i64 {
-    let square = |a: i32| (f64::from(a) / f64::from(METRE)).powi(2);
+    let square = |a: i32| {
+        let metres = f64::from(a) / f64::from(METRE);
+        metres * metres
+    };
     let [its, others] = SPREAD;
     let ratio = (others + square(off) / others) / (its + square(off - geoid) / its);
     (ln(ratio) * LEANING * f64::from(METRE)) as i64

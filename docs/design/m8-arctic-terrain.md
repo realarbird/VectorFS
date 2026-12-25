@@ -1,9 +1,10 @@
 # The far north's terrain at the right height
 
-**Status, 25 December 2026:** built, and it waits for review ("As run", at the end). The lead read the design, and
+**Status, 25 December 2026:** built and reviewed ("As run", at the end). The lead read the design, and
 the gates were frozen with the lead's three changes before any code. It lands after part A, on its own. It follows from the fault in
 [m8-every-airport.md](m8-every-airport.md), "A fault this found in the far north's terrain". It changes drawn
-terrain and contact heights, so it needs Antigravity's approval, and the user sees pictures before it lands.
+terrain and contact heights, so it needs a review, and the user sees pictures before it lands. The lead reviews it:
+the user's word of 25 December is that a Claude chat may review some of Antigravity's queue, but not the flight model.
 
 ## The fault
 
@@ -175,7 +176,7 @@ identity left as the raw bytes' (10).
 
 | Gate | Result |
 | --- | --- |
-| 1 | Pass, but for one phrase that can't hold: a northern tile that names no ArcticDEM does write something more, its `.from`. Without one we couldn't tell it from an old cache's. South of the two regions nothing more is asked or written, and every expectation stands. |
+| 1 | Pass, but for one phrase that can't hold: a northern tile that names no ArcticDEM does write something more, its `.from`. Without one we couldn't tell it from an old cache's. South of the two regions nothing more is asked or written, and every expectation stands. The review accepted this. |
 | 2 | Pass, on four tiles at zooms 10, 12 and 14. |
 | 3 | Pass. |
 | 4 | Pass. Inside the 48 tiles, 171 of 5,166 posts by a seam still are (3.3%, against a twentieth). Along the shared edges, none of 6,144 beside a certain neighbor and 34 of 6,144 between two mixed tiles. |
@@ -184,7 +185,7 @@ identity left as the raw bytes' (10).
 | 7 | Pass. BIKF 01: ground, drawing, runway and wheels all at 41.26 m, by a published threshold of 135 ft (41.1 m). ENSB 09: all at 19.36 m. Both replay bit for bit. The database's figures for ENSB are 19.2 and 22.3 m, OurAirports', and Norway's own chart has 21.6 and 24.1 m, so that runway is some 2 m low. |
 | 8 | Pass. |
 | 9 | Pass, in three runs on a quiet machine: at most 6.3 ms more for a mixed tile (2.3 for the middle one), 7.6 ms for a neighbor, its reading and decoding included, and 0.3 ms for any other northern tile. The first version took 17 and 23 ms. |
-| 10 | Pass, in the app: the notice names the tile. It comes at once where only the tiles changed. Where the runways came down too, it comes after a minute, since an airport's own pavement can arrive after its tiles. The simulation itself is as it was, and would have waited for ever. |
+| 10 | Pass, in the app: the notice names the tile. It comes at once where only the tiles changed. Where the runways came down too, it comes after a minute with every tile here. That minute is a safeguard: the window puts pavement in only before a flight starts. The simulation itself is as it was, and would have waited for ever. The review accepted both. |
 | Full verify and cross-check | Not run yet. The next commit to this note has them. |
 
 **The medians by region, metres, with those as read:**
@@ -200,9 +201,23 @@ identity left as the raw bytes' (10).
 
 Greenland's in gate 6 is the ice: zoom 9 has the ground under it, and ArcticDEM its surface.
 
+**How far runways are laid from their ground at zoom 14** (`runways_off_their_ground`, which only reports):
+
+| | Over 10 m | Before | Over 5 m | Before |
+| --- | --- | --- | --- | --- |
+| 375 marked as raised, the geoid over 8 m high | 3 | 2 | 24 | 24 |
+| 196 not marked, the same | 13 | 10 | 35 | 25 |
+
+- The worst that are marked: at BGGH 04 (Nuuk) the ground is 14.2 m under the runway and at AN03 05 (Alaska View) 13.3 m
+  over it, both as before. At CYWY 11 (Wrigley) it's 10.1 m under, from 0.6.
+- The worst that aren't, all with the ground under the runway: BGUK 05 (Upernavik) by 42.6 m, from 27.2; BIVM 03
+  (Vestmannaeyjar) by 24.6 m, as before; EFJM 09 (Jämijärvi) by 18.2 m, where it was 0.6 m over; PAFL 13 (Tin Creek) by
+  15.9 m, from 1.4; and BIGJ 04 (Gjögur) by 15.8 m, where it was 7.6 m over.
+
 **Added after the code, at the lead's word: an altimeter reads right at Keflavík.** Stood at the start of 01 on a
 standard day it reads 41.26 m, less its own height over the wheels. That's 135 ft, as the threshold is published. It
-read some 217 ft too high before. The check of every captured start now holds the altimeter to the ground, to 0.5 m and a thousandth of the height.
+read some 217 ft too high before. The check of every captured start now holds the altimeter to the ground, to 0.5 m
+and a thousandth of the height.
 
 **A gap in the gates.** Every one of them passed while a piece of the coast at Bíldudalur stood 65 m too high in the
 pictures. The tile (14/7120/4194) was right by its own answer. Settling it with its neighbors turned the piece
@@ -211,7 +226,7 @@ Gate 4 counts posts by a seam over 48 tiles and 48 pairs, and one tile's coast d
 at most 16 posts across, and `a_neighbor_s_mistake_in_one_part_stays_there` holds that. No gate looks at whether
 ground is right over a whole area, so there may be others like it.
 
-**Planted bugs,** sixteen of sixteen caught. The first ten are the ones named above.
+**Planted bugs,** seventeen of seventeen caught. The first ten are the ones named above. The last came with the review.
 
 | Bug | Caught by |
 | --- | --- |
@@ -231,6 +246,7 @@ ground is right over a whole area, so there may be others like it.
 | A region runs over its steps | The same, once its border wasn't also the end of a piece. The real tiles are hardly worse without this rule: 37 posts by a seam, not 34 |
 | Rough ground beside the sea bed not taken as ArcticDEM's | `rough_ground_beside_the_sea_bed_is_arcticdems` |
 | Rough ground beside any survey taken as ArcticDEM's | 3, 4 |
+| A replay's minute used up while its tiles are still coming | `a_replay_whose_tiles_are_slow_still_waits_for_its_runways` |
 
 Three of them were missed at first: the ninth and the two about regions. The tests are stronger for it, and the code
 was right in all three.
@@ -256,7 +272,19 @@ as they are.
   that survey's own, and it stood there before.
 - **The raised bit** stays in the database, and nothing reads it, by the lead's word.
 
-### Questions for the review
+- **An older fault, in the database: BGMQ 16/34 (Maniitsoq, Greenland) is on the sea bed.** The lead found it. The runway is
+  at −8.6 and −11.7 m and the airport's stated elevation is 27.7 m. Its zoom 14 tiles name ETOPO1 and ArcticDEM, and the
+  ground under all of it is the bed's. The rule that uses the ground where a stated elevation is 30 to 100 m off then took it.
+  - A rule that never takes ETOPO1's ground for a runway would mend it. That's a separate change, after this one.
+  - **I looked for others.** Of the 3,523 runways that have the ground's height, 44 have a zoom 14 tile naming ETOPO1 under
+    an end. BGMQ's is the only ground that's clearly the bed's.
+  - Five more are under the sea at an end. Three can't be told from the tiles alone: EKAE 15/33 (−4.7 and −3.5 m), EPDA
+    04/22 (−1.2, −1.7) and K1B2 03/21 (−4.4, 0.0). The other two, K1B2 06/24 (−4.7, −2.6) and K66Y 18/36 (5.6, −1.7), are
+    on rough ground, which the bed's never was in the tiles I sampled.
 
-1. Gate 1's "writes nothing more", as above. I left the gate as it's worded.
-2. Gate 10's minute, where the runways changed too.
+### The review, 25 December
+
+The lead's, of `b5ff5a00`: approved once the replay's minute was put right. The minute counted every tick a replay
+waited, so tiles that took longer than that to come had used it up. Now it starts when the last of them is here. The
+lead also checked 19 runways with estimated heights that aren't marked as raised, where the geoid is over 8 m high. At
+all of them the ground at zoom 14 is another survey's, so nothing here leaves them in the air.
