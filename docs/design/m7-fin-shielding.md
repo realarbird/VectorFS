@@ -187,3 +187,47 @@ They came while run 158 was being made, and I'd read it before I read them. **So
 | D. The drawn fin, wake and plate, at 0.65 | −0.013 to −0.020 at 40°, −0.003 to −0.007 at 50 and 55°. The tunnel has −0.004, +0.0025 and +0.006 |
 
 If C fails, P3's flight leans on the straight line, and the request says so.
+
+**Run 159, as run** at `0f6a2a5e`, committed unread (`m7-strip-runs/159-drawn-fin-level-and-p3-wake.txt`):
+
+| | Result |
+| --- | --- |
+| A | **Failed, by a little:** 0.97 times ours. The fin alone is 0.88, and the plate adds 0.10. With both, the airplane's yaw stiffness is 3% less, +14.65 against +15.05 (× 10⁻⁴ per degree) |
+| B | Held: 0.53 of the fin, at α 35.2°. By strip, root to tip: 0.83 0.78 0.68 0.60 0.51 0.37 0.12 0 |
+| C | Held: the ellipse at that angle covers 0.49 and moves the fin's C_n from +0.0226 to +0.0247. So the straight line isn't what decides P3 |
+| D | Held: −0.0151, −0.0047 and −0.0036 at 40, 50 and 55°. All three resist, where the tunnel's fin gives −0.004, +0.0025 and +0.006 |
+
+- **The plate's part in level flight is probably too much.** The figure's straight line from 0 to 10° is steeper than a piece this low would have. It's a tenth of the fin's.
+- **The sideways drift matters for the top of the fin.** In P3 the wind at the tailplane goes 1.42 m aft and 1.76 m sideways for each meter up. So by straight lines, the air reaching the fin more than 0.98 m above the tailplane passed outside its tip. TM 4009's assumption shades those three strips
+  a little, 0.37, 0.12 and 0, about a tenth of all the shading in P3.
+
+## The flights: expected before their code
+
+Gate 7 revision 1's 27 flights, four ways, by the lead's order:
+
+1. today;
+2. the tail's rule alone, as offered;
+3. the drawn fin, with the wake, the plate and the rule outside the wake. No rule on the tail;
+4. both.
+
+**All of G1 to G6 are read,** as a moved fin changes every flight. The handbook's rows aren't flown here.
+
+**One fault of the form, known beforehand.** The wake starts when the wind's angle at the tailplane passes the section's stall, 12.3°, without the wing's downwash. In an ordinary stall the downwash still keeps the tailplane flying there. So at an α of 16 to 20° the form shades up to about 0.18 of the drawn fin too early.
+
+| | Expected |
+| --- | --- |
+| 1. Ways 1 and 2 | Run 154's first two, line for line |
+| 2. G1 to G5 with the drawn fin | All hold, with small changes in every flight |
+| 3. P3 and P7, way 3 | Neither stops |
+| 4. P1, P2, P5 and P6, way 3 | All stop, in 1.1 to 3 times today's turns (0.59, 0.46, 1.06, 0.75) |
+| 5. P4 and P8, way 3 | Slower than today's 1.44 and 2.67, or never |
+| 6. P7, way 4 | Never stops, faster and flatter than today |
+| 7. P3, way 4 | Slower than way 2's 3.32 turns, or never |
+| 8. G6 | Fails by more than today in ways 3 and 4 |
+
+| Result | What follows |
+| --- | --- |
+| 3 to 8 as expected | A more honest tail makes our spins harder to stop. The stop is then missing something else: the wing's drive in the turn, or the driven fuselage. The request says it that way round, with P7 first |
+| P3 stops in way 3 or 4 | Nothing is claimed until a driving pressure in the wake is flown |
+| 2 fails | The drawn fin costs a stall or skid gate. That's reported before anything about spins |
+| 1 fails | The code changed something it shouldn't. Stop and find it |
