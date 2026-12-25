@@ -308,3 +308,11 @@ The tables went into the profile at `1e988371`, on form 5. Runs 176 to 181 were 
 **So R7 is recorded as failed on the fin,** with the cause outside this revision. The revision's own three terms pass it: the push at 0.11%, the yaw at nothing, and the fin's fade, which moves no step. The older fault stays an item of its own, with the wing added to it.
 
 **Prediction 1 was wrong twice.** I said that all would pass but R6. R6 passes, and R7 fails. **R6 passes only because the form changed:** run 148's 0.0377 was on the approved rule, and form 5 brings it to 0.0367. I didn't look at R6 when form 5 was chosen, but the reader should know. R5's numbers came out as predicted, to 1 in 10,000 per degree.
+
+## Predictions 2 and 3, their settings
+
+Fixed before they're run, since the predictions gave only α, the rudder and the band. Both are on the F 172N copy (905 kg, its power), with no body rates, the propeller and the memory settled, and the airplane's own CG. "Balances" is where the whole C_n, propeller and torque included, crosses 0 as sideslip goes from 0 to 60° in steps of 1°.
+
+- **2, flight 90:** 58 kt, the middle of its 62 to 54. α 9°, rudder 17.5° left with the wind from the right, the other controls at 0. Throttle 0.57, its power lever's 57%. **That row is the test.** Idle and full are printed beside it.
+- **3, K2's skid:** as run 137 had it: 40 kt, throttle 0.9, the skid's own elevator and ailerons, α 16°, rudder 25° left.
+- **Each with the four tables and without them.** Without, 3 should be near run 137's 15°.

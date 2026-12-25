@@ -9,7 +9,7 @@ use super::super::explore7::{qs, strips_read, with_air, with_rates};
 use super::super::gate7::{Sample, flights};
 use super::super::gate7r1::{self, LAST};
 use super::super::geometry::{FIN, TAIL, WING, length};
-use super::super::revision2::{harness, without_them};
+use super::super::revision2::{harness, with_the_tables, without_them};
 use super::super::spin_diagnosis::{Air, STEADY, Still, still};
 use super::script2::{Stage, TRIALS, fly_2};
 use super::*;
@@ -258,6 +258,49 @@ fn k_the_skid_and_the_roll() {
             "    α {alpha:2}°: the sideslip C_l {:+.4} C_n {:+.4}; the ailerons C_l {:+.4} C_n {:+.4}",
             b[0], b[1], a[0], a[1]
         );
+    }
+}
+
+/// The second revision's predictions 2 and 3 (m7-strip-profile-revision-2.md, "their settings"): the
+/// sideslip where the whole C_n crosses 0 with the rudder left, in flight 90's steady sideslip and in K2's
+/// skid.
+#[test]
+#[ignore = "the second profile revision's predictions 2 and 3: by hand, in release, once"]
+fn revision_2_where_the_yaw_balances() {
+    let env = env();
+    for (name, h) in [("with the tables", harness(with_the_tables)), ("without them", harness(without_them))]
+    {
+        let (h, _) = the_copy(&h).expect("the copy builds");
+        let level = condition(70.0, FUEL_KG, 0.0);
+        let (base, _, _) = trim_strips(&h, &env, &level, 0.0, &mut h.scratch()).expect("it trims");
+        let skid = [SKID_ELEVATOR, SKID_AILERON];
+        for (case, eas_kt, throttle, alpha, [elevator, aileron], rudder) in [
+            ("flight 90, throttle 0.57", 58.0, 0.57, 9.0, [0.0; 2], 17.5),
+            ("flight 90, idle", 58.0, 0.0, 9.0, [0.0; 2], 17.5),
+            ("flight 90, full", 58.0, 1.0, 9.0, [0.0; 2], 17.5),
+            ("K2's skid", 40.0, 0.9, 16.0, skid, 25.0),
+        ] {
+            let yaw = |beta: f64| {
+                let air = Air { eas_kt, throttle, beta: beta * DEG, ..STEADY };
+                let mut x = still(&h, &env, &base, &air, alpha * DEG).expect("the static state");
+                x.s.surfaces = [elevator, aileron, -rudder, 0.0].map(|v| v * DEG);
+                x.memory = h.initial_memory(&env, &x.s, &x.c, &mut h.scratch()).expect("its memory");
+                loads(&h, &env, &x.s, &x.c, Downwash::Lagged(&x.memory)).all[2]
+            };
+            let c_n: Vec<f64> = (0..=60).map(|b| yaw(f64::from(b))).collect();
+            let at: Vec<String> = c_n
+                .windows(2)
+                .enumerate()
+                .filter(|(_, w)| w[0] * w[1] <= 0.0)
+                .map(|(b, w)| format!("{:.1}°", b as f64 + w[0] / (w[0] - w[1])))
+                .collect();
+            println!(
+                "{name}, {case}: balances at {}",
+                if at.is_empty() { "none".into() } else { at.join(", ") }
+            );
+            let row: Vec<_> = c_n.iter().step_by(5).map(|v| format!("{v:+.4}")).collect();
+            println!("    C_n at every 5° of sideslip from 0: {}", row.join(" "));
+        }
     }
 }
 
