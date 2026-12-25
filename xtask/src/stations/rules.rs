@@ -188,6 +188,9 @@ fn faa(sources: &Sources, counts: &mut Counts) -> Result<Vec<StationRow>, String
             continue;
         }
         let kind = kind(named)?;
+        // A DME whose class the FAA leaves blank has its VOR's.
+        let ranges = ["ALT_CODE", "DME_SSV"].map(|column| r.text(column));
+        let dme_range = if ranges[1].is_empty() { ranges[0] } else { ranges[1] };
         // Beacons are listed in kHz, the rest in MHz.
         let scale = if matches!(kind, Kind::Ndb | Kind::NdbDme) { 1.0 } else { 1000.0 };
         let stated = Stated {
@@ -199,7 +202,7 @@ fn faa(sources: &Sources, counts: &mut Counts) -> Result<Vec<StationRow>, String
             at: place(r).ok_or_else(|| format!("{named} {} has no place", r.text("NAV_ID")))?,
             elevation: r.number("ELEV"),
             khz: r.number("FREQ").map(|f| f * scale),
-            volumes: [volume(r.text("ALT_CODE"))?, volume(r.text("DME_SSV"))?],
+            volumes: [volume(ranges[0])?, volume(dme_range)?],
             dme_khz: paired(r.text("CHAN")),
             dme_at: point(r, "TACAN_DME_LAT_DECIMAL", "TACAN_DME_LONG_DECIMAL"),
             variation: r.number("MAG_VARN").map(|v| signed(v, r.text("MAG_VARN_HEMIS"))),

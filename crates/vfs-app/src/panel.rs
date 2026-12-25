@@ -15,7 +15,7 @@ use vfs_core::types::{SensorFrame, SimulationSnapshot};
 use vfs_model::Interaction;
 use vfs_ui::AirportChoice;
 use vfs_world::airports::Airport;
-use vfs_world::catalogue::{catalogue, table::Kind};
+use vfs_world::catalogue::{catalogue, same_end, table::Kind};
 use vfs_world::magnetic::{Field, MagneticModel};
 use vfs_world::radio::{Course, InUse, Place};
 use vfs_world::stations::{LandingAid, stations, table::Marker, table::StationRow};
@@ -248,8 +248,7 @@ fn nearest_vors(here: Geodetic) -> [Option<&'static StationRow>; 2] {
 
 /// The localizer that leads to `runway` at the airport `ident`.
 fn localizer(ident: &str, runway: &str) -> Option<&'static LandingAid> {
-    let plain = |end: &str| end.trim_start_matches('0').to_owned();
-    stations().aids_at(ident).iter().find(|aid| plain(&aid.row.end) == plain(runway))
+    stations().aids_at(ident).iter().find(|aid| same_end(&aid.row.end, runway))
 }
 
 /// Steps the panel's outside world: what it hears, and what its map shows.

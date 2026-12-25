@@ -95,6 +95,39 @@ fn gate_2_nothing_is_made_up_where_nobody_lists_it() {
     }
 }
 
+/// Rule 4: a class is the FAA's own, a DME's its VOR's where the FAA leaves it blank, and the
+/// smallest only where both are.
+#[test]
+fn a_dme_without_a_class_has_its_vors() {
+    let extract = extract();
+    let table = Table::decode(BUNDLED).unwrap();
+    let (mut theirs, mut neither) = (Vec::new(), 0);
+    for r in faa(&extract, "NAV_BASE.csv") {
+        let at = ["LAT_DECIMAL", "LONG_DECIMAL"].map(|c| (r[c].parse::<f64>().unwrap() * 1e7).round() as i32);
+        let near = |s: &&StationRow| (0..2).all(|i| s.at[i].abs_diff(at[i]) <= 1);
+        let kind = r["NAV_TYPE"].replace('/', "-");
+        let named = |s: &&StationRow| s.faa && s.ident == r["NAV_ID"] && s.kind.name() == kind;
+        let Some(station) = table.stations.iter().filter(named).find(near) else { continue };
+        let [vor, dme] = ["ALT_CODE", "DME_SSV"].map(|column| r[column]);
+        let or_smallest = |code: &str| if code.is_empty() { "T".to_owned() } else { code.to_owned() };
+        if let Some(volume) = station.vor {
+            assert_eq!(volume.code(), or_smallest(vor), "{station:?}");
+        }
+        if let Some(row) = station.dme {
+            assert_eq!(row.volume.code(), or_smallest(if dme.is_empty() { vor } else { dme }), "{station:?}");
+            if dme.is_empty() && !vor.is_empty() {
+                theirs.push(format!("{} {vor}", station.ident));
+            }
+            neither += usize::from(dme.is_empty() && vor.is_empty());
+        }
+    }
+    theirs.sort();
+    let known = "ANU H, BDA H, BGI H, CDO H, DEL H, FOF H, MAM H, PJM H, PNA H, PPR H, PTA H, PVN H, \
+                 TIJ L, YDC H, YQL H, YVR H, ZFP H";
+    assert_eq!(theirs.join(", "), known);
+    assert_eq!(neither, 39);
+}
+
 /// Some that are well known, as their charts have them.
 #[test]
 fn known_stations_are_as_published() {

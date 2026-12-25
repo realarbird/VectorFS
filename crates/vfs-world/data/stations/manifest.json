@@ -68,8 +68,8 @@
   ],
   "stations": 9599,
   "stations.bin": {
-    "bytes": 240922,
-    "sha256": "3a2aeff380156cc01bdcdf4037556b9de739e8a90c4fc3af0db91ee83985d9fe"
+    "bytes": 240908,
+    "sha256": "b6b670b2602920658ee0d76b375d9220683576095234171379bdc46de137e13c"
   },
   "what's read of the FAA's zips": {
     "bytes": 165421,

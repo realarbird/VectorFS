@@ -61,7 +61,7 @@ impl DirectToPane {
     }
 
     /// Takes `event`, with the pointer at `at` in a window `width` wide. A press anywhere else
-    /// closes the search and goes on to what it's on.
+    /// closes the search. In the cockpit it also does what it does there, but not on the toolbar.
     pub(crate) fn handle(
         &mut self,
         event: &WindowEvent,

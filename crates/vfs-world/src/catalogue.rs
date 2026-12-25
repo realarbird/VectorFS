@@ -297,7 +297,7 @@ impl<'a> Entry<'a> {
 }
 
 /// Whether two names are one runway end's: the typed-in Los Angeles has "6L" for "06L".
-pub(crate) fn same_end(a: &str, b: &str) -> bool {
+pub fn same_end(a: &str, b: &str) -> bool {
     a.trim_start_matches('0') == b.trim_start_matches('0')
 }
 

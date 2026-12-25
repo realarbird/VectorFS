@@ -130,7 +130,7 @@ def stations(args, out):
             khz = None if f is None else airports.nearest(f if kind.startswith("NDB") else f * 1000)
             v = "" if not r["MAG_VARN"].strip() else float(r["MAG_VARN"]) * (-1 if r["MAG_VARN_HEMIS"] == "W" else 1)
             add("F", r["NAV_ID"], airports.title(r["NAME"]), r["COUNTRY_CODE"], kind, at(r), feet(r["ELEV"]), khz,
-                r["ALT_CODE"] or "T", r["DME_SSV"] or "T", paired(r["CHAN"]),
+                r["ALT_CODE"] or "T", r["DME_SSV"] or r["ALT_CODE"] or "T", paired(r["CHAN"]),
                 at(r, "TACAN_DME_LAT_DECIMAL", "TACAN_DME_LONG_DECIMAL"), v)
     for r in rows(args.sources, "navaids.csv"):
         p = float(r["latitude_deg"]), float(r["longitude_deg"])

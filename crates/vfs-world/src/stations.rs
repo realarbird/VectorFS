@@ -16,7 +16,7 @@ use table::{LandingRow, LocalizerKind, Marker, Spot, StationRow, Table};
 
 static DATABASE: &[u8] = include_bytes!("../data/stations/stations.bin");
 
-/// A localizer's needle is at its stop this far from the course at the threshold.
+/// A localizer's needle is two dots off this far from the course at the threshold.
 const HALF_WIDTH_M: f64 = 350.0 * FOOT;
 /// But its course is never narrower or wider than this, each side.
 const NARROWEST: f64 = 1.5 * DEG;
@@ -44,7 +44,7 @@ pub struct LandingAid {
     pub localizer: Antenna,
     /// The way its course leads to the runway, level at the antenna.
     pub(crate) toward: Vec3,
-    /// From the course to the needle's stop, radians.
+    /// From the course to two dots of the needle, radians. Its stop is at two and a half.
     pub half_width: f64,
     /// The glideslope's antenna, and its angle, radians.
     pub slope: Option<(Antenna, f64)>,
