@@ -99,6 +99,22 @@ fn gate_5_every_code_finds_its_airport() {
     assert_eq!(shared, ["CJJ", "OIBH", "SVSN"]);
 }
 
+/// macOS writes an accent apart from its letter in a file's name, and so in text copied from one.
+#[test]
+fn accents_written_apart_find_the_same_airports() {
+    let found = |query: &str| -> Vec<&str> {
+        catalogue().search(query, 20).iter().map(|e| e.row().ident.as_str()).collect()
+    };
+    for (together, apart) in [
+        ("Zürich", "Zu\u{308}rich"),
+        ("São Paulo", "Sa\u{303}o Paulo"),
+        ("Ísafjörður", "I\u{301}safjo\u{308}rður"),
+    ] {
+        assert!(!found(together).is_empty(), "{together}");
+        assert_eq!(found(together), found(apart), "{together}");
+    }
+}
+
 #[test]
 fn gate_5_the_fixed_queries_find_what_they_should() {
     let wrong: Vec<String> = (QUERIES.iter())

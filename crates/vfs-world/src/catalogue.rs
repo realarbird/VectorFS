@@ -309,7 +309,8 @@ fn up((lat, lon): (f64, f64)) -> [f64; 3] {
 fn fold(text: &str, out: &mut String) {
     let mut fresh = true;
     for c in text.chars() {
-        if matches!(c, '\'' | '’' | '‘' | 'ʻ' | '`' | '´') {
+        // An apostrophe, or an accent written after its letter.
+        if matches!(c, '\'' | '’' | '‘' | 'ʻ' | '`' | '´' | '\u{300}'..='\u{36f}') {
             continue;
         }
         if !c.is_alphanumeric() {
@@ -389,6 +390,9 @@ mod tests {
             ("Chicago O'Hare", " chicago ohare"),
             ("Łódź  Władysław", " lodz wladyslaw"),
             ("TROMSØ, Ísafjörður", " tromso isafjordur"),
+            // The same letters with their accents apart, as macOS writes file names.
+            ("Sa\u{303}o Paulo", " sao paulo"),
+            ("I\u{301}safjo\u{308}r\u{f0}ur", " isafjordur"),
             ("İstanbul Straße", " istanbul strasse"),
             ("St. Louis", " st louis"),
             ("--", ""),
