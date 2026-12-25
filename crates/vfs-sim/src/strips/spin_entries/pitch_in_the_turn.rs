@@ -1,6 +1,8 @@
 //! Why our nose doesn't drop harder in a turn (docs/design/m7-pitch-in-the-turn.md): C_m by part
 //! against NASA CR-3097's, and P3's loads, as they are and with a stalled strip feeling the whole
 //! wind. Static and reported only.
+use vfs_core::math::{add, dot};
+
 use super::super::evaluate::whole_wind::{ON, TRUE_ANGLE, share};
 use super::super::evaluate::{Commands, Downwash, Scratch};
 use super::super::geometry::{FIN, TAIL, WING};
@@ -102,6 +104,34 @@ fn our_pitch_in_the_turn_at_the_true_angle() {
         println!("  α {alpha} at {:.2}: C_m {m:+.3}, C_N {n:+.3}: {:.2}", last(alpha), -m / n);
     }
     TRUE_ANGLE.with(|on| on.set(false));
+}
+
+/// Diagnostic for the rule's open question: the whole wind's pressure over the part across the span,
+/// strip by strip on the tail, from the oncoming wind and with the induced flow in it.
+#[test]
+#[ignore = "the tail's two pressure ratios, reported only: by hand, in release, once"]
+fn the_tail_s_two_winds() {
+    let h = the_harness();
+    let mut sc = h.scratch();
+    println!("the tail, turning: by strip, from the oncoming wind | with the induced flow in it");
+    for alpha in [40.0, 50.0, 60.0, 90.0] {
+        held(&h, alpha * DEG, last(alpha), Commands::default(), &mut sc).expect("evaluates");
+        let ratio = |v: [f64; 3], span: [f64; 3]| {
+            let along = dot(v, span);
+            dot(v, v) / (dot(v, v) - along * along)
+        };
+        let strips = sc.work[TAIL].records.iter().zip(&h.p.systems[TAIL].strips);
+        let rows: Vec<[f64; 2]> = strips
+            .map(|(r, strip)| {
+                [ratio(r.onset, strip.span_axis), ratio(add(r.onset, r.induced), strip.span_axis)]
+            })
+            .collect();
+        for (name, j) in [("oncoming", 0), ("with the induced", 1)] {
+            let all: Vec<_> = rows.iter().map(|r| format!("{:.2}", r[j])).collect();
+            let mean = rows.iter().map(|r| r[j]).sum::<f64>() / rows.len() as f64;
+            println!("  α {alpha} at {:.2}, {name:<16} mean {mean:.3}: {}", last(alpha), all.join(" "));
+        }
+    }
 }
 
 fn report() {
