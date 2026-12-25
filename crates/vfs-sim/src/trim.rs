@@ -167,6 +167,51 @@ pub fn create_state_with_systems(
     settle_strips(a, env, &mut state, &controls)?;
     Ok((state, controls))
 }
+/// How long [`stood`] stands an airplane in still air, s.
+const STANDS_S: f64 = 5.0;
+/// `start`, a start on its wheels and its brakes, as it is once it has stood in still air for
+/// [`STANDS_S`]: at rest, with its weight on its wheels, so that a wind finds tires that grip
+/// (docs/design/m8-runway-start-in-wind.md). Only how it stands comes from that time. Its clock, fuel,
+/// engine, systems and air are the start's own. Where the time can't be flown, because the ground
+/// hasn't arrived or its solve pauses, it's `start`.
+pub fn stood(
+    a: &AircraftDefinition,
+    env: &EnvironmentSnapshot,
+    start: &SimulationState,
+    controls: &Controls,
+) -> SimulationState {
+    let calm = EnvironmentSnapshot {
+        weather: Weather { wind_speed: 0.0, gust: 0.0, turbulence: 0.0, ..env.weather },
+        ..env.clone()
+    };
+    let stand = || -> Option<SimulationState> {
+        let engine = crate::engine::SimulationEngine::from_state(calm, start.clone(), *controls, a.clone());
+        let mut engine = engine.ok()?;
+        engine.paused = false;
+        for _ in 0..(STANDS_S / crate::dynamics::PHYSICS_DT).round() as u32 {
+            if engine.step().ok()?.paused || engine.state.crashed {
+                return None;
+            }
+        }
+        let stands = &engine.state;
+        let mut state = SimulationState {
+            position: stands.position,
+            attitude: stands.attitude,
+            friction: stands.friction,
+            contact_mode: stands.contact_mode,
+            velocity: [0.0; 3],
+            omega: unrotate(stands.attitude, EARTH_RATE),
+            wheels: [0.0; 3],
+            ..start.clone()
+        };
+        if let (Some(to), Some(from)) = (&mut state.flight_model, &stands.flight_model) {
+            to.ground = from.ground.clone();
+        }
+        settle_strips(a, env, &mut state, controls).ok()?;
+        Some(state)
+    };
+    stand().unwrap_or_else(|| start.clone())
+}
 pub fn trim_aircraft(
     a: &AircraftDefinition,
     env: &EnvironmentSnapshot,
@@ -489,5 +534,31 @@ mod tests {
             }
         }
         assert_eq!(format!("{:?}", other.state), format!("{:?}", flown.state));
+    }
+
+    /// Gate V5: with no ground under the airplane yet, or a solve that pauses, the start is used as it is.
+    #[test]
+    fn v5_a_start_that_cannot_stand_is_as_it_was() {
+        #[derive(Debug)]
+        struct Late(crate::terrain::AnalyticTerrain);
+        impl TerrainSampler for Late {
+            fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+                self.0.sample(lat, lon)
+            }
+            fn geoid(&self, lat: f64, lon: f64) -> f64 {
+                self.0.geoid(lat, lon)
+            }
+            fn ready(&self, _: f64, _: f64) -> bool {
+                false
+            }
+        }
+        let a = trainer_with_systems();
+        let env = windy(15.0, 60.0, false);
+        let (s, c) = start(&a, &env, &at(0.0), SystemsInitialCondition::ColdAndDark);
+        let there = stood(&a, &env, &s, &c);
+        assert_ne!(format!("{there:?}"), format!("{s:?}"), "it stands where the ground is");
+        let ground = crate::terrain::AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0);
+        let late = EnvironmentSnapshot { terrain: Arc::new(Late(ground)), ..env };
+        assert_eq!(format!("{:?}", stood(&a, &late, &s, &c)), format!("{s:?}"));
     }
 }
