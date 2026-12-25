@@ -1,8 +1,9 @@
 # The far north's terrain at the right height
 
-**Status, 25 December 2026:** built and reviewed ("As run", at the end). The lead read the design, and
-the gates were frozen with the lead's three changes before any code. It lands after part A, on its own. It follows from the fault in
-[m8-every-airport.md](m8-every-airport.md), "A fault this found in the far north's terrain". It changes drawn
+**Status, 25 December 2026:** built, reviewed and approved by the lead ("As run", at the end). It lands once the user has
+seen the pictures. The lead read the design, and the gates were frozen with the lead's three changes before any code. It
+lands after part A, on its own. It follows from the fault in [m8-every-airport.md](m8-every-airport.md), "A fault this
+found in the far north's terrain". It changes drawn
 terrain and contact heights, so it needs a review, and the user sees pictures before it lands. The lead reviews it:
 the user's word of 25 December is that a Claude chat may review some of Antigravity's queue, but not the flight model.
 
@@ -186,7 +187,7 @@ identity left as the raw bytes' (10).
 | 8 | Pass. |
 | 9 | Pass, in three runs on a quiet machine: at most 6.3 ms more for a mixed tile (2.3 for the middle one), 7.6 ms for a neighbor, its reading and decoding included, and 0.3 ms for any other northern tile. The first version took 17 and 23 ms. |
 | 10 | Pass, in the app: the notice names the tile. It comes at once where only the tiles changed. Where the runways came down too, it comes after a minute with every tile here. That minute is a safeguard: the window puts pavement in only before a flight starts. The simulation itself is as it was, and would have waited for ever. The review accepted both. |
-| Full verify and cross-check | Not run yet. The next commit to this note has them. |
+| Full verify and cross-check | Pass, on `06264f2d`: 1,568 passed, 0 failed, 160 ignored. Clippy is clean for Windows and macOS. |
 
 **The medians by region, metres, with those as read:**
 
