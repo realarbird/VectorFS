@@ -724,13 +724,17 @@ fn c3_only_the_strips_failures_and_only_in_the_ground() {
     admit.fault(Some(Fault::Stage(4)));
     let ended = step().expect("a crash");
     assert!(ended.crashed && ended.position == low.position && taken() == before + 2);
+    // The memory's targets are the tick's solve too: this one ends at 0.41 m, where they fail.
+    admit.fault(None);
+    let ended = advance(&dive(&a, 290.0, 89.0, 2.715).unwrap(), &c, &range(), &a, PHYSICS_DT);
+    assert!(ended.expect("a crash by its path").crashed && taken() == before + 3);
     // Gate C4, part 4: fast but not sinking, and low but slow.
     for (mps, down, height) in [(300.0, 10.0, 2.5), (60.0, 45.0, 2.05)] {
         let s = dive(&a, mps, down, height).unwrap();
-        for stage in 1..=4 {
-            admit.fault(Some(Fault::Stage(stage)));
+        for at in [1, 2, 3, 4].map(Fault::Stage).into_iter().chain([Fault::Targets]) {
+            admit.fault(Some(at));
             let r = advance(&s, &c, &range(), &a, PHYSICS_DT);
-            assert!(matches!(r, Err(SimError::AeroSolve { .. })), "{mps} m/s, {down}°, stage {stage}: {r:?}");
+            assert!(matches!(r, Err(SimError::AeroSolve { .. })), "{mps} m/s, {down}°, {at:?}: {r:?}");
         }
     }
 }
@@ -772,7 +776,9 @@ fn c4_the_rule_by_the_tick_s_path() {
             if i >= fast && s.contact_mode {
                 return Ok(went);
             }
-            let clause = !s.contact_mode && into_the_ground(&s, &env);
+            // The airborne ticks alone: under 2 m a tick is in contact mode, whatever the last one was.
+            let up = vfs_core::geodesy::from_ecef(s.position).altitude >= 2.0;
+            let clause = !s.contact_mode && up && into_the_ground(&s, &env);
             CRASH_RULE.with(|r| r.set(false));
             let without = advance(&s, &c, &env, &a, PHYSICS_DT);
             CRASH_RULE.with(|r| r.set(true));

@@ -524,7 +524,7 @@ fn advance_measured_at_geo(
     let geo = precomputed_geo.unwrap_or_else(|| from_ecef(public.position));
     let agl = geo.altitude - env.terrain.sample(geo.lat, geo.lon).height_ellipsoid;
     let contact_mode = if public.contact_mode { agl < 3.0 } else { agl < 2.0 };
-    let (next, memory, substeps, mean) = if contact_mode {
+    let (mut next, memory, substeps, mean) = if contact_mode {
         let tick = Tick::new(env, a, profile)?;
         contact(&tick, public, memory_ref.clone(), strips.as_ref(), c, autopilot)?
     } else {
@@ -544,6 +544,7 @@ fn advance_measured_at_geo(
     // The tick is accepted: the strips' memory advances, once, over the whole tick.
     let strips = match &strips {
         None => None,
+        Some(strips) if !contact_mode => Some(strips.advanced_in_the_air(s, &mut next, c, env, a)?),
         Some(strips) => Some(
             strips
                 .advanced(&next, c, env, a)

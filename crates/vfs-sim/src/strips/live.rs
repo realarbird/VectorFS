@@ -209,6 +209,12 @@ pub(super) fn settled(
     Ok(StripAerodynamicsState { tail_downwash_mps: t.tail, fin_sidewash_mps: t.fin })
 }
 
+/// The crash that ends a tick from `s` whose solve failed in the ground: `s`, one tick on.
+fn crashed_from(s: &SimulationState) -> SimulationState {
+    let start = copy_without_flight_model(s);
+    SimulationState { time: s.time + PHYSICS_DT, contact_mode: false, crashed: true, ..start }
+}
+
 /// Whether the velocity of a tick's start `s` leads under the crash height within the tick.
 pub(crate) fn into_the_ground(s: &SimulationState, env: &EnvironmentSnapshot) -> bool {
     let position = std::array::from_fn(|i| s.position[i] + s.velocity[i] * PHYSICS_DT);
@@ -376,6 +382,27 @@ impl<'a> Strips<'a> {
         Ok(lag::advance(self.memory, &self.targets(next, c, env, a)?, PHYSICS_DT))
     }
 
+    /// [`Strips::advanced`] after an airborne tick from `s`. The targets are a solve of the tick too,
+    /// so rule A covers them: where they fail and the tick was going into the ground, `next` becomes
+    /// its crash and the memory stays.
+    pub(crate) fn advanced_in_the_air(
+        &self,
+        s: &SimulationState,
+        next: &mut SimulationState,
+        c: &Controls,
+        env: &EnvironmentSnapshot,
+        a: &AircraftDefinition,
+    ) -> Result<StripAerodynamicsState, SimError> {
+        let advanced = self.advanced(next, c, env, a);
+        if failed_in_the_ground(&advanced, s, next, env) {
+            #[cfg(test)]
+            INTO_THE_GROUND.with(|n| n.set(n.get() + 1));
+            *next = crashed_from(s);
+            return Ok(self.memory.clone());
+        }
+        advanced
+    }
+
     /// The memory's targets at `s`, which don't depend on the memory.
     fn targets(
         &self,
@@ -421,13 +448,7 @@ impl<'a> Strips<'a> {
         if in_the_ground {
             #[cfg(test)]
             INTO_THE_GROUND.with(|n| n.set(n.get() + 1));
-            let start = copy_without_flight_model(s);
-            return Ok(SimulationState {
-                time: s.time + PHYSICS_DT,
-                contact_mode: false,
-                crashed: true,
-                ..start
-            });
+            return Ok(crashed_from(s));
         }
         let mut state = stepped?;
         state.crashed = below_the_crash_height(&state, env);
