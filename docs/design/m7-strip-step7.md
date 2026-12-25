@@ -221,6 +221,7 @@ m7-adapter-step4.md did this for the ground group.
 | Test | Today | Then |
 | --- | --- | --- |
 | `gate_s.rs`, `s2_the_guard_admits_the_matched_pair_and_nothing_else` | Both pairs are refused without the guard | The pair with wind is taken with and without it. The one without wind is as today |
+| The same test, with the guard on (7a; **added 25 December, before the trim's code**) | No entry point builds a state for either pair: `new`, `new_with_systems`, `create_state_with_systems`, `trim_installed` | The pair with wind is built and trimmed, as items 3 and 4 say. The one without wind is refused as today |
 | `gate_t.rs`, T7's two tests | The guard off refuses all five flights' recordings | They fly the released aircraft, so they're accepted. T7's refusals move to the pair without wind |
 | `ground/live.rs`, `the_wind_model_refuses_the_strip_group_and_its_memory` | Refused as "strip aerodynamics" | Still refused, but the reason is now the definition's own first failing check: the test's group has no surfaces |
 | `tests/m7_strip.rs`, gate 3, on both older factories | Refused by every entry point | The same assertions: neither has the released ID |
@@ -366,3 +367,6 @@ Antigravity still has the last word on all of it.
 - **TR1:** if the bank fails, its growth rate is reported beside it, and the limit stays.
 - **One commit each** for the fields (with Q1), the trim, the memory, the gain and the crash rule.
 - **If the corpus or an older gate moves, the work stops** and the lead is told.
+
+**A correction to the table of changed tests (25 December, before the trim's code).** I had S2 changing only in 7b. With the guard on it also says that no entry point can build a state with the group, and building one is what 7a adds. It's the slip
+step 6 made with the same test. The new row is above. `trim_installed` and `create_state` take the released pair only; the one without wind stays refused, guard or not.

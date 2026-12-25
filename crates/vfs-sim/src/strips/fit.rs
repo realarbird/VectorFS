@@ -163,7 +163,7 @@ pub(crate) fn overlaid(mut a: AircraftDefinition, p: &Values) -> Result<Harness,
     Ok(h)
 }
 
-mod tests {
+pub(crate) mod tests {
     use vfs_core::math::norm;
     use vfs_core::types::{Controls, EnvironmentSnapshot, SimulationState, neutral_controls};
 
@@ -189,7 +189,7 @@ mod tests {
     /// Everything F2 compares at a state: the forces, moments, thrust, the RPM's rate (where the
     /// propeller's torque acts), the fuel flow and the stall; the packed state's rates; and the
     /// memory's targets.
-    fn loads(h: &Harness, env: &EnvironmentSnapshot, s: &SimulationState, c: &Controls) -> Vec<u64> {
+    pub(crate) fn loads(h: &Harness, env: &EnvironmentSnapshot, s: &SimulationState, c: &Controls) -> Vec<u64> {
         let mut scratch = h.scratch();
         let memory = h.initial_memory(env, s, c, &mut scratch).expect("the memory");
         let f = h.lagged_forces(env, s, c, &memory).expect("the forces");
@@ -199,16 +199,16 @@ mod tests {
         loads.chain(memory_bits(&memory)).collect()
     }
 
-    struct State {
-        name: String,
-        env: EnvironmentSnapshot,
-        s: SimulationState,
-        c: Controls,
+    pub(crate) struct State {
+        pub(crate) name: String,
+        pub(crate) env: EnvironmentSnapshot,
+        pub(crate) s: SimulationState,
+        pub(crate) c: Controls,
     }
 
     /// The states F2 evaluates, trimmed on `h`: gate H's six for the split (one on the gear), its
     /// 90 kt trim and that trim disturbed, and step 4's report's three trims.
-    fn states(h: &Harness) -> Vec<State> {
+    pub(crate) fn states(h: &Harness) -> Vec<State> {
         let env = env();
         let mut out: Vec<State> = gate_h::cases(&env)
             .into_iter()

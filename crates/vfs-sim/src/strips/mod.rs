@@ -57,6 +57,8 @@ mod gate7;
 #[cfg(test)]
 mod gate7r1;
 #[cfg(test)]
+mod gate_a;
+#[cfg(test)]
 mod gate_b;
 #[cfg(test)]
 mod gate_d2;
