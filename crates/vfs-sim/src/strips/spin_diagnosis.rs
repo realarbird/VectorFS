@@ -749,16 +749,17 @@ fn d5_where_p3_s_bank_comes_from() {
     }
 }
 
-/// The entries D6 replays: the two that stopped, then the six that didn't.
+/// The entries D6 replays: in run 01, before the profile's revision, the two that stopped, then the six
+/// that didn't.
 const REPLAYED: [(u32, bool); 8] =
     [(44, false), (48, false), (44, true), (45, false), (46, false), (46, true), (47, false), (48, true)];
 
-/// Run 01's output.
-const RUN_01: &str =
-    include_str!("../../../../docs/design/m7-calibration-gate-runs/01-f172n-entries-estimates.txt");
+/// Run 13's output: run 01's flights on the revised profile.
+const RUN_13: &str =
+    include_str!("../../../../docs/design/m7-calibration-gate-runs/13-f172n-entries-revision.txt");
 
-/// A flight's report as run 01 printed it, which its output must hold, so it's the same flight.
-fn run_01_s(entry: &Pair, right: bool, flown: Result<State, FlightError>, out: &str) -> String {
+/// A flight's report as run 13 printed it, which its output must hold, so it's the same flight.
+fn run_13_s(entry: &Pair, right: bool, flown: Result<State, FlightError>, out: &str) -> String {
     let id = format!("{}{}", entry.number, if right { 'b' } else { 'a' });
     let state = flown.unwrap_or_else(|e| panic!("{id}: {e}"));
     let recorded = entry.recorded[usize::from(right)];
@@ -766,7 +767,7 @@ fn run_01_s(entry: &Pair, right: bool, flown: Result<State, FlightError>, out: &
         "{id}, {:?}, flaps {}°: {state:?}; the F 172N: {recorded:?}\n{out}",
         entry.power, entry.flaps_deg
     );
-    assert!(RUN_01.contains(&text), "{id} isn't run 01's:\n{text}");
+    assert!(RUN_13.contains(&text), "{id} isn't run 13's:\n{text}");
     text
 }
 
@@ -823,7 +824,7 @@ fn d6_why_six_entries_don_t_stop() {
     let env = env();
     let (h, _) = the_copy(&the_harness()).expect("the copy builds");
     println!(
-        "D6: run 01's flights again. Moments split as wing, tail, fin, body, propeller with its gyroscopic"
+        "D6: run 13's flights again. Moments split as wing, tail, fin, body, propeller with its gyroscopic"
     );
     println!("moment; C_m on the chord and C_n on the span; the rotation's −ω × I ω on the same scales");
     let mut sc = h.scratch();
@@ -873,8 +874,8 @@ fn d6_why_six_entries_don_t_stop() {
         };
         let mut out = String::new();
         let flown = spin_entries::fly(&h, &env, entry, right, &mut out, None, Some(&mut watch));
-        let of_run_01 = run_01_s(entry, right, flown, &out);
-        println!("\n==== {of_run_01}");
+        let of_run_13 = run_13_s(entry, right, flown, &out);
+        println!("\n==== {of_run_13}");
         match stopped {
             Some(t) => println!("  it stopped at {t:.1} s"),
             None => println!("  it didn't stop"),
@@ -1314,7 +1315,7 @@ fn the_real_drops_growth() {
     assert!((growth_rate(&q) - 3.0).abs() < 0.011);
 }
 
-/// D7's holds keep near the plot before the stall: each entry is flown 10% faster than run 03's
+/// D7's holds keep near the plot before the stall: each entry is flown 10% faster than run 125's
 /// stall speed scaled to its weight gives, and stopped at the release or at the warning's onset,
 /// before anything D7 reads.
 #[test]
@@ -1322,8 +1323,8 @@ fn d7_s_entries_follow_the_plot() {
     let env = env();
     let (h, _) = the_copy(&the_harness()).expect("the copy builds");
     for d in &DROPS {
-        // Run 03's S1: 54.0 kt at 1,157 kg, 1 g and idle.
-        let stall = 54.0 * (905.0 / 1157.0 * d.load).sqrt();
+        // Run 125's S1: 54.5 kt at 1,157 kg, 1 g and idle.
+        let stall = 54.5 * (905.0 / 1157.0 * d.load).sqrt();
         let scale = 1.1 * stall / d.stall_kt;
         let (flight, end) =
             drop_flight(&h, &env, d, scale, d.release, |x| x.warning > 0.0 || x.t >= d.release - 1e-9)
@@ -1358,13 +1359,11 @@ fn the_pilot_is_gate_7_s() {
     }
 }
 
-/// The replay and its flight on, with nothing set, are run 03's own P1 to P4, at every line of
+/// The replay and its flight on, with nothing set, are run 125's own P1 to P4, at every line of
 /// its history from the rudder's start to 45° of bank or 8 s.
 #[test]
-fn the_replay_is_run_03_s() {
-    let text = include_str!(
-        "../../../../docs/design/m7-calibration-gate-runs/03-gate-7-r1-certified-rudder-estimates.txt"
-    );
+fn the_replay_is_run_125_s() {
+    let text = include_str!("../../../../docs/design/m7-strip-runs/125-revision-gate-7-r1.txt");
     let (h, env) = (the_harness(), env());
     for (fuel, pair) in [(FULL_FUEL, ["P1", "P2"]), (LIGHT_FUEL, ["P3", "P4"])] {
         let r = replay(&h, &env, fuel);
@@ -1400,15 +1399,15 @@ fn the_replay_is_run_03_s() {
     }
 }
 
-/// D6's replay is run 01's flight, on the entry that recovers soonest of the two that stopped.
+/// D6's replay is run 13's flight, on the entry that recovers soonest of the two that stopped.
 #[test]
-fn a_watched_entry_is_run_01_s() {
+fn a_watched_entry_is_run_13_s() {
     let (h, _) = the_copy(&the_harness()).expect("the copy builds");
     let entry = ENTRIES.iter().find(|e| e.number == 48).expect("the entry");
     let (mut out, mut seen) = (String::new(), 0);
     let mut watch = |_: &Flight, _: &Sample, _: &Controls, _: Phase| seen += 1;
     let flown = spin_entries::fly(&h, &env(), entry, false, &mut out, None, Some(&mut watch));
-    run_01_s(entry, false, flown, &out);
+    run_13_s(entry, false, flown, &out);
     assert!(seen > 0);
 }
 
