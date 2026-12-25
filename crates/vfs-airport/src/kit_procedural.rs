@@ -104,22 +104,21 @@ pub fn procedural_kit_with_obstacles(
         return layout;
     };
 
-    // An airport whose data gives it no light of any kind has none on these either: no beacon, and a
-    // windsock without its red lamp.
-    let unlit = airport.unlit();
-
     // 1. Primary windsock near the primary (longest) runway's touchdown zone (~300 m from primary threshold).
     let windsock = place_windsock(&primary_frame, &obstacles);
     let windsock_quad = windsock.as_ref().map(|(_, quad)| *quad);
     if let Some((mut spec, _)) = windsock {
-        if unlit {
+        // An airport whose data gives it no light of any kind has none here either.
+        if airport.unlit() {
             spec.emission_profile = Some(EmissionProfile::None);
         }
         layout.structures.push(spec);
     }
 
     // 2. Rotating aerodrome beacon outside the 150 m centerline strip and pavement/building setbacks.
-    if !unlit && let Some(spec) = place_beacon(&primary_frame, &obstacles, windsock_quad.as_ref()) {
+    if airport.has_beacon()
+        && let Some(spec) = place_beacon(&primary_frame, &obstacles, windsock_quad.as_ref())
+    {
         layout.structures.push(spec);
     }
 
@@ -674,11 +673,12 @@ mod tests {
     use super::*;
     use vfs_world::catalogue::catalogue;
 
-    /// Every airport there is to fly from: a windsock at each, and a beacon where there are lights.
+    /// Every airport there is to fly from: a windsock at each, and a beacon where there are lights,
+    /// but for a lit airport in the FAA's list that it gives no beacon.
     #[test]
     fn an_unlit_airport_has_a_windsock_without_its_lamp_and_no_beacon() {
-        let (mut lit, mut unlit) = (0, 0);
-        for airport in catalogue().entries().filter_map(|entry| entry.airport()) {
+        let (mut lit, mut unlit, mut unlisted) = (0, 0, 0);
+        for (row, airport) in catalogue().entries().filter_map(|e| Some((e.row(), e.airport()?))) {
             if is_featured_airport(&airport.icao) {
                 continue;
             }
@@ -694,10 +694,13 @@ mod tests {
                     ("procedural_windsock", Some(EmissionProfile::Windsock)),
                     ("procedural_beacon_tower", Some(EmissionProfile::Beacon)),
                 ];
-                assert_eq!(has, both, "{}", airport.icao);
+                let none_listed = row.beacon.is_empty();
+                unlisted += usize::from(none_listed);
+                assert_eq!(has, both[..if none_listed { 1 } else { 2 }], "{}", airport.icao);
             }
         }
         assert!(lit > 7_000 && unlit > 5_000, "{lit} lit, {unlit} unlit");
+        assert_eq!(unlisted, 384, "lit airports the FAA lists no beacon at");
     }
 
     /// The circles only save work: every distance is the one found by measuring to everything.

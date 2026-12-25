@@ -143,6 +143,16 @@ sign-off):
        layout. One lost tile takes only its own buildings with it.
      - **An airport whose data gives it no light of any kind** (`Airport::unlit`) gets no beacon, and its
        windsock no red lamp. That's 5,855 of the 13,342 airports with no curated kit.
+     - **A lit airport in the FAA's list that it gives no beacon gets none either** (`Airport::has_beacon`,
+       Claude3's review): 384 of them. That's m8-every-airport.md's rule, which the fix had missed. Another
+       101 have a listed beacon and no runway lights, and get none, by the same rule.
+     - **Listed limits, from the same review; neither blocks.** A tile that fails for good settles the pavement
+       at once, so a flight released then is placed without the buildings of tiles still on their way, until
+       the next flight. A curated kit that didn't load isn't tried again on a restart at the same airport, only
+       after going elsewhere.
+     - **One test gap is left:** nothing fails if `Scenery::update` offers the resident tiles only while the
+       layout is wanted. The review's other gaps are closed, but for `passes.clear()`, which has nothing to
+       clear today: a kit fails before its first pass.
      - **Not yet known: water.** The placement clears runways, pavement and buildings only, so on a small
        island or a filled shore a fixture can stand in the sea.
    - Zero visual change to KJAC or KBOS; zero new `.glb` files yet (Gates 6.1–6.3).

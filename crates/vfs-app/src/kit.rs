@@ -1367,9 +1367,9 @@ mod tests {
 
         let view_layout = capture.renderer_mut().view_layout().clone();
 
-        // 1. Hyphenated OurAirports ident ("US-0001") loads cleanly.
+        // 1. A hyphenated ident, as OurAirports has them, loads cleanly (nobody has this one).
         let mut hyphen = find_airport("KJAC").unwrap();
-        hyphen.icao = "US-0001".to_owned();
+        hyphen.icao = "ZZ-0001".to_owned();
         let mut passes = Vec::new();
         let kit = AirportKit::for_airport_in(
             capture.gpu(),
@@ -1381,8 +1381,8 @@ mod tests {
             true,
             |pass| passes.push(pass),
         )
-        .expect("US-0001 must not error")
-        .expect("US-0001 loads common kit fixtures");
+        .expect("ZZ-0001 must not error")
+        .expect("ZZ-0001 loads common kit fixtures");
         assert_eq!(kit.loaded_count(), 2);
 
         // 2. Blank/zero runway width soft-fails to Ok(None) instead of blocking flight start.
@@ -1707,6 +1707,10 @@ mod tests {
         assert_eq!(kit.exclusions(&kjac).len(), 7);
         assert!(!place(&mut kit, renderer, &kjac, None));
         assert_eq!(loaded(&kit), Some(("KJAC", 7)));
+        // Another flight from the same airport stands it on the ground afresh.
+        kit.kit.as_mut().unwrap().settled = true;
+        kit.begin(&kjac);
+        assert!(!kit.kit.as_ref().unwrap().settled);
 
         // An airport without one has none until its flight starts, and then its fixtures.
         kit.move_to(gpu, renderer, assets.root(), &other);
@@ -1738,8 +1742,8 @@ mod tests {
         let assets = Assets::new("kit-unlit");
         let (gpu, renderer) = capture.parts();
         let mut kit = WindowKit::new(renderer);
-        // A gravel strip in Alaska, and Denver.
-        for (code, windsock_lit, beacons) in [("00AN", false, 0), ("KDEN", true, 1)] {
+        // A gravel strip in Alaska, a lit field the FAA lists no beacon at, and Denver.
+        for (code, windsock_lit, beacons) in [("00AN", false, 0), ("00N", true, 0), ("KDEN", true, 1)] {
             let airport = find_airport(code).unwrap();
             assert_eq!(airport.unlit(), !windsock_lit, "{code}");
             kit.move_to(gpu, renderer, assets.root(), &airport);
@@ -1767,10 +1771,10 @@ mod tests {
         let mut kit = WindowKit::new(renderer);
         for layout in [Ok(Some(broken)), Err(anyhow::anyhow!("no"))] {
             kit.move_to(gpu, renderer, assets.root(), &kjac);
-            assert_eq!(loaded(&kit), Some(("KJAC", 7)));
+            assert_eq!((loaded(&kit), renderer.slot_len(kit.slot)), (Some(("KJAC", 7)), 7));
             kit.icao = Some("TBAD".to_owned());
             kit.swap(gpu, renderer, assets.root(), layout);
-            assert_eq!(loaded(&kit), None);
+            assert_eq!((loaded(&kit), renderer.slot_len(kit.slot)), (None, 0), "none, and none drawn");
         }
         kit.move_to(gpu, renderer, None, &kjac);
         assert_eq!(loaded(&kit), None, "no assets, no kit");

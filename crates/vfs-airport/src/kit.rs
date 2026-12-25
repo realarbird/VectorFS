@@ -2427,14 +2427,14 @@ emission_profile = "hangar"
         assert!(bc_along.abs() < 1e-3, "expected beacon near midpoint, got {bc_along:.1}");
         assert!((bc_cross.abs() - 165.0).abs() < 1.0, "expected beacon lateral ~165 m, got {bc_cross:.1}");
 
-        // 2b. Hyphenated OurAirports ident ("US-0001") validates cleanly.
+        // 2b. A hyphenated ident, as OurAirports has them, validates cleanly (nobody has this one).
         let hyphen = synthetic_airport(
-            "US-0001",
+            "ZZ-0001",
             make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27").to_vec(),
         );
         let hyphen_layout = procedural_kit(&hyphen, None, &[], true);
         assert_eq!(hyphen_layout.structures.len(), 2);
-        hyphen_layout.validate().expect("US-0001 must pass Layout::validate");
+        hyphen_layout.validate().expect("ZZ-0001 must pass Layout::validate");
         for bad_icao in ["", "-US01", "US01-", "US/01", "ABCDEFGHIJK"] {
             let mut bad = hyphen_layout.clone();
             bad.icao = bad_icao.to_owned();

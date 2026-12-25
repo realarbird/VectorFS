@@ -471,6 +471,11 @@ impl Renderer {
         self.uplight_serials.clear();
     }
 
+    /// How many passes `slot` draws.
+    pub fn slot_len(&self, slot: PassSlot) -> usize {
+        self.passes[slot.0].len()
+    }
+
     /// The cloud layer drawn from the next frame on; `None` is a clear sky.
     pub fn set_clouds(&mut self, layer: Option<CloudLayer>) {
         self.clouds.layer = layer;
@@ -1778,7 +1783,10 @@ mod tests {
         };
         // None at first, as at an airport with no buildings of its own; then some, others, and none.
         for ids in [vec![], vec![2, 3], vec![4], vec![5, 6, 7], vec![]] {
-            capture.renderer_mut().fill_slot(slot, ids.iter().map(|&id| probe(id)).collect());
+            let r = capture.renderer_mut();
+            r.fill_slot(slot, ids.iter().map(|&id| probe(id)).collect());
+            assert_eq!(r.slot_len(slot), ids.len());
+            assert!(r.uplight_serials.is_empty(), "the old passes' light is still on the clouds");
             draws.lock().unwrap().clear();
             assert_eq!(capture.frame(&inputs).unwrap().len(), 64 * 64 * 4);
             let order: Vec<usize> = [vec![1], ids, vec![9]].concat();
