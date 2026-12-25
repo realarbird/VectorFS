@@ -13,7 +13,7 @@ use super::gate_b::{b1_and_b2_at_the_stops_on, b1_and_b2_on};
 use super::gate_h::KT;
 use super::gate_w::item_1_on;
 use super::gate3::{gate_3, mirrored};
-use super::geometry::FIN;
+use super::geometry::{FIN, WING};
 use super::profile;
 use super::validation::checked_definition;
 use crate::aircraft::trainer;

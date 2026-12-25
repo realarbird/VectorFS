@@ -1,2 +1,0 @@
-# command: cargo test --release --locked -p vfs-sim --lib whether_the_fin_s_steps_are_jumps -- --ignored --nocapture
-# on: 02472d8b
