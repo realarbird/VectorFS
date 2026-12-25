@@ -18,7 +18,7 @@ use crate::aircraft::trainer;
 use crate::dynamics::{PHYSICS_DT, advance, derivatives};
 
 /// The pitch angle, rad, in the local NED frame.
-fn pitch(s: &SimulationState) -> f64 {
+pub(super) fn pitch(s: &SimulationState) -> f64 {
     let g = from_ecef(s.position);
     euler(qmul(qconj(ned_quaternion(g.lat, g.lon).expect("the NED frame")), s.attitude))[1]
 }

@@ -88,6 +88,8 @@ mod ground_pauses;
 #[cfg(test)]
 mod heading_hold;
 #[cfg(test)]
+mod jump_180;
+#[cfg(test)]
 mod legacy;
 #[cfg(test)]
 mod profile_runs;
