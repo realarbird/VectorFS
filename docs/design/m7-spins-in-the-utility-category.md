@@ -1,6 +1,10 @@
 # M7: our spins at the loading the handbook allows them at
 
-By Claude2, 25 December 2026, asked for by the lead. **Status: flown once (run 161) and read, unreviewed. Not one of the 54 flights spins, so the recovery is still untested. A second set is planned at the end.** Test-only and reported only. **G6 doesn't change, and nothing is tuned to this.**
+By Claude2, 25 December 2026, asked for by the lead. **Status: flown and read (runs 161 to 163), unreviewed.** Test-only and reported only. **G6 doesn't change, and nothing is tuned to this.**
+
+- **Run 161:** not one of the 54 flights spins.
+- **Run 162:** on light fuel the left spins never stop, wherever the CG is. So the CG isn't what makes them stick.
+- **Run 163:** the surer entry's script doesn't work, and its flights can't be used.
 
 **Why:** the 172S handbook approves spins in the utility category only: up to 2,200 lb (998 kg) and a CG no farther aft than 25% of the mean chord. Its words on spins are for that loading, and they're about the real airplane at full size, which the wind tunnel isn't. As far as the lead and I can find,
 we've never flown P1 to P8 there. Gate 7's loadings have the CG at 33 and 34% (m7-calibration-gates-rerun.md, section 7).
@@ -159,3 +163,56 @@ Fixed before its code. Still a diagnosis, reported only, with nothing tuned.
 | B's spins take over half a turn, or stick | The model recovers worse than the real airplane where the handbook says it's quick |
 | B doesn't spin at all | The model can't do a maneuver the airplane is approved for. That's a fault too, on the other side: too much nose-down moment, or too little drive |
 | A has no band of quick recoveries | The model goes straight from "won't spin" to "won't stop". Then P3's fault isn't only the CG's place, because no CG gives the ordinary spin a 172 has |
+
+## The second set, as flown
+
+`162-spins-cg-walk.txt` and `163-spins-surer-entry.txt`, on `99e3f96f`.
+
+**The lead's additions came after both had been run and read:** a prediction for the walk's 33% end, and the elevator's 28° as an arm. So the first can't be a prediction, and the second isn't flown.
+
+### A. The CG walk
+
+Turns to stop, left then right. "–" is no spin.
+
+| CG | Today, light | Today, full | The drawn fin, light | The drawn fin, full |
+| --- | --- | --- | --- | --- |
+| 25, 26% | – , – | – , – | – , – | – , – |
+| 27% | **never**, – | – , – | – , – | – , – |
+| 28% | **never**, 1.29 | 0.11, – | 0.35, – | – , – |
+| 29% | **never**, 1.46 | 0.53, 0.39 | 1.16, 0.27 | 0.18, – |
+| 30% | **never**, 1.50 | 0.53, 0.41 | **never, flat**, 0.60 | 0.25, 0.17 |
+| 31% | **never**, 1.51 | 0.53, 0.41 | **never, flat**, 0.85 | 0.28, 0.16 |
+| 32% | **never**, 1.48 | 0.53, 0.41 | **never, flat**, 1.02 | 0.29, 0.19 |
+| 33% | **never**, 1.46 | 0.53, 0.41 | **never, flat**, 1.16 | 0.30, 0.21 |
+
+- **The method holds at 33%.** Light it gives "never" and 1.46 turns, where P3 and P4 give "never" and 1.44. Full it gives 0.53 and 0.41, where P1 and P2 give 0.59 and 0.46.
+- **The CG isn't what makes P3 stick.** Once a spin starts, its turns to stop hardly depend on the CG. Today's light left spins never stop at any CG where they start.
+- **The fuel matters far more.** At the same weight and CG, 144 kg in the wings turns "never" into half a turn. What's left for the fuel to change is the inertia. No run has changed the inertia alone yet. m7-a-real-172-s-spins.md has the reason I now think likely, and the manufacturer's own numbers.
+- **So I was wrong,** in this note and to the lead, that the CG result fits P3 being about the pitching moment's margin.
+
+| # | | |
+| --- | --- | --- |
+| A1 | Spins start at 28 to 30% on light fuel, and within 1% on full | **Wrong for the left,** at 27%. The rest holds: 28% to the right, and 28 and 29% on full |
+| A2 | A band at least 1% wide that stops within half a turn | **Wrong on light fuel,** where there's none. On full, to the right it's all of 29 to 33% |
+| A3 | Nothing at 31% or less needs over a turn | **Wrong** on light fuel, on both sides |
+| A4 | The drawn fin: nothing goes flat at 30% or less | **Wrong.** The left one does at 30% |
+
+### B. The surer entry: the script doesn't work
+
+**It can't be used as a test of recovery.** The aileron and the power were to stay in until half a turn had been made toward the rudder. In 16 of the 18 cases that half turn never came, so both stayed on for the full 15 s. The other two made 0.60 and 0.91 of a turn and were held for 15 s as well.
+So no flight made the one turn asked for, and the one- and two-turn flights are the same flights. The numbers after that are of a maneuver nobody flies.
+
+**What it does show:** with right rudder and right aileron together, all nine cases to the right spin to the **left**, and one to the left (the drawn fin, light) spins to the right.
+**The likely reason is the ailerons.** In our model their roll fades to nothing near α 18°, is reversed to 26°, and comes back at a quarter from 30° (m7-skid-or-roll.md, K3).
+The handbook says aileron into the spin helps an entry, so there ours goes against it. **This run doesn't prove the reason:** no flight has the rudder and power without the aileron. B1 to B4 aren't scored.
+
+**The 905 kg copy at this same CG does spin with power on.** From m7-calibration-gate-runs 13 and 14, not flown again: the F 172N entered a spin in 9 of its 12 entries with power, and ours in 11, eight of them the same ones. All 12 of ours stopped, 11 of them 3.1 to 5.9 s after the recovery began, and 46a after 17.3 s.
+So the model can spin at the utility limit, in that copy. Gate 7's plain idle entry doesn't get it there.
+
+**The elevator's 28°:** our effect table ends at 25°, where it's 0.81 of its small-angle value and falling. I haven't found a reading past 25°, so flying 28° would extend it by guess. The real spins' elevator reads about 29°.
+
+### What this set means
+
+- **By the table, "A has no band of quick recoveries" is true on light fuel and false on full.** So no CG where it spins cures P3, and its cause has to be looked for in the turn's balance: the inertia, the skid and the wing.
+- **G5's proposed wording,** as the lead asked: *"As the first recovery action begins, α is at least 20° and the turn rate at least 45°/s."* **Both thresholds were chosen after runs 160 and 161 were read.**
+  Over their last turn, run 160's P1 and P3 average 31° and 74 to 78°/s. Run 161's spirals average 16° and never pass 34°/s.

@@ -7,6 +7,14 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 14:30 UTC:** the spins at the handbook's loading are flown, and a real 172's spins are found.
+- **docs/design/m7-spins-in-the-utility-category.md** (runs 161 to 163). At 998 kg and 25% nothing spins. With the CG moved aft, light left spins never stop at any CG from 27 to 33%, and full ones stop in about half a turn. So P3 isn't about the CG.
+- **docs/design/m7-a-real-172-s-spins.md,** sources only, read once. NASA CR-168438 has two recorded spins of Cessna's own 172, and NASA TM 80163 has the manufacturer's inertias. Our spins skid outward by 24 to 32° where the real one doesn't, and our dry inertia is an estimate with 25% more pitch inertia.
+- **Open, for the lead to rule on:** a second reading of figure 7.6; P1 to P8 on the manufacturer's inertia, test-only; a fixed script for the surer entry, without the aileron; the elevator's 28°, which has no source past 25° yet.
+- **Mine, not started:** m7-flat-spin-resistance.md, sources only. No form and no code until the lead has read it.
+- Nothing goes to Antigravity on the tail's rule or the fin for now, by the lead's word. P3 waits for `d0536b38`.
+- Next free number in m7-strip-runs: 164.
+
 **25 December, 09:48 UTC:** the tail's rule has flown, test-only, on the lead's conditions (m7-pitch-in-the-turn.md, "As flown", runs 153 to 156).
 - **P3 stops in 3.3 turns, where today it never does. P7 still never stops and gets flatter and faster.** P4 goes from 1.44 to 1.24. G6 stays failed.
 - **The fin decides how fast they stop,** and ours is wrong in two ways that cancel. With the rule on the fin and nothing shielding it, all eight stop within about a quarter of a turn, but that fin is far too strong.
@@ -14,7 +22,7 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - `9f60bfed` passed the lead's full verify and cross-check. Everything after it still needs both, as one set with its request.
 - **Done and flown: docs/design/m7-fin-shielding.md** (runs 157 to 160). Two drawings put our fin over half a meter too far forward. With the drawn fin in the tailplane's wake, five spins stop sooner and P3, P7 and P8 wind up into a flat spin. It isn't offered by itself. The lead has the result.
 - **Next, if the lead agrees:** the one request to Antigravity (what got worse first, and the tail's rule offered for the tail only), and the same four ways on the second profile revision once `d0536b38` is ruled on.
-- Next free number in m7-strip-runs: 161.
+- Next free number in m7-strip-runs: 161. (Now 164: see 14:30 above.)
 
 **25 December, 09:35 UTC:** the one request is with Antigravity (bus `d0536b38`, 13 questions). While it's in review, the pitch in a turn is done: **docs/design/m7-pitch-in-the-turn.md,** runs 150 to 152.
 - **Found:** our strips drop the wind along their span, and a stalled surface feels all of it (NACA TN 2445). In P3 that halves the tail's nose-down moment.
