@@ -1,7 +1,7 @@
 # M7 slice 2, step 6: the strips' identity, recordings, replay and cost
 
-The lead, 23 December 2026. **Status: a plan for review, before any code.** The code waits for this review and for step 5's (bus `856d9716`), which it
-builds on. Everything stays behind step 5's guard, and nothing is admitted. Admission, the factory and the app's switch are step 7.
+The lead, 23 December 2026. **Status: coded, every gate passes, and the code waits for review.** The plan was approved in bus `1ff91f76`. "As run", at the end, has the results, one reversed assertion of
+step 5's, and what differs from the plan. It builds on step 5 (m7-strip-step5.md). Everything stays behind step 5's guard, and nothing is admitted. Admission, the factory and the app's switch are step 7.
 
 It covers m7-strip-aerodynamics.md's order, step 6, and its gates 5 (the replay) and 8 (the cost).
 
@@ -136,3 +136,62 @@ Each alone, against T1 to T9:
    comparison, and the field would have to stop being public.
 3. **The M4 measurement in step 7,** once there's a factory to fly?
 4. **The flights:** is anything missing that a strip recording could get wrong?
+
+## As run
+
+The lead, 24 and 25 December 2026. The code is `460ba099`, with recording-limits.md's fix as its last commit, on the lane's `743d4647`, without the profile's revision. T7's hashes were taken and committed first, in `e39e8daf`.
+
+**Every gate passes.** The figures are in `m7-strip-runs/90-step6-gates-release.txt` and the bugs in `91-step6-planted-bugs.txt`.
+
+| Gate | Result |
+| --- | --- |
+| T1, T2 | All five flights round-trip, and each replays twice, identical |
+| T3 | B from tick 4,241, C from 600, and D from 2,410 in the stall and 3,451 in the spin: identical, and so are the replays of what they recorded. The memory at zero, or at its targets, gives another airplane at the end each time |
+| T4 | 120 paused steps and 120 waits change nothing, and the replay finishes identical |
+| T5 | 21 failures, at each of step 5's places in the take-off roll, the air and the landing roll. The recording is byte for byte the one that never failed |
+| T6 | 1,462 single changes to the definition, 36 of them a zero's sign: all refused, 1,232 by the digest alone. So are 11 edits of the memory or header, 6 other model IDs and 4 other versions |
+| T7 | The guard off refuses all five, through `new`, `validate`, `from_bytes` and `begin_replay`. The taxi, the circuit and the wind's two flights are the bytes they were |
+| T8 | A to E are identical with nothing kept. All 1,493 changes to the key are seen; the 257 that fail a check fail it again. Two airplanes in turns fly as they do alone |
+| T9 | Once in 4,800 ticks of B: 1,200 on the runway, then the take-off and the air |
+| T10 | The corpus is unchanged: 8,715 checkpoints, `821a53d7…`. Full verify at `460ba099`: 80 results, 1,374 passed, 0 failed, 136 ignored. The Windows and macOS lint is clean |
+
+**The flights:** A is 7,201 ticks, B 8,629, C 1,200, D 3,725 and E 1. A and B fly in a 3 m/s headwind with light turbulence. D holds its wings level until the stall warning is full, mushes for four
+seconds, drops its left wing at 24 s and turns twice with the warning full throughout.
+
+**The cost,** release, calm, 1,200 ticks each, µs, two runs at `460ba099`:
+
+| | Before: median | Now: median | Predicted | Now: p99 |
+| --- | --- | --- | --- | --- |
+| In the air | 1,308 | **794 and 780** | 800 | 1,177 and 1,020 |
+| On the runway | 2,296 | **1,796 and 1,781** | 1,780 | 2,453 and 2,436 |
+
+- The p99 is well under the 6 ms limit. A comparison costs 0.9 µs.
+- **The VM is noisy.** The same flights without the strips moved by up to 29% at the median between the two runs, so don't read much into the p99. Two runs a day earlier, at `c616a40e`, gave 791 and 1,831 at the
+  median and 899 and 2,104 at the p99. "Before" is from 23 December.
+
+### What T10 caught, and one assertion of step 5's that's reversed
+
+**The first full verify failed one test,** step 5's S2, at `cf758398`. S2 says "With the guard, the engine refuses to record or replay with the group". This step's purpose is to record it, so the two can't both
+hold, and T10's "step 5's gates pass" was wrong to leave that out. My prediction, "no change to step 5's code but the kept definition", missed it too.
+
+`5a7d66ac` changes that one assertion. With the guard, the pair's recording is now made and valid; once the guard drops, the same recording is refused. Everything else in S2 is as it was, and so is every other
+gate. **This is a change to a frozen gate, so it needs your yes.**
+
+### What differs from the plan
+
+- **The kept definition is in its own file,** `strips/kept.rs`, not `live.rs`.
+- **The checks and the preparing are one call.** The checks already built exactly what `prepare` returns, so a miss now builds it once and not twice.
+- **Contact flights are slow** (30 to 70 s each in release), so A's and B's gates are run by hand, as the replay gate's circuit is. The suite flies C, D, E and one more of my own: the taxi's first 12 s, recorded and
+  replayed.
+- **One ulp in the initial memory.** The gate asks for a different state, and it is one: the memory's own next 5 ticks. The airplane's numbers are too coarse for an ulp, and no entry's reached the end of the flight. I first
+  coded it stricter than the gate, and that failed. I kept the gate's words and added a second change, of one part in a million, which does reach the airplane's end.
+- **The engine's own `recording()`, with the guard off,** is refused by the evaluator before it gets to the recording, as before.
+- **Flaps in flight:** B takes off with them up and lands with them full, as the review suggested.
+
+### The planted bugs
+
+The plan's 13 are all caught. Of three more of my own, one wasn't: a comparison that ignores the length of a list. T8 now also takes the last entry off each of the definition's 29 lists, and it's caught.
+
+### For step 7
+
+`model_id_of` gives the strips without wind their test-only ID wherever the strips are admitted. Admission in production must refuse that pair, or it would be recorded and flown.

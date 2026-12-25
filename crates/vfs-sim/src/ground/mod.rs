@@ -19,7 +19,7 @@ pub(crate) mod profile {
     include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/design/m7-ground-profile-revised.rs"));
 }
 #[cfg(test)]
-mod replay_gate;
+pub(crate) mod replay_gate;
 mod roughness;
 mod solver;
 mod steering;

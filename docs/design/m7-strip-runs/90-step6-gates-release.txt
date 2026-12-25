@@ -1,0 +1,83 @@
+Slice 2's step 6, gates T1 to T9 and the cost. commit 460ba099f490802f459c9288ad8fba957c141f1f, release, cloud VM.
+
+The cost, each run alone on a quiet machine: strips::gate_t::report_6_the_tick_s_cost
+Run 1
+test strips::gate_t::report_6_the_tick_s_cost ... a comparison: 0.94 µs
+Air, ground, wind and strips: median 794 µs, p99 1177 µs, prepared 0 times, 7.00 strips evaluations a tick, contact at the end false
+Air, without: median 474 µs, p99 657 µs, prepared 0 times, 0.00 strips evaluations a tick, contact at the end false
+Runway, ground, wind and strips: median 1796 µs, p99 2453 µs, prepared 0 times, 7.00 strips evaluations a tick, contact at the end true
+Runway, without: median 1262 µs, p99 1392 µs, prepared 0 times, 0.00 strips evaluations a tick, contact at the end true
+ok
+Run 2
+test strips::gate_t::report_6_the_tick_s_cost ... a comparison: 0.91 µs
+Air, ground, wind and strips: median 780 µs, p99 1020 µs, prepared 0 times, 7.00 strips evaluations a tick, contact at the end false
+Air, without: median 550 µs, p99 709 µs, prepared 0 times, 0.00 strips evaluations a tick, contact at the end false
+Runway, ground, wind and strips: median 1781 µs, p99 2436 µs, prepared 0 times, 7.00 strips evaluations a tick, contact at the end true
+Runway, without: median 980 µs, p99 1145 µs, prepared 0 times, 0.00 strips evaluations a tick, contact at the end true
+ok
+
+The gates in the suite: strips::gate_t::
+
+running 20 tests
+test strips::gate_t::report_6_the_tick_s_cost ... ignored, step 6's reported cost: run by hand, in release, alone
+test strips::gate_t::routes ... ignored, the flights' routes: run by hand
+test strips::gate_t::t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay ... Ridge: 1200 ticks, 8419 bytes, replayed twice
+Spin: 3725 ticks, 2852425 bytes, replayed twice
+Dive: 1 ticks, 5984 bytes, replayed twice
+ok
+test strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays ... ignored, slow (about 60 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_t::t1_t2_the_taxi_round_trips_and_replays ... ignored, slow (about 50 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_t::t3_the_ridge_and_the_spin_resume_from_their_state_and_memory ... Ridge from tick 600, the memory at zero, up to 2.52 m/s off: another end
+Ridge from tick 600, the memory at its targets, up to 1.30 m/s off: another end
+Spin from tick 2410, the memory at zero, up to 3.12 m/s off: another end
+Spin from tick 2410, the memory at its targets, up to 0.17 m/s off: another end
+Spin from tick 3451, the memory at zero, up to 4.83 m/s off: another end
+Spin from tick 3451, the memory at its targets, up to 0.19 m/s off: another end
+ok
+test strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases ... ignored, slow (about 70 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_t::t4_waiting_consumes_nothing ... ok
+test strips::gate_t::t5_a_failed_solve_leaves_no_trace_in_the_recording ... ignored, slow (about 35 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_t::t6_a_changed_aircraft_is_refused_before_anything_is_replaced ... 1462 changes
+1232 of them are definitions that pass the checks, refused by the digest alone
+ok
+test strips::gate_t::t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced ... an ulp on an entry: 5 ticks differ, and the airplane at the end: false
+a millionth on an entry: 1199 ticks differ, and the airplane at the end: true
+ok
+test strips::gate_t::t7_the_guard_off_refuses_every_strip_recording ... ok
+test strips::gate_t::t7_the_guard_off_refuses_the_contact_flights_recordings ... ignored, slow (about 35 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_t::t8_any_change_of_the_key_is_checked_and_prepared_again ... 1493 changes, 36 of them a zero's sign and 29 a list's length; 257 fail a check
+ok
+test strips::gate_t::t8_the_ridge_the_spin_and_the_dive_are_the_same_with_nothing_kept ... ok
+test strips::gate_t::t8_the_take_off_and_landing_is_the_same_with_nothing_kept ... ignored, slow (about 35 s in release); must pass before any change to the kept definition lands
+test strips::gate_t::t8_the_taxi_is_the_same_with_nothing_kept ... ignored, slow (about 30 s in release); must pass before any change to the kept definition lands
+test strips::gate_t::t8_two_aircraft_in_turns_are_each_as_flown_alone ... ok
+test strips::gate_t::t9_the_definition_is_prepared_once ... ok
+test strips::gate_t::the_taxi_s_start_round_trips_and_replays ... ok
+
+test result: ok. 11 passed; 0 failed; 9 ignored; 0 measured; 536 filtered out; finished in 57.71s
+
+The gates run by hand, 2 threads, with the circuit's pinned hash (ground::replay_gate::replay_gate_circuit)
+commit 460ba099f490802f459c9288ad8fba957c141f1f, release
+2026-12-25T00:43:52Z
+
+running 8 tests
+Circuit: 9587 ticks, 9562951 bytes, 1 terrain references, 1 materials, 0 edges, 9587 events
+Circuit: resumed after tick 5151, 4436 ticks on
+test ground::replay_gate::replay_gate_circuit_round_trips_replays_and_resumes ... ok
+test strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays has been running for over 60 seconds
+Circuit: 8629 ticks, 8608950 bytes, replayed twice
+test strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays ... ok
+Taxi: 7201 ticks, 3268021 bytes, replayed twice
+test strips::gate_t::t1_t2_the_taxi_round_trips_and_replays ... ok
+Circuit from tick 4241, the memory at zero, up to 2.18 m/s off: another end
+Circuit from tick 4241, the memory at its targets, up to 0.16 m/s off: another end
+test strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases ... ok
+test strips::gate_t::t7_the_guard_off_refuses_the_contact_flights_recordings ... ok
+test strips::gate_t::t5_a_failed_solve_leaves_no_trace_in_the_recording ... ok
+test strips::gate_t::t8_the_take_off_and_landing_is_the_same_with_nothing_kept ... ok
+test strips::gate_t::t8_the_taxi_is_the_same_with_nothing_kept ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 548 filtered out; finished in 133.95s
+
+exit 0
+2026-12-25T00:46:06Z
