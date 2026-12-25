@@ -1,0 +1,190 @@
+# command: cargo test --release --locked -p vfs-sim --lib report_the_lead_s_creep_by_its_ground -- --ignored --nocapture
+# on: 98ddb627, started 23:09 UTC
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (.cache/runtime/target/claude2-b/release/deps/vfs_sim-98138784198dac43)
+
+running 1 test
+the app's at 0 m: Water, friction 0.08, 0 m
+the app's at 1 m: Grass, friction 0.42, 1 m
+the app's at 2000 m: Grass, friction 0.42, 2000 m
+flat water: Water, friction 0.08, 0 m
+flat grass: Grass, friction 0.42, 0 m
+flat asphalt: Asphalt, friction 0.78, 0 m
+the app's at 0 m, 1 rounds: 0.638 m and 3.114° at most, paused at tick 1615
+  120: 0.055 m, +0.171°; nose 0.536 N s, -0.02 -0.05 held 0.0000 mm/s; left 0.562 N s, -0.97 +0.24 slides 33.2695 mm/s; right 0.540 N s, -0.91 +0.41 slides 19.3776 mm/s
+  240: 0.113 m, +0.442°; nose 0.587 N s, -0.08 +0.15 held 0.0000 mm/s; left 0.533 N s, -0.99 +0.12 slides 64.8706 mm/s; right 0.514 N s, -0.99 +0.14 slides 58.0698 mm/s
+  360: 0.173 m, +0.754°; nose 0.497 N s, -0.08 +0.12 held 0.0000 mm/s; left 0.585 N s, -0.99 +0.12 slides 92.2722 mm/s; right 0.567 N s, -0.99 +0.15 slides 73.4721 mm/s
+  480: 0.233 m, +1.095°; nose 0.560 N s, -0.03 -0.07 held 0.0000 mm/s; left 0.547 N s, -0.97 +0.23 slides 31.4172 mm/s; right 0.525 N s, -0.93 +0.37 slides 19.6635 mm/s
+  600: 0.293 m, +1.379°; nose 0.574 N s, -0.09 +0.18 held 0.0000 mm/s; left 0.540 N s, -0.99 +0.11 slides 78.1782 mm/s; right 0.522 N s, -0.99 +0.12 slides 69.4689 mm/s
+  720: 0.351 m, +1.690°; nose 0.497 N s, -0.08 +0.11 held 0.0000 mm/s; left 0.584 N s, -0.99 +0.13 slides 85.9119 mm/s; right 0.566 N s, -0.99 +0.16 slides 67.8439 mm/s
+  840: 0.407 m, +2.003°; nose 0.551 N s, -0.02 -0.06 held 0.0000 mm/s; left 0.552 N s, -0.98 +0.22 slides 29.0178 mm/s; right 0.531 N s, -0.93 +0.36 slides 18.0427 mm/s
+  960: 0.458 m, +2.242°; nose 0.588 N s, -0.05 +0.13 held 0.0000 mm/s; left 0.530 N s, -0.99 +0.14 slides 39.7315 mm/s; right 0.511 N s, -0.99 +0.16 slides 35.2449 mm/s
+  1080: 0.504 m, +2.464°; nose 0.518 N s, -0.08 +0.20 held 0.0000 mm/s; left 0.571 N s, -1.00 +0.09 slides 82.1615 mm/s; right 0.554 N s, -0.99 +0.11 slides 69.9282 mm/s
+  1200: 0.545 m, +2.689°; nose 0.500 N s, -0.04 +0.04 held 0.0000 mm/s; left 0.581 N s, -0.99 +0.16 slides 50.4899 mm/s; right 0.563 N s, -0.97 +0.22 slides 36.7352 mm/s
+  1320: 0.580 m, +2.862°; nose 0.548 N s, -0.01 -0.08 held 0.0000 mm/s; left 0.552 N s, -0.98 +0.22 slides 7.8422 mm/s; right 0.532 N s, -0.95 +0.32 slides 5.2553 mm/s
+  1440: 0.607 m, +2.960°; nose 0.576 N s, -0.01 +0.11 held 0.0000 mm/s; left 0.535 N s, -0.98 +0.18 slides 5.3812 mm/s; right 0.516 N s, -0.99 +0.12 slides 8.2497 mm/s
+  1560: 0.629 m, +3.037°; nose 0.572 N s, -0.04 +0.22 held 0.0000 mm/s; left 0.538 N s, -1.00 +0.08 slides 27.5071 mm/s; right 0.520 N s, -1.00 +0.07 slides 29.3465 mm/s
+the app's at 0 m, 8 rounds: 0.864 m and 3.882° at most
+  120: 0.055 m, +0.171°; nose 0.536 N s, -0.02 -0.05 held 0.0000 mm/s; left 0.562 N s, -0.97 +0.24 slides 33.2695 mm/s; right 0.540 N s, -0.91 +0.41 slides 19.3776 mm/s
+  240: 0.113 m, +0.442°; nose 0.587 N s, -0.08 +0.15 held 0.0000 mm/s; left 0.533 N s, -0.99 +0.12 slides 64.8706 mm/s; right 0.514 N s, -0.99 +0.14 slides 58.0698 mm/s
+  360: 0.173 m, +0.754°; nose 0.497 N s, -0.08 +0.12 held 0.0000 mm/s; left 0.585 N s, -0.99 +0.12 slides 92.2722 mm/s; right 0.567 N s, -0.99 +0.15 slides 73.4721 mm/s
+  480: 0.233 m, +1.095°; nose 0.560 N s, -0.03 -0.07 held 0.0000 mm/s; left 0.547 N s, -0.97 +0.23 slides 31.4172 mm/s; right 0.525 N s, -0.93 +0.37 slides 19.6635 mm/s
+  600: 0.293 m, +1.379°; nose 0.574 N s, -0.09 +0.18 held 0.0000 mm/s; left 0.540 N s, -0.99 +0.11 slides 78.1782 mm/s; right 0.522 N s, -0.99 +0.12 slides 69.4689 mm/s
+  720: 0.351 m, +1.690°; nose 0.497 N s, -0.08 +0.11 held 0.0000 mm/s; left 0.584 N s, -0.99 +0.13 slides 85.9119 mm/s; right 0.566 N s, -0.99 +0.16 slides 67.8439 mm/s
+  840: 0.407 m, +2.003°; nose 0.551 N s, -0.02 -0.06 held 0.0000 mm/s; left 0.552 N s, -0.98 +0.22 slides 29.0178 mm/s; right 0.531 N s, -0.93 +0.36 slides 18.0427 mm/s
+  960: 0.458 m, +2.242°; nose 0.588 N s, -0.05 +0.13 held 0.0000 mm/s; left 0.530 N s, -0.99 +0.14 slides 39.7315 mm/s; right 0.511 N s, -0.99 +0.16 slides 35.2449 mm/s
+  1080: 0.504 m, +2.464°; nose 0.518 N s, -0.08 +0.20 held 0.0000 mm/s; left 0.571 N s, -1.00 +0.09 slides 82.1615 mm/s; right 0.554 N s, -0.99 +0.11 slides 69.9282 mm/s
+  1200: 0.545 m, +2.689°; nose 0.500 N s, -0.04 +0.04 held 0.0000 mm/s; left 0.581 N s, -0.99 +0.16 slides 50.4899 mm/s; right 0.563 N s, -0.97 +0.22 slides 36.7352 mm/s
+  1320: 0.580 m, +2.862°; nose 0.548 N s, -0.01 -0.08 held 0.0000 mm/s; left 0.552 N s, -0.98 +0.22 slides 7.8422 mm/s; right 0.532 N s, -0.95 +0.32 slides 5.2553 mm/s
+  1440: 0.607 m, +2.960°; nose 0.576 N s, -0.01 +0.11 held 0.0000 mm/s; left 0.535 N s, -0.98 +0.18 slides 5.3812 mm/s; right 0.516 N s, -0.99 +0.12 slides 8.2497 mm/s
+  1560: 0.629 m, +3.037°; nose 0.572 N s, -0.04 +0.22 held 0.0000 mm/s; left 0.538 N s, -1.00 +0.08 slides 27.5071 mm/s; right 0.520 N s, -1.00 +0.07 slides 29.3465 mm/s
+  1680: 0.649 m, +3.104°; nose 0.521 N s, -0.05 +0.27 held 0.0000 mm/s; left 0.568 N s, -1.00 +0.07 slides 52.9701 mm/s; right 0.551 N s, -1.00 +0.08 slides 46.1049 mm/s
+  1800: 0.667 m, +3.190°; nose 0.499 N s, -0.03 +0.11 held 0.0000 mm/s; left 0.580 N s, -0.99 +0.13 slides 38.4064 mm/s; right 0.563 N s, -0.98 +0.18 slides 27.0897 mm/s
+the app's at 1 m, 1 rounds: 0.025 m and 0.003° at most
+  120: 0.014 m, +0.002°; nose 2.547 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.669 N s, -0.14 +0.10 held 0.0000 mm/s; right 3.568 N s, -0.12 +0.01 held 0.0000 mm/s
+  240: 0.016 m, +0.003°; nose 2.641 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.618 N s, -0.16 +0.09 held 0.0000 mm/s; right 3.517 N s, -0.14 +0.01 held 0.0000 mm/s
+  360: 0.018 m, +0.003°; nose 2.740 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.564 N s, -0.18 +0.09 held 0.0000 mm/s; right 3.464 N s, -0.17 +0.02 held 0.0000 mm/s
+  480: 0.020 m, +0.003°; nose 2.856 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.501 N s, -0.21 +0.09 held 0.0000 mm/s; right 3.401 N s, -0.19 +0.02 held 0.0000 mm/s
+  600: 0.022 m, +0.002°; nose 2.980 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.430 N s, -0.24 +0.09 held 0.0000 mm/s; right 3.332 N s, -0.23 +0.02 held 0.0000 mm/s
+  720: 0.023 m, +0.002°; nose 3.096 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.358 N s, -0.27 +0.09 held 0.0000 mm/s; right 3.260 N s, -0.26 +0.02 held 0.0000 mm/s
+  840: 0.024 m, +0.002°; nose 3.188 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.290 N s, -0.28 +0.09 held 0.0000 mm/s; right 3.194 N s, -0.27 +0.03 held 0.0000 mm/s
+  960: 0.024 m, +0.002°; nose 3.245 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.241 N s, -0.27 +0.09 held 0.0000 mm/s; right 3.146 N s, -0.27 +0.03 held 0.0000 mm/s
+  1080: 0.024 m, +0.002°; nose 3.258 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.223 N s, -0.26 +0.09 held 0.0000 mm/s; right 3.128 N s, -0.25 +0.02 held 0.0000 mm/s
+  1200: 0.023 m, +0.002°; nose 3.234 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.234 N s, -0.24 +0.09 held 0.0000 mm/s; right 3.140 N s, -0.23 +0.02 held 0.0000 mm/s
+  1320: 0.022 m, +0.002°; nose 3.180 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.265 N s, -0.22 +0.09 held 0.0000 mm/s; right 3.171 N s, -0.22 +0.02 held 0.0000 mm/s
+  1440: 0.020 m, +0.002°; nose 3.101 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.309 N s, -0.21 +0.09 held 0.0000 mm/s; right 3.215 N s, -0.20 +0.02 held 0.0000 mm/s
+  1560: 0.018 m, +0.002°; nose 3.002 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.363 N s, -0.18 +0.09 held 0.0000 mm/s; right 3.269 N s, -0.17 +0.02 held 0.0000 mm/s
+  1680: 0.016 m, +0.003°; nose 2.885 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.425 N s, -0.16 +0.10 held 0.0000 mm/s; right 3.331 N s, -0.14 +0.01 held 0.0000 mm/s
+  1800: 0.014 m, +0.003°; nose 2.761 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.497 N s, -0.12 +0.10 held 0.0000 mm/s; right 3.402 N s, -0.11 +0.01 held 0.0000 mm/s
+the app's at 1 m, 8 rounds: 0.025 m and 0.003° at most
+  120: 0.014 m, +0.002°; nose 2.547 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.669 N s, -0.14 +0.10 held 0.0000 mm/s; right 3.568 N s, -0.12 +0.01 held 0.0000 mm/s
+  240: 0.016 m, +0.003°; nose 2.641 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.618 N s, -0.16 +0.09 held 0.0000 mm/s; right 3.517 N s, -0.14 +0.01 held 0.0000 mm/s
+  360: 0.018 m, +0.003°; nose 2.740 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.564 N s, -0.18 +0.09 held 0.0000 mm/s; right 3.464 N s, -0.17 +0.02 held 0.0000 mm/s
+  480: 0.020 m, +0.003°; nose 2.856 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.501 N s, -0.21 +0.09 held 0.0000 mm/s; right 3.401 N s, -0.19 +0.02 held 0.0000 mm/s
+  600: 0.022 m, +0.002°; nose 2.980 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.430 N s, -0.24 +0.09 held 0.0000 mm/s; right 3.332 N s, -0.23 +0.02 held 0.0000 mm/s
+  720: 0.023 m, +0.002°; nose 3.096 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.358 N s, -0.27 +0.09 held 0.0000 mm/s; right 3.260 N s, -0.26 +0.02 held 0.0000 mm/s
+  840: 0.024 m, +0.002°; nose 3.188 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.290 N s, -0.28 +0.09 held 0.0000 mm/s; right 3.194 N s, -0.27 +0.03 held 0.0000 mm/s
+  960: 0.024 m, +0.002°; nose 3.245 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.241 N s, -0.27 +0.09 held 0.0000 mm/s; right 3.146 N s, -0.27 +0.03 held 0.0000 mm/s
+  1080: 0.024 m, +0.002°; nose 3.258 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.223 N s, -0.26 +0.09 held 0.0000 mm/s; right 3.128 N s, -0.25 +0.02 held 0.0000 mm/s
+  1200: 0.023 m, +0.002°; nose 3.234 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.234 N s, -0.24 +0.09 held 0.0000 mm/s; right 3.140 N s, -0.23 +0.02 held 0.0000 mm/s
+  1320: 0.022 m, +0.002°; nose 3.180 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.265 N s, -0.22 +0.09 held 0.0000 mm/s; right 3.171 N s, -0.22 +0.02 held 0.0000 mm/s
+  1440: 0.020 m, +0.002°; nose 3.101 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.309 N s, -0.21 +0.09 held 0.0000 mm/s; right 3.215 N s, -0.20 +0.02 held 0.0000 mm/s
+  1560: 0.018 m, +0.002°; nose 3.002 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.363 N s, -0.18 +0.09 held 0.0000 mm/s; right 3.269 N s, -0.17 +0.02 held 0.0000 mm/s
+  1680: 0.016 m, +0.003°; nose 2.885 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.425 N s, -0.16 +0.10 held 0.0000 mm/s; right 3.331 N s, -0.14 +0.01 held 0.0000 mm/s
+  1800: 0.014 m, +0.003°; nose 2.761 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.497 N s, -0.12 +0.10 held 0.0000 mm/s; right 3.402 N s, -0.11 +0.01 held 0.0000 mm/s
+the app's at 2000 m, 1 rounds: 0.021 m and 0.002° at most
+  120: 0.011 m, +0.002°; nose 2.377 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.757 N s, -0.11 +0.09 held 0.0000 mm/s; right 3.679 N s, -0.09 +0.01 held 0.0000 mm/s
+  240: 0.012 m, +0.002°; nose 2.452 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.716 N s, -0.12 +0.08 held 0.0000 mm/s; right 3.638 N s, -0.10 +0.01 held 0.0000 mm/s
+  360: 0.014 m, +0.002°; nose 2.517 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.682 N s, -0.14 +0.08 held 0.0000 mm/s; right 3.603 N s, -0.12 +0.01 held 0.0000 mm/s
+  480: 0.015 m, +0.002°; nose 2.592 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.641 N s, -0.15 +0.08 held 0.0000 mm/s; right 3.563 N s, -0.14 +0.01 held 0.0000 mm/s
+  600: 0.017 m, +0.002°; nose 2.677 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.595 N s, -0.17 +0.08 held 0.0000 mm/s; right 3.517 N s, -0.15 +0.01 held 0.0000 mm/s
+  720: 0.018 m, +0.002°; nose 2.767 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.543 N s, -0.19 +0.08 held 0.0000 mm/s; right 3.466 N s, -0.18 +0.02 held 0.0000 mm/s
+  840: 0.019 m, +0.002°; nose 2.854 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.490 N s, -0.21 +0.08 held 0.0000 mm/s; right 3.414 N s, -0.20 +0.02 held 0.0000 mm/s
+  960: 0.020 m, +0.002°; nose 2.929 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.440 N s, -0.22 +0.08 held 0.0000 mm/s; right 3.364 N s, -0.21 +0.02 held 0.0000 mm/s
+  1080: 0.020 m, +0.002°; nose 2.984 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.398 N s, -0.23 +0.08 held 0.0000 mm/s; right 3.323 N s, -0.21 +0.02 held 0.0000 mm/s
+  1200: 0.020 m, +0.002°; nose 3.013 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.372 N s, -0.22 +0.08 held 0.0000 mm/s; right 3.298 N s, -0.21 +0.02 held 0.0000 mm/s
+  1320: 0.020 m, +0.002°; nose 3.014 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.364 N s, -0.21 +0.08 held 0.0000 mm/s; right 3.291 N s, -0.19 +0.02 held 0.0000 mm/s
+  1440: 0.019 m, +0.002°; nose 2.991 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.375 N s, -0.20 +0.08 held 0.0000 mm/s; right 3.302 N s, -0.18 +0.02 held 0.0000 mm/s
+  1560: 0.018 m, +0.002°; nose 2.948 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.398 N s, -0.18 +0.08 held 0.0000 mm/s; right 3.325 N s, -0.17 +0.02 held 0.0000 mm/s
+  1680: 0.016 m, +0.002°; nose 2.887 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.431 N s, -0.17 +0.08 held 0.0000 mm/s; right 3.358 N s, -0.16 +0.01 held 0.0000 mm/s
+  1800: 0.015 m, +0.002°; nose 2.811 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.472 N s, -0.15 +0.08 held 0.0000 mm/s; right 3.399 N s, -0.14 +0.01 held 0.0000 mm/s
+the app's at 2000 m, 8 rounds: 0.021 m and 0.002° at most
+  120: 0.011 m, +0.002°; nose 2.377 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.757 N s, -0.11 +0.09 held 0.0000 mm/s; right 3.679 N s, -0.09 +0.01 held 0.0000 mm/s
+  240: 0.012 m, +0.002°; nose 2.452 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.716 N s, -0.12 +0.08 held 0.0000 mm/s; right 3.638 N s, -0.10 +0.01 held 0.0000 mm/s
+  360: 0.014 m, +0.002°; nose 2.517 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.682 N s, -0.14 +0.08 held 0.0000 mm/s; right 3.603 N s, -0.12 +0.01 held 0.0000 mm/s
+  480: 0.015 m, +0.002°; nose 2.592 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.641 N s, -0.15 +0.08 held 0.0000 mm/s; right 3.563 N s, -0.14 +0.01 held 0.0000 mm/s
+  600: 0.017 m, +0.002°; nose 2.677 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.595 N s, -0.17 +0.08 held 0.0000 mm/s; right 3.517 N s, -0.15 +0.01 held 0.0000 mm/s
+  720: 0.018 m, +0.002°; nose 2.767 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.543 N s, -0.19 +0.08 held 0.0000 mm/s; right 3.466 N s, -0.18 +0.02 held 0.0000 mm/s
+  840: 0.019 m, +0.002°; nose 2.854 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.490 N s, -0.21 +0.08 held 0.0000 mm/s; right 3.414 N s, -0.20 +0.02 held 0.0000 mm/s
+  960: 0.020 m, +0.002°; nose 2.929 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.440 N s, -0.22 +0.08 held 0.0000 mm/s; right 3.364 N s, -0.21 +0.02 held 0.0000 mm/s
+  1080: 0.020 m, +0.002°; nose 2.984 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.398 N s, -0.23 +0.08 held 0.0000 mm/s; right 3.323 N s, -0.21 +0.02 held 0.0000 mm/s
+  1200: 0.020 m, +0.002°; nose 3.013 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.372 N s, -0.22 +0.08 held 0.0000 mm/s; right 3.298 N s, -0.21 +0.02 held 0.0000 mm/s
+  1320: 0.020 m, +0.002°; nose 3.014 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.364 N s, -0.21 +0.08 held 0.0000 mm/s; right 3.291 N s, -0.19 +0.02 held 0.0000 mm/s
+  1440: 0.019 m, +0.002°; nose 2.991 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.375 N s, -0.20 +0.08 held 0.0000 mm/s; right 3.302 N s, -0.18 +0.02 held 0.0000 mm/s
+  1560: 0.018 m, +0.002°; nose 2.948 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.398 N s, -0.18 +0.08 held 0.0000 mm/s; right 3.325 N s, -0.17 +0.02 held 0.0000 mm/s
+  1680: 0.016 m, +0.002°; nose 2.887 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.431 N s, -0.17 +0.08 held 0.0000 mm/s; right 3.358 N s, -0.16 +0.01 held 0.0000 mm/s
+  1800: 0.015 m, +0.002°; nose 2.811 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.472 N s, -0.15 +0.08 held 0.0000 mm/s; right 3.399 N s, -0.14 +0.01 held 0.0000 mm/s
+test strips::ground_pauses::report_the_lead_s_creep_by_its_ground has been running for over 60 seconds
+flat water, 1 rounds: 0.655 m and 3.177° at most, paused at tick 1719
+  120: 0.055 m, +0.171°; nose 0.536 N s, -0.02 -0.05 held 0.0000 mm/s; left 0.562 N s, -0.97 +0.24 slides 33.3036 mm/s; right 0.540 N s, -0.91 +0.41 slides 19.4051 mm/s
+  240: 0.113 m, +0.442°; nose 0.587 N s, -0.08 +0.15 held 0.0000 mm/s; left 0.533 N s, -0.99 +0.12 slides 64.9577 mm/s; right 0.514 N s, -0.99 +0.14 slides 58.1363 mm/s
+  360: 0.173 m, +0.755°; nose 0.497 N s, -0.08 +0.12 held 0.0000 mm/s; left 0.585 N s, -0.99 +0.12 slides 92.3432 mm/s; right 0.567 N s, -0.99 +0.15 slides 73.5279 mm/s
+  480: 0.233 m, +1.097°; nose 0.560 N s, -0.03 -0.07 held 0.0000 mm/s; left 0.547 N s, -0.97 +0.23 slides 31.5184 mm/s; right 0.525 N s, -0.93 +0.37 slides 19.7337 mm/s
+  600: 0.293 m, +1.381°; nose 0.574 N s, -0.09 +0.18 held 0.0000 mm/s; left 0.540 N s, -0.99 +0.11 slides 78.2747 mm/s; right 0.522 N s, -0.99 +0.12 slides 69.5369 mm/s
+  720: 0.352 m, +1.693°; nose 0.497 N s, -0.08 +0.12 held 0.0000 mm/s; left 0.584 N s, -0.99 +0.13 slides 86.0223 mm/s; right 0.566 N s, -0.99 +0.16 slides 67.9373 mm/s
+  840: 0.407 m, +2.006°; nose 0.550 N s, -0.02 -0.06 held 0.0000 mm/s; left 0.552 N s, -0.98 +0.22 slides 29.1449 mm/s; right 0.531 N s, -0.93 +0.36 slides 18.1262 mm/s
+  960: 0.458 m, +2.246°; nose 0.588 N s, -0.05 +0.13 held 0.0000 mm/s; left 0.530 N s, -0.99 +0.14 slides 39.7244 mm/s; right 0.511 N s, -0.99 +0.16 slides 35.2145 mm/s
+  1080: 0.505 m, +2.469°; nose 0.519 N s, -0.08 +0.20 held 0.0000 mm/s; left 0.571 N s, -1.00 +0.09 slides 82.2315 mm/s; right 0.554 N s, -0.99 +0.11 slides 70.0167 mm/s
+  1200: 0.546 m, +2.693°; nose 0.500 N s, -0.04 +0.04 held 0.0000 mm/s; left 0.581 N s, -0.99 +0.16 slides 50.6976 mm/s; right 0.563 N s, -0.97 +0.22 slides 36.9215 mm/s
+  1320: 0.580 m, +2.867°; nose 0.548 N s, -0.01 -0.08 held 0.0000 mm/s; left 0.552 N s, -0.98 +0.22 slides 7.9319 mm/s; right 0.532 N s, -0.94 +0.33 slides 5.2489 mm/s
+  1440: 0.608 m, +2.965°; nose 0.575 N s, -0.01 +0.11 held 0.0000 mm/s; left 0.535 N s, -0.98 +0.19 slides 5.2244 mm/s; right 0.516 N s, -0.99 +0.12 slides 8.1132 mm/s
+  1560: 0.630 m, +3.043°; nose 0.573 N s, -0.04 +0.22 held 0.0000 mm/s; left 0.537 N s, -1.00 +0.08 slides 26.3555 mm/s; right 0.520 N s, -1.00 +0.07 slides 28.3441 mm/s
+  1680: 0.649 m, +3.109°; nose 0.522 N s, -0.05 +0.28 held 0.0000 mm/s; left 0.568 N s, -1.00 +0.07 slides 52.9412 mm/s; right 0.550 N s, -1.00 +0.08 slides 46.3029 mm/s
+flat water, 8 rounds: 0.864 m and 3.886° at most
+  120: 0.055 m, +0.171°; nose 0.536 N s, -0.02 -0.05 held 0.0000 mm/s; left 0.562 N s, -0.97 +0.24 slides 33.3036 mm/s; right 0.540 N s, -0.91 +0.41 slides 19.4051 mm/s
+  240: 0.113 m, +0.442°; nose 0.587 N s, -0.08 +0.15 held 0.0000 mm/s; left 0.533 N s, -0.99 +0.12 slides 64.9577 mm/s; right 0.514 N s, -0.99 +0.14 slides 58.1363 mm/s
+  360: 0.173 m, +0.755°; nose 0.497 N s, -0.08 +0.12 held 0.0000 mm/s; left 0.585 N s, -0.99 +0.12 slides 92.3432 mm/s; right 0.567 N s, -0.99 +0.15 slides 73.5279 mm/s
+  480: 0.233 m, +1.097°; nose 0.560 N s, -0.03 -0.07 held 0.0000 mm/s; left 0.547 N s, -0.97 +0.23 slides 31.5184 mm/s; right 0.525 N s, -0.93 +0.37 slides 19.7337 mm/s
+  600: 0.293 m, +1.381°; nose 0.574 N s, -0.09 +0.18 held 0.0000 mm/s; left 0.540 N s, -0.99 +0.11 slides 78.2747 mm/s; right 0.522 N s, -0.99 +0.12 slides 69.5369 mm/s
+  720: 0.352 m, +1.693°; nose 0.497 N s, -0.08 +0.12 held 0.0000 mm/s; left 0.584 N s, -0.99 +0.13 slides 86.0223 mm/s; right 0.566 N s, -0.99 +0.16 slides 67.9373 mm/s
+  840: 0.407 m, +2.006°; nose 0.550 N s, -0.02 -0.06 held 0.0000 mm/s; left 0.552 N s, -0.98 +0.22 slides 29.1449 mm/s; right 0.531 N s, -0.93 +0.36 slides 18.1262 mm/s
+  960: 0.458 m, +2.246°; nose 0.588 N s, -0.05 +0.13 held 0.0000 mm/s; left 0.530 N s, -0.99 +0.14 slides 39.7244 mm/s; right 0.511 N s, -0.99 +0.16 slides 35.2145 mm/s
+  1080: 0.505 m, +2.469°; nose 0.519 N s, -0.08 +0.20 held 0.0000 mm/s; left 0.571 N s, -1.00 +0.09 slides 82.2315 mm/s; right 0.554 N s, -0.99 +0.11 slides 70.0167 mm/s
+  1200: 0.546 m, +2.693°; nose 0.500 N s, -0.04 +0.04 held 0.0000 mm/s; left 0.581 N s, -0.99 +0.16 slides 50.6976 mm/s; right 0.563 N s, -0.97 +0.22 slides 36.9215 mm/s
+  1320: 0.580 m, +2.867°; nose 0.548 N s, -0.01 -0.08 held 0.0000 mm/s; left 0.552 N s, -0.98 +0.22 slides 7.9319 mm/s; right 0.532 N s, -0.94 +0.33 slides 5.2489 mm/s
+  1440: 0.608 m, +2.965°; nose 0.575 N s, -0.01 +0.11 held 0.0000 mm/s; left 0.535 N s, -0.98 +0.19 slides 5.2244 mm/s; right 0.516 N s, -0.99 +0.12 slides 8.1132 mm/s
+  1560: 0.630 m, +3.043°; nose 0.573 N s, -0.04 +0.22 held 0.0000 mm/s; left 0.537 N s, -1.00 +0.08 slides 26.3555 mm/s; right 0.520 N s, -1.00 +0.07 slides 28.3441 mm/s
+  1680: 0.649 m, +3.109°; nose 0.522 N s, -0.05 +0.28 held 0.0000 mm/s; left 0.568 N s, -1.00 +0.07 slides 52.9412 mm/s; right 0.550 N s, -1.00 +0.08 slides 46.3029 mm/s
+  1800: 0.667 m, +3.194°; nose 0.499 N s, -0.03 +0.11 held 0.0000 mm/s; left 0.580 N s, -0.99 +0.13 slides 38.8856 mm/s; right 0.563 N s, -0.98 +0.18 slides 27.5944 mm/s
+flat grass, 1 rounds: 0.025 m and 0.003° at most
+  120: 0.014 m, +0.002°; nose 2.547 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.668 N s, -0.14 +0.10 held 0.0000 mm/s; right 3.567 N s, -0.12 +0.01 held 0.0000 mm/s
+  240: 0.016 m, +0.003°; nose 2.641 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.618 N s, -0.16 +0.09 held 0.0000 mm/s; right 3.516 N s, -0.14 +0.01 held 0.0000 mm/s
+  360: 0.018 m, +0.003°; nose 2.740 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.564 N s, -0.18 +0.09 held 0.0000 mm/s; right 3.463 N s, -0.17 +0.02 held 0.0000 mm/s
+  480: 0.020 m, +0.003°; nose 2.856 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.501 N s, -0.21 +0.09 held 0.0000 mm/s; right 3.401 N s, -0.19 +0.02 held 0.0000 mm/s
+  600: 0.022 m, +0.002°; nose 2.980 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.430 N s, -0.24 +0.09 held 0.0000 mm/s; right 3.332 N s, -0.23 +0.02 held 0.0000 mm/s
+  720: 0.023 m, +0.002°; nose 3.096 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.357 N s, -0.27 +0.09 held 0.0000 mm/s; right 3.260 N s, -0.26 +0.02 held 0.0000 mm/s
+  840: 0.024 m, +0.002°; nose 3.189 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.290 N s, -0.28 +0.09 held 0.0000 mm/s; right 3.194 N s, -0.27 +0.03 held 0.0000 mm/s
+  960: 0.024 m, +0.002°; nose 3.245 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.241 N s, -0.27 +0.09 held 0.0000 mm/s; right 3.146 N s, -0.27 +0.03 held 0.0000 mm/s
+  1080: 0.024 m, +0.002°; nose 3.259 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.222 N s, -0.26 +0.09 held 0.0000 mm/s; right 3.128 N s, -0.25 +0.02 held 0.0000 mm/s
+  1200: 0.023 m, +0.002°; nose 3.235 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.233 N s, -0.24 +0.09 held 0.0000 mm/s; right 3.139 N s, -0.23 +0.02 held 0.0000 mm/s
+  1320: 0.022 m, +0.002°; nose 3.180 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.264 N s, -0.22 +0.09 held 0.0000 mm/s; right 3.171 N s, -0.22 +0.02 held 0.0000 mm/s
+  1440: 0.020 m, +0.002°; nose 3.102 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.309 N s, -0.21 +0.09 held 0.0000 mm/s; right 3.215 N s, -0.20 +0.02 held 0.0000 mm/s
+  1560: 0.018 m, +0.002°; nose 3.002 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.362 N s, -0.18 +0.09 held 0.0000 mm/s; right 3.269 N s, -0.17 +0.02 held 0.0000 mm/s
+  1680: 0.016 m, +0.003°; nose 2.886 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.425 N s, -0.16 +0.10 held 0.0000 mm/s; right 3.331 N s, -0.14 +0.01 held 0.0000 mm/s
+  1800: 0.014 m, +0.003°; nose 2.762 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.496 N s, -0.12 +0.10 held 0.0000 mm/s; right 3.402 N s, -0.11 +0.01 held 0.0000 mm/s
+flat grass, 8 rounds: 0.025 m and 0.003° at most
+  120: 0.014 m, +0.002°; nose 2.547 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.668 N s, -0.14 +0.10 held 0.0000 mm/s; right 3.567 N s, -0.12 +0.01 held 0.0000 mm/s
+  240: 0.016 m, +0.003°; nose 2.641 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.618 N s, -0.16 +0.09 held 0.0000 mm/s; right 3.516 N s, -0.14 +0.01 held 0.0000 mm/s
+  360: 0.018 m, +0.003°; nose 2.740 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.564 N s, -0.18 +0.09 held 0.0000 mm/s; right 3.463 N s, -0.17 +0.02 held 0.0000 mm/s
+  480: 0.020 m, +0.003°; nose 2.856 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.501 N s, -0.21 +0.09 held 0.0000 mm/s; right 3.401 N s, -0.19 +0.02 held 0.0000 mm/s
+  600: 0.022 m, +0.002°; nose 2.980 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.430 N s, -0.24 +0.09 held 0.0000 mm/s; right 3.332 N s, -0.23 +0.02 held 0.0000 mm/s
+  720: 0.023 m, +0.002°; nose 3.096 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.357 N s, -0.27 +0.09 held 0.0000 mm/s; right 3.260 N s, -0.26 +0.02 held 0.0000 mm/s
+  840: 0.024 m, +0.002°; nose 3.189 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.290 N s, -0.28 +0.09 held 0.0000 mm/s; right 3.194 N s, -0.27 +0.03 held 0.0000 mm/s
+  960: 0.024 m, +0.002°; nose 3.245 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.241 N s, -0.27 +0.09 held 0.0000 mm/s; right 3.146 N s, -0.27 +0.03 held 0.0000 mm/s
+  1080: 0.024 m, +0.002°; nose 3.259 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.222 N s, -0.26 +0.09 held 0.0000 mm/s; right 3.128 N s, -0.25 +0.02 held 0.0000 mm/s
+  1200: 0.023 m, +0.002°; nose 3.235 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.233 N s, -0.24 +0.09 held 0.0000 mm/s; right 3.139 N s, -0.23 +0.02 held 0.0000 mm/s
+  1320: 0.022 m, +0.002°; nose 3.180 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.264 N s, -0.22 +0.09 held 0.0000 mm/s; right 3.171 N s, -0.22 +0.02 held 0.0000 mm/s
+  1440: 0.020 m, +0.002°; nose 3.102 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.309 N s, -0.21 +0.09 held 0.0000 mm/s; right 3.215 N s, -0.20 +0.02 held 0.0000 mm/s
+  1560: 0.018 m, +0.002°; nose 3.002 N s, +0.00 +0.00 held 0.0000 mm/s; left 3.362 N s, -0.18 +0.09 held 0.0000 mm/s; right 3.269 N s, -0.17 +0.02 held 0.0000 mm/s
+  1680: 0.016 m, +0.003°; nose 2.886 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.425 N s, -0.16 +0.10 held 0.0000 mm/s; right 3.331 N s, -0.14 +0.01 held 0.0000 mm/s
+  1800: 0.014 m, +0.003°; nose 2.762 N s, -0.00 +0.00 held 0.0000 mm/s; left 3.496 N s, -0.12 +0.10 held 0.0000 mm/s; right 3.402 N s, -0.11 +0.01 held 0.0000 mm/s
+flat asphalt, 1 rounds: 0.026 m and 0.003° at most
+  120: 0.014 m, +0.002°; nose 4.666 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.825 N s, -0.07 +0.04 held 0.0000 mm/s; right 6.615 N s, -0.06 +0.01 held 0.0000 mm/s
+  240: 0.016 m, +0.002°; nose 4.829 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.735 N s, -0.08 +0.04 held 0.0000 mm/s; right 6.526 N s, -0.07 +0.01 held 0.0000 mm/s
+  360: 0.018 m, +0.002°; nose 5.002 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.642 N s, -0.09 +0.04 held 0.0000 mm/s; right 6.433 N s, -0.08 +0.01 held 0.0000 mm/s
+  480: 0.020 m, +0.002°; nose 5.210 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.529 N s, -0.10 +0.04 held 0.0000 mm/s; right 6.322 N s, -0.10 +0.01 held 0.0000 mm/s
+  600: 0.021 m, +0.002°; nose 5.441 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.401 N s, -0.12 +0.04 held 0.0000 mm/s; right 6.197 N s, -0.12 +0.01 held 0.0000 mm/s
+  720: 0.023 m, +0.002°; nose 5.670 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.266 N s, -0.13 +0.04 held 0.0000 mm/s; right 6.064 N s, -0.13 +0.01 held 0.0000 mm/s
+  840: 0.024 m, +0.002°; nose 5.866 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.134 N s, -0.15 +0.04 held 0.0000 mm/s; right 5.934 N s, -0.15 +0.01 held 0.0000 mm/s
+  960: 0.025 m, +0.002°; nose 6.001 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.024 N s, -0.15 +0.04 held 0.0000 mm/s; right 5.826 N s, -0.15 +0.01 held 0.0000 mm/s
+  1080: 0.024 m, +0.002°; nose 6.054 N s, +0.00 +0.00 held 0.0000 mm/s; left 5.965 N s, -0.14 +0.04 held 0.0000 mm/s; right 5.769 N s, -0.14 +0.01 held 0.0000 mm/s
+  1200: 0.023 m, +0.002°; nose 6.024 N s, +0.00 +0.00 held 0.0000 mm/s; left 5.969 N s, -0.13 +0.04 held 0.0000 mm/s; right 5.773 N s, -0.13 +0.01 held 0.0000 mm/s
+  1320: 0.022 m, +0.002°; nose 5.928 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.020 N s, -0.12 +0.04 held 0.0000 mm/s; right 5.825 N s, -0.12 +0.01 held 0.0000 mm/s
+  1440: 0.020 m, +0.002°; nose 5.779 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.102 N s, -0.11 +0.04 held 0.0000 mm/s; right 5.907 N s, -0.11 +0.01 held 0.0000 mm/s
+  1560: 0.018 m, +0.002°; nose 5.589 N s, +0.00 +0.00 held 0.0000 mm/s; left 6.205 N s, -0.09 +0.04 held 0.0000 mm/s; right 6.010 N s, -0.09 +0.01 held 0.0000 mm/s
+  1680: 0.016 m, +0.002°; nose 5.368 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.327 N s, -0.08 +0.04 held 0.0000 mm/s; right 6.131 N s, -0.08 +0.01 held 0.0000 mm/s
+  1800: 0.015 m, +0.003°; nose 5.134 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.466 N s, -0.06 +0.04 held 0.0000 mm/s; right 6.268 N s, -0.06 +0.01 held 0.0000 mm/s
+flat asphalt, 8 rounds: 0.026 m and 0.003° at most
+  120: 0.014 m, +0.002°; nose 4.666 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.825 N s, -0.07 +0.04 held 0.0000 mm/s; right 6.615 N s, -0.06 +0.01 held 0.0000 mm/s
+  240: 0.016 m, +0.002°; nose 4.829 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.735 N s, -0.08 +0.04 held 0.0000 mm/s; right 6.526 N s, -0.07 +0.01 held 0.0000 mm/s
+  360: 0.018 m, +0.002°; nose 5.002 N s, -0.00 +0.00 held 0.0000 mm/s; left 6.642 N s, -0.09 +0.04 held 0.0000 mm/s; right 6.433 N s# exit 124, ended 23:19 UTC
