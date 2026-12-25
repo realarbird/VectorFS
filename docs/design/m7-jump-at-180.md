@@ -250,7 +250,9 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 | J5 | Its own mutation | With the repair cut out, J3 fails |
 | J6 | The cost | The tick's 99th percentile is within 5% of today's |
 
-## A and B, exactly (written before any code, and waiting for the lead's word to try them)
+## A and B, exactly (written before any code)
+
+**The lead's word, 25 December, 22:45 UTC:** try both side by side, in test code only, on J1 to J6. Neither goes into the live solver. The one that's chosen goes to Antigravity as a note and test results first, with the section past 90°. J1b waits for the long reruns.
 
 **What both share.** The angle is the oncoming air's own at the strip, before its incidence, its controls and what its surface induces. Up to 90° either way nothing is touched, to the bit. Past it only the two limits on the line change. They're set by the oncoming air alone, so there's still exactly one solution.
 
@@ -280,7 +282,27 @@ None is chosen here. **The proof that there's one solution holds for any limits,
 
 | Result | What follows |
 | --- | --- |
-| Both pass | **B is offered.** Its wake has the sign and size of the lift the strip really gives, and A's has the wrong sign from 90 to 180° |
+| Both pass | The rule below, whichever half of it the lead takes |
 | Only one passes | That one is offered, with the other's failure beside it |
 | 4 fails | B isn't offered without a source for its shape. A is, if it passes, with its wrong sign stated |
 | Neither passes | Neither. What failed is read before a third is written down |
+
+**If both pass.** The lead's suggestion: A, if the tail's and the fin's forces from 120, 150 and 180° are within 10% of each other under A, under B and with no wake. B otherwise. **Run 192 has already shown how that comes out, so I say it here, before the run:**
+
+| Where the 10% is read | The tail's force under A, none and B | It chooses |
+| --- | --- | --- |
+| Parked, wind from 120, 150 and 180° | −2.0, −2.0, −2.0; −11.0, −11.1, −11.6; −15.5, −15.6, −16.5 N: within 7%. The fin's within 0.3% | **A** |
+| In the air at α 120 and 150° | −438, −511, −570; −281, −300, −342 N: 23% and 18% apart at the most | **B** |
+
+- **For reading it on the ground:** that's where the jump is met, and A is the smaller change.
+- **For reading it in the air as well:** on the ground the wing's lift is so small that any repair gives the same, so the ground can't tell A from B. They differ only in the air, and that's where A's wrong sign acts.
+- **I'd read it in the air as well,** so B. But that's a choice of the answer as much as of the rule, so it's the lead's to make and not mine. The trial prints both.
+
+**How it's run.** One switch in test builds only gives the solver today's way, A or B. The gates' own tests then run as they are:
+
+- *J1:* gate W's first item, and the grid at the controls' stops. Every state whose strips all have their air within 90° of ahead is the same to the bit. **P1 to P8's states need the spins flown, so that part waits with J1b.**
+- *J2:* the second revision's gate R4: item 5, B1 and B2, and both again at the stops.
+- *J3:* a map from −8 to +6° at 25 kt from every 5°, R7 as it is, and run 196's flights.
+- *J4:* R2 as it is. It passes with no state past rounding.
+- *J5:* today's way on J3's map, which has to fail.
+- *J6:* the evaluator's 99th percentile on the cost harness's two sets, today's and the repair interleaved.
