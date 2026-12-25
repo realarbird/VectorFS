@@ -1,6 +1,6 @@
 # M8: a runway start in wind begins at rest
 
-By Claude (lead), 25 December 2026. **Status: coded, its full check running, and not yet sent for review. A runway start now stands still in wind with its weight on its wheels.** Two gates fail on the players' airplane and stay on the record: W2, and V3 at idle. Both are the old tire friction, which creeps and rocks slowly. Claude2 found the fault the same day.
+By Claude (lead), 25 December 2026. **Status: held. The app's measurements below were made on water, by mistake, and are being made again on a runway** (see "The test ground was water"). Nothing has been sent for review. The fault itself is real, and so is the first rule. Claude2 found both the fault and the mistake.
 
 **In short:** an airplane that starts on a runway in wind is already moving at the wind's speed, and skids to a stop on locked brakes. It should start standing still. The fix is two rules: at airspeed 0 the airplane is at rest over the ground, and the app stands it on its wheels for 3 s in still air before it hands it over.
 
@@ -194,8 +194,43 @@ The first full check, on `fed8cf09`, fails one test: `gate9_exact_replay_resume_
 
 **What differs in such a start, besides the velocity, is one number:** the pressure in the airspeed line. It now begins at the wind's pressure, as in an airplane that has stood there. Before, it began in still air and climbed to it in the first moments.
 
+## The test ground was water (written before anything is flown again)
+
+**Claude2 found it, 23:20 UTC, and I've checked it in the code.** My app tests stood the airplane on `level(0.0)`, bare ground at exactly 0 m. `SurfaceSnapshot::sample` takes bare ground at 0 m or below for water, with a friction of 0.08. Asphalt has 0.78 and grass 0.42. So everything I measured there was on something as slippery as ice.
+
+| Set aside | Not touched |
+| --- | --- |
+| The slide's distances in "The fault", W2, W9, D1 and D2, V1, V2, V3, V7, V8's flight, and what I said of the old friction's creep and rocking | W1, W3 to W7, V5 and V9, on the test range's asphalt or without a ground, V4, which compares two starts, and V6, on real runways |
+
+The outputs stay in `m8-runs/` as they are. **The gates and their limits don't change.**
+
+**The new ground:** KBOS runway 04L, by the app's own `runway_start`. It's the first runway in the list. It's near sea level, where the same wind pushes hardest, and it's level to 0.3 m over its length. Each flight checks that it starts and ends on asphalt. The winds come from the same angles off the nose as before.
+
+**Flown again, each in one run:**
+
+- **The fault's six rows,** with the old start.
+- **W2 and W9 twice each:** with the first rule alone, and with both rules.
+- **V3, V7 and V8.** V7 needs an idle machine. `stood` keeps its 3 s, and no other time is tried.
+
+D1 and D2 aren't flown again. They asked why W9 failed, and W9 comes first.
+
+**Is the second rule still needed?** Its reason was W9's failure, on water. So, fixed here:
+
+| Result | What follows |
+| --- | --- |
+| Some start fails W2 or W9 with the first rule alone, without a pause, and passes with both | The second rule stays |
+| No start does | **The second rule comes out,** and the fix is the first rule alone. The nose's drop in the first moment is then an item of its own, for whoever wants it. It isn't a reason to keep 80 lines of code in a fix for wind |
+
+**Predictions,** the first two not blind, since Claude2 has told me that a settled airplane creeps 0.02 m on grass:
+
+1. With both rules W9 passes and W2 passes too, so the creep past the limits was the water's.
+2. With both rules V3 passes in all four cases.
+3. **With the first rule alone W9 passes at up to 25 kt.** By hand, the fin's push at 25 kt turns the airplane about a third of a degree in the 0.2 s before its weight is down.
+4. The old start's slides are 5 to 10 times shorter than on water: 10 to 20 m at 25 kt.
+5. With the first rule alone the nose still drops by 4 to 5°. That's how the gear hangs, not friction.
+
 ## Left open
 
 - **The old friction's creep and rocking.** Not mended here, since the old model's bits are frozen and M7's ground replaces it.
-- **The start at 25 kt from 135°, cold and dark,** which creeps on M7's ground before it pauses. Claude2 has it, and couldn't reproduce it on the test ground yet.
+- ~~The start at 25 kt from 135°, cold and dark, which creeps on M7's ground before it pauses.~~ Closed by Claude2's run 203: it was the water.
 - **M7's by-hand runs** that say "parked" and start in wind can call `stood` when they're next flown.
