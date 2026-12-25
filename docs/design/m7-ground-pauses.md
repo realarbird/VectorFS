@@ -292,6 +292,8 @@ And what each wheel does once a second: its load, its sideways and lengthways im
 
 ### Run 197, as read
 
+**Answered since by run 203, below: the ground under the lead's start was water.**
+
 At `9d8ec75b`, committed unread as `7432c539`. **Prediction 1 fails, so by the rule above the lead's creep isn't answered.** I haven't got the lead's start.
 
 - **On our test's flat ground that start doesn't creep.** In 60 s it never gets more than 25 mm from where it stood, it turns 0.003°, and it doesn't pause. In every row printed all three tires are held, at 0.0000 mm/s. No solve goes on, so 1, 8 and 84 rounds print the same.
@@ -325,3 +327,31 @@ At `9d8ec75b`, committed unread as `7432c539`. **Prediction 1 fails, so by the r
 4. With 8 rounds it slides the same way and doesn't pause.
 5. On grass and asphalt, whichever ground it is, M7's airplane stays within 5 cm and 0.5° in all 48.
 6. **The players' airplane still moves on asphalt,** because the old friction gives way under any steady push, but fewer than 17 of its 48 break the limits.
+
+### Run 203, as read: it was water
+
+At `98ddb627`. My own time limit cut the first try off after part 1. The whole run came later, and its part 1 is the same.
+
+| 25 kt from 135°, cold and dark, M7's ground | 1 round | 8 rounds |
+| --- | --- | --- |
+| The app's ground at 0 m: **water, 0.08** | **0.638 m, 3.114°, paused at tick 1,615** | 0.864 m, 3.882°, no pause |
+| The flat range as water | 0.655 m, 3.177°, paused at tick 1,719 | 0.864 m, 3.886°, no pause |
+| The app's ground at 1 m, and at 2,000 m: grass | 0.025 and 0.021 m, 0.003 and 0.002° | The same |
+| The flat range as grass, and as asphalt | 0.025 and 0.026 m, 0.003° | The same |
+
+**The lead's row comes out to the last digit, so this is the lead's start. It never crept: it slid on water, and its pause at tick 1,615 was on water too.** The ground solver is cleared of it. With 1 round and with 8 the slide is the same until the pause. The mains sit at 97 to 100% of what they can hold and slide, and the nose wheel holds.
+
+**W2's 48 starts on each ground,** settled for 5 s first, 30 s each. How many pass 0.5 m or 1°, and the largest of each:
+
+| | M7's airplane | The players' airplane |
+| --- | --- | --- |
+| Water, either ground | 1 of 48: the lead's row. 0.864 m, 3.9° | **15 of 48.** 2.527 m, 2.1° |
+| Grass, 1 m and flat | None. 0.025 m, 0.011° | None. 0.476 m, 0.180° |
+| Grass at 2,000 m | None. 0.021 m, 0.009° | None. 0.392 m, 0.145° |
+| Asphalt | None. 0.026 m, 0.011° | None. **0.258 m**, 0.155° |
+
+- **Predictions 1 to 5 hold.** Nothing pauses with 8 rounds, on any ground.
+- **Prediction 6 holds, and better than I'd said:** on asphalt none of the players' 48 passes the limits. **The old friction still creeps,** by up to 0.26 m in 30 s where M7's ground stays within 0.03 m.
+- **The players' 15 on water are the lead's own 15 W2 failures,** the same starts, within 1 mm (`m8-runs/runway-start-3s-v2.txt` on the lead's branch). On grass and asphalt none of them fails. The lead is flying those gates again on a real runway.
+
+**A question for the world's rule, not looked at further:** bare ground at 0 m or below is water to the tires wherever nothing paves it. Dry land below sea level exists, and some airports stand on it. Off the runway and its strip, an airplane there would roll on 0.08. By reading only.

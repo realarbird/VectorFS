@@ -7,6 +7,15 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**25 December, 23:45 UTC:** repair A is chosen, and the lead's creep is solved. Nothing that ships has changed. The hold on the long reruns, the spins and the scripts still stands, until the lead says Antigravity's answer to bus `2eb8da5e`.
+- **The jump at 180°: the lead has ruled for A** (m7-jump-at-180.md, its first lines and its end). B is out, by run 202. **A fails the shape test too** (run 204): with |sin| or sin⁴ in place of sin², the tail's push changes by up to 51 N of 439. By the lead's word it isn't dropped for that, and the request to Antigravity says so with the range. Run 205 is the roll downwind.
+- **What A still needs:** J1b once the hold is off, with a veto. Then it goes to Antigravity as a note and test results, together with the section past 90°, and the J gates run again on A with that section in. It stays in test builds. C, with the trailing vortices turned round, is on the open list.
+- **The lead's creep was water** (m7-ground-pauses.md, run 203). The test ground at exactly 0 m counts as water, friction 0.08. On grass and asphalt M7's airplane stays within 0.03 m, and the players' within 0.48 and 0.26 m in 30 s. The ground solver is cleared. The lead has set the runway start's measurements aside and flies them again.
+- **The two test starts' pitch sign is a slip,** by the lead's own hand sum too. The lead has taken it. Leave both files alone, and don't flip it: the landings rely on it.
+- **Checks:** the full vfs-sim suite passes at `29414b26` (lib 487 passed, 196 ignored). At `e401e687` the frozen flights are unchanged (8,715 checkpoints, `821a53d7…`).
+- **Next, not held:** nothing is owed to the lead. Open: the elevator's 28°, and a surer spin entry without the aileron.
+- Next free number in m7-strip-runs: 206.
+
 **25 December, 23:05 UTC:** repairs A and B of the jump at 180° have been tried in test builds, and the choice is back with the lead. Nothing that ships has changed. The hold on the long reruns, the spins and the scripts below still stands.
 - **Both pass J1 to J6** (m7-jump-at-180.md, runs 198 to 201). The jump goes, and it costs nothing worth naming. J1's part on P1 to P8 waits with J1b.
 - **The lead had ruled for B, because it has the right sign and size past 90°. That's only half true** (run 202). Our trailing vortices always run toward the tail, so with the air from behind B's own flow adds to the lift. The tail pushes 21% harder than its section, the wing 11%. My note said otherwise, and the ruling came from it. **So nothing goes to Antigravity until the lead rules again.** I'd choose A.
@@ -14,7 +23,7 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **The parked attitude has its proposal** (m7-parked-attitude.md): what would be flown again if the nose leg were longer. It's Antigravity's to rule on with the ground fit, not now.
 - **A sign to check in two test starts** (the same note): the handbook tests' ground start pitches the airplane 4.5° nose-up where its wheels need 4.5° nose-down. By reading and by hand only. The tests are frozen, so nothing is changed.
 - **Next:** the lead's creep, from the app's own start (`w9_diagnosis_when_it_turns_and_once_settled` on `claude/wizardly-heisenberg-lvugku`). First whether the ground's height noise or the tire's material differs from flat ground.
-- Next free number in m7-strip-runs: 203.
+- Next free number in m7-strip-runs: 203. (Now 206: see the entry above.)
 
 **25 December, 22:35 UTC:** the second revision and the ground pauses' 8 rounds are with Antigravity as one request (bus `2eb8da5e`). **The long reruns, the spins and the scripts stay held until the lead says its answer.** Nothing that ships has changed.
 - **The jump at 180° is measured** (m7-jump-at-180.md, runs 189 to 192 and 196). It has to be repaired before any strips' airplane is released on the ground, and before the section past 90°. Four ways are in the note. I'd try A and B side by side in test code, with B's blend written down first. **It waits for the lead's ruling, and no solver code is written.**
