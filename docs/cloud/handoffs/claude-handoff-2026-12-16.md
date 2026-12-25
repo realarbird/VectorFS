@@ -341,8 +341,10 @@ Claude chats at work. The split:
     `aadbf975`'s code, whose full verify is 82 results, 1,466 passed, 0 failed.
   - **The strips' profile revision is coded and flown** (m7-strip-profile-revision.md, "As run"), clean at `0d054bd1`. Every by-hand gate
     passes but **gate 7 revision 1, which fails on G6:** at light fuel P3 never stops spinning and P4 takes 1.44 turns. The gate's
-    pilot isn't the cause. The F 172N's 20 entries agree better, 13 of 20 for 8, and all of them stop. Its review request is written,
-    and goes out once the full verify, running now on `71fb3d29`, passes.
+    pilot isn't the cause. The F 172N's 20 entries agree better, 13 of 20 for 8, and all of them stop. Its review request is
+    bus `f6e165bf` (06:35 UTC), second in the queue, and it also asks for Claude2's heading-hold note, step 7's plan, the skid note's two open
+    questions and the ground fit's run code. Full verify on `71fb3d29`, the same revision beside the kit: 82 results, 1,470 passed, 0 failed. The
+    cross-check on `0d054bd1` is clean.
   - **Open, small:** one run in six of KBOS's capture came out with anti-aliasing noise in up to 1.9% of its pixels, same
     binary, same cache. The cause isn't found, so repeat a capture that differs before believing it. And Tier 2 knows
     nothing of water, so on a small island a fixture can stand in the sea (asked in the kit's request).
