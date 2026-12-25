@@ -72,9 +72,14 @@ pub struct Slope {
 - **The new law** follows the climb's error with a time constant of 5 s, in the vertical speed mode too, so the error should go to nothing. **Measured,
   says the lead, on code not yet reviewed:** within 14 ft/min of the 500 ft/min asked for, up or down, with the airspeed held; and with the throttle left
   alone, within 5 ft/min in descents. An approach is a descent, so that's what it needs.
-- **A climb with SPD off may get less than it asks for.** At 90 kt from cruise power 500 ft/min isn't there, on either airplane, and there the law
-  raised the nose until the autopilot let go near 54 kt. The lead is trying a limit on the angle of attack for it. This plan leans on no such climb:
-  NAV holds what's held already, and APR waits for the slope from below at the altitude or vertical speed there is.
+- **With SPD off it keeps to 10° angle of attack,** about 62 kt at full weight with the flaps up, and asks for less of a climb from 7° on. Descents
+  aren't cut. In 16 climbs that the power couldn't give, no flight let go and none flew slower than 62.0 kt. Without that limit the law raised the
+  nose until the autopilot let go near 54 kt. This plan leans on no such climb: NAV holds what's held already, and APR waits for the slope from below.
+- **So an approach with SPD off and too little power sinks below the slope,** at about 62 kt with the autopilot still on, where today's law slows
+  until it lets go. **What the player sees:** the airspeed settles near 62 kt, the glideslope's needle climbs away from the middle, and AP and
+  APR stay lit, since the radio is good and nothing has disconnected. Nothing else warns of it, and rule 4's 200 ft
+  then comes short of the runway. More power brings it back. That flight is flown and **reported only, with no gate:** from the slope at 90 kt, SPD off, the throttle pulled to idle at 1,000 ft, on both flight
+  models: how far under the slope it is at 200 ft, its speed, and what's lit.
 - **It keeps one angle,** in `Autopilot`, which checkpoints clone already. Changing between the vertical modes leaves it alone, so taking the slope
   doesn't kick.
 - **A guide comes only with the new law.** A recording's header names its law (`autopilotLaw`). One that has a guide and law 1 is refused.
