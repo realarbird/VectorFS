@@ -93,7 +93,10 @@ def shadow_steps():
             for c in (.4,.75):
                 r=np.sin(np.radians(sun)); k=min(1500/depth,5); ref=through(2000,depth,c,k,r,64)
                 print(f'depth {depth} sun {sun:2}° cover {c}: mean {ref.mean():.3f}  '+'  '.join(f'{m} steps {through(2000,depth,c,k,r,m).mean():.3f} rms {np.sqrt(((through(2000,depth,c,k,r,m)-ref)**2).mean()):.3f}' for m in (16,8,6)))
-    fit=lambda c:1-ss(0,.85,np.array(c)); print('mean light for covers', [(c,round(float(through(2000,1500,c,1,np.sin(1.05),16).mean()),2),round(float(fit(c)),2)) for c in (.1,.2,.3,.4,.5,.6,.75,.9,1)])
+    fit=lambda c:1-ss(0,.85,np.array(c)); covers=(.1,.2,.3,.4,.5,.6,.75,.9,1)
+    for sun in (60,40,20,8,3):   # haze_light.wgsl's average_light: the fit to the power sqrt(0.87 / rise)
+        r=max(np.sin(np.radians(sun)),.05); print(f'sun {sun:2}°: average_light is off by at most',max(abs(float(through(2000,1500,c,1,r,16).mean()-fit(c)**np.sqrt(.87/r))) for c in covers).__round__(3))
+    print('mean light for covers', [(c,round(float(through(2000,1500,c,1,np.sin(1.05),16).mean()),2),round(float(fit(c)),2)) for c in (.1,.2,.3,.4,.5,.6,.75,.9,1)])
 
 
 {'depth': depth_and_gaps, 'steps': march_steps, 'shadow': shadow_steps}[sys.argv[1]]()

@@ -1,6 +1,7 @@
 // The cloud layer's shadow map, shared by the cloud pass that draws it and the resolve that reads
 // it. Matches `ShadowUniform` in clouds.rs. The map lies on the layer's base, centred under the
-// eye: each texel holds how much sunlight gets through the layer above it.
+// eye: each texel holds how much sunlight gets through the layer above it. With layers above that
+// one each has a channel of its own, on its own base, the lowest in red.
 struct CloudShadow {
     // xyz: the map's east and north in ECEF axes; w: the eye's place along each from the map's
     // centre, metres. The centre snaps to whole texels on a plane fixed nearby, so the map's
@@ -17,6 +18,26 @@ struct CloudShadow {
     // is lit or there is no layer; w: the level whose texels are as wide as the light's spread on
     // the layer's base.
     glow: vec4f,
+    // Up to two layers above that one, lowest first. x: base and y: top, metres above the ellipsoid;
+    // z: how many times a 1 500 m layer's density it has; w: its coverage, 0 when there is none.
+    above: array<vec4f, 2>,
+}
+
+// How many layers there can be.
+const CLOUD_LAYERS: i32 = 3;
+
+/// Layer `i`, the lowest at 0, as `above` holds one.
+fn cloud_layer(i: i32) -> vec4f {
+    if (i == 0) {
+        return vec4f(cloud_shadow.layer.xy, 1.0, cloud_shadow.layer.w);
+    }
+    return cloud_shadow.above[i - 1];
+}
+
+/// Whether there is more than one layer: with one, every function here and in haze_light.wgsl is
+/// the one layer's.
+fn layered() -> bool {
+    return cloud_shadow.above[0].w > 0.0;
 }
 
 // Of the light on a thick cloud layer's top, the share that leaves its base as diffuse light:

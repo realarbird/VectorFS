@@ -1,6 +1,7 @@
 # M8: drawing more than one layer of cloud
 
-Status: a plan, 25 December 2026, approved by the lead before any code, with two additions (marked). It's step 2 of
+Status: the plan was approved by the lead before any code, 25 December 2026, with two additions (marked). **The code is on this branch,
+unreviewed and not finished: gate 3's test fails from over** (see "Where gate 3 stands"), and the reruns on this code aren't all done. It's step 2 of
 [m8-layered-weather.md](m8-layered-weather.md)'s order of work. Step 1, the layers as data, is built.
 
 **In short:** up to three layers are marched in one pass that shares its steps between them. Each keeps its own picture until
@@ -67,8 +68,10 @@ the one there is.
 **The march.**
 1. Of each layer a ray's first crossing is drawn, as today. Those never overlap, as the layers don't, so they're taken in order of
    where they start.
-2. **Steps:** 48 for a ray that meets one layer, 64 to share for two, 80 for three, by the length crossed, with 16 to 48 for each. None
-   is shorter than 60 m, which saves steps high up, where 3 shows they're wasted.
+2. **Steps:** 48 for a ray that meets one layer, 64 to share for two, 80 for three, by the length crossed. None
+   is shorter than 60 m, which saves steps high up, where 3 shows they're wasted. *(Changed while building, after gate 5 failed:)* a layer's share
+   counts those beyond it only for the gaps in it, so a far layer that's mostly hidden doesn't take the near one's steps. A ray can then
+   take more than what's shared, so **the code caps the total at 1.25 times it: 80 for two layers and 100 for three,** and rounding adds at most one a layer.
 3. A farther layer gets fewer steps as the nearer ones hide it, down to a third, and none once 98.5% is hidden, which is where today's
    march stops.
 4. Each layer writes its own target, by layer and not by nearness, so neighboring pixels that are filtered together always hold the same
@@ -114,12 +117,27 @@ From the earlier note's timings in this container, and its ratio to the user's M
 | | Here | Perhaps on the Mac |
 | --- | --- | --- |
 | Two layers: 16 steps more, and a shadow channel | 35 to 51 ms | 0.6 to 0.9 ms |
+| Two layers at the cap: 32 steps more | 70 to 102 ms | 1.2 to 1.8 ms |
 | Three layers: 32 steps more, and two channels | 70 to 102 ms | 1.2 to 1.8 ms |
+| Three layers at the cap: 52 steps more | 114 to 166 ms | 2.0 to 2.9 ms |
 | One layer | nothing | nothing |
 
-Three layers in the worst view are close to choice 2's 2 ms. That view has the most cloud in it, so it's also where the nearer ones hide the
+The rows at the cap were added with it, and are the rows above them scaled by the steps, not timed. **At the cap three layers are at or over choice
+2's 2 ms.** Without it, three layers in the worst view are close to that. That view has the most cloud in it, so it's also where the nearer ones hide the
 farther, and the figure leaves that out. If the Mac says more than 2 ms, in this order: 64 steps for three layers and not 80, then
 the third layer as a sheet.
+
+## Where gate 3 stands
+
+Not passed. The frozen text is below, unchanged. The lead has reworded it three times, each time after results; "As run" will give every
+wording with its results. In the fourth, (b) compares light before the tone curve: the drawn change against (1 - the nearer's opacity) times the
+farther's change with the nearer taken away, 3 levels allowed.
+
+- **From under it passes:** 1.11 levels. With the farther layer planted at 1.5 times its share it's 5.39, and at half its share 9.34, so both are caught.
+- **From over it fails:** 13.94 levels, 115 of 2,911 pixels over 3. Taking the nearer, upper overcast away also takes its shadow off the lower one, which is four
+  times as bright without it. With that shadow and the dimmed sky left out of the drawing it's 1.35.
+- Measured against the lower one's own light as it's lit in the stack, it's 0.32 from over. But that can't serve as a gate at 3 levels: the two planted bugs only
+  reach 0.50 and 0.45 there.
 
 ## Gates (frozen before code)
 

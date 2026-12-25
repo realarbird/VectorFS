@@ -26,7 +26,7 @@ mod taa;
 mod timing;
 
 pub use capture::{CAPTURE_FORMAT, Capture};
-pub use clouds::CloudLayer;
+pub use clouds::{CloudAbove, CloudLayer};
 pub use frame::{
     CascadeViews, DEPTH_COMPARE, DEPTH_FORMAT, FOG_WGSL, FORWARD_WGSL, FrameView, GBUFFER_ALBEDO,
     GBUFFER_EMISSIVE, GBUFFER_MOTION, GBUFFER_NORMAL, GeometryPass, NITS_PER_UNIT, OverlayPass, VIEW_WGSL,

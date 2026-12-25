@@ -29,7 +29,8 @@
 //! that date has it (docs/design/snow.md; fetched, and cached under `VFS_CACHE`).
 //! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
 //! report's cloud, visibility, wind, rain, snow and wet pavement, read as the window reads a
-//! fetched one; the flags above override it. `--wind 15`
+//! fetched one; the flags above override it. `--cloud-layers` draws all of its cloud layers, up to
+//! three, rather than one, and adds two shots with them to the bench suite. `--wind 15`
 //! ripples the capture flight's water as a 15 knot wind from the west would (the window's water
 //! follows its weather's wind). `--visibility 3000` hazes a capture flight's view to 3 km (the
 //! window follows its weather's visibility); look only.
@@ -46,6 +47,7 @@
 mod autopilot;
 mod bench;
 mod clearing;
+mod cloud_stack;
 mod cockpit;
 mod crash;
 mod data_status;
@@ -571,6 +573,7 @@ fn main() -> Result<()> {
     let wind = number(&args, "--wind", "a wind speed in knots")?;
     let visibility = number(&args, "--visibility", "a visibility in metres")?;
     let metar = args.iter().position(|arg| arg == "--metar").and_then(|i| args.get(i + 1)).cloned();
+    let cloud_layers = args.iter().any(|arg| arg == "--cloud-layers");
     let season = args
         .iter()
         .position(|arg| arg == "--season")
@@ -639,6 +642,7 @@ fn main() -> Result<()> {
                 render_scale,
                 stand_in,
                 season: season.unwrap_or(dev::Season::Summer),
+                cloud_layers,
             },
         );
     }
@@ -670,6 +674,7 @@ fn main() -> Result<()> {
                 wind,
                 visibility,
                 metar,
+                cloud_layers,
                 season: season.unwrap_or(dev::Season::Summer),
             },
         );
@@ -1045,6 +1050,8 @@ struct ShownWeather {
     visibility: Option<f32>,
     /// A METAR report whose weather is shown where the flags above don't say.
     metar: Option<String>,
+    /// Whether all of its cloud layers show, not one.
+    cloud_layers: bool,
     /// Calendar date override for seasonal foliage (captures default to `Season::Summer`).
     season: dev::Season,
 }
@@ -1596,7 +1603,7 @@ fn capture_flight(
     stand_in: Option<f32>,
     shown: ShownWeather,
 ) -> Result<()> {
-    let ShownWeather { wet, rain, snow, snow_cover, wind, visibility, metar, season } = shown;
+    let ShownWeather { wet, rain, snow, snow_cover, wind, visibility, metar, cloud_layers, season } = shown;
     // The aircraft's lights and panel are on from sunset, as a pilot has them.
     let night = matches!(time, CaptureTime::Night | CaptureTime::Dusk);
     // The flight itself flies the default weather.
@@ -1632,6 +1639,8 @@ fn capture_flight(
         .context("--metar takes a METAR report")?;
     let look = observed.as_ref().map_or(weather, dev::weather_from_metar);
     let cirrus = observed.as_ref().map_or(dev::Cirrus::default(), dev::cirrus_from_metar);
+    let sky =
+        observed.as_ref().filter(|_| cloud_layers).map(|o| cloud_stack::sky(o, world.airport.elevation));
     let reported = |read: fn(&str) -> f32| observed.as_ref().map(|observation| read(&observation.raw));
     let wet = wet.or_else(|| reported(dev::wetness_from_metar));
     let rain = rain.or_else(|| reported(dev::rain_from_metar));
@@ -1808,8 +1817,8 @@ fn capture_flight(
             }
         }
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
-        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location, cirrus);
-        capture.renderer_mut().set_clouds(layer);
+        let (elevation, at) = (world.airport.elevation, snapshot.sensors.location);
+        cloud_stack::show(capture.renderer_mut(), &look, elevation, at, cirrus, sky.as_ref());
         capture.renderer_mut().set_sidereal_angle(sun::sidereal_angle(snapshot.sensors.utc));
         capture.renderer_mut().set_moon(Some(DVec3::from(sun::moon_ecef(snapshot.sensors.utc))));
         let seen = visibility.map_or(look.visibility, f64::from);
@@ -1864,7 +1873,8 @@ fn capture_flight(
     capture.renderer_mut().set_lamps(&lamps);
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     if bench {
-        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location, cirrus);
+        let (elevation, at) = (world.airport.elevation, snapshot.sensors.location);
+        let layer = cloud_stack::show(capture.renderer_mut(), &look, elevation, at, cirrus, sky.as_ref());
         let inputs = chase.inputs(&snapshot, 1.0 / 60.0);
         let s = &snapshot.sensors;
         let aircraft = [s.location.lat, s.location.lon, s.track * DEG, s.ground_speed];

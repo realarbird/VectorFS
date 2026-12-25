@@ -252,6 +252,9 @@ fn under_cover() -> f32 {
     if (cloud_shadow.layer.z <= 0.0 || coverage <= 0.0) {
         return 0.0;
     }
+    if (layered()) {
+        return overcast(vec3f(0.0));
+    }
     return coverage * (1.0 - smoothstep(cloud_shadow.layer.x, cloud_shadow.layer.y, cloud_shadow.up.w));
 }
 
