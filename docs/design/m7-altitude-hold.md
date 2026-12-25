@@ -231,3 +231,43 @@ The autopilot reads the angle of attack already. Trimmed level, flaps up:
 
 **AH9 stays as it's written.** **Expected:** no flight lets go, and none is under 58 kt; they settle at 62 to 66 kt. **I expect AH9 to fail on the strips from 75 kt, on its 20 ft:** the strips need a little more power at 62 kt than at 75, so they sink slowly, as they do on law 1 today (60 to 375 ft in the 5 minutes). At idle
 no autopilot lets go in two minutes.
+
+## The guard by angle of attack, as run (`cc8c9b8e`, outputs committed before they were read)
+
+**AH9 fails in 4 of 16 flights, all four as expected:** the strips from 75 kt, on the 20 ft. No flight lets go, and the slowest any flies is 62.0 kt.
+
+| | Law 2 with the guard | Law 1 |
+| --- | --- | --- |
+| Flights where the autopilot lets go | 0 of 16 | 2 of 16 |
+| The slowest of all, kt | 62.0 | 54.4, still on |
+| Trainer, the last minute's climb from 90 kt, ft a minute | 59 to 88 | 74 to 98 |
+| Trainer, the same from 75 kt | -12 to 2 | -12 to -1, where it stays on |
+| **Strips from 75 kt, lowest under the start, ft** | **31 to 115** | 60 to 375 |
+| Strips from 90 kt, gained in the 5 minutes, ft | 131 to 297 | 183 to 365 |
+
+- **The four failures:** the throttle that holds level at 75 kt can't hold it at 62 kt on the strips, so they sink at 22 to 39 ft a minute. No altitude hold can stop that without the throttle. Law 2 sinks less than law 1 in all four.
+- **What the guard costs:** from 90 kt law 1 mostly climbs a little faster, by 6 to 42 ft a minute, because it never slows as far.
+- **At idle** neither airplane lets go in two minutes. They glide at 63 and 64 kt and are 1,194 and 974 ft down at the end, still under the autopilot. Law 1 lets go after 44 and 57 s.
+
+I'm not changing AH9. Its 20 ft goes to the review as it failed.
+
+## AH2 to AH7 again, on the guard (`cc8c9b8e`, committed at `9196b3a3` before they were read)
+
+- **AH2, AH4, AH5, AH6 and AH7 give the same numbers as before the guard,** every one that they print. All of their flights hold the airspeed, so that's what the guard promised. AH2, AH4 and AH6 pass. **AH5 still fails in all 8 and AH7 in 3 of 8.**
+- **AH3 fails in the same 7 flights, but none of them lets go now.** With the throttle left alone, the four climbs from 90 kt never arrive on either law: 362 to 859 ft to go on law 2, 395 to 736 on law 1. The two from 110 kt on the strips now end 16 and 26 ft off, where law 1 is 64 and 76 off. Their rate is 327 and
+  351 ft a minute off what was asked, because the power isn't there. The seventh is the swing that dies out.
+
+## Where the gates stand
+
+| Gate | Law 2 with the guard |
+| --- | --- |
+| AH1, the corpus and the old replays | The corpus gives the same 8,715 checkpoints. The replays are in the full check |
+| AH2, AH4, AH6 | Pass |
+| **AH3** | **Fails in 7 of 40:** 6 climbs that the power can't give, and 1 swing that dies out |
+| **AH5, rough air** | **Fails in all 8:** the elevator's movement is 1.14 to 1.50 times law 1's, where 1.10 is allowed |
+| **AH7, violent air** | **Fails in 3 of 8:** 73 and 80 ft past the altitude, where 50 is allowed, and 1 flight that lets go only on law 2 |
+| AH8 | Passes: law 1's recordings replay on law 1, and the version before this one refuses a law 2 recording |
+| **AH9, new** | **Fails in 4 of 16:** the strips from 75 kt sink 31 to 115 ft, where 20 is allowed. Law 1 sinks 60 to 375 |
+
+**What I'd ask of the review:** to accept law 2 at 5 s with the guard, and those failures as written, because each one is either smaller than today's fault in the same flight or isn't the law's to fix. The exceptions are AH5, which is a real cost, and AH7's one flight that lets go. If AH5's cost is too much, 8 s
+brings the trainer's to 1.08 to 1.10, but fails AH2 once on the strips.

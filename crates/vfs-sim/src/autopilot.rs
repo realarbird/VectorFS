@@ -290,8 +290,9 @@ mod tests {
     const DT: f64 = 1.0 / 120.0;
 
     /// The kept angle after each of `climbs`, held for 60 s: the climbs flown, m/s, at an angle of attack
-    /// of `alpha`°, with level flight asked for and the pitch flown always the pitch wanted.
-    fn followed(law: Law, climbs: &[f64], alpha: f64) -> Vec<f64> {
+    /// of `alpha`°, with a climb of `asked` m/s asked for, the airspeed held or not, and the pitch flown
+    /// always the pitch wanted.
+    fn followed(law: Law, climbs: &[f64], alpha: f64, asked: f64, throttle_hold: bool) -> Vec<f64> {
         let a = trainer();
         let at = InitialCondition { altitude_msl: 1_000.0, airspeed: 46.0, ..Default::default() };
         let env = EnvironmentSnapshot {
@@ -306,6 +307,9 @@ mod tests {
         let mut command = AutopilotCommand {
             enabled: true,
             vertical_mode: VerticalMode::VerticalSpeed,
+            vertical_speed: asked,
+            throttle_hold,
+            airspeed: s.ias,
             ..Default::default()
         };
         let mut ap = Autopilot::new();
@@ -328,16 +332,36 @@ mod tests {
     /// further, so once the air is still it comes off the limit at once.
     #[test]
     fn the_kept_angle_stops_at_the_pitch_s_limits_and_comes_back() {
-        let [sinking, climbing] = followed(Law::FollowedAngle, &[-5.0, 5.0], 3.0)[..] else { panic!() };
+        let [sinking, climbing] = followed(Law::FollowedAngle, &[-5.0, 5.0], 3.0, 0.0, false)[..] else {
+            panic!()
+        };
         assert!((sinking - 15.0).abs() < 0.01 && (climbing + 10.0).abs() < 0.01, "{sinking} {climbing}");
         // As fast off the limit as onto it: 0.1 m/s at 46 m/s is 0.12°, a 5 s part of it each second.
-        let [_, off] = followed(Law::FollowedAngle, &[-5.0, 0.1], 3.0)[..] else { panic!() };
+        let [_, off] = followed(Law::FollowedAngle, &[-5.0, 0.1], 3.0, 0.0, false)[..] else { panic!() };
         assert!(off < 15.0 - 1.0 && off > 15.0 - 2.0, "{off}");
-        // Sinking, but at 11° of angle of attack, the nose comes down: 1° of it a 5 s part each second.
-        let [slow] = followed(Law::FollowedAngle, &[-0.5], 11.0)[..] else { panic!() };
-        assert!((slow + 1.0).abs() < 0.01, "{slow}");
         // The first law keeps what it had.
-        let [first, then] = followed(Law::KeptAngle, &[-5.0, 5.0], 3.0)[..] else { panic!() };
+        let [first, then] = followed(Law::KeptAngle, &[-5.0, 5.0], 3.0, 0.0, false)[..] else { panic!() };
         assert_eq!(first.to_bits(), then.to_bits());
+    }
+
+    /// Where the airspeed isn't held, the second law comes back to 10° of angle of attack, whatever it's
+    /// asked for, and asks for less of a climb on the way there.
+    #[test]
+    fn the_second_law_guards_the_angle_of_attack_unless_the_airspeed_is_held() {
+        let one = |law, climb, alpha, asked, held| followed(law, &[climb], alpha, asked, held)[0];
+        // Sinking at 11°: from there the kept angle comes down by a 5 s part of 1° each second.
+        let slow = one(Law::FollowedAngle, -0.5, 11.0, 0.0, false);
+        assert!((slow + 1.0).abs() < 0.01, "{slow}");
+        // Halfway through the fade, half of the climb is all that it asks for.
+        let half = one(Law::FollowedAngle, 1.25, 8.5, 2.5, false);
+        assert!((half - 8.5).abs() < 0.01, "{half}");
+        // A descent is asked for in full.
+        let down = one(Law::FollowedAngle, -2.5, 8.5, -2.5, false);
+        assert!((down - 8.5).abs() < 0.01, "{down}");
+        // With the airspeed held, neither: the nose goes up for the climb.
+        assert!(one(Law::FollowedAngle, -0.5, 11.0, 0.0, true) > 11.0);
+        assert!(one(Law::FollowedAngle, 1.25, 8.5, 2.5, true) > 8.6);
+        // Nor on the first law, which keeps its angle.
+        assert_eq!(one(Law::KeptAngle, -0.5, 11.0, 0.0, false), one(Law::KeptAngle, 0.5, 11.0, 0.0, false));
     }
 }
