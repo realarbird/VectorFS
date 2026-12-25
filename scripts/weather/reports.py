@@ -42,10 +42,8 @@ def read(raw):
             miles = int(m[2])/int(m[3] or 1)
             if m[3] and n and re.fullmatch(r'\d+', words[n-1]): miles += int(words[n-1])
             got['visibility'] = miles*1609.344
-            if m[1] == 'M': odd.add('M1/4SM')
         elif (m := re.fullmatch(r'(\d{4})(NDV)?', w)) and first('visibility'):
             got['visibility'] = 50000. if m[1] == '9999' else float(m[1])
-            if m[2]: odd.add('NDV')
         elif m := re.fullmatch(r'(M?\d\d)/(M?\d\d|//)?', w):
             if not first('temperature'): continue
             got['temperature'] = degrees(m[1])
@@ -125,6 +123,9 @@ def pick(paths):
     take(2, lambda r: re.search(r'\d{3}(CB|TCU)\b', after(r, 'TEMPO')) and not re.search(r'\d(CB|TCU)', body(r)))
     take(1, lambda r: re.search(r'G\d\dKT', body(r)) and re.search(r'\d \d/\dSM', body(r)))
     take(1, lambda r: 'VRB' in body(r) and 'MPS' in body(r))
+    take(1, lambda r: re.search(r'\sM\d/\dSM\s', body(r)))
+    take(1, lambda r: re.search(r'\s9999NDV\s', body(r)))
+    take(2, lambda r: re.search(r'\s0\d{3}NDV\s', body(r)))
     shortest = min((r for r in all_ if 'RMK' in r.split() and not read(r)[1] and r not in found), key=lambda r: len(body(r)))
     found.append(shortest)
     for raw in found: print('\t'.join([raw]+show(read(raw)[0])))

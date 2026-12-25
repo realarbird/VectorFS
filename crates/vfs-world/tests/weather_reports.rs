@@ -94,7 +94,7 @@ fn gate_2_real_reports_read_as_what_they_report() {
         assert_eq!(observed(raw).split_whitespace().collect::<Vec<_>>(), up_to_the_rest(raw));
         reports += 1;
     }
-    assert_eq!(reports, 25);
+    assert_eq!(reports, 29);
 }
 
 /// Writes out how every report of `.cache/reports/hour1.txt` and `hour2.txt` is read, for
