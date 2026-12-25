@@ -341,7 +341,7 @@ pub fn survey(candidates: &[Candidate], folder: &Path, geoid: &Geoid) -> Result<
         let headers = headers.lock().expect("no panic");
         let made_from = |key: TileKey| made(headers.get(&key.name()).and_then(Option::as_deref));
         let look = !judged(r) && northern(r, ALONG_ZOOM).any(|key| made_from(key) != Made::Sea);
-        look.then(|| northern(r, NEAR_ZOOM).collect::<Vec<_>>()).unwrap_or_default()
+        if look { northern(r, NEAR_ZOOM).collect() } else { Vec::new() }
     };
     learn(candidates.iter().flat_map(near).collect())?;
     let headers = headers.into_inner().expect("no panic");
