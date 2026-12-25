@@ -45,7 +45,8 @@ nothing free says which. So a station outside the US may have closed.
 1. **The FAA's list is the only one used in the US.** All of OurAirports' US rows are left out. The
    FAA's 59 rows abroad win over an OurAirports row of the same ident within 10 km.
 2. **Left out:** stations shut down, VOR test signals (VOT), fan markers, the marine beacon, and
-   OurAirports VORs whose frequency isn't a VOR's (2). Each is counted.
+   OurAirports VORs whose frequency isn't a VOR's (2). Each is counted. *Added while coding:* 11 of
+   OurAirports' whose own names say they're closed or decommissioned, all Australian.
 3. **A localizer comes only from the FAA's list.** Outside the US there's none, and an airport
    without one gets none. The app says so where a player would look for it.
 4. **Class,** for range: the FAA's own. Where it gives a VOR none (13), Terminal, the smallest.

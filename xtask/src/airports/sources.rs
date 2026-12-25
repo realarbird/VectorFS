@@ -105,7 +105,7 @@ pub struct Sources {
 }
 
 /// A pinned file's bytes, from `from` or else fetched. One that isn't the file pinned is refused.
-fn pinned(pin: &Pin, from: Option<&Path>, network: &Network) -> Result<Vec<u8>, String> {
+pub fn pinned(pin: &Pin, from: Option<&Path>, network: &Network) -> Result<Vec<u8>, String> {
     let (bytes, whence) = match from.map(|f| f.join(pin.name)).filter(|p| p.exists()) {
         Some(path) => {
             (fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?, path.display().to_string())
@@ -134,17 +134,29 @@ pub fn faa_extract(from: Option<&Path>) -> Result<String, String> {
     let zip = pinned(pin, from, &Network::default())?;
     let mut out = String::new();
     for (name, columns) in FAA_READ {
-        // The FAA writes Latin-1, whose bytes are its characters.
-        let text: String = unzip(&zip, name)?.iter().map(|&b| char::from(b)).collect();
-        let csv = Csv::parse(&text)?;
-        writeln!(out, "# {name}\n{}", columns.join(",")).expect("a string");
-        for row in csv.rows().filter(|row| row.text("SITE_TYPE_CODE") == "A") {
-            let cells: Vec<String> = columns.iter().map(|column| quoted(row.text(column))).collect();
-            out.push_str(&cells.join(","));
-            out.push('\n');
-        }
+        extract(&zip, name, columns, |row| row.text("SITE_TYPE_CODE") == "A", &mut out)?;
     }
     Ok(out)
+}
+
+/// Adds the `columns` of a file in the FAA's `zip` to `out`, of the rows to `keep`.
+pub fn extract(
+    zip: &[u8],
+    name: &str,
+    columns: &[&str],
+    keep: fn(&Row) -> bool,
+    out: &mut String,
+) -> Result<(), String> {
+    // The FAA writes Latin-1, whose bytes are its characters.
+    let text: String = unzip(zip, name)?.iter().map(|&b| char::from(b)).collect();
+    let csv = Csv::parse(&text)?;
+    writeln!(out, "# {name}\n{}", columns.join(",")).expect("a string");
+    for row in csv.rows().filter(keep) {
+        let cells: Vec<String> = columns.iter().map(|column| quoted(row.text(column))).collect();
+        out.push_str(&cells.join(","));
+        out.push('\n');
+    }
+    Ok(())
 }
 
 /// A cell as CSV has it.
@@ -157,7 +169,7 @@ fn quoted(cell: &str) -> String {
 }
 
 /// The part of an extract under `name`. A row's first cell is a site's number, never a `#`.
-fn part<'a>(extract: &'a str, name: &str) -> Result<&'a str, String> {
+pub fn part<'a>(extract: &'a str, name: &str) -> Result<&'a str, String> {
     let title = format!("# {name}\n");
     let start = extract.find(&title).ok_or_else(|| format!("the FAA extract has no {name}"))? + title.len();
     let rest = &extract[start..];

@@ -1,0 +1,78 @@
+{
+  "airports.bin it's laid off against": {
+    "sha256": "bc31952e0a77cb9307f633184bc13653fc883dc82da3bb2cbfc6bd3b408b333e"
+  },
+  "counts": {
+    "(noted) localizer: off the centerline": 64,
+    "(noted) station: its DME has no frequency": 5,
+    "(noted) station: no elevation": 93,
+    "(noted) station: variation from the model": 731,
+    "ILS DME: its localizer isn't in the database": 9,
+    "ILS DMEs": 919,
+    "glideslope: its localizer isn't in the database": 4,
+    "glideslopes": 1374,
+    "localizer: its runway isn't in the database": 9,
+    "localizer: shut down": 1,
+    "localizers: LDA": 20,
+    "localizers: LOC": 1520,
+    "localizers: SDF": 1,
+    "marker: its localizer isn't in the database": 1,
+    "marker: no place or height": 5,
+    "marker: shut down": 4,
+    "markers": 372,
+    "station: OurAirports' in the US": 2804,
+    "station: OurAirports' of one the FAA lists": 77,
+    "station: a FAN MARKER": 11,
+    "station: a MARINE NDB": 1,
+    "station: a VOR with no VOR frequency": 1,
+    "station: a VOT": 78,
+    "station: a channel with no civil frequency": 21,
+    "station: its name says it's closed": 11,
+    "station: shut down": 5,
+    "stations: DME, OurAirports": 164,
+    "stations: DME, the FAA": 162,
+    "stations: NDB, OurAirports": 4963,
+    "stations: NDB, the FAA": 350,
+    "stations: NDB-DME, OurAirports": 102,
+    "stations: NDB-DME, the FAA": 21,
+    "stations: TACAN, OurAirports": 324,
+    "stations: TACAN, the FAA": 145,
+    "stations: VOR, OurAirports": 251,
+    "stations: VOR, the FAA": 27,
+    "stations: VOR-DME, OurAirports": 2144,
+    "stations: VOR-DME, the FAA": 408,
+    "stations: VORTAC, OurAirports": 156,
+    "stations: VORTAC, the FAA": 382
+  },
+  "design": "docs/design/m8-radio-navigation.md",
+  "localizers": 1541,
+  "sources": [
+    {
+      "bytes": 1524931,
+      "name": "navaids.csv",
+      "sha256": "d7292380662c33a95214945023ec0a5b13189599305fd18be739e167a97a9bd1",
+      "url": "https://raw.githubusercontent.com/davidmegginson/ourairports-data/43299cf4f504f743eca25bf0ba21758eea37ff1c/navaids.csv"
+    },
+    {
+      "bytes": 741771,
+      "name": "24_Dec_2026_ILS_CSV.zip",
+      "sha256": "279a71479f9cba2f4fbf70dec1a70bc60b02d331ef19a122a6b2b981e8b6658c",
+      "url": "https://nfdc.faa.gov/webContent/28DaySub/extra/24_Dec_2026_ILS_CSV.zip"
+    },
+    {
+      "bytes": 660995,
+      "name": "24_Dec_2026_NAV_CSV.zip",
+      "sha256": "5497c81875e341db10b7eb611ecfe0398f299393917f2b9afb326e90ac92c842",
+      "url": "https://nfdc.faa.gov/webContent/28DaySub/extra/24_Dec_2026_NAV_CSV.zip"
+    }
+  ],
+  "stations": 9599,
+  "stations.bin": {
+    "bytes": 240922,
+    "sha256": "3a2aeff380156cc01bdcdf4037556b9de739e8a90c4fc3af0db91ee83985d9fe"
+  },
+  "what's read of the FAA's zips": {
+    "bytes": 165421,
+    "sha256": "280612e859204e0b62ee03aae2070ec64610a9bd8dce5f922c151b5611081ae2"
+  }
+}

@@ -5,6 +5,7 @@ mod airport_data;
 pub mod airports;
 pub mod cache;
 pub mod catalogue;
+mod columns;
 pub mod dress;
 pub mod error;
 pub mod geoid;
@@ -12,6 +13,7 @@ pub mod landcover;
 pub mod magnetic;
 pub mod pavement;
 pub mod seed;
+pub mod stations;
 pub mod tiles;
 
 pub mod stream;
