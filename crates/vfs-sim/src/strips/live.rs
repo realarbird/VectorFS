@@ -45,6 +45,10 @@ thread_local! {
     static FAULT: std::cell::Cell<Option<Fault>> = const { std::cell::Cell::new(None) };
     /// The strips' evaluations and targets on this thread, for step 5's reported cost.
     pub(crate) static EVALUATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// Test-only: whether a solve that fails under the crash height ends the tick as a crash, and how
+    /// many have on this thread.
+    pub(crate) static CRASH_RULE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    pub(crate) static INTO_THE_GROUND: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 fn count_an_evaluation() {
@@ -97,6 +101,8 @@ pub(crate) enum Fault {
     Before,
     /// The k-th RK stage of an airborne tick, from 1.
     Stage(u8),
+    /// The k-th RK stage of an airborne tick, with an error that isn't the strips' own.
+    OtherAtStage(u8),
     /// The contact substep with this index.
     Substep(usize),
     /// The targets after the tick's last substep.
@@ -109,8 +115,14 @@ pub(crate) enum Fault {
 
 pub(crate) fn fault_at(at: Fault) -> Result<(), SimError> {
     #[cfg(test)]
-    if FAULT.with(std::cell::Cell::get) == Some(at) {
-        return Err(failed(Failure { system: WING, why: Why::Check }));
+    match (FAULT.with(std::cell::Cell::get), at) {
+        (Some(planted), _) if planted == at => {
+            return Err(failed(Failure { system: WING, why: Why::Check }));
+        }
+        (Some(Fault::OtherAtStage(k)), Fault::Stage(stage)) if k == stage => {
+            return Err(SimError::NonFinite("a planted error"));
+        }
+        _ => {}
     }
     let _ = at;
     Ok(())
@@ -188,6 +200,20 @@ pub(super) fn settled(
     let none = StripAerodynamicsState { tail_downwash_mps: Vec::new(), fin_sidewash_mps: Vec::new() };
     let t = Strips::with(a, &none)?.targets(s, c, env, a)?;
     Ok(StripAerodynamicsState { tail_downwash_mps: t.tail, fin_sidewash_mps: t.fin })
+}
+
+/// Whether a stage whose evaluation gave `r` ended in the ground: the strips' own solve failed with the
+/// CG under the crash height, where nothing says that it has a solution.
+fn failed_in_the_ground<T>(
+    r: &Result<T, SimError>,
+    probe: &SimulationState,
+    env: &EnvironmentSnapshot,
+) -> bool {
+    #[cfg(test)]
+    if !CRASH_RULE.with(std::cell::Cell::get) {
+        return false;
+    }
+    matches!(r, Err(SimError::AeroSolve { .. })) && below_the_crash_height(probe, env)
 }
 
 /// The strips' memory for a start at `s`: settled in the steady mean wind, by `trim_aircraft`'s rule;
@@ -345,6 +371,10 @@ impl<'a> Strips<'a> {
 
     /// An airborne tick from `s`, without its memory's update: `dynamics::advance_core`'s path
     /// out of contact mode, one RK4 step of 1/120 s, on the strips' forces (item 3).
+    ///
+    /// A dive can put a stage under the ground within the tick, where the strips' solve may fail. The
+    /// tick would have ended in a crash, so it does: with the state it started from, its time one
+    /// tick on, crashed (m7-strip-step7.md, item 7). A failure anywhere higher is the tick's error.
     pub(crate) fn advance_airborne(
         &self,
         s: &SimulationState,
@@ -359,12 +389,25 @@ impl<'a> Strips<'a> {
         }
         state.contact_mode = false;
         crate::systems::prepare(&mut state, c, a, PHYSICS_DT, autopilot);
-        let mut stage = 0;
-        let mut state = step_from(state, c, env, a, PHYSICS_DT, autopilot, |probe| {
+        let (mut stage, mut in_the_ground) = (0, false);
+        let stepped = step_from(state, c, env, a, PHYSICS_DT, autopilot, |probe| {
             stage += 1;
-            fault_at(Fault::Stage(stage))?;
-            derivatives_from(probe, c, a, &self.forces(probe, c, env, a)?)
-        })?;
+            let forces = fault_at(Fault::Stage(stage)).and_then(|()| self.forces(probe, c, env, a));
+            in_the_ground = failed_in_the_ground(&forces, probe, env);
+            derivatives_from(probe, c, a, &forces?)
+        });
+        if in_the_ground {
+            #[cfg(test)]
+            INTO_THE_GROUND.with(|n| n.set(n.get() + 1));
+            let start = copy_without_flight_model(s);
+            return Ok(SimulationState {
+                time: s.time + PHYSICS_DT,
+                contact_mode: false,
+                crashed: true,
+                ..start
+            });
+        }
+        let mut state = stepped?;
         state.crashed = below_the_crash_height(&state, env);
         Ok(state)
     }

@@ -14,10 +14,10 @@ use super::fit::tests::{State, loads, states};
 use super::flight::Harness;
 use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env, memory_bits, scripted, trimmed};
 use super::gate_s::{At, engine_on, fly, public, range, strips_memory, trimmed_with_systems, with_group};
-use super::live::{Admit, Fault, Strips};
+use super::live::{Admit, CRASH_RULE, Fault, INTO_THE_GROUND, Strips};
 use crate::aircraft::{trainer, trainer_m7_ground_wind, trainer_with_systems};
-use crate::dynamics::{copy_without_flight_model, derivatives_from};
-use crate::engine::{PauseReason, ReplayProgress, SimulationEngine};
+use crate::dynamics::{PHYSICS_DT, advance, copy_without_flight_model, derivatives_from};
+use crate::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
 use crate::error::SimError;
 use crate::trim::{InitialCondition, create_state, create_state_with_systems, settle_strips, trim_installed};
 
@@ -394,6 +394,17 @@ fn m1_a_start_s_memory_is_its_final_state_s() {
     assert_eq!(format!("{s:?}"), before, "without the strips");
 }
 
+/// `session` replayed in `engine` to its end, which has the recording's terrain.
+pub(super) fn to_its_end(session: &mut ReplaySession, engine: &mut SimulationEngine) {
+    loop {
+        match session.advance(engine, 1).unwrap() {
+            ReplayProgress::Advanced { .. } => {}
+            ReplayProgress::Complete(_) => return,
+            ReplayProgress::WaitingForTerrain { tick, missing } => panic!("waiting at {tick}: {missing:?}"),
+        }
+    }
+}
+
 /// Gate M2: a reset, the recording restarted once the terrain is in, a replay and flying on after it
 /// all keep the state's own memory, here one that a pull has left behind its targets.
 #[test]
@@ -428,7 +439,7 @@ fn m2_a_given_memory_is_kept() {
     let mut other = SimulationEngine::new(env(), &condition(100.0, LIGHT_FUEL, 0.0), a.clone()).unwrap();
     let mut session = other.begin_replay(recording).unwrap();
     assert_eq!(memory(&other), kept, "a replay's start");
-    while !matches!(session.advance(&mut other, 1).unwrap(), ReplayProgress::Complete(_)) {}
+    to_its_end(&mut session, &mut other);
     assert_eq!(memory(&other), end, "a replay's end");
     // Flying on, the replay beside the flight it came from.
     other.paused = false;
@@ -560,6 +571,154 @@ fn report_a_power_cut_parked_in_wind() {
             paused.len() - theirs
         );
     }
+}
+
+/// At `height` over the range, out of contact mode, `down`° nose down along its path at `mps`, on
+/// the released pair without its thermals, with a start's own memory.
+fn dive(a: &AircraftDefinition, mps: f64, down: f64, height: f64) -> Result<SimulationState, SimError> {
+    let at =
+        InitialCondition { altitude_msl: height, airspeed: mps, flight_path: Some(-down * DEG), ..parked() };
+    create_state(a, &range(), &at, 0.0)
+}
+
+/// Gate C1: step 5's dive, 75° down at 260 m/s from about 2 m, whose solve fails in the ground, ends
+/// as a crash with the state and the memory it started with, and its recording replays to the same.
+#[test]
+fn c1_the_dive_that_paused_crashes() {
+    let _admit = Admit::new();
+    let (a, trim) = (in_still_air(), trimmed_with_systems(90.0, 0.0));
+    let took = |engine: &mut SimulationEngine| {
+        let before = INTO_THE_GROUND.with(|n| n.get());
+        engine.paused = false;
+        engine.step().expect("a step");
+        INTO_THE_GROUND.with(|n| n.get()) > before
+    };
+    let engine = |cm: u32| {
+        let state = dive(&a, 260.0, 75.0, f64::from(cm) / 100.0).expect("the start");
+        // The memory step 5's search had, the trim's at 90 kt.
+        let state = public(&a, &copy_without_flight_model(&state), &trim.0.memory);
+        // On the revised profile the trim's own controls carry it past the failure: these are neutral.
+        SimulationEngine::from_state(range(), state, neutral_controls(), a.clone()).unwrap()
+    };
+    let cm = (201..=260).find(|cm| took(&mut engine(*cm))).expect("a dive that fails in the ground");
+    let mut e = engine(cm);
+    let start = e.state.clone();
+    // Without the rule it pauses, as it did.
+    CRASH_RULE.with(|r| r.set(false));
+    e.paused = false;
+    e.step().unwrap();
+    CRASH_RULE.with(|r| r.set(true));
+    assert!(matches!(e.pause_reason, Some(PauseReason::AeroSolveFailed { .. })), "{:?}", e.pause_reason);
+    assert_eq!(format!("{:?}", e.state), format!("{start:?}"));
+
+    // An input that isn't the start's: a recording with none would fill in the start's own.
+    e.environment.weather.qnh += 5.0;
+    e.paused = false;
+    let snap = e.step().unwrap();
+    println!("C1: from {cm} cm, {:?}", e.pause_reason);
+    assert_eq!(e.pause_reason, Some(PauseReason::Crashed));
+    assert!(snap.paused && snap.sensors.valid && snap.state.crashed && e.ticks() == 1);
+    let want = SimulationState { time: start.time + PHYSICS_DT, crashed: true, ..start.clone() };
+    assert_eq!(
+        format!("{:?}", copy_without_flight_model(&e.state)),
+        format!("{:?}", copy_without_flight_model(&want)),
+        "the state it started from"
+    );
+    assert_eq!(memory_bits(strips_memory(&e.state)), memory_bits(strips_memory(&start)), "its memory");
+    let recording = e.recording().expect("its recording");
+    let inputs: Vec<_> = recording.body.events.iter().map(|i| (i.tick, i.weather)).collect();
+    assert_eq!(inputs, [(0, e.environment.weather)], "the tick's input");
+    let mut other = engine_on(released(), At::Runway, Weather::default());
+    other.aircraft = a.clone();
+    let mut session = other.begin_replay(recording).expect("the replay");
+    to_its_end(&mut session, &mut other);
+    assert_eq!(format!("{:?}", other.state), format!("{:?}", e.state), "replayed");
+}
+
+/// Gate C2: of 18,060 dives, 200 to 300 m/s and 70° to 88° down from 2 to 5 m, none ends on a failed
+/// solve, and every one that the crash rule doesn't end is the same to the bit without it.
+#[test]
+#[ignore = "slow (minutes in release); must pass before a change to the strips' crash rule or numbers lands"]
+fn c2_no_dive_ends_on_a_failed_solve() {
+    let mut dives = vec![];
+    for mps in (0..6).map(|k| 200.0 + 20.0 * f64::from(k)) {
+        for down in (0..10).map(|k| 70.0 + 2.0 * f64::from(k)) {
+            dives.extend((200..=500).map(|cm| (mps, down, f64::from(cm) / 100.0)));
+        }
+    }
+    assert_eq!(dives.len(), 18_060);
+    let rows = in_order(dives.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let ((mps, down, height), a, env) = (dives[i], in_still_air(), range());
+        let c = neutral_controls();
+        let mut s = dive(&a, mps, down, height).map_err(|e| format!("the start: {e}"))?;
+        for tick in 0..10 {
+            CRASH_RULE.with(|r| r.set(false));
+            let without = advance(&s, &c, &env, &a, PHYSICS_DT);
+            CRASH_RULE.with(|r| r.set(true));
+            let before = INTO_THE_GROUND.with(|n| n.get());
+            let next = advance(&s, &c, &env, &a, PHYSICS_DT).map_err(|e| format!("tick {tick}: {e}"))?;
+            let took = INTO_THE_GROUND.with(|n| n.get()) > before;
+            match without {
+                Err(SimError::AeroSolve { .. }) if took => {}
+                Ok(same) if !took && format!("{same:?}") == format!("{next:?}") => {}
+                other => return Err(format!("tick {tick}, the rule taken: {took}, without it {other:?}")),
+            }
+            if next.crashed {
+                return Ok(took);
+            }
+            s = next;
+        }
+        Err("it doesn't reach the ground".into())
+    });
+    let failures: Vec<_> = dives
+        .iter()
+        .zip(&rows)
+        .filter_map(|(d, r)| r.as_ref().err().map(|e| format!("{d:?}: {e}")))
+        .collect();
+    let took = |f: &dyn Fn(&(f64, f64, f64)) -> bool| {
+        dives.iter().zip(&rows).filter(|(d, r)| f(d) && matches!(r, Ok(true))).count()
+    };
+    println!("C2: {} of {} dives take the crash rule's way out", took(&|_| true), dives.len());
+    for down in (0..10).map(|k| 70.0 + 2.0 * f64::from(k)) {
+        println!("    {down}° down: {} of 1806", took(&|d| d.1 == down));
+    }
+    let some: Vec<_> = failures.iter().take(20).collect();
+    assert!(failures.is_empty(), "{} fail, the first {some:#?}", failures.len());
+}
+
+/// Gate C3: a failure planted at each stage of a tick well above the ground pauses and leaves the engine as
+/// it was, and so does one of a dive's low stages that isn't the strips' own, as the error it is.
+#[test]
+fn c3_only_the_strips_failures_and_only_in_the_ground() {
+    let admit = Admit::new();
+    let mut engine = engine_on(released(), At::Air, Weather::default());
+    fly(&mut engine, 10);
+    let before = engine.held();
+    for stage in 1..=4 {
+        admit.fault(Some(Fault::Stage(stage)));
+        engine.paused = false;
+        engine.step().unwrap();
+        let why = &engine.pause_reason;
+        assert!(matches!(why, Some(PauseReason::AeroSolveFailed { .. })), "stage {stage}: {why:?}");
+        assert_eq!(engine.held(), before, "stage {stage}");
+    }
+    // A 60° dive's last stage is in the ground, where its solve is fine.
+    let (a, c) = (in_still_air(), neutral_controls());
+    let low = dive(&a, 300.0, 60.0, 2.05).unwrap();
+    let step = || advance(&low, &c, &range(), &a, PHYSICS_DT);
+    let taken = || INTO_THE_GROUND.with(|n| n.get());
+    admit.fault(None);
+    let (before, crash) = (taken(), step().expect("a crash"));
+    assert!(crash.crashed && taken() == before, "an ordinary crash");
+    assert_ne!(crash.position, low.position, "and it moved");
+    admit.fault(Some(Fault::OtherAtStage(4)));
+    assert!(matches!(step(), Err(SimError::NonFinite("a planted error"))), "another error");
+    admit.fault(Some(Fault::Stage(1)));
+    assert!(matches!(step(), Err(SimError::AeroSolve { .. })), "its first stage is above the ground");
+    admit.fault(Some(Fault::Stage(4)));
+    let ended = step().expect("a crash");
+    assert!(ended.crashed && ended.position == low.position && taken() == before + 1);
 }
 
 const P2: [&str; 4] = [

@@ -12,12 +12,13 @@ use vfs_core::types::{
 
 use super::fit::optimizer::{in_order, threads};
 use super::flight::{Flight, Harness, trim_strips};
+use super::gate_a::to_its_end;
 use super::gate_h::{FULL_FUEL, LIGHT_FUEL, condition, env, the_harness};
 use super::gate_s::{fly, installation, public};
 use super::live::Admit;
 use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
 use crate::autopilot::BANK_GAIN_OVER;
-use crate::engine::{ReplayProgress, SimulationEngine};
+use crate::engine::SimulationEngine;
 use crate::sensors::read_sensors;
 use crate::trim::{InitialCondition, create_state_with_systems, trim_installed};
 use vfs_core::systems::SystemsInitialCondition;
@@ -106,7 +107,7 @@ fn hh_the_gain_is_the_aircraft_s_own_at_each_use() {
     let mut other = start(strips);
     turned(&mut other);
     let mut session = other.begin_replay(recording).unwrap();
-    while !matches!(session.advance(&mut other, 1).unwrap(), ReplayProgress::Complete(_)) {}
+    to_its_end(&mut session, &mut other);
     assert_eq!(format!("{:?}", other.state), on_strips, "a replay");
 }
 
