@@ -156,23 +156,47 @@ fn watched<R>(which: [bool; 3], run: impl FnOnce() -> R) -> (R, [u64; 2], Seen) 
     (out, [count, digest], SEEN.with(std::cell::Cell::get))
 }
 
-const ARMS: [(&str, [bool; 3]); 3] = [
-    ("1, the rule on nothing", [false; 3]),
-    ("2, the rule on the tail", [false, true, false]),
-    ("3, the rule on the tail and the fin", [false, true, true]),
+/// A name, the surfaces the rule is on, and whether it reads the wind's true angle.
+type Arm = (&'static str, [bool; 3], bool);
+const NOTHING: Arm = ("1, the rule on nothing", [false; 3], true);
+const OFFERED: [Arm; 3] = [
+    NOTHING,
+    ("2, the rule on the tail", [false, true, false], true),
+    ("3, the rule on the tail and the fin", [false, true, true], true),
 ];
+/// The second set: the first rule, at the strip's own angle.
+const THE_FIRST: [Arm; 2] = [NOTHING, ("4, the first rule on the tail", [false, true, false], false)];
 
-/// Gate 7 revision 1's 27 flights in the note's three arms. Reported only; it fails only if a
-/// flight or the handbook's rows should be the same to the bit and aren't.
 #[test]
 #[ignore = "gate 7's flights with the tail's rule, reported only: by hand, in release, once"]
 fn gate_7_s_flights_with_the_tail_s_rule() {
+    the_flights(&OFFERED);
+}
+
+#[test]
+#[ignore = "gate 7's flights with the first rule on the tail, reported only: by hand, in release, once"]
+fn gate_7_s_flights_with_the_first_rule() {
+    let (h, env) = (the_harness(), env());
+    let (p3, c) = the_p3(&h, &env);
+    ONCOMING.with(|x| x.set(true));
+    println!("P3's last state, the first rule on the tail, from the oncoming wind:");
+    ruled([false, true, false], || {
+        print_loads(&loads(&h, &env, &p3.state, &c, Downwash::Lagged(&p3.memory)));
+    });
+    ONCOMING.with(|x| x.set(false));
+    the_flights(&THE_FIRST);
+}
+
+/// Gate 7 revision 1's 27 flights in `arms`, the first with the rule on nothing. Reported only; it
+/// fails only if a flight or the handbook's rows should be the same to the bit and aren't.
+fn the_flights(arms: &[Arm]) {
     use super::super::fit::{estimates, measured_here, overlaid};
     use super::super::gate7::{Model, flights};
     use super::super::gate7r1::{Record, fly, summary, verdicts};
     type Flown = (Record, [u64; 2], Seen);
-    let arm = |which: [bool; 3]| -> Vec<Flown> {
-        as_offered(true);
+    let arm = |&(_, which, true_angle): &Arm| -> Vec<Flown> {
+        ONCOMING.with(|x| x.set(true));
+        TRUE_ANGLE.with(|x| x.set(true_angle));
         let (h, env) = (the_harness(), env());
         flights().iter().map(|spec| watched(which, || fly(&h, &env, Model::Strips, spec))).collect()
     };
@@ -182,9 +206,10 @@ fn gate_7_s_flights_with_the_tail_s_rule() {
         watched(which, || measured_here(&h).expect("the rows fly"))
     };
     let (flown, digests) = std::thread::scope(|scope| {
-        let flown = ARMS.map(|(_, which)| scope.spawn(move || arm(which)));
-        let rows = [ARMS[0].1, ARMS[2].1].map(|which| scope.spawn(move || rows(which)));
-        (flown.map(|t| t.join().expect("an arm")), rows.map(|t| t.join().expect("the rows")))
+        let flown: Vec<_> = arms.iter().map(|a| scope.spawn(move || arm(a))).collect();
+        let rows = [[false; 3], [false, true, true]].map(|which| scope.spawn(move || rows(which)));
+        let flown: Vec<_> = flown.into_iter().map(|t| t.join().expect("an arm")).collect();
+        (flown, rows.map(|t| t.join().expect("the rows")))
     });
 
     let mut wrong = vec![];
@@ -206,12 +231,12 @@ fn gate_7_s_flights_with_the_tail_s_rule() {
     );
     for (i, spec) in flights().iter().enumerate() {
         let (_, first, base) = &flown[0][i];
-        for (j, (_, which)) in ARMS.iter().enumerate() {
+        for (j, (name, which, _)) in arms.iter().enumerate() {
             let (_, digest, seen) = &flown[j][i];
             println!(
                 "  {:<3} arm {}: {:>6}; {:>6} {:>6}; {}; {:.1e}; {}",
                 spec.id,
-                j + 1,
+                &name[..1],
                 digest[0],
                 seen.stalled[TAIL],
                 seen.stalled[FIN],
@@ -221,13 +246,13 @@ fn gate_7_s_flights_with_the_tail_s_rule() {
             );
             let ruled: u64 = [TAIL, FIN].into_iter().filter(|&k| which[k]).map(|k| base.stalled[k]).sum();
             if ruled == 0 && first != digest {
-                wrong.push(format!("{} in arm {}", spec.id, j + 1));
+                wrong.push(format!("{} in arm {}", spec.id, &name[..1]));
             }
         }
     }
     let records: Vec<Vec<Record>> =
         flown.iter().map(|arm| arm.iter().map(|(r, _, _)| r.clone()).collect()).collect();
-    for ((name, _), arm) in ARMS.iter().zip(&records) {
+    for ((name, ..), arm) in arms.iter().zip(&records) {
         println!("\n==== arm {name}");
         for r in arm {
             print!("{}", summary(r));
@@ -236,7 +261,7 @@ fn gate_7_s_flights_with_the_tail_s_rule() {
             println!("  {item}: {} ({why})", if ok { "holds" } else { "doesn't" });
         }
     }
-    for ((name, _), arm) in ARMS.iter().zip(&records).skip(1) {
+    for ((name, ..), arm) in arms.iter().zip(&records).skip(1) {
         for r in arm.iter().filter(|r| r.base.id.starts_with('P')) {
             println!("\n== {}, arm {name} ==", r.base.id);
             r.base.history.iter().for_each(|l| println!("{l}"));
