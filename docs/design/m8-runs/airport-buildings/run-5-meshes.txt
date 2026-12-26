@@ -1,0 +1,97 @@
+# A2, A3 and A7's bytes at sixteen airports: 3e85e8a6 against 4383dcb7, by compare3.py
+KBOS A2: no apron in or around: 126 meshes, differing 0
+    with one: 36 meshes, differing [('4959-6058', 'Near'), ('4959-6058', 'Far'), ('4959-6059', 'Near'), ('4959-6059', 'Far'), ('4959-6060', 'Near'), ('4959-6060', 'Far'), ('4960-6059', 'Near'), ('4960-6059', 'Far')]
+    differing in more than the buildings: [(('4959-6059', 'Near'), ['triangles', 'bytes']), (('4959-6059', 'Far'), ['bytes']), (('4960-6059', 'Near'), ['triangles', 'bytes'])]
+A3: triangles that differ 7944 off every airport building 0
+A7: Near bytes 122379320 122378236 triangles 2352197 2352173
+A7: Far bytes 74411028 74411148 triangles 1612063 1612063
+KJAC A2: no apron in or around: 138 meshes, differing 0
+    with one: 24 meshes, differing [('3152-5982', 'Near'), ('3152-5982', 'Far')]
+    differing in more than the buildings: []
+A3: triangles that differ 840 off every airport building 0
+A7: Near bytes 11919912 11919912 triangles 82005 82005
+A7: Far bytes 9609996 9609996 triangles 71318 71318
+KSFO A2: no apron in or around: 0 meshes, differing 0
+    with one: 18 meshes, differing [('2621-6340', 'Near'), ('2621-6340', 'Far'), ('2621-6341', 'Near'), ('2621-6341', 'Far'), ('2621-6342', 'Near'), ('2621-6342', 'Far'), ('2622-6341', 'Near'), ('2622-6341', 'Far'), ('2622-6342', 'Near'), ('2622-6342', 'Far')]
+    differing in more than the buildings: [(('2621-6341', 'Near'), ['triangles', 'bytes']), (('2622-6341', 'Near'), ['bytes']), (('2622-6341', 'Far'), ['bytes']), (('2622-6342', 'Near'), ['triangles', 'bytes'])]
+A3: triangles that differ 6812 off every airport building 0
+A7: Near bytes 7766528 7767612 triangles 144334 144358
+A7: Far bytes 4578916 4578896 triangles 98583 98583
+KORD A2: no apron in or around: 2 meshes, differing 0
+    with one: 48 meshes, differing [('4190-6082', 'Near'), ('4190-6082', 'Far'), ('4190-6083', 'Near'), ('4190-6083', 'Far'), ('4190-6084', 'Near'), ('4190-6084', 'Far'), ('4191-6082', 'Near'), ('4191-6082', 'Far'), ('4191-6083', 'Near'), ('4191-6083', 'Far'), ('4191-6084', 'Near'), ('4191-6084', 'Far'), ('4192-6082', 'Near'), ('4192-6082', 'Far'), ('4192-6083', 'Near'), ('4192-6083', 'Far')]
+    differing in more than the buildings: [(('4190-6082', 'Near'), ['bytes']), (('4190-6082', 'Far'), ['bytes']), (('4191-6083', 'Near'), ['bytes']), (('4191-6083', 'Far'), ['bytes'])]
+A3: triangles that differ 17204 off every airport building 0
+A7: Near bytes 25094868 25099388 triangles 427095 427095
+A7: Far bytes 13639728 13642008 triangles 255217 255217
+EDDF A2: no apron in or around: 6 meshes, differing 0
+    with one: 54 meshes, differing [('8579-5553', 'Near'), ('8579-5553', 'Far'), ('8580-5553', 'Near'), ('8580-5553', 'Far'), ('8580-5554', 'Near'), ('8580-5554', 'Far'), ('8581-5552', 'Near'), ('8581-5552', 'Far'), ('8581-5553', 'Near'), ('8581-5553', 'Far'), ('8581-5554', 'Near'), ('8581-5554', 'Far'), ('8582-5552', 'Near'), ('8582-5552', 'Far'), ('8582-5553', 'Near'), ('8582-5553', 'Far'), ('8582-5554', 'Near'), ('8582-5554', 'Far'), ('8583-5552', 'Near'), ('8583-5552', 'Far'), ('8583-5553', 'Near'), ('8583-5553', 'Far')]
+    differing in more than the buildings: [(('8580-5553', 'Far'), ['bytes']), (('8581-5552', 'Near'), ['bytes']), (('8581-5552', 'Far'), ['bytes']), (('8581-5553', 'Near'), ['triangles', 'bytes']), (('8581-5553', 'Far'), ['bytes']), (('8581-5554', 'Near'), ['bytes']), (('8581-5554', 'Far'), ['bytes']), (('8582-5552', 'Near'), ['triangles', 'bytes']), (('8582-5552', 'Far'), ['bytes']), (('8582-5553', 'Near'), ['triangles', 'bytes']), (('8582-5553', 'Far'), ['bytes']), (('8583-5553', 'Near'), ['triangles', 'bytes'])]
+A3: triangles that differ 16100 off every airport building 0
+A7: Near bytes 18279092 18286840 triangles 224801 224849
+A7: Far bytes 11900092 11905132 triangles 145003 145003
+YSSY A2: no apron in or around: 0 meshes, differing 0
+    with one: 24 meshes, differing [('15071-9835', 'Near'), ('15071-9835', 'Far'), ('15072-9835', 'Near'), ('15072-9835', 'Far')]
+    differing in more than the buildings: [(('15071-9835', 'Near'), ['bytes']), (('15071-9835', 'Far'), ['bytes']), (('15072-9835', 'Near'), ['bytes']), (('15072-9835', 'Far'), ['bytes'])]
+A3: triangles that differ 7340 off every airport building 0
+A7: Near bytes 11239656 11240096 triangles 191134 191134
+A7: Far bytes 5589496 5589736 triangles 114897 114897
+KJFK A2: no apron in or around: 0 meshes, differing 0
+    with one: 40 meshes, differing [('4832-6163', 'Near'), ('4832-6163', 'Far'), ('4833-6162', 'Near'), ('4833-6162', 'Far'), ('4833-6163', 'Near'), ('4833-6163', 'Far'), ('4833-6164', 'Near'), ('4833-6164', 'Far'), ('4834-6163', 'Near'), ('4834-6163', 'Far'), ('4834-6164', 'Near'), ('4834-6164', 'Far')]
+    differing in more than the buildings: [(('4833-6163', 'Near'), ['bytes']), (('4833-6163', 'Far'), ['bytes']), (('4833-6164', 'Near'), ['triangles', 'bytes']), (('4834-6164', 'Near'), ['triangles', 'bytes'])]
+A3: triangles that differ 12758 off every airport building 0
+A7: Near bytes 43412148 43405504 triangles 852743 852779
+A7: Far bytes 25961032 25957492 triangles 571744 571744
+KLAX A2: no apron in or around: 0 meshes, differing 0
+    with one: 20 meshes, differing [('2801-6547', 'Near'), ('2801-6547', 'Far'), ('2802-6547', 'Near'), ('2802-6547', 'Far'), ('2802-6548', 'Near'), ('2802-6548', 'Far'), ('2803-6547', 'Near'), ('2803-6547', 'Far'), ('2803-6548', 'Near'), ('2803-6548', 'Far'), ('2804-6547', 'Near'), ('2804-6547', 'Far'), ('2804-6548', 'Near'), ('2804-6548', 'Far')]
+    differing in more than the buildings: [(('2802-6548', 'Near'), ['triangles', 'bytes']), (('2803-6548', 'Near'), ['bytes']), (('2803-6548', 'Far'), ['bytes'])]
+A3: triangles that differ 13712 off every airport building 0
+A7: Near bytes 29934104 29933652 triangles 626497 626485
+A7: Far bytes 23340560 23340620 triangles 536437 536437
+EGLL A2: no apron in or around: 0 meshes, differing 0
+    with one: 40 meshes, differing [('8169-5450', 'Near'), ('8169-5450', 'Far'), ('8169-5451', 'Near'), ('8169-5451', 'Far'), ('8170-5450', 'Near'), ('8170-5450', 'Far'), ('8170-5451', 'Near'), ('8170-5451', 'Far'), ('8171-5450', 'Near'), ('8171-5450', 'Far'), ('8171-5451', 'Near'), ('8171-5451', 'Far'), ('8172-5450', 'Near'), ('8172-5450', 'Far'), ('8172-5451', 'Near'), ('8172-5451', 'Far'), ('8173-5450', 'Near'), ('8173-5450', 'Far')]
+    differing in more than the buildings: [(('8170-5450', 'Near'), ['triangles', 'bytes']), (('8171-5450', 'Near'), ['triangles', 'bytes']), (('8171-5450', 'Far'), ['bytes']), (('8173-5450', 'Near'), ['triangles', 'bytes'])]
+A3: triangles that differ 16974 off every airport building 0
+A7: Near bytes 9580144 9580264 triangles 137076 137076
+A7: Far bytes 4388580 4388660 triangles 82583 82583
+RJTT A2: no apron in or around: 0 meshes, differing 0
+    with one: 40 meshes, differing [('14552-6458', 'Near'), ('14552-6458', 'Far'), ('14552-6459', 'Near'), ('14552-6459', 'Far'), ('14553-6458', 'Near'), ('14553-6458', 'Far'), ('14553-6459', 'Near'), ('14553-6459', 'Far'), ('14554-6459', 'Near'), ('14554-6459', 'Far')]
+    differing in more than the buildings: [(('14552-6459', 'Near'), ['triangles', 'bytes']), (('14553-6459', 'Near'), ['triangles', 'bytes']), (('14554-6459', 'Near'), ['triangles', 'bytes'])]
+A3: triangles that differ 8920 off every airport building 0
+A7: Near bytes 36459828 36457620 triangles 722531 722483
+A7: Far bytes 24518140 24518140 triangles 537485 537485
+KATL A2: no apron in or around: 0 meshes, differing 0
+    with one: 24 meshes, differing [('4348-6564', 'Near'), ('4348-6564', 'Far'), ('4349-6563', 'Near'), ('4349-6563', 'Far'), ('4349-6564', 'Near'), ('4349-6564', 'Far'), ('4349-6565', 'Near'), ('4349-6565', 'Far'), ('4350-6563', 'Near'), ('4350-6563', 'Far'), ('4350-6564', 'Near'), ('4350-6564', 'Far')]
+    differing in more than the buildings: [(('4348-6564', 'Near'), ['bytes']), (('4348-6564', 'Far'), ['bytes']), (('4350-6564', 'Near'), ['triangles', 'bytes']), (('4350-6564', 'Far'), ['bytes'])]
+A3: triangles that differ 9854 off every airport building 0
+A7: Near bytes 12640512 12641896 triangles 211636 211660
+A7: Far bytes 7027800 7028000 triangles 132760 132760
+EHAM A2: no apron in or around: 38 meshes, differing 0
+    with one: 58 meshes, differing [('8408-5388', 'Near'), ('8408-5388', 'Far'), ('8408-5389', 'Near'), ('8408-5389', 'Far'), ('8409-5388', 'Near'), ('8409-5388', 'Far'), ('8409-5389', 'Near'), ('8409-5389', 'Far'), ('8409-5390', 'Near'), ('8409-5390', 'Far'), ('8410-5388', 'Near'), ('8410-5388', 'Far'), ('8410-5389', 'Near'), ('8410-5389', 'Far')]
+    differing in more than the buildings: [(('8408-5389', 'Near'), ['triangles', 'bytes']), (('8409-5388', 'Near'), ['triangles', 'bytes']), (('8409-5389', 'Near'), ['triangles', 'bytes'])]
+A3: triangles that differ 6518 off every airport building 0
+A7: Near bytes 50761736 50758424 triangles 1006667 1006595
+A7: Far bytes 26268552 26268552 triangles 584390 584390
+OMDB A2: no apron in or around: 0 meshes, differing 0
+    with one: 24 meshes, differing [('10711-7003', 'Near'), ('10711-7003', 'Far'), ('10711-7004', 'Near'), ('10711-7004', 'Far'), ('10712-7003', 'Near'), ('10712-7003', 'Far'), ('10712-7004', 'Near'), ('10712-7004', 'Far'), ('10713-7004', 'Near'), ('10713-7004', 'Far')]
+    differing in more than the buildings: [(('10711-7004', 'Near'), ['bytes']), (('10712-7004', 'Near'), ['bytes'])]
+A3: triangles that differ 3380 off every airport building 0
+A7: Near bytes 33692656 33692596 triangles 629178 629178
+A7: Far bytes 17105924 17105924 triangles 359559 359559
+VHHH A2: no apron in or around: 0 meshes, differing 0
+    with one: 18 meshes, differing [('13375-7150', 'Near'), ('13375-7150', 'Far'), ('13376-7149', 'Near'), ('13376-7149', 'Far'), ('13376-7150', 'Near'), ('13376-7150', 'Far'), ('13377-7149', 'Near'), ('13377-7149', 'Far')]
+    differing in more than the buildings: [(('13376-7150', 'Near'), ['triangles', 'bytes'])]
+A3: triangles that differ 2202 off every airport building 0
+A7: Near bytes 2397436 2397988 triangles 33936 33948
+A7: Far bytes 1150292 1150292 triangles 21676 21676
+KMEM A2: no apron in or around: 0 meshes, differing 0
+    with one: 32 meshes, differing [('4096-6485', 'Near'), ('4096-6485', 'Far'), ('4096-6486', 'Near'), ('4096-6486', 'Far'), ('4096-6487', 'Near'), ('4096-6487', 'Far'), ('4097-6485', 'Near'), ('4097-6485', 'Far'), ('4097-6486', 'Near'), ('4097-6486', 'Far'), ('4097-6487', 'Near'), ('4097-6487', 'Far'), ('4097-6488', 'Near'), ('4097-6488', 'Far'), ('4098-6486', 'Near'), ('4098-6486', 'Far')]
+    differing in more than the buildings: [(('4096-6486', 'Near'), ['bytes']), (('4096-6486', 'Far'), ['bytes'])]
+A3: triangles that differ 8150 off every airport building 0
+A7: Near bytes 19203752 19203832 triangles 377065 377065
+A7: Far bytes 13687352 13687392 triangles 303185 303185
+KDEN A2: no apron in or around: 0 meshes, differing 0
+    with one: 48 meshes, differing [('3427-6209', 'Near'), ('3427-6209', 'Far'), ('3427-6210', 'Near'), ('3427-6210', 'Far'), ('3427-6211', 'Near'), ('3427-6211', 'Far'), ('3427-6212', 'Near'), ('3427-6212', 'Far'), ('3428-6210', 'Near'), ('3428-6210', 'Far'), ('3428-6211', 'Near'), ('3428-6211', 'Far'), ('3428-6212', 'Near'), ('3428-6212', 'Far')]
+    differing in more than the buildings: [(('3428-6210', 'Near'), ['bytes']), (('3428-6210', 'Far'), ['bytes']), (('3428-6211', 'Near'), ['triangles', 'bytes']), (('3428-6212', 'Near'), ['triangles', 'bytes'])]
+A3: triangles that differ 4360 off every airport building 0
+A7: Near bytes 1994948 1993352 triangles 14790 14754
+A7: Far bytes 451472 451532 triangles 6203 6203
