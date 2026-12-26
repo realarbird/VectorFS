@@ -6968,6 +6968,116 @@ fn dump_the_cached_tiles_meshes() {
     std::fs::write(out, text).unwrap();
 }
 
+/// What each cached z14 tile of `VFS_TILE_DIR` draws and leaves out for want of room, into
+/// `VFS_FULL_OUT`, for the gates of docs/design/m8-full-tiles.md: a line a mesh with its counts, and
+/// the counts of the same tile without its buildings; then a line for each building part drawn
+/// (`d`) and each left out that a tile with room draws (`o`), with the ground it stands on, m^2, an
+/// airport building's the whole's, and its box in the tile's 4 096ths. Flat ground at 5 m.
+#[test]
+#[ignore = "reads a local tile cache"]
+fn list_what_the_cached_tiles_leave_out() {
+    use std::fmt::Write as _;
+    let (Ok(root), Ok(out)) = (std::env::var("VFS_TILE_DIR"), std::env::var("VFS_FULL_OUT")) else {
+        panic!("set VFS_TILE_DIR and VFS_FULL_OUT");
+    };
+    let s = surface(5.0);
+    let tiles: BTreeMap<_, _> = cached_tiles(&root).into_iter().map(|t| (t.key, t)).collect();
+    let mut text = String::new();
+    for (mut bare, (key, tile)) in cached_tiles(&root).into_iter().zip(&tiles) {
+        let around: Vec<&VectorTile> =
+            key.neighbours().filter_map(|k| tiles.get(&k).map(|t| t.as_ref())).collect();
+        let build =
+            |t: &VectorTile, detail| crate::mesh::build_scenery_at(t, &around, &s, &[], detail).unwrap();
+        let name = format!("{}-{}", key.x, key.y);
+        let bare = Arc::get_mut(&mut bare).unwrap();
+        let buildings = std::mem::take(&mut bare.buildings);
+        let details = [crate::mesh::Detail::Near, crate::mesh::Detail::Far];
+        let meshes = details.map(|d| build(tile, d));
+        // In runs of 500 parts nothing is short of room.
+        let mut drawable = [(); 2].map(|()| std::collections::BTreeSet::new());
+        for mut f in buildings.into_iter().filter(|_| meshes.iter().any(|m| m.stats.limited > 0)) {
+            let Geometry::Polygons(polygons) = &mut f.geometry else { continue };
+            let mut polygons = std::mem::take(polygons);
+            let mut few = decode_tile(*key, "run", &[]).unwrap();
+            few.buildings.push(f);
+            let mut first = 0;
+            while !polygons.is_empty() {
+                let run: Vec<_> = polygons.drain(..polygons.len().min(500)).collect();
+                let count = run.len();
+                few.buildings[0].geometry = Geometry::Polygons(run);
+                for (detail, drawable) in details.into_iter().zip(&mut drawable) {
+                    let m = build(&few, detail);
+                    assert_eq!(m.stats.limited, 0);
+                    drawable.extend(m.parts.iter().map(|p| (p.ordinal, first + p.polygon)));
+                }
+                first += count;
+            }
+        }
+        for ((detail, m), drawable) in details.into_iter().zip(&meshes).zip(&drawable) {
+            let b = build(bare, detail);
+            let triangles: usize = (m.parts.iter())
+                .map(|p| p.roof_triangles + p.floor_triangles + p.wall_triangles + p.plant_triangles)
+                .sum();
+            writeln!(
+                text,
+                "mesh {name} {detail:?} parts {} invalid {} limited {} triangles {} buildings {triangles} water {} {} \
+                 quays {} {} piers {} {} decks {} {}",
+                m.parts.len(),
+                m.stats.invalid,
+                m.stats.limited,
+                m.triangles(),
+                m.stats.water,
+                b.stats.water,
+                m.stats.quays,
+                b.stats.quays,
+                m.stats.piers,
+                b.stats.piers,
+                m.stats.decks,
+                b.stats.decks,
+            )
+            .unwrap();
+            let drawn: std::collections::BTreeSet<_> =
+                m.parts.iter().map(|p| (p.ordinal, p.polygon)).collect();
+            let metres = 40_075_016.686 * crate::mesh::geo(*key, DVec2::splat(0.5), 1).0.cos() / 16384.0;
+            for (index, f) in tile.buildings.iter().enumerate() {
+                let Geometry::Polygons(polygons) = &f.geometry else { continue };
+                for (part, p) in polygons.iter().enumerate() {
+                    let at = (f.ordinal, part);
+                    let what = if drawn.contains(&at) {
+                        'd'
+                    } else if drawable.contains(&at) {
+                        'o'
+                    } else {
+                        continue;
+                    };
+                    let ring = |r: &Vec<Point>| -> f64 {
+                        (r.iter().zip(r.iter().cycle().skip(1)))
+                            .map(|(a, b)| f64::from(a.x) * f64::from(b.y) - f64::from(b.x) * f64::from(a.y))
+                            .sum::<f64>()
+                            .abs()
+                            / 2.0
+                    };
+                    let units = ring(&p.exterior) - p.holes.iter().map(ring).sum::<f64>();
+                    let own = units * (metres / f64::from(f.extent)).powi(2);
+                    let ground = m.airside.get(&(index, part)).map_or(own, |a| a.area_m2);
+                    let to = |v: i32| i64::from(v) * 4096 / i64::from(f.extent);
+                    let (xs, ys) =
+                        (|| p.exterior.iter().map(|p| to(p.x)), || p.exterior.iter().map(|p| to(p.y)));
+                    let [x0, x1] = [xs().min().unwrap(), xs().max().unwrap()];
+                    let [y0, y1] = [ys().min().unwrap(), ys().max().unwrap()];
+                    writeln!(
+                        text,
+                        "{what} {name} {detail:?} {}-{part} {ground:.4} {x0} {y0} {x1} {y1}",
+                        f.ordinal
+                    )
+                    .unwrap();
+                }
+            }
+        }
+    }
+    std::fs::write(out, text).unwrap();
+}
+
 /// How long the cached z14 tiles of `VFS_TILE_DIR` take to mesh, the least of five rounds, and how many
 /// builds the worker makes of them, arriving all at once and one by one from the middle outwards, each
 /// settled before the next. For comparing two versions.
