@@ -1,0 +1,44 @@
+
+running 1 test
+test strips::spin_entries::power_on_fin::the_fin_with_power_on ... per degree of sideslip, times 10,000: ours | the full-size airplane's
+  α  0°, T/qS 0.00: C_n +15.9 | +13.0, the fin's +21.2 | +19.0; C_Y -103.7, C_l -13.3
+  α  0°, T/qS 0.14: C_n +20.3 | +11.7, the fin's +25.5 |   -  ; C_Y -115.4, C_l -13.9
+  α  0°, T/qS 0.30: C_n +24.1 | +10.9, the fin's +29.3 | +22.1; C_Y -125.6, C_l -14.3 | -118.0, -22.0
+  α  4°, T/qS 0.00: C_n +13.7 | +10.0, the fin's +18.7 | +16.0; C_Y  -99.6, C_l -11.3
+  α  4°, T/qS 0.14: C_n +17.8 | +11.4, the fin's +22.8 |   -  ; C_Y -110.3, C_l -11.6
+  α  4°, T/qS 0.30: C_n +21.3 | +10.4, the fin's +26.3 | +21.2; C_Y -119.6, C_l -11.7 | -110.0, -17.0
+  α  8°, T/qS 0.00: C_n +11.9 |  +9.0, the fin's +15.3 | +13.0; C_Y  -93.1, C_l -10.4
+  α  8°, T/qS 0.14: C_n +15.4 |  +8.8, the fin's +18.8 |   -  ; C_Y -102.4, C_l -10.3
+  α  8°, T/qS 0.30: C_n +18.4 |  +9.1, the fin's +21.8 | +18.2; C_Y -110.6, C_l -10.3 | -108.0, -12.0
+  α 12°, T/qS 0.00: C_n  +9.8 |  +8.0, the fin's +11.3 | +10.0; C_Y  -90.8, C_l  -8.9
+  α 12°, T/qS 0.14: C_n +12.6 |  +6.4, the fin's +14.2 |   -  ; C_Y  -98.4, C_l  -8.6
+  α 12°, T/qS 0.30: C_n +14.4 |  +7.4, the fin's +16.0 | +14.5; C_Y -103.3, C_l  -8.5 | -102.0, -15.0
+  α 16°, T/qS 0.00: C_n  +8.2 |  +8.0, the fin's  +7.5 |  +7.0; C_Y  -88.8, C_l  -6.8
+  α 16°, T/qS 0.14: C_n  +9.5 |  +7.2, the fin's  +8.8 |   -  ; C_Y  -92.3, C_l  -6.7
+  α 16°, T/qS 0.30: C_n  +9.8 |  +7.0, the fin's  +9.1 | +11.2; C_Y  -93.1, C_l  -6.4 | -103.0, -21.0
+  α 18°, T/qS 0.00: C_n  +7.6 |  +9.0, the fin's  +6.8 |  +7.0; C_Y  -87.0, C_l  -4.2
+  α 18°, T/qS 0.14: C_n  +8.8 | +11.1, the fin's  +7.9 |   -  ; C_Y  -90.1, C_l  -4.2
+  α 18°, T/qS 0.30: C_n  +9.0 |  +7.9, the fin's  +8.2 |  +9.0; C_Y  -90.8, C_l  -4.2 |  -79.0, -20.0
+
+the fin's gain, 0.30 over 0, and that less the gain at α 0°: ours | theirs, by the points | by the curve
+  α  0°: 1.39 | 1.16 | 1.16;  +0.00 | +0.00 | +0.00
+  α  4°: 1.40 | 1.32 | 1.32;  +0.02 | +0.16 | +0.16
+  α  8°: 1.43 | 1.40 | 1.18;  +0.04 | +0.24 | +0.02
+  α 12°: 1.41 | 1.45 | 1.23;  +0.03 | +0.29 | +0.07
+  α 16°: 1.22 | 1.60 | 1.60;  -0.17 | +0.44 | +0.44
+  α 18°: 1.20 | 1.29 | 1.29;  -0.18 | +0.12 | +0.12
+  by the points, of α 12, 16 and 18°: theirs over ours by more than 0.3 at 2, ours over theirs at 0
+  by the curve, of α 12, 16 and 18°: theirs over ours by more than 0.3 at 2, ours over theirs at 0
+
+44a's own T/qS from the rudder's start
+  0.0 s: 0.31
+  0.5 s: 0.32
+  1.0 s: 0.33
+  1.5 s: 0.34
+  2.0 s: 0.36
+  2.5 s: 0.38
+  3.0 s: 0.41
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 701 filtered out; finished in 3.27s
+
