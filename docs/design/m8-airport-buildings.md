@@ -32,7 +32,7 @@ A building is **an airport building** where all of these hold:
 2. **A hangar's walls are ribbed metal with no windows.** It takes the sparse style with a window share of 0, a pair that no building has today, so the vertex format doesn't change.
 3. **One whose height is exactly 5 m gets an estimated one:** a terminal 12 m, a hangar 4 m plus 0.12 times the square root of its area, kept between 5 and 18 m. **5 m can also be a height someone mapped,** and the tiles don't say which. Beside an apron, at 800 m² or more, I take it as unmapped.
 
-**What it doesn't do:** hangar doors, jet bridges, and light on the aprons at night. Apron light is worth having, and it's a piece of its own.
+**What it doesn't do:** hangar doors, jet bridges, a terminal's parts that stand on other parts, and light on the aprons at night. Apron light is worth having, and it's a piece of its own.
 
 **The numbers were chosen on Logan's six tiles,** with a throwaway script. It finds 9 terminals and 18 hangars there among 217 buildings of 800 m² or more, and buildings cut by a tile's edge get one answer on both sides. **I haven't looked at any other airport's tiles.** KJFK, KLAX, EGLL and RJTT are the test.
 
@@ -105,6 +105,22 @@ A6, A8 and A9 weren't run. My prediction for A4 was 0 to 3%, which was badly wro
 **Planted bugs, besides the first version's:** pieces not joined; pieces joined whatever their heights; a neighbor's aprons read without moving them by a tile; no second build when the neighbor arrives.
 
 **My predictions:** A4 is under 2%, from buildings through three tiles. A5 is 3 to 8%, mostly parking beside terminals. Builds at Logan rise by 2 to 5%.
+
+### The second version as run (code `667c89d3` on the session branch)
+
+The outputs were committed before I read them (`10b52117`).
+
+| Gate | Result | |
+| --- | --- | --- |
+| **A1** | The same 28 pieces at Logan, kind by kind, and the same 189 at the new four | passes |
+| **A4** | **14 of 55 disagree, 25%, against 5%** | **fails as worded** |
+| **A5, new** | 3 of 94 known buildings are something else, 3%, against 10%: two car parks and a fire station | passes |
+
+**Why A4 fails: its judge paired different parts of a building.** A terminal is often mapped in parts, each with its own height, one over or beside another. The judge paired any two over the same stretch. The rule joins only those with the same heights, as the note says. **Looked at part by part, two halves of one part agree every time, at all eight airports** (`run-2-why.txt`). Three pieces, at Frankfurt and Haneda, have no other half: what's across the edge has another height.
+
+**I found that after reading the result, so it doesn't turn the failure into a pass.** The judge is corrected (`judge3.py`): a pair is two halves with the same height and base, and an airport piece with no other half counts as a disagreement. The limit stays 5%. **It judges at KATL, EHAM, OMDB and VHHH,** which I haven't fetched, on the same code. My prediction is 0 to 5%, all of it pieces with no other half.
+
+**What it showed besides:** a part that stands on another, like the block over Frankfurt's terminal from 10 to 15 m up, keeps today's look over the terminal's glass. It's now listed with what the rule doesn't do.
 
 ## Part B: Boston's layout (step 6c)
 
