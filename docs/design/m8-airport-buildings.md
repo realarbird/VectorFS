@@ -195,6 +195,35 @@ The outputs were committed before I read them (`da3705dd`).
 
 **Left as it is:** any other building cut by an edge can still have two roof colors. That's older than this work and goes on the open list.
 
+### The third version as run (code `4383dcb7`)
+
+At sixteen airports, 559 airport buildings: Logan, KJAC, KSFO, KORD, EDDF, YSSY, KJFK, KLAX, EGLL, RJTT, KATL, EHAM, OMDB, VHHH, KMEM and KDEN.
+
+| Gate | Result |
+| --- | --- |
+| A1 | Passes. The independent script (`whole3.py`) and the game agree on all 559, with areas within 0.18% |
+| A2 | Passes. 310 meshes without an apron in or around them, none differs from `3e85e8a6` |
+| A3 | Passes. 143,068 triangles differ, none off an airport building. Before this it was run at Logan alone |
+| A5 | Unchanged. At its four airports the lists are the second version's, piece by piece (`run-5-lists-against-the-second-version.txt`) |
+| A10 | **3 of 104 differ, all at Denver**, for a reason older than this work (below) |
+| A11 | Passes. 96 orders of arrival, no tile with a wrong building |
+| A12 | Passes. 947 builds to 974, 2.9% more, under the 4 to 8% I predicted. The most at one airport is KLAX, 16 to 23 |
+
+**A10's judge had two faults,** which its first run showed: 10 of 107 (`run-5-sixteen.txt`). Both are put right in `judge5.py`, after the result, and its header says so.
+- It found a part's looks by its first corner. Frankfurt has one outline mapped twice with two heights, and it took the first one's looks for both.
+- It counted halves that lie wholly in the strip outside their own tile. Those draw nothing there. San Francisco and Haneda have such halves.
+
+**Denver's three are a real fault, but not this one's.** The middle of a concourse (63,000 m² in all by the map, `154095580` in tile 3428-6211) isn't drawn at
+all, and wasn't before. The mesher refuses a building whose outline touches or crosses itself, and leaves out the whole of it. That's 78 of about 380,000 outlines at the
+sixteen airports: 33 round Boston, 16 at LAX, 13 at Memphis. It goes on the open list as its own item, since a missing concourse shows more than a wrong
+color does.
+
+**The tests:** 125 in vfs-scenery pass, with clippy clean. Nineteen bugs planted one by one are all caught (`run-5-planted-bugs.txt`), seven of them new:
+colors by the piece's own number, a stretch from its first crossing to its last, a pitched roof, never judged again, built again whenever a
+neighbor changes, judged again only on an apron over the edge, and the first piece taken without the tiles' order.
+
+**Still to run on it:** A6's time, A7's flight, A8's pictures and A9.
+
 ## Part B: Boston's layout (step 6c)
 
 **Eight windsocks, where they really are.** OpenStreetMap maps each of them (read 02:29 UTC, 26 December; © OpenStreetMap contributors, ODbL). The map tiles leave them out, so they go in `assets-src/airports/KBOS/layout.toml` with their node numbers:
