@@ -1,0 +1,19 @@
+
+running 1 test
+test strips::spin_entries::full_scale::our_sideslip_past_the_stall_beside_a_small_model_s ... per degree of sideslip, times 10,000: ours, whole, then without the fin | the small model's
+  α 18°: C_n   +4.8   -1.6 | +11         C_l   -6.3   -5.1 | -25
+  α 20°: C_n   +8.3   -0.2 | +11         C_l   -3.9   -2.2 | -25
+  α 25°: C_n  +16.0   +1.0 | +19         C_l   -9.4   -6.5 | -25
+  α 30°: C_n  +12.4   -0.5 | +23 to +26  C_l   -9.0   -6.6 | -20 to -25
+  α 35°: C_n   +6.3   -0.8 | +23 to +26  C_l   -7.7   -6.4 | -20 to -25
+  α 40°: C_n   +4.1   -0.7 | +23 to +26  C_l   -6.9   -6.1 | -20 to -25
+  α 45°: C_n   +3.1   -0.6 | +15 to +17  C_l   -6.9   -6.2 | -20
+  α 50°: C_n   +2.0   -0.8 | +15 to +17  C_l   -6.5   -6.0 | -20
+  α 60°: C_n   +1.0   -0.8 | +7 to +21   C_l   -5.8   -5.6 | -20 to -30
+  α 70°: C_n   +1.7   -0.8 | 0 to -9     C_l   -5.2   -4.9 | -25 to -40
+  α 80°: C_n   +1.4   -0.8 | 0 to -9     C_l   -4.4   -4.1 | -25 to -40
+  α 90°: C_n   -5.8   -0.8 | 0 to -9     C_l   -2.6   -3.2 | -25 to -40
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 699 filtered out; finished in 0.10s
+
