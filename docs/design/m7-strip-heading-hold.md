@@ -217,3 +217,21 @@ trim's α, and the least airspeed in the last ten seconds. Then HH6's matrices a
 3. **Without the body's side force the swing is larger.** It damps a sideslip.
 4. **The controls' limits** move either swing by under a third.
 5. **With nobody flying the swing dies away by over 0.4 per second in every arm,** as it does on the revision and did before it (run 222). So the airplane is steady there, and the loop is what drives it.
+
+### As flown (runs 234 and 235)
+
+At `0523e9e8`, committed unread as `901f13d3`. The revision as it is repeats run 215's two numbers to the digit, so the rest counts. Every arm trims at α 14.2° and stays at 55 kt.
+
+| | HH2's swing, sea level and 8,000 ft | It grows, per second, with the heading held | With nobody flying |
+| --- | --- | --- | --- |
+| The revision | 3.29 and 2.91° | +0.05, +0.05 | −0.55, −0.47 |
+| Without the body's side force | 3.39 and 3.15° | +0.07, +0.07 | −0.53, −0.45 |
+| Without the body's yaw | 3.06 and 2.72° | +0.04, +0.04 | −0.56, −0.48 |
+| **Without the fin's fade** | **0.001 and 0.003°** | **−0.13, −0.10** | −0.59, −0.50 |
+| Without the controls' limits | 3.47 and 2.93° | +0.06, +0.05 | −0.55, −0.47 |
+| Without any | 0.000 and 0.002° | −0.16, −0.12 | −0.55, −0.47 |
+
+- **The fin's fade is behind it, and it's the only one.** So HH2 belongs in the same finding as the spins.
+- **The airplane itself is steady there.** With nobody flying the swing dies away by half in 1.5 s at the most, and the fade hardly changes that. It makes the nose swing slower, 5.3 s a time where it was 3.6, and the loop can't cope with the slower swing.
+- **All five predictions hold.** The third holds only just: the side force's part is 3 to 8%.
+- **It doesn't say that the fade is wrong,** any more than the spins do.

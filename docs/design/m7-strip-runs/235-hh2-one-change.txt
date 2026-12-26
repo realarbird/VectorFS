@@ -1,0 +1,12 @@
+the-revision, alpha 14.24: the heading held +0.053/s, 7.00 s | nobody flying -0.553/s, 5.29 s
+the-revision-8000ft, alpha 14.23: the heading held +0.046/s, 6.49 s | nobody flying -0.472/s, 5.26 s
+no-body-side-force, alpha 14.24: the heading held +0.070/s, 6.30 s | nobody flying -0.526/s, 4.90 s
+no-body-side-force-8000ft, alpha 14.24: the heading held +0.067/s, 5.89 s | nobody flying -0.448/s, 4.88 s
+no-body-yaw, alpha 14.24: the heading held +0.041/s, 6.74 s | nobody flying -0.560/s, 5.01 s
+no-body-yaw-8000ft, alpha 14.23: the heading held +0.036/s, 6.23 s | nobody flying -0.478/s, 4.99 s
+no-fin-fade, alpha 14.24: the heading held -0.131/s, 5.31 s | nobody flying -0.586/s, 3.63 s
+no-fin-fade-8000ft, alpha 14.23: the heading held -0.101/s, 4.83 s | nobody flying -0.501/s, 3.65 s
+no-control-limits, alpha 14.24: the heading held +0.059/s, 7.48 s | nobody flying -0.552/s, 5.30 s
+no-control-limits-8000ft, alpha 14.23: the heading held +0.048/s, 6.88 s | nobody flying -0.472/s, 5.27 s
+none-of-the-four, alpha 14.24: the heading held -0.161/s, 5.11 s | nobody flying -0.553/s, 3.43 s
+none-of-the-four-8000ft, alpha 14.24: the heading held -0.117/s, 4.63 s | nobody flying -0.474/s, 3.44 s
