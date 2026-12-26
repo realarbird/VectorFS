@@ -273,6 +273,14 @@ def build_common_materials(out_dir: Path, use_trim: bool = True) -> Dict[str, bp
         "pump_red": make_pbr_material("pump_red", "#B82924", roughness=0.38, metallic=0.15),
         "safety_orange": make_pbr_material("safety_orange", "#E8591C", roughness=0.46, metallic=0.05),
         "safety_white": make_pbr_material("safety_white", "#F2F4F7", roughness=0.48, metallic=0.0),
+        # The windsock's fabric gives off its own color, for the app to set how much
+        # (docs/design/m8-lit-windsock.md). The same two colors as the safety ones.
+        "sock_orange": make_pbr_material(
+            "sock_orange", "#E8591C", roughness=0.46, metallic=0.05, emission_hex="#E8591C", emission_strength=1.0
+        ),
+        "sock_white": make_pbr_material(
+            "sock_white", "#F2F4F7", roughness=0.48, metallic=0.0, emission_hex="#F2F4F7", emission_strength=1.0
+        ),
         "marking_white": make_pbr_material("marking_white", "#EAECEF", roughness=0.65, metallic=0.0),
         "hvac_grey": make_pbr_material("hvac_grey", "#7E858E", roughness=0.58, metallic=0.35),
         "emit_flood_white": make_pbr_material(
@@ -612,7 +620,7 @@ def build_common_windsock(mats: Dict[str, bpy.types.Material], col: bpy.types.Co
         x1 = x0 + 0.52
         y0 = -b_idx * 0.04
         y1 = y0 - 0.04
-        mat = mats["safety_orange"] if b_idx % 2 == 0 else mats["safety_white"]
+        mat = mats["sock_orange"] if b_idx % 2 == 0 else mats["sock_white"]
         make_cylinder(
             f"{p}_band_{b_idx}",
             (x0, y0, 0.0),

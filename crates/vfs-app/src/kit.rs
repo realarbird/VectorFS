@@ -104,6 +104,10 @@ pub fn beacon_angle_rad(sim_time_s: f64) -> f32 {
     (sim_time_s * BEACON_RAD_PER_S).rem_euclid(std::f64::consts::TAU) as f32
 }
 
+/// The least light on a lighted wind cone's top: 2 foot-candles, FAA AC 150/5345-27E, 3.6.1
+/// (docs/design/m8-lit-windsock.md).
+const WINDSOCK_LIGHT_LUX: f32 = 21.5;
+
 /// Dusk/night emissive luminance scaling (`cd/m²` per unit authored glTF `emissiveFactor`) for one
 /// kit structure. Uses data-driven [`EmissionProfile`] when present (schema 2 / procedural kit),
 /// falling back to [`structure_emission`] when `profile` is `None` (schema 1, bit-identical).
@@ -138,6 +142,8 @@ pub fn emission_for_profile(profile: Option<EmissionProfile>, id: &str, dusk: f3
         EmissionProfile::Windsock => {
             set(format!("{id}_obstruction_light"), 100.0);
             set("common_windsock_obstruction_light".to_owned(), 100.0);
+            // The lamps over the sock, as the glow of a white cloth under them.
+            set("common_windsock_band_".to_owned(), WINDSOCK_LIGHT_LUX / std::f32::consts::PI);
         }
         EmissionProfile::Hangar => {
             set(format!("{id}_flood_hood_"), 120.0);
@@ -1268,6 +1274,17 @@ mod tests {
             emission_for_profile(Some(EmissionProfile::TaxiwaySigns), "kbos_signs", 1.0).lamps["kbos_signs_face_"]
                 > 50.0
         );
+        // A lighted windsock's cloth, as bright as 21.5 lux makes a white one; an unlit airport's has none.
+        let band = |profile, dusk| {
+            emission_for_profile(Some(profile), "procedural_windsock", dusk)
+                .lamps
+                .get("common_windsock_band_")
+                .copied()
+        };
+        assert!((band(EmissionProfile::Windsock, 1.0).unwrap() - 6.844).abs() < 0.001);
+        assert!((band(EmissionProfile::Windsock, 0.5).unwrap() - 3.422).abs() < 0.001);
+        assert_eq!(band(EmissionProfile::Windsock, 0.0), None);
+        assert_eq!(band(EmissionProfile::None, 1.0), None);
         // Legacy KJAC IDs remain bit-identical when emission_profile is None.
         assert_eq!(
             emission_for_profile(None, "kjac_terminal", 1.0),
