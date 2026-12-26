@@ -7,6 +7,18 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**26 December, 18:10 UTC:** the lead's five jobs of 17:08. The first three are done, the fourth waits for its word, the fifth is next.
+- **The reviews** of full tiles, the map tiles' memory, the windsocks and `c7b0f573` are sent: all approved, with one small bug in the map tiles' memory (a tile that failed and then lost its room stays counted as failing).
+- **HH2 at 55 kt** (runs 234, 235): the fin's fade is the only one of the four changes behind it, and the airplane itself is steady there.
+- **What rolls it** (m7-what-rolls-it.md, runs 236 to 239): the lead's idea is wrong for the idle entries by the rule, close to its line. In 44a nothing is concluded.
+- **Power on the fin** (m7-power-on-the-fin.md, run 240): the fade is short of the real gain at α 16 and 18° by the rule, but only just. **The bigger find: our propeller has no side force from sideslip.** No code for it without the lead's word.
+- **The heading hold's gain** (m7-strip-heading-hold.md, "The gain at 55 kt", run 241): a heading gain of 1.4 × IAS/90 below 90 kt is the pick, on paper only. **Not flown. The lead sees it first,** and the law is in the lead's `autopilot.rs`.
+- **The half page for Antigravity** is m7-spins-for-the-review.md. The lead sends it.
+- **The rulings of 17:08:** A stands with J1b failed. J1b flies again with the section past 90° in, by the same rule, and if a spin moves by over its limits A goes back to the lead first. The fade stays in the profile.
+- **Next:** the section past 90° (m7-section-past-90-plan.md), then the J gates and J1b on A with it. The black tiles still wait for the far-north terrain.
+- **A trap:** a test's exit code is lost through a pipe (`| tail`). Two commits went out with a failing unit test that way (`e07bec8b`, `bd453050`). It passes from `d7e5445e`.
+- Next free number in m7-strip-runs: 242.
+
 **26 December, 17:05 UTC:** the long reruns, the one-change runs and J1b are flown and read. Three things wait for the lead.
 - **The second revision makes our spins worse** (m7-strip-profile-revision-2.md, "Predictions 5 to 9, as read"): 8 of the first script's 20 end as the F 172N's did, where it was 13, and most left spins don't stop. **The fin's fade is the cause** ("As flown"): without it, 15 of 20. Nothing is taken out. It's the lead's to put to the review.
 - **HH2 and HH6 fail at 55 kt,** so the heading hold's gain is looked at again before step 7's last part, when the lead orders it. HH3 and HH4 want flying again over ground at 1,000 ft, with the corrected tests that come with NAV and APR.

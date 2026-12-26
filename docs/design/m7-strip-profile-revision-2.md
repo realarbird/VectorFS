@@ -6,7 +6,7 @@ m7-sideslip-at-full-scale.md, m7-controls-at-the-stall.md and m7-skid-or-roll.md
 
 **Two things to know before the numbers (26 December).** They go to Antigravity together with repair A (m7-jump-at-180.md) and the section past 90°, as one request:
 - **Whether a left spin stops hangs on a number with no source.** The fin's effect comes back in full at α 25°, and the 25 is mine. With 22, 25 or 35° in its place, 2, 8 or 10 of the first script's 10 left entries go on. Without the fade none does.
-- **The fin's fade is why fewer entries come out by themselves:** 8 of 20 with it and 15 without. **That doesn't show that the fade is wrong.** An idle entry may spin because our wing drops too easily, and a strong fin was only hiding it. That's being looked at first. The profile stays as it is, by the lead's word. The fade is also why the heading hold rocks the wings at 55 kt with full tanks (m7-strip-heading-hold.md, run 234).
+- **The fin's fade is why fewer entries come out by themselves:** 8 of 20 with it and 15 without. **That doesn't show that the fade is wrong.** The lead asked whether our wing drops too easily and a strong fin was only hiding it. By the rule fixed beforehand that's wrong at idle: the airplane skids first, and its wing drops after (m7-what-rolls-it.md). The profile stays as it is, by the lead's word. The fade is also why the heading hold rocks the wings at 55 kt with full tanks (m7-strip-heading-hold.md, run 234).
 
 **In short:** four changes, each from a measurement and none fitted to a flight.
 
