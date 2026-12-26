@@ -7186,4 +7186,31 @@ fn a_full_tile_leaves_out_its_smallest_buildings_and_keeps_its_water() {
         at += 3 * (p.roof_triangles + p.floor_triangles + p.wall_triangles + p.plant_triangles);
     }
     assert_eq!(at, m.water_first);
+
+    // More corners than four tiles may have: the pond is still there.
+    let m = build_buildings(&crowded(4 * MAX_TILE_FOOTPRINT_VERTICES / 32 + 100), &s).unwrap();
+    assert!(m.stats.limited > 100 && m.stats.water == water, "{:?}", m.stats);
+
+    // 62 m² of a hangar of 870, less than a shed: it ranks as the whole hangar, most of which stands
+    // in the next tile beside its apron, or half of it would be missing.
+    let east = TileKey { x: key().x + 1, ..key() };
+    let mut next = tile(ring(&[(-64, 3100), (1100, 3100), (1100, 3104), (-64, 3104)]), Vec::new(), Some(5.0));
+    next.key = east;
+    next.aeroways.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(1120, 2900), (1400, 2900), (1400, 3300), (1120, 3300)]),
+            holes: Vec::new(),
+        }]),
+        attributes: vfs_world::vector::Aeroway { class: Some("apron".into()), reference: None },
+    });
+    let mut t = crowded(2 * fit);
+    let ordinal = t.buildings.len() as u32;
+    let piece = tile(ring(&[(4080, 3100), (4160, 3100), (4160, 3104), (4080, 3104)]), Vec::new(), Some(5.0));
+    t.buildings.extend(piece.buildings.into_iter().map(|b| VectorFeature { ordinal, ..b }));
+    let m = build_scenery(&t, &[&next], &s, &[]).unwrap();
+    assert!(m.airside.len() == 1 && m.stats.limited > 0, "{:?}", m.stats);
+    assert!(m.parts.iter().any(|p| p.ordinal == ordinal), "the hangar's piece is gone");
 }
