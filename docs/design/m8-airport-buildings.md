@@ -221,7 +221,23 @@ all, and wasn't before. The mesher refuses 41 of
 colors by the piece's own number, a stretch from its first crossing to its last, a pitched roof, never judged again, built again whenever a
 neighbor changes, judged again only on an apron over the edge, and the first piece taken without the tiles' order.
 
-**Still to run on it:** A6's time, A7's flight, A8's pictures and A9.
+**Approved by Claude2,** 26 December (m8-airport-buildings-review.md on its branch), with A6 to A9 still to run. It paired the halves by the outline both tiles hold, not by the rule's own test: of 104
+pairs of one mapped height 99 look the same, 3 are Denver's, and 2 aren't one building. It compared 12,497 meshes with fresh builds while tiles came, went and came back, and none differed. **One gap in my judge:** `judge5.py` counts
+a pair as alike if neither half is drawn. There's no such pair today.
+
+**Older than this work, found on the way, on the open list:** 24 building parts are refused because the map puts their base at or above their roof, 14 of them at Logan. Five airport buildings have a parapet on one side of an edge only, a step of 0.9 m,
+because the 1,000 m² limit goes by the piece.
+
+**A6, A8 and A9 on the third version,** 26 December:
+
+| Gate | Result |
+| --- | --- |
+| A6 | Passes. 0.79% longer at Logan (1.830 s against 1.816 s, limit 3%), ten turns each, from 2.3% quicker to 1.7% longer (`run-5-timing.txt`) |
+| A7 | Memory passes: 79.3 MiB before and after at Logan, and 55.0 MiB at Beverly. **Its builds are over the limit in the one flight flown,** 153 to 169 at Logan, 10.5% more where 10% is allowed. Beverly's are 134 both times. More flights follow (below) |
+| A8 | Passes. The same eight of twelve pictures change as with the second version, seven at KJAC and one at KBOS. KJAC's are the second version's to the byte. KBOS's differs from it by a level or two |
+| A9 | I looked at Logan and Beverly by day, with the sun 2° up, and at night. Terminals are glass, hangars plain metal, and nothing is torn or out of place. **The user decides** |
+
+**A7 again, with its rule set before the flights:** three more pairs of evening flights to Logan, old and new by turns, on a machine doing nothing else. The mean of all four pairs decides. The old code's count alone has been 166 and 153, so one pair can't.
 
 ## Part B: Boston's layout (step 6c)
 

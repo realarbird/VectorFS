@@ -1,0 +1,44 @@
+# M8: map tiles that push each other out of memory, forever
+
+Status: a plan, 26 December 2026, by the lead. No code yet. It's streaming (vfs-world) and graphics, so a Claude chat may review it.
+
+**In short:** in the densest cities the buildings never finish loading. The store for map tiles holds 64 MiB. When a region needs more, the store throws out whichever tile was asked for longest ago, asks for it again at once, and so on for as long as
+you fly there. Buildings go and come back, and the computer works flat out. The fix: keep the nearest tiles, and don't ask again for one there's no room for.
+
+## What happens today
+
+Found by photographing São Paulo (SBSP) for m8-full-tiles.md. In 3 minutes the mesher made 627 meshes for a region of 90 tiles, in 6 minutes 1,188, and it hadn't settled. Later 1,816.
+
+- `poll` in vector/worker.rs makes room by taking out the tile with the lowest `used`. Every wanted tile gets a new `used` at every update, in the order of the region's list, so the one thrown out is **the first in the list, near or far.**
+- `want` sees that the tile is missing and asks for it again. It comes back from the disk and pushes out the next.
+- Each comes back as a new tile, so the scenery drops its mesh and builds another, and its neighbors' too where a bridge or an airport building reaches over.
+- A tile that needs more than 64 MiB by itself would be loaded again and again too. None does today: the biggest seen is 3 MiB.
+
+**Where:** estimated from the tiles round 24 airports, 81 tiles need 104 MiB at Osaka (RJOO), 85 at São Paulo and 74 at Taipei (RCSS). Dubai would need 59 and Los Angeles 55. Boston needs 28 and Jackson Hole 2. It isn't new: main has it.
+
+## The rule
+
+1. **When a tile arrives and there's no room, tiles farther from the airplane go, the farthest first,** until it fits. If that isn't enough, none goes and the new one isn't kept. "Farther" is by the priority the app already asks with, and equal ones by their key, so the same
+   place always ends with the same tiles.
+2. **A tile that was dropped or not kept is remembered by its size,** and is asked for again only when rule 1 would let it in: when the airplane has come nearer to it.
+3. **The nine far-sea tiles stand ahead of all the others,** as they do on the graphics card (`standing` in pass.rs). They hold the open sea to the horizon, they're small, and by distance they'd be the first to go.
+4. **Nothing changes while everything fits.**
+
+It's the rule the scenery already has for the graphics card's memory (`make_room` in residency.rs), so that function moves to vfs-world and both use it.
+
+**Not done here:** raising the 64 MiB. São Paulo keeps 56 to 58 tiles in it, and the graphics card's 96 MiB holds 47 of those. More memory for tiles that then aren't drawn buys nothing.
+
+## Gates (written before any code)
+
+| Gate | What | Limit |
+| --- | --- | --- |
+| **M1** | A test: a region that needs twice the memory. Once loaded, a thousand more updates | Not one more load. What's kept is the nearest, whatever order the tiles arrive in |
+| **M2** | The same, flying across the region and back | No tile within two tiles of the airplane is ever dropped once it's in. Never over 64 MiB |
+| **M3** | A region that fits | The same tiles are asked for, in the same order, as before |
+| **M4** | The game at SBSP, RJOO and RCSS | It settles in each view. At most three meshes a tile by the first view |
+| **M5** | A far-sea tile in a region that needs twice the memory | It's kept, and the size of all nine at RJOO is stated |
+| **M6** | Logan's three views (m8-airport-buildings.md, A9), before and after | The same pictures to the byte |
+
+**Planted bugs:** the old rule put back; a tile with no room asked for again; ties broken by arrival; the nearest dropped first; sizes kept after the region is replaced.
+
+**Predictions:** all pass. SBSP keeps 55 to 60 tiles, and settles in under a minute of the three it was given.
