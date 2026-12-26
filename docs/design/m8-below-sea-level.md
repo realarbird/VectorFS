@@ -1,13 +1,15 @@
 # M8: bare ground below the sea's level isn't water
 
-Status: a plan, 26 December 2026, for the lead's review. No code yet. The measurements below are done, by scratch tests
-that aren't kept. It's Claude3's, asked for by the lead on 25 December. It changes what the tires feel, so after the lead it
-goes to Antigravity.
+Status: a plan, 26 December 2026, approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
+This is the second version, with both worked in, written before any code. The measurements are done, by scratch tests that aren't kept. It changes what
+the tires feel, so after the lead it goes to Antigravity.
+
+**What's new since the first version:** cells of 2 pixels, not 4. Haneda is put right. The gates are sharper. **And the file is 1.7 MB, not 61 or 155 KB:** those sizes were for 1 km round 176 airports, and
+the rule says 3 km round every runway. I hadn't measured that before.
 
 **In short:** the wheels take any bare ground at or below 0 m for water, friction 0.08 where grass has 0.42. Within 1 km of
 Amsterdam's runways that's 76% of the ground, all of it dry land. The land cover knows better, but it's downloaded. So I'd build
-a small map of the dry ground from it once and ship it with the app, about 60 KB for the airports measured. Then the answer is the
-same for a whole flight, offline too.
+a small map of the dry ground from it once and ship it with the app, 1.7 MB. Then the answer is the same for a whole flight, offline too.
 
 ## What a pilot meets today
 
@@ -48,9 +50,11 @@ Rotterdam has 84%, Lelystad 84, Imperial 83, Thermal 80, Astrakhan 80, El Centro
 
 **Ground at or below 0 m is water, as today, unless a map shipped with the app says it's dry. There it's grass.**
 
-- **The map** is made once from ESA WorldCover 2021 v200, which the app already draws with. Each cell is 4 pixels of a zoom 14 tile across,
-  23 m at Amsterdam. It's dry where at least half of it is neither the cover's open water nor without data.
-- **Where it reaches:** within 3 km of any runway in the database, and only tiles that have ground at or below 0 m. Beyond that it's as today.
+- **The map** is made once from ESA WorldCover 2021 v200, which the app already draws with. Each cell is 2 pixels of a zoom 14 tile across,
+  12 m at Amsterdam, which is how finely the app reads the cover. It's dry where the cover has neither open water nor no data.
+- **Where it reaches:** whole zoom 14 tiles within 3 km of a runway, at every airport in the database whose lowest runway end is at most 30 m over the sea. Only tiles with
+  at least 50 cells, one to two hectares, that are dry, at or below 0 m and within those 3 km. Elsewhere it's as today.
+- **Canals narrower than about 50 m may roll as grass,** though they're drawn as water. The cover doesn't see most of them.
 - **It ships in the app,** beside the airport database, with its SHA-256 in a manifest, and `cargo xtask` makes it again from the
   same tiles. Neither source changes once published.
 - **It answers the same for a whole flight.** It's in memory before the flight, nothing downloads it, and nothing replaces it. Offline
@@ -69,7 +73,23 @@ Rotterdam has 84%, Lelystad 84, Imperial 83, Thermal 80, Astrakhan 80, El Centro
 | **Cells of 4 pixels** | **0.17%** | **0.05%** | **1.9%** | **61 KB** |
 | Cells of 8 | 0.23% | 0.18% | 3.6% | 22 KB |
 
-The 0.00% isn't accuracy: 2 pixels is how finely the app reads the cover. Whether the cover itself is right I haven't checked.
+The 0.00% isn't accuracy: 2 pixels is how finely the app reads the cover. Claude2 has checked the cover against OpenStreetMap's water at 175 of these airports. They agree on 96% of the ground that's
+water to the wheels today, and 97% of the dry part is put right.
+
+**The size,** surveyed over every contact tile within 3 km of the 6,730 runways at the 2,605 airports with a runway end at most 30 m up. 24,451 tiles have ground at or below 0 m, and 14,798 have some of it dry. Each tile
+is packed by itself, so the app unpacks only those it flies over:
+
+| Airports by their lowest runway end | Tiles with 50 dry low cells or more | Packed | Of all the dry low cells found |
+| --- | --- | --- | --- |
+| Up to 2 m | 2,345 | 449 KB | 61.7% |
+| Up to 5 m | 5,502 | 1,119 KB | 83.9% |
+| Up to 15 m | 7,770 | 1,578 KB | 96.7% |
+| **Up to 30 m** | **8,513** | **1,716 KB** | **99.4%** |
+
+Asking for 200 cells makes it 1,066 KB and keeps 97.2%. Asking for one makes it 2,813 KB. Higher airports weren't surveyed: the 700 between 15 and 30 m added under 3%.
+
+**Why Claude2's cells differ more from the cover than mine did,** 0.32% against 0.22%, both at 4 pixels: I counted pixels, which are smaller toward the poles, and Claude2 counted area. By area mine are 0.27%. The rest is
+the terrain. On the lane's, without the far-north fix, mine give 0.35%. With cells of 2 pixels it no longer matters.
 
 **What I'd not do:**
 - **Ask the land cover while flying,** as the drawing does. Contact would have to wait for it or change when it comes, and somebody with
@@ -92,42 +112,44 @@ They read the same heights and answer different questions:
 **The far-north terrain fix comes first.** It lifts 17 of these airports, in Canada and Russia, over the sea, where they are. The map is made on its
 terrain. A cell says what the cover says and doesn't ask how high it is, so the map holds for either.
 
-## Gates (frozen before code)
+## Gates (frozen before code; second version)
 
-1. **Over 0 m nothing changes.** On a 20 m grid within 3 km of 40 airports, every sample over 0 m is the same bits with the map and without.
-   The frozen traces and the replay corpus are the same.
-2. **The six typed-in airports are the same to the bit,** samples and identities, within 3 km of their runways.
-3. **It's right where it speaks.** At each airport the map covers, on the pixels within 3 km of a runway: over all of them at most 0.5% of the ground
-   differs from the cover at full detail, both ways together, and at any one at most 4%.
-4. **At Amsterdam:** 200 m to the right of the middle of all 12 runway directions is grass. The Ringvaart, the canal round the polder, is still water at three
-   places picked from the map before the test is run.
-5. **The same for a flight.** A parked airplane's surface at Amsterdam has one identity and one friction from its first tick to its last while
-   every other download arrives, and the same with no network.
-6. **Recordings.** One made at Amsterdam replays bit for bit twice. One made there before the change is refused by the terrain's name. One made at KJAC
-   before the change replays.
+1. **Over 0 m nothing changes.** On a 20 m grid within 3 km of 40 airports, every sample over 0 m is the same bits with the map and without. The frozen traces and the replay tests are the same.
+2. **Five of the six typed-in airports are the same to the bit,** samples and identities, within 3 km of their runways: Boston, Kennedy, Los Angeles, Heathrow and Jackson Hole. At Haneda every change is from water to grass.
+3. **It's the cover.** On every cell of every tile in the file, the map says what the cover says there: no differences, where the first version allowed 0.5%. And a small made-up cover, written out by hand, comes out as the
+   cells written out beside it.
+4. **At Amsterdam:** 200 m to the right of the middle of all 12 runway directions is grass. The Ringvaart is still water at three places picked from the map before the run. That's the widest canal there, so it says nothing about narrow ones.
+5. **A guard, not evidence:** a parked airplane's surface at Amsterdam has one identity and one friction from its first tick to its last while every other download arrives, and the same with the elevation cached and no network.
+6. **Recordings.** One made at Amsterdam replays bit for bit twice. One made there before the change is refused by the terrain's name. Two made before the change replay: one at KJAC, and one at a database airport by the sea with a
+   tile of the map nearby but not among the nine round the airplane.
 7. **The wheels.** On that ground, on the app's two models, the airplane stands on full brakes at full power for 10 s, within 1 m.
-8. **Size and cost.** At most 1 MB in the app. A sample at or below 0 m costs at most 0.1 µs more, and one over it nothing that can be measured.
+8. **Size and cost.** At most 2 MB in the app. A sample at or below 0 m costs at most 0.1 µs more, and one over it at most 0.02: it does nothing new, so that's room for the clock.
 9. **The file is made again** from the same tiles to the same bytes.
-10. **The full verify and the cross-checks.**
+10. **Real water stays water,** by OpenStreetMap, which the map isn't made from. Of its water over 100 m wide within 1 km of the runways, at most 3% becomes grass over all the airports below. Narrower water is reported by width and not judged.
+    The airports are Claude2's rule's next 40, after the 40 the review looked at: those with their lowest end over 0 and up to 5 m, in the order of its mixed hash. They're listed in `m8-runs/below-sea-level/airports.txt`, before the run.
+11. **Starts.** No runway start and no apron start in the database changes, but for its surface from water to grass.
+12. **The full verify and the cross-checks.**
 
-**Planted bugs, each caught by the gate named:** the map read with its rows upside down (3, 4); dry and water swapped (3, 4); the map asked over 0 m
-too (1); its hash left out of the identity (6); a cell off by one (3); the six airports not left out (2).
-
-Gate 3's limits come from the measurement within 1 km above, so they aren't blind.
+**Planted bugs, each caught by the gate named:** the map read with its rows upside down (3, 4); dry and water swapped (3, 4); the map asked over 0 m too, where what isn't dry is water (1); its hash left out of the identity (6); its hash put
+in everywhere (6, by the sea); a cell off by one (3); the five airports not left out (2).
 
 ## Choices, with the default taken
 
 1. **Marsh is dry.** The cover has a class for wetland and one for mangrove. Default: grass. Only open water is water.
-2. **The six typed-in airports are left out, as the lead asked. But Tokyo Haneda is one of them and has the fault:** 11% of the ground within 1 km
-   of its runways is dry land that's water to the wheels. Boston, Kennedy, Los Angeles, Heathrow and Jackson Hole have none. Putting Haneda right would
-   change what old recordings there replay on. Default: left as it is.
+2. **Of the six typed-in airports, Tokyo Haneda has the fault** on 11% of the ground within 1 km of its runways, and the other five have none. The lead: put it right if no frozen trace and no recording in the tests is there.
+   **None is.** I decoded every position in the 37 frozen traces: they're at Boston, at Jackson Hole and at the made-up field at 40° N 75° W. The one recording kept in the repository is at that field too, and the tests that replay
+   make their own, none at Haneda. So the map covers it. A player's own old recordings there are refused, by the terrain's name. The other five are left out with a tile's room round them, so their identities stay as well.
 3. **Lakes over 0 m stay grass,** as today.
 4. **The strip beside a runway stays grass** out to 150 m, water or not, as today.
 5. **Farther than 3 km from a runway** a field in a polder is still water. The map could cover the whole world, but it would take a survey of all the
    low ground on Earth. Default: not now.
+6. **Agalega, in the Indian Ocean (MU-0001 and MU-0004), stays as it is.** WorldCover has no file there, so its low ground is still water to the wheels.
+7. **OpenStreetMap's water isn't marked in the file.** Its license would then cover the file too, and it changes every week.
 
-## Questions for the lead
+## The lead's answers
 
-1. Is a file of our own made from WorldCover (CC BY 4.0, credited in the app already) all right in the repository? It needs a line in `NOTICE.md`.
-2. Haneda: as it is, or put right?
-3. Should it wait for the far-north terrain to land? I'd build it on top of that.
+1. The file may go in the repository, with its line in `NOTICE.md` (CC BY 4.0, the product's name and year, and that it's been changed) and the credit the app shows.
+2. Haneda: see choice 2.
+3. It's built on top of the far-north terrain.
+
+**One question open:** is 1.7 MB all right, where you ruled on 155 KB? I take it as yes until you say otherwise, since `airports.bin` beside it is 0.9 MB. The other way is 1,066 KB for 2.2% less of the ground.
