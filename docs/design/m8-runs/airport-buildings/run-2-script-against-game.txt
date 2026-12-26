@@ -1,0 +1,4 @@
+KSFO: 0 pieces differ between the script and the game, of 29
+KORD: 0 pieces differ between the script and the game, of 61
+EDDF: 0 pieces differ between the script and the game, of 74
+YSSY: 0 pieces differ between the script and the game, of 25
