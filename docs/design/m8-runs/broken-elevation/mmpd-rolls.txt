@@ -1,0 +1,8 @@
+== old
+roll	MMPD 16.91219 -99.99691	9 tiles, from 96 m off 10
+roll	Systems	starts on Grass at 8.0 m	lowest ground under it -179 m	it went from -106.5 to 1.4 m	at most 1202.2 kt	the step fails after 10.3 s: InvalidInput("pitot/static memory")
+roll	M7	starts on Grass at 8.0 m	lowest ground under it -175 m	it went from -95.6 to 1.4 m	at most 2958.6 kt	Some(Crashed) after 10.1 s
+== new
+roll	MMPD 16.91219 -99.99691	9 tiles, from 96 m off 10
+roll	Systems	starts on Grass at 8.0 m	lowest ground under it -7 m	it went from -5.3 to 1.4 m	at most 30.4 kt	still going after 40 s
+roll	M7	starts on Grass at 8.0 m	lowest ground under it -6 m	it went from -4.3 to 1.4 m	at most 21.5 kt	still going after 40 s

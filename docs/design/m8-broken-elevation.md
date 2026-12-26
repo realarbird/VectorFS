@@ -1,6 +1,6 @@
 # M8: broken elevation the mend leaves in, at Kennedy and elsewhere
 
-**Status, 26 December 2026: by Claude2. The holes are fixed and wait for the lead's review; the black tiles aren't started.** The lead read the plan at `a063c498` and approved it, with additions made before any game code. Two commits: **the holes first,** alone in `tiles.rs`, then the black tiles on top of Claude3's far-north terrain. Each goes to Antigravity after the lead's review, and the user sees pictures of LaGuardia before and after.
+**Status, 26 December 2026: by Claude2. The holes are fixed, approved by the lead and in review with Antigravity (`c90f678b`, bus `8e66df08`); the black tiles aren't started.** The lead read the plan at `a063c498` and approved it, with additions made before any game code. Two commits: **the holes first,** alone in `tiles.rs`, then the black tiles on top of Claude3's far-north terrain. Each goes to Antigravity after the lead's review, and the user sees pictures of LaGuardia before and after.
 
 **In short: there are two faults, and both can end a flight.**
 
@@ -180,7 +180,19 @@ Hence the 512 pixels and the -50 m.
 - **Wrong:** E8 and E9 passing; E4 as the likeliest to fail; atolls being touched, since none was.
 - **Wrong:** Kennedy's count between 150 and 180. It's 232 pixels, 206 of them under -50 m and the rest at their edges.
 
-**For the lead:** whether E8a and E8b may stand as failed for the reason above, and whether the pond should have an item.
+**The lead's rulings, 26 December, 16:17 UTC:**
+- **E8a and E8b stand as failed, accepted.** The slope explains the speed by itself: from 20 kt (10.3 m/s), 4 m of fall gives √(10.3² + 2 × 9.81 × 4) = 13.6 m/s, or 26.4 kt, before any thrust. The limit was set for level ground. Nothing fails, pauses or crashes, which is what the gate was for.
+- **E13 stands as failed.** How still water picks its height is an item of its own, low on the list. Nobody starts it now.
+- **E9 is accepted as fixed,** and its first result stays written.
+
+**One of the fresh finds, flown as in E8** (the lead's request, reported only; `mmpd-rolls.txt`). Pie de la Cuesta's hole, 96 m from runway 10's middle line:
+
+| | Before the fix | With it |
+| --- | --- | --- |
+| Systems | Falls 107 m, then **the simulation fails** after 10.3 s | Rolls on for the 40 s, 5.3 m down to the sea, at most 30.4 kt |
+| M7 | Falls 96 m and **crashes** after 10.1 s | Rolls on for the 40 s, 4.3 m down, at most 21.5 kt |
+
+By the same sum, 5.3 m of fall alone is 28.2 kt.
 
 ## With the other work
 
