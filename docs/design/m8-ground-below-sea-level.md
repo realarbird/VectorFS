@@ -1,8 +1,10 @@
 # M8: dry ground below sea level isn't water
 
-By Claude2, 26 December 2026, asked for by the lead. **Status: a note, with one measurement read, a second planned, and no rule written yet.** No game code changes with it.
+By Claude2, 26 December 2026, asked for by the lead. **Status: stopped, 26 December, by the lead's word. The plan that gets built is Claude3's, m8-below-sea-level.md on `claude/lucid-sagan-ydf1fq`.** The two measurements here stand and feed a review of it. The rule and gates at the end are a record of what I'd have proposed, and nobody builds them.
 
-**In short:** where the ground is at or below sea level and nothing is paved, the tires take it for water. That's right in a harbor and wrong in a Dutch field. The scenery draws both correctly, because it goes by the map. **The question is whether the map can tell the tires too.**
+**In short:** where the ground is at or below sea level and nothing is paved, the tires take it for water. That's right in a harbor and wrong in a Dutch field. The scenery draws both correctly, because it goes by the map. **The question was whether the map can tell the tires too.**
+
+**The answer: nearly, and not alone.** At the 87 low airports, 72% of the ground called water is dry land on the map. But the map also leaves out some real water, mostly fish ponds and ground being reclaimed, by a satellite's map. **So I'd have proposed that ground is grass only where neither of the two shows water.** The rule and its gates are at the end.
 
 ## Where the rule comes from
 
@@ -85,3 +87,72 @@ It came over from the web version, whose own notes list it as a limit (`docs/bas
 7. **1% or less is its water over 50 m from any the map draws.** That's a missed pond or a missed bay, and not two shorelines a few meters apart.
 
 **What each would mean.** If 5 comes out over 25%, this is a fault of the whole coast. If 6 or 7 fails, the map can't be trusted alone, and the rule needs WorldCover's word as well or has to stay inside the airport's field.
+
+### The second measurement, as run
+
+`m8-runs/low-ground/run-2.txt`, committed before I read it (`9b552206`). The first three rows repeat run 1's airports.
+
+| | Called water, km² | Land on the map | Of that land, WorldCover says water | Of that land, its water over 50 m from the map's |
+| --- | --- | --- | --- | --- |
+| **The low, 87** | 2,191 | 72% | 1.7% | 0.9% (14.7 km²) |
+| **The first coastal, 40** | 592 | 12% | **8.9%** | **7.1%** (5.1 km²) |
+| **The second coastal, 40** | 442 | 5.5% (24 km²) | **11.3%** | **9.0%** (2.2 km²) |
+
+- **Prediction 5 holds:** 5.5%, and 17 of the 40 have over 0.05 km² of dry land called water. So it isn't only the 87.
+- **Predictions 6 and 7 hold at the low airports and fail at both coastal picks.** I said 3% and 1%.
+- **By what I wrote before the run, the map can't be trusted alone.**
+
+**Where the map misses it.** Seven airports of the 167 make up 58% of it. Singapore has the most, 4.2 km², then Machala in Ecuador with 3.1 km². I haven't looked at pictures of them. My guess is shrimp and fish ponds at Machala, and in Singapore land that was still being filled in 2021, where the map would be the newer of the two.
+
+**The other way, the two agree:** where the surface and the map both say water, WorldCover says so too on 96 to 100% of it.
+
+## The rule I'd have proposed (stopped, not to be built)
+
+1. **Two maps are asked, and either one keeps it water.** Ground that today's rule calls water is grass where the map draws no water **and** WorldCover's class isn't water. Seasonal water and tunnels count as no water, as in the drawn scenery.
+2. **It only ever turns water into grass.** Lakes above 0 m stay grass to the tires, as today. No height changes, and nothing is drawn differently.
+3. **It holds in the area whose tiles are already fetched for the taxiways,** the runways' box and 1,500 m round it, out to whole tiles. Outside that, today's rule.
+4. **It's set before the flight starts, with the taxiways, or not at all.** If a tile of either map is missing, the flight has today's rule for its whole length. Ground never changes under a rolling airplane.
+5. **It doesn't need the taxiway layout.** 17 of the 169 airports measured got no layout from the map, mostly for want of a taxiway on it, and they need it as much.
+6. **The surface's identity takes in both maps' answers,** so a recording replays on the same ground or is refused.
+7. **The six typed-in airports are left alone,** with every bit of their surface. At Boston and Kennedy it would change 0.4 km² at most, none of it in the field.
+
+**The other ways I looked at:**
+
+| | For | Against |
+| --- | --- | --- |
+| **The map alone** | One source, already fetched | Turns real water into grass, by 6 and 7 above |
+| **WorldCover alone** | Doesn't change from week to week | It misses 3.5% of the map's water at the low airports |
+| **Only inside the airport's mapped field** | The least change, and it's where airplanes taxi and park | It reaches 58 of 1,583 km² at the low airports, and at 45 of the 87 almost nothing. I didn't check why |
+| **A lower limit than 0 m** | No data needed | Schiphol lies at −4 m and so does sea floor |
+
+**What stays wrong, and I'd leave for later:**
+
+- **Any other airport you land at.** Its runways aren't in the surface at all, so this isn't only about water. It needs the runways of the airport you're nearing.
+- **Fields beyond the area,** as in most of the Netherlands.
+- **The far north,** until Claude3's fix lands. It raises that ground, so much less of it should be under 0 m.
+- **The sea is touched at its floor,** not at its drawn surface, since contact goes by the elevation.
+
+## Gates, written before any code
+
+**Fresh airports:** the next 40 coastal ones by the second pick's hash, whose tiles I haven't fetched. The 167 above are spent: they're run again and reported, and judge nothing.
+
+| | What must hold | Limit |
+| --- | --- | --- |
+| **G1** | **Real water stays water.** Every grid point called water today, where either map shows water, is still water | All of them |
+| **G2** | Every grid point called water today, in the area, where neither shows any, is grass | All of them |
+| **G3** | Everywhere else, and everywhere outside the area, `sample` gives the same bits, and the height and the normal are the same bits at every point | All of them |
+| **G4** | A script that shares no code with the game gives the same class at the 40 airports' grid points | 0 differ |
+| **G5** | With no map, half a map, or a tile that doesn't decode, the surface and its identity are today's | The same bits |
+| **G6** | The six typed-in airports: samples and identities with every tile at hand; the 24 frozen surface cases; the golden corpus | The same bits |
+| **G7** | A recording made on the new ground replays to the bit, and is refused with either map's answer changed | Both |
+| **G8** | A `sample` on low ground at Amsterdam, the largest area at 63 tiles, on average | 1.5 times today's at most |
+| **G9** | How much later a flight starts for WorldCover's tiles, with an empty cache, at five of the 40 | 2 s at most, and never past today's limit |
+| **G10** | Both airplanes brake from 40 kt on Schiphol's grass 300 m from a runway | Stop within 1% of the distance on the same grass at +4 m |
+
+**Planted bugs, each of which must fail a gate by itself:** a polygon's holes ignored; a tile's water read one tile over; tunnels counted as water; WorldCover not asked; the map not asked; ground outside the area turned to grass; grass turned to water; one map left out of the identity.
+
+**My predictions:** G1 to G7 pass. G8 comes out at 1.1 to 1.3, since a sample resolves its height five times and asks the maps once. **G9 is the likeliest to fail,** because WorldCover's blocks come by range from one server in Europe. G10 passes, and today's distances on that grass are over three times as long.
+
+**What a failure means.** G1 to G7: the code is wrong, and it doesn't land. G8: an index over each tile's shores, set out before it's run again. G9: the flight doesn't wait for WorldCover, and one that starts without it has today's rule.
+
+**What it would touch:** `surface.rs` and a new file in vfs-world, and `pavement.rs`, `world.rs` and `main.rs` in vfs-app. No physics file, and no fixture.

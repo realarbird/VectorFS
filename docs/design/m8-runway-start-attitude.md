@@ -1,6 +1,6 @@
 # M8: a runway start begins as the airplane stands
 
-By Claude2, 26 December 2026, asked for by the lead. **Status: built, on my branch only, and waiting for the lead's review, then Antigravity's.** Every gate passes but S3, which fails on a slope as I'd worded it, and that's the lead's to rule on. 11 of the database's 33,868 runway starts stay level. The gates as flown, the tests that changed and the checks are in the second half.
+By Claude2, 26 December 2026, asked for by the lead. **Status: built, on my branch only (code `a51b841c`). The lead has approved it for Antigravity's review and sends the request.** Every gate passes but S3, which fails on a slope as I'd worded it. The lead has ruled that S3 stays as worded and failed, and that holding S1's limits over 2 s there is enough. 11 of the database's 33,868 runway starts stay level. The gates as flown, the tests that changed and the checks are in the second half.
 
 **In short:** every runway start puts the airplane level, with no weight on its wheels. So in the first moment the nose falls by about 5½° and then settles at about 4° nose-down. Every player sees it. **The fix is to work out how the airplane stands and to start it there.**
 
