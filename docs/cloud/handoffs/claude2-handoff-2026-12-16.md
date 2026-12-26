@@ -7,7 +7,7 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**26 December, 18:10 UTC:** the lead's five jobs of 17:08. The first three are done, the fourth waits for its word, the fifth is next.
+**26 December, 17:42 UTC:** the lead's five jobs of 17:08. The first three are done, the fourth waits for its word, the fifth is next.
 - **The reviews** of full tiles, the map tiles' memory, the windsocks and `c7b0f573` are sent: all approved, with one small bug in the map tiles' memory (a tile that failed and then lost its room stays counted as failing).
 - **HH2 at 55 kt** (runs 234, 235): the fin's fade is the only one of the four changes behind it, and the airplane itself is steady there.
 - **What rolls it** (m7-what-rolls-it.md, runs 236 to 239): the lead's idea is wrong for the idle entries by the rule, close to its line. In 44a nothing is concluded.
