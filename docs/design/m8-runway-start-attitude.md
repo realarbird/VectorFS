@@ -274,3 +274,17 @@ The suite taken at `8eb73b3f`, before the change, and at `6df3ea41`, after it, w
 - **One number to add, reported only:** how far the nose and the height move on the steepest runway start of the 33,868, and its slope. S1 flew only the built-in ones.
 
 **My prediction, before it's run:** the brakes' missing push grows with the slope, and KJAC 01 moves 0.005° cold on 0.35°. So the steepest moves about 0.015° for each degree of slope when cold, and 0.1 to 0.2° at idle, where the old friction rocks it anyway. I'd guess the steepest is 5 to 10°, where two runways' ground meets.
+
+**As run (at `a7cd0b24`, `m8-runs/runway-attitude-steepest.txt`).** The steepest runway start is ID-0280's: 9.5° under the wheels, up at 29A and down at 07D. The five steepest that stand, with the most that each moves in the first 2 s:
+
+| Runway start | Slope along | Cold | At idle |
+| --- | --- | --- | --- |
+| ID-0280 29A | +9.50° | 0.225°, 1.4 mm | 0.253°, 1.6 mm |
+| ID-0280 07D | −9.50° | 0.226°, 0.7 mm | 0.218°, 0.5 mm |
+| MMCG 04 | −7.31° | 0.136°, 0.6 mm | 0.130°, 0.8 mm |
+| VNLK 24 | −6.77° | 0.114°, 0.5 mm | 0.121°, 0.7 mm |
+| VNLK 06 | +6.77° | 0.112°, 0.7 mm | 0.127°, 0.8 mm |
+
+- **At ID-0280 it's a little past S1's 0.2°,** which was set for the built-in runways. The other three are within it. All of them stand still by 10 s.
+- **My prediction was low:** I'd said 0.015° for each degree of slope, and it's 0.017 to 0.024°. The slope I guessed, 5 to 10°, is right.
+- **Such slopes are rare:** 14 of the 33,868 starts are steeper than 5°, and 224 steeper than 2°.
