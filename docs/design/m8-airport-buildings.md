@@ -233,11 +233,18 @@ because the 1,000 m² limit goes by the piece.
 | Gate | Result |
 | --- | --- |
 | A6 | Passes. 0.79% longer at Logan (1.830 s against 1.816 s, limit 3%), ten turns each, from 2.3% quicker to 1.7% longer (`run-5-timing.txt`) |
-| A7 | Memory passes: 79.3 MiB before and after at Logan, and 55.0 MiB at Beverly. **Its builds are over the limit in the one flight flown,** 153 to 169 at Logan, 10.5% more where 10% is allowed. Beverly's are 134 both times. More flights follow (below) |
+| A7 | **Passes, on four pairs of flights** (below). At Logan 2.1% more builds on average (limit 10%), and 79.3 MiB before and after. At Beverly 134 builds and 55.0 MiB both times |
 | A8 | Passes. The same eight of twelve pictures change as with the second version, seven at KJAC and one at KBOS. KJAC's are the second version's to the byte. KBOS's differs from it by a level or two |
 | A9 | I looked at Logan and Beverly by day, with the sun 2° up, and at night. Terminals are glass, hangars plain metal, and nothing is torn or out of place. **The user decides** |
 
-**A7 again, with its rule set before the flights:** three more pairs of evening flights to Logan, old and new by turns, on a machine doing nothing else. The mean of all four pairs decides. The old code's count alone has been 166 and 153, so one pair can't.
+**A7 at Logan, four pairs.** The first pair alone was over the limit, 153 builds to 169, 10.5% more. So I flew three more, with the rule set before them: old and new by turns, on a machine doing little else, and the mean of all four decides (`run-8-flights.txt`).
+
+| | Pair 1 | 2 | 3 | 4 | Mean |
+| --- | --- | --- | --- | --- | --- |
+| Before | 153 | 166 | 166 | 168 | 163.25 |
+| After | 169 | 166 | 166 | 166 | 166.75 |
+
+The 153 is the odd one out, and it's the old code's.
 
 ## Part B: Boston's layout (step 6c)
 
@@ -254,7 +261,7 @@ because the 1,000 m² limit goes by the piece.
 | 12102834427 | 42.36056 | -70.990402 |
 | 12108741018 | 42.371789 | -71.004625 |
 
-**No generic control tower.** The plan says to stand the kit's tower at the real one's place and hide the mapped one. At Logan that would swap an 87 m landmark for a plain 32 m tower. **I propose that a featured airport keeps its mapped tower wherever the map gives it in parts,** and takes the kit's only where the map has a bare box or nothing. Part 6 is Antigravity's, so this is its to agree to.
+**No generic control tower.** The plan says to stand the kit's tower at the real one's place and hide the mapped one. At Logan that would swap an 87 m landmark for a plain 32 m tower. **A featured airport keeps its mapped tower wherever the map gives it in parts,** and takes the kit's only where the map has a bare box or nothing. Antigravity, whose Part 6 is, agreed on 26 December (bus `0f4dd8af`).
 
 **No beacon yet.** I have no source for where Logan's stands. It's left out until there's one.
 
@@ -263,3 +270,18 @@ because the 1,000 m² limit goes by the piece.
 **What it needs first:** the shared models have to be in the assets that a player's copy is packed from, and today they aren't. Until then the kit leaves its windsocks out quietly, **at every airport but KJAC.** The models build here with Blender 4.0.2. Putting them in the release's asset archive publishes something, so it needs the user's word.
 
 **Gates for part B** are the plan's 6.1 to 6.6, and one more. **B1:** each windsock stands clear of every runway and of the generated pavement, and the wind turns it.
+
+### As coded (26 December, on the session branch)
+
+The layout is `assets-src/airports/KBOS/layout.toml`: the eight windsocks, each with its node's number, all lighted (14 CFR 139.323 asks that of an airport open to airlines at night). `layout_for` finds it, and nothing else in the app changes.
+
+| Gate | Result |
+| --- | --- |
+| **B1** | Passes for the ground. The nearest to a runway's shoulder is 34.4 m from it, and the nearest to a taxiway or an apron 44.5 m. The wind's part is still to be seen in pictures |
+| **6.1** | Jackson Hole's placement test is unchanged and passes. The bench is still to run |
+| **6.2, 6.3** | Pass, unchanged. The three tests that took Boston for an airport without a layout now take Kennedy |
+| **6.4** | The models' own budget passed with step 6b. Packing them waits for the user |
+| **6.5** | Pictures still to come. The user decides |
+| **6.6** | Still to run |
+
+**One thing I checked:** each windsock is loaded by itself, so eight could have cost eight times the memory. The model is 19 KB and has no textures, so it doesn't matter.

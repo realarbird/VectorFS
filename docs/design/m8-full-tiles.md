@@ -62,6 +62,7 @@ At the twenty airports and at SBSP, RCSS, MMMX and RJOO (`run-7-full-tiles-judge
 | Gate | Result |
 | --- | --- |
 | C1 to C4 | **Pass, no exception.** 26 tiles are full up close. The ground missing its buildings goes from 14.84 to 7.04 km², though more outlines are left out, 111,863 to 153,950: they're the small ones. Of the 26 tiles 23 had none of their water drawn, and now all have all of it |
+| C5 | Passes. Logan's tiles take the same time (0.01% less, limit 1%), ten turns each. Of the 26 full tiles the worst takes 2.09 times as long, 226 ms for 108 (limit 2.5), and most under 1.4 (`run-7-timing.txt`, judge8.py) |
 | C6 | By Haneda, seen from 90 m up, a whole district of apartment blocks was missing and now stands. Los Angeles looks much the same. **São Paulo isn't judged yet** (below) |
 
 **My doubt, still open.** In São Paulo everything under about 150 m² goes in the fullest tiles, and streets of small houses may look bare. The first pictures show the skyline of towers it gains, but their foreground isn't in a full tile, and the scenery never settled there for another reason (m8-map-tiles-memory.md).
@@ -69,6 +70,6 @@ So new ones follow, low over the fullest tile, with that fixed.
 
 **What it costs, not in any gate:** a full tile now holds its water, bridges and all, and the big buildings' tiles far off are fuller. In 96 MiB the graphics card holds 67 of Haneda's 90 tiles where it held 72, and at Los Angeles 50 where it held 51. The farthest go.
 
-**Predictions:** C1 to C4 as I said. Of the fresh airports only two have full tiles, São Paulo five and Osaka thirteen, so "two to eight" was wrong for Osaka.
+**Predictions:** C1 to C4 as I said, and a full tile's time runs from 0.93 to 2.09 times where I'd said 1.3 to 2.2. Of the fresh airports only two have full tiles, São Paulo five and Osaka thirteen, so "two to eight" was wrong for Osaka.
 
 **The tests:** 127 pass in vfs-scenery, with clippy clean. Seven bugs planted one by one are all caught. The first round missed one, the water left with what the buildings leave, so a test was added.
