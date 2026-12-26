@@ -1,8 +1,7 @@
 # M8: the autopilot follows a course and flies an approach
 
-Status: a plan, 25 December 2026, part B item 5 of the lead's brief of 24 December, approved by the lead the
-same day with three additions (marked). **No code until steps 6 and 7 of the strips are on the lane:** Claude2 is
-changing `autopilot.rs` now, the bank's gain with the strips. The gates below are frozen.
+Status: built, 25 December 2026, the let-go on 26 December, not yet reviewed. The plan was part B item 5 of the lead's brief of 24 December, approved by the lead
+the same day with three additions (marked). The gates below were frozen before any code. "As run" has what they gave.
 
 ## The problem
 
@@ -38,7 +37,7 @@ pub struct Slope {
 ```
 
 - **Old recordings keep their bytes,** as `systemsFaults` did when it was added the same way. An older build
-  refuses a recording that has a guide, since unknown fields are refused, and no version changes.
+  refuses a recording that has a guide (how: "As built"), and no version changes.
 - The line is the great circle through the point. The app takes it from the course the receiver
   already holds, on the runway as the app draws it.
 
@@ -63,6 +62,29 @@ pub struct Slope {
 7. Everything that disconnects it today still does. Losing the radio alone doesn't.
 8. **The back course isn't offered.** The FAA lists 219 of its 1,551 localizers as usable from behind. The
    needle leads the wrong way there, so a real autopilot has another button for it (BC).
+
+## With the altitude hold's new law
+
+*(25 December, from the lead's answers, before the new law's code was reviewed. It has been since: `m7-altitude-hold.md`.)*
+- **What was wrong for an approach:** the pitch law of today aims at the angle of attack it had when it came on, so at any other airspeed the
+  climb it holds is off by a constant. On a slope that would be a constant height off, since rule 3 only asks for a climb.
+- **The new law** follows the climb's error with a time constant of 5 s, in the vertical speed mode too, so the error should go to nothing. **Measured,
+  says the lead, on code not yet reviewed:** within 14 ft/min of the 500 ft/min asked for, up or down, with the airspeed held; and with the throttle left
+  alone, within 5 ft/min in descents. An approach is a descent, so that's what it needs.
+- **With SPD off it keeps to 10° angle of attack,** about 62 kt at full weight with the flaps up, and asks for less of a climb from 7° on. Descents
+  aren't cut. In 16 climbs that the power couldn't give, no flight let go and none flew slower than 62.0 kt. Without that limit the law raised the
+  nose until the autopilot let go near 54 kt. This plan leans on no such climb: NAV holds what's held already, and APR waits for the slope from below.
+- **So an approach with SPD off and too little power sinks below the slope,** at about 62 kt with the autopilot still on, where today's law slows
+  until it lets go. **What the player sees:** the airspeed settles near 62 kt, the glideslope's needle climbs away from the middle, and AP and
+  APR stay lit, since the radio is good and nothing has disconnected. Nothing else warns of it, and rule 4's 200 ft
+  then comes short of the runway. More power brings it back. That flight is flown and **reported only, with no gate:** from the slope at 90 kt, SPD off, the throttle pulled to idle at 1,000 ft, on both flight
+  models: how far under the slope it is at 200 ft, its speed, and what's lit.
+- **It keeps one angle,** in `Autopilot`, which checkpoints clone already. Changing between the vertical modes leaves it alone, so taking the slope
+  doesn't kick.
+- **A guide comes only with the new law.** A recording's header names its law (`autopilotLaw`). One that has a guide and law 1 is refused.
+  That's one more case for gate 3. A flight taken over from an old recording stays on law 1, so there NAV and APR don't arm, and the panel
+  says why.
+- **No code** until that law is on the lane and the lead says so. *It was at `5aefc989`, and they did.*
 
 **The 20 seconds** come from a point aircraft: five cases at 70 to 120 kt, joining at 30° and 45° from 1 to
 2 NM off, in winds to 20 kt. It never went past the course, and settled within 0.25 dots in 86 to 192 s. 15
@@ -118,6 +140,83 @@ no aircraft in it but a bank with a lag, so it says nothing about the wings. The
 (4, in wind); the slope's height from the threshold, not from where it meets the ground (5); the slope taken from
 above (6); the line kept after its flag (9); the line dropped in the cone (7); a rhumb line for a great
 circle (8); the guide left out of the checkpoint (2); the field written when it's empty (1).
+
+## As built
+
+*(25 December. Where the rules above are silent, this is what I took. The gates' text isn't changed.)*
+
+**The simulation**
+- "Wings level" is the heading hold on the heading of that moment. With both holds off, the autopilot today leaves the ailerons alone, so the wings
+  wouldn't come level.
+- When the line goes, the vertical speed is held only if a slope was being flown. Otherwise ALT or VS stays as it is.
+- An older build refuses a recording that has a guide, but not as the plan says. It ignores the unknown field, and the body's digest then doesn't
+  match.
+- A guide is dropped whenever the autopilot is off, so switching it on again doesn't go back to an old line.
+- The slope's height allows for the Earth's curve, as the needle does: 22 m at 9 NM.
+
+**NAV and APR**
+- Pressed with AP off, they arm and wait for it.
+- Pressed again, they're off.
+- While following, HDG ends NAV or APR. On the slope, ALT or VS turns APR into NAV.
+- The slope is taken only once the needle has shown it above since APR was pressed, or since the line changed.
+- Either needle's flag on the slope takes the whole line away.
+- From behind, a localizer gives no line to NAV either.
+- A lost mode flashes for five seconds, and then it's off. It doesn't arm again by itself.
+- Over a VOR, in the cone, turning the OBS sends the new line at once, since there's no needle to wait for. The two minutes are counted in the
+  simulation's ticks.
+- A line left over at a replay's end is taken away, since no receiver stands behind it.
+- On a flight with the older altitude hold, or during a replay, a press is refused and the overlay says why.
+- The GPS's way is drawn through both ends on the Earth's own shape. The needle's is on a sphere, and at 60 NM the two agree to 0.000 NM, at 600 NM to
+  0.044 and at 1,500 to 0.279.
+
+**On the display:** NAV or APR in HDG's place and GS in ALT's, green while flown. A small amber NAV ARM, APR ARM or GS ARM stands under what
+flies until then. A lost mode flashes amber.
+
+**What the tests chose:**
+- The 20 localizers: of the FAA's 1,368 that have a glideslope and lead straight to a runway, by airport and runway, the first and every 68th or 69th after it.
+- "The live wind's gusts": the METAR rule's turbulence for 20 kt gusting 28.
+- Joining is flown 1,000 ft over the runway in the app's tests. At 2,000 ft the aircraft would be more than 7° up from the antenna by 1 NM, where no localizer
+  is heard. The simulation's own tests have no receiver, and fly it at 2,000 ft.
+
+## Added on 26 December: the let-go outlives the slope
+
+*(Written before its code. The approach with too little power showed the gap, and the lead ruled on it.)*
+
+**The rule, the lead's:** once APR has captured the slope, the autopilot lets go at 200 ft over the runway whether or not the line is still there, until the pilot presses a mode, takes over, or has climbed back over 1,000 ft above the runway. VS by itself
+stays as it is.
+
+**Where:** in the window, which is what takes the line away. It asks for the autopilot off, as the yoke's button does. With the line there, the simulation lets go by itself as before. So the simulation, its recordings and its old replays don't change.
+
+**What I took where the rule is silent:**
+- "A mode" is HDG, ALT, VS, NAV or APR. SPD and the buttons that move the climb or the knobs aren't, so after those it still lets go.
+- "Climbed back" is from under 1,000 ft to over it. A slope lost higher up keeps its let-go until then.
+- The autopilot switched off, by whatever cause, ends it. Switched on again, it isn't on an approach.
+
+**Gates, before the code. On Systems and M7GroundWind:**
+1. The approach with the throttle closed at 1,000 ft: the autopilot is off within 1 ft of 200 ft over the runway, and not before. AP OFF flashes.
+2. NAV 1 tuned away at 600 ft on the slope: the same.
+3. After such a loss each of HDG, ALT, VS, NAV and APR ends it: descending by VS, the autopilot is still on at 150 ft. SPD or a click of the climb doesn't: it's off at 200 ft.
+4. Climbed back over 1,000 ft and down again: still on at 150 ft. Climbed to 900 ft and down again: off at 200 ft.
+5. The autopilot off and on again after the loss: still on at 150 ft.
+6. VS by itself, and NAV on the localizer: still on at 150 ft, as today.
+7. **Recordings** *(the lead's)*: an old one replays to the same bits, and so does a new one with a let-go in it.
+8. An approach with its line still there is as before: the window sends nothing at 200 ft.
+
+**Planted bug, the lead's:** the let-go lost with the line (1, 2). **Mine:** a mode's press not noticed (3); the climb back not noticed (4); SPD taken for a mode (3).
+
+**Prediction:** gate 1 lets go at 200 ft about 3 s after the line is lost at 246 ft, near 65 kt and 1.65 NM short.
+
+## Added on 26 December: gate 5's gusts, with a seed for each flight
+
+*(Written before the run. The lead asked for it, for whoever reviews this. It's reported and doesn't change gate 5's result.)*
+
+**Why:** all of gate 5's flights have the same seed, 172, so each meets the same gust at the same second. A pass then rests on one stretch of gusts.
+
+**What's flown:** the 40 gusty flights on the trainer again, everything the same but the seed. Each has its own, a 32-bit FNV-1a hash of its runway and speed ("KROW 21 at 90 kt").
+A small seed wouldn't do: the trainer's air only takes its phase from it, at 0.0000137 radians for each unit, so seeds of 1 to 40 would all be the same air.
+
+**Prediction:** none of the 40 is over 5 kt. The trainer's gusts are sines, the main one 14.6 s long, and a flight is judged for a minute or more. So each already meets the gust at every phase, whatever its seed. I expect the worst between 3.8 and 4.5 kt (4.03 with the one seed),
+the middle flight within 0.2 kt of today's 3.64 at 90 kt and 3.39 at 120, and none more than 0.6 kt from itself with seed 172. The needles stay as they were, within 0.05 dots.
 
 ## Questions for the lead, and the answers
 
