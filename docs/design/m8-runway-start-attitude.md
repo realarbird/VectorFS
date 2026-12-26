@@ -1,6 +1,6 @@
 # M8: a runway start begins as the airplane stands
 
-By Claude2, 26 December 2026, asked for by the lead. **Status: the cause and the rule are written. Run A, which only measures today's starts, comes next, and the gates' limits are set from it before any code. It isn't reviewed.**
+By Claude2, 26 December 2026, asked for by the lead. **Status: the cause, the rule and the gates are written. Run A measured today's starts, and the rule's formula gives where they settle. Run B tries the rule in test code only. No game code is written, and it isn't reviewed.**
 
 **In short:** every runway start puts the airplane level, with no weight on its wheels. So in the first moment the nose falls by about 5½° and then settles at about 4° nose-down. Every player sees it. **The fix is to work out how the airplane stands and to start it there.**
 
@@ -21,7 +21,8 @@ It's the item that m8-runway-start-in-wind.md leaves open. That note's rule come
 - **The loads** come from where the CG's weight falls between the nose wheel and the mains, with the airplane pitched as it will stand.
 - **Each strut sinks by its load over its stiffness.** Both ground models use the same spring, so one answer serves both.
 - **The pitch and the height** are those at which each wheel is that far into the ground under it. The ground is read under each wheel, so a runway's slope along its length is in it.
-- **It's solved by a few steps of Newton's method,** since the pitch moves the loads a little. It takes about a dozen steps of arithmetic and three looks at the ground each. It should take microseconds.
+- **It's solved by a few steps of Newton's method,** since the pitch moves the loads a little. There are two unknowns, the height and the pitch, and two sums that must come to nothing: the struts' loads less the weight, and their moment about the CG.
+- **If a strut comes out unloaded or past its travel, there's no answer,** and the start is as today.
 
 **It follows the airplane's own numbers:** the gear's positions, radii and stiffness, the CG and the fuel. If the nose leg is ever lengthened, the start follows by itself.
 
@@ -54,3 +55,64 @@ It's the item that m8-runway-start-in-wind.md leaves open. That note's rule come
 4. **Today's nose drop is 5 to 6° in every row,** and the CG falls by 8 to 13 cm.
 
 **How the limits follow:** the gates' limit on pitch has to be over what the formula leaves out, which is prediction 2's and 3's largest, and far under today's drop. If run A puts that over 0.5°, the formula is wrong or leaves out too much, and it comes back here before any gate is written.
+
+## Run A as read (at `612deb74`, `m8-runs/runway-attitude-a.txt`)
+
+168 starts at 42 runways, whose ground slopes along by up to 0.35° under the wheels. None paused.
+
+| | Settles from the formula by | Height from it by | Rocks by, after 10 s | Today's drop in the first 2 s |
+| --- | --- | --- | --- | --- |
+| Players', cold and dark | 0.000° | up to 0.02 mm | 0 | 4.85 to 5.89° |
+| Players', at idle | −0.036 to −0.029° | up to 0.07 mm | ± 0.082° | 4.92 to 5.92° |
+| M7's, cold and dark | −0.149 to +0.105°, −0.007° on average | up to 2.0 mm | 0 | 5.12 to 5.98° |
+| M7's, at idle | −0.212 to +0.041°, −0.070° on average | up to 2.1 mm | 0 | 5.14 to 6.01° |
+
+**The predictions:**
+
+1. **Players', cold and dark: right.** The formula is where it settles.
+2. **Players', at idle: half wrong.** It rocks as predicted, but its middle is only 0.03° lower, not 0.07 to 0.2°. M7's, which doesn't rock, is 0.06° lower at idle than cold, which is what the engine's pull should do. I haven't looked for why the rocking halves it.
+3. **M7's: right,** with a standard deviation of 0.06° between runways.
+4. **Today's drop: wrong by a little at KJAC 01,** where the ground rises ahead and it's 4.85°. The CG falls by 9.2 to 9.9 cm, as predicted.
+
+**So the formula leaves out 0.21° at most,** well under the 0.5° that would have stopped this. A start that begins there will still move a little on M7's ground, by its bumps, and at idle.
+
+## The gates (written before any code)
+
+In calm air "moves" means the furthest from the start itself in the first 2 s. **The limits come from run A:** what the formula leaves out, times 1.4, which is how far today's drop overshoots, and then rounded up.
+
+| | What must hold | Limit |
+| --- | --- | --- |
+| **S1** | Every built-in runway, cold and at idle, calm, **the players' airplane** | Pitch 0.2°, height 2 mm |
+| **S2** | The same, **M7's ground and wind** | Pitch 0.4°, height 5 mm |
+| **S3** | In every test run: the players' airplane, cold, at the start itself, before any tick | Under 0.02 m/s² up or down, and 0.02 rad/s² in pitch |
+| **S4** | Every flying start, and the corpus | The same to the bit |
+| **S5** | W2 and W9 of m8-runway-start-in-wind.md, their limits as they are | Pass |
+| **S6** | A runway start's extra time, by itself, at every built-in runway | Under 1 ms on average, 5 ms at most |
+| **S7** | A nose leg 0.27 m longer, in the test only | S1's limits at KBOS 04L, with the start nose-up |
+| **S8** | No ground under a wheel, or no answer | Today's start, to the bit |
+
+- **S1's pitch limit knows about the old friction.** At idle the players' airplane rocks by 0.16° in all, today and after. The start can't stop that. 0.2° allows it and little more.
+- **No pause is allowed in S1, S2 or S7,** so a flight that stops early can't pass.
+- **The ground is the real runway** with terrain around it, never bare ground at 0 m, which is water.
+- **Two mutations must fail S1:** the right height but level, and the right pitch with the height measured from the datum.
+
+**What each failure means:** S1, S3 or S7: the formula or its code is wrong. S2 alone: M7's bumps matter more than run A showed, and the start would have to feel them. S5: the start upsets what holds in wind, and it stops there. S6: fewer looks at the ground. S4 or S8: the code reaches somewhere it shouldn't.
+
+**Tests that hold today's start to the letter, and must change with it.** All of them say "the lowest wheel is on the ground with the airplane level", to a nanometer or a micrometer:
+
+- `a_runway_start_stands_its_wheels_on_the_surface_contact_resolves_at_every_runway` and one line of the flown test beside it, in `flight.rs`;
+- `starts` in `every_airport.rs`.
+
+They'd say instead that each wheel is in the ground by its own strut's load, to 0.01 mm. `start_check.rs` prints the wheels' height and allows 0.5 m. It would read 8 cm low, so it needs the pitch too. **It's the lead's to agree to these before I touch them.**
+
+## Run B: the rule tried in test code (written before it's run)
+
+**The same 168 starts, begun at the formula's height and pitch,** which go in through today's `altitude_msl` and `flight_path`. The formula is written in the test file, as it would be in `trim.rs`. It judges S1 and S2 and S7, both mutations at KBOS 04L, and times the formula for S6. It can't judge S5, which needs the wind note's rule.
+
+**Predictions:**
+
+1. **S1 passes:** 0.00° cold and 0.12 to 0.17° at idle, and under 1 mm.
+2. **S2 passes:** 0.32° at most, and 4 mm.
+3. **S7 passes,** starting 4 to 6° nose-up.
+4. **Both mutations fail S1.** Level moves by over 4°. The datum one moves by about 19 mm.
+5. **The formula takes under 0.1 ms.**
