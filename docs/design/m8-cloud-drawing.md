@@ -1,7 +1,8 @@
 # M8: drawing more than one layer of cloud
 
-Status: the plan was approved by the lead before any code, 25 December 2026, with two additions (marked). **The code is on this branch,
-unreviewed and not finished:** the reruns on this code aren't all done, nor is gate 10. "Where gate 3 stands" has gate 3. It's step 2 of
+Status: built, 26 December 2026, behind the developer flag `--cloud-layers`. The lead approved the plan before
+any code, with two additions (marked), and then the code, on conditions. It waits for the user's look at pictures,
+and at the far-north terrain it stands on. "As run" has the results, failures included. It's step 2 of
 [m8-layered-weather.md](m8-layered-weather.md)'s order of work. Step 1, the layers as data, is built.
 
 **In short:** up to three layers are marched in one pass that shares its steps between them. Each keeps its own picture until
@@ -130,84 +131,6 @@ at 2.0 to 2.9 ms against choice 2's 2. Only the timing there settles it, and the
 farther, and the figure leaves that out. If the Mac says more than 2 ms, in this order: 64 steps for three layers and not 80, then
 the third layer as a sheet.
 
-## Where gate 3 stands
-
-Passed as the lead has reworded it, on code that isn't reviewed. The frozen text is below, unchanged. **It has been changed six times after results, each time by the lead;** "As run" will give every
-wording with its results.
-
-**(b), fourth wording,** compares light before the tone curve: the drawn change against (1 - the nearer's opacity) times the
-farther's change with the nearer taken away, 3 levels allowed.
-
-- **From under it passes, and stays a gate:** 1.11 levels. With the farther layer planted at 1.5 times its share it's 5.39, and at half its share 9.34, so both are caught.
-- **From over it failed:** 13.94 levels, 115 of 2,911 pixels over 3. Taking the nearer, upper overcast away also takes its shadow off the lower one, which is four
-  times as bright without it, so the two lower layers compared aren't alike. With that shadow and the dimmed sky left out of the drawing it's 1.35. Against the
-  lower one's own light as it's lit in the stack it's 0.32, but the two planted bugs only reach 0.50 and 0.45 there, so that can't serve as a gate. **From over
-  all three numbers are reported only** (the fifth change, the lead's).
-
-**(e), new, from over.** Set by the lead after seeing (b) fail from over, and before (e) had ever been run. From 8,000 m looking 40° down with the sun 40° up:
-an overcast at 1,500 to 3,000 m under half cover at 4,500 to 6,000 m. At every pixel where the nearer hides 0.1 to 0.9, averaged over 32 frames, and there must
-be 200 of them, the drawn light before the tone curve is within 3 levels of what the two layers' own targets give:
-
-    nearer's own + (1 - nearer's opacity) x (farther's own + (1 - farther's opacity) x the frame with no clouds)
-
-It's multiplied within each frame and then averaged. The farther layer planted at 1.5 times its share, and at half its share, must both go over 3.
-
-**What I expect of (e), written before the test was:**
-
-| | At most |
-| --- | --- |
-| As it is | under 2 levels, and under 1 nearly everywhere |
-| Farther at 1.5 times its share | 8 to 13 levels |
-| Farther at half its share | 25 to 40 levels |
-
-The planted figures are worked out from the lower layer's own light, 0.026 in full shade and 0.105 in the sun, and the curve's slope. The most comes where the nearer hides
-least, 0.1. Where it hides 0.9 even a planted share is only worth 0.6 to 2.4 levels, so not every pixel can show it. **What could push the unplanted case up:** the frame with no
-clouds has sunlit ground in it, and under the clouds the ground is shaded. It only comes in where the lower overcast is thin.
-
-**What (e) gave: it fails unplanted,** by 13.16 levels at most. 11 of 4,341 pixels are over 3, and the average is 0.06. My "under 2" was wrong.
-
-| | At most | On average | Over 3 |
-| --- | --- | --- | --- |
-| As it is | **13.16** | 0.06 | 11 |
-| Farther at 1.5 times its share | 12.94 | 6.36 | 3,619 |
-| Farther at half its share | 41.62 | 14.42 | 3,835 |
-
-The 11 pixels are one hole in the lower overcast, where it hides 0.37 to 0.72 and the ground shows. The cloudless frame's ground is sunlit, and the
-drawn one is in the clouds' shade, as it should be. With that shade left out of the drawing, only to find the cause, the unplanted case is within 0.03 everywhere, and the two bugs
-give 11.34 and 33.32. The drawing hasn't been changed.
-
-**(e), changed by the lead after that (the sixth change):** it judges the pixels where the nearer hides 0.1 to 0.9 on average *and* the farther hides at least 98.5% in every one
-of the 32 frames, as (a) takes it. They must be at least half of all the partly hidden ones. 3 levels at every one of them. The rest are left out because
-the ground shows there, in the clouds' shade, which the frame with no clouds doesn't have; how many they are and how far off is reported only.
-
-**The wrong order, from over.** (a) can't see it there: planted, (a) from over stays at 1.00 level, as unplanted, since the farther layer isn't marched where the
-nearer hides 98.5%. (e) as first worded gave 88.19. So now, by the lead's condition, (e) must catch it by itself.
-
-**What I expect of the changed (e), written before it was run:**
-
-| | At most |
-| --- | --- |
-| As it is | under 0.5 levels: the ground can count for 1.5% at most |
-| Farther at 1.5 times its share | 8 to 13 |
-| Farther at half its share | 25 to 40 |
-| Wrong order | 50 to 90 |
-
-And 3,000 to 3,900 of the 4,341 pixels are kept.
-
-**What it gave: it passes, and catches all three.** 3,539 pixels are judged, 82% of the partly hidden ones.
-
-| | At most | Over 3 | The 802 left out, reported only |
-| --- | --- | --- | --- |
-| As it is | **0.03** | 0 | 13.16 at most, 11 over 3 |
-| Farther at 1.5 times its share | 12.94 | 3,024 | 12.68, 595 |
-| Farther at half its share | 41.62 | 3,181 | 40.51, 654 |
-| Wrong order | 83.50 | 2,731 | 88.19, 678 |
-
-"Half its share" is a little over what I expected, 25 to 40.
-
-**So gate 3 passes on this code, unreviewed:** (a) 0.05, 1.00, 0.00 and 0.06 levels from under, over, between looking up and between looking down; what the nearer hides changes by
-0.000000; (b) from under 1.11; (c) the unseen layer's target is empty; (d) 6 of 4,468 pixels over 3, 4.7 at most; (e) 0.03.
-
 ## Gates (frozen before code)
 
 They're the earlier note's 1, 4, 5, 6, 9, 10 and 11, with how each is checked here, and three new ones. Where a gate compares pictures,
@@ -240,6 +163,131 @@ to the next with the temporal pass on, for one layer as today, and for two and t
 **Planted bugs, each caught by the gate named:** the layers sorted the wrong way (3); the farther layer drawn over a mountain between them (3, with a surface in
 it); the upper layer's shadow left out (4); a channel read on the wrong base (4); density not raised (6); "lit" past the map's edge (7);
 the new path taken for one layer (1); the sky's light not dimmed under the upper layer (4).
+
+## As run, 25 and 26 December
+
+The code is on Claude3's branch behind `--cloud-layers`. The lead reviewed it on 25 December and approved it to land on conditions, and it waits for the user's look at the far-north terrain under it. Everything here is from this container's software renderer.
+
+| Gate | Result |
+| --- | --- |
+| 1 | **The pictures pass:** 267 from `6a753431` and `e3a0b642`, 0 differ. Each one's SHA-256 is in [m8-cloud-drawing-frames.tsv](m8-cloud-drawing-frames.tsv). **The cost fails as worded, by being quicker,** which the lead accepts: see below. |
+| 2 | Pass. Identical, not only within 1 level: 8 views at covers of 0.45 and 1, from under, in and over the layer. |
+| 3 | Pass, in the lead's last wording. **As frozen it fails.** It took five changes, all after results: see below. |
+| 4 | Pass. Each channel is the layer's own map, exactly. The ground's sunlight under two is the product within 0.0001 at 40 places. A deck under an overcast is 0.41 as bright as in the open. |
+| 5 | Pass, after failing twice: see below. The whole climb, 1 m a frame, a meter in ten: the layers alone 62, 62 and 72 levels at most, all three 71, where 79 is allowed. |
+| 6 | Pass. 300 m of overcast hides 96.6% of the sky straight up and lets 1.4% of the sun through. |
+| 7 | Pass. The lower deck's brightness changes by 1.9% at most across half a degree, where 5% is allowed. |
+| 8 | Pass. The same 2 seconds of flight, drawn with a report's layers and without, record the same bytes. |
+| 9 | **Not timed on the Mac.** The suite's two layered shots, `13-kbos-two-layers` and `14-kbos-three-layers`, are drawn here and look as meant. Other work ran beside them, so their times say nothing. |
+| 10 | Pass, on `fba007bd`: 1,596 tests passed, 0 failed, and both cross-checks, Windows and macOS, are clean. Later commits change only notes and `compare_frames.sh`. |
+
+### Gate 1's two parts
+
+**The pictures** were compared twice. The first time, both commits' checkouts built into one target folder, where cargo takes a file older than its last build there for built, whichever checkout that
+was from. The script writes to a file of the renderer's before each build, so the renderer and all that uses it were rebuilt, and nothing else differs between the two commits. But that was luck. The script now makes every file new, and the
+comparison was run again that way, on 26 December: 267 pictures, 0 differ. That second run is the one that counts. The first run's table is the same as its, byte for byte, so the one file stands for both.
+
+**The cost.** I left this part out until the pictures were done. The cloud passes of the bench's two Boston shots, one layer each, ms, medians of five runs, taken in turn on an idle machine:
+
+| | Before | Before again | After | Before's two differ by | After, from their mean |
+| --- | --- | --- | --- | --- | --- |
+| `11-kbos-final`, clouds | 66.9 | 66.8 | 62.6 | 0.1 | 4.3 less |
+| its shadow map | 17.5 | 17.7 | 16.8 | 0.2 | 0.8 less |
+| `12-kbos-sunset-over-deck`, clouds | 106.8 | 112.3 | 107.9 | 5.5 | 1.7 less |
+| its shadow map | 17.1 | 18.0 | 16.6 | 1.0 | 1.0 less |
+
+**As worded, this fails, by being quicker.** The gate allows no more of a difference than the two before have, and three of the four are over that, the last by 0.01 ms. All four are quicker than before. The lead accepts it as it stands: the gate is
+there to stop one layer from getting dearer, and it hasn't. No speedup is claimed: single runs of one build spread by up to 18%, and nobody has looked into why. These runs had 4 frames of warm-up and 5 timed, where the bench has 30 and 240.
+
+### Gate 3's six wordings
+
+The first is the frozen one. The five changes are the lead's, each set after seeing results. My messages and two commits count six; there were five.
+
+| | What it asks | What it gave |
+| --- | --- | --- |
+| 1, frozen | Moving the farther of two overcasts 500 m changes no pixel by more than 2 levels, from under, between and above. In the nearer's gaps the picture is the farther's alone within 3. | **Fails.** From under, 4% of pixels change by more than 2 and 11 at most, through the thin places every overcast has. Between, looking down, 11. From over 1, between looking up 0. In the gaps 9% of the pixels are over 3 in one frame. |
+| 2 | (a) 2 levels only where the nearer hides 98.5%. (b) Elsewhere, over 32 frames, the change is at most the nearer's (1 - opacity) times the change without it, plus 3 levels. (c) Between them the one behind isn't marched. (d) In the gaps, over 32 frames, 99.5% of the pixels are within 3 and none over 6. | **Fails.** (a) between, looking down: 11. (b) from under: 5.72 past its share, 76 of 2,692 pixels over. The upper layer's shadow moves with it on the one in front, as it should. The rest pass. |
+| 3 | As 2, but where the layer that moves is above the one in front, the change in the nearer's own light is taken away first, and what it hides may change by 0.001 at most. The lead called this the last wording. | **Fails.** (b) from under: 5.97 past its share, 59 over. The rest pass. |
+| 4 | (b) compares light and not levels: a layer lets through a share of the light, and levels come after the tone curve. The lead says their arithmetic had been wrong. Two more planted bugs, at 1.5 times and half the farther's share. | **Fails.** (b) from under passes at 1.11, the bugs 5.39 and 9.34. (b) from over: 13.94, 115 of 2,911 over. Taking the upper layer away takes its shadow off the lower one too. |
+| 5 | (b) from over is reported only. New, (e): from over, a half cover over an overcast is what the two layers' own targets give over the frame with no clouds. | **Fails.** (e) 13.16 at 11 of 4,341 pixels, one hole in the lower deck. The cloudless frame's ground is sunlit, and the drawn one is shaded. |
+| 6 | (e) judges only where the lower layer hides 98.5% in every frame, and those must be half of the partly hidden pixels. (e) must catch the wrong order by itself. | **Passes.** |
+
+**What it gave last:**
+
+- (a) 0.05 levels from under, 1.00 from over, 0.00 and 0.06 between, looking up and looking down. What the nearer hides changes by 0.000000, and its own light by 4.4 levels from under and 11.8 between, looking down.
+- (b) from under 1.11. From over, reported only: 13.94; 1.35 with the upper layer's shade left out of the drawing; and 0.32 against the lower one's own light as it's lit in the stack. The two planted bugs only
+  reach 0.50 and 0.45 by that last one, so it couldn't be a gate.
+- (c) The unseen layer's target is empty.
+- (d) 6 of 4,468 pixels over 3, 4.7 at most. In a single frame 392 are over 3, and 24 at most.
+- (e) 0.03 over 3,539 pixels. The 802 left out, where the ground shows: 13.16 at most, 11 over 3. Planted: 12.94 at 1.5 times the share, 41.62 at half, 83.50 in the wrong order.
+
+**From under and from over, (a) tests that the march stops where the nearer hides 98.5%, and not the blending.** The farther layer's target is empty at all 11,044 pixels it judges from under and at all 9,896 from over,
+so a wrong order changes nothing there: planted, (a) stays at 0.05 and 1.00. The lead had counted on (a) from over for the order, and says that was wrong. (b) sees it from under (75.45), (e) from over, and (a) between, looking down (68.27).
+
+**How light is turned into levels.** The test reads the frame before the tone curve and compares that. Its copy of the curve is used only for the slope at each pixel, and not for either picture. It's 0.6 to 0.7 levels from the real picture on average, 6.5
+at the worst pixel. **The same person wrote the drawing and these measurements.**
+
+### Gate 5's two failures
+
+1. The test compared unlike heights: three layers past all six edges, and each layer alone only past its own two. It failed, 79 levels against 69. Gate 5 says the same climb, so each layer alone now goes past all six.
+2. **It still failed,** 79 against 78.1. A far layer that was mostly hidden took half the ray's steps from the near one. The steps are shared differently now (rule 2 of the march), with the cap. The climb passed once before that change, a meter in ten. That run doesn't
+   count for this code, and the one in the table was made after it.
+
+### Other things found
+
+**A hang, found by taking the user's pictures and not by any test.** The first picture of broken cloud under an overcast never finished: one of the software
+renderer's threads ran on alone, 17 minutes when I stopped it. In a debugger it was in `light_under`'s loop over the layers, `for (var i = 2; i >= 0; i--)`, with `i` at 2 for good:
+the -1 it adds each turn was read from the mask of live pixels, at a pixel that wasn't live, so it added 0. The WGSL is valid and Mesa 25.2.8's llvmpipe
+compiled it wrong. I'd expect graphics cards not to do it, but none has been tried. The two loops here that counted down now count up. The old shader hung again at the same picture and
+the new one drew it. `lighting.wgsl`'s loop over the sun's cascades counts down too. It hasn't hung, and it's left alone.
+
+**The buried layer's test** took the layer's own soft edge in the sky, once the horizon was in view, for cloud drawn over the ground, and failed by 9 levels. Today's pipelines spill the same: 31 levels
+over 184 pixels alone. It now looks at the ground's 7,948 pixels, where the most is 1 level.
+
+**The first frame after a renderer restart** can show one frame's grain, before the temporal pass has anything to average. Today's one layer does that too.
+
+**Still open:** the far ground under a single layer is left as it is today (the lead).
+
+**Changed from the plan:**
+- How the steps are shared, and the cap: rule 2 of the march.
+- A ray's extra 16 steps for another layer come in over the first kilometer it has to go in that layer, and steps needn't be whole. Both keep the
+  samples sliding along the ray as the eye climbs, where they'd have jumped.
+- A layer handed over alone by `set_clouds`, without `set_clouds_above`, keeps today's pipelines and density whatever its depth. The renderer's own
+  tests draw some 800 m to 1,400 m deep, and gate 1 holds those to the bit.
+- The average light through a layer also goes by the sun's height: the plan's formula to the power √(0.87 / sine of the sun's height). Without it a sun 20° up is off by
+  up to 0.20, with it 0.04 (`drawing.py shadow`).
+
+**The grain near the horizon,** the number the lead asked for, on this code. A still view 2° to 5° up from 300 m, temporal pass on, levels changed from one frame to the next:
+
+| | On average | 99% of pixels under | At most |
+| --- | --- | --- | --- |
+| Covers of 0.25: one layer | 0.82 | 8.7 | 37 |
+| two | 1.09 | 9.0 | 32 |
+| three | 1.18 | 9.0 | 31 |
+| Covers of 0.5: one layer | 0.18 | 2.7 | 28 |
+| two | 0.22 | 2.7 | 21 |
+| three | 0.10 | 1.0 | 11 |
+
+So with scattered cloud the average grain is up by about four tenths from one layer to three. In a still picture it shows as mottling in the far cloud, today's too. If the user minds it, the
+cheapest cure I see is to leave the fine detail out of cloud whose steps are longer than that detail, which would change how far cloud looks.
+
+**Planted bugs,** each in the code by itself, with the tests as they are now:
+
+| Bug | Caught by |
+| --- | --- |
+| The layers sorted the wrong way | Gate 3 from under (75.45 levels) and from over (83.50), the short climb, the bright edge |
+| A farther layer drawn over a surface in front of it | The surface between two layers (8 levels), the new path against the old |
+| The upper layer's shadow left out of the lower | The dark lower deck (0.93 as bright), the gaps, the short climb |
+| The upper layer's shadow left out of the ground | The sun through both |
+| A shadow channel read on the wrong layer's base | The sun through both, the gaps |
+| A thin layer's density not raised | The thin overcast (hides 0.65) |
+| Lit past the shadow map's edge | The bright edge, the short climb |
+| One layer sent down the new path | The two tests of which pipelines are chosen |
+| The sky not dimmed under an upper layer | The bright edge, gate 3 from under (3.85), the short climb |
+| The farther layer at 1.5 times its share | Gate 3 from under (5.39) and from over (12.94), the gaps, the short climb |
+| The farther layer at half its share | Gate 3 from under (9.34) and from over (41.62), the gaps |
+
+With nothing planted all of them pass.
 
 ## Then the user's choices
 
