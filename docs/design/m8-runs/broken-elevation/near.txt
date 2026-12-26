@@ -1,0 +1,19 @@
+# the first 2,000 airports of the hash's order
+near	MRGF	Golfito Airport	1 pixels	nearest 763 m at 8.64327 -83.17479, 5 m	lowest 5 m
+near	PASO	Seldovia Airport	12 pixels	nearest 846 m at 59.44584 -151.71978, 13 m	lowest 1 m
+near	3W3	Kentmorr Airpark	2 pixels	nearest 736 m at 38.92473 -76.36301, -60 m	lowest -71 m
+near	KNUC	San Clemente Island Naval Auxiliary Landing Field	86 pixels	nearest 519 m at 33.02115 -118.60638, -283 m	lowest -284 m
+near	KMTP	Montauk Airport	6 pixels	nearest 968 m at 41.06800 -71.91586, -170 m	lowest -171 m
+near	BITN	Þórshöfn Airport	97 pixels	nearest 322 m at 66.21753 -15.34202, 0 m	lowest -2 m
+near	KSBA	Santa Barbara Municipal Airport	1 pixels	nearest 978 m at 34.41091 -119.84088, -285 m	lowest -285 m
+near	NTGT	Takapoto Airport	59 pixels	nearest 20 m at -14.70893 -145.24188, -261 m	lowest -297 m
+# the 247 airports of m8-runs/low-ground/airports-2.tsv, and those that share a tile with them
+near	KJFK	John F. Kennedy International Airport	141 pixels	nearest 256 m at 40.62662 -73.77847, -72 m	lowest -8274 m
+near	3W3	Kentmorr Airpark	2 pixels	nearest 736 m at 38.92473 -76.36301, -60 m	lowest -71 m
+near	BGMQ	Maniitsoq Airport	131 pixels	nearest 179 m at 65.41507 -52.94136, -8 m	lowest -15 m
+near	BGUK	Upernavik Airport	54 pixels	nearest 8 m at 72.78845 -56.13151, -4 m	lowest -6 m
+near	BIGJ	Gjögur Airport	95 pixels	nearest 3 m at 65.99357 -21.32923, 15 m	lowest 4 m
+near	KLGA	LaGuardia Airport	91 pixels	nearest 102 m at 40.77901 -73.86937, -283 m	lowest -294 m
+near	NTHE	Ahe Airport	10 pixels	nearest 186 m at -14.42525 -146.25425, -61 m	lowest -71 m
+near	PCIS	Canton Island Airport	11 pixels	nearest 193 m at -2.76632 -171.72073, -66 m	lowest -81 m
+near	SEMX	Maragrosa Airport	24 pixels	nearest 329 m at -2.85333 -79.80954, -108 m	lowest -285 m

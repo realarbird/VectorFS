@@ -1,0 +1,12 @@
+roll	KJFK 40.63112 -73.78757	9 tiles, from 385 m off 13R
+roll	Systems	starts on Grass at 0.1 m	lowest ground under it -171 m	it went from 1.2 to 4.2 m	still going after 40 s
+roll	M7	starts on Grass at 0.1 m	lowest ground under it -170 m	it went from 0.8 to 4.9 m	still going after 40 s
+roll	KJFK 40.62519 -73.77804	9 tiles, from 368 m off 22R
+roll	Systems	starts on Water at -0.1 m	lowest ground under it -8273 m	it went from -57.5 to 1.4 m	the step fails after 8.0 s: InvalidInput("pitot/static memory")
+roll	M7	starts on Water at -0.1 m	lowest ground under it -8273 m	it went from -11.9 to 1.4 m	Some(Crashed) after 7.3 s
+roll	KLGA 40.77901 -73.86937	9 tiles, from 102 m off 13
+roll	Systems	starts on Grass at 2.9 m	lowest ground under it -251 m	it went from -110.4 to 1.4 m	the step fails after 10.6 s: InvalidInput("pitot/static memory")
+roll	M7	starts on Grass at 2.9 m	lowest ground under it -207 m	it went from -39.5 to 1.4 m	the step fails after 9.4 s: InvalidInput("pitot/static memory")
+roll	LKJH 49.1492 14.9724	6 tiles, from 120 m off 25L
+roll	Systems	starts on Grass at 508.8 m	lowest ground under it 0 m	it went from 1.4 to 1.4 m	Some(TerrainUnavailable { tile_key: "patch" }) after 0.0 s
+roll	M7	starts on Grass at 508.8 m	lowest ground under it 0 m	it went from 1.4 to 1.4 m	Some(TerrainUnavailable { tile_key: "patch" }) after 0.0 s

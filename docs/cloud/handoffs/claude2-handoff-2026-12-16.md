@@ -7,12 +7,13 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**26 December, 04:45 UTC:** the airport buildings' review is sent and taken, the runway start is approved, and there's a new item on the desk.
+**26 December, 04:50 UTC:** the note on broken elevation is written and with the lead. The airport buildings' review is taken, and the runway start is approved.
+- **Broken elevation** (m8-broken-elevation.md) waits for the lead's review. **No game code yet.** Two faults: false pits the mend misses (283 m deep, 102 m from a LaGuardia runway's middle line), and solid black tiles by 28 airports, where a flight off the runway pauses for good. The tool is `crates/vfs-world/tests/broken_ground.rs`, the runs are in m8-runs/broken-elevation.
+  - **Don't read the elevation tiles of the airports 2,001 to 4,000 in `scan.py`'s order** before the gates. They're the fresh ones.
+  - It goes on top of Claude3's far-north terrain, in the same two files.
 - **The runway start** (m8-runway-start-attitude.md, code `a51b841c`) is approved by the lead for Antigravity, and the lead sends that request. S3 stays as worded and failed. The 11 level starts stay.
 - **The airport buildings** (review of `23c6cc6d`): all six findings were right. The third version is `4383dcb7`. **The lead will ask for a second look,** at `23c6cc6d..` the new head only.
-- **Ground below sea level is Claude3's to build** (m8-below-sea-level.md on `claude/lucid-sagan-ydf1fq`). My own plan is stopped (m8-ground-below-sea-level.md). Its measurements went into **a review, m8-below-sea-level-review.md.** The runs are in m8-runs/low-ground, and the tool is `crates/vfs-world/tests/low_ground.rs`.
-- **Now: broken elevation beside Kennedy,** the lead's new item. Why the mend misses it, how many other airports have it, and what a player sees and rolls on. Note, gates and predictions before any code. Kennedy's samples are kept to the bit, so the note says plainly what would change.
-  - **First look:** the bad pixels are smooth ramps of about 2,041 m a pixel, down to -23,900 m. On a ramp a pixel equals the median of its neighbors, so the mend never drops it.
+- **Ground below sea level is Claude3's to build** (m8-below-sea-level.md on `claude/lucid-sagan-ydf1fq`). My own plan is stopped (m8-ground-below-sea-level.md). **My review is m8-below-sea-level-review.md,** sent to the lead, who passes it to Claude3: the user's word covers my messages to the lead's chat only.
 - **Held, as before,** until the lead says Antigravity's answer: J1b, the long reruns, the spins and the scripts.
 
 **26 December, 03:52 UTC:** the lead's job, the nose drop at every runway start, is built on this branch and waits for the lead's review, then Antigravity's (docs/design/m8-runway-start-attitude.md). The hold below still stands.
