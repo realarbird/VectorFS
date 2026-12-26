@@ -163,7 +163,7 @@ pub fn on_final(
 const LINE_UP: f64 = 60.0;
 
 /// Where a cold-and-dark flight starts: stopped on `runway_id`, a little past its threshold, with
-/// `aircraft`'s wheels just touching the surface contact resolves there, runway patches blended
+/// `aircraft` standing on its wheels on the surface contact resolves there, runway patches blended
 /// as physics sees them.
 pub fn runway_start(
     airport: &Airport,
@@ -181,8 +181,9 @@ pub fn runway_start(
         .with_context(|| format!("no surface resolves under {} runway {runway_id}", airport.icao))
 }
 
-/// Stopped at `lat`, `lon` facing `heading` (radians), with `aircraft`'s wheels just touching the
-/// surface contact resolves there; `None` where none resolves yet.
+/// Stopped at `lat`, `lon` facing `heading` (radians), with `aircraft` as it stands on its wheels on the
+/// surface contact resolves there, or level over it where the ground under a wheel isn't known;
+/// `None` where none resolves yet.
 pub fn parked_at(
     lat: f64,
     lon: f64,
@@ -195,7 +196,7 @@ pub fn parked_at(
         return None;
     }
     let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
-    Some(InitialCondition {
+    let level = InitialCondition {
         lat,
         lon,
         altitude_msl: ground.height_msl + wheels,
@@ -203,7 +204,8 @@ pub fn parked_at(
         airspeed: 0.0,
         fuel: None,
         flight_path: None,
-    })
+    };
+    Some(vfs_sim::trim::standing(aircraft, surface, &level).unwrap_or(level))
 }
 
 /// Fuel quantity (kg) a newly started flight begins with when [`InitialCondition::fuel`] is `None`
@@ -2118,6 +2120,34 @@ mod tests {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
         let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
         assert!(parked_at(LAT, LON, 1.0, &SurfaceSnapshot::new(Arc::new(geoid)), &aircraft).is_none());
+    }
+
+    /// Gate S8 of docs/design/m8-runway-start-attitude.md: past the loaded ground's edge with its nose
+    /// wheel, or with its mains, the airplane starts level with its lowest wheel at the ground, as every
+    /// start did before.
+    #[test]
+    fn s8_a_start_with_a_wheel_past_the_loaded_ground_is_level() {
+        let (surface, aircraft) = (level(2000.0), trainer_with_systems());
+        let known = |lat: f64| surface.sample(lat, LON).quality != TerrainQuality::Stale;
+        let (mut inside, mut outside) = (LAT, LAT + 0.01);
+        assert!(known(inside) && !known(outside));
+        while outside - inside > 1e-12 {
+            let middle = 0.5 * (inside + outside);
+            *(if known(middle) { &mut inside } else { &mut outside }) = middle;
+        }
+        let [north, _] = vfs_world::airports::metres_per_radian(inside);
+        let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+        for (what, back, heading, stands) in [
+            ("the nose wheel", 0.7, 0.0, false),
+            ("the mains", 0.1, std::f64::consts::PI, false),
+            ("none", 3.0, 0.0, true),
+        ] {
+            let lat = inside - back / north;
+            let start = parked_at(lat, LON, heading, &surface, &aircraft).expect("a start");
+            let altitude_msl = surface.sample(lat, LON).height_msl + wheels;
+            let level = InitialCondition { lat, lon: LON, altitude_msl, heading, ..Default::default() };
+            assert_eq!(format!("{start:?}") != format!("{level:?}"), stands, "{what}: {start:?}");
+        }
     }
 
     #[test]

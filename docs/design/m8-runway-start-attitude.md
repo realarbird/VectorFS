@@ -160,6 +160,14 @@ They'd say instead that each wheel is in the ground by its own strut's load, to 
 | The slope left out: the ground under the CG taken for every wheel | KJAC 01 | About 0.35 to 0.5° |
 | The pitch left out | KBOS 04L | Over 5° |
 
-**W2 and W9 are flown with both starts, today's and this one.** The lead expects the 0.13 m that the airplane moves in calm air to go, and the 0.92° it turns through at 25 kt to shrink, if it comes from the weight coming down. **My prediction:** the calm air's goes to under 0.02 m. The turn shrinks too, but not to nothing, since the players' airplane creeps in wind on its old friction anyway (run 203). If it doesn't shrink, the lead's reason for it is wrong, and I say so.
+**W2 and W9 are flown again, cold and at idle.** The lead's run at `f5004222` is today's start on the same test. The lead expects the 0.13 m that the airplane moves in calm air to go, and the 0.92° it turns through at 25 kt to shrink, if it comes from the weight coming down. **My prediction:** the calm air's goes to under 0.02 m. The turn shrinks too, but not to nothing, since the players' airplane creeps in wind on its old friction anyway (run 203). If it doesn't shrink, the lead's reason for it is wrong, and I say so.
 
 **Still the lead's to settle:** the tests listed under the gates, which hold today's level start to a nanometer. They change in a commit of their own, or not at all.
+
+## The code, and what it showed before the gates were flown
+
+- **The function is `standing` in `vfs-sim/src/trim.rs`.** `parked_at` asks it, and keeps the level start where it has no answer. Nothing else in the game asks it.
+- **S3 as I wrote it fails on a slope, and I haven't moved its limit.** It never said which ground. On level ground the start is in balance to 0.000004 m/s² and 0.00000004 rad/s². On a slope of 0.34° the weight is still carried, but it pitches at 0.026 to 0.030 rad/s², where 0.02 is allowed.
+- **What's missing there is the brakes' push,** which begins at nothing in every start and builds as the tires take hold. By hand it's 54 N·m on the pitch, which is 0.0295 rad/s². So on a slope the test flies 2 s and holds the start to S1's limits, and it passes. **Whether that's good enough is the lead's to say.**
+- **S8 passes:** a hole under the CG or any wheel gives no answer, and past the loaded ground's edge `parked_at` gives the level start to the bit.
+- **Three tests of the app fail, the three listed under the gates, and no others** (198 pass). They hold the level start. They're left failing until the lead says they may change.

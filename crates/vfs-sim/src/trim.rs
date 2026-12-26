@@ -1,6 +1,6 @@
 //! Source-compatible damped nonlinear trim, without external state changes.
 use crate::{
-    aerodynamics::wind_at,
+    aerodynamics::{mass_properties, wind_at},
     atmosphere::{isa_with_qnh, true_airspeed},
     dynamics::derivatives,
     error::SimError,
@@ -18,6 +18,8 @@ pub struct InitialCondition {
     /// over it, whatever the wind.
     pub airspeed: f64,
     pub fuel: Option<f64>,
+    /// The climb's angle over the level, which pitches the airplane with it. At exactly 0 airspeed
+    /// there's no path: it's the pitch the airplane stands at (see [`standing`]).
     pub flight_path: Option<f64>,
 }
 #[derive(Debug, Clone)]
@@ -38,6 +40,58 @@ pub fn create_state(
     let mut state = unsettled_state(a, env, p, alpha)?;
     settle_strips(a, env, &mut state, &neutral_controls())?;
     Ok(state)
+}
+/// `p` with the height and the pitch at which `a` stands still on its wheels there, wings level: where
+/// its struts' loads carry its weight and balance about its CG, with the ground read under each wheel
+/// (docs/design/m8-runway-start-attitude.md). `None` where any of that ground isn't known, or where a
+/// strut would be unloaded or past its travel.
+pub fn standing(
+    a: &AircraftDefinition,
+    terrain: &dyn TerrainSampler,
+    p: &InitialCondition,
+) -> Option<InitialCondition> {
+    let here = terrain.ellipsoid_height(p.lat, p.lon)?;
+    let mass = mass_properties(a, p.fuel.unwrap_or(a.fuel_capacity));
+    let weight = mass.mass * normal_gravity(p.lat, here);
+    let level = ned_quaternion(p.lat, p.lon).ok()?;
+    let reach = a.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+    let (mut altitude, mut pitch) = (here + reach, 0.0);
+    // Newton's method on the struts' loads less the weight, and on their moment about the CG. It's there
+    // in 5 steps or so.
+    for _ in 0..20 {
+        let attitude = qmul(level, q_euler(0.0, pitch, p.heading));
+        let position = to_ecef(p.lat, p.lon, altitude);
+        let (s, c) = (fdlibm::sin(pitch), fdlibm::cos(pitch));
+        let (mut load, mut moment, mut carried) = (-weight, 0.0, true);
+        // How the load and the moment change with the height, and the moment with the pitch.
+        let (mut by_height, mut across, mut by_pitch) = (0.0, 0.0, 0.0);
+        for g in &a.gear {
+            let r = sub(g.position, mass.cg);
+            let wheel = from_ecef(add(position, rotate(attitude, r)));
+            let depth = g.radius - (wheel.altitude - terrain.ellipsoid_height(wheel.lat, wheel.lon)?);
+            carried &= depth > 0.0 && depth <= g.max_travel;
+            let (ahead, below) = (r[0] * c + r[2] * s, r[2] * c - r[0] * s);
+            let force = g.stiffness * depth;
+            load += force;
+            moment += force * ahead;
+            by_height -= g.stiffness;
+            across -= g.stiffness * ahead;
+            by_pitch += force * below - g.stiffness * ahead * ahead;
+        }
+        let determinant = by_height * by_pitch - across * across;
+        let up = (moment * across - load * by_pitch) / determinant;
+        let nose_up = (load * across - moment * by_height) / determinant;
+        altitude += up;
+        pitch += nose_up;
+        if !(altitude.is_finite() && pitch.is_finite()) {
+            return None;
+        }
+        if fdlibm::fabs(up) < 1e-6 && fdlibm::fabs(nose_up) < 1e-6 {
+            let altitude_msl = altitude - terrain.geoid(p.lat, p.lon);
+            return carried.then_some(InitialCondition { altitude_msl, flight_path: Some(pitch), ..*p });
+        }
+    }
+    None
 }
 /// Gives `state` its first strip memory: what an airplane that has been there for a while, in the
 /// steady mean wind, would have. Made last, from the finished state, since it holds the
@@ -386,6 +440,105 @@ mod tests {
         condition: SystemsInitialCondition,
     ) -> (SimulationState, Controls) {
         create_state_with_systems(a, env, p, 0.0, condition).expect("a start")
+    }
+
+    /// Level ground, or a slope of `north`, with no ground known within 0.3 m of `hole`.
+    #[derive(Debug)]
+    struct Ground(crate::terrain::AnalyticTerrain, Option<[f64; 2]>);
+    impl Ground {
+        fn new(north: f64, hole: Option<[f64; 2]>) -> Self {
+            let mut plane = crate::terrain::AnalyticTerrain::new(40.0 * DEG, -75.0 * DEG, 0.0);
+            plane.slope_north = north;
+            Self(plane, hole)
+        }
+    }
+    impl TerrainSampler for Ground {
+        fn sample(&self, lat: f64, lon: f64) -> TerrainSample {
+            let mut sample = self.0.sample(lat, lon);
+            let at = |lat: f64, lon: f64| to_ecef(lat, lon, 0.0);
+            if self.1.is_some_and(|h| norm(sub(at(h[0], h[1]), at(lat, lon))) < 0.3) {
+                sample.quality = TerrainQuality::Stale;
+            }
+            sample
+        }
+        fn geoid(&self, lat: f64, lon: f64) -> f64 {
+            self.0.geoid(lat, lon)
+        }
+        fn ready(&self, lat: f64, lon: f64) -> bool {
+            self.0.ready(lat, lon)
+        }
+    }
+
+    /// A start's pitch, degrees, and height, m, over 2 s left alone, cold: the furthest from where it began.
+    fn moved(a: &AircraftDefinition, env: &EnvironmentSnapshot, p: &InitialCondition) -> [f64; 2] {
+        let (s, c) = start(a, env, p, SystemsInitialCondition::ColdAndDark);
+        let mut e = SimulationEngine::from_state(env.clone(), s, c, a.clone()).expect("an engine");
+        e.paused = false;
+        let [_, _, down] = ned_basis(p.lat, p.lon);
+        let stance = |s: &SimulationState| {
+            let nose = rotate(s.attitude, [1.0, 0.0, 0.0]);
+            [(-dot(nose, down)).asin() / DEG, from_ecef(s.position).altitude]
+        };
+        let (first, mut most) = (stance(&e.state), [0.0f64; 2]);
+        for _ in 0..240 {
+            assert!(!e.step().expect("a step").paused, "{:?}", e.pause_reason);
+            let now = stance(&e.state);
+            most = [0, 1].map(|i| most[i].max((now[i] - first[i]).abs()));
+        }
+        most
+    }
+
+    /// Gate S3 of docs/design/m8-runway-start-attitude.md: a start that stands is in balance on level
+    /// ground before any tick, at any fuel. On a slope only the brakes' push is missing, which begins at
+    /// nothing in every start, so there it's held to gate S1's limits over 2 s. Level, it's past both.
+    #[test]
+    fn s3_a_standing_start_is_in_balance() {
+        let a = trainer_with_systems();
+        for (north, fuel) in [0.0, 0.006, -0.006].into_iter().flat_map(|n| [5.0, 72.0, 144.0].map(|f| (n, f)))
+        {
+            let env =
+                EnvironmentSnapshot { terrain: Arc::new(Ground::new(north, None)), ..windy(0.0, 0.0, false) };
+            let off_balance = |p: &InitialCondition| {
+                let (s, c) = start(&a, &env, p, SystemsInitialCondition::ColdAndDark);
+                let d = crate::dynamics::derivatives(&s, &c, &env, &a).expect("derivatives");
+                let [_, _, down] = ned_basis(p.lat, p.lon);
+                [dot([d[3], d[4], d[5]], down).abs(), d[11].abs()]
+            };
+            let level = InitialCondition { heading: 0.0, fuel: Some(fuel), ..at(0.0) };
+            let stands = standing(&a, &*env.terrain, &level).expect("it stands");
+            let [down, pitching] = off_balance(&stands);
+            assert!(down < 0.02, "{north}, {fuel} kg: {down} m/s2");
+            assert!(north != 0.0 || pitching < 0.02, "{fuel} kg: {pitching} rad/s2");
+            let [pitch, height] = moved(&a, &env, &stands);
+            assert!(pitch < 0.2 && height < 0.002, "{north}, {fuel} kg: {pitch} degrees, {height} m");
+            let unpitched = InitialCondition { flight_path: None, ..stands };
+            assert!(
+                off_balance(&unpitched)[1] > 0.02 && moved(&a, &env, &unpitched)[0] > 0.2,
+                "{north}, {fuel} kg"
+            );
+        }
+    }
+
+    /// Gate S8's first half: no answer without the ground under the CG and under each wheel, nor for a
+    /// strut past its travel.
+    #[test]
+    fn s8_without_a_wheel_s_ground_there_is_no_standing() {
+        let mut a = trainer_with_systems();
+        let start = at(0.0);
+        let level = ned_quaternion(start.lat, start.lon).expect("an attitude");
+        let position = to_ecef(start.lat, start.lon, 0.0);
+        let mut under = vec![[start.lat, start.lon]];
+        under.extend(a.gear.iter().map(|g| {
+            let wheel =
+                from_ecef(add(position, rotate(qmul(level, q_euler(0.0, 0.0, start.heading)), g.position)));
+            [wheel.lat, wheel.lon]
+        }));
+        assert!(standing(&a, &Ground::new(0.0, None), &start).is_some());
+        for hole in under {
+            assert!(standing(&a, &Ground::new(0.0, Some(hole)), &start).is_none(), "{hole:?}");
+        }
+        a.gear[0].max_travel = 0.02;
+        assert!(standing(&a, &Ground::new(0.0, None), &start).is_none());
     }
 
     #[test]
