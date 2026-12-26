@@ -38,7 +38,7 @@
 | **The five fresh ones** | 11 | 2 | 9 (30,000 m²) | 3 (130 m²) |
 | **The sixteen, over a wider area than the lead's** | 89 | 25 | 53 (225,000 m²) | 9 (5,100 m²) |
 
-- **What's left is another fault.** In tiles with room, all 24 building parts still refused have a base at or above their roof on the map. At Logan, for example, eleven parts have their roof at 4 m and their base at 7 m. That's a small item for the open list.
+- **What's left is another fault.** In tiles with room, all 24 building parts still refused have a base at or above their roof on the map. At Logan, for example, fourteen parts have their roof at 4 m and their base at 7 m. That's a small item for the open list.
 - **Every gained roof with a courtyard has the map's area,** to five digits, by a script that shares no code with the game.
 - **Every loss is in a tile that was already full.** No other tile leaves out more than before.
 
