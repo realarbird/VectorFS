@@ -122,6 +122,21 @@ The outputs were committed before I read them (`10b52117`).
 
 **What it showed besides:** a part that stands on another, like the block over Frankfurt's terminal from 10 to 15 m up, keeps today's look over the terminal's glass. It's now listed with what the rule doesn't do.
 
+### A4 judged again, and the rest at Logan (code `667c89d3`)
+
+The outputs were committed before I read them (`da3705dd`).
+
+| Gate | Result | |
+| --- | --- | --- |
+| **A4, corrected,** at KATL, EHAM, OMDB and VHHH | 0 of 20 disagree, against 5% | **passes** |
+| **A2** | 126 meshes with no apron in or around them: none differs | passes |
+| **A3** | 7,592 triangles differ, none of them off an airport building | passes |
+| **A7, memory** | 20 bytes more in 122 MB near, 120 bytes in 74 MB far off | passes; the builds aren't measured yet |
+
+**On the second set, the corrected judge finds 2 of 35, 5.7%,** both at Frankfurt, both a terminal on each side with two mapped heights. It's over the limit there, and those four airports weren't its test. No look differs across an edge at any of the twelve airports, but at Frankfurt a wall steps from 11 to 12 m, since one side has a mapped height and the other has the 5 m that stands for none.
+
+**Twelve planted bugs are caught,** each by a test that passes without it: the nine listed above, the strip that both tiles hold counted twice, any two buildings at an edge joined, and a half's height taken from its own area. The first run of them counted catches by a test of mine that was failing anyway, so I ran them again.
+
 ## Part B: Boston's layout (step 6c)
 
 **Eight windsocks, where they really are.** OpenStreetMap maps each of them (read 02:29 UTC, 26 December; © OpenStreetMap contributors, ODbL). The map tiles leave them out, so they go in `assets-src/airports/KBOS/layout.toml` with their node numbers:
