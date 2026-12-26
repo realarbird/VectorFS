@@ -1,5 +1,5 @@
 //! Autopilot acts through the same control surfaces and engine as manual input.
-use crate::{error::SimError, types::*};
+use crate::{error::SimError, guide, types::*};
 use vfs_core::{fdlibm::oracle as fdlibm, math::*};
 #[derive(Debug, Clone)]
 pub struct PID {
@@ -202,7 +202,13 @@ impl Autopilot {
         if !dt.is_finite() || dt <= 0.0 {
             return Err(SimError::InvalidTimestep);
         }
+        // The first law settles off the climb that a slope needs.
+        if command.guide.is_some() && self.law != Law::FollowedAngle {
+            return Err(SimError::InvalidInput("a guide on the autopilot's first law"));
+        }
         if !command.enabled {
+            // Switched on again, it isn't still on some earlier line.
+            command.guide = None;
             if self.active {
                 self.reset();
             }
@@ -227,20 +233,29 @@ impl Autopilot {
             || fdlibm::fabs(s.roll) > 65.0 * DEG
             || fdlibm::fabs(input.elevator - reference.elevator) > 0.3
             || fdlibm::fabs(input.aileron - reference.aileron) > 0.3
+            || command.guide.is_some_and(|guide| guide::lets_go(&guide, s))
         {
             command.enabled = false;
+            command.guide = None;
             self.reset();
             return Ok(*input);
         }
         let mut output = *input;
-        if command.heading_hold {
-            let bank = clamp(wrap_pi((command.heading - s.heading) * DEG) * 1.4, -25.0 * DEG, 25.0 * DEG);
+        let followed = command.guide.map(|guide| guide::follow(&guide, s));
+        if command.heading_hold || followed.is_some() {
+            let bank = match followed {
+                Some(followed) => followed.bank,
+                None => clamp(wrap_pi((command.heading - s.heading) * DEG) * 1.4, -25.0 * DEG, 25.0 * DEG),
+            };
             let roll = self.roll.update_with_gain(bank_gain, bank - s.roll, dt, 0.0);
             output.aileron = clamp(reference.aileron + roll, -1.0, 1.0);
             output.rudder = clamp(reference.rudder + 2.5 * s.beta - 0.6 * s.yaw_rate, -1.0, 1.0);
         }
-        if command.vertical_mode != VerticalMode::Off {
-            let mut target_vs = if command.vertical_mode == VerticalMode::Altitude {
+        let slope = followed.and_then(|followed| followed.climb);
+        if command.vertical_mode != VerticalMode::Off || slope.is_some() {
+            let mut target_vs = if let Some(climb) = slope {
+                climb
+            } else if command.vertical_mode == VerticalMode::Altitude {
                 clamp((command.altitude - s.altitude_indicated) * 0.045, -4.0, 4.0)
             } else {
                 clamp(command.vertical_speed, -5.0, 5.0)
