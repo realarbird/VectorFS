@@ -58,3 +58,10 @@ for grp in ('sixteen','fresh'):
     print(grp,'gained',g,round(G),'m2; lost',l,round(L),'m2; of them in full tiles gained',full[0],round(full[1]),'lost',full[2],round(full[3]))
 bad=[(k,round(v[2]/want(v[3],v[1])[0],3)) for k,v in Pa.items() if v[2]>=0 and want(v[3],v[1])[0]>50 and abs(v[2]/want(v[3],v[1])[0]-1)>1e-3]
 print(len(bad),'roofs off by over 0.1%:',bad)
+print('-----2')
+for nm,P,T in (('before',Pb,Tb),('after',Pa,Ta)):
+    for grp in ('sixteen','fresh'):
+        inn=lambda n:(n in FRESH)==(grp=='fresh')
+        r=[k for k,v in P.items() if inn(k[0]) and v[2]<0 and not v[0] and T[k[:2]]['invalid'] and want(v[3],v[1])[0]>1]
+        nf=[k for k in r if not T[k[:2]]['limited']]
+        print(nm,grp,'invalid in tiles with room',sum(v['invalid'] for k,v in T.items() if inn(k[0]) and not v['limited']),'undrawn parts with ground there',len(nf),nf[:6],'| invalid in full tiles',sum(v['invalid'] for k,v in T.items() if inn(k[0]) and v['limited']))

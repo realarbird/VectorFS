@@ -2,86 +2,117 @@
 == sixteen tiles 362 invalid before 89 after 25 limited 40202 to 40223 gained 53 lost 9
   full tiles [(('KJFK', '4831-6161'), 131070, 3956, 3956), (('KJFK', '4832-6161'), 131068, 4406, 4406), (('KJFK', '4832-6162'), 131072, 2541, 2541), (('KJFK', '4833-6161'), 131071, 1441, 1441), (('KJFK', '4834-6161'), 131071, 445, 445), (('KJFK', '4835-6161'), 131071, 1879, 1879), (('KJFK', '4835-6162'), 131072, 728, 728), (('KLAX', '2803-6546'), 131072, 1637, 1636), (('KLAX', '2804-6546'), 131071, 174, 172), (('KLAX', '2805-6547'), 131071, 1667, 1663), (('KLAX', '2805-6548'), 131072, 1592, 1588), (('KLAX', '2805-6549'), 131071, 1462, 1456), (('RJTT', '14551-6457'), 131072, 5819, 5816), (('RJTT', '14551-6458'), 131070, 10173, 10172), (('RJTT', '14551-6459'), 131071, 1549, 1549), (('RJTT', '14551-6460'), 131072, 754, 754)]
   courtyard roofs compared 1220 worst [(0.5635142830027522, ('VHHH', '13377-7149', 18, 0), 9198, 21074, 1), (0.32695182063921135, ('VHHH', '13376-7150', 3, 0), 10582, 15722, 1), (0.18532542277589548, ('KBOS', '4958-6059', 119, 0), 27532, 33794, 1), (0.1381946399161551, ('KBOS', '4958-6059', 109, 0), 28780, 33395, 1)]
-  gained KMEM 4095-6487 1 854 courtyards 8 roof 36721 of 36721 ratio 1.00000
-  gained KMEM 4096-6486 1 3 courtyards 1 roof 953 of 953 ratio 1.00000
-  gained KLAX 2804-6547 12 9 courtyards 4 roof 65766 of 65766 ratio 1.00000
-  gained KLAX 2804-6547 9 23 courtyards 3 roof 73159 of 73159 ratio 1.00000
   gained KLAX 2803-6548 11 6 courtyards 1 roof 46012 of 46012 ratio 1.00000
-  gained KLAX 2805-6546 18 0 courtyards 1 roof 1086 of 1086 ratio 1.00000
-  gained KMEM 4095-6487 1 1238 courtyards 1 roof 12281 of 12281 ratio 1.00000
-  gained KLAX 2805-6546 7 36 courtyards 3 roof 3520 of 3520 ratio 1.00000
-  gained KLAX 2800-6546 12 103 courtyards 1 roof 14320 of 14320 ratio 1.00000
-  gained KMEM 4095-6486 0 901 courtyards 6 roof 16938 of 16938 ratio 1.00000
-  gained KJFK 4833-6163 5 1 courtyards 2 roof 28970 of 28970 ratio 1.00000
-  gained KMEM 4096-6485 0 315 courtyards 10 roof 19582 of 19582 ratio 1.00000
   gained OMDB 10714-7005 0 327 courtyards 1 roof 904 of 904 ratio 1.00000
-  gained KLAX 2803-6547 3 685 courtyards 1 roof 1036 of 1036 ratio 1.00000
-  gained KLAX 2802-6547 13 0 courtyards 6 roof 87835 of 87834 ratio 1.00000
-  gained KMEM 4097-6484 1 1737 courtyards 1 roof 13546 of 13546 ratio 1.00000
-  gained RJTT 14551-6457 3 7930 courtyards 1 roof 476 of 476 ratio 1.00000
-  gained KLAX 2803-6549 15 0 courtyards 3 roof 25006 of 25006 ratio 1.00000
-  gained KATL 4349-6566 0 787 courtyards 1 roof 6946 of 6946 ratio 1.00000
-  gained KMEM 4097-6484 1 128 courtyards 1 roof 2176 of 2176 ratio 1.00000
-  gained KLAX 2805-6546 4 11 courtyards 2 roof 7266 of 7266 ratio 1.00000
-  gained KLAX 2804-6546 1 35 courtyards 1 roof 2494 of 2494 ratio 1.00000
-  gained KLAX 2805-6548 3 234 courtyards 1 roof 2257 of 2257 ratio 1.00000
-  gained KMEM 4098-6487 0 218 courtyards 1 roof 1426 of 1426 ratio 1.00000
-  gained KLAX 2802-6548 3 531 courtyards 1 roof 1044 of 1044 ratio 1.00000
-  gained OMDB 10714-7003 0 48 courtyards 3 roof 9605 of 9605 ratio 1.00000
-  gained KMEM 4096-6484 0 283 courtyards 1 roof 3204 of 3204 ratio 1.00000
-  gained OMDB 10712-7004 0 372 courtyards 2 roof 12875 of 12875 ratio 1.00000
-  gained KLAX 2802-6548 4 450 courtyards 1 roof 15046 of 15046 ratio 1.00000
-  gained KORD 4192-6083 1 24 courtyards 1 roof 13904 of 13904 ratio 1.00000
-  gained KLAX 2804-6546 18 0 courtyards 0 (no roof area) map 122
-  gained KMEM 4096-6486 1 49 courtyards 2 roof 7096 of 7096 ratio 1.00000
+  gained KLAX 2804-6547 12 9 courtyards 4 roof 65766 of 65766 ratio 1.00000
+  gained KMEM 4095-6487 1 854 courtyards 8 roof 36721 of 36721 ratio 1.00000
+  gained KMEM 4095-6486 0 901 courtyards 6 roof 16938 of 16938 ratio 1.00000
   gained KLAX 2805-6546 4 78 courtyards 2 roof 4842 of 4842 ratio 1.00000
-  gained KMEM 4099-6486 0 745 courtyards 1 roof 8232 of 8232 ratio 1.00000
-  gained KMEM 4096-6486 1 17 courtyards 4 roof 6584 of 6584 ratio 1.00000
-  gained KMEM 4095-6488 1 632 courtyards 1 roof 4513 of 4513 ratio 1.00000
-  gained KLAX 2804-6546 14 13 courtyards 0 (no roof area) map 7131
-  gained KMEM 4096-6486 1 50 courtyards 4 roof 6886 of 6886 ratio 1.00000
-  gained KLAX 2804-6549 18 3 courtyards 6 roof 20241 of 20241 ratio 1.00000
-  gained KDEN 3428-6211 1 0 courtyards 1 roof 237213 of 237213 ratio 1.00000
-  gained KMEM 4098-6487 0 229 courtyards 1 roof 1727 of 1727 ratio 1.00000
-  gained KLAX 2804-6546 8 62 courtyards 3 roof 3163 of 3163 ratio 1.00000
-  gained KLAX 2805-6546 6 52 courtyards 1 roof 4841 of 4841 ratio 1.00000
-  gained KMEM 4095-6488 1 283 courtyards 1 roof 1243 of 1243 ratio 1.00000
-  gained KLAX 2802-6548 13 2 courtyards 4 roof 4456 of 4456 ratio 1.00000
-  gained KMEM 4099-6486 0 608 courtyards 1 roof 990 of 990 ratio 1.00000
-  gained KLAX 2801-6546 20 1 courtyards 2 roof 11544 of 11544 ratio 1.00000
-  gained KLAX 2802-6547 16 2 courtyards 3 roof 5812 of 5812 ratio 1.00000
-  gained KMEM 4098-6484 0 66 courtyards 1 roof 1006 of 1006 ratio 1.00000
+  gained KMEM 4097-6484 1 128 courtyards 1 roof 2176 of 2176 ratio 1.00000
+  gained OMDB 10714-7003 0 48 courtyards 3 roof 9605 of 9605 ratio 1.00000
   gained KMEM 4096-6485 0 312 courtyards 2 roof 8164 of 8164 ratio 1.00000
+  gained KLAX 2803-6547 3 685 courtyards 1 roof 1036 of 1036 ratio 1.00000
+  gained KMEM 4098-6487 0 218 courtyards 1 roof 1426 of 1426 ratio 1.00000
+  gained KMEM 4096-6486 1 49 courtyards 2 roof 7096 of 7096 ratio 1.00000
+  gained KLAX 2805-6546 6 52 courtyards 1 roof 4841 of 4841 ratio 1.00000
+  gained KMEM 4096-6486 1 17 courtyards 4 roof 6584 of 6584 ratio 1.00000
+  gained KLAX 2804-6549 18 3 courtyards 6 roof 20241 of 20241 ratio 1.00000
+  gained KMEM 4096-6486 1 50 courtyards 4 roof 6886 of 6886 ratio 1.00000
+  gained KMEM 4095-6487 1 1238 courtyards 1 roof 12281 of 12281 ratio 1.00000
+  gained KLAX 2802-6548 4 450 courtyards 1 roof 15046 of 15046 ratio 1.00000
+  gained KLAX 2802-6548 13 2 courtyards 4 roof 4456 of 4456 ratio 1.00000
+  gained KLAX 2801-6546 20 1 courtyards 2 roof 11544 of 11544 ratio 1.00000
+  gained KLAX 2805-6546 7 36 courtyards 3 roof 3520 of 3520 ratio 1.00000
+  gained KLAX 2802-6547 16 2 courtyards 3 roof 5812 of 5812 ratio 1.00000
+  gained KLAX 2803-6549 15 0 courtyards 3 roof 25006 of 25006 ratio 1.00000
+  gained KDEN 3428-6211 1 0 courtyards 1 roof 237213 of 237213 ratio 1.00000
+  gained KLAX 2804-6547 9 23 courtyards 3 roof 73159 of 73159 ratio 1.00000
+  gained KLAX 2804-6546 1 35 courtyards 1 roof 2494 of 2494 ratio 1.00000
+  gained KMEM 4096-6485 0 315 courtyards 10 roof 19582 of 19582 ratio 1.00000
   gained RJTT 14551-6457 3 11586 courtyards 0 (no roof area) map 19
-  gained KLAX 2804-6547 24 2 courtyards 2 roof 39212 of 39212 ratio 1.00000
+  gained KMEM 4095-6488 1 632 courtyards 1 roof 4513 of 4513 ratio 1.00000
+  gained KMEM 4096-6486 1 3 courtyards 1 roof 953 of 953 ratio 1.00000
+  gained KMEM 4098-6487 0 229 courtyards 1 roof 1727 of 1727 ratio 1.00000
+  gained KMEM 4099-6486 0 745 courtyards 1 roof 8232 of 8232 ratio 1.00000
+  gained KMEM 4095-6488 1 283 courtyards 1 roof 1243 of 1243 ratio 1.00000
+  gained KLAX 2805-6546 18 0 courtyards 1 roof 1086 of 1086 ratio 1.00000
+  gained KJFK 4833-6163 5 1 courtyards 2 roof 28970 of 28970 ratio 1.00000
+  gained KMEM 4096-6484 0 283 courtyards 1 roof 3204 of 3204 ratio 1.00000
+  gained KLAX 2804-6546 18 0 courtyards 0 (no roof area) map 122
+  gained KLAX 2800-6546 12 103 courtyards 1 roof 14320 of 14320 ratio 1.00000
+  gained OMDB 10712-7004 0 372 courtyards 2 roof 12875 of 12875 ratio 1.00000
+  gained KMEM 4099-6486 0 608 courtyards 1 roof 990 of 990 ratio 1.00000
+  gained KORD 4192-6083 1 24 courtyards 1 roof 13904 of 13904 ratio 1.00000
+  gained KLAX 2802-6547 13 0 courtyards 6 roof 87835 of 87834 ratio 1.00000
+  gained KATL 4349-6566 0 787 courtyards 1 roof 6946 of 6946 ratio 1.00000
   gained KMEM 4099-6486 0 1113 courtyards 1 roof 48249 of 48249 ratio 1.00000
-  lost KLAX 2805-6548 3 1344 courtyards 0 map 835 units, about 162 m2
-  lost RJTT 14551-6457 3 8042 courtyards 0 map 160 units, about 31 m2
-  lost KLAX 2805-6548 3 1345 courtyards 0 map 282 units, about 55 m2
+  gained KLAX 2804-6546 14 13 courtyards 0 (no roof area) map 7131
+  gained KLAX 2805-6546 4 11 courtyards 2 roof 7266 of 7266 ratio 1.00000
+  gained KMEM 4098-6484 0 66 courtyards 1 roof 1006 of 1006 ratio 1.00000
+  gained KLAX 2804-6546 8 62 courtyards 3 roof 3163 of 3163 ratio 1.00000
+  gained RJTT 14551-6457 3 7930 courtyards 1 roof 476 of 476 ratio 1.00000
+  gained KLAX 2804-6547 24 2 courtyards 2 roof 39212 of 39212 ratio 1.00000
+  gained KLAX 2805-6548 3 234 courtyards 1 roof 2257 of 2257 ratio 1.00000
+  gained KMEM 4097-6484 1 1737 courtyards 1 roof 13546 of 13546 ratio 1.00000
+  gained KLAX 2802-6548 3 531 courtyards 1 roof 1044 of 1044 ratio 1.00000
   lost KLAX 2804-6546 14 8 courtyards 1 map 7198 units, about 1393 m2
   lost KLAX 2804-6546 14 9 courtyards 2 map 10910 units, about 2112 m2
-  lost KLAX 2805-6548 3 1347 courtyards 0 map 514 units, about 100 m2
-  lost RJTT 14551-6457 3 8040 courtyards 0 map 136 units, about 26 m2
   lost KLAX 2805-6548 3 1343 courtyards 0 map 290 units, about 56 m2
+  lost RJTT 14551-6457 3 8040 courtyards 0 map 136 units, about 26 m2
+  lost KLAX 2805-6548 3 1344 courtyards 0 map 835 units, about 162 m2
+  lost KLAX 2805-6548 3 1345 courtyards 0 map 282 units, about 55 m2
   lost RJTT 14551-6457 3 8041 courtyards 0 map 362 units, about 70 m2
-  still undrawn with a courtyard, in a tile with a refusal: [('KLAX', '2805-6549', 9, 10), ('KLAX', '2805-6549', 7, 21), ('KLAX', '2805-6549', 6, 135), ('KLAX', '2805-6549', 5, 274), ('KLAX', '2805-6549', 4, 350), ('KLAX', '2805-6549', 7, 5), ('KLAX', '2805-6549', 4, 171), ('KLAX', '2805-6549', 4, 41)]
+  lost RJTT 14551-6457 3 8042 courtyards 0 map 160 units, about 31 m2
+  lost KLAX 2805-6548 3 1347 courtyards 0 map 514 units, about 100 m2
+  still undrawn with a courtyard, in a tile with a refusal: [('KLAX', '2805-6549', 6, 161), ('KLAX', '2805-6549', 8, 4), ('KLAX', '2805-6549', 4, 270), ('KLAX', '2805-6549', 9, 10), ('KLAX', '2805-6549', 7, 21), ('KLAX', '2805-6549', 6, 121), ('KLAX', '2805-6549', 7, 5), ('KLAX', '2805-6549', 4, 51)]
 == fresh tiles 125 invalid before 11 after 2 limited 3785 to 3787 gained 9 lost 3
   full tiles [(('SBGR', '6079-9291'), 131070, 3787, 3785)]
   courtyard roofs compared 251 worst [(7.754342576271611e-06, ('LEMD', '8028-6174', 1, 1053), 187, 187, 1), (3.038128512877769e-06, ('KPHX', '3092-6575', 0, 12), 3291, 3292, 1), (2.948453499129755e-06, ('KPHX', '3095-6574', 1, 1201), 1238, 1238, 1), (2.3863500775433977e-06, ('LEMD', '8027-6171', 0, 99), 4191, 4190, 1)]
-  gained SBGR 6079-9291 1 2031 courtyards 1 roof 804 of 804 ratio 1.00000
-  gained KPHX 3092-6574 2 5 courtyards 4 roof 21262 of 21262 ratio 1.00000
-  gained LEMD 8027-6173 3 182 courtyards 4 roof 17292 of 17292 ratio 1.00000
-  gained SBGR 6079-9291 1 7377 courtyards 0 (no roof area) map 13
-  gained KPHX 3094-6574 1 2231 courtyards 5 roof 5952 of 5952 ratio 1.00000
-  gained KPHX 3094-6577 1 15 courtyards 1 roof 2521 of 2521 ratio 1.00000
-  gained KPHX 3092-6574 1 2167 courtyards 1 roof 10228 of 10228 ratio 1.00000
-  gained KPHX 3093-6576 2 1 courtyards 1 roof 17624 of 17624 ratio 1.00000
   gained KPHX 3093-6574 1 23 courtyards 4 roof 48247 of 48247 ratio 1.00000
-  lost SBGR 6079-9291 1 6805 courtyards 0 map 228 units, about 44 m2
+  gained SBGR 6079-9291 1 7377 courtyards 0 (no roof area) map 13
+  gained KPHX 3092-6574 1 2167 courtyards 1 roof 10228 of 10228 ratio 1.00000
+  gained LEMD 8027-6173 3 182 courtyards 4 roof 17292 of 17292 ratio 1.00000
+  gained KPHX 3094-6577 1 15 courtyards 1 roof 2521 of 2521 ratio 1.00000
+  gained SBGR 6079-9291 1 2031 courtyards 1 roof 804 of 804 ratio 1.00000
+  gained KPHX 3093-6576 2 1 courtyards 1 roof 17624 of 17624 ratio 1.00000
+  gained KPHX 3092-6574 2 5 courtyards 4 roof 21262 of 21262 ratio 1.00000
+  gained KPHX 3094-6574 1 2231 courtyards 5 roof 5952 of 5952 ratio 1.00000
   lost SBGR 6079-9291 1 6807 courtyards 0 map 200 units, about 39 m2
   lost SBGR 6079-9291 1 6817 courtyards 0 map 7 units, about 1 m2
+  lost SBGR 6079-9291 1 6805 courtyards 0 map 228 units, about 44 m2
   still undrawn with a courtyard, in a tile with a refusal: []
 -----
 sixteen gained 53 225097 m2; lost 9 5068 m2; of them in full tiles gained 7 3837 lost 9 5068
 fresh gained 9 30085 m2; lost 3 130 m2; of them in full tiles gained 2 245 lost 3 130
 6 roofs off by over 0.1%: [(('KBOS', '4958-6059', 86, 0), 0.877), (('KBOS', '4958-6059', 102, 0), 0.881), (('KBOS', '4958-6059', 109, 0), 0.862), (('KBOS', '4958-6059', 119, 0), 0.815), (('VHHH', '13376-7150', 3, 0), 0.673), (('VHHH', '13377-7149', 18, 0), 0.436)]
+-----2
+before sixteen invalid in tiles with room 69 undrawn parts with ground there 68 [('EDDF', '8582-5552', 4, 0), ('KATL', '4349-6566', 0, 787), ('KBOS', '4959-6058', 3, 0), ('KBOS', '4959-6058', 4, 0), ('KBOS', '4959-6058', 5, 0), ('KBOS', '4959-6058', 6, 0)] | invalid in full tiles 20
+before fresh invalid in tiles with room 10 undrawn parts with ground there 9 [('CYYZ', '4568-5977', 1, 0), ('KPHX', '3092-6574', 1, 2167), ('KPHX', '3092-6574', 2, 5), ('KPHX', '3093-6574', 1, 23), ('KPHX', '3093-6576', 2, 1), ('KPHX', '3094-6574', 1, 2231)] | invalid in full tiles 1
+after sixteen invalid in tiles with room 23 undrawn parts with ground there 22 [('EDDF', '8582-5552', 4, 0), ('KBOS', '4959-6058', 3, 0), ('KBOS', '4959-6058', 4, 0), ('KBOS', '4959-6058', 5, 0), ('KBOS', '4959-6058', 6, 0), ('KBOS', '4959-6058', 6, 1)] | invalid in full tiles 2
+after fresh invalid in tiles with room 2 undrawn parts with ground there 2 [('CYYZ', '4568-5977', 1, 0), ('SBGR', '6076-9289', 8, 0)] | invalid in full tiles 0
+# left.py: what's still refused in tiles with room
+CYYZ 4568-5977 1 0 courtyards 0 map 1680 height 4 base 7 base at or over its roof points 7
+EDDF 8582-5552 4 0 courtyards 0 map 5564 height 8 base 21 base at or over its roof points 4
+KBOS 4959-6058 3 0 courtyards 0 map 15 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 4 0 courtyards 0 map 9 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 5 0 courtyards 0 map 15 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 0 courtyards 0 map 304 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 1 courtyards 0 map 738 height 4 base 7 base at or over its roof points 8
+KBOS 4959-6058 6 2 courtyards 0 map 49 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 3 courtyards 0 map 15 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 4 courtyards 0 map 8 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 5 courtyards 0 map 12 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 6 courtyards 0 map 9 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 7 courtyards 0 map 15 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 8 courtyards 0 map 10 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 9 courtyards 0 map 17 height 4 base 7 base at or over its roof points 4
+KBOS 4959-6058 6 10 courtyards 0 map 7 height 4 base 7 base at or over its roof points 4
+SBGR 6076-9289 8 0 courtyards 0 map 602 height 25 base 29 base at or over its roof points 8
+VHHH 13377-7149 4 0 courtyards 0 map 4356 height 5 base 5 base at or over its roof points 4
+VHHH 13377-7149 5 0 courtyards 0 map 1240 height 5 base 6 base at or over its roof points 4
+VHHH 13377-7149 5 1 courtyards 0 map 338 height 5 base 6 base at or over its roof points 4
+VHHH 13377-7149 5 2 courtyards 0 map 313 height 5 base 6 base at or over its roof points 4
+VHHH 13377-7149 5 3 courtyards 0 map 1023 height 5 base 6 base at or over its roof points 4
+VHHH 13377-7150 4 0 courtyards 0 map 1198 height 5 base 6 base at or over its roof points 4
+VHHH 13377-7150 4 1 courtyards 0 map 302 height 5 base 6 base at or over its roof points 4
+Counter({'base at or over its roof': 24})
