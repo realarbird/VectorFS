@@ -1,0 +1,131 @@
+# low_ground.rs at b7ce6752, tiles of 26 December 2026: elevation z14, map planet 20261220_080001_pt.
+low	12NC	-0.5	taxiways	km2 36.3	called water 17.49: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.05: in the field 0.00, within 50 m of map water 0.03, 200 m 0.05	grass on map water km2 3.23
+low	1AA1	-1.3	runways only	km2 23.9	called water 17.21: map water 94.3%, seasonal 0.0%, land 5.7%	land km2 0.98: in the field 0.00, within 50 m of map water 0.15, 200 m 0.54	grass on map water km2 0.66
+low	65LA	0.0	taxiways	km2 27.0	called water 20.89: map water 3.4%, seasonal 0.0%, land 96.6%	land km2 20.18: in the field 0.00, within 50 m of map water 1.50, 200 m 8.11	grass on map water km2 1.04
+low	BGMQ	-11.7	taxiways	km2 20.7	called water 14.06: map water 82.1%, seasonal 0.0%, land 17.9%	land km2 2.51: in the field 0.02, within 50 m of map water 1.81, 200 m 2.49	grass on map water km2 0.23
+low	CN-0316	-1.0	taxiways	km2 39.4	called water 18.49: map water 95.9%, seasonal 0.0%, land 4.1%	land km2 0.75: in the field 0.03, within 50 m of map water 0.09, 200 m 0.43	grass on map water km2 4.99
+low	CN95	-7.6	runways only	km2 33.5	called water 19.80: map water 2.5%, seasonal 0.0%, land 97.5%	land km2 19.29: in the field 0.00, within 50 m of map water 0.34, 200 m 2.79	grass on map water km2 6.42
+low	CYBB	-21.4	taxiways	km2 28.9	called water 12.72: map water 43.6%, seasonal 0.0%, land 56.4%	land km2 7.18: in the field 0.01, within 50 m of map water 1.44, 200 m 5.75	grass on map water km2 0.62
+low	CYBK	-39.3	taxiways	km2 22.5	called water 16.56: map water 60.6%, seasonal 0.0%, land 39.4%	land km2 6.52: in the field 0.06, within 50 m of map water 0.35, 200 m 1.60	grass on map water km2 0.06
+low	CYCB	-12.4	taxiways	km2 27.4	called water 25.74: map water 31.4%, seasonal 0.0%, land 68.6%	land km2 17.66: in the field 0.06, within 50 m of map water 4.03, 200 m 14.01	grass on map water km2 0.03
+low	CYCO	-8.7	taxiways	km2 25.6	called water 17.21: map water 50.5%, seasonal 0.0%, land 49.5%	land km2 8.53: in the field 0.00, within 50 m of map water 1.26, 200 m 5.01	grass on map water km2 0.17
+low	CYEK	-40.0	taxiways	km2 28.0	called water 27.55: map water 53.6%, seasonal 0.3%, land 46.1%	land km2 12.70: in the field 0.01, within 50 m of map water 3.42, 200 m 9.95	grass on map water km2 0.05
+low	CYIK	-1.2	taxiways	km2 25.7	called water 19.77: map water 87.7%, seasonal 0.0%, land 12.3%	land km2 2.43: in the field 0.00, within 50 m of map water 0.58, 200 m 1.94	grass on map water km2 0.13
+low	CYKO	-23.9	taxiways	km2 28.5	called water 19.19: map water 15.7%, seasonal 0.0%, land 84.3%	land km2 16.18: in the field 0.01, within 50 m of map water 0.88, 200 m 4.04	grass on map water km2 0.00
+low	CYPC	-4.9	taxiways	km2 18.6	called water 18.07: map water 77.8%, seasonal 0.0%, land 22.2%	land km2 4.02: in the field 0.18, within 50 m of map water 0.73, 200 m 2.45	grass on map water km2 0.29
+low	CYPX	-19.3	taxiways	km2 22.4	called water 21.71: map water 33.7%, seasonal 0.2%, land 66.1%	land km2 14.36: in the field 0.00, within 50 m of map water 3.03, 200 m 12.36	grass on map water km2 0.01
+low	CYRT	-19.8	taxiways	km2 31.3	called water 29.58: map water 39.9%, seasonal 0.0%, land 60.0%	land km2 17.76: in the field 0.11, within 50 m of map water 3.41, 200 m 12.07	grass on map water km2 0.77
+low	CYUB	-4.1	taxiways	km2 26.6	called water 25.30: map water 72.1%, seasonal 0.0%, land 27.9%	land km2 7.06: in the field 0.00, within 50 m of map water 3.09, 200 m 6.60	grass on map water km2 0.17
+low	CYUT	-20.1	taxiways	km2 19.0	called water 16.15: map water 70.9%, seasonal 0.0%, land 29.1%	land km2 4.70: in the field 0.00, within 50 m of map water 1.59, 200 m 4.31	grass on map water km2 0.12
+low	CYUX	-18.7	runways only	km2 23.6	called water 22.98: map water 46.8%, seasonal 0.5%, land 52.7%	land km2 12.10: in the field 0.00, within 50 m of map water 2.30, 200 m 8.63	grass on map water km2 0.01
+low	CYYH	-10.5	runways only	km2 18.3	called water 15.09: map water 33.1%, seasonal 0.0%, land 66.9%	land km2 10.09: in the field 0.04, within 50 m of map water 3.01, 200 m 8.65	grass on map water km2 0.20
+low	EHAM	-4.3	taxiways	km2 141.2	called water 109.83: map water 8.1%, seasonal 0.0%, land 91.9%	land km2 100.89: in the field 7.63, within 50 m of map water 28.55, 200 m 82.68	grass on map water km2 1.99
+low	EHLE	-3.7	taxiways	km2 35.6	called water 33.50: map water 2.2%, seasonal 0.0%, land 97.8%	land km2 32.75: in the field 0.98, within 50 m of map water 2.48, 200 m 13.04	grass on map water km2 0.01
+low	EHOW	-3.1	taxiways	km2 25.8	called water 23.36: map water 10.6%, seasonal 0.0%, land 89.4%	land km2 20.89: in the field 0.01, within 50 m of map water 1.37, 200 m 5.77	grass on map water km2 0.03
+low	EHRD	-4.6	taxiways	km2 36.4	called water 28.24: map water 9.7%, seasonal 0.0%, land 90.3%	land km2 25.50: in the field 0.99, within 50 m of map water 12.30, 200 m 24.85	grass on map water km2 0.44
+low	EKAE	-4.7	taxiways	km2 31.8	called water 13.36: map water 53.8%, seasonal 0.0%, land 46.2%	land km2 6.17: in the field 0.00, within 50 m of map water 0.37, 200 m 1.83	grass on map water km2 2.82
+low	EKKL	-0.7	taxiways	km2 22.8	called water 7.03: map water 34.8%, seasonal 0.0%, land 65.2%	land km2 4.58: in the field 0.01, within 50 m of map water 0.66, 200 m 2.77	grass on map water km2 0.78
+low	EPDA	-1.7	taxiways	km2 24.4	called water 18.80: map water 32.6%, seasonal 0.0%, land 67.4%	land km2 12.67: in the field 0.52, within 50 m of map water 0.23, 200 m 0.92	grass on map water km2 0.05
+low	FJDG	-1.4	taxiways	km2 53.0	called water 37.64: map water 98.9%, seasonal 0.0%, land 1.1%	land km2 0.41: in the field 0.25, within 50 m of map water 0.03, 200 m 0.16	grass on map water km2 7.84
+low	FR-0642	-0.3	runways only	km2 28.3	called water 1.11: map water 2.8%, seasonal 0.0%, land 97.2%	land km2 1.08: in the field 0.00, within 50 m of map water 0.07, 200 m 0.52	grass on map water km2 1.73
+low	FR-0821	0.0	runways only	km2 28.5	called water 19.81: map water 95.4%, seasonal 0.1%, land 4.6%	land km2 0.91: in the field 0.00, within 50 m of map water 0.45, 200 m 0.85	grass on map water km2 0.76
+low	HE11	-28.4	taxiways	km2 40.5	called water 39.27: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 39.26: in the field 0.07, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.00
+low	HE30	-9.2	taxiways	km2 54.4	called water 11.66: map water 0.1%, seasonal 0.0%, land 99.9%	land km2 11.65: in the field 1.92, within 50 m of map water 0.01, 200 m 0.05	grass on map water km2 0.03
+low	HL58	-1.9	runways only	km2 26.5	called water 16.24: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 16.24: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.00
+low	HL80	-0.3	taxiways	km2 39.9	called water 9.11: map water 71.5%, seasonal 0.0%, land 28.5%	land km2 2.60: in the field 0.17, within 50 m of map water 0.08, 200 m 0.27	grass on map water km2 1.38
+low	HLZU	-0.7	taxiways	km2 39.7	called water 23.78: map water 67.0%, seasonal 0.0%, land 33.0%	land km2 7.85: in the field 0.00, within 50 m of map water 0.06, 200 m 0.41	grass on map water km2 1.68
+low	HLZW	-0.4	taxiways	km2 37.9	called water 22.14: map water 0.9%, seasonal 0.0%, land 99.1%	land km2 21.95: in the field 1.17, within 50 m of map water 0.00, 200 m 0.07	grass on map water km2 0.18
+low	IT-0129	-5.5	runways only	km2 26.4	called water 24.44: map water 28.8%, seasonal 0.0%, land 71.2%	land km2 17.40: in the field 0.00, within 50 m of map water 1.99, 200 m 6.87	grass on map water km2 0.28
+low	K1B2	-4.7	taxiways	km2 40.5	called water 22.90: map water 76.9%, seasonal 0.0%, land 23.1%	land km2 5.30: in the field 0.43, within 50 m of map water 0.81, 200 m 2.86	grass on map water km2 2.22
+low	K66Y	-1.7	taxiways	km2 26.7	called water 6.86: map water 55.9%, seasonal 0.0%, land 44.1%	land km2 3.02: in the field 0.00, within 50 m of map water 0.68, 200 m 1.99	grass on map water km2 2.22
+low	KBWC	-40.4	taxiways	km2 25.3	called water 24.76: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 24.76: in the field 0.16, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.00
+low	KCLR	-56.3	taxiways	km2 37.8	called water 37.39: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 37.39: in the field 0.36, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.00
+low	KCXL	-1.7	taxiways	km2 38.2	called water 13.07: map water 0.0%, seasonal 0.2%, land 99.8%	land km2 13.04: in the field 0.06, within 50 m of map water 0.02, 200 m 0.17	grass on map water km2 0.02
+low	KGAO	-0.8	taxiways	km2 36.3	called water 20.64: map water 3.9%, seasonal 0.0%, land 96.1%	land km2 19.83: in the field 0.00, within 50 m of map water 0.31, 200 m 2.97	grass on map water km2 2.27
+low	KIPL	-16.8	taxiways	km2 38.0	called water 36.97: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 36.97: in the field 0.43, within 50 m of map water 0.01, 200 m 0.12	grass on map water km2 0.00
+low	KL06	-66.5	taxiways	km2 34.8	called water 32.19: map water 0.1%, seasonal 0.0%, land 99.9%	land km2 32.15: in the field 0.18, within 50 m of map water 0.09, 200 m 0.74	grass on map water km2 0.00
+low	KL09	-1.7	taxiways	km2 34.7	called water 9.40: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 9.40: in the field 0.00, within 50 m of map water 0.01, 200 m 0.15	grass on map water km2 0.00
+low	KMSY	-0.9	taxiways	km2 71.9	called water 27.65: map water 5.2%, seasonal 0.0%, land 94.8%	land km2 26.21: in the field 1.80, within 50 m of map water 1.56, 200 m 8.62	grass on map water km2 8.00
+low	KNBG	-0.8	taxiways	km2 72.1	called water 30.47: map water 2.4%, seasonal 0.0%, land 97.6%	land km2 29.74: in the field 0.00, within 50 m of map water 1.28, 200 m 7.45	grass on map water km2 9.15
+low	KNJK	-14.7	taxiways	km2 67.7	called water 65.81: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 65.78: in the field 3.06, within 50 m of map water 0.02, 200 m 0.19	grass on map water km2 0.00
+low	KSAS	-37.8	taxiways	km2 37.7	called water 34.96: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 34.96: in the field 0.02, within 50 m of map water 0.00, 200 m 0.03	grass on map water km2 0.00
+low	KTRM	-41.0	taxiways	km2 49.8	called water 48.23: map water 0.2%, seasonal 0.0%, land 99.8%	land km2 48.16: in the field 6.81, within 50 m of map water 0.20, 200 m 1.97	grass on map water km2 0.00
+low	LGEP	-1.9	runways only	km2 22.5	called water 11.16: map water 3.4%, seasonal 0.0%, land 96.6%	land km2 10.79: in the field 0.00, within 50 m of map water 0.17, 200 m 1.24	grass on map water km2 0.04
+low	LIDR	-1.2	taxiways	km2 27.5	called water 23.86: map water 7.3%, seasonal 0.0%, land 92.7%	land km2 22.13: in the field 0.29, within 50 m of map water 0.71, 200 m 4.02	grass on map water km2 0.00
+low	LIDV	-1.0	taxiways	km2 27.1	called water 3.43: map water 0.4%, seasonal 0.0%, land 99.6%	land km2 3.42: in the field 0.00, within 50 m of map water 0.06, 200 m 0.48	grass on map water km2 0.17
+low	LLEY	-59.5	taxiways	km2 26.6	called water 25.30: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 25.29: in the field 0.00, within 50 m of map water 0.03, 200 m 0.31	grass on map water km2 0.00
+low	LLMZ	-379.8	taxiways	km2 39.3	called water 38.72: map water 2.5%, seasonal 0.0%, land 97.4%	land km2 37.73: in the field 0.00, within 50 m of map water 0.33, 200 m 1.64	grass on map water km2 0.00
+low	LTCB	0.0	taxiways	km2 41.0	called water 25.14: map water 95.0%, seasonal 0.0%, land 5.0%	land km2 1.26: in the field 1.03, within 50 m of map water 0.40, 200 m 0.94	grass on map water km2 0.18
+low	MYCA	-0.8	taxiways	km2 39.6	called water 13.24: map water 91.6%, seasonal 0.0%, land 8.4%	land km2 1.12: in the field 0.00, within 50 m of map water 0.14, 200 m 0.34	grass on map water km2 2.93
+low	OI1C	-21.2	runways only	km2 34.5	called water 34.11: map water 0.2%, seasonal 0.0%, land 99.8%	land km2 34.05: in the field 0.00, within 50 m of map water 0.04, 200 m 0.29	grass on map water km2 0.03
+low	OIGG	-16.2	taxiways	km2 45.4	called water 44.35: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 44.34: in the field 1.20, within 50 m of map water 0.01, 200 m 0.14	grass on map water km2 0.00
+low	OING	-15.2	taxiways	km2 61.2	called water 49.15: map water 0.8%, seasonal 0.0%, land 99.2%	land km2 48.77: in the field 1.20, within 50 m of map water 0.14, 200 m 0.73	grass on map water km2 0.00
+low	OINJ	-21.4	taxiways	km2 34.7	called water 34.29: map water 52.7%, seasonal 0.0%, land 47.3%	land km2 16.22: in the field 0.00, within 50 m of map water 0.27, 200 m 1.53	grass on map water km2 0.00
+low	OINN	-21.6	taxiways	km2 46.2	called water 31.77: map water 37.4%, seasonal 0.0%, land 62.6%	land km2 19.89: in the field 0.21, within 50 m of map water 0.53, 200 m 2.51	grass on map water km2 0.07
+low	OINR	-21.3	taxiways	km2 45.9	called water 33.76: map water 57.1%, seasonal 0.0%, land 42.9%	land km2 14.48: in the field 0.14, within 50 m of map water 0.31, 200 m 1.40	grass on map water km2 0.02
+low	OMAS	0.0	taxiways	km2 44.2	called water 38.41: map water 95.8%, seasonal 0.0%, land 4.2%	land km2 1.60: in the field 0.07, within 50 m of map water 0.28, 200 m 0.93	grass on map water km2 2.05
+low	OMRS	-7.5	taxiways	km2 29.1	called water 5.94: map water 18.7%, seasonal 0.0%, land 81.3%	land km2 4.83: in the field 0.21, within 50 m of map water 0.30, 200 m 0.95	grass on map water km2 0.67
+low	RJBK	-0.3	taxiways	km2 36.5	called water 15.00: map water 48.0%, seasonal 0.0%, land 52.0%	land km2 7.80: in the field 0.10, within 50 m of map water 0.80, 200 m 3.39	grass on map water km2 4.33
+low	RJOF	-1.7	taxiways	km2 24.7	called water 7.63: map water 6.2%, seasonal 0.0%, land 93.8%	land km2 7.16: in the field 0.00, within 50 m of map water 0.40, 200 m 2.02	grass on map water km2 0.62
+low	RJOI	-1.3	taxiways	km2 49.2	called water 31.23: map water 88.6%, seasonal 0.0%, land 11.4%	land km2 3.57: in the field 0.01, within 50 m of map water 0.43, 200 m 1.28	grass on map water km2 3.40
+low	RKPE	-5.0	taxiways	km2 24.0	called water 3.48: map water 94.7%, seasonal 0.0%, land 5.3%	land km2 0.18: in the field 0.01, within 50 m of map water 0.07, 200 m 0.16	grass on map water km2 2.58
+low	RKSI	0.0	taxiways	km2 94.3	called water 27.09: map water 73.2%, seasonal 0.0%, land 26.8%	land km2 7.26: in the field 2.90, within 50 m of map water 0.46, 200 m 2.04	grass on map water km2 10.25
+low	RPMG	0.0	taxiways	km2 35.1	called water 18.76: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.01: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 3.77
+low	SEMX	-0.2	runways only	km2 23.9	called water 7.18: map water 37.3%, seasonal 0.0%, land 62.7%	land km2 4.50: in the field 0.00, within 50 m of map water 0.74, 200 m 1.91	grass on map water km2 3.40
+low	UATG	-22.3	taxiways	km2 41.6	called water 40.42: map water 0.5%, seasonal 0.0%, land 99.5%	land km2 40.20: in the field 2.54, within 50 m of map water 0.64, 200 m 4.00	grass on map water km2 0.00
+low	UATZ	-25.3	taxiways	km2 34.3	called water 33.78: map water 2.5%, seasonal 0.0%, land 97.5%	land km2 32.93: in the field 0.18, within 50 m of map water 0.22, 200 m 1.28	grass on map water km2 0.00
+low	UBBI	-7.8	taxiways	km2 41.4	called water 31.82: map water 6.3%, seasonal 0.0%, land 93.7%	land km2 29.80: in the field 0.00, within 50 m of map water 0.30, 200 m 2.02	grass on map water km2 0.04
+low	UB14	-6.8	taxiways	km2 41.8	called water 40.85: map water 0.5%, seasonal 0.0%, land 99.5%	land km2 40.64: in the field 4.13, within 50 m of map water 0.27, 200 m 1.59	grass on map water km2 0.00
+low	UBBB	-7.0	taxiways	km2 69.3	called water 33.93: map water 0.1%, seasonal 0.0%, land 99.9%	land km2 33.91: in the field 10.14, within 50 m of map water 0.04, 200 m 0.49	grass on map water km2 0.07
+low	UBBL	-19.8	taxiways	km2 43.7	called water 40.39: map water 0.9%, seasonal 0.0%, land 99.1%	land km2 40.01: in the field 0.55, within 50 m of map water 0.22, 200 m 1.46	grass on map water km2 0.00
+low	UEST	-0.6	taxiways	km2 23.7	called water 12.06: map water 40.3%, seasonal 0.0%, land 59.7%	land km2 7.20: in the field 0.13, within 50 m of map water 1.45, 200 m 4.62	grass on map water km2 0.15
+low	UOHH	-0.4	taxiways	km2 31.0	called water 15.65: map water 56.3%, seasonal 0.0%, land 43.7%	land km2 6.83: in the field 0.64, within 50 m of map water 1.04, 200 m 3.55	grass on map water km2 0.35
+low	URWA	-22.6	taxiways	km2 34.3	called water 33.08: map water 3.3%, seasonal 0.0%, land 96.7%	land km2 31.98: in the field 3.26, within 50 m of map water 0.49, 200 m 2.57	grass on map water km2 0.00
+low	USDB	-7.9	taxiways	km2 38.1	called water 37.11: map water 21.0%, seasonal 2.8%, land 76.2%	land km2 28.28: in the field 0.23, within 50 m of map water 2.04, 200 m 9.03	grass on map water km2 0.01
+low	USMM	-3.1	taxiways	km2 36.2	called water 28.87: map water 2.9%, seasonal 0.0%, land 97.1%	land km2 28.02: in the field 1.24, within 50 m of map water 1.83, 200 m 6.26	grass on map water km2 0.00
+low	UT1J	-16.3	taxiways	km2 42.9	called water 42.12: map water 5.1%, seasonal 0.8%, land 94.1%	land km2 39.62: in the field 0.00, within 50 m of map water 0.12, 200 m 0.63	grass on map water km2 0.00
+low	VYTD	-2.2	taxiways	km2 48.5	called water 22.65: map water 76.8%, seasonal 0.0%, land 23.2%	land km2 5.26: in the field 0.00, within 50 m of map water 0.02, 200 m 0.08	grass on map water km2 3.31
+low	YSWK	-0.1	taxiways	km2 39.6	called water 9.22: map water 16.4%, seasonal 0.0%, land 83.6%	land km2 7.71: in the field 0.00, within 50 m of map water 0.43, 200 m 2.21	grass on map water km2 2.97
+coastal	YMRY	3.4	taxiways	km2 35.3	called water 15.42: map water 99.3%, seasonal 0.0%, land 0.7%	land km2 0.11: in the field 0.00, within 50 m of map water 0.04, 200 m 0.08	grass on map water km2 2.32
+coastal	YMPC	2.4	taxiways	km2 33.5	called water 10.40: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 2.80
+coastal	YMHB	3.7	taxiways	km2 28.9	called water 7.20: map water 98.8%, seasonal 0.0%, land 1.2%	land km2 0.09: in the field 0.00, within 50 m of map water 0.04, 200 m 0.06	grass on map water km2 3.96
+coastal	YMER	1.8	taxiways	km2 34.4	called water 14.88: map water 97.9%, seasonal 0.0%, land 2.1%	land km2 0.31: in the field 0.02, within 50 m of map water 0.07, 200 m 0.24	grass on map water km2 4.10
+coastal	YMES	4.3	taxiways	km2 59.2	called water 0.84: map water 0.9%, seasonal 0.0%, land 99.1%	land km2 0.83: in the field 0.00, within 50 m of map water 0.00, 200 m 0.02	grass on map water km2 0.14
+coastal	WSSS	4.6	taxiways	km2 119.6	called water 46.48: map water 72.3%, seasonal 0.0%, land 27.7%	land km2 12.89: in the field 1.92, within 50 m of map water 0.85, 200 m 4.54	grass on map water km2 15.10
+coastal	SBBZ	4.6	taxiways	km2 45.8	called water 5.85: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.02: in the field 0.00, within 50 m of map water 0.00, 200 m 0.01	grass on map water km2 3.08
+coastal	SBCB	4.5	taxiways	km2 30.4	called water 0.49: map water 95.9%, seasonal 0.0%, land 4.1%	land km2 0.02: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 13.26
+coastal	SBFL	4.9	taxiways	km2 56.3	called water 5.02: map water 95.6%, seasonal 0.0%, land 4.4%	land km2 0.22: in the field 0.00, within 50 m of map water 0.02, 200 m 0.07	grass on map water km2 8.28
+coastal	SBGL	3.4	taxiways	km2 81.3	called water 20.76: map water 99.0%, seasonal 0.0%, land 1.0%	land km2 0.20: in the field 0.03, within 50 m of map water 0.14, 200 m 0.18	grass on map water km2 14.57
+coastal	SBJR	3.0	taxiways	km2 30.4	called water 3.42: map water 94.9%, seasonal 0.0%, land 5.1%	land km2 0.17: in the field 0.00, within 50 m of map water 0.09, 200 m 0.15	grass on map water km2 4.58
+coastal	SBPA	3.4	taxiways	km2 35.9	called water 0.82: map water 82.6%, seasonal 0.4%, land 17.0%	land km2 0.14: in the field 0.06, within 50 m of map water 0.01, 200 m 0.03	grass on map water km2 1.91
+coastal	SBRJ	2.7	taxiways	km2 45.7	called water 18.43: map water 99.5%, seasonal 0.0%, land 0.5%	land km2 0.08: in the field 0.00, within 50 m of map water 0.07, 200 m 0.08	grass on map water km2 11.54
+coastal	SBVT	4.0	taxiways	km2 47.4	called water 10.12: map water 35.6%, seasonal 0.0%, land 64.4%	land km2 6.51: in the field 0.27, within 50 m of map water 0.16, 200 m 0.90	grass on map water km2 2.69
+coastal	RKPK	2.4	taxiways	km2 32.0	called water 1.92: map water 7.9%, seasonal 0.0%, land 92.1%	land km2 1.77: in the field 0.28, within 50 m of map water 0.10, 200 m 0.37	grass on map water km2 1.05
+coastal	RKJM	3.7	taxiways	km2 36.4	called water 14.52: map water 84.9%, seasonal 0.0%, land 15.1%	land km2 2.19: in the field 0.00, within 50 m of map water 0.39, 200 m 1.30	grass on map water km2 5.39
+coastal	KXMR	2.9	taxiways	km2 41.6	called water 3.13: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 2.82
+coastal	KX51	1.8	taxiways	km2 29.3	called water 0.01: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 0.01: in the field 0.00, within 50 m of map water 0.00, 200 m 0.01	grass on map water km2 0.28
+coastal	KX50	3.0	taxiways	km2 27.5	called water 0.00: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 1.02
+coastal	KX10	3.1	taxiways	km2 28.7	called water 0.00: map water 0.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.25
+coastal	PCIS	2.7	taxiways	km2 35.8	called water 17.79: map water 99.2%, seasonal 0.0%, land 0.8%	land km2 0.14: in the field 0.00, within 50 m of map water 0.10, 200 m 0.14	grass on map water km2 14.73
+coastal	TFFR	1.5	taxiways	km2 49.6	called water 2.28: map water 98.9%, seasonal 0.0%, land 1.1%	land km2 0.03: in the field 0.00, within 50 m of map water 0.00, 200 m 0.02	grass on map water km2 3.50
+coastal	TFFJ	1.2	taxiways	km2 32.5	called water 13.12: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.01: in the field 0.00, within 50 m of map water 0.01, 200 m 0.01	grass on map water km2 8.01
+coastal	TFFM	4.0	taxiways	km2 49.8	called water 25.89: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.01: in the field 0.00, within 50 m of map water 0.00, 200 m 0.01	grass on map water km2 3.06
+coastal	TFFG	2.1	taxiways	km2 32.4	called water 9.05: map water 99.1%, seasonal 0.0%, land 0.9%	land km2 0.08: in the field 0.00, within 50 m of map water 0.05, 200 m 0.08	grass on map water km2 4.90
+coastal	TFFF	3.0	taxiways	km2 50.4	called water 7.76: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.02: in the field 0.02, within 50 m of map water 0.00, 200 m 0.02	grass on map water km2 12.05
+coastal	FR-0657	2.1	runways only	km2 28.2	called water 0.06: map water 1.3%, seasonal 0.0%, land 98.7%	land km2 0.06: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.17
+coastal	FR-0615	4.1	taxiways	km2 26.7	called water 9.49: map water 99.8%, seasonal 0.0%, land 0.2%	land km2 0.02: in the field 0.00, within 50 m of map water 0.01, 200 m 0.02	grass on map water km2 0.48
+coastal	MWCR	1.8	taxiways	km2 32.0	called water 5.61: map water 97.3%, seasonal 0.0%, land 2.7%	land km2 0.15: in the field 0.00, within 50 m of map water 0.09, 200 m 0.11	grass on map water km2 5.71
+coastal	MWCB	0.6	taxiways	km2 31.8	called water 21.76: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 4.16
+coastal	RJOC	1.8	taxiways	km2 47.7	called water 28.99: map water 49.3%, seasonal 0.0%, land 50.7%	land km2 14.70: in the field 0.06, within 50 m of map water 0.69, 200 m 4.21	grass on map water km2 2.50
+coastal	RJOH	3.0	taxiways	km2 47.6	called water 24.73: map water 90.8%, seasonal 0.0%, land 9.2%	land km2 2.27: in the field 0.15, within 50 m of map water 0.55, 200 m 1.95	grass on map water km2 2.33
+coastal	RJOS	1.8	taxiways	km2 49.2	called water 24.18: map water 72.7%, seasonal 0.0%, land 27.3%	land km2 6.61: in the field 0.22, within 50 m of map water 0.57, 200 m 2.47	grass on map water km2 3.79
+coastal	RJOZ	3.7	taxiways	km2 37.0	called water 19.65: map water 83.1%, seasonal 0.0%, land 16.9%	land km2 3.33: in the field 0.00, within 50 m of map water 0.31, 200 m 1.45	grass on map water km2 2.02
+coastal	RJKA	4.3	taxiways	km2 41.7	called water 23.70: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.03: in the field 0.01, within 50 m of map water 0.02, 200 m 0.03	grass on map water km2 3.14
+coastal	RJKN	4.3	taxiways	km2 56.2	called water 29.16: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 4.72
+coastal	RJDU	1.2	taxiways	km2 38.0	called water 14.77: map water 88.7%, seasonal 0.0%, land 11.3%	land km2 1.66: in the field 0.87, within 50 m of map water 0.28, 200 m 1.14	grass on map water km2 4.32
+coastal	RJGG	4.6	taxiways	km2 60.5	called water 53.00: map water 90.5%, seasonal 0.0%, land 9.5%	land km2 5.06: in the field 3.30, within 50 m of map water 0.62, 200 m 2.41	grass on map water km2 0.61
+coastal	RJFS	1.8	taxiways	km2 50.4	called water 43.63: map water 73.9%, seasonal 0.0%, land 26.1%	land km2 11.37: in the field 0.72, within 50 m of map water 3.69, 200 m 10.90	grass on map water km2 3.75
+coastal	RJFU	4.3	taxiways	km2 50.6	called water 37.53: map water 97.6%, seasonal 0.0%, land 2.4%	land km2 0.90: in the field 0.34, within 50 m of map water 0.19, 200 m 0.65	grass on map water km2 5.22
+typed	KBOS	4.3	taxiways	km2 81.8	called water 25.29: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.04: in the field 0.00, within 50 m of map water 0.03, 200 m 0.04	grass on map water km2 16.69
+typed	KJFK	3.7	taxiways	km2 103.5	called water 11.83: map water 96.9%, seasonal 0.0%, land 3.1%	land km2 0.36: in the field 0.00, within 50 m of map water 0.17, 200 m 0.35	grass on map water km2 18.51
+ok
