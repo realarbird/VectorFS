@@ -226,3 +226,17 @@ At `08ab2890`, `m8-runs/runway-attitude-gates.txt` and `runway-attitude-w2-w9.tx
 - **To stand there too the start would need a bank,** and the start has no field for one. I'd leave it: it's 1 start in 3,000, and the slope itself comes from how crossing runways are blended.
 - **Less slope across than that still leaves a small roll** onto the low wheel. I haven't measured how many starts have one.
 - **`start_check.rs`** now reads the ground's height under the wheels from the start's height, pitch and weight. It's within 5 mm at the built-in runways, and a start 8 cm high reads 8 cm high.
+
+## What watches for weight on the wheels (asked for by the lead)
+
+A start's wheels now carry weight from the first snapshot. By reading every use of the wheels' loads in the code:
+
+| What watches | What changes at a start |
+| --- | --- |
+| **The sound** | It knocks when a wheel's load rises past 50 N. The level start did that with all three wheels, so every runway start began with a touchdown's thud. Now there's none. A new test holds it, on both airplanes, cold and at idle |
+| **The autopilot's refusal** | None. It refuses with weight on the wheels or under 26 m/s, and a start is under that either way. Its message is "the wheels are on the ground", now from the first tick |
+| **The flight summary's airspeed line** | It says "Ground" from the first snapshot. It could say "Approach" for the first tick or so |
+| **The drawn gear** | Its legs are pressed in from the first picture, where they were hanging |
+| **The developer panel** | "On the ground: yes" from the first snapshot |
+| **The recorder** | None. A recording holds its own first state, so old ones replay as they were flown. The tests that record a runway start and replay it pass |
+| **The landing's figures** | There are none in the app: nothing but the sound watches for a touchdown |

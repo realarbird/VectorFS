@@ -1666,6 +1666,45 @@ mod tests {
         failures
     }
 
+    /// What watches for a wheel meeting the ground, the sound's touchdown above all, hears none in a runway
+    /// start: every wheel has its load from the first snapshot and keeps it. A level start, as they all
+    /// were before docs/design/m8-runway-start-attitude.md, touches down with all three.
+    #[test]
+    fn a_runway_start_has_its_weight_on_its_wheels_and_never_touches_down() {
+        /// The load at which vfs-audio's synthesizer hears a wheel touch, N.
+        const CONTACT_N: f64 = 50.0;
+        for (model, condition) in [Model::Systems, Model::M7GroundWind].into_iter().flat_map(|m| {
+            [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark].map(|c| (m, c))
+        }) {
+            let aircraft = model.aircraft();
+            let (surface, start) = on_a_runway(&aircraft);
+            let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+            let altitude_msl = surface.sample(start.lat, start.lon).height_msl + wheels;
+            let level = InitialCondition { altitude_msl, flight_path: None, ..start };
+            let touchdowns = |start: &InitialCondition| {
+                let (mut engine, _) =
+                    engine(environment(&surface), start, condition, model).expect("an engine");
+                let first = engine.snapshot().expect("a snapshot").sensors;
+                let (mut loads, mut touched) = (first.gear_loads, 0);
+                for _ in 0..240 {
+                    let now = engine.step().expect("a step");
+                    assert!(!now.paused, "{model:?}, {condition:?}: {:?}", engine.pause_reason);
+                    let now = now.sensors.gear_loads;
+                    touched += loads
+                        .iter()
+                        .zip(now)
+                        .filter(|(was, is)| **was < CONTACT_N && *is >= CONTACT_N)
+                        .count();
+                    loads = now;
+                }
+                (first.weight_on_wheels, touched)
+            };
+            assert_eq!(touchdowns(&start), (true, 0), "{model:?}, {condition:?}");
+            let (weight, touched) = touchdowns(&level);
+            assert!(!weight && touched >= 3, "level, {model:?}, {condition:?}: {weight} {touched}");
+        }
+    }
+
     /// Gate W2's worst wind for a few seconds, on the players' airplane and on M7's ground: a start stays
     /// where it was put, and one that begins at the wind's speed doesn't (gate W8).
     #[test]
