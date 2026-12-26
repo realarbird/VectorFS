@@ -2984,9 +2984,10 @@ fn a_bridge_stands_clear_of_the_river_it_crosses() {
     assert!(!on_deck.is_empty() && on_deck.iter().all(|&h| h >= top - 1e-3), "{feet:?}");
 }
 
-/// A tile whose buildings leave room for only part of its bridge's deck keeps all it built: the
-/// deck stops where the triangles run out, counted as limited, and the buildings and the bridge's
-/// road stay (Antigravity's review: the first version let the limit fail the whole tile).
+/// A tile whose buildings leave room for only some of its bridges' decks keeps all it built: the
+/// decks stop where the triangles run out, counted as limited, and the buildings and the bridges'
+/// roads stay (Antigravity's review: the first version let the limit fail the whole tile). The
+/// buildings leave 8 192 triangles, so it takes 40 bridges.
 #[test]
 fn a_deck_past_the_tiles_triangles_stops_without_losing_the_tile() {
     let s = surface(10.0);
@@ -3010,20 +3011,25 @@ fn a_deck_past_the_tiles_triangles_stops_without_losing_the_tile() {
     let mut one = decode_tile(key(), "test", &[]).unwrap();
     tower(&mut one);
     let each = build_buildings(&one, &s).unwrap().triangles();
-    let towers = (MAX_TILE_TRIANGLES - 60) / each;
+    let towers = (MAX_TILE_TRIANGLES - 8_192) / each;
     let mut t = decode_tile(key(), "test", &[]).unwrap();
     for _ in 0..towers {
         tower(&mut t);
     }
-    // A river 2 000 units wide, some 900 m: its deck takes some 400 triangles.
+    // A river 2 000 units wide, some 900 m: a deck over it takes some 400 triangles.
     river(&mut t, (-64, 1000), (4160, 3000));
-    road(&mut t, "primary", &[(2048, 200), (2048, 3900)], Some("bridge"));
+    for i in 0..40 {
+        road(&mut t, "primary", &[(100 + 100 * i, 200), (100 + 100 * i, 3900)], Some("bridge"));
+    }
     let m = build_buildings(&t, &s).unwrap();
-    assert!(MAX_TILE_TRIANGLES - towers * each < 60 + each, "{each} triangles a tower");
     assert_eq!(m.stats.buildings, towers);
     assert!(m.stats.decks > 0 && m.stats.limited >= 1, "{:?}", m.stats);
-    assert!(m.triangles() <= MAX_TILE_TRIANGLES);
-    assert_eq!(m.road_stats.bridges, 1, "{:?}", m.road_stats);
+    assert!(
+        m.triangles() <= MAX_TILE_TRIANGLES && m.triangles() > MAX_TILE_TRIANGLES - 60,
+        "{}",
+        m.triangles()
+    );
+    assert_eq!(m.road_stats.bridges, 40, "{:?}", m.road_stats);
     assert!(m.roads.iter().any(|r| r.bridge()));
 }
 
@@ -7005,4 +7011,69 @@ fn time_and_count_the_cached_tiles_builds() {
     }
     eprintln!("one by one: {} builds", settle(&link));
     link.shutdown();
+}
+
+/// A tile of `houses` round sheds of some 80 m² each, then one hall of 40 000 m², last in the map's
+/// order, and a pond.
+fn crowded(houses: usize) -> VectorTile {
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    let mut building = |exterior: Vec<Point>| {
+        t.buildings.push(VectorFeature {
+            id: None,
+            ordinal: t.buildings.len() as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]),
+            attributes: Building { render_height: Some(8.0), ..Building::default() },
+        });
+    };
+    for i in 0..houses {
+        let (x, y) = (100 + 30 * (i % 100) as i32, 100 + 30 * (i / 100) as i32);
+        building(
+            (0..32)
+                .map(|k| {
+                    let a = f64::from(k) * std::f64::consts::TAU / 32.0;
+                    Point { x: x + (11.0 * a.cos()).round() as i32, y: y - (11.0 * a.sin()).round() as i32 }
+                })
+                .collect(),
+        );
+    }
+    building(ring(&[(3300, 3300), (3700, 3300), (3700, 3700), (3300, 3700)]));
+    river(&mut t, (3300, 200), (3900, 900));
+    t
+}
+
+/// Where a tile's buildings don't all fit, the smallest are left out, whatever their order in the
+/// map, and the water still has its room (docs/design/m8-full-tiles.md).
+#[test]
+fn a_full_tile_leaves_out_its_smallest_buildings_and_keeps_its_water() {
+    let s = surface(10.0);
+    let few = crowded(1);
+    let m = build_buildings(&few, &s).unwrap();
+    let shed = m.parts[0].roof_triangles + m.parts[0].floor_triangles + m.parts[0].wall_triangles;
+    let hall = m.water_first / 3 - shed;
+    let water = m.stats.water;
+    assert!(water > 0 && m.parts.len() == 2, "{:?}", m.stats);
+    let room = MAX_TILE_TRIANGLES - 8_192;
+
+    // As many sheds as fit beside the hall: nothing is left out.
+    let fit = (room - hall) / shed;
+    let m = build_buildings(&crowded(fit), &s).unwrap();
+    assert_eq!((m.stats.buildings, m.stats.limited, m.stats.water), (fit + 1, 0, water));
+
+    // Twice as many: the hall stays, last in the map as it is, and the pond.
+    let m = build_buildings(&crowded(2 * fit), &s).unwrap();
+    assert!(m.parts.iter().any(|p| p.ordinal as usize == 2 * fit), "the hall is gone");
+    assert_eq!((m.stats.buildings + m.stats.limited, m.stats.invalid), (2 * fit + 1, 0));
+    assert_eq!((m.stats.polygons, m.stats.water), (m.parts.len(), water));
+    // No more than they may keep, and not one shed fewer than fits.
+    assert!((room - shed + 1..=room).contains(&(m.water_first / 3)), "{} of {room}", m.water_first / 3);
+    // Each part's triangles are still where the part says.
+    let mut at = 0;
+    let mut parts: Vec<_> = m.parts.iter().collect();
+    parts.sort_by_key(|p| p.first_index);
+    for p in parts {
+        assert_eq!(p.first_index, at);
+        at += 3 * (p.roof_triangles + p.floor_triangles + p.wall_triangles + p.plant_triangles);
+    }
+    assert_eq!(at, m.water_first);
 }
