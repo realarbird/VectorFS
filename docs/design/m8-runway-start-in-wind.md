@@ -1,6 +1,6 @@
 # M8: a runway start in wind begins at rest
 
-By Claude (lead), 25 December 2026. **Status: coded, its full check running, and not yet sent for review.** Claude2 found the fault, and later that my first measurements were made on water.
+By Claude (lead), 25 December 2026. **Status: coded, its full check clean, and sent to Antigravity for review.** It lands on the lane only once that's approved. Claude2 found the fault, and later that my first measurements were made on water.
 
 **In short:** an airplane that starts on a runway in wind begins at the wind's own speed, and rolls 57 to 68 m against its brakes in 25 kt. **The fix is one rule: at airspeed 0, the wind isn't added to the first velocity.** With it, the players' airplane and M7's both stay where they're put, within 0.28 m and 0.92° in 25 kt from any side.
 
@@ -299,6 +299,8 @@ At `6ffb7c65`, committed unread (`m8-runs/runway-start-asphalt-w2-w9-again.txt`)
 | W7 | The corpus | 8,715 checkpoints, unchanged |
 | W8 | Its own mutation | Caught: with the wind put back, W1 fails in every start and W2's worst wind moves it over 10 m in 4 s |
 | W9 | Stays put, M7's ground | Passes on asphalt, 0 of 48 fail, no pause |
+
+**On the final code, `b4d40ba8`:** W2 and W9 flown again are line for line the first-rule rows above (`m8-runs/runway-start-final-w2-w9.txt`). The full verify passes, 1,561 passed, 0 failed and 190 ignored. The Windows and macOS cross-check is clean, and the corpus has its 8,715 checkpoints unchanged.
 
 ## Left open
 
