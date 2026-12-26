@@ -1,0 +1,71 @@
+# C1, C3, C4 and C9 to C11, 4c498fc8 against 71639862, by judge10.py
+KBOS meshes 162 that fit 162
+KJAC meshes 162 that fit 162
+KSFO meshes 18 that fit 18
+KORD meshes 50 that fit 50
+EDDF meshes 60 that fit 60
+YSSY meshes 24 that fit 24
+KJFK 4832-6162 Near: left out 2333 then 3744 of 10329, 31% then 14% of the ground, 6.8% of the volume; of 20 m or more 0, of 50 0, tallest 7 m, biggest 74 m²; hanging 0, and 0 by their own size alone; triangles 123822
+KJFK 4835-6162 Near: left out 598 then 1783 of 7935, 13% then 5% of the ground, 2.6% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 38 m²; hanging 0, and 0 by their own size alone; triangles 123447
+KJFK meshes 40 that fit 38
+KLAX 2805-6547 Near: left out 1626 then 3121 of 7243, 47% then 14% of the ground, 9.6% of the volume; of 20 m or more 0, of 50 0, tallest 8 m, biggest 155 m²; hanging 0, and 0 by their own size alone; triangles 123076
+KLAX 2805-6547 Far: left out 659 then 1928 of 6363, 27% then 10% of the ground, 6.7% of the volume; of 20 m or more 0, of 50 0, tallest 8 m, biggest 155 m²; hanging 0, and 0 by their own size alone; triangles 123076
+KLAX 2805-6548 Near: left out 1576 then 2994 of 7404, 39% then 15% of the ground, 10.6% of the volume; of 20 m or more 0, of 50 0, tallest 9 m, biggest 170 m²; hanging 0, and 0 by their own size alone; triangles 122913
+KLAX 2805-6548 Far: left out 584 then 1663 of 6551, 19% then 9% of the ground, 6.4% of the volume; of 20 m or more 0, of 50 0, tallest 7 m, biggest 138 m²; hanging 0, and 0 by their own size alone; triangles 122936
+KLAX meshes 20 that fit 16
+EGLL meshes 40 that fit 40
+RJTT 14551-6457 Near: left out 5426 then 6899 of 13194, 49% then 18% of the ground, 16.6% of the volume; of 20 m or more 1, of 50 0, tallest 33 m, biggest 60 m²; hanging 0, and 0 by their own size alone; triangles 123913
+RJTT 14551-6457 Far: left out 665 then 1043 of 9019, 17% then 4% of the ground, 3.4% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 58 m²; hanging 0, and 0 by their own size alone; triangles 123922
+RJTT 14551-6458 Near: left out 9688 then 11440 of 17443, 62% then 30% of the ground, 22.9% of the volume; of 20 m or more 4, of 50 0, tallest 27 m, biggest 103 m²; hanging 0, and 0 by their own size alone; triangles 123583
+RJTT 14551-6458 Far: left out 3414 then 4292 of 11645, 35% then 15% of the ground, 11.5% of the volume; of 20 m or more 0, of 50 0, tallest 6 m, biggest 103 m²; hanging 0, and 0 by their own size alone; triangles 123579
+RJTT 14551-6459 Near: left out 1525 then 2406 of 8882, 13% then 6% of the ground, 5.5% of the volume; of 20 m or more 0, of 50 0, tallest 17 m, biggest 51 m²; hanging 0, and 0 by their own size alone; triangles 124854
+RJTT 14551-6460 Near: left out 724 then 1484 of 8065, 19% then 3% of the ground, 3.2% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 32 m²; hanging 0, and 0 by their own size alone; triangles 123610
+RJTT meshes 40 that fit 34
+KATL meshes 24 that fit 24
+EHAM meshes 96 that fit 96
+OMDB meshes 24 that fit 24
+VHHH meshes 18 that fit 18
+KMEM meshes 32 that fit 32
+KDEN meshes 48 that fit 48
+KDFW meshes 50 that fit 50
+KSEA meshes 24 that fit 24
+LFPG meshes 48 that fit 48
+WSSS meshes 24 that fit 24
+SBSP 6068-9297 Near: left out 853 then 2302 of 6520, 24% then 7% of the ground, 2.7% of the volume; of 20 m or more 7, of 50 0, tallest 47 m, biggest 160 m²; hanging 0, and 0 by their own size alone; triangles 123693
+SBSP 6068-9297 Far: left out 134 then 910 of 5399, 4% then 4% of the ground, 1.4% of the volume; of 20 m or more 0, of 50 0, tallest 9 m, biggest 136 m²; hanging 0, and 0 by their own size alone; triangles 123700
+SBSP 6068-9298 Near: left out 4766 then 6744 of 11106, 49% then 25% of the ground, 12.0% of the volume; of 20 m or more 1, of 50 0, tallest 28 m, biggest 237 m²; hanging 0, and 0 by their own size alone; triangles 123331
+SBSP 6068-9298 Far: left out 2724 then 4236 of 8839, 35% then 21% of the ground, 10.0% of the volume; of 20 m or more 0, of 50 0, tallest 11 m, biggest 235 m²; hanging 0, and 0 by their own size alone; triangles 123340
+SBSP 6069-9297 Near: left out 8629 then 10849 of 14876, 65% then 37% of the ground, 17.3% of the volume; of 20 m or more 8, of 50 3, tallest 60 m, biggest 293 m²; hanging 0, and 0 by their own size alone; triangles 123125
+SBSP 6069-9297 Far: left out 6131 then 7672 of 11791, 53% then 34% of the ground, 15.9% of the volume; of 20 m or more 0, of 50 0, tallest 13 m, biggest 282 m²; hanging 0, and 0 by their own size alone; triangles 123127
+SBSP 6069-9298 Near: left out 11871 then 13950 of 18154, 70% then 46% of the ground, 26.7% of the volume; of 20 m or more 13, of 50 4, tallest 63 m, biggest 277 m²; hanging 0, and 0 by their own size alone; triangles 123254
+SBSP 6069-9298 Far: left out 8739 then 10034 of 14360, 61% then 43% of the ground, 24.8% of the volume; of 20 m or more 0, of 50 0, tallest 14 m, biggest 277 m²; hanging 0, and 0 by their own size alone; triangles 123268
+SBSP 6070-9297 Near: left out 7101 then 8722 of 13265, 61% then 33% of the ground, 20.8% of the volume; of 20 m or more 5, of 50 2, tallest 73 m, biggest 228 m²; hanging 0, and 1 by their own size alone; triangles 123200
+SBSP 6070-9297 Far: left out 5085 then 5966 of 10744, 50% then 29% of the ground, 18.2% of the volume; of 20 m or more 0, of 50 0, tallest 12 m, biggest 219 m²; hanging 0, and 0 by their own size alone; triangles 123210
+SBSP meshes 32 that fit 22
+RCSS meshes 32 that fit 32
+MMMX meshes 32 that fit 32
+RJOO 14354-6503 Near: left out 3436 then 4650 of 11201, 42% then 16% of the ground, 12.6% of the volume; of 20 m or more 0, of 50 0, tallest 8 m, biggest 54 m²; hanging 0, and 0 by their own size alone; triangles 123369
+RJOO 14354-6503 Far: left out 0 then 30 of 8900, 0% then 0% of the ground, 0.1% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 47 m²; hanging 0, and 0 by their own size alone; triangles 123384
+RJOO 14355-6499 Near: left out 5038 then 8881 of 13341, 63% then 22% of the ground, 13.6% of the volume; of 20 m or more 29, of 50 0, tallest 28 m, biggest 190 m²; hanging 0, and 0 by their own size alone; triangles 123682
+RJOO 14355-6499 Far: left out 2030 then 2697 of 7599, 45% then 14% of the ground, 8.9% of the volume; of 20 m or more 0, of 50 0, tallest 12 m, biggest 178 m²; hanging 0, and 0 by their own size alone; triangles 123693
+RJOO 14355-6500 Near: left out 2343 then 4947 of 10766, 45% then 6% of the ground, 3.1% of the volume; of 20 m or more 0, of 50 0, tallest 19 m, biggest 86 m²; hanging 0, and 0 by their own size alone; triangles 124396
+RJOO 14355-6503 Near: left out 425 then 1162 of 7869, 8% then 3% of the ground, 2.4% of the volume; of 20 m or more 0, of 50 0, tallest 8 m, biggest 36 m²; hanging 0, and 0 by their own size alone; triangles 122955
+RJOO 14356-6499 Near: left out 7966 then 10928 of 15948, 58% then 38% of the ground, 29.6% of the volume; of 20 m or more 6, of 50 0, tallest 23 m, biggest 164 m²; hanging 0, and 0 by their own size alone; triangles 123036
+RJOO 14356-6499 Far: left out 3763 then 5244 of 11071, 38% then 29% of the ground, 21.8% of the volume; of 20 m or more 0, of 50 0, tallest 12 m, biggest 164 m²; hanging 0, and 0 by their own size alone; triangles 123039
+RJOO 14356-6500 Near: left out 6259 then 8657 of 13865, 53% then 27% of the ground, 18.9% of the volume; of 20 m or more 1, of 50 0, tallest 22 m, biggest 138 m²; hanging 0, and 0 by their own size alone; triangles 123664
+RJOO 14356-6500 Far: left out 2377 then 3948 of 10125, 31% then 18% of the ground, 12.1% of the volume; of 20 m or more 0, of 50 0, tallest 8 m, biggest 120 m²; hanging 0, and 0 by their own size alone; triangles 123669
+RJOO 14356-6501 Near: left out 2209 then 3371 of 9532, 22% then 10% of the ground, 8.4% of the volume; of 20 m or more 1, of 50 0, tallest 27 m, biggest 50 m²; hanging 0, and 0 by their own size alone; triangles 123213
+RJOO 14356-6503 Near: left out 0 then 218 of 6929, 0% then 0% of the ground, 0.2% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 16 m²; hanging 0, and 0 by their own size alone; triangles 125507
+RJOO 14357-6499 Near: left out 3295 then 4189 of 10349, 31% then 16% of the ground, 15.5% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 72 m²; hanging 0, and 0 by their own size alone; triangles 122962
+RJOO 14357-6499 Far: left out 116 then 829 of 8992, 2% then 3% of the ground, 3.3% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 49 m²; hanging 0, and 0 by their own size alone; triangles 122972
+RJOO 14357-6500 Near: left out 4727 then 6018 of 11724, 50% then 22% of the ground, 21.6% of the volume; of 20 m or more 0, of 50 0, tallest 11 m, biggest 68 m²; hanging 0, and 0 by their own size alone; triangles 123166
+RJOO 14357-6500 Far: left out 1290 then 2171 of 9760, 20% then 9% of the ground, 9.1% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 57 m²; hanging 0, and 0 by their own size alone; triangles 123186
+RJOO 14357-6501 Near: left out 7016 then 8426 of 14194, 48% then 28% of the ground, 27.3% of the volume; of 20 m or more 0, of 50 0, tallest 15 m, biggest 71 m²; hanging 0, and 0 by their own size alone; triangles 123058
+RJOO 14357-6501 Far: left out 2791 then 3953 of 11538, 23% then 16% of the ground, 15.0% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 60 m²; hanging 0, and 0 by their own size alone; triangles 123050
+RJOO 14357-6502 Near: left out 6273 then 7617 of 13509, 45% then 24% of the ground, 23.1% of the volume; of 20 m or more 0, of 50 0, tallest 8 m, biggest 65 m²; hanging 0, and 0 by their own size alone; triangles 123405
+RJOO 14357-6502 Far: left out 1480 then 2566 of 10400, 15% then 10% of the ground, 9.4% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 53 m²; hanging 0, and 0 by their own size alone; triangles 123407
+RJOO 14357-6503 Near: left out 6160 then 7509 of 14369, 41% then 18% of the ground, 18.2% of the volume; of 20 m or more 0, of 50 0, tallest 5 m, biggest 47 m²; hanging 0, and 0 by their own size alone; triangles 122937
+RJOO 14357-6503 Far: left out 557 then 0 of 8966, 7% then 0% of the ground, 0.0% of the volume; of 20 m or more 0, of 50 0, tallest 0 m, biggest 0 m²; hanging 0, and 0 by their own size alone; triangles 118404
+RJOO meshes 40 that fit 18
+full tiles up close 26 | left out 111863 then 153011 | of 20 m or more 76 | would hang without the rule for it, up close and far off 1
+exceptions (limit 0 each): {'C1': 0, 'C3': 0, 'C4': 0, 'C9': 0, 'C10': 0} | C11, São Paulo's five fullest (limit 100): 34 ['6069-9298', '6069-9297', '6070-9297', '6068-9298', '6068-9297']

@@ -94,3 +94,14 @@ middle in the lower one's box, and it starts higher. On a tie the one that start
 | **C6** | São Paulo and Haneda, low, looked at again | No worse than by ground, and the slim towers there |
 
 C9 replaces C2, which was about ground. **Predictions:** all pass. C11 gives 40 to 90. Without the rule for what stands on what, C10 would find some, and I'll count them.
+
+### As run (26 December, `4c498fc8` and its listing `f50a91b2`)
+
+**Every gate passes.** Runs: m8-runs/airport-buildings/run-10-full-tiles-by-volume.txt (judge10.py) and run-11-timing.txt.
+
+- **C1, C3, C4, C9, C10:** no exception, over the same 24 airports' tiles.
+- **C11: 34 parts of 20 m or taller** left out in São Paulo's five fullest tiles, none of them over 73 m. I predicted 40 to 90, from Claude2's count of 59; its count lists what the map says, and the mesher splits and refuses some.
+- **C10 without its rule** would have found one part hanging in all 24 airports. So the rule matters little on today's maps, but it's cheap.
+- **C5:** the slowest tile takes 2.11 times what it did (228 ms, on the mesher's own thread). By ground it was about the same.
+- **C6:** the slim towers are back on São Paulo's skyline. **The price is there too:** in the tiles with many towers more single-storey houses are flat, just the photo's roofs. The ground left out is the same as by ground alone (46% in the fullest tile). I think that's the better picture from the air, and the user decides.
+- **Ten planted bugs,** six in the ranking and four in the map tiles' fix, are all caught.

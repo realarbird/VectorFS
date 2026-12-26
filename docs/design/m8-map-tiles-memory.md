@@ -67,3 +67,5 @@ It's the rule the scenery already has for the graphics card's memory (`make_room
 **The fix:** a tile there's no room for isn't counted as failing, and its error doesn't stand if no other tile has failed. Its record stays, so that it waits its turn when it does have room. **Two tests:** Claude2's own case, and that a tile with room that fails still counts and still shows its error.
 
 **Not covered by M2, as it says:** while an airport's pavement waits for its tiles they rank above all others, so a near tile may go in those seconds.
+
+**As built (`4c498fc8`):** `a_failed_tile_there_is_no_room_for_is_not_failing` flies Claude2's case, and back again: with its room the tile fails as before, waits its time and is asked for. The four planted bugs are caught. The other tests of failures are unchanged and pass.
