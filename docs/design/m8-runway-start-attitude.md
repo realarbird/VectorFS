@@ -240,3 +240,14 @@ A start's wheels now carry weight from the first snapshot. By reading every use 
 | **The developer panel** | "On the ground: yes" from the first snapshot |
 | **The recorder** | None. A recording holds its own first state, so old ones replay as they were flown. The tests that record a runway start and replay it pass |
 | **The landing's figures** | There are none in the app: nothing but the sound watches for a touchdown |
+
+## For the review: every existing test that changed
+
+| Test | It said | It says now |
+| --- | --- | --- |
+| `a_runway_start_stands_its_wheels_on_the_surface_contact_resolves_at_every_runway` (`flight.rs`) | The start's height, less the lowest wheel's reach with the airplane level, is the ground's, to 1e-9 m | The struts' loads carry the weight to 2.75 N and balance about the CG, none unloaded or past its travel, by the test's own sums. None of the 42 is level |
+| `a_still_flight_is_the_same_each_time_and_its_lights_come_on_when_switched` (`flight.rs`, one line) | The same, to 1e-6 m, over level ground at 2,000 m | The same sums, over the same ground. The heading's assertion is as it was |
+| `a_flight_starts_on_or_over_the_runway_at_every_airport` (`every_airport.rs`) | The same, to 1e-9 m, at every runway | The same sums where the start has a pitch. The old assertion, to 1e-9 m, where it's level, and exactly 11 of 33,868 are |
+| `a_known_pause_is_logged_and_timed` (`strips/gate_gg.rs`) | Its start moves with the wind, because every start did | It asks for that by `drifting`. Its assertions are as they were. **It's the wind note's rule that changes it, not this one** |
+
+The bearing, the runway's position, the airspeed of 0, the ground's height and its quality keep their assertions in all of them.

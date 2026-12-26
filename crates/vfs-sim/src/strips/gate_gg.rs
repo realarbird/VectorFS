@@ -21,7 +21,7 @@ use crate::engine::{PauseReason, SimulationEngine};
 use crate::ground::pilot::{Pilot, pose};
 use crate::ground::replay_gate::{self, Change, World};
 use crate::ground::{capture::Capture, pauses};
-use crate::trim::{InitialCondition, create_state_with_systems};
+use crate::trim::{InitialCondition, create_state_with_systems, drifting};
 
 /// What a flight's next tick gets, or None once it's over.
 type Script = Box<dyn FnMut(&SimulationEngine) -> Option<Controls>>;
@@ -372,7 +372,8 @@ fn the_gates_starts_are_as_fixed() {
 }
 
 /// The log and the cost, on a start of the trial's whose solve is known to miss after 48 sweeps and to
-/// meet the limit after 96: 5 kt from 262.5°, without the strips.
+/// meet the limit after 96: 5 kt from 262.5°, without the strips. The start moves with the wind, as it did
+/// when it was found (docs/design/m8-runway-start-in-wind.md); at rest it doesn't miss.
 #[test]
 fn a_known_pause_is_logged_and_timed() {
     let _admit = Admit::new();
@@ -380,7 +381,7 @@ fn a_known_pause_is_logged_and_timed() {
         let env = windy(range(), 5.0, 262.5, false);
         let a = trainer_m7_ground_wind();
         let cold = SystemsInitialCondition::ColdAndDark;
-        let (s, c) = create_state_with_systems(&a, &env, &parked(), 0.0, cold).unwrap();
+        let (s, c) = drifting(|| create_state_with_systems(&a, &env, &parked(), 0.0, cold)).unwrap();
         let mut engine = SimulationEngine::from_state(env, s, c, a).unwrap();
         engine.paused = false;
         (engine, Box::new(move |e: &SimulationEngine| (e.ticks() < 360).then_some(c)))
