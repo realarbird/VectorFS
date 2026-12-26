@@ -161,6 +161,40 @@ The outputs were committed before I read them (`da3705dd`).
 
 **My prediction was wrong:** two pictures at most. I'd forgotten that every approach to runway 19 has the apron in view.
 
+### Claude2's review of `23c6cc6d`, and the third version (written before its code)
+
+**The rule finds the right buildings. Three things about how it's applied are wrong,** all found by the review:
+
+1. **A hangar over a tile's edge usually gets two wall colors.** 30 of 36 halves differ, and at Logan 4 of 4. The color goes by the feature's number in its tile, and the two tiles number it differently. A4 compared kinds, so it couldn't see it.
+2. **Other airports rebuild far more than Logan,** where I'd measured it. With the tiles one by one, Frankfurt goes from 47 builds to 73 and Amsterdam from 49 to 75. Of 270 rebuilds the rule asked for at 16 airports, 24 changed a building.
+3. **Some tiles are never built again when they should be.** A tile that has the apron itself isn't rebuilt when a neighbor without one brings the rest of the building. At Heathrow a real hangar stays plain in 3 of 5 orders of arrival.
+
+**Smaller:** the mesher keeps neighbors in memory that nobody wants any more; a separate shed between a U's arms can be joined to it at an edge; and a sliver of a hangar can get a house's pitched roof.
+
+**The third version:**
+
+- **The looks come from the whole.** Wall and roof colors go by the whole's first piece, in the order of tiles, then features, then parts. A building in one tile keeps its color.
+- **A tile is built again only where the answer changes.** When any of the eight neighbors changes, the mesher works out the tile's airport buildings again. It rebuilds where a kind, a whole's area or a first piece differs, and otherwise keeps the mesh. It remembers which neighbors it saw without keeping them.
+- **A stretch is the parts of the edge inside the building,** not from its first crossing to its last. Two pieces join where those overlap by over half the shorter's length.
+- **Areas are measured at each tile's own scale,** so both sides of an edge get the same sum.
+- **No airport building gets a pitched roof.**
+
+**New gates.** The airports are Logan, KJAC and the twelve so far, with KMEM and KDEN added. Those two aren't fetched yet.
+
+| Gate | What | Limit |
+| --- | --- | --- |
+| **A10** | Two halves of one part across an edge, in the mesher's own output: wall color, roof color, window style and height | No pair differs, except where a third tile holds more of it |
+| **A11** | Each airport's tiles through the real mesher in five shuffled orders, each settled before the next: the airport buildings each mesh was built with, against all tiles at hand | No tile differs |
+| **A12** | Builds with the tiles one by one from the middle outwards, old code against new | 10% more at most over all airports together. Each is reported |
+
+**A1 to A9 are run again on this code,** with their limits as they are. A1's script gets the new stretch too. A6 is measured as the second time. **A4 stays, and is a weak gate:** its judge pairs halves by nearly the rule's own test, so two halves can only disagree through a third tile, or where one has no other half.
+
+**The review's made cases become tests:** the 10 m and 60 m hangar with A first and then B, with and without a gate in B; the U and the shed; the sliver; and a neighbor that's let go of.
+
+**Predictions:** A10 finds none. A11 finds none. A12 comes to 4 to 8%. The lists at the twelve airports stay the same but for areas by up to 0.1%.
+
+**Left as it is:** any other building cut by an edge can still have two roof colors. That's older than this work and goes on the open list.
+
 ## Part B: Boston's layout (step 6c)
 
 **Eight windsocks, where they really are.** OpenStreetMap maps each of them (read 02:29 UTC, 26 December; © OpenStreetMap contributors, ODbL). The map tiles leave them out, so they go in `assets-src/airports/KBOS/layout.toml` with their node numbers:
