@@ -1,0 +1,34 @@
+# review_kept_meshes at 4383dcb7: every mesh the worker holds against a fresh build, ground 5 m
+EDDF ground 5 m: 1839 meshes compared, 0 stale; 884 decks in the fresh builds []
+EGLL ground 5 m: 1082 meshes compared, 0 stale; 370 decks in the fresh builds []
+EHAM ground 5 m: 881 meshes compared, 0 stale; 6880 decks in the fresh builds []
+KATL ground 5 m: 976 meshes compared, 0 stale; 0 decks in the fresh builds []
+KBOS ground 5 m: 503 meshes compared, 0 stale; 8524 decks in the fresh builds []
+KDEN ground 5 m: 842 meshes compared, 0 stale; 0 decks in the fresh builds []
+KJAC ground 5 m: 119 meshes compared, 0 stale; 0 decks in the fresh builds []
+KJFK ground 5 m: 914 meshes compared, 0 stale; 5658 decks in the fresh builds []
+KLAX ground 5 m: 842 meshes compared, 0 stale; 651 decks in the fresh builds []
+KMEM ground 5 m: 1183 meshes compared, 0 stale; 0 decks in the fresh builds []
+KORD ground 5 m: 843 meshes compared, 0 stale; 2361 decks in the fresh builds []
+KSFO ground 5 m: 548 meshes compared, 0 stale; 776 decks in the fresh builds []
+OMDB ground 5 m: 499 meshes compared, 0 stale; 4974 decks in the fresh builds []
+RJTT ground 5 m: 602 meshes compared, 0 stale; 14138 decks in the fresh builds []
+VHHH ground 5 m: 608 meshes compared, 0 stale; 19120 decks in the fresh builds []
+YSSY ground 5 m: 216 meshes compared, 0 stale; 4671 decks in the fresh builds []
+# review_time_to_judge: airside() for a tile and those around it
+EDDF: 35 tiles, judged in 0.92 ms at most, 0.06 in the middle, 4.42 for them all
+EGLL: 28 tiles, judged in 0.25 ms at most, 0.10 in the middle, 3.06 for them all
+EHAM: 25 tiles, judged in 0.51 ms at most, 0.16 in the middle, 4.98 for them all
+KATL: 25 tiles, judged in 0.51 ms at most, 0.22 in the middle, 6.10 for them all
+KBOS: 20 tiles, judged in 1.20 ms at most, 0.45 in the middle, 7.84 for them all
+KDEN: 24 tiles, judged in 0.04 ms at most, 0.01 in the middle, 0.29 for them all
+KJAC: 9 tiles, judged in 0.05 ms at most, 0.02 in the middle, 0.15 for them all
+KJFK: 25 tiles, judged in 1.55 ms at most, 0.54 in the middle, 15.90 for them all
+KLAX: 24 tiles, judged in 1.69 ms at most, 1.03 in the middle, 20.07 for them all
+KMEM: 30 tiles, judged in 0.59 ms at most, 0.35 in the middle, 9.32 for them all
+KORD: 25 tiles, judged in 0.85 ms at most, 0.15 in the middle, 4.69 for them all
+KSFO: 20 tiles, judged in 1.10 ms at most, 0.62 in the middle, 10.25 for them all
+OMDB: 20 tiles, judged in 1.40 ms at most, 0.88 in the middle, 15.61 for them all
+RJTT: 20 tiles, judged in 1.74 ms at most, 0.43 in the middle, 11.86 for them all
+VHHH: 20 tiles, judged in 0.10 ms at most, 0.02 in the middle, 0.53 for them all
+YSSY: 12 tiles, judged in 0.45 ms at most, 0.23 in the middle, 3.03 for them all
