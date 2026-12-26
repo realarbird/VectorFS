@@ -311,3 +311,34 @@ in test builds.
 2. **HH5 passes as worded:** under 0.1° past, and sooner than with 2.5 at every speed.
 3. **HH5's second limit fails at 65 kt, by a little.** By hand the last part of the turn takes longer by 2.3 s at 65 kt, 1.8 at 70, 1.3 at 75, 0.9 at 80, 0.4 at 85 and 0 at 90, and I'd set the limit at 2 before I did that sum. **The limit stays.** If it fails there, it's written down and goes to the lead.
 
+
+### As flown (run 242)
+
+At `6c65ead5`, committed unread as `33630c03`. **It cures the rocking and passes both gates as they're worded. It fails the second limit I'd set for the turn.**
+
+**HH2 passes everywhere.** All 96 cases have 0.0002° of swing left at the most, where the limit is 0.1°. The two that fail today, 55 kt with the flaps up at sea level and at 8,000 ft, are among them, and without the fin's fade they're at 0.0001°.
+
+**HH5, the 90° turn:**
+
+| At, kt | Past, ° | Within 2° after, s | The present law | A gain of 2.5 | As worded: sooner than 2.5 | At most 2 s after the present law |
+| --- | --- | --- | --- | --- | --- | --- |
+| 65 | 0.04 | 20.9 | 15.7 | 114.3 | Passes | **Fails, 5.2** |
+| 70 | 0.03 | 19.3 | 14.9 | 22.7 | Passes | **Fails, 4.4** |
+| 75 | 0.02 | 18.7 | 16.0 | 18.9 | Passes, by 0.2 s | **Fails, 2.7** |
+| 80 | 0.02 | 18.9 | 17.1 | 19.2 | Passes | Passes, 1.8 |
+| 85 | 0.02 | 19.4 | 18.7 | 19.8 | Passes | Passes, 0.7 |
+| 90 | 0.01 | 20.0 | 19.9 | 20.5 | Passes | Passes, 0.1 |
+
+- **Predictions 1 and 2 hold.** Prediction 3 is right that the second limit fails, and wrong on how much: I'd said 2.3 s at 65 kt and passes from 70. It's about twice my sum at every speed that fails. The sum left out how the bank lags what's asked for, and that the airspeed changes in the turn. I haven't separated the two.
+- **What it costs a player:** the last part of a turn at 65 to 75 kt takes 3 to 5 s longer to settle. It still goes less than 0.05° past.
+- **The turn takes 19 to 21 s at every speed,** where today's takes 15 at 70 kt and 20 at 90.
+
+**So it goes back to the lead, by its own word.** The choice is between three:
+
+| | For | Against |
+| --- | --- | --- |
+| Take A as it is | It cures the fault with a wide margin, and passes the gates as they were agreed | Slower turns under 80 kt. The 2 s limit was mine, and dropping it after the result needs a reason that isn't the result |
+| Weaken the gain only where it rocks, from a lower speed than 90 kt | Turns at 65 to 75 kt would keep more of their speed | A new law, with its own paper sum and flights. The −0.15 margin was met at all 18 points only by A |
+| Leave the present law | No work | It rocks at 55 kt with full tanks and the flaps up, by 3.3° at sea level and 2.9° at 8,000 ft (run 215) |
+
+**I'd take A.** The second limit was my guess at what a player would mind, with no source. But I set it, so I'm not the one to waive it. HH3 and HH4 still have to be flown on whichever is taken.
