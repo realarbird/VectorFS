@@ -1,0 +1,61 @@
+# Gates M4, M5 and M6 of m8-map-tiles-memory.md, 26 December 2026.
+# Code: 0b5e2286 (the session branch with the lane merged in), with two prints added and taken out again.
+# Each view: vectorfs --capture-airport DIR --airport ICAO --generated-pavement painted --view town:... --view low:... (the same place twice).
+# 'built' is every mesh the mesher has made since the start, 'thrown away' those whose ground changed under them.
+
+## SBSP
+far sea TileKey { z: 10, x: 379, y: 581 } 86453 bytes
+far sea TileKey { z: 10, x: 379, y: 580 } 25649 bytes
+far sea TileKey { z: 10, x: 378, y: 581 } 11816 bytes
+far sea TileKey { z: 10, x: 378, y: 580 } 26003 bytes
+far sea TileKey { z: 10, x: 380, y: 581 } 34432 bytes
+far sea TileKey { z: 10, x: 379, y: 582 } 30122 bytes
+far sea TileKey { z: 10, x: 380, y: 580 } 30042 bytes
+far sea TileKey { z: 10, x: 378, y: 582 } 6249 bytes
+far sea TileKey { z: 10, x: 380, y: 582 } 45198 bytes
+town: 32.9 s, 0 elevation; terrain: 0 nodes unbuilt, 0 imagery tiles asked for, 0 uploading, 0 land cover, 0 vector tiles queued, 0 meshing (106 built, 3 thrown away)
+low: 5.3 s, 0 elevation; terrain: 0 nodes unbuilt, 0 imagery tiles asked for, 0 uploading, 0 land cover, 0 vector tiles queued, 0 meshing (106 built, 3 thrown away)
+Buildings: 74 of 90 tiles loaded, 53 drawn (37 far off) in 96.0 MiB, 24694 streetlamps, 33167 trees, 32 farther ones waiting for room. © OpenStreetMap contributors; OpenMapTiles; tiles by OpenFreeMap
+
+## RJOO
+far sea TileKey { z: 10, x: 897, y: 406 } 60584 bytes
+far sea TileKey { z: 10, x: 896, y: 406 } 26450 bytes
+far sea TileKey { z: 10, x: 897, y: 405 } 18932 bytes
+far sea TileKey { z: 10, x: 897, y: 407 } 34615 bytes
+far sea TileKey { z: 10, x: 896, y: 405 } 20448 bytes
+far sea TileKey { z: 10, x: 898, y: 406 } 37795 bytes
+far sea TileKey { z: 10, x: 896, y: 407 } 14469 bytes
+far sea TileKey { z: 10, x: 898, y: 405 } 42632 bytes
+far sea TileKey { z: 10, x: 898, y: 407 } 27425 bytes
+town: 38.5 s, 0 elevation; terrain: 0 nodes unbuilt, 0 imagery tiles asked for, 0 uploading, 0 land cover, 0 vector tiles queued, 0 meshing (85 built, 3 thrown away)
+low: 5.4 s, 0 elevation; terrain: 0 nodes unbuilt, 0 imagery tiles asked for, 0 uploading, 0 land cover, 0 vector tiles queued, 0 meshing (85 built, 3 thrown away)
+Buildings: 67 of 90 tiles loaded, 26 drawn (7 far off) in 95.9 MiB, 32194 streetlamps, 4765 trees, 58 farther ones waiting for room. © OpenStreetMap contributors; OpenMapTiles; tiles by OpenFreeMap
+
+## RCSS
+far sea TileKey { z: 10, x: 857, y: 438 } 52115 bytes
+far sea TileKey { z: 10, x: 858, y: 438 } 40663 bytes
+far sea TileKey { z: 10, x: 857, y: 437 } 8066 bytes
+far sea TileKey { z: 10, x: 858, y: 437 } 9283 bytes
+far sea TileKey { z: 10, x: 857, y: 439 } 15601 bytes
+far sea TileKey { z: 10, x: 856, y: 438 } 59604 bytes
+far sea TileKey { z: 10, x: 858, y: 439 } 39361 bytes
+far sea TileKey { z: 10, x: 856, y: 437 } 1069 bytes
+far sea TileKey { z: 10, x: 856, y: 439 } 31285 bytes
+town: 35.1 s, 0 elevation; terrain: 0 nodes unbuilt, 0 imagery tiles asked for, 0 uploading, 0 land cover, 0 vector tiles queued, 0 meshing (133 built, 2 thrown away)
+low: 5.2 s, 0 elevation; terrain: 0 nodes unbuilt, 0 imagery tiles asked for, 0 uploading, 0 land cover, 0 vector tiles queued, 0 meshing (133 built, 2 thrown away)
+Buildings: 90 of 90 tiles loaded, 59 drawn (36 far off) in 95.6 MiB, 31318 streetlamps, 309665 trees, 29 farther ones waiting for room. © OpenStreetMap contributors; OpenMapTiles; tiles by OpenFreeMap
+
+## KBOS, sha256 of the six pictures: before the fix (15eab8f1), then after (d6fac444)
+9abad7c73c1da33f4c07c5f180093002ad81ad90feb584ac62f434f884ea0144  ./gates-day.png
+418102c6a92ab820b9d872c9cc20aa5b61777128b9fd61ac5318365bb3b18e83  ./gates-night.png
+f6c84fe41c6a83e4974a6529c886640fd2f1f512ffedf76106fe25415e2256bf  ./ramp-day.png
+2db8af6c9f6a1483757897e34371b27053c688cca1fbb1739f45492a2008f01e  ./ramp-night.png
+c92e40359d2f474ca53a12658ceeb9d9c28c1fde4faddbe41cd47cbb2255a99d  ./terminals-air-day.png
+f117253ca15efb54bfcf670e172a817b5d69819d3aeb7a3e53189887609d31b0  ./terminals-air-night.png
+
+9abad7c73c1da33f4c07c5f180093002ad81ad90feb584ac62f434f884ea0144  ./gates-day.png
+418102c6a92ab820b9d872c9cc20aa5b61777128b9fd61ac5318365bb3b18e83  ./gates-night.png
+f6c84fe41c6a83e4974a6529c886640fd2f1f512ffedf76106fe25415e2256bf  ./ramp-day.png
+2db8af6c9f6a1483757897e34371b27053c688cca1fbb1739f45492a2008f01e  ./ramp-night.png
+c92e40359d2f474ca53a12658ceeb9d9c28c1fde4faddbe41cd47cbb2255a99d  ./terminals-air-day.png
+f117253ca15efb54bfcf670e172a817b5d69819d3aeb7a3e53189887609d31b0  ./terminals-air-night.png

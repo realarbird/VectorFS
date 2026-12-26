@@ -63,10 +63,10 @@ At the twenty airports and at SBSP, RCSS, MMMX and RJOO (`run-7-full-tiles-judge
 | --- | --- |
 | C1 to C4 | **Pass, no exception.** 26 tiles are full up close. The ground missing its buildings goes from 14.84 to 7.04 km², though more outlines are left out, 111,863 to 153,950: they're the small ones. Of the 26 tiles 23 had none of their water drawn, and now all have all of it |
 | C5 | Passes. Logan's tiles take the same time (0.01% less, limit 1%), ten turns each. Of the 26 full tiles the worst takes 2.09 times as long, 226 ms for 108 (limit 2.5), and most under 1.4 (`run-7-timing.txt`, judge8.py) |
-| C6 | By Haneda, seen from 90 m up, a whole district of apartment blocks was missing and now stands. Los Angeles looks much the same. **São Paulo isn't judged yet** (below) |
+| C6 | By Haneda, seen from 90 m up, a whole district of apartment blocks was missing and now stands. Los Angeles looks much the same. **In São Paulo, low over the fullest tile, dozens of tall towers were missing and now stand** (below) |
 
-**My doubt, still open.** In São Paulo everything under about 150 m² goes in the fullest tiles, and streets of small houses may look bare. The first pictures show the skyline of towers it gains, but their foreground isn't in a full tile, and the scenery never settled there for another reason (m8-map-tiles-memory.md).
-So new ones follow, low over the fullest tile, with that fixed.
+**My doubt, answered.** In São Paulo everything under about 150 m² goes in the fullest tiles, and I feared bare streets of small houses. The first pictures couldn't tell, as the scenery never settled there for another reason (m8-map-tiles-memory.md). With that fixed, seen from 90 m up over tile 14/6069/9298: most streets of small houses there show as flat ground, before and after alike. A few small houses and sheds go, and the towers come,
+up to the horizon. That's the trade, and I think it's right.
 
 **What it costs, not in any gate:** a full tile now holds its water, bridges and all, and the big buildings' tiles far off are fuller. In 96 MiB the graphics card holds 67 of Haneda's 90 tiles where it held 72, and at Los Angeles 50 where it held 51. The farthest go.
 
