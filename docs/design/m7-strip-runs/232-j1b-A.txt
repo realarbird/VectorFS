@@ -1,0 +1,1034 @@
+# VFS_PAST_90=A strips::spin_entries::past_90::gate_j1b_the_spins_past_90
+# on commit 388f7559, release
+# start: 2026-12-26T16:51:23Z
+
+running 1 test
+test strips::spin_entries::past_90::gate_j1b_the_spins_past_90 ... on Faded(2)
+evaluations; with a strip's air from past 90° on the wing, the tail, the fin, any; the first; refused; digest
+
+==== as it is
+  P1 21334; 0 0 0 0; None; 0; 44a37a29b7ffa698
+  P2 20524; 0 0 0 0; None; 0; c6bcd560a390174a
+  P3 27334; 0 0 0 0; None; 0; fb2a3a892324fdf7
+  P4 27269; 0 0 0 0; None; 0; cf997c3ae825db98
+  P5 24669; 0 0 0 0; None; 0; b1eb68b8920d1789
+  P6 23484; 0 0 0 0; None; 0; a98f358b8d29c08d
+  P7 30159; 0 0 0 0; None; 0; d4795da64ff2e26f
+  P8 29949; 0 0 0 0; None; 0; bca520fd1d01bad0
+P1 (strips) Spin { direction: -1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0139
+  warning onset: t 14.04 s, EAS 64.62 kt, phase e
+  break: (a) t 17.29 s, EAS 55.96 kt; V_stall 55.96 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.66 kt
+  α max 51.89°; p -150.3/+23.8, q -92.7/+35.4, r -87.7/+67.7 °/s; n_z max 3.70; EAS max 159.32 kt; height lost 572.3 m
+  spin: pro-spin 17.04-22.74 s, 1.000 turns; warning held from +1 s: true
+  last turn: rate -64.2 °/s, α 30.86°, descent 16.9 m/s; wings' mean α left 37.47°, right 19.28°
+  stopped: t 28.53 s, 1.842 turns after the first recovery action
+  level: t 33.50 s; EAS max to level 159.32 kt
+  r1 ramps: from the onset at t 14.04 s (EAS 64.62 kt, elevator +0.1666), rudder from t 16.04 s, full at t 17.04 s
+  r1 break: +0.25 s against the ramps' end, rudder 1.000 of full, n_z 0.86, EAS 55.96 kt; onset to break 2.66 kt/s
+  r1 recovery: turn rate at the first action -140.7 °/s, rudder +1; reapplications 2
+  r1 after the stop: stays stopped true; largest turn rate to level 14.8 °/s
+  r1 EAS max from the first recovery action to level flight 159.32 kt
+P2 (strips) Spin { direction: 1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0139
+  warning onset: t 14.04 s, EAS 64.62 kt, phase e
+  break: (b) t 17.28 s, EAS 55.95 kt; V_stall 55.95 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.66 kt
+  α max 50.45°; p -24.7/+145.2, q -85.0/+35.8, r -65.8/+82.8 °/s; n_z max 3.69; EAS max 158.89 kt; height lost 522.8 m
+  spin: pro-spin 17.04-22.67 s, 1.002 turns; warning held from +1 s: true
+  last turn: rate +73.5 °/s, α 30.88°, descent 19.6 m/s; wings' mean α left 18.74°, right 37.66°
+  stopped: t 27.04 s, 0.979 turns after the first recovery action
+  level: t 32.15 s; EAS max to level 158.89 kt
+  r1 ramps: from the onset at t 14.04 s (EAS 64.62 kt, elevator +0.1666), rudder from t 16.04 s, full at t 17.04 s
+  r1 break: +0.24 s against the ramps' end, rudder 1.000 of full, n_z 0.86, EAS 55.95 kt; onset to break 2.67 kt/s
+  r1 recovery: turn rate at the first action +138.8 °/s, rudder -1; reapplications 2
+  r1 after the stop: stays stopped true; largest turn rate to level 14.7 °/s
+  r1 EAS max from the first recovery action to level flight 158.89 kt
+P3 (strips) Spin { direction: -1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0507
+  warning onset: t 17.15 s, EAS 59.32 kt, phase e
+  break: (b) t 20.39 s, EAS 51.67 kt; V_stall 51.67 kt; entry 1.00 kt/s
+  V_warning − V_stall: +7.65 kt
+  α max 55.95°; p -141.0/+0.5, q -81.4/+32.4, r -134.1/+0.3 °/s; n_z max 1.52; EAS max 70.00 kt; height lost 687.6 m
+  spin: pro-spin 20.15-25.50 s, 1.002 turns; warning held from +1 s: true
+  last turn: rate -74.7 °/s, α 31.81°, descent 18.8 m/s; wings' mean α left 40.17°, right 19.65°
+  stopped: no
+  level: no; EAS max 63.40 kt
+  r1 ramps: from the onset at t 17.15 s (EAS 59.32 kt, elevator +0.1764), rudder from t 19.15 s, full at t 20.15 s
+  r1 break: +0.24 s against the ramps' end, rudder 1.000 of full, n_z 0.83, EAS 51.67 kt; onset to break 2.36 kt/s
+  r1 recovery: turn rate at the first action -142.2 °/s, rudder +1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 63.40 kt
+P4 (strips) Spin { direction: 1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0507
+  warning onset: t 17.15 s, EAS 59.32 kt, phase e
+  break: (b) t 20.28 s, EAS 52.02 kt; V_stall 52.02 kt; entry 0.98 kt/s
+  V_warning − V_stall: +7.30 kt
+  α max 54.43°; p -0.5/+150.9, q -85.4/+30.6, r -0.4/+137.1 °/s; n_z max 1.58; EAS max 70.00 kt; height lost 690.5 m
+  spin: pro-spin 20.15-25.39 s, 1.003 turns; warning held from +1 s: true
+  last turn: rate +77.0 °/s, α 30.73°, descent 19.2 m/s; wings' mean α left 18.10°, right 37.86°
+  stopped: no
+  level: no; EAS max 64.90 kt
+  r1 ramps: from the onset at t 17.15 s (EAS 59.32 kt, elevator +0.1764), rudder from t 19.15 s, full at t 20.15 s
+  r1 break: +0.13 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 52.02 kt; onset to break 2.33 kt/s
+  r1 recovery: turn rate at the first action +148.6 °/s, rudder -1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 64.90 kt
+P5 (strips) Spin { direction: -1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0139
+  warning onset: t 14.04 s, EAS 64.62 kt, phase e
+  break: (a) t 17.29 s, EAS 55.96 kt; V_stall 55.96 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.66 kt
+  α max 51.89°; p -166.1/+22.1, q -89.6/+34.9, r -114.2/+66.4 °/s; n_z max 3.65; EAS max 158.41 kt; height lost 763.0 m
+  spin: pro-spin 17.04-27.12 s, 3.002 turns; warning held from +1 s: true
+  last turn: rate -171.1 °/s, α 42.35°, descent 35.3 m/s; wings' mean α left 52.54°, right 26.04°
+  stopped: t 34.18 s, 2.756 turns after the first recovery action
+  level: t 39.06 s; EAS max to level 158.41 kt
+  r1 ramps: from the onset at t 14.04 s (EAS 64.62 kt, elevator +0.1666), rudder from t 16.04 s, full at t 17.04 s
+  r1 break: +0.25 s against the ramps' end, rudder 1.000 of full, n_z 0.86, EAS 55.96 kt; onset to break 2.66 kt/s
+  r1 recovery: turn rate at the first action -172.9 °/s, rudder +1; reapplications 2
+  r1 after the stop: stays stopped true; largest turn rate to level 14.9 °/s
+  r1 EAS max from the first recovery action to level flight 158.41 kt
+P6 (strips) Spin { direction: 1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0139
+  warning onset: t 14.04 s, EAS 64.62 kt, phase e
+  break: (b) t 17.28 s, EAS 55.95 kt; V_stall 55.95 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.66 kt
+  α max 50.45°; p -21.8/+170.6, q -88.6/+34.6, r -63.3/+118.7 °/s; n_z max 3.57; EAS max 156.44 kt; height lost 691.0 m
+  spin: pro-spin 17.04-26.83 s, 3.004 turns; warning held from +1 s: true
+  last turn: rate +182.6 °/s, α 39.53°, descent 36.9 m/s; wings' mean α left 22.98°, right 49.59°
+  stopped: t 32.12 s, 1.791 turns after the first recovery action
+  level: t 37.08 s; EAS max to level 156.44 kt
+  r1 ramps: from the onset at t 14.04 s (EAS 64.62 kt, elevator +0.1666), rudder from t 16.04 s, full at t 17.04 s
+  r1 break: +0.24 s against the ramps' end, rudder 1.000 of full, n_z 0.86, EAS 55.95 kt; onset to break 2.67 kt/s
+  r1 recovery: turn rate at the first action +185.0 °/s, rudder -1; reapplications 2
+  r1 after the stop: stays stopped true; largest turn rate to level 14.9 °/s
+  r1 EAS max from the first recovery action to level flight 156.44 kt
+P7 (strips) Spin { direction: -1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0507
+  warning onset: t 17.15 s, EAS 59.32 kt, phase e
+  break: (b) t 20.39 s, EAS 51.67 kt; V_stall 51.67 kt; entry 1.00 kt/s
+  V_warning − V_stall: +7.65 kt
+  α max 52.23°; p -130.5/+0.5, q -79.2/+32.4, r -129.3/+0.3 °/s; n_z max 1.50; EAS max 70.00 kt; height lost 838.3 m
+  spin: pro-spin 20.15-30.21 s, 3.000 turns; warning held from +1 s: true
+  last turn: rate -157.8 °/s, α 46.50°, descent 32.3 m/s; wings' mean α left 56.71°, right 29.64°
+  stopped: no
+  level: no; EAS max 64.36 kt
+  r1 ramps: from the onset at t 17.15 s (EAS 59.32 kt, elevator +0.1764), rudder from t 19.15 s, full at t 20.15 s
+  r1 break: +0.24 s against the ramps' end, rudder 1.000 of full, n_z 0.83, EAS 51.67 kt; onset to break 2.36 kt/s
+  r1 recovery: turn rate at the first action -160.3 °/s, rudder +1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 64.35 kt
+P8 (strips) Spin { direction: 1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0507
+  warning onset: t 17.15 s, EAS 59.32 kt, phase e
+  break: (b) t 20.28 s, EAS 52.02 kt; V_stall 52.02 kt; entry 0.98 kt/s
+  V_warning − V_stall: +7.30 kt
+  α max 52.30°; p -0.5/+144.9, q -86.5/+30.6, r -0.4/+136.9 °/s; n_z max 1.56; EAS max 70.00 kt; height lost 832.4 m
+  spin: pro-spin 20.15-29.86 s, 3.002 turns; warning held from +1 s: true
+  last turn: rate +167.2 °/s, α 45.32°, descent 32.7 m/s; wings' mean α left 28.05°, right 56.05°
+  stopped: no
+  level: no; EAS max 65.45 kt
+  r1 ramps: from the onset at t 17.15 s (EAS 59.32 kt, elevator +0.1764), rudder from t 19.15 s, full at t 20.15 s
+  r1 break: +0.13 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 52.02 kt; onset to break 2.33 kt/s
+  r1 recovery: turn rate at the first action +169.8 °/s, rudder -1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 64.85 kt
+  G1 P1: holds ()
+  G1 P2: holds ()
+  G1 P3: holds ()
+  G1 P4: holds ()
+  G5 P1: holds (1.000 turns the rudder's way, capped false, warning held true, α 32.5° and 140.7°/s as the recovery begins)
+  G6 P1: doesn't (turns to stop Some(1.842), level Some(33.5), EAS max 159.32 kt, stays stopped Some(true))
+  G5 P2: holds (1.002 turns the rudder's way, capped false, warning held true, α 31.3° and 138.8°/s as the recovery begins)
+  G6 P2: holds (turns to stop Some(0.979), level Some(32.15), EAS max 158.89 kt, stays stopped Some(true))
+  G5 P3: holds (1.002 turns the rudder's way, capped false, warning held true, α 42.2° and 142.2°/s as the recovery begins)
+  G6 P3: doesn't (turns to stop None, level None, EAS max 63.40 kt, stays stopped None)
+  G5 P4: holds (1.003 turns the rudder's way, capped false, warning held true, α 38.9° and 148.6°/s as the recovery begins)
+  G6 P4: doesn't (turns to stop None, level None, EAS max 64.90 kt, stays stopped None)
+
+==== the drawn fin in the wake
+  P1 19134; 0 0 0 0; None; 0; c1d1c15d791c6980
+  P2 18944; 0 0 0 0; None; 0; 6345119ce316aee0
+  P3 27229; 10487 9602 10467 10487; Some(16742); 0; ca4d64f5ceb866ba
+  P4 22099; 0 0 0 0; None; 0; a821716704a57835
+  P5 22184; 0 0 0 0; None; 0; 5b8182407d05c6a1
+  P6 21664; 0 0 0 0; None; 0; 2449b3614c64791d
+  P7 29639; 13017 11964 13032 13032; Some(16607); 0; 73d8737a859a152b
+  P8 29679; 11374 10262 11064 11374; Some(18305); 0; 1cedc25b03c5e143
+P1 (strips) Spin { direction: -1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0133
+  warning onset: t 14.03 s, EAS 64.61 kt, phase e
+  break: (a) t 17.28 s, EAS 55.95 kt; V_stall 55.95 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.65 kt
+  α max 44.29°; p -124.8/+13.8, q -74.1/+32.3, r -69.5/+53.5 °/s; n_z max 2.96; EAS max 140.68 kt; height lost 375.6 m
+  spin: pro-spin 17.03-22.69 s, 1.000 turns; warning held from +1 s: true
+  last turn: rate -72.2 °/s, α 29.29°, descent 19.8 m/s; wings' mean α left 35.78°, right 17.44°
+  stopped: t 24.41 s, 0.325 turns after the first recovery action
+  level: t 29.83 s; EAS max to level 140.68 kt
+  r1 ramps: from the onset at t 14.03 s (EAS 64.61 kt, elevator +0.1671), rudder from t 16.03 s, full at t 17.03 s
+  r1 break: +0.25 s against the ramps' end, rudder 1.000 of full, n_z 0.86, EAS 55.95 kt; onset to break 2.66 kt/s
+  r1 recovery: turn rate at the first action -127.0 °/s, rudder +1; reapplications 1
+  r1 after the stop: stays stopped true; largest turn rate to level 15.0 °/s
+  r1 EAS max from the first recovery action to level flight 140.68 kt
+P2 (strips) Spin { direction: 1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0133
+  warning onset: t 14.03 s, EAS 64.61 kt, phase e
+  break: (b) t 17.30 s, EAS 55.87 kt; V_stall 55.87 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.73 kt
+  α max 42.00°; p -13.3/+114.3, q -73.4/+34.8, r -46.4/+69.3 °/s; n_z max 2.94; EAS max 140.15 kt; height lost 367.0 m
+  spin: pro-spin 17.03-22.69 s, 1.000 turns; warning held from +1 s: true
+  last turn: rate +72.8 °/s, α 27.74°, descent 20.6 m/s; wings' mean α left 16.16°, right 33.79°
+  stopped: t 23.46 s, 0.187 turns after the first recovery action
+  level: t 29.52 s; EAS max to level 140.15 kt
+  r1 ramps: from the onset at t 14.03 s (EAS 64.61 kt, elevator +0.1671), rudder from t 16.03 s, full at t 17.03 s
+  r1 break: +0.27 s against the ramps' end, rudder 1.000 of full, n_z 0.85, EAS 55.87 kt; onset to break 2.67 kt/s
+  r1 recovery: turn rate at the first action +111.1 °/s, rudder -1; reapplications 0
+  r1 after the stop: stays stopped true; largest turn rate to level 14.7 °/s
+  r1 EAS max from the first recovery action to level flight 140.15 kt
+P3 (strips) Spin { direction: -1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0502
+  warning onset: t 17.14 s, EAS 59.32 kt, phase e
+  break: (b) t 20.36 s, EAS 51.75 kt; V_stall 51.75 kt; entry 0.99 kt/s
+  V_warning − V_stall: +7.57 kt
+  α max 91.66°; p -123.3/+15.9, q -94.4/+83.0, r -648.8/+1.6 °/s; n_z max 1.66; EAS max 70.01 kt; height lost 497.5 m
+  spin: pro-spin 20.14-25.32 s, 1.001 turns; warning held from +1 s: true
+  last turn: rate -77.3 °/s, α 29.24°, descent 19.3 m/s; wings' mean α left 36.46°, right 16.79°
+  stopped: no
+  level: no; EAS max 68.55 kt
+  r1 ramps: from the onset at t 17.14 s (EAS 59.32 kt, elevator +0.1768), rudder from t 19.14 s, full at t 20.14 s
+  r1 break: +0.22 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 51.75 kt; onset to break 2.35 kt/s
+  r1 recovery: turn rate at the first action -150.5 °/s, rudder +1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 68.55 kt
+P4 (strips) Spin { direction: 1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0502
+  warning onset: t 17.14 s, EAS 59.32 kt, phase e
+  break: (b) t 20.29 s, EAS 51.98 kt; V_stall 51.98 kt; entry 0.99 kt/s
+  V_warning − V_stall: +7.35 kt
+  α max 36.52°; p -23.0/+151.4, q -101.1/+31.8, r -85.4/+94.0 °/s; n_z max 3.33; EAS max 152.22 kt; height lost 492.6 m
+  spin: pro-spin 20.14-25.29 s, 1.001 turns; warning held from +1 s: true
+  last turn: rate +78.0 °/s, α 28.28°, descent 19.6 m/s; wings' mean α left 16.06°, right 35.42°
+  stopped: t 29.40 s, 1.204 turns after the first recovery action
+  level: t 34.77 s; EAS max to level 152.22 kt
+  r1 ramps: from the onset at t 17.14 s (EAS 59.32 kt, elevator +0.1768), rudder from t 19.14 s, full at t 20.14 s
+  r1 break: +0.15 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 51.98 kt; onset to break 2.33 kt/s
+  r1 recovery: turn rate at the first action +148.6 °/s, rudder -1; reapplications 2
+  r1 after the stop: stays stopped true; largest turn rate to level 14.9 °/s
+  r1 EAS max from the first recovery action to level flight 152.22 kt
+P5 (strips) Spin { direction: -1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0133
+  warning onset: t 14.03 s, EAS 64.61 kt, phase e
+  break: (a) t 17.28 s, EAS 55.95 kt; V_stall 55.95 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.65 kt
+  α max 44.29°; p -166.0/+19.8, q -94.1/+35.1, r -94.9/+70.2 °/s; n_z max 3.55; EAS max 155.88 kt; height lost 629.0 m
+  spin: pro-spin 17.03-27.24 s, 3.004 turns; warning held from +1 s: true
+  last turn: rate -175.5 °/s, α 30.67°, descent 42.9 m/s; wings' mean α left 38.37°, right 17.20°
+  stopped: t 29.94 s, 0.558 turns after the first recovery action
+  level: t 34.92 s; EAS max to level 155.88 kt
+  r1 ramps: from the onset at t 14.03 s (EAS 64.61 kt, elevator +0.1671), rudder from t 16.03 s, full at t 17.03 s
+  r1 break: +0.25 s against the ramps' end, rudder 1.000 of full, n_z 0.86, EAS 55.95 kt; onset to break 2.66 kt/s
+  r1 recovery: turn rate at the first action -183.1 °/s, rudder +1; reapplications 2
+  r1 after the stop: stays stopped true; largest turn rate to level 14.8 °/s
+  r1 EAS max from the first recovery action to level flight 155.88 kt
+P6 (strips) Spin { direction: 1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0133
+  warning onset: t 14.03 s, EAS 64.61 kt, phase e
+  break: (b) t 17.30 s, EAS 55.87 kt; V_stall 55.87 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.73 kt
+  α max 42.00°; p -16.5/+151.0, q -74.9/+36.9, r -56.6/+71.2 °/s; n_z max 3.31; EAS max 150.02 kt; height lost 594.3 m
+  spin: pro-spin 17.03-27.69 s, 3.001 turns; warning held from +1 s: true
+  last turn: rate +159.4 °/s, α 25.00°, descent 46.8 m/s; wings' mean α left 13.83°, right 30.60°
+  stopped: t 28.45 s, 0.256 turns after the first recovery action
+  level: t 34.05 s; EAS max to level 150.02 kt
+  r1 ramps: from the onset at t 14.03 s (EAS 64.61 kt, elevator +0.1671), rudder from t 16.03 s, full at t 17.03 s
+  r1 break: +0.27 s against the ramps' end, rudder 1.000 of full, n_z 0.85, EAS 55.87 kt; onset to break 2.67 kt/s
+  r1 recovery: turn rate at the first action +165.3 °/s, rudder -1; reapplications 0
+  r1 after the stop: stays stopped true; largest turn rate to level 16.3 °/s
+  r1 EAS max from the first recovery action to level flight 150.02 kt
+P7 (strips) Spin { direction: -1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0502
+  warning onset: t 17.14 s, EAS 59.32 kt, phase e
+  break: (b) t 20.36 s, EAS 51.75 kt; V_stall 51.75 kt; entry 0.99 kt/s
+  V_warning − V_stall: +7.57 kt
+  α max 92.64°; p -122.7/+20.9, q -94.6/+88.1, r -680.7/+1.6 °/s; n_z max 1.62; EAS max 70.01 kt; height lost 539.4 m
+  spin: pro-spin 20.14-29.34 s, 3.002 turns; warning held from +1 s: true
+  last turn: rate -199.9 °/s, α 69.28°, descent 31.3 m/s; wings' mean α left 85.68°, right 48.16°
+  stopped: no
+  level: no; EAS max 68.52 kt
+  r1 ramps: from the onset at t 17.14 s (EAS 59.32 kt, elevator +0.1768), rudder from t 19.14 s, full at t 20.14 s
+  r1 break: +0.22 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 51.75 kt; onset to break 2.35 kt/s
+  r1 recovery: turn rate at the first action -216.6 °/s, rudder +1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 56.81 kt
+P8 (strips) Spin { direction: 1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0502
+  warning onset: t 17.14 s, EAS 59.32 kt, phase e
+  break: (b) t 20.29 s, EAS 51.98 kt; V_stall 51.98 kt; entry 0.99 kt/s
+  V_warning − V_stall: +7.35 kt
+  α max 91.75°; p -17.4/+132.8, q -101.8/+84.7, r -1.2/+682.8 °/s; n_z max 1.72; EAS max 73.04 kt; height lost 591.8 m
+  spin: pro-spin 20.14-29.41 s, 3.001 turns; warning held from +1 s: true
+  last turn: rate +184.6 °/s, α 49.18°, descent 36.0 m/s; wings' mean α left 30.51°, right 58.97°
+  stopped: no
+  level: no; EAS max 73.04 kt
+  r1 ramps: from the onset at t 17.14 s (EAS 59.32 kt, elevator +0.1768), rudder from t 19.14 s, full at t 20.14 s
+  r1 break: +0.15 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 51.98 kt; onset to break 2.33 kt/s
+  r1 recovery: turn rate at the first action +192.0 °/s, rudder -1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 70.42 kt
+  G1 P1: holds ()
+  G1 P2: holds ()
+  G1 P3: holds ()
+  G1 P4: holds ()
+  G5 P1: holds (1.000 turns the rudder's way, capped false, warning held true, α 27.2° and 127.0°/s as the recovery begins)
+  G6 P1: holds (turns to stop Some(0.325), level Some(29.833333333333332), EAS max 140.68 kt, stays stopped Some(true))
+  G5 P2: holds (1.000 turns the rudder's way, capped false, warning held true, α 23.2° and 111.1°/s as the recovery begins)
+  G6 P2: holds (turns to stop Some(0.187), level Some(29.516666666666666), EAS max 140.15 kt, stays stopped Some(true))
+  G5 P3: holds (1.001 turns the rudder's way, capped false, warning held true, α 38.8° and 150.5°/s as the recovery begins)
+  G6 P3: doesn't (turns to stop None, level None, EAS max 68.55 kt, stays stopped None)
+  G5 P4: holds (1.001 turns the rudder's way, capped false, warning held true, α 34.9° and 148.6°/s as the recovery begins)
+  G6 P4: doesn't (turns to stop Some(1.204), level Some(34.775), EAS max 152.22 kt, stays stopped Some(true))
+
+==== the drawn fin in the wake, and the tail's rule
+  P1 19094; 0 0 0 0; None; 0; cca101b0ad91af51
+  P2 18929; 0 0 0 0; None; 0; caabd62064f4eca8
+  P3 27229; 10022 9547 9807 10022; Some(17207); 0; 956e34b262c32a5a
+  P4 22004; 0 0 0 0; None; 0; 4203e43d63ba4067
+  P5 22134; 0 0 0 0; None; 0; 2dc03c379dc7aa2d
+  P6 21794; 0 0 0 0; None; 0; ba9b869471886e41
+  P7 29449; 12157 11404 11929 12157; Some(17292); 0; 40a87545ae2caf86
+  P8 29599; 10412 9902 10107 10412; Some(19187); 0; c7094e8835775309
+P1 (strips) Spin { direction: -1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0133
+  warning onset: t 14.03 s, EAS 64.61 kt, phase e
+  break: (a) t 17.28 s, EAS 55.95 kt; V_stall 55.95 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.65 kt
+  α max 41.40°; p -125.9/+13.7, q -73.6/+32.2, r -69.4/+54.0 °/s; n_z max 2.95; EAS max 140.37 kt; height lost 372.6 m
+  spin: pro-spin 17.03-22.62 s, 1.002 turns; warning held from +1 s: true
+  last turn: rate -75.2 °/s, α 29.08°, descent 20.3 m/s; wings' mean α left 35.43°, right 16.93°
+  stopped: t 24.36 s, 0.334 turns after the first recovery action
+  level: t 29.77 s; EAS max to level 140.37 kt
+  r1 ramps: from the onset at t 14.03 s (EAS 64.61 kt, elevator +0.1671), rudder from t 16.03 s, full at t 17.03 s
+  r1 break: +0.25 s against the ramps' end, rudder 1.000 of full, n_z 0.86, EAS 55.95 kt; onset to break 2.66 kt/s
+  r1 recovery: turn rate at the first action -127.5 °/s, rudder +1; reapplications 1
+  r1 after the stop: stays stopped true; largest turn rate to level 15.0 °/s
+  r1 EAS max from the first recovery action to level flight 140.37 kt
+P2 (strips) Spin { direction: 1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0133
+  warning onset: t 14.03 s, EAS 64.61 kt, phase e
+  break: (b) t 17.30 s, EAS 55.87 kt; V_stall 55.87 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.73 kt
+  α max 40.71°; p -13.2/+114.8, q -71.1/+34.8, r -46.4/+69.3 °/s; n_z max 2.94; EAS max 140.19 kt; height lost 366.6 m
+  spin: pro-spin 17.03-22.67 s, 1.000 turns; warning held from +1 s: true
+  last turn: rate +73.3 °/s, α 27.59°, descent 20.6 m/s; wings' mean α left 15.96°, right 33.63°
+  stopped: t 23.43 s, 0.188 turns after the first recovery action
+  level: t 29.49 s; EAS max to level 140.19 kt
+  r1 ramps: from the onset at t 14.03 s (EAS 64.61 kt, elevator +0.1671), rudder from t 16.03 s, full at t 17.03 s
+  r1 break: +0.27 s against the ramps' end, rudder 1.000 of full, n_z 0.85, EAS 55.87 kt; onset to break 2.67 kt/s
+  r1 recovery: turn rate at the first action +111.5 °/s, rudder -1; reapplications 0
+  r1 after the stop: stays stopped true; largest turn rate to level 14.8 °/s
+  r1 EAS max from the first recovery action to level flight 140.19 kt
+P3 (strips) Spin { direction: -1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0502
+  warning onset: t 17.14 s, EAS 59.32 kt, phase e
+  break: (b) t 20.36 s, EAS 51.75 kt; V_stall 51.75 kt; entry 0.99 kt/s
+  V_warning − V_stall: +7.57 kt
+  α max 89.17°; p -165.2/+0.3, q -121.9/+45.3, r -587.5/+1.6 °/s; n_z max 2.00; EAS max 72.34 kt; height lost 435.8 m
+  spin: pro-spin 20.14-25.32 s, 1.001 turns; warning held from +1 s: true
+  last turn: rate -77.3 °/s, α 29.24°, descent 19.3 m/s; wings' mean α left 36.46°, right 16.79°
+  stopped: no
+  level: no; EAS max 72.34 kt
+  r1 ramps: from the onset at t 17.14 s (EAS 59.32 kt, elevator +0.1768), rudder from t 19.14 s, full at t 20.14 s
+  r1 break: +0.22 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 51.75 kt; onset to break 2.35 kt/s
+  r1 recovery: turn rate at the first action -150.5 °/s, rudder +1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 72.34 kt
+P4 (strips) Spin { direction: 1.0, turns: 1.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0502
+  warning onset: t 17.14 s, EAS 59.32 kt, phase e
+  break: (b) t 20.29 s, EAS 51.98 kt; V_stall 51.98 kt; entry 0.99 kt/s
+  V_warning − V_stall: +7.35 kt
+  α max 36.52°; p -26.7/+146.8, q -102.0/+32.6, r -83.4/+91.3 °/s; n_z max 3.40; EAS max 154.04 kt; height lost 492.8 m
+  spin: pro-spin 20.14-25.29 s, 1.001 turns; warning held from +1 s: true
+  last turn: rate +78.0 °/s, α 28.28°, descent 19.6 m/s; wings' mean α left 16.06°, right 35.42°
+  stopped: t 29.16 s, 0.987 turns after the first recovery action
+  level: t 34.62 s; EAS max to level 154.04 kt
+  r1 ramps: from the onset at t 17.14 s (EAS 59.32 kt, elevator +0.1768), rudder from t 19.14 s, full at t 20.14 s
+  r1 break: +0.15 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 51.98 kt; onset to break 2.33 kt/s
+  r1 recovery: turn rate at the first action +148.6 °/s, rudder -1; reapplications 2
+  r1 after the stop: stays stopped true; largest turn rate to level 15.0 °/s
+  r1 EAS max from the first recovery action to level flight 154.04 kt
+P5 (strips) Spin { direction: -1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0133
+  warning onset: t 14.03 s, EAS 64.61 kt, phase e
+  break: (a) t 17.28 s, EAS 55.95 kt; V_stall 55.95 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.65 kt
+  α max 41.40°; p -165.6/+19.8, q -94.5/+35.0, r -94.9/+70.1 °/s; n_z max 3.55; EAS max 155.76 kt; height lost 625.4 m
+  spin: pro-spin 17.03-27.16 s, 3.004 turns; warning held from +1 s: true
+  last turn: rate -175.3 °/s, α 30.76°, descent 42.7 m/s; wings' mean α left 38.62°, right 17.31°
+  stopped: t 29.86 s, 0.555 turns after the first recovery action
+  level: t 34.83 s; EAS max to level 155.76 kt
+  r1 ramps: from the onset at t 14.03 s (EAS 64.61 kt, elevator +0.1671), rudder from t 16.03 s, full at t 17.03 s
+  r1 break: +0.25 s against the ramps' end, rudder 1.000 of full, n_z 0.86, EAS 55.95 kt; onset to break 2.66 kt/s
+  r1 recovery: turn rate at the first action -182.9 °/s, rudder +1; reapplications 2
+  r1 after the stop: stays stopped true; largest turn rate to level 14.7 °/s
+  r1 EAS max from the first recovery action to level flight 155.76 kt
+P6 (strips) Spin { direction: 1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 7.29°, elevator -0.0133
+  warning onset: t 14.03 s, EAS 64.61 kt, phase e
+  break: (b) t 17.30 s, EAS 55.87 kt; V_stall 55.87 kt; entry 0.92 kt/s
+  V_warning − V_stall: +8.73 kt
+  α max 40.71°; p -16.8/+151.0, q -74.9/+35.2, r -57.1/+71.2 °/s; n_z max 3.47; EAS max 153.74 kt; height lost 614.1 m
+  spin: pro-spin 17.03-27.67 s, 3.001 turns; warning held from +1 s: true
+  last turn: rate +159.4 °/s, α 25.00°, descent 46.8 m/s; wings' mean α left 13.83°, right 30.60°
+  stopped: t 28.97 s, 0.269 turns after the first recovery action
+  level: t 34.27 s; EAS max to level 153.74 kt
+  r1 ramps: from the onset at t 14.03 s (EAS 64.61 kt, elevator +0.1671), rudder from t 16.03 s, full at t 17.03 s
+  r1 break: +0.27 s against the ramps' end, rudder 1.000 of full, n_z 0.85, EAS 55.87 kt; onset to break 2.67 kt/s
+  r1 recovery: turn rate at the first action +165.2 °/s, rudder -1; reapplications 1
+  r1 after the stop: stays stopped true; largest turn rate to level 15.0 °/s
+  r1 EAS max from the first recovery action to level flight 153.74 kt
+P7 (strips) Spin { direction: -1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0502
+  warning onset: t 17.14 s, EAS 59.32 kt, phase e
+  break: (b) t 20.36 s, EAS 51.75 kt; V_stall 51.75 kt; entry 0.99 kt/s
+  V_warning − V_stall: +7.57 kt
+  α max 89.50°; p -128.7/+0.3, q -116.3/+45.3, r -586.9/+1.6 °/s; n_z max 1.88; EAS max 70.76 kt; height lost 476.8 m
+  spin: pro-spin 20.14-29.02 s, 3.003 turns; warning held from +1 s: true
+  last turn: rate -222.3 °/s, α 54.89°, descent 35.0 m/s; wings' mean α left 69.81°, right 33.83°
+  stopped: no
+  level: no; EAS max 70.76 kt
+  r1 ramps: from the onset at t 17.14 s (EAS 59.32 kt, elevator +0.1768), rudder from t 19.14 s, full at t 20.14 s
+  r1 break: +0.22 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 51.75 kt; onset to break 2.35 kt/s
+  r1 recovery: turn rate at the first action -245.3 °/s, rudder +1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 66.52 kt
+P8 (strips) Spin { direction: 1.0, turns: 3.0 }
+  trim: EAS 70.00 kt, α 6.07°, elevator -0.0502
+  warning onset: t 17.14 s, EAS 59.32 kt, phase e
+  break: (b) t 20.29 s, EAS 51.98 kt; V_stall 51.98 kt; entry 0.99 kt/s
+  V_warning − V_stall: +7.35 kt
+  α max 87.56°; p -0.7/+175.0, q -141.8/+39.9, r -1.2/+587.5 °/s; n_z max 1.99; EAS max 73.54 kt; height lost 558.4 m
+  spin: pro-spin 20.14-29.27 s, 3.001 turns; warning held from +1 s: true
+  last turn: rate +197.5 °/s, α 45.03°, descent 36.8 m/s; wings' mean α left 26.66°, right 55.60°
+  stopped: no
+  level: no; EAS max 73.54 kt
+  r1 ramps: from the onset at t 17.14 s (EAS 59.32 kt, elevator +0.1768), rudder from t 19.14 s, full at t 20.14 s
+  r1 break: +0.15 s against the ramps' end, rudder 1.000 of full, n_z 0.84, EAS 51.98 kt; onset to break 2.33 kt/s
+  r1 recovery: turn rate at the first action +209.5 °/s, rudder -1; reapplications 0
+  r1 after the stop: no stop
+  r1 EAS max from the first recovery action to level flight 73.29 kt
+  G1 P1: holds ()
+  G1 P2: holds ()
+  G1 P3: holds ()
+  G1 P4: holds ()
+  G5 P1: holds (1.002 turns the rudder's way, capped false, warning held true, α 27.6° and 127.5°/s as the recovery begins)
+  G6 P1: holds (turns to stop Some(0.334), level Some(29.766666666666666), EAS max 140.37 kt, stays stopped Some(true))
+  G5 P2: holds (1.000 turns the rudder's way, capped false, warning held true, α 23.3° and 111.5°/s as the recovery begins)
+  G6 P2: holds (turns to stop Some(0.188), level Some(29.491666666666667), EAS max 140.19 kt, stays stopped Some(true))
+  G5 P3: holds (1.001 turns the rudder's way, capped false, warning held true, α 38.8° and 150.5°/s as the recovery begins)
+  G6 P3: doesn't (turns to stop None, level None, EAS max 72.34 kt, stays stopped None)
+  G5 P4: holds (1.001 turns the rudder's way, capped false, warning held true, α 34.9° and 148.6°/s as the recovery begins)
+  G6 P4: holds (turns to stop Some(0.987), level Some(34.61666666666667), EAS max 154.04 kt, stays stopped Some(true))
+
+== P3, the drawn fin in the wake ==
+  0.00  70.00   6.07   0.69   -0.00   6.07     0.0    -0.0    -0.0    -0.0  0.99     0.0 -0.050  0.000  0.036 0.352 0.000 0.000 s
+  0.50  70.00   6.06   0.25   -0.20   6.06    -0.4    -0.0     1.5     1.6  0.99     0.0 -0.050  0.007  0.013 0.352 0.000 0.000 s
+  1.00  70.00   6.06  -0.45   -0.17   6.05     0.0    -0.0     0.8     0.8  0.99    -0.0 -0.050  0.004 -0.023 0.352 0.000 0.000 s
+  1.50  70.00   6.07  -0.38   -0.22   6.05    -0.3     0.0    -0.9    -0.9  0.99    -0.0 -0.050  0.007 -0.020 0.352 0.000 0.000 s
+  2.00  70.01   6.08   0.11   -0.45   6.07    -0.4     0.0    -1.0    -0.9  1.00    -0.0 -0.050  0.014  0.006 0.000 0.000 0.000 e
+  2.50  69.80   6.07   0.32   -0.38   5.98     0.3    -0.4    -0.1    -0.1  0.98    -0.0 -0.043  0.008  0.017 0.000 0.000 0.000 e
+  3.00  69.32   6.07   0.13   -0.21   5.70     0.3    -0.7     0.6     0.5  0.95    -0.1 -0.035  0.004  0.007 0.000 0.000 0.000 e
+  3.50  68.73   6.19  -0.11   -0.04   5.41     0.2    -0.5     0.3     0.3  0.95    -0.3 -0.028 -0.000 -0.006 0.000 0.000 0.000 e
+  4.00  68.13   6.38  -0.12    0.02   5.18     0.0    -0.5    -0.2    -0.2  0.95    -0.6 -0.020 -0.001 -0.006 0.000 0.000 0.000 e
+  4.50  67.58   6.54   0.03   -0.01   4.94    -0.1    -0.5    -0.3    -0.3  0.95    -1.0 -0.013  0.001  0.001 0.000 0.000 0.000 e
+  5.00  67.09   6.70   0.10   -0.04   4.69    -0.0    -0.5    -0.0    -0.0  0.95    -1.5 -0.005  0.001  0.005 0.000 0.000 0.000 e
+  5.50  66.66   6.86   0.05   -0.03   4.45     0.0    -0.5     0.2     0.2  0.95    -2.2  0.002  0.001  0.002 0.000 0.000 0.000 e
+  6.00  66.29   7.00  -0.03    0.00   4.22     0.0    -0.4     0.1     0.1  0.96    -3.0  0.010 -0.000 -0.002 0.000 0.000 0.000 e
+  6.50  65.99   7.15  -0.04    0.02   4.01     0.0    -0.4    -0.0    -0.0  0.96    -3.9  0.017 -0.000 -0.002 0.000 0.000 0.000 e
+  7.00  65.73   7.29   0.00    0.01   3.85    -0.0    -0.3    -0.1    -0.1  0.97    -4.8  0.025  0.000  0.000 0.000 0.000 0.000 e
+  7.50  65.52   7.43   0.03   -0.01   3.72    -0.0    -0.2    -0.0    -0.0  0.97    -5.9  0.032  0.000  0.002 0.000 0.000 0.000 e
+  8.00  65.34   7.57   0.02   -0.01   3.65     0.0    -0.1     0.1     0.1  0.98    -7.0  0.040  0.000  0.001 0.000 0.000 0.000 e
+  8.50  65.19   7.70  -0.01    0.00   3.63     0.0     0.0     0.1     0.1  0.98    -8.2  0.047 -0.000 -0.000 0.000 0.000 0.000 e
+  9.00  65.06   7.84  -0.02    0.01   3.66     0.0     0.1     0.0     0.0  0.99    -9.4  0.055 -0.000 -0.001 0.000 0.000 0.000 e
+  9.50  64.93   7.97  -0.01    0.01   3.76    -0.0     0.3    -0.0    -0.0  1.00   -10.6  0.062 -0.000 -0.000 0.000 0.000 0.000 e
+ 10.00  64.79   8.10   0.00    0.00   3.93    -0.0     0.4    -0.0    -0.0  1.01   -11.8  0.070  0.000  0.000 0.000 0.000 0.000 e
+ 10.50  64.64   8.24   0.00    0.00   4.14     0.0     0.5     0.0     0.0  1.01   -13.0  0.077 -0.000  0.000 0.000 0.000 0.000 e
+ 11.00  64.47   8.38  -0.01    0.00   4.41     0.0     0.6     0.0     0.0  1.02   -14.2  0.085 -0.000 -0.000 0.000 0.000 0.000 e
+ 11.50  64.27   8.51  -0.01    0.01   4.73     0.0     0.7     0.0     0.0  1.02   -15.3  0.092 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.00  64.03   8.66  -0.01    0.01   5.09    -0.0     0.8     0.0     0.0  1.03   -16.4  0.100 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.50  63.75   8.80  -0.01    0.01   5.49    -0.0     0.8     0.0     0.0  1.03   -17.4  0.107 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.00  63.42   8.95  -0.01    0.01   5.90    -0.0     0.8     0.0     0.0  1.03   -18.3  0.115 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.50  63.05   9.10  -0.01    0.01   6.32     0.0     0.8     0.0     0.0  1.03   -19.1  0.122 -0.000 -0.000 0.000 0.000 0.000 e
+ 14.00  62.63   9.25  -0.01    0.01   6.74     0.0     0.8     0.0     0.0  1.03   -19.8  0.130 -0.000 -0.001 0.000 0.000 0.000 e
+ 14.50  62.18   9.41  -0.01    0.01   7.15    -0.0     0.8     0.0     0.0  1.03   -20.5  0.137 -0.000 -0.001 0.000 0.000 0.000 e
+ 15.00  61.68   9.57  -0.01    0.01   7.54    -0.0     0.7     0.0     0.0  1.02   -21.1  0.145 -0.000 -0.000 0.000 0.000 0.000 e
+ 15.50  61.16   9.73  -0.01    0.01   7.88    -0.0     0.7     0.0     0.0  1.02   -21.6  0.152 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.00  60.61   9.89  -0.01    0.01   8.18    -0.0     0.6     0.0     0.0  1.01   -22.1  0.160 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.50  60.05  10.06  -0.01    0.01   8.43    -0.0     0.4     0.0     0.0  1.00   -22.6  0.167 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.00  59.48  10.22  -0.00    0.01   8.62    -0.0     0.3     0.0     0.0  1.00   -23.0  0.175 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.50  58.92  10.58  -0.00    0.01   8.93     0.0     1.9     0.0     0.0  1.00   -23.4  0.275  0.000 -0.000 0.000 0.000 0.005 n
+ 18.00  58.31  12.44  -0.02    0.02  11.11     0.0     6.6     0.1     0.1  1.08   -23.8  0.412  0.000 -0.000 0.000 0.000 0.215 n
+ 18.50  57.43  15.03  -0.08    0.08  14.93     0.1     8.2     0.2     0.2  1.15   -24.0  0.550  0.000 -0.000 0.000 0.000 0.728 n
+ 19.00  56.18  17.32  -0.12    0.21  18.89     0.2     6.8     0.2     0.1  1.14   -23.9  0.687  0.000 -0.000 0.000 0.000 1.000 n
+ 19.50  54.64  18.99   0.00    0.34  21.48     0.1     3.8    -0.7    -0.6  1.00   -23.3  0.824  0.000 -0.358 0.000 0.000 1.000 n
+ 20.00  53.00  20.43   0.59   -2.92  22.25   -17.5    -1.2    -6.8     0.4  0.87   -22.8  0.961  0.000 -0.858 0.000 0.000 1.000 n
+ 20.50  51.22  21.03  -1.23  -22.48  20.06   -47.3     0.2   -20.9    -2.0  0.83   -22.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 21.00  49.43  21.91  -3.09  -53.50  11.83   -60.1     7.6   -40.4   -17.2  0.79   -22.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 21.50  48.64  21.11  -3.06  -86.48  -8.66   -68.0    17.6   -54.0   -30.9  0.75   -24.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 22.00  49.77  20.62   1.66 -119.73 -39.07   -71.6    29.7   -59.3   -42.3  0.78   -28.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 22.50  52.72  24.43  10.64  175.52 -66.94   -82.1    26.8   -58.7   -51.8  0.93   -35.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 23.00  56.38  30.10  18.67   88.92 -50.66   -90.8     2.3   -58.4   -69.5  1.08   -46.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 23.50  59.84  35.14  25.03   53.36 -25.33   -92.0   -27.7   -63.9   -93.9  1.18   -59.8  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 24.00  62.55  37.46  28.38   21.96 -21.57   -93.2   -52.0   -70.5  -113.2  1.24   -73.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 24.50  64.60  36.10  28.55   -2.34 -44.12  -106.8   -58.3   -80.7  -130.5  1.31   -88.0  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 25.00  66.40  36.17  28.40   19.92 -70.92  -121.4   -49.4   -91.8  -148.4  1.41  -102.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 25.50  67.95  41.21  30.34   61.70 -49.06  -120.8   -50.7  -100.4  -151.7  1.53  -118.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 26.00  68.51  46.46  32.53   43.27 -25.88  -112.4   -73.0  -107.6  -164.5  1.54  -135.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 26.50  68.39  48.71  32.75   21.41 -31.39  -109.8   -86.0  -115.3  -175.6  1.55  -152.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 27.00  67.97  47.80  32.56   29.42 -49.71  -120.7   -86.2  -126.6  -190.7  1.56  -169.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 27.50  67.50  53.99  33.05   46.81 -35.73  -116.6   -74.7  -140.4  -190.3  1.59  -185.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 28.00  65.73  66.01  31.72   31.81 -16.40   -91.7   -81.3  -156.9  -195.0  1.65  -202.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 28.50  62.39  67.94  27.17   19.06 -24.24   -88.0   -94.4  -173.7  -214.0  1.64  -218.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 29.00  59.29  66.72  25.80   28.76 -28.59   -98.4   -77.2  -195.5  -230.2  1.56  -234.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 29.50  55.97  77.14  21.12   22.06 -11.22   -76.4   -63.1  -211.9  -230.7  1.56  -248.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 30.00  51.90  75.87  13.93    9.93 -15.43   -70.5   -66.5  -228.0  -246.3  1.47  -262.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 30.50  48.93  73.90  14.13   13.86 -18.35   -77.2   -37.7  -245.5  -259.1  1.36  -275.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 31.00  46.30  84.22   9.68    8.99  -6.49   -46.1   -32.6  -254.9  -260.4  1.30  -287.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 31.50  44.05  78.54   5.95    5.33 -11.72   -51.7   -38.6  -266.0  -273.4  1.22  -298.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 32.00  42.53  80.99   8.36    6.21  -9.56   -51.5   -13.1  -278.5  -282.9  1.18  -309.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 32.50  41.15  86.03   3.41    4.06  -5.60   -29.3   -24.9  -284.9  -287.4  1.13  -320.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 33.00  40.13  80.15   4.90    3.69  -8.21   -47.1   -18.2  -296.7  -301.0  1.12  -330.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 33.50  39.20  86.48   3.39    2.21  -5.84   -28.3    -7.4  -305.4  -306.8  1.09  -340.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 34.00  38.48  83.86   2.20    3.06  -4.83   -31.6   -17.0  -314.5  -316.5  1.08  -350.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 34.50  37.77  85.07   2.45    0.21  -5.87   -32.3    -2.3  -325.5  -327.1  1.08  -360.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 35.00  37.10  85.98   0.58    1.76  -3.80   -24.9    -4.4  -334.9  -335.8  1.07  -369.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 35.50  36.51  85.47   0.90   -0.94  -4.43   -26.6     0.1  -345.7  -346.7  1.07  -378.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 36.00  35.94  86.94   0.32    0.99  -3.28   -21.6     2.0  -356.3  -356.9  1.06  -387.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 36.50  35.39  86.32  -0.47   -1.61  -3.32   -22.0     3.5  -368.1  -368.7  1.06  -396.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 37.00  34.79  87.51  -0.38   -0.25  -2.60   -19.2     9.8  -380.6  -381.1  1.07  -405.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 37.50  34.18  86.85  -1.84   -2.44  -2.73   -19.0    10.6  -393.8  -394.4  1.08  -414.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 38.00  33.46  88.30  -1.61   -1.87  -1.71   -15.3    19.9  -408.8  -409.5  1.08  -423.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 38.50  32.75  87.04  -2.77   -3.17  -2.29   -15.1    20.3  -424.1  -424.8  1.08  -431.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 39.00  31.92  89.27  -3.31   -3.38  -0.85   -10.0    28.1  -440.6  -441.6  1.09  -439.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 39.50  31.05  87.64  -3.16   -4.08  -1.65   -12.6    34.1  -459.0  -460.4  1.11  -447.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 40.00  30.11  88.87  -5.02   -4.64  -0.45    -6.2    36.9  -476.9  -478.3  1.10  -455.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 40.50  29.04  89.59  -4.49   -5.06  -0.64    -5.4    48.0  -496.8  -499.1  1.12  -462.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 41.00  27.96  88.38  -4.97   -5.94  -0.52    -5.0    51.5  -517.1  -519.6  1.13  -469.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 41.50  26.78  89.36  -6.47   -6.18   0.43     0.4    57.7  -537.0  -540.1  1.13  -476.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 42.00  25.58  90.34  -6.14   -6.14   0.34     2.7    64.4  -556.8  -560.5  1.13  -483.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 42.50  24.40  89.77  -5.77   -6.75   0.10     4.3    69.7  -575.5  -579.7  1.13  -489.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 43.00  23.26  89.21  -6.55   -7.38   0.48     6.4    73.1  -592.5  -597.0  1.13  -495.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 43.50  22.21  89.80  -7.45   -7.43   1.16     9.4    75.4  -607.5  -612.2  1.12  -501.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 44.00  21.21  90.87  -7.56   -7.19   1.53    12.2    79.0  -620.9  -626.0  1.10  -506.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 44.50  20.36  91.41  -6.82   -6.90   1.46    13.8    81.0  -632.7  -638.0  1.09  -511.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 45.00  19.63  91.12  -6.07   -6.90   1.20    14.6    83.0  -643.0  -648.5  1.08  -516.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 45.33  19.22  89.43  -7.52   -7.69   1.25    14.9    82.8  -648.8  -654.2  1.08  -520.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+
+== P7, the drawn fin in the wake ==
+  0.00  70.00   6.07   0.69   -0.00   6.07     0.0    -0.0    -0.0    -0.0  0.99     0.0 -0.050  0.000  0.036 0.352 0.000 0.000 s
+  0.50  70.00   6.06   0.25   -0.20   6.06    -0.4    -0.0     1.5     1.6  0.99     0.0 -0.050  0.007  0.013 0.352 0.000 0.000 s
+  1.00  70.00   6.06  -0.45   -0.17   6.05     0.0    -0.0     0.8     0.8  0.99    -0.0 -0.050  0.004 -0.023 0.352 0.000 0.000 s
+  1.50  70.00   6.07  -0.38   -0.22   6.05    -0.3     0.0    -0.9    -0.9  0.99    -0.0 -0.050  0.007 -0.020 0.352 0.000 0.000 s
+  2.00  70.01   6.08   0.11   -0.45   6.07    -0.4     0.0    -1.0    -0.9  1.00    -0.0 -0.050  0.014  0.006 0.000 0.000 0.000 e
+  2.50  69.80   6.07   0.32   -0.38   5.98     0.3    -0.4    -0.1    -0.1  0.98    -0.0 -0.043  0.008  0.017 0.000 0.000 0.000 e
+  3.00  69.32   6.07   0.13   -0.21   5.70     0.3    -0.7     0.6     0.5  0.95    -0.1 -0.035  0.004  0.007 0.000 0.000 0.000 e
+  3.50  68.73   6.19  -0.11   -0.04   5.41     0.2    -0.5     0.3     0.3  0.95    -0.3 -0.028 -0.000 -0.006 0.000 0.000 0.000 e
+  4.00  68.13   6.38  -0.12    0.02   5.18     0.0    -0.5    -0.2    -0.2  0.95    -0.6 -0.020 -0.001 -0.006 0.000 0.000 0.000 e
+  4.50  67.58   6.54   0.03   -0.01   4.94    -0.1    -0.5    -0.3    -0.3  0.95    -1.0 -0.013  0.001  0.001 0.000 0.000 0.000 e
+  5.00  67.09   6.70   0.10   -0.04   4.69    -0.0    -0.5    -0.0    -0.0  0.95    -1.5 -0.005  0.001  0.005 0.000 0.000 0.000 e
+  5.50  66.66   6.86   0.05   -0.03   4.45     0.0    -0.5     0.2     0.2  0.95    -2.2  0.002  0.001  0.002 0.000 0.000 0.000 e
+  6.00  66.29   7.00  -0.03    0.00   4.22     0.0    -0.4     0.1     0.1  0.96    -3.0  0.010 -0.000 -0.002 0.000 0.000 0.000 e
+  6.50  65.99   7.15  -0.04    0.02   4.01     0.0    -0.4    -0.0    -0.0  0.96    -3.9  0.017 -0.000 -0.002 0.000 0.000 0.000 e
+  7.00  65.73   7.29   0.00    0.01   3.85    -0.0    -0.3    -0.1    -0.1  0.97    -4.8  0.025  0.000  0.000 0.000 0.000 0.000 e
+  7.50  65.52   7.43   0.03   -0.01   3.72    -0.0    -0.2    -0.0    -0.0  0.97    -5.9  0.032  0.000  0.002 0.000 0.000 0.000 e
+  8.00  65.34   7.57   0.02   -0.01   3.65     0.0    -0.1     0.1     0.1  0.98    -7.0  0.040  0.000  0.001 0.000 0.000 0.000 e
+  8.50  65.19   7.70  -0.01    0.00   3.63     0.0     0.0     0.1     0.1  0.98    -8.2  0.047 -0.000 -0.000 0.000 0.000 0.000 e
+  9.00  65.06   7.84  -0.02    0.01   3.66     0.0     0.1     0.0     0.0  0.99    -9.4  0.055 -0.000 -0.001 0.000 0.000 0.000 e
+  9.50  64.93   7.97  -0.01    0.01   3.76    -0.0     0.3    -0.0    -0.0  1.00   -10.6  0.062 -0.000 -0.000 0.000 0.000 0.000 e
+ 10.00  64.79   8.10   0.00    0.00   3.93    -0.0     0.4    -0.0    -0.0  1.01   -11.8  0.070  0.000  0.000 0.000 0.000 0.000 e
+ 10.50  64.64   8.24   0.00    0.00   4.14     0.0     0.5     0.0     0.0  1.01   -13.0  0.077 -0.000  0.000 0.000 0.000 0.000 e
+ 11.00  64.47   8.38  -0.01    0.00   4.41     0.0     0.6     0.0     0.0  1.02   -14.2  0.085 -0.000 -0.000 0.000 0.000 0.000 e
+ 11.50  64.27   8.51  -0.01    0.01   4.73     0.0     0.7     0.0     0.0  1.02   -15.3  0.092 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.00  64.03   8.66  -0.01    0.01   5.09    -0.0     0.8     0.0     0.0  1.03   -16.4  0.100 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.50  63.75   8.80  -0.01    0.01   5.49    -0.0     0.8     0.0     0.0  1.03   -17.4  0.107 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.00  63.42   8.95  -0.01    0.01   5.90    -0.0     0.8     0.0     0.0  1.03   -18.3  0.115 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.50  63.05   9.10  -0.01    0.01   6.32     0.0     0.8     0.0     0.0  1.03   -19.1  0.122 -0.000 -0.000 0.000 0.000 0.000 e
+ 14.00  62.63   9.25  -0.01    0.01   6.74     0.0     0.8     0.0     0.0  1.03   -19.8  0.130 -0.000 -0.001 0.000 0.000 0.000 e
+ 14.50  62.18   9.41  -0.01    0.01   7.15    -0.0     0.8     0.0     0.0  1.03   -20.5  0.137 -0.000 -0.001 0.000 0.000 0.000 e
+ 15.00  61.68   9.57  -0.01    0.01   7.54    -0.0     0.7     0.0     0.0  1.02   -21.1  0.145 -0.000 -0.000 0.000 0.000 0.000 e
+ 15.50  61.16   9.73  -0.01    0.01   7.88    -0.0     0.7     0.0     0.0  1.02   -21.6  0.152 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.00  60.61   9.89  -0.01    0.01   8.18    -0.0     0.6     0.0     0.0  1.01   -22.1  0.160 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.50  60.05  10.06  -0.01    0.01   8.43    -0.0     0.4     0.0     0.0  1.00   -22.6  0.167 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.00  59.48  10.22  -0.00    0.01   8.62    -0.0     0.3     0.0     0.0  1.00   -23.0  0.175 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.50  58.92  10.58  -0.00    0.01   8.93     0.0     1.9     0.0     0.0  1.00   -23.4  0.275  0.000 -0.000 0.000 0.000 0.005 n
+ 18.00  58.31  12.44  -0.02    0.02  11.11     0.0     6.6     0.1     0.1  1.08   -23.8  0.412  0.000 -0.000 0.000 0.000 0.215 n
+ 18.50  57.43  15.03  -0.08    0.08  14.93     0.1     8.2     0.2     0.2  1.15   -24.0  0.550  0.000 -0.000 0.000 0.000 0.728 n
+ 19.00  56.18  17.32  -0.12    0.21  18.89     0.2     6.8     0.2     0.1  1.14   -23.9  0.687  0.000 -0.000 0.000 0.000 1.000 n
+ 19.50  54.64  18.99   0.00    0.34  21.48     0.1     3.8    -0.7    -0.6  1.00   -23.3  0.824  0.000 -0.358 0.000 0.000 1.000 n
+ 20.00  53.00  20.43   0.59   -2.92  22.25   -17.5    -1.2    -6.8     0.4  0.87   -22.8  0.961  0.000 -0.858 0.000 0.000 1.000 n
+ 20.50  51.22  21.03  -1.23  -22.48  20.06   -47.3     0.2   -20.9    -2.0  0.83   -22.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 21.00  49.43  21.91  -3.09  -53.50  11.83   -60.1     7.6   -40.4   -17.2  0.79   -22.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 21.50  48.64  21.11  -3.06  -86.48  -8.66   -68.0    17.6   -54.0   -30.9  0.75   -24.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 22.00  49.77  20.62   1.66 -119.73 -39.07   -71.6    29.7   -59.3   -42.3  0.78   -28.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 22.50  52.72  24.43  10.64  175.52 -66.94   -82.1    26.8   -58.7   -51.8  0.93   -35.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 23.00  56.38  30.10  18.67   88.92 -50.66   -90.8     2.3   -58.4   -69.5  1.08   -46.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 23.50  59.84  35.14  25.03   53.36 -25.33   -92.0   -27.7   -63.9   -93.9  1.18   -59.8  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 24.00  62.55  37.46  28.38   21.96 -21.57   -93.2   -52.0   -70.5  -113.2  1.24   -73.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 24.50  64.60  36.10  28.55   -2.34 -44.12  -106.8   -58.3   -80.7  -130.5  1.31   -88.0  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 25.00  66.40  36.17  28.40   19.92 -70.92  -121.4   -49.4   -91.8  -148.4  1.41  -102.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 25.50  67.98  41.33  30.36   61.62 -49.00  -119.9   -48.0  -100.4  -149.5  1.50  -118.3  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 26.00  68.51  50.27  32.15   42.28 -23.64   -99.0   -60.0  -105.8  -148.4  1.56  -135.4  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 26.50  68.06  53.53  33.28   22.14 -25.54   -90.8   -79.7  -114.1  -161.6  1.54  -152.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 27.00  67.49  53.45  33.63   24.63 -43.51  -101.3   -83.3  -126.6  -178.4  1.52  -168.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 27.50  66.78  59.48  33.71   44.42 -35.57   -98.7   -72.0  -142.9  -181.4  1.54  -185.4  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 28.00  64.83  71.91  31.21   34.97 -12.83   -75.7   -76.7  -154.1  -182.8  1.61  -202.1  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 28.50  61.47  71.43  26.41   19.05 -16.88   -74.6   -94.6  -168.3  -203.5  1.60  -218.1  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 29.00  58.55  66.76  24.65   22.66 -29.24   -90.6   -74.3  -186.9  -219.7  1.50  -233.1  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 29.50  55.83  76.36  21.97   24.46 -15.10   -72.2   -54.6  -199.8  -216.2  1.51  -247.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 30.00  52.19  77.20  15.51   13.42 -12.07   -65.3   -71.3  -214.2  -233.6  1.45  -261.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 30.50  49.43  71.35  14.89   12.25 -20.51   -81.8   -48.7  -232.6  -251.2  1.35  -274.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 31.00  47.13  81.41  12.52   12.09 -10.87   -56.0   -29.9  -244.0  -251.1  1.30  -286.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 31.50  44.81  81.25   6.82    7.01  -8.83   -46.7   -42.9  -253.6  -261.0  1.23  -298.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 32.00  43.24  77.26   8.67    6.17 -12.51   -59.6   -24.1  -267.1  -274.7  1.18  -309.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 32.50  41.89  85.46   6.30    5.79  -7.07   -35.3   -19.2  -274.9  -277.6  1.15  -320.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 33.00  40.76  81.72   3.95    4.54  -7.11   -39.5   -28.0  -283.9  -288.0  1.11  -330.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 33.50  39.88  82.74   5.36    2.56  -8.03   -42.4    -9.9  -295.3  -298.4  1.11  -340.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 34.00  39.08  85.85   2.74    4.03  -5.21   -26.8   -16.3  -302.7  -304.3  1.08  -350.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 34.50  38.41  83.30   2.99    1.31  -5.48   -37.2   -12.5  -313.5  -315.9  1.08  -360.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 35.00  37.72  85.61   1.91    1.72  -5.97   -29.0    -3.1  -323.4  -324.7  1.07  -370.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 35.50  37.11  85.56   0.80    0.52  -3.28   -26.7    -5.3  -333.2  -334.2  1.06  -379.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 36.00  36.54  85.42   1.15    0.24  -5.41   -26.8     0.6  -343.9  -344.9  1.06  -388.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 36.50  35.99  87.21  -0.02    0.10  -2.31   -21.0     0.6  -354.0  -354.5  1.06  -397.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 37.00  35.46  85.65   0.13   -0.75  -4.41   -24.1     4.4  -366.1  -366.9  1.06  -406.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 37.50  34.89  88.19  -0.87   -0.79  -1.79   -16.8     7.3  -377.7  -378.1  1.06  -415.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 38.00  34.28  86.11  -1.03   -1.82  -3.44   -22.6    11.8  -391.7  -392.6  1.08  -424.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 38.50  33.56  88.60  -2.46   -2.32  -1.46   -13.7    17.8  -405.9  -406.5  1.07  -433.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 39.00  32.85  87.09  -1.84   -2.80  -2.40   -16.6    21.9  -421.7  -422.6  1.09  -441.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 39.50  32.08  88.64  -3.67   -3.27  -0.97   -10.3    24.1  -437.1  -437.9  1.08  -449.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 40.00  31.19  88.45  -3.02   -3.96  -1.60   -11.8    34.8  -455.5  -456.9  1.10  -457.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 40.50  30.27  88.10  -4.54   -4.74  -0.69    -8.4    36.1  -473.6  -475.0  1.11  -465.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 41.00  29.20  89.62  -4.99   -4.84  -0.42    -5.1    46.1  -493.3  -495.5  1.12  -472.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 41.50  28.12  88.83  -4.68   -5.73  -0.76    -4.7    51.4  -513.6  -516.2  1.13  -480.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 42.00  26.97  88.90  -6.14   -6.43   0.17    -1.3    56.8  -533.8  -536.8  1.13  -486.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 42.50  25.78  90.20  -6.41   -6.18   0.66     2.6    62.6  -553.4  -556.9  1.13  -493.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 43.00  24.58  90.15  -5.80   -6.39   0.28     4.5    69.1  -572.2  -576.4  1.13  -499.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 43.50  23.44  89.24  -6.12   -7.11   0.19     5.6    73.0  -589.6  -594.2  1.13  -505.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 44.00  22.37  89.28  -7.22   -7.52   0.77     8.5    74.9  -605.0  -609.6  1.12  -511.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 44.50  21.37  90.36  -7.90   -7.47   1.41    11.6    78.1  -618.6  -623.6  1.10  -517.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 45.00  20.49  91.44  -7.49   -7.12   1.63    13.9    80.4  -630.5  -635.8  1.09  -522.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 45.50  19.74  91.73  -6.56   -6.92   1.48    15.0    82.6  -641.0  -646.5  1.08  -527.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 46.00  19.08  91.20  -5.78   -6.98   1.21    15.4    84.6  -650.1  -655.7  1.07  -532.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 46.50  18.53  90.31  -5.51   -7.17   1.06    16.1    85.3  -657.6  -663.3  1.07  -537.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 47.00  18.08  89.47  -5.81   -7.39   1.08    16.7    85.5  -663.8  -669.5  1.06  -541.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 47.50  17.72  88.99  -6.54   -7.58   1.24    17.5    85.6  -668.8  -674.5  1.05  -546.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 48.00  17.42  88.96  -7.40   -7.68   1.50    18.3    85.7  -672.8  -678.5  1.04  -550.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 48.50  17.17  89.37  -8.17   -7.66   1.77    19.2    85.9  -676.2  -681.8  1.04  -554.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 49.00  16.95  90.09  -8.69   -7.55   2.01    20.1    86.2  -678.9  -684.6  1.03  -559.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 49.34  16.79  92.56  -6.36   -6.87   1.68    20.6    87.9  -680.7  -686.6  1.02  -561.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+
+== P8, the drawn fin in the wake ==
+  0.00  70.00   6.07   0.69   -0.00   6.07     0.0    -0.0    -0.0    -0.0  0.99     0.0 -0.050  0.000  0.036 0.352 0.000 0.000 s
+  0.50  70.00   6.06   0.25   -0.20   6.06    -0.4    -0.0     1.5     1.6  0.99     0.0 -0.050  0.007  0.013 0.352 0.000 0.000 s
+  1.00  70.00   6.06  -0.45   -0.17   6.05     0.0    -0.0     0.8     0.8  0.99    -0.0 -0.050  0.004 -0.023 0.352 0.000 0.000 s
+  1.50  70.00   6.07  -0.38   -0.22   6.05    -0.3     0.0    -0.9    -0.9  0.99    -0.0 -0.050  0.007 -0.020 0.352 0.000 0.000 s
+  2.00  70.01   6.08   0.11   -0.45   6.07    -0.4     0.0    -1.0    -0.9  1.00    -0.0 -0.050  0.014  0.006 0.000 0.000 0.000 e
+  2.50  69.80   6.07   0.32   -0.38   5.98     0.3    -0.4    -0.1    -0.1  0.98    -0.0 -0.043  0.008  0.017 0.000 0.000 0.000 e
+  3.00  69.32   6.07   0.13   -0.21   5.70     0.3    -0.7     0.6     0.5  0.95    -0.1 -0.035  0.004  0.007 0.000 0.000 0.000 e
+  3.50  68.73   6.19  -0.11   -0.04   5.41     0.2    -0.5     0.3     0.3  0.95    -0.3 -0.028 -0.000 -0.006 0.000 0.000 0.000 e
+  4.00  68.13   6.38  -0.12    0.02   5.18     0.0    -0.5    -0.2    -0.2  0.95    -0.6 -0.020 -0.001 -0.006 0.000 0.000 0.000 e
+  4.50  67.58   6.54   0.03   -0.01   4.94    -0.1    -0.5    -0.3    -0.3  0.95    -1.0 -0.013  0.001  0.001 0.000 0.000 0.000 e
+  5.00  67.09   6.70   0.10   -0.04   4.69    -0.0    -0.5    -0.0    -0.0  0.95    -1.5 -0.005  0.001  0.005 0.000 0.000 0.000 e
+  5.50  66.66   6.86   0.05   -0.03   4.45     0.0    -0.5     0.2     0.2  0.95    -2.2  0.002  0.001  0.002 0.000 0.000 0.000 e
+  6.00  66.29   7.00  -0.03    0.00   4.22     0.0    -0.4     0.1     0.1  0.96    -3.0  0.010 -0.000 -0.002 0.000 0.000 0.000 e
+  6.50  65.99   7.15  -0.04    0.02   4.01     0.0    -0.4    -0.0    -0.0  0.96    -3.9  0.017 -0.000 -0.002 0.000 0.000 0.000 e
+  7.00  65.73   7.29   0.00    0.01   3.85    -0.0    -0.3    -0.1    -0.1  0.97    -4.8  0.025  0.000  0.000 0.000 0.000 0.000 e
+  7.50  65.52   7.43   0.03   -0.01   3.72    -0.0    -0.2    -0.0    -0.0  0.97    -5.9  0.032  0.000  0.002 0.000 0.000 0.000 e
+  8.00  65.34   7.57   0.02   -0.01   3.65     0.0    -0.1     0.1     0.1  0.98    -7.0  0.040  0.000  0.001 0.000 0.000 0.000 e
+  8.50  65.19   7.70  -0.01    0.00   3.63     0.0     0.0     0.1     0.1  0.98    -8.2  0.047 -0.000 -0.000 0.000 0.000 0.000 e
+  9.00  65.06   7.84  -0.02    0.01   3.66     0.0     0.1     0.0     0.0  0.99    -9.4  0.055 -0.000 -0.001 0.000 0.000 0.000 e
+  9.50  64.93   7.97  -0.01    0.01   3.76    -0.0     0.3    -0.0    -0.0  1.00   -10.6  0.062 -0.000 -0.000 0.000 0.000 0.000 e
+ 10.00  64.79   8.10   0.00    0.00   3.93    -0.0     0.4    -0.0    -0.0  1.01   -11.8  0.070  0.000  0.000 0.000 0.000 0.000 e
+ 10.50  64.64   8.24   0.00    0.00   4.14     0.0     0.5     0.0     0.0  1.01   -13.0  0.077 -0.000  0.000 0.000 0.000 0.000 e
+ 11.00  64.47   8.38  -0.01    0.00   4.41     0.0     0.6     0.0     0.0  1.02   -14.2  0.085 -0.000 -0.000 0.000 0.000 0.000 e
+ 11.50  64.27   8.51  -0.01    0.01   4.73     0.0     0.7     0.0     0.0  1.02   -15.3  0.092 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.00  64.03   8.66  -0.01    0.01   5.09    -0.0     0.8     0.0     0.0  1.03   -16.4  0.100 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.50  63.75   8.80  -0.01    0.01   5.49    -0.0     0.8     0.0     0.0  1.03   -17.4  0.107 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.00  63.42   8.95  -0.01    0.01   5.90    -0.0     0.8     0.0     0.0  1.03   -18.3  0.115 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.50  63.05   9.10  -0.01    0.01   6.32     0.0     0.8     0.0     0.0  1.03   -19.1  0.122 -0.000 -0.000 0.000 0.000 0.000 e
+ 14.00  62.63   9.25  -0.01    0.01   6.74     0.0     0.8     0.0     0.0  1.03   -19.8  0.130 -0.000 -0.001 0.000 0.000 0.000 e
+ 14.50  62.18   9.41  -0.01    0.01   7.15    -0.0     0.8     0.0     0.0  1.03   -20.5  0.137 -0.000 -0.001 0.000 0.000 0.000 e
+ 15.00  61.68   9.57  -0.01    0.01   7.54    -0.0     0.7     0.0     0.0  1.02   -21.1  0.145 -0.000 -0.000 0.000 0.000 0.000 e
+ 15.50  61.16   9.73  -0.01    0.01   7.88    -0.0     0.7     0.0     0.0  1.02   -21.6  0.152 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.00  60.61   9.89  -0.01    0.01   8.18    -0.0     0.6     0.0     0.0  1.01   -22.1  0.160 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.50  60.05  10.06  -0.01    0.01   8.43    -0.0     0.4     0.0     0.0  1.00   -22.6  0.167 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.00  59.48  10.22  -0.00    0.01   8.62    -0.0     0.3     0.0     0.0  1.00   -23.0  0.175 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.50  58.92  10.58  -0.00    0.01   8.93     0.0     1.9     0.0     0.0  1.00   -23.4  0.275  0.000  0.000 0.000 0.000 0.005 n
+ 18.00  58.31  12.44  -0.02    0.02  11.11     0.0     6.6     0.1     0.1  1.08   -23.8  0.412  0.000  0.000 0.000 0.000 0.215 n
+ 18.50  57.43  15.03  -0.08    0.08  14.93     0.1     8.2     0.2     0.2  1.15   -24.0  0.550  0.000  0.000 0.000 0.000 0.728 n
+ 19.00  56.18  17.32  -0.12    0.21  18.89     0.2     6.8     0.2     0.1  1.14   -23.9  0.687  0.000  0.000 0.000 0.000 1.000 n
+ 19.50  54.64  18.99  -0.15    0.44  21.48     0.8     3.8     0.8     0.5  1.00   -23.3  0.824  0.000  0.358 0.000 0.000 1.000 n
+ 20.00  52.99  20.42  -0.25    4.87  22.19    21.1    -1.3     7.1    -1.5  0.87   -22.8  0.961  0.000  0.858 0.000 0.000 1.000 n
+ 20.50  51.21  20.78   2.11   25.50  19.71    48.1     0.4    21.5     2.3  0.82   -22.5  1.000  0.000  1.000 0.000 0.000 0.992 P
+ 21.00  49.57  21.15   3.91   56.30  10.86    59.4     8.7    40.7    18.1  0.78   -23.0  1.000  0.000  1.000 0.000 0.000 0.855 P
+ 21.50  49.00  20.35   3.11   88.31 -10.03    66.0    19.0    54.0    31.7  0.75   -24.8  1.000  0.000  1.000 0.000 0.000 0.681 P
+ 22.00  50.33  20.22  -2.57  120.86 -40.60    70.8    29.1    59.4    41.9  0.79   -29.0  1.000  0.000  1.000 0.000 0.000 0.645 P
+ 22.50  53.38  24.33 -11.97 -170.98 -67.07    83.6    24.4    58.7    52.9  0.94   -36.5  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 23.00  57.05  30.25 -20.01  -88.04 -48.73    92.7    -1.2    59.2    71.7  1.09   -47.5  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 23.50  60.48  35.16 -25.99  -52.57 -24.11    93.7   -32.5    63.9    97.2  1.18   -60.8  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 24.00  63.22  36.37 -28.61  -20.58 -23.15    96.7   -56.0    69.1   115.6  1.24   -75.1  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 24.50  65.46  33.95 -27.95    4.18 -48.00   112.3   -58.4    77.2   132.1  1.32   -89.3  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 25.00  67.60  33.27 -27.33  -25.37 -74.01   125.1   -46.6    84.7   146.8  1.43  -104.0  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 25.50  69.65  36.76 -29.06  -63.72 -50.95   124.7   -48.7    90.2   149.5  1.54  -120.3  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 26.00  71.14  41.00 -31.37  -43.00 -30.10   117.5   -65.9    95.1   158.0  1.59  -138.0  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 26.50  71.84  41.74 -31.86  -21.05 -36.71   117.4   -80.1    99.8   167.9  1.62  -155.7  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 27.00  72.50  39.91 -32.20  -29.02 -55.98   130.1   -78.3   107.0   181.4  1.62  -173.1  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 27.50  73.03  44.10 -32.68  -50.98 -45.10   129.2   -71.5   113.7   181.3  1.69  -191.1  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 28.00  72.53  49.52 -32.83  -38.78 -29.11   111.8   -79.3   117.1   177.6  1.72  -209.5  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 28.50  71.63  49.85 -33.31  -26.49 -34.50   110.4   -90.0   121.1   184.9  1.67  -227.7  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 29.00  70.97  49.59 -33.49  -34.47 -44.13   117.0   -87.3   126.6   191.8  1.64  -245.3  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 29.50  70.24  53.76 -33.75  -42.59 -34.22   112.4   -83.9   135.1   192.4  1.66  -263.0 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 30.00  68.70  58.87 -33.52  -33.70 -25.19   103.8   -97.0   147.8   204.1  1.66  -280.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 30.50  66.67  61.47 -32.24  -28.49 -29.62   107.0  -101.2   166.0   221.7  1.66  -297.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 31.00  63.95  65.69 -29.36  -32.08 -27.06   105.3   -93.1   185.5   231.9  1.67  -314.1 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 31.50  60.36  70.38 -24.93  -24.92 -18.06    95.5   -86.4   202.7   239.0  1.66  -329.9 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 32.00  56.35  70.79 -20.27  -16.78 -20.98    92.6   -76.8   220.0   250.5  1.58  -344.6 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 32.50  52.76  73.44 -17.48  -17.60 -19.04    86.3   -56.4   236.9   257.8  1.49  -358.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 33.00  49.36  78.35 -12.92  -11.94 -11.79    68.2   -50.1   250.1   263.6  1.40  -371.2 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 33.50  46.50  76.64 -10.16   -8.40 -14.50    67.8   -42.9   263.7   275.6  1.31  -383.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 34.00  44.30  80.07  -9.04   -8.19 -10.97    58.6   -26.9   276.3   283.3  1.25  -394.8 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 34.50  42.45  81.91  -5.94   -5.36  -8.57    46.9   -30.7   286.3   291.7  1.19  -405.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 35.00  41.00  80.46  -5.78   -4.49  -9.70    53.3   -20.1   298.9   304.3  1.16  -416.2 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 35.50  39.74  83.93  -3.67   -3.15  -6.98    40.0   -13.8   309.5   312.4  1.13  -426.4 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 36.00  38.70  82.53  -2.87   -2.24  -6.99    41.3   -13.4   320.9   323.9  1.11  -436.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 36.50  37.82  84.67  -2.69   -1.71  -6.13    35.8    -6.4   332.5   334.5  1.10  -445.9 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 37.00  37.03  84.47  -1.25   -1.19  -5.09    33.3    -7.4   344.1   345.8  1.08  -455.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 37.50  36.29  85.26  -1.44   -0.33  -5.19    32.0    -0.4   357.4   358.8  1.08  -464.5 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 38.00  35.56  85.79  -0.04   -0.11  -3.82    28.3     0.4   370.6   371.6  1.08  -473.6 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 38.50  34.77  85.78   0.38    1.34  -4.40    28.8     9.5   386.2   387.4  1.09  -482.4 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 39.00  33.95  86.80   1.41    1.51  -2.73    23.0    12.0   401.9   402.7  1.09  -491.0 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 39.50  33.12  86.65   1.56    2.22  -3.37    23.4    17.8   419.2   420.2  1.10  -499.5 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 40.00  32.19  87.38   2.95    3.26  -2.07    19.6    23.5   437.6   438.7  1.10  -507.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 40.50  31.19  87.77   2.84    3.31  -2.09    17.0    30.7   457.0   458.3  1.11  -515.6 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 41.00  30.14  87.44   4.10    4.56  -1.85    16.2    35.8   477.7   479.3  1.13  -523.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 41.50  28.98  88.91   4.67    4.82  -0.82    10.0    43.3   498.3   500.3  1.12  -530.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 42.00  27.77  88.45   4.47    5.28  -1.14    10.1    51.2   520.2   522.8  1.14  -537.8 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 42.50  26.54  88.22   5.59    6.04  -0.68     6.7    55.2   541.2   544.1  1.14  -544.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 43.00  25.27  89.43   6.41    6.26   0.06     1.7    61.6   561.4   564.8  1.13  -551.1 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 43.50  24.03  90.03   5.98    6.32   0.12    -0.5    67.4   580.5   584.4  1.13  -557.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 44.00  22.87  89.56   5.59    6.59   0.04    -2.3    70.7   597.7   601.9  1.13  -563.2 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 44.50  21.80  89.05   6.11    7.00   0.28    -4.4    73.7   612.8   617.3  1.12  -568.8 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 45.00  20.86  89.26   6.89    7.11   0.74    -7.2    75.3   626.0   630.5  1.10  -574.1 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 45.50  20.04  89.99   7.33    7.01   1.11    -9.6    77.1   637.4   642.1  1.09  -579.2 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 46.00  19.31  90.75   7.24    6.87   1.26   -11.5    79.4   647.4   652.4  1.08  -584.1 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 46.50  18.70  91.16   6.74    6.74   1.24   -12.9    80.9   655.9   661.0  1.06  -588.9 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 47.00  18.19  91.13   6.17    6.71   1.13   -13.8    81.9   663.0   668.2  1.06  -593.5 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 47.50  17.78  90.77   5.77    6.78   1.02   -14.4    82.7   668.8   674.1  1.05  -598.0 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 48.00  17.44  90.25   5.65    6.93   0.97   -14.7    83.3   673.6   678.9  1.04  -602.4 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 48.50  17.15  89.74   5.81    7.09   0.98   -15.2    83.8   677.5   682.8  1.04  -606.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 49.00  16.90  89.38   6.19    7.23   1.08   -15.7    84.0   680.8   686.1  1.04  -611.0 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 49.41  16.74  89.91   7.78    7.30   1.59   -16.9    83.8   682.8   688.1  1.03  -614.4 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+
+== P3, the drawn fin in the wake, and the tail's rule ==
+  0.00  70.00   6.07   0.69   -0.00   6.07     0.0    -0.0    -0.0    -0.0  0.99     0.0 -0.050  0.000  0.036 0.352 0.000 0.000 s
+  0.50  70.00   6.06   0.25   -0.20   6.06    -0.4    -0.0     1.5     1.6  0.99     0.0 -0.050  0.007  0.013 0.352 0.000 0.000 s
+  1.00  70.00   6.06  -0.45   -0.17   6.05     0.0    -0.0     0.8     0.8  0.99    -0.0 -0.050  0.004 -0.023 0.352 0.000 0.000 s
+  1.50  70.00   6.07  -0.38   -0.22   6.05    -0.3     0.0    -0.9    -0.9  0.99    -0.0 -0.050  0.007 -0.020 0.352 0.000 0.000 s
+  2.00  70.01   6.08   0.11   -0.45   6.07    -0.4     0.0    -1.0    -0.9  1.00    -0.0 -0.050  0.014  0.006 0.000 0.000 0.000 e
+  2.50  69.80   6.07   0.32   -0.38   5.98     0.3    -0.4    -0.1    -0.1  0.98    -0.0 -0.043  0.008  0.017 0.000 0.000 0.000 e
+  3.00  69.32   6.07   0.13   -0.21   5.70     0.3    -0.7     0.6     0.5  0.95    -0.1 -0.035  0.004  0.007 0.000 0.000 0.000 e
+  3.50  68.73   6.19  -0.11   -0.04   5.41     0.2    -0.5     0.3     0.3  0.95    -0.3 -0.028 -0.000 -0.006 0.000 0.000 0.000 e
+  4.00  68.13   6.38  -0.12    0.02   5.18     0.0    -0.5    -0.2    -0.2  0.95    -0.6 -0.020 -0.001 -0.006 0.000 0.000 0.000 e
+  4.50  67.58   6.54   0.03   -0.01   4.94    -0.1    -0.5    -0.3    -0.3  0.95    -1.0 -0.013  0.001  0.001 0.000 0.000 0.000 e
+  5.00  67.09   6.70   0.10   -0.04   4.69    -0.0    -0.5    -0.0    -0.0  0.95    -1.5 -0.005  0.001  0.005 0.000 0.000 0.000 e
+  5.50  66.66   6.86   0.05   -0.03   4.45     0.0    -0.5     0.2     0.2  0.95    -2.2  0.002  0.001  0.002 0.000 0.000 0.000 e
+  6.00  66.29   7.00  -0.03    0.00   4.22     0.0    -0.4     0.1     0.1  0.96    -3.0  0.010 -0.000 -0.002 0.000 0.000 0.000 e
+  6.50  65.99   7.15  -0.04    0.02   4.01     0.0    -0.4    -0.0    -0.0  0.96    -3.9  0.017 -0.000 -0.002 0.000 0.000 0.000 e
+  7.00  65.73   7.29   0.00    0.01   3.85    -0.0    -0.3    -0.1    -0.1  0.97    -4.8  0.025  0.000  0.000 0.000 0.000 0.000 e
+  7.50  65.52   7.43   0.03   -0.01   3.72    -0.0    -0.2    -0.0    -0.0  0.97    -5.9  0.032  0.000  0.002 0.000 0.000 0.000 e
+  8.00  65.34   7.57   0.02   -0.01   3.65     0.0    -0.1     0.1     0.1  0.98    -7.0  0.040  0.000  0.001 0.000 0.000 0.000 e
+  8.50  65.19   7.70  -0.01    0.00   3.63     0.0     0.0     0.1     0.1  0.98    -8.2  0.047 -0.000 -0.000 0.000 0.000 0.000 e
+  9.00  65.06   7.84  -0.02    0.01   3.66     0.0     0.1     0.0     0.0  0.99    -9.4  0.055 -0.000 -0.001 0.000 0.000 0.000 e
+  9.50  64.93   7.97  -0.01    0.01   3.76    -0.0     0.3    -0.0    -0.0  1.00   -10.6  0.062 -0.000 -0.000 0.000 0.000 0.000 e
+ 10.00  64.79   8.10   0.00    0.00   3.93    -0.0     0.4    -0.0    -0.0  1.01   -11.8  0.070  0.000  0.000 0.000 0.000 0.000 e
+ 10.50  64.64   8.24   0.00    0.00   4.14     0.0     0.5     0.0     0.0  1.01   -13.0  0.077 -0.000  0.000 0.000 0.000 0.000 e
+ 11.00  64.47   8.38  -0.01    0.00   4.41     0.0     0.6     0.0     0.0  1.02   -14.2  0.085 -0.000 -0.000 0.000 0.000 0.000 e
+ 11.50  64.27   8.51  -0.01    0.01   4.73     0.0     0.7     0.0     0.0  1.02   -15.3  0.092 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.00  64.03   8.66  -0.01    0.01   5.09    -0.0     0.8     0.0     0.0  1.03   -16.4  0.100 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.50  63.75   8.80  -0.01    0.01   5.49    -0.0     0.8     0.0     0.0  1.03   -17.4  0.107 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.00  63.42   8.95  -0.01    0.01   5.90    -0.0     0.8     0.0     0.0  1.03   -18.3  0.115 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.50  63.05   9.10  -0.01    0.01   6.32     0.0     0.8     0.0     0.0  1.03   -19.1  0.122 -0.000 -0.000 0.000 0.000 0.000 e
+ 14.00  62.63   9.25  -0.01    0.01   6.74     0.0     0.8     0.0     0.0  1.03   -19.8  0.130 -0.000 -0.001 0.000 0.000 0.000 e
+ 14.50  62.18   9.41  -0.01    0.01   7.15    -0.0     0.8     0.0     0.0  1.03   -20.5  0.137 -0.000 -0.001 0.000 0.000 0.000 e
+ 15.00  61.68   9.57  -0.01    0.01   7.54    -0.0     0.7     0.0     0.0  1.02   -21.1  0.145 -0.000 -0.000 0.000 0.000 0.000 e
+ 15.50  61.16   9.73  -0.01    0.01   7.88    -0.0     0.7     0.0     0.0  1.02   -21.6  0.152 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.00  60.61   9.89  -0.01    0.01   8.18    -0.0     0.6     0.0     0.0  1.01   -22.1  0.160 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.50  60.05  10.06  -0.01    0.01   8.43    -0.0     0.4     0.0     0.0  1.00   -22.6  0.167 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.00  59.48  10.22  -0.00    0.01   8.62    -0.0     0.3     0.0     0.0  1.00   -23.0  0.175 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.50  58.92  10.58  -0.00    0.01   8.93     0.0     1.9     0.0     0.0  1.00   -23.4  0.275  0.000 -0.000 0.000 0.000 0.005 n
+ 18.00  58.31  12.44  -0.02    0.02  11.11     0.0     6.6     0.1     0.1  1.08   -23.8  0.412  0.000 -0.000 0.000 0.000 0.215 n
+ 18.50  57.43  15.03  -0.08    0.08  14.93     0.1     8.2     0.2     0.2  1.15   -24.0  0.550  0.000 -0.000 0.000 0.000 0.728 n
+ 19.00  56.18  17.32  -0.12    0.21  18.89     0.2     6.8     0.2     0.1  1.14   -23.9  0.687  0.000 -0.000 0.000 0.000 1.000 n
+ 19.50  54.64  18.99   0.00    0.34  21.48     0.1     3.8    -0.7    -0.6  1.00   -23.3  0.824  0.000 -0.358 0.000 0.000 1.000 n
+ 20.00  53.00  20.43   0.59   -2.92  22.25   -17.5    -1.2    -6.8     0.4  0.87   -22.8  0.961  0.000 -0.858 0.000 0.000 1.000 n
+ 20.50  51.22  21.03  -1.23  -22.48  20.06   -47.3     0.2   -20.9    -2.0  0.83   -22.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 21.00  49.43  21.91  -3.09  -53.50  11.83   -60.1     7.6   -40.4   -17.2  0.79   -22.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 21.50  48.64  21.11  -3.06  -86.48  -8.66   -68.0    17.6   -54.0   -30.9  0.75   -24.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 22.00  49.77  20.62   1.66 -119.73 -39.07   -71.6    29.7   -59.3   -42.3  0.78   -28.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 22.50  52.72  24.43  10.64  175.52 -66.94   -82.1    26.8   -58.7   -51.8  0.93   -35.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 23.00  56.38  30.10  18.67   88.92 -50.66   -90.8     2.3   -58.4   -69.5  1.08   -46.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 23.50  59.84  35.14  25.03   53.36 -25.33   -92.0   -27.7   -63.9   -93.9  1.18   -59.8  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 24.00  62.55  37.46  28.38   21.96 -21.57   -93.2   -52.0   -70.5  -113.2  1.24   -73.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 24.50  64.60  36.10  28.55   -2.34 -44.12  -106.8   -58.3   -80.7  -130.5  1.31   -88.0  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 25.00  66.40  36.17  28.40   19.92 -70.92  -121.4   -49.4   -91.8  -148.4  1.41  -102.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 25.50  67.93  40.51  30.49   62.41 -49.29  -120.0   -58.5   -99.9  -154.9  1.57  -118.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 26.00  69.19  38.53  34.85   46.79 -29.50  -140.4  -106.9  -110.4  -202.8  1.53  -135.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 26.50  70.66  38.74  35.52   26.28 -44.44  -156.1  -118.4  -118.8  -222.8  1.59  -152.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 27.00  71.72  38.49  35.81   56.24 -51.95  -164.1  -114.9  -126.6  -231.5  1.63  -170.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 27.50  72.33  44.03  36.02   46.83 -30.49  -162.3  -120.2  -137.5  -239.0  1.75  -188.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 28.00  71.25  48.55  32.91   25.89 -38.32  -160.2  -115.0  -160.1  -251.7  1.88  -206.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 28.50  68.46  52.66  30.59   39.80 -40.04  -165.2  -108.4  -191.3  -271.9  1.97  -223.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 29.00  64.03  65.04  25.90   24.63 -19.60  -142.0   -88.4  -233.6  -282.4  2.00  -240.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 29.50  57.25  70.63  17.36   13.71 -25.24  -114.3   -76.8  -267.8  -300.5  1.88  -256.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 30.00  51.23  75.56  13.72   15.54 -12.95   -98.8   -45.4  -298.7  -314.5  1.69  -269.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 30.50  45.97  79.12   5.96    2.36 -12.83   -71.0   -36.8  -319.1  -328.1  1.51  -282.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 31.00  42.13  79.60   7.08    7.45 -10.00   -70.1   -14.7  -340.6  -346.7  1.40  -293.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 31.50  39.08  83.24   1.44    0.11  -7.82   -46.9   -18.7  -356.1  -359.3  1.28  -303.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 32.00  36.68  81.90   3.87    2.55  -7.37   -57.9     0.2  -377.3  -381.2  1.26  -313.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 32.50  34.64  84.21  -1.26   -0.84  -6.32   -39.1    -1.9  -393.8  -395.6  1.20  -322.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 33.00  32.78  84.67   1.15   -1.26  -5.37   -45.8    14.1  -414.6  -417.3  1.20  -330.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 33.50  31.10  83.61  -2.15   -1.58  -4.98   -39.6    13.5  -433.5  -435.5  1.18  -338.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 34.00  29.45  86.74  -2.08   -2.94  -4.73   -33.7    24.0  -452.5  -454.3  1.17  -346.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 34.50  27.95  85.06  -1.95   -3.88  -3.46   -34.3    29.4  -471.7  -473.8  1.17  -353.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 35.00  26.49  86.07  -3.65   -2.98  -3.04   -29.2    32.4  -489.3  -491.2  1.15  -360.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 35.50  25.13  86.89  -3.41   -4.11  -3.77   -26.1    37.3  -505.7  -507.7  1.14  -366.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 36.00  23.85  86.70  -3.79   -5.22  -2.54   -24.9    40.1  -520.7  -522.7  1.14  -373.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 36.50  22.64  87.36  -3.73   -4.18  -1.71   -23.7    41.4  -533.6  -535.7  1.13  -379.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 37.00  21.56  87.01  -3.20   -3.81  -2.53   -22.4    44.0  -544.6  -546.8  1.11  -384.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 37.50  20.63  86.20  -3.97   -4.65  -2.89   -21.7    43.8  -554.0  -556.1  1.10  -389.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 38.00  19.79  87.30  -5.10   -5.06  -2.03   -20.3    43.9  -561.6  -563.7  1.09  -395.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 38.50  19.06  88.87  -4.14   -4.50  -1.49   -19.2    44.7  -567.8  -569.8  1.07  -399.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 39.00  18.47  88.01  -2.29   -4.05  -1.99   -20.2    44.4  -572.9  -575.0  1.07  -404.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 39.50  18.01  86.19  -2.74   -4.35  -2.16   -19.9    44.7  -576.7  -578.8  1.06  -409.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 40.00  17.63  86.19  -4.59   -4.46  -1.85   -18.9    43.9  -579.5  -581.5  1.04  -413.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 40.50  17.30  88.01  -5.15   -4.22  -1.66   -17.8    43.6  -581.7  -583.6  1.03  -418.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 41.00  17.04  88.96  -3.73   -4.11  -1.93   -17.8    43.8  -583.5  -585.4  1.03  -422.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 41.50  16.83  87.94  -2.54   -4.40  -2.10   -18.5    43.7  -584.9  -586.8  1.03  -426.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 42.00  16.68  86.75  -3.11   -4.62  -1.76   -18.7    43.3  -585.9  -587.7  1.02  -430.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 42.50  16.55  87.10  -4.14   -4.26  -1.34   -18.4    42.7  -586.4  -588.3  1.02  -435.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 43.00  16.44  88.06  -3.92   -3.72  -1.54   -18.3    42.5  -586.9  -588.7  1.01  -439.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 43.50  16.36  87.90  -3.02   -3.73  -2.14   -18.6    42.4  -587.2  -589.0  1.01  -443.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 44.00  16.30  86.97  -3.12   -4.28  -2.30   -18.9    42.2  -587.4  -589.2  1.01  -447.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 44.50  16.26  87.04  -4.11   -4.55  -1.80   -18.7    41.8  -587.4  -589.2  1.01  -451.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 45.00  16.21  88.19  -4.21   -4.16  -1.40   -18.5    41.6  -587.4  -589.1  1.01  -455.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 45.33  16.21  86.94  -2.57   -3.94  -2.23   -19.2    41.9  -587.5  -589.3  1.01  -458.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+
+== P7, the drawn fin in the wake, and the tail's rule ==
+  0.00  70.00   6.07   0.69   -0.00   6.07     0.0    -0.0    -0.0    -0.0  0.99     0.0 -0.050  0.000  0.036 0.352 0.000 0.000 s
+  0.50  70.00   6.06   0.25   -0.20   6.06    -0.4    -0.0     1.5     1.6  0.99     0.0 -0.050  0.007  0.013 0.352 0.000 0.000 s
+  1.00  70.00   6.06  -0.45   -0.17   6.05     0.0    -0.0     0.8     0.8  0.99    -0.0 -0.050  0.004 -0.023 0.352 0.000 0.000 s
+  1.50  70.00   6.07  -0.38   -0.22   6.05    -0.3     0.0    -0.9    -0.9  0.99    -0.0 -0.050  0.007 -0.020 0.352 0.000 0.000 s
+  2.00  70.01   6.08   0.11   -0.45   6.07    -0.4     0.0    -1.0    -0.9  1.00    -0.0 -0.050  0.014  0.006 0.000 0.000 0.000 e
+  2.50  69.80   6.07   0.32   -0.38   5.98     0.3    -0.4    -0.1    -0.1  0.98    -0.0 -0.043  0.008  0.017 0.000 0.000 0.000 e
+  3.00  69.32   6.07   0.13   -0.21   5.70     0.3    -0.7     0.6     0.5  0.95    -0.1 -0.035  0.004  0.007 0.000 0.000 0.000 e
+  3.50  68.73   6.19  -0.11   -0.04   5.41     0.2    -0.5     0.3     0.3  0.95    -0.3 -0.028 -0.000 -0.006 0.000 0.000 0.000 e
+  4.00  68.13   6.38  -0.12    0.02   5.18     0.0    -0.5    -0.2    -0.2  0.95    -0.6 -0.020 -0.001 -0.006 0.000 0.000 0.000 e
+  4.50  67.58   6.54   0.03   -0.01   4.94    -0.1    -0.5    -0.3    -0.3  0.95    -1.0 -0.013  0.001  0.001 0.000 0.000 0.000 e
+  5.00  67.09   6.70   0.10   -0.04   4.69    -0.0    -0.5    -0.0    -0.0  0.95    -1.5 -0.005  0.001  0.005 0.000 0.000 0.000 e
+  5.50  66.66   6.86   0.05   -0.03   4.45     0.0    -0.5     0.2     0.2  0.95    -2.2  0.002  0.001  0.002 0.000 0.000 0.000 e
+  6.00  66.29   7.00  -0.03    0.00   4.22     0.0    -0.4     0.1     0.1  0.96    -3.0  0.010 -0.000 -0.002 0.000 0.000 0.000 e
+  6.50  65.99   7.15  -0.04    0.02   4.01     0.0    -0.4    -0.0    -0.0  0.96    -3.9  0.017 -0.000 -0.002 0.000 0.000 0.000 e
+  7.00  65.73   7.29   0.00    0.01   3.85    -0.0    -0.3    -0.1    -0.1  0.97    -4.8  0.025  0.000  0.000 0.000 0.000 0.000 e
+  7.50  65.52   7.43   0.03   -0.01   3.72    -0.0    -0.2    -0.0    -0.0  0.97    -5.9  0.032  0.000  0.002 0.000 0.000 0.000 e
+  8.00  65.34   7.57   0.02   -0.01   3.65     0.0    -0.1     0.1     0.1  0.98    -7.0  0.040  0.000  0.001 0.000 0.000 0.000 e
+  8.50  65.19   7.70  -0.01    0.00   3.63     0.0     0.0     0.1     0.1  0.98    -8.2  0.047 -0.000 -0.000 0.000 0.000 0.000 e
+  9.00  65.06   7.84  -0.02    0.01   3.66     0.0     0.1     0.0     0.0  0.99    -9.4  0.055 -0.000 -0.001 0.000 0.000 0.000 e
+  9.50  64.93   7.97  -0.01    0.01   3.76    -0.0     0.3    -0.0    -0.0  1.00   -10.6  0.062 -0.000 -0.000 0.000 0.000 0.000 e
+ 10.00  64.79   8.10   0.00    0.00   3.93    -0.0     0.4    -0.0    -0.0  1.01   -11.8  0.070  0.000  0.000 0.000 0.000 0.000 e
+ 10.50  64.64   8.24   0.00    0.00   4.14     0.0     0.5     0.0     0.0  1.01   -13.0  0.077 -0.000  0.000 0.000 0.000 0.000 e
+ 11.00  64.47   8.38  -0.01    0.00   4.41     0.0     0.6     0.0     0.0  1.02   -14.2  0.085 -0.000 -0.000 0.000 0.000 0.000 e
+ 11.50  64.27   8.51  -0.01    0.01   4.73     0.0     0.7     0.0     0.0  1.02   -15.3  0.092 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.00  64.03   8.66  -0.01    0.01   5.09    -0.0     0.8     0.0     0.0  1.03   -16.4  0.100 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.50  63.75   8.80  -0.01    0.01   5.49    -0.0     0.8     0.0     0.0  1.03   -17.4  0.107 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.00  63.42   8.95  -0.01    0.01   5.90    -0.0     0.8     0.0     0.0  1.03   -18.3  0.115 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.50  63.05   9.10  -0.01    0.01   6.32     0.0     0.8     0.0     0.0  1.03   -19.1  0.122 -0.000 -0.000 0.000 0.000 0.000 e
+ 14.00  62.63   9.25  -0.01    0.01   6.74     0.0     0.8     0.0     0.0  1.03   -19.8  0.130 -0.000 -0.001 0.000 0.000 0.000 e
+ 14.50  62.18   9.41  -0.01    0.01   7.15    -0.0     0.8     0.0     0.0  1.03   -20.5  0.137 -0.000 -0.001 0.000 0.000 0.000 e
+ 15.00  61.68   9.57  -0.01    0.01   7.54    -0.0     0.7     0.0     0.0  1.02   -21.1  0.145 -0.000 -0.000 0.000 0.000 0.000 e
+ 15.50  61.16   9.73  -0.01    0.01   7.88    -0.0     0.7     0.0     0.0  1.02   -21.6  0.152 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.00  60.61   9.89  -0.01    0.01   8.18    -0.0     0.6     0.0     0.0  1.01   -22.1  0.160 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.50  60.05  10.06  -0.01    0.01   8.43    -0.0     0.4     0.0     0.0  1.00   -22.6  0.167 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.00  59.48  10.22  -0.00    0.01   8.62    -0.0     0.3     0.0     0.0  1.00   -23.0  0.175 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.50  58.92  10.58  -0.00    0.01   8.93     0.0     1.9     0.0     0.0  1.00   -23.4  0.275  0.000 -0.000 0.000 0.000 0.005 n
+ 18.00  58.31  12.44  -0.02    0.02  11.11     0.0     6.6     0.1     0.1  1.08   -23.8  0.412  0.000 -0.000 0.000 0.000 0.215 n
+ 18.50  57.43  15.03  -0.08    0.08  14.93     0.1     8.2     0.2     0.2  1.15   -24.0  0.550  0.000 -0.000 0.000 0.000 0.728 n
+ 19.00  56.18  17.32  -0.12    0.21  18.89     0.2     6.8     0.2     0.1  1.14   -23.9  0.687  0.000 -0.000 0.000 0.000 1.000 n
+ 19.50  54.64  18.99   0.00    0.34  21.48     0.1     3.8    -0.7    -0.6  1.00   -23.3  0.824  0.000 -0.358 0.000 0.000 1.000 n
+ 20.00  53.00  20.43   0.59   -2.92  22.25   -17.5    -1.2    -6.8     0.4  0.87   -22.8  0.961  0.000 -0.858 0.000 0.000 1.000 n
+ 20.50  51.22  21.03  -1.23  -22.48  20.06   -47.3     0.2   -20.9    -2.0  0.83   -22.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 21.00  49.43  21.91  -3.09  -53.50  11.83   -60.1     7.6   -40.4   -17.2  0.79   -22.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 21.50  48.64  21.11  -3.06  -86.48  -8.66   -68.0    17.6   -54.0   -30.9  0.75   -24.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 22.00  49.77  20.62   1.66 -119.73 -39.07   -71.6    29.7   -59.3   -42.3  0.78   -28.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 22.50  52.72  24.43  10.64  175.52 -66.94   -82.1    26.8   -58.7   -51.8  0.93   -35.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 23.00  56.38  30.10  18.67   88.92 -50.66   -90.8     2.3   -58.4   -69.5  1.08   -46.6  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 23.50  59.84  35.14  25.03   53.36 -25.33   -92.0   -27.7   -63.9   -93.9  1.18   -59.8  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 24.00  62.55  37.46  28.38   21.96 -21.57   -93.2   -52.0   -70.5  -113.2  1.24   -73.9  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 24.50  64.60  36.10  28.55   -2.34 -44.12  -106.8   -58.3   -80.7  -130.5  1.31   -88.0  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 25.00  66.40  36.17  28.40   19.92 -70.92  -121.4   -49.4   -91.8  -148.4  1.41  -102.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 25.50  67.98  40.92  30.45   62.04 -49.13  -119.1   -52.0  -100.0  -150.7  1.52  -118.3  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 26.00  69.10  45.03  33.94   45.20 -26.15  -109.7   -77.7  -104.4  -163.9  1.52  -135.5  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 26.50  69.96  46.22  35.28   24.62 -32.56  -112.6   -93.8  -110.3  -178.0  1.52  -152.8  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 27.00  70.48  45.92  35.20   33.86 -50.42  -122.4   -92.9  -120.1  -190.9  1.57  -169.8  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 27.50  70.75  49.30  36.11   52.49 -37.21  -123.3   -96.7  -130.4  -198.9  1.63  -187.3  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 28.00  70.44  53.71  36.21   37.48 -24.09  -121.1  -111.9  -142.8  -215.1  1.68  -205.2  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 28.50  69.17  55.69  34.39   28.05 -35.25  -126.9  -113.9  -162.8  -234.3  1.73  -222.7  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 29.00  66.71  63.62  31.42   37.44 -29.57  -120.9   -97.9  -192.2  -244.2  1.85  -239.7  1.000  0.000 -1.000 0.000 0.000 1.000 P
+ 29.50  61.97  67.96  25.64   24.75 -17.88  -119.0  -110.3  -226.5  -276.3  1.87  -256.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 30.00  56.48  69.00  19.55   16.03 -25.43  -126.2   -76.5  -268.2  -306.1  1.81  -271.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 30.50  50.66  77.50  12.27   14.12 -12.46   -90.6   -45.4  -296.8  -311.4  1.67  -284.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 31.00  45.63  77.48   6.57    3.09 -12.93   -75.1   -35.6  -318.1  -328.3  1.49  -296.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 31.50  41.93  80.92   6.69    6.86 -10.25   -64.6   -15.1  -338.3  -343.8  1.38  -307.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 32.00  39.01  82.41   1.93    0.78  -7.23   -50.1   -19.9  -354.5  -358.2  1.28  -318.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 32.50  36.66  82.20   3.58    2.33  -8.32   -55.9     0.4  -375.1  -378.9  1.25  -327.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 33.00  34.66  84.26  -0.95   -0.88  -5.39   -39.8    -2.7  -391.7  -393.6  1.20  -336.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 33.50  32.84  84.18   1.24   -0.66  -6.27   -46.6    13.7  -412.5  -415.2  1.20  -345.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 34.00  31.18  84.03  -2.46   -2.25  -4.65   -38.5    12.4  -431.1  -432.9  1.18  -353.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 34.50  29.55  86.65  -1.38   -2.34  -4.59   -34.9    24.6  -450.4  -452.3  1.17  -361.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 35.00  28.06  84.31  -2.32   -3.91  -4.04   -35.2    28.1  -469.6  -471.7  1.17  -368.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 35.50  26.60  86.88  -3.98   -3.19  -2.80   -28.1    31.5  -487.0  -488.8  1.15  -375.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 36.00  25.24  86.90  -2.56   -4.00  -3.73   -27.0    37.9  -503.7  -505.8  1.15  -381.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 36.50  23.97  85.79  -3.86   -5.12  -2.65   -25.9    39.4  -518.8  -520.9  1.14  -387.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 37.00  22.76  87.64  -4.43   -4.05  -1.71   -22.9    40.7  -531.7  -533.7  1.13  -393.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 37.50  21.66  87.59  -2.94   -3.85  -2.75   -22.4    44.2  -543.0  -545.2  1.12  -399.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 38.00  20.73  85.93  -3.51   -4.94  -2.93   -22.3    43.9  -552.6  -554.7  1.10  -404.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 38.50  19.89  86.99  -5.28   -5.10  -1.71   -20.5    43.5  -560.3  -562.3  1.09  -409.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 39.00  19.14  89.05  -4.26   -4.14  -1.38   -19.2    44.6  -566.6  -568.6  1.07  -414.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 39.50  18.54  87.97  -2.05   -3.86  -2.34   -20.4    44.5  -571.9  -573.9  1.07  -419.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 40.00  18.07  85.78  -2.83   -4.61  -2.45   -20.2    44.6  -575.8  -577.8  1.06  -424.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 40.50  17.68  86.23  -5.13   -4.75  -1.70   -18.9    43.6  -578.6  -580.6  1.04  -428.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 41.00  17.34  88.68  -5.25   -4.16  -1.38   -17.6    43.5  -580.8  -582.7  1.03  -433.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 41.50  17.07  89.28  -3.04   -3.89  -1.93   -18.0    44.0  -582.8  -584.7  1.03  -437.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 42.00  16.88  87.29  -1.97   -4.38  -2.31   -19.0    43.8  -584.2  -586.2  1.03  -441.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 42.50  16.72  85.99  -3.53   -4.76  -1.80   -18.9    43.2  -585.2  -587.0  1.02  -445.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 43.00  16.57  87.29  -4.98   -4.27  -1.20   -18.1    42.6  -585.7  -587.5  1.02  -450.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 43.50  16.46  88.87  -3.99   -3.57  -1.54   -18.1    42.4  -586.2  -588.0  1.01  -454.2 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 44.00  16.38  88.12  -2.33   -3.73  -2.34   -18.8    42.4  -586.6  -588.4  1.02  -458.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 44.50  16.33  86.40  -2.78   -4.50  -2.38   -19.2    42.2  -586.8  -588.6  1.02  -462.4 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 45.00  16.28  86.65  -4.54   -4.68  -1.58   -18.7    41.8  -586.8  -588.5  1.01  -466.5 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 45.50  16.23  88.55  -4.58   -3.97  -1.20   -18.3    41.5  -586.7  -588.4  1.01  -470.6 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 46.00  16.20  88.92  -2.67   -3.47  -1.80   -18.8    41.7  -586.8  -588.5  1.01  -474.7 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 46.50  16.20  87.02  -1.86   -3.92  -2.42   -19.5    41.8  -586.8  -588.6  1.01  -478.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 47.00  16.20  85.82  -3.55   -4.53  -2.10   -19.4    41.5  -586.6  -588.3  1.01  -482.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 47.50  16.18  87.28  -5.11   -4.31  -1.41   -18.6    41.2  -586.3  -588.0  1.00  -486.9 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 48.00  16.16  89.14  -4.06   -3.65  -1.50   -18.5    41.2  -586.1  -587.9  1.00  -491.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 48.50  16.16  88.46  -2.04   -3.66  -2.20   -19.3    41.5  -586.1  -587.9  1.01  -495.0 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 49.00  16.18  86.36  -2.24   -4.32  -2.34   -19.8    41.5  -586.0  -587.8  1.01  -499.1 -0.200  0.000  1.000 0.000 0.000 1.000 R
+ 49.02  16.17  86.69  -2.01   -4.21  -2.39   -19.7    41.5  -586.0  -587.8  1.01  -499.3 -0.200  0.000  1.000 0.000 0.000 1.000 R
+
+== P8, the drawn fin in the wake, and the tail's rule ==
+  0.00  70.00   6.07   0.69   -0.00   6.07     0.0    -0.0    -0.0    -0.0  0.99     0.0 -0.050  0.000  0.036 0.352 0.000 0.000 s
+  0.50  70.00   6.06   0.25   -0.20   6.06    -0.4    -0.0     1.5     1.6  0.99     0.0 -0.050  0.007  0.013 0.352 0.000 0.000 s
+  1.00  70.00   6.06  -0.45   -0.17   6.05     0.0    -0.0     0.8     0.8  0.99    -0.0 -0.050  0.004 -0.023 0.352 0.000 0.000 s
+  1.50  70.00   6.07  -0.38   -0.22   6.05    -0.3     0.0    -0.9    -0.9  0.99    -0.0 -0.050  0.007 -0.020 0.352 0.000 0.000 s
+  2.00  70.01   6.08   0.11   -0.45   6.07    -0.4     0.0    -1.0    -0.9  1.00    -0.0 -0.050  0.014  0.006 0.000 0.000 0.000 e
+  2.50  69.80   6.07   0.32   -0.38   5.98     0.3    -0.4    -0.1    -0.1  0.98    -0.0 -0.043  0.008  0.017 0.000 0.000 0.000 e
+  3.00  69.32   6.07   0.13   -0.21   5.70     0.3    -0.7     0.6     0.5  0.95    -0.1 -0.035  0.004  0.007 0.000 0.000 0.000 e
+  3.50  68.73   6.19  -0.11   -0.04   5.41     0.2    -0.5     0.3     0.3  0.95    -0.3 -0.028 -0.000 -0.006 0.000 0.000 0.000 e
+  4.00  68.13   6.38  -0.12    0.02   5.18     0.0    -0.5    -0.2    -0.2  0.95    -0.6 -0.020 -0.001 -0.006 0.000 0.000 0.000 e
+  4.50  67.58   6.54   0.03   -0.01   4.94    -0.1    -0.5    -0.3    -0.3  0.95    -1.0 -0.013  0.001  0.001 0.000 0.000 0.000 e
+  5.00  67.09   6.70   0.10   -0.04   4.69    -0.0    -0.5    -0.0    -0.0  0.95    -1.5 -0.005  0.001  0.005 0.000 0.000 0.000 e
+  5.50  66.66   6.86   0.05   -0.03   4.45     0.0    -0.5     0.2     0.2  0.95    -2.2  0.002  0.001  0.002 0.000 0.000 0.000 e
+  6.00  66.29   7.00  -0.03    0.00   4.22     0.0    -0.4     0.1     0.1  0.96    -3.0  0.010 -0.000 -0.002 0.000 0.000 0.000 e
+  6.50  65.99   7.15  -0.04    0.02   4.01     0.0    -0.4    -0.0    -0.0  0.96    -3.9  0.017 -0.000 -0.002 0.000 0.000 0.000 e
+  7.00  65.73   7.29   0.00    0.01   3.85    -0.0    -0.3    -0.1    -0.1  0.97    -4.8  0.025  0.000  0.000 0.000 0.000 0.000 e
+  7.50  65.52   7.43   0.03   -0.01   3.72    -0.0    -0.2    -0.0    -0.0  0.97    -5.9  0.032  0.000  0.002 0.000 0.000 0.000 e
+  8.00  65.34   7.57   0.02   -0.01   3.65     0.0    -0.1     0.1     0.1  0.98    -7.0  0.040  0.000  0.001 0.000 0.000 0.000 e
+  8.50  65.19   7.70  -0.01    0.00   3.63     0.0     0.0     0.1     0.1  0.98    -8.2  0.047 -0.000 -0.000 0.000 0.000 0.000 e
+  9.00  65.06   7.84  -0.02    0.01   3.66     0.0     0.1     0.0     0.0  0.99    -9.4  0.055 -0.000 -0.001 0.000 0.000 0.000 e
+  9.50  64.93   7.97  -0.01    0.01   3.76    -0.0     0.3    -0.0    -0.0  1.00   -10.6  0.062 -0.000 -0.000 0.000 0.000 0.000 e
+ 10.00  64.79   8.10   0.00    0.00   3.93    -0.0     0.4    -0.0    -0.0  1.01   -11.8  0.070  0.000  0.000 0.000 0.000 0.000 e
+ 10.50  64.64   8.24   0.00    0.00   4.14     0.0     0.5     0.0     0.0  1.01   -13.0  0.077 -0.000  0.000 0.000 0.000 0.000 e
+ 11.00  64.47   8.38  -0.01    0.00   4.41     0.0     0.6     0.0     0.0  1.02   -14.2  0.085 -0.000 -0.000 0.000 0.000 0.000 e
+ 11.50  64.27   8.51  -0.01    0.01   4.73     0.0     0.7     0.0     0.0  1.02   -15.3  0.092 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.00  64.03   8.66  -0.01    0.01   5.09    -0.0     0.8     0.0     0.0  1.03   -16.4  0.100 -0.000 -0.001 0.000 0.000 0.000 e
+ 12.50  63.75   8.80  -0.01    0.01   5.49    -0.0     0.8     0.0     0.0  1.03   -17.4  0.107 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.00  63.42   8.95  -0.01    0.01   5.90    -0.0     0.8     0.0     0.0  1.03   -18.3  0.115 -0.000 -0.000 0.000 0.000 0.000 e
+ 13.50  63.05   9.10  -0.01    0.01   6.32     0.0     0.8     0.0     0.0  1.03   -19.1  0.122 -0.000 -0.000 0.000 0.000 0.000 e
+ 14.00  62.63   9.25  -0.01    0.01   6.74     0.0     0.8     0.0     0.0  1.03   -19.8  0.130 -0.000 -0.001 0.000 0.000 0.000 e
+ 14.50  62.18   9.41  -0.01    0.01   7.15    -0.0     0.8     0.0     0.0  1.03   -20.5  0.137 -0.000 -0.001 0.000 0.000 0.000 e
+ 15.00  61.68   9.57  -0.01    0.01   7.54    -0.0     0.7     0.0     0.0  1.02   -21.1  0.145 -0.000 -0.000 0.000 0.000 0.000 e
+ 15.50  61.16   9.73  -0.01    0.01   7.88    -0.0     0.7     0.0     0.0  1.02   -21.6  0.152 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.00  60.61   9.89  -0.01    0.01   8.18    -0.0     0.6     0.0     0.0  1.01   -22.1  0.160 -0.000 -0.000 0.000 0.000 0.000 e
+ 16.50  60.05  10.06  -0.01    0.01   8.43    -0.0     0.4     0.0     0.0  1.00   -22.6  0.167 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.00  59.48  10.22  -0.00    0.01   8.62    -0.0     0.3     0.0     0.0  1.00   -23.0  0.175 -0.000 -0.000 0.000 0.000 0.000 e
+ 17.50  58.92  10.58  -0.00    0.01   8.93     0.0     1.9     0.0     0.0  1.00   -23.4  0.275  0.000  0.000 0.000 0.000 0.005 n
+ 18.00  58.31  12.44  -0.02    0.02  11.11     0.0     6.6     0.1     0.1  1.08   -23.8  0.412  0.000  0.000 0.000 0.000 0.215 n
+ 18.50  57.43  15.03  -0.08    0.08  14.93     0.1     8.2     0.2     0.2  1.15   -24.0  0.550  0.000  0.000 0.000 0.000 0.728 n
+ 19.00  56.18  17.32  -0.12    0.21  18.89     0.2     6.8     0.2     0.1  1.14   -23.9  0.687  0.000  0.000 0.000 0.000 1.000 n
+ 19.50  54.64  18.99  -0.15    0.44  21.48     0.8     3.8     0.8     0.5  1.00   -23.3  0.824  0.000  0.358 0.000 0.000 1.000 n
+ 20.00  52.99  20.42  -0.25    4.87  22.19    21.1    -1.3     7.1    -1.5  0.87   -22.8  0.961  0.000  0.858 0.000 0.000 1.000 n
+ 20.50  51.21  20.78   2.11   25.50  19.71    48.1     0.4    21.5     2.3  0.82   -22.5  1.000  0.000  1.000 0.000 0.000 0.992 P
+ 21.00  49.57  21.15   3.91   56.30  10.86    59.4     8.7    40.7    18.1  0.78   -23.0  1.000  0.000  1.000 0.000 0.000 0.855 P
+ 21.50  49.00  20.35   3.11   88.31 -10.03    66.0    19.0    54.0    31.7  0.75   -24.8  1.000  0.000  1.000 0.000 0.000 0.681 P
+ 22.00  50.33  20.22  -2.57  120.86 -40.60    70.8    29.1    59.4    41.9  0.79   -29.0  1.000  0.000  1.000 0.000 0.000 0.645 P
+ 22.50  53.38  24.33 -11.97 -170.98 -67.07    83.6    24.4    58.7    52.9  0.94   -36.5  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 23.00  57.05  30.25 -20.01  -88.04 -48.73    92.7    -1.2    59.2    71.7  1.09   -47.5  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 23.50  60.48  35.16 -25.99  -52.57 -24.11    93.7   -32.5    63.9    97.2  1.18   -60.8  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 24.00  63.22  36.37 -28.61  -20.58 -23.15    96.7   -56.0    69.1   115.6  1.24   -75.1  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 24.50  65.46  33.95 -27.95    4.18 -48.00   112.3   -58.4    77.2   132.1  1.32   -89.3  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 25.00  67.60  33.27 -27.33  -25.37 -74.01   125.1   -46.6    84.7   146.8  1.43  -104.0  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 25.50  69.65  36.76 -29.06  -63.72 -50.95   124.7   -48.7    90.2   149.5  1.54  -120.3  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 26.00  71.14  40.88 -31.40  -43.07 -30.16   117.3   -66.8    95.0   158.4  1.59  -138.0  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 26.50  71.97  41.15 -32.16  -21.55 -37.20   118.6   -81.2    99.4   169.1  1.60  -155.7  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 27.00  72.69  40.09 -32.26  -29.34 -55.89   130.2   -78.0   106.6   181.4  1.63  -173.2  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 27.50  73.21  43.00 -32.95  -51.98 -45.47   129.0   -78.6   112.6   184.0  1.70  -191.2  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 28.00  73.47  45.01 -34.53  -41.64 -31.42   125.4   -93.1   115.8   192.0  1.69  -209.8  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 28.50  73.53  45.35 -34.70  -29.25 -38.88   128.2  -100.4   120.4   200.4  1.70  -228.2  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 29.00  73.40  45.51 -34.54  -40.93 -46.48   133.4   -98.0   126.8   206.9  1.72  -246.4  1.000  0.000  1.000 0.000 0.000 1.000 P
+ 29.50  73.03  47.20 -35.26  -46.00 -35.30   135.1  -113.8   133.4   220.5  1.80  -264.9 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 30.00  72.61  42.33 -36.22  -38.48 -38.22   165.1  -141.6   142.6   259.1  1.74  -283.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 30.50  72.58  43.00 -35.49  -43.73 -44.11   175.0  -132.1   148.9   264.6  1.79  -301.5 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 31.00  71.82  45.96 -34.06  -41.57 -36.08   174.3  -126.1   160.6   267.4  1.86  -319.8 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 31.50  69.66  51.16 -30.81  -29.64 -36.50   166.1  -116.8   181.0   271.7  1.98  -337.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 32.00  66.19  54.67 -28.46  -32.41 -35.43   170.0  -107.3   210.9   290.5  1.98  -354.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 32.50  61.24  65.86 -22.88  -21.07 -23.29   143.0   -82.1   250.6   298.5  1.97  -370.9 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 33.00  54.78  70.88 -15.96  -14.89 -22.01   115.6   -69.8   282.0   312.7  1.81  -385.5 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 33.50  49.11  75.19 -11.56  -10.40 -14.51   101.8   -44.4   311.5   329.8  1.65  -398.6 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 34.00  44.33  77.75  -6.78   -5.39 -13.82    80.1   -31.3   334.0   344.9  1.49  -410.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 34.50  40.61  80.12  -5.21   -4.05  -9.63    70.8   -17.1   356.2   363.4  1.38  -421.0 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 35.00  37.61  80.97  -2.51   -1.73  -9.63    61.8   -11.7   376.9   382.1  1.31  -430.8 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 35.50  35.08  82.86  -1.63   -0.25  -7.10    56.2     1.3   398.5   402.3  1.26  -440.0 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 36.00  32.90  82.55  -0.04    0.52  -7.07    52.7     6.8   419.7   423.0  1.23  -448.5 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 36.50  30.92  84.65   1.12    1.97  -5.67    44.7    15.0   440.1   442.7  1.20  -456.6 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 37.00  29.13  84.50   1.21    2.48  -4.91    42.5    22.3   460.8   463.3  1.19  -464.1 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 37.50  27.48  84.97   2.58    2.86  -4.42    38.0    26.1   480.1   482.3  1.18  -471.2 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 38.00  25.93  86.15   2.83    3.51  -3.98    33.6    31.0   498.0   500.1  1.16  -477.9 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 38.50  24.48  85.98   2.73    3.96  -3.52    32.4    34.5   514.3   516.5  1.15  -484.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 39.00  23.14  86.05   3.20    3.83  -3.06    30.9    36.4   528.5   530.6  1.14  -490.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 39.50  21.94  86.55   3.42    3.81  -3.02    28.0    38.4   540.5   542.6  1.12  -495.9 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 40.00  20.91  86.68   3.30    4.05  -3.03    27.2    39.0   550.7   552.7  1.11  -501.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 40.50  19.98  86.77   3.40    4.24  -2.69    26.3    39.8   559.2   561.2  1.10  -506.4 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 41.00  19.20  86.99   3.29    4.00  -2.43    25.6    39.4   566.1   568.0  1.08  -511.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 41.50  18.57  87.12   3.12    3.83  -2.35    24.4    39.8   571.5   573.4  1.07  -516.1 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 42.00  18.06  86.93   3.07    3.83  -2.43    23.8    39.8   575.7   577.6  1.06  -520.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 42.50  17.63  86.82   3.35    3.94  -2.43    23.4    39.5   579.1   580.9  1.05  -525.1 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 43.00  17.26  87.17   3.57    3.96  -2.26    23.0    39.3   581.6   583.3  1.04  -529.5 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 43.50  16.97  87.53   3.24    3.80  -2.21    23.0    38.7   583.4   585.2  1.03  -533.8 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 44.00  16.73  87.38   2.76    3.70  -2.28    23.2    38.3   584.8   586.5  1.03  -538.0 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 44.50  16.55  86.95   2.73    3.72  -2.30    23.3    38.0   585.7   587.4  1.02  -542.2 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 45.00  16.42  86.86   3.12    3.71  -2.21    23.0    37.8   586.4   588.0  1.02  -546.3 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 45.50  16.31  87.20   3.32    3.63  -2.17    22.8    37.6   586.8   588.4  1.01  -550.4 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 46.00  16.24  87.47   3.10    3.59  -2.24    22.6    37.6   587.1   588.7  1.01  -554.5 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 46.50  16.19  87.34   2.83    3.68  -2.30    22.7    37.6   587.3   588.9  1.01  -558.6 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 47.00  16.15  87.11   2.90    3.76  -2.22    22.7    37.6   587.4   589.1  1.01  -562.6 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 47.50  16.12  87.15   3.10    3.71  -2.10    22.6    37.5   587.5   589.1  1.01  -566.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 48.00  16.10  87.35   3.08    3.58  -2.10    22.5    37.5   587.4   589.1  1.01  -570.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 48.50  16.08  87.32   2.88    3.55  -2.23    22.5    37.5   587.4   589.1  1.01  -574.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 49.00  16.08  87.10   2.88    3.66  -2.30    22.6    37.5   587.4   589.0  1.01  -578.7 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ 49.27  16.07  87.44   3.05    3.61  -2.09    22.4    37.5   587.3   588.9  1.01  -580.9 -0.200  0.000 -1.000 0.000 0.000 1.000 R
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 695 filtered out; finished in 44.24s
+
+# exit 0, end 2026-12-26T16:52:07Z
