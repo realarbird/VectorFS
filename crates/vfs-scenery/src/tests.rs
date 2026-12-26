@@ -7202,6 +7202,30 @@ fn a_full_tile_keeps_its_slim_towers_and_what_they_stand_on() {
     }
 }
 
+#[test]
+fn a_leaning_stack_in_a_full_tile_does_not_hang() {
+    let s = surface(10.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    for i in 0..6000 {
+        let (x, y) = (50 + 50 * (i % 80), 50 + 50 * (i / 80));
+        // The top, the middle and the base, each one's middle in the next one's box and not in the last's.
+        for (x0, x1, half, from, to) in
+            [(16, 26, 5, 40.0, 100.0), (8, 22, 7, 5.0, 40.0), (0, 20, 10, 0.0, 5.0)]
+        {
+            let at = [(x + x0, y - half), (x + x1, y - half), (x + x1, y + half), (x + x0, y + half)];
+            let mut b = tile(ring(&at), Vec::new(), Some(to)).buildings.remove(0);
+            b.ordinal = t.buildings.len() as u32;
+            b.attributes.render_min_height = Some(from);
+            t.buildings.push(b);
+        }
+    }
+    let m = build_buildings(&t, &s).unwrap();
+    let drawn: std::collections::BTreeSet<u32> = m.parts.iter().map(|p| p.ordinal).collect();
+    let hang = drawn.iter().filter(|&&o| o % 3 != 2 && !drawn.contains(&(o + 1))).count();
+    println!("limited {}, drawn {}, hanging {hang}", m.stats.limited, drawn.len());
+    assert_eq!(hang, 0);
+}
+
 /// Where a tile's buildings don't all fit, the smallest are left out, whatever their order in the
 /// map, and the water still has its room (docs/design/m8-full-tiles.md).
 #[test]

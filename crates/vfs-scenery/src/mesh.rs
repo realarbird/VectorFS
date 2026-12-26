@@ -1993,15 +1993,18 @@ struct Span {
 /// top. A part that another stands on counts at least as that one, or a tower could outlast its
 /// podium: one whose box the other's middle is in, and that starts lower.
 fn sizes(spans: &[Span], parts: &[BuildingPart]) -> Vec<f64> {
-    let own: Vec<f64> = spans.iter().zip(parts).map(|(s, p)| s.ground_m2 * p.height).collect();
-    let mut sizes = own.clone();
-    for (above, top) in parts.iter().enumerate().filter(|(_, p)| p.min_height > 0.0) {
+    let mut sizes: Vec<f64> = spans.iter().zip(parts).map(|(s, p)| s.ground_m2 * p.height).collect();
+    // From the highest start down, so that what a part passes on already holds what stands on it.
+    let mut raised: Vec<usize> = (0..parts.len()).filter(|&i| parts[i].min_height > 0.0).collect();
+    raised.sort_by(|&a, &b| parts[b].min_height.total_cmp(&parts[a].min_height));
+    for above in raised {
+        let (top, whole) = (&parts[above], sizes[above]);
         let [x0, y0, x1, y1] = spans[above].bounds;
         let (x, y) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
         for ((size, span), part) in sizes.iter_mut().zip(spans).zip(parts) {
             let [x0, y0, x1, y1] = span.bounds;
             if part.min_height < top.min_height && (x0..=x1).contains(&x) && (y0..=y1).contains(&y) {
-                *size = size.max(own[above]);
+                *size = size.max(whole);
             }
         }
     }
