@@ -266,3 +266,11 @@ The suite taken at `8eb73b3f`, before the change, and at `6df3ea41`, after it, w
 - **The full vfs-sim suite,** begun at `08ab2890`: lib 493 passed, 1 failed, 199 ignored, and every other target passes. The one is `a_known_pause_is_logged_and_timed`, which passes with its own start back (`f8ba626f`).
 - **The app's tests:** 202 passed, 0 failed at `b911bff1`, and the touchdown test since then.
 - **The frozen flights** are the same, 8,715 checkpoints. Clippy is clean.
+
+## The lead's rulings on the finished work (26 December)
+
+- **S3 stays as it's worded, and fails on a slope.** Holding S1's limits over 2 s there is enough.
+- **The 11 level starts stay,** by name.
+- **One number to add, reported only:** how far the nose and the height move on the steepest runway start of the 33,868, and its slope. S1 flew only the built-in ones.
+
+**My prediction, before it's run:** the brakes' missing push grows with the slope, and KJAC 01 moves 0.005° cold on 0.35°. So the steepest moves about 0.015° for each degree of slope when cold, and 0.1 to 0.2° at idle, where the old friction rocks it anyway. I'd guess the steepest is 5 to 10°, where two runways' ground meets.
