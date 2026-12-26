@@ -1,0 +1,34 @@
+# command: cargo test --release -p vfs-sim --lib -- --exact ground::taxi::air::fit::gf6_the_derivatives_are_smooth_enough --include-ignored --nocapture --test-threads=1
+# commit: f99269263e149f221b246d474a85cf7732f44ab5, built once and run from a copy (sha256 2b46641c90baa5be)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-26T17:35:42Z
+
+running 1 test
+test ground::taxi::air::fit::gf6_the_derivatives_are_smooth_enough ... name | row | at the step | at half of it | the difference, %
+G1 rolling resistance, dry pavement | take-off, POH page iii, sea level ISA | 4.593666e1 | 4.431051e1 | 3.54
+G1 rolling resistance, dry pavement | take-off, Fig. 5-4, 0 ft, 0 C | 4.433892e1 | 4.077509e1 | 8.04
+G1 rolling resistance, dry pavement | take-off, Fig. 5-4, 0 ft, 30 C | 4.920316e1 | 4.922546e1 | 0.05
+G1 rolling resistance, dry pavement | take-off, Fig. 5-4, 4000 ft, 0 C | 5.328929e1 | 5.466085e1 | 2.57
+G1 rolling resistance, dry pavement | take-off, Fig. 5-4, 4000 ft, 20 C | 5.743510e1 | 5.747231e1 | 0.06
+G1 rolling resistance, dry pavement | landing, POH page iii, sea level ISA | -3.367287e1 | -3.364803e1 | 0.07
+G1 rolling resistance, dry pavement | landing, Section 5 table, 0 ft, 0 C | -3.372067e1 | -3.374007e1 | 0.06
+G1 rolling resistance, dry pavement | landing, Section 5 table, 0 ft, 40 C | -3.355113e1 | -3.352860e1 | 0.07
+G1 rolling resistance, dry pavement | landing, Section 5 table, 4000 ft, 10 C | -3.344255e1 | -3.342867e1 | 0.04
+G1 rolling resistance, dry pavement | landing, Section 5 table, 8000 ft, 0 C | -3.336371e1 | -3.337164e1 | 0.02
+G1 rolling resistance, dry pavement | landing, Section 5 table, 8000 ft, 40 C | -3.481443e1 | -3.494677e1 | 0.38
+G2 brake torque per main wheel, N m | take-off, POH page iii, sea level ISA | -1.450945e-8 | -1.692188e-8 | 16.63 (not compared)
+G2 brake torque per main wheel, N m | take-off, Fig. 5-4, 0 ft, 0 C | -1.545401e-8 | -1.740423e-8 | 12.62 (not compared)
+G2 brake torque per main wheel, N m | take-off, Fig. 5-4, 0 ft, 30 C | -1.389900e-8 | -1.300581e-8 | 6.43 (not compared)
+G2 brake torque per main wheel, N m | take-off, Fig. 5-4, 4000 ft, 0 C | -1.341366e-8 | -1.444429e-8 | 7.68 (not compared)
+G2 brake torque per main wheel, N m | take-off, Fig. 5-4, 4000 ft, 20 C | -1.153892e-8 | -1.124742e-8 | 2.53 (not compared)
+G2 brake torque per main wheel, N m | landing, POH page iii, sea level ISA | -2.187572e-2 | -2.179663e-2 | 0.36
+G2 brake torque per main wheel, N m | landing, Section 5 table, 0 ft, 0 C | -2.194150e-2 | -2.186087e-2 | 0.37
+G2 brake torque per main wheel, N m | landing, Section 5 table, 0 ft, 40 C | -2.186398e-2 | -2.165537e-2 | 0.95
+G2 brake torque per main wheel, N m | landing, Section 5 table, 4000 ft, 10 C | -2.198164e-2 | -2.156996e-2 | 1.87
+G2 brake torque per main wheel, N m | landing, Section 5 table, 8000 ft, 0 C | -2.217315e-2 | -2.180752e-2 | 1.65
+G2 brake torque per main wheel, N m | landing, Section 5 table, 8000 ft, 40 C | -2.229386e-2 | -2.232805e-2 | 0.15
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 692 filtered out; finished in 155.60s
+
+# exit 0 at 2026-12-26T17:38:18Z
