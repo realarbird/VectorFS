@@ -1,6 +1,6 @@
 # M8: broken elevation the mend leaves in, at Kennedy and elsewhere
 
-**Status, 26 December 2026: by Claude2. The lead read it at `a063c498` and approved the plan,** with additions that are in the text now, before any game code. Two commits: **the holes first,** alone in `tiles.rs`, then the black tiles on top of Claude3's far-north terrain. Each goes to Antigravity after the lead's review, and the user sees pictures of LaGuardia before and after.
+**Status, 26 December 2026: by Claude2. The holes are fixed and wait for the lead's review; the black tiles aren't started.** The lead read the plan at `a063c498` and approved it, with additions made before any game code. Two commits: **the holes first,** alone in `tiles.rs`, then the black tiles on top of Claude3's far-north terrain. Each goes to Antigravity after the lead's review, and the user sees pictures of LaGuardia before and after.
 
 **In short: there are two faults, and both can end a flight.**
 
@@ -36,7 +36,7 @@ A failed simulation shows a message and the flight is over (m8-stopped-flight.md
 **On the screen,** by reading the code and by the map, not by looking at pictures:
 - **At Kennedy the sea hides nearly all of it.** 150 of the 156 pixels are under the drawn sea, which is flat.
 - **At LaGuardia 270 of 279 are under the sea too,** 5 in the river and 4 on land.
-- **A lake can sink.** It's drawn flat at its lowest shore, so one hole on the shore sinks all of it. In the 54 tiles I have with holes or steps there's one: a pond on San Nicolas Island (KNSI, tile 14/2755/6586) is drawn at -22.9 m and its shore is at 4.9 m, so it's under the ground. Two lagoon tiles at Mataiva do the same for another reason, the atoll's coarse sea floor, and stay as they are.
+- **A lake can sink.** It's drawn flat at its lowest shore, so one hole on the shore sinks all of it. *(The pond below turned out to have another cause; see E13 as run.)* In the 54 tiles I have with holes or steps there's one: a pond on San Nicolas Island (KNSI, tile 14/2755/6586) is drawn at -22.9 m and its shore is at 4.9 m, so it's under the ground. Two lagoon tiles at Mataiva do the same for another reason, the atoll's coarse sea floor, and stay as they are.
 - **A black tile looks normal.** The drawing falls back to the tile above it, at zoom 13.
 - **The pause there has a message, but the wrong one:** the title says "waiting for terrain". The game asks for the tile again every two minutes at most, for as long as the flight lasts, and never says that it won't come. The player can still open the menu and start somewhere else. That's a small item of its own, for wherever the parent has no ground either.
 
@@ -117,6 +117,70 @@ Hence the 512 pixels and the -50 m.
 - Among the fresh airports, 2 to 10 have a hole within 1 km today.
 - **Atolls will be touched,** at 1 to 5 of the fresh airports, at the edge between beach and sea floor. That's under the drawn sea, and E5 lists it.
 - **E4 is the likeliest to fail.** If it does, the limits are too tight for real cliffs, and I come back with the pixels and no new limit chosen from them.
+
+## The holes, as run on 26 December
+
+**The holes are gone, and an airplane that rolls to where they were keeps rolling. Eight more airports turned out to have one near a runway. Three gates failed: one is fixed, and two stand as failed, neither of them from a hole that's left.** The code is `43ad8947`, and `af9672f4` makes it faster. The outputs are `m8-runs/broken-elevation/gates-*.txt`.
+
+| | Result |
+| --- | --- |
+| **E1** | **Passed.** Nothing left at the eight airports. 23 of their 62 tiles had something. |
+| **E2** | **Passed, with the exception.** Nine tiles of 12,285 have something left and all nine name ETOPO1. As first worded it would have failed. |
+| **E3** | **Passed.** 1,631 of 1,631 pixels at the eight airports are within 30 m of zoom 12, and 1,840 of 1,844 at the fresh ones. The other four are 30 to 35 m off. 685 were left out. |
+| **E4** | **Passed.** All 240 tiles of real ground are the same bits. |
+| **E5** | **Passed.** 29 of 12,285 tiles touched, 0.24%. They're in `gates-fresh-witness.txt` and `gates-fresh-sources.txt`. |
+| **E6** | **Passed.** The fixtures, the frozen surface cases, the golden corpus and the four airports' 42 tiles are the same bits. The replays are in the full verify. |
+| **E8a, E8b** | **Failed as worded, by 2.2 kt.** Nothing fails, pauses or crashes in 40 s, with the layout or without. But Systems reaches 27.2 kt, and the limit is 25. M7 reaches 20.1. |
+| **E8c, E8d** | **Passed.** At most 24.7 kt. |
+| **E9** | **Failed, then passed.** See below. |
+| **E10** | Running: the lane with this fix alone on top. |
+| **E13** | **Failed.** The pond is still drawn at -22.9 m. See below. |
+
+**E8: the 25 kt was set without looking at flat ground.** The shore at LaGuardia falls 4 m to the bay, and Systems pulls forward at idle: on level ground at Kennedy it went from 20 to 24.6 kt in the same 40 s. So the speed comes from the slope and the engine. I haven't moved the limit.
+
+**E9: the first version was about five times slower on ground that's really under -50 m,** such as the Dead Sea's shore: 3.7 to 5.7 ms a tile against 0.8 to 1.3. Other tiles took the same time as before.
+- **It looked at every low pixel.** A hole's pixels lie beside a step of over 45 m or a pixel already dropped, so now only those are looked at.
+- **It's now 1.05 times today's time, and 1.15 on low ground,** the best of ten runs each, in turn.
+- **The rule is the same:** all 12,285 fresh tiles, and every tile kept from the other gates, come out with the same bits as from the first version.
+
+**E13: I had the wrong cause.** The hole on the pond's shore is mended. What's left is a wide area of sea floor at -23 m beside it, which isn't a hole, and the pond is drawn at its shore's lowest point. So the mend can't fix that pond. How still water picks its height is an item of its own, in the drawing.
+
+**What the fresh airports showed.** Eight of the 1,966 had a hole within 1 km of a runway, and none has now:
+
+| Airport | From a runway's middle line | Lowest within 1 km |
+| --- | --- | --- |
+| Mexican Air Force Base 7, Pie de la Cuesta (MMPD) | **96 m** | -430 m |
+| Punta Pescadero, Mexico (MMPP) | **149 m** | -464 m |
+| Maurice Bishop, Grenada (TGPY) | **211 m** | -420 m |
+| Puerto Armuelles, Panama (PA-AML) | 421 m | -286 m |
+| La Pesca, Mexico (MM22) | 499 m | -124 m |
+| Lopez Island, Washington (S31) | 560 m | -180 m |
+| Humboldt County, California (KACV) | 831 m | -173 m |
+| Weide Army Heliport, Maryland (KEDG) | 995 m | -194 m |
+
+- **So about 40 of the 13,348 airports have one,** by 12 in 3,966, and by chance alone it could be from 21 to 71. My first count said 27.
+- **Grenada's tile 14/5380/7642 was the deepest,** -8,297 m, over 1 km from the runway.
+- **Three airports in French Polynesia keep steep steps by the runway:** Faʻaʻā (15 m from it), Puka Puka and Tikehau. That's the coarse sea floor, and it belongs to the ground below sea level.
+
+**The planted bugs:**
+
+| Bug | Named | What caught it |
+| --- | --- | --- |
+| The new steps at every zoom | E6 | **E6** |
+| Step 2 left out | E1, E8 | **E1 and E8**: Kennedy's ramp ends both flights again |
+| Step 1 left out | E1, E8 | **E1 only.** Without it step 2 takes most of a trench, so the airplanes roll on |
+| Filled before the new steps | E3 | **E1, not E3,** which passes at 99.1% |
+| No limit on a piece's size | E5 | **Not E5.** The fresh airports have no tile that shows it. Three tiles of Mataiva's atoll do, from my first sample |
+| Joined within 30 m, not 100 | E5 | **No gate.** It changes nothing on any of the 12,788 tiles I ran it on |
+
+**So the two limits that protect real ground are only weakly tested by real tiles.** The 100 m comes from what I'd seen, and any value from 30 to 100 gives the same tiles here. A unit test on made-up ground catches both bugs now: a sea floor in small blocks 60 m apart, and one in large blocks 120 m apart.
+
+**My predictions:**
+- **Right:** E1 and E6 pass, and 2 to 10 fresh airports have a hole within 1 km.
+- **Wrong:** E8 and E9 passing; E4 as the likeliest to fail; atolls being touched, since none was.
+- **Wrong:** Kennedy's count between 150 and 180. It's 232 pixels, 206 of them under -50 m and the rest at their edges.
+
+**For the lead:** whether E8a and E8b may stand as failed for the reason above, and whether the pond should have an item.
 
 ## With the other work
 

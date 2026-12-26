@@ -1,0 +1,16 @@
+# the 1,966 fresh airports, today's mend
+near	MMPD	Base Nº7 de la Fuerza Aérea Mexicana (Gustavo G. León González)	187 pixels	nearest 96 m at 16.91219 -99.99691, -95 m	lowest -430 m
+near	PA-AML	Puerto Armuelles Airport	51 pixels	nearest 421 m at 8.26794 -82.85953, -165 m	lowest -286 m
+near	NTGC	Tikehau Airport	17 pixels	nearest 372 m at -15.12363 -148.23814, -57 m	lowest -73 m
+near	S31	Lopez Island Airport	8 pixels	nearest 560 m at 48.48706 -122.94529, -175 m	lowest -180 m
+near	TGPY	Maurice Bishop International Airport	163 pixels	nearest 211 m at 12.00234 -61.78312, -261 m	lowest -420 m
+near	MMPP	Punta Pescadero Airport	34 pixels	nearest 149 m at 23.80612 -109.70874, -104 m	lowest -464 m
+near	NTGP	Puka Puka Airport	56 pixels	nearest 144 m at -14.80920 -138.81702, -91 m	lowest -96 m
+near	KEDG	Weide (Aberdeen Proving Ground) Army Heliport	2 pixels	nearest 995 m at 39.39624 -76.28009, -194 m	lowest -194 m
+near	MM22	La Pesca Airport	2 pixels	nearest 499 m at 23.78853 -97.77210, -69 m	lowest -124 m
+near	NTAA	Fa'a'ā International Airport	16 pixels	nearest 15 m at -17.56274 -149.62001, -85 m	lowest -93 m
+near	KACV	California Redwood Coast-Humboldt County Airport	28 pixels	nearest 831 m at 40.97254 -124.12289, -172 m	lowest -173 m
+# with the holes' fix
+near	NTGC	Tikehau Airport	17 pixels	nearest 372 m at -15.12363 -148.23814, -57 m	lowest -73 m
+near	NTGP	Puka Puka Airport	56 pixels	nearest 144 m at -14.80920 -138.81702, -91 m	lowest -96 m
+near	NTAA	Fa'a'ā International Airport	16 pixels	nearest 15 m at -17.56274 -149.62001, -85 m	lowest -93 m
