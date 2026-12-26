@@ -3,14 +3,16 @@
 use std::borrow::Cow;
 
 use vfs_core::flight_model::{StripAerodynamicsDefinition, StripControl};
-use vfs_core::math::{DEG, add, dot, smoothstep};
+use vfs_core::math::{DEG, add, cross, dot, smoothstep, sub};
 
 use super::evaluate::{Commands, Downwash, Input, Scratch, Settings, try_evaluate_with};
-use super::gate_h::{KT, the_harness};
+use super::explore_r4::{at_the_ground, input, parked};
+use super::gate_h::{FULL_FUEL, KT, the_harness};
 use super::geometry::{FIN, Prepared, Strip, System, TAIL, WING, prepare};
 use super::jump_180::{A, by, the_reading, with_the_reading};
 use super::section::{Polar, SectionSettings, table};
 use super::solve::flow;
+use crate::aerodynamics::mass_properties;
 
 /// Which sections and controls: the profile's own, the reading past 90°, or that and the controls scaled.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -280,4 +282,44 @@ fn gate_s6_the_controls_from_behind() {
         }
     }
     assert!(failures.is_empty(), "S6 fails: {failures:?}");
+}
+
+/// Run 254: what a wind from exactly behind does to the parked airplane at each pitch, on A.
+#[test]
+#[ignore = "run 254, the stance in a wind from behind, a report: by hand, in release"]
+fn the_stance_in_a_wind_from_behind() {
+    let (h, env) = (the_harness(), at_the_ground());
+    let cg = mass_properties(&h.a, FULL_FUEL).cg;
+    let now = with_both();
+    println!("the air's force up, N, and its pitching moment about the CG, N m, nose-up positive");
+    println!("each: the stick centered | full forward | full back");
+    for kt in [25.0, 40.0] {
+        for pitch in -8..=8 {
+            let pitch = f64::from(pitch);
+            let still = input(&h, &env, &parked(&h, &env, pitch * DEG, 0.0, 0.0));
+            let (sin, cos) = (pitch * DEG).sin_cos();
+            // Level air from behind, and the way up, in the body's axes.
+            let velocity = [-kt * KT * cos, 0.0, -kt * KT * sin];
+            let up = [sin, 0.0, -cos];
+            for (name, p, s) in [("today's", &h.p, by(A)), ("both", &now, a_with_both())] {
+                let mut scratch = Scratch::new(p);
+                let line = [0.0, -1.0, 1.0].map(|elevator| {
+                    let commands = Commands { elevator, ..Commands::default() };
+                    let at = Input {
+                        point: [0.0; 3],
+                        velocity,
+                        rates: [0.0; 3],
+                        thrust_n: 0.0,
+                        commands,
+                        ..still
+                    };
+                    let out =
+                        try_evaluate_with(p, &s, &at, Downwash::Instant, &mut scratch).expect("it solves");
+                    let moment = sub(out.moment, cross(cg, out.force));
+                    format!("{:+7.0} {:+7.0}", dot(out.force, up), moment[1])
+                });
+                println!("{kt} kt, pitch {pitch:+}°, {name:7}: {}", line.join(" | "));
+            }
+        }
+    }
 }

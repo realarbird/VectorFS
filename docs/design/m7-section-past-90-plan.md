@@ -224,3 +224,18 @@ So all four pass, and the elevator is the nearest to failing. The flaps have no 
 - *A against today's limits there:* all six within 10% in turn and 3° in α, because a slower turn puts less of the wing past 90°.
 
 **None of this is blind to runs 194 to 233.** S2, S6, S7, the elevator's and the rudder's new numbers and the three spin runs are. **What stops it:** if S2 moves a bit, the code is wrong and nothing else is read. If S3, S4, S5 or S7 fails on A with both, the section goes back to the lead with that, and no number is changed to make it pass.
+
+## Run 254: does the stance make it tip over? (26 December, written before its code)
+
+**Why:** in run 251, with both on A, the parked airplane in the rough 40 kt from 165 and 180° gets light, swings round and tips onto its nose and a wing tip. On today's section, and on A alone, it stays put (runs 196 and 198). Ours stands 4° nose-down and a real 172 about 5° nose-up (m7-parked-attitude.md). **My guess is that this is what does it:** from behind, the wind gets under a nose-down airplane and presses a nose-up one down.
+
+**The run, single states and no flight:** the airplane parked, the wind level and steady from exactly behind at 25 and 40 kt, the controls centered, and then the stick full forward and full back. The pitch goes from −8 to +8° by 1°. Printed: the air's upward force and its pitching moment about the CG, on A with the section as it is today and with both. Nothing about the gear is changed.
+
+**Predictions:**
+
+1. With both at −4° and 40 kt, the air lifts by 1,500 to 4,000 N and pushes the nose down by 3,500 to 4,500 N m. The airplane weighs about 11,000 N.
+2. With both at +5° it presses down, by at least 1,000 N, and pushes the nose up.
+3. The pitching moment changes its sign between 0 and +3°.
+4. On today's section the same signs hold, at a third to a half of the size.
+
+**If 2 fails, the stance isn't the cause,** and the section is what tips it.
