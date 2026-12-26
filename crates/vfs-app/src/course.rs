@@ -1,0 +1,347 @@
+//! NAV and APR (docs/design/m8-autopilot-nav-approach.md): which line the autopilot follows, taken from
+//! what the course needle goes by, and when it's given one and when that's taken away. The simulation
+//! knows no stations. It flies the line it's given by its own sensors.
+
+use vfs_avionics::{AvionicsState, CdiSource, Coupled, Coupling, DirectTo, NavCourse, PanelPower};
+use vfs_core::geodesy::{ned_basis, to_ecef};
+use vfs_core::math::{DEG, dot, norm, sub, wrap360};
+use vfs_core::types::{AutopilotCommand, Guide, SimulationSnapshot, Slope};
+use vfs_world::radio::{Course, Reception};
+use vfs_world::stations::{LandingAid, table::StationRow};
+
+use crate::autopilot::Press;
+
+/// A line is followed once its needle is this near the middle, dots.
+const INSIDE_DOTS: f64 = 2.0;
+/// How long a VOR's line stands in its cone, seconds.
+const CONE_S: f64 = 120.0;
+/// Ticks after a line is sent before the simulation's copy of the command has it.
+const SETTLE_TICKS: u64 = 2;
+/// How long a mode flashes once its line is taken away, seconds, and how often a second.
+const FLASH_S: f64 = 5.0;
+const FLASH_HZ: f64 = 2.0;
+
+/// The buttons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    /// NAV: whatever the course needle goes by.
+    Nav,
+    /// APR: a localizer, and its glideslope once that's reached from below.
+    Approach,
+}
+
+/// What a line was taken from. Another of these is another line.
+#[derive(Clone, Debug, PartialEq)]
+enum Source {
+    Vor { ident: String, khz: u32, course: f64 },
+    Localizer { call: String, khz: u32 },
+    Direct(DirectTo),
+}
+
+/// What the course needle goes by, as a line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Heard {
+    source: Source,
+    guide: Guide,
+    /// The needle, positive with the line to the right. A VOR's cone has none.
+    dots: Option<f64>,
+    /// The glideslope's needle, positive with the slope above.
+    slope: Option<(Slope, f64)>,
+}
+
+/// `aid`'s course.
+fn along(aid: &LandingAid) -> Guide {
+    let (latitude, longitude) = aid.localizer.place();
+    Guide { latitude, longitude, course: degrees(aid.course() / DEG), slope: None }
+}
+
+fn slope(aid: &LandingAid) -> Option<Slope> {
+    let (antenna, angle) = aid.slope.as_ref()?;
+    Some(Slope { along: aid.slope_along()?, elevation: antenna.elevation, angle: angle / DEG })
+}
+
+/// `station`'s course `obs`, by its own north.
+fn radial(station: &StationRow, obs: f64) -> Guide {
+    let [latitude, longitude] = station.at.map(|v| f64::from(v) / 1e7 * DEG);
+    let north = f64::from(station.variation.unwrap_or(0)) / 100.0;
+    Guide { latitude, longitude, course: degrees(obs + north), slope: None }
+}
+
+/// The GPS's way, by its far end. It goes through both ends on the Earth's own shape, as the needle's
+/// line, drawn on a sphere, does too.
+fn way(direct: &DirectTo) -> Option<Guide> {
+    let to = direct.to;
+    let [north, east, _] = ned_basis(to.lat, to.lon);
+    let back = sub(to_ecef(direct.from.lat, direct.from.lon, 0.0), to_ecef(to.lat, to.lon, 0.0));
+    // Asked for when already there, any way leads to it.
+    (norm(back) >= 1.0).then(|| Guide {
+        latitude: to.lat,
+        longitude: to.lon,
+        course: degrees(dot(back, east).atan2(dot(back, north)) / DEG + 180.0),
+        slope: None,
+    })
+}
+
+/// `value` from 0 up to but not 360, to which `wrap360` can round.
+fn degrees(value: f64) -> f64 {
+    let value = wrap360(value);
+    if value >= 360.0 { 0.0 } else { value }
+}
+
+impl Heard {
+    /// What the needle on the panel goes by, if it has no flag. A localizer has no line from behind,
+    /// where its needle leads the wrong way.
+    pub fn of(
+        snapshot: &SimulationSnapshot,
+        avionics: &AvionicsState,
+        power: PanelPower,
+        received: &Reception,
+    ) -> Option<Self> {
+        let s = &snapshot.sensors;
+        if avionics.cdi_source == CdiSource::Gps {
+            let direct = avionics.direct.as_ref().filter(|_| power.gps)?;
+            return Some(Self {
+                guide: way(direct)?,
+                dots: Some(direct.leg(s.location).dots),
+                slope: None,
+                source: Source::Direct(direct.clone()),
+            });
+        }
+        let (khz, course) = (avionics.nav1_active_khz, avionics.obs1_course_deg);
+        let vor = |station: &StationRow, dots| Self {
+            source: Source::Vor { ident: station.ident.clone(), khz, course },
+            guide: radial(station, course),
+            dots,
+            slope: None,
+        };
+        if !power.nav_com {
+            return None;
+        }
+        // Straight over a station it's that one, even if another is heard behind it.
+        if let Some(station) = received.under {
+            return Some(vor(station, None));
+        }
+        match received.course? {
+            Course::Vor { station, radial } => {
+                let (dots, _) = NavCourse::Vor { radial_deg: radial }.needle(course);
+                Some(vor(station, Some(dots)))
+            }
+            Course::Localizer { aid, dots } => {
+                let guide = along(aid);
+                let before = vfs_sim::guide::beside(&guide, s).along < 0.0;
+                before.then(|| Self {
+                    source: Source::Localizer { call: aid.row.call.clone(), khz },
+                    guide,
+                    dots: Some(dots),
+                    slope: slope(aid).zip(received.slope),
+                })
+            }
+        }
+    }
+
+    /// The line the simulation is given, and down the slope if `slope`.
+    pub fn guide(&self, slope: bool) -> Guide {
+        Guide { slope: self.slope.filter(|_| slope).map(|(slope, _)| slope), ..self.guide }
+    }
+
+    fn inside(&self) -> bool {
+        self.dots.is_some_and(|dots| dots.abs() < INSIDE_DOTS)
+    }
+
+    fn has(&self, mode: Mode) -> bool {
+        mode == Mode::Nav || matches!(self.source, Source::Localizer { .. })
+    }
+}
+
+/// The line it's on.
+#[derive(Clone, Debug)]
+struct Followed {
+    heard: Heard,
+    slope: bool,
+    /// The tick it went into a VOR's cone.
+    cone: Option<u64>,
+}
+
+/// What NAV and APR are doing.
+#[derive(Debug, Default)]
+pub struct Courses {
+    mode: Option<Mode>,
+    followed: Option<Followed>,
+    /// Whether it has been under the slope since APR was pressed, or since the line changed.
+    under: bool,
+    /// Whether the simulation had the autopilot on at the last look, and its sequence then.
+    on: bool,
+    seen: u64,
+    /// The sequence when something was last sent.
+    sent: Option<u64>,
+    /// What lost its line, how long ago, seconds, and why.
+    lost: Option<(Mode, f64)>,
+    /// Why the last press armed nothing.
+    refused: Option<&'static str>,
+}
+
+impl Courses {
+    /// NAV or APR pressed. Pressed again, it's off. `refused` is why the flight takes no line, if it
+    /// doesn't.
+    pub fn press(&mut self, mode: Mode, refused: Option<&'static str>) -> Option<Press> {
+        self.refused = refused;
+        if refused.is_some() {
+            (self.mode, self.lost) = (None, Some((mode, 0.0)));
+            return None;
+        }
+        self.lost = None;
+        self.under = false;
+        if self.mode == Some(mode) {
+            self.mode = None;
+            return self.leave();
+        }
+        self.mode = Some(mode);
+        let followed = self.followed.as_mut()?;
+        if !followed.heard.has(mode) {
+            return self.leave();
+        }
+        if std::mem::take(&mut followed.slope) {
+            let guide = followed.heard.guide(false);
+            return self.send(Press::Follow(guide));
+        }
+        None
+    }
+
+    fn send(&mut self, press: Press) -> Option<Press> {
+        self.sent = Some(self.seen);
+        Some(press)
+    }
+
+    /// Off the line, if it's on one.
+    fn leave(&mut self) -> Option<Press> {
+        self.followed.take()?;
+        self.send(Press::Leave)
+    }
+
+    /// The line's gone, and the mode with it.
+    fn lose(&mut self) -> Option<Press> {
+        self.lost = self.mode.take().map(|mode| (mode, 0.0));
+        self.leave()
+    }
+
+    fn follow(&mut self, heard: Heard) -> Option<Press> {
+        let guide = heard.guide(false);
+        self.under = false;
+        self.followed = Some(Followed { heard, slope: false, cone: None });
+        self.send(Press::Follow(guide))
+    }
+
+    /// Looks at the flight as `snapshot` has it and at what's `heard`, `dt` seconds after the last look:
+    /// what the simulation is to be told, if anything. `refused` as for a press.
+    pub fn look(
+        &mut self,
+        snapshot: &SimulationSnapshot,
+        heard: Option<Heard>,
+        refused: Option<&'static str>,
+        dt: f64,
+    ) -> Option<Press> {
+        self.lost = self.lost.map(|(mode, t)| (mode, t + dt)).filter(|(_, t)| *t < FLASH_S);
+        self.seen = snapshot.sequence;
+        let was_on = std::mem::replace(&mut self.on, snapshot.autopilot.enabled);
+        if refused.is_some() || was_on && !self.on {
+            // A replay flies its own lines, and whatever switched the autopilot off ended this one.
+            (self.mode, self.followed) = (None, None);
+        }
+        if refused.is_some() || !self.on {
+            return None;
+        }
+        if self.sent.is_none_or(|sent| self.seen > sent + SETTLE_TICKS)
+            && let Some(press) = self.agree(&snapshot.autopilot)
+        {
+            return Some(press);
+        }
+        let mode = self.mode?;
+        let Some(followed) = &mut self.followed else {
+            return self.follow(heard.filter(|heard| heard.inside() && heard.has(mode))?);
+        };
+        let Some(heard) = heard else { return self.lose() };
+        if heard.source != followed.heard.source {
+            // Tuned to something else, or the course turned: in the cone there's no needle to wait for.
+            let on = heard.inside() || heard.dots.is_none();
+            if on && heard.has(mode) {
+                return self.follow(heard);
+            }
+            self.under = false;
+            return self.leave();
+        }
+        let Some(dots) = heard.dots else {
+            let since = *followed.cone.get_or_insert(self.seen);
+            let seconds = (self.seen - since) as f64 * vfs_sim::dynamics::PHYSICS_DT;
+            return if seconds > CONE_S { self.lose() } else { None };
+        };
+        if followed.cone.take().is_some() && dots.abs() > INSIDE_DOTS {
+            return self.lose();
+        }
+        if mode == Mode::Nav {
+            return None;
+        }
+        match heard.slope {
+            None if followed.slope => self.lose(),
+            Some((_, dots)) if !followed.slope && dots > 0.0 => {
+                self.under = true;
+                None
+            }
+            Some(_) if !followed.slope && self.under => {
+                followed.slope = true;
+                self.send(Press::Follow(heard.guide(true)))
+            }
+            _ => None,
+        }
+    }
+
+    /// Notes what else changed the autopilot's command: another mode chosen takes the place of this one.
+    fn agree(&mut self, ap: &AutopilotCommand) -> Option<Press> {
+        match (&mut self.followed, &ap.guide) {
+            (Some(_), None) => (self.mode, self.followed) = (None, None),
+            (Some(followed), Some(guide)) if followed.slope && guide.slope.is_none() => {
+                (followed.slope, self.mode) = (false, Some(Mode::Nav));
+            }
+            // One left by a replay, with no radio behind it.
+            (None, Some(guide)) => {
+                self.lost = Some((if guide.slope.is_some() { Mode::Approach } else { Mode::Nav }, 0.0));
+                return self.send(Press::Leave);
+            }
+            _ => {}
+        }
+        None
+    }
+
+    /// What the autopilot's display says of it, with the autopilot as `ap`.
+    pub fn shown(&self, ap: &AutopilotCommand) -> Option<Coupling> {
+        let coupling = |mode, course, slope| Coupling { approach: mode == Mode::Approach, course, slope };
+        if let Some(guide) = ap.guide.filter(|_| ap.enabled) {
+            let down = guide.slope.is_some();
+            let armed = !down && self.mode == Some(Mode::Approach);
+            let mode = if down { Mode::Approach } else { self.mode.unwrap_or(Mode::Nav) };
+            let slope = if down { Some(Coupled::On) } else { armed.then_some(Coupled::Armed) };
+            return Some(coupling(mode, Coupled::On, slope));
+        }
+        if let Some(mode) = self.mode {
+            return Some(coupling(mode, Coupled::Armed, None));
+        }
+        let (mode, since) = self.lost?;
+        let lit = (since * FLASH_HZ).fract() < 0.5;
+        Some(coupling(mode, Coupled::Lost { lit }, None))
+    }
+
+    /// What it's doing, in words.
+    pub fn says(&self, mode: Mode, ap: &AutopilotCommand) -> String {
+        if let Some(why) = self.refused {
+            return format!("refused, {why}");
+        }
+        match (self.mode == Some(mode), &self.followed) {
+            (true, Some(_)) if ap.guide.is_some_and(|guide| guide.slope.is_some()) => {
+                "on the course and the slope".to_owned()
+            }
+            (true, Some(_)) => "on the course".to_owned(),
+            (true, None) if ap.enabled => "waits for the needle".to_owned(),
+            (true, None) => "waits, once AP is on".to_owned(),
+            (false, _) => "off".to_owned(),
+        }
+    }
+}

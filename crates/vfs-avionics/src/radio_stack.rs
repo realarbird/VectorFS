@@ -11,6 +11,7 @@ use vfs_core::types::VerticalMode;
 
 use crate::fonts::{AvionicsFonts, TextAlign};
 use crate::palette;
+use crate::signals::Coupled;
 use crate::state::{AvionicsState, CdiSource, InstrumentReadings, NavAirport, NavRunway, XpdrMode};
 
 /// Identifiers for the 6 rectangular display quads in `trainer180_cockpit.glb`.
@@ -536,17 +537,23 @@ pub fn draw_autopilot_lcd(
     let ap = &readings.autopilot;
 
     // What's chosen shows with the autopilot off too, in amber: switching it on flies it.
-    let lat_mode = match (ap.heading_hold, ap.enabled) {
-        (true, _) => "HDG",
-        (false, true) => "---",
-        (false, false) => "MAN",
+    let coupling = readings.signals.coupling;
+    let course = coupling.map(|c| (c.course, if c.approach { "APR" } else { "NAV" }));
+    let ap_col = if ap.enabled { palette::LED_GREEN } else { palette::LED_AMBER };
+    let (lat_mode, lat_col) = match (course, ap.heading_hold, ap.enabled) {
+        (Some((Coupled::On, name)), ..) => (name, ap_col),
+        (Some((Coupled::Lost { lit }, name)), ..) => (if lit { name } else { "" }, palette::LED_AMBER),
+        (_, true, _) => ("HDG", ap_col),
+        (_, false, true) => ("---", ap_col),
+        (_, false, false) => ("MAN", ap_col),
     };
+    let slope = coupling.and_then(|c| c.slope);
     let vert_mode = match ap.vertical_mode {
+        _ if slope == Some(Coupled::On) => "GS",
         VerticalMode::Altitude => "ALT",
         VerticalMode::VerticalSpeed => "VS",
         VerticalMode::Off => "---",
     };
-    let ap_col = if ap.enabled { palette::LED_GREEN } else { palette::LED_AMBER };
 
     let size = (h * 0.42) as f32;
     if let Some(lit) = readings.signals.autopilot_off {
@@ -562,9 +569,20 @@ pub fn draw_autopilot_lcd(
             );
         }
     } else {
-        fonts.draw_mid_bold(scene, lat_mode, rect.x0 + 10.0, cy, size, ap_col, TextAlign::Left);
+        fonts.draw_mid_bold(scene, lat_mode, rect.x0 + 10.0, cy, size, lat_col, TextAlign::Left);
         let engaged = if ap.enabled { "AP" } else { "FD" };
         fonts.draw_mid_bold(scene, engaged, rect.x0 + w * 0.28, cy, size, ap_col, TextAlign::Center);
+    }
+    // What waits for its needle, under what flies until then.
+    let mut armed = |name: &str, x: f64, align| {
+        let (y, size) = (rect.y1 - h * 0.13, (h * 0.2) as f32);
+        fonts.draw_mid_bold(scene, &format!("{name} ARM"), x, y, size, palette::LED_AMBER, align);
+    };
+    if let Some((Coupled::Armed, name)) = course {
+        armed(name, rect.x0 + 10.0, TextAlign::Left);
+    }
+    if slope == Some(Coupled::Armed) {
+        armed("GS", rect.x0 + w * 0.46, TextAlign::Center);
     }
     if ap.throttle_hold {
         fonts.draw_mid_bold(scene, "SPD", rect.x0 + w * 0.6, cy, size, ap_col, TextAlign::Center);

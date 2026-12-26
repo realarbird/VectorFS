@@ -571,7 +571,7 @@ impl Cockpit {
             autopilot::stands(channel, &snapshot.autopilot)
                 .or_else(|| Knob::of(channel, None)?.stands(avionics))
         });
-        self.watch_autopilot(snapshot, dt);
+        self.watch_autopilot(snapshot, aircraft.systems.as_ref(), dt);
         self.controller.set_joints(self.posed.clone());
         self.controller.set_visibility(cockpit_visibility(shown));
         self.controller.set_emission(crate::lights::cockpit(snapshot));

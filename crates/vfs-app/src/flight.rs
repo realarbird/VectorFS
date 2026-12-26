@@ -260,6 +260,8 @@ struct Shared {
     takeover: Mutex<Option<Controls>>,
     /// The flight's failed ground solves.
     ground: Mutex<GroundRecord>,
+    /// Why the autopilot takes no line to follow, if it doesn't.
+    no_lines: Mutex<Option<&'static str>>,
     /// The tests' seam: the first live tick after the published sequence reaches this one fails,
     /// as an error or a panic (m8-stopped-flight.md, gates 1 and 2).
     #[cfg(test)]
@@ -560,6 +562,11 @@ impl Flight {
         lock(&self.shared.latest).clone()
     }
 
+    /// Why the autopilot takes no line to follow, if it doesn't.
+    pub fn no_lines(&self) -> Option<&'static str> {
+        *lock(&self.shared.no_lines)
+    }
+
     /// The flight's failed ground solves so far.
     pub fn ground(&self) -> GroundRecord {
         *lock(&self.shared.ground)
@@ -628,7 +635,9 @@ fn apply(
         Command::Autopilot(_) | Command::Press(_) if replay.is_some() => {
             Some(SimError::InvalidInput("autopilot command during a replay"))
         }
-        Command::Autopilot(autopilot) => autopiloted(engine, shared, |_, _| autopilot).err(),
+        Command::Autopilot(next) => {
+            autopiloted(engine, shared, |ap, snapshot| crate::autopilot::chosen(next, &ap, snapshot)).err()
+        }
         Command::Press(press) => autopiloted(engine, shared, |ap, snapshot| press.on(ap, snapshot)).err(),
         Command::Record(reply) => {
             let _ = reply.send(engine.recording().map_err(|error| error.to_string()));
@@ -704,8 +713,17 @@ fn tick(
         injected(shared)?;
         (engine.step()?, false)
     };
+    *lock(&shared.no_lines) = no_lines(engine, replay.is_some());
     publish(engine, snapshot, finished, shared);
     Ok(())
+}
+
+/// Why `engine`'s autopilot takes no line to follow, if it doesn't.
+fn no_lines(engine: &SimulationEngine, replaying: bool) -> Option<&'static str> {
+    if replaying {
+        return Some("it's a replay");
+    }
+    vfs_sim::guide::not_offered(&engine.aircraft, engine.autopilot.law())
 }
 
 /// The tests' fault, if it's due: before the live tick's step, so the tick commits nothing, as a

@@ -95,6 +95,11 @@ impl Antenna {
         Self::over(to_ecef(lat, lon, 0.0), elevation)
     }
 
+    /// Its latitude and longitude, radians.
+    pub fn place(&self) -> (f64, f64) {
+        (math::asin(self.up[2]), math::atan2(self.up[1], self.up[0]))
+    }
+
     /// Level and north there, and east.
     pub(crate) fn compass(&self) -> [Vec3; 2] {
         let east = unit([-self.up[1], self.up[0], 0.0]);
@@ -182,6 +187,8 @@ pub struct Distance<'a> {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Reception<'a> {
     pub course: Option<Course<'a>>,
+    /// The VOR close under the aircraft, in whose cone its bearing can't be told.
+    pub under: Option<&'a StationRow>,
     /// The glideslope's needle, dots, positive with the slope above.
     pub slope: Option<f64>,
     pub distance: Option<Distance<'a>>,
@@ -196,6 +203,7 @@ impl Stations {
         let aircraft = to_ecef(place.lat, place.lon, place.altitude);
         let lat = (place.lat / DEG * 1e7) as i32;
         let mut course: Option<(f64, Course)> = None;
+        let mut under = None;
         let mut distance: Option<Distance> = None;
         let mut nearer = |away: f64, heard| {
             if course.is_none_or(|(nearest, _)| away < nearest) {
@@ -219,9 +227,13 @@ impl Stations {
                     if let Some(volume) = station.vor.filter(|_| station.khz == khz) {
                         let antenna = Antenna::of(station.at, elevation);
                         let north = f64::from(station.variation.unwrap_or(0)) / 100.0;
-                        if let Some((away, bearing)) = antenna.bearing(volume, place, aircraft) {
-                            let radial = wrap360(bearing / DEG - north);
-                            nearer(away, Course::Vor { station, radial });
+                        match antenna.bearing(volume, place, aircraft) {
+                            Some((away, Some(bearing))) => {
+                                let radial = wrap360(bearing / DEG - north);
+                                nearer(away, Course::Vor { station, radial });
+                            }
+                            Some((_, None)) => under = Some(station),
+                            None => {}
                         }
                     }
                     if let Some(dme) = station.dme.filter(|dme| dme.khz == khz) {
@@ -256,7 +268,7 @@ impl Stations {
             Some(Course::Localizer { aid, .. }) => aid.slope(aircraft),
             _ => None,
         };
-        Reception { course, slope, distance }
+        Reception { course, under, slope, distance }
     }
 
     /// Whether `aid` transmits. Where an airport has more than one on a frequency an interlock
@@ -341,13 +353,13 @@ impl LandingAid {
 }
 
 impl Antenna {
-    /// How far off a VOR here is and the true bearing from it, radians, if it's heard.
-    fn bearing(&self, volume: Volume, place: &Place, aircraft: Vec3) -> Option<(f64, f64)> {
+    /// How far off a VOR here is, if it's heard, and outside its cone the true bearing from it, radians.
+    fn bearing(&self, volume: Volume, place: &Place, aircraft: Vec3) -> Option<(f64, Option<f64>)> {
         let view = self.view(aircraft);
         let heard = view.ground <= reach(volume, place.altitude - self.elevation)
-            && view.angle <= CONE
             && self.in_sight(place, view.ground);
         let [north, east] = self.compass();
-        heard.then(|| (view.ground, math::atan2(dot(view.level, east), dot(view.level, north))))
+        let bearing = || math::atan2(dot(view.level, east), dot(view.level, north));
+        heard.then(|| (view.ground, (view.angle <= CONE).then(bearing)))
     }
 }
