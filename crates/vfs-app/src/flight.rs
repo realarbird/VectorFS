@@ -1499,7 +1499,6 @@ mod tests {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
         let geoid = Arc::new(Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid"));
         let aircraft = trainer_with_systems();
-        let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
         let mut checked = 0;
         for airport in vfs_world::airports::airports() {
             let mut surface = SurfaceSnapshot::new(geoid.clone());
@@ -1508,8 +1507,8 @@ mod tests {
                 let start = runway_start(&airport, &runway.id, &surface, &aircraft).expect("start");
                 let ground = surface.sample(start.lat, start.lon);
                 assert_eq!(ground.quality, TerrainQuality::Patched, "{} {}", airport.icao, runway.id);
-                let gap = start.altitude_msl - wheels - ground.height_msl;
-                assert!(gap.abs() < 1e-9, "{} {}: wheels {gap} m off the surface", airport.icao, runway.id);
+                let name = format!("{} {}", airport.icao, runway.id);
+                assert!(crate::every_airport::stands(&name, &start, &surface, &aircraft), "{name}: level");
                 assert_eq!(start.airspeed, 0.0);
                 checked += 1;
             }
@@ -2115,8 +2114,8 @@ mod tests {
             s.rpm,
             s.ground_speed
         );
-        let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
-        assert!((parked.altitude_msl - wheels - 2000.0).abs() < 1e-6 && parked.heading == 1.0);
+        assert!(crate::every_airport::stands("parked", &parked, &level(2000.0), &aircraft));
+        assert!(parked.heading == 1.0);
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
         let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
         assert!(parked_at(LAT, LON, 1.0, &SurfaceSnapshot::new(Arc::new(geoid)), &aircraft).is_none());
