@@ -7152,6 +7152,55 @@ fn crowded(houses: usize) -> VectorTile {
     t
 }
 
+/// The smallest is by volume: a slim tower outlasts the sheds round it that cover more ground, and
+/// the podium under a tower outlasts them too, small as it is (docs/design/m8-full-tiles.md).
+#[test]
+fn a_full_tile_keeps_its_slim_towers_and_what_they_stand_on() {
+    let s = surface(10.0);
+    let mut t = crowded(6000);
+    let first = t.buildings.len() as u32;
+    let mut square = |(x, y): (i32, i32), half: i32, from: f64, to: f64| {
+        let at = [(-half, -half), (half, -half), (half, half), (-half, half)].map(|(i, j)| (x + i, y + j));
+        let mut b = tile(ring(&at), Vec::new(), Some(to)).buildings.remove(0);
+        b.ordinal = t.buildings.len() as u32;
+        b.attributes.render_min_height = Some(from);
+        t.buildings.push(b);
+    };
+    // A tower of some 30 m² and 60 m; a podium of 54 m² and 5 m with such a tower on it, listed
+    // after it; and a shed of the podium's own size.
+    square((3300, 2000), 6, 0.0, 60.0);
+    square((3400, 2000), 6, 5.0, 60.0);
+    square((3400, 2000), 8, 0.0, 5.0);
+    square((3500, 2000), 8, 0.0, 5.0);
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(m.stats.limited > 1000 && m.stats.invalid == 0, "{:?}", m.stats);
+    let kept: Vec<u32> =
+        m.parts.iter().map(|p| p.ordinal).filter(|&o| o >= first).map(|o| o - first).collect();
+    assert_eq!(kept, [0, 1, 2]);
+    assert!(m.parts.iter().any(|p| p.ordinal < first - 1), "no shed is left");
+
+    // Nothing but podiums with towers on them, all alike, a wider roof on each tower. There's room
+    // for no roof and not for every tower, and none is left hanging.
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    for i in 0..6000 {
+        let (x, y) = (50 + 50 * (i % 80), 50 + 50 * (i / 80));
+        for (half, from, to) in [(9, 40.0, 44.0), (6, 5.0, 40.0), (8, 0.0, 5.0)] {
+            let at =
+                [(-half, -half), (half, -half), (half, half), (-half, half)].map(|(i, j)| (x + i, y + j));
+            let mut b = tile(ring(&at), Vec::new(), Some(to)).buildings.remove(0);
+            b.ordinal = t.buildings.len() as u32;
+            b.attributes.render_min_height = Some(from);
+            t.buildings.push(b);
+        }
+    }
+    let m = build_buildings(&t, &s).unwrap();
+    let drawn: std::collections::BTreeSet<u32> = m.parts.iter().map(|p| p.ordinal).collect();
+    assert!((6100..11_900).contains(&m.stats.limited) && m.stats.invalid == 0, "{:?}", m.stats);
+    for o in &drawn {
+        assert!(o % 3 == 2 || drawn.contains(&(o + 1)), "{o} hangs");
+    }
+}
+
 /// Where a tile's buildings don't all fit, the smallest are left out, whatever their order in the
 /// map, and the water still has its room (docs/design/m8-full-tiles.md).
 #[test]

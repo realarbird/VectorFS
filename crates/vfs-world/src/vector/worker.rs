@@ -96,7 +96,8 @@ pub struct VectorStatus {
     pub resident_bytes: usize,
     pub queued: usize,
     pub in_flight: bool,
-    /// The last failure's text, while any tile is still failed; a setup failure's, for good.
+    /// The last failure's text, while any tile there's room for is still failed; a setup failure's,
+    /// for good.
     pub last_error: Option<String>,
     /// The tiles the last `want` asked for that have failed since they last arrived, whether or
     /// not they're due to be asked for again (docs/design/m8-data-status-2.md,
@@ -208,10 +209,12 @@ impl VectorStream {
             let e = best.entry(key).or_insert(priority);
             *e = e.max(priority);
         }
-        self.failing = failing.len();
-        let asked = best.len();
-        best.retain(|&key, _| self.sizes.get(&key).is_none_or(|&bytes| self.fits(key, bytes)));
-        self.no_room = asked - best.len();
+        // One there's no room for isn't asked for, so its last failure is no news.
+        let mut no_room: HashSet<TileKey> = best.keys().chain(&failing).copied().collect();
+        no_room.retain(|&key| !self.has_room(key));
+        best.retain(|key, _| !no_room.contains(key));
+        failing.retain(|key| !no_room.contains(key));
+        (self.failing, self.no_room) = (failing.len(), no_room.len());
         q.wanted = best.into_iter().collect();
         q.wanted.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         let n = q.wanted.len();
@@ -250,6 +253,10 @@ impl VectorStream {
         });
         let (count, used) = nearer.fold((0, 0), |(n, sum), (_, t)| (n + 1, sum + t.decoded_bytes));
         count < MAX_RESIDENT_TILES && used + bytes <= MAX_RESIDENT_BYTES
+    }
+    /// Whether `key`'s tile would be kept if it came, as far as its size is known.
+    fn has_room(&self, key: TileKey) -> bool {
+        self.sizes.get(&key).is_none_or(|&bytes| self.fits(key, bytes))
     }
     /// The tiles to drop for `key`'s, of `bytes`: the farthest, and only ones farther than it. None
     /// if that isn't room enough.
@@ -311,7 +318,8 @@ impl VectorStream {
             resident_bytes: self.tiles.values().map(|t| t.decoded_bytes).sum(),
             queued: q.wanted.len(),
             in_flight: q.inflight.is_some(),
-            last_error: q.last_error.clone(),
+            last_error: (q.last_error.clone())
+                .filter(|_| q.failed.is_empty() || q.failed.keys().any(|&key| self.has_room(key))),
             failing: self.failing,
             no_room: self.no_room,
         }

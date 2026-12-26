@@ -1981,10 +1981,31 @@ struct Span {
     coarse: bool,
     /// The ground it stands on, an airport building's the whole's (airside.rs).
     ground_m2: f64,
+    /// Its outline's box, west, north, east and south, as shares of the tile.
+    bounds: [f64; 4],
     parapet: bool,
     /// Its boxes of plant.
     plant: usize,
     pitched: bool,
+}
+
+/// How much each of a tile's building parts counts: the ground it stands on times the height of its
+/// top. A part that another stands on counts at least as that one, or a tower could outlast its
+/// podium: one whose box the other's middle is in, and that starts lower.
+fn sizes(spans: &[Span], parts: &[BuildingPart]) -> Vec<f64> {
+    let own: Vec<f64> = spans.iter().zip(parts).map(|(s, p)| s.ground_m2 * p.height).collect();
+    let mut sizes = own.clone();
+    for (above, top) in parts.iter().enumerate().filter(|(_, p)| p.min_height > 0.0) {
+        let [x0, y0, x1, y1] = spans[above].bounds;
+        let (x, y) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        for ((size, span), part) in sizes.iter_mut().zip(spans).zip(parts) {
+            let [x0, y0, x1, y1] = span.bounds;
+            if part.min_height < top.min_height && (x0..=x1).contains(&x) && (y0..=y1).contains(&y) {
+                *size = size.max(own[above]);
+            }
+        }
+    }
+    sizes
 }
 
 /// Where a tile's buildings come to more than `BUILDING_TRIANGLES`, the smallest are dropped until
@@ -1996,8 +2017,11 @@ fn drop_the_smallest(mesh: &mut BuildingMesh, spans: &mut Vec<Span>) {
     if over == 0 {
         return;
     }
+    let (size, starts) = (sizes(spans, &mesh.parts), |i: usize| mesh.parts[i].min_height);
     let mut by_size: Vec<usize> = (0..spans.len()).collect();
-    by_size.sort_by(|&a, &b| spans[a].ground_m2.total_cmp(&spans[b].ground_m2).then(b.cmp(&a)));
+    // Of two alike, what stands on the other goes first.
+    by_size
+        .sort_by(|&a, &b| size[a].total_cmp(&size[b]).then(starts(b).total_cmp(&starts(a))).then(b.cmp(&a)));
     let mut dropped = vec![false; spans.len()];
     for i in by_size {
         if over == 0 {
@@ -2424,6 +2448,13 @@ pub fn build_scenery_at(
                         at: first..end,
                         coarse: casts_coarse_shadow(height, area_m2),
                         ground_m2,
+                        bounds: rings[0].iter().fold(
+                            [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+                            |[x0, y0, x1, y1], p| {
+                                let [x, y] = [p.x, p.y].map(|v| f64::from(v) / f64::from(feature.extent));
+                                [x0.min(x), y0.min(y), x1.max(x), y1.max(y)]
+                            },
+                        ),
                         parapet: dressed,
                         plant: boxes,
                         pitched: pitched.is_some(),

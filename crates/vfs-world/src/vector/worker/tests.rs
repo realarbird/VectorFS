@@ -834,3 +834,45 @@ fn of_two_tiles_equally_far_the_first_by_key_stays() {
         assert_eq!(s.want([(a, 1.0), (b, 1.0)]), 0);
     }
 }
+/// A tile that failed when the airplane was near, and that there's no room for since it turned back,
+/// isn't failing: it isn't asked for, so it would count for as long as it stayed in the region
+/// (docs/design/m8-map-tiles-memory.md, "The review"). Its turn comes again with its room.
+#[test]
+fn a_failed_tile_there_is_no_room_for_is_not_failing() {
+    let (a, b) = (key(), TileKey { x: key().x + 1, ..key() });
+    let (at_a, at_b) = ([(a, 2.0), (b, 1.0)], [(a, 1.0), (b, 2.0)]);
+    let (mut s, send) = stream(VectorRegion::around(key()).unwrap());
+    let seen = |s: &VectorStream| {
+        let status = s.status();
+        (status.failing, status.no_room, status.last_error.is_some())
+    };
+    let t = 1_000_000;
+    s.want_at(at_a, t);
+    for k in [a, b] {
+        complete(&send, 0, k, MAX_RESIDENT_BYTES * 3 / 5);
+        s.poll_at(t);
+    }
+    assert!(s.tile(a).is_some() && s.tile(b).is_none());
+    assert_eq!((s.want_at(at_a, t), seen(&s)), (0, (0, 1, false)));
+
+    // Over b it has room, and fails.
+    assert_eq!(s.want_at(at_b, t), 1);
+    let error = Err(VectorError::Unreached("offline".into()));
+    send.send(Completed { epoch: 0, arrival: VectorArrival { key: b, result: error, origin: None } })
+        .unwrap();
+    s.poll_at(t);
+    assert!(s.status().last_error.is_some());
+    assert_eq!((s.want_at(at_b, t), seen(&s)), (0, (1, 0, true)));
+
+    // Back over a, at once and five days on.
+    for later in [0, 5 * 86_400_000] {
+        assert_eq!((s.want_at(at_a, t + later), seen(&s)), (0, (0, 1, false)));
+    }
+    // Over b again it's failing until it's due, and then asked for.
+    assert_eq!((s.want_at(at_b, t), seen(&s)), (0, (1, 0, true)));
+    assert_eq!((s.want_at(at_b, t + 4_000), seen(&s)), (1, (1, 0, true)));
+    complete(&send, 0, b, MAX_RESIDENT_BYTES * 3 / 5);
+    s.poll_at(t + 5_000);
+    assert!(s.tile(b).is_some() && s.tile(a).is_none());
+    assert_eq!((s.want_at(at_b, t + 5_000), seen(&s)), (0, (0, 1, false)));
+}
