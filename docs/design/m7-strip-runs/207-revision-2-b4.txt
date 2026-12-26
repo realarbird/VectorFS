@@ -1,0 +1,63 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::gate_b::gate_b4_the_fin_s_floor --include-ignored --nocapture --test-threads=1
+# commit: c90f678b, a copy of its built test program
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-26T16:07:23Z
+
+running 1 test
+test strips::gate_b::gate_b4_the_fin_s_floor ... B4 (a): the fin's least dominance margin over the slice 1.950391e-1
+B4 (b): evaluations where neither floor acts on the fin's own images, by height: [("free air", 765), ("h/b 0.25", 225), ("h/b 0.3", 585)]
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.19, Linear: Cn_free +2.460897e-4, Cn_ground +5.850495e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.19, Zero: Cn_free +2.460897e-4, Cn_ground +5.850495e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.19, Decoupled: Cn_free +2.460897e-4, Cn_ground +5.850495e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.19, Linear: Cn_free -2.460897e-4, Cn_ground -5.850495e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.19, Zero: Cn_free -2.460897e-4, Cn_ground -5.850495e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.19, Decoupled: Cn_free -2.460897e-4, Cn_ground -5.850495e-4
+B4 (c): exempt: α 10°, β 20°, rudder -1, h/b 0.19, Linear: Cn_free -9.410066e-4, Cn_ground -5.871798e-4
+B4 (c): exempt: α 10°, β 20°, rudder -1, h/b 0.19, Zero: Cn_free -9.410066e-4, Cn_ground -5.871798e-4
+B4 (c): exempt: α 10°, β 20°, rudder -1, h/b 0.19, Decoupled: Cn_free -9.410066e-4, Cn_ground -5.871798e-4
+B4 (c): exempt: α 10°, β -20°, rudder 1, h/b 0.19, Linear: Cn_free +9.410066e-4, Cn_ground +5.871798e-4
+B4 (c): exempt: α 10°, β -20°, rudder 1, h/b 0.19, Zero: Cn_free +9.410066e-4, Cn_ground +5.871798e-4
+B4 (c): exempt: α 10°, β -20°, rudder 1, h/b 0.19, Decoupled: Cn_free +9.410066e-4, Cn_ground +5.871798e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.25, Linear: Cn_free +2.460897e-4, Cn_ground +5.978833e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.25, Zero: Cn_free +2.460897e-4, Cn_ground +5.978833e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.25, Decoupled: Cn_free +2.460897e-4, Cn_ground +5.978833e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.25, Linear: Cn_free -2.460897e-4, Cn_ground -5.978833e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.25, Zero: Cn_free -2.460897e-4, Cn_ground -5.978833e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.25, Decoupled: Cn_free -2.460897e-4, Cn_ground -5.978833e-4
+B4 (c): exempt: α 10°, β 20°, rudder -1, h/b 0.25, Linear: Cn_free -9.410066e-4, Cn_ground -6.117934e-4
+B4 (c): exempt: α 10°, β 20°, rudder -1, h/b 0.25, Zero: Cn_free -9.410066e-4, Cn_ground -6.117934e-4
+B4 (c): exempt: α 10°, β 20°, rudder -1, h/b 0.25, Decoupled: Cn_free -9.410066e-4, Cn_ground -6.117934e-4
+B4 (c): exempt: α 10°, β -20°, rudder 1, h/b 0.25, Linear: Cn_free +9.410066e-4, Cn_ground +6.117934e-4
+B4 (c): exempt: α 10°, β -20°, rudder 1, h/b 0.25, Zero: Cn_free +9.410066e-4, Cn_ground +6.117934e-4
+B4 (c): exempt: α 10°, β -20°, rudder 1, h/b 0.25, Decoupled: Cn_free +9.410066e-4, Cn_ground +6.117934e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.3, Linear: Cn_free +2.460897e-4, Cn_ground +5.237871e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.3, Zero: Cn_free +2.460897e-4, Cn_ground +5.237871e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.3, Decoupled: Cn_free +2.460897e-4, Cn_ground +5.237871e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.3, Linear: Cn_free -2.460897e-4, Cn_ground -5.237871e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.3, Zero: Cn_free -2.460897e-4, Cn_ground -5.237871e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.3, Decoupled: Cn_free -2.460897e-4, Cn_ground -5.237871e-4
+B4 (c): exempt: α 10°, β 20°, rudder -1, h/b 0.3, Linear: Cn_free -9.410066e-4, Cn_ground -6.972966e-4
+B4 (c): exempt: α 10°, β 20°, rudder -1, h/b 0.3, Zero: Cn_free -9.410066e-4, Cn_ground -6.972966e-4
+B4 (c): exempt: α 10°, β 20°, rudder -1, h/b 0.3, Decoupled: Cn_free -9.410066e-4, Cn_ground -6.972966e-4
+B4 (c): exempt: α 10°, β -20°, rudder 1, h/b 0.3, Linear: Cn_free +9.410066e-4, Cn_ground +6.972966e-4
+B4 (c): exempt: α 10°, β -20°, rudder 1, h/b 0.3, Zero: Cn_free +9.410066e-4, Cn_ground +6.972966e-4
+B4 (c): exempt: α 10°, β -20°, rudder 1, h/b 0.3, Decoupled: Cn_free +9.410066e-4, Cn_ground +6.972966e-4
+B4 (c): 1800 signs compared; free air's smallest |Cn| among them 1.142e-3
+B4 (c): 36 exempt, |Cn_free| < 1e-3, by β and rudder: {("β -20°", "rudder 1"): 18, ("β 20°", "rudder -1"): 18}
+B4 (d): α 0.00°: h₀/b 0.221882, d 1.640700 to 1.640700 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 0.00°: reported: with the fin's own floor the largest change 1.175e-10 (CZ), without it 1.199e-10 (CZ)
+B4 (d): α 0.00°: the floor's own change, the largest 2.382e-11 (CY); by coefficient CX +4.280e-12, CY -2.382e-11, CZ -2.414e-12, Cl -1.576e-12, Cm -8.535e-12, Cn +8.587e-12
+B4 (d): α 5.00°: h₀/b 0.253768, d 1.613615 to 1.613615 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 5.00°: reported: with the fin's own floor the largest change 4.924e-10 (Cm), without it 4.996e-10 (Cm)
+B4 (d): α 5.00°: the floor's own change, the largest 2.130e-11 (CY); by coefficient CX +3.643e-12, CY -2.130e-11, CZ -2.054e-12, Cl -1.411e-12, Cm -7.265e-12, Cn +7.669e-12
+B4 (d): α 10.00°: h₀/b 0.283895, d 1.576153 to 1.576153 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 10.00°: reported: with the fin's own floor the largest change 9.776e-10 (Cm), without it 9.826e-10 (Cm)
+B4 (d): α 10.00°: the floor's own change, the largest 1.627e-11 (CY); by coefficient CX +2.502e-12, CY -1.627e-11, CZ -1.411e-12, Cl -1.092e-12, Cm -4.990e-12, Cn +5.857e-12
+B4 (d): α 15.06°: h₀/b 0.312377, d 1.527933 to 1.527933 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 15.06°: reported: with the fin's own floor the largest change 1.390e-9 (Cm), without it 1.393e-9 (Cm)
+B4 (d): α 15.06°: the floor's own change, the largest 1.107e-11 (CY); by coefficient CX +1.320e-12, CY -1.107e-11, CZ -7.441e-13, Cl -7.281e-13, Cm -2.628e-12, Cn +3.986e-12
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 692 filtered out; finished in 0.57s
+
+# exit 0, end 2026-12-26T16:07:23Z

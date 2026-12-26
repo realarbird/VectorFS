@@ -1,0 +1,15 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::gate7::report_7_r1_the_drag_gap --include-ignored --nocapture --test-threads=1
+# commit: c90f678b, a copy of its built test program
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-26T16:11:45Z
+
+running 1 test
+test strips::gate7::report_7_r1_the_drag_gap ... strips: climb at 74 KCAS, sea level: γ 6.99° (throttle 0.99940, 2467 RPM), TAS 74.00 kt, 913 fpm, against 730 fpm
+strips: top speed at 8,000 ft: 131.8 KCAS, 148.4 KTAS at 2893 RPM (throttle 0.99929), against 124 KTAS at 2,700 RPM
+legacy: climb at 74 KCAS, sea level: γ 5.83° (throttle 0.99987, 2467 RPM), TAS 74.00 kt, 761 fpm, against 730 fpm
+legacy: top speed at 8,000 ft: 110.7 KCAS, 124.7 KTAS at 2694 RPM (throttle 0.99972), against 124 KTAS at 2,700 RPM
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 692 filtered out; finished in 0.19s
+
+# exit 0, end 2026-12-26T16:11:45Z
