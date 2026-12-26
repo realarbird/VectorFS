@@ -19,6 +19,7 @@ mod at_stall;
 mod fin_upright;
 mod full_scale;
 mod inertia;
+mod past_90;
 mod pitch_in_the_turn;
 mod script2;
 mod shielding;

@@ -141,8 +141,55 @@ std::thread_local! {
     static WATCHED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// For gate J1b, what a thread's evaluations came to: how many solved; how many of them had a strip of
+/// the wing, the tail and the fin with its air from past 90°, and of any of the three; the first of those;
+/// and a digest of every force and moment.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Past {
+    pub(super) solved: u64,
+    pub(super) past: [u64; 3],
+    pub(super) any: u64,
+    pub(super) first: Option<u64>,
+    pub(super) digest: u64,
+}
+
+std::thread_local! {
+    static PAST: std::cell::Cell<Option<Past>> = const { std::cell::Cell::new(None) };
+}
+
+/// `run` on this thread, and what its evaluations came to.
+pub(super) fn counting<R>(run: impl FnOnce() -> R) -> (R, Past) {
+    let from = Past { solved: 0, past: [0; 3], any: 0, first: None, digest: 0xcbf2_9ce4_8422_2325 };
+    PAST.with(|p| p.set(Some(from)));
+    let out = run();
+    (out, PAST.with(std::cell::Cell::take).expect("nothing else takes it"))
+}
+
+fn count(p: &Prepared, scratch: &Scratch, r: &Result<Output, Failure>) {
+    let (Some(mut seen), Ok(Output { force, moment, .. })) = (PAST.with(std::cell::Cell::get), r) else {
+        return;
+    };
+    let past = [WING, TAIL, FIN].map(|k| {
+        let mut strips = p.systems[k].strips.iter().zip(&scratch.work[k].records);
+        strips.any(|(s, r)| flow(s, r.onset, None).0.abs() > 90.0 * DEG)
+    });
+    (0..3).for_each(|k| seen.past[k] += u64::from(past[k]));
+    if past.contains(&true) {
+        seen.any += 1;
+        seen.first = seen.first.or(Some(seen.solved));
+    }
+    seen.solved += 1;
+    for x in force.iter().chain(moment) {
+        for byte in x.to_bits().to_le_bytes() {
+            seen.digest = (seen.digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    PAST.with(|p| p.set(Some(seen)));
+}
+
 /// Keeps an evaluation while this thread is watched: `try_evaluate_with`'s hook, test-only.
 pub(super) fn see(p: &Prepared, input: &Input, scratch: &Scratch, r: &Result<Output, Failure>) {
+    count(p, scratch, r);
     if !WATCHED.with(std::cell::Cell::get) {
         return;
     }
