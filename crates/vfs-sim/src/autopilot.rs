@@ -66,6 +66,18 @@ const STRIPS_BANK_GAIN: f64 = 1.25;
 thread_local! {
     /// Test-only: the gain in place of the aircraft's, to compare the two on the strips.
     pub(crate) static BANK_GAIN_OVER: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+    /// Test-only: the heading's gain falls with airspeed under 90 kt (m7-strip-heading-hold.md, "The gain
+    /// at 55 kt", A).
+    pub(crate) static HEADING_GAIN_FALLS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// The bank asked for by each degree of heading, at an airspeed of `_ias`, m/s.
+pub(crate) fn heading_gain(_ias: f64) -> f64 {
+    #[cfg(test)]
+    if HEADING_GAIN_FALLS.with(std::cell::Cell::get) {
+        const KT: f64 = 1852.0 / 3600.0;
+        return 1.4 * clamp(_ias, 50.0 * KT, 90.0 * KT) / (90.0 * KT);
+    }
+    1.4
 }
 /// `a`'s own gain, read at each use and kept nowhere, so that no reset, replay or change of the
 /// aircraft can leave another's behind.
@@ -234,7 +246,11 @@ impl Autopilot {
         }
         let mut output = *input;
         if command.heading_hold {
-            let bank = clamp(wrap_pi((command.heading - s.heading) * DEG) * 1.4, -25.0 * DEG, 25.0 * DEG);
+            let bank = clamp(
+                wrap_pi((command.heading - s.heading) * DEG) * heading_gain(s.ias),
+                -25.0 * DEG,
+                25.0 * DEG,
+            );
             let roll = self.roll.update_with_gain(bank_gain, bank - s.roll, dt, 0.0);
             output.aileron = clamp(reference.aileron + roll, -1.0, 1.0);
             output.rudder = clamp(reference.rudder + 2.5 * s.beta - 0.6 * s.yaw_rate, -1.0, 1.0);
