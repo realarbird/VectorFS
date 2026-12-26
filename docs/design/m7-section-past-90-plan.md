@@ -174,3 +174,53 @@ At `9d8ec75b`, committed unread as `7432c539`. Run 194's rows come out the same.
 - **Two mistakes of mine:** the two stops don't mirror each other as I'd supposed, because the jump is in them too. And scaling a control can't change what the airplane does with it centered, so "both" had to equal "the section alone".
 
 **So the rudder's shares from 180° in run 194 can't be used.** Its rows from 150° and the elevator's stand. The rudder's are run again after the repair.
+
+## The trial, exactly (26 December, 18:15 UTC, written before its code)
+
+**A stands as the jump's repair, by the lead's ruling of 17:08.** So the section is tried on A, in test builds only. Everything above stays as agreed. This says how it's switched on, what each run is, and what I expect.
+
+**The switches, both for tests only:**
+
+- `VFS_SECTION=section` puts the lead's reading past 90° on every section an airplane is built with, so each gate runs as it is.
+- `VFS_SECTION=both` does that and scales the controls. Each control's turning of its strip's angle is multiplied by 1 − (1 − r) S. r is its ratio in the table above, and S goes by smoothstep from 0 at 90° to 1 at 180°.
+- **The angle in S is the oncoming air's own,** as A's is, before anything the surface itself induces. So the solve keeps its one solution. The stabilizer's trim isn't scaled.
+- `VFS_PAST_90=A` is the repair, as before.
+
+**The gates, each on A with both:**
+
+| | How it's run |
+| --- | --- |
+| S1 | Half of it now: a standing test holds the 29 nodes' digest and that the greatest and least lift are still our own stalls'. The provenance comes when the numbers go into the profile |
+| S2 | Every polar value from −90 to 90° at each 0.01°, and gate J1's 21,952 states and gate W's, with both and without. A state counts if every strip's oncoming **and** effective angle is within 90°. All to the bit |
+| S3 | The second revision's R4: item 5, and B1 and B2, on the grid and at the stops. It's also gate J2 |
+| S4 | R7, and J3's map from −8 to +6° at 25 kt. On A they pass. **With both and today's limits the map has to fail,** which is J5 |
+| S5 | R2, every state to rounding. It's also J4 |
+| S6 | Below |
+| S7 | GG2's strips' starts with the wind from 90 to 270°: 384 of them, at rest, and 384 that move with the wind. On today's airplane and then on A with both |
+| J3's flights, J6 | Run 196's flights, and the cost, as they are |
+
+**S6, exactly.** The airplane level, the air at 25 kt from exactly behind, no propeller, on A with both. Each control goes to each of its stops (the flaps to 30°). For each strip the control is on, the change in its force across the chord is summed. It's set against thin-airfoil theory for the same deflection with the control in front: 2π times the share in the table's "from behind" column. **It passes if every sum has theory's sign and is 2/3 to 4/3 of its size.**
+
+By hand, what's left of theory is 0.885 of the effect, times the factor at the stop, times 0.976 for the measured slope:
+
+| Control, at its stop | Flaps, 30° | Ailerons, 20° | Rudder, 16.2° | Elevator, 25° |
+| --- | --- | --- | --- | --- |
+| Of theory's force | 0.75 | 0.79 | 0.83 | **0.70** |
+
+So all four pass, and the elevator is the nearest to failing. The flaps have no 0.885. Both losses were measured with the wind from in front. I've found nothing that says what they are from behind.
+
+**Runs 194 and 195 again on A,** since the jump was in their rows from 180°. Predictions, by hand from the slopes and areas:
+
+1. With the controls centered, the yaw from exactly 180° is 0 to 1 N m on every way, and the rudder's two stops mirror each other to 1 N m.
+2. At 25 kt from 180°, from stop to stop with both: the elevator 500 to 750 N m and the rudder 80 to 160.
+3. Today's section on A gives 1,200 to 1,500 and 260 to 460. **So the stick is about half as strong as on today's section, and the pedals about a third.** Run 194 had said nearly as strong for the stick, with the jump in it.
+
+**The spins: J1b again,** three runs of its 24 flights: today's limits with both, A with both, and A with the section alone.
+
+- **The rule is J1b's own:** A against today's limits, both with the section in. A goes back to the lead if a spin that stops on one doesn't on the other, or a flat spin's α at the end moves by over 5° or its turn by over 15%.
+- **The lead's word is about "the airplane as it then is",** which is the first of the three airplanes. I'll give the rule's answer for all three.
+- *On the profile as it is,* all eight are the same to the bit on every way, run 231's digests included, since no strip of theirs passes 90°.
+- *On the other two,* the plan's four predictions stand: P1, P2, P5 and P6 within 0.1 turns, P3, P7 and P8 not stopping but ending under 300°/s (two chances in three), and the scaling changing no count of stops.
+- *A against today's limits there:* all six within 10% in turn and 3° in α, because a slower turn puts less of the wing past 90°.
+
+**None of this is blind to runs 194 to 233.** S2, S6, S7, the elevator's and the rudder's new numbers and the three spin runs are. **What stops it:** if S2 moves a bit, the code is wrong and nothing else is read. If S3, S4, S5 or S7 fails on A with both, the section goes back to the lead with that, and no number is changed to make it pass.
