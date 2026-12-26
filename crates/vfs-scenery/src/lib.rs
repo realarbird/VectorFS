@@ -6,7 +6,6 @@ mod indices;
 mod lamps;
 mod mesh;
 mod pass;
-mod residency;
 mod roads;
 mod trees;
 mod worker;

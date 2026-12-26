@@ -1,8 +1,9 @@
-use vfs_world::tiles::TileKey;
+//! What stays in a bounded store of tiles, on the graphics card or in memory: the nearest.
+use crate::tiles::TileKey;
 
 /// Plan an admission atomically: only farther residents can be displaced, farthest first.
 /// `used` and `residents` exclude the tile being replaced. No eviction occurs if it cannot fit.
-pub(crate) fn make_room(
+pub fn make_room(
     used: usize,
     limit: usize,
     incoming: TileKey,

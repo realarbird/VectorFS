@@ -1563,7 +1563,7 @@ fn a_tile_drawn_in_chunks_draws_every_chunk_in_place() {
 }
 #[test]
 fn nearest_admission_is_atomic_and_cannot_evict_a_nearer_tile() {
-    use crate::residency::make_room;
+    use vfs_world::residency::make_room;
     let k = |x| TileKey { x, ..key() };
     let residents = || [(k(10), 50, 9.0), (k(20), 50, 4.0)];
     assert_eq!(make_room(100, 100, k(1), 40, 1.0, residents()), Some(vec![k(10)]));
@@ -5687,10 +5687,10 @@ fn the_far_sea_stands_ahead_of_every_building_for_room() {
     // With the budget full, the far sea's tile displaces a building tile 1 km off, and the building
     // tile can't displace it back.
     assert_eq!(
-        crate::residency::make_room(100, 100, far, 10, far_d, [(other, 100, near_d)]),
+        vfs_world::residency::make_room(100, 100, far, 10, far_d, [(other, 100, near_d)]),
         Some(vec![other])
     );
-    assert_eq!(crate::residency::make_room(100, 100, other, 10, near_d, [(far, 100, far_d)]), None);
+    assert_eq!(vfs_world::residency::make_room(100, 100, other, 10, near_d, [(far, 100, far_d)]), None);
 }
 
 /// While the ground is arriving, a tile on its own contact-zoom raster is built at once, and a

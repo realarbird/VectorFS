@@ -17,7 +17,8 @@ fn stream(region: VectorRegion) -> (VectorStream, SyncSender<Completed>) {
         ready: Condvar::new(),
     });
     let (send, results) = mpsc::sync_channel(RESULTS);
-    (VectorStream { shared, results, thread: None, tiles: HashMap::new(), clock: 0, failing: 0 }, send)
+    let (tiles, ranks, sizes) = (HashMap::new(), HashMap::new(), HashMap::new());
+    (VectorStream { shared, results, thread: None, tiles, ranks, sizes, failing: 0, no_room: 0 }, send)
 }
 fn complete(send: &SyncSender<Completed>, epoch: u64, k: TileKey, bytes: usize) {
     let mut t = decode_tile(k, "test", &[]).unwrap();
@@ -49,6 +50,8 @@ fn replacement_demand_coalesces_and_old_region_results_cannot_publish() {
 fn resident_tile_and_byte_budgets_do_not_count_consumer_pins_as_freed() {
     let keys: Vec<_> = (0..130).map(|i| TileKey { x: 100 + i, y: 100, z: 14 }).collect();
     let (mut s, send) = stream(VectorRegion::new(keys.clone()).unwrap());
+    // The later in the row the more wanted.
+    s.want(keys.iter().zip(0_u8..).map(|(&k, i)| (k, f32::from(i))));
     complete(&send, 0, keys[0], 100);
     s.poll();
     let pinned = s.tile(keys[0]).unwrap();
@@ -58,8 +61,12 @@ fn resident_tile_and_byte_budgets_do_not_count_consumer_pins_as_freed() {
     }
     assert_eq!(s.status().resident_tiles, 128);
     assert!(s.tile(keys[0]).is_none());
+    // The two left out, by number and not by size, aren't asked for again.
+    assert_eq!(s.want(keys.iter().zip(0_u8..).map(|(&k, i)| (k, f32::from(i)))), 0);
+    assert_eq!(s.status().no_room, 2);
     assert_eq!(pinned.key, keys[0]);
     let large = MAX_RESIDENT_BYTES / 2 + 1;
+    s.want(keys.iter().zip(0_u8..).map(|(&k, i)| (k, if i < 2 { 1000.0 } else { 0.0 } + f32::from(i))));
     complete(&send, 0, keys[0], large);
     s.poll();
     complete(&send, 0, keys[1], large);
@@ -655,4 +662,175 @@ fn an_offline_stream_that_moves_asks_nothing_of_the_network() {
     assert!(s.tile(a).is_some());
     s.shutdown();
     assert_eq!(std::fs::read(&journal).unwrap(), before, "no request, no record");
+}
+
+/// How many tile widths `k` lies from `from`, both z14.
+fn apart(k: TileKey, from: (f32, f32)) -> f32 {
+    (k.x as f32 - from.0).hypot(k.y as f32 - from.1)
+}
+/// The demand of an airplane over the tile at `from`: nearest first, the far sea by its own far middle.
+fn demand(region: &VectorRegion, from: (f32, f32)) -> Vec<(TileKey, f32)> {
+    let far = |k: TileKey| if k.z == FAR_SEA_ZOOM { 16.0 } else { apart(k, from) };
+    region.keys.iter().map(|&k| (k, -far(k))).collect()
+}
+/// Drives `s` as the app and its worker do, until nothing is left to load: `pick` says which of the
+/// tiles queued the worker brings next, and `size` how big each is. The tiles loaded, in turn.
+fn load(
+    s: &mut VectorStream,
+    send: &SyncSender<Completed>,
+    demand: &[(TileKey, f32)],
+    size: impl Fn(TileKey) -> usize,
+    pick: impl Fn(usize) -> usize,
+    mut each: impl FnMut(&VectorStream),
+) -> Vec<TileKey> {
+    let mut loaded = Vec::new();
+    loop {
+        let queued = s.want(demand.iter().copied());
+        if queued == 0 {
+            return loaded;
+        }
+        let key = s.shared.queue.lock().unwrap().wanted[pick(queued)].0;
+        complete(send, 0, key, size(key));
+        assert_eq!(s.poll().len(), 1);
+        assert!(s.status().resident_bytes <= MAX_RESIDENT_BYTES);
+        each(s);
+        loaded.push(key);
+        assert!(loaded.len() < 2000, "still loading: {:?}", s.status());
+    }
+}
+/// Sizes unlike one another whose z14 tiles come to twice the room; the far sea's are small.
+fn crowded(k: TileKey) -> usize {
+    if k.z == FAR_SEA_ZOOM {
+        return 50_000;
+    }
+    let share = [3, 9, 1, 6, 4, 8, 2, 7, 5][(k.x * 5 + k.y * 7) as usize % 9];
+    2 * MAX_RESIDENT_BYTES / 81 * share / 5
+}
+/// Where a region's tiles don't all fit, the nearest stay and the rest aren't asked for again
+/// (docs/design/m8-map-tiles-memory.md): the store used to drop whichever came first in the region's
+/// list, ask for it at once, and so go round for good, in Sao Paulo and Osaka.
+#[test]
+fn a_region_too_big_for_the_store_keeps_its_nearest_tiles_and_settles() {
+    let region = VectorRegion::around_with_far_sea(key()).unwrap();
+    let here = (key().x as f32, key().y as f32);
+    let demand = demand(&region, here);
+    let all: usize = region.keys.iter().map(|&k| crowded(k)).sum();
+    assert!(all > 19 * MAX_RESIDENT_BYTES / 10, "{all}");
+    // What should stay, worked out by itself: the far sea, then nearest first whatever still fits.
+    let mut by_distance: Vec<_> = region.keys.iter().copied().collect();
+    by_distance.sort_by(|a, b| {
+        let d = |k: TileKey| if k.z == FAR_SEA_ZOOM { -1.0 } else { apart(k, here) };
+        d(*a).total_cmp(&d(*b)).then(a.cmp(b))
+    });
+    let mut used = 0;
+    by_distance.retain(|&k| {
+        let fits = used + crowded(k) <= MAX_RESIDENT_BYTES;
+        used += if fits { crowded(k) } else { 0 };
+        fits
+    });
+    let nearest: std::collections::BTreeSet<_> = by_distance.into_iter().collect();
+    // Whichever tile comes next: the most wanted, as the worker has it, the least, and one from the
+    // middle.
+    let picks: [fn(usize) -> usize; 3] = [|_| 0, |n| n - 1, |n| n / 2];
+    for (i, pick) in picks.into_iter().enumerate() {
+        let (mut s, send) = stream(region.clone());
+        let loaded = load(&mut s, &send, &demand, crowded, pick, |_| ());
+        assert_eq!(s.tiles.keys().copied().collect::<std::collections::BTreeSet<_>>(), nearest);
+        assert_eq!(nearest.iter().filter(|k| k.z == FAR_SEA_ZOOM).count(), 9);
+        // In the worker's order each tile is loaded once, to learn its size, and a few again.
+        assert!(i > 0 || loaded.len() <= region.keys.len() + 10, "{} loads", loaded.len());
+        for _ in 0..1000 {
+            assert_eq!(s.want(demand.iter().copied()), 0);
+            assert!(s.poll().is_empty());
+        }
+        let status = s.status();
+        assert_eq!((status.queued, status.no_room), (0, region.keys.len() - nearest.len()));
+    }
+}
+/// Flying over such a region and back, the tiles about the airplane never go once they are in.
+#[test]
+fn flying_over_a_region_too_big_for_the_store_keeps_the_tiles_about_the_airplane() {
+    let region = VectorRegion::around_with_far_sea(key()).unwrap();
+    let (mut s, send) = stream(region.clone());
+    let across = (0..=32).chain((0..32).rev()).map(|i| key().x as f32 - 4.0 + i as f32 / 4.0);
+    let mut loads = Vec::new();
+    for x in across {
+        let here = (x.round(), key().y as f32);
+        let near: Vec<_> =
+            region.keys.iter().copied().filter(|k| k.z == 14 && apart(*k, here) <= 2.0).collect();
+        let mut kept: HashSet<_> = near.iter().copied().filter(|k| s.tiles.contains_key(k)).collect();
+        let loaded = load(
+            &mut s,
+            &send,
+            &demand(&region, here),
+            crowded,
+            |_| 0,
+            |s| {
+                assert!(kept.iter().all(|k| s.tiles.contains_key(k)), "one near {here:?} went");
+                kept.extend(near.iter().filter(|k| s.tiles.contains_key(k)));
+            },
+        );
+        assert_eq!(kept.len(), near.len(), "at {here:?}");
+        loads.push(loaded.len());
+    }
+    // The first look loads the region; each new tile flown over, a part of it.
+    assert!(loads[0] >= 45 && loads[1..].iter().all(|&n| n < 40), "{loads:?}");
+}
+/// A region that fits is asked for as ever: every tile once, the most wanted first.
+#[test]
+fn a_region_that_fits_is_loaded_once_the_most_wanted_first() {
+    let region = VectorRegion::around_with_far_sea(key()).unwrap();
+    let demand = demand(&region, (key().x as f32, key().y as f32));
+    let (mut s, send) = stream(region.clone());
+    let loaded = load(&mut s, &send, &demand, |_| MAX_RESIDENT_BYTES / 90, |_| 0, |_| ());
+    let mut want = demand.clone();
+    want.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    assert_eq!(loaded, want.iter().map(|w| w.0).collect::<Vec<_>>());
+    assert_eq!((s.status().resident_tiles, s.status().no_room), (90, 0));
+}
+/// A tile too big for the store is loaded once, and again only from a new source or region.
+#[test]
+fn a_tile_there_is_no_room_for_is_not_asked_for_again() {
+    let region = VectorRegion::around(key()).unwrap();
+    let (mut s, send) = stream(region.clone());
+    let queued = |s: &mut VectorStream| (s.want([(key(), 1.0)]), s.status().no_room);
+    let mut epoch = 0;
+    let mut refuse = |s: &mut VectorStream| {
+        assert_eq!(queued(s), (1, 0));
+        complete(&send, epoch, key(), MAX_RESIDENT_BYTES + 1);
+        assert_eq!(s.poll().len(), 1, "whoever waits for it still gets it");
+        assert!(s.tile(key()).is_none());
+        assert_eq!(queued(s), (0, 1));
+        epoch += 1;
+    };
+    refuse(&mut s);
+    s.move_region(region.clone());
+    assert_eq!(queued(&mut s), (0, 1));
+    s.refresh_source();
+    refuse(&mut s);
+    s.set_region(region);
+    refuse(&mut s);
+}
+/// Of two tiles as far as one another that don't both fit, the first by key stays, whichever came
+/// first, so a place always ends with the same tiles.
+#[test]
+fn of_two_tiles_equally_far_the_first_by_key_stays() {
+    let (a, b) = (key(), TileKey { x: key().x + 1, ..key() });
+    for (first, asks) in [(b, 1), (a, 0)] {
+        let other = if first == a { b } else { a };
+        let (mut s, send) = stream(VectorRegion::around(key()).unwrap());
+        s.want([(first, 2.0), (other, 1.0)]);
+        for k in [first, other] {
+            complete(&send, 0, k, MAX_RESIDENT_BYTES * 3 / 5);
+            s.poll();
+        }
+        assert!(s.tile(first).is_some() && s.tile(other).is_none());
+        assert_eq!(s.want([(a, 1.0), (b, 1.0)]), asks, "with {first:?} in");
+        if asks > 0 {
+            complete(&send, 0, a, MAX_RESIDENT_BYTES * 3 / 5);
+            s.poll();
+        }
+        assert!(s.tile(a).is_some() && s.tile(b).is_none());
+        assert_eq!(s.want([(a, 1.0), (b, 1.0)]), 0);
+    }
 }

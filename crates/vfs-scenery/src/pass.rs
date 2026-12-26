@@ -561,7 +561,7 @@ impl Buildings {
     }
     fn room(&self, key: TileKey, bytes: usize, centre: DVec3, focus: DVec3) -> Option<Vec<TileKey>> {
         let used = self.resident.iter().filter(|(k, _)| **k != key).map(|(_, r)| r.bytes).sum();
-        crate::residency::make_room(
+        vfs_world::residency::make_room(
             used,
             self.budget,
             key,

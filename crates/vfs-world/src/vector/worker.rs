@@ -102,14 +102,21 @@ pub struct VectorStatus {
     /// not they're due to be asked for again (docs/design/m8-data-status-2.md,
     /// m8-vector-retry.md).
     pub failing: usize,
+    /// The tiles the last `want` asked for that there is no room for: farther than those kept.
+    pub no_room: usize,
 }
 pub struct VectorStream {
     shared: Arc<Shared>,
     results: Receiver<Completed>,
     thread: Option<JoinHandle<()>>,
-    tiles: HashMap<TileKey, (Arc<VectorTile>, u64)>,
-    clock: u64,
+    tiles: HashMap<TileKey, Arc<VectorTile>>,
+    /// What the last `want` ranked each tile it asked for.
+    ranks: HashMap<TileKey, f32>,
+    /// The bytes of every tile of the region that has arrived, kept or not, so that one there is no
+    /// room for isn't loaded over and over to find that out (m8-map-tiles-memory.md).
+    sizes: HashMap<TileKey, usize>,
     failing: usize,
+    no_room: usize,
 }
 impl VectorStream {
     pub fn new(config: VectorConfig) -> Result<Self> {
@@ -146,18 +153,29 @@ impl VectorStream {
         let work = Arc::clone(&shared);
         let thread =
             thread::Builder::new().name("vector-scenery".into()).spawn(move || worker(work, send))?;
-        Ok(Self { shared, results, thread: Some(thread), tiles: HashMap::new(), clock: 0, failing: 0 })
+        Ok(Self {
+            shared,
+            results,
+            thread: Some(thread),
+            tiles: HashMap::new(),
+            ranks: HashMap::new(),
+            sizes: HashMap::new(),
+            failing: 0,
+            no_room: 0,
+        })
     }
     /// Replaces queued demand; coalesces keys and discards work outside the explicit region.
     pub fn want(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>) -> usize {
         self.want_at(keys, WallClock.now())
     }
     /// `want` at `now`, in milliseconds since the epoch. A failed tile is queued again only once
-    /// it's due, and counted failing until it arrives (m8-vector-retry.md).
+    /// it's due, and counted failing until it arrives (m8-vector-retry.md). One that has been found
+    /// too big for the room that nearer tiles leave is queued again only once they leave enough.
     fn want_at(&mut self, keys: impl IntoIterator<Item = (TileKey, f32)>, now: u64) -> usize {
         let mut q = self.shared.queue.lock().unwrap();
         let mut best: HashMap<TileKey, f32> = HashMap::new();
         let mut failing = HashSet::new();
+        self.ranks.clear();
         for (key, priority) in keys {
             if !priority.is_finite() {
                 continue;
@@ -168,6 +186,8 @@ impl VectorStream {
             if !q.region.keys.contains(&key) {
                 continue;
             }
+            let rank = self.ranks.entry(key).or_insert(priority);
+            *rank = rank.max(priority);
             if let Some(&again) = q.failed.get(&key) {
                 failing.insert(key);
                 if !again.due(now) {
@@ -177,20 +197,21 @@ impl VectorStream {
             if self
                 .tiles
                 .get(&key)
-                .is_some_and(|(t, _)| t.reusable_until.is_some_and(|until| until <= WallClock.now()))
+                .is_some_and(|t| t.reusable_until.is_some_and(|until| until <= WallClock.now()))
             {
                 self.tiles.remove(&key);
                 q.resident.remove(&key);
             }
-            if let Some((_, used)) = self.tiles.get_mut(&key) {
-                self.clock = self.clock.wrapping_add(1);
-                *used = self.clock;
+            if self.tiles.contains_key(&key) {
                 continue;
             }
             let e = best.entry(key).or_insert(priority);
             *e = e.max(priority);
         }
         self.failing = failing.len();
+        let asked = best.len();
+        best.retain(|&key, _| self.sizes.get(&key).is_none_or(|&bytes| self.fits(key, bytes)));
+        self.no_room = asked - best.len();
         q.wanted = best.into_iter().collect();
         q.wanted.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         let n = q.wanted.len();
@@ -208,7 +229,41 @@ impl VectorStream {
         q.last_error = None;
         q.failed.clear();
         self.tiles.clear();
+        self.sizes.clear();
         self.shared.ready.notify_all();
+    }
+    /// How far `key` stands from being kept, by the last `want`: the least wanted farthest, and one
+    /// it didn't ask for past them all. The far sea's few small tiles stand nearest, as they do on
+    /// the graphics card: they hold the sea to the horizon, and by distance would be the first to go.
+    fn standing(&self, key: TileKey) -> f64 {
+        if key.z == FAR_SEA_ZOOM {
+            return f64::NEG_INFINITY;
+        }
+        self.ranks.get(&key).map_or(f64::INFINITY, |&rank| -f64::from(rank))
+    }
+    /// Whether `key`'s tile, of `bytes`, has room once every tile that stands farther goes.
+    fn fits(&self, key: TileKey, bytes: usize) -> bool {
+        let at = (self.standing(key), key);
+        let nearer = self.tiles.iter().filter(|(k, _)| {
+            let d = self.standing(**k);
+            d.total_cmp(&at.0).then(k.cmp(&&at.1)).is_lt()
+        });
+        let (count, used) = nearer.fold((0, 0), |(n, sum), (_, t)| (n + 1, sum + t.decoded_bytes));
+        count < MAX_RESIDENT_TILES && used + bytes <= MAX_RESIDENT_BYTES
+    }
+    /// The tiles to drop for `key`'s, of `bytes`: the farthest, and only ones farther than it. None
+    /// if that isn't room enough.
+    fn victims(&self, key: TileKey, bytes: usize) -> Option<Vec<TileKey>> {
+        let others = || self.tiles.iter().filter(|(k, _)| **k != key);
+        let plan = |limit, bytes, size: fn(&VectorTile) -> usize| {
+            let used = others().map(|(_, t)| size(t)).sum();
+            let residents = others().map(|(k, t)| (*k, size(t), self.standing(*k)));
+            crate::residency::make_room(used, limit, key, bytes, self.standing(key), residents)
+        };
+        let by_bytes = plan(MAX_RESIDENT_BYTES, bytes, |t| t.decoded_bytes)?;
+        let by_count = plan(MAX_RESIDENT_TILES, 1, |_| 1)?;
+        // Both go farthest first, so the longer holds the other.
+        Some(if by_bytes.len() > by_count.len() { by_bytes } else { by_count })
     }
     /// Moves the region without starting it again (buildings-along-the-route.md): tiles resident
     /// in both regions stay, and so do their failure records, so a tile that failed for good is
@@ -224,6 +279,7 @@ impl VectorStream {
             q.last_error = None;
         }
         self.tiles.retain(|k, _| keys.contains(k));
+        self.sizes.retain(|k, _| keys.contains(k));
         q.region = region;
         self.shared.ready.notify_all();
     }
@@ -239,23 +295,25 @@ impl VectorStream {
         q.resident.clear();
         q.last_error = None;
         self.tiles.clear();
+        self.sizes.clear();
         self.shared.ready.notify_all();
     }
     pub fn tile(&self, key: TileKey) -> Option<Arc<VectorTile>> {
         self.tiles
             .get(&vector_key(key).ok()?)
-            .filter(|(t, _)| t.reusable_until.is_none_or(|until| until > WallClock.now()))
-            .map(|(tile, _)| Arc::clone(tile))
+            .filter(|t| t.reusable_until.is_none_or(|until| until > WallClock.now()))
+            .map(Arc::clone)
     }
     pub fn status(&self) -> VectorStatus {
         let q = self.shared.queue.lock().unwrap();
         VectorStatus {
             resident_tiles: self.tiles.len(),
-            resident_bytes: self.tiles.values().map(|(t, _)| t.decoded_bytes).sum(),
+            resident_bytes: self.tiles.values().map(|t| t.decoded_bytes).sum(),
             queued: q.wanted.len(),
             in_flight: q.inflight.is_some(),
             last_error: q.last_error.clone(),
             failing: self.failing,
+            no_room: self.no_room,
         }
     }
     /// Takes at most eight results. No IO or decode is performed by this nonblocking call.
@@ -289,22 +347,15 @@ impl VectorStream {
                 }
             }
             if let Ok(tile) = &done.arrival.result {
-                if tile.decoded_bytes <= MAX_RESIDENT_BYTES
-                    && done.arrival.origin != Some(TileOrigin::NetworkNoStore)
+                self.sizes.insert(tile.key, tile.decoded_bytes);
+                if done.arrival.origin != Some(TileOrigin::NetworkNoStore)
+                    && let Some(victims) = self.victims(tile.key, tile.decoded_bytes)
                 {
-                    while self.tiles.len() >= MAX_RESIDENT_TILES
-                        || self.tiles.values().map(|(t, _)| t.decoded_bytes).sum::<usize>()
-                            + tile.decoded_bytes
-                            > MAX_RESIDENT_BYTES
-                    {
-                        let Some((&old, _)) = self.tiles.iter().min_by_key(|(_, (_, used))| *used) else {
-                            break;
-                        };
-                        self.tiles.remove(&old);
-                        q.resident.remove(&old);
+                    for victim in victims {
+                        self.tiles.remove(&victim);
+                        q.resident.remove(&victim);
                     }
-                    self.clock = self.clock.wrapping_add(1);
-                    self.tiles.insert(tile.key, (Arc::clone(tile), self.clock));
+                    self.tiles.insert(tile.key, Arc::clone(tile));
                     q.resident.insert(tile.key);
                 }
             } else if let Err(e) = &done.arrival.result {
