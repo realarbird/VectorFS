@@ -7,8 +7,18 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**26 December, 16:15 UTC:** the holes' fix is ready for the lead's review, and the long reruns are flying. **Antigravity approved `398db8ac`, `f5004222` and `a51b841c`** (bus `3ae377e9`, `ae8e4108`, `0f4dd8af`), so the hold below is off.
+- **The holes** (m8-broken-elevation.md, "The holes, as run"; code `43ad8947` and `af9672f4`): the full verify and cross-check pass on the lane at `ec2c0439` with this alone on top. E8a, E8b and E13 fail as worded and wait for the lead's ruling. Then it goes to Antigravity, by the lead.
+- **The black tiles aren't started.** They go on top of Claude3's far-north terrain once that's on the lane. Their gates are E7, E8e, E11 and E12, with E6, E9 and E10 again.
+- **The long reruns are runs 206 to 220,** on the second profile revision as it is, at `c90f678b`. The predictions are 5 to 9 in m7-strip-profile-revision-2.md. The lead flies F4 to F7 and GF4 to GF7, so leave those.
+- **Then:** the fin's return ending at 22° and 35° (the same note, reported only), J1b on repair A with its veto, GF3 back on the profile, the four spin ways, and run 160's flat spins.
+- **Don't merge the lane** until the lead says that `a51b841c` is on it.
+- **The lead will ask for one review** of full tiles (`6c23c8e1` to `15eab8f1`) and the map tiles' memory (`d6fac444`), once their last gates are in.
+- **A trap:** a wait that looks for "exit" in the verify's log finds two test names. Look for a line that begins with it.
+- Next free number in m7-strip-runs: 221.
+
 **26 December, 04:50 UTC:** the note on broken elevation is written and with the lead. The airport buildings' review is taken, and the runway start is approved.
-- **Broken elevation** (m8-broken-elevation.md) waits for the lead's review. **No game code yet.** Two faults: false pits the mend misses (283 m deep, 102 m from a LaGuardia runway's middle line), and solid black tiles by 28 airports, where a flight off the runway pauses for good. The tool is `crates/vfs-world/tests/broken_ground.rs`, the runs are in m8-runs/broken-elevation.
+- **Broken elevation** (m8-broken-elevation.md) waits for the lead's review. **No game code yet.** (Since then: see the entry above.) Two faults: false pits the mend misses (283 m deep, 102 m from a LaGuardia runway's middle line), and solid black tiles by 28 airports, where a flight off the runway pauses for good. The tool is `crates/vfs-world/tests/broken_ground.rs`, the runs are in m8-runs/broken-elevation.
   - **Don't read the elevation tiles of the airports 2,001 to 4,000 in `scan.py`'s order** before the gates. They're the fresh ones.
   - It goes on top of Claude3's far-north terrain, in the same two files.
 - **The runway start** (m8-runway-start-attitude.md, code `a51b841c`) is approved by the lead for Antigravity, and the lead sends that request. S3 stays as worded and failed. The 11 level starts stay.
