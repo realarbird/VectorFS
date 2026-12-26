@@ -1,0 +1,37 @@
+1382-9003	srtm/S18W150.tif, etopo1/ETOPO1_Bed_g.tif
+1382-9004	srtm/S18W150.tif, etopo1/ETOPO1_Bed_g.tif
+14036-6913	srtm/N27E128.tif, gmted/10N120E_20101117_gmted_mea075.tif, gmted/10N120E_20101117_gmted_mea300.tif, etopo1/ETOPO1_Bed_g.tif
+1445-8888	srtm/S16W149.tif, etopo1/ETOPO1_Bed_g.tif
+1446-8888	srtm/S16W149.tif, etopo1/ETOPO1_Bed_g.tif
+1873-8873	srtm/S15W139.tif, etopo1/ETOPO1_Bed_g.tif
+1874-8873	srtm/S15W139.tif, etopo1/ETOPO1_Bed_g.tif
+1874-8874	srtm/S15W139.tif, etopo1/ETOPO1_Bed_g.tif
+2541-5760	ned/ned19_n47x25_w124x25_wa_pacificgraysharbor_2009.tif, ned13/USGS_NED_13_n48w125_IMG.tif, srtm/N47W125.tif, gmted/30N150W_20101117_gmted_mea075.tif, gmted/30N150W_20101117_gmted_mea300.tif
+2543-6144	ned13/imgn41w125_13.tif, srtm/N40W125.tif, gmted/30N150W_20101117_gmted_mea075.tif, gmted/30N150W_20101117_gmted_mea300.tif
+2593-5660	ned/ned19_n48x75_w123x25_wa_sanjuanco_2009.tif, ned13/imgn49w124_13.tif, srtm/N48W124.tif, gmted/30N150W_20101117_gmted_mea075.tif, gmted/30N150W_20101117_gmted_mea300.tif
+2596-5662	ned/ned19_n48x50_w123x00_wa_sanjuanco_2009.tif, ned13/imgn49w123_13.tif, srtm/N48W123.tif, gmted/30N150W_20101117_gmted_mea075.tif, gmted/30N150W_20101117_gmted_mea300.tif
+2597-5646	ned/ned19_n48x75_w123x00_wa_sanjuanco_2009.tif, ned13/imgn49w123_13.tif, srtm/N48W123.tif, gmted/30N150W_20101117_gmted_mea075.tif, gmted/30N150W_20101117_gmted_mea300.tif
+3199-7075	srtm/N23W110.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+3199-7076	srtm/N23W110.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+3640-7410	srtm/N16W101.tif, srtm/N16W100.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+3641-7410	srtm/N16W100.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+3641-7411	srtm/N16W100.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+3642-7410	srtm/N16W100.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+3642-7411	srtm/N16W100.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+3741-7076	srtm/N23W098.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+3742-7075	srtm/N23W098.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+3742-7076	srtm/N23W098.tif, gmted/10N120W_20101117_gmted_mea075.tif, gmted/10N120W_20101117_gmted_mea300.tif
+4420-7814	srtm/N08W083.tif, gmted/10S090W_20101117_gmted_mea075.tif, gmted/10S090W_20101117_gmted_mea300.tif
+4420-7815	srtm/N08W083.tif, gmted/10S090W_20101117_gmted_mea075.tif, gmted/10S090W_20101117_gmted_mea300.tif
+4421-7813	srtm/N08W083.tif, gmted/10S090W_20101117_gmted_mea075.tif, gmted/10S090W_20101117_gmted_mea300.tif
+4556-7763	srtm/N09W080.tif, gmted/10S090W_20101117_gmted_mea075.tif, gmted/10S090W_20101117_gmted_mea300.tif
+4556-7764	srtm/N09W080.tif, gmted/10S090W_20101117_gmted_mea075.tif, gmted/10S090W_20101117_gmted_mea300.tif
+4719-6238	ned/ned19_n39x50_w076x50_md_harfordco_2007.tif, ned13/USGS_NED_13_n40w077_IMG.tif, srtm/N39W077.tif, gmted/30N090W_20101117_gmted_mea075.tif
+4720-6238	ned/ned19_n39x50_w076x50_md_harfordco_2007.tif, ned13/USGS_NED_13_n40w077_IMG.tif, srtm/N39W077.tif, gmted/30N090W_20101117_gmted_mea075.tif, gmted/30N090W_20101117_gmted_mea300.tif
+4720-6239	ned13/USGS_NED_13_n40w077_IMG.tif, srtm/N39W077.tif, gmted/30N090W_20101117_gmted_mea075.tif, gmted/30N090W_20101117_gmted_mea300.tif
+5379-7641	srtm/N11W062.tif, srtm/N12W062.tif, gmted/10N090W_20101117_gmted_mea075.tif, gmted/10N090W_20101117_gmted_mea300.tif
+5380-7641	srtm/N11W062.tif, srtm/N12W062.tif, gmted/10N090W_20101117_gmted_mea075.tif, gmted/10N090W_20101117_gmted_mea300.tif
+5380-7642	srtm/N11W062.tif, gmted/10N090W_20101117_gmted_mea075.tif, gmted/10N090W_20101117_gmted_mea300.tif
+5381-7641	srtm/N11W062.tif, srtm/N12W062.tif, gmted/10N090W_20101117_gmted_mea075.tif, gmted/10N090W_20101117_gmted_mea300.tif
+6505-8695	srtm/S11W038.tif, srtm/S12W038.tif, gmted/30S060W_20101117_gmted_mea075.tif, gmted/30S060W_20101117_gmted_mea300.tif
+978-4844	pgdc_5m/54_09_1_2_5m_v2.0.tif, pgdc_5m/54_09_2_2_5m_v2.0.tif, srtm/N59W159.tif, gmted/50N180W_20101117_gmted_mea075.tif, etopo1/ETOPO1_Bed_g.tif

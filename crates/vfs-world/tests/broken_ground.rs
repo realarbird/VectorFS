@@ -234,6 +234,45 @@ fn what_it_mends() {
     }
 }
 
+/// For gate E9: how long the mend takes on the tiles in `VFS_PITS_TILES` that have nothing wrong, those with
+/// ground under -50 m apart. The mend is what reading a tile mended takes over reading it as served, the best
+/// of nine goes each.
+#[test]
+#[ignore = "by hand: reads VFS_PITS_TILES, in a release build"]
+fn how_long_the_mend_takes() {
+    let folder = std::env::var("VFS_PITS_TILES").expect("set VFS_PITS_TILES");
+    let best = |go: &dyn Fn() -> TerrainTile| {
+        (0..9)
+            .map(|_| {
+                let t = std::time::Instant::now();
+                std::hint::black_box(go());
+                t.elapsed().as_secs_f64() * 1e3
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    // Tiles, milliseconds in all, and the slowest.
+    let mut by_kind = [(0, 0.0, 0.0_f64); 2];
+    for file in std::fs::read_dir(&folder).unwrap() {
+        let path = file.unwrap().path();
+        let Some(name) = path.file_name().unwrap().to_str().unwrap().strip_suffix(".png") else { continue };
+        let (x, y) = name.split_once('-').unwrap();
+        let key = TileKey::new(14, x.parse().unwrap(), y.parse().unwrap()).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        let raw = TerrainTile::from_png(key, &bytes).unwrap();
+        let Ok(mended) = TerrainTile::from_png_mended(key, &bytes) else { continue };
+        if raw.content_hash() != mended.content_hash() {
+            continue;
+        }
+        let ms = best(&|| TerrainTile::from_png_mended(key, &bytes).unwrap())
+            - best(&|| TerrainTile::from_png(key, &bytes).unwrap());
+        let kind = &mut by_kind[usize::from(raw.heights().iter().any(|&h| h < -50.0))];
+        *kind = (kind.0 + 1, kind.1 + ms, kind.2.max(ms));
+    }
+    for (name, (n, all, most)) in ["none under -50 m", "some under -50 m"].iter().zip(by_kind) {
+        println!("time\t{name}\t{n} tiles\t{:.3} ms each\t{most:.3} ms at most", all / f64::from(n));
+    }
+}
+
 /// Where a tile's pixel lies, radians.
 fn place(key: TileKey, x: usize, y: usize) -> [f64; 2] {
     let n = f64::from(1_u32 << key.z);
