@@ -1,0 +1,13 @@
+# command: cargo test --release --locked -p vfs-sim --lib strips::jump_180::gate_j6_the_cost -- --exact --ignored --nocapture
+# on: f2ec5f98, started 23:00 UTC
+running 1 test
+J6, A, free air: median 23.48 against 23.43 µs (+0.2%), 99th percentile 42.31 against 42.51 (-0.5%)
+J6, A, ground effect: median 108.68 against 108.58 µs (+0.1%), 99th percentile 137.72 against 137.55 (+0.1%)
+J6, A, parked, from behind: median 109.03 against 108.84 µs (+0.2%), 99th percentile 138.80 against 140.99 (-1.6%)
+J6, B, free air: median 23.47 against 23.38 µs (+0.4%), 99th percentile 41.11 against 40.85 (+0.6%)
+J6, B, ground effect: median 108.66 against 108.65 µs (+0.0%), 99th percentile 138.82 against 139.20 (-0.3%)
+J6, B, parked, from behind: median 109.44 against 108.94 µs (+0.5%), 99th percentile 141.77 against 146.21 (-3.0%)
+test strips::jump_180::gate_j6_the_cost ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 681 filtered out; finished in 9.96s
+# exit 0, ended 23:01 UTC
+

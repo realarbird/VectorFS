@@ -2,7 +2,10 @@
 //! refusal list, as Antigravity's review amends it, and step 3's fields' bounds. Step 7 widens Q1
 //! and adds T1 (docs/design/m7-strip-step7.md). Dead in production until its admission.
 //!
-//! `checked_definition` is the plan's 43 checks and T1, one function each, called in the plan's order.
+//! The second profile revision's four tables add C10, R8 and R9 (docs/design/
+//! m7-strip-profile-revision-2.md).
+//!
+//! `checked_definition` is the plan's 43 checks and those four, one function each, called in the plan's order.
 //! A later check relies on the earlier ones: the comparisons with `==` on finiteness, the strip
 //! edges on the panels, E1 and N3 on everything.
 use std::collections::BTreeSet;
@@ -68,6 +71,7 @@ pub(super) fn checked_prepared(
     q5_increasing(d)?;
     q6_values(d)?;
     q7_ends_equal(d)?;
+    c10_lift_limit_change(d)?; // It reads the polars, so it follows their checks.
     r1_drag_area(d)?;
     r2_wing_height(d)?;
     r3_half_width(d)?;
@@ -75,6 +79,8 @@ pub(super) fn checked_prepared(
     r5_warning_surface(d)?;
     r6_warning_station(d)?;
     r7_warning_margin(d)?;
+    r8_body_in_a_sideslip(d)?;
+    r9_fin_fade(d)?;
     n1_edge_band(a, d)?;
     n2_minimum_airspeed(d)?;
     t1_propeller(d)?;
@@ -138,12 +144,16 @@ fn f1_finite(d: &StripAerodynamicsDefinition) -> Checked {
             ]);
             numbers.extend(c.large_deflection.iter().flatten());
             numbers.extend(c.cl_max_increment.iter().flatten());
+            numbers.extend(c.lift_limit_change.iter().flatten());
         }
     }
     numbers.push(d.body.drag_area_m2);
     numbers.extend(d.body.drag_point_m);
     numbers.push(d.body.wing_height_roll_per_rad);
+    numbers.extend(d.body.side_force_per_rad.iter().chain(&d.body.yaw_per_rad).flatten());
+    numbers.extend(d.body.side_force_point_m.iter().flatten());
     numbers.extend([d.interference.fuselage_half_width_m, d.interference.fin_sideslip_factor]);
+    numbers.extend(d.interference.fin_sideslip_fade.iter().flatten());
     numbers.extend([d.stall_warning.span_station_m, d.stall_warning.margin_rad]);
     for p in &d.polars {
         numbers.push(p.reynolds_number);
@@ -223,6 +233,7 @@ fn mirrors(s: &LiftingSurfaceDefinition, t: &LiftingSurfaceDefinition) -> bool {
                 && c.angle_per_command_rad == sign * e.angle_per_command_rad
                 && c.large_deflection == e.large_deflection
                 && c.cl_max_increment == e.cl_max_increment
+                && c.lift_limit_change == e.lift_limit_change
         });
     s.kind == t.kind
         && s.reflected_at_root == t.reflected_at_root
@@ -418,6 +429,30 @@ fn c9_cl_max_increment(d: &StripAerodynamicsDefinition) -> Checked {
     refuse(bad, "strip definition C9: a cl_max increment table is invalid")
 }
 
+/// The second profile revision's: from (0, 0, 0) past the control's travel, never on the flaps or the
+/// trim, and leaving every section of the surface some lift both ways.
+fn c10_lift_limit_change(d: &StripAerodynamicsDefinition) -> Checked {
+    let bad = controls(d).any(|(s, c)| {
+        let t = &c.lift_limit_change;
+        let (Some(first), Some(last)) = (t.first(), t.last()) else { return false };
+        let limit = s
+            .panels
+            .iter()
+            .filter_map(|p| d.polars.iter().find(|q| q.id == p.polar))
+            .map(|q| {
+                let reach = |sign: f64| q.cl.iter().fold(f64::NEG_INFINITY, |m, x| m.max(sign * x));
+                reach(1.0).min(reach(-1.0))
+            })
+            .fold(f64::INFINITY, f64::min);
+        matches!(c.control, StripControl::Flaps | StripControl::Trim)
+            || t.windows(2).any(|w| w[0][0] >= w[1][0])
+            || *first != [0.0; 3]
+            || last[0] < c.deflection_per_command_rad.abs()
+            || t.iter().any(|p| !(0.0..=2.0).contains(&p[1]) || p[2] > 0.0 || -p[2] >= limit)
+    });
+    refuse(bad, "strip definition C10: a lift limit's change is invalid")
+}
+
 // Polars.
 
 fn q1_ids(d: &StripAerodynamicsDefinition) -> Checked {
@@ -515,6 +550,29 @@ fn r6_warning_station(d: &StripAerodynamicsDefinition) -> Checked {
 fn r7_warning_margin(d: &StripAerodynamicsDefinition) -> Checked {
     let x = d.stall_warning.margin_rad;
     refuse(x <= 0.0 || x > 15.0 * DEG, "strip definition R7: the warning's margin is out of bounds")
+}
+
+/// A table by the body's angle, asin(w / |V|): increasing, within a quarter turn each way, its values
+/// in `bounds`.
+fn by_angle(table: &[[f64; 2]], bounds: std::ops::RangeInclusive<f64>) -> bool {
+    increasing(table) && table.iter().all(|p| p[0].abs() <= FRAC_PI_2 && bounds.contains(&p[1]))
+}
+
+fn r8_body_in_a_sideslip(d: &StripAerodynamicsDefinition) -> Checked {
+    let b = &d.body;
+    refuse(
+        !by_angle(&b.side_force_per_rad, 0.0..=2.0)
+            || !by_angle(&b.yaw_per_rad, -0.5..=0.5)
+            || b.side_force_per_rad.is_empty() != b.side_force_point_m.is_none(),
+        "strip definition R8: the body's side force or yaw is invalid",
+    )
+}
+
+fn r9_fin_fade(d: &StripAerodynamicsDefinition) -> Checked {
+    refuse(
+        !by_angle(&d.interference.fin_sideslip_fade, 0.0..=1.5),
+        "strip definition R9: the fin's sideslip fade is invalid",
+    )
 }
 
 // Step 3's fields.

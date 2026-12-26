@@ -132,6 +132,9 @@ const T_S: f64 = 8.0;
 pub(super) const T_E: f64 = 3.0;
 /// The rudder's ramp over the elevator's last T_R, s, unless T_E is below 2 s (section 5).
 const T_R: f64 = 1.0;
+/// G5's added sentence: the least α and turn rate as the first recovery action begins ([`verdicts`]).
+const G5_ALPHA: f64 = 20.0 * DEG;
+const G5_TURN: f64 = 45.0 * DEG;
 
 // Section 5's shakedown rules, as written.
 
@@ -392,6 +395,8 @@ pub(crate) struct Revision {
     pub(crate) break_nz: Option<f64>,
     /// P: the rudder and the turn rate at the first recovery action, and the reapplications.
     pub(crate) first: Option<(f64, f64)>,
+    /// P: α at the first recovery action, for G5.
+    pub(crate) first_alpha: Option<f64>,
     pub(crate) reapplied: u32,
     /// P: whether the warning stayed at 0 from the stop to level flight, and the largest |turn
     /// rate| over that span.
@@ -662,6 +667,7 @@ fn fly_into(
                     // The first recovery action, at this tick (section 3, step 1).
                     recovery.observe(&x);
                     rev.first = recovery.first;
+                    rev.first_alpha = Some(x.alpha);
                 }
                 turns += direction * x.turn * PHYSICS_DT / (2.0 * std::f64::consts::PI);
             }
@@ -946,12 +952,28 @@ fn constants() -> String {
 /// Gate 7's items under revision 1 (section 4): gate7.rs's `verdicts` on the records, so G1-G5
 /// read as frozen (G5's pro-spin starting at the ramps' end, G6's turns counted absolute), with
 /// G6 also requiring "stays stopped".
+///
+/// G5 also requires the sentence Antigravity approved on 25 December (bus `7c4366cb`;
+/// m7-spins-in-the-utility-category.md): as the first recovery action begins, α is at least 20° and the
+/// turn rate at least 45°/s. It's judged on flights from here on. A run recorded before it keeps the
+/// verdicts it printed.
 pub(crate) fn verdicts(records: &[Record]) -> Vec<(String, bool, String)> {
     let bases: Vec<gate7::Record> = records.iter().map(|r| r.base.clone()).collect();
     let mut out = gate7::verdicts(&bases);
     for (item, ok, why) in &mut out {
+        let rev = |id: &str| records.iter().find(|r| r.base.id == id).map(|r| &r.rev);
+        if let Some(id) = item.strip_prefix("G5 ") {
+            let at = rev(id).and_then(|v| Some((v.first_alpha?, v.first?.1.abs())));
+            *ok = *ok && at.is_some_and(|(alpha, turn)| alpha >= G5_ALPHA && turn >= G5_TURN);
+            *why += &match at {
+                Some((alpha, turn)) => {
+                    format!(", α {:.1}° and {:.1}°/s as the recovery begins", alpha / DEG, turn / DEG)
+                }
+                None => ", no recovery begun".to_owned(),
+            };
+        }
         if let Some(id) = item.strip_prefix("G6 ") {
-            let stays = records.iter().find(|r| r.base.id == id).and_then(|r| r.rev.stays_stopped);
+            let stays = rev(id).and_then(|v| v.stays_stopped);
             *ok = *ok && stays == Some(true);
             *why += &format!(", stays stopped {stays:?}");
         }
@@ -1461,6 +1483,7 @@ fn g6_also_requires_the_rotation_to_stay_stopped() {
         let mut r = made_up_record("P1");
         r.base.spin = Some(passing.clone());
         r.rev.stays_stopped = stays;
+        (r.rev.first, r.rev.first_alpha) = (Some((1.0, -150.0 * DEG)), Some(40.0 * DEG));
         let v = verdicts(&[r]);
         let item = |name: &str| v.iter().find(|(i, _, _)| i == name).map(|(_, ok, _)| *ok);
         (item("G5 P1"), item("G6 P1"))
@@ -1468,4 +1491,35 @@ fn g6_also_requires_the_rotation_to_stay_stopped() {
     assert_eq!(g(Some(true)), (Some(true), Some(true)), "gate7.rs's G5 and G6 pass, and it stays stopped");
     assert_eq!(g(Some(false)), (Some(true), Some(false)), "the warning back after the stop");
     assert_eq!(g(None), (Some(true), Some(false)), "no stop recorded");
+}
+
+/// G5's added sentence: both thresholds pass at their own value and fail just under it, in either
+/// direction of turn, and G6 doesn't read them.
+#[test]
+fn g5_also_requires_a_stalled_turn_as_the_recovery_begins() {
+    let passing = SpinRecord {
+        turns: 1.2,
+        warning_held: true,
+        stopped: Some(27.0),
+        turns_to_stop: Some(0.4),
+        level: Some(30.0),
+        eas_max: 50.0,
+        ..SpinRecord::default()
+    };
+    let g = |at: Option<(f64, f64)>| {
+        let mut r = made_up_record("P1");
+        r.base.spin = Some(passing.clone());
+        r.rev.stays_stopped = Some(true);
+        r.rev.first = at.map(|(_, turn)| (-turn.signum(), turn * DEG));
+        r.rev.first_alpha = at.map(|(alpha, _)| alpha * DEG);
+        let v = verdicts(&[r]);
+        let item = |name: &str| v.iter().find(|(i, _, _)| i == name).map(|(_, ok, _)| *ok);
+        (item("G5 P1"), item("G6 P1"))
+    };
+    let (pass, fail) = ((Some(true), Some(true)), (Some(false), Some(true)));
+    assert_eq!(g(Some((20.0, -45.0))), pass, "both at their thresholds, a left turn");
+    assert_eq!(g(Some((20.0, 45.0))), pass, "and a right one");
+    assert_eq!(g(Some((19.999, -45.0))), fail, "α under 20°");
+    assert_eq!(g(Some((20.0, -44.999))), fail, "the turn under 45°/s");
+    assert_eq!(g(None), fail, "no recovery begun");
 }

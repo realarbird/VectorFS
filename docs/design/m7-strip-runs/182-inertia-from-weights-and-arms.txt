@@ -1,0 +1,39 @@
+# command: python3 -I docs/design/m7-strip-runs/182-inertia-from-weights-and-arms.py
+all the rest: 134.6 kg at 0.68 m aft; the check wants 0.3 to 2.2
+  over the bands, one at a time: 0.39 to 0.90 m
+
+empty: 646 kg, CG 0.996 m aft, +0.03 m up
+  roll: 1238, band 1161 to 1423, outer 1134 to 1452; the most from wing_power, 258
+  pitch: 1838, band 1625 to 2073, outer 1333 to 2431; the most from tail, 279
+  yaw: 2688, band 2460 to 2987, outer 2119 to 3452; the most from tail, 287
+  roll less pitch -599
+
+L1: 838 kg, CG 0.981 m aft, +0.04 m up
+  roll: 1414, band 1319 to 1612, outer 1255 to 1701; the maker's 1395 fits, the other 1285 is outside; the most from wing_power, 258
+  pitch: 1898, band 1685 to 2133, outer 1394 to 2491; the maker's 1480 is outside, the other 1825 fits; the most from tail, 279
+  yaw: 2839, band 2605 to 3148, outer 2216 to 3677; the maker's 2563 is outside, the other 2667 fits; the most from tail, 287
+  roll less pitch -484
+
+L2: 838 kg, CG 1.010 m aft, +0.12 m up
+  roll: 1620, band 1452 to 1893, outer 1369 to 2033; the maker's 1395 is outside, the other 1285 is outside; the most from fuel_y, 352
+  pitch: 1922, band 1710 to 2157, outer 1421 to 2513; the maker's 1480 is outside, the other 1825 fits; the most from tail, 278
+  yaw: 3011, band 2738 to 3372, outer 2293 to 3977; the maker's 2563 is outside, the other 2667 is outside; the most from fuel_y, 352
+  roll less pitch -302
+
+L3: 838 kg, CG 1.010 m aft, -0.00 m up
+  roll: 1278, band 1201 to 1462, outer 1173 to 1493; the maker's 1395 fits, the other 1285 fits; the most from wing_power, 258
+  pitch: 1898, band 1685 to 2133, outer 1393 to 2492; the maker's 1480 is outside, the other 1825 fits; the most from tail, 279
+  yaw: 2756, band 2528 to 3055, outer 2187 to 3519; the maker's 2563 fits, the other 2667 fits; the most from tail, 287
+  roll less pitch -620
+
+dry, scaled: 1013 kg, CG 1.068 m aft, -0.00 m up
+  roll: 1516, band 1424 to 1733, outer 1392 to 1769; the most from wing_power, 305
+  pitch: 2306, band 2055 to 2584, outer 1710 to 3008; the most from tail, 330
+  yaw: 3316, band 3047 to 3670, outer 2645 to 4218; the most from tail, 339
+  roll less pitch -790
+
+dry, extra inside: 1013 kg, CG 1.032 m aft, -0.02 m up
+  roll: 1322, band 1245 to 1506, outer 1216 to 1537; the most from wing_power, 258
+  pitch: 2063, band 1827 to 2343, outer 1510 to 2760; the most from tail, 313
+  yaw: 2919, band 2670 to 3255, outer 2303 to 3785; the most from tail, 321
+  roll less pitch -741

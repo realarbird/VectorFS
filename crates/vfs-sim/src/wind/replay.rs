@@ -783,8 +783,12 @@ fn gate9_exact_replay_resume_ridge_stencil_and_fail_closed() {
         ..Default::default()
     };
     let systems = trainer_with_systems();
-    let (mut st_b, mut ctrl_b) =
-        create_state_with_systems(&systems, &env_b, &ic_b, 0.0, SystemsInitialCondition::Running).unwrap();
+    // FLIGHT_B_SHA256 is older than the rule that a start at airspeed 0 stands still
+    // (docs/design/m8-runway-start-in-wind.md). Its velocity is zeroed below, but its airspeed line's
+    // first pressure was the drifting airplane's, without the wind in it, so it's made that way here.
+    let (mut st_b, mut ctrl_b) = crate::trim::drifting(|| {
+        create_state_with_systems(&systems, &env_b, &ic_b, 0.0, SystemsInitialCondition::Running).unwrap()
+    });
     st_b.velocity = [0.0; 3];
     st_b.wheels = [0.0; 3];
     ctrl_b.throttle = 0.25;

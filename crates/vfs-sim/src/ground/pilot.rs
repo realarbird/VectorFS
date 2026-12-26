@@ -78,12 +78,12 @@ impl Pilot {
     }
 
     /// The acceptance tests' runway heading hold, on heading 0.
-    fn rudder(p: &Pose) -> f64 {
+    pub(crate) fn rudder(p: &Pose) -> f64 {
         (2.5 * -p.heading - 0.5 * p.yaw_rate).clamp(-1.0, 1.0)
     }
 
     /// The acceptance tests' wing leveler.
-    fn aileron(p: &Pose) -> f64 {
+    pub(crate) fn aileron(p: &Pose) -> f64 {
         (-1.2 * p.roll - 0.35 * p.roll_rate).clamp(-1.0, 1.0)
     }
 

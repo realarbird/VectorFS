@@ -10,7 +10,7 @@ use super::*;
 /// The harness with the fin's strips' span line along the body's z axis, root to tip. The bound
 /// lines, chords, places and controls stay.
 fn upright() -> Harness {
-    let mut h = the_harness();
+    let mut h = before_the_tables();
     for strip in &mut h.p.systems[FIN].strips {
         let mut stood = Strip::new(
             strip.a,
@@ -39,7 +39,7 @@ fn strips(x: &Loads) -> String {
 #[ignore = "the fin and rudder at high α, reported only: by hand, in release, once"]
 fn our_fin_as_the_nose_comes_up() {
     let env = env();
-    let harnesses = [the_harness(), upright()];
+    let harnesses = [before_the_tables(), upright()];
     let level = condition(70.0, super::super::gate_h::LIGHT_FUEL, 0.0);
     let h = &harnesses[0];
     let (base, _, _) = trim_strips(h, &env, &level, 0.0, &mut h.scratch()).expect("it trims");

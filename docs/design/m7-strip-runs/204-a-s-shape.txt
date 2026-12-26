@@ -1,0 +1,49 @@
+# command: cargo test --release --locked -p vfs-sim --lib strips::jump_180::a_s_shape_on_the_ten -- --exact --ignored --nocapture
+# on: ee56e2a2, started 23:22 UTC
+
+running 1 test
+parked, from 120°: A's tail   -23.6 N, fin  -180.1 N
+  |sin|          tail   -22.0 N, moved   +1.7; fin  -173.4 N, moved   +6.7
+  sin⁴           tail   -23.8 N, moved   -0.1; fin  -190.6 N, moved  -10.4
+  no circulation tail   -23.8 N, moved   -0.1; fin  -218.0 N, moved  -37.9
+parked, from 135°: A's tail   -47.1 N, fin  -156.8 N
+  |sin|          tail   -43.7 N, moved   +3.4; fin  -146.8 N, moved  +10.0
+  sin⁴           tail   -47.3 N, moved   -0.3; fin  -168.0 N, moved  -11.2
+  no circulation tail   -47.3 N, moved   -0.3; fin  -177.1 N, moved  -20.3
+parked, from 150°: A's tail   -70.5 N, fin  -118.2 N
+  |sin|          tail   -65.4 N, moved   +5.2; fin  -108.4 N, moved   +9.9
+  sin⁴           tail   -70.9 N, moved   -0.4; fin  -124.7 N, moved   -6.5
+  no circulation tail   -70.9 N, moved   -0.4; fin  -126.4 N, moved   -8.2
+parked, from 165°: A's tail   -87.7 N, fin   -64.3 N
+  |sin|          tail   -81.2 N, moved   +6.4; fin   -57.8 N, moved   +6.5
+  sin⁴           tail   -88.2 N, moved   -0.5; fin   -66.1 N, moved   -1.8
+  no circulation tail   -88.2 N, moved   -0.5; fin   -66.2 N, moved   -1.9
+parked, from 180°: A's tail   -94.0 N, fin    -0.0 N
+  |sin|          tail   -87.1 N, moved   +6.9; fin    -0.0 N, moved   +0.0
+  sin⁴           tail   -94.5 N, moved   -0.5; fin    -0.0 N, moved   -0.0
+  no circulation tail   -94.5 N, moved   -0.5; fin    -0.0 N, moved   -0.0
+in the air, α 100°: A's tail  -466.7 N, fin    +0.0 N
+  |sin|          tail  -463.0 N, moved   +3.7; fin    +0.0 N, moved   +0.0
+  sin⁴           tail  -473.9 N, moved   -7.2; fin    +0.0 N, moved   -0.0
+  no circulation tail  -725.7 N, moved -259.1; fin    +0.0 N, moved   -0.0
+in the air, α 120°: A's tail  -471.2 N, fin    +0.0 N
+  |sin|          tail  -445.2 N, moved  +26.0; fin    +0.0 N, moved   +0.0
+  sin⁴           tail  -514.0 N, moved  -42.8; fin    +0.0 N, moved   +0.0
+  no circulation tail  -653.8 N, moved -182.6; fin    +0.0 N, moved   -0.0
+in the air, α 135°: A's tail  -439.3 N, fin    +0.0 N
+  |sin|          tail  -397.8 N, moved  +41.5; fin    +0.0 N, moved   +0.0
+  sin⁴           tail  -490.5 N, moved  -51.3; fin    +0.0 N, moved   -0.0
+  no circulation tail  -547.3 N, moved -108.0; fin    +0.0 N, moved   -0.0
+in the air, α 150°: A's tail  -356.0 N, fin    +0.0 N
+  |sin|          tail  -312.2 N, moved  +43.8; fin    -0.0 N, moved   -0.0
+  sin⁴           tail  -390.8 N, moved  -34.8; fin    +0.0 N, moved   +0.0
+  no circulation tail  -403.4 N, moved  -47.4; fin    +0.0 N, moved   -0.0
+in the air, α 165°: A's tail  -220.4 N, fin    -0.0 N
+  |sin|          tail  -190.2 N, moved  +30.3; fin    -0.0 N, moved   -0.0
+  sin⁴           tail  -231.0 N, moved  -10.6; fin    +0.0 N, moved   +0.0
+  no circulation tail  -231.8 N, moved  -11.4; fin    +0.0 N, moved   +0.0
+test strips::jump_180::a_s_shape_on_the_ten ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 685 filtered out; finished in 0.01s
+
+# exit 0, ended 23:22 UTC

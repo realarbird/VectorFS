@@ -145,7 +145,7 @@ fn the_spins_in_the_utility_category() {
         ("3, the drawn fin in the wake", false, true),
     ];
     let way = |tail: bool, drawn: bool| -> Vec<(Record, u64)> {
-        let (base, env) = (if drawn { with_fin(&DRAWN) } else { the_harness() }, env());
+        let (base, env) = (if drawn { with_fin(&DRAWN) } else { before_the_tables() }, env());
         let one = |spec: &Spec| {
             let h = loaded(&base, spec.fuel);
             let (wake, plate) =
@@ -216,7 +216,7 @@ fn on<R>(way: &Way, h: &Harness, run: impl FnOnce() -> R) -> R {
 }
 
 fn airplane(way: &Way) -> Harness {
-    if way.2 { with_fin(&DRAWN) } else { the_harness() }
+    if way.2 { with_fin(&DRAWN) } else { before_the_tables() }
 }
 
 /// The second set's part A: gate 7's one-turn spin with the CG walked aft. Reported only.

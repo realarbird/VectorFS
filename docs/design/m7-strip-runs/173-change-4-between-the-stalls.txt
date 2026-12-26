@@ -1,0 +1,278 @@
+# command: cargo test --release --locked -p vfs-sim --lib revision_2_the_change_between_the_stalls -- --ignored --nocapture
+# on: 94a282d1
+
+running 1 test
+Elevator: strip 7, share 1.000, to 25.00°
+  -25.00°, this form: stalls at -4.14° and 16.83°, lift -0.429 and +1.699; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -25.00°, as approved: stalls at -4.14° and 16.83°, lift -0.439 and +1.699; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -24.00°, this form: stalls at -4.26° and 16.65°, lift -0.441 and +1.681; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -24.00°, as approved: stalls at -4.26° and 16.65°, lift -0.448 and +1.681; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -23.00°, this form: stalls at -4.38° and 16.47°, lift -0.453 and +1.663; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -23.00°, as approved: stalls at -4.38° and 16.47°, lift -0.458 and +1.663; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -22.00°, this form: stalls at -4.50° and 16.29°, lift -0.465 and +1.645; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -22.00°, as approved: stalls at -4.50° and 16.29°, lift -0.468 and +1.645; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -21.00°, this form: stalls at -4.62° and 16.11°, lift -0.477 and +1.627; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -21.00°, as approved: stalls at -4.62° and 16.11°, lift -0.479 and +1.627; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -20.00°, this form: stalls at -4.74° and 15.93°, lift -0.489 and +1.609; 0 of 83 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -20.00°, as approved: stalls at -4.74° and 15.93°, lift -0.490 and +1.609; 0 of 83 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -19.00°, this form: stalls at -5.16° and 15.71°, lift -0.531 and +1.587; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -19.00°, as approved: stalls at -5.16° and 15.71°, lift -0.531 and +1.587; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -18.00°, this form: stalls at -5.58° and 15.49°, lift -0.573 and +1.565; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -18.00°, as approved: stalls at -5.58° and 15.49°, lift -0.573 and +1.565; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -17.00°, this form: stalls at -6.00° and 15.27°, lift -0.615 and +1.543; 0 of 87 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -17.00°, as approved: stalls at -6.00° and 15.27°, lift -0.615 and +1.543; 0 of 87 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -16.00°, this form: stalls at -6.42° and 15.05°, lift -0.657 and +1.521; 0 of 87 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -16.00°, as approved: stalls at -6.42° and 15.05°, lift -0.657 and +1.521; 0 of 87 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -15.00°, this form: stalls at -6.84° and 14.83°, lift -0.699 and +1.499; 0 of 88 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -15.00°, as approved: stalls at -6.84° and 14.83°, lift -0.699 and +1.499; 0 of 88 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -14.00°, this form: stalls at -7.20° and 14.75°, lift -0.735 and +1.491; 0 of 89 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -14.00°, as approved: stalls at -7.20° and 14.75°, lift -0.735 and +1.491; 0 of 89 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -13.00°, this form: stalls at -7.56° and 14.67°, lift -0.771 and +1.483; 0 of 90 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -13.00°, as approved: stalls at -7.56° and 14.67°, lift -0.771 and +1.483; 0 of 90 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -12.00°, this form: stalls at -7.92° and 14.59°, lift -0.807 and +1.475; 0 of 91 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -12.00°, as approved: stalls at -7.92° and 14.59°, lift -0.807 and +1.475; 0 of 91 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -11.00°, this form: stalls at -8.28° and 14.52°, lift -0.843 and +1.467; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -11.00°, as approved: stalls at -8.28° and 14.52°, lift -0.843 and +1.467; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -10.00°, this form: stalls at -8.64° and 14.44°, lift -0.879 and +1.459; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -10.00°, as approved: stalls at -8.64° and 14.44°, lift -0.879 and +1.459; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -9.00°, this form: stalls at -9.02° and 14.18°, lift -0.917 and +1.433; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -9.00°, as approved: stalls at -9.02° and 14.18°, lift -0.917 and +1.433; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -8.00°, this form: stalls at -9.40° and 13.92°, lift -0.955 and +1.407; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -8.00°, as approved: stalls at -9.40° and 13.92°, lift -0.955 and +1.407; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -7.00°, this form: stalls at -9.78° and 13.66°, lift -0.993 and +1.381; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -7.00°, as approved: stalls at -9.78° and 13.66°, lift -0.993 and +1.381; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -6.00°, this form: stalls at -10.16° and 13.40°, lift -1.031 and +1.355; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -6.00°, as approved: stalls at -10.16° and 13.40°, lift -1.031 and +1.355; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -5.00°, this form: stalls at -10.54° and 13.14°, lift -1.069 and +1.329; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -5.00°, as approved: stalls at -10.54° and 13.14°, lift -1.069 and +1.329; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -4.00°, this form: stalls at -10.90° and 12.98°, lift -1.105 and +1.313; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -4.00°, as approved: stalls at -10.90° and 12.98°, lift -1.105 and +1.313; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -3.00°, this form: stalls at -11.26° and 12.82°, lift -1.141 and +1.297; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -3.00°, as approved: stalls at -11.26° and 12.82°, lift -1.141 and +1.297; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -2.00°, this form: stalls at -11.62° and 12.66°, lift -1.177 and +1.281; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -2.00°, as approved: stalls at -11.62° and 12.66°, lift -1.177 and +1.281; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -1.00°, this form: stalls at -11.98° and 12.50°, lift -1.213 and +1.265; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -1.00°, as approved: stalls at -11.98° and 12.50°, lift -1.213 and +1.265; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    1.00°, this form: stalls at -12.50° and 11.98°, lift -1.265 and +1.213; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    1.00°, as approved: stalls at -12.50° and 11.98°, lift -1.265 and +1.213; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    2.00°, this form: stalls at -12.66° and 11.62°, lift -1.281 and +1.177; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    2.00°, as approved: stalls at -12.66° and 11.62°, lift -1.281 and +1.177; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    3.00°, this form: stalls at -12.82° and 11.26°, lift -1.297 and +1.141; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    3.00°, as approved: stalls at -12.82° and 11.26°, lift -1.297 and +1.141; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    4.00°, this form: stalls at -12.98° and 10.90°, lift -1.313 and +1.105; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    4.00°, as approved: stalls at -12.98° and 10.90°, lift -1.313 and +1.105; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    5.00°, this form: stalls at -13.14° and 10.54°, lift -1.329 and +1.069; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    5.00°, as approved: stalls at -13.14° and 10.54°, lift -1.329 and +1.069; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    6.00°, this form: stalls at -13.40° and 10.16°, lift -1.355 and +1.031; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    6.00°, as approved: stalls at -13.40° and 10.16°, lift -1.355 and +1.031; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    7.00°, this form: stalls at -13.66° and 9.78°, lift -1.381 and +0.993; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    7.00°, as approved: stalls at -13.66° and 9.78°, lift -1.381 and +0.993; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    8.00°, this form: stalls at -13.92° and 9.40°, lift -1.407 and +0.955; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    8.00°, as approved: stalls at -13.92° and 9.40°, lift -1.407 and +0.955; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    9.00°, this form: stalls at -14.18° and 9.02°, lift -1.433 and +0.917; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    9.00°, as approved: stalls at -14.18° and 9.02°, lift -1.433 and +0.917; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   10.00°, this form: stalls at -14.44° and 8.64°, lift -1.459 and +0.879; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   10.00°, as approved: stalls at -14.44° and 8.64°, lift -1.459 and +0.879; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   11.00°, this form: stalls at -14.52° and 8.28°, lift -1.467 and +0.843; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   11.00°, as approved: stalls at -14.52° and 8.28°, lift -1.467 and +0.843; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   12.00°, this form: stalls at -14.59° and 7.92°, lift -1.475 and +0.807; 0 of 91 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   12.00°, as approved: stalls at -14.59° and 7.92°, lift -1.475 and +0.807; 0 of 91 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   13.00°, this form: stalls at -14.67° and 7.56°, lift -1.483 and +0.771; 0 of 90 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   13.00°, as approved: stalls at -14.67° and 7.56°, lift -1.483 and +0.771; 0 of 90 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   14.00°, this form: stalls at -14.75° and 7.20°, lift -1.491 and +0.735; 0 of 89 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   14.00°, as approved: stalls at -14.75° and 7.20°, lift -1.491 and +0.735; 0 of 89 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   15.00°, this form: stalls at -14.83° and 6.84°, lift -1.499 and +0.699; 0 of 88 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   15.00°, as approved: stalls at -14.83° and 6.84°, lift -1.499 and +0.699; 0 of 88 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   16.00°, this form: stalls at -15.05° and 6.42°, lift -1.521 and +0.657; 0 of 87 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   16.00°, as approved: stalls at -15.05° and 6.42°, lift -1.521 and +0.657; 0 of 87 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   17.00°, this form: stalls at -15.27° and 6.00°, lift -1.543 and +0.615; 0 of 87 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   17.00°, as approved: stalls at -15.27° and 6.00°, lift -1.543 and +0.615; 0 of 87 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   18.00°, this form: stalls at -15.49° and 5.58°, lift -1.565 and +0.573; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   18.00°, as approved: stalls at -15.49° and 5.58°, lift -1.565 and +0.573; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   19.00°, this form: stalls at -15.71° and 5.16°, lift -1.587 and +0.531; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   19.00°, as approved: stalls at -15.71° and 5.16°, lift -1.587 and +0.531; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   20.00°, this form: stalls at -15.93° and 4.74°, lift -1.609 and +0.489; 0 of 83 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   20.00°, as approved: stalls at -15.93° and 4.74°, lift -1.609 and +0.489; 0 of 83 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   21.00°, this form: stalls at -16.11° and 4.62°, lift -1.627 and +0.477; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   21.00°, as approved: stalls at -16.11° and 4.62°, lift -1.627 and +0.477; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   22.00°, this form: stalls at -16.29° and 4.50°, lift -1.645 and +0.465; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   22.00°, as approved: stalls at -16.29° and 4.50°, lift -1.645 and +0.465; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   23.00°, this form: stalls at -16.47° and 4.38°, lift -1.663 and +0.453; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   23.00°, as approved: stalls at -16.47° and 4.38°, lift -1.663 and +0.453; 0 of 84 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   24.00°, this form: stalls at -16.65° and 4.26°, lift -1.681 and +0.441; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   24.00°, as approved: stalls at -16.65° and 4.26°, lift -1.681 and +0.441; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   25.00°, this form: stalls at -16.83° and 4.14°, lift -1.699 and +0.429; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   25.00°, as approved: stalls at -16.83° and 4.14°, lift -1.699 and +0.429; 0 of 85 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+Rudder: strip 7, share 1.000, to 16.17°
+  -16.00°, this form: stalls at -15.83° and 6.92°, lift -1.599 and +0.707; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -16.00°, as approved: stalls at -15.83° and 6.92°, lift -1.599 and +0.707; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -15.00°, this form: stalls at -15.53° and 7.24°, lift -1.569 and +0.739; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -15.00°, as approved: stalls at -15.53° and 7.24°, lift -1.569 and +0.739; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -14.00°, this form: stalls at -15.39° and 7.56°, lift -1.555 and +0.771; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -14.00°, as approved: stalls at -15.39° and 7.56°, lift -1.555 and +0.771; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -13.00°, this form: stalls at -15.25° and 7.88°, lift -1.541 and +0.803; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -13.00°, as approved: stalls at -15.25° and 7.88°, lift -1.541 and +0.803; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -12.00°, this form: stalls at -15.11° and 8.20°, lift -1.527 and +0.835; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -12.00°, as approved: stalls at -15.11° and 8.20°, lift -1.527 and +0.835; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -11.00°, this form: stalls at -14.97° and 8.52°, lift -1.513 and +0.867; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -11.00°, as approved: stalls at -14.97° and 8.52°, lift -1.513 and +0.867; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -10.00°, this form: stalls at -14.83° and 8.84°, lift -1.499 and +0.899; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -10.00°, as approved: stalls at -14.83° and 8.84°, lift -1.499 and +0.899; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -9.00°, this form: stalls at -14.61° and 9.22°, lift -1.477 and +0.937; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -9.00°, as approved: stalls at -14.61° and 9.22°, lift -1.477 and +0.937; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -8.00°, this form: stalls at -14.40° and 9.60°, lift -1.455 and +0.975; 0 of 97 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -8.00°, as approved: stalls at -14.40° and 9.60°, lift -1.455 and +0.975; 0 of 97 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -7.00°, this form: stalls at -14.18° and 9.98°, lift -1.433 and +1.013; 0 of 97 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -7.00°, as approved: stalls at -14.18° and 9.98°, lift -1.433 and +1.013; 0 of 97 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -6.00°, this form: stalls at -13.96° and 10.36°, lift -1.411 and +1.051; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -6.00°, as approved: stalls at -13.96° and 10.36°, lift -1.411 and +1.051; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -5.00°, this form: stalls at -13.74° and 10.74°, lift -1.389 and +1.089; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -5.00°, as approved: stalls at -13.74° and 10.74°, lift -1.389 and +1.089; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -4.00°, this form: stalls at -13.46° and 11.06°, lift -1.361 and +1.121; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -4.00°, as approved: stalls at -13.46° and 11.06°, lift -1.361 and +1.121; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -3.00°, this form: stalls at -13.18° and 11.38°, lift -1.333 and +1.153; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -3.00°, as approved: stalls at -13.18° and 11.38°, lift -1.333 and +1.153; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -2.00°, this form: stalls at -12.90° and 11.70°, lift -1.305 and +1.185; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -2.00°, as approved: stalls at -12.90° and 11.70°, lift -1.305 and +1.185; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -1.00°, this form: stalls at -12.62° and 12.02°, lift -1.277 and +1.217; 0 of 100 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -1.00°, as approved: stalls at -12.62° and 12.02°, lift -1.277 and +1.217; 0 of 100 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    1.00°, this form: stalls at -12.02° and 12.62°, lift -1.217 and +1.277; 0 of 100 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    1.00°, as approved: stalls at -12.02° and 12.62°, lift -1.217 and +1.277; 0 of 100 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    2.00°, this form: stalls at -11.70° and 12.90°, lift -1.185 and +1.305; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    2.00°, as approved: stalls at -11.70° and 12.90°, lift -1.185 and +1.305; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    3.00°, this form: stalls at -11.38° and 13.18°, lift -1.153 and +1.333; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    3.00°, as approved: stalls at -11.38° and 13.18°, lift -1.153 and +1.333; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    4.00°, this form: stalls at -11.06° and 13.46°, lift -1.121 and +1.361; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    4.00°, as approved: stalls at -11.06° and 13.46°, lift -1.121 and +1.361; 0 of 99 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    5.00°, this form: stalls at -10.74° and 13.74°, lift -1.089 and +1.389; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    5.00°, as approved: stalls at -10.74° and 13.74°, lift -1.089 and +1.389; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    6.00°, this form: stalls at -10.36° and 13.96°, lift -1.051 and +1.411; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    6.00°, as approved: stalls at -10.36° and 13.96°, lift -1.051 and +1.411; 0 of 98 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    7.00°, this form: stalls at -9.98° and 14.18°, lift -1.013 and +1.433; 0 of 97 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    7.00°, as approved: stalls at -9.98° and 14.18°, lift -1.013 and +1.433; 0 of 97 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    8.00°, this form: stalls at -9.60° and 14.40°, lift -0.975 and +1.455; 0 of 97 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    8.00°, as approved: stalls at -9.60° and 14.40°, lift -0.975 and +1.455; 0 of 97 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    9.00°, this form: stalls at -9.22° and 14.61°, lift -0.937 and +1.477; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    9.00°, as approved: stalls at -9.22° and 14.61°, lift -0.937 and +1.477; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   10.00°, this form: stalls at -8.84° and 14.83°, lift -0.899 and +1.499; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   10.00°, as approved: stalls at -8.84° and 14.83°, lift -0.899 and +1.499; 0 of 96 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   11.00°, this form: stalls at -8.52° and 14.97°, lift -0.867 and +1.513; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   11.00°, as approved: stalls at -8.52° and 14.97°, lift -0.867 and +1.513; 0 of 95 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   12.00°, this form: stalls at -8.20° and 15.11°, lift -0.835 and +1.527; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   12.00°, as approved: stalls at -8.20° and 15.11°, lift -0.835 and +1.527; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   13.00°, this form: stalls at -7.88° and 15.25°, lift -0.803 and +1.541; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   13.00°, as approved: stalls at -7.88° and 15.25°, lift -0.803 and +1.541; 0 of 94 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   14.00°, this form: stalls at -7.56° and 15.39°, lift -0.771 and +1.555; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   14.00°, as approved: stalls at -7.56° and 15.39°, lift -0.771 and +1.555; 0 of 93 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   15.00°, this form: stalls at -7.24° and 15.53°, lift -0.739 and +1.569; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   15.00°, as approved: stalls at -7.24° and 15.53°, lift -0.739 and +1.569; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   16.00°, this form: stalls at -6.92° and 15.83°, lift -0.707 and +1.599; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   16.00°, as approved: stalls at -6.92° and 15.83°, lift -0.707 and +1.599; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -16.17°, this form: stalls at -15.88° and 6.87°, lift -1.604 and +0.701; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -16.17°, as approved: stalls at -15.88° and 6.87°, lift -1.604 and +0.701; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   16.17°, this form: stalls at -6.87° and 15.88°, lift -0.701 and +1.604; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   16.17°, as approved: stalls at -6.87° and 15.88°, lift -0.701 and +1.604; 0 of 92 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+Aileron: strip 13, share 1.000, to 20.00°
+  -20.00°, this form: stalls at -19.46° and 8.52°, lift -1.544 and +0.886; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -20.00°, as approved: stalls at -19.46° and 8.52°, lift -1.544 and +0.886; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -19.00°, this form: stalls at -19.14° and 8.87°, lift -1.514 and +0.918; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -19.00°, as approved: stalls at -19.14° and 8.87°, lift -1.514 and +0.918; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -18.00°, this form: stalls at -18.81° and 9.21°, lift -1.484 and +0.950; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -18.00°, as approved: stalls at -18.81° and 9.21°, lift -1.484 and +0.950; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -17.00°, this form: stalls at -18.48° and 9.56°, lift -1.454 and +0.982; 0 of 114 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -17.00°, as approved: stalls at -18.48° and 9.56°, lift -1.454 and +0.982; 0 of 114 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -16.00°, this form: stalls at -18.15° and 9.91°, lift -1.424 and +1.014; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -16.00°, as approved: stalls at -18.15° and 9.91°, lift -1.424 and +1.014; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -15.00°, this form: stalls at -17.83° and 10.26°, lift -1.394 and +1.046; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -15.00°, as approved: stalls at -17.83° and 10.26°, lift -1.394 and +1.046; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -14.00°, this form: stalls at -17.67° and 10.61°, lift -1.380 and +1.078; 0 of 114 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -14.00°, as approved: stalls at -17.67° and 10.61°, lift -1.380 and +1.078; 0 of 114 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -13.00°, this form: stalls at -17.52° and 10.96°, lift -1.366 and +1.110; 0 of 115 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -13.00°, as approved: stalls at -17.52° and 10.96°, lift -1.366 and +1.110; 0 of 115 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -12.00°, this form: stalls at -17.37° and 11.31°, lift -1.352 and +1.142; 0 of 116 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -12.00°, as approved: stalls at -17.37° and 11.31°, lift -1.352 and +1.142; 0 of 116 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -11.00°, this form: stalls at -17.22° and 11.66°, lift -1.338 and +1.174; 0 of 117 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -11.00°, as approved: stalls at -17.22° and 11.66°, lift -1.338 and +1.174; 0 of 117 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -10.00°, this form: stalls at -17.06° and 12.01°, lift -1.324 and +1.206; 0 of 117 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+  -10.00°, as approved: stalls at -17.06° and 12.01°, lift -1.324 and +1.206; 0 of 117 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -9.00°, this form: stalls at -16.82° and 12.42°, lift -1.302 and +1.244; 0 of 118 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -9.00°, as approved: stalls at -16.82° and 12.42°, lift -1.302 and +1.244; 0 of 118 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -8.00°, this form: stalls at -16.58° and 12.84°, lift -1.280 and +1.282; 0 of 119 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -8.00°, as approved: stalls at -16.58° and 12.84°, lift -1.280 and +1.282; 0 of 119 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -7.00°, this form: stalls at -16.34° and 13.25°, lift -1.258 and +1.320; 0 of 119 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -7.00°, as approved: stalls at -16.34° and 13.25°, lift -1.258 and +1.320; 0 of 119 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -6.00°, this form: stalls at -16.10° and 13.66°, lift -1.236 and +1.358; 0 of 120 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -6.00°, as approved: stalls at -16.10° and 13.66°, lift -1.236 and +1.358; 0 of 120 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -5.00°, this form: stalls at -15.86° and 14.08°, lift -1.214 and +1.396; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -5.00°, as approved: stalls at -15.86° and 14.08°, lift -1.214 and +1.396; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -4.00°, this form: stalls at -15.56° and 14.43°, lift -1.186 and +1.428; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -4.00°, as approved: stalls at -15.56° and 14.43°, lift -1.186 and +1.428; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -3.00°, this form: stalls at -15.25° and 14.78°, lift -1.158 and +1.460; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -3.00°, as approved: stalls at -15.25° and 14.78°, lift -1.158 and +1.460; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -2.00°, this form: stalls at -14.95° and 15.13°, lift -1.130 and +1.492; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -2.00°, as approved: stalls at -14.95° and 15.13°, lift -1.130 and +1.492; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -1.00°, this form: stalls at -14.64° and 15.48°, lift -1.102 and +1.524; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   -1.00°, as approved: stalls at -14.64° and 15.48°, lift -1.102 and +1.524; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    1.00°, this form: stalls at -13.99° and 16.13°, lift -1.042 and +1.584; 0 of 122 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    1.00°, as approved: stalls at -13.99° and 16.13°, lift -1.042 and +1.584; 0 of 122 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    2.00°, this form: stalls at -13.64° and 16.43°, lift -1.010 and +1.612; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    2.00°, as approved: stalls at -13.64° and 16.43°, lift -1.010 and +1.612; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    3.00°, this form: stalls at -13.29° and 16.74°, lift -0.978 and +1.640; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    3.00°, as approved: stalls at -13.29° and 16.74°, lift -0.978 and +1.640; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    4.00°, this form: stalls at -12.94° and 17.05°, lift -0.946 and +1.668; 0 of 120 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    4.00°, as approved: stalls at -12.94° and 17.05°, lift -0.946 and +1.668; 0 of 120 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    5.00°, this form: stalls at -12.59° and 17.35°, lift -0.914 and +1.696; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    5.00°, as approved: stalls at -12.59° and 17.35°, lift -0.914 and +1.696; 0 of 121 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    6.00°, this form: stalls at -12.18° and 17.59°, lift -0.876 and +1.718; 0 of 120 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    6.00°, as approved: stalls at -12.18° and 17.59°, lift -0.876 and +1.718; 0 of 120 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    7.00°, this form: stalls at -11.76° and 17.83°, lift -0.838 and +1.740; 0 of 120 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    7.00°, as approved: stalls at -11.76° and 17.83°, lift -0.838 and +1.740; 0 of 120 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    8.00°, this form: stalls at -11.35° and 18.07°, lift -0.800 and +1.762; 0 of 119 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    8.00°, as approved: stalls at -11.35° and 18.07°, lift -0.800 and +1.762; 0 of 119 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    9.00°, this form: stalls at -10.93° and 18.31°, lift -0.762 and +1.784; 0 of 118 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+    9.00°, as approved: stalls at -10.93° and 18.31°, lift -0.762 and +1.784; 0 of 118 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   10.00°, this form: stalls at -10.52° and 18.55°, lift -0.724 and +1.806; 0 of 118 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   10.00°, as approved: stalls at -10.52° and 18.55°, lift -0.724 and +1.806; 0 of 118 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   11.00°, this form: stalls at -10.17° and 18.70°, lift -0.692 and +1.820; 0 of 116 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   11.00°, as approved: stalls at -10.17° and 18.70°, lift -0.692 and +1.820; 0 of 116 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   12.00°, this form: stalls at -9.82° and 18.86°, lift -0.660 and +1.834; 0 of 116 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   12.00°, as approved: stalls at -9.82° and 18.86°, lift -0.660 and +1.834; 0 of 116 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   13.00°, this form: stalls at -9.47° and 19.01°, lift -0.628 and +1.848; 1 of 115 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at -8.20°
+   13.00°, as approved: stalls at -9.47° and 19.01°, lift -0.628 and +1.848; 0 of 115 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   14.00°, this form: stalls at -9.12° and 19.16°, lift -0.596 and +1.862; 2 of 114 steps fall, and 0 where the section's own does; at most 0.003 under an earlier lift, at -7.70°
+   14.00°, as approved: stalls at -9.12° and 19.16°, lift -0.596 and +1.862; 0 of 114 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   15.00°, this form: stalls at -8.77° and 19.31°, lift -0.564 and +1.876; 3 of 114 steps fall, and 0 where the section's own does; at most 0.006 under an earlier lift, at -7.45°
+   15.00°, as approved: stalls at -8.77° and 19.31°, lift -0.564 and +1.876; 0 of 114 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   16.00°, this form: stalls at -8.43° and 19.64°, lift -0.532 and +1.906; 3 of 113 steps fall, and 0 where the section's own does; at most 0.008 under an earlier lift, at -7.20°
+   16.00°, as approved: stalls at -8.43° and 19.64°, lift -0.532 and +1.906; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   17.00°, this form: stalls at -8.08° and 19.97°, lift -0.500 and +1.936; 3 of 113 steps fall, and 0 where the section's own does; at most 0.011 under an earlier lift, at -6.95°
+   17.00°, as approved: stalls at -8.08° and 19.97°, lift -0.500 and +1.936; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   18.00°, this form: stalls at -7.73° and 20.30°, lift -0.468 and +1.966; 3 of 113 steps fall, and 0 where the section's own does; at most 0.013 under an earlier lift, at -6.70°
+   18.00°, as approved: stalls at -7.73° and 20.30°, lift -0.468 and +1.966; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   19.00°, this form: stalls at -7.38° and 20.62°, lift -0.436 and +1.996; 3 of 113 steps fall, and 0 where the section's own does; at most 0.019 under an earlier lift, at -6.20°
+   19.00°, as approved: stalls at -7.38° and 20.62°, lift -0.436 and +1.996; 0 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at 0.00°
+   20.00°, this form: stalls at -7.03° and 20.95°, lift -0.404 and +2.026; 3 of 113 steps fall, and 0 where the section's own does; at most 0.028 under an earlier lift, at -5.95°
+   20.00°, as approved: stalls at -7.03° and 20.95°, lift -0.406 and +2.026; 1 of 113 steps fall, and 0 where the section's own does; at most 0.000 under an earlier lift, at -5.70°
+8 failures
+fails: Aileron 13°, a: 1 steps fall
+fails: Aileron 14°, a: 2 steps fall
+fails: Aileron 15°, a: 3 steps fall
+fails: Aileron 16°, a: 3 steps fall
+fails: Aileron 17°, a: 3 steps fall
+fails: Aileron 18°, a: 3 steps fall
+fails: Aileron 19°, a: 3 steps fall
+fails: Aileron 20°, a: 3 steps fall
+
+thread 'strips::revision2::revision_2_the_change_between_the_stalls' (2508) panicked at crates/vfs-sim/src/strips/revision2.rs:387:5:
+the check of change 4 fails
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test strips::revision2::revision_2_the_change_between_the_stalls ... FAILED
+
+failures:
+
+failures:
+    strips::revision2::revision_2_the_change_between_the_stalls
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 649 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p vfs-sim --lib`

@@ -1,0 +1,128 @@
+# command: cargo test --release --locked -p vfs-sim --lib the_jump_at_180_on_the_wheels -- --ignored --nocapture
+# on: b7d26e03
+
+running 1 test
+each step: the pitch | held: force N (x y z), moment N m (roll pitch yaw) | settled: the same
+25 kt from 0°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 5°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 10°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 15°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 20°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 25°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 30°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 35°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 40°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 45°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 50°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 55°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 60°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 65°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 70°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 75°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 80°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 85°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 90°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 95°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 100°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 105°: 1 steps; all together, settled    +0.2    +4.0   -17.0,    +72.2   -32.2    -12.5
+  -5.60° |    -0.1    +1.1   -11.2,    +67.5    -5.2     -0.6 |    +0.2    +4.0   -17.0,    +72.2   -32.2    -12.5
+25 kt from 110°: 1 steps; all together, settled    +0.6    +5.7   -29.8,   +123.3   -57.7    -17.3
+  -4.12° |    +0.0    +2.0   -19.4,   +118.0    -9.2     -1.6 |    +0.6    +5.7   -29.8,   +123.3   -57.7    -17.3
+25 kt from 115°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 120°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 125°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 130°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 135°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 140°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 145°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 150°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 155°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 160°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 165°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 170°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 175°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 180°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 185°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 190°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 195°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 200°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 205°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 210°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 215°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 220°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 225°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 230°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 235°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 240°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 245°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 250°: 1 steps; all together, settled    +0.6    -5.7   -29.8,   -123.3   -57.7    +17.3
+  -4.12° |    +0.0    -2.0   -19.4,   -118.0    -9.2     +1.6 |    +0.6    -5.7   -29.8,   -123.3   -57.7    +17.3
+25 kt from 255°: 1 steps; all together, settled    +0.2    -4.0   -17.0,    -72.2   -32.2    +12.5
+  -5.60° |    -0.1    -1.1   -11.2,    -67.5    -5.2     +0.6 |    +0.2    -4.0   -17.0,    -72.2   -32.2    +12.5
+25 kt from 260°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 265°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 270°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 275°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 280°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 285°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 290°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 295°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 300°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 305°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 310°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 315°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 320°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 325°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 330°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 335°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 340°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 345°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 350°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 355°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+test strips::jump_180::the_jump_at_180_on_the_wheels has been running for over 60 seconds
+parked, 10 kt from 120°, steady: pitch -10.64 to -0.01°; behind for 59.9 s; ticks with a crossing: wing 57, tail 35, fin 0; largest change in a tick (force; roll, pitch, yaw): without    8.5 N,   15.3   13.8   10.2 N m; with   16.6 N,   51.5   75.2    7.8 N m
+parked, 10 kt from 135°, steady: pitch -7.53 to -0.01°; behind for 59.9 s; ticks with a crossing: wing 44, tail 44, fin 0; largest change in a tick (force; roll, pitch, yaw): without    4.0 N,    9.5    6.4    4.1 N m; with    6.5 N,   48.7   28.8    3.9 N m
+parked, 10 kt from 150°, steady: pitch -6.90 to -0.01°; behind for 59.9 s; ticks with a crossing: wing 39, tail 40, fin 0; largest change in a tick (force; roll, pitch, yaw): without    2.1 N,    7.4    4.7    2.3 N m; with   24.3 N,   27.0  110.2    2.4 N m
+parked, 10 kt from 165°, steady: pitch -6.06 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 44, tail 52, fin 0; largest change in a tick (force; roll, pitch, yaw): without    1.3 N,    5.1    4.7    2.0 N m; with   12.9 N,   13.0   57.6    1.3 N m
+parked, 10 kt from 180°, steady: pitch -6.31 to -0.01°; behind for 59.9 s; ticks with a crossing: wing 14, tail 24, fin 17; largest change in a tick (force; roll, pitch, yaw): without    1.2 N,    0.5    5.4    0.2 N m; with   13.0 N,   13.0   59.1   54.3 N m
+parked, 25 kt from 120°, steady: pitch -26.13 to -0.01°; behind for 59.9 s; ticks with a crossing: wing 69, tail 26, fin 0; largest change in a tick (force; roll, pitch, yaw): without   30.0 N,  113.5   46.1   26.9 N m; with   63.7 N,  495.4   60.3  105.1 N m
+parked, 25 kt from 135°, steady: pitch -23.10 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 69, tail 31, fin 12; largest change in a tick (force; roll, pitch, yaw): without   21.0 N,   48.2   41.0   12.3 N m; with   19.8 N,   96.5   51.9   12.1 N m
+parked, 25 kt from 150°, steady: pitch -7.05 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 62, tail 39, fin 0; largest change in a tick (force; roll, pitch, yaw): without    3.6 N,   12.6    6.3    5.2 N m; with   10.4 N,   56.7   14.7    5.3 N m
+parked, 25 kt from 165°, steady: pitch -7.00 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 60, tail 34, fin 0; largest change in a tick (force; roll, pitch, yaw): without    2.8 N,   12.6    6.3    2.9 N m; with    6.4 N,   24.2   28.7    2.4 N m
+parked, 25 kt from 180°, steady: pitch -6.56 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 8, tail 6, fin 59; largest change in a tick (force; roll, pitch, yaw): without    2.4 N,    3.7    5.6    1.1 N m; with   39.3 N,   82.2    7.6  195.1 N m
+parked, 40 kt from 120°, steady: pitch -25.80 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 76, tail 38, fin 13; largest change in a tick (force; roll, pitch, yaw): without   42.2 N,  207.7   94.6   37.6 N m; with  142.7 N,  848.6   80.5  170.7 N m
+parked, 40 kt from 135°, steady: pitch -27.32 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 98, tail 57, fin 254; largest change in a tick (force; roll, pitch, yaw): without   47.7 N,  147.7  105.1   32.5 N m; with  186.5 N,  864.5  170.1  837.9 N m
+parked, 40 kt from 150°, steady: pitch -10.91 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 86, tail 42, fin 40; largest change in a tick (force; roll, pitch, yaw): without   12.9 N,   33.3   31.0    6.9 N m; with  149.6 N,  129.6   99.7  580.2 N m
+parked, 40 kt from 165°, steady: pitch -7.27 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 67, tail 52, fin 39; largest change in a tick (force; roll, pitch, yaw): without    5.4 N,   20.6    8.4    3.6 N m; with  191.2 N,  198.6   20.3  859.0 N m
+parked, 40 kt from 180°, steady: pitch -6.87 to -0.01°; behind for 60.0 s; ticks with a crossing: wing 8, tail 7, fin 144; largest change in a tick (force; roll, pitch, yaw): without    5.5 N,    8.5    8.5    1.6 N m; with  157.9 N,  165.5    9.8  611.9 N m
+rolling, 10 kt from 150°, steady: pitch -5.67 to -0.01°; behind for 5.3 s; ticks with a crossing: wing 85, tail 42, fin 0; largest change in a tick (force; roll, pitch, yaw): without    5.8 N,    4.6   22.6    8.1 N m; with    8.5 N,   12.6   33.5    5.7 N m
+rolling, 10 kt from 165°, steady: pitch -5.01 to -0.01°; behind for 5.0 s; ticks with a crossing: wing 58, tail 26, fin 0; largest change in a tick (force; roll, pitch, yaw): without    2.9 N,    5.6   11.5    5.6 N m; with    4.3 N,    3.5   17.5    5.3 N m
+rolling, 10 kt from 180°, steady: pitch -5.03 to -0.01°; behind for 5.0 s; ticks with a crossing: wing 76, tail 19, fin 5; largest change in a tick (force; roll, pitch, yaw): without    3.5 N,    2.9   15.4    1.4 N m; with    3.3 N,    2.2   13.7   10.1 N m
+rolling, 25 kt from 150°, steady: pitch -6.06 to -0.01°; behind for 7.3 s; ticks with a crossing: wing 123, tail 89, fin 0; largest change in a tick (force; roll, pitch, yaw): without    4.8 N,    6.8   16.9   11.8 N m; with   10.6 N,   23.1   40.8   11.1 N m
+rolling, 25 kt from 165°, steady: pitch -5.90 to -0.01°; behind for 6.3 s; ticks with a crossing: wing 109, tail 66, fin 0; largest change in a tick (force; roll, pitch, yaw): without    4.1 N,    8.1   15.0    7.3 N m; with   10.7 N,    8.7   42.8    4.9 N m
+rolling, 25 kt from 180°, steady: pitch -5.31 to -0.01°; behind for 6.0 s; ticks with a crossing: wing 125, tail 48, fin 22; largest change in a tick (force; roll, pitch, yaw): without    4.2 N,    3.9   18.8    1.7 N m; with    6.4 N,    3.1   27.1    9.3 N m
+parked, 10 kt from 120°, rough: pitch -24.19 to -0.01°; behind for 58.0 s; ticks with a crossing: wing 2789, tail 1534, fin 92; largest change in a tick (force; roll, pitch, yaw): without  110.9 N,   82.4  122.5   79.0 N m; with  142.2 N,  604.6  317.1  117.6 N m
+parked, 10 kt from 135°, rough: pitch -14.52 to -0.01°; behind for 58.3 s; ticks with a crossing: wing 2812, tail 1459, fin 116; largest change in a tick (force; roll, pitch, yaw): without  114.2 N,   61.5  126.3   66.4 N m; with  136.4 N,  651.8  317.0  162.3 N m
+parked, 10 kt from 150°, rough: pitch -7.14 to -0.01°; behind for 58.3 s; ticks with a crossing: wing 2797, tail 1455, fin 219; largest change in a tick (force; roll, pitch, yaw): without  114.7 N,   57.4  126.8   59.9 N m; with  113.1 N,  667.9  301.5  164.7 N m
+parked, 10 kt from 165°, rough: pitch -6.88 to -0.01°; behind for 58.3 s; ticks with a crossing: wing 2790, tail 1471, fin 311; largest change in a tick (force; roll, pitch, yaw): without  114.7 N,   70.5  127.4   55.1 N m; with  113.7 N,  667.7  262.0  167.1 N m
+parked, 10 kt from 180°, rough: pitch -6.20 to -0.01°; behind for 58.3 s; ticks with a crossing: wing 2795, tail 1473, fin 435; largest change in a tick (force; roll, pitch, yaw): without  114.5 N,   75.4  127.0   52.9 N m; with  113.8 N,  666.3  260.2  162.8 N m
+parked, 25 kt from 120°, rough: pitch -25.62 to -0.01°; behind for 58.7 s; ticks with a crossing: wing 2501, tail 1737, fin 129; largest change in a tick (force; roll, pitch, yaw): without  293.8 N,  458.2  315.9  140.2 N m; with  455.1 N, 1928.4 1244.4  411.3 N m
+parked, 25 kt from 135°, rough: pitch -27.20 to +0.00°; behind for 58.7 s; ticks with a crossing: wing 2407, tail 1639, fin 336; largest change in a tick (force; roll, pitch, yaw): without  296.6 N,  176.5  318.1  110.0 N m; with  464.1 N, 2053.8 1630.6  550.0 N m
+parked, 25 kt from 150°, rough: pitch -8.93 to -0.01°; behind for 58.7 s; ticks with a crossing: wing 2505, tail 1632, fin 341; largest change in a tick (force; roll, pitch, yaw): without  296.6 N,  139.3  318.4  105.9 N m; with  465.9 N, 1966.8 1631.2  468.8 N m
+parked, 25 kt from 165°, rough: pitch -7.17 to -0.01°; behind for 58.6 s; ticks with a crossing: wing 2459, tail 1604, fin 397; largest change in a tick (force; roll, pitch, yaw): without  296.7 N,  139.3  319.1  102.1 N m; with  495.0 N, 1968.7 1637.4  525.8 N m
+parked, 25 kt from 180°, rough: pitch -6.54 to -0.01°; behind for 58.6 s; ticks with a crossing: wing 2487, tail 1570, fin 582; largest change in a tick (force; roll, pitch, yaw): without  296.5 N,  139.2  319.3   92.9 N m; with  509.6 N, 1912.3 1169.0  621.5 N m
+parked, 40 kt from 120°, rough: pitch -27.75 to -0.01°; behind for 58.7 s; ticks with a crossing: wing 2236, tail 2264, fin 16; largest change in a tick (force; roll, pitch, yaw): without  459.5 N,  502.5  509.0  368.1 N m; with  956.9 N, 3308.2 1548.2  375.3 N m
+parked, 40 kt from 135°, rough: pitch -28.10 to -0.01°; behind for 58.9 s; ticks with a crossing: wing 1943, tail 2135, fin 20; largest change in a tick (force; roll, pitch, yaw): without  508.9 N,  390.9  560.1  288.9 N m; with  854.9 N, 3772.8 1836.0  288.0 N m
+parked, 40 kt from 150°, rough: pitch -12.59 to -0.01°; behind for 58.8 s; ticks with a crossing: wing 1905, tail 1652, fin 485; largest change in a tick (force; roll, pitch, yaw): without  541.6 N,  240.1  598.9  149.6 N m; with 1144.2 N, 4371.3 2483.1 1391.7 N m
+parked, 40 kt from 165°, rough: pitch -7.20 to -0.01°; behind for 58.6 s; ticks with a crossing: wing 1907, tail 1664, fin 540; largest change in a tick (force; roll, pitch, yaw): without  541.8 N,  239.2  599.0  152.5 N m; with 1143.1 N, 4403.1 2563.7 1391.1 N m
+parked, 40 kt from 180°, rough: pitch -6.96 to -0.01°; behind for 58.6 s; ticks with a crossing: wing 1871, tail 1648, fin 497; largest change in a tick (force; roll, pitch, yaw): without  541.3 N,  237.4  598.0  160.2 N m; with 1141.4 N, 4560.8 2559.5 1127.3 N m
+rolling, 10 kt from 150°, rough: pitch -6.01 to -0.01°; behind for 1.4 s; ticks with a crossing: wing 83, tail 25, fin 0; largest change in a tick (force; roll, pitch, yaw): without  204.4 N,   75.9  193.1  110.8 N m; with   36.3 N,   27.3   55.1   67.4 N m
+rolling, 10 kt from 165°, rough: pitch -5.74 to -0.01°; behind for 1.2 s; ticks with a crossing: wing 83, tail 31, fin 4; largest change in a tick (force; roll, pitch, yaw): without  217.7 N,  121.7  182.1  127.3 N m; with   33.5 N,   19.8   49.9   52.8 N m
+rolling, 10 kt from 180°, rough: pitch -5.06 to -0.01°; behind for 1.1 s; ticks with a crossing: wing 80, tail 25, fin 1; largest change in a tick (force; roll, pitch, yaw): without  232.0 N,  145.1  189.6  119.1 N m; with   31.3 N,   20.0   48.4   28.5 N m
+rolling, 25 kt from 150°, rough: pitch -6.38 to -0.01°; behind for 2.5 s; ticks with a crossing: wing 133, tail 46, fin 0; largest change in a tick (force; roll, pitch, yaw): without  175.0 N,   84.9  173.8  126.2 N m; with   35.4 N,   50.4   64.1   76.1 N m
+rolling, 25 kt from 165°, rough: pitch -6.22 to -0.01°; behind for 1.4 s; ticks with a crossing: wing 84, tail 30, fin 13; largest change in a tick (force; roll, pitch, yaw): without  194.7 N,   85.7  170.1  125.4 N m; with   32.5 N,   29.3   76.3   56.7 N m
+rolling, 25 kt from 180°, rough: pitch -5.33 to -0.01°; behind for 1.1 s; ticks with a crossing: wing 80, tail 34, fin 5; largest change in a tick (force; roll, pitch, yaw): without  222.2 N,  147.1  185.9  137.4 N m; with   30.1 N,   22.4   47.7   33.4 N m
+test strips::jump_180::the_jump_at_180_on_the_wheels ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 670 filtered out; finished in 152.08s
+

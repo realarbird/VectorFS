@@ -148,6 +148,7 @@ pub(crate) fn table(points: &[[f64; 2]], x: f64, empty: f64) -> f64 {
     match points {
         [] => empty,
         [only] => only[1],
+        _ if x.is_nan() => x,
         _ => {
             if x <= points[0][0] {
                 return points[0][1];
@@ -182,9 +183,14 @@ pub(crate) struct SectionSettings {
     /// Where the flap weight and the controls' moment fade reach 0, Estimated: 90°.
     pub(crate) flap_fall_end: f64,
     pub(crate) moment_fade_end: f64,
+    /// How far past the strip's own stall the other controls' change of its limits reaches 0,
+    /// Estimated: 10° (m7-strip-profile-revision-2.md, change 4).
+    pub(crate) limit_fade: f64,
     /// The controls' moment (question 3's option (b)). On; off only in the legacy comparison's
     /// "without the controls' Δcm" (m7-strip-step2.md, "The legacy comparison").
     pub(crate) controls_moment: bool,
+    #[cfg(test)]
+    pub(crate) past_90: super::jump_180::Past90,
 }
 
 impl Default for SectionSettings {
@@ -193,7 +199,10 @@ impl Default for SectionSettings {
             flap_rise: 5.0 * DEG,
             flap_fall_end: 90.0 * DEG,
             moment_fade_end: 90.0 * DEG,
+            limit_fade: 10.0 * DEG,
             controls_moment: true,
+            #[cfg(test)]
+            past_90: super::jump_180::chosen(),
         }
     }
 }
@@ -203,9 +212,15 @@ impl Default for SectionSettings {
 pub(crate) struct ControlTerms {
     /// Σ share × angle_per_command × command × factor(δ), with the trim's factor 1.
     pub(crate) angle: f64,
-    /// The flaps' cl_max increment, Σ share × cl_max_increment(δ), and its angle Δ / a0.
+    /// The flaps' cl_max increment, Σ share × cl_max_increment(δ).
     pub(crate) cl_max_increment: f64,
+    /// What the other controls add to cl at the stall in positive lift and at the one in negative
+    /// lift, Σ share × ±lift_limit_change(|δ|).
+    pub(crate) upper: f64,
+    pub(crate) lower: f64,
+    /// How far the two stalls' angles move, by (Δ + upper) / a0 and lower / a0.
     pub(crate) angle_shift: f64,
+    pub(crate) lower_shift: f64,
     /// Σ Glauert's moment × share × factor(δ) × δ, before the fade F.
     pub(crate) moment: f64,
 }
@@ -219,23 +234,49 @@ impl Polar {
         rise * fall
     }
 
-    /// The controls' moment fade F(α_e) (item 3): 1 from α_min to the strip's stall angle,
-    /// falling by smoothstep in |α_e| from each side's stall angle to 0 at 90°.
-    pub(crate) fn moment_fade(&self, alpha_e: f64, shift: f64, s: &SectionSettings) -> f64 {
-        let stall = self.alpha_max + shift;
-        if alpha_e > stall {
-            1.0 - smoothstep(stall, s.moment_fade_end, alpha_e)
-        } else if alpha_e < self.alpha_min {
-            1.0 - smoothstep(-self.alpha_min, s.moment_fade_end, -alpha_e)
+    /// The strip's stall angles in negative and in positive lift.
+    pub(crate) fn stalls(&self, c: &ControlTerms) -> [f64; 2] {
+        [self.alpha_min + c.lower_shift, self.alpha_max + c.angle_shift]
+    }
+
+    /// The controls' moment fade F(α_e) (item 3): 1 between the strip's `stalls`, falling by
+    /// smoothstep in |α_e| from each to 0 at 90°.
+    pub(crate) fn moment_fade(&self, alpha_e: f64, stalls: [f64; 2], s: &SectionSettings) -> f64 {
+        let [low, high] = stalls;
+        if alpha_e > high {
+            1.0 - smoothstep(high, s.moment_fade_end, alpha_e)
+        } else if alpha_e < low {
+            1.0 - smoothstep(-low, s.moment_fade_end, -alpha_e)
         } else {
             1.0
         }
     }
 
+    /// What the ailerons, the elevator and the rudder add to cl through the section's limits
+    /// (m7-strip-profile-revision-2.md, change 4): `upper` in positive lift and `lower` in negative,
+    /// each growing by smoothstep from nothing at α_L0 to all of it at its own stall, and fading out past
+    /// that.
+    pub(crate) fn limit_change(&self, alpha_e: f64, c: &ControlTerms, s: &SectionSettings) -> f64 {
+        let [low, high] = self.stalls(c);
+        let zero = self.alpha_zero_lift;
+        let up = smoothstep(0.0, high - zero, alpha_e - zero);
+        let down = smoothstep(0.0, zero - low, zero - alpha_e);
+        let above = 1.0 - smoothstep(high, high + s.limit_fade, alpha_e);
+        let below = 1.0 - smoothstep(-low, -low + s.limit_fade, -alpha_e);
+        c.upper * up * above + c.lower * down * below
+    }
+
     /// The section at the effective angle, with its controls' terms: the flapped table
-    /// cl(α_e − Δα S) + Δ S, its cd and cm at the shifted angle, and the controls' moment.
+    /// cl(α_e − Δα S) + Δ S, its cd and cm at the shifted angle, and the controls' moment. The
+    /// other controls' change of the limits shifts the table the same way.
     pub(crate) fn section(&self, alpha_e: f64, c: &ControlTerms, s: &SectionSettings) -> Coefficients {
-        let mut out = if c.cl_max_increment == 0.0 {
+        let mut out = if c.upper != 0.0 || c.lower != 0.0 {
+            let flaps = c.cl_max_increment * self.flap_weight(alpha_e, c.angle_shift, s);
+            let change = flaps + self.limit_change(alpha_e, c, s);
+            let mut shifted = self.at(alpha_e - change / self.lift_slope);
+            shifted.cl += change;
+            shifted
+        } else if c.cl_max_increment == 0.0 {
             self.at(alpha_e)
         } else {
             let weight = self.flap_weight(alpha_e, c.angle_shift, s);
@@ -244,14 +285,15 @@ impl Polar {
             shifted
         };
         if s.controls_moment && c.moment != 0.0 {
-            out.cm += c.moment * self.moment_fade(alpha_e, c.angle_shift, s);
+            out.cm += c.moment * self.moment_fade(alpha_e, self.stalls(c), s);
         }
         out
     }
 
-    /// Whether the effective angle is inside the strip's attached range, α_min to α_max + Δα.
-    pub(crate) fn attached(&self, alpha_e: f64, shift: f64) -> bool {
-        alpha_e >= self.alpha_min && alpha_e <= self.alpha_max + shift
+    /// Whether the effective angle is inside the strip's attached range, between its `stalls`.
+    pub(crate) fn attached(&self, alpha_e: f64, c: &ControlTerms) -> bool {
+        let [low, high] = self.stalls(c);
+        alpha_e >= low && alpha_e <= high
     }
 }
 
@@ -368,10 +410,37 @@ pub(crate) mod tests {
         assert_eq!(p.flap_weight(p.alpha_zero_lift, shift, &s), 1.0);
         assert_eq!(p.flap_weight(p.alpha_max + shift, shift, &s), 1.0);
         assert_eq!(p.flap_weight(90.0 * DEG, shift, &s), 0.0);
-        assert_eq!(p.moment_fade(p.alpha_max + shift, shift, &s), 1.0);
-        assert_eq!(p.moment_fade(p.alpha_min, shift, &s), 1.0);
-        assert_eq!(p.moment_fade(90.0 * DEG, shift, &s), 0.0);
-        assert_eq!(p.moment_fade(-90.0 * DEG, shift, &s), 0.0);
-        assert_eq!(p.moment_fade(-170.0 * DEG, shift, &s), 0.0);
+        let stalls = p.stalls(&ControlTerms { angle_shift: shift, ..ControlTerms::default() });
+        assert_eq!(stalls, [p.alpha_min, p.alpha_max + shift]);
+        assert_eq!(p.moment_fade(p.alpha_max + shift, stalls, &s), 1.0);
+        assert_eq!(p.moment_fade(p.alpha_min, stalls, &s), 1.0);
+        assert_eq!(p.moment_fade(90.0 * DEG, stalls, &s), 0.0);
+        assert_eq!(p.moment_fade(-90.0 * DEG, stalls, &s), 0.0);
+        assert_eq!(p.moment_fade(-170.0 * DEG, stalls, &s), 0.0);
+    }
+
+    /// Change 4 of m7-strip-profile-revision-2.md: nothing at the angle of no lift, all of each side's
+    /// change at that side's own stall, and the mirrored section's change mirrored to the bit.
+    #[test]
+    fn a_limit_s_change_grows_from_no_lift_to_each_stall() {
+        let p = Polar { alpha_zero_lift: 0.0, ..thin_airfoil() };
+        let s = SectionSettings::default();
+        let terms = |upper: f64, lower: f64| ControlTerms {
+            upper,
+            lower,
+            angle_shift: upper / p.lift_slope,
+            lower_shift: lower / p.lift_slope,
+            ..ControlTerms::default()
+        };
+        // A rudder one way, and the other way in the mirror.
+        let (one, other) = (terms(0.47, 0.67), terms(-0.67, -0.47));
+        let [low, high] = p.stalls(&one);
+        assert_eq!(p.limit_change(0.0, &one, &s), 0.0);
+        assert_eq!(p.limit_change(high, &one, &s), 0.47);
+        assert_eq!(p.limit_change(low, &one, &s), 0.67);
+        for k in -1800..=1800 {
+            let a = 0.1 * f64::from(k) * DEG;
+            assert_eq!(p.limit_change(a, &one, &s), -p.limit_change(-a, &other, &s), "{a}");
+        }
     }
 }

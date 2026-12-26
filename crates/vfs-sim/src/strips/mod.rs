@@ -70,6 +70,8 @@ mod gate_e;
 #[cfg(test)]
 mod gate_e_profile;
 #[cfg(test)]
+mod gate_gg;
+#[cfg(test)]
 mod gate_h;
 #[cfg(test)]
 mod gate_s;
@@ -86,6 +88,8 @@ mod ground_pauses;
 #[cfg(test)]
 mod heading_hold;
 #[cfg(test)]
+mod jump_180;
+#[cfg(test)]
 mod legacy;
 #[cfg(test)]
 mod profile_runs;
@@ -93,6 +97,8 @@ mod profile_runs;
 mod report3;
 #[cfg(test)]
 mod report4;
+#[cfg(test)]
+pub(crate) mod revision2;
 #[cfg(test)]
 mod rotary;
 #[cfg(test)]

@@ -2,7 +2,7 @@
 //! two fields, the strips' own trim and first memory, and the crash rule. The autopilot's gates
 //! are m7-strip-heading-hold.md's. Everything here still flies behind the guard.
 use sha2::{Digest, Sha256};
-use vfs_core::flight_model::PropellerFactorsDefinition;
+use vfs_core::flight_model::{PropellerFactorsDefinition, StripAerodynamicsDefinition};
 use vfs_core::math::{DEG, hypot, norm, unrotate};
 use vfs_core::systems::{MagnetoPosition, SystemsInitialCondition};
 use vfs_core::types::{
@@ -13,8 +13,12 @@ use super::fit::optimizer::{in_order, threads};
 use super::fit::tests::{State, loads, states};
 use super::flight::Harness;
 use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env, memory_bits, scripted, trimmed};
-use super::gate_s::{At, engine_on, fly, public, range, strips_memory, trimmed_with_systems, with_group};
+use super::gate_s::{
+    At, engine_on, fly, public, range, strips_memory, trimmed_with_systems, trimmed_with_systems_on,
+    with_group,
+};
 use super::live::{Admit, BY_ITS_PATH, CRASH_RULE, Fault, INTO_THE_GROUND, Strips, into_the_ground};
+use super::revision2::{harness, with_the_tables, without_them};
 use crate::aircraft::{trainer, trainer_m7_ground_wind, trainer_with_systems};
 use crate::dynamics::{PHYSICS_DT, advance, copy_without_flight_model, derivatives_from};
 use crate::engine::{PauseReason, ReplayProgress, ReplaySession, SimulationEngine};
@@ -62,10 +66,24 @@ fn without_systems() -> AircraftDefinition {
 /// `09eaab7f`, before the fields existed: F2's 11 states through the harness and through
 /// production, and gate H's scripted flight through the harness and, on the released aircraft with
 /// its systems, through the engine.
+///
+/// The second profile revision's four tables came after them. With the tables left out the digests are
+/// still those, and with them they're the ones it moved them to (m7-strip-profile-revision-2.md).
 #[test]
 fn p2_the_propeller_s_factors_at_1_change_nothing() {
+    for (edit, digests) in [(without_them as fn(&_) -> _, P2), (with_the_tables, P2_WITH_REVISION_2)] {
+        p2_on(edit, digests);
+    }
+}
+
+fn p2_on(edit: fn(&StripAerodynamicsDefinition) -> StripAerodynamicsDefinition, digests: [&str; 4]) {
     let _admit = Admit::new();
-    let (h, a) = (Harness::trainer().unwrap(), without_systems());
+    let edited = |mut a: AircraftDefinition| {
+        let strips = a.flight_model.as_mut().unwrap().strips.as_mut().unwrap();
+        *strips = edit(strips);
+        a
+    };
+    let (h, a) = (harness(edit), edited(without_systems()));
     let states = states(&h);
     assert_eq!(states.len(), 11);
     let harness = digest(states.iter().flat_map(|State { env, s, c, .. }| loads(&h, env, s, c)));
@@ -74,9 +92,9 @@ fn p2_the_propeller_s_factors_at_1_change_nothing() {
     );
     let (trim, c) = trimmed(&h, &env(), 80.0);
     let flight = digest(scripted(&h, &env(), &trim, &c).into_iter().flat_map(|(s, m)| [s, m].concat()));
-    let (start, c) = trimmed_with_systems(80.0, 0.0);
-    let state = public(&released(), &start.state, &start.memory);
-    let mut engine = SimulationEngine::from_state(env(), state, c, released()).unwrap();
+    let (start, c) = trimmed_with_systems_on(&h, 80.0, 0.0);
+    let state = public(&edited(released()), &start.state, &start.memory);
+    let mut engine = SimulationEngine::from_state(env(), state, c, edited(released())).unwrap();
     engine.paused = false;
     let mut flown = Sha256::new();
     for k in 0..1200 {
@@ -89,7 +107,7 @@ fn p2_the_propeller_s_factors_at_1_change_nothing() {
         flown.update(format!("{:?}", engine.state));
     }
     let got = [harness, live, flight, format!("{:x}", flown.finalize())];
-    assert_eq!(got, P2, "{got:#?}");
+    assert_eq!(got, digests, "{got:#?}");
 }
 
 /// Gate P3: with the factors away from 1, production's loads are the harness's, which applies them in
@@ -836,4 +854,10 @@ const P2: [&str; 4] = [
     "09693c49daff607822389252b62370b805b047e8dc0f6d35ddc78e6b2c624ffb",
     "5b36ecb077017f8dbd791879890b6029ecf54c027d601e9d1605e55a219b4de5",
     "6a2e09c2d3f87064290682e630ef62768d26040d31aff19591b45d40b487f70e",
+];
+const P2_WITH_REVISION_2: [&str; 4] = [
+    "734f861af73e5fca4a32c3b7b58d70fc429323a6614966d68c976833a86150f9",
+    "0b8faefdcec79bda7d400663d9569ceaecc9c7dc5e5883d16251f427fec2482c",
+    "5d4c2d96ab4a22a7031267959e51c50a655bcebccb37edc49d9327f7d671431a",
+    "24216d8f00eedaecc6fc7dbbce5d001dc39f88781c3b3e577101768b7c00649c",
 ];
