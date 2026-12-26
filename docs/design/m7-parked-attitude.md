@@ -42,7 +42,10 @@ Two of Cessna's handbooks, Section 1 only. Neither drawing is in this repository
 
 **By the lead's word this isn't for now, and nothing is changed.** The question is whether our gear should stand the airplane as a real one stands, and what that would cost.
 
-**How far:** lengthening the nose leg by 0.13 m brings it level. The handbook's printed 5° needs about 0.27 m, because the nose wheel has to end 0.14 m lower than the mains. That can also be shared out, with a longer nose leg and shorter mains, which would keep the CG's height.
+**How far (corrected 26 December):** on its loaded struts, lengthening the nose leg by about 0.10 m brings it level, and the handbook's printed 5° needs about 0.24 m. I'd written 0.13 and 0.27 m, which left out that the mains sink further than the nose. At 0.27 m it stands 6.3° nose-up, flown (m8-runway-start-attitude.md, run B).
+
+- **The nose wheel would carry less:** about 8% of the weight at 5° nose-up, where today it carries 19%. That's by hand. It matters for steering and for the nose's own strut.
+- **It can also be shared out,** with a longer nose leg and shorter mains, which would keep the CG's height.
 
 **The three positions need a source first.** The 172S handbook's page 1-4 prints a wheelbase of 65 inches, 1.651 m, and ours is 1.65. It gives no number for the legs. It does print the propeller's clearance over the ground, 11¼ inches or 0.286 m, which with the hub's height on the airplane would fix the nose leg. So there are two numbers to aim at, that one and the F 172N's 5°, and neither has been tried against ours.
 

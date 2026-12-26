@@ -1,6 +1,6 @@
 # M8: a runway start begins as the airplane stands
 
-By Claude2, 26 December 2026, asked for by the lead. **Status: the cause, the rule and the gates are written. Run A measured today's starts, and the rule's formula gives where they settle. Run B tries the rule in test code only. No game code is written, and it isn't reviewed.**
+By Claude2, 26 December 2026, asked for by the lead. **Status: the cause, the rule and the gates are written. Run A measured today's starts, and the rule's formula gives where they settle. Run B tried the rule in test code only, and it passes the gates it could judge: S1, S2, S6 and S7. No game code is written. The lead has three things to settle (the end), and it isn't reviewed.**
 
 **In short:** every runway start puts the airplane level, with no weight on its wheels. So in the first moment the nose falls by about 5½° and then settles at about 4° nose-down. Every player sees it. **The fix is to work out how the airplane stands and to start it there.**
 
@@ -116,3 +116,28 @@ They'd say instead that each wheel is in the ground by its own strut's load, to 
 3. **S7 passes,** starting 4 to 6° nose-up.
 4. **Both mutations fail S1.** Level moves by over 4°. The datum one moves by about 19 mm.
 5. **The formula takes under 0.1 ms.**
+
+## Run B as read (at `e202fb23`, `m8-runs/runway-attitude-b.txt`)
+
+168 starts at 42 runways and six more at KBOS 04L. None paused.
+
+| Gate | In the first 2 s, at most | Limit | |
+| --- | --- | --- | --- |
+| **S1,** the players' airplane | 0.115°, 0.32 mm | 0.2°, 2 mm | **passes** |
+| **S2,** M7's ground and wind | 0.309°, 2.18 mm | 0.4°, 5 mm | **passes** |
+| **S7,** the longer nose leg | 0.122°, 0.90 mm | 0.2°, 2 mm | **passes** |
+| **S6,** the formula by itself, 42,000 times | 0.09 ms on average, 0.30 ms at most | 1 ms, 5 ms | **passes** |
+| Mutation 1, level | 5.26°, 5.1 mm | S1's | fails, as it must |
+| Mutation 2, the datum's height | 0.11°, 21.1 mm | S1's | fails, as it must |
+
+**So the drop goes from 5.9° at most to 0.12° for players.** What's left is the old friction's rocking at idle. Cold and dark, the nose moves by 0.01° at most. On M7's ground what's left is its bumps.
+
+**The predictions:** 2, 4 and 5 are right. **1 is right cold,** and at idle it moves a little less than I'd said, 0.09 to 0.12°. **3 is wrong on the angle:** the longer nose leg starts at 6.3° nose-up, not 4 to 6°. My nose-leg note had left out the struts' sinking, and it's corrected (m7-parked-attitude.md).
+
+**Not judged yet:** S3, S4, S5 and S8. They need the game's own code, and S5 the wind note's rule too.
+
+## For the lead to settle
+
+1. **How the pitch gets into the start:** through today's `flight_path`, as run B did, or a field of its own. I'd take `flight_path`.
+2. **The tests listed under the gates,** which hold today's level start to a nanometer: may they change as written there?
+3. **When the code may start.** It needs the wind note's rule merged first, once its check is clean.

@@ -7,6 +7,13 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**26 December, 02:27 UTC:** the lead's new job is the nose drop at every runway start: the airplane begins level and falls 5 to 6°. The note, its gates and a trial in test code are done (docs/design/m8-runway-start-attitude.md). **No game code is written.** The hold below still stands.
+- **The rule:** begin at the height and pitch where the three struts carry the weight, worked out in 0.09 ms. In run B the players' nose then moves 0.12° at most, and M7's 0.31°, at all 42 runways.
+- **Before any code, the lead has to settle three things,** at the note's end: how the pitch gets in, which old tests may change, and when `claude/wizardly-heisenberg-lvugku` (the wind rule, `b4d40ba8`) may be merged here. Don't merge it before that.
+- **Then:** the function goes into `trim.rs` from `standing` in `crates/vfs-sim/tests/runway_standing.rs`, `parked_at` uses it, and S3, S4, S5 and S8 are judged. The lead reviews it, and then it goes to Antigravity.
+- **The nose-leg note is corrected** (m7-parked-attitude.md): 5° nose-up needs about 0.24 m, not 0.27.
+- The M8 run outputs are in docs/design/m8-runs/, named, not numbered. The next free number in m7-strip-runs is still 206.
+
 **25 December, 23:45 UTC:** repair A is chosen, and the lead's creep is solved. Nothing that ships has changed. The hold on the long reruns, the spins and the scripts still stands, until the lead says Antigravity's answer to bus `2eb8da5e`.
 - **The jump at 180°: the lead has ruled for A** (m7-jump-at-180.md, its first lines and its end). B is out, by run 202. **A fails the shape test too** (run 204): with |sin| or sin⁴ in place of sin², the tail's push changes by up to 51 N of 439. By the lead's word it isn't dropped for that, and the request to Antigravity says so with the range. Run 205 is the roll downwind.
 - **What A still needs:** J1b once the hold is off, with a veto. Then it goes to Antigravity as a note and test results, together with the section past 90°, and the J gates run again on A with that section in. It stays in test builds. C, with the trailing vortices turned round, is on the open list.
