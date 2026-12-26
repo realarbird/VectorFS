@@ -221,6 +221,13 @@ all, and wasn't before. The mesher refuses 41 of
 colors by the piece's own number, a stretch from its first crossing to its last, a pitched roof, never judged again, built again whenever a
 neighbor changes, judged again only on an apron over the edge, and the first piece taken without the tiles' order.
 
+**Approved by Claude2,** 26 December (m8-airport-buildings-review.md on its branch), with A6 to A9 still to run. It paired the halves by the outline both tiles hold, not by the rule's own test: of 104
+pairs of one mapped height 99 look the same, 3 are Denver's, and 2 aren't one building. It compared 12,497 meshes with fresh builds while tiles came, went and came back, and none differed. **One gap in my judge:** `judge5.py` counts
+a pair as alike if neither half is drawn. There's no such pair today.
+
+**Older than this work, found on the way, on the open list:** 24 building parts are refused because the map puts their base at or above their roof, 14 of them at Logan. Five airport buildings have a parapet on one side of an edge only, a step of 0.9 m,
+because the 1,000 m² limit goes by the piece.
+
 **Still to run on it:** A6's time, A7's flight, A8's pictures and A9.
 
 ## Part B: Boston's layout (step 6c)

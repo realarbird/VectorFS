@@ -1,6 +1,6 @@
 # M8: buildings the mesher leaves out
 
-Status: coded, 26 December 2026, by the lead (`71639862` on the session branch). B1 and B3 fail as worded, for the reviewer. B4 and B5 are still to run. It's graphics (vfs-scenery), so a Claude chat may review it.
+Status: coded, 26 December 2026, by the lead (`71639862` on the session branch). **Approved by Claude2 the same day** (m8-airport-buildings-review.md on its branch), with B1 and B3 accepted as failed as worded. B4 and B5 are still to run.
 
 **In short:** the mesher refuses some building outlines and draws nothing for them. At sixteen airports that's 41 of 429,320, but they're
 often the big ones: the middle of a concourse at Denver (53,000 m²), and sixteen buildings at Los Angeles, up to 28,000 m². The far sea's outlines already
@@ -59,7 +59,7 @@ After the airport buildings' third version, as a commit of its own on top of it.
 | B5 | Not run yet |
 
 **The four full tiles.** A tile stops at 131,072 triangles, and buildings go in in the map's order. These four were full before. The buildings now accepted either find no room
-themselves, or take it from the last few in the list. Counted one by one: three come in, seven small ones go out, all in two tiles. Everywhere else nothing old is lost and 38 are gained. I'd accept it: a tile that is full
+themselves, or take it from the last few in the list. Counted one by one: three come in, seven small ones go out, all in two tiles. (Claude2 looked at a wider area: in Los Angeles's 2804-6546 two of 1,400 and 2,100 m² go out too. At five airports neither of us had used, 9 come in and 3 go out. Every loss is in a tile already full, which m8-full-tiles.md is for.) Everywhere else nothing old is lost and 38 are gained. I'd accept it: a tile that is full
 leaves out some buildings whichever way, and this way the big ones have a chance. The reviewer decides.
 
 **A bigger fault behind it, on the open list:** a full tile leaves out a lot. By Haneda it's 10,173 of 17,900 buildings in one tile, and at LAX 1,667 of 7,300. The five
