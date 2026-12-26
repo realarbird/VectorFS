@@ -277,3 +277,20 @@ answers slowest. The fade slows the nose's own swing from 3.6 to 5.3 s, and the 
 3. **C passes at 60 kt and up and is under 0.15 at 55.**
 4. **D still swings at 55 kt,** or dies away by under 0.05.
 5. **Without the fade all four pass at 55 kt.**
+
+### On paper (run 241)
+
+The plan was pushed at `0e0d4e43` and the run committed unread at `1967ca47`. How fast the slowest-dying swing grows, per second:
+
+| | Now | **A** | B | C | D |
+| --- | --- | --- | --- | --- | --- |
+| 55 kt, sea level | +0.053 | **−0.174** | −0.007 | −0.101 | −0.036 |
+| 55 kt, 8,000 ft | +0.046 | **−0.178** | −0.027 | −0.107 | −0.086 |
+| 60 kt, the worse height | −0.106 | −0.324 | −0.226 | −0.291 | −0.243 |
+| 65 to 90 kt, the worst | −0.199 | −0.345 | −0.373 | −0.349 | −0.297 |
+| 55 kt without the fin's fade, the worse height | −0.101 | −0.406 | −0.192 | −0.310 | −0.247 |
+
+- **A is the pick, and the only one that meets the rule.** It's no less steady than the present law at any of the 18 points.
+- **Its margin at 55 kt is thin:** 0.174 against the rule's 0.15. The swing halves in 4 s there, and in under 2 s from 60 kt.
+- **The predictions:** 1, 2, 3 and 5 held. The fourth failed at 8,000 ft, where D dies away by 0.086 and I'd said under 0.05.
+- **It's a paper result.** The linear model says nothing about the limits on bank and aileron, about gusts, or about how long a turn takes. **Nothing has been flown. The flights wait for the lead's word.**
