@@ -216,3 +216,13 @@ At `08ab2890`, `m8-runs/runway-attitude-gates.txt` and `runway-attitude-w2-w9.tx
 **A start that falls back to level must show.** It has no `flight_path`, and it keeps the old assertion, to 1e-9 m. At the built-in runways the count must be 0. At every airport of the database the exact number is asserted. **My prediction is 0 there too:** the start is 60 m along the runway or at least on it, where the runway's own patch gives the ground without any tiles.
 
 **The bench's shots 07 and 08 begin from these starts,** so their pictures may change. **My prediction:** both change by a few pixels around the airplane, which sits where it settles and not on its way down. The other ten are the same files.
+
+## The three tests as run, and 11 starts that stay level
+
+- **At the 42 built-in runways every start stands,** by the test's own sums. None falls back.
+- **At every airport of the database 11 of 33,868 runway starts fall back to level.** I'd predicted none. The new test found it.
+- **It isn't missing ground.** At each of the 11, two runways' ground meets under the airplane and lies across it by 5 to 20 cm between the mains, 2 to 5°. The rule keeps the wings level, so the low wheel would hang clear and it gives no answer.
+- **Those 11 start as they do today,** nose drop and all: EDAH 10R and 28L, EDQE 08 and 08L, GE72 12, HHAS 25 and 30, LLHB 15, OIAI 12, RKRN 28L and SKUA 25. The test asserts the 11.
+- **To stand there too the start would need a bank,** and the start has no field for one. I'd leave it: it's 1 start in 3,000, and the slope itself comes from how crossing runways are blended.
+- **Less slope across than that still leaves a small roll** onto the low wheel. I haven't measured how many starts have one.
+- **`start_check.rs`** now reads the ground's height under the wheels from the start's height, pitch and weight. It's within 5 mm at the built-in runways, and a start 8 cm high reads 8 cm high.
