@@ -1,6 +1,6 @@
 # M8: a runway start begins as the airplane stands
 
-By Claude2, 26 December 2026, asked for by the lead. **Status: the cause, the rule and the gates are written. Run A measured today's starts, and the rule's formula gives where they settle. Run B tried the rule in test code only, and it passes the gates it could judge: S1, S2, S6 and S7. No game code is written. The lead has three things to settle (the end), and it isn't reviewed.**
+By Claude2, 26 December 2026, asked for by the lead. **Status: the cause, the rule and the gates are written. Run A measured today's starts, and the rule's formula gives where they settle. Run B tried the rule in test code only, and it passes the gates it could judge: S1, S2, S6 and S7. The lead has read the cause and the rule, settled how the pitch gets in, and asked for more gates, which are at the end, before any game code. It isn't reviewed.**
 
 **In short:** every runway start puts the airplane level, with no weight on its wheels. So in the first moment the nose falls by about 5½° and then settles at about 4° nose-down. Every player sees it. **The fix is to work out how the airplane stands and to start it there.**
 
@@ -136,8 +136,30 @@ They'd say instead that each wheel is in the ground by its own strut's load, to 
 
 **Not judged yet:** S3, S4, S5 and S8. They need the game's own code, and S5 the wind note's rule too.
 
-## For the lead to settle
+## The lead's ruling, and more gates (26 December, written before any game code)
 
-1. **How the pitch gets into the start:** through today's `flight_path`, as run B did, or a field of its own. I'd take `flight_path`.
-2. **The tests listed under the gates,** which hold today's level start to a nanometer: may they change as written there?
-3. **When the code may start.** It needs the wind note's rule merged first, once its check is clean.
+**The lead has read the cause, the rule and run A's plan, and said:** the pitch goes in through `flight_path`, with no new field, and the field's own comment says what it means at airspeed 0. The wind note's rule may be merged here now, at `f5004222`.
+
+**The limits aren't blind.** S1's and S2's come from run A, which flew the same runways, and run B had passed them before these lines were written. What they show is that the drop is gone: 0.2° and 0.4° against today's 5 to 6°. The gates below were added after run B, and none of them has been run.
+
+| | What must hold | Limit |
+| --- | --- | --- |
+| **S9** | The start asked for twice on one ground | The same to the bit |
+| **S10** | The ground read once under each wheel, where it stands level, against read again as the pitch is found, at every built-in runway | Within 0.05° and 1 mm |
+| **S11** | At 5 and 72 kg of fuel, on the function itself, at KBOS 04L and KJAC 01, cold and at idle | S1's |
+| **S8,** made exact | Any one of the three wheels, or the CG, over ground that can't be read | Today's start to the bit, or none where today has none |
+
+- **S9 and S10 are two readings of one request,** that the start be the same "whether the ground under a wheel is read once or twice". The wheels move back by some 8 cm as the nose comes down, so on a sloping runway two reads can't agree to the bit. By hand they differ by 0.02° on the steepest. The code reads it again.
+
+**Four planted bugs, each of which must fail S1 by itself:**
+
+| Bug | Where it shows | What I expect |
+| --- | --- | --- |
+| The pitch's sign turned round | KBOS 04L | Over 7° |
+| The CG's 19 mm left out | KBOS 04L | About 20 mm |
+| The slope left out: the ground under the CG taken for every wheel | KJAC 01 | About 0.35 to 0.5° |
+| The pitch left out | KBOS 04L | Over 5° |
+
+**W2 and W9 are flown with both starts, today's and this one.** The lead expects the 0.13 m that the airplane moves in calm air to go, and the 0.92° it turns through at 25 kt to shrink, if it comes from the weight coming down. **My prediction:** the calm air's goes to under 0.02 m. The turn shrinks too, but not to nothing, since the players' airplane creeps in wind on its old friction anyway (run 203). If it doesn't shrink, the lead's reason for it is wrong, and I say so.
+
+**Still the lead's to settle:** the tests listed under the gates, which hold today's level start to a nanometer. They change in a commit of their own, or not at all.
