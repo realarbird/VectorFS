@@ -1,0 +1,8 @@
+thread 'flight::tests::a_runway_start_has_already_stood_on_its_wheels' (14485) panicked at crates/vfs-app/src/flight.rs:1659:17:
+Systems, Running: its nose moves 0.10196219727981279 degrees
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test flight::tests::a_runway_start_has_already_stood_on_its_wheels ... FAILED
+
+--
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 205 filtered out; finished in 1.65s
+

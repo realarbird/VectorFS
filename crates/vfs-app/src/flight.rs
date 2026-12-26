@@ -809,6 +809,7 @@ fn stopped(engine: &SimulationEngine, shared: &Shared, messages: &Receiver<Messa
 mod tests {
     use super::*;
     use vfs_core::math::DEG;
+    use vfs_core::types::TerrainSurface;
     use vfs_world::geoid::Geoid;
     use vfs_world::tiles::{CONTACT_ZOOM, TILE_SIZE, TerrainTile, TileKey};
 
@@ -823,10 +824,15 @@ mod tests {
 
     /// Level ground `reach` contact tiles each way from the one under `LAT`, `LON`.
     fn level_around(height: f32, reach: i32) -> SurfaceSnapshot {
+        level_at(LAT, LON, height, reach)
+    }
+
+    /// The same around `lat`, `lon`.
+    fn level_at(lat: f64, lon: f64, height: f32, reach: i32) -> SurfaceSnapshot {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
         let geoid = Geoid::parse_pgm(&std::fs::read(path).expect("geoid file")).expect("geoid");
         let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
-        let centre = TileKey::at(LAT, LON, CONTACT_ZOOM).expect("tile");
+        let centre = TileKey::at(lat, lon, CONTACT_ZOOM).expect("tile");
         for (dx, dy) in (-reach..=reach).flat_map(|dx| (-reach..=reach).map(move |dy| (dx, dy))) {
             let key = TileKey::new(
                 CONTACT_ZOOM,
@@ -1508,6 +1514,196 @@ mod tests {
         }
         assert!(checked >= 12, "{checked} runways");
         assert!(runway_start(&vfs_world::airports::airports()[0], "99X", &level(0.0), &aircraft).is_err());
+    }
+
+    /// What a start left alone in wind did: how far it got (m), the most its heading changed (degrees),
+    /// its speed over the ground at the start, at the end and at most (kt), and why it paused, if it did.
+    #[derive(Debug)]
+    struct Stood {
+        far: f64,
+        turned: f64,
+        first: f64,
+        last: f64,
+        fastest: f64,
+        /// When it was last over 0.5 kt, s.
+        stops: f64,
+        paused: Option<String>,
+    }
+
+    impl Stood {
+        /// Within gate W2's limits (docs/design/m8-runway-start-in-wind.md): 0.5 m and 1 degree.
+        fn still(&self) -> bool {
+            self.first == 0.0 && self.far <= 0.5 && self.turned <= 1.0
+        }
+    }
+
+    /// KBOS and a start on its runway 04L: asphalt, near sea level, level to 0.3 m over its length, with
+    /// the ground around it at the runway's height, since M7's wind model reads that too. Bare test ground
+    /// won't do for standing on: at 0 m it's water, and as slippery as ice.
+    fn on_a_runway(aircraft: &AircraftDefinition) -> (Arc<SurfaceSnapshot>, InitialCondition) {
+        let airport = &vfs_world::airports::airports()[0];
+        let runway = airport.runways.iter().find(|r| r.id == "04L").expect("04L");
+        let mut surface = level_at(runway.lat, runway.lon, runway.elevation as f32, 2);
+        surface.set_airport(airport).expect("airport");
+        let start = runway_start(airport, "04L", &surface, aircraft).expect("a start");
+        assert_eq!(surface.sample(start.lat, start.lon).surface, TerrainSurface::Asphalt);
+        (Arc::new(surface), start)
+    }
+
+    /// `model` on the runway, in `kt` of steady wind from `off` degrees off its nose, left alone for
+    /// `seconds` or until it pauses. Where `moving`, it starts at the wind's speed, as every start at
+    /// airspeed 0 did before docs/design/m8-runway-start-in-wind.md.
+    fn left_standing(
+        model: Model,
+        moving: bool,
+        (kt, off, condition): (f64, f64, SystemsInitialCondition),
+        seconds: f64,
+    ) -> Stood {
+        use vfs_core::math::{norm, sub};
+        let aircraft = model.aircraft();
+        let (surface, start) = on_a_runway(&aircraft);
+        let wind = kt * KNOT;
+        let wind_direction = (start.heading / DEG + off).rem_euclid(360.0);
+        let environment = EnvironmentSnapshot {
+            terrain: surface.clone(),
+            weather: Weather { wind_speed: wind, gust: wind, wind_direction, ..Weather::default() },
+            utc: UTC,
+            turbulence_seed: TURBULENCE_SEED,
+        };
+        let (mut engine, _) = engine(environment, &start, condition, model).expect("an engine");
+        if moving {
+            engine.state.velocity =
+                vfs_sim::aerodynamics::wind_at(&engine.environment, 0.0, engine.state.position);
+        }
+        let first = engine.snapshot().expect("a snapshot").sensors;
+        let (origin, speed) = (engine.state.position, first.ground_speed / KNOT);
+        let mut stood = Stood {
+            far: 0.0,
+            turned: 0.0,
+            first: speed,
+            last: speed,
+            fastest: speed,
+            stops: 0.0,
+            paused: None,
+        };
+        for tick in 1..=(seconds / PHYSICS_DT).round() as u32 {
+            let snapshot = engine.step().expect("a step");
+            if snapshot.paused {
+                // A pause for anything else, such as missing terrain, would pass a gate by not flying.
+                let why = engine.pause_reason.clone();
+                assert!(
+                    matches!(why, Some(PauseReason::GroundSolveFailed { .. })),
+                    "{kt} kt from {off}: {why:?}"
+                );
+                stood.paused = Some(format!("{why:?} at tick {tick}"));
+                break;
+            }
+            let heading = (snapshot.sensors.heading - first.heading + 540.0).rem_euclid(360.0) - 180.0;
+            stood.far = stood.far.max(norm(sub(engine.state.position, origin)));
+            stood.turned = stood.turned.max(heading.abs());
+            stood.last = snapshot.sensors.ground_speed / KNOT;
+            stood.fastest = stood.fastest.max(stood.last);
+            if stood.last > 0.5 {
+                stood.stops = f64::from(tick) * PHYSICS_DT;
+            }
+        }
+        assert!(!engine.state.crashed, "{kt} kt from {off}");
+        let end = vfs_core::geodesy::from_ecef(engine.state.position);
+        assert_eq!(surface.sample(end.lat, end.lon).surface, TerrainSurface::Asphalt, "off the runway");
+        stood
+    }
+
+    /// Gate W2 on `model`: 48 starts of 30 s, and 16 more at 40 kt that are only reported. The winds'
+    /// angles off the nose are those of the first runs. Returns how many go past the limits without a
+    /// pause.
+    fn stands_in_wind(gate: &str, model: Model) -> usize {
+        let conditions = [SystemsInitialCondition::Running, SystemsInitialCondition::ColdAndDark];
+        let starts: Vec<(f64, f64, SystemsInitialCondition)> = [5.0, 10.0, 25.0, 40.0]
+            .into_iter()
+            .flat_map(|kt| (0..8).map(move |k| (kt, 45.0 * f64::from(k) - 0.7 / DEG)))
+            .flat_map(|(kt, from)| conditions.map(|c| (kt, from, c)))
+            .collect();
+        // Four threads, each with every fourth start.
+        let quarter = |t: usize| -> Vec<Stood> {
+            starts.iter().skip(t).step_by(4).map(|s| left_standing(model, false, *s, 30.0)).collect()
+        };
+        let mut quarters: Vec<_> = std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..4)
+                .map(|t| {
+                    let quarter = &quarter;
+                    scope.spawn(move || quarter(t))
+                })
+                .collect();
+            threads.into_iter().map(|t| t.join().expect("a thread").into_iter()).collect()
+        });
+        let rows: Vec<Stood> = (0..starts.len()).map(|k| quarters[k % 4].next().expect("a row")).collect();
+        let (mut failures, mut paused) = (0, 0);
+        for ((kt, from, condition), stood) in starts.iter().zip(&rows) {
+            let verdict = match (*kt > 25.0, stood.still()) {
+                (true, _) => "reported",
+                (_, true) => "stands",
+                _ => "FAILS",
+            };
+            println!(
+                "{gate} {kt} kt from {from:.1} off the nose, {condition:?}: {:.3} m, {:.3} degrees, {:.2} kt at the start, {:.2} at the end and {:.3} at most: {verdict}{}",
+                stood.far,
+                stood.turned,
+                stood.first,
+                stood.last,
+                stood.fastest,
+                stood.paused.as_ref().map_or(String::new(), |why| format!(", paused: {why}")),
+            );
+            paused += usize::from(stood.paused.is_some());
+            if verdict == "FAILS" && stood.paused.is_none() {
+                failures += 1;
+            }
+        }
+        let fastest = rows[..48].iter().map(|r| r.fastest).fold(0.0, f64::max);
+        println!(
+            "{gate}: {failures} of 48 fail without a pause, {paused} of 64 paused, {fastest:.3} kt at most in the 48"
+        );
+        failures
+    }
+
+    /// Gate W2's worst wind for a few seconds, on the players' airplane and on M7's ground: a start stays
+    /// where it was put, and one that begins at the wind's speed doesn't (gate W8).
+    #[test]
+    fn a_runway_start_stays_put_in_wind() {
+        let cold = SystemsInitialCondition::ColdAndDark;
+        for (model, condition) in [Model::Systems, Model::M7GroundWind]
+            .into_iter()
+            .flat_map(|m| [SystemsInitialCondition::Running, cold].map(|c| (m, c)))
+        {
+            let stood = left_standing(model, false, (25.0, -40.0, condition), 4.0);
+            assert!(stood.still() && stood.paused.is_none(), "{model:?}, {condition:?}: {stood:?}");
+        }
+        let slid = left_standing(Model::Systems, true, (25.0, -40.0, cold), 4.0);
+        assert!(!slid.still() && slid.far > 10.0, "{slid:?}");
+    }
+
+    #[test]
+    #[ignore = "gates W2 and W9, 128 flights of 30 s: by hand, in release"]
+    fn w2_and_w9_a_start_stands_in_wind_on_a_runway() {
+        let failures =
+            [("W2", Model::Systems), ("W9", Model::M7GroundWind)].map(|(g, m)| stands_in_wind(g, m));
+        assert_eq!(failures, [0, 0], "past the limits without a pause");
+    }
+
+    #[test]
+    #[ignore = "what a start moving with the wind did, the note's six rows: by hand, in release"]
+    fn a_start_that_moves_with_the_wind_slides() {
+        use SystemsInitialCondition::{ColdAndDark, Running};
+        for (kt, off, condition) in [
+            (5.0, 0.0, Running),
+            (10.0, 0.0, Running),
+            (25.0, 0.0, Running),
+            (25.0, 0.0, ColdAndDark),
+            (25.0, 120.0, ColdAndDark),
+            (25.0, 180.0, Running),
+        ] {
+            let slid = left_standing(Model::Systems, true, (kt, off, condition), 30.0);
+            println!("{kt} kt from {off} off the nose, {condition:?}: {slid:?}");
+        }
     }
 
     #[test]
