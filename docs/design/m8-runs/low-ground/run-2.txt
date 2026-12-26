@@ -1,0 +1,348 @@
+# low_ground.rs at c688f178 with WorldCover (v200, 2021), the same tiles as run 1 and the second pick's.
+low	12NC	-0.5	taxiways	km2 36.3	called water 17.49: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.05: in the field 0.00, within 50 m of map water 0.03, 200 m 0.05	grass on map water km2 3.23
+cover low	12NC	map water 17.43 km2: water 100.0%, wetland 0.0%, no data -0.0%	would turn to grass 0.05 km2: water 90.9%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.017 km2
+low	1AA1	-1.3	runways only	km2 23.9	called water 17.21: map water 94.3%, seasonal 0.0%, land 5.7%	land km2 0.98: in the field 0.00, within 50 m of map water 0.15, 200 m 0.54	grass on map water km2 0.66
+cover low	1AA1	map water 16.23 km2: water 99.7%, wetland 0.2%, no data -0.0%	would turn to grass 0.98 km2: water 8.4%, wetland 90.7%, no data -0.0%	its water over 50 m from the map's: 0.023 km2
+low	65LA	0.0	taxiways	km2 27.0	called water 20.89: map water 3.4%, seasonal 0.0%, land 96.6%	land km2 20.18: in the field 0.00, within 50 m of map water 1.50, 200 m 8.11	grass on map water km2 1.04
+cover low	65LA	map water 0.72 km2: water 61.2%, wetland 9.2%, no data -0.0%	would turn to grass 20.18 km2: water 0.4%, wetland 0.6%, no data -0.0%	its water over 50 m from the map's: 0.026 km2
+low	BGMQ	-11.7	taxiways	km2 20.7	called water 14.06: map water 82.1%, seasonal 0.0%, land 17.9%	land km2 2.51: in the field 0.02, within 50 m of map water 1.81, 200 m 2.49	grass on map water km2 0.23
+cover low	BGMQ	map water 11.54 km2: water 97.9%, wetland 0.0%, no data -0.0%	would turn to grass 2.51 km2: water 18.6%, wetland 0.4%, no data -0.0%	its water over 50 m from the map's: 0.004 km2
+low	CN-0316	-1.0	taxiways	km2 39.4	called water 18.49: map water 95.9%, seasonal 0.0%, land 4.1%	land km2 0.75: in the field 0.03, within 50 m of map water 0.09, 200 m 0.43	grass on map water km2 4.99
+cover low	CN-0316	map water 17.73 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.75 km2: water 22.4%, wetland 4.0%, no data -0.0%	its water over 50 m from the map's: 0.154 km2
+low	CN95	-7.6	runways only	km2 33.5	called water 19.80: map water 2.5%, seasonal 0.0%, land 97.5%	land km2 19.29: in the field 0.00, within 50 m of map water 0.34, 200 m 2.79	grass on map water km2 6.42
+cover low	CN95	map water 0.50 km2: water 97.3%, wetland -0.0%, no data -0.0%	would turn to grass 19.29 km2: water 0.3%, wetland 0.9%, no data -0.0%	its water over 50 m from the map's: 0.014 km2
+low	CYBB	-21.4	taxiways	km2 28.9	called water 12.72: map water 43.6%, seasonal 0.0%, land 56.4%	land km2 7.18: in the field 0.01, within 50 m of map water 1.44, 200 m 5.75	grass on map water km2 0.62
+cover low	CYBB	map water 5.54 km2: water 97.2%, wetland 0.2%, no data -0.0%	would turn to grass 7.18 km2: water 5.0%, wetland 5.2%, no data -0.0%	its water over 50 m from the map's: 0.056 km2
+low	CYBK	-39.3	taxiways	km2 22.5	called water 16.56: map water 60.6%, seasonal 0.0%, land 39.4%	land km2 6.52: in the field 0.06, within 50 m of map water 0.35, 200 m 1.60	grass on map water km2 0.06
+cover low	CYBK	map water 10.04 km2: water 99.3%, wetland 0.2%, no data -0.0%	would turn to grass 6.52 km2: water 0.4%, wetland 33.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	CYCB	-12.4	taxiways	km2 27.4	called water 25.74: map water 31.4%, seasonal 0.0%, land 68.6%	land km2 17.66: in the field 0.06, within 50 m of map water 4.03, 200 m 14.01	grass on map water km2 0.03
+cover low	CYCB	map water 8.07 km2: water 97.0%, wetland 1.6%, no data -0.0%	would turn to grass 17.67 km2: water 6.6%, wetland 33.2%, no data -0.0%	its water over 50 m from the map's: 0.360 km2
+low	CYCO	-8.7	taxiways	km2 25.6	called water 17.21: map water 50.5%, seasonal 0.0%, land 49.5%	land km2 8.53: in the field 0.00, within 50 m of map water 1.26, 200 m 5.01	grass on map water km2 0.17
+cover low	CYCO	map water 8.68 km2: water 95.1%, wetland 3.8%, no data -0.0%	would turn to grass 8.53 km2: water 5.1%, wetland 50.0%, no data -0.0%	its water over 50 m from the map's: 0.134 km2
+low	CYEK	-40.0	taxiways	km2 28.0	called water 27.55: map water 53.6%, seasonal 0.3%, land 46.1%	land km2 12.70: in the field 0.01, within 50 m of map water 3.42, 200 m 9.95	grass on map water km2 0.05
+cover low	CYEK	map water 14.77 km2: water 89.0%, wetland 8.4%, no data -0.0%	would turn to grass 12.78 km2: water 9.7%, wetland 47.7%, no data -0.0%	its water over 50 m from the map's: 0.451 km2
+low	CYIK	-1.2	taxiways	km2 25.7	called water 19.77: map water 87.7%, seasonal 0.0%, land 12.3%	land km2 2.43: in the field 0.00, within 50 m of map water 0.58, 200 m 1.94	grass on map water km2 0.13
+cover low	CYIK	map water 17.34 km2: water 99.7%, wetland -0.0%, no data -0.0%	would turn to grass 2.43 km2: water 13.7%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.047 km2
+low	CYKO	-23.9	taxiways	km2 28.5	called water 19.19: map water 15.7%, seasonal 0.0%, land 84.3%	land km2 16.18: in the field 0.01, within 50 m of map water 0.88, 200 m 4.04	grass on map water km2 0.00
+cover low	CYKO	map water 3.01 km2: water 96.9%, wetland 1.3%, no data -0.0%	would turn to grass 16.18 km2: water 7.8%, wetland 22.6%, no data -0.0%	its water over 50 m from the map's: 1.038 km2
+low	CYPC	-4.9	taxiways	km2 18.6	called water 18.07: map water 77.8%, seasonal 0.0%, land 22.2%	land km2 4.02: in the field 0.18, within 50 m of map water 0.73, 200 m 2.45	grass on map water km2 0.29
+cover low	CYPC	map water 14.05 km2: water 99.9%, wetland 0.0%, no data -0.0%	would turn to grass 4.02 km2: water 29.5%, wetland 48.5%, no data -0.0%	its water over 50 m from the map's: 0.918 km2
+low	CYPX	-19.3	taxiways	km2 22.4	called water 21.71: map water 33.7%, seasonal 0.2%, land 66.1%	land km2 14.36: in the field 0.00, within 50 m of map water 3.03, 200 m 12.36	grass on map water km2 0.01
+cover low	CYPX	map water 7.32 km2: water 92.8%, wetland 4.0%, no data -0.0%	would turn to grass 14.39 km2: water 2.2%, wetland 28.6%, no data -0.0%	its water over 50 m from the map's: 0.030 km2
+low	CYRT	-19.8	taxiways	km2 31.3	called water 29.58: map water 39.9%, seasonal 0.0%, land 60.0%	land km2 17.76: in the field 0.11, within 50 m of map water 3.41, 200 m 12.07	grass on map water km2 0.77
+cover low	CYRT	map water 11.81 km2: water 97.2%, wetland 0.8%, no data -0.0%	would turn to grass 17.77 km2: water 5.4%, wetland 17.5%, no data -0.0%	its water over 50 m from the map's: 0.177 km2
+low	CYUB	-4.1	taxiways	km2 26.6	called water 25.30: map water 72.1%, seasonal 0.0%, land 27.9%	land km2 7.06: in the field 0.00, within 50 m of map water 3.09, 200 m 6.60	grass on map water km2 0.17
+cover low	CYUB	map water 18.24 km2: water 99.4%, wetland 0.2%, no data -0.0%	would turn to grass 7.06 km2: water 15.8%, wetland 22.8%, no data -0.0%	its water over 50 m from the map's: 0.150 km2
+low	CYUT	-20.1	taxiways	km2 19.0	called water 16.15: map water 70.9%, seasonal 0.0%, land 29.1%	land km2 4.70: in the field 0.00, within 50 m of map water 1.59, 200 m 4.31	grass on map water km2 0.12
+cover low	CYUT	map water 11.45 km2: water 97.7%, wetland 0.0%, no data -0.0%	would turn to grass 4.70 km2: water 7.2%, wetland 0.6%, no data -0.0%	its water over 50 m from the map's: 0.018 km2
+low	CYUX	-18.7	runways only	km2 23.6	called water 22.98: map water 46.8%, seasonal 0.5%, land 52.7%	land km2 12.10: in the field 0.00, within 50 m of map water 2.30, 200 m 8.63	grass on map water km2 0.01
+cover low	CYUX	map water 10.77 km2: water 95.8%, wetland 2.7%, no data -0.0%	would turn to grass 12.22 km2: water 11.1%, wetland 53.5%, no data -0.0%	its water over 50 m from the map's: 0.554 km2
+low	CYYH	-10.5	runways only	km2 18.3	called water 15.09: map water 33.1%, seasonal 0.0%, land 66.9%	land km2 10.09: in the field 0.04, within 50 m of map water 3.01, 200 m 8.65	grass on map water km2 0.20
+cover low	CYYH	map water 5.00 km2: water 96.1%, wetland 1.7%, no data -0.0%	would turn to grass 10.09 km2: water 8.0%, wetland 21.6%, no data -0.0%	its water over 50 m from the map's: 0.164 km2
+low	EHAM	-4.3	taxiways	km2 141.2	called water 109.83: map water 8.1%, seasonal 0.0%, land 91.9%	land km2 100.89: in the field 7.63, within 50 m of map water 28.55, 200 m 82.68	grass on map water km2 1.99
+cover low	EHAM	map water 8.94 km2: water 39.8%, wetland 6.8%, no data -0.0%	would turn to grass 100.89 km2: water 0.3%, wetland 0.8%, no data -0.0%	its water over 50 m from the map's: 0.041 km2
+low	EHLE	-3.7	taxiways	km2 35.6	called water 33.50: map water 2.2%, seasonal 0.0%, land 97.8%	land km2 32.75: in the field 0.98, within 50 m of map water 2.48, 200 m 13.04	grass on map water km2 0.01
+cover low	EHLE	map water 0.75 km2: water 36.5%, wetland 2.1%, no data -0.0%	would turn to grass 32.75 km2: water 0.1%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.002 km2
+low	EHOW	-3.1	taxiways	km2 25.8	called water 23.36: map water 10.6%, seasonal 0.0%, land 89.4%	land km2 20.89: in the field 0.01, within 50 m of map water 1.37, 200 m 5.77	grass on map water km2 0.03
+cover low	EHOW	map water 2.47 km2: water 91.4%, wetland 2.0%, no data -0.0%	would turn to grass 20.89 km2: water 0.2%, wetland 0.1%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	EHRD	-4.6	taxiways	km2 36.4	called water 28.24: map water 9.7%, seasonal 0.0%, land 90.3%	land km2 25.50: in the field 0.99, within 50 m of map water 12.30, 200 m 24.85	grass on map water km2 0.44
+cover low	EHRD	map water 2.74 km2: water 22.0%, wetland 7.9%, no data -0.0%	would turn to grass 25.50 km2: water 0.2%, wetland 0.7%, no data -0.0%	its water over 50 m from the map's: 0.019 km2
+low	EKAE	-4.7	taxiways	km2 31.8	called water 13.36: map water 53.8%, seasonal 0.0%, land 46.2%	land km2 6.17: in the field 0.00, within 50 m of map water 0.37, 200 m 1.83	grass on map water km2 2.82
+cover low	EKAE	map water 7.19 km2: water 99.6%, wetland 0.3%, no data -0.0%	would turn to grass 6.17 km2: water 0.2%, wetland 3.5%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	EKKL	-0.7	taxiways	km2 22.8	called water 7.03: map water 34.8%, seasonal 0.0%, land 65.2%	land km2 4.58: in the field 0.01, within 50 m of map water 0.66, 200 m 2.77	grass on map water km2 0.78
+cover low	EKKL	map water 2.45 km2: water 95.1%, wetland 3.7%, no data -0.0%	would turn to grass 4.58 km2: water 0.5%, wetland 18.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	EPDA	-1.7	taxiways	km2 24.4	called water 18.80: map water 32.6%, seasonal 0.0%, land 67.4%	land km2 12.67: in the field 0.52, within 50 m of map water 0.23, 200 m 0.92	grass on map water km2 0.05
+cover low	EPDA	map water 6.13 km2: water 99.3%, wetland 0.2%, no data -0.0%	would turn to grass 12.67 km2: water 0.1%, wetland 3.4%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+low	FJDG	-1.4	taxiways	km2 53.0	called water 37.64: map water 98.9%, seasonal 0.0%, land 1.1%	land km2 0.41: in the field 0.25, within 50 m of map water 0.03, 200 m 0.16	grass on map water km2 7.84
+cover low	FJDG	map water 37.23 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.41 km2: water 3.5%, wetland 24.7%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+low	FR-0642	-0.3	runways only	km2 28.3	called water 1.11: map water 2.8%, seasonal 0.0%, land 97.2%	land km2 1.08: in the field 0.00, within 50 m of map water 0.07, 200 m 0.52	grass on map water km2 1.73
+cover low	FR-0642	map water 0.03 km2: water 80.5%, wetland 17.1%, no data -0.0%	would turn to grass 1.08 km2: water 0.3%, wetland 0.6%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+low	FR-0821	0.0	runways only	km2 28.5	called water 19.81: map water 95.4%, seasonal 0.1%, land 4.6%	land km2 0.91: in the field 0.00, within 50 m of map water 0.45, 200 m 0.85	grass on map water km2 0.76
+cover low	FR-0821	map water 18.89 km2: water 99.2%, wetland 0.7%, no data -0.0%	would turn to grass 0.92 km2: water 12.8%, wetland 14.8%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	HE11	-28.4	taxiways	km2 40.5	called water 39.27: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 39.26: in the field 0.07, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.00
+cover low	HE11	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 39.27 km2: water 0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.007 km2
+low	HE30	-9.2	taxiways	km2 54.4	called water 11.66: map water 0.1%, seasonal 0.0%, land 99.9%	land km2 11.65: in the field 1.92, within 50 m of map water 0.01, 200 m 0.05	grass on map water km2 0.03
+cover low	HE30	map water 0.01 km2: water 66.7%, wetland -0.0%, no data -0.0%	would turn to grass 11.66 km2: water 12.7%, wetland 1.9%, no data -0.0%	its water over 50 m from the map's: 1.474 km2
+low	HL58	-1.9	runways only	km2 26.5	called water 16.24: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 16.24: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.00
+cover low	HL58	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 16.24 km2: water 0.2%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.030 km2
+low	HL80	-0.3	taxiways	km2 39.9	called water 9.11: map water 71.5%, seasonal 0.0%, land 28.5%	land km2 2.60: in the field 0.17, within 50 m of map water 0.08, 200 m 0.27	grass on map water km2 1.38
+cover low	HL80	map water 6.51 km2: water 99.8%, wetland -0.0%, no data -0.0%	would turn to grass 2.60 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	HLZU	-0.7	taxiways	km2 39.7	called water 23.78: map water 67.0%, seasonal 0.0%, land 33.0%	land km2 7.85: in the field 0.00, within 50 m of map water 0.06, 200 m 0.41	grass on map water km2 1.68
+cover low	HLZU	map water 15.93 km2: water 99.9%, wetland -0.0%, no data -0.0%	would turn to grass 7.85 km2: water 1.3%, wetland 0.4%, no data -0.0%	its water over 50 m from the map's: 0.093 km2
+low	HLZW	-0.4	taxiways	km2 37.9	called water 22.14: map water 0.9%, seasonal 0.0%, land 99.1%	land km2 21.95: in the field 1.17, within 50 m of map water 0.00, 200 m 0.07	grass on map water km2 0.18
+cover low	HLZW	map water 0.20 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 21.95 km2: water 0.0%, wetland 0.9%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	IT-0129	-5.5	runways only	km2 26.4	called water 24.44: map water 28.8%, seasonal 0.0%, land 71.2%	land km2 17.40: in the field 0.00, within 50 m of map water 1.99, 200 m 6.87	grass on map water km2 0.28
+cover low	IT-0129	map water 7.04 km2: water 92.5%, wetland 5.8%, no data -0.0%	would turn to grass 17.40 km2: water 2.7%, wetland 5.4%, no data -0.0%	its water over 50 m from the map's: 0.057 km2
+low	K1B2	-4.7	taxiways	km2 40.5	called water 22.90: map water 76.9%, seasonal 0.0%, land 23.1%	land km2 5.30: in the field 0.43, within 50 m of map water 0.81, 200 m 2.86	grass on map water km2 2.22
+cover low	K1B2	map water 17.60 km2: water 99.7%, wetland 0.1%, no data -0.0%	would turn to grass 5.30 km2: water 3.9%, wetland 8.6%, no data -0.0%	its water over 50 m from the map's: 0.022 km2
+low	K66Y	-1.7	taxiways	km2 26.7	called water 6.86: map water 55.9%, seasonal 0.0%, land 44.1%	land km2 3.02: in the field 0.00, within 50 m of map water 0.68, 200 m 1.99	grass on map water km2 2.22
+cover low	K66Y	map water 3.84 km2: water 94.3%, wetland 5.3%, no data -0.0%	would turn to grass 3.02 km2: water 0.3%, wetland 96.0%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+low	KBWC	-40.4	taxiways	km2 25.3	called water 24.76: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 24.76: in the field 0.16, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.00
+cover low	KBWC	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 24.76 km2: water 0.4%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.104 km2
+low	KCLR	-56.3	taxiways	km2 37.8	called water 37.39: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 37.39: in the field 0.36, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.00
+cover low	KCLR	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 37.39 km2: water 1.0%, wetland 0.1%, no data -0.0%	its water over 50 m from the map's: 0.364 km2
+low	KCXL	-1.7	taxiways	km2 38.2	called water 13.07: map water 0.0%, seasonal 0.2%, land 99.8%	land km2 13.04: in the field 0.06, within 50 m of map water 0.02, 200 m 0.17	grass on map water km2 0.02
+cover low	KCXL	map water 0.01 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 13.06 km2: water 0.6%, wetland 0.3%, no data -0.0%	its water over 50 m from the map's: 0.081 km2
+low	KGAO	-0.8	taxiways	km2 36.3	called water 20.64: map water 3.9%, seasonal 0.0%, land 96.1%	land km2 19.83: in the field 0.00, within 50 m of map water 0.31, 200 m 2.97	grass on map water km2 2.27
+cover low	KGAO	map water 0.81 km2: water 84.4%, wetland 5.2%, no data -0.0%	would turn to grass 19.83 km2: water 1.0%, wetland 4.8%, no data -0.0%	its water over 50 m from the map's: 0.180 km2
+low	KIPL	-16.8	taxiways	km2 38.0	called water 36.97: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 36.97: in the field 0.43, within 50 m of map water 0.01, 200 m 0.12	grass on map water km2 0.00
+cover low	KIPL	map water 0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 36.97 km2: water 0.2%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.073 km2
+low	KL06	-66.5	taxiways	km2 34.8	called water 32.19: map water 0.1%, seasonal 0.0%, land 99.9%	land km2 32.15: in the field 0.18, within 50 m of map water 0.09, 200 m 0.74	grass on map water km2 0.00
+cover low	KL06	map water 0.04 km2: water 57.1%, wetland -0.0%, no data -0.0%	would turn to grass 32.15 km2: water 0.0%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.002 km2
+low	KL09	-1.7	taxiways	km2 34.7	called water 9.40: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 9.40: in the field 0.00, within 50 m of map water 0.01, 200 m 0.15	grass on map water km2 0.00
+cover low	KL09	map water 0.00 km2: water 33.3%, wetland -0.0%, no data -0.0%	would turn to grass 9.40 km2: water 0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.002 km2
+low	KMSY	-0.9	taxiways	km2 71.9	called water 27.65: map water 5.2%, seasonal 0.0%, land 94.8%	land km2 26.21: in the field 1.80, within 50 m of map water 1.56, 200 m 8.62	grass on map water km2 8.00
+cover low	KMSY	map water 1.44 km2: water 44.4%, wetland 22.9%, no data -0.0%	would turn to grass 26.21 km2: water 0.3%, wetland 1.0%, no data -0.0%	its water over 50 m from the map's: 0.023 km2
+low	KNBG	-0.8	taxiways	km2 72.1	called water 30.47: map water 2.4%, seasonal 0.0%, land 97.6%	land km2 29.74: in the field 0.00, within 50 m of map water 1.28, 200 m 7.45	grass on map water km2 9.15
+cover low	KNBG	map water 0.73 km2: water 46.5%, wetland 12.7%, no data -0.0%	would turn to grass 29.74 km2: water 0.5%, wetland 1.6%, no data -0.0%	its water over 50 m from the map's: 0.132 km2
+low	KNJK	-14.7	taxiways	km2 67.7	called water 65.81: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 65.78: in the field 3.06, within 50 m of map water 0.02, 200 m 0.19	grass on map water km2 0.00
+cover low	KNJK	map water 0.01 km2: water 25.0%, wetland -0.0%, no data -0.0%	would turn to grass 65.80 km2: water 0.2%, wetland 0.1%, no data -0.0%	its water over 50 m from the map's: 0.119 km2
+low	KSAS	-37.8	taxiways	km2 37.7	called water 34.96: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 34.96: in the field 0.02, within 50 m of map water 0.00, 200 m 0.03	grass on map water km2 0.00
+cover low	KSAS	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 34.96 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	KTRM	-41.0	taxiways	km2 49.8	called water 48.23: map water 0.2%, seasonal 0.0%, land 99.8%	land km2 48.16: in the field 6.81, within 50 m of map water 0.20, 200 m 1.97	grass on map water km2 0.00
+cover low	KTRM	map water 0.07 km2: water 37.5%, wetland -0.0%, no data -0.0%	would turn to grass 48.16 km2: water 0.2%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.105 km2
+low	LGEP	-1.9	runways only	km2 22.5	called water 11.16: map water 3.4%, seasonal 0.0%, land 96.6%	land km2 10.79: in the field 0.00, within 50 m of map water 0.17, 200 m 1.24	grass on map water km2 0.04
+cover low	LGEP	map water 0.37 km2: water 88.7%, wetland 3.4%, no data -0.0%	would turn to grass 10.79 km2: water 0.0%, wetland 6.6%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	LIDR	-1.2	taxiways	km2 27.5	called water 23.86: map water 7.3%, seasonal 0.0%, land 92.7%	land km2 22.13: in the field 0.29, within 50 m of map water 0.71, 200 m 4.02	grass on map water km2 0.00
+cover low	LIDR	map water 1.73 km2: water 96.9%, wetland 0.3%, no data -0.0%	would turn to grass 22.13 km2: water 0.7%, wetland 0.2%, no data -0.0%	its water over 50 m from the map's: 0.052 km2
+low	LIDV	-1.0	taxiways	km2 27.1	called water 3.43: map water 0.4%, seasonal 0.0%, land 99.6%	land km2 3.42: in the field 0.00, within 50 m of map water 0.06, 200 m 0.48	grass on map water km2 0.17
+cover low	LIDV	map water 0.01 km2: water -0.0%, wetland 16.7%, no data -0.0%	would turn to grass 3.42 km2: water -0.0%, wetland 0.8%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	LLEY	-59.5	taxiways	km2 26.6	called water 25.30: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 25.29: in the field 0.00, within 50 m of map water 0.03, 200 m 0.31	grass on map water km2 0.00
+cover low	LLEY	map water 0.01 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 25.29 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	LLMZ	-379.8	taxiways	km2 39.3	called water 38.72: map water 2.5%, seasonal 0.0%, land 97.4%	land km2 37.73: in the field 0.00, within 50 m of map water 0.33, 200 m 1.64	grass on map water km2 0.00
+cover low	LLMZ	map water 0.98 km2: water 96.7%, wetland -0.0%, no data -0.0%	would turn to grass 37.74 km2: water 1.3%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.234 km2
+low	LTCB	0.0	taxiways	km2 41.0	called water 25.14: map water 95.0%, seasonal 0.0%, land 5.0%	land km2 1.26: in the field 1.03, within 50 m of map water 0.40, 200 m 0.94	grass on map water km2 0.18
+cover low	LTCB	map water 23.88 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 1.26 km2: water 23.7%, wetland 0.2%, no data -0.0%	its water over 50 m from the map's: 0.021 km2
+low	MYCA	-0.8	taxiways	km2 39.6	called water 13.24: map water 91.6%, seasonal 0.0%, land 8.4%	land km2 1.12: in the field 0.00, within 50 m of map water 0.14, 200 m 0.34	grass on map water km2 2.93
+cover low	MYCA	map water 12.12 km2: water 99.7%, wetland 0.1%, no data -0.0%	would turn to grass 1.12 km2: water 0.6%, wetland 13.9%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	OI1C	-21.2	runways only	km2 34.5	called water 34.11: map water 0.2%, seasonal 0.0%, land 99.8%	land km2 34.05: in the field 0.00, within 50 m of map water 0.04, 200 m 0.29	grass on map water km2 0.03
+cover low	OI1C	map water 0.06 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 34.05 km2: water 0.1%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.033 km2
+low	OIGG	-16.2	taxiways	km2 45.4	called water 44.35: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 44.34: in the field 1.20, within 50 m of map water 0.01, 200 m 0.14	grass on map water km2 0.00
+cover low	OIGG	map water 0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 44.34 km2: water 0.0%, wetland 2.7%, no data -0.0%	its water over 50 m from the map's: 0.021 km2
+low	OING	-15.2	taxiways	km2 61.2	called water 49.15: map water 0.8%, seasonal 0.0%, land 99.2%	land km2 48.77: in the field 1.20, within 50 m of map water 0.14, 200 m 0.73	grass on map water km2 0.00
+cover low	OING	map water 0.38 km2: water 71.2%, wetland 9.8%, no data -0.0%	would turn to grass 48.77 km2: water 0.2%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.074 km2
+low	OINJ	-21.4	taxiways	km2 34.7	called water 34.29: map water 52.7%, seasonal 0.0%, land 47.3%	land km2 16.22: in the field 0.00, within 50 m of map water 0.27, 200 m 1.53	grass on map water km2 0.00
+cover low	OINJ	map water 18.07 km2: water 100.0%, wetland 0.0%, no data -0.0%	would turn to grass 16.23 km2: water 5.6%, wetland 2.9%, no data -0.0%	its water over 50 m from the map's: 0.673 km2
+low	OINN	-21.6	taxiways	km2 46.2	called water 31.77: map water 37.4%, seasonal 0.0%, land 62.6%	land km2 19.89: in the field 0.21, within 50 m of map water 0.53, 200 m 2.51	grass on map water km2 0.07
+cover low	OINN	map water 11.88 km2: water 99.2%, wetland 0.0%, no data -0.0%	would turn to grass 19.89 km2: water 3.0%, wetland 0.5%, no data -0.0%	its water over 50 m from the map's: 0.328 km2
+low	OINR	-21.3	taxiways	km2 45.9	called water 33.76: map water 57.1%, seasonal 0.0%, land 42.9%	land km2 14.48: in the field 0.14, within 50 m of map water 0.31, 200 m 1.40	grass on map water km2 0.02
+cover low	OINR	map water 19.29 km2: water 99.9%, wetland 0.0%, no data -0.0%	would turn to grass 14.48 km2: water 1.7%, wetland 0.5%, no data -0.0%	its water over 50 m from the map's: 0.058 km2
+low	OMAS	0.0	taxiways	km2 44.2	called water 38.41: map water 95.8%, seasonal 0.0%, land 4.2%	land km2 1.60: in the field 0.07, within 50 m of map water 0.28, 200 m 0.93	grass on map water km2 2.05
+cover low	OMAS	map water 36.81 km2: water 99.9%, wetland -0.0%, no data -0.0%	would turn to grass 1.60 km2: water 19.7%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.248 km2
+low	OMRS	-7.5	taxiways	km2 29.1	called water 5.94: map water 18.7%, seasonal 0.0%, land 81.3%	land km2 4.83: in the field 0.21, within 50 m of map water 0.30, 200 m 0.95	grass on map water km2 0.67
+cover low	OMRS	map water 1.11 km2: water 17.6%, wetland 73.2%, no data -0.0%	would turn to grass 4.83 km2: water 0.8%, wetland 1.4%, no data -0.0%	its water over 50 m from the map's: 0.030 km2
+low	RJBK	-0.3	taxiways	km2 36.5	called water 15.00: map water 48.0%, seasonal 0.0%, land 52.0%	land km2 7.80: in the field 0.10, within 50 m of map water 0.80, 200 m 3.39	grass on map water km2 4.33
+cover low	RJBK	map water 7.19 km2: water 98.5%, wetland -0.0%, no data -0.0%	would turn to grass 7.81 km2: water 0.8%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.002 km2
+low	RJOF	-1.7	taxiways	km2 24.7	called water 7.63: map water 6.2%, seasonal 0.0%, land 93.8%	land km2 7.16: in the field 0.00, within 50 m of map water 0.40, 200 m 2.02	grass on map water km2 0.62
+cover low	RJOF	map water 0.47 km2: water 81.1%, wetland 0.4%, no data -0.0%	would turn to grass 7.16 km2: water 0.3%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.002 km2
+low	RJOI	-1.3	taxiways	km2 49.2	called water 31.23: map water 88.6%, seasonal 0.0%, land 11.4%	land km2 3.57: in the field 0.01, within 50 m of map water 0.43, 200 m 1.28	grass on map water km2 3.40
+cover low	RJOI	map water 27.66 km2: water 99.9%, wetland 0.0%, no data -0.0%	would turn to grass 3.57 km2: water 2.4%, wetland 0.2%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+low	RKPE	-5.0	taxiways	km2 24.0	called water 3.48: map water 94.7%, seasonal 0.0%, land 5.3%	land km2 0.18: in the field 0.01, within 50 m of map water 0.07, 200 m 0.16	grass on map water km2 2.58
+cover low	RKPE	map water 3.29 km2: water 99.6%, wetland -0.0%, no data -0.0%	would turn to grass 0.18 km2: water 6.9%, wetland 2.1%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+low	RKSI	0.0	taxiways	km2 94.3	called water 27.09: map water 73.2%, seasonal 0.0%, land 26.8%	land km2 7.26: in the field 2.90, within 50 m of map water 0.46, 200 m 2.04	grass on map water km2 10.25
+cover low	RKSI	map water 19.83 km2: water 99.1%, wetland 0.0%, no data -0.0%	would turn to grass 7.27 km2: water 0.3%, wetland 0.7%, no data -0.0%	its water over 50 m from the map's: 0.011 km2
+low	RPMG	0.0	taxiways	km2 35.1	called water 18.76: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.01: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 3.77
+cover low	RPMG	map water 18.75 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.01 km2: water 25.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.003 km2
+low	SEMX	-0.2	runways only	km2 23.9	called water 7.18: map water 37.3%, seasonal 0.0%, land 62.7%	land km2 4.50: in the field 0.00, within 50 m of map water 0.74, 200 m 1.91	grass on map water km2 3.40
+cover low	SEMX	map water 2.68 km2: water 88.8%, wetland 4.7%, no data -0.0%	would turn to grass 4.50 km2: water 77.8%, wetland 13.1%, no data -0.0%	its water over 50 m from the map's: 3.060 km2
+low	UATG	-22.3	taxiways	km2 41.6	called water 40.42: map water 0.5%, seasonal 0.0%, land 99.5%	land km2 40.20: in the field 2.54, within 50 m of map water 0.64, 200 m 4.00	grass on map water km2 0.00
+cover low	UATG	map water 0.21 km2: water 35.4%, wetland 38.9%, no data -0.0%	would turn to grass 40.21 km2: water 0.1%, wetland 0.7%, no data -0.0%	its water over 50 m from the map's: 0.022 km2
+low	UATZ	-25.3	taxiways	km2 34.3	called water 33.78: map water 2.5%, seasonal 0.0%, land 97.5%	land km2 32.93: in the field 0.18, within 50 m of map water 0.22, 200 m 1.28	grass on map water km2 0.00
+cover low	UATZ	map water 0.86 km2: water 45.3%, wetland 15.3%, no data -0.0%	would turn to grass 32.93 km2: water 0.1%, wetland 0.1%, no data -0.0%	its water over 50 m from the map's: 0.004 km2
+low	UBBI	-7.8	taxiways	km2 41.4	called water 31.82: map water 6.3%, seasonal 0.0%, land 93.7%	land km2 29.80: in the field 0.00, within 50 m of map water 0.30, 200 m 2.02	grass on map water km2 0.04
+cover low	UBBI	map water 2.02 km2: water 97.7%, wetland 0.4%, no data -0.0%	would turn to grass 29.80 km2: water 0.3%, wetland 0.8%, no data -0.0%	its water over 50 m from the map's: 0.056 km2
+low	UB14	-6.8	taxiways	km2 41.8	called water 40.85: map water 0.5%, seasonal 0.0%, land 99.5%	land km2 40.64: in the field 4.13, within 50 m of map water 0.27, 200 m 1.59	grass on map water km2 0.00
+cover low	UB14	map water 0.21 km2: water 48.1%, wetland 29.9%, no data -0.0%	would turn to grass 40.64 km2: water 0.1%, wetland 0.1%, no data -0.0%	its water over 50 m from the map's: 0.022 km2
+low	UBBB	-7.0	taxiways	km2 69.3	called water 33.93: map water 0.1%, seasonal 0.0%, land 99.9%	land km2 33.91: in the field 10.14, within 50 m of map water 0.04, 200 m 0.49	grass on map water km2 0.07
+cover low	UBBB	map water 0.02 km2: water 16.7%, wetland -0.0%, no data -0.0%	would turn to grass 33.91 km2: water 0.1%, wetland 7.8%, no data -0.0%	its water over 50 m from the map's: 0.043 km2
+low	UBBL	-19.8	taxiways	km2 43.7	called water 40.39: map water 0.9%, seasonal 0.0%, land 99.1%	land km2 40.01: in the field 0.55, within 50 m of map water 0.22, 200 m 1.46	grass on map water km2 0.00
+cover low	UBBL	map water 0.38 km2: water 75.6%, wetland 13.3%, no data -0.0%	would turn to grass 40.01 km2: water 0.3%, wetland 0.3%, no data -0.0%	its water over 50 m from the map's: 0.094 km2
+low	UEST	-0.6	taxiways	km2 23.7	called water 12.06: map water 40.3%, seasonal 0.0%, land 59.7%	land km2 7.20: in the field 0.13, within 50 m of map water 1.45, 200 m 4.62	grass on map water km2 0.15
+cover low	UEST	map water 4.86 km2: water 95.5%, wetland 4.2%, no data -0.0%	would turn to grass 7.20 km2: water 3.1%, wetland 93.8%, no data -0.0%	its water over 50 m from the map's: 0.020 km2
+low	UOHH	-0.4	taxiways	km2 31.0	called water 15.65: map water 56.3%, seasonal 0.0%, land 43.7%	land km2 6.83: in the field 0.64, within 50 m of map water 1.04, 200 m 3.55	grass on map water km2 0.35
+cover low	UOHH	map water 8.81 km2: water 95.4%, wetland 1.1%, no data -0.0%	would turn to grass 6.83 km2: water 4.3%, wetland 50.7%, no data -0.0%	its water over 50 m from the map's: 0.060 km2
+low	URWA	-22.6	taxiways	km2 34.3	called water 33.08: map water 3.3%, seasonal 0.0%, land 96.7%	land km2 31.98: in the field 3.26, within 50 m of map water 0.49, 200 m 2.57	grass on map water km2 0.00
+cover low	URWA	map water 1.09 km2: water 94.0%, wetland 0.5%, no data -0.0%	would turn to grass 31.98 km2: water 0.4%, wetland 3.7%, no data -0.0%	its water over 50 m from the map's: 0.028 km2
+low	USDB	-7.9	taxiways	km2 38.1	called water 37.11: map water 21.0%, seasonal 2.8%, land 76.2%	land km2 28.28: in the field 0.23, within 50 m of map water 2.04, 200 m 9.03	grass on map water km2 0.01
+cover low	USDB	map water 7.80 km2: water 97.9%, wetland 2.1%, no data -0.0%	would turn to grass 29.30 km2: water 4.5%, wetland 91.3%, no data -0.0%	its water over 50 m from the map's: 0.854 km2
+low	USMM	-3.1	taxiways	km2 36.2	called water 28.87: map water 2.9%, seasonal 0.0%, land 97.1%	land km2 28.02: in the field 1.24, within 50 m of map water 1.83, 200 m 6.26	grass on map water km2 0.00
+cover low	USMM	map water 0.85 km2: water 54.7%, wetland 10.2%, no data -0.0%	would turn to grass 28.02 km2: water 2.8%, wetland 15.5%, no data -0.0%	its water over 50 m from the map's: 0.753 km2
+low	UT1J	-16.3	taxiways	km2 42.9	called water 42.12: map water 5.1%, seasonal 0.8%, land 94.1%	land km2 39.62: in the field 0.00, within 50 m of map water 0.12, 200 m 0.63	grass on map water km2 0.00
+cover low	UT1J	map water 2.17 km2: water 60.7%, wetland -0.0%, no data -0.0%	would turn to grass 39.95 km2: water 0.5%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.188 km2
+low	VYTD	-2.2	taxiways	km2 48.5	called water 22.65: map water 76.8%, seasonal 0.0%, land 23.2%	land km2 5.26: in the field 0.00, within 50 m of map water 0.02, 200 m 0.08	grass on map water km2 3.31
+cover low	VYTD	map water 17.40 km2: water 99.9%, wetland -0.0%, no data -0.0%	would turn to grass 5.26 km2: water 7.2%, wetland 54.4%, no data -0.0%	its water over 50 m from the map's: 0.381 km2
+low	YSWK	-0.1	taxiways	km2 39.6	called water 9.22: map water 16.4%, seasonal 0.0%, land 83.6%	land km2 7.71: in the field 0.00, within 50 m of map water 0.43, 200 m 2.21	grass on map water km2 2.97
+cover low	YSWK	map water 1.51 km2: water 90.4%, wetland 8.9%, no data -0.0%	would turn to grass 7.71 km2: water 0.4%, wetland 49.2%, no data -0.0%	its water over 50 m from the map's: 0.009 km2
+coastal	YMRY	3.4	taxiways	km2 35.3	called water 15.42: map water 99.3%, seasonal 0.0%, land 0.7%	land km2 0.11: in the field 0.00, within 50 m of map water 0.04, 200 m 0.08	grass on map water km2 2.32
+cover coastal	YMRY	map water 15.31 km2: water 99.8%, wetland 0.2%, no data -0.0%	would turn to grass 0.11 km2: water 17.5%, wetland 60.5%, no data -0.0%	its water over 50 m from the map's: 0.003 km2
+coastal	YMPC	2.4	taxiways	km2 33.5	called water 10.40: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 2.80
+cover coastal	YMPC	map water 10.39 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	YMHB	3.7	taxiways	km2 28.9	called water 7.20: map water 98.8%, seasonal 0.0%, land 1.2%	land km2 0.09: in the field 0.00, within 50 m of map water 0.04, 200 m 0.06	grass on map water km2 3.96
+cover coastal	YMHB	map water 7.11 km2: water 99.9%, wetland 0.0%, no data -0.0%	would turn to grass 0.09 km2: water 9.7%, wetland 64.6%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	YMER	1.8	taxiways	km2 34.4	called water 14.88: map water 97.9%, seasonal 0.0%, land 2.1%	land km2 0.31: in the field 0.02, within 50 m of map water 0.07, 200 m 0.24	grass on map water km2 4.10
+cover coastal	YMER	map water 14.58 km2: water 99.5%, wetland 0.4%, no data -0.0%	would turn to grass 0.31 km2: water 2.7%, wetland 80.2%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	YMES	4.3	taxiways	km2 59.2	called water 0.84: map water 0.9%, seasonal 0.0%, land 99.1%	land km2 0.83: in the field 0.00, within 50 m of map water 0.00, 200 m 0.02	grass on map water km2 0.14
+cover coastal	YMES	map water 0.01 km2: water -0.0%, wetland 100.0%, no data -0.0%	would turn to grass 0.83 km2: water 32.5%, wetland 59.3%, no data -0.0%	its water over 50 m from the map's: 0.269 km2
+coastal	WSSS	4.6	taxiways	km2 119.6	called water 46.48: map water 72.3%, seasonal 0.0%, land 27.7%	land km2 12.89: in the field 1.92, within 50 m of map water 0.85, 200 m 4.54	grass on map water km2 15.10
+cover coastal	WSSS	map water 33.59 km2: water 99.6%, wetland 0.0%, no data -0.0%	would turn to grass 12.89 km2: water 35.2%, wetland 0.1%, no data -0.0%	its water over 50 m from the map's: 4.164 km2
+coastal	SBBZ	4.6	taxiways	km2 45.8	called water 5.85: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.02: in the field 0.00, within 50 m of map water 0.00, 200 m 0.01	grass on map water km2 3.08
+cover coastal	SBBZ	map water 5.83 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.02 km2: water -0.0%, wetland 100.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	SBCB	4.5	taxiways	km2 30.4	called water 0.49: map water 95.9%, seasonal 0.0%, land 4.1%	land km2 0.02: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 13.26
+cover coastal	SBCB	map water 0.47 km2: water 98.7%, wetland 0.8%, no data -0.0%	would turn to grass 0.02 km2: water -0.0%, wetland 25.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	SBFL	4.9	taxiways	km2 56.3	called water 5.02: map water 95.6%, seasonal 0.0%, land 4.4%	land km2 0.22: in the field 0.00, within 50 m of map water 0.02, 200 m 0.07	grass on map water km2 8.28
+cover coastal	SBFL	map water 4.80 km2: water 100.0%, wetland 0.0%, no data -0.0%	would turn to grass 0.22 km2: water 0.5%, wetland 50.8%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	SBGL	3.4	taxiways	km2 81.3	called water 20.76: map water 99.0%, seasonal 0.0%, land 1.0%	land km2 0.20: in the field 0.03, within 50 m of map water 0.14, 200 m 0.18	grass on map water km2 14.57
+cover coastal	SBGL	map water 20.56 km2: water 99.8%, wetland 0.1%, no data -0.0%	would turn to grass 0.20 km2: water 17.3%, wetland 13.6%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	SBJR	3.0	taxiways	km2 30.4	called water 3.42: map water 94.9%, seasonal 0.0%, land 5.1%	land km2 0.17: in the field 0.00, within 50 m of map water 0.09, 200 m 0.15	grass on map water km2 4.58
+cover coastal	SBJR	map water 3.24 km2: water 99.6%, wetland 0.0%, no data -0.0%	would turn to grass 0.17 km2: water 1.4%, wetland 2.8%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	SBPA	3.4	taxiways	km2 35.9	called water 0.82: map water 82.6%, seasonal 0.4%, land 17.0%	land km2 0.14: in the field 0.06, within 50 m of map water 0.01, 200 m 0.03	grass on map water km2 1.91
+cover coastal	SBPA	map water 0.67 km2: water 98.2%, wetland 0.8%, no data -0.0%	would turn to grass 0.14 km2: water 3.1%, wetland 36.2%, no data -0.0%	its water over 50 m from the map's: 0.002 km2
+coastal	SBRJ	2.7	taxiways	km2 45.7	called water 18.43: map water 99.5%, seasonal 0.0%, land 0.5%	land km2 0.08: in the field 0.00, within 50 m of map water 0.07, 200 m 0.08	grass on map water km2 11.54
+cover coastal	SBRJ	map water 18.35 km2: water 99.9%, wetland -0.0%, no data -0.0%	would turn to grass 0.08 km2: water 22.4%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	SBVT	4.0	taxiways	km2 47.4	called water 10.12: map water 35.6%, seasonal 0.0%, land 64.4%	land km2 6.51: in the field 0.27, within 50 m of map water 0.16, 200 m 0.90	grass on map water km2 2.69
+cover coastal	SBVT	map water 3.60 km2: water 98.7%, wetland 0.9%, no data -0.0%	would turn to grass 6.51 km2: water 0.5%, wetland 38.4%, no data -0.0%	its water over 50 m from the map's: 0.015 km2
+coastal	RKPK	2.4	taxiways	km2 32.0	called water 1.92: map water 7.9%, seasonal 0.0%, land 92.1%	land km2 1.77: in the field 0.28, within 50 m of map water 0.10, 200 m 0.37	grass on map water km2 1.05
+cover coastal	RKPK	map water 0.15 km2: water 92.9%, wetland 1.3%, no data -0.0%	would turn to grass 1.77 km2: water 2.2%, wetland 0.4%, no data -0.0%	its water over 50 m from the map's: 0.021 km2
+coastal	RKJM	3.7	taxiways	km2 36.4	called water 14.52: map water 84.9%, seasonal 0.0%, land 15.1%	land km2 2.19: in the field 0.00, within 50 m of map water 0.39, 200 m 1.30	grass on map water km2 5.39
+cover coastal	RKJM	map water 12.34 km2: water 99.5%, wetland -0.0%, no data -0.0%	would turn to grass 2.19 km2: water 19.5%, wetland 0.5%, no data -0.0%	its water over 50 m from the map's: 0.300 km2
+coastal	KXMR	2.9	taxiways	km2 41.6	called water 3.13: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 2.82
+cover coastal	KXMR	map water 3.13 km2: water 99.9%, wetland 0.1%, no data -0.0%	would turn to grass 0.00 km2: water 100.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	KX51	1.8	taxiways	km2 29.3	called water 0.01: map water 0.0%, seasonal 0.0%, land 100.0%	land km2 0.01: in the field 0.00, within 50 m of map water 0.00, 200 m 0.01	grass on map water km2 0.28
+cover coastal	KX51	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.01 km2: water -0.0%, wetland 100.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	KX50	3.0	taxiways	km2 27.5	called water 0.00: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 1.02
+cover coastal	KX50	map water 0.00 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	KX10	3.1	taxiways	km2 28.7	called water 0.00: map water 0.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.25
+cover coastal	KX10	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	PCIS	2.7	taxiways	km2 35.8	called water 17.79: map water 99.2%, seasonal 0.0%, land 0.8%	land km2 0.14: in the field 0.00, within 50 m of map water 0.10, 200 m 0.14	grass on map water km2 14.73
+cover coastal	PCIS	map water 17.65 km2: water -0.0%, wetland -0.0%, no data 100.0%	would turn to grass 0.14 km2: water -0.0%, wetland -0.0%, no data 100.0%	its water over 50 m from the map's: 0.000 km2
+coastal	TFFR	1.5	taxiways	km2 49.6	called water 2.28: map water 98.9%, seasonal 0.0%, land 1.1%	land km2 0.03: in the field 0.00, within 50 m of map water 0.00, 200 m 0.02	grass on map water km2 3.50
+cover coastal	TFFR	map water 2.25 km2: water 99.9%, wetland 0.1%, no data -0.0%	would turn to grass 0.03 km2: water 5.3%, wetland 36.8%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	TFFJ	1.2	taxiways	km2 32.5	called water 13.12: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.01: in the field 0.00, within 50 m of map water 0.01, 200 m 0.01	grass on map water km2 8.01
+cover coastal	TFFJ	map water 13.10 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.01 km2: water 77.8%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	TFFM	4.0	taxiways	km2 49.8	called water 25.89: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.01: in the field 0.00, within 50 m of map water 0.00, 200 m 0.01	grass on map water km2 3.06
+cover coastal	TFFM	map water 25.88 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.01 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	TFFG	2.1	taxiways	km2 32.4	called water 9.05: map water 99.1%, seasonal 0.0%, land 0.9%	land km2 0.08: in the field 0.00, within 50 m of map water 0.05, 200 m 0.08	grass on map water km2 4.90
+cover coastal	TFFG	map water 8.96 km2: water 99.9%, wetland 0.0%, no data -0.0%	would turn to grass 0.08 km2: water 20.3%, wetland 10.9%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	TFFF	3.0	taxiways	km2 50.4	called water 7.76: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.02: in the field 0.02, within 50 m of map water 0.00, 200 m 0.02	grass on map water km2 12.05
+cover coastal	TFFF	map water 7.74 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.02 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	FR-0657	2.1	runways only	km2 28.2	called water 0.06: map water 1.3%, seasonal 0.0%, land 98.7%	land km2 0.06: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.17
+cover coastal	FR-0657	map water 0.00 km2: water -0.0%, wetland 100.0%, no data -0.0%	would turn to grass 0.06 km2: water -0.0%, wetland 42.1%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	FR-0615	4.1	taxiways	km2 26.7	called water 9.49: map water 99.8%, seasonal 0.0%, land 0.2%	land km2 0.02: in the field 0.00, within 50 m of map water 0.01, 200 m 0.02	grass on map water km2 0.48
+cover coastal	FR-0615	map water 9.47 km2: water 99.9%, wetland -0.0%, no data -0.0%	would turn to grass 0.02 km2: water 100.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+coastal	MWCR	1.8	taxiways	km2 32.0	called water 5.61: map water 97.3%, seasonal 0.0%, land 2.7%	land km2 0.15: in the field 0.00, within 50 m of map water 0.09, 200 m 0.11	grass on map water km2 5.71
+cover coastal	MWCR	map water 5.46 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.15 km2: water 33.1%, wetland 5.9%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+coastal	MWCB	0.6	taxiways	km2 31.8	called water 21.76: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 4.16
+cover coastal	MWCB	map water 21.76 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	RJOC	1.8	taxiways	km2 47.7	called water 28.99: map water 49.3%, seasonal 0.0%, land 50.7%	land km2 14.70: in the field 0.06, within 50 m of map water 0.69, 200 m 4.21	grass on map water km2 2.50
+cover coastal	RJOC	map water 14.28 km2: water 99.6%, wetland 0.1%, no data -0.0%	would turn to grass 14.70 km2: water 1.2%, wetland 0.5%, no data -0.0%	its water over 50 m from the map's: 0.017 km2
+coastal	RJOH	3.0	taxiways	km2 47.6	called water 24.73: map water 90.8%, seasonal 0.0%, land 9.2%	land km2 2.27: in the field 0.15, within 50 m of map water 0.55, 200 m 1.95	grass on map water km2 2.33
+cover coastal	RJOH	map water 22.46 km2: water 99.7%, wetland -0.0%, no data -0.0%	would turn to grass 2.27 km2: water 3.8%, wetland 1.8%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+coastal	RJOS	1.8	taxiways	km2 49.2	called water 24.18: map water 72.7%, seasonal 0.0%, land 27.3%	land km2 6.61: in the field 0.22, within 50 m of map water 0.57, 200 m 2.47	grass on map water km2 3.79
+cover coastal	RJOS	map water 17.57 km2: water 99.7%, wetland -0.0%, no data -0.0%	would turn to grass 6.61 km2: water 2.2%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.058 km2
+coastal	RJOZ	3.7	taxiways	km2 37.0	called water 19.65: map water 83.1%, seasonal 0.0%, land 16.9%	land km2 3.33: in the field 0.00, within 50 m of map water 0.31, 200 m 1.45	grass on map water km2 2.02
+cover coastal	RJOZ	map water 16.33 km2: water 99.8%, wetland 0.0%, no data -0.0%	would turn to grass 3.33 km2: water 3.7%, wetland 0.2%, no data -0.0%	its water over 50 m from the map's: 0.046 km2
+coastal	RJKA	4.3	taxiways	km2 41.7	called water 23.70: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.03: in the field 0.01, within 50 m of map water 0.02, 200 m 0.03	grass on map water km2 3.14
+cover coastal	RJKA	map water 23.68 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.03 km2: water 32.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	RJKN	4.3	taxiways	km2 56.2	called water 29.16: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 4.72
+cover coastal	RJKN	map water 29.16 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.00 km2: water 100.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	RJDU	1.2	taxiways	km2 38.0	called water 14.77: map water 88.7%, seasonal 0.0%, land 11.3%	land km2 1.66: in the field 0.87, within 50 m of map water 0.28, 200 m 1.14	grass on map water km2 4.32
+cover coastal	RJDU	map water 13.11 km2: water 99.8%, wetland 0.1%, no data -0.0%	would turn to grass 1.66 km2: water 7.7%, wetland 4.2%, no data -0.0%	its water over 50 m from the map's: 0.097 km2
+coastal	RJGG	4.6	taxiways	km2 60.5	called water 53.00: map water 90.5%, seasonal 0.0%, land 9.5%	land km2 5.06: in the field 3.30, within 50 m of map water 0.62, 200 m 2.41	grass on map water km2 0.61
+cover coastal	RJGG	map water 47.94 km2: water 99.9%, wetland -0.0%, no data -0.0%	would turn to grass 5.06 km2: water 2.0%, wetland 0.0%, no data -0.0%	its water over 50 m from the map's: 0.022 km2
+coastal	RJFS	1.8	taxiways	km2 50.4	called water 43.63: map water 73.9%, seasonal 0.0%, land 26.1%	land km2 11.37: in the field 0.72, within 50 m of map water 3.69, 200 m 10.90	grass on map water km2 3.75
+cover coastal	RJFS	map water 32.25 km2: water 97.8%, wetland -0.0%, no data -0.0%	would turn to grass 11.38 km2: water 0.3%, wetland 0.1%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+coastal	RJFU	4.3	taxiways	km2 50.6	called water 37.53: map water 97.6%, seasonal 0.0%, land 2.4%	land km2 0.90: in the field 0.34, within 50 m of map water 0.19, 200 m 0.65	grass on map water km2 5.22
+cover coastal	RJFU	map water 36.64 km2: water 100.0%, wetland 0.0%, no data -0.0%	would turn to grass 0.90 km2: water 12.8%, wetland 7.8%, no data -0.0%	its water over 50 m from the map's: 0.092 km2
+second	NZWU	3.4	taxiways	km2 31.6	called water 12.33: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.01: in the field 0.00, within 50 m of map water 0.01, 200 m 0.01	grass on map water km2 5.79
+cover second	NZWU	map water 12.32 km2: water 99.3%, wetland -0.0%, no data -0.0%	would turn to grass 0.01 km2: water 50.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	NC12	3.5	taxiways	km2 23.9	called water 10.15: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 3.06
+cover second	NC12	map water 10.14 km2: water 100.0%, wetland 0.0%, no data -0.0%	would turn to grass 0.00 km2: water 66.7%, wetland 33.3%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	US-7477	1.2	runways only	km2 27.1	called water 3.66: map water 0.6%, seasonal 0.0%, land 99.4%	land km2 3.63: in the field 0.00, within 50 m of map water 0.04, 200 m 0.25	grass on map water km2 0.21
+cover second	US-7477	map water 0.02 km2: water 71.4%, wetland 14.3%, no data -0.0%	would turn to grass 3.63 km2: water 1.4%, wetland 3.9%, no data -0.0%	its water over 50 m from the map's: 0.046 km2
+second	YFRI	0.2	taxiways	km2 19.8	called water 4.08: map water 98.6%, seasonal 0.0%, land 1.4%	land km2 0.06: in the field 0.00, within 50 m of map water 0.03, 200 m 0.06	grass on map water km2 2.28
+cover second	YFRI	map water 4.02 km2: water 99.4%, wetland 0.6%, no data -0.0%	would turn to grass 0.06 km2: water 12.9%, wetland 87.1%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	KCOF	1.3	taxiways	km2 41.8	called water 17.83: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.01: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 15.14
+cover second	KCOF	map water 17.82 km2: water 99.9%, wetland 0.0%, no data -0.0%	would turn to grass 0.01 km2: water 20.0%, wetland 20.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	KAPC	3.8	taxiways	km2 44.4	called water 0.44: map water 98.8%, seasonal 0.0%, land 1.2%	land km2 0.01: in the field 0.00, within 50 m of map water 0.00, 200 m 0.01	grass on map water km2 4.48
+cover second	KAPC	map water 0.43 km2: water 99.6%, wetland -0.0%, no data -0.0%	would turn to grass 0.01 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	KONX	3.9	taxiways	km2 34.9	called water 0.65: map water 99.0%, seasonal 0.0%, land 1.0%	land km2 0.01: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 1.43
+cover second	KONX	map water 0.64 km2: water 99.3%, wetland 0.7%, no data -0.0%	would turn to grass 0.01 km2: water 28.6%, wetland 14.3%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	NR50	4.0	runways only	km2 35.6	called water 0.00: map water 0.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.00
+cover second	NR50	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	EGKA	1.8	taxiways	km2 28.7	called water 9.23: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.66
+cover second	EGKA	map water 9.23 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	KBIX	3.0	taxiways	km2 53.4	called water 10.77: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.01: in the field 0.00, within 50 m of map water 0.01, 200 m 0.01	grass on map water km2 10.94
+cover second	KBIX	map water 10.76 km2: water 100.0%, wetland 0.0%, no data -0.0%	would turn to grass 0.01 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	YGAD	1.2	taxiways	km2 25.7	called water 15.10: map water 99.5%, seasonal 0.0%, land 0.5%	land km2 0.07: in the field 0.00, within 50 m of map water 0.04, 200 m 0.06	grass on map water km2 5.72
+cover second	YGAD	map water 15.03 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.07 km2: water 11.9%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	TJMZ	5.0	taxiways	km2 21.6	called water 0.00: map water 0.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.22
+cover second	TJMZ	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	NZAA	4.6	taxiways	km2 45.7	called water 18.67: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 7.15
+cover second	NZAA	map water 18.67 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	EGPB	2.1	taxiways	km2 24.1	called water 9.13: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.01: in the field 0.00, within 50 m of map water 0.01, 200 m 0.01	grass on map water km2 6.86
+cover second	EGPB	map water 9.12 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.01 km2: water 84.6%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	LIBR	4.0	taxiways	km2 41.4	called water 17.26: map water 96.9%, seasonal 0.0%, land 3.1%	land km2 0.53: in the field 0.01, within 50 m of map water 0.26, 200 m 0.46	grass on map water km2 0.85
+cover second	LIBR	map water 16.74 km2: water 99.7%, wetland 0.0%, no data -0.0%	would turn to grass 0.53 km2: water 30.0%, wetland 9.7%, no data -0.0%	its water over 50 m from the map's: 0.026 km2
+second	FQIN	4.9	taxiways	km2 45.0	called water 5.83: map water 95.2%, seasonal 0.0%, land 4.8%	land km2 0.28: in the field 0.00, within 50 m of map water 0.10, 200 m 0.25	grass on map water km2 4.47
+cover second	FQIN	map water 5.55 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.28 km2: water 96.0%, wetland 4.0%, no data -0.0%	its water over 50 m from the map's: 0.161 km2
+second	KGHG	1.1	taxiways	km2 39.6	called water 7.56: map water 98.6%, seasonal 0.0%, land 1.4%	land km2 0.11: in the field 0.00, within 50 m of map water 0.01, 200 m 0.07	grass on map water km2 3.12
+cover second	KGHG	map water 7.46 km2: water 99.7%, wetland 0.2%, no data -0.0%	would turn to grass 0.11 km2: water 1.5%, wetland 63.2%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	LPMT	3.0	taxiways	km2 43.7	called water 26.73: map water 98.5%, seasonal 0.0%, land 1.5%	land km2 0.40: in the field 0.01, within 50 m of map water 0.28, 200 m 0.40	grass on map water km2 1.86
+cover second	LPMT	map water 26.33 km2: water 99.2%, wetland 0.5%, no data -0.0%	would turn to grass 0.40 km2: water 14.8%, wetland 45.0%, no data -0.0%	its water over 50 m from the map's: 0.004 km2
+second	TLPL	3.0	taxiways	km2 45.2	called water 21.07: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.02: in the field 0.00, within 50 m of map water 0.01, 200 m 0.02	grass on map water km2 6.90
+cover second	TLPL	map water 21.06 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.02 km2: water 72.7%, wetland 27.3%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	YRED	2.1	taxiways	km2 42.6	called water 15.07: map water 96.9%, seasonal 0.0%, land 3.1%	land km2 0.46: in the field 0.00, within 50 m of map water 0.06, 200 m 0.15	grass on map water km2 3.52
+cover second	YRED	map water 14.61 km2: water 99.8%, wetland 0.0%, no data -0.0%	would turn to grass 0.46 km2: water 10.4%, wetland 64.7%, no data -0.0%	its water over 50 m from the map's: 0.046 km2
+second	ENZV	2.1	taxiways	km2 57.6	called water 11.12: map water 99.8%, seasonal 0.0%, land 0.2%	land km2 0.03: in the field 0.00, within 50 m of map water 0.03, 200 m 0.03	grass on map water km2 0.50
+cover second	ENZV	map water 11.09 km2: water 100.0%, wetland 0.0%, no data -0.0%	would turn to grass 0.03 km2: water 62.7%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	ZSSS	2.1	taxiways	km2 35.0	called water 0.56: map water 3.6%, seasonal 0.0%, land 96.4%	land km2 0.54: in the field 0.30, within 50 m of map water 0.02, 200 m 0.08	grass on map water km2 1.19
+cover second	ZSSS	map water 0.02 km2: water 78.9%, wetland -0.0%, no data -0.0%	would turn to grass 0.54 km2: water 0.2%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+second	LGHI	2.4	taxiways	km2 44.2	called water 13.72: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.05: in the field 0.00, within 50 m of map water 0.05, 200 m 0.05	grass on map water km2 0.51
+cover second	LGHI	map water 13.68 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.05 km2: water 43.1%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	SVLO	1.0	taxiways	km2 68.8	called water 47.43: map water 89.7%, seasonal 0.0%, land 10.3%	land km2 4.91: in the field 0.00, within 50 m of map water 0.06, 200 m 0.50	grass on map water km2 5.63
+cover second	SVLO	map water 42.52 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 4.91 km2: water 26.8%, wetland 0.6%, no data -0.0%	its water over 50 m from the map's: 1.307 km2
+second	KOTH	4.0	taxiways	km2 37.9	called water 2.50: map water 85.1%, seasonal 0.0%, land 14.9%	land km2 0.37: in the field 0.00, within 50 m of map water 0.06, 200 m 0.11	grass on map water km2 12.64
+cover second	KOTH	map water 2.13 km2: water 96.8%, wetland -0.0%, no data -0.0%	would turn to grass 0.37 km2: water 20.7%, wetland 36.0%, no data -0.0%	its water over 50 m from the map's: 0.062 km2
+second	KSGJ	1.7	taxiways	km2 53.9	called water 6.32: map water 95.9%, seasonal 0.0%, land 4.1%	land km2 0.26: in the field 0.00, within 50 m of map water 0.04, 200 m 0.14	grass on map water km2 6.91
+cover second	KSGJ	map water 6.06 km2: water 99.5%, wetland 0.5%, no data -0.0%	would turn to grass 0.26 km2: water 67.2%, wetland 32.8%, no data -0.0%	its water over 50 m from the map's: 0.147 km2
+second	FAAF	4.8	taxiways	km2 24.2	called water 1.34: map water 98.0%, seasonal 0.0%, land 2.0%	land km2 0.03: in the field 0.00, within 50 m of map water 0.01, 200 m 0.03	grass on map water km2 0.91
+cover second	FAAF	map water 1.31 km2: water 99.9%, wetland -0.0%, no data -0.0%	would turn to grass 0.03 km2: water 59.3%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.015 km2
+second	ID-0340	2.7	taxiways	km2 35.9	called water 5.78: map water 79.4%, seasonal 0.0%, land 20.6%	land km2 1.19: in the field 0.01, within 50 m of map water 0.08, 200 m 0.30	grass on map water km2 1.99
+cover second	ID-0340	map water 4.58 km2: water 99.6%, wetland -0.0%, no data -0.0%	would turn to grass 1.19 km2: water 2.3%, wetland 0.1%, no data -0.0%	its water over 50 m from the map's: 0.001 km2
+second	NWWV	4.9	taxiways	km2 31.4	called water 3.39: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 1.81
+cover second	NWWV	map water 3.39 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	TE73	4.1	runways only	km2 27.0	called water 0.00: map water 0.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 0.07
+cover second	TE73	map water -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	NTGJ	2.1	taxiways	km2 20.2	called water 8.84: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 10.64
+cover second	NTGJ	map water 8.84 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass -0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	EDCP	2.1	taxiways	km2 32.9	called water 19.64: map water 78.3%, seasonal 0.0%, land 21.7%	land km2 4.26: in the field 1.35, within 50 m of map water 0.56, 200 m 2.22	grass on map water km2 1.11
+cover second	EDCP	map water 15.38 km2: water 99.2%, wetland 0.6%, no data -0.0%	would turn to grass 4.26 km2: water 0.9%, wetland 30.7%, no data -0.0%	its water over 50 m from the map's: 0.003 km2
+second	MYAM	1.5	taxiways	km2 28.8	called water 6.44: map water 0.2%, seasonal 0.0%, land 99.8%	land km2 6.43: in the field 0.05, within 50 m of map water 0.06, 200 m 0.37	grass on map water km2 0.06
+cover second	MYAM	map water 0.01 km2: water -0.0%, wetland 100.0%, no data -0.0%	would turn to grass 6.43 km2: water 3.6%, wetland 84.3%, no data -0.0%	its water over 50 m from the map's: 0.232 km2
+second	SESA	3.7	taxiways	km2 53.8	called water 29.24: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.09: in the field 0.02, within 50 m of map water 0.00, 200 m 0.02	grass on map water km2 8.50
+cover second	SESA	map water 29.15 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.09 km2: water 41.5%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.035 km2
+second	RPUQ	4.3	taxiways	km2 49.0	called water 23.86: map water 98.8%, seasonal 0.0%, land 1.2%	land km2 0.29: in the field 0.00, within 50 m of map water 0.08, 200 m 0.22	grass on map water km2 3.65
+cover second	RPUQ	map water 23.57 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.29 km2: water 32.1%, wetland 7.3%, no data -0.0%	its water over 50 m from the map's: 0.054 km2
+second	3W3	4.3	runways only	km2 32.6	called water 12.09: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 8.10
+cover second	3W3	map water 12.08 km2: water 99.9%, wetland 0.0%, no data -0.0%	would turn to grass 0.00 km2: water -0.0%, wetland 100.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	72TA	1.8	runways only	km2 41.6	called water 17.69: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.05: in the field 0.00, within 50 m of map water 0.01, 200 m 0.01	grass on map water km2 11.63
+cover second	72TA	map water 17.64 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.05 km2: water 93.2%, wetland 6.8%, no data -0.0%	its water over 50 m from the map's: 0.038 km2
+second	NTAR	4.3	taxiways	km2 30.7	called water 10.68: map water 100.0%, seasonal 0.0%, land 0.0%	land km2 0.00: in the field 0.00, within 50 m of map water 0.00, 200 m 0.00	grass on map water km2 13.66
+cover second	NTAR	map water 10.67 km2: water 100.0%, wetland -0.0%, no data -0.0%	would turn to grass 0.00 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+second	KTPF	1.8	taxiways	km2 28.0	called water 15.68: map water 99.7%, seasonal 0.0%, land 0.3%	land km2 0.05: in the field 0.00, within 50 m of map water 0.03, 200 m 0.05	grass on map water km2 1.54
+cover second	KTPF	map water 15.63 km2: water 99.4%, wetland 0.1%, no data -0.0%	would turn to grass 0.05 km2: water 32.6%, wetland 4.7%, no data -0.0%	its water over 50 m from the map's: 0.003 km2
+second	13NC	3.9	taxiways	km2 64.2	called water 0.07: map water 67.2%, seasonal 0.0%, land 32.8%	land km2 0.02: in the field 0.00, within 50 m of map water 0.01, 200 m 0.02	grass on map water km2 0.68
+cover second	13NC	map water 0.04 km2: water 15.6%, wetland -0.0%, no data -0.0%	would turn to grass 0.02 km2: water -0.0%, wetland -0.0%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+typed	KBOS	4.3	taxiways	km2 81.8	called water 25.29: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.04: in the field 0.00, within 50 m of map water 0.03, 200 m 0.04	grass on map water km2 16.69
+cover typed	KBOS	map water 25.25 km2: water 99.8%, wetland 0.0%, no data -0.0%	would turn to grass 0.04 km2: water 50.0%, wetland 6.8%, no data -0.0%	its water over 50 m from the map's: 0.000 km2
+typed	KJFK	3.7	taxiways	km2 103.5	called water 11.83: map water 96.9%, seasonal 0.0%, land 3.1%	land km2 0.36: in the field 0.00, within 50 m of map water 0.17, 200 m 0.35	grass on map water km2 18.51
+cover typed	KJFK	map water 11.46 km2: water 97.9%, wetland 1.6%, no data -0.0%	would turn to grass 0.36 km2: water 18.7%, wetland 53.2%, no data -0.0%	its water over 50 m from the map's: 0.016 km2
+ALL cover coastal		map water 519.82 km2: water 96.3%, wetland 0.0%, no data 3.4%	would turn to grass 72.03 km2: water 8.9%, wetland 5.5%, no data 0.2%	its water over 50 m from the map's: 5.110 km2
+ALL cover low		map water 606.07 km2: water 96.5%, wetland 1.2%, no data -0.0%	would turn to grass 1585.02 km2: water 1.7%, wetland 6.8%, no data -0.0%	its water over 50 m from the map's: 14.651 km2
+ALL cover second		map water 417.75 km2: water 99.8%, wetland 0.1%, no data -0.0%	would turn to grass 24.16 km2: water 11.3%, wetland 32.3%, no data -0.0%	its water over 50 m from the map's: 2.182 km2
+ALL cover typed		map water 36.72 km2: water 99.2%, wetland 0.5%, no data -0.0%	would turn to grass 0.40 km2: water 21.5%, wetland 49.2%, no data -0.0%	its water over 50 m from the map's: 0.016 km2
+ALL coastal	40 airports			km2 1727.8	called water 591.86: map water 87.8%, seasonal 0.0%, land 12.2%	land km2 72.03: in the field 8.29, within 50 m of map water 9.18, 200 m 33.65	grass on map water km2 188.30
+ALL low	87 airports			km2 3250.8	called water 2191.10: map water 27.7%, seasonal 0.1%, land 72.3%	land km2 1583.32: in the field 57.98, within 50 m of map water 102.39, 200 m 348.14	grass on map water km2 104.51
+ALL second	40 airports			km2 1513.6	called water 441.91: map water 94.5%, seasonal 0.0%, land 5.5%	land km2 24.16: in the field 1.76, within 50 m of map water 1.99, 200 m 5.89	grass on map water km2 176.35
+ALL typed	2 airports			km2 185.2	called water 37.12: map water 98.9%, seasonal 0.0%, land 1.1%	land km2 0.40: in the field 0.00, within 50 m of map water 0.20, 200 m 0.38	grass on map water km2 35.20
+ok

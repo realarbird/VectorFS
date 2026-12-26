@@ -66,7 +66,7 @@ It came over from the web version, whose own notes list it as a limit (`docs/bas
 | **The typed-in** | 2 | 37 | 1% | None | 35 |
 
 - **Prediction 1 fails low:** I said half and it's 72%. Amsterdam is at 92%, Rotterdam at 90% and Lelystad at 98%, where I'd said 95% at all three.
-- **Prediction 2 fails on both parts.** It's 12% and not 10%, and 47% of it lies within 200 m of the map's water, not 80%. So most of it isn't a shoreline in dispute. At Izumo, Fukuoka's Saga and Singapore it's low land well inside the coast.
+- **Prediction 2 fails on both parts.** It's 12% and not 10%, and 47% of it lies within 200 m of the map's water, not 80%. So most of it isn't a shoreline in dispute. At Izumo, Saga and Singapore it's low land well inside the coast.
 - **Prediction 3 just fails:** 49% at the 14 Canadian airports. They stand among lakes and on the sea.
 - **Prediction 4 holds:** 27% of the map's water at the coastal airports is grass to the tires. That stays out of this item.
 - **Seasonal water hardly matters:** about 1.6 km² in all, two thirds of it at Bovanenkovo.
