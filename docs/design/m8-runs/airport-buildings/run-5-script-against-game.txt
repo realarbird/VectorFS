@@ -1,0 +1,18 @@
+# A1 at sixteen airports: the third version's list (4383dcb7) against whole3.py's
+KBOS game 28 script 28 differ 0 | largest difference in area 0.084%
+KJAC game 5 script 5 differ 0 | largest difference in area 0.009%
+KSFO game 29 script 29 differ 0 | largest difference in area 0.067%
+KORD game 60 script 60 differ 0 | largest difference in area 0.095%
+EDDF game 71 script 71 differ 0 | largest difference in area 0.176%
+YSSY game 24 script 24 differ 0 | largest difference in area 0.024%
+KJFK game 47 script 47 differ 0 | largest difference in area 0.099%
+KLAX game 60 script 60 differ 0 | largest difference in area 0.104%
+EGLL game 34 script 34 differ 0 | largest difference in area 0.092%
+RJTT game 32 script 32 differ 0 | largest difference in area 0.078%
+KATL game 35 script 35 differ 0 | largest difference in area 0.084%
+EHAM game 37 script 37 differ 0 | largest difference in area 0.098%
+OMDB game 17 script 17 differ 0 | largest difference in area 0.042%
+VHHH game 22 script 22 differ 0 | largest difference in area 0.058%
+KMEM game 39 script 39 differ 0 | largest difference in area 0.113%
+KDEN game 19 script 19 differ 0 | largest difference in area 0.115%
+A1: 0 differ of 559 pieces (limit 0); areas within 0.176%

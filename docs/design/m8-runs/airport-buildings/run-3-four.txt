@@ -1,0 +1,6 @@
+# The rule's second version (code 667c89d3): A4 by judge3.py at KATL, EHAM, OMDB and VHHH.
+KATL airport buildings {'Terminal': 9, 'Hangar': 26} not matched 0 | A4 pairs 3 disagree 0
+EHAM airport buildings {'Hangar': 21, 'Terminal': 16} not matched 0 | A4 pairs 9 disagree 0
+OMDB airport buildings {'Terminal': 7, 'Hangar': 10} not matched 0 | A4 pairs 4 disagree 0
+VHHH airport buildings {'Hangar': 15, 'Terminal': 7} not matched 0 | A4 pairs 4 disagree 0
+A4 0 of 20 = 0.0% (limit 5)
