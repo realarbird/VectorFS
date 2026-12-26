@@ -218,7 +218,8 @@ fn usable(extent: u32) -> bool {
     extent > 0 && extent <= 1 << 20
 }
 
-/// The footprints of `tile` low enough and standing on the ground; `cut` for only those its edges cut.
+/// The footprints of `tile` low enough, standing on the ground and not too small by themselves where no
+/// edge cuts them; `cut` for only those its edges cut.
 fn pieces(tile: &VectorTile, square: Square, cut: bool) -> Vec<Piece> {
     let mut out = Vec::new();
     for (index, feature) in tile.buildings.iter().enumerate() {
@@ -233,6 +234,19 @@ fn pieces(tile: &VectorTile, square: Square, cut: bool) -> Vec<Piece> {
         let Geometry::Polygons(polygons) = &feature.geometry else { continue };
         let frame = Frame { corner: square.corner, unit_m: square.wide / f64::from(feature.extent) };
         for (part, polygon) in polygons.iter().enumerate() {
+            // Most are houses, told by the box round them before any more is worked out.
+            let (low, high) = polygon
+                .exterior
+                .iter()
+                .map(|&p| frame.place(p))
+                .fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(low, high), p| (low.min(p), high.max(p)));
+            let crossing = (0..4).any(|side| {
+                let (axis, at) = square.side(side);
+                low[axis] <= at && high[axis] > at
+            });
+            if !crossing && (cut || (high - low).element_product() < LEAST_M2) {
+                continue;
+            }
             let rings = std::iter::once(&polygon.exterior).chain(&polygon.holes);
             let Some(shape) = Shape::new(rings, frame) else { continue };
             let crosses = [0, 1, 2, 3].map(|side| shape.stretch(square, side));

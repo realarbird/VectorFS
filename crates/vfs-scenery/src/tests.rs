@@ -6699,3 +6699,66 @@ fn dump_the_cached_tiles_meshes() {
     }
     std::fs::write(out, text).unwrap();
 }
+
+/// How long the cached z14 tiles of `VFS_TILE_DIR` take to mesh, the least of five rounds, and how many
+/// builds the worker makes of them, arriving all at once and one by one from the middle outwards, each
+/// settled before the next. For comparing two versions.
+#[test]
+#[ignore = "reads a local tile cache, and times it: in release, with nothing else running"]
+fn time_and_count_the_cached_tiles_builds() {
+    let root = std::env::var("VFS_TILE_DIR").expect("set VFS_TILE_DIR");
+    let mut tiles = Vec::new();
+    for x in std::fs::read_dir(&root).unwrap().flatten() {
+        let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
+        for y in std::fs::read_dir(x.path()).unwrap().flatten() {
+            let name = y.file_name().to_string_lossy().into_owned();
+            let Some(Ok(ty)) = name.strip_suffix(".vft").map(str::parse::<u32>) else { continue };
+            let bytes = std::fs::read(y.path()).unwrap();
+            let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+            tiles.push(Arc::new(
+                decode_tile(TileKey { z: 14, x: tx, y: ty }, "time", &bytes[4 + n..]).unwrap(),
+            ));
+        }
+    }
+    let middle =
+        |f: fn(TileKey) -> u32| tiles.iter().map(|t| i64::from(f(t.key))).sum::<i64>() / tiles.len() as i64;
+    let (mx, my) = (middle(|k| k.x), middle(|k| k.y));
+    tiles.sort_by_key(|t| ((i64::from(t.key.x) - mx).pow(2) + (i64::from(t.key.y) - my).pow(2), t.key));
+    let s = surface(5.0);
+    let round = || {
+        let now = Instant::now();
+        for t in &tiles {
+            let around: Vec<&VectorTile> = t
+                .key
+                .neighbours()
+                .filter_map(|k| tiles.iter().find(|o| o.key == k).map(|o| o.as_ref()))
+                .collect();
+            std::hint::black_box(build_scenery(t, &around, &s, &[]).unwrap());
+        }
+        now.elapsed()
+    };
+    let rounds: Vec<Duration> = (0..5).map(|_| round()).collect();
+    eprintln!(
+        "{} tiles, meshed in {:?} at least, rounds {rounds:?}",
+        tiles.len(),
+        rounds.iter().min().unwrap()
+    );
+    let settle = |link: &SceneryLink| {
+        while link.status().pending > 0 {
+            let _ = link.poll();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        link.status().builds
+    };
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();
+    link.want(tiles.iter().cloned()).unwrap();
+    eprintln!("all at once: {} builds", settle(&link));
+    link.shutdown();
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();
+    for n in 1..=tiles.len() {
+        link.want(tiles[..n].iter().cloned()).unwrap();
+        settle(&link);
+    }
+    eprintln!("one by one: {} builds", settle(&link));
+    link.shutdown();
+}
