@@ -46,7 +46,11 @@ fn report(failures: &[String]) {
 /// Moved again by the profile's revision (m7-strip-profile-revision.md). It was 51b8b93f…, which
 /// 07d11e08 still gives with that travel's profile and `cases.rs`; the new digest is the same
 /// tree's with the revised profile (c053377b… with the revision's part A alone).
-const STEP_2_SHA256: &str = "0f0a85304ea0b9a567e177d7f9e7bc9db1b6d6631249d8f08311a401fada5f4a";
+///
+/// Moved again by the second revision's four tables (m7-strip-profile-revision-2.md), which step 2's
+/// tree can't read. It was 0f0a8530…, which this tree still gives with the four left out (its gate R1,
+/// revision2.rs); the new digest is this tree's with them.
+const STEP_2_SHA256: &str = "8882c178b000d84d0819156ca5d8add1fccb3f65709e4a695fb193006d4f509e";
 
 // Item 1. Zero thrust is step 2.
 #[test]

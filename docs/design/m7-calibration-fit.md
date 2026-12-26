@@ -895,3 +895,24 @@ real fit refuses: "the held-out selection's hash isn't committed yet".
 strip profile is compiled in from `docs/design/m7-strip-profile.rs`, so the checkout's check has to compare it too.
 It does now, with `rust-toolchain.toml` and `.cargo`, which decide the compiler and its flags. The test changes each
 of the six alone.
+
+## F4 to F7 and GF4 to GF7 on the second revision: the plan and my predictions (26 December, before any of them runs)
+
+Antigravity approved the second profile revision on 26 December (bus `3ae377e9`), so the tool's gates run again on
+it before the real fit. **Nothing about a gate changes:** not a limit, a known answer, a row or the optimizer.
+
+**How.** On the commit that lands the revision on the lane, with one test program built once and run from a copy,
+so that other work can't change it. F6 and GF6 first, since they're short and a failure there stops the rest. Then
+F4, F5 and F7 with their evaluations kept, then GF4, GF5 and GF7. Runs 26 to 29. Each output is committed before
+it's read.
+
+**My predictions:**
+- **F6 (revision 1) passes.** Eight columns agree to 0.1% or better. A4 has entries past 1% again, the largest between
+  2e-6 and 9e-6 of u over its bound, against the 1e-5.
+- **F5 and F7 pass:** every parameter within 0.0001% of its bound's width, and no iterate outside. **F4 passes.**
+- **GF6 is the likeliest to fail.** Its worst entry was 4.65%, then 7.74% after a change that moved the rolls by a
+  foot, against the 10%. I think the lift-off's tick does that, so any change deals again. I'd say 1 in 5 that it fails.
+- **GF5 passes,** with G1 within 0.5% of its bound's width and G2 within 0.1%, against the 2%. **GF4 and GF7 pass.**
+
+**If GF6 fails,** its limit stays, and the failure goes to review with the entry's own diagnosis, before the ground
+fit. The air fit doesn't wait for it: it uses F4 to F7 alone.

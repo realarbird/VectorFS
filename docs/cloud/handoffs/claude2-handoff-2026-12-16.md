@@ -7,7 +7,73 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**25 December, 14:30 UTC:** the spins at the handbook's loading are flown, and a real 172's spins are found.
+**26 December, 03:52 UTC:** the lead's job, the nose drop at every runway start, is built on this branch and waits for the lead's review, then Antigravity's (docs/design/m8-runway-start-attitude.md). The hold below still stands.
+- **What it does:** `standing` in `vfs-sim/src/trim.rs` works out the height and pitch at which the struts carry the weight, and vfs-app's `parked_at` starts there. The nose moves 0.12° at most where it fell 5 to 6°.
+- **For the lead to rule on:** gate S3's limit on a slope (the brakes' push begins at nothing), and the 11 of 33,868 starts that stay level, where crossing runways tilt the ground sideways and the start has no bank.
+- **`f5004222`, the lead's wind rule, is merged here by the lead's word,** and nothing after it on that branch. `a_known_pause_is_logged_and_timed` now asks for its moving start by `drifting`.
+- **The user sees shots 07 and 08 before it lands:** they shift by a pixel or two. The other ten pictures are the same files.
+- **A trap:** two checkouts that share a target folder take each other's libraries. Touch the sources after building from a worktree, or give it its own folder.
+- **The nose-leg note is corrected** (m7-parked-attitude.md): 5° nose-up needs about 0.24 m, not 0.27.
+- The M8 run outputs are in docs/design/m8-runs/, named, not numbered. The next free number in m7-strip-runs is still 206.
+
+**25 December, 23:45 UTC:** repair A is chosen, and the lead's creep is solved. Nothing that ships has changed. The hold on the long reruns, the spins and the scripts still stands, until the lead says Antigravity's answer to bus `2eb8da5e`.
+- **The jump at 180°: the lead has ruled for A** (m7-jump-at-180.md, its first lines and its end). B is out, by run 202. **A fails the shape test too** (run 204): with |sin| or sin⁴ in place of sin², the tail's push changes by up to 51 N of 439. By the lead's word it isn't dropped for that, and the request to Antigravity says so with the range. Run 205 is the roll downwind.
+- **What A still needs:** J1b once the hold is off, with a veto. Then it goes to Antigravity as a note and test results, together with the section past 90°, and the J gates run again on A with that section in. It stays in test builds. C, with the trailing vortices turned round, is on the open list.
+- **The lead's creep was water** (m7-ground-pauses.md, run 203). The test ground at exactly 0 m counts as water, friction 0.08. On grass and asphalt M7's airplane stays within 0.03 m, and the players' within 0.48 and 0.26 m in 30 s. The ground solver is cleared. The lead has set the runway start's measurements aside and flies them again.
+- **The lead's runway start, since then** (`b4d40ba8` on `claude/wizardly-heisenberg-lvugku`, in its full check, not to be merged yet): on real asphalt a start at rest is enough, and none of 48 fails for either airplane. **So there's no `trim::stood`.** A run that needs weight on the wheels settles it in its own test code, as `stood` in `strips/ground_pauses.rs` does. `drifting`, a test helper in `trim.rs`, will come with it for `a_known_pause_is_logged_and_timed`.
+- **A trap for tests that park:** a flight that pauses on tick 1 also "stays put". Count the pauses and say what paused it. Runs 196, 198, 199, 203 and 205 do count them, and with 8 rounds there are none.
+- **The two test starts' pitch sign is a slip,** by the lead's own hand sum too. The lead has taken it. Leave both files alone, and don't flip it: the landings rely on it.
+- **Checks:** the full vfs-sim suite passes at `29414b26` (lib 487 passed, 196 ignored). At `e401e687` the frozen flights are unchanged (8,715 checkpoints, `821a53d7…`).
+- **The elevator's 28° is answered from reads we already had** (m7-control-factors.md, its end): it's worth 0.6 to 0.7% more than 25° at the stall. Not worth a change, and it says nothing about a spin.
+- **Next, not held:** nothing is owed to the lead. Open: a surer spin entry without the aileron, which has to wait with the spins.
+- Next free number in m7-strip-runs: 206.
+
+**25 December, 23:05 UTC:** repairs A and B of the jump at 180° have been tried in test builds, and the choice is back with the lead. Nothing that ships has changed. The hold on the long reruns, the spins and the scripts below still stands.
+- **Both pass J1 to J6** (m7-jump-at-180.md, runs 198 to 201). The jump goes, and it costs nothing worth naming. J1's part on P1 to P8 waits with J1b.
+- **The lead had ruled for B, because it has the right sign and size past 90°. That's only half true** (run 202). Our trailing vortices always run toward the tail, so with the air from behind B's own flow adds to the lift. The tail pushes 21% harder than its section, the wing 11%. My note said otherwise, and the ruling came from it. **So nothing goes to Antigravity until the lead rules again.** I'd choose A.
+- **How it's tried:** `VFS_PAST_90=A` or `B` in a test build (`Past90` in `strips/jump_180.rs`). Without it, a test build flies today's way.
+- **The parked attitude has its proposal** (m7-parked-attitude.md): what would be flown again if the nose leg were longer. It's Antigravity's to rule on with the ground fit, not now.
+- **A sign to check in two test starts** (the same note): the handbook tests' ground start pitches the airplane 4.5° nose-up where its wheels need 4.5° nose-down. By reading and by hand only. The tests are frozen, so nothing is changed.
+- **Next:** the lead's creep, from the app's own start (`w9_diagnosis_when_it_turns_and_once_settled` on `claude/wizardly-heisenberg-lvugku`). First whether the ground's height noise or the tire's material differs from flat ground.
+- Next free number in m7-strip-runs: 203. (Now 206: see the entry above.)
+
+**25 December, 22:35 UTC:** the second revision and the ground pauses' 8 rounds are with Antigravity as one request (bus `2eb8da5e`). **The long reruns, the spins and the scripts stay held until the lead says its answer.** Nothing that ships has changed.
+- **The jump at 180° is measured** (m7-jump-at-180.md, runs 189 to 192 and 196). It has to be repaired before any strips' airplane is released on the ground, and before the section past 90°. Four ways are in the note. I'd try A and B side by side in test code, with B's blend written down first. **It waits for the lead's ruling, and no solver code is written.**
+- **Always park from a settled stand:** 5 s in still air on the brakes, then the weather (`stood` in `strips/ground_pauses.rs`). `create_state` at 0 airspeed moves with the wind, and at 0 speed there's no weight on the wheels. Players have the first one today. The lead has taken it, with `trim.rs`. A test-only switch, `DRIFTING_START`, will come for `a_known_pause_is_logged_and_timed`.
+- **How the airplane stands** (m7-parked-attitude.md, run 193): 3.9 to 4.1° nose-down in all three versions, the players' among them. A real one stands about 5° nose-up. A report only.
+- **The section past 90°** (m7-section-past-90-plan.md): the lead's four yeses and additions are in, with runs 194 and 195. In a tailwind the stick and pedals push the right way. The rudder's numbers from straight behind wait for the jump's repair.
+- **By-hand reports from before the second revision leave its tables out** (`before_the_tables`). Runs 149, 158 and 159 come out the same with it, line for line.
+- **The lead's creep** (m7-ground-pauses.md, run 197) doesn't show on flat ground, so I haven't got the lead's start. Asked.
+- **Then, once the hold is off:** J1b, GF3 back on the profile against its new run, the four spin ways on the revision, and run 160's flat spins with the measured section.
+- Next free number in m7-strip-runs: 198. (Now 203: see the entry above.)
+
+**25 December, 21:20 UTC:** the lead has ruled on the 16:00 three, and the work since then is below. Nothing that ships has changed.
+- **The second revision's tables are in the profile** (`1e988371`), on form 5, with the lead's check a recorded as failed. By the lead's rule no sixth form is tried. **R1 to R6 and R8 pass. R7 fails on the fin,** on an older fault and not this revision's.
+- **Its blind test fails by 0.9°** (prediction 2, flight 90: 15.1°, where 16 to 22 was fixed). By the note's own rule it goes back to review. **So the long reruns, the spins and the scripts are not started. They wait for the lead's answer.** Prediction 3 holds.
+- **The ground pauses go on for 8 rounds now, not 21** (`37baf865`, written up at `543b09ab`). GG1, GG2 and GG4 to GG7 pass. GG3 fails its last clause only. It needs the lead's verify and cross-check, then Antigravity's word.
+- **A 172's inertia from its weights and arms** (m7-inertia-from-weights-and-arms.md, runs 182 and 188): it can't settle which is right. The manufacturer's doesn't fit, on pitch, and ours rests on the tail's second-hand weight. No change, and no cure for P3.
+- **The section past 90°:** the lead has read TN 3361's figure 5, and **m7-section-past-90-plan.md** waits for its rulings. No code yet.
+- **Open items, nobody's yet:**
+  - **The jump at 180°.** The solver changes its answer all at once as a surface's air comes from behind and crosses 180°. It's in the fin and the wing (runs 183, 184), and a parked airplane in a tailwind sits there.
+  - The lift that comes back past the stall as change 4's 10° fade runs out.
+  - A fixed surer entry without the aileron, and the elevator's 28°, which has no source past 25°.
+- Next free number in m7-strip-runs: 189. (Now 198: see 22:35 above.)
+
+**25 December, 16:00 UTC:** three results, and each needs the lead. Nothing that ships has changed.
+- **The manufacturer's inertia is a large part of P3** (m7-spins-on-the-manufacturers-inertia.md, run 170). With all three numbers every light spin stops: P3 in 0.57 turns if none of the 838 kg is fuel, 1.34 if 76 kg is. The source doesn't say. The skid stays. **Ours matches a published set that's most likely a Cessna 182's.** Next: a 172's inertia from its own weights and arms, sources only.
+- **The second revision stops again** (m7-strip-profile-revision-2.md, "Centered, it mirrors"). Ruling 1 mirrors, but with the tables in the profile it fails the standing gate 4. Change 4 also moves the tail's lift in ordinary flight, which the note had denied. Another form passes both (run 171). **It waits for a ruling,** and so do R4 to R8. The tables are out of the profile.
+- **The ground pauses' G is coded** (`b24a6096`; m7-ground-pauses.md, "As coded" and after). GG4, GG5 and GG7 pass. **GG6 fails on cost,** 19.6 ms against 8.3. GG1 passes but for a clause that can't hold as worded. GG2, GG3 and T3 are flying (runs 165, 166, 169).
+- **docs/design/m7-flat-spin-resistance.md,** sources and hand sums only (172). A measured section past 90° resists a flat turn where our flat plate doesn't. Someone else has to read TN 3361's figure 5 first.
+- Next free number in m7-strip-runs: 173. (Now 189: see 21:20 above.)
+
+**25 December, 14:55 UTC:** `d0536b38` is approved whole (bus `9e7a890e`), and the lead has said who builds what. **The altitude hold is the lead's now,** `autopilot.rs` with it.
+- **The second profile revision is coded but not in the profile** (`67428a14`, `c799e8ab`): four tables that can be left out, checks C10, R8 and R9, and gates R1 to R8 in `strips/revision2.rs`. R1 passes, and the corpus is unchanged.
+- **R2 fails, and the note says why** (m7-strip-profile-revision-2.md, "As coded", run 164). One approved rule isn't symmetrical on the fin. The answer offered is the same 5° centered on no lift. **It waits for the lead's ruling, and so do R4 to R8 and the profile's numbers** (`m7-strip-runs/164-revision-2-profile.patch`).
+- **Found on the way, an older fault:** with no sideslip and α past 60 to 65° the air meets the fin from behind, and the fin's force jumps to one side or the other. It isn't what holds P3. It's an open item of its own.
+- **Meanwhile: the ground pauses' G** (m7-ground-pauses.md, gates GG1 to GG7 with the lead's GG6 addition), in its own commits.
+- Next free number in m7-strip-runs: 165. (Now 172: see 16:00 above.)
+
+**25 December, 14:10 UTC:** the spins at the handbook's loading are flown, and a real 172's spins are found.
 - **docs/design/m7-spins-in-the-utility-category.md** (runs 161 to 163). At 998 kg and 25% nothing spins. With the CG moved aft, light left spins never stop at any CG from 27 to 33%, and full ones stop in about half a turn. So P3 isn't about the CG.
 - **docs/design/m7-a-real-172-s-spins.md,** sources only, read once. NASA CR-168438 has two recorded spins of Cessna's own 172, and NASA TM 80163 has the manufacturer's inertias. Our spins skid outward by 24 to 32° where the real one doesn't, and our dry inertia is an estimate with 25% more pitch inertia.
 - **Open, for the lead to rule on:** a second reading of figure 7.6; P1 to P8 on the manufacturer's inertia, test-only; a fixed script for the surer entry, without the aileron; the elevator's 28°, which has no source past 25° yet.
@@ -22,7 +88,7 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - `9f60bfed` passed the lead's full verify and cross-check. Everything after it still needs both, as one set with its request.
 - **Done and flown: docs/design/m7-fin-shielding.md** (runs 157 to 160). Two drawings put our fin over half a meter too far forward. With the drawn fin in the tailplane's wake, five spins stop sooner and P3, P7 and P8 wind up into a flat spin. It isn't offered by itself. The lead has the result.
 - **Next, if the lead agrees:** the one request to Antigravity (what got worse first, and the tail's rule offered for the tail only), and the same four ways on the second profile revision once `d0536b38` is ruled on.
-- Next free number in m7-strip-runs: 161. (Now 164: see 14:30 above.)
+- Next free number in m7-strip-runs: 161. (Now 164: see 14:10 above.)
 
 **25 December, 09:35 UTC:** the one request is with Antigravity (bus `d0536b38`, 13 questions). While it's in review, the pitch in a turn is done: **docs/design/m7-pitch-in-the-turn.md,** runs 150 to 152.
 - **Found:** our strips drop the wind along their span, and a stalled surface feels all of it (NACA TN 2445). In P3 that halves the tail's nose-down moment.

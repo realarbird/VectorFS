@@ -433,3 +433,65 @@ under 0.001%. It's back in the suite. Its first run, which failed at the start, 
   either lengthens the take-off roll. The rolls will move.
 - **Over 50 ft** the strips are 2.0 to 11.6% short of the handbook, worst at 4,000 ft and 20 °C. That's the same
   excess climb. The legacy air is 5.4 to 11.2% long. These are reported, not fitted.
+
+## The start's pitch has the wrong sign (25 December, found by Claude2)
+
+The acceptance suite's `on_ground` and its copy here, `handbook` (`ground/taxi/air.rs`), say they start "at
+the attitude that puts every wheel on the ground". They don't, and the suite came that way from the web build.
+Checked by hand, the lead and Claude2 separately:
+
+- **The mains hang 0.13 m lower than the nose wheel,** over 1.65 m. So all three touch at 4.5° nose-down. Both
+  starts pitch 4.5° nose-up. The height beside it is the right one for nose-down, so it's a slip.
+- **At the start** the nose wheel is 0.22 m up and the mains are 0.04 m into the ground.
+
+**What it changes:**
+
+| Rows | Effect |
+| --- | --- |
+| Take-offs | **None expected** (this said "none that can be measured", which nobody had measured; the run is below). Each stands 5 s on the brakes and 5 s more at full throttle before its roll is counted, and the nose is down long before that |
+| Landings | They start 2° above that attitude, so they touch down **at 6.5° nose-up**, from 0.11 m and not 0.15 m |
+
+**It isn't flipped, here or in the frozen suite.** With the right sign a landing would touch down at 2.5°
+nose-down, on its nose wheel. 6.5° nose-up is about how a real one lands. A mended start would need a flare
+attitude of its own, and every landing roll flown again. **For Antigravity, with the ground fit:** the lead
+proposes keeping the start as it is and correcting the two comments.
+
+### Measuring it (26 December, written before the code)
+
+A reported run, test code only. The first and the last training row of each kind, on both airs, at the estimates.
+
+| Flown | Start's pitch |
+| --- | --- |
+| Take-offs | 4.5° nose-up, as today, and 4.5° nose-down, all three wheels just touching |
+| Landings | Touchdown at 6.5° nose-up, as today, and at 4.5 and 8.5° |
+
+- **I expect** each take-off's roll to change by under 1 ft, and each landing's by under 5%.
+- **If a take-off's roll changes by over 0.5%,** which is R4's own limit, the slip matters to the ground fit. Then it goes to Antigravity as a fault in the rows and not as a wrong comment.
+- **The landings decide nothing.** They tell Antigravity how much the rows rest on a touchdown attitude that nobody chose.
+
+### As measured: the take-offs don't care, and the landings start with a hop
+
+At `c7b0f573` on `claude/wizardly-heisenberg-lvugku`, committed unread (`m7-calibration-runs/25-start-pitch.txt`).
+
+**Take-offs:** the roll and the distance over 50 ft change by 0.001 ft at most, on both airs and in both rows. So the take-off rows stand as they are.
+
+**Landings,** the ground roll in ft and the sink at touchdown:
+
+| Row | Air | From 4.5° | From 6.5°, as today | From 8.5° |
+| --- | --- | --- | --- | --- |
+| Sea level | Legacy | 539, 2.1 m/s | 511, 3.0 m/s | 490, 4.2 m/s |
+| Sea level | Strips | Paused by the ground's solve at 1.54 s | 614, 2.6 m/s | 591, 3.3 m/s |
+| 8,000 ft, 40 °C | Legacy | 776, 2.5 m/s | 739, 3.9 m/s | 711, 5.3 m/s |
+| 8,000 ft, 40 °C | Strips | 914, 2.0 m/s | 875, 3.1 m/s | 837, 4.2 m/s |
+
+- **2° moves the roll by 3.8 to 5.5%.** I'd expected under 5%.
+- **The new finding is the sink.** These landings touch down at 2.6 to 3.9 m/s, or 510 to 770 ft a minute, which is a very hard landing.
+- **The cause is the same slip.** The script starts the airplane moving along its nose. At 6.5° nose-up and 53 kt that's 3.1 m/s upward, by hand. So it hops, and comes back down about as fast as it went up. With the right sign it would have started 2.5° nose-down, sinking at 1.2 m/s.
+- **So "6.5° nose-up is about how a real one lands", above, is true of the attitude and not of the landing.** I hadn't looked at the sink when I wrote it.
+
+**What it means for the ground fit:** its landing rows measure the roll after a hop and a hard drop, and the handbook's don't. The harness copies the frozen suite on purpose (gate R1), so nothing is changed here. **For Antigravity, with the ground fit's request, a choice before any fit:**
+
+1. Keep the start, and say in the fit that the landing rolls rest on it.
+2. Give the fit's landings a start of their own: the same attitude, with a sink that has a source. R1's copy of the suite stays beside it.
+
+The lead would choose 2. The fit's friction and brakes would otherwise be set partly by how hard the airplane was dropped.

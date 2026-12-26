@@ -83,12 +83,12 @@ not the gate.
 - **Windows.** `cross-check.sh` lints Windows and macOS from Linux and is clean on the lane
   (`248121c6`). Nothing has ever run on Windows.
 
-## Where the parts stand (25 December, 13:55 UTC)
+## Where the parts stand (26 December, 16:30 UTC)
 
 Main is at `b6aa549c`: the user took the whole lane on 20 December (`d50df6f0`), after
 Antigravity approved everything on it, Antigravity's "Runway ready" fix on 21 December, and the
 whole lane again on 23 December and twice on 25 December. So what's "on the lane" below is on
-main too. The workflow runs by hand only, and hasn't run since. "In review" means with Antigravity. The exit gate's six items are tracked in `docs/m8-first-run.md`.
+main too, but for what's marked **new on the lane,** which waits for the user's yes: the altitude hold's law 2, runway starts at rest and on their wheels, and M7's ground pauses and second profile revision (test-only). The lane is at `f9926926`. The workflow runs by hand only, and hasn't run since. "In review" means with Antigravity. The exit gate's six items are tracked in `docs/m8-first-run.md`.
 
 | Part | State |
 | --- | --- |
@@ -99,11 +99,14 @@ main too. The workflow runs by hand only, and hasn't run since. "In review" mean
 | 4 Presets | Step 1, the mechanism, landed (`082f0c27`). Step 2, the values, waits on the M4 bench on the user's Mac |
 | 5 Streamed pavement | Steps 1-3 landed, with lines and lights (the user's choice A), the retry `124d12d9` and its follow-up `c5c24946` |
 | The ground's pictures (new) | On the lane (`dae71d04`, m8-imagery-gaps.md): where Esri has no close-up picture, the next coarser one is drawn in place of gray |
-| 6 Remaining airports | The kit's steps 6a and 6b are on the lane (`a16d35ca`, m8-airports-kit.md): a windsock and a beacon at any airport without a kit of its own. So is the lead's fix of their reviews (`2fccd4b0`), approved by Claude3. Still to do: step 6c, KBOS and the other four airports' own buildings, each signed off by the user |
+| 6 Remaining airports | The kit's steps 6a and 6b are on the lane (`a16d35ca`, m8-airports-kit.md): a windsock and a beacon at any airport without a kit of its own. So is the lead's fix of their reviews (`2fccd4b0`), approved by Claude3. **On the session branch, not landed (m8-airport-buildings.md):** terminals and hangars at every airport (approved by Claude2, all gates pass, for the user to look at), and step 6c's Boston, its eight real windsocks. The other four airports follow, each signed off by the user. The shared models aren't packed with the app yet: that needs the user's word |
 | Every airport (new) | On the lane (`234f0da4`, m8-every-airport.md): 13,348 airports to fly from, found by name or code, with the FAA's markings and lights in the US. Four defaults were the user's to choose, and stand |
+| Runway starts | **New on the lane** (`f9926926`): a start in wind is at rest (m8-runway-start-in-wind.md), and the airplane stands on its wheels instead of dropping its nose (m8-runway-start-attitude.md) |
+| Dense cities | **On the session branch:** buildings the mesher refused (m8-refused-outlines.md, approved by Claude2), tiles too full for their buildings (m8-full-tiles.md), and map tiles that reload for good (m8-map-tiles-memory.md) |
+| The ground's faults | Below sea level: a plan, Claude3's (m8-below-sea-level.md). False pits: in review, bus `8e66df08`, Claude2's (m8-broken-elevation.md). The far north: approved, waits for the user's look |
 | 7 Windows smoke | Landed: `--smoke-window` (`c6b6bcc0`) and the workflow's windowed smoke step, the taxiway seam fix (`d3296b6b`, m8-taxiway-seams.md) and the line-endings fix (`ba64757a`, m8-cross-platform-tests.md). None has run on macOS or Windows yet: the next by-hand run is the first |
 | 8 Retiring the web build | Landed (`887c50cb`, the user's option 1): the web build, its generators and the workflow's desktop (web) job are gone |
-| The cockpit's radios and autopilot (new) | Radio navigation is on the lane (`948e704a`, m8-radio-navigation.md): VORs, localizers, glideslopes and DME, from the FAA's data in the US and OurAirports' VORs elsewhere. The autopilot's buttons (`0985fca8`, m8-autopilot-buttons.md) are approved and on main (`b6aa549c`); with ALT alone on, the hold can settle 75 to 110 ft off. NAV and APR are planned (m8-autopilot-nav-approach.md), after the altitude hold's fix |
+| The cockpit's radios and autopilot (new) | Radio navigation is on the lane (`948e704a`, m8-radio-navigation.md): VORs, localizers, glideslopes and DME, from the FAA's data in the US and OurAirports' VORs elsewhere. The autopilot's buttons (`0985fca8`, m8-autopilot-buttons.md) are approved and on main (`b6aa549c`); with ALT alone on, the hold can settle 75 to 110 ft off, and the altitude hold's law 2 that fixes it is **new on the lane** (m7-altitude-hold.md). NAV and APR are coded and in their last checks (Claude3) |
 | Also for the exit gate | Landed: cache bounds (`ec473801`), the packaged app's log file (`fe1f7507`), and the KJAC offline seed's step 1 (`160766dd`, `3cffd16b`). Buildings stay out of the seed: OpenFreeMap's terms don't cover shipping its tiles, and the user chose none for now (16 December). The seed's ruling 3 follow-up, the app log's folder in package-check.py's allowed list (`f54d6390`, checks 1-4 pass), was approved on 21 December (bus `70d65dd5`) and is on main since 23 December |
 
 ## The parts, in order

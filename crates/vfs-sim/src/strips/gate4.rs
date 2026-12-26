@@ -38,6 +38,7 @@ use vfs_core::{
 use super::flight::Harness;
 use super::gate_h::the_harness;
 use super::profile;
+use super::revision2::{with_the_tables, without_them};
 use super::tap;
 
 const PASS_A: &str =
@@ -1536,6 +1537,20 @@ fn gate_4_the_control_tables_are_report_661_s_and_the_revision_s() {
     assert_eq!(flaps_seen, 2, "both wings carry the flaps");
 }
 
+// The second profile revision's four tables (m7-strip-profile-revision-2.md): the note's, written out in
+// revision2.rs, to the bit, and nowhere but where the note puts them.
+#[test]
+fn gate_4_the_second_revision_s_tables_are_the_note_s() {
+    let (d, _) = profile::strip_profile();
+    let bytes = |d: &StripAerodynamicsDefinition| serde_json::to_string(d).unwrap();
+    assert_eq!(bytes(&d), bytes(&with_the_tables(&d)));
+    assert_ne!(bytes(&d), bytes(&without_them(&d)));
+    // Every control's own table reaches its travel.
+    for c in d.surfaces.iter().flat_map(|s| &s.controls).filter(|c| !c.lift_limit_change.is_empty()) {
+        assert!(c.lift_limit_change.last().unwrap()[0] >= c.deflection_per_command_rad.abs());
+    }
+}
+
 #[test]
 fn gate_4_the_warning_margin_is_the_rules() {
     warning_margin_on(&the_harness());
@@ -1603,6 +1618,10 @@ fn gate_4_provenance_covers_every_value() {
         "strips.warning",
         "strips.incidence.wing-root",
         "strips.propeller",
+        "strips.body.sideslip",
+        "strips.interference.fin-fade",
+        "strips.control-limit.ailerons-and-rudder",
+        "strips.control-limit.elevator",
     ] {
         assert_eq!(status(key), ProvenanceStatus::Estimated, "{key}");
     }
@@ -1620,8 +1639,9 @@ fn gate_4_the_profile_is_pinned() {
     // (m7-control-travels.md), and again by the revision of 24 December
     // (m7-strip-profile-revision.md). It was e5f4b2eb…, then 5e3769ac…, then 78781f37…, then
     // 24c654ee… with the revision's part A alone, then 40bf75a1… with part B. Step 7's propeller
-    // factors, both 1, moved it last (m7-strip-step7.md, item 2).
-    const PROFILE_SHA256: &str = "65c47349c45807be1e076ac7b03e20aa2fb927e98158b9bc64d03545ac005ff3";
+    // factors, both 1, moved it to 65c47349… (m7-strip-step7.md, item 2). The second revision's four
+    // tables moved it last (m7-strip-profile-revision-2.md).
+    const PROFILE_SHA256: &str = "4bf9f8644049ce53e74d89c15e9a074faa286910fa14efef62d87b954e006341";
     assert_eq!(format!("{:x}", Sha256::digest(&bytes)), PROFILE_SHA256);
 }
 

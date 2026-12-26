@@ -1,0 +1,24 @@
+# command: cargo test --release --locked -p vfs-sim --lib revision_2_r7_no_jumps -- --ignored --nocapture
+# on: 1e988371, from a copy of its test binary
+# started: 20:59 UTC
+
+running 1 test
+R7, asin(w / V), 15 kt: the largest step is 0.106% of the push, 0.000% of the yaw, 27.609% of the fin's force
+R7, asin(w / V), 25 kt: the largest step is 0.063% of the push, 0.000% of the yaw, 27.595% of the fin's force
+R7, atan2(w, u), 15 kt: the largest step is 30.705% of the push, 100.000% of the yaw, 49.490% of the fin's force
+R7, atan2(w, u), 25 kt: the largest step is 30.746% of the push, 100.000% of the yaw, 32.072% of the fin's force
+
+thread 'strips::revision2::revision_2_r7_no_jumps' (28097) panicked at crates/vfs-sim/src/strips/revision2.rs:468:5:
+R7 fails
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test strips::revision2::revision_2_r7_no_jumps ... FAILED
+
+failures:
+
+failures:
+    strips::revision2::revision_2_r7_no_jumps
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 650 filtered out; finished in 18.69s
+
+# exit 101
+# ended: 20:59 UTC

@@ -50,7 +50,7 @@ fn came_in(h: &Harness, sc: &Scratch) -> String {
     let of = |k: usize| {
         let strips = sc.work[k].records.iter().zip(&sc.work[k].terms).zip(&h.p.systems[k].strips);
         let shares: Vec<f64> =
-            strips.map(|((r, t), strip)| share(r.alpha_e, &h.p.polars[strip.polar], t.angle_shift)).collect();
+            strips.map(|((r, t), strip)| share(r.alpha_e, &h.p.polars[strip.polar], t)).collect();
         let partly = shares.iter().filter(|s| **s > 0.0 && **s < 1.0).count();
         format!("{partly}+{}/{}", shares.iter().filter(|s| **s >= 1.0).count(), shares.len())
     };
@@ -176,7 +176,7 @@ fn gate_7_s_flights_with_the_tail_s_rule() {
 #[test]
 #[ignore = "gate 7's flights with the first rule on the tail, reported only: by hand, in release, once"]
 fn gate_7_s_flights_with_the_first_rule() {
-    let (h, env) = (the_harness(), env());
+    let (h, env) = (before_the_tables(), env());
     let (p3, c) = the_p3(&h, &env);
     ONCOMING.with(|x| x.set(true));
     println!("P3's last state, the first rule on the tail, from the oncoming wind:");
@@ -197,7 +197,7 @@ fn the_flights(arms: &[Arm]) {
     let arm = |&(_, which, true_angle): &Arm| -> Vec<Flown> {
         ONCOMING.with(|x| x.set(true));
         TRUE_ANGLE.with(|x| x.set(true_angle));
-        let (h, env) = (the_harness(), env());
+        let (h, env) = (before_the_tables(), env());
         flights().iter().map(|spec| watched(which, || fly(&h, &env, Model::Strips, spec))).collect()
     };
     let rows = |which: [bool; 3]| {
@@ -306,7 +306,7 @@ fn where_the_rows_stall_the_tail() {
 }
 
 fn report() {
-    let (h, env) = (the_harness(), env());
+    let (h, env) = (before_the_tables(), env());
     let mut sc = h.scratch();
     let neutral = Commands::default();
 

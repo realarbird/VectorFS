@@ -1,0 +1,22 @@
+# command: cargo test --release --locked -p vfs-sim --lib gg6_the_longest_solve_there_can_be -- --ignored --nocapture
+# on: b24a6096, from a copy of its test binary
+# started: 15:33 UTC
+
+running 1 test
+GG6, without a stop: 9261 of 9261 discs bisect; the median of 201 is 15.07 ms, the slowest 19.07 ms
+GG6, with the nose wheel on its stop: 12348 of 12348 discs bisect; the median of 201 is 19.60 ms, the slowest 25.75 ms
+
+thread 'ground::solver::pauses::gates::gg6_the_longest_solve_there_can_be' (31687) panicked at crates/vfs-sim/src/ground/solver/pauses.rs:408:9:
+GG6 fails: 19.60 ms
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ground::solver::pauses::gates::gg6_the_longest_solve_there_can_be ... FAILED
+
+failures:
+
+failures:
+    ground::solver::pauses::gates::gg6_the_longest_solve_there_can_be
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 645 filtered out; finished in 7.26s
+
+# exit 101
+# ended: 15:33 UTC

@@ -23,7 +23,7 @@ pub(crate) mod replay_gate;
 mod roughness;
 mod solver;
 #[cfg(test)]
-pub(crate) use solver::{capture, pauses};
+pub(crate) use solver::{Rule, capture, pauses};
 mod steering;
 mod support;
 #[cfg(test)]

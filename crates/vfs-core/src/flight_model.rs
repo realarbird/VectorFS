@@ -226,6 +226,11 @@ pub struct ControlSpanDefinition {
     /// The section's cl_max increment against deflection: (rad, increment) points from (0, 0).
     /// Flaps only; empty for every other control.
     pub cl_max_increment: Vec<[f64; 2]>,
+    /// The other controls' change of the section's greatest lift against the deflection's size
+    /// (docs/design/m7-strip-profile-revision-2.md, change 4): (rad, with the lift, against it)
+    /// points from (0, 0, 0), the last column never positive. Left out, there's none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lift_limit_change: Vec<[f64; 3]>,
 }
 
 /// A full-circle section polar at one Reynolds number, linear between its points.
@@ -251,6 +256,16 @@ pub struct BodyElementDefinition {
     pub drag_point_m: [f64; 3],
     /// DATCOM's wing-height increment: Cl = K u v / |V|^2.
     pub wing_height_roll_per_rad: f64,
+    /// The body's side force in a sideslip, −½ρ S |V| v c at `side_force_point_m`, and its yaw,
+    /// ½ρ S b u v n (docs/design/m7-strip-profile-revision-2.md, changes 1 and 2): (angle, c) and
+    /// (angle, n) points, the angle asin(w / |V|), rad, linear between them and held at the ends.
+    /// Left out, there's neither.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub side_force_per_rad: Vec<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side_force_point_m: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub yaw_per_rad: Vec<[f64; 2]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -261,6 +276,10 @@ pub struct WingBodyInterferenceDefinition {
     pub fuselage_half_width_m: f64,
     /// DATCOM's wing-body sidewash factor on the fin's sideslip.
     pub fin_sideslip_factor: f64,
+    /// What multiplies that factor, against the body tables' angle (docs/design/
+    /// m7-strip-profile-revision-2.md, change 3): (rad, multiplier) points. Left out, it's 1.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fin_sideslip_fade: Vec<[f64; 2]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

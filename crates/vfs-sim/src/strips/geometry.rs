@@ -87,6 +87,9 @@ pub(crate) struct Control {
     pub(crate) angle_per_command: f64,
     pub(crate) large_deflection: Vec<[f64; 2]>,
     pub(crate) cl_max_increment: Vec<[f64; 2]>,
+    /// The change of the section's greatest lift against the deflection's size, with the lift and
+    /// against it; both empty without one.
+    pub(crate) limit: [Vec<[f64; 2]>; 2],
     /// Glauert's moment per unit of hinge deflection; 0 for the trim.
     pub(crate) glauert: f64,
 }
@@ -101,7 +104,21 @@ impl Control {
         cl_max_increment: Vec<[f64; 2]>,
     ) -> Self {
         let glauert = if kind == StripControl::Trim { 0.0 } else { glauert_moment(chord_fraction) };
-        Self { kind, deflection_per_command, angle_per_command, large_deflection, cl_max_increment, glauert }
+        Self {
+            kind,
+            deflection_per_command,
+            angle_per_command,
+            large_deflection,
+            cl_max_increment,
+            limit: [Vec::new(), Vec::new()],
+            glauert,
+        }
+    }
+
+    /// With a definition's `lift_limit_change`.
+    fn limited(mut self, change: &[[f64; 3]]) -> Self {
+        self.limit = [1, 2].map(|column| change.iter().map(|p| [p[0], p[column]]).collect());
+        self
     }
 }
 
@@ -210,11 +227,15 @@ pub(crate) struct Reference {
 }
 
 /// The body element (step 1's item 5).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct Body {
     pub(crate) drag_area: f64,
     pub(crate) drag_point: Vec3,
     pub(crate) wing_height_roll: f64,
+    /// The side force's table and point, and the yaw's table; empty without them.
+    pub(crate) side_force: Vec<[f64; 2]>,
+    pub(crate) side_point: Vec3,
+    pub(crate) yaw: Vec<[f64; 2]>,
 }
 
 /// The warning strip (item 2).
@@ -262,6 +283,8 @@ pub(crate) struct Prepared {
     pub(crate) reference: Reference,
     pub(crate) body: Body,
     pub(crate) fin_sideslip_factor: f64,
+    /// What multiplies the factor, by the body tables' angle; empty for 1.
+    pub(crate) fin_sideslip_fade: Vec<[f64; 2]>,
     pub(crate) warning: Option<Warning>,
     /// A definition's propeller disk and lags (step 3); none for a test's strip sets.
     pub(crate) propwash: Option<Propwash>,
@@ -291,6 +314,7 @@ impl Prepared {
             reference,
             body,
             fin_sideslip_factor,
+            fin_sideslip_fade: Vec::new(),
             warning,
             propwash: None,
             lag: None,
@@ -393,14 +417,15 @@ pub(crate) fn build(
         let first = surface.panels.first().ok_or_else(|| format!("{}: no panels", surface.id))?;
         let offset = controls[k].len();
         for c in &surface.controls {
-            controls[k].push(Control::new(
+            let control = Control::new(
                 c.control,
                 c.chord_fraction,
                 c.deflection_per_command_rad,
                 c.angle_per_command_rad,
                 c.large_deflection.clone(),
                 c.cl_max_increment.clone(),
-            ));
+            );
+            controls[k].push(control.limited(&c.lift_limit_change));
         }
         // Each panel's strips, from its break's strip index (step 1's strip-edge check).
         let spans: Vec<f64> = surface.panels.iter().map(panel_span).collect();
@@ -528,6 +553,9 @@ pub(crate) fn build(
         drag_area: d.body.drag_area_m2,
         drag_point: d.body.drag_point_m,
         wing_height_roll: d.body.wing_height_roll_per_rad,
+        side_force: d.body.side_force_per_rad.clone(),
+        side_point: d.body.side_force_point_m.unwrap_or_default(),
+        yaw: d.body.yaw_per_rad.clone(),
     };
     let mut prepared = Prepared::new(
         systems,
@@ -541,6 +569,7 @@ pub(crate) fn build(
     prepared.propwash =
         Some(Propwash { hub: d.propwash.hub_m, radius: 0.5 * prop_diameter, band: d.propwash.edge_band_m });
     prepared.lag = Some(lag);
+    prepared.fin_sideslip_fade.clone_from(&d.interference.fin_sideslip_fade);
     Ok(prepared)
 }
 

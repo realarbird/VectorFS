@@ -1,0 +1,32 @@
+D1 25 kt from 0, Running: -1.417 at 0.5 s, -4.077 at 1 s, -8.877 at 2 s, -15.669 at 5 s, -17.820 at 30 s, 0.274 m and 17.820 degrees at most
+D1 25 kt from 45, Running: 0.269 at 0.5 s, 0.575 at 1 s, 0.603 at 2 s, 0.603 at 5 s, 0.603 at 30 s, 0.163 m and 0.605 degrees at most
+D1 25 kt from 90, Running: 1.437 at 0.5 s, 4.159 at 1 s, 9.623 at 2 s, 14.996 at 5 s, 14.996 at 30 s, 0.265 m and 14.996 degrees at most
+D1 25 kt from 135, Running: 0.545 at 0.5 s, 1.377 at 1 s, 2.096 at 2 s, 2.096 at 5 s, 2.096 at 30 s, 0.098 m and 2.096 degrees at most
+D1 25 kt from 180, Running: 0.042 at 0.5 s, 0.331 at 1 s, 1.000 at 2 s, 0.321 m and 1.004 degrees at most, paused at tick 250
+D1 25 kt from 225, Running: -0.034 at 0.5 s, -0.105 at 1 s, -0.135 at 2 s, -0.135 at 5 s, -0.135 at 30 s, 0.212 m and 0.135 degrees at most
+D1 25 kt from 270, Running: -0.093 at 0.5 s, -0.398 at 1 s, 0.183 m and 0.562 degrees at most, paused at tick 170
+D1 25 kt from 315, Running: -0.566 at 0.5 s, -1.570 at 1 s, -2.386 at 2 s, -2.386 at 5 s, -2.386 at 30 s, 0.176 m and 2.389 degrees at most
+D1 25 kt from 0, ColdAndDark: -1.319 at 0.5 s, -3.493 at 1 s, -5.985 at 2 s, 0.140 m and 6.145 degrees at most, paused at tick 282
+D1 25 kt from 45, ColdAndDark: 0.286 at 0.5 s, 0.508 at 1 s, 0.507 at 2 s, 0.507 at 5 s, 0.507 at 30 s, 0.137 m and 0.508 degrees at most
+D1 25 kt from 90, ColdAndDark: 1.322 at 0.5 s, 3.535 at 1 s, 6.618 at 2 s, 7.559 at 5 s, 7.559 at 30 s, 0.143 m and 7.559 degrees at most
+D1 25 kt from 135, ColdAndDark: 0.106 at 0.5 s, 0.461 at 1 s, 1.455 at 2 s, 3.564 at 5 s, 0.734 m and 3.904 degrees at most, paused at tick 872
+D1 25 kt from 180, ColdAndDark: 0.193 at 0.5 s, 0.733 at 1 s, 1.359 at 2 s, 1.359 at 5 s, 1.359 at 30 s, 0.262 m and 1.361 degrees at most
+D1 25 kt from 225, ColdAndDark: -0.036 at 0.5 s, -0.118 at 1 s, -0.120 at 2 s, -0.120 at 5 s, -0.120 at 30 s, 0.165 m and 0.120 degrees at most
+D1 25 kt from 270, ColdAndDark: -0.198 at 0.5 s, -0.798 at 1 s, -2.125 at 2 s, -2.224 at 5 s, -2.224 at 30 s, 0.352 m and 2.225 degrees at most
+D1 25 kt from 315, ColdAndDark: -0.157 at 0.5 s, -0.345 at 1 s, -0.345 at 2 s, -0.345 at 5 s, -0.345 at 30 s, 0.137 m and 0.345 degrees at most
+D2 25 kt from 0, Running: -0.078 at 0.5 s, -0.080 at 1 s, -0.080 at 2 s, -0.080 at 5 s, -0.080 at 30 s, 0.008 m and 0.081 degrees at most
+D2 25 kt from 45, Running: 0.002 at 0.5 s, 0.002 at 1 s, 0.002 at 2 s, 0.002 at 5 s, 0.002 at 30 s, 0.007 m and 0.002 degrees at most
+D2 25 kt from 90, Running: 0.147 at 0.5 s, 0.271 at 1 s, 0.287 at 2 s, 0.287 at 5 s, 0.287 at 30 s, 0.009 m and 0.287 degrees at most
+D2 25 kt from 135, Running: 0.027 at 0.5 s, 0.094 at 1 s, 0.094 at 2 s, 0.094 at 5 s, 0.094 at 30 s, 0.020 m and 0.094 degrees at most
+D2 25 kt from 180, Running: 0.002 at 0.5 s, 0.002 at 1 s, 0.002 at 2 s, 0.002 at 5 s, 0.002 at 30 s, 0.013 m and 0.002 degrees at most
+D2 25 kt from 225, Running: -0.000 at 0.5 s, -0.000 at 1 s, -0.000 at 2 s, -0.000 at 5 s, -0.000 at 30 s, 0.007 m and 0.001 degrees at most
+D2 25 kt from 270, Running: -0.003 at 0.5 s, -0.002 at 1 s, -0.002 at 2 s, -0.002 at 5 s, -0.002 at 30 s, 0.012 m and 0.003 degrees at most
+D2 25 kt from 315, Running: -0.006 at 0.5 s, -0.006 at 1 s, -0.006 at 2 s, -0.006 at 5 s, -0.006 at 30 s, 0.003 m and 0.006 degrees at most
+D2 25 kt from 0, ColdAndDark: 0.006 m and 0.009 degrees at most, paused at tick 39
+D2 25 kt from 45, ColdAndDark: 0.002 at 0.5 s, 0.002 at 1 s, 0.002 at 2 s, 0.002 at 5 s, 0.002 at 30 s, 0.006 m and 0.002 degrees at most
+D2 25 kt from 90, ColdAndDark: 0.009 at 0.5 s, 0.007 at 1 s, 0.008 at 2 s, 0.008 at 5 s, 0.008 at 30 s, 0.007 m and 0.009 degrees at most
+D2 25 kt from 135, ColdAndDark: 0.005 at 0.5 s, 0.171 at 1 s, 0.442 at 2 s, 1.379 at 5 s, 0.638 m and 3.114 degrees at most, paused at tick 1615
+D2 25 kt from 180, ColdAndDark: 0.003 at 0.5 s, 0.002 at 1 s, 0.002 at 2 s, 0.002 at 5 s, 0.002 at 30 s, 0.015 m and 0.003 degrees at most
+D2 25 kt from 225, ColdAndDark: -0.000 at 0.5 s, -0.000 at 1 s, -0.000 at 2 s, -0.000 at 5 s, -0.000 at 30 s, 0.007 m and 0.001 degrees at most
+D2 25 kt from 270, ColdAndDark: -0.014 at 0.5 s, -0.063 at 1 s, -0.063 at 2 s, -0.063 at 5 s, -0.063 at 30 s, 0.020 m and 0.063 degrees at most
+D2 25 kt from 315, ColdAndDark: -0.003 at 0.5 s, -0.003 at 1 s, -0.003 at 2 s, -0.003 at 5 s, -0.003 at 30 s, 0.004 m and 0.003 degrees at most

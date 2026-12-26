@@ -1,0 +1,31 @@
+# A6 and A7's builds: the old code (3e85e8a6) and the new (8bc2bb23) taking turns, Logan's 81 cached tiles, release.
+== old
+81 tiles, meshed in 1.849543266s at least, rounds [1.930738084s, 1.927988889s, 1.849543266s, 1.865738946s, 1.883012752s]
+all at once: 81 builds
+one by one: 294 builds
+test tests::time_and_count_the_cached_tiles_builds ... ok
+== new
+81 tiles, meshed in 1.970981197s at least, rounds [1.995043305s, 2.012572543s, 1.987081658s, 1.974774331s, 1.970981197s]
+all at once: 81 builds
+one by one: 294 builds
+test tests::time_and_count_the_cached_tiles_builds ... ok
+== old
+81 tiles, meshed in 1.95102545s at least, rounds [1.958764295s, 1.977299693s, 1.98653341s, 1.97246972s, 1.95102545s]
+all at once: 81 builds
+one by one: 294 builds
+test tests::time_and_count_the_cached_tiles_builds ... ok
+== new
+81 tiles, meshed in 1.963990057s at least, rounds [1.963990057s, 1.979726133s, 1.969302872s, 1.976600806s, 1.97435029s]
+all at once: 81 builds
+one by one: 294 builds
+test tests::time_and_count_the_cached_tiles_builds ... ok
+== old
+81 tiles, meshed in 1.848369217s at least, rounds [1.919886557s, 1.880609435s, 1.871488139s, 1.888666551s, 1.848369217s]
+all at once: 81 builds
+one by one: 294 builds
+test tests::time_and_count_the_cached_tiles_builds ... ok
+== new
+81 tiles, meshed in 1.908284954s at least, rounds [1.953543125s, 1.908284954s, 1.914077957s, 1.91470821s, 1.913279876s]
+all at once: 81 builds
+one by one: 294 builds
+test tests::time_and_count_the_cached_tiles_builds ... ok

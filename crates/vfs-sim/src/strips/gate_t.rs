@@ -135,7 +135,7 @@ struct Flying {
 }
 
 /// `s`'s strip memory at its targets there.
-fn settled(
+pub(super) fn settled(
     a: &AircraftDefinition,
     s: &SimulationState,
     c: &Controls,
@@ -162,7 +162,7 @@ fn zero_memory(a: &AircraftDefinition) -> StripAerodynamicsState {
 }
 
 /// `s` with `strips` for its strip memory.
-fn with_memory(s: &SimulationState, strips: StripAerodynamicsState) -> SimulationState {
+pub(super) fn with_memory(s: &SimulationState, strips: StripAerodynamicsState) -> SimulationState {
     let f = s.flight_model.clone().unwrap();
     SimulationState { flight_model: Some(FlightModelState { strips: Some(strips), ..f }), ..s.clone() }
 }
@@ -589,11 +589,14 @@ fn report_what_t3_s_circuit_was_doing_when_it_paused() {
     f.engine.paused = false;
     f.script = at.script;
     let capture = crate::ground::capture::Capture::new(1e-7);
-    while f.input() {
-        if f.engine.step().unwrap().paused {
-            break;
+    // As it was before a failing solve went on.
+    crate::ground::pauses::under(crate::ground::pauses::ONE_ROUND, || {
+        while f.input() {
+            if f.engine.step().unwrap().paused {
+                break;
+            }
         }
-    }
+    });
     let (p, c) = (pose(&f.engine.state, &f.engine.environment), &f.engine.controls);
     println!(
         "{:?} at tick {}, {:.1} kt, brakes {:.2} and {:.2}, rudder {:+.2}, aileron {:+.2}",

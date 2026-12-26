@@ -84,8 +84,12 @@ pub(super) fn public(
 
 /// The strips' trim over `env()` at `kt` and `flaps`, on the systems trainer, its systems running.
 pub(super) fn trimmed_with_systems(kt: f64, flaps: f64) -> (Flight, Controls) {
-    let (h, env, at) = (the_harness(), env(), condition(kt, FULL_FUEL, 0.0));
-    let (flight, c, _) = trim_strips(&h, &env, &at, flaps, &mut h.scratch()).expect("the strips trim");
+    trimmed_with_systems_on(&the_harness(), kt, flaps)
+}
+
+pub(super) fn trimmed_with_systems_on(h: &Harness, kt: f64, flaps: f64) -> (Flight, Controls) {
+    let (env, at) = (env(), condition(kt, FULL_FUEL, 0.0));
+    let (flight, c, _) = trim_strips(h, &env, &at, flaps, &mut h.scratch()).expect("the strips trim");
     let (running, rc) =
         create_state_with_systems(&trainer_with_systems(), &env, &at, 0.0, SystemsInitialCondition::Running)
             .unwrap();

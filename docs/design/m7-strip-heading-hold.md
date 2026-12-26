@@ -190,3 +190,13 @@ I know H7's and H8's results, so the gates that repeat them aren't blind. HH3 is
 3. Is it right to use the linear model on H6b's evidence, after it failed the check I froze?
 
 **Runs:** 102 (H0), 103 (H0b), 104 and 109 (H2), 105 (H1), 106 (H3), 107 (H4), 108 (H5), 112 (H6), 116 (H6b), 113 (H7), 114 (H8), 115 (H9), in `m7-strip-runs`.
+
+## A correction: HH3 and HH4 had the ground 10 km under them (26 December)
+
+The gusts' size depends on the height over the ground, which lay 10 km down in these tests (Claude3's find,
+m7-altitude-hold.md's last section). Flown again over ground 1,000 ft below, on a scratch checkout of `5aefc989`:
+- **HH3 passes either way.** On its seed 172 the autopilot now stays on at 65 kt in moderate and 75 kt in severe
+  turbulence, where it let go over 10 km.
+- **HH4 passes at 65 to 90 kt and fails at 60 kt as worded.** The current model's autopilot lets go there at 106 s,
+  so there's nothing to compare with. The strips' stays on, with the bank's rms at 1.48°. The rms is about three
+  times as large as recorded: 1.05° to 1.35° on the strips and 1.05° to 1.56° on the current model.

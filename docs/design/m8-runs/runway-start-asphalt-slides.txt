@@ -1,0 +1,17 @@
+# a_start_that_moves_with_the_wind_slides at f7bf7768, release
+
+running 1 test
+test flight::tests::a_start_that_moves_with_the_wind_slides ... 5 kt from 0 off the nose, Running: Stood { far: 2.3970222452756844, turned: 0.053360009072548564, first: 4.999999999999999, last: 8.092279323664255e-7, fastest: 4.999999999999999, stops: 1.65, paused: None }
+10 kt from 0 off the nose, Running: Stood { far: 9.267347739921451, turned: 0.08131920998641817, first: 9.999999999999998, last: 1.0788808789808214e-5, fastest: 9.999999999999998, stops: 3.425, paused: None }
+25 kt from 0 off the nose, Running: Stood { far: 56.72890324199721, turned: 0.08892314932313639, first: 24.999999999999996, last: 5.995941612105325e-5, fastest: 24.999999999999996, stops: 8.816666666666666, paused: None }
+25 kt from 0 off the nose, ColdAndDark: Stood { far: 62.08696890531623, turned: 0.006248398756724782, first: 24.999999999999996, last: 3.8050229598942995e-6, fastest: 24.999999999999996, stops: 9.65, paused: None }
+25 kt from 120 off the nose, ColdAndDark: Stood { far: 34.928385518362134, turned: 18.430887505025566, first: 25.0, last: 0.006331486374716723, fastest: 25.000005516381435, stops: 8.116666666666667, paused: None }
+25 kt from 180 off the nose, Running: Stood { far: 67.8255672592613, turned: 0.1435967829808078, first: 24.999999999999996, last: 2.0859688098351056e-5, fastest: 25.011302443911656, stops: 10.591666666666667, paused: None }
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 205 filtered out; finished in 57.99s
+
+
+real	0m58.000s
+user	0m57.885s
+sys	0m0.004s

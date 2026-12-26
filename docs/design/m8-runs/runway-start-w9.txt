@@ -1,0 +1,65 @@
+W9 5 kt from 0, Running: 0.198 m, 0.523 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 0, ColdAndDark: 0.154 m, 0.120 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 45, Running: 0.197 m, 0.024 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 45, ColdAndDark: 0.154 m, 0.025 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 90, Running: 0.197 m, 0.531 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 90, ColdAndDark: 0.153 m, 0.122 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 135, Running: 0.195 m, 0.350 degrees, 0.00 kt at the start and 0.04 at the end: stands, paused: Some(GroundSolveFailed { tick: 134, substep: 0, reason: NotConverged { residual_mps: 1.3441023496575861e-6 } })
+W9 5 kt from 135, ColdAndDark: 0.154 m, 0.044 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 180, Running: 0.191 m, 0.155 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 180, ColdAndDark: 0.155 m, 0.034 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 225, Running: 0.194 m, 0.065 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 225, ColdAndDark: 0.154 m, 0.008 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 270, Running: 0.190 m, 0.263 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 270, ColdAndDark: 0.156 m, 0.039 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 315, Running: 0.203 m, 0.470 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 5 kt from 315, ColdAndDark: 0.153 m, 0.056 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 0, Running: 0.198 m, 1.250 degrees, 0.00 kt at the start and 0.00 at the end: FAILS
+W9 10 kt from 0, ColdAndDark: 0.150 m, 0.437 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 45, Running: 0.195 m, 0.131 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 45, ColdAndDark: 0.150 m, 0.097 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 90, Running: 0.198 m, 0.989 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 90, ColdAndDark: 0.151 m, 0.450 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 135, Running: 0.177 m, 0.769 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 135, ColdAndDark: 0.150 m, 0.128 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 180, Running: 0.190 m, 0.250 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 180, ColdAndDark: 0.161 m, 0.107 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 225, Running: 0.205 m, 0.083 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 225, ColdAndDark: 0.155 m, 0.018 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 270, Running: 0.185 m, 0.405 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 270, ColdAndDark: 0.162 m, 0.118 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 10 kt from 315, Running: 0.213 m, 1.059 degrees, 0.00 kt at the start and 0.00 at the end: FAILS
+W9 10 kt from 315, ColdAndDark: 0.150 m, 0.142 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 25 kt from 0, Running: 0.274 m, 17.820 degrees, 0.00 kt at the start and 0.00 at the end: FAILS
+W9 25 kt from 0, ColdAndDark: 0.140 m, 6.145 degrees, 0.00 kt at the start and 0.00 at the end: FAILS, paused: Some(GroundSolveFailed { tick: 281, substep: 1, reason: NotConverged { residual_mps: 2.6563519357573943e-6 } })
+W9 25 kt from 45, Running: 0.163 m, 0.605 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 25 kt from 45, ColdAndDark: 0.137 m, 0.508 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 25 kt from 90, Running: 0.265 m, 14.996 degrees, 0.00 kt at the start and 0.00 at the end: FAILS
+W9 25 kt from 90, ColdAndDark: 0.143 m, 7.559 degrees, 0.00 kt at the start and 0.00 at the end: FAILS
+W9 25 kt from 135, Running: 0.098 m, 2.096 degrees, 0.00 kt at the start and 0.00 at the end: FAILS
+W9 25 kt from 135, ColdAndDark: 0.734 m, 3.904 degrees, 0.00 kt at the start and 0.01 at the end: FAILS, paused: Some(GroundSolveFailed { tick: 871, substep: 2, reason: NotConverged { residual_mps: 1.7346284905096295e-6 } })
+W9 25 kt from 180, Running: 0.321 m, 1.004 degrees, 0.00 kt at the start and 0.00 at the end: FAILS, paused: Some(GroundSolveFailed { tick: 249, substep: 1, reason: NotConverged { residual_mps: 1.0041687780041918e-6 } })
+W9 25 kt from 180, ColdAndDark: 0.262 m, 1.361 degrees, 0.00 kt at the start and 0.00 at the end: FAILS
+W9 25 kt from 225, Running: 0.212 m, 0.135 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 25 kt from 225, ColdAndDark: 0.165 m, 0.120 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 25 kt from 270, Running: 0.183 m, 0.562 degrees, 0.00 kt at the start and 0.00 at the end: stands, paused: Some(GroundSolveFailed { tick: 169, substep: 3, reason: NotConverged { residual_mps: 2.416057869875857e-6 } })
+W9 25 kt from 270, ColdAndDark: 0.352 m, 2.225 degrees, 0.00 kt at the start and 0.00 at the end: FAILS
+W9 25 kt from 315, Running: 0.176 m, 2.389 degrees, 0.00 kt at the start and 0.00 at the end: FAILS
+W9 25 kt from 315, ColdAndDark: 0.137 m, 0.345 degrees, 0.00 kt at the start and 0.00 at the end: stands
+W9 40 kt from 0, Running: 0.704 m, 48.464 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 0, ColdAndDark: 0.674 m, 47.885 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 45, Running: 0.116 m, 1.399 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 45, ColdAndDark: 0.122 m, 1.482 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 90, Running: 1.097 m, 61.505 degrees, 0.00 kt at the start and 0.00 at the end: reported, paused: Some(GroundSolveFailed { tick: 727, substep: 2, reason: NotConverged { residual_mps: 1.8872427732749452e-6 } })
+W9 40 kt from 90, ColdAndDark: 1.016 m, 61.063 degrees, 0.00 kt at the start and 0.00 at the end: reported, paused: Some(GroundSolveFailed { tick: 713, substep: 0, reason: NotConverged { residual_mps: 1.4573204207263206e-6 } })
+W9 40 kt from 135, Running: 2.993 m, 111.829 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 135, ColdAndDark: 2.977 m, 111.605 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 180, Running: 7.362 m, 162.665 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 180, ColdAndDark: 7.411 m, 162.796 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 225, Running: 0.187 m, 0.458 degrees, 0.00 kt at the start and 0.00 at the end: reported, paused: Some(GroundSolveFailed { tick: 150, substep: 2, reason: NotConverged { residual_mps: 1.7912382243945357e-6 } })
+W9 40 kt from 225, ColdAndDark: 0.203 m, 0.462 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 270, Running: 7.466 m, 153.212 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 270, ColdAndDark: 7.611 m, 153.378 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 315, Running: 0.114 m, 0.105 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9 40 kt from 315, ColdAndDark: 0.115 m, 0.097 degrees, 0.00 kt at the start and 0.00 at the end: reported
+W9: 12 of 48 fail, 8 of 64 paused

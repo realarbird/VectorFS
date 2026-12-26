@@ -280,3 +280,22 @@ brings the trainer's to 1.08 to 1.10, but fails AH2 once on the strips.
 - **In the law's bookkeeping, 5:** the game not asking for law 2; a replay keeping the engine's law; `reset` keeping the replay's; the header always saying 1; a newer law read as law 1. AH8's test catches all five.
 - **In the law, 14:** each of the six limits that stop the kept angle, all of them at once, and sticking on one; no guard; the guard with the airspeed held; no fade of the climb; the fade cutting descents; the kept angle ignoring the room left; law 1 following too. The unit tests catch them.
 - **The first version of the unit test missed one,** the limits taken out all at once, since the kept angle's own range hid it. The test was rewritten to reach each limit by itself (`db19d48b`), and the law wasn't touched.
+
+## A correction: the rough-air flights had the ground 10 km under them (26 December)
+
+Claude3 found it. The gusts' size depends on the height over the ground, and these tests' ground lay 10 km down, so
+the air low over an airport wasn't what was flown. It flew AH5 again over ground 1,000 ft below, in a scratch
+checkout of `5aefc989`. **AH5 fails either way, by about as much:**
+
+| Strips, the elevator over law 1's | 75 kt, moderate | 75, severe | 90, moderate | 90, severe |
+| --- | --- | --- | --- | --- |
+| Over 10 km, as recorded | 1.50 | 1.27 | 1.39 | 1.40 |
+| Over 1,000 ft | 1.46 | 1.41 | 1.25 | 1.21 |
+| From tick to tick, over 10 km | 0.39 | 0.28 | 0.47 | 0.50 |
+| From tick to tick, over 1,000 ft | 0.47 | 0.40 | 0.53 | 0.47 |
+
+The trainer's four are the same to the last digit. The tests' ground is put right with NAV and APR.
+
+**An open item, also Claude3's:** on M7GroundWind at 90 kt with SPD off, 2,000 ft up in 20 kt gusting 28, the hold
+sinks 40 to 320 ft from 1:40 on, the angle of attack reaches 13.7°, and the autopilot lets go at 400 s at 55 kt. With
+SPD on it holds for all ten minutes. Whether the players' airplane does it too isn't known yet.

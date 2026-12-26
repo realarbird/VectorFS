@@ -1,0 +1,14 @@
+# command: cargo test --release --locked -p vfs-sim --lib t3_the_take_off_and_landing_resumes_between_its_contact_phases -- --ignored --nocapture
+# on: b24a6096, from a copy of its test binary
+# started: 16:38 UTC
+
+running 1 test
+test strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases has been running for over 60 seconds
+Circuit from tick 4399, the memory at zero, up to 2.25 m/s off: another end
+Circuit from tick 4399, the memory at its targets, up to 0.10 m/s off: another end
+test strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 645 filtered out; finished in 79.20s
+
+# exit 0
+# ended: 16:39 UTC

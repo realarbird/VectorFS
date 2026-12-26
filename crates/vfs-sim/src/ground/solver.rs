@@ -11,6 +11,10 @@ pub(crate) const WHEELS: usize = 3;
 pub(crate) const ROWS: usize = WHEELS * 3 + 1;
 const STOP_ROW: usize = ROWS - 1;
 pub(crate) const SWEEPS: usize = 48;
+/// A solve that misses [`RESIDUAL_LIMIT_MPS`] after its [`SWEEPS`] goes on from where it is, for whole
+/// rounds of them, until it meets it: up to this many rounds in all, 384 sweeps, and then it fails
+/// (m7-ground-pauses.md, G). A solve that meets it in its first round takes that one alone.
+pub(crate) const ROUNDS: usize = 8;
 pub(crate) const RESIDUAL_LIMIT_MPS: f64 = 1e-6;
 const RADIAL_STEPS: usize = 48;
 
@@ -89,7 +93,10 @@ fn disc(c: [[f64; 2]; 2], d: [f64; 2], radius: f64) -> Result<[f64; 2], Failure>
         [(-b * d[0] + c[0][1] * d[1]) / det, (c[1][0] * d[0] - a * d[1]) / det]
     };
     let free = at(0.0);
-    if hypot(&free) <= radius {
+    let bisects = hypot(&free) > radius;
+    #[cfg(test)]
+    pauses::DISCS.with(|n| n.set(n.get().map(|n| [n[0] + 1, n[1] + usize::from(bisects)])));
+    if !bisects {
         return Ok(free);
     }
     let (mut low, mut high) = (0.0, hypot(&d) / radius);
@@ -348,8 +355,6 @@ pub(crate) fn solve_with_stop(
     let _clock = crate::timing::Clock::start();
     let outcome = sweep(a, velocity, limits, stop, available_energy_j, true);
     #[cfg(test)]
-    let outcome = pauses::gone_on(a, velocity, limits, stop, available_energy_j, outcome);
-    #[cfg(test)]
     capture::record(a, velocity, limits, stop, available_energy_j, &outcome);
     outcome
 }
@@ -480,7 +485,8 @@ pub(crate) mod capture {
             log.solves += 1;
             let residual = residual(outcome);
             log.residuals.push(residual.unwrap_or(f64::NAN));
-            if outcome.is_err() || residual.is_some_and(|r| r >= log.keep_from_mps) {
+            let went_on = super::pauses::LAST_ROUND.with(std::cell::Cell::get) > 1;
+            if outcome.is_err() || went_on || residual.is_some_and(|r| r >= log.keep_from_mps) {
                 log.kept.push(captured.clone());
             }
             if log.recent.len() == RECENT {
@@ -783,22 +789,28 @@ pub(crate) mod capture {
     }
 }
 
-#[cfg(test)]
-thread_local! {
-    /// Test-only: the sweeps this thread's solves take, [`SWEEPS`] unless a test sets more to
-    /// show what they would leave (m7-solver-convergence.md).
-    pub(crate) static SWEEP_BUDGET: std::cell::Cell<usize> = const { std::cell::Cell::new(SWEEPS) };
+/// How long a solve may take, and what it must meet.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Rule {
+    /// The sweeps in a round, and the most rounds.
+    pub sweeps: usize,
+    pub rounds: usize,
+    pub limit_mps: f64,
 }
 
-/// The sweeps a solve takes: [`SWEEPS`] outside the unit tests.
-fn budget() -> usize {
+impl Rule {
+    pub(crate) const FLOWN: Rule = Rule { sweeps: SWEEPS, rounds: ROUNDS, limit_mps: RESIDUAL_LIMIT_MPS };
+}
+
+/// The rule: [`Rule::FLOWN`] outside the unit tests.
+fn rule() -> Rule {
     #[cfg(test)]
     {
-        SWEEP_BUDGET.with(std::cell::Cell::get)
+        pauses::RULE.with(std::cell::Cell::get)
     }
     #[cfg(not(test))]
     {
-        SWEEPS
+        Rule::FLOWN
     }
 }
 
@@ -867,18 +879,45 @@ fn sweep(
             *speed += (0..ROWS).map(|column| a[row][column] * start[column]).sum::<f64>();
         }
     }
-    for _ in 0..budget() {
+    let rule = rule();
+    let mut round = 1;
+    let residual_mps = loop {
+        for _ in 0..rule.sweeps {
+            for wheel in 0..WHEELS {
+                let start = 3 * wheel;
+                if let Some((stop, rows, _)) = joint
+                    && stop.wheel == wheel
+                {
+                    let (next, change) = joint_step(&impulses, &speed)?;
+                    for row in 0..ROWS {
+                        speed[row] += dot4(rows.map(|column| a[row][column]), change);
+                    }
+                    for (k, &row) in rows.iter().enumerate() {
+                        impulses[row] = next[k];
+                    }
+                    continue;
+                }
+                let previous = [impulses[start], impulses[start + 1], impulses[start + 2]];
+                let q = std::array::from_fn(|row| speed[start + row] - dot3(blocks[wheel][row], previous));
+                let next = local(&blocks[wheel], q, limits[wheel])?;
+                let change = std::array::from_fn(|i| next[i] - previous[i]);
+                for row in 0..ROWS {
+                    speed[row] += dot3([a[row][start], a[row][start + 1], a[row][start + 2]], change);
+                }
+                impulses[start..start + 3].copy_from_slice(&next);
+            }
+        }
+        // Projected optimality: saturated sliding may have nonzero slip, but a further feasible
+        // local minimization must not change any contact speed by more than the frozen gate.
+        let mut residual_mps = 0.0f64;
         for wheel in 0..WHEELS {
             let start = 3 * wheel;
-            if let Some((stop, rows, _)) = joint
+            if let Some((stop, _, block)) = joint
                 && stop.wheel == wheel
             {
-                let (next, change) = joint_step(&impulses, &speed)?;
-                for row in 0..ROWS {
-                    speed[row] += dot4(rows.map(|column| a[row][column]), change);
-                }
-                for (k, &row) in rows.iter().enumerate() {
-                    impulses[row] = next[k];
+                let (_, change) = joint_step(&impulses, &speed)?;
+                for row in &block {
+                    residual_mps = residual_mps.max(dot4(*row, change).abs());
                 }
                 continue;
             }
@@ -886,37 +925,21 @@ fn sweep(
             let q = std::array::from_fn(|row| speed[start + row] - dot3(blocks[wheel][row], previous));
             let next = local(&blocks[wheel], q, limits[wheel])?;
             let change = std::array::from_fn(|i| next[i] - previous[i]);
-            for row in 0..ROWS {
-                speed[row] += dot3([a[row][start], a[row][start + 1], a[row][start + 2]], change);
+            for row in &blocks[wheel] {
+                residual_mps = residual_mps.max(dot3(*row, change).abs());
             }
-            impulses[start..start + 3].copy_from_slice(&next);
         }
-    }
-    // Projected optimality: saturated sliding may have nonzero slip, but a further feasible
-    // local minimization must not change any contact speed by more than the frozen gate.
-    let mut residual_mps = 0.0f64;
-    for wheel in 0..WHEELS {
-        let start = 3 * wheel;
-        if let Some((stop, _, block)) = joint
-            && stop.wheel == wheel
-        {
-            let (_, change) = joint_step(&impulses, &speed)?;
-            for row in &block {
-                residual_mps = residual_mps.max(dot4(*row, change).abs());
+        let met = residual_mps.is_finite() && residual_mps <= rule.limit_mps;
+        if met || !residual_mps.is_finite() || round >= rule.rounds {
+            #[cfg(test)]
+            pauses::ended(round, residual_mps);
+            if met {
+                break residual_mps;
             }
-            continue;
+            return Err(Failure::NotConverged { residual_mps });
         }
-        let previous = [impulses[start], impulses[start + 1], impulses[start + 2]];
-        let q = std::array::from_fn(|row| speed[start + row] - dot3(blocks[wheel][row], previous));
-        let next = local(&blocks[wheel], q, limits[wheel])?;
-        let change = std::array::from_fn(|i| next[i] - previous[i]);
-        for row in &blocks[wheel] {
-            residual_mps = residual_mps.max(dot3(*row, change).abs());
-        }
-    }
-    if !residual_mps.is_finite() || residual_mps > RESIDUAL_LIMIT_MPS {
-        return Err(Failure::NotConverged { residual_mps });
-    }
+        round += 1;
+    };
     let work_j: f64 = (0..ROWS).map(|i| 0.5 * impulses[i] * (velocity[i] + speed[i])).sum();
     if !work_j.is_finite() || work_j > 1e-6 * available_energy_j.max(1.0) {
         return Err(Failure::PositiveWork { work_j });
@@ -1488,7 +1511,8 @@ mod tests {
         let stop = Stop { wheel: 0, target_mps: 0.0, minimum_impulse: 0.0, maximum_impulse: f64::INFINITY };
         let energy = 0.012211914059148288;
         assert_eq!(
-            sweep(&a, velocity, limits, Some(stop), energy, false).unwrap_err(),
+            pauses::under(pauses::ONE_ROUND, || sweep(&a, velocity, limits, Some(stop), energy, false))
+                .unwrap_err(),
             Failure::NotConverged { residual_mps: 6.420697801255441e-6 }
         );
         let out = solve_with_stop(&a, velocity, limits, Some(stop), energy).unwrap();
@@ -1506,8 +1530,7 @@ mod tests {
     /// their sideways rows alike to 1 - 1e-11 with free speeds 1.92e-6 m/s apart. That difference
     /// lies along the rows' near-null direction, so no impulse the discs allow removes it: the
     /// sweeps leave it on one main from the second sweep on, and more of them don't move it.
-    #[test]
-    fn the_mains_sideways_rows_stall_at_their_free_speeds_difference() {
+    pub(super) fn the_stall() -> (Matrix, [f64; ROWS], [Limits; WHEELS], f64) {
         let a: Matrix = [
             [
                 0.13358340351217649,
@@ -1647,27 +1670,32 @@ mod tests {
             Limits { tire: 15.501464908300719, brake: 0.0 },
             Limits { tire: 11.838986298280702, brake: 0.0 },
         ];
-        let energy = 415573.3793984789;
-        let residual = |budget: usize| {
-            SWEEP_BUDGET.with(|b| b.set(budget));
-            let result = solve(&a, velocity, limits, energy);
-            SWEEP_BUDGET.with(|b| b.set(SWEEPS));
-            match result {
+        (a, velocity, limits, 415573.3793984789)
+    }
+
+    #[test]
+    fn the_mains_sideways_rows_stall_at_their_free_speeds_difference() {
+        let (a, velocity, limits, energy) = the_stall();
+        let residual = |sweeps: usize, rounds: usize| {
+            let rule = Rule { sweeps, rounds, ..Rule::FLOWN };
+            match pauses::under(rule, || solve(&a, velocity, limits, energy)) {
                 Err(Failure::NotConverged { residual_mps }) => residual_mps,
                 other => panic!("{other:?}"),
             }
         };
-        assert_eq!(residual(SWEEPS), 1.993916918873622e-6);
+        let once = residual(SWEEPS, 1);
+        assert_eq!(once, 1.993916918873622e-6);
         assert!((velocity[4] - velocity[7]).abs() > RESIDUAL_LIMIT_MPS);
         for budget in [2, 400] {
-            let r = residual(budget);
-            assert!((r / residual(SWEEPS) - 1.0).abs() < 1e-7, "{budget}: {r}");
+            let r = residual(budget, 1);
+            assert!((r / once - 1.0).abs() < 1e-7, "{budget}: {r}");
         }
-        // Nor does going on help it (m7-ground-pauses.md, the trial): a stall still fails.
-        pauses::MORE_ROUNDS.with(|m| m.set(83));
-        let r = residual(SWEEPS);
-        pauses::MORE_ROUNDS.with(|m| m.set(0));
-        assert!((r / residual(SWEEPS) - 1.0).abs() < 1e-5, "{r}");
+        // Nor does going on help it (m7-ground-pauses.md, G and gate GG5): a stall still fails, with
+        // every round used.
+        pauses::WENT_ON.with(|w| w.borrow_mut().clear());
+        let r = residual(SWEEPS, ROUNDS);
+        assert!((r / once - 1.0).abs() < 1e-5, "{r}");
+        assert_eq!(pauses::WENT_ON.with(|w| w.take()), [(8, r)]);
     }
 
     #[test]

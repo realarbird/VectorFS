@@ -1,0 +1,102 @@
+# The rule's first version: A4 and A5 at KJFK, KLAX, EGLL and RJTT (judge.py).
+KJFK airport buildings {'Hangar': 34, 'Terminal': 12} not matched 0 | A5 outside 0 | A4 pairs 14 disagree 6
+    differs (4834, 6163, 'NS', 'Terminal', None, 131)
+    differs (4833, 6163, 'NS', 'Terminal', 'Hangar', 320)
+    differs (4833, 6163, 'NS', 'Terminal', None, 255)
+    differs (4833, 6163, 'NS', 'Terminal', None, 320)
+    differs (4833, 6163, 'NS', None, 'Terminal', 255)
+    differs (4833, 6163, 'NS', None, 'Hangar', 320)
+KLAX airport buildings {'Hangar': 42, 'Terminal': 21} not matched 0 | A5 outside 20 | A4 pairs 8 disagree 2
+    outside (2803, 6548, 61680720, 981, 2612, 'Hangar')
+    outside (2803, 6548, 4132262030, 2279, 2465, 'Hangar')
+    outside (2803, 6548, 63237880, 3713, 2569, 'Hangar')
+    outside (2803, 6548, 4132276830, 4007, 2257, 'Hangar')
+    outside (2803, 6548, 4132263530, 1548, 2401, 'Hangar')
+    outside (2803, 6548, 4132267870, 3607, 2410, 'Hangar')
+    outside (2804, 6547, 466139400, 755, 4114, 'Hangar')
+    outside (2804, 6547, 62478930, 1506, 3989, 'Hangar')
+    outside (2804, 6547, 62478930, 1704, 4082, 'Hangar')
+    outside (2803, 6547, 62568930, 1394, 3640, 'Terminal')
+    outside (2803, 6547, 62568930, 3906, 4160, 'Hangar')
+    outside (2803, 6547, 4132262510, 2257, 4116, 'Hangar')
+    outside (2804, 6548, 2333886550, 755, 18, 'Hangar')
+    outside (2804, 6548, 4132264920, 1704, -14, 'Hangar')
+    outside (2804, 6548, 4132264920, 1762, 2504, 'Hangar')
+    outside (2804, 6548, 2893734230, 1118, 1927, 'Hangar')
+    outside (2804, 6548, 4132266880, -64, 2214, 'Hangar')
+    outside (2804, 6548, 4132266880, 1119, 2137, 'Hangar')
+    outside (2804, 6548, 4132264880, 1642, 1882, 'Hangar')
+    outside (2804, 6548, 4132264880, 1457, 2610, 'Hangar')
+    differs (2804, 6547, 'NS', None, 'Hangar', 354)
+    differs (2803, 6547, 'EW', 'Hangar', None, 301)
+EGLL airport buildings {'Hangar': 17, 'Terminal': 15} not matched 0 | A5 outside 5 | A4 pairs 5 disagree 2
+    outside (8170, 5451, 379768030, 1661, 1487, 'Terminal')
+    outside (8172, 5450, 26180620, 2174, 2466, 'Hangar')
+    outside (8172, 5450, 26180620, 2348, 2292, 'Hangar')
+    outside (8172, 5450, 26180620, 3428, 2931, 'Hangar')
+    outside (8173, 5450, 73133290, -64, 2542, 'Hangar')
+    differs (8172, 5450, 'NS', 'Hangar', None, 155)
+    differs (8169, 5450, 'NS', 'Hangar', None, 75)
+RJTT airport buildings {'Terminal': 11, 'Hangar': 11} not matched 0 | A5 outside 4 | A4 pairs 35 disagree 26
+    outside (14552, 6458, 93645340, 1745, 1700, 'Hangar')
+    outside (14552, 6458, 93645340, 1699, 1978, 'Hangar')
+    outside (14552, 6458, 93645340, 1724, 1825, 'Hangar')
+    outside (14552, 6458, 93645340, 1714, 1891, 'Hangar')
+    differs (14552, 6459, 'EW', None, 'Terminal', 19)
+    differs (14552, 6459, 'EW', None, 'Terminal', 301)
+    differs (14552, 6459, 'EW', None, 'Terminal', 355)
+    differs (14552, 6459, 'EW', None, 'Terminal', 133)
+    differs (14553, 6458, 'EW', 'Terminal', None, 29)
+    differs (14553, 6458, 'EW', 'Terminal', None, 14)
+    differs (14553, 6458, 'EW', 'Terminal', None, 14)
+    differs (14553, 6458, 'NS', 'Terminal', None, 38)
+    differs (14553, 6458, 'NS', 'Terminal', None, 23)
+    differs (14553, 6458, 'NS', 'Terminal', None, 36)
+    differs (14553, 6458, 'NS', 'Terminal', None, 28)
+    differs (14553, 6458, 'NS', 'Terminal', None, 54)
+    differs (14553, 6458, 'NS', None, 'Terminal', 38)
+    differs (14553, 6458, 'NS', None, 'Terminal', 36)
+    differs (14553, 6458, 'NS', None, 'Terminal', 23)
+    differs (14553, 6458, 'NS', None, 'Terminal', 28)
+    differs (14553, 6458, 'NS', None, 'Terminal', 54)
+    differs (14553, 6459, 'EW', 'Terminal', None, 29)
+    differs (14553, 6459, 'EW', 'Terminal', None, 15)
+    differs (14553, 6459, 'EW', 'Terminal', None, 12)
+    differs (14553, 6459, 'EW', 'Terminal', None, 16)
+    differs (14553, 6459, 'EW', 'Terminal', None, 29)
+    differs (14553, 6459, 'EW', 'Terminal', None, 8)
+    differs (14553, 6459, 'EW', 'Terminal', None, 194)
+    differs (14553, 6459, 'EW', 'Terminal', None, 253)
+    differs (14554, 6458, 'NS', None, 'Terminal', 31)
+A4 36 of 62 = 58.1% (limit 5)   A5 29 of 163 = 17.8% (limit 5)
+
+# Written after that was read: each building A5 counts, by where it stands.
+KLAX Terminal 33.9456 -118.4025 4577 m2 h 5 14 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9436 -118.3890 12474 m2 h 5 26 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9432 -118.3981 2496 m2 h 26 1 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9320 -118.4054 2202 m2 h 6 0 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9324 -118.3988 1080 m2 h 9 1 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9325 -118.3903 17712 m2 h 13 41 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9332 -118.3887 4835 m2 h 14 27 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9324 -118.4016 7088 m2 h 15 9 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9327 -118.3921 12559 m2 h 17 7 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9432 -118.3848 808 m2 h 9 6 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9441 -118.3808 2979 m2 h 10 20 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9442 -118.3795 11307 m2 h 10 37 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9425 -118.3848 6567 m2 h 9 6 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9435 -118.3795 1601 m2 h 10 12 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9320 -118.3801 5989 m2 h 10 21 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9351 -118.3830 3402 m2 h 12 17 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9333 -118.3876 18010 m2 h 14 31 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9343 -118.3829 4585 m2 h 14 24 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9344 -118.3796 6379 m2 h 15 25 m from the boundary ; its apron inside: [True]
+KLAX Hangar 33.9320 -118.3820 10537 m2 h 15 23 m from the boundary ; its apron inside: [True]
+EGLL Terminal 51.4617 -0.4748 11899 m2 h 5 26 m from the boundary ; its apron inside: [True]
+EGLL Hangar 51.4734 -0.4286 6872 m2 h 5 43 m from the boundary ; its apron inside: [True]
+EGLL Hangar 51.4734 -0.4255 14624 m2 h 5 42 m from the boundary ; its apron inside: [True]
+EGLL Hangar 51.4720 -0.4191 48967 m2 h 5 79 m from the boundary ; its apron inside: []
+EGLL Hangar 51.4721 -0.4174 7416 m2 h 5 37 m from the boundary ; its apron inside: [True]
+RJTT Hangar 35.5604 139.7553 1174 m2 h 5 15 m from the boundary ; its apron inside: [False]
+RJTT Hangar 35.5592 139.7550 1124 m2 h 5 15 m from the boundary ; its apron inside: [False]
+RJTT Hangar 35.5599 139.7551 1274 m2 h 5 17 m from the boundary ; its apron inside: [False]
+RJTT Hangar 35.5596 139.7551 1149 m2 h 5 15 m from the boundary ; its apron inside: [False]

@@ -1,0 +1,67 @@
+diff --git a/crates/vfs-sim/src/strips/revision2.rs b/crates/vfs-sim/src/strips/revision2.rs
+index 4fac2eae..ffee43bc 100644
+--- a/crates/vfs-sim/src/strips/revision2.rs
++++ b/crates/vfs-sim/src/strips/revision2.rs
+@@ -500,3 +500,47 @@ fn revision_2_r8_files() {
+         std::fs::write(out.join(format!("{name}.json")), serde_json::to_vec(&d).unwrap()).unwrap();
+     }
+ }
++
++/// The last trial of change 4 (m7-strip-profile-revision-2.md): gates 3 and 4 with the tables, and how
++/// far they move the lift in ordinary flight, as run 171 has it.
++#[test]
++fn dbg_last_trial() {
++    let a = trainer();
++    let base = profile::strip_profile().0;
++    let h = harness(with_the_tables);
++    let s = super::section::SectionSettings::default();
++    for (k, which) in ["wing", "tail", "fin"].iter().enumerate() {
++        let polar = &h.p.polars[h.p.systems[k].strips[1].polar];
++        for (deg, up, low) in [
++            (10.0, if k == 1 { 0.21 } else { 0.25 }, if k == 1 { 0.37 } else { 0.35 }),
++            (20.0, if k == 1 { 0.36 } else { 0.47 }, if k == 1 { 0.76 } else { 0.67 }),
++        ] {
++            let c = super::section::ControlTerms {
++                upper: up,
++                lower: low,
++                angle_shift: up / polar.lift_slope,
++                lower_shift: low / polar.lift_slope,
++                ..Default::default()
++            };
++            let (mut worst, mut mean, mut n) = ((0.0f64, 0.0), 0.0, 0.0);
++            for i in -50..=80 {
++                let x = 0.1 * f64::from(i) * DEG;
++                let d = polar.section(x, &c, &s).cl - polar.at(x).cl;
++                mean += d.abs();
++                n += 1.0;
++                if d.abs() > worst.0 {
++                    worst = (d.abs(), x / DEG);
++                }
++            }
++            println!(
++                "  {which}, {deg}°: cl moves by {:.3} on average and {:.3} at most (at {:.1}°), from -5 to 8°",
++                mean / n,
++                worst.0,
++                worst.1
++            );
++        }
++    }
++    let d = with_the_tables(&base);
++    println!("  gate 3: {} past", gate_3(&d, a.wing_area, a.prop_diameter).len());
++    println!("  gate 4 fails: {:?}", super::convergence::gate_4(&d, a.wing_area, a.prop_diameter));
++}
+diff --git a/crates/vfs-sim/src/strips/section.rs b/crates/vfs-sim/src/strips/section.rs
+index cf2d6db8..c46fd2f6 100644
+--- a/crates/vfs-sim/src/strips/section.rs
++++ b/crates/vfs-sim/src/strips/section.rs
+@@ -255,8 +255,8 @@ impl Polar {
+     pub(crate) fn limit_change(&self, alpha_e: f64, c: &ControlTerms, s: &SectionSettings) -> f64 {
+         let [low, high] = self.stalls(c);
+         let zero = self.alpha_zero_lift;
+-        let up = smoothstep(0.0, high - zero, alpha_e - zero);
+-        let down = smoothstep(0.0, zero - low, zero - alpha_e);
++        let up = smoothstep(0.0, (high - zero).min(s.flap_rise), alpha_e - zero);
++        let down = smoothstep(0.0, (zero - low).min(s.flap_rise), zero - alpha_e);
+         let above = 1.0 - smoothstep(high, high + s.limit_fade, alpha_e);
+         let below = 1.0 - smoothstep(-low, -low + s.limit_fade, -alpha_e);
+         c.upper * up * above + c.lower * down * below

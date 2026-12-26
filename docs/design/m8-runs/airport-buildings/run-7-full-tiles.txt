@@ -1,0 +1,7 @@
+# What the full tiles hold, by full.py (an estimate: flat roofs, no dressing, no pitched roofs)
+KJFK 4832-6162 10797 buildings need 141126 triangles, 1.08 of the cap | map order: 622 left out, 12% of the ground built on, biggest 10744 m² | biggest first: 1001 left out, 2% of the ground built on, biggest 21 m²
+KLAX 2805-6547 7697 buildings need 171447 triangles, 1.31 of the cap | map order: 1392 left out, 40% of the ground built on, biggest 10652 m² | biggest first: 2950 left out, 11% of the ground built on, biggest 91 m²
+KLAX 2805-6548 7811 buildings need 165195 triangles, 1.26 of the cap | map order: 1294 left out, 34% of the ground built on, biggest 13786 m² | biggest first: 2617 left out, 10% of the ground built on, biggest 84 m²
+RJTT 14551-6457 13900 buildings need 189950 triangles, 1.45 of the cap | map order: 4163 left out, 39% of the ground built on, biggest 7571 m² | biggest first: 5369 left out, 11% of the ground built on, biggest 46 m²
+RJTT 14551-6458 18297 buildings need 251162 triangles, 1.92 of the cap | map order: 8516 left out, 54% of the ground built on, biggest 4148 m² | biggest first: 10457 left out, 23% of the ground built on, biggest 61 m²
+RJTT 14551-6459 9617 buildings need 133206 triangles, 1.02 of the cap | map order: 101 left out, 3% of the ground built on, biggest 2476 m² | biggest first: 217 left out, 0% of the ground built on, biggest 7 m²

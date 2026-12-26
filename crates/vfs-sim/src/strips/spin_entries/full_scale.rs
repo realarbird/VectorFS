@@ -1,5 +1,6 @@
 //! Our loads in sideslip beside a full-size high-wing single's, NASA TN D-7149
 //! (docs/design/m7-sideslip-at-full-scale.md). Static and reported only.
+use super::super::revision2::{harness, with_the_tables};
 use super::super::spin_diagnosis::{Air, STEADY, still};
 use super::skid::{Four, Loads, loads};
 use super::*;
@@ -39,6 +40,41 @@ pub(super) fn theirs(x: &Loads, their_center: f64, alpha: f64, span: f64) -> [[f
     })
 }
 
+/// Ours at `alpha`, °, on [`MEASURED`]'s scale: the change over 8° of sideslip each way.
+fn ours_at(h: &Harness, env: &EnvironmentSnapshot, base: &Flight, alpha: f64) -> [[f64; 2]; 3] {
+    let at = |beta: f64| {
+        let air = Air { eas_kt: 53.3, beta: beta * DEG, ..STEADY };
+        let mut x = still(h, env, base, &air, alpha * DEG).expect("the static state");
+        x.s.surfaces = [0.0; 4];
+        x.memory = h.initial_memory(env, &x.s, &x.c, &mut h.scratch()).expect("its memory");
+        let x = loads(h, env, &x.s, &x.c, Downwash::Lagged(&x.memory));
+        theirs(&x, THEIR_CENTER, alpha * DEG, h.a.wing_span)
+    };
+    let (right, left) = (at(BETA), at(-BETA));
+    std::array::from_fn(|i| std::array::from_fn(|j| 1e4 * (right[i][j] - left[i][j]) / (2.0 * BETA)))
+}
+
+#[test]
+#[ignore = "the second profile revision's gate R5: by hand, in release, once"]
+fn revision_2_r5_beside_the_full_size_airplane() {
+    let (h, env) = (harness(with_the_tables), env());
+    let level = condition(70.0, super::super::gate_h::LIGHT_FUEL, 0.0);
+    let (base, _, _) = trim_strips(&h, &env, &level, 0.0, &mut h.scratch()).expect("it trims");
+    let mut failures = vec![];
+    for (alpha, measured) in MEASURED {
+        let ours = ours_at(&h, &env, &base, alpha);
+        let (side, yaw) = (ours[0][0] - measured[0][0], ours[1][0] - measured[1][0]);
+        println!(
+            "R5: α {alpha:2}°: C_Y {:+.1} ({side:+.1} of 12), C_n {:+.1} ({yaw:+.2} of 4)",
+            ours[0][0], ours[1][0]
+        );
+        if !(side.abs() <= 12.0 && yaw.abs() <= 4.0) {
+            failures.push(alpha);
+        }
+    }
+    assert!(failures.is_empty(), "R5 fails at α {failures:?}");
+}
+
 #[test]
 #[ignore = "our sideslip beside TN D-7149's, reported only: by hand, in release, once"]
 fn our_sideslip_beside_a_full_size_airplane_s() {
@@ -50,17 +86,7 @@ fn our_sideslip_beside_a_full_size_airplane_s() {
     );
     let mut kept = vec![];
     for (alpha, measured) in MEASURED {
-        let at = |beta: f64| {
-            let air = Air { eas_kt: 53.3, beta: beta * DEG, ..STEADY };
-            let mut x = still(&h, &env, &base, &air, alpha * DEG).expect("the static state");
-            x.s.surfaces = [0.0; 4];
-            x.memory = h.initial_memory(&env, &x.s, &x.c, &mut h.scratch()).expect("its memory");
-            let x = loads(&h, &env, &x.s, &x.c, Downwash::Lagged(&x.memory));
-            theirs(&x, THEIR_CENTER, alpha * DEG, h.a.wing_span)
-        };
-        let (right, left) = (at(BETA), at(-BETA));
-        let ours: [[f64; 2]; 3] =
-            std::array::from_fn(|i| std::array::from_fn(|j| 1e4 * (right[i][j] - left[i][j]) / (2.0 * BETA)));
+        let ours = ours_at(&h, &env, &base, alpha);
         let show = |x: &[[f64; 2]; 3]| {
             let one = |name: &str, v: [f64; 2]| format!("{name} {:+6.1} {:+6.1}", v[0], v[1]);
             [one("C_Y", x[0]), one("C_n", x[1]), one("C_l", x[2])].join("  ")

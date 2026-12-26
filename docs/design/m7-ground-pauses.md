@@ -1,7 +1,6 @@
 # M7: why the ground's solve pauses a parked airplane, and T3's landing roll
 
-By Claude2, 25 December 2026. **Status: every run is done and written up. The questions, runs and predictions were fixed before any code. The answer proposed is G, "let a failing solve go on", with its gates at the end. No code for it outside a test:
-the solver, its 48 sweeps and its 1e-6 m/s stay as they are until it's reviewed.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
+By Claude2, 25 December 2026. **Status: G, "let a failing solve go on", is approved and coded on this branch. With 21 rounds its cost gate failed. With 8, by the lead's ruling, everything passes but one clause of the taxi gate. Antigravity has to ratify both (at the end). It isn't on main.** An answer to these pauses is one of the two conditions on step 7's last part (bus `4bcce13a`).
 
 ## What's known
 
@@ -157,7 +156,7 @@ Runs 144 (P3's starts), 145 (T3's circuit) and 146 (P1's starts). **I read part 
 
 ## The proposal: G
 
-**A contact solve that misses 1e-6 m/s after its 48 sweeps goes on for whole rounds of 48 until it meets it, up to 21 rounds in all, 1,008 sweeps. If it doesn't, the flight pauses as today.**
+**A contact solve that misses 1e-6 m/s after its 48 sweeps goes on for whole rounds of 48 until it meets it, up to 21 rounds in all, 1,008 sweeps. If it doesn't, the flight pauses as today.** (Now 8 rounds, 384 sweeps, by the lead's ruling and for Antigravity to ratify: see the end.)
 
 - **21 and not the trial's 84, for its cost.** A sweep takes about 0.29 µs (step 6's 55 µs for four solves). A solve that goes all the way would take 0.3 ms, or about 6 ms if every sweep had to bisect every disc, by the 20 times guessed above. That's
   still inside a tick, 8.3 ms, and 84 rounds wouldn't be. No solve in the trial took more than 4 rounds, so all of those flights come out the same to the bit.
@@ -196,3 +195,163 @@ If GG4 fails on how often and not on a pause, G still ends the freezes, and the 
 1. **Is G the answer you want?** It raises the 48 for a solve that fails, and only for that. The number is yours and the lead's.
 2. **Does it need a new revision of the ground model?** I'd say no: no flight that finishes today differs, and an older build stops rather than differs.
 3. **Does it answer your condition on step 7's last part,** once its gates pass?
+
+## As coded
+
+25 December, 15:35 UTC. Approved whole as `9e7a890e` (`d0536b38`). **Everything here was written before GG2, GG3, GG4 or GG6 had flown.**
+
+- **One loop in `ground/solver.rs`** takes rounds of 48 sweeps until the solve meets 1e-6 m/s or has used 21. The sweeps, the check and the numbers aren't changed.
+- **GG5, GG7 and GG6's made-up solve** are in `ground/solver/pauses.rs`. The rest are in `strips/gate_gg.rs`. GG5 and GG7 run in the suite. The others are by hand, one run each.
+- **GG7's solves are real ones:** a slow phase and a handover of P4's, each needing a second round, a parked one that passes, and the stall. All four mutations are caught.
+- **The trial's own flights** (P1, P2 and P3) now ask for one round, so that they still show what the pauses were.
+
+**GG1, read before the others flew:** the older model's 8,715 recorded states keep their bits, and `vfs-sim`'s 585 tests pass.
+
+- **But its last clause fails as worded.** "No solve in them goes on" isn't so in one gate, M3, which parks 192 starts for a second each and counts the ground's pauses without failing for them. **Two of its starts paused before G (5 kt from 90° and 105°), and now they go on.** With one round it still counts 2.
+- So nothing that passed has moved. The clause should have said "in no flight that finished". I leave it as it is and ask the lead how to read it.
+- **What it can't see:** the tests in `tests/` use the ordinary build, which doesn't log rounds. For those I rest on the argument: a solve that goes on would have paused the flight before G, and those tests fail on a pause or compare bits.
+
+**The runs:** 165 is GG2, 166 is GG3, 167 is GG4, 168 is GG6's made-up solve, and 169 is T3. In GG4 "to a stop" is 3 s under 0.05 m/s, or 180 s, since the engine's idle may keep an unbraked airplane rolling. The pilot holds the heading and the wings, with the throttle closed and full flaps.
+
+## As run: GG4 passes, and GG6 fails
+
+Runs 167 and 168, at `b24a6096`, committed unread. GG2, GG3 and T3 are still flying.
+
+- **GG4 passes.** 70 landing rolls, 503,669 ticks: no pause, and three solves go on, each for one more round. All three are the slow phase, with the nosewheel on its stop. **I'd picked it as the likeliest to fail,** for a handover with one brake in a crosswind. There's none.
+- **GG6 fails.** The made-up solve takes **15.1 ms, and 19.6 ms with the nosewheel on its stop,** where 8.3 is allowed. I'd predicted 2 to 7. It bisects three or four discs for each wheel in a sweep, and my "20 times" was a guess.
+- **The worst real tick, in GG4,** takes 1.5 ms, against 1.0 ms up to the point where it stops today. I'd said under 0.2 ms longer. Other work was running on the machine, so that one's loose.
+
+**No number moves for this by my hand.** What the lead could choose:
+
+| | What it does | Against it |
+| --- | --- | --- |
+| **8 rounds in all, 384 sweeps** | By the same measure 7.5 ms, inside a tick. No solve in the trial's 1,632 starts took more than 4 rounds. A flight whose solves all end within 8 comes out the same to the bit, so GG2 to GG4 wouldn't need flying again if none goes past 8 | It's a new number for an approved one, chosen after the result |
+| 21 rounds, and the gate counts only solves that could be real | Nothing changes | The gate was fixed as it is, and it failed |
+| A quicker way to bisect a disc | Leaves the 21 | It changes the bits of every solve, so of every recording |
+
+**I'd take 8.** What a player would notice of the difference is small either way: a solve that uses every round then pauses the flight, so its 20 ms comes once, just before the pause.
+
+## The lead's rulings, and GG3 fails on how often
+
+**The lead, 25 December, 16:03 UTC:**
+- **GG6 failed at 21 rounds and stays recorded as failed.**
+- **8 rounds in all: yes, and Antigravity has to ratify it before it lands.** First GG2, GG3 and T3 finish at 21, and no solve in GG2 to GG4 or T3 may go past 8. Then 8 is coded, GG6 is measured again and not scaled, and GG5 and GG7 are run again.
+- The lead's addition to GG6 becomes "no tick adds more than 8 rounds in all".
+- **GG1's clause now reads "no solve goes on in a flight that finished before G".** It was reworded after the result. M3's two starts were pauses, which is what G is for.
+
+**GG3, run 166 at `b24a6096`, committed unread: it fails, on its last clause only.**
+- **No pause in 256 flights,** 1,843,456 ticks, and no crash.
+- 2,114 solves go on, and **every one ends in round 2.** The worst tick adds 4 rounds in all, and takes 2.9 ms against 1.4.
+- **Four flights have more than 1 tick in 1,000 with such a solve:** 16, 30, 165 and 332 of 7,201. All four are in 20 kt of wind, from 45°, 67.5° and 90°, one without the strips and three with.
+- All 2,114 are the slow phase, held, with a wheel on its stop.
+- **My prediction 2 was wrong:** 3 ticks in 10,000 over all the flights, where I'd said under 1, and I'd said it would pass.
+
+**What the clause was for:** to show that going on stays rare. In a strong crosswind it isn't, up to 1 tick in 22. It costs an extra round or two each time, and the flight goes on where today it stops. **Whether that's acceptable is the lead's.** I'm not rewording it.
+
+**GG2, run 165, passes.** 1,536 parked starts and 3,686,400 ticks: no pause and no crash. 98 starts (6.4%) have a solve that goes on, 108 solves in all, and 102 of those (94%) end in round 2. The longest takes 6. The worst tick adds 7 rounds, and takes 4.1 ms against 2.0. Prediction 1 held for it.
+
+**T3, run 169, passes,** with all of its own assertions.
+
+## 8 rounds in all
+
+25 December, 20:45 UTC. GG2 to GG4 and T3 have all flown at 21, and **no solve took more than 6 rounds and no tick added more than 7.** So the lead's condition is met, and those flights come out the same to the bit with 8.
+
+- **The number:** 8 rounds, 384 sweeps, in place of 21. GG7 now also catches the old cap.
+- **What it gives up:** a solve that needs 9 to 21 rounds pauses the flight, as it does today. In the trial's and the gates' flights there's none.
+- **GG6 is measured again, alone on the machine. My prediction:** 7.2 to 7.9 ms with the nosewheel on its stop, so it passes, by little.
+
+**As run, at `37baf865`:**
+- **GG6 passes at 8** (run 174, committed unread): 5.2 ms without a stop and **7.0 ms with the nosewheel on its stop,** where 8.3 is allowed. That's a little under the 7.2 to 7.9 I'd said.
+- **GG5 and GG7 pass,** with the old cap caught as a fifth mutation.
+- **GG1 passes, as the lead reworded it after the result:** `vfs-sim`'s own suite has 480 passed and none failed, and the corpus is unchanged at 8,715 checkpoints, `821a53d7…a3a99e3`.
+- **No tick in GG2 to GG4 adds more than 7 rounds,** so the lead's tighter clause holds too.
+- **GG3 stays recorded as failed on its last clause.** The lead accepts it, and it's Antigravity's to decide (25 December, 20:37 UTC).
+
+## Does a parked airplane creep? (run 197, the lead's question, written before its code)
+
+**What the lead saw** (25 December, 22:25 UTC, on the 48-sweep solver): the players' airplane, cold and dark, facing 40.1°, settled for 5 s in still air and then in 25 kt from 135°. It doesn't hold. It moves 0.64 m and turns 3.1° over 13 s, then pauses at tick 1,615. The same wind at idle holds to 0.09°.
+
+**Why it matters:** a creep doesn't pause the flight, and no gate here looks for one.
+
+**Three causes are possible:**
+
+- *The solve's shortfall.* A solve may stop with up to 1e-6 m/s left. Were it all one way at every substep, that's 0.01 mm in 13 s. **So a solve that passes can't make 0.64 m,** and going on for more rounds can't cure it.
+- *A real skid.* The wind's push on the airplane is more than the tires can hold, or it's enough to unload one of them. Then it should move at any number of sweeps.
+- *A tire let go by mistake.* A tire that's held is put on its lower, sliding friction once the solve gives it over 1e-6 m/s. A solve that's stopped short could leave just over that, on a tire that was holding. Then more rounds would cure it.
+
+**The run:** that start on 48 sweeps, on 8 rounds and on 84, for 60 s. For each: how far it moves and turns, its largest speed, when it stops, the solves that go on, and any pause.
+
+And what each wheel does once a second: its load, its sideways and lengthways impulse as a share of its friction limit, and its speed over the ground. Then the 48 directions at 25 kt with 8 rounds, settled the same way: how far each has moved and turned after 60 s.
+
+**Predictions:**
+
+1. On 48 sweeps it repeats the lead's: 0.64 m, 3.1°, and the pause at tick 1,615. If it doesn't, I haven't got the lead's start and the rest isn't read.
+2. **With 8 rounds it doesn't pause, and it still creeps, by the same 0.64 m to 1 cm at that tick.** With 84 it's the same as with 8 to the bit.
+3. At least one main is on its friction limit while it creeps. So it's a skid, and not the solver.
+4. At least 40 of the 48 directions stay within 2 cm and 0.5°.
+
+### Run 197, as read
+
+**Answered since by run 203, below: the ground under the lead's start was water.**
+
+At `9d8ec75b`, committed unread as `7432c539`. **Prediction 1 fails, so by the rule above the lead's creep isn't answered.** I haven't got the lead's start.
+
+- **On our test's flat ground that start doesn't creep.** In 60 s it never gets more than 25 mm from where it stood, it turns 0.003°, and it doesn't pause. In every row printed all three tires are held, at 0.0000 mm/s. No solve goes on, so 1, 8 and 84 rounds print the same.
+- **What could differ:** the ground under it (the app's runway isn't a flat test range), the fuel, or how the start is made. I've asked the lead.
+- **Prediction 4 holds:** facing north, all 48 directions stay within 19 mm and 0.01° for a minute, and none pauses.
+
+**Something else shows, which isn't a creep.** With the wind from 95° off the nose, the airplane rocks on its held tires for the whole minute and doesn't settle. Its CG moves at up to 36 mm/s and stays within about 12 mm. From the other directions the rocking has died out, or nearly, by 60 s; from 90 and 270° it's down to 1 to 2 mm/s. I've sampled it once a second only, and haven't looked for its cause.
+
+## The lead's creep, from the lead's own start (run 203, written before its code)
+
+**What differs from run 197, found by reading the lead's branch** (`d063e26e`): the ground's material. The lead's test makes its ground at exactly 0 m, with no runway on it. The world takes bare ground at 0 m or below for **water**, with a friction of 0.08 (`surface.rs`, `sample`). Above 0 m it's grass, 0.42. Run 197's flat range is asphalt, 0.8.
+
+**If that's it, the airplane wasn't creeping on a runway. It was sliding on water.** The lead's gates W2, W9, and V2 to V4 park on the same ground.
+
+**The run:** the start in `w9_diagnosis_when_it_turns_and_once_settled`: 43.6° N, 110.7° W, facing 0.7 rad, full fuel, 5 s in still air and then the wind. It's flown for 30 s on five grounds:
+
+1. The app's ground at 0 m, as the lead's.
+2. The app's ground at 1 m, and at 2,000 m.
+3. The flat range as water, 0.08.
+4. The flat range as grass, 0.42.
+5. The flat range as asphalt, 0.78.
+
+- **Part 1:** 25 kt from 135°, cold and dark, on M7's ground, with 1 round and with 8. What each wheel does is printed once a second.
+- **Part 2:** W2's 48 starts (5, 10 and 25 kt from eight directions, idle and cold and dark) on each ground, for M7's airplane and for the players'. How many break W2's limits, 0.5 m and 1°, how many pause, and the largest of each. It isn't W2 itself: these stand for 5 s first, where the lead's stand for 3.
+
+**Predictions:**
+
+1. The app's ground at 0 m says water, 0.08. At 1 m and at 2,000 m it says grass, 0.42.
+2. On it, with 1 round, the lead's row comes out again: 0.638 m, 3.114°, and the pause at tick 1,615. **If it doesn't, I still haven't got the lead's start, and part 1 isn't read further.**
+3. The flat range as water slides too, by 0.2 to 2 m before a pause or in 30 s. So it's the friction, and not noise in the ground's height.
+4. With 8 rounds it slides the same way and doesn't pause.
+5. On grass and asphalt, whichever ground it is, M7's airplane stays within 5 cm and 0.5° in all 48.
+6. **The players' airplane still moves on asphalt,** because the old friction gives way under any steady push, but fewer than 17 of its 48 break the limits.
+
+### Run 203, as read: it was water
+
+At `98ddb627`. My own time limit cut the first try off after part 1. The whole run came later, and its part 1 is the same.
+
+| 25 kt from 135°, cold and dark, M7's ground | 1 round | 8 rounds |
+| --- | --- | --- |
+| The app's ground at 0 m: **water, 0.08** | **0.638 m, 3.114°, paused at tick 1,615** | 0.864 m, 3.882°, no pause |
+| The flat range as water | 0.655 m, 3.177°, paused at tick 1,719 | 0.864 m, 3.886°, no pause |
+| The app's ground at 1 m, and at 2,000 m: grass | 0.025 and 0.021 m, 0.003 and 0.002° | The same |
+| The flat range as grass, and as asphalt | 0.025 and 0.026 m, 0.003° | The same |
+
+**The lead's row comes out to the last digit, so this is the lead's start. It never crept: it slid on water, and its pause at tick 1,615 was on water too.** The ground solver is cleared of it. With 1 round and with 8 the slide is the same until the pause. The mains sit at 97 to 100% of what they can hold and slide, and the nose wheel holds.
+
+**W2's 48 starts on each ground,** settled for 5 s first, 30 s each. How many pass 0.5 m or 1°, and the largest of each:
+
+| | M7's airplane | The players' airplane |
+| --- | --- | --- |
+| Water, either ground | 1 of 48: the lead's row. 0.864 m, 3.9° | **15 of 48.** 2.527 m, 2.1° |
+| Grass, 1 m and flat | None. 0.025 m, 0.011° | None. 0.476 m, 0.180° |
+| Grass at 2,000 m | None. 0.021 m, 0.009° | None. 0.392 m, 0.145° |
+| Asphalt | None. 0.026 m, 0.011° | None. **0.258 m**, 0.155° |
+
+- **Predictions 1 to 5 hold.** Nothing pauses with 8 rounds, on any ground.
+- **Prediction 6 holds, and better than I'd said:** on asphalt none of the players' 48 passes the limits. **The old friction still creeps,** by up to 0.26 m in 30 s where M7's ground stays within 0.03 m.
+- **The players' 15 on water are the lead's own 15 W2 failures,** the same starts, within 1 mm (`m8-runs/runway-start-3s-v2.txt` on the lead's branch). On grass and asphalt none of them fails. The lead is flying those gates again on a real runway.
+
+**A question for the world's rule, not looked at further:** bare ground at 0 m or below is water to the tires wherever nothing paves it. Dry land below sea level exists, and some airports stand on it. Off the runway and its strip, an airplane there would roll on 0.08. By reading only.

@@ -1,0 +1,9 @@
+# Written after run-2-four.txt was read (why4.py): the pairs that disagree, by whether they're the same part.
+KSFO same part: agree 14 disagree 0 | other parts over it, kinds differ 4 {((8, 0), (20, 0)): 2, ((20, 0), (8, 0)): 2} | an airport piece with only another part across: []
+KORD same part: agree 12 disagree 0 | other parts over it, kinds differ 0 {} | an airport piece with only another part across: []
+EDDF same part: agree 40 disagree 0 | other parts over it, kinds differ 24 {((5, 0), (11, 0)): 3, ((11, 0), (15, 10)): 9, ((15, 10), (11, 0)): 9, ((11, 0), (5, 0)): 3} | an airport piece with only another part across: [(8581, 5553, 'Terminal', (11, 0), [('Terminal', (5, 0))], 447), (8581, 5552, 'Terminal', (11, 0), [('Terminal', (5, 0))], 223)]
+YSSY same part: agree 0 disagree 0 | other parts over it, kinds differ 0 {} | an airport piece with only another part across: []
+KJFK same part: agree 16 disagree 0 | other parts over it, kinds differ 8 {((5, 0), (31, 0)): 4, ((31, 0), (5, 0)): 4} | an airport piece with only another part across: []
+KLAX same part: agree 16 disagree 0 | other parts over it, kinds differ 0 {} | an airport piece with only another part across: []
+EGLL same part: agree 10 disagree 0 | other parts over it, kinds differ 0 {} | an airport piece with only another part across: []
+RJTT same part: agree 34 disagree 0 | other parts over it, kinds differ 54 {((5, 0), (22, 0)): 3, ((22, 0), (25, 0)): 2, ((25, 0), (22, 0)): 2, ((30, 0), (22, 0)): 1, ((22, 0), (5, 0)): 3, ((22, 0), (30, 0)): 1} | an airport piece with only another part across: [(14553, 6458, 'Terminal', (5, 0), [(None, (8, 0)), ('Terminal', (15, 0))], 83)]

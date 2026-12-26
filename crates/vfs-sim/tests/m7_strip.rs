@@ -123,10 +123,14 @@ fn group() -> StripAerodynamicsDefinition {
             drag_area_m2: 0.19,
             drag_point_m: [0.12, 0.0, -0.75],
             wing_height_roll_per_rad: -0.0304,
+            side_force_per_rad: Vec::new(),
+            side_force_point_m: None,
+            yaw_per_rad: Vec::new(),
         },
         interference: WingBodyInterferenceDefinition {
             fuselage_half_width_m: 0.5,
             fin_sideslip_factor: 0.8607,
+            fin_sideslip_fade: Vec::new(),
         },
         stall_warning: StallWarningDefinition {
             surface: "left-wing".into(),
