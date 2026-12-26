@@ -133,7 +133,7 @@ Hence the 512 pixels and the -50 m.
 | **E8a, E8b** | **Failed as worded, by 2.2 kt.** Nothing fails, pauses or crashes in 40 s, with the layout or without. But Systems reaches 27.2 kt, and the limit is 25. M7 reaches 20.1. |
 | **E8c, E8d** | **Passed.** At most 24.7 kt. |
 | **E9** | **Failed, then passed.** See below. |
-| **E10** | Running: the lane with this fix alone on top. |
+| **E10** | **Passed,** on the lane at `ec2c0439` with this fix alone on top: 85 results, 1,557 passed, 0 failed, 195 ignored. The cross-check is clean for Windows and macOS. |
 | **E13** | **Failed.** The pond is still drawn at -22.9 m. See below. |
 
 **E8: the 25 kt was set without looking at flat ground.** The shore at LaGuardia falls 4 m to the bay, and Systems pulls forward at idle: on level ground at Kennedy it went from 20 to 24.6 kt in the same 40 s. So the speed comes from the slope and the engine. I haven't moved the limit.
@@ -173,7 +173,7 @@ Hence the 512 pixels and the -50 m.
 | No limit on a piece's size | E5 | **Not E5.** The fresh airports have no tile that shows it. Three tiles of Mataiva's atoll do, from my first sample |
 | Joined within 30 m, not 100 | E5 | **No gate.** It changes nothing on any of the 12,788 tiles I ran it on |
 
-**So the two limits that protect real ground are only weakly tested by real tiles.** The 100 m comes from what I'd seen, and any value from 30 to 100 gives the same tiles here. A unit test on made-up ground catches both bugs now: a sea floor in small blocks 60 m apart, and one in large blocks 120 m apart.
+**So the two limits that protect real ground are only weakly tested by real tiles.** The 100 m comes from what I'd seen, and any value from 30 to 100 gives the same tiles here. The unit tests do catch both, on made-up ground (`mending_keeps_real_ground_far_under_the_sea`): a low valley with a gorge 40 m deep, and a sea floor in blocks 120 m apart.
 
 **My predictions:**
 - **Right:** E1 and E6 pass, and 2 to 10 fresh airports have a hole within 1 km.
