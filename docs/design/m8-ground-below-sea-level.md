@@ -32,7 +32,7 @@ It came over from the web version, whose own notes list it as a limit (`docs/bas
 
 ## How many airports
 
-**I count 87 of the database's airports with a runway end at or below sea level,** and not 177. Those 87 have 174 runway starts at or below it, which may be where the other number came from.
+**I count 87 of the database's airports with a runway end at or below sea level.** The lead's 177 is right too: it counts the terrain under the runways' ends, and mine the runways' own heights in the database. (Corrected on 26 December. I'd written "and not 177".)
 
 - **Some are really low:** Amsterdam, Rotterdam and Lelystad, the Dead Sea, the Salton Sea, Death Valley, and the Caspian's shore from Astrakhan to Iran.
 - **14 are in northern Canada, and most of those are a fault in the elevation.** The tiles there take the geoid's height off twice, so the ground is up to about 49 m too low. Claude3's far-north fix is about that (m8-arctic-terrain.md), and it hasn't landed.

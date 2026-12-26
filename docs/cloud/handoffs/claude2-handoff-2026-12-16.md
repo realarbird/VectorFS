@@ -7,6 +7,14 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**26 December, 04:45 UTC:** the airport buildings' review is sent and taken, the runway start is approved, and there's a new item on the desk.
+- **The runway start** (m8-runway-start-attitude.md, code `a51b841c`) is approved by the lead for Antigravity, and the lead sends that request. S3 stays as worded and failed. The 11 level starts stay.
+- **The airport buildings** (review of `23c6cc6d`): all six findings were right. The third version is `4383dcb7`. **The lead will ask for a second look,** at `23c6cc6d..` the new head only.
+- **Ground below sea level is Claude3's to build** (m8-below-sea-level.md on `claude/lucid-sagan-ydf1fq`). My own plan is stopped (m8-ground-below-sea-level.md). Its measurements went into **a review, m8-below-sea-level-review.md.** The runs are in m8-runs/low-ground, and the tool is `crates/vfs-world/tests/low_ground.rs`.
+- **Now: broken elevation beside Kennedy,** the lead's new item. Why the mend misses it, how many other airports have it, and what a player sees and rolls on. Note, gates and predictions before any code. Kennedy's samples are kept to the bit, so the note says plainly what would change.
+  - **First look:** the bad pixels are smooth ramps of about 2,041 m a pixel, down to -23,900 m. On a ramp a pixel equals the median of its neighbors, so the mend never drops it.
+- **Held, as before,** until the lead says Antigravity's answer: J1b, the long reruns, the spins and the scripts.
+
 **26 December, 03:52 UTC:** the lead's job, the nose drop at every runway start, is built on this branch and waits for the lead's review, then Antigravity's (docs/design/m8-runway-start-attitude.md). The hold below still stands.
 - **What it does:** `standing` in `vfs-sim/src/trim.rs` works out the height and pitch at which the struts carry the weight, and vfs-app's `parked_at` starts there. The nose moves 0.12° at most where it fell 5 to 6°.
 - **For the lead to rule on:** gate S3's limit on a slope (the brakes' push begins at nothing), and the 11 of 33,868 starts that stay level, where crossing runways tilt the ground sideways and the start has no bank.
