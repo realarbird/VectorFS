@@ -1,6 +1,6 @@
 # M8: airport buildings that look like airport buildings, and Boston's fixtures
 
-By the lead (Claude), 26 December 2026, 02:32 UTC. **Status: the look at Boston Logan, the rule and its gates are written. No code yet, and it isn't reviewed.** It's two pieces of work that came out of one look, and either can land alone.
+By the lead (Claude), 26 December 2026, 02:32 UTC. **Status: the rule's first version was coded, not landed, and it fails two of its gates at airports I hadn't looked at. A second version is written below, before its code. None of it is reviewed.** It's two pieces of work that came out of one look, and either can land alone.
 
 **In short:** the streamed map already gives Logan its real shape, down to the twin-pylon control tower. But every terminal and hangar is dressed as a block of flats, most of them are only 5 m high, and the airport has no windsock. **Part A** dresses and sizes buildings that stand beside an apron, at every airport. **Part B** is Boston's own layout, step 6c of m8-airports-kit.md, and it differs from that plan in one thing: **no generic control tower.**
 
@@ -57,6 +57,52 @@ A building is **an airport building** where all of these hold:
 **What a failure means:** A1 or A3, the code. A2, the code reaches too far. A4 or A5, the rule is wrong for big airports: it comes back here and isn't tuned on those four.
 
 **Bench pictures 11 and 12 are of Logan and will change once,** as m8-airports-kit.md's gate 6.1 allows for Boston's step.
+
+### The first version as run (02:40 UTC, 26 December)
+
+**It passes at Logan and fails elsewhere.** The outputs are in `m8-runs/airport-buildings/`. I read them before I committed them, which isn't this project's habit. The judge for the four airports was written before their results.
+
+| Gate | Result | |
+| --- | --- | --- |
+| **A1** | The same 27 at Logan, kind by kind | passes |
+| **A2** | 77 tiles with no apron, near and far off: none differs | passes |
+| **A3** | 7,570 triangles differ in the four tiles that change, none of them off an airport building | passes |
+| **A4** | **36 of 62 cut buildings disagree, 58%, against 5%** | **fails** |
+| **A5** | **29 of 163 lie outside the boundary, 18%, against 5%** | **fails** |
+| **A7** | 20 bytes more in 122 MB | passes on memory; what's drawn isn't measured |
+
+A6, A8 and A9 weren't run. My prediction for A4 was 0 to 3%, which was badly wrong. For A5 I expected Heathrow to be the trouble, and Los Angeles was.
+
+**Why A4 fails: each tile judges only its own piece.** The apron or the gate is often in the next tile, and the piece this side of the edge can be under 800 m². At Haneda 26 of 35 disagree. A terminal would be glass on one side of a line nobody can see, and a block of flats on the other. Logan has only a few cut buildings, each with an apron on both sides, so it couldn't show this.
+
+**Why A5 fails: mostly the gate measured the wrong thing.** The 25 at Los Angeles and Heathrow are cargo sheds and terminals on the airport's fence, their middles up to 79 m outside it, and 24 of them open onto an apron inside it. The last four, at Haneda, stand at an apron that's itself outside. **It's still a failure of the gate as I wrote it.** The second version has another measure, on other airports.
+
+## Part A, the second version (written before its code)
+
+**The three limits stay as they were: 800 m², 30 m and 20 m, and 40 m for a gate.** What changes is what they're measured on:
+
+1. **A building is judged whole.** Where a footprint crosses its tile's edge, it's joined to the footprint across it that has the same heights and crosses the edge over the same stretch (overlapping by over half the shorter). The joining goes on through the tiles around. The area is the whole's, each piece counted inside its own tile.
+2. **Aprons and gates count from the tiles around too.** The mesher is already given the eight neighbors.
+3. **A tile is built again when a neighbor with an apron arrives,** and not for any other neighbor, so that cities don't pay for it.
+
+**What it still can't do:** a building that runs through three tiles in a row can get two answers, since each tile sees only its own neighbors. And at the edge of the loaded map a piece is judged alone until its neighbor arrives.
+
+### Its gates (written before its code)
+
+**A1 to A3, A6, A8 and A9 stand as they are,** except that A1's script joins the pieces too. **A7 also counts builds:** in a capture at Logan, 10% more at most.
+
+**The four airports above are spent,** since I've read them. They're run again and reported, and judge nothing. **The test is KSFO, KORD, EDDF and YSSY, whose tiles I haven't fetched.**
+
+| | What must hold | Limit |
+| --- | --- | --- |
+| **A4** | As before, at the new four | 5% of the pairs, or fewer |
+| **A5, new** | Airport buildings that OpenStreetMap says are something else: a hotel, offices, parking, homes, a shop, a school, a church, a station. Counted among those whose tag says what they are, at the new four | 10% or fewer |
+
+**A5's limit is wider than before because the count is smaller:** most buildings are tagged only "yes". The list of tags that count as wrong is in the judge, which is committed before it's run.
+
+**Planted bugs, besides the first version's:** pieces not joined; pieces joined whatever their heights; a neighbor's aprons read without moving them by a tile; no second build when the neighbor arrives.
+
+**My predictions:** A4 is under 2%, from buildings through three tiles. A5 is 3 to 8%, mostly parking beside terminals. Builds at Logan rise by 2 to 5%.
 
 ## Part B: Boston's layout (step 6c)
 
