@@ -194,6 +194,8 @@ Hence the 512 pixels and the -50 m.
 
 By the same sum, 5.3 m of fall alone is 28.2 kt.
 
+**The pictures.** At LaGuardia the hole shows as a dark notch in the shore, from the runway's side and from the water, and with the fix it's gone. At Pie de la Cuesta nothing changes to the eye: the sea is drawn over that hole, so only the wheels ever met it. **No picture would have found it.**
+
 ## With the other work
 
 - **Claude3's far-north terrain changes the same two files** (`tiles.rs`, `stream.rs`). The black tiles go on top of it once it's on the lane. It has a way to make a tile from given heights, which they need too. The holes don't wait for it.
