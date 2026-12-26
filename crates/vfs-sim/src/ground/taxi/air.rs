@@ -386,7 +386,16 @@ pub(super) fn take_off(field: Field, on: impl Into<On>, substeps: usize) -> Resu
 }
 
 fn take_off_start(field: Field, on: impl Into<On>, substeps: usize) -> Result<Run, String> {
-    let mut taxi = Taxi::handbook(field, 0.0, 0.0).map_err(|e| e.to_string())?;
+    take_off_start_at(field, on, substeps, 0.0)
+}
+
+fn take_off_start_at(
+    field: Field,
+    on: impl Into<On>,
+    substeps: usize,
+    extra_pitch_deg: f64,
+) -> Result<Run, String> {
+    let mut taxi = Taxi::handbook(field, 0.0, extra_pitch_deg).map_err(|e| e.to_string())?;
     taxi.substeps = substeps;
     let mut controls = neutral_controls();
     controls.brake_left = 1.0;
@@ -475,7 +484,11 @@ pub(super) fn landing(field: Field, on: impl Into<On>) -> Result<Landing, String
 }
 
 fn landing_start(field: Field, on: impl Into<On>) -> Result<Run, String> {
-    let mut taxi = Taxi::handbook(field, 0.15, 2.0).map_err(|e| e.to_string())?;
+    landing_start_at(field, on, 2.0)
+}
+
+fn landing_start_at(field: Field, on: impl Into<On>, extra_pitch_deg: f64) -> Result<Run, String> {
+    let mut taxi = Taxi::handbook(field, 0.15, extra_pitch_deg).map_err(|e| e.to_string())?;
     let mut controls = neutral_controls();
     controls.flaps = 1.0;
     let flaps = taxi.aircraft.limits.flaps;
@@ -1142,6 +1155,49 @@ fn ground_rows_at_the_estimates() {
                     l.residual
                 ),
                 Err(e) => println!("landing | {name} | {air} | failed: {e}"),
+            }
+        }
+    }
+}
+
+/// What the handbook start's pitch, whose sign is wrong, does to the rolls
+/// (m7-calibration-ground-harness.md, "Measuring it"). Its output is committed before it's read.
+#[test]
+#[ignore = "a reported run: m7-calibration-ground-harness.md"]
+fn the_start_s_pitch_in_the_ground_rows() {
+    // `Taxi::handbook`'s own pitch, the angle that puts all three wheels down but for its sign.
+    let aircraft = poh_aircraft();
+    let bottom = |k: usize| aircraft.gear[k].position[2] + aircraft.gear[k].radius;
+    let own =
+        (bottom(1) - bottom(0)).atan2(aircraft.gear[0].position[0] - aircraft.gear[1].position[0]) / DEG;
+    let (take_offs, landings) = (take_off_rows(), landing_rows());
+    for (name, field, ..) in [take_offs.first().unwrap(), take_offs.last().unwrap()] {
+        for strips in [false, true] {
+            for extra in [0.0, -2.0 * own] {
+                let flown = take_off_start_at(*field, strips, 4, extra).and_then(fly_take_off);
+                let what = format!("take-off | {name} | strips {strips} | starts at {:+.3} deg", own + extra);
+                match flown {
+                    Ok(t) => println!(
+                        "{what} | roll {:.3} ft | over 50 ft {:.3} ft | release {:.4} m/s",
+                        t.ground_roll_ft, t.over_50ft_ft, t.release_mps
+                    ),
+                    Err(e) => println!("{what} | failed: {e}"),
+                }
+            }
+        }
+    }
+    for (name, field, _) in [landings.first().unwrap(), landings.last().unwrap()] {
+        for strips in [false, true] {
+            for extra in [0.0, 2.0, 4.0] {
+                let flown = landing_start_at(*field, strips, extra).and_then(fly_landing);
+                let what = format!("landing | {name} | strips {strips} | starts at {:+.3} deg", own + extra);
+                match flown {
+                    Ok(l) => println!(
+                        "{what} | roll {:.1} ft | touchdown {:.1} KIAS, sink {:.2} m/s",
+                        l.ground_roll_ft, l.touchdown_kias, l.touchdown_sink
+                    ),
+                    Err(e) => println!("{what} | failed: {e}"),
+                }
             }
         }
     }
