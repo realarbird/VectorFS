@@ -47,7 +47,7 @@ fn on_the_straight_wing(h: &Harness) -> Harness {
 
 /// Entry `number`'s left one flown by the second script, its text run 213's, then flown again on its own
 /// commands and stopped every [`EVERY_S`] from the rudder's start.
-fn states(h: &Harness, env: &EnvironmentSnapshot, number: u32) -> Vec<(Flight, Controls, Sample)> {
+pub(super) fn states(h: &Harness, env: &EnvironmentSnapshot, number: u32) -> Vec<(Flight, Controls, Sample)> {
     let (entry, trial) = ENTRIES.iter().zip(&TRIALS).find(|(e, _)| e.number == number).expect("its entry");
     let (mut out, mut ticks) = (String::new(), vec![]);
     let mut look = |x: &Sample, c: &Controls, stage: Stage, _: f64| {

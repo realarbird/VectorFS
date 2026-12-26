@@ -22,6 +22,7 @@ mod inertia;
 pub(super) mod one_change;
 mod past_90;
 mod pitch_in_the_turn;
+mod power_on_fin;
 mod script2;
 mod shielding;
 mod skid;
