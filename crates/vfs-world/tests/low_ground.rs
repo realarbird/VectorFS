@@ -328,3 +328,361 @@ fn ground_below_sea_level_by_the_map() {
         println!("{}", row(&format!("ALL {kind}\t{n} airports\t\t"), s));
     }
 }
+
+/// Pixels across a tile for the finer look: zoom 14's own, 9.6 m at the equator and 5.8 m at Amsterdam.
+const PIXELS: usize = 256;
+/// How far from a runway's middle line the finer look goes, metres, as m8-below-sea-level.md's does.
+const REACH: f64 = 1000.0;
+
+/// Which of a tile's pixels the scenery draws as water, by their middles.
+fn water_pixels(tile: &VectorTile) -> Vec<bool> {
+    let mut wet = vec![false; PIXELS * PIXELS];
+    for f in &tile.water {
+        if f.attributes.brunnel.as_deref() == Some("tunnel") || f.attributes.intermittent == Some(true) {
+            continue;
+        }
+        let Geometry::Polygons(polygons) = &f.geometry else { continue };
+        let unit = f64::from(f.extent) / PIXELS as f64;
+        for q in polygons {
+            for row in 0..PIXELS {
+                let y = (row as f64 + 0.5) * unit;
+                let mut cuts: Vec<f64> = Vec::new();
+                for ring in std::iter::once(&q.exterior).chain(&q.holes) {
+                    for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+                        let (ax, ay, bx, by) =
+                            (f64::from(a.x), f64::from(a.y), f64::from(b.x), f64::from(b.y));
+                        if (ay > y) != (by > y) {
+                            cuts.push((bx - ax) * (y - ay) / (by - ay) + ax);
+                        }
+                    }
+                }
+                cuts.sort_by(f64::total_cmp);
+                for pair in cuts.as_chunks::<2>().0 {
+                    let first = (pair[0] / unit - 0.5).ceil().max(0.0) as usize;
+                    let end = ((pair[1] / unit - 0.5).ceil().max(0.0) as usize).min(PIXELS);
+                    if first < end {
+                        wet[row * PIXELS + first..row * PIXELS + end].fill(true);
+                    }
+                }
+            }
+        }
+    }
+    wet
+}
+
+/// How far each pixel is from the nearest that `is`, in pixels, exactly: the lower envelope of
+/// parabolas, along the rows and then the columns.
+fn distance(is: &[bool], nx: usize) -> Vec<f64> {
+    fn along(f: &[f64]) -> Vec<f64> {
+        let mut hull: Vec<(usize, f64)> = Vec::new();
+        for q in (0..f.len()).filter(|&q| f[q].is_finite()) {
+            let mut from = f64::NEG_INFINITY;
+            while let Some(&(p, start)) = hull.last() {
+                let (a, b) = (p as f64, q as f64);
+                from = ((f[q] + b * b) - (f[p] + a * a)) / (2.0 * (b - a));
+                if from > start {
+                    break;
+                }
+                hull.pop();
+                from = f64::NEG_INFINITY;
+            }
+            hull.push((q, from));
+        }
+        let mut k = 0;
+        (0..f.len())
+            .map(|x| {
+                if hull.is_empty() {
+                    return f64::INFINITY;
+                }
+                while k + 1 < hull.len() && hull[k + 1].1 <= x as f64 {
+                    k += 1;
+                }
+                let d = x as f64 - hull[k].0 as f64;
+                d * d + f[hull[k].0]
+            })
+            .collect()
+    }
+    let ny = is.len() / nx;
+    let mut d: Vec<f64> = is.iter().map(|&t| if t { 0.0 } else { f64::INFINITY }).collect();
+    for row in d.chunks_exact_mut(nx) {
+        row.copy_from_slice(&along(row));
+    }
+    for i in 0..nx {
+        let column = along(&(0..ny).map(|j| d[j * nx + i]).collect::<Vec<_>>());
+        (0..ny).for_each(|j| d[j * nx + i] = column[j]);
+    }
+    d.iter().map(|v| v.sqrt()).collect()
+}
+
+/// `distance` against the slow, plain way. `water_pixels` is checked against `map_at` as it runs.
+#[test]
+fn the_finer_look_measures_what_it_says() {
+    let (nx, ny) = (23, 17);
+    let is: Vec<bool> = (0..nx * ny).map(|i| mixed(&i.to_string()).is_multiple_of(29)).collect();
+    let d = distance(&is, nx);
+    for (at, d) in d.into_iter().enumerate() {
+        let slow = (0..nx * ny)
+            .filter(|&b| is[b])
+            .map(|b| {
+                let (dx, dy) = ((at % nx) as f64 - (b % nx) as f64, (at / nx) as f64 - (b / nx) as f64);
+                dx.hypot(dy)
+            })
+            .fold(f64::INFINITY, f64::min);
+        assert!((d - slow).abs() < 1e-9, "{at}: {d} and {slow}");
+    }
+}
+
+/// Square kilometres within 1 km of the runways, of the ground the surface calls water today.
+#[derive(Default, Clone)]
+struct Cells {
+    ground: f64,
+    /// By the map (land, water) and then WorldCover (water, marsh, no data, anything else).
+    both: [[f64; 4]; 2],
+    /// The map's water that comes out dry: by the cover's own pixels, and by cells of four of ours.
+    lost_fine: f64,
+    lost: f64,
+    /// The map's water, and what of it the cells lose, by how wide it is there: under 25 m, 50, 100, over.
+    width: [[f64; 2]; 4],
+    /// What the cells lose, by how far in from the map's shore: up to 25 m, 50, 100, farther.
+    shore: [f64; 4],
+    /// The map's land that stays water by the cells, and that of it over 50 m from the map's water.
+    stays: f64,
+    stays_far: f64,
+    /// That last by the map's land cover.
+    cover: BTreeMap<String, f64>,
+    /// Ground where the cells and the cover's own pixels differ: as they'd be, with each tile's rows
+    /// upside down, a cell off to the side, and with dry and water swapped.
+    differs: [f64; 4],
+    /// Points along the map's rivers and canals, then its ditches, drains and streams: called water today,
+    /// dry by the cover's pixels, dry by the cells.
+    lines: [[usize; 3]; 2],
+}
+
+impl Cells {
+    fn add(&mut self, o: &Self) {
+        let into = |a: &mut [f64], b: &[f64]| a.iter_mut().zip(b).for_each(|(a, b)| *a += b);
+        self.ground += o.ground;
+        self.lost_fine += o.lost_fine;
+        self.lost += o.lost;
+        self.stays += o.stays;
+        self.stays_far += o.stays_far;
+        self.both.iter_mut().zip(&o.both).for_each(|(a, b)| into(a, b));
+        self.width.iter_mut().zip(&o.width).for_each(|(a, b)| into(a, b));
+        into(&mut self.shore, &o.shore);
+        into(&mut self.differs, &o.differs);
+        for (k, v) in &o.cover {
+            *self.cover.entry(k.clone()).or_default() += v;
+        }
+        for (a, b) in self.lines.iter_mut().zip(&o.lines) {
+            a.iter_mut().zip(b).for_each(|(a, b)| *a += b);
+        }
+    }
+    fn row(&self, name: &str) -> String {
+        let list = |v: &[f64]| v.iter().map(|v| format!("{v:.3}")).collect::<Vec<_>>().join(" ");
+        format!(
+            "{name}\tground {:.2}\tmap land: cover {}\tmap water: cover {}\tlost {:.3} fine {:.3}\tby width {}\tby shore {}\tstays {:.3} far {:.3} {:?}\tdiffers {}\tlines {:?}",
+            self.ground,
+            list(&self.both[0]),
+            list(&self.both[1]),
+            self.lost,
+            self.lost_fine,
+            self.width.iter().map(|w| format!("{:.3}/{:.3}", w[1], w[0])).collect::<Vec<_>>().join(" "),
+            list(&self.shore),
+            self.stays,
+            self.stays_far,
+            self.cover.iter().map(|(k, v)| format!("{k} {v:.3}")).collect::<Vec<_>>(),
+            list(&self.differs),
+            self.lines
+        )
+    }
+}
+
+/// A map of dry ground made from WorldCover in cells of four zoom-14 pixels, dry where at least half
+/// is neither its water nor without data (m8-below-sea-level.md), against the water the map draws.
+#[test]
+#[ignore = "by hand: reads VFS_LOW_LIST, VFS_LOW_TILES, VFS_LOW_COVER and VFS_LOW_LINES"]
+fn the_dry_map_against_the_maps_water() {
+    let set = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("set {name}"));
+    let (folder, source) = (set("VFS_LOW_TILES"), WorldCover::new(Some(set("VFS_LOW_COVER").into())));
+    let list = std::fs::read_to_string(set("VFS_LOW_LIST")).unwrap();
+    let mut lines: BTreeMap<String, Vec<(String, String, f64, f64)>> = BTreeMap::new();
+    for l in std::fs::read_to_string(set("VFS_LOW_LINES")).unwrap().lines() {
+        let [icao, class, name, x, y] = l.split('\t').collect::<Vec<_>>()[..] else { panic!("{l}") };
+        lines.entry(icao.to_owned()).or_default().push((
+            class.to_owned(),
+            name.to_owned(),
+            x.parse().unwrap(),
+            y.parse().unwrap(),
+        ));
+    }
+    let geoid = Arc::new(
+        Geoid::parse_pgm(include_bytes!("../../../public/assets/geoid-egm96-15.pgm")).expect("geoid"),
+    );
+    println!(
+        "km2 within 1 km of the runways, called water today. cover: water, marsh, no data, else. by width: lost/all, under 25 m, 50, 100, over. by shore: up to 25 m, 50, 100, farther. differs: as made, upside down, a cell off, swapped. lines: [called water, dry by the pixels, dry by the cells] of rivers and canals, then of ditches, drains and streams"
+    );
+    let mut sums: BTreeMap<&str, Cells> = BTreeMap::new();
+    for line in list.lines() {
+        let [kind, icao, ..] = line.split('\t').collect::<Vec<_>>()[..] else { panic!("{line}") };
+        let airport = find_airport(icao).unwrap();
+        let keys = area(&airport).unwrap();
+        let read = |k: &TileKey, end: &str| std::fs::read(format!("{folder}/{}-{}.{end}", k.x, k.y)).unwrap();
+        let mut surface = SurfaceSnapshot::new(Arc::clone(&geoid));
+        for k in &keys {
+            surface
+                .insert_tile(Arc::new(TerrainTile::from_png_mended(*k, &read(k, "png")).unwrap()))
+                .unwrap();
+        }
+        let tiles: BTreeMap<TileKey, VectorTile> =
+            keys.iter().map(|k| (*k, decode_tile(*k, "20261220", &read(k, "pbf")).unwrap())).collect();
+        match generate(&airport, &tiles.values().collect::<Vec<_>>()) {
+            Ok(layout) => surface.set_airport_generated(&airport, &layout).unwrap(),
+            Err(_) => surface.set_airport(&airport).unwrap(),
+        }
+        let (x0, y0) = (keys.iter().map(|k| k.x).min().unwrap(), keys.iter().map(|k| k.y).min().unwrap());
+        let nx = (keys.iter().map(|k| k.x).max().unwrap() - x0 + 1) as usize * PIXELS;
+        let ny = (keys.iter().map(|k| k.y).max().unwrap() - y0 + 1) as usize * PIXELS;
+        let mut wet = vec![false; nx * ny];
+        for (k, tile) in &tiles {
+            let (i, j) = ((k.x - x0) as usize * PIXELS, (k.y - y0) as usize * PIXELS);
+            let pixels = water_pixels(tile);
+            for at in (0..PIXELS * PIXELS).step_by(97) {
+                let p = [at % PIXELS, at / PIXELS].map(|v| (v as f64 + 0.5) / PIXELS as f64);
+                assert_eq!(pixels[at], map_at(tile, p) == Map::Water, "{icao} {k:?} {p:?}");
+            }
+            for (r, row) in pixels.as_chunks::<PIXELS>().0.iter().enumerate() {
+                wet[(j + r) * nx + i..][..PIXELS].copy_from_slice(row);
+            }
+        }
+        // WorldCover's pixels are two of ours across, and a cell is two of them.
+        let (cx, cy) = (nx / 2, ny / 2);
+        let mut classes: BTreeMap<TileKey, LandCoverTile> = BTreeMap::new();
+        let class_at: Vec<u8> = (0..cx * cy)
+            .map(|at| {
+                let (x, y) = (x0 as usize * PIXELS / 2 + at % cx, y0 as usize * PIXELS / 2 + at / cx);
+                let key = TileKey { z: 13, x: (x / CLASS_SIZE) as u32, y: (y / CLASS_SIZE) as u32 };
+                classes
+                    .entry(key)
+                    .or_insert_with(|| build_tile(key, &source).expect("land cover"))
+                    .at(x % CLASS_SIZE, y % CLASS_SIZE)
+            })
+            .collect();
+        let dry = |at: usize| class_at[at] != class::WATER && class_at[at] != class::NO_DATA;
+        let (wx, wy) = (cx / 2, cy / 2);
+        let cell: Vec<bool> = (0..wx * wy)
+            .map(|at| {
+                let first = at / wx * 2 * cx + at % wx * 2;
+                [first, first + 1, first + cx, first + cx + 1].into_iter().filter(|&p| dry(p)).count() >= 2
+            })
+            .collect();
+        let pixel = |lat: f64, lon: f64| {
+            let u = (lon + std::f64::consts::PI) / std::f64::consts::TAU;
+            let v = 0.5 - (lat.tan() + 1.0 / lat.cos()).ln() / std::f64::consts::TAU;
+            [(u * 16384.0 - f64::from(x0)) * PIXELS as f64, (v * 16384.0 - f64::from(y0)) * PIXELS as f64]
+        };
+        let runways: Vec<[[f64; 2]; 2]> =
+            airport.runways.iter().map(|r| [pixel(r.lat, r.lon), pixel(r.end_lat, r.end_lon)]).collect();
+        let metres = 40_075_016.686 * airport.runways[0].lat.cos() / 16384.0 / PIXELS as f64;
+        let close = |p: [f64; 2]| {
+            runways.iter().any(|[a, b]| {
+                let (d, e) = ([b[0] - a[0], b[1] - a[1]], [p[0] - a[0], p[1] - a[1]]);
+                let t = ((d[0] * e[0] + d[1] * e[1]) / (d[0] * d[0] + d[1] * d[1])).clamp(0.0, 1.0);
+                (e[0] - t * d[0]).hypot(e[1] - t * d[1]) * metres <= REACH
+            })
+        };
+        // 0 out of reach, 1 in reach, 2 called water, by WorldCover's pixels.
+        let called: Vec<u8> = (0..cx * cy)
+            .map(|at| {
+                let p = [(at % cx) as f64 * 2.0 + 1.0, (at / cx) as f64 * 2.0 + 1.0];
+                if !close(p) {
+                    return 0;
+                }
+                let lat = inverse_mercator_v((f64::from(y0) + p[1] / PIXELS as f64) / 16384.0);
+                let lon = (f64::from(x0) + p[0] / PIXELS as f64) / 16384.0 * std::f64::consts::TAU
+                    - std::f64::consts::PI;
+                if surface.sample(lat, lon).surface == TerrainSurface::Water { 2 } else { 1 }
+            })
+            .collect();
+        let to_water = distance(&wet, nx);
+        let to_land = distance(&wet.iter().map(|w| !w).collect::<Vec<_>>(), nx);
+        // The widest disc of water a pixel lies in, of these across.
+        let discs = [25.0, 50.0, 100.0].map(|across: f64| {
+            let r = across / 2.0 / metres;
+            let middles: Vec<bool> = to_land.iter().map(|&d| d >= r).collect();
+            distance(&middles, nx).into_iter().map(|d| d < r).collect::<Vec<bool>>()
+        });
+        let mut s = Cells::default();
+        let km2 = metres * metres / 1e6;
+        for at in 0..nx * ny {
+            let (i, j) = (at % nx, at / nx);
+            let c = j / 2 * cx + i / 2;
+            if called[c] == 0 {
+                continue;
+            }
+            s.ground += km2;
+            if called[c] != 2 {
+                continue;
+            }
+            let at_cell = |x: usize, y: usize| cell[y * wx + x];
+            let (x, y) = (i / 4, j / 4);
+            let turns = at_cell(x, y);
+            let up = y / (PIXELS / 4) * (PIXELS / 4) + (PIXELS / 4 - 1 - y % (PIXELS / 4));
+            for (d, says) in
+                s.differs.iter_mut().zip([turns, at_cell(x, up), at_cell((x + 1).min(wx - 1), y), !turns])
+            {
+                *d += if says == dry(c) { 0.0 } else { km2 };
+            }
+            let seen = match class_at[c] {
+                class::WATER => 0,
+                class::WETLAND | class::MANGROVE => 1,
+                class::NO_DATA => 2,
+                _ => 3,
+            };
+            s.both[usize::from(wet[at])][seen] += km2;
+            if wet[at] {
+                let wide = discs.iter().filter(|d| d[at]).count();
+                s.width[wide][0] += km2;
+                s.lost_fine += if dry(c) { km2 } else { 0.0 };
+                if turns {
+                    s.lost += km2;
+                    s.width[wide][1] += km2;
+                    let far = to_land[at] * metres;
+                    s.shore[[25.0, 50.0, 100.0].iter().filter(|&&r| far > r).count()] += km2;
+                }
+            } else if !turns {
+                s.stays += km2;
+                if to_water[at] * metres > 50.0 {
+                    s.stays_far += km2;
+                    let key = TileKey { z: 14, x: x0 + (i / PIXELS) as u32, y: y0 + (j / PIXELS) as u32 };
+                    let p = [i, j].map(|v| ((v % PIXELS) as f64 + 0.5) / PIXELS as f64);
+                    let of = tiles[&key].landcover.iter().find(|f| holds(f, p));
+                    let of = of.and_then(|f| f.attributes.class.clone()).unwrap_or_else(|| "none".to_owned());
+                    *s.cover.entry(of).or_default() += km2;
+                }
+            }
+        }
+        let mut named: BTreeMap<&str, [usize; 3]> = BTreeMap::new();
+        for (class, name, x, y) in lines.get(icao).into_iter().flatten() {
+            let p = [x - f64::from(x0) * PIXELS as f64, y - f64::from(y0) * PIXELS as f64];
+            let (i, j) = (p[0] as usize, p[1] as usize);
+            let c = j / 2 * cx + i / 2;
+            if called[c] != 2 {
+                continue;
+            }
+            let add = [1, usize::from(dry(c)), usize::from(cell[j / 4 * wx + i / 4])];
+            let of = &mut s.lines[usize::from(class != "river" && class != "canal")];
+            of.iter_mut().zip(add).for_each(|(a, b)| *a += b);
+            if class == "river" || class == "canal" {
+                named.entry(name).or_default().iter_mut().zip(add).for_each(|(a, b)| *a += b);
+            }
+        }
+        println!("{}", s.row(&format!("{kind}\t{icao}")));
+        for (name, n) in named.iter().filter(|(k, n)| !k.is_empty() && n[0] >= 25) {
+            println!("line {kind}\t{icao}\t{name}\t{n:?}");
+        }
+        sums.entry(kind).or_default().add(&s);
+    }
+    for (kind, s) in &sums {
+        println!("{}", s.row(&format!("ALL {kind}\t")));
+    }
+}
