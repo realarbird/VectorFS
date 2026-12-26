@@ -294,3 +294,20 @@ The plan was pushed at `0e0d4e43` and the run committed unread at `1967ca47`. Ho
 - **Its margin at 55 kt is thin:** 0.174 against the rule's 0.15. The swing halves in 4 s there, and in under 2 s from 60 kt.
 - **The predictions:** 1, 2, 3 and 5 held. The fourth failed at 8,000 ft, where D dies away by 0.086 and I'd said under 0.05.
 - **It's a paper result.** The linear model says nothing about the limits on bank and aileron, about gusts, or about how long a turn takes. **Nothing has been flown. The flights wait for the lead's word.**
+
+### Before the flights: the floor, and what I expect (26 December, 18:05 UTC, written before any is flown)
+
+**The lead has agreed to A and to the gates as written,** and adds a floor. **The law that's flown:** 1.4 × max(IAS, 50 kt)/90 kt, and never over 1.4. For the trial it's a switch for tests only, beside the bank gain's.
+
+- **Which airspeed:** the instrument's (`ias` in the autopilot's readings), as everything else in the autopilot uses. At 8,000 ft it reads less than the true speed, so the loop is a little weaker there than at sea level for the same true speed.
+- **The floor never acts today.** The autopilot already lets go under 26 m/s, which is 50.5 kt. So an airspeed that reads zero switches it off and doesn't weaken it. The floor is there in case that limit moves.
+- **Gusts** move the airspeed, and the gain with it: 5 kt is 6% of the gain at 90 kt and 9% at 55. It multiplies the heading's error, so with the heading held it's 6 to 9% of something small. That's HH4's to judge.
+
+**The flights, run 242:** `the_falling_heading_gain`. HH2's 96 cases, its two that fail now without the fade as well, and HH5's six turns on three laws: this one, the present one, and today's gain of 2.5. HH6 as worded is met already, by run 241 at the same 16 points. HH1 is for the day it lands: until then the switch is only
+in test builds.
+
+**My predictions:**
+1. **HH2 passes everywhere.** The two cases that fail now come under 0.01°, and under 0.01° without the fade too.
+2. **HH5 passes as worded:** under 0.1° past, and sooner than with 2.5 at every speed.
+3. **HH5's second limit fails at 65 kt, by a little.** By hand the last part of the turn takes longer by 2.3 s at 65 kt, 1.8 at 70, 1.3 at 75, 0.9 at 80, 0.4 at 85 and 0 at 90, and I'd set the limit at 2 before I did that sum. **The limit stays.** If it fails there, it's written down and goes to the lead.
+

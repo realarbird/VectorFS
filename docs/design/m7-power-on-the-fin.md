@@ -7,7 +7,7 @@ By Claude2, 26 December 2026, by the lead's order. **Status: run once (240), wri
 - **By the rule fixed beforehand, the fade is too strong with power on, but only just.** At α 16° the real fin's gain from power is over ours by 0.61, and at 18° by 0.30, which is the limit itself. At 12° it's within it. The chart scatters by about that much.
 - **It's a small amount:** our fin is short by 2.1 of 11.2 at α 16°, and by 0.8 of 9.0 at 18°.
 - **It doesn't make our airplane too weak in yaw.** With power on, the whole of ours still turns into the wind harder than theirs at every α: by 13 at 0°, 7 at 12°, and 3 at 16°.
-- **What's behind that is bigger than the fade: our propeller has no side force from sideslip.** At full power the real airplane without its fin loses about 5 to its propeller at every α to 16°. Ours loses nothing, since our propeller only pulls straight ahead.
+- **What's behind that is bigger than the fade: power takes about 5 from the real airplane without its fin, at every α to 16°, and nothing from ours.** I first named our propeller's missing side force as the cause. **The chart doesn't show that,** and the lead's sum by hand gives it 0.2 of the 5. The wash over the body is the better suspect. It's to be worked out on paper.
 - **Both of these were seen in 44a's own range:** its T/qS is 0.31 to 0.41.
 
 ## The plan, as written before
@@ -108,5 +108,4 @@ With no thrust the test gives run 238's numbers, which is its check. Per degree 
 ## What I'd suggest
 
 1. **Leave the fade as it is.** The finding is real by the rule, but it's at the chart's own scatter, and mending it alone would make our yaw with power stiffer still, away from the measured.
-2. **The propeller's side force from sideslip is the thing to look at next for power.** It has published formulas that need only the propeller's shape, so nothing would be fitted to a flight. It would be a change to the model, so it's the lead's and Antigravity's call. No code for it from me until
-   then.
+2. **What power does to the airplane without its fin is the thing to look at next.** (Corrected on 26 December, 18:05 UTC: this said the propeller's side force.) The lead has ordered a paper sum of both parts, the propeller's side force and the wash over the body, for this report's own airplane. No code.
