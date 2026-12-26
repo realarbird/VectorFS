@@ -235,3 +235,45 @@ At `0523e9e8`, committed unread as `901f13d3`. The revision as it is repeats run
 - **The airplane itself is steady there.** With nobody flying the swing dies away by half in 1.5 s at the most, and the fade hardly changes that. It makes the nose swing slower, 5.3 s a time where it was 3.6, and the loop can't cope with the slower swing.
 - **All five predictions hold.** The third holds only just: the side force's part is 3 to 8%.
 - **It doesn't say that the fade is wrong,** any more than the spins do.
+
+## The gain at 55 kt: the plan and its gates (26 December, written before any trial)
+
+By the lead's order. **No number below has been tried yet, on paper or in flight. Nothing is flown before the lead has seen this.**
+
+**Is it the gain, or that nothing holds a bank half a knot over the stall? It's the gain.** With nobody flying the swing dies away at 55 kt by 0.47 to 0.55 per second, and without the fin's fade the same autopilot holds the same airplane at the same α (runs 234 and 235). So the airplane
+can be held there, and a lower limit on the hold's range isn't called for by this. The 70 KIAS question above stays the user's.
+
+**Why it shows at low speed.** The autopilot asks for 1.4° of bank for each degree of heading at every speed. But a bank turns the nose at g/V, so the same bank turns it 1.6 times as fast at 55 kt as at 90. The heading loop is that much stronger there, just where the nose
+answers slowest. The fade slows the nose's own swing from 3.6 to 5.3 s, and the two meet.
+
+**The candidates,** one change each from the strips' present law (heading 1.4, bank 1.25, integral 0.15, roll rate 0.4, sideslip 2.5, yaw rate 0.6), in this order:
+
+| | The change | Why it's in this place |
+| --- | --- | --- |
+| **A** | **The heading's gain falls with speed:** 1.4 × IAS/90 kt below 90 kt, 1.4 above | The loop is then as strong at 55 kt as at 90. It has a reason of its own, and nothing is fitted |
+| B | The yaw rate's gain 1.2 | It damps the nose itself. But it also pushes against a steady turn |
+| C | The heading's gain 1.0 at every speed | Simple. H9 had it turning slower, and HH5 has little to spare at 80 to 90 kt |
+| D | The bank's gain 0.9 | It would halve again what was halved already |
+
+**First on paper:** `241-heading-gain-linear.py`, on run 219's matrices (55 to 90 kt, sea level and 8,000 ft, full tanks, flaps up) and on run 234's two without the fade. **The rule:** the first in the order whose every swing dies away by at least 0.15 per second at all 18. HH6's own line is 0.1. It's
+0.15 here because the present law was let in on a thin margin. If none does, that's the answer, and it goes to the lead with no pair tried.
+
+**Then in flight, that one only,** and only on the lead's word, since the law is in the lead's `autopilot.rs`. The gates, fixed now:
+
+| Gate | The limit |
+| --- | --- |
+| HH1 | Without the strip group every existing autopilot test and the whole corpus give the same bits |
+| HH2 | As it's worded: every trimmed speed, fuel, flap and height, under 0.1° at 50 to 60 s |
+| HH2 without the fade | The same, for the two cases that fail now. So the law holds whichever way Antigravity rules on the fade |
+| HH5 | As it's worded, and within 2° no more than 2 s later than the present law at each speed from 65 to 90 kt |
+| HH6 | As it's worded, by at least 0.1 per second |
+| HH3 and HH4 | **They wait for Claude3's corrected tests.** The law isn't finished before they've passed |
+
+**If the one that's picked fails any gate, it's written down and goes back to the lead.** The next in the order isn't flown in its place.
+
+**My predictions:**
+1. **A is picked.** At 55 kt its swing dies away by 0.15 to 0.30 per second, at both heights.
+2. **B is steady at 55 kt too, but by less than 0.15.**
+3. **C passes at 60 kt and up and is under 0.15 at 55.**
+4. **D still swings at 55 kt,** or dies away by under 0.05.
+5. **Without the fade all four pass at 55 kt.**
