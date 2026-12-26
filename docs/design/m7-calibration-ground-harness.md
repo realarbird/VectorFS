@@ -448,10 +448,23 @@ Checked by hand, the lead and Claude2 separately:
 
 | Rows | Effect |
 | --- | --- |
-| Take-offs | **None that can be measured.** Each stands 5 s on the brakes and 5 s more at full throttle before its roll is counted, and the nose is down long before that |
+| Take-offs | **None expected** (this said "none that can be measured", which nobody had measured; the run is below). Each stands 5 s on the brakes and 5 s more at full throttle before its roll is counted, and the nose is down long before that |
 | Landings | They start 2° above that attitude, so they touch down **at 6.5° nose-up**, from 0.11 m and not 0.15 m |
 
 **It isn't flipped, here or in the frozen suite.** With the right sign a landing would touch down at 2.5°
 nose-down, on its nose wheel. 6.5° nose-up is about how a real one lands. A mended start would need a flare
 attitude of its own, and every landing roll flown again. **For Antigravity, with the ground fit:** the lead
 proposes keeping the start as it is and correcting the two comments.
+
+### Measuring it (26 December, written before the code)
+
+A reported run, test code only. The first and the last training row of each kind, on both airs, at the estimates.
+
+| Flown | Start's pitch |
+| --- | --- |
+| Take-offs | 4.5° nose-up, as today, and 4.5° nose-down, all three wheels just touching |
+| Landings | Touchdown at 6.5° nose-up, as today, and at 4.5 and 8.5° |
+
+- **I expect** each take-off's roll to change by under 1 ft, and each landing's by under 5%.
+- **If a take-off's roll changes by over 0.5%,** which is R4's own limit, the slip matters to the ground fit. Then it goes to Antigravity as a fault in the rows and not as a wrong comment.
+- **The landings decide nothing.** They tell Antigravity how much the rows rest on a touchdown attitude that nobody chose.
