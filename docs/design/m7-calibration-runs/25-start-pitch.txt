@@ -1,0 +1,31 @@
+# the_start_s_pitch_in_the_ground_rows at c7b0f573, release
+
+running 1 test
+test ground::taxi::air::the_start_s_pitch_in_the_ground_rows ... take-off | POH page iii, sea level ISA | strips false | starts at +4.505 deg | roll 1070.961 ft | over 50 ft 1805.056 ft | release 0.0000 m/s
+take-off | POH page iii, sea level ISA | strips false | starts at -4.505 deg | roll 1070.961 ft | over 50 ft 1805.056 ft | release 0.0000 m/s
+take-off | POH page iii, sea level ISA | strips true | starts at +4.505 deg | roll 1047.797 ft | over 50 ft 1629.287 ft | release 0.0000 m/s
+take-off | POH page iii, sea level ISA | strips true | starts at -4.505 deg | roll 1047.797 ft | over 50 ft 1629.287 ft | release 0.0000 m/s
+take-off | Fig. 5-4, 4000 ft, 20 C | strips false | starts at +4.505 deg | roll 1635.248 ft | over 50 ft 2612.819 ft | release 0.0000 m/s
+take-off | Fig. 5-4, 4000 ft, 20 C | strips false | starts at -4.505 deg | roll 1635.249 ft | over 50 ft 2612.819 ft | release 0.0000 m/s
+take-off | Fig. 5-4, 4000 ft, 20 C | strips true | starts at +4.505 deg | roll 1555.632 ft | over 50 ft 2263.488 ft | release 0.0000 m/s
+take-off | Fig. 5-4, 4000 ft, 20 C | strips true | starts at -4.505 deg | roll 1555.633 ft | over 50 ft 2263.488 ft | release 0.0000 m/s
+landing | POH page iii, sea level ISA | strips false | starts at +4.505 deg | roll 538.7 ft | touchdown 48.5 KIAS, sink 2.06 m/s
+landing | POH page iii, sea level ISA | strips false | starts at +6.505 deg | roll 510.7 ft | touchdown 46.9 KIAS, sink 2.96 m/s
+landing | POH page iii, sea level ISA | strips false | starts at +8.505 deg | roll 489.6 ft | touchdown 46.5 KIAS, sink 4.23 m/s
+landing | POH page iii, sea level ISA | strips true | starts at +4.505 deg | failed: the nosewheel the tick at 1.5417 s failed: Contact(NotConverged { residual_mps: 8.153020527767457e-6 }); strips: None
+landing | POH page iii, sea level ISA | strips true | starts at +6.505 deg | roll 614.3 ft | touchdown 50.1 KIAS, sink 2.61 m/s
+landing | POH page iii, sea level ISA | strips true | starts at +8.505 deg | roll 590.9 ft | touchdown 48.8 KIAS, sink 3.28 m/s
+landing | Section 5 table, 8000 ft, 40 C | strips false | starts at +4.505 deg | roll 776.1 ft | touchdown 48.3 KIAS, sink 2.52 m/s
+landing | Section 5 table, 8000 ft, 40 C | strips false | starts at +6.505 deg | roll 739.2 ft | touchdown 47.3 KIAS, sink 3.91 m/s
+landing | Section 5 table, 8000 ft, 40 C | strips false | starts at +8.505 deg | roll 710.5 ft | touchdown 46.7 KIAS, sink 5.33 m/s
+landing | Section 5 table, 8000 ft, 40 C | strips true | starts at +4.505 deg | roll 914.3 ft | touchdown 50.6 KIAS, sink 2.03 m/s
+landing | Section 5 table, 8000 ft, 40 C | strips true | starts at +6.505 deg | roll 874.5 ft | touchdown 49.5 KIAS, sink 3.06 m/s
+landing | Section 5 table, 8000 ft, 40 C | strips true | starts at +8.505 deg | roll 836.9 ft | touchdown 48.5 KIAS, sink 4.23 m/s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 645 filtered out; finished in 70.35s
+
+
+real	1m10.355s
+user	1m10.326s
+sys	0m0.012s
