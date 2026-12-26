@@ -479,3 +479,30 @@ The long reruns are done, so the spins can be flown (`gate_j1b_the_spins_past_90
 1. **On the profile as it is, no strip of the eight passes 90°,** so all eight are the same to the bit. P3 and P7 settle at α 51°, with the inner wing at about 60°.
 2. **In ways 3 and 4 only P3, P7 and P8 do,** on the inner wing and later on the tail.
 3. **Those three still wind up on A,** and end within 3° of today's α and 10% of its turn. A takes little away near 90°: 3% of the limits at 100° and 25% at 120°.
+
+## Runs 231 and 232, as read: J1b goes back to the lead
+
+At `388f7559`, committed unread as `a3c615ad`.
+
+**Both conditions hold.** Today's ways 3 and 4 repeat run 160, every summary and every row of the six histories. The 18 flights with no strip past 90° are the same to the bit on A, all eight of the profile as it is among them. So J1's last part passes.
+
+**The six flat spins wind up on A too, and sooner.** At the end of each flight:
+
+| | α, today and A | Turn, °/s | | EAS, kt | Height lost, m |
+| --- | --- | --- | --- | --- | --- |
+| Way 3, P3 | 88 and 89° | 521 and 654 | **+26%** | 29 and 19 | 547 and 520 |
+| Way 3, P7 | 89 and 93° | 594 and 687 | **+16%** | 26 and 17 | 606 and 562 |
+| Way 3, P8 | 89 and 90° | 631 and 688 | +9% | 24 and 17 | 646 and 614 |
+| Way 4, P3 | 85 and 87° | 540 and 589 | +9% | 22 and 16 | 495 and 458 |
+| Way 4, P7 | 86 and 87° | 542 and 588 | +8% | 22 and 16 | 546 and 499 |
+| Way 4, P8 | 86 and 87° | 550 and 589 | +7% | 22 and 16 | 617 and 581 |
+
+- **P3 and P7 of way 3 pass the 15% I fixed, so A goes back to the lead.** No spin that stopped goes on or the other way round, and no α moves by 5°.
+- **Part of the 26% is timing.** Way 3's spins are still winding up when today's flights end, and A's are nearly settled. Way 4's are settled on both, and there it's 7 to 9%.
+- **Predictions 1 and 2 hold. Prediction 3 is wrong:** they do wind up, but the turn moves by up to 26% where I'd said 10, and P7's α by 3.7° where I'd said 3.
+
+**Is it the wake's sign?** The lead's veto is about a change that the wake's sign past 90° doesn't explain. One more flight can say, with no new code: the same test with no circulation past 90° at all (`VFS_PAST_90=section`), the section by itself. Fixed before it's flown:
+- **If today's wake is what holds the turn back,** then taking all of it away does at least as much as A, which takes away some: each of the six ends at A's turn or faster, to 2%.
+- **If any ends slower than that,** the wake's sign doesn't explain it, and the veto stands as the lead worded it.
+- **It isn't a clean test.** A surface's own trailing vortices rightly take from its lift, and this throws them out as well.
+- **My prediction:** all six end at A's turn or faster. I'd give it three chances in four.
