@@ -940,6 +940,57 @@ fn attribute_heights_defaults_hide_and_colour_are_bounded() {
     assert_eq!(m.stats.invalid, 1);
     assert!(m.vertices.is_empty());
 }
+/// A building whose courtyard's corners lie in line with others, or touch its wall or another
+/// courtyard at a corner, is drawn whole. One whose courtyard crosses its wall is left out.
+#[test]
+fn a_courtyard_may_touch_a_wall_at_a_corner_but_not_cross_it() {
+    let s = surface(0.0);
+    let square = [(1000, 1000), (2000, 1000), (2000, 2000), (1000, 2000)];
+    let court = |x: i32, y: i32| ring(&[(x, y), (x, y + 100), (x + 100, y + 100), (x + 100, y)]);
+    // A notch 100 deep in its northern wall, and a courtyard with every corner inside whose edge cuts it.
+    let notched =
+        [(1000, 1000), (1450, 1000), (1500, 1100), (1550, 1000), (2000, 1000), (2000, 2000), (1000, 2000)];
+    let across = ring(&[(1300, 1050), (1300, 1200), (1700, 1200), (1700, 1050)]);
+    let diamond = |x: i32, y: i32| ring(&[(x, y), (x + 50, y + 100), (x + 100, y), (x + 50, y - 100)]);
+    for (name, outer, holes, drawn) in [
+        ("a courtyard by itself", &square[..], vec![court(1500, 1500)], true),
+        ("four in a row", &square, (0..4).map(|i| court(1100 + 200 * i, 1500)).collect(), true),
+        (
+            "a corner on the wall's own corner",
+            &square,
+            vec![ring(&[(1000, 1000), (1100, 1200), (1200, 1100)])],
+            true,
+        ),
+        ("two corner to corner", &square, vec![court(1300, 1300), court(1400, 1400)], true),
+        ("one across a notch", &notched, vec![across], false),
+        ("one across the wall", &square, vec![diamond(1950, 1500)], false),
+        ("two across each other", &square, vec![court(1300, 1300), court(1350, 1350)], false),
+        ("one outside", &square, vec![court(2500, 1500)], false),
+    ] {
+        let area = |r: &[Point]| {
+            let next = r.iter().cycle().skip(1);
+            let twice = r
+                .iter()
+                .zip(next)
+                .map(|(a, b)| f64::from(a.x) * f64::from(b.y) - f64::from(b.x) * f64::from(a.y));
+            (twice.take(r.len()).sum::<f64>() / 2.0).abs()
+        };
+        let whole = area(&ring(outer)) - holes.iter().map(|h| area(h)).sum::<f64>();
+        let m = build_buildings(&tile(ring(outer), holes, Some(10.0)), &s).unwrap();
+        assert_eq!((m.stats.polygons, m.stats.invalid), (usize::from(drawn), usize::from(!drawn)), "{name}");
+        let Some(part) = m.parts.first() else { continue };
+        let roof: f64 = m
+            .triangle_vertices()
+            .skip(part.first_index / 3)
+            .take(part.roof_triangles)
+            .map(|t| {
+                let [a, b, c] = t.map(|v| xy(&m, world_position(&m, &v)));
+                (b - a).perp_dot(c - a).abs() / 2.0
+            })
+            .sum();
+        assert!((roof / whole - 1.0).abs() < 1e-3, "{name}: {roof} of {whole}");
+    }
+}
 #[test]
 fn buffered_meshes_clip_to_their_tile_without_clamping_footprint_topology() {
     let t = tile(ring(&[(-100, 1000), (1000, 1000), (1000, 2000), (-100, 2000)]), Vec::new(), Some(10.0));
@@ -5609,6 +5660,11 @@ fn a_far_coast_may_be_long_and_its_islands_may_touch_it() {
     // A near tile's water keeps the strict rules: the touching island is refused, the long coast
     // is over its limit.
     assert_eq!(build_buildings(&coast(key(), 200), &s).unwrap().stats.invalid, 1);
+    // A building in the tile, whose own courtyards may touch it, doesn't change that.
+    let mut built = coast(key(), 200);
+    built.buildings = square().buildings;
+    let m = build_buildings(&built, &s).unwrap();
+    assert_eq!((m.stats.polygons, m.stats.invalid), (1, 1));
     assert_eq!(build_buildings(&coast(key(), 3000), &s).unwrap().stats.limited, 1);
 }
 

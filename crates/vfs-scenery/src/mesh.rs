@@ -979,7 +979,7 @@ fn topology(p: &Polygon, budget: &mut Budget) -> Result<Topology> {
     // Which rings each vertex is on, where rings may touch: a vertex two share lies on both, so
     // its place inside or out is on the line and says nothing.
     let mut on_rings: BTreeMap<(i32, i32), usize> = BTreeMap::new();
-    if budget.touching {
+    if budget.touching && rings.len() > 1 {
         let n: usize = rings.iter().map(Vec::len).sum();
         budget.test(n)?;
         for ring in &rings {
@@ -1026,8 +1026,9 @@ fn topology(p: &Polygon, budget: &mut Budget) -> Result<Topology> {
     }
     let flat: Vec<f64> = points.iter().flat_map(|p| [f64::from(p.x), f64::from(p.y)]).collect();
     let triangles = earcutr::earcut(&flat, &holes, 2).map_err(|_| SceneryError::Invalid("triangulation"))?;
-    // Rings that touch share a vertex earcut merges, and the count is fewer; the area and the
-    // triangles' places below still hold them to the polygon.
+    // Rings that touch share a vertex earcut merges, and one in line with two others can be left
+    // out, so the count is fewer; the area and the triangles' places below still hold them to the
+    // polygon.
     if triangles.len() % 3 != 0
         || (!budget.touching && triangles.len() / 3 != points.len() + 2 * holes.len() - 2)
     {
@@ -2035,7 +2036,13 @@ pub fn build_scenery_at(
         let before = mesh.parts.len();
         for (part, polygon) in polygons.iter().enumerate() {
             let result = (|| -> Result<()> {
-                let Topology { rings, points, triangles } = topology(polygon, &mut budget)?;
+                // A courtyard's corner may touch a wall, or lie in line with two others: 40 of the 41
+                // buildings refused round sixteen airports, a concourse at Denver among them
+                // (docs/design/m8-refused-outlines.md).
+                budget.touching = true;
+                let outline = topology(polygon, &mut budget);
+                budget.touching = false;
+                let Topology { rings, points, triangles } = outline?;
                 let bound = i64::from(feature.extent) * 16;
                 if polygon
                     .exterior
