@@ -1,0 +1,7 @@
+# The second version (667c89d3) against the old code (3e85e8a6): A2, A3 and A7's bytes on Logan's 81 cached tiles, each built with its neighbours.
+A2: no apron in or around: 126 meshes, differing 0
+    with one: 36 meshes, differing [('4959-6058', 'Near'), ('4959-6058', 'Far'), ('4959-6059', 'Near'), ('4959-6059', 'Far'), ('4959-6060', 'Near'), ('4959-6060', 'Far'), ('4960-6059', 'Near'), ('4960-6059', 'Far')]
+    differing in more than the buildings: [(('4959-6059', 'Near'), ['bytes']), (('4959-6059', 'Far'), ['bytes'])]
+A3: triangles that differ 7592 off every airport building 0
+A7: Near bytes 122379320 122379340 triangles 2352197 2352197
+A7: Far bytes 74411028 74411148 triangles 1612063 1612063
