@@ -214,9 +214,8 @@ At sixteen airports, 559 airport buildings: Logan, KJAC, KSFO, KORD, EDDF, YSSY,
 - It counted halves that lie wholly in the strip outside their own tile. Those draw nothing there. San Francisco and Haneda have such halves.
 
 **Denver's three are a real fault, but not this one's.** The middle of a concourse (63,000 m² in all by the map, `154095580` in tile 3428-6211) isn't drawn at
-all, and wasn't before. The mesher refuses a building whose outline touches or crosses itself, and leaves out the whole of it. That's 78 of about 380,000 outlines at the
-sixteen airports: 33 round Boston, 16 at LAX, 13 at Memphis. It goes on the open list as its own item, since a missing concourse shows more than a wrong
-color does.
+all, and wasn't before. The mesher refuses 41 of
+429,320 building outlines at the sixteen airports, and this is one. Why, and what to do about it, is in m8-refused-outlines.md, an item of its own.
 
 **The tests:** 125 in vfs-scenery pass, with clippy clean. Nineteen bugs planted one by one are all caught (`run-5-planted-bugs.txt`), seven of them new:
 colors by the piece's own number, a stretch from its first crossing to its last, a pitched roof, never judged again, built again whenever a
