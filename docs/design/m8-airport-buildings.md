@@ -91,6 +91,8 @@ A6, A8 and A9 weren't run. My prediction for A4 was 0 to 3%, which was badly wro
 
 **A1 to A3, A6, A8 and A9 stand as they are,** except that A1's script joins the pieces too. **A7 also counts builds:** in a capture at Logan, 10% more at most.
 
+**A2 needs its words changed,** since an apron next door now counts: every tile with no apron in it or in the eight around it.
+
 **The four airports above are spent,** since I've read them. They're run again and reported, and judge nothing. **The test is KSFO, KORD, EDDF and YSSY, whose tiles I haven't fetched.**
 
 | | What must hold | Limit |
