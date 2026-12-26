@@ -1,6 +1,6 @@
 # M8: a runway start begins as the airplane stands
 
-By Claude2, 26 December 2026, asked for by the lead. **Status: the cause, the rule and the gates are written. Run A measured today's starts, and the rule's formula gives where they settle. Run B tried the rule in test code only, and it passes the gates it could judge: S1, S2, S6 and S7. The lead has read the cause and the rule, settled how the pitch gets in, and asked for more gates, which are at the end, before any game code. It isn't reviewed.**
+By Claude2, 26 December 2026, asked for by the lead. **Status: built, on my branch only, and waiting for the lead's review, then Antigravity's.** Every gate passes but S3, which fails on a slope as I'd worded it, and that's the lead's to rule on. 11 of the database's 33,868 runway starts stay level. The gates as flown, the tests that changed and the checks are in the second half.
 
 **In short:** every runway start puts the airplane level, with no weight on its wheels. So in the first moment the nose falls by about 5½° and then settles at about 4° nose-down. Every player sees it. **The fix is to work out how the airplane stands and to start it there.**
 
@@ -251,6 +251,15 @@ A start's wheels now carry weight from the first snapshot. By reading every use 
 | `a_known_pause_is_logged_and_timed` (`strips/gate_gg.rs`) | Its start moves with the wind, because every start did | It asks for that by `drifting`. Its assertions are as they were. **It's the wind note's rule that changes it, not this one** |
 
 The bearing, the runway's position, the airspeed of 0, the ground's height and its quality keep their assertions in all of them.
+
+## The bench's twelve pictures
+
+The suite taken at `8eb73b3f`, before the change, and at `6df3ea41`, after it, with one timed frame a shot.
+
+- **Ten of the twelve are the same file, byte for byte.** Shots 07 (rain take-off) and 08 (apron) differ, as they must, since they start on the wheels.
+- **I've looked at both, before and after.** The airplane stands on its wheels, its shadow meets them, and nothing is out of place.
+- **My prediction was too narrow.** I'd said a few pixels around the airplane. The camera follows the airplane, so the whole view shifts by a pixel or two: 1.0% of 07's pixels and 5.9% of 08's change by more than 8 of 255. The pictures are held 1 s after the start, when the old one was still settling.
+- **It changes what's drawn, a little,** so the user sees the pair before it lands.
 
 ## Checks
 

@@ -7,10 +7,12 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**26 December, 02:27 UTC:** the lead's new job is the nose drop at every runway start: the airplane begins level and falls 5 to 6°. The note, its gates and a trial in test code are done (docs/design/m8-runway-start-attitude.md). **No game code is written.** The hold below still stands.
-- **The rule:** begin at the height and pitch where the three struts carry the weight, worked out in 0.09 ms. In run B the players' nose then moves 0.12° at most, and M7's 0.31°, at all 42 runways.
-- **Before any code, the lead has to settle three things,** at the note's end: how the pitch gets in, which old tests may change, and when `claude/wizardly-heisenberg-lvugku` (the wind rule, `b4d40ba8`) may be merged here. Don't merge it before that.
-- **Then:** the function goes into `trim.rs` from `standing` in `crates/vfs-sim/tests/runway_standing.rs`, `parked_at` uses it, and S3, S4, S5 and S8 are judged. The lead reviews it, and then it goes to Antigravity.
+**26 December, 03:52 UTC:** the lead's job, the nose drop at every runway start, is built on this branch and waits for the lead's review, then Antigravity's (docs/design/m8-runway-start-attitude.md). The hold below still stands.
+- **What it does:** `standing` in `vfs-sim/src/trim.rs` works out the height and pitch at which the struts carry the weight, and vfs-app's `parked_at` starts there. The nose moves 0.12° at most where it fell 5 to 6°.
+- **For the lead to rule on:** gate S3's limit on a slope (the brakes' push begins at nothing), and the 11 of 33,868 starts that stay level, where crossing runways tilt the ground sideways and the start has no bank.
+- **`f5004222`, the lead's wind rule, is merged here by the lead's word,** and nothing after it on that branch. `a_known_pause_is_logged_and_timed` now asks for its moving start by `drifting`.
+- **The user sees shots 07 and 08 before it lands:** they shift by a pixel or two. The other ten pictures are the same files.
+- **A trap:** two checkouts that share a target folder take each other's libraries. Touch the sources after building from a worktree, or give it its own folder.
 - **The nose-leg note is corrected** (m7-parked-attitude.md): 5° nose-up needs about 0.24 m, not 0.27.
 - The M8 run outputs are in docs/design/m8-runs/, named, not numbered. The next free number in m7-strip-runs is still 206.
 
