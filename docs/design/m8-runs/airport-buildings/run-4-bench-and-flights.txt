@@ -1,0 +1,42 @@
+# A8: KJAC's ten bench pictures and KBOS's two, SHA-256. a1 and a2 are the old code (3e85e8a6), b the new (23c6cc6d).
+a1 aa1911175f5cda2f8313964b7f6df3bf31980ecffcbb8b1bc0080ad1fd52d486  01-kjac-final.png
+a1 9d0a6b19017ef794893cb5873cd5f671a4ead4569a47cc0489d316dc35cf8e72  02-kjac-short-final.png
+a1 bc59f856f215f919b5fb34a976de22a007e1ecf696c48b21d371bfc0d3d786f6  03-kjac-evening.png
+a1 fdb552991fca11cb4e8d6735ba9039385d4510d972ea37e85385e59f59ea449f  04-kjac-dusk.png
+a1 c3a55e68fe76b14fb273e791f2dbd880f18d74f9f641d7efd4f9373c55ca5b7f  05-kjac-night.png
+a1 8eb13a28d492416c1789332bc1f52d64ee054b1e8276cab810e9416442efc680  06-kjac-rain-final.png
+a1 7923d92354e6b12ec9898ad487c99b8a1023c4dbca384836d5ba81bf83290c27  07-kjac-rain-takeoff.png
+a1 3e156d0a457589ed6de4faf92ee34f7a0461c5f57123375ef2e832439b7d4e09  08-kjac-apron.png
+a1 12db922cf5e326afc6513c4eb84c92340893e681d9df3d555f25c86ae651777c  09-kjac-cockpit-day.png
+a1 b322f751edaa645e8f493914499ace88fd14d79c4d1fb74b9339810d09d1e308  10-kjac-cockpit-night.png
+a1 8802e7dcc83b2a54790e4c66a2d959f36cf4ad8993f482af6a24fa7018a8e77e  11-kbos-final.png
+a1 ff716d9c91817dfd1d5a0a81c96bbd375897e3e0dee7eaabe7e56d87f08ce0ff  12-kbos-sunset-over-deck.png
+b 00368ac64d39bce9b0d46b6d46c4ff7b7d741cd1d65c47be01d6c5852153b23a  01-kjac-final.png
+b a1cc95b1ca63f7513a170f0106bc75c52f703e45da9129b72415c97227a395d2  02-kjac-short-final.png
+b 490bbe1a1726c3356393ae23d84c05beab390a66f90a972ca73f77c0e39d5867  03-kjac-evening.png
+b 72c12193a6fd32263cd2925e201c9c3148335174cb92cd11fb28ca7643442a1b  04-kjac-dusk.png
+b ab660e4eca6fdb51bab8036900e8695bcc943bd3d658455b360ebb4e5b2eda04  05-kjac-night.png
+b 8eb13a28d492416c1789332bc1f52d64ee054b1e8276cab810e9416442efc680  06-kjac-rain-final.png
+b 91c4f4edf2e920400375753eb253c8dad2bc8fdab260a39a3687e184f2f22d52  07-kjac-rain-takeoff.png
+b c9897870192ebf5be1b56855553f89fbf2b85464319eec9be7644d0183b3fc61  08-kjac-apron.png
+b 12db922cf5e326afc6513c4eb84c92340893e681d9df3d555f25c86ae651777c  09-kjac-cockpit-day.png
+b b322f751edaa645e8f493914499ace88fd14d79c4d1fb74b9339810d09d1e308  10-kjac-cockpit-night.png
+b 9904d9f2c34a22a67cc7b00d8b972f4192b6127896c35eee053adf07134c3b43  11-kbos-final.png
+b ff716d9c91817dfd1d5a0a81c96bbd375897e3e0dee7eaabe7e56d87f08ce0ff  12-kbos-sunset-over-deck.png
+a2 aa1911175f5cda2f8313964b7f6df3bf31980ecffcbb8b1bc0080ad1fd52d486  01-kjac-final.png
+a2 9d0a6b19017ef794893cb5873cd5f671a4ead4569a47cc0489d316dc35cf8e72  02-kjac-short-final.png
+a2 bc59f856f215f919b5fb34a976de22a007e1ecf696c48b21d371bfc0d3d786f6  03-kjac-evening.png
+a2 fdb552991fca11cb4e8d6735ba9039385d4510d972ea37e85385e59f59ea449f  04-kjac-dusk.png
+a2 c3a55e68fe76b14fb273e791f2dbd880f18d74f9f641d7efd4f9373c55ca5b7f  05-kjac-night.png
+a2 8eb13a28d492416c1789332bc1f52d64ee054b1e8276cab810e9416442efc680  06-kjac-rain-final.png
+a2 7923d92354e6b12ec9898ad487c99b8a1023c4dbca384836d5ba81bf83290c27  07-kjac-rain-takeoff.png
+a2 3e156d0a457589ed6de4faf92ee34f7a0461c5f57123375ef2e832439b7d4e09  08-kjac-apron.png
+a2 12db922cf5e326afc6513c4eb84c92340893e681d9df3d555f25c86ae651777c  09-kjac-cockpit-day.png
+a2 b322f751edaa645e8f493914499ace88fd14d79c4d1fb74b9339810d09d1e308  10-kjac-cockpit-night.png
+a2 8802e7dcc83b2a54790e4c66a2d959f36cf4ad8993f482af6a24fa7018a8e77e  11-kbos-final.png
+a2 ff716d9c91817dfd1d5a0a81c96bbd375897e3e0dee7eaabe7e56d87f08ce0ff  12-kbos-sunset-over-deck.png
+# A7: the evening flight to Logan, old then new
+Buildings: 90 of 90 tiles loaded, 88 drawn (69 far off) in 79.3 MiB, 27911 streetlamps, 8048 trees. © OpenStreetMap contributors; OpenMapTi
+buildings: 0 vector tiles queued, 0 meshing (166 built, 0 thrown away)
+Buildings: 90 of 90 tiles loaded, 88 drawn (69 far off) in 79.3 MiB, 27911 streetlamps, 8048 trees. © OpenStreetMap contributors; OpenMapTi
+buildings: 0 vector tiles queued, 0 meshing (166 built, 0 thrown away)

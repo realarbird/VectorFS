@@ -149,6 +149,18 @@ The outputs were committed before I read them (`da3705dd`).
 
 **The second measure, as run (code `23c6cc6d`, output committed before I read it, `75b11eb5`): A6 passes.** The new code's least round is 1.878 s and the old's 1.885 s, 0.4% quicker, over 50 rounds each. Turn by turn it runs from 2.4% quicker to 2.6% slower, so the rule's cost is under what this machine can show. The lists at Logan and the eight airports of the second and third runs are the same to the byte, and so are Logan's meshes. The builds are 81 and 294 again.
 
+### A7 and A8 (code `23c6cc6d`, `run-4-bench-and-flights.txt`)
+
+**A7 passes in full.** In an evening flight to Logan, 88 tiles are drawn in 79.3 MiB after 166 builds, before and after.
+
+**A8 passes:** seven of KJAC's ten pictures change, and one of KBOS's two. The old code's two rounds are the same to the byte, so nothing in it is noise.
+
+- **At KJAC it's three hangars in every picture,** at the south end of the apron: 971, 3,362 and 1,471 m². They were 5 m tall with flats' windows. Now they're 7.7, 11 and 8.6 m, ribbed, with none. In the approach pictures they're a few pixels, and on the apron they stand clear past the kit's buildings. The rule finds two more there, the terminal and the FBO's hangar, and the kit already stands in for both.
+- **At KBOS it's Logan's terminals and cargo sheds,** seen from final.
+- **The small changes elsewhere,** a level or two over the whole picture, follow from the hangars' light in the glare and the exposure.
+
+**My prediction was wrong:** two pictures at most. I'd forgotten that every approach to runway 19 has the apron in view.
+
 ## Part B: Boston's layout (step 6c)
 
 **Eight windsocks, where they really are.** OpenStreetMap maps each of them (read 02:29 UTC, 26 December; © OpenStreetMap contributors, ODbL). The map tiles leave them out, so they go in `assets-src/airports/KBOS/layout.toml` with their node numbers:
