@@ -251,3 +251,9 @@ A start's wheels now carry weight from the first snapshot. By reading every use 
 | `a_known_pause_is_logged_and_timed` (`strips/gate_gg.rs`) | Its start moves with the wind, because every start did | It asks for that by `drifting`. Its assertions are as they were. **It's the wind note's rule that changes it, not this one** |
 
 The bearing, the runway's position, the airspeed of 0, the ground's height and its quality keep their assertions in all of them.
+
+## Checks
+
+- **The full vfs-sim suite,** begun at `08ab2890`: lib 493 passed, 1 failed, 199 ignored, and every other target passes. The one is `a_known_pause_is_logged_and_timed`, which passes with its own start back (`f8ba626f`).
+- **The app's tests:** 202 passed, 0 failed at `b911bff1`, and the touchdown test since then.
+- **The frozen flights** are the same, 8,715 checkpoints. Clippy is clean.
