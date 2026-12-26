@@ -437,8 +437,9 @@ mod tests {
         assert_eq!(kind([705.0, 550.0, 40.0, 40.0], Some(9.0), raised), None);
         let hidden = |t: &mut VectorTile| t.buildings[0].attributes.hide_3d = Some(true);
         assert_eq!(kind([705.0, 550.0, 40.0, 40.0], Some(9.0), hidden), None);
-        // Only an apron makes one: not a taxiway or the airport's own ground.
+        // Only an apron makes one: not a taxiway or the airport's own ground, with an apron elsewhere.
         let mut tile = empty();
+        way(&mut tile, "apron", polygon(rectangle([1500.0, 1500.0, 200.0, 200.0]), Vec::new()));
         building(&mut tile, [705.0, 550.0, 40.0, 40.0], Some(9.0));
         for class in ["aerodrome", "taxiway", "runway"] {
             way(&mut tile, class, polygon(rectangle([500.0, 500.0, 200.0, 200.0]), Vec::new()));
@@ -524,6 +525,12 @@ mod tests {
         // A gate this side makes both a terminal.
         gate(&mut tiles[0], wide() - 40.0, 570.0);
         assert_eq!(both(&tiles).map(|f| f.map(|f| f.kind)), [Some(Airside::Terminal); 2]);
+        // Another building of its height, over the edge 100 m along, isn't joined to it.
+        let mut two = over_the_edge(10.0, 60.0, [low; 2]);
+        building(&mut two[1], [-10.0, 700.0, 70.0, 40.0], low);
+        two[1].buildings.remove(0);
+        way(&mut two[1], "apron", polygon(rectangle([70.0, 650.0, 200.0, 200.0]), Vec::new()));
+        assert_eq!(both(&two).map(|f| f.is_some()), [false, true]);
         // Two buildings of other heights meet at the edge and aren't one.
         let mut apart = over_the_edge(10.0, 60.0, [Some(12.0), low]);
         way(&mut apart[1], "apron", polygon(rectangle([70.0, 500.0, 200.0, 200.0]), Vec::new()));

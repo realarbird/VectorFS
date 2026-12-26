@@ -3050,6 +3050,73 @@ fn a_tile_is_built_again_when_the_neighbour_its_bridge_reaches_arrives() {
     link.shutdown();
 }
 
+/// Beside an apron a building of the height nobody mapped is raised and dressed as a hangar, or as a
+/// terminal where it has a gate, and the same building 60 m off is left as it was.
+#[test]
+fn airport_buildings_are_raised_and_dressed_and_others_are_left_alone() {
+    let s = surface(10.0);
+    let build = |y: i32, gate: bool| {
+        // 100 by 40 m at Logan.
+        let at = [(1000, y), (1227, y), (1227, y + 91), (1000, y + 91)];
+        let mut t = tile(ring(&at), Vec::new(), Some(5.0));
+        let mut way = |class: &str, geometry| {
+            t.aeroways.push(VectorFeature {
+                id: None,
+                ordinal: 0,
+                extent: 4096,
+                geometry,
+                attributes: vfs_world::vector::Aeroway { class: Some(class.into()), reference: None },
+            });
+        };
+        let apron = ring(&[(900, 2000), (1400, 2000), (1400, 2500), (900, 2500)]);
+        way("apron", Geometry::Polygons(vec![Polygon { exterior: apron, holes: Vec::new() }]));
+        if gate {
+            way("gate", Geometry::Points(vec![Point { x: 1100, y: 2010 }]));
+        }
+        let m = build_buildings(&t, &s).unwrap();
+        (m.parts[0].height, m.vertices[0].facade(), (m.vertices[0].windows() * 63.0).round() as u8)
+    };
+    let (height, facade, windows) = build(1900, false);
+    assert!((height - (4.0 + 0.12 * 4000_f64.sqrt())).abs() < 0.05, "{height}");
+    assert_eq!((facade, windows), (crate::mesh::SPARSE, 0));
+    assert_eq!(build(1900, true), (12.0, crate::mesh::CURTAIN, 63));
+    // 60 m off the apron, 136 units: a low building as before, its windows a house's.
+    let (height, facade, windows) = build(1773, true);
+    assert_eq!((height, facade, windows), (5.0, crate::mesh::SPARSE, 13));
+}
+
+/// The two halves of a hangar over a tile's edge stand as tall as the whole's footprint says, not each
+/// as its own does.
+#[test]
+fn a_hangar_over_a_tiles_edge_stands_as_tall_on_both_sides() {
+    let s = surface(10.0);
+    let half = |key: TileKey, at: [(i32, i32); 4]| {
+        let mut t = tile(ring(&at), Vec::new(), Some(5.0));
+        t.key = key;
+        t
+    };
+    let here = half(key(), [(3896, 1000), (4160, 1000), (4160, 1200), (3896, 1200)]);
+    let east = TileKey { x: key().x + 1, ..key() };
+    let mut next = half(east, [(-64, 1000), (600, 1000), (600, 1200), (-64, 1200)]);
+    next.aeroways.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(620, 900), (900, 900), (900, 1300), (620, 1300)]),
+            holes: Vec::new(),
+        }]),
+        attributes: vfs_world::vector::Aeroway { class: Some("apron".into()), reference: None },
+    });
+    let height = |a: &VectorTile, b: &VectorTile| {
+        build_scenery(a, &[b], &s, &[]).unwrap().parts.iter().map(|p| p.height).collect::<Vec<_>>()
+    };
+    // 800 by 200 units at 0.441 m, 31 100 m², so 18 m, the tallest; by its own 7 800 m² the half here
+    // would stand 14.6 m tall.
+    let (a, b) = (height(&here, &next), height(&next, &here));
+    assert!(a.len() == 1 && b.len() == 1 && (a[0] - b[0]).abs() < 0.01 && a[0] > 17.9, "{a:?} {b:?}");
+}
+
 /// A tile is built again when a neighbour with an apron arrives, as its buildings may be the airport's
 /// (airside.rs), and not when one without does: a city would be built over and over as it streams in.
 #[test]
