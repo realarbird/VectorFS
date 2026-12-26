@@ -1,0 +1,142 @@
+# command: cargo test --release --locked -p vfs-app w2_and_w9_a_start_stands_in_wind_on_a_runway -- --ignored --nocapture
+# on: e9acb300, started 02:45 UTC
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.16s
+     Running unittests src/main.rs (.cache/runtime/target/claude2/release/deps/vectorfs-ee879a475ed8f86f)
+
+running 1 test
+test flight::tests::w2_and_w9_a_start_stands_in_wind_on_a_runway has been running for over 60 seconds
+W2 5 kt from -40.1 off the nose, Running: 0.027 m, 0.019 degrees, 0.00 kt at the start, 0.00 at the end and 0.012 at most: stands
+W2 5 kt from -40.1 off the nose, ColdAndDark: 0.009 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.002 at most: stands
+W2 5 kt from 4.9 off the nose, Running: 0.004 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W2 5 kt from 4.9 off the nose, ColdAndDark: 0.002 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.002 at most: stands
+W2 5 kt from 49.9 off the nose, Running: 0.031 m, 0.022 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W2 5 kt from 49.9 off the nose, ColdAndDark: 0.009 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.002 at most: stands
+W2 5 kt from 94.9 off the nose, Running: 0.022 m, 0.015 degrees, 0.00 kt at the start, 0.00 at the end and 0.008 at most: stands
+W2 5 kt from 94.9 off the nose, ColdAndDark: 0.004 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.006 at most: stands
+W2 5 kt from 139.9 off the nose, Running: 0.012 m, 0.007 degrees, 0.00 kt at the start, 0.00 at the end and 0.010 at most: stands
+W2 5 kt from 139.9 off the nose, ColdAndDark: 0.004 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.003 at most: stands
+W2 5 kt from 184.9 off the nose, Running: 0.002 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.012 at most: stands
+W2 5 kt from 184.9 off the nose, ColdAndDark: 0.001 m, 0.000 degrees, 0.00 kt at the start, 0.00 at the end and 0.002 at most: stands
+W2 5 kt from 229.9 off the nose, Running: 0.014 m, 0.009 degrees, 0.00 kt at the start, 0.00 at the end and 0.008 at most: stands
+W2 5 kt from 229.9 off the nose, ColdAndDark: 0.004 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.004 at most: stands
+W2 5 kt from 274.9 off the nose, Running: 0.023 m, 0.016 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W2 5 kt from 274.9 off the nose, ColdAndDark: 0.005 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.001 at most: stands
+W2 10 kt from -40.1 off the nose, Running: 0.060 m, 0.041 degrees, 0.00 kt at the start, 0.00 at the end and 0.012 at most: stands
+W2 10 kt from -40.1 off the nose, ColdAndDark: 0.035 m, 0.020 degrees, 0.00 kt at the start, 0.00 at the end and 0.009 at most: stands
+W2 10 kt from 4.9 off the nose, Running: 0.010 m, 0.007 degrees, 0.00 kt at the start, 0.00 at the end and 0.012 at most: stands
+W2 10 kt from 4.9 off the nose, ColdAndDark: 0.007 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.006 at most: stands
+W2 10 kt from 49.9 off the nose, Running: 0.059 m, 0.038 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W2 10 kt from 49.9 off the nose, ColdAndDark: 0.037 m, 0.020 degrees, 0.00 kt at the start, 0.00 at the end and 0.009 at most: stands
+W2 10 kt from 94.9 off the nose, Running: 0.052 m, 0.030 degrees, 0.00 kt at the start, 0.00 at the end and 0.019 at most: stands
+W2 10 kt from 94.9 off the nose, ColdAndDark: 0.016 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.027 at most: stands
+W2 10 kt from 139.9 off the nose, Running: 0.023 m, 0.011 degrees, 0.00 kt at the start, 0.00 at the end and 0.010 at most: stands
+W2 10 kt from 139.9 off the nose, ColdAndDark: 0.014 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.014 at most: stands
+W2 10 kt from 184.9 off the nose, Running: 0.004 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.017 at most: stands
+W2 10 kt from 184.9 off the nose, ColdAndDark: 0.002 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.007 at most: stands
+W2 10 kt from 229.9 off the nose, Running: 0.029 m, 0.014 degrees, 0.00 kt at the start, 0.00 at the end and 0.007 at most: stands
+W2 10 kt from 229.9 off the nose, ColdAndDark: 0.016 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.017 at most: stands
+W2 10 kt from 274.9 off the nose, Running: 0.057 m, 0.034 degrees, 0.00 kt at the start, 0.00 at the end and 0.014 at most: stands
+W2 10 kt from 274.9 off the nose, ColdAndDark: 0.019 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.005 at most: stands
+W2 25 kt from -40.1 off the nose, Running: 0.239 m, 0.149 degrees, 0.00 kt at the start, 0.02 at the end and 0.048 at most: stands
+W2 25 kt from -40.1 off the nose, ColdAndDark: 0.219 m, 0.131 degrees, 0.00 kt at the start, 0.01 at the end and 0.052 at most: stands
+W2 25 kt from 4.9 off the nose, Running: 0.049 m, 0.033 degrees, 0.00 kt at the start, 0.00 at the end and 0.034 at most: stands
+W2 25 kt from 4.9 off the nose, ColdAndDark: 0.046 m, 0.030 degrees, 0.00 kt at the start, 0.00 at the end and 0.038 at most: stands
+W2 25 kt from 49.9 off the nose, Running: 0.258 m, 0.156 degrees, 0.00 kt at the start, 0.02 at the end and 0.049 at most: stands
+W2 25 kt from 49.9 off the nose, ColdAndDark: 0.231 m, 0.132 degrees, 0.00 kt at the start, 0.01 at the end and 0.052 at most: stands
+W2 25 kt from 94.9 off the nose, Running: 0.164 m, 0.059 degrees, 0.00 kt at the start, 0.01 at the end and 0.099 at most: stands
+W2 25 kt from 94.9 off the nose, ColdAndDark: 0.107 m, 0.041 degrees, 0.00 kt at the start, 0.02 at the end and 0.138 at most: stands
+W2 25 kt from 139.9 off the nose, Running: 0.076 m, 0.011 degrees, 0.00 kt at the start, 0.00 at the end and 0.083 at most: stands
+W2 25 kt from 139.9 off the nose, ColdAndDark: 0.091 m, 0.023 degrees, 0.00 kt at the start, 0.01 at the end and 0.087 at most: stands
+W2 25 kt from 184.9 off the nose, Running: 0.012 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.049 at most: stands
+W2 25 kt from 184.9 off the nose, ColdAndDark: 0.015 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.044 at most: stands
+W2 25 kt from 229.9 off the nose, Running: 0.086 m, 0.010 degrees, 0.00 kt at the start, 0.01 at the end and 0.070 at most: stands
+W2 25 kt from 229.9 off the nose, ColdAndDark: 0.103 m, 0.024 degrees, 0.00 kt at the start, 0.01 at the end and 0.106 at most: stands
+W2 25 kt from 274.9 off the nose, Running: 0.198 m, 0.084 degrees, 0.00 kt at the start, 0.01 at the end and 0.020 at most: stands
+W2 25 kt from 274.9 off the nose, ColdAndDark: 0.121 m, 0.022 degrees, 0.00 kt at the start, 0.01 at the end and 0.026 at most: stands
+W2 40 kt from -40.1 off the nose, Running: 0.557 m, 0.626 degrees, 0.00 kt at the start, 0.04 at the end and 0.147 at most: reported
+W2 40 kt from -40.1 off the nose, ColdAndDark: 0.557 m, 0.561 degrees, 0.00 kt at the start, 0.04 at the end and 0.143 at most: reported
+W2 40 kt from 4.9 off the nose, Running: 0.116 m, 0.079 degrees, 0.00 kt at the start, 0.01 at the end and 0.096 at most: reported
+W2 40 kt from 4.9 off the nose, ColdAndDark: 0.115 m, 0.079 degrees, 0.00 kt at the start, 0.01 at the end and 0.094 at most: reported
+W2 40 kt from 49.9 off the nose, Running: 0.591 m, 0.632 degrees, 0.00 kt at the start, 0.04 at the end and 0.146 at most: reported
+W2 40 kt from 49.9 off the nose, ColdAndDark: 0.591 m, 0.560 degrees, 0.00 kt at the start, 0.04 at the end and 0.142 at most: reported
+W2 40 kt from 94.9 off the nose, Running: 0.412 m, 1.636 degrees, 0.00 kt at the start, 0.06 at the end and 0.281 at most: reported
+W2 40 kt from 94.9 off the nose, ColdAndDark: 0.436 m, 1.781 degrees, 0.00 kt at the start, 0.05 at the end and 0.282 at most: reported
+W2 40 kt from 139.9 off the nose, Running: 0.245 m, 0.087 degrees, 0.00 kt at the start, 0.02 at the end and 0.222 at most: reported
+W2 40 kt from 139.9 off the nose, ColdAndDark: 0.245 m, 0.087 degrees, 0.00 kt at the start, 0.02 at the end and 0.224 at most: reported
+W2 40 kt from 184.9 off the nose, Running: 0.039 m, 0.013 degrees, 0.00 kt at the start, 0.00 at the end and 0.109 at most: reported
+W2 40 kt from 184.9 off the nose, ColdAndDark: 0.039 m, 0.014 degrees, 0.00 kt at the start, 0.00 at the end and 0.112 at most: reported
+W2 40 kt from 229.9 off the nose, Running: 0.279 m, 0.103 degrees, 0.00 kt at the start, 0.02 at the end and 0.274 at most: reported
+W2 40 kt from 229.9 off the nose, ColdAndDark: 0.280 m, 0.105 degrees, 0.00 kt at the start, 0.02 at the end and 0.277 at most: reported
+W2 40 kt from 274.9 off the nose, Running: 0.316 m, 0.056 degrees, 0.00 kt at the start, 0.02 at the end and 0.057 at most: reported
+W2 40 kt from 274.9 off the nose, ColdAndDark: 0.316 m, 0.056 degrees, 0.00 kt at the start, 0.02 at the end and 0.056 at most: reported
+W2: 0 of 48 fail without a pause, 0 of 64 paused, 0.138 kt at most in the 48
+W9 5 kt from -40.1 off the nose, Running: 0.002 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 5 kt from -40.1 off the nose, ColdAndDark: 0.002 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 5 kt from 4.9 off the nose, Running: 0.002 m, 0.006 degrees, 0.00 kt at the start, 0.00 at the end and 0.016 at most: stands
+W9 5 kt from 4.9 off the nose, ColdAndDark: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.014 at most: stands
+W9 5 kt from 49.9 off the nose, Running: 0.003 m, 0.007 degrees, 0.00 kt at the start, 0.00 at the end and 0.020 at most: stands
+W9 5 kt from 49.9 off the nose, ColdAndDark: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.015 at most: stands
+W9 5 kt from 94.9 off the nose, Running: 0.002 m, 0.006 degrees, 0.00 kt at the start, 0.00 at the end and 0.018 at most: stands
+W9 5 kt from 94.9 off the nose, ColdAndDark: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 5 kt from 139.9 off the nose, Running: 0.002 m, 0.006 degrees, 0.00 kt at the start, 0.00 at the end and 0.017 at most: stands
+W9 5 kt from 139.9 off the nose, ColdAndDark: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 5 kt from 184.9 off the nose, Running: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.016 at most: stands
+W9 5 kt from 184.9 off the nose, ColdAndDark: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 5 kt from 229.9 off the nose, Running: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 5 kt from 229.9 off the nose, ColdAndDark: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 5 kt from 274.9 off the nose, Running: 0.002 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 5 kt from 274.9 off the nose, ColdAndDark: 0.002 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.012 at most: stands
+W9 10 kt from -40.1 off the nose, Running: 0.001 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.007 at most: stands
+W9 10 kt from -40.1 off the nose, ColdAndDark: 0.002 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.014 at most: stands
+W9 10 kt from 4.9 off the nose, Running: 0.002 m, 0.006 degrees, 0.00 kt at the start, 0.00 at the end and 0.016 at most: stands
+W9 10 kt from 4.9 off the nose, ColdAndDark: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.017 at most: stands
+W9 10 kt from 49.9 off the nose, Running: 0.003 m, 0.008 degrees, 0.00 kt at the start, 0.00 at the end and 0.022 at most: stands
+W9 10 kt from 49.9 off the nose, ColdAndDark: 0.003 m, 0.006 degrees, 0.00 kt at the start, 0.00 at the end and 0.020 at most: stands
+W9 10 kt from 94.9 off the nose, Running: 0.004 m, 0.007 degrees, 0.00 kt at the start, 0.00 at the end and 0.025 at most: stands
+W9 10 kt from 94.9 off the nose, ColdAndDark: 0.004 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.025 at most: stands
+W9 10 kt from 139.9 off the nose, Running: 0.002 m, 0.006 degrees, 0.00 kt at the start, 0.00 at the end and 0.018 at most: stands
+W9 10 kt from 139.9 off the nose, ColdAndDark: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.016 at most: stands
+W9 10 kt from 184.9 off the nose, Running: 0.003 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.020 at most: stands
+W9 10 kt from 184.9 off the nose, ColdAndDark: 0.002 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.013 at most: stands
+W9 10 kt from 229.9 off the nose, Running: 0.002 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.012 at most: stands
+W9 10 kt from 229.9 off the nose, ColdAndDark: 0.003 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.016 at most: stands
+W9 10 kt from 274.9 off the nose, Running: 0.002 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.009 at most: stands
+W9 10 kt from 274.9 off the nose, ColdAndDark: 0.002 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.012 at most: stands
+W9 25 kt from -40.1 off the nose, Running: 0.006 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.037 at most: stands
+W9 25 kt from -40.1 off the nose, ColdAndDark: 0.008 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.046 at most: stands
+W9 25 kt from 4.9 off the nose, Running: 0.006 m, 0.007 degrees, 0.00 kt at the start, 0.00 at the end and 0.035 at most: stands
+W9 25 kt from 4.9 off the nose, ColdAndDark: 0.007 m, 0.007 degrees, 0.00 kt at the start, 0.00 at the end and 0.042 at most: stands
+W9 25 kt from 49.9 off the nose, Running: 0.008 m, 0.016 degrees, 0.00 kt at the start, 0.00 at the end and 0.052 at most: stands
+W9 25 kt from 49.9 off the nose, ColdAndDark: 0.009 m, 0.014 degrees, 0.00 kt at the start, 0.00 at the end and 0.056 at most: stands
+W9 25 kt from 94.9 off the nose, Running: 0.019 m, 0.009 degrees, 0.00 kt at the start, 0.00 at the end and 0.107 at most: stands
+W9 25 kt from 94.9 off the nose, ColdAndDark: 0.026 m, 0.007 degrees, 0.00 kt at the start, 0.07 at the end and 0.125 at most: stands
+W9 25 kt from 139.9 off the nose, Running: 0.015 m, 0.008 degrees, 0.00 kt at the start, 0.00 at the end and 0.085 at most: stands
+W9 25 kt from 139.9 off the nose, ColdAndDark: 0.015 m, 0.008 degrees, 0.00 kt at the start, 0.00 at the end and 0.083 at most: stands
+W9 25 kt from 184.9 off the nose, Running: 0.008 m, 0.005 degrees, 0.00 kt at the start, 0.00 at the end and 0.047 at most: stands
+W9 25 kt from 184.9 off the nose, ColdAndDark: 0.007 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.037 at most: stands
+W9 25 kt from 229.9 off the nose, Running: 0.013 m, 0.003 degrees, 0.00 kt at the start, 0.00 at the end and 0.069 at most: stands
+W9 25 kt from 229.9 off the nose, ColdAndDark: 0.018 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.102 at most: stands
+W9 25 kt from 274.9 off the nose, Running: 0.001 m, 0.002 degrees, 0.00 kt at the start, 0.00 at the end and 0.006 at most: stands
+W9 25 kt from 274.9 off the nose, ColdAndDark: 0.005 m, 0.001 degrees, 0.00 kt at the start, 0.00 at the end and 0.023 at most: stands
+W9 40 kt from -40.1 off the nose, Running: 0.018 m, 0.017 degrees, 0.00 kt at the start, 0.00 at the end and 0.112 at most: reported
+W9 40 kt from -40.1 off the nose, ColdAndDark: 0.018 m, 0.017 degrees, 0.00 kt at the start, 0.00 at the end and 0.110 at most: reported
+W9 40 kt from 4.9 off the nose, Running: 0.016 m, 0.009 degrees, 0.00 kt at the start, 0.00 at the end and 0.095 at most: reported
+W9 40 kt from 4.9 off the nose, ColdAndDark: 0.015 m, 0.009 degrees, 0.00 kt at the start, 0.00 at the end and 0.092 at most: reported
+W9 40 kt from 49.9 off the nose, Running: 0.019 m, 0.026 degrees, 0.00 kt at the start, 0.00 at the end and 0.121 at most: reported
+W9 40 kt from 49.9 off the nose, ColdAndDark: 0.019 m, 0.026 degrees, 0.00 kt at the start, 0.00 at the end and 0.118 at most: reported
+W9 40 kt from 94.9 off the nose, Running: 0.340 m, 0.064 degrees, 0.00 kt at the start, 0.15 at the end and 0.254 at most: reported
+W9 40 kt from 94.9 off the nose, ColdAndDark: 0.406 m, 0.066 degrees, 0.00 kt at the start, 0.05 at the end and 0.255 at most: reported
+W9 40 kt from 139.9 off the nose, Running: 0.037 m, 0.014 degrees, 0.00 kt at the start, 0.00 at the end and 0.215 at most: reported
+W9 40 kt from 139.9 off the nose, ColdAndDark: 0.038 m, 0.014 degrees, 0.00 kt at the start, 0.00 at the end and 0.219 at most: reported
+W9 40 kt from 184.9 off the nose, Running: 0.017 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.096 at most: reported
+W9 40 kt from 184.9 off the nose, ColdAndDark: 0.018 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.100 at most: reported
+W9 40 kt from 229.9 off the nose, Running: 0.046 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.269 at most: reported
+W9 40 kt from 229.9 off the nose, ColdAndDark: 0.047 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.273 at most: reported
+W9 40 kt from 274.9 off the nose, Running: 0.010 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.044 at most: reported
+W9 40 kt from 274.9 off the nose, ColdAndDark: 0.009 m, 0.004 degrees, 0.00 kt at the start, 0.00 at the end and 0.042 at most: reported
+W9: 0 of 48 fail without a pause, 0 of 64 paused, 0.125 kt at most in the 48
+test flight::tests::w2_and_w9_a_start_stands_in_wind_on_a_runway ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 204 filtered out; finished in 320.39s
+
+# exit 0, ended 02:50 UTC
