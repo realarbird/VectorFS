@@ -137,6 +137,16 @@ The outputs were committed before I read them (`da3705dd`).
 
 **Twelve planted bugs are caught,** each by a test that passes without it: the nine listed above, the strip that both tiles hold counted twice, any two buildings at an edge joined, and a half's height taken from its own area. The first run of them counted catches by a test of mine that was failing anyway, so I ran them again.
 
+### A6 fails, and how it's measured again
+
+**A7 passes on builds:** 81 with the tiles arriving all at once and 294 one by one, the same before and after. That's from a test that settles the mesher after each tile, not from a capture at Logan, which is what the gate names.
+
+**A6 fails: the 81 tiles take 3.2% longer to mesh, against 3%** (1.908 s against 1.848 s, the least of 15 rounds each, in `run-2-timing.txt`). The three turns gave 6.6%, 0.7% and 3.2%, so the measure is also loose.
+
+**The change:** the rule works out every building's outline in meters before asking if it's big enough. A building whose box is under 800 m² and doesn't cross its tile's edge can't be one, and the box is cheap. The rule stays the same, so every list and every mesh has to stay the same to the byte.
+
+**The second measure, set before it's run:** the old code and the new take ten turns each, five rounds a turn, and swap who goes first every turn, with nothing else running. The least round of each side counts. The limit stays 3%.
+
 ## Part B: Boston's layout (step 6c)
 
 **Eight windsocks, where they really are.** OpenStreetMap maps each of them (read 02:29 UTC, 26 December; © OpenStreetMap contributors, ODbL). The map tiles leave them out, so they go in `assets-src/airports/KBOS/layout.toml` with their node numbers:
