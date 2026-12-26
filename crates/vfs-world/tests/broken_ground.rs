@@ -367,3 +367,53 @@ fn rolled_into_it() {
         );
     }
 }
+
+/// How high the scenery's rule draws each still water of the tiles `VFS_PITS_KEYS` ("x-y x-y"), read from
+/// `VFS_PITS_TILES`: flat at the lowest ground along its shore (mesh.rs), against its shore's median. Only
+/// those over 20 m apart.
+#[test]
+#[ignore = "by hand: reads VFS_PITS_TILES and VFS_PITS_KEYS"]
+fn lakes_by_a_hole() {
+    use vfs_world::vector::{Geometry, decode_tile};
+    let folder = std::env::var("VFS_PITS_TILES").expect("set VFS_PITS_TILES");
+    for name in std::env::var("VFS_PITS_KEYS").expect("set VFS_PITS_KEYS").split(' ') {
+        let (x, y) = name.split_once('-').unwrap();
+        let key = TileKey::new(14, x.parse().unwrap(), y.parse().unwrap()).unwrap();
+        let geoid =
+            Geoid::parse_pgm(include_bytes!("../../../public/assets/geoid-egm96-15.pgm")).expect("geoid");
+        let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
+        for near in std::iter::once(key).chain(key.neighbours()) {
+            if let Some(tile) = read(&folder, near) {
+                surface.insert_tile(Arc::new(tile)).unwrap();
+            }
+        }
+        let map =
+            decode_tile(key, "by hand", &std::fs::read(format!("{folder}/{name}.pbf")).unwrap()).unwrap();
+        for (index, water) in map.water.iter().enumerate() {
+            let class = water.attributes.class.as_deref().unwrap_or("-");
+            let Geometry::Polygons(polygons) = &water.geometry else { continue };
+            for (part, polygon) in polygons.iter().enumerate().filter(|_| !matches!(class, "ocean" | "river"))
+            {
+                let mut shore: Vec<f64> = polygon
+                    .exterior
+                    .iter()
+                    .map(|p| {
+                        let across = |t: u32, p: i32| {
+                            (f64::from(t) + f64::from(p) / f64::from(water.extent)) / 16384.0
+                        };
+                        let lon = across(key.x, p.x) * std::f64::consts::TAU - std::f64::consts::PI;
+                        surface.sample(inverse_mercator_v(across(key.y, p.y)), lon).height_msl
+                    })
+                    .collect();
+                shore.sort_by(f64::total_cmp);
+                let (level, middle) = (shore[0], shore[shore.len() / 2]);
+                if middle - level > 20.0 {
+                    println!(
+                        "lake\t{name}\t{class} {index} {part}\t{} corners\tdrawn at {level:.1} m\tits shore's middle {middle:.1} m",
+                        shore.len()
+                    );
+                }
+            }
+        }
+    }
+}

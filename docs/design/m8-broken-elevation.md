@@ -1,6 +1,6 @@
 # M8: broken elevation the mend leaves in, at Kennedy and elsewhere
 
-**Status, 26 December 2026: a note by Claude2, with measurements done and a fix proposed, for the lead's review.** No game code is written. The fix changes what the wheels touch and what's drawn, so after the lead it goes to Antigravity, and the user sees pictures before it lands.
+**Status, 26 December 2026: by Claude2. The lead read it at `a063c498` and approved the plan,** with additions that are in the text now, before any game code. Two commits: **the holes first,** alone in `tiles.rs`, then the black tiles on top of Claude3's far-north terrain. Each goes to Antigravity after the lead's review, and the user sees pictures of LaGuardia before and after.
 
 **In short: there are two faults, and both can end a flight.**
 
@@ -36,8 +36,9 @@ A failed simulation shows a message and the flight is over (m8-stopped-flight.md
 **On the screen,** by reading the code and by the map, not by looking at pictures:
 - **At Kennedy the sea hides nearly all of it.** 150 of the 156 pixels are under the drawn sea, which is flat.
 - **At LaGuardia 270 of 279 are under the sea too,** 5 in the river and 4 on land.
-- **A lake would be worse.** It's drawn flat at its lowest shore, so one hole on the shore sinks all of it. I haven't looked for one.
+- **A lake can sink.** It's drawn flat at its lowest shore, so one hole on the shore sinks all of it. In the 54 tiles I have with holes or steps there's one: a pond on San Nicolas Island (KNSI, tile 14/2755/6586) is drawn at -22.9 m and its shore is at 4.9 m, so it's under the ground. Two lagoon tiles at Mataiva do the same for another reason, the atoll's coarse sea floor, and stay as they are.
 - **A black tile looks normal.** The drawing falls back to the tile above it, at zoom 13.
+- **The pause there has a message, but the wrong one:** the title says "waiting for terrain". The game asks for the tile again every two minutes at most, for as long as the flight lasts, and never says that it won't come. The player can still open the menu and start somewhere else. That's a small item of its own, for wherever the parent has no ground either.
 
 ## How many airports
 
@@ -57,7 +58,7 @@ A failed simulation shows a message and the flight is over (m8-stopped-flight.md
 2. **A pit.** Join neighbors within 100 m of each other's height. Drop any piece, other than the largest, that's all under -50 m and smaller than 512 pixels. A ramp falls apart into such pieces.
 3. **Its edges.** Next to a pixel dropped by 1 or 2, drop any that's under -5 m and more than 10 m down a trench, and go on until there are none.
 
-**For a black tile, use the tile above it.** Where a zoom 14 tile holds no ground, the stream fetches its zoom 13 parent and makes the tile from that quarter. It's the ground that's drawn there today. If the parent has none either, it's as today.
+**For a black tile, use the tile above it.** Where a zoom 14 tile holds no ground, the stream fetches its zoom 13 parent, **mends it as any other tile,** and makes the tile from that quarter. It's the ground that's drawn there today. If the parent has none either, it's as today.
 
 **Why these limits.** Real ground also has big steps between pixels, and must stay:
 - **Coarse data in Greenland and Iceland** steps by 60 to 100 m, in pieces of up to 31,000 pixels.
@@ -78,11 +79,13 @@ Hence the 512 pixels and the -50 m.
 | **Los Angeles** | About 12 pixels in 14/2802/6549, over 1 km from any runway. |
 | **Boston, Heathrow, Tokyo Haneda, Jackson Hole** | Nothing, by the scan of their 1 km. |
 
-**Recordings:** the surface's identity names whole tiles, nine around the airplane. So one made nearly anywhere at Kennedy is refused after the fix, by the terrain's name, and so is one near that Los Angeles tile.
+**A player's own old recordings at Kennedy are refused afterward.** The surface's identity names whole tiles, nine around the airplane, so that holds nearly anywhere at Kennedy, and near that Los Angeles tile.
 
-**The frozen cases don't move.** They read their tiles through `from_png`, which the fix doesn't touch.
+**The frozen cases don't move.** Only the app's elevation stream mends its tiles. The golden traces, the replay fixtures and the frozen surface cases read theirs through `from_png`, which the fix doesn't touch, and none of them holds a tile of Kennedy or Los Angeles.
 
 ## Gates (frozen before code)
+
+**E1 to E6, E8a to E8d, E9, E10 and E13 are the holes' gates. E7, E8e, E11 and E12 are the black tiles', with E6, E9 and E10 run again.**
 
 **Fresh airports:** the hash's 2,001st to 4,000th, leaving out any of the 247 I'd scanned before. I haven't read their tiles, only asked their sizes.
 
@@ -90,16 +93,19 @@ Hence the 512 pixels and the -50 m.
 | --- | --- |
 | **E1** | At LaGuardia, Kennedy, Los Angeles, San Clemente, Montauk, Santa Barbara, Kentmorr and Maragrosa, no pixel is left under -50 m with a drop of over 45 m on both sides, or in a pit as in step 2. |
 | **E2** | The same at the fresh airports. |
-| **E3** | **By another witness:** a script that shares no code with the game compares each changed pixel with the zoom 12 tile over it. At least 99% are within 30 m, over E1's and the fresh airports, leaving out zoom 12 tiles that hold false heights themselves. |
-| **E4** | **Real ground stays.** At 240 tiles picked from the map before the run, 20 each at twelve places: Yosemite, Zion's Narrows, the Grand Canyon, Geiranger, the Eiger, the Dolomites, Everest, Na Pali, Moher, Milford Sound, and two far below the sea, the Dead Sea's shore and Danakil (the last and Everest at the lead's word), the tile is the same bits as with today's mend, unless today's mend already finds false heights in it. |
+| **E3** | **By another witness:** a script that shares no code with the game compares each changed pixel with the zoom 12 tile over it. At least 99% are within 30 m, over E1's and the fresh airports. Pixels within three zoom 12 pixels of a false height in that tile are left out, and counted. *(This said whole tiles were left out. Kennedy's zoom 12 tile has one bad pixel, so that would have left out Kennedy. Changed before any code.)* The script is `witness.py`. |
+| **E4** | **Real ground stays.** At 240 tiles picked from the map before the run (`real-ground.tsv`), 20 each at twelve places: Yosemite, Zion's Narrows, the Grand Canyon, Geiranger, the Eiger, the Dolomites, Everest, Na Pali, Moher, Milford Sound, and two far below the sea, the Dead Sea's shore and Danakil (the last and Everest at the lead's word), the tile is the same bits as with today's mend, unless today's mend already finds false heights in it. |
 | **E5** | At the fresh airports, a tile the new steps don't touch is the same bits as today. At most 1% of the tiles are touched, and each one is listed with its lowest height and its source. |
 | **E6** | The fixtures' 104 tiles: today's three needles and nothing else. The 24 frozen surface cases, the golden corpus and the replays: the same bits. The tiles of Boston, Heathrow, Haneda and Jackson Hole: the same hashes. |
 | **E7** | At all 28 airports the black tiles become ground, within 0.1 m of the zoom 13 tile at every pixel, and `ready` says yes. With the parent missing it's as today. |
-| **E8** | The four rolls above, on both airplanes: no failure, no pause and no crash in 40 s, and never over 25 kt. |
+| **E8** | On both airplanes: no failure, no pause and no crash in 40 s, and never over 25 kt. **a** LaGuardia's hole. **b** The same with LaGuardia's generated layout loaded, which is what most players have. **c** Kennedy's ramp. **d** Kennedy's trench. **e** Jindřichův Hradec's black tile. |
 | **E9** | The new `mend` takes at most 1.5 times today's on tiles with nothing wrong, and such a tile asks for no other. |
 | **E10** | The full verify and the cross-checks. |
+| **E11** | **The seam.** A tile made from zoom 13 meets real zoom 14 ground at its edge. At all 28 airports the largest step along those edges is reported, and both airplanes roll across the worst one within 1 km of a runway, with E8's limits. |
+| **E12** | **The parent is mended before its quarter is used.** Tested with a parent that has a needle and a hole in that quarter: neither is in the tile made from it. |
+| **E13** | San Nicolas Island's pond is drawn within 3 m of its shore's middle height. |
 
-**Planted bugs, each caught by the gate named:** the pieces joined within 30 m instead of 100 (E5); no limit on a piece's size (E5); the pixels filled before the new steps (E3); step 2 left out (E1, E8); step 1 left out (E1, E8); the wrong quarter of the parent (E7); the new steps at every zoom (E6).
+**Planted bugs, each caught by the gate named:** the pieces joined within 30 m instead of 100 (E5); no limit on a piece's size (E5); the pixels filled before the new steps (E3); step 2 left out (E1, E8); step 1 left out (E1, E8); the wrong quarter of the parent (E7); the parent not mended (E12); the new steps at every zoom (E6).
 
 **My predictions:**
 - E1, E6, E7, E8 and E9 pass. Kennedy's count comes out between 150 and 180 pixels.
@@ -109,11 +115,11 @@ Hence the 512 pixels and the -50 m.
 
 ## With the other work
 
-- **Claude3's far-north terrain changes the same two files** (`tiles.rs`, `stream.rs`). I'd build on top of it once it's on the lane. It has a way to make a tile from given heights, which a black tile needs too.
+- **Claude3's far-north terrain changes the same two files** (`tiles.rs`, `stream.rs`). The black tiles go on top of it once it's on the lane. It has a way to make a tile from given heights, which they need too. The holes don't wait for it.
 - **Claude3's dry-ground map** is made only for tiles with ground at or below 0 m. A false hole counts as that, so the map is best made after this fix.
 
-## For the lead
+## The lead's answers, 26 December
 
-1. **Kennedy and Los Angeles change by 156 and about 12 pixels.** Is that all right, given that the six are kept to the bit?
-2. **Is zoom 13's ground right for a black tile?** It's what's drawn there today.
-3. **Holes first, black tiles first, or both at once?** I'd do both. They're separate commits in the same place.
+1. **Kennedy and Los Angeles may change.** Being kept to the bit protects right ground, and this ground is false.
+2. **Zoom 13's ground is right for a black tile.**
+3. **Both, as two commits, holes first.** The holes' commit has nothing of Claude3's in it, so it can land without waiting for the far-north terrain.
