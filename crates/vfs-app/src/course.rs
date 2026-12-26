@@ -4,8 +4,9 @@
 
 use vfs_avionics::{AvionicsState, CdiSource, Coupled, Coupling, DirectTo, NavCourse, PanelPower};
 use vfs_core::geodesy::{ned_basis, to_ecef};
-use vfs_core::math::{DEG, dot, norm, sub, wrap360};
-use vfs_core::types::{AutopilotCommand, Guide, SimulationSnapshot, Slope};
+use vfs_core::math::{DEG, FOOT, dot, norm, sub, wrap360};
+use vfs_core::types::{AutopilotCommand, Guide, SimulationSnapshot, Slope, VerticalMode};
+use vfs_sim::guide::LETS_GO_M;
 use vfs_world::radio::{Course, Reception};
 use vfs_world::stations::{LandingAid, table::StationRow};
 
@@ -20,6 +21,9 @@ const SETTLE_TICKS: u64 = 2;
 /// How long a mode flashes once its line is taken away, seconds, and how often a second.
 const FLASH_S: f64 = 5.0;
 const FLASH_HZ: f64 = 2.0;
+
+/// Climbed back over this, over the runway, it's no longer on the approach, metres.
+const CLIMBED_BACK_M: f64 = 1_000.0 * FOOT;
 
 /// The buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,6 +166,42 @@ struct Followed {
     cone: Option<u64>,
 }
 
+/// An approach that has taken its slope: the autopilot lets go at 200 ft over the runway by it, though the
+/// line is gone. While the line's there, the simulation does.
+#[derive(Clone, Copy, Debug)]
+struct Approach {
+    /// The slope's foot, metres over the sea.
+    elevation: f64,
+    /// Whether it has been under [`CLIMBED_BACK_M`].
+    low: bool,
+    /// Whether the heading was held, and the vertical mode, once the line was gone. Others are the pilot's.
+    left: Option<(bool, VerticalMode)>,
+}
+
+impl Approach {
+    /// Whether it's still flown, with the aircraft as `snapshot` has it, and with the command as last sent if
+    /// `settled`.
+    fn goes_on(&mut self, snapshot: &SimulationSnapshot, settled: bool) -> bool {
+        let ap = &snapshot.autopilot;
+        let high = self.over(snapshot) > CLIMBED_BACK_M;
+        if high && self.low {
+            return false;
+        }
+        self.low |= !high;
+        let chosen = (ap.heading_hold, ap.vertical_mode);
+        on_a_slope(ap) || !settled || *self.left.get_or_insert(chosen) == chosen
+    }
+
+    /// Metres over the runway.
+    fn over(&self, snapshot: &SimulationSnapshot) -> f64 {
+        snapshot.sensors.msl - self.elevation
+    }
+}
+
+fn on_a_slope(ap: &AutopilotCommand) -> bool {
+    ap.guide.is_some_and(|guide| guide.slope.is_some())
+}
+
 /// What NAV and APR are doing.
 #[derive(Debug, Default)]
 pub struct Courses {
@@ -169,6 +209,7 @@ pub struct Courses {
     followed: Option<Followed>,
     /// Whether it has been under the slope since APR was pressed, or since the line changed.
     under: bool,
+    approach: Option<Approach>,
     /// Whether the simulation had the autopilot on at the last look, and its sequence then.
     on: bool,
     seen: u64,
@@ -191,6 +232,7 @@ impl Courses {
         }
         self.lost = None;
         self.under = false;
+        self.approach = None;
         if self.mode == Some(mode) {
             self.mode = None;
             return self.leave();
@@ -209,6 +251,9 @@ impl Courses {
 
     fn send(&mut self, press: Press) -> Option<Press> {
         self.sent = Some(self.seen);
+        if let Some(approach) = &mut self.approach {
+            approach.left = None;
+        }
         Some(press)
     }
 
@@ -248,12 +293,22 @@ impl Courses {
             (self.mode, self.followed) = (None, None);
         }
         if refused.is_some() || !self.on {
+            self.approach = None;
             return None;
         }
-        if self.sent.is_none_or(|sent| self.seen > sent + SETTLE_TICKS)
-            && let Some(press) = self.agree(&snapshot.autopilot)
-        {
+        let settled = self.sent.is_none_or(|sent| self.seen > sent + SETTLE_TICKS);
+        if settled && let Some(press) = self.agree(&snapshot.autopilot) {
             return Some(press);
+        }
+        if self.approach.as_mut().is_some_and(|approach| !approach.goes_on(snapshot, settled)) {
+            self.approach = None;
+        }
+        if let Some(approach) = self.approach
+            && !on_a_slope(&snapshot.autopilot)
+            && approach.over(snapshot) <= LETS_GO_M
+        {
+            (self.mode, self.followed, self.approach) = (None, None, None);
+            return self.send(Press::Off);
         }
         let mode = self.mode?;
         let Some(followed) = &mut self.followed else {
@@ -288,7 +343,10 @@ impl Courses {
             }
             Some(_) if !followed.slope && self.under => {
                 followed.slope = true;
-                self.send(Press::Follow(heard.guide(true)))
+                let guide = heard.guide(true);
+                self.approach =
+                    guide.slope.map(|slope| Approach { elevation: slope.elevation, low: false, left: None });
+                self.send(Press::Follow(guide))
             }
             _ => None,
         }
@@ -297,9 +355,9 @@ impl Courses {
     /// Notes what else changed the autopilot's command: another mode chosen takes the place of this one.
     fn agree(&mut self, ap: &AutopilotCommand) -> Option<Press> {
         match (&mut self.followed, &ap.guide) {
-            (Some(_), None) => (self.mode, self.followed) = (None, None),
+            (Some(_), None) => (self.mode, self.followed, self.approach) = (None, None, None),
             (Some(followed), Some(guide)) if followed.slope && guide.slope.is_none() => {
-                (followed.slope, self.mode) = (false, Some(Mode::Nav));
+                (followed.slope, self.mode, self.approach) = (false, Some(Mode::Nav), None);
             }
             // One left by a replay, with no radio behind it.
             (None, Some(guide)) => {

@@ -22,6 +22,8 @@ use crate::flight::{self, Model};
 
 use super::*;
 
+mod let_go;
+
 const MODELS: [Model; 2] = [Model::Systems, Model::M7GroundWind];
 
 /// A flight with its panel, looked at once a frame.
