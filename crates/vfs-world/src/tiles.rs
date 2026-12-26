@@ -165,12 +165,124 @@ pub const HIGHEST_M: f32 = 9_000.0;
 pub const NEEDLE_M: f64 = 300.0;
 pub const NEEDLE_SLOPE: f64 = 3.0;
 
+/// The zooms whose holes are mended: the one the wheels touch, and the one drawn where that isn't at
+/// hand. Coarser pixels are wide enough for real ground to look the same.
+const HOLE_ZOOMS: std::ops::RangeInclusive<u8> = 13..=14;
+/// Ground under this height, metres, may be a hole; dry land hardly goes there, and the sea is drawn
+/// over it.
+const HOLE_M: f32 = -50.0;
+/// How far under the ground either side of it a trench's floor lies at least, metres.
+const TRENCH_M: f32 = 45.0;
+/// Neighbouring pixels further apart in height than this, metres, aren't one piece of ground.
+const PIECE_STEP_M: f32 = 100.0;
+/// A piece of ground this many pixels wide or more isn't a hole: coarse surveys of real sea floors step
+/// as steeply, in bigger pieces.
+const PIECE_PIXELS: usize = 512;
+/// A hole's edges: the pixels beside it under the first height and over the second down a trench, metres.
+const EDGE_M: f32 = -5.0;
+const EDGE_TRENCH_M: f32 = 10.0;
+
+/// Drops the holes that aren't needles, of a tile's kept pixels: trenches a pixel wide, less deep than a
+/// needle is high, and pits whose sides fall as a ramp does, where each pixel is its neighbours' median.
+/// Both are in Terrarium where a survey's missing heights were blended into the ground beside them
+/// (docs/design/m8-broken-elevation.md).
+fn drop_holes(heights: &[f32], dropped: &mut [bool]) {
+    const N: usize = TILE_SIZE;
+    // Whether nothing here can be one, as in nearly every tile.
+    if heights.iter().zip(dropped.iter()).all(|(&h, &d)| d || h >= HOLE_M) {
+        return;
+    }
+    let beside = |i: usize| {
+        let (x, y) = (i % N, i / N);
+        (y.saturating_sub(1)..=(y + 1).min(N - 1))
+            .flat_map(move |b| (x.saturating_sub(1)..=(x + 1).min(N - 1)).map(move |a| b * N + a))
+            .filter(move |&j| j != i)
+    };
+    // Whether pixel `i` lies over `deep` down a trench a pixel wide: under the kept pixels either side of
+    // it, up to three away, along the row, the column or a diagonal. Off the tile's edge, or with all three
+    // dropped, a side says nothing, and along the row or the column the other is enough.
+    let in_trench = |dropped: &[bool], i: usize, deep: f32| {
+        let (x, y) = ((i % N) as isize, (i / N) as isize);
+        let at = |dx: isize, dy: isize| {
+            let (a, b) = (x + dx, y + dy);
+            let inside = (0..N as isize).contains(&a) && (0..N as isize).contains(&b);
+            inside.then(|| b as usize * N + a as usize)
+        };
+        let side = |dx: isize, dy: isize| {
+            (1..=3)
+                .map_while(|r| at(r * dx, r * dy))
+                .find(|&j| !dropped[j])
+                .map_or(f32::INFINITY, |j| heights[j])
+        };
+        let over = |h: f32| h - heights[i] > deep;
+        // One of the four pixels of a low square is a wide low place's corner, and no trench.
+        let low = |dx: isize, dy: isize| at(dx, dy).is_some_and(|j| !dropped[j] && !over(heights[j]));
+        let square = |dx: isize, dy: isize| low(dx, 0) && low(0, dy) && low(dx, dy);
+        [(1, 0), (0, 1)].into_iter().any(|(dx, dy)| {
+            let (a, b) = (side(dx, dy), side(-dx, -dy));
+            over(a) && over(b) && a.min(b).is_finite()
+        }) || [(1, 1), (1, -1)].into_iter().any(|(dx, dy)| {
+            let (a, b) = (side(dx, dy), side(-dx, -dy));
+            over(a) && over(b) && a.max(b).is_finite() && !square(dx, -dy) && !square(-dx, dy)
+        })
+    };
+    let mut holes: Vec<usize> = (0..N * N)
+        .filter(|&i| !dropped[i] && heights[i] < HOLE_M && in_trench(dropped, i, TRENCH_M))
+        .collect();
+    for &i in &holes {
+        dropped[i] = true;
+    }
+    // The pieces of ground wholly that low, each from its first pixel out.
+    let kept = dropped.iter().filter(|&&d| !d).count();
+    let mut seen = vec![false; N * N];
+    let mut pits = Vec::new();
+    for first in 0..N * N {
+        if seen[first] || dropped[first] || heights[first] >= HOLE_M {
+            continue;
+        }
+        seen[first] = true;
+        let (mut piece, mut next, mut higher) = (vec![first], 0, false);
+        while let Some(&i) = piece.get(next) {
+            next += 1;
+            for j in beside(i).filter(|&j| !dropped[j] && (heights[i] - heights[j]).abs() <= PIECE_STEP_M) {
+                if heights[j] >= HOLE_M {
+                    higher = true;
+                } else if !seen[j] {
+                    seen[j] = true;
+                    piece.push(j);
+                }
+            }
+        }
+        if !higher && piece.len() < PIECE_PIXELS {
+            pits.extend(piece);
+        }
+    }
+    if pits.len() < kept {
+        for &i in &pits {
+            dropped[i] = true;
+        }
+        holes.extend(pits);
+    }
+    // Their edges, pass by pass, each against the pixels kept as it began.
+    while !holes.is_empty() {
+        let mut edge: Vec<usize> = holes.iter().flat_map(|&i| beside(i)).filter(|&j| !dropped[j]).collect();
+        edge.sort_unstable();
+        edge.dedup();
+        edge.retain(|&j| heights[j] < EDGE_M && in_trench(dropped, j, EDGE_TRENCH_M));
+        for &j in &edge {
+            dropped[j] = true;
+        }
+        holes = edge;
+    }
+}
+
 /// Mends `heights`, a tile's pixels row by row: heights no ground has and needles are dropped,
 /// and each dropped pixel takes the mean of its kept neighbours, ring by ring from the kept ground
 /// in. A pixel is judged against the median of its kept neighbours, or where fewer than three are
 /// kept, of the kept pixels two or three away: so a cluster of bad pixels (a zoom-14 tile in
 /// Boston Harbor holds pits of 5 500 to 10 850 m in a few rows) is peeled from its edges in, pass
-/// by pass, until no more drop. Returns how many it mended; a tile with no ground left is an error.
+/// by pass, until no more drop. Where the wheels touch, the holes that aren't needles go too
+/// ([`drop_holes`]). Returns how many it mended; a tile with no ground left is an error.
 pub fn mend(key: TileKey, heights: &mut [f32]) -> Result<usize, WorldError> {
     const N: usize = TILE_SIZE;
     // Its fields are public: a key past zoom 22 would overflow the shift below (Antigravity).
@@ -255,6 +367,9 @@ pub fn mend(key: TileKey, heights: &mut [f32]) -> Result<usize, WorldError> {
         next.sort_unstable();
         next.dedup();
         judge = next;
+    }
+    if HOLE_ZOOMS.contains(&key.z) {
+        drop_holes(heights, &mut dropped);
     }
     let mut left: Vec<usize> = (0..N * N).filter(|&i| dropped[i]).collect();
     let mended = left.len();
@@ -344,5 +459,67 @@ mod tests {
         let mut heights = vec![0.0; TILE_SIZE * TILE_SIZE];
         assert!(mend(TileKey { z: 40, x: 0, y: 0 }, &mut heights).is_err());
         assert!(TerrainTile::from_png_mended(TileKey { z: 40, x: 0, y: 0 }, b"not PNG").is_err());
+    }
+
+    /// Kennedy's two kinds of hole (m8-broken-elevation.md): a ramp down from the ground, where every pixel is
+    /// its neighbours' median, and a trench a pixel wide with a floor less than a needle deep, which runs
+    /// out to the ground at its end. Both take the ground round them. Zoom 12 keeps them.
+    #[test]
+    fn mending_drops_ramps_and_trenches_where_the_wheels_touch() {
+        let key = TileKey { z: 14, x: 4833, y: 6165 };
+        let ground = |x: usize, y: usize| 2.0 + (x + y) as f32 * 0.01;
+        let clean: Vec<f32> =
+            (0..TILE_SIZE * TILE_SIZE).map(|i| ground(i % TILE_SIZE, i / TILE_SIZE)).collect();
+        let mut heights = clean.clone();
+        // Four rows, each 2 041 m under the last, 30 pixels long, at the tile's edge.
+        for y in 0..4 {
+            for x in 100..130 {
+                heights[y * TILE_SIZE + x] = -2041.0 * (4 - y) as f32;
+            }
+        }
+        // A trench 170 m deep down the tile, whose end comes up by 18 m a pixel.
+        for y in 60..110 {
+            heights[y * TILE_SIZE + 200] = (-170.0_f32).max(-18.0 * (110 - y) as f32);
+        }
+        let broken = heights.iter().zip(&clean).filter(|(h, c)| h != c).count();
+        let served = heights.clone();
+        assert!(mend(key, &mut heights).unwrap() >= broken - 1);
+        for (i, (h, c)) in heights.iter().zip(&clean).enumerate() {
+            let last = i == 109 * TILE_SIZE + 200;
+            assert!((h - c).abs() < if last { 25.0 } else { 1.0 }, "pixel {i}: {h} for {c}");
+        }
+        // Zoom 13 is mended the same, and zoom 12 only by today's steps.
+        let mut parent = served.clone();
+        assert!(mend(TileKey { z: 13, x: 2416, y: 3082 }, &mut parent).unwrap() >= broken - 1);
+        let mut coarse = served;
+        mend(TileKey { z: 12, x: 1208, y: 1541 }, &mut coarse).unwrap();
+        assert!(coarse[80 * TILE_SIZE + 200] < -160.0);
+    }
+
+    /// Real ground that steps as steeply stays to the bit: a sea floor in blocks, an atoll's side, a valley
+    /// far under the sea with a gorge 40 m deep, and a gorge of any depth over it. So does a tile that's all
+    /// one low piece, and one whose only ground is small and low.
+    #[test]
+    fn mending_keeps_real_ground_far_under_the_sea() {
+        let key = TileKey { z: 14, x: 8000, y: 8000 };
+        let tile = |of: &dyn Fn(usize, usize) -> f32| -> Vec<f32> {
+            (0..TILE_SIZE * TILE_SIZE).map(|i| of(i % TILE_SIZE, i / TILE_SIZE)).collect()
+        };
+        let mut low = tile(&|_, _| -32768.0);
+        low[100 * TILE_SIZE + 100..][..20].fill(-60.0);
+        for (name, heights) in [
+            // Blocks of 32 by 32 pixels, 120 and 240 m apart, down to -600 m.
+            ("blocks", tile(&|x, y| -120.0 * (5.0 - ((x / 32 + 2 * (y / 32)) as f32 % 10.0 - 5.0).abs()))),
+            ("an atoll's side", tile(&|x, _| if x < 90 { 2.0 } else { -280.0 })),
+            ("a low valley", tile(&|x, y| -400.0 + y as f32 * 0.5 - if x == 128 { 40.0 } else { 0.0 })),
+            ("a gorge over the sea", tile(&|x, _| if x == 128 { 0.0 } else { 250.0 })),
+            ("all low", tile(&|x, _| -430.0 + x as f32)),
+        ] {
+            let mut mended = heights.clone();
+            assert_eq!(mend(key, &mut mended).unwrap(), 0, "{name}");
+            assert_eq!(mended, heights, "{name}");
+        }
+        mend(key, &mut low).unwrap();
+        assert!(low.iter().all(|&h| h == -60.0));
     }
 }

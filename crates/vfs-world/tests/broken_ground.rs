@@ -80,38 +80,42 @@ fn list_the_tiles_by_runways() {
 /// Steps between neighbouring pixels, metres, over which they're taken for not joined.
 const STEPS: [f32; 5] = [30.0, 60.0, 100.0, 200.0, 300.0];
 
-/// For each pixel whether it's outside the tile's largest piece, where pixels touching by a side or a
-/// corner are joined if their heights are within `step`.
-fn apart(heights: &[f32], step: f32) -> Vec<bool> {
+/// The tile's pixels in pieces, where those touching by a side or a corner are joined if their heights are
+/// within `step`.
+fn pieces(heights: &[f32], step: f32) -> Vec<Vec<usize>> {
     const N: usize = TILE_SIZE;
-    let mut piece = vec![usize::MAX; N * N];
-    let mut sizes = Vec::new();
-    let mut stack = Vec::new();
+    let mut seen = vec![false; N * N];
+    let mut pieces = Vec::new();
     for first in 0..N * N {
-        if piece[first] != usize::MAX {
+        if std::mem::replace(&mut seen[first], true) {
             continue;
         }
-        let name = sizes.len();
-        piece[first] = name;
-        stack.push(first);
-        let mut size = 0;
-        while let Some(i) = stack.pop() {
-            size += 1;
+        let (mut piece, mut next) = (vec![first], 0);
+        while let Some(&i) = piece.get(next) {
+            next += 1;
             let (x, y) = (i % N, i / N);
             for b in y.saturating_sub(1)..=(y + 1).min(N - 1) {
                 for a in x.saturating_sub(1)..=(x + 1).min(N - 1) {
                     let j = b * N + a;
-                    if piece[j] == usize::MAX && (heights[i] - heights[j]).abs() <= step {
-                        piece[j] = name;
-                        stack.push(j);
+                    if !seen[j] && (heights[i] - heights[j]).abs() <= step {
+                        seen[j] = true;
+                        piece.push(j);
                     }
                 }
             }
         }
-        sizes.push(size);
+        pieces.push(piece);
     }
-    let largest = (0..sizes.len()).max_by_key(|&p| sizes[p]).unwrap();
-    piece.into_iter().map(|p| p != largest).collect()
+    pieces
+}
+/// For each pixel whether it's outside the tile's largest piece.
+fn apart(heights: &[f32], step: f32) -> Vec<bool> {
+    let pieces = pieces(heights, step);
+    // The last of the largest, as `max_by_key` takes it.
+    let largest = (0..pieces.len()).max_by_key(|&p| pieces[p].len()).unwrap();
+    let mut out = vec![true; heights.len()];
+    pieces[largest].iter().for_each(|&i| out[i] = false);
+    out
 }
 
 /// How deep in a trench each pixel lies, metres: how far it's under the lower of the two pixels either
@@ -189,6 +193,45 @@ fn what_the_mend_leaves() {
         }
     }
     println!("ALL\t{read} tiles read, {touched} changed by the mend");
+}
+
+/// For gates E1 to E5 of docs/design/m8-broken-elevation.md, over the tiles in `VFS_PITS_TILES`: each tile's
+/// hash as mended, every pixel the mend changed, and how many are left that the note's steps 1 and 2 call a
+/// trench or a pit, counted here and not by the mend.
+#[test]
+#[ignore = "by hand: reads VFS_PITS_TILES"]
+fn what_it_mends() {
+    let folder = std::env::var("VFS_PITS_TILES").expect("set VFS_PITS_TILES");
+    let zoom = std::env::var("VFS_PITS_ZOOM").map_or(14, |z| z.parse().unwrap());
+    let mut names: Vec<_> = std::fs::read_dir(&folder)
+        .unwrap()
+        .filter_map(|f| Some(f.unwrap().file_name().to_str()?.strip_suffix(".png")?.to_owned()))
+        .collect();
+    names.sort();
+    for name in names {
+        let (x, y) = name.split_once('-').unwrap();
+        let key = TileKey::new(zoom, x.parse().unwrap(), y.parse().unwrap()).unwrap();
+        let bytes = std::fs::read(format!("{folder}/{name}.png")).unwrap();
+        let Ok(tile) = TerrainTile::from_png_mended(key, &bytes) else {
+            println!("hash\t{name}\tnone");
+            continue;
+        };
+        println!("hash\t{name}\t{}", tile.content_hash());
+        let raw = TerrainTile::from_png(key, &bytes).unwrap();
+        for (i, (a, b)) in raw.heights().iter().zip(tile.heights()).enumerate().filter(|(_, (a, b))| a != b) {
+            println!("mend\t{name}\t{}\t{}\t{a}\t{b}", i % TILE_SIZE, i / TILE_SIZE);
+        }
+        let h = tile.heights();
+        let trenches = trench(h).iter().zip(h).filter(|&(&d, &h)| h < -50.0 && d > 45.0).count();
+        let pits: usize = pieces(h, 100.0)
+            .into_iter()
+            .filter(|p| p.len() < 512 && p.iter().all(|&i| h[i] < -50.0))
+            .map(|p| p.len())
+            .sum();
+        if trenches + pits > 0 {
+            println!("left\t{name}\t{trenches} down a trench\t{pits} in pits");
+        }
+    }
 }
 
 /// Where a tile's pixel lies, radians.
@@ -286,7 +329,23 @@ fn rolled_into_it() {
             held += 1;
         }
     }
-    surface.set_airport(&airport).unwrap();
+    // With `VFS_PITS_LAYOUT` the layout the app generates is loaded too, from the map's tiles there, .pbf.
+    if std::env::var_os("VFS_PITS_LAYOUT").is_some() {
+        use vfs_world::pavement::{area, generate};
+        let tiles: Vec<_> = area(&airport)
+            .unwrap()
+            .into_iter()
+            .map(|k| {
+                let bytes = std::fs::read(format!("{folder}/{}-{}.pbf", k.x, k.y)).unwrap();
+                vfs_world::vector::decode_tile(k, "by hand", &bytes).unwrap()
+            })
+            .collect();
+        let layout = generate(&airport, &tiles.iter().collect::<Vec<_>>()).expect("a layout");
+        surface.set_airport_generated(&airport, &layout).unwrap();
+        println!("layout\t{icao}\t{} map tiles", tiles.len());
+    } else {
+        surface.set_airport(&airport).unwrap();
+    }
     let terrain = Arc::new(surface);
     // Out from the pixel toward the nearest point of the nearest runway, and back at it.
     let toward = |r: &Runway| {
@@ -332,7 +391,7 @@ fn rolled_into_it() {
         let first = here.height_ellipsoid;
         let trace = std::env::var_os("VFS_PITS_TRACE").is_some();
         let (mut ground, mut plane, mut most) = (0.0_f64, f64::INFINITY, f64::NEG_INFINITY);
-        let mut end = "still going after 40 s".to_owned();
+        let (mut end, mut fastest) = ("still going after 40 s".to_owned(), 0.0_f64);
         for tick in 0..40 * 120 {
             let paused = match e.step() {
                 Ok(s) => s.paused,
@@ -346,6 +405,7 @@ fn rolled_into_it() {
             ground = ground.min(under);
             plane = plane.min(g.altitude - first);
             most = most.max(g.altitude - first);
+            fastest = fastest.max(vfs_core::math::norm(e.state.velocity) / 0.514_444);
             if trace && tick % 30 == 0 {
                 let gone =
                     ((g.lat - start[0]) * 6_371_000.0).hypot((g.lon - start[1]) * lat.cos() * 6_371_000.0);
@@ -362,7 +422,7 @@ fn rolled_into_it() {
             }
         }
         println!(
-            "roll\t{name}\tstarts on {:?} at {:.1} m\tlowest ground under it {ground:.0} m\tit went from {plane:.1} to {most:.1} m\t{end}",
+            "roll\t{name}\tstarts on {:?} at {:.1} m\tlowest ground under it {ground:.0} m\tit went from {plane:.1} to {most:.1} m\tat most {fastest:.1} kt\t{end}",
             here.surface, here.height_msl
         );
     }

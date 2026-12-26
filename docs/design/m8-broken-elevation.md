@@ -54,9 +54,14 @@ A failed simulation shows a message and the flight is over (m8-stopped-flight.md
 
 **For holes, two more steps in `mend`, at zooms 13 and 14 only.** They come after today's and before any pixel is filled. "Kept" is what today's steps haven't dropped.
 
-1. **A trench.** Drop a kept pixel under -50 m that's more than 45 m below the kept pixels on both sides of it, along the row, the column or a diagonal. At the tile's rim, one side is enough.
-2. **A pit.** Join neighbors within 100 m of each other's height. Drop any piece, other than the largest, that's all under -50 m and smaller than 512 pixels. A ramp falls apart into such pieces.
+1. **A trench.** Drop a kept pixel under -50 m that's more than 45 m below the kept pixels on both sides of it, along the row, the column or a diagonal. Where the next pixel is dropped already, the one after it counts, up to three away. At the tile's rim, or where all three are dropped, the one side straight across is enough.
+2. **A pit.** Join neighbors within 100 m of each other's height. Drop any piece that's all under -50 m and smaller than 512 pixels, unless that would leave no ground in the tile. A ramp falls apart into such pieces.
 3. **Its edges.** Next to a pixel dropped by 1 or 2, drop any that's under -5 m and more than 10 m down a trench, and go on until there are none.
+
+*Three changes to step 1 while writing the code, on made-up ground and tiles I'd already seen, before any gate ran:*
+- It said that any one side is enough at the rim. A rim pixel beside any real step then counts, along the diagonal.
+- Where all three pixels on a side were dropped, it wasn't judged. That left one pixel at -202 m by San Nicolas Island.
+- The corner of a wide low area counted as a trench along the diagonal. A diagonal now counts only where the pixel isn't part of a low square of two by two.
 
 **For a black tile, use the tile above it.** Where a zoom 14 tile holds no ground, the stream fetches its zoom 13 parent, **mends it as any other tile,** and makes the tile from that quarter. It's the ground that's drawn there today. If the parent has none either, it's as today.
 
@@ -92,7 +97,7 @@ Hence the 512 pixels and the -50 m.
 | | What must hold |
 | --- | --- |
 | **E1** | At LaGuardia, Kennedy, Los Angeles, San Clemente, Montauk, Santa Barbara, Kentmorr and Maragrosa, no pixel is left under -50 m with a drop of over 45 m on both sides, or in a pit as in step 2. |
-| **E2** | The same at the fresh airports. |
+| **E2** | The same at the fresh airports, leaving out tiles whose header names ETOPO1, a coarse survey of the sea floor with real steps like these. They're listed. *(The exception was added before any gate ran: Mataiva's atoll showed the need, and none of the tiles I know to have holes names it.)* |
 | **E3** | **By another witness:** a script that shares no code with the game compares each changed pixel with the zoom 12 tile over it. At least 99% are within 30 m, over E1's and the fresh airports. Pixels within three zoom 12 pixels of a false height in that tile are left out, and counted. *(This said whole tiles were left out. Kennedy's zoom 12 tile has one bad pixel, so that would have left out Kennedy. Changed before any code.)* The script is `witness.py`. |
 | **E4** | **Real ground stays.** At 240 tiles picked from the map before the run (`real-ground.tsv`), 20 each at twelve places: Yosemite, Zion's Narrows, the Grand Canyon, Geiranger, the Eiger, the Dolomites, Everest, Na Pali, Moher, Milford Sound, and two far below the sea, the Dead Sea's shore and Danakil (the last and Everest at the lead's word), the tile is the same bits as with today's mend, unless today's mend already finds false heights in it. |
 | **E5** | At the fresh airports, a tile the new steps don't touch is the same bits as today. At most 1% of the tiles are touched, and each one is listed with its lowest height and its source. |
