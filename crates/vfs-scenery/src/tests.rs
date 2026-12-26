@@ -3088,14 +3088,14 @@ fn airport_buildings_are_raised_and_dressed_and_others_are_left_alone() {
 /// The two halves of a hangar over a tile's edge stand as tall as the whole's footprint says, not each
 /// as its own does.
 #[test]
-fn a_hangar_over_a_tiles_edge_stands_as_tall_on_both_sides() {
+fn a_hangar_over_a_tiles_edge_looks_the_same_on_both_sides() {
     let s = surface(10.0);
     let half = |key: TileKey, at: [(i32, i32); 4]| {
         let mut t = tile(ring(&at), Vec::new(), Some(5.0));
         t.key = key;
         t
     };
-    let here = half(key(), [(3896, 1000), (4160, 1000), (4160, 1200), (3896, 1200)]);
+    let mut here = half(key(), [(3896, 1000), (4160, 1000), (4160, 1200), (3896, 1200)]);
     let east = TileKey { x: key().x + 1, ..key() };
     let mut next = half(east, [(-64, 1000), (600, 1000), (600, 1200), (-64, 1200)]);
     next.aeroways.push(VectorFeature {
@@ -3111,6 +3111,25 @@ fn a_hangar_over_a_tiles_edge_stands_as_tall_on_both_sides() {
     let height = |a: &VectorTile, b: &VectorTile| {
         build_scenery(a, &[b], &s, &[]).unwrap().parts.iter().map(|p| p.height).collect::<Vec<_>>()
     };
+    // Its walls' and its roof's colours, whatever number each tile gives its half.
+    let mut looks = std::collections::BTreeSet::new();
+    for (mine, theirs) in (0..24).map(|i| (i, 100 - 3 * i)) {
+        (here.buildings[0].id, next.buildings[0].id) = (Some(mine), Some(theirs));
+        let colours = |a: &VectorTile, b: &VectorTile| {
+            let m = build_scenery(a, &[b], &s, &[]).unwrap();
+            let of = |up: bool| {
+                let zenith = m.centre.normalize().as_vec3();
+                let faces =
+                    m.vertices.iter().filter(|v| (glam::Vec3::from(v.normal()).dot(zenith) > 0.5) == up);
+                faces.map(|v| v.albedo().map(f32::to_bits)).collect::<std::collections::BTreeSet<_>>()
+            };
+            [of(false), of(true)]
+        };
+        let (a, b) = (colours(&here, &next), colours(&next, &here));
+        assert!(a[0] == b[0] && !a[1].is_disjoint(&b[1]), "{mine} and {theirs}: {a:?} {b:?}");
+        looks.insert(a);
+    }
+    assert!(looks.len() > 6, "{} looks", looks.len());
     // 800 by 200 units at 0.441 m, 31 100 m², so 18 m, the tallest; by its own 7 800 m² the half here
     // would stand 14.6 m tall.
     let (a, b) = (height(&here, &next), height(&next, &here));
@@ -3161,7 +3180,86 @@ fn a_tile_is_built_again_when_a_neighbour_with_an_apron_arrives() {
     let again = await_mesh(&link, |m| m.key == key());
     assert_eq!((again.vertices[0].facade(), again.vertices[0].windows()), (crate::mesh::SPARSE, 0.0));
     assert_eq!(built(&link), 4, "the apron's tile, and this one again");
+    // Another apron, over the western edge and far from it, doesn't change what it is.
+    let farther = beside(-1, "apron");
+    let east = beside(1, "apron");
+    link.want([Arc::clone(&shed), Arc::clone(&farther), Arc::clone(&east)]).unwrap();
+    assert_eq!(built(&link), 6, "the two that are new, and no more");
+    // A neighbour nobody wants any more is let go of, though this tile was judged beside it.
+    let gone = Arc::downgrade(&farther);
+    drop(farther);
+    link.want([shed, east]).unwrap();
+    let now = Instant::now();
+    while gone.upgrade().is_some() {
+        assert!(now.elapsed() < Duration::from_secs(15), "a neighbour kept");
+        let _ = link.poll();
+        std::thread::yield_now();
+    }
+    assert_eq!(built(&link), 6);
     link.shutdown();
+}
+
+/// The end of a long shed in this tile, 33 by 12 m with the strip past the edge, would have a house's
+/// pitched roof by itself. Beside an apron it's flat, like the rest of it over the edge.
+#[test]
+fn no_airport_building_gets_a_pitched_roof() {
+    let s = surface(10.0);
+    let mut here =
+        tile(ring(&[(4085, 1000), (4160, 1000), (4160, 1027), (4085, 1027)]), Vec::new(), Some(5.0));
+    let mut next = tile(ring(&[(-11, 1000), (147, 1000), (147, 1027), (-11, 1027)]), Vec::new(), Some(5.0));
+    next.key = TileKey { x: key().x + 1, ..key() };
+    let pitched = |a: &VectorTile, b: &VectorTile| {
+        let m = build_scenery(a, &[b], &s, &[]).unwrap();
+        (m.airside.len(), m.stats.pitched)
+    };
+    assert_eq!([pitched(&here, &next), pitched(&next, &here)], [(0, 1), (0, 0)]);
+    let apron = ring(&[(3700, 900), (4080, 900), (4080, 1200), (3700, 1200)]);
+    here.aeroways.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon { exterior: apron, holes: Vec::new() }]),
+        attributes: vfs_world::vector::Aeroway { class: Some("apron".into()), reference: None },
+    });
+    assert_eq!([pitched(&here, &next), pitched(&next, &here)], [(1, 0); 2]);
+}
+
+/// The tile with the apron is built again when a neighbour without one brings the rest of its building:
+/// 10 m of a hangar beside the apron and 60 m over the edge, or a terminal by the gate over there.
+#[test]
+fn an_aprons_own_tile_is_built_again_when_the_rest_of_its_building_arrives() {
+    let way = |t: &mut VectorTile, class: &str, geometry| {
+        let attributes = vfs_world::vector::Aeroway { class: Some(class.into()), reference: None };
+        t.aeroways.push(VectorFeature { id: None, ordinal: 0, extent: 4096, geometry, attributes });
+    };
+    for (gate, dressed) in [(false, 4.0 + 0.12 * 2800_f64.sqrt()), (true, 12.0)] {
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(10.0)))).unwrap();
+        // 0.441 m a unit: 40 m tall on the map, 23 units of it here and 136 there.
+        let mut here =
+            tile(ring(&[(4073, 1000), (4160, 1000), (4160, 1091), (4073, 1091)]), Vec::new(), Some(5.0));
+        let apron = ring(&[(3700, 900), (4060, 900), (4060, 1200), (3700, 1200)]);
+        way(&mut here, "apron", Geometry::Polygons(vec![Polygon { exterior: apron, holes: Vec::new() }]));
+        let mut there =
+            tile(ring(&[(-64, 1000), (136, 1000), (136, 1091), (-64, 1091)]), Vec::new(), Some(5.0));
+        there.key = TileKey { x: key().x + 1, ..key() };
+        if gate {
+            way(&mut there, "gate", Geometry::Points(vec![Point { x: 150, y: 1040 }]));
+        }
+        let (here, there) = (Arc::new(here), Arc::new(there));
+        link.want([Arc::clone(&here)]).unwrap();
+        let alone = await_mesh(&link, |m| m.key == key());
+        assert_eq!(alone.parts[0].height, 5.0, "10 m by itself is a shed");
+        link.want([here, Arc::clone(&there)]).unwrap();
+        let mut heights = BTreeMap::new();
+        while heights.len() < 2 {
+            let m = await_mesh(&link, |_| true);
+            heights.insert(m.key, m.parts[0].height);
+        }
+        for height in heights.values() {
+            assert!((height - dressed).abs() < 0.05, "gate {gate}: {heights:?}, not {dressed}");
+        }
+        link.shutdown();
+    }
 }
 
 #[test]
@@ -6628,6 +6726,127 @@ fn tree_shadow_keeps_depth_only_when_no_broadleaf_thins() {
     assert_eq!(check(1600.0), (false, false));
 }
 
+/// The z14 tiles cached under `root`, as `VFS_CACHE/openfreemap/v1/<version>/14` holds them.
+fn cached_tiles(root: &str) -> Vec<Arc<VectorTile>> {
+    let mut tiles = Vec::new();
+    for x in std::fs::read_dir(root).unwrap().flatten() {
+        let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
+        for y in std::fs::read_dir(x.path()).unwrap().flatten() {
+            let name = y.file_name().to_string_lossy().into_owned();
+            let Some(Ok(ty)) = name.strip_suffix(".vft").map(str::parse::<u32>) else { continue };
+            let bytes = std::fs::read(y.path()).unwrap();
+            let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+            let key = TileKey { z: 14, x: tx, y: ty };
+            tiles.push(Arc::new(decode_tile(key, "cached", &bytes[4 + n..]).unwrap()));
+        }
+    }
+    tiles.sort_by_key(|t| t.key);
+    tiles
+}
+
+/// Sorts tiles from their middle outwards, as they arrive around an airport.
+fn from_the_middle(tiles: &mut [Arc<VectorTile>]) {
+    let count = tiles.len() as i64;
+    let middle = |of: fn(TileKey) -> u32| tiles.iter().map(|t| i64::from(of(t.key))).sum::<i64>() / count;
+    let (x, y) = (middle(|k| k.x), middle(|k| k.y));
+    tiles.sort_by_key(|t| ((i64::from(t.key.x) - x).pow(2) + (i64::from(t.key.y) - y).pow(2), t.key));
+}
+
+/// Waits until the worker has nothing left to build, handing over each mesh it made.
+fn settled(link: &SceneryLink, mut mesh: impl FnMut(BuildingMesh)) {
+    loop {
+        // Asked before the meshes are taken, so that the last one is.
+        let done = link.status().pending == 0;
+        while let Some(ready) = link.poll() {
+            mesh(ready.result.unwrap());
+        }
+        if done {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// Gates A10 to A12 of docs/design/m8-airport-buildings.md, at each airport of `VFS_AIRPORTS` ("KBOS=dir
+/// KJAC=dir", each a folder as `cached_tiles` reads it), into `VFS_AIRPORTS_OUT`: how every piece of an
+/// airport building was drawn, for the judge to pair up; whether every tile ends with the buildings it
+/// has with all tiles at hand, whichever order they come in; and how many builds that took.
+#[test]
+#[ignore = "reads local tile caches"]
+fn airport_buildings_in_any_order_of_arrival() {
+    use std::fmt::Write as _;
+    let (Ok(airports), Ok(out)) = (std::env::var("VFS_AIRPORTS"), std::env::var("VFS_AIRPORTS_OUT")) else {
+        panic!("set VFS_AIRPORTS and VFS_AIRPORTS_OUT");
+    };
+    let s = surface(5.0);
+    let mut text = String::new();
+    for airport in airports.split_whitespace() {
+        let (name, root) = airport.split_once('=').unwrap();
+        let mut tiles = cached_tiles(root);
+        let mut whole = BTreeMap::new();
+        for t in &tiles {
+            let around: Vec<&VectorTile> = t
+                .key
+                .neighbours()
+                .filter_map(|k| tiles.iter().find(|o| o.key == k).map(|o| o.as_ref()))
+                .collect();
+            let m = build_scenery(t, &around, &s, &[]).unwrap();
+            for part in &m.parts {
+                let index = t.buildings.iter().position(|f| f.ordinal == part.ordinal).unwrap();
+                let Some(found) = m.airside.get(&(index, part.polygon)) else { continue };
+                let Geometry::Polygons(polygons) = &t.buildings[index].geometry else { unreachable!() };
+                let p = polygons[part.polygon].exterior[0];
+                let element = |i: usize| &m.vertices[if m.indices.is_empty() { i } else { m.indices.at(i) }];
+                let (roof, plant) = (part.first_index, 3 * part.plant_triangles);
+                let wall = part.first_index + 3 * (part.roof_triangles + part.floor_triangles);
+                writeln!(
+                    text,
+                    "piece {name} {} {} {} {} {:?} {:.3} roof {:?} wall {:?} facade {} windows {:.2} plant {plant}",
+                    t.key.x,
+                    t.key.y,
+                    p.x,
+                    p.y,
+                    found.kind,
+                    part.height,
+                    &element(roof).albedo[..3],
+                    &element(wall).albedo[..3],
+                    element(wall).facade(),
+                    element(wall).windows(),
+                )
+                .unwrap();
+            }
+            whole.insert(t.key, m.airside);
+        }
+        from_the_middle(&mut tiles);
+        for order in 0..6_u64 {
+            if order > 0 {
+                let place = |k: TileKey| {
+                    let mut h = std::hash::DefaultHasher::new();
+                    std::hash::Hash::hash(&(order, k), &mut h);
+                    std::hash::Hasher::finish(&h)
+                };
+                tiles.sort_by_key(|t| (place(t.key), t.key));
+            }
+            let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();
+            let mut drawn = BTreeMap::new();
+            for n in 1..=tiles.len() {
+                link.want(tiles[..n].iter().cloned()).unwrap();
+                settled(&link, |m| {
+                    drawn.insert(m.key, m.airside);
+                });
+            }
+            let wrong: Vec<_> =
+                whole.iter().filter(|(k, a)| drawn.get(k) != Some(a)).map(|(k, _)| k).collect();
+            let (builds, kind) =
+                (link.status().builds, if order == 0 { "from the middle" } else { "shuffled" });
+            writeln!(text, "order {name} {kind} tiles {} builds {builds} wrong {wrong:?}", tiles.len())
+                .unwrap();
+            link.shutdown();
+        }
+    }
+    std::fs::write(out, text).unwrap();
+}
+
 /// Every cached z14 tile's mesh, for comparing two versions of the mesher: a line of digests a tile,
 /// and under it, for a tile named in `VFS_MESH_TRIANGLES` ("x-y x-y"), every triangle's digest and
 /// where it lies in the tile. From `VFS_TILE_DIR` as `measure_the_cached_tiles` reads it, into
@@ -6646,25 +6865,12 @@ fn dump_the_cached_tiles_meshes() {
     };
     let named = std::env::var("VFS_MESH_TRIANGLES").unwrap_or_default();
     let s = surface(5.0);
-    let mut tiles = BTreeMap::new();
-    for x in std::fs::read_dir(&root).unwrap().flatten() {
-        let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
-        for y in std::fs::read_dir(x.path()).unwrap().flatten() {
-            let name = y.file_name().to_string_lossy().into_owned();
-            let Some(Ok(ty)) = name.strip_suffix(".vft").map(str::parse::<u32>) else { continue };
-            tiles.insert((tx, ty), std::fs::read(y.path()).unwrap());
-        }
-    }
-    let tiles: BTreeMap<_, _> = tiles
-        .into_iter()
-        .map(|((x, y), bytes)| {
-            let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
-            ((x, y), decode_tile(TileKey { z: 14, x, y }, "measure", &bytes[4 + n..]).unwrap())
-        })
-        .collect();
+    let tiles: BTreeMap<_, _> = cached_tiles(&root).into_iter().map(|t| ((t.key.x, t.key.y), t)).collect();
     let mut text = String::new();
     for (&(x, y), tile) in &tiles {
-        let around: Vec<&VectorTile> = tile.key.neighbours().filter_map(|k| tiles.get(&(k.x, k.y))).collect();
+        let around: Vec<&VectorTile> =
+            tile.key.neighbours().filter_map(|k| tiles.get(&(k.x, k.y)).map(|t| t.as_ref())).collect();
+        let tile = tile.as_ref();
         // The aprons in it and in the tiles around it.
         let aprons = std::iter::once(tile)
             .chain(around.iter().copied())
@@ -6707,23 +6913,8 @@ fn dump_the_cached_tiles_meshes() {
 #[ignore = "reads a local tile cache, and times it: in release, with nothing else running"]
 fn time_and_count_the_cached_tiles_builds() {
     let root = std::env::var("VFS_TILE_DIR").expect("set VFS_TILE_DIR");
-    let mut tiles = Vec::new();
-    for x in std::fs::read_dir(&root).unwrap().flatten() {
-        let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
-        for y in std::fs::read_dir(x.path()).unwrap().flatten() {
-            let name = y.file_name().to_string_lossy().into_owned();
-            let Some(Ok(ty)) = name.strip_suffix(".vft").map(str::parse::<u32>) else { continue };
-            let bytes = std::fs::read(y.path()).unwrap();
-            let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
-            tiles.push(Arc::new(
-                decode_tile(TileKey { z: 14, x: tx, y: ty }, "time", &bytes[4 + n..]).unwrap(),
-            ));
-        }
-    }
-    let middle =
-        |f: fn(TileKey) -> u32| tiles.iter().map(|t| i64::from(f(t.key))).sum::<i64>() / tiles.len() as i64;
-    let (mx, my) = (middle(|k| k.x), middle(|k| k.y));
-    tiles.sort_by_key(|t| ((i64::from(t.key.x) - mx).pow(2) + (i64::from(t.key.y) - my).pow(2), t.key));
+    let mut tiles = cached_tiles(&root);
+    from_the_middle(&mut tiles);
     let s = surface(5.0);
     let round = || {
         let now = Instant::now();
@@ -6744,10 +6935,7 @@ fn time_and_count_the_cached_tiles_builds() {
         rounds.iter().min().unwrap()
     );
     let settle = |link: &SceneryLink| {
-        while link.status().pending > 0 {
-            let _ = link.poll();
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        settled(link, |_| ());
         link.status().builds
     };
     let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();

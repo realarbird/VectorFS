@@ -42,12 +42,18 @@ impl Airside {
     }
 }
 
-/// An airport building, or this tile's piece of one: what it is, and the whole's footprint.
+/// An airport building, or this tile's piece of one: what it is, and the whole's footprint and first
+/// piece, by which every piece looks the same whichever tile holds it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Found {
     pub kind: Airside,
     pub area_m2: f64,
+    /// The first piece's feature, by its number or its place in its tile, and its part.
+    pub first: (u64, usize),
 }
+
+/// The airport buildings of a tile, by (feature, part) in its buildings.
+pub(crate) type FoundBuildings = BTreeMap<(usize, usize), Found>;
 
 /// A polygon's rings in metres from the judged tile's corner, and the box round them.
 struct Shape {
@@ -79,15 +85,19 @@ impl Shape {
         ring(&self.rings[0]) - self.rings[1..].iter().map(ring).sum::<f64>()
     }
 
-    /// The stretch of the tile's edge `side` it crosses, metres along it, or none.
-    fn stretch(&self, tile: Square, side: usize) -> Option<(f64, f64)> {
+    /// The stretches of the tile's edge `side` inside it, metres along it, in order.
+    fn stretches(&self, tile: Square, side: usize) -> Vec<(f64, f64)> {
         let (axis, at) = tile.side(side);
-        let mut span: Option<(f64, f64)> = None;
-        for (a, b) in edges(&self.rings[0]).filter(|(a, b)| (a[axis] > at) != (b[axis] > at)) {
-            let along = a[1 - axis] + (at - a[axis]) * (b[1 - axis] - a[1 - axis]) / (b[axis] - a[axis]);
-            span = Some(span.map_or((along, along), |(low, high)| (low.min(along), high.max(along))));
-        }
-        span
+        let mut crossings: Vec<f64> = self
+            .rings
+            .iter()
+            .flat_map(|ring| edges(ring))
+            .filter(|(a, b)| (a[axis] > at) != (b[axis] > at))
+            .map(|(a, b)| a[1 - axis] + (at - a[axis]) * (b[1 - axis] - a[1 - axis]) / (b[axis] - a[axis]))
+            .collect();
+        crossings.sort_by(f64::total_cmp);
+        // A closed ring crosses a line an even number of times: in, then out.
+        crossings.as_chunks::<2>().0.iter().map(|&[a, b]| (a, b)).collect()
     }
 
     /// Whether `p` lies in it: an odd number of its rings' edges to one side.
@@ -141,11 +151,13 @@ impl Frame {
     }
 }
 
-/// A tile's own ground: its corner and how wide it is, metres.
+/// A tile's own ground: its corner and how wide it is, metres, by the judged tile's scale.
 #[derive(Clone, Copy)]
 struct Square {
     corner: DVec2,
     wide: f64,
+    /// Its own metres to one of the judged tile's, squared: what an area by that scale comes to.
+    area: f64,
 }
 
 /// How a tile's neighbour lies over each of its sides: west, east, north, south. The side across is
@@ -203,12 +215,14 @@ struct Piece {
     height: Option<u64>,
     shape: Shape,
     area_m2: f64,
-    /// The stretch of each of its tile's sides it crosses.
-    crosses: [Option<(f64, f64)>; 4],
+    /// The stretches of each of its tile's sides inside it.
+    crosses: [Vec<(f64, f64)>; 4],
+    /// Its feature's number, or its place in its tile without one.
+    id: u64,
 }
 
-/// Whether the tile has an apron: what a tile beside it is built again for (worker.rs).
-pub(crate) fn has_apron(tile: &VectorTile) -> bool {
+/// Whether the tile has an apron.
+fn has_apron(tile: &VectorTile) -> bool {
     tile.aeroways.iter().any(|way| {
         way.attributes.class.as_deref() == Some("apron") && matches!(way.geometry, Geometry::Polygons(_))
     })
@@ -249,14 +263,15 @@ fn pieces(tile: &VectorTile, square: Square, cut: bool) -> Vec<Piece> {
             }
             let rings = std::iter::once(&polygon.exterior).chain(&polygon.holes);
             let Some(shape) = Shape::new(rings, frame) else { continue };
-            let crosses = [0, 1, 2, 3].map(|side| shape.stretch(square, side));
-            if cut && crosses.iter().all(Option::is_none) {
+            let crosses = [0, 1, 2, 3].map(|side| shape.stretches(square, side));
+            if cut && crosses.iter().all(Vec::is_empty) {
                 continue;
             }
             out.push(Piece {
                 at: (index, part),
                 height: attributes.render_height.map(f64::to_bits),
-                area_m2: shape.area_in(square),
+                area_m2: shape.area_in(square) * square.area,
+                id: feature.id.unwrap_or(u64::from(feature.ordinal)),
                 shape,
                 crosses,
             });
@@ -267,14 +282,14 @@ fn pieces(tile: &VectorTile, square: Square, cut: bool) -> Vec<Piece> {
 
 /// The airport buildings of `tile`, by (feature, part) in `tile.buildings`, with those of the eight
 /// tiles around it that are at hand.
-pub(crate) fn airside(tile: &VectorTile, neighbours: &[&VectorTile]) -> BTreeMap<(usize, usize), Found> {
+pub(crate) fn airside(tile: &VectorTile, neighbours: &[&VectorTile]) -> FoundBuildings {
     let mut found = BTreeMap::new();
     if !has_apron(tile) && !neighbours.iter().any(|t| has_apron(t)) {
         return found;
     }
-    let (lat, _) = geo(tile.key, DVec2::splat(0.5), 1);
     let across = 1_i64 << tile.key.z;
-    let wide = 40_075_016.686 * lat.cos() / across as f64;
+    let own_wide = |t: &VectorTile| 40_075_016.686 * geo(t.key, DVec2::splat(0.5), 1).0.cos() / across as f64;
+    let wide = own_wide(tile);
     // The tiles by how they lie from this one, east and south, the antimeridian no edge.
     let around: BTreeMap<(i64, i64), (&VectorTile, Square)> = std::iter::once(tile)
         .chain(neighbours.iter().copied())
@@ -282,7 +297,8 @@ pub(crate) fn airside(tile: &VectorTile, neighbours: &[&VectorTile]) -> BTreeMap
             let east =
                 (i64::from(t.key.x) - i64::from(tile.key.x) + across / 2).rem_euclid(across) - across / 2;
             let south = i64::from(t.key.y) - i64::from(tile.key.y);
-            ((east, south), (t, Square { corner: DVec2::new(east as f64, south as f64) * wide, wide }))
+            let corner = DVec2::new(east as f64, south as f64) * wide;
+            ((east, south), (t, Square { corner, wide, area: (own_wide(t) / wide).powi(2) }))
         })
         .collect();
     let mut aprons = Vec::new();
@@ -306,7 +322,7 @@ pub(crate) fn airside(tile: &VectorTile, neighbours: &[&VectorTile]) -> BTreeMap
     let mine = pieces(tile, around[&(0, 0)].1, false);
     // The neighbours' cut pieces, once one is asked for.
     let mut others: BTreeMap<(i64, i64), Vec<Piece>> = BTreeMap::new();
-    if mine.iter().any(|p| p.crosses.iter().any(Option::is_some)) {
+    if mine.iter().any(|p| p.crosses.iter().any(|stretches| !stretches.is_empty())) {
         for (&at, (t, square)) in around.iter().filter(|(at, _)| **at != (0, 0)) {
             others.insert(at, pieces(t, *square, true));
         }
@@ -324,17 +340,22 @@ pub(crate) fn airside(tile: &VectorTile, neighbours: &[&VectorTile]) -> BTreeMap
             let of = |at: (i64, i64)| if at == (0, 0) { Some(&mine) } else { others.get(&at) };
             let piece = &of(at).expect("a tile a piece came from")[index];
             for (side, over) in OVER.iter().enumerate() {
-                let Some(stretch) = piece.crosses[side] else { continue };
+                let stretches = &piece.crosses[side];
+                if stretches.is_empty() {
+                    continue;
+                }
                 let beside = (at.0 + over.0, at.1 + over.1);
                 for (i, other) in of(beside).into_iter().flatten().enumerate() {
-                    let joins = other.height == piece.height
-                        && other.crosses[side ^ 1].is_some_and(|theirs| same_stretch(stretch, theirs));
+                    let joins =
+                        other.height == piece.height && same_stretches(stretches, &other.crosses[side ^ 1]);
                     if joins && !whole.contains(&(beside, i)) {
                         whole.push((beside, i));
                     }
                 }
             }
         }
+        // In the same order from whichever tile it's judged.
+        whole.sort_by_key(|&(at, i)| (around[&at].0.key, i));
         let parts: Vec<&Piece> =
             whole.iter().map(|&(at, i)| if at == (0, 0) { &mine[i] } else { &others[&at][i] }).collect();
         judged.extend(whole.iter().filter(|(at, _)| *at == (0, 0)).map(|&(_, i)| i));
@@ -347,16 +368,18 @@ pub(crate) fn airside(tile: &VectorTile, neighbours: &[&VectorTile]) -> BTreeMap
         let gate = parts.iter().any(|p| gates.iter().any(|&g| p.shape.near_point(g, GATE_M)));
         let kind = if gate { Airside::Terminal } else { Airside::Hangar };
         for &(_, i) in whole.iter().filter(|(at, _)| *at == (0, 0)) {
-            found.insert(mine[i].at, Found { kind, area_m2 });
+            found.insert(mine[i].at, Found { kind, area_m2, first: (parts[0].id, parts[0].at.1) });
         }
     }
     found
 }
 
-/// Whether two footprints cross an edge at the same place: over half the shorter's stretch.
-fn same_stretch(a: (f64, f64), b: (f64, f64)) -> bool {
-    let both = a.1.min(b.1) - a.0.max(b.0);
-    both > 0.0 && both > 0.5 * (a.1 - a.0).min(b.1 - b.0)
+/// Whether two footprints cross an edge at the same place: both inside it over half the shorter's length.
+fn same_stretches(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
+    let length = |stretches: &[(f64, f64)]| stretches.iter().map(|s| s.1 - s.0).sum::<f64>();
+    let both: f64 =
+        a.iter().flat_map(|a| b.iter().map(move |b| (a.1.min(b.1) - a.0.max(b.0)).max(0.0))).sum();
+    both > 0.0 && both > 0.5 * length(a).min(length(b))
 }
 
 #[cfg(test)]
@@ -545,10 +568,41 @@ mod tests {
         two[1].buildings.remove(0);
         way(&mut two[1], "apron", polygon(rectangle([70.0, 650.0, 200.0, 200.0]), Vec::new()));
         assert_eq!(both(&two).map(|f| f.is_some()), [false, true]);
+        // Both sides name the same first piece, which gives the whole its looks.
+        let mut tiles = over_the_edge(10.0, 60.0, [low; 2]);
+        way(&mut tiles[1], "apron", polygon(rectangle([70.0, 500.0, 200.0, 200.0]), Vec::new()));
+        (tiles[0].buildings[0].id, tiles[1].buildings[0].id) = (Some(7), Some(9));
+        assert_eq!(both(&tiles).map(|f| f.map(|f| f.first)), [Some((7, 0)); 2]);
         // Two buildings of other heights meet at the edge and aren't one.
         let mut apart = over_the_edge(10.0, 60.0, [Some(12.0), low]);
         way(&mut apart[1], "apron", polygon(rectangle([70.0, 500.0, 200.0, 200.0]), Vec::new()));
         assert_eq!(both(&apart).map(|f| f.is_some()), [false, true]);
+    }
+
+    /// A U whose arms cross the tile's edge, and a shed over it between them, 5 m from either.
+    #[test]
+    fn a_shed_between_a_us_arms_isnt_part_of_it() {
+        let low = Some(9.0);
+        let (mut here, mut next) = (empty(), beside(1, 0));
+        let corner = wide() - 60.0;
+        building(&mut here, [corner, 500.0, 88.0, 20.0], low);
+        let mut u = rectangle([corner, 500.0, 88.0, 20.0]);
+        let at = |x: f64, y: f64| rectangle([x, y, 1.0, 1.0])[0];
+        u.splice(3.., [at(corner + 20.0, 520.0), at(corner + 20.0, 560.0), at(corner + 88.0, 560.0)]);
+        u.extend([at(corner + 88.0, 580.0), at(corner, 580.0)]);
+        here.buildings[0].geometry = polygon(u, Vec::new());
+        // Its arms go on 40 m into the next tile, and the shed there is 30 by 30 m, a third of it here.
+        building(&mut here, [wide() - 10.0, 525.0, 38.0, 30.0], low);
+        building(&mut next, [-28.0, 500.0, 68.0, 20.0], low);
+        building(&mut next, [-28.0, 560.0, 68.0, 20.0], low);
+        building(&mut next, [-10.0, 525.0, 30.0, 30.0], low);
+        way(&mut here, "apron", polygon(rectangle([corner - 120.0, 500.0, 100.0, 80.0]), Vec::new()));
+        let (a, b) = (airside(&here, &[&next]), airside(&next, &[&here]));
+        assert_eq!(a.keys().collect::<Vec<_>>(), [&(0, 0)], "{a:?}");
+        assert_eq!(b.keys().collect::<Vec<_>>(), [&(0, 0), &(1, 0)], "{b:?}");
+        // 60 by 80 m less the yard's 40 by 40, and two arms of 40 by 20, to a quarter of a unit (0.11 m)
+        // along its 520 m of walls. The shed would add 900.
+        assert!(a.values().chain(b.values()).all(|f| (f.area_m2 - 4800.0).abs() < 60.0), "{a:?} {b:?}");
     }
 
     #[test]

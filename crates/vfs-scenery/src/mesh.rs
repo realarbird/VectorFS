@@ -1,6 +1,6 @@
 use crate::*;
 use crate::{
-    airside::{Airside, airside},
+    airside::{Airside, FoundBuildings, airside},
     lamps::place_lamps,
     roads::{Bridge, DECK_DEPTH_M, DECK_LIFT_M, DECK_RAISED_M, place_roads},
     trees::place_trees,
@@ -625,6 +625,9 @@ pub struct BuildingMesh {
     /// The neighbouring tiles its bridges' decks and its sea's surf looked to, there or not: the
     /// tile is to be built again when one of them arrives or changes.
     pub neighbours: Vec<TileKey>,
+    /// Its airport buildings as they were told from the tiles at hand: the tile is to be built again when
+    /// its neighbours tell them otherwise.
+    pub(crate) airside: FoundBuildings,
     /// Its drawn water, surf left out, for the terrain to hold its ground under
     /// (vfs-world's `water_floors`).
     pub floors: Vec<vfs_world::water_floors::FloorTriangle>,
@@ -1995,6 +1998,7 @@ pub fn build_scenery_at(
         road_stats: RoadStats::default(),
         stamp: SurfaceStamp::new(surface, Dependencies::default()),
         neighbours: Vec::new(),
+        airside: FoundBuildings::new(),
         floors: Vec::new(),
         build_micros: 0,
     };
@@ -2011,6 +2015,7 @@ pub fn build_scenery_at(
     // note).
     let dressed_roofs = if far { BTreeSet::new() } else { dressed_roofs(tile) };
     let airside = airside(tile, neighbours);
+    mesh.airside.clone_from(&airside);
     // Each emitted building part's `(start, end, coarse_caster)` element range, for partitioning
     // tall buildings ahead of low ones after the loop.
     let mut building_spans: Vec<(usize, usize, bool)> = Vec::new();
@@ -2097,6 +2102,9 @@ pub fn build_scenery_at(
                     .min(1000.0);
                 let airside = airside.get(&(index, part)).copied();
                 let height = airside.map_or(height, |found| found.kind.height(height, found.area_m2));
+                // An airport building's looks go by the whole's first piece, whichever tile this one is in.
+                let (id, first_part) = airside
+                    .map_or((feature.id.unwrap_or(u64::from(feature.ordinal)), part), |found| found.first);
                 let airside = airside.map(|found| found.kind);
                 if minimum >= height {
                     return Err(SceneryError::Invalid("minimum height above roof"));
@@ -2105,8 +2113,9 @@ pub fn build_scenery_at(
                     mesh.stats.far_skipped += 1;
                     return Ok(());
                 }
-                let seed = feature.id.unwrap_or(u64::from(feature.ordinal)) ^ ((part as u64) << 48);
-                let pitched = pitched_roof(&rings, scale, area_m2, minimum, height, seed);
+                let seed = id ^ ((first_part as u64) << 48);
+                let pitched =
+                    pitched_roof(&rings, scale, area_m2, minimum, height, seed).filter(|_| airside.is_none());
                 let house = pitched.is_some();
                 // Far off, a house's roof is flat, halfway up its pitched one, in its roofing's
                 // colour.
@@ -2131,7 +2140,7 @@ pub fn build_scenery_at(
                         HOUSE_PALETTE
                             [(unit_hash(seed, 4) * HOUSE_PALETTE.len() as f64) as usize % HOUSE_PALETTE.len()]
                     }
-                    _ => albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal))),
+                    _ => albedo(&feature.attributes, id),
                 };
                 // The walls stand to the eaves under a pitched roof.
                 let top = pitched.as_ref().map_or(height_drawn, |p| p.eave);
@@ -2640,6 +2649,7 @@ pub fn build_far_sea(
         // The sea's level needs the geoid alone, no elevation.
         stamp: SurfaceStamp::new(surface, Dependencies::default()),
         neighbours: Vec::new(),
+        airside: FoundBuildings::new(),
         floors: Vec::new(),
         build_micros: 0,
     };
