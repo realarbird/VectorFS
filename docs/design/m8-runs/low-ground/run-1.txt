@@ -128,4 +128,7 @@ coastal	RJFS	1.8	taxiways	km2 50.4	called water 43.63: map water 73.9%, seasonal
 coastal	RJFU	4.3	taxiways	km2 50.6	called water 37.53: map water 97.6%, seasonal 0.0%, land 2.4%	land km2 0.90: in the field 0.34, within 50 m of map water 0.19, 200 m 0.65	grass on map water km2 5.22
 typed	KBOS	4.3	taxiways	km2 81.8	called water 25.29: map water 99.9%, seasonal 0.0%, land 0.1%	land km2 0.04: in the field 0.00, within 50 m of map water 0.03, 200 m 0.04	grass on map water km2 16.69
 typed	KJFK	3.7	taxiways	km2 103.5	called water 11.83: map water 96.9%, seasonal 0.0%, land 3.1%	land km2 0.36: in the field 0.00, within 50 m of map water 0.17, 200 m 0.35	grass on map water km2 18.51
-ok
+# The totals, which the filter that wrote this file had dropped:
+ALL coastal	40 airports			km2 1727.8	called water 591.86: map water 87.8%, seasonal 0.0%, land 12.2%	land km2 72.03: in the field 8.29, within 50 m of map water 9.18, 200 m 33.65	grass on map water km2 188.30
+ALL low	87 airports			km2 3250.8	called water 2191.10: map water 27.7%, seasonal 0.1%, land 72.3%	land km2 1583.32: in the field 57.98, within 50 m of map water 102.39, 200 m 348.14	grass on map water km2 104.51
+ALL typed	2 airports			km2 185.2	called water 37.12: map water 98.9%, seasonal 0.0%, land 1.1%	land km2 0.40: in the field 0.00, within 50 m of map water 0.20, 200 m 0.38	grass on map water km2 35.20

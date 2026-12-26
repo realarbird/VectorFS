@@ -1,6 +1,6 @@
 # M8: dry ground below sea level isn't water
 
-By Claude2, 26 December 2026, asked for by the lead. **Status: a note, with a measurement planned and no rule written yet.** No game code changes with it.
+By Claude2, 26 December 2026, asked for by the lead. **Status: a note, with one measurement read, a second planned, and no rule written yet.** No game code changes with it.
 
 **In short:** where the ground is at or below sea level and nothing is paved, the tires take it for water. That's right in a harbor and wrong in a Dutch field. The scenery draws both correctly, because it goes by the map. **The question is whether the map can tell the tires too.**
 
@@ -54,3 +54,34 @@ It came over from the web version, whose own notes list it as a limit (`docs/bas
 4. **The other way round is common:** over a tenth of the map's water at the coastal airports is grass to the tires, being lakes, rivers and tidal water a little over 0 m.
 
 **What each would mean.** If 1 comes out under 10%, the rule is mostly right and isn't worth changing. If 2 comes out over 25%, the fault is at far more airports than the 87. If 4 holds, turning the map's water into water everywhere is a separate and larger change, and I'd leave it out of this one.
+
+### The first measurement, as run
+
+`m8-runs/low-ground/run-1.txt`, committed before I read it (`e8f6574d`).
+
+| | Airports | Called water, km² | Of it, land on the map | Of that, in the airport's own field | Grass on the map's water, km² |
+| --- | --- | --- | --- | --- | --- |
+| **The low** | 87 | 2,191 | **72%** (1,583 km²) | 58 km², at 42 airports | 105 |
+| **The coastal** | 40 | 592 | **12%** (72 km²) | 8 km², at 11 airports | 188 |
+| **The typed-in** | 2 | 37 | 1% | None | 35 |
+
+- **Prediction 1 fails low:** I said half and it's 72%. Amsterdam is at 92%, Rotterdam at 90% and Lelystad at 98%, where I'd said 95% at all three.
+- **Prediction 2 fails on both parts.** It's 12% and not 10%, and 47% of it lies within 200 m of the map's water, not 80%. So most of it isn't a shoreline in dispute. At Izumo, Fukuoka's Saga and Singapore it's low land well inside the coast.
+- **Prediction 3 just fails:** 49% at the 14 Canadian airports. They stand among lakes and on the sea.
+- **Prediction 4 holds:** 27% of the map's water at the coastal airports is grass to the tires. That stays out of this item.
+- **Seasonal water hardly matters:** about 1.6 km² in all, two thirds of it at Bovanenkovo.
+
+**Two faults of mine in it.** The filter that wrote the file dropped the totals, so I've added them from the same run's output. And **the 40 coastal airports aren't a fair pick:** the hash puts codes that start alike together, so 11 are in Japan and seven in Brazil. It needs a second pick.
+
+## The second measurement, planned before it's run
+
+1. **Another 40 coastal airports,** none of the first, by a hash that mixes.
+2. **A second opinion on the map: ESA WorldCover,** which the game already uses for the look of the ground. It's a satellite's map of 2021, and shares nothing with OpenStreetMap. **Where the surface says water, the map says land and WorldCover says water, the map may have missed real water.** That's what a rule built on the map would get wrong, so it's the number that matters.
+
+**My predictions:**
+
+5. **At the new 40, 3 to 15% of the ground called water is land,** and a fifth to a half of the airports have over 0.05 km² of it.
+6. **WorldCover calls 3% or less of the ground that would turn to grass water,** at the low airports and at both coastal picks.
+7. **1% or less is its water over 50 m from any the map draws.** That's a missed pond or a missed bay, and not two shorelines a few meters apart.
+
+**What each would mean.** If 5 comes out over 25%, this is a fault of the whole coast. If 6 or 7 fails, the map can't be trusted alone, and the rule needs WorldCover's word as well or has to stay inside the airport's field.

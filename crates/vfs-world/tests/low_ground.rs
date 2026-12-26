@@ -4,7 +4,9 @@
 //!
 //! 1. `VFS_LOW_LIST=<file>` for `list_the_airports`;
 //! 2. docs/design/m8-runs/low-ground/fetch.py `<file>` `<folder>`;
-//! 3. `VFS_LOW_LIST`, `VFS_LOW_TILES=<folder>` for `ground_below_sea_level_by_the_map`.
+//! 3. `VFS_LOW_LIST`, `VFS_LOW_TILES=<folder>` for `ground_below_sea_level_by_the_map`, and with
+//!    `VFS_LOW_COVER=<cache folder>` also what ESA WorldCover says of the ground the map draws as land
+//!    and the surface calls water. That one fetches its blocks.
 
 use std::{collections::BTreeMap, sync::Arc};
 use vfs_core::types::{TerrainSampler, TerrainSurface};
@@ -12,6 +14,7 @@ use vfs_world::{
     airports::{Airport, airports, find_airport},
     catalogue::catalogue,
     geoid::Geoid,
+    landcover::{CLASS_SIZE, LandCoverTile, WorldCover, build_tile, class},
     pavement::{area, generate},
     surface::SurfaceSnapshot,
     tiles::{TerrainTile, TileKey, inverse_mercator_v},
@@ -28,14 +31,22 @@ fn lowest(a: &Airport) -> f64 {
     a.runways.iter().flat_map(|r| [r.elevation, r.end_elevation]).fold(f64::INFINITY, f64::min)
 }
 
-/// FNV-1a, to pick airports by nothing about them but their code.
+/// FNV-1a, to pick airports by nothing about them but their code. It doesn't: codes that start alike
+/// come out near each other, so the first pick is eleven airports in Japan, seven in Brazil and so on.
 fn pick(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
 }
+/// `pick` mixed through (SplitMix64's finalizer), so that codes that start alike land apart.
+fn mixed(s: &str) -> u64 {
+    let mut h = pick(s);
+    h = (h ^ (h >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    h = (h ^ (h >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    h ^ (h >> 31)
+}
 
 /// The low airports, every one of the database's with a runway end at or below sea level; the
-/// coastal, 40 by their code's hash of those whose lowest end is over 0 and up to 5 m; and the
-/// typed-in ones among those heights.
+/// coastal, 40 by their code's hash of those whose lowest end is over 0 and up to 5 m; the second, 40
+/// others of those by the hash that mixes; and the typed-in ones among those heights.
 #[test]
 #[ignore = "by hand: writes VFS_LOW_LIST"]
 fn list_the_airports() {
@@ -52,10 +63,14 @@ fn list_the_airports() {
     }
     println!("{} low, {} with their lowest end over 0 and up to 5 m", low.len(), coastal.len());
     coastal.sort_by_key(|a| (pick(&a.icao), a.icao.clone()));
-    coastal.truncate(COASTAL);
+    let mut second = coastal.split_off(COASTAL);
+    second.sort_by_key(|a| (mixed(&a.icao), a.icao.clone()));
+    second.truncate(COASTAL);
     let mut text = String::new();
     let typed: Vec<Airport> = airports().into_iter().filter(|a| lowest(a) <= 5.0).collect();
-    for (kind, set) in [("low", low), ("coastal", coastal), ("typed", typed.iter().collect())] {
+    for (kind, set) in
+        [("low", low), ("coastal", coastal), ("second", second), ("typed", typed.iter().collect())]
+    {
         for a in set {
             let keys = area(a).unwrap();
             let x = || keys.iter().map(|k| k.x);
@@ -136,6 +151,47 @@ fn row(name: &str, s: &Sum) -> String {
     )
 }
 
+/// What WorldCover says of the ground the surface calls water, square kilometres by its class: where
+/// the map draws water too, and where it draws none, which is what the map's word would turn to grass.
+#[derive(Default)]
+struct Cover {
+    water: BTreeMap<u8, f64>,
+    turns: BTreeMap<u8, f64>,
+    /// Of `turns`, WorldCover's water over 50 m from any the map draws.
+    missed: f64,
+}
+
+impl Cover {
+    fn add(&mut self, other: &Self) {
+        for (mine, theirs) in [(&mut self.water, &other.water), (&mut self.turns, &other.turns)] {
+            for (k, v) in theirs {
+                *mine.entry(*k).or_default() += v;
+            }
+        }
+        self.missed += other.missed;
+    }
+    fn row(&self, name: &str) -> String {
+        let say = |of: &BTreeMap<u8, f64>| {
+            let all: f64 = of.values().sum();
+            let share = |f: &dyn Fn(u8) -> bool| {
+                100.0 * of.iter().filter(|(k, _)| f(**k)).map(|(_, v)| v).sum::<f64>() / all.max(1e-9)
+            };
+            format!(
+                "{all:.2} km2: water {:.1}%, wetland {:.1}%, no data {:.1}%",
+                share(&|k| k == class::WATER),
+                share(&|k| k == class::WETLAND || k == class::MANGROVE),
+                share(&|k| k == class::NO_DATA)
+            )
+        };
+        format!(
+            "{name}\tmap water {}\twould turn to grass {}\tits water over 50 m from the map's: {:.3} km2",
+            say(&self.water),
+            say(&self.turns),
+            self.missed
+        )
+    }
+}
+
 #[test]
 #[ignore = "by hand: reads VFS_LOW_LIST and VFS_LOW_TILES"]
 fn ground_below_sea_level_by_the_map() {
@@ -144,6 +200,8 @@ fn ground_below_sea_level_by_the_map() {
     let geoid = Arc::new(
         Geoid::parse_pgm(include_bytes!("../../../public/assets/geoid-egm96-15.pgm")).expect("geoid"),
     );
+    let cover = std::env::var("VFS_LOW_COVER").ok().map(|root| WorldCover::new(Some(root.into())));
+    let mut covered: BTreeMap<&str, Cover> = BTreeMap::new();
     let mut sums: BTreeMap<&str, (usize, Sum)> = BTreeMap::new();
     for line in list.lines() {
         let [kind, icao, low, _] = line.split('\t').collect::<Vec<_>>()[..] else { panic!("{line}") };
@@ -232,6 +290,26 @@ fn ground_below_sea_level_by_the_map() {
             }
         }
         println!("{}", row(&format!("{kind}\t{icao}\t{low}\t{paved}"), &s));
+        if let Some(source) = &cover {
+            let mut classes: BTreeMap<TileKey, LandCoverTile> = BTreeMap::new();
+            let mut c = Cover::default();
+            for at in (0..nx * ny).filter(|&at| called[at] == TerrainSurface::Water) {
+                // Its place across the z13 tile that holds it, which is two of the map's across.
+                let (i, j) = (at % nx, at / nx);
+                let (x, y) = (x0 as usize * ACROSS + i, y0 as usize * ACROSS + j);
+                let key = TileKey { z: 13, x: (x / ACROSS / 2) as u32, y: (y / ACROSS / 2) as u32 };
+                let tile = classes.entry(key).or_insert_with(|| build_tile(key, source).expect("land cover"));
+                let pixel = |v: usize| ((v % (2 * ACROSS)) * 2 + 1) * CLASS_SIZE / (4 * ACROSS);
+                let seen = tile.at(pixel(x), pixel(y));
+                let of = if map[at] == Map::Water { &mut c.water } else { &mut c.turns };
+                *of.entry(seen).or_default() += km2;
+                if map[at] != Map::Water && seen == class::WATER && !near(at, 50.0) {
+                    c.missed += km2;
+                }
+            }
+            println!("{}", c.row(&format!("cover {kind}\t{icao}")));
+            covered.entry(kind).or_default().add(&c);
+        }
         let (n, t) = sums.entry(kind).or_default();
         *n += 1;
         t.all += s.all;
@@ -242,6 +320,9 @@ fn ground_below_sea_level_by_the_map() {
         t.within_50 += s.within_50;
         t.within_200 += s.within_200;
         t.dry_water += s.dry_water;
+    }
+    for (kind, c) in &covered {
+        println!("{}", c.row(&format!("ALL cover {kind}\t")));
     }
     for (kind, (n, s)) in &sums {
         println!("{}", row(&format!("ALL {kind}\t{n} airports\t\t"), s));
