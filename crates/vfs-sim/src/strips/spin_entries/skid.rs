@@ -112,7 +112,7 @@ pub(super) fn moved(s: &SimulationState, k: usize, at: f64) -> SimulationState {
     SimulationState { surfaces, ..s.clone() }
 }
 
-fn rates(s: &SimulationState) -> Vec3 {
+pub(super) fn rates(s: &SimulationState) -> Vec3 {
     sub(s.omega, unrotate(s.attitude, vfs_core::geodesy::EARTH_RATE))
 }
 

@@ -58,6 +58,24 @@ impl Polar {
         }
     }
 
+    /// Test-only: past `held` each way and to `to`, the lift goes straight on at the section's own slope
+    /// and the drag stays (m7-what-rolls-it.md). The definition's own bounds don't let such a table in.
+    #[cfg(test)]
+    pub(crate) fn straighten(&mut self, held: f64, to: f64) {
+        let (down, up) = (self.at(-held), self.at(held));
+        for (i, a) in self.alpha.iter().enumerate().filter(|(_, a)| a.abs() > held && a.abs() <= to + 1e-9) {
+            let (from, at) = if *a > 0.0 { (up, held) } else { (down, -held) };
+            self.cl[i] = from.cl + self.lift_slope * (a - at);
+            self.cd[i] = from.cd;
+            if self.cl[i] > self.cl_max {
+                (self.cl_max, self.alpha_max) = (self.cl[i], *a);
+            }
+            if self.cl[i] < self.cl_min {
+                (self.cl_min, self.alpha_min) = (self.cl[i], *a);
+            }
+        }
+    }
+
     /// From a table running from exactly −π to exactly π, strictly increasing. The checks are
     /// the evaluator's own needs; a definition's polar is validated before it gets here.
     pub(crate) fn new(alpha: &[f64], cl: &[f64], cd: &[f64], cm: &[f64]) -> Result<Self, String> {

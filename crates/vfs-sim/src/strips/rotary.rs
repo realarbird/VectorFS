@@ -117,6 +117,19 @@ pub(super) fn held(
     commands: Commands,
     sc: &mut Scratch,
 ) -> Result<Held, Failure> {
+    held_beside(h, alpha, 0.0, rate, commands, sc)
+}
+
+/// [`held`] with the quarter chord also moving to the right at `side` of the wind's speed, as it does
+/// when the axis passes beside it.
+pub(super) fn held_beside(
+    h: &Harness,
+    alpha: f64,
+    side: f64,
+    rate: f64,
+    commands: Commands,
+    sc: &mut Scratch,
+) -> Result<Held, Failure> {
     const SPEED: f64 = 25.0;
     const DENSITY: f64 = 1.225;
     let (sin, cos) = (vfs_core::fdlibm::oracle::sin(alpha), vfs_core::fdlibm::oracle::cos(alpha));
@@ -124,7 +137,7 @@ pub(super) fn held(
     let center = [h.p.reference.mean_point[0], 0.0, 0.0];
     let input = Input {
         point: center,
-        velocity: scale(along, SPEED),
+        velocity: scale([cos, side, sin], SPEED),
         rates: scale(along, rate * 2.0 * SPEED / h.a.wing_span),
         density: DENSITY,
         commands,
@@ -360,4 +373,94 @@ fn the_reads_resist_the_rotation() {
         assert!(r.yaw[2] < 0.0 && r.yaw_without_fin[2] < 0.0, "α {}", r.alpha);
         assert_eq!(r.roll[2] < 0.0, r.alpha < 90.0, "α {}", r.alpha);
     }
+}
+
+/// Report 586's 2412 at 0.08 and 0.17 million: the lift.
+const SLOW_LIFT: [(f64, f64); 7] =
+    [(8.9, 0.97), (10.6, 1.01), (12.9, 0.97), (14.9, 0.935), (17.2, 0.885), (21.3, 0.83), (27.2, 0.82)];
+/// And its chordwise force: Report 586's drag to the peak, then CR-3246's figure 9.
+const SLOW_FORCE: [(f64, f64); 9] = [
+    (8.9, -0.116),
+    (10.6, -0.13),
+    (14.5, 0.0),
+    (16.0, 0.045),
+    (20.0, 0.056),
+    (27.0, 0.055),
+    (30.0, 0.043),
+    (35.0, 0.037),
+    (45.0, -0.025),
+];
+
+fn along(nodes: &[(f64, f64)], x: f64) -> f64 {
+    let j = nodes.iter().rposition(|n| n.0 <= x).expect("past the first").min(nodes.len() - 2);
+    let ((x0, y0), (x1, y1)) = (nodes[j], nodes[j + 1]);
+    y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+}
+
+/// `h` with its wing's section put on 0.5° nodes from 6.5 to 110°, and there `force(deg, c_n, c_a)`
+/// in place of its (c_n, c_a) on the chord.
+fn with_the_section(h: &Harness, force: impl Fn(f64, f64, f64) -> (f64, f64)) -> Harness {
+    let mut d = h.d.clone();
+    let i = h.p.systems[WING].strips[0].polar;
+    let (old, polar) = (h.d.polars[i].clone(), &h.p.polars[i]);
+    let new = &mut d.polars[i];
+    for column in [&mut new.alpha_rad, &mut new.cl, &mut new.cd, &mut new.cm_quarter_chord] {
+        column.clear();
+    }
+    let mut push = |a: f64, cl: f64, cd: f64, cm: f64| {
+        new.alpha_rad.push(a);
+        new.cl.push(cl);
+        new.cd.push(cd);
+        new.cm_quarter_chord.push(cm);
+    };
+    let kept = |k: &usize| (old.alpha_rad[*k], old.cl[*k], old.cd[*k], old.cm_quarter_chord[*k]);
+    let within = |a: f64| (6.5 * DEG - 1e-9..=110.0 * DEG + 1e-9).contains(&a);
+    let split = old.alpha_rad.iter().position(|&a| a >= 6.5 * DEG - 1e-9).expect("a node past 6.5°");
+    for (a, cl, cd, cm) in (0..split).map(|k| kept(&k)) {
+        push(a, cl, cd, cm);
+    }
+    for n in 13..=220 {
+        let deg = 0.5 * f64::from(n);
+        let a = deg * DEG;
+        let c = polar.at(a);
+        let (c_n, c_a) = on_chord(a, c.cl, c.cd);
+        let (c_n, c_a) = force(deg, c_n, c_a);
+        let (sin, cos) = (vfs_core::fdlibm::oracle::sin(a), vfs_core::fdlibm::oracle::cos(a));
+        push(a, c_n * cos - c_a * sin, c_n * sin + c_a * cos, c.cm);
+    }
+    for (a, cl, cd, cm) in (split..old.alpha_rad.len()).map(|k| kept(&k)).filter(|n| !within(n.0)) {
+        push(a, cl, cd, cm);
+    }
+    let mut out = Harness::new(h.a.clone(), d).expect("a definition the evaluator takes");
+    (out.settings, out.propeller) = (h.settings, h.propeller);
+    out
+}
+
+/// m7-wing-in-the-turn.md's step 3, from its patch: the wing's 2412 at the tunnel's Reynolds number. The solver's peak is the first one, 10.6°, not
+/// the plate's lift at 45°.
+pub(super) fn at_the_tunnels_scale(h: &Harness) -> Harness {
+    let i = h.p.systems[WING].strips[0].polar;
+    let of = |deg: f64| {
+        let a = deg * DEG;
+        let c = h.p.polars[i].at(a);
+        (c.cl, on_chord(a, c.cl, c.cd))
+    };
+    let (start, end) = (of(6.5), of(45.0).1.0);
+    let lift: Vec<_> = std::iter::once((6.5, start.0)).chain(SLOW_LIFT).collect();
+    let pull: Vec<_> = std::iter::once((6.5, start.1.1)).chain(SLOW_FORCE).collect();
+    let square = |deg: f64| {
+        let (sin, cos) = (vfs_core::fdlibm::oracle::sin(deg * DEG), vfs_core::fdlibm::oracle::cos(deg * DEG));
+        // c_n from the lift and the force along the chord.
+        (along(&lift, deg) + along(&pull, deg) * sin) / cos
+    };
+    let last = SLOW_LIFT[6].0;
+    let mut out = with_the_section(h, |deg, c_n, c_a| match deg {
+        _ if deg >= 45.0 => (c_n, c_a),
+        _ if deg <= last => (square(deg), along(&pull, deg)),
+        _ => (along(&[(last, square(last)), (45.0, end)], deg), along(&pull, deg)),
+    });
+    let polar = &mut out.p.polars[i];
+    polar.alpha_max = 10.5 * DEG;
+    polar.cl_max = polar.at(10.5 * DEG).cl;
+    out
 }
