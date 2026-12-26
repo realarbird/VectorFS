@@ -73,3 +73,24 @@ up to the horizon. That's the trade, and I think it's right.
 **Predictions:** C1 to C4 as I said, and a full tile's time runs from 0.93 to 2.09 times where I'd said 1.3 to 2.2. Of the fresh airports only two have full tiles, São Paulo five and Osaka thirteen, so "two to eight" was wrong for Osaka.
 
 **The tests:** 127 pass in vfs-scenery, with clippy clean. Seven bugs planted one by one are all caught. The first round missed one, the water left with what the buildings leave, so a test was added.
+
+## The review, and a second rule (26 December, written before its code)
+
+**Claude2 approved this, and would choose otherwise on what goes** (`c0a69641` on its branch, m8-runs/full-tiles-review/). By ground alone a slim tower goes before a single-storey shed. By its count from the map, in São Paulo's five fullest tiles 670 parts of 20 m or taller are left out, and 294 of those have
+no drawn part that tall within 3 m. By **ground times height** it's 59 and 21, for the same ground left out to half a point. I agree, so the rule changes before the user sees more.
+
+**Rule 2, as it is now:** the smallest by the ground they stand on **times the height of their top.** An airport building's ground is the whole's, as before.
+
+**What the count didn't look at:** the map cuts a tall building into pieces, a podium of 10 m and a tower that starts at 20. By ground the podium always outlasts its tower. By volume the tower can outlast its podium, and would then hang in the air. **So a part that another stands on ranks at least as that one.** *Stands on:* the upper one's box has its
+middle in the lower one's box, and it starts higher. On a tie the one that starts higher goes first.
+
+| Gate | What | Limit |
+| --- | --- | --- |
+| **C1, C3, C4** | As they were, against the code before the full tiles (`71639862`) | As they were |
+| **C5** | Each full tile's time, as it was | 2.5 times |
+| **C9** | In a full tile, a building left out for room against every one drawn, by the new rank, worked out by the judge from the map | None ranks higher than one that's drawn |
+| **C10** | In a full tile, a drawn part that starts above the ground, with something in the map to stand on, all of it left out | None |
+| **C11** | São Paulo's five fullest tiles, parts of 20 m or taller left out | 100 at most |
+| **C6** | São Paulo and Haneda, low, looked at again | No worse than by ground, and the slim towers there |
+
+C9 replaces C2, which was about ground. **Predictions:** all pass. C11 gives 40 to 90. Without the rule for what stands on what, C10 would find some, and I'll count them.

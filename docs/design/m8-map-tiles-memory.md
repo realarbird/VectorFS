@@ -59,3 +59,11 @@ It's the rule the scenery already has for the graphics card's memory (`make_room
 **One order is slow, and the worker never uses it:** if the least wanted came first every time, the region would take 710 loads to settle, as each nearer tile pushes out farther ones. My test first held that order to the same bound, and failed. The bound is now on the worker's order alone; that the others settle, and where, is still tested.
 
 **The tests:** 192 unit tests pass in vfs-world and 127 in vfs-scenery, with clippy clean. Ten bugs planted one by one are all caught. The first round missed two, ties and the count of tiles, so a test was added and one extended.
+
+## The review (26 December)
+
+**Claude2 approved this, and found a small bug.** A tile that fails, and then has no room, counts as failing for as long as it stays in the region, since it's never asked for again. The player would read that buildings are missing days after the connection came back. It needs a dense city and a lost connection at the wrong moment.
+
+**The fix:** a tile there's no room for isn't counted as failing, and its error doesn't stand if no other tile has failed. Its record stays, so that it waits its turn when it does have room. **Two tests:** Claude2's own case, and that a tile with room that fails still counts and still shows its error.
+
+**Not covered by M2, as it says:** while an airport's pavement waits for its tiles they rank above all others, so a near tile may go in those seconds.
