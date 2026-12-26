@@ -6972,7 +6972,8 @@ fn dump_the_cached_tiles_meshes() {
 /// `VFS_FULL_OUT`, for the gates of docs/design/m8-full-tiles.md: a line a mesh with its counts, and
 /// the counts of the same tile without its buildings; then a line for each building part drawn
 /// (`d`) and each left out that a tile with room draws (`o`), with the ground it stands on, m^2, an
-/// airport building's the whole's, and its box in the tile's 4 096ths. Flat ground at 5 m.
+/// airport building's the whole's, its box in the tile's 4 096ths, the height it starts at and its
+/// top's. Flat ground at 5 m.
 #[test]
 #[ignore = "reads a local tile cache"]
 fn list_what_the_cached_tiles_leave_out() {
@@ -6994,7 +6995,7 @@ fn list_what_the_cached_tiles_leave_out() {
         let details = [crate::mesh::Detail::Near, crate::mesh::Detail::Far];
         let meshes = details.map(|d| build(tile, d));
         // In runs of 500 parts nothing is short of room.
-        let mut drawable = [(); 2].map(|()| std::collections::BTreeSet::new());
+        let mut drawable = [(); 2].map(|()| BTreeMap::new());
         for mut f in buildings.into_iter().filter(|_| meshes.iter().any(|m| m.stats.limited > 0)) {
             let Geometry::Polygons(polygons) = &mut f.geometry else { continue };
             let mut polygons = std::mem::take(polygons);
@@ -7008,7 +7009,9 @@ fn list_what_the_cached_tiles_leave_out() {
                 for (detail, drawable) in details.into_iter().zip(&mut drawable) {
                     let m = build(&few, detail);
                     assert_eq!(m.stats.limited, 0);
-                    drawable.extend(m.parts.iter().map(|p| (p.ordinal, first + p.polygon)));
+                    drawable.extend(
+                        m.parts.iter().map(|p| ((p.ordinal, first + p.polygon), (p.min_height, p.height))),
+                    );
                 }
                 first += count;
             }
@@ -7036,19 +7039,17 @@ fn list_what_the_cached_tiles_leave_out() {
                 b.stats.decks,
             )
             .unwrap();
-            let drawn: std::collections::BTreeSet<_> =
-                m.parts.iter().map(|p| (p.ordinal, p.polygon)).collect();
+            let drawn: BTreeMap<_, _> =
+                m.parts.iter().map(|p| ((p.ordinal, p.polygon), (p.min_height, p.height))).collect();
             let metres = 40_075_016.686 * crate::mesh::geo(*key, DVec2::splat(0.5), 1).0.cos() / 16384.0;
             for (index, f) in tile.buildings.iter().enumerate() {
                 let Geometry::Polygons(polygons) = &f.geometry else { continue };
                 for (part, p) in polygons.iter().enumerate() {
                     let at = (f.ordinal, part);
-                    let what = if drawn.contains(&at) {
-                        'd'
-                    } else if drawable.contains(&at) {
-                        'o'
-                    } else {
-                        continue;
+                    let (what, (starts, top)) = match (drawn.get(&at), drawable.get(&at)) {
+                        (Some(&heights), _) => ('d', heights),
+                        (None, Some(&heights)) => ('o', heights),
+                        (None, None) => continue,
                     };
                     let ring = |r: &Vec<Point>| -> f64 {
                         (r.iter().zip(r.iter().cycle().skip(1)))
@@ -7067,7 +7068,7 @@ fn list_what_the_cached_tiles_leave_out() {
                     let [y0, y1] = [ys().min().unwrap(), ys().max().unwrap()];
                     writeln!(
                         text,
-                        "{what} {name} {detail:?} {}-{part} {ground:.4} {x0} {y0} {x1} {y1}",
+                        "{what} {name} {detail:?} {}-{part} {ground:.4} {x0} {y0} {x1} {y1} {starts} {top}",
                         f.ordinal
                     )
                     .unwrap();
