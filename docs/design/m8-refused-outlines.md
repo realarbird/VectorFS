@@ -1,6 +1,6 @@
 # M8: buildings the mesher leaves out
 
-Status: coded, 26 December 2026, by the lead (`71639862` on the session branch). **Approved by Claude2 the same day** (m8-airport-buildings-review.md on its branch), with B1 and B3 accepted as failed as worded. B4 and B5 are still to run.
+Status: coded, 26 December 2026, by the lead (`71639862` on the session branch). **Approved by Claude2 the same day** (m8-airport-buildings-review.md on its branch), with B1 and B3 accepted as failed as worded. B4 and B5 pass. What's left is the full check, then it can land with the airport buildings.
 
 **In short:** the mesher refuses some building outlines and draws nothing for them. At sixteen airports that's 41 of 429,320, but they're
 often the big ones: the middle of a concourse at Denver (53,000 m²), and sixteen buildings at Los Angeles, up to 28,000 m². The far sea's outlines already
@@ -55,8 +55,8 @@ After the airport buildings' third version, as a commit of its own on top of it.
 | B1 | **Fails as worded.** Of 1,004 meshes at twenty airports 49 change. In six of them, in four tiles, no building is gained: two at LAX and two by Haneda, all full already (below) |
 | B2 | Passes. The four fresh airports go from 9 refused buildings (KSEA 2, WSSS 7) to none, of 42,846 |
 | B3 | **Fails as worded,** in the same six meshes |
-| B4 | Not run yet |
-| B5 | Not run yet |
+| B4 | Passes. 0.07% longer at Logan (1.8223 s against 1.8211 s, limit 1%), ten turns each (`run-6-timing.txt`) |
+| B5 | Passes. I looked at both by day. Denver's middle concourse, 53,000 m², stands where there was bare apron, and so do a parking garage and a school's main building in Los Angeles. Nothing is torn |
 
 **The four full tiles.** A tile stops at 131,072 triangles, and buildings go in in the map's order. These four were full before. The buildings now accepted either find no room
 themselves, or take it from the last few in the list. Counted one by one: three come in, seven small ones go out, all in two tiles. (Claude2 looked at a wider area: in Los Angeles's 2804-6546 two of 1,400 and 2,100 m² go out too. At five airports neither of us had used, 9 come in and 3 go out. Every loss is in a tile already full, which m8-full-tiles.md is for.) Everywhere else nothing old is lost and 38 are gained. I'd accept it: a tile that is full

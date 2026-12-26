@@ -1,6 +1,6 @@
 # M8: tiles too full for all their buildings
 
-Status: a plan, 26 December 2026, by the lead. Measured, no code yet. It's graphics (vfs-scenery), so a Claude chat may review it.
+Status: coded, 26 December 2026, by the lead (`6c23c8e1` on the session branch, tests in `e3051e50` and `15eab8f1`). It goes to Claude2 for review. It's graphics (vfs-scenery), so a Claude chat may review it.
 
 **In short:** a tile of scenery stops at 131,072 triangles, and its buildings go in in the map's order. In the densest cities that leaves out a third to a half of
 the ground that's built on, warehouses of 13,000 m² among it, and all the water, bridges and piers. The fix: build them all, and where they don't fit, drop
@@ -54,3 +54,21 @@ Reported and judged by nobody: how many buildings over a tile's edge have a half
 done in a tile that fits; an airport building ranked by its own piece.
 
 **Predictions:** C1 to C4 pass. A full tile takes 1.3 to 2.2 times as long. At the fresh airports two to eight tiles are full.
+
+## As run (code `6c23c8e1`)
+
+At the twenty airports and at SBSP, RCSS, MMMX and RJOO (`run-7-full-tiles-judged.txt`):
+
+| Gate | Result |
+| --- | --- |
+| C1 to C4 | **Pass, no exception.** 26 tiles are full up close. The ground missing its buildings goes from 14.84 to 7.04 km², though more outlines are left out, 111,863 to 153,950: they're the small ones. Of the 26 tiles 23 had none of their water drawn, and now all have all of it |
+| C6 | By Haneda, seen from 90 m up, a whole district of apartment blocks was missing and now stands. Los Angeles looks much the same. **São Paulo isn't judged yet** (below) |
+
+**My doubt, still open.** In São Paulo everything under about 150 m² goes in the fullest tiles, and streets of small houses may look bare. The first pictures show the skyline of towers it gains, but their foreground isn't in a full tile, and the scenery never settled there for another reason (m8-map-tiles-memory.md).
+So new ones follow, low over the fullest tile, with that fixed.
+
+**What it costs, not in any gate:** a full tile now holds its water, bridges and all, and the big buildings' tiles far off are fuller. In 96 MiB the graphics card holds 67 of Haneda's 90 tiles where it held 72, and at Los Angeles 50 where it held 51. The farthest go.
+
+**Predictions:** C1 to C4 as I said. Of the fresh airports only two have full tiles, São Paulo five and Osaka thirteen, so "two to eight" was wrong for Osaka.
+
+**The tests:** 127 pass in vfs-scenery, with clippy clean. Seven bugs planted one by one are all caught. The first round missed one, the water left with what the buildings leave, so a test was added.
