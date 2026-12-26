@@ -171,3 +171,48 @@ They'd say instead that each wheel is in the ground by its own strut's load, to 
 - **What's missing there is the brakes' push,** which begins at nothing in every start and builds as the tires take hold. By hand it's 54 N·m on the pitch, which is 0.0295 rad/s². So on a slope the test flies 2 s and holds the start to S1's limits, and it passes. **Whether that's good enough is the lead's to say.**
 - **S8 passes:** a hole under the CG or any wheel gives no answer, and past the loaded ground's edge `parked_at` gives the level start to the bit.
 - **Three tests of the app fail, the three listed under the gates, and no others** (198 pass). They hold the level start. They're left failing until the lead says they may change.
+
+## The gates as flown
+
+At `08ab2890`, `m8-runs/runway-attitude-gates.txt` and `runway-attitude-w2-w9.txt`. None of the flights paused.
+
+| Gate | What it did | Limit | |
+| --- | --- | --- | --- |
+| **S1,** 84 starts of the players' airplane | 0.115°, 0.32 mm | 0.2°, 2 mm | **passes** |
+| **S2,** 84 of M7's | 0.309°, 2.18 mm | 0.4°, 5 mm | **passes** |
+| **S3,** at the start itself | In balance on level ground; on a slope 0.026 to 0.030 rad/s² | 0.02 | **passes level, fails on a slope** (above) |
+| **S4,** the frozen flights | 8,715 checkpoints, `821a53d7…`, the same | To the bit | **passes** |
+| **S5,** W2 and W9 | None of 96 past the limits, no pause | As they were | **passes** |
+| **S6,** the formula's time | 0.013 ms on average, 0.12 ms at most | 1 ms, 5 ms | **passes** |
+| **S7,** a longer nose leg | 0.122°, 0.90 mm | S1's | **passes** |
+| **S8,** no ground under a wheel | The level start to the bit | To the bit | **passes** |
+| **S9,** asked twice, 42,000 times | The same | To the bit | **passes** |
+| **S10,** the ground read once | 0.000° and 0.47 mm apart | 0.05°, 1 mm | **passes** |
+| **S11,** 5 and 72 kg, level and sloping | 0.112°, 0.29 mm | S1's | **passes** |
+
+**The four planted bugs all fail,** cold and at idle: the pitch left out 5.26°, the CG's height left out 21.1 mm, the sign turned round 9.51°, and the slope left out 0.53°.
+
+**W2 and W9, against the lead's run of today's start on the same test.** The worst of 16 starts at each wind, in 30 s:
+
+| Wind | Players', level start | Players', now | M7's, level start | M7's, now |
+| --- | --- | --- | --- | --- |
+| 5 kt | 0.130 m, 0.22° | 0.031 m, 0.02° | 0.149 m, 0.01° | 0.003 m, 0.01° |
+| 10 kt | 0.132 m, 0.32° | 0.060 m, 0.04° | 0.152 m, 0.05° | 0.004 m, 0.01° |
+| 25 kt | 0.278 m, 0.92° | 0.258 m, 0.16° | 0.167 m, 0.51° | 0.026 m, 0.02° |
+| 40 kt, reported only | 0.591 m, 2.93° | 0.591 m, 1.78° | 0.493 m, 2.91° | 0.406 m, 0.07° |
+
+- **The 0.92° shrinks to 0.16°,** so the lead was right that it came from the weight coming down. What the players' airplane still does is what the lead's own table shows it doing once it has settled: 0.26 m and 0.16° at 25 kt. That's the old friction's creep.
+- **My calm-air prediction isn't judged:** the test has no calm row. At 5 kt M7's moves 3 mm and the players' 31 mm.
+- **S10 by hand was wrong:** I'd said 0.02°, and it's under 0.0005°. All three wheels move back together, so the height changes and the pitch doesn't.
+
+## The three tests that change (the lead's yes, 26 December; written before they're run)
+
+**The new assertion makes its own sums and doesn't call `standing`.** From the start's height and pitch it works out how far each wheel is in the ground, and then checks three things:
+
+1. The struts' loads add up to the weight, to 2.75 N. That's 0.01 mm on all three springs.
+2. Their moment about the CG is nothing, to what 0.01 mm on each spring comes to at its own distance.
+3. No strut is unloaded or past its travel.
+
+**A start that falls back to level must show.** It has no `flight_path`, and it keeps the old assertion, to 1e-9 m. At the built-in runways the count must be 0. At every airport of the database the exact number is asserted. **My prediction is 0 there too:** the start is 60 m along the runway or at least on it, where the runway's own patch gives the ground without any tiles.
+
+**The bench's shots 07 and 08 begin from these starts,** so their pictures may change. **My prediction:** both change by a few pixels around the airplane, which sits where it settles and not on its way down. The other ten are the same files.
