@@ -182,6 +182,32 @@ const PIECE_PIXELS: usize = 512;
 const EDGE_M: f32 = -5.0;
 const EDGE_TRENCH_M: f32 = 10.0;
 
+/// The pixels beside one more than `TRENCH_M` higher or lower, or beside one dropped.
+fn steep(heights: &[f32], dropped: &[bool]) -> Vec<usize> {
+    const N: usize = TILE_SIZE;
+    // A dropped pixel is a step from any kept one.
+    let kept: Vec<f32> =
+        heights.iter().zip(dropped).map(|(&h, &d)| if d { f32::INFINITY } else { h }).collect();
+    let mut steep = vec![false; N * N];
+    // Each pixel against the ones right of it, below it and below it to either side.
+    for (across, down) in [(1, 0), (0, 1), (1, 1), (-1, 1)] {
+        let (from, to) = (usize::from(across < 0), N - usize::from(across > 0));
+        for y in 0..N - down {
+            let row = y * N + from;
+            let other = ((y + down) * N + from).strict_add_signed(across);
+            let mut step = [false; N];
+            let step = &mut step[..to - from];
+            for ((s, a), b) in step.iter_mut().zip(&kept[row..]).zip(&kept[other..]) {
+                *s = (a - b).abs() > TRENCH_M;
+            }
+            for at in [row, other] {
+                steep[at..].iter_mut().zip(&*step).for_each(|(here, &s)| *here |= s);
+            }
+        }
+    }
+    (0..N * N).filter(|&i| steep[i]).collect()
+}
+
 /// Drops the holes that aren't needles, of a tile's kept pixels: trenches a pixel wide, less deep than a
 /// needle is high, and pits whose sides fall as a ramp does, where each pixel is its neighbours' median.
 /// Both are in Terrarium where a survey's missing heights were blended into the ground beside them
@@ -226,17 +252,23 @@ fn drop_holes(heights: &[f32], dropped: &mut [bool]) {
             over(a) && over(b) && a.max(b).is_finite() && !square(dx, -dy) && !square(-dx, dy)
         })
     };
-    let mut holes: Vec<usize> = (0..N * N)
+    // A trench's pixels and a pit's outer ones each lie beside a step or a pixel dropped, so those alone are
+    // looked at: most low ground has none.
+    let mut steep = steep(heights, dropped);
+    let mut holes: Vec<usize> = steep
+        .iter()
+        .copied()
         .filter(|&i| !dropped[i] && heights[i] < HOLE_M && in_trench(dropped, i, TRENCH_M))
         .collect();
     for &i in &holes {
         dropped[i] = true;
     }
-    // The pieces of ground wholly that low, each from its first pixel out.
+    steep.extend(holes.iter().flat_map(|&i| beside(i)));
+    // The pieces of ground wholly that low, each from one of those out.
     let kept = dropped.iter().filter(|&&d| !d).count();
     let mut seen = vec![false; N * N];
     let mut pits = Vec::new();
-    for first in 0..N * N {
+    for first in steep {
         if seen[first] || dropped[first] || heights[first] >= HOLE_M {
             continue;
         }
