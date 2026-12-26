@@ -175,7 +175,7 @@ At `9d8ec75b`, committed unread as `7432c539`. Run 194's rows come out the same.
 
 **So the rudder's shares from 180° in run 194 can't be used.** Its rows from 150° and the elevator's stand. The rudder's are run again after the repair.
 
-## The trial, exactly (26 December, 18:15 UTC, written before its code)
+## The trial, exactly (26 December, 18:04 UTC, written before its code)
 
 **A stands as the jump's repair, by the lead's ruling of 17:08.** So the section is tried on A, in test builds only. Everything above stays as agreed. This says how it's switched on, what each run is, and what I expect.
 
