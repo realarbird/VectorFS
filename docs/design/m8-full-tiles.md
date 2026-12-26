@@ -27,6 +27,8 @@ three tiles, and all their water. In the sixth, at Kennedy, 2 pieces of water of
 1. **The mesher builds every building,** as if there were room for four times the cap.
 2. **If they come to more than the cap less 8,192 triangles, the smallest are dropped until they don't.** Smallest by the ground they stand on, an airport building by
    the whole's (m8-airport-buildings.md). The rest stay in the map's order. 8,192 is the room that roof dressing already leaves for water, bridges and piers.
+   **Added while coding, before any gate ran:** a second cap stands behind the first. A tile may have 65,536 corners in all, and 8,000,000 checks of one edge against another, shared by its
+   buildings, piers and water. Two of Haneda's tiles have 72,574 and 95,914 corners. The buildings get four times both, and the piers and water both afresh. A new test found it.
 3. **A tile that fits isn't touched.** A tile between the two, whose buildings fit and leave less than 8,192, loses some sheds and gets its water back.
 
 Up close and far off the same way.
