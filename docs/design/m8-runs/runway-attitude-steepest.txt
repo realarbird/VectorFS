@@ -1,0 +1,36 @@
+# command: cargo test --release --locked -p vfs-sim --test runway_standing the_steepest_runway_starts -- --exact --ignored --nocapture
+# on: a7cd0b24, started 03:57 UTC
+    Finished `release` profile [optimized + debuginfo] target(s) in 8.45s
+     Running tests/runway_standing.rs (.cache/runtime/target/claude2/release/deps/runway_standing-e91c3dec19f5ac6e)
+
+running 1 test
+33868 runway starts
+steeper than 0.5°: 4707
+steeper than 1°: 1343
+steeper than 2°: 224
+steeper than 5°: 14
+ID-0280 29A, the players', ColdAndDark: fuel 144.000 kg, lat -4.3950°; ground nose +0.25362 left -0.01984 right -0.01948 m; first 2 s: pitch -0.225 to +0.000°, height +0.0000 to +0.0014 m; 10 to 15 s: pitch +6.2862 ± 0.0035°, height 1.31038 ± 0.00001 m
+ID-0280 29A, along +9.501°, ColdAndDark: 0.225° and 1.43 mm in the first 2 s
+ID-0280 29A, the players', Running: fuel 143.980 kg, lat -4.3951°; ground nose +0.25409 left -0.01921 right -0.01891 m; first 2 s: pitch -0.253 to +0.196°, height -0.0003 to +0.0016 m; 10 to 15 s: pitch +6.4078 ± 0.0719°, height 1.31001 ± 0.00029 m
+ID-0280 29A, along +9.501°, Running: 0.253° and 1.57 mm in the first 2 s
+ID-0280 07D, the players', ColdAndDark: fuel 144.000 kg, lat -4.3956°; ground nose -0.18909 left +0.08132 right +0.08099 m; first 2 s: pitch -0.005 to +0.226°, height -0.0001 to +0.0007 m; 10 to 15 s: pitch -14.0200 ± 0.0032°, height 1.31367 ± 0.00003 m
+ID-0280 07D, along -9.501°, ColdAndDark: 0.226° and 0.67 mm in the first 2 s
+ID-0280 07D, the players', Running: fuel 143.980 kg, lat -4.3956°; ground nose -0.18917 left +0.08212 right +0.08007 m; first 2 s: pitch +0.000 to +0.218°, height -0.0001 to +0.0005 m; 10 to 15 s: pitch -14.0024 ± 0.0081°, height 1.31352 ± 0.00006 m
+ID-0280 07D, along -9.501°, Running: 0.218° and 0.54 mm in the first 2 s
+MMCG 04, the players', ColdAndDark: fuel 144.000 kg, lat 30.4002°; ground nose -0.15128 left +0.06030 right +0.05636 m; first 2 s: pitch -0.059 to +0.136°, height -0.0001 to +0.0006 m; 10 to 15 s: pitch -11.8402 ± 0.0000°, height 1.30806 ± 0.00000 m
+MMCG 04, along -7.314°, ColdAndDark: 0.136° and 0.55 mm in the first 2 s
+MMCG 04, the players', Running: fuel 143.979 kg, lat 30.4002°; ground nose -0.15111 left +0.06038 right +0.05644 m; first 2 s: pitch -0.130 to +0.128°, height -0.0001 to +0.0008 m; 10 to 15 s: pitch -11.8684 ± 0.0726°, height 1.30808 ± 0.00025 m
+MMCG 04, along -7.314°, Running: 0.130° and 0.76 mm in the first 2 s
+VNLK 24, the players', ColdAndDark: fuel 144.000 kg, lat 27.6878°; ground nose -0.14156 left +0.05169 right +0.05204 m; first 2 s: pitch -0.051 to +0.114°, height -0.0001 to +0.0005 m; 10 to 15 s: pitch -11.2204 ± 0.0000°, height 1.30596 ± 0.00000 m
+VNLK 24, along -6.770°, ColdAndDark: 0.114° and 0.49 mm in the first 2 s
+VNLK 24, the players', Running: fuel 143.980 kg, lat 27.6878°; ground nose -0.14141 left +0.05182 right +0.05216 m; first 2 s: pitch -0.121 to +0.108°, height -0.0001 to +0.0007 m; 10 to 15 s: pitch -11.2487 ± 0.0622°, height 1.30599 ± 0.00021 m
+VNLK 24, along -6.770°, Running: 0.121° and 0.66 mm in the first 2 s
+VNLK 06, the players', ColdAndDark: fuel 144.000 kg, lat 27.6860°; ground nose +0.17478 left -0.02004 right -0.02040 m; first 2 s: pitch -0.112 to +0.047°, height +0.0000 to +0.0007 m; 10 to 15 s: pitch +3.4707 ± 0.0000°, height 1.30304 ± 0.00000 m
+VNLK 06, along +6.770°, ColdAndDark: 0.112° and 0.66 mm in the first 2 s
+VNLK 06, the players', Running: fuel 143.980 kg, lat 27.6860°; ground nose +0.17471 left -0.02011 right -0.02047 m; first 2 s: pitch -0.127 to +0.012°, height +0.0000 to +0.0008 m; 10 to 15 s: pitch +3.4462 ± 0.0634°, height 1.30307 ± 0.00025 m
+VNLK 06, along +6.770°, Running: 0.127° and 0.77 mm in the first 2 s
+test the_steepest_runway_starts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 49.91s
+
+# exit 0, ended 03:58 UTC
