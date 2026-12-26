@@ -1288,20 +1288,20 @@ mod tests {
         std::fs::write(common_kit_dir.join("common_windsock.glb"), &glb).unwrap();
 
         let view_layout = capture.renderer_mut().view_layout().clone();
-        let kbos = find_airport("KBOS").unwrap();
-        // Featured table airport KBOS stays off Tier 2 -> Ok(None).
-        let kbos_kit = AirportKit::for_airport_in(
+        let kjfk = find_airport("KJFK").unwrap();
+        // Featured table airport KJFK stays off Tier 2 -> Ok(None).
+        let kjfk_kit = AirportKit::for_airport_in(
             capture.gpu(),
             &view_layout,
             dir.clone(),
-            &kbos,
+            &kjfk,
             None,
             &[],
             true,
             |_| {},
         )
         .unwrap();
-        assert!(kbos_kit.is_none(), "featured KBOS must stay off Tier 2");
+        assert!(kjfk_kit.is_none(), "featured KJFK must stay off Tier 2");
 
         // Non-featured airport with real runway geometry: unsettled returns Ok(None).
         let mut non_featured = find_airport("KJAC").unwrap();
@@ -1339,7 +1339,7 @@ mod tests {
         assert_eq!(kit.loaded_count(), 1);
         assert_eq!(kit.expected_count, 2);
         assert_eq!(kit.exclusion_polygons(&non_featured).len(), 1);
-        assert!(kit.exclusion_polygons(&kbos).is_empty());
+        assert!(kit.exclusion_polygons(&kjfk).is_empty());
 
         let dem: Arc<dyn TerrainSampler> =
             Arc::new(ConstantSampler { height_ellipsoid: 1950.0, quality: TerrainQuality::Dem });
@@ -1725,15 +1725,18 @@ mod tests {
         assert!(!place(&mut kit, renderer, &other, None));
         assert_eq!(loaded(&kit), None);
 
-        // Back again, and to one of the six that has none yet.
+        // Back again, to Boston and its own eight windsocks, and to one of the six that has none yet.
         kit.move_to(gpu, renderer, assets.root(), &kjac);
         kit.begin(&kjac);
         assert_eq!(loaded(&kit), Some(("KJAC", 7)));
-        let kbos = find_airport("KBOS").unwrap();
-        kit.move_to(gpu, renderer, assets.root(), &kbos);
-        kit.begin(&kbos);
-        assert!(!place(&mut kit, renderer, &kbos, None));
-        assert_eq!(loaded(&kit), None);
+        for (icao, has) in [("KBOS", Some(("KBOS", 8))), ("KJFK", None)] {
+            let airport = find_airport(icao).unwrap();
+            kit.move_to(gpu, renderer, assets.root(), &airport);
+            kit.begin(&airport);
+            assert!(!place(&mut kit, renderer, &airport, None));
+            assert_eq!(loaded(&kit), has);
+            assert!(kit.kit.iter().flat_map(|kit| &kit.structures).all(KitStructure::has_windsock));
+        }
     }
 
     #[test]

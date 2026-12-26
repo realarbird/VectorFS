@@ -30,6 +30,8 @@ pub use crate::kit_procedural::{
 
 /// Embedded reference layout for Jackson Hole Airport (`assets-src/airports/KJAC/layout.toml`).
 pub const KJAC_LAYOUT_TOML: &str = include_str!("../../../assets-src/airports/KJAC/layout.toml");
+/// Boston Logan's layout: its windsocks, where they stand (docs/design/m8-airport-buildings.md, part B).
+const KBOS_LAYOUT_TOML: &str = include_str!("../../../assets-src/airports/KBOS/layout.toml");
 
 /// Maximum spacing between surface height samples across a structure footprint, in metres.
 const FOOTPRINT_SAMPLE_STEP_M: f64 = 0.5;
@@ -208,10 +210,12 @@ impl StructureSpec {
     }
 }
 
-/// Returns the embedded curated [`Layout`] for `icao` if one exists (`KJAC` today; featured Tier 1
-/// hubs are added one by one in Step 6c), or `Ok(None)` when `icao` has no curated layout.
+/// Returns the embedded curated [`Layout`] for `icao` if one exists (`KJAC` and `KBOS` today; the other
+/// featured Tier 1 hubs are added one by one in Step 6c), or `Ok(None)` when `icao` has no curated layout.
 pub fn layout_for(icao: &str) -> Result<Option<Layout>, KitError> {
-    if icao.eq_ignore_ascii_case("KJAC") { Ok(Some(Layout::kjac()?)) } else { Ok(None) }
+    let curated = [("KJAC", KJAC_LAYOUT_TOML), ("KBOS", KBOS_LAYOUT_TOML)];
+    let toml = curated.into_iter().find(|(of, _)| icao.eq_ignore_ascii_case(of));
+    toml.map(|(_, toml)| Layout::from_toml(toml)).transpose()
 }
 
 impl Layout {
@@ -1871,7 +1875,7 @@ mod tests {
 
         let (kjac, surface) = kjac_world_surface();
         let layout_b = layout_for("KJAC").expect("layout_for KJAC").expect("KJAC has layout");
-        assert!(layout_for("KBOS").expect("layout_for KBOS").is_none());
+        assert!(layout_for("KJFK").expect("layout_for KJFK").is_none());
 
         let (_frame_b, placed_b) =
             place_kit(&layout_b, &kjac, surface.as_ref(), Path::new("/assets")).expect("place_kit");
@@ -1948,6 +1952,29 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// Logan's layout names the catalogue's runway where it is, and holds its eight windsocks.
+    #[test]
+    fn logan_s_layout_has_its_runway_and_eight_windsocks() {
+        let kbos = find_airport("KBOS").expect("KBOS in catalogue");
+        let layout = layout_for("kbos").expect("Logan's layout reads").expect("Logan has a layout");
+        let frame =
+            RunwayFrame::from_catalogue(&kbos, &layout.runway.id_primary, &layout.runway.id_reciprocal)
+                .expect("its runway");
+        let [north, east] = metres_per_radian(frame.mid_lat_rad);
+        let off = ((layout.datum_lat_deg * DEG - frame.mid_lat_rad) * north)
+            .hypot((layout.datum_lon_deg * DEG - frame.mid_lon_rad) * east);
+        assert!(off < 1.0, "the datum is {off} m from the runway's middle");
+        assert!((layout.runway_true_heading_deg - frame.heading_rad / DEG).abs() < 0.1);
+        assert!((layout.runway.length_m - frame.length_m).abs() < 1.0);
+        assert!((layout.runway.width_m - frame.width_m).abs() < 0.1);
+
+        assert_eq!(layout.structures.len(), 8);
+        for spec in &layout.structures {
+            assert_eq!(spec.kit_glb, "common/kit/common_windsock.glb");
+            assert_eq!(spec.emission_profile, Some(EmissionProfile::Windsock));
         }
     }
 

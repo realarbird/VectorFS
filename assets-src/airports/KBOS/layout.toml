@@ -1,0 +1,120 @@
+# Boston Logan International (KBOS): the airfield fixtures the map tiles leave out
+# (docs/design/m8-airport-buildings.md, part B). The terminals, hangars and the control tower are the
+# map's own, dressed by vfs-scenery.
+#
+# Each windsock stands where OpenStreetMap maps it, by the node in its id: read 26 December 2026,
+# (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright. They're lighted, as
+# 14 CFR 139.323 asks of an airport open to airlines at night. Their heading is only the mast's: the wind
+# turns the sock.
+
+# The runway is the catalogue's (OurAirports), its middle the datum.
+schema_version = 2
+icao = "KBOS"
+name = "General Edward Lawrence Logan International Airport"
+region = "US-MA"
+datum_lat_deg = 42.3644485
+datum_lon_deg = -71.0047493
+datum_elevation_m = 4.88
+runway_true_heading_deg = 135.29
+
+[runway]
+id_primary = "15R"
+id_reciprocal = "33L"
+length_m = 3079.2
+width_m = 45.72
+
+[[structures]]
+id = "kbos_windsock_12102834414"
+kit_glb = "common/kit/common_windsock.glb"
+label = "Windsock (OpenStreetMap node 12102834414)"
+lat_deg = 42.35555
+lon_deg = -70.994363
+heading_true_deg = 0.0
+footprint_x_m = 6.0
+footprint_z_m = 4.2
+height_y_m = 6.8
+emission_profile = "windsock"
+
+[[structures]]
+id = "kbos_windsock_12102834415"
+kit_glb = "common/kit/common_windsock.glb"
+label = "Windsock (OpenStreetMap node 12102834415)"
+lat_deg = 42.355161
+lon_deg = -71.011019
+heading_true_deg = 0.0
+footprint_x_m = 6.0
+footprint_z_m = 4.2
+height_y_m = 6.8
+emission_profile = "windsock"
+
+[[structures]]
+id = "kbos_windsock_12102834417"
+kit_glb = "common/kit/common_windsock.glb"
+label = "Windsock (OpenStreetMap node 12102834417)"
+lat_deg = 42.349091
+lon_deg = -71.010736
+heading_true_deg = 0.0
+footprint_x_m = 6.0
+footprint_z_m = 4.2
+height_y_m = 6.8
+emission_profile = "windsock"
+
+[[structures]]
+id = "kbos_windsock_12102834418"
+kit_glb = "common/kit/common_windsock.glb"
+label = "Windsock (OpenStreetMap node 12102834418)"
+lat_deg = 42.376473
+lon_deg = -71.004391
+heading_true_deg = 0.0
+footprint_x_m = 6.0
+footprint_z_m = 4.2
+height_y_m = 6.8
+emission_profile = "windsock"
+
+[[structures]]
+id = "kbos_windsock_12102834419"
+kit_glb = "common/kit/common_windsock.glb"
+label = "Windsock (OpenStreetMap node 12102834419)"
+lat_deg = 42.374032
+lon_deg = -71.002891
+heading_true_deg = 0.0
+footprint_x_m = 6.0
+footprint_z_m = 4.2
+height_y_m = 6.8
+emission_profile = "windsock"
+
+[[structures]]
+id = "kbos_windsock_12102834420"
+kit_glb = "common/kit/common_windsock.glb"
+label = "Windsock (OpenStreetMap node 12102834420)"
+lat_deg = 42.37094
+lon_deg = -71.014507
+heading_true_deg = 0.0
+footprint_x_m = 6.0
+footprint_z_m = 4.2
+height_y_m = 6.8
+emission_profile = "windsock"
+
+[[structures]]
+id = "kbos_windsock_12102834427"
+kit_glb = "common/kit/common_windsock.glb"
+label = "Windsock (OpenStreetMap node 12102834427)"
+lat_deg = 42.36056
+lon_deg = -70.990402
+heading_true_deg = 0.0
+footprint_x_m = 6.0
+footprint_z_m = 4.2
+height_y_m = 6.8
+emission_profile = "windsock"
+
+[[structures]]
+id = "kbos_windsock_12108741018"
+kit_glb = "common/kit/common_windsock.glb"
+label = "Windsock (OpenStreetMap node 12108741018)"
+lat_deg = 42.371789
+lon_deg = -71.004625
+heading_true_deg = 0.0
+footprint_x_m = 6.0
+footprint_z_m = 4.2
+height_y_m = 6.8
+emission_profile = "windsock"

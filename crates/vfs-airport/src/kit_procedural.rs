@@ -673,6 +673,51 @@ mod tests {
     use super::*;
     use vfs_world::catalogue::catalogue;
 
+    /// How far each of Logan's windsocks stands from the nearest runway's shoulder and pavement, metres.
+    fn logan_s_windsocks(pavement: Option<&PavementLayout>) -> Vec<(String, f64, f64)> {
+        let kbos = vfs_world::airports::find_airport("KBOS").unwrap();
+        let layout = crate::kit::layout_for("KBOS").unwrap().expect("Logan has a layout");
+        let (_, obstacles) = ProjectedObstacles::build(&kbos, pavement.map(PavementObstacles::from), &[])
+            .expect("Logan's runways");
+        let footprints = layout.structure_footprints(&kbos, 0.0).unwrap();
+        let of = |f: &crate::kit::StructureFootprint| {
+            let quad = f.corners.map(|(lat, lon)| obstacles.project(lat, lon));
+            let clear =
+                (obstacles.min_runway_strip_clearance(&quad), obstacles.min_pavement_clearance(&quad));
+            println!("{}: {:.1} m from a runway's shoulder, {:.1} m from pavement", f.id, clear.0, clear.1);
+            (f.id.clone(), clear.0, clear.1)
+        };
+        footprints.iter().map(of).collect()
+    }
+
+    /// Gate B1 of m8-airport-buildings.md, its runways: each windsock of Logan's stands clear of them all.
+    #[test]
+    fn logan_s_windsocks_stand_clear_of_every_runway() {
+        let clear = logan_s_windsocks(None);
+        assert_eq!(clear.len(), 8);
+        assert!(clear.iter().all(|(_, runway, _)| *runway > 0.0), "{clear:?}");
+    }
+
+    /// Gate B1, its pavement: each stands clear of the taxiways and aprons that the map gives too.
+    #[test]
+    #[ignore = "reads KBOS's tiles from VFS_PAVEMENT_TILES"]
+    fn logan_s_windsocks_stand_clear_of_the_generated_pavement() {
+        use vfs_world::pavement::{area, generate};
+        use vfs_world::vector::decode_tile;
+        let kbos = vfs_world::airports::find_airport("KBOS").unwrap();
+        let dir = std::env::var("VFS_PAVEMENT_TILES").expect("VFS_PAVEMENT_TILES names the tiles' directory");
+        let read = |k: vfs_world::tiles::TileKey| {
+            let bytes = std::fs::read(format!("{dir}/KBOS/{}_{}.pbf", k.x, k.y)).expect("a cached tile");
+            decode_tile(k, "test", &bytes).unwrap()
+        };
+        let tiles: Vec<_> = area(&kbos).unwrap().into_iter().map(read).collect();
+        let generated = generate(&kbos, &tiles.iter().collect::<Vec<_>>()).unwrap();
+        let layout = PavementLayout::generated(&kbos, &generated).unwrap();
+        assert!(!layout.taxiways().is_empty() && !layout.aprons().is_empty());
+        let clear = logan_s_windsocks(Some(&layout));
+        assert!(clear.iter().all(|(_, _, pavement)| *pavement > 0.0), "{clear:?}");
+    }
+
     /// Every airport there is to fly from: a windsock at each, and a beacon where there are lights,
     /// but for a lit airport in the FAA's list that it gives no beacon.
     #[test]
