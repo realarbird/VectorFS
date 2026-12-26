@@ -1,0 +1,37 @@
+# Full tiles and what's still refused at the four fresh airports: 71639862, then 4383dcb7's mesher
+== after
+FULL KLAX 2805-6547 drawn 5617 no room 1667
+FULL KLAX 2805-6548 drawn 5828 no room 1592
+FULL RJTT 14551-6457 drawn 7768 no room 5819
+FULL RJTT 14551-6458 drawn 7755 no room 10173
+FRESH KDFW buildings 18189 refused 0
+FRESH KSEA buildings 13055 refused 0
+FRESH LFPG buildings 5872 refused 0
+FRESH WSSS buildings 5730 refused 0
+test tests::who_gives_way ... ok
+
+== before
+FULL KLAX 2805-6547 drawn 5617 no room 1663
+FULL KLAX 2805-6548 drawn 5831 no room 1588
+FULL RJTT 14551-6457 drawn 7769 no room 5816
+FULL RJTT 14551-6458 drawn 7755 no room 10172
+FRESH KDFW buildings 18189 refused 0
+REFUSED KSEA 2624-5733 Some(93979770) part 1317
+REFUSED KSEA 2624-5734 Some(23997610) part 747
+FRESH KSEA buildings 13055 refused 2
+FRESH LFPG buildings 5872 refused 0
+REFUSED WSSS 12923-8129 Some(119962640) part 26
+REFUSED WSSS 12923-8130 Some(38853410) part 3
+REFUSED WSSS 12923-8130 Some(38853360) part 0
+REFUSED WSSS 12923-8130 Some(159977330) part 2
+REFUSED WSSS 12923-8130 Some(119962600) part 2
+REFUSED WSSS 12923-8130 Some(119962600) part 85
+REFUSED WSSS 12923-8131 Some(191694800) part 6
+FRESH WSSS buildings 5730 refused 7
+test tests::who_gives_way ... ok
+
+== parts drawn, after against before
+2805-6547 gained 0 lost 0
+2805-6548 gained 1 lost 4
+14551-6457 gained 2 lost 3
+14551-6458 gained 0 lost 0

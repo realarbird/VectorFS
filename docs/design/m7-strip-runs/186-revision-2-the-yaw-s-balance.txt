@@ -1,0 +1,24 @@
+# command: cargo test --release --locked -p vfs-sim --lib revision_2_where_the_yaw_balances -- --ignored --nocapture
+# on: a24635eb
+
+running 1 test
+with the tables, flight 90, throttle 0.57: balances at 15.1°
+    C_n at every 5° of sideslip from 0: -0.0171 -0.0116 -0.0062 -0.0001 +0.0056 +0.0086 +0.0098 +0.0034 +0.0043 +0.0079 +0.0104 +0.0137 +0.0178
+with the tables, flight 90, idle: balances at 14.0°, 25.0°, 30.2°
+    C_n at every 5° of sideslip from 0: -0.0120 -0.0074 -0.0042 +0.0008 +0.0059 -0.0000 -0.0000 +0.0010 +0.0020 +0.0036 +0.0061 +0.0093 +0.0134
+with the tables, flight 90, full: balances at 16.4°
+    C_n at every 5° of sideslip from 0: -0.0211 -0.0151 -0.0081 -0.0027 +0.0050 +0.0093 +0.0121 +0.0150 +0.0115 +0.0075 +0.0124 +0.0171 +0.0213
+with the tables, K2's skid: balances at 34.3°
+    C_n at every 5° of sideslip from 0: -0.0322 -0.0284 -0.0244 -0.0200 -0.0139 -0.0082 -0.0032 +0.0004 +0.0047 +0.0106 +0.0159 +0.0197 +0.0191
+without them, flight 90, throttle 0.57: balances at 8.1°
+    C_n at every 5° of sideslip from 0: -0.0170 -0.0052 +0.0042 +0.0150 +0.0254 +0.0298 +0.0330 +0.0284 +0.0266 +0.0294 +0.0325 +0.0355 +0.0385
+without them, flight 90, idle: balances at 6.8°
+    C_n at every 5° of sideslip from 0: -0.0120 -0.0025 +0.0063 +0.0150 +0.0232 +0.0182 +0.0175 +0.0192 +0.0221 +0.0252 +0.0283 +0.0314 +0.0344
+without them, flight 90, full: balances at 8.9°
+    C_n at every 5° of sideslip from 0: -0.0210 -0.0081 +0.0024 +0.0147 +0.0255 +0.0324 +0.0366 +0.0416 +0.0448 +0.0365 +0.0362 +0.0390 +0.0418
+without them, K2's skid: balances at 14.6°
+    C_n at every 5° of sideslip from 0: -0.0374 -0.0246 -0.0100 +0.0009 +0.0148 +0.0227 +0.0287 +0.0365 +0.0438 +0.0507 +0.0531 +0.0571 +0.0608
+test strips::spin_entries::skid::revision_2_where_the_yaw_balances ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 653 filtered out; finished in 1.30s
+

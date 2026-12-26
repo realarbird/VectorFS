@@ -1,0 +1,24 @@
+# command: cargo test --release --locked -p vfs-sim --lib a_surface_against_its_section_past_90 -- --ignored --nocapture
+# on: 32968445, started 23:04 UTC
+
+running 1 test
+the force along the normal over the section's; the surface's own flow, m/s, + where it adds
+  the tail, α 30°: today's  -287.9 N (1.00), -1.58; A  -287.9 N (1.00), -1.58; B  -287.9 N (1.00), -1.58; the section  -287.9 N (1.00), -1.58
+  the tail, α 60°: today's  -465.0 N (1.00), -1.64; A  -465.0 N (1.00), -1.64; B  -465.0 N (1.00), -1.64; the section  -465.0 N (1.00), -1.64
+  the tail, α 100°: today's  -564.7 N (0.78), -1.64; A  -569.1 N (0.78), -1.59; B  -586.7 N (0.81), -1.40; the section  -725.7 N (1.00), +0.00
+  the tail, α 120°: today's  -510.9 N (0.78), -1.64; A  -543.8 N (0.83), -1.23; B  -688.2 N (1.05), +0.35; the section  -653.8 N (1.00), +0.00
+  the tail, α 135°: today's  -424.7 N (0.78), -1.64; A  -482.7 N (0.88), -0.82; B  -663.4 N (1.21), +1.30; the section  -547.3 N (1.00), +0.00
+  the tail, α 150°: today's  -299.8 N (0.74), -1.63; A  -375.6 N (0.93), -0.41; B  -492.6 N (1.22), +1.21; the section  -403.4 N (1.00), +0.00
+  the tail, α 165°: today's  -140.6 N (0.61), -1.63; A  -225.4 N (0.97), -0.11; B  -279.7 N (1.21), +0.79; the section  -231.8 N (1.00), +0.00
+  the wing, α 30°: today's -1989.1 N (1.00), -0.99; A -1989.1 N (1.00), -0.99; B -1989.1 N (1.00), -0.99; the section -1989.1 N (1.00), -0.99
+  the wing, α 60°: today's -2638.6 N (1.00), -1.03; A -2638.6 N (1.00), -1.03; B -2638.6 N (1.00), -1.03; the section -2638.6 N (1.00), -1.03
+  the wing, α 100°: today's -2781.8 N (0.86), -1.03; A -2794.2 N (0.87), -1.00; B -2845.3 N (0.88), -0.87; the section -3227.9 N (1.00), +0.00
+  the wing, α 120°: today's -2427.3 N (0.86), -1.03; A -2520.0 N (0.89), -0.77; B -2891.4 N (1.02), +0.16; the section -2823.6 N (1.00), +0.00
+  the wing, α 135°: today's -1953.3 N (0.85), -1.03; A -2115.4 N (0.92), -0.51; B -2544.0 N (1.11), +0.66; the section -2293.0 N (1.00), +0.00
+  the wing, α 150°: today's -1318.6 N (0.82), -1.03; A -1529.3 N (0.95), -0.26; B -1784.3 N (1.11), +0.57; the section -1605.0 N (1.00), +0.00
+  the wing, α 165°: today's  -553.5 N (0.69), -1.03; A  -788.7 N (0.98), -0.07; B  -891.1 N (1.11), +0.33; the section  -806.1 N (1.00), +0.00
+test strips::jump_180::a_surface_against_its_section_past_90 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 682 filtered out; finished in 0.01s
+
+# exit 0

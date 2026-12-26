@@ -6,8 +6,6 @@ use vfs_core::math::{Vec3, add, clamp, cross, dot, scale, sub};
 use super::evaluate::Commands;
 use super::geometry::{Strip, System, length};
 use super::section::{Coefficients, ControlTerms, Polar, SectionSettings, table};
-#[cfg(test)]
-use vfs_core::flight_model::StripControl;
 
 /// B's update count is at most this, so its set history has a fixed size: item 5's K_B of 16
 /// for frozen B, 24 for B as proposed (m7-strip-b.md, proposal 1).
@@ -251,8 +249,8 @@ pub(crate) fn flow(s: &Strip, v: Vec3, epsilon: Option<f64>) -> (f64, f64, f64) 
 }
 
 /// A strip's control terms at `commands` (item 3): each control's
-/// share × angle_per_command × command × factor(δ), the flaps' cl_max increment and its angle,
-/// and Glauert's moment × share × factor(δ) × δ, with δ = deflection_per_command × command.
+/// share × angle_per_command × command × factor(δ), the flaps' cl_max increment, the other
+/// controls' change of the section's limits, the stalls' angles moved by them, and Glauert's moment × share × factor(δ) × δ, with δ = deflection_per_command × command.
 pub(crate) fn control_terms(system: &System, s: &Strip, polar: &Polar, commands: &Commands) -> ControlTerms {
     let mut t = ControlTerms::default();
     for &(c, share) in &s.controls {
@@ -263,49 +261,19 @@ pub(crate) fn control_terms(system: &System, s: &Strip, polar: &Polar, commands:
         t.angle += share * control.angle_per_command * command * factor;
         t.cl_max_increment += share * table(&control.cl_max_increment, delta, 0.0);
         t.moment += control.glauert * share * factor * delta;
-        #[cfg(test)]
-        {
-            let angle = control.angle_per_command * command;
-            t.cl_max_increment += share * at_stall::increment(control.kind, angle, delta);
+        let [with, against] = control.limit.each_ref().map(|change| share * table(change, delta.abs(), 0.0));
+        // A positive deflection raises cl, so it's with positive lift and against negative.
+        if delta > 0.0 {
+            t.upper += with;
+            t.lower -= against;
+        } else {
+            t.upper += against;
+            t.lower -= with;
         }
     }
-    t.angle_shift = t.cl_max_increment / polar.lift_slope;
+    t.angle_shift = (t.cl_max_increment + t.upper) / polar.lift_slope;
+    t.lower_shift = t.lower / polar.lift_slope;
     t
-}
-
-/// The trial rule of m7-controls-at-the-stall.md: what the ailerons and the elevator do to their
-/// section's maximum lift. Off, unless a test asks. It takes the lift to point the way a positive
-/// angle has it.
-#[cfg(test)]
-pub(crate) mod at_stall {
-    use super::{StripControl, table};
-    use vfs_core::math::DEG;
-
-    thread_local! {
-        pub(crate) static ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
-
-    /// The change of c_l,max every 5° from 0 to 30°, with the lift and against it.
-    const AILERONS: [[f64; 7]; 2] =
-        [[0.0, 0.138, 0.247, 0.315, 0.465, 0.517, 0.525], [0.0, 0.155, 0.351, 0.512, 0.672, 0.760, 0.646]];
-    const ELEVATOR: [[f64; 7]; 2] =
-        [[0.0, 0.080, 0.212, 0.245, 0.363, 0.450, 0.478], [0.0, 0.177, 0.367, 0.549, 0.758, 1.072, 0.849]];
-
-    /// `angle` is what the control adds to its section's angle, for its sign.
-    pub(super) fn increment(kind: StripControl, angle: f64, delta: f64) -> f64 {
-        let rows = match kind {
-            StripControl::Aileron => AILERONS,
-            StripControl::Elevator => ELEVATOR,
-            _ => return 0.0,
-        };
-        if !ON.with(std::cell::Cell::get) || angle == 0.0 {
-            return 0.0;
-        }
-        let row = rows[usize::from(angle < 0.0)];
-        let points: Vec<[f64; 2]> =
-            row.iter().zip(0..).map(|(v, k)| [5.0 * f64::from(k) * DEG, *v]).collect();
-        table(&points, delta.abs(), 0.0).copysign(angle)
-    }
 }
 
 /// The evaluation-fixed parts of one solve.
@@ -354,9 +322,16 @@ impl Context<'_> {
                 per_cl,
                 k,
                 line: p.lift_slope * angle,
-                cap_max: p.cl_max + w.terms[i].cl_max_increment,
-                cap_min: p.cl_min,
+                cap_max: p.cl_max + w.terms[i].cl_max_increment + w.terms[i].upper,
+                cap_min: p.cl_min + w.terms[i].lower,
             };
+            // The repairs of the jump at 180° on trial (m7-jump-at-180.md, A and B).
+            #[cfg(test)]
+            {
+                let (terms, l) = (&w.terms[i], &mut w.lines[i]);
+                let own = || p.section(alpha + (s.incidence + terms.angle), terms, self.section).cl;
+                [l.cap_min, l.cap_max] = self.section.past_90.limits(alpha, [l.cap_min, l.cap_max], own);
+            }
             for j in 0..n {
                 let delta = if i == j { 1.0 } else { 0.0 };
                 w.matrix[i * n + j] = delta + k * dot(w.influence[i * n + j], s.normal);
@@ -392,7 +367,7 @@ impl Context<'_> {
             w.alpha_e[i] = alpha_e;
             w.coefficients[i] = c;
             w.g[i] = if den > 0.0 { 0.5 * s.chord * speed * speed * c.cl / den } else { 0.0 };
-            let out = !p.attached(alpha_e, w.terms[i].angle_shift);
+            let out = !p.attached(alpha_e, &w.terms[i]);
             w.sets[row * n + i] = i8::from(out);
             outside += u32::from(out);
         }

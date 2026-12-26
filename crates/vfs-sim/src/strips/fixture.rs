@@ -146,6 +146,7 @@ fn control(
         angle_per_command_rad: tau * deflection,
         large_deflection: large,
         cl_max_increment: increment,
+        lift_limit_change: Vec::new(),
     }
 }
 
@@ -263,10 +264,14 @@ pub(crate) fn definition(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDe
             drag_area_m2: 0.25,
             drag_point_m: [-1.0, 0.0, 0.0],
             wing_height_roll_per_rad: 0.05,
+            side_force_per_rad: Vec::new(),
+            side_force_point_m: None,
+            yaw_per_rad: Vec::new(),
         },
         interference: WingBodyInterferenceDefinition {
             fuselage_half_width_m: 0.5,
             fin_sideslip_factor: 0.86,
+            fin_sideslip_fade: Vec::new(),
         },
         stall_warning: StallWarningDefinition {
             surface: "wing-right".into(),
@@ -465,10 +470,14 @@ pub(crate) fn swept(wing: u32, tail: u32, fin: u32) -> (StripAerodynamicsDefinit
             drag_area_m2: 0.31,
             drag_point_m: [-0.8, 0.0, 0.1],
             wing_height_roll_per_rad: 0.04,
+            side_force_per_rad: Vec::new(),
+            side_force_point_m: None,
+            yaw_per_rad: Vec::new(),
         },
         interference: WingBodyInterferenceDefinition {
             fuselage_half_width_m: 0.62,
             fin_sideslip_factor: 0.9,
+            fin_sideslip_fade: Vec::new(),
         },
         // At the left half's tip, so the last strip takes it.
         stall_warning: StallWarningDefinition {

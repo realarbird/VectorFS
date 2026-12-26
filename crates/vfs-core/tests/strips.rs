@@ -22,6 +22,7 @@ fn control(control: StripControl, sign: f64) -> ControlSpanDefinition {
         angle_per_command_rad: sign * (0.1 + 0.2),
         large_deflection: if trim { vec![] } else { vec![[-0.5, 0.9], [0.0, 1.0], [0.5, 1.0 / 3.0]] },
         cl_max_increment: if control == StripControl::Flaps { vec![[0.0, 0.0], [0.5, 0.4]] } else { vec![] },
+        lift_limit_change: vec![[0.0, 0.0, -0.0], [0.5, 0.1 + 0.2, -1.0 / 3.0]],
     }
 }
 
@@ -85,10 +86,14 @@ fn group() -> StripAerodynamicsDefinition {
             drag_area_m2: 0.19,
             drag_point_m: [AWKWARD[0], AWKWARD[1], AWKWARD[3]],
             wing_height_roll_per_rad: -0.0304,
+            side_force_per_rad: vec![[AWKWARD[0], 0.27], [0.1, AWKWARD[2]]],
+            side_force_point_m: Some([AWKWARD[2], AWKWARD[0], AWKWARD[1]]),
+            yaw_per_rad: vec![[AWKWARD[5], -0.03], [0.1, AWKWARD[0]]],
         },
         interference: WingBodyInterferenceDefinition {
             fuselage_half_width_m: 0.5,
             fin_sideslip_factor: 0.8607,
+            fin_sideslip_fade: vec![[0.0, 1.0], [0.1, AWKWARD[2]]],
         },
         stall_warning: StallWarningDefinition {
             surface: "left-wing".into(),
@@ -213,16 +218,47 @@ fn gate_2_a_missing_required_field_in_each_is_refused() {
         for key in keys {
             let mut edited = value.clone();
             at(&mut edited, &path).remove(&key);
-            // Only a surface's mirror is optional: without it the surface is the first of a pair.
-            let optional = name == "LiftingSurfaceDefinition" && key == "mirrorOf";
+            // A surface's mirror is optional: without it the surface is the first of a pair. So are
+            // the second profile revision's fields: without one, there's no such table.
+            let optional = (name == "LiftingSurfaceDefinition" && key == "mirrorOf")
+                || REVISION_2.iter().any(|(_, _, k)| *k == key);
             assert_eq!(decodes(name, edited), optional, "{name} without {key}");
             checked += 1;
         }
     }
     // Every field of the twelve structs: the group's two step 3 fields, the propwash's two and
     // the lag's one (m7-strip-step3.md) joined step 1's nine, then the group's propeller and its two
-    // factors (m7-strip-step7.md).
-    assert_eq!(checked, (5 + 2 + 1) + 7 + 7 + 8 + 6 + 3 + 2 + 3 + 2 + 1 + 2 + 2);
+    // factors (m7-strip-step7.md), then the second profile revision's five.
+    assert_eq!(checked, (5 + 2 + 1) + 7 + 7 + (8 + 1) + 6 + (3 + 3) + (2 + 1) + 3 + 2 + 1 + 2 + 2);
+}
+
+/// The second profile revision's fields (docs/design/m7-strip-profile-revision-2.md): the struct,
+/// its path and the key.
+const REVISION_2: [(&str, &[&str], &str); 5] = [
+    ("ControlSpanDefinition", &["strips", "surfaces", "0", "controls", "0"], "liftLimitChange"),
+    ("BodyElementDefinition", &["strips", "body"], "sideForcePerRad"),
+    ("BodyElementDefinition", &["strips", "body"], "sideForcePointM"),
+    ("BodyElementDefinition", &["strips", "body"], "yawPerRad"),
+    ("WingBodyInterferenceDefinition", &["strips", "interference"], "finSideslipFade"),
+];
+
+/// Gate R8's first half: a field that's left out isn't written, and reads back as none.
+#[test]
+fn revision_2_a_field_left_out_is_not_written() {
+    let mut group = group();
+    for surface in &mut group.surfaces {
+        surface.controls.iter_mut().for_each(|c| c.lift_limit_change.clear());
+    }
+    group.body.side_force_per_rad.clear();
+    group.body.side_force_point_m = None;
+    group.body.yaw_per_rad.clear();
+    group.interference.fin_sideslip_fade.clear();
+    let without = definition(Some(group));
+    let text = serde_json::to_string(&without).unwrap();
+    for (_, _, key) in REVISION_2 {
+        assert!(!text.contains(key), "{key} is written");
+    }
+    assert_eq!(serde_json::from_str::<FlightModelDefinition>(&text).unwrap(), without);
 }
 
 #[test]

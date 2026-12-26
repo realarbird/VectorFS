@@ -1,0 +1,7 @@
+# the build at 2b38e5ee, the commit before the fields; a ten-line example that reads each file of run 181 and prints what serde says
+finSideslipFade.json: refused: unknown field `finSideslipFade`, expected `fuselageHalfWidthM` or `finSideslipFactor` at line 1 column 28406
+liftLimitChange.json: refused: unknown field `liftLimitChange`, expected one of `control`, `spanStartM`, `spanEndM`, `chordFraction`, `deflectionPerCommandRad`, `anglePerCommandRad`, `largeDeflection`, `clMaxIncrement` at line 1 column 1687
+sideForcePerRad.json: refused: unknown field `sideForcePerRad`, expected one of `dragAreaM2`, `dragPointM`, `wingHeightRollPerRad` at line 1 column 28337
+sideForcePointM.json: refused: unknown field `sideForcePointM`, expected one of `dragAreaM2`, `dragPointM`, `wingHeightRollPerRad` at line 1 column 28337
+without.json: read; written again to the same bytes: true
+yawPerRad.json: refused: unknown field `yawPerRad`, expected one of `dragAreaM2`, `dragPointM`, `wingHeightRollPerRad` at line 1 column 28331

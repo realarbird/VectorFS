@@ -235,6 +235,22 @@ fn gate_v_f1_a_number_isnt_finite() {
                 let k = flaps(d);
                 d.surfaces[LEFT_WING].controls[k].cl_max_increment[1][1] = n;
             }),
+            case("lift limit's deflection", move |d| {
+                d.surfaces[FIN].controls[0].lift_limit_change = vec![[0.0; 3], [n, 0.1, -0.1]];
+            }),
+            case("lift limit's change with the lift", move |d| {
+                d.surfaces[FIN].controls[0].lift_limit_change = vec![[0.0; 3], [1.0, n, -0.1]];
+            }),
+            case("lift limit's change against it", move |d| {
+                d.surfaces[FIN].controls[0].lift_limit_change = vec![[0.0; 3], [1.0, 0.1, n]];
+            }),
+            case("body side force's angle", move |d| d.body.side_force_per_rad = vec![[n, 0.3]]),
+            case("body side force", move |d| d.body.side_force_per_rad = vec![[0.0, n]]),
+            case("body side force's point", move |d| d.body.side_force_point_m = Some([0.0, 0.0, n])),
+            case("body yaw's angle", move |d| d.body.yaw_per_rad = vec![[n, 0.0]]),
+            case("body yaw", move |d| d.body.yaw_per_rad = vec![[0.0, n]]),
+            case("fin fade's angle", move |d| d.interference.fin_sideslip_fade = vec![[n, 1.0]]),
+            case("fin fade", move |d| d.interference.fin_sideslip_fade = vec![[0.0, n]]),
             case("body drag area", move |d| d.body.drag_area_m2 = n),
             case("body drag point x", move |d| d.body.drag_point_m[0] = n),
             case("body drag point y", move |d| d.body.drag_point_m[1] = n),
@@ -374,6 +390,10 @@ fn gate_v_m1_a_pair_differs() {
             case("a cl_max increment table", move |d| {
                 let k = flaps(right_wing(d));
                 right_wing(d).controls[k].cl_max_increment[1][1] += 0.01;
+            }),
+            case("a lift limit's change", move |d| {
+                let k = aileron(right_wing(d));
+                right_wing(d).controls[k].lift_limit_change = vec![[0.0; 3], [1.0, 0.1, -0.1]];
             }),
             case("the flaps' deflection", move |d| {
                 let k = flaps(right_wing(d));

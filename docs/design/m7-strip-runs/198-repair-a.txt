@@ -1,0 +1,234 @@
+# command: VFS_PAST_90=A cargo test --release --locked -p vfs-sim --lib strips::jump_180::gate_j3_no_steps -- --exact --ignored --nocapture
+# on: f2ec5f98, started 22:47 UTC
+running 1 test
+each step: the pitch | held: force N (x y z), moment N m (roll pitch yaw) | settled: the same
+25 kt from 0°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 5°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 10°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 15°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 20°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 25°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 30°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 35°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 40°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 45°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 50°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 55°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 60°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 65°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 70°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 75°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 80°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 85°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 90°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 95°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 100°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 105°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 110°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 115°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 120°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 125°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 130°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 135°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 140°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 145°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 150°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 155°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 160°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 165°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 170°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 175°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 180°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 185°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 190°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 195°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 200°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 205°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 210°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 215°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 220°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 225°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 230°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 235°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 240°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 245°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 250°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 255°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 260°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 265°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 270°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 275°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 280°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 285°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 290°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 295°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 300°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 305°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 310°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 315°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 320°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 325°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 330°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 335°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 340°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 345°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 350°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 355°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+J3, Faded: 0 steps over 5 N or N m at 25 kt
+test strips::jump_180::gate_j3_no_steps ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 681 filtered out; finished in 7.65s
+# exit 0, ended 22:48 UTC
+
+# command: VFS_PAST_90=A cargo test --release --locked -p vfs-sim --lib strips::revision2::revision_2_r7_no_jumps -- --exact --ignored --nocapture
+# on: f2ec5f98, started 22:48 UTC
+running 1 test
+R7, asin(w / V), 15 kt: the largest step is 0.106% of the push, 0.000% of the yaw, 0.380% of the fin's force
+R7, asin(w / V), 25 kt: the largest step is 0.063% of the push, 0.000% of the yaw, 0.228% of the fin's force
+R7, atan2(w, u), 15 kt: the largest step is 30.705% of the push, 100.000% of the yaw, 49.271% of the fin's force
+R7, atan2(w, u), 25 kt: the largest step is 30.746% of the push, 100.000% of the yaw, 32.022% of the fin's force
+test strips::revision2::revision_2_r7_no_jumps ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 681 filtered out; finished in 21.45s
+# exit 0, ended 22:48 UTC
+
+# command: VFS_PAST_90=A cargo test --release --locked -p vfs-sim --lib strips::jump_180::the_jump_at_180_on_the_wheels -- --exact --ignored --nocapture
+# on: f2ec5f98, started 22:48 UTC
+running 1 test
+test strips::jump_180::the_jump_at_180_on_the_wheels has been running for over 60 seconds
+parked, 10 kt from 0°, steady: heading +0.00°, at the end +0.00°; roll +0.01 to +0.01°, pitch -3.89 to -3.89°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 10 kt from 30°, steady: heading +0.00°, at the end +0.00°; roll -0.02 to -0.02°, pitch -3.91 to -3.91°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 10 kt from 120°, steady: heading +0.00°, at the end +0.00°; roll -0.02 to -0.02°, pitch -3.96 to -3.96°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 10 kt from 135°, steady: heading +0.00°, at the end +0.00°; roll -0.01 to -0.01°, pitch -3.97 to -3.97°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 10 kt from 150°, steady: heading +0.00°, at the end +0.00°; roll -0.01 to -0.01°, pitch -3.98 to -3.98°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 10 kt from 165°, steady: heading +0.00°, at the end +0.00°; roll +0.00 to +0.00°, pitch -3.99 to -3.99°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 10 kt from 180°, steady: heading -0.00°, at the end -0.00°; roll +0.01 to +0.01°, pitch -3.99 to -3.99°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 25 kt from 0°, steady: heading +0.00°, at the end +0.00°; roll +0.01 to +0.01°, pitch -3.62 to -3.62°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 25 kt from 30°, steady: heading +0.01°, at the end +0.01°; roll -0.19 to -0.19°, pitch -3.73 to -3.73°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 25 kt from 120°, steady: heading +0.01°, at the end +0.01°; roll -0.15 to -0.15°, pitch -4.02 to -4.02°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 25 kt from 135°, steady: heading +0.01°, at the end +0.01°; roll -0.12 to -0.12°, pitch -4.10 to -4.10°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 25 kt from 150°, steady: heading +0.01°, at the end +0.01°; roll -0.08 to -0.08°, pitch -4.17 to -4.17°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 25 kt from 165°, steady: heading +0.00°, at the end +0.00°; roll -0.04 to -0.04°, pitch -4.23 to -4.23°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 25 kt from 180°, steady: heading -0.00°, at the end -0.00°; roll +0.01 to +0.01°, pitch -4.25 to -4.25°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 40 kt from 0°, steady: heading +0.00°, at the end +0.00°; roll +0.01 to +0.01°, pitch -3.15 to -3.15°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 40 kt from 30°, steady: heading +0.03°, at the end +0.03°; roll -0.51 to -0.51°, pitch -3.42 to -3.42°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 40 kt from 120°, steady: heading +0.03°, at the end +0.03°; roll -0.41 to -0.41°, pitch -4.16 to -4.16°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 40 kt from 135°, steady: heading +0.02°, at the end +0.02°; roll -0.32 to -0.32°, pitch -4.36 to -4.36°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 40 kt from 150°, steady: heading +0.02°, at the end +0.02°; roll -0.22 to -0.22°, pitch -4.56 to -4.56°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 40 kt from 165°, steady: heading +0.01°, at the end +0.01°; roll -0.11 to -0.11°, pitch -4.72 to -4.72°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 40 kt from 180°, steady: heading -0.00°, at the end -0.00°; roll +0.01 to +0.01°, pitch -4.77 to -4.77°; behind for 50.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    0.0 N,    0.0    0.0    0.0 N m; with    0.0 N,    0.0    0.0    0.0 N m
+rolling, 10 kt from 150°, steady: heading +0.00°, at the end +5.93°; roll -0.28 to +0.12°, pitch -4.85 to -3.65°; behind for 14.0 s; ticks with a crossing: wing 44, tail 4, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    2.7 N,    0.7   10.9    1.5 N m; with    2.2 N,    0.6    8.7    1.5 N m
+rolling, 10 kt from 165°, steady: heading +0.00°, at the end +2.61°; roll -0.30 to +0.15°, pitch -4.98 to -3.77°; behind for 14.0 s; ticks with a crossing: wing 22, tail 5, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    2.5 N,    1.0   10.5    1.1 N m; with    1.7 N,    0.9    6.9    1.0 N m
+rolling, 10 kt from 180°, steady: heading -0.00°, at the end -0.45°; roll -0.27 to +0.16°, pitch -4.94 to -3.73°; behind for 14.0 s; ticks with a crossing: wing 6, tail 6, fin 53; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    1.9 N,    1.0    8.2    0.4 N m; with    1.4 N,    1.0    5.7    0.4 N m
+rolling, 25 kt from 150°, steady: heading +0.01°, at the end +30.85°; roll -0.36 to -0.05°, pitch -5.06 to -3.73°; behind for 14.0 s; ticks with a crossing: wing 6, tail 5, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    2.8 N,    1.3    8.6    7.6 N m; with    1.9 N,    1.3    7.2    2.8 N m
+rolling, 25 kt from 165°, steady: heading +0.00°, at the end +16.32°; roll -0.32 to +0.04°, pitch -5.13 to -3.87°; behind for 14.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    2.3 N,    3.2    5.4    9.2 N m; with    0.0 N,    0.0    0.0    0.0 N m
+rolling, 25 kt from 180°, steady: heading -0.00°, at the end -0.79°; roll -0.23 to +0.21°, pitch -5.24 to -3.82°; behind for 14.0 s; ticks with a crossing: wing 0, tail 0, fin 66; kicks 0; largest change in a tick (force; roll, pitch, yaw): without    1.9 N,    4.4    6.3    0.8 N m; with    0.5 N,    3.7    1.4    0.7 N m
+parked, 10 kt from 0°, rough: heading +0.00°, at the end -0.00°; roll -0.19 to +0.15°, pitch -4.26 to -3.61°; behind for 0.6 s; ticks with a crossing: wing 27, tail 12, fin 0; kicks 78; largest change in a tick (force; roll, pitch, yaw): without  241.0 N,  216.9  123.3   88.2 N m; with   10.8 N,   10.5   10.8   18.2 N m
+parked, 10 kt from 30°, rough: heading +0.00°, at the end +0.00°; roll -0.23 to +0.06°, pitch -4.25 to -3.66°; behind for 1.4 s; ticks with a crossing: wing 74, tail 43, fin 0; kicks 77; largest change in a tick (force; roll, pitch, yaw): without  220.8 N,  241.5  125.8   87.1 N m; with   17.9 N,   18.7   17.8   35.4 N m
+parked, 10 kt from 120°, rough: heading +0.00°, at the end +0.00°; roll -0.18 to +0.04°, pitch -4.17 to -3.77°; behind for 46.5 s; ticks with a crossing: wing 2278, tail 1394, fin 22; kicks 0; largest change in a tick (force; roll, pitch, yaw): without   84.2 N,   43.0   90.2  108.6 N m; with   83.6 N,   33.9   86.1   77.0 N m
+parked, 10 kt from 135°, rough: heading +0.00°, at the end +0.00°; roll -0.18 to +0.05°, pitch -4.22 to -3.74°; behind for 48.0 s; ticks with a crossing: wing 2360, tail 1379, fin 71; kicks 0; largest change in a tick (force; roll, pitch, yaw): without   93.6 N,   47.3  100.6   83.7 N m; with   97.5 N,   38.1  102.7   72.0 N m
+parked, 10 kt from 150°, rough: heading +0.00°, at the end +0.00°; roll -0.18 to +0.07°, pitch -4.27 to -3.72°; behind for 49.2 s; ticks with a crossing: wing 2433, tail 1406, fin 124; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  101.3 N,   51.0  108.7   78.0 N m; with  108.0 N,   42.5  115.0   65.3 N m
+parked, 10 kt from 165°, rough: heading +0.00°, at the end +0.00°; roll -0.17 to +0.08°, pitch -4.29 to -3.71°; behind for 49.5 s; ticks with a crossing: wing 2462, tail 1366, fin 67; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  106.2 N,   53.3  114.4   72.9 N m; with  114.8 N,   45.3  123.6   54.5 N m
+parked, 10 kt from 180°, rough: heading +0.00°, at the end +0.00°; roll -0.15 to +0.10°, pitch -4.30 to -3.71°; behind for 49.7 s; ticks with a crossing: wing 2497, tail 1366, fin 126; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  107.9 N,   53.8  116.3   67.2 N m; with  117.0 N,   46.5  126.4   49.5 N m
+parked, 25 kt from 0°, rough: heading -0.00°, at the end +0.00°; roll -0.42 to +0.56°, pitch -4.12 to -3.03°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  849.6 N,  470.0  401.4  192.2 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 25 kt from 30°, rough: heading +0.01°, at the end +0.03°; roll -0.60 to +0.11°, pitch -4.18 to -3.23°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 3; largest change in a tick (force; roll, pitch, yaw): without  734.7 N,  633.1  350.4  239.5 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 25 kt from 120°, rough: heading +0.01°, at the end +0.01°; roll -0.45 to -0.00°, pitch -4.45 to -3.74°; behind for 49.6 s; ticks with a crossing: wing 2340, tail 1348, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  195.2 N,   95.3  206.0  259.2 N m; with  227.5 N,   81.3  241.8  239.5 N m
+parked, 25 kt from 135°, rough: heading +0.01°, at the end +0.01°; roll -0.42 to +0.05°, pitch -4.63 to -3.71°; behind for 50.0 s; ticks with a crossing: wing 2347, tail 1112, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  239.7 N,  114.3  255.0  235.1 N m; with  282.9 N,   97.5  305.2  231.5 N m
+parked, 25 kt from 150°, rough: heading +0.01°, at the end +0.01°; roll -0.40 to +0.10°, pitch -4.78 to -3.70°; behind for 50.0 s; ticks with a crossing: wing 2188, tail 955, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  272.7 N,  129.6  294.1  200.3 N m; with  325.2 N,  113.2  351.2  181.0 N m
+parked, 25 kt from 165°, rough: heading +0.00°, at the end +0.01°; roll -0.36 to +0.16°, pitch -4.88 to -3.69°; behind for 50.0 s; ticks with a crossing: wing 2102, tail 845, fin 74; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  292.9 N,  138.9  316.1  150.4 N m; with  351.8 N,  119.7  381.7  125.2 N m
+parked, 25 kt from 180°, rough: heading +0.00°, at the end +0.01°; roll -0.30 to +0.22°, pitch -4.92 to -3.69°; behind for 50.0 s; ticks with a crossing: wing 2094, tail 828, fin 161; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  300.2 N,  144.6  325.6   96.1 N m; with  360.8 N,  125.1  393.9   97.6 N m
+parked, 40 kt from 0°, rough: heading -0.01°, at the end +0.01°; roll -0.76 to +0.91°, pitch -3.82 to -2.12°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without 1570.3 N,  542.1  568.8  262.8 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 40 kt from 30°, rough: heading +0.03°, at the end +0.06°; roll -1.20 to +0.06°, pitch -4.01 to -2.81°; behind for 0.0 s; ticks with a crossing: wing 0, tail 0, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without 1360.1 N,  817.5  553.8  377.9 N m; with    0.0 N,    0.0    0.0    0.0 N m
+parked, 40 kt from 120°, rough: heading +0.60°, at the end +1.85°; roll -0.81 to -0.13°, pitch -4.66 to -3.71°; behind for 50.0 s; ticks with a crossing: wing 2128, tail 970, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  321.0 N,  161.3  348.6  452.4 N m; with  368.3 N,  128.4  384.7  479.3 N m
+parked, 40 kt from 135°, rough: heading +0.81°, at the end +1.75°; roll -0.79 to -0.00°, pitch -5.01 to -3.74°; behind for 50.0 s; ticks with a crossing: wing 1947, tail 608, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  414.5 N,  192.0  455.0  436.1 N m; with  478.6 N,  165.8  512.1  340.5 N m
+parked, 40 kt from 150°, rough: heading +0.29°, at the end +1.88°; roll -0.72 to +0.10°, pitch -5.44 to -3.85°; behind for 50.0 s; ticks with a crossing: wing 1646, tail 362, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  489.1 N,  234.9  539.9  338.2 N m; with  564.9 N,  225.4  611.5  320.6 N m
+parked, 40 kt from 165°, rough: heading +0.08°, at the end +0.09°; roll -0.62 to +0.22°, pitch -5.72 to -3.91°; behind for 50.0 s; ticks with a crossing: wing 1351, tail 238, fin 5; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  628.0 N,  268.2  685.9  275.5 N m; with  565.8 N,  214.5  642.5  180.8 N m
+parked, 40 kt from 180°, rough: heading -0.00°, at the end +0.02°; roll -0.47 to +0.35°, pitch -5.83 to -3.93°; behind for 50.0 s; ticks with a crossing: wing 1220, tail 201, fin 175; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  645.6 N,  281.1  703.1  177.2 N m; with  584.0 N,  218.8  662.0  123.2 N m
+rolling, 10 kt from 150°, rough: heading +0.00°, at the end +4.80°; roll -0.31 to +0.14°, pitch -5.17 to -3.60°; behind for 14.0 s; ticks with a crossing: wing 573, tail 267, fin 16; kicks 0; largest change in a tick (force; roll, pitch, yaw): without   82.1 N,   49.9  101.2  109.5 N m; with   86.6 N,   40.5  110.8   86.0 N m
+rolling, 10 kt from 165°, rough: heading +0.00°, at the end +1.52°; roll -0.28 to +0.13°, pitch -5.11 to -3.60°; behind for 14.0 s; ticks with a crossing: wing 556, tail 263, fin 19; kicks 0; largest change in a tick (force; roll, pitch, yaw): without   88.5 N,   53.3   98.8   89.3 N m; with   93.3 N,   43.6  111.6   71.2 N m
+rolling, 10 kt from 180°, rough: heading +0.00°, at the end -1.85°; roll -0.21 to +0.14°, pitch -5.04 to -3.66°; behind for 14.0 s; ticks with a crossing: wing 551, tail 251, fin 47; kicks 0; largest change in a tick (force; roll, pitch, yaw): without   90.4 N,   53.9   97.6   48.7 N m; with   95.3 N,   44.6  111.4   47.6 N m
+rolling, 25 kt from 150°, rough: heading +0.01°, at the end +32.41°; roll -0.44 to +0.09°, pitch -5.22 to -3.73°; behind for 14.0 s; ticks with a crossing: wing 496, tail 232, fin 0; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  200.5 N,   92.5  212.3  225.9 N m; with  219.1 N,   90.1  228.2  120.1 N m
+rolling, 25 kt from 165°, rough: heading +0.00°, at the end +14.86°; roll -0.40 to +0.15°, pitch -5.32 to -3.66°; behind for 14.0 s; ticks with a crossing: wing 442, tail 185, fin 7; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  244.7 N,  129.7  282.8  150.4 N m; with  249.4 N,  110.0  251.8   88.0 N m
+rolling, 25 kt from 180°, rough: heading +0.00°, at the end -2.87°; roll -0.19 to +0.20°, pitch -5.26 to -3.58°; behind for 14.0 s; ticks with a crossing: wing 478, tail 167, fin 50; kicks 0; largest change in a tick (force; roll, pitch, yaw): without  269.2 N,  141.2  315.7   63.0 N m; with  275.3 N,  121.3  279.7   51.5 N m
+test strips::jump_180::the_jump_at_180_on_the_wheels ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 681 filtered out; finished in 219.84s
+# exit 0, ended 22:52 UTC
+
+# command: VFS_PAST_90=A cargo test --release --locked -p vfs-sim --lib strips::revision2::revision_2_r2_the_mirror -- --exact --ignored --nocapture
+# on: f2ec5f98, started 22:52 UTC
+running 1 test
+R2, without the tables: 1242 states; the whole force or moment differs from its mirror in 1242, by up to 3.64e-11 N or N m; past rounding in 0, by sideslip {}; the body's new terms in 0
+gate 3, B at 12, 6, 6, 93 cases: CX 2.08e-17, CY 1.39e-17, CZ 4.44e-16, Cl 6.86e-17, Cm 1.11e-16, Cn 2.13e-17
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 3.82e-17, CY 2.48e-17, CZ 3.33e-16, Cl 6.13e-17, Cm 1.11e-16, Cn 7.32e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 6.94e-17, CY 1.39e-17, CZ 3.33e-16, Cl 9.71e-17, Cm 8.33e-17, Cn 1.31e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 2.78e-17, CY 1.78e-17, CZ 3.33e-16, Cl 1.10e-16, Cm 5.55e-17, Cn 6.94e-18
+gate 3, B at 32, 16, 16, 93 cases: CX 6.94e-17, CY 3.18e-17, CZ 6.66e-16, Cl 9.71e-17, Cm 4.44e-16, Cn 1.56e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 4.16e-17, CY 2.78e-17, CZ 4.44e-16, Cl 6.33e-17, Cm 1.11e-16, Cn 2.50e-17
+gate 3, without the tables: 0 past its bound
+R2, with them: 1242 states; the whole force or moment differs from its mirror in 1241, by up to 5.09e-11 N or N m; past rounding in 0, by sideslip {}; the body's new terms in 0
+gate 3, B at 12, 6, 6, 93 cases: CX 2.08e-17, CY 1.39e-17, CZ 3.33e-16, Cl 6.94e-17, Cm 1.11e-16, Cn 2.13e-17
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 2.78e-17, CY 2.48e-17, CZ 3.33e-16, Cl 6.13e-17, Cm 5.55e-17, Cn 7.32e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 8.33e-17, CY 1.39e-17, CZ 5.55e-16, Cl 9.71e-17, Cm 8.33e-17, Cn 1.39e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 2.78e-17, CY 1.78e-17, CZ 3.33e-16, Cl 1.10e-16, Cm 1.11e-16, Cn 6.06e-18
+gate 3, B at 32, 16, 16, 93 cases: CX 4.16e-17, CY 3.18e-17, CZ 6.66e-16, Cl 9.71e-17, Cm 2.22e-16, Cn 1.73e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 2.78e-17, CY 2.78e-17, CZ 4.44e-16, Cl 7.63e-17, Cm 8.33e-17, Cn 2.50e-17
+gate 3, with them: 0 past its bound
+R2, the states within 1e-8 without the tables: by up to 3.64e-11 without them and 5.09e-11 with them; 0 go past it
+test strips::revision2::revision_2_r2_the_mirror ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 681 filtered out; finished in 0.98s
+# exit 0, ended 22:52 UTC
+
+# command: VFS_PAST_90=A cargo test --release --locked -p vfs-sim --lib strips::revision2::revision_2_r4_item_5_finiteness -- --exact --ignored --nocapture
+# on: f2ec5f98, started 22:52 UTC
+running 1 test
+test strips::revision2::revision_2_r4_item_5_finiteness has been running for over 60 seconds
+finiteness: 1168128 evaluations
+test strips::revision2::revision_2_r4_item_5_finiteness ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 681 filtered out; finished in 132.57s
+# exit 0, ended 22:54 UTC
+
+# command: VFS_PAST_90=A cargo test --release --locked -p vfs-sim --lib strips::revision2::revision_2_r4_b1_and_b2 -- --exact --ignored --nocapture
+# on: f2ec5f98, started 22:54 UTC
+running 1 test
+B1: grid: 24696 evaluations, 0 fail
+B1: α sweep: 353976 evaluations, 0 fail
+B1: Ω̂ sweep: 192080 evaluations, 0 fail
+B1: slice: 3825 evaluations, 0 fail
+B1: near the grid: 20000 evaluations, 0 fail
+B1: the envelope: 40000 evaluations, 0 fail
+B1: the edges: 52 evaluations, 0 fail
+B1: the envelope's planes drawn again: 2393
+B1: 0 failures, 0 second solutions, 0 sweeps not memoryless
+B1: the least dominance margin 6.902358e-2, tail, at the edges: V [0.0, 40.0, 0.0], rates [0.0, 0.0, 0.0], Commands { elevator: 0.0, aileron: 0.0, rudder: 0.0, trim: 0.0, flaps: 0.0 }
+B1: the most fallback runs 1 of 4, tail, at grid, α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, Decoupled
+B1: the most updates 13 of 24, tail, at the envelope, draw 33844: Input { point: [0.0, 0.0, 0.0], velocity: [-0.0023597966866847763, 25.54924948373758, 4.578468967100907], rates: [-4.826365359664508, 0.3143197556733672, -2.6884960463172], density: 1.225, commands: Commands { elevator: -0.5995028008421928, aileron: 0.8771247968944507, rudder: 0.4086398596716747, trim: 0.8730030879647854, flaps: 0.24450948856945776 }, ground: None, thrust_n: 0.0, gradient: None }
+B1: wing: 35 of 634629 solves have a positive off-diagonal entry
+B1: tail: 7 of 634629 solves have a positive off-diagonal entry
+B1: fin: 0 of 634629 solves have a positive off-diagonal entry
+B2: wing: the check fails in 0 solves; 634629 solves ran and passed it
+B2: tail: the check fails in 0 solves; 634629 solves ran and passed it
+B2: fin: the check fails in 0 solves; 634629 solves ran and passed it
+test strips::revision2::revision_2_r4_b1_and_b2 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 681 filtered out; finished in 13.72s
+# exit 0, ended 22:54 UTC
+
+# command: VFS_PAST_90=A cargo test --release --locked -p vfs-sim --lib strips::revision2::revision_2_r4_b1_and_b2_at_the_stops -- --exact --ignored --nocapture
+# on: f2ec5f98, started 22:54 UTC
+running 1 test
+B1: at the stops: 16464 evaluations, 0 fail
+B1: at the stops: 16464 evaluations, 0 fail
+B1: at the stops: 16464 evaluations, 0 fail
+B1: at the stops: 16464 evaluations, 0 fail
+B1: the envelope's planes drawn again: 0
+B1: 0 failures, 0 second solutions, 0 sweeps not memoryless
+B1: the least dominance margin 7.103785e-2, fin, at at the stops, α 90°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, ailerons 1, Linear
+B1: the most fallback runs 1 of 4, wing, at at the stops, α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, ailerons 1, Decoupled
+B1: the most updates 9 of 24, wing, at at the stops, α 11°, β 10°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1, ailerons 1, Zero
+B1: wing: 0 of 65856 solves have a positive off-diagonal entry
+B1: tail: 0 of 65856 solves have a positive off-diagonal entry
+B1: fin: 0 of 65856 solves have a positive off-diagonal entry
+B2: wing: the check fails in 0 solves; 65856 solves ran and passed it
+B2: tail: the check fails in 0 solves; 65856 solves ran and passed it
+B2: fin: the check fails in 0 solves; 65856 solves ran and passed it
+test strips::revision2::revision_2_r4_b1_and_b2_at_the_stops ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 681 filtered out; finished in 1.47s
+# exit 0, ended 22:54 UTC
+

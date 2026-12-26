@@ -6,7 +6,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
+use vfs_core::geodesy::normal_gravity;
 use vfs_core::types::{AircraftDefinition, TerrainQuality, TerrainSampler};
+use vfs_sim::aerodynamics::mass_properties;
+use vfs_sim::trim::InitialCondition;
 use vfs_world::SurfaceSnapshot;
 use vfs_world::airports::{approach_point, metres_per_radian};
 use vfs_world::tiles::TileKey;
@@ -64,14 +67,13 @@ pub fn check(world: &mut World, runway_id: &str, aircraft: &AircraftDefinition) 
     let [north, east] = metres_per_radian(lat);
     let along =
         runway.displaced.unwrap_or(0.0) + ((lat - threshold.lat) * north).hypot((lon - threshold.lon) * east);
-    let gear = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
     let mut bare = SurfaceSnapshot::clone(&surface);
     bare.set_runways(&[])?;
     let heights = Heights {
         contact: contact(&surface, lat, lon)?,
         drawn: drawn(&surface, lat, lon)?,
         runway: runway.elevation + (runway.end_elevation - runway.elevation) * along / runway.length,
-        wheels: parked.altitude_msl - gear,
+        wheels: under_the_wheels(&parked, aircraft),
         tiles: bare.sample(lat, lon).height_msl,
     };
     agree(&heights).with_context(named)?;
@@ -95,6 +97,26 @@ pub fn check(world: &mut World, runway_id: &str, aircraft: &AircraftDefinition) 
         )?;
     }
     Ok(Some(found))
+}
+
+/// The height of the ground that an airplane started at `parked` stands on, by its own height and pitch:
+/// the mean under its wheels by their struts' stiffness, once they've sunk under its weight. Level, it's
+/// its lowest wheel's height, since nothing is on its struts yet.
+fn under_the_wheels(parked: &InitialCondition, aircraft: &AircraftDefinition) -> f64 {
+    let Some(pitch) = parked.flight_path else {
+        let reach = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+        return parked.altitude_msl - reach;
+    };
+    let mass = mass_properties(aircraft, parked.fuel.unwrap_or(aircraft.fuel_capacity));
+    let (sin, cos) = pitch.sin_cos();
+    let (mut stiffness, mut reach) = (0.0, 0.0);
+    for g in &aircraft.gear {
+        let below = (g.position[2] - mass.cg[2]) * cos - (g.position[0] - mass.cg[0]) * sin;
+        stiffness += g.stiffness;
+        reach += g.stiffness * (below + g.radius);
+    }
+    let weight = mass.mass * normal_gravity(parked.lat, parked.altitude_msl);
+    parked.altitude_msl + (weight - reach) / stiffness
 }
 
 /// The surface once every elevation tile contact asks for around a place is in it.
@@ -158,6 +180,27 @@ fn drawn(surface: &SurfaceSnapshot, lat: f64, lon: f64) -> Result<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_wheels_height_is_the_ground_s_under_them() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let geoid = Arc::new(vfs_world::geoid::Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap());
+        let aircraft = vfs_sim::aircraft::trainer_with_systems();
+        for airport in vfs_world::airports::airports() {
+            let mut surface = SurfaceSnapshot::new(geoid.clone());
+            surface.set_airport(&airport).unwrap();
+            for runway in &airport.runways {
+                let mut parked = flight::runway_start(&airport, &runway.id, &surface, &aircraft).unwrap();
+                let ground = contact(&surface, parked.lat, parked.lon).unwrap();
+                let off = under_the_wheels(&parked, &aircraft) - ground;
+                assert!(off.abs() < 0.005, "{} {}: {off}", airport.icao, runway.id);
+                // Started 8 cm high, it reads 8 cm high.
+                parked.altitude_msl += 0.08;
+                let high = under_the_wheels(&parked, &aircraft) - ground - off;
+                assert!((high - 0.08).abs() < 1e-6, "{high}");
+            }
+        }
+    }
 
     #[test]
     fn heights_that_disagree_are_refused() {

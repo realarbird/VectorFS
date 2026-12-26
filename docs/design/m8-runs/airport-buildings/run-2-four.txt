@@ -1,0 +1,23 @@
+# The rule's second version (code 667c89d3): A4 and A5 at KSFO, KORD, EDDF and YSSY (judge2.py).
+KSFO airport buildings {'Hangar': 17, 'Terminal': 12} not matched 0 | A4 pairs 9 disagree 2 | A5 known 10 wrong 1
+    differs (2622, 6341, 'NS', None, 'Terminal', 58)
+    differs (2622, 6341, 'NS', 'Terminal', None, 58)
+    wrong Hangar [{'amenity': 'parking', 'building': 'yes'}]
+KORD airport buildings {'Hangar': 40, 'Terminal': 20} not matched 0 | A4 pairs 6 disagree 0 | A5 known 45 wrong 0
+EDDF airport buildings {'Hangar': 47, 'Terminal': 24} not matched 0 | A4 pairs 40 disagree 12 | A5 known 23 wrong 2
+    differs (8582, 5552, 'NS', None, 'Terminal', 336)
+    differs (8582, 5552, 'NS', None, 'Terminal', 169)
+    differs (8582, 5552, 'NS', None, 'Terminal', 167)
+    differs (8582, 5552, 'NS', 'Terminal', None, 129)
+    differs (8582, 5552, 'NS', 'Terminal', None, 97)
+    differs (8582, 5552, 'NS', 'Terminal', None, 6)
+    differs (8582, 5552, 'NS', None, 'Terminal', 129)
+    differs (8582, 5552, 'NS', None, 'Terminal', 129)
+    differs (8582, 5552, 'NS', None, 'Terminal', 97)
+    differs (8582, 5552, 'NS', None, 'Terminal', 97)
+    differs (8582, 5552, 'NS', None, 'Terminal', 6)
+    differs (8582, 5552, 'NS', None, 'Terminal', 6)
+    wrong Hangar [{'amenity': 'fire_station', 'building': 'fire_station'}]
+    wrong Hangar [{'amenity': 'parking', 'building': 'parking'}]
+YSSY airport buildings {'Hangar': 20, 'Terminal': 4} not matched 0 | A4 pairs 0 disagree 0 | A5 known 16 wrong 0
+A4 14 of 55 = 25.5% (limit 5)   A5 3 of 94 = 3.2% (limit 10)

@@ -1,0 +1,35 @@
+# command: python3 -I docs/design/m7-strip-runs/188-inertia-the-second-hand-weights.py docs/design/m7-strip-runs/182-inertia-from-weights-and-arms.py
+as run 182 (the rest at 0.68 m)
+  L1: roll 1319 to 1612, pitch 1685 to 2133, yaw 2605 to 3148; the maker's out on pitch by 205, yaw by 42; the other out on roll by 34
+  L2: roll 1452 to 1893, pitch 1710 to 2157, yaw 2738 to 3372; the maker's out on roll by 57, pitch by 230, yaw by 175; the other out on roll by 167, yaw by 71
+  L3: roll 1201 to 1462, pitch 1685 to 2133, yaw 2528 to 3055; the maker's out on pitch by 205; the other FITS
+
+shell at 95 kg (the rest at 0.89 m)
+  L1: roll 1317 to 1610, pitch 1640 to 2005, yaw 2556 to 3032; the maker's out on pitch by 160; the other out on roll by 32
+  L2: roll 1450 to 1891, pitch 1665 to 2029, yaw 2684 to 3262; the maker's out on roll by 55, pitch by 185, yaw by 121; the other out on roll by 165, yaw by 17
+  L3: roll 1199 to 1460, pitch 1640 to 2005, yaw 2480 to 2938; the maker's out on pitch by 160; the other FITS
+
+shell at 135 kg (the rest at 0.39 m)
+  L1: roll 1321 to 1614, pitch 1769 to 2250, yaw 2691 to 3262; the maker's out on pitch by 289, yaw by 128; the other out on roll by 36, yaw by 24
+  L2: roll 1453 to 1895, pitch 1793 to 2274, yaw 2826 to 3484; the maker's out on roll by 58, pitch by 313, yaw by 263; the other out on roll by 168, yaw by 159
+  L3: roll 1203 to 1465, pitch 1769 to 2250, yaw 2613 to 3169; the maker's out on pitch by 289, yaw by 50; the other FITS
+
+tail at 22 kg (the rest at 0.89 m)
+  L1: roll 1313 to 1606, pitch 1615 to 1928, yaw 2525 to 2956; the maker's out on pitch by 135; the other out on roll by 28
+  L2: roll 1446 to 1888, pitch 1640 to 1952, yaw 2647 to 3188; the maker's out on roll by 51, pitch by 160, yaw by 84; the other out on roll by 161
+  L3: roll 1195 to 1456, pitch 1615 to 1928, yaw 2450 to 2861; the maker's out on pitch by 135; the other FITS
+
+tail at 33 kg (the rest at 0.47 m)
+  L1: roll 1324 to 1617, pitch 1857 to 2250, yaw 2781 to 3273; the maker's out on pitch by 377, yaw by 218; the other out on roll by 39, pitch by 32, yaw by 114
+  L2: roll 1457 to 1898, pitch 1881 to 2274, yaw 2909 to 3501; the maker's out on roll by 62, pitch by 401, yaw by 346; the other out on roll by 172, pitch by 56, yaw by 242
+  L3: roll 1207 to 1468, pitch 1857 to 2251, yaw 2704 to 3180; the maker's out on pitch by 377, yaw by 141; the other out on pitch by 32, yaw by 37
+
+engine at 175 kg (the rest at 0.55 m)
+  L1: roll 1320 to 1614, pitch 1660 to 2133, yaw 2581 to 3145; the maker's out on pitch by 180, yaw by 18; the other out on roll by 35
+  L2: roll 1453 to 1895, pitch 1685 to 2157, yaw 2716 to 3368; the maker's out on roll by 58, pitch by 205, yaw by 153; the other out on roll by 168, yaw by 49
+  L3: roll 1202 to 1464, pitch 1660 to 2133, yaw 2503 to 3052; the maker's out on pitch by 180; the other FITS
+
+engine at 210 kg (the rest at 0.83 m)
+  L1: roll 1318 to 1611, pitch 1714 to 2135, yaw 2633 to 3154; the maker's out on pitch by 234, yaw by 70; the other out on roll by 33
+  L2: roll 1450 to 1892, pitch 1739 to 2159, yaw 2765 to 3380; the maker's out on roll by 55, pitch by 259, yaw by 202; the other out on roll by 165, yaw by 98
+  L3: roll 1200 to 1461, pitch 1714 to 2136, yaw 2556 to 3061; the maker's out on pitch by 234; the other FITS

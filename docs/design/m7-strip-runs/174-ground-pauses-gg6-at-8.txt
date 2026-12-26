@@ -1,0 +1,11 @@
+# command: cargo test --release --locked -p vfs-sim --lib gg6_the_longest_solve_there_can_be -- --ignored --nocapture
+# on: 37baf865, alone on the machine
+# started: 20:37 UTC
+
+running 1 test
+GG6, without a stop: 3528 of 3528 discs bisect; the median of 201 is 5.19 ms, the slowest 6.16 ms
+GG6, with the nose wheel on its stop: 4704 of 4704 discs bisect; the median of 201 is 7.02 ms, the slowest 7.14 ms
+test ground::solver::pauses::gates::gg6_the_longest_solve_there_can_be ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 649 filtered out; finished in 2.47s
+

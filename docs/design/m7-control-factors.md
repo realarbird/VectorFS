@@ -62,3 +62,20 @@ m7-control-factors-reads.json. The lift slope comes out at 0.0545 a degree for t
 3. **One factor per deflection,** at the stall's tail angle for the elevator and at 0° for the others: is that the right choice?
 
 **After that is settled, and not before,** the 40 rows, slice 2's gates and the second entry script would say what it changes.
+
+## The elevator past 25° (Claude2, 25 December): 28° adds almost nothing
+
+**The question:** a real 172's elevator goes 28° up and 23° down (m7-control-travels.md), and ours 25° each way. Our table ends at 25°. I'd written in m7-spins-in-the-utility-category.md that I hadn't found a reading past it. **That was wrong: both charts above go to 30°, and both readers read that row.** This is worked out from those reads. Nothing new was read, no code changed and nothing was flown.
+
+What the elevator is worth, in degrees of tail angle, for its 0.38c:
+
+| The tail's angle | 20° | 25° | 28°, between the two | 30° | 28° against 25° |
+| --- | --- | --- | --- | --- | --- |
+| 9°, about the stall | 12.8 | 13.1 | 13.2 | 13.3 | **+0.6 to 0.7%** |
+| 5° | 11.9 | 12.0 | 12.4 to 12.5 | 12.7 | +3.5 to 3.7% |
+| 0° | 10.1 | 10.7 | 11.5 | 12.0 | +7% |
+
+- **The two readers agree** to 0.06° in every one of these. My method gives 13.1° at 25°, and the profile has 13.1°.
+- **So the flap on the tail has stalled by 25°,** and turning it further buys little. In the table's own terms the factor would be 0.73 at 28°, where it's 0.81 at 25°.
+- **Going to the certified 28° up isn't worth a change by itself.** If the travels are ever split into up and down, 0.73 at 28° has a source.
+- **It can't answer for a spin.** There the tail meets the air at 30° or more, and these charts stop far short of that. A 28° arm in the spins would fly the same small difference, on a table that doesn't reach.

@@ -3,8 +3,12 @@
 
 use std::sync::Arc;
 
-use vfs_core::types::TerrainSampler;
+use vfs_core::geodesy::{from_ecef, ned_basis, normal_gravity, to_ecef};
+use vfs_core::math::{add, scale};
+use vfs_core::types::{AircraftDefinition, TerrainSampler};
+use vfs_sim::aerodynamics::mass_properties;
 use vfs_sim::aircraft::trainer_with_systems;
+use vfs_sim::trim::InitialCondition;
 use vfs_world::SurfaceSnapshot;
 use vfs_world::airports::{Airport, Runway, airports, approach_point, metres_per_radian};
 use vfs_world::catalogue::catalogue;
@@ -24,13 +28,56 @@ fn along_and_right(runway: &Runway, lat: f64, lon: f64) -> (f64, f64) {
     (dn * cos + de * sin, de * cos - dn * sin)
 }
 
-/// Checks both starts at each of an airport's runway ends. Returns how many have no final.
-fn starts(airport: &Airport, geoid: &Arc<Geoid>) -> usize {
+/// Checks that `aircraft` parked at `start` stands on its wheels: by sums of its own, from the start's
+/// height and pitch, that the struts' loads carry its weight and balance about its CG, both to what
+/// 0.01 mm on every strut comes to, and that none is unloaded or past its travel. Returns whether it
+/// does. A start that says no pitch has fallen back to the level one, whose lowest wheel is at the
+/// ground (docs/design/m8-runway-start-attitude.md).
+pub(crate) fn stands(
+    name: &str,
+    start: &InitialCondition,
+    surface: &SurfaceSnapshot,
+    aircraft: &AircraftDefinition,
+) -> bool {
+    const OFF_M: f64 = 1e-5;
+    let Some(pitch) = start.flight_path else {
+        let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
+        let gap = start.altitude_msl - wheels - surface.sample(start.lat, start.lon).height_msl;
+        assert!(gap.abs() < 1e-9, "{name}: level, its wheels {gap} m off the ground");
+        return false;
+    };
+    let mass = mass_properties(aircraft, start.fuel.unwrap_or(aircraft.fuel_capacity));
+    let altitude = start.altitude_msl + surface.geoid(start.lat, start.lon);
+    let cg = to_ecef(start.lat, start.lon, altitude);
+    let [north, east, down] = ned_basis(start.lat, start.lon);
+    let (turn, tilt) = (start.heading.sin_cos(), pitch.sin_cos());
+    let (mut load, mut moment, mut slack) = (0.0, 0.0, [0.0; 2]);
+    for gear in &aircraft.gear {
+        let [x, y, z] = [0, 1, 2].map(|i| gear.position[i] - mass.cg[i]);
+        let (ahead, below) = (x * tilt.1 + z * tilt.0, z * tilt.1 - x * tilt.0);
+        let (to_north, to_east) = (ahead * turn.1 - y * turn.0, ahead * turn.0 + y * turn.1);
+        let level = add(scale(north, to_north), scale(east, to_east));
+        let axle = from_ecef(add(cg, add(level, scale(down, below))));
+        let pressed = surface.sample(axle.lat, axle.lon).height_ellipsoid + gear.radius - axle.altitude;
+        assert!(pressed > 0.0 && pressed < gear.max_travel, "{name}: {} pressed in {pressed} m", gear.id);
+        load += gear.stiffness * pressed;
+        moment += gear.stiffness * pressed * ahead;
+        slack[0] += gear.stiffness * OFF_M;
+        slack[1] += gear.stiffness * OFF_M * ahead.abs();
+    }
+    let weight = mass.mass * normal_gravity(start.lat, altitude);
+    assert!((load - weight).abs() < slack[0], "{name}: {load} N on its wheels, and it weighs {weight}");
+    assert!(moment.abs() < slack[1], "{name}: {moment} N m about its CG");
+    true
+}
+
+/// Checks both starts at each of an airport's runway ends. Returns how many have no final, and how many
+/// runway starts are level, for want of a wheel on the ground.
+fn starts(airport: &Airport, geoid: &Arc<Geoid>) -> [usize; 2] {
     let aircraft = trainer_with_systems();
-    let wheels = aircraft.gear.iter().map(|g| g.position[2] + g.radius).fold(0.0, f64::max);
     let mut surface = SurfaceSnapshot::new(geoid.clone());
     surface.set_airport(airport).unwrap_or_else(|error| panic!("{}: {error}", airport.icao));
-    let mut without = 0;
+    let (mut without, mut level) = (0, 0);
     for runway in &airport.runways {
         let name = format!("{} {}", airport.icao, runway.id);
         let parked = runway_start(airport, &runway.id, &surface, &aircraft).expect(&name);
@@ -38,7 +85,7 @@ fn starts(airport: &Airport, geoid: &Arc<Geoid>) -> usize {
         let left = runway.length - runway.displaced.unwrap_or(0.0) - along;
         assert!(along > 0.0 && left > 0.0 && right.abs() < 0.5, "{name}: {along} {left} {right}");
         let ground = surface.sample(parked.lat, parked.lon).height_msl;
-        assert!((parked.altitude_msl - wheels - ground).abs() < 1e-9, "{name}");
+        level += usize::from(!stands(&name, &parked, &surface, &aircraft));
         // The ground there is at the runway's own height, or where another's ground reaches it
         // (`PATCH_BLEND` in surface.rs), between the two.
         let near = airport.runways.iter().filter(|other| {
@@ -66,7 +113,7 @@ fn starts(airport: &Airport, geoid: &Arc<Geoid>) -> usize {
         // On the 3° slope or over it: 97 m a mile.
         assert!(over > 97.0 * miles, "{name}: {over} m over the threshold from {miles} nm");
     }
-    without
+    [without, level]
 }
 
 #[test]
@@ -76,15 +123,22 @@ fn a_flight_starts_on_or_over_the_runway_at_every_airport() {
     let all: Vec<Airport> = catalogue().entries().filter_map(|entry| entry.airport()).collect();
     // As many at once as the machine has cores.
     let share = all.len().div_ceil(std::thread::available_parallelism().map_or(1, usize::from));
-    let without: usize = std::thread::scope(|scope| {
+    let sum = |a: [usize; 2], b: [usize; 2]| [a[0] + b[0], a[1] + b[1]];
+    let [without, level] = std::thread::scope(|scope| {
         let geoid = &geoid;
         let parts = all.chunks(share).map(|part| {
-            scope.spawn(move || part.iter().map(|airport| starts(airport, geoid)).sum::<usize>())
+            scope.spawn(move || part.iter().map(|airport| starts(airport, geoid)).fold([0; 2], sum))
         });
-        parts.collect::<Vec<_>>().into_iter().map(|part| part.join().unwrap()).sum()
+        parts.collect::<Vec<_>>().into_iter().map(|part| part.join().unwrap()).fold([0; 2], sum)
     });
     let listed = all.iter().flat_map(|airport| &airport.runways).filter(|end| final_nm(end) == 0).count();
     assert!(all.len() > 13_000 && without == listed && without > 0, "{} {without} {listed}", all.len());
+    let ends = all.iter().map(|airport| airport.runways.len()).sum::<usize>();
+    // Where two runways' ground meets under the airplane it can lie 2 to 5 degrees across, and one of its
+    // mains would hang clear: EDAH 10R and 28L, EDQE 08 and 08L, GE72 12, HHAS 25 and 30, LLHB 15, OIAI 12,
+    // RKRN 28L and SKUA 25.
+    println!("{level} of {ends} runway starts are level");
+    assert_eq!(level, 11, "of {ends} runway starts, for want of a wheel on the ground");
 }
 
 #[test]

@@ -369,20 +369,20 @@ pub(crate) fn sections(d: &StripAerodynamicsDefinition, p: &Prepared) -> Vec<Str
                         continue;
                     }
                     // F: 1 inside the attached range, 0 at 90° and beyond, C¹ at its starts.
-                    let stall = polar.alpha_max + t.angle_shift;
-                    for x in [polar.alpha_min, 0.5 * (polar.alpha_min + stall), stall] {
-                        if polar.moment_fade(x, t.angle_shift, &s) != 1.0 {
+                    let [low, stall] = polar.stalls(&t);
+                    for x in [low, 0.5 * (low + stall), stall] {
+                        if polar.moment_fade(x, [low, stall], &s) != 1.0 {
                             f.push(format!("{} strip {j}: F isn't 1 at {x}", surface.id));
                         }
                     }
                     for x in [90.0 * DEG, 120.0 * DEG, -90.0 * DEG, -150.0 * DEG] {
-                        if polar.moment_fade(x, t.angle_shift, &s) != 0.0 {
+                        if polar.moment_fade(x, [low, stall], &s) != 0.0 {
                             f.push(format!("{} strip {j}: F isn't 0 at {x}", surface.id));
                         }
                     }
-                    for (x, side) in [(stall, 1.0), (polar.alpha_min, -1.0)] {
+                    for (x, side) in [(stall, 1.0), (low, -1.0)] {
                         let h = 1e-6;
-                        let slope = (polar.moment_fade(x + side * h, t.angle_shift, &s) - 1.0) / h;
+                        let slope = (polar.moment_fade(x + side * h, [low, stall], &s) - 1.0) / h;
                         if slope.abs() > 1e-5 {
                             f.push(format!("{} strip {j}: F's slope {slope} at its start {x}", surface.id));
                         }
