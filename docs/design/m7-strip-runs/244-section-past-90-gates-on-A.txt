@@ -1,0 +1,213 @@
+# jump_180::gate_j3_no_steps, release, on commit a5482a02; VFS_PAST_90=A VFS_SECTION=both
+# start: 2026-12-26T18:10:45Z
+
+running 1 test
+test strips::jump_180::gate_j3_no_steps ... each step: the pitch | held: force N (x y z), moment N m (roll pitch yaw) | settled: the same
+25 kt from 0°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 5°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 10°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 15°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 20°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 25°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 30°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 35°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 40°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 45°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 50°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 55°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 60°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 65°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 70°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 75°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 80°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 85°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 90°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 95°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 100°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 105°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 110°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 115°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 120°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 125°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 130°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 135°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 140°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 145°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 150°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 155°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 160°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 165°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 170°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 175°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 180°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 185°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 190°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 195°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 200°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 205°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 210°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 215°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 220°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 225°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 230°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 235°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 240°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 245°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 250°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 255°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 260°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 265°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 270°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 275°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 280°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 285°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 290°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 295°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 300°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 305°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 310°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 315°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 320°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 325°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 330°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 335°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 340°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 345°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 350°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 355°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+J3, Faded(2): 0 steps over 5 N or N m at 25 kt
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 7.78s
+
+# exit 0, 2026-12-26T18:10:53Z
+
+# revision2::revision_2_r7_no_jumps, release, on commit a5482a02; VFS_PAST_90=A VFS_SECTION=both
+# start: 2026-12-26T18:10:53Z
+
+running 1 test
+test strips::revision2::revision_2_r7_no_jumps ... R7, asin(w / V), 15 kt: the largest step is 0.106% of the push, 0.000% of the yaw, 0.371% of the fin's force
+R7, asin(w / V), 25 kt: the largest step is 0.063% of the push, 0.000% of the yaw, 0.223% of the fin's force
+R7, atan2(w, u), 15 kt: the largest step is 30.705% of the push, 100.000% of the yaw, 47.177% of the fin's force
+R7, atan2(w, u), 25 kt: the largest step is 30.746% of the push, 100.000% of the yaw, 30.921% of the fin's force
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 18.02s
+
+# exit 0, 2026-12-26T18:11:11Z
+
+# revision2::revision_2_r2_the_mirror, release, on commit a5482a02; VFS_PAST_90=A VFS_SECTION=both
+# start: 2026-12-26T18:11:11Z
+
+running 1 test
+test strips::revision2::revision_2_r2_the_mirror ... R2, without the tables: 1242 states; the whole force or moment differs from its mirror in 1242, by up to 3.64e-11 N or N m; past rounding in 0, by sideslip {}; the body's new terms in 0
+gate 3, B at 12, 6, 6, 93 cases: CX 2.08e-17, CY 1.39e-17, CZ 4.44e-16, Cl 6.86e-17, Cm 1.11e-16, Cn 2.13e-17
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 3.82e-17, CY 2.48e-17, CZ 3.33e-16, Cl 6.13e-17, Cm 1.11e-16, Cn 7.32e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 6.94e-17, CY 1.39e-17, CZ 3.33e-16, Cl 9.71e-17, Cm 8.33e-17, Cn 1.31e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 2.78e-17, CY 1.78e-17, CZ 3.33e-16, Cl 1.10e-16, Cm 5.55e-17, Cn 6.94e-18
+gate 3, B at 32, 16, 16, 93 cases: CX 6.94e-17, CY 3.18e-17, CZ 6.66e-16, Cl 9.71e-17, Cm 4.44e-16, Cn 1.56e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 4.16e-17, CY 2.78e-17, CZ 4.44e-16, Cl 6.33e-17, Cm 1.11e-16, Cn 2.50e-17
+gate 3, without the tables: 0 past its bound
+R2, with them: 1242 states; the whole force or moment differs from its mirror in 1242, by up to 5.09e-11 N or N m; past rounding in 0, by sideslip {}; the body's new terms in 0
+gate 3, B at 12, 6, 6, 93 cases: CX 2.08e-17, CY 1.39e-17, CZ 3.33e-16, Cl 6.94e-17, Cm 1.11e-16, Cn 2.13e-17
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 2.78e-17, CY 2.48e-17, CZ 3.33e-16, Cl 6.13e-17, Cm 5.55e-17, Cn 7.32e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 8.33e-17, CY 1.39e-17, CZ 5.55e-16, Cl 9.71e-17, Cm 8.33e-17, Cn 1.39e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 2.78e-17, CY 1.78e-17, CZ 3.33e-16, Cl 1.10e-16, Cm 1.11e-16, Cn 6.06e-18
+gate 3, B at 32, 16, 16, 93 cases: CX 4.16e-17, CY 3.18e-17, CZ 6.66e-16, Cl 9.71e-17, Cm 2.22e-16, Cn 1.73e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 2.78e-17, CY 2.78e-17, CZ 4.44e-16, Cl 7.63e-17, Cm 8.33e-17, Cn 2.50e-17
+gate 3, with them: 0 past its bound
+R2, the states within 1e-8 without the tables: by up to 3.64e-11 without them and 5.09e-11 with them; 0 go past it
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 0.94s
+
+# exit 0, 2026-12-26T18:11:12Z
+
+# revision2::revision_2_r4_item_5_finiteness, release, on commit a5482a02; VFS_PAST_90=A VFS_SECTION=both
+# start: 2026-12-26T18:11:12Z
+
+running 1 test
+test strips::revision2::revision_2_r4_item_5_finiteness ... finiteness: 1168128 evaluations
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 121.48s
+
+# exit 0, 2026-12-26T18:13:14Z
+
+# revision2::revision_2_r4_b1_and_b2, release, on commit a5482a02; VFS_PAST_90=A VFS_SECTION=both
+# start: 2026-12-26T18:13:14Z
+
+running 1 test
+test strips::revision2::revision_2_r4_b1_and_b2 ... B1: grid: 24696 evaluations, 0 fail
+B1: α sweep: 353976 evaluations, 0 fail
+B1: Ω̂ sweep: 192080 evaluations, 0 fail
+B1: slice: 3825 evaluations, 0 fail
+B1: near the grid: 20000 evaluations, 0 fail
+B1: the envelope: 40000 evaluations, 0 fail
+B1: the edges: 52 evaluations, 0 fail
+B1: the envelope's planes drawn again: 2393
+B1: 0 failures, 0 second solutions, 0 sweeps not memoryless
+B1: the least dominance margin 6.902358e-2, tail, at the edges: V [0.0, 40.0, 0.0], rates [0.0, 0.0, 0.0], Commands { elevator: 0.0, aileron: 0.0, rudder: 0.0, trim: 0.0, flaps: 0.0 }
+B1: the most fallback runs 1 of 4, tail, at grid, α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, Decoupled
+B1: the most updates 12 of 24, tail, at the envelope, draw 227: Input { point: [0.0, 0.0, 0.0], velocity: [-0.595459768569155, 9.70103325620573, 6.049943869910783], rates: [-3.400286090590679, -1.0940263373318904, -5.983389340710758], density: 1.225, commands: Commands { elevator: -0.2616431504129666, aileron: 0.78768421508461, rudder: -0.4054966899625265, trim: 0.885869681030184, flaps: 0.19606433362563946 }, ground: Some(Ground { normal: [0.2039898967902896, 0.35462306877624034, 0.9124859456995537], datum_height: 19.760800852982843 }), thrust_n: 0.0, gradient: None }
+B1: wing: 35 of 634629 solves have a positive off-diagonal entry
+B1: tail: 7 of 634629 solves have a positive off-diagonal entry
+B1: fin: 0 of 634629 solves have a positive off-diagonal entry
+B2: wing: the check fails in 0 solves; 634629 solves ran and passed it
+B2: tail: the check fails in 0 solves; 634629 solves ran and passed it
+B2: fin: the check fails in 0 solves; 634629 solves ran and passed it
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 14.79s
+
+# exit 0, 2026-12-26T18:13:28Z
+
+# revision2::revision_2_r4_b1_and_b2_at_the_stops, release, on commit a5482a02; VFS_PAST_90=A VFS_SECTION=both
+# start: 2026-12-26T18:13:28Z
+
+running 1 test
+test strips::revision2::revision_2_r4_b1_and_b2_at_the_stops ... B1: at the stops: 16464 evaluations, 0 fail
+B1: at the stops: 16464 evaluations, 0 fail
+B1: at the stops: 16464 evaluations, 0 fail
+B1: at the stops: 16464 evaluations, 0 fail
+B1: the envelope's planes drawn again: 0
+B1: 0 failures, 0 second solutions, 0 sweeps not memoryless
+B1: the least dominance margin 7.103785e-2, fin, at at the stops, α 90°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, ailerons 1, Linear
+B1: the most fallback runs 1 of 4, wing, at at the stops, α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, ailerons 1, Decoupled
+B1: the most updates 9 of 24, wing, at at the stops, α 11°, β 10°, Ω̂ 0.1, elevator 1, rudder 1, flaps 1, ailerons 1, Zero
+B1: wing: 0 of 65856 solves have a positive off-diagonal entry
+B1: tail: 0 of 65856 solves have a positive off-diagonal entry
+B1: fin: 0 of 65856 solves have a positive off-diagonal entry
+B2: wing: the check fails in 0 solves; 65856 solves ran and passed it
+B2: tail: the check fails in 0 solves; 65856 solves ran and passed it
+B2: fin: the check fails in 0 solves; 65856 solves ran and passed it
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 1.67s
+
+# exit 0, 2026-12-26T18:13:30Z
+
+# section_past_90::gate_s6_the_controls_from_behind, release, on commit a5482a02; VFS_PAST_90=A VFS_SECTION=both
+# start: 2026-12-26T18:13:30Z
+
+running 1 test
+test strips::section_past_90::gate_s6_the_controls_from_behind ... S6, flaps 10°, left: +25.07 N along the normal, theory +23.11 N: 1.085 of it
+S6, flaps 10°, right: +25.07 N along the normal, theory +23.11 N: 1.085 of it
+S6, flaps 30°, left: +52.52 N along the normal, theory +69.34 N: 0.758 of it
+S6, flaps 30°, right: +52.52 N along the normal, theory +69.34 N: 0.758 of it
+S6, aileron +1, left: +34.90 N along the normal, theory +38.00 N: 0.918 of it
+S6, aileron +1, right: -34.90 N along the normal, theory -38.00 N: 0.918 of it
+S6, aileron -1, left: -34.90 N along the normal, theory -38.00 N: 0.918 of it
+S6, aileron -1, right: +34.90 N along the normal, theory +38.00 N: 0.918 of it
+S6, elevator +1, left: -36.52 N along the normal, theory -54.66 N: 0.668 of it
+S6, elevator +1, right: -36.52 N along the normal, theory -54.66 N: 0.668 of it
+S6, elevator -1, left: +38.21 N along the normal, theory +54.66 N: 0.699 of it
+S6, elevator -1, right: +38.21 N along the normal, theory +54.66 N: 0.699 of it
+S6, rudder +1, the fin: +16.41 N along the normal, theory +16.96 N: 0.968 of it
+S6, rudder -1, the fin: -16.41 N along the normal, theory -16.96 N: 0.968 of it
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 0.00s
+
+# exit 0, 2026-12-26T18:13:30Z
+
