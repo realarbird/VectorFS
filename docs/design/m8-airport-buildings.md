@@ -270,3 +270,18 @@ The 153 is the odd one out, and it's the old code's.
 **What it needs first:** the shared models have to be in the assets that a player's copy is packed from, and today they aren't. Until then the kit leaves its windsocks out quietly, **at every airport but KJAC.** The models build here with Blender 4.0.2. Putting them in the release's asset archive publishes something, so it needs the user's word.
 
 **Gates for part B** are the plan's 6.1 to 6.6, and one more. **B1:** each windsock stands clear of every runway and of the generated pavement, and the wind turns it.
+
+### As coded (26 December, on the session branch)
+
+The layout is `assets-src/airports/KBOS/layout.toml`: the eight windsocks, each with its node's number, all lighted (14 CFR 139.323 asks that of an airport open to airlines at night). `layout_for` finds it, and nothing else in the app changes.
+
+| Gate | Result |
+| --- | --- |
+| **B1** | Passes for the ground. The nearest to a runway's shoulder is 34.4 m from it, and the nearest to a taxiway or an apron 44.5 m. The wind's part is still to be seen in pictures |
+| **6.1** | Jackson Hole's placement test is unchanged and passes. The bench is still to run |
+| **6.2, 6.3** | Pass, unchanged. The three tests that took Boston for an airport without a layout now take Kennedy |
+| **6.4** | The models' own budget passed with step 6b. Packing them waits for the user |
+| **6.5** | Pictures still to come. The user decides |
+| **6.6** | Still to run |
+
+**One thing I checked:** each windsock is loaded by itself, so eight could have cost eight times the memory. The model is 19 KB and has no textures, so it doesn't matter.
