@@ -1,6 +1,6 @@
 # M8: map tiles that push each other out of memory, forever
 
-Status: a plan, 26 December 2026, by the lead. No code yet. It's streaming (vfs-world) and graphics, so a Claude chat may review it.
+Status: coded, 26 December 2026, by the lead (`d6fac444` on the session branch). M4 and M6 are running. It's streaming (vfs-world) and graphics, so a Claude chat may review it.
 
 **In short:** in the densest cities the buildings never finish loading. The store for map tiles holds 64 MiB. When a region needs more, the store throws out whichever tile was asked for longest ago, asks for it again at once, and so on for as long as
 you fly there. Buildings go and come back, and the computer works flat out. The fix: keep the nearest tiles, and don't ask again for one there's no room for.
@@ -42,3 +42,18 @@ It's the rule the scenery already has for the graphics card's memory (`make_room
 **Planted bugs:** the old rule put back; a tile with no room asked for again; ties broken by arrival; the nearest dropped first; sizes kept after the region is replaced.
 
 **Predictions:** all pass. SBSP keeps 55 to 60 tiles, and settles in under a minute of the three it was given.
+
+## As run (code `d6fac444`)
+
+| Gate | Result |
+| --- | --- |
+| M1 | Passes. The nearest stay, the same ones in three orders of arrival, and a thousand more updates ask for nothing. In the worker's own order (most wanted first) each tile is loaded once and at most ten again |
+| M2 | Passes, across the region and back. No tile within two of the airplane goes once it's in, and the store never holds more than 64 MiB |
+| M3 | Passes. Every tile once, the most wanted first |
+| M4 | Running |
+| M5 | The nine stay. Their size at RJOO is still to come |
+| M6 | Running |
+
+**One order is slow, and the worker never uses it:** if the least wanted came first every time, the region would take 710 loads to settle, as each nearer tile pushes out farther ones. My test first held that order to the same bound, and failed. The bound is now on the worker's order alone; that the others settle, and where, is still tested.
+
+**The tests:** 192 unit tests pass in vfs-world and 127 in vfs-scenery, with clippy clean. Ten bugs planted one by one are all caught. The first round missed two, ties and the count of tiles, so a test was added and one extended.
