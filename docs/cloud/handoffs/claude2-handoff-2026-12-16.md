@@ -7,6 +7,16 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**26 December, 17:05 UTC:** the long reruns, the one-change runs and J1b are flown and read. Three things wait for the lead.
+- **The second revision makes our spins worse** (m7-strip-profile-revision-2.md, "Predictions 5 to 9, as read"): 8 of the first script's 20 end as the F 172N's did, where it was 13, and most left spins don't stop. **The fin's fade is the cause** ("As flown"): without it, 15 of 20. Nothing is taken out. It's the lead's to put to the review.
+- **HH2 and HH6 fail at 55 kt,** so the heading hold's gain is looked at again before step 7's last part, when the lead orders it. HH3 and HH4 want flying again over ground at 1,000 ft, with the corrected tests that come with NAV and APR.
+- **J1b's veto holds on repair A** (m7-jump-at-180.md, runs 231 to 233): two of the six flat spins turn over 15% faster on it. No spin of today's airplane moves by a bit. The lead decides whether A stands.
+- **The holes** are approved by the lead and with Antigravity (bus `8e66df08`). The user is shown LaGuardia's pictures before and after.
+- **The lane is merged in** at `51717450`. The lead flies F4 to F7 and GF4 to GF7, so leave those.
+- **Next here:** the black tiles, once the far-north terrain is on the lane; GF3 back on the profile, once the lead's GF runs are done; the J gates and J1b on A with the section past 90°, if the lead says so; one review of full tiles and the map tiles' memory, when asked.
+- **How the by-hand spin runs work:** `one_change.rs` takes `VFS_REVISION_ARM`, `past_90.rs` takes `VFS_PAST_90`. Build the release test program once and run copies of it.
+- Next free number in m7-strip-runs: 234.
+
 **26 December, 16:15 UTC:** the holes' fix is ready for the lead's review, and the long reruns are flying. **Antigravity approved `398db8ac`, `f5004222` and `a51b841c`** (bus `3ae377e9`, `ae8e4108`, `0f4dd8af`), so the hold below is off.
 - **The holes** (m8-broken-elevation.md, "The holes, as run"; code `43ad8947` and `af9672f4`): the full verify and cross-check pass on the lane at `ec2c0439` with this alone on top. E8a, E8b and E13 fail as worded and wait for the lead's ruling. Then it goes to Antigravity, by the lead.
 - **The black tiles aren't started.** They go on top of Claude3's far-north terrain once that's on the lane. Their gates are E7, E8e, E11 and E12, with E6, E9 and E10 again.

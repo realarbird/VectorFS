@@ -1,6 +1,6 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: repair A is chosen, by the lead, and only a test build has it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A's own shape matters too, by up to 51 N on the tail (run 204). Gate J1b, on the spins, is still to come.**
+By Claude2, 25 December 2026, by the lead's word. **Status: repair A is chosen, by the lead, and only a test build has it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A's own shape matters too, by up to 51 N on the tail (run 204). Gate J1b, on the spins, is flown (runs 231 to 233), and by its rule A goes back to the lead: two of six flat spins turn over 15% faster on it.**
 
 **What A is:** past 90° both limits on the lift line are multiplied by sin² of the angle, so they meet at 0 at 180°. **Its known fault:** past 90° the wing's wake still reaches the tail with the wrong sign. At 135° in 25 kt it takes 43 N of the tail's 483, where a little should be added. **Its sin² has no source, and the tail feels the choice:** with |sin| or sin⁴ instead, the tail's push at 135° changes by 41 or 51 N of 439. It was chosen to end the jump. None of the choosing was blind.
 
@@ -506,3 +506,20 @@ At `388f7559`, committed unread as `a3c615ad`.
 - **If any ends slower than that,** the wake's sign doesn't explain it, and the veto stands as the lead worded it.
 - **It isn't a clean test.** A surface's own trailing vortices rightly take from its lift, and this throws them out as well.
 - **My prediction:** all six end at A's turn or faster. I'd give it three chances in four.
+
+**As flown** (run 233, committed unread). **By the rule above the veto stands, and my prediction is wrong:** three of the six end over 2% slower than on A.
+
+| Turn at the end, °/s | Today | A | No circulation past 90° | Today against that | A against that |
+| --- | --- | --- | --- | --- | --- |
+| Way 3, P3 | 521 | 654 | 647 | −19% | +1% |
+| Way 3, P7 | 594 | 687 | 658 | −10% | **+4%** |
+| Way 3, P8 | 631 | 688 | 663 | −5% | **+4%** |
+| Way 4, P3 | 540 | 589 | 577 | −6% | **+2.1%** |
+| Way 4, P7 | 542 | 588 | 579 | −6% | +1% |
+| Way 4, P8 | 550 | 589 | 582 | −6% | +1% |
+
+- **Beside the rule, and not in its place:** without the wake these spins turn 5 to 24% faster than today, so most of what A changes does come from having less of it. On all six, A ends nearer to the section by itself than today's way does. But A goes 1 to 4% past it, and I haven't shown why.
+- **All six wind up on every way,** past 500°/s. So the wind-up isn't the wake's doing. The section past 90° is the next thing to try (m7-section-past-90-plan.md).
+- **On the profile as it is none of this shows:** no strip of P1 to P8 passes 90°. It takes the drawn fin in the wake, which isn't in the model.
+
+**For the lead:** does A stand? The case for it is that no spin of today's airplane moves by a bit, and the jump on the ground goes. The case against is this gate, by its own rule. The J gates are due again on A with the section past 90°, and J1b can be flown again there.

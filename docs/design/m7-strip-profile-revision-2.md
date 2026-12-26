@@ -381,3 +381,36 @@ Fixed before they're run, since the predictions gave only α, the rudder and the
 2. **The body's side force is what makes the left spins last.** At α 51° it's the only one of the four that still does anything: the fin's fade is back to 1, the body's yaw is 0, and the controls' limits have faded. Without it P3 settles within 1.5° of the old 44°, P4 stops again, and at most 2 of the first script's 10 left entries go on.
 3. **The fin's return hardly matters.** At 22 and at 35° G6 fails on the same three, the first script stays within 2 of 8, and 44a's sideslip 2.5 s after the rudder within 2° of 7.9.
 4. **The −1.07 changes no count** in either script, and P3's α by under 1°.
+
+### As flown (runs 223 to 230)
+
+At `388f7559`, committed unread as `a3c615ad`. **The revision as it is repeats runs 210, 212 and 213 line for line,** so the rest counts.
+
+| | First script, of 20 | Its idle entries, of 8 | Left entries that go on, of 10 | Second script, of 20 | Entries there that don't stop | G6 fails on | P3 settles at α |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| The revision | 8 | 0 | 8 | 9 | 4 | P1, P3, P4 | 50.8° |
+| 1. Without the body's side force | 7 | 0 | **0** | 9 | 0 | P3, P4 | 46.7° |
+| 2. Without the body's yaw | 6 | 0 | 6 | 9 | 3 | P1, P3, P4 | 50.8° |
+| **3. Without the fin's fade** | **15** | **8** | **0** | 9 | 0 | P1 (1.01 turns), P3, P4 | 50.8° |
+| 4. Without the controls' limits | 10 | 1 | 9 | 9 | 5 | all four | 49.0° |
+| The fin's return ending at 22° | 7 | 0 | 2 | 9 | 0 | P1, P3, P4 | 50.8° |
+| The fin's return ending at 35° | 8 | 0 | 10, and 49b to the right | 9 | 6 | all four | 50.8° |
+| The elevator's −1.07 | 8 | 0 | 7 | 9 | 5 | P1, P3, P4 | 50.8° |
+
+**The fin's fade is the cause,** by the rule above, and it's the only one. Without it all 8 idle entries come out by themselves, as the F 172Ns did, and every entry stops.
+- **It's the measured part that does it, and not my 25°.** Those entries spin just the same with the return ending at 22, 25 or 35°.
+- **But the 25° decides something else: whether a left spin stops.** 2, 8 or 10 of the first script's 10 left entries go on as it ends at 22, 25 or 35°. **So a number with no source carries that result,** and it shouldn't be quoted without it.
+- **The body's side force is the other half of the left spins.** Without it none goes on either.
+
+**My predictions:**
+1. **The fade is the cause: right.** It gives 15, where I'd said 11 to 14. The others give 6 to 10, as I'd said.
+2. **The side force and the left spins: half right.** None goes on without it. But P3 settles 2.3° from the old 44.4°, where I'd said 1.5, and P4 still doesn't stop. I'd said that nothing else acts at α 51°, and that's wrong: the controls' limits move it by 1.8°.
+3. **The fin's return hardly matters: wrong.** The counts and 44a's sideslip (7.5 and 8.5°) stay where I'd said. But at 35° G6 fails on P2 as well, and the left spins depend on it.
+4. **The −1.07 changes no count: right.** P3's α doesn't move.
+
+**What it means, and I'd put this to the review.** The airplane's own flights pull the fin's fade in opposite directions:
+- **Flight 90 wants the fin weaker** than even the revision has it, or the rudder stronger, at α 9° with power on (prediction 2 above).
+- **The idle entries want it stronger,** with the power off, somewhere from about 9°, where the rudder goes in, to 18°.
+- **One factor by α alone can't give both.** What differs between them is the power, the airspeed and how fast the nose swings, and the tunnel's fade was measured still. I haven't looked for which it is.
+
+**Nothing is taken out,** as the note says. The fade has a source and these counts aren't one.
