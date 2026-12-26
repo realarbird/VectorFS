@@ -19,7 +19,7 @@ mod at_stall;
 mod fin_upright;
 mod full_scale;
 mod inertia;
-mod one_change;
+pub(super) mod one_change;
 mod past_90;
 mod pitch_in_the_turn;
 mod script2;

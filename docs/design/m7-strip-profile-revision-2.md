@@ -4,6 +4,10 @@ By Claude2, 25 December 2026. **Status: the sources, numbers, gates and predicti
 has approved it whole (`9e7a890e`). It's coded, and its tables are in the profile. Of R1 to R8 all pass but R7, whose jump is an older fault and not this revision's ("R2 and R4 to R8, as run", at the end). One rule changed, which Antigravity has still to ratify ("As coded"). Its blind test, prediction 2, fails by 0.9°, so by its own rule it goes back to review and nothing more is run on it.** Its reasons are in
 m7-sideslip-at-full-scale.md, m7-controls-at-the-stall.md and m7-skid-or-roll.md.
 
+**Two things to know before the numbers (26 December).** They go to Antigravity together with repair A (m7-jump-at-180.md) and the section past 90°, as one request:
+- **Whether a left spin stops hangs on a number with no source.** The fin's effect comes back in full at α 25°, and the 25 is mine. With 22, 25 or 35° in its place, 2, 8 or 10 of the first script's 10 left entries go on. Without the fade none does.
+- **The fin's fade is why fewer entries come out by themselves:** 8 of 20 with it and 15 without. **That doesn't show that the fade is wrong.** An idle entry may spin because our wing drops too easily, and a strong fin was only hiding it. That's being looked at first. The profile stays as it is, by the lead's word.
+
 **In short:** four changes, each from a measurement and none fitted to a flight.
 
 1. The body pushes back in a sideslip.

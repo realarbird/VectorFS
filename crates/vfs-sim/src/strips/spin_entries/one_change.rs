@@ -9,11 +9,11 @@ use super::super::gate7r1::{Record, fly, summary, verdicts};
 use super::script2::entries_by_the_second_script;
 use super::*;
 
-type Edit = fn(&mut StripAerodynamicsDefinition);
+pub(in crate::strips) type Edit = fn(&mut StripAerodynamicsDefinition);
 
 /// The revision, then without each of its four changes, then the fin's return ending at 22 and 35° where
 /// it's 25°, and the elevator's measured −1.07 at 25° where it's −0.82.
-const ARMS: [(&str, Edit); 8] = [
+pub(in crate::strips) const ARMS: [(&str, Edit); 8] = [
     ("the-revision", |_| {}),
     ("no-body-side-force", |d| {
         d.body.side_force_per_rad.clear();
@@ -43,7 +43,7 @@ fn fin_back_by(d: &mut StripAerodynamicsDefinition, deg: f64) {
     last[0] = deg * DEG;
 }
 
-fn arm(edit: Edit) -> Harness {
+pub(in crate::strips) fn arm(edit: Edit) -> Harness {
     let h = the_harness();
     let mut d = h.d.clone();
     edit(&mut d);

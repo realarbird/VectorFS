@@ -13,9 +13,11 @@ use vfs_core::types::{
 use super::fit::optimizer::{in_order, threads};
 use super::flight::{Flight, Harness, trim_strips};
 use super::gate_a::to_its_end;
-use super::gate_h::{FULL_FUEL, LIGHT_FUEL, condition, env, the_harness};
+use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env, the_harness};
 use super::gate_s::{fly, installation, public};
 use super::live::Admit;
+use super::revision2::without_them;
+use super::spin_entries::one_change::{ARMS, arm};
 use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
 use crate::autopilot::BANK_GAIN_OVER;
 use crate::engine::SimulationEngine;
@@ -111,6 +113,45 @@ fn hh_the_gain_is_the_aircraft_s_own_at_each_use() {
     assert_eq!(format!("{:?}", other.state), on_strips, "a replay");
 }
 
+/// One of HH2's cases: the speed, the flaps, the fuel and the height.
+type Case = (f64, f64, f64, f64);
+
+struct Swing {
+    /// Half the bank's range at 50 to 60 s, °, and whether the autopilot was still on.
+    swing: f64,
+    on: bool,
+    alpha_deg: f64,
+    /// The least airspeed over the same ten seconds, kt.
+    least_kt: f64,
+}
+
+/// HH2's flight of `case`: `a`, trimmed on `h`, after 3°/s of roll in still air, the heading held.
+fn swing(h: &Harness, a: AircraftDefinition, case: Case) -> Option<Swing> {
+    let (kt, flaps, fuel, altitude_msl) = case;
+    let at = InitialCondition { altitude_msl, ..condition(kt, fuel, 0.0) };
+    let (flight, c, _) = trim_strips(h, &env(), &at, flaps, &mut h.scratch()).ok()?;
+    let running = SystemsInitialCondition::Running;
+    let (r, rc) = create_state_with_systems(&trainer_with_systems(), &env(), &at, 0.0, running).unwrap();
+    let state = SimulationState { systems: r.systems, ..flight.state };
+    let mut s = public(&a, &state, &flight.memory);
+    s.omega[0] += 3.0 * DEG;
+    let c = Controls { systems: rc.systems, ..c };
+    let mut e = SimulationEngine::from_state(env(), s, c, a).expect("the engine takes it");
+    e.paused = false;
+    let alpha_deg = e.snapshot().unwrap().sensors.alpha / DEG;
+    hold(&mut e, false, false);
+    let rows: Vec<_> = (0..60 * 120)
+        .map(|_| {
+            let s = fly(&mut e, 1).sensors;
+            (s.roll / DEG, s.ias)
+        })
+        .collect();
+    let last = &rows[50 * 120..];
+    let (low, high) = last.iter().fold((f64::MAX, f64::MIN), |(l, h), (b, _)| (l.min(*b), h.max(*b)));
+    let least_kt = last.iter().fold(f64::MAX, |l, (_, v)| l.min(*v)) / KT;
+    Some(Swing { swing: 0.5 * (high - low), on: e.ap.enabled, alpha_deg, least_kt })
+}
+
 /// Gate HH2: after 3°/s of roll in still air, with the heading held, the swing at 50 to 60 s is under
 /// 0.1° at every speed that trims from 55 to 90 kt, both fuel loads, flaps 0, 10 and 30, at sea level
 /// and 8,000 ft. The swing is half the bank's range, as in the runs before it.
@@ -128,23 +169,8 @@ fn hh2_the_swing_dies_away() {
     let h = the_harness();
     let rows = in_order(cases.len(), threads(), |i| {
         let _admit = Admit::new();
-        let (kt, flaps, fuel, altitude_msl) = cases[i];
-        let at = InitialCondition { altitude_msl, ..condition(kt, fuel, 0.0) };
-        let (flight, c, _) = trim_strips(&h, &env(), &at, flaps, &mut h.scratch()).ok()?;
-        let running = SystemsInitialCondition::Running;
-        let (r, rc) = create_state_with_systems(&trainer_with_systems(), &env(), &at, 0.0, running).unwrap();
-        let a = installation(true);
-        let state = SimulationState { systems: r.systems, ..flight.state };
-        let mut s = public(&a, &state, &flight.memory);
-        s.omega[0] += 3.0 * DEG;
-        let c = Controls { systems: rc.systems, ..c };
-        let mut e = SimulationEngine::from_state(env(), s, c, a).expect("the engine takes it");
-        e.paused = false;
-        hold(&mut e, false, false);
-        let banks: Vec<f64> = (0..60 * 120).map(|_| fly(&mut e, 1).sensors.roll / DEG).collect();
-        let last = &banks[50 * 120..];
-        let (low, high) = last.iter().fold((f64::MAX, f64::MIN), |(l, h), b| (l.min(*b), h.max(*b)));
-        Some((0.5 * (high - low), e.ap.enabled))
+        let flown = swing(&h, installation(true), cases[i])?;
+        Some((flown.swing, flown.on))
     });
     let (mut failures, mut flown) = (vec![], 0);
     for (case, row) in cases.iter().zip(rows) {
@@ -375,25 +401,62 @@ fn hh6_the_linear_model_s_matrices() {
     let h = the_harness();
     for (name, altitude_msl) in [("strips", 0.0), ("strips-8000ft", FT_8000)] {
         for kt in (0..8).map(|k| 55.0 + 5.0 * f64::from(k)) {
-            let at = InitialCondition { altitude_msl, ..condition(kt, FULL_FUEL, 0.0) };
-            let (flight, c, _) = match trim_strips(&h, &env(), &at, 0.0, &mut h.scratch()) {
-                Ok(start) => start,
-                Err(why) => {
-                    println!("# {name} {kt}: {why}");
-                    continue;
-                }
-            };
-            let about = About { h: &h, env: env(), flight, c };
-            let s = read_sensors(&about.flight.state, &c, &about.env, &h.a).expect("its sensors");
-            let l = &h.a.limits;
-            println!(
-                "case {name} kt {kt} flaps 0 fuel {FULL_FUEL} step 1 alpha {:.3} tas {:.3} aileron {:.5} rudder {:.5}",
-                s.alpha / DEG,
-                s.tas,
-                l.aileron,
-                l.rudder
-            );
-            about.print(1.0);
+            matrices(&h, name, kt, altitude_msl);
+        }
+    }
+}
+
+/// One case of HH6's matrices, on `h`.
+fn matrices(h: &Harness, name: &str, kt: f64, altitude_msl: f64) {
+    let at = InitialCondition { altitude_msl, ..condition(kt, FULL_FUEL, 0.0) };
+    let (flight, c, _) = match trim_strips(h, &env(), &at, 0.0, &mut h.scratch()) {
+        Ok(start) => start,
+        Err(why) => {
+            println!("# {name} {kt}: {why}");
+            return;
+        }
+    };
+    let about = About { h, env: env(), flight, c };
+    let s = read_sensors(&about.flight.state, &c, &about.env, &h.a).expect("its sensors");
+    let l = &h.a.limits;
+    println!(
+        "case {name} kt {kt} flaps 0 fuel {FULL_FUEL} step 1 alpha {:.3} tas {:.3} aileron {:.5} rudder {:.5}",
+        s.alpha / DEG,
+        s.tas,
+        l.aileron,
+        l.rudder
+    );
+    about.print(1.0);
+}
+
+/// HH2's two failing cases on the second profile revision, without each of its four changes, and without
+/// any (m7-strip-heading-hold.md, "HH2's two failures, one change at a time"), then HH6's matrices for each.
+#[test]
+#[ignore = "by hand, in release, reported only"]
+fn hh2_with_each_change_left_out() {
+    let mut arms: Vec<(&str, Harness)> = ARMS[..5].iter().map(|(name, edit)| (*name, arm(*edit))).collect();
+    arms.push(("none-of-the-four", arm(|d| *d = without_them(d))));
+    let cases = [(55.0, 0.0, FULL_FUEL, 0.0), (55.0, 0.0, FULL_FUEL, FT_8000)];
+    let rows = in_order(arms.len() * cases.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let h = &arms[i / cases.len()].1;
+        let mut a = installation(true);
+        a.flight_model.as_mut().unwrap().strips = Some(h.d.clone());
+        swing(h, a, cases[i % cases.len()])
+    });
+    for (i, row) in rows.into_iter().enumerate() {
+        let (name, case) = (arms[i / cases.len()].0, cases[i % cases.len()]);
+        match row {
+            Some(Swing { swing, on, alpha_deg, least_kt }) => println!(
+                "{name} {case:?}: {swing:.4}°, trimmed at {alpha_deg:.2}°, {least_kt:.1} kt at least{}",
+                if on { "" } else { ", and the autopilot went off" }
+            ),
+            None => println!("{name} {case:?}: no trim"),
+        }
+    }
+    for (name, h) in &arms {
+        for (place, altitude_msl) in [("", 0.0), ("-8000ft", FT_8000)] {
+            matrices(h, &format!("{name}{place}"), 55.0, altitude_msl);
         }
     }
 }

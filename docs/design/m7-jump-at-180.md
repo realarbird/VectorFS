@@ -1,8 +1,8 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: repair A is chosen, by the lead, and only a test build has it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A's own shape matters too, by up to 51 N on the tail (run 204). Gate J1b, on the spins, is flown (runs 231 to 233), and by its rule A goes back to the lead: two of six flat spins turn over 15% faster on it.**
+By Claude2, 25 December 2026, by the lead's word. **Status: repair A is chosen, by the lead, and only a test build has it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A's own shape matters too, by up to 51 N on the tail (run 204). Gate J1b, on the spins, is flown (runs 231 to 233) and fails by its own rule: two of six flat spins turn over 15% faster on A. The lead has seen that and A stands ("The lead's ruling", at the end), on one condition: J1b is flown again with the section past 90° in.**
 
-**What A is:** past 90° both limits on the lift line are multiplied by sin² of the angle, so they meet at 0 at 180°. **Its known fault:** past 90° the wing's wake still reaches the tail with the wrong sign. At 135° in 25 kt it takes 43 N of the tail's 483, where a little should be added. **Its sin² has no source, and the tail feels the choice:** with |sin| or sin⁴ instead, the tail's push at 135° changes by 41 or 51 N of 439. It was chosen to end the jump. None of the choosing was blind.
+**What A is:** past 90° both limits on the lift line are multiplied by sin² of the angle, so they meet at 0 at 180°. **Its known fault:** past 90° the wing's wake still reaches the tail with the wrong sign. At 135° in 25 kt it takes 43 N of the tail's 483, where a little should be added. **Its sin² has no source, and the tail feels the choice:** with |sin| or sin⁴ instead, the tail's push at 135° changes by 41 or 51 N of 439. It was chosen to end the jump. **And in six flat spins A turns 1 to 4% faster than having no wake past 90° at all, which has no explanation.** None of the choosing was blind, the ruling on J1b with it.
 
 **In short:** when a surface's air comes from behind and crosses 180°, our solver takes that surface from lifting its hardest one way to lifting its hardest the other way, at once. A real one lifts almost nothing there. It was seen first in the fin (m7-strip-profile-revision-2.md, "As coded"), and then in the wing (runs 183 and 184). It's older than the second profile revision.
 
@@ -522,4 +522,15 @@ At `388f7559`, committed unread as `a3c615ad`.
 - **All six wind up on every way,** past 500°/s. So the wind-up isn't the wake's doing. The section past 90° is the next thing to try (m7-section-past-90-plan.md).
 - **On the profile as it is none of this shows:** no strip of P1 to P8 passes 90°. It takes the drawn fin in the wake, which isn't in the model.
 
-**For the lead:** does A stand? The case for it is that no spin of today's airplane moves by a bit, and the jump on the ground goes. The case against is this gate, by its own rule. The J gates are due again on A with the section past 90°, and J1b can be flown again there.
+**What I asked the lead:** does A stand? The case for it is that no spin of today's airplane moves by a bit, and the jump on the ground goes. The case against is this gate, by its own rule.
+
+### The lead's ruling (26 December, 17:08 UTC)
+
+**A stands, and J1b stays recorded as failed.** The lead's reasons:
+- **On the profile as it is all 18 flights with no strip past 90° are the same to the bit,** P1 to P8 among them. The veto was there to protect today's spins.
+- **The two over 15% are on an airplane we don't fly,** with the drawn fin in the wake, and they haven't settled when today's flights end. The settled ones move by 7 to 9%.
+- **The 1 to 4% that A goes past the section by itself has no explanation,** and the first lines have to say so.
+
+**The condition:** J1b flies again with the section past 90° in, with the same limits and the same rule. If a spin of the airplane as it then is moves by over them, A goes back to the lead before Antigravity sees it. The J gates are due again there too.
+
+**None of this is blind.** The lead ruled with the results in front of it, and so did I when I put the case.

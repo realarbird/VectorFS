@@ -200,3 +200,20 @@ m7-altitude-hold.md's last section). Flown again over ground 1,000 ft below, on 
 - **HH4 passes at 65 to 90 kt and fails at 60 kt as worded.** The current model's autopilot lets go there at 106 s,
   so there's nothing to compare with. The strips' stays on, with the bank's rms at 1.48°. The rms is about three
   times as large as recorded: 1.05° to 1.35° on the strips and 1.05° to 1.56° on the current model.
+
+## HH2's two failures, one change at a time (26 December, written before it's flown)
+
+With the second profile revision in, HH2 fails at 55 kt with full tanks and the flaps up: the bank swings by 3.3° at sea level and 2.9° at 8,000 ft (run 215), and HH6 has that swing growing by 0.05 per second (run 221). The lead asks which of the
+revision's four changes is behind it, and it goes in the same finding as the spins if it's the fin's fade again.
+
+**The run, 234:** `hh2_with_each_change_left_out`. The two cases, flown as HH2 flies them, on the revision, without each of its four changes, and without any. **The first has to repeat run 215's two numbers,** or the rest is void. It also prints the
+trim's α, and the least airspeed in the last ten seconds. Then HH6's matrices at the same two points for each arm, which `235-hh2-one-change.py` reads: how fast the swing grows with the heading held, and with nobody flying.
+
+**How it's read:** a change is behind it if HH2 passes both cases without it. If more than one does, all are named. If none does alone, that's said. The linear model decides nothing here.
+
+**My predictions:**
+1. **The fin's fade is behind it, and it's the only one.** Without it both cases pass.
+2. **The body's yaw hardly matters here.** At this α its table is nearly at 0, so both swings stay within a quarter of what they are.
+3. **Without the body's side force the swing is larger.** It damps a sideslip.
+4. **The controls' limits** move either swing by under a third.
+5. **With nobody flying the swing dies away by over 0.4 per second in every arm,** as it does on the revision and did before it (run 222). So the airplane is steady there, and the loop is what drives it.
