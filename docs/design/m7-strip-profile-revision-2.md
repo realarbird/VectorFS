@@ -339,3 +339,45 @@ Fixed before they're run, since the predictions gave only α, the rudder and the
 - **It's short in the same direction as before,** with too much pull back to the wind for the rudder it has. The tables close 7.0 of the 8.9° between the old balance and the low end of the airplane's.
 - **What the reader should weigh, and I don't count any of it in 2's favor.** The vane's own zero is only good to about 4°. Taking the lever's 57% as a throttle of 0.57 is mine, and full throttle would be inside the band. The other controls are at 0, and I haven't read what the flight's were.
 - **3 holds,** and without the tables it's run 137's 15°.
+
+## Predictions 5 to 9, as read (runs 206 to 220)
+
+26 December. Flown at `c90f678b`, committed unread at `b866221f`. **Four of the five are wrong, in whole or in part, and the revision makes our spins worse and not better.** It goes to the lead as it is. The profile doesn't change on it.
+
+| | Predicted | Flown | |
+| --- | --- | --- | --- |
+| **5** | The nose's swing slows by 15 to 25% at 65 to 90 kt | By 26 to 31% (run 222) | **Wrong** |
+| | The heading hold passes HH2 to HH5 | **HH2 fails** at 55 kt with full tanks and the flaps up, at sea level and at 8,000 ft: the bank swings by 3.3° and 2.9° and doesn't die away. The other 94 cases pass, and so do HH3, HH4 and HH5 | **Wrong** |
+| | HH6 fails somewhere at 55 to 60 kt | It fails at 55 kt, at both heights, and passes at 60 (run 221) | Holds |
+| **6** | Gate 7: G1 to G5 pass | They pass | Holds |
+| | G6 fails on P3 alone | **It fails on P1, P3 and P4.** P1 stops after 1.84 turns, where 1 is allowed and it took 0.59. P4 doesn't stop at all, where it took 1.44 | **Wrong** |
+| | P3's steady spin moves by under 3° and 15% of its turn | α goes from 44 to 51° and the turn from 190 to 170°/s, 11% less | **Wrong on α** |
+| **7** | 44a, 2.5 s after the rudder: sideslip over 12° | 7.9°, where it was 4.7° and 27° was flown | **Wrong** |
+| | Bank under 45° | 37.5°, where it was 55° and 12° was flown | Holds |
+| **8** | 11 to 15 of the first script's 20 end as the F 172N's | **8 of 20,** where it was 13 | **Wrong** |
+| **9** | 5 to 8 of the 8 idle entries lose over 300 ft | All 8 | Holds |
+
+**What's wrong with the spins is one thing twice: ours go in too easily and come out too hard.**
+- **All 8 idle entries spin now,** where 5 of 8 came out by themselves before, and all 8 F 172Ns did.
+- **To the left, most don't stop.** In the first script, 8 of the 10 left entries go on to the end of the flight, and none did before. In the second, 4 of the 8 idle entries (40a to 43a) do. In both scripts every right entry stops.
+
+**The rest pass:** gate 6, the fade, B1, B2 and B4, gate E's item 5 and the 16 T gates. The climb and the top speed are where they were, 913 ft/min and 148.4 kt.
+
+**HH3 and HH4 aren't worth much here.** They were flown with the ground 10 km down, a fault found after these runs had started (m7-strip-heading-hold.md's correction). They need flying again once the corrected tests are in.
+
+**What follows, by the table above:**
+- **5 fails,** so the heading hold's gain is looked at again before step 7's last part. That's the lead's to order. It's at 55 kt only, half a knot over the flaps-up stall with full tanks (gate 7's S1, 54.5 kt).
+- **8 falls under 11,** so the change that causes it is found by leaving each out in turn. That's next.
+
+## One change at a time (written before any of it is flown)
+
+**The runs:** 223 to 230, `the_spins_with_one_change`, one for each arm: the revision as it is, which has to repeat runs 210, 212 and 213 or the rest are void; then without each of its four changes; then the three that were promised above, the fin's return ending at 22° and at 35°, and the elevator's −1.07.
+**Every arm flies all of it:** P1 to P4, both scripts and 44a. The note asked for less, and this way nothing is picked.
+
+**How it's read:** a change is called the cause of 8's fall if leaving it out brings the first script to 11 or more. If more than one does, all are named. If none does, that's said. **No change is taken out for it.** Each has its own source, and the sources decide.
+
+**My predictions:**
+1. **The fin's fade is the cause.** Without it the first script gives 11 to 14, and without any of the others 6 to 10.
+2. **The body's side force is what makes the left spins last.** At α 51° it's the only one of the four that still does anything: the fin's fade is back to 1, the body's yaw is 0, and the controls' limits have faded. Without it P3 settles within 1.5° of the old 44°, P4 stops again, and at most 2 of the first script's 10 left entries go on.
+3. **The fin's return hardly matters.** At 22 and at 35° G6 fails on the same three, the first script stays within 2 of 8, and 44a's sideslip 2.5 s after the rudder within 2° of 7.9.
+4. **The −1.07 changes no count** in either script, and P3's α by under 1°.

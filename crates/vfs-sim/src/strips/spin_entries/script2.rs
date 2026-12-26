@@ -335,7 +335,7 @@ fn line(name: &str, v: [f64; 9]) -> String {
 }
 
 /// The 20 entries by the second script on `h`'s copy, printed.
-fn entries_by_the_second_script(h: &Harness) {
+pub(super) fn entries_by_the_second_script(h: &Harness) {
     let env = env();
     let (copy, _) = the_copy(h).expect("the copy builds");
     println!("the F 172N's 20 entries by the second script; no rule calls a spin");

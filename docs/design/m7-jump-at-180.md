@@ -462,3 +462,20 @@ At `ee56e2a2`. A's six rows are run 198's again, to the last digit printed. The 
 - **From 150° the roll is close to tipping over,** so it's a poor judge of a repair. Standing in that wind, A's fin pushes only 6% less than its section (118 N against 126). Yet one turns 31° and the other swings right past sideways to the wind.
 - **By lifting-line theory a real fin pushes less than its section,** so the 73° is on the far side. A's 31° is on the side a real one should be. How far the real one turns, this can't say.
 
+## Gate J1b, before it's flown (26 December)
+
+The long reruns are done, so the spins can be flown (`gate_j1b_the_spins_past_90`). Run 231 flies them on today's way and run 232 on A.
+
+**The flights:** P1 to P8 on three airplanes. The first is the profile as it is now, with the second revision. The other two are run 160's ways 3 and 4, the drawn fin in the wake without and with the tail's rule, on the profile before the revision as run 160 had them. Three of their eight wind up into a flat spin.
+**What's printed for each:** how many solves had a strip's air from past 90°, on the wing, the tail and the fin, the first of them, and a digest of every solve's answer.
+
+**Two things have to hold,** or the run is void or A is stopped:
+- **Today's ways 3 and 4 repeat run 160.** If not, the run is void.
+- **A flight with no strip past 90° is the same to the bit on A.** This is the part of J1 that waited. If one moves, A's code is wrong and it stops there.
+
+**When the veto is used.** The lead's words are: if the spins move in a way that the wake's sign past 90° doesn't explain. I read it so, and fix it now: A goes back to the lead if a spin that stops on one way doesn't on the other, or if a flat spin's α at the end moves by over 5° or its turn by over 15%. Anything smaller is reported.
+
+**My predictions:**
+1. **On the profile as it is, no strip of the eight passes 90°,** so all eight are the same to the bit. P3 and P7 settle at α 51°, with the inner wing at about 60°.
+2. **In ways 3 and 4 only P3, P7 and P8 do,** on the inner wing and later on the tail.
+3. **Those three still wind up on A,** and end within 3° of today's α and 10% of its turn. A takes little away near 90°: 3% of the limits at 100° and 25% at 120°.
