@@ -1,5 +1,6 @@
 //! Worker-built, terrain-anchored MVT buildings, water, streetlamps and trees. No simulation surfaces or
 //! collision are changed.
+mod airside;
 mod exclusion;
 mod indices;
 mod lamps;

@@ -1,5 +1,6 @@
 use crate::*;
 use crate::{
+    airside::{Airside, airside},
     lamps::place_lamps,
     roads::{Bridge, DECK_DEPTH_M, DECK_LIFT_M, DECK_RAISED_M, place_roads},
     trees::place_trees,
@@ -108,6 +109,13 @@ pub(crate) fn facade(height: f64, footprint_m2: f64, house: bool, seed: u64) -> 
         PUNCHED
     }
 }
+/// A terminal's share of the night windows' full light: halls lit all night, behind glass. An
+/// estimate.
+const TERMINAL_WINDOWS: f32 = 1.0;
+/// A hangar's ribbed metal where no colour is mapped: whites and greys, one of them blue. Its facade
+/// is `SPARSE` with no share of light, which the shader draws without windows (`RIB_M`). Estimates.
+const HANGAR_PALETTE: [[f32; 3]; 4] =
+    [[0.55, 0.55, 0.54], [0.42, 0.43, 0.43], [0.30, 0.32, 0.34], [0.36, 0.41, 0.47]];
 /// A building vertex's fourth albedo channel: its facade in the top two bits, the share of the
 /// night windows' light in the six below.
 fn facade_and_share(facade: u8, share: f32) -> f32 {
@@ -2002,6 +2010,7 @@ pub fn build_scenery_at(
     // No roof is dressed far off, so its scan of the tile's footprints is skipped (Antigravity's
     // note).
     let dressed_roofs = if far { BTreeSet::new() } else { dressed_roofs(tile) };
+    let airside = airside(tile, neighbours);
     // Each emitted building part's `(start, end, coarse_caster)` element range, for partitioning
     // tall buildings ahead of low ones after the loop.
     let mut building_spans: Vec<(usize, usize, bool)> = Vec::new();
@@ -2086,6 +2095,9 @@ pub fn build_scenery_at(
                     .filter(|h| h.is_finite() && *h > 0.0)
                     .unwrap_or(default)
                     .min(1000.0);
+                let airside = airside.get(&(index, part)).copied();
+                let height = airside.map_or(height, |found| found.kind.height(height, found.area_m2));
+                let airside = airside.map(|found| found.kind);
                 if minimum >= height {
                     return Err(SceneryError::Invalid("minimum height above roof"));
                 }
@@ -2101,12 +2113,20 @@ pub fn build_scenery_at(
                 let far_roof = pitched.as_ref().filter(|_| far).map(|p| ((p.eave + height) / 2.0, p.colour));
                 let pitched = pitched.filter(|_| !far);
                 let height_drawn = far_roof.map_or(height, |r| r.0);
-                let windows = facade_and_share(
-                    facade(height - minimum, area_m2, house, seed),
-                    window_share(height - minimum, area_m2),
-                );
+                let windows = match airside {
+                    Some(Airside::Terminal) => facade_and_share(CURTAIN, TERMINAL_WINDOWS),
+                    Some(Airside::Hangar) => facade_and_share(SPARSE, 0.0),
+                    None => facade_and_share(
+                        facade(height - minimum, area_m2, house, seed),
+                        window_share(height - minimum, area_m2),
+                    ),
+                };
                 // A house with no mapped colour is sided, lighter than the masonry palette.
                 let colour = match (house, &feature.attributes.colour) {
+                    (false, None) if airside == Some(Airside::Hangar) => {
+                        HANGAR_PALETTE[(unit_hash(seed, 4) * HANGAR_PALETTE.len() as f64) as usize
+                            % HANGAR_PALETTE.len()]
+                    }
                     (true, None) => {
                         HOUSE_PALETTE
                             [(unit_hash(seed, 4) * HOUSE_PALETTE.len() as f64) as usize % HOUSE_PALETTE.len()]

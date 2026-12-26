@@ -3050,6 +3050,53 @@ fn a_tile_is_built_again_when_the_neighbour_its_bridge_reaches_arrives() {
     link.shutdown();
 }
 
+/// A tile is built again when a neighbour with an apron arrives, as its buildings may be the airport's
+/// (airside.rs), and not when one without does: a city would be built over and over as it streams in.
+#[test]
+fn a_tile_is_built_again_when_a_neighbour_with_an_apron_arrives() {
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(10.0)))).unwrap();
+    let built = |link: &SceneryLink| {
+        let now = Instant::now();
+        while link.status().pending > 0 {
+            assert!(now.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+            let _ = link.poll();
+            std::thread::yield_now();
+        }
+        link.status().builds
+    };
+    // 40 m square, its wall 9 m from the tile's eastern edge.
+    let shed = tile(ring(&[(3985, 1000), (4076, 1000), (4076, 1091), (3985, 1091)]), Vec::new(), Some(9.0));
+    let shed = Arc::new(shed);
+    let beside = |east: i32, class: &str| {
+        let next = TileKey { x: (key().x as i32 + east) as u32, ..key() };
+        let mut next = decode_tile(next, "test", &[]).unwrap();
+        next.aeroways.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(10, 900), (400, 900), (400, 1200), (10, 1200)]),
+                holes: Vec::new(),
+            }]),
+            attributes: vfs_world::vector::Aeroway { class: Some(class.into()), reference: None },
+        });
+        Arc::new(next)
+    };
+    link.want([Arc::clone(&shed)]).unwrap();
+    let first = await_mesh(&link, |m| m.key == key());
+    assert_eq!((built(&link), first.vertices[0].facade()), (1, crate::mesh::PUNCHED));
+    let west = beside(-1, "taxiway");
+    link.want([Arc::clone(&shed), Arc::clone(&west)]).unwrap();
+    await_mesh(&link, |m| m.key == west.key);
+    assert_eq!(built(&link), 2, "a neighbour without an apron");
+    let east = beside(1, "apron");
+    link.want([Arc::clone(&shed), west, east]).unwrap();
+    let again = await_mesh(&link, |m| m.key == key());
+    assert_eq!((again.vertices[0].facade(), again.vertices[0].windows()), (crate::mesh::SPARSE, 0.0));
+    assert_eq!(built(&link), 4, "the apron's tile, and this one again");
+    link.shutdown();
+}
+
 #[test]
 fn only_lit_road_classes_get_lamps_and_tunnels_stay_dark() {
     let s = surface(100.0);
@@ -6512,4 +6559,76 @@ fn tree_shadow_keeps_depth_only_when_no_broadleaf_thins() {
     assert_eq!(check(100.0), (false, true));
     // High-elevation conifer-only wood (1 600 m, no water): depth-only in both July and November.
     assert_eq!(check(1600.0), (false, false));
+}
+
+/// Every cached z14 tile's mesh, for comparing two versions of the mesher: a line of digests a tile,
+/// and under it, for a tile named in `VFS_MESH_TRIANGLES` ("x-y x-y"), every triangle's digest and
+/// where it lies in the tile. From `VFS_TILE_DIR` as `measure_the_cached_tiles` reads it, into
+/// `VFS_MESH_OUT`. Flat ground at 5 m, so that the sea stays out of it.
+#[test]
+#[ignore = "reads a local tile cache"]
+fn dump_the_cached_tiles_meshes() {
+    use std::{fmt::Write as _, hash::Hasher as _};
+    let (Ok(root), Ok(out)) = (std::env::var("VFS_TILE_DIR"), std::env::var("VFS_MESH_OUT")) else {
+        panic!("set VFS_TILE_DIR and VFS_MESH_OUT");
+    };
+    let digest = |bytes: &[u8]| {
+        let mut h = std::hash::DefaultHasher::new();
+        h.write(bytes);
+        h.finish()
+    };
+    let named = std::env::var("VFS_MESH_TRIANGLES").unwrap_or_default();
+    let s = surface(5.0);
+    let mut tiles = BTreeMap::new();
+    for x in std::fs::read_dir(&root).unwrap().flatten() {
+        let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
+        for y in std::fs::read_dir(x.path()).unwrap().flatten() {
+            let name = y.file_name().to_string_lossy().into_owned();
+            let Some(Ok(ty)) = name.strip_suffix(".vft").map(str::parse::<u32>) else { continue };
+            tiles.insert((tx, ty), std::fs::read(y.path()).unwrap());
+        }
+    }
+    let tiles: BTreeMap<_, _> = tiles
+        .into_iter()
+        .map(|((x, y), bytes)| {
+            let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+            ((x, y), decode_tile(TileKey { z: 14, x, y }, "measure", &bytes[4 + n..]).unwrap())
+        })
+        .collect();
+    let mut text = String::new();
+    for (&(x, y), tile) in &tiles {
+        let around: Vec<&VectorTile> = tile.key.neighbours().filter_map(|k| tiles.get(&(k.x, k.y))).collect();
+        // The aprons in it and in the tiles around it.
+        let aprons = std::iter::once(tile)
+            .chain(around.iter().copied())
+            .flat_map(|t| &t.aeroways)
+            .filter(|a| a.attributes.class.as_deref() == Some("apron"))
+            .count();
+        for detail in [crate::mesh::Detail::Near, crate::mesh::Detail::Far] {
+            let m = crate::mesh::build_scenery_at(tile, &around, &s, &[], detail).unwrap();
+            writeln!(
+                text,
+                "tile {x}-{y} {detail:?} aprons {aprons} vertices {:016x} indices {:016x} lamps {:016x} trees \
+                 {:016x} roads {:016x} parts {} triangles {} bytes {} limited {}",
+                digest(bytemuck::cast_slice(&m.vertices)),
+                digest(m.indices.as_bytes()),
+                digest(bytemuck::cast_slice(&m.lamps)),
+                digest(bytemuck::cast_slice(&m.trees)),
+                digest(bytemuck::cast_slice(&m.roads)),
+                m.parts.len(),
+                m.triangles(),
+                m.gpu_bytes(),
+                m.stats.limited,
+            )
+            .unwrap();
+            if detail == crate::mesh::Detail::Near && named.split(' ').any(|t| t == format!("{x}-{y}")) {
+                for t in m.triangle_vertices() {
+                    let at = t.map(|v| xy(&m, world_position(&m, &v))).into_iter().sum::<DVec2>() / 3.0;
+                    let id = digest(bytemuck::cast_slice(&t));
+                    writeln!(text, "t {x}-{y} {id:016x} {:.1} {:.1}", at.x, at.y).unwrap();
+                }
+            }
+        }
+    }
+    std::fs::write(out, text).unwrap();
 }

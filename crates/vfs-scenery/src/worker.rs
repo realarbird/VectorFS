@@ -1,4 +1,4 @@
-use crate::*;
+use crate::{airside::has_apron, *};
 use glam::DVec3;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -293,6 +293,9 @@ struct Built {
     stamp: Option<SurfaceStamp>,
     /// The neighbours its bridges and its surf looked to, as they were when it was built.
     neighbours: Vec<(TileKey, Option<Arc<VectorTile>>)>,
+    /// All its neighbours as they were then: one with an apron may hold more of its buildings
+    /// (airside.rs).
+    around: Vec<(TileKey, Option<Arc<VectorTile>>)>,
 }
 fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, floors: Arc<WaterFloors>) {
     let mut built: BTreeMap<TileKey, Built> = BTreeMap::new();
@@ -341,11 +344,14 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
         built.retain(|k, b| inputs.get(k).is_some_and(|t| Arc::ptr_eq(t, &b.tile)));
         floors.retain(|k| inputs.contains_key(k));
         // A tile whose bridges or surf looked to a neighbour that has since arrived or changed is
-        // built again, as one whose ground changed is.
+        // built again, as one whose ground changed is. So is one beside a tile with an apron.
         built.retain(|k, b| {
             let current = b.neighbours.iter().all(|(n, seen)| match (inputs.get(n), seen) {
                 (Some(now), Some(then)) => Arc::ptr_eq(now, then),
                 (now, then) => now.is_none() && then.is_none(),
+            }) && b.around.iter().all(|(n, seen)| match (inputs.get(n), seen) {
+                (Some(now), Some(then)) if Arc::ptr_eq(now, then) => true,
+                (now, then) => ![now, then.as_ref()].into_iter().flatten().any(|t| has_apron(t)),
             });
             if !current {
                 stale.insert(*k);
@@ -424,6 +430,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
             .as_ref()
             .map(|m| m.neighbours.iter().map(|&k| (k, inputs.get(&k).cloned())).collect())
             .unwrap_or_default();
+        let around = tile.key.neighbours().map(|k| (k, inputs.get(&k).cloned())).collect();
         let water = result.as_ref().ok().map(|m| m.floors.clone());
         if stamp.as_ref().is_some_and(|s| s.outdated(&world.snapshot())) {
             let mut s = shared.state.lock().unwrap();
@@ -464,7 +471,7 @@ fn run(shared: Arc<Shared>, world: Arc<WorldTerrain>, send: SyncSender<Ready>, f
                     if let Some(water) = water {
                         floors.set(tile.key, water);
                     }
-                    built.insert(tile.key, Built { tile, detail, stamp, neighbours });
+                    built.insert(tile.key, Built { tile, detail, stamp, neighbours, around });
                     break;
                 }
                 Err(TrySendError::Disconnected(_)) => return,
