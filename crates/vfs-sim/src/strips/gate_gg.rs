@@ -1,6 +1,8 @@
 //! The ground's pauses, G's gates that fly (docs/design/m7-ground-pauses.md, GG2 to GG4 and GG6's
 //! second half), fixed before they ran. GG1 is the standing suite; GG5, GG7 and GG6's made-up solve
 //! are beside the solver (ground/solver/pauses.rs).
+mod behind;
+
 use std::collections::BTreeMap;
 use std::time::Instant;
 

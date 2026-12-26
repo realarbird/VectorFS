@@ -4,7 +4,7 @@
 //! By hand but for the unit tests, and test-only.
 use std::cell::RefCell;
 
-use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState, StripControl};
+use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState};
 use vfs_core::math::{DEG, Vec3, add, cross, dot, norm, scale, smoothstep, sub};
 use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{AircraftDefinition, Controls, Weather};
@@ -22,6 +22,7 @@ use super::geometry::{FIN, Prepared, TAIL, WING, prepare};
 use super::ground_pauses::stood;
 use super::live::Admit;
 use super::report4::attitude;
+use super::section_past_90::ratio;
 use super::solve::flow;
 use crate::aerodynamics::mass_properties;
 use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
@@ -349,7 +350,7 @@ pub(crate) enum Past90 {
     Nothing,
 }
 
-const A: Past90 = Past90::Faded(2);
+pub(super) const A: Past90 = Past90::Faded(2);
 const B: Past90 = Past90::Table(135.0);
 
 impl Past90 {
@@ -385,7 +386,7 @@ pub(crate) fn chosen() -> Past90 {
 }
 
 /// The evaluator's settings with `past_90`.
-fn by(past_90: Past90) -> Settings {
+pub(super) fn by(past_90: Past90) -> Settings {
     let s = Settings::bounded();
     Settings { section: super::section::SectionSettings { past_90, ..s.section }, ..s }
 }
@@ -412,12 +413,8 @@ fn the_repairs_limits_are_the_note_s() {
     assert!(low == high && low == own(150.0 * DEG));
 }
 
-/// Gate J1, but for P1 to P8's states: over gate W's first item's cases and the grid at the controls'
-/// stops, a state whose strips all have their air within 90° of ahead is the same to the bit.
-#[test]
-#[ignore = "gate J1, 21,952 states and gate W's cases, two ways: by hand, in release"]
-fn gate_j1_nothing_in_front_moves() {
-    let h = the_harness();
+/// Gate J1's states: gate W's first item's cases with two thrusts, then the grid at the controls' stops.
+pub(super) fn j1_s_states(h: &Harness) -> Vec<Input> {
     let cases = super::cases::gate_4().into_iter().filter(|c| c.height.is_none());
     let mut inputs: Vec<Input> = cases
         .flat_map(|c| {
@@ -425,8 +422,18 @@ fn gate_j1_nothing_in_front_moves() {
             [0.0, -500.0].map(|thrust_n| Input { thrust_n, ..at })
         })
         .collect();
-    let gate_w = inputs.len();
     inputs.extend(super::diagnostic::at_the_stops().iter().map(|pt| super::diagnostic::input(&h.p, pt)));
+    inputs
+}
+
+/// Gate J1, but for P1 to P8's states: over gate W's first item's cases and the grid at the controls'
+/// stops, a state whose strips all have their air within 90° of ahead is the same to the bit.
+#[test]
+#[ignore = "gate J1, 21,952 states and gate W's cases, two ways: by hand, in release"]
+fn gate_j1_nothing_in_front_moves() {
+    let h = the_harness();
+    let inputs = j1_s_states(&h);
+    let gate_w = inputs.len() - super::diagnostic::at_the_stops().len();
     for (name, way) in [("A", A), ("B", B)] {
         let (mut scratch, mut count, mut moved) = (h.scratch(), [0; 2], [0; 2]);
         for (k, at) in inputs.iter().enumerate() {
@@ -752,7 +759,7 @@ fn how_the_airplanes_stand() {
 
 /// The lead's reading of TN 3361's figure 5 past 90° (docs/design/m7-tn3361-second-read.tsv): α, °, then
 /// c_l, c_d and c_m, a gap in a column filled in a straight line between its own neighbors.
-fn the_reading() -> Vec<[f64; 4]> {
+pub(super) fn the_reading() -> Vec<[f64; 4]> {
     let text = include_str!("../../../../docs/design/m7-tn3361-second-read.tsv");
     let rows: Vec<Vec<Option<f64>>> = text
         .lines()
@@ -774,7 +781,7 @@ fn the_reading() -> Vec<[f64; 4]> {
 
 /// `d` with the reading past 90° on every section, and mirrored past −90°. At 180° the lift and the
 /// moment are 0 (docs/design/m7-section-past-90-plan.md).
-fn with_the_reading(d: &StripAerodynamicsDefinition) -> StripAerodynamicsDefinition {
+pub(super) fn with_the_reading(d: &StripAerodynamicsDefinition) -> StripAerodynamicsDefinition {
     let mut d = d.clone();
     let past: Vec<[f64; 4]> = the_reading().into_iter().filter(|r| r[0] > 90.0).collect();
     for p in &mut d.polars {
@@ -802,12 +809,7 @@ fn with_the_reading(d: &StripAerodynamicsDefinition) -> StripAerodynamicsDefinit
 fn with_the_controls_scaled(d: &StripAerodynamicsDefinition) -> StripAerodynamicsDefinition {
     let mut d = d.clone();
     for c in d.surfaces.iter_mut().flat_map(|s| &mut s.controls) {
-        c.angle_per_command_rad *= match c.control {
-            StripControl::Flaps | StripControl::Aileron => 0.10,
-            StripControl::Rudder => 0.11,
-            StripControl::Elevator => 0.16,
-            StripControl::Trim => 1.0,
-        };
+        c.angle_per_command_rad *= ratio(c.control);
     }
     d
 }

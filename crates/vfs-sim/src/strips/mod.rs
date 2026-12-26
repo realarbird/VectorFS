@@ -102,6 +102,8 @@ pub(crate) mod revision2;
 #[cfg(test)]
 mod rotary;
 #[cfg(test)]
+mod section_past_90;
+#[cfg(test)]
 mod spin_diagnosis;
 #[cfg(test)]
 mod spin_entries;

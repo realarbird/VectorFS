@@ -311,6 +311,13 @@ impl Context<'_> {
             let p = self.polar(i);
             w.terms[i] = self.terms(i);
             let (alpha, speed, den) = flow(s, w.onset[i], self.epsilon());
+            // The measured section's controls, on trial (m7-section-past-90-plan.md).
+            #[cfg(test)]
+            if self.section.controls_scaled {
+                let whole = w.terms[i].angle;
+                w.terms[i].angle =
+                    super::section_past_90::controls_angle(self.system, s, self.commands, alpha, whole);
+            }
             let (per_cl, k) = if den > 0.0 {
                 (0.5 * s.chord * speed * speed / den, 0.5 * s.chord * p.lift_slope * speed / den)
             } else {

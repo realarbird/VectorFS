@@ -395,6 +395,8 @@ pub(crate) fn build(
     wing_area: f64,
     prop_diameter: f64,
 ) -> Result<Prepared, String> {
+    #[cfg(test)]
+    let d = &*super::section_past_90::on_trial(d);
     let polars = d
         .polars
         .iter()

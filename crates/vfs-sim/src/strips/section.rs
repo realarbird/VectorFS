@@ -209,6 +209,9 @@ pub(crate) struct SectionSettings {
     pub(crate) controls_moment: bool,
     #[cfg(test)]
     pub(crate) past_90: super::jump_180::Past90,
+    /// Test-only: the controls turn a strip less with the wind from behind (m7-section-past-90-plan.md).
+    #[cfg(test)]
+    pub(crate) controls_scaled: bool,
 }
 
 impl Default for SectionSettings {
@@ -221,6 +224,8 @@ impl Default for SectionSettings {
             controls_moment: true,
             #[cfg(test)]
             past_90: super::jump_180::chosen(),
+            #[cfg(test)]
+            controls_scaled: super::section_past_90::controls_scaled(),
         }
     }
 }
