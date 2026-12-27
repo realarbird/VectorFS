@@ -178,3 +178,66 @@ If it still doesn't reach 0.49 g, the gate can't be flown as it's worded. Then t
 
 **Prediction:** it reaches 0.3 to 0.45 g at 10 and 15 kt and less above, and no wheel lifts.
 
+## As flown (runs 259 to 269, 27 December)
+
+Version 2 is at `4e350f20`, and ST7's second flight at `d6a22cc3`. Each output was committed before it was read, but for 264 and 268, whose first commits caught them half flown.
+
+| Gate | Run | |
+| --- | --- | --- |
+| ST2, how it stands | 259 | **Passes.** +4.92° full and +4.76° light, the propeller 11.19 and 11.18 in clear |
+| ST4, a rough 40 kt from behind | 266 to 268 | **Fails,** with A alone at 150° and with the section everywhere |
+| ST5, T1 to T3 and the harness | 263 to 265 | **Passes,** on the scripts as they are |
+| ST6, hard landings and braking | 261 | **Passes** |
+| ST7, a turn at 0.5 g | 262, 269 | **Passes,** at the second try |
+| ST8, in the air | 260 | **Passes** to the bit |
+| ST10, the tail | 263, 264 | **Passes** on the ring. Our own corner goes under |
+
+**So the wheels' numbers are final,** unless Antigravity changes them.
+
+### ST4: the stance ends the tipping, and not the swing
+
+Parked on its brakes in the rough 40 kt, the heading at the end:
+
+| From | Version 1: today's | A | A with both | Version 2: today's | A | A with both |
+| --- | --- | --- | --- | --- | --- | --- |
+| 150° | 0.0° | 1.9° | 21.5° | 0.4° | **3.3°** | **43.7°** |
+| 165° | 0.0° | 0.1° | 74.3°, on its nose | 0.0° | 0.3° | **55.6°** |
+| 180° | 0.0° | 0.0° | 103.1°, on its nose | 0.0° | 0.0° | **69.4°, nose up to 12.4°** |
+
+- **With the section it stays level now,** within 1° of roll. But it swings round, and from 180° its nose comes up past our tail's strike.
+- **Why, and I'd read run 254 wrongly.** I took from it that at +5° the wind presses the airplane down. It does, by 2,738 N at 40 kt. **It also lifts the nose,** by about 2,400 N m at 40 kt and 3,000 at 45, where the weight and the wind's own push hold it down with about 3,400. So a gust takes most of the load off the nose wheel, and that's what keeps the airplane from turning. The moment was in the run beside the number I quoted.
+- **A alone misses at 150° by 1.9°.** On version 1 it was 0.8°.
+- **From 150 to 180° in the rough 25 kt** nothing swings by over 0.3°, on any of the three.
+
+### ST10: the ring clears, and our corner doesn't
+
+| The least height | Version 1 | Version 2 |
+| --- | --- | --- |
+| The taxi: ours, the ring | 1.29, 1.42 m | 0.50, 0.68 m |
+| The circuit | 0.56, 0.77 | 0.31, 0.52 |
+| The five take-offs | 0.58, 0.79 | 0.30, 0.52 |
+| **The six landing rolls** | **−0.07 to −0.16**, 0.13 to 0.21 | **−0.12**, 0.14 |
+
+- **The landing's full back stick does it,** on both versions. It raises the nose to between 15.7 and 16.7° on version 1, and 13.5° on version 2.
+- **Nothing in the model touches there,** so the tail goes through the runway and the roll doesn't feel it. By the drawing's ring it'd clear.
+
+### The rest
+
+- **ST6:** at 3.9 m/s the propeller keeps 0.165 m, and the nose strut goes in by 0.133 of its 0.22 m. Full braking from 60 kt leaves 0.26 m. Nose first at 3 m/s, which isn't gated, leaves 0.058.
+- **ST7:** with the inside brake it holds 0.50 g at 20 and 25 kt, 0.45 at 15 and 0.30 at 10. The lightest wheel stays pressed in by 15 mm.
+- **The circuit's landing comes down on its nose wheel first** on version 2, at 2.05 m/s and +2.6°, where version 1 does it on its mains at 1.71. The script closes the throttle at 1.45 m, and holds too flat a pitch for this stance. It's with the lead.
+- **The harness's rolls:** the take-offs are 1% longer than on version 1, and the landings 2 to 3%.
+
+**My predictions:**
+
+| | |
+| --- | --- |
+| 1, 6 and 7: ST2, ST8, ST7 | Hold, though ST7 needed the brake |
+| **2: ST4 passes both ways** | **Fails, both ways** |
+| **3: T1 to T3 don't all pass as they are** | **Fails. They do** |
+| 4: ST6 is the tight one | Fails. It has room |
+| **5: the take-off roll shortens and the landing's lengthens** | **Half right.** Both lengthen, a little |
+| 8: over 0.3 m in the taxi and the circuit; the ring clears in the rolls | Holds. I'd given our corner even odds, and it goes under |
+| 9: the circuit sinks at 1.0 to 1.6 m/s, today's under 0.8 | Fails, for both |
+| ST7 again: 0.3 to 0.45 g at 10 and 15 kt, less above | Half right. It's more above |
+

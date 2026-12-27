@@ -341,3 +341,6 @@ At `a5482a02`, committed unread (run 254 at `4ca1bbd6`).
 - **With both it fails** at all three.
 - **A alone misses it too, at 150°,** by 0.8°. It doesn't tip: its roll stays under 1° and its pitch within 2° of its stand. The gate's limit isn't moved for it, and the lead is told.
 - **The 5° and the 1° are mine.** It's to be flown on the mended gear, where ST4 of the stance's plan is the same gate.
+
+**Flown on the mended gear (27 December, runs 266 to 268): it fails there too.** The airplane no longer tips onto its nose, but it swings by 44, 56 and 69°. **So "our nose-down stance is why" was only half the reason,** and the section waits on its own account. A alone fails at 150°, by 1.9°. The table and the reason are in m7-stance-plan.md, "ST4".
+

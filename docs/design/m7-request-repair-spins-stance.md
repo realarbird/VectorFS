@@ -31,5 +31,6 @@ m7-section-past-90-plan.md. NACA TN 3361's 0012 in place of a flat plate, from 9
 - It passes its gates, S6 by 0.001.
 - The flat spins that wound up to 521 to 688°/s settle at 226 to 238 in one of two ways, and still wind up slowly in the other.
 - **But parked in a rough 40 kt from behind, the airplane tips over with it.** Our nose-down stance is why: at 40 kt the wind lifts it by 2,180 N at −4° and presses it down by 2,738 N at +5°.
+- **Corrected after it was sent, 27 December:** the stance is half the reason. On the mended wheels it no longer tips, but still swings 44 to 69°, since the wind also lifts the nose. S8 fails there too (m7-stance-plan.md, "ST4").
 - So it waits for the stance, behind its test switch, with a new gate for that (S8).
 - **Nothing is asked about it now.**
