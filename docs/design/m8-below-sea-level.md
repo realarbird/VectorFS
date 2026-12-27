@@ -229,7 +229,7 @@ One made on this build at Amsterdam replays twice to the same bits.
 | 9 | Pass. Made again from the same tiles to the same bytes |
 | 10 | Pass. 0.08% of the wide water is grass now, and 0.17% of what was water to the wheels |
 | 11 | Pass. 101,730 starts, 6,366 of them at airports on the map |
-| 12 | Not run yet |
+| 12 | Pass, 27 December, with Haneda's commit in place: 1,666 tests, none fails, 260 ignored. Windows and macOS cross-checks clean |
 
 **Two of the predictions held and three didn't:**
 
