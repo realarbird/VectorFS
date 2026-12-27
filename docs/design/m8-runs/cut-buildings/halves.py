@@ -20,8 +20,9 @@ for (x,y) in sorted(tiles):
                 for k in((x,y),n): cutn[k]+=1
                 miss=[k for k,v in(((x,y),p),(n,q)) if v is None]
                 if len(miss)==1:
-                    deep=(max(q[axis] for q in pa[4])-1)*4096 if miss[0]==n else -min(q[axis] for q in pb[4])*4096
-                    C['one: the tile without it '+('is full' if t[miss[0]][1] else 'has room')+(', under a unit of it' if deep<1 else '')]+=1
+                    own=pa if miss[0]==(x,y) else pb; mine=(own[1],own[2])
+                    why='hidden by the map' if own[3].get('hide_3d') else 'with nothing of it' if inside(own[4])*4096**2<1 else 'with some of it'
+                    C['one: the tile without it '+('is full' if t[miss[0]][1] else 'has room')+', '+why]+=1
                     per[miss[0]]+=1
                 elif miss: C['neither: '+str(sum(t[k][1]>0 for k in miss))+' full']+=1
                 break

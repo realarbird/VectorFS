@@ -1239,7 +1239,9 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     // The tile's one pier, mapped as a line, stands after them as a dock in three pieces, 24
     // triangles. Two flat roofs of 1 000 m² or more lie behind parapets, 164 triangles of their
     // inner faces, and five boxes of plant stand on them, 60. A wall the tile's edge cuts is cut
-    // before it is split in two, so it takes two triangles: the 51 cut ones had taken three.
+    // before it is split in two, so it takes two triangles: the 51 cut ones had taken three. Three houses
+    // over the tile's edges changed between hip and gable once their halves had to agree, one triangle
+    // more in walls and one less in roofs.
     assert_eq!(m.stats.piers, 3);
     assert_eq!((m.stats.parapets, m.stats.plant), (2, 5));
     assert_eq!(m.parts.iter().map(|p| p.plant_triangles).sum::<usize>(), 60);
@@ -1262,7 +1264,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
             r + p.roof_triangles,
             f + p.floor_triangles
         )),
-        (2675, 1263, 0)
+        (2676, 1262, 0)
     );
     for part in &m.parts {
         assert_eq!(part.base_msl, 100.0);
@@ -3214,7 +3216,8 @@ fn a_building_over_a_tiles_edge_looks_the_same_on_both_sides() {
         let at = corners.map(|(x, y)| ((x - by[0]).clamp(-64, 4160), (y - by[1]).clamp(-64, 4160)));
         let mut t = tile(ring(&at), Vec::new(), Some(height));
         (t.key, t.buildings[0].id) = (key, Some(id));
-        looks(&build_scenery(&t, &[], &s, &[]).unwrap())
+        let number = crate::mesh::cut_seed(key, &ring(&at), 4096).unwrap();
+        (number, looks(&build_scenery(&t, &[], &s, &[]).unwrap()))
     };
     let beside = |x: u32, y: u32| TileKey { x: key().x + x, y: key().y + y, ..key() };
     let square = |x: i32, y: i32, w: i32, h: i32| [(x, y), (x + w, y), (x + w, y + h), (x, y + h)];
@@ -3234,16 +3237,17 @@ fn a_building_over_a_tiles_edge_looks_the_same_on_both_sides() {
                 .map(|(n, &[x, y])| {
                     let by = [4096 * x as i32, 4096 * y as i32];
                     let whole = square(at[0] + i * step[0], at[1] + i * step[1], size[0], size[1]);
-                    built(beside(x, y), by, whole, 1000 * n as u64 + 7 * i as u64, height)
+                    built(beside(x, y), by, whole, 1003 * n as u64 + 7 * i as u64, height)
                 })
                 .collect();
-            for other in &drawn[1..] {
-                assert_eq!(drawn[0].0, other.0, "{name} {i}: one half pitched");
-                for (a, b) in drawn[0].1.iter().zip(&other.1) {
+            let (number, whole) = &drawn[0];
+            for (other, half) in &drawn[1..] {
+                assert_eq!((number, whole.0), (other, half.0), "{name} {i}");
+                for (a, b) in whole.1.iter().zip(&half.1) {
                     assert!(!a.is_disjoint(b), "{name} {i}: {a:?} {b:?}");
                 }
             }
-            seen.insert(drawn[0].1.clone());
+            seen.insert(whole.1.clone());
         }
         assert!(seen.len() > 5, "{name}: {} looks", seen.len());
     }
@@ -7351,6 +7355,34 @@ fn a_leaning_stack_in_a_full_tile_does_not_hang() {
     let hang = drawn.iter().filter(|&&o| o % 3 != 2 && !drawn.contains(&(o + 1))).count();
     println!("limited {}, drawn {}, hanging {hang}", m.stats.limited, drawn.len());
     assert_eq!(hang, 0);
+}
+
+/// A full tile keeps the buildings its edges cut, however small, and what carries one: the tile beyond
+/// may have room for its half.
+#[test]
+fn a_full_tile_keeps_what_its_edges_cut() {
+    let s = surface(10.0);
+    let mut t = crowded(6000);
+    let first = t.buildings.len() as u32;
+    let mut square = |(x, y): (i32, i32), half: i32, from: f64, to: f64| {
+        let at = [(-half, -half), (half, -half), (half, half), (-half, half)].map(|(i, j)| (x + i, y + j));
+        let mut b = tile(ring(&at), Vec::new(), Some(to)).buildings.remove(0);
+        b.ordinal = t.buildings.len() as u32;
+        b.attributes.render_min_height = Some(from);
+        t.buildings.push(b);
+    };
+    // Huts of some 7 m² over each edge and by none; and a roof over the south edge with its post, which
+    // stands wholly inside.
+    for at in [(0, 2000), (4096, 2000), (2000, 0), (2000, 4096), (3500, 2000)] {
+        square(at, 3, 0.0, 3.0);
+    }
+    square((3000, 4090), 8, 3.0, 4.0);
+    square((3000, 4090), 3, 0.0, 3.0);
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(m.stats.limited > 1000 && m.stats.invalid == 0, "{:?}", m.stats);
+    let kept: Vec<u32> =
+        m.parts.iter().map(|p| p.ordinal).filter(|&o| o >= first).map(|o| o - first).collect();
+    assert_eq!(kept, [0, 1, 2, 3, 5, 6]);
 }
 
 /// Where a tile's buildings don't all fit, the smallest are left out, whatever their order in the

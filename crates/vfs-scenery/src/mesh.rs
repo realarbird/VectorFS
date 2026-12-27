@@ -2029,6 +2029,8 @@ struct Span {
     coarse: bool,
     /// The ground it stands on, an airport building's the whole's (airside.rs).
     ground_m2: f64,
+    /// Whether an edge of its tile cuts it.
+    cut: bool,
     /// Its outline's box, west, north, east and south, as shares of the tile.
     bounds: [f64; 4],
     parapet: bool,
@@ -2039,9 +2041,12 @@ struct Span {
 
 /// How much each of a tile's building parts counts: the ground it stands on times the height of its
 /// top. A part that another stands on counts at least as that one, or a tower could outlast its
-/// podium: one whose box the other's middle is in, and that starts lower.
+/// podium: one whose box the other's middle is in, and that starts lower. One that an edge of the tile
+/// cuts counts for more than any other, or half of it would be left in the next tile
+/// (docs/design/m8-cut-buildings.md).
 fn sizes(spans: &[Span], parts: &[BuildingPart]) -> Vec<f64> {
-    let mut sizes: Vec<f64> = spans.iter().zip(parts).map(|(s, p)| s.ground_m2 * p.height).collect();
+    let size = |(s, p): (&Span, &BuildingPart)| if s.cut { f64::INFINITY } else { s.ground_m2 * p.height };
+    let mut sizes: Vec<f64> = spans.iter().zip(parts).map(size).collect();
     // From the highest start down, so that what a part passes on already holds what stands on it.
     let mut raised: Vec<usize> = (0..parts.len()).filter(|&i| parts[i].min_height > 0.0).collect();
     raised.sort_by(|&a, &b| parts[b].min_height.total_cmp(&parts[a].min_height));
@@ -2256,11 +2261,8 @@ pub fn build_scenery_at(
                     mesh.stats.far_skipped += 1;
                     return Ok(());
                 }
-                let cut = if airside.is_none() {
-                    cut_seed(tile.key, &polygon.exterior, feature.extent)
-                } else {
-                    None
-                };
+                let across = cut_seed(tile.key, &polygon.exterior, feature.extent);
+                let cut = across.filter(|_| airside.is_none());
                 let id = cut.unwrap_or(id);
                 let seed = cut.unwrap_or(id ^ ((first_part as u64) << 48));
                 let pitched =
@@ -2505,6 +2507,7 @@ pub fn build_scenery_at(
                         at: first..end,
                         coarse: casts_coarse_shadow(height, area_m2),
                         ground_m2,
+                        cut: across.is_some(),
                         bounds: rings[0].iter().fold(
                             [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
                             |[x0, y0, x1, y1], p| {

@@ -24,6 +24,18 @@ def cut(r,axis,at):
         if (a[axis]<at)!=(b[axis]<at):
             t=(at-a[axis])/(b[axis]-a[axis]); c.append(a[1-axis]+t*(b[1-axis]-a[1-axis]))
     c.sort(); return c
+# An outline's area within its tile, as a share of the tile's.
+def inside(r):
+    for axis,at,sign in((0,0,1),(0,1,-1),(1,0,1),(1,1,-1)):
+        o=[]
+        for i in range(len(r)):
+            p,q=r[i-1],r[i]; u,v=(p[axis]-at)*sign,(q[axis]-at)*sign
+            if (u>=0)!=(v>=0):
+                t=u/(u-v); o.append((p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])))
+            if v>=0: o.append(q)
+        r=o
+        if not r: return 0
+    return abs(area(r))/2
 tiles={}
 for p in glob.glob(root+'/14/*/*.vft'):
     x,y=int(p.split('/')[-2]),int(p.split('/')[-1][:-4]); tiles[x,y]=p
