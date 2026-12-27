@@ -1,0 +1,351 @@
+//! Spin entries that don't use the aileron, at the utility category's loading
+//! (docs/design/m7-spins-in-the-utility-category.md, "The third set"). Reported only.
+use super::super::gate_h::{FULL_FUEL, LIGHT_FUEL};
+use super::super::gate7::{Script, Spec};
+use super::super::gate7r1;
+use super::utility::{TWO_ABOARD_FUEL, it_spins, loaded};
+use super::*;
+
+/// Spin 10's elevator before the stick goes back, ° up over where it began, every half second
+/// (NASA CR-168438, figure 7.6; `spins-cr168438.tsv`). The last step's rate goes on after it.
+const RECORDED: [f64; 15] = [0.0, 0.5, 0.9, 1.7, 2.4, 2.8, 3.2, 3.5, 4.4, 5.3, 6.3, 7.2, 8.2, 9.7, 11.2];
+const RECORDED_STEP_S: f64 = 0.5;
+
+/// The recorded pull at `t` s, °.
+fn recorded(t: f64) -> f64 {
+    let last = RECORDED.len() - 1;
+    let i = ((t / RECORDED_STEP_S) as usize).min(last - 1);
+    RECORDED[i] + (RECORDED[i + 1] - RECORDED[i]) * (t / RECORDED_STEP_S - i as f64)
+}
+
+/// The stick's way back to the warning.
+#[derive(Clone, Copy, Debug)]
+enum Slowdown {
+    /// Of its travel, a second.
+    Steady(f64),
+    Recorded,
+}
+
+/// One of the note's entries that this file flies: H, R, RI and HA. G is gate 7's own.
+#[derive(Clone, Copy, Debug)]
+struct Entry {
+    name: &'static str,
+    start_kt: f64,
+    slowdown: Slowdown,
+    power: bool,
+    /// From the warning to the stick's and the rudder's stops, s.
+    to_full_s: f64,
+    aileron: bool,
+    turns: &'static [f64],
+}
+
+const ENTRIES: [Entry; 4] = [
+    Entry {
+        name: "H, the handbook's without the aileron",
+        start_kt: 70.0,
+        slowdown: Slowdown::Steady(0.03),
+        power: true,
+        to_full_s: 2.0,
+        aileron: false,
+        turns: &[1.0, 2.0],
+    },
+    Entry {
+        name: "R, the recorded one",
+        start_kt: 78.0,
+        slowdown: Slowdown::Recorded,
+        power: true,
+        to_full_s: 0.75,
+        aileron: false,
+        turns: &[1.0, 2.0],
+    },
+    Entry {
+        name: "RI, the recorded one at idle",
+        start_kt: 78.0,
+        slowdown: Slowdown::Recorded,
+        power: false,
+        to_full_s: 0.75,
+        aileron: false,
+        turns: &[1.0, 2.0],
+    },
+    Entry {
+        name: "HA, H with the aileron into the spin",
+        start_kt: 70.0,
+        slowdown: Slowdown::Steady(0.03),
+        power: true,
+        to_full_s: 2.0,
+        aileron: true,
+        turns: &[1.0],
+    },
+];
+
+/// The longest that full stick and rudder are held, s.
+const HELD_AT_MOST_S: f64 = 15.0;
+
+#[derive(Clone, Copy, PartialEq)]
+enum At {
+    Settle,
+    Slow,
+    In,
+    Out,
+    Pull,
+}
+
+/// What a flight came to: whether it spins as the recovery starts, its line, the state at the end of
+/// each turn and the rows.
+struct Flown {
+    spins: bool,
+    stop: Option<f64>,
+    text: String,
+    rows: Vec<String>,
+}
+
+fn state(x: &Sample, side: f64) -> String {
+    format!(
+        "{:.1} kt, α {:.1}°, β {:+.1}°, p q r {:+.0} {:+.0} {:+.0}, {:+.0}°/s its way, n_z {:.2}",
+        x.eas / KT,
+        x.alpha / DEG,
+        side * x.beta / DEG,
+        side * x.p / DEG,
+        x.q / DEG,
+        side * x.r / DEG,
+        side * x.turn / DEG,
+        x.nz
+    )
+}
+
+/// One entry on `h`, to the side of `side`, held for `turns`.
+fn enter(
+    h: &Harness,
+    env: &EnvironmentSnapshot,
+    entry: &Entry,
+    fuel: f64,
+    side: f64,
+    turns: f64,
+) -> Result<Flown, FlightError> {
+    let one_turn = 2.0 * std::f64::consts::PI;
+    let mut tick = h.scratch();
+    let (flight, trim, _) = trim_strips(h, env, &condition(entry.start_kt, fuel, 0.0), 0.0, &mut tick)?;
+    let mut engine = Engine { h, model: Model::Strips, flight, tick, look: h.scratch() };
+    let (mut c, mut at, mut since) = (trim, At::Settle, 0.0);
+    let (mut from, mut started, mut held) = (0.0, None, 0.0);
+    let mut recovery = Recovery::default();
+    // The turns since the first recovery action, a tick each.
+    let mut out_turns: Vec<f64> = vec![0.0];
+    let (mut spins, mut before, mut stop) = (false, String::new(), None);
+    let (mut ends, mut rows) = (String::new(), vec![]);
+    let mut k: u64 = 0;
+    loop {
+        let t = k as f64 * PHYSICS_DT;
+        let x = engine.observe(env, &c, t)?;
+        if k.is_multiple_of(60) {
+            rows.push(format!(
+                "{t:6.1} | {} | {:.2} | {:6.3} {:6.3} {:6.3} {:5.3} {}",
+                state(&x, side),
+                x.warning,
+                c.elevator,
+                c.aileron,
+                c.rudder,
+                c.throttle,
+                ["settle", "slow", "in", "out", "pull"][at as usize]
+            ));
+        }
+        let mut done = false;
+        match at {
+            At::Settle if t >= SETTLE_S - 1e-9 => (at, since) = (At::Slow, t),
+            At::Slow if x.warning > 0.0 || c.elevator >= 1.0 => {
+                before = format!("the warning at {:.1} kt after {:.1} s; ", x.eas / KT, t - since);
+                (at, since, from) = (At::In, t, c.elevator);
+            }
+            At::In => {
+                let full = t - since - entry.to_full_s;
+                if started.is_none() && side * x.turn > 0.0 && it_spins(x.alpha / DEG, x.turn / DEG) {
+                    started = Some(full);
+                }
+                if full >= -1e-9 {
+                    let was = held;
+                    held += side * x.turn * PHYSICS_DT / one_turn;
+                    if held.floor() > was.floor() && held >= 1.0 {
+                        ends += &format!("\n      after {:.0} turn(s): {}", held.floor(), state(&x, side));
+                    }
+                }
+                if held >= turns || full >= HELD_AT_MOST_S - 1e-9 {
+                    spins = side * x.turn > 0.0 && it_spins(x.alpha / DEG, x.turn / DEG);
+                    before += &format!(
+                        "{}; {held:.2} turns held in {full:.1} s; as the recovery starts {}",
+                        started.map_or("never a spin".to_owned(), |s| format!("a spin {s:+.1} s from full")),
+                        state(&x, side)
+                    );
+                    (at, since) = (At::Out, t);
+                    recovery.observe(&x);
+                }
+            }
+            At::Out => {
+                out_turns.push(out_turns[out_turns.len() - 1] + x.turn.abs() * PHYSICS_DT / one_turn);
+                if recovery.observe(&x).is_some() {
+                    // The window that shows the stop is a second long.
+                    stop = Some(out_turns[out_turns.len().saturating_sub(1 + (1.0 / PHYSICS_DT) as usize)]);
+                    (at, since) = (At::Pull, t);
+                } else {
+                    done = t - since >= SPIN_PHASE_CAP_S - 1e-9;
+                }
+            }
+            At::Pull => done = x.gamma >= 0.0 || t - since >= SPIN_PHASE_CAP_S - 1e-9,
+            _ => {}
+        }
+        if done {
+            let text = format!("{before}; at the end {}{ends}", state(&x, side));
+            return Ok(Flown { spins, stop, text, rows });
+        }
+        let bank_hold = (-K_PHI * x.phi - K_P * x.p).clamp(-1.0, 1.0);
+        let beta_hold = (K_BETA * x.beta).clamp(-1.0, 1.0);
+        let idle = !entry.power || started.is_some();
+        c = match at {
+            At::Settle => Controls { aileron: bank_hold, rudder: beta_hold, ..trim },
+            At::Slow => {
+                let pulled = match entry.slowdown {
+                    Slowdown::Steady(rate) => rate * (t - since),
+                    Slowdown::Recorded => recorded(t - since) * DEG / h.a.limits.elevator,
+                };
+                Controls {
+                    elevator: (trim.elevator + pulled).min(1.0),
+                    aileron: bank_hold,
+                    rudder: beta_hold,
+                    throttle: if entry.power { trim.throttle } else { 0.0 },
+                    ..trim
+                }
+            }
+            At::In => {
+                let w = ((t - since) / entry.to_full_s).min(1.0);
+                Controls {
+                    elevator: from + w * (1.0 - from),
+                    aileron: if entry.aileron && started.is_none() { w * side } else { 0.0 },
+                    rudder: beta_hold + w * (side - beta_hold),
+                    throttle: if idle { 0.0 } else { trim.throttle },
+                    ..trim
+                }
+            }
+            At::Out => Controls {
+                elevator: SPIN_RECOVERY_ELEVATOR,
+                aileron: 0.0,
+                rudder: recovery.rudder,
+                throttle: 0.0,
+                ..trim
+            },
+            At::Pull => Controls {
+                elevator: (trim.elevator + PULL_GAIN * (PULL_TARGET - x.nz)).clamp(-1.0, 1.0),
+                aileron: 0.0,
+                rudder: 0.0,
+                throttle: 0.0,
+                ..trim
+            },
+        };
+        engine.tick(env, &c)?;
+        k += 1;
+    }
+}
+
+/// G, gate 7's own pilot: what it says of the spin, by the note's rule on its record's last row before
+/// the recovery.
+fn gate_7_s(h: &Harness, env: &EnvironmentSnapshot, fuel: f64, side: f64, turns: f64) -> Flown {
+    let script = Script::Spin { direction: side, turns };
+    let spec = Spec { id: "G", script, flaps_deg: 0.0, fuel, start_kt: 70.0 };
+    let r = gate7r1::fly(h, env, Model::Strips, &spec);
+    let rows: Vec<String> = r
+        .base
+        .history
+        .into_iter()
+        .filter(|l| l.trim_start().starts_with(|c: char| c.is_ascii_digit()))
+        .collect();
+    let words = |l: &String| l.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+    let held = rows.iter().map(words).rfind(|w| w[18].starts_with('P'));
+    let at = |w: &[String], i: usize| w[i].parse::<f64>().expect("a number");
+    let spins = held.as_ref().is_some_and(|w| side * at(w, 9) > 0.0 && it_spins(at(w, 2), at(w, 9)));
+    let last = held.map_or("no pro-spin row".to_owned(), |w| {
+        format!(
+            "in its last row before the recovery {:.1} kt, α {:.1}°, β {:+.1}°, p q r {:+.0} {:+.0} {:+.0}, \
+             {:+.0}°/s its way, n_z {:.2}",
+            at(&w, 1),
+            at(&w, 2),
+            side * at(&w, 3),
+            side * at(&w, 6),
+            at(&w, 7),
+            side * at(&w, 8),
+            side * at(&w, 9),
+            at(&w, 10)
+        )
+    });
+    let held = r.base.spin.as_ref().map_or(f64::NAN, |s| s.turns);
+    let error = r.base.error.map_or(String::new(), |e| format!("; {e}"));
+    let stop = r.base.spin.as_ref().and_then(|s| s.turns_to_stop);
+    Flown { spins, stop, text: format!("{held:.2} turns held; {last}{error}"), rows }
+}
+
+#[test]
+fn the_recorded_pull_is_the_note_s() {
+    assert_eq!(recorded(0.0), 0.0);
+    assert!((recorded(0.25) - 0.25).abs() < 1e-12 && (recorded(7.0) - 11.2).abs() < 1e-12);
+    // Past the record it goes on at 3° a second.
+    assert!((recorded(8.0) - 14.2).abs() < 1e-12);
+}
+
+/// The third set: the five entries, three fuels, left and right. Reported only.
+#[test]
+#[ignore = "the spin entries without the aileron at 25% of the chord, reported only: by hand, in release, once"]
+fn the_entries_without_the_aileron() {
+    const G: &str = "G, gate 7's own";
+    let (base, env) = (the_harness(), env());
+    let (base, env) = (&base, &env);
+    let fly_all = |entry: Option<&Entry>| -> Vec<(String, Result<Flown, FlightError>)> {
+        let mut all = vec![];
+        for &turns in entry.map_or(&[1.0, 2.0][..], |e| e.turns) {
+            for fuel in [LIGHT_FUEL, TWO_ABOARD_FUEL, FULL_FUEL] {
+                let h = loaded(base, fuel);
+                for (name, side) in [("left", -1.0), ("right", 1.0)] {
+                    let flown = match entry {
+                        Some(e) => enter(&h, env, e, fuel, side, turns),
+                        None => Ok(gate_7_s(&h, env, fuel, side, turns)),
+                    };
+                    all.push((format!("{turns:.0} turn(s), {fuel:.0} kg, {name}"), flown));
+                }
+            }
+        }
+        all
+    };
+    let fly_all = &fly_all;
+    let all: Vec<(&str, _)> = std::thread::scope(|scope| {
+        let runs: Vec<_> = std::iter::once(None)
+            .chain(ENTRIES.iter().map(Some))
+            .map(|e| (e.map_or(G, |e| e.name), scope.spawn(move || fly_all(e))))
+            .collect();
+        runs.into_iter().map(|(name, t)| (name, t.join().expect("an entry"))).collect()
+    });
+    println!(
+        "Rates, the sideslip and the turn are positive its way. β under 0 is wind from outside the turn."
+    );
+    for (name, flown) in &all {
+        let good = flown.iter().filter(|(_, f)| f.as_ref().is_ok_and(|f| f.spins)).count();
+        println!("\n==== {name}: {good} of {} spin", flown.len());
+        for (id, f) in flown {
+            match f {
+                Ok(f) => println!(
+                    "  {id}: {}; stops in {}; {}",
+                    if f.spins { "SPINS" } else { "doesn't spin" },
+                    f.stop.map_or("never".to_owned(), |t| format!("{t:.2}")),
+                    f.text
+                ),
+                Err(e) => println!("  {id}: no result: {e}"),
+            }
+        }
+    }
+    println!(
+        "\n  t | the state | warning | elevator, aileron, rudder, throttle, phase; G's rows are gate 7's own"
+    );
+    for (name, flown) in &all {
+        for (id, f) in flown {
+            println!("\n== {id}, {name} ==");
+            if let Ok(f) = f {
+                f.rows.iter().for_each(|l| println!("{l}"));
+            }
+        }
+    }
+}

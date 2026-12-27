@@ -10,12 +10,12 @@ use super::*;
 /// The category's greatest weight, kg.
 const MASS_KG: f64 = 998.0;
 /// Two people of 77 kg, and the fuel that makes up the rest.
-const TWO_ABOARD_FUEL: f64 = 82.0;
+pub(super) const TWO_ABOARD_FUEL: f64 = 82.0;
 /// The record's rows are half a second apart.
 const ROW_S: f64 = 0.5;
 
 /// `h` at the category's weight with `fuel` aboard, its CG at the wing's quarter chord.
-fn loaded(h: &Harness, fuel: f64) -> Harness {
+pub(super) fn loaded(h: &Harness, fuel: f64) -> Harness {
     loaded_at(h, fuel, 25.0)
 }
 
@@ -201,7 +201,7 @@ fn the_spins_in_the_utility_category() {
 }
 
 /// The note's rule for the second set: whether a row before the recovery is a spin.
-fn it_spins(alpha_deg: f64, turn_deg_s: f64) -> bool {
+pub(super) fn it_spins(alpha_deg: f64, turn_deg_s: f64) -> bool {
     alpha_deg >= 20.0 && turn_deg_s.abs() >= 45.0
 }
 
