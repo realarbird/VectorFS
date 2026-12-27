@@ -65,3 +65,28 @@ flaps 1.00: 70 kt -1.28 0.704, 67 kt -0.33 0.685, 65 kt 0.38 0.676, 64 kt 0.76 0
 4. SPD from 62 to 63 kt at 0 s: seconds after it and the airspeed, kt
 
 0 s 62.05, 3 s 62.59, 6 s 62.85, 9 s 62.97, 12 s 63.11, 15 s 63.26, 18 s 63.37, 21 s 63.41, 24 s 63.40, 27 s 63.35, 30 s 63.26, 33 s 63.15, 36 s 63.03, 39 s 62.93, 42 s 62.88, 45 s 62.85, 48 s 62.84, 51 s 62.84, 54 s 62.85, 57 s 62.88, 60 s 62.90
+
+5. From trim at the speed chosen, five minutes, 2,000 ft, flaps up, full weight, flown on 26 December before the plan: how far under
+and over its altitude, the slowest and the largest angle of attack, degrees. Light is a turbulence of 1/3
+
+60 kt, still air: low 0 ft, high 0, slowest 60.0 kt, angle 11.0, stays on
+60 kt, light, seed 172: low 27 ft, high 0, slowest 55.2 kt, angle 14.3, LETS GO at 28.4 s, 57.6 kt, 14.3 degrees
+60 kt, light, seed 3123124719: low 21 ft, high 8, slowest 58.6 kt, angle 12.0, stays on
+60 kt, light, seed 3190065193: low 21 ft, high 18, slowest 58.2 kt, angle 12.3, stays on
+60 kt, light, seed 2290484163: low 26 ft, high 0, slowest 55.7 kt, angle 13.7, LETS GO at 61.2 s, 57.6 kt, 13.7 degrees
+62 kt, still air: low 0 ft, high 0, slowest 62.0 kt, angle 10.1, stays on
+62 kt, light, seed 172: low 23 ft, high 0, slowest 57.4 kt, angle 12.7, stays on
+62 kt, light, seed 3123124719: low 21 ft, high 7, slowest 60.6 kt, angle 11.1, stays on
+62 kt, light, seed 3190065193: low 21 ft, high 17, slowest 60.2 kt, angle 11.3, stays on
+62 kt, light, seed 2290484163: low 23 ft, high 0, slowest 57.8 kt, angle 12.5, stays on
+65 kt, still air: low 0 ft, high 0, slowest 65.0 kt, angle 8.8, stays on
+65 kt, light, seed 172: low 22 ft, high 0, slowest 60.5 kt, angle 11.2, stays on
+65 kt, light, seed 3123124719: low 21 ft, high 6, slowest 63.6 kt, angle 9.8, stays on
+65 kt, light, seed 3190065193: low 21 ft, high 16, slowest 63.2 kt, angle 9.9, stays on
+65 kt, light, seed 2290484163: low 22 ft, high 0, slowest 60.9 kt, angle 10.9, stays on
+70 kt, still air: low 0 ft, high 0, slowest 70.0 kt, angle 7.2, stays on
+70 kt, light, seed 172: low 21 ft, high 1, slowest 65.6 kt, angle 9.1, stays on
+70 kt, light, seed 3123124719: low 20 ft, high 5, slowest 68.6 kt, angle 8.0, stays on
+70 kt, light, seed 3190065193: low 20 ft, high 14, slowest 68.3 kt, angle 8.1, stays on
+70 kt, light, seed 2290484163: low 21 ft, high 0, slowest 66.1 kt, angle 8.9, stays on
+60 kt, light, seed 172, at 1,000 ft: low 27 ft, high 0, slowest 55.2 kt, angle 14.3, LETS GO at 28.5 s, 57.9 kt, 14.3 degrees
