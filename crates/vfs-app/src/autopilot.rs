@@ -172,20 +172,62 @@ fn climbing(snapshot: &SimulationSnapshot) -> f64 {
     ((climb / CLIMB_STEP).round() * CLIMB_STEP).clamp(-MOST_CLIMB, MOST_CLIMB) + 0.0
 }
 
-/// `next`, asked for whole, on the line of `now` unless it holds a heading, or the climb in place of the
-/// slope: on a line neither is held, so one that is has just been chosen.
-pub fn chosen(
-    mut next: AutopilotCommand,
-    now: &AutopilotCommand,
-    snapshot: &SimulationSnapshot,
-) -> AutopilotCommand {
-    next.guide = now.guide;
-    if next.heading_hold {
-        off_the_line(&mut next, snapshot);
-    } else if next.vertical_mode != VerticalMode::Off {
-        off_the_slope(&mut next);
+/// An edit in the overlay: its copy of the command before and after. Only what differs was chosen. The rest may
+/// be older than what the simulation has, as from before it took a line.
+#[derive(Clone, Copy, Debug)]
+pub struct Edit {
+    pub was: AutopilotCommand,
+    pub next: AutopilotCommand,
+}
+
+impl Edit {
+    /// Whether the heading is to be held from now on, or no longer, if that was chosen.
+    pub fn heading(&self) -> Option<bool> {
+        let Self { was, next } = self;
+        (next.heading_hold != was.heading_hold).then_some(next.heading_hold)
     }
-    next
+
+    /// The vertical mode, if that was chosen.
+    pub fn vertical(&self) -> Option<VerticalMode> {
+        let Self { was, next } = self;
+        (next.vertical_mode != was.vertical_mode).then_some(next.vertical_mode)
+    }
+
+    /// What it makes of `ap`, with the aircraft as `snapshot` has it. A heading chosen takes the place of the
+    /// line, and a vertical mode that of the slope.
+    pub fn on(&self, mut ap: AutopilotCommand, snapshot: &SimulationSnapshot) -> AutopilotCommand {
+        let Self { was, next } = self;
+        if let Some(held) = self.heading() {
+            if held {
+                off_the_line(&mut ap, snapshot);
+            }
+            ap.heading_hold = held;
+        }
+        if let Some(mode) = self.vertical() {
+            if mode != VerticalMode::Off {
+                off_the_slope(&mut ap);
+            }
+            ap.vertical_mode = mode;
+        }
+        if next.enabled != was.enabled {
+            ap.enabled = next.enabled;
+        }
+        if next.throttle_hold != was.throttle_hold {
+            ap.throttle_hold = next.throttle_hold;
+        }
+        let values = [
+            (&mut ap.heading, was.heading, next.heading),
+            (&mut ap.altitude, was.altitude, next.altitude),
+            (&mut ap.vertical_speed, was.vertical_speed, next.vertical_speed),
+            (&mut ap.airspeed, was.airspeed, next.airspeed),
+        ];
+        for (value, was, next) in values {
+            if next != was {
+                *value = next;
+            }
+        }
+        ap
+    }
 }
 
 /// Takes `ap` off its line. Off a slope it goes on at the climb it has, unless it holds something else.

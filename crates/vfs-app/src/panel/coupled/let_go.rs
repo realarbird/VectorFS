@@ -129,12 +129,12 @@ fn it_lets_go_with_the_radio_tuned_away(model: Model) {
 fn a_mode_pressed_ends_it_and_nothing_else_does(model: Model) {
     for press in [Press::Heading, Press::Altitude, Press::VerticalSpeed] {
         let mut f = lost(model);
-        f.ask(press);
+        f.button(press);
         for _ in 0..10 {
             f.frame();
         }
         if f.e.ap.vertical_mode != VerticalMode::VerticalSpeed {
-            f.ask(Press::VerticalSpeed);
+            f.button(Press::VerticalSpeed);
         }
         climb(&mut f, -500);
         stays_on(&mut f);
@@ -146,18 +146,18 @@ fn a_mode_pressed_ends_it_and_nothing_else_does(model: Model) {
     }
     for press in [Press::Airspeed, Press::Climb(1), Press::TurnBug(5.0)] {
         let mut f = lost(model);
-        f.ask(press);
+        f.button(press);
         lets_go(&mut f);
     }
     // On the slope, ALT and VS leave it, and HDG leaves the line too.
     for press in [Press::Heading, Press::Altitude, Press::VerticalSpeed] {
         let mut f = down_to(model, 600.0);
-        f.ask(press);
+        f.button(press);
         for _ in 0..10 {
             f.frame();
         }
         if f.e.ap.vertical_mode != VerticalMode::VerticalSpeed {
-            f.ask(Press::VerticalSpeed);
+            f.button(Press::VerticalSpeed);
         }
         climb(&mut f, -500);
         stays_on(&mut f);
@@ -181,10 +181,10 @@ fn it_ends_once_climbed_back_over_1_000_ft(model: Model) {
 /// Gate 5.
 fn it_ends_with_the_autopilot_off(model: Model) {
     let mut f = lost(model);
-    f.ask(Press::Off);
+    f.button(Press::Off);
     f.frame();
     f.frame();
-    f.ask(Press::On);
+    f.button(Press::On);
     assert!(f.e.ap.enabled);
     climb(&mut f, -500);
     stays_on(&mut f);
@@ -200,7 +200,7 @@ fn vs_by_itself_and_nav_are_as_they_were(model: Model) {
                 f.frame();
             }
         }
-        f.ask(Press::VerticalSpeed);
+        f.button(Press::VerticalSpeed);
         climb(&mut f, -500);
         stays_on(&mut f);
     }
@@ -224,8 +224,7 @@ fn a_flight_with_it_replays(model: Model) {
         let mut session = again.e.begin_replay(decoded.clone()).unwrap();
         while !matches!(session.advance(&mut again.e, 120).unwrap(), ReplayProgress::Complete(_)) {
             again.shown = again.e.snapshot().unwrap();
-            again.look(1.0);
-            assert!(again.panel.presses.is_empty());
+            assert!(again.look(1.0).is_empty());
         }
         assert_eq!(format!("{:?}", again.e.state), format!("{:?}", f.e.state), "{model:?}");
         assert!(!again.e.ap.enabled);
