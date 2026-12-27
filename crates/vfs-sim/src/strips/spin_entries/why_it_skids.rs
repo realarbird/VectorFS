@@ -520,6 +520,285 @@ fn ours_in_the_recorded_spin() {
     }
 }
 
+/// What the air gave the recorded airplane at a row of `SPIN_10`, N m, from its rates (the yaw rate 1.65
+/// times the plotted one) and how they change.
+fn gave(k: usize) -> ([f64; 3], [f64; 3]) {
+    let w = |i: usize| [SPIN_10[i][7], SPIN_10[i][8], 1.65 * SPIN_10[i][9]].map(|v| v * DEG);
+    let next = (k + 1).min(SPIN_10.len() - 1);
+    let over = SPIN_10[next][0] - SPIN_10[k - 1][0];
+    let ([p, q, r], dw) = (w(k), scale(sub(w(next), w(k - 1)), 1.0 / over));
+    let [ix, iy, iz] = MAKERS;
+    let moment =
+        [ix * dw[0] + (iz - iy) * q * r, iy * dw[1] + (ix - iz) * p * r, iz * dw[2] + (iy - ix) * p * q];
+    ([p, q, r], moment)
+}
+
+/// E of the note.
+#[test]
+#[ignore = "our loads in the recorded spin's place with its doubts, reported only: by hand, in release, once"]
+fn the_recorded_place_with_its_doubts() {
+    const SIDE: f64 = -1.0;
+    let (base, env) = (the_harness(), env());
+    let h = loaded(&base, TWO_ABOARD_FUEL);
+    let seen = flown(&h, &env, TWO_ABOARD_FUEL, SIDE);
+    let (f, c, _, _) = seen.iter().find(|s| s.3 == 1.0).expect("a turn");
+    let limits = &h.a.limits;
+    let sign = limits.elevator.signum();
+    let ours = [limits.elevator, SIDE * limits.rudder];
+    let theirs = [sign * 29.6 * DEG, SIDE * 27.6 * DEG];
+    println!("our stops: elevator {:.1}, rudder {:.1}", ours[0] / DEG, ours[1] / DEG);
+    println!(
+        "the mean from 14 to 17 s: C_l C_m C_n, its way, without the propeller; C_N the whole airframe's"
+    );
+    // The vanes' x and height over the CG, m; α lowered, °; the elevator and the rudder.
+    let cases = [
+        ("as the vanes read", [0.0, 0.0], 0.0, ours),
+        ("the booms' motion off", [1.5, 0.9], 0.0, ours),
+        ("and alpha less 5", [1.5, 0.9], 5.0, ours),
+        ("and alpha less 10", [1.5, 0.9], 10.0, ours),
+        ("the booms off, their controls", [1.5, 0.9], 0.0, theirs),
+        ("and alpha less 5", [1.5, 0.9], 5.0, theirs),
+        ("and alpha less 10", [1.5, 0.9], 10.0, theirs),
+    ];
+    for (name, [ahead, up], less, [elevator, rudder]) in cases {
+        let (mut real, mut all, mut parts, mut at) = ([0.0; 3], [0.0; 3], [[0.0; 4]; 5], [0.0; 4]);
+        for (k, row) in SPIN_10.iter().enumerate().filter(|(_, row)| row[0] >= 14.0) {
+            let (w, moment) = gave(k);
+            let v = 0.5 * (row[1] + row[2]) * KT;
+            // The vane's own speed sideways and downward, from the rates.
+            let (side, down) = (w[2] * ahead + w[0] * up, -w[1] * ahead);
+            let beta = ((0.5 * (row[5] + row[6]) * DEG).sin() - side / v).asin();
+            let alpha = (0.5 * (row[3] + row[4]) - less) * DEG - down / v;
+            let mut s = with_air(&f.state, v, alpha, beta, w);
+            s.surfaces = [elevator, 0.0, rudder, 0.0];
+            let air = Air::at(&h, &env, &s, c, Downwash::Instant);
+            let qs = 0.5 * DENSITY * v * v * h.a.wing_area;
+            let by = [SIDE / (qs * h.a.wing_span), 1.0 / (qs * h.a.chord), SIDE / (qs * h.a.wing_span)];
+            for (i, part) in parts.iter_mut().enumerate() {
+                let x = air.by_part(i, SIDE);
+                let normal = -air.force[i][2] / air.qs;
+                part.iter_mut().zip([x[1], x[2], x[3], normal]).for_each(|(p, x)| *p += x / 7.0);
+                (0..3).for_each(|j| all[j] += x[j + 1] / 7.0);
+            }
+            (0..3).for_each(|j| real[j] += moment[j] * by[j] / 7.0);
+            let normal = parts_normal(&air);
+            let sum = [alpha / DEG, SIDE * beta / DEG, normal, v / KT];
+            at.iter_mut().zip(sum).for_each(|(a, x)| *a += x / 7.0);
+        }
+        println!("\n{name}: {:.0} KTAS, α {:.1}°, β {:+.1}°, C_N {:.2}", at[3], at[0], at[1], at[2]);
+        let three = |v: [f64; 3]| format!("{:+.4} {:+.3} {:+.4}", v[0], v[1], v[2]);
+        println!("  the real one     {}", three(real));
+        println!("  ours             {}", three(all));
+        println!("  ours less it     {}", three(std::array::from_fn(|i| all[i] - real[i])));
+        for (part, v) in PARTS.iter().zip(&parts) {
+            println!("    {part:<16} {}   C_N {:+.2}", three([v[0], v[1], v[2]]), v[3]);
+        }
+    }
+}
+
+/// C_N by everything but the propeller.
+fn parts_normal(air: &Air) -> f64 {
+    -air.force[..5].iter().map(|f| f[2]).sum::<f64>() / air.qs
+}
+
+/// F's gaps: C_l, C_m and C_n added, its way, and C_n for each degree from inside.
+const GAPS: [(&str, [f64; 4]); 7] = [
+    ("as it is", [0.0; 4]),
+    ("W, the wing's yaw", [0.0, 0.0, -0.028, 0.0]),
+    ("S, the slope", [0.0, 0.0, 0.0, 0.0021]),
+    ("P, the pitch", [0.0, 0.24, 0.0, 0.0]),
+    ("R, the roll", [0.015, 0.0, 0.0, 0.0]),
+    ("W and S", [0.0, 0.0, -0.028, 0.0021]),
+    ("W and P", [0.0, 0.24, -0.028, 0.0]),
+];
+
+/// A steady turn at a set α and sideslip: the speed, bank, pitch angle and turn rate its way, and what's
+/// left over in C_l and C_n.
+#[derive(Clone, Copy)]
+struct Cell {
+    x: [f64; 4],
+    left_over: [f64; 2],
+}
+
+impl Turn<'_> {
+    /// The forces and the pitching moment balanced at `alpha` by the speed, the two angles and the turn rate
+    /// (`x`), with `pitch` added to C_m.
+    fn cell(&self, alpha: f64, pitch: f64, mut x: [f64; 4]) -> Option<Cell> {
+        const STEP: [(f64, f64); 4] = [(1e-3, 5.0), (1e-5, 0.15), (1e-5, 0.15), (1e-5, 0.3)];
+        let side = self.rate.signum();
+        let off = |x: [f64; 4]| {
+            let turn = Turn { rate: side * x[3], ..*self };
+            let (a, m, left_over) = turn.off([x[0], alpha, x[1], x[2]]);
+            ([a[0], a[1], a[2], 10.0 * (m + pitch)], left_over)
+        };
+        let size = |v: &[f64; 4]| v.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let (mut now, mut left_over) = off(x);
+        for _ in 0..80 {
+            if size(&now) < 1e-7 {
+                return Some(Cell { x, left_over });
+            }
+            let mut m = [[0.0; 5]; 4];
+            for (j, (by, _)) in STEP.iter().enumerate() {
+                let mut y = x;
+                y[j] += by;
+                let then = off(y).0;
+                (0..4).for_each(|i| m[i][j] = (then[i] - now[i]) / by);
+            }
+            (0..4).for_each(|i| m[i][4] = -now[i]);
+            for i in 0..4 {
+                let best = (i..4).max_by(|&a, &b| m[a][i].abs().total_cmp(&m[b][i].abs()))?;
+                m.swap(i, best);
+                if m[i][i].abs() < 1e-12 {
+                    return None;
+                }
+                let row = m[i];
+                for k in (0..4).filter(|k| *k != i) {
+                    let by = m[k][i] / row[i];
+                    m[k].iter_mut().zip(row).for_each(|(v, r)| *v -= by * r);
+                }
+            }
+            let step: [f64; 4] = std::array::from_fn(|i| m[i][4] / m[i][i]);
+            let most = (0..4).fold(1.0f64, |a, j| a.max(step[j].abs() / STEP[j].1));
+            let mut by = 1.0 / most;
+            loop {
+                let y: [f64; 4] = std::array::from_fn(|j| x[j] + by * step[j]);
+                let then = off(y);
+                if y[0] > 5.0 && y[3] > 0.2 && size(&then.0) < size(&now) {
+                    x = y;
+                    (now, left_over) = then;
+                    break;
+                }
+                by *= 0.5;
+                if by < 1e-5 {
+                    return None;
+                }
+            }
+        }
+        None
+    }
+
+    /// The cells for α from 12 to 65° at this sideslip, from the guess's α both ways.
+    fn cells(&self, pitch: f64, alpha: f64, x: [f64; 4]) -> Vec<Option<Cell>> {
+        let start = ((alpha / DEG).round().clamp(12.0, 65.0) - 12.0) as usize;
+        let mut all = vec![None; 54];
+        for up in [true, false] {
+            let mut guess = x;
+            let mut i = start;
+            loop {
+                if let Some(cell) = self.cell((12.0 + i as f64) * DEG, pitch, guess) {
+                    guess = cell.x;
+                    all[i] = Some(cell);
+                }
+                if i == if up { 53 } else { 0 } {
+                    break;
+                }
+                i = if up { i + 1 } else { i - 1 };
+            }
+        }
+        all
+    }
+}
+
+/// Where both of what's left over go through zero between four cells, by the plane through three of them:
+/// α°, β° and the cell's own numbers there.
+fn both_zero(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Option<[f64; 2]> {
+    // left = a + s (b - a) + t (c - a) = 0, inside the triangle.
+    let (u, v) = ([b[0] - a[0], b[1] - a[1]], [c[0] - a[0], c[1] - a[1]]);
+    let det = u[0] * v[1] - u[1] * v[0];
+    if det.abs() < 1e-18 {
+        return None;
+    }
+    let s = (-a[0] * v[1] + a[1] * v[0]) / det;
+    let t = (-u[0] * a[1] + u[1] * a[0]) / det;
+    (s >= 0.0 && t >= 0.0 && s + t <= 1.0).then_some([s, t])
+}
+
+/// F of the note.
+#[test]
+#[ignore = "the balance with one gap closed at a time, reported only: by hand, in release, once"]
+fn the_balance_with_a_gap_closed() {
+    const SIDE: f64 = -1.0;
+    const EACH: f64 = 2.0;
+    let (base, env) = (the_harness(), env());
+    let betas: Vec<f64> = (0..25).map(|i| -36.0 + EACH * f64::from(i)).collect();
+    println!("steady spins to the left: α, β its way; TAS, bank, pitch, turn rate its way; Ω b/2V");
+    for fuel in [LIGHT_FUEL, TWO_ABOARD_FUEL, FULL_FUEL] {
+        let h = loaded(&base, fuel);
+        let seen = flown(&h, &env, fuel, SIDE);
+        let (f, c, x, _) = seen.iter().find(|s| s.3 == 2.0).expect("two turns");
+        let turn =
+            |beta: f64| Turn { h: &h, env: &env, s: &f.state, c, beta: SIDE * beta * DEG, rate: x.turn };
+        let start = [tas(&f.state), x.phi, x.theta, SIDE * x.turn];
+        let grid = |pitch: f64| -> Vec<Vec<Option<Cell>>> {
+            let from = betas.iter().position(|b| *b >= SIDE * x.beta / DEG).expect("in range");
+            let mut all = vec![vec![]; betas.len()];
+            for up in [true, false] {
+                let mut guess = start;
+                let mut i = from;
+                loop {
+                    all[i] = turn(betas[i]).cells(pitch, x.alpha, guess);
+                    let near = ((x.alpha / DEG).round().clamp(12.0, 65.0) - 12.0) as usize;
+                    if let Some(cell) = &all[i][near] {
+                        guess = cell.x;
+                    }
+                    if i == if up { betas.len() - 1 } else { 0 } {
+                        break;
+                    }
+                    i = if up { i + 1 } else { i - 1 };
+                }
+            }
+            all
+        };
+        let grids = [grid(0.0), grid(0.24)];
+        println!(
+            "\n==== {fuel:.0} kg; the flight after two turns: α {:.1}°, β {:+.1}°",
+            x.alpha / DEG,
+            SIDE * x.beta / DEG
+        );
+        for g in &grids {
+            let found = g.iter().flatten().flatten().count();
+            println!("  cells balanced: {found} of {}", 54 * betas.len());
+        }
+        for (name, [roll, pitch, yaw, slope]) in GAPS {
+            let g = &grids[usize::from(pitch != 0.0)];
+            println!("  {name}:");
+            let mut any = false;
+            for i in 0..betas.len() - 1 {
+                for j in 0..53 {
+                    let at = |di: usize, dj: usize| {
+                        g[i + di][j + dj].as_ref().map(|c| {
+                            let beta = betas[i + di];
+                            (c.x, [c.left_over[0] + roll, c.left_over[1] + yaw + slope * beta])
+                        })
+                    };
+                    for corners in [[(0, 0), (1, 0), (0, 1)], [(1, 1), (0, 1), (1, 0)]] {
+                        let [Some(a), Some(b), Some(c)] = corners.map(|(di, dj)| at(di, dj)) else {
+                            continue;
+                        };
+                        let Some([s, t]) = both_zero(a.1, b.1, c.1) else { continue };
+                        let mix = |f: &dyn Fn(usize) -> f64| f(0) + s * (f(1) - f(0)) + t * (f(2) - f(0));
+                        let x: [f64; 4] = std::array::from_fn(|k| mix(&|n| [a.0, b.0, c.0][n][k]));
+                        let beta = mix(&|n| betas[i + corners[n].0]);
+                        let alpha = mix(&|n| (12 + j + corners[n].1) as f64);
+                        println!(
+                            "    α {alpha:4.1}°, β {beta:+5.1}°; {:4.1} m/s, bank {:+.0}°, pitch {:+.0}°, {:.0}°/s, {:.2}",
+                            x[0],
+                            SIDE * x[1] / DEG,
+                            x[2] / DEG,
+                            x[3] / DEG,
+                            x[3] * h.a.wing_span / (2.0 * x[0])
+                        );
+                        any = true;
+                    }
+                }
+            }
+            if !any {
+                println!("    none");
+            }
+        }
+    }
+}
+
 /// The parts add up to the whole, and a state's own steady turn is found from a wrong guess.
 #[test]
 fn the_parts_add_up() {
@@ -545,4 +824,8 @@ fn the_parts_add_up() {
     let v = [at.x[1].cos() * 0.4f64.cos(), -0.4f64.sin(), at.x[1].sin() * 0.4f64.cos()];
     let a = add(scale(Air::whole(&air.force), 1.0 / air.mass), scale(down, GRAVITY));
     assert!(vfs_core::math::norm(sub(a, cross(w, scale(v, at.x[0])))) < 1e-6);
+    // F's triangles: a zero inside one, and none in one that's all on one side.
+    let [x, y] = both_zero([-1.0, -1.0], [3.0, -1.0], [-1.0, 1.0]).expect("inside");
+    assert!((x - 0.25).abs() < 1e-12 && (y - 0.5).abs() < 1e-12);
+    assert!(both_zero([1.0, -1.0], [3.0, -1.0], [2.0, 1.0]).is_none());
 }
