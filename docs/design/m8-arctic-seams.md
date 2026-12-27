@@ -153,3 +153,24 @@ The lead's try of the second version found land put under the sea, sea bed raise
 **What I'd choose: the file.** It costs a start nothing, works without a network, needs no exceptions for cliffs, and can be checked once and pinned. Its price is a new source to credit, and walls that stay where no airport is near. A new source is the user's decision, and so is leaving the walls as they are.
 
 **A mended wall can also leave a runway in the air** where that runway's height was read from the ground it replaces. That's so for all three, and the lead's gate for it stands: no runway worse by over 3 m.
+
+## The lead's choice, and a second truth, 27 December
+
+**The rule is dropped.** Its points a to h stay as what a rule would have to hold. Of the two Copernicus ways it's the file, but it doesn't go to the user yet: a fill can't be judged by the survey it's made from.
+
+**The second truth, for measuring only:** Norway's height service (Kartverket, CC BY 4.0, "©Kartverket") and the United States Geological Survey's for Alaska (public domain). Neither asks for a login. Norway's takes at most 50 points a request, and I found no other limit on either.
+
+**What's asked, written before any of it was seen:** points by the seams within 3 km of a runway, picked at random, at most two a tile on each side: ArcticDEM's own posts at its edge, and the other survey's land within 100 m of it. At most 1,000 points in Norway and 500 in Alaska, one request after another.
+
+- Both services give the bare ground, while ArcticDEM and Copernicus have the trees on it. So what counts is judged at points that WorldCover doesn't call trees, and the others are only reported.
+- Their sea levels differ from the app's by a meter or two. Only misses over 10 m count.
+
+| | Counts for the file | Counts against it |
+| --- | --- | --- |
+| In the gap, points where the height is over 10 m off | Copernicus has at most half as many as today's fill, in both countries | It has more than three quarters as many in either |
+| Copernicus by itself, in the gap | Over 10 m off at 5% of the points at most | At over 10% in either country |
+| ArcticDEM at its own edge | Over 10 m off at 5% of the points at most | At over 10%: then many walls are ArcticDEM's own, and the file would leave them or make new ones |
+
+Anything between counts neither way. A country with under 100 such points on a side says nothing, and if both do, it stops there.
+
+*I'd begun to ask both services an hour too early, before the lead's word and before reading their terms: up to 3,200 points in Norway at 40 a request, most of which failed, and some hundreds in Alaska. The run stopped at its time limit without printing or keeping a height that I looked at.*
