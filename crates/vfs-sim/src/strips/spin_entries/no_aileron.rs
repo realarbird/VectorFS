@@ -78,6 +78,11 @@ const ENTRIES: [Entry; 4] = [
     },
 ];
 
+/// What the 12 flights of H came to on the profile as it was on 27 December 2026. Every later change to the
+/// spins is read beside them. H, its flights and this text don't change (the note's "A test case").
+const RUN_280: &str =
+    include_str!("../../../../../docs/design/m7-strip-runs/280-spins-without-the-aileron.txt");
+
 /// The longest that full stick and rudder are held, s.
 const HELD_AT_MOST_S: f64 = 15.0;
 
@@ -97,6 +102,13 @@ struct Flown {
     stop: Option<f64>,
     text: String,
     rows: Vec<String>,
+}
+
+impl Flown {
+    fn said(&self) -> String {
+        let stop = self.stop.map_or("never".to_owned(), |t| format!("{t:.2}"));
+        format!("{}; stops in {stop}; {}", if self.spins { "SPINS" } else { "doesn't spin" }, self.text)
+    }
 }
 
 fn state(x: &Sample, side: f64) -> String {
@@ -327,12 +339,7 @@ fn the_entries_without_the_aileron() {
         println!("\n==== {name}: {good} of {} spin", flown.len());
         for (id, f) in flown {
             match f {
-                Ok(f) => println!(
-                    "  {id}: {}; stops in {}; {}",
-                    if f.spins { "SPINS" } else { "doesn't spin" },
-                    f.stop.map_or("never".to_owned(), |t| format!("{t:.2}")),
-                    f.text
-                ),
+                Ok(f) => println!("  {id}: {}", f.said()),
                 Err(e) => println!("  {id}: no result: {e}"),
             }
         }
@@ -348,4 +355,60 @@ fn the_entries_without_the_aileron() {
             }
         }
     }
+}
+
+/// Run 280's words on the flight `id` of H.
+fn run_280_s(id: &str) -> &'static str {
+    let (_, h) = RUN_280.split_once(&format!("\n==== {}", ENTRIES[0].name)).expect("H's part");
+    let h = h.split_once("\n==== ").expect("its end").0;
+    let (_, own) = h.split_once(&format!("\n  {id}: ")).expect("its flight");
+    let end = own.find("\n  1 turn(s)").into_iter().chain(own.find("\n  2 turn(s)")).min();
+    own[..end.unwrap_or(own.len())].trim_end()
+}
+
+/// The test case: H's 12 flights beside run 280's. Reported only, and not a gate.
+#[test]
+#[ignore = "entry H's 12 flights beside run 280's, reported only: by hand, in release"]
+fn entry_h_beside_run_280() {
+    let (base, env) = (the_harness(), env());
+    let short = |said: &str| said.split("; ").take(2).collect::<Vec<_>>().join("; ");
+    let (mut same, mut spin, mut stop, mut quarter) = (0, [0; 2], [0; 2], [0; 2]);
+    for &turns in ENTRIES[0].turns {
+        for fuel in [LIGHT_FUEL, TWO_ABOARD_FUEL, FULL_FUEL] {
+            let h = loaded(&base, fuel);
+            for (name, side) in [("left", -1.0), ("right", 1.0)] {
+                let id = format!("{turns:.0} turn(s), {fuel:.0} kg, {name}");
+                let was = run_280_s(&id);
+                let now = match enter(&h, &env, &ENTRIES[0], fuel, side, turns) {
+                    Ok(f) => f.said(),
+                    Err(e) => format!("no result; stops in never; {e}"),
+                };
+                same += usize::from(now == was);
+                for (i, said) in [was, now.as_str()].into_iter().enumerate() {
+                    let turns_to_stop = said.split("; stops in ").nth(1).and_then(|s| s.split(';').next());
+                    let turns_to_stop = turns_to_stop.and_then(|s| s.parse::<f64>().ok());
+                    let spins = said.starts_with("SPINS");
+                    spin[i] += usize::from(spins);
+                    stop[i] += usize::from(spins && turns_to_stop.is_some());
+                    quarter[i] += usize::from(spins && turns_to_stop.is_some_and(|t| t <= 0.25));
+                }
+                println!("{id}: run 280 {} | now {}", short(was), short(&now));
+                if now != was {
+                    println!("    then: {was}\n    now:  {now}");
+                }
+            }
+        }
+    }
+    println!(
+        "of 12, run 280 and now: spin {spin:?}, stop {stop:?}, within a quarter turn {quarter:?}; {same} the same to the letter"
+    );
+}
+
+#[test]
+fn run_280_s_words_on_h_are_found() {
+    let said = run_280_s("2 turn(s), 144 kg, right");
+    assert!(said.starts_with("SPINS; stops in 0.50; the warning at 59.9 kt"), "{said}");
+    assert!(said.ends_with("n_z 2.00"), "{said}");
+    let said = run_280_s("1 turn(s), 5 kg, left");
+    assert!(said.starts_with("SPINS; stops in never;") && said.ends_with("n_z 1.36"), "{said}");
 }

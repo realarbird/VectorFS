@@ -337,3 +337,11 @@ Minus is wind from outside the turn. Both airplanes start there, and the recorde
 3. **Two faults of the entry itself:** at idle the stick can't hold our airplane in the stall, and aileron into the spin works against it, where the handbook says it helps.
 
 **A guess about the first,** not tested: the tailplane. The handbook's drawing sets it about 2° further nose-down than ours (m7-tail-height.md). That's worth some 3° of elevator, so it might hold the stall at idle. It would also hold a spin in, so it isn't clear which way the recovery would go.
+
+### A test case (27 December, by the lead's order)
+
+**Entry H's 12 flights are frozen as they stand,** so that every later change to the spins is judged on the same ones: `entry_h_beside_run_280` in `strips/spin_entries/no_aileron.rs`, by hand and in release.
+
+- **It prints each flight beside run 280's,** and counts how many spin, how many stop and how many stop within a quarter turn. Today that's 12, 6 and 0.
+- **It's reported and not a gate,** until Antigravity has seen it.
+- **What's frozen:** the entry, the loadings, the recovery, the rule for a spin, and run 280's text.
