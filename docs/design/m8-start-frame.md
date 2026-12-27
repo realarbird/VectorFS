@@ -162,3 +162,51 @@ You asked for this before deciding on part 3. It's the window's first `place` at
 **Not measured:** a real graphics card. Its driver may make pipelines faster, or keep them from the last time.
 
 Data: `split.txt`, `split.patch`, `split-lent.txt`, `split-lent.patch` and `trim.py` in `m8-runs/start-frame/`.
+
+## Part 3: the airport's models borrow the airplane's pipelines (gates, frozen before code)
+
+**The lead said yes on 27 December, 21:06 UTC, and that I code it, on top of `ac91f1e5`.** Nothing is loaded early.
+
+### How
+
+- **A pass can lend what it draws with:** the shader's four pipelines, the layouts they were made for, the samplers and the three plain textures. `another` already copies just these. They'd get a name, `ModelSetup`, and they'd carry the view layout they were made with.
+- **The window makes the airplane's pass first** and gives its setup to `WindowKit`. The passes are added in today's order, so what's drawn over what stays.
+- **The kit's first model uses the setup it was lent,** and the others use the first one's, as now.
+- **The window can't forget it.** `WindowKit::new`, which lends nothing, would be for tests alone. The app's own way to make one asks for the airplane's pass.
+
+### Can the two differ?
+
+**In one way only: the view layout.** I read `pipelines()` in `vfs-model/src/pass.rs`. The color and depth formats, the sample count (one) and the shader's text are constants there. The material and draw layouts are made in one place and lent with the pipelines. So the view layout is checked: a kit asked to draw with another renderer's makes its own.
+
+### When is the airplane's pass made again?
+
+**Never, while the window is open.** By reading the code at `7a034c39`:
+
+| What happens | What the app does |
+| --- | --- |
+| Another airplane model brought in from the developer overlay | The same pass takes the new model. The pipelines stay |
+| The window resized, or another drawing scale | New targets. No pass is made again |
+| The surface lost or out of date | Set up again on the same card. No pass is made again |
+| The app suspended and resumed | `resumed` opens the window only if there's none, so nothing is made twice |
+| The card itself lost | The app doesn't handle that today, with or without this |
+| **A shader edited while the app runs** (a developer's switch) | Each pass makes its own pipelines anew at the next look. A kit loaded after that starts from the lent ones and catches up at that look, as a kit loaded today starts from the built-in text |
+
+The lent pipelines are counted by the graphics library, so they live as long as the kit has them, whatever becomes of the airplane's pass.
+
+### Gates
+
+| | What must hold |
+| --- | --- |
+| **BP1** | **The same pictures, to the byte.** In the window's way (`WindowKit`, with the airplane's pass beside it): Jackson Hole's kit, whose terminal, hangar and tower have glass, and Amsterdam's fixtures, by day and at night with their lights. Each is drawn borrowed and with its own. In the capture's way: `--capture-airport` at both, by the program before and the one after. Each picture must differ from the same one without the kit, or it shows nothing. |
+| **BP2** | **With nothing lent, the kit makes its own** and has all its models. With no exterior model the app's stand-in lends, and the kit makes none. |
+| **BP3** | **A setup from another renderer isn't used.** The kit makes its own, loads whole and draws without an error. |
+| **BP4** | The kit still draws, and draws the same, after the pass that lent is gone. |
+| **BP5** | **The count.** With a setup lent, the kit makes no pipelines: not at Jackson Hole as the window opens, nor at a flight's start elsewhere, nor back again. Without one it makes one set each time. |
+| **BP6** | **The time.** The first `place` at Amsterdam with real pavement, nine fresh processes borrowed and nine not, in turn, with nothing else running. **It passes if the middle one borrowed is at most 20 ms, and the slowest borrowed is under the quickest not borrowed.** |
+| **BP7** | vfs-model's and vfs-app's tests and clippy pass, and no test there now is edited. |
+
+**Planted bugs, and what should catch each:** the lent setup ignored (BP5); the view layout not checked (BP3); no kit without a setup (BP2); the airplane's pass given the kit's place in the order, so that glass is drawn the other way round (BP1, if anything does).
+
+**Predictions:** all pass. BP6 is about 12 ms against 60. The last planted bug is the one that may slip through, since the order is set in the window's own code, which no test opens.
+
+**Not measured:** a real graphics card.
