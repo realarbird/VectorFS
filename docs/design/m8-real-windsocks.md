@@ -50,7 +50,7 @@ So one small file does it for all of them. O'Hare has 17, Frankfurt 10, Charles 
 
 **My predictions:** W4 leaves out under 5%, most of them on aprons that the map draws wide. W6 is near 20 ms. W7 is 17 or 18 of 20. The guessed windsock is over 200 m from the nearest real one at more than half of the airports that have one.
 
-## As run (26 and 27 December, `406dfb9b` on the session branch)
+## As run (26 and 27 December, `90ac3575` on the session branch)
 
 Runs and scripts: m8-runs/real-windsocks/.
 
@@ -58,7 +58,7 @@ Runs and scripts: m8-runs/real-windsocks/.
 | --- | --- |
 | **W1** | **Passes.** The same bytes twice, and 101 KB |
 | **W2** | **Passes.** 6,431 windsocks, and `socks.py` finds the same nodes. That's its 6,441 without ten for tourists |
-| **W3** | **Passes.** 4,255 airports have at least one of their own standing. 52 windsocks are left out because they'd be on a runway or its shoulder |
+| **W3** | **Passes.** 4,255 airports have at least one of their own standing. 52 windsocks are left out because they'd be on a runway or its shoulder, and 7 because they're there twice |
 | **W4** | **Passes.** Of 83 at the 24 airports 81 stand, none on anything drawn. One is on an apron at Frankfurt, and one is in a building at Mexico City |
 | **W5** | **Passes.** Each of Boston's eight is within 5 cm of the layout's place, which I'd rounded to six decimals where the map has seven. Five of its six pictures differ, and only by that shift |
 | **W6** | **Failed at first, by a lot, and passes now:** 57 ms in all for O'Hare's seventeen and its beacon. One windsock and the beacon took 105 ms before |
@@ -75,6 +75,8 @@ than this machine's software one, before and after. I haven't measured it there.
 **The first run of the planted bugs didn't count.** Some tests were failing before any bug was planted, so every bug looked caught. An older test still wanted nothing at all at Boston, and three of the app's had a stand-in beacon that didn't load. `77261a1c` was pushed that way, and `406dfb9b` mends it. It also showed that nothing tested the beacon against a second windsock; now something does.
 
 **Changed on the way: the picture tool.** `--capture-airport` only ever loaded a hand-made layout, so without Boston's file its windsocks would have been gone from the pictures and not from the game. With `--generated-pavement` it now places the windsocks and the beacon once the pavement is in, as the window does. The bench and `--capture-flight` still show only Jackson Hole's kit.
+
+**Reviewed by Claude2 on 27 December: approved,** with one find. At seven places the map has the same windsock twice or more, under 6 m apart: Paris's 1.4 m, and four in a row in Queensland. They'd have been drawn through each other. `90ac3575` stands the first and leaves the others out, and two planted bugs in that rule are caught. **Left for later:** a building that arrives after the kit is placed can end up round a mast.
 
 **A mapped windsock takes no mapped building away.** The guessed fixtures clear the buildings round them, as a fixture and a map building can be the same thing. A real windsock stands clear of the buildings already.
 
