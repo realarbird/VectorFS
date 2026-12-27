@@ -421,3 +421,43 @@ Without the fade the least is 0.294, at the new points and the old. **So HH6 pas
 | E fails HH4 where the present law passes | The gusts are the law's fault. I stop and tell the lead |
 | E and the present law both fail a flight | It isn't the law's. It's the airplane since the last run, and that's a finding for the lead too |
 | E's autopilot lets go anywhere in light air | A stop, whatever the rms says |
+
+### As flown (run 303)
+
+At `873d0e8e`, committed unread as `2cf6d605`. **E passes HH3, and HH4 from 65 to 90 kt. At 60 kt HH4 fails as worded,** for E and for the present law alike, because there's nothing to compare with.
+
+**HH3, seed 172,** the bank's rms in the last minute, °, or when the autopilot lets go:
+
+| | E | The present law | Today's gain of 2.5 | |
+| --- | --- | --- | --- | --- |
+| Moderate, 65 kt | 2.46 | 2.71 | lets go at 112.0 s | Passes |
+| Moderate, 75 | 2.40 | 2.40 | 3.15 | Passes |
+| Moderate, 90 | 2.14 | 2.14 | 2.29 | Passes |
+| Severe, 65 | lets go at 109.4 s | 109.4 s | 108.5 s | Passes, since today's does too |
+| Severe, 75 | 3.61 | 3.66 | 5.72 | Passes |
+| Severe, 90 | 3.25 | 3.25 | 3.40 | Passes |
+
+The twelve flights on the two other seeds judge nothing. All of them are inside the limit too.
+
+**HH4, light turbulence,** the same rms:
+
+| kt | E | The present law | The current model | |
+| --- | --- | --- | --- | --- |
+| 60 | 1.32 | 1.56 | lets go at 106.0 s | **Fails as worded** |
+| 65 | 1.25 | 1.31 | 1.56 | Passes |
+| 70 | 1.22 | 1.22 | 1.34 | Passes |
+| 75 | 1.18 | 1.18 | 1.23 | Passes |
+| 80 | 1.13 | 1.13 | 1.15 | Passes |
+| 85 | 1.088 | 1.088 | 1.089 | Passes |
+| 90 | 1.048 | 1.048 | 1.050 | Passes |
+
+**At 60 kt, beside the wording:** E's autopilot stays on for the two minutes, and so does the present law's. From 60 s to the tick where the current model's lets go, the bank's rms is **1.41° on E,** 1.47 on the present law and 4.26 on the current model.
+
+- **That comparison is an easy one,** as I'd feared. The current model rocks harder and harder before it lets go: 4.5° and then 8.6° in its last two stretches. But E is the calmer in every ten seconds of the flight, from the first on, and not only at the end.
+- **Why the current model lets go I can't say for certain.** What I print is read just after. The likeliest limit is the stall warning, at 0.82 there against 0.85. It's at 57 kt, α 13.7° and 77 ft low.
+
+**My predictions:** all four hold. In the first I'd said E is under today's gain in each flight. In severe air at 65 kt that can't be read, since all three let go.
+
+**So the gusts don't turn the steeper gain against the pilot.** That was the open question about E: 5 kt at 60 is a quarter of its gain.
+
+**What's left:** HH1, on the day the law goes into the live code, then a text for the review. **HH4 at 60 kt stays recorded as failed as worded.** Whether the reading beside it may stand in is Antigravity's question.
