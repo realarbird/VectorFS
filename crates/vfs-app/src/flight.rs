@@ -267,6 +267,8 @@ struct Shared {
     ground: Mutex<GroundRecord>,
     /// Why the autopilot takes no line to follow, if it doesn't.
     no_lines: Mutex<Option<&'static str>>,
+    /// Whether it's on the newer altitude hold, which guards the wing.
+    guarded: AtomicBool,
     /// The tests' seam: the first live tick after the published sequence reaches this one fails,
     /// as an error or a panic (m8-stopped-flight.md, gates 1 and 2).
     #[cfg(test)]
@@ -572,6 +574,11 @@ impl Flight {
         *lock(&self.shared.no_lines)
     }
 
+    /// Whether it's on the newer altitude hold, which guards the wing.
+    pub fn guarded(&self) -> bool {
+        self.shared.guarded.load(Ordering::Acquire)
+    }
+
     /// The flight's failed ground solves so far.
     pub fn ground(&self) -> GroundRecord {
         *lock(&self.shared.ground)
@@ -748,6 +755,7 @@ fn tick(
         (engine.step()?, false)
     };
     *lock(&shared.no_lines) = no_lines(engine, replay.is_some());
+    shared.guarded.store(engine.autopilot.law() == Law::FollowedAngle, Ordering::Release);
     publish(engine, snapshot, finished, shared);
     Ok(())
 }

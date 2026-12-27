@@ -18,6 +18,8 @@ pub struct Signals {
     pub autopilot_off: Option<bool>,
     /// What NAV or APR is doing, if one's chosen.
     pub coupling: Option<Coupling>,
+    /// The altitude hold gives up its climb for want of airspeed.
+    pub low_speed: bool,
 }
 
 /// The autopilot by the needles, for its display.
@@ -93,6 +95,7 @@ impl Default for Signals {
             nav1: NavSignal::default(),
             autopilot_off: None,
             coupling: None,
+            low_speed: false,
         }
     }
 }
