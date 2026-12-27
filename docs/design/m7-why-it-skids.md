@@ -1,6 +1,13 @@
 # M7: why our spins skid and the real one's didn't
 
-By Claude2, 27 December 2026, by the lead's order. **Status: a plan. The sources are read; the readings, predictions and what each result means are fixed here, before any code.** Static loads on states already flown. Nothing in the model changes.
+By Claude2, 27 December 2026, by the lead's order. **Status: run twice (281 and 282) and read, not reviewed. It ends with two causes and two flights for the lead to rule on.** Static loads on states already flown. Nothing in the model changes. Each run's plan and predictions were pushed before its code.
+
+**In short:**
+- **The roll sets where the skid sits, and the yaw lets it stay there.** Our wing resists the turn's roll, and it takes about 25° of wind from outside to make that up. In yaw our airplane hardly minds.
+- **A measured airplane minds a lot.** Turning at the same angles, 10° of sideslip is worth five times as much yaw on NASA's model as on ours.
+- **Give ours that grip and it has no steady spin left at all,** with any fuel. The recorded 172 never settles either.
+- **The fin's fade and the body's side force aren't it.**
+- **The recorded airplane ended nearly straight,** not with 6 to 8° from inside. Its vanes ride on the wingtips, and the spin's own motion was in the reading.
 
 **The question.** In a spin our airplane keeps 23 to 29° of sideslip, with the wind from outside the turn (run 280). The recorded 172 starts out like that and swings through to 6 or 7° on the other side within a turn (m7-a-real-172-s-spins.md). Why doesn't ours?
 
@@ -94,7 +101,20 @@ The code was pushed at `3b624556` and the output unread at `36b1f0a9`. **The che
 | Left over in C_l | +0.016 | +0.006 | −0.006 | −0.013 | −0.022 | −0.016 | −0.030 |
 | Left over in C_n | −0.003 | +0.004 | +0.007 | +0.005 | +0.011 | −0.003 | −0.005 |
 
-- **The shares at the end of the second turn,** over all six: the wing resists the roll with 0.016 to 0.031. The wind from outside gives back 0.008 to 0.010 through the body and 0.004 to 0.005 through the fin. The turn's own inertia allows for the rest, 0.007 to 0.015.
+**The shares** at the end of the second turn, 82 kg to the left (α 37°, sideslip −25°, 183°/s). C_Y is toward the inside:
+
+| | C_Y | C_l | C_n |
+| --- | --- | --- | --- |
+| Wing, root half | −0.001 | −0.008 | +0.003 |
+| Wing, tip half | −0.001 | −0.017 | +0.017 |
+| Tail | +0.001 | −0.002 | −0.002 |
+| Fin and rudder | +0.059 | +0.004 | −0.022 |
+| Body | +0.172 | +0.010 | +0.003 |
+| Propeller | 0 | 0 | +0.001 |
+| **All of it** | **+0.229** | **−0.013** | **−0.001** |
+| What the turn's inertia asks for | | −0.013 | −0.004 |
+
+- **Over all six spins:** the wing resists the roll with 0.016 to 0.031. The wind from outside gives back 0.008 to 0.010 through the body and 0.004 to 0.005 through the fin. The turn's own inertia allows for the rest, 0.007 to 0.015.
 - **The yaw is nearly level.** The wing drives it with 0.011 to 0.021 and the fin resists with 0.017 to 0.028. The body gives 0.0025.
 - **The side force** is the body's, 73 to 77% of it, and the fin's.
 - **To sit at −6 or +6°,** B wants 0.017 to 0.031 more C_l with the turn. But there α has fallen to 16 to 21°, so that's a spiral and not the recorded airplane's state.
@@ -161,3 +181,83 @@ Then W with S, and W with P. **These are gaps by hand, not a model.** Each is co
 | 12 | **F:** P alone moves the sideslip by under 5°, and flattens the spin. R alone moves it in by 5 to 10° |
 
 **What it means.** If 7 holds, the wing's yaw is a full-size fault and stands first. If it fails, the tunnel's gap may still be only its scale, and the fin's grip stands first. A gap that moves the sideslip by under 5° isn't a cause, however large it is.
+
+## Run 282, as read
+
+The code was pushed at `18f5705f` and the output unread at `20055493`.
+
+**Three of E's rows are void.** The strips hold the controls at their own stops, so the rows with the recorded airplane's larger angles repeat the others to the digit. I should have seen that in the code. What 5 or 10° more would do isn't known.
+
+**E. The recorded place, with its doubts,** ours less the real one:
+
+| | C_l | C_m | C_n | Our C_N |
+| --- | --- | --- | --- | --- |
+| As the vanes read | −0.015 | −0.24 | +0.031 | 1.34 |
+| The booms' motion off | −0.012 | −0.28 | +0.025 | 1.37 |
+| And α lowered by 5° | −0.009 | −0.09 | +0.019 | 1.25 |
+| And α lowered by 10° | −0.026 | +0.13 | +0.005 | 1.10 |
+
+- **The yaw gap depends on the recorded α.** It's 0.019 to 0.031 unless the vanes read 10° too high, and then it's nearly gone.
+- **The load factor says something is off.** The real C_N comes out at 0.6 to 0.8 and ours at 1.1 or more in every row. The booms' speed includes the tips' own, which is worth a tenth. An accelerometer ahead of the center of gravity would read low, by about 0.6 g for each meter. The report doesn't say where it was, so I can't close this.
+- **The pitch gap changes sign with α,** so it says nothing yet.
+
+**F. The balance with one gap closed.** The steady spins it finds, to the left (α, sideslip, turn rate). Each loading also has a spiral near α 18°, as it is and with R, left out here:
+
+| | 5 kg | 82 kg | 144 kg |
+| --- | --- | --- | --- |
+| As it is | 49°, −28°, 181°/s | 45°, −24°, 183°/s | 42°, −22°, 187°/s |
+| **S, the slope** | **none** | **none** | **none** |
+| **W, the wing's yaw** | **none** | **none** | **none** |
+| P, the pitch | 40°, −26°, 119°/s | 39°, −24°, 122°/s | 39°, −23°, 125°/s |
+| R, the roll | 52°, −19°, 184°/s | 49°, −16°, 188°/s | 47°, −15°, 191°/s |
+| W and S | none | none | none |
+| W and P | none | none | a spiral only: 22°, +1 to +3°, 118°/s |
+
+- **Closing either yaw gap takes the steady spin away,** and nothing else does.
+- **The pitch isn't a cause.** It moves the sideslip by under 2°.
+- **The roll is only part of one.** It brings the skid in by 6 to 9° and leaves the spin.
+
+**The predictions:**
+- **7 failed, by a hair:** with α lowered by 5° the gap is 0.0194, and the line was 0.02.
+- 8 is half right: C_N is over 0.9 as recorded, but lowering α by 10° doesn't bring it under 0.8.
+- 9 held: 0.28 falls to 0.09.
+- 10 held: −28, −24 and −22°.
+- 11 is half right: W leaves no steady spin, and S doesn't bring it in, it removes it too.
+- 12 is half right: P moves the sideslip by under 5° but steepens the spin where I said it would flatten it. R held.
+
+## The answer
+
+**By the rule fixed beforehand, 7 failed, so the grip stands first.** It was close, and I'd have ranked them the same way: the grip's gap doesn't rest on the recorded α.
+
+**First: past α 25°, our airplane's yaw hardly answers sideslip.** It gives 0.0005 of C_n for a degree while turning, where the tunnel's model gives 0.0026.
+- **At 25° from outside that's about 0.05 of C_n that isn't there,** twice what our fin gives.
+- **Why ours is weak is known:** the fin's strips lose the wind that runs along their span, and stall (m7-sideslip-at-full-scale.md).
+- **What isn't known** is whether the fin or the body gives it on the real airplane. The tunnel never ran the sideslip without its fin.
+
+**Second: our wing pulls the nose into the turn.** With no sideslip ours has C_n +0.014 and the tunnel's −0.014. In the recorded place ours has 0.02 to 0.03 too much, if its α is right.
+- **With the tunnel's own section most of this gap goes** (−0.009). So it's either the small scale or our section past the stall, and only the recorded spins speak for the second.
+
+**What it isn't, for the lead's fourth point:**
+
+| | |
+| --- | --- |
+| **The fin's fade** | It ends at α 25°, and above 30° taking it out changes nothing. It helps decide whether the airplane gets into the spin (m7-strip-profile-revision-2.md), and not where the skid settles |
+| **The body's side force** | Without it the balance moves by 2°. Ours is about half of the tunnel's |
+| **The stalled wing's roll with sideslip** | Three quarters of the tunnel's, for the whole airplane. It's why the skid sits near 25° and not elsewhere, but the gap in it is small |
+
+**Where there's nothing measured:** any airplane at full size turning in a sideslip, but for these two spins. Any split by parts in a sideslip while turning. Either one at a sideslip over 10° while turning.
+
+## The two flights
+
+Both are entry H with 82 kg to the left, held for two turns, in a test build. Each adds one yaw by hand, faded in from α 20 to 25°, so the entry stays today's. **Neither is a proposed model.** Both should cure the skid. **What tells them apart is the turn rate.**
+
+| | Today | S: C_n +0.0021 a degree | W: C_n −0.028, in proportion to the turn up to Ω b/2V 0.3 |
+| --- | --- | --- | --- |
+| The most skid, from outside | 25° or more | 10 to 15° | 10 to 15° |
+| Skid after two turns | 25° | under 8° | It doesn't get there as a spin |
+| Turn rate after one turn | 142°/s | 120 to 160 | **under 110** |
+| Speed after two turns | 71 kt, nearly steady | over 85 and climbing | |
+
+**Why:** near straight, S adds nothing, so our wing still drives the turn. W takes that drive away from the start. **The recorded airplane** turned at about 160°/s after one turn and 200 after two, with its yaw rate corrected. So if S flies as I say, it's the one that looks like the real airplane.
+- **If both slow down alike,** or neither cures the skid, this note's ranking is wrong and I'll say so.
+- **The recorded entry isn't H.** It had some power at the start and was at 10,000 ft. The rates are to be compared to about a fifth.
