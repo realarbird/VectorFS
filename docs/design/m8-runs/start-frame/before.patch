@@ -1,0 +1,191 @@
+diff --git a/crates/vfs-airport/src/kit_procedural.rs b/crates/vfs-airport/src/kit_procedural.rs
+index 55a64197..c05c0a49 100644
+--- a/crates/vfs-airport/src/kit_procedural.rs
++++ b/crates/vfs-airport/src/kit_procedural.rs
+@@ -129,9 +129,11 @@ pub fn procedural_kit_with_obstacles(
+     if !settled {
+         return layout;
+     }
++    let t0 = std::time::Instant::now();
+     let Some((primary_frame, obstacles)) = ProjectedObstacles::build(airport, pavement, near) else {
+         return layout;
+     };
++    let t1 = std::time::Instant::now();
+ 
+     // 1. The windsocks where they really are. The map has some twice, a few metres apart: the first
+     // stands for both.
+@@ -163,6 +165,7 @@ pub fn procedural_kit_with_obstacles(
+         quads.push(quad);
+     }
+ 
++    let t2 = std::time::Instant::now();
+     // 2. Rotating aerodrome beacon outside the 150 m centerline strip and pavement/building setbacks.
+     if guess
+         && airport.has_beacon()
+@@ -170,9 +173,16 @@ pub fn procedural_kit_with_obstacles(
+     {
+         layout.structures.push(spec);
+     }
++    let t3 = std::time::Instant::now();
++    for (i, d) in [t1 - t0, t2 - t1, t3 - t2].into_iter().enumerate() {
++        PHASES[i].fetch_min(d.as_nanos() as usize, std::sync::atomic::Ordering::Relaxed);
++    }
+ 
+     layout
+ }
++/// Scratch: build, windsocks, tower (least ns); then places tried, exact buildings, exact pavement.
++pub static PHASES: [std::sync::atomic::AtomicUsize; 6] = [const { std::sync::atomic::AtomicUsize::new(usize::MAX) }; 6];
++fn tick(i: usize) { PHASES[i].fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
+ 
+ fn empty_schema2_layout(airport: &Airport) -> Layout {
+     let primary = primary_runway_frame(airport);
+@@ -423,6 +433,7 @@ impl ProjectedObstacles {
+         footprint_x_m: f64,
+         footprint_z_m: f64,
+     ) -> [[f64; 2]; 4] {
++        tick(3);
+         let corners =
+             footprint_corners_at(lat_rad, lon_rad, heading_rad, 0.5 * footprint_x_m, 0.5 * footprint_z_m);
+         corners.map(|(lat, lon)| self.project(lat, lon))
+@@ -446,6 +457,7 @@ impl ProjectedObstacles {
+             if corridor.bounds.farther_than(&around, corridor.half_width_m, min_d) {
+                 continue;
+             }
++            tick(5);
+             for seg in corridor.points.windows(2) {
+                 let d = (segment_to_quad_distance(seg[0], seg[1], quad) - corridor.half_width_m).max(0.0);
+                 min_d = min_d.min(d);
+@@ -453,6 +465,7 @@ impl ProjectedObstacles {
+         }
+         for (bounds, rings) in &self.aprons {
+             if !bounds.farther_than(&around, 0.0, min_d) {
++                tick(5);
+                 min_d = min_d.min(quad_to_multipolygon_clearance(quad, rings));
+             }
+         }
+@@ -464,6 +477,7 @@ impl ProjectedObstacles {
+         let mut min_d = f64::INFINITY;
+         for (bounds, ring) in &self.buildings {
+             if !bounds.farther_than(&around, 0.0, min_d) {
++                tick(4);
+                 min_d = min_d.min(quad_to_polygon_clearance(quad, ring));
+             }
+         }
+diff --git a/crates/vfs-airport/src/lib.rs b/crates/vfs-airport/src/lib.rs
+index 81978838..487b25af 100644
+--- a/crates/vfs-airport/src/lib.rs
++++ b/crates/vfs-airport/src/lib.rs
+@@ -1020,3 +1020,5 @@ mod tests {
+         assert!((peak - lens).abs() < 1e-6 * lens);
+     }
+ }
++
++pub use kit_procedural::PHASES;
+diff --git a/crates/vfs-app/src/kit.rs b/crates/vfs-app/src/kit.rs
+index 4b8e7b06..67c9c959 100644
+--- a/crates/vfs-app/src/kit.rs
++++ b/crates/vfs-app/src/kit.rs
+@@ -1948,6 +1948,45 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_start_frame() {
++        let mut capture = Capture::for_test(64, 64).expect("a renderer");
++        let assets = PathBuf::from(std::env::var("VFS_ASSETS_OUT").unwrap());
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        for icao in ["EHAM", "KDCA"] {
++        let airport = find_airport(icao).unwrap();
++        let mut load = PavementLoad::new(&airport, true).unwrap();
++        let mut whole = true;
++        for k in vfs_world::pavement::area(&airport).unwrap() {
++            let Ok(bytes) = std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)) else { whole = false; break };
++            load.offer(&Arc::new(vfs_world::vector::decode_tile(k, "test", &bytes).unwrap()));
++        }
++        if !whole { println!("{icao}: tiles missing"); continue; }
++        assert!(load.install(true, |_| Ok(())));
++        let (gpu, renderer) = capture.parts();
++        let mut kit = WindowKit::new(renderer);
++        for (round, before) in [None, Some("KJFK"), Some("KJAC"), None, Some("KJFK")].into_iter().enumerate() {
++            if let Some(b) = before { kit.move_to(gpu, renderer, Some(assets.clone()), &find_airport(b).unwrap()); }
++            kit.move_to(gpu, renderer, Some(assets.clone()), &airport);
++            kit.begin(&airport);
++            let start = Instant::now();
++            let changed = kit.place(gpu, renderer, Some(assets.clone()), &airport, Some(&load));
++            let all = start.elapsed();
++            let start = Instant::now();
++            let paved = PavementLayout::generated(&airport, load.installed().unwrap()).unwrap();
++            let parse = start.elapsed();
++            let start = Instant::now();
++            let layout = { let (b, w) = (load.buildings(), load.water()); chosen_layout(&airport, Some(&paved), Near { buildings: &b, water: &w }, true).unwrap() };
++            let choose = start.elapsed();
++            let n = layout.as_ref().map_or(0, |l| l.structures.len());
++            let start = Instant::now();
++            kit.swap(gpu, renderer, Some(assets.clone()), Ok(layout));
++            println!("{icao} round {round}, from {before:?}: {n} structures, changed {changed}, place {all:?}; again: parse {parse:?}, choose {choose:?}, models {:?}", start.elapsed());
++        }
++        }
++    }
++
+     /// The review of 503fe530, item 1: fixtures are placed with the pavement the flight has, and
+     /// so are the next flight's.
+     #[test]
+diff --git a/crates/vfs-app/src/pavement.rs b/crates/vfs-app/src/pavement.rs
+index 03d7b6bc..f25ab1eb 100644
+--- a/crates/vfs-app/src/pavement.rs
++++ b/crates/vfs-app/src/pavement.rs
+@@ -870,6 +870,53 @@ pub(crate) mod tests {
+         assert!(slowest.0 <= Duration::from_millis(2), "W4");
+     }
+ 
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_phases() {
++        use std::{sync::atomic::Ordering::Relaxed, time::{Duration, Instant}};
++        use vfs_airport::{Near, PHASES, PavementObstacles, procedural_kit_with_obstacles};
++        use vfs_world::pavement::PavementLayout;
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        let turns: usize = std::env::var("TURNS").unwrap().parse().unwrap();
++        for airport in vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
++            let icao = airport.icao.as_str();
++            let Ok(keys) = area(&airport) else { continue };
++            if !keys.iter().all(|k| std::path::Path::new(&format!("{dir}/{}-{}.pbf", k.x, k.y)).exists()) { continue; }
++            if let Ok(only) = std::env::var("NINE") && !only.split(',').any(|o| o == icao) { continue; }
++            let tiles: Vec<_> = area(&airport).unwrap().iter().map(|k| Arc::new(decode_tile(*k, "test", &std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).unwrap()).unwrap())).collect();
++            let mut come = PavementLoad::generating(&airport, true);
++            tiles.iter().for_each(|t| come.offer(t));
++            let paved = match &come.state { State::Ready(g) => PavementLayout::generated(&airport, g).ok(), _ => None };
++            let [mut take, mut place, mut both, mut drop_] = [Duration::MAX; 4];
++            PHASES.iter().for_each(|p| p.store(usize::MAX, Relaxed));
++            let mut counts = [0; 3];
++            for _ in 0..turns {
++                (3..6).for_each(|i| PHASES[i].store(0, Relaxed));
++                let a = Instant::now();
++                let (buildings, water) = (come.buildings(), come.water());
++                let b = Instant::now();
++                std::hint::black_box(procedural_kit_with_obstacles(&airport, paved.as_ref().map(PavementObstacles::from), Near { buildings: &buildings, water: &water }, true));
++                let c = Instant::now();
++                drop(buildings);
++                let d = Instant::now();
++                (take, place, drop_, both) = (take.min(b - a), place.min(c - b), drop_.min(d - c), both.min(d - a));
++                counts = [3, 4, 5].map(|i| PHASES[i].load(Relaxed));
++            }
++            let mut generated = Duration::MAX;
++            for _ in 0..turns {
++                let a = Instant::now();
++                if let State::Ready(g) = &come.state { std::hint::black_box(PavementLayout::generated(&airport, g).ok()); }
++                generated = generated.min(a.elapsed());
++            }
++            let wet = come.water();
++            print!("GEN {:.2} ms, {} pieces of water, {} corners, {} windsocks mapped | ", generated.as_secs_f64() * 1e3, wet.len(), wet.iter().flat_map(|w| &w.rings).map(Vec::len).sum::<usize>(), vfs_world::windsocks::windsocks_at(&airport).len());
++            let ms = |i: usize| PHASES[i].load(Relaxed) as f64 / 1e6;
++            let n = come.buildings();
++            let (tw, ap) = paved.as_ref().map_or((0, 0), |p| (p.taxiways().len(), p.aprons().len()));
++            println!("{icao}: {} buildings, {} corners, {tw} taxiways, {ap} aprons | in all {:.1} ms: take {:.1}, place {:.1} (project {:.1}, windsocks {:.1}, tower {:.1}), drop {:.1} | {} quads, exact buildings {}, exact pavement {}", n.len(), n.iter().map(|b| b.ring.len()).sum::<usize>(), both.as_secs_f64() * 1e3, take.as_secs_f64() * 1e3, place.as_secs_f64() * 1e3, ms(0), ms(1), ms(2), drop_.as_secs_f64() * 1e3, counts[0], counts[1], counts[2]);
++        }
++    }
++
+     #[test]
+     fn building_footprints_are_geodetic_rings_without_hidden_buildings_or_outliers() {
+         use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};

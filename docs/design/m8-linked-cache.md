@@ -38,7 +38,7 @@ Nothing else changes: no picture, no request, no recording.
 | LC3 | Pass: `vector/cache.rs` is unchanged, and so is its test |
 | LC4 | Pass: `a_worker_that_can_t_start_says_so_for_good`, and in the window's notice `a_map_that_can_t_open_its_folder_is_missing`. After `refresh_source` and `set_region` nothing is asked for until the next `want`, so nothing is failing until then either |
 | LC5 | Pass: Jackson Hole's two pictures are the same to the byte with the folder, with the link, and with the folder again. With a file in the folder's place the log says "streamed data missing: buildings, 90 tiles (last error: vector IO: Not a directory (os error 20))". The picture itself still never finishes then, as before |
-| LC6 | Not run yet |
+| LC6 | Pass: cross-checks clean, full verify 90 results, 1,727 passed, 0 failed, 288 ignored, on `7a034c39` (27 December, 21:08 UTC) |
 
 **The three planted bugs are caught,** each by the test it was meant for.
 

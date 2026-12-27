@@ -1,0 +1,57 @@
+
+running 1 test
+WET 12NC Atlantic Field Marine Corps Outlying Field longest 23 3 of 21 Some(Asphalt)
+WET 1AA1 Kogru River Airport longest 24 21 of 21 Some(Snow)
+WET 2J0 Wakulla County Airport longest 36 1 of 21 Some(Grass)
+WET 48X Airport Manatee Airport longest 26 1 of 21 Some(Asphalt)
+WET 5AN5 Chinitna West Glacier Airport longest 36 21 of 21 Some(Gravel)
+LOOSE 5AN5 Chinitna West Glacier Airport procedural_windsock: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 21 of 21
+WET 65LA Southern Seaplane Airport longest 20 16 of 21 Some(Asphalt)
+WET 7NC2 Pine Island Airport longest 35 6 of 21 Some(Asphalt)
+WET 83FL Nassau Airport longest 30 1 of 21 Some(Concrete)
+WET AGGM Munda Airport longest 25 4 of 21 Some(Asphalt)
+WET AYMD Madang Airport longest 25 3 of 21 Some(Asphalt)
+WET CYPC Paulatuk (Nora Aliqatchialuk Ruben) Airport longest 20T 13 of 21 Some(Gravel)
+WET CYUT Naujaat Airport longest 34T 4 of 21 Some(Gravel)
+WET DNES Escravos Airport longest 31 3 of 21 Some(Asphalt)
+WET EGOV Anglesey Airport longest 31 21 of 21 Some(Asphalt)
+LOOSE EGOV Anglesey Airport procedural_windsock: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 21 of 21
+LOOSE EGOV Anglesey Airport procedural_beacon_tower: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 21 of 21
+WET KEB Nanwalek Airport longest 19 16 of 21 Some(Gravel)
+LOOSE KNOW Port Angeles Cgas Airport procedural_beacon_tower: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: 48.13967,-123.41011, 0.0 m off; the runway in water at 0 of 21
+WET LFRW Avranches Le Val-Saint-Père Airfield longest 21 21 of 21 Some(Grass)
+WET MMCD Isla Cedros Airport longest 33 3 of 21 Some(Asphalt)
+WET NC86 Rocking A Farm Airport longest 23 1 of 21 Some(Asphalt)
+LOOSE NTGJ Totegegie Airport procedural_beacon_tower: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 0 of 21
+WET NTGY Tureia Airport longest 36 13 of 21 Some(Asphalt)
+WET NTKK Aratika Nord Airport longest 26 9 of 21 Some(Asphalt)
+LOOSE NTTO Hao Airport procedural_beacon_tower: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 0 of 21
+WET NZPP Paraparaumu Airport longest 34L 1 of 21 Some(Asphalt)
+LOOSE PAGM Gambell Airport procedural_beacon_tower: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 0 of 21
+LOOSE PAVL Kivalina Airport procedural_beacon_tower: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: 67.73642,-164.55761, 0.5 m off; the runway in water at 0 of 21
+WET PHHF French Frigate Shoals Airport longest 24 21 of 21 Some(Gravel)
+LOOSE PHHF French Frigate Shoals Airport procedural_windsock: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 21 of 21
+WET PKMA Eniwetok Airport longest 24 2 of 21 Some(Asphalt)
+LOOSE PKMJ Marshall Islands International Airport procedural_beacon_tower: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 0 of 21
+WET RCGI Lüdao Airport longest 35 1 of 21 Some(Asphalt)
+WET RP15 Isabel PASAR Airport longest 22 1 of 21 Some(Concrete)
+WET RPMG Dipolog Airport longest 20 21 of 21 Some(Concrete)
+LOOSE RPMG Dipolog Airport procedural_windsock: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 21 of 21
+LOOSE RPMG Dipolog Airport procedural_beacon_tower: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 21 of 21
+WET RPMS Surigao Airport longest 36 8 of 21 Some(Concrete)
+test pavement::tests::claude2_loose has been running for over 60 seconds
+WET RPVU Tugdan Airport longest 21 10 of 21 Some(Asphalt)
+WET S16 Copalis State Airport longest 32 21 of 21 Some(Dirt)
+WET US-0913 Ugashik Narrows Airport longest 33 1 of 21 Some(Gravel)
+WET VRDA Maafaru International Airport longest 24 4 of 21 Some(Asphalt)
+LOOSE VRDA Maafaru International Airport procedural_beacon_tower: 10 m: none; 7.5 m: none; 5 m: none; 2.5 m: none; 0 m: none; the runway in water at 4 of 21
+WET VRMT Kaadedhdhoo Airport longest 34 2 of 21 Some(Asphalt)
+WET VTBV Koh Takian Airport longest 34 1 of 21 Some(Concrete)
+WET WAQT Kalimarau Airport longest 19 1 of 21 Some(Asphalt)
+WET WBGM Marudi Airport longest 28 1 of 21 Some(Asphalt)
+not looked at: 0 at 15 m or lower, for want of 0 tiles; 0 at 5 m or lower, of 0
+1891 airports with the tiles round their runway, 357 of them with all; 3610 fixtures at 10 m, 158 moved, 13 without
+test pavement::tests::claude2_loose ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 244 filtered out; finished in 75.98s
+

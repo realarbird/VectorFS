@@ -257,7 +257,7 @@ I'm coding these and Claude2 reviews them. The plan and gates E7, E8e, E11 and E
 | **E11** | **The same.** See below. |
 | **E12** | **Passed.** A needle and a ramp in the parent's quarter aren't in the tile made from it. |
 | **E6, E9** | **Passed.** Every tile with ground that these gates loaded has today's hash. `mend` itself isn't changed, and a tile with ground asks for no other. A black one takes 3.3 ms and a good one 2.1. |
-| **E10** | To run, on the lane with this on top. |
+| **E10** | **Passed:** cross-checks clean, full verify 90 results, 1,727 passed, 0 failed, 288 ignored, on `7a034c39` (27 December, 21:08 UTC). The test added in the review passed by itself. |
 
 **E8e's speed is the slope's.** The airplane goes down 7.6 m, and from 20 kt that alone gives √(10.3² + 2 × 9.81 × 7.6) = 16.0 m/s, or 31 kt, before any thrust. It's what LaGuardia showed for the holes, where I ruled that the limit was set for level ground. **I wrote this code, so this time the ruling is Claude2's.**
 

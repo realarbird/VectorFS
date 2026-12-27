@@ -118,8 +118,8 @@ entry landed. My full verify ran on a folder without the kit, so it didn't show.
 | **S4** | Passes: the Windows and macOS trees, packed from the restored folder with a stand-in program, have the same files as before |
 | **Gate 6.4** | Passes on the restored folder |
 | **S5, S6** | Not run again: the copy's files are the same two, byte for byte |
-| **S7** | To run again, this time on the restored folder |
+| **S7** | Passes on `7a034c39`, on the restored folder with the six: cross-checks clean, full verify 90 results, 1,727 passed, 0 failed, 288 ignored (27 December, 21:08 UTC) |
 
 **Planted, both caught now:** the hash not compared, and the manifest put in place first.
 
-**Left:** Claude2's second look, S7, the user's word and upload, and then the entry in `artifacts.json`.
+**Claude2's second look: yes** (27 December, 20:33 UTC). **Left:** the user's word and upload, and then the entry in `artifacts.json`.

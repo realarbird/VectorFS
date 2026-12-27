@@ -1,0 +1,39 @@
+both under one manifest name: ValueError: Changed file already exists; restore into a fresh directory: TMP/d1/manifests/assets.json
+  unchanged: True
+the second holds the first's file, changed: ValueError: Changed file already exists; restore into a fresh directory: TMP/d1/assets-out/a.glb
+  unchanged: True
+disk full after 0 of 3 files: OSError: [Errno 28] No space left on device
+  left: ['assets-out/a.glb', 'manifests/assets.json']
+  again: went through, 2
+  whole: True
+disk full after 1 of 3 files: OSError: [Errno 28] No space left on device
+  left: ['assets-out/a.glb', 'assets-out/common/b.glb', 'manifests/assets.json']
+  again: went through, 2
+  whole: True
+disk full after 2 of 3 files: OSError: [Errno 28] No space left on device
+  left: ['assets-out/a.glb', 'assets-out/common/b.glb', 'assets-out/common/c.glb', 'manifests/assets.json']
+  again: went through, 2
+  whole: True
+killed: -9 left: ['.vectorfs-restore-ka9r7ega/assets-out/common/b.glb', '.vectorfs-restore-ka9r7ega/assets-out/common/c.glb', '.vectorfs-restore-ka9r7ega/manifests/shared-models.json', 'assets-out/common/b.glb']
+  again: went through, 2
+  stage folders left behind: 1
+an archive holding manifests/shared-models.json, restored as assets: went through, 2
+  shared-models.json: b'[]'
+  then the shared one: ValueError: Changed file already exists; restore into a fresh directory: TMP/d5/manifests/shared-models.json
+an archive holding its own manifest's name: went through, 2
+  held: ['assets-out/a.glb', 'manifests/shared-models.json']
+manifest name '../x': went through, 1
+  held: ['assets-out/a.glb', 'x.json'] False
+manifest name 'a/b': went through, 1
+  held: ['assets-out/a.glb', 'manifests/a/b.json'] False
+manifest name '': went through, 1
+  held: ['assets-out/a.glb', 'manifests/.json'] False
+a model built here in the way: ValueError: Changed file already exists; restore into a fresh directory: TMP/d7/assets-out/common/b.glb
+  held: ['assets-out/a.glb', 'assets-out/common/b.glb', 'manifests/assets.json']
+packing with the disk full: OSError: [Errno 28] full
+  left: 20
+  again: FileExistsError: [Errno 17] File exists: 'TMP/half.tgz'
+pack: a linked folder on the way: went through, 1
+pack: FILE-MANIFEST-like and odd names: went through, 1
+  restoring it: ValueError: Unsafe or duplicate archive entry: assets-out/a:b.glb
+gz header 1f8b08000000000002ffedd6
