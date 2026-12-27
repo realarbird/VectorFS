@@ -110,9 +110,21 @@ pub fn procedural_kit_with_obstacles(
         return layout;
     };
 
-    // 1. The windsocks where they really are.
-    let mapped = windsocks_at(airport);
-    let mut windsocks: Vec<_> = mapped.iter().filter_map(|sock| stand(sock, &obstacles)).collect();
+    // 1. The windsocks where they really are. The map has some twice, a few metres apart: the first
+    // stands for both.
+    let mut windsocks = Vec::new();
+    let mut masts: Vec<[f64; 2]> = Vec::new();
+    for sock in windsocks_at(airport) {
+        let (lat, lon) = sock.position();
+        let [x, z] = obstacles.project(lat, lon);
+        if masts.iter().any(|mast| (mast[0] - x).hypot(mast[1] - z) < WINDSOCK_FOOTPRINT_X_M) {
+            continue;
+        }
+        if let Some(stands) = stand(&sock, &obstacles) {
+            windsocks.push(stands);
+            masts.push([x, z]);
+        }
+    }
     // Where there's none, one near the primary (longest) runway's touchdown zone (~300 m from primary threshold).
     let guess = !is_featured_airport(&airport.icao);
     if windsocks.is_empty() && guess {
@@ -766,6 +778,7 @@ mod tests {
     #[test]
     fn every_airport_has_its_windsocks_and_a_beacon_where_there_are_lights() {
         let (mut lit, mut unlit, mut unlisted, mut real, mut on_a_runway) = (0, 0, 0, 0, 0);
+        let mut twice = Vec::new();
         for (row, airport) in catalogue().entries().filter_map(|e| Some((e.row(), e.airport()?))) {
             let kit = procedural_kit(&airport, None, &[], true);
             kit.validate().unwrap_or_else(|error| panic!("{}: {error}", airport.icao));
@@ -789,8 +802,21 @@ mod tests {
                         && beside <= 0.5 * runway.width + RUNWAY_SHOULDER_M + reach
                 })
             };
-            let stand: Vec<_> = mapped.iter().filter(|sock| !on(sock)).collect();
-            on_a_runway += mapped.len() - stand.len();
+            let apart = |a: &Windsock, b: &Windsock| {
+                let ((lat, lon), (lat_b, lon_b)) = (a.position(), b.position());
+                let [north, east] = metres_per_radian(lat);
+                ((lat - lat_b) * north).hypot((lon - lon_b) * east)
+            };
+            let mut stand: Vec<&Windsock> = Vec::new();
+            for sock in mapped.iter() {
+                if on(sock) {
+                    on_a_runway += 1;
+                } else if stand.iter().any(|other| apart(sock, other) < 6.0) {
+                    twice.push(airport.icao.clone());
+                } else {
+                    stand.push(sock);
+                }
+            }
             if stand.is_empty() {
                 if is_featured_airport(&airport.icao) {
                     assert!(has.is_empty(), "{}", airport.icao);
@@ -815,10 +841,15 @@ mod tests {
                 assert_eq!(has, beacon[..usize::from(!none_listed)], "{}", airport.icao);
             }
         }
-        println!("{real} airports with their real windsocks, {on_a_runway} left out on a runway");
+        println!(
+            "{real} airports with their real windsocks, {on_a_runway} left out on a runway, {} there twice",
+            twice.len()
+        );
         assert!(lit > 7_000 && unlit > 5_000, "{lit} lit, {unlit} unlit");
         assert_eq!(unlisted, 384, "lit airports the FAA lists no beacon at");
         assert!(real > 4_000 && on_a_runway < 100, "{real}, {on_a_runway}");
+        // Paris's is 1.4 m from itself.
+        assert!(twice.iter().any(|icao| icao == "LFPG") && twice.len() < 50, "{twice:?}");
     }
 
     /// A mapped windsock on an apron, on a taxiway or in a building isn't drawn, and the others are.
