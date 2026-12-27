@@ -257,7 +257,7 @@ One made on this build at Amsterdam replays twice to the same bits.
 - **The order:** the gates had run by the time this was counted. The 1,162 tiles were known by then. The lead asked for the cause first, in a message that came after the runs, and ruled that they stand, since neither the map nor the gates have changed.
 - **In all 13%:** 2,721,345 cells to the margin, and 10,419,251 in the 1,162 tiles that dropped out, most of them over 0 m, where the map isn't asked.
 
-**The tiles that dropped out, near runways,** counted for the lead: 138,104 of their cells that the first map had dry lie within 60 m of a runway's edge, at 180 airports. **The strip's grass covers them all.** Of those cells 224, at 25 airports, are at or under 0 m, and would be water without it. Further out, water to the wheels again:
+**The tiles that dropped out, near runways,** counted for the lead: 138,104 of their cells that the first map had dry lie within 60 m of a runway's edge, at 180 airports. **The strip's grass covers them all.** Of those cells 224, at 25 airports, are at or under 0 m, and would be water without it. What's further out is no worse than on today's code, where all of it at or under 0 m is water. Of what the first map had put right, this is water to the wheels again:
 
 | Within | Of the cells dry on the first map | Water again |
 | --- | --- | --- |
@@ -299,8 +299,10 @@ The bugs planted before the margin weren't planted again. What they change isn't
 
 1. **Marsh is dry.** The cover has a class for wetland and one for mangrove. Default: grass. Only open water is water.
 2. **Of the six typed-in airports, Tokyo Haneda has the fault** on 11% of the ground within 1 km of its runways, and the other five have none. The lead: put it right if no frozen trace and no recording in the tests is there.
-   **None is.** I decoded every position in the 37 frozen traces: they're at Boston, at Jackson Hole and at the made-up field at 40° N 75° W. The one recording kept in the repository is at that field too, and the tests that replay
-   make their own, none at Haneda. So the map covers it. A player's own old recordings there are refused, by the terrain's name. The other five are left out with a tile's room round them, so their identities stay as well.
+   **No trace and no recording is.** I decoded every position in the 37 frozen traces: they're at Boston, at Jackson Hole and at the made-up field at 40° N 75° W. The one recording kept in the repository is at that field too, and the tests that replay
+   make their own, none at Haneda. So the map covers it. The other five are left out with a tile's room round them, so their identities stay as well.
+   **But Haneda's replay identity itself is frozen,** and I'd answered without it. `crates/vfs-airport/tests/six_unchanged.rs` holds it as `45f82b094e718962`, and the full verify stopped there. With the map it's `afa01666f89febfc`. My test, and I'd forgotten it.
+   So the ruling rested on an incomplete answer, and the lead took it back: whether that identity may change is for Antigravity to say. See "The question for Antigravity".
 3. **Lakes over 0 m stay grass,** as today.
 4. **The strip beside a runway stays grass** out to 150 m, water or not, as today.
 5. **Farther than 3 km from a runway** a field in a polder is still water. The map could cover the whole world, but it would take a survey of all the
@@ -311,9 +313,20 @@ The bugs planted before the margin weren't planted again. What they change isn't
 ## The lead's answers
 
 1. The file may go in the repository, with its line in `NOTICE.md` (CC BY 4.0, the product's name and year, and that it's been changed) and the credit the app shows.
-2. Haneda: see choice 2.
+2. Haneda: put right, if nothing frozen is there. That lapsed on 27 December, see choice 2.
 3. It's built on top of the far-north terrain.
 
 4. Gate 4: the margin, and not a gate with softer words.
 
-**One question open:** is 1.38 MB all right, where you ruled on 155 KB? I take it as yes until you say otherwise, since `airports.bin` beside it is 0.9 MB.
+## The question for Antigravity
+
+**May Haneda's replay identity change, since its ground is put right?** Nothing of this lands before the answer.
+
+- **What it means:** a player's own old recordings at Haneda are refused by name when they're replayed, as any are whose ground has changed.
+- **Why it's asked:** the lead had ruled that Haneda be put right if nothing frozen is there. I said nothing was. That was wrong, since a test holds its identity.
+- **The other choice:** Haneda is left out like the other five typed-in airports, and the map is made again without it. Its identity stays. Then 11% of the ground within 1 km of its runways is still water to the wheels.
+- **As it's built now:** the test holds the frozen value on a surface without the map, and the new one beside it on the surface as it ships. That's the last commit of this work, by itself, and it waits for the answer. The other 29 frozen values are as they were.
+
+## Open for the lead
+
+Is 1.38 MB all right, where you ruled on 155 KB? I take it as yes until you say otherwise, since `airports.bin` beside it is 0.9 MB.
