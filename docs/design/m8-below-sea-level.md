@@ -1,6 +1,6 @@
 # M8: bare ground below the sea's level isn't water
 
-Status: built, 27 December 2026, not yet reviewed. "As run on the second map" has what the gates gave. The plan was approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
+Status: built, 27 December 2026. Claude2 has read the code (`m8-below-sea-level-code-review.md`, on Claude2's branch), and "After the review" below has what came of it. Haneda's question is with Antigravity. "As run on the second map" has what the gates gave. The plan was approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
 This is its second version, with both worked in, written before any code. The measurements are done, by scratch tests that aren't kept. It changes what
 the tires feel, so after the lead it goes to Antigravity.
 
@@ -310,6 +310,32 @@ The bugs planted before the margin weren't planted again. What they change isn't
 6. **Agalega, in the Indian Ocean (MU-0001 and MU-0004), stays as it is.** WorldCover has no file there, so its low ground is still water to the wheels.
 7. **OpenStreetMap's water isn't marked in the file.** Its license would then cover the file too, and it changes every week.
 
+## After the review, 27 December
+
+Claude2 read the code and found the map sound, with one thing to mend. The numbers here are Claude2's unless it says otherwise.
+
+**A damaged file is refused at the start now.** Before, the app checked the file's index and its length, and not what's inside the packed tiles. Of 20,000 single bits flipped at random, 556 were refused at the start, 13,796 stopped the app when that tile arrived, which can be in flight, and 5,357 were read as other ground with no word.
+
+- **The mend:** the file's SHA-256 is compared with a constant when the map is first read, once, which takes about 1.5 ms. The map is now first read when the first surface is made, so that's at the app's start, before any tile is there.
+- **By test:** the constant and the length are the manifest's. And in tile 14/8512/5322, of the 439 single flips that still unpack, the test takes the worst, which turns 8,649 cells dry. The file is refused with it. It's also refused with a byte missing.
+
+**Water that turns to grass, over every airport: 1.37%,** where gate 10 has 0.17% at its 40. That's 556 of 40,531 ha of the water over 100 m wide within 1 km of a runway that's water to the wheels today, at 698 airports. Both are under gate 10's 3%. **They aren't the same sum:** gate 10 also counts water in tiles the map doesn't have, which makes its share smaller. At 43 airports it's over 3% and over half a hectare.
+
+**Places known to be grass to the wheels and drawn as water.** The app ships with them:
+
+| Where | Size | From a runway |
+| --- | --- | --- |
+| The marina south of Gibraltar's runway | 0.45 ha | 147 m from the centerline |
+| The marina at Hendaye, beside LESO | 4.3 ha | 659 m from the centerline |
+| MM22, Mexico | 229 ha, 127 of them within 1 km | 160 m |
+| SESV, Ecuador, ponds | 129 ha, 21 of them within 1 km | 438 m |
+
+Others are tidal flats at LFRW and LPFR, a marsh at 3LA4, and patches of 0.3 to 0.6 ha at VMMC, SABE, ENNM and AE-0003 that nobody has looked into.
+
+**Old recordings are refused at more places than Haneda.** A flight that starts lined up on a runway gets a new replay identity at **1,200 of the 13,354 airports,** San Francisco, Newark, Miami and Amsterdam among them. A recording made there before this change won't replay. It's refused by name, as the rule above has it. The question for Antigravity names Haneda alone because Haneda's is the only one of these that a test holds frozen.
+
+**The order of the gates and the code can't be seen in git.** The commit with the gates' last words (`85bdc73c`) and the one with the code (`b78913bc`) carry the same time and went up together. The lead's log of 27 December has gate 3's words from before the file was made again. Nothing outside this note shows when the predictions were written.
+
 ## The lead's answers
 
 1. The file may go in the repository, with its line in `NOTICE.md` (CC BY 4.0, the product's name and year, and that it's been changed) and the credit the app shows.
@@ -317,16 +343,13 @@ The bugs planted before the margin weren't planted again. What they change isn't
 3. It's built on top of the far-north terrain.
 
 4. Gate 4: the margin, and not a gate with softer words.
+5. 1.38 MB is all right, where the ruling had been on 155 KB.
 
 ## The question for Antigravity
 
 **May Haneda's replay identity change, since its ground is put right?** Nothing of this lands before the answer.
 
-- **What it means:** a player's own old recordings at Haneda are refused by name when they're replayed, as any are whose ground has changed.
+- **What it means:** a player's own old recordings at Haneda are refused by name when they're replayed, as any are whose ground has changed. **For players it isn't only Haneda:** it's so at 1,200 of the 13,354 airports, see "After the review". Haneda is asked about because its identity is frozen.
 - **Why it's asked:** the lead had ruled that Haneda be put right if nothing frozen is there. I said nothing was. That was wrong, since a test holds its identity.
 - **The other choice:** Haneda is left out like the other five typed-in airports, and the map is made again without it. Its identity stays. Then 11% of the ground within 1 km of its runways is still water to the wheels.
-- **As it's built now:** the test holds the frozen value on a surface without the map, and the new one beside it on the surface as it ships. That's the last commit of this work, by itself, and it waits for the answer. The other 29 frozen values are as they were.
-
-## Open for the lead
-
-Is 1.38 MB all right, where you ruled on 155 KB? I take it as yes until you say otherwise, since `airports.bin` beside it is 0.9 MB.
+- **As it's built now:** the test holds the frozen value on a surface without the map, and the new one beside it on the surface as it ships. That's a commit by itself, `b2095ce2`, and it waits for the answer. The other 29 frozen values are as they were.

@@ -18,6 +18,8 @@ use crate::landcover::{CLASS_SIZE, CLASS_ZOOM, LandCoverTile, class};
 use crate::tiles::{CONTACT_ZOOM, TILE_SIZE, TileKey, mercator_u, mercator_v};
 
 static FILE: &[u8] = include_bytes!("../data/dry-ground/dry-ground.bin");
+/// The file's SHA-256, as its manifest has it.
+const SHA256: &str = "c8966cf051a9f9153e5f9caea40fb09690b8512ce8313aa4543502c5d03c60c3";
 const MAGIC: &[u8; 8] = b"VFSDRY01";
 const BAD: WorldError = WorldError::Database("the dry ground's file is damaged");
 
@@ -134,10 +136,19 @@ pub struct DryGround<'a> {
     packed: &'a [u8],
 }
 
-/// The app's own, read on the first call.
+/// The app's own, read on the first call, which is the first surface's making. A damaged file stops the app
+/// there: most damage would be found only when a tile of it is unpacked, in flight, and some never.
 pub fn dry_ground() -> &'static DryGround<'static> {
     static MAP: OnceLock<DryGround<'static>> = OnceLock::new();
-    MAP.get_or_init(|| DryGround::decode(FILE).expect("the file the app was built with"))
+    MAP.get_or_init(|| whole(FILE).expect("the file the app was built with"))
+}
+
+/// The app's own file, if every byte is the one that was made.
+fn whole(file: &[u8]) -> Result<DryGround<'_>, WorldError> {
+    if format!("{:x}", Sha256::digest(file)) != SHA256 {
+        return Err(BAD);
+    }
+    DryGround::decode(file)
 }
 
 impl<'a> DryGround<'a> {

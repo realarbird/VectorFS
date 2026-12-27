@@ -106,6 +106,8 @@ fn js_number(value: f64) -> Result<String, WorldError> {
 }
 impl SurfaceSnapshot {
     pub fn new(geoid: Arc<Geoid>) -> Self {
+        // Checked now, so that no tile of it can fail later.
+        dry_ground::dry_ground();
         Self {
             revision: 0,
             geoid,
