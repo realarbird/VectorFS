@@ -213,6 +213,9 @@ version 1 has none.
     301 shows. If 301 is run 29's report but for header and times, the differences are A's, A is approved, and version
     2's code may land. **From now on later changes are compared with run 298's report and not run 29's,** since the
     lane's solver has A.
+  - **Run 301's result: it's run 29's report to the byte,** but for the header, the number of tests filtered out (742
+    where run 29 had 692) and the times. So all 63 differences of run 298 are repair A's, and neither the second count
+    nor version 2's code has moved version 1. SC1's second half stays recorded as failed as written.
 - **SC2** passes. The test counts from the limits by itself, on version 2's landing at 3,000 and at 230 N·m.
 - **SC3** passes: 2,989 in the second count at 3,000 N·m, then 13 in the second and 192 in the first at 230.
 - **SC4:** its three planted bugs are caught, and three more: the second count's largest force left out, the first count

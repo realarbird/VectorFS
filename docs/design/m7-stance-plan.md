@@ -398,6 +398,7 @@ One program built on `6852c836` and run from a copy, with repair A in the solver
 | **V4,** `handbook`'s start | 294 | **Passes** |
 | **V6,** the ground's own gates on version 2's wheels | 294 | **Pass.** The static hold's eight cases print what they did in the trial (276) |
 | **SC1,** the first count on version 1 | 291, 292 | **The same to the bit** on all 11 rows, and on version 2 as well |
+| **SC1's second half,** GF5's report beside run 29's | 298, 301 | **Fails as written:** 63 numbers differ, by 0.2% at most, and GF4, GF5 and GF7 pass. With the solver from before repair A the same program gives run 29's report to the byte (301), so the differences are A's and not version 2's. Later changes are compared with run 298 |
 | **SC2,** each sliding substep in one count | 294 | **Passes** |
 | **SC3,** the two counts at 3,000 and 230 N·m | 294 | **Passes:** 2,989 in the second, then 13 in the second and 192 in the first |
 | **SC4,** planted bugs | by hand | **All six are caught:** the second count left out, its largest force left out, the nose tire counted, the second count going on once the tire has rolled, the first count taking the spin-up, and an unloaded tire taken for one that has rolled |
