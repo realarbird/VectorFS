@@ -20,3 +20,14 @@ assertion failed: failures.is_empty()
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 FAILED
 test strips::gate_t::st10_the_taxi_and_the_circuit_keep_the_tail_up ... ST10, version 2, Taxi: 7201 ticks, least height: propeller 0.257, our tail 0.500, the ring 0.684 m; struts in by up to 0.042 0.059 0.060 m; pitch with a main on the ground up to +5.7°
+ST10, version 2, Circuit: 8824 ticks, least height: propeller 0.193, our tail 0.314, the ring 0.524 m; struts in by up to 0.094 0.057 0.061 m; pitch with a main on the ground up to +8.4°; it comes down at 2.05 m/s and 54.7 kt with the nose at +2.6°, wheels [0.014, -0.033, -0.024]
+ok
+
+failures:
+
+failures:
+    ground::taxi::air::st10_the_rolls_keep_the_tail_up
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 718 filtered out; finished in 106.09s
+
+# exit 101, 2026-12-27T03:13:05Z

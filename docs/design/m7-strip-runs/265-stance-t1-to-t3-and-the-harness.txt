@@ -1,0 +1,46 @@
+# strips::gate_t::t1_t2_the_taxi_round_trips_and_replays strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays strips::gate_t::t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases strips::gate_t::t3_the_ridge_and_the_spin_resume_from_their_state_and_memory ground::taxi::air::r2a_no_air_no_force_at_exact_rest ground::taxi::air::r2b_parked_the_strips_stay_quiet ground::taxi::air::r3_the_strips_take_off_and_land ground::taxi::air::r4_the_contact_step_converges ground::taxi::air::r5_deterministic, release, VFS_STANCE=2, on commit 4e350f20
+# start: 2026-12-27T03:13:05Z
+
+running 10 tests
+test ground::taxi::air::r2a_no_air_no_force_at_exact_rest ... ok
+test ground::taxi::air::r2b_parked_the_strips_stay_quiet ... R2b: in second 0, the largest component 6.49e-13 N and 9.84e-13 N m
+R2b: in second 1, the largest component 2.91e-13 N and 2.85e-13 N m
+R2b: in second 5, the largest component 2.76e-13 N and 2.46e-13 N m
+R2b: in second 9, the largest component 2.76e-13 N and 2.48e-13 N m
+R2b: in second 10, the largest component 2.78e-13 N and 2.51e-13 N m
+R2b: in second 20, the largest component 2.77e-13 N and 2.49e-13 N m
+R2b: in second 40, the largest component 2.76e-13 N and 2.48e-13 N m
+R2b: in second 59, the largest component 2.73e-13 N and 2.46e-13 N m
+ok
+test ground::taxi::air::r3_the_strips_take_off_and_land ... R3 take-off: lift-off (0.3 m) at Some(35.05) s, 50 ft at Some(42.125) s, 5055 ticks; contact runs [(true, 4408), (false, 647)]; residual 1.0e-16 m/s; crashed false; failure None
+R3 landing: touchdown Some(13.275) s, 3827 ticks, final speed Some(0.2948148710276671) m/s; contact runs [(false, 1560), (true, 2267)]; residual 1.1e-15 m/s; crashed false; failure None
+ok
+test ground::taxi::air::r4_the_contact_step_converges ... R4 legacy: 4 substeps Ok(TakeOff { ground_roll_ft: 1113.4719673199247, over_50ft_ft: 1826.314809922896, lift_off_kias: 58.34186697290552, at_50ft_kias: 61.725757377674526, residual: 1.0068036484049511e-16, release_mps: 2.6772519350528633e-6, slides: Slides { spun_up: [false, true, true], substeps: 60, largest_normal_n: 102.02744751138462 }, watch: Watch { clear: [0.2661144398281614, 0.28686634731835525, 0.5032456191385428], pressed: [0.035652119206424554, 0.05233393719994622, 0.05233991349690753], lightest: -15.436794572038416, pitch_on_wheels: 0.15334535581510952 } }); 8 substeps Ok(TakeOff { ground_roll_ft: 1113.4656877594919, over_50ft_ft: 1826.3037175665258, lift_off_kias: 58.341329738390435, at_50ft_kias: 61.72576776393305, residual: 5.220845583402891e-17, release_mps: 2.645356136320246e-6, slides: Slides { spun_up: [false, true, true], substeps: 119, largest_normal_n: 101.17282084270033 }, watch: Watch { clear: [0.2661144519353549, 0.28690090869909923, 0.5032763769978921], pressed: [0.03565211175584396, 0.05233787296914655, 0.05234382132643062], lightest: -15.434706412715677, pitch_on_wheels: 0.15333953716506876 } })
+R4 legacy: the roll changes by 0.001%
+R4 strips: 4 substeps Ok(TakeOff { ground_roll_ft: 1060.3385250478036, over_50ft_ft: 1627.6805201205457, lift_off_kias: 58.74671955727338, at_50ft_kias: 61.5461636521914, residual: 8.800878151375214e-17, release_mps: 1.7842079201801782e-6, slides: Slides { spun_up: [false, true, true], substeps: 40, largest_normal_n: 53.74471973284986 }, watch: Watch { clear: [0.26870225091821354, 0.30424844474888246, 0.5189036373177807], pressed: [0.03434402263366779, 0.05366011167519885, 0.052483518781300365], lightest: -15.50278677744216, pitch_on_wheels: 0.14993855195365227 } }); 8 substeps Ok(TakeOff { ground_roll_ft: 1060.334096263156, over_50ft_ft: 1627.6695501912125, lift_off_kias: 58.74636085353112, at_50ft_kias: 61.54589290257783, residual: 4.6344954691632867e-17, release_mps: 1.659877879410804e-6, slides: Slides { spun_up: [false, true, true], substeps: 80, largest_normal_n: 54.10826972512926 }, watch: Watch { clear: [0.26883057226783436, 0.3042900404090325, 0.5189409097785393], pressed: [0.03423565021359523, 0.053649819629426776, 0.05248873046242791], lightest: -15.501096250017945, pitch_on_wheels: 0.14993461490596288 } })
+R4 strips: the roll changes by 0.000%
+ok
+test ground::taxi::air::r5_deterministic ... R5: 8882 live ticks, trace 53ad0c6414f4df02c09fcb18293f3469802d4c8c46fb437b1fc12d1daa385bd9; None None Some(13.275) Ok([4652378233597027526, 4654873430079059982]) Ok(4648723511186500994)
+ok
+test strips::gate_t::t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay ... Ridge: 1200 ticks, 8419 bytes, replayed twice
+Spin: 4248 ticks, 3334959 bytes, replayed twice
+Dive: 1 ticks, 5984 bytes, replayed twice
+ok
+test strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays ... Circuit: 8824 ticks, 8803365 bytes, replayed twice
+ok
+test strips::gate_t::t1_t2_the_taxi_round_trips_and_replays ... Taxi: 7201 ticks, 2732632 bytes, replayed twice
+ok
+test strips::gate_t::t3_the_ridge_and_the_spin_resume_from_their_state_and_memory ... Ridge from tick 600, the memory at zero, up to 2.89 m/s off: another end
+Ridge from tick 600, the memory at its targets, up to 1.29 m/s off: another end
+Spin from tick 2668, the memory at zero, up to 3.25 m/s off: another end
+Spin from tick 2668, the memory at its targets, up to 0.21 m/s off: another end
+Spin from tick 4011, the memory at zero, up to 4.16 m/s off: another end
+Spin from tick 4011, the memory at its targets, up to 0.09 m/s off: another end
+ok
+test strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases ... Circuit from tick 4396, the memory at zero, up to 2.23 m/s off: another end
+Circuit from tick 4396, the memory at its targets, up to 0.10 m/s off: another end
+ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 710 filtered out; finished in 340.86s
+
+# exit 0, 2026-12-27T03:18:46Z
