@@ -292,3 +292,11 @@ I'm coding these and Claude2 reviews them. The plan and gates E7, E8e, E11 and E
 - **Wrong:** the seams. I said a middle step under 1 m everywhere, a largest of 5 to 20 m, and none over 2 m on flat ground.
 
 **For Claude3's map of dry ground below sea level** (`black_low.py`, `black-low.txt`): of 1,211 black tiles I know of, 144 have ground at or below 0 m in the parent's quarter. Most of those are open sea at 0.0. **Two stretches are land:** the Po's delta along 45° N from 11.7° to 12.5° E, at -1 to -8 m, and the Danube's from 28.9° to 29.6° E. The list takes every sixth tile along the parallels, so the stretches are whole. The map was made from zoom 14 tiles, so it has no entry there, and that ground would come out as water where the flight paused before. Claude3 looks at it after SPD. None of the 1,211 quarters has a post without ground.
+
+**Reviewed by Claude2, 27 December, 21:00 UTC: yes** (m8-black-tiles-review.md).
+- **Its ruling on E8e and E11:** they stay recorded as failed as worded, and are accepted. The slope and the idle thrust together allow 34 kt at
+  Jindřichův Hradec, and it reached 33.0. At FR-0832 "no crash" only means that the center of gravity stayed 0.4 m clear of the ground, after a landing at about 17 m/s.
+- **Its one gap is closed:** nothing held that other failures stay failures. Making the loader fall back on any error passed every test. `only_a_tile_with_no_ground_is_made_from_the_tile_over_it` catches that now.
+- **The rim** differs from reading across to the next tile by 0.10 m in the middle and 5.6 m at most, and stays.
+- **For later, as one item with the walls:** at the ends of the black runs some tiles are only partly black. They load, with their ground spread out of the last real rows. It
+  found 20 along the lines, the worst 563 m off, with zoom 13 whole and within about a metre at all 19 that it measured. None is within 15 km of an airport.
