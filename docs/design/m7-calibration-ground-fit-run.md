@@ -195,3 +195,12 @@ as thousands, and nobody has to choose where one ends and the other begins.
 **When:** with the stance's own new test numbers, on the day version 2 is taken. No ground fit runs on version 2 before
 that, and its predictions have to say how much the tires slide: at 230 N·m that landing has 192 substeps of it where
 version 1 has none.
+
+**As coded and run (27 December, `a3d92541`, runs 291 to 295 in m7-strip-runs):**
+- **SC1:** both numbers are the same to the bit on all 11 rows, with and without the second count, on version 1 and on
+  version 2. The second half, GF5's report beside run 29's, is run 298.
+- **SC2** passes. The test counts from the limits by itself, on version 2's landing at 3,000 and at 230 N·m.
+- **SC3** passes: 2,989 in the second count at 3,000 N·m, then 13 in the second and 192 in the first at 230.
+- **SC4:** its three planted bugs are caught, and three more: the second count's largest force left out, the first count
+  taking the spin-up, and an unloaded tire taken for one that has rolled.
+- The real run prints the second count in a section of its own, by row. Nothing else in its report changes.

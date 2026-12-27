@@ -405,5 +405,6 @@ One program built on `6852c836` and run from a copy, with repair A in the solver
 | **ST10** | 295 | **As in the trial, to the digit:** the tie-down ring clears by 0.14 m, and our tail's corner goes 0.12 m under in the six landing rolls. The test fails on either, so it fails |
 | **T1 to T3, and M3** | 295 | **Pass** |
 | **GG4,** the landing rolls | 296 | **Passes.** 3 ticks in 505,301 need an extra round, where the trial had 5 in 505,315 |
+| **GG3,** ordinary taxiing | 296 | **Fails on the one clause it failed in the trial,** in the same two flights and by the same counts: 16 and 289 of 7,201 ticks. Over all 256 flights 312 ticks go on past their sweeps, where the trial had 318. No crash and no pause |
 
 **The choices I made, which the lead has let stand:** GF3 names version 1. SC1 is read against run 29's report, since run 13 is from before the profile's last changes. The airplane's sources get an entry of their own for the wheels.
