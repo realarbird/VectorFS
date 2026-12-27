@@ -414,6 +414,37 @@ fn both_taken_over(f: Flown) -> Vec<Read> {
     vec![("not both held", f64::from(u8::from(held != [true, true])), 0.0)]
 }
 
+/// `mode` pressed with a heading held, on a flight that takes no lines, and then HDG.
+fn refused(pace: Pace, mode: Mode, when: When) -> Vec<Read> {
+    let mut f = on_the_course(pace);
+    f.panel.no_lines = Some("it takes none");
+    assert!(f.e.ap.enabled && f.e.ap.heading_hold);
+    f.press(mode);
+    f.frame();
+    assert!(flashes(&f) && f.sent.is_empty());
+    let mut frames = 0;
+    match when {
+        When::AFrame => {}
+        When::Seconds(seconds) => frames = frames_in(&f, f64::from(seconds)),
+        When::LastFlash | When::Over => {
+            while flashes(&f) {
+                f.frame();
+            }
+            return toggled(f, &[Press::Heading]);
+        }
+    }
+    f.frames(frames);
+    f.panel.ask(Some(Press::Heading));
+    f.frame();
+    let (mut loose, mut flashing) = (0, 0);
+    for _ in 0..frames_in(&f, 5.0) {
+        flashing += usize::from(f.coupling().is_some());
+        loose += usize::from(!holds(&f, Press::Heading));
+        f.frame();
+    }
+    vec![("frames not held", loose as f64, 0.0), ("frames still showing the mode", flashing as f64, 0.0)]
+}
+
 /// On NAV's line for 5 s, climbing to 500 ft higher, or at the pilot's own 300 ft a minute if that's what `press` is
 /// for.
 fn climbing_on_the_course(pace: Pace, press: Press) -> Flown {
@@ -682,6 +713,8 @@ enum Part {
     NoModeAfterAnotherLine,
     /// NAV on this, level through the glideslope.
     NavThroughTheSlope(CdiSource),
+    /// HDG after a mode that's refused.
+    Refused(Mode, When),
 }
 
 impl Part {
@@ -754,6 +787,7 @@ impl Part {
             Self::ModeAfterAnotherLine => away_and_back(pace, true),
             Self::NoModeAfterAnotherLine => away_and_back(pace, false),
             Self::NavThroughTheSlope(source) => through_the_slope(pace, source),
+            Self::Refused(mode, when) => refused(pace, mode, when),
         }
     }
 
@@ -793,6 +827,9 @@ impl Part {
         }
         parts.extend([Self::ModeAfterAnotherLine, Self::NoModeAfterAnotherLine]);
         parts.extend([CdiSource::Vloc, CdiSource::Gps].map(Self::NavThroughTheSlope));
+        for mode in [Mode::Nav, Mode::Approach] {
+            parts.extend([When::AFrame, When::Seconds(3), When::Over].map(|when| Self::Refused(mode, when)));
+        }
         parts
     }
 }

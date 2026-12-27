@@ -206,6 +206,9 @@ fn on_a_slope(ap: &AutopilotCommand) -> bool {
 /// asked, and the flight may take a frame or more to act on it: until it shows, the command is an older one.
 /// It counts from the last look, not from a press since then: a frame that took long counts whole at the next
 /// one. That does no harm only while the window counts no frame as more than 0.25 s, well under [`ANSWER_S`].
+///
+/// Only the slow `gate_14_what_s_sent_shows_frames_later_at_every_rate` catches a request being taken as shown by a
+/// command older than it, so it's run again whenever this file changes.
 #[derive(Clone, Copy, Debug)]
 struct Asked {
     /// Nothing, if it was asked for before the last had shown: an older command could look the same.
