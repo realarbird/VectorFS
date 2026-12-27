@@ -1,0 +1,27 @@
+diff --git a/crates/vfs-sim/src/strips/heading_hold.rs b/crates/vfs-sim/src/strips/heading_hold.rs
+index f5ec369c..c326a2fb 100644
+--- a/crates/vfs-sim/src/strips/heading_hold.rs
++++ b/crates/vfs-sim/src/strips/heading_hold.rs
+@@ -512,3 +512,22 @@ fn hh6_the_linear_model_s_matrices() {
+         }
+     }
+ }
++
++/// Run 311: gains planted on the strips at 60 kt, by HH4's judgment.
++#[test]
++#[ignore = "by hand"]
++fn hh4_planted() {
++    let planted = [None, Some(TODAY), Some([1.25, 2.8]), Some([1.25, 4.2]), Some([1.25, 7.0]), Some([0.6, 2.8]), Some([0.6, 4.2]), Some([5.0, 1.4])];
++    let rows = in_order(planted.len() + 1, threads(), |i| {
++        let _admit = Admit::new();
++        if i == planted.len() { return banks(current(), 60.0, 1.0 / 3.0, 172); }
++        with_gains(planted[i], || banks(installation(true), 60.0, 1.0 / 3.0, 172))
++    });
++    let current = &rows[planted.len()];
++    for (gains, strips) in planted.iter().zip(&rows) {
++        let is = hh4(strips, current);
++        println!("PLANTED {gains:?}: {:.3}° beside {:.3}° to {:.3} s, {}: HH4 {}", is.strips, is.current, is.to,
++            if strips.1 { "stays on".to_owned() } else { format!("lets go at {:.1} s", (strips.0.len() - 1) as f64 / 120.0) },
++            if is.passes { "passes" } else { "refuses it" });
++    }
++}

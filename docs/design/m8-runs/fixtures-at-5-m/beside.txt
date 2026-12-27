@@ -1,0 +1,1897 @@
+
+running 1 test
+BESIDE 05MD 2 823 false Breezecroft Airport
+BESIDE 06FA 1 2134 false William P Gwinn Airport
+BESIDE 07FA 0 1354 false Ocean Reef Club Airport
+BESIDE 08LS 15 610 false Aeleron Airport
+BESIDE 0FL0 5 701 false Harper's Fly-In Ranch Airport
+BESIDE 0N4 3 772 false Chandelle Airport
+BESIDE 0Q3 1 823 false Sonoma Valley Airport
+BESIDE 0Q9 0 758 false Sonoma Skypark Airport
+BESIDE 12LA none -0 1101
+BESIDE 12NC none -0 1111
+BESIDE 13NC 269 1304 false Oak Grove Marine Corps Outlying Field
+BESIDE 14S 4 706 false Westport Airport
+BESIDE 15A 2 610 false Mark Reynolds/North Mobile County Airport
+BESIDE 15N 2 620 false Jenkins Airport
+BESIDE PPIT 0 738 false Nunapitchuk Airport
+BESIDE 17LS 1 1006 false Yankee Field
+BESIDE 1AA1 none -0 1707
+BESIDE 1GA0 1 1077 false Eagle Neck Airport
+BESIDE 1J9 9 640 false Fort Walton Beach Airport
+BESIDE 1LA5 none -0 487
+BESIDE 1LS0 44 1204 false Cal Mire Field
+BESIDE 1N5 0 967 false Bennett Airport
+BESIDE 1RL 2 691 false Point Roberts Airpark
+BESIDE 21N 5 671 false Mattituck Airport
+BESIDE 23MS 3 785 false Smith Farms Airport
+BESIDE 23N 1 838 false Bayport Aerodrome
+BESIDE 25TA none -0 1102
+BESIDE 26N 1 906 false Ocean City Municipal Airport
+BESIDE 2B2 1 642 false Plum Island Airport
+BESIDE 2CL9 67 1227 false Mustang Airport
+BESIDE 2FA1 3 462 false Squillacote Airport
+BESIDE 2FD6 9 876 false Highlander Airport
+BESIDE 2J0 39 790 false Wakulla County Airport
+BESIDE 31VA 9 1805 false Aberdeen Field
+BESIDE 35ME 1 502 false Matinicus Island Airport
+BESIDE 38N 9 793 false Smyrna Airport
+BESIDE 39MD 18 548 false Barton Hall Airfield
+BESIDE 3FA7 none -0 451
+BESIDE 3LA4 2 1220 false Little Pecan Island Airport
+BESIDE 3LA8 2 686 false Open A-1 Ranch Airport
+BESIDE 3NJ9 2 599 false Allen Airstrip
+BESIDE 3S7 1 716 false Nehalem Bay State Airport
+BESIDE 3VA4 8 544 false Bill Davenport Memorial Airport
+BESIDE 3W3 23 732 false Kentmorr Airpark
+BESIDE 42B 12 646 false Goodspeed Airport
+BESIDE 42VA 10 1477 false Virginia Beach Airport
+BESIDE 43XA none -0 751
+BESIDE 47TX 99 1210 false Armstrong Ranch Airport
+BESIDE 48X 280 1570 false Airport Manatee Airport
+BESIDE 49NR 4 1116 false Forty Niner at Middle Tract Airport
+BESIDE 4A2 3 914 false Atmautluak Airport
+BESIDE 52LA none -0 798
+BESIDE 56S 4 674 false Seaside Municipal Airport
+BESIDE 59FD 1 1706 false Big Cypress Airfield
+BESIDE 5AN5 41 549 false Chinitna West Glacier Airport
+BESIDE 5B6 1 700 false Falmouth Airpark
+BESIDE 5FL7 9 792 false Twelve Oaks Airport
+BESIDE 5S4 1 534 false Toledo State Airport
+BESIDE 5WA8 none -0 1161
+BESIDE 65LA 40 963 false Southern Seaplane Airport
+BESIDE 65MD none -0 342
+BESIDE 69TX none -0 1358
+BESIDE 6FA0 none -0 814
+BESIDE 6FL8 4 793 false Ames Field
+BESIDE 6R1 1 822 false Welsh Airport
+BESIDE 6R5 1 457 false Alvin Airpark
+BESIDE 72TA 232 1147 false Pierce Field
+BESIDE 73MD none -0 617
+BESIDE 75FL 1 968 false Sandy Creek Airpark
+BESIDE 77NC 60 1070 false Winnabow Airport
+BESIDE 77XA none -0 928
+BESIDE 77XS 3 915 false Garrett Ranch Airport
+BESIDE 79NR 5 954 false Wyatt Airport
+BESIDE 7FA2 9 732 false Lykes Moore Haven Airport
+BESIDE 7FA3 24 1464 false Flying L Airport
+BESIDE 7FD6 4 1820 false Loxahatchee Airport
+BESIDE 7FL6 1 1220 false Spruce Creek Airport
+BESIDE PAKA 5 1128 false Tatitlek Airport
+BESIDE 7MD9 3 585 false Tilghman Whipp Airport
+BESIDE 7N7 2 737 false Spitfire Aerodrome
+BESIDE 7NC2 none -0 1059
+BESIDE 7R9 29 628 false Bailes Airport
+BESIDE 7W1 1 634 false Port of Ilwaco Airport
+BESIDE 7XS0 1 936 false Polly Ranch Airport
+BESIDE 80FD 38 1410 false Brady Ranch Airport
+BESIDE 81D 3 690 false Flyin Tiger Airport
+BESIDE 83FL 720 952 false Nassau Airport
+BESIDE 87NR 5 366 false Columbia Airstrip
+BESIDE 88MD none -0 801
+BESIDE 91TS none -0 972
+BESIDE 92XS none -0 909
+BESIDE 93B 1 640 false Stonington Municipal Airport
+BESIDE 94FL 0 974 false Pine Shadows Airpark
+BESIDE 94MD none -0 762
+BESIDE 98LS none -0 762
+BESIDE 9A8 6 945 false Ugashik Airport
+BESIDE 9FA5 none -0 534
+BESIDE 9R5 2 716 false Hunt Airport
+BESIDE A61 6 916 false Tuntutuliak Airport
+BESIDE A63 0 914 false Twin Hills Airport
+BESIDE A79 3 854 false Chignik Lake Airport
+BESIDE AE-0003 0 683 false Skydive Dubai Airport
+BESIDE AE-0088 1 850 false Nad Al Sheba Airport
+BESIDE TAPB 3 1859 false Burton-Nibbs International Airport
+BESIDE AGGH 24 2244 false Honiara International Airport
+BESIDE AGGM 107 1348 false Munda Airport
+BESIDE AGGN 5 876 false Nusatupe Airport
+BESIDE AGLM 5 1030 false Lomlom Airport
+BESIDE AK76 4 457 false East Alsek River Airport
+BESIDE ANYN 16 2087 false Nauru International Airport
+BESIDE AR-0736 2 1626 false Ushuaia Aeroclub Airport
+BESIDE AXO 28 918 false Pantar Kabir Airport
+BESIDE AYBK 20 1608 false Buka Airport
+BESIDE AYDU 15 1398 false Daru Airport
+BESIDE AYHK 7 1926 false Hoskins Airport
+BESIDE AYKM 25 945 false Kerema Airport
+BESIDE AYKV 17 1653 false Kavieng Airport
+BESIDE AYMD 143 1606 false Madang Airport
+BESIDE AYMO 24 1886 false Momote Airport
+BESIDE AYTK 6 1735 false Tokua Airport
+BESIDE AYVN 3 1744 false Vanimo Airport
+BESIDE AYWK 10 1601 false Wewak International Airport
+BESIDE BGCO 0 1004 false Neerlerit Inaat Airport
+BESIDE BGDH none -0 678
+BESIDE BGMQ 5 800 false Maniitsoq Airport
+BESIDE BGQQ 1 900 false Qaanaaq Airport
+BESIDE BGSS 4 795 false Sisimiut Airport
+BESIDE BGUK 0 799 false Upernavik Airport
+BESIDE BIBD 5 996 false Bildudalur Airport
+BESIDE BIGJ 2 959 false Gjögur Airport
+BESIDE BIHN 1 1498 false Hornafjörður Airport
+BESIDE BIHU 3 1620 false Húsavík Airport
+BESIDE BIIS 7 1389 false Ísafjörður Airport
+BESIDE BIRK 1 1566 false Reykjavík Domestic Airport
+BESIDE BISI 59 1081 false Siglufjörður Airport
+BESIDE BIVO 2 885 false Vopnafjörður Airport
+BESIDE BR-0062 none -0 502
+BESIDE BR-0856 2 1318 false Coroa do Avião Airport
+BESIDE BR-1655 1 444 false Primeira Cruz Airport
+BESIDE BR-ALT 8 1002 false Alenquer Municipal Airport
+BESIDE CA73 144 955 false Vanderford Ranch Company Airport
+BESIDE CCW4 none -0 768
+BESIDE CDA5 2 903 false St. Andrews Codroy Valley Airport
+BESIDE CDT5 1 1524 false Bouctouche Airport
+BESIDE CJQ6 1 1133 false Tanquary Fiord Airport
+BESIDE CN-0036 13 2536 false Shantou Waisha Airport
+BESIDE CN-0218 1 2059 false Binzhou Dagao General Aviation Airport
+BESIDE CN-0316 1 655 false Chenghu General Airport
+BESIDE CN13 2 689 false Borges - Clarksburg Airport
+BESIDE CN19 1 580 false Las Serpientes Airport
+BESIDE CN95 none -0 865
+BESIDE CO-0054 none -0 2522
+BESIDE CSB3 1 671 false St-Mathieu-De-Beloeil Airport
+BESIDE CSE5 55 909 false Montmagny Airport
+BESIDE CSJ4 1 919 false Louiseville Airport
+BESIDE CSU2 5 1155 false Chisasibi Airport
+BESIDE CYAT 2 1065 false Attawapiskat Airport
+BESIDE CYBB 2 1642 false Kugaaruk Airport
+BESIDE CYBK 7 1301 false Baker Lake Airport
+BESIDE CYCB 23 1543 false Cambridge Bay Airport
+BESIDE CYCO 7 1677 false Kugluktuk Airport
+BESIDE CYCW 50 1182 false Chilliwack Airport
+BESIDE CYEK 38 1223 false Arviat Airport
+BESIDE CYGR 32 1242 false Îles-de-la-Madeleine Airport
+BESIDE CYHR 7 1372 false Chevery Airport
+BESIDE CYIF 2 1400 false St Augustin Airport
+BESIDE CYIK 25 1067 false Ivujivik Airport
+BESIDE CYKD 32 903 false Aklavik/Freddie Carmichael Airport
+BESIDE CYKO 33 1086 false Akulivik Airport
+BESIDE CYMO 7 1222 false Moosonee Airport
+BESIDE CYNA 37 1392 false Natashquan Airport
+BESIDE CYPC 613 1217 false Paulatuk (Nora Aliqatchialuk Ruben) Airport
+BESIDE CYPK 0 1526 false Pitt Meadows Regional Airport
+BESIDE CYPX 6 1921 false Puvirnituq Airport
+BESIDE CYRT 29 1836 false Rankin Inlet Airport
+BESIDE CYSU 13 2441 false Summerside Airport
+BESIDE CYSZ 17 1228 false Sainte-Anne-des-Monts Aerodrome
+BESIDE CYUB 9 1584 false Tuktoyaktuk / James Gruben Airport
+BESIDE CYUT 17 1038 false Naujaat Airport
+BESIDE CYUX 13 1653 false Hall Beach Airport
+BESIDE CYVM 4 1159 false Qikiqtarjuaq Airport
+BESIDE CYVR 17 3484 false Vancouver International Airport
+BESIDE CYYH 5 1227 false Taloyoak Airport
+BESIDE CYYJ 11 2137 false Victoria International Airport
+BESIDE CYZP 7 1575 false Sandspit Airport
+BESIDE CYZT 10 1503 false Port Hardy Airport
+BESIDE CZBB 13 1753 false Boundary Bay Airport
+BESIDE CZMT 1 1504 false Masset Airport
+BESIDE CZST 10 1197 false Stewart Airport
+BESIDE DAAE 26 2391 false Soummam–Abane Ramdane Airport
+BESIDE DAAV 9 2404 false Jijel Ferhat Abbas Airport
+BESIDE DABB 5 2996 false Annaba Rabah Bitat Airport
+BESIDE DBBB 1 2405 false Cotonou Cadjehoun International Airport
+BESIDE DE-0179 36 991 false Emmerich Airfield
+BESIDE DE25 2 1067 false Eagle Crest-Hudson Airport
+BESIDE DGTK 6 1751 false Takoradi Airport
+BESIDE DIAP 51 2999 false Félix-Houphouët-Boigny International Airport
+BESIDE DISP 25 1897 false San Pedro Airport
+BESIDE DK-0028 1 467 false Varde Airfield
+BESIDE DNEK 7 1302 false Eket Airport
+BESIDE DNES 1022 1550 false Escravos Airport
+BESIDE DTMB 1 2942 false Monastir Habib Bourguiba International Airport
+BESIDE DTNH 4 3297 false Enfidha - Hammamet International Airport
+BESIDE DTTA 2 3191 false Tunis Carthage International Airport
+BESIDE DTTB 2 3000 false Bizerte Sidi Ahmed Air Base
+BESIDE DTTJ 2 3101 false Djerba Zarzis International Airport
+BESIDE EBAW 9 1507 false Antwerp International Airport (Deurne)
+BESIDE EBFN 7 2675 false Koksijde Air Base
+BESIDE EBOS 9 3201 false Ostend-Bruges International Airport
+BESIDE EDBV 2 908 false Stralsund Airfield
+BESIDE EDCA 9 1000 false Anklam Otto Lilienthal Airfield
+BESIDE EDCP 2 2483 false Peenemünde Airport
+BESIDE EDDH 2 3665 false Hamburg Helmut Schmidt Airport
+BESIDE EDDW 0 2636 false Bremen Airport
+BESIDE EDHC 1 489 false Lüchow-Rehbeck Airfield
+BESIDE EDHL 1 2103 false Lübeck Blankensee Airport
+BESIDE EDLG 0 750 false Goch-Asperden Airfield
+BESIDE EDON 1 2400 false Neuhardenberg Marxwalde Airfield
+BESIDE EDUW 3 1194 false Tutow-Betriebs Airfield
+BESIDE EDWE 0 1300 false Emden Airport
+BESIDE EDWF 1 1184 false Flugplatz Leer-Papenburg
+BESIDE EDWI 33 1457 false JadeWeser Airport
+BESIDE EDWK 2 692 false Karlshöfen Airfield
+BESIDE EDWR 3 1000 false Borkum Airport
+BESIDE EDWY 7 997 false Norderney Airport
+BESIDE EDXR 11 959 false Rendsburg-Schachtholm Airfield
+BESIDE EDXW 2 2111 false Westerland Sylt Airport
+BESIDE EEKA 4 1522 false Kärdla Airport
+BESIDE EEKE 7 1993 false Kuressaare Airport
+BESIDE EEPU 1 1970 false Pärnu Airport
+BESIDE HEBR 197 3028 false Berenice International Airport / Banas Cape Air Base
+BESIDE EFHN 27 1607 false Hanko Airfield
+BESIDE EFKE 1 2497 false Kemi-Tornio Airport
+BESIDE EFKO 2 1141 false Kalajoki Airfield
+BESIDE EFMA 0 1893 false Mariehamn Airport
+BESIDE EFOU 3 2497 false Oulu Airport
+BESIDE EFPO 1 2350 false Pori Airport
+BESIDE EFTO 8 356 false Torbacka Airfield
+BESIDE EFVA 5 2669 false Vaasa Airport
+BESIDE EGAC 7 1835 false George Best Belfast City Airport
+BESIDE EGAE 1 1851 false City of Derry Airport
+BESIDE EGAR 1 878 false Rothera Research Station
+BESIDE EGCK 10 1063 false Caernarfon Airport
+BESIDE EGDC 3 1833 false Royal Marines Base Chivenor
+BESIDE EGEC 1 1412 false Campbeltown Airport
+BESIDE EGEO 3 1264 false Oban Airport
+BESIDE EGFD 1 2295 false Llanbedr Airfield
+BESIDE EGHF 1 1032 false Solent Airport
+BESIDE EGHH 1 2271 false Bournemouth Airport
+BESIDE EGHI 2 1722 false Southampton Airport
+BESIDE EGKA 1 1037 false Brighton City Airport
+BESIDE EGLC 1 1508 false London City Airport
+BESIDE EGMC 8 1600 false London Southend Airport
+BESIDE EGMD 0 1506 false Lydd London Ashford Airport
+BESIDE EGNH 2 1868 false Blackpool Airport
+BESIDE EGNL 73 1035 false Barrow Walney Island Airport
+BESIDE EGNO 2 2422 false Warton Aerodrome
+BESIDE EGNR 2 2037 false Hawarden Airport
+BESIDE EGNS 1 2112 false Isle of Man Airport
+BESIDE EGOV 2 2279 false Anglesey Airport
+BESIDE EGOW 5 1657 false RAF Woodvale
+BESIDE EGPA 2 1445 false Kirkwall Airport
+BESIDE EGPB 1 1429 false Sumburgh Airport
+BESIDE EGPE 1 1886 false Inverness Airport
+BESIDE EGPF 2 2653 false Glasgow Airport
+BESIDE EGPI 0 1542 false Islay Airport
+BESIDE EGPK 2 2985 false Glasgow Prestwick Airport
+BESIDE EGPL 1 1839 false Benbecula Airport
+BESIDE EGPN 3 1400 false Dundee Airport
+BESIDE EGPO 2 2194 false Stornoway Airport
+BESIDE EGPU 2 1404 false Tiree Airport
+BESIDE EGQL 4 2589 false Leuchars Station Airfield
+BESIDE EGQS 1 2771 false RAF Lossiemouth
+BESIDE EGSC 3 1965 false Cambridge City Airport
+BESIDE EGSF 13 986 false Peterborough Business Airport
+BESIDE EGUL 3 2741 false RAF Lakenheath
+BESIDE EGUN 16 2807 false RAF Mildenhall
+BESIDE EGXC 2 2741 false RAF Coningsby
+BESIDE EGCM 3 1874 false Leeds East Airport
+BESIDE EHAL 2 855 false Ameland Airport Ballum
+BESIDE EHAM 0 3800 false Amsterdam Airport Schiphol
+BESIDE EHGG 0 2500 false Groningen Airport Eelde
+BESIDE EHGR 4 2778 false Gilze Rijen Air Base
+BESIDE EHHV 26 700 false Hilversum Airfield
+BESIDE EHKD 2 1274 false De Kooy Airfield / Den Helder Naval Air Station
+BESIDE EHLE 0 2702 false Lelystad Airport
+BESIDE EHLW 3 2386 false Leeuwarden Air Base
+BESIDE EHOW 2 805 false Oostwold Airfield
+BESIDE EHRD 1 2196 false Rotterdam The Hague Airport
+BESIDE EHSE 3 829 false Breda International Airport
+BESIDE EHTE 1 1200 false Teuge Airport
+BESIDE EHWO 3 2434 false Woensdrecht Air Base
+BESIDE EIDL 3 1495 false Donegal Airport
+BESIDE EINN 2 3199 false Shannon Airport
+BESIDE EISG 0 1201 false Sligo Airport
+BESIDE EKAE 6 825 false Ærø Airfield
+BESIDE EKCH 0 3601 false Copenhagen Kastrup Airport
+BESIDE EKGO 5 721 false Gørlev Airfield
+BESIDE EKHE 1 473 false Annisse flyveplads
+BESIDE EKHO 8 1200 false Lindtorp Airfield
+BESIDE EKKL 1 699 false Kalundborg Airfield
+BESIDE EKLS 2 930 false Læsø Airport
+BESIDE EKMB 4 1201 false Lolland Falster Maribo Airport
+BESIDE EKNM 1 705 false Morsø Airfield, Tødsø
+BESIDE EKOD 1 1998 false Odense Hans Christian Andersen Airport
+BESIDE EKRN 2 2006 false Bornholm Airport
+BESIDE EKSB 1 1802 false Sønderborg Airport
+BESIDE EKTS 3 1602 false Thisted Airport
+BESIDE EKVJ 3 1450 false Stauning Vestjylland  Airport
+BESIDE EKYT 1 2655 false Aalborg Airport
+BESIDE ENAL 0 2315 false Ålesund Airport
+BESIDE ENAN 4 2467 false Andøya Airport, Andenes
+BESIDE ENAT 1 2183 false Alta Airport
+BESIDE ENBN 2 1200 false Brønnøysund Airport, Brønnøy
+BESIDE ENBV 8 916 false Berlevåg Airport
+BESIDE ENCN 1 2038 false Kristiansand Airport
+BESIDE ENFL 1 1198 false Florø Airport
+BESIDE ENHK 1 968 false Hasvik Airport
+BESIDE ENHV 1 799 false Honningsvåg Airport, Valan
+BESIDE ENLI 4 2987 false Lista Airport
+BESIDE ENMH 1 871 false Mehamn Airport
+BESIDE ENML 0 1981 false Molde Airport, Årø
+BESIDE ENNA 0 2776 false Lakselv Airport, Banak
+BESIDE ENNM 2 889 false Namsos Airport
+BESIDE ENRM 2 803 false Rørvik Airport, Ryum
+BESIDE ENRS 0 1031 false Røst Airport
+BESIDE ENSH 3 822 false Svolvær Airport, Helle
+BESIDE ENSK 4 828 false Stokmarknes Airport, Skagen
+BESIDE ENSR 2 879 false Sørkjosen Airport
+BESIDE ENSS 0 1129 false Vardø Airport, Svartnes
+BESIDE ENST 0 1408 false Sandnessjøen Airport, Stokka
+BESIDE ENTC 0 2452 false Tromsø Airport
+BESIDE ENVA 5 2848 false Trondheim Airport, Værnes
+BESIDE ENZV 1 2852 false Stavanger Airport, Sola
+BESIDE EPDA 9 596 false Darłówo Naval Air Base
+BESIDE EPMB 0 2499 false Malbork Królewo Air Base
+BESIDE EPPR 2 1164 false Pruszcz Gdański Air Base
+BESIDE EPSD 2 1049 false Szczecin-Dąbie Airfield
+BESIDE ESCM 2 1962 false Ärna Air Base
+BESIDE ESMQ 1 2052 false Kalmar Airport
+BESIDE ESNK 1 2006 false Kramfors-Sollefteå Höga Kusten Airport
+BESIDE ESNN 0 2096 false Sundsvall-Härnösand Airport
+BESIDE ESNU 2 2299 false Umeå Airport
+BESIDE ESOW 0 2581 false Stockholm Västerås Airport
+BESIDE ESPA 0 3354 false Luleå Airport
+BESIDE ESQO 7 2002 false Arboga Airfield
+BESIDE ESSB 3 1672 false Stockholm-Bromma Airport
+BESIDE ESSP 1 2205 false Norrköping Airport
+BESIDE ETMN 8 2440 false Sea-Airport Cuxhaven/Nordholz / Nordholz Naval Airbase
+BESIDE ETNH 1 2439 false Hohn Air Base
+BESIDE ETNT 5 2438 false Wittmundhafen Air Base
+BESIDE EVLA 3 2002 false Liepāja International Airport
+BESIDE EVRA 0 3205 false Riga International Airport
+BESIDE EVVA 0 1289 false Ventspils International Airport
+BESIDE EYPA 0 1980 false Palanga International Airport
+BESIDE F13 3 793 false Shell Creek Airpark
+BESIDE FA36 22 1192 false White Farms Airport
+BESIDE FA37 0 1341 false Wing South Airpark
+BESIDE FA40 273 1348 false Hidden Lake Airport
+BESIDE FA54 1 1829 false Coral Creek Airport
+BESIDE FA71 0 766 false The Cedars Airfield
+BESIDE FAAF 3 1105 false Andrew's Field
+BESIDE FAOB 3 3104 false Overberg Airport
+BESIDE FAVG 7 930 false Virginia Airport
+BESIDE FAYP 4 1598 false Ysterplaat Air Force Base
+BESIDE FD38 1 1236 false Wellington Aero Club Airport
+BESIDE FD48 33 1962 false Deep Forest Airport
+BESIDE FD90 2 792 false Lafayette Landings Airport
+BESIDE FGSL 1 2930 false Malabo International Airport
+BESIDE FJDG 1 3660 false Naval Support Facility Diego Garcia
+BESIDE FKKD 1 2854 false Douala International Airport
+BESIDE FL37 4 1238 false Treasure Coast Airpark
+BESIDE FL41 21 1136 false Okeelanta Airport
+BESIDE FL59 1 1346 false Buckingham Field
+BESIDE FL60 319 1518 false Reynolds Airpark
+BESIDE FL67 none -0 911
+BESIDE FL74 2 782 false Indian River Aerodrome
+BESIDE FMCI 7 1298 false Mohéli Bandar Es Eslam Airport
+BESIDE FMCV 50 1344 false Ouani Airport
+BESIDE FMCZ 3 1856 false Dzaoudzi Pamandzi International Airport
+BESIDE FMEE 1 3204 false Roland Garros Airport
+BESIDE FMMS 19 1058 false Sainte Marie Airport
+BESIDE FMMT 4 2205 false Toamasina Ambalamanasy Airport
+BESIDE FMMV 4 1495 false Morondava Airport
+BESIDE FMNC 9 1258 false Mananara Nord Airport
+BESIDE FMNH 2 1194 false Antsirabe Airport
+BESIDE FMNM 2 2196 false Amborovy Airport
+BESIDE FMNN 2 2193 false Nosy Be International Airport
+BESIDE FMNR 57 1294 false Maroantsetra Airport
+BESIDE FMNS 40 1393 false Sambava Airport
+BESIDE FMNV 24 1294 false Vohemar Airport
+BESIDE FMNZ 4 1353 false Ampampamena Airport
+BESIDE FMSD 127 1496 false Tôlanaro Airport
+BESIDE FMSG none -0 1056
+BESIDE FMSK 27 1186 false Manakara Airport
+BESIDE FMSM 3 1493 false Mananjary Airport
+BESIDE FMSR 65 1299 false Morombe Airport
+BESIDE FMST 13 1990 false Toliara Airport
+BESIDE FNLB 9 1521 false Lobito Airport
+BESIDE FNPA 21 1008 false Porto Amboim Airport
+BESIDE FNSU 19 956 false Sumbe Airport
+BESIDE FOOG 8 1900 false Port Gentil International Airport
+BESIDE FOOH 10 1611 false Omboue Hospital Airport
+BESIDE FOOL 0 3000 false Libreville Leon M'ba International Airport
+BESIDE FPST 3 2228 false São Tomé International Airport
+BESIDE FQBR 3 2397 false Beira International Airport
+BESIDE FQIN 10 1495 false Inhambane Airport
+BESIDE FQLU 3 1505 false Lumbo Airport
+BESIDE FQQL 50 1802 false Quelimane Airport
+BESIDE FQVL 29 1467 false Vilankulo Airport
+BESIDE LFNN 13 711 false Narbonne Airfield
+BESIDE FR-0320 0 653 false Luçon - Chasnais Aerodrome
+BESIDE FR-0436 17 338 false Val-de-Reuil Ultralight Airfield
+BESIDE FR-0441 1 234 false Frossay Ultralight Airfield
+BESIDE FR-0584 5 211 false domaine Aliso Rossi Airfield
+BESIDE FR-0615 10 499 false Saint Estèphe Airfield
+BESIDE FR-0642 2 208 false Sames Airfield
+BESIDE FR-0657 2 335 false Benesse Maremne Airfield
+BESIDE FR-0821 9 258 false Sète ULM Airfield
+BESIDE FR-0860 9 364 false Mont Saint Michel Airfield
+BESIDE FR-0962 4 513 false St Brévin les Pins Airfield
+BESIDE FR-1047 11 307 false Luçon Airfield
+BESIDE FR-1117 9 205 false Saint Brévin les Pins Airfield
+BESIDE FR-1130 7 581 false Fréjus Ultralight Airfield
+BESIDE FSAL 14 1213 false Alphonse Airport
+BESIDE FSDR 9 1380 false Desroches Airport
+BESIDE FSFA 14 924 false Farquhar Airport
+BESIDE FSIA 5 2992 false Seychelles International Airport
+BESIDE FSPP 14 1404 false Praslin Island Airport
+BESIDE FYOG 17 1611 false Oranjemund Airport
+BESIDE GB-0150 5 382 false Knockrome Airstrip
+BESIDE GB-1280 3 610 false Bognor Regis Lec Airfield
+BESIDE GCFV 1 3402 false Fuerteventura Airport
+BESIDE GCLP 2 3099 false Gran Canaria Airport
+BESIDE GCRR 3 2401 false César Manrique-Lanzarote Airport
+BESIDE SOOK 4 1107 false Kourou Airport
+BESIDE GLMR 33 1827 false Spriggs Payne Airport
+BESIDE GLRB 1 3346 false Roberts International Airport
+BESIDE GMMH 4 3003 false Dakhla Airport
+BESIDE GMMP 3 2442 false Kenitra Air Base
+BESIDE GMTN 1 3288 false Sania Ramel Airport
+BESIDE GMTT 9 3501 false Tangier Ibn Battuta Airport
+BESIDE GNU 3 1006 false Goodnews Airport
+BESIDE GOGS 3 2003 false Cap Skirring Airport
+BESIDE GOOK 15 1590 false Kaolack Airport
+BESIDE GOSS 2 1897 false Saint Louis Airport
+BESIDE GQNO 1 3401 false Nouakchott–Oumtounsy International Airport
+BESIDE GQPP 1 2423 false Nouadhibou International Airport
+BESIDE HCMC 4 1098 false Candala Airport
+BESIDE HCMK 10 3702 false Kismayo Airport
+BESIDE HCMM 3 3186 false Aden Adde International Airport
+BESIDE HDAM 5 3142 false Djibouti-Ambouli Airport
+BESIDE HE11 2 1999 false Badr El Din Airport
+BESIDE HE19 4 1996 false As Sallum Airport
+BESIDE HE20 13 2394 false Gabal El Zeit Airport
+BESIDE HE21 17 2150 false Ras Shukeir Airport
+BESIDE HE30 3 2761 false Kawm Ushim Airport
+BESIDE HE32 51 2768 false Al Mansurah Airbase
+BESIDE HE34 27 2693 false Kibrit Airport
+BESIDE HE35 4 2964 false Abu Suwayr Air Base
+BESIDE HE39 139 3009 false As Salihiyah Airport
+BESIDE HE42 11 2759 false Quesna Airport
+BESIDE HEGN 1 4010 false Hurghada International Airport
+BESIDE HEGO 10 1609 false El Gouna Private Airport
+BESIDE HEGS 3 2882 false Jiyanklis Air Base
+BESIDE HEIS 7 3208 false Al Ismailiyya Air Base
+BESIDE HEPS 1 2347 false Port Said International Airport
+BESIDE HETR 5 2997 false At Tur Airport
+BESIDE HHSB 6 3515 false Assab International Airport
+BESIDE HKLU 5 927 false Manda Airport
+BESIDE HL58 none -0 1028
+BESIDE HL64 6 995 false Benghazi Aviation Club Airport
+BESIDE HL80 9 2097 false Sidra Airport
+BESIDE HLLM 3 3354 false Mitiga International Airport
+BESIDE HLMB 7 2217 false Marsa al Brega Airport
+BESIDE HLMS 3 3400 false Misrata International Airport
+BESIDE HLNF 22 1918 false Ras Lanuf Airport
+BESIDE HLZU 16 1744 false Zuetina Airport
+BESIDE HLZW 37 1807 false Zuwarah International Airport
+BESIDE ID-0340 21 2129 false Tabing Airport
+BESIDE ID-AHI 2 1056 false Mina Wanam Airport
+BESIDE WIEB 44 1569 false Mentawai Airport
+BESIDE VANM 0 3697 false Navi Mumbai International Airport
+BESIDE IT-0129 none -0 443
+BESIDE LION 2 1199 false Dominio di Bagnoli Airfield
+BESIDE K09J 0 1132 false Jekyll Island Airport
+BESIDE K0B8 0 715 false Elizabeth Field
+BESIDE K0R3 1 1524 false Abbeville Chris Crusta Memorial Airport
+BESIDE K1B2 215 1133 false Katama Airpark
+BESIDE K1L0 0 1570 false Port of South Louisiana Executive Regional Airport
+BESIDE K28J 0 1829 false Palatka Municipal - Lt. Kay Larkin Field
+BESIDE K2IS 1 1799 false Airglades Airport
+BESIDE K2R1 18 915 false Le Maire Memorial Airport
+BESIDE K2S9 1 916 false Willapa Harbor Airport
+BESIDE K31E 1 1119 false Eagles Nest Airport
+BESIDE K33N 2 1281 false Delaware Airpark
+BESIDE K3R2 1 1312 false Le Gros Memorial Airport
+BESIDE K3R7 1 1524 false Jennings Airport
+BESIDE K40J 1 1528 false Perry-Foley Airport
+BESIDE K4J6 30 1528 false St Marys Airport
+BESIDE K4R3 1 1525 false Jackson Municipal Airport
+BESIDE K4R7 2 1524 false Eunice Airport
+BESIDE K4R9 1 915 false Dauphin Island Airport
+BESIDE K4S1 2 975 false Gold Beach Municipal Airport
+BESIDE K54T 1 1535 false RWJ Airpark
+BESIDE K55J 1 1616 false Fernandina Beach Municipal Airport
+BESIDE K5R2 0 1067 false Ocean Springs Airport
+BESIDE K60J 1 1280 false Odell Williamson Municipal Airport
+BESIDE K66Y 0 1158 false Diamondhead Airport
+BESIDE K6S2 1 914 false Florence Municipal Airport
+BESIDE K7W6 2 1525 false Hyde County Airport
+BESIDE K82J 9 983 false Roscoe Field
+BESIDE KAAF 0 1654 false Apalachicola Regional Airport
+BESIDE KACK 1 1921 false Nantucket Memorial Airport
+BESIDE KACZ 2 1266 false Henderson Field
+BESIDE KANP 1 763 false Lee Airport
+BESIDE KAPC 1 1807 false Napa County Airport
+BESIDE KAPF 0 2012 false Naples Municipal Airport
+BESIDE KAPG 0 2438 false Phillips Army Air Field
+BESIDE KARA 1 2439 false Acadiana Regional Airport
+BESIDE KARW 2 1047 false Beaufort Executive Airport
+BESIDE KASD 5 1525 false Slidell Airport
+BESIDE KAST 0 1766 false Astoria Regional Airport
+BESIDE KBCT 0 1913 false Boca Raton Airport
+BESIDE KBDR 1 1451 false Igor I Sikorsky Memorial Airport
+BESIDE KBFI 1 3050 false King County International Airport - Boeing Field
+BESIDE KBFM 0 2932 false Mobile Downtown Airport
+BESIDE KBHB 1 1585 false Hancock County-Bar Harbor Airport
+BESIDE KBIX 0 2326 false Keesler Air Force Base
+BESIDE KBMT 0 1219 false Beaumont Municipal Airport
+BESIDE KBOS 2 3079 false Boston Logan International Airport
+BESIDE KBPT 0 2058 false Jack Brooks Regional Airport
+BESIDE KBQK 0 2439 false Brunswick Golden Isles Airport
+BESIDE KBRO 0 2255 false Brownsville South Padre Island International Airport
+BESIDE KBWC 0 1270 false Brawley Municipal Airport
+BESIDE KBYY 2 1557 false Bay City Regional Airport
+BESIDE KC83 1 1372 false Byron Airport
+BESIDE KCCR 1 1524 false Buchanan Field
+BESIDE KCDK 2 702 false George T Lewis Airport
+BESIDE KCGC 1 1388 false Crystal River Airport
+BESIDE KCGE 1 1365 false Cambridge Dorchester Airport
+BESIDE KCGS 0 908 false College Park Airport
+BESIDE KCHS 0 2744 false Charleston International Airport
+BESIDE KCL 1 671 false Chignik Lagoon Airport
+BESIDE KCLR 2 1043 false Cliff Hatfield Memorial Airport
+BESIDE KCOF 1 2746 false Patrick Space Force Base
+BESIDE KCOI 0 1098 false Merritt Island Airport
+BESIDE KCPK 0 1676 false Chesapeake Regional Airport
+BESIDE KCQX 1 915 false Chatham Municipal Airport
+BESIDE KCRE 1 1828 false Grand Strand Airport
+BESIDE KCRG 0 1222 false Jacksonville Executive at Craig Airport
+BESIDE KCRP 0 2289 false Corpus Christi International Airport
+BESIDE KCTY 4 1526 false Cross City Airport
+BESIDE KCWF 2 3262 false Chennault International Airport
+BESIDE KCXL 0 1427 false Calexico International Airport
+BESIDE KDAA 2 1652 false Davison Army Air Field
+BESIDE KDAB 1 3200 false Daytona Beach International Airport
+BESIDE KDCA 0 2185 false Ronald Reagan Washington National Airport
+BESIDE KDOV 1 3933 false Dover Civil Air Terminal/Dover Air Force Base
+BESIDE KDTS 0 1524 false Destin Executive Airport
+BESIDE KDVO 1 1007 false Marin County Airport - Gnoss Field
+BESIDE KDYB 4 1524 false Summerville Airport
+BESIDE KEB none -0 564
+BESIDE KECG 1 2200 false Elizabeth City Regional Airport & Coast Guard Air Station
+BESIDE KEDE 0 1829 false Northeastern Regional Airport
+BESIDE KEDG 1 519 false Weide (Aberdeen Proving Ground) Army Heliport
+BESIDE KEFD 2 2743 false Ellington Airport
+BESIDE KEKA 1 918 false Murray Field
+BESIDE KEPM 2 1220 false Eastport Municipal Airport
+BESIDE KESN 0 1676 false Easton Airport / Newnam Field
+BESIDE KETC 1 1219 false Tarboro Edgecombe Airport
+BESIDE KEVB 0 1480 false New Smyrna Beach Municipal Airport
+BESIDE KEWN 1 1967 false Coastal Carolina Regional Airport
+BESIDE KEWR 1 3353 false Newark Liberty International Airport
+BESIDE KEYW 0 1547 false Key West International Airport
+BESIDE KF45 1 1311 false North Palm Beach County General Aviation Airport
+BESIDE KF47 0 1018 false St George Island Airport
+BESIDE KF72 1 952 false Franklin Field
+BESIDE KFAF 0 922 false Felker Army Air Field
+BESIDE KFFA 0 914 false First Flight Airport
+BESIDE KFKN 0 1517 false Franklin Regional Airport
+BESIDE KFLL 0 2743 false Fort Lauderdale Hollywood International Airport
+BESIDE KFMY 1 1953 false Page Field
+BESIDE KFOK 0 2744 false Francis S Gabreski Airport
+BESIDE KFPR 0 1979 false Treasure Coast International Airport
+BESIDE KFXE 1 1829 false Fort Lauderdale Executive Airport
+BESIDE KFYJ 1 1524 false Middle Peninsula Regional Airport
+BESIDE KGAO 1 1982 false South Lafourche Leonard Miller Jr Airport
+BESIDE KGED 0 1676 false Delaware Coastal Airport
+BESIDE KGGE 3 1830 false Georgetown County Airport
+BESIDE KGHG 1 1189 false Marshfield Municipal George Harlow Field
+BESIDE KGLS 1 1829 false Scholes International At Galveston Airport
+BESIDE KGON 0 1524 false Groton New London Airport
+BESIDE KGPT 0 2744 false Gulfport Biloxi International Airport
+BESIDE VDTI 6 3996 false Techo International Airport
+BESIDE KHAF 1 1524 false Half Moon Bay Airport
+BESIDE KHDC 0 1982 false Hammond Northshore Regional Airport
+BESIDE KHFD 0 1346 false Hartford Brainard Airport
+BESIDE KHOU 0 2317 false William P. Hobby Airport
+BESIDE KHPY 0 1321 false Baytown Airport
+BESIDE KHQM 1 1524 false Bowerman Airport
+BESIDE KHRL 1 2865 false Valley International Airport
+BESIDE KHRT 0 2926 false Hurlburt Field
+BESIDE KHSA 1 2590 false Stennis International Airport
+BESIDE KHSE 1 915 false Billy Mitchell Airport
+BESIDE KHST 1 3414 false Homestead Air Reserve Base
+BESIDE KJPX 0 1297 false Town of East Hampton Airport
+BESIDE KHUM 1 1984 false Houma Terrebonne Airport
+BESIDE KHVN 0 1707 false Tweed New Haven Airport
+BESIDE KHWD 1 1736 false Hayward Executive Airport
+BESIDE KHWO 1 1056 false North Perry Airport
+BESIDE KHXD 2 1524 false Hilton Head Airport
+BESIDE KHYA 0 1653 false Cape Cod Gateway Airport
+BESIDE KHYW 2 1341 false Conway Horry County Airport
+BESIDE KHZR 1 1525 false False River Regional Airport
+BESIDE KILM 1 2443 false Wilmington International Airport
+BESIDE KIMM 2 1524 false Immokalee Regional Airport
+BESIDE KINF 0 1524 false Inverness Airport
+BESIDE KIPL 1 1618 false Imperial County Airport
+BESIDE KJAC 20 1923 false Jackson Hole Airport
+BESIDE KJAX 1 3048 false Jacksonville International Airport
+BESIDE KJFK 1 4444 false John F. Kennedy International Airport
+BESIDE KJGG 2 977 false Williamsburg Jamestown Airport
+BESIDE KJKA 1 2122 false Jack Edwards National Airport
+BESIDE KJZI 2 1631 false Charleston Executive Airport
+BESIDE KKLS 0 1338 false Southwest Washington Regional Airport
+BESIDE KL06 2 934 false Furnace Creek Airport
+BESIDE KL09 3 994 false Stovepipe Wells Airport
+BESIDE KL31 1 916 false St. Tammany Regional Airport
+BESIDE KL38 1 1525 false Louisiana Regional Airport
+BESIDE KL83 1 914 false Thibodaux Municipal Airport
+BESIDE KLBX 1 2133 false Texas Gulf Coast Regional Airport
+BESIDE KLCH 1 1981 false Lake Charles Regional Airport
+BESIDE KLDJ 2 1262 false Linden Airport
+BESIDE KLFI 3 3048 false Langley Air Force Base
+BESIDE KLFT 1 2438 false Lafayette Regional Airport
+BESIDE KLGA 0 2134 false LaGuardia Airport
+BESIDE KLGB 1 3048 false Long Beach International Airport
+BESIDE KLHW 1 1981 false MidCoast Regional Airport at Wright Army Airfield
+BESIDE KLNA 1 1063 false Palm Beach County Park Airport
+BESIDE KLRO 0 1128 false Mount Pleasant Regional Airport Faison Field
+BESIDE KLVJ 1 1315 false Pearland Regional Airport
+BESIDE KMCF 0 3481 false MacDill Air Force Base
+BESIDE KMFV 0 1524 false Accomack County Airport
+BESIDE KMIA 1 3967 false Miami International Airport
+BESIDE KMJD 1 1524 false Picayune Municipal Airport
+BESIDE KMKY 0 1524 false Marco Island Executive Airport
+BESIDE KMLB 2 3103 false Melbourne Orlando International Airport
+BESIDE KMM 12 594 false Kimaam Airport
+BESIDE KMQI 0 1312 false Dare County Regional Airport
+BESIDE KMRH 1 1525 false Michael J. Smith Field
+BESIDE KMSY 1 3080 false Louis Armstrong New Orleans International Airport
+BESIDE KMTH 13 1527 false Florida Keys Marathon International Airport
+BESIDE KMTN 3 2133 false Martin State Airport
+BESIDE KMTP 0 989 false Montauk Airport
+BESIDE KMYR 0 2897 false Myrtle Beach International Airport
+BESIDE KN06 8 968 false Laurel Airport
+BESIDE KN12 2 910 false Lakewood Airport
+BESIDE KN14 2 1066 false Flying W Airport
+BESIDE KN73 3 878 false Red Lion Airport
+BESIDE KNBC 0 3719 false Beaufort MCAS - Merritt Field
+BESIDE KNBG 1 3048 false New Orleans NAS JRB/Alvin Callender Field
+BESIDE KNBJ 1 1524 false Naval Outlying Field Barin
+BESIDE KNCA 3 1562 false MCAS New River / McCutcheon Field
+BESIDE KNDY none -0 1277
+BESIDE KNEW 0 2097 false Lakefront Airport
+BESIDE KNFE 0 2439 false Fentress Naval Auxiliary Landing Field
+BESIDE KNGP 0 2439 false Naval Air Station Corpus Christi Truax Field
+BESIDE KNGU 0 2551 false Norfolk Naval Station (Chambers Field)
+BESIDE KNGW 0 1522 false Cabaniss Field Naval Outlying Landing Field
+BESIDE KNHK 1 3596 false Patuxent River Naval Air Station (Trapnell Field)
+BESIDE KNHU 1 520 false Norfolk Ns
+BESIDE KNIP 1 2744 false Jacksonville Naval Air Station (Towers Field)
+BESIDE KNJK 8 2897 false El Centro NAF Airport (Vraciu Field)
+BESIDE KNJM 2 1172 false Marine Corps Auxiliary Landing Field Bogue
+BESIDE KNKT 8 2737 false Cherry Point MCAS / Cunningham Field/
+BESIDE KNOW 0 1372 false Port Angeles Cgas Airport
+BESIDE KNPA 1 2439 false Naval Air Station Pensacola Forrest Sherman Field
+BESIDE KNQI 0 2438 false Kingsville Naval Air Station
+BESIDE KNQX 0 3048 false Naval Air Station Key West/Boca Chica Field
+BESIDE KNRB 1 2439 false Naval Station Mayport / Admiral David L McDonald Field
+BESIDE KNRS 0 1523 false Naval Outlying Field Imperial Beach (Ream Field)
+BESIDE KNTD 3 3384 false Point Mugu Naval Air Station (Naval Base Ventura Co)
+BESIDE KNTU 0 3658 false Oceana Naval Air Station
+BESIDE KNUI 1 1524 false Naval Outlying Landing Field Webster
+BESIDE KNUQ 0 2803 false Moffett Federal Airfield
+BESIDE KNUW 3 2439 false Whidbey Island Naval Air Station (Ault Field)
+BESIDE KNWL 1 1470 false Waldron Field Naval Outlying Landing Field
+BESIDE KNYG 1 1296 false Quantico Marine Corps Airfield / Turner Field
+BESIDE KNZY 2 2439 false North Island Naval Air Station-Halsey Field
+BESIDE KO08 1 925 false Colusa County Airport
+BESIDE KO20 2 1174 false Kingdon Airpark
+BESIDE KO88 0 1280 false Rio Vista Municipal Airport
+BESIDE KOAK 1 3207 false Oakland San Francisco Bay Airport
+BESIDE KOBE 1 1524 false Okeechobee County Airport
+BESIDE KOBI 2 1007 false Woodbine Municipal Airport
+BESIDE KOCW 1 1524 false Warren Field
+BESIDE KOKB 1 827 false Oceanside Municipal Airport
+BESIDE KOMN 1 1221 false Ormond Beach Municipal Airport
+BESIDE KONX 0 1677 false Currituck County Regional Airport
+BESIDE KOPF 0 2439 false Miami-Opa Locka Executive Airport
+BESIDE KOQU 1 2134 false Quonset State Airport
+BESIDE KORF 1 2743 false Norfolk International Airport
+BESIDE KORG 1 1676 false Orange County Airport
+BESIDE KORS 4 884 false Orcas Island Airport
+BESIDE KOTH 3 1823 false Southwest Oregon Regional Airport
+BESIDE KOWD 0 1221 false Norwood Memorial Airport
+BESIDE KOXB 1 1242 false Ocean City Municipal Airport
+BESIDE KOXR 1 1814 false Oxnard Airport
+BESIDE KPAM 2 3081 false Tyndall Air Force Base
+BESIDE KPAO 1 744 false Palo Alto Airport
+BESIDE KDJT 0 3048 false President Donald J. Trump International Airport
+BESIDE KPDX 0 3353 false Portland International Airport
+BESIDE KPFC 0 567 false Pacific City State Airport
+BESIDE KPGD 1 2192 false Punta Gorda Airport
+BESIDE KPGV 1 2187 false Pitt-Greenville Airport
+BESIDE KPHF 0 2439 false Newport News Williamsburg International Airport
+BESIDE KPHH 3 915 false Robert F Swinnie Airport
+BESIDE KPHK 1 1255 false Palm Beach County Glades Airport
+BESIDE KPHL 1 3658 false Philadelphia International Airport
+BESIDE KPIE 0 2966 false St. Petersburg Clearwater International Airport
+BESIDE KPIL 3 2439 false Port Isabel Cameron County Airport
+BESIDE KPKV 2 1525 false Calhoun County Airport
+BESIDE KPMP 0 1499 false Pompano Beach Airpark
+BESIDE KPMZ 0 1676 false Plymouth Municipal Airport
+BESIDE KPQL 1 1982 false Trent Lott International Airport
+BESIDE KPSX 2 1524 false Palacios Municipal Airport
+BESIDE KPTN 2 1645 false Harry P Williams Memorial Airport
+BESIDE KPVC 2 1067 false Provincetown Municipal Airport
+BESIDE KPVD 1 2652 false Rhode Island T. F. Green International Airport
+BESIDE KPVG 1 1631 false Hampton Roads Executive Airport
+BESIDE KPWM 1 2195 false Portland International Jetport
+BESIDE KRAS 0 1061 false Mustang Beach Airport
+BESIDE KRKD 1 1650 false Knox County Regional Airport
+BESIDE KRKP 1 1709 false Aransas County Airport
+BESIDE KRNT 0 1641 false Renton Municipal Airport
+BESIDE KRSW 1 3657 false Southwest Florida International Airport
+BESIDE KSAC 2 1677 false Sacramento Executive Airport
+BESIDE KSAN 0 2865 false San Diego International Airport
+BESIDE KSAS 5 1524 false Salton Sea Airport
+BESIDE KSAV 1 2850 false Savannah Hilton Head International Airport
+BESIDE KSBA 1 1845 false Santa Barbara Municipal Airport
+BESIDE KSBY 0 2317 false Salisbury Ocean City Wicomico Regional Airport
+BESIDE KSCK 0 3123 false Stockton Metropolitan Airport
+BESIDE KSFB 1 3353 false Orlando Sanford International Airport
+BESIDE KSFO 0 3618 false San Francisco International Airport
+BESIDE KSGJ 0 2439 false Northeast Florida Regional Airport
+BESIDE KSJC 2 3353 false Mineta San Jose International Airport
+BESIDE KSLI 0 2439 false Los Alamitos Army Air Field
+BESIDE KSMF 1 2623 false Sacramento International Airport
+BESIDE KSNA 2 1737 false John Wayne Orange County International Airport
+BESIDE KSPB 0 1554 false Scappoose Industrial Airpark
+BESIDE KSPG 2 1121 false Albert Whitted Airport
+BESIDE KSQL 1 799 false San Carlos Airport
+BESIDE KSRQ 0 2896 false Sarasota Bradenton International Airport
+BESIDE KSSI 1 1702 false St Simons Island Airport
+BESIDE KSUA 0 1776 false Witham Field
+BESIDE KSUT 3 1678 false Cape Fear Regional Jetport / Howie Franklin Field Airport
+BESIDE KSUU 1 3353 false Travis Air Force Base
+BESIDE KSVN 1 3467 false Hunter Army Air Field
+BESIDE KT00 0 915 false Chambers County Airport
+BESIDE KT05 2 975 false Charles R Johnson Airport
+BESIDE KT41 0 1269 false La Porte Municipal Airport
+BESIDE KT69 1 1318 false Alfred C 'Bubba' Thomas Airport
+BESIDE KT90 5 1097 false Chambers County Winnie Stowell Airport
+BESIDE KTAN 1 1067 false Taunton Municipal King Field
+BESIDE KTEB 0 2133 false Teterboro Airport
+BESIDE KTFP 1 1524 false Ingleside Regional Airport
+BESIDE KTGI 1 740 false Tangier Island Airport
+BESIDE KTIX 0 2231 false Space Coast Regional Airport
+BESIDE KTLH 1 2438 false Tallahassee International Airport
+BESIDE KTMB 1 1828 false Miami Executive Airport
+BESIDE KTMK 0 1524 false Tillamook Airport
+BESIDE KTNT 0 3200 false Dade Collier Training and Transition Airport
+BESIDE KTPA 1 3353 false Tampa International Airport
+BESIDE KTPF 1 1092 false Peter O Knight Airport
+BESIDE KTRM 2 2591 false Jacqueline Cochran Regional Airport
+BESIDE KTTD 0 1646 false Portland Troutdale Airport
+BESIDE KTTS 0 4573 false Space Florida Launch and Landing Facility
+BESIDE KUXL 1 1524 false Southland Field
+BESIDE KVAY 1 1183 false South Jersey Regional Airport
+BESIDE KVDF 0 1524 false Tampa Executive Airport
+BESIDE KVNC 0 1719 false Venice Municipal Airport
+BESIDE KVPS 0 3659 false Destin-Fort Walton Beach Airport
+BESIDE KVRB 1 2229 false Vero Beach Regional Airport
+BESIDE KVUO 0 998 false Pearson Field
+BESIDE KW41 0 731 false Crisfield-Somerset County Airport
+BESIDE KW94 0 1530 false Camp Peary Landing Strip
+BESIDE KW95 0 914 false Ocracoke Island Airport
+BESIDE KWAL 0 2666 false Wallops Flight Facility Airport
+BESIDE KWWD 0 1601 false Cape May County Airport
+BESIDE KX10 12 1051 false Belle Glade State Municipal Airport
+BESIDE KX13 0 1219 false Carrabelle Thompson Airport
+BESIDE KX14 1 1602 false La Belle Municipal Airport
+BESIDE KX21 1 922 false Arthur Dunn Air Park
+BESIDE KX26 1 1226 false Sebastian Municipal Airport
+BESIDE KX50 0 1329 false Massey Ranch Airpark
+BESIDE KX51 0 1219 false Miami Homestead General Aviation Airport
+BESIDE KX58 1 1921 false Indiantown Airport
+BESIDE KX59 3 1220 false Valkaria Airport
+BESIDE KXFL 1 1676 false Flagler Executive Airport
+BESIDE KXMR 0 3048 false Cape Canaveral SFS Skid Strip
+BESIDE L36 0 800 false Rio Linda Airport
+BESIDE L52 1 708 false Oceano County Airport
+BESIDE LA30 none -0 155
+BESIDE LA32 none -0 916
+BESIDE LA41 14 823 false Dupuis Airport
+BESIDE LA42 none -0 937
+BESIDE LA46 3 1066 false Omni Airport
+BESIDE LA90 none -0 670
+BESIDE LCLK 1 2994 false Larnaca International Airport
+BESIDE LCPH 19 2707 false Paphos International Airport
+BESIDE LEAL 2 2993 false Alicante-Elche Miguel Hernández Airport
+BESIDE LEAM 4 3200 false Almería Airport
+BESIDE LEAP 0 804 false Ampuriabrava Airfield
+BESIDE LEBL 1 3357 false Josep Tarradellas Barcelona-El Prat Airport
+BESIDE LEIB 5 2799 false Ibiza Airport
+BESIDE LELC 3 2304 false San Javier Airport
+BESIDE LEMG 1 3197 false Málaga-Costa del Sol Airport
+BESIDE LEPA 2 3272 false Palma de Mallorca Airport
+BESIDE LESO 2 1755 false San Sebastián Airport
+BESIDE LEXJ 1 2321 false Seve Ballesteros-Santander Airport
+BESIDE LFAC 3 1530 false Calais Marck Airport
+BESIDE LFAT 1 1854 false Le Touquet-Côte d'Opale Airport
+BESIDE LFCY 1 1254 false Royan-Médis Airport
+BESIDE LFEY 0 1223 false Île d'Yeu Airport
+BESIDE LFJI 1 769 false Aérodrome de Marennes - Le Bournet
+BESIDE LFKB 2 2523 false Bastia-Poretta International airport
+BESIDE LFKF 1 2482 false Figari Sud-Corse Airport
+BESIDE LFKJ 21 2292 false Ajaccio Napoléon Bonaparte airport
+BESIDE LFKO 0 1400 false Propriano Airport
+BESIDE LFKS 2 2621 false Solenzara (BA 126) Air Base
+BESIDE LFMD 57 1591 false Cannes Mandelieu Airport
+BESIDE LFML 2 3497 false Marseille Provence Airport
+BESIDE LFMN 2 2965 false Nice-Côte d'Azur Airport
+BESIDE LFMT 2 2601 false Montpellier-Méditerranée Airport
+BESIDE LFMU 0 2000 false Béziers Vias airport
+BESIDE LFRF 2 961 false Granville Airport
+BESIDE LFRW 28 879 false Avranches Le Val-Saint-Père Airfield
+BESIDE LFRZ 3 2407 false Saint-Nazaire-Montoir Airport
+BESIDE LFTH 2 2119 false Toulon-Hyères Airport
+BESIDE LFVM 6 1004 false Miquelon Airport
+BESIDE LFVP 2 1803 false Saint-Pierre Pointe-Blanche Airport
+BESIDE LG54 0 2419 false Tympaki Air Base
+BESIDE LG55 23 1030 false Triodos Airfield
+BESIDE LGAD 12 3132 false Andravida Air Base
+BESIDE LGAL 0 2587 false Alexandroupoli Democritus Airport
+BESIDE LGAX 2 1817 false Alexandria (Gidas) Airfield
+BESIDE LGBL 4 2760 false Nea Anchialos National Airport
+BESIDE LGEL 3 2719 false Elefsis Air Base
+BESIDE LGEP 1 1016 false Epitalion Airfield
+BESIDE LGHI 3 1509 false Chios Island National Airport
+BESIDE LGKF 7 2430 false Kefalonia International Airport "Anna Pollatou"
+BESIDE LGKL 109 3015 false Kalamata Airport
+BESIDE LGKP 38 2399 false Karpathos Airport
+BESIDE LGKR 0 2374 false Corfu Ioannis Kapodistrias International Airport
+BESIDE LGKS 4 981 false Kasos Airport
+BESIDE LGKV 0 3003 false Kavala Alexander the Great International Airport
+BESIDE LGLE 21 1009 false Leros Airport
+BESIDE LGLM 2 3005 false Limnos Airport
+BESIDE LGMG 1 1201 false Megara Air Base
+BESIDE LGMT 7 2406 false Mytilene International Airport
+BESIDE LGPZ 7 2899 false Aktion National Airport
+BESIDE LGRP 5 3303 false Rhodes International Airport "Diagoras"
+BESIDE LGRX 6 3356 false Patras Araxos Agamemnon Airport
+BESIDE LGSK 4 1631 false Skiathos Island National Airport
+BESIDE LGSM 3 2044 false Samos Airport
+BESIDE LGSY 22 2994 false Skiros Airport
+BESIDE LGTS 7 3488 false Thessaloniki Macedonia International Airport
+BESIDE LGZA 12 2237 false Zakynthos International Airport "Dionysios Solomos"
+BESIDE LIBP 142 2412 false Abruzzo Airport
+BESIDE LIBR 5 2900 false Brindisi Airport
+BESIDE LICC 4 2437 false Catania-Fontanarossa Airport
+BESIDE LICD 3 1803 false Lampedusa Airport
+BESIDE LICJ 3 3265 false Falcone–Borsellino Airport
+BESIDE LICR 3 1864 false Reggio Calabria Airport
+BESIDE LICT 1 2696 false Vincenzo Florio Airport Trapani-Birgi
+BESIDE LIDL 1 653 false Legnago Airfield
+BESIDE LIDR 7 1203 false Ravenna Airport
+BESIDE LIDV 10 1167 false Prati Vecchi d'Aguscello Airfield
+BESIDE LIEE 2 2793 false Cagliari Elmas Airport
+BESIDE LIEO 0 2740 false Olbia Costa Smeralda Airport
+BESIDE LIET 4 1242 false Tortolì Airport
+BESIDE LILQ 8 711 false Massa Cinquale Municipal Airfield
+BESIDE LIMJ 2 2921 false Genoa Cristoforo Colombo Airport
+BESIDE LIPC 3 3051 false Cervia Air Base
+BESIDE LIPF 71 965 false Ferrara-San Luca Airfield
+BESIDE LIPQ 4 2999 false Trieste Airport
+BESIDE LIPR 3 2993 false Federico Fellini International Airport
+BESIDE LIPU 5 1113 false Padova Gino Allegri Airfield
+BESIDE LIPV 0 994 false Venice-Lido Giovanni Nicelli Airfield
+BESIDE LIPY 1 2963 false Marche Airport
+BESIDE LIPZ 2 3305 false Venice Marco Polo Airport
+BESIDE LIQG 1 1015 false Cecina Airfield
+BESIDE LIRE 200 2476 false Pratica di Mare Air Base
+BESIDE LIRF 1 3909 false Rome–Fiumicino Leonardo da Vinci International Airport
+BESIDE LIRJ 7 947 false Marina di Campo Airport
+BESIDE LIRM 84 2992 false Grazzanise Air Base
+BESIDE LIRP 2 2990 false Pisa International Airport
+BESIDE LIRS 3 2992 false Grosseto Corrado Baccarini Air Base / Grosseto Airport
+BESIDE LJPZ 1 1204 false Portorož Airport
+BESIDE LL59 1 2398 false Palmahim Air Base
+BESIDE LLBO 8 749 false Habonim Airfield
+BESIDE LLEY 3 1208 false Ein Yahav Airfield
+BESIDE LLHA 74 1262 false Uri Michaeli Haifa International Airport
+BESIDE LLMZ 8 1192 false Bar Yehuda Airfield
+BESIDE LPAR 7 2991 false Alverca Air Base
+BESIDE LPAV 236 1400 false São Jacinto Airfield
+BESIDE LPFR 2 2488 false Faro - Gago Coutinho International Airport
+BESIDE LPMT 3 2440 false Montijo Air Base
+BESIDE LPOV 1 2427 false Ovar Air Base
+BESIDE LPPM 1 858 false Portimão Airport
+BESIDE LS70 5 1181 false Lake Air Service-Pine Island Airport
+BESIDE LS88 none -0 618
+BESIDE LTAS 2 1874 false Zonguldak Çaycuma Airport
+BESIDE LTBD 119 1406 false Aydın Çıldır Airport
+BESIDE LTBH 2 2350 false Çanakkale Airport
+BESIDE LTBL 1 2995 false Çiğli Airbase
+BESIDE LTBP 4 1399 false Yalova Air Base
+BESIDE LTBS 4 3001 false Dalaman International Airport
+BESIDE LTBW 3 617 false İstanbul Hezarfen Airfield
+BESIDE LTCB 2 2988 false Ordu–Giresun Airport
+BESIDE LTCM 5 1979 false Sinop Airport
+BESIDE LTFA 143 3034 false Kaklıç Airport
+BESIDE LTFB 2 1570 false Selçuk Efes Airport
+BESIDE LTFE 5 2990 false Milas Bodrum International Airport
+BESIDE LTFG 2 1998 false Gazipaşa-Alanya Airport
+BESIDE LTFH 3 2983 false Samsun-Çarşamba Airport
+BESIDE LTFK 11 2145 false Gökçeada Airport
+BESIDE LTFO 2 2997 false Rize–Artvin Airport
+BESIDE LXGB 0 1762 false Gibraltar Airport
+BESIDE LYTV 2 2497 false Tivat Airport
+BESIDE MBGT 6 1935 false JAGS McCartney International Airport
+BESIDE MBNC 11 1287 false North Caicos Airport
+BESIDE MBPV 2 2315 false Providenciales International Airport
+BESIDE MBSC 1 1831 false South Caicos Airport
+BESIDE MDBH 44 3003 false Maria Montez International Airport
+BESIDE MDCR 5 1504 false Cabo Rojo Airport
+BESIDE MDJB 6 1649 false La Isabela International Airport
+BESIDE MDPC 1 3110 false Punta Cana International Airport
+BESIDE MDPP 4 3082 false Gregorio Luperon International Airport
+BESIDE MDSD 0 3355 false Las Américas International Airport
+BESIDE ME2 2 899 false Cutler Regional Airport
+BESIDE ME55 4 460 false Vinalhaven Airport
+BESIDE MGPB 3 2696 false Puerto Barrios Airport
+BESIDE MGSJ 11 2019 false San José Airport
+BESIDE MHLC 4 3013 false Golosón International Airport
+BESIDE MHNJ 5 1226 false La Laguna Airport
+BESIDE MHRO 14 2248 false Juan Manuel Gálvez International Airport
+BESIDE MHTE 3 1345 false Tela Airport
+BESIDE MHTJ 3 1067 false Trujillo Airport
+BESIDE MKJP 1 2719 false Norman Manley International Airport
+BESIDE MKJS 2 2659 false Sangster International Airport
+BESIDE MKKJ 6 1048 false Ken Jones Airport
+BESIDE MKTP 4 1303 false Tinson Pen Airport
+BESIDE MMCD 75 1399 false Isla Cedros Airport
+BESIDE MM22 8 2070 false La Pesca Airport
+BESIDE MM30 4 1308 false El Tapacal Airport
+BESIDE MM31 1 1423 false Fausto Vega Santander Airport
+BESIDE MMPD 65 2311 false Base Nº7 de la Fuerza Aérea Mexicana (Gustavo G. León González)
+BESIDE MM48 9 1522 false Ciudad Pemex Airport
+BESIDE MM54 3 1248 false Rancho Marina Vieja Airport
+BESIDE MMAA 10 3299 false General Juan N. Álvarez International Airport
+BESIDE MMCE 1 2204 false Ciudad del Carmen International Airport
+BESIDE MMCM 1 2197 false Chetumal International Airport
+BESIDE MMCP 3 2510 false Ingeniero Alberto Acuña Ongay International Airport
+BESIDE MMCZ 2 2708 false Cozumel International Airport
+BESIDE MMGR 6 2187 false Guerrero Negro Airport
+BESIDE MMIM 4 1051 false Isla Mujeres National Airport
+BESIDE MMLC 9 1471 false Lázaro Cárdenas Airport
+BESIDE MMLM 27 1938 false Valle del Fuerte International Airport
+BESIDE MMLP 10 2500 false Manuel Márquez de León International Airport
+BESIDE MMLT 24 2214 false Loreto International Airport
+BESIDE MMMA 7 2298 false General Servando Canales International Airport
+BESIDE MMMD 7 3202 false Manuel Crescencio Rejón International Airport
+BESIDE MMMT 5 2105 false Minatitlán/Coatzacoalcos International Airport
+BESIDE MMMZ 18 2666 false General Rafael Buelna International Airport
+BESIDE MMPP 24 985 false Punta Pescadero Airport
+BESIDE MMPR 15 3119 false Puerto Vallarta International Airport
+BESIDE MMUN 3 3505 false Cancún International Airport
+BESIDE MMVA 12 2217 false Carlos Rovirosa Pérez International Airport
+BESIDE MMZH 2 2506 false Ixtapa-Zihuatanejo International Airport
+BESIDE MMZO 14 2190 false Playa de Oro International Airport
+BESIDE MNBL 6 2022 false Bluefields Airport
+BESIDE MNCI 4 1886 false Corn Island Airport
+BESIDE MNPC 9 2464 false Puerto Cabezas Airport
+BESIDE MP01 7 949 false Finca Ceiba Airport
+BESIDE MP03 661 995 false La Cabezona Airport
+BESIDE MP17 337 1017 false Finca 67 Airport
+BESIDE MP27 none -0 976
+BESIDE MPBO 2 1507 false Bocas del Toro "Isla Colón" International Airport
+BESIDE MPCE 13 1478 false Alonso Valderrama Airport
+BESIDE MPCH 5 1106 false Changuinola Captain Manuel Niño International Airport
+BESIDE MPDA 2 2599 false Enrique Malek International Airport
+BESIDE MPEJ 8 2705 false Enrique Adolfo Jimenez Airport
+BESIDE MPPA 3 2591 false Panamá Pacífico International Airport
+BESIDE MPMG 2 1796 false Marcos A. Gelabert International Airport
+BESIDE MPNU 2 1053 false Augusto Vergara Airport
+BESIDE MPTO 2 3051 false Tocumen International Airport
+BESIDE MPZL 9 1050 false Finca 32 Airport
+BESIDE MRBC 2 998 false Barra del Colorado Airport
+BESIDE MRCC 18 1009 false Coto 47 Airport
+BESIDE MRCH 22 1501 false Chacarita Airport
+BESIDE MRCV 8 1016 false Cabo Velas Airport
+BESIDE MRFI 8 1440 false Finca 10 / Nuevo Palmar Sur Airport
+BESIDE MRLM 3 1788 false Limón International Airport
+BESIDE MRNS 3 998 false Nosara Airport
+BESIDE MRPM 10 1399 false Palmar Sur Airport
+BESIDE MSET 41 1348 false El Tamarindo Airport
+BESIDE MTCH 1 2652 false Cap Haitien International Airport
+BESIDE MU-0001 6 1305 false Agalega Island Airstrip
+BESIDE MU-0004 0 3004 false IAF Agalega
+BESIDE MUBA 5 1793 false Gustavo Rizo Airport
+BESIDE MUBR 2 1801 false Las Brujas Airport
+BESIDE MUCC 6 3003 false Jardines Del Rey Airport
+BESIDE MUCL 3 3016 false Vilo Acuña International Airport
+BESIDE MUGM 16 2440 false Leeward Point Field
+BESIDE MUGT 7 2446 false Mariana Grajales Airport
+BESIDE MUKW 23 1472 false Kawama Airport
+BESIDE MULB none -0 2067
+BESIDE MUMO 1 1858 false Orestes Acosta Airport
+BESIDE MUPB 5 2304 false Playa Baracoa Airport
+BESIDE MUSL 3 1801 false Joaquín de Agüero Airport
+BESIDE MUSN 3 1916 false Siguanea Airport
+BESIDE MWCB 5 1822 false Charles Kirkconnell International Airport
+BESIDE MWCR 3 2135 false Owen Roberts International Airport
+BESIDE MYAB 4 1529 false Clarence A. Bain Airport
+BESIDE MYAF 8 1326 false Andros Town Airport
+BESIDE MYAK 0 1622 false Congo Town Airport
+BESIDE MYAM 2 1859 false Leonard M. Thompson International Airport
+BESIDE MYAN 5 1531 false San Andros Airport
+BESIDE MYAP 3 1527 false Spring Point Airport
+BESIDE MYAS 10 1377 false Sandy Point Airport
+BESIDE MYAT 5 2140 false Treasure Cay Airport
+BESIDE MYAX 20 1350 false Spanish Cay Airport
+BESIDE MYBC 4 1532 false Chub Cay Airport
+BESIDE MYBG 4 1364 false Great Harbour Cay Airport
+BESIDE MYBS 4 1649 false South Bimini Airport
+BESIDE MYCA 4 2131 false Arthur's Town Airport
+BESIDE MYCB 1 1526 false New Bight Airport
+BESIDE MYCI 6 1225 false Colonel Hill Airport
+BESIDE MYEF 0 2140 false Exuma International Airport
+BESIDE MYEH 3 1833 false North Eleuthera Airport
+BESIDE MYEM 0 2442 false Governor's Harbour Airport
+BESIDE MYER 1 2194 false Rock Sound International Airport
+BESIDE MYES 8 922 false Staniel Cay Airport
+BESIDE MYTC 6 1569 false Torch Cay Airport
+BESIDE MYGF 5 3360 false Grand Bahama International Airport
+BESIDE MYIG 3 2140 false Inagua Airport
+BESIDE MYLD 6 1229 false Deadman's Cay Airport
+BESIDE MYLS 0 1225 false Stella Maris Airport
+BESIDE MYMM 12 2230 false Mayaguana Airport
+BESIDE MYNN 1 3386 false Lynden Pindling International Airport
+BESIDE MYRD 8 1165 false Duncan Town Airport
+BESIDE MYRP 1 1363 false Rum Cay International Airport
+BESIDE MYSM 0 2439 false San Salvador International Airport
+BESIDE MZBZ 1 2950 false Philip S. W. Goldson International Airport
+BESIDE N21 4 1095 false Holly Ridge/Topsail Island Airport
+BESIDE NWWX 24 978 false Canala Airport
+BESIDE NC01 1 1613 false Harvey Point Defense Testing Activity Airport
+BESIDE NC12 22 1770 false Lee Creek Airport
+BESIDE NC47 2 564 false South Oaks Aerodrome
+BESIDE NC7 1 1279 false Donald's Air Park Inc. Airport
+BESIDE NC86 none -0 927
+BESIDE NCAI 22 1832 false Aitutaki Airport
+BESIDE NCPY 3 2157 false Tongareva Airport
+BESIDE NCRG 14 2388 false Rarotonga International Airport
+BESIDE NFFN 23 3274 false Nadi International Airport
+BESIDE NFNA 0 2148 false Nausori International Airport
+BESIDE NFND 18 706 false Nanuku Airport
+BESIDE NFNL 99 1102 false Labasa Airport
+BESIDE NFNS 9 863 false Savusavu Airport
+BESIDE NFTL 9 1212 false Lifuka Island Airport
+BESIDE NGTA 2 2020 false Bonriki International Airport
+BESIDE NGTE 90 1068 false Tabiteuea North Airport
+BESIDE NLWF 2 1101 false Pointe Vele Airport
+BESIDE NR50 none -0 762
+BESIDE NSAS 0 604 false Ofu Airport
+BESIDE NSFA 8 3028 false Faleolo International Airport
+BESIDE NSTU 5 3048 false Pago Pago International Airport
+BESIDE NTAA 13 3424 false Fa'a'ā International Airport
+BESIDE NTAR 33 1507 false Rurutu Airport
+BESIDE NTAT 8 1503 false Tubuai Airport
+BESIDE NTAV 2 1389 false Raivavae Airport
+BESIDE NTGA 23 1559 false Anaa Airport
+BESIDE NTGB 2 1183 false Fangatau Airport
+BESIDE NTGC 4 1221 false Tikehau Airport
+BESIDE NTGE 7 916 false Reao Airport
+BESIDE NTGI 35 1008 false Manihi Airport
+BESIDE NTGJ 10 1969 false Totegegie Airport
+BESIDE NTGK 28 1092 false Kaukura Airport
+BESIDE NTGM 17 1527 false Makemo Airport
+BESIDE NTGP 10 935 false Puka Puka Airport
+BESIDE NTGT 10 877 false Takapoto Airport
+BESIDE NTGU 4 1314 false Arutua Airport
+BESIDE NTGV 2 1202 false Mataiva Airport
+BESIDE NTGY none -0 1396
+BESIDE NTHE 4 1153 false Ahe Airport
+BESIDE NTKF 28 1174 false Faaite Airport
+BESIDE NTKK none -0 1298
+BESIDE NTKR 9 973 false Takaroa Airport
+BESIDE NTTB 15 1540 false Bora Bora Airport
+BESIDE NTTG 8 2129 false Rangiroa Airport
+BESIDE NTTH 13 1519 false Huahine-Fare Airport
+BESIDE NTTM 37 1189 false Moorea Temae Airport
+BESIDE NTTO 15 3330 false Hao Airport
+BESIDE NTTP 3 962 false Maupiti Airport
+BESIDE NTTR 5 1394 false Raiatea Airport
+BESIDE NVVW 28 1215 false Whitegrass Airport
+BESIDE NWWD 100 1052 false Koné Airport
+BESIDE NWWK 9 1124 false Koumac Airport
+BESIDE NWWM 23 1262 false Nouméa Magenta Airport
+BESIDE NWWU 43 1046 false Touho Airport
+BESIDE NWWV 25 1075 false Ouvéa Airport
+BESIDE NWWW 31 3250 false La Tontouta International Airport
+BESIDE NZ-0017 3 418 false Neils Beach Aerodrome
+BESIDE NZ-0030 0 856 false Jackson Bay Aerodrome
+BESIDE NZAA 14 3638 false Auckland International Airport
+BESIDE NZCI 4 1355 false Inia William Tuuta Memorial Airport
+BESIDE NZDN 8 1912 false Dunedin International Airport
+BESIDE NZGB 9 629 false Great Barrier Aerodrome
+BESIDE NZGM 1 1035 false Greymouth Airport
+BESIDE NZGS 10 1312 false Gisborne Airport
+BESIDE NZKM 1 922 false Karamea Airport
+BESIDE NZNR 1 1750 false Hawke's Bay Airport
+BESIDE NZNS 1 1346 false Nelson Airport
+BESIDE NZNV 1 2206 false Invercargill Airport
+BESIDE NZOF 2 600 false Omaha Flats Airport
+BESIDE NZPP 47 1391 false Paraparaumu Airport
+BESIDE NZTG 139 1863 false Tauranga Airport
+BESIDE NZTH 6 1094 false Thames Aerodrome
+BESIDE NZWK 263 1266 false Whakatāne Airport
+BESIDE NZWN 0 2051 false Wellington International Airport
+BESIDE NZWO 18 892 false Wairoa Airport
+BESIDE NZWS 5 1279 false Westport Airport
+BESIDE NZWU 11 1388 false Wanganui Airport
+BESIDE O33 12 823 false Samoa Field Airport
+BESIDE OBBI 2 3934 false Bahrain International Airport
+BESIDE OBBS 5 3799 false Sheik Isa Air Base
+BESIDE OE45 14 1745 false Aramco Ras Khafji Airport
+BESIDE OEJL 4 2435 false King Abdulaziz Naval Base
+BESIDE OEAA 55 1509 false Abu Ali Airport
+BESIDE OEDF 2 4001 false King Fahd International Airport
+BESIDE OEDR 2 3660 false King Abdulaziz Air Base
+BESIDE OEGN 8 3052 false Jizan Regional Airport / King Abdullah bin Abdulaziz Airport
+BESIDE OEJB 3 3991 false Jubail Airport
+BESIDE OEJF 3 2736 false King Faisal Naval Base
+BESIDE OEJN 2 4004 false King Abdulaziz International Airport
+BESIDE OERB 3 2355 false Rabigh Airport
+BESIDE OERM 13 3374 false Ras Mishab Airport
+BESIDE OERT 11 2150 false Ras Tanura Airport
+BESIDE OETN 3 2453 false Ras Tanajib Airport
+BESIDE OEYN 2 3215 false Prince Abdulmohsen Bin Abdulaziz International Airport
+BESIDE OI1C none -0 1000
+BESIDE OI20 9 2193 false Bahregan Airport
+BESIDE OIAA 4 3102 false Abadan Ayatollah Jami International Airport
+BESIDE OIAM 3 2687 false Mahshahr Airport
+BESIDE OIBA 27 2986 false Abu Musa Island Airport
+BESIDE OIBB 3 4466 false Bushehr Airport
+BESIDE OIBP 3 3998 false Persian Gulf International Airport
+BESIDE OIBQ 82 1809 false Khark Airport
+BESIDE OIBS 39 2549 false Siri Airport
+BESIDE OIGG 3 2922 false Sardar-e-Jangal Airport
+BESIDE OIKB 4 3657 false Bandar Abbas International Airport
+BESIDE OIKP 2 2596 false Havadarya Airport
+BESIDE OIKQ 1 4220 false Qeshm International Airport
+BESIDE OING 0 3300 false Gorgan Airport
+BESIDE OINJ 3 984 false Bishe Kola Air Base
+BESIDE OINN 2 2039 false Nowshahr Airport
+BESIDE OINR 1 2266 false Ramsar Airport
+BESIDE OINZ 3 2654 false Sari Dasht-e Naz International Airport
+BESIDE OIZC 2 3813 false Chabahar Konarak International Airport
+BESIDE OLBA 1 3789 false Beirut Rafic Hariri International Airport
+BESIDE OLKA 10 3016 false Rene Mouawad Air Base
+BESIDE OMAD 12 3204 false Al Bateen Executive Airport
+BESIDE OMAH 1 2499 false Al Hamra Auxiliary Airport
+BESIDE OMAJ 21 2194 false Jebel Dhanna Airport
+BESIDE OMAR 25 1054 false Arzanah Airport
+BESIDE OMAS 6 2161 false Das Island Airport
+BESIDE OMAZ 27 1194 false Zirku Airport
+BESIDE OMBY 1 2827 false Sir Bani Yas Airport
+BESIDE OMDB 1 4447 false Dubai International Airport
+BESIDE OMDL 1 2501 false Delma Airport
+BESIDE OMFJ 1 3051 false Fujairah International Airport
+BESIDE OMRS 216 810 false Al Saqr Field
+BESIDE OOKB 14 2510 false Khasab Airport
+BESIDE OOMA 11 3035 false RAFO Masirah
+BESIDE OOMS 0 3841 false Muscat International Airport
+BESIDE OP16 30 1207 false UEPL Khaskheli Airstrip
+BESIDE OPMR 2 2748 false Masroor Air Base
+BESIDE OPPI 4 2730 false Pasni Airport
+BESIDE OPSF 38 2450 false Faisal Air Base
+BESIDE OPTH 60 2736 false Talhar Airport
+BESIDE ORI 8 671 false Port Lions Airport
+BESIDE ORMM 5 3985 false Basra International Airport
+BESIDE ORTL 2 3335 false Ali Air Base
+BESIDE OTBD 8 4575 false Doha International Airport
+BESIDE OTHH 5 4860 false Hamad International Airport
+BESIDE OYAA 12 3118 false Aden International Airport
+BESIDE OYRN 28 2999 false Riyan International Airport
+BESIDE OYSQ 9 3273 false Socotra Airport
+BESIDE PA-AML 4 897 false Puerto Armuelles Airport
+BESIDE PAAD 6 1524 false Point Thomson Airstrip
+BESIDE PAAK 2 1372 false Atka Airport
+BESIDE PABL 2 975 false Buckland Airport
+BESIDE PABP 3 1555 false Badami Airport
+BESIDE PABR 14 2164 false Wiley Post Will Rogers Memorial Airport
+BESIDE PACK 6 985 false Chefornak Airport
+BESIDE PACM 0 915 false Scammon Bay Airport
+BESIDE PACV 3 2286 false Merle K (Mudhole) Smith Airport
+BESIDE PACY 2 1326 false Yakataga Airport
+BESIDE PADE 5 1012 false Deering Airport
+BESIDE PADK 1 2374 false Adak Airport
+BESIDE PADQ 2 2296 false Kodiak Airport
+BESIDE PADU 6 1372 false Tom Madsen (Dutch Harbor) Airport
+BESIDE PADY 3 732 false Kongiganak Airport
+BESIDE PAEE 3 988 false Eek Airport
+BESIDE PAEM 1 1402 false Emmonak Airport
+BESIDE PAGG 5 559 false Kwigillingok Airport
+BESIDE PAGL 1 1219 false Golovin Airport
+BESIDE PAGM 0 1372 false Gambell Airport
+BESIDE PAGS 3 2048 false Gustavus Airport
+BESIDE PAGT 6 975 false Nightmute Airport
+BESIDE PAGY 3 1083 false Skagway Airport
+BESIDE PAHN 4 1219 false Haines Airport
+BESIDE PAHP 4 1006 false Hooper Bay Airport
+BESIDE PAIW 1 1216 false Wales Airport
+BESIDE PAJC 0 792 false Chignik Airport
+BESIDE PAJN 1 2700 false Juneau International Airport
+BESIDE PAKF 4 655 false False Pass Airport
+BESIDE PAKH 0 951 false Akhiok Airport
+BESIDE PAKI 4 975 false Kipnuk Airport
+BESIDE PAKO 3 1070 false Nikolski Air Station
+BESIDE PAKW 0 1524 false Klawock Airport
+BESIDE PALP 1 1525 false Alpine Airstrip
+BESIDE PALU 1 1463 false Cape Lisburne LRRS Airport
+BESIDE PANA 3 990 false Napakiak Airport
+BESIDE PAOH 3 1027 false Hoonah Airport
+BESIDE PAOM 1 1882 false Nome Airport
+BESIDE PAOO 1 975 false Toksook Bay Airport
+BESIDE PAOT 0 1920 false Ralph Wien Memorial Airport
+BESIDE PAOU 4 1220 false Nelson Lagoon Airport
+BESIDE PAPC 0 1371 false Port Clarence Coast Guard Station
+BESIDE PAPE 4 1006 false Perryville Airport
+BESIDE PAPK 1 914 false Napaskiak Airport
+BESIDE PAPM 1 1525 false Platinum Airport
+BESIDE PAPN 0 1000 false Pilot Point Airport
+BESIDE PAPO none -0 1219
+BESIDE PAQH 1 1219 false Quinhagak Airport
+BESIDE PAQT 4 1399 false Nuiqsut Airport
+BESIDE PASD 2 1589 false Sand Point Airport
+BESIDE PASH 1 1523 false Shishmaref Airport
+BESIDE PASI 1 2195 false Sitka Rocky Gutierrez Airport
+BESIDE PASK 7 915 false Selawik Airport
+BESIDE PASN 2 1981 false St Paul Island Airport
+BESIDE PASO 11 562 false Seldovia Airport
+BESIDE PATG 0 1341 false Togiak Airport
+BESIDE PAUK 1 1219 false Alakanuk Airport
+BESIDE PAUN 3 1798 false Unalakleet Airport
+BESIDE PAVA 6 982 false Chevak Airport
+BESIDE PAVL 0 914 false Kivalina Airport
+BESIDE PAWD 5 1295 false Seward Airport
+BESIDE PAWG 3 1829 false Wrangell Airport
+BESIDE PAWI 4 1370 false Wainwright Airport
+BESIDE PAWR 2 451 false Whittier Airport
+BESIDE PAYA 8 2357 false Yakutat Airport
+BESIDE PCIS 6 1929 false Canton Island Airport
+BESIDE PFAK 1 975 false Akiak Airport
+BESIDE PFKA 3 914 false Kasigluk Airport
+BESIDE PFKO 1 1341 false Kotlik Airport
+BESIDE PFKT 1 911 false Brevig Mission Airport
+BESIDE PFKW 4 975 false Kwethluk Airport
+BESIDE PFNO 1 1219 false Robert (Bob) Curtis Memorial Airport
+BESIDE PFSH 5 1219 false Shaktoolik Airport
+BESIDE PGSN 0 2651 false Saipan International Airport
+BESIDE PH-0096 24 1050 false Hermana Mayor Island Airstrip
+BESIDE PHBK 3 1829 false Barking Sands Airport
+BESIDE PHDH 0 2745 false Kawaihapai Airfield
+BESIDE PHHF 588 958 false French Frigate Shoals Airport
+BESIDE PHJR 0 2550 false Kalaeloa Airport
+BESIDE PHKO 4 3353 false Ellison Onizuka Kona International Airport at Keāhole
+BESIDE PHLU 0 823 false Kalaupapa Airport
+BESIDE PHNG 2 2369 false Kaneohe Bay MCAS (Marion E. Carl Field) Airport
+BESIDE PHNL 0 3767 false Daniel K. Inouye International Airport
+BESIDE PHOG 3 2133 false Kahului International Airport
+BESIDE PHPA 5 747 false Port Allen Airport
+BESIDE PHTO 2 2988 false Hilo International Airport
+BESIDE PKMA 58 2341 false Eniwetok Airport
+BESIDE PKMJ 4 2412 false Marshall Islands International Airport
+BESIDE PKRO 1 1372 false Dyess Army Air Field
+BESIDE PKWA 2 2032 false Bucholz Army Air Field
+BESIDE EPKG 8 897 false Kołobrzeg-Bagicz Airfield
+BESIDE PLCH 6 2001 false Cassidy International Airport
+BESIDE PMDY 3 2377 false Henderson Field
+BESIDE PPIZ 3 1372 false Point Lay LRRS Airport
+BESIDE PR-HUC 3 749 false Dr Hermenegildo Ortiz Quinones Airport
+BESIDE PR10 5 908 false Boqueron Airport
+BESIDE PR27 274 1197 false Santa Isabel Airport
+BESIDE PR36 6 1219 false Cocal Airport
+BESIDE PTKK 3 1833 false Chuuk International Airport
+BESIDE PTPN 2 2012 false Pohnpei International Airport
+BESIDE PTSA 3 1753 false Kosrae International Airport
+BESIDE PWAK 3 3001 false Wake Island Airfield
+BESIDE RCAY 25 2450 false Gangshan Air Force Base
+BESIDE RCGI 55 1054 false Lüdao Airport
+BESIDE RCKH 2 3087 false Kaohsiung International Airport
+BESIDE RCKW 41 1706 false Hengchun Airport
+BESIDE RCLY 8 1232 false Lanyu Airport
+BESIDE RCMT 29 1145 false Matsu Beigan Airport
+BESIDE RCNN 10 3058 false Tainan International Airport / Tainan Air Base
+BESIDE RCPO 14 3612 false Hsinchu Air Base
+BESIDE RCQC 18 2991 false Penghu Magong Airport
+BESIDE RCQS 8 3292 false Chihhang Air Base
+BESIDE RCSS 13 2625 false Taipei Songshan International Airport
+BESIDE RCYU 264 2765 false Hualien Chiashan Airport
+BESIDE RJAM 11 1407 false JMSDF Minami Torishima Air Base
+BESIDE RJBB 3 4011 false Kansai International Airport
+BESIDE RJBE 0 2500 false Kobe Airport
+BESIDE RJBK 5 1216 false Kohnan Airport
+BESIDE RJCO 0 1500 false Sapporo Okadama Airport
+BESIDE RJCW 1 2198 false Wakkanai Airport
+BESIDE RJDB 35 1322 false Iki Airport
+BESIDE RJDC 3 2482 false Yamaguchi Ube Airport
+BESIDE RJDO 1 800 false Ojika Airport
+BESIDE RJDU 1 1200 false JMSDF Omura Air Base
+BESIDE RJFF 15 2800 false Fukuoka Airport
+BESIDE RJFM 1 2500 false Miyazaki Airport
+BESIDE RJFO 0 2998 false Oita Airport
+BESIDE RJFR 8 2496 false Kitakyushu Airport
+BESIDE RJFS 4 2018 false Kyushu Saga International Airport
+BESIDE RJFU 4 2991 false Nagasaki Airport
+BESIDE RJFZ 2 2411 false JASDF Tsuiki Air Base
+BESIDE RJGG 5 3503 false Chubu Centrair International Airport
+BESIDE RJKA 2 2000 false Amami Airport
+BESIDE RJKI 39 1295 false Kikai Airport
+BESIDE RJKN 34 2004 false Tokunoshima Airport
+BESIDE RJNF 36 1323 false Fukui Airport
+BESIDE RJNK 2 2700 false Komatsu Airport / JASDF Komatsu Air Base
+BESIDE RJNY 7 1467 false JASDF Shizuhama Air Base
+BESIDE RJOC 1 2000 false Izumo Enmusubi Airport
+BESIDE RJOF 9 1465 false JASDF Hofu Airfield
+BESIDE RJOH 1 2500 false Yonago Kitaro Airport / JASDF Miho Air Base
+BESIDE RJOI 7 2452 false Iwakuni Kintaikyo Airport
+BESIDE RJOK 10 2509 false Kochi Ryoma Airport
+BESIDE RJOM 1 2511 false Matsuyama Airport
+BESIDE RJOO 2 3008 false Osaka Itami International Airport
+BESIDE RJOR 3 1998 false Tottori Sand Dunes Conan Airport
+BESIDE RJOS 2 2504 false Tokushima Awaodori Airport / JMSDF Tokushima Air Base
+BESIDE RJOY 1 1490 false Yao Airport
+BESIDE RJOZ 16 1180 false Ozuki Airfield
+BESIDE RJSN 0 2500 false Niigata Airport
+BESIDE RJSS 1 3000 false Sendai Airport
+BESIDE RJST 9 2760 false JASDF Matsushima Air Base
+BESIDE RJTE 1 319 false JMSDF Tateyama Air Base
+BESIDE RJTK 20 1846 false JGSDF Kisarazu Airfield
+BESIDE RJTT 0 3361 false Tokyo Haneda International Airport
+BESIDE RK21 23 725 false G-413 Airport
+BESIDE RK49 none -0 385
+BESIDE RKJB 1 2794 false Muan International Airport
+BESIDE RKJJ 70 2853 false Gwangju Airport
+BESIDE RKJK 8 2750 false Gunsan Airport / Gunsan Air Base
+BESIDE RKJM 18 1638 false Mokpo Air Base
+BESIDE RKJY 16 2075 false Yeosu Airport
+BESIDE RKNN 12 2747 false Gangneung Airport (K-18)
+BESIDE RKPE 12 1092 false Jinhae Air Base
+BESIDE RKPK 6 3205 false Gimhae International Airport
+BESIDE RKPS 7 2758 false Sacheon Airport / Sacheon Air Base
+BESIDE RKPU 21 1999 false Ulsan Airport
+BESIDE RKSG 14 2496 false Camp Humphreys (A-511) Desiderio Army Airfield
+BESIDE RKSI 2 3988 false Incheon International Airport
+BESIDE RKSM 13 2941 false Seoul Air Base (K-16)
+BESIDE RKSO 1 2742 false Osan Air Base
+BESIDE RKSS 40 3609 false Seoul Gimpo International Airport
+BESIDE RKTP 10 2744 false Seosan Air Base
+BESIDE ROAH 1 3000 false Naha International Airport
+BESIDE ROKJ 12 2006 false Kumejima Airport
+BESIDE RORA 1 800 false Aguni Airport
+BESIDE RORS 1 3000 false Shimojishima Airport
+BESIDE RORT 3 1500 false Tarama Airport
+BESIDE RORY 1 1200 false Yoron Airport
+BESIDE ROYN 2 2000 false Yonaguni Airport
+BESIDE RP12 3 978 false Pagbilao Grande Island Airport
+BESIDE RP15 18 1213 false Isabel PASAR Airport
+BESIDE RP17 24 1187 false Malita Airport
+BESIDE RPLB 4 2689 false Subic Bay International Airport / Naval Air Station Cubi Point
+BESIDE RPLE 13 1545 false Balesin Island Airport
+BESIDE RPLI 22 2775 false Laoag International Airport
+BESIDE RPLJ 16 991 false Jomalig Island Airport
+BESIDE RPLL 4 3724 false Ninoy Aquino International Airport
+BESIDE RPLS 6 2335 false Danilo Atienza Air Base
+BESIDE RPLU 11 1298 false Lubang Airport
+BESIDE RPMB 16 1709 false Rajah Buayan Air Base
+BESIDE RPME 57 1965 false Bancasi Airport
+BESIDE RPMF 43 1235 false Bislig Airport
+BESIDE RPMG 754 1906 false Dipolog Airport
+BESIDE RPMH 27 1169 false Camiguin Airport
+BESIDE RPMO 17 1770 false Labo Airport
+BESIDE RPMP 221 1705 false Pagadian Airport
+BESIDE RPMS 234 1705 false Surigao Airport
+BESIDE RPMW 42 1413 false Tandag Airport
+BESIDE RPMZ 2 2548 false Zamboanga International Airport
+BESIDE RPNS 139 1264 false Siargao Airport
+BESIDE RPUD 29 1135 false Daet Airport
+BESIDE RPUG 10 1108 false Lingayen Airport
+BESIDE RPUH 4 1909 false San Jose Airport
+BESIDE RPUM 8 1303 false Mamburao Airport
+BESIDE RPUQ 48 1184 false Vigan Airport
+BESIDE RPUS 33 1200 false San Fernando Airport
+BESIDE RPUW 37 1485 false Marinduque Airport
+BESIDE RPVA 30 2138 false Daniel Z. Romualdez Airport
+BESIDE RPVC 47 1502 false Calbayog Airport
+BESIDE RPVD 1 1896 false Sibulan Airport
+BESIDE RPVF 26 1380 false Catarman National Airport
+BESIDE RPVJ 23 1219 false Moises R. Espinosa Airport
+BESIDE RPVK 77 2185 false Kalibo International Airport
+BESIDE RPVM 2 3310 false Mactan Cebu International Airport
+BESIDE RPVO 16 1862 false Ormoc Airport
+BESIDE RPVP 1 2636 false Puerto Princesa International Airport / PAF Antonio Bautista Air Base
+BESIDE RPVR 77 1894 false Roxas Airport
+BESIDE RPVS 62 1206 false Evelio Javier Airport
+BESIDE RPVU 464 1363 false Tugdan Airport
+BESIDE RPVW 31 1200 false Borongan Airport
+BESIDE S16 3 1085 false Copalis State Airport
+BESIDE S43 1 814 false Harvey Field
+BESIDE S51 5 732 false Andy Mc Beth Airport
+BESIDE SAAK 2 1259 false Isla Martin Garcia Airport
+BESIDE SABE 12 2103 false Aeroparque Jorge Newbery
+BESIDE SADF 10 1902 false San Fernando Airport
+BESIDE SADP 9 2102 false El Palomar Airport
+BESIDE SAVN 4 1802 false Antoine de Saint Exupéry Airport
+BESIDE SAVV 7 2545 false Gobernador Castello Airport
+BESIDE SAWE 17 1993 false Gobernador Ramón Trejo Noel International Airport
+BESIDE SAZL 24 1498 false Santa Teresita Airport
+BESIDE SAZV 0 1816 false Villa Gesell Airport
+BESIDE SBAR 0 2192 false Aracaju - Santa Maria Airport
+BESIDE SBBE 2 2800 false Val de Cans/Júlio Cezar Ribeiro International Airport
+BESIDE SBBZ 0 1301 false Umberto Modiano Airport
+BESIDE SBCB 1 2531 false Cabo Frio Airport
+BESIDE SBFL 2 2400 false Hercílio Luz International Airport
+BESIDE SBGL 3 3994 false Rio de Janeiro Galeão – Tom Jobim International Airport
+BESIDE SBJR 4 894 false Jacarepaguá - Roberto Marinho Airport
+BESIDE SBNF 0 1800 false Ministro Victor Konder International Airport
+BESIDE SBPA 1 3200 false Porto Alegre-Salgado Filho International Airport
+BESIDE SBRJ 8 1295 false Santos Dumont Airport
+BESIDE SBVT 2 2060 false Eurico de Aguiar Salles International Airport
+BESIDE SCER 3 1194 false Quintero Airport
+BESIDE SCGZ 6 1442 false Guardia Marina Zañartu Airport
+BESIDE SCIE 4 2602 false Carriel Sur International Airport
+BESIDE SCVL 12 1301 false Las Marías Airport
+BESIDE SDCZ 3 1283 false Fazenda Bom Jardim Airport
+BESIDE SDEN 0 1238 false Costa Esmeralda Airport
+BESIDE SDMC 3 1197 false Maricá Airport
+BESIDE ESVL 43 644 false Långtora Airfield
+BESIDE SE03 1 1005 false Las Peñas Airport
+BESIDE SE10 46 912 false Vinces Airport
+BESIDE SE59 3 936 false La Mina Airport
+BESIDE SEGU 9 2785 false José Joaquín de Olmedo International Airport
+BESIDE SEII 3 1500 false General Villamil Airport
+BESIDE SELJ 8 1006 false Hacienda La Julia Airport
+BESIDE SEMT 0 2853 false Eloy Alfaro International Airport
+BESIDE SEMX 2 1003 false Maragrosa Airport
+BESIDE SERO 1 2471 false Santa Rosa - Artillery Colonel Victor Larrea International Airport
+BESIDE SESA 0 2434 false General Ulpiano Paez International Airport
+BESIDE SEST 2 1893 false San Cristóbal Airport
+BESIDE SESV 5 2204 false Los Perales Airport
+BESIDE SETN 5 2400 false Carlos Concha Torres International Airport
+BESIDE SJRG 22 1709 false Rio Grande Regional Airport
+BESIDE SJSH 6 1321 false Fly Ville Airport
+BESIDE SKBU 3 1203 false Gerardo Tobar López Airport
+BESIDE SKCG 0 2393 false Rafael Nuñez International Airport
+BESIDE SKCO 3 1605 false La Florida Airport
+BESIDE SKCV 14 1345 false Coveñas Airport
+BESIDE SKGP 67 1296 false Guapi Airport
+BESIDE SKIO none -0 1269
+BESIDE SKLC 11 2179 false Antonio Roldán Betancur Airport
+BESIDE SKPV 59 1171 false El Embrujo Airport
+BESIDE SKRH 3 1648 false Almirante Padilla Airport
+BESIDE SKSM 1 1693 false Simón Bolívar International Airport
+BESIDE SKSP 5 2376 false Gustavo Rojas Pinilla International Airport
+BESIDE SNRD 5 1071 false Prado Airport
+BESIDE SNVB 2 1793 false Valença Airport
+BESIDE SOCA 55 3188 false Cayenne – Félix Eboué Airport
+BESIDE SOOG 6 1202 false Saint-Georges-de-l'Oyapock Airport
+BESIDE SOOR 5 795 false Régina Airport
+BESIDE SOOY 2 533 false Sinnamary Airport
+BESIDE SPEO 24 1801 false FAP Lieutenant Jaime Andres de Montreuil Morales Airport
+BESIDE SPJC 1 3520 false Jorge Chávez International Airport
+BESIDE SPRU 26 3025 false Capitán FAP Carlos Martínez de Pinillos International Airport
+BESIDE SPSO 26 3020 false Captain Renán Elías Olivera International Airport
+BESIDE SSBL 1 1059 false Blumenau Airport
+BESIDE SSBN 0 1102 false Belém Novo Airport
+BESIDE SSKT 2 1189 false Aeroclube de Santa Catarina Airport
+BESIDE SUCM 2 1060 false Zagarzazú International Airport
+BESIDE SUMU 3 3201 false Carrasco General Cesáreo L. Berisso International Airport
+BESIDE SUPE 4 568 false El Jagüel / Punta del Este Airport
+BESIDE SVBC 7 2994 false General José Antonio Anzoategui International Airport
+BESIDE SVCP 18 2017 false General Francisco Bermúdez Airport
+BESIDE SVCU 7 3102 false Antonio José de Sucre Airport
+BESIDE SVEN 9 1261 false Encontrados Airport
+BESIDE SVHG 4 1200 false Higuerote Airport
+BESIDE SVIE 10 1182 false Andrés Miguel Salazar Marcano Airport
+BESIDE SVLO 5 2965 false La Orchila Airport
+BESIDE SVMG 42 3194 false Del Caribe Santiago Mariño International Airport
+BESIDE SVPC 8 2114 false General Bartolome Salom International Airport
+BESIDE SVPE 6 1279 false Pedernales Airport
+BESIDE SVRA 7 998 false Río de Agua Airport
+BESIDE SVRB 8 1194 false Cumarebo Airport
+BESIDE SVSZ 5 2692 false Miguel Urdaneta Fernández Airport
+BESIDE SVTC 1 1685 false Tucupita Airport
+BESIDE SVTP 2 937 false Playa Pintada Airport
+BESIDE SXP 2 919 false Nunam Iqua Airport
+BESIDE TAPA 1 2748 false V. C. Bird International Airport
+BESIDE TDCF 13 954 false Canefield Airport
+BESIDE TE73 2 1268 false Griffith Ranch Airport
+BESIDE TFFF 1 2753 false Martinique Aimé Césaire International Airport
+BESIDE TFFG 14 1207 false Grand Case-l'Espérance Airport
+BESIDE TFFJ 1 646 false St. Jean Airport
+BESIDE TFFM 20 1237 false Marie-Galante Airport
+BESIDE TFFR 0 3505 false Maryse Condé International Airport
+BESIDE TGPY 22 2744 false Maurice Bishop International Airport
+BESIDE TH-0036 11 1312 false Kabin Buri Airport
+BESIDE TIST 0 2134 false Cyril E. King Airport
+BESIDE TISX 5 3049 false Henry E. Rohlsen Airport
+BESIDE TJAB 3 1208 false Antonio Nery Juarbe Pol Airport
+BESIDE TJCP 2 791 false Benjamin Rivera Noriega Airport
+BESIDE TJIG 1 1688 false Fernando Luis Ribas Dominicci Airport
+BESIDE TJMZ 1 1523 false Eugenio Maria De Hostos Airport
+BESIDE TJPS 1 2439 false Mercedita International Airport
+BESIDE TJRV 1 3353 false José Aponte de la Torre Airport
+BESIDE TJSJ 0 3170 false Luis Munoz Marin International Airport
+BESIDE TJVQ 1 1309 false Antonio Rivera Rodriguez Airport
+BESIDE TKPN 2 1223 false Vance W. Amory International Airport
+BESIDE TLPC 25 1743 false George F. L. Charles Airport
+BESIDE TLPL 22 2747 false Hewanorra International Airport
+BESIDE TLT 5 1006 false Tuluksak Airport
+BESIDE TNCA 5 2744 false Queen Beatrix International Airport
+BESIDE TNCB 18 2886 false Flamingo International Airport
+BESIDE TNCC 9 3406 false Hato International Airport
+BESIDE TNCM 1 2300 false Princess Juliana International Airport
+BESIDE TR-0041 none -0 271
+BESIDE TTCP 3 2738 false A.N.R. Robinson International Airport
+BESIDE TTPP 2 3206 false Piarco International Airport
+BESIDE TUPJ 2 1410 false Terrance B. Lettsome International Airport
+BESIDE TVSB 6 1104 false J F Mitchell Airport
+BESIDE TVSC 3 1791 false Canouan Airport
+BESIDE TVSM 21 997 false Mustique Airport
+BESIDE TXKF 1 2958 false L.F. Wade International Airport
+BESIDE UATG 3 3000 false Atyrau International Airport
+BESIDE UATZ 1 1400 false Tengiz Airport
+BESIDE UBBI 45 2498 false Nasosnaya Air Base
+BESIDE UB14 13 2502 false Kyurdamir Air Base
+BESIDE UB18 22 2643 false Baku Kala Air Base
+BESIDE UBBB 3 3998 false Heydar Aliyev International Airport
+BESIDE UBBL 1 3290 false Lankaran International Airport
+BESIDE UEST 3 3008 false Tiksi Airport
+BESIDE UG0U 4 2982 false Gudauta Air Base
+BESIDE UGSS 2 3656 false Vladislav Ardzinba Sukhum International Airport
+BESIDE UHMD 6 2198 false Provideniya Bay Airport
+BESIDE UHMP 8 2491 false Pevek Airport
+BESIDE UHSS 5 3380 false Yuzhno-Sakhalinsk International Airport
+BESIDE ULAA 2 2502 false Talagi Airport
+BESIDE UMKK 2 3349 false Khrabrovo Airport
+BESIDE UOHH 5 2708 false Khatanga Airport
+BESIDE URSS 1 2913 false Sochi International Airport
+BESIDE URWA 2 3200 false Astrakhan Narimanovo Boris M. Kustodiev International Airport
+BESIDE US-0328 0 787 false Reynolds Ranch Airport
+BESIDE US-0461 none -0 640
+BESIDE US-0581 none -0 731
+BESIDE US-0696 1 1525 false Shank N Bank Airport
+BESIDE US-0837 1 488 false RNR Farms Airport
+BESIDE US-0913 26 302 false Ugashik Narrows Airport
+BESIDE US-0916 1 822 false Zamora Airport
+BESIDE US-0961 4 731 false A J Patrol Airport
+BESIDE US-1021 2 884 false D I's Cajun Restaurant Airport
+BESIDE US-1136 none -0 847
+BESIDE US-1194 none -0 823
+BESIDE US-1215 none -0 610
+BESIDE US-1263 none -0 1036
+BESIDE US-12643 1 1250 false OAG Unmanned Center Airport
+BESIDE US-12701 none -0 275
+BESIDE US-12704 none -0 518
+BESIDE US-12705 none -0 381
+BESIDE US-12777 none -0 468
+BESIDE US-12836 none -0 314
+BESIDE US-12889 none -0 708
+BESIDE US-12903 none -0 853
+BESIDE US-12944 none -0 305
+BESIDE US-13058 none -0 480
+BESIDE US-1662 none -0 924
+BESIDE US-2425 2 732 false Lykes Silver Lake Airport
+BESIDE US-3348 11 1524 false Randy Briggs Memorial Field
+BESIDE US-3785 1 1064 false Marmande Airport
+BESIDE US-4304 none -0 1054
+BESIDE US-4755 12 366 false Painter Field
+BESIDE US-4769 none -0 629
+BESIDE US-5107 1 1280 false T & M Airfield
+BESIDE US-5670 none -0 994
+BESIDE US-5687 9 560 false Nyce Airport
+BESIDE US-5805 1 786 false Rowland Dusters Airport
+BESIDE US-6120 0 457 false McIntyre Flying Services Airport
+BESIDE US-6150 none -0 713
+BESIDE US-6197 17 614 false Matidora Airport
+BESIDE US-6441 none -0 1057
+BESIDE US-7434 none -0 762
+BESIDE US-7477 none -0 1341
+BESIDE US-7521 3 976 false Riviere Ranch Airport
+BESIDE US-7524 4 811 false Scott Airport
+BESIDE US-8421 none -0 486
+BESIDE US-8427 none -0 672
+BESIDE US-8456 none -0 457
+BESIDE US-8464 none -0 732
+BESIDE USDA 2 2703 false Sabetta International Airport
+BESIDE USDB 1 2651 false Bovanenkovo Airport
+BESIDE USMM 7 2646 false Nadym Airport
+BESIDE UT1J 143 1586 false Cheleken East Airport
+BESIDE VADU 54 1820 false Diu Airport
+BESIDE VA99 1 671 false Federhart-Ophelia Airport
+BESIDE VABB 1 3484 false Chhatrapati Shivaji Maharaj International Airport
+BESIDE VABV 3 1909 false Bhavnagar Airport
+BESIDE VADN 17 1801 false Daman Airport
+BESIDE VAPR 89 1378 false Porbandar Airport
+BESIDE VCBI 56 3346 false Bandaranaike International Colombo Airport
+BESIDE VCCC 7 1833 false Colombo Ratmalana International Airport
+BESIDE VCCJ 1 1400 false Jaffna International Airport
+BESIDE VCCK 7 957 false Koggala Airport
+BESIDE VCCN 18 990 false Katukurunda Air Force Base
+BESIDE VCCT 94 2393 false China Bay Airport
+BESIDE VDPP 7 3021 false Phnom Penh International Airport
+BESIDE VEAT 40 2288 false Agartala - Maharaja Bir Bikram Airport
+BESIDE VECC 3 3631 false Netaji Subhash Chandra Bose International Airport
+BESIDE VEPI 27 1875 false Barrackpore Air Force Station
+BESIDE VOVZ 2 3054 false INS Dega Airport (visakhapatnam international airport)
+BESIDE VGBR 16 1827 false Barisal Airport
+BESIDE VGCB 52 2051 false Cox's Bazar Airport
+BESIDE VGEG 3 2928 false Shah Amanat International Airport
+BESIDE VGHS 7 3193 false Hazrat Shahjalal International Airport
+BESIDE VGIS 9 1431 false Ishurdi Airport
+BESIDE VGJR 6 2399 false Jessore Airport
+BESIDE VGTJ 9 2838 false Tejgaon Airport
+BESIDE VHHH 7 3813 false Hong Kong International Airport
+BESIDE VHSK 10 1880 false Shek Kong Air Base
+BESIDE VMMC 32 3229 false Macau International Airport
+BESIDE VO94 5 1050 false Campbell Bay Airport / INS Baaz
+BESIDE VOAT 42 1293 false Agatti Airport
+BESIDE VOCC 146 1816 false INS Garuda / Willingdon Island Naval Air Station
+BESIDE VOCI 91 3400 false Cochin International Airport
+BESIDE VOCX 60 2702 false Car Nicobar Air Force Base
+BESIDE VOMM 3 3652 false Chennai International Airport
+BESIDE VOPB 15 3286 false Veer Savarkar International Airport / INS Utkrosh
+BESIDE VOTV 16 3400 false Thiruvananthapuram International Airport
+BESIDE VRDA 2 2851 false Maafaru International Airport
+BESIDE VRMK 119 1213 false Kadhdhoo Airport
+BESIDE VRMM 2 3396 false Velana International Airport
+BESIDE VRMO 5 1800 false Kooddoo Airport
+BESIDE VRMT 144 1225 false Kaadedhdhoo Airport
+BESIDE VTBD 15 3674 false Don Mueang International Airport
+BESIDE VTBK 4 2750 false Kamphaeng Saen Airport
+BESIDE VTBP 3 2008 false Prachuap Airport
+BESIDE VTBS 0 4000 false Suvarnabhumi Airport
+BESIDE VTBU 21 3514 false U-Tapao–Rayong–Pattaya International Airport
+BESIDE VTBV 339 911 false Koh Takian Airport
+BESIDE VTPH 33 2100 false Hua Hin Airport
+BESIDE VTSA 29 1114 false Khoun Khan Airport
+BESIDE VTSB 2 3013 false Surat Thani Airport
+BESIDE VTSE 10 2093 false Chumphon Airport
+BESIDE VTSF 3 2107 false Nakhon Si Thammarat Airport
+BESIDE VTSH 19 1529 false Songkhla Airport
+BESIDE VTSK 10 1440 false Pattani Airport
+BESIDE VTSM 45 2054 false Samui International Airport
+BESIDE VTSN 4 2309 false Cha Eian Airport
+BESIDE VTSP 5 3002 false Phuket International Airport
+BESIDE VTSR 3 2004 false Ranong Airport
+BESIDE VV02 56 3067 false Bien Hoa Air Base
+BESIDE VV03 43 2541 false Haiphong Kien An Airport
+BESIDE VVCA 1 3050 false Chu Lai Airport
+BESIDE VVCM 3 1501 false Cà Mau Airport
+BESIDE VVCR 1 3052 false Cam Ranh International Airport / Cam Ranh Air Base
+BESIDE VVCS 2 1829 false Con Dao Airport
+BESIDE VVDH 7 2337 false Dong Hoi Airport
+BESIDE VVDN 36 3051 false Da Nang International Airport
+BESIDE VVGL 5 2007 false Gia Lam Air Base
+BESIDE VVKP 5 2243 false Kep Air Base
+BESIDE VVNB 0 3997 false Noi Bai International Airport
+BESIDE VVPB 94 2674 false Phu Bai International Airport
+BESIDE VVPQ 1 3300 false Phú Quốc International Airport
+BESIDE VVRG 1 1500 false Rach Gia Airport
+BESIDE VVTH 3 2901 false Dong Tac Airport
+BESIDE VVTS 6 3852 false Tan Son Nhat International Airport
+BESIDE VVVD 15 3599 false Van Don International Airport
+BESIDE VVVH 0 2100 false Vinh Airport
+BESIDE VYAN 16 2581 false Ann Airport
+BESIDE VYBP 106 3051 false Bokpyinn Airport
+BESIDE VYCI 1 1349 false Coco Island Airport
+BESIDE VYKP 10 1406 false Kyaukpyu Airport
+BESIDE VYKT 4 1828 false Kawthoung Airport
+BESIDE VYPN 3 1340 false Pathein Airport
+BESIDE VYSW 10 1843 false Sittwe Airport
+BESIDE VYTD 29 1662 false Thandwe Airport
+BESIDE W04 1 945 false Ocean Shores Municipal Airport
+BESIDE W16 0 636 false First Air Field
+BESIDE W27 0 684 false Woodland State Airport
+BESIDE W29 0 827 false Bay Bridge Airport
+BESIDE W48 0 634 false Essex Skypark Airport
+BESIDE W75 20 960 false Hummel Field
+BESIDE WA1B 35 1542 false Aru Airport
+BESIDE WA58 9 457 false Eliza Island Airport
+BESIDE WAAA 1 3100 false Sultan Hasanuddin International Airport
+BESIDE WABB 7 3538 false Frans Kaisiepo Airport
+BESIDE WADB 26 1649 false Sultan Muhammad Salahuddin Airport
+BESIDE WADD 26 2973 false Denpasar I Gusti Ngurah Rai International Airport
+BESIDE WADE 26 660 false Lieutenant Colonel Wisnu Airfield
+BESIDE WATU 28 1695 false Umbu Mehang Kunda Airport
+BESIDE WAEE 34 1856 false Sultan Babullah Airport
+BESIDE WAFP 35 1087 false Kasiguncu Airport
+BESIDE WAHI 2 3250 false Yogyakarta International Airport
+BESIDE WAKE 1 600 false Bade Airport
+BESIDE WAKK 39 1828 false Mopah International Airport
+BESIDE WAGD 18 1191 false Tanjung Harapan Airport
+BESIDE WALL 6 2530 false Sultan Aji Muhammad Sulaiman Sepinggan International Airport
+BESIDE WALQ 40 1201 false Muara Badak Pujangan Airport
+BESIDE WAQQ 15 2230 false Juwata International Airport / Suharnoko Harbani AFB
+BESIDE WALT 12 1362 false Tanjung Santan Airport
+BESIDE WAQK 18 1673 false Mangkajang Airport
+BESIDE WAMH 47 1056 false Naha Airport
+BESIDE WAOC 18 1778 false Bersujud Airport
+BESIDE WAOH 2 1250 false Kota Baru Airport
+BESIDE WAGS 7 1833 false Sampit (H.Asan) Airport
+BESIDE WAPL 2 1220 false Dumatubin Airport
+BESIDE WAPP 54 2507 false Pattimura International Airport
+BESIDE WAQT 12 1409 false Kalimarau Airport
+BESIDE WARP 13 942 false Pagerungan Airport
+BESIDE WARR 5 3020 false Juanda International Airport
+BESIDE WASK 25 1608 false Utarom Airport
+BESIDE WASN 4 1343 false Marinda Airport
+BESIDE WASO 27 1278 false Babo Airport
+BESIDE WAUU 36 2004 false Rendani Airport
+BESIDE WASS 136 1897 false Domine Eduard Osok Airport
+BESIDE WATE 21 1650 false H. Hasan Aroeboesman (Ende) Airport
+BESIDE WATM 37 1345 false Alor Island - Mali Airport
+BESIDE WBB 4 914 false Stebbins Airport
+BESIDE WBGB 83 2735 false Bintulu Airport
+BESIDE WBGJ 54 1495 false Limbang Airport
+BESIDE WBGM 368 917 false Marudi Airport
+BESIDE WBKD 13 1460 false Lahad Datu Airport
+BESIDE WBKK 2 3779 false Kota Kinabalu International Airport
+BESIDE WBKS 40 2132 false Sandakan Airport
+BESIDE WBKW 14 2635 false Tawau Airport
+BESIDE WBSB 13 3661 false Brunei International Airport
+BESIDE WBTM 13 1490 false Tanjung Manis Airport
+BESIDE WIBD 35 1798 false Pinang Kampai Airport
+BESIDE WICN 2 1389 false Nusawiru Airport
+BESIDE WIDM 4 1190 false Matak Airport
+BESIDE WIDN 19 2272 false Raja Haji Fisabilillah International Airport
+BESIDE WIII 10 3588 false Soekarno-Hatta International Airport
+BESIDE WIMB 8 1359 false Binaka Airport
+BESIDE WIMM 4 3747 false Kualanamu International Airport
+BESIDE WIMS 4 1721 false Dr. Ferdinand Lumban Tobing Airport
+BESIDE WIOK 55 1388 false Rahadi Osman Airport
+BESIDE WIDO 35 2565 false Ranai Airport
+BESIDE WIOO 15 2259 false Supadio International Airport
+BESIDE WIPP 8 2425 false Sultan Mahmud Badaruddin II Airport
+BESIDE WIEE 22 2730 false Minangkabau International Airport
+BESIDE WITL 5 1119 false Lhok Sukon Airport
+BESIDE WMBT 3 994 false Tioman Airport
+BESIDE WMGK 7 2013 false Gong Kedak Airport
+BESIDE WMKA 20 2762 false Sultan Abdul Halim Airport
+BESIDE WMKB 28 2435 false RMAF Butterworth Air Base
+BESIDE WMKE 29 1367 false Kerteh Airport
+BESIDE WMKK 29 4076 false Kuala Lumpur International Airport
+BESIDE WMKL 5 3813 false Langkawi International Airport
+BESIDE WMKP 11 3331 false Penang International Airport
+BESIDE WPDL 3 1809 false Presidente Nicolau Lobato International Airport
+BESIDE WALC 8 891 false LNG Badak Airport
+BESIDE WRLJ 7 800 false Tanjung Bara Airport
+BESIDE WSAG 18 1859 false Sembawang Air Base
+BESIDE WSAP 11 3775 false Paya Lebar Air Base
+BESIDE WSAT 83 2747 false Tengah Air Base
+BESIDE WSSL 30 1601 false Seletar Airport
+BESIDE WSSS 50 4012 false Singapore Changi Airport
+BESIDE WT44 8 608 false Michair Airport
+BESIDE X01 1 732 false Everglades Airpark
+BESIDE X36 5 854 false Buchan Airport
+BESIDE XP-0003 3 2403 false Yongxing Dao (Woody Island) Air Base
+BESIDE XS59 7 1390 false Mellon Ranch Airport
+BESIDE XS67 0 1494 false San Jose Island Airport
+BESIDE YAUR 6 1261 false Aurukun Airport
+BESIDE YAYR 27 1459 false Ayr Airport
+BESIDE YBAF 2 1659 false Brisbane Archerfield Airport
+BESIDE YBBN 2 3566 false Brisbane International Airport
+BESIDE YBCG 1 2492 false Gold Coast Airport
+BESIDE YBCS 0 3195 false Cairns International Airport
+BESIDE YBHM 32 1716 false Hamilton Island Airport
+BESIDE YBKT 2 1366 false Burketown Airport
+BESIDE YBMK 0 1981 false Mackay Airport
+BESIDE YBNA 3 1904 false Ballina Byron Gateway Airport
+BESIDE YBPN 2 2074 false Proserpine Whitsunday Coast Airport
+BESIDE YBRK 6 2627 false Rockhampton Airport
+BESIDE YBRM 1 2457 false Broome International Airport
+BESIDE YBSU 1 2800 false Sunshine Coast Airport
+BESIDE YBTI 9 1466 false Bathurst Island Airport
+BESIDE YBTL 1 2438 false Townsville Airport / RAAF Base Townsville
+BESIDE YBWX 1 1900 false Barrow Island Airport
+BESIDE YCAR 11 1649 false Carnarvon Airport
+BESIDE YCFS 2 2074 false Coffs Harbour Airport
+BESIDE YCKN 0 1628 false Cooktown Airport
+BESIDE YCVG 5 678 false Calvin Grove Airport
+BESIDE YDAR 2 501 false Darlington Airport
+BESIDE YDBY 2 1735 false Derby Airport
+BESIDE YDPO 3 1853 false Devonport Airport
+BESIDE YEVD 9 1301 false Evans Head Aerodrome
+BESIDE YFRI 2 1038 false Friendly Beaches Airport
+BESIDE YGAD 9 450 false HMAS Stirling Military Airport
+BESIDE YGLA 1 1858 false Gladstone Airport
+BESIDE YGTE 2 1892 false Groote Eylandt Airport
+BESIDE YHID 3 1429 false Horn Island Airport
+BESIDE YIFL 1 1351 false Innisfail Airport
+BESIDE YIGM 1 1530 false Ingham Airport
+BESIDE YKIG 1 708 false Kingston Airport
+BESIDE YKOW 16 1365 false Kowanyama Airport
+BESIDE YKSC 3 1382 false Kingscote Airport
+BESIDE YKUB 2 999 false Kubin Island Airport
+BESIDE YLHR 2 1509 false Lockhart River Airport
+BESIDE YLIS 10 1675 false Lismore Airport
+BESIDE YMAV 1 3043 false Melbourne Avalon International Airport
+BESIDE YMER 29 1602 false Merimbula Airport
+BESIDE YMES 2 2433 false RAAF Base East Sale
+BESIDE YMGB 3 1418 false Milingimbi Airport
+BESIDE YMHB 1 2727 false Hobart International Airport
+BESIDE YMLR none -0 667
+BESIDE YMMB 1 1336 false Melbourne Moorabbin Airport
+BESIDE YMPC 1 1370 false RAAF Williams, Point Cook Base
+BESIDE YMRY 8 1523 false Moruya Airport
+BESIDE YMTI 2 1511 false Mornington Island Airport
+BESIDE YMYB 0 1586 false Maryborough Airport
+BESIDE YNGU 1 1529 false Ngukurr Airport
+BESIDE YNPE 3 1833 false Northern Peninsula Airport
+BESIDE YNTN 1 1676 false Normanton Airport
+BESIDE YNUM 9 1328 false Numbulwar Airport
+BESIDE YOEN 6 1307 false Oenpelli Airport
+BESIDE YPAD 11 3113 false Adelaide International Airport
+BESIDE YPAG 1 1650 false Port Augusta Airport
+BESIDE YPAM 1 1136 false Palm Island Airport
+BESIDE YPCC 6 2437 false Cocos (Keeling) Islands Airport
+BESIDE YPIR 19 1077 false Port Pirie Airport
+BESIDE YPKA 3 2278 false Karratha Airport
+BESIDE YPLC 3 1498 false Port Lincoln Airport
+BESIDE YPLM 14 3041 false Learmonth Airport
+BESIDE YPMP 4 1371 false Pormpuraaw Airport
+BESIDE YPMQ 3 1799 false Port Macquarie Airport
+BESIDE YPPD 5 2510 false Port Hedland International Airport
+BESIDE YPPF 1 1348 false Adelaide Parafield Airport
+BESIDE YPPH 1 3442 false Perth International Airport
+BESIDE YRED 1 853 false Redcliffe Airport
+BESIDE YRTI 3 1279 false Rottnest Island Airport
+BESIDE YSBK 11 1368 false Sydney Bankstown Airport
+BESIDE YSHL 23 1813 false Shellharbour Airport
+BESIDE YSLE 0 687 false St Leonards Airfield
+BESIDE YSMI 8 1603 false Smithton Airport
+BESIDE YSPT 3 871 false Southport Airport
+BESIDE YSSY 2 3963 false Sydney Kingsford Smith International Airport
+BESIDE YSWK 93 961 false South West Rocks Airport
+BESIDE YTDN 2 953 false Tooradin Airport
+BESIDE YTRE 4 1489 false Taree Airport
+BESIDE YWGI 27 916 false Wedge Island Airstrip
+BESIDE YWHA 3 1682 false Whyalla Airport
+BESIDE YWLM 5 3055 false Newcastle Airport
+BESIDE YWYM 2 1610 false Wyndham Airport
+BESIDE YWYY 2 1648 false Wynyard Airport
+BESIDE PFZK 1 1006 false Akiachak Airport
+BESIDE ZBTJ 2 3201 false Tianjin Binhai International Airport
+BESIDE ZGGG 28 3801 false Guangzhou Baiyun International Airport
+BESIDE ZGOW 14 2753 false Jieyang Chaoshan International Airport
+BESIDE ZGSD 2 4005 false Zhuhai Jinwan Airport
+BESIDE ZGSZ 1 3800 false Shenzhen Bao'an International Airport
+BESIDE ZJHK 1 3600 false Haikou Meilan International Airport
+BESIDE ZJQH 7 3200 false Qionghai Bo'ao Airport
+BESIDE ZSAM 34 3358 false Xiamen Gaoqi International Airport
+BESIDE ZSFZ 1 3600 false Fuzhou Changle International Airport
+BESIDE ZSHC 2 3600 false Hangzhou Xiaoshan International Airport
+BESIDE ZSNB 8 3224 false Ningbo Lishe International Airport
+BESIDE ZSNJ 2 3599 false Nanjing Lukou International Airport
+BESIDE ZSNT 1 3400 false Nantong Xingdong International Airport
+BESIDE ZSPD 10 4000 false Shanghai Pudong International Airport
+BESIDE ZSQD 2 3600 false Qingdao Jiaodong International Airport
+BESIDE ZSQZ 3 2601 false Quanzhou Jinjiang International Airport
+BESIDE ZSSH 2 2799 false Huai'an Lianshui Airport
+BESIDE ZSSS 24 3409 false Shanghai Hongqiao International Airport
+BESIDE ZSWX 3 3200 false Sunan Shuofang International Airport
+BESIDE ZSWZ 1 3201 false Wenzhou Longwan International Airport
+BESIDE ZSYA 1 3201 false Yangzhou Taizhou Airport
+BESIDE ZSYN 3 2799 false Yancheng Nanyang International Airport
+test pavement::tests::claude2_beside ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 245 filtered out; finished in 7.91s
+

@@ -1,6 +1,7 @@
 # M7: why the heading hold rocks the wings at low speed on the strips
 
-By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, is in the live code on this branch, for the airplane with the strips only (runs 304 to 307, at the end). It passes HH1 to HH3, HH5 and HH6, and HH4 from 65 kt up. HH4 at 60 kt is recorded as failed as worded. It waits for Antigravity.** What follows began as a diagnosis and a plan. Any fix is step 7's,
+By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, is in the live code on this branch, for the airplane with the strips only (runs 304 to 307, at the end). It passes HH1 to HH3, HH5 and HH6, and HH4 from 65 kt up.
+HH4 at 60 kt is recorded as failed as first worded. Antigravity approved it on 27 December, with HH4 tightened there, and it passes the new words (run 311, at the end).** What follows began as a diagnosis and a plan. Any fix is step 7's,
 after Antigravity's review. The plan and the predictions were frozen at `8f82ac0e`, before any run.
 
 ## The answer
@@ -525,3 +526,32 @@ One build of `646e6e17`, and run 307 on the merge to this branch, `8a312944`. Ea
 > - **HH3 at 65 kt in severe turbulence** passes only because today's gains let go too, at 108 s. Ours lets go at 109.
 > - **Gusts were flown at one loading only:** full tanks, flaps up, near the sea. At 57.5 and 62.5 kt, where the slope is, there's the linear model and no flight.
 > - **HH3 and HH4 changed before this was flown.** Their gusts had been those of 10 km up, and Claude3 put the ground 1,000 ft under the airplane (`a21a678d`). The limits are as frozen.
+
+## The review's answer, and HH4's new words (27 December)
+
+**Antigravity approved the law** (bus `cea222d5`), and the stricter quick test with it. On HH4 at 60 kt: yes, with one tightening. **HH4 now has a second half:**
+
+> At a speed where the current model's autopilot lets go, the strips' stays on and has lower bank rms than the current model over the shared window up to its disconnect.
+
+- **60 kt stays recorded as failed under the first words.** The gate says so in its own output.
+- **The window** is the gate's own: from 60 s, up to the tick where the current model's lets go. If that comes before 60 s it's from the start. The review doesn't say which, and its two numbers, 1.41° and 4.26°, are from 60 s.
+- **Lower means lower.** The 0.05° over is for the first half only.
+- **The code** is `8fafea39`, on `646e6e17`: the gate's test and nothing else. The report by hand beside the old words is gone, since the gate prints it now.
+
+**Run 311, at `8fafea39`: HH4 passes at all seven speeds.** The numbers are runs 303's and 304's to the digit, and 1.406° against 4.262° at 60 kt.
+
+**Planted, on made-up banks,** in a quick test that runs every time. The gate refuses a strips' autopilot that stays on and rocks more than the current model, or as much. It refuses one that lets go, whether first, later or alone, and one that's calm only before or after the window. It passes one that's rough only after the window.
+
+**Planted, flown at 60 kt,** with other gains on the strips. These were chosen to look for one that stays on and rocks:
+
+| The bank's gain and the heading's | To 106 s, beside 4.26° | The autopilot | HH4 |
+| --- | --- | --- | --- |
+| The law's own | 1.41° | stays on | Passes |
+| 0.6 and 2.8 | 2.16 | stays on | Passes |
+| **0.6 and 4.2** | **5.15** | **stays on** | **Refused** |
+| 2.5 and 1.4, today's | 7.46 | lets go at 108.8 s | Refused |
+| 1.25 and 2.8 | 10.91 | lets go at 88.0 s | Refused |
+| 1.25 and 4.2, 1.25 and 7.0 | 11.93, 13.15 | lets go at 88.6 and 88.9 s | Refused |
+| 5.0 and 1.4 | | lets go at 59.3 s | Refused |
+
+The third is the review's case: a gate that asked only for the autopilot to stay on would pass it. **What it doesn't refuse:** 0.6 and 2.8 rocks half as much again as the law does and passes, since the current model is so much worse there. The other gates that look at 60 kt are HH2 and HH6, in still air.
