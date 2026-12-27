@@ -16,9 +16,8 @@ and PATH, under `strace -f -ff -y -e trace=%file`, first with --smoke and then w
 root is looked at; every file in data/ and assets/ is opened, but for the seed's (data/seed/),
 which a flight needn't all read (m8-offline-seed.md, gate 3: counted, not gated), and the shared
 models' (assets/airports/common/), which no flight from Jackson Hole draws
-(m8-shared-models-in-the-release.md: counted, not gated); nothing inside
-the tree is created
-or opened for writing; outside /dev and /proc every path created or opened for writing is under
+(m8-shared-models-in-the-release.md: both must be there, and those opened are counted); nothing inside the
+tree is created or opened for writing; outside /dev and /proc every path created or opened for writing is under
 OUT, HOME/.cache/vectorfs, HOME/.cache/mesa_shader_cache or the app log's folder,
 HOME/.local/state/vectorfs (m8-offline-seed.md, ruling 3); and the log's locations line names
 Portable, with data, the seed and assets inside the tree and the cache and config under HOME (the
@@ -226,6 +225,8 @@ def gate_2_and_3(linux: Path, checkout: Path, storage: Path, work: Path, offline
     unopened = [str(p.relative_to(tree)) for p in needed if str(p) not in opened]
     print(f"gate 2: {len(needed) - len(unopened)} of {len(needed)} data and assets files opened, "
           "the seed's and the shared models' aside")
+    for name in ("common_beacon_tower.glb", "common_windsock.glb"):
+        if not (shared / "kit" / name).is_file(): failures.append(f"the shared model {name} isn't in the tree")
     for name, folder in (("seed files", seed), ("shared models", shared)):
         if folder.is_dir():
             held = [folder / p for p in files_under(folder)]

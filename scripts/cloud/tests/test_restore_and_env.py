@@ -121,6 +121,21 @@ class PackTests(unittest.TestCase):
         with tarfile.open(self.root / "x.tar.gz") as tar:
             self.assertEqual(sorted(tar.getnames()), sorted(self.NAMES + ["FILE-MANIFEST.json"]))
 
+    def test_a_restore_cut_short_leaves_no_manifest(self):
+        entry = pack.pack(self.storage("one", 0), self.NAMES, self.root / "x.tar.gz")
+        original, restored = os.link, self.root / "restored"
+        for whole in range(len(self.NAMES) + 1):
+            left = [whole]
+            def full(source, destination):
+                if not left[0]: raise OSError(28, "No space left on device")
+                left[0] -= 1; original(source, destination)
+            with mock.patch.object(restore.os, "link", side_effect=full), self.assertRaises(OSError):
+                restore.restore(self.root / "x.tar.gz", entry["sha256"], restored, "a-manifest")
+            self.assertFalse((restored / "manifests/a-manifest.json").exists())
+            shutil.rmtree(restored)
+        restore.restore(self.root / "x.tar.gz", entry["sha256"], restored, "a-manifest")
+        self.assertTrue((restored / "manifests/a-manifest.json").exists())
+
     def test_what_isn_t_a_file_under_assets_out_is_refused(self):
         storage = self.storage("one", 0); (storage / "other").write_bytes(b"x")
         (storage / "assets-out/link").symlink_to(storage / "other")
