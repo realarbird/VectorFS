@@ -1,7 +1,7 @@
 //! The lifting line's solves (m7-strip-step2.md, item 5): the linear solve, B (bounded, by
 //! undamped active-set updates) and D (damped, preconditioned by B's matrix).
 use vfs_core::fdlibm::oracle as fdlibm;
-use vfs_core::math::{Vec3, add, clamp, cross, dot, scale, sub};
+use vfs_core::math::{DEG, Vec3, add, clamp, cross, dot, scale, sub};
 
 use super::evaluate::Commands;
 use super::geometry::{Strip, System, length};
@@ -248,6 +248,19 @@ pub(crate) fn flow(s: &Strip, v: Vec3, epsilon: Option<f64>) -> (f64, f64, f64) 
     (alpha, speed, den)
 }
 
+/// The least and the greatest cl on a strip's line where its oncoming air is at `alpha`: whole up to 90°
+/// either way, and past it sin² of the angle, so that they meet at 0 at ±180°. Without it a surface goes
+/// from lifting its hardest one way to its hardest the other way as the air from behind crosses 180°
+/// (docs/design/m7-jump-at-180.md, A). `alpha` is the oncoming air's own, so there's still one solution.
+/// The sin² has no source: Estimated.
+pub(crate) fn faded_past_90(alpha: f64, limits: [f64; 2]) -> [f64; 2] {
+    if alpha.abs() <= 90.0 * DEG {
+        return limits;
+    }
+    let s = fdlibm::sin(alpha);
+    limits.map(|cl| cl * (s * s))
+}
+
 /// A strip's control terms at `commands` (item 3): each control's
 /// share × angle_per_command × command × factor(δ), the flaps' cl_max increment, the other
 /// controls' change of the section's limits, the stalls' angles moved by them, and Glauert's moment × share × factor(δ) × δ, with δ = deflection_per_command × command.
@@ -317,21 +330,15 @@ impl Context<'_> {
                 (0.0, 0.0)
             };
             let angle = alpha + (s.incidence + w.terms[i].angle) - p.alpha_zero_lift;
-            w.lines[i] = Line {
-                speed,
-                per_cl,
-                k,
-                line: p.lift_slope * angle,
-                cap_max: p.cl_max + w.terms[i].cl_max_increment + w.terms[i].upper,
-                cap_min: p.cl_min + w.terms[i].lower,
-            };
-            // The repairs of the jump at 180° on trial (m7-jump-at-180.md, A and B).
+            let terms = &w.terms[i];
+            let limits = [p.cl_min + terms.lower, p.cl_max + terms.cl_max_increment + terms.upper];
+            let [cap_min, cap_max] = faded_past_90(alpha, limits);
+            // The solver as it was before, and the other repairs that were tried.
             #[cfg(test)]
-            {
-                let (terms, l) = (&w.terms[i], &mut w.lines[i]);
-                let own = || p.section(alpha + (s.incidence + terms.angle), terms, self.section).cl;
-                [l.cap_min, l.cap_max] = self.section.past_90.limits(alpha, [l.cap_min, l.cap_max], own);
-            }
+            let [cap_min, cap_max] = self.section.past_90.limits(alpha, limits, [cap_min, cap_max], || {
+                p.section(alpha + (s.incidence + terms.angle), terms, self.section).cl
+            });
+            w.lines[i] = Line { speed, per_cl, k, line: p.lift_slope * angle, cap_max, cap_min };
             for j in 0..n {
                 let delta = if i == j { 1.0 } else { 0.0 };
                 w.matrix[i * n + j] = delta + k * dot(w.influence[i * n + j], s.normal);
