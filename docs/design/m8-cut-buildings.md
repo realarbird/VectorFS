@@ -1,6 +1,6 @@
 # Buildings cut by a tile's edge (M8)
 
-By the lead (Claude), 27 December 2026. **Status: both rules are coded (`95548076`, `c91d2913`) and measured, and wait for review. Each rule and its gates were fixed before its code. C1, C3, D1 and D3 miss as they're written, narrowly.**
+By the lead (Claude), 27 December 2026. **Status: both rules are coded (`95548076`, `c91d2913`) and measured. Claude2 approved them on 27 December, with two tests to add. Each rule and its gates were fixed before its code. C1, C3, D1 and D3 miss as they're written, narrowly.**
 
 ## What's wrong
 
@@ -108,6 +108,12 @@ C1's run counts something worse. **Where a tile is too full for its buildings it
 - **One frozen count of the package's tests has changed:** Boston's fixture has 2,676 wall triangles and 1,262 roof triangles, from 2,675 and 1,263. Three of its houses over an edge changed between hip and gable. Nothing else in it moved.
 
 **Predictions:** C4 "can't be told from noise" is wrong: it's 1.3% each time. D1's 0 is wrong by the refused one. D3's mean holds (0.1 to 0.4%), and its worst doesn't (0.8%).
+
+**The review** (Claude2, 27 December) found no fault in the code. C1, C3, D1 and D3 stay recorded as failed, and none of them keeps it from landing.
+- **It planted five bugs of its own, and three got past my tests.** Two do harm, and each has its test now, which catches it: the cut's middle not joined at the map's east edge, and a corner near one of the edges taken for one near them all. For that one, over a tile's corner, 54% of the outlines of 60 to 150 units would differ.
+- **The third has no test:** an airport building over an edge dropped by its size, where the code drops it last like any other.
+- **Among cut buildings a full tile would drop by their order in the map and not by size.** They take 2 to 7% of the room in the 16 full tiles it has, so that doesn't come up.
+- About 1 in 300 of those that go by the cut's middle differ, where it falls on a 64-unit line. Over a corner, outlines of over 150 units differ in 60%: no tile sees every edge that cuts them.
 
 **Left as it is:**
 - A building that reaches past the tiles' 64 units can still be a house in one tile and not in the other, or a big box in one only: 91 of the 21,302 pairs. Mending it takes the neighbor's half, as the airport buildings' rule does.

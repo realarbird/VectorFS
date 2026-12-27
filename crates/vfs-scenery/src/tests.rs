@@ -3207,7 +3207,7 @@ fn looks(m: &BuildingMesh) -> (usize, [BTreeSet<[u32; 4]>; 2]) {
 }
 
 /// The two halves of a building over a tile's edge look alike, whatever number and place each tile gives
-/// its half: houses over each edge and over a corner, and a block with no corner near the edge.
+/// its half: houses over each edge and over a corner, and blocks with one corner near the edges or none.
 #[test]
 fn a_building_over_a_tiles_edge_looks_the_same_on_both_sides() {
     let s = surface(10.0);
@@ -3228,6 +3228,8 @@ fn a_building_over_a_tiles_edge_looks_the_same_on_both_sides() {
         ("corner", &[[0, 0], [1, 0], [0, 1], [1, 1]], [4070, 4083], [1, 0], [40, 24], 6.0),
         ("block", &[[0, 0], [1, 0]], [3990, 500], [0, 90], [220, 60], 30.0),
         ("block south", &[[0, 0], [0, 1]], [500, 3990], [90, 0], [60, 220], 30.0),
+        // One of its corners alone is near both edges. The others are near one, or past what's cut off.
+        ("block at a corner", &[[0, 0], [1, 0], [0, 1], [1, 1]], [4010, 4070], [1, 0], [100, 90], 30.0),
     ] {
         let mut seen = BTreeSet::new();
         for i in 0..24 {
@@ -3260,10 +3262,13 @@ fn a_building_within_its_tile_keeps_its_looks() {
     let seed = |x: i32| crate::mesh::cut_seed(key(), &ring(x), 4096);
     assert_eq!([0, 1, 2000, 4055].map(seed), [None; 4]);
     assert!([-1, -39, 4056, 4095].map(seed).iter().all(Option::is_some));
-    // The map's east edge is its west one.
+    // The map's east edge is its west one, for a house by its corner and for a block by its cut's middle.
     let last = TileKey { z: 14, x: (1 << 14) - 1, y: 5000 };
     let over = crate::mesh::cut_seed(last, &ring(4080), 4096);
     assert_eq!(over, crate::mesh::cut_seed(TileKey { x: 0, ..last }, &ring(-16), 4096));
+    let block = |west: i32, east: i32| self::ring(&[(west, 500), (east, 500), (east, 560), (west, 560)]);
+    let over = crate::mesh::cut_seed(last, &block(3990, 4160), 4096);
+    assert_eq!(over, crate::mesh::cut_seed(TileKey { x: 0, ..last }, &block(-64, 114), 4096));
 }
 
 /// A tile is built again when a neighbour with an apron arrives, as its buildings may be the airport's
