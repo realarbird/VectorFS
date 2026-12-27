@@ -1,6 +1,7 @@
 # M7: why the heading hold rocks the wings at low speed on the strips
 
-By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, is in the live code on this branch, for the airplane with the strips only (runs 304 to 307, at the end). It passes HH1 to HH3, HH5 and HH6, and HH4 from 65 kt up. HH4 at 60 kt is recorded as failed as first worded. Antigravity approved it on 27 December, with HH4 tightened there, and it passes the new words (run 311, at the end).** What follows began as a diagnosis and a plan. Any fix is step 7's,
+By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, is in the live code on this branch, for the airplane with the strips only (runs 304 to 307, at the end). It passes HH1 to HH3, HH5 and HH6, and HH4 from 65 kt up.
+HH4 at 60 kt is recorded as failed as first worded. Antigravity approved it on 27 December, with HH4 tightened there, and it passes the new words (run 311, at the end).** What follows began as a diagnosis and a plan. Any fix is step 7's,
 after Antigravity's review. The plan and the predictions were frozen at `8f82ac0e`, before any run.
 
 ## The answer

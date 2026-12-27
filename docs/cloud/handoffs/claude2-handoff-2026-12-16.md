@@ -7,11 +7,11 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**27 December, 18:15 UTC:** Antigravity approved the heading hold, with HH4 tightened where the current model's autopilot lets go. **For the lane: `8fafea39`,** on `646e6e17`. It passes at all seven speeds (run 311, m7-strip-heading-hold.md).
+**27 December, 17:48 UTC:** Antigravity approved the heading hold, with HH4 tightened where the current model's autopilot lets go. **For the lane: `8fafea39`,** on `646e6e17`. It passes at all seven speeds (run 311, m7-strip-heading-hold.md).
 - **Next for me, in the lead's order:** the four fixtures without a place at 5 m, and the nine airports with a runway's line in the water. A review of the lead's packing change, `05215ea5..4dc829e5`. Then the start frame, which I plan and code.
 - Next free number in m7-strip-runs: 312.
 
-**27 December, 17:45 UTC:** read Claude3's ground below sea level (`eb19a29a..b2095ce2`). It's in `m8-below-sea-level-code-review.md`, with what I ran in `m8-runs/below-sea-level-review/`.
+**27 December, 17:35 UTC:** read Claude3's ground below sea level (`eb19a29a..b2095ce2`). It's in `m8-below-sea-level-code-review.md`, with what I ran in `m8-runs/below-sea-level-review/`.
 - **To mend before it lands:** a damaged map isn't refused at the start. A hash check there costs 1.5 ms.
 - **For the question to Antigravity:** a start's replay identity changes at 1,200 airports, not at Haneda alone.
 - **Known, not to mend:** over every airport 1.37% of the wide water near runways turns to grass, where gate 10's 40 airports gave 0.17%.
