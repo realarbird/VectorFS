@@ -3,7 +3,9 @@
 //! Test-only until it's approved.
 use vfs_core::geodesy::{from_ecef, ned_basis};
 use vfs_core::math::{Vec3, add, dot, rotate, sub, unrotate};
-use vfs_core::types::{AircraftDefinition, EnvironmentSnapshot, SimulationState};
+use vfs_core::types::{
+    AircraftDefinition, EnvironmentSnapshot, SimulationState, TerrainSample, TerrainSampler,
+};
 
 use crate::aerodynamics::mass_properties;
 use crate::trim::{InitialCondition, standing};
@@ -48,7 +50,27 @@ pub(crate) fn begun(
     if a.version != VERSION || p.airspeed != 0.0 || p.flight_path.is_some() || alpha != 0.0 {
         return *p;
     }
-    standing(a, &*env.terrain, p).expect("version 2 stands there")
+    // Across a grade no start with its wings level has weight on every wheel, so it's put down as on
+    // level ground and rolls onto its low wheel, as version 1's does.
+    standing(a, &*env.terrain, p)
+        .or_else(|| standing(a, &Level(&*env.terrain, p.lat, p.lon), p))
+        .expect("version 2 stands there")
+}
+
+/// A ground everywhere as high as the inner one is at one place.
+#[derive(Debug)]
+struct Level<'a>(&'a dyn TerrainSampler, f64, f64);
+
+impl TerrainSampler for Level<'_> {
+    fn sample(&self, _: f64, _: f64) -> TerrainSample {
+        self.0.sample(self.1, self.2)
+    }
+    fn geoid(&self, _: f64, _: f64) -> f64 {
+        self.0.geoid(self.1, self.2)
+    }
+    fn ready(&self, _: f64, _: f64) -> bool {
+        self.0.ready(self.1, self.2)
+    }
 }
 
 /// The propeller's hub, and what strikes first at the tail: our half-tail's lowest corner, and the
