@@ -271,9 +271,9 @@ At `a5482a02`, committed unread. S7 is still flying as this is written.
 | Way 4, P8 | 550 | 589 | 405, 82.5° | **426, 84.9°** | +5.2% and +2.4° |
 
 - **J1b passes by its own rule this time,** on all three airplanes, but two of the six are within 1% of its 15%.
-- **Way 3's spins settle.** They reach 230 to 245°/s and stay there for the last 10 s. So the runaway there was our section's and not the drawn fin's. They still don't stop, as I'd said.
-- **Way 4's are still winding up when they end,** slowly. The section takes about a quarter off their turn and doesn't end it.
-- **The controls' scaling changes no count of stops,** and no turn by over 2 °/s.
+- **Way 3's spins settle.** They peak at 235 to 247°/s and hold 226 to 240 for the last 10 s. So the runaway there was our section's and not the drawn fin's. They still don't stop, as I'd said.
+- **Way 4's are still winding up when they end,** slowly. The section takes about 30% off their turn on A and doesn't end it.
+- **The controls' scaling changes no count of stops,** and moves a turn by 2 °/s at the most.
 - *My predictions:* the counts, P1, P2, P5 and P6, and "under 300" for way 3 hold. "Under 300" fails for way 4, and so does "within 10% and 3°" for its P3 and P7.
 
 **The controls in a tailwind, on A (run 247),** at 25 kt from exactly 180°, stop to stop:
