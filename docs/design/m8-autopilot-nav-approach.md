@@ -293,7 +293,57 @@ pressed in the one frame between a replay's end and the first look after it does
 
 **Then,** on the final commit: gate 14 at every rate, gates 5, 7 and 8 on Systems, gate 4's 320 flights, the full verify and the cross-checks.
 
-## As run, 25 and 26 December
+### As run on `1e591f27`, 27 December
+
+**Gate 14 passes:** all 50 parts, 1,056 flights, none fails. That's every row above and the first ones, at 20 to 240 frames a second, with what's sent taking effect at once, a tick late, and a frame and a tick late. NAV pressed three times is flown at 480 and 960 too.
+
+| | At most | Allowed |
+| --- | --- | --- |
+| Frames off the line or the slope once it's taken | 0 | 0 |
+| The airspeed, against what the overlay shows | 0 kt off | 0.000001 |
+| The slope when it's taken after a gap | 0.014 dots over it | 0.5 |
+| The line gone after a flag | 26 ticks, 0.22 s | 60 |
+| Going on under 200 ft before it switches off | 22 ticks, 0.18 s, at 20 frames a second | 26 |
+| NAV again after HDG, to its line | 134 ticks, 1.12 s | 159 |
+
+The same rows on `de29e94e`: 28 of the 41 parts flown there fail.
+
+**Planted bugs:** three of the ten are flown and caught so far. The code they're planted in changes below, so all are flown again on the last commit.
+
+**A mistake of mine on the way:** I first reported this gate green at 30 frames a second when every slope row had stopped in a panic without a result. The rows looked for the request in the panel, where nothing waits in the new order. Each part's result is now read by its name, and a part without one counts as failed.
+
+## Added on 27 December, after Claude2's reading of `1e591f27`
+
+*(Claude2 flew that commit's six mends and found them as they should be. It also found two faults, and the lead ruled on them. Written before the code.)*
+
+| | What happens at `1e591f27` | The mend |
+| --- | --- | --- |
+| 7 | Once the needles flag, heading hold comes on by itself, but for 5 s the display blinks APR or NAV where HDG would be. HDG pressed to take over then switches it off, and nothing holds the roll. VS does the same to the pitch | While a mode flashes as lost, HDG and VS choose their mode and never switch it off |
+| 8 | On the slope with APR, the needle switched to the GPS and back. The line comes back with the slope armed, and the first slope's let-go still runs. ALT and then VS don't end it, so the autopilot switches off at 200 ft on the way down | A vertical mode chosen on a line ends an older slope's let-go too |
+
+**The rule for the flash,** for each axis by itself:
+- **HDG** ends the flash, so the display shows HDG from the next look on. **VS** takes the rate it would take on any other press. The flash stays, since it's shown where HDG would be.
+- **Once chosen, or once the flash is over,** the button toggles as it always has. So HDG pressed twice in the flash is off again.
+- **HDG and then VS in one flash leaves both on.** Taking over that way is what a pilot would do, and VS doesn't show that it was lost.
+
+**An edit in the overlay has one way to the flight,** which the window and the tests both go by, and which can't be sent without NAV and APR being told of it. The tests told them by themselves, so nothing would have noticed the window's own line missing.
+
+**Gate 14, its rows for these, frozen before the code,** at the same paces:
+
+| | Passes if |
+| --- | --- |
+| **7.** The needles flagged on the slope at 600 ft. HDG pressed a frame after the look that finds that, 1 s after, 3 s after, and before the last frame that flashes | HDG is held from half a second later on. From the next look on, a mode is on the display only while the simulation has a line. The autopilot is on at 150 ft |
+| VS at the same four | VS is held from half a second later on, within 60 ft/min of the climb the airplane had, though the climb button had just asked for 900 down. The mode still flashes then, but for the last of the four. The autopilot is on at 150 ft |
+| Each of them in the first frame after the flash | It's off half a second later |
+| HDG, and VS a frame later, 1 s after | Both are held |
+| HDG twice, 1 s after and a frame later | It's off half a second later |
+| The needle flagged on NAV's line, and HDG 1 s after | HDG is held for 5 s |
+| **8.** On the slope at 800 ft, the needle to the GPS, 10 s at 200 ft/min down, and back. ALT once the line is back, VS 2 s later, and down at 700 ft/min | The autopilot is on at 150 ft |
+| *A guard, which passes before and after:* the same without ALT and VS, down by the climb button alone | The autopilot is off within two frames and two ticks of 200 ft |
+
+**Planted bugs:** the press toggles in the flash as before (7); HDG doesn't end the flash (7); HDG ends it for VS too (7); the rule goes on after the flash (7); a vertical mode on a line leaves the let-go (8); an edit isn't told to NAV and APR (1 and 4).
+
+## As run, 25 to 27 December
 
 **In short:** on Systems, the model the app flies today, NAV and APR pass every gate, but for one long run of gate 4 that's still flying. They're offered there only. Gate 5 fails on the wind model and on the strips in gusts, by the airspeed alone, so by gate 11 and the lead's word they're off on both.
 
