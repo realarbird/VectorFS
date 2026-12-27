@@ -76,6 +76,8 @@ mod gate_h;
 #[cfg(test)]
 mod gate_s;
 #[cfg(test)]
+mod gate_st;
+#[cfg(test)]
 mod gate_t;
 #[cfg(test)]
 mod gate_u;

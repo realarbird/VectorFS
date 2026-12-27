@@ -27,6 +27,7 @@ use crate::{
     aircraft::{trainer, trainer_with_systems},
     dynamics::{PHYSICS_DT, advance_with_autopilot, derivatives, derivatives_from},
     error::SimError,
+    stance::worn,
     strips::flight::{self, FlightError, Harness},
     terrain::AnalyticTerrain,
     trim::{InitialCondition, create_state, create_state_with_systems},
@@ -341,7 +342,7 @@ impl Taxi {
     /// At rest, level, at 40° N 75° W on a plane through sea level rising `grade` (north, east;
     /// 0.05 is 5%), heading `heading`, with `fuel` kg.
     pub fn new(heading: f64, fuel: f64, grade: [f64; 2]) -> Result<Self, SimError> {
-        let aircraft = trainer();
+        let aircraft = worn(trainer());
         let mut smooth = aircraft.clone();
         for gear in &mut smooth.gear {
             gear.radius = 1e-9;
@@ -394,7 +395,7 @@ impl Taxi {
     /// the adapter prototype.
     pub fn live(heading: f64, fuel: f64, grade: [f64; 2]) -> Result<Self, SimError> {
         let mut taxi = Self::new(heading, fuel, grade)?;
-        taxi.aircraft = trainer_with_systems();
+        taxi.aircraft = worn(trainer_with_systems());
         taxi.smooth = taxi.aircraft.clone();
         for gear in &mut taxi.smooth.gear {
             gear.radius = 1e-9;

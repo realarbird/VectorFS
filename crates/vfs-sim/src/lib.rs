@@ -27,6 +27,9 @@ pub mod engine;
 #[cfg(test)]
 mod handbook;
 pub mod recording;
+/// Version 2 of the airplane, on trial (docs/design/m7-stance-plan.md).
+#[cfg(test)]
+mod stance;
 /// The tick atmosphere fix's identity gates (docs/design/m7-tick-cost-proposal.md).
 #[cfg(test)]
 mod tick_identity;

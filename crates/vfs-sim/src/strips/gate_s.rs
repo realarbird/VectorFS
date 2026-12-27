@@ -44,8 +44,10 @@ const HANDS_OFF: [(&str, f64, f64); 3] =
 // ---------------------------------------------------------------------------------------------
 // The guarded installations and their starts.
 
-/// `a` with the profile's strip group, and the model ID its groups go by.
-pub(super) fn with_group(mut a: AircraftDefinition) -> AircraftDefinition {
+/// `a` with the profile's strip group, and the model ID its groups go by, on the wheels that this
+/// process flies.
+pub(super) fn with_group(a: AircraftDefinition) -> AircraftDefinition {
+    let mut a = crate::stance::worn(a);
     let model = a.flight_model.as_mut().expect("a flight model");
     model.strips = Some(strip_profile().0);
     let id = if model.wind.is_some() { GROUND_WIND_MODEL_ID } else { GROUND_MODEL_ID };

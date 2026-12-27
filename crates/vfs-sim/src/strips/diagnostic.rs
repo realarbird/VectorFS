@@ -52,8 +52,12 @@ pub(crate) const JUMP: f64 = 1e-3;
 pub(crate) const JUMP_RATIO: f64 = 10.0;
 /// The tail-strike pitch on the gear, struts extended (m7-strip-step2.md, item 6): the
 /// half-tail's root trailing edge (x −5.1918, z +0.05) meets the plane through the main
-/// wheels' contact (x −0.25, z +1.38).
+/// wheels' contact (x −0.25, z +1.38). On version 2's wheels it's their own.
 pub(crate) fn tail_strike_deg() -> f64 {
+    if crate::stance::chosen() {
+        let main = &crate::stance::version_2(crate::aircraft::trainer()).gear[1];
+        return fdlibm::atan((main.position[2] + main.radius - 0.05) / (5.1918 + main.position[0])) / DEG;
+    }
     fdlibm::atan((1.38 - 0.05) / (5.1918 - 0.25)) / DEG
 }
 
