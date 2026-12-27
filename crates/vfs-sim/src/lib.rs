@@ -18,6 +18,9 @@ pub use ground::pilot;
 pub mod timing;
 
 pub mod autopilot;
+pub mod guide;
+#[cfg(test)]
+mod guided;
 pub mod trim;
 pub mod validation;
 

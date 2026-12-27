@@ -1,0 +1,68 @@
+# command: cargo test --release --locked -p vfs-sim --lib our_controls_at_the_stall -- --ignored --nocapture
+# on: 1e988371, from a copy of its test binary
+# started: 20:59 UTC
+
+running 1 test
+A: half the difference of C_l between 10° each way, stability axes: without | with the tables
+  α  6°: +0.0445 (0/7 down, 0/7 up) | +0.0440 (0/7 down, 0/7 up)
+  α  7°: +0.0444 (0/7 down, 0/7 up) | +0.0438 (0/7 down, 0/7 up)
+  α  8°: +0.0445 (0/7 down, 0/7 up) | +0.0436 (0/7 down, 0/7 up)
+  α  9°: +0.0447 (0/7 down, 0/7 up) | +0.0436 (0/7 down, 0/7 up)
+  α 10°: +0.0441 (0/7 down, 0/7 up) | +0.0434 (0/7 down, 0/7 up)
+  α 11°: +0.0425 (0/7 down, 0/7 up) | +0.0425 (0/7 down, 0/7 up)
+  α 12°: +0.0399 (0/7 down, 0/7 up) | +0.0409 (0/7 down, 0/7 up)
+  α 13°: +0.0371 (0/7 down, 0/7 up) | +0.0397 (0/7 down, 0/7 up)
+  α 14°: +0.0336 (0/7 down, 0/7 up) | +0.0384 (0/7 down, 0/7 up)
+  α 15°: +0.0275 (3/7 down, 0/7 up) | +0.0375 (0/7 down, 0/7 up)
+  α 16°: +0.0160 (4/7 down, 0/7 up) | +0.0367 (0/7 down, 0/7 up)
+  α 17°: +0.0070 (4/7 down, 0/7 up) | +0.0373 (1/7 down, 1/7 up)
+  α 18°: +0.0001 (6/7 down, 0/7 up) | +0.0318 (1/7 down, 1/7 up)
+  α 19°: -0.0079 (6/7 down, 0/7 up) | +0.0276 (3/7 down, 2/7 up)
+  α 20°: -0.0140 (6/7 down, 0/7 up) | +0.0243 (4/7 down, 3/7 up)
+
+B: C_m over the elevator (1 is the stick aft), the memory held: without | with the tables
+P3's last line, run 125's too:
+     45.33  67.82  44.41  30.28   33.63 -42.34  -127.9   -78.1  -116.9  -190.1  1.59  -789.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+  P3 -1.0: -0.3966 | -0.4169
+  P3 -0.8: -0.3945 | -0.4062
+  P3 -0.6: -0.3746 | -0.3927
+  P3 -0.4: -0.3622 | -0.3878
+  P3 -0.2: -0.3513 | -0.3662
+  P3 +0.0: -0.3588 | -0.3603
+  P3 +0.2: -0.3290 | -0.3227
+  P3 +0.4: -0.2861 | -0.2794
+  P3 +0.6: -0.2472 | -0.2380
+  P3 +0.8: -0.2180 | -0.1926
+  P3 +1.0: -0.2142 | -0.1899
+  P3, per 1 of command: −1 to −0.2 +0.0567 | +0.0634; −1 to 1 +0.0912 | +0.1135
+  level at 70 kt -1.0: -0.6278 | -0.6087
+  level at 70 kt -0.8: -0.6132 | -0.5958
+  level at 70 kt -0.6: -0.4425 | -0.4394
+  level at 70 kt -0.4: -0.2850 | -0.2860
+  level at 70 kt -0.2: -0.1049 | -0.1041
+  level at 70 kt +0.0: +0.0326 | +0.0326
+  level at 70 kt +0.2: +0.2125 | +0.2127
+  level at 70 kt +0.4: +0.3655 | +0.3659
+  level at 70 kt +0.6: +0.5417 | +0.5279
+  level at 70 kt +0.8: +0.7072 | +0.6946
+  level at 70 kt +1.0: +0.7232 | +0.7055
+  level at 70 kt, per 1 of command: −1 to −0.2 +0.6536 | +0.6308; −1 to 1 +0.6755 | +0.6571
+
+C: the tail's section, what the elevator up adds to c_l at a fixed α: without | with the tables
+   the NACA 64-621's 0.38c aileron 10° up: -0.21 at 21°, -0.15 at 27°, -0.14 at 30°
+  α 15°, c_l +0.764 without: 10° up +0.138 | +0.107; 28° up -0.569 | -0.561
+  α 18°, c_l +0.803 without: 10° up +0.393 | -0.340; 28° up -0.301 | -0.507
+  α 21°, c_l +0.849 without: 10° up -0.090 | -0.211; 28° up -0.011 | -0.438
+  α 24°, c_l +0.896 without: 10° up -0.099 | -0.110; 28° up +0.252 | +0.008
+  α 27°, c_l +0.940 without: 10° up -0.098 | -0.098; 28° up -0.060 | -0.065
+  α 30°, c_l +0.979 without: 10° up -0.091 | -0.091; 28° up -0.192 | -0.192
+  α 33°, c_l +1.011 without: 10° up -0.078 | -0.078; 28° up -0.180 | -0.180
+  α 36°, c_l +1.037 without: 10° up -0.063 | -0.063; 28° up -0.158 | -0.158
+  α 39°, c_l +1.052 without: 10° up -0.045 | -0.045; 28° up -0.128 | -0.128
+  α 42°, c_l +1.059 without: 10° up -0.027 | -0.027; 28° up -0.094 | -0.094
+test strips::spin_entries::at_stall::our_controls_at_the_stall ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 650 filtered out; finished in 2.60s
+
+# exit 0
+# ended: 20:59 UTC

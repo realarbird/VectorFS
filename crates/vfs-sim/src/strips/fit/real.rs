@@ -16,8 +16,10 @@ use super::runs::{Kept, at, fitted_run};
 use super::{NAMES, PARAMETERS};
 
 /// The SHA-256 the holder gave for the held-out selection (m7-calibration.md, the protocol's step
-/// 3), as 64 lower-case hex digits. None until the holder has.
-pub(crate) const SELECTION: Option<&str> = None;
+/// 3), as 64 lower-case hex digits. Antigravity's, of 25 December 2026 (bus `ce3aedb8`): 20 cells of
+/// the 560 in m7-calibration-candidates.
+pub(crate) const SELECTION: Option<&str> =
+    Some("2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219");
 
 /// What a run that may start goes by.
 #[derive(Debug)]
@@ -148,7 +150,7 @@ pub(crate) fn settle(found: &[String], text: &str, path: &Path) -> Result<(), St
 }
 
 #[test]
-#[ignore = "the real air fit: m7-calibration-fit.md; once SELECTION is set, by hand, in release, once"]
+#[ignore = "the real air fit: m7-calibration-fit.md; after the profile's second revision, by hand, in release, once"]
 fn the_real_air_fit() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let said = |name: &str| std::env::var_os(name);
@@ -196,6 +198,7 @@ mod tests {
             let said = r.expect_err(why);
             assert!(said.contains(why), "{said}");
         };
+        assert!(SELECTION.is_some_and(|hash| is_hex(hash, 64)), "the holder's");
         refused(with(None, Some(COMMIT), Some(prefix.clone())), "isn't committed yet");
         for bad in [&HASH[1..], &HASH.to_uppercase(), &HASH.replace('0', "g")] {
             refused(with(Some(bad), Some(COMMIT), Some(prefix.clone())), "isn't a SHA-256");

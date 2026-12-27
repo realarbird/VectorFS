@@ -1,0 +1,48 @@
+# command: cargo test --release --locked -p vfs-sim --lib revision_2_r4 -- --ignored --nocapture
+# on: 1e988371, from a copy of its test binary
+# started: 20:56 UTC
+
+running 3 tests
+B1: at the stops: 16464 evaluations, 0 fail
+B1: at the stops: 16464 evaluations, 0 fail
+B1: at the stops: 16464 evaluations, 0 fail
+B1: at the stops: 16464 evaluations, 0 fail
+B1: the envelope's planes drawn again: 0
+B1: 0 failures, 0 second solutions, 0 sweeps not memoryless
+B1: the least dominance margin 7.103785e-2, fin, at at the stops, α 90°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, ailerons 1, Linear
+B1: the most fallback runs 1 of 4, wing, at at the stops, α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, ailerons 1, Decoupled
+B1: the most updates 11 of 24, fin, at at the stops, α 90°, β 10°, Ω̂ 0.1, elevator 1, rudder 1, flaps 0, ailerons -1, Linear
+B1: wing: 0 of 65856 solves have a positive off-diagonal entry
+B1: tail: 0 of 65856 solves have a positive off-diagonal entry
+B1: fin: 0 of 65856 solves have a positive off-diagonal entry
+B2: wing: the check fails in 0 solves; 65856 solves ran and passed it
+B2: tail: the check fails in 0 solves; 65856 solves ran and passed it
+B2: fin: the check fails in 0 solves; 65856 solves ran and passed it
+test strips::revision2::revision_2_r4_b1_and_b2_at_the_stops ... ok
+B1: grid: 24696 evaluations, 0 fail
+B1: α sweep: 353976 evaluations, 0 fail
+B1: Ω̂ sweep: 192080 evaluations, 0 fail
+B1: slice: 3825 evaluations, 0 fail
+B1: near the grid: 20000 evaluations, 0 fail
+B1: the envelope: 40000 evaluations, 0 fail
+B1: the edges: 52 evaluations, 0 fail
+B1: the envelope's planes drawn again: 2393
+B1: 0 failures, 0 second solutions, 0 sweeps not memoryless
+B1: the least dominance margin 6.902358e-2, tail, at the edges: V [0.0, 40.0, 0.0], rates [0.0, 0.0, 0.0], Commands { elevator: 0.0, aileron: 0.0, rudder: 0.0, trim: 0.0, flaps: 0.0 }
+B1: the most fallback runs 1 of 4, tail, at grid, α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, Decoupled
+B1: the most updates 15 of 24, tail, at the envelope, draw 13229: Input { point: [0.0, 0.0, 0.0], velocity: [0.07961645822512194, 35.041127005491724, 10.84723043354939], rates: [1.7918174936434672, -2.1903953160830736, 0.6349416266755611], density: 1.225, commands: Commands { elevator: 0.47182047548862505, aileron: 0.7932824547522697, rudder: -0.2711360150750062, trim: 0.9890108002966191, flaps: 0.5035128261926534 }, ground: Some(Ground { normal: [-0.0411913815934428, -0.7219819952880024, -0.6906846375607163], datum_height: 8.81617146037773 }), thrust_n: 0.0, gradient: None }
+B1: wing: 35 of 634629 solves have a positive off-diagonal entry
+B1: tail: 7 of 634629 solves have a positive off-diagonal entry
+B1: fin: 0 of 634629 solves have a positive off-diagonal entry
+B2: wing: the check fails in 0 solves; 634629 solves ran and passed it
+B2: tail: the check fails in 0 solves; 634629 solves ran and passed it
+B2: fin: the check fails in 0 solves; 634629 solves ran and passed it
+test strips::revision2::revision_2_r4_b1_and_b2 ... ok
+test strips::revision2::revision_2_r4_item_5_finiteness has been running for over 60 seconds
+finiteness: 1168128 evaluations
+test strips::revision2::revision_2_r4_item_5_finiteness ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 648 filtered out; finished in 130.56s
+
+# exit 0
+# ended: 20:59 UTC

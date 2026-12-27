@@ -249,6 +249,9 @@ The first must repeat run 125's four flights, and the last run 03's, or the diag
 - **P3 stays in at any stick.** From −0.2 to full forward its α goes from 44.4 to 45.8°, and its turn from 190 to 195°/s. That's a steady spin which the elevator can't change.
 - **More stick makes the other three worse.** They leave the stall at once, some with α below −10°, and then the recovery's own rudder turns them in the dive. That part is the script's.
 
+**The handbook's recovery, read 25 December** (pages 3-31 and 4-42): full opposite rudder, then the wheel "briskly forward far enough to break
+the stall", with full down elevator if the CG is aft. Flown that way (stick −1.0), P1 to P3 never stop. So the handbook doesn't excuse the model.
+
 **So by the table above it's the model's fault.** 2 held in part: only −1.0 passes 163 kt for the stick's reason, but −0.4 does too, in the rudder's dives. 3 was right. 4 was
 half right: without the elevator's effect P3 stops, in 1.19 turns, and the rudder changes nothing. Without the stabilizer the spins hardly start, so that says nothing about stopping one.
 

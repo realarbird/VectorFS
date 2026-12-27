@@ -249,8 +249,8 @@ pub(crate) fn flow(s: &Strip, v: Vec3, epsilon: Option<f64>) -> (f64, f64, f64) 
 }
 
 /// A strip's control terms at `commands` (item 3): each control's
-/// share × angle_per_command × command × factor(δ), the flaps' cl_max increment and its angle,
-/// and Glauert's moment × share × factor(δ) × δ, with δ = deflection_per_command × command.
+/// share × angle_per_command × command × factor(δ), the flaps' cl_max increment, the other
+/// controls' change of the section's limits, the stalls' angles moved by them, and Glauert's moment × share × factor(δ) × δ, with δ = deflection_per_command × command.
 pub(crate) fn control_terms(system: &System, s: &Strip, polar: &Polar, commands: &Commands) -> ControlTerms {
     let mut t = ControlTerms::default();
     for &(c, share) in &s.controls {
@@ -261,8 +261,18 @@ pub(crate) fn control_terms(system: &System, s: &Strip, polar: &Polar, commands:
         t.angle += share * control.angle_per_command * command * factor;
         t.cl_max_increment += share * table(&control.cl_max_increment, delta, 0.0);
         t.moment += control.glauert * share * factor * delta;
+        let [with, against] = control.limit.each_ref().map(|change| share * table(change, delta.abs(), 0.0));
+        // A positive deflection raises cl, so it's with positive lift and against negative.
+        if delta > 0.0 {
+            t.upper += with;
+            t.lower -= against;
+        } else {
+            t.upper += against;
+            t.lower -= with;
+        }
     }
-    t.angle_shift = t.cl_max_increment / polar.lift_slope;
+    t.angle_shift = (t.cl_max_increment + t.upper) / polar.lift_slope;
+    t.lower_shift = t.lower / polar.lift_slope;
     t
 }
 
@@ -312,9 +322,16 @@ impl Context<'_> {
                 per_cl,
                 k,
                 line: p.lift_slope * angle,
-                cap_max: p.cl_max + w.terms[i].cl_max_increment,
-                cap_min: p.cl_min,
+                cap_max: p.cl_max + w.terms[i].cl_max_increment + w.terms[i].upper,
+                cap_min: p.cl_min + w.terms[i].lower,
             };
+            // The repairs of the jump at 180° on trial (m7-jump-at-180.md, A and B).
+            #[cfg(test)]
+            {
+                let (terms, l) = (&w.terms[i], &mut w.lines[i]);
+                let own = || p.section(alpha + (s.incidence + terms.angle), terms, self.section).cl;
+                [l.cap_min, l.cap_max] = self.section.past_90.limits(alpha, [l.cap_min, l.cap_max], own);
+            }
             for j in 0..n {
                 let delta = if i == j { 1.0 } else { 0.0 };
                 w.matrix[i * n + j] = delta + k * dot(w.influence[i * n + j], s.normal);
@@ -350,7 +367,7 @@ impl Context<'_> {
             w.alpha_e[i] = alpha_e;
             w.coefficients[i] = c;
             w.g[i] = if den > 0.0 { 0.5 * s.chord * speed * speed * c.cl / den } else { 0.0 };
-            let out = !p.attached(alpha_e, w.terms[i].angle_shift);
+            let out = !p.attached(alpha_e, &w.terms[i]);
             w.sets[row * n + i] = i8::from(out);
             outside += u32::from(out);
         }

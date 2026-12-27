@@ -1,0 +1,28 @@
+# A10 to A12: the third version (4383dcb7) at sixteen airports, by judge4.py
+KBOS pieces 28 | A10 pairs 7 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 294 to 294
+KJAC pieces 5 | A10 pairs 0 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 99 to 99
+  differs KSFO 2621 6342 EW Terminal 25.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 | None
+KSFO pieces 28 | A10 pairs 7 differ 1 | A11 orders 6 with a wrong tile 0 | A12 builds 29 to 29
+KORD pieces 61 | A10 pairs 6 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 42 to 44
+  differs EDDF 8581 5552 EW Terminal 11.000 roof [71, 69, 64] wall [102, 99, 92] facade 2 windows 1.00 | Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00
+  differs EDDF 8582 5552 EW Hangar 18.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 | Hangar 14.151 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00
+EDDF pieces 74 | A10 pairs 20 differ 2 | A11 orders 6 with a wrong tile 0 | A12 builds 51 to 53
+YSSY pieces 25 | A10 pairs 0 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 30 to 30
+KJFK pieces 47 | A10 pairs 10 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 61 to 61
+KLAX pieces 60 | A10 pairs 8 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 16 to 23
+EGLL pieces 35 | A10 pairs 5 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 38 to 40
+  differs RJTT 14553 6458 EW Terminal 15.000 roof [107, 107, 102] wall [102, 99, 92] facade 2 windows 1.00 | None
+  differs RJTT 14553 6458 NS Terminal 15.000 roof [107, 107, 102] wall [102, 99, 92] facade 2 windows 1.00 | Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00
+  differs RJTT 14553 6459 EW Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 | Terminal 15.000 roof [107, 107, 102] wall [102, 99, 92] facade 2 windows 1.00
+  differs RJTT 14554 6458 NS None | Terminal 15.000 roof [107, 107, 102] wall [102, 99, 92] facade 2 windows 1.00
+RJTT pieces 31 | A10 pairs 17 differ 4 | A11 orders 6 with a wrong tile 0 | A12 builds 67 to 67
+KATL pieces 35 | A10 pairs 3 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 20 to 20
+EHAM pieces 38 | A10 pairs 9 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 101 to 109
+OMDB pieces 17 | A10 pairs 4 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 24 to 26
+VHHH pieces 22 | A10 pairs 4 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 22 to 23
+KMEM pieces 39 | A10 pairs 1 differ 0 | A11 orders 6 with a wrong tile 0 | A12 builds 24 to 25
+  differs KDEN 3427 6211 EW Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 | None
+  differs KDEN 3428 6210 NS Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 | None
+  differs KDEN 3428 6210 NS Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 | None
+KDEN pieces 18 | A10 pairs 6 differ 3 | A11 orders 6 with a wrong tile 0 | A12 builds 29 to 31
+A10: 10 of 107 differ (limit 0). A11: 0 orders with a wrong tile (limit 0). A12: 947 to 974, 2.9% more (limit 10)

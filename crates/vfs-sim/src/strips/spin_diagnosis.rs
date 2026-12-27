@@ -31,6 +31,7 @@ use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env, the_harness};
 use super::gate7::{Model, Sample, flights};
 use super::gate7r1::{Engine, T_E, ramps, t_r};
 use super::geometry::{FIN, TAIL, WING};
+use super::revision2::{harness, without_them};
 use super::spin_entries::{self, ENTRIES, Pair, Phase, State, the_copy};
 use crate::aerodynamics::evaluate_forces_without_airframe;
 use crate::dynamics::PHYSICS_DT;
@@ -1361,10 +1362,11 @@ fn the_pilot_is_gate_7_s() {
 
 /// The replay and its flight on, with nothing set, are run 125's own P1 to P4, at every line of
 /// its history from the rudder's start to 45° of bank or 8 s.
+/// Run 125 is older than the second profile revision, so its four tables are left out.
 #[test]
 fn the_replay_is_run_125_s() {
     let text = include_str!("../../../../docs/design/m7-strip-runs/125-revision-gate-7-r1.txt");
-    let (h, env) = (the_harness(), env());
+    let (h, env) = (harness(without_them), env());
     for (fuel, pair) in [(FULL_FUEL, ["P1", "P2"]), (LIGHT_FUEL, ["P3", "P4"])] {
         let r = replay(&h, &env, fuel);
         for (id, side) in pair.into_iter().zip([-1.0, 1.0]) {
@@ -1402,7 +1404,7 @@ fn the_replay_is_run_125_s() {
 /// D6's replay is run 13's flight, on the entry that recovers soonest of the two that stopped.
 #[test]
 fn a_watched_entry_is_run_13_s() {
-    let (h, _) = the_copy(&the_harness()).expect("the copy builds");
+    let (h, _) = the_copy(&harness(without_them)).expect("the copy builds");
     let entry = ENTRIES.iter().find(|e| e.number == 48).expect("the entry");
     let (mut out, mut seen) = (String::new(), 0);
     let mut watch = |_: &Flight, _: &Sample, _: &Controls, _: Phase| seen += 1;

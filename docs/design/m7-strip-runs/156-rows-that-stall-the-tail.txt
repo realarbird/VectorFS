@@ -1,0 +1,37 @@
+# command: cargo test --release --locked -p vfs-sim --lib where_the_rows_stall_the_tail -- --ignored --nocapture
+# on: 868cba5e
+
+running 1 test
+test strips::spin_entries::pitch_in_the_turn::where_the_rows_stall_the_tail has been running for over 60 seconds
+each condition: tail strip evaluations past the stall with the rule off, on; its answers
+  a 1 g stall: 470, 470; the same to the bit
+  a 1 g stall: 482, 482; the same to the bit
+  a 1 g stall: 532, 532; the same to the bit
+  a climb: 0, 0; the same to the bit
+  a climb: 0, 0; the same to the bit
+  the static RPM: 0, 0; the same to the bit
+  a fastest level flight: 0, 0; the same to the bit
+  a cruise: 0, 0; the same to the bit
+  the glide: 0, 0; the same to the bit
+  a climb: 0, 0; the same to the bit
+  a climb: 0, 0; the same to the bit
+  a climb: 0, 0; the same to the bit
+  a climb: 0, 0; the same to the bit
+  a climb: 0, 0; the same to the bit
+  a climb: 0, 0; the same to the bit
+  a climb: 0, 0; the same to the bit
+  a cruise: 0, 0; the same to the bit
+  a cruise: 0, 0; the same to the bit
+  a cruise: 0, 0; the same to the bit
+  a cruise: 0, 0; the same to the bit
+  a cruise: 0, 0; the same to the bit
+  a fastest level flight: 0, 0; the same to the bit
+  a fastest level flight: 0, 0; the same to the bit
+  a fastest level flight: 0, 0; the same to the bit
+  a cruise: 0, 0; the same to the bit
+  a cruise: 0, 0; the same to the bit
+  a cruise: 0, 0; the same to the bit
+test strips::spin_entries::pitch_in_the_turn::where_the_rows_stall_the_tail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 615 filtered out; finished in 83.48s
+

@@ -525,8 +525,19 @@ The user's own mouse-flown stalls and spins are the other half of gate 5, and th
      the certified rudder travel. Section 7 has the set-up, which replaces this list's.
 5. **Items 3 to 5's bounds** in section 7: agreed?
 
-**For the user, when convenient:** the 172S handbook's own Section 4 pages on stalls and spins, and
-Section 2's utility limits. They'd replace the NTSB's paraphrase and confirm EASA's figures.
+**The 172S handbook's own pages, read 25 December** (172SPHAUS-05; m7-calibration-candidates.md has the copy).
+Nothing above changes for them:
+- **The utility limits** (pages 2-8 and 2-9) are EASA's: 2,200 lb, and 37.5 to 40.5 in at that weight. The normal
+  category's are 41.0 to 47.3 in at 2,550 lb.
+- **Item 4** (page 4-41): "At least 1000 feet of altitude loss should be allowed for a 1-turn spin and recovery, while
+  a 6-turn spin and recovery may require somewhat more than twice that amount."
+- **Item 5** (page 4-41): "Up to 2 turns ... prompt recoveries (within 1/4 turn)". So the quarter turn is for spins of
+  up to two turns.
+- **Item 6** (page 4-41): past two to three turns the spin "will tend to change into a spiral, particularly to the right".
+- **Item 2** (page 4-40): the horn sounds 5 to 10 kt above the stall in all configurations.
+- **The recovery** (pages 3-31 and 4-42): after full opposite rudder, the wheel goes "briskly forward far enough to
+  break the stall", and both are held until the rotation stops. "Full down elevator may be required at aft center of
+  gravity loadings". Our gate's pilot holds the stick at −0.2. m7-strip-profile-revision.md says what more stick does.
 
 ## Sources, with the pages and wording
 

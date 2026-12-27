@@ -1,0 +1,75 @@
+# M8: tiles too full for all their buildings
+
+Status: coded, 26 December 2026, by the lead (`6c23c8e1` on the session branch, tests in `e3051e50` and `15eab8f1`). It goes to Claude2 for review. It's graphics (vfs-scenery), so a Claude chat may review it.
+
+**In short:** a tile of scenery stops at 131,072 triangles, and its buildings go in in the map's order. In the densest cities that leaves out a third to a half of
+the ground that's built on, warehouses of 13,000 m² among it, and all the water, bridges and piers. The fix: build them all, and where they don't fit, drop
+the smallest.
+
+## What a pilot meets today
+
+At the sixteen airports of m8-airport-buildings.md, six tiles need more than the cap by a rough count (`run-7-full-tiles.txt`), and the mesher itself fills eight: two at
+Kennedy, two at Los Angeles, four by Haneda. 24,811 building outlines are left out there up close.
+
+| Tile | Outlines | Needs, of the cap | Built-on ground left out today | If the smallest went first | Biggest left out, today and then |
+| --- | --- | --- | --- | --- | --- |
+| KJFK 4832-6162 | 10,797 | 1.08 | 12% | 2% | 10,744 and 21 m² |
+| KLAX 2805-6547 | 7,697 | 1.31 | 40% | 11% | 10,652 and 91 m² |
+| KLAX 2805-6548 | 7,811 | 1.26 | 34% | 10% | 13,786 and 84 m² |
+| RJTT 14551-6457 | 13,900 | 1.45 | 39% | 11% | 7,571 and 46 m² |
+| RJTT 14551-6458 | 18,297 | 1.92 | 54% | 23% | 4,148 and 61 m² |
+
+**What comes after the buildings gets nothing.** Bridges, piers and water are built last. In five of these six tiles none is drawn, up close: by Haneda 352 stretches of bridge deck in
+three tiles, and all their water. In the sixth, at Kennedy, 2 pieces of water of 210 are.
+
+## The rule
+
+1. **The mesher builds every building,** as if there were room for four times the cap.
+2. **If they come to more than the cap less 8,192 triangles, the smallest are dropped until they don't.** Smallest by the ground they stand on, an airport building by
+   the whole's (m8-airport-buildings.md). The rest stay in the map's order. 8,192 is the room that roof dressing already leaves for water, bridges and piers.
+   **Added while coding, before any gate ran:** a second cap stands behind the first. A tile may have 65,536 corners in all, and 8,000,000 checks of one edge against another, shared by its
+   buildings, piers and water. Two of Haneda's tiles have 72,574 and 95,914 corners. The buildings get four times both, and the piers and water both afresh. A new test found it.
+3. **A tile that fits isn't touched.** A tile between the two, whose buildings fit and leave less than 8,192, loses some sheds and gets its water back.
+
+Up close and far off the same way.
+
+**What I'd not do:** raise the cap. A tile by Haneda needs twice it, 13 MB of the 96 the scenery may hold. That's a question for the Mac's own timing.
+
+## Gates (written before any code)
+
+The twenty airports of m8-refused-outlines.md, and **four fresh ones by dense cities, not looked at before this: SBSP, RCSS, MMMX and RJOO.**
+
+| Gate | What | Limit |
+| --- | --- | --- |
+| **C1** | A tile that left nothing out for room and had 8,192 triangles to spare after its buildings: the mesh before and after | The same to the byte |
+| **C2** | In a full tile, a building left out for room against every one drawn | None is bigger than one that's drawn |
+| **C3** | Water, bridges, piers and quay walls in a full tile, against the same tile with its buildings taken away | The same count of each, quay walls aside, which stand against buildings and are only reported |
+| **C4** | Triangles in any mesh | 131,072 at most |
+| **C5** | Time: all of Logan's tiles, by A6's second method; and each full tile, before and after | 1% more at Logan; 2.5 times at most for a full tile |
+| **C6** | Los Angeles and Haneda before and after, looked at from the air by day | Whole blocks no longer missing, and the water is there |
+
+Reported and judged by nobody: how many buildings over a tile's edge have a half drawn on one side only, before and after.
+
+**Tests:** a tile of small houses with one big hall last and a pond, over the cap; one just under it. **Planted bugs:** the biggest dropped first; no room kept for the water; the drop
+done in a tile that fits; an airport building ranked by its own piece.
+
+**Predictions:** C1 to C4 pass. A full tile takes 1.3 to 2.2 times as long. At the fresh airports two to eight tiles are full.
+
+## As run (code `6c23c8e1`)
+
+At the twenty airports and at SBSP, RCSS, MMMX and RJOO (`run-7-full-tiles-judged.txt`):
+
+| Gate | Result |
+| --- | --- |
+| C1 to C4 | **Pass, no exception.** 26 tiles are full up close. The ground missing its buildings goes from 14.84 to 7.04 km², though more outlines are left out, 111,863 to 153,950: they're the small ones. Of the 26 tiles 23 had none of their water drawn, and now all have all of it |
+| C5 | Passes. Logan's tiles take the same time (0.01% less, limit 1%), ten turns each. Of the 26 full tiles the worst takes 2.09 times as long, 226 ms for 108 (limit 2.5), and most under 1.4 (`run-7-timing.txt`, judge8.py) |
+| C6 | By Haneda, seen from 90 m up, a whole district of apartment blocks was missing and now stands. Los Angeles looks much the same. **São Paulo isn't judged yet** (below) |
+
+**My doubt, still open.** In São Paulo everything under about 150 m² goes in the fullest tiles, and streets of small houses may look bare. The first pictures show the skyline of towers it gains, but their foreground isn't in a full tile, and the scenery never settled there for another reason (m8-map-tiles-memory.md).
+So new ones follow, low over the fullest tile, with that fixed.
+
+**What it costs, not in any gate:** a full tile now holds its water, bridges and all, and the big buildings' tiles far off are fuller. In 96 MiB the graphics card holds 67 of Haneda's 90 tiles where it held 72, and at Los Angeles 50 where it held 51. The farthest go.
+
+**Predictions:** C1 to C4 as I said, and a full tile's time runs from 0.93 to 2.09 times where I'd said 1.3 to 2.2. Of the fresh airports only two have full tiles, São Paulo five and Osaka thirteen, so "two to eight" was wrong for Osaka.
+
+**The tests:** 127 pass in vfs-scenery, with clippy clean. Seven bugs planted one by one are all caught. The first round missed one, the water left with what the buildings leave, so a test was added.

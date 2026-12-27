@@ -11,11 +11,26 @@ use super::flight::{Flight, FlightError, Harness, trim_strips};
 use super::gate_h::{KT, condition, env, the_harness};
 use super::gate7::{Model, Sample};
 use super::gate7r1::{Engine, Recovery};
+use super::revision2::{harness, without_them};
 use crate::aerodynamics::mass_properties;
 use crate::dynamics::PHYSICS_DT;
 
+mod at_stall;
+mod fin_upright;
+mod full_scale;
+mod inertia;
+mod pitch_in_the_turn;
 mod script2;
+mod shielding;
 mod skid;
+mod utility;
+
+/// The trainer without the second profile revision's four tables, as every by-hand report here flew it
+/// before them. Flown again beside its own run, a report has to start from this and not from the
+/// profile (m7-strip-profile-revision-2.md).
+fn before_the_tables() -> Harness {
+    harness(without_them)
+}
 
 // The aircraft.
 const PAYLOAD_KG: f64 = 71.0;
@@ -104,13 +119,27 @@ pub(super) fn the_copy(h: &Harness) -> Result<(Harness, f64), FlightError> {
     let mut a = h.a.clone();
     a.payload_mass = PAYLOAD_KG;
     a.power *= POWER_RATIO;
-    let by = mass_properties(&a, FUEL_KG).cg[0] - quarter_chord_x(h);
+    behind_the_quarter_chord(h, a, FUEL_KG, 0.0)
+}
+
+/// `h` flown as `a`, its airframe moved along x to put the CG with `fuel` `aft` meters behind the
+/// wing's quarter chord, and how far it moved.
+fn behind_the_quarter_chord(
+    h: &Harness,
+    a: vfs_core::types::AircraftDefinition,
+    fuel: f64,
+    aft: f64,
+) -> Result<(Harness, f64), FlightError> {
+    let by = mass_properties(&a, fuel).cg[0] + aft - quarter_chord_x(h);
     let mut d = h.d.clone();
     for panel in d.surfaces.iter_mut().flat_map(|s| &mut s.panels) {
         panel.root_leading_edge_m[0] += by;
         panel.tip_leading_edge_m[0] += by;
     }
     d.body.drag_point_m[0] += by;
+    if let Some(point) = &mut d.body.side_force_point_m {
+        point[0] += by;
+    }
     d.propwash.hub_m[0] += by;
     let mut copy = Harness::new(a, d)?;
     (copy.settings, copy.propeller) = (h.settings, h.propeller);

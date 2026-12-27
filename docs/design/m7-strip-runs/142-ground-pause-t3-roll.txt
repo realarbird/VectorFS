@@ -1,0 +1,24 @@
+# command: cargo test --release --locked -p vfs-sim --lib report_what_t3_s_circuit_was_doing_when_it_paused -- --ignored --show-output
+# on: 4df693a3
+
+running 1 test
+test strips::gate_t::report_what_t3_s_circuit_was_doing_when_it_paused ... ok
+
+successes:
+
+---- strips::gate_t::report_what_t3_s_circuit_was_doing_when_it_paused stdout ----
+Some(GroundSolveFailed { tick: 3008, substep: 2, reason: NotConverged { residual_mps: 1.1048975769543807e-6 } }) at tick 3008, 36.8 kt, brakes 1.00 and 1.00, rudder -0.01, aileron +0.00
+3149 solves; those at 1e-7 m/s or more:
+    solve 3148: slow, handover
+        left after 2, 16, 40, 48, 100, 400, 2000 sweeps: 2.14e-4, 1.09e-5, 1.68e-6, 1.10e-6, 1.37e-7, 6.56e-12, 1.27e-15; rate 0.9489 a sweep; after 20000, 1.3e-15
+        at the end: nose tire inside, 2.5% of 0.5526 N s, brake clear; left tire ON ITS LIMIT of 3.2212 N s, brake ON ITS LIMIT; right tire inside, 45.8% of 4.0040 N s, brake ON ITS LIMIT; pass 1, tires static [true, false, true], brakes static [false, false, false]
+        the slow motion, over 3.7e-4 N s: nS +0.001, lF -0.026, lS +0.997, rS -1.000
+        the mains' sideways rows are alike to -2.2e-16, their free speeds 1.0e-17 m/s apart; free speeds 7.59e-3 8.34e-4 1.89e1 1.91e-1 1.61e-4 1.87e1 3.30e-2 1.61e-4 1.89e1 -1.31e-3
+        tried: I leaves 1.1e-6 (no such start), H leaves 1.1e-17
+
+
+successes:
+    strips::gate_t::report_what_t3_s_circuit_was_doing_when_it_paused
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 603 filtered out; finished in 34.15s
+

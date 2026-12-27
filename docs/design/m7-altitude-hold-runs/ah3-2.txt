@@ -1,0 +1,146 @@
+# 319fd003, ah3, 2026-12-25T15:08:29Z
+
+running 1 test
+test strips::altitude_hold::ah3_a_climb_and_a_descent ... AH3 (start, way, speed held) trainer ((70.0, 0.0), 1.0, true)
+    law 2: rate ft/min 4.21 of 50.00; past ft -0.35 of 50.00; settled ft 3.86 of 20.00; swing ft 0.40 of 1.35; swing ° 0.01 of 0.05
+    law 1: rate ft/min 12.38 of 50.00; past ft 0.52 of 50.00; settled ft 1.71 of 20.00; swing ft 0.13 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((70.0, 0.0), -1.0, true)
+    law 2: rate ft/min 8.42 of 50.00; past ft -0.32 of 50.00; settled ft 3.77 of 20.00; swing ft 0.20 of 1.53; swing ° 0.01 of 0.05
+    law 1: rate ft/min 6.33 of 50.00; past ft -0.40 of 50.00; settled ft 2.37 of 20.00; swing ft 0.08 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 0.0), 1.0, true)
+    law 2: rate ft/min 4.69 of 50.00; past ft -0.22 of 50.00; settled ft 3.32 of 20.00; swing ft 0.31 of 1.24; swing ° 0.00 of 0.05
+    law 1: rate ft/min 1.75 of 50.00; past ft 0.39 of 50.00; settled ft 1.59 of 20.00; swing ft 0.19 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 0.0), -1.0, true)
+    law 2: rate ft/min 7.41 of 50.00; past ft -0.23 of 50.00; settled ft 3.33 of 20.00; swing ft 0.31 of 1.24; swing ° 0.00 of 0.05
+    law 1: rate ft/min 0.15 of 50.00; past ft -0.44 of 50.00; settled ft 2.28 of 20.00; swing ft 0.15 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 0.0), 1.0, false) FAILS
+    law 2: the autopilot let go after 105.6 s at 54.1 kt
+    law 1: never came near, ft to go 395.11 of 0.00
+AH3 (start, way, speed held) trainer ((90.0, 0.0), -1.0, false)
+    law 2: rate ft/min 3.91 of 50.00; past ft 2.98 of 50.00; settled ft 2.98 of 20.00; swing ft 0.53 of 1.00; swing ° 0.07 of 0.16
+    law 1: rate ft/min 297.87 of 50.00; past ft -41.31 of 50.00; settled ft 64.48 of 20.00; swing ft 4.63 of 6.95; swing ° 0.08 of 0.11
+AH3 (start, way, speed held) trainer ((110.0, 0.0), 1.0, true)
+    law 2: rate ft/min 0.19, not judged; past ft -0.21 of 50.00; settled ft 3.21 of 20.00; swing ft 0.31 of 1.19; swing ° 0.00 of 0.05
+    law 1: rate ft/min 3.27, not judged; past ft 0.37 of 50.00; settled ft 1.90 of 20.00; swing ft 0.23 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((110.0, 0.0), -1.0, true)
+    law 2: rate ft/min 7.25 of 50.00; past ft -0.22 of 50.00; settled ft 3.21 of 20.00; swing ft 0.31 of 1.19; swing ° 0.00 of 0.05
+    law 1: rate ft/min 1.65 of 50.00; past ft -0.54 of 50.00; settled ft 2.61 of 20.00; swing ft 0.18 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((110.0, 0.0), 1.0, false)
+    law 2: rate ft/min 39.02 of 50.00; past ft 14.02 of 50.00; settled ft 12.28 of 20.00; swing ft 1.88 of 3.02; swing ° 0.05 of 0.23
+    law 1: rate ft/min 262.82 of 50.00; past ft -23.19 of 50.00; settled ft 44.66 of 20.00; swing ft 3.93 of 6.81; swing ° 0.06 of 0.11
+AH3 (start, way, speed held) trainer ((110.0, 0.0), -1.0, false)
+    law 2: rate ft/min 5.38 of 50.00; past ft 0.60 of 50.00; settled ft 0.60 of 20.00; swing ft 0.12 of 1.00; swing ° 0.02 of 0.06
+    law 1: rate ft/min 187.49 of 50.00; past ft -17.84 of 50.00; settled ft 32.37 of 20.00; swing ft 2.48 of 4.79; swing ° 0.04 of 0.07
+AH3 (start, way, speed held) trainer ((70.0, 2438.4), 1.0, true)
+    law 2: rate ft/min 125.46, not judged; past ft -0.70 of 50.00; settled ft 5.10 of 20.00; swing ft 0.81 of 1.39; swing ° 0.01 of 0.05
+    law 1: rate ft/min 121.98, not judged; past ft 0.72 of 50.00; settled ft 2.97 of 20.00; swing ft 0.54 of 1.30; swing ° 0.01 of 0.05
+AH3 (start, way, speed held) trainer ((70.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 12.10 of 50.00; past ft 0.92 of 50.00; settled ft 3.49 of 20.00; swing ft 0.95 of 1.25; swing ° 0.05 of 0.12
+    law 1: rate ft/min 4.44 of 50.00; past ft -0.27 of 50.00; settled ft 3.28 of 20.00; swing ft 0.09 of 1.46; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 2438.4), 1.0, true)
+    law 2: rate ft/min 152.46, not judged; past ft -0.38 of 50.00; settled ft 4.78 of 20.00; swing ft 0.46 of 1.74; swing ° 0.00 of 0.05
+    law 1: rate ft/min 159.21, not judged; past ft 0.52 of 50.00; settled ft 2.07 of 20.00; swing ft 0.25 of 1.04; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 8.48 of 50.00; past ft -0.24 of 50.00; settled ft 3.26 of 20.00; swing ft 0.33 of 1.18; swing ° 0.01 of 0.05
+    law 1: rate ft/min 1.30 of 50.00; past ft -0.54 of 50.00; settled ft 2.30 of 20.00; swing ft 0.11 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 2438.4), 1.0, false) FAILS
+    law 2: the autopilot let go after 98.0 s at 53.9 kt
+    law 1: never came near, ft to go 442.91 of 0.00
+AH3 (start, way, speed held) trainer ((90.0, 2438.4), -1.0, false)
+    law 2: rate ft/min 2.12 of 50.00; past ft 3.01 of 50.00; settled ft 3.01 of 20.00; swing ft 0.49 of 1.00; swing ° 0.07 of 0.15
+    law 1: rate ft/min 317.09 of 50.00; past ft -55.71 of 50.00; settled ft 77.20 of 20.00; swing ft 4.35 of 6.40; swing ° 0.06 of 0.09
+AH3 (start, way, speed held) trainer ((110.0, 2438.4), 1.0, true)
+    law 2: never came near, ft to go 292.56, not judged
+    law 1: never came near, ft to go 397.93, not judged
+AH3 (start, way, speed held) trainer ((110.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 7.45 of 50.00; past ft -0.23 of 50.00; settled ft 3.20 of 20.00; swing ft 0.32 of 1.17; swing ° 0.00 of 0.05
+    law 1: rate ft/min 2.30 of 50.00; past ft -0.67 of 50.00; settled ft 2.58 of 20.00; swing ft 0.15 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((110.0, 2438.4), 1.0, false)
+    law 2: rate ft/min 23.72 of 50.00; past ft 8.16 of 50.00; settled ft 7.89 of 20.00; swing ft 1.28 of 1.55; swing ° 0.06 of 0.18
+    law 1: rate ft/min 261.64 of 50.00; past ft -26.85 of 50.00; settled ft 48.24 of 20.00; swing ft 3.98 of 6.72; swing ° 0.06 of 0.10
+AH3 (start, way, speed held) trainer ((110.0, 2438.4), -1.0, false)
+    law 2: rate ft/min 4.63 of 50.00; past ft 0.68 of 50.00; settled ft 0.68 of 20.00; swing ft 0.12 of 1.00; swing ° 0.02 of 0.05
+    law 1: rate ft/min 193.35 of 50.00; past ft -22.31 of 50.00; settled ft 36.74 of 20.00; swing ft 2.49 of 4.73; swing ° 0.03 of 0.06
+AH3 (start, way, speed held) strips ((70.0, 0.0), 1.0, true)
+    law 2: rate ft/min 4.68 of 50.00; past ft -0.52 of 50.00; settled ft 4.51 of 20.00; swing ft 0.43 of 1.57; swing ° 0.02 of 0.05
+    law 1: rate ft/min 47.53 of 50.00; past ft 0.44 of 50.00; settled ft 3.19 of 20.00; swing ft 0.08 of 1.74; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((70.0, 0.0), -1.0, true)
+    law 2: rate ft/min 9.64 of 50.00; past ft -0.37 of 50.00; settled ft 4.23 of 20.00; swing ft 0.11 of 1.82; swing ° 0.02 of 0.06
+    law 1: rate ft/min 42.58 of 50.00; past ft -0.30 of 50.00; settled ft 2.63 of 20.00; swing ft 0.08 of 1.17; swing ° 0.01 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 0.0), 1.0, true)
+    law 2: rate ft/min 5.01 of 50.00; past ft -0.24 of 50.00; settled ft 3.51 of 20.00; swing ft 0.31 of 1.33; swing ° 0.00 of 0.05
+    law 1: rate ft/min 21.73 of 50.00; past ft 0.36 of 50.00; settled ft 1.42 of 20.00; swing ft 0.16 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 0.0), -1.0, true)
+    law 2: rate ft/min 7.01 of 50.00; past ft -0.25 of 50.00; settled ft 3.43 of 20.00; swing ft 0.32 of 1.27; swing ° 0.00 of 0.05
+    law 1: rate ft/min 21.69 of 50.00; past ft -0.40 of 50.00; settled ft 2.12 of 20.00; swing ft 0.13 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 0.0), 1.0, false) FAILS
+    law 2: the autopilot let go after 101.2 s at 53.9 kt
+    law 1: never came near, ft to go 635.39 of 0.00
+AH3 (start, way, speed held) strips ((90.0, 0.0), -1.0, false)
+    law 2: rate ft/min 3.84 of 50.00; past ft 3.77 of 50.00; settled ft 3.77 of 20.00; swing ft 0.46 of 1.00; swing ° 0.13 of 0.22
+    law 1: rate ft/min 349.37 of 50.00; past ft -63.97 of 50.00; settled ft 88.97 of 20.00; swing ft 5.36 of 7.14; swing ° 0.08 of 0.11
+AH3 (start, way, speed held) strips ((110.0, 0.0), 1.0, true)
+    law 2: rate ft/min 4.87 of 50.00; past ft -0.21 of 50.00; settled ft 3.25 of 20.00; swing ft 0.31 of 1.21; swing ° 0.00 of 0.05
+    law 1: rate ft/min 7.70 of 50.00; past ft 0.25 of 50.00; settled ft 1.93 of 20.00; swing ft 0.22 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((110.0, 0.0), -1.0, true)
+    law 2: rate ft/min 6.99 of 50.00; past ft -0.22 of 50.00; settled ft 3.24 of 20.00; swing ft 0.31 of 1.20; swing ° 0.00 of 0.05
+    law 1: rate ft/min 7.92 of 50.00; past ft -0.44 of 50.00; settled ft 2.52 of 20.00; swing ft 0.19 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((110.0, 0.0), 1.0, false) FAILS
+    law 2: rate ft/min 440.42 of 50.00; past ft -43.36 of 50.00; settled ft 99.10 of 20.00; swing ft 13.86 of 14.01; swing ° 0.00 of 0.05
+    law 1: rate ft/min 321.83 of 50.00; past ft -35.12 of 50.00; settled ft 63.90 of 20.00; swing ft 5.78 of 8.61; swing ° 0.09 of 0.15
+AH3 (start, way, speed held) strips ((110.0, 0.0), -1.0, false)
+    law 2: rate ft/min 5.18 of 50.00; past ft 1.25 of 50.00; settled ft 1.25 of 20.00; swing ft 0.20 of 1.00; swing ° 0.04 of 0.08
+    law 1: rate ft/min 215.03 of 50.00; past ft -22.91 of 50.00; settled ft 41.42 of 20.00; swing ft 3.46 of 5.80; swing ° 0.05 of 0.08
+AH3 (start, way, speed held) strips ((70.0, 2438.4), 1.0, true) FAILS
+    law 2: rate ft/min 1.57 of 50.00; past ft -0.73 of 50.00; settled ft 4.74 of 20.00; swing ft 1.17 of 1.00; swing ° 0.04 of 0.07
+    law 1: rate ft/min 35.87, not judged; past ft 0.78 of 50.00; settled ft 6.12 of 20.00; swing ft 0.27 of 3.18; swing ° 0.01 of 0.06
+AH3 (start, way, speed held) strips ((70.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 13.66 of 50.00; past ft 2.56 of 50.00; settled ft 4.53 of 20.00; swing ft 1.63 of 1.91; swing ° 0.08 of 0.20
+    law 1: rate ft/min 47.55 of 50.00; past ft 4.88 of 50.00; settled ft 3.25 of 20.00; swing ft 0.20 of 1.75; swing ° 0.01 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 2438.4), 1.0, true)
+    law 2: rate ft/min 3.07 of 50.00; past ft -0.32 of 50.00; settled ft 3.64 of 20.00; swing ft 0.53 of 1.14; swing ° 0.01 of 0.05
+    law 1: rate ft/min 21.15 of 50.00; past ft 0.40 of 50.00; settled ft 2.01 of 20.00; swing ft 0.13 of 1.08; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 8.40 of 50.00; past ft -0.25 of 50.00; settled ft 3.31 of 20.00; swing ft 0.35 of 1.18; swing ° 0.01 of 0.05
+    law 1: rate ft/min 20.63 of 50.00; past ft -0.51 of 50.00; settled ft 2.32 of 20.00; swing ft 0.06 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 2438.4), 1.0, false) FAILS
+    law 2: the autopilot let go after 87.0 s at 54.0 kt
+    law 1: never came near, ft to go 735.55 of 0.00
+AH3 (start, way, speed held) strips ((90.0, 2438.4), -1.0, false)
+    law 2: rate ft/min 0.93 of 50.00; past ft 3.46 of 50.00; settled ft 3.46 of 20.00; swing ft 0.35 of 1.00; swing ° 0.11 of 0.18
+    law 1: never came near, ft to go 261.75 of 0.00
+AH3 (start, way, speed held) strips ((110.0, 2438.4), 1.0, true)
+    law 2: rate ft/min 54.07, not judged; past ft -0.25 of 50.00; settled ft 3.49 of 20.00; swing ft 0.38 of 1.25; swing ° 0.00 of 0.05
+    law 1: rate ft/min 56.89, not judged; past ft 0.31 of 50.00; settled ft 2.06 of 20.00; swing ft 0.21 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((110.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 7.28 of 50.00; past ft -0.23 of 50.00; settled ft 3.23 of 20.00; swing ft 0.32 of 1.18; swing ° 0.00 of 0.05
+    law 1: rate ft/min 7.65 of 50.00; past ft -0.55 of 50.00; settled ft 2.51 of 20.00; swing ft 0.16 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((110.0, 2438.4), 1.0, false) FAILS
+    law 2: rate ft/min 260.55 of 50.00; past ft -175.44 of 50.00; settled ft 210.29 of 20.00; swing ft 4.75 of 4.84; swing ° 0.00 of 0.05
+    law 1: rate ft/min 337.06 of 50.00; past ft -47.01 of 50.00; settled ft 76.25 of 20.00; swing ft 6.13 of 8.49; swing ° 0.09 of 0.13
+AH3 (start, way, speed held) strips ((110.0, 2438.4), -1.0, false)
+    law 2: rate ft/min 4.03 of 50.00; past ft 1.37 of 50.00; settled ft 1.37 of 20.00; swing ft 0.19 of 1.00; swing ° 0.04 of 0.08
+    law 1: rate ft/min 226.34 of 50.00; past ft -29.75 of 50.00; settled ft 48.17 of 20.00; swing ft 3.50 of 5.71; swing ° 0.04 of 0.07
+AH3 (start, way, speed held): 40 flights, 7 fail, 0 let go on both laws
+
+thread 'strips::altitude_hold::ah3_a_climb_and_a_descent' (19064) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:205:5:
+[
+    "trainer ((90.0, 0.0), 1.0, false)",
+    "trainer ((90.0, 2438.4), 1.0, false)",
+    "strips ((90.0, 0.0), 1.0, false)",
+    "strips ((110.0, 0.0), 1.0, false)",
+    "strips ((70.0, 2438.4), 1.0, true)",
+    "strips ((90.0, 2438.4), 1.0, false)",
+    "strips ((110.0, 2438.4), 1.0, false)",
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    strips::altitude_hold::ah3_a_climb_and_a_descent
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 616 filtered out; finished in 473.17s
+
+exit 101

@@ -86,7 +86,7 @@ pub(crate) fn measure(p: &Prepared, settings: &Settings, case: &Case, scratch: &
             .strips
             .iter()
             .enumerate()
-            .all(|(i, s)| p.polars[s.polar].attached(w.records[i].alpha_e, w.terms[i].angle_shift))
+            .all(|(i, s)| p.polars[s.polar].attached(w.records[i].alpha_e, &w.terms[i]))
     });
     let mut dropped: [f64; 2] = [0.0; 2];
     for (k, influence, kept) in [(TAIL, &scratch.wing_at_tail, 2), (FIN, &scratch.wing_at_fin, 1)] {

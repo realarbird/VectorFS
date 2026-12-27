@@ -1,0 +1,15 @@
+# command: cargo test --release --locked -p vfs-sim --lib gg2_parked_on_new_starts -- --ignored --nocapture
+# on: b24a6096, from a copy of its test binary
+# started: 16:05 UTC
+
+running 1 test
+test strips::gate_gg::gg2_parked_on_new_starts has been running for over 60 seconds
+GG2: 1536 flights, 3686400 ticks, 0 crashed; 98 have a solve that goes on, in 101 ticks; 108 such solves, by rounds 2: 102, 3: 5, 6: 1; at most 9.3e-7 m/s left
+GG2: what they were doing: {"slow, handover": 32, "slow, handover, stop": 8, "slow, held, stop": 67, "slow, sliding, stop": 1}
+GG2: the worst tick adds 7 rounds: tick 68 of flight 396, 4.050 ms, where with 48 sweeps it stops after 1.975 ms
+test strips::gate_gg::gg2_parked_on_new_starts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 645 filtered out; finished in 1989.18s
+
+# exit 0
+# ended: 16:38 UTC

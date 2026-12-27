@@ -82,6 +82,46 @@ fn control(
         angle_per_command_rad: effect * deflection,
         large_deflection,
         cl_max_increment,
+        lift_limit_change: lift_limit_change(control),
+    }
+}
+
+/// A table's rows with their first column's degrees in radians.
+fn by_degrees<const N: usize>(rows: &[[f64; N]]) -> Vec<[f64; N]> {
+    rows.iter()
+        .map(|row| {
+            let mut row = *row;
+            row[0] *= DEG;
+            row
+        })
+        .collect()
+}
+
+/// Where the body's side force acts: 13.7% of the mean chord, 1.514 m, from its leading edge, where
+/// TN D-7149's tunnel took its moments (m7-strip-profile-revision-2.md, change 1).
+const SIDE_FORCE_X_M: f64 = WING_QUARTER_CHORD_X_M + (0.25 - 0.137) * 1.514;
+
+/// What a control does to its section's greatest lift, as (δ°, with the lift, against it)
+/// (m7-strip-profile-revision-2.md, change 4). The flaps' own is their `cl_max_increment`.
+fn lift_limit_change(control: StripControl) -> Vec<[f64; 3]> {
+    match control {
+        StripControl::Aileron | StripControl::Rudder => by_degrees(&[
+            [0.0, 0.0, 0.0],
+            [5.0, 0.14, -0.16],
+            [10.0, 0.25, -0.35],
+            [15.0, 0.32, -0.51],
+            [20.0, 0.47, -0.67],
+            [25.0, 0.52, -0.76],
+        ]),
+        StripControl::Elevator => by_degrees(&[
+            [0.0, 0.0, 0.0],
+            [5.0, 0.08, -0.18],
+            [10.0, 0.21, -0.37],
+            [15.0, 0.25, -0.55],
+            [20.0, 0.36, -0.76],
+            [25.0, 0.45, -0.82],
+        ]),
+        StripControl::Flaps | StripControl::Trim => vec![],
     }
 }
 
@@ -230,10 +270,22 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
             drag_area_m2: 0.19,
             drag_point_m: [0.0, 0.0, 0.0],
             wing_height_roll_per_rad: -0.0304,
+            side_force_per_rad: by_degrees(&[[0.0, 0.27], [8.0, 0.30], [16.0, 0.39]]),
+            side_force_point_m: Some([SIDE_FORCE_X_M, 0.0, 0.0]),
+            yaw_per_rad: by_degrees(&[[4.0, -0.030], [8.0, -0.022], [12.0, -0.013], [16.0, 0.0]]),
         },
         interference: WingBodyInterferenceDefinition {
             fuselage_half_width_m: 0.5,
             fin_sideslip_factor: 0.8607,
+            fin_sideslip_fade: by_degrees(&[
+                [0.0, 1.0],
+                [4.0, 0.90],
+                [8.0, 0.75],
+                [12.0, 0.57],
+                [16.0, 0.38],
+                [18.0, 0.36],
+                [25.0, 1.0],
+            ]),
         },
         stall_warning: StallWarningDefinition {
             surface: "left-wing".into(),
@@ -290,6 +342,42 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
         ProvenanceStatus::Estimated,
     );
     entry(
+        "strips.body.sideslip".into(),
+        TN_D_7149,
+        "The measured side force and yaw without the fin, less our own strips' (run 143), scaled to our \
+         loft: its side, 6.55 m² to 7.3 m², for the push, and its depth × width × length, 6.2 m³ to 7.3 \
+         m³, for the yaw. Both of the mockup's are by eye. Past 18° both are held \
+         (m7-strip-profile-revision-2.md, changes 1 and 2).",
+        ProvenanceStatus::Estimated,
+    );
+    entry(
+        "strips.interference.fin-fade".into(),
+        TN_D_7149,
+        "To 18°, how much faster the measured fin fades with α than ours, the mean of the yaw's and the \
+         side force's. Back to 1 by 25°, after a small model at R 119,000 (NASA CR-3201); the 25° has no \
+         source of its own (m7-strip-profile-revision-2.md, change 3).",
+        ProvenanceStatus::Estimated,
+    );
+    entry(
+        "strips.control-limit.ailerons-and-rudder".into(),
+        "NACA ARR L4I11f (Garner, 1944; NTRS 19930092893), figure 4(a), and NACA ARR L5C01 (NTRS \
+         19930092894), figure 2; the fade, Gregorek, 1984 (NTRS 19950021556), figure 11(a)",
+        "The change of a symmetrical 9% tail's greatest lift with a 0.30c flap, times the section's own \
+         over the tail's, rounded to 0.01. It grows from nothing at the angle of no lift to all of it \
+         at the strip's own stall, and fades out in 10° past that, from one section with one \
+         deflection (m7-strip-profile-revision-2.md, change 4).",
+        ProvenanceStatus::Estimated,
+    );
+    entry(
+        "strips.control-limit.elevator".into(),
+        "NACA ARR L4I11f (Garner, 1944; NTRS 19930092893), figure 4(a), and NACA ARR L5C01 (NTRS \
+         19930092894), figure 2; the fade, Gregorek, 1984 (NTRS 19950021556), figure 11(a)",
+        "0.8 of the way from the ailerons' to the 0.40c section's, for the elevator's 0.38c. The −0.82 at \
+         25° is the middle of its neighbors at 20° and 30°: −1.07 was measured there, out of line with \
+         both. It comes in and fades the same way (m7-strip-profile-revision-2.md, change 4).",
+        ProvenanceStatus::Estimated,
+    );
+    entry(
         "strips.propwash".into(),
         "The loft's propeller hub, moved with the wing (m7-strip-step3.md, the lead's answer 2); \
          no source for the edge band",
@@ -322,6 +410,9 @@ pub fn strip_profile() -> (StripAerodynamicsDefinition, BTreeMap<String, Provena
     );
     (definition, entries)
 }
+
+const TN_D_7149: &str = "NASA TN D-7149 (NTRS 19730016341), figures 13(a) and 16(a): a full-size \
+     high-wing single in Langley's full-scale tunnel, α 0 to 18°, up to 8° of sideslip";
 
 const CESSNA_MANUAL: &str = "Cessna, Model 172 Skyhawk Series Service Manual, 1969 thru 1976, \
      D972-4-13, Revision 4 (1 March 2004), paragraph 18-8 on page 18-2 and figure 18-2 on page 18-7";

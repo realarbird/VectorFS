@@ -1,0 +1,11 @@
+# command: cargo test --release --locked -p vfs-sim --lib revision_2_r8_files -- --ignored --nocapture
+# on: 1e988371, from a copy of its test binary
+# started: 20:59 UTC
+
+running 1 test
+test strips::revision2::revision_2_r8_files ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 650 filtered out; finished in 0.00s
+
+# exit 0
+# ended: 20:59 UTC

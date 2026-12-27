@@ -336,6 +336,28 @@ pub(super) fn b1_and_b2_on(h: &Harness) {
     }
 }
 
+/// B1 and B2 over the diagnostic's grid of α, sideslip and rotation, with every control at each of its
+/// stops and the flaps up and down (the second profile revision's gate R4).
+pub(super) fn b1_and_b2_at_the_stops_on(h: &Harness) {
+    let p = prepared_of(h);
+    let grid = diagnostic::at_the_stops();
+    let quarter = grid.len().div_ceil(4);
+    let mut r = B1::default();
+    std::thread::scope(|scope| {
+        let p = &p;
+        let parts: Vec<_> = grid
+            .chunks(quarter)
+            .map(|part| scope.spawn(move || b1_points(p, "at the stops", part)))
+            .collect();
+        parts.into_iter().for_each(|part| r.merge(part.join().expect("a part of the grid")));
+    });
+    let one = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| b1_verdict(&r)));
+    b2_verdict(&r);
+    if let Err(why) = one {
+        std::panic::resume_unwind(why);
+    }
+}
+
 fn b1_verdict(r: &B1) {
     for (name, evaluations, failed) in &r.parts {
         println!("B1: {name}: {evaluations} evaluations, {failed} fail");

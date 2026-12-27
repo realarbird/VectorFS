@@ -1,0 +1,62 @@
+# command: cargo test --release --locked -p vfs-sim --lib the_drawn_fin_and_the_wake -- --ignored --nocapture
+# on: 928e5790
+
+running 1 test
+C_n of the fin, clockwise, the rule on it: today's | no wake | in the wake | the plate's own | both; its strips' mean share
+
+  α 30 at 0.45: the tunnel's with no tailplane -0.0100, behind it -0.0040
+    ours         -0.0104 | -0.0104 | -0.0086 | +0.0000 | -0.0086; 0.13; the wing's +0.0218, the tail's +0.0007
+    the drawn    -0.0090 | -0.0159 | -0.0089 | -0.0018 | -0.0107; 0.37; the wing's +0.0218, the tail's +0.0007
+    the model's  -0.0064 | -0.0152 | -0.0081 | -0.0026 | -0.0107; 0.39; the wing's +0.0218, the tail's +0.0007
+
+  α 30 at 0.85: the tunnel's with no tailplane -0.0285, behind it -0.0185
+    ours         -0.0103 | -0.0389 | -0.0320 | +0.0000 | -0.0320; 0.13; the wing's +0.0034, the tail's +0.0001
+    the drawn    -0.0145 | -0.0299 | -0.0191 | -0.0030 | -0.0222; 0.37; the wing's +0.0034, the tail's +0.0001
+    the model's  -0.0091 | -0.0372 | -0.0220 | -0.0043 | -0.0263; 0.39; the wing's +0.0034, the tail's +0.0001
+
+  α 40 at 0.45: the tunnel's with no tailplane -0.0165, behind it +0.0015
+    ours         -0.0054 | -0.0338 | -0.0249 | +0.0000 | -0.0249; 0.21; the wing's +0.0198, the tail's +0.0004
+    the drawn    -0.0084 | -0.0305 | -0.0141 | -0.0022 | -0.0163; 0.59; the wing's +0.0198, the tail's +0.0004
+    the model's  -0.0046 | -0.0413 | -0.0135 | -0.0031 | -0.0165; 0.61; the wing's +0.0198, the tail's +0.0004
+
+  α 40 at 0.85: the tunnel's with no tailplane -0.0400, behind it -0.0120
+    ours         -0.0108 | -0.0344 | -0.0265 | +0.0000 | -0.0265; 0.21; the wing's +0.0114, the tail's +0.0008
+    the drawn    -0.0141 | -0.0332 | -0.0127 | -0.0037 | -0.0164; 0.59; the wing's +0.0114, the tail's +0.0008
+    the model's  -0.0114 | -0.0330 | -0.0110 | -0.0052 | -0.0162; 0.61; the wing's +0.0114, the tail's +0.0008
+
+  α 50 at 0.45: the tunnel's with no tailplane -0.0235, behind it +0.0060
+    ours         -0.0046 | -0.0489 | -0.0283 | +0.0000 | -0.0283; 0.38; the wing's +0.0051, the tail's +0.0003
+    the drawn    -0.0067 | -0.0354 | -0.0013 | -0.0025 | -0.0039; 0.96; the wing's +0.0051, the tail's +0.0003
+    the model's  -0.0047 | -0.0313 | -0.0009 | -0.0035 | -0.0044; 0.97; the wing's +0.0051, the tail's +0.0003
+
+  α 50 at 0.85: the tunnel's with no tailplane -0.0570, behind it -0.0110
+    ours         -0.0132 | -0.0381 | -0.0220 | +0.0000 | -0.0220; 0.38; the wing's +0.0183, the tail's +0.0006
+    the drawn    -0.0161 | -0.0379 | -0.0014 | -0.0044 | -0.0058; 0.96; the wing's +0.0183, the tail's +0.0006
+    the model's  -0.0152 | -0.0390 | -0.0010 | -0.0061 | -0.0071; 0.97; the wing's +0.0183, the tail's +0.0006
+
+  α 55 at 0.45: the tunnel's with no tailplane -0.0275, behind it +0.0100
+    ours         -0.0047 | -0.0422 | -0.0198 | +0.0000 | -0.0198; 0.51; the wing's +0.0002, the tail's +0.0002
+    the drawn    -0.0064 | -0.0270 | +0.0000 | -0.0027 | -0.0027; 1.00; the wing's +0.0002, the tail's +0.0002
+    the model's  -0.0054 | -0.0250 | -0.0001 | -0.0037 | -0.0038; 1.00; the wing's +0.0002, the tail's +0.0002
+
+  α 55 at 0.85: the tunnel's with no tailplane -0.0640, behind it -0.0125
+    ours         -0.0150 | -0.0408 | -0.0188 | +0.0000 | -0.0188; 0.51; the wing's +0.0160, the tail's +0.0006
+    the drawn    -0.0178 | -0.0374 | +0.0000 | -0.0047 | -0.0047; 1.00; the wing's +0.0160, the tail's +0.0006
+    the model's  -0.0178 | -0.0403 | -0.0002 | -0.0065 | -0.0067; 1.00; the wing's +0.0160, the tail's +0.0006
+
+P3's last state, its memory held; it turns left, so + is against the turn
+P3's last line, run 125's too:
+     45.33  67.82  44.41  30.28   33.63 -42.34  -127.9   -78.1  -116.9  -190.1  1.59  -789.8 -0.200  0.000  1.000 0.000 0.000 1.000 R
+    ours         as it is               full against +0.0321 (the plate's +0.0000), neutral +0.0295: the rudder +0.0026; the airplane's +0.0150
+    ours         the rule               full against +0.0460 (the plate's +0.0000), neutral +0.0428: the rudder +0.0032; the airplane's +0.0289
+    ours         the rule and the wake  full against +0.0368 (the plate's +0.0000), neutral +0.0342: the rudder +0.0026; the airplane's +0.0197
+    the drawn    as it is               full against +0.0310 (the plate's +0.0000), neutral +0.0283: the rudder +0.0027; the airplane's +0.0139
+    the drawn    the rule               full against +0.0417 (the plate's +0.0000), neutral +0.0387: the rudder +0.0030; the airplane's +0.0246
+    the drawn    the rule and the wake  full against +0.0226 (the plate's +0.0029), neutral +0.0215: the rudder +0.0011; the airplane's +0.0055
+    the model's  as it is               full against +0.0306 (the plate's +0.0000), neutral +0.0287: the rudder +0.0019; the airplane's +0.0136
+    the model's  the rule               full against +0.0437 (the plate's +0.0000), neutral +0.0414: the rudder +0.0022; the airplane's +0.0266
+    the model's  the rule and the wake  full against +0.0235 (the plate's +0.0040), neutral +0.0226: the rudder +0.0009; the airplane's +0.0064
+test strips::spin_entries::shielding::the_drawn_fin_and_the_wake ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 619 filtered out; finished in 3.52s
+

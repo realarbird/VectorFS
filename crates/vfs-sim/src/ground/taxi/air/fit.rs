@@ -13,6 +13,7 @@ use crate::strips::fit::{
     self as air, Values,
     optimizer::{self, Bounded, Fitted, Method, jacobian, singular_values},
 };
+use crate::strips::revision2::before_it;
 
 mod real;
 
@@ -51,11 +52,13 @@ pub(in super::super) struct Overlay {
     brake_nm: f64,
     /// The asphalt's dry friction, where it isn't the ground's own: the real run's check of it.
     friction: Option<f64>,
+    /// Without the second profile revision's four tables, for gate GF3: its recorded run is older.
+    before_revision_2: bool,
 }
 
 impl Overlay {
     fn new(air: &Values, p: &[f64]) -> Self {
-        Self { air: *air, rolling: p[0], brake_nm: p[1], friction: None }
+        Self { air: *air, rolling: p[0], brake_nm: p[1], friction: None, before_revision_2: false }
     }
 
     pub(super) fn at_the_estimates() -> Self {
@@ -80,7 +83,10 @@ impl Overlay {
                 main.brake_torque = self.brake_nm;
             }
         }
-        let harness = air::overlaid(taxi.smooth.clone(), &self.air)?;
+        let mut harness = air::overlaid(taxi.smooth.clone(), &self.air)?;
+        if self.before_revision_2 {
+            harness = before_it(&harness)?;
+        }
         taxi.with_harness(harness, controls)
     }
 }
@@ -278,14 +284,16 @@ fn parameter_file(commit: &str, run: &str, air_sha256: &str, bounds: &[Bounded; 
 }
 
 /// Gate GF3: at the estimates, each of the 11 rolls is the ground harness's reported run's, to its
-/// last printed digit.
+/// last printed digit. The run is older than the second profile revision, so its four tables are left
+/// out.
 #[test]
 fn gf3_the_rolls_are_the_reported_run_s() {
     let reported = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../docs/design/m7-calibration-runs/23-ground-rows-revision.txt"
     ));
-    let rolls = predict(Overlay::at_the_estimates(), optimizer::threads()).expect("they roll");
+    let overlay = Overlay { before_revision_2: true, ..Overlay::at_the_estimates() };
+    let rolls = predict(overlay, optimizer::threads()).expect("they roll");
     for (row, r) in rows().iter().zip(&rolls) {
         let (flight, source) = row.source.split_once(", ").expect("its flight and its source");
         let head = format!("{flight} | {source} | strips | roll ");

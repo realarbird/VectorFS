@@ -1,0 +1,8 @@
+# vectorfs --capture-flight DIR --airport KBOS --dusk, old = 3e85e8a6, new3 = 4383dcb7; pair, code, end (UTC), load, then what it drew, held and built. 26 December. The first pair is in the note.
+A7 1 old exit 0 15:33:41 load 4.05 88 drawn 79.3 MiB 166 built 
+A7 1 new3 exit 0 15:38:02 load 3.31 88 drawn 79.3 MiB 166 built 
+A7 2 new3 exit 0 15:42:25 load 3.94 88 drawn 79.3 MiB 166 built 
+A7 2 old exit 0 15:46:54 load 4.18 88 drawn 79.3 MiB 166 built 
+A7 3 old exit 0 15:51:21 load 3.54 88 drawn 79.3 MiB 168 built 
+A7 3 new3 exit 0 15:55:48 load 3.60 88 drawn 79.3 MiB 166 built 
+A7 over

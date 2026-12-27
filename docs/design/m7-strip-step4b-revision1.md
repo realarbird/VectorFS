@@ -95,6 +95,9 @@ can see whether the transient had died when the break armed.
 from a power-off stall. The elevator comes smoothly full aft as the stall approaches. Rudder in
 the spin's direction goes in just before the stall's break, so that full rudder is reached at
 about the same time as full aft elevator. The 172S text is for the user to confirm.
+*Confirmed, 25 December: the 172S's page 4-41 says the same (172SPHAUS-05). It adds that a slightly quicker
+deceleration, aileron into the spin and some power make an entry surer, with the power back to idle and the
+ailerons neutral once it spins. This script uses none of the three.*
 
 **Revision 1's spin entry (P1-P8):**
 1. Settle and the slow entry, as now: S1's, at flaps 0, to the warning's onset.

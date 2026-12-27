@@ -1,0 +1,17 @@
+# V3, V4 and V7 at 1cf0a1a1, release, idle machine
+
+running 1 test
+test flight::tests::a_runway_start_has_already_stood_on_its_wheels ... V3 Systems, Running: the height moves 0.0006 m and the pitch 0.1568 degrees
+
+thread 'flight::tests::a_runway_start_has_already_stood_on_its_wheels' (20005) panicked at crates/vfs-app/src/flight.rs:1740:13:
+Systems, Running: 0.0005906271400673013 m, 0.156825851118799 degrees
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    flight::tests::a_runway_start_has_already_stood_on_its_wheels
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 205 filtered out; finished in 1.45s
+

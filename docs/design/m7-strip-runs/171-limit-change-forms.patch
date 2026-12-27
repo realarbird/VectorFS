@@ -1,0 +1,108 @@
+diff --git a/crates/vfs-sim/src/strips/revision2.rs b/crates/vfs-sim/src/strips/revision2.rs
+index c557a785..256f460c 100644
+--- a/crates/vfs-sim/src/strips/revision2.rs
++++ b/crates/vfs-sim/src/strips/revision2.rs
+@@ -395,3 +395,65 @@ fn revision_2_r8_files() {
+         std::fs::write(out.join(format!("{name}.json")), serde_json::to_vec(&d).unwrap()).unwrap();
+     }
+ }
++
++#[test]
++fn dbg_forms() {
++    let a = trainer();
++    let base = profile::strip_profile().0;
++    for (form, name) in ["as approved", "the 5° centered", "over 5° on its own side", "from no lift to the plain section's stall", "from no lift to its own stall, moved by the control"].iter().enumerate() {
++        println!("==== {name}");
++        super::section::DBG_FORM.with(|x| x.set(form));
++        let h = harness(with_the_tables);
++        let s = super::section::SectionSettings::default();
++        for (k, which) in ["wing", "tail", "fin"].iter().enumerate() {
++            let polar = &h.p.polars[h.p.systems[k].strips[1].polar];
++            for (deg, up, low) in [(10.0, if k == 1 { 0.21 } else { 0.25 }, if k == 1 { 0.37 } else { 0.35 }), (20.0, if k == 1 { 0.36 } else { 0.47 }, if k == 1 { 0.76 } else { 0.67 })] {
++                let c = super::section::ControlTerms { upper: up, lower: low, angle_shift: up / polar.lift_slope, lower_shift: low / polar.lift_slope, ..Default::default() };
++                let (mut worst, mut mean, mut n) = ((0.0f64, 0.0), 0.0, 0.0);
++                for i in -50..=80 {
++                    let x = 0.1 * f64::from(i) * DEG;
++                    let d = polar.section(x, &c, &s).cl - polar.at(x).cl;
++                    mean += d.abs();
++                    n += 1.0;
++                    if d.abs() > worst.0 { worst = (d.abs(), x / DEG); }
++                }
++                println!("  {which}, {deg}°: cl moves by {:.3} on average and {:.3} at most (at {:.1}°), from -5 to 8°", mean / n, worst.0, worst.1);
++            }
++        }
++        // The most and the least lift, from -25 to 25°, against the section's own plus the change.
++        for (k, which, up, low) in [
++            (0, "wing, 20° with", 0.47, 0.67),
++            (0, "wing, 20° against", -0.67, -0.47),
++            (1, "tail, 10°", 0.21, 0.37),
++            (1, "tail, 25°", 0.45, 0.82),
++        ] {
++            let polar = &h.p.polars[h.p.systems[k].strips[1].polar];
++            let c = super::section::ControlTerms { upper: up, lower: low, angle_shift: up / polar.lift_slope, lower_shift: low / polar.lift_slope, ..Default::default() };
++            let over = |f: &dyn Fn(f64) -> f64| (-2500..=2500).map(|i| f(0.01 * f64::from(i) * DEG)).fold([f64::MAX, f64::MIN], |[l, m], x| [l.min(x), m.max(x)]);
++            let own = over(&|x| polar.at(x).cl);
++            let got = over(&|x| polar.section(x, &c, &s).cl);
++            println!("  {which}: lift from {:+.3} to {:+.3}, where the tables ask for {:+.3} to {:+.3}", got[0], got[1], own[0] + low, own[1] + up);
++        }
++        let d = with_the_tables(&base);
++        println!("  gate 3: {} past; gate 4 fails: {:?}", gate_3(&d, a.wing_area, a.prop_diameter).len(), super::convergence::gate_4(&d, a.wing_area, a.prop_diameter));
++        let (p, st) = (&h.p, Settings::bounded());
++        let mut scratch = Scratch::new(p);
++        let mut past = 0;
++        for alpha in (-20..=90).step_by(5).map(f64::from) {
++            for beta in [4.0, 8.0, 15.0, 22.0, 30.0] {
++                for rates in [[0.0; 3], [0.3, -0.05, 0.2], [-0.1, 0.1, 0.4]] {
++                    for commands in [
++                        Commands::default(),
++                        Commands { elevator: 1.0, aileron: 1.0, rudder: 1.0, trim: 0.5, flaps: 0.0 },
++                        Commands { elevator: -1.0, aileron: 1.0, rudder: -1.0, trim: 0.0, flaps: 1.0 },
++                    ] {
++                        let at = flight_about_body_axes(p, alpha * DEG, beta * DEG, 40.0, rates, commands);
++                        let (x, y) = (evaluate(p, &st, &at, &mut scratch), evaluate(p, &st, &mirrored(&at), &mut scratch));
++                        past += usize::from((x.force[1] + y.force[1]).abs() > 1e-8 || (x.moment[2] + y.moment[2]).abs() > 1e-8);
++                    }
++                }
++            }
++        }
++        println!("  the mirror, sideslip 4 to 30°: {past} past rounding");
++    }
++}
+diff --git a/crates/vfs-sim/src/strips/section.rs b/crates/vfs-sim/src/strips/section.rs
+index 6de93a82..4616aed6 100644
+--- a/crates/vfs-sim/src/strips/section.rs
++++ b/crates/vfs-sim/src/strips/section.rs
+@@ -203,6 +203,8 @@ impl Default for SectionSettings {
+     }
+ }
+ 
++thread_local! { pub(crate) static DBG_FORM: std::cell::Cell<usize> = const { std::cell::Cell::new(1) }; }
++
+ /// One strip's control terms at the evaluation's commands, fixed through its solve.
+ #[derive(Debug, Clone, Copy, PartialEq, Default)]
+ pub(crate) struct ControlTerms {
+@@ -258,7 +260,23 @@ impl Polar {
+         let odd = 0.25 * x * (3.0 - x * x);
+         let above = 1.0 - smoothstep(high, high + s.limit_fade, alpha_e);
+         let below = 1.0 - smoothstep(-low, -low + s.limit_fade, -alpha_e);
+-        c.upper * (0.5 + odd) * above + c.lower * (0.5 - odd) * below
++        {
++            let z = self.alpha_zero_lift;
++            let (up, down) = match DBG_FORM.with(std::cell::Cell::get) {
++                0 => {
++                    let rise = smoothstep(z - s.flap_rise, z, alpha_e);
++                    (rise, 1.0 - rise)
++                }
++                1 => (0.5 + odd, 0.5 - odd),
++                2 => (smoothstep(0.0, s.flap_rise, alpha_e - z), smoothstep(0.0, s.flap_rise, z - alpha_e)),
++                3 => (
++                    smoothstep(0.0, self.alpha_max - z, alpha_e - z),
++                    smoothstep(0.0, z - self.alpha_min, z - alpha_e),
++                ),
++                _ => (smoothstep(0.0, high - z, alpha_e - z), smoothstep(0.0, z - low, z - alpha_e)),
++            };
++            c.upper * up * above + c.lower * down * below
++        }
+     }
+ 
+     /// The section at the effective angle, with its controls' terms: the flapped table

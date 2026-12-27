@@ -1,0 +1,10 @@
+# The airport buildings the second version (23c6cc6d) and the third (4383dcb7) find
+KBOS 28 and 28 pieces, kind or presence differs 0 | largest difference in area 0.056%
+KSFO 29 and 29 pieces, kind or presence differs 0 | largest difference in area 0.051%
+KORD 60 and 60 pieces, kind or presence differs 0 | largest difference in area 0.000%
+EDDF 71 and 71 pieces, kind or presence differs 0 | largest difference in area 0.072%
+YSSY 24 and 24 pieces, kind or presence differs 0 | largest difference in area 0.000%
+KATL 35 and 35 pieces, kind or presence differs 0 | largest difference in area 0.000%
+EHAM 37 and 37 pieces, kind or presence differs 0 | largest difference in area 0.067%
+OMDB 17 and 17 pieces, kind or presence differs 0 | largest difference in area 0.032%
+VHHH 22 and 22 pieces, kind or presence differs 0 | largest difference in area 0.034%

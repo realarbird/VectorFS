@@ -61,7 +61,23 @@ pub fn checked_autopilot(a: &AutopilotCommand) -> Result<AutopilotCommand, SimEr
     {
         return Err(SimError::InvalidInput("autopilot command"));
     }
+    if let Some(guide) = &a.guide {
+        checked_guide(guide)?;
+    }
     Ok(*a)
+}
+fn checked_guide(g: &Guide) -> Result<(), SimError> {
+    use std::f64::consts::{FRAC_PI_2, PI};
+    // A range has no number that isn't one.
+    let line = (-FRAC_PI_2..=FRAC_PI_2).contains(&g.latitude)
+        && (-PI..=PI).contains(&g.longitude)
+        && (0.0..360.0).contains(&g.course);
+    let slope = g.slope.is_none_or(|slope| {
+        slope.along.is_finite()
+            && (-1_000.0..=20_000.0).contains(&slope.elevation)
+            && (1.0..=10.0).contains(&slope.angle)
+    });
+    if line && slope { Ok(()) } else { Err(SimError::InvalidInput("autopilot guide")) }
 }
 /// The types land before the opt-in evaluator. Never treat an explicit new model as legacy.
 pub(crate) fn checked_flight_model(

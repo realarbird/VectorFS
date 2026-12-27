@@ -1,6 +1,6 @@
 # M7 slice 4, step 1: the tolerance policy (before any calibrated measurement)
 
-**Status: a proposal, docs only (16 December).** It's the lead's, for Antigravity's review. It's
+**Status: approved on 20 December (bus `18333793`, on `52d39675`); docs only.** It's the lead's, proposed on 16 December. It's
 step 1 of m7-calibration.md's order: "The tolerance policy and the training subset's
 uncertainties, committed." That note's protocol requires the policy to be "committed openly by
 Claude and reviewed ... set before any measurement and never widened after a miss".

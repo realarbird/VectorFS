@@ -2,13 +2,14 @@
 //! (docs/design/m7-skid-or-roll.md). Static loads at fixed states, reported only: nothing is gated
 //! on them. Run once by hand, in release, the output committed before it's read.
 use vfs_core::flight_model::StripAerodynamicsState;
-use vfs_core::math::{DEG, Vec3, sub, unrotate};
+use vfs_core::math::{DEG, Vec3, dot, scale, sub, unrotate};
 
 use super::super::evaluate::Downwash;
 use super::super::explore7::{qs, strips_read, with_air, with_rates};
 use super::super::gate7::{Sample, flights};
 use super::super::gate7r1::{self, LAST};
-use super::super::geometry::{FIN, TAIL, WING};
+use super::super::geometry::{FIN, TAIL, WING, length};
+use super::super::revision2::{harness, with_the_tables, without_them};
 use super::super::spin_diagnosis::{Air, STEADY, Still, still};
 use super::script2::{Stage, TRIALS, fly_2};
 use super::*;
@@ -26,21 +27,29 @@ const SKID_AILERON: f64 = (10.5 + 8.7 + 9.8) / 3.0;
 const PARTS: [&str; 5] = ["the wing", "the tail", "the fin", "the body", "the rest"];
 
 /// C_l, C_m, C_n and C_Y, about the CG, body axes.
-type Four = [f64; 4];
+pub(super) type Four = [f64; 4];
 
 /// The loads at `s`, whole and by [`PARTS`], and each strip of the tail's and the fin's α_e and its
 /// stall's, °.
-struct Loads {
-    all: Four,
-    parts: [Four; 5],
-    tail: Vec<[f64; 2]>,
+pub(super) struct Loads {
+    pub(super) all: Four,
+    pub(super) parts: [Four; 5],
+    /// The CG they're about, body axes, m.
+    pub(super) cg: Vec3,
+    /// Each strip's α_e and its stall's, °, on the tail and the wing.
+    pub(super) tail: Vec<[f64; 2]>,
+    pub(super) wing: Vec<[f64; 2]>,
+    /// The fin's strips' the same, and their speed across their own span line over their whole speed.
+    pub(super) fin: Vec<[f64; 2]>,
+    pub(super) fin_speed: Vec<f64>,
+    pub(super) tail_speed: Vec<f64>,
 }
 
 fn four(moment: Vec3, side: f64, qs: f64, a: &vfs_core::types::AircraftDefinition) -> Four {
     [moment[0] / (qs * a.wing_span), moment[1] / (qs * a.chord), moment[2] / (qs * a.wing_span), side / qs]
 }
 
-fn loads(
+pub(super) fn loads(
     h: &Harness,
     env: &EnvironmentSnapshot,
     s: &SimulationState,
@@ -56,16 +65,32 @@ fn loads(
     }
     side[4] = h.split(env, s, c).expect("splits").force[1];
     side[3] = read.f.force[1] - side.iter().sum::<f64>();
-    let tail = sc.work[TAIL].records.iter().zip(&sc.work[TAIL].terms).zip(&h.p.systems[TAIL].strips);
-    Loads {
-        all: four(read.f.moment, read.f.force[1], qs, &h.a),
-        parts: std::array::from_fn(|k| four(read.parts[k], side[k], qs, &h.a)),
-        tail: tail
+    let across = |k: usize| {
+        let strips = sc.work[k].records.iter().zip(&h.p.systems[k].strips);
+        let speed = strips.map(|(r, strip)| {
+            let v = r.onset;
+            length(sub(v, scale(strip.span_axis, dot(v, strip.span_axis)))) / length(v)
+        });
+        speed.collect()
+    };
+    let angles = |k: usize| {
+        let strips = sc.work[k].records.iter().zip(&sc.work[k].terms).zip(&h.p.systems[k].strips);
+        strips
             .map(|((r, terms), strip)| {
                 let stall = h.p.polars[strip.polar].alpha_max + terms.angle_shift;
                 [r.alpha_e / DEG, stall / DEG]
             })
-            .collect(),
+            .collect()
+    };
+    Loads {
+        all: four(read.f.moment, read.f.force[1], qs, &h.a),
+        cg: read.f.cg,
+        parts: std::array::from_fn(|k| four(read.parts[k], side[k], qs, &h.a)),
+        tail: angles(TAIL),
+        wing: angles(WING),
+        fin: angles(FIN),
+        fin_speed: across(FIN),
+        tail_speed: across(TAIL),
     }
 }
 
@@ -73,7 +98,7 @@ fn row(v: Four) -> String {
     format!("C_l {:+.4} C_m {:+.4} C_n {:+.4} C_Y {:+.4}", v[0], v[1], v[2], v[3])
 }
 
-fn print_loads(x: &Loads) {
+pub(super) fn print_loads(x: &Loads) {
     println!("    {:<22} {}", "all of it", row(x.all));
     for (name, part) in PARTS.iter().zip(x.parts) {
         println!("    {name:<22} {}", row(part));
@@ -81,7 +106,7 @@ fn print_loads(x: &Loads) {
 }
 
 /// `s` with the surface `k` (the elevator, the aileron, the rudder) at `at`, rad.
-fn moved(s: &SimulationState, k: usize, at: f64) -> SimulationState {
+pub(super) fn moved(s: &SimulationState, k: usize, at: f64) -> SimulationState {
     let mut surfaces = s.surfaces;
     surfaces[k] = at;
     SimulationState { surfaces, ..s.clone() }
@@ -121,7 +146,7 @@ fn the_44a(h: &Harness, env: &EnvironmentSnapshot) -> Vec<(Flight, Controls, Sam
 }
 
 /// The last tick of gate 7 revision 1's P3, still spinning: its state is run 125's.
-fn the_p3(h: &Harness, env: &EnvironmentSnapshot) -> (Flight, Controls) {
+pub(super) fn the_p3(h: &Harness, env: &EnvironmentSnapshot) -> (Flight, Controls) {
     let spec = flights().into_iter().find(|s| s.id == "P3").expect("P3 is in the list");
     let record = gate7r1::fly(h, env, super::super::gate7::Model::Strips, &spec);
     let last = record.base.history.last().expect("its history");
@@ -236,6 +261,49 @@ fn k_the_skid_and_the_roll() {
     }
 }
 
+/// The second revision's predictions 2 and 3 (m7-strip-profile-revision-2.md, "their settings"): the
+/// sideslip where the whole C_n crosses 0 with the rudder left, in flight 90's steady sideslip and in K2's
+/// skid.
+#[test]
+#[ignore = "the second profile revision's predictions 2 and 3: by hand, in release, once"]
+fn revision_2_where_the_yaw_balances() {
+    let env = env();
+    for (name, h) in [("with the tables", harness(with_the_tables)), ("without them", harness(without_them))]
+    {
+        let (h, _) = the_copy(&h).expect("the copy builds");
+        let level = condition(70.0, FUEL_KG, 0.0);
+        let (base, _, _) = trim_strips(&h, &env, &level, 0.0, &mut h.scratch()).expect("it trims");
+        let skid = [SKID_ELEVATOR, SKID_AILERON];
+        for (case, eas_kt, throttle, alpha, [elevator, aileron], rudder) in [
+            ("flight 90, throttle 0.57", 58.0, 0.57, 9.0, [0.0; 2], 17.5),
+            ("flight 90, idle", 58.0, 0.0, 9.0, [0.0; 2], 17.5),
+            ("flight 90, full", 58.0, 1.0, 9.0, [0.0; 2], 17.5),
+            ("K2's skid", 40.0, 0.9, 16.0, skid, 25.0),
+        ] {
+            let yaw = |beta: f64| {
+                let air = Air { eas_kt, throttle, beta: beta * DEG, ..STEADY };
+                let mut x = still(&h, &env, &base, &air, alpha * DEG).expect("the static state");
+                x.s.surfaces = [elevator, aileron, -rudder, 0.0].map(|v| v * DEG);
+                x.memory = h.initial_memory(&env, &x.s, &x.c, &mut h.scratch()).expect("its memory");
+                loads(&h, &env, &x.s, &x.c, Downwash::Lagged(&x.memory)).all[2]
+            };
+            let c_n: Vec<f64> = (0..=60).map(|b| yaw(f64::from(b))).collect();
+            let at: Vec<String> = c_n
+                .windows(2)
+                .enumerate()
+                .filter(|(_, w)| w[0] * w[1] <= 0.0)
+                .map(|(b, w)| format!("{:.1}°", b as f64 + w[0] / (w[0] - w[1])))
+                .collect();
+            println!(
+                "{name}, {case}: balances at {}",
+                if at.is_empty() { "none".into() } else { at.join(", ") }
+            );
+            let row: Vec<_> = c_n.iter().step_by(5).map(|v| format!("{v:+.4}")).collect();
+            println!("    C_n at every 5° of sideslip from 0: {}", row.join(" "));
+        }
+    }
+}
+
 #[test]
 #[ignore = "P3's steady spin, S1 to S4, reported only: by hand, in release, once"]
 fn s_the_spin_that_won_t_stop() {
@@ -286,8 +354,9 @@ fn s_the_spin_that_won_t_stop() {
 /// The states are the ones the runs print, and the parts add up to the whole.
 #[test]
 fn the_states_are_the_runs_own() {
+    // Run 15 is older than the second profile revision, so its four tables are left out.
     let env = env();
-    let (h, _) = the_copy(&the_harness()).expect("the copy builds");
+    let (h, _) = the_copy(&harness(without_them)).expect("the copy builds");
     let states = the_44a(&h, &env);
     let (flight, c, x) = &states[3];
     let l = loads(&h, &env, &flight.state, c, Downwash::Lagged(&flight.memory));

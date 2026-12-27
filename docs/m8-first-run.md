@@ -13,6 +13,7 @@ On 21 December main also took Antigravity's "Runway ready" fix (`c5ef1c43`), and
 its follow-up, with the rest of the lane (`3dbe8367`). So everything the six items need is on main.
 On 25 December main took the lane again (`dae71d04`): 13,348 airports to fly from, windsocks and
 beacons, radio navigation, long recordings, and no gray ground where Esri has no close-up picture.
+Later that day it took the autopilot's buttons and seven far-north runways' heights (`b6aa549c`).
 
 | Item | State | What it rests on |
 | --- | --- | --- |
@@ -24,6 +25,8 @@ beacons, radio navigation, long recordings, and no gray ground where Esri has no
 | 6. Relaunch | Ready | A second launch skips the welcome screen and opens in flight at the last flight. On Linux (lavapipe, a capture flight), the terrain under the start was ready 54.5 s after launch with an empty cache and 22.0 s with a warm one (m8-package.md, rows 3 and 4). The Mac's times are what this check measures |
 
 **Known gaps, not failures of the check:**
+- **The autopilot's altitude hold.** With only ALT on, it can settle about 75 to 110 ft off its altitude. A fix is
+  planned (m8-autopilot-buttons.md has the measurements).
 - **The offline notice.** The live status of streamed data (m8-data-status.md) reaches the log
   and the developer overlay. The product UI hides the overlay unless `--dev` is given. The UI
   itself shows only the welcome screen's fixed note ("VectorFS continues offline using any cached
@@ -38,7 +41,7 @@ beacons, radio navigation, long recordings, and no gray ground where Esri has no
 
 In your usual account, with the checkout:
 
-1. Check out `main` at `dae71d04` or later.
+1. Check out `main` at `b6aa549c` or later.
 2. Build the app, as `docs/install.md` says:
 
 ```bash

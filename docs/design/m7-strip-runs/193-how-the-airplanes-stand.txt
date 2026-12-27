@@ -1,0 +1,11 @@
+# command: cargo test --release --locked -p vfs-sim --lib how_the_airplanes_stand -- --ignored --nocapture
+# on: ac169e5e
+
+running 1 test
+the legacy trainer: pitch -3.88° at full fuel, -4.03° light
+ground and wind: pitch -3.95° at full fuel, -4.09° light
+released, with the strips: pitch -3.95° at full fuel, -4.09° light
+test strips::jump_180::how_the_airplanes_stand ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 673 filtered out; finished in 10.23s
+

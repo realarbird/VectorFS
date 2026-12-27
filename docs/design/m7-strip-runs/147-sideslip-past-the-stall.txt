@@ -1,0 +1,29 @@
+# command: cargo test --release --locked -p vfs-sim --lib our_sideslip_past_the_stall_beside_a_small_model_s -- --ignored --show-output
+# on: 70c7811d
+
+running 1 test
+test strips::spin_entries::full_scale::our_sideslip_past_the_stall_beside_a_small_model_s ... ok
+
+successes:
+
+---- strips::spin_entries::full_scale::our_sideslip_past_the_stall_beside_a_small_model_s stdout ----
+per degree of sideslip, times 10,000: ours, whole, then without the fin | the small model's
+  α 18°: C_n  +16.7   -0.8 | +11         C_l   -8.5   -5.1 | -25
+  α 20°: C_n  +17.6   +0.5 | +11         C_l   -5.5   -2.2 | -25
+  α 25°: C_n  +17.3   +1.7 | +19         C_l   -9.5   -6.5 | -25
+  α 30°: C_n  +13.1   +0.3 | +23 to +26  C_l   -9.0   -6.6 | -20 to -25
+  α 35°: C_n   +7.1   -0.1 | +23 to +26  C_l   -7.7   -6.4 | -20 to -25
+  α 40°: C_n   +4.9   +0.0 | +23 to +26  C_l   -6.9   -6.1 | -20 to -25
+  α 45°: C_n   +3.8   +0.1 | +15 to +17  C_l   -6.9   -6.2 | -20
+  α 50°: C_n   +2.7   -0.1 | +15 to +17  C_l   -6.5   -6.0 | -20
+  α 60°: C_n   +1.8   -0.1 | +7 to +21   C_l   -5.8   -5.6 | -20 to -30
+  α 70°: C_n   +2.4   -0.1 | 0 to -9     C_l   -5.2   -4.9 | -25 to -40
+  α 80°: C_n   +2.1   -0.1 | 0 to -9     C_l   -4.4   -4.1 | -25 to -40
+  α 90°: C_n   -5.0   -0.1 | 0 to -9     C_l   -2.6   -3.2 | -25 to -40
+
+
+successes:
+    strips::spin_entries::full_scale::our_sideslip_past_the_stall_beside_a_small_model_s
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 606 filtered out; finished in 0.14s
+

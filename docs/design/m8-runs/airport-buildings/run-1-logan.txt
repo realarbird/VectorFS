@@ -1,0 +1,25 @@
+# The rule's first version: A1 to A3 and A7, Logan's 81 cached tiles, old code 3e85e8a6 against the new.
+A1: script Counter({'Hangar': 18, 'Terminal': 9}) game, same tiles Counter({'Hangar': 18, 'Terminal': 9}) in all 27
+  only the script: []
+  only the game: []
+  other tiles: []
+A2: tiles and details with no apron 154 differing 0
+   ('4959-6058', 'Near') aprons 2 differs
+      []
+   ('4959-6058', 'Far') aprons 2 differs
+      []
+   ('4959-6059', 'Near') aprons 7 differs
+      [('bytes', '1612108', '1612128')]
+   ('4959-6059', 'Far') aprons 7 differs
+      [('bytes', '912332', '912452')]
+   ('4959-6060', 'Near') aprons 3 differs
+      []
+   ('4959-6060', 'Far') aprons 3 differs
+      []
+   ('4960-6059', 'Near') aprons 1 differs
+      []
+   ('4960-6059', 'Far') aprons 1 differs
+      []
+A3: triangles that differ 7570 of them off every airport building 0
+A7: Far bytes 74406816 74406936 triangles 1611932 1611932
+A7: Near bytes 122375108 122375128 triangles 2352066 2352066

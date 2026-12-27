@@ -49,6 +49,7 @@ mod bench;
 mod clearing;
 mod cloud_stack;
 mod cockpit;
+mod course;
 mod crash;
 mod data_status;
 mod dev;
@@ -1917,6 +1918,7 @@ fn capture_flight(
             times: &times,
         },
         ground: flight.ground(),
+        courses: None,
     };
     dev.open = true;
     let mut mapping = vfs_input::AxisMapping::default();
@@ -2469,6 +2471,11 @@ impl Shell {
                 }
                 if let Some(flight) = &self.flight {
                     flight.send(command);
+                }
+            }
+            dev::Request::Course(mode) => {
+                if let Some(cockpit) = &mut self.cockpit {
+                    cockpit.press_course(mode);
                 }
             }
             dev::Request::Restart { airport, runway, weather } => {
@@ -3061,6 +3068,7 @@ impl Shell {
             model.set_windshield_drying(self.windshield_wetness.drying(falling));
         }
         if let Some(cockpit) = &mut self.cockpit {
+            cockpit.refuse_lines(flight.no_lines());
             cockpit.presses().into_iter().for_each(|press| flight.send(flight::Command::Press(press)));
             cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
         }
@@ -3235,6 +3243,7 @@ impl Shell {
                         times: &self.gpu_times,
                     },
                     ground: flight.ground(),
+                    courses: self.cockpit.as_ref().map(|c| c.says_courses(&snapshot.autopilot)),
                 };
                 dev.run(Some(window), &view, &mut self.input.mapping)
             }

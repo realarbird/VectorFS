@@ -1,0 +1,30 @@
+# dcfff03e, ah3, 2026-12-25T14:20:03Z
+
+running 1 test
+
+thread '<unnamed>' (25755) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:239:9:
+it never got near
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (25756) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:239:9:
+it never got near
+
+thread '<unnamed>' (25753) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:239:9:
+it never got near
+
+thread 'strips::altitude_hold::ah3_a_climb_and_a_descent' (25752) panicked at crates/vfs-sim/src/strips/fit/optimizer.rs:91:51:
+a row's thread: Any { .. }
+
+thread '<unnamed>' (25754) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:239:9:
+it never got near
+strips::altitude_hold::ah3_a_climb_and_a_descent --- FAILED
+
+failures:
+
+failures:
+    strips::altitude_hold::ah3_a_climb_and_a_descent
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 615 filtered out; finished in 485.64s
+
+error: test failed, to rerun pass `-p vfs-sim --lib`
+exit 101

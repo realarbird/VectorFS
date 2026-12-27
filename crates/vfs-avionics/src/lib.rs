@@ -21,7 +21,7 @@ pub use fonts::{AvionicsFonts, TextAlign};
 pub use gps::DirectTo;
 pub use knobs::Knob;
 pub use radio_stack::{DisplayRectKind, draw_rectangular_display};
-pub use signals::{NavCourse, NavSignal, Signals};
+pub use signals::{Coupled, Coupling, NavCourse, NavSignal, Signals};
 pub use state::{
     AnnunMode, AvionicsState, CdiSource, ClockBottomMode, ClockTopMode, InstrumentReadings,
     KG_PER_US_GAL_100LL, NavAirport, NavRunway, PanelPower, STD_QNH_HPA, ToFromFlag, XpdrMode,

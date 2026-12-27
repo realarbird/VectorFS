@@ -1,0 +1,15 @@
+# command: cargo test --release --locked -p vfs-sim --lib gg4_landing_rolls -- --ignored --nocapture
+# on: b24a6096, from a copy of its test binary
+# started: 15:33 UTC
+
+running 1 test
+test strips::gate_gg::gg4_landing_rolls has been running for over 60 seconds
+GG4: 70 flights, 503669 ticks, 0 crashed; 3 have a solve that goes on, in 3 ticks; 3 such solves, by rounds 2: 3; at most 7.4e-12 m/s left
+GG4: what they were doing: {"slow, held, stop": 3}
+GG4: the worst tick adds 1 rounds: tick 3735 of flight 32, 1.539 ms, where with 48 sweeps it stops after 1.045 ms
+test strips::gate_gg::gg4_landing_rolls ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 645 filtered out; finished in 546.54s
+
+# exit 0
+# ended: 15:42 UTC

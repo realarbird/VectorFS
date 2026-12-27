@@ -1,7 +1,7 @@
 //! Native recording v2, v3 (M3's systems) and v4 (M7's flight models): an inspectable JSON
 //! header and a bounded exact-bit body.
 //! Digests identify compatibility and corruption; they do not authenticate a recording.
-use crate::{dynamics::PHYSICS_DT, error::SimError, types::*, validation::*};
+use crate::{autopilot::Law, dynamics::PHYSICS_DT, error::SimError, types::*, validation::*};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Number, Value};
 use sha2::{Digest, Sha256};
@@ -157,6 +157,27 @@ pub struct RecordingHeader {
     pub seed: u32,
     pub ticks: u32,
     pub duration_seconds: f64,
+    /// The autopilot's law, by [`Law::number`]. Left out for the first, so that a recording from
+    /// before there was a second, or a flight on the first, keeps its bytes.
+    #[serde(default = "first_law", skip_serializing_if = "is_first_law")]
+    pub autopilot_law: u32,
+}
+impl RecordingHeader {
+    /// The law the autopilot flew by, if this version knows it.
+    pub fn law(&self) -> Result<Law, SimError> {
+        let recorded = self.autopilot_law;
+        match Law::numbered(recorded) {
+            Some(law) => Ok(law),
+            None if recorded > Law::NEWEST.number() => Err(SimError::RecordingAutopilotNewer { recorded }),
+            None => Err(SimError::InvalidRecording("no such autopilot law")),
+        }
+    }
+}
+fn first_law() -> u32 {
+    Law::KeptAngle.number()
+}
+fn is_first_law(number: &u32) -> bool {
+    *number == first_law()
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Recording {
@@ -214,7 +235,18 @@ fn identified(identity: &str) -> bool {
     identity.len() == 64 && identity.bytes().all(|v| v.is_ascii_hexdigit())
 }
 impl Recording {
+    /// One flown on the autopilot's first law.
     pub fn new(
+        aircraft: &AircraftDefinition,
+        utc: f64,
+        seed: u32,
+        ticks: u32,
+        body: RecordingBody,
+    ) -> Result<Self, SimError> {
+        Self::flown_on(Law::KeptAngle, aircraft, utc, seed, ticks, body)
+    }
+    pub(crate) fn flown_on(
+        law: Law,
         aircraft: &AircraftDefinition,
         utc: f64,
         seed: u32,
@@ -249,6 +281,7 @@ impl Recording {
                 seed,
                 ticks,
                 duration_seconds: f64::from(ticks) * PHYSICS_DT,
+                autopilot_law: law.number(),
             },
             body,
         };
@@ -258,6 +291,7 @@ impl Recording {
     /// Validate every field before the caller replaces any running simulation state.
     pub fn validate(&self, aircraft: &AircraftDefinition) -> Result<(), SimError> {
         let h = &self.header;
+        h.law()?;
         if h.version == 3 && h.physics_model == "vectorfs-native-m3-systems-v1" {
             return Err(SimError::RecordingSystemsModelChanged {
                 recorded: h.physics_model.clone(),
@@ -337,6 +371,12 @@ impl Recording {
         crate::systems::checked_pair(&self.body.initial, &self.body.initial_controls, aircraft)?;
         checked_weather(&self.body.initial_weather)?;
         checked_autopilot(&self.body.initial_autopilot)?;
+        let guided = std::iter::once(&self.body.initial_autopilot)
+            .chain(self.body.events.iter().map(|event| &event.autopilot))
+            .any(|command| command.guide.is_some());
+        if guided && h.law()? != Law::FollowedAngle {
+            return Err(SimError::InvalidRecording("a guide on an autopilot's law that takes none"));
+        }
         if self.body.terrain.is_empty() || self.body.terrain.len() > MAX_REFERENCES {
             return Err(SimError::InvalidRecording("terrain set is empty or oversized"));
         }
@@ -439,6 +479,8 @@ impl Recording {
             .position(|v| *v == b'\n')
             .ok_or(SimError::InvalidRecording("missing or oversized header"))?;
         let header: RecordingHeader = serde_json::from_slice(&bytes[..newline])?;
+        // Before the body, which a newer game may write another way too.
+        header.law()?;
         let payload = &bytes[newline + 1..];
         if payload.len() > MAX_BODY {
             return Err(SimError::InvalidRecording("oversized body"));

@@ -188,6 +188,12 @@ impl LandingAid {
         let [north, east] = self.localizer.compass();
         math::atan2(dot(self.toward, east), dot(self.toward, north))
     }
+
+    /// Where the glideslope meets the ground, metres along the course from the localizer's antenna,
+    /// which it's short of.
+    pub fn slope_along(&self) -> Option<f64> {
+        self.slope.as_ref().map(|(antenna, _)| dot(sub(antenna.at, self.localizer.at), self.toward))
+    }
 }
 
 /// The part of `v` that's level where `up` is up.

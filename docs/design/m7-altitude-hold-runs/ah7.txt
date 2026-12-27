@@ -1,0 +1,47 @@
+# dcfff03e, ah7, 2026-12-25T14:33:38Z
+
+running 1 test
+AH7 (kt, rising m/s) trainer (75.0, 10.0)
+    law 2: the autopilot let go after 10.0 s at 77.5 kt
+    law 1: the autopilot let go after 10.0 s at 77.5 kt
+AH7 (kt, rising m/s) trainer (75.0, -10.0)
+    law 2: the autopilot let go after 40.0 s at 65.8 kt
+    law 1: the autopilot let go after 40.0 s at 74.4 kt
+AH7 (kt, rising m/s) trainer (90.0, 10.0) FAILS
+    law 2: past ft 80.48 of 50.00; settled ft 1.62 of 20.00; away ft 106.82, not judged; lowest ° -9.83, not judged; highest ° 2.96, not judged
+    law 1: past ft -0.44 of 50.00; settled ft 3.55 of 20.00; away ft 681.13, not judged; lowest ° -2.02, not judged; highest ° 2.96, not judged
+AH7 (kt, rising m/s) trainer (90.0, -10.0) FAILS
+    law 2: the autopilot let go after 40.0 s at 72.9 kt
+    law 1: past ft 0.21 of 50.00; settled ft 3.96 of 20.00; away ft -736.20, not judged; lowest ° 2.96, not judged; highest ° 7.67, not judged
+AH7 (kt, rising m/s) strips (75.0, 10.0)
+    law 2: the autopilot let go after 10.0 s at 77.5 kt
+    law 1: the autopilot let go after 10.0 s at 77.5 kt
+AH7 (kt, rising m/s) strips (75.0, -10.0)
+    law 2: the autopilot let go after 40.0 s at 66.6 kt
+    law 1: the autopilot let go after 40.0 s at 74.1 kt
+AH7 (kt, rising m/s) strips (90.0, 10.0) FAILS
+    law 2: past ft 73.20 of 50.00; settled ft 1.83 of 20.00; away ft 108.87, not judged; lowest ° -9.73, not judged; highest ° 3.06, not judged
+    law 1: past ft -0.38 of 50.00; settled ft 3.02 of 20.00; away ft 671.41, not judged; lowest ° -2.20, not judged; highest ° 3.06, not judged
+AH7 (kt, rising m/s) strips (90.0, -10.0)
+    law 2: the autopilot let go after 40.0 s at 73.6 kt
+    law 1: the autopilot let go after 40.0 s at 89.4 kt
+AH7 (kt, rising m/s): 8 flights, 3 fail, 5 let go on both laws
+
+thread 'strips::altitude_hold::ah7_back_from_a_limit' (8147) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:200:5:
+[
+    "trainer (90.0, 10.0)",
+    "trainer (90.0, -10.0)",
+    "strips (90.0, 10.0)",
+]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+strips::altitude_hold::ah7_back_from_a_limit --- FAILED
+
+failures:
+
+failures:
+    strips::altitude_hold::ah7_back_from_a_limit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 615 filtered out; finished in 63.68s
+
+error: test failed, to rerun pass `-p vfs-sim --lib`
+exit 101

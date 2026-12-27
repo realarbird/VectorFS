@@ -1,0 +1,659 @@
+piece KBOS 4959 6058 1796 3788 Hangar 18.000 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KBOS 4959 6058 2738 4055 Hangar 7.742 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece KBOS 4959 6058 2308 4160 Hangar 14.419 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece KBOS 4959 6059 2789 4144 Hangar 4.000 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KBOS 4959 6059 1790 192 Hangar 14.008 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KBOS 4959 6059 1796 465 Hangar 8.655 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece KBOS 4959 6059 2043 766 Hangar 9.610 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece KBOS 4959 6059 2813 2272 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 36
+piece KBOS 4959 6059 2290 3643 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KBOS 4959 6059 2316 3867 Hangar 12.540 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 180
+piece KBOS 4959 6059 2485 3970 Hangar 12.237 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 180
+piece KBOS 4959 6059 3600 2869 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KBOS 4959 6059 3360 2692 Hangar 8.133 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece KBOS 4959 6059 2456 274 Hangar 14.419 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KBOS 4959 6059 2386 -64 Hangar 18.000 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 36
+piece KBOS 4959 6059 2738 -41 Hangar 7.742 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece KBOS 4959 6059 2784 404 Hangar 13.450 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KBOS 4959 6059 2817 4160 Hangar 14.116 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece KBOS 4959 6059 2391 3037 Terminal 8.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KBOS 4959 6059 2790 2620 Terminal 15.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KBOS 4959 6059 4000 1886 Terminal 15.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KBOS 4959 6059 4160 1703 Terminal 15.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece KBOS 4959 6059 3489 1434 Terminal 19.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KBOS 4959 6060 2789 48 Hangar 4.000 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 36
+piece KBOS 4959 6060 3075 217 Hangar 14.116 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 180
+piece KBOS 4959 6060 3454 443 Hangar 8.540 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece KBOS 4959 6060 3313 359 Hangar 13.590 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KBOS 4960 6059 -64 1873 Terminal 15.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+order KBOS from the middle tiles 81 builds 294 wrong []
+order KBOS shuffled tiles 81 builds 293 wrong []
+order KBOS shuffled tiles 81 builds 291 wrong []
+order KBOS shuffled tiles 81 builds 292 wrong []
+order KBOS shuffled tiles 81 builds 293 wrong []
+order KBOS shuffled tiles 81 builds 290 wrong []
+piece KJAC 3152 5982 990 2378 Hangar 8.665 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KJAC 3152 5982 877 2932 Hangar 7.740 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 0
+piece KJAC 3152 5982 662 3439 Hangar 8.603 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece KJAC 3152 5982 716 3288 Hangar 10.958 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 108
+piece KJAC 3152 5982 1213 2130 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+order KJAC from the middle tiles 81 builds 99 wrong []
+order KJAC shuffled tiles 81 builds 96 wrong []
+order KJAC shuffled tiles 81 builds 93 wrong []
+order KJAC shuffled tiles 81 builds 95 wrong []
+order KJAC shuffled tiles 81 builds 98 wrong []
+order KJAC shuffled tiles 81 builds 99 wrong []
+piece KSFO 2621 6340 3730 3787 Hangar 10.570 roof [23, 22, 20] wall [92, 105, 120] facade 3 windows 0.00 plant 108
+piece KSFO 2621 6341 1787 1390 Hangar 17.431 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KSFO 2621 6341 1974 1704 Hangar 9.372 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece KSFO 2621 6341 1925 2390 Hangar 15.330 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KSFO 2621 6341 2116 2384 Hangar 18.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KSFO 2621 6341 2514 2185 Hangar 13.997 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KSFO 2621 6341 2174 3115 Hangar 14.279 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KSFO 2621 6341 3725 32 Hangar 8.467 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece KSFO 2621 6341 2751 3641 Hangar 11.000 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece KSFO 2621 6341 1758 1435 Hangar 15.000 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KSFO 2621 6341 3994 3343 Terminal 20.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KSFO 2621 6341 4160 2937 Terminal 20.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KSFO 2621 6341 3146 4142 Hangar 20.000 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece KSFO 2621 6341 4081 3978 Terminal 25.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KSFO 2621 6341 3593 3551 Terminal 25.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KSFO 2621 6342 3146 46 Hangar 20.000 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KSFO 2621 6342 4098 -64 Terminal 25.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KSFO 2622 6341 34 599 Hangar 9.857 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece KSFO 2622 6341 232 790 Hangar 9.945 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece KSFO 2622 6341 497 802 Hangar 8.174 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece KSFO 2622 6341 825 654 Hangar 9.803 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KSFO 2622 6341 1280 551 Hangar 7.986 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece KSFO 2622 6341 713 3866 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KSFO 2622 6341 -64 3241 Terminal 20.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece KSFO 2622 6341 634 4017 Terminal 20.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KSFO 2622 6341 824 3565 Terminal 20.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KSFO 2622 6341 -15 3978 Terminal 25.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece KSFO 2622 6342 626 -64 Terminal 20.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+order KSFO from the middle tiles 9 builds 29 wrong []
+order KSFO shuffled tiles 9 builds 29 wrong []
+order KSFO shuffled tiles 9 builds 29 wrong []
+order KSFO shuffled tiles 9 builds 29 wrong []
+order KSFO shuffled tiles 9 builds 29 wrong []
+order KSFO shuffled tiles 9 builds 28 wrong []
+piece KORD 4190 6082 1550 1431 Hangar 16.478 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 1525 1744 Hangar 15.831 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 1228 1861 Hangar 12.605 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 180
+piece KORD 4190 6082 1281 2106 Hangar 11.502 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 144
+piece KORD 4190 6082 2293 2144 Hangar 13.971 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 3868 1563 Hangar 18.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 3684 1346 Hangar 18.000 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 3516 1722 Hangar 18.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 3095 1834 Hangar 18.000 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 2497 1808 Hangar 12.283 roof [23, 22, 20] wall [92, 105, 120] facade 3 windows 0.00 plant 180
+piece KORD 4190 6082 2411 1880 Hangar 11.274 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 144
+piece KORD 4190 6082 2240 1862 Hangar 14.142 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 2238 1725 Hangar 11.104 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 144
+piece KORD 4190 6082 2228 1713 Hangar 9.726 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece KORD 4190 6082 2115 1344 Hangar 7.896 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 36
+piece KORD 4190 6082 3024 586 Hangar 14.687 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 2994 549 Hangar 14.515 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 2977 626 Hangar 18.000 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 2787 722 Hangar 15.232 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 2786 735 Hangar 14.593 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4190 6082 2606 886 Hangar 14.509 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KORD 4190 6083 4160 2321 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KORD 4190 6084 1811 1049 Hangar 18.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4190 6084 1681 1873 Hangar 8.256 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece KORD 4190 6084 3886 1680 Hangar 15.918 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4190 6084 3584 1083 Hangar 17.518 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4190 6084 3377 1419 Hangar 8.433 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 36
+piece KORD 4190 6084 3555 1685 Hangar 17.173 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4190 6084 2942 1614 Hangar 18.000 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KORD 4191 6082 3166 2050 Hangar 16.732 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KORD 4191 6082 4160 951 Hangar 18.000 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KORD 4191 6082 4160 1842 Hangar 18.000 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4191 6083 1417 1812 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KORD 4191 6083 969 1739 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece KORD 4191 6083 485 1279 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KORD 4191 6083 327 1762 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KORD 4191 6083 1000 2238 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KORD 4191 6083 651 2343 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KORD 4191 6083 1194 2731 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KORD 4191 6083 1741 2179 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KORD 4191 6083 1807 2095 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KORD 4191 6083 2239 2349 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KORD 4191 6083 2296 2348 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KORD 4191 6083 2467 2190 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KORD 4191 6083 2106 1969 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KORD 4191 6083 2136 1758 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KORD 4191 6083 2456 1668 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KORD 4191 6083 2592 1385 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KORD 4191 6083 3042 1374 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece KORD 4191 6083 4160 2573 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KORD 4191 6084 -64 1007 Hangar 17.518 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece KORD 4191 6084 91 970 Hangar 12.192 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 180
+piece KORD 4191 6084 291 1071 Hangar 15.274 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KORD 4191 6084 -64 1679 Hangar 15.918 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 144
+piece KORD 4191 6084 669 1706 Hangar 15.000 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece KORD 4191 6084 1080 1776 Hangar 22.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4191 6084 789 2007 Hangar 22.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KORD 4192 6082 338 773 Hangar 18.000 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KORD 4192 6082 336 1666 Hangar 18.000 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KORD 4192 6083 1034 2469 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KORD 4192 6083 1034 2469 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+order KORD from the middle tiles 25 builds 44 wrong []
+order KORD shuffled tiles 25 builds 42 wrong []
+order KORD shuffled tiles 25 builds 43 wrong []
+order KORD shuffled tiles 25 builds 45 wrong []
+order KORD shuffled tiles 25 builds 43 wrong []
+order KORD shuffled tiles 25 builds 46 wrong []
+piece EDDF 8579 5553 2972 3076 Hangar 10.261 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 108
+piece EDDF 8579 5553 3517 3815 Hangar 14.365 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece EDDF 8580 5553 1347 3369 Hangar 9.804 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 72
+piece EDDF 8580 5553 1346 3525 Hangar 7.469 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 0
+piece EDDF 8580 5553 1980 3458 Hangar 18.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 144
+piece EDDF 8580 5553 1996 3452 Hangar 18.000 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece EDDF 8580 5553 3200 2734 Hangar 8.387 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece EDDF 8580 5554 3423 3349 Hangar 18.000 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece EDDF 8581 5552 3711 4160 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece EDDF 8581 5552 3711 4160 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece EDDF 8581 5552 3961 4071 Terminal 11.000 roof [71, 69, 64] wall [102, 99, 92] facade 2 windows 1.00 plant 108
+piece EDDF 8581 5553 1071 1212 Hangar 18.000 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece EDDF 8581 5553 1911 1219 Hangar 8.995 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece EDDF 8581 5553 1962 1361 Hangar 18.000 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece EDDF 8581 5553 1122 1643 Hangar 7.720 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece EDDF 8581 5553 955 1924 Hangar 7.509 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece EDDF 8581 5553 982 1914 Hangar 9.560 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece EDDF 8581 5553 95 1243 Hangar 18.000 roof [23, 22, 20] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece EDDF 8581 5553 687 2288 Hangar 7.737 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece EDDF 8581 5553 916 2110 Hangar 8.410 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece EDDF 8581 5553 859 2234 Hangar 8.439 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece EDDF 8581 5553 556 2591 Hangar 9.606 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece EDDF 8581 5553 3458 1543 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece EDDF 8581 5553 3990 150 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EDDF 8581 5553 3640 1371 Terminal 11.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece EDDF 8581 5553 2048 491 Hangar 26.000 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece EDDF 8581 5554 826 2946 Hangar 18.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece EDDF 8581 5554 1404 2213 Hangar 11.738 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 144
+piece EDDF 8581 5554 1991 2145 Hangar 8.286 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 36
+piece EDDF 8582 5552 3904 3584 Hangar 4.000 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece EDDF 8582 5552 -64 4032 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece EDDF 8582 5552 1238 3995 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EDDF 8582 5552 2714 4059 Hangar 7.396 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece EDDF 8582 5552 2951 3926 Hangar 18.000 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece EDDF 8582 5552 3062 3898 Hangar 7.413 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece EDDF 8582 5552 2880 3786 Hangar 14.288 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 180
+piece EDDF 8582 5552 3291 3799 Hangar 8.045 roof [23, 22, 20] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece EDDF 8582 5552 3272 3852 Hangar 7.405 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece EDDF 8582 5552 3703 3659 Hangar 7.488 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece EDDF 8582 5552 3815 3605 Hangar 14.151 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece EDDF 8582 5552 3737 3441 Hangar 18.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece EDDF 8582 5552 2304 4160 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EDDF 8582 5552 2644 4040 Hangar 18.000 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 180
+piece EDDF 8582 5552 2304 4160 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EDDF 8582 5552 1039 3954 Terminal 8.000 roof [18, 18, 18] wall [102, 99, 92] facade 2 windows 1.00 plant 0
+piece EDDF 8582 5552 -64 4032 Terminal 11.000 roof [71, 69, 64] wall [102, 99, 92] facade 2 windows 1.00 plant 144
+piece EDDF 8582 5552 1029 3904 Terminal 11.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 36
+piece EDDF 8582 5552 622 4160 Terminal 11.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 36
+piece EDDF 8582 5552 3737 3441 Hangar 19.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece EDDF 8582 5553 192 -64 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EDDF 8582 5553 776 120 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece EDDF 8582 5553 1331 -64 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece EDDF 8582 5553 2641 -64 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EDDF 8582 5553 2641 -64 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EDDF 8582 5553 822 314 Terminal 6.000 roof [107, 107, 102] wall [121, 112, 97] facade 2 windows 1.00 plant 72
+piece EDDF 8582 5553 192 -64 Terminal 11.000 roof [71, 69, 64] wall [102, 99, 92] facade 2 windows 1.00 plant 216
+piece EDDF 8582 5553 756 253 Terminal 11.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EDDF 8582 5553 622 65 Terminal 11.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece EDDF 8582 5554 1874 843 Terminal 4.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece EDDF 8582 5554 1641 1727 Terminal 4.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EDDF 8582 5554 2069 1373 Terminal 4.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EDDF 8582 5554 940 1471 Terminal 8.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EDDF 8582 5554 2692 1343 Hangar 8.000 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 72
+piece EDDF 8582 5554 2800 1330 Hangar 8.000 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece EDDF 8583 5552 -64 3333 Hangar 14.151 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece EDDF 8583 5552 382 3587 Hangar 7.674 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece EDDF 8583 5552 1217 4038 Hangar 8.997 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece EDDF 8583 5552 1480 3939 Hangar 13.620 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece EDDF 8583 5552 1398 4119 Hangar 8.471 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 36
+piece EDDF 8583 5552 909 4160 Hangar 14.069 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 144
+piece EDDF 8583 5552 -64 3333 Hangar 19.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece EDDF 8583 5553 1217 -58 Hangar 8.997 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece EDDF 8583 5553 1161 138 Hangar 14.069 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece EDDF 8583 5553 1398 23 Hangar 8.471 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+order EDDF from the middle tiles 30 builds 53 wrong []
+order EDDF shuffled tiles 30 builds 54 wrong []
+order EDDF shuffled tiles 30 builds 51 wrong []
+order EDDF shuffled tiles 30 builds 52 wrong []
+order EDDF shuffled tiles 30 builds 52 wrong []
+order EDDF shuffled tiles 30 builds 51 wrong []
+piece YSSY 15071 9835 3113 1485 Hangar 9.641 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece YSSY 15071 9835 3276 1642 Hangar 12.924 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece YSSY 15071 9835 3043 1001 Hangar 18.000 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece YSSY 15071 9835 3342 944 Hangar 12.014 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 144
+piece YSSY 15071 9835 2949 3278 Terminal 15.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece YSSY 15072 9835 1374 275 Hangar 7.455 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece YSSY 15072 9835 1369 943 Hangar 15.430 roof [23, 22, 20] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece YSSY 15072 9835 1491 749 Hangar 18.000 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece YSSY 15072 9835 1640 1038 Hangar 13.637 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece YSSY 15072 9835 1640 1038 Hangar 13.745 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece YSSY 15072 9835 1702 1459 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece YSSY 15072 9835 2045 2375 Hangar 11.711 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 144
+piece YSSY 15072 9835 1877 2300 Hangar 11.810 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 144
+piece YSSY 15072 9835 2652 2205 Hangar 10.833 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 108
+piece YSSY 15072 9835 2869 2063 Hangar 7.428 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece YSSY 15072 9835 2836 2222 Hangar 8.579 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece YSSY 15072 9835 3320 1904 Hangar 8.489 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece YSSY 15072 9835 3120 1817 Hangar 8.862 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 72
+piece YSSY 15072 9835 2923 2041 Hangar 8.972 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece YSSY 15072 9835 2940 1944 Hangar 8.038 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece YSSY 15072 9835 2874 1915 Hangar 7.727 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 0
+piece YSSY 15072 9835 2580 2170 Hangar 8.000 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece YSSY 15072 9835 2953 1879 Hangar 8.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece YSSY 15072 9835 1651 1572 Terminal 11.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece YSSY 15072 9835 1752 2028 Terminal 11.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+order YSSY from the middle tiles 12 builds 30 wrong []
+order YSSY shuffled tiles 12 builds 30 wrong []
+order YSSY shuffled tiles 12 builds 32 wrong []
+order YSSY shuffled tiles 12 builds 33 wrong []
+order YSSY shuffled tiles 12 builds 32 wrong []
+order YSSY shuffled tiles 12 builds 32 wrong []
+piece KJFK 4832 6163 1298 1847 Hangar 10.107 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 108
+piece KJFK 4832 6163 1430 1918 Hangar 18.000 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KJFK 4832 6163 1220 2260 Hangar 18.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KJFK 4832 6163 3125 1847 Hangar 12.281 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 108
+piece KJFK 4832 6163 3523 3494 Hangar 8.000 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece KJFK 4832 6163 3180 2009 Hangar 17.000 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6162 1983 4054 Hangar 12.000 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece KJFK 4833 6163 1897 1663 Hangar 14.458 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6163 1887 2143 Hangar 18.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 180
+piece KJFK 4833 6163 2981 2547 Hangar 13.486 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6163 2923 2562 Hangar 8.768 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece KJFK 4833 6163 3117 933 Hangar 18.000 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6163 2233 4160 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KJFK 4833 6163 2658 3355 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KJFK 4833 6163 1962 1629 Hangar 6.000 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6163 1983 -42 Hangar 12.000 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6163 1117 2538 Hangar 12.000 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6163 2658 3355 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KJFK 4833 6163 3966 601 Hangar 13.000 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6163 1280 1417 Hangar 15.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6163 548 3406 Hangar 16.000 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6163 4160 730 Hangar 17.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece KJFK 4833 6163 435 2548 Hangar 18.000 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KJFK 4833 6164 2986 1269 Hangar 7.608 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece KJFK 4833 6164 2606 -64 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KJFK 4833 6164 2686 -64 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KJFK 4833 6164 2586 444 Hangar 10.000 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece KJFK 4833 6164 2797 823 Terminal 24.000 roof [46, 46, 43] wall [102, 99, 92] facade 2 windows 1.00 plant 216
+piece KJFK 4833 6164 4160 1121 Terminal 30.000 roof [46, 46, 43] wall [71, 61, 51] facade 2 windows 1.00 plant 0
+piece KJFK 4834 6163 1060 3936 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KJFK 4834 6163 1182 4160 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KJFK 4834 6163 1933 1554 Hangar 9.000 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 180
+piece KJFK 4834 6163 1536 2238 Hangar 9.000 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 36
+piece KJFK 4834 6163 1936 2520 Hangar 10.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KJFK 4834 6163 1018 2050 Hangar 14.000 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KJFK 4834 6163 1678 2594 Hangar 14.000 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KJFK 4834 6163 1182 4160 Terminal 14.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KJFK 4834 6163 1502 1405 Hangar 15.000 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KJFK 4834 6163 1292 1279 Hangar 15.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KJFK 4834 6163 2940 3146 Hangar 16.000 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KJFK 4834 6163 581 865 Hangar 17.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KJFK 4834 6163 156 3620 Hangar 17.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KJFK 4834 6163 3014 2594 Hangar 20.000 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KJFK 4834 6164 997 -64 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece KJFK 4834 6164 1389 530 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece KJFK 4834 6164 1389 530 Terminal 14.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KJFK 4834 6164 474 702 Terminal 30.000 roof [46, 46, 43] wall [71, 61, 51] facade 2 windows 1.00 plant 108
+order KJFK from the middle tiles 20 builds 61 wrong []
+order KJFK shuffled tiles 20 builds 58 wrong []
+order KJFK shuffled tiles 20 builds 62 wrong []
+order KJFK shuffled tiles 20 builds 63 wrong []
+order KJFK shuffled tiles 20 builds 60 wrong []
+order KJFK shuffled tiles 20 builds 60 wrong []
+piece KLAX 2801 6547 3696 3899 Terminal 9.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece KLAX 2801 6547 4064 3854 Terminal 9.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece KLAX 2802 6547 3285 3762 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KLAX 2802 6547 4060 3532 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KLAX 2802 6547 3853 3451 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KLAX 2802 6547 -32 3854 Terminal 9.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece KLAX 2802 6548 115 927 Hangar 16.055 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 180
+piece KLAX 2802 6548 724 676 Hangar 15.013 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KLAX 2802 6548 2419 557 Hangar 9.330 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 72
+piece KLAX 2802 6548 3303 -64 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KLAX 2802 6548 3318 462 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KLAX 2802 6548 1839 885 Hangar 30.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 252
+piece KLAX 2803 6547 -36 3532 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece KLAX 2803 6547 322 3875 Hangar 9.083 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece KLAX 2803 6547 1394 3640 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KLAX 2803 6547 3906 4160 Hangar 18.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KLAX 2803 6547 1059 3685 Terminal 8.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KLAX 2803 6547 702 3335 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KLAX 2803 6547 1636 3610 Terminal 13.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KLAX 2803 6548 365 130 Hangar 11.231 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 144
+piece KLAX 2803 6548 677 671 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KLAX 2803 6548 709 210 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece KLAX 2803 6548 709 210 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KLAX 2803 6548 1038 249 Hangar 18.000 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KLAX 2803 6548 1449 209 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KLAX 2803 6548 1337 133 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece KLAX 2803 6548 2029 2346 Hangar 11.667 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 144
+piece KLAX 2803 6548 2788 2179 Hangar 16.767 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KLAX 2803 6548 4160 187 Hangar 18.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KLAX 2803 6548 981 2612 Hangar 6.000 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece KLAX 2803 6548 3060 253 Terminal 6.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KLAX 2803 6548 3042 61 Hangar 6.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece KLAX 2803 6548 2543 618 Terminal 8.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece KLAX 2803 6548 2279 2465 Hangar 9.000 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece KLAX 2803 6548 2809 632 Hangar 10.000 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece KLAX 2803 6548 3713 2569 Hangar 13.000 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KLAX 2803 6548 3302 2332 Hangar 13.000 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 180
+piece KLAX 2803 6548 4007 2257 Hangar 14.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 108
+piece KLAX 2803 6548 1548 2401 Hangar 15.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KLAX 2803 6548 3607 2410 Hangar 17.000 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KLAX 2803 6548 2228 95 Terminal 26.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KLAX 2803 6548 2257 20 Terminal 26.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KLAX 2804 6547 -64 4160 Hangar 18.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece KLAX 2804 6547 1506 3989 Hangar 10.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 108
+piece KLAX 2804 6547 1704 4082 Hangar 10.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KLAX 2804 6548 291 186 Hangar 18.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KLAX 2804 6548 755 18 Hangar 9.000 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KLAX 2804 6548 1296 191 Hangar 10.000 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KLAX 2804 6548 1762 2504 Hangar 10.000 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KLAX 2804 6548 1641 1714 Hangar 11.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 108
+piece KLAX 2804 6548 1118 1927 Hangar 12.000 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 108
+piece KLAX 2804 6548 825 1841 Hangar 13.000 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 144
+piece KLAX 2804 6548 826 2269 Hangar 13.000 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 180
+piece KLAX 2804 6548 -64 2214 Hangar 14.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KLAX 2804 6548 1025 2260 Hangar 14.000 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KLAX 2804 6548 1119 2137 Hangar 14.000 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 180
+piece KLAX 2804 6548 1642 1882 Hangar 15.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KLAX 2804 6548 1457 2610 Hangar 15.000 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KLAX 2804 6548 1737 2225 Hangar 15.000 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 180
+piece KLAX 2804 6548 822 2237 Hangar 17.000 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+order KLAX from the middle tiles 10 builds 23 wrong []
+order KLAX shuffled tiles 10 builds 21 wrong []
+order KLAX shuffled tiles 10 builds 24 wrong []
+order KLAX shuffled tiles 10 builds 22 wrong []
+order KLAX shuffled tiles 10 builds 22 wrong []
+order KLAX shuffled tiles 10 builds 22 wrong []
+piece EGLL 8169 5450 2787 3685 Hangar 11.180 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 144
+piece EGLL 8169 5450 3045 4044 Hangar 7.817 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece EGLL 8169 5450 3220 3450 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EGLL 8169 5451 3045 -52 Hangar 7.817 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece EGLL 8170 5450 332 2726 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EGLL 8170 5450 1302 2682 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EGLL 8170 5450 1297 2279 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EGLL 8170 5450 2456 3059 Hangar 8.260 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece EGLL 8170 5450 3791 3609 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 36
+piece EGLL 8170 5450 4160 3029 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece EGLL 8170 5450 4160 3529 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 36
+piece EGLL 8170 5450 2260 3697 Hangar 8.000 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 108
+piece EGLL 8170 5451 1661 1487 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EGLL 8170 5451 2471 2523 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EGLL 8170 5451 2690 2520 Hangar 18.000 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece EGLL 8171 5450 494 2386 Hangar 13.091 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece EGLL 8171 5450 363 3487 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EGLL 8171 5450 648 3706 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EGLL 8171 5450 2420 3128 Hangar 18.000 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 180
+piece EGLL 8171 5450 2519 3213 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EGLL 8171 5450 3539 2470 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece EGLL 8171 5450 3539 2470 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece EGLL 8171 5450 1707 4009 Terminal 8.000 roof [46, 46, 43] wall [166, 166, 166] facade 2 windows 1.00 plant 72
+piece EGLL 8171 5450 1642 3706 Hangar 15.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece EGLL 8171 5451 1963 2915 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece EGLL 8171 5451 2650 2913 Hangar 11.049 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 108
+piece EGLL 8172 5450 801 3448 Hangar 16.213 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece EGLL 8172 5450 1586 2638 Hangar 10.146 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece EGLL 8172 5450 2174 2466 Hangar 13.947 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece EGLL 8172 5450 2348 2292 Hangar 18.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece EGLL 8172 5450 2509 3888 Hangar 8.090 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece EGLL 8172 5450 3428 2931 Hangar 18.000 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece EGLL 8172 5450 1384 4138 Hangar 18.000 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece EGLL 8172 5451 1384 42 Hangar 18.000 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece EGLL 8173 5450 -64 2542 Hangar 18.000 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 180
+order EGLL from the middle tiles 20 builds 40 wrong []
+order EGLL shuffled tiles 20 builds 41 wrong []
+order EGLL shuffled tiles 20 builds 39 wrong []
+order EGLL shuffled tiles 20 builds 37 wrong []
+order EGLL shuffled tiles 20 builds 39 wrong []
+order EGLL shuffled tiles 20 builds 40 wrong []
+piece RJTT 14552 6458 1745 1700 Hangar 8.112 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece RJTT 14552 6458 1699 1978 Hangar 8.024 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece RJTT 14552 6458 1724 1825 Hangar 8.282 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece RJTT 14552 6458 1714 1891 Hangar 8.068 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece RJTT 14552 6458 2015 3042 Hangar 15.160 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece RJTT 14552 6458 2024 3030 Hangar 18.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece RJTT 14552 6458 1588 2393 Hangar 9.099 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 72
+piece RJTT 14552 6459 3715 622 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece RJTT 14552 6459 3666 557 Terminal 22.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece RJTT 14552 6459 4160 964 Terminal 22.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece RJTT 14553 6458 3491 3051 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece RJTT 14553 6458 3799 2874 Terminal 15.000 roof [107, 107, 102] wall [102, 99, 92] facade 2 windows 1.00 plant 0
+piece RJTT 14553 6458 2633 3594 Terminal 22.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece RJTT 14553 6459 419 259 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 72
+piece RJTT 14553 6459 4087 370 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece RJTT 14553 6459 4063 328 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece RJTT 14553 6459 4038 285 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece RJTT 14553 6459 4012 242 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece RJTT 14553 6459 4031 -64 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece RJTT 14553 6459 4031 -64 Terminal 15.000 roof [107, 107, 102] wall [102, 99, 92] facade 2 windows 1.00 plant 36
+piece RJTT 14553 6459 4119 2235 Hangar 15.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece RJTT 14553 6459 3911 1712 Hangar 19.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece RJTT 14553 6459 -64 388 Terminal 22.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece RJTT 14553 6459 2872 -64 Terminal 22.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece RJTT 14554 6459 -64 200 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece RJTT 14554 6459 -58 285 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece RJTT 14554 6459 -33 328 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece RJTT 14554 6459 -9 370 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece RJTT 14554 6459 518 3570 Hangar 18.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece RJTT 14554 6459 -64 -62 Terminal 15.000 roof [107, 107, 102] wall [102, 99, 92] facade 2 windows 1.00 plant 36
+piece RJTT 14554 6459 23 2235 Hangar 15.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 180
+order RJTT from the middle tiles 20 builds 67 wrong []
+order RJTT shuffled tiles 20 builds 69 wrong []
+order RJTT shuffled tiles 20 builds 69 wrong []
+order RJTT shuffled tiles 20 builds 69 wrong []
+order RJTT shuffled tiles 20 builds 68 wrong []
+order RJTT shuffled tiles 20 builds 70 wrong []
+piece KATL 4348 6564 3835 2106 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KATL 4349 6563 1352 3409 Hangar 13.975 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KATL 4349 6563 1804 3593 Hangar 13.056 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 180
+piece KATL 4349 6563 1770 3304 Hangar 18.000 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KATL 4349 6563 2270 3553 Hangar 8.602 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece KATL 4349 6563 3183 3807 Hangar 8.129 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 36
+piece KATL 4349 6563 3100 3832 Hangar 8.422 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece KATL 4349 6563 3674 3765 Hangar 10.986 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 108
+piece KATL 4349 6563 3957 3642 Hangar 9.006 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 72
+piece KATL 4349 6563 3964 3433 Hangar 11.941 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 144
+piece KATL 4349 6563 3997 3303 Hangar 9.104 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 72
+piece KATL 4349 6564 839 2389 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KATL 4349 6564 389 3130 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KATL 4349 6564 1520 3006 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KATL 4349 6564 2141 3035 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KATL 4349 6564 2794 3126 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KATL 4349 6564 3888 3056 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KATL 4349 6564 2898 1577 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 36
+piece KATL 4349 6564 4160 2473 Hangar 14.639 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece KATL 4349 6565 2037 1327 Hangar 16.336 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KATL 4349 6565 2033 1674 Hangar 16.304 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KATL 4349 6565 2582 1345 Hangar 16.345 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KATL 4349 6565 2918 1091 Hangar 7.519 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece KATL 4349 6565 3005 1061 Hangar 18.000 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KATL 4349 6565 2584 974 Hangar 16.429 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KATL 4350 6563 -64 3325 Hangar 9.104 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece KATL 4350 6563 969 3443 Hangar 16.514 roof [23, 22, 20] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KATL 4350 6563 1016 3367 Hangar 18.000 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KATL 4350 6564 371 2601 Hangar 4.000 roof [107, 107, 102] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KATL 4350 6564 1559 1715 Hangar 18.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KATL 4350 6564 1502 2028 Hangar 18.000 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KATL 4350 6564 281 1449 Hangar 10.904 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 108
+piece KATL 4350 6564 410 1648 Hangar 17.705 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KATL 4350 6564 -64 2474 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 36
+piece KATL 4350 6564 308 2393 Hangar 14.639 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+order KATL from the middle tiles 12 builds 20 wrong []
+order KATL shuffled tiles 12 builds 24 wrong []
+order KATL shuffled tiles 12 builds 22 wrong []
+order KATL shuffled tiles 12 builds 16 wrong []
+order KATL shuffled tiles 12 builds 20 wrong []
+order KATL shuffled tiles 12 builds 22 wrong []
+piece EHAM 8408 5388 1177 3053 Hangar 8.185 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece EHAM 8408 5388 2135 3213 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EHAM 8408 5388 2279 3212 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece EHAM 8408 5388 2279 3212 Hangar 10.999 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 108
+piece EHAM 8408 5388 3547 3538 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EHAM 8408 5388 1157 2729 Hangar 8.000 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece EHAM 8408 5388 3660 4106 Terminal 9.000 roof [23, 22, 20] wall [102, 99, 92] facade 2 windows 1.00 plant 216
+piece EHAM 8408 5388 3004 3237 Terminal 11.000 roof [18, 18, 18] wall [102, 99, 92] facade 2 windows 1.00 plant 180
+piece EHAM 8408 5388 2156 3372 Terminal 12.000 roof [71, 69, 64] wall [102, 99, 92] facade 2 windows 1.00 plant 36
+piece EHAM 8408 5388 3659 4110 Terminal 13.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EHAM 8408 5389 2899 1148 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece EHAM 8408 5389 2888 984 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EHAM 8408 5389 3747 393 Hangar 9.763 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece EHAM 8408 5389 2859 975 Terminal 9.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece EHAM 8408 5389 3468 393 Terminal 9.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 36
+piece EHAM 8408 5389 3660 10 Terminal 9.000 roof [23, 22, 20] wall [102, 99, 92] facade 2 windows 1.00 plant 0
+piece EHAM 8408 5389 3544 242 Terminal 13.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EHAM 8408 5389 3618 246 Hangar 13.000 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece EHAM 8408 5389 3659 14 Terminal 13.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EHAM 8409 5388 -64 2637 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece EHAM 8409 5388 -64 3997 Terminal 9.000 roof [23, 22, 20] wall [102, 99, 92] facade 2 windows 1.00 plant 144
+piece EHAM 8409 5389 2941 4021 Hangar 18.000 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece EHAM 8409 5389 3492 3323 Hangar 18.000 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece EHAM 8409 5389 372 -64 Terminal 9.000 roof [23, 22, 20] wall [102, 99, 92] facade 2 windows 1.00 plant 108
+piece EHAM 8409 5390 2953 -64 Hangar 18.000 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece EHAM 8410 5388 2826 4023 Hangar 10.577 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 108
+piece EHAM 8410 5388 3158 3864 Hangar 15.562 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece EHAM 8410 5388 3315 2925 Hangar 9.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece EHAM 8410 5388 3031 2625 Hangar 12.000 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece EHAM 8410 5388 3506 3097 Hangar 15.000 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 108
+piece EHAM 8410 5388 2552 3869 Hangar 28.000 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece EHAM 8410 5389 452 2143 Hangar 18.000 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece EHAM 8410 5389 -64 3222 Hangar 18.000 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 144
+piece EHAM 8410 5389 556 3351 Hangar 18.000 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece EHAM 8410 5389 539 3115 Hangar 9.120 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece EHAM 8410 5389 2297 199 Hangar 15.940 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece EHAM 8410 5389 2969 -64 Hangar 10.577 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece EHAM 8410 5389 1918 292 Hangar 30.000 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 252
+order EHAM from the middle tiles 48 builds 109 wrong []
+order EHAM shuffled tiles 48 builds 113 wrong []
+order EHAM shuffled tiles 48 builds 107 wrong []
+order EHAM shuffled tiles 48 builds 111 wrong []
+order EHAM shuffled tiles 48 builds 115 wrong []
+order EHAM shuffled tiles 48 builds 114 wrong []
+piece OMDB 10711 7003 1596 2820 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece OMDB 10711 7003 1511 2887 Terminal 12.000 roof [71, 69, 64] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece OMDB 10711 7003 2132 3519 Terminal 12.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece OMDB 10711 7003 3863 4019 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece OMDB 10711 7003 1591 2952 Terminal 11.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece OMDB 10711 7003 4101 1377 Hangar 11.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece OMDB 10711 7004 3884 -64 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece OMDB 10712 7003 918 1295 Hangar 8.314 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece OMDB 10712 7003 2838 2808 Hangar 15.429 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece OMDB 10712 7003 5 1377 Hangar 11.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 180
+piece OMDB 10712 7003 162 1487 Hangar 11.000 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 108
+piece OMDB 10712 7004 -64 27 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece OMDB 10712 7004 1798 1241 Hangar 10.073 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 108
+piece OMDB 10712 7004 3347 2171 Hangar 14.966 roof [158, 158, 153] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece OMDB 10712 7004 4024 2511 Hangar 18.000 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece OMDB 10713 7004 -64 2501 Hangar 18.000 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece OMDB 10713 7004 566 2843 Hangar 9.828 roof [23, 22, 20] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+order OMDB from the middle tiles 12 builds 26 wrong []
+order OMDB shuffled tiles 12 builds 28 wrong []
+order OMDB shuffled tiles 12 builds 27 wrong []
+order OMDB shuffled tiles 12 builds 26 wrong []
+order OMDB shuffled tiles 12 builds 27 wrong []
+order OMDB shuffled tiles 12 builds 27 wrong []
+piece VHHH 13375 7150 2336 512 Hangar 4.000 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 108
+piece VHHH 13375 7150 3090 1112 Hangar 18.000 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece VHHH 13375 7150 3066 599 Hangar 15.293 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece VHHH 13375 7150 3414 972 Hangar 18.000 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece VHHH 13375 7150 3849 822 Hangar 8.940 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 72
+piece VHHH 13375 7150 2685 1391 Hangar 15.000 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece VHHH 13376 7149 1204 3852 Hangar 11.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 108
+piece VHHH 13376 7149 1897 3356 Terminal 15.000 roof [158, 158, 153] wall [102, 99, 92] facade 2 windows 1.00 plant 216
+piece VHHH 13376 7149 4160 3333 Terminal 22.000 roof [71, 69, 64] wall [41, 55, 71] facade 2 windows 1.00 plant 108
+piece VHHH 13376 7150 1420 844 Hangar 7.527 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece VHHH 13376 7150 1276 2301 Hangar 12.660 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 180
+piece VHHH 13376 7150 1264 -64 Hangar 11.000 roof [18, 18, 18] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece VHHH 13376 7150 1416 483 Hangar 11.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece VHHH 13376 7150 1310 175 Hangar 11.000 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 144
+piece VHHH 13376 7150 602 2422 Hangar 11.000 roof [46, 46, 43] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece VHHH 13376 7150 693 2688 Hangar 11.000 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece VHHH 13376 7150 1539 2521 Hangar 11.000 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece VHHH 13376 7150 2246 -64 Terminal 15.000 roof [158, 158, 153] wall [102, 99, 92] facade 2 windows 1.00 plant 144
+piece VHHH 13376 7150 3691 -64 Terminal 22.000 roof [71, 69, 64] wall [41, 55, 71] facade 2 windows 1.00 plant 0
+piece VHHH 13377 7149 274 2446 Terminal 8.000 roof [18, 18, 18] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece VHHH 13377 7149 916 2955 Terminal 22.000 roof [71, 69, 64] wall [41, 55, 71] facade 2 windows 1.00 plant 144
+piece VHHH 13377 7149 681 3037 Terminal 26.000 roof [71, 69, 64] wall [166, 166, 166] facade 2 windows 1.00 plant 180
+order VHHH from the middle tiles 9 builds 23 wrong []
+order VHHH shuffled tiles 9 builds 25 wrong []
+order VHHH shuffled tiles 9 builds 26 wrong []
+order VHHH shuffled tiles 9 builds 26 wrong []
+order VHHH shuffled tiles 9 builds 27 wrong []
+order VHHH shuffled tiles 9 builds 24 wrong []
+piece KMEM 4096 6485 3225 3574 Hangar 8.229 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+piece KMEM 4096 6485 3459 3643 Hangar 10.426 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 108
+piece KMEM 4096 6485 3675 3653 Hangar 10.814 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 108
+piece KMEM 4096 6485 3737 3575 Hangar 11.131 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 144
+piece KMEM 4096 6486 3762 3978 Hangar 4.000 roof [158, 158, 153] wall [77, 82, 87] facade 3 windows 0.00 plant 144
+piece KMEM 4096 6486 3763 3540 Hangar 4.000 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 144
+piece KMEM 4096 6486 3738 2875 Hangar 4.000 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 36
+piece KMEM 4096 6486 2938 2556 Hangar 8.713 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 2943 2587 Hangar 8.876 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 2998 2677 Hangar 8.650 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 3010 2820 Hangar 9.478 roof [23, 22, 20] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 3877 2985 Hangar 7.899 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 36
+piece KMEM 4096 6486 3842 2873 Hangar 9.168 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 3843 2802 Hangar 9.098 roof [107, 107, 102] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 3632 2657 Hangar 9.588 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 3538 2840 Hangar 9.338 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 3223 2697 Hangar 8.759 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 3129 2686 Hangar 9.074 roof [46, 46, 43] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KMEM 4096 6486 3446 2666 Hangar 11.000 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece KMEM 4096 6487 3258 920 Terminal 12.000 roof [23, 22, 20] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KMEM 4096 6487 3271 882 Terminal 12.000 roof [158, 158, 153] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KMEM 4096 6487 3828 934 Terminal 12.000 roof [46, 46, 43] wall [82, 77, 69] facade 2 windows 1.00 plant 108
+piece KMEM 4097 6485 835 3624 Hangar 8.000 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 72
+piece KMEM 4097 6486 1259 157 Hangar 7.500 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece KMEM 4097 6486 1064 171 Hangar 8.335 roof [23, 22, 20] wall [92, 105, 120] facade 3 windows 0.00 plant 0
+piece KMEM 4097 6486 1509 117 Hangar 8.281 roof [18, 18, 18] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece KMEM 4097 6486 1966 1136 Hangar 9.584 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KMEM 4097 6486 1867 2874 Hangar 8.233 roof [46, 46, 43] wall [92, 105, 120] facade 3 windows 0.00 plant 36
+piece KMEM 4097 6486 1853 2600 Hangar 9.922 roof [18, 18, 18] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KMEM 4097 6486 2027 2429 Hangar 10.022 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 108
+piece KMEM 4097 6486 2083 2860 Hangar 13.622 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KMEM 4097 6486 3175 189 Hangar 6.000 roof [158, 158, 153] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KMEM 4097 6486 1526 1223 Hangar 8.000 roof [46, 46, 43] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KMEM 4097 6486 4122 787 Hangar 15.000 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 180
+piece KMEM 4097 6487 1966 2801 Hangar 11.171 roof [18, 18, 18] wall [77, 82, 87] facade 3 windows 0.00 plant 144
+piece KMEM 4097 6488 2241 1145 Hangar 18.000 roof [71, 69, 64] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KMEM 4097 6488 2235 788 Hangar 18.000 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KMEM 4098 6486 227 340 Hangar 13.000 roof [23, 22, 20] wall [77, 82, 87] facade 3 windows 0.00 plant 144
+piece KMEM 4098 6486 26 787 Hangar 15.000 roof [158, 158, 153] wall [140, 140, 138] facade 3 windows 0.00 plant 36
+order KMEM from the middle tiles 16 builds 25 wrong []
+order KMEM shuffled tiles 16 builds 22 wrong []
+order KMEM shuffled tiles 16 builds 23 wrong []
+order KMEM shuffled tiles 16 builds 24 wrong []
+order KMEM shuffled tiles 16 builds 22 wrong []
+order KMEM shuffled tiles 16 builds 21 wrong []
+piece KDEN 3427 6209 3785 2642 Hangar 15.287 roof [71, 69, 64] wall [107, 110, 110] facade 3 windows 0.00 plant 216
+piece KDEN 3427 6209 3847 409 Hangar 13.643 roof [107, 107, 102] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KDEN 3427 6210 4089 3107 Terminal 8.000 roof [107, 107, 102] wall [102, 99, 92] facade 2 windows 1.00 plant 0
+piece KDEN 3427 6211 4160 144 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KDEN 3427 6211 4160 1331 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 216
+piece KDEN 3427 6212 3336 2517 Hangar 11.796 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 144
+piece KDEN 3427 6212 3764 2553 Hangar 14.132 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 216
+piece KDEN 3428 6210 1865 834 Hangar 16.068 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KDEN 3428 6210 1456 829 Hangar 18.000 roof [71, 69, 64] wall [92, 105, 120] facade 3 windows 0.00 plant 216
+piece KDEN 3428 6210 867 4160 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 144
+piece KDEN 3428 6210 1855 4160 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 0
+piece KDEN 3428 6210 -7 3107 Terminal 8.000 roof [107, 107, 102] wall [102, 99, 92] facade 2 windows 1.00 plant 180
+piece KDEN 3428 6211 134 1251 Terminal 12.000 roof [107, 107, 102] wall [82, 77, 69] facade 2 windows 1.00 plant 180
+piece KDEN 3428 6212 -64 2556 Hangar 14.132 roof [107, 107, 102] wall [77, 82, 87] facade 3 windows 0.00 plant 0
+piece KDEN 3428 6212 335 2553 Hangar 15.700 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 216
+piece KDEN 3428 6212 2181 824 Hangar 7.533 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 0
+piece KDEN 3428 6212 2178 561 Hangar 9.679 roof [71, 69, 64] wall [140, 140, 138] facade 3 windows 0.00 plant 72
+piece KDEN 3428 6212 2150 925 Hangar 8.000 roof [23, 22, 20] wall [107, 110, 110] facade 3 windows 0.00 plant 144
+order KDEN from the middle tiles 24 builds 31 wrong []
+order KDEN shuffled tiles 24 builds 31 wrong []
+order KDEN shuffled tiles 24 builds 29 wrong []
+order KDEN shuffled tiles 24 builds 30 wrong []
+order KDEN shuffled tiles 24 builds 30 wrong []
+order KDEN shuffled tiles 24 builds 30 wrong []
