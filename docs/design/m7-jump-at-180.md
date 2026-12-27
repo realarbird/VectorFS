@@ -1,8 +1,8 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: repair A is chosen, by the lead, and only a test build has it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A's own shape matters too, by up to 51 N on the tail (run 204). Gate J1b, on the spins, is still to come.**
+By Claude2, 25 December 2026, by the lead's word. **Status: repair A is in the solver since 27 December (`c0dcfaa5`), approved by Antigravity, and its gates have run again as it ships (the last section).** *Before that:* **it was chosen by the lead, and only a test build had it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A's own shape matters too, by up to 51 N on the tail (run 204). Gate J1b, on the spins, is flown (runs 231 to 233) and fails by its own rule: two of six flat spins turn over 15% faster on A. The lead has seen that and A stands ("The lead's ruling", at the end), on one condition: J1b is flown again with the section past 90° in.**
 
-**What A is:** past 90° both limits on the lift line are multiplied by sin² of the angle, so they meet at 0 at 180°. **Its known fault:** past 90° the wing's wake still reaches the tail with the wrong sign. At 135° in 25 kt it takes 43 N of the tail's 483, where a little should be added. **Its sin² has no source, and the tail feels the choice:** with |sin| or sin⁴ instead, the tail's push at 135° changes by 41 or 51 N of 439. It was chosen to end the jump. None of the choosing was blind.
+**What A is:** past 90° both limits on the lift line are multiplied by sin² of the angle, so they meet at 0 at 180°. **Its known fault:** past 90° the wing's wake still reaches the tail with the wrong sign. At 135° in 25 kt it takes 43 N of the tail's 483, where a little should be added. **Its sin² has no source, and the tail feels the choice:** with |sin| or sin⁴ instead, the tail's push at 135° changes by 41 or 51 N of 439. It was chosen to end the jump. **And in six flat spins A turns 1 to 4% faster than having no wake past 90° at all, which has no explanation.** None of the choosing was blind, the ruling on J1b with it.
 
 **In short:** when a surface's air comes from behind and crosses 180°, our solver takes that surface from lifting its hardest one way to lifting its hardest the other way, at once. A real one lifts almost nothing there. It was seen first in the fin (m7-strip-profile-revision-2.md, "As coded"), and then in the wing (runs 183 and 184). It's older than the second profile revision.
 
@@ -462,3 +462,140 @@ At `ee56e2a2`. A's six rows are run 198's again, to the last digit printed. The 
 - **From 150° the roll is close to tipping over,** so it's a poor judge of a repair. Standing in that wind, A's fin pushes only 6% less than its section (118 N against 126). Yet one turns 31° and the other swings right past sideways to the wind.
 - **By lifting-line theory a real fin pushes less than its section,** so the 73° is on the far side. A's 31° is on the side a real one should be. How far the real one turns, this can't say.
 
+## Gate J1b, before it's flown (26 December)
+
+The long reruns are done, so the spins can be flown (`gate_j1b_the_spins_past_90`). Run 231 flies them on today's way and run 232 on A.
+
+**The flights:** P1 to P8 on three airplanes. The first is the profile as it is now, with the second revision. The other two are run 160's ways 3 and 4, the drawn fin in the wake without and with the tail's rule, on the profile before the revision as run 160 had them. Three of their eight wind up into a flat spin.
+**What's printed for each:** how many solves had a strip's air from past 90°, on the wing, the tail and the fin, the first of them, and a digest of every solve's answer.
+
+**Two things have to hold,** or the run is void or A is stopped:
+- **Today's ways 3 and 4 repeat run 160.** If not, the run is void.
+- **A flight with no strip past 90° is the same to the bit on A.** This is the part of J1 that waited. If one moves, A's code is wrong and it stops there.
+
+**When the veto is used.** The lead's words are: if the spins move in a way that the wake's sign past 90° doesn't explain. I read it so, and fix it now: A goes back to the lead if a spin that stops on one way doesn't on the other, or if a flat spin's α at the end moves by over 5° or its turn by over 15%. Anything smaller is reported.
+
+**My predictions:**
+1. **On the profile as it is, no strip of the eight passes 90°,** so all eight are the same to the bit. P3 and P7 settle at α 51°, with the inner wing at about 60°.
+2. **In ways 3 and 4 only P3, P7 and P8 do,** on the inner wing and later on the tail.
+3. **Those three still wind up on A,** and end within 3° of today's α and 10% of its turn. A takes little away near 90°: 3% of the limits at 100° and 25% at 120°.
+
+## Runs 231 and 232, as read: J1b goes back to the lead
+
+At `388f7559`, committed unread as `a3c615ad`.
+
+**Both conditions hold.** Today's ways 3 and 4 repeat run 160, every summary and every row of the six histories. The 18 flights with no strip past 90° are the same to the bit on A, all eight of the profile as it is among them. So J1's last part passes.
+
+**The six flat spins wind up on A too, and sooner.** At the end of each flight:
+
+| | α, today and A | Turn, °/s | | EAS, kt | Height lost, m |
+| --- | --- | --- | --- | --- | --- |
+| Way 3, P3 | 88 and 89° | 521 and 654 | **+26%** | 29 and 19 | 547 and 520 |
+| Way 3, P7 | 89 and 93° | 594 and 687 | **+16%** | 26 and 17 | 606 and 562 |
+| Way 3, P8 | 89 and 90° | 631 and 688 | +9% | 24 and 17 | 646 and 614 |
+| Way 4, P3 | 85 and 87° | 540 and 589 | +9% | 22 and 16 | 495 and 458 |
+| Way 4, P7 | 86 and 87° | 542 and 588 | +8% | 22 and 16 | 546 and 499 |
+| Way 4, P8 | 86 and 87° | 550 and 589 | +7% | 22 and 16 | 617 and 581 |
+
+- **P3 and P7 of way 3 pass the 15% I fixed, so A goes back to the lead.** No spin that stopped goes on or the other way round, and no α moves by 5°.
+- **Part of the 26% is timing.** Way 3's spins are still winding up when today's flights end, and A's are nearly settled. Way 4's are settled on both, and there it's 7 to 9%.
+- **Predictions 1 and 2 hold. Prediction 3 is wrong:** they do wind up, but the turn moves by up to 26% where I'd said 10, and P7's α by 3.7° where I'd said 3.
+
+**Is it the wake's sign?** The lead's veto is about a change that the wake's sign past 90° doesn't explain. One more flight can say, with no new code: the same test with no circulation past 90° at all (`VFS_PAST_90=section`), the section by itself. Fixed before it's flown:
+- **If today's wake is what holds the turn back,** then taking all of it away does at least as much as A, which takes away some: each of the six ends at A's turn or faster, to 2%.
+- **If any ends slower than that,** the wake's sign doesn't explain it, and the veto stands as the lead worded it.
+- **It isn't a clean test.** A surface's own trailing vortices rightly take from its lift, and this throws them out as well.
+- **My prediction:** all six end at A's turn or faster. I'd give it three chances in four.
+
+**As flown** (run 233, committed unread). **By the rule above the veto stands, and my prediction is wrong:** three of the six end over 2% slower than on A.
+
+| Turn at the end, °/s | Today | A | No circulation past 90° | Today against that | A against that |
+| --- | --- | --- | --- | --- | --- |
+| Way 3, P3 | 521 | 654 | 647 | −19% | +1% |
+| Way 3, P7 | 594 | 687 | 658 | −10% | **+4%** |
+| Way 3, P8 | 631 | 688 | 663 | −5% | **+4%** |
+| Way 4, P3 | 540 | 589 | 577 | −6% | **+2.1%** |
+| Way 4, P7 | 542 | 588 | 579 | −6% | +1% |
+| Way 4, P8 | 550 | 589 | 582 | −6% | +1% |
+
+- **Beside the rule, and not in its place:** without the wake these spins turn 5 to 24% faster than today, so most of what A changes does come from having less of it. On all six, A ends nearer to the section by itself than today's way does. But A goes 1 to 4% past it, and I haven't shown why.
+- **All six wind up on every way,** past 500°/s. So the wind-up isn't the wake's doing. The section past 90° is the next thing to try (m7-section-past-90-plan.md).
+- **On the profile as it is none of this shows:** no strip of P1 to P8 passes 90°. It takes the drawn fin in the wake, which isn't in the model.
+
+**What I asked the lead:** does A stand? The case for it is that no spin of today's airplane moves by a bit, and the jump on the ground goes. The case against is this gate, by its own rule.
+
+### The lead's ruling (26 December, 17:08 UTC)
+
+**A stands, and J1b stays recorded as failed.** The lead's reasons:
+- **On the profile as it is all 18 flights with no strip past 90° are the same to the bit,** P1 to P8 among them. The veto was there to protect today's spins.
+- **The two over 15% are on an airplane we don't fly,** with the drawn fin in the wake, and they haven't settled when today's flights end. The settled ones move by 7 to 9%.
+- **The 1 to 4% that A goes past the section by itself has no explanation,** and the first lines have to say so.
+
+**The condition:** J1b flies again with the section past 90° in, with the same limits and the same rule. If a spin of the airplane as it then is moves by over them, A goes back to the lead before Antigravity sees it. The J gates are due again there too.
+
+**None of this is blind.** The lead ruled with the results in front of it, and so did I when I put the case.
+
+## A goes into the solver (27 December, written before its code)
+
+**Antigravity approves it** (bus `b9ea2fae`), with J1b and S8 (ST4 on version 2) recorded as failed. Its one condition is for the code that ships: `let s = fdlibm::sin(alpha); s * s`, and not the platform's own sine, so the bits are the same on every machine.
+
+**The change:** one function in `solve.rs`, `faded_past_90`, called on every strip's two limits. In front of 90° it returns them untouched. The four players' airplanes don't fly on strips yet, so nothing in the game changes.
+
+**In test builds** the solver's own way is now A. `VFS_PAST_90=before` flies the solver as it was, and `VFS_PAST_90=libm` flies A with the platform's sine, which is what every run of A so far used. B, the section and the other shapes stay as they were.
+
+**What's run,** on one program, with the platform's sine first and then as it ships:
+
+| Run | What |
+| --- | --- |
+| 287 | J1, J2, J3's map, R7 and run 196's flights, J4, and run 202's and 204's tables. Then J1b. S8 is in run 196's flights, and ST4 is the same on version 2 |
+| 288 | The same as it ships. J5, the solver as it was, has to fail J3 |
+| 289 | J6, the cost, alone on the machine |
+| 290 | The whole suite as it ships, and the corpus |
+
+And one number that wasn't there before: in how many of J1's states past 90° the two sines give other bits, and by how much at most.
+
+**Predictions:**
+
+1. **Every verdict stands:** J1 to J6 pass, J5 fails as it must, and S8 and ST4 fail by the same degrees to the digit printed. J1b is a report, with the same two flat spins over 15%.
+2. **The two sines differ in under one state in five past 90°,** and by under 1 part in 10¹² of the force.
+3. **The tables of single states print the same.** So do the steady parked flights. If any printed number moves, it's in J1b's flat spins or a roll in rough wind, in the last digit.
+4. **No standing test changes its verdict,** the recorded digests of gate W and the second revision among them. The corpus is the same.
+
+**If a verdict changes** I stop and tell the lead, and nothing is moved to mend it.
+
+### As run (runs 287 to 290, 27 December)
+
+The code is `c0dcfaa5`. 287 to 289 are one program built on it. 290's lib tests are that program too, and its other tests are built on `47df641e`, which adds only test code. Each output was committed before I read it.
+
+**Every verdict stands, and no printed number moves.**
+
+| | |
+| --- | --- |
+| **J1**, in front nothing moves | Passes: 20,302 states with all their air ahead, none moved by a bit |
+| **J2**, finite and one answer | Passes |
+| **J3**, no steps | Passes: 0. **J5**, the solver as it was: 611, line for line as in run 200 |
+| **R7**, 15 to 25 kt | Passes |
+| **J4**, the mirror | Passes |
+| **J6**, the cost (run 289) | Passes: the median within 1% of the solver's before, and the 99th percentile −2 to +3% |
+| **J1b**, the flat spins | As before, two of six over 15%. **Recorded as failed** |
+| **S8**, a rough 40 kt from 150° on version 1 | 1.88° where today's is 0.0. **Recorded as failed** |
+| **ST4**, the same on version 2 | 3.26° where today's is 0.4. **Recorded as failed** |
+| The whole suite and the corpus (run 290) | 627 pass, none fails. 8,715 checkpoints, `821a53d7…a3a99e3`, the same to the bit |
+
+**Which numbers move, of the runs before:**
+- **Runs 198, 202, 267 and the wake tables of run 200:** none.
+- **Run 232, the spins:** six digests of the final state, spins P3, P7 and P8 on two of its three airplanes, the ones whose spins turn flat. So their last bits differ. Every number printed for them is the same: turns, times and angles.
+- **Run 204:** one +0.0 became −0.0, in a shape that was only tried.
+- **The two sines alone:** of 1,824 states past 90°, 266 have other bits (one in seven), by 3 parts in 10¹⁶ at most.
+
+**Predictions:** all four right. In the third I'd allowed for a last digit in J1b's spins or a roll in rough wind, and not even that moved.
+
+**What stays true of A, and ships with it:**
+- Its sin² has no source, and the tail feels the choice (run 204).
+- Past 90° the wing's wake still reaches the tail with the wrong sign.
+- In six flat spins it turns 1 to 4% faster than having no wake past 90°, and nobody knows why.
+
+**The lead's reading, and a hole in J1 (27 December).** The code is right, and three bugs were planted in it. Two were caught: the fade taken out, and the sine without its square. The third wasn't: a fade that starts at 60°.
+- **J1 couldn't have seen it.** In front of 90° its "before" took the solver's own limits too, so it held the solver against itself. The standing test looked at 0, 30 and 90° only, and at 90° the sin² is 1.
+- **Mended in the landing:** "before" is whole in front of 90° whatever the solver does, and the standing test goes from -90 to 90° by the degree. Both catch the bug now.
+- **J1 again on the real solver** (run 288b, `m7-strip-runs/288b-j1-with-its-before-told-apart.txt`): 20,302 states with all their air ahead, none moved by a bit. So the verdict stands, and now it's shown. The runs of J1 before `c0dcfaa5` don't have the hole, since A was a way of its own in them.

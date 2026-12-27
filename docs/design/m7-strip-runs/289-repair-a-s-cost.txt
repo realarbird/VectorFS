@@ -1,0 +1,15 @@
+# gate J6 of m7-jump-at-180.md, release, commit c0dcfaa5, one program run from a copy, alone on the machine
+ 09:52:03 up 39 min,  0 user,  load average: 4.92, 6.83, 5.99
+
+running 1 test
+test strips::jump_180::gate_j6_the_cost ... J6, A, free air: median 23.02 against 22.96 µs (+0.3%), 99th percentile 41.10 against 41.52 (-1.0%)
+J6, A, ground effect: median 108.09 against 108.01 µs (+0.1%), 99th percentile 162.35 against 157.74 (+2.9%)
+J6, A, parked, from behind: median 109.12 against 110.06 µs (-0.9%), 99th percentile 183.56 against 187.56 (-2.1%)
+J6, B, free air: median 22.96 against 22.90 µs (+0.3%), 99th percentile 41.48 against 41.29 (+0.5%)
+J6, B, ground effect: median 108.10 against 108.03 µs (+0.1%), 99th percentile 172.83 against 170.42 (+1.4%)
+J6, B, parked, from behind: median 122.18 against 125.74 µs (-2.8%), 99th percentile 180.90 against 190.37 (-5.0%)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 735 filtered out; finished in 10.52s
+
+# exit 0, 2026-12-27T09:52:14Z
