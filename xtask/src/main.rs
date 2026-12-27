@@ -5,6 +5,7 @@
 //! (`stations.rs`).
 
 mod airports;
+mod dry_ground;
 mod package;
 mod seed;
 mod stations;
@@ -30,7 +31,8 @@ fn main() -> ExitCode {
         Some("seed") => seed::run(&args[1..]),
         Some("airports") => airports::run(&args[1..]),
         Some("stations") => stations::run(&args[1..]),
-        _ => Err("usage: cargo xtask <verify|scan|package|seed|airports|stations>".to_owned()),
+        Some("dry-ground") => dry_ground::run(&args[1..]),
+        _ => Err("usage: cargo xtask <verify|scan|package|seed|airports|stations|dry-ground>".to_owned()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
