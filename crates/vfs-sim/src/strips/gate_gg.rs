@@ -21,6 +21,7 @@ use crate::engine::{PauseReason, SimulationEngine};
 use crate::ground::pilot::{Pilot, pose};
 use crate::ground::replay_gate::{self, Change, World};
 use crate::ground::{capture::Capture, pauses};
+use crate::stance::worn;
 use crate::trim::{InitialCondition, create_state_with_systems, drifting};
 
 /// What a flight's next tick gets, or None once it's over.
@@ -234,7 +235,7 @@ fn airplane(strips: bool) -> AircraftDefinition {
     if strips { released() } else { trainer_m7_ground_wind() }
 }
 
-fn engine(
+pub(super) fn engine(
     a: AircraftDefinition,
     strips: bool,
     env: EnvironmentSnapshot,
@@ -292,7 +293,8 @@ fn gg3(k: usize) -> (String, SimulationEngine, Script) {
     let (strips, rough) = (strips == 1, rough == 1);
     let (kt, from) = ([5.0, 10.0, 15.0, 20.0][kt], 22.5 * from as f64);
     let world = World::new(0, Change::None);
-    let (start, c) = replay_gate::engine_with(world.clone(), 0.0, trainer_m7_ground_wind(), 172);
+    let under = if strips { worn(trainer_m7_ground_wind()) } else { trainer_m7_ground_wind() };
+    let (start, c) = replay_gate::engine_with(world.clone(), 0.0, under, 172);
     let env = windy(start.environment, kt, from, rough);
     let engine = engine(airplane(strips), strips, env, start.state, c);
     let mut taxi = replay_gate::Script::Taxi(Default::default());
@@ -364,8 +366,10 @@ fn the_gates_starts_are_as_fixed() {
     let (what, engine, mut script) = gg4(69);
     assert_eq!(what, "strips, 15 kt from the west, the right brake");
     let p = pose(&engine.state, &engine.environment);
-    // On its wheels: the CG at rest is 1.32 m up.
-    assert!((p.speed - 50.0 * KT).abs() < 1e-9 && p.climb.abs() < 1e-9 && (p.height - 1.32).abs() < 1e-6);
+    // On its wheels: where the CG is at rest.
+    let up = if crate::stance::on_the_first() { 1.32 } else { 1.045_163 };
+    assert!((p.speed - 50.0 * KT).abs() < 1e-9 && p.climb.abs() < 1e-9);
+    assert!((p.height - up).abs() < 1e-6, "{} m", p.height);
     let c = script(&engine).unwrap();
     assert_eq!((c.brake_left, c.brake_right, c.throttle, c.flaps), (0.0, 1.0, 0.0, 1.0));
     assert!(!c.systems.unwrap().parking_brake);
