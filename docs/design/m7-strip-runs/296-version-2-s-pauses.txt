@@ -1,0 +1,51 @@
+# V5, ST3's GG2 to GG4 as it lands (m7-stance-plan.md, "Version 2 lands"), release, one program built on commit 6852c836 and run from a copy
+
+# VFS_STANCE=unset strips::gate_gg::gg4_landing_rolls
+# start: 2026-12-27T10:39:33Z
+
+running 1 test
+test strips::gate_gg::gg4_landing_rolls ... GG4: 70 flights, 505301 ticks, 0 crashed; 3 have a solve that goes on, in 3 ticks; 3 such solves, by rounds 2: 3; at most 7.4e-12 m/s left
+GG4: what they were doing: {"slow, held, stop": 3}
+GG4: the worst tick adds 1 rounds: tick 3735 of flight 32, 1.189 ms, where with 48 sweeps it stops after 0.764 ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 745.08s
+
+# exit 0, 2026-12-27T10:51:58Z
+
+# VFS_STANCE=unset strips::gate_gg::gg3_ordinary_taxiing
+# start: 2026-12-27T10:51:58Z
+
+running 1 test
+test strips::gate_gg::gg3_ordinary_taxiing ... GG3: 256 flights, 1843456 ticks, 0 crashed; 7 have a solve that goes on, in 312 ticks; 708 such solves, by rounds 2: 708; at most 2.5e-7 m/s left
+GG3: what they were doing: {"slow, held, stop": 708}
+GG3: the worst tick adds 4 rounds: tick 714 of flight 180, 2.376 ms, where with 48 sweeps it stops after 1.081 ms
+GG3 fails: no strips, 20 kt from 45°, gusts, the taxi: 16 of its 7201 ticks have a solve that goes on
+GG3 fails: strips, 20 kt from 90°, the taxi: 289 of its 7201 ticks have a solve that goes on
+
+thread 'strips::gate_gg::gg3_ordinary_taxiing' (27247) panicked at crates/vfs-sim/src/strips/gate_gg.rs:211:9:
+GG3: 2 failures
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    strips::gate_gg::gg3_ordinary_taxiing
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 742 filtered out; finished in 1827.83s
+
+# exit 101, 2026-12-27T11:22:26Z
+
+# VFS_STANCE=unset strips::gate_gg::gg2_parked_on_new_starts
+# start: 2026-12-27T11:22:26Z
+
+running 1 test
+test strips::gate_gg::gg2_parked_on_new_starts ... 
+# stopped at 12:04:54Z by the two-hour limit on the job, before it printed anything; GG2 again below
+
+# VFS_STANCE=unset strips::gate_gg::gg2_parked_on_new_starts
+# start: 2026-12-27T12:39:24Z
+
+running 1 test
+test strips::gate_gg::gg2_parked_on_new_starts ... 
