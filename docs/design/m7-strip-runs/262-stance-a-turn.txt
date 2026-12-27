@@ -13,3 +13,10 @@ ST7, version 2, 15 kt to the right: +0.148 g over the last 5 s at 15.2 kt; the l
 ST7, version 2, 20 kt to the left: -0.172 g over the last 5 s at 19.9 kt; the lightest wheel pressed in by 18.2 mm at the least; roll up to 0.4°; least height: propeller 0.282, our tail 0.564, the ring 0.742 m; struts in by up to 0.025 0.048 0.056 m; pitch with a main on the ground up to +5.0°
 ST7, version 2, 20 kt to the right: +0.174 g over the last 5 s at 19.9 kt; the lightest wheel pressed in by 18.5 mm at the least; roll up to 0.5°; least height: propeller 0.281, our tail 0.564, the ring 0.742 m; struts in by up to 0.025 0.056 0.048 m; pitch with a main on the ground up to +5.0°
 ST7, version 2, 25 kt to the left: -0.206 g over the last 5 s at 24.8 kt; the lightest wheel pressed in by 17.6 mm at the least; roll up to 0.5°; least height: propeller 0.282, our tail 0.564, the ring 0.742 m; struts in by up to 0.024 0.048 0.056 m; pitch with a main on the ground up to +5.0°
+ST7, version 2, 25 kt to the right: +0.209 g over the last 5 s at 24.8 kt; the lightest wheel pressed in by 18.0 mm at the least; roll up to 0.5°; least height: propeller 0.282, our tail 0.564, the ring 0.742 m; struts in by up to 0.023 0.056 0.048 m; pitch with a main on the ground up to +5.0°
+fails: []
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 719 filtered out; finished in 48.62s
+
+# exit 0, 2026-12-27T03:09:35Z
