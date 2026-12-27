@@ -209,6 +209,10 @@ version 1 has none.
     (`VFS_PAST_90=before`). If A is all of it, the report is run 29's to the byte, but for the header, the number of
     tests filtered out and the times. If one other digit differs, something else has moved version 1. Then I stop
     and tell the lead.
+  - **The lead's ruling, given before run 301's result:** the second half stays recorded as failed as written, whatever
+    301 shows. If 301 is run 29's report but for header and times, the differences are A's, A is approved, and version
+    2's code may land. **From now on later changes are compared with run 298's report and not run 29's,** since the
+    lane's solver has A.
 - **SC2** passes. The test counts from the limits by itself, on version 2's landing at 3,000 and at 230 N·m.
 - **SC3** passes: 2,989 in the second count at 3,000 N·m, then 13 in the second and 192 in the first at 230.
 - **SC4:** its three planted bugs are caught, and three more: the second count's largest force left out, the first count
