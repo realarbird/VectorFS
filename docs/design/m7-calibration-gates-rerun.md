@@ -272,6 +272,29 @@ in `37627544` before it was read. It doesn't replace the runs above.
 
 **Nothing changes in answer to it:** not the travel, the pilot, a threshold or the model. It goes to review.
 
+### The six runs on the fitted air: what's pinned, and the lead's predictions (27 December, before any of them runs)
+
+**The file:** `docs/design/m7-calibration-runs/30-the-real-air-fit-air.json`, SHA-256
+`b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288`. The real air fit (run 30) wrote it with no finding. Pinning it is one line in
+`strips/calibrated.rs`, test-only. **It goes to Antigravity with these runs' results, and until it's approved the file is a candidate.** If the pin or the profile
+changes in that review, these runs are void and are flown again.
+
+**How:** as section 6 has it. Both sides on one commit, from one test program built once and run from a copy, the estimates' run first. Numbers 16 to 21 are the estimates' and
+22 to 27 the fitted air's, in run 1 to 6's order. Then the first script's 20 entries, 28 and 29, reported only. All of them are committed before any is read.
+
+**What's known already, at the estimates on the second revision** (runs 206 to 220, Claude2's): gate 7 fails G6 on P1, P3 and P4, approved as it stands. Everything else passes.
+
+**My predictions:**
+1. **Runs 22 to 26 pass, every gate of them.** The likeliest to fail is gate 4: the flaps' increment acts on a pitching moment that has little room. I'd say 1 in 8.
+2. **Gate 6 asks for more throttle:** the most in a gated trim goes from about 0.59 to between 0.74 and 0.84, as the legacy's 0.80.
+3. **Gate 7's stalls come later and slower:** S1's stall speed goes from 54.5 kt to between 51.7 and 52.7, by the cl_max alone. The horn still leads each one by 5 to 10 kt or a little over.
+   G1 to G4 pass.
+4. **G6 fails again, on P3 and P4.** Nothing the fit moves gives the nose more yaw. P1 I can't call; I'd say it fails, 3 in 5. **P2 has the least room** (0.979 turns of 1), and 2 in 5 that it fails too.
+5. **The dives after the spins are slower** by 2 to 8 kt, 159 kt at the estimates, for the drag.
+6. **The first script stays within 3 of its 8 of 20.**
+
+**If a gate fails that passed at the estimates,** it goes to review as section 6 says, and nothing is changed for it. **The held-out rows stay sealed either way.**
+
 ## 7. The stall and spin assessment (calibration gate 5)
 
 The plan asks for "stall and spin entry and recovery in both directions with a declared mass, CG and
