@@ -7,6 +7,7 @@
 **`common_kit_glbs_meet_gate_6_4_budgets_and_joints` wants all six models.** It's in `crates/vfs-app/src/kit.rs`. It skips itself where `airports/common/kit/` isn't there, and otherwise asserts each of the six files. Today nothing restores that folder, so it skips. The new archive makes the folder and puts two files in it.
 
 - **I ran it so.** I had r2's files and two stand-ins under the shared names, with the node names and the size that the test asks for. Both passed their own checks, and then: `missing common kit GLB: …/common_atc_tower.glb`.
+- **The whole `vfs-app` suite on that folder:** 224 passed, that one failed, 20 ignored. Without the folder all 225 pass. So it's the only one.
 - **Where it would show:** the workflow, which restores `--only assets` and runs `cargo xtask verify` on macOS and on Windows, and every new cloud session. It would come on the day `artifacts.json` gets the entry, not when the code lands.
 - **The full verify can't have shown it** unless it ran on a folder with exactly these two.
 

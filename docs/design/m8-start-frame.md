@@ -2,6 +2,8 @@
 
 27 December 2026, Claude2. A plan with its gates, before any code. The lead asked for it, and reviews it. It's based on `4dc829e5`.
 
+**Parts 1 and 2 are built (`ac91f1e5`, on `4dc829e5`), and the results are at the end** (27 December, 20:30 UTC). Placing at Amsterdam went from 32 ms to 1.1 with the same fixtures to the bit. Everything between here and there is the plan as it was.
+
 ## Where the time goes
 
 **It goes into making, copying and freeing small lists, not into the search.** At Amsterdam 27 of the 33 ms are that. Each of the 90,606 buildings in the airport's 63 tiles is copied, then projected into a list of its own, and all of it is freed again. Then ten places are tried, all within two or three tiles.
@@ -80,3 +82,43 @@ The two shared models could be read, and their pipelines made, while the flight 
 **My predictions:** Amsterdam 1 to 2 ms, LaGuardia under 1, Kennedy under 0.2. The slowest of the 357 is Dipolog (RPMG), which tries every place and finds none: 2 to 3 ms. SF5 is too small to measure.
 
 **The lead's 33 airports** are for the lead to run, with the same test and `VFS_WATER_TILES`.
+
+## As built and as run (`ac91f1e5`, 27 December, 20:30 UTC)
+
+**Placing at Amsterdam takes 1.1 ms, and every fixture is the same to the bit.** One gate, SF5, is at its limit. The numbers are in `m8-runs/start-frame/after.txt`.
+
+| | Result |
+| --- | --- |
+| **SF1** | **Passes.** Both programs write the same 8,996 lines (sha `17e9e573…`): 358 airports with all their tiles and 1,891 with the tiles near the runway, in both orders, with the water and without |
+| **SF2** | **Passes.** Amsterdam 1.1 ms (it was about 30), LaGuardia 1.1 to 1.5, Kennedy 0.6 to 0.7 |
+| **SF3** | **Passes, on the second version.** The slowest is 2.6 ms in one round and 3.2 in another. Before, 35 to 49 airports were over 4 ms. None is slower than before by more than 0.12 ms |
+| **SF4** | **Passes.** 2.2 to 3.0 ms, nine times. Before, 42 to 61 |
+| **SF5** | **At its limit.** 0.94 ms longer, where 1 is allowed. See below |
+| **SF6** | **Passes.** `skipping_the_tiles_that_are_far_changes_nothing`, about 2 s |
+| **SF7** | **The tests pass, but "aren't edited" didn't hold.** See below |
+| **SF8** | Clippy is clean on both crates, as the workflow runs it. All quick tests pass: 225 in `vfs-app` and 89 in `vfs-airport`. The full verify is yours |
+
+There are 358 airports now and not 357, since Bíldudalur's tiles were fetched for an older test.
+
+**SF5, the tiles' coming.** The plan's rule is the least of 25 turns:
+
+- **Over 20 runs of each program, turn about, it's 0.94 ms longer.** Over 8 runs just before, it was 1.01.
+- **By the middle run it's 1.5 ms.** So I don't call it a clear pass.
+- **It's the boxes.** Making them costs about 0.5 ms by itself for Amsterdam's 487,514 corners. I tried three other ways by themselves, on made-up outlines as many as Amsterdam's, and none was quicker.
+- **It's 15 to 25 µs a tile, while the flight waits for its terrain.** I'd leave it, but the gate is yours to rule on.
+
+**SF7, the tests that changed.** Three tests in `vfs-airport` build a `Near` by its fields, and it has one more now. A fourth reads the projected buildings, which are in groups now. No assertion changed.
+
+**SF3 failed on the first version:** Yao (RJOY) took 5.8 ms, Porto Alegre 5.2 and Vitória 4.1. Each building still had a list of its own, and too many were measured to exactly. Now a tile's corners are in one list, and a tile's circles first say how far the nearest building can be at most.
+
+**The planted faults: all five are caught by quick tests.** So are four more that I added for the new code (`planted-faults.txt`). The first version of SF6's test missed one of those four, a bound without the circles' radii. It has yards with sheds in them now, which catch it.
+
+**My predictions:** Amsterdam's was right, and the other three were wrong. LaGuardia is just over 1 ms, not under. Kennedy is 0.6, not under 0.2. SF5 could be measured.
+
+**What's different from the plan:** the layout is read once at the install, not when it's made. The install read it already, to draw the taxiways, so now it keeps what it read. `place` uses that.
+
+**What a player still sees is the models.** The first `place` at Amsterdam, which loads them, takes 47 to 76 ms here, where it was 89 to 128. Nearly all that's left is the two shared models. Part 3 is the answer to that, and waits for your word.
+
+**To run it at your 33 airports:** `VFS_WATER_TILES=<folder of x-y.pbf> cargo test --release --locked -p vfs-app the_start_frame_places -- --ignored --nocapture`. The folder needs Amsterdam's tiles too, or the test says so and fails.
+
+**To compare the two programs again:** `dump-old.patch` goes on `4dc829e5` and `dump-new.patch` on the change. Run `claude2_dump` with `DUMP=<file>`. The `times-` patches are SF2 to SF5.

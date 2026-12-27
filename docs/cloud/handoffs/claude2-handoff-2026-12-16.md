@@ -7,7 +7,13 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**27 December, 19:30 UTC:** the lead took `8fafea39`. Two of its other three jobs are done, and the third has its plan.
+**27 December, 20:32 UTC:** the start frame is built: **`ac91f1e5`, on `4dc829e5`,** for the lead to review.
+- **Placing at Amsterdam:** about 30 ms before, 1.1 now. The fixtures are the same to the bit at 358 airports, and at 1,891 by the tiles near the runway. Results and how to run it are at the end of `m8-start-frame.md`.
+- **One gate is at its limit,** SF5: the tiles' coming is 0.94 ms longer by the plan's rule and 1.5 by the middle run, where 1 is allowed. The lead rules on it.
+- **Next for me, in the lead's order:** read `79d0037f` (the ground below sea level's mend), `54799ca8` (the packing's mend), `54caa478` (the black tiles, which the lead coded by my plan) and `7a034c39` (the linked cache). Then measure how the models' 42 to 45 ms splits: reading, sending to the card, and pipelines. Part 3 waits for that.
+- **The black tiles are the lead's now,** and 10 m from the water stays.
+
+**27 December, 19:22 UTC:** the lead took `8fafea39`. Two of its other three jobs are done, and the third has its plan.
 - **The fixtures at 5 m:** at 1,891 airports 5 m brings back none of the 13 without a place. At eight of the nine airports it's the runway's place that's off, and at Naujaat the water's outline. It's at the end of `m8-fixtures-and-water-review.md`.
 - **The packing change** (`a0a3cd71`, `4dc829e5`): one thing to mend. With exactly the two models restored, `common_kit_glbs_meet_gate_6_4_budgets_and_joints` fails for want of the other four. It's in `m8-shared-models-review.md`.
 - **The start frame:** `m8-start-frame.md` has where the time goes, the plan and gates SF1 to SF8, before any code. **Next for me: that code,** on `4dc829e5`. Then Claude3's mend, when the lead sends it.

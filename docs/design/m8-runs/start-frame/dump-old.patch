@@ -1,0 +1,71 @@
+diff --git a/crates/vfs-app/src/pavement.rs b/crates/vfs-app/src/pavement.rs
+index 03d7b6bc..6a1f200f 100644
+--- a/crates/vfs-app/src/pavement.rs
++++ b/crates/vfs-app/src/pavement.rs
+@@ -870,6 +870,66 @@ pub(crate) mod tests {
+         assert!(slowest.0 <= Duration::from_millis(2), "W4");
+     }
+ 
++    macro_rules! with_near {
++        ($load:expr, $wet:expr, |$near:ident| $body:expr) => {{
++            let (buildings, water) = ($load.buildings(), $load.water());
++            let $near = vfs_airport::Near { buildings: &buildings, water: if $wet { &water } else { &[] } };
++            $body
++        }};
++    }
++    /// By hand: every structure placed, exactly, one line for each airport and way of asking.
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_dump() {
++        use std::io::Write as _;
++        use vfs_airport::{PavementObstacles, procedural_kit_with_obstacles};
++        use vfs_world::pavement::PavementLayout;
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        let mut out = std::io::BufWriter::new(std::fs::File::create(std::env::var("DUMP").unwrap()).unwrap());
++        let (mut whole, mut near_only) = (0, 0);
++        for airport in vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
++            let icao = airport.icao.clone();
++            let read = |k: &TileKey| std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).ok();
++            let Some(r) = airport.runways.iter().max_by(|a, b| a.length.total_cmp(&b.length)) else { continue };
++            let [north, east] = vfs_world::airports::metres_per_radian(r.lat);
++            let mut keys = std::collections::BTreeSet::new();
++            for i in 0..=20 { for (dn, de) in (-6..=6).flat_map(|n| (-6..=6).map(move |e| (n, e))) {
++                let f = f64::from(i) / 20.0;
++                keys.insert(TileKey::at(r.lat + f * (r.end_lat - r.lat) + f64::from(dn) * 100.0 / north, r.lon + f * (r.end_lon - r.lon) + f64::from(de) * 100.0 / east, 14).unwrap());
++            } }
++            if let Some(bytes) = keys.iter().map(read).collect::<Option<Vec<_>>>() {
++                near_only += 1;
++                for back in [false, true] {
++                let mut come = PavementLoad::generating(&airport, true);
++                come.area = keys.iter().copied().collect();
++                // One tile short, so that no layout is made of an area that isn't the airport's.
++                come.area.push(TileKey { z: 14, x: 16383, y: 16383 });
++                let mut tiles: Vec<_> = keys.iter().zip(&bytes).map(|(k, b)| Arc::new(decode_tile(*k, "test", b).unwrap())).collect();
++                if back { tiles.reverse(); }
++                tiles.iter().for_each(|t| come.offer(t));
++                for wet in [false, true] {
++                    let kit = with_near!(come, wet, |near| procedural_kit_with_obstacles(&airport, None::<PavementObstacles<'_>>, near, true));
++                    writeln!(out, "{icao} near back={back} wet={wet} {:?}", kit.structures).unwrap();
++                }
++                }
++            }
++            let Ok(keys) = area(&airport) else { continue };
++            let Some(bytes) = keys.iter().map(read).collect::<Option<Vec<_>>>() else { continue };
++            whole += 1;
++            let tiles: Vec<_> = keys.iter().zip(&bytes).map(|(k, b)| Arc::new(decode_tile(*k, "test", b).unwrap())).collect();
++            for back in [false, true] {
++                let mut come = PavementLoad::generating(&airport, true);
++                if back { tiles.iter().rev().for_each(|t| come.offer(t)) } else { tiles.iter().for_each(|t| come.offer(t)) }
++                let paved = match &come.state { State::Ready(g) => PavementLayout::generated(&airport, g).ok(), _ => None };
++                for wet in [false, true] {
++                    let kit = with_near!(come, wet, |near| procedural_kit_with_obstacles(&airport, paved.as_ref().map(PavementObstacles::from), near, true));
++                    writeln!(out, "{icao} whole back={back} wet={wet} {:?}", kit.structures).unwrap();
++                }
++            }
++        }
++        println!("{whole} airports whole, {near_only} by the tiles near the runway");
++    }
++
+     #[test]
+     fn building_footprints_are_geodetic_rings_without_hidden_buildings_or_outliers() {
+         use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};
