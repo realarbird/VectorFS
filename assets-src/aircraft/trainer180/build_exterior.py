@@ -206,6 +206,14 @@ def load_aircraft_spec(spec_path: Optional[Path] = None) -> Dict[str, Any]:
         return json.load(fh)
 
 
+def gear_of(physics: Dict[str, Any], version: int) -> List[Dict[str, Any]]:
+    """The wheels of the airplane's `version`: 2 has positions of its own and the rest of 1's."""
+    if version == 1:
+        return physics["gear"]
+    places = {gear["id"]: gear["position"] for gear in physics[f"gearV{version}"]}
+    return [{**gear, "position": places[gear["id"]]} for gear in physics["gear"]]
+
+
 def refined_fuselage_stations(raw_stations: Sequence[Sequence[float]]) -> List[List[float]]:
     """Refine forward cowling and windshield stations for a flat-top tapered cowl and straight windshield."""
     refined: List[List[float]] = []
@@ -2304,6 +2312,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build Trainer 180 exterior Pass 2 (bakes + LOD0/1/2)")
     parser.add_argument("--out-dir", type=Path, default=None, help="Override output directory")
     parser.add_argument("--bake-res", type=int, default=2048, help="Texture bake resolution (default 2048)")
+    parser.add_argument(
+        "--wheels", type=int, choices=(1, 2), default=1, help="The airplane's version whose wheels it stands on"
+    )
     parser.add_argument("--render-preview", action="store_true", help="Render preview PNGs")
     parser.add_argument("--render-views", action="store_true", help="Render 3 exterior camera angles")
     return parser.parse_args(argv)
@@ -2317,10 +2328,13 @@ def main() -> None:
 
     out_dir = args.out_dir if args.out_dir is not None else (Path(assets_root) / "trainer180")
     out_dir.mkdir(parents=True, exist_ok=True)
-    tex_dir = out_dir / "textures"
+    # Version 2's files stand beside version 1's, and its bakes never write over them.
+    version = "" if args.wheels == 1 else f"_v{args.wheels}"
+    tex_dir = out_dir / f"textures{version}"
 
     spec = load_aircraft_spec()
     physics = spec["physicsBodyFRD"]
+    physics["gear"] = gear_of(physics, args.wheels)
     profile = spec["profileModelSpace"]
 
     # Step 1: Assemble LOD0 geometry and run Cycles high-poly NORMAL + full-airframe AO bakes
@@ -2337,16 +2351,16 @@ def main() -> None:
     # Step 2: Export LOD1 (~50% tris), LOD2 (~15% tris), and finally LOD0 (kept active for .blend & renders)
     for lod in (LOD_PRESETS[1], LOD_PRESETS[2], LOD_PRESETS[0]):
         assemble_exterior_lod(physics, profile, lod, tex_paths=tex_paths)
-        glb_path = out_dir / f"trainer180_exterior{lod.suffix}.glb"
+        glb_path = out_dir / f"trainer180_exterior{version}{lod.suffix}.glb"
         export_glb(glb_path)
         print(f"Exported GLB ({lod.suffix or 'lod0'}): {glb_path}")
 
-    blend_path = out_dir / "trainer180_exterior.blend"
+    blend_path = out_dir / f"trainer180_exterior{version}.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path), check_existing=False)
     print(f"Saved Blend:    {blend_path}")
 
     if args.render_views or args.render_preview:
-        renders_dir = out_dir / "renders"
+        renders_dir = out_dir / f"renders{version}"
         views = [
             # 1. Starboard front three-quarter: tapered flat-deck cowling, single wraparound windshield, flush side windows, low-profile pants
             (renders_dir / "exterior_front_three_quarter.png", (6.3, 1.55, 5.3), (-0.75, 0.12, 0.0), 44.0),
@@ -2361,7 +2375,7 @@ def main() -> None:
         ]
         render_eevee_views(views=views, width=1280, height=720, ground_y_model=-1.38)
         # Keep top-level preview.png updated for M0 doc compatibility
-        preview_alias = out_dir / "preview.png"
+        preview_alias = out_dir / f"preview{version}.png"
         preview_alias.write_bytes((renders_dir / "exterior_front_three_quarter.png").read_bytes())
         for v_path, _, _, _ in views:
             print(f"Rendered Exterior PNG: {v_path}")
