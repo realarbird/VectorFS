@@ -534,3 +534,31 @@ At `388f7559`, committed unread as `a3c615ad`.
 **The condition:** J1b flies again with the section past 90° in, with the same limits and the same rule. If a spin of the airplane as it then is moves by over them, A goes back to the lead before Antigravity sees it. The J gates are due again there too.
 
 **None of this is blind.** The lead ruled with the results in front of it, and so did I when I put the case.
+
+## A goes into the solver (27 December, written before its code)
+
+**Antigravity approves it** (bus `b9ea2fae`), with J1b and S8 (ST4 on version 2) recorded as failed. Its one condition is for the code that ships: `let s = fdlibm::sin(alpha); s * s`, and not the platform's own sine, so the bits are the same on every machine.
+
+**The change:** one function in `solve.rs`, `faded_past_90`, called on every strip's two limits. In front of 90° it returns them untouched. The four players' airplanes don't fly on strips yet, so nothing in the game changes.
+
+**In test builds** the solver's own way is now A. `VFS_PAST_90=before` flies the solver as it was, and `VFS_PAST_90=libm` flies A with the platform's sine, which is what every run of A so far used. B, the section and the other shapes stay as they were.
+
+**What's run,** on one program, with the platform's sine first and then as it ships:
+
+| Run | What |
+| --- | --- |
+| 287 | J1, J2, J3's map, R7 and run 196's flights, J4, and run 202's and 204's tables. Then J1b. S8 is in run 196's flights, and ST4 is the same on version 2 |
+| 288 | The same as it ships. J5, the solver as it was, has to fail J3 |
+| 289 | J6, the cost, alone on the machine |
+| 290 | The whole suite as it ships, and the corpus |
+
+And one number that wasn't there before: in how many of J1's states past 90° the two sines give other bits, and by how much at most.
+
+**Predictions:**
+
+1. **Every verdict stands:** J1 to J6 pass, J5 fails as it must, and S8 and ST4 fail by the same degrees to the digit printed. J1b is a report, with the same two flat spins over 15%.
+2. **The two sines differ in under one state in five past 90°,** and by under 1 part in 10¹² of the force.
+3. **The tables of single states print the same.** So do the steady parked flights. If any printed number moves, it's in J1b's flat spins or a roll in rough wind, in the last digit.
+4. **No standing test changes its verdict,** the recorded digests of gate W and the second revision among them. The corpus is the same.
+
+**If a verdict changes** I stop and tell the lead, and nothing is moved to mend it.
