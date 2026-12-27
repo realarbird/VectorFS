@@ -295,6 +295,41 @@ changes in that review, these runs are void and are flown again.
 
 **If a gate fails that passed at the estimates,** it goes to review as section 6 says, and nothing is changed for it. **The held-out rows stay sealed either way.**
 
+### The six runs on the fitted air, as run (runs 16 to 29, 27 December): everything passes but gate 7's G6, which gets worse
+
+On `dc5d0738` (the lane's code with the pin and a test helper), one test program built once and run from a copy. All fourteen were committed in `26251ea2` before any was read.
+
+| Run | At the estimates | On the fitted air |
+| --- | --- | --- |
+| 1, 2, 3, 4, 5 | 16 to 20: pass | 22 to 26: **pass, every gate** |
+| 6, gate 7 | 21: G1 to G5 pass. G6 fails on P1, P3 and P4, as approved | 27: G1 to G5 pass. **G6 fails on all four** |
+| The first script's 20 entries, reported | 28: 8 of 20 end as the F 172N's | 29: 6 of 20 |
+
+| Gate 7 | At the estimates | On the fitted air |
+| --- | --- | --- |
+| S1's stall speed, and the horn before it | 54.5 kt, 10.1 kt ahead | 52.2 kt, 8.6 kt ahead |
+| W1 and W2, the bank's departure (at least 10°) | 15.5°, 18.3° | 19.1°, 21.2° |
+| α and turn rate as the recovery begins, P1 to P4 | 31 to 42°, 139 to 149°/s | 34 to 45°, 152 to 163°/s |
+| **Turns to stop** (at most 1): P1, P2 | 1.84, 0.98 | **2.69, 1.34** |
+| P3, P4 | Never | Never |
+| The fastest dive after P1 and P2 | 159.3, 158.9 kt | 151.9, 143.2 kt |
+
+**My predictions:**
+1. **Runs 22 to 26 pass: right.** Gate 4's worst is 1.68% of the 2.5%, no case changes side, and what I'd worried about hardly moved.
+2. **Gate 6's throttle: right.** The most is 0.807, where the legacy has 0.802.
+3. **The stalls: right.** 52.2 kt for S1, in my 51.7 to 52.7. The horn leads by 6 to 11 kt.
+4. **G6: right on P1, P3 and P4,** and P2 fails too, which I'd given 2 in 5.
+5. **The dives: half right.** P1's is 7.4 kt slower, in my 2 to 8. P2's is 15.7 kt slower.
+6. **The first script: right,** 6 where I'd said 5 to 11.
+
+**What it says:**
+- **The fit has done what it's for.** The strips now need the legacy's throttle and stall at the handbook's speed, flaps up, and no gate of the solver minds.
+- **The spins were there before the fit.** Three of the four fail at the estimates, and the fourth passed by 0.02 of a turn. With 9% more lift in the wing they turn 12 to 14°/s faster and hold on longer.
+- **To the left they go on.** All 10 left entries of the first script spin on both airs. At the estimates 8 of them never come level again, and on the fitted air all 10. Every right one does.
+
+**What's asked of the review** (section 6: a failure is ruled on before the reveal): the file as it is, with G6 recorded as failed. None of the nine parameters gives the nose yaw, so no refit would mend it, and a refit for it would be tuning the drag to a spin.
+**The held-out rows stay sealed.** The one evaluation needs the ground fit too, for its take-offs and landings, and that waits for version 2's legs. If the profile changes before then in anything a training row reads, the air fit is run again.
+
 ## 7. The stall and spin assessment (calibration gate 5)
 
 The plan asks for "stall and spin entry and recovery in both directions with a declared mass, CG and
