@@ -1,6 +1,6 @@
 # The far north's false walls, where two surveys meet
 
-**Status, 27 December 2026:** a plan, second version, no code. The lead asked for it after finding a wall some 50 m high along the shore at Bíldudalur, and answered the first version with six points (A to F). "The second version" below has their rules and numbers, written before anything was measured by them. It follows [m8-arctic-terrain.md](m8-arctic-terrain.md) and would land after it. It changes drawn terrain and contact heights, so it needs a review, and the user sees pictures first.
+**Status, 27 December 2026:** a plan, second version, no code. The lead asked for it after finding a wall some 50 m high along the shore at Bíldudalur, and answered the first version with six points (A to F). "The second version" below has their rules and numbers, written before anything was measured by them. The lead tried it, found harm, and set limits it can't hold: **"Two ways, side by side" comes last and is the current state.** No third version of the rule is written. It follows [m8-arctic-terrain.md](m8-arctic-terrain.md) and would land after it. It changes drawn terrain and contact heights, so it needs a review, and the user sees pictures first.
 
 **In short:** ArcticDEM ends some meters short of many shores. The strip from there to the water comes from a coarse survey that can stand tens of meters too high, or too low. About one shore tile in nine where surveys mix has such a wall, near some runways too. Taking the step off where the two meet, and fading that out over 200 m, removes most of it.
 
@@ -123,3 +123,33 @@ What must be exact is the correction. It's one field over the ground, and a post
 **A. The worse tiles** are looked at with this rule, not the first one. If one cause makes them, the rule should know it. If steps down make most of them, question 3 goes back to the lead.
 
 **F. Gate 5's second place** is Ísafjörður, runway 25's end, from the pilot's seat, before and after. The lead named it or Sisimiut, and no number here was chosen on it. Sisimiut is looked at as well, but isn't a gate.
+
+## Two ways, side by side, 27 December
+
+The lead's try of the second version found land put under the sea, sea bed raised, and real cliffs lost where ArcticDEM ends at their top. Its limits for the cost, set before mine was measured: at the 693 airports a start asks for at most 10% more tiles on average, and the terrain's 8 ms a tile stay.
+
+**The rule can't hold the first limit.** A start's nine tiles need 11.3 on average today, their neighbors counted. With the second version it's 16.0, 42% more, and at most 45 where it's 21. Where one of the nine is mixed, 15.6 become 28.7. If neighbors gave only their own first answers it would be 12.8, still 13% more, and wrong wherever a tile's answer changes when it's settled.
+
+**The other way:** where a mixed tile's post isn't ArcticDEM's, take its height from Copernicus GLO-30. Either the app reads that from its server, or a file with the ground near airports is made once and ships with the app, as the map of dry ground does.
+
+| | The rule | Copernicus from its server | Copernicus in a file |
+| --- | --- | --- | --- |
+| New source, new host | Neither | Both | A source, no host |
+| Where | Everywhere | Everywhere | Within 4 km of an airport: 3,842 tiles, some 1.5 MB |
+| A start at one of the 245 airports with a mixed tile | 13 more tiles | 2.3 more requests and 2.2 MB on average, 6.9 MB at most | Nothing |
+| New code | The field, its weights and its exceptions | A reader for tiled GeoTIFF: byte ranges, deflate, the floating point predictor. Its own cache | A reader for our own file, and the tool that makes it |
+| Without a network | As the tiles are | A mixed tile waits, unless its block was kept | Works, where the tiles are kept |
+| Real cliffs, the sea | Needs exceptions | As surveyed | As surveyed |
+| Neighbors needed | Eight, and theirs | None more than today | None more than today |
+
+**What Copernicus is:**
+- **Heights** over EGM2008, where the app uses EGM96. Along 3,842 tiles' seams ArcticDEM and Copernicus differ by 0.13 m in the middle, so no offset shows on the whole.
+- **A surface model,** trees and buildings included, as ArcticDEM is. Cells of about 30 m. It has no tiles over open sea, where the height is 0.
+- **The license** allows adapting and distributing it free of charge. It asks for this notice, "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved", and this sentence: "The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30". We may not suggest they endorse us, and whoever passes the data on is bound by the same.
+- **Its server** is a public bucket on AWS. I found no word on its limits, or on applications reading it directly.
+
+**What it wouldn't mend:** where ArcticDEM itself is off at its edge. At a fifth of the seams' posts it's over 10 m from Copernicus, and at a tenth over 20 m. Some of those steps would stay, and some would be new. I can't say how many of them are Copernicus's mistake, since it was my only outside truth. A second one is needed before either way is judged by it.
+
+**What I'd choose: the file.** It costs a start nothing, works without a network, needs no exceptions for cliffs, and can be checked once and pinned. Its price is a new source to credit, and walls that stay where no airport is near. A new source is the user's decision, and so is leaving the walls as they are.
+
+**A mended wall can also leave a runway in the air** where that runway's height was read from the ground it replaces. That's so for all three, and the lead's gate for it stands: no runway worse by over 3 m.
