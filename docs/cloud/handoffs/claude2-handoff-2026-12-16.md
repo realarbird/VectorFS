@@ -13,7 +13,7 @@ from "Where things stand" down is the 16 December record, kept as it was.
   - **ST3 lacks GG2 and GG3.** They're flying as runs 273 and 272, and 274 (the lib's suite on version 2, a report) follows. Commit each unread, then read it. On version 1 GG3 ends in a failure too (run 166), so compare.
 - **The tailplane** (m7-tail-height.md, run 279, on paper): ours is 0.31 to 0.37 m too low, and it's small for the air fit. **The lead accepted it and lifted the hold on the fit.** The height goes in after the fit, in its own change. Don't look for the incidence's source yet, by the lead's word.
 - **A spin entry without the aileron** (m7-spins-in-the-utility-category.md, "The third set", run 280): with some power, H and R spin in all 24 flights. **Half never stop, and none stops within the handbook's quarter turn.** With the lead.
-- **Checks:** 609 tests of vfs-sim pass at `7ea016b3`, 0 failed; the corpus, clippy and fmt are clean at `6e45dbd6`.
+- **Checks:** 609 tests of vfs-sim pass at `ba7c141b`, 0 failed, and only test code has changed since; the corpus, clippy and fmt are clean at `6e45dbd6`.
 - **Waiting:** Antigravity's answer on the request (bus `b0b23382`); the black tiles, for the far-north terrain; HH3 and HH4, for Claude3's corrected tests; the user's word on LaGuardia's pictures.
 - Next free number in m7-strip-runs: 281.
 

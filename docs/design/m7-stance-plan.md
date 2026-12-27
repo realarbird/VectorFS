@@ -188,7 +188,7 @@ Version 2 is at `4e350f20`, and ST7's second flight at `d6a22cc3`. Each output w
 
 | Gate | Run | |
 | --- | --- | --- |
-| ST1, version 1 as it was | 275 | **Passes.** 609 tests, none failed, and the corpus is the same to the bit: 8,715 checkpoints, `821a53d7…a3a99e3` |
+| ST1, version 1 as it was | 275 | **Passes.** 609 tests at `ba7c141b`, none failed, and the corpus is the same to the bit: 8,715 checkpoints, `821a53d7…a3a99e3` |
 | ST3, standing and taxiing | 270, 271, 276 | **Passes so far.** GG2 and GG3 are still flying |
 | ST2, how it stands | 259 | **Passes.** +4.92° full and +4.76° light, the propeller 11.19 and 11.18 in clear |
 | ST4, a rough 40 kt from behind | 266 to 268 | **Fails,** with A alone at 150° and with the section everywhere |
