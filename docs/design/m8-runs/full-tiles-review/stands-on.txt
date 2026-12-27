@@ -1,0 +1,12 @@
+6069-9298: 18797 parts, 18 start above the ground, 7 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+6069-9297: 15990 parts, 12 start above the ground, 4 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+6068-9298: 11844 parts, 5 start above the ground, 3 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+6070-9297: 14204 parts, 8 start above the ground, 0 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+6068-9297: 7266 parts, 4 start above the ground, 2 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+14551-6458: 18297 parts, 1 start above the ground, 0 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+14551-6457: 13900 parts, 0 start above the ground, 0 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+14355-6499: 13972 parts, 0 start above the ground, 0 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+14356-6499: 16708 parts, 0 start above the ground, 0 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+2805-6547: 7697 parts, 0 start above the ground, 0 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+4832-6162: 10797 parts, 0 start above the ground, 0 with something under them | none: 0 hang, 0 half | one step: 0 hang, 0 half | carried down: 0 hang, 0 half
+all: {'none': (0, 0), 'one step': (0, 0), 'carried down': (0, 0)}

@@ -1,0 +1,65 @@
+# pairs.py: halves of a building paired by the outline both tiles hold, 4383dcb7, sixteen airports
+Far | a half with no ground of its own | 53
+Far | mapped heights differ | look differs | 66
+Far | pairs | 170
+Far | same mapped height | look differs | 2
+Far | same mapped height | one undrawn | 3
+Far | same mapped height | same | 99
+Near | a half with no ground of its own | 53
+Near | mapped heights differ | look differs | 66
+Near | pairs | 170
+Near | same mapped height | look differs | 2
+Near | same mapped height | one dressed, one not | 9
+Near | same mapped height | one undrawn | 3
+Near | same mapped height | only the count of plant differs | 70
+Near | same mapped height | same | 20
+== Near look differs 2
+   EDDF 8582 5552 S (1, 58) (2, 19) 0.03 same mapped height Hangar/7350.4/(1647690,58) Terminal/29347.9/(1647690,85) h14.288/roofSome([18,18,18])/wallSome([77,82,87])/fSome(3)/wSome(0.0)/plant60/dressedtrue h12.000/roofSome([158,158,153])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant60/dressedtrue
+   EDDF 8582 5552 S (1, 86) (2, 19) 0.03 same mapped height Hangar/29295.6/(1647690,86) Terminal/29347.9/(1647690,85) h18.000/roofSome([46,46,43])/wallSome([107,110,110])/fSome(3)/wSome(0.0)/plant60/dressedtrue h12.000/roofSome([158,158,153])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant60/dressedtrue
+== Near one dressed, one not 9
+   EHAM 8410 5388 S (1, 9) (1, 88) 1.0 same mapped height Hangar/3004.1/(578521450,9) Hangar/3004.1/(578521450,9) h10.577/roofSome([71,69,64])/wallSome([92,105,120])/fSome(3)/wSome(0.0)/plant36/dressedtrue h10.577/roofSome([71,69,64])/wallSome([92,105,120])/fSome(3)/wSome(0.0)/plant0/dressedfalse
+   KDEN 3427 6210 E (1, 0) (1, 0) 0.99 same mapped height Terminal/43563.0/(812949072,0) Terminal/43563.0/(812949072,0) h8.000/roofSome([107,107,102])/wallSome([102,99,92])/fSome(2)/wSome(1.0)/plant0/dressedfalse h8.000/roofSome([107,107,102])/wallSome([102,99,92])/fSome(2)/wSome(1.0)/plant60/dressedtrue
+   KJFK 4833 6162 S (10, 1) (7, 0) 1.0 same mapped height Hangar/13434.6/(2823780400,1) Hangar/13434.6/(2823780400,1) h12.000/roofSome([46,46,43])/wallSome([92,105,120])/fSome(3)/wSome(0.0)/plant0/dressedfalse h12.000/roofSome([46,46,43])/wallSome([92,105,120])/fSome(3)/wSome(0.0)/plant72/dressedtrue
+   KJFK 4833 6164 E (11, 1) (8, 0) 0.87 same mapped height Terminal/79121.7/(227648073,1) Terminal/79121.7/(227648073,1) h30.000/roofSome([46,46,43])/wallSome([71,61,51])/fSome(2)/wSome(1.0)/plant0/dressedfalse h30.000/roofSome([46,46,43])/wallSome([71,61,51])/fSome(2)/wSome(1.0)/plant36/dressedtrue
+   RJTT 14553 6459 E (2, 77) (4, 0) 0.02 same mapped height Terminal/71030.0/(189106560,33) Terminal/71030.0/(189106560,33) h12.000/roofSome([46,46,43])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant36/dressedtrue h12.000/roofSome([46,46,43])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedfalse
+   RJTT 14553 6459 E (2, 77) (4, 1) 0.02 same mapped height Terminal/71030.0/(189106560,33) Terminal/71030.0/(189106560,33) h12.000/roofSome([46,46,43])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant36/dressedtrue h12.000/roofSome([46,46,43])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedfalse
+   RJTT 14553 6459 E (2, 77) (4, 2) 0.02 same mapped height Terminal/71030.0/(189106560,33) Terminal/71030.0/(189106560,33) h12.000/roofSome([46,46,43])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant36/dressedtrue h12.000/roofSome([46,46,43])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedfalse
+   RJTT 14553 6459 E (2, 77) (4, 3) 0.02 same mapped height Terminal/71030.0/(189106560,33) Terminal/71030.0/(189106560,33) h12.000/roofSome([46,46,43])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant36/dressedtrue h12.000/roofSome([46,46,43])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedfalse
+   VHHH 13376 7149 S (3, 1) (5, 0) 0.99 same mapped height Hangar/2956.2/(13409667570,1) Hangar/2956.2/(13409667570,1) h11.000/roofSome([18,18,18])/wallSome([107,110,110])/fSome(3)/wSome(0.0)/plant36/dressedtrue h11.000/roofSome([18,18,18])/wallSome([107,110,110])/fSome(3)/wSome(0.0)/plant0/dressedfalse
+== Near one undrawn 3
+   KDEN 3427 6211 E (1, 37) (1, 0) 1.0 same mapped height Terminal/63166.2/(154095580,37) Terminal/63166.2/(154095580,37) h12.000/roofSome([107,107,102])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant72/dressedtrue undrawn
+   KDEN 3428 6210 S (0, 33) (1, 0) 0.37 same mapped height Terminal/63166.2/(154095580,37) Terminal/63166.2/(154095580,37) h12.000/roofSome([107,107,102])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant48/dressedtrue undrawn
+   KDEN 3428 6210 S (0, 38) (1, 0) 0.52 same mapped height Terminal/63166.2/(154095580,37) Terminal/63166.2/(154095580,37) h12.000/roofSome([107,107,102])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedtrue undrawn
+== Far look differs 2
+   EDDF 8582 5552 S (1, 58) (2, 19) 0.03 same mapped height Hangar/7350.4/(1647690,58) Terminal/29347.9/(1647690,85) h14.288/roofSome([18,18,18])/wallSome([77,82,87])/fSome(3)/wSome(0.0)/plant0/dressedfalse h12.000/roofSome([158,158,153])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedfalse
+   EDDF 8582 5552 S (1, 86) (2, 19) 0.03 same mapped height Hangar/29295.6/(1647690,86) Terminal/29347.9/(1647690,85) h18.000/roofSome([46,46,43])/wallSome([107,110,110])/fSome(3)/wSome(0.0)/plant0/dressedfalse h12.000/roofSome([158,158,153])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedfalse
+== Far one undrawn 3
+   KDEN 3427 6211 E (1, 37) (1, 0) 1.0 same mapped height Terminal/63166.2/(154095580,37) Terminal/63166.2/(154095580,37) h12.000/roofSome([107,107,102])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedfalse undrawn
+   KDEN 3428 6210 S (0, 33) (1, 0) 0.37 same mapped height Terminal/63166.2/(154095580,37) Terminal/63166.2/(154095580,37) h12.000/roofSome([107,107,102])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedfalse undrawn
+   KDEN 3428 6210 S (0, 38) (1, 0) 0.52 same mapped height Terminal/63166.2/(154095580,37) Terminal/63166.2/(154095580,37) h12.000/roofSome([107,107,102])/wallSome([82,77,69])/fSome(2)/wSome(1.0)/plant0/dressedfalse undrawn
+# outside.py: halves with no ground of their own in their tile
+own<=1 drawn plain 93
+own<=1 undrawn airport 2
+own<=1 undrawn plain 29014
+own>1 drawn airport 563
+own>1 drawn plain 13025
+own>1 undrawn airport 2
+own>1 undrawn plain 1081
+('EDDF', 8578, 5551, (1, 1354), 0.81, '-', 'h5.000/roofSome([36,33,31])/wallSome([97,110,84])/fSome(3)/w')
+('EDDF', 8580, 5551, (1, 1549), 0.76, '-', 'h5.000/roofSome([158,158,153])/wallSome([56,26,18])/fSome(3)')
+('EDDF', 8582, 5555, (2, 890), 0.77, '-', 'h5.000/roofSome([23,22,20])/wallSome([82,77,69])/fSome(3)/wS')
+('EDDF', 8584, 5553, (0, 91), 0.75, '-', 'h5.000/roofSome([23,23,23])/wallSome([97,110,84])/fSome(3)/w')
+('EGLL', 8169, 5449, (0, 136), 0.99, '-', 'h5.000/roofSome([56,26,18])/wallSome([92,105,120])/fSome(3)/')
+('EGLL', 8173, 5452, (2, 150), 1.0, '-', 'h5.000/roofSome([41,28,20])/wallSome([158,158,153])/fSome(3)')
+('EGLL', 8174, 5449, (8, 49), 0.98, '-', 'h4.000/roofSome([158,158,153])/wallSome([82,77,69])/fSome(3)')
+('EHAM', 8407, 5391, (2, 297), 0.87, '-', 'h5.000/roofSome([56,26,18])/wallSome([115,115,112])/fSome(3)')
+('EHAM', 8408, 5391, (0, 2046), 0.91, '-', 'h5.000/roofSome([158,158,153])/wallSome([82,77,69])/fSome(3)')
+('EHAM', 8410, 5390, (0, 926), 0.87, '-', 'h5.000/roofSome([107,107,102])/wallSome([82,77,69])/fSome(3)')
+('EHAM', 8410, 5390, (0, 944), 0.83, '-', 'h5.000/roofSome([23,23,23])/wallSome([92,105,120])/fSome(3)/')
+('EHAM', 8411, 5390, (0, 3988), 0.78, '-', 'h5.000/roofSome([23,23,23])/wallSome([140,128,102])/fSome(3)')
+(1, 58) 5 Hangar/7350.4/(1647690,58) y 3764.0 4090.0
+(1, 86) 5 Hangar/29295.6/(1647690,86) y 3416.0 4090.0
+(2, 19) 5 -64.0 289.0
+--
+('KDEN', 3428, 6211, (1, 0), 237198.65, 'Terminal/63166.2/(154095580,37)', 'undrawn')
+('KLAX', 2803, 6548, (11, 6), 46043.07, 'Hangar/11294.8/(63237880,6)', 'undrawn')

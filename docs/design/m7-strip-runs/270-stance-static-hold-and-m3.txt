@@ -1,0 +1,71 @@
+# ground::taxi::tests::a_braked_trainer_holds_still_at_idle_and_with_no_fuel ground::taxi::tests::a_braked_trainer_holds_still_at_run_up_and_full_power ground::taxi::tests::a_braked_trainer_holds_still_on_grades ground::taxi::tests::the_static_hold_gates_pass_through_the_prototype ground::taxi::tests::production_passes_the_static_hold_gates_as_the_prototype strips::gate_a::m3_parked_in_wind strips::gate_a::report_the_ground_s_solve_parked_in_wind, release, VFS_STANCE=2, on commit d6a22cc3
+# start: 2026-12-27T03:23:24Z
+
+running 7 tests
+test ground::taxi::tests::a_braked_trainer_holds_still_at_idle_and_with_no_fuel ... heading 0 fuel 144 grade [0.0, 0.0] throttle 0.1: 691 rpm, drift 7.72e-6 m, fastest 3.35e-7 m/s, residual 1.3e-17 m/s, impulses within 0.069 of their limits
+heading 2.5 fuel 0 grade [0.0, 0.0] throttle 0.1: 0 rpm, drift 1.44e-5 m, fastest 4.16e-6 m/s, residual 9.6e-20 m/s, impulses within 0.001 of their limits
+ok
+test ground::taxi::tests::a_braked_trainer_holds_still_at_run_up_and_full_power ... heading 1.2 fuel 72 grade [0.0, 0.0] throttle 0.6: 1810 rpm, drift 1.63e-5 m, fastest 1.13e-6 m/s, residual 5.3e-17 m/s, impulses within 0.474 of their limits
+heading 4 fuel 144 grade [0.0, 0.0] throttle 1: 2344 rpm, drift 2.30e-5 m, fastest 1.37e-6 m/s, residual 1.0e-16 m/s, impulses within 0.795 of their limits
+ok
+test ground::taxi::tests::a_braked_trainer_holds_still_on_grades ... heading 0 fuel 144 grade [0.02, 0.0] throttle 1: 2344 rpm, drift 1.73e-5 m, fastest 1.46e-6 m/s, residual 1.1e-16 m/s, impulses within 0.690 of their limits
+heading 3.141592653589793 fuel 72 grade [0.05, 0.0] throttle 0.6: 1810 rpm, drift 5.12e-6 m, fastest 1.16e-6 m/s, residual 1.0e-16 m/s, impulses within 0.721 of their limits
+
+thread 'ground::taxi::tests::a_braked_trainer_holds_still_on_grades' (25470) panicked at crates/vfs-sim/src/stance.rs:51:35:
+version 2 stands there
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test ground::taxi::tests::production_passes_the_static_hold_gates_as_the_prototype ... heading 0 fuel 144 grade [0.0, 0.0] throttle 0.1: 691 rpm, drift 7.70e-6 m, fastest 3.35e-7 m/s, residual 1.3e-17 m/s, impulses within 0.069 of their limits
+heading 2.5 fuel 0 grade [0.0, 0.0] throttle 0.1: 0 rpm, drift 1.45e-5 m, fastest 4.18e-6 m/s, residual 8.8e-20 m/s, impulses within 0.001 of their limits
+heading 0 fuel 144 grade [0.0, 0.0] throttle 0.1: 691 rpm, drift 7.70e-6 m, fastest 3.35e-7 m/s, residual 1.3e-17 m/s, impulses within 0.069 of their limits
+heading 2.5 fuel 0 grade [0.0, 0.0] throttle 0.1: 0 rpm, drift 1.45e-5 m, fastest 4.18e-6 m/s, residual 8.8e-20 m/s, impulses within 0.001 of their limits
+idle and no fuel: 18000 live ticks, identical through production, trace a2c437129fdcc402e9f04c50603d1da00aa684bcb6ce19ea0a85aad2e7825466
+heading 1.2 fuel 72 grade [0.0, 0.0] throttle 0.6: 1810 rpm, drift 1.63e-5 m, fastest 1.12e-6 m/s, residual 6.0e-17 m/s, impulses within 0.474 of their limits
+heading 4 fuel 144 grade [0.0, 0.0] throttle 1: 2344 rpm, drift 2.30e-5 m, fastest 1.37e-6 m/s, residual 1.1e-16 m/s, impulses within 0.795 of their limits
+heading 1.2 fuel 72 grade [0.0, 0.0] throttle 0.6: 1810 rpm, drift 1.63e-5 m, fastest 1.12e-6 m/s, residual 6.0e-17 m/s, impulses within 0.474 of their limits
+heading 4 fuel 144 grade [0.0, 0.0] throttle 1: 2344 rpm, drift 2.30e-5 m, fastest 1.37e-6 m/s, residual 1.1e-16 m/s, impulses within 0.795 of their limits
+run-up and full power: 18000 live ticks, identical through production, trace a4c71ea324baf49b5929172520850bc04b2840a033dc471d0bbf38a12e668cd8
+heading 0 fuel 144 grade [0.02, 0.0] throttle 1: 2344 rpm, drift 1.73e-5 m, fastest 1.49e-6 m/s, residual 1.0e-16 m/s, impulses within 0.690 of their limits
+heading 3.141592653589793 fuel 72 grade [0.05, 0.0] throttle 0.6: 1810 rpm, drift 5.13e-6 m, fastest 1.17e-6 m/s, residual 1.0e-16 m/s, impulses within 0.721 of their limits
+
+thread 'ground::taxi::tests::production_passes_the_static_hold_gates_as_the_prototype' (25482) panicked at crates/vfs-sim/src/stance.rs:51:35:
+version 2 stands there
+FAILED
+test ground::taxi::tests::the_static_hold_gates_pass_through_the_prototype ... heading 0 fuel 144 grade [0.0, 0.0] throttle 0.1: 691 rpm, drift 7.70e-6 m, fastest 3.35e-7 m/s, residual 1.3e-17 m/s, impulses within 0.069 of their limits
+heading 2.5 fuel 0 grade [0.0, 0.0] throttle 0.1: 0 rpm, drift 1.45e-5 m, fastest 4.18e-6 m/s, residual 8.8e-20 m/s, impulses within 0.001 of their limits
+heading 1.2 fuel 72 grade [0.0, 0.0] throttle 0.6: 1810 rpm, drift 1.63e-5 m, fastest 1.12e-6 m/s, residual 6.0e-17 m/s, impulses within 0.474 of their limits
+heading 4 fuel 144 grade [0.0, 0.0] throttle 1: 2344 rpm, drift 2.30e-5 m, fastest 1.37e-6 m/s, residual 1.1e-16 m/s, impulses within 0.795 of their limits
+heading 0 fuel 144 grade [0.02, 0.0] throttle 1: 2344 rpm, drift 1.73e-5 m, fastest 1.49e-6 m/s, residual 1.0e-16 m/s, impulses within 0.690 of their limits
+heading 3.141592653589793 fuel 72 grade [0.05, 0.0] throttle 0.6: 1810 rpm, drift 5.13e-6 m, fastest 1.17e-6 m/s, residual 1.0e-16 m/s, impulses within 0.721 of their limits
+
+thread 'ground::taxi::tests::the_static_hold_gates_pass_through_the_prototype' (25512) panicked at crates/vfs-sim/src/stance.rs:51:35:
+version 2 stands there
+FAILED
+test strips::gate_a::m3_parked_in_wind ... M3: 192 starts, 0 failed; the ground's solve stopped 0
+ok
+test strips::gate_a::report_the_ground_s_solve_parked_in_wind ... no strips, 0 kt: 0 of 48 directions pause
+no strips, 2 kt: 0 of 48 directions pause
+no strips, 3 kt: 0 of 48 directions pause
+no strips, 5 kt: 0 of 48 directions pause
+no strips, 7 kt: 0 of 48 directions pause
+no strips, 10 kt: 0 of 48 directions pause
+no strips, 15 kt: 0 of 48 directions pause
+strips, 0 kt: 0 of 48 directions pause
+strips, 2 kt: 0 of 48 directions pause
+strips, 3 kt: 0 of 48 directions pause
+strips, 5 kt: 0 of 48 directions pause
+strips, 7 kt: 0 of 48 directions pause
+strips, 10 kt: 0 of 48 directions pause
+strips, 15 kt: 0 of 48 directions pause
+ok
+
+failures:
+
+failures:
+    ground::taxi::tests::a_braked_trainer_holds_still_on_grades
+    ground::taxi::tests::production_passes_the_static_hold_gates_as_the_prototype
+    ground::taxi::tests::the_static_hold_gates_pass_through_the_prototype
+
+test result: FAILED. 4 passed; 3 failed; 0 ignored; 0 measured; 714 filtered out; finished in 398.88s
+
+# exit 101, 2026-12-27T03:30:03Z

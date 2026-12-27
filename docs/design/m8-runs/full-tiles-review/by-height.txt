@@ -1,0 +1,33 @@
+6069-9298
+  by ground           left out 14921, 46.8% of the ground, 32.8% of the volume, biggest   158 m2 | 20 m+ 223, not within 3 m of a drawn one that tall  72, of them 50 m+  15 [(81, 14), (63, 6), (61, 101), (59, 133)]
+  by ground x height  left out 14531, 46.8% of the ground, 27.1% of the volume, biggest   285 m2 | 20 m+  17, not within 3 m of a drawn one that tall   6, of them 50 m+   2 [(63, 6), (54, 13), (45, 1), (37, 9)]
+6069-9297
+  by ground           left out 12180, 38.7% of the ground, 22.5% of the volume, biggest   156 m2 | 20 m+ 183, not within 3 m of a drawn one that tall 113, of them 50 m+  38 [(81, 81), (78, 84), (74, 154), (74, 119)]
+  by ground x height  left out 11947, 39.1% of the ground, 18.4% of the volume, biggest   304 m2 | 20 m+  10, not within 3 m of a drawn one that tall   0, of them 50 m+   0 []
+6068-9298
+  by ground           left out  7521, 26.4% of the ground, 15.7% of the volume, biggest   136 m2 | 20 m+  54, not within 3 m of a drawn one that tall  15, of them 50 m+   4 [(62, 17), (61, 1), (56, 62), (54, 36)]
+  by ground x height  left out  7340, 26.8% of the ground, 13.3% of the volume, biggest   240 m2 | 20 m+   8, not within 3 m of a drawn one that tall   4, of them 50 m+   1 [(61, 1), (46, 15), (28, 20), (20, 31)]
+6070-9297
+  by ground           left out  9869, 34.0% of the ground, 27.2% of the volume, biggest   131 m2 | 20 m+ 144, not within 3 m of a drawn one that tall  73, of them 50 m+  26 [(78, 84), (76, 80), (71, 89), (71, 82)]
+  by ground x height  left out  9515, 34.1% of the ground, 21.5% of the volume, biggest   231 m2 | 20 m+  10, not within 3 m of a drawn one that tall   6, of them 50 m+   1 [(60, 0), (41, 8), (40, 16), (32, 1)]
+6068-9297
+  by ground           left out  3066,  8.6% of the ground,  4.7% of the volume, biggest   100 m2 | 20 m+  66, not within 3 m of a drawn one that tall  21, of them 50 m+   7 [(73, 52), (61, 24), (58, 2), (57, 35)]
+  by ground x height  left out  3030,  9.0% of the ground,  3.8% of the volume, biggest   172 m2 | 20 m+  14, not within 3 m of a drawn one that tall   5, of them 50 m+   1 [(56, 0), (23, 25), (21, 25), (21, 21)]
+14551-6458
+  by ground           left out 11091, 25.5% of the ground, 20.2% of the volume, biggest    65 m2 | 20 m+  12, not within 3 m of a drawn one that tall  10, of them 50 m+   0 [(33, 29), (30, 13), (27, 11), (26, 56)]
+  by ground x height  left out 11067, 25.6% of the ground, 19.7% of the volume, biggest   103 m2 | 20 m+   4, not within 3 m of a drawn one that tall   3, of them 50 m+   0 [(24, 11), (24, 9), (21, 8)]
+14551-6457
+  by ground           left out  6051, 13.4% of the ground, 12.2% of the volume, biggest    50 m2 | 20 m+   1, not within 3 m of a drawn one that tall   1, of them 50 m+   0 [(33, 4)]
+  by ground x height  left out  6049, 13.4% of the ground, 12.2% of the volume, biggest    60 m2 | 20 m+   1, not within 3 m of a drawn one that tall   1, of them 50 m+   0 [(33, 4)]
+14355-6499
+  by ground           left out  9200, 20.2% of the ground, 13.9% of the volume, biggest    71 m2 | 20 m+  45, not within 3 m of a drawn one that tall  11, of them 50 m+   0 [(26, 6), (23, 3), (22, 67), (22, 24)]
+  by ground x height  left out  9191, 21.0% of the ground, 13.1% of the volume, biggest   190 m2 | 20 m+  31, not within 3 m of a drawn one that tall  10, of them 50 m+   0 [(26, 6), (23, 3), (22, 24), (22, 17)]
+14356-6499
+  by ground           left out 10651, 30.8% of the ground, 27.5% of the volume, biggest    74 m2 | 20 m+  12, not within 3 m of a drawn one that tall   0, of them 50 m+   0 []
+  by ground x height  left out 11012, 35.4% of the ground, 26.9% of the volume, biggest   164 m2 | 20 m+   6, not within 3 m of a drawn one that tall   0, of them 50 m+   0 []
+2805-6547
+  by ground           left out  3357, 14.2% of the ground, 10.3% of the volume, biggest   102 m2 | 20 m+   2, not within 3 m of a drawn one that tall   2, of them 50 m+   0 [(32, 74), (32, 57)]
+  by ground x height  left out  3330, 14.4% of the ground,  9.7% of the volume, biggest   155 m2 | 20 m+   0, not within 3 m of a drawn one that tall   0, of them 50 m+   0 []
+4832-6162
+  by ground           left out  1797,  4.4% of the ground,  2.2% of the volume, biggest    25 m2 | 20 m+   0, not within 3 m of a drawn one that tall   0, of them 50 m+   0 []
+  by ground x height  left out  1794,  4.5% of the ground,  2.1% of the volume, biggest    39 m2 | 20 m+   0, not within 3 m of a drawn one that tall   0, of them 50 m+   0 []

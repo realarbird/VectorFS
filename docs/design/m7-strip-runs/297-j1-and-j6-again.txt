@@ -1,0 +1,13 @@
+# gates J1 and J6 of m7-jump-at-180.md once more, release, one program built on commit f2672bad and run from a copy
+# start: 2026-12-27T10:34:30Z
+
+running 2 tests
+test strips::jump_180::gate_j1_nothing_in_front_moves ... J1, A: 22126 states, 174 of them gate W's: 20302 with all of the air ahead, 0 of them moved; 1824 with a strip past 90°, 1824 moved
+J1, B: 22126 states, 174 of them gate W's: 20302 with all of the air ahead, 0 of them moved; 1824 with a strip past 90°, 1824 moved
+ok
+test strips::jump_180::the_two_sines_on_j1_s_states ... 1824 states move under A; 266 of them have other bits by the platform's sine, by 2.7e-16 of the force and 3.3e-16 of the moment at most
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 745 filtered out; finished in 5.94s
+
+# exit 0, 2026-12-27T10:34:36Z

@@ -1,0 +1,11 @@
+# section_past_90::gate_s2_nothing_in_front_moves, release, on commit a5482a02; VFS_PAST_90=unset VFS_SECTION=unset
+# start: 2026-12-26T18:10:29Z
+
+running 1 test
+test strips::section_past_90::gate_s2_nothing_in_front_moves ... S2: 22126 states: 20078 with every strip's air within 90°, 0 of them moved; 224 with only an effective angle past 90°, 224 moved; 1824 with the oncoming air past 90°, 1824 moved
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 1.67s
+
+# exit 0, 2026-12-26T18:10:31Z
+

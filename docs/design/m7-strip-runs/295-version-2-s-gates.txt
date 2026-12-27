@@ -1,0 +1,245 @@
+# V5, ST2 and ST5 to ST10 as it lands (m7-stance-plan.md, "Version 2 lands"), release, one program built on commit 6852c836 and run from a copy
+
+# VFS_STANCE=unset strips::gate_st::st2_it_stands_as_the_handbooks_have_it
+# start: 2026-12-27T10:29:45Z
+
+running 1 test
+test strips::gate_st::st2_it_stands_as_the_handbooks_have_it ... ST2, version 1, full: -3.948° from -0.000° at the start, the propeller 9.59 in clear, 19.4% on the nose wheel, the CG 1.297 m up
+ST2, version 1, light: -4.091° from -0.000° at the start, the propeller 9.62 in clear, 20.6% on the nose wheel, the CG 1.319 m up
+ST2, version 2, full: +4.925° from +4.984° at the start, the propeller 11.19 in clear, 15.5% on the nose wheel, the CG 1.046 m up
+ST2, version 2, light: +4.762° from +4.819° at the start, the propeller 11.18 in clear, 16.4% on the nose wheel, the CG 1.070 m up
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 11.13s
+
+# exit 0, 2026-12-27T10:29:56Z
+
+# VFS_STANCE=unset strips::gate_st::st8_in_the_air_it_flies_as_version_1
+# start: 2026-12-27T10:29:56Z
+
+running 1 test
+test strips::gate_st::st8_in_the_air_it_flies_as_version_1 ... ST8: 30 trims, the same to the bit
+ST8, flaps 0 at 90 kt: 1200 ticks; the first that differs: None
+ST8, flaps 10 at 80 kt: 1200 ticks; the first that differs: None
+ST8, flaps 30 at 70 kt: 1200 ticks; the first that differs: None
+ST8, Spin: 4248 and 4248 ticks; the first that differs: None
+ST8, Ridge: 1200 and 1200 ticks; the first that differs: None
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 21.18s
+
+# exit 0, 2026-12-27T10:30:17Z
+
+# VFS_STANCE=unset strips::gate_st::st6_hard_landings_and_braking
+# start: 2026-12-27T10:30:17Z
+
+running 1 test
+test strips::gate_st::st6_hard_landings_and_braking ... ST6, version 1, full, sinking 2.6 m/s at -4.5°: holds; least height: propeller 0.160, our tail 0.888, the ring 1.065 m; struts in by up to 0.106 0.099 0.099 m; pitch with a main on the ground up to +4.9°
+ST6, version 1, full, sinking 2.6 m/s at +6.5°: holds; least height: propeller 0.294, our tail 0.739, the ring 0.928 m; struts in by up to -0.011 0.111 0.111 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, full, sinking 3.25 m/s at -4.5°: holds; least height: propeller 0.139, our tail 0.851, the ring 1.032 m; struts in by up to 0.127 0.119 0.119 m; pitch with a main on the ground up to +5.3°
+ST6, version 1, full, sinking 3.25 m/s at +6.5°: holds; least height: propeller 0.267, our tail 0.731, the ring 0.919 m; struts in by up to 0.011 0.138 0.138 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, full, sinking 3.9 m/s at -4.5°: holds; least height: propeller 0.121, our tail 0.804, the ring 0.990 m; struts in by up to 0.145 0.141 0.141 m; pitch with a main on the ground up to +5.9°
+ST6, version 1, full, sinking 3.9 m/s at +6.5°: holds; least height: propeller 0.252, our tail 0.717, the ring 0.903 m; struts in by up to 0.021 0.167 0.167 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, full, sinking 3 m/s at -6.0°: holds; least height: propeller 0.124, our tail 0.790, the ring 0.978 m; struts in by up to 0.135 0.108 0.108 m; pitch with a main on the ground up to +6.1°
+ST6, version 1, full, braking from 60 kt, flaps 0: holds; least height: propeller 0.216, our tail 1.289, the ring 1.417 m; struts in by up to 0.050 0.055 0.056 m; pitch with a main on the ground up to -0.0°; 294 m, and 0.29 m/s at the end
+ST6, version 1, full, braking from 60 kt, flaps 30: holds; least height: propeller 0.217, our tail 1.289, the ring 1.417 m; struts in by up to 0.048 0.045 0.044 m; pitch with a main on the ground up to -0.0°; 286 m, and 0.30 m/s at the end
+ST6, version 1, light, sinking 2.6 m/s at -4.5°: holds; least height: propeller 0.167, our tail 0.869, the ring 1.049 m; struts in by up to 0.097 0.086 0.086 m; pitch with a main on the ground up to +5.2°
+ST6, version 1, light, sinking 2.6 m/s at +6.5°: holds; least height: propeller 0.326, our tail 0.740, the ring 0.931 m; struts in by up to -0.038 0.097 0.097 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, light, sinking 3.25 m/s at -4.5°: holds; least height: propeller 0.148, our tail 0.841, the ring 1.024 m; struts in by up to 0.117 0.104 0.104 m; pitch with a main on the ground up to +5.6°
+ST6, version 1, light, sinking 3.25 m/s at +6.5°: holds; least height: propeller 0.294, our tail 0.734, the ring 0.922 m; struts in by up to -0.012 0.122 0.122 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, light, sinking 3.9 m/s at -4.5°: holds; least height: propeller 0.131, our tail 0.806, the ring 0.994 m; struts in by up to 0.134 0.125 0.125 m; pitch with a main on the ground up to +6.0°
+ST6, version 1, light, sinking 3.9 m/s at +6.5°: holds; least height: propeller 0.267, our tail 0.721, the ring 0.908 m; struts in by up to 0.009 0.149 0.149 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, light, sinking 3 m/s at -6.0°: holds; least height: propeller 0.131, our tail 0.789, the ring 0.978 m; struts in by up to 0.127 0.094 0.094 m; pitch with a main on the ground up to +6.2°
+ST6, version 1, light, braking from 60 kt, flaps 0: holds; least height: propeller 0.219, our tail 1.271, the ring 1.399 m; struts in by up to 0.046 0.059 0.059 m; pitch with a main on the ground up to -0.0°; 263 m, and 0.29 m/s at the end
+ST6, version 1, light, braking from 60 kt, flaps 30: holds; least height: propeller 0.217, our tail 1.271, the ring 1.399 m; struts in by up to 0.047 0.059 0.059 m; pitch with a main on the ground up to -0.0°; 256 m, and 0.30 m/s at the end
+ST6, version 2, full, sinking 2.6 m/s at +4.1°: holds; least height: propeller 0.200, our tail 0.590, the ring 0.769 m; struts in by up to 0.096 0.087 0.088 m; pitch with a main on the ground up to +5.2°
+ST6, version 2, full, sinking 2.6 m/s at +6.1°: holds; least height: propeller 0.229, our tail 0.491, the ring 0.677 m; struts in by up to 0.076 0.095 0.095 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, full, sinking 3.25 m/s at +4.1°: holds; least height: propeller 0.182, our tail 0.583, the ring 0.755 m; struts in by up to 0.115 0.108 0.109 m; pitch with a main on the ground up to +5.3°
+ST6, version 2, full, sinking 3.25 m/s at +6.1°: holds; least height: propeller 0.214, our tail 0.482, the ring 0.665 m; struts in by up to 0.093 0.116 0.117 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, full, sinking 3.9 m/s at +4.1°: holds; least height: propeller 0.165, our tail 0.538, the ring 0.712 m; struts in by up to 0.133 0.132 0.132 m; pitch with a main on the ground up to +5.6°
+ST6, version 2, full, sinking 3.9 m/s at +6.1°: holds; least height: propeller 0.197, our tail 0.458, the ring 0.638 m; struts in by up to 0.112 0.141 0.141 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, full, sinking 3 m/s at -6.0°: holds; least height: propeller 0.058, our tail 0.079, the ring 0.324 m; struts in by up to 0.180 0.082 0.081 m; pitch with a main on the ground up to +10.0°
+ST6, version 2, full, braking from 60 kt, flaps 0: holds; least height: propeller 0.261, our tail 0.565, the ring 0.742 m; struts in by up to 0.039 0.048 0.048 m; pitch with a main on the ground up to +5.0°; 299 m, and 0.30 m/s at the end
+ST6, version 2, full, braking from 60 kt, flaps 30: holds; least height: propeller 0.260, our tail 0.565, the ring 0.742 m; struts in by up to 0.040 0.048 0.048 m; pitch with a main on the ground up to +5.0°; 294 m, and 0.29 m/s at the end
+ST6, version 2, light, sinking 2.6 m/s at +4.1°: holds; least height: propeller 0.207, our tail 0.636, the ring 0.810 m; struts in by up to 0.088 0.076 0.076 m; pitch with a main on the ground up to +4.7°
+ST6, version 2, light, sinking 2.6 m/s at +6.1°: holds; least height: propeller 0.238, our tail 0.494, the ring 0.679 m; struts in by up to 0.066 0.084 0.084 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, light, sinking 3.25 m/s at +4.1°: holds; least height: propeller 0.190, our tail 0.624, the ring 0.789 m; struts in by up to 0.106 0.095 0.095 m; pitch with a main on the ground up to +4.6°
+ST6, version 2, light, sinking 3.25 m/s at +6.1°: holds; least height: propeller 0.221, our tail 0.486, the ring 0.670 m; struts in by up to 0.084 0.104 0.104 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, light, sinking 3.9 m/s at +4.1°: holds; least height: propeller 0.175, our tail 0.585, the ring 0.754 m; struts in by up to 0.123 0.116 0.116 m; pitch with a main on the ground up to +4.9°
+ST6, version 2, light, sinking 3.9 m/s at +6.1°: holds; least height: propeller 0.205, our tail 0.471, the ring 0.653 m; struts in by up to 0.102 0.126 0.126 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, light, sinking 3 m/s at -6.0°: holds; least height: propeller 0.064, our tail 0.127, the ring 0.368 m; struts in by up to 0.170 0.065 0.063 m; pitch with a main on the ground up to +8.9°
+ST6, version 2, light, braking from 60 kt, flaps 0: holds; least height: propeller 0.261, our tail 0.585, the ring 0.761 m; struts in by up to 0.038 0.042 0.042 m; pitch with a main on the ground up to +4.8°; 268 m, and 0.29 m/s at the end
+ST6, version 2, light, braking from 60 kt, flaps 30: holds; least height: propeller 0.261, our tail 0.585, the ring 0.761 m; struts in by up to 0.038 0.042 0.042 m; pitch with a main on the ground up to +4.8°; 295 m, and 0.29 m/s at the end
+fails: []
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 71.75s
+
+# exit 0, 2026-12-27T10:31:29Z
+
+# VFS_STANCE=unset strips::gate_st::st7_a_turn_at_half_a_g
+# start: 2026-12-27T10:31:29Z
+
+running 1 test
+test strips::gate_st::st7_a_turn_at_half_a_g ... ST7, version 1, 15 kt to the left: -0.163 g over the last 5 s at 15.1 kt; the lightest wheel pressed in by -88.5 mm at the least; roll up to 0.6°; least height: propeller 0.224, our tail 1.289, the ring 1.417 m; struts in by up to 0.044 0.057 0.062 m; pitch with a main on the ground up to -0.0°
+ST7, version 1, 15 kt to the right: +0.162 g over the last 5 s at 15.1 kt; the lightest wheel pressed in by -88.5 mm at the least; roll up to 0.6°; least height: propeller 0.224, our tail 1.289, the ring 1.417 m; struts in by up to 0.044 0.062 0.056 m; pitch with a main on the ground up to -0.0°
+ST7, version 1, 20 kt to the left: -0.188 g over the last 5 s at 19.8 kt; the lightest wheel pressed in by -88.5 mm at the least; roll up to 0.7°; least height: propeller 0.226, our tail 1.289, the ring 1.417 m; struts in by up to 0.042 0.057 0.064 m; pitch with a main on the ground up to -0.0°
+ST7, version 1, 20 kt to the right: +0.187 g over the last 5 s at 19.8 kt; the lightest wheel pressed in by -88.5 mm at the least; roll up to 0.7°; least height: propeller 0.226, our tail 1.289, the ring 1.417 m; struts in by up to 0.042 0.065 0.058 m; pitch with a main on the ground up to -0.0°
+ST7, version 1, 25 kt to the left: -0.227 g over the last 5 s at 24.9 kt; the lightest wheel pressed in by -88.6 mm at the least; roll up to 0.8°; least height: propeller 0.232, our tail 1.289, the ring 1.417 m; struts in by up to 0.038 0.058 0.068 m; pitch with a main on the ground up to -0.0°
+ST7, version 1, 25 kt to the right: +0.224 g over the last 5 s at 24.9 kt; the lightest wheel pressed in by -88.6 mm at the least; roll up to 0.8°; least height: propeller 0.232, our tail 1.289, the ring 1.417 m; struts in by up to 0.038 0.068 0.057 m; pitch with a main on the ground up to -0.0°
+ST7, version 2, 15 kt to the left: -0.146 g over the last 5 s at 15.2 kt; the lightest wheel pressed in by 18.0 mm at the least; roll up to 0.4°; least height: propeller 0.281, our tail 0.558, the ring 0.737 m; struts in by up to 0.026 0.049 0.056 m; pitch with a main on the ground up to +5.1°
+ST7, version 2, 15 kt to the right: +0.148 g over the last 5 s at 15.2 kt; the lightest wheel pressed in by 17.9 mm at the least; roll up to 0.4°; least height: propeller 0.280, our tail 0.560, the ring 0.739 m; struts in by up to 0.026 0.057 0.048 m; pitch with a main on the ground up to +5.0°
+ST7, version 2, 20 kt to the left: -0.172 g over the last 5 s at 19.9 kt; the lightest wheel pressed in by 18.2 mm at the least; roll up to 0.4°; least height: propeller 0.282, our tail 0.564, the ring 0.742 m; struts in by up to 0.025 0.048 0.056 m; pitch with a main on the ground up to +5.0°
+ST7, version 2, 20 kt to the right: +0.174 g over the last 5 s at 19.9 kt; the lightest wheel pressed in by 18.5 mm at the least; roll up to 0.5°; least height: propeller 0.281, our tail 0.564, the ring 0.742 m; struts in by up to 0.025 0.056 0.048 m; pitch with a main on the ground up to +5.0°
+ST7, version 2, 25 kt to the left: -0.206 g over the last 5 s at 24.8 kt; the lightest wheel pressed in by 17.6 mm at the least; roll up to 0.5°; least height: propeller 0.282, our tail 0.564, the ring 0.742 m; struts in by up to 0.024 0.048 0.056 m; pitch with a main on the ground up to +5.0°
+ST7, version 2, 25 kt to the right: +0.209 g over the last 5 s at 24.8 kt; the lightest wheel pressed in by 18.0 mm at the least; roll up to 0.5°; least height: propeller 0.282, our tail 0.564, the ring 0.742 m; struts in by up to 0.023 0.056 0.048 m; pitch with a main on the ground up to +5.0°
+fails: []
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 42.89s
+
+# exit 0, 2026-12-27T10:32:12Z
+
+# VFS_STANCE=unset strips::gate_st::st7_a_turn_on_the_inside_brake
+# start: 2026-12-27T10:32:12Z
+
+running 1 test
+test strips::gate_st::st7_a_turn_on_the_inside_brake ... ST7 again, version 1, 10 kt to the left: 0.284 g over the last 5 s and 0.286 at the most, at 10.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by -88.5 mm at the least; roll up to 0.9°; least height: propeller 0.217, our tail 1.289, the ring 1.417 m; struts in by up to 0.048 0.055 0.068 m; pitch with a main on the ground up to -0.0°
+ST7 again, version 1, 10 kt to the right: 0.280 g over the last 5 s and 0.283 at the most, at 10.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by -88.5 mm at the least; roll up to 1.0°; least height: propeller 0.217, our tail 1.289, the ring 1.417 m; struts in by up to 0.048 0.068 0.055 m; pitch with a main on the ground up to -0.0°
+ST7 again, version 1, 15 kt to the left: 0.421 g over the last 5 s and 0.432 at the most, at 15.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by -88.5 mm at the least; roll up to 1.3°; least height: propeller 0.222, our tail 1.289, the ring 1.417 m; struts in by up to 0.045 0.057 0.078 m; pitch with a main on the ground up to -0.0°
+ST7 again, version 1, 15 kt to the right: 0.412 g over the last 5 s and 0.421 at the most, at 15.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by -88.5 mm at the least; roll up to 1.4°; least height: propeller 0.222, our tail 1.289, the ring 1.417 m; struts in by up to 0.045 0.079 0.056 m; pitch with a main on the ground up to -0.0°
+ST7 again, version 1, 20 kt to the left: 0.476 g over the last 5 s and 0.485 at the most, at 20.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by -88.5 mm at the least; roll up to 1.5°; least height: propeller 0.224, our tail 1.289, the ring 1.417 m; struts in by up to 0.044 0.057 0.082 m; pitch with a main on the ground up to -0.0°
+ST7 again, version 1, 20 kt to the right: 0.466 g over the last 5 s and 0.476 at the most, at 20.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by -88.5 mm at the least; roll up to 1.6°; least height: propeller 0.224, our tail 1.289, the ring 1.417 m; struts in by up to 0.044 0.084 0.057 m; pitch with a main on the ground up to -0.0°
+ST7 again, version 1, 25 kt to the left: 0.497 g over the last 5 s and 0.503 at the most, at 25.0 kt on 0.91 of the brake; reached; the lightest wheel pressed in by -88.6 mm at the least; roll up to 1.6°; least height: propeller 0.229, our tail 1.289, the ring 1.417 m; struts in by up to 0.039 0.058 0.085 m; pitch with a main on the ground up to -0.0°
+ST7 again, version 1, 25 kt to the right: 0.498 g over the last 5 s and 0.503 at the most, at 25.0 kt on 0.94 of the brake; reached; the lightest wheel pressed in by -88.6 mm at the least; roll up to 1.7°; least height: propeller 0.229, our tail 1.289, the ring 1.417 m; struts in by up to 0.039 0.087 0.057 m; pitch with a main on the ground up to -0.0°
+ST7 again, version 2, 10 kt to the left: 0.300 g over the last 5 s and 0.302 at the most, at 10.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by 20.5 mm at the least; roll up to 0.7°; least height: propeller 0.277, our tail 0.564, the ring 0.742 m; struts in by up to 0.028 0.049 0.062 m; pitch with a main on the ground up to +5.0°
+ST7 again, version 2, 10 kt to the right: 0.302 g over the last 5 s and 0.305 at the most, at 10.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by 20.7 mm at the least; roll up to 0.7°; least height: propeller 0.273, our tail 0.564, the ring 0.742 m; struts in by up to 0.032 0.063 0.048 m; pitch with a main on the ground up to +5.0°
+ST7 again, version 2, 15 kt to the left: 0.443 g over the last 5 s and 0.450 at the most, at 15.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by 19.8 mm at the least; roll up to 0.9°; least height: propeller 0.277, our tail 0.564, the ring 0.742 m; struts in by up to 0.028 0.048 0.067 m; pitch with a main on the ground up to +5.0°
+ST7 again, version 2, 15 kt to the right: 0.449 g over the last 5 s and 0.457 at the most, at 15.0 kt on 1.00 of the brake; not reached; the lightest wheel pressed in by 19.7 mm at the least; roll up to 1.0°; least height: propeller 0.273, our tail 0.564, the ring 0.742 m; struts in by up to 0.032 0.068 0.048 m; pitch with a main on the ground up to +5.0°
+ST7 again, version 2, 20 kt to the left: 0.496 g over the last 5 s and 0.503 at the most, at 20.0 kt on 1.00 of the brake; reached; the lightest wheel pressed in by 18.5 mm at the least; roll up to 1.0°; least height: propeller 0.278, our tail 0.564, the ring 0.742 m; struts in by up to 0.027 0.048 0.068 m; pitch with a main on the ground up to +5.0°
+ST7 again, version 2, 20 kt to the right: 0.498 g over the last 5 s and 0.512 at the most, at 19.9 kt on 0.99 of the brake; reached; the lightest wheel pressed in by 15.5 mm at the least; roll up to 1.2°; least height: propeller 0.275, our tail 0.564, the ring 0.742 m; struts in by up to 0.029 0.069 0.048 m; pitch with a main on the ground up to +5.0°
+ST7 again, version 2, 25 kt to the left: 0.499 g over the last 5 s and 0.529 at the most, at 24.9 kt on 0.83 of the brake; reached; the lightest wheel pressed in by 17.5 mm at the least; roll up to 1.1°; least height: propeller 0.279, our tail 0.564, the ring 0.742 m; struts in by up to 0.026 0.048 0.066 m; pitch with a main on the ground up to +5.0°
+ST7 again, version 2, 25 kt to the right: 0.499 g over the last 5 s and 0.527 at the most, at 24.8 kt on 0.82 of the brake; reached; the lightest wheel pressed in by 15.0 mm at the least; roll up to 1.1°; least height: propeller 0.277, our tail 0.564, the ring 0.742 m; struts in by up to 0.027 0.068 0.048 m; pitch with a main on the ground up to +5.0°
+fails: []
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 72.89s
+
+# exit 0, 2026-12-27T10:33:25Z
+
+# VFS_STANCE=unset strips::gate_t::st10_the_taxi_and_the_circuit_keep_the_tail_up
+# start: 2026-12-27T10:33:25Z
+
+running 1 test
+test strips::gate_t::st10_the_taxi_and_the_circuit_keep_the_tail_up ... ST10, version 2, Taxi: 7201 ticks, least height: propeller 0.257, our tail 0.500, the ring 0.684 m; struts in by up to 0.042 0.059 0.060 m; pitch with a main on the ground up to +5.7°
+ST10, version 2, Circuit: 8824 ticks, least height: propeller 0.193, our tail 0.314, the ring 0.524 m; struts in by up to 0.094 0.057 0.061 m; pitch with a main on the ground up to +8.4°; it comes down at 2.05 m/s and 54.7 kt with the nose at +2.6°, wheels [0.014, -0.033, -0.024]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 33.95s
+
+# exit 0, 2026-12-27T10:33:59Z
+
+# VFS_STANCE=unset ground::taxi::air::st10_the_rolls_keep_the_tail_up
+# start: 2026-12-27T10:33:59Z
+
+running 1 test
+test ground::taxi::air::st10_the_rolls_keep_the_tail_up ... ST10, version 2, take-off, 0 ft, ISA +0.0: rolls 1060 ft, off at 58.7 KIAS; least height: propeller 0.269, our tail 0.304, the ring 0.519 m; struts in by up to 0.034 0.054 0.052 m; pitch with a main on the ground up to +8.6°
+ST10, version 2, take-off, 0 ft, ISA -15.0: rolls 944 ft, off at 58.7 KIAS; least height: propeller 0.269, our tail 0.305, the ring 0.520 m; struts in by up to 0.034 0.054 0.052 m; pitch with a main on the ground up to +8.6°
+ST10, version 2, take-off, 0 ft, ISA +15.0: rolls 1185 ft, off at 58.8 KIAS; least height: propeller 0.269, our tail 0.303, the ring 0.518 m; struts in by up to 0.034 0.053 0.053 m; pitch with a main on the ground up to +8.6°
+ST10, version 2, take-off, 4000 ft, ISA -7.1: rolls 1347 ft, off at 58.9 KIAS; least height: propeller 0.269, our tail 0.301, the ring 0.516 m; struts in by up to 0.034 0.053 0.053 m; pitch with a main on the ground up to +8.6°
+ST10, version 2, take-off, 4000 ft, ISA +12.9: rolls 1572 ft, off at 58.9 KIAS; least height: propeller 0.269, our tail 0.300, the ring 0.515 m; struts in by up to 0.034 0.053 0.053 m; pitch with a main on the ground up to +8.7°
+ST10, version 2, landing, 0 ft, ISA +0.0: down at 50.4 KIAS, sinking 2.38 m/s, rolls 627 ft; least height: propeller 0.152, our tail -0.115, the ring 0.142 m; struts in by up to 0.128 0.075 0.076 m; pitch with a main on the ground up to +13.3°
+ST10, version 2, landing, 0 ft, ISA -15.0: down at 50.6 KIAS, sinking 2.36 m/s, rolls 596 ft; least height: propeller 0.154, our tail -0.117, the ring 0.141 m; struts in by up to 0.125 0.072 0.073 m; pitch with a main on the ground up to +13.4°
+ST10, version 2, landing, 0 ft, ISA +25.0: down at 50.4 KIAS, sinking 2.54 m/s, rolls 679 ft; least height: propeller 0.148, our tail -0.118, the ring 0.140 m; struts in by up to 0.131 0.077 0.079 m; pitch with a main on the ground up to +13.4°
+ST10, version 2, landing, 4000 ft, ISA +2.9: down at 50.2 KIAS, sinking 2.53 m/s, rolls 709 ft; least height: propeller 0.143, our tail -0.119, the ring 0.139 m; struts in by up to 0.136 0.080 0.082 m; pitch with a main on the ground up to +13.4°
+ST10, version 2, landing, 8000 ft, ISA +0.8: down at 50.2 KIAS, sinking 2.78 m/s, rolls 792 ft; least height: propeller 0.138, our tail -0.120, the ring 0.139 m; struts in by up to 0.141 0.086 0.089 m; pitch with a main on the ground up to +13.4°
+ST10, version 2, landing, 8000 ft, ISA +40.8: down at 50.1 KIAS, sinking 2.98 m/s, rolls 898 ft; least height: propeller 0.130, our tail -0.121, the ring 0.138 m; struts in by up to 0.149 0.092 0.096 m; pitch with a main on the ground up to +13.5°
+fails: ["landing, 0 ft, ISA +0.0: the tail touches", "landing, 0 ft, ISA -15.0: the tail touches", "landing, 0 ft, ISA +25.0: the tail touches", "landing, 4000 ft, ISA +2.9: the tail touches", "landing, 8000 ft, ISA +0.8: the tail touches", "landing, 8000 ft, ISA +40.8: the tail touches"]
+
+thread 'ground::taxi::air::st10_the_rolls_keep_the_tail_up' (25287) panicked at crates/vfs-sim/src/ground/taxi/air.rs:1242:5:
+assertion failed: failures.is_empty()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    ground::taxi::air::st10_the_rolls_keep_the_tail_up
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 742 filtered out; finished in 61.23s
+
+# exit 101, 2026-12-27T10:35:00Z
+
+# VFS_STANCE=unset strips::gate_t::t1_t2_the_taxi_round_trips_and_replays
+# start: 2026-12-27T10:35:00Z
+
+running 1 test
+test strips::gate_t::t1_t2_the_taxi_round_trips_and_replays ... Taxi: 7201 ticks, 2732632 bytes, replayed twice
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 57.10s
+
+# exit 0, 2026-12-27T10:35:57Z
+
+# VFS_STANCE=unset strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays
+# start: 2026-12-27T10:35:57Z
+
+running 1 test
+test strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays ... Circuit: 8824 ticks, 8803365 bytes, replayed twice
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 67.63s
+
+# exit 0, 2026-12-27T10:37:05Z
+
+# VFS_STANCE=unset strips::gate_t::t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay
+# start: 2026-12-27T10:37:05Z
+
+running 1 test
+test strips::gate_t::t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay ... Ridge: 1200 ticks, 8419 bytes, replayed twice
+Spin: 4248 ticks, 3334959 bytes, replayed twice
+Dive: 1 ticks, 5984 bytes, replayed twice
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 17.36s
+
+# exit 0, 2026-12-27T10:37:22Z
+
+# VFS_STANCE=unset strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases
+# start: 2026-12-27T10:37:22Z
+
+running 1 test
+test strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases ... Circuit from tick 4396, the memory at zero, up to 2.23 m/s off: another end
+Circuit from tick 4396, the memory at its targets, up to 0.10 m/s off: another end
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 76.84s
+
+# exit 0, 2026-12-27T10:38:39Z
+
+# VFS_STANCE=unset strips::gate_t::t3_the_ridge_and_the_spin_resume_from_their_state_and_memory
+# start: 2026-12-27T10:38:39Z
+
+running 1 test
+test strips::gate_t::t3_the_ridge_and_the_spin_resume_from_their_state_and_memory ... Ridge from tick 600, the memory at zero, up to 2.89 m/s off: another end
+Ridge from tick 600, the memory at its targets, up to 1.29 m/s off: another end
+Spin from tick 2668, the memory at zero, up to 3.25 m/s off: another end
+Spin from tick 2668, the memory at its targets, up to 0.21 m/s off: another end
+Spin from tick 4011, the memory at zero, up to 4.16 m/s off: another end
+Spin from tick 4011, the memory at its targets, up to 0.09 m/s off: another end
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 19.12s
+
+# exit 0, 2026-12-27T10:38:58Z
+
+# VFS_STANCE=unset strips::gate_a::m3_parked_in_wind
+# start: 2026-12-27T10:38:58Z
+
+running 1 test
+test strips::gate_a::m3_parked_in_wind ... M3: 192 starts, 0 failed; the ground's solve stopped 0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 35.05s
+
+# exit 0, 2026-12-27T10:39:33Z

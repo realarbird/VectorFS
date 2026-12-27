@@ -10,7 +10,11 @@ use crate::{
         oat_deviation, poh_aircraft,
     },
     sensors::read_sensors,
-    strips::flight::trim_strips,
+    stance::{Watch, Wear, version_1, worn},
+    strips::{
+        flight::trim_strips,
+        wheels::{VERSION, version_2},
+    },
 };
 use vfs_core::{
     math::norm,
@@ -129,12 +133,17 @@ impl Taxi {
     }
 
     /// The acceptance harness's ground start (`Flight::on_ground`) under a row's conditions:
-    /// `poh_aircraft()` on a plane at the pressure altitude's height, in the row's temperature,
-    /// heading 090, at the attitude that puts every wheel on the ground, `drop_m` above it and
-    /// `extra_pitch_deg` nose-up, at 700 rpm (item 3). On the legacy air: a script gives it the
-    /// strips' once its start is set.
-    pub(super) fn handbook(field: Field, drop_m: f64, extra_pitch_deg: f64) -> Result<Self, FlightError> {
-        let aircraft = poh_aircraft();
+    /// `poh_aircraft()` on `wear`'s wheels, on a plane at the pressure altitude's height, in the
+    /// row's temperature, heading 090, at the attitude that puts every wheel on the ground (on
+    /// version 1 its sign is wrong, below), `drop_m` above it and `extra_pitch_deg` nose-up, at
+    /// 700 rpm (item 3). On the legacy air: a script gives it the strips' once its start is set.
+    pub(super) fn handbook(
+        wear: Wear,
+        field: Field,
+        drop_m: f64,
+        extra_pitch_deg: f64,
+    ) -> Result<Self, FlightError> {
+        let aircraft = wear(poh_aircraft());
         let mut smooth = aircraft.clone();
         for gear in &mut smooth.gear {
             gear.radius = 1e-9;
@@ -151,6 +160,10 @@ impl Taxi {
         let main_bottom = left.position[2] - cg[2] + left.radius;
         let pitch = (main_bottom - nose_bottom).atan2(nose.position[0] - left.position[0]);
         let height = main_bottom * pitch.cos() + (left.position[0] - cg[0]) * pitch.sin();
+        // The acceptance harness's sign is wrong, and its height is right for the other one. Version 2
+        // has the other one, and version 1 stays that harness's copy (docs/design/m7-stance-plan.md,
+        // "The sign of `on_ground`'s pitch").
+        let pitch = if aircraft.version == VERSION { -pitch } else { pitch };
         let mut legacy = create_state(
             &aircraft,
             &env,
@@ -209,6 +222,15 @@ impl From<bool> for On {
 }
 
 impl On {
+    /// The wheels it flies on: version 1's on the legacy air, and the strips' own on theirs.
+    fn wear(self) -> Wear {
+        match self {
+            On::Legacy => version_1,
+            On::Strips => worn,
+            On::Overlay(overlay) => overlay.wear,
+        }
+    }
+
     fn put(self, taxi: Taxi, controls: &Controls) -> Result<Taxi, FlightError> {
         match self {
             On::Legacy => Ok(taxi),
@@ -222,17 +244,26 @@ impl On {
 /// and the largest normal force on such a tire, N. The ground fit holds the pavement's friction
 /// because no row reads it, and this counts where one does. A tire's spin-up ends at the first
 /// substep since the count began in which it's loaded and under that limit.
+///
+/// A tire whose brake is on before it touches may never spin up, so what's before that is counted
+/// beside it: a few substeps are a spin-up, and thousands are a locked tire
+/// (docs/design/m7-calibration-ground-fit-run.md, "Added on 27 December").
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Slides {
     spun_up: [bool; 3],
     pub substeps: usize,
     pub largest_normal_n: f64,
+    /// The same two before the tire's spin-up has ended.
+    pub before: usize,
+    pub before_normal_n: f64,
+    /// Each main tire's own substeps at the limit: before its spin-up has ended, and after.
+    pub mains: [[usize; 2]; 2],
 }
 
 impl Slides {
     fn count(&mut self, substeps: &[(Diagnostics, [WheelLimit; 3])], h: f64) {
         for (d, limits) in substeps {
-            let mut any = false;
+            let (mut any, mut before) = (false, false);
             for i in [1, 2] {
                 let l = limits[i];
                 if l.normal_impulse_ns <= 0.0 {
@@ -241,14 +272,34 @@ impl Slides {
                 let sliding = l.normal_impulse_ns * l.kinetic_mu;
                 if d.impulses[3 * i].hypot(d.impulses[3 * i + 1]) < (1.0 - 1e-9) * sliding {
                     self.spun_up[i] = true;
-                } else if self.spun_up[i] {
+                    continue;
+                }
+                let normal = l.normal_impulse_ns / h;
+                self.mains[i - 1][usize::from(self.spun_up[i])] += 1;
+                if self.spun_up[i] {
                     any = true;
-                    self.largest_normal_n = self.largest_normal_n.max(l.normal_impulse_ns / h);
+                    self.largest_normal_n = self.largest_normal_n.max(normal);
+                } else {
+                    before = true;
+                    self.before_normal_n = self.before_normal_n.max(normal);
                 }
             }
             self.substeps += usize::from(any);
+            self.before += usize::from(before);
         }
     }
+}
+
+/// A tick's end, for `the_tail_under_the_ground`: the time, s; the airspeed, KIAS; the distance from
+/// where the run began, m; the pitch, rad; our tail's height, m; and the mains' load, N.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Moment {
+    time: f64,
+    kias: f64,
+    gone: f64,
+    pitch: f64,
+    tail: f64,
+    mains: f64,
 }
 
 /// The acceptance harness's `Flight`, over the taxi: its controls and clock, with the
@@ -264,6 +315,12 @@ pub(super) struct Run {
     pub slides: Slides,
     /// Each tick's contact mode after it.
     pub contact: Vec<bool>,
+    /// What the propeller, the tail and the struts came nearest to.
+    pub watch: Watch,
+    /// Each tick's moment, for a report that asks for them.
+    pub moments: Option<Vec<Moment>>,
+    /// Every substep's impulses and limits, for a test that asks for them.
+    pub substeps: Option<Vec<(Diagnostics, [WheelLimit; 3])>>,
     /// Ticks through `dynamics::advance`, the legacy's own ground, as the acceptance harness
     /// does: the port's check only.
     pub on_the_legacys_ground: bool,
@@ -279,6 +336,9 @@ impl Run {
             residual: 0.0,
             slides: Slides::default(),
             contact: Vec::new(),
+            watch: Watch::default(),
+            moments: None,
+            substeps: None,
             on_the_legacys_ground: false,
         }
     }
@@ -303,8 +363,25 @@ impl Run {
         self.loads = substeps.last().map_or([0.0; 3], |(_, limits)| limits.map(|l| l.normal_impulse_ns / h));
         self.residual = substeps.iter().fold(self.residual, |r, (d, _)| r.max(d.residual_mps));
         self.slides.count(&substeps, h);
+        if let Some(all) = &mut self.substeps {
+            all.extend_from_slice(&substeps);
+        }
         self.contact.push(self.taxi.legacy.contact_mode);
+        self.watch.see(&self.taxi.aircraft, &self.taxi.legacy, &self.taxi.env);
         self.time += 1.0 / 120.0;
+        if let Some(mut moments) = self.moments.take() {
+            let (a, s, env) = (&self.taxi.aircraft, &self.taxi.legacy, &self.taxi.env);
+            let gone = moments.last().map_or(0.0, |m: &Moment| m.gone) + self.speed_mps() * PHYSICS_DT;
+            moments.push(Moment {
+                time: self.time,
+                kias: self.sensors().ias / KNOT,
+                gone,
+                pitch: crate::stance::pitch(s),
+                tail: crate::stance::clearances(a, s, env)[1],
+                mains: self.loads[1] + self.loads[2],
+            });
+            self.moments = Some(moments);
+        }
         Ok(())
     }
 
@@ -375,6 +452,7 @@ pub(super) struct TakeOff {
     pub residual: f64,
     pub release_mps: f64,
     pub slides: Slides,
+    pub watch: Watch,
 }
 
 /// `short_field_takeoff` on the taxi, its events word for word: the 5 s settle on the brakes
@@ -386,22 +464,14 @@ pub(super) fn take_off(field: Field, on: impl Into<On>, substeps: usize) -> Resu
 }
 
 fn take_off_start(field: Field, on: impl Into<On>, substeps: usize) -> Result<Run, String> {
-    take_off_start_at(field, on, substeps, 0.0)
-}
-
-fn take_off_start_at(
-    field: Field,
-    on: impl Into<On>,
-    substeps: usize,
-    extra_pitch_deg: f64,
-) -> Result<Run, String> {
-    let mut taxi = Taxi::handbook(field, 0.0, extra_pitch_deg).map_err(|e| e.to_string())?;
+    let on = on.into();
+    let mut taxi = Taxi::handbook(on.wear(), field, 0.0, 0.0).map_err(|e| e.to_string())?;
     taxi.substeps = substeps;
     let mut controls = neutral_controls();
     controls.brake_left = 1.0;
     controls.brake_right = 1.0;
     controls.flaps = TAKEOFF_FLAPS_DEG / 30.0;
-    let taxi = on.into().put(taxi, &controls).map_err(|e| format!("the start: {e}"))?;
+    let taxi = on.put(taxi, &controls).map_err(|e| format!("the start: {e}"))?;
     Ok(Run::new(taxi, controls))
 }
 
@@ -447,13 +517,14 @@ fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
         residual: run.residual,
         release_mps,
         slides: run.slides,
+        watch: run.watch,
     })
 }
 
 /// The acceptance harness's static run-up on the legacy's own ground: 5 s on the brakes, then
 /// 10 s at full throttle, and the RPM. The fitting tool's static balance is checked against it.
 pub(crate) fn static_run_up_rpm() -> f64 {
-    let taxi = Taxi::handbook(Field::default(), 0.0, 0.0).expect("the handbook start");
+    let taxi = Taxi::handbook(version_1, Field::default(), 0.0, 0.0).expect("the handbook start");
     let mut run = Run::new(taxi, Controls { brake_left: 1.0, brake_right: 1.0, ..neutral_controls() });
     run.on_the_legacys_ground = true;
     run.fly(STATIC_SETTLE_S).expect("the settle");
@@ -473,6 +544,7 @@ pub(super) struct Landing {
     pub at_rest_s: f64,
     pub residual: f64,
     pub slides: Slides,
+    pub watch: Watch,
 }
 
 /// `short_field_landing_roll_ft` on the taxi, its events word for word: dropped 0.15 m and
@@ -480,15 +552,12 @@ pub(super) struct Landing {
 /// EAS in TAS along the nose; to the wheels, to 100 N on the nosewheel on the runway hold, then
 /// the flaps up, full brakes and full up elevator to rest.
 pub(super) fn landing(field: Field, on: impl Into<On>) -> Result<Landing, String> {
-    fly_landing(landing_start(field, on)?)
+    fly_landing(&mut landing_start(field, on)?)
 }
 
 fn landing_start(field: Field, on: impl Into<On>) -> Result<Run, String> {
-    landing_start_at(field, on, 2.0)
-}
-
-fn landing_start_at(field: Field, on: impl Into<On>, extra_pitch_deg: f64) -> Result<Run, String> {
-    let mut taxi = Taxi::handbook(field, 0.15, extra_pitch_deg).map_err(|e| e.to_string())?;
+    let on = on.into();
+    let mut taxi = Taxi::handbook(on.wear(), field, 0.15, 2.0).map_err(|e| e.to_string())?;
     let mut controls = neutral_controls();
     controls.flaps = 1.0;
     let flaps = taxi.aircraft.limits.flaps;
@@ -515,11 +584,11 @@ fn landing_start_at(field: Field, on: impl Into<On>, extra_pitch_deg: f64) -> Re
     public.velocity = scale(forward, flare_tas);
     let memory = taxi.live.as_ref().map(|l| l.memory.clone()).ok_or("taxi live")?;
     taxi.resume(public, memory).map_err(|e| e.to_string())?;
-    let taxi = on.into().put(taxi, &controls).map_err(|e| format!("the start: {e}"))?;
+    let taxi = on.put(taxi, &controls).map_err(|e| format!("the start: {e}"))?;
     Ok(Run::new(taxi, controls))
 }
 
-fn fly_landing(mut run: Run) -> Result<Landing, String> {
+fn fly_landing(run: &mut Run) -> Result<Landing, String> {
     run.fly_until(|f| f.sensors().weight_on_wheels, 6.0, None).map_err(|e| format!("touchdown {e}"))?;
     let touchdown = run.taxi.legacy.position;
     let at = run.sensors();
@@ -540,6 +609,7 @@ fn fly_landing(mut run: Run) -> Result<Landing, String> {
         at_rest_s: run.time,
         residual: run.residual,
         slides: run.slides,
+        watch: run.watch,
     })
 }
 
@@ -585,8 +655,9 @@ fn scripted(
 
 /// Check 7's start on the trainer without systems: at rest, level, heading 000, 144 kg of fuel.
 fn check_7_taxi(on: impl Into<On>) -> Taxi {
-    let taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap().prototype().unwrap();
-    on.into().put(taxi, &neutral_controls()).unwrap()
+    let on = on.into();
+    let taxi = Taxi::new_on(on.wear(), 0.0, 144.0, [0.0; 2]).unwrap().prototype().unwrap();
+    on.put(taxi, &neutral_controls()).unwrap()
 }
 
 /// Check 7's take-off on the strips: to 50 ft above the start, within 70 s.
@@ -685,8 +756,23 @@ fn the_port_flies_the_acceptance_harnesss_rows() {
     for (field, roll) in fields.zip(ACCEPTANCE_LANDING_FT) {
         let mut run = landing_start(field, false).unwrap();
         run.on_the_legacys_ground = true;
-        same(format!("landing roll, {field:?}"), fly_landing(run).unwrap().ground_roll_ft, roll);
+        same(format!("landing roll, {field:?}"), fly_landing(&mut run).unwrap().ground_roll_ft, roll);
     }
+}
+
+/// Check V4 (docs/design/m7-stance-plan.md): the handbook's start puts every wheel of version 2 on the
+/// ground. Version 1 is still the acceptance harness's copy, its nose wheel 0.22 m up and its mains
+/// 0.04 m in.
+#[test]
+fn the_handbook_s_start_is_on_version_2_s_wheels() {
+    let pressed_in = |wear: Wear| {
+        let taxi = Taxi::handbook(wear, Field::default(), 0.0, 0.0).unwrap();
+        crate::stance::depths(&taxi.aircraft, &taxi.legacy, &taxi.env)
+    };
+    let two = pressed_in(version_2);
+    assert!(two.iter().all(|d| d.abs() < 1e-3), "{two:?}");
+    let one = pressed_in(version_1);
+    assert!(one.iter().zip([-0.22, 0.04, 0.04]).all(|(d, was)| (d - was).abs() < 0.005), "{one:?}");
 }
 
 /// The trainer without systems on the strips at check 7's start, its engine off, and the
@@ -1118,6 +1204,95 @@ fn landing_rows() -> Vec<(String, Field, f64)> {
         .collect()
 }
 
+/// Gates ST5's and ST10's rolls (docs/design/m7-stance-plan.md): the 11 rows' flights on the strips, on
+/// the wheels that this process flies, without the handbook's distances.
+#[test]
+#[ignore = "gates ST5 and ST10, the harness's rolls on the strips' wheels: by hand, in release"]
+fn st10_the_rolls_keep_the_tail_up() {
+    let version = worn(poh_aircraft()).version;
+    let mut failures = Vec::new();
+    let mut judge = |what: String, flown: Result<(String, Watch), String>| match flown {
+        Ok((said, watch)) => {
+            println!("ST10, version {version}, {what}: {said}; {watch}");
+            if watch.clear[1] <= 0.0 || watch.clear[2] <= 0.0 {
+                failures.push(format!("{what}: the tail touches"));
+            }
+        }
+        Err(e) => {
+            println!("ST10, version {version}, {what}: FAILED {e}");
+            failures.push(format!("{what}: {e}"));
+        }
+    };
+    let named = |f: &Field| format!("{:.0} ft, ISA {:+.1}", f.pressure_altitude_ft, f.temperature_delta);
+    for (_, field, ..) in take_off_rows() {
+        let flown = take_off(field, true, 4).map(|t| {
+            let rolled = format!("rolls {:.0} ft, off at {:.1} KIAS", t.ground_roll_ft, t.lift_off_kias);
+            (rolled, t.watch)
+        });
+        judge(format!("take-off, {}", named(&field)), flown);
+    }
+    for (_, field, _) in landing_rows() {
+        let flown = landing(field, true).map(|l| {
+            let down = format!("down at {:.1} KIAS, sinking {:.2} m/s", l.touchdown_kias, l.touchdown_sink);
+            (format!("{down}, rolls {:.0} ft", l.ground_roll_ft), l.watch)
+        });
+        judge(format!("landing, {}", named(&field)), flown);
+    }
+    println!("fails: {failures:?}");
+    assert!(failures.is_empty());
+}
+
+/// How long our tail's corner is under the ground in the six landing rolls, and at what speeds and
+/// pitch (docs/design/m7-stance-plan.md, "ST10"). A report for the ground fit, without the handbook's
+/// distances.
+#[test]
+#[ignore = "a report, the tail in the landing rolls on the strips' wheels: by hand, in release"]
+fn the_tail_under_the_ground() {
+    let version = worn(poh_aircraft()).version;
+    for (_, field, _) in landing_rows() {
+        let mut run = landing_start(field, true).expect("the start");
+        run.moments = Some(vec![]);
+        let l = fly_landing(&mut run).expect("the landing");
+        let s = &run.taxi.legacy;
+        let weight = mass_properties(&run.taxi.aircraft, s.fuel).mass * 9.80665;
+        let all = run.moments.take().expect("the moments");
+        // From the touchdown, whose distance to rest is the roll.
+        let end = *all.last().expect("a moment");
+        let down = all.iter().position(|m| end.gone - m.gone <= l.ground_roll_ft * FOOT).expect("the roll");
+        let roll = &all[down..];
+        let (t0, x0) = (roll[0].time, roll[0].gone);
+        println!(
+            "version {version}, {:.0} ft, ISA {:+.1}: down at {:.1} KIAS, rolls {:.0} ft in {:.1} s",
+            field.pressure_altitude_ft,
+            field.temperature_delta,
+            l.touchdown_kias,
+            l.ground_roll_ft,
+            end.time - t0
+        );
+        let mean = |v: &[Moment]| v.iter().map(|m| m.mains).sum::<f64>() / v.len() as f64 / weight;
+        for under in roll.chunk_by(|a, b| (a.tail < 0.0) == (b.tail < 0.0)) {
+            let (a, b) = (under[0], under[under.len() - 1]);
+            let highest = under.iter().map(|m| m.pitch).fold(f64::NEG_INFINITY, f64::max);
+            let lowest = under.iter().map(|m| m.tail).fold(f64::INFINITY, f64::min);
+            println!(
+                "  the tail {}: {:.2} to {:.2} s, {:.1} to {:.1} KIAS, {:.0}% of the roll's length; pitch {:+.1}° \
+                 to {:+.1}°, at the most {:+.1}°; its least height {lowest:+.3} m; the mains carry {:.2} of the weight",
+                if a.tail < 0.0 { "UNDER" } else { "clear" },
+                a.time - t0,
+                b.time - t0,
+                a.kias,
+                b.kias,
+                100.0 * (b.gone - a.gone) / (end.gone - x0),
+                a.pitch.to_degrees(),
+                b.pitch.to_degrees(),
+                highest.to_degrees(),
+                mean(under)
+            );
+        }
+        println!("  over the whole roll the mains carry {:.2} of the weight", mean(roll));
+    }
+}
+
 /// The reported rows (section 4, "Reported, not gated"): each training row's ground roll on both
 /// airs beside the handbook's, at the estimates. Run once, its output committed before it's read.
 #[test]
@@ -1155,49 +1330,6 @@ fn ground_rows_at_the_estimates() {
                     l.residual
                 ),
                 Err(e) => println!("landing | {name} | {air} | failed: {e}"),
-            }
-        }
-    }
-}
-
-/// What the handbook start's pitch, whose sign is wrong, does to the rolls
-/// (m7-calibration-ground-harness.md, "Measuring it"). Its output is committed before it's read.
-#[test]
-#[ignore = "a reported run: m7-calibration-ground-harness.md"]
-fn the_start_s_pitch_in_the_ground_rows() {
-    // `Taxi::handbook`'s own pitch, the angle that puts all three wheels down but for its sign.
-    let aircraft = poh_aircraft();
-    let bottom = |k: usize| aircraft.gear[k].position[2] + aircraft.gear[k].radius;
-    let own =
-        (bottom(1) - bottom(0)).atan2(aircraft.gear[0].position[0] - aircraft.gear[1].position[0]) / DEG;
-    let (take_offs, landings) = (take_off_rows(), landing_rows());
-    for (name, field, ..) in [take_offs.first().unwrap(), take_offs.last().unwrap()] {
-        for strips in [false, true] {
-            for extra in [0.0, -2.0 * own] {
-                let flown = take_off_start_at(*field, strips, 4, extra).and_then(fly_take_off);
-                let what = format!("take-off | {name} | strips {strips} | starts at {:+.3} deg", own + extra);
-                match flown {
-                    Ok(t) => println!(
-                        "{what} | roll {:.3} ft | over 50 ft {:.3} ft | release {:.4} m/s",
-                        t.ground_roll_ft, t.over_50ft_ft, t.release_mps
-                    ),
-                    Err(e) => println!("{what} | failed: {e}"),
-                }
-            }
-        }
-    }
-    for (name, field, _) in [landings.first().unwrap(), landings.last().unwrap()] {
-        for strips in [false, true] {
-            for extra in [0.0, 2.0, 4.0] {
-                let flown = landing_start_at(*field, strips, extra).and_then(fly_landing);
-                let what = format!("landing | {name} | strips {strips} | starts at {:+.3} deg", own + extra);
-                match flown {
-                    Ok(l) => println!(
-                        "{what} | roll {:.1} ft | touchdown {:.1} KIAS, sink {:.2} m/s",
-                        l.ground_roll_ft, l.touchdown_kias, l.touchdown_sink
-                    ),
-                    Err(e) => println!("{what} | failed: {e}"),
-                }
             }
         }
     }
@@ -1241,8 +1373,8 @@ fn r2_r4_diagnosis() {
         let p = pose(&t.legacy, &t.env);
         (p.pitch / DEG, p.height, mass_properties(&t.aircraft, t.legacy.fuel).mass)
     };
-    let handbook = Taxi::handbook(Field::default(), 0.0, 0.0).unwrap();
-    let check_7 = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+    let handbook = Taxi::handbook(worn, Field::default(), 0.0, 0.0).unwrap();
+    let check_7 = Taxi::new_on(worn, 0.0, 144.0, [0.0; 2]).unwrap();
     println!("R4's start (handbook, sea level ISA): pitch, CG height, mass {:?}", at(&handbook));
     println!("check 7's start: pitch, CG height, mass {:?}", at(&check_7));
     let memory = |t: &Taxi, rpm: f64| {
@@ -1270,7 +1402,7 @@ fn r2_r4_diagnosis() {
         memory(&level, 700.0)
     );
     for drop in [0.05, 0.1, 0.2, 0.4] {
-        let t = Taxi::handbook(Field::default(), drop, 0.0).unwrap();
+        let t = Taxi::handbook(worn, Field::default(), drop, 0.0).unwrap();
         println!("R4's start raised {drop} m, 700 rpm: {:?}", memory(&t, 700.0));
     }
 }
@@ -1298,7 +1430,8 @@ mod through_production {
 
     /// Check 7's start on the systems trainer, its systems running, on the strips.
     fn systems_taxi() -> Taxi {
-        Taxi::live(0.0, 144.0, [0.0; 2]).unwrap().with_strips_and_systems(&neutral_controls()).unwrap()
+        let taxi = Taxi::live_on(worn, 0.0, 144.0, [0.0; 2]).unwrap();
+        taxi.with_strips_and_systems(&neutral_controls()).unwrap()
     }
 
     fn check_7_with_systems() {
