@@ -193,7 +193,7 @@ The outputs were committed before I read them (`da3705dd`).
 
 **Predictions:** A10 finds none. A11 finds none. A12 comes to 4 to 8%. The lists at the twelve airports stay the same but for areas by up to 0.1%.
 
-**Left as it is:** any other building cut by an edge can still have two roof colors. That's older than this work and goes on the open list.
+**Left as it is:** any other building cut by an edge can still have two roof colors. That's older than this work. *27 December: mended in m8-cut-buildings.md.*
 
 ### The third version as run (code `4383dcb7`)
 

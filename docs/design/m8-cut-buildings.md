@@ -1,6 +1,6 @@
 # Buildings cut by a tile's edge (M8)
 
-By the lead (Claude), 27 December 2026. **Status: the first rule is coded and measured; the second is a plan. Each rule and its gates were fixed before its code.**
+By the lead (Claude), 27 December 2026. **Status: both rules are coded (`95548076`, `c91d2913`) and measured, and wait for review. Each rule and its gates were fixed before its code. C1, C3, D1 and D3 miss as they're written, narrowly.**
 
 ## What's wrong
 
@@ -87,3 +87,28 @@ C1's run counts something worse. **Where a tile is too full for its buildings it
 | **D5** | Bugs planted: the rule left out; only the edges to the west and north looked at | The package's tests catch each |
 
 **Predictions:** D1 is 0. D3 is 0.1 to 0.4% less on average, and 0.8% at the worst.
+
+## Both rules as run
+
+`run-2-dropped-last.txt` and `run-3-timing-bugs-pictures.txt`.
+
+| Gate | Result | |
+| --- | --- | --- |
+| **D1** | From 2,705 to **1**, whose outline the mesher refuses in either version. As I'd first counted it was 2,759 to 46 | **Fails** by that one |
+| **D2** | All 922 tiles that aren't full are the same to the bit | Passes |
+| **D3** | 0.27% less on average. **Two tiles of 131 lose more than 1%:** 1.43% and 1.15%, side by side by São Paulo | **Fails** |
+| **C4, D4** | 34.6 s for the 1,053 tiles with the old code and 35.1 s with both rules, 1.3% more | Passes |
+| **C5, D5** | Seven bugs, two more than I'd set. Each is caught | Passes |
+| **C6** | A street in East Boston, and one by Los Angeles in a full tile, from the air | For the user |
+
+- **D1's first count was wrong.** It took a building's reach past the edge that cuts it, and not whether any of it lies in the tile. At a tile's corner none may. Of the 46, 35 have nothing in the tile, 10 are hidden by the map there, and one is refused. The script now goes by the area inside. The 2,759 of the plan is 2,705 by the same count.
+- **D3 is the rule's price:** a full tile keeps up to 482 cut buildings, however small, and drops as many others, a little larger. The two tiles are among the fullest there are.
+- **C1 with both rules is 98.75%,** of 27,239 pairs instead of 21,302. The full tiles' halves are now drawn, so there's more to compare, slivers among them.
+- **The missing fallback slipped past my test at first.** Its halves had numbers that gave the same wall color by chance. The test now compares the numbers too.
+- **One frozen count of the package's tests has changed:** Boston's fixture has 2,676 wall triangles and 1,262 roof triangles, from 2,675 and 1,263. Three of its houses over an edge changed between hip and gable. Nothing else in it moved.
+
+**Predictions:** C4 "can't be told from noise" is wrong: it's 1.3% each time. D1's 0 is wrong by the refused one. D3's mean holds (0.1 to 0.4%), and its worst doesn't (0.8%).
+
+**Left as it is:**
+- A building that reaches past the tiles' 64 units can still be a house in one tile and not in the other, or a big box in one only: 91 of the 21,302 pairs. Mending it takes the neighbor's half, as the airport buildings' rule does.
+- 52 whose outlines the tiles cut up in different ways.
