@@ -7,11 +7,11 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**27 December, 13:47 UTC:** version 2 of the airplane is with the lead, all but one report. Entry H flies next.
+**27 December, 13:47 UTC:** version 2 of the airplane is with the lead, all but one report. Entry H is flown and read.
 - **Version 2** (m7-stance-plan.md, "As run"): every check has run but GF5's report (298), which is flying. The landing is `f6b707d4`, eight commits on the lane at `1e2501b7`, and it's in this branch's history. It passes on that tree (run 300). **When 298 ends:** commit it unread, then hold it against `m7-calibration-runs/29-gf4-gf5-gf7-revision-2.txt`. They must be the same but for the first and last lines and the times.
 - **Repair A** is on the lane. Its cost, J6, was measured against itself in run 289. Run 299 measures it rightly, and it passes.
 - **NAV and APR** (Claude3's `0baf3cf1`): read, and the lead has my yes. Nothing more for me unless the long runs find something.
-- **Entry H** (m7-entry-h-on-the-fitted-air.md): coded, approved, not flown. Runs 285 and 286. **If the estimates don't match run 280 to the letter, stop and tell the lead.**
+- **Entry H** (m7-entry-h-on-the-fitted-air.md, runs 285 and 286): flown and read. The estimates match run 280 to the letter. The fitted air skids 3 to 6.5° less, but its spins are flatter and stop later. The next look (both airs at one state, strip by strip) is not planned or approved.
 - Next free number in m7-strip-runs: 301.
 
 **27 December, 08:45 UTC:** the lead's reviews so far are done, and nothing of mine is running.
