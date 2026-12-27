@@ -1,0 +1,28 @@
+# Building all 1,053 tiles, the sum of their build times: the old code and both rules, in turn, with nothing else running
+1 old took 34313190 us
+1 both took 35080512 us
+2 old took 34647512 us
+2 both took 35043572 us
+3 old took 34627220 us
+3 both took 35238241 us
+
+# Planted bugs, and the package's tests that fail
+the tile's own coordinates: a_building_within_its_tile_keeps_its_looks a_building_over_a_tiles_edge_looks_the_same_on_both_sides kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement; 129 passed; 3 failed; 10 ignored; 0 measured; 0 filtered out;
+only the west and north edges: a_building_within_its_tile_keeps_its_looks a_building_over_a_tiles_edge_looks_the_same_on_both_sides a_full_tile_keeps_what_its_edges_cut kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement; 128 passed; 4 failed; 10 ignored; 0 measured; 0 filtered out;
+the second rule left out: a_full_tile_keeps_what_its_edges_cut; 131 passed; 1 failed; 10 ignored; 0 measured; 0 filtered out;
+the map's edge isn't joined: a_building_within_its_tile_keeps_its_looks; 131 passed; 1 failed; 10 ignored; 0 measured; 0 filtered out;
+an airport's building goes by its own half: a_hangar_over_a_tiles_edge_looks_the_same_on_both_sides kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement; 130 passed; 2 failed; 10 ignored; 0 measured; 0 filtered out;
+no fallback: a_building_over_a_tiles_edge_looks_the_same_on_both_sides; 131 passed; 1 failed; 10 ignored; 0 measured; 0 filtered out;
+the fallback along the wrong axis: a_building_over_a_tiles_edge_looks_the_same_on_both_sides; 131 passed; 1 failed; 10 ignored; 0 measured; 0 filtered out;
+
+# The pictures (C6): vectorfs --capture-airport DIR --airport ICAO --generated-pavement painted --view name:lat,lon,heading,agl,pitch, before (socks, with the mesher of 90ac3575) and after (cut)
+KBOS street:42.36595,-71.03760,0,45,-22 above:42.36660,-71.03760,0,110,-60
+KLAX street:33.98260,-118.32275,0,55,-22 above:33.98330,-118.32275,0,120,-62
+068aacd41396df9f  cut-KBOS/above-day.png
+c5967491c63e3f1a  cut-KBOS/street-day.png
+8a97ee81dee4c31e  cut-KLAX/above-day.png
+d9b9666a07ee8b91  cut-KLAX/street-day.png
+5d05192018b2f968  socks-KBOS/above-day.png
+49e4d180a324bc3a  socks-KBOS/street-day.png
+49b7b7e994510d5c  socks-KLAX/above-day.png
+390a39397fdd367f  socks-KLAX/street-day.png

@@ -1,0 +1,26 @@
+# judge.py on 1,053 stored tiles: the mesher of bc429dd0 beside it with the shared number. 2026-12-27
+old {'pairs': 21302, 'agree': 2280, 'other wall': 8067, 'other roof': 17640, 'drawn by one': 3449, 'drawn by neither': 4486, 'other pitched': 173, 'airport': 37, 'other facade': 376, 'other windows': 57} C1 10.70%
+new {'pairs': 21302, 'agree': 21042, 'drawn by one': 3449, 'other roof': 201, 'other wall': 79, 'drawn by neither': 4486, 'airport': 37, 'other facade': 61, 'other windows': 57, 'other pitched': 93} C1 98.78%
+   ((2617, 6343), (2618, 6343), (1, 2819), (0, 0), ('false', '2e2e2b', '66635c', '3', '0.21'), ('false', '6b6b66', '473d33', '3', '0.21'))
+   ((2800, 6545), (2801, 6545), (19, 3), (14, 0), ('false', '6b6b66', '524d45', '3', '0.21'), ('false', '474540', '303638', '3', '0.21'))
+   ((2800, 6545), (2800, 6546), (17, 17), (12, 101), ('false', '171614', '303638', '3', '0.21'), ('false', '171614', '303638', '0', '0.90'))
+   ((2801, 6545), (2801, 6546), (11, 7), (11, 2), ('false', '171614', '524d45', '3', '0.21'), ('false', '171614', '524d45', '0', '0.83'))
+   ((2801, 6545), (2801, 6546), (12, 10), (12, 32), ('false', '474540', '473d33', '0', '0.90'), ('false', '474540', '473d33', '3', '0.21'))
+   ((2801, 6545), (2801, 6546), (18, 5), (18, 0), ('false', '2e2e2b', '3d4040', '0', '1.00'), ('false', '171614', '3d4040', '0', '1.00'))
+   ((2802, 6544), (2802, 6545), (6, 569), (8, 29), ('false', '171614', '524d45', '0', '0.38'), ('false', '171614', '524d45', '3', '0.21'))
+   ((2802, 6546), (2802, 6547), (4, 37), (5, 61), ('false', '2e2e2b', '303638', '3', '0.21'), ('false', 'none', '303638', '3', '0.21'))
+   ((2802, 6548), (2803, 6548), (2, 187), (2, 57), ('true', '1a241a', '5c6978', '3', '0.21'), ('false', 'none', '5c6978', '3', '0.21'))
+   ((2802, 6548), (2803, 6548), (3, 496), (3, 125), ('true', '291c14', '948552', '3', '0.21'), ('false', 'none', '948552', '3', '0.21'))
+   ((2802, 6548), (2802, 6549), (3, 110), (3, 47), ('false', '171614', '3d4040', '3', '0.21'), ('false', 'none', '3d4040', '3', '0.21'))
+   ((2802, 6549), (2803, 6549), (3, 1014), (2, 483), ('false', '9e9e99', '524d45', '3', '0.21'), ('false', '6b6b66', '524d45', '3', '0.21'))
+C2 not cut or an airport's, drawn by both: 1569745 the same, 0 other [] ; drawn by one version: {'only new': 16, 'only old': 13}
+C3 triangles 33684159 33684231 +0.000% left out 668908 668905 tiles leaving out more [(2805, 6546), (2807, 6545), (12073, 6877), (12074, 6878), (12074, 6880)]
+   by how many: Counter({0: 1024, -1: 16, 1: 13})
+took 46776626 43110304
+
+# halves.py, on the new one
+Counter({'neither: 2 full': 3771, 'one: the tile without it is full': 2759, 'neither: 0 full': 484, 'one: the tile without it has room, under a unit of it': 353, 'one: the tile without it is full, under a unit of it': 292, 'neither: 1 full': 231, 'one: the tile without it has room': 45})
+131 full tiles of 1053
+half buildings a full tile, most [((6064, 9301), 94), ((14550, 6460), 92), ((6072, 9297), 90), ((14360, 6505), 75), ((12074, 6877), 68)]
+cut buildings a full tile: mean 232.70992366412213 most 482
+left out a full tile, mean 5106.145038167939

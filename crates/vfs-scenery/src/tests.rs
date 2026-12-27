@@ -3,7 +3,7 @@ use crate::mesh::geo;
 use crate::trees::place_trees;
 use glam::{DVec2, DVec3};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
@@ -940,6 +940,57 @@ fn attribute_heights_defaults_hide_and_colour_are_bounded() {
     assert_eq!(m.stats.invalid, 1);
     assert!(m.vertices.is_empty());
 }
+/// A building whose courtyard's corners lie in line with others, or touch its wall or another
+/// courtyard at a corner, is drawn whole. One whose courtyard crosses its wall is left out.
+#[test]
+fn a_courtyard_may_touch_a_wall_at_a_corner_but_not_cross_it() {
+    let s = surface(0.0);
+    let square = [(1000, 1000), (2000, 1000), (2000, 2000), (1000, 2000)];
+    let court = |x: i32, y: i32| ring(&[(x, y), (x, y + 100), (x + 100, y + 100), (x + 100, y)]);
+    // A notch 100 deep in its northern wall, and a courtyard with every corner inside whose edge cuts it.
+    let notched =
+        [(1000, 1000), (1450, 1000), (1500, 1100), (1550, 1000), (2000, 1000), (2000, 2000), (1000, 2000)];
+    let across = ring(&[(1300, 1050), (1300, 1200), (1700, 1200), (1700, 1050)]);
+    let diamond = |x: i32, y: i32| ring(&[(x, y), (x + 50, y + 100), (x + 100, y), (x + 50, y - 100)]);
+    for (name, outer, holes, drawn) in [
+        ("a courtyard by itself", &square[..], vec![court(1500, 1500)], true),
+        ("four in a row", &square, (0..4).map(|i| court(1100 + 200 * i, 1500)).collect(), true),
+        (
+            "a corner on the wall's own corner",
+            &square,
+            vec![ring(&[(1000, 1000), (1100, 1200), (1200, 1100)])],
+            true,
+        ),
+        ("two corner to corner", &square, vec![court(1300, 1300), court(1400, 1400)], true),
+        ("one across a notch", &notched, vec![across], false),
+        ("one across the wall", &square, vec![diamond(1950, 1500)], false),
+        ("two across each other", &square, vec![court(1300, 1300), court(1350, 1350)], false),
+        ("one outside", &square, vec![court(2500, 1500)], false),
+    ] {
+        let area = |r: &[Point]| {
+            let next = r.iter().cycle().skip(1);
+            let twice = r
+                .iter()
+                .zip(next)
+                .map(|(a, b)| f64::from(a.x) * f64::from(b.y) - f64::from(b.x) * f64::from(a.y));
+            (twice.take(r.len()).sum::<f64>() / 2.0).abs()
+        };
+        let whole = area(&ring(outer)) - holes.iter().map(|h| area(h)).sum::<f64>();
+        let m = build_buildings(&tile(ring(outer), holes, Some(10.0)), &s).unwrap();
+        assert_eq!((m.stats.polygons, m.stats.invalid), (usize::from(drawn), usize::from(!drawn)), "{name}");
+        let Some(part) = m.parts.first() else { continue };
+        let roof: f64 = m
+            .triangle_vertices()
+            .skip(part.first_index / 3)
+            .take(part.roof_triangles)
+            .map(|t| {
+                let [a, b, c] = t.map(|v| xy(&m, world_position(&m, &v)));
+                (b - a).perp_dot(c - a).abs() / 2.0
+            })
+            .sum();
+        assert!((roof / whole - 1.0).abs() < 1e-3, "{name}: {roof} of {whole}");
+    }
+}
 #[test]
 fn buffered_meshes_clip_to_their_tile_without_clamping_footprint_topology() {
     let t = tile(ring(&[(-100, 1000), (1000, 1000), (1000, 2000), (-100, 2000)]), Vec::new(), Some(10.0));
@@ -1188,7 +1239,9 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
     // The tile's one pier, mapped as a line, stands after them as a dock in three pieces, 24
     // triangles. Two flat roofs of 1 000 m² or more lie behind parapets, 164 triangles of their
     // inner faces, and five boxes of plant stand on them, 60. A wall the tile's edge cuts is cut
-    // before it is split in two, so it takes two triangles: the 51 cut ones had taken three.
+    // before it is split in two, so it takes two triangles: the 51 cut ones had taken three. Three houses
+    // over the tile's edges changed between hip and gable once their halves had to agree, one triangle
+    // more in walls and one less in roofs.
     assert_eq!(m.stats.piers, 3);
     assert_eq!((m.stats.parapets, m.stats.plant), (2, 5));
     assert_eq!(m.parts.iter().map(|p| p.plant_triangles).sum::<usize>(), 60);
@@ -1211,7 +1264,7 @@ fn kbos_fixture_mesh_counts_finite_vertices_and_anchor_measurement() {
             r + p.roof_triangles,
             f + p.floor_triangles
         )),
-        (2675, 1263, 0)
+        (2676, 1262, 0)
     );
     for part in &m.parts {
         assert_eq!(part.base_msl, 100.0);
@@ -1512,7 +1565,7 @@ fn a_tile_drawn_in_chunks_draws_every_chunk_in_place() {
 }
 #[test]
 fn nearest_admission_is_atomic_and_cannot_evict_a_nearer_tile() {
-    use crate::residency::make_room;
+    use vfs_world::residency::make_room;
     let k = |x| TileKey { x, ..key() };
     let residents = || [(k(10), 50, 9.0), (k(20), 50, 4.0)];
     assert_eq!(make_room(100, 100, k(1), 40, 1.0, residents()), Some(vec![k(10)]));
@@ -2933,9 +2986,10 @@ fn a_bridge_stands_clear_of_the_river_it_crosses() {
     assert!(!on_deck.is_empty() && on_deck.iter().all(|&h| h >= top - 1e-3), "{feet:?}");
 }
 
-/// A tile whose buildings leave room for only part of its bridge's deck keeps all it built: the
-/// deck stops where the triangles run out, counted as limited, and the buildings and the bridge's
-/// road stay (Antigravity's review: the first version let the limit fail the whole tile).
+/// A tile whose buildings leave room for only some of its bridges' decks keeps all it built: the
+/// decks stop where the triangles run out, counted as limited, and the buildings and the bridges'
+/// roads stay (Antigravity's review: the first version let the limit fail the whole tile). The
+/// buildings leave 8 192 triangles, so it takes 40 bridges.
 #[test]
 fn a_deck_past_the_tiles_triangles_stops_without_losing_the_tile() {
     let s = surface(10.0);
@@ -2959,20 +3013,25 @@ fn a_deck_past_the_tiles_triangles_stops_without_losing_the_tile() {
     let mut one = decode_tile(key(), "test", &[]).unwrap();
     tower(&mut one);
     let each = build_buildings(&one, &s).unwrap().triangles();
-    let towers = (MAX_TILE_TRIANGLES - 60) / each;
+    let towers = (MAX_TILE_TRIANGLES - 8_192) / each;
     let mut t = decode_tile(key(), "test", &[]).unwrap();
     for _ in 0..towers {
         tower(&mut t);
     }
-    // A river 2 000 units wide, some 900 m: its deck takes some 400 triangles.
+    // A river 2 000 units wide, some 900 m: a deck over it takes some 400 triangles.
     river(&mut t, (-64, 1000), (4160, 3000));
-    road(&mut t, "primary", &[(2048, 200), (2048, 3900)], Some("bridge"));
+    for i in 0..40 {
+        road(&mut t, "primary", &[(100 + 100 * i, 200), (100 + 100 * i, 3900)], Some("bridge"));
+    }
     let m = build_buildings(&t, &s).unwrap();
-    assert!(MAX_TILE_TRIANGLES - towers * each < 60 + each, "{each} triangles a tower");
     assert_eq!(m.stats.buildings, towers);
     assert!(m.stats.decks > 0 && m.stats.limited >= 1, "{:?}", m.stats);
-    assert!(m.triangles() <= MAX_TILE_TRIANGLES);
-    assert_eq!(m.road_stats.bridges, 1, "{:?}", m.road_stats);
+    assert!(
+        m.triangles() <= MAX_TILE_TRIANGLES && m.triangles() > MAX_TILE_TRIANGLES - 60,
+        "{}",
+        m.triangles()
+    );
+    assert_eq!(m.road_stats.bridges, 40, "{:?}", m.road_stats);
     assert!(m.roads.iter().any(|r| r.bridge()));
 }
 
@@ -3048,6 +3107,289 @@ fn a_tile_is_built_again_when_the_neighbour_its_bridge_reaches_arrives() {
     }
     assert_eq!(link.status().builds, 3, "{:?}", link.status());
     link.shutdown();
+}
+
+/// Beside an apron a building of the height nobody mapped is raised and dressed as a hangar, or as a
+/// terminal where it has a gate, and the same building 60 m off is left as it was.
+#[test]
+fn airport_buildings_are_raised_and_dressed_and_others_are_left_alone() {
+    let s = surface(10.0);
+    let build = |y: i32, gate: bool| {
+        // 100 by 40 m at Logan.
+        let at = [(1000, y), (1227, y), (1227, y + 91), (1000, y + 91)];
+        let mut t = tile(ring(&at), Vec::new(), Some(5.0));
+        let mut way = |class: &str, geometry| {
+            t.aeroways.push(VectorFeature {
+                id: None,
+                ordinal: 0,
+                extent: 4096,
+                geometry,
+                attributes: vfs_world::vector::Aeroway { class: Some(class.into()), reference: None },
+            });
+        };
+        let apron = ring(&[(900, 2000), (1400, 2000), (1400, 2500), (900, 2500)]);
+        way("apron", Geometry::Polygons(vec![Polygon { exterior: apron, holes: Vec::new() }]));
+        if gate {
+            way("gate", Geometry::Points(vec![Point { x: 1100, y: 2010 }]));
+        }
+        let m = build_buildings(&t, &s).unwrap();
+        (m.parts[0].height, m.vertices[0].facade(), (m.vertices[0].windows() * 63.0).round() as u8)
+    };
+    let (height, facade, windows) = build(1900, false);
+    assert!((height - (4.0 + 0.12 * 4000_f64.sqrt())).abs() < 0.05, "{height}");
+    assert_eq!((facade, windows), (crate::mesh::SPARSE, 0));
+    assert_eq!(build(1900, true), (12.0, crate::mesh::CURTAIN, 63));
+    // 60 m off the apron, 136 units: a low building as before, its windows a house's.
+    let (height, facade, windows) = build(1773, true);
+    assert_eq!((height, facade, windows), (5.0, crate::mesh::SPARSE, 13));
+}
+
+/// The two halves of a hangar over a tile's edge stand as tall as the whole's footprint says, not each
+/// as its own does.
+#[test]
+fn a_hangar_over_a_tiles_edge_looks_the_same_on_both_sides() {
+    let s = surface(10.0);
+    let half = |key: TileKey, at: [(i32, i32); 4]| {
+        let mut t = tile(ring(&at), Vec::new(), Some(5.0));
+        t.key = key;
+        t
+    };
+    let mut here = half(key(), [(3896, 1000), (4160, 1000), (4160, 1200), (3896, 1200)]);
+    let east = TileKey { x: key().x + 1, ..key() };
+    let mut next = half(east, [(-64, 1000), (600, 1000), (600, 1200), (-64, 1200)]);
+    next.aeroways.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(620, 900), (900, 900), (900, 1300), (620, 1300)]),
+            holes: Vec::new(),
+        }]),
+        attributes: vfs_world::vector::Aeroway { class: Some("apron".into()), reference: None },
+    });
+    let height = |a: &VectorTile, b: &VectorTile| {
+        build_scenery(a, &[b], &s, &[]).unwrap().parts.iter().map(|p| p.height).collect::<Vec<_>>()
+    };
+    // Its walls' and its roof's colours, whatever number each tile gives its half.
+    let mut looks = std::collections::BTreeSet::new();
+    for (mine, theirs) in (0..24).map(|i| (i, 100 - 3 * i)) {
+        (here.buildings[0].id, next.buildings[0].id) = (Some(mine), Some(theirs));
+        let colours = |a: &VectorTile, b: &VectorTile| {
+            let m = build_scenery(a, &[b], &s, &[]).unwrap();
+            let of = |up: bool| {
+                let zenith = m.centre.normalize().as_vec3();
+                let faces =
+                    m.vertices.iter().filter(|v| (glam::Vec3::from(v.normal()).dot(zenith) > 0.5) == up);
+                faces.map(|v| v.albedo().map(f32::to_bits)).collect::<std::collections::BTreeSet<_>>()
+            };
+            [of(false), of(true)]
+        };
+        let (a, b) = (colours(&here, &next), colours(&next, &here));
+        assert!(a[0] == b[0] && !a[1].is_disjoint(&b[1]), "{mine} and {theirs}: {a:?} {b:?}");
+        looks.insert(a);
+    }
+    assert!(looks.len() > 6, "{} looks", looks.len());
+    // 800 by 200 units at 0.441 m, 31 100 m², so 18 m, the tallest; by its own 7 800 m² the half here
+    // would stand 14.6 m tall.
+    let (a, b) = (height(&here, &next), height(&next, &here));
+    assert!(a.len() == 1 && b.len() == 1 && (a[0] - b[0]).abs() < 0.01 && a[0] > 17.9, "{a:?} {b:?}");
+}
+
+/// The looks of a tile's only building: whether its roof is pitched, its walls' colour, windows and
+/// facade, and its roof's colours, all by the bit.
+fn looks(m: &BuildingMesh) -> (usize, [BTreeSet<[u32; 4]>; 2]) {
+    let zenith = m.centre.normalize().as_vec3();
+    let of = |up: bool| {
+        let faces = m.vertices.iter().filter(|v| (glam::Vec3::from(v.normal()).dot(zenith) > 0.5) == up);
+        faces.map(|v| [v.albedo()[0], v.albedo()[1], v.albedo()[2], v.windows()].map(f32::to_bits)).collect()
+    };
+    (m.stats.pitched, [of(false), of(true)])
+}
+
+/// The two halves of a building over a tile's edge look alike, whatever number and place each tile gives
+/// its half: houses over each edge and over a corner, and a block with no corner near the edge.
+#[test]
+fn a_building_over_a_tiles_edge_looks_the_same_on_both_sides() {
+    let s = surface(10.0);
+    let built = |key: TileKey, by: [i32; 2], corners: [(i32, i32); 4], id: u64, height: f64| {
+        // Cut off 64 units past the tile's edges, as the map's own tiles are.
+        let at = corners.map(|(x, y)| ((x - by[0]).clamp(-64, 4160), (y - by[1]).clamp(-64, 4160)));
+        let mut t = tile(ring(&at), Vec::new(), Some(height));
+        (t.key, t.buildings[0].id) = (key, Some(id));
+        let number = crate::mesh::cut_seed(key, &ring(&at), 4096).unwrap();
+        (number, looks(&build_scenery(&t, &[], &s, &[]).unwrap()))
+    };
+    let beside = |x: u32, y: u32| TileKey { x: key().x + x, y: key().y + y, ..key() };
+    let square = |x: i32, y: i32, w: i32, h: i32| [(x, y), (x + w, y), (x + w, y + h), (x, y + h)];
+    // Its first corner, how far each of the 24 lies from the last, its sides and its height.
+    for (name, tiles, at, step, size, height) in [
+        ("east", &[[0, 0], [1, 0]][..], [4080, 500], [0, 90], [40, 24], 6.0),
+        ("south", &[[0, 0], [0, 1]], [500, 4085], [90, 0], [24, 40], 6.0),
+        ("corner", &[[0, 0], [1, 0], [0, 1], [1, 1]], [4070, 4083], [1, 0], [40, 24], 6.0),
+        ("block", &[[0, 0], [1, 0]], [3990, 500], [0, 90], [220, 60], 30.0),
+        ("block south", &[[0, 0], [0, 1]], [500, 3990], [90, 0], [60, 220], 30.0),
+    ] {
+        let mut seen = BTreeSet::new();
+        for i in 0..24 {
+            let drawn: Vec<_> = tiles
+                .iter()
+                .enumerate()
+                .map(|(n, &[x, y])| {
+                    let by = [4096 * x as i32, 4096 * y as i32];
+                    let whole = square(at[0] + i * step[0], at[1] + i * step[1], size[0], size[1]);
+                    built(beside(x, y), by, whole, 1003 * n as u64 + 7 * i as u64, height)
+                })
+                .collect();
+            let (number, whole) = &drawn[0];
+            for (other, half) in &drawn[1..] {
+                assert_eq!((number, whole.0), (other, half.0), "{name} {i}");
+                for (a, b) in whole.1.iter().zip(&half.1) {
+                    assert!(!a.is_disjoint(b), "{name} {i}: {a:?} {b:?}");
+                }
+            }
+            seen.insert(whole.1.clone());
+        }
+        assert!(seen.len() > 5, "{name}: {} looks", seen.len());
+    }
+}
+
+/// A building that no edge cuts goes by its feature's number, and not by its place.
+#[test]
+fn a_building_within_its_tile_keeps_its_looks() {
+    let ring = |x: i32| ring(&[(x, 1000), (x + 40, 1000), (x + 40, 1024), (x, 1024)]);
+    let seed = |x: i32| crate::mesh::cut_seed(key(), &ring(x), 4096);
+    assert_eq!([0, 1, 2000, 4055].map(seed), [None; 4]);
+    assert!([-1, -39, 4056, 4095].map(seed).iter().all(Option::is_some));
+    // The map's east edge is its west one.
+    let last = TileKey { z: 14, x: (1 << 14) - 1, y: 5000 };
+    let over = crate::mesh::cut_seed(last, &ring(4080), 4096);
+    assert_eq!(over, crate::mesh::cut_seed(TileKey { x: 0, ..last }, &ring(-16), 4096));
+}
+
+/// A tile is built again when a neighbour with an apron arrives, as its buildings may be the airport's
+/// (airside.rs), and not when one without does: a city would be built over and over as it streams in.
+#[test]
+fn a_tile_is_built_again_when_a_neighbour_with_an_apron_arrives() {
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(10.0)))).unwrap();
+    let built = |link: &SceneryLink| {
+        let now = Instant::now();
+        while link.status().pending > 0 {
+            assert!(now.elapsed() < Duration::from_secs(15), "{:?}", link.status());
+            let _ = link.poll();
+            std::thread::yield_now();
+        }
+        link.status().builds
+    };
+    // 40 m square, its wall 9 m from the tile's eastern edge.
+    let shed = tile(ring(&[(3985, 1000), (4076, 1000), (4076, 1091), (3985, 1091)]), Vec::new(), Some(9.0));
+    let shed = Arc::new(shed);
+    let beside = |east: i32, class: &str| {
+        let next = TileKey { x: (key().x as i32 + east) as u32, ..key() };
+        let mut next = decode_tile(next, "test", &[]).unwrap();
+        next.aeroways.push(VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon {
+                exterior: ring(&[(10, 900), (400, 900), (400, 1200), (10, 1200)]),
+                holes: Vec::new(),
+            }]),
+            attributes: vfs_world::vector::Aeroway { class: Some(class.into()), reference: None },
+        });
+        Arc::new(next)
+    };
+    link.want([Arc::clone(&shed)]).unwrap();
+    let first = await_mesh(&link, |m| m.key == key());
+    assert_eq!((built(&link), first.vertices[0].facade()), (1, crate::mesh::PUNCHED));
+    let west = beside(-1, "taxiway");
+    link.want([Arc::clone(&shed), Arc::clone(&west)]).unwrap();
+    await_mesh(&link, |m| m.key == west.key);
+    assert_eq!(built(&link), 2, "a neighbour without an apron");
+    let east = beside(1, "apron");
+    link.want([Arc::clone(&shed), west, east]).unwrap();
+    let again = await_mesh(&link, |m| m.key == key());
+    assert_eq!((again.vertices[0].facade(), again.vertices[0].windows()), (crate::mesh::SPARSE, 0.0));
+    assert_eq!(built(&link), 4, "the apron's tile, and this one again");
+    // Another apron, over the western edge and far from it, doesn't change what it is.
+    let farther = beside(-1, "apron");
+    let east = beside(1, "apron");
+    link.want([Arc::clone(&shed), Arc::clone(&farther), Arc::clone(&east)]).unwrap();
+    assert_eq!(built(&link), 6, "the two that are new, and no more");
+    // A neighbour nobody wants any more is let go of, though this tile was judged beside it.
+    let gone = Arc::downgrade(&farther);
+    drop(farther);
+    link.want([shed, east]).unwrap();
+    let now = Instant::now();
+    while gone.upgrade().is_some() {
+        assert!(now.elapsed() < Duration::from_secs(15), "a neighbour kept");
+        let _ = link.poll();
+        std::thread::yield_now();
+    }
+    assert_eq!(built(&link), 6);
+    link.shutdown();
+}
+
+/// The end of a long shed in this tile, 33 by 12 m with the strip past the edge, would have a house's
+/// pitched roof by itself. Beside an apron it's flat, like the rest of it over the edge.
+#[test]
+fn no_airport_building_gets_a_pitched_roof() {
+    let s = surface(10.0);
+    let mut here =
+        tile(ring(&[(4085, 1000), (4160, 1000), (4160, 1027), (4085, 1027)]), Vec::new(), Some(5.0));
+    let mut next = tile(ring(&[(-11, 1000), (147, 1000), (147, 1027), (-11, 1027)]), Vec::new(), Some(5.0));
+    next.key = TileKey { x: key().x + 1, ..key() };
+    let pitched = |a: &VectorTile, b: &VectorTile| {
+        let m = build_scenery(a, &[b], &s, &[]).unwrap();
+        (m.airside.len(), m.stats.pitched)
+    };
+    assert_eq!([pitched(&here, &next), pitched(&next, &here)], [(0, 1), (0, 0)]);
+    let apron = ring(&[(3700, 900), (4080, 900), (4080, 1200), (3700, 1200)]);
+    here.aeroways.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon { exterior: apron, holes: Vec::new() }]),
+        attributes: vfs_world::vector::Aeroway { class: Some("apron".into()), reference: None },
+    });
+    assert_eq!([pitched(&here, &next), pitched(&next, &here)], [(1, 0); 2]);
+}
+
+/// The tile with the apron is built again when a neighbour without one brings the rest of its building:
+/// 10 m of a hangar beside the apron and 60 m over the edge, or a terminal by the gate over there.
+#[test]
+fn an_aprons_own_tile_is_built_again_when_the_rest_of_its_building_arrives() {
+    let way = |t: &mut VectorTile, class: &str, geometry| {
+        let attributes = vfs_world::vector::Aeroway { class: Some(class.into()), reference: None };
+        t.aeroways.push(VectorFeature { id: None, ordinal: 0, extent: 4096, geometry, attributes });
+    };
+    for (gate, dressed) in [(false, 4.0 + 0.12 * 2800_f64.sqrt()), (true, 12.0)] {
+        let link = SceneryLink::new(Arc::new(WorldTerrain::new(surface(10.0)))).unwrap();
+        // 0.441 m a unit: 40 m tall on the map, 23 units of it here and 136 there.
+        let mut here =
+            tile(ring(&[(4073, 1000), (4160, 1000), (4160, 1091), (4073, 1091)]), Vec::new(), Some(5.0));
+        let apron = ring(&[(3700, 900), (4060, 900), (4060, 1200), (3700, 1200)]);
+        way(&mut here, "apron", Geometry::Polygons(vec![Polygon { exterior: apron, holes: Vec::new() }]));
+        let mut there =
+            tile(ring(&[(-64, 1000), (136, 1000), (136, 1091), (-64, 1091)]), Vec::new(), Some(5.0));
+        there.key = TileKey { x: key().x + 1, ..key() };
+        if gate {
+            way(&mut there, "gate", Geometry::Points(vec![Point { x: 150, y: 1040 }]));
+        }
+        let (here, there) = (Arc::new(here), Arc::new(there));
+        link.want([Arc::clone(&here)]).unwrap();
+        let alone = await_mesh(&link, |m| m.key == key());
+        assert_eq!(alone.parts[0].height, 5.0, "10 m by itself is a shed");
+        link.want([here, Arc::clone(&there)]).unwrap();
+        let mut heights = BTreeMap::new();
+        while heights.len() < 2 {
+            let m = await_mesh(&link, |_| true);
+            heights.insert(m.key, m.parts[0].height);
+        }
+        for height in heights.values() {
+            assert!((height - dressed).abs() < 0.05, "gate {gate}: {heights:?}, not {dressed}");
+        }
+        link.shutdown();
+    }
 }
 
 #[test]
@@ -5397,6 +5739,11 @@ fn a_far_coast_may_be_long_and_its_islands_may_touch_it() {
     // A near tile's water keeps the strict rules: the touching island is refused, the long coast
     // is over its limit.
     assert_eq!(build_buildings(&coast(key(), 200), &s).unwrap().stats.invalid, 1);
+    // A building in the tile, whose own courtyards may touch it, doesn't change that.
+    let mut built = coast(key(), 200);
+    built.buildings = square().buildings;
+    let m = build_buildings(&built, &s).unwrap();
+    assert_eq!((m.stats.polygons, m.stats.invalid), (1, 1));
     assert_eq!(build_buildings(&coast(key(), 3000), &s).unwrap().stats.limited, 1);
 }
 
@@ -5413,10 +5760,10 @@ fn the_far_sea_stands_ahead_of_every_building_for_room() {
     // With the budget full, the far sea's tile displaces a building tile 1 km off, and the building
     // tile can't displace it back.
     assert_eq!(
-        crate::residency::make_room(100, 100, far, 10, far_d, [(other, 100, near_d)]),
+        vfs_world::residency::make_room(100, 100, far, 10, far_d, [(other, 100, near_d)]),
         Some(vec![other])
     );
-    assert_eq!(crate::residency::make_room(100, 100, other, 10, near_d, [(far, 100, far_d)]), None);
+    assert_eq!(vfs_world::residency::make_room(100, 100, other, 10, near_d, [(far, 100, far_d)]), None);
 }
 
 /// While the ground is arriving, a tile on its own contact-zoom raster is built at once, and a
@@ -6512,4 +6859,591 @@ fn tree_shadow_keeps_depth_only_when_no_broadleaf_thins() {
     assert_eq!(check(100.0), (false, true));
     // High-elevation conifer-only wood (1 600 m, no water): depth-only in both July and November.
     assert_eq!(check(1600.0), (false, false));
+}
+
+/// The z14 tiles cached under `root`, as `VFS_CACHE/openfreemap/v1/<version>/14` holds them.
+fn cached_tiles(root: &str) -> Vec<Arc<VectorTile>> {
+    let mut tiles = Vec::new();
+    for x in std::fs::read_dir(root).unwrap().flatten() {
+        let Ok(tx) = x.file_name().to_string_lossy().parse::<u32>() else { continue };
+        for y in std::fs::read_dir(x.path()).unwrap().flatten() {
+            let name = y.file_name().to_string_lossy().into_owned();
+            let Some(Ok(ty)) = name.strip_suffix(".vft").map(str::parse::<u32>) else { continue };
+            let bytes = std::fs::read(y.path()).unwrap();
+            let n = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+            let key = TileKey { z: 14, x: tx, y: ty };
+            tiles.push(Arc::new(decode_tile(key, "cached", &bytes[4 + n..]).unwrap()));
+        }
+    }
+    tiles.sort_by_key(|t| t.key);
+    tiles
+}
+
+/// Sorts tiles from their middle outwards, as they arrive around an airport.
+fn from_the_middle(tiles: &mut [Arc<VectorTile>]) {
+    let count = tiles.len() as i64;
+    let middle = |of: fn(TileKey) -> u32| tiles.iter().map(|t| i64::from(of(t.key))).sum::<i64>() / count;
+    let (x, y) = (middle(|k| k.x), middle(|k| k.y));
+    tiles.sort_by_key(|t| ((i64::from(t.key.x) - x).pow(2) + (i64::from(t.key.y) - y).pow(2), t.key));
+}
+
+/// Waits until the worker has nothing left to build, handing over each mesh it made.
+fn settled(link: &SceneryLink, mut mesh: impl FnMut(BuildingMesh)) {
+    loop {
+        // Asked before the meshes are taken, so that the last one is.
+        let done = link.status().pending == 0;
+        while let Some(ready) = link.poll() {
+            mesh(ready.result.unwrap());
+        }
+        if done {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// Gates A10 to A12 of docs/design/m8-airport-buildings.md, at each airport of `VFS_AIRPORTS` ("KBOS=dir
+/// KJAC=dir", each a folder as `cached_tiles` reads it), into `VFS_AIRPORTS_OUT`: how every piece of an
+/// airport building was drawn, for the judge to pair up; whether every tile ends with the buildings it
+/// has with all tiles at hand, whichever order they come in; and how many builds that took.
+#[test]
+#[ignore = "reads local tile caches"]
+fn airport_buildings_in_any_order_of_arrival() {
+    use std::fmt::Write as _;
+    let (Ok(airports), Ok(out)) = (std::env::var("VFS_AIRPORTS"), std::env::var("VFS_AIRPORTS_OUT")) else {
+        panic!("set VFS_AIRPORTS and VFS_AIRPORTS_OUT");
+    };
+    let s = surface(5.0);
+    let mut text = String::new();
+    for airport in airports.split_whitespace() {
+        let (name, root) = airport.split_once('=').unwrap();
+        let mut tiles = cached_tiles(root);
+        let mut whole = BTreeMap::new();
+        for t in &tiles {
+            let around: Vec<&VectorTile> = t
+                .key
+                .neighbours()
+                .filter_map(|k| tiles.iter().find(|o| o.key == k).map(|o| o.as_ref()))
+                .collect();
+            let m = build_scenery(t, &around, &s, &[]).unwrap();
+            for part in &m.parts {
+                let index = t.buildings.iter().position(|f| f.ordinal == part.ordinal).unwrap();
+                let Some(found) = m.airside.get(&(index, part.polygon)) else { continue };
+                let Geometry::Polygons(polygons) = &t.buildings[index].geometry else { unreachable!() };
+                let p = polygons[part.polygon].exterior[0];
+                let element = |i: usize| &m.vertices[if m.indices.is_empty() { i } else { m.indices.at(i) }];
+                let (roof, plant) = (part.first_index, 3 * part.plant_triangles);
+                let wall = part.first_index + 3 * (part.roof_triangles + part.floor_triangles);
+                writeln!(
+                    text,
+                    "piece {name} {} {} {} {} {:?} {:.3} roof {:?} wall {:?} facade {} windows {:.2} plant {plant}",
+                    t.key.x,
+                    t.key.y,
+                    p.x,
+                    p.y,
+                    found.kind,
+                    part.height,
+                    &element(roof).albedo[..3],
+                    &element(wall).albedo[..3],
+                    element(wall).facade(),
+                    element(wall).windows(),
+                )
+                .unwrap();
+            }
+            whole.insert(t.key, m.airside);
+        }
+        from_the_middle(&mut tiles);
+        for order in 0..6_u64 {
+            if order > 0 {
+                let place = |k: TileKey| {
+                    let mut h = std::hash::DefaultHasher::new();
+                    std::hash::Hash::hash(&(order, k), &mut h);
+                    std::hash::Hasher::finish(&h)
+                };
+                tiles.sort_by_key(|t| (place(t.key), t.key));
+            }
+            let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();
+            let mut drawn = BTreeMap::new();
+            for n in 1..=tiles.len() {
+                link.want(tiles[..n].iter().cloned()).unwrap();
+                settled(&link, |m| {
+                    drawn.insert(m.key, m.airside);
+                });
+            }
+            let wrong: Vec<_> =
+                whole.iter().filter(|(k, a)| drawn.get(k) != Some(a)).map(|(k, _)| k).collect();
+            let (builds, kind) =
+                (link.status().builds, if order == 0 { "from the middle" } else { "shuffled" });
+            writeln!(text, "order {name} {kind} tiles {} builds {builds} wrong {wrong:?}", tiles.len())
+                .unwrap();
+            link.shutdown();
+        }
+    }
+    std::fs::write(out, text).unwrap();
+}
+
+/// Every cached z14 tile's mesh, for comparing two versions of the mesher: a line of digests a tile,
+/// and under it, for a tile named in `VFS_MESH_TRIANGLES` ("x-y x-y"), every triangle's digest and
+/// where it lies in the tile. From `VFS_TILE_DIR` as `measure_the_cached_tiles` reads it, into
+/// `VFS_MESH_OUT`. Flat ground at 5 m, so that the sea stays out of it.
+#[test]
+#[ignore = "reads a local tile cache"]
+fn dump_the_cached_tiles_meshes() {
+    use std::{fmt::Write as _, hash::Hasher as _};
+    let (Ok(root), Ok(out)) = (std::env::var("VFS_TILE_DIR"), std::env::var("VFS_MESH_OUT")) else {
+        panic!("set VFS_TILE_DIR and VFS_MESH_OUT");
+    };
+    let digest = |bytes: &[u8]| {
+        let mut h = std::hash::DefaultHasher::new();
+        h.write(bytes);
+        h.finish()
+    };
+    let named = std::env::var("VFS_MESH_TRIANGLES").unwrap_or_default();
+    let s = surface(5.0);
+    let tiles: BTreeMap<_, _> = cached_tiles(&root).into_iter().map(|t| ((t.key.x, t.key.y), t)).collect();
+    let mut text = String::new();
+    for (&(x, y), tile) in &tiles {
+        let around: Vec<&VectorTile> =
+            tile.key.neighbours().filter_map(|k| tiles.get(&(k.x, k.y)).map(|t| t.as_ref())).collect();
+        let tile = tile.as_ref();
+        // The aprons in it and in the tiles around it.
+        let aprons = std::iter::once(tile)
+            .chain(around.iter().copied())
+            .flat_map(|t| &t.aeroways)
+            .filter(|a| a.attributes.class.as_deref() == Some("apron"))
+            .count();
+        for detail in [crate::mesh::Detail::Near, crate::mesh::Detail::Far] {
+            let m = crate::mesh::build_scenery_at(tile, &around, &s, &[], detail).unwrap();
+            writeln!(
+                text,
+                "tile {x}-{y} {detail:?} aprons {aprons} vertices {:016x} indices {:016x} lamps {:016x} trees \
+                 {:016x} roads {:016x} parts {} triangles {} bytes {} limited {}",
+                digest(bytemuck::cast_slice(&m.vertices)),
+                digest(m.indices.as_bytes()),
+                digest(bytemuck::cast_slice(&m.lamps)),
+                digest(bytemuck::cast_slice(&m.trees)),
+                digest(bytemuck::cast_slice(&m.roads)),
+                m.parts.len(),
+                m.triangles(),
+                m.gpu_bytes(),
+                m.stats.limited,
+            )
+            .unwrap();
+            if detail == crate::mesh::Detail::Near && named.split(' ').any(|t| t == format!("{x}-{y}")) {
+                for t in m.triangle_vertices() {
+                    let at = t.map(|v| xy(&m, world_position(&m, &v))).into_iter().sum::<DVec2>() / 3.0;
+                    let id = digest(bytemuck::cast_slice(&t));
+                    writeln!(text, "t {x}-{y} {id:016x} {:.1} {:.1}", at.x, at.y).unwrap();
+                }
+            }
+        }
+    }
+    std::fs::write(out, text).unwrap();
+}
+
+/// How every building of the cached z14 tiles is drawn, for the gates of docs/design/m8-cut-buildings.md:
+/// a line a building with its tile, feature and polygon, whether it's an airport's, its triangles and
+/// their digest, whether its roof is pitched, and its colours, facade and windows; and a line a tile.
+/// From `VFS_TILE_DIR` as `measure_the_cached_tiles` reads it, into `VFS_LOOKS_OUT`.
+#[test]
+#[ignore = "reads a local tile cache"]
+fn dump_every_buildings_looks() {
+    use std::{fmt::Write as _, hash::Hasher as _};
+    let (Ok(root), Ok(out)) = (std::env::var("VFS_TILE_DIR"), std::env::var("VFS_LOOKS_OUT")) else {
+        panic!("set VFS_TILE_DIR and VFS_LOOKS_OUT");
+    };
+    let s = surface(5.0);
+    let tiles: BTreeMap<_, _> = cached_tiles(&root).into_iter().map(|t| (t.key, t)).collect();
+    let (mut text, mut took) = (String::new(), 0);
+    for (key, t) in &tiles {
+        let around: Vec<&VectorTile> =
+            key.neighbours().filter_map(|k| tiles.get(&k).map(|t| t.as_ref())).collect();
+        let m = build_scenery(t, &around, &s, &[]).unwrap();
+        took += m.build_micros;
+        let (x, y, zenith) = (key.x, key.y, m.centre.normalize().as_vec3());
+        writeln!(text, "tile {x} {y} triangles {} limited {}", m.triangles(), m.stats.limited).unwrap();
+        for part in &m.parts {
+            let index = t.buildings.iter().position(|f| f.ordinal == part.ordinal).unwrap();
+            let element = |i: usize| &m.vertices[if m.indices.is_empty() { i } else { m.indices.at(i) }];
+            let first = part.first_index;
+            let own = 3 * (part.roof_triangles + part.floor_triangles + part.wall_triangles);
+            let count = own + 3 * part.plant_triangles;
+            let mut h = std::hash::DefaultHasher::new();
+            (first..first + count).for_each(|i| h.write(bytemuck::bytes_of(element(i))));
+            // By how each face lies: a pitched roof's gables are walls, and come in among its slopes.
+            let up = |i: usize| glam::Vec3::from(element(i).normal()).dot(zenith);
+            let pitched = (first..first + own).any(|i| (0.3..0.995).contains(&up(i)));
+            let colour = |of: &dyn Fn(f32) -> bool| {
+                (first..first + own).find(|&i| of(up(i))).map_or("none".into(), |i| {
+                    let [r, g, b, _] = element(i).albedo;
+                    format!("{r:02x}{g:02x}{b:02x}")
+                })
+            };
+            writeln!(
+                text,
+                "b {x} {y} {} {} {} {} {:016x} {pitched} {} {} {} {:.2}",
+                part.ordinal,
+                part.polygon,
+                m.airside.contains_key(&(index, part.polygon)),
+                count / 3,
+                h.finish(),
+                colour(&|up| up >= 0.3),
+                colour(&|up| up.abs() < 0.3),
+                element(first).facade(),
+                element(first).windows(),
+            )
+            .unwrap();
+        }
+    }
+    writeln!(text, "took {took} us").unwrap();
+    std::fs::write(out, text).unwrap();
+}
+
+/// What each cached z14 tile of `VFS_TILE_DIR` draws and leaves out for want of room, into
+/// `VFS_FULL_OUT`, for the gates of docs/design/m8-full-tiles.md: a line a mesh with its counts, and
+/// the counts of the same tile without its buildings; then a line for each building part drawn
+/// (`d`) and each left out that a tile with room draws (`o`), with the ground it stands on, m^2, an
+/// airport building's the whole's, its box in the tile's 4 096ths, the height it starts at and its
+/// top's. Flat ground at 5 m.
+#[test]
+#[ignore = "reads a local tile cache"]
+fn list_what_the_cached_tiles_leave_out() {
+    use std::fmt::Write as _;
+    let (Ok(root), Ok(out)) = (std::env::var("VFS_TILE_DIR"), std::env::var("VFS_FULL_OUT")) else {
+        panic!("set VFS_TILE_DIR and VFS_FULL_OUT");
+    };
+    let s = surface(5.0);
+    let tiles: BTreeMap<_, _> = cached_tiles(&root).into_iter().map(|t| (t.key, t)).collect();
+    let mut text = String::new();
+    for (mut bare, (key, tile)) in cached_tiles(&root).into_iter().zip(&tiles) {
+        let around: Vec<&VectorTile> =
+            key.neighbours().filter_map(|k| tiles.get(&k).map(|t| t.as_ref())).collect();
+        let build =
+            |t: &VectorTile, detail| crate::mesh::build_scenery_at(t, &around, &s, &[], detail).unwrap();
+        let name = format!("{}-{}", key.x, key.y);
+        let bare = Arc::get_mut(&mut bare).unwrap();
+        let buildings = std::mem::take(&mut bare.buildings);
+        let details = [crate::mesh::Detail::Near, crate::mesh::Detail::Far];
+        let meshes = details.map(|d| build(tile, d));
+        // In runs of 500 parts nothing is short of room.
+        let mut drawable = [(); 2].map(|()| BTreeMap::new());
+        for mut f in buildings.into_iter().filter(|_| meshes.iter().any(|m| m.stats.limited > 0)) {
+            let Geometry::Polygons(polygons) = &mut f.geometry else { continue };
+            let mut polygons = std::mem::take(polygons);
+            let mut few = decode_tile(*key, "run", &[]).unwrap();
+            few.buildings.push(f);
+            let mut first = 0;
+            while !polygons.is_empty() {
+                let run: Vec<_> = polygons.drain(..polygons.len().min(500)).collect();
+                let count = run.len();
+                few.buildings[0].geometry = Geometry::Polygons(run);
+                for (detail, drawable) in details.into_iter().zip(&mut drawable) {
+                    let m = build(&few, detail);
+                    assert_eq!(m.stats.limited, 0);
+                    drawable.extend(
+                        m.parts.iter().map(|p| ((p.ordinal, first + p.polygon), (p.min_height, p.height))),
+                    );
+                }
+                first += count;
+            }
+        }
+        for ((detail, m), drawable) in details.into_iter().zip(&meshes).zip(&drawable) {
+            let b = build(bare, detail);
+            let triangles: usize = (m.parts.iter())
+                .map(|p| p.roof_triangles + p.floor_triangles + p.wall_triangles + p.plant_triangles)
+                .sum();
+            writeln!(
+                text,
+                "mesh {name} {detail:?} parts {} invalid {} limited {} triangles {} buildings {triangles} water {} {} \
+                 quays {} {} piers {} {} decks {} {}",
+                m.parts.len(),
+                m.stats.invalid,
+                m.stats.limited,
+                m.triangles(),
+                m.stats.water,
+                b.stats.water,
+                m.stats.quays,
+                b.stats.quays,
+                m.stats.piers,
+                b.stats.piers,
+                m.stats.decks,
+                b.stats.decks,
+            )
+            .unwrap();
+            let drawn: BTreeMap<_, _> =
+                m.parts.iter().map(|p| ((p.ordinal, p.polygon), (p.min_height, p.height))).collect();
+            let metres = 40_075_016.686 * crate::mesh::geo(*key, DVec2::splat(0.5), 1).0.cos() / 16384.0;
+            for (index, f) in tile.buildings.iter().enumerate() {
+                let Geometry::Polygons(polygons) = &f.geometry else { continue };
+                for (part, p) in polygons.iter().enumerate() {
+                    let at = (f.ordinal, part);
+                    let (what, (starts, top)) = match (drawn.get(&at), drawable.get(&at)) {
+                        (Some(&heights), _) => ('d', heights),
+                        (None, Some(&heights)) => ('o', heights),
+                        (None, None) => continue,
+                    };
+                    let ring = |r: &Vec<Point>| -> f64 {
+                        (r.iter().zip(r.iter().cycle().skip(1)))
+                            .map(|(a, b)| f64::from(a.x) * f64::from(b.y) - f64::from(b.x) * f64::from(a.y))
+                            .sum::<f64>()
+                            .abs()
+                            / 2.0
+                    };
+                    let units = ring(&p.exterior) - p.holes.iter().map(ring).sum::<f64>();
+                    let own = units * (metres / f64::from(f.extent)).powi(2);
+                    let ground = m.airside.get(&(index, part)).map_or(own, |a| a.area_m2);
+                    let to = |v: i32| i64::from(v) * 4096 / i64::from(f.extent);
+                    let (xs, ys) =
+                        (|| p.exterior.iter().map(|p| to(p.x)), || p.exterior.iter().map(|p| to(p.y)));
+                    let [x0, x1] = [xs().min().unwrap(), xs().max().unwrap()];
+                    let [y0, y1] = [ys().min().unwrap(), ys().max().unwrap()];
+                    writeln!(
+                        text,
+                        "{what} {name} {detail:?} {}-{part} {ground:.4} {x0} {y0} {x1} {y1} {starts} {top}",
+                        f.ordinal
+                    )
+                    .unwrap();
+                }
+            }
+        }
+    }
+    std::fs::write(out, text).unwrap();
+}
+
+/// How long the cached z14 tiles of `VFS_TILE_DIR` take to mesh, the least of five rounds, and how many
+/// builds the worker makes of them, arriving all at once and one by one from the middle outwards, each
+/// settled before the next. For comparing two versions.
+#[test]
+#[ignore = "reads a local tile cache, and times it: in release, with nothing else running"]
+fn time_and_count_the_cached_tiles_builds() {
+    let root = std::env::var("VFS_TILE_DIR").expect("set VFS_TILE_DIR");
+    let mut tiles = cached_tiles(&root);
+    from_the_middle(&mut tiles);
+    let s = surface(5.0);
+    let round = || {
+        let now = Instant::now();
+        for t in &tiles {
+            let around: Vec<&VectorTile> = t
+                .key
+                .neighbours()
+                .filter_map(|k| tiles.iter().find(|o| o.key == k).map(|o| o.as_ref()))
+                .collect();
+            std::hint::black_box(build_scenery(t, &around, &s, &[]).unwrap());
+        }
+        now.elapsed()
+    };
+    let rounds: Vec<Duration> = (0..5).map(|_| round()).collect();
+    eprintln!(
+        "{} tiles, meshed in {:?} at least, rounds {rounds:?}",
+        tiles.len(),
+        rounds.iter().min().unwrap()
+    );
+    let settle = |link: &SceneryLink| {
+        settled(link, |_| ());
+        link.status().builds
+    };
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();
+    link.want(tiles.iter().cloned()).unwrap();
+    eprintln!("all at once: {} builds", settle(&link));
+    link.shutdown();
+    let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();
+    for n in 1..=tiles.len() {
+        link.want(tiles[..n].iter().cloned()).unwrap();
+        settle(&link);
+    }
+    eprintln!("one by one: {} builds", settle(&link));
+    link.shutdown();
+}
+
+/// A tile of `houses` round sheds of some 80 m² each, then one hall of 40 000 m², last in the map's
+/// order, and a pond.
+fn crowded(houses: usize) -> VectorTile {
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    let mut building = |exterior: Vec<Point>| {
+        t.buildings.push(VectorFeature {
+            id: None,
+            ordinal: t.buildings.len() as u32,
+            extent: 4096,
+            geometry: Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]),
+            attributes: Building { render_height: Some(8.0), ..Building::default() },
+        });
+    };
+    for i in 0..houses {
+        let (x, y) = (100 + 30 * (i % 100) as i32, 100 + 30 * (i / 100) as i32);
+        building(
+            (0..32)
+                .map(|k| {
+                    let a = f64::from(k) * std::f64::consts::TAU / 32.0;
+                    Point { x: x + (11.0 * a.cos()).round() as i32, y: y - (11.0 * a.sin()).round() as i32 }
+                })
+                .collect(),
+        );
+    }
+    building(ring(&[(3300, 3300), (3700, 3300), (3700, 3700), (3300, 3700)]));
+    river(&mut t, (3300, 200), (3900, 900));
+    t
+}
+
+/// The smallest is by volume: a slim tower outlasts the sheds round it that cover more ground, and
+/// the podium under a tower outlasts them too, small as it is (docs/design/m8-full-tiles.md).
+#[test]
+fn a_full_tile_keeps_its_slim_towers_and_what_they_stand_on() {
+    let s = surface(10.0);
+    let mut t = crowded(6000);
+    let first = t.buildings.len() as u32;
+    let mut square = |(x, y): (i32, i32), half: i32, from: f64, to: f64| {
+        let at = [(-half, -half), (half, -half), (half, half), (-half, half)].map(|(i, j)| (x + i, y + j));
+        let mut b = tile(ring(&at), Vec::new(), Some(to)).buildings.remove(0);
+        b.ordinal = t.buildings.len() as u32;
+        b.attributes.render_min_height = Some(from);
+        t.buildings.push(b);
+    };
+    // A tower of some 30 m² and 60 m; a podium of 54 m² and 5 m with such a tower on it, listed
+    // after it; and a shed of the podium's own size.
+    square((3300, 2000), 6, 0.0, 60.0);
+    square((3400, 2000), 6, 5.0, 60.0);
+    square((3400, 2000), 8, 0.0, 5.0);
+    square((3500, 2000), 8, 0.0, 5.0);
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(m.stats.limited > 1000 && m.stats.invalid == 0, "{:?}", m.stats);
+    let kept: Vec<u32> =
+        m.parts.iter().map(|p| p.ordinal).filter(|&o| o >= first).map(|o| o - first).collect();
+    assert_eq!(kept, [0, 1, 2]);
+    assert!(m.parts.iter().any(|p| p.ordinal < first - 1), "no shed is left");
+
+    // Nothing but podiums with towers on them, all alike, a wider roof on each tower. There's room
+    // for no roof and not for every tower, and none is left hanging.
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    for i in 0..6000 {
+        let (x, y) = (50 + 50 * (i % 80), 50 + 50 * (i / 80));
+        for (half, from, to) in [(9, 40.0, 44.0), (6, 5.0, 40.0), (8, 0.0, 5.0)] {
+            let at =
+                [(-half, -half), (half, -half), (half, half), (-half, half)].map(|(i, j)| (x + i, y + j));
+            let mut b = tile(ring(&at), Vec::new(), Some(to)).buildings.remove(0);
+            b.ordinal = t.buildings.len() as u32;
+            b.attributes.render_min_height = Some(from);
+            t.buildings.push(b);
+        }
+    }
+    let m = build_buildings(&t, &s).unwrap();
+    let drawn: std::collections::BTreeSet<u32> = m.parts.iter().map(|p| p.ordinal).collect();
+    assert!((6100..11_900).contains(&m.stats.limited) && m.stats.invalid == 0, "{:?}", m.stats);
+    for o in &drawn {
+        assert!(o % 3 == 2 || drawn.contains(&(o + 1)), "{o} hangs");
+    }
+}
+
+#[test]
+fn a_leaning_stack_in_a_full_tile_does_not_hang() {
+    let s = surface(10.0);
+    let mut t = decode_tile(key(), "test", &[]).unwrap();
+    for i in 0..6000 {
+        let (x, y) = (50 + 50 * (i % 80), 50 + 50 * (i / 80));
+        // The top, the middle and the base, each one's middle in the next one's box and not in the last's.
+        for (x0, x1, half, from, to) in
+            [(16, 26, 5, 40.0, 100.0), (8, 22, 7, 5.0, 40.0), (0, 20, 10, 0.0, 5.0)]
+        {
+            let at = [(x + x0, y - half), (x + x1, y - half), (x + x1, y + half), (x + x0, y + half)];
+            let mut b = tile(ring(&at), Vec::new(), Some(to)).buildings.remove(0);
+            b.ordinal = t.buildings.len() as u32;
+            b.attributes.render_min_height = Some(from);
+            t.buildings.push(b);
+        }
+    }
+    let m = build_buildings(&t, &s).unwrap();
+    let drawn: std::collections::BTreeSet<u32> = m.parts.iter().map(|p| p.ordinal).collect();
+    let hang = drawn.iter().filter(|&&o| o % 3 != 2 && !drawn.contains(&(o + 1))).count();
+    println!("limited {}, drawn {}, hanging {hang}", m.stats.limited, drawn.len());
+    assert_eq!(hang, 0);
+}
+
+/// A full tile keeps the buildings its edges cut, however small, and what carries one: the tile beyond
+/// may have room for its half.
+#[test]
+fn a_full_tile_keeps_what_its_edges_cut() {
+    let s = surface(10.0);
+    let mut t = crowded(6000);
+    let first = t.buildings.len() as u32;
+    let mut square = |(x, y): (i32, i32), half: i32, from: f64, to: f64| {
+        let at = [(-half, -half), (half, -half), (half, half), (-half, half)].map(|(i, j)| (x + i, y + j));
+        let mut b = tile(ring(&at), Vec::new(), Some(to)).buildings.remove(0);
+        b.ordinal = t.buildings.len() as u32;
+        b.attributes.render_min_height = Some(from);
+        t.buildings.push(b);
+    };
+    // Huts of some 7 m² over each edge and by none; and a roof over the south edge with its post, which
+    // stands wholly inside.
+    for at in [(0, 2000), (4096, 2000), (2000, 0), (2000, 4096), (3500, 2000)] {
+        square(at, 3, 0.0, 3.0);
+    }
+    square((3000, 4090), 8, 3.0, 4.0);
+    square((3000, 4090), 3, 0.0, 3.0);
+    let m = build_buildings(&t, &s).unwrap();
+    assert!(m.stats.limited > 1000 && m.stats.invalid == 0, "{:?}", m.stats);
+    let kept: Vec<u32> =
+        m.parts.iter().map(|p| p.ordinal).filter(|&o| o >= first).map(|o| o - first).collect();
+    assert_eq!(kept, [0, 1, 2, 3, 5, 6]);
+}
+
+/// Where a tile's buildings don't all fit, the smallest are left out, whatever their order in the
+/// map, and the water still has its room (docs/design/m8-full-tiles.md).
+#[test]
+fn a_full_tile_leaves_out_its_smallest_buildings_and_keeps_its_water() {
+    let s = surface(10.0);
+    let few = crowded(1);
+    let m = build_buildings(&few, &s).unwrap();
+    let shed = m.parts[0].roof_triangles + m.parts[0].floor_triangles + m.parts[0].wall_triangles;
+    let hall = m.water_first / 3 - shed;
+    let water = m.stats.water;
+    assert!(water > 0 && m.parts.len() == 2, "{:?}", m.stats);
+    let room = MAX_TILE_TRIANGLES - 8_192;
+
+    // As many sheds as fit beside the hall: nothing is left out.
+    let fit = (room - hall) / shed;
+    let m = build_buildings(&crowded(fit), &s).unwrap();
+    assert_eq!((m.stats.buildings, m.stats.limited, m.stats.water), (fit + 1, 0, water));
+
+    // Twice as many: the hall stays, last in the map as it is, and the pond.
+    let m = build_buildings(&crowded(2 * fit), &s).unwrap();
+    assert!(m.parts.iter().any(|p| p.ordinal as usize == 2 * fit), "the hall is gone");
+    assert_eq!((m.stats.buildings + m.stats.limited, m.stats.invalid), (2 * fit + 1, 0));
+    assert_eq!((m.stats.polygons, m.stats.water), (m.parts.len(), water));
+    // No more than they may keep, and not one shed fewer than fits.
+    assert!((room - shed + 1..=room).contains(&(m.water_first / 3)), "{} of {room}", m.water_first / 3);
+    // Each part's triangles are still where the part says.
+    let mut at = 0;
+    let mut parts: Vec<_> = m.parts.iter().collect();
+    parts.sort_by_key(|p| p.first_index);
+    for p in parts {
+        assert_eq!(p.first_index, at);
+        at += 3 * (p.roof_triangles + p.floor_triangles + p.wall_triangles + p.plant_triangles);
+    }
+    assert_eq!(at, m.water_first);
+
+    // More corners than four tiles may have: the pond is still there.
+    let m = build_buildings(&crowded(4 * MAX_TILE_FOOTPRINT_VERTICES / 32 + 100), &s).unwrap();
+    assert!(m.stats.limited > 100 && m.stats.water == water, "{:?}", m.stats);
+
+    // 62 m² of a hangar of 870, less than a shed: it ranks as the whole hangar, most of which stands
+    // in the next tile beside its apron, or half of it would be missing.
+    let east = TileKey { x: key().x + 1, ..key() };
+    let mut next = tile(ring(&[(-64, 3100), (1100, 3100), (1100, 3104), (-64, 3104)]), Vec::new(), Some(5.0));
+    next.key = east;
+    next.aeroways.push(VectorFeature {
+        id: None,
+        ordinal: 0,
+        extent: 4096,
+        geometry: Geometry::Polygons(vec![Polygon {
+            exterior: ring(&[(1120, 2900), (1400, 2900), (1400, 3300), (1120, 3300)]),
+            holes: Vec::new(),
+        }]),
+        attributes: vfs_world::vector::Aeroway { class: Some("apron".into()), reference: None },
+    });
+    let mut t = crowded(2 * fit);
+    let ordinal = t.buildings.len() as u32;
+    let piece = tile(ring(&[(4080, 3100), (4160, 3100), (4160, 3104), (4080, 3104)]), Vec::new(), Some(5.0));
+    t.buildings.extend(piece.buildings.into_iter().map(|b| VectorFeature { ordinal, ..b }));
+    let m = build_scenery(&t, &[&next], &s, &[]).unwrap();
+    assert!(m.airside.len() == 1 && m.stats.limited > 0, "{:?}", m.stats);
+    assert!(m.parts.iter().any(|p| p.ordinal == ordinal), "the hangar's piece is gone");
 }

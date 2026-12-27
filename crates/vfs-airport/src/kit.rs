@@ -23,7 +23,7 @@ use vfs_world::airports::{Airport, metres_per_radian};
 use crate::geometry::{same_end, strips};
 pub use crate::kit_procedural::{
     BEACON_BUILDING_CLEARANCE_M, BEACON_CENTERLINE_CLEARANCE_M, BEACON_PAVEMENT_CLEARANCE_M,
-    BuildingFootprint, FEATURED_AIRPORT_ICAOS, PavementObstacles, RUNWAY_SHOULDER_M,
+    BuildingFootprint, FEATURED_AIRPORT_ICAOS, MAPPED_WINDSOCK, PavementObstacles, RUNWAY_SHOULDER_M,
     WINDSOCK_BUILDING_CLEARANCE_M, WINDSOCK_PAVEMENT_CLEARANCE_M, WINDSOCK_RUNWAY_CLEARANCE_M,
     is_featured_airport, procedural_kit, procedural_kit_with_obstacles,
 };
@@ -2386,14 +2386,14 @@ emission_profile = "hangar"
     /// clearer-side scoring, fixture pair separation, crowded-apron, and all 6 table airports.
     #[test]
     fn gate_6_3_procedural_kit_safety_and_clearances() {
-        // 1. All 6 featured table airports stay off Tier 2 even when settled.
+        // 1. All 6 featured table airports have only their mapped windsocks, even when settled.
         for icao in FEATURED_AIRPORT_ICAOS {
             assert!(is_featured_airport(icao));
             let airport = find_airport(icao).expect("featured airport in catalogue");
             let layout = procedural_kit(&airport, None, &[], true);
             assert!(
-                layout.structures.is_empty(),
-                "featured airport {icao} must stay off Tier 2 until Step 6c"
+                layout.structures.iter().all(|s| s.id.starts_with(MAPPED_WINDSOCK)),
+                "nothing is guessed at featured airport {icao} until its Step 6c"
             );
         }
 
