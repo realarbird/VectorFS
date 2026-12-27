@@ -1,5 +1,5 @@
 //! Gate J1b (docs/design/m7-jump-at-180.md): how P1 to P8, and run 160's flat spins, move on the way past
-//! 90° that `VFS_PAST_90` says. By hand: once without it, and once on A.
+//! 90° that `VFS_PAST_90` says. By hand: once on the solver before A, and once without it.
 use super::super::evaluate::whole_wind::{SEEN, Seen};
 use super::super::fit::optimizer::{in_order, threads};
 use super::super::gate7::flights;
