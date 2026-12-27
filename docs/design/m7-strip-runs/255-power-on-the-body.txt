@@ -1,0 +1,27 @@
+propeller 2.07 m across, 2.09 m ahead; the side is 7.1 m2
+T/qS 0.00: a 0.000, the wash 1.00 V, f(a) 1.00, 1-A 1.00, a push far back 1.00 times
+T/qS 0.14: a 0.148, the wash 1.30 V, f(a) 1.21, 1-A 0.84, a push far back 1.40 times
+T/qS 0.30: a 0.283, the wash 1.57 V, f(a) 1.39, 1-A 0.72, a push far back 1.77 times
+the propeller: -0.63 with no thrust, -0.88 at 0.30, the change -0.25
+the body by the theory: front -4.76 to -7.28, rear -10.41 to -18.35 (all of it -15.2, where -6 is measured)
+the wash adds 53% to the front and 76% to the rear
+alpha  measured  propeller  front alone: body, sum, share   all of it: body, sum, share
+   0      -5.2     -0.25           -2.52  -2.77    53%              -3.47  -3.71    71%
+   4      -4.8     -0.25           -2.52  -2.77    58%              -3.47  -3.71    77%
+   8      -5.1     -0.25           -2.52  -2.77    54%              -1.94  -2.19    43%
+  12      -5.1     -0.25           -2.52  -2.77    54%              -0.42  -0.67    13%
+  16      -5.2     -0.25           -2.52  -2.77    53%              +1.86  +1.62   -31%
+  18      -3.1     -0.25           -2.52  -2.77    89%              +2.63  +2.38   -77%
+within the range, to 1, at 1 of 6; a quarter or more at 6 of 6
+with a blade 0.06 or 0.08 of the diameter wide, the propeller's change is -0.20 and -0.27
+with the section's factor 1.0 the front alone is -2.02
+with the section's factor 1.5 the front alone is -3.03
+
+44a, ours at 45 kt and alpha 16: C_n 9.8, sideslip 7.9 at 2.5 s, flown 27
+T/qS 0.31: propeller -0.21, the body, front: -2.22; C_n 7.4; sideslip 9.4
+T/qS 0.31: propeller -0.21, the body, all: +1.65; C_n 11.2; sideslip 7.1
+T/qS 0.38: propeller -0.25, the body, front: -2.60; C_n 7.0; sideslip 9.7
+T/qS 0.38: propeller -0.25, the body, all: +1.93; C_n 11.5; sideslip 7.0
+T/qS 0.41: propeller -0.26, the body, front: -2.75; C_n 6.8; sideslip 9.8
+T/qS 0.41: propeller -0.26, the body, all: +2.05; C_n 11.6; sideslip 6.9
+with the measured loss whole, 5.2: C_n 4.6; sideslip 11.5; with no C_n at all 15.6
