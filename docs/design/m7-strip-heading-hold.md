@@ -396,3 +396,28 @@ Without the fade the least is 0.294, at the new points and the old. **So HH6 pas
 - **My predictions:** 1, 2 and 4 hold. The third holds on the limit and not on the size: I'd said 0.5 to 1.5 s more at 65 kt, and it's 0.1.
 
 **What's left before it lands:** HH1, on the day it goes into the live code. HH3 and HH4, on Claude3's corrected tests, where HH4 has to judge the gusts: 5 kt at 60 is a quarter of the gain. The law is behind a test switch until then.
+
+## HH3 and HH4 on the straight line (27 December, written before it's flown)
+
+**The lead's word, 27 December:** fly both gates on the newest law, E, the straight line. They're flown with Claude3's corrected rough air (`a21a678d`), whose ground is 1,000 ft down. The limits stay as frozen. A pass leaves HH1, and then a text for the review. **If it fails HH4 in the gusts, I stop there,** and there's no third law.
+
+**The airplane is the one that lands:** repair A in the solver, version 2's wheels, today's profile and the estimates' air. The current model flies as it does today, and never with the law on trial: the law comes with the strips only.
+
+**One run, 303,** in one program: `the_line_in_rough_air`.
+- **HH3** as worded: its 18 flights, judged on seed 172. Three laws side by side: E, the present one, and today's bank gain of 2.5, which is what the gate compares with.
+- **HH4** as worded, at its seven speeds: E and the present law on the strips, and the current model.
+- **HH4 at 60 kt can't be passed as it's worded,** because the current model's autopilot lets go at 106 s. The lead set this down before the law had flown it: **as worded it stays recorded as failed.** Beside it I print the same comparison over the time up to the tick where the current model's lets go. Whether that may stand in for the wording is Antigravity's question.
+- **What "the same comparison" is, fixed now:** the gate reads the last minute, from 60 s on. So I read the bank's rms from 60 s to that tick on both, with the same limit of 0.05° over the current model's. Beside it, and not judged: the rms by 10 s, since a model that's about to let go may be rocking hard and would make this easy. Also why it lets go, and whether the strips' stays on for all two minutes.
+
+**What I expect:**
+1. **HH3 passes** on all six flights of seed 172. E is under today's 2.5 in each. At 65 kt it's up to 10% calmer than the present law, and at 75 and 90 kt within 3% of it.
+2. **HH4 passes from 65 to 90 kt.** From 70 kt up E is the present law's to 1%, since the airspeed seldom goes under 65 in light air. **If one fails it's 85 or 90 kt,** where the strips and the current model have been closest. The law isn't in play there.
+3. **HH4 at 60 kt fails as worded,** and the current model lets go at 106 s as before.
+4. **At 60 kt E stays on for the two minutes,** with 1.2 to 1.5° where the present law had 1.48. Up to the tick it's under the current model's.
+
+| If | Then |
+| --- | --- |
+| E passes HH3, and HH4 from 65 kt up | HH1 is what's left. The 60 kt reading goes to Antigravity as it is |
+| E fails HH4 where the present law passes | The gusts are the law's fault. I stop and tell the lead |
+| E and the present law both fail a flight | It isn't the law's. It's the airplane since the last run, and that's a finding for the lead too |
+| E's autopilot lets go anywhere in light air | A stop, whatever the rms says |
