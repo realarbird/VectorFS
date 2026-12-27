@@ -282,55 +282,93 @@ fn hh3_in_rough_air() {
     assert!(failures.is_empty(), "{failures:?}");
 }
 
-/// Gate HH4: in light turbulence at 60 to 90 kt the bank's rms is at most the current model's and
-/// 0.05°. At 60 kt it's known to fail since the ground was put right: the current model's autopilot lets go
-/// there, so there's nothing to compare with (m7-strip-heading-hold.md).
+/// What Gate HH4 says of two flights of [`banks`]: whether the strips pass, their bank's rms and the current
+/// model's, °, over the time judged, and that time's end, s.
+struct Beside {
+    passes: bool,
+    strips: f64,
+    current: f64,
+    to: f64,
+}
+
+/// Gate HH4's judgment. Where both autopilots stay on, the last minute's rms is at most the current model's
+/// and 0.05°. Where the current model's lets go, the strips' stays on, and its rms is the lower over the time
+/// both flew: from 60 s up to the tick of the letting go, or from the start if that came before.
+fn hh4((strips, strips_on): &(Vec<f64>, bool), (current, current_on): &(Vec<f64>, bool)) -> Beside {
+    let end = current.len();
+    let from = if end > 60 * 120 { 60 * 120 } else { 0 };
+    let over = |banks: &[f64]| banks.get(from..end.min(banks.len())).map_or(f64::NAN, rms);
+    let (ours, theirs) = (over(strips), over(current));
+    let calm = if *current_on { ours <= theirs + 0.05 } else { ours < theirs };
+    Beside { passes: *strips_on && calm, strips: ours, current: theirs, to: (end - 1) as f64 / 120.0 }
+}
+
+/// Gate HH4: in light turbulence at 60 to 90 kt the strips pass [`hh4`] beside the current model.
+///
+/// The second half came on 27 December 2026 with the review's answer. As first worded the gate was the first
+/// half alone, and by that 60 kt stays recorded as failed: the current model's autopilot lets go there, so
+/// there was nothing to compare with (m7-strip-heading-hold.md).
 #[test]
-#[ignore = "slow (minutes in release); must pass at 65 to 90 kt before a change to the strips' autopilot or numbers lands"]
+#[ignore = "slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands"]
 fn hh4_in_light_turbulence_beside_the_current_model() {
     let speeds = [60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0];
     let rows = in_order(speeds.len(), threads(), |i| {
         let _admit = Admit::new();
-        [installation(true), current()].map(|a| rough(a, speeds[i], 1.0 / 3.0, 172))
+        [installation(true), current()].map(|a| banks(a, speeds[i], 1.0 / 3.0, 172))
     });
     let mut failures = vec![];
-    for (kt, [strips, current]) in speeds.iter().zip(rows) {
-        println!("HH4 {kt} kt: {strips:.3?}, the current model {current:.3?}");
-        if !matches!((strips, current), (Ok(s), Ok(c)) if s <= c + 0.05) {
+    for (kt, [strips, current]) in speeds.iter().zip(&rows) {
+        let is = hh4(strips, current);
+        let how = match (strips.1, current.1) {
+            (true, true) => "",
+            (true, false) => ", where the current model's lets go; as first worded it fails",
+            (false, _) => ", and the strips' lets go",
+        };
+        println!(
+            "HH4 {kt} kt: {:.3}°, the current model {:.3}°, to {:.3} s{how}",
+            is.strips, is.current, is.to
+        );
+        if !is.passes {
             failures.push(kt);
         }
     }
     assert!(failures.is_empty(), "{failures:?}");
 }
 
-/// HH4 at 60 kt beside its wording, which can't be met there: the bank's rms from 60 s up to where the
-/// current model's autopilot goes off, and from the start, on each. Whether that may stand in for the
-/// wording is the review's question.
+/// HH4's judgment on banks made up here, a swing of a given size in each: what it has to refuse, a strips'
+/// autopilot that stays on and rocks more than the current model did among them, and what it has to pass.
 #[test]
-#[ignore = "by hand, in release, reported only"]
-fn hh4_at_60_kt_up_to_where_the_current_model_lets_go() {
-    let rows = in_order(3, threads(), |i| {
-        let _admit = Admit::new();
-        let (a, gains) = match i {
-            0 => (installation(true), None),
-            1 => (installation(true), Some(BANK_S_ALONE)),
-            _ => (current(), None),
-        };
-        with_gains(gains, || banks(a, 60.0, 1.0 / 3.0, 172))
-    });
-    let end = rows[2].0.len();
-    for (name, (banks, on)) in
-        ["the strips", "with half the bank's gain alone", "the current model"].iter().zip(&rows)
-    {
-        let to_there = |from: usize| banks.get(from..end).map(rms);
-        println!(
-            "HH4 60 kt, {name}: {} for two minutes; up to {:.3} s, {:.3?}° from 60 s and {:.3?}° from the start",
-            if *on { "on" } else { "not on" },
-            (end - 1) as f64 / 120.0,
-            to_there(60 * 120),
-            to_there(0)
-        );
-    }
+fn hh4_judges_a_letting_go_by_the_time_both_flew() {
+    // `size(second)` degrees of a 4 s swing, for so many seconds, and whether the autopilot stays on.
+    let flown = |seconds: usize, on: bool, size: &dyn Fn(f64) -> f64| {
+        let ticks = seconds * 120 + usize::from(!on);
+        let bank = |t: f64| size(t) * (t * std::f64::consts::TAU / 4.0).sin();
+        ((0..ticks).map(|i| bank(i as f64 / 120.0)).collect::<Vec<_>>(), on)
+    };
+    let steady = |seconds, on, size: f64| flown(seconds, on, &move |_| size);
+    let passes = |strips: &(Vec<f64>, bool), current: &(Vec<f64>, bool)| hh4(strips, current).passes;
+
+    let whole = steady(120, true, 1.5);
+    assert!(passes(&steady(120, true, 1.56), &whole), "within 0.05° of rms");
+    assert!(!passes(&steady(120, true, 1.6), &whole), "0.07° over");
+    assert!(!passes(&steady(110, false, 0.5), &whole), "the strips' lets go and the current model's doesn't");
+
+    let lets_go = steady(106, false, 1.5);
+    assert!(passes(&steady(120, true, 1.49), &lets_go), "on, and the calmer");
+    assert!(!passes(&steady(120, true, 1.5), &lets_go), "on, and as calm: not lower");
+    assert!(!passes(&steady(120, true, 6.0), &lets_go), "on, and rocking four times as much");
+    assert!(!passes(&steady(110, false, 0.5), &lets_go), "the strips' lets go too, and later");
+    assert!(!passes(&steady(90, false, 0.5), &lets_go), "the strips' lets go first");
+    assert!(!passes(&steady(40, false, 0.5), &lets_go), "and before what's judged");
+    // Only what both flew counts: not the first minute, and nothing after the letting go.
+    assert!(passes(&flown(120, true, &|t| if t < 106.0 { 1.0 } else { 9.0 }), &lets_go), "rough afterwards");
+    assert!(!passes(&flown(120, true, &|t| if t < 106.0 { 2.0 } else { 0.0 }), &lets_go), "calm afterwards");
+    assert!(!passes(&flown(120, true, &|t| if t < 60.0 { 0.0 } else { 2.0 }), &lets_go), "calm before");
+    // A letting go inside the first minute is judged from the start.
+    let early = steady(30, false, 1.5);
+    assert!(passes(&steady(120, true, 1.0), &early) && !passes(&steady(120, true, 2.0), &early));
+    let nothing = (vec![f64::NAN; 120 * 120], true);
+    assert!(!passes(&nothing, &whole) && !passes(&nothing, &lets_go), "not a number");
 }
 
 /// HH5's turn at `kt`: how far it goes past, °, when it's within 2° for good, s, and whether the
