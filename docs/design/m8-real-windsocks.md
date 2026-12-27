@@ -65,7 +65,7 @@ Runs and scripts: m8-runs/real-windsocks/.
 | **W7** | **Passes:** 16 of 19 are plainly in the satellite picture, most in their circle of markers. Two aren't seen, one is about 14 m off, and one place has no picture that close |
 | **W8** | Passes, by test, and in the pictures |
 | **W9** | Passes, by test. OpenStreetMap was already credited both with and without the network, so nothing changes on screen |
-| **W10** | Running |
+| **W10** | **Passes.** Jackson Hole's ten and Boston's two are the same files as before. The build is the one before `90ac3575`, which changes neither airport |
 | **W11** | **Twenty planted bugs, each caught** (`planted-bugs.txt`), on a clean start. The cross-checks are clean. The full verify is still to run |
 | **W12** | The pictures are taken. The user decides |
 
