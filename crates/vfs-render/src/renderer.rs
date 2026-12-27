@@ -9,7 +9,7 @@ use crate::atmosphere::{
     ATMOSPHERE, Atmosphere, bind_group, linear_sampler, pipeline_layout, sampler_entry, texture_entry,
     texture_entry_dim, uniform_entry,
 };
-use crate::clouds::{CLOUD_SHADOW, CloudLayer, CloudShadowMap, Clouds, HAZE_LIGHT};
+use crate::clouds::{CLOUD_SHADOW, CloudAbove, CloudLayer, CloudShadowMap, Clouds, HAZE_LIGHT};
 use crate::forward_light::ForwardLight;
 use crate::frame::{
     CascadeViews, FOG_WGSL, FrameView, GeometryPass, OverlayPass, Targets, VIEW_WGSL, ViewUniform,
@@ -479,6 +479,13 @@ impl Renderer {
     /// The cloud layer drawn from the next frame on; `None` is a clear sky.
     pub fn set_clouds(&mut self, layer: Option<CloudLayer>) {
         self.clouds.layer = layer;
+    }
+
+    /// Up to two layers above [`Renderer::set_clouds`]' one, lowest first, from the next frame on.
+    /// With `Some`, even an empty one, a layer thinner than 1,500 m is as much denser; with `None`,
+    /// the default, there's the one layer, at the same density whatever its depth.
+    pub fn set_clouds_above(&mut self, above: Option<&[CloudAbove]>) {
+        self.clouds.set_above(above);
     }
 
     /// Temporal anti-aliasing: each frame jittered by a sub-pixel offset and blended into the
@@ -1131,6 +1138,7 @@ impl Renderer {
             self.clouds.set_uplight(all.into());
             self.uplight_serials = serials;
         }
+        self.clouds.make_room(gpu, &self.targets, &self.view_buffer, &self.atmosphere, &self.cloud_shadow);
         self.clouds.prepare(
             gpu,
             &self.cloud_shadow,
@@ -1517,11 +1525,15 @@ fn upscaled_target(gpu: &Gpu, (width, height): (u32, u32)) -> wgpu::Texture {
 }
 
 #[cfg(test)]
+#[path = "cloud_layer_tests.rs"]
+mod cloud_layer_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
     /// The forward light's two vec4s, and the atmosphere's clear ones, after a frame.
-    fn forward_and_clear(capture: &mut crate::Capture) -> ([[f32; 4]; 2], [[f32; 4]; 2]) {
+    pub(super) fn forward_and_clear(capture: &mut crate::Capture) -> ([[f32; 4]; 2], [[f32; 4]; 2]) {
         let (device, queue) = (capture.gpu().device.clone(), capture.gpu().queue.clone());
         let renderer = capture.renderer_mut();
         let readback = device.create_buffer(&wgpu::BufferDescriptor {

@@ -1,6 +1,6 @@
 # M8: the autopilot's buttons work from the cockpit
 
-Status: built, 25 December 2026, with one gate failing for a cause in the simulation ("As run", at the end). The lead asked for it as its own commit after part B's
+Status: built and approved, 25 December 2026, with one gate failing for a cause in the simulation ("As run", at the end). The lead asked for it as its own commit after part B's
 (`m8-autopilot-nav-approach.md`, question 2). **Nothing in the simulation changes.**
 
 ## The problem
@@ -121,15 +121,15 @@ stays and so does the altitude.
 are replayed through it, so a fix has to be tied to the aircraft and needs its own note, after the strips' step 7a. The test is
 in the code as frozen, marked as failing. NAV and APR wait for that fix.
 
-**A question for the review:** do the buttons land with this as a known fault, which the overlay already has, or wait for
-the fix? The lead recommends landing.
+**The review's ruling,** Antigravity's, 25 December (bus `995df94f`, as the lead passed it on): the buttons land with this as a
+known fault, which the overlay already has. The gate stays frozen and marked as failing until the altitude hold is fixed.
 
 **After the lead's reading,** 25 December: the altitude knob goes down to −1,000 ft, as the overlay does and the simulation takes.
 It stopped at 0, so where the field lies under the sea, as at Death Valley, a click up from what ALT had taken jumped to 0.
 The cockpit's map still gives the knob 0 to 20,000 ft, so below the sea it isn't drawn turning.
 
-**Also for the review:** the plan of the strips' step 7 has the same 70 knots refusal in the simulation, for aircraft with the
-strips only. This one is in the app, for every aircraft. One of the two should go when they meet.
+**The 70 knots refusal,** by the same ruling: the app's stands alone, for every aircraft. The plan of the strips' step 7 had the
+same one in the simulation too, for aircraft with the strips only.
 
 **Planted bugs,** twelve of twelve caught:
 

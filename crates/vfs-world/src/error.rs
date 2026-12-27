@@ -13,6 +13,10 @@ pub enum WorldError {
     Pavement(&'static str),
     #[error("invalid snow map: {0}")]
     SnowMap(&'static str),
+    #[error("invalid forecast: {0}")]
+    Forecast(&'static str),
+    #[error(transparent)]
+    Grib(#[from] crate::clouds::grib::GribError),
     #[error("tile fetch failed: {0}")]
     Fetch(String),
     /// The server answered that there's no such tile (404).

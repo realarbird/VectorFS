@@ -566,9 +566,11 @@ pub fn grounded(
             let miss = |raise: f64| (near + raise - a).abs().max((far + raise - b).abs());
             r.raised = said.arctic && miss(raise) < miss(0.0);
             let raise = if r.raised { raise } else { 0.0 };
+            // Ground under the sea can be the sea bed's, from a survey that has the land wrong.
+            let drowned = a.min(b) - raise < 0.0 && near.min(far) > 0.0;
             if runway_like && miss(raise) > GROUND_WRONG_M {
                 Some("its stated elevations are over 100 m from the ground")
-            } else if runway_like && miss(raise) > GROUND_OFF_M {
+            } else if runway_like && miss(raise) > GROUND_OFF_M && !drowned {
                 r.heights = [a - raise, b - raise];
                 r.estimated_heights = true;
                 count(
@@ -740,5 +742,43 @@ mod tests {
         let [north, east] = vector([0.0, 179.99], [0.0, -179.99]);
         assert!(north.abs() < 1e-9 && (east - 2_226.4).abs() < 0.1, "{east}");
         assert!((middle([[0.0, 179.98], [2.0, -179.96]])[1] + 179.99).abs() < 1e-9);
+    }
+
+    #[test]
+    fn ground_under_the_sea_never_replaces_stated_heights_over_it() {
+        use super::super::ground::Ground;
+        let geoid = Geoid::parse_pgm(include_bytes!("../../../public/assets/geoid-egm96-15.pgm")).unwrap();
+        // A runway's stated heights and its ground's over the sea to the heights it's given, and
+        // whether they're the ground's. ArcticDEM's ground has the geoid's height on it.
+        let given = |at: Point, arctic: bool, stated: [f64; 2], sea: [f64; 2]| {
+            let on = if arctic { geoid.sample(at[0] * DEG, at[1] * DEG) } else { 0.0 };
+            let row = Candidate {
+                ends: [at, [at[0] + 0.01, at[1]]],
+                length: 1_000.0,
+                stated_heights: stated.map(Some),
+                ..Candidate::blank()
+            };
+            let airports =
+                Airports { rows: BTreeMap::new(), stated: HashMap::from([(String::new(), (at, None))]) };
+            let said =
+                Ground { ends: sea.map(|h| h + on), rough: 0.2, arctic, needs: [[f64::INFINITY; 3]; 2] };
+            let ground = BTreeMap::from([(row.key(), said)]);
+            let kept = grounded(&airports, vec![row], &ground, &geoid, &mut Counts::new()).unwrap();
+            assert_eq!((kept.len(), kept[0].raised), (1, arctic), "{stated:?} {sea:?}");
+            (kept[0].heights.map(|h| (h * 100.0).round() / 100.0), kept[0].estimated_heights)
+        };
+        let maniitsoq = [65.41, -52.94];
+        let stated = [25.6, 27.13];
+        assert_eq!(given(maniitsoq, false, stated, [-8.6, -11.67]), (stated, false));
+        // One end is enough, and ground just over the sea is still used.
+        assert_eq!(given(maniitsoq, false, [31.0; 2], [-0.01, 0.5]), ([31.0; 2], false));
+        assert_eq!(given(maniitsoq, false, [31.0; 2], [0.01, 0.5]), ([0.01, 0.5], true));
+        // Some airports are under the sea.
+        assert_eq!(given(maniitsoq, false, [-2.0, 1.0], [-40.0; 2]), ([-40.0; 2], true));
+        assert_eq!(given(maniitsoq, false, [0.0, 1.0], [-40.0; 2]), ([-40.0; 2], true));
+        // The geoid is some 75 m over the ellipsoid here and some 100 m under it there. It comes
+        // off before the ground is called under the sea.
+        assert_eq!(given([-6.0, 145.0], true, [10.0; 2], [-21.0; 2]), ([10.0; 2], false));
+        assert_eq!(given([5.0, 79.0], true, [40.0; 2], [5.0; 2]), ([5.0; 2], true));
     }
 }
