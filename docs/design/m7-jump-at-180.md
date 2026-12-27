@@ -571,12 +571,12 @@ The code is `c0dcfaa5`. 287 to 289 are one program built on it. 290's lib tests 
 
 | | |
 | --- | --- |
-| **J1**, in front nothing moves | Passes: 20,302 states with all their air ahead, none moved by a bit |
+| **J1**, in front nothing moves | Passes: 20,302 states with all their air ahead, none moved by a bit. **Run 287 couldn't have failed here;** run 297 could, and passes |
 | **J2**, finite and one answer | Passes |
 | **J3**, no steps | Passes: 0. **J5**, the solver as it was: 611, line for line as in run 200 |
 | **R7**, 15 to 25 kt | Passes |
 | **J4**, the mirror | Passes |
-| **J6**, the cost (run 289) | Passes: the median within 1% of the solver's before, and the 99th percentile −2 to +3% |
+| **J6**, the cost (run 289) | **Void for A,** which was compared with itself. It flies again as run 299. For B it stands |
 | **J1b**, the flat spins | As before, two of six over 15%. **Recorded as failed** |
 | **S8**, a rough 40 kt from 150° on version 1 | 1.88° where today's is 0.0. **Recorded as failed** |
 | **ST4**, the same on version 2 | 3.26° where today's is 0.4. **Recorded as failed** |
@@ -588,9 +588,25 @@ The code is `c0dcfaa5`. 287 to 289 are one program built on it. 290's lib tests 
 - **Run 204:** one +0.0 became −0.0, in a shape that was only tried.
 - **The two sines alone:** of 1,824 states past 90°, 266 have other bits (one in seven), by 3 parts in 10¹⁶ at most.
 
-**Predictions:** all four right. In the third I'd allowed for a last digit in J1b's spins or a roll in rough wind, and not even that moved.
+**Predictions:** all four right, but for J6 in the first, which waits for run 299. In the third I'd allowed for a last digit in J1b's spins or a roll in rough wind, and not even that moved.
 
 **What stays true of A, and ships with it:**
 - Its sin² has no source, and the tail feels the choice (run 204).
 - Past 90° the wing's wake still reaches the tail with the wrong sign.
 - In six flat spins it turns 1 to 4% faster than having no wake past 90°, and nobody knows why.
+
+### Two gates that compared A with itself (27 December, runs 297 and 299)
+
+When A became the solver's own way, the test's switch was turned round: "before A" had to undo what the solver does. Two gates lost their other side by it.
+
+- **J1, found by the lead.** Up to 90° the switch gave back the solver's own limits for "before", so J1 held the solver against itself there. A fade that began too early would have passed.
+- **J6, found by looking for more of the same.** In a test build A is worked out first, whatever the switch says. So "before" had paid for A too, and run 289 says nothing of its cost.
+
+**The mend** (`f2672bad`, tests only):
+- "Before" gives the whole limits everywhere.
+- J6 sets the solver's own against A worked out twice, so the difference is one A.
+- The standing test of the limits goes from −90 to 90° by the degree.
+
+**Do they catch it now?** I planted a fade that begins at 60° in the solver. J1 fails, at its state 12,014, and the standing test fails at −89°. The plant is out again.
+
+**Run 297, J1 again:** the same numbers as in run 287. None of the 20,302 states in front moves, all 1,824 past 90° do, and the two sines differ in 266 of them.
