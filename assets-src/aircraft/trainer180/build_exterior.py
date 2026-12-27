@@ -2373,7 +2373,9 @@ def main() -> None:
             # 5. Orthographic top planform (-21.8 m horizontal width -> 12.26 m vertical height fitting full 11.12 m span + margin)
             (renders_dir / "exterior_top_planform.png", (-1.35, 14.0, 0.0), (-1.35, 0.0, 0.02), -21.8),
         ]
-        render_eevee_views(views=views, width=1280, height=720, ground_y_model=-1.38)
+        # The floor is level and the airplane isn't, so it's under its lowest tire.
+        lowest_m = max(gear["position"][2] + gear["radius"] for gear in physics["gear"])
+        render_eevee_views(views=views, width=1280, height=720, ground_y_model=-lowest_m)
         # Keep top-level preview.png updated for M0 doc compatibility
         preview_alias = out_dir / f"preview{version}.png"
         preview_alias.write_bytes((renders_dir / "exterior_front_three_quarter.png").read_bytes())

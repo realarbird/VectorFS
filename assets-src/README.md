@@ -22,8 +22,8 @@ Text-only procedural 3D source scripts for VectorFS aircraft, cockpits, and airp
 ```bash
 source scripts/env.sh antigravity
 
-# Refresh dims.json from physics source
-npx tsx assets-src/tools/extract-trainer-dims.ts
+# dims.json is changed by hand now. The script that wrote it is gone (above), and run from an old
+# checkout it would leave out `gearV2`, version 2's wheels.
 
 # Acquire the Git-backed `heavy-job` lease before Blender (docs/cloud/COORDINATION.md)
 ./assets-src/blender/run.sh assets-src/aircraft/trainer180/build_exterior.py -- --render-preview
