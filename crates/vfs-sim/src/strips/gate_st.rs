@@ -234,6 +234,71 @@ fn st7_a_turn_at_half_a_g() {
     assert!(fails.is_empty());
 }
 
+/// ST7 again, since the pedals alone don't reach 0.5 g: full pedal in 2 s, and the inside brake raised
+/// while the turn is short of it.
+#[test]
+#[ignore = "gate ST7 again, a turn on the inside brake on both versions: by hand, in release"]
+fn st7_a_turn_on_the_inside_brake() {
+    const G: f64 = 9.80665;
+    let _admit = Admit::new();
+    let mut fails = Vec::new();
+    for a in both() {
+        for kt in [10.0, 15.0, 20.0, 25.0] {
+            for side in [-1.0, 1.0] {
+                let (mut s, c) = runway_ready(&a, &range(), &parked()).expect("the start");
+                let at = from_ecef(s.position);
+                s.velocity = scale(ned_basis(at.lat, at.lon)[0], kt * KT);
+                s.wheels = std::array::from_fn(|i| kt * KT / a.gear[i].radius);
+                let mut systems = c.systems;
+                systems.as_mut().unwrap().parking_brake = false;
+                let c = Controls { systems, ..c };
+                let mut e = engine(a.clone(), true, range(), s, c);
+                let (mut brake, mut push) = (0.0, 0.3);
+                let (mut sum, mut ticks, mut most, mut tilt) = (0.0, 0u32, 0.0f64, 0.0f64);
+                let (watch, stopped) = watched(&mut e, &a, 15.0, |e| {
+                    let (t, p) = (e.state.time, pose(&e.state, &e.environment));
+                    let turn = side * p.speed * p.yaw_rate / G;
+                    if t >= 10.0 {
+                        (sum, ticks) = (sum + turn, ticks + 1);
+                    }
+                    (most, tilt) = (most.max(turn), tilt.max(p.roll.abs()));
+                    brake = (brake + (0.5 - turn) * PHYSICS_DT).clamp(0.0, 1.0);
+                    let slow = kt * KT - p.speed;
+                    push = (push + 0.1 * slow * PHYSICS_DT).clamp(IDLE, 1.0);
+                    let (brake_left, brake_right) = if side < 0.0 { (brake, 0.0) } else { (0.0, brake) };
+                    let next = Controls {
+                        rudder: side * (t / 2.0).min(1.0),
+                        throttle: (push + 0.4 * slow).clamp(IDLE, 1.0),
+                        brake_left,
+                        brake_right,
+                        ..c
+                    };
+                    e.set_controls(next).expect("the controls");
+                    true
+                });
+                let held = sum / f64::from(ticks.max(1));
+                let what = format!("{kt} kt to the {}", if side < 0.0 { "left" } else { "right" });
+                println!(
+                    "ST7 again, version {}, {what}: {held:.3} g over the last 5 s and {most:.3} at the most, at {:.1} kt on \
+                     {brake:.2} of the brake; {}; the lightest wheel pressed in by {:.1} mm at the least; roll up to {:.1}°; \
+                     {watch}{}",
+                    a.version,
+                    pose(&e.state, &e.environment).speed / KT,
+                    if held >= 0.49 { "reached" } else { "not reached" },
+                    1000.0 * watch.lightest,
+                    tilt / DEG,
+                    stopped.as_ref().map_or(String::new(), |s| format!("; {s}"))
+                );
+                if a.version == 2 && (stopped.is_some() || watch.lightest <= 0.0) {
+                    fails.push(what);
+                }
+            }
+        }
+    }
+    println!("fails: {fails:?}");
+    assert!(fails.is_empty());
+}
+
 /// A state as text, which reads back to the bit.
 fn text(s: &SimulationState) -> String {
     serde_json::to_string(s).expect("a state")

@@ -49,10 +49,12 @@ In our axes, with the wing's quarter chord at x 0.12 as it is now. Heights are d
 | Weight on the nose wheel | 18.6% | 8.5% | 10.0% | **14.7%** |
 | CG over the ground | 1.30 m | 1.33 | 1.04 | **1.04** |
 | Wing over the ground | 2.05 m | 2.10 | 1.82 | **1.82** (the drawing: 1.81) |
-| Tips sideways in a turn at | 0.65 g | 0.63 | 0.81 | **0.78** |
+| A main lifts in a level turn at | 0.77 g | 0.84 | 1.05 | **1.04** |
+| It tips over most easily, turning and braking at once, at | 0.65 g | 0.63 | 0.81 | **0.78** |
 | Braking at 0.3 g adds to the nose | 24% of the weight | 24% | 19% | **19%** |
 | Propeller, nose strut at its stop | 0 in | 11.9 | 0.9 | **0.9 in** |
 
+- **Corrected on 27 December:** I'd given the second of those two rows as the turn's. It's the least in any direction, across the line from the nose wheel to a main.
 - **Light, it stands at 4.8°** with 15.6% on the nose wheel.
 - **The nose wheel's share is the thing I'd worried about.** By the nose leg alone it falls to 8.5%. With the wheels at their printed stations it's 14.7%, near today's.
 - **A guess at how it came about:** the nose wheel hangs 1.25 m under the datum, which is the propeller's radius and the 11¼ in added up, 1.251. That's right for an airplane that stands level. The mains then have 0.13 m more.
@@ -159,7 +161,20 @@ In our axes, with the wing's quarter chord at x 0.12 as it is now. Heights are d
 
 **Predictions,** beside the five above:
 6. ST8 passes to the bit.
-7. ST7 passes at all three speeds. By hand version 2 tips at 0.78 g.
+7. ST7 passes at all three speeds. By hand version 2 tips at 0.78 g. *(That's the wrong sum. In a turn a main lifts at 1.04 g.)*
 8. ST10 passes in the taxi and the circuit, with over 0.3 m under our tail point. **In the rolls it's likelier to fail than anywhere:** the landing pulls the stick full back while still fast, with the wing at +5°. I give it two chances in three on the ring, and one in two on our point.
 9. The circuit's landing sinks at 1.0 to 1.6 m/s, where today's is under 0.8.
 10. ST3's pauses: none.
+
+### ST7 again (after run 262, before its code)
+
+**Run 262 doesn't answer ST7.** Its test ends "ok" with nothing judged. The pedals alone only bring the turn to 0.15 to 0.23 g at 15 to 25 kt, on version 1 as on version 2, and I'd fixed 0.49 g as the least that counts. In what it reached no wheel of version 2 came near to lifting.
+
+**Again, with the inside brake:** 10, 15, 20 and 25 kt, each way. Full pedal, put in over 2 s, and the inside brake raised as long as the turn is short of 0.5 g. 15 s, and judged on the last 5. **Two answers this time:**
+- *How hard it can be turned* with everything the pilot has on the ground.
+- *Whether a wheel leaves the ground at any time,* at whatever it reaches. That's judged at every speed.
+
+If it still doesn't reach 0.49 g, the gate can't be flown as it's worded. Then the lead gets that, with the hand sum beside it: a main lifts at 1.04 g, and at 0.5 g the inside one still carries 22% of the weight. Today's lifts at 0.77 g, and carries 14%.
+
+**Prediction:** it reaches 0.3 to 0.45 g at 10 and 15 kt and less above, and no wheel lifts.
+
