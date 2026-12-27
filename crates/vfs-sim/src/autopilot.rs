@@ -66,16 +66,28 @@ const STRIPS_BANK_GAIN: f64 = 1.25;
 thread_local! {
     /// Test-only: the gain in place of the aircraft's, to compare the two on the strips.
     pub(crate) static BANK_GAIN_OVER: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
-    /// Test-only: the heading's gain falls with airspeed under 90 kt (m7-strip-heading-hold.md, "The gain
-    /// at 55 kt", A).
-    pub(crate) static HEADING_GAIN_FALLS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Test-only: how the heading's gain falls with airspeed, if it does.
+    pub(crate) static HEADING_GAIN_FALLS: std::cell::Cell<Option<Falls>> = const { std::cell::Cell::new(None) };
+}
+/// The two trials of a heading gain that falls with airspeed (m7-strip-heading-hold.md, "The gain at 55
+/// kt" and "One more law, the straight line").
+#[cfg(test)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Falls {
+    /// 1.4 at 90 kt and over, in step with the airspeed below, and no lower than at 50 kt.
+    InStep,
+    /// 1.4 at 65 kt and over, 0.85 at 55 kt and under, and a straight line between.
+    Line,
 }
 /// The bank asked for by each degree of heading, at an airspeed of `_ias`, m/s.
 pub(crate) fn heading_gain(_ias: f64) -> f64 {
     #[cfg(test)]
-    if HEADING_GAIN_FALLS.with(std::cell::Cell::get) {
+    if let Some(falls) = HEADING_GAIN_FALLS.with(std::cell::Cell::get) {
         const KT: f64 = 1852.0 / 3600.0;
-        return 1.4 * clamp(_ias, 50.0 * KT, 90.0 * KT) / (90.0 * KT);
+        return match falls {
+            Falls::InStep => 1.4 * clamp(_ias, 50.0 * KT, 90.0 * KT) / (90.0 * KT),
+            Falls::Line => 0.85 + (1.4 - 0.85) * clamp((_ias / KT - 55.0) / 10.0, 0.0, 1.0),
+        };
     }
     1.4
 }

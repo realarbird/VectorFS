@@ -19,7 +19,7 @@ use super::live::Admit;
 use super::revision2::without_them;
 use super::spin_entries::one_change::{ARMS, arm};
 use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
-use crate::autopilot::{BANK_GAIN_OVER, HEADING_GAIN_FALLS, heading_gain};
+use crate::autopilot::{BANK_GAIN_OVER, Falls, HEADING_GAIN_FALLS, heading_gain};
 use crate::engine::SimulationEngine;
 use crate::sensors::read_sensors;
 use crate::trim::{InitialCondition, create_state_with_systems, trim_installed};
@@ -37,11 +37,11 @@ fn with_gain<T>(gain: Option<f64>, f: impl FnOnce() -> T) -> T {
     out
 }
 
-/// `f` with the heading's gain falling with airspeed, on this thread.
-fn with_the_falling_gain<T>(falls: bool, f: impl FnOnce() -> T) -> T {
+/// `f` with the heading's gain falling with airspeed as `falls`, on this thread.
+fn with_the_falling_gain<T>(falls: Option<Falls>, f: impl FnOnce() -> T) -> T {
     HEADING_GAIN_FALLS.with(|g| g.set(falls));
     let out = f();
-    HEADING_GAIN_FALLS.with(|g| g.set(false));
+    HEADING_GAIN_FALLS.with(|g| g.set(None));
     out
 }
 
@@ -475,27 +475,66 @@ fn hh2_with_each_change_left_out() {
     }
 }
 
-/// The law on trial: 1.4 at 90 kt and over, in step with the airspeed below, and no lower than at 50 kt.
-/// Off, it's 1.4 at every airspeed.
+/// The laws on trial are the note's: in step, 1.4 at 90 kt and over and no lower than at 50 kt; the line,
+/// 1.4 at 65 kt and over and 0.85 at 55 kt and under. Off, it's 1.4 at every airspeed.
 #[test]
 fn the_falling_gain_is_the_note_s() {
-    let at = |falls: bool, kt: f64| with_the_falling_gain(falls, || heading_gain(kt * KT));
-    for (kt, gain) in
-        [(0.0, 0.7778), (50.0, 0.7778), (55.0, 0.8556), (65.0, 1.0111), (90.0, 1.4), (120.0, 1.4)]
-    {
-        assert!((at(true, kt) - gain).abs() < 1e-4, "{kt} kt: {}", at(true, kt));
-        assert_eq!(at(false, kt), 1.4);
+    let at = |falls: Option<Falls>, kt: f64| with_the_falling_gain(falls, || heading_gain(kt * KT));
+    for (kt, in_step, line) in [
+        (0.0, 0.7778, 0.85),
+        (50.0, 0.7778, 0.85),
+        (55.0, 0.8556, 0.85),
+        (57.5, 0.8944, 0.9875),
+        (60.0, 0.9333, 1.125),
+        (65.0, 1.0111, 1.4),
+        (90.0, 1.4, 1.4),
+        (120.0, 1.4, 1.4),
+    ] {
+        for (falls, gain) in [(Falls::InStep, in_step), (Falls::Line, line)] {
+            assert!((at(Some(falls), kt) - gain).abs() < 1e-4, "{falls:?}, {kt} kt: {}", at(Some(falls), kt));
+        }
+        assert_eq!(at(None, kt), 1.4);
     }
 }
 
-/// The heading's gain falling with airspeed (m7-strip-heading-hold.md, "The gain at 55 kt", A): HH2's
-/// cases, the two at 55 kt without the fin's fade too, and HH5's turns beside the present law's.
+/// The profile without the fin's fade.
+fn unfaded() -> Harness {
+    let (_, edit) = ARMS.iter().find(|(name, _)| *name == "no-fin-fade").expect("its arm");
+    arm(*edit)
+}
+
+/// HH6's matrices between its own speeds, where the straight line is looked at too, and without the fade.
+#[test]
+#[ignore = "prints the straight line's matrices, by hand, in release"]
+fn the_line_s_matrices() {
+    let (h, unfaded) = (the_harness(), unfaded());
+    for (place, altitude_msl) in [("", 0.0), ("-8000ft", FT_8000)] {
+        for kt in [57.5, 62.5] {
+            matrices(&h, &format!("strips{place}"), kt, altitude_msl);
+            matrices(&unfaded, &format!("no-fin-fade{place}"), kt, altitude_msl);
+        }
+    }
+}
+
+/// The heading's gain in step with the airspeed (m7-strip-heading-hold.md, "The gain at 55 kt", A).
 #[test]
 #[ignore = "the trial of the falling heading gain, by hand, in release, once"]
 fn the_falling_heading_gain() {
+    the_trial(Falls::InStep);
+}
+
+/// The heading's gain on a straight line from 55 to 65 kt (the same note, "One more law").
+#[test]
+#[ignore = "the trial of the straight line, by hand, in release, once"]
+fn the_heading_gain_on_a_line() {
+    the_trial(Falls::Line);
+}
+
+/// `law` on HH2's cases, the two at 55 kt without the fin's fade too, and on HH5's turns beside the
+/// present law's.
+fn the_trial(law: Falls) {
     let h = the_harness();
-    let (_, edit) = ARMS.iter().find(|(name, _)| *name == "no-fin-fade").expect("its arm");
-    let unfaded = arm(*edit);
+    let unfaded = unfaded();
     let mut a_unfaded = installation(true);
     a_unfaded.flight_model.as_mut().unwrap().strips = Some(unfaded.d.clone());
     let cases = hh2_cases();
@@ -503,7 +542,7 @@ fn the_falling_heading_gain() {
     let mut failures = vec![];
     let rows = in_order(cases.len() + two.len(), threads(), |i| {
         let _admit = Admit::new();
-        with_the_falling_gain(true, || match cases.get(i) {
+        with_the_falling_gain(Some(law), || match cases.get(i) {
             Some(case) => swing(&h, installation(true), *case),
             None => swing(&unfaded, a_unfaded.clone(), two[i - cases.len()]),
         })
@@ -524,7 +563,7 @@ fn the_falling_heading_gain() {
     let speeds = [65.0, 70.0, 75.0, 80.0, 85.0, 90.0];
     let rows = in_order(speeds.len(), threads(), |i| {
         let _admit = Admit::new();
-        let new = with_the_falling_gain(true, || quarter_turn(speeds[i]));
+        let new = with_the_falling_gain(Some(law), || quarter_turn(speeds[i]));
         [new, quarter_turn(speeds[i]), with_gain(Some(TODAY), || quarter_turn(speeds[i]))]
     });
     for (kt, [new, present, whole]) in speeds.iter().zip(rows) {

@@ -342,3 +342,34 @@ At `6c65ead5`, committed unread as `33630c03`. **It cures the rocking and passes
 | Leave the present law | No work | It rocks at 55 kt with full tanks and the flaps up, by 3.3° at sea level and 2.9° at 8,000 ft (run 215) |
 
 **I'd take A.** The second limit was my guess at what a player would mind, with no source. But I set it, so I'm not the one to waive it. HH3 and HH4 still have to be flown on whichever is taken.
+
+### One more law, the straight line (27 December, written before it's tried)
+
+**The lead's ruling on run 242:** my 2 s limit stays, so A isn't taken. One more law may be tried, and only this one. If it fails a gate there's no third: A then goes to Antigravity with its failure stated.
+
+**The law, E:** the heading's gain is 0.85 at 55 kt and below, 1.4 at 65 kt and above, and in a straight line between, on the same `ias`. It has no other floor. **Why:** the rocking is at 55 kt alone, and the present law is already past the 0.15 line from 65 kt up. A spent turning speed at 65 to 80 kt, where nothing was wrong.
+
+**First on paper, by the same rule** (`256-heading-gain-line.py`): every swing dies away by at least 0.15 per second.
+- **At the 18 points of run 241,** two of them without the fade.
+- **At 57.5 and 62.5 kt,** at both heights, with the fade and without it. The corners are new, so the points between are looked at. Their matrices are new too, and printed by `the_line_s_matrices` in the same way as run 219's.
+- **If any fails, I stop and tell the lead.**
+
+**What I expect on paper,** by a sum between run 241's columns for a gain of 1.4 and of 1.0, at the worse height:
+
+| kt | The gain | Dies away by, per second |
+| --- | --- | --- |
+| 55 | 0.85 | 0.17 to 0.18 |
+| 57.5 | 0.99 | 0.20 |
+| 60 | 1.13 | 0.23 |
+| 62.5 | 1.26 | 0.21 |
+| 65 | 1.4 | 0.199, the present law's own |
+
+So it passes, and 55 kt is still the thinnest.
+
+**Then in flight,** on the gates above, unchanged: HH2 with and without the fade, HH5 with both its limits, and HH6. **What I expect:**
+1. **HH2 passes everywhere,** with under 0.01° left.
+2. **HH5 passes as worded** at all six speeds.
+3. **HH5's second limit holds.** From 70 kt up the turn is the present law's to 0.3 s. **At 65 kt it's the one that could fail:** the airspeed sags in the turn and the gain goes with it, by 0.055 for each knot. I expect 0.5 to 1.5 s more there.
+4. **HH6 passes** at its own points, by the paper run. Its line is 0.1.
+
+**In gusts it's steeper than A:** 5 kt at 60 kt is a quarter of the gain. That's HH4's to judge, on Claude3's corrected tests.
