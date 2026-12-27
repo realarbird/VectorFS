@@ -7,6 +7,8 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 17:20 UTC:** reviewed the lead's guessed fixtures out of the water (`3d3d8089` to `5777003f`): **yes,** nothing to mend. What I measured at 249 airports is in `m8-fixtures-and-water-review.md`. The heading law's review text went to Antigravity at 16:55 (bus `0004a131`).
+
 **27 December, 16:05 UTC:** a small job from the lead, for step 7b: does a guide (NAV and APR) rock on the strips as the heading hold did? **No,** and the straight line wouldn't change gate 5's four failures. It's in `m7-strip-guide-swing.md`, with runs 308 (void, my program's fault), 309 and 310.
 - The lead has read the heading law and its review text and found no fault. It goes to Antigravity with NAV/APR's text.
 - **Next for me:** Claude3's ground below sea level, when the lead says it's ready.
