@@ -262,4 +262,28 @@ mod tests {
             )
         );
     }
+
+    /// m8-linked-cache.md, LC4: a map whose folder can't be opened is missing, with its reason.
+    #[test]
+    fn a_map_that_can_t_open_its_folder_is_missing() {
+        use vfs_world::vector::{VectorConfig, VectorRegion, VectorStream};
+        let file = std::env::temp_dir().join(format!("vfs-no-folder-{}", std::process::id()));
+        std::fs::write(&file, b"a file").unwrap();
+        let key = vfs_world::tiles::TileKey { z: 14, x: 4960, y: 6059 };
+        let region = VectorRegion::new([key]).unwrap();
+        let mut stream = VectorStream::new(VectorConfig::public(file.clone(), region).unwrap()).unwrap();
+        let (start, mut status) = (Instant::now(), DataStatus::default());
+        while stream.status().last_error.is_none() {
+            assert!(start.elapsed() < Duration::from_secs(30));
+            std::thread::yield_now();
+        }
+        for (after, missing) in [(0.0, 0), (9.9, 0), (10.0, 1)] {
+            stream.want([(key, 1.0)]);
+            let now = stream.status();
+            status.update(Source::Buildings, now.failing, now.last_error.as_deref(), at(start, after));
+            assert_eq!(status.missing().len(), missing, "{after} s");
+        }
+        assert!(status.line().unwrap().contains("vector IO: "), "{:?}", status.line());
+        std::fs::remove_file(file).unwrap();
+    }
 }

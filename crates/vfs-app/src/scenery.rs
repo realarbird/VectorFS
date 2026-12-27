@@ -254,12 +254,13 @@ impl Scenery {
     pub fn pending(&self) -> String {
         let (stream, built) = (self.stream.status(), self.link.status());
         format!(
-            "{} vector tiles queued{}, {} meshing ({} built, {} thrown away)",
+            "{} vector tiles queued{}, {} meshing ({} built, {} thrown away){}",
             stream.queued,
             if stream.in_flight { " and one on its way" } else { "" },
             built.pending,
             built.builds,
-            built.discarded
+            built.discarded,
+            stream.last_error.map(|error| format!(". Last error: {error}")).unwrap_or_default()
         )
     }
 

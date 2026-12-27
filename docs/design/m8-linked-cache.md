@@ -29,3 +29,17 @@ Nothing else changes: no picture, no request, no recording.
 - **LC6:** the full verify and the cross-check.
 
 **Planted bugs:** the real path taken always (LC2); only the folder itself looked at, not those over it (LC1); the reason cleared by `move_region` (LC4).
+
+## As run, 27 December
+
+| Gate | Result |
+| --- | --- |
+| LC1, LC2 | Pass: `a_cache_behind_a_link_is_found_and_a_link_inside_it_still_refused`, `a_cache_with_no_link_on_the_way_stays_as_it_is` |
+| LC3 | Pass: `vector/cache.rs` is unchanged, and so is its test |
+| LC4 | Pass: `a_worker_that_can_t_start_says_so_for_good`, and in the window's notice `a_map_that_can_t_open_its_folder_is_missing`. After `refresh_source` and `set_region` nothing is asked for until the next `want`, so nothing is failing until then either |
+| LC5 | Pass: Jackson Hole's two pictures are the same to the byte with the folder, with the link, and with the folder again. With a file in the folder's place the log says "streamed data missing: buildings, 90 tiles (last error: vector IO: Not a directory (os error 20))". The picture itself still never finishes then, as before |
+| LC6 | Not run yet |
+
+**The three planted bugs are caught,** each by the test it was meant for.
+
+**Not tested:** Windows' links. There the real path comes with the `\\?\` prefix, which the map's cache already takes (`native_cache_startup_primitives`). Only a player with a link gets it.
