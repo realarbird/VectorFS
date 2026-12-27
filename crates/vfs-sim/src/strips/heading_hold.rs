@@ -596,3 +596,167 @@ fn the_trial(law: Falls) {
     }
     println!("fails: {failures:?}");
 }
+
+/// Two minutes as [`rough`] flies them, kept whole.
+struct Ride {
+    /// By tick, up to the one where the autopilot lets go: the bank, °, and the airspeed, kt.
+    banks: Vec<f64>,
+    ias: Vec<f64>,
+    /// When it lets go, s, and what it read then.
+    off: Option<(f64, String)>,
+}
+
+impl Ride {
+    fn new(a: AircraftDefinition, kt: f64, turbulence: f64, seed: u32) -> Self {
+        let mut e = trimmed(a, kt, Weather { turbulence, ..Weather::default() }, seed);
+        hold(&mut e, true, false);
+        let mut ride = Ride { banks: vec![], ias: vec![], off: None };
+        for t in 0..120 * 120 {
+            let s = fly(&mut e, 1).sensors;
+            ride.banks.push(s.roll / DEG);
+            ride.ias.push(s.ias / KT);
+            if !e.ap.enabled {
+                let (alpha, height) = (s.alpha / DEG, s.altitude_indicated / FOOT);
+                let read = format!(
+                    "{:.1} kt, bank {:+.1}°, α {alpha:.1}°, the warning {:.2}, {height:.0} ft",
+                    s.ias / KT,
+                    s.roll / DEG,
+                    s.stall
+                );
+                ride.off = Some((f64::from(t) / 120.0, read));
+                break;
+            }
+        }
+        ride
+    }
+
+    /// The bank's rms from `from` s to `to`, °, as far as it was flown.
+    fn rms(&self, from: usize, to: usize) -> f64 {
+        let end = (to * 120).min(self.banks.len());
+        rms(&self.banks[(from * 120).min(end)..end])
+    }
+
+    /// What [`rough`] says of it.
+    fn judged(&self) -> Result<f64, f64> {
+        self.off.as_ref().map_or_else(|| Ok(self.rms(60, 120)), |(t, _)| Err(*t))
+    }
+
+    fn by_ten_seconds(&self) -> String {
+        let last = self.banks.len().div_ceil(1200);
+        (0..last).map(|i| format!("{:.2}", self.rms(10 * i, 10 * (i + 1)))).collect::<Vec<_>>().join(" ")
+    }
+
+    fn least_kt(&self) -> f64 {
+        self.ias.iter().fold(f64::MAX, |least, v| least.min(*v))
+    }
+}
+
+/// Gate HH3's limit, for `own` beside today's gain.
+fn hh3_holds(own: Result<f64, f64>, today: Result<f64, f64>) -> bool {
+    match (own, today) {
+        (Ok(own), Ok(today)) => own <= 1.1 * today,
+        (Err(_), Ok(_)) => false,
+        (_, Err(_)) => true,
+    }
+}
+
+/// Gate HH4's limit, for the strips beside the current model.
+fn hh4_holds(strips: Result<f64, f64>, current: Result<f64, f64>) -> bool {
+    matches!((strips, current), (Ok(s), Ok(c)) if s <= c + 0.05)
+}
+
+/// HH3 and HH4 with the heading's gain on the straight line, beside the present law's (the note's "HH3 and
+/// HH4 on the straight line"). The law comes with the strips, so the current model never flies it.
+#[test]
+#[ignore = "HH3 and HH4 on the straight line, by hand, in release, once"]
+fn the_line_in_rough_air() {
+    let line = |f: &dyn Fn() -> Ride| with_the_falling_gain(Some(Falls::Line), f);
+    let mut cases = vec![];
+    for seed in [172, 1, 2] {
+        for turbulence in [2.0 / 3.0, 1.0] {
+            cases.extend([65.0, 75.0, 90.0].map(|kt| (seed, turbulence, kt)));
+        }
+    }
+    let rows = in_order(cases.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let (seed, turbulence, kt) = cases[i];
+        let ride = || Ride::new(installation(true), kt, turbulence, seed);
+        [line(&ride), ride(), with_gain(Some(TODAY), ride)]
+    });
+    let mut failures = vec![];
+    for (case, rides) in cases.iter().zip(&rows) {
+        let [law, present, today] = rides.each_ref().map(Ride::judged);
+        println!(
+            "HH3 (seed, turbulence, kt) {case:?}: the line {law:.3?}, the present law {present:.3?}, with \
+             today's gain {today:.3?}; at least {:.1} kt",
+            rides[0].least_kt()
+        );
+        for (name, own) in [("the line", law), ("the present law", present)] {
+            if case.0 == 172 && !hh3_holds(own, today) {
+                failures.push(format!("HH3 {name} {case:?}"));
+            }
+        }
+    }
+
+    let speeds = [60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0];
+    let rows = in_order(speeds.len(), threads(), |i| {
+        let _admit = Admit::new();
+        let ride = |a: AircraftDefinition| Ride::new(a, speeds[i], 1.0 / 3.0, 172);
+        let rides = [line(&|| ride(installation(true))), ride(installation(true)), ride(current())];
+        // The gate's own flights say the same, to the bit.
+        let gate = [installation(true), current()].map(|a| rough(a, speeds[i], 1.0 / 3.0, 172));
+        assert_eq!([rides[1].judged(), rides[2].judged()], gate, "{} kt", speeds[i]);
+        rides
+    });
+    for (kt, rides) in speeds.iter().zip(&rows) {
+        let [law, present, current] = rides.each_ref().map(Ride::judged);
+        println!(
+            "HH4 {kt} kt: the line {law:.3?}, the present law {present:.3?}, the current model \
+             {current:.3?}; at least {:.1} kt",
+            rides[0].least_kt()
+        );
+        for (name, own) in [("the line", law), ("the present law", present)] {
+            if !hh4_holds(own, current) {
+                failures.push(format!("HH4 {name} {kt} kt"));
+            }
+        }
+    }
+    println!("fails as worded: {failures:?}");
+
+    let names = ["the line", "the present law", "the current model"];
+    let rides = &rows[0];
+    println!("\nHH4 at 60 kt, beside the wording:");
+    for (name, ride) in names.iter().zip(rides) {
+        let off = ride.off.as_ref();
+        println!(
+            "  {name}: {}; the bank's rms by 10 s: {}",
+            off.map_or("on for two minutes".to_owned(), |(t, read)| format!("lets go at {t:.3} s, {read}")),
+            ride.by_ten_seconds()
+        );
+    }
+    // To the tick where the current model's lets go: the same number of ticks on each.
+    let end = rides[2].banks.len();
+    let to_there =
+        |from: usize| rides.each_ref().map(|r| (r.banks.len() >= end).then(|| rms(&r.banks[from..end])));
+    for (from, what) in [(60 * 120, "from 60 s, the gate's own start"), (0, "from the start, not judged")] {
+        if from < end {
+            let [law, present, current] = to_there(from);
+            println!(
+                "  up to that tick, {:.3} s, {what}: the line {law:.3?}, the present law {present:.3?}, the \
+                 current model {current:.3?}",
+                (end - 1) as f64 / 120.0
+            );
+        }
+    }
+}
+
+/// The two limits are the gates', on numbers made up for them.
+#[test]
+fn the_limits_of_hh3_and_hh4() {
+    assert!(hh3_holds(Ok(1.1), Ok(1.0)) && !hh3_holds(Ok(1.11), Ok(1.0)));
+    assert!(
+        !hh3_holds(Err(90.0), Ok(1.0)) && hh3_holds(Err(90.0), Err(95.0)) && hh3_holds(Ok(9.0), Err(95.0))
+    );
+    assert!(hh4_holds(Ok(1.04), Ok(1.0)) && !hh4_holds(Ok(1.06), Ok(1.0)));
+    assert!(!hh4_holds(Ok(1.0), Err(106.0)) && !hh4_holds(Err(106.0), Ok(1.0)));
+}
