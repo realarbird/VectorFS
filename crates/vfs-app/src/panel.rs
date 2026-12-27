@@ -24,6 +24,7 @@ use vfs_world::stations::{LandingAid, stations, table::Marker, table::StationRow
 use crate::autopilot::{Control, Press, Watch};
 use crate::cockpit::Cockpit;
 use crate::course::{Courses, Heard, Mode};
+use crate::low_speed::LowSpeed;
 use crate::places;
 
 const NM: f64 = 1_852.0;
@@ -68,6 +69,9 @@ pub struct Panel {
     /// NAV and APR, and why the flight takes no line, if it doesn't.
     courses: Courses,
     no_lines: Option<&'static str>,
+    /// The LOW SPD sign, and whether the flight is on the altitude hold it's about.
+    low_speed: LowSpeed,
+    guarded: bool,
 }
 
 /// Whose a control of the panel's is.
@@ -179,6 +183,7 @@ impl Panel {
             },
             autopilot_off: None,
             coupling: self.courses.shown(&snapshot.autopilot),
+            low_speed: self.low_speed.lit(),
         }
     }
 
@@ -456,6 +461,7 @@ impl Cockpit {
         dt: f64,
     ) -> Vec<Press> {
         self.panel.watch.look(snapshot, self.atlas.readings.power, dt);
+        self.panel.low_speed.look(snapshot, self.panel.guarded);
         // The readings stand still while the cockpit isn't shown.
         let power = snapshot.systems.as_ref().and_then(|frame| PanelPower::of_systems(frame, systems));
         let power = power.unwrap_or(self.atlas.readings.power);
@@ -470,6 +476,11 @@ impl Cockpit {
     /// Notes why the flight takes no line for the autopilot, if it doesn't.
     pub fn refuse_lines(&mut self, why: Option<&'static str>) {
         self.panel.no_lines = why;
+    }
+
+    /// Notes whether the flight is on the newer altitude hold.
+    pub fn guard(&mut self, guarded: bool) {
+        self.panel.guarded = guarded;
     }
 
     /// Presses NAV or APR.
