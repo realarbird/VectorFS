@@ -1,7 +1,9 @@
 # Guessed fixtures stay out of the water
 
-Status: a plan with its gates, written 27 December 2026 before any code. Not reviewed. It goes on
-top of the real windsocks (`5ef12704`), since both change `kit_procedural.rs`.
+Status: a plan with its gates, written 27 December 2026 before any code. **Coded the same day, and
+every gate passes** (the last section). It's in review by Claude2: `3d3d8089`, `fad7d70c` and
+`5777003f` on `claude/wizardly-heisenberg-lvugku`. It goes on top of the real windsocks
+(`5ef12704`), since both change `kit_procedural.rs`, and lands after them.
 
 ## What's wrong
 
@@ -60,3 +62,48 @@ middle tested), the windsock not asked, the intermittent water kept, a mapped wi
 - Of the cache's other airports, only some of those by the sea or a river move. I haven't counted them.
 - W4 is the one I'm least sure of, since the sea's polygons have thousands of corners. If it fails, the
   edges are first cut to those near the runway, with the same answer to the bit.
+
+## As run, 27 December
+
+| Gate | Result |
+| --- | --- |
+| **W1**, by hand | Passes: the sea on either side, on both out to 300 m (the tower at 350 m, no windsock), everywhere (nothing), an island, a lake on the island, and a shore at 9.9 and 10.1 m, beyond the footprint and past its end. The intermittent lake and the tunnel are the app's own test |
+| **W2**, nothing else moves | Passes at 33 airports: 119 fixtures as they were to the bit, 4 moved, none gone |
+| **W3**, dry by a second sum | Passes at all 33, with the older clearances summed apart too |
+| **W4**, cost | **Failed twice on the way, passes now:** 1.0 to 1.7 ms more at the slowest, Amsterdam, in four runs of four. See below |
+| **W5**, the tiles' order | Passes at all 33, the pavement made afresh as well |
+| **W6**, mapped windsocks | Passes at every airport that has one in the file, with the whole airport in the sea |
+| **W7**, pictures | Looked at, day and night. Nothing stands in the bay or the fjord. LaGuardia's tower is on the grass beside the terminal hall, Bíldudalur's on the hillside, and its windsock on the runway's land side |
+
+**What moved:**
+
+| | From water before | Now |
+| --- | --- | --- |
+| Bíldudalur's windsock | in it | 114 m |
+| Bíldudalur's tower | in it | 219 m |
+| LaGuardia's tower | in it | 377 m |
+| **Amsterdam's tower** | in it | 118 m |
+
+**W4 needed three changes,** none of them to the limit:
+1. **First form:** 2.7 to 2.9 ms at LaGuardia. I'd planned to cut the edges to those near the runway.
+   What I did instead keeps every edge, in runs of 16 with a box round each, and skips a run whose box
+   can't matter. A test compares that with every edge's answer, at 40,401 places.
+2. **It didn't help by itself.** The time went to the older checks, asked at a wet spot before the water
+   was. The water is asked before the pavement and buildings now: under 0.6 ms at LaGuardia.
+3. **On the quiet machine it then failed once in three,** 2.23 ms at Amsterdam, whose canals have 64,000
+   corners. They were being copied, 0.4 ms of it. They're borrowed now. I also changed how the test
+   times: with and without water in turns, the least of 15, where it had been one after the other, the
+   least of 9.
+
+**Twelve planted bugs, each caught:** the plan's five (the holes left out, the 10 m, the windsock not
+asked, the intermittent water kept, a mapped windsock asked too), and the tower not asked, the tunnel
+kept, the holes left out in the app, no water handed on to the placing, an edge lost between two runs,
+south for north in the boxes, and the shores to the east skipped too.
+
+**My expectations:** Bíldudalur's was right. LaGuardia's tower found a spot inland. Of the other
+airports only Amsterdam's moved, fewer than "some of those by the sea or a river".
+
+**Not covered:**
+- 33 airports of the 3,348 one can fly from: those whose tiles I have. Nothing was asked of OpenFreeMap for this.
+- A swimming pool or a pond keeps a fixture 10 m off as the sea does.
+- The capture path in `main.rs` has the pictures and no test of its own.

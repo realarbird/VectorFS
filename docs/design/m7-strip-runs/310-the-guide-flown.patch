@@ -1,0 +1,180 @@
+diff --git a/crates/vfs-sim/src/guide.rs b/crates/vfs-sim/src/guide.rs
+index cabadf8c..dc55e40e 100644
+--- a/crates/vfs-sim/src/guide.rs
++++ b/crates/vfs-sim/src/guide.rs
+@@ -82,13 +82,28 @@ pub struct Followed {
+     pub climb: Option<f64>,
+ }
+ 
++#[cfg(test)]
++thread_local! {
++    /// The airspeed, kt, from which the bank for each degree falls from 1.4 to 0.85, 10 kt further down, on
++    /// this thread. None is as it flies.
++    pub(crate) static FALLS_FROM: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
++}
++
++fn bank_per_degree(_ias: f64) -> f64 {
++    #[cfg(test)]
++    if let Some(from) = FALLS_FROM.with(std::cell::Cell::get) {
++        return 0.85 + (BANK_PER_DEGREE - 0.85) * clamp((_ias / KNOT - (from - 10.0)) / 10.0, 0.0, 1.0);
++    }
++    BANK_PER_DEGREE
++}
++
+ /// What `s` needs to follow `guide`.
+ pub fn follow(guide: &Guide, s: &SensorFrame) -> Followed {
+     let at = beside(guide, s);
+     let join = fdlibm::atan2(at.right, CLOSES_S * max(s.ground_speed, 1.0));
+     let track = at.course - clamp(join, -STEEPEST_JOIN, STEEPEST_JOIN);
+     Followed {
+-        bank: clamp(wrap_pi(track - s.track * DEG) * BANK_PER_DEGREE, -MOST_BANK, MOST_BANK),
++        bank: clamp(wrap_pi(track - s.track * DEG) * bank_per_degree(s.ias), -MOST_BANK, MOST_BANK),
+         climb: guide.slope.map(|slope| {
+             let along = -s.ground_speed * fdlibm::tan(slope.angle * DEG);
+             let over = s.msl - height(&slope, slope.along - at.along);
+diff --git a/crates/vfs-sim/src/guided.rs b/crates/vfs-sim/src/guided.rs
+index 1585d3be..c0f2e4fb 100644
+--- a/crates/vfs-sim/src/guided.rs
++++ b/crates/vfs-sim/src/guided.rs
+@@ -492,6 +492,10 @@ fn landings(ils: &'static [Ils]) -> Vec<Landing> {
+ /// On the course from 9 NM out, 2,000 ft over the runway, down the slope once that's reached from below,
+ /// to where it lets go.
+ fn landed(model: Model, c: Landing) -> Vec<Read> {
++    landed_seen(model, c, |_| {})
++}
++
++fn landed_seen(model: Model, c: Landing, mut seen: impl FnMut(&SensorFrame)) -> Vec<Read> {
+     let ils = c.ils;
+     let air = weather(ils.course + 90.0, c.wind.0, c.wind.1);
+     let start = (ils.slope.1 + 2_000.0 * FOOT, ils.course, c.kt);
+@@ -501,6 +505,7 @@ fn landed(model: Model, c: Landing) -> Vec<Read> {
+     let (mut course, mut slope, mut speed) = (0.0_f64, 0.0_f64, 0.0_f64);
+     let height = loop {
+         let s = step(&mut e).sensors;
++        seen(&s);
+         let height = s.msl - ils.slope.1;
+         if !e.ap.enabled {
+             break height;
+@@ -525,6 +530,49 @@ fn landed(model: Model, c: Landing) -> Vec<Read> {
+     ]
+ }
+ 
++/// Gate 5's four that fail on the strips, with the guide's 1.4, with the heading hold's straight line in its
++/// place, and with the line moved to where these fly, to see that the comparison notices a change
++/// (m7-strip-guide-swing.md).
++#[test]
++#[ignore = "by hand, in release, reported only"]
++fn gate_5_s_four_with_the_heading_hold_s_line() {
++    let four: Vec<_> = landings(&TWENTY)
++        .into_iter()
++        .filter(|c| c.wind.0 > 0.0)
++        .filter(|c| {
++            matches!((c.ils.runway, c.kt as u32), ("KCVN 04" | "KSLC 16R", 90) | ("KROW 21", 90 | 120))
++        })
++        .collect();
++    assert_eq!(four.len(), 4);
++    let arms = [("1.4", None), ("the line, from 65 kt", Some(65.0)), ("the line from 150 kt", Some(150.0))];
++    let rows = in_order(four.len() * arms.len(), threads(), |i| {
++        let _admit = Admit::new();
++        crate::guide::FALLS_FROM.with(|f| f.set(arms[i % arms.len()].1));
++        let (mut bits, mut ticks, mut least) = (0xcbf2_9ce4_8422_2325_u64, 0, f64::MAX);
++        let reads = landed_seen(Strips, four[i / arms.len()], |s| {
++            let place = s.location;
++            for x in [place.lat, place.lon, place.altitude, s.ias, s.roll, s.pitch, s.heading, s.beta, s.rpm]
++            {
++                bits = (bits ^ x.to_bits()).wrapping_mul(0x0100_0000_01b3);
++            }
++            ticks += 1;
++            least = least.min(s.ias / KNOT);
++        });
++        crate::guide::FALLS_FROM.with(|f| f.set(None));
++        (reads, bits, ticks, least)
++    });
++    for (i, (reads, bits, ticks, least)) in rows.into_iter().enumerate() {
++        let (c, (arm, from)) = (four[i / arms.len()], arms[i % arms.len()]);
++        // The moved line is there for its bits only: no gain is looked at for gate 5.
++        let said: Vec<_> = reads.iter().map(|(name, value, _)| format!("{name} {value:.3}")).collect();
++        let said = if from == Some(150.0) { String::new() } else { format!(", {}", said.join(", ")) };
++        println!(
++            "{} at {} kt, {arm}: {bits:016x} over {ticks} ticks, {least:.1} kt at least{said}",
++            c.ils.runway, c.kt
++        );
++    }
++}
++
+ fn gate_5(model: Model, ils: &'static [Ils]) {
+     let named = |c: Landing| {
+         format!("{} at {} kt, {} kt across gusting {} more", c.ils.runway, c.kt, c.wind.0, c.wind.1)
+diff --git a/crates/vfs-sim/src/strips/heading_hold.rs b/crates/vfs-sim/src/strips/heading_hold.rs
+index 856ae7b5..03cf2486 100644
+--- a/crates/vfs-sim/src/strips/heading_hold.rs
++++ b/crates/vfs-sim/src/strips/heading_hold.rs
+@@ -203,6 +203,68 @@ fn swing(h: &Harness, a: AircraftDefinition, case: Case) -> Option<Swing> {
+     Some(Swing { swing: 0.5 * (high - low), on: e.ap.enabled, alpha_deg, least_kt })
+ }
+ 
++/// HH2's flight at 55 kt, full tanks, flaps up, near the sea, with a guide along its path in place of the
++/// heading, beside the heading hold's two laws (m7-strip-guide-swing.md): half the bank's range in each ten
++/// seconds.
++#[test]
++#[ignore = "by hand, in release, reported only"]
++fn a_guide_after_hh2_s_kick() {
++    let h = the_harness();
++    let arms = [
++        ("the heading, 1.4", Some(BANK_S_ALONE), false, None),
++        ("the heading, the line", None, false, None),
++        ("a guide, 1.4", None, true, None),
++        ("a guide, the line", None, true, Some(65.0)),
++    ];
++    let rows = in_order(arms.len(), threads(), |i| {
++        let _admit = Admit::new();
++        let (_, gains, guided, from) = arms[i];
++        let at = condition(55.0, FULL_FUEL, 0.0);
++        let (flight, c, _) = trim_strips(&h, &env(), &at, 0.0, &mut h.scratch()).expect("it trims");
++        let running = SystemsInitialCondition::Running;
++        let (r, rc) = create_state_with_systems(&trainer_with_systems(), &env(), &at, 0.0, running).unwrap();
++        let a = installation(true);
++        let state = SimulationState { systems: r.systems, ..flight.state };
++        let mut s = public(&a, &state, &flight.memory);
++        s.omega[0] += 3.0 * DEG;
++        let c = Controls { systems: rc.systems, ..c };
++        let mut e = SimulationEngine::from_state(env(), s, c, a).expect("the engine takes it");
++        e.set_autopilot_law(crate::autopilot::Law::NEWEST).unwrap();
++        e.paused = false;
++        hold(&mut e, false, false);
++        let f = e.snapshot().unwrap().sensors;
++        if guided {
++            let (latitude, longitude) = (f.location.lat, f.location.lon);
++            e.ap.heading_hold = false;
++            e.ap.guide = Some(vfs_core::types::Guide { latitude, longitude, course: f.track, slope: None });
++        }
++        crate::guide::FALLS_FROM.with(|g| g.set(from));
++        let rows: Vec<_> = with_gains(gains, || {
++            (0..60 * 120)
++                .map(|_| {
++                    let s = fly(&mut e, 1).sensors;
++                    (s.roll / DEG, s.ias / KT)
++                })
++                .collect()
++        });
++        crate::guide::FALLS_FROM.with(|g| g.set(None));
++        (rows, e.ap.enabled && e.ap.guide.is_some() == guided)
++    });
++    for ((name, ..), (rows, on)) in arms.iter().zip(rows) {
++        let halves: Vec<_> = rows
++            .chunks(1200)
++            .map(|ten| {
++                let (low, high) =
++                    ten.iter().fold((f64::MAX, f64::MIN), |(l, h), (b, _)| (l.min(*b), h.max(*b)));
++                format!("{:.4}", 0.5 * (high - low))
++            })
++            .collect();
++        let (slow, fast) = rows.iter().fold((f64::MAX, f64::MIN), |(l, h), (_, v)| (l.min(*v), h.max(*v)));
++        let on = if on { "" } else { ", went off" };
++        println!("{name}: {}; {slow:.1} to {fast:.1} kt{on}", halves.join(" "));
++    }
++}
++
+ /// Gate HH2: after 3°/s of roll in still air, with the heading held, the swing at 50 to 60 s is under
+ /// 0.1° at every speed that trims from 55 to 90 kt, both fuel loads, flaps 0, 10 and 30, at sea level
+ /// and 8,000 ft. The swing is half the bank's range, as in the runs before it.
