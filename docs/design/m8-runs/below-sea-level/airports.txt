@@ -1,0 +1,43 @@
+# Gate 10's airports, listed on 26 December before its run. The rule is Claude2's (crates/vfs-world/tests/low_ground.rs on claude/vibrant-dirac-duhjqb):
+# lowest runway end over 0 and up to 5 m, in the order of its mixed hash, leaving out every airport the review looked at.
+# Code, lowest end in metres, name.
+EFVA 3.4 Vaasa Airport
+PAVL 4.9 Kivalina Airport
+FSDR 4.9 Desroches Airport
+TNCA 3.7 Queen Beatrix International Airport
+LEIB 4.0 Ibiza Airport
+FL60 3.8 Reynolds Airpark
+O33 2.7 Samoa Field Airport
+VVCR 4.6 Cam Ranh International Airport / Cam Ranh Air Base
+YBSU 4.6 Sunshine Coast Airport
+MYRP 4.0 Rum Cay International Airport
+VYKP 0.4 Kyaukpyu Airport
+MKTP 4.0 Tinson Pen Airport
+OERT 2.4 Ras Tanura Airport
+NTTR 0.9 Raiatea Airport
+RJTE 3.0 JMSDF Tateyama Air Base
+ENBN 4.3 Brønnøysund Airport, Brønnøy
+OIBQ 2.7 Khark Airport
+VRMM 1.5 Velana International Airport
+LEPA 2.4 Palma de Mallorca Airport
+MYCB 3.4 New Bight Airport
+OE45 3.1 Aramco Ras Khafji Airport
+XS67 1.3 San Jose Island Airport
+KFAF 2.7 Felker Army Air Field
+KPMP 3.3 Pompano Beach Airpark
+1RL 2.4 Point Roberts Airpark
+FKKD 4.3 Douala International Airport
+MPCE 4.4 Alonso Valderrama Airport
+CN-0036 3.0 Shantou Waisha Airport
+PASD 4.9 Sand Point Airport
+FL41 2.8 Okeelanta Airport
+KMTH 1.7 Florida Keys Marathon International Airport
+EIDL 3.0 Donegal Airport
+MYGF 1.8 Grand Bahama International Airport
+EDCA 5.0 Anklam Otto Lilienthal Airfield
+MYEM 4.3 Governor's Harbour Airport
+DABB 3.0 Annaba Rabah Bitat Airport
+RPVJ 3.9 Moises R. Espinosa Airport
+YCAR 2.1 Carnarvon Airport
+YCFS 2.7 Coffs Harbour Airport
+NZKM 2.2 Karamea Airport

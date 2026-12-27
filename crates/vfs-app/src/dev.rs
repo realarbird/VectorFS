@@ -22,6 +22,7 @@ use vfs_world::metar::{CloudLayer, MetarCache, MetarObservation, observed};
 use winit::event::WindowEvent;
 use winit::window::Window;
 
+use crate::course::Mode;
 use crate::flight::{Command, GroundRecord, model_label};
 use crate::stations;
 
@@ -29,13 +30,17 @@ use crate::stations;
 const HISTORY: usize = 3600;
 const PANEL_WIDTH: f32 = 360.0;
 /// Ticks after a sent autopilot command before the overlay trusts the simulation's copy again.
-const AUTOPILOT_SETTLE_TICKS: u64 = 2;
+pub const AUTOPILOT_SETTLE_TICKS: u64 = 2;
 const CSV_HEADER: &str = "time_s,utc,latitude_deg,longitude_deg,altitude_msl_m,altitude_agl_m,cas_mps,\
     tas_mps,ground_speed_mps,vertical_speed_mps,roll_rad,pitch_rad,heading_true_deg,aoa_rad,rpm,fuel_kg,fuel_flow_kg_s";
 
 /// What the overlay asks of the window this frame.
 pub enum Request {
     Sim(Command),
+    /// The autopilot's command edited: the overlay's copy before and after.
+    Autopilot(AutopilotCommand, AutopilotCommand),
+    /// Presses NAV or APR, for which the cockpit has no buttons yet.
+    Course(Mode),
     /// Starts a new flight three miles out on final to `runway` at `airport`, moving the world
     /// there if it is elsewhere.
     Restart {
@@ -245,6 +250,8 @@ pub struct View<'a> {
     pub render: Render<'a>,
     /// The flight's failed ground solves, for the Ground section.
     pub ground: GroundRecord,
+    /// What NAV and APR are doing, if there's a cockpit with radios to go by.
+    pub courses: Option<[(Mode, String); 2]>,
 }
 
 #[derive(Default)]
@@ -950,9 +957,17 @@ impl DevOverlay {
                 value(ui, "Vertical speed", &mut ap.vertical_speed, FOOT / 60.0, -30.0..=30.0, " fpm", 0);
                 value(ui, "Airspeed", &mut ap.airspeed, KNOT, 0.0..=200.0, " kt", 0);
             });
+            for (mode, says) in view.courses.iter().flatten() {
+                ui.horizontal(|ui| {
+                    if ui.button(if *mode == Mode::Nav { "NAV" } else { "APR" }).clicked() {
+                        requests.push(Request::Course(*mode));
+                    }
+                    ui.label(says);
+                });
+            }
             if self.autopilot != before {
                 self.autopilot_sent = view.snapshot.sequence;
-                requests.push(Request::Sim(Command::Autopilot(self.autopilot)));
+                requests.push(Request::Autopilot(before, self.autopilot));
             }
         });
     }

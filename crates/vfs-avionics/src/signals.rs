@@ -16,6 +16,29 @@ pub struct Signals {
     pub nav1: NavSignal,
     /// While "AP OFF" flashes on the autopilot's display, whether it's lit now.
     pub autopilot_off: Option<bool>,
+    /// What NAV or APR is doing, if one's chosen.
+    pub coupling: Option<Coupling>,
+}
+
+/// The autopilot by the needles, for its display.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Coupling {
+    /// APR, and not NAV.
+    pub approach: bool,
+    pub course: Coupled,
+    /// The glideslope, on APR.
+    pub slope: Option<Coupled>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Coupled {
+    /// It waits for its needle.
+    Armed,
+    On,
+    /// Its line was taken away, which flashes.
+    Lost {
+        lit: bool,
+    },
 }
 
 /// What a navigation receiver picks up. Nothing at all shows its flags.
@@ -64,7 +87,13 @@ impl NavCourse {
 impl Default for Signals {
     /// A place where magnetic north is true north, with a field like the northern US's.
     fn default() -> Self {
-        Self { variation_deg: 0.0, field_nt: 20_000.0, nav1: NavSignal::default(), autopilot_off: None }
+        Self {
+            variation_deg: 0.0,
+            field_nt: 20_000.0,
+            nav1: NavSignal::default(),
+            autopilot_off: None,
+            coupling: None,
+        }
     }
 }
 
