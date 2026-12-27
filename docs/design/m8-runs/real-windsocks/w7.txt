@@ -1,0 +1,23 @@
+# Gate W7: w7.py's twenty, by the SHA-256 of their codes, against Esri's World Imagery at zoom 18, 60 m square. Looked at by eye, 27 December.
+# The pictures aren't kept here: they're Esri's.
+LIPR 6378250764   nothing seen, a mown field
+KJKJ 1554395590   mast, sock and shadow
+6F1  13444622115  sock in its segmented circle
+SBJE 11159713438  no picture at this zoom: not counted
+LFJY 6286422887   mast, sock and shadow
+3T7  5230603722   its segmented circle, and a mast
+K6L3 12137787706  sock in a ring of markers
+EGTE 10821687897  mast and shadow
+KPLN 10145026055  sock in its segmented circle
+LFSD 6288250713   mast and shadow on a bare patch
+EDGF 9613476968   nothing clear
+K3F2 10204730859  its segmented circle, the sock faint
+LOAB 1849704688   sock in a white ring
+KDWH 8864621937   sock in its segmented circle
+KPIM 9900785395   sock in its segmented circle
+KRBW 8204232392   sock in its segmented circle
+YSNW 4669266299   mast on a dark round pad
+LHUD 5678316671   a mast about 14 m to the west: counted as not seen
+LFPE 6293832410   mast, sock and shadow
+LKVL 1469143502   sock in a white ring
+# 16 of 19

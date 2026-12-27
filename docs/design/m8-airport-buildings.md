@@ -278,7 +278,7 @@ The layout is `assets-src/airports/KBOS/layout.toml`: the eight windsocks, each 
 | Gate | Result |
 | --- | --- |
 | **B1** | Passes. The nearest to a runway's shoulder is 34.4 m from it, and the nearest to a taxiway or an apron 44.5 m. The wind turns it: the captures' wind is from the north, and by day the sock streams south as seen from two sides. The one looked at up close (42.3709, -71.0145) stands on its pale round pad in the satellite picture |
-| **6.1** | Jackson Hole's placement test is unchanged and passes. The bench is still to run |
+| **6.1** | Jackson Hole's placement test is unchanged and passes. **Ten of the bench's twelve pictures are the same file** on `f50a91b2` as on `4383dcb7`. Jackson Hole's rainy take-off and apron (07 and 08) differ, and it isn't the scenery: the airplane now starts standing on its wheels (m8-runway-start-attitude.md, which predicted these two and measured the same ten). Logan's two are the same too, since the bench's assets have no shared models |
 | **6.2, 6.3** | Pass, unchanged. The three tests that took Boston for an airport without a layout now take Kennedy |
 | **6.4** | The models' own budget passed with step 6b. Packing them waits for the user |
 | **6.5** | Pictures still to come. The user decides |
@@ -287,3 +287,7 @@ The layout is `assets-src/airports/KBOS/layout.toml`: the eight windsocks, each 
 **Found in the pictures: at night the sock is dark.** Only the red lamp on top shows, so it tells a pilot nothing. A lighted windsock has lamps shining on its fabric, and 14 CFR 139.323 asks for that. The shared model has four lamp arms over the sock and nothing lit under them, at every airport, Jackson Hole's own too. It's the shared model's and not Boston's, so it's an item of its own: the fabric gets a glow of its own color in the recipe, and the windsock's profile a level for it.
 
 **One thing I checked:** each windsock is loaded by itself, so eight could have cost eight times the memory. The model is 19 KB and has no textures, so it doesn't matter.
+
+**What I missed there is time:** each one also builds its own drawing pipelines, 33 ms here, so eight cost a quarter of a second in the frame that starts the flight. m8-real-windsocks.md's gate W6 found it, and there they share one set.
+
+**Boston's layout file is gone again** with that step. Its eight windsocks come from the world's file, at the same places.

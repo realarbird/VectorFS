@@ -105,3 +105,11 @@ C9 replaces C2, which was about ground. **Predictions:** all pass. C11 gives 40 
 - **C5:** the slowest tile takes 2.11 times what it did (228 ms, on the mesher's own thread). By ground it was about the same.
 - **C6:** the slim towers are back on São Paulo's skyline. **The price is there too:** in the tiles with many towers more single-storey houses are flat, just the photo's roofs. The ground left out is the same as by ground alone (46% in the fullest tile). I think that's the better picture from the air, and the user decides.
 - **Ten planted bugs,** six in the ranking and four in the map tiles' fix, are all caught.
+
+### The second review, and the rule read as it was meant (26 December, `67770c33`)
+
+Claude2 approved `4c498fc8` with one gap to close (`e8f3960f`, m8-runs/full-tiles-review/). A part took the *own* size of what stands on it, not the raised one, so in a stack of three that leans, the base never heard of the top. In a made-up tile with 6,000 such stacks, 6,000 upper parts hang.
+
+**Its fix is taken as it wrote it,** with its test: from the highest start down, each part passes on its size as raised. **On the 24 airports' tiles it changes nothing:** all 48 of the listings and mesh tables are the same files as before, so every result above stands. It costs one more sort, of the raised parts alone.
+
+It also looked at the tie rule (right, the base is the last of its stack to go) and at taking the box's middle for "stands on". What that gets wrong: a tower across two halves of a podium holds up only the half under its middle. It found none in the eleven full tiles it has.
