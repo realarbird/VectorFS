@@ -1,0 +1,43 @@
+# SC1's counts after the counter changes (m7-stance-plan.md, "Version 2 lands"), release, one program built on commit 6852c836 and run from a copy
+
+# VFS_STANCE=1 ground::taxi::air::fit::sc1_the_slides_on_every_row
+# start: 2026-12-27T10:04:55Z
+
+running 1 test
+test ground::taxi::air::fit::sc1_the_slides_on_every_row ... SC1 | take-off, POH page iii, sea level ISA | rolls 40905f2fb994658a | 80 substeps | 120.84915904638306 N, 405e36589f2f5457
+SC1 | take-off, Fig. 5-4, 0 ft, 0 C | rolls 408d22388f2d18d3 | 72 substeps | 123.47411089214296 N, 405ede57d5361b9c
+SC1 | take-off, Fig. 5-4, 0 ft, 30 C | rolls 40924c174d3dfd63 | 86 substeps | 119.32504094396612 N, 405dd4cd78880c82
+SC1 | take-off, Fig. 5-4, 4000 ft, 0 C | rolls 4094cd5418e7d3e5 | 91 substeps | 113.32719068687695 N, 405c54f0b134ec4e
+SC1 | take-off, Fig. 5-4, 4000 ft, 20 C | rolls 40984e873bab7009 | 99 substeps | 107.81716191861699 N, 405af44c6180ffc8
+SC1 | landing, POH page iii, sea level ISA | rolls 40831e0a8fe01e0c | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 0 ft, 0 C | rolls 40822f366ea16aee | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 0 ft, 40 C | rolls 4084ad308ff7a755 | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 4000 ft, 10 C | rolls 408590f6668e9d83 | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 8000 ft, 0 C | rolls 408805d4f44e09ec | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 8000 ft, 40 C | rolls 408b30ddd6185a06 | 0 substeps | 0.0 N, 0000000000000000
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 16.43s
+
+# exit 0, 2026-12-27T10:05:11Z
+
+# VFS_STANCE=unset ground::taxi::air::fit::sc1_the_slides_on_every_row
+# start: 2026-12-27T10:05:11Z
+
+running 1 test
+test ground::taxi::air::fit::sc1_the_slides_on_every_row ... SC1 | take-off, POH page iii, sea level ISA | rolls 4090915ab2e6c847 | 40 substeps | 53.743943345917316 N, 404adf39891a6556
+SC1 | take-off, Fig. 5-4, 0 ft, 0 C | rolls 408d82b36aea697f | 37 substeps | 53.78392685555281 N, 404ae457b7178718
+SC1 | take-off, Fig. 5-4, 0 ft, 30 C | rolls 40928384598e661d | 42 substeps | 53.368683914011996 N, 404aaf3108d49f14
+SC1 | take-off, Fig. 5-4, 4000 ft, 0 C | rolls 40950a12b580ee78 | 47 substeps | 52.32095611347837 N, 404a291517056ba1
+SC1 | take-off, Fig. 5-4, 4000 ft, 20 C | rolls 4098919f339feecb | 52 substeps | 52.35558218129676 N, 404a2d83b787dadf
+SC1 | landing, POH page iii, sea level ISA | rolls 4083956747472d82 | 192 substeps | 2501.4164239308657 N, 40a38ad5358478ae
+SC1 | landing, Section 5 table, 0 ft, 0 C | rolls 40829c2d3a6ae170 | 192 substeps | 2377.5075252442193 N, 40a29303da594ba2
+SC1 | landing, Section 5 table, 0 ft, 40 C | rolls 40853894db15488e | 197 substeps | 2740.0485786412464 N, 40a56818df4cb6e0
+SC1 | landing, Section 5 table, 4000 ft, 10 C | rolls 4086261329970e88 | 201 substeps | 2754.173569672551 N, 40a58458de1fc65e
+SC1 | landing, Section 5 table, 8000 ft, 0 C | rolls 4088c1be6e31b47e | 217 substeps | 2964.0964796263384 N, 40a7283165c70fb5
+SC1 | landing, Section 5 table, 8000 ft, 40 C | rolls 408c0e868c28f087 | 221 substeps | 3043.6219739271714 N, 40a7c73e735dd855
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 17.92s
+
+# exit 0, 2026-12-27T10:05:29Z

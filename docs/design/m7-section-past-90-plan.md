@@ -1,6 +1,6 @@
 # M7: a measured section past 90°, the plan
 
-By Claude2, 25 December 2026, by the lead's word. **Status: the lead has answered the four questions, with additions, and rules on the whole once the jump at 180° is settled (m7-jump-at-180.md). It goes to Antigravity with that repair, as one request, after the second revision is answered. No model code is written and nothing is flown.** It follows m7-flat-spin-resistance.md. It's an item of its own, and not part of the second profile revision.
+By Claude2, 25 December 2026, by the lead's word. **Status: flown as a trial in test builds, on repair A (runs 243 to 254). It waits, in the air and on the ground, by the lead's ruling of 27 December (at the end). Every gate passes and the flat spins stop winding up in way 3. But a parked airplane tips over with it in a rough 40 kt from behind ("What I hadn't looked for: it tips over"). Nothing is in the live solver, and nothing has gone to Antigravity yet.** It follows m7-flat-spin-resistance.md. It's an item of its own, and not part of the second profile revision.
 
 **In short:** past 90°, where the air meets a surface from behind, our sections are a bare flat plate. [NACA TN 3361](https://ntrs.nasa.gov/citations/19930084501) measured a 0012 all the way round. I'd put its numbers in from 90 to 180° on the wing, the tail and the fin. **Two things have to go with it:** the solver's jump at 180° is mended first, and a control's effect is cut down where its hinge is on the wrong side of the wind.
 
@@ -174,3 +174,173 @@ At `9d8ec75b`, committed unread as `7432c539`. Run 194's rows come out the same.
 - **Two mistakes of mine:** the two stops don't mirror each other as I'd supposed, because the jump is in them too. And scaling a control can't change what the airplane does with it centered, so "both" had to equal "the section alone".
 
 **So the rudder's shares from 180° in run 194 can't be used.** Its rows from 150° and the elevator's stand. The rudder's are run again after the repair.
+
+## The trial, exactly (26 December, 18:04 UTC, written before its code)
+
+**A stands as the jump's repair, by the lead's ruling of 17:08.** So the section is tried on A, in test builds only. Everything above stays as agreed. This says how it's switched on, what each run is, and what I expect.
+
+**The switches, both for tests only:**
+
+- `VFS_SECTION=section` puts the lead's reading past 90° on every section an airplane is built with, so each gate runs as it is.
+- `VFS_SECTION=both` does that and scales the controls. Each control's turning of its strip's angle is multiplied by 1 − (1 − r) S. r is its ratio in the table above, and S goes by smoothstep from 0 at 90° to 1 at 180°.
+- **The angle in S is the oncoming air's own,** as A's is, before anything the surface itself induces. So the solve keeps its one solution. The stabilizer's trim isn't scaled.
+- `VFS_PAST_90=A` is the repair, as before. **Since 27 December it's the solver's own** (`c0dcfaa5`), so it needs no switch, and `VFS_PAST_90=before` flies without it.
+
+**The gates, each on A with both:**
+
+| | How it's run |
+| --- | --- |
+| S1 | Half of it now: a standing test holds the 29 nodes' digest and that the greatest and least lift are still our own stalls'. The provenance comes when the numbers go into the profile |
+| S2 | Every polar value from −90 to 90° at each 0.01°, and gate J1's 21,952 states and gate W's, with both and without. A state counts if every strip's oncoming **and** effective angle is within 90°. All to the bit |
+| S3 | The second revision's R4: item 5, and B1 and B2, on the grid and at the stops. It's also gate J2 |
+| S4 | R7, and J3's map from −8 to +6° at 25 kt. On A they pass. **With both and today's limits the map has to fail,** which is J5 |
+| S5 | R2, every state to rounding. It's also J4 |
+| S6 | Below |
+| S7 | GG2's strips' starts with the wind from 90 to 270°: 384 of them, at rest, and 384 that move with the wind. On today's airplane and then on A with both |
+| J3's flights, J6 | Run 196's flights, and the cost, as they are |
+
+**S6, exactly.** The airplane level, the air at 25 kt from exactly behind, no propeller, on A with both. Each control goes to each of its stops (the flaps to 30°). For each strip the control is on, the change in its force across the chord is summed. It's set against thin-airfoil theory for the same deflection with the control in front: 2π times the share in the table's "from behind" column. **It passes if every sum has theory's sign and is 2/3 to 4/3 of its size.**
+
+By hand, what's left of theory is 0.885 of the effect, times the factor at the stop, times 0.976 for the measured slope:
+
+| Control, at its stop | Flaps, 30° | Ailerons, 20° | Rudder, 16.2° | Elevator, 25° |
+| --- | --- | --- | --- | --- |
+| Of theory's force | 0.75 | 0.79 | 0.83 | **0.70** |
+
+So all four pass, and the elevator is the nearest to failing. The flaps have no 0.885. Both losses were measured with the wind from in front. I've found nothing that says what they are from behind.
+
+**Runs 194 and 195 again on A,** since the jump was in their rows from 180°. Predictions, by hand from the slopes and areas:
+
+1. With the controls centered, the yaw from exactly 180° is 0 to 1 N m on every way, and the rudder's two stops mirror each other to 1 N m.
+2. At 25 kt from 180°, from stop to stop with both: the elevator 500 to 750 N m and the rudder 80 to 160.
+3. Today's section on A gives 1,200 to 1,500 and 260 to 460. **So the stick is about half as strong as on today's section, and the pedals about a third.** Run 194 had said nearly as strong for the stick, with the jump in it.
+
+**The spins: J1b again,** three runs of its 24 flights: today's limits with both, A with both, and A with the section alone.
+
+- **The rule is J1b's own:** A against today's limits, both with the section in. A goes back to the lead if a spin that stops on one doesn't on the other, or a flat spin's α at the end moves by over 5° or its turn by over 15%.
+- **The lead's word is about "the airplane as it then is",** which is the first of the three airplanes. I'll give the rule's answer for all three.
+- *On the profile as it is,* all eight are the same to the bit on every way, run 231's digests included, since no strip of theirs passes 90°.
+- *On the other two,* the plan's four predictions stand: P1, P2, P5 and P6 within 0.1 turns, P3, P7 and P8 not stopping but ending under 300°/s (two chances in three), and the scaling changing no count of stops.
+- *A against today's limits there:* all six within 10% in turn and 3° in α, because a slower turn puts less of the wing past 90°.
+
+**None of this is blind to runs 194 to 233.** S2, S6, S7, the elevator's and the rudder's new numbers and the three spin runs are. **What stops it:** if S2 moves a bit, the code is wrong and nothing else is read. If S3, S4, S5 or S7 fails on A with both, the section goes back to the lead with that, and no number is changed to make it pass.
+
+## Run 254: does the stance make it tip over? (26 December, written before its code)
+
+**Why:** in run 251, with both on A, the parked airplane in the rough 40 kt from 165 and 180° gets light, swings round and tips onto its nose and a wing tip. On today's section, and on A alone, it stays put (runs 196 and 198). Ours stands 4° nose-down and a real 172 about 5° nose-up (m7-parked-attitude.md). **My guess is that this is what does it:** from behind, the wind gets under a nose-down airplane and presses a nose-up one down.
+
+**The run, single states and no flight:** the airplane parked, the wind level and steady from exactly behind at 25 and 40 kt, the controls centered, and then the stick full forward and full back. The pitch goes from −8 to +8° by 1°. Printed: the air's upward force and its pitching moment about the CG, on A with the section as it is today and with both. Nothing about the gear is changed.
+
+**Predictions:**
+
+1. With both at −4° and 40 kt, the air lifts by 1,500 to 4,000 N and pushes the nose down by 3,500 to 4,500 N m. The airplane weighs about 11,000 N.
+2. With both at +5° it presses down, by at least 1,000 N, and pushes the nose up.
+3. The pitching moment changes its sign between 0 and +3°.
+4. On today's section the same signs hold, at a third to a half of the size.
+
+**If 2 fails, the stance isn't the cause,** and the section is what tips it.
+
+## Runs 243 to 254, as read
+
+At `a5482a02`, committed unread (run 254 at `4ca1bbd6`).
+
+**In short:** the section passes every gate, and in run 160's way 3 the flat spins stop winding up. **But it makes our parked airplane tip over in a gusty 40 kt wind from behind,** because ours stands nose-down where the real one stands nose-up. No gate here looked for that.
+
+**The gates, on A with both:**
+
+| | Result |
+| --- | --- |
+| S1, its first half | Passes. The greatest and least lift are still our own stalls' |
+| S2 | Passes: 20,078 of 22,126 states have all their air within 90°, and none moved by a bit. The other 2,048 all moved |
+| S3 | Passes: 1,168,128 finite, no second solution, no failure |
+| S4 | Passes: no step over 5 N or N m, and the fin's largest is 0.37%. **With today's limits the map has 631 steps,** so it fails as it must |
+| S5 | Passes: 1,242 states, none past rounding |
+| S6 | Passes, **the elevator by a hair:** 0.668 of theory at the up stop, where the limit is 0.667. Down 0.70, flaps 0.76 at 30° and 1.09 at 10°, ailerons 0.92, rudder 0.97 |
+| S7 | Passes: 768 starts of 20 s and no pause. None at rest needs a solve that goes on, today or now. Of those that move with the wind 21 do, by 3 rounds at the most, where today has 39 |
+| J3's flights | The fin doesn't flip in a steady wind from 180° at 10, 25 or 40 kt. Passes as it's worded |
+| J6 | A costs at most 1.0% at the 99th percentile |
+
+**The spins (runs 248 to 250).** On the profile as it is, all eight are the same to the bit on every way. On the other two airplanes, at the end of each flight:
+
+| Turn, °/s, and α | Today's section, today's limits | On A | Both, today's limits | **Both, on A** | A against today's limits |
+| --- | --- | --- | --- | --- | --- |
+| Way 3, P3 | 521 | 654 | 226, 77.0° | **226, 78.1°** | +0% and +1.1° |
+| Way 3, P7 | 594 | 687 | 226, 76.8° | **226, 78.1°** | +0% and +1.3° |
+| Way 3, P8 | 631 | 688 | 236, 76.2° | **238, 77.6°** | +1% and +1.4° |
+| Way 4, P3 | 540 | 589 | 351, 81.8° | **401, 85.0°** | **+14.2%** and +3.2° |
+| Way 4, P7 | 542 | 588 | 369, 82.3° | **422, 85.4°** | **+14.5%** and +3.1° |
+| Way 4, P8 | 550 | 589 | 405, 82.5° | **426, 84.9°** | +5.2% and +2.4° |
+
+- **J1b passes by its own rule this time,** on all three airplanes, but two of the six are within 1% of its 15%.
+- **Way 3's spins settle.** They peak at 235 to 247°/s and hold 226 to 240 for the last 10 s. So the runaway there was our section's and not the drawn fin's. They still don't stop, as I'd said.
+- **Way 4's are still winding up when they end,** slowly. The section takes about 30% off their turn on A and doesn't end it.
+- **The controls' scaling changes no count of stops,** and moves a turn by 2 °/s at the most.
+- *My predictions:* the counts, P1, P2, P5 and P6, and "under 300" for way 3 hold. "Under 300" fails for way 4, and so does "within 10% and 3°" for its P3 and P7.
+
+**The controls in a tailwind, on A (run 247),** at 25 kt from exactly 180°, stop to stop:
+
+| | Today's section | Both | I'd said |
+| --- | --- | --- | --- |
+| Elevator, N m | 1,446 | **331** | 1,200 to 1,500, and **500 to 750: fails** |
+| Rudder, N m | 405 | 159 | 260 to 460, and 80 to 160 |
+
+- With the controls centered the yaw is 0.0 on every way, and the rudder's stops mirror each other. So the jump is out of these rows.
+- **The stick has about a quarter of today's effect, not half.** Our parked tail meets the wind 5 to 6° off its chord, where the measured section is about to stall from behind. Stick forward still holds the tail down, by 278 N m at 25 kt. Stick back does almost nothing, 53.
+- **The wind itself pushes the nose down three times as hard:** 1,637 N m against 560.
+
+### What I hadn't looked for: it tips over
+
+**In the rough 40 kt, parked on its brakes** (run 251, beside 196 and 198):
+
+| From | Today | On A | On A with both |
+| --- | --- | --- | --- |
+| 150° | Turns 0° | 2° | 22° |
+| 165° | 0° | 0° | **74°, and ends at 25° of roll and 22 to 24° nose-down** |
+| 180° | 0° | 0° | **103°, and pitches to 45° nose-down with 38° of roll** |
+
+**The stance is what does it (run 254).** What a steady 40 kt from exactly behind does to the airplane, controls centered:
+
+| Pitch | Today's section: up, N, and nose-up, N m | Both |
+| --- | --- | --- |
+| −4°, ours | +699, −1,446 | **+2,180, −4,217** |
+| +2° | −367, −19 | −1,185, −17 |
+| +5°, a real 172's | −895, +690 | **−2,738, +2,362** |
+
+- **Predictions 1, 2 and 3 hold.** Prediction 4 is a little off: today's is 0.29 to 0.34 of both's, where I'd said a third to a half.
+- **It feeds itself.** The nose goes down, the wind gets further under it, and the main wheels, which hold the brakes, lose their load. Then it swings round and goes over.
+- **At the real stance the same wind presses it down** by a quarter of its weight. So the section makes the real airplane steadier there, and ours worse.
+- *Whether a real 172 left untied goes over in 40 kt with gusts from behind, I can't say.* I've no source for it.
+
+**In rough air at 25 kt from 180° it's also kicked harder than on A alone:** 32 changes in roll of over 500 N m in a tick, where today has 498 and A none, and 913 N m at the most, against 1,967 and 145. The map shows no jump, so this is the steeper section and its own stall in moving air. From straight ahead the same air gives 470.
+
+**What I'd suggest, for the lead:**
+
+1. **The section doesn't go on the ground before the stance is mended.** That's the gear's item, and the ground fits rest on it.
+2. **A can go alone.** It needs nothing from this: with today's section it doesn't tip, and it passes every gate.
+3. **In the air the section changes nothing that's flown today,** since no strip of P1 to P8 passes 90°. So nothing is lost by its waiting.
+
+## The lead's ruling, and the gate it was missing (27 December)
+
+**The section waits behind its test switch,** in the air and on the ground, until the stance is mended (m7-stance-plan.md). S6's elevator, 0.668 against a limit of 0.667, stands as a pass, by the narrowest margin there is.
+
+**Its gates didn't ask the right question.** S1 to S7 look at the section, the solver and the loads. None asks what a parked airplane does. Run 251 showed it only because J3's flights were flown again.
+
+**S8, frozen here before the next run:** parked on its brakes in the rough 40 kt from 150, 165 and 180°, with run 251's script and seeds, the airplane
+
+- **doesn't tip:** its roll and its pitch stay within 5° of how it stood before the wind; and
+- **doesn't swing more than today's:** its heading at the end is within today's own largest, and 1° for the reading. That's today's section and today's limits, on the same gear.
+
+**Known already, so not blind,** on today's gear (runs 196, 198 and 251), the heading at the end:
+
+| From | Today | On A alone | On A with both |
+| --- | --- | --- | --- |
+| 150° | 0.04° | **1.88°** | **21.5°** |
+| 165° | 0.01° | 0.09° | **74.3°** |
+| 180° | 0.00° | 0.02° | **103.1°** |
+
+- **With both it fails** at all three.
+- **A alone misses it too, at 150°,** by 0.8°. It doesn't tip: its roll stays under 1° and its pitch within 2° of its stand. The gate's limit isn't moved for it, and the lead is told.
+- **The 5° and the 1° are mine.** It's to be flown on the mended gear, where ST4 of the stance's plan is the same gate.
+
+**Flown on the mended gear (27 December, runs 266 to 268): it fails there too.** The airplane no longer tips onto its nose, but it swings by 44, 56 and 69°. **So "our nose-down stance is why" was only half the reason,** and the section waits on its own account. A alone fails at 150°, by 1.9°. The table and the reason are in m7-stance-plan.md, "ST4".
+

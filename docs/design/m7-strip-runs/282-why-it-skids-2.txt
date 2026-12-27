@@ -1,0 +1,144 @@
+# strips::spin_entries::why_it_skids::the_recorded_place_with_its_doubts strips::spin_entries::why_it_skids::the_balance_with_a_gap_closed, release, VFS_NOTHING=1, on commit 18f5705f
+# start: 2026-12-27T04:11:43Z
+
+running 2 tests
+test strips::spin_entries::why_it_skids::the_balance_with_a_gap_closed ... steady spins to the left: α, β its way; TAS, bank, pitch, turn rate its way; Ω b/2V
+
+==== 5 kg; the flight after two turns: α 47.8°, β -27.8°
+  cells balanced: 1237 of 1350
+  cells balanced: 1083 of 1350
+  as it is:
+    α 48.7°, β -27.5°; 31.0 m/s, bank -29°, pitch -38°, 181°/s, 0.56
+    α 18.1°, β  -6.8°; 71.5 m/s, bank +29°, pitch -68°, 156°/s, 0.21
+  W, the wing's yaw:
+    none
+  S, the slope:
+    none
+  P, the pitch:
+    α 39.5°, β -26.2°; 35.2 m/s, bank -25°, pitch -48°, 119°/s, 0.32
+  R, the roll:
+    α 52.3°, β -18.9°; 27.9 m/s, bank -17°, pitch -37°, 184°/s, 0.63
+    α 17.6°, β  -0.9°; 73.1 m/s, bank +40°, pitch -67°, 176°/s, 0.23
+  W and S:
+    none
+  W and P:
+    none
+
+==== 82 kg; the flight after two turns: α 36.8°, β -25.4°
+  cells balanced: 1238 of 1350
+  cells balanced: 1085 of 1350
+  as it is:
+    α 44.8°, β -23.7°; 31.8 m/s, bank -24°, pitch -43°, 183°/s, 0.55
+    α 18.0°, β  -6.8°; 72.1 m/s, bank +30°, pitch -68°, 155°/s, 0.21
+  W, the wing's yaw:
+    none
+  S, the slope:
+    none
+  P, the pitch:
+    α 38.9°, β -24.4°; 35.2 m/s, bank -22°, pitch -49°, 122°/s, 0.33
+  R, the roll:
+    α 49.1°, β -16.3°; 28.5 m/s, bank -13°, pitch -40°, 188°/s, 0.63
+    α 17.4°, β  -0.8°; 74.4 m/s, bank +41°, pitch -67°, 176°/s, 0.23
+  W and S:
+    none
+  W and P:
+    none
+
+==== 144 kg; the flight after two turns: α 32.3°, β -23.2°
+  cells balanced: 1239 of 1350
+  cells balanced: 1086 of 1350
+  as it is:
+    α 41.5°, β -21.5°; 32.9 m/s, bank -22°, pitch -47°, 187°/s, 0.55
+    α 17.9°, β  -7.0°; 72.6 m/s, bank +31°, pitch -68°, 154°/s, 0.20
+  W, the wing's yaw:
+    none
+  S, the slope:
+    none
+  P, the pitch:
+    α 38.7°, β -23.0°; 35.1 m/s, bank -21°, pitch -49°, 125°/s, 0.34
+  R, the roll:
+    α 46.5°, β -15.2°; 29.4 m/s, bank -12°, pitch -43°, 191°/s, 0.63
+    α 17.3°, β  -0.8°; 75.5 m/s, bank +42°, pitch -67°, 175°/s, 0.22
+  W and S:
+    none
+  W and P:
+    α 22.5°, β  +1.1°; 50.6 m/s, bank +39°, pitch -60°, 118°/s, 0.22
+    α 21.8°, β  +3.4°; 52.9 m/s, bank +45°, pitch -59°, 117°/s, 0.21
+ok
+test strips::spin_entries::why_it_skids::the_recorded_place_with_its_doubts ... our stops: elevator 25.0, rudder -25.0
+the mean from 14 to 17 s: C_l C_m C_n, its way, without the propeller; C_N the whole airframe's
+
+as the vanes read: 117 KTAS, α 27.2°, β +5.6°, C_N 1.34
+  the real one     +0.0050 -0.145 +0.0007
+  ours             -0.0097 -0.387 +0.0315
+  ours less it     -0.0147 -0.242 +0.0307
+    wing, root half  -0.0021 -0.084 +0.0082   C_N +0.66
+    wing, tip half   -0.0017 -0.070 +0.0163   C_N +0.58
+    tail             -0.0018 -0.233 -0.0013   C_N +0.09
+    fin              -0.0014 +0.001 +0.0088   C_N -0.00
+    body             -0.0027 -0.000 -0.0006   C_N +0.01
+
+the booms' motion off: 117 KTAS, α 28.0°, β +0.7°, C_N 1.37
+  the real one     +0.0050 -0.145 +0.0007
+  ours             -0.0067 -0.425 +0.0255
+  ours less it     -0.0117 -0.280 +0.0248
+    wing, root half  -0.0035 -0.084 +0.0075   C_N +0.67
+    wing, tip half   -0.0006 -0.073 +0.0181   C_N +0.60
+    tail             -0.0022 -0.267 -0.0018   C_N +0.10
+    fin              -0.0000 +0.000 +0.0018   C_N -0.00
+    body             -0.0004 -0.000 -0.0001   C_N +0.01
+
+and alpha less 5: 117 KTAS, α 23.0°, β +0.7°, C_N 1.25
+  the real one     +0.0050 -0.145 +0.0007
+  ours             -0.0043 -0.237 +0.0201
+  ours less it     -0.0092 -0.092 +0.0194
+    wing, root half  +0.0057 -0.088 +0.0094   C_N +0.67
+    wing, tip half   -0.0074 -0.059 +0.0091   C_N +0.54
+    tail             -0.0021 -0.090 -0.0009   C_N +0.04
+    fin              -0.0001 +0.001 +0.0026   C_N -0.00
+    body             -0.0004 -0.000 -0.0001   C_N +0.00
+
+and alpha less 10: 117 KTAS, α 18.0°, β +0.7°, C_N 1.10
+  the real one     +0.0050 -0.145 +0.0007
+  ours             -0.0206 -0.018 +0.0057
+  ours less it     -0.0256 +0.127 +0.0050
+    wing, root half  +0.0075 -0.090 +0.0025   C_N +0.67
+    wing, tip half   -0.0248 -0.046 +0.0004   C_N +0.45
+    tail             -0.0027 +0.116 -0.0009   C_N -0.03
+    fin              -0.0002 +0.002 +0.0038   C_N -0.00
+    body             -0.0004 -0.000 -0.0001   C_N +0.00
+
+the booms off, their controls: 117 KTAS, α 28.0°, β +0.7°, C_N 1.37
+  the real one     +0.0050 -0.145 +0.0007
+  ours             -0.0067 -0.425 +0.0255
+  ours less it     -0.0117 -0.280 +0.0248
+    wing, root half  -0.0035 -0.084 +0.0075   C_N +0.67
+    wing, tip half   -0.0006 -0.073 +0.0181   C_N +0.60
+    tail             -0.0022 -0.267 -0.0018   C_N +0.10
+    fin              -0.0000 +0.000 +0.0018   C_N -0.00
+    body             -0.0004 -0.000 -0.0001   C_N +0.01
+
+and alpha less 5: 117 KTAS, α 23.0°, β +0.7°, C_N 1.25
+  the real one     +0.0050 -0.145 +0.0007
+  ours             -0.0043 -0.237 +0.0201
+  ours less it     -0.0092 -0.092 +0.0194
+    wing, root half  +0.0057 -0.088 +0.0094   C_N +0.67
+    wing, tip half   -0.0074 -0.059 +0.0091   C_N +0.54
+    tail             -0.0021 -0.090 -0.0009   C_N +0.04
+    fin              -0.0001 +0.001 +0.0026   C_N -0.00
+    body             -0.0004 -0.000 -0.0001   C_N +0.00
+
+and alpha less 10: 117 KTAS, α 18.0°, β +0.7°, C_N 1.10
+  the real one     +0.0050 -0.145 +0.0007
+  ours             -0.0206 -0.018 +0.0057
+  ours less it     -0.0256 +0.127 +0.0050
+    wing, root half  +0.0075 -0.090 +0.0025   C_N +0.67
+    wing, tip half   -0.0248 -0.046 +0.0004   C_N +0.45
+    tail             -0.0027 +0.116 -0.0009   C_N -0.03
+    fin              -0.0002 +0.002 +0.0038   C_N -0.00
+    body             -0.0004 -0.000 -0.0001   C_N +0.00
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 730 filtered out; finished in 53.79s
+
+# exit 0, 2026-12-27T04:12:37Z

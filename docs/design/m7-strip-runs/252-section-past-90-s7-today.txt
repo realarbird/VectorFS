@@ -1,0 +1,16 @@
+# gate_gg::behind::gate_s7_parked_in_a_wind_from_behind, release, on commit a5482a02; VFS_PAST_90=unset VFS_SECTION=unset
+# start: 2026-12-26T18:18:40Z
+
+running 1 test
+test strips::gate_gg::behind::gate_s7_parked_in_a_wind_from_behind ... S7 on Today and Own
+S7, at rest: 384 flights, 921600 ticks, 0 crashed; 0 have a solve that goes on, in 0 ticks; 0 such solves, by rounds ; at most 0.0e0 m/s left
+S7, at rest: what they were doing: {}
+S7, moving with the wind: 384 flights, 921600 ticks, 0 crashed; 39 have a solve that goes on, in 43 ticks; 45 such solves, by rounds 2: 42, 3: 3; at most 8.4e-7 m/s left
+S7, moving with the wind: what they were doing: {"slow, handover": 17, "slow, handover, stop": 1, "slow, held, stop": 27}
+S7, moving with the wind: the worst tick adds 3 rounds: tick 66 of flight 192, 4.527 ms, where with 48 sweeps it stops after 1.921 ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 1242.06s
+
+# exit 0, 2026-12-26T18:39:22Z
+

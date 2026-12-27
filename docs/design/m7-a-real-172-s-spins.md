@@ -50,6 +50,8 @@ After about three turns to the left, before the recovery. Ours are run 125's row
 - **P5 passes for a good spin by gate 7,** and it isn't one. The gate reads turns to stop, not what the spin is like.
 - **What the comparison can't settle:** the weight and CG are unknown, and the real entry has some power. Ours was at sea level. I don't expect any of these to turn +24° of sideslip into −8°, but I can't show it.
 
+**A correction, 27 December: the sideslip above is the booms', not the airplane's.** The vanes ride at the wingtips, above and ahead of the center of gravity, and the spin moves them sideways. With 0.9 m up and 1 to 2 m ahead, both guessed, that's 4 to 6°. **So the airplane ended with about 1 to 4° of wind from inside, close to straight, and not 8** (m7-why-it-skids.md). The difference from ours stands.
+
 ## The inertia
 
 | kg·m² | Mass | Roll | Pitch | Yaw | Roll less pitch |

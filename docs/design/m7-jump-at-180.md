@@ -571,12 +571,12 @@ The code is `c0dcfaa5`. 287 to 289 are one program built on it. 290's lib tests 
 
 | | |
 | --- | --- |
-| **J1**, in front nothing moves | Passes: 20,302 states with all their air ahead, none moved by a bit |
+| **J1**, in front nothing moves | Passes: 20,302 states with all their air ahead, none moved by a bit. **Run 287 couldn't have failed here;** run 297 could, and passes |
 | **J2**, finite and one answer | Passes |
 | **J3**, no steps | Passes: 0. **J5**, the solver as it was: 611, line for line as in run 200 |
 | **R7**, 15 to 25 kt | Passes |
 | **J4**, the mirror | Passes |
-| **J6**, the cost (run 289) | **Void for A,** which was compared with itself (27 December, below). It flies again as run 299. For B it stands |
+| **J6**, the cost (run 299) | **Passes:** the median at most 0.9% over a solver without A, the 99th percentile at most 1.2%. Run 289 was void for A, which was compared with itself |
 | **J1b**, the flat spins | As before, two of six over 15%. **Recorded as failed** |
 | **S8**, a rough 40 kt from 150° on version 1 | 1.88° where today's is 0.0. **Recorded as failed** |
 | **ST4**, the same on version 2 | 3.26° where today's is 0.4. **Recorded as failed** |
@@ -588,12 +588,38 @@ The code is `c0dcfaa5`. 287 to 289 are one program built on it. 290's lib tests 
 - **Run 204:** one +0.0 became −0.0, in a shape that was only tried.
 - **The two sines alone:** of 1,824 states past 90°, 266 have other bits (one in seven), by 3 parts in 10¹⁶ at most.
 
-**Predictions:** all four right. In the third I'd allowed for a last digit in J1b's spins or a roll in rough wind, and not even that moved.
+**Predictions:** all four right, J6 in the first only since run 299. In the third I'd allowed for a last digit in J1b's spins or a roll in rough wind, and not even that moved.
 
 **What stays true of A, and ships with it:**
 - Its sin² has no source, and the tail feels the choice (run 204).
 - Past 90° the wing's wake still reaches the tail with the wrong sign.
 - In six flat spins it turns 1 to 4% faster than having no wake past 90°, and nobody knows why.
+
+### Two gates that compared A with itself (27 December, runs 297 and 299)
+
+When A became the solver's own way, the test's switch was turned round: "before A" had to undo what the solver does. Two gates lost their other side by it.
+
+- **J1, found by the lead.** Up to 90° the switch gave back the solver's own limits for "before", so J1 held the solver against itself there. A fade that began too early would have passed.
+- **J6, found by looking for more of the same.** In a test build A is worked out first, whatever the switch says. So "before" had paid for A too, and run 289 says nothing of its cost.
+
+**The mend** (`f2672bad`, tests only):
+- "Before" gives the whole limits everywhere.
+- J6 sets the solver's own against A worked out twice, so the difference is one A.
+- The standing test of the limits goes from −90 to 90° by the degree.
+
+**Do they catch it now?** I planted a fade that begins at 60° in the solver. J1 fails, at its state 12,014, and the standing test fails at −89°. The plant is out again.
+
+**Run 297, J1 again:** the same numbers as in run 287. None of the 20,302 states in front moves, all 1,824 past 90° do, and the two sines differ in 266 of them.
+
+**Run 299, J6 again,** alone on the machine. A against the same solver without it, limit 5% on the 99th percentile:
+
+| | Median | 99th percentile |
+| --- | --- | --- |
+| Free air | +0.9% | +1.2% |
+| Ground effect | +0.1% | 0.0% |
+| Parked, the wind from behind | +0.6% | +0.8% |
+
+So A costs next to nothing, as the trial had it (at most +0.2% and +0.1%).
 
 **The lead's reading, and a hole in J1 (27 December).** The code is right, and three bugs were planted in it. Two were caught: the fade taken out, and the sine without its square. The third wasn't: a fade that starts at 60°.
 - **J1 couldn't have seen it.** In front of 90° its "before" took the solver's own limits too, so it held the solver against itself. The standing test looked at 0, 30 and 90° only, and at 90° the sin² is 1.
@@ -602,5 +628,5 @@ The code is `c0dcfaa5`. 287 to 289 are one program built on it. 290's lib tests 
 
 **J6 had the same hole for A (found by Claude2, 27 December, after the landing).** A test build works A out first, whatever the test's switch says, so run 289's "before" had paid for A too. **Run 289 says nothing of A's cost, and the lane took A with that verdict in hand.**
 - *What does stand:* the trial's J6 at `f2ec5f98`, when A was only in test code. Its "today" gave the limits back without working A out, so it was a real comparison: +0.1% on the 99th percentile at worst, against 5% allowed. It used the platform's sine, though, and the solver uses fdlibm's.
-- *What's next:* Claude2's `f2672bad` (tests only) sets the solver's own against A worked out twice, and run 299 flies it alone on the machine. If it's over 5%, J6 fails and A comes back for a ruling.
-- Antigravity approved A before run 289, on the trial's figures. It's told of this with run 299's result.
+- *Flown again:* run 299 sets the solver's own against A worked out twice, alone on the machine. **It passes:** at most 1.2% on the 99th percentile, against 5% ("Two gates that compared A with itself", above). The test itself comes to the lane with version 2's landing.
+- Antigravity approved A before run 289, on the trial's figures. The next message to it says so, with run 299's result.

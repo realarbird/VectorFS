@@ -1,6 +1,6 @@
 # M7: why the heading hold rocks the wings at low speed on the strips
 
-By Claude2, 25 December 2026, at the lead's request. **Status: run, unreviewed.** It's a diagnosis and a plan. Nothing in the model or the autopilot changes, and any fix is step 7's,
+By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, passes HH2, HH5 and HH6 behind a test switch (runs 256 and 257, at the end). HH3 and HH4 wait for corrected tests.** What follows began as a diagnosis and a plan. Any fix is step 7's,
 after Antigravity's review. The plan and the predictions were frozen at `8f82ac0e`, before any run.
 
 ## The answer
@@ -200,3 +200,199 @@ m7-altitude-hold.md's last section). Flown again over ground 1,000 ft below, on 
 - **HH4 passes at 65 to 90 kt and fails at 60 kt as worded.** The current model's autopilot lets go there at 106 s,
   so there's nothing to compare with. The strips' stays on, with the bank's rms at 1.48°. The rms is about three
   times as large as recorded: 1.05° to 1.35° on the strips and 1.05° to 1.56° on the current model.
+
+## HH2's two failures, one change at a time (26 December, written before it's flown)
+
+With the second profile revision in, HH2 fails at 55 kt with full tanks and the flaps up: the bank swings by 3.3° at sea level and 2.9° at 8,000 ft (run 215), and HH6 has that swing growing by 0.05 per second (run 221). The lead asks which of the
+revision's four changes is behind it, and it goes in the same finding as the spins if it's the fin's fade again.
+
+**The run, 234:** `hh2_with_each_change_left_out`. The two cases, flown as HH2 flies them, on the revision, without each of its four changes, and without any. **The first has to repeat run 215's two numbers,** or the rest is void. It also prints the
+trim's α, and the least airspeed in the last ten seconds. Then HH6's matrices at the same two points for each arm, which `235-hh2-one-change.py` reads: how fast the swing grows with the heading held, and with nobody flying.
+
+**How it's read:** a change is behind it if HH2 passes both cases without it. If more than one does, all are named. If none does alone, that's said. The linear model decides nothing here.
+
+**My predictions:**
+1. **The fin's fade is behind it, and it's the only one.** Without it both cases pass.
+2. **The body's yaw hardly matters here.** At this α its table is nearly at 0, so both swings stay within a quarter of what they are.
+3. **Without the body's side force the swing is larger.** It damps a sideslip.
+4. **The controls' limits** move either swing by under a third.
+5. **With nobody flying the swing dies away by over 0.4 per second in every arm,** as it does on the revision and did before it (run 222). So the airplane is steady there, and the loop is what drives it.
+
+### As flown (runs 234 and 235)
+
+At `0523e9e8`, committed unread as `901f13d3`. The revision as it is repeats run 215's two numbers to the digit, so the rest counts. Every arm trims at α 14.2° and stays at 55 kt.
+
+| | HH2's swing, sea level and 8,000 ft | It grows, per second, with the heading held | With nobody flying |
+| --- | --- | --- | --- |
+| The revision | 3.29 and 2.91° | +0.05, +0.05 | −0.55, −0.47 |
+| Without the body's side force | 3.39 and 3.15° | +0.07, +0.07 | −0.53, −0.45 |
+| Without the body's yaw | 3.06 and 2.72° | +0.04, +0.04 | −0.56, −0.48 |
+| **Without the fin's fade** | **0.001 and 0.003°** | **−0.13, −0.10** | −0.59, −0.50 |
+| Without the controls' limits | 3.47 and 2.93° | +0.06, +0.05 | −0.55, −0.47 |
+| Without any | 0.000 and 0.002° | −0.16, −0.12 | −0.55, −0.47 |
+
+- **The fin's fade is behind it, and it's the only one.** So HH2 belongs in the same finding as the spins.
+- **The airplane itself is steady there.** With nobody flying the swing dies away by half in 1.5 s at the most, and the fade hardly changes that. It makes the nose swing slower, 5.3 s a time where it was 3.6, and the loop can't cope with the slower swing.
+- **All five predictions hold.** The third holds only just: the side force's part is 3 to 8%.
+- **It doesn't say that the fade is wrong,** any more than the spins do.
+
+## The gain at 55 kt: the plan and its gates (26 December, written before any trial)
+
+By the lead's order. **No number below has been tried yet, on paper or in flight. Nothing is flown before the lead has seen this.**
+
+**Is it the gain, or that nothing holds a bank half a knot over the stall? It's the gain.** With nobody flying the swing dies away at 55 kt by 0.47 to 0.55 per second, and without the fin's fade the same autopilot holds the same airplane at the same α (runs 234 and 235). So the airplane
+can be held there, and a lower limit on the hold's range isn't called for by this. The 70 KIAS question above stays the user's.
+
+**Why it shows at low speed.** The autopilot asks for 1.4° of bank for each degree of heading at every speed. But a bank turns the nose at g/V, so the same bank turns it 1.6 times as fast at 55 kt as at 90. The heading loop is that much stronger there, just where the nose
+answers slowest. The fade slows the nose's own swing from 3.6 to 5.3 s, and the two meet.
+
+**The candidates,** one change each from the strips' present law (heading 1.4, bank 1.25, integral 0.15, roll rate 0.4, sideslip 2.5, yaw rate 0.6), in this order:
+
+| | The change | Why it's in this place |
+| --- | --- | --- |
+| **A** | **The heading's gain falls with speed:** 1.4 × IAS/90 kt below 90 kt, 1.4 above | The loop is then as strong at 55 kt as at 90. It has a reason of its own, and nothing is fitted |
+| B | The yaw rate's gain 1.2 | It damps the nose itself. But it also pushes against a steady turn |
+| C | The heading's gain 1.0 at every speed | Simple. H9 had it turning slower, and HH5 has little to spare at 80 to 90 kt |
+| D | The bank's gain 0.9 | It would halve again what was halved already |
+
+**First on paper:** `241-heading-gain-linear.py`, on run 219's matrices (55 to 90 kt, sea level and 8,000 ft, full tanks, flaps up) and on run 234's two without the fade. **The rule:** the first in the order whose every swing dies away by at least 0.15 per second at all 18. HH6's own line is 0.1. It's
+0.15 here because the present law was let in on a thin margin. If none does, that's the answer, and it goes to the lead with no pair tried.
+
+**Then in flight, that one only,** and only on the lead's word, since the law is in the lead's `autopilot.rs`. The gates, fixed now:
+
+| Gate | The limit |
+| --- | --- |
+| HH1 | Without the strip group every existing autopilot test and the whole corpus give the same bits |
+| HH2 | As it's worded: every trimmed speed, fuel, flap and height, under 0.1° at 50 to 60 s |
+| HH2 without the fade | The same, for the two cases that fail now. So the law holds whichever way Antigravity rules on the fade |
+| HH5 | As it's worded, and within 2° no more than 2 s later than the present law at each speed from 65 to 90 kt |
+| HH6 | As it's worded, by at least 0.1 per second |
+| HH3 and HH4 | **They wait for Claude3's corrected tests.** The law isn't finished before they've passed |
+
+**If the one that's picked fails any gate, it's written down and goes back to the lead.** The next in the order isn't flown in its place.
+
+**My predictions:**
+1. **A is picked.** At 55 kt its swing dies away by 0.15 to 0.30 per second, at both heights.
+2. **B is steady at 55 kt too, but by less than 0.15.**
+3. **C passes at 60 kt and up and is under 0.15 at 55.**
+4. **D still swings at 55 kt,** or dies away by under 0.05.
+5. **Without the fade all four pass at 55 kt.**
+
+### On paper (run 241)
+
+The plan was pushed at `0e0d4e43` and the run committed unread at `1967ca47`. How fast the slowest-dying swing grows, per second:
+
+| | Now | **A** | B | C | D |
+| --- | --- | --- | --- | --- | --- |
+| 55 kt, sea level | +0.053 | **−0.174** | −0.007 | −0.101 | −0.036 |
+| 55 kt, 8,000 ft | +0.046 | **−0.178** | −0.027 | −0.107 | −0.086 |
+| 60 kt, the worse height | −0.106 | −0.324 | −0.226 | −0.291 | −0.243 |
+| 65 to 90 kt, the worst | −0.199 | −0.345 | −0.373 | −0.349 | −0.297 |
+| 55 kt without the fin's fade, the worse height | −0.101 | −0.406 | −0.192 | −0.310 | −0.247 |
+
+- **A is the pick, and the only one that meets the rule.** It's no less steady than the present law at any of the 18 points.
+- **Its margin at 55 kt is thin:** 0.174 against the rule's 0.15. The swing halves in 4 s there, and in under 2 s from 60 kt.
+- **The predictions:** 1, 2, 3 and 5 held. The fourth failed at 8,000 ft, where D dies away by 0.086 and I'd said under 0.05.
+- **It's a paper result.** The linear model says nothing about the limits on bank and aileron, about gusts, or about how long a turn takes. **Nothing has been flown. The flights wait for the lead's word.**
+
+### Before the flights: the floor, and what I expect (26 December, 18:05 UTC, written before any is flown)
+
+**The lead has agreed to A and to the gates as written,** and adds a floor. **The law that's flown:** 1.4 × max(IAS, 50 kt)/90 kt, and never over 1.4. For the trial it's a switch for tests only, beside the bank gain's.
+
+- **Which airspeed:** the instrument's (`ias` in the autopilot's readings), as everything else in the autopilot uses. At 8,000 ft it reads less than the true speed, so the loop is a little weaker there than at sea level for the same true speed.
+- **The floor never acts today.** The autopilot already lets go under 26 m/s, which is 50.5 kt. So an airspeed that reads zero switches it off and doesn't weaken it. The floor is there in case that limit moves.
+- **Gusts** move the airspeed, and the gain with it: 5 kt is 6% of the gain at 90 kt and 9% at 55. It multiplies the heading's error, so with the heading held it's 6 to 9% of something small. That's HH4's to judge.
+
+**The flights, run 242:** `the_falling_heading_gain`. HH2's 96 cases, its two that fail now without the fade as well, and HH5's six turns on three laws: this one, the present one, and today's gain of 2.5. HH6 as worded is met already, by run 241 at the same 16 points. HH1 is for the day it lands: until then the switch is only
+in test builds.
+
+**My predictions:**
+1. **HH2 passes everywhere.** The two cases that fail now come under 0.01°, and under 0.01° without the fade too.
+2. **HH5 passes as worded:** under 0.1° past, and sooner than with 2.5 at every speed.
+3. **HH5's second limit fails at 65 kt, by a little.** By hand the last part of the turn takes longer by 2.3 s at 65 kt, 1.8 at 70, 1.3 at 75, 0.9 at 80, 0.4 at 85 and 0 at 90, and I'd set the limit at 2 before I did that sum. **The limit stays.** If it fails there, it's written down and goes to the lead.
+
+
+### As flown (run 242)
+
+At `6c65ead5`, committed unread as `33630c03`. **It cures the rocking and passes both gates as they're worded. It fails the second limit I'd set for the turn.**
+
+**HH2 passes everywhere.** All 96 cases have 0.0002° of swing left at the most, where the limit is 0.1°. The two that fail today, 55 kt with the flaps up at sea level and at 8,000 ft, are among them, and without the fin's fade they're at 0.0001°.
+
+**HH5, the 90° turn:**
+
+| At, kt | Past, ° | Within 2° after, s | The present law | A gain of 2.5 | As worded: sooner than 2.5 | At most 2 s after the present law |
+| --- | --- | --- | --- | --- | --- | --- |
+| 65 | 0.04 | 20.9 | 15.7 | 114.3 | Passes | **Fails, 5.2** |
+| 70 | 0.03 | 19.3 | 14.9 | 22.7 | Passes | **Fails, 4.4** |
+| 75 | 0.02 | 18.7 | 16.0 | 18.9 | Passes, by 0.2 s | **Fails, 2.7** |
+| 80 | 0.02 | 18.9 | 17.1 | 19.2 | Passes | Passes, 1.8 |
+| 85 | 0.02 | 19.4 | 18.7 | 19.8 | Passes | Passes, 0.7 |
+| 90 | 0.01 | 20.0 | 19.9 | 20.5 | Passes | Passes, 0.1 |
+
+- **Predictions 1 and 2 hold.** Prediction 3 is right that the second limit fails, and wrong on how much: I'd said 2.3 s at 65 kt and passes from 70. It's about twice my sum at every speed that fails. The sum left out how the bank lags what's asked for, and that the airspeed changes in the turn. I haven't separated the two.
+- **What it costs a player:** the last part of a turn at 65 to 75 kt takes 3 to 5 s longer to settle. It still goes less than 0.05° past.
+- **The turn takes 19 to 21 s at every speed,** where today's takes 15 at 70 kt and 20 at 90.
+
+**So it goes back to the lead, by its own word.** The choice is between three:
+
+| | For | Against |
+| --- | --- | --- |
+| Take A as it is | It cures the fault with a wide margin, and passes the gates as they were agreed | Slower turns under 80 kt. The 2 s limit was mine, and dropping it after the result needs a reason that isn't the result |
+| Weaken the gain only where it rocks, from a lower speed than 90 kt | Turns at 65 to 75 kt would keep more of their speed | A new law, with its own paper sum and flights. The −0.15 margin was met at all 18 points only by A |
+| Leave the present law | No work | It rocks at 55 kt with full tanks and the flaps up, by 3.3° at sea level and 2.9° at 8,000 ft (run 215) |
+
+**I'd take A.** The second limit was my guess at what a player would mind, with no source. But I set it, so I'm not the one to waive it. HH3 and HH4 still have to be flown on whichever is taken.
+
+### One more law, the straight line (27 December, written before it's tried)
+
+**The lead's ruling on run 242:** my 2 s limit stays, so A isn't taken. One more law may be tried, and only this one. If it fails a gate there's no third: A then goes to Antigravity with its failure stated.
+
+**The law, E:** the heading's gain is 0.85 at 55 kt and below, 1.4 at 65 kt and above, and in a straight line between, on the same `ias`. It has no other floor. **Why:** the rocking is at 55 kt alone, and the present law is already past the 0.15 line from 65 kt up. A spent turning speed at 65 to 80 kt, where nothing was wrong.
+
+**First on paper, by the same rule** (`256-heading-gain-line.py`): every swing dies away by at least 0.15 per second.
+- **At the 18 points of run 241,** two of them without the fade.
+- **At 57.5 and 62.5 kt,** at both heights, with the fade and without it. The corners are new, so the points between are looked at. Their matrices are new too, and printed by `the_line_s_matrices` in the same way as run 219's.
+- **If any fails, I stop and tell the lead.**
+
+**What I expect on paper,** by a sum between run 241's columns for a gain of 1.4 and of 1.0, at the worse height:
+
+| kt | The gain | Dies away by, per second |
+| --- | --- | --- |
+| 55 | 0.85 | 0.17 to 0.18 |
+| 57.5 | 0.99 | 0.20 |
+| 60 | 1.13 | 0.23 |
+| 62.5 | 1.26 | 0.21 |
+| 65 | 1.4 | 0.199, the present law's own |
+
+So it passes, and 55 kt is still the thinnest.
+
+**Then in flight,** on the gates above, unchanged: HH2 with and without the fade, HH5 with both its limits, and HH6. **What I expect:**
+1. **HH2 passes everywhere,** with under 0.01° left.
+2. **HH5 passes as worded** at all six speeds.
+3. **HH5's second limit holds.** From 70 kt up the turn is the present law's to 0.3 s. **At 65 kt it's the one that could fail:** the airspeed sags in the turn and the gain goes with it, by 0.055 for each knot. I expect 0.5 to 1.5 s more there.
+4. **HH6 passes** at its own points, by the paper run. Its line is 0.1.
+
+**In gusts it's steeper than A:** 5 kt at 60 kt is a quarter of the gain. That's HH4's to judge, on Claude3's corrected tests.
+
+### On paper, and as flown (runs 256 and 257)
+
+The plan was pushed at `5b8cdfbb` before either ran, and each output was committed unread. **It passes everything it can be put to now.**
+
+**On paper it passes at all 26 points.** The thinnest is 55 kt, 0.177 per second against the line's 0.15:
+
+| kt | I expected | Sea level | 8,000 ft |
+| --- | --- | --- | --- |
+| 55 | 0.17 to 0.18 | 0.177 | 0.181 |
+| 57.5 | 0.20 | 0.265 | 0.225 |
+| 60 | 0.23 | 0.296 | 0.230 |
+| 62.5 | 0.21 | 0.278 | 0.215 |
+| 65 | 0.199 | 0.257 | 0.199 |
+
+Without the fade the least is 0.294, at the new points and the old. **So HH6 passes,** whose line is 0.1.
+
+**In flight:**
+- **HH2 passes in all 96 cases,** with 0.0002° of swing left at the most, and in the two without the fade, with 0.0001°.
+- **HH5 passes, both limits.** At 65 kt the turn is within 2° after 15.8 s, where the present law takes 15.7. From 70 to 90 kt the two are the same to 0.1 s, 14.9 to 19.9.
+- **My predictions:** 1, 2 and 4 hold. The third holds on the limit and not on the size: I'd said 0.5 to 1.5 s more at 65 kt, and it's 0.1.
+
+**What's left before it lands:** HH1, on the day it goes into the live code. HH3 and HH4, on Claude3's corrected tests, where HH4 has to judge the gusts: 5 kt at 60 is a quarter of the gain. The law is behind a test switch until then.

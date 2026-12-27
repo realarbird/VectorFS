@@ -1,0 +1,803 @@
+# the lib's standing tests with VFS_STANCE=2, a report, release, on commit a8ad800b
+# start: 2026-12-27T04:29:22Z
+
+running 721 tests
+test ground::assembly::tests::a_trailing_caster_has_the_aligning_reaction_and_scaled_stop ... ok
+test engine::capture_tests::a_dropped_step_keeps_its_terrain_references_issue ... ok
+test ground::assembly::tests::absent_surface_needs_no_tangent_frame_and_cannot_supply_a_tyre_impulse ... ok
+test ground::assembly::tests::airborne_braking_and_caster_stops_keep_the_opposite_body_reaction ... ok
+test ground::assembly::tests::assembled_three_wheel_solve_preserves_full_energy_accounting ... ok
+test ground::assembly::tests::authored_caster_mass_uses_the_bound_wheel_and_rejects_impossible_inertia ... ok
+test ground::assembly::tests::caster_binding_and_rows_follow_the_supplied_wheel_order ... ok
+test ground::assembly::tests::authored_wheels_keep_geometry_mass_and_surface_bound_to_the_same_id ... ok
+test ground::assembly::tests::compressed_treads_slip_where_they_meet_the_surface ... ok
+test ground::assembly::tests::every_row_matches_finite_motion_of_the_marked_tread_point ... ok
+test ground::assembly::tests::forward_rolling_and_brake_signs_match_contact_speed_units ... ok
+test ground::assembly::tests::incomplete_installations_and_surface_errors_reject_the_authored_assembly ... ok
+test ground::assembly::tests::jacobian_transpose_is_virtual_work_and_the_physical_contact_wrench ... ok
+test ground::assembly::tests::malformed_geometry_and_uninstalled_coordinates_fail_closed ... ok
+test ground::assembly::tests::tilted_tread_uses_one_circular_geometry_and_tangent_frame ... ok
+test ground::integrate::tests::a_loaded_stationary_tyre_opposes_caster_recentering ... ok
+test ground::integrate::tests::a_caster_stop_constrains_trapezoidal_angle_and_keeps_the_body_reaction ... ok
+test ground::integrate::tests::airborne_braking_remains_active_but_contact_mode_memory_clears ... ok
+test ground::integrate::tests::constant_airborne_rates_advance_all_poses_by_one_tick ... ok
+test autopilot::tests::the_second_law_guards_the_angle_of_attack_unless_the_airspeed_is_held ... ok
+test autopilot::tests::the_kept_angle_stops_at_the_pitch_s_limits_and_comes_back ... ok
+test ground::integrate::tests::held_linkage_dissipates_damper_work_and_limits_the_spring_torque ... ok
+test ground::integrate::tests::loss_and_release_clear_modes_and_fast_lateral_slip_cannot_recapture ... ok
+test ground::integrate::tests::overload_slips_without_freezing_and_static_recapture_needs_low_old_speed ... ok
+test ground::integrate::tests::rejected_steering_input_cannot_advance_linkage_or_caster ... ok
+test ground::integrate::tests::pedal_slews_the_linkage_and_the_airborne_caster_reacts_through_the_body ... ok
+test ground::kjac::gear_plane_on_kjac ... ignored, the real-terrain measurement rerun on candidate (f); by hand, in release
+test ground::integrate::tests::the_authored_trainer_can_steer_with_the_nose_gear_in_any_slot ... ok
+test ground::integrate::tests::rejection_of_a_late_substep_advances_nothing_and_retry_is_identical ... ok
+test ground::kjac::under_the_gear_diagnosis ... ignored, the real-terrain measurement's diagnosis, after its run; by hand, in release
+test ground::kjac::under_the_gear_geometry_on_the_harness_world ... ignored, the real-terrain measurement's geometry, without KJAC; by hand
+test ground::kjac::under_the_gear_on_kjac ... ignored, the real-terrain measurement, run once; by hand, in release
+test ground::live::strips::installed_refuses_the_strip_group_and_its_memory ... ok
+test ground::integrate::tests::feasible_rest_uses_solved_velocities_for_pose_and_keeps_the_static_branch ... ok
+test ground::mass::tests::impulse_work_equals_the_full_body_plus_rotor_kinetic_energy_change ... ok
+test ground::mass::tests::internal_wheel_and_caster_impulses_preserve_total_body_angular_momentum ... ok
+test ground::mass::tests::invalid_mass_axes_and_uninstalled_caster_coordinates_are_rejected ... ok
+test ground::mass::tests::the_contact_operator_is_exactly_symmetric_and_keeps_rotor_body_coupling ... ok
+test ground::mass::tests::the_schur_inverse_reconstructs_every_generalized_impulse ... ok
+test ground::material::tests::cross_material_overrides_do_not_inherit_or_scale_the_other_surfaces_friction ... ok
+test ground::material::tests::explicit_concrete_and_dirt_carry_their_own_identity_and_override_once ... ok
+test ground::material::tests::explicit_materials_inherit_friction_only_from_the_same_canonical_class ... ok
+test ground::material::tests::inference_keeps_the_canonical_coefficient_instead_of_multiplying_it_twice ... ok
+test ground::material::tests::missing_identities_and_ambiguous_profiles_fail_closed ... ok
+test ground::predict::tests::a_free_tumble_through_the_integrator_keeps_energy_momentum_and_wheel_spins ... ok
+test ground::predict::tests::a_rolling_nose_wheel_steers_into_a_lean ... ok
+test ground::predict::tests::inconsistent_installations_and_bad_inputs_are_refused ... ok
+test ground::predict::tests::linear_motion_takes_gravity_and_coriolis_on_the_turning_earth ... ok
+test ground::predict::tests::loads_act_through_the_coupled_mass ... ok
+test ground::predict::tests::the_prediction_converges_at_second_order ... ok
+test ground::predict::tests::the_rotating_frame_describes_the_same_motion_as_the_inertial_one ... ok
+test ground::live::strips::the_wind_model_refuses_the_strip_group_and_its_memory ... ok
+test ground::kjac::kjac_queries_resolve_to_their_sources_materials ... ok
+test ground::kjac::kjac_tagged_taxiways_answer_explicit_materials ... ok
+test ground::replay_gate::an_installation_whose_roughness_caps_cannot_hold_is_refused_at_admission ... ok
+test ground::replay_gate::a_failed_tick_drops_the_contact_answers_only_it_probed ... ok
+test ground::replay_gate::a_v3_body_carrying_edges_is_refused_by_the_systems_trainer ... ok
+test ground::replay_gate::replay_gate_circuit_round_trips_replays_and_resumes ... ignored, slow (about 200 s release, 510 s debug); must pass before any change to the contact path lands
+test ground::replay_gate::replay_gate_common_plane_trial ... ignored, trial; by hand
+test ground::replay_gate::a_replay_checks_the_contact_answers_again_after_waiting_for_terrain ... ok
+test ground::replay_gate::replay_gate_route ... ignored, the scripts' dry run; by hand
+test ground::replay_gate::replay_gate_pauses_and_waits_consume_nothing ... ok
+test ground::replay_gate::replay_gate_a_failed_tick_consumes_nothing ... ok
+test ground::replay_gate::replay_gate_the_lists_hold_what_the_world_answered ... ok
+test ground::replay_gate::replay_gate_the_taxi_records_the_same_identities ... ok
+test ground::replay_gate::replay_gate_versions_are_refused ... ok
+test ground::replay_gate::strip_step1_pins_the_installations_initial_state ... ok
+test ground::replay_gate::the_contract_tests_positive_case_while_admitted ... ok
+test ground::roughness::tests::a_place_has_one_node ... ok
+test ground::roughness::tests::a_taxi_trace_is_positional_seeded_and_does_not_repeat_at_the_old_period ... ok
+test ground::roughness::tests::achieved_rms_and_continuous_caps_cover_every_approved_material ... ok
+test ground::roughness::tests::every_point_is_near_its_node ... ok
+test ground::roughness::tests::the_binders_normal_matches_the_roughened_surface ... ok
+test ground::roughness::tests::the_chart_fades_to_smooth_at_its_edge ... ok
+test ground::roughness::tests::the_chart_has_no_seam_at_the_180th_meridian ... ok
+test ground::roughness::tests::the_chart_keeps_its_scale_within_the_reserved_margin ... ok
+test ground::roughness::tests::the_material_gradient_is_the_derivative_of_the_same_height ... ok
+test ground::roughness::tests::unsupported_coordinates_and_spectra_fail_closed ... ok
+test ground::solver::pauses::gates::gg6_the_longest_solve_there_can_be ... ignored, gate GG6, the made-up solve's time: by hand, in release, alone
+test ground::solver::pauses::gates::gg7_g_is_tested ... ok
+test ground::solver::tests::a_caster_locked_on_its_stop_with_every_tyre_holding_converges ... ok
+test ground::solver::tests::a_caster_sliding_into_its_stop_converges ... ok
+test ground::solver::tests::a_caster_stop_only_opposes_outward_motion_and_accounts_for_its_work ... ok
+test ground::solver::tests::an_unconverged_system_returns_a_failed_solve_after_the_frozen_budget ... ok
+test ground::solver::tests::contacts_share_body_momentum_without_adding_wheel_or_brake_capacity ... ok
+test ground::solver::tests::malformed_systems_fail_closed ... ok
+test ground::solver::tests::released_brakes_and_airborne_tyres_supply_no_uncommanded_impulse ... ok
+test ground::solver::tests::saturation_allows_sliding_but_never_exceeds_the_shared_friction_circle ... ok
+test ground::solver::tests::the_active_set_minimum_beats_an_independent_dense_feasible_grid ... ok
+test ground::solver::tests::the_coupled_brake_block_holds_the_feasible_full_power_example ... ok
+test ground::solver::tests::the_joint_stop_minimum_beats_an_independent_dense_feasible_grid ... ok
+test ground::solver::tests::the_mains_sideways_rows_stall_at_their_free_speeds_difference ... ok
+test ground::support::tests::a_level_trainer_s_struts_carry_the_legacy_loads ... ok
+test ground::support::tests::bad_struts_and_coefficients_are_refused ... ok
+test ground::support::tests::rolling_resistance_and_bearing_drag_oppose_a_spin_and_vanish_at_rest ... ok
+test ground::support::tests::struts_push_never_pull_and_stiffen_past_their_travel ... ok
+test ground::taxi::air::a_contact_tick_applies_the_strips_force_and_moment ... ok
+test ground::taxi::air::a_contact_tick_s_engine_takes_the_propeller_s_factor ... ok
+test ground::taxi::air::a_planted_strips_failure_changes_nothing ... ok
+test ground::replay_gate::replay_gate_taxi_resumes_with_the_wheels_turning ... ok
+test ground::taxi::air::fit::gf4_gf5_gf7_the_ground_fit_finds_a_known_answer_twice ... ignored, gates GF4, GF5 and GF7: m7-calibration-fit.md; by hand, in release
+test ground::taxi::air::fit::gf6_the_derivatives_are_smooth_enough ... ignored, gate GF6: m7-calibration-fit.md; by hand, in release
+test ground::taxi::air::fit::m3_the_rolls_beside_the_warning_s_margin ... ignored, check M3: m7-calibration-fit.md, the warning's margin; by hand, in release
+test ground::taxi::air::fit::real::tests::a_finding_leaves_nothing_to_freeze ... ok
+test ground::taxi::air::fit::real::tests::a_locked_wheel_s_landing_reads_the_friction ... ok
+test ground::taxi::air::fit::real::tests::a_roll_the_friction_moves_is_a_finding ... ok
+test ground::taxi::air::fit::real::tests::it_refuses_to_start_early ... ok
+test ground::taxi::air::fit::real::tests::the_air_file_s_model_reaches_the_taxi ... ok
+test ground::taxi::air::fit::real::tests::the_prior_s_part_counts_both_parameters_together ... ok
+test ground::taxi::air::fit::real::tests::the_real_run_fits_the_handbook_with_its_prior ... ok
+test ground::taxi::air::fit::real::the_real_ground_fit ... ignored, the real ground fit: m7-calibration-ground-fit-run.md; once the air file is frozen, by hand, in release, once
+test ground::replay_gate::replay_gate_changed_dependencies_fail_closed ... ok
+test ground::taxi::air::fit::the_overlay_sets_its_own_fields ... ok
+test ground::taxi::air::fit::the_report_s_columns_are_what_they_say ... ok
+test ground::taxi::air::fit::the_rows_are_the_note_s ... ok
+test ground::taxi::air::fit::the_slides_are_counted_after_the_spin_up ... ok
+test ground::taxi::air::fit::the_start_is_inside_the_bounds ... ok
+test ground::taxi::air::ground_rows_at_the_estimates ... ignored, the reported run: m7-calibration-ground-harness.md
+test ground::taxi::air::one_contact_mode_decision_at_two_and_three_metres ... ok
+test ground::taxi::air::r2_r4_diagnosis ... ignored, a diagnosis run: m7-calibration-ground-harness.md
+test ground::taxi::air::r2a_no_air_no_force_at_exact_rest ... ok
+test ground::taxi::air::fit::the_flights_report_brakes_that_do_not_hold_and_tires_that_slide ... FAILED
+test ground::taxi::air::fit::gf3_the_rolls_are_the_reported_run_s ... FAILED
+test ground::replay_gate::replay_gate_taxi_round_trips_and_replays_exactly ... ok
+test ground::taxi::air::r2b_parked_the_strips_stay_quiet ... ok
+test ground::taxi::air::st10_the_rolls_keep_the_tail_up ... ignored, gates ST5 and ST10, the harness's rolls on the wheels that VFS_STANCE picks: by hand, in release
+test ground::taxi::air::the_landing_rows_start_settled_at_the_flare ... ok
+test ground::taxi::air::r3_the_strips_take_off_and_land ... ok
+test ground::taxi::air::the_memory_carries_across_the_hand_over_both_ways ... ok
+test ground::taxi::air::the_port_flies_the_acceptance_harnesss_rows ... FAILED
+test ground::taxi::air::r4_the_contact_step_converges ... ok
+test ground::taxi::air::through_production::s5_the_handbook_take_off_and_landing_are_the_harness_s ... ok
+test ground::taxi::air::weight_on_the_wheels_and_the_substeps_are_as_the_note_has_them ... ok
+test ground::taxi::tests::a_bind_samples_the_terrain_under_each_wheel_once ... ok
+test ground::taxi::tests::a_braked_trainer_holds_still_at_idle_and_with_no_fuel ... ok
+test ground::taxi::air::through_production::s5_checks_7_and_8_with_systems_are_the_harness_s ... ok
+test ground::taxi::air::through_production::s7_a_landing_roll_resumes_from_its_state_and_memory_to_the_bit ... ok
+test ground::taxi::tests::a_degenerate_gear_plane_ends_the_flight_as_crashed ... FAILED
+test ground::taxi::tests::a_braked_trainer_holds_still_at_run_up_and_full_power ... ok
+test ground::taxi::tests::a_failed_prototype_tick_changes_nothing ... ok
+test ground::taxi::tests::a_braked_trainer_holds_still_on_grades ... ok
+test ground::taxi::tests::a_kicked_nosewheel_settles_without_shimmy ... ok
+test ground::taxi::tests::crossing_onto_rough_grass_at_fifteen_knots_keeps_hold_of_every_wheel ... ok
+test ground::taxi::tests::five_knot_turns_over_the_inside_brake ... ignored
+test ground::taxi::air::r5_deterministic ... ok
+test ground::taxi::tests::frames_report_a_touchdown_skid_and_the_nosewheel_steering ... ok
+test ground::taxi::tests::bumps_shake_grass_harder_than_asphalt_and_asphalt_keeps_every_wheel_loaded ... ok
+test ground::taxi::tests::a_nosewheel_kicked_into_its_stops_or_parked_stays_bounded ... ok
+test ground::taxi::tests::ground_tick_cost ... ignored, timing; run by hand in release on a quiet machine
+test ground::taxi::tests::frames_report_contact_load_slip_and_brakes ... ok
+test ground::taxi::tests::full_power_down_a_five_percent_grade_overpowers_the_brakes ... ok
+test ground::taxi::tests::on_rough_grass_with_the_engine_off_the_contact_never_adds_energy ... ok
+test ground::taxi::tests::parked_on_rough_grass_a_braked_trainer_holds_still ... ok
+test ground::taxi::tests::halving_the_contact_step_changes_stopping_and_the_ground_roll_by_under_two_percent ... ok
+test ground::taxi::tests::production_chooses_the_chart_on_entry_holds_it_and_drops_it ... ok
+test ground::taxi::tests::production_binds_the_edge_from_either_side_and_refuses_what_it_must ... ok
+test ground::taxi::tests::full_pedal_at_five_knots_turns_inside_its_windows ... ok
+test ground::taxi::tests::production_forwards_the_autopilot_flag_in_contact_mode ... ok
+test ground::taxi::tests::hard_landings_measured ... ok
+test ground::taxi::tests::production_flies_the_legacy_airborne_path_bit_for_bit ... ok
+test ground::taxi::tests::production_holds_a_braked_trainer_still_on_rough_grass ... ok
+test ground::taxi::tests::production_crosses_onto_rough_grass_at_fifteen_knots_keeping_hold_of_every_wheel ... ok
+test ground::taxi::tests::production_on_rough_grass_with_the_engine_off_never_adds_energy ... ok
+test ground::taxi::tests::production_resumes_across_a_material_edge_on_bumps ... ok
+test ground::taxi::tests::production_resumes_and_fails_atomically_as_the_prototype ... ok
+test ground::taxi::tests::production_passes_the_static_hold_gates_as_the_prototype has been running for over 60 seconds
+test ground::taxi::tests::production_shakes_grass_harder_than_asphalt_and_keeps_every_wheel_loaded_on_asphalt ... ok
+test ground::taxi::tests::production_solves_every_substep_across_an_unblended_edge ... ok
+test ground::taxi::tests::production_tick_cost ... ignored, timing; run by hand in release on a quiet machine
+test ground::taxi::tests::production_passes_the_steering_shimmy_and_energy_gates_as_the_prototype has been running for over 60 seconds
+test ground::taxi::tests::r1_the_legacy_air_flies_checks_7_and_8_as_recorded ... FAILED
+test ground::taxi::tests::production_passes_the_static_hold_gates_as_the_prototype ... ok
+test ground::taxi::tests::the_dispatcher_takes_the_branch_only_when_admitted ... ok
+test ground::taxi::tests::production_takes_off_and_lands_as_the_prototype ... ok
+test ground::taxi::tests::the_factorys_parked_start_holds_still_through_the_engine ... ok
+test ground::taxi::tests::the_prototype_flies_the_legacy_airborne_path_bit_for_bit ... ok
+test ground::taxi::tests::the_bumps_gates_pass_through_the_prototype ... ok
+test ground::taxi::tests::the_energy_gate_passes_through_the_prototype ... ok
+test ground::taxi::tests::the_prototype_resumes_from_the_public_state_and_memory_alone ... ok
+test ground::taxi::tests::the_prototype_resumes_across_a_material_edge_on_bumps ... ok
+test ground::taxi::tests::the_rough_surface_is_continuous_across_a_material_edge ... ok
+test ground::taxi::tests::the_prototype_lands ... ok
+test ground::taxi::tests::the_prototype_takes_off ... ok
+test ground::taxi::tests::the_sensors_contact_force_measured ... ok
+test ground::taxi::tests::the_steering_gate_passes_through_the_prototype ... ok
+test ground::taxi::tests::the_static_hold_gates_pass_through_the_prototype ... ok
+test ground::taxi::tests::trial_kicks_and_energy_through_production ... ignored, trial; by hand
+test ground::taxi::tests::trial_parked_kicks ... ignored, trial; by hand
+test ground::taxi::tests::the_shimmy_gates_pass_through_the_prototype ... ok
+test recording::limits::l1_the_longest_recording_that_saves_loads ... ok
+test ground::taxi::tests::the_take_off_roll_decomposed ... ok
+test stance::tests::version_2_moves_only_the_wheels ... ok
+test strips::altitude_hold::ah2_it_holds_as_the_speed_changes ... ignored, slow (minutes in release); must pass before a change to the altitude hold lands
+test strips::altitude_hold::ah3_a_climb_and_a_descent ... ignored, slow (minutes in release); must pass before a change to the altitude hold lands
+test strips::altitude_hold::ah4_a_half_turn ... ignored, slow (minutes in release); must pass before a change to the altitude hold lands
+test strips::altitude_hold::ah5_the_elevator_in_rough_air ... ignored, slow (minutes in release); must pass before a change to the altitude hold lands
+test strips::altitude_hold::ah6_rising_air ... ignored, slow (minutes in release); must pass before a change to the altitude hold lands
+test strips::altitude_hold::ah7_back_from_a_limit ... ignored, slow (minutes in release); must pass before a change to the altitude hold lands
+test strips::altitude_hold::ah9_a_climb_the_power_cannot_give ... ignored, slow (minutes in release); must pass before a change to the altitude hold lands
+test strips::altitude_hold::at_idle_with_the_altitude_held ... ignored, reported only: m7-altitude-hold.md, the danger the plan doesn't name
+test strips::altitude_hold::does_the_slow_swing_die_out ... ignored, reported only: by hand, in release
+test strips::altitude_hold::other_times_to_follow ... ignored, reported only: by hand, in release
+test strips::altitude_hold::the_angle_of_attack_by_airspeed ... ignored, reported only: by hand
+test strips::calibrated::a_file_that_isn_t_the_fit_s_is_refused ... ok
+test strips::calibrated::c2_a_file_of_the_estimates_is_the_trainer_s_harness ... ok
+test strips::calibrated::c3_a_calibrated_run_can_t_fly_the_estimates ... ok
+test strips::calibrated::c4_the_file_reaches_every_gate ... ignored, check C4 on runs 1, 2, 3, 5 and 6: by hand, in release, without --nocapture
+test strips::calibrated::c4_the_file_reaches_gate_e_item_5 ... ignored, check C4 on run 4, whose gate takes about 12 minutes a pass: by hand, in release, without --nocapture
+test strips::calibrated::gate_5_item_1_reads_the_harness_it_is_given ... ok
+test strips::calibrated::run_1::flaps_f1_to_f3 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_5_item_1 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_5_item_2 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_5_item_3 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_5_item_4 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_5_item_5 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_5_item_6 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_e_item_3 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_e_items_1_and_2 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_e_items_4_6_and_7 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_h_item_4 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_h_item_5 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_h_item_6 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_h_item_8 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_h_items_2_and_3 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_u1 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_v_item_1 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_w_item_1 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_w_item_4 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_w_item_5 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::gate_w_item_6 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::slice_gate_3 ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::slice_gate_4_and_its_changes ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_1::the_warning_s_margin ... ignored, the calibrated model's run 1: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_2::gate_b1_and_b2 ... ignored, the calibrated model's run 2: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_2::gate_b4 ... ignored, the calibrated model's run 2: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_3::fade_f2 ... ignored, the calibrated model's run 3: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_3::fade_f3a ... ignored, the calibrated model's run 3: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_3::fade_f3b ... ignored, the calibrated model's run 3: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_3::fade_f4 ... ignored, the calibrated model's run 3: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_4::gate_e_item_5 ... ignored, the calibrated model's run 4, about 12 minutes: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_5::slice_gate_6 ... ignored, the calibrated model's run 5: once the air file is frozen, by hand, in release, once
+test strips::calibrated::run_6::gate_7_revision_1 ... ignored, the calibrated model's run 6: once the air file is frozen, by hand, in release, once
+test strips::calibrated::the_f_172n_s_entries ... ignored, the F 172N's 20 spin entries on the calibrated model: once the air file is frozen, by hand, in release, once
+test strips::calibrated::the_fit_s_own_file_loads ... ok
+test strips::calibrated::the_static_thrust_carries_a6 ... ok
+test strips::cases::tests::gate_4_s_grid_is_its_93_cases ... ok
+test strips::checks::tests::gate_e_s_grid_is_every_combination_of_its_values ... ok
+test recording::limits::l2_what_is_saved_and_what_is_read_have_the_same_limits ... ok
+test strips::checks::tests::the_fixture_s_strips_reproduce_its_panels ... ok
+test strips::checks::tests::the_fixture_evaluates_deterministically_finitely_and_one_way ... ok
+test strips::comparison::tests::the_legacy_sits_at_sea_level_with_fuel_0_and_no_thrust ... ok
+test strips::comparison::tests::wind_axes_read_lift_and_drag ... ok
+test strips::convergence::tests::a_value_that_is_not_finite_fails_each_clause_it_enters ... ok
+test strips::convergence::tests::the_harness_passes_the_fixture_with_its_tail_closed ... ok
+test strips::cost::tests::the_cost_s_sets_are_gate_4_s_cases ... ok
+test ground::taxi::tests::with_the_engine_off_the_contact_never_adds_energy ... ok
+test strips::diagnostic::tests::a_jump_stands_out_from_its_neighbors ... ok
+test strips::comparison::tests::the_comparison_runs_on_the_fixture ... ok
+test strips::diagnostic::tests::the_diagnostic_s_sets_are_the_notes ... FAILED
+test strips::diagnostic::tests::the_spin_controls_follow_the_rotation ... ok
+test strips::diagnostic::tests::the_trend_applies_only_above_its_floor ... ok
+test strips::evaluate::tests::both_formulations_settle_in_attached_flow ... ok
+test strips::evaluate::tests::every_start_reaches_the_same_attached_solution ... ok
+test strips::evaluate::tests::k_is_stated_by_the_damping ... ok
+test strips::evaluate::tests::the_linear_solve_is_the_reference_script_s ... ok
+test strips::evaluate::tests::u6_a_nan_in_the_air_makes_u_nan_and_fails_closed ... ok
+test strips::evaluate::tests::u7_at_exact_rest_without_propwash_the_residual_is_0 ... ok
+test strips::explore7::explore_7a_the_pitch_in_sideslip ... ignored, step 4b's exploration (a), not a gate: run once by hand, in release, its output committed before it's read
+test strips::explore7::explore_7b_the_roll_in_the_dive ... ignored, step 4b's exploration (b), not a gate: run once by hand, in release, its output committed before it's read
+test strips::explore7::explore_7c_the_fin_in_sideslip ... ignored, step 4b's exploration (c), not a gate: run once by hand, in release, its output committed before it's read
+test strips::explore7::explore_7d_the_break_against_the_rudder ... ignored, step 4b's exploration (d), not a gate: run once by hand, in release, its output committed before it's read
+test strips::explore_r4::explore_r4_the_residual_at_rest ... ignored, an exploration (m7-strip-r4-residual.md): run once by hand, in release, its output committed before it's read
+test strips::fade::fade_every_formulation_carries_the_band ... ok
+test strips::fade::fade_f1_fails_with_a_step_at_psi_0 ... ok
+test strips::fade::fade_f1_fails_with_the_angle_s_sign_flipped ... ok
+test strips::fade::fade_f1_is_continuous_in_the_legs_angle ... ok
+test strips::fade::fade_f2_fails_with_a_step_at_psi_0 ... ignored, F2's mutation, v as a step at ψ₀; by hand, in release, with it
+test strips::fade::fade_f2_the_forces_are_continuous_at_the_fade_s_edges ... ignored, gate F2: 1,600 evaluations under B as admitted; by hand, in release, once, with B's gates
+test strips::fade::fade_f3a_fails_with_the_fade_off ... ignored, F3(a)'s mutation: as long as the gate; by hand, in release, with it
+test strips::fade::fade_f3a_the_scan_s_failing_cells_past_the_fade_are_free_air_s ... ignored, gate F3(a): 16,800 evaluations under B and D at ω 0.1; by hand, in release, once
+test strips::fade::fade_f3b_every_evaluation_settles_over_the_scan ... ignored, gate F3(b): 15 cells and the scan grid, 300 flows each, under B as admitted; by hand, in release, once
+test strips::fade::fade_f4_fails_with_psi_0_at_10_degrees ... ignored, F4's mutation: as long as the gate; by hand, in release, with it
+test strips::fade::fade_f4_the_slice_s_landing_attitudes_are_bit_identical ... ignored, gate F4: 47,000 evaluations under B and D; by hand, in release, once
+test strips::fit::optimizer::tests::a_failed_row_rejects_the_step_and_one_at_the_start_or_in_a_jacobian_ends_the_run ... ok
+test strips::fit::optimizer::tests::a_parameter_no_row_reads_is_an_error_without_a_prior ... ok
+test strips::fit::optimizer::tests::a_parameter_stops_at_its_bound_and_the_rest_solve_for_it ... ok
+test strips::fit::optimizer::tests::it_ends_where_every_gradient_points_out ... ok
+test strips::fit::optimizer::tests::it_finds_a_known_answer_of_a_nonlinear_problem ... ok
+test strips::fit::optimizer::tests::it_stops_by_its_two_rules_and_repeats_to_the_bit ... ok
+test strips::fit::optimizer::tests::the_jacobian_stays_inside_the_bounds ... ok
+test strips::fit::optimizer::tests::the_prior_pulls_as_much_as_its_sigma_says ... ok
+test strips::fit::optimizer::tests::the_singular_values_come_back_with_their_directions ... ok
+test strips::fit::optimizer::tests::the_threads_keep_the_order ... ok
+test strips::fit::real::tests::a_finding_leaves_nothing_to_freeze ... ok
+test strips::fit::real::tests::it_refuses_to_start_early ... ok
+test strips::fit::real::tests::the_code_checked_out_is_the_commit_s ... ok
+test strips::cost::tests::the_harness_counts_each_formulation_s_work ... ok
+test strips::fit::real::the_real_air_fit ... ignored, the real air fit: m7-calibration-fit.md; after the profile's second revision, by hand, in release, once
+test strips::fit::real::tests::the_real_run_fits_the_handbook_with_its_prior ... ok
+test strips::fit::report::tests::the_report_s_columns_are_what_they_say ... ok
+test strips::fit::rows::tests::a_speed_past_full_throttle_s_is_refused ... ok
+test strips::fit::rows::tests::a_stall_row_fails_only_where_its_peak_could_move ... ok
+test strips::fit::rows::tests::a_trim_that_does_not_solve_is_refused ... ok
+test strips::diagnostic::tests::the_diagnostic_runs_on_the_fixture ... ok
+test strips::fit::rows::tests::the_figures_are_the_acceptance_reference_s ... ok
+test strips::fit::rows::tests::the_refined_trim_solves_the_trim_s_equations ... ok
+test strips::fit::rows::tests::the_rows_are_the_training_subset_s_with_the_policy_s_weights ... ok
+test strips::fit::rows::tests::the_direct_solves_agree_with_the_methods_they_replace ... ok
+test strips::fit::runs::a_run_cut_short_carries_on ... ok
+test strips::fit::runs::f3_the_overlay_measures_what_run_126_measured ... ok
+test strips::fit::runs::f4_f5_f7_the_optimizer_finds_a_known_answer_twice ... ignored, gates F4, F5 and F7: m7-calibration-fit.md; by hand, in release
+test strips::fit::runs::f6_diagnosis ... ignored, F6's diagnosis: m7-calibration-fit.md; by hand, in release
+test strips::fit::runs::f6_diagnosis_nudges ... ignored, F6's diagnosis: m7-calibration-fit.md; by hand, in release
+test strips::fit::runs::f6_the_derivatives_are_smooth ... ignored, gate F6: m7-calibration-fit.md; by hand, in release
+test strips::fit::runs::m3_the_rows_beside_the_warning_s_margin ... ignored, check M3: m7-calibration-fit.md, the warning's margin; by hand, in release
+test strips::fit::runs::the_rows_at_the_estimates ... ignored, a report: m7-control-travels.md; by hand, in release
+test strips::fit::tests::each_parameter_moves_the_loads_where_it_acts ... ok
+test strips::fit::tests::each_parameter_sets_its_own_field ... ok
+test strips::fit::tests::f2_the_overlay_at_the_estimates_is_the_identity ... ok
+test strips::fit::tests::the_engine_s_losses_act_at_altitude ... ok
+test strips::fit::tests::the_estimates_are_the_trainer_s_and_the_profile_s_own ... ok
+test strips::fit::tests::the_lags_targets_read_the_factored_thrust ... ok
+test strips::fit::tests::the_parameters_are_the_note_s_table ... ok
+test strips::fit::tests::the_propeller_s_factors_scale_its_thrust_and_torque ... ok
+test strips::fit::tests::the_tables_scale_where_the_note_says ... ok
+test strips::fit::tests::the_warning_s_margin_follows_a4 ... ok
+test strips::flaps_finding::flaps_finding_sensitivities ... ignored, the flaps finding's two sensitivities, reported; by hand, in release, once
+test strips::flaps_finding::flaps_finding_strip_by_strip ... ignored, the flaps finding, reported; by hand, in release, once
+test strips::gate2::gate_2_the_lifting_line_against_theory_b ... ok
+test strips::gate2::gate_2_the_lifting_line_against_theory_d ... ok
+test strips::gate3::tests::the_fixture_is_symmetric_on_gate_4_s_cases ... ok
+test strips::gate3::tests::the_mirror_is_its_own_inverse_and_reflects_the_coefficients ... ok
+test strips::gate4::gate_4_digitizing_the_passes_agree_at_every_point_both_read ... ok
+test strips::gate4::gate_4_digitizing_the_passes_agree_on_every_derived_value ... ok
+test strips::gate4::gate_4_pairing_passes_a_clean_series ... ok
+test strips::gate4::gate_4_pairing_refuses_a_series_shifted_behind_an_unread_symbol - should panic ... ok
+test strips::gate4::gate_4_provenance_covers_every_value ... ok
+test strips::gate4::gate_4_the_0009s_check_values ... ok
+test strips::gate4::gate_4_the_2412s_check_values ... ok
+test strips::gate4::gate_4_the_2412s_revised_rows_are_the_note_s ... ok
+test strips::gate4::gate_4_the_control_tables_are_report_661_s_and_the_revision_s ... ok
+test strips::gate4::gate_4_the_controls ... ok
+test strips::gate4::gate_4_the_incidences_are_the_manual_s ... ok
+test strips::gate4::gate_4_the_joins ... ok
+test strips::gate4::gate_4_the_profile_is_pinned ... ok
+test strips::gate4::gate_4_the_revision_left_the_rest_of_the_tables_alone ... ok
+test strips::gate4::gate_4_the_second_revision_s_tables_are_the_note_s ... ok
+test strips::gate4::gate_4_the_table_holds_pass_a ... ok
+test strips::gate4::gate_4_the_warning_margin_is_the_rules ... ok
+test strips::gate5::gate_5_item_1_the_step_response_is_exact ... ok
+test strips::gate5::gate_5_item_2_at_rest ... ok
+test strips::gate5::gate_5_item_3_only_an_acceptance_commits ... ok
+test strips::gate5::gate_5_item_4_a_resumed_run_is_the_uninterrupted_run ... ok
+test strips::gate5::gate_5_item_5_the_targets_don_t_depend_on_the_memory ... ok
+test strips::gate5::gate_5_item_6_lagged_at_the_targets_is_instant ... ok
+test strips::gate5::gate_5_item_7_checked_memory_refuses_and_accepts ... ok
+test strips::gate6::slice_gate_6_the_strips_trim_across_the_envelope ... ignored, slice gate 6: 50 gated trims and 18 reported, each of the strips and the legacy; run once, in release
+test strips::gate7::gate_7_shakedown_the_pilot_on_the_legacy ... ignored, step 4b's shakedown and R4: the pilot on the legacy alone; run by hand, in release
+test strips::gate7::gate_7_the_strips ... ignored, gate 7 on the strips: run once by hand, in release, its output committed before it's read
+test strips::gate7::report_7_r1_the_drag_gap ... ignored, step 4b's R1: run once by hand, in release, its output committed before it's read
+test strips::gate7r1::a_reversal_doesnt_cancel_turns ... ok
+test strips::gate7r1::a_rotation_already_stopped_leaves_the_rudder_neutral_from_the_start ... ok
+test strips::gate7r1::a_rotation_that_resumes_gets_the_rudder_back_against_it_and_a_new_window ... ok
+test strips::gate7r1::g5_also_requires_a_stalled_turn_as_the_recovery_begins ... ok
+test strips::gate7r1::g6_also_requires_the_rotation_to_stay_stopped ... ok
+test strips::gate7r1::gate_7_revision_1_shakedown_the_pilot_on_the_legacy ... ignored, gate 7 revision 1's legacy shakedown (runs 47 and 47b to 47d): run by hand, in release, its output committed before it's read
+test strips::gate7r1::gate_7_revision_1_the_strips ... ignored, gate 7 revision 1 on the strips (run 48): run once by hand, in release, its output committed before it's read
+test strips::gate7r1::section_5_s_t_e_rule ... ok
+test strips::gate7r1::section_5_s_t_s_rule ... ok
+test strips::gate7r1::the_constants_repeated_from_gate7_are_gate7_s ... ok
+test strips::gate7r1::the_pilot_s_constants_print_as_gate7_s ... ok
+test strips::gate7r1::the_ramps_reach_full_together ... ok
+test strips::gate7r1::the_recovery_rudder_opposes_the_measured_rotation_and_goes_neutral_as_it_stops ... ok
+test strips::fit::rows::tests::a_row_that_cannot_fly_fails_by_name ... ok
+test strips::gate7r1::the_warning_inside_the_window_is_kept_for_stays_stopped ... ok
+test strips::gate_a::c1_the_dive_that_paused_crashes ... ok
+test strips::gate_a::c2_no_dive_ends_on_a_failed_solve ... ignored, slow (minutes in release); must pass before a change to the strips' crash rule or numbers lands
+test strips::gate_a::c3_only_the_strips_failures_and_only_in_the_ground ... ok
+test strips::gate_a::c4_the_rule_by_the_tick_s_path ... ignored, slow (minutes in release); must pass before a change to the strips' crash rule or numbers lands
+test strips::gate_a::m1_a_start_s_memory_is_its_final_state_s ... FAILED
+test strips::gate_a::m2_a_given_memory_is_kept ... ok
+test ground::taxi::tests::production_passes_the_steering_shimmy_and_energy_gates_as_the_prototype ... ok
+test strips::gate_a::m3_parked_in_wind ... ok
+test strips::gate_a::p2_the_propeller_s_factors_at_1_change_nothing ... ok
+test strips::gate_a::p3_the_group_s_factors_are_the_harness_s ... ok
+test strips::gate_a::p3_the_harness_refuses_a_group_with_factors ... ok
+test strips::gate_a::report_a_power_cut_parked_in_wind ... ignored, a report, about 3 min in release
+test strips::gate_a::report_the_ground_s_solve_parked_in_wind ... ignored, a report for the ground's solver, about 2.5 min in release
+test strips::gate_a::p3_the_factors_reach_the_contact_tick ... ok
+test strips::gate_a::tr2_every_start_on_final_trims ... ok
+test strips::gate_a::tr3_a_failed_trial_halves_the_step ... ok
+test strips::gate_b::gate_b1_b_converges_over_the_plan_and_held_out_points ... ignored, gate B1: the diagnostic's plan and 60,052 held-out evaluations under B as proposed; by hand, in release, once
+test strips::gate_b::gate_b2_the_check_passes_in_every_solve_of_b1 ... ignored, gate B2: reads B1's run; by hand, in release, once, with it
+test strips::gate_b::gate_b3_b_is_frozen_b_to_the_bit_where_frozen_b_settled ... ignored, gate B3: the grid and the sweeps under frozen B and B as proposed; by hand, in release, once
+test strips::gate_b::gate_b4_the_fin_s_floor ... ignored, gate B4: the ground slice under B as proposed, with and without the fin's own floor; by hand, in release, once
+test strips::gate_b::gate_b6_a_nan_in_an_onset_fails_as_not_finite ... ok
+test strips::gate_b::gate_b6_a_row_that_isn_t_strictly_dominant_fails_the_check ... ok
+test strips::gate_b::gate_b6_k_b_1_fails_at_a_point_that_needs_more_updates ... ok
+test strips::gate_b::gate_b6_the_check_fails_where_frozen_b_would_settle ... ok
+test strips::gate_b::gate_b6_the_fallback_at_0_runs_fails_at_the_traced_cycle ... ok
+test strips::gate_b::gate_b7_b_costs_at_most_10_or_5_percent_more_at_the_median_and_50_at_p99 ... ignored, gate B7: the cost harness, frozen B and B as proposed interleaved on each set; by hand, in release, once
+test strips::gate_d2::d2_the_codes_table_and_increments_match_the_hand_computation ... ok
+test strips::gate_e::gate_e_a_test_definition_is_deterministic_in_ground_effect_and_one_way ... ok
+test strips::gate_e::gate_e_a_test_definition_is_finite_on_the_grid_and_still_at_rest ... ignored, gate E's finiteness grid on a test definition, 1,168,128 evaluations a formulation; by hand, in release
+test strips::gate_e::gate_e_a_test_definition_s_strips_and_sections_reproduce_it ... ok
+test strips::gate_e_profile::gate_e_the_profile_s_signs_are_the_legacy_s ... ok
+test strips::gate_e_profile::gate_e_the_profile_s_strips_and_sections_reproduce_it ... ok
+test strips::fit::rows::tests::the_rows_methods_are_the_acceptance_harness_s ... ok
+test strips::gate_gg::behind::gate_s7_parked_in_a_wind_from_behind ... ignored, the section past 90°'s gate S7, 768 starts of 20 s: by hand, in release
+test strips::gate_gg::behind::half_of_gg2_s_starts_with_the_strips_are_from_behind ... ok
+test strips::gate_gg::gg2_parked_on_new_starts ... ignored, gate GG2, 1,536 starts of 20 s: by hand, in release, once
+test strips::gate_gg::gg3_ordinary_taxiing ... ignored, gate GG3, 256 taxis of 60 s: by hand, in release, once
+test strips::gate_gg::gg4_landing_rolls ... ignored, gate GG4, 70 landing rolls: by hand, in release, once
+test strips::gate_gg::the_gates_starts_are_as_fixed ... FAILED
+test strips::gate_h::gate_h_10_with_the_legacy_s_forces_the_tick_is_dynamics_advance ... ok
+test strips::gate_h::gate_h_1_the_split_is_the_legacy_without_its_airframe ... ok
+test strips::gate_h::gate_h_2_and_3_one_step_is_rk4_at_the_start_s_memory ... ok
+test strips::gate_h::gate_h_4_a_failed_tick_commits_nothing ... ok
+test strips::gate_gg::a_known_pause_is_logged_and_timed ... ok
+test strips::gate_h::gate_h_6_the_trimmed_start_is_settled ... ok
+test strips::gate_h::gate_h_7_refusals_change_nothing ... ok
+test strips::gate_h::gate_h_5_a_flight_resumes_from_json_to_the_bit ... ok
+test strips::gate_h::gate_h_9_the_generic_trim_is_trim_aircraft_at_flaps_0 ... ok
+test strips::gate_s::report_5_the_tick_s_cost ... ignored, step 5's reported cost: run by hand, in release
+test strips::gate_h::gate_h_8_a_scripted_flight_is_deterministic ... ok
+test strips::gate_s::s10_the_trimmed_frame_reads_the_strips ... ok
+test strips::gate_s::s2_a_panic_drops_the_guard_and_its_fault ... ok
+test strips::gate_s::s2_the_guard_admits_the_matched_pair_and_nothing_else ... ok
+test strips::gate_s::s10_the_autopilot_disconnects_on_the_strips_warning ... ok
+test strips::gate7r1::the_s_and_b_flights_fly_as_gate7_s_on_the_legacy ... ok
+test strips::gate_a::tr1_the_trim_holds_for_ten_seconds ... ok
+test strips::gate_s::s4_airborne_with_systems_production_is_the_harness ... ok
+test strips::gate_s::s6_a_crash_ends_as_a_crash_with_the_memory_it_started_with ... ok
+test strips::gate_s::s4_and_with_the_autopilot_s_draw ... ok
+test strips::gate_s::s6_a_snapshot_whose_strips_fail_is_returned_and_not_valid ... ok
+test strips::gate_s::s6_a_failed_tick_commits_nothing_and_resumes_as_if_it_hadnt ... ok
+test strips::gate_s::s7_a_flight_resumes_from_its_state_and_memory_to_the_bit ... ok
+test strips::gate_s::s8_each_rotary_gust_s_moment_has_the_legacy_s_sign ... ok
+test strips::gate_s::s8_each_strip_s_onset_reads_the_gradient_at_itself ... ok
+test strips::gate_s::s8_the_body_element_and_the_hub_dont_read_the_gradient ... ok
+test strips::gate_s::s3_the_hands_off_flights_are_the_harness_s ... ok
+test strips::gate_st::st2_it_stands_as_the_handbooks_have_it ... ignored, gate ST2: by hand, in release
+test strips::gate_st::st6_hard_landings_and_braking ... ignored, gate ST6, hard landings and braking on both versions: by hand, in release
+test strips::gate_st::st7_a_turn_at_half_a_g ... ignored, gate ST7, a turn at 0.5 g on both versions: by hand, in release
+test strips::gate_st::st7_a_turn_on_the_inside_brake ... ignored, gate ST7 again, a turn on the inside brake on both versions: by hand, in release
+test strips::gate_st::st8_in_the_air_it_flies_as_version_1 ... ignored, gate ST8, version 2 in the air is version 1 to the bit: by hand, in release
+test strips::gate_t::report_6_the_tick_s_cost ... ignored, step 6's reported cost: run by hand, in release, alone
+test strips::gate_t::report_t3_s_circuit_with_the_failing_solves_going_on ... ignored, a trial, about 70 s in release
+test strips::gate_t::report_what_t3_s_circuit_was_doing_when_it_paused ... ignored, a report, about 40 s in release
+test strips::gate_t::routes ... ignored, the flights' routes: run by hand
+test strips::gate_t::st10_the_taxi_and_the_circuit_keep_the_tail_up ... ignored, gate ST10, the taxi and the circuit on the wheels that VFS_STANCE picks: by hand, in release
+test strips::gate_s::s8_at_zero_intensity_the_wind_group_changes_nothing ... ok
+test strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays ... ignored, slow (about 60 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_t::t1_t2_the_taxi_round_trips_and_replays ... ignored, slow (about 50 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_s::s9_the_legacy_s_surfaces_arent_read ... ok
+test strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases ... ignored, slow (about 70 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_t::t4_waiting_consumes_nothing ... ok
+test strips::gate_t::t5_a_failed_solve_leaves_no_trace_in_the_recording ... ignored, slow (about 35 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_t::t6_a_changed_aircraft_is_refused_before_anything_is_replaced ... ok
+test strips::gate_t::t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced ... ok
+test strips::gate_t::t7_the_guard_off_refuses_every_strip_recording ... ok
+test strips::gate_t::t7_the_guard_off_refuses_the_contact_flights_recordings ... ignored, slow (about 35 s in release); must pass before any change to the strips' recordings lands
+test strips::gate_t::t8_any_change_of_the_key_is_checked_and_prepared_again ... ok
+test strips::gate_s::s3_gate_7_s_flights_are_the_harness_s_too has been running for over 60 seconds
+test strips::gate_t::t8_the_ridge_the_spin_and_the_dive_are_the_same_with_nothing_kept ... ok
+test strips::gate_t::t8_the_take_off_and_landing_is_the_same_with_nothing_kept ... ignored, slow (about 35 s in release); must pass before any change to the kept definition lands
+test strips::gate_t::t8_the_taxi_is_the_same_with_nothing_kept ... ignored, slow (about 30 s in release); must pass before any change to the kept definition lands
+test strips::gate_t::t8_two_aircraft_in_turns_are_each_as_flown_alone ... ok
+test strips::gate_t::t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay ... ok
+test strips::gate_t::t3_the_ridge_and_the_spin_resume_from_their_state_and_memory ... ok
+test strips::gate_u::u1_the_solves_converge_at_rest_with_the_propeller_turning ... ok
+test strips::gate_u::u2_the_digest_and_u5_the_cost ... ignored, U2's digest and U5's cost (m7-strip-r4-residual.md): run by hand, in release, before the fix and after it
+test strips::gate_u::u3_an_unsettled_solve_at_rest_is_still_over_the_limit ... ok
+test strips::gate_v::gate_v_1_the_profile_is_accepted ... ok
+test strips::gate_v::gate_v_a1_the_aircraft ... ok
+test strips::gate_v::gate_v_c1_placement ... ok
+test strips::gate_v::gate_v_c2_a_control_twice ... ok
+test strips::gate_v::gate_v_c3_spans ... ok
+test strips::gate_v::gate_v_c4_chord_fractions ... ok
+test strips::gate_v::gate_v_c5_deflections ... ok
+test strips::gate_v::gate_v_c6_angles ... ok
+test strips::gate_v::gate_v_c7_a_trims_table ... ok
+test strips::gate_v::gate_v_c8_large_deflection_tables ... ok
+test strips::gate_v::gate_v_c9_cl_max_increment_tables ... ok
+test strips::gate_v::gate_v_e1_the_evaluator_cant_prepare_it ... ok
+test strips::gate_v::gate_v_f1_a_number_isnt_finite ... ok
+test strips::gate_v::gate_v_m1_a_pair_differs ... ok
+test strips::gate_v::gate_v_n1_edge_band ... ok
+test strips::gate_v::gate_v_n2_minimum_airspeed ... ok
+test strips::gate_v::gate_v_n3_strips_aft_of_the_wing ... ok
+test strips::gate_v::gate_v_p1_no_panels ... ok
+test strips::gate_v::gate_v_p2_chords ... ok
+test strips::gate_v::gate_v_p3_no_span ... ok
+test strips::gate_v::gate_v_p4_reversed_panel ... ok
+test strips::gate_v::gate_v_p5_not_contiguous ... ok
+test strips::gate_v::gate_v_p6_strip_edges ... ok
+test strips::gate_v::gate_v_p7_unknown_polar ... ok
+test strips::gate_v::gate_v_q1_empty_or_repeated_polar_id ... ok
+test strips::gate_v::gate_v_q2_reynolds_number ... ok
+test strips::gate_v::gate_v_q3_lengths ... ok
+test strips::gate_v::gate_v_q4_ends ... ok
+test strips::gate_v::gate_v_q5_angles_increasing ... ok
+test strips::gate_v::gate_v_q6_values ... ok
+test strips::gate_v::gate_v_q7_ends_differ ... ok
+test strips::gate_v::gate_v_r1_drag_area ... ok
+test strips::gate_v::gate_v_r2_wing_height_term ... ok
+test strips::gate_v::gate_v_r3_fuselage_half_width ... ok
+test strips::gate_v::gate_v_r4_fin_sideslip_factor ... ok
+test strips::gate_v::gate_v_r5_warning_surface ... ok
+test strips::gate_v::gate_v_r6_warning_station ... ok
+test strips::gate_v::gate_v_r7_warning_margin ... ok
+test strips::gate_v::gate_v_s1_surface_ids ... ok
+test strips::gate_v::gate_v_s2_no_wing ... ok
+test strips::gate_v::gate_v_s3_strip_counts ... ok
+test strips::gate_v::gate_v_s4_mirror_names ... ok
+test strips::gate_v::gate_v_s5_two_name_one ... ok
+test strips::gate_v::gate_v_t1_propeller ... ok
+test strips::gate_v::gate_v_w1_the_wings_area ... ok
+test strips::gate_w::gate_w_item_1_zero_thrust_is_step_2 ... ok
+test strips::gate_w::gate_w_item_2_momentum_theory ... ok
+test strips::gate_w::gate_w_item_3_the_share ... ok
+test strips::gate_w::gate_w_item_4_symmetry_with_thrust ... ok
+test strips::gate_w::gate_w_item_5_finiteness_with_thrust ... ok
+test strips::gate_w::gate_w_item_6_determinism_with_thrust_and_memory ... ok
+test strips::geometry::tests::a_control_carries_glauert_s_moment_but_the_trim_none ... ok
+test strips::geometry::tests::a_strip_s_axes_follow_its_quarter_chord ... ok
+test strips::ground_pauses::report_a_parked_airplane_that_creeps ... ignored, run 197, a parked airplane that creeps, a report: by hand, in release, once
+test strips::ground_pauses::report_p1_what_the_parked_pauses_were_doing ... ignored, a report (m7-ground-pauses.md, P1), about 2 min in release
+test strips::ground_pauses::report_p3_and_p4_a_minute_parked ... ignored, a report and a trial (m7-ground-pauses.md, P3 and P4), about an hour in release
+test strips::ground_pauses::report_p4_p1_s_starts_with_the_failing_solves_going_on ... ignored, a trial (m7-ground-pauses.md, P4 on P1's starts), about 2 min in release
+test strips::ground_pauses::report_the_lead_s_creep_by_its_ground ... ignored, run 203, the lead's creep by the ground's material, a report: by hand, in release, once
+test strips::heading_hold::hh2_the_swing_dies_away ... ignored, slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands
+test strips::heading_hold::hh2_with_each_change_left_out ... ignored, by hand, in release, reported only
+test strips::heading_hold::hh3_in_rough_air ... ignored, slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands
+test strips::heading_hold::hh4_in_light_turbulence_beside_the_current_model ... ignored, slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands
+test strips::heading_hold::hh5_a_quarter_turn ... ignored, slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands
+test strips::heading_hold::hh6_the_linear_model_s_matrices ... ignored, prints HH6's matrices, by hand, in release
+test strips::heading_hold::hh_the_gain_is_the_aircraft_s_own_at_each_use ... ok
+test strips::heading_hold::the_falling_gain_is_the_note_s ... ok
+test strips::heading_hold::the_falling_heading_gain ... ignored, the trial of the falling heading gain, by hand, in release, once
+test strips::heading_hold::the_heading_gain_on_a_line ... ignored, the trial of the straight line, by hand, in release, once
+test strips::heading_hold::the_line_s_matrices ... ignored, prints the straight line's matrices, by hand, in release
+test strips::jump_180::a_crossing_is_past_180_and_not_past_0 ... ok
+test strips::jump_180::a_s_shape_on_the_ten ... ignored, run 204, A's shape, a report: by hand, in release
+test strips::jump_180::a_surface_against_its_section_past_90 ... ignored, run 202, a surface against its own section past 90°, a report: by hand, in release
+test strips::jump_180::gate_j1_nothing_in_front_moves ... ignored, gate J1, 21,952 states and gate W's cases, two ways: by hand, in release
+test strips::jump_180::gate_j3_no_steps ... ignored, gate J3's map, and J5's on today's way: by hand, in release
+test strips::jump_180::gate_j6_the_cost ... ignored, gate J6, the repairs' cost: by hand, in release, alone on the machine
+test strips::jump_180::how_the_airplanes_stand ... ignored, run 193, how the airplanes stand, a report: by hand, in release, once
+test strips::jump_180::the_controls_in_a_tailwind ... ignored, runs 194 and 195, the controls in a tailwind, a report: by hand, in release, once
+test strips::jump_180::the_jump_at_180_below_the_map ... ignored, run 190's half, the jump at 180° below −4°, a report: by hand, in release
+test strips::jump_180::the_jump_at_180_for_the_whole_airplane ... ignored, run 189, the jump at 180° for the whole airplane, a report: by hand, in release, once
+test strips::jump_180::the_jump_at_180_on_the_wheels ... ignored, run 196, the jump at 180° on the live airplane, a report: by hand, in release, once
+test strips::jump_180::the_reading_goes_in_past_90_only ... ok
+test strips::jump_180::the_repairs_limits_are_the_note_s ... ok
+test strips::jump_180::the_roll_downwind ... ignored, run 205, the roll downwind, a report: by hand, in release
+test strips::jump_180::the_wake_past_90 ... ignored, run 192, what A's wake does past 90°, a report: by hand, in release, once
+test strips::jump_180::the_wake_past_90_under_the_repairs ... ignored, run 192's cases under A and B, a report: by hand, in release
+test strips::gate_t::the_taxi_s_start_round_trips_and_replays ... ok
+test strips::profile_runs::gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way ... ok
+test strips::profile_runs::gate_e_the_profile_is_finite_on_the_grid_and_still_at_rest ... ignored, gate E's item 5 on the profile, 1,168,128 evaluations a formulation; by hand, in release, once
+test strips::gate_t::t9_the_definition_is_prepared_once ... ok
+test strips::profile_runs::slice_gate_3_the_profile_is_symmetric ... ok
+test strips::profile_runs::the_profile_against_the_legacy ... ignored, the legacy comparison on the profile, reported; by hand, once
+test strips::profile_runs::the_profile_s_cost ... ignored, the cost on the profile, reported; by hand, in release, once, on the cloud VM
+test strips::profile_runs::the_profile_s_diagnostic ... ignored, the diagnostic past stall and its ground slice on the profile, reported; by hand, in release, once
+test strips::report3::step_3_reported ... ignored, step 3's reported runs, once by hand in release
+test strips::report4::report_4_hands_off_phugoid_and_short_period ... ignored, step 4's reported run: hands-off flights of both models; run once, in release
+test strips::report4::report_4_the_harness_s_tick_cost ... ignored, step 4's reported run: the harness's tick cost; run once, in release
+test strips::profile_runs::slice_gate_4_the_profile_converges ... ok
+test strips::revision2::revision_2_r2_the_mirror ... ignored, the second profile revision's gate R2: by hand, in release, once
+test strips::revision2::revision_2_r3_c10_a_lift_limit_s_change ... ok
+test strips::revision2::revision_2_r3_r8_the_body_in_a_sideslip ... ok
+test strips::revision2::revision_2_r3_r9_the_fin_s_fade ... ok
+test strips::revision2::revision_2_r4_b1_and_b2 ... ignored, the second profile revision's gate R4, B1 and B2: by hand, in release, once
+test strips::revision2::revision_2_r4_b1_and_b2_at_the_stops ... ignored, the second profile revision's gate R4, B1 and B2 at the stops: by hand, in release, once
+test strips::revision2::revision_2_r4_item_5_finiteness ... ignored, the second profile revision's gate R4, gate E's item 5: by hand, in release, once
+test strips::revision2::revision_2_r7_no_jumps ... ignored, the second profile revision's gate R7: by hand, in release, once
+test strips::revision2::revision_2_r8_files ... ignored, the second profile revision's gate R8: writes files, by hand
+test strips::revision2::revision_2_the_change_between_the_stalls ... ignored, the second profile revision's check of change 4 between the stalls: by hand, in release, once
+test strips::revision2::where_the_fin_s_force_steps ... ignored, where the fin's force steps in gate R7, a report: by hand, in release
+test strips::revision2::whether_the_fin_s_steps_are_jumps ... ignored, whether the fin's force jumps in a wind from behind, a report: by hand, in release
+test strips::rotary::the_conventions_hold_where_the_flow_is_attached ... ok
+test strips::rotary::the_measured_chordwise_force_changes_nothing_else ... ok
+test strips::rotary::the_reads_resist_the_rotation ... ok
+test strips::rotary::the_rotary_balance_with_the_measured_chordwise_force ... ignored, the rotary balance with the wing's chordwise force from TN 3361, reported only: by hand, in release, once, its output committed before it's read
+test strips::rotary::the_strips_against_the_rotary_balance ... ignored, the strips against NASA CR-3097's rotary balance, reported only: by hand, in release, once, its output committed before it's read
+test strips::section::tests::a_limit_s_change_grows_from_no_lift_to_each_stall ... ok
+test strips::section::tests::a_node_gives_its_values_to_the_bit ... ok
+test strips::section::tests::glauert_s_moment_vanishes_for_a_whole_section_and_is_negative_for_a_flap ... ok
+test strips::section::tests::tables_hold_their_ends ... ok
+test strips::section::tests::the_bisection_finds_every_bracket_at_every_length ... ok
+test strips::section::tests::the_thin_airfoil_section_is_its_line ... ok
+test strips::section::tests::the_weights_and_fade_reach_their_ends ... ok
+test strips::section_past_90::gate_s2_nothing_in_front_moves ... ignored, the section past 90°'s gate S2: by hand, in release
+test strips::section_past_90::gate_s6_the_controls_from_behind ... ignored, the section past 90°'s gate S6: by hand, in release
+test strips::section_past_90::s1_the_nodes_are_the_reading_s ... ok
+test strips::section_past_90::the_controls_scaling_is_the_plan_s ... ok
+test strips::section_past_90::the_stance_in_a_wind_from_behind ... ignored, run 254, the stance in a wind from behind, a report: by hand, in release
+test strips::solve::tests::the_lu_solves_a_pivoting_system ... ok
+test strips::solve::tests::the_residual_carries_a_nan ... ok
+test strips::revision2::revision_2_r1_left_out_is_the_evaluator_before_it ... ok
+test strips::spin_diagnosis::d1_the_roll_damping_against_alpha ... ignored, the diagnosis's D1, reported only: by hand, in release, once, after its review
+test strips::spin_diagnosis::d2_the_ailerons_at_both_travels ... ignored, the diagnosis's D2, reported only: by hand, in release, once, after its review
+test strips::spin_diagnosis::d3_the_strips_that_lose_it ... ignored, the diagnosis's D3, reported only: by hand, in release, once, after its review
+test strips::spin_diagnosis::d4_how_close_the_entry_is_to_a_coin_flip ... ignored, the diagnosis's D4, reported only: by hand, in release, once, after its review
+test strips::spin_diagnosis::d5_where_p3_s_bank_comes_from ... ignored, the diagnosis's D5, reported only: by hand, in release, once, after its review
+test strips::spin_diagnosis::d6_why_six_entries_don_t_stop ... ignored, the diagnosis's D6, reported only: by hand, in release, once, after its review
+test strips::profile_runs::flaps_f1_to_f3_the_profile_s_flaps_order_as_flaps_must ... ok
+test strips::spin_diagnosis::d7_the_two_real_drops_flown ... ignored, the diagnosis's D7, reported only: by hand, in release, once, after its review
+test strips::spin_diagnosis::the_bank_is_set_alone ... ok
+test strips::spin_diagnosis::the_copies_change_one_travel ... ok
+test strips::spin_diagnosis::the_drops_conditions_hold ... ok
+test strips::spin_diagnosis::the_entries_out_of_the_stall ... ignored, the 20 entries' time out of the stall, reported only: by hand, in release, once
+test strips::spin_diagnosis::the_flip_bank_reads ... ok
+test strips::spin_diagnosis::the_pilot_is_gate_7_s ... ok
+test strips::spin_diagnosis::the_plot_reads_between_its_moments ... ok
+test strips::spin_diagnosis::the_real_drops_growth ... ok
+test strips::spin_diagnosis::d7_s_entries_follow_the_plot ... ok
+test strips::spin_diagnosis::the_static_reads_at_4_degrees ... ok
+test strips::spin_diagnosis::the_time_out_of_the_stall_reads ... ok
+test strips::spin_entries::at_stall::our_controls_at_the_stall ... ignored, the controls at the stall, reported only: by hand, in release, once
+test strips::spin_entries::at_stall::revision_2_r6_the_ailerons_at_the_stall ... ignored, the second profile revision's gate R6: by hand, in release, once
+test strips::spin_diagnosis::the_replay_is_run_125_s ... ok
+test strips::spin_entries::fin_upright::our_fin_as_the_nose_comes_up ... ignored, the fin and rudder at high α, reported only: by hand, in release, once
+test strips::spin_entries::full_scale::our_sideslip_beside_a_full_size_airplane_s ... ignored, our sideslip beside TN D-7149's, reported only: by hand, in release, once
+test strips::spin_entries::full_scale::our_sideslip_past_the_stall_beside_a_small_model_s ... ignored, our sideslip beside CR-3201's, reported only: by hand, in release, once
+test strips::spin_entries::full_scale::revision_2_r5_beside_the_full_size_airplane ... ignored, the second profile revision's gate R5: by hand, in release, once
+test strips::spin_entries::inertia::the_airplanes_are_the_note_s ... ok
+test strips::spin_entries::inertia::the_spins_on_the_manufacturer_s_inertia ... ignored, P1 to P8 on the manufacturer's inertia, reported only: by hand, in release, once
+test strips::spin_entries::one_change::each_arm_is_its_own_change ... ok
+test strips::spin_entries::one_change::the_spins_with_one_change ... ignored, the spins with one change of the second revision, reported only: by hand, in release, once an arm
+test strips::spin_entries::past_90::gate_j1b_the_spins_past_90 ... ignored, gate J1b, P1 to P8 and the flat spins past 90°, reported only: by hand, in release
+test strips::spin_entries::pitch_in_the_turn::gate_7_s_flights_with_the_first_rule ... ignored, gate 7's flights with the first rule on the tail, reported only: by hand, in release, once
+test strips::spin_entries::pitch_in_the_turn::gate_7_s_flights_with_the_tail_s_rule ... ignored, gate 7's flights with the tail's rule, reported only: by hand, in release, once
+test strips::spin_entries::pitch_in_the_turn::our_pitch_in_the_turn ... ignored, the pitch in the turn, reported only: by hand, in release, once
+test strips::spin_entries::pitch_in_the_turn::our_pitch_in_the_turn_as_offered ... ignored, the pitch in the turn with the rule as offered, reported only: by hand, in release, once
+test strips::spin_entries::pitch_in_the_turn::our_pitch_in_the_turn_at_the_true_angle ... ignored, the pitch in the turn with the true angle's rule, reported only: by hand, in release, once
+test strips::spin_entries::pitch_in_the_turn::the_tail_s_two_winds ... ignored, the tail's two pressure ratios, reported only: by hand, in release, once
+test strips::spin_entries::pitch_in_the_turn::where_the_rows_stall_the_tail ... ignored, the handbook's rows with the tail's rule, by kind, reported only: by hand, in release, once
+test strips::spin_entries::power_on_fin::the_fin_with_power_on ... ignored, the fin's yaw with power on beside TN D-7149's, reported only: by hand, in release, once
+test strips::spin_entries::power_on_fin::with_no_thrust_it_is_the_earlier_comparison ... ok
+test strips::spin_entries::script2::a_match_needs_a_side_of_the_line ... ok
+test strips::spin_entries::every_entry_starts_at_its_power ... ok
+test strips::spin_entries::script2::the_script_is_44a_s_timing ... ok
+test strips::spin_entries::script2::the_second_script_at_the_estimates ... ignored, the second script's 20 entries at the estimates, reported only: by hand, in release, once, after its review
+test strips::spin_entries::script2::the_trials_are_the_report_s ... ok
+test strips::spin_entries::shielding::gate_7_s_flights_with_the_drawn_fin ... ignored, gate 7's flights with the drawn fin in the wake, reported only: by hand, in release, once
+test strips::spin_entries::shielding::the_drawn_fin_and_the_wake ... ignored, the fin as drawn and the wake over it, reported only: by hand, in release, once
+test strips::spin_entries::shielding::the_drawn_fin_level_and_p3_s_wake ... ignored, the drawn fin in level flight, P3's wake and the middle rate, reported only: by hand, in release, once
+test strips::spin_entries::shielding::the_last_states_pitch_and_rudder ... ignored, P3's and P7's last states, reported only: by hand, in release, once
+test strips::spin_entries::shielding::the_plate_pushes_the_way_the_fin_does ... ok
+test strips::spin_entries::shielding::the_wake_covers_the_drawn_fin_as_the_note_says ... ok
+test strips::spin_entries::skid::k_the_skid_and_the_roll ... ignored, the skid's K1 to K3, reported only: by hand, in release, once
+test strips::spin_entries::skid::revision_2_where_the_yaw_balances ... ignored, the second profile revision's predictions 2 and 3: by hand, in release, once
+test strips::spin_entries::skid::s_the_spin_that_won_t_stop ... ignored, P3's steady spin, S1 to S4, reported only: by hand, in release, once
+test strips::spin_entries::script2::the_pull_starts_at_its_speed ... ok
+test strips::spin_entries::the_approaches_at_the_estimates ... ignored, run 01's approaches to the stop, a report: by hand, in release
+test strips::spin_entries::the_copy_is_the_same_airframe_moved ... ok
+test strips::spin_entries::the_copy_s_engine_is_the_f_172n_s ... ok
+test strips::spin_entries::the_entries_are_the_report_s_counts ... ok
+test strips::spin_entries::the_f_172n_s_entries_at_the_estimates ... ignored, the F 172N's 20 spin entries at the estimates, reported only: by hand, in release, once
+test strips::spin_entries::the_pilot_is_gate_7_s ... ok
+test strips::spin_entries::the_rule_calls_each_state ... ok
+test strips::spin_entries::utility::a_spiral_is_three_rows_of_it ... ok
+test strips::spin_entries::utility::the_cg_walk ... ignored, the one-turn spins with the CG walked aft, reported only: by hand, in release, once
+test strips::spin_entries::utility::the_loadings_are_the_note_s ... ok
+test strips::spin_entries::utility::the_spins_in_the_utility_category ... ignored, the spins at the utility category's loading, reported only: by hand, in release, once
+test strips::spin_entries::utility::the_surer_entries ... ignored, the handbook's surer spin entry at 25% of the chord, reported only: by hand, in release, once
+test strips::spin_entries::what_rolls::the_roll_from_turning ... ignored, our roll from turning beside CR-3097's, reported only: by hand, in release, once
+test strips::spin_entries::what_rolls::the_straight_wing_only_loses_its_stall ... ok
+test strips::spin_entries::what_rolls::what_rolls_it_over ... ignored, what rolls 44a and 40a over, part by part, reported only: by hand, in release, once
+test strips::tap::tests::the_tap_counts_across_threads_and_ends_with_its_run ... ok
+test strips::vortex::tests::a_lifting_horseshoe_washes_down_between_its_legs ... ok
+test strips::vortex::tests::a_long_segment_is_an_infinite_line_and_a_leg_is_half_of_one ... ok
+test strips::vortex::tests::a_mirror_reflects_points_and_directions ... ok
+test strips::vortex::tests::a_point_on_a_segment_s_line_gets_nothing ... ok
+test strips::vortex::tests::the_stable_forms_match_the_reference_s_where_it_is_well_conditioned ... ok
+test strips::spin_entries::skid::the_states_are_the_runs_own ... ok
+test tick_identity::gate_2_inversion_whole_sweep ... ignored, gate 2's whole sweep: run in release for the review
+test strips::spin_diagnosis::a_watched_entry_is_run_13_s ... ok
+test tick_identity::gate_3_isa_variants_whole_sweep ... ignored, gate 3's whole sweep: run in release for the review
+test tick_identity::gate_4_published_frames_are_unchanged ... ignored, gate 4: minutes; run in release for the review
+test tick_identity::gate_3_isa_variants_subset ... ok
+test trim::tests::s8_without_a_wheel_s_ground_there_is_no_standing ... ok
+test trim::tests::w1_a_start_at_airspeed_0_is_at_rest ... ok
+test trim::tests::w3_a_calm_start_keeps_its_bits ... ok
+test trim::tests::w4_a_flying_start_keeps_its_bits ... ok
+test trim::tests::w5_a_trim_at_airspeed_0_keeps_its_answer ... ok
+test trim::tests::w6_a_recording_from_before_the_rule_replays_exactly ... ok
+test wind::field::tests::a_ground_definition_without_its_ground_is_refused_not_run_without_it ... ok
+test wind::field::tests::gate2_full_flight_zero_intensity_matches_legacy_to_the_bit ... ok
+test wind::field::tests::gate4_noise_advances_only_on_accepted_ticks_and_is_substep_invariant ... ok
+test wind::field::tests::gate5_no_double_counting_and_pitot_reads_field_at_pitot ... ok
+test wind::field::tests::gate5_sensors_read_tick_field_not_legacy_wind_for_wind_and_ground_wind ... ok
+test strips::gate_s::s3_gate_7_s_flights_are_the_harness_s_too ... ok
+test wind::field::tests::gate7_engine_missing_ridge_tile_pauses_and_resumes_to_the_bit ... ok
+test wind::replay::gate10_wind_tick_cost ... ignored, Gate 10 release timing benchmark; run with --release -- --ignored --nocapture
+test trim::tests::s3_a_standing_start_is_in_balance ... ok
+test wind::ridge::tests::gate7_ridge_continuity_horizontal_and_vertical ... ok
+test wind::ridge::tests::gate7_ridge_mirror_slopes_cap_stencil_recording_and_missing_tile_pause ... ok
+test wind::ridge::tests::gate7_ridge_validation_flat_terrain_calm_fade_and_zero_above_4h ... ok
+test wind::tests::dryden_transfer_functions_transcribe_mil_f_8785c_and_madden_exactly ... ok
+test wind::tests::frozen_wind_profile_validates_and_matches_mil_f_8785c_regimes ... ok
+test wind::tests::gate2_zero_intensity_stays_exact_zero_bits ... ok
+test wind::tests::gate3_h10_v30_all_severities ... ok
+test wind::tests::gate3_h10_v5_all_severities ... ok
+test wind::tests::gate3_h10_v60_all_severities ... ok
+test tick_identity::gate_2_inversion_subset ... ok
+test wind::tests::gate3_h3000_v30_all_severities ... ok
+test wind::field::tests::gate6_convection_floor_and_60s_parked_on_brakes_in_moderate_turbulence ... ok
+test wind::tests::gate3_h3000_v60_all_severities ... ok
+test wind::replay::gate9_exact_replay_resume_ridge_stencil_and_fail_closed ... ok
+test wind::tests::gate3_h300_v30_all_severities ... ok
+test wind::tests::ground_adapter_refuses_wind_payloads_even_when_ground_admitted ... ok
+test wind::tests::noise_is_deterministic_finite_and_standard_normal ... ok
+test wind::tests::rotary_gust_signs_match_frozen_turbulence_at_wing_tail_and_fin ... ok
+test wind::thermals::tests::gate8_continuity_across_cells_height_and_life_slots ... ok
+test wind::thermals::tests::gate8_reproducibility_drift_finite_support_and_cap ... ok
+test wind::thermals::tests::gate8_solar_elevation_low_sun_zero_and_overcast_scaling ... ok
+test wind::thermals::tests::gate8_zero_cell_area_integral_across_16_cells ... ok
+test wind::tests::gate3_h300_v60_all_severities ... ok
+test wind::tests::gate3_h300_v5_all_severities ... ok
+test wind::tests::gate3_h3000_v5_all_severities ... ok
+
+failures:
+
+---- ground::taxi::air::fit::the_flights_report_brakes_that_do_not_hold_and_tires_that_slide stdout ----
+sliding substeps: 0 at 3,000 N m, 192 at 230
+
+thread 'ground::taxi::air::fit::the_flights_report_brakes_that_do_not_hold_and_tires_that_slide' (32581) panicked at crates/vfs-sim/src/ground/taxi/air/fit.rs:492:5:
+Rolled { roll_ft: 263.6532700048788, over_50ft_ft: None, release_mps: None, slides: Slides { spun_up: [false, false, false], substeps: 0, largest_normal_n: 0.0 } }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- ground::taxi::air::fit::gf3_the_rolls_are_the_reported_run_s stdout ----
+
+thread 'ground::taxi::air::fit::gf3_the_rolls_are_the_reported_run_s' (32559) panicked at crates/vfs-sim/src/ground/taxi/air/fit.rs:304:9:
+assertion `left == right` failed: take-off, POH page iii, sea level ISA
+  left: "1060"
+ right: "1048"
+
+---- ground::taxi::air::the_port_flies_the_acceptance_harnesss_rows stdout ----
+take-off roll, Field { pressure_altitude_ft: 0.0, temperature_delta: 0.0 }: 1041.2694923494646 ft, the acceptance harness's 979.6084847414803, bits equal false
+
+thread 'ground::taxi::air::the_port_flies_the_acceptance_harnesss_rows' (32609) panicked at crates/vfs-sim/src/ground/taxi/air.rs:673:9:
+take-off roll, Field { pressure_altitude_ft: 0.0, temperature_delta: 0.0 }
+
+---- ground::taxi::tests::a_degenerate_gear_plane_ends_the_flight_as_crashed stdout ----
+0.1 m clear: lowest wheel right-main, the CG 1.759 m above the plane, the ground points' twice-area 0.4072 m^2, degenerate false
+
+thread 'ground::taxi::tests::a_degenerate_gear_plane_ends_the_flight_as_crashed' (32626) panicked at crates/vfs-sim/src/ground/taxi.rs:3677:13:
+assertion failed: cg_height > 0.4 &&
+    twice_area < super::super::assembly::DEGENERATE_TWICE_AREA_M2
+
+---- ground::taxi::tests::r1_the_legacy_air_flies_checks_7_and_8_as_recorded stdout ----
+legacy:    lift-off at 34.45 s and 35.2 m/s after a 456 m roll; 50 ft at 43.77 s; pitch 8.3 deg, heading -1.50 deg there
+prototype: lift-off at 36.39 s and 35.2 m/s after a 481 m roll; 50 ft at 45.73 s; pitch 8.3 deg, heading -1.53 deg there; contact mode ends at 38.58 s; residual 8.8e-17 m/s
+legacy:    touchdown at 15.81 s, 27.2 m/s, sink up to 1.09 m/s, pitch 4.2 deg; 0.29 m/s after 35.11 s and a 251 m roll, heading +0.01 deg; crashed false
+prototype: touchdown at 15.81 s, 27.2 m/s, sink up to 1.09 m/s, pitch 4.2 deg; 0.30 m/s after 33.54 s and a 237 m roll, heading +0.03 deg; crashed false; contact mode from 15.31 s; residual 2.8e-12 m/s; past travel false
+check 7: (5487, "e5f7a52669ee2ffbb577a8edf9528fa1b8f64ec857c7261507da12720b92d397")
+check 8: (4025, "285992ed7519461c64fa967d59781983cf27f5698fe1c8e4d91d878d667af67a")
+
+thread 'ground::taxi::tests::r1_the_legacy_air_flies_checks_7_and_8_as_recorded' (435) panicked at crates/vfs-sim/src/ground/taxi.rs:3368:9:
+assertion `left == right` failed
+  left: (5487, "e5f7a52669ee2ffbb577a8edf9528fa1b8f64ec857c7261507da12720b92d397")
+ right: (5505, "db1dcf68e288602a7cb1b794792250a71899830386db44a206c9dfee59393152")
+
+---- strips::diagnostic::tests::the_diagnostic_s_sets_are_the_notes stdout ----
+
+thread 'strips::diagnostic::tests::the_diagnostic_s_sets_are_the_notes' (502) panicked at crates/vfs-sim/src/strips/diagnostic.rs:732:9:
+12.044557758174527
+
+---- strips::gate_a::m1_a_start_s_memory_is_its_final_state_s stdout ----
+
+thread 'strips::gate_a::m1_a_start_s_memory_is_its_final_state_s' (650) panicked at crates/vfs-sim/src/strips/gate_a.rs:401:13:
+assertion `left == right` failed: cold, 0 kt: StripAerodynamicsState { tail_downwash_mps: [-1.70417694203012e-21, -1.9257959152851105e-21, -2.0443822684452127e-21, -2.125569019294358e-21, -2.219957753392917e-21, -2.3556411885524062e-21, -2.5463900822525307e-21, -2.7995345499475283e-21, -1.342022258694897e-21, -8.590286328911462e-22, -3.034193791988764e-22, 2.804425397344082e-22, 8.71668286829134e-22, 1.4701284697602433e-21, 2.0859990922856836e-21, 2.7336187606745675e-21], fin_sidewash_mps: [-1.2031774490318974e-20, -9.841265881888675e-21, -6.6192312515035416e-21, -2.8480772657457985e-21, 3.09334538893218e-22, 2.4368400842024028e-21, 3.721644981062267e-21, 4.437782948980658e-21] }
+  left: false
+ right: true
+
+---- strips::gate_gg::the_gates_starts_are_as_fixed stdout ----
+
+thread 'strips::gate_gg::the_gates_starts_are_as_fixed' (692) panicked at crates/vfs-sim/src/strips/gate_gg.rs:372:5:
+assertion failed: (p.speed - 50.0 * KT).abs() < 1e-9 && p.climb.abs() < 1e-9 &&
+    (p.height - 1.32).abs() < 1e-6
+
+
+failures:
+    ground::taxi::air::fit::gf3_the_rolls_are_the_reported_run_s
+    ground::taxi::air::fit::the_flights_report_brakes_that_do_not_hold_and_tires_that_slide
+    ground::taxi::air::the_port_flies_the_acceptance_harnesss_rows
+    ground::taxi::tests::a_degenerate_gear_plane_ends_the_flight_as_crashed
+    ground::taxi::tests::r1_the_legacy_air_flies_checks_7_and_8_as_recorded
+    strips::diagnostic::tests::the_diagnostic_s_sets_are_the_notes
+    strips::gate_a::m1_a_start_s_memory_is_its_final_state_s
+    strips::gate_gg::the_gates_starts_are_as_fixed
+
+test result: FAILED. 494 passed; 8 failed; 219 ignored; 0 measured; 0 filtered out; finished in 492.14s
+
+# exit 101, 2026-12-27T04:37:34Z

@@ -1,0 +1,44 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::gate_t::t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays strips::gate_t::t1_t2_the_taxi_round_trips_and_replays strips::gate_t::t3_the_ridge_and_the_spin_resume_from_their_state_and_memory strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases strips::gate_t::t4_waiting_consumes_nothing strips::gate_t::t5_a_failed_solve_leaves_no_trace_in_the_recording strips::gate_t::t6_a_changed_aircraft_is_refused_before_anything_is_replaced strips::gate_t::t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced strips::gate_t::t7_the_guard_off_refuses_every_strip_recording strips::gate_t::t7_the_guard_off_refuses_the_contact_flights_recordings strips::gate_t::t8_any_change_of_the_key_is_checked_and_prepared_again strips::gate_t::t8_the_ridge_the_spin_and_the_dive_are_the_same_with_nothing_kept strips::gate_t::t8_the_take_off_and_landing_is_the_same_with_nothing_kept strips::gate_t::t8_the_taxi_is_the_same_with_nothing_kept strips::gate_t::t8_two_aircraft_in_turns_are_each_as_flown_alone --include-ignored --nocapture --test-threads=1
+# commit: c90f678b, a copy of its built test program
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-26T16:14:44Z
+
+running 16 tests
+test strips::gate_t::t1_t2_the_ridge_the_spin_and_the_dive_round_trip_and_replay ... Ridge: 1200 ticks, 8419 bytes, replayed twice
+Spin: 4248 ticks, 3334959 bytes, replayed twice
+Dive: 1 ticks, 5984 bytes, replayed twice
+ok
+test strips::gate_t::t1_t2_the_take_off_and_landing_round_trips_and_replays ... Circuit: 8886 ticks, 8865167 bytes, replayed twice
+ok
+test strips::gate_t::t1_t2_the_taxi_round_trips_and_replays ... Taxi: 7201 ticks, 3038711 bytes, replayed twice
+ok
+test strips::gate_t::t3_the_ridge_and_the_spin_resume_from_their_state_and_memory ... Ridge from tick 600, the memory at zero, up to 2.89 m/s off: another end
+Ridge from tick 600, the memory at its targets, up to 1.29 m/s off: another end
+Spin from tick 2668, the memory at zero, up to 3.25 m/s off: another end
+Spin from tick 2668, the memory at its targets, up to 0.21 m/s off: another end
+Spin from tick 4011, the memory at zero, up to 4.16 m/s off: another end
+Spin from tick 4011, the memory at its targets, up to 0.09 m/s off: another end
+ok
+test strips::gate_t::t3_the_take_off_and_landing_resumes_between_its_contact_phases ... Circuit from tick 4403, the memory at zero, up to 2.31 m/s off: another end
+Circuit from tick 4403, the memory at its targets, up to 0.14 m/s off: another end
+ok
+test strips::gate_t::t4_waiting_consumes_nothing ... ok
+test strips::gate_t::t5_a_failed_solve_leaves_no_trace_in_the_recording ... ok
+test strips::gate_t::t6_a_changed_aircraft_is_refused_before_anything_is_replaced ... 1661 changes
+1308 of them are definitions that pass the checks, refused by the digest alone
+ok
+test strips::gate_t::t6_a_changed_memory_or_header_is_refused_before_anything_is_replaced ... an ulp on an entry: 6 ticks differ, and the airplane at the end: false
+a millionth on an entry: 1199 ticks differ, and the airplane at the end: true
+ok
+test strips::gate_t::t7_the_guard_off_refuses_every_strip_recording ... ok
+test strips::gate_t::t7_the_guard_off_refuses_the_contact_flights_recordings ... ok
+test strips::gate_t::t8_any_change_of_the_key_is_checked_and_prepared_again ... 1700 changes, 56 of them a zero's sign and 37 a list's length; 384 fail a check
+ok
+test strips::gate_t::t8_the_ridge_the_spin_and_the_dive_are_the_same_with_nothing_kept ... ok
+test strips::gate_t::t8_the_take_off_and_landing_is_the_same_with_nothing_kept ... ok
+test strips::gate_t::t8_the_taxi_is_the_same_with_nothing_kept ... ok
+test strips::gate_t::t8_two_aircraft_in_turns_are_each_as_flown_alone ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 677 filtered out; finished in 293.60s
+
+# exit 0, end 2026-12-26T16:19:37Z

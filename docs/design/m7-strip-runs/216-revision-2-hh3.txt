@@ -1,0 +1,29 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::heading_hold::hh3_in_rough_air --include-ignored --nocapture --test-threads=1
+# commit: c90f678b, a copy of its built test program
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-26T16:13:32Z
+
+running 1 test
+test strips::heading_hold::hh3_in_rough_air ... HH3 (seed, turbulence, kt) (172, 0.6666666666666666, 65.0): Err(112.033), with today's gain Err(110.142)
+HH3 (seed, turbulence, kt) (172, 0.6666666666666666, 75.0): Ok(2.110), with today's gain Ok(2.914)
+HH3 (seed, turbulence, kt) (172, 0.6666666666666666, 90.0): Ok(1.956), with today's gain Ok(2.103)
+HH3 (seed, turbulence, kt) (172, 1.0, 65.0): Err(4.767), with today's gain Err(4.767)
+HH3 (seed, turbulence, kt) (172, 1.0, 75.0): Err(96.900), with today's gain Err(109.392)
+HH3 (seed, turbulence, kt) (172, 1.0, 90.0): Ok(6.310), with today's gain Ok(7.110)
+HH3 (seed, turbulence, kt) (1, 0.6666666666666666, 65.0): Err(55.875), with today's gain Err(48.700)
+HH3 (seed, turbulence, kt) (1, 0.6666666666666666, 75.0): Err(104.875), with today's gain Err(96.667)
+HH3 (seed, turbulence, kt) (1, 0.6666666666666666, 90.0): Ok(2.357), with today's gain Ok(2.435)
+HH3 (seed, turbulence, kt) (1, 1.0, 65.0): Err(20.992), with today's gain Err(13.133)
+HH3 (seed, turbulence, kt) (1, 1.0, 75.0): Err(48.217), with today's gain Err(47.992)
+HH3 (seed, turbulence, kt) (1, 1.0, 90.0): Err(74.792), with today's gain Err(74.692)
+HH3 (seed, turbulence, kt) (2, 0.6666666666666666, 65.0): Ok(2.645), with today's gain Ok(5.680)
+HH3 (seed, turbulence, kt) (2, 0.6666666666666666, 75.0): Ok(2.234), with today's gain Ok(2.352)
+HH3 (seed, turbulence, kt) (2, 0.6666666666666666, 90.0): Ok(1.976), with today's gain Ok(2.055)
+HH3 (seed, turbulence, kt) (2, 1.0, 65.0): Err(42.633), with today's gain Err(42.725)
+HH3 (seed, turbulence, kt) (2, 1.0, 75.0): Err(43.925), with today's gain Err(43.933)
+HH3 (seed, turbulence, kt) (2, 1.0, 90.0): Ok(6.176), with today's gain Ok(6.283)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 692 filtered out; finished in 225.18s
+
+# exit 0, end 2026-12-26T16:17:17Z
