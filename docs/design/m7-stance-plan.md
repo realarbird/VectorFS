@@ -241,3 +241,11 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 | 9: the circuit sinks at 1.0 to 1.6 m/s, today's under 0.8 | Fails, for both |
 | ST7 again: 0.3 to 0.45 g at 10 and 15 kt, less above | Half right. It's more above |
 
+## How long the tail is under in the landing rolls (asked for by the lead; written before it's run)
+
+**The question** is whether the landing script's full back stick only bumps the tail, or lets the wing do some of the braking for a good part of the roll. If it does, the ground fit would put that into the brakes. It's a report, and nothing changes.
+
+**What is read,** for the six landing rolls on both versions: each stretch with our tail's corner under the ground, its time, speeds and pitch, its share of the roll's length, and how much of the weight the mains carry meanwhile.
+
+**I expect** one stretch in each roll, beginning within a second of the brakes, from about 45 to 35 KIAS. It takes 15 to 35% of the roll's length, and the mains carry under half of the weight in it.
+

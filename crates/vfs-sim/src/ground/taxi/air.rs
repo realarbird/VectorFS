@@ -255,6 +255,18 @@ impl Slides {
     }
 }
 
+/// A tick's end, for `the_tail_under_the_ground`: the time, s; the airspeed, KIAS; the distance from
+/// where the run began, m; the pitch, rad; our tail's height, m; and the mains' load, N.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Moment {
+    time: f64,
+    kias: f64,
+    gone: f64,
+    pitch: f64,
+    tail: f64,
+    mains: f64,
+}
+
 /// The acceptance harness's `Flight`, over the taxi: its controls and clock, with the
 /// sensors read on the tick's public state and weight on the wheels as item 7 has it.
 pub(super) struct Run {
@@ -270,6 +282,8 @@ pub(super) struct Run {
     pub contact: Vec<bool>,
     /// What the propeller, the tail and the struts came nearest to.
     pub watch: Watch,
+    /// Each tick's moment, for a report that asks for them.
+    pub moments: Option<Vec<Moment>>,
     /// Ticks through `dynamics::advance`, the legacy's own ground, as the acceptance harness
     /// does: the port's check only.
     pub on_the_legacys_ground: bool,
@@ -286,6 +300,7 @@ impl Run {
             slides: Slides::default(),
             contact: Vec::new(),
             watch: Watch::default(),
+            moments: None,
             on_the_legacys_ground: false,
         }
     }
@@ -313,6 +328,19 @@ impl Run {
         self.contact.push(self.taxi.legacy.contact_mode);
         self.watch.see(&self.taxi.aircraft, &self.taxi.legacy, &self.taxi.env);
         self.time += 1.0 / 120.0;
+        if let Some(mut moments) = self.moments.take() {
+            let (a, s, env) = (&self.taxi.aircraft, &self.taxi.legacy, &self.taxi.env);
+            let gone = moments.last().map_or(0.0, |m: &Moment| m.gone) + self.speed_mps() * PHYSICS_DT;
+            moments.push(Moment {
+                time: self.time,
+                kias: self.sensors().ias / KNOT,
+                gone,
+                pitch: crate::stance::pitch(s),
+                tail: crate::stance::clearances(a, s, env)[1],
+                mains: self.loads[1] + self.loads[2],
+            });
+            self.moments = Some(moments);
+        }
         Ok(())
     }
 
@@ -482,7 +510,7 @@ pub(super) struct Landing {
 /// EAS in TAS along the nose; to the wheels, to 100 N on the nosewheel on the runway hold, then
 /// the flaps up, full brakes and full up elevator to rest.
 pub(super) fn landing(field: Field, on: impl Into<On>) -> Result<Landing, String> {
-    fly_landing(landing_start(field, on)?)
+    fly_landing(&mut landing_start(field, on)?)
 }
 
 fn landing_start(field: Field, on: impl Into<On>) -> Result<Run, String> {
@@ -517,7 +545,7 @@ fn landing_start(field: Field, on: impl Into<On>) -> Result<Run, String> {
     Ok(Run::new(taxi, controls))
 }
 
-fn fly_landing(mut run: Run) -> Result<Landing, String> {
+fn fly_landing(run: &mut Run) -> Result<Landing, String> {
     run.fly_until(|f| f.sensors().weight_on_wheels, 6.0, None).map_err(|e| format!("touchdown {e}"))?;
     let touchdown = run.taxi.legacy.position;
     let at = run.sensors();
@@ -684,7 +712,7 @@ fn the_port_flies_the_acceptance_harnesss_rows() {
     for (field, roll) in fields.zip(ACCEPTANCE_LANDING_FT) {
         let mut run = landing_start(field, false).unwrap();
         run.on_the_legacys_ground = true;
-        same(format!("landing roll, {field:?}"), fly_landing(run).unwrap().ground_roll_ft, roll);
+        same(format!("landing roll, {field:?}"), fly_landing(&mut run).unwrap().ground_roll_ft, roll);
     }
 }
 
@@ -1153,6 +1181,57 @@ fn st10_the_rolls_keep_the_tail_up() {
     }
     println!("fails: {failures:?}");
     assert!(failures.is_empty());
+}
+
+/// How long our tail's corner is under the ground in the six landing rolls, and at what speeds and
+/// pitch (docs/design/m7-stance-plan.md, "ST10"). A report for the ground fit, without the handbook's
+/// distances.
+#[test]
+#[ignore = "a report, the tail in the landing rolls on the wheels that VFS_STANCE picks: by hand, in release"]
+fn the_tail_under_the_ground() {
+    let version = worn(poh_aircraft()).version;
+    for (_, field, _) in landing_rows() {
+        let mut run = landing_start(field, true).expect("the start");
+        run.moments = Some(vec![]);
+        let l = fly_landing(&mut run).expect("the landing");
+        let s = &run.taxi.legacy;
+        let weight = mass_properties(&run.taxi.aircraft, s.fuel).mass * 9.80665;
+        let all = run.moments.take().expect("the moments");
+        // From the touchdown, whose distance to rest is the roll.
+        let end = *all.last().expect("a moment");
+        let down = all.iter().position(|m| end.gone - m.gone <= l.ground_roll_ft * FOOT).expect("the roll");
+        let roll = &all[down..];
+        let (t0, x0) = (roll[0].time, roll[0].gone);
+        println!(
+            "version {version}, {:.0} ft, ISA {:+.1}: down at {:.1} KIAS, rolls {:.0} ft in {:.1} s",
+            field.pressure_altitude_ft,
+            field.temperature_delta,
+            l.touchdown_kias,
+            l.ground_roll_ft,
+            end.time - t0
+        );
+        let mean = |v: &[Moment]| v.iter().map(|m| m.mains).sum::<f64>() / v.len() as f64 / weight;
+        for under in roll.chunk_by(|a, b| (a.tail < 0.0) == (b.tail < 0.0)) {
+            let (a, b) = (under[0], under[under.len() - 1]);
+            let highest = under.iter().map(|m| m.pitch).fold(f64::NEG_INFINITY, f64::max);
+            let lowest = under.iter().map(|m| m.tail).fold(f64::INFINITY, f64::min);
+            println!(
+                "  the tail {}: {:.2} to {:.2} s, {:.1} to {:.1} KIAS, {:.0}% of the roll's length; pitch {:+.1}° \
+                 to {:+.1}°, at the most {:+.1}°; its least height {lowest:+.3} m; the mains carry {:.2} of the weight",
+                if a.tail < 0.0 { "UNDER" } else { "clear" },
+                a.time - t0,
+                b.time - t0,
+                a.kias,
+                b.kias,
+                100.0 * (b.gone - a.gone) / (end.gone - x0),
+                a.pitch.to_degrees(),
+                b.pitch.to_degrees(),
+                highest.to_degrees(),
+                mean(under)
+            );
+        }
+        println!("  over the whole roll the mains carry {:.2} of the weight", mean(roll));
+    }
 }
 
 /// The reported rows (section 4, "Reported, not gated"): each training row's ground roll on both
