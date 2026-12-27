@@ -102,9 +102,9 @@ Built on `ba3c69e0`. The code's two quick tests catch five planted faults. The o
 - **The push in roll goes the way of less skid.** By hand: rolling into the turn at α 37 or 45° swings the wind toward the inside, and yawing into it swings it to the outside. With our inertias the roll's push counts 8 to 10 times the yaw's. That's the first moment only.
 - **Flatter may come by way of the tail.** Once its wake has settled, the tail pushes the nose up by C_m 0.008 to 0.009 more on the fitted air, because the wing lifts more. I'd said beforehand that this isn't judged, and it isn't shown that it's enough.
 
-### Not looked into, and worth knowing
+### Two open oddities, by the lead's word
 
-- **One strip carries a lot.** How far a spin's roll depends on which strip stalls hasn't been checked with more strips on the wing.
-- **The inside wing's last strip moves by 2.1 and 1.5°,** where its neighbors move by 0.1 to 0.4°. I don't know why.
+- **The number of strips.** At each state the stall moves by one strip between the airs, and that strip is about a third of the outer half's push in roll. This hasn't been checked against a wing with more strips.
+- **The inside wing's last strip** moves far more than its neighbors: by 2.1° at the estimates' state (45.5 → 43.4° after its wake) and by 1.5° at the fitted air's (61.5 → 60.0°). They move by 0.1 to 0.4°. I don't know why, and it's left. **To find it again:** run 302, H for two turns, 82 kg, left, as the second turn ends. It's the left wing's tip strip, 5.33 m out. The left wing's 16 strips are stored first, from the root to the tip, so in the solver it's strip 15 of the wing, counting from 0.
 
-Neither is planned. No flight comes of this.
+**The line on the skid is closed for now** (the lead, 27 December). What's left would need measured data between 12 and 26°, which we don't have. It goes to Antigravity as a finding with entry H. No more runs on it.
