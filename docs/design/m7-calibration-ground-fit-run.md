@@ -164,3 +164,32 @@ VFS_FIT_COMMIT=$(git rev-parse HEAD) VFS_FIT_FILE=<folder>/ground.json \
   cargo test --release -p vfs-sim --locked --lib -- --exact ground::taxi::air::fit::real::the_real_ground_fit \
   --include-ignored --nocapture --test-threads=1 > <output>
 ```
+
+## Added on 27 December: tires that slide before they've rolled (the lead; a plan, not coded)
+
+**What Claude2 found** (m7-stance-plan.md, run 274): the slide counter starts on a main tire once that tire has rolled
+freely, so that its spin-up isn't counted. On the stance's version 2 the fit's landing puts the nose wheel down first and
+brakes on its load, so the brakes are on before the mains touch. With 3,000 N·m the mains lock at once and never roll.
+All 2,989 substeps go uncounted, and the report says 0.
+
+**What it touches:** one reported column. The friction check, which is what can stop the file, reads the rolls and not
+this count. On version 1 every landing brakes after the mains are down, so the runs so far stand.
+
+**The mend: nothing is left out unseen.** The count stays as it is, so GF5's report keeps its bytes. Beside it the
+counter keeps a second one: the substeps in which a main tire slides before it has first rolled freely. The real run
+alone prints it, in its own section, with each row's largest. A spin-up shows there as a few substeps and a locked tire
+as thousands, and nobody has to choose where one ends and the other begins.
+
+**Checks, frozen before the code:**
+- **SC1.** On version 1 the first count and its largest force are the same to the bit on all 11 rows, and GF5's report
+  is run 13's to the byte.
+- **SC2.** For every substep of a landing, a main tire at its sliding limit is in exactly one of the two counts for that
+  tire. The test counts them by itself, from the limits.
+- **SC3.** Version 2's landing at 3,000 N·m shows its 2,989 in the second count. At 230 N·m it shows 13 in the second
+  and 192 in the first.
+- **SC4.** Planted bugs: the second count left out, the nose tire counted, and the second count going on after the tire
+  has rolled. Each is caught.
+
+**When:** with the stance's own new test numbers, on the day version 2 is taken. No ground fit runs on version 2 before
+that, and its predictions have to say how much the tires slide: at 230 N·m that landing has 192 substeps of it where
+version 1 has none.
