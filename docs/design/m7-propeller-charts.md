@@ -1,8 +1,8 @@
 # The propeller charts, read a second time
 
-**Status: my numbers, 27 December 2026, written and committed before I opened the lead's reading.**
-The lead asked for a second reading of two old reports, blind to the first. This note holds what the charts
-say and what was measured. It fits nothing and proposes nothing. The comparison comes after, at the end.
+**Status: done, 27 December 2026.** The lead asked for a second reading of two old reports, blind to the first
+(m7-low-speed-thrust.md). My numbers and "What was measured" were committed at `cd71c4e1`, before I opened the
+lead's note. "Beside the lead's reading" came after. This note fits nothing and proposes nothing.
 
 - **NACA Report 640**, Hartman and Biermann, 1938: [the scan](https://ntrs.nasa.gov/citations/19930091715).
 - **NACA Report 684**, 1940: [the scan](https://ntrs.nasa.gov/citations/19930091761).
@@ -99,6 +99,62 @@ also be considered", and it gives ΔD/D = 2.5 CT/J², where D is the drag withou
 **So the chart's thrust is a middle thing.** It's less than the propeller's own pull, by the extra drag of a small
 smooth nacelle. It's more than what a whole airplane would be left with, by the extra drag of everything else in the
 propeller's wind.
+
+## Beside the lead's reading
+
+**The two readings agree. The largest difference is 0.0012, and it changes nothing that matters.** Report 640's chart,
+the lead's first and mine second:
+
+| V/nD | 15°, lead | 15°, mine | Difference | 20°, lead | 20°, mine | Difference |
+|---|---|---|---|---|---|---|
+| 0 | 0.099 | 0.0989 | −0.0001 | 0.104 | 0.1040 | 0 |
+| 0.1 | 0.096 | 0.0951 | **−0.0009** | 0.104 | 0.1040 | 0 |
+| 0.2 | 0.089 | 0.0881 | **−0.0009** | 0.104 | 0.1036 | −0.0004 |
+| 0.3 | 0.078 | 0.0777 | −0.0003 | 0.102 | 0.1017 | −0.0003 |
+| 0.4 | 0.064 | 0.0643 | +0.0003 | 0.093 | 0.0929 | −0.0001 |
+| 0.5 | 0.048 | 0.0492 | **+0.0012** | 0.081 | 0.0818 | **+0.0008** |
+| 0.6 | 0.033 | 0.0338 | **+0.0008** | 0.069 | 0.0692 | +0.0002 |
+| 0.7 | 0.018 | 0.0183 | +0.0003 | 0.054 | 0.0548 | **+0.0008** |
+
+**The bold ones are over my ±0.0005.** The lead reads to 0.001, so only 15° at 0.5 is over both together. The lead's note has no 25° curve.
+
+**Report 684, at a tip Mach number of 0.7:** the lead has "about 0.102" for the thrust at 17½° and 20°, and I have
+0.1018 and 0.1030. For the power the lead has about 0.059 and 0.072, and I have 0.0601 and 0.0724.
+
+**What my numbers do in the lead's own sum** (`roll.py`, with only its table of readings changed):
+
+| Blade angle | Standing thrust, times ours | With mine | Take-off roll | With mine |
+|---|---|---|---|---|
+| 17½° | 1.69 | 1.67 | 11.3% short | 9.3% short |
+| 18½° | 1.56 | 1.54 | 5.8% short | 3.9% short |
+| 20° | 1.39 | 1.38 | 2.0% long | 3.5% long |
+
+At 18½° the extra thrust falls as 1, 0.71, 0.49, 0.33 and 0.14, where the lead's reading gives 1, 0.72, 0.51, 0.35 and 0.16.
+
+**Can the reports' thrust be set beside ours?** Yes, scaled to meet ours at the climb, as the lead did. The plain
+table is looser. The reasons:
+
+- **The bookkeeping is the same.** On the strips' path the propeller's wind already adds drag to the wing, the tail
+  and the fin, strip by strip. It adds none to the body element (`evaluate.rs`, the drag at `drag_point`). So our
+  thrust has to carry the body's extra drag, as the reports' does.
+- **The bodies differ.** By 640's own rule the extra drag is a fixed share of the thrust: the body's drag area over
+  the propeller's disc. The nacelle and its struts come to 3%. Our body element, which has the landing gear in it,
+  comes to 12% if all of it stood in the wind. Not all of it does.
+- **So the plain table owes the body something, but not much.** The larger body could cost our thrust up to 9% more than
+  the nacelle cost theirs. At rest ours is 41% lower. The finding stands.
+- **Scaling at the climb takes the share out,** since by that rule it's the same at every V/nD.
+
+**Two things still open:**
+
+- **The rule takes the wind at full strength.** Close behind the propeller it's weaker, and more so at rest. By
+  momentum theory that would make the true standing ratio higher, by 2% at most.
+- **The fit may have put the body's share into its drag area (A3) and not into the thrust (A6).** Then our thrust at
+  rest would come out too high, by at most that share, 5 to 12%. That's about G4's σ, at its worst. Nothing points that
+  way: the glide is flown without power, and there the fit has too little drag, not too much.
+
+**One thing for the review.** Below V/nD 0.2 both of us read dashes. At rest there's a real measurement to hold them
+to: 684 agrees with 640's dashed end at 20°, and is 3% under it at 15°. Between 0 and 0.2 nobody measured anything.
+The shape there is the report's drawing.
 
 ## How to do it again
 
