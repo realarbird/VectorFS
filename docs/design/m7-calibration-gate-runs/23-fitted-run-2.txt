@@ -1,0 +1,66 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::calibrated::run_2::gate_b1_and_b2 strips::calibrated::run_2::gate_b4 --include-ignored --nocapture --test-threads=1
+# commit: dc5d07381fb5078157885ad0598bbfe2bfdc3b1c, a copy of its built test program (sha256 9e6a1977df3195a2)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-27T08:49:34Z
+
+running 2 tests
+test strips::calibrated::run_2::gate_b1_and_b2 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+B1: grid: 24696 evaluations, 0 fail
+B1: α sweep: 353976 evaluations, 0 fail
+B1: Ω̂ sweep: 192080 evaluations, 0 fail
+B1: slice: 3825 evaluations, 0 fail
+B1: near the grid: 20000 evaluations, 0 fail
+B1: the envelope: 40000 evaluations, 0 fail
+B1: the edges: 52 evaluations, 0 fail
+B1: the envelope's planes drawn again: 2393
+B1: 0 failures, 0 second solutions, 0 sweeps not memoryless
+B1: the least dominance margin 6.899150e-2, tail, at the edges: V [0.0, 40.0, 0.0], rates [0.0, 0.0, 0.0], Commands { elevator: 0.0, aileron: 0.0, rudder: 0.0, trim: 0.0, flaps: 0.0 }
+B1: the most fallback runs 1 of 4, tail, at grid, α 10°, β 0°, Ω̂ 0, elevator 1, rudder 1, flaps 0, Decoupled
+B1: the most updates 13 of 24, fin, at the envelope, draw 21727: Input { point: [0.0, 0.0, 0.0], velocity: [-0.34895502205614903, -12.044905080258307, 26.623706928970947], rates: [1.711911926383749, 3.5759359300999307, -2.9903891491099155], density: 1.225, commands: Commands { elevator: -0.16430529300571073, aileron: -0.9384600153320808, rudder: 0.10727287753381765, trim: -0.7828865091339889, flaps: 0.8908567883690933 }, ground: Some(Ground { normal: [-0.9116549405439708, -0.28914781200612005, 0.2920253622441768], datum_height: 15.09782846521128 }), thrust_n: 0.0, gradient: None }
+B1: wing: 35 of 634629 solves have a positive off-diagonal entry
+B1: tail: 7 of 634629 solves have a positive off-diagonal entry
+B1: fin: 0 of 634629 solves have a positive off-diagonal entry
+B2: wing: the check fails in 0 solves; 634629 solves ran and passed it
+B2: tail: the check fails in 0 solves; 634629 solves ran and passed it
+B2: fin: the check fails in 0 solves; 634629 solves ran and passed it
+ok
+test strips::calibrated::run_2::gate_b4 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+B4 (a): the fin's least dominance margin over the slice 1.950391e-1
+B4 (b): evaluations where neither floor acts on the fin's own images, by height: [("free air", 765), ("h/b 0.25", 225), ("h/b 0.3", 585)]
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.19, Linear: Cn_free +2.337935e-4, Cn_ground +5.379272e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.19, Zero: Cn_free +2.337935e-4, Cn_ground +5.379272e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.19, Decoupled: Cn_free +2.337935e-4, Cn_ground +5.379272e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.19, Linear: Cn_free -2.337935e-4, Cn_ground -5.379272e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.19, Zero: Cn_free -2.337935e-4, Cn_ground -5.379272e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.19, Decoupled: Cn_free -2.337935e-4, Cn_ground -5.379272e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.25, Linear: Cn_free +2.337935e-4, Cn_ground +5.589849e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.25, Zero: Cn_free +2.337935e-4, Cn_ground +5.589849e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.25, Decoupled: Cn_free +2.337935e-4, Cn_ground +5.589849e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.25, Linear: Cn_free -2.337935e-4, Cn_ground -5.589849e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.25, Zero: Cn_free -2.337935e-4, Cn_ground -5.589849e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.25, Decoupled: Cn_free -2.337935e-4, Cn_ground -5.589849e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.3, Linear: Cn_free +2.337935e-4, Cn_ground +4.895220e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.3, Zero: Cn_free +2.337935e-4, Cn_ground +4.895220e-4
+B4 (c): exempt: α 9°, β 20°, rudder -1, h/b 0.3, Decoupled: Cn_free +2.337935e-4, Cn_ground +4.895220e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.3, Linear: Cn_free -2.337935e-4, Cn_ground -4.895220e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.3, Zero: Cn_free -2.337935e-4, Cn_ground -4.895220e-4
+B4 (c): exempt: α 9°, β -20°, rudder 1, h/b 0.3, Decoupled: Cn_free -2.337935e-4, Cn_ground -4.895220e-4
+B4 (c): 1818 signs compared; free air's smallest |Cn| among them 1.002e-3
+B4 (c): 18 exempt, |Cn_free| < 1e-3, by β and rudder: {("β -20°", "rudder 1"): 9, ("β 20°", "rudder -1"): 9}
+B4 (d): α 0.00°: h₀/b 0.221882, d 1.640700 to 1.640700 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 0.00°: reported: with the fin's own floor the largest change 1.175e-10 (CZ), without it 1.199e-10 (CZ)
+B4 (d): α 0.00°: the floor's own change, the largest 2.383e-11 (CY); by coefficient CX +4.272e-12, CY -2.383e-11, CZ -2.409e-12, Cl -1.576e-12, Cm -8.518e-12, Cn +8.588e-12
+B4 (d): α 5.00°: h₀/b 0.253768, d 1.613615 to 1.613615 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 5.00°: reported: with the fin's own floor the largest change 4.923e-10 (Cm), without it 4.995e-10 (Cm)
+B4 (d): α 5.00°: the floor's own change, the largest 2.131e-11 (CY); by coefficient CX +3.636e-12, CY -2.131e-11, CZ -2.050e-12, Cl -1.411e-12, Cm -7.252e-12, Cn +7.670e-12
+B4 (d): α 10.00°: h₀/b 0.283895, d 1.576153 to 1.576153 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 10.00°: reported: with the fin's own floor the largest change 9.778e-10 (Cm), without it 9.828e-10 (Cm)
+B4 (d): α 10.00°: the floor's own change, the largest 1.627e-11 (CY); by coefficient CX +2.500e-12, CY -1.627e-11, CZ -1.410e-12, Cl -1.092e-12, Cm -4.986e-12, Cn +5.858e-12
+B4 (d): α 15.06°: h₀/b 0.312377, d 1.527933 to 1.527933 m, d_fin 0.249999989 to 0.250000011 m
+B4 (d): α 15.06°: reported: with the fin's own floor the largest change 1.395e-9 (Cm), without it 1.398e-9 (Cm)
+B4 (d): α 15.06°: the floor's own change, the largest 1.107e-11 (CY); by coefficient CX +1.319e-12, CY -1.107e-11, CZ -7.438e-13, Cl -7.282e-13, Cm -2.628e-12, Cn +3.986e-12
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 692 filtered out; finished in 19.59s
+
+# exit 0, end 2026-12-27T08:49:53Z

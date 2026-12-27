@@ -1,0 +1,143 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::calibrated::run_1::flaps_f1_to_f3 strips::calibrated::run_1::gate_5_item_1 strips::calibrated::run_1::gate_5_item_2 strips::calibrated::run_1::gate_5_item_3 strips::calibrated::run_1::gate_5_item_4 strips::calibrated::run_1::gate_5_item_5 strips::calibrated::run_1::gate_5_item_6 strips::calibrated::run_1::gate_e_item_3 strips::calibrated::run_1::gate_e_items_1_and_2 strips::calibrated::run_1::gate_e_items_4_6_and_7 strips::calibrated::run_1::gate_h_item_4 strips::calibrated::run_1::gate_h_item_5 strips::calibrated::run_1::gate_h_item_6 strips::calibrated::run_1::gate_h_item_8 strips::calibrated::run_1::gate_h_items_2_and_3 strips::calibrated::run_1::gate_u1 strips::calibrated::run_1::gate_v_item_1 strips::calibrated::run_1::gate_w_item_1 strips::calibrated::run_1::gate_w_item_4 strips::calibrated::run_1::gate_w_item_5 strips::calibrated::run_1::gate_w_item_6 strips::calibrated::run_1::slice_gate_3 strips::calibrated::run_1::slice_gate_4_and_its_changes strips::calibrated::run_1::the_warning_s_margin --include-ignored --nocapture --test-threads=1
+# commit: dc5d07381fb5078157885ad0598bbfe2bfdc3b1c, a copy of its built test program (sha256 9e6a1977df3195a2)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-27T08:49:26Z
+
+running 24 tests
+test strips::calibrated::run_1::flaps_f1_to_f3 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+B: CL_max, flaps 0: +1.667339
+B: CL_max, flaps 10: +1.687275
+B: CL_max, flaps 30: +1.719083
+B: warning onset 1 g speed, flaps 0, m/s: +28.649427
+B: warning onset 1 g speed, flaps 30, m/s: +28.109628
+B: ΔCL at α 0 for flaps 10: +0.190934
+B: ΔCL at α 0 for flaps 30: +0.435295
+ok
+test strips::calibrated::run_1::gate_5_item_1 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 1: tail targets [1.744558, 1.746825]…, τ [0.108439, 0.108781]…; 0 failures
+ok
+test strips::calibrated::run_1::gate_5_item_2 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 2: static thrust 2085.696 N; tail τ [0.1276, 0.1280, 0.1317, 0.6709, 0.8763, 0.8791, 0.8818, 0.8845, 0.1276, 0.1280, 0.1317, 0.6709, 0.8763, 0.8791, 0.8818, 0.8845]; fin τ [0.1120, 0.1152, 0.1307, 0.8242, 0.8462, 0.8682, 0.8902, 0.9122]; 0 failures
+ok
+test strips::calibrated::run_1::gate_5_item_3 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+ok
+test strips::calibrated::run_1::gate_5_item_4 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 4: 240 steps; the last memory's first tail and fin values 2.7456989595028065e0, 4.1176227766787196e-16; 0 failures
+ok
+test strips::calibrated::run_1::gate_5_item_5 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+ok
+test strips::calibrated::run_1::gate_5_item_6 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 6: 522 comparisons, 0 failures
+ok
+test strips::calibrated::run_1::gate_e_item_3 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+B: α → ΔCZ: strips -4.336233e-2, legacy -4.577075e-2
+B: β → ΔCY: strips -4.590992e-3, legacy -3.405381e-3
+B: β → ΔCn: strips +3.352459e-4, legacy +1.024413e-3
+B: p → ΔCl: strips -3.556043e-3, legacy -3.794313e-3
+B: r → ΔCn: strips -5.283466e-4, legacy -6.109472e-4
+B: elevator → ΔCm: strips +5.001155e-2, legacy +3.593284e-2
+B: trim → ΔCm: strips +2.436076e-2, legacy +1.769517e-2
+B: aileron → ΔCl: strips +4.138348e-3, legacy +6.268771e-3
+B: rudder → ΔCY: strips -1.875222e-3, legacy -4.577846e-3
+B: rudder → ΔCn: strips +7.484274e-4, legacy +1.664671e-3
+B: flaps → ΔCZ: strips -2.745872e-2, legacy -3.468569e-2
+D at ω 0.2: α → ΔCZ: strips -4.402377e-2, legacy -4.577075e-2
+D at ω 0.2: β → ΔCY: strips -4.724465e-3, legacy -3.405381e-3
+D at ω 0.2: β → ΔCn: strips +3.841524e-4, legacy +1.024413e-3
+D at ω 0.2: p → ΔCl: strips -3.561985e-3, legacy -3.794313e-3
+D at ω 0.2: r → ΔCn: strips -5.673988e-4, legacy -6.109472e-4
+D at ω 0.2: elevator → ΔCm: strips +4.367674e-2, legacy +3.593284e-2
+D at ω 0.2: trim → ΔCm: strips +2.137753e-2, legacy +1.769517e-2
+D at ω 0.2: aileron → ΔCl: strips +4.176551e-3, legacy +6.268771e-3
+D at ω 0.2: rudder → ΔCY: strips -2.007459e-3, legacy -4.577846e-3
+D at ω 0.2: rudder → ΔCn: strips +7.964333e-4, legacy +1.664671e-3
+D at ω 0.2: flaps → ΔCZ: strips -2.723852e-2, legacy -3.468569e-2
+ok
+test strips::calibrated::run_1::gate_e_items_1_and_2 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+geometry at 12, 6, 6: passed
+sections at 12, 6, 6: passed
+geometry at 16, 8, 8: passed
+sections at 16, 8, 8: passed
+geometry at 32, 16, 16: passed
+sections at 32, 16, 16: passed
+ok
+test strips::calibrated::run_1::gate_e_items_4_6_and_7 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+ground: across 1.5 b, the largest change over ±1e-9 b is 4.539e-12
+ground: across 2 b, the largest change over ±1e-9 b is 0.000e0
+ground: across the floor's start, the largest change over ±1e-9 b is 4.263e-10
+ground: the wing at α 6°, h/b 0.1: CL 0.77850 (free 0.75086), induced drag 0.01034 (free 0.02177)
+ground: across 1.5 b, the largest change over ±1e-9 b is 4.830e-12
+ground: across 2 b, the largest change over ±1e-9 b is 0.000e0
+ground: across the floor's start, the largest change over ±1e-9 b is 4.525e-10
+ground: the wing at α 6°, h/b 0.1: CL 0.77064 (free 0.74000), induced drag 0.01080 (free 0.02277)
+ok
+test strips::calibrated::run_1::gate_h_item_4 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 4, Stage(1): refused, the flight unchanged, the next tick clean
+item 4, Stage(2): refused, the flight unchanged, the next tick clean
+item 4, Stage(3): refused, the flight unchanged, the next tick clean
+item 4, Stage(4): refused, the flight unchanged, the next tick clean
+item 4, Targets: refused, the flight unchanged, the next tick clean
+ok
+test strips::calibrated::run_1::gate_h_item_5 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 5: 1090 bytes of JSON at tick 600, t = 10.000000000000073 s
+ok
+test strips::calibrated::run_1::gate_h_item_6 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 6: residual 1.054e-6 in 3 iterations; one tick moved the memory by 1.375e-10 m/s
+ok
+test strips::calibrated::run_1::gate_h_item_8 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 8: 1200 ticks each; first difference at None
+ok
+test strips::calibrated::run_1::gate_h_items_2_and_3 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+items 2 and 3, trimmed: 4 stages, the memory moved by at most 1.375e-10 m/s
+items 2 and 3, disturbed: 4 stages, the memory moved by at most 5.186e-3 m/s
+ok
+test strips::calibrated::run_1::gate_u1 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+ok
+test strips::calibrated::run_1::gate_v_item_1 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+ok
+test strips::calibrated::run_1::gate_w_item_1 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 1, thrust 0: 5012007ecd9d8ba5865e8828a607f830472ff1693ba12f54094acc2f869b9651
+item 1, thrust -500: 5012007ecd9d8ba5865e8828a607f830472ff1693ba12f54094acc2f869b9651
+ok
+test strips::calibrated::run_1::gate_w_item_4 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 4, B at 12, 6, 6, thrust 800 N, Lagged, 93 cases: worst 8.33e-17, 8.74e-18, 3.33e-16, 5.85e-17, 2.22e-16, 1.39e-17
+item 4, D at ω 0.2 at 12, 6, 6, thrust 800 N, Lagged, 93 cases: worst 3.47e-17, 1.39e-17, 3.33e-16, 7.81e-17, 2.22e-16, 1.42e-17
+item 4, B at 16, 8, 8, thrust 800 N, Lagged, 93 cases: worst 5.55e-17, 1.39e-17, 3.33e-16, 1.13e-16, 2.22e-16, 1.06e-17
+item 4, D at ω 0.2 at 16, 8, 8, thrust 800 N, Lagged, 93 cases: worst 6.25e-17, 1.39e-17, 4.44e-16, 8.62e-17, 2.22e-16, 1.10e-17
+item 4, B at 32, 16, 16, thrust 800 N, Lagged, 93 cases: worst 9.02e-17, 2.08e-17, 5.55e-16, 1.25e-16, 3.33e-16, 1.40e-17
+item 4, D at ω 0.2 at 32, 16, 16, thrust 800 N, Lagged, 93 cases: worst 7.29e-17, 1.59e-17, 3.61e-16, 1.15e-16, 3.33e-16, 1.17e-17
+ok
+test strips::calibrated::run_1::gate_w_item_5 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+item 5: static thrust 2085.696 N, 2600 evaluations, 0 failures
+ok
+test strips::calibrated::run_1::gate_w_item_6 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+ok
+test strips::calibrated::run_1::slice_gate_3 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+gate 3, B at 12, 6, 6, 93 cases: CX 4.86e-17, CY 1.39e-17, CZ 3.33e-16, Cl 7.16e-17, Cm 1.11e-16, Cn 8.67e-18
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 2.08e-17, CY 1.39e-17, CZ 4.44e-16, Cl 5.52e-17, Cm 1.11e-16, Cn 8.19e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 3.47e-17, CY 1.39e-17, CZ 4.44e-16, Cl 1.16e-16, Cm 9.71e-17, Cn 1.05e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 6.25e-17, CY 1.39e-17, CZ 3.33e-16, Cl 8.08e-17, Cm 2.22e-16, Cn 8.67e-18
+gate 3, B at 32, 16, 16, 93 cases: CX 3.47e-17, CY 2.78e-17, CZ 7.77e-16, Cl 1.61e-16, Cm 1.94e-16, Cn 1.73e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 3.47e-17, CY 2.78e-17, CZ 6.66e-16, Cl 5.29e-17, Cm 2.22e-16, Cn 1.11e-17
+ok
+test strips::calibrated::run_1::slice_gate_4_and_its_changes ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+gate 4: 0 cases change side against the estimates
+gate 4, B: 93 cases attached, 0 past stall
+  attached, 16 vs 32, worst in % of G: CX 0.75% (α 0°, q̂ -0.02); CY 1.17% (α 0°, β -10°); CZ 1.63% (α -4°); Cl 0.77% (α 0°, p̂ -0.05); Cm 1.60% (α 0°, trim -1); Cn 1.27% (α 0°, β 10°)
+  attached, 12 vs 32, worst in % of G: CX 1.76% (α 0°, aileron -20°); CY 2.02% (α 0°, r̂ 0.05); CZ 2.60% (α -4°); Cl 1.20% (α 0°, p̂ -0.05); Cm 2.71% (α 4°, flaps 10°); Cn 2.10% (α 0°, β -10°)
+  past stall, 16 vs 32, worst in % of G (reported): CX 0.00% (); CY 0.00% (); CZ 0.00% (); Cl 0.00% (); Cm 0.00% (); Cn 0.00% ()
+  past stall over 5% of G (reported, not gated): none
+  the dropped wake (amendment 6): |d_s| / |V_s| at most 6.365e-2, |V_s| changed at most 6.365e-2
+gate 4, D at ω 0.2: 93 cases attached, 0 past stall
+  attached, 16 vs 32, worst in % of G: CX 0.75% (α 0°, q̂ -0.02); CY 1.16% (α 0°, β 10°); CZ 1.68% (α -4°); Cl 0.79% (α 0°, p̂ -0.05); Cm 1.43% (α 0°, trim -1); Cn 1.26% (α 0°, β 10°)
+  attached, 12 vs 32, worst in % of G: CX 1.71% (α 0°, aileron 20°); CY 1.88% (α 0°, β 10°); CZ 2.69% (α -4°); Cl 1.25% (α 0°, p̂ -0.05); Cm 2.37% (α -4°, flaps 30°); Cn 2.03% (α 0°, β 10°)
+  past stall, 16 vs 32, worst in % of G (reported): CX 0.00% (); CY 0.00% (); CZ 0.00% (); Cl 0.00% (); Cm 0.00% (); Cn 0.00% ()
+  past stall over 5% of G (reported, not gated): none
+  the dropped wake (amendment 6): |d_s| / |V_s| at most 6.945e-2, |V_s| changed at most 6.945e-2
+ok
+test strips::calibrated::run_1::the_warning_s_margin ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 670 filtered out; finished in 8.10s
+
+# exit 0, end 2026-12-27T08:49:34Z
