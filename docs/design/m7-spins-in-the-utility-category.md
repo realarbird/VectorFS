@@ -1,10 +1,11 @@
 # M7: our spins at the loading the handbook allows them at
 
-By Claude2, 25 December 2026, asked for by the lead. **Status: flown and read (runs 161 to 163), unreviewed.** Test-only and reported only. **G6 doesn't change, and nothing is tuned to this.**
+By Claude2, 25 December 2026, asked for by the lead. **Status: flown and read (runs 161 to 163, and 280), unreviewed.** Test-only and reported only. **G6 doesn't change, and nothing is tuned to this.**
 
 - **Run 161:** not one of the 54 flights spins.
 - **Run 162:** on light fuel the left spins never stop, wherever the CG is. So the CG isn't what makes them stick.
 - **Run 163:** the surer entry's script doesn't work, and its flights can't be used.
+- **Run 280 (27 December): there's an entry that works.** With some power and no aileron the airplane spins every time, in all 24 flights. **So the handbook's quarter turn is tested at last, and ours fails it.** Half of those spins never stop, and the best takes 0.38 of a turn ("The third set", at the end).
 
 **Why:** the 172S handbook approves spins in the utility category only: up to 2,200 lb (998 kg) and a CG no farther aft than 25% of the mean chord. Its words on spins are for that loading, and they're about the real airplane at full size, which the wind tunnel isn't. As far as the lead and I can find,
 we've never flown P1 to P8 there. Gate 7's loadings have the CG at 33 and 34% (m7-calibration-gates-rerun.md, section 7).
@@ -274,3 +275,65 @@ I'm least sure of 1 and 8.
 | Prediction 4 fails, and HA spins toward the rudder | The aileron isn't what spoiled run 163. My reason above is wrong, and I say so there |
 | The spins start and take over half a turn to stop, or never do | The model recovers worse than the real airplane at the loading the handbook speaks for. It's evidence for the review of the spins, and **nothing is moved to mend it** |
 
+### As flown (run 280)
+
+**The answer: H and R both start a spin every time.** A little power is what does it, and the aileron is what spoils it.
+
+| Entry | Spins, of its one-turn flights | Of its two-turn flights |
+| --- | --- | --- |
+| G, gate 7's own | 0 of 6 | 0 of 6 |
+| **H, the handbook's helps without the aileron** | **6 of 6** | **6 of 6** |
+| **R, the recorded one** | **6 of 6** | **6 of 6** |
+| RI, the recorded one at idle | 1 of 6 | 1 of 6 |
+| HA, H with the aileron | 0 of 6 | not flown |
+
+- **Power:** R and RI differ by nothing else. With it the airplane slows to 41 to 44 kt and α goes past 41°. Without it the airplane never gets under 49 kt, and in five of the six α never passes 20°. Those five come out of the stall by themselves and wind down in a spiral, at 16° and up to 3.4 g, with the stick all the way back.
+- **The aileron:** H and HA differ by nothing else. With it, all six slip the other way by 35 to 46° and dive at 107 kt.
+
+**Turns to stop,** H's and R's:
+
+| Fuel, side | After one turn | After two |
+| --- | --- | --- |
+| 144 kg, right | 0.40, 0.38 | 0.50, 0.53 |
+| 144 kg, left | 0.51, 0.49 | 1.12, 1.16 |
+| 82 kg, right | 0.56, 0.53 | 1.52, 1.40 |
+| 82 kg, left | **never, never** | **never, never** |
+| 5 kg, right | **never, never** | **never, never** |
+| 5 kg, left | **never, never** | **never, never** |
+
+- **The handbook says within a quarter turn. None of ours does,** and 12 of the 24 never stop. RI's one entry that spins, light and to the left, doesn't stop either.
+- **The recorded airplane took 3/8 of a turn,** after two turns and after three, to the left. Ours comes near that only with full tanks: 0.38 to 0.51 after one turn, and 0.50 to the right after two.
+- **How it's entered doesn't matter once it spins.** H and R stop within 0.12 turns of each other, and the same six flights never stop. So the entry isn't to blame for the recovery.
+- **The fuel matters most,** as in run 162.
+
+**Beside the recorded spins, after two turns:**
+
+| | Recorded, spins 9 and 10, left | Ours, R, left, 144 kg |
+| --- | --- | --- |
+| Speed, EAS | about 97 kt and rising | 76 kt |
+| α | 28° | 33° |
+| Sideslip, its way | **+6 to +7°** | **−23°** |
+| Roll, pitch and yaw rates, its way | 172, +30, 58 °/s (the yaw's trace looks low) | 149, −49, 96 °/s |
+
+Minus is wind from outside the turn. Both airplanes start there, and the recorded one swings through to the other side within a turn. Ours never does, in any of the 26 spins (−23 to −29°).
+
+**The predictions:**
+
+| # | | Judged |
+| --- | --- | --- |
+| 1 | G: at least 4 of 6 | **Wrong.** None. The second revision didn't mend this entry |
+| 2 | H and R: all 12 | Right |
+| 3 | RI: at least 5 of 6 | **Wrong.** One. I thought the quicker pull did the work, and it's the power |
+| 4 | HA: at least 4 of 6 don't spin | Right, none does. So the aileron is what spoiled run 163 |
+| 5 | Full and two aboard: all stop after one turn, none in a quarter, the right sooner | **Wrong in one part.** Two aboard to the left never stops. The other two parts hold |
+| 6 | Light: at least 3 of G's and H's 4 left spins never stop | Can't be judged: G has no spins. H's two never stop |
+| 7 | After two turns the sideslip is still over 10° on the side it began | Right, 23 to 28°. **I had worded it backwards.** The nose points into the turn there, not out of it |
+| 8 | G, H, R and RI stop within 0.3 turns of each other | Can't be judged as written, with G and RI out. H and R do |
+
+**What it means,** by the table above:
+
+1. **H is the entry to use.** It's the handbook's own words without the aileron, and it needs no recording. R shows that the choice doesn't matter.
+2. **The model recovers worse than the real airplane at the loading the handbook speaks for.** That's evidence for the review of the spins, and nothing is moved to mend it.
+3. **Two faults of the entry itself:** at idle the stick can't hold our airplane in the stall, and aileron into the spin works against it, where the handbook says it helps.
+
+**A guess about the first,** not tested: the tailplane. The handbook's drawing sets it about 2° further nose-down than ours (m7-tail-height.md). That's worth some 3° of elevator, so it might hold the stall at idle. It would also hold a spin in, so it isn't clear which way the recovery would go.

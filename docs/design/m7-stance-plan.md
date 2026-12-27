@@ -1,6 +1,10 @@
 # M7: the stance, a plan
 
-By Claude2, 27 December 2026, by the lead's order. **Status: with Antigravity since 27 December, 02:59 UTC (the lead's request, bus `b0b23382`). The lead has frozen the gates, with ST10 added, and asked for version 2 in test builds only ("The trial, exactly", at the end). Nothing of it lands before Antigravity answers.** It follows m7-parked-attitude.md, and takes the place of that note's proposal to lengthen the nose leg.
+By Claude2, 27 December 2026, by the lead's order. **Status: with Antigravity since 27 December, 02:59 UTC (the lead's request, bus `b0b23382`). The lead has frozen the gates, with ST10 added, and asked for version 2 in test builds only ("The trial, exactly", at the end). Nothing of it lands before Antigravity answers.**
+
+**It's flown ("As flown", below): every gate read so far passes but ST4, and the lead calls the wheels' numbers final. GG2 and GG3 are still flying.**
+
+It follows m7-parked-attitude.md, and takes the place of that note's proposal to lengthen the nose leg.
 
 ## In short
 
@@ -184,6 +188,8 @@ Version 2 is at `4e350f20`, and ST7's second flight at `d6a22cc3`. Each output w
 
 | Gate | Run | |
 | --- | --- | --- |
+| ST1, version 1 as it was | 275 | **Passes.** 609 tests, none failed, and the corpus is the same to the bit: 8,715 checkpoints, `821a53d7…a3a99e3` |
+| ST3, standing and taxiing | 270, 271, 276 | **Passes so far.** GG2 and GG3 are still flying |
 | ST2, how it stands | 259 | **Passes.** +4.92° full and +4.76° light, the propeller 11.19 and 11.18 in clear |
 | ST4, a rough 40 kt from behind | 266 to 268 | **Fails,** with A alone at 150° and with the section everywhere |
 | ST5, T1 to T3 and the harness | 263 to 265 | **Passes,** on the scripts as they are |
@@ -192,7 +198,7 @@ Version 2 is at `4e350f20`, and ST7's second flight at `d6a22cc3`. Each output w
 | ST8, in the air | 260 | **Passes** to the bit |
 | ST10, the tail | 263, 264 | **Passes** on the ring. Our own corner goes under |
 
-**So the wheels' numbers are final,** unless Antigravity changes them.
+**So the wheels' numbers are final,** by the lead's word, unless Antigravity changes them.
 
 ### ST4: the stance ends the tipping, and not the swing
 
@@ -208,6 +214,8 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 - **Why, and I'd read run 254 wrongly.** I took from it that at +5° the wind presses the airplane down. It does, by 2,738 N at 40 kt. **It also lifts the nose,** by about 2,400 N m at 40 kt and 3,000 at 45, where the weight and the wind's own push hold it down with about 3,400. So a gust takes most of the load off the nose wheel, and that's what keeps the airplane from turning. The moment was in the run beside the number I quoted.
 - **A alone misses at 150° by 1.9°.** On version 1 it was 0.8°.
 - **From 150 to 180° in the rough 25 kt** nothing swings by over 0.3°, on any of the three.
+
+- **The lead's ruling (27 December):** recorded as failed, for A alone at 150° and for A with the section. Antigravity decides with that in front of it, and A isn't tuned for it.
 
 ### ST10: the ring clears, and our corner doesn't
 
@@ -225,7 +233,7 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 
 - **ST6:** at 3.9 m/s the propeller keeps 0.165 m, and the nose strut goes in by 0.133 of its 0.22 m. Full braking from 60 kt leaves 0.26 m. Nose first at 3 m/s, which isn't gated, leaves 0.058.
 - **ST7:** with the inside brake it holds 0.50 g at 20 and 25 kt, 0.45 at 15 and 0.30 at 10. The lightest wheel stays pressed in by 15 mm.
-- **The circuit's landing comes down on its nose wheel first** on version 2, at 2.05 m/s and +2.6°, where version 1 does it on its mains at 1.71. The script closes the throttle at 1.45 m, and holds too flat a pitch for this stance. It's with the lead.
+- **The circuit's landing comes down on its nose wheel first** on version 2, at 2.05 m/s and +2.6°, where version 1 does it on its mains at 1.71. The script (`Pilot::land`) closes the throttle at 1.45 m, and holds too flat a pitch for this stance. **By the lead's word it stays as it is.** A flare of its own comes later, with its own plan, and only if version 2 is approved.
 - **The harness's rolls:** the take-offs are 1% longer than on version 1, and the landings 2 to 3%.
 
 **My predictions:**
@@ -262,12 +270,15 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 | The mains carry meanwhile | 42 to 45% of the weight | 25 to 30% |
 | The mains carry over the whole roll | 75% | 72% |
 
-**My prediction:** one stretch within a second of the brakes, and under half the weight on the mains, hold. The share of the roll doesn't: I'd said 15 to 35%.
+**My prediction:** one stretch early in each roll, and under half the weight on the mains, hold. The share of the roll doesn't: I'd said 15 to 35%. Nor does the speed at its end: I'd said 35 KIAS. When the brakes went on isn't printed, so "within a second of the brakes" isn't judged.
 
 **The full back stick does unload the brakes a little for the whole roll,** by the last line. That's the script's, and the same on both versions to 3%.
 
-## ST3 so far (run 270)
+## ST3 (runs 270 to 273 and 276)
 
-- **The static hold at idle, run-up and full power, and M3 parked in wind,** all pass on version 2. M3 has 192 starts and no failure.
-- **Three tests stopped before judging anything.** My helper that sets version 2 down couldn't find how it stands across a 5% grade, where no start with level wings has weight on every wheel. **It's the helper and not the airplane.** It now sets it down as on level ground, as version 1's start does (`stance.rs`), and they fly again as run 276.
+- **The static hold passes,** on level ground (270) and on grades (276), at idle, run-up and full power. On a 5% grade at run-up it drifts 0.01 mm.
+- **M3, parked in wind, passes** (270): 192 starts and no failure.
+- **GG4, the landing rolls, passes** (271): 70 flights and no crash. The ground's solve goes on past its 48 sweeps in 5 ticks, by 2 rounds each time.
+- **GG2 and GG3** are flying as 273 and 272.
 
+**The three grade tests stopped the first time** (270), before they judged anything. My helper sets version 2 down by looking for how it stands with its wings level, and across a 5% grade no such stand has weight on every wheel. **It's the helper and not the airplane.** Now it sets it down as on level ground, as version 1's start does (`stance.rs`), and the airplane settles onto the grade by itself.

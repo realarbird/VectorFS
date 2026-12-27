@@ -1,6 +1,6 @@
 # M7: the tailplane's height
 
-By Claude2, 27 December 2026, by the lead's order. **Status: on paper, with the lead. Nothing in the model changes.** The sums are `m7-strip-runs/279-tail-height.py`, on the profile's own reference (`m7-strip-reference.py`), and nothing was flown.
+By Claude2, 27 December 2026, by the lead's order. **Status: accepted by the lead on 27 December, who lifted the hold on the air fit. Nothing in the model changes.** The height goes in after the fit, in a change of its own with Antigravity's review. The sums are `m7-strip-runs/279-tail-height.py`, on the profile's own reference (`m7-strip-reference.py`), and nothing was flown.
 
 ## In short
 
@@ -91,6 +91,7 @@ So the ring strikes first, or as good as first, once the tail is at its height. 
 
 - **The tailplane's incidence.** Figure 6-1 draws it 3.6° nose-down, and by its hinge line 3.7. Ours is −1.5°, an estimate. I'd trust that reading to 0.5°. Those 2.1° are worth 2.9° of elevator, **about six times what the height does.**
   - **The fit still doesn't need it.** Its note holds the incidence at its estimate because no training row sees it.
+  - **In the drag it's a newton of 920 at most,** by hand. The elevator covers the whole tail. So for the same load the tail's strips meet the air at the same angle, and their drag is the same too. Only the elevator's own moment asks the tail for 0.0015 more of C_L.
   - **The idle spins might.** With it the elevator could hold the airplane deeper in the stall. I'd want a printed number before anyone moves it.
 - **Which way the wing's wake runs.** Ours leaves along the body. If it left along the air, the downwash at the stall would be about 1.0° less with flaps up and 1.1° less at 30°. The truth is somewhere between. That's three times what the height does, and it's in the approved method.
 
