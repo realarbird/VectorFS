@@ -320,11 +320,10 @@ impl Past90 {
         section: impl Fn() -> f64,
     ) -> [f64; 2] {
         let quarter = 90.0 * DEG;
-        if alpha.abs() <= quarter {
-            return own;
-        }
         match self {
+            // The solver's own at every angle, so that a gate sees it if it moves anything in front of 90°.
             Self::Own => own,
+            _ if alpha.abs() <= quarter => whole,
             Self::Before => whole,
             Self::Nothing => [0.0; 2],
             Self::Faded(power) => whole.map(|c| c * alpha.sin().abs().powi(power)),
@@ -364,7 +363,7 @@ fn the_repairs_limits_are_the_note_s() {
         way.limits(a * DEG, whole, faded_past_90(a * DEG, whole), || cl(a * DEG)).map(f64::to_bits)
     };
     for way in [Past90::Own, LIBM, B, Past90::Table(120.0), Past90::Table(150.0)] {
-        for a in [0.0, 30.0, 90.0, -90.0] {
+        for a in (-90..=90).map(f64::from) {
             assert_eq!(of(way, a), whole.map(f64::to_bits), "{way:?} at {a}°");
         }
         let at = |a: f64| of(way, a).map(f64::from_bits);
