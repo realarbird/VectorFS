@@ -282,7 +282,7 @@ changes in that review, these runs are void and are flown again.
 **How:** as section 6 has it. Both sides on one commit, from one test program built once and run from a copy, the estimates' run first. Numbers 16 to 21 are the estimates' and
 22 to 27 the fitted air's, in run 1 to 6's order. Then the first script's 20 entries, 28 and 29, reported only. All of them are committed before any is read.
 
-**What's known already, at the estimates on the second revision** (runs 206 to 220, Claude2's): gate 7 fails G6 on P1, P3 and P4, approved as it stands. Everything else passes.
+**What's known already, at the estimates on the second revision** (runs 206 to 220, Claude2's): gate 7 fails G6 on P1, P3 and P4. Everything else passes. (Corrected after the runs: this said "approved as it stands", and it isn't. Antigravity approved G6's failure on the first revision, on P3 and P4 (bus `4bcce13a`), and approved the second one told only that P3 doesn't stop (`2eb8da5e`, `3ae377e9`). P1 was measured after that, and it's first told in this section's request.)
 
 **My predictions:**
 1. **Runs 22 to 26 pass, every gate of them.** The likeliest to fail is gate 4: the flaps' increment acts on a pitching moment that has little room. I'd say 1 in 8.
@@ -302,7 +302,7 @@ On `dc5d0738` (the lane's code with the pin and a test helper), one test program
 | Run | At the estimates | On the fitted air |
 | --- | --- | --- |
 | 1, 2, 3, 4, 5 | 16 to 20: pass | 22 to 26: **pass, every gate** |
-| 6, gate 7 | 21: G1 to G5 pass. G6 fails on P1, P3 and P4, as approved | 27: G1 to G5 pass. **G6 fails on all four** |
+| 6, gate 7 | 21: G1 to G5 pass. G6 fails on P1, P3 and P4 | 27: G1 to G5 pass. **G6 fails on all four** |
 | The first script's 20 entries, reported | 28: 8 of 20 end as the F 172N's | 29: 6 of 20 |
 
 | Gate 7 | At the estimates | On the fitted air |
@@ -317,7 +317,7 @@ On `dc5d0738` (the lane's code with the pin and a test helper), one test program
 **My predictions:**
 1. **Runs 22 to 26 pass: right.** Gate 4's worst is 1.68% of the 2.5%, no case changes side, and what I'd worried about hardly moved.
 2. **Gate 6's throttle: right.** The most is 0.807, where the legacy has 0.802.
-3. **The stalls: right.** 52.2 kt for S1, in my 51.7 to 52.7. The horn leads by 6 to 11 kt.
+3. **The stalls: right.** 52.2 kt for S1, in my 51.7 to 52.7. The horn leads by 5.0 to 10.9 kt.
 4. **G6: right on P1, P3 and P4,** and P2 fails too, which I'd given 2 in 5.
 5. **The dives: half right.** P1's is 7.4 kt slower, in my 2 to 8. P2's is 15.7 kt slower.
 6. **The first script: right,** 6 where I'd said 5 to 11.
