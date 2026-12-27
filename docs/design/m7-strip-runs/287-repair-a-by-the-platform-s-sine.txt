@@ -91,4 +91,102 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 735 filtered out; fi
 # start: 2026-12-27T09:22:43Z
 
 running 1 test
-test strips::jump_180::gate_j3_no_steps ... 
+test strips::jump_180::gate_j3_no_steps ... each step: the pitch | held: force N (x y z), moment N m (roll pitch yaw) | settled: the same
+25 kt from 0°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 5°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 10°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 15°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 20°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 25°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 30°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 35°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 40°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 45°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 50°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 55°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 60°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 65°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 70°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 75°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 80°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 85°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 90°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 95°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 100°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 105°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 110°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 115°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 120°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 125°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 130°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 135°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 140°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 145°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 150°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 155°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 160°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 165°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 170°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 175°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 180°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 185°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 190°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 195°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 200°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 205°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 210°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 215°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 220°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 225°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 230°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 235°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 240°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 245°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 250°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 255°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 260°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 265°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 270°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 275°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 280°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 285°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 290°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 295°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 300°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 305°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 310°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 315°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 320°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 325°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 330°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 335°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 340°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 345°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 350°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+25 kt from 355°: 0 steps; all together, settled    +0.0    +0.0    +0.0,     +0.0    +0.0     +0.0
+J3, Faded(2): 0 steps over 5 N or N m at 25 kt
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 735 filtered out; finished in 7.73s
+
+# exit 0, 2026-12-27T09:22:51Z
+
+# VFS_PAST_90=libm VFS_STANCE=unset revision2::revision_2_r7_no_jumps
+# start: 2026-12-27T09:22:51Z
+
+running 1 test
+test strips::revision2::revision_2_r7_no_jumps ... R7, asin(w / V), 15 kt: the largest step is 0.106% of the push, 0.000% of the yaw, 0.380% of the fin's force
+R7, asin(w / V), 25 kt: the largest step is 0.063% of the push, 0.000% of the yaw, 0.228% of the fin's force
+R7, atan2(w, u), 15 kt: the largest step is 30.705% of the push, 100.000% of the yaw, 49.271% of the fin's force
+R7, atan2(w, u), 25 kt: the largest step is 30.746% of the push, 100.000% of the yaw, 32.022% of the fin's force
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 735 filtered out; finished in 18.49s
+
+# exit 0, 2026-12-27T09:23:10Z
+
+# VFS_PAST_90=libm VFS_STANCE=unset jump_180::the_jump_at_180_on_the_wheels
+# start: 2026-12-27T09:23:10Z
+
+running 1 test
+test strips::jump_180::the_jump_at_180_on_the_wheels ... 
