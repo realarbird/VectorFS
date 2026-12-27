@@ -349,12 +349,22 @@ The same rows on `de29e94e`: 28 of the 41 parts flown there fail.
 | **8.** On the slope at 800 ft, the needle to the GPS, 10 s at 200 ft/min down, and back. ALT once the line is back, VS 2 s later, and down at 700 ft/min | The autopilot is on at 150 ft |
 | *A guard:* the same without ALT and VS, down by the climb button alone | The autopilot is off within two frames and two ticks of 200 ft |
 
+**A gap in the gate itself,** which a planted bug of Claude2's went through: nothing failed when the slope was taken on any line. Two rows and a test for it, which should pass before and after:
+
+| | Passes if |
+| --- | --- |
+| **9.** NAV on an ILS's line at 900 ft with ALT held, flown level through the glideslope from below | No slope is ever sent, NAV is on the display throughout, and the airplane stays within 20 ft of its altitude |
+| The same on a GPS leg along that line, with the ILS still tuned | The same |
+| *A test of the press by itself:* a slope sent when the simulation is on no line, on another one, or off | The command stays as it was. On its own line it's taken |
+
+A localizer without a glideslope has no slope to send, and neither has a VOR or the GPS: the slope is made from the localizer's own antenna and the needle that's heard.
+
 **On `1e591f27`, at 30 frames a second and what's sent a tick late,** 17 of these 25 parts fail:
 - **Row 7:** all eight of HDG and VS in the slope's flash, all five of HDG, ALT and VS in NAV's, HDG and VS twice (off and on again), and HDG then VS. ALT wasn't in the lead's ruling at first, since Claude2 had flown it after a slope only, where it isn't on.
 - **Row 8,** ALT and VS after another line.
 - **Eight pass there too:** the four after the flash, ALT twice, and the three guards.
 
-**Planted bugs:** the press toggles in the flash as before (7); HDG doesn't end the flash (7); HDG ends it for VS too (7); the rule goes on after the flash (7); ALT takes the altitude it's passing (7); the rule holds with the autopilot off too (7's guard); a vertical mode on a line leaves the let-go (8); an edit isn't told to NAV and APR (1 and 4).
+**Planted bugs:** the press toggles in the flash as before (7); HDG doesn't end the flash (7); HDG ends it for VS too (7); the rule goes on after the flash (7); ALT takes the altitude it's passing (7); the rule holds with the autopilot off too (7's guard); a vertical mode on a line leaves the let-go (8); the slope taken as NAV (9); the simulation takes a slope on any line (9's test); an edit isn't told to NAV and APR (1 and 4).
 
 ## As run, 25 to 27 December
 
