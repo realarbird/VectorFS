@@ -47,3 +47,21 @@ The line only changes the gain under 65 kt of indicated airspeed, and the approa
 **It was my program and not the airplane.** The note's formula has the bank in it. The matrices count roll and yaw about the airplane's own axes, and I'd subtracted sin α times that roll. With the nose 14° up a yaw about the airplane's own axis banks it too, by tan α, and that part was missing. It's worth sin α × tan α = 0.062 at 55 kt.
 
 **Run 309** is the same program with the bank as the sensor gives it. The check, the limit and my expectations stay as they are. I've seen 308's table, so 309's result isn't a surprise any more, but the change comes from the formula written before it.
+
+## Run 309, read
+
+Both checks hold. The track moves by 0.0114 at the most for a unit of yaw rate and 0.0044 for one of roll rate, and by 0.968 to 0.998 of g / V for a bank. The heading's two columns are run 256's to the digit.
+
+The slowest swing, growth per second and period:
+
+| | Heading, 1.4 | Heading, the line | Guide, 1.4 | Guide, the line |
+| --- | --- | --- | --- | --- |
+| 55 kt, sea level | **+0.053,** 7.0 s | −0.177, 7.9 s | **−0.096,** 10.7 s | −0.162, 13.3 s |
+| 57.5 kt | −0.038, 6.5 s | −0.265, 6.9 s | −0.150, 11.2 s | −0.188, 13.5 s |
+| 60 kt | −0.133, 5.9 s | −0.296, 5.9 s | −0.195, 11.7 s | −0.215, 13.3 s |
+| 65 kt | −0.257, 4.8 s | the same | −0.278, 12.3 s | the same |
+| 55 kt, 8,000 ft | +0.046, 6.5 s | −0.181, 6.9 s | −0.160, 10.4 s | −0.251, 13.4 s |
+
+**On paper a guide doesn't rock,** but at 55 kt near the sea its swing dies away by 0.096 per second, just under the 0.1 I'd set. So that one is flown (run 310), with the heading hold's two laws beside it in the same build.
+
+**What I expect of run 310,** written before it: from one ten seconds to the next the guide's bank falls to about 0.38 of what it was with 1.4, and to about 0.20 with the line, once the first ten are over. After a minute both are under HH2's 0.1°. The heading hold with 1.4 rocks by about 3.3°, as in run 215.
