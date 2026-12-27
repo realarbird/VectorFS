@@ -249,3 +249,25 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 
 **I expect** one stretch in each roll, beginning within a second of the brakes, from about 45 to 35 KIAS. It takes 15 to 35% of the roll's length, and the mains carry under half of the weight in it.
 
+### As read (runs 277 and 278)
+
+**It's a moment, and hardly counts.** Each of the 12 rolls has one stretch with our corner under, 1.1 to 1.2 s after the touchdown on version 1 and 0.4 to 0.45 s after it on version 2.
+
+| | Version 1 | Version 2 |
+| --- | --- | --- |
+| How long | 0.34 to 0.46 s | 0.38 to 0.44 s |
+| Speed | From 45 to 43 KIAS | From 48 to 46 KIAS |
+| Pitch | 15 to 16.7° | 12 to 13.5° |
+| Share of the roll's length | 4 to 5% | 4 to 6% |
+| The mains carry meanwhile | 42 to 45% of the weight | 25 to 30% |
+| The mains carry over the whole roll | 75% | 72% |
+
+**My prediction:** one stretch within a second of the brakes, and under half the weight on the mains, hold. The share of the roll doesn't: I'd said 15 to 35%.
+
+**The full back stick does unload the brakes a little for the whole roll,** by the last line. That's the script's, and the same on both versions to 3%.
+
+## ST3 so far (run 270)
+
+- **The static hold at idle, run-up and full power, and M3 parked in wind,** all pass on version 2. M3 has 192 starts and no failure.
+- **Three tests stopped before judging anything.** My helper that sets version 2 down couldn't find how it stands across a 5% grade, where no start with level wings has weight on every wheel. **It's the helper and not the airplane.** It now sets it down as on level ground, as version 1's start does (`stance.rs`), and they fly again as run 276.
+

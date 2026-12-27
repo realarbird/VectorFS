@@ -1,0 +1,6 @@
+# strips::gate_gg::gg4_landing_rolls, release, VFS_STANCE=2, on commit a8ad800b
+# start: 2026-12-27T03:30:05Z
+
+running 1 test
+test strips::gate_gg::gg4_landing_rolls ... GG4: 70 flights, 505315 ticks, 0 crashed; 5 have a solve that goes on, in 5 ticks; 5 such solves, by rounds 2: 5; at most 7.4e-12 m/s left
+GG4: what they were doing: {"slow, held, stop": 5}
