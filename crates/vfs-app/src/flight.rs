@@ -908,6 +908,46 @@ mod tests {
         surface
     }
 
+    /// Gate 7 of docs/design/m8-below-sea-level.md: beside Amsterdam's first runway, 3 m under the sea's
+    /// level, full brakes hold full power for 10 s within 1 m, on both of the app's models. On the canal
+    /// round the polder they don't, so the ground decides it.
+    #[test]
+    fn on_dry_ground_below_the_sea_full_brakes_hold_full_power() {
+        use vfs_core::math::{norm, sub};
+        use vfs_world::airports::{find_airport, metres_per_radian};
+        let runway = &find_airport("EHAM").expect("EHAM").runways[0];
+        let [north, east] = metres_per_radian(runway.lat);
+        let middle = [(runway.lat + runway.end_lat) / 2.0, (runway.lon + runway.end_lon) / 2.0];
+        let field = [
+            middle[0] - 200.0 * runway.heading.sin() / north,
+            middle[1] + 200.0 * runway.heading.cos() / east,
+        ];
+        let canal = [52.326_67_f64, 4.817_53].map(f64::to_radians);
+        let crept = |model: Model, at: [f64; 2]| {
+            let surface = Arc::new(level_at(at[0], at[1], -3.0, 1));
+            let start = parked_at(at[0], at[1], 0.0, &surface, &model.aircraft()).expect("parked");
+            let (mut engine, _) =
+                engine(environment(&surface), &start, SystemsInitialCondition::Running, model)
+                    .expect("engine");
+            let from = engine.state.position;
+            engine.controls.systems.as_mut().expect("systems").parking_brake = false;
+            engine.controls =
+                Controls { throttle: 1.0, brake_left: 1.0, brake_right: 1.0, ..engine.controls };
+            for _ in 0..ticks(10.0) {
+                assert!(!engine.step().expect("step").paused);
+            }
+            norm(sub(engine.state.position, from))
+        };
+        for model in [Model::Systems, Model::M7GroundWind] {
+            let metres = crept(model, field);
+            println!("{model:?}: {metres:.2} m");
+            assert!(metres <= 1.0, "{model:?} crept {metres} m");
+        }
+        let afloat = crept(Model::Systems, canal);
+        println!("on the canal: {afloat:.1} m");
+        assert!(afloat > 10.0, "{afloat} m on the canal");
+    }
+
     fn wait_for(flight: &Flight, sequence: u64) -> SimulationSnapshot {
         let started = Instant::now();
         loop {

@@ -74,19 +74,30 @@ const FROZEN: [[&str; 5]; 6] = [
     ["KJAC", "cf4f46a07cb4e617", "b6d6d98c", "81ec4cca11eaa996", "905071a703949684"],
 ];
 
+/// Haneda's replay identity as it ships, since the map of dry ground (docs/design/m8-below-sea-level.md, 27 December
+/// 2026): its bare ground at or below the sea's level isn't water to the wheels any more, so an old recording there
+/// is refused. Without the map it's the frozen one. The other five aren't on the map.
+const HANEDA_WITH_THE_MAP: &str = "afa01666f89febfc";
+
 #[test]
 fn gate_2_the_six_serialize_draw_and_identify_as_before() {
     let mut now = Vec::new();
     for airport in airports() {
         let surface = ground(&airport);
         let first = &airport.runways[0];
+        let identity = |surface: &SurfaceSnapshot| {
+            surface.replay_identity(first.lat, first.lon).unwrap()[..16].to_owned()
+        };
+        let frozen = identity(&surface.without_dry_ground());
+        let ships = if airport.icao == "RJTT" { HANEDA_WITH_THE_MAP } else { &frozen };
+        assert_eq!(identity(&surface), ships, "{}", airport.icao);
         let mut json = Hash::new();
         json.update(serde_json::to_vec(&airport).unwrap());
         now.push([
             airport.icao.clone(),
             json.hex(),
             surface.patch_hash()[..8].to_owned(),
-            surface.replay_identity(first.lat, first.lon).unwrap()[..16].to_owned(),
+            frozen,
             drawn(&airport, &surface),
         ]);
     }

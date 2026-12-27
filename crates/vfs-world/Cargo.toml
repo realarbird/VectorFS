@@ -6,6 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Only for tests: a surface without the map of dry ground, as before it (docs/design/m8-below-sea-level.md).
+without-dry-ground = []
+
 [dependencies]
 chrono.workspace = true
 regex.workspace = true

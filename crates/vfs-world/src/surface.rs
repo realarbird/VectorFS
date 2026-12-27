@@ -2,6 +2,7 @@
 //! Resolver lookups never queue work, decode tiles or change query history.
 use crate::{
     airports::{Runway, metres_per_radian},
+    dry_ground::{self, DryTile},
     error::WorldError,
     geoid::Geoid,
     pavement::Pavement,
@@ -67,6 +68,8 @@ pub struct SurfaceSnapshot {
     pub revision: u64,
     geoid: Arc<Geoid>,
     tiles: BTreeMap<TileKey, Arc<TerrainTile>>,
+    /// Which cells of a contact tile are dry however low they lie, for those of `tiles` the app's map has.
+    dry: BTreeMap<TileKey, Arc<DryTile>>,
     patches: Vec<RunwayPatch>,
     patch_hash: String,
     pavement: Option<Arc<Pavement>>,
@@ -103,10 +106,13 @@ fn js_number(value: f64) -> Result<String, WorldError> {
 }
 impl SurfaceSnapshot {
     pub fn new(geoid: Arc<Geoid>) -> Self {
+        // Checked now, so that no tile of it can fail later.
+        dry_ground::dry_ground();
         Self {
             revision: 0,
             geoid,
             tiles: BTreeMap::new(),
+            dry: BTreeMap::new(),
             patches: Vec::new(),
             patch_hash: String::new(),
             pavement: None,
@@ -142,11 +148,15 @@ impl SurfaceSnapshot {
         if tile.heights.len() != TILE_SIZE * TILE_SIZE || !tile.heights.iter().all(|v| v.is_finite()) {
             return Err(WorldError::Tile("invalid decoded raster"));
         }
+        if let Some(dry) = dry_ground::beside(tile.key) {
+            self.dry.insert(tile.key, dry);
+        }
         self.tiles.insert(tile.key, tile);
         self.revision = self.revision.wrapping_add(1);
         Ok(())
     }
     pub fn remove_tile(&mut self, key: TileKey) {
+        self.dry.remove(&key);
         if self.tiles.remove(&key).is_some() {
             self.revision = self.revision.wrapping_add(1);
         }
@@ -488,6 +498,19 @@ impl SurfaceSnapshot {
         }
         hasher.finish()
     }
+    /// As if the app had no map of dry ground, which is how it was before (docs/design/m8-below-sea-level.md).
+    #[cfg(any(test, feature = "without-dry-ground"))]
+    pub fn without_dry_ground(&self) -> Self {
+        Self { dry: BTreeMap::new(), ..self.clone() }
+    }
+    /// Whether the app's map says the ground is dry there, on a resident contact tile.
+    fn dry_at(&self, lat: f64, lon: f64) -> bool {
+        if self.dry.is_empty() {
+            return false;
+        }
+        let (key, [column, row]) = dry_ground::cell_at(lat, lon);
+        self.dry.get(&key).is_some_and(|tile| tile.dry(column, row))
+    }
     /// Quality of a resolved (non-NaN) surface, shared by `sample` and `sample_height`.
     fn quality(r: &Resolved<'_>) -> TerrainQuality {
         if r.weight >= 1.0 {
@@ -623,6 +646,9 @@ impl TerrainSampler for SurfaceSnapshot {
                 digest.update(key.x.to_le_bytes());
                 digest.update(key.y.to_le_bytes());
                 digest.update(tile.content_hash().as_bytes());
+                if let Some(dry) = self.dry.get(&key) {
+                    dry.digest(&mut digest);
+                }
             }
         }
         Some(format!("{:x}", digest.finalize()))
@@ -654,8 +680,10 @@ impl TerrainSampler for SurfaceSnapshot {
                 patch_hash: self.patch_hash.clone(),
             };
         }
-        let surface =
-            r.surface.unwrap_or(if r.dem <= 0.0 { TerrainSurface::Water } else { TerrainSurface::Grass });
+        // Bare ground at or below the sea's level is water, unless the app's map says it's dry.
+        let surface = r.surface.unwrap_or_else(|| {
+            if r.dem <= 0.0 && !self.dry_at(lat, lon) { TerrainSurface::Water } else { TerrainSurface::Grass }
+        });
         let friction = match surface {
             TerrainSurface::Asphalt => 0.78,
             TerrainSurface::Grass => 0.42,
