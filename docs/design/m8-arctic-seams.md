@@ -174,3 +174,27 @@ The lead's try of the second version found land put under the sea, sea bed raise
 Anything between counts neither way. A country with under 100 such points on a side says nothing, and if both do, it stops there.
 
 *I'd begun to ask both services an hour too early, before the lead's word and before reading their terms: up to 3,200 points in Norway at 40 a request, most of which failed, and some hundreds in Alaska. The run stopped at its time limit without printing or keeping a height that I looked at.*
+
+### What it showed: it counts against the file
+
+**Norway says nothing.** None of these seams lies within 3 km of a runway there: the ground is Kartverket's own already. My first 1,000 points turned out to be in Sweden and Finland, where the service has no heights.
+
+**Alaska,** 500 points, all answered by the USGS's 3DEP elevation service, 50 a request. The point service I'd named gave the first 75 and took up to 18 s for each. The two agree within 3 m. At points not under trees:
+
+| | Over 10 m off | Over 20 m | On average |
+| --- | --- | --- | --- |
+| In the gap, 113 points: today's fill | 10 (8.8%) | 1.8% | 3.7 m |
+| Copernicus there, interpolated | 9 (8.0%) | 4.4% | 3.6 m |
+| Copernicus there, at the nearest cell | 12 (10.6%) | 2.7% | 3.7 m |
+| At ArcticDEM's edge, 105 points: ArcticDEM | 3 (2.9%) | 1.0% | 2.6 m |
+
+- **In the gap Copernicus should have at most half as many misses as today's fill.** It has 9 for 10, and 12 for 10 at the nearest cell, which is how I'd measured before. **Both count against the file.**
+- **Copernicus by itself** is at 8.0%, between the two limits. At the nearest cell it's over the 10% that counts against.
+- **ArcticDEM is right at its edge:** 2.9% is under the 5% that counts for.
+- **Where the two differ by over 10 m in the gap, 13 points,** Copernicus is nearer the truth at 7. So many of the walls I called false by Copernicus alone may not be, at least in Alaska.
+- **Under trees** (282 points) it's no better: 12.0% for Copernicus in the gap and 11.3% for today's fill.
+- Interpolating was decided after I saw the first comparison, since a shipped file would do so. It changes no verdict. Nine of the 113 points lie on tiles filled with the USGS's own heights. Without them it's 10 of 104 for the fill.
+
+**What it can't say:** anything of Iceland, Greenland or Svalbard, where Bíldudalur's wall and the largest ones are. There the fill is EU-DEM or GMTED2010, and I know no open national heights that aren't made from ArcticDEM themselves. It's also about all the land in the gap, not about walls only.
+
+**So I'd leave the walls as they are.** A file would cost a new source and 1.5 MB, and where it can be checked it's no better than what's there.
