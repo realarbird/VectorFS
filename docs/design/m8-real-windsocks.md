@@ -1,6 +1,6 @@
 # M8: windsocks where they really are, at every airport that has them mapped
 
-By the lead, 26 December 2026. Status: a plan with its gates, written before any code. It takes the place of Boston's own layout (m8-airport-buildings.md, part B) and of a layout by hand for each of the other featured airports' windsocks.
+By the lead, 26 December 2026. Status: built, every gate passes, approved by Claude2 (27 December). It waits for the user's look, with the rest of the scenery. The plan and its gates were written before any code. It takes the place of Boston's own layout (m8-airport-buildings.md, part B) and of a layout by hand for each of the other featured airports' windsocks.
 
 ## Why
 
@@ -66,7 +66,7 @@ Runs and scripts: m8-runs/real-windsocks/.
 | **W8** | Passes, by test, and in the pictures |
 | **W9** | Passes, by test. OpenStreetMap was already credited both with and without the network, so nothing changes on screen |
 | **W10** | **Passes.** Jackson Hole's ten and Boston's two are the same files as before. The build is the one before `90ac3575`, which changes neither airport |
-| **W11** | **Twenty planted bugs, each caught** (`planted-bugs.txt`), on a clean start. The cross-checks are clean. The full verify is still to run |
+| **W11** | **Twenty planted bugs, each caught** (`planted-bugs.txt`), on a clean start, and two more in the rule for windsocks mapped twice. The cross-checks are clean and the full verify passes on `90ac3575`: 1,614 passed, none failed, 233 ignored |
 | **W12** | The pictures are taken. The user decides |
 
 **What W6 found:** each model in the kit built its own drawing pipelines, the same ones every time, 33 ms each on this machine. So seventeen windsocks held up the first frame of a flight by half a second. Now a kit's models share the first one's (`AircraftModelPass::another`), and Jackson Hole's seven buildings load faster too. A file that's used many times is read once. A Mac's own graphics card should take less
