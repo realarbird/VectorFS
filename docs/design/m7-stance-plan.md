@@ -386,7 +386,7 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 
 **Commits:** the printed counts first, by themselves. Then the counter, then version 2. Runs from 291 on.
 
-### As run (runs 291 to 298, 27 December)
+### As run (runs 291 to 300, 27 December)
 
 One program built on `6852c836` and run from a copy, with repair A in the solver. Each output was committed before I read it.
 
@@ -406,5 +406,7 @@ One program built on `6852c836` and run from a copy, with repair A in the solver
 | **T1 to T3, and M3** | 295 | **Pass** |
 | **GG4,** the landing rolls | 296 | **Passes.** 3 ticks in 505,301 need an extra round, where the trial had 5 in 505,315 |
 | **GG3,** ordinary taxiing | 296 | **Fails on the one clause it failed in the trial,** in the same two flights and by the same counts: 16 and 289 of 7,201 ticks. Over all 256 flights 312 ticks go on past their sweeps, where the trial had 318. No crash and no pause |
+| **GG2,** parked on new starts | 296 | **Passes,** with the trial's counts to the digit: 3 ticks of 3,686,400 go on, in 2 of 1,536 flights. The first try was cut off by a time limit and printed nothing |
+| **On the lane's own tree** (`f6b707d4` on `1e2501b7`) | 300 | **Passes.** 850 tests, none failed; the 502 of the lib again with `VFS_STANCE=1`; the corpus the same to the bit |
 
 **The choices I made, which the lead has let stand:** GF3 names version 1. SC1 is read against run 29's report, since run 13 is from before the profile's last changes. The airplane's sources get an entry of their own for the wheels.
