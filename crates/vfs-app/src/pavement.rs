@@ -312,8 +312,8 @@ impl PavementLoad {
     }
 
     /// The outlines of the water in those tiles, likewise.
-    pub fn water(&self) -> Vec<vfs_airport::WaterOutline> {
-        self.near.values().flat_map(|(_, water)| water).cloned().collect()
+    pub fn water(&self) -> Vec<&vfs_airport::WaterOutline> {
+        self.near.values().flat_map(|(_, water)| water).collect()
     }
 
     /// Why a flight started now flies without the layout, or `None` with it installed.
@@ -768,23 +768,24 @@ pub(crate) mod tests {
                 let paved = paved.as_ref().map(PavementObstacles::from);
                 procedural_kit_with_obstacles(&airport, paved, near, true)
             };
-            // What the start frame does with the tiles: copies what's near out of them, and places.
-            let least = |of: &dyn Fn()| {
-                let once = |_| {
-                    let start = Instant::now();
-                    of();
-                    start.elapsed()
-                };
-                (0..9).map(once).min().unwrap()
+            // What the start frame does with the tiles: takes what's near from them, and places. In turns,
+            // so that neither has the quieter machine.
+            let time = |of: &dyn Fn()| {
+                let start = Instant::now();
+                of();
+                start.elapsed()
             };
-            let before_it = least(&|| {
-                let buildings = come.buildings();
-                std::hint::black_box(kit(Near::buildings(&buildings)));
-            });
-            let with_it = least(&|| {
-                let (buildings, water) = (come.buildings(), come.water());
-                std::hint::black_box(kit(Near { buildings: &buildings, water: &water }));
-            });
+            let [mut before_it, mut with_it] = [Duration::MAX; 2];
+            for _ in 0..15 {
+                before_it = before_it.min(time(&|| {
+                    let buildings = come.buildings();
+                    std::hint::black_box(kit(Near::buildings(&buildings)));
+                }));
+                with_it = with_it.min(time(&|| {
+                    let (buildings, water) = (come.buildings(), come.water());
+                    std::hint::black_box(kit(Near { buildings: &buildings, water: &water }));
+                }));
+            }
             let more = with_it.saturating_sub(before_it);
             if more >= slowest.0 {
                 slowest = (more, icao.to_owned());
@@ -984,12 +985,12 @@ pub(crate) mod tests {
         let mut load = PavementLoad::generating(&kjac(), true);
         tiles[1..].iter().rev().for_each(|tile| load.offer(tile));
         assert!(!load.water().is_empty(), "the Snake River");
-        assert_eq!(load.water(), of(&tiles[1..]));
+        assert!(load.water().into_iter().eq(&of(&tiles[1..])));
         load.restart();
         assert!(load.water().is_empty());
         tiles.iter().rev().for_each(|tile| load.offer(tile));
         load.restart();
-        assert_eq!(load.water(), of(&tiles), "a made layout's stays");
+        assert!(load.water().into_iter().eq(&of(&tiles)), "a made layout's stays");
     }
 
     /// The review of 503fe530, item 2: a tile that doesn't come takes only its own buildings with it.

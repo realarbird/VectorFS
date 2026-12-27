@@ -2394,7 +2394,8 @@ emission_profile = "hangar"
         };
         // Where each fixture stands, along and across, in tenths of a metre.
         let kit = |water: &[WaterOutline]| -> Vec<(String, [i64; 2])> {
-            let layout = procedural_kit(&airport, None, Near { buildings: &[], water }, true);
+            let water: Vec<_> = water.iter().collect();
+            let layout = procedural_kit(&airport, None, Near { buildings: &[], water: &water }, true);
             let place = |s: &StructureSpec| {
                 let at = frame.project_geodetic(s.lat_deg.unwrap() * DEG, s.lon_deg.unwrap() * DEG);
                 (s.id.clone(), [at.0, at.1].map(|m| (10.0 * m).round() as i64))

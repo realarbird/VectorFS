@@ -73,7 +73,7 @@ pub struct WaterOutline {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Near<'a> {
     pub buildings: &'a [BuildingFootprint],
-    pub water: &'a [WaterOutline],
+    pub water: &'a [&'a WaterOutline],
 }
 
 impl<'a> Near<'a> {
@@ -995,7 +995,7 @@ mod tests {
             WaterOutline { rings: vec![ring(900.0, 134), ring(500.0, 34)] },
             WaterOutline { rings: vec![ring(100.0, 18)] },
         ];
-        let near = Near { buildings: &[], water: &water };
+        let near = Near { buildings: &[], water: &water.each_ref() };
         obstacles = ProjectedObstacles::build(&airport, None, near).unwrap().1;
         let project = |&(lat, lon): &(f64, f64)| obstacles.project(lat, lon);
         let pieces = water.each_ref().map(|piece| {
@@ -1036,7 +1036,7 @@ mod tests {
             };
             let mut dry = of(Near::default());
             dry.retain(|(id, _)| id.starts_with(MAPPED_WINDSOCK));
-            assert_eq!(of(Near { buildings: &[], water: &sea }), dry, "{}", airport.icao);
+            assert_eq!(of(Near { buildings: &[], water: &sea.each_ref() }), dry, "{}", airport.icao);
             stand += dry.len();
         }
         assert!(stand > 1_000, "{stand}");
