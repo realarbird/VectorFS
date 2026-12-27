@@ -162,7 +162,7 @@ fn f1_finite(d: &StripAerodynamicsDefinition) -> Checked {
     numbers.extend(d.propwash.hub_m);
     numbers.push(d.propwash.edge_band_m);
     numbers.push(d.lag.minimum_airspeed_mps);
-    numbers.extend([d.propeller.thrust_factor, d.propeller.power_factor]);
+    numbers.extend([d.propeller.thrust_factor, d.propeller.power_factor, d.propeller.standing_thrust_factor]);
     refuse(!numbers.iter().all(|x| x.is_finite()), "strip definition F1: a number isn't finite")
 }
 
@@ -597,7 +597,9 @@ fn n2_minimum_airspeed(d: &StripAerodynamicsDefinition) -> Checked {
 fn t1_propeller(d: &StripAerodynamicsDefinition) -> Checked {
     let bad = |x: f64| !(0.5..=2.0).contains(&x);
     refuse(
-        bad(d.propeller.thrust_factor) || bad(d.propeller.power_factor),
+        bad(d.propeller.thrust_factor)
+            || bad(d.propeller.power_factor)
+            || bad(d.propeller.standing_thrust_factor),
         "strip definition T1: a propeller factor is out of bounds",
     )
 }

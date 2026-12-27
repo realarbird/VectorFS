@@ -94,9 +94,13 @@ fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-/// The model's digest: the strip definition, the aircraft and the propeller's factors, as JSON.
+/// The model's digest: the strip definition, the aircraft and the propeller's factors, as JSON. The
+/// standing thrust's isn't the air file's to set, and it's left out at 1, as it is in a definition.
 fn model_digest(h: &Harness) -> String {
-    sha256(&serde_json::to_vec(&(&h.d, &h.a, h.propeller)).expect("the model encodes"))
+    let p = h.propeller;
+    let mut factors = vec![p.thrust_factor, p.power_factor];
+    factors.extend((p.standing_thrust_factor != 1.0).then_some(p.standing_thrust_factor));
+    sha256(&serde_json::to_vec(&(&h.d, &h.a, factors)).expect("the model encodes"))
 }
 
 /// The harness a file's text gives, if its SHA-256 is `pinned` and it isn't the estimates'
@@ -295,8 +299,11 @@ fn c2_a_file_of_the_estimates_is_the_trainer_s_harness() {
     let (h, t) = (overlaid(trainer(), &p).expect("the overlay"), the_harness());
     let json = |h: &Harness| serde_json::to_string(&(&h.d, &h.a)).expect("the definitions encode");
     assert_eq!(json(&h), json(&t));
-    assert_eq!(h.propeller.map(f64::to_bits), t.propeller.map(f64::to_bits));
+    assert_eq!(h.propeller, t.propeller);
     assert_eq!(model_digest(&h), model_digest(&t));
+    let mut other = overlaid(trainer(), &p).expect("the overlay");
+    other.propeller.standing_thrust_factor = 1.4;
+    assert_ne!(model_digest(&other), model_digest(&t));
     // Gate V's ground trainer has the trainer's engine losses, which its body gives it.
     let losses = |a: &vfs_core::types::AircraftDefinition| serde_json::to_string(&a.engine_loss).unwrap();
     assert_eq!(losses(&trainer_m7_ground()), losses(&trainer()));

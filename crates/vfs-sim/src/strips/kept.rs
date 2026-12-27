@@ -106,7 +106,7 @@ fn same_definition(a: &StripAerodynamicsDefinition, b: &StripAerodynamicsDefinit
     let StallWarningDefinition { surface, span_station_m, margin_rad } = stall_warning;
     let PropwashDefinition { hub_m, edge_band_m } = propwash;
     let LagDefinition { minimum_airspeed_mps } = lag;
-    let PropellerFactorsDefinition { thrust_factor, power_factor } = propeller;
+    let PropellerFactorsDefinition { thrust_factor, power_factor, standing_thrust_factor } = propeller;
     same_each(surfaces, &b.surfaces, same_surface)
         && same_each(polars, &b.polars, same_polar)
         && same(*drag_area_m2, b.body.drag_area_m2)
@@ -129,6 +129,7 @@ fn same_definition(a: &StripAerodynamicsDefinition, b: &StripAerodynamicsDefinit
         && same(*minimum_airspeed_mps, b.lag.minimum_airspeed_mps)
         && same(*thrust_factor, b.propeller.thrust_factor)
         && same(*power_factor, b.propeller.power_factor)
+        && same(*standing_thrust_factor, b.propeller.standing_thrust_factor)
 }
 
 fn same_surface(a: &LiftingSurfaceDefinition, b: &LiftingSurfaceDefinition) -> bool {
