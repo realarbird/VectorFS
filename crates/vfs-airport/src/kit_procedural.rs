@@ -7,6 +7,9 @@
 //! by its longest runway, and a lit one a rotating beacon (`common_beacon_tower.glb`). Neither is
 //! at the featured table airports, so each changes once in its own reviewed Step 6c.
 
+use std::cell::OnceCell;
+use std::ops::Range;
+
 use vfs_core::math::DEG;
 use vfs_world::airports::{Airport, metres_per_radian};
 use vfs_world::pavement::{Apron, PavementLayout, Taxiway};
@@ -69,17 +72,79 @@ pub struct WaterOutline {
     pub rings: Vec<Vec<(f64, f64)>>,
 }
 
-/// What the airport's settled tiles have near it besides its pavement.
+/// The box round some outlines: its least and its greatest latitude and longitude, radians.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct GeoBox {
+    low: (f64, f64),
+    high: (f64, f64),
+}
+
+impl GeoBox {
+    /// A coordinate that's no number is in no box: comparing leaves it out by itself, and is quicker than
+    /// `f64::min`. A tile has thousands of corners.
+    fn round<'a>(rings: impl Iterator<Item = &'a Vec<(f64, f64)>>) -> Self {
+        let (mut low, mut high) = ((f64::INFINITY, f64::INFINITY), (f64::NEG_INFINITY, f64::NEG_INFINITY));
+        for ring in rings {
+            for &(lat, lon) in ring {
+                low = (if lat < low.0 { lat } else { low.0 }, if lon < low.1 { lon } else { low.1 });
+                high = (if lat > high.0 { lat } else { high.0 }, if lon > high.1 { lon } else { high.1 });
+            }
+        }
+        Self { low, high }
+    }
+
+    fn of_buildings(buildings: &[BuildingFootprint]) -> Self {
+        Self::round(buildings.iter().map(|b| &b.ring))
+    }
+
+    fn of_water<'a>(water: impl Iterator<Item = &'a WaterOutline>) -> Self {
+        Self::round(water.flat_map(|w| &w.rings))
+    }
+}
+
+/// What one map tile has near an airport, with the box round its buildings and the one round its water.
+/// They're made as the tile comes, so that the frame that starts a flight only looks at the tiles near
+/// the places it tries (docs/design/m8-start-frame.md).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NearTile {
+    buildings: Vec<BuildingFootprint>,
+    water: Vec<WaterOutline>,
+    built: GeoBox,
+    wet: GeoBox,
+}
+
+impl NearTile {
+    pub fn new(buildings: Vec<BuildingFootprint>, water: Vec<WaterOutline>) -> Self {
+        let (built, wet) = (GeoBox::of_buildings(&buildings), GeoBox::of_water(water.iter()));
+        Self { buildings, water, built, wet }
+    }
+
+    pub fn buildings(&self) -> &[BuildingFootprint] {
+        &self.buildings
+    }
+
+    pub fn water(&self) -> &[WaterOutline] {
+        &self.water
+    }
+}
+
+/// What the airport's settled tiles have near it besides its pavement: whole tiles, or outlines by
+/// themselves.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Near<'a> {
     pub buildings: &'a [BuildingFootprint],
     pub water: &'a [&'a WaterOutline],
+    pub tiles: &'a [&'a NearTile],
 }
 
 impl<'a> Near<'a> {
     /// Buildings, and no water known.
     pub fn buildings(buildings: &'a [BuildingFootprint]) -> Self {
-        Self { buildings, water: &[] }
+        Self { buildings, ..Self::default() }
+    }
+
+    pub fn tiles(tiles: &'a [&'a NearTile]) -> Self {
+        Self { tiles, ..Self::default() }
     }
 }
 
@@ -250,15 +315,24 @@ impl Bounds {
             }
         }
         let centre = [0, 1].map(|axis| 0.5 * (low[axis] + high[axis]));
-        let radius = points.map(|p| (p[0] - centre[0]).hypot(p[1] - centre[1])).fold(0.0, f64::max);
+        let squared = |p: &[f64; 2]| (p[0] - centre[0]).powi(2) + (p[1] - centre[1]).powi(2);
+        let radius = points.map(squared).fold(0.0, f64::max).sqrt();
         Self { centre, radius }
+    }
+
+    fn between_centres(&self, other: &Self) -> f64 {
+        (self.centre[0] - other.centre[0]).hypot(self.centre[1] - other.centre[1])
     }
 
     /// Whether nothing in this circle, widened by `margin`, is as near to anything in `other` as `d`.
     /// Rounding is a millionth of the millimetre allowed for it.
     fn farther_than(&self, other: &Self, margin: f64, d: f64) -> bool {
-        let apart = (self.centre[0] - other.centre[0]).hypot(self.centre[1] - other.centre[1]);
-        apart - self.radius - other.radius - margin > d + 1e-3
+        self.between_centres(other) - self.radius - other.radius - margin > d + 1e-3
+    }
+
+    /// No less than how far what's in this circle is from what's in `other`.
+    fn at_most_from(&self, other: &Self) -> f64 {
+        self.between_centres(other) + self.radius + other.radius
     }
 }
 
@@ -274,19 +348,51 @@ struct ProjectedCorridor {
     half_width_m: f64,
 }
 
-struct ProjectedObstacles {
+/// Outlines that came together, and the box round them on the plane. They're projected when a place near
+/// them is first asked about: a city's airport has tens of thousands, and most are near none.
+struct Group<S, P> {
+    low: [f64; 2],
+    high: [f64; 2],
+    source: S,
+    projected: OnceCell<P>,
+}
+
+impl<S, P> Group<S, P> {
+    /// No more than how far anything in it is from anything in `around`, metres.
+    fn apart(&self, around: &Bounds) -> f64 {
+        let [x, z] = [0, 1].map(|axis| {
+            let at = around.centre[axis];
+            (self.low[axis] - at).max(at - self.high[axis]).max(0.0)
+        });
+        x.hypot(z) - around.radius
+    }
+}
+
+/// Buildings' closed rings, one after another, with the circle round each. A list for each ring would take
+/// longer to make and to free than all that's done with it.
+#[derive(Default)]
+struct Buildings {
+    corners: Vec<[f64; 2]>,
+    rings: Vec<(Bounds, Range<usize>)>,
+}
+
+impl Buildings {
+    fn iter(&self) -> impl Iterator<Item = (&Bounds, &[[f64; 2]])> {
+        self.rings.iter().map(|(bounds, ring)| (bounds, &self.corners[ring.clone()]))
+    }
+}
+
+struct ProjectedObstacles<'a> {
     origin_lat_rad: f64,
     origin_lon_rad: f64,
     metres_lat: f64,
     metres_lon: f64,
     runways: Vec<ProjectedRunway>,
     corridors: Vec<ProjectedCorridor>,
-    /// Each apron's rings, and each building's: tens of thousands of them round a city's airport,
-    /// tried against every place a fixture might go.
     aprons: Vec<(Bounds, Vec<Vec<[f64; 2]>>)>,
-    buildings: Vec<(Bounds, Vec<[f64; 2]>)>,
-    /// Each piece of water, as the shores round it and round the land in it.
-    water: Vec<Vec<Shore>>,
+    buildings: Vec<Group<&'a [BuildingFootprint], Buildings>>,
+    /// Each piece of water is the shores round it and round the land in it.
+    water: Vec<Group<Vec<&'a WaterOutline>, Vec<Vec<Shore>>>>,
 }
 
 /// A few edges of a shore in a row, and the box round them. The sea has thousands, and each place a fixture
@@ -312,11 +418,11 @@ impl Shore {
     }
 }
 
-impl ProjectedObstacles {
+impl<'a> ProjectedObstacles<'a> {
     fn build(
         airport: &Airport,
         pavement: Option<PavementObstacles<'_>>,
-        near: Near<'_>,
+        near: Near<'a>,
     ) -> Option<(RunwayFrame, Self)> {
         let (primary_frame, _, _) = primary_runway_frame(airport)?;
         let origin_lat_rad = primary_frame.mid_lat_rad;
@@ -376,39 +482,64 @@ impl ProjectedObstacles {
             }
         }
 
-        let mut projected_buildings = Vec::new();
-        for bld in near.buildings {
-            let closed = close_ring_projected(bld.ring.iter().map(|&(lat, lon)| project(lat, lon)));
-            if closed.len() >= 4 {
-                projected_buildings.push((Bounds::of(closed.iter()), closed));
+        let mut obstacles = Self {
+            origin_lat_rad,
+            origin_lon_rad,
+            metres_lat,
+            metres_lon,
+            runways,
+            corridors,
+            aprons,
+            buildings: Vec::new(),
+            water: Vec::new(),
+        };
+        let tiles = near.tiles.iter();
+        let built = tiles.clone().map(|tile| (tile.buildings(), tile.built));
+        let loose = (near.buildings, GeoBox::of_buildings(near.buildings));
+        let built = built.chain([loose]).filter(|(buildings, _)| !buildings.is_empty());
+        obstacles.buildings = built.map(|(buildings, round)| obstacles.group(buildings, round)).collect();
+        let wet = tiles.map(|tile| (tile.water().iter().collect::<Vec<_>>(), tile.wet));
+        let loose = (near.water.to_vec(), GeoBox::of_water(near.water.iter().copied()));
+        let wet = wet.chain([loose]).filter(|(water, _)| !water.is_empty());
+        obstacles.water = wet.map(|(water, round)| obstacles.group(water, round)).collect();
+        Some((primary_frame, obstacles))
+    }
+
+    /// Projecting keeps the order of two latitudes or longitudes, so the box round what's projected is
+    /// the box projected.
+    fn group<S, P>(&self, source: S, round: GeoBox) -> Group<S, P> {
+        let [low, high] = [round.low, round.high].map(|(lat, lon)| self.project(lat, lon));
+        Group { low, high, source, projected: OnceCell::new() }
+    }
+
+    fn closed(&self, ring: &[(f64, f64)]) -> Vec<[f64; 2]> {
+        close_ring_projected(ring.iter().map(|&(lat, lon)| self.project(lat, lon)))
+    }
+
+    fn buildings_in<'g>(&self, group: &'g Group<&[BuildingFootprint], Buildings>) -> &'g Buildings {
+        group.projected.get_or_init(|| {
+            let mut made = Buildings::default();
+            for building in group.source {
+                let ring = building.ring.iter().map(|&(lat, lon)| self.project(lat, lon));
+                let ring = close_ring_onto(&mut made.corners, ring);
+                if ring.len() >= 4 {
+                    made.rings.push((Bounds::of(made.corners[ring.clone()].iter()), ring));
+                }
             }
-        }
+            made
+        })
+    }
 
-        let mut water = Vec::new();
-        for piece in near.water {
-            let mut rings = piece
-                .rings
-                .iter()
-                .map(|ring| close_ring_projected(ring.iter().map(|&(lat, lon)| project(lat, lon))));
-            let Some(outline) = rings.next().filter(|outline| !outline.is_empty()) else { continue };
-            let shores = std::iter::once(outline).chain(rings);
-            water.push(shores.flat_map(|ring| Shore::along(&ring).collect::<Vec<_>>()).collect());
-        }
-
-        Some((
-            primary_frame,
-            Self {
-                origin_lat_rad,
-                origin_lon_rad,
-                metres_lat,
-                metres_lon,
-                runways,
-                corridors,
-                aprons,
-                buildings: projected_buildings,
-                water,
-            },
-        ))
+    fn water_in<'g>(&self, group: &'g Group<Vec<&WaterOutline>, Vec<Vec<Shore>>>) -> &'g [Vec<Shore>] {
+        group.projected.get_or_init(|| {
+            let shores = |piece: &&WaterOutline| {
+                let mut rings = piece.rings.iter().map(|ring| self.closed(ring));
+                let outline = rings.next().filter(|outline| !outline.is_empty())?;
+                let shores = std::iter::once(outline).chain(rings);
+                Some(shores.flat_map(|ring| Shore::along(&ring).collect::<Vec<_>>()).collect())
+            };
+            group.source.iter().filter_map(shores).collect()
+        })
     }
 
     fn project(&self, lat_rad: f64, lon_rad: f64) -> [f64; 2] {
@@ -461,10 +592,21 @@ impl ProjectedObstacles {
 
     fn min_building_clearance(&self, quad: &[[f64; 2]; 4]) -> f64 {
         let around = Bounds::of(quad.iter());
+        let mut groups: Vec<_> = self.buildings.iter().map(|group| (group.apart(&around), group)).collect();
+        groups.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut min_d = f64::INFINITY;
-        for (bounds, ring) in &self.buildings {
-            if !bounds.farther_than(&around, 0.0, min_d) {
-                min_d = min_d.min(quad_to_polygon_clearance(quad, ring));
+        for (apart, group) in groups {
+            // As `farther_than` allows for rounding. The groups after this one are farther still.
+            if apart > min_d + 1e-3 {
+                break;
+            }
+            let buildings = self.buildings_in(group);
+            // The nearest is no farther than this, so whatever's farther needn't be measured to.
+            let enough = buildings.iter().map(|(b, _)| b.at_most_from(&around)).fold(min_d, f64::min);
+            for (bounds, ring) in buildings.iter() {
+                if !bounds.farther_than(&around, 0.0, min_d.min(enough)) {
+                    min_d = min_d.min(quad_to_polygon_clearance(quad, ring));
+                }
             }
         }
         min_d
@@ -476,7 +618,11 @@ impl ProjectedObstacles {
         let reach = around.radius + FIXTURE_WATER_CLEARANCE_M;
         let [west, south] = around.centre.map(|c| c - reach);
         let [east, north] = around.centre.map(|c| c + reach);
-        !self.water.iter().any(|piece| {
+        // Water whose box ends short of here is neither near nor round it.
+        let near = |group: &&Group<_, _>| {
+            group.low[0] <= east && group.high[0] >= west && group.low[1] <= north && group.high[1] >= south
+        };
+        !self.water.iter().filter(near).flat_map(|group| self.water_in(group)).any(|piece| {
             // With no shore near, all of the footprint is in this water or none of it is: as many shores
             // cross the line east from its middle as say so. One north, south or west of it can't.
             let mut inside = false;
@@ -497,14 +643,21 @@ impl ProjectedObstacles {
 }
 
 fn close_ring_projected(iter: impl Iterator<Item = [f64; 2]>) -> Vec<[f64; 2]> {
-    let mut ring: Vec<[f64; 2]> = iter.filter(|p| p[0].is_finite() && p[1].is_finite()).collect();
-    if ring.len() < 3 {
-        return Vec::new();
-    }
-    if ring.first() != ring.last() {
-        ring.push(ring[0]);
-    }
+    let mut ring = Vec::new();
+    close_ring_onto(&mut ring, iter);
     ring
+}
+
+/// Puts a ring's points after those in `points`, closed, and returns where they are. Under three make none.
+fn close_ring_onto(points: &mut Vec<[f64; 2]>, iter: impl Iterator<Item = [f64; 2]>) -> Range<usize> {
+    let from = points.len();
+    points.extend(iter.filter(|p| p[0].is_finite() && p[1].is_finite()));
+    if points.len() < from + 3 {
+        points.truncate(from);
+    } else if points[from] != points[points.len() - 1] {
+        points.push(points[from]);
+    }
+    from..points.len()
 }
 
 /// A mapped windsock where it stands, or `None` where that's on a runway or its shoulder, on a
@@ -995,7 +1148,7 @@ mod tests {
             WaterOutline { rings: vec![ring(900.0, 134), ring(500.0, 34)] },
             WaterOutline { rings: vec![ring(100.0, 18)] },
         ];
-        let near = Near { buildings: &[], water: &water.each_ref() };
+        let near = Near { water: &water.each_ref(), ..Near::default() };
         obstacles = ProjectedObstacles::build(&airport, None, near).unwrap().1;
         let project = |&(lat, lon): &(f64, f64)| obstacles.project(lat, lon);
         let pieces = water.each_ref().map(|piece| {
@@ -1036,7 +1189,7 @@ mod tests {
             };
             let mut dry = of(Near::default());
             dry.retain(|(id, _)| id.starts_with(MAPPED_WINDSOCK));
-            assert_eq!(of(Near { buildings: &[], water: &sea.each_ref() }), dry, "{}", airport.icao);
+            assert_eq!(of(Near { water: &sea.each_ref(), ..Near::default() }), dry, "{}", airport.icao);
             stand += dry.len();
         }
         assert!(stand > 1_000, "{stand}");
@@ -1097,13 +1250,15 @@ mod tests {
         let pavement = PavementObstacles { taxiways: &taxiways, aprons: &aprons };
         let (_, all) =
             ProjectedObstacles::build(&airport, Some(pavement), Near::buildings(&buildings)).unwrap();
-        assert_eq!((all.corridors.len(), all.aprons.len(), all.buildings.len()), (60, 20, 3_000));
+        let projected: Vec<_> =
+            all.buildings.iter().flat_map(|group| all.buildings_in(group).iter()).collect();
+        assert_eq!((all.corridors.len(), all.aprons.len(), projected.len()), (60, 20, 3_000));
 
         let (mut touching, mut clear) = (0, 0);
         for _ in 0..400 {
             let spot = shape(1, 0.0)[0];
             let quad = all.candidate_quad(spot[0], spot[1], 0.7, 6.0, 4.2);
-            let building = (all.buildings.iter())
+            let building = (projected.iter())
                 .map(|(_, ring)| quad_to_polygon_clearance(&quad, ring))
                 .fold(f64::INFINITY, f64::min);
             assert_eq!(all.min_building_clearance(&quad).to_bits(), building.to_bits());
@@ -1120,5 +1275,135 @@ mod tests {
             }
         }
         assert!(touching > 20 && clear > 200, "{touching} touching, {clear} clear");
+    }
+
+    /// Gate SF6 of m8-start-frame.md. The tiles' boxes only save work: every distance is the one found by
+    /// measuring to every outline of every tile, and a place is wet or dry as they all say. Outlines run
+    /// over their tiles' edges, and some water is all round a place with no shore near.
+    #[test]
+    fn skipping_the_tiles_that_are_far_changes_nothing() {
+        let airport =
+            Airport { icao: "TEST".to_owned(), ..vfs_world::airports::find_airport("KBOS").unwrap() };
+        let (_, plane) = ProjectedObstacles::build(&airport, None, Near::default()).unwrap();
+        let geodetic = |[x, z]: [f64; 2]| {
+            (plane.origin_lat_rad + z / plane.metres_lat, plane.origin_lon_rad + x / plane.metres_lon)
+        };
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut random = |low: f64, high: f64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            low + (high - low) * (seed >> 11) as f64 / (1_u64 << 53) as f64
+        };
+        const SIDE: f64 = 800.0;
+        let mut ring = |centre: [f64; 2], corners: u32, size: f64| -> Vec<(f64, f64)> {
+            let at = |i: u32| {
+                let out = size * random(0.7, 1.0);
+                let (sin, cos) = (f64::from(i) * std::f64::consts::TAU / f64::from(corners)).sin_cos();
+                geodetic([centre[0] + out * cos, centre[1] + out * sin])
+            };
+            (0..corners).map(at).collect()
+        };
+        // A building round three sides of a yard, whose middle is in none of it, and a shed in the yard.
+        let yard = |[x, z]: [f64; 2]| {
+            let round = |out: f64, i: i32| {
+                let (sin, cos) = (f64::from(i) * std::f64::consts::TAU / 24.0).sin_cos();
+                geodetic([x + out * cos, z + out * sin])
+            };
+            let walls = (2..=22).map(|i| round(75.0, i)).chain((2..=22).rev().map(|i| round(65.0, i)));
+            let shed = [[30.0, 0.0], [36.0, 0.0], [36.0, 4.0]].map(|[a, b]| geodetic([x + a, z + b]));
+            [walls.collect(), shed.to_vec()].map(|ring| BuildingFootprint { ring })
+        };
+        let mut yards = Vec::new();
+        let tiles: Vec<_> = (0..30_u32)
+            .map(|i| {
+                // Not in the order of how near they are to anything.
+                let i = i * 7 % 30;
+                let corner = [f64::from(i % 6) - 3.0, f64::from(i / 6) - 2.5].map(|v| v * SIDE);
+                let spot = |i: u32| {
+                    [
+                        corner[0] + f64::from(i * 37 % 100) * SIDE / 100.0,
+                        corner[1] + f64::from(i) * SIDE / 40.0,
+                    ]
+                };
+                // Three tiles have no buildings, and three have yards alone.
+                let buildings: Vec<_> = match i % 10 {
+                    4 => vec![],
+                    9 => {
+                        let middles = (0..8).map(|n| spot(5 * n));
+                        yards.extend(middles.clone());
+                        middles.flat_map(yard).collect()
+                    }
+                    _ => (0..40).map(|n| BuildingFootprint { ring: ring(spot(n), 5, 30.0) }).collect(),
+                };
+                let water = match i % 3 {
+                    0 => vec![],
+                    1 => (0..4).map(|n| WaterOutline { rings: vec![ring(spot(9 * n), 9, 60.0)] }).collect(),
+                    _ => {
+                        let middle = corner.map(|v| v + 0.5 * SIDE);
+                        vec![WaterOutline { rings: vec![ring(middle, 60, 480.0), ring(middle, 20, 90.0)] }]
+                    }
+                };
+                NearTile::new(buildings, water)
+            })
+            .collect();
+        let near: Vec<_> = tiles.iter().collect();
+        let build = || ProjectedObstacles::build(&airport, None, Near::tiles(&near)).unwrap().1;
+        let all = build();
+        let buildings: Vec<_> =
+            tiles.iter().flat_map(|t| &t.buildings).map(|b| all.closed(&b.ring)).collect();
+        let water: Vec<Vec<_>> = (tiles.iter().flat_map(|t| &t.water))
+            .map(|w| w.rings.iter().map(|ring| all.closed(ring)).collect())
+            .collect();
+        let round = |corners: &mut dyn Iterator<Item = [f64; 2]>| {
+            corners.fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(low, high), p| {
+                ([0, 1].map(|i| low[i].min(p[i])), [0, 1].map(|i| high[i].max(p[i])))
+            })
+        };
+        let of_all = build();
+        for group in &of_all.buildings {
+            let corners = &of_all.buildings_in(group).corners;
+            assert_eq!((group.low, group.high), round(&mut corners.iter().copied()));
+        }
+        for group in &of_all.water {
+            let shores = of_all.water_in(group).iter().flatten();
+            assert_eq!((group.low, group.high), round(&mut shores.flat_map(|s| &s.points).copied()));
+        }
+        let taken = |of: &ProjectedObstacles<'_>| {
+            let buildings = of.buildings.iter().filter(|group| group.projected.get().is_some()).count();
+            (buildings, of.water.iter().filter(|group| group.projected.get().is_some()).count())
+        };
+
+        let (mut wet, mut dry, mut far_from_shore) = (0, 0, 0);
+        // Places all over, and one in the middle of each yard.
+        let all_over = (-24..=24)
+            .flat_map(|i| (-20..=20).map(move |j| [103.4 * f64::from(i), 103.4 * f64::from(j)]))
+            .chain(yards);
+        for [x, z] in all_over {
+            let quad = [[x, z], [x + 5.0, z + 3.0], [x + 2.0, z + 8.0], [x - 3.0, z + 5.0]];
+            let nearest = buildings
+                .iter()
+                .map(|ring| quad_to_polygon_clearance(&quad, ring))
+                .fold(f64::INFINITY, f64::min);
+            assert_eq!(all.min_building_clearance(&quad).to_bits(), nearest.to_bits(), "at {x}, {z}");
+            let off = |rings: &Vec<_>| quad_to_multipolygon_clearance(&quad, rings);
+            let is_dry = water.iter().all(|rings| off(rings) >= FIXTURE_WATER_CLEARANCE_M);
+            assert_eq!(all.is_dry(&quad), is_dry, "at {x}, {z}");
+            let shore = (water.iter().flatten().flat_map(|ring| ring.windows(2)))
+                .map(|e| segment_to_quad_distance(e[0], e[1], &quad))
+                .fold(f64::INFINITY, f64::min);
+            far_from_shore += usize::from(!is_dry && shore > 50.0);
+            *if is_dry { &mut dry } else { &mut wet } += 1;
+        }
+        assert!(wet > 300 && dry > 300 && far_from_shore > 150, "{wet}, {dry}, {far_from_shore}");
+        assert_eq!(taken(&all), (all.buildings.len(), all.water.len()));
+
+        // One place asks about the tiles near it alone.
+        let one = build();
+        let quad = [[0.0, 0.0], [5.0, 3.0], [2.0, 8.0], [-3.0, 5.0]];
+        assert_eq!(one.min_building_clearance(&quad).to_bits(), all.min_building_clearance(&quad).to_bits());
+        assert_eq!(one.is_dry(&quad), all.is_dry(&quad));
+        let (built, wet) = taken(&one);
+        assert!(built <= 4 && wet <= 4, "{built} and {wet} of {}", tiles.len());
     }
 }
