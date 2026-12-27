@@ -497,8 +497,8 @@ impl SurfaceSnapshot {
         hasher.finish()
     }
     /// As if the app had no map of dry ground, which is how it was before (docs/design/m8-below-sea-level.md).
-    #[cfg(test)]
-    pub(crate) fn without_dry_ground(&self) -> Self {
+    #[cfg(any(test, feature = "without-dry-ground"))]
+    pub fn without_dry_ground(&self) -> Self {
         Self { dry: BTreeMap::new(), ..self.clone() }
     }
     /// Whether the app's map says the ground is dry there, on a resident contact tile.
