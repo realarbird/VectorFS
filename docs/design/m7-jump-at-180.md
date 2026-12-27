@@ -1,6 +1,6 @@
 # M7: the solver's jump when the air comes from straight behind
 
-By Claude2, 25 December 2026, by the lead's word. **Status: repair A is chosen, by the lead, and only a test build has it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A's own shape matters too, by up to 51 N on the tail (run 204). Gate J1b, on the spins, is flown (runs 231 to 233) and fails by its own rule: two of six flat spins turn over 15% faster on A. The lead has seen that and A stands ("The lead's ruling", at the end), on one condition: J1b is flown again with the section past 90° in.**
+By Claude2, 25 December 2026, by the lead's word. **Status: repair A is in the solver since 27 December (`c0dcfaa5`), approved by Antigravity, and its gates have run again as it ships (the last section).** *Before that:* **it was chosen by the lead, and only a test build had it. The jump is measured (runs 189 to 191, and 196 from a settled stand) and has to be repaired. A and B have both passed gates J1 to J6 (runs 198 to 201). B is out, because past 90° its surfaces push harder than their own sections (run 202). A's own shape matters too, by up to 51 N on the tail (run 204). Gate J1b, on the spins, is flown (runs 231 to 233) and fails by its own rule: two of six flat spins turn over 15% faster on A. The lead has seen that and A stands ("The lead's ruling", at the end), on one condition: J1b is flown again with the section past 90° in.**
 
 **What A is:** past 90° both limits on the lift line are multiplied by sin² of the angle, so they meet at 0 at 180°. **Its known fault:** past 90° the wing's wake still reaches the tail with the wrong sign. At 135° in 25 kt it takes 43 N of the tail's 483, where a little should be added. **Its sin² has no source, and the tail feels the choice:** with |sin| or sin⁴ instead, the tail's push at 135° changes by 41 or 51 N of 439. It was chosen to end the jump. **And in six flat spins A turns 1 to 4% faster than having no wake past 90° at all, which has no explanation.** None of the choosing was blind, the ruling on J1b with it.
 
@@ -562,3 +562,35 @@ And one number that wasn't there before: in how many of J1's states past 90° th
 4. **No standing test changes its verdict,** the recorded digests of gate W and the second revision among them. The corpus is the same.
 
 **If a verdict changes** I stop and tell the lead, and nothing is moved to mend it.
+
+### As run (runs 287 to 290, 27 December)
+
+The code is `c0dcfaa5`. 287 to 289 are one program built on it. 290's lib tests are that program too, and its other tests are built on `47df641e`, which adds only test code. Each output was committed before I read it.
+
+**Every verdict stands, and no printed number moves.**
+
+| | |
+| --- | --- |
+| **J1**, in front nothing moves | Passes: 20,302 states with all their air ahead, none moved by a bit |
+| **J2**, finite and one answer | Passes |
+| **J3**, no steps | Passes: 0. **J5**, the solver as it was: 611, line for line as in run 200 |
+| **R7**, 15 to 25 kt | Passes |
+| **J4**, the mirror | Passes |
+| **J6**, the cost (run 289) | Passes: the median within 1% of the solver's before, and the 99th percentile −2 to +3% |
+| **J1b**, the flat spins | As before, two of six over 15%. **Recorded as failed** |
+| **S8**, a rough 40 kt from 150° on version 1 | 1.88° where today's is 0.0. **Recorded as failed** |
+| **ST4**, the same on version 2 | 3.26° where today's is 0.4. **Recorded as failed** |
+| The whole suite and the corpus (run 290) | 627 pass, none fails. 8,715 checkpoints, `821a53d7…a3a99e3`, the same to the bit |
+
+**Which numbers move, of the runs before:**
+- **Runs 198, 202, 267 and the wake tables of run 200:** none.
+- **Run 232, the spins:** six digests of the final state, spins P3, P7 and P8 on two of its three airplanes, the ones whose spins turn flat. So their last bits differ. Every number printed for them is the same: turns, times and angles.
+- **Run 204:** one +0.0 became −0.0, in a shape that was only tried.
+- **The two sines alone:** of 1,824 states past 90°, 266 have other bits (one in seven), by 3 parts in 10¹⁶ at most.
+
+**Predictions:** all four right. In the third I'd allowed for a last digit in J1b's spins or a roll in rough wind, and not even that moved.
+
+**What stays true of A, and ships with it:**
+- Its sin² has no source, and the tail feels the choice (run 204).
+- Past 90° the wing's wake still reaches the tail with the wrong sign.
+- In six flat spins it turns 1 to 4% faster than having no wake past 90°, and nobody knows why.

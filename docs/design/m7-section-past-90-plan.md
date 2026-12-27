@@ -184,7 +184,7 @@ At `9d8ec75b`, committed unread as `7432c539`. Run 194's rows come out the same.
 - `VFS_SECTION=section` puts the lead's reading past 90° on every section an airplane is built with, so each gate runs as it is.
 - `VFS_SECTION=both` does that and scales the controls. Each control's turning of its strip's angle is multiplied by 1 − (1 − r) S. r is its ratio in the table above, and S goes by smoothstep from 0 at 90° to 1 at 180°.
 - **The angle in S is the oncoming air's own,** as A's is, before anything the surface itself induces. So the solve keeps its one solution. The stabilizer's trim isn't scaled.
-- `VFS_PAST_90=A` is the repair, as before.
+- `VFS_PAST_90=A` is the repair, as before. **Since 27 December it's the solver's own** (`c0dcfaa5`), so it needs no switch, and `VFS_PAST_90=before` flies without it.
 
 **The gates, each on A with both:**
 

@@ -1,0 +1,28 @@
+# SC1's counts after the counter changes (m7-stance-plan.md, "Version 2 lands"), release, one program built on commit 6852c836 and run from a copy
+
+# VFS_STANCE=1 ground::taxi::air::fit::sc1_the_slides_on_every_row
+# start: 2026-12-27T10:04:55Z
+
+running 1 test
+test ground::taxi::air::fit::sc1_the_slides_on_every_row ... SC1 | take-off, POH page iii, sea level ISA | rolls 40905f2fb994658a | 80 substeps | 120.84915904638306 N, 405e36589f2f5457
+SC1 | take-off, Fig. 5-4, 0 ft, 0 C | rolls 408d22388f2d18d3 | 72 substeps | 123.47411089214296 N, 405ede57d5361b9c
+SC1 | take-off, Fig. 5-4, 0 ft, 30 C | rolls 40924c174d3dfd63 | 86 substeps | 119.32504094396612 N, 405dd4cd78880c82
+SC1 | take-off, Fig. 5-4, 4000 ft, 0 C | rolls 4094cd5418e7d3e5 | 91 substeps | 113.32719068687695 N, 405c54f0b134ec4e
+SC1 | take-off, Fig. 5-4, 4000 ft, 20 C | rolls 40984e873bab7009 | 99 substeps | 107.81716191861699 N, 405af44c6180ffc8
+SC1 | landing, POH page iii, sea level ISA | rolls 40831e0a8fe01e0c | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 0 ft, 0 C | rolls 40822f366ea16aee | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 0 ft, 40 C | rolls 4084ad308ff7a755 | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 4000 ft, 10 C | rolls 408590f6668e9d83 | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 8000 ft, 0 C | rolls 408805d4f44e09ec | 0 substeps | 0.0 N, 0000000000000000
+SC1 | landing, Section 5 table, 8000 ft, 40 C | rolls 408b30ddd6185a06 | 0 substeps | 0.0 N, 0000000000000000
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 16.43s
+
+# exit 0, 2026-12-27T10:05:11Z
+
+# VFS_STANCE=unset ground::taxi::air::fit::sc1_the_slides_on_every_row
+# start: 2026-12-27T10:05:11Z
+
+running 1 test
+test ground::taxi::air::fit::sc1_the_slides_on_every_row ... 
