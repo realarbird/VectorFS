@@ -183,3 +183,16 @@ which isn't written at 1. So the bytes, digests and recordings of every definiti
 
 **Planted bugs, 13, all caught:** the cached model, the harness, the app, the overlay and the model's digest each leaving it out; its bounds unchecked; written at 1 too; the
 curve ending at 0.45; the curve straight; the brakes' bound without G4; G4 told as if H were held; the prior's row counted among the rolls; and G2 over its bound not a finding.
+
+## 8. The charts read a second time (Claude2, 27 December)
+
+**The two readings agree** (m7-propeller-charts.md; its numbers were committed before it opened this note). The largest difference is 0.0012, at 15° and V/nD 0.5. In section 1's sum the standing thrust is
+1.67, 1.54 and 1.38 times ours at 17.5, 18.5 and 20°, where I have 1.69, 1.56 and 1.39. **Nothing here moves for it:** the estimate stays 1.55, with its σ, bounds and shape.
+
+**What it adds for the review:**
+1. **The reports' thrust has the body's extra drag taken off,** a smooth nacelle's, and it may be set beside ours scaled at the climb, as section 1 does. On our strips' path the wash adds drag to the wing, the tail and the fin, and none to the
+   body, so our thrust has to carry the body's share too. By Report 640's own rule that share is the same at every V/nD, so scaling takes it out.
+2. **Under V/nD 0.2 the curves of Report 640 are dashed,** drawn on and not measured. Report 684 did measure at rest. It agrees at 20° and is 3% lower at 15°. So the shape between 0 and 0.2 is the report's drawing.
+3. **If the air fit put the body's share into A3 and not into A6,** G4 would be too high by 5 to 12% at the most, about its σ. Nothing points that way.
+4. **Close behind the propeller the wash is weaker,** which would raise the true standing thrust by 2% at the most.
+
