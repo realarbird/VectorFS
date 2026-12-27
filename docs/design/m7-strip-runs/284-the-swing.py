@@ -87,4 +87,5 @@ def main():
             print(f"{flight:14}{name:2}" + "".join(f"{rows[t][i]:+6.0f}" if t in rows else "     ." for t in TIMES))
 
 
-main()
+if __name__ == "__main__":
+    main()

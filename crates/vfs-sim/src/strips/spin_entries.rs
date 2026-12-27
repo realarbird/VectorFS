@@ -17,6 +17,7 @@ use crate::dynamics::PHYSICS_DT;
 
 mod at_stall;
 mod fin_upright;
+mod fitted;
 mod full_scale;
 mod inertia;
 mod no_aileron;

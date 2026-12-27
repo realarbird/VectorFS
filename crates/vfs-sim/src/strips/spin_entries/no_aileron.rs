@@ -28,18 +28,18 @@ enum Slowdown {
 
 /// One of the note's entries that this file flies: H, R, RI and HA. G is gate 7's own.
 #[derive(Clone, Copy, Debug)]
-struct Entry {
-    name: &'static str,
+pub(super) struct Entry {
+    pub(super) name: &'static str,
     start_kt: f64,
     slowdown: Slowdown,
     power: bool,
     /// From the warning to the stick's and the rudder's stops, s.
     to_full_s: f64,
     aileron: bool,
-    turns: &'static [f64],
+    pub(super) turns: &'static [f64],
 }
 
-const ENTRIES: [Entry; 4] = [
+pub(super) const ENTRIES: [Entry; 4] = [
     Entry {
         name: "H, the handbook's without the aileron",
         start_kt: 70.0,
@@ -80,7 +80,7 @@ const ENTRIES: [Entry; 4] = [
 
 /// What the 12 flights of H came to on the profile as it was on 27 December 2026. Every later change to the
 /// spins is read beside them. H, its flights and this text don't change (the note's "A test case").
-const RUN_280: &str =
+pub(super) const RUN_280: &str =
     include_str!("../../../../../docs/design/m7-strip-runs/280-spins-without-the-aileron.txt");
 
 /// The longest that full stick and rudder are held, s.
@@ -136,7 +136,18 @@ fn enter(
     side: f64,
     turns: f64,
 ) -> Result<Flown, FlightError> {
-    enter_seen(h, env, entry, (fuel, side, turns), &mut |_, _, _, _| {})
+    enter_seen(h, env, entry, (fuel, side, turns), &mut |_, _, _, _| {}, &mut |_, _, _, _| {})
+}
+
+/// [`enter`], with `look` on every tick while full stick and rudder are held and the s since they began.
+pub(super) fn enter_looked(
+    h: &Harness,
+    env: &EnvironmentSnapshot,
+    entry: &Entry,
+    flown: (f64, f64, f64),
+    look: &mut dyn FnMut(&Flight, &Controls, &Sample, f64),
+) -> Result<Flown, FlightError> {
+    enter_seen(h, env, entry, flown, &mut |_, _, _, _| {}, look)
 }
 
 /// H held for two turns, with `see` at the end of each and then at the flight's end (its turns infinite).
@@ -146,7 +157,7 @@ pub(super) fn h_seen(
     (fuel, side): (f64, f64),
     see: &mut dyn FnMut(&Flight, &Controls, &Sample, f64),
 ) -> Result<Flown, FlightError> {
-    enter_seen(h, env, &ENTRIES[0], (fuel, side, 2.0), see)
+    enter_seen(h, env, &ENTRIES[0], (fuel, side, 2.0), see, &mut |_, _, _, _| {})
 }
 
 fn enter_seen(
@@ -155,6 +166,7 @@ fn enter_seen(
     entry: &Entry,
     (fuel, side, turns): (f64, f64, f64),
     see: &mut dyn FnMut(&Flight, &Controls, &Sample, f64),
+    look: &mut dyn FnMut(&Flight, &Controls, &Sample, f64),
 ) -> Result<Flown, FlightError> {
     let one_turn = 2.0 * std::f64::consts::PI;
     let mut tick = h.scratch();
@@ -196,6 +208,7 @@ fn enter_seen(
                     started = Some(full);
                 }
                 if full >= -1e-9 {
+                    look(&engine.flight, &c, &x, full);
                     skid = skid.min(side * x.beta / DEG);
                     let was = held;
                     held += side * x.turn * PHYSICS_DT / one_turn;

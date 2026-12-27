@@ -15,13 +15,13 @@ use super::utility::{TWO_ABOARD_FUEL, loaded};
 use super::*;
 
 const GRAVITY: f64 = 9.80665;
-const PARTS: [&str; 6] = ["wing, root half", "wing, tip half", "tail", "fin", "body", "propeller"];
+pub(super) const PARTS: [&str; 6] = ["wing, root half", "wing, tip half", "tail", "fin", "body", "propeller"];
 
 /// The airframe's force and moment by [`PARTS`], N and N m, about the CG, and what makes coefficients
 /// of them: q S, the span and the chord.
-struct Air {
-    force: [Vec3; 6],
-    moment: [Vec3; 6],
+pub(super) struct Air {
+    pub(super) force: [Vec3; 6],
+    pub(super) moment: [Vec3; 6],
     qs: f64,
     span: f64,
     chord: f64,
@@ -30,7 +30,13 @@ struct Air {
 }
 
 impl Air {
-    fn at(h: &Harness, env: &EnvironmentSnapshot, s: &SimulationState, c: &Controls, d: Downwash) -> Self {
+    pub(super) fn at(
+        h: &Harness,
+        env: &EnvironmentSnapshot,
+        s: &SimulationState,
+        c: &Controls,
+        d: Downwash,
+    ) -> Self {
         let mut sc = h.scratch();
         let (f, _) = h.forces(env, s, c, d, &mut sc).expect("evaluates");
         let own = h.split(env, s, c).expect("splits");
@@ -54,12 +60,12 @@ impl Air {
         Self { force, moment, qs, span: h.a.wing_span, chord: h.a.chord, mass: f.mass, inertia: f.inertia }
     }
 
-    fn whole(by: &[Vec3; 6]) -> Vec3 {
+    pub(super) fn whole(by: &[Vec3; 6]) -> Vec3 {
         by.iter().fold([0.0; 3], |all, part| add(all, *part))
     }
 
     /// C_Y, C_l, C_m and C_n, the sideways ones its way.
-    fn coefficients(&self, force: Vec3, moment: Vec3, side: f64) -> [f64; 4] {
+    pub(super) fn coefficients(&self, force: Vec3, moment: Vec3, side: f64) -> [f64; 4] {
         let (roll, yaw) = (self.qs * self.span, self.qs * self.span);
         [
             side * force[1] / self.qs,
@@ -69,12 +75,12 @@ impl Air {
         ]
     }
 
-    fn by_part(&self, i: usize, side: f64) -> [f64; 4] {
+    pub(super) fn by_part(&self, i: usize, side: f64) -> [f64; 4] {
         self.coefficients(self.force[i], self.moment[i], side)
     }
 
     /// The moment a turn at `w` asks for to stay as it is.
-    fn asked(&self, w: Vec3) -> Vec3 {
+    pub(super) fn asked(&self, w: Vec3) -> Vec3 {
         cross(w, mat_vec(self.inertia, w))
     }
 }

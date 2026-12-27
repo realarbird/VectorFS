@@ -1,6 +1,6 @@
 # M7: entry H on the fitted air
 
-By Claude2, 27 December 2026. **Status: how it's flown and what I expect. Nothing is coded or flown.** Written before I'd seen any result of gate 7 on the fitted air. Reported only: no gate, and nothing is moved for it.
+By Claude2, 27 December 2026. **Status: approved by the lead as written, and coded (the last section). Nothing has flown.** Written before I'd seen any result of gate 7 on the fitted air. Reported only: no gate, and nothing is moved for it.
 
 **The question.** The real air fit (run 30) has moved the wing. Do the spins of run 280 change with it, and does the skid?
 
@@ -72,3 +72,13 @@ All as run 280 flew them: the same entries, loadings, recovery and rule for a sp
 | More of them stop, or sooner | Good, and still reported only. Reading 2 has to say why before anyone relies on it |
 
 **What it can't settle:** the recorded airplane's weight and CG aren't known. Its α and sideslip are its wingtip booms', with their motion taken off by a guess at where they sit.
+
+## As coded (27 December, before any flight)
+
+`spin_entries/fitted.rs` has two reports by hand, `h_for_two_turns` (run 285) and `the_other_entries` (run 286), and `285-the-swing.py` reads both with run 284's script. The air is by the lead's pin, `dc5d0738`, cherry-picked as it is.
+
+- **The estimates' flights are checked by the program itself.** Each has to have run 280's words and its rows to the letter. If one doesn't, the test fails before the fitted air has flown.
+- **What makes the swing is also printed for 82 kg to the right,** by the lead's word: the same loading stops there and not to the left.
+- **`no_aileron.rs` did change in one way.** The plan says it wouldn't. Reading 2 needs the state while full controls are held, so the flight now calls a second reader on each of those ticks. It's given the state and can't change it, and the check on run 280 covers it.
+- **The solver has repair A in it now** (`c0dcfaa5`). Run 280 was flown without it, so the check says too whether A touches H's spins.
+- **A standing test** checks that loading the airplane keeps what the fit changed: the polars, the body's drag, the propeller's two factors, the engine's losses and the warning's margin.
