@@ -1,6 +1,8 @@
 # The shared airport models in a player's copy
 
-Status: a plan with its gates, by the lead, 27 December 2026, before any code. Not reviewed. **It
+Status: a plan with its gates, by the lead, 27 December 2026, before any code. **Coded the same day**
+(`a0a3cd71`, `4dc829e5` on `claude/wizardly-heisenberg-lvugku`) and in review by Claude2; the last section
+has the results. **It
 publishes a file, so it needs the user's word,** and the user has to put the file on the release:
 a cloud session can't. It lands after the real windsocks (`5ef12704`) and the fixtures out of the
 water (`5777003f`).
@@ -69,3 +71,26 @@ name (S3), a model changed after restoring (S4), one of the two left out of the 
 1. Says yes or no.
 2. Gets the file in the chat, about 0.1 MB, and puts it on the GitHub release `cloud-handoff-2026-11-07`
    (Edit, drag the file in, Update release). I check it there by its SHA-256 before anything lands.
+
+## As run, 27 December
+
+| | |
+| --- | --- |
+| **S1** | Passes. Both models twice from the script: the same to the byte, and the ones in the pictures the user has. The validator passes |
+| **S2** | Passes: 33,385 bytes, SHA-256 `08e2aa15f7bad530e5f14373f2a33c21ca89134463ffd4a5dcd075b13030f37f`, from two builds in two folders with the files named in the other order |
+| **S3** | Passes with the real r2: its 86 files and manifest as before, the two models and their manifest beside them, no change the second time. A changed byte in the archive and a changed file on disk are both refused, with nothing written |
+| **S4** | Passes: the two files are in the Linux, macOS and Windows trees (the last two with a stand-in program). Changed or missing, the packing stops and names it |
+| **S5** | Passes. Run with nothing but its own folder, HOME and a cache of tiles, the copy never looks under `/home/user`. LaGuardia's tower and Boston's windsock are there by day, and the tower's green light by night. Without the two files it starts as before, with no warning in its log |
+| **S6** | Passes: 300 files and 302, and only the manifest differs beside them |
+| **S7** | Running on `4dc829e5` |
+
+**Planted bugs, seven, all caught in the end:** the plan's four, the files in the order they're named, the
+second manifest's files unchecked, and gzip's own time of day left in. **That last one got through at
+first:** both test archives were packed in the same second. The test gives them different times now.
+
+**A first run of S5 had no map at all,** and that was my setup: the cache's folder was a symbolic link, which
+the map cache refuses on purpose. The app then says only that the taxiways' tiles hadn't arrived.
+**Someone with a linked cache folder would see the same and not know why.** Small, not part of this.
+
+**Left:** Claude2's review, S7, the package check's own flight (gate 2 of m8-package.md) on the new tree,
+the entry in `artifacts.json`, and the user's word.

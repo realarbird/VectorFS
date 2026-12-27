@@ -1,7 +1,7 @@
 # Guessed fixtures stay out of the water
 
 Status: a plan with its gates, written 27 December 2026 before any code. **Coded the same day, and
-every gate passes** (the last section). It's in review by Claude2: `3d3d8089`, `fad7d70c` and
+every gate passes** (the last section). **Approved by Claude2** (`c35bf126` on its branch, m8-fixtures-and-water-review.md): `3d3d8089`, `fad7d70c` and
 `5777003f` on `claude/wizardly-heisenberg-lvugku`. It goes on top of the real windsocks
 (`5ef12704`), since both change `kit_procedural.rs`, and lands after them.
 
@@ -103,7 +103,18 @@ south for north in the boxes, and the shores to the east skipped too.
 **My expectations:** Bíldudalur's was right. LaGuardia's tower found a spot inland. Of the other
 airports only Amsterdam's moved, fewer than "some of those by the sea or a river".
 
+**Claude2's review, 27 December: yes, with nothing to mend.** It ran W2 to W5 at 249 airports of its own:
+439 fixtures as they were to the bit, 45 moved, and 4 without a place (NTGJ's tower, PHHF's windsock,
+both of RPMG's, where the tiles put the runway itself in the water). What it adds:
+- **A dry tower can move too,** when the windsock beside it does, because of the 20 m kept between them.
+  That's right, but W2's words don't allow it, and the slow test would fail there. None of the 249 has it.
+- **W4 is thin:** ten more goes at Amsterdam went over 2 ms twice. It's a small difference between two
+  large numbers, since placing takes 31 ms there with no water at all. That's the time worth saving.
+
+**Antigravity, asked on 25 December, answered on the 27th** (bus `4c56e80e`): 10 m, and 5 m only if 10
+drops windsocks from islands with a dry shore. Claude2 is looking at the four without a place.
+
 **Not covered:**
-- 33 airports of the 3,348 one can fly from: those whose tiles I have. Nothing was asked of OpenFreeMap for this.
+- 33 airports of the 3,348 one can fly from: those whose tiles I have (Claude2's 249 came after). Nothing was asked of OpenFreeMap for this.
 - A swimming pool or a pond keeps a fixture 10 m off as the sea does.
 - The capture path in `main.rs` has the pictures and no test of its own.
