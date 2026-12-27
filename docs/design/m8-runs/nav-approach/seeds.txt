@@ -1,0 +1,51 @@
+
+running 1 test
+test guided::gate_5_s_gusty_flights_each_with_a_seed_of_its_own has been running for over 60 seconds
+Trainer at 1887 m can't fly level at 120 kt and starts at 115
+Trainer at 1715 m can't fly level at 120 kt and starts at 115
+Trainer at 1896 m can't fly level at 120 kt and starts at 115
+Trainer 06FA 10 at 90 kt, seed 104490084: off the course, dots 0.004, off the slope, dots 0.088, off the airspeed, kt 3.630, from 200 ft as it lets go, ft 0.111
+Trainer 06FA 10 at 120 kt, seed 4179383324: off the course, dots 0.002, off the slope, dots 0.105, off the airspeed, kt 3.273, from 200 ft as it lets go, ft 0.123
+Trainer KATL 26L at 90 kt, seed 2223611638: off the course, dots 0.005, off the slope, dots 0.133, off the airspeed, kt 3.297, from 200 ft as it lets go, ft 0.139
+Trainer KATL 26L at 120 kt, seed 3956433398: off the course, dots 0.003, off the slope, dots 0.125, off the airspeed, kt 3.251, from 200 ft as it lets go, ft 0.109
+Trainer KBKX 12 at 90 kt, seed 2493633875: off the course, dots 0.004, off the slope, dots 0.156, off the airspeed, kt 3.801, from 200 ft as it lets go, ft 0.122
+Trainer KBKX 12 at 120 kt, seed 997177261: off the course, dots 0.003, off the slope, dots 0.111, off the airspeed, kt 3.601, from 200 ft as it lets go, ft 0.088
+Trainer KCEV 18 at 90 kt, seed 314161898: off the course, dots 0.005, off the slope, dots 0.111, off the airspeed, kt 3.376, from 200 ft as it lets go, ft 0.156
+Trainer KCEV 18 at 120 kt, seed 1257848594: off the course, dots 0.004, off the slope, dots 0.093, off the airspeed, kt 3.177, from 200 ft as it lets go, ft 0.166
+Trainer KCVN 04 at 90 kt, seed 2998904674: off the course, dots 0.004, off the slope, dots 0.129, off the airspeed, kt 3.743, from 200 ft as it lets go, ft 0.128
+Trainer KCVN 04 at 120 kt, seed 3136624938: off the course, dots 0.003, off the slope, dots 0.086, off the airspeed, kt 3.556, from 200 ft as it lets go, ft 0.143
+Trainer KDOV 01 at 90 kt, seed 3874662827: off the course, dots 0.006, off the slope, dots 0.115, off the airspeed, kt 3.874, from 200 ft as it lets go, ft 0.102
+Trainer KDOV 01 at 120 kt, seed 2314568709: off the course, dots 0.003, off the slope, dots 0.097, off the airspeed, kt 3.284, from 200 ft as it lets go, ft 0.123
+Trainer KEZM 02 at 90 kt, seed 1812052003: off the course, dots 0.004, off the slope, dots 0.143, off the airspeed, kt 3.831, from 200 ft as it lets go, ft 0.079
+Trainer KEZM 02 at 120 kt, seed 4164350589: off the course, dots 0.003, off the slope, dots 0.122, off the airspeed, kt 3.394, from 200 ft as it lets go, ft 0.163
+Trainer KGLH 18L at 90 kt, seed 3242550545: off the course, dots 0.005, off the slope, dots 0.104, off the airspeed, kt 3.671, from 200 ft as it lets go, ft 0.108
+Trainer KGLH 18L at 120 kt, seed 1636406675: off the course, dots 0.004, off the slope, dots 0.121, off the airspeed, kt 3.182, from 200 ft as it lets go, ft 0.148
+Trainer KHOU 04 at 90 kt, seed 1599133063: off the course, dots 0.004, off the slope, dots 0.169, off the airspeed, kt 3.972, from 200 ft as it lets go, ft 0.110
+Trainer KHOU 04 at 120 kt, seed 2598891897: off the course, dots 0.003, off the slope, dots 0.124, off the airspeed, kt 3.433, from 200 ft as it lets go, ft 0.126
+Trainer KIND 32 at 90 kt, seed 3532470041: off the course, dots 0.005, off the slope, dots 0.143, off the airspeed, kt 3.472, from 200 ft as it lets go, ft 0.072
+Trainer KIND 32 at 120 kt, seed 2564024315: off the course, dots 0.003, off the slope, dots 0.109, off the airspeed, kt 3.682, from 200 ft as it lets go, ft 0.194
+Trainer KLCH 15 at 90 kt, seed 882207678: off the course, dots 0.005, off the slope, dots 0.164, off the airspeed, kt 3.416, from 200 ft as it lets go, ft 0.093
+Trainer KLCH 15 at 120 kt, seed 1311180702: off the course, dots 0.003, off the slope, dots 0.142, off the airspeed, kt 3.496, from 200 ft as it lets go, ft 0.183
+Trainer KMCI 19R at 90 kt, seed 4072863706: off the course, dots 0.006, off the slope, dots 0.114, off the airspeed, kt 3.964, from 200 ft as it lets go, ft 0.128
+Trainer KMCI 19R at 120 kt, seed 2799799554: off the course, dots 0.004, off the slope, dots 0.109, off the airspeed, kt 3.311, from 200 ft as it lets go, ft 0.116
+Trainer KMLB 09R at 90 kt, seed 4264490425: off the course, dots 0.004, off the slope, dots 0.135, off the airspeed, kt 3.531, from 200 ft as it lets go, ft 0.087
+Trainer KMLB 09R at 120 kt, seed 2826082587: off the course, dots 0.004, off the slope, dots 0.095, off the airspeed, kt 3.343, from 200 ft as it lets go, ft 0.171
+Trainer KNOG 13 at 90 kt, seed 4156314199: off the course, dots 0.005, off the slope, dots 0.137, off the airspeed, kt 3.782, from 200 ft as it lets go, ft 0.134
+Trainer KNOG 13 at 120 kt, seed 1473084361: off the course, dots 0.005, off the slope, dots 0.106, off the airspeed, kt 3.547, from 200 ft as it lets go, ft 0.126
+Trainer KOSH 36 at 90 kt, seed 3461127510: off the course, dots 0.005, off the slope, dots 0.148, off the airspeed, kt 3.445, from 200 ft as it lets go, ft 0.087
+Trainer KOSH 36 at 120 kt, seed 4217638742: off the course, dots 0.002, off the slope, dots 0.110, off the airspeed, kt 3.033, from 200 ft as it lets go, ft 0.158
+Trainer KPSC 21R at 90 kt, seed 3123045686: off the course, dots 0.005, off the slope, dots 0.191, off the airspeed, kt 3.876, from 200 ft as it lets go, ft 0.119
+Trainer KPSC 21R at 120 kt, seed 2683630262: off the course, dots 0.002, off the slope, dots 0.109, off the airspeed, kt 3.450, from 200 ft as it lets go, ft 0.089
+Trainer KROW 21 at 90 kt, seed 1721204256: off the course, dots 0.004, off the slope, dots 0.098, off the airspeed, kt 3.748, from 200 ft as it lets go, ft 0.064
+Trainer KROW 21 at 120 kt, seed 1500278944: off the course, dots 0.003, off the slope, dots 0.133, off the airspeed, kt 3.219, from 200 ft as it lets go, ft 0.138
+Trainer KSLC 16R at 90 kt, seed 3998229478: off the course, dots 0.004, off the slope, dots 0.195, off the airspeed, kt 3.189, from 200 ft as it lets go, ft 0.061
+Trainer KSLC 16R at 120 kt, seed 3339142438: off the course, dots 0.004, off the slope, dots 0.117, off the airspeed, kt 3.002, from 200 ft as it lets go, ft 0.090
+Trainer KTEB 06 at 90 kt, seed 2726978430: off the course, dots 0.004, off the slope, dots 0.128, off the airspeed, kt 3.819, from 200 ft as it lets go, ft 0.123
+Trainer KTEB 06 at 120 kt, seed 396955870: off the course, dots 0.002, off the slope, dots 0.122, off the airspeed, kt 3.480, from 200 ft as it lets go, ft 0.139
+Trainer KVPZ 27 at 90 kt, seed 3074671206: off the course, dots 0.004, off the slope, dots 0.127, off the airspeed, kt 3.623, from 200 ft as it lets go, ft 0.145
+Trainer KVPZ 27 at 120 kt, seed 2659829926: off the course, dots 0.003, off the slope, dots 0.117, off the airspeed, kt 3.099, from 200 ft as it lets go, ft 0.140
+Trainer, 40 flights, 0 fail; the worst: off the course, dots 0.006 of 1, off the slope, dots 0.195 of 1, off the airspeed, kt 3.972 of 5, from 200 ft as it lets go, ft 0.194 of 1
+test guided::gate_5_s_gusty_flights_each_with_a_seed_of_its_own ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 659 filtered out; finished in 502.50s
+

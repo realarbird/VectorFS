@@ -7,21 +7,23 @@ use vfs_audio::{Beacon, Radio};
 use vfs_avionics::knobs::WITHOUT_EFFECT;
 use vfs_avionics::{
     AvionicsState, CdiSource, CockpitAvionicsAtlas, DirectTo, InstrumentReadings, Knob, NavAirport,
-    NavCourse, NavRunway, NavSignal, Signals,
+    NavCourse, NavRunway, NavSignal, PanelPower, Signals,
 };
 use vfs_core::geodesy::{Geodetic, distance_bearing};
 use vfs_core::math::{DEG, wrap360};
-use vfs_core::types::{SensorFrame, SimulationSnapshot};
+use vfs_core::systems::SystemsDefinition;
+use vfs_core::types::{AutopilotCommand, SensorFrame, SimulationSnapshot};
 use vfs_model::Interaction;
 use vfs_ui::AirportChoice;
 use vfs_world::airports::Airport;
 use vfs_world::catalogue::{catalogue, same_end, table::Kind};
 use vfs_world::magnetic::{Field, MagneticModel};
-use vfs_world::radio::{Course, InUse, Place};
+use vfs_world::radio::{Course, InUse, Place, Reception};
 use vfs_world::stations::{LandingAid, stations, table::Marker, table::StationRow};
 
 use crate::autopilot::{Control, Press, Watch};
 use crate::cockpit::Cockpit;
+use crate::course::{Courses, Heard, Mode};
 use crate::places;
 
 const NM: f64 = 1_852.0;
@@ -63,6 +65,9 @@ pub struct Panel {
     /// What the autopilot's controls have asked for and isn't sent yet.
     presses: Vec<Press>,
     watch: Watch,
+    /// NAV and APR, and why the flight takes no line, if it doesn't.
+    courses: Courses,
+    no_lines: Option<&'static str>,
 }
 
 /// Whose a control of the panel's is.
@@ -131,16 +136,35 @@ fn sound(readings: &InstrumentReadings, avionics: &AvionicsState, marker: Option
 }
 
 impl Panel {
-    /// What the panel has to go by in `snapshot`, tuned as `avionics` is.
-    pub fn signals(&self, snapshot: &SimulationSnapshot, avionics: &AvionicsState) -> Signals {
-        let s = &snapshot.sensors;
-        let field = field(s.location, s.utc);
+    /// What NAV 1 picks up in `snapshot`, tuned as `avionics` is.
+    fn receive(&self, snapshot: &SimulationSnapshot, avionics: &AvionicsState) -> Reception<'static> {
         let wind = snapshot
             .context
             .as_ref()
             .map_or((0.0, 0.0), |context| (context.weather.wind_direction * DEG, context.weather.wind_speed));
         let runway = self.in_use.as_ref().map(|(airport, end)| (airport.as_str(), end.as_str()));
-        let heard = stations().receive(avionics.nav1_active_khz, &place(snapshot), &InUse { runway, wind });
+        stations().receive(avionics.nav1_active_khz, &place(snapshot), &InUse { runway, wind })
+    }
+
+    /// Looks at NAV and APR, whichever view is shown: everything asked of the autopilot since the last look,
+    /// for the simulation. Kept for the next frame, it could be a long time old by then.
+    fn couple(
+        &mut self,
+        snapshot: &SimulationSnapshot,
+        avionics: &AvionicsState,
+        power: PanelPower,
+        dt: f64,
+    ) -> Vec<Press> {
+        let heard = Heard::of(snapshot, avionics, power, &self.receive(snapshot, avionics));
+        self.presses.extend(self.courses.look(snapshot, heard, self.no_lines, dt));
+        std::mem::take(&mut self.presses)
+    }
+
+    /// What the panel has to go by in `snapshot`, tuned as `avionics` is.
+    pub fn signals(&self, snapshot: &SimulationSnapshot, avionics: &AvionicsState) -> Signals {
+        let s = &snapshot.sensors;
+        let field = field(s.location, s.utc);
+        let heard = self.receive(snapshot, avionics);
         Signals {
             variation_deg: field.declination() / DEG,
             field_nt: field.horizontal(),
@@ -154,6 +178,7 @@ impl Panel {
                 dme: heard.distance.map(|dme| (dme.ident.to_owned(), dme.metres / NM)),
             },
             autopilot_off: None,
+            coupling: self.courses.shown(&snapshot.autopilot),
         }
     }
 
@@ -301,7 +326,7 @@ impl Panel {
     fn ask(&mut self, press: Option<Press>) {
         if let Some(press) = press {
             self.watch.pressed(press);
-            self.presses.push(press);
+            self.presses.push(self.courses.pressed(press));
         }
     }
 
@@ -422,14 +447,39 @@ impl Cockpit {
         self.panel.scroll(&mut self.atlas.avionics, control, notches, fine)
     }
 
-    /// What the autopilot's controls have asked for since the last call.
-    pub fn presses(&mut self) -> Vec<Press> {
-        std::mem::take(&mut self.panel.presses)
+    /// Watches whether the simulation has the autopilot on, and what NAV and APR go by, whichever view is
+    /// shown: what the autopilot's asked for. `systems` is the aircraft's.
+    pub fn watch_autopilot(
+        &mut self,
+        snapshot: &SimulationSnapshot,
+        systems: Option<&SystemsDefinition>,
+        dt: f64,
+    ) -> Vec<Press> {
+        self.panel.watch.look(snapshot, self.atlas.readings.power, dt);
+        // The readings stand still while the cockpit isn't shown.
+        let power = snapshot.systems.as_ref().and_then(|frame| PanelPower::of_systems(frame, systems));
+        let power = power.unwrap_or(self.atlas.readings.power);
+        self.panel.couple(snapshot, &self.atlas.avionics, power, dt)
     }
 
-    /// Watches whether the simulation has the autopilot on, whichever view is shown.
-    pub fn watch_autopilot(&mut self, snapshot: &SimulationSnapshot, dt: f64) {
-        self.panel.watch.look(snapshot, self.atlas.readings.power, dt);
+    /// NAV and APR, for an edit in the overlay to tell.
+    pub fn courses(&mut self) -> &mut Courses {
+        &mut self.panel.courses
+    }
+
+    /// Notes why the flight takes no line for the autopilot, if it doesn't.
+    pub fn refuse_lines(&mut self, why: Option<&'static str>) {
+        self.panel.no_lines = why;
+    }
+
+    /// Presses NAV or APR.
+    pub fn press_course(&mut self, mode: Mode) {
+        self.panel.presses.extend(self.panel.courses.press(mode, self.panel.no_lines));
+    }
+
+    /// What NAV and APR are doing, in words.
+    pub fn says_courses(&self, ap: &AutopilotCommand) -> [(Mode, String); 2] {
+        [Mode::Nav, Mode::Approach].map(|mode| (mode, self.panel.courses.says(mode, ap)))
     }
 
     /// What the panel's radios say.
@@ -453,6 +503,8 @@ impl Cockpit {
     }
 }
 
+#[cfg(test)]
+mod coupled;
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;

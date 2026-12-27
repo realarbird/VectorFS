@@ -491,6 +491,9 @@ const MORTAR_M: f32 = 0.0095;
 const MORTAR_LIGHTER: f32 = 1.35;
 const BOARD_M: f32 = 0.15;
 const BOARD_SHADE: f32 = 0.35;
+// A hangar's upright ribs of sheet metal, their width and how much darker one side is. Estimates.
+const RIB_M: f32 = 0.3;
+const RIB_SHADE: f32 = 0.3;
 // The mean of the sawtooth fract(x) over [x - w/2, x + w/2].
 fn mean_fract(x: f32, w: f32) -> f32 {
     let half = 0.5 * max(w, 1e-4);
@@ -509,6 +512,7 @@ fn cladding(
     height: f32,
     normal: vec3f,
     facade: u32,
+    hangar: bool,
     dx: vec2f,
     dy: vec2f,
     dhx: f32,
@@ -521,6 +525,9 @@ fn cladding(
     let along_m = dot(plane, vec2f(-outward.y, outward.x));
     let w_along = max(abs(dot(dx, vec2f(-outward.y, outward.x))), abs(dot(dy, vec2f(-outward.y, outward.x))));
     let w_up = max(abs(dhx), abs(dhy));
+    if (hangar) {
+        return albedo * (1.0 - RIB_SHADE * (mean_fract(along_m / RIB_M, w_along / RIB_M) - 0.5));
+    }
     if (facade == 3u) {
         let shade = 1.0 - BOARD_SHADE * (mean_fract(height / BOARD_M, w_up / BOARD_M) - 0.5);
         return albedo * shade;
@@ -639,7 +646,13 @@ fn surf(distance: f32, across: f32, plane: vec2f, wind: vec2f, dx: vec2f, dy: ve
     let grid = panes(in.plane, in.height, in.level - in.base, floors, normal, facade, street, dx, dy, dhx, dhy);
     let glass = glazing(grid, wall);
     let framed = wall * select(0.0, 1.0, facade == 2u && abs(dot(normal, draw.up.xyz)) <= 0.3);
-    let clad = select(in.albedo, cladding(in.albedo, in.plane, in.height, normal, facade, dx, dy, dhx, dhy), wall > 0.0);
+    // A hangar's walls are of the sparse style without a windows' share (mesh.rs's `Airside`).
+    let hangar = in.water < 0.5 && wall == 0.0 && facade == 3u;
+    let clad = select(
+        in.albedo,
+        cladding(in.albedo, in.plane, in.height, normal, facade, hangar, dx, dy, dhx, dhy),
+        wall > 0.0 || hangar,
+    );
     var surface = clad * mix(1.0, CURTAIN_FRAME, framed);
     // Rain darkens and smooths roofs, decks and piers, and walls in streaks (view.wgsl's
     // `wet_albedo`, `wet_share`); glass and water have their own. Dry, nothing here runs.

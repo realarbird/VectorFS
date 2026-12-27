@@ -369,12 +369,7 @@ pub(crate) fn in_water(water: &WaterRings, p: DVec2) -> bool {
 pub(crate) fn water_rings(tile: &VectorTile) -> WaterRings {
     tile.water
         .iter()
-        .filter(|f| {
-            f.extent > 0
-                && f.extent <= 1 << 20
-                && f.attributes.intermittent != Some(true)
-                && f.attributes.brunnel.as_deref() != Some("tunnel")
-        })
+        .filter(|f| f.seen())
         .flat_map(|f| {
             let scale = 4096.0 / f64::from(f.extent);
             let ring = move |r: &Vec<Point>| -> Vec<DVec2> {

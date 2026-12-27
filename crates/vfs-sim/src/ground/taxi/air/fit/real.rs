@@ -141,6 +141,19 @@ fn friction_check(
     Ok((text, found))
 }
 
+/// The substeps at the answer in which a main tire slides before it has first rolled freely. The report
+/// counts what's after that, and a tire locked from its touchdown is all in here.
+fn before_they_rolled(end: &[Rolled]) -> Result<String, std::fmt::Error> {
+    let mut text = String::from(
+        "at the end, before a main tire has first rolled freely: source | substeps at its sliding limit | the \
+     largest normal force on one, N\n",
+    );
+    for (row, r) in rows().iter().zip(end) {
+        writeln!(text, "{} | {} | {:.1}", row.source, r.slides.before, r.slides.before_normal_n)?;
+    }
+    Ok(text)
+}
+
 #[test]
 #[ignore = "the real ground fit: m7-calibration-ground-fit-run.md; once the air file is frozen, by hand, in release, once"]
 fn the_real_ground_fit() {
@@ -157,6 +170,7 @@ fn the_real_ground_fit() {
         .unwrap_or_else(|why| panic!("a finding, and nothing to freeze: {why}"));
     println!("{text}\n{file}");
     println!("the parameter file's SHA-256: {:x}\n", Sha256::digest(file.as_bytes()));
+    println!("{}", before_they_rolled(&end).expect("the slides' table"));
     let at_friction = |mu| each_roll(ready.overlay(&fitted.p, Some(mu)), threads);
     let (table, moved) = friction_check(&end, at_friction).expect("the friction's table");
     println!("{table}");
@@ -250,6 +264,20 @@ mod tests {
             release_mps: row.over_50ft_ft.map(|_| 0.0),
             slides: Slides::default(),
         }
+    }
+
+    /// SC1's other half: the second count is in the real run's own section, each row's in its own line.
+    #[test]
+    fn the_second_count_is_said_by_row() {
+        let rows = rows();
+        let slid = |i: usize| Slides { before: 3 + i, before_normal_n: 10.0 * i as f64, ..Slides::default() };
+        let end: Vec<Rolled> =
+            rows.iter().enumerate().map(|(i, r)| Rolled { slides: slid(i), ..rolled(r, 0.0) }).collect();
+        let text = before_they_rolled(&end).unwrap();
+        let lines: Vec<&str> = text.lines().skip(1).collect();
+        let want: Vec<String> =
+            (0..11).map(|i| format!("{} | {} | {}.0", rows[i].source, 3 + i, 10 * i)).collect();
+        assert_eq!(lines, want);
     }
 
     /// Check RG2, the fit's findings: each, alone, is found and leaves no parameter file; without one

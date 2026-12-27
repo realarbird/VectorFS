@@ -1,0 +1,39 @@
+# halves.py, the first rule alone
+Counter({'neither: 2 full': 3771, 'one: the tile without it is full, with some of it': 2705, 'neither: 0 full': 484, 'one: the tile without it has room, with nothing of it': 394, 'one: the tile without it is full, with nothing of it': 336, 'neither: 1 full': 231, 'one: the tile without it is full, hidden by the map': 10, 'one: the tile without it has room, hidden by the map': 4})
+131 full tiles of 1053
+half buildings a full tile, most [((6064, 9301), 94), ((14550, 6460), 92), ((6072, 9297), 90), ((14360, 6505), 75), ((12074, 6877), 68)]
+cut buildings a full tile: mean 232.70992366412213 most 482
+left out a full tile, mean 5106.145038167939
+
+# halves.py, both rules
+Counter({'neither: 0 full': 484, 'one: the tile without it is full, with nothing of it': 484, 'one: the tile without it has room, with nothing of it': 433, 'neither: 2 full': 390, 'neither: 1 full': 192, 'one: the tile without it is full, hidden by the map': 10, 'one: the tile without it has room, hidden by the map': 4, 'one: the tile without it is full, with some of it': 1})
+131 full tiles of 1053
+half buildings a full tile, most [((14360, 6504), 15), ((6067, 9296), 12), ((6069, 9298), 11), ((6067, 9295), 10), ((6072, 9296), 10)]
+cut buildings a full tile: mean 232.70992366412213 most 482
+left out a full tile, mean 5080.984732824428
+
+# full.py, the first rule alone and both
+D2 tiles not full: 922 ; other than with the first rule alone: []
+D3 full tiles: 131 ; ground drawn, change: mean -0.270%, worst -1.429% at (6072, 9296), best +0.000%
+   under -1%: [((6072, 9296), '-1.43%'), ((6072, 9295), '-1.15%')] ; under -0.5%: 23
+left out, all: 668905 then 665609 ; triangles 33684231 then 33684307
+
+# judge.py, the old code and both rules
+old {'pairs': 21302, 'agree': 2280, 'other wall': 8067, 'other roof': 17640, 'drawn by one': 3449, 'drawn by neither': 4486, 'other pitched': 173, 'airport': 37, 'other facade': 376, 'other windows': 57} C1 10.70%
+new {'pairs': 27239, 'agree': 26898, 'drawn by one': 932, 'other roof': 282, 'other wall': 79, 'drawn by neither': 1066, 'airport': 37, 'other facade': 61, 'other windows': 57, 'other pitched': 139} C1 98.75%
+   ((2617, 6343), (2618, 6343), (1, 2819), (0, 0), ('false', '2e2e2b', '66635c', '3', '0.21'), ('false', '6b6b66', '473d33', '3', '0.21'))
+   ((2800, 6545), (2801, 6545), (19, 3), (14, 0), ('false', '6b6b66', '524d45', '3', '0.21'), ('false', '474540', '303638', '3', '0.21'))
+   ((2800, 6545), (2800, 6546), (17, 17), (12, 101), ('false', '171614', '303638', '3', '0.21'), ('false', '171614', '303638', '0', '0.90'))
+   ((2801, 6545), (2801, 6546), (11, 7), (11, 2), ('false', '171614', '524d45', '3', '0.21'), ('false', '171614', '524d45', '0', '0.83'))
+   ((2801, 6545), (2801, 6546), (12, 10), (12, 32), ('false', '474540', '473d33', '0', '0.90'), ('false', '474540', '473d33', '3', '0.21'))
+   ((2801, 6545), (2801, 6546), (18, 5), (18, 0), ('false', '2e2e2b', '3d4040', '0', '1.00'), ('false', '171614', '3d4040', '0', '1.00'))
+   ((2802, 6544), (2802, 6545), (6, 569), (8, 29), ('false', '171614', '524d45', '0', '0.38'), ('false', '171614', '524d45', '3', '0.21'))
+   ((2802, 6546), (2803, 6546), (1, 88), (2, 40), ('false', '6b6b66', '66635c', '3', '0.21'), ('false', 'none', '66635c', '3', '0.21'))
+   ((2802, 6546), (2803, 6546), (2, 454), (3, 175), ('true', '291c14', '541a12', '3', '0.21'), ('false', 'none', '541a12', '3', '0.21'))
+   ((2802, 6546), (2802, 6547), (4, 37), (5, 61), ('false', '2e2e2b', '303638', '3', '0.21'), ('false', 'none', '303638', '3', '0.21'))
+   ((2802, 6548), (2803, 6548), (2, 187), (2, 57), ('true', '1a241a', '5c6978', '3', '0.21'), ('false', 'none', '5c6978', '3', '0.21'))
+   ((2802, 6548), (2803, 6548), (3, 496), (3, 125), ('true', '291c14', '948552', '3', '0.21'), ('false', 'none', '948552', '3', '0.21'))
+C2 not cut or an airport's, drawn by both: 1562155 the same, 0 other [] ; drawn by one version: {'only old': 7603}
+C3 triangles 33684159 33684307 +0.000% left out 668908 665609 tiles leaving out more [(12075, 6880)]
+   by how many: Counter({0: 929, -3: 9, -2: 8, -13: 7, -22: 5, -6: 5, -5: 4, -8: 4, -23: 3, -17: 3, -24: 3, -31: 3, -19: 3, -18: 3, -50: 3, -33: 3, -29: 3, -32: 3, -4: 3, -15: 3, -14: 2, -27: 2, -9: 2, -41: 2, -36: 2, -46: 2, -72: 2, -7: 2, -30: 2, -34: 2, -1: 2, -26: 1, -12: 1, -63: 1, -37: 1, -11: 1, -25: 1, -62: 1, -78: 1, -67: 1, -73: 1, -44: 1, -107: 1, -68: 1, -76: 1, -51: 1, -136: 1, -170: 1, -100: 1, 1: 1, -45: 1, -59: 1, -47: 1, -55: 1, -43: 1})
+took 46776626 34363843

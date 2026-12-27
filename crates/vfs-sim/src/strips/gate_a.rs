@@ -396,8 +396,10 @@ fn m1_a_start_s_memory_is_its_final_state_s() {
             let want = h.initial_memory(&mean, &bare, &c, &mut h.scratch()).expect("the harness's targets");
             let got = strips_memory(&s);
             assert_eq!(memory_bits(got), memory_bits(&want), "{name}, {kt} kt");
+            // At version 2's angle the zeros are sums that round to 1e-21 m/s or so.
+            let none = if a.version == 1 { 0.0 } else { 1e-15 };
             let mut all = got.tail_downwash_mps.iter().chain(&got.fin_sidewash_mps);
-            let zeros = all.all(|v| *v == 0.0);
+            let zeros = all.all(|v| v.abs() <= none);
             assert_eq!(zeros, name.ends_with("cold") && kt == 0.0, "{name}, {kt} kt: {got:?}");
         }
     }

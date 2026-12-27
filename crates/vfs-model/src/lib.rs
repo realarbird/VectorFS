@@ -568,6 +568,73 @@ mod tests {
         write_rgba_png(&rear_path, width, height, &rear_pixels);
     }
 
+    /// Two models side by side, the second drawn with the first one's pipelines or with its own: the
+    /// frame is the same, byte for byte, and each keeps its own pose, color and light.
+    #[test]
+    fn a_model_drawn_with_another_ones_pipelines_looks_the_same() {
+        let model = |color: [f32; 3]| {
+            let glb = build_synthetic_glb(&format!(
+                r#"{{"name": "plate", "doubleSided": true, "emissiveFactor": [1.0, 1.0, 1.0],
+                    "pbrMetallicRoughness": {{"baseColorFactor": [{}, {}, {}, 1.0], "metallicFactor": 0.0}}}}"#,
+                color[0], color[1], color[2]
+            ));
+            Arc::new(GlbAsset::from_slice(&glb).expect("synthetic plate"))
+        };
+        let (red, blue) = (model([0.6, 0.05, 0.05]), model([0.05, 0.05, 0.6]));
+        let (lat, lon) = (43.6073 * DEG, -110.7377 * DEG);
+        let up = -DVec3::from_array(ned_basis(lat, lon)[2]);
+        let near = BodyTransform::from_geodetic(lat, lon, 1.0, 0.0, 0.0, 0.0);
+        let along = near.body_to_ecef * DVec3::X;
+        let (right, middle) = (near.body_to_ecef * DVec3::Y, near.position_ecef + up * 0.33);
+        let inputs = FrameInputs {
+            eye_ecef: middle + right * 5.0,
+            forward: (-right).as_vec3(),
+            up: up.as_vec3(),
+            fov_y: 40.0f32.to_radians(),
+            sun: (up * 0.8 + right * 0.6).normalize().as_vec3(),
+            exposure: Exposure::Manual(10.0),
+            dt: 1.0 / 60.0,
+        };
+        let frame = |second: Option<bool>| -> Option<Vec<u8>> {
+            let mut capture = Capture::for_test(96, 64)?;
+            let layout = capture.renderer_mut().view_layout().clone();
+            let first = AircraftModelPass::from_asset(capture.gpu(), &layout, Arc::clone(&red));
+            first.controller().set_pose(near);
+            first.controller().set_emission(Emission::dark());
+            let second = second.map(|shared| {
+                let blue = Arc::clone(&blue);
+                let pass = if shared {
+                    first.another(capture.gpu(), blue).expect("another")
+                } else {
+                    AircraftModelPass::from_asset(capture.gpu(), &layout, blue)
+                };
+                let pose = BodyTransform { position_ecef: near.position_ecef + along * 1.2, ..near };
+                pass.controller().set_pose(pose);
+                pass
+            });
+            capture.renderer_mut().add_pass(Box::new(first));
+            if let Some(second) = second {
+                capture.renderer_mut().add_pass(Box::new(second));
+            }
+            (0..4).map(|_| capture.frame(&inputs).expect("frame")).last()
+        };
+        let Some(alone) = frame(None) else { return };
+        let (own, shared) = (frame(Some(false)).unwrap(), frame(Some(true)).unwrap());
+        assert!(own == shared, "the second model isn't drawn as with its own");
+        let tinted = |pixels: &[u8], over: usize, under: usize| {
+            pixels.chunks(4).filter(|p| i32::from(p[over]) > i32::from(p[under]) + 60).count()
+        };
+        eprintln!(
+            "alone {} red {} blue, with the second {} and {}",
+            tinted(&alone, 0, 2),
+            tinted(&alone, 2, 0),
+            tinted(&shared, 0, 2),
+            tinted(&shared, 2, 0)
+        );
+        assert_eq!(tinted(&shared, 0, 2), tinted(&alone, 0, 2), "the first is still there");
+        assert!(tinted(&shared, 2, 0) > tinted(&alone, 2, 0) + 100, "the second isn't there");
+    }
+
     /// The weather shows on a model only where its pass stands out in it (an airport's
     /// structures): a triangle whose normal faces up (the loader's model-space up, as the synthetic
     /// triangle has none of its own), seen from 2.5 m to its side, whitens under full snow cover

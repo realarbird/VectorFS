@@ -235,7 +235,18 @@ fn identified(identity: &str) -> bool {
     identity.len() == 64 && identity.bytes().all(|v| v.is_ascii_hexdigit())
 }
 impl Recording {
+    /// One flown on the autopilot's first law.
     pub fn new(
+        aircraft: &AircraftDefinition,
+        utc: f64,
+        seed: u32,
+        ticks: u32,
+        body: RecordingBody,
+    ) -> Result<Self, SimError> {
+        Self::flown_on(Law::KeptAngle, aircraft, utc, seed, ticks, body)
+    }
+    pub(crate) fn flown_on(
+        law: Law,
         aircraft: &AircraftDefinition,
         utc: f64,
         seed: u32,
@@ -270,7 +281,7 @@ impl Recording {
                 seed,
                 ticks,
                 duration_seconds: f64::from(ticks) * PHYSICS_DT,
-                autopilot_law: first_law(),
+                autopilot_law: law.number(),
             },
             body,
         };
@@ -360,6 +371,12 @@ impl Recording {
         crate::systems::checked_pair(&self.body.initial, &self.body.initial_controls, aircraft)?;
         checked_weather(&self.body.initial_weather)?;
         checked_autopilot(&self.body.initial_autopilot)?;
+        let guided = std::iter::once(&self.body.initial_autopilot)
+            .chain(self.body.events.iter().map(|event| &event.autopilot))
+            .any(|command| command.guide.is_some());
+        if guided && h.law()? != Law::FollowedAngle {
+            return Err(SimError::InvalidRecording("a guide on an autopilot's law that takes none"));
+        }
         if self.body.terrain.is_empty() || self.body.terrain.len() > MAX_REFERENCES {
             return Err(SimError::InvalidRecording("terrain set is empty or oversized"));
         }

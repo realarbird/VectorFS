@@ -18,6 +18,9 @@ pub use ground::pilot;
 pub mod timing;
 
 pub mod autopilot;
+pub mod guide;
+#[cfg(test)]
+mod guided;
 pub mod trim;
 pub mod validation;
 
@@ -27,6 +30,9 @@ pub mod engine;
 #[cfg(test)]
 mod handbook;
 pub mod recording;
+/// How the tests look at the airplane's stance (docs/design/m7-stance-plan.md).
+#[cfg(test)]
+mod stance;
 /// The tick atmosphere fix's identity gates (docs/design/m7-tick-cost-proposal.md).
 #[cfg(test)]
 mod tick_identity;

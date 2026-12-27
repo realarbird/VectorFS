@@ -15,15 +15,15 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use vfs_airport::{
-    BuildingFootprint, EmissionProfile, KitError, Layout, PlacedStructure, layout_for, place_kit,
+    EmissionProfile, KitError, Layout, MAPPED_WINDSOCK, Near, PlacedStructure, layout_for, place_kit,
     procedural_kit, resolve_kit_glb_for_schema,
 };
 use vfs_core::geodesy::ned_basis;
 use vfs_core::math::DEG;
 use vfs_core::types::{TerrainQuality, TerrainSampler};
 use vfs_model::{
-    AircraftModelPass, BODY_TO_MODEL_DMAT3, BodyTransform, Emission, JointValues, ModelController, PartPose,
-    Visibility,
+    AircraftModelPass, BODY_TO_MODEL_DMAT3, BodyTransform, Emission, GlbAsset, JointValues, ModelController,
+    PartPose, Visibility,
 };
 use vfs_render::glam::{DVec3, Vec3};
 use vfs_render::{GeometryPass, Gpu, PassSlot, Renderer};
@@ -104,6 +104,10 @@ pub fn beacon_angle_rad(sim_time_s: f64) -> f32 {
     (sim_time_s * BEACON_RAD_PER_S).rem_euclid(std::f64::consts::TAU) as f32
 }
 
+/// The least light on a lighted wind cone's top: 2 foot-candles, FAA AC 150/5345-27E, 3.6.1
+/// (docs/design/m8-lit-windsock.md).
+const WINDSOCK_LIGHT_LUX: f32 = 21.5;
+
 /// Dusk/night emissive luminance scaling (`cd/m²` per unit authored glTF `emissiveFactor`) for one
 /// kit structure. Uses data-driven [`EmissionProfile`] when present (schema 2 / procedural kit),
 /// falling back to [`structure_emission`] when `profile` is `None` (schema 1, bit-identical).
@@ -138,6 +142,8 @@ pub fn emission_for_profile(profile: Option<EmissionProfile>, id: &str, dusk: f3
         EmissionProfile::Windsock => {
             set(format!("{id}_obstruction_light"), 100.0);
             set("common_windsock_obstruction_light".to_owned(), 100.0);
+            // The lamps over the sock, as the glow of a white cloth under them.
+            set("common_windsock_band_".to_owned(), WINDSOCK_LIGHT_LUX / std::f32::consts::PI);
         }
         EmissionProfile::Hangar => {
             set(format!("{id}_flood_hood_"), 120.0);
@@ -227,6 +233,7 @@ impl KitStructure {
     fn has_windsock(&self) -> bool {
         matches!(self.emission_profile, Some(EmissionProfile::Windsock))
             || matches!(self.id.as_str(), "kjac_windsock" | "procedural_windsock")
+            || self.id.starts_with(MAPPED_WINDSOCK)
     }
 }
 
@@ -235,13 +242,13 @@ impl KitStructure {
 fn chosen_layout(
     airport: &Airport,
     pavement: Option<&PavementLayout>,
-    buildings: &[BuildingFootprint],
+    near: Near<'_>,
     pavement_settled: bool,
 ) -> Result<Option<Layout>> {
     let layout = match layout_for(&airport.icao)? {
         Some(curated) => curated,
         None => {
-            let procedural = procedural_kit(airport, pavement, buildings, pavement_settled);
+            let procedural = procedural_kit(airport, pavement, near, pavement_settled);
             if !procedural.structures.is_empty()
                 && let Err(error) = procedural.validate()
             {
@@ -303,7 +310,7 @@ impl WindowKit {
             return;
         }
         self.icao = Some(airport.icao.clone());
-        self.swap(gpu, renderer, assets, chosen_layout(airport, None, &[], false));
+        self.swap(gpu, renderer, assets, chosen_layout(airport, None, Near::default(), false));
     }
 
     /// A flight from `airport` is to start.
@@ -333,7 +340,9 @@ impl WindowKit {
             .and_then(PavementLoad::installed)
             .and_then(|generated| PavementLayout::generated(airport, generated).ok());
         let buildings = pavement.map_or_else(Vec::new, PavementLoad::buildings);
-        let layout = chosen_layout(airport, paved.as_ref(), &buildings, true);
+        let water = pavement.map_or_else(Vec::new, PavementLoad::water);
+        let near = Near { buildings: &buildings, water: &water };
+        let layout = chosen_layout(airport, paved.as_ref(), near, true);
         if let Ok(layout) = &layout
             && match (&self.kit, layout) {
                 (Some(kit), Some(layout)) => kit.layout.same_as(layout),
@@ -402,7 +411,7 @@ impl AirportKit {
         view_layout: &wgpu::BindGroupLayout,
         airport: &Airport,
         pavement: Option<&PavementLayout>,
-        buildings: &[BuildingFootprint],
+        near: Near<'_>,
         pavement_settled: bool,
         add_pass: impl FnMut(Box<dyn GeometryPass>),
     ) -> Result<Option<Self>> {
@@ -415,7 +424,7 @@ impl AirportKit {
             assets_root,
             airport,
             pavement,
-            buildings,
+            near,
             pavement_settled,
             add_pass,
         )
@@ -429,11 +438,11 @@ impl AirportKit {
         assets_root: PathBuf,
         airport: &Airport,
         pavement: Option<&PavementLayout>,
-        buildings: &[BuildingFootprint],
+        near: Near<'_>,
         pavement_settled: bool,
         add_pass: impl FnMut(Box<dyn GeometryPass>),
     ) -> Result<Option<Self>> {
-        match chosen_layout(airport, pavement, buildings, pavement_settled)? {
+        match chosen_layout(airport, pavement, near, pavement_settled)? {
             Some(layout) => Self::from_layout_in(gpu, view_layout, assets_root, layout, add_pass),
             None => Ok(None),
         }
@@ -466,6 +475,10 @@ impl AirportKit {
         let mut structures = Vec::with_capacity(expected_count);
         let mut missing = Vec::new();
         let icao = layout.icao.clone();
+        // An airport has the same windsock many times over: a file is read once, and every model is
+        // drawn with the first one's pipelines.
+        let mut assets: BTreeMap<PathBuf, Arc<GlbAsset>> = BTreeMap::new();
+        let mut passes: Vec<AircraftModelPass> = Vec::with_capacity(expected_count);
 
         for spec in &layout.structures {
             let glb_path =
@@ -481,7 +494,18 @@ impl AirportKit {
                 missing.push(spec.id.clone());
                 continue;
             }
-            match AircraftModelPass::load_from_path(gpu, view_layout, &glb_path) {
+            let asset = match assets.get(&glb_path) {
+                Some(asset) => Ok(Arc::clone(asset)),
+                None => GlbAsset::load_from_path(&glb_path).map(Arc::new),
+            };
+            let made = asset.and_then(|asset| {
+                assets.insert(glb_path.clone(), Arc::clone(&asset));
+                match passes.first() {
+                    Some(first) => first.another(gpu, asset),
+                    None => AircraftModelPass::try_from_asset(gpu, view_layout, asset),
+                }
+            });
+            match made {
                 Ok(mut pass) => {
                     pass.set_casts_terrain_shadows(true);
                     pass.set_outdoors(true);
@@ -489,7 +513,7 @@ impl AirportKit {
                     // Fail closed: remain hidden until valid non-Stale terrain placement succeeds.
                     controller.set_visibility(Visibility { drawn: false, ..Visibility::default() });
                     controller.set_emission(Emission::dark());
-                    add_pass(Box::new(pass));
+                    passes.push(pass);
                     structures.push(KitStructure {
                         id: spec.id.clone(),
                         emission_profile: spec.emission_profile,
@@ -504,6 +528,8 @@ impl AirportKit {
                 }
             }
         }
+
+        passes.into_iter().for_each(|pass| add_pass(Box::new(pass)));
 
         if structures.is_empty() {
             log::warn!(
@@ -578,7 +604,8 @@ impl AirportKit {
         };
         footprints
             .into_iter()
-            .filter(|fp| loaded.contains(fp.id.as_str()))
+            // A mapped windsock stands clear of the buildings by itself, and only its mast is there.
+            .filter(|fp| loaded.contains(fp.id.as_str()) && !fp.id.starts_with(MAPPED_WINDSOCK))
             .filter_map(|fp| match ExclusionPolygon::new(fp.corners.to_vec()) {
                 Ok(poly) => Some(poly),
                 Err(error) => {
@@ -1268,6 +1295,17 @@ mod tests {
             emission_for_profile(Some(EmissionProfile::TaxiwaySigns), "kbos_signs", 1.0).lamps["kbos_signs_face_"]
                 > 50.0
         );
+        // A lighted windsock's cloth, as bright as 21.5 lux makes a white one; an unlit airport's has none.
+        let band = |profile, dusk| {
+            emission_for_profile(Some(profile), "procedural_windsock", dusk)
+                .lamps
+                .get("common_windsock_band_")
+                .copied()
+        };
+        assert!((band(EmissionProfile::Windsock, 1.0).unwrap() - 6.844).abs() < 0.001);
+        assert!((band(EmissionProfile::Windsock, 0.5).unwrap() - 3.422).abs() < 0.001);
+        assert_eq!(band(EmissionProfile::Windsock, 0.0), None);
+        assert_eq!(band(EmissionProfile::None, 1.0), None);
         // Legacy KJAC IDs remain bit-identical when emission_profile is None.
         assert_eq!(
             emission_for_profile(None, "kjac_terminal", 1.0),
@@ -1288,20 +1326,20 @@ mod tests {
         std::fs::write(common_kit_dir.join("common_windsock.glb"), &glb).unwrap();
 
         let view_layout = capture.renderer_mut().view_layout().clone();
-        let kbos = find_airport("KBOS").unwrap();
-        // Featured table airport KBOS stays off Tier 2 -> Ok(None).
-        let kbos_kit = AirportKit::for_airport_in(
+        let kjfk = find_airport("KJFK").unwrap();
+        // Featured table airport KJFK stays off Tier 2 -> Ok(None).
+        let kjfk_kit = AirportKit::for_airport_in(
             capture.gpu(),
             &view_layout,
             dir.clone(),
-            &kbos,
+            &kjfk,
             None,
-            &[],
+            Near::default(),
             true,
             |_| {},
         )
         .unwrap();
-        assert!(kbos_kit.is_none(), "featured KBOS must stay off Tier 2");
+        assert!(kjfk_kit.is_none(), "featured KJFK must stay off Tier 2");
 
         // Non-featured airport with real runway geometry: unsettled returns Ok(None).
         let mut non_featured = find_airport("KJAC").unwrap();
@@ -1312,7 +1350,7 @@ mod tests {
             dir.clone(),
             &non_featured,
             None,
-            &[],
+            Near::default(),
             false,
             |_| {},
         )
@@ -1327,7 +1365,7 @@ mod tests {
             dir.clone(),
             &non_featured,
             None,
-            &[],
+            Near::default(),
             true,
             |pass| passes.push(pass),
         )
@@ -1339,7 +1377,7 @@ mod tests {
         assert_eq!(kit.loaded_count(), 1);
         assert_eq!(kit.expected_count, 2);
         assert_eq!(kit.exclusion_polygons(&non_featured).len(), 1);
-        assert!(kit.exclusion_polygons(&kbos).is_empty());
+        assert!(kit.exclusion_polygons(&kjfk).is_empty());
 
         let dem: Arc<dyn TerrainSampler> =
             Arc::new(ConstantSampler { height_ellipsoid: 1950.0, quality: TerrainQuality::Dem });
@@ -1377,7 +1415,7 @@ mod tests {
             dir.clone(),
             &hyphen,
             None,
-            &[],
+            Near::default(),
             true,
             |pass| passes.push(pass),
         )
@@ -1398,7 +1436,7 @@ mod tests {
             dir.clone(),
             &zero_width,
             None,
-            &[],
+            Near::default(),
             true,
             |pass| zw_passes.push(pass),
         )
@@ -1651,7 +1689,14 @@ mod tests {
                 std::fs::write(dir.join("airports/KJAC").join(&spec.kit_glb), &glb).unwrap();
             }
             std::fs::write(common.join("common_windsock.glb"), &glb).unwrap();
-            std::fs::write(common.join("common_beacon_tower.glb"), &glb).unwrap();
+            // The same but for its part's name. With its quotes, since "attributes" has a "tri" too.
+            let mut beacon = glb;
+            for i in 0..beacon.len() - 4 {
+                if &beacon[i..i + 5] == b"\"tri\"" {
+                    beacon[i..i + 5].copy_from_slice(b"\"bcn\"");
+                }
+            }
+            std::fs::write(common.join("common_beacon_tower.glb"), &beacon).unwrap();
             Self(dir)
         }
         fn root(&self) -> Option<PathBuf> {
@@ -1725,15 +1770,20 @@ mod tests {
         assert!(!place(&mut kit, renderer, &other, None));
         assert_eq!(loaded(&kit), None);
 
-        // Back again, and to one of the six that has none yet.
+        // Back again, to Boston and its own eight windsocks, and to one of the six that has none mapped.
         kit.move_to(gpu, renderer, assets.root(), &kjac);
         kit.begin(&kjac);
         assert_eq!(loaded(&kit), Some(("KJAC", 7)));
-        let kbos = find_airport("KBOS").unwrap();
-        kit.move_to(gpu, renderer, assets.root(), &kbos);
-        kit.begin(&kbos);
-        assert!(!place(&mut kit, renderer, &kbos, None));
-        assert_eq!(loaded(&kit), None);
+        for (icao, has) in [("KBOS", Some(("KBOS", 8))), ("KJFK", None)] {
+            let airport = find_airport(icao).unwrap();
+            kit.move_to(gpu, renderer, assets.root(), &airport);
+            kit.begin(&airport);
+            assert_eq!(place(&mut kit, renderer, &airport, None), has.is_some());
+            assert_eq!(loaded(&kit), has);
+            // They stand clear of the buildings, and take none away.
+            assert!(kit.exclusions(&airport).is_empty());
+            assert!(kit.kit.iter().flat_map(|kit| &kit.structures).all(KitStructure::has_windsock));
+        }
     }
 
     #[test]
@@ -1742,8 +1792,10 @@ mod tests {
         let assets = Assets::new("kit-unlit");
         let (gpu, renderer) = capture.parts();
         let mut kit = WindowKit::new(renderer);
-        // A gravel strip in Alaska, a lit field the FAA lists no beacon at, and Denver.
-        for (code, windsock_lit, beacons) in [("00AN", false, 0), ("00N", true, 0), ("KDEN", true, 1)] {
+        // A gravel strip in Alaska, a lit field the FAA lists no beacon at, Denver, and Locarno, whose
+        // windsock is where the map has it.
+        let cases = [("00AN", false, 0), ("00N", true, 0), ("KDEN", true, 1), ("LSZL", false, 0)];
+        for (code, windsock_lit, beacons) in cases {
             let airport = find_airport(code).unwrap();
             assert_eq!(airport.unlit(), !windsock_lit, "{code}");
             kit.move_to(gpu, renderer, assets.root(), &airport);
@@ -1754,6 +1806,12 @@ mod tests {
             assert_eq!(structures.iter().filter(|s| s.has_beacon()).count(), beacons, "{code}");
             let windsock = &structures[0];
             assert!(windsock.has_windsock() && windsock.true_heading_rad.is_none(), "{code}");
+            assert_eq!(windsock.id.starts_with(MAPPED_WINDSOCK), code == "LSZL", "{code}");
+            // Each has the model it names, though they share what draws them.
+            for structure in structures {
+                let has = |part| structure.controller.centre_of(part).is_some();
+                assert_eq!([has("tri"), has("bcn")], [!structure.has_beacon(), structure.has_beacon()]);
+            }
             let night = emission_for_profile(windsock.emission_profile, &windsock.id, 1.0);
             assert_eq!(night != Emission::dark(), windsock_lit, "{code}");
         }
@@ -1784,12 +1842,22 @@ mod tests {
     /// another tile didn't come and there's no layout.
     #[test]
     fn a_fixture_keeps_clear_of_a_building_in_the_tiles_that_came() {
-        use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};
+        keeps_clear_of(false);
+    }
+
+    /// And so does water (m8-fixtures-and-water.md).
+    #[test]
+    fn a_fixture_keeps_clear_of_water_in_the_tiles_that_came() {
+        keeps_clear_of(true);
+    }
+
+    fn keeps_clear_of(water: bool) {
+        use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature, Water};
 
         let Some(mut capture) = Capture::for_test(64, 64) else { return };
         let assets = Assets::new("kit-building");
         let airport = plain_airport("TBLD");
-        let open = procedural_kit(&airport, None, &[], true);
+        let open = procedural_kit(&airport, None, Near::default(), true);
         let spot = [open.structures[0].lat_deg.unwrap(), open.structures[0].lon_deg.unwrap()];
         let mut load = PavementLoad::new(&airport, true).unwrap();
         let mut built = false;
@@ -1802,17 +1870,20 @@ mod tests {
         for (i, tile) in tiles.into_iter().enumerate() {
             let mut tile = Arc::into_inner(tile).unwrap();
             tile.buildings.clear();
+            tile.water.clear();
             if (f64::from(tile.key.x), f64::from(tile.key.y)) == (x, y) {
                 let at = |f: f64| ((f - f.floor()) * 4_096.0) as i32;
                 let corner = |dx: i32, dy: i32| Point { x: at(u) + dx, y: at(v) + dy };
                 let exterior = vec![corner(-8, -8), corner(8, -8), corner(8, 8), corner(-8, 8)];
-                tile.buildings.push(VectorFeature {
-                    id: Some(1),
-                    ordinal: 0,
-                    extent: 4_096,
-                    geometry: Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]),
-                    attributes: Building::default(),
-                });
+                let geometry = Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]);
+                let (id, ordinal, extent) = (Some(1), 0, 4_096);
+                if water {
+                    let attributes = Water::default();
+                    tile.water.push(VectorFeature { id, ordinal, extent, geometry, attributes });
+                } else {
+                    let attributes = Building::default();
+                    tile.buildings.push(VectorFeature { id, ordinal, extent, geometry, attributes });
+                }
                 built = true;
             }
             if i == lost {
@@ -1822,7 +1893,7 @@ mod tests {
             }
         }
         assert!(built && load.installed().is_none());
-        assert_eq!(load.buildings().len(), 1);
+        assert_eq!([load.buildings().len(), load.water().len()], [usize::from(!water), usize::from(water)]);
         let (gpu, renderer) = capture.parts();
         let mut kit = WindowKit::new(renderer);
         kit.move_to(gpu, renderer, assets.root(), &airport);
@@ -1831,7 +1902,50 @@ mod tests {
         let layout = &kit.kit.as_ref().unwrap().layout;
         assert_eq!(layout.structures[0].id, open.structures[0].id);
         let moved = [layout.structures[0].lat_deg.unwrap(), layout.structures[0].lon_deg.unwrap()];
-        assert_ne!(moved, spot, "the windsock stands in the building");
+        assert_ne!(moved, spot, "the windsock stands in it");
+    }
+
+    /// Gate W6 of m8-real-windsocks.md: what O'Hare's seventeen windsocks add to the frame that
+    /// starts a flight. The first `place` reads the file too. Beside it, the same with one windsock.
+    #[test]
+    #[ignore = "times real models and tiles, from VFS_ASSETS_OUT and VFS_WINDSOCK_TILES"]
+    fn time_the_placing_of_seventeen_windsocks() {
+        let mut capture = Capture::for_test(64, 64).expect("a renderer");
+        let assets = PathBuf::from(std::env::var("VFS_ASSETS_OUT").unwrap());
+        let dir = std::env::var("VFS_WINDSOCK_TILES").unwrap();
+        let airport = find_airport("KORD").unwrap();
+        let mut load = PavementLoad::new(&airport, true).unwrap();
+        for k in vfs_world::pavement::area(&airport).unwrap() {
+            let bytes = std::fs::read(format!("{dir}/KORD-{}-{}.pbf", k.x, k.y)).expect("a tile");
+            load.offer(&Arc::new(vfs_world::vector::decode_tile(k, "test", &bytes).unwrap()));
+        }
+        assert!(load.install(true, |_| Ok(())));
+        let (gpu, renderer) = capture.parts();
+        // The model's shaders are compiled once whatever stands here, so that's done first.
+        let mut kit = WindowKit::new(renderer);
+        kit.move_to(gpu, renderer, Some(assets.clone()), &find_airport("KJAC").unwrap());
+        for round in 0..5 {
+            kit.move_to(gpu, renderer, Some(assets.clone()), &find_airport("KJFK").unwrap());
+            kit.move_to(gpu, renderer, Some(assets.clone()), &airport);
+            kit.begin(&airport);
+            let start = Instant::now();
+            assert!(kit.place(gpu, renderer, Some(assets.clone()), &airport, Some(&load)));
+            let all = start.elapsed();
+            let mut layout = kit.kit.as_ref().unwrap().layout.clone();
+            let count = layout.structures.len();
+            let start = Instant::now();
+            let near = vfs_world::windsocks::windsocks_at(&airport).len();
+            let finding = start.elapsed();
+            layout.structures.drain(1..near);
+            let start = Instant::now();
+            let paved = PavementLayout::generated(&airport, load.installed().unwrap()).unwrap();
+            chosen_layout(&airport, Some(&paved), Near::buildings(&load.buildings()), true).unwrap();
+            kit.swap(gpu, renderer, Some(assets.clone()), Ok(Some(layout)));
+            let one = start.elapsed() - finding;
+            println!(
+                "round {round}: {count} structures {all:?}, with one windsock {one:?}, finding {finding:?}"
+            );
+        }
     }
 
     /// The review of 503fe530, item 1: fixtures are placed with the pavement the flight has, and
@@ -1848,7 +1962,7 @@ mod tests {
         // One tile got no answer: no layout, and the other tiles' buildings.
         let mut load = pavement(&airport, Some(5));
         assert!(load.settled() && load.installed().is_none() && !load.buildings().is_empty());
-        let bare = procedural_kit(&airport, None, &load.buildings(), true);
+        let bare = procedural_kit(&airport, None, Near::buildings(&load.buildings()), true);
         kit.begin(&airport);
         assert!(kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));
         assert!(kit.kit.as_ref().unwrap().layout.same_as(&bare));
@@ -1860,7 +1974,7 @@ mod tests {
         // The next flight has the layout, and its fixtures keep clear of it.
         assert!(load.install(true, |_| Ok(())));
         let layout = PavementLayout::generated(&airport, load.installed().unwrap()).unwrap();
-        let clear = procedural_kit(&airport, Some(&layout), &load.buildings(), true);
+        let clear = procedural_kit(&airport, Some(&layout), Near::buildings(&load.buildings()), true);
         assert!(!clear.same_as(&bare), "the taxiways don't matter here, so this shows nothing");
         kit.begin(&airport);
         assert!(kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));

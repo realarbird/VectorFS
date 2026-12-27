@@ -3,8 +3,10 @@
 
 mod airport_data;
 pub mod airports;
+mod arctic;
 pub mod cache;
 pub mod catalogue;
+pub mod clouds;
 mod columns;
 pub mod dress;
 pub mod error;
@@ -13,6 +15,7 @@ pub mod landcover;
 pub mod magnetic;
 pub mod pavement;
 pub mod radio;
+pub mod residency;
 pub mod seed;
 pub mod stations;
 pub mod tiles;
@@ -29,6 +32,7 @@ pub mod metar;
 pub mod snow;
 
 pub mod vector;
+pub mod windsocks;
 
 pub mod water_floors;
 pub use water_floors::WaterFloors;

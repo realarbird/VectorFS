@@ -34,6 +34,7 @@ use crate::error::SimError;
 use crate::ground::pilot::{CircuitScript, TaxiScript, pose};
 use crate::ground::replay_gate::{self, CIRCUIT_START_M, Change, World};
 use crate::recording::{Recording, RecordingBody};
+use crate::stance::Watch;
 use crate::wind::replay::{MultiTileRidgeWorld, apply_flight_a_script, flight_a_engine};
 
 // ---------------------------------------------------------------------------------------------
@@ -194,7 +195,10 @@ impl Course {
         let (s, base, weather, env) = match (&place, self) {
             (Place::Gate(world), _) => {
                 let north = if self == Course::Taxi { 0.0 } else { CIRCUIT_START_M };
-                let (e, c) = replay_gate::engine_with(world.clone(), north, trainer_m7_ground_wind(), 172);
+                // The start is the wheels' own: on `a`'s.
+                let mut under = trainer_m7_ground_wind();
+                (under.version, under.gear) = (a.version, a.gear.clone());
+                let (e, c) = replay_gate::engine_with(world.clone(), north, under, 172);
                 let headwind = Weather { wind_direction: 10.0, wind_speed: 3.0, gust: 1.0, ..light };
                 (e.state, c, headwind, e.environment)
             }
@@ -251,6 +255,48 @@ impl Flying {
         let crashed = matches!(self.engine.pause_reason, Some(PauseReason::Crashed));
         assert!(!snapshot.paused || crashed, "{}: {:?}", self.engine.ticks(), self.engine.pause_reason);
         snapshot
+    }
+}
+
+/// The spin's flight and the ridge's on each of `airplanes`, each tick's state's digest: gate ST8's.
+pub(super) fn the_air_flights(airplanes: [&AircraftDefinition; 2]) -> [(String, [Vec<[u8; 32]>; 2]); 2] {
+    [Course::Spin, Course::Ridge].map(|course| {
+        let states = airplanes.map(|a| flown(course, a, |_| ()).trace.states);
+        (format!("{course:?}"), states)
+    })
+}
+
+/// Gate ST10's two flights, and how the circuit's landing comes down (docs/design/m7-stance-plan.md).
+#[test]
+#[ignore = "gate ST10, the taxi and the circuit on the strips' wheels: by hand, in release"]
+fn st10_the_taxi_and_the_circuit_keep_the_tail_up() {
+    let _admit = Admit::new();
+    let a = released();
+    for course in [Course::Taxi, Course::Circuit] {
+        let mut f = course.start(&a);
+        let (mut watch, mut down) = (Watch::default(), String::new());
+        let mut last = pose(&f.engine.state, &f.engine.environment);
+        let (mut climbed, mut touched) = (false, false);
+        while f.input() {
+            f.step();
+            let (s, env) = (&f.engine.state, &f.engine.environment);
+            watch.see(&a, s, env);
+            let now = pose(s, env);
+            climbed |= now.height > 10.0;
+            let pressed = crate::stance::depths(&a, s, env);
+            if climbed && !touched && pressed.iter().any(|d| *d > 0.0) {
+                touched = true;
+                down = format!(
+                    "; it comes down at {:.2} m/s and {:.1} kt with the nose at {:+.1}°, wheels {pressed:.3?}",
+                    -last.climb,
+                    last.speed * 3600.0 / 1852.0,
+                    last.pitch.to_degrees()
+                );
+            }
+            last = now;
+        }
+        println!("ST10, version {}, {course:?}: {} ticks, {watch}{down}", a.version, f.engine.ticks());
+        assert!(watch.clear[1] > 0.0 && watch.clear[2] > 0.0, "the tail touches");
     }
 }
 

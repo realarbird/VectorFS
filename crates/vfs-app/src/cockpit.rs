@@ -16,7 +16,7 @@ use vfs_model::{
 use vfs_render::glam::DVec3;
 use vfs_render::{Exposure, FrameInputs, Gpu};
 
-use crate::autopilot;
+use crate::autopilot::{self, Press};
 use crate::panel::{self, Panel};
 use crate::sun;
 
@@ -562,7 +562,7 @@ impl Cockpit {
         joints: &JointValues,
         dt: f64,
         shown: bool,
-    ) {
+    ) -> Vec<Press> {
         self.controller.set_pose(BodyTransform::from_snapshot(snapshot));
         let controls = crate::flight::canonical(snapshot.controls, aircraft);
         self.posed = posed(&self.map, joints, &controls, Wiring::of(aircraft, Some(snapshot)));
@@ -571,7 +571,7 @@ impl Cockpit {
             autopilot::stands(channel, &snapshot.autopilot)
                 .or_else(|| Knob::of(channel, None)?.stands(avionics))
         });
-        self.watch_autopilot(snapshot, dt);
+        let asked = self.watch_autopilot(snapshot, aircraft.systems.as_ref(), dt);
         self.controller.set_joints(self.posed.clone());
         self.controller.set_visibility(cockpit_visibility(shown));
         self.controller.set_emission(crate::lights::cockpit(snapshot));
@@ -584,6 +584,7 @@ impl Cockpit {
         {
             log::error!("cockpit instruments did not draw: {error:#}");
         }
+        asked
     }
 
     /// The control under window point `cursor` of a `size` view looking along `look`, as last

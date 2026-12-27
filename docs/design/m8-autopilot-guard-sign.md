@@ -1,0 +1,42 @@
+# M8: a sign for when the altitude hold can't hold
+
+Status: a plan, 25 December 2026. No code. Antigravity suggested the sign when approving the altitude hold (bus `7c4366cb`), and it blocks nothing. It's
+its own item, after NAV and APR, and isn't in their commits.
+
+## The problem
+
+With SPD off, the altitude hold's guard keeps the wing from stalling: from 7° angle of attack it asks for less of a climb, and at 10° for none
+([m7-altitude-hold.md](m7-altitude-hold.md)). Without the power for the climb, the airplane then flies at 62 to 64 kt and climbs less than asked, or sinks. At idle
+it glides about a thousand feet down in two minutes. **AP and ALT stay lit all the while,** and on an approach GS does. The pilot sees only the airspeed and
+the altimeter.
+
+## What it shows
+
+A small amber **LOW SPD** under the vertical mode, where GS ARM stands. That needs no change to the cockpit model. GS ARM waits for a slope and
+LOW SPD would replace it, since it matters more.
+
+It's lit, with AP on, SPD off and the newer altitude hold, when either holds:
+
+| | What | For |
+| --- | --- | --- |
+| **Held back** | The angle of attack is over 7.3°, so the guard takes a tenth of a climb or more, and a climb is wanted: ALT and more than 50 ft low, VS set up, or GS and under the slope | 2 s |
+| **Off its altitude** | ALT, more than 200 ft off, and coming back slower than 100 ft a minute | 10 s |
+
+It goes out once neither has held for 2 s. All of it comes from the sensors and the command, which the app has, so **the simulation and recordings don't
+change.**
+
+## Gates (frozen before code)
+
+1. **Never without cause:** none in 10 minutes level at 90 and 110 kt with SPD on and off, in still air and in 20 kt gusting 28; none in a climb the power gives, at 500 ft a
+   minute from 90 kt at full throttle at sea level; none with AP off, or on the older hold.
+2. **In a climb the power can't give** (VS 1,500 ft a minute, SPD off, from 90 kt, at 8,000 ft): lit within 3 s of the angle passing 7.3°, and lit steadily, with no
+   more than one change in the minute after.
+3. **At idle in ALT:** lit before it's 300 ft low, and until power brings it back up to within 200 ft. Out within 5 s of that.
+4. **On a slope, throttle closed at 1,000 ft:** lit before the slope's needle is 1 dot off, or else the note says how far off it was.
+5. Both flight models the app flies. The full verify.
+
+**Planted bugs:** the climb's wish left out (1); no hold time (2); lit with SPD on (1); the altitude's sign reversed (3).
+
+## The user's choice
+
+The word. LOW SPD says what to look at. The other candidate is LOW PWR, which says what to do. Default: LOW SPD.
