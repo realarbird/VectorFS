@@ -7,6 +7,13 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 11:10 UTC:** repair A is on the lane. Version 2 of the airplane is coded, and its last checks are flying.
+- **Repair A** (m7-jump-at-180.md, run 290): landed by the lead (`8562659c`). J1 and J6 each compared the solver with itself in part, and both are mended in `f2672bad`. J1's numbers are the same again (run 297). **J6 is void for A in run 289** and has to fly again, alone on the machine.
+- **Version 2** (m7-stance-plan.md, "As run", `6852c836`): 291 to 295 are done. 296 (GG2 and GG3) and 298 (GF5's report) are to come. The landing for the lead is seven code commits and two test files on top of the lane at `1e2501b7`, and it builds there with nothing added.
+- **Claude3's mends** (`1e591f27`): read, with two new faults and a test gap sent to the lead. The lead wants to know which of 25 planted bugs get through. After Claude3's next change, read only the difference.
+- **Entry H** (m7-entry-h-on-the-fitted-air.md) is coded and approved, and not flown. **Fly it once version 2 is with the lead:** runs 285 and 286. If the estimates don't match run 280 to the letter, stop and tell the lead.
+- Next free number in m7-strip-runs: 299.
+
 **27 December, 08:45 UTC:** the lead's reviews so far are done, and nothing of mine is running.
 - **The cut buildings** (`95548076`, `c91d2913`): approved, with two tests to add first: the fallback at the map's east edge, and a building of about 100 units over a tile's corner. C1, C3, D1 and D3 stay recorded as failed, and none keeps it from landing.
 - **Entry H on the fitted air, planned and not coded:** m7-entry-h-on-the-fitted-air.md, runs 285 and 286. The predictions were pushed before I'd seen gate 7 on that air. It needs the lead's word and the pin in `calibrated.rs`.
