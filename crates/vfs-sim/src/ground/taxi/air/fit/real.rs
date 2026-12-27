@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 
 use super::*;
 use crate::strips::calibrated::{AIR, Frozen, pinned};
+use crate::strips::fit::optimizer::cholesky;
 use crate::strips::fit::real::{SELECTION, checked_out, findings, is_hex, settle};
 
 /// The pavement's dry friction in the check that no fitted row reads it: the ground's own is 0.8.
@@ -66,41 +67,60 @@ fn ready(
 
 /// The fit to the handbook's values, on the rolls as `at` gives them. The report ends with how much
 /// of each answer is its prior's.
-fn real_fit(
-    ready: &Ready,
-    at: impl Fn(&[f64]) -> Result<Vec<Rolled>, String>,
-) -> Result<(Fitted, Vec<Rolled>, String, String), String> {
-    let bounds = parameters(&ready.air.values);
+fn real_fit(ready: &Ready, at: impl Fn(&[f64]) -> Result<Vec<Rolled>, String>) -> Result<Answer, String> {
     let observed: Vec<f64> = rows().iter().map(|r| r.observed_ft).collect();
     let inputs = Inputs {
         title: &ready.title,
         commit: &ready.commit,
         air_sha256: &ready.air.sha256,
-        bounds: &bounds,
+        air: &ready.air.values,
         observed: &observed,
         prior_weight: 1.0,
     };
-    let (fitted, end, mut text, file) = fitted_run(&inputs, at)?;
-    let left = variance_left(&fitted.jacobian, &bounds);
-    let io = |e: std::fmt::Error| e.to_string();
-    writeln!(text, "\nthe prior's weight: name | the variance after the fit, over the prior's")
-        .map_err(io)?;
+    let mut answer = fitted_run(&inputs, at)?;
+    let left = variance_left(&answer.fitted.jacobian, &parameters(&ready.air.values, answer.fitted.p[2]))?;
+    let (text, io) = (&mut answer.report, |e: std::fmt::Error| e.to_string());
+    writeln!(
+        text,
+        "\nthe prior's weight: name | the variance after the fit, over the prior's, were no bound met"
+    )
+    .map_err(io)?;
     for (name, left) in NAMES.iter().zip(left) {
         writeln!(text, "{name} | {left:.4}").map_err(io)?;
     }
-    Ok((fitted, end, text, file))
+    Ok(answer)
+}
+
+/// What sends the ground's fit to review. H may end at 1, where the brakes hold full throttle and no
+/// more, as the handbook asks; G2 may not end over its own upper bound.
+fn found_in(answer: &Answer) -> Vec<String> {
+    let mut bounds = moved();
+    bounds[1].low = bounds[1].low.next_down();
+    let mut found = findings(&answer.moved, &bounds, &[NAMES[0], MARGIN, NAMES[2]], "GF7");
+    let (g2, high) = (answer.fitted.p[1], parameters(&air::estimates(), 1.0)[1].high);
+    // So written, a NaN isn't under it.
+    let under = g2 < high;
+    if !under {
+        found.push(format!("{} ends at {g2}, not under {high}", NAMES[1]));
+    }
+    found
 }
 
 /// Each parameter's variance after the fit, as a part of its prior's: the diagonal of
 /// (JᵀJ + I)⁻¹, J by the parameters in σ's. 1 is all prior and 0 all rows.
-fn variance_left(jacobian: &[Vec<f64>], bounds: &[Bounded; 2]) -> [f64; 2] {
+fn variance_left(jacobian: &[Vec<f64>], bounds: &[Bounded; 3]) -> Result<[f64; 3], String> {
+    let unit = |i: usize, j: usize| if i == j { 1.0 } else { 0.0 };
     let of = |i: usize, j: usize| -> f64 {
         let sum: f64 = jacobian[i].iter().zip(&jacobian[j]).map(|(x, y)| x * y).sum();
-        sum * bounds[i].sigma * bounds[j].sigma
+        sum * bounds[i].sigma * bounds[j].sigma + unit(i, j)
     };
-    let (a, b, c) = (of(0, 0) + 1.0, of(0, 1), of(1, 1) + 1.0);
-    let determinant = a * c - b * b;
-    [c / determinant, a / determinant]
+    let a: Vec<Vec<f64>> = (0..3).map(|i| (0..3).map(|j| of(i, j)).collect()).collect();
+    let mut left = [0.0; 3];
+    for (j, left) in left.iter_mut().enumerate() {
+        let column: Vec<f64> = (0..3).map(|i| unit(i, j)).collect();
+        *left = cholesky(&a, &column).ok_or("the rows' derivatives aren't finite")?[j];
+    }
+    Ok(left)
 }
 
 /// The plan's item 4: the answer's rolls again at each friction, by how far each moves in its row's
@@ -166,17 +186,18 @@ fn the_real_ground_fit() {
     .unwrap_or_else(|why| panic!("the real ground fit can't start: {why}"));
     println!("{}", ready.air.record);
     let threads = optimizer::threads();
-    let (fitted, end, text, file) = real_fit(&ready, |p| predict(ready.overlay(p, None), threads))
+    let answer = real_fit(&ready, |p| predict(ready.overlay(p, None), threads))
         .unwrap_or_else(|why| panic!("a finding, and nothing to freeze: {why}"));
-    println!("{text}\n{file}");
+    let Answer { fitted, end, report, file, .. } = &answer;
+    println!("{report}\n{file}");
     println!("the parameter file's SHA-256: {:x}\n", Sha256::digest(file.as_bytes()));
-    println!("{}", before_they_rolled(&end).expect("the slides' table"));
+    println!("{}", before_they_rolled(end).expect("the slides' table"));
     let at_friction = |mu| each_roll(ready.overlay(&fitted.p, Some(mu)), threads);
-    let (table, moved) = friction_check(&end, at_friction).expect("the friction's table");
+    let (table, by_friction) = friction_check(end, at_friction).expect("the friction's table");
     println!("{table}");
-    let mut found = findings(&fitted, &parameters(&ready.air.values), &NAMES, "GF7");
-    found.extend(moved);
-    settle(&found, &file, &ready.parameter_file).expect("the parameter file");
+    let mut found = found_in(&answer);
+    found.extend(by_friction);
+    settle(&found, file, &ready.parameter_file).expect("the parameter file");
     assert!(found.is_empty(), "for review, and no parameter file is written: {found:#?}");
 }
 
@@ -188,11 +209,12 @@ fn the_real_ground_fit() {
 fn the_rolls_before_the_fit() {
     let air = pinned(AIR).unwrap_or_else(|why| panic!("no frozen air: {why}"));
     println!("{}\nthe airplane's version: {}", air.record, worn(poh_aircraft()).version);
-    let (bounds, rows, threads) = (parameters(&air.values), rows(), optimizer::threads());
-    let start = start(&bounds);
-    println!("the start: {start:?}; the bounds: {bounds:?}");
+    let (rows, threads) = (rows(), optimizer::threads());
+    let start = start(&air.values);
+    let p = named(&air.values, &start);
+    println!("the start: {p:?}, as the fit moves it {start:?}; its bounds: {:?}", moved());
     let observed: Vec<f64> = rows.iter().map(|r| r.observed_ft).collect();
-    let rolls = predict(Overlay::new(&air.values, &start), threads).expect("it rolls");
+    let rolls = predict(Overlay::new(&air.values, &p), threads).expect("it rolls");
     println!("source | observed, ft | rolls, ft | over the handbook, % | of its u | slides | before rolling");
     for (row, r) in rows.iter().zip(&rolls) {
         let (off, slides) = (r.roll_ft - row.observed_ft, &r.slides);
@@ -207,11 +229,13 @@ fn the_rolls_before_the_fit() {
             slides.before
         );
     }
-    let mut value =
-        |p: &[f64]| predict(Overlay::new(&air.values, p), threads).map(|rolls| residuals(&observed, &rolls));
+    let mut value = |q: &[f64]| {
+        let overlay = Overlay::new(&air.values, &named(&air.values, q));
+        predict(overlay, threads).map(|rolls| residuals(&observed, &rolls))
+    };
     for scale in [1.0, 0.5] {
-        let columns = jacobian(&STEPPED, &bounds, &start, scale, &mut value).expect("it rolls");
-        for (name, column) in NAMES.iter().zip(&columns) {
+        let columns = jacobian(&STEPPED, &moved(), &start, scale, &mut value).expect("it rolls");
+        for (name, column) in [NAMES[0], MARGIN, NAMES[2]].iter().zip(&columns) {
             println!("the derivatives at {scale} of the step | {name} | {column:?}");
         }
     }
@@ -222,6 +246,7 @@ mod tests {
     use super::*;
     use crate::strips::calibrated::loaded;
     use crate::strips::fit::report::parameter_file as air_file;
+    use std::collections::BTreeSet;
 
     const HASH: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -323,15 +348,15 @@ mod tests {
     fn a_finding_leaves_nothing_to_freeze() {
         let folder = folder("settle");
         let path = folder.join("ground.json");
-        let bounds = parameters(&air::known());
-        let p = vec![0.018, 260.0];
+        let (air, bounds, names) = (air::estimates(), moved(), [NAMES[0], MARGIN, NAMES[2]]);
+        let p = vec![0.018, 1.05, 1.3];
         let iterate = |p: &[f64]| Iterate { p: p.to_vec(), phi: Some(1.0), lambda: 1e-3, accepted: true };
         let good = Fitted {
             p: p.clone(),
             residuals: vec![],
             jacobian: vec![],
             data: 1.0,
-            prior: vec![0.0; 2],
+            prior: vec![0.0; 3],
             stop: Stop::SmallDecrease,
             iterates: vec![iterate(&p)],
         };
@@ -340,10 +365,12 @@ mod tests {
             bad.push((Fitted { stop, ..good.clone() }, "it stopped by"));
         }
         for (j, b) in bounds.iter().enumerate() {
-            for end in [b.low, b.high, f64::NAN] {
+            // H at its lower bound isn't one, below; at its upper one G2 is over its own too.
+            let ends = if j == 1 { vec![1.99, f64::NAN] } else { vec![b.low, b.high, f64::NAN] };
+            for end in ends {
                 let mut p = p.clone();
                 p[j] = end;
-                bad.push((Fitted { p, ..good.clone() }, NAMES[j]));
+                bad.push((Fitted { p, ..good.clone() }, if end == 1.99 { NAMES[1] } else { names[j] }));
             }
             for past in [b.low - 1e-9, b.high + 1e-9] {
                 let mut p = p.clone();
@@ -352,14 +379,26 @@ mod tests {
                 bad.push((Fitted { iterates, ..good.clone() }, "GF7: 1 of 2 iterates"));
             }
         }
-        let findings = |f: &Fitted| findings(f, &bounds, &NAMES, "GF7");
+        let findings = |f: &Fitted| {
+            let fitted = Fitted { p: named(&air, &f.p).to_vec(), ..f.clone() };
+            let (report, file) = (String::new(), String::new());
+            found_in(&Answer { moved: f.clone(), fitted, end: vec![], report, file })
+        };
         for (f, why) in bad {
             let found = findings(&f);
             settle(&found, "the file", &path).unwrap();
-            assert!(found.len() == 1 && found[0].contains(why), "{why}: {found:?}");
+            // A number that isn't one has no G2 either.
+            let most = if f.p[1..].iter().any(|x| x.is_nan()) { 2 } else { 1 };
+            assert!(found.len() == most && found[0].contains(why), "{why}: {found:?}");
             assert!(!path.exists(), "{why}");
         }
-        assert_eq!(findings(&good), Vec::<String>::new());
+        let upper = findings(&Fitted { p: vec![0.018, 2.2, 1.3], ..good.clone() });
+        assert!(upper.len() == 2 && upper[0].contains(MARGIN) && upper[1].contains(NAMES[1]), "{upper:?}");
+        for h in [1.05, 1.0] {
+            let p = vec![0.018, h, 1.3];
+            let iterates = vec![iterate(&p)];
+            assert_eq!(findings(&Fitted { p, iterates, ..good.clone() }), Vec::<String>::new());
+        }
         settle(&[], "the file", &path).unwrap();
         assert!(settle(&[], "another", &path).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "the file");
@@ -408,41 +447,54 @@ mod tests {
     }
 
     /// Check RG3: on a made-up model, linear in the parameters, the run fits the handbook's values
-    /// with the prior's weight 1. A row's residual is 2z − 1, z its parameter's distance from its
-    /// estimate in σ's, so n rows and the prior put z at 2n / (4n + 1) and leave 1 / (4n + 1) of the
-    /// prior's variance. The report and the file say what they came from.
+    /// with the prior's weight 1. A row's residual is 2z − c, z its parameter's distance from its
+    /// estimate in σ's, so n rows and the prior put z at 2cn / (4n + 1) and leave 1 / (4n + 1) of the
+    /// prior's variance. c is 1, but 5 for G2, which puts it past what the brakes must hold. The
+    /// report and the file say what they came from.
     #[test]
     fn the_real_run_fits_the_handbook_with_its_prior() {
         let ready = started();
-        let (rows, bounds) = (rows(), parameters(&air::known()));
+        let (rows, bounds) = (rows(), parameters(&air::known(), 1.0));
         let z = |p: &[f64], j: usize| (p[j] - bounds[j].estimate) / bounds[j].sigma;
+        let c = [1.0, 5.0, 1.0];
         let made_up = |p: &[f64]| {
-            Ok(rows.iter().enumerate().map(|(i, r)| rolled(r, 2.0 * z(p, i % 2) - 1.0)).collect())
+            Ok(rows.iter().enumerate().map(|(i, r)| rolled(r, 2.0 * z(p, i % 3) - c[i % 3])).collect())
         };
-        let (fitted, end, text, file) = real_fit(&ready, made_up).expect("the fit runs");
-        assert_eq!(findings(&fitted, &bounds, &NAMES, "GF7"), Vec::<String>::new());
+        let answer = real_fit(&ready, made_up).expect("the fit runs");
+        assert_eq!(found_in(&answer), Vec::<String>::new());
+        let Answer { fitted, end, report: text, file, .. } = answer;
         assert_eq!(Ok(end), made_up(&fitted.p));
-        let last: Vec<&str> = text.lines().rev().take(2).collect();
-        for (j, n) in [6.0, 5.0].into_iter().enumerate() {
-            let (want, got) = (2.0 * n / (4.0 * n + 1.0), z(&fitted.p, j));
-            assert!((got - want).abs() < 1e-5, "{}: {got} for {want}", NAMES[j]);
-            assert_eq!(last[1 - j], format!("{} | {:.4}", NAMES[j], 1.0 / (4.0 * n + 1.0)));
+        let last: Vec<&str> = text.lines().rev().take(3).collect();
+        for (j, n) in [4.0, 4.0, 3.0].into_iter().enumerate() {
+            let (want, got) = (2.0 * c[j] * n / (4.0 * n + 1.0), z(&fitted.p, j));
+            assert!((got - want).abs() < 1e-3, "{}: {got} for {want}", NAMES[j]);
+            assert_eq!(last[2 - j], format!("{} | {:.4}", NAMES[j], 1.0 / (4.0 * n + 1.0)));
         }
         assert!(text.starts_with(&format!("{}\n", ready.title)));
         let file: serde_json::Value = serde_json::from_str(&file).expect("the parameter file reads");
         assert_eq!((&file["commit"], &file["run"]), (&COMMIT.into(), &ready.title.clone().into()));
         assert_eq!(file["air_file_sha256"], ready.air.sha256);
-        assert_eq!(file["parameters"][1]["low"], 195.0 * air::known()[A6]);
+        assert_eq!(file["parameters"][1]["low"], 195.0 * air::known()[A6] * fitted.p[2]);
+        // Of the air it has the file's SHA-256 and none of the nine numbers.
+        let keys: Vec<_> = file.as_object().unwrap().keys().map(String::as_str).collect();
+        let mut want = ["commit", "run", "air_file_sha256", "parameters", "holding_margin", "held"].to_vec();
+        want.extend(["rolling_resistance_on", "standing_thrust_on"]);
+        assert_eq!(BTreeSet::from_iter(keys), BTreeSet::from_iter(want));
+        let named: Vec<_> = file["parameters"].as_array().unwrap().iter().map(|p| &p["name"]).collect();
+        assert_eq!(named, NAMES);
     }
 
-    /// The variance with the two parameters' columns not square to each other: J, in σ's, is
-    /// [[1, 1], [0, 1]] by its columns' rows, so JᵀJ + I is [[2, 1], [1, 3]].
+    /// The variance with the first two parameters' columns not square to each other: J, in σ's, is
+    /// [[1, 1], [0, 1]] by their rows, so their JᵀJ + I is [[2, 1], [1, 3]]. The third has its own row.
     #[test]
     fn the_prior_s_part_counts_both_parameters_together() {
-        let bounds = parameters(&air::estimates());
-        let j = [vec![1.0 / 0.008, 0.0], vec![1.0 / 60.0, 1.0 / 60.0]];
-        let [one, two] = variance_left(&j, &bounds);
-        assert!((one - 0.6).abs() < 1e-12 && (two - 0.4).abs() < 1e-12, "{one} {two}");
+        let bounds = parameters(&air::estimates(), 1.0);
+        let j = [vec![1.0 / 0.008, 0.0, 0.0], vec![1.0 / 60.0, 1.0 / 60.0, 0.0], vec![0.0, 0.0, 2.0 / 0.15]];
+        let left = variance_left(&j, &bounds).unwrap();
+        for (left, want) in left.iter().zip([0.6, 0.4, 0.2]) {
+            assert!((left - want).abs() < 1e-12, "{left} for {want}");
+        }
+        assert!(variance_left(&[vec![f64::NAN], vec![1.0], vec![1.0]], &bounds).is_err());
     }
 
     /// The friction reaches the tires: brakes past what the pavement holds take longer to stop the
@@ -464,17 +516,18 @@ mod tests {
     #[test]
     fn the_air_file_s_model_reaches_the_taxi() {
         let ready = started();
-        let (frozen, bounds) = (&ready.air, parameters(&ready.air.values));
-        let on = |friction| ready.overlay(&start(&bounds), friction);
+        let (frozen, p) = (&ready.air, named(&ready.air.values, &start(&ready.air.values)));
+        let on = |friction| ready.overlay(&p, friction);
         let taxi = on(None).put(check_7_taxi(false), &neutral_controls()).unwrap();
         let Air::Strips(harness) = &taxi.air else { panic!("on the strips") };
         assert_eq!(json(&harness.d), json(&frozen.harness.d));
         assert_eq!(json(&harness.a.engine_loss), json(&frozen.harness.a.engine_loss));
-        assert_eq!(harness.propeller.map(f64::to_bits), frozen.harness.propeller.map(f64::to_bits));
+        let with_g4 = PropellerFactorsDefinition { standing_thrust_factor: 1.55, ..frozen.harness.propeller };
+        assert_eq!(harness.propeller, with_g4);
         let own = check_7_taxi(true);
         let Air::Strips(own) = &own.air else { panic!("on the strips") };
         assert_ne!(json(&harness.d), json(&own.d));
-        assert_eq!(bounds[1].low, 195.0 * air::known()[A6]);
+        assert_eq!(p[1], 195.0 * air::known()[A6] * 1.55);
         assert_ne!(air::known()[A6], 1.0);
         let slippery = on(Some(0.5)).put(check_7_taxi(false), &neutral_controls()).unwrap();
         let frictions = [&taxi, &slippery].map(|t| {

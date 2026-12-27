@@ -13,6 +13,19 @@ pub struct MassProperties {
     pub cg: Vec3,
     pub inertia: Mat3,
 }
+/// The advance ratio from which the standing thrust's factor does nothing: under every full-throttle
+/// row of the air fit.
+const STANDING_THRUST_ENDS: f64 = 0.42;
+
+/// What a factor on the standing propeller's thrust leaves of itself at `advance`, V/nD
+/// (docs/design/m7-low-speed-thrust.md, section 2): all of it at 0, none from 0.42 up.
+pub(crate) fn low_speed_thrust(standing: f64, advance: f64) -> f64 {
+    if advance >= STANDING_THRUST_ENDS {
+        return 1.0;
+    }
+    1.0 + (standing - 1.0) * fdlibm::pow(1.0 - advance / STANDING_THRUST_ENDS, 1.1)
+}
+
 pub fn mass_properties(a: &AircraftDefinition, fuel: f64) -> MassProperties {
     let dry = a.empty_mass + a.payload_mass;
     let mass = dry + max(0.0, fuel);
@@ -268,8 +281,13 @@ fn forces(
         -0.09,
         0.09,
     ) - 0.04 * smoothstep(0.85, 1.1, advance);
-    let thrust =
-        ct * atmosphere.density * turns * turns * fdlibm::pow(a.prop_diameter, 4.0) * propeller.thrust_factor;
+    let thrust = ct
+        * atmosphere.density
+        * turns
+        * turns
+        * fdlibm::pow(a.prop_diameter, 4.0)
+        * propeller.thrust_factor
+        * low_speed_thrust(propeller.standing_thrust_factor, advance);
     let prop_torque =
         cq * atmosphere.density * turns * turns * fdlibm::pow(a.prop_diameter, 5.0) * propeller.power_factor;
     let rpm_ratio = s.rpm / 2700.0;

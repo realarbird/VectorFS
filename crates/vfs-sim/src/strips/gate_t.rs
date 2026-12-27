@@ -815,7 +815,7 @@ fn edited(a: &AircraftDefinition, path: &str, value: Value) -> AircraftDefinitio
 
 /// `a` with each number of its strip definition one ulp up (a count, one up), each zero's sign
 /// turned, each name changed and each flag turned, one at a time: every value the definition's JSON
-/// has.
+/// has, and the standing thrust's factor, which it leaves out at 1.
 fn one_change_each(a: &AircraftDefinition) -> Vec<(String, AircraftDefinition)> {
     let mut all = vec![];
     values(&serde_json::to_value(strips_of(a)).unwrap(), "", &mut all);
@@ -842,6 +842,10 @@ fn one_change_each(a: &AircraftDefinition) -> Vec<(String, AircraftDefinition)> 
         };
         changes.push((path.clone(), edited(a, &path, to)));
     }
+    let mut standing = a.clone();
+    let factor = &mut standing.flight_model.as_mut().unwrap().strips.as_mut().unwrap().propeller;
+    factor.standing_thrust_factor = factor.standing_thrust_factor.next_up();
+    changes.push(("the standing thrust's factor".to_owned(), standing));
     changes
 }
 
