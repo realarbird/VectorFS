@@ -1,6 +1,6 @@
 # M7: why the heading hold rocks the wings at low speed on the strips
 
-By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, passes HH2, HH5 and HH6 behind a test switch (runs 256 and 257, at the end). HH3 and HH4 wait for corrected tests.** What follows began as a diagnosis and a plan. Any fix is step 7's,
+By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, passes HH2, HH3, HH5 and HH6 behind a test switch, and HH4 from 65 kt up (runs 256, 257 and 303, at the end). HH4 at 60 kt is recorded as failed as worded. HH1 is left.** What follows began as a diagnosis and a plan. Any fix is step 7's,
 after Antigravity's review. The plan and the predictions were frozen at `8f82ac0e`, before any run.
 
 ## The answer
