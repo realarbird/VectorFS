@@ -1,0 +1,31 @@
+12285 tiles, 29 changed by the new steps (0.24%)
+changed	2541-5760	10 pixels	were -163 to -63	are 2 to 4	off zoom 12 by 0.8 in the middle, 19.9 at most	left out 0
+changed	2543-6144	68 pixels	were -173 to -29	are -5 to -2	off zoom 12 by 1.0 in the middle, 1.4 at most	left out 0
+changed	2593-5660	3 pixels	were -173 to -173	are -3 to -1	off zoom 12 by 2.4 in the middle, 3.4 at most	left out 0
+changed	2596-5662	10 pixels	were -180 to -26	are -2 to 1	off zoom 12 by 1.5 in the middle, 1.9 at most	left out 0
+changed	2597-5646	34 pixels	were -290 to -59	are -4 to 4	off zoom 12 by 0.4 in the middle, 2.3 at most	left out 0
+changed	3199-7075	24 pixels	were -464 to -104	are -1 to 3	left out 24
+changed	3199-7076	46 pixels	were -285 to -19	are -5 to 12	left out 46
+changed	3640-7410	14 pixels	were -224 to -35	are 0 to 3	off zoom 12 by 1.1 in the middle, 2.0 at most	left out 0
+changed	3641-7410	111 pixels	were -283 to -16	are -1 to 7	off zoom 12 by 3.6 in the middle, 12.4 at most	left out 0
+changed	3641-7411	59 pixels	were -371 to -29	are 1 to 7	off zoom 12 by 8.1 in the middle, 11.4 at most	left out 0
+changed	3642-7410	11 pixels	were -273 to -19	are 1 to 5	off zoom 12 by 1.2 in the middle, 2.0 at most	left out 0
+changed	3642-7411	127 pixels	were -490 to -13	are -9 to 30	off zoom 12 by 7.0 in the middle, 30.2 at most	left out 0
+changed	3741-7076	34 pixels	were -295 to -72	are 2 to 3	off zoom 12 by 0.1 in the middle, 0.8 at most	left out 0
+changed	3742-7075	5 pixels	were -208 to -132	are 1 to 4	off zoom 12 by 0.7 in the middle, 2.6 at most	left out 0
+changed	3742-7076	8 pixels	were -124 to -16	are 1 to 3	off zoom 12 by 0.1 in the middle, 0.5 at most	left out 0
+changed	4420-7814	56 pixels	were -286 to -19	are 2 to 26	off zoom 12 by 0.5 in the middle, 34.6 at most	left out 0
+changed	4420-7815	14 pixels	were -281 to -38	are 2 to 11	off zoom 12 by 1.0 in the middle, 2.1 at most	left out 6
+changed	4421-7813	26 pixels	were -186 to -89	are 1 to 8	off zoom 12 by 0.4 in the middle, 7.3 at most	left out 0
+changed	4556-7763	16 pixels	were -245 to -14	are 2 to 5	off zoom 12 by 0.8 in the middle, 4.1 at most	left out 3
+changed	4556-7764	21 pixels	were -233 to -7	are 2 to 8	left out 21
+changed	4719-6238	427 pixels	were -173 to -43	are 0 to 2	off zoom 12 by 0.6 in the middle, 2.1 at most	left out 0
+changed	4720-6238	127 pixels	were -235 to -21	are -1 to 5	off zoom 12 by 0.3 in the middle, 2.5 at most	left out 13
+changed	4720-6239	37 pixels	were -284 to -14	are 1 to 5	off zoom 12 by 0.9 in the middle, 9.0 at most	left out 0
+changed	5379-7641	39 pixels	were -298 to -24	are 4 to 15	off zoom 12 by 1.7 in the middle, 5.4 at most	left out 0
+changed	5380-7641	198 pixels	were -420 to -13	are -8 to 15	off zoom 12 by 0.1 in the middle, 2.9 at most	left out 127
+changed	5380-7642	482 pixels	were -8297 to 4	are 0 to 10	off zoom 12 by 0.3 in the middle, 8.9 at most	left out 0
+changed	5381-7641	158 pixels	were -531 to -14	are -7 to 33	off zoom 12 by 1.4 in the middle, 15.4 at most	left out 83
+changed	6505-8695	2 pixels	were -92 to -81	are 3 to 4	off zoom 12 by 0.3 in the middle, 0.5 at most	left out 0
+changed	978-4844	4 pixels	were -57 to -51	are -16 to -9	left out 4
+E3: 1840 of 1844 within 30 m of zoom 12 (99.8%, limit 99), 327 left out

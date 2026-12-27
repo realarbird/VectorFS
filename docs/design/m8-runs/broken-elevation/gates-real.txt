@@ -1,0 +1,2 @@
+# 240 tiles; 240 with the same hash before and after and nothing left are left out
+# SHA-256 of their names and hashes: 9007b981e064d5e93cdd617bda749f0b6c4d44b9ceccb1d1e9e7b4a7e0462ea6
