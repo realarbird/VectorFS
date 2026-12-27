@@ -7,12 +7,12 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**27 December, 14:20 UTC:** version 2 of the airplane is with the lead, and one run (301) decides whether it may land. Entry H is flown and read.
-- **Version 2** (m7-stance-plan.md, "As run"): every check has run. The landing is `f6b707d4`, eight commits on the lane at `1e2501b7`, and it passes on that tree (run 300). The lead has merged it locally. It lands when three things are done: the lead's full verify, run 301 (below), and the user's look at the picture of the new legs.
+**27 December, 14:46 UTC:** version 2 of the airplane is with the lead, and nothing of mine holds it any more. Entry H is flown and read.
+- **Version 2** (m7-stance-plan.md, "As run"): every check has run. The landing is `f6b707d4`, eight commits on the lane at `1e2501b7`, and it passes on that tree (run 300). The lead has merged it locally. The lead's full verify and run 301 (below) have passed. It waits only for the user's look at the picture of the new legs.
 - **Repair A** is on the lane. Its cost, J6, was measured against itself in run 289. Run 299 measures it rightly, and it passes.
 - **NAV and APR** (Claude3's `0baf3cf1`): read, and the lead has my yes. Nothing more for me unless the long runs find something.
 - **Entry H** (m7-entry-h-on-the-fitted-air.md, runs 285 and 286): flown and read. The estimates match run 280 to the letter. The fitted air skids 3 to 6.5° less, but its spins are flatter and stop later. **Both airs at one state** (m7-both-airs-at-one-state.md, run 302), allowed by the lead: the outer wing does not make the difference alone, by the frozen rule. The lead has closed the line on the skid: no more runs on it.
-- **SC1's second half failed as written** (run 298, m7-calibration-ground-fit-run.md). Run 301 decides whether repair A is all of it. The lead's ruling is in that note. Version 2's code stays off the lane until 301 is read.
+- **SC1's second half failed as written** (run 298, m7-calibration-ground-fit-run.md), and stays recorded so. Run 301 shows that repair A is all of it. Later changes are compared with run 298's report, not run 29's.
 - **Next for me:** Claude3's ground below sea level, to read when the lead says its branch is ready. No code.
 - Next free number in m7-strip-runs: 303.
 
