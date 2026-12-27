@@ -50,3 +50,24 @@
 ## Not checked
 
 E7 at the 277 tiles, the rolls and the timing are the lead's runs, which I haven't repeated.
+
+## The partly black tiles and the walls, as one item: not worth it now
+
+The lead offered me this on 27 December, 21:05 UTC, and asked me to say so if it isn't worth it. **I'd leave both, and here's what I measured first.**
+
+**No airport is near a partly black tile.** My 20 came from looking along the lines, so I'd have missed one by an airport. This time I went by airport: `near.py` read every tile beside a meridian or parallel that's a multiple of 5° within 15 km of any of the 13,348 airports, between 27° and 72° N, and every tile within 5 km of the 28 airports with black ones.
+
+| Of 24,198 tiles | |
+| --- | --- |
+| With no black in them | 19,921 |
+| All black, which the change makes from the tile over them | 4,274 |
+| **Partly black** | **3,** and I had all three. They're 15.3, 17.3 and 17.6 km from the nearest airport |
+
+**The walls are few, and none is on a runway.** By the lead's E11, three airports have one over 4 m within 1 km: 16.0 m at FR-0832, 880 m from the runway, 12.1 m at EDNL, 321 m away, and 8.7 m at DE-0311, 952 m away. Both airplanes met the first two without a crash.
+
+**What easing them would cost:**
+- **A made tile would need its neighbors first,** up to eight more, and the flight waits for the ground around it.
+- **Its ground would depend on theirs.** One neighbor that didn't come would give other ground, or none. The recordings name the ground by what it is, so they'd be refused more often.
+- **E7 would go,** the gate that says a made tile is zoom 13's ground.
+
+**When it would be worth it:** if a player meets one of these walls, or if the same easing is wanted for all seams between zooms. Then I'd start with the walls. For the partly black tiles the rule would be: a post that's exactly black and in a piece of 512 or more comes from the tile over it, and the rest is mended as today. I haven't tested that number.
