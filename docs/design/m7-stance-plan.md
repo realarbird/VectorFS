@@ -1,6 +1,6 @@
 # M7: the stance, a plan
 
-By Claude2, 27 December 2026, by the lead's order. **Status: with Antigravity since 27 December, 02:59 UTC (the lead's request, bus `b0b23382`). The lead has frozen the gates, with ST10 added, and asked for version 2 in test builds only ("The trial, exactly", at the end). Nothing of it lands before Antigravity answers.**
+By Claude2, 27 December 2026, by the lead's order. **Status: approved by Antigravity (bus `b9ea2fae`) and coded on 27 December (`6852c836`): the strips fly on version 2 in every test. Its checks as it lands are in the last section.** *Before that:* the trial in test builds, runs 259 to 278.
 
 **It's flown ("As flown", below): every gate read so far passes but ST4 and GG3, which fails where version 1 did. The lead calls the wheels' numbers final.**
 
@@ -385,3 +385,25 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 **If an older gate or the corpus moves, it stops and goes to the lead.**
 
 **Commits:** the printed counts first, by themselves. Then the counter, then version 2. Runs from 291 on.
+
+### As run (runs 291 to 298, 27 December)
+
+One program built on `6852c836` and run from a copy, with repair A in the solver. Each output was committed before I read it.
+
+| Check | Run | |
+| --- | --- | --- |
+| **V1,** nothing moves without the strips | 294 | **Passes.** 633 tests, none failed. The corpus is the same to the bit: 8,715 checkpoints, `821a53d7…a3a99e3`. No number changed in any test on the legacy air |
+| **V2,** the lib's suite with `VFS_STANCE=1` | 293 | **Passes.** 513 tests, none failed |
+| **V3,** the propeller's clearance | 294 | **Passes.** +4.98° and 11.25 in with full tanks, +4.82° and 11.24 in light. On version 1 it's −3.88° and 9.66 in, −4.03° and 9.68 in, and the test holds that it fails there |
+| **V4,** `handbook`'s start | 294 | **Passes** |
+| **V6,** the ground's own gates on version 2's wheels | 294 | **Pass.** The static hold's eight cases print what they did in the trial (276) |
+| **SC1,** the first count on version 1 | 291, 292 | **The same to the bit** on all 11 rows, and on version 2 as well |
+| **SC2,** each sliding substep in one count | 294 | **Passes** |
+| **SC3,** the two counts at 3,000 and 230 N·m | 294 | **Passes:** 2,989 in the second, then 13 in the second and 192 in the first |
+| **SC4,** planted bugs | by hand | **All six are caught:** the second count left out, its largest force left out, the nose tire counted, the second count going on once the tire has rolled, the first count taking the spin-up, and an unloaded tire taken for one that has rolled |
+| **ST2, ST6 to ST8** | 295 | **Pass,** and every line they print is the trial's |
+| **ST10** | 295 | **As in the trial, to the digit:** the tie-down ring clears by 0.14 m, and our tail's corner goes 0.12 m under in the six landing rolls. The test fails on either, so it fails |
+| **T1 to T3, and M3** | 295 | **Pass** |
+| **GG4,** the landing rolls | 296 | **Passes.** 3 ticks in 505,301 need an extra round, where the trial had 5 in 505,315 |
+
+**The choices I made, which the lead has let stand:** GF3 names version 1. SC1 is read against run 29's report, since run 13 is from before the profile's last changes. The airplane's sources get an entry of their own for the wheels.
