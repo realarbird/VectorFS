@@ -1,0 +1,5 @@
+# strips::gate_gg::gg2_parked_on_new_starts, release, VFS_STANCE=2, on commit a8ad800b
+# start: 2026-12-27T03:59:39Z
+
+running 1 test
+test strips::gate_gg::gg2_parked_on_new_starts ... 
