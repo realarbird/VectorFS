@@ -58,7 +58,7 @@ One commit on top of NAV and APR's, in the window and the display only. The simu
 out at 10°, but doesn't keep the wing under that in those gusts. With SPD on, in the same gusts, the autopilot stays on for all ten minutes, never slower than 77 kt or more than 150 ft low.
 
 **Gate 3: the gate and the rule disagree.** The rule puts the sign out once neither line of its table has held for 2 s. With full power the airplane has 71 kt, an angle of 6.8° and climbs back at 793 ft/min, so neither does, 487 ft low. The gate's words keep it
-lit for the 26 s more until 200 ft. I've kept the rule, since "LOW SPD" is no longer so by then, and left the gate as failed. The lead can say which it should be.
+lit for the 26 s more until 200 ft. I've kept the rule, since "LOW SPD" is no longer so by then, and left the gate as failed. The lead has said which: the rule, see below.
 
 **One test more than planned.** Slow level flight and a slow descent, both at 65 kt and over 7.3° for two minutes, never light it, since no climb is wanted. Without it the first planted bug would have passed.
 
@@ -72,3 +72,24 @@ lit for the 26 s more until 200 ft. I've kept the rule, since "LOW SPD" is no lo
 | The altitude's sign reversed | not by gate 3, as planned: at idle the wing's angle lights the sign first. A test of the table's lines, added for it, does |
 
 It shows only on the autopilot's own display in the cockpit. The outside view has no sign.
+
+## Gates 1 and 3 in new words, the lead's ruling of 27 December
+
+**The rule stays in both cases, and the gates change.** Both changes come after a result, so gates 1 and 3 stay recorded above as failed as written. These words were written down before anything was flown by them.
+
+**Gate 1.** "None" stays for the other 15 flights, and for every climb and case in the gate's list. For a level flight that doesn't hold its altitude:
+
+> Lit only with cause: each second it's lit, or within the 2 s before, the airplane is over 200 ft off the altitude chosen, or over 50 ft low with the angle over 7.3 degrees. Worked out by a second sum, from the flight's own path and air, not from the sign's code or its sensors' readings.
+
+- **The second sum is the point.** "Lit only while the rule says lit" would pass whatever the rule did.
+- **How it's done:** the height is the airplane's place over the Earth, less where it began. The angle is its speed through the air in its own axes, from its velocity, its attitude, the weather's wind and the tick's gust. Neither the sensors nor `low_speed.rs` is read. It's judged at every frame.
+- **If some of the 185 s have no such cause,** the note says how many and which, and nothing changes.
+
+**Gate 3:**
+
+> At idle in ALT: lit before it's 300 ft low, and until power has it climbing back: out within 5 s of neither line of the table being so. Once out it isn't lit again on the way back up to within 200 ft.
+
+- The table's two lines are worked out by the same second sum. The climb is the airplane's own velocity along the vertical.
+- The last sentence is a new demand.
+
+Gates 2 and 4 aren't flown again for this, since the rule doesn't change.
