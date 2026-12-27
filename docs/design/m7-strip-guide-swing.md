@@ -95,7 +95,7 @@ The comparison does notice a change: with the line moved up to 150 kt all four d
 1. **A guide doesn't rock at 55 to 65 kt.** Its slowest swing dies away at every speed there. At 55 kt near the sea it's slow about it, 0.096 per second, which would just miss HH6's 0.1.
 2. **The straight line would calm it at 55 kt,** to 0.162 per second, and does nothing from 65 kt up. It has nothing to do with gate 5's four: none goes under 80 kt.
 
-**So whoever turns NAV and APR on for the strips doesn't need the line against rocking.** If HH6's limit is asked of the guide too, they do, at 55 kt only. Gate 5's miss has to be looked for in the airspeed hold and in what the guide asks of it.
+**So whoever turns NAV and APR on for the strips doesn't need the line against rocking.** If HH6's limit is asked of the guide too, they do, at 55 kt only. What causes gate 5's miss is still open: this only says that the line isn't part of it.
 
 **My six expectations hold.** The reason I gave for the first, that the nose lags the path, fits what came out, but I haven't tested it.
 
