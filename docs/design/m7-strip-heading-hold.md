@@ -461,3 +461,22 @@ The twelve flights on the two other seeds judge nothing. All of them are inside 
 **So the gusts don't turn the steeper gain against the pilot.** That was the open question about E: 5 kt at 60 is a quarter of its gain.
 
 **What's left:** HH1, on the day the law goes into the live code, then a text for the review. **HH4 at 60 kt stays recorded as failed as worded.** Whether the reading beside it may stand in is Antigravity's question.
+
+## The straight line in the live code (27 December, written before it's run)
+
+**The lead's word, 27 December:** put E into the live code for the airplane with the strip group only, as 7a did the bank's gain. Then HH1 as frozen, HH2 to HH6 once more on that code, and the whole suite, on version 1's wheels too.
+
+**The code** is `646e6e17`, on `a393e555`: the lane's code with version 2's landing. It's two files, `autopilot.rs` and the gates in `strips/heading_hold.rs`.
+- The autopilot is told at each use whether the airplane has the strips, and works out both gains from that. Nothing is stored, so a reset, a replay or another airplane can't leave a gain behind.
+- The sum is the switch's own, letter for letter. At 65 kt and over it's 1.4 to the bit.
+- **The switch on trial is gone.** One for tests stays, which sets both gains. The gates' "today" is 2.5 and 1.4, as it always was. With the bank's alone put back it would have been a pair nobody has flown.
+- HH5 now holds the 2 s limit too.
+- Of four planted faults the quick tests catch four.
+
+**What I expect:**
+1. **HH1:** the corpus is `821a53d7…`, 8715 checkpoints, and every autopilot test passes unchanged.
+2. **HH3 and HH4** give run 303's numbers to the digit, with HH4 at 60 kt failing as worded.
+3. **HH2 and HH5** give run 257's to the digit. That run flew the airplane before repair A and version 2, but neither touches it in the air at these angles. If a digit differs, the switch is flown again on today's airplane, and that decides whose it is.
+4. **HH6's matrices** are run 219's and 256's. The gain isn't in them, so what run 256 says of E stands if they are.
+5. **The suite** passes on version 2's wheels. On version 1's it fails only where run 293 did, if it failed at all.
+
