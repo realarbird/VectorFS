@@ -48,4 +48,11 @@ test strips::gate_gg::gg2_parked_on_new_starts ...
 # start: 2026-12-27T12:39:24Z
 
 running 1 test
-test strips::gate_gg::gg2_parked_on_new_starts ... 
+test strips::gate_gg::gg2_parked_on_new_starts ... GG2: 1536 flights, 3686400 ticks, 0 crashed; 2 have a solve that goes on, in 3 ticks; 8 such solves, by rounds 2: 6, 3: 2; at most 6.4e-7 m/s left
+GG2: what they were doing: {"slow, handover": 8}
+GG2: the worst tick adds 5 rounds: tick 1447 of flight 733, 2.959 ms, where with 48 sweeps it stops after 0.752 ms
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 742 filtered out; finished in 3967.98s
+
+# exit 0, 2026-12-27T13:45:32Z
