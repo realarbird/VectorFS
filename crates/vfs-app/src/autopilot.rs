@@ -8,6 +8,8 @@ use vfs_core::math::{FOOT, KNOT, wrap360};
 use vfs_core::types::{AutopilotCommand, Guide, SimulationSnapshot, VerticalMode};
 use vfs_model::{Detent, Interaction};
 
+use crate::course::Courses;
+
 /// What the buttons move the vertical speed by, and the most they ask for, m/s: 100 and 900 ft a
 /// minute.
 const CLIMB_STEP: f64 = 100.0 * FOOT / 60.0;
@@ -60,6 +62,10 @@ pub enum Press {
         clicks: i32,
         step: f64,
     },
+    /// HDG, ALT and VS while a lost mode flashes: the pilot takes over, so none switches off what it's for.
+    TakeHeading,
+    TakeAltitude,
+    TakeVerticalSpeed,
     /// A line to follow in place of the heading and, with a slope, of the vertical mode.
     Follow(Guide),
     /// No line any more: wings level, and off a slope the climb as it is.
@@ -176,19 +182,29 @@ fn climbing(snapshot: &SimulationSnapshot) -> f64 {
 /// be older than what the simulation has, as from before it took a line.
 #[derive(Clone, Copy, Debug)]
 pub struct Edit {
-    pub was: AutopilotCommand,
-    pub next: AutopilotCommand,
+    was: AutopilotCommand,
+    next: AutopilotCommand,
 }
 
 impl Edit {
+    /// `was` made into `next`, of which NAV and APR are told. There's no other way to make one, so none can be sent
+    /// without. Without a cockpit there are no `courses` to tell.
+    pub fn noted(was: AutopilotCommand, next: AutopilotCommand, courses: Option<&mut Courses>) -> Self {
+        let edit = Self { was, next };
+        if let Some(courses) = courses {
+            courses.chosen(edit.heading(), edit.vertical());
+        }
+        edit
+    }
+
     /// Whether the heading is to be held from now on, or no longer, if that was chosen.
-    pub fn heading(&self) -> Option<bool> {
+    fn heading(&self) -> Option<bool> {
         let Self { was, next } = self;
         (next.heading_hold != was.heading_hold).then_some(next.heading_hold)
     }
 
     /// The vertical mode, if that was chosen.
-    pub fn vertical(&self) -> Option<VerticalMode> {
+    fn vertical(&self) -> Option<VerticalMode> {
         let Self { was, next } = self;
         (next.vertical_mode != was.vertical_mode).then_some(next.vertical_mode)
     }
@@ -271,24 +287,31 @@ impl Press {
                 }
             }
             Self::Off => (ap.enabled, ap.guide) = (false, None),
-            Self::Heading if ap.guide.is_some() => {
+            Self::Heading | Self::TakeHeading if ap.guide.is_some() => {
                 off_the_line(&mut ap, snapshot);
                 ap.heading_hold = true;
             }
-            Self::Heading => ap.heading_hold = !ap.heading_hold,
-            Self::Altitude if ap.vertical_mode == VerticalMode::Altitude => {
+            // With the autopilot off nothing's flying, and all three are the buttons they always are.
+            Self::TakeHeading if ap.enabled => ap.heading_hold = true,
+            Self::Heading | Self::TakeHeading => ap.heading_hold = !ap.heading_hold,
+            // On already, it goes on to the altitude it was flying to.
+            Self::TakeAltitude if ap.enabled && ap.vertical_mode == VerticalMode::Altitude => {}
+            Self::Altitude | Self::TakeAltitude if ap.vertical_mode == VerticalMode::Altitude => {
                 ap.vertical_mode = VerticalMode::Off;
             }
-            Self::Altitude => {
+            Self::Altitude | Self::TakeAltitude => {
                 off_the_slope(&mut ap);
                 ap.vertical_mode = VerticalMode::Altitude;
                 let lag = lines.map_or(0.0, |p| p.pressure_altitude_m - s.pressure_altitude);
                 ap.altitude = s.altitude_indicated + lag;
             }
-            Self::VerticalSpeed if ap.vertical_mode == VerticalMode::VerticalSpeed => {
+            Self::VerticalSpeed | Self::TakeVerticalSpeed
+                if ap.vertical_mode == VerticalMode::VerticalSpeed
+                    && !(ap.enabled && self == Self::TakeVerticalSpeed) =>
+            {
                 ap.vertical_mode = VerticalMode::Off;
             }
-            Self::VerticalSpeed => {
+            Self::VerticalSpeed | Self::TakeVerticalSpeed => {
                 off_the_slope(&mut ap);
                 (ap.vertical_mode, ap.vertical_speed) = (VerticalMode::VerticalSpeed, climb);
             }
@@ -552,6 +575,34 @@ mod tests {
         // A hair under north isn't 360, which the simulation refuses.
         let north = Press::TurnBug(-1e-14).on(AutopilotCommand { heading: 0.0, ..none }, &snapshot);
         assert_eq!(north.heading, 0.0);
+    }
+
+    /// Gate 14 of docs/design/m8-autopilot-nav-approach.md, its row 9.
+    #[test]
+    fn a_slope_is_taken_on_its_own_line_only() {
+        let snapshot = flying(Model::Systems, 0.0).snapshot().unwrap();
+        let s = &snapshot.sensors;
+        let line = Guide { latitude: s.location.lat, longitude: s.location.lon, course: 40.0, slope: None };
+        let slope = Some(vfs_core::types::Slope { along: 9_000.0, elevation: 500.0, angle: 3.0 });
+        let sloped = Press::Follow(Guide { slope, ..line });
+        let on = AutopilotCommand {
+            enabled: true,
+            vertical_mode: VerticalMode::Altitude,
+            altitude: 1_000.0,
+            airspeed: s.ias,
+            ..AutopilotCommand::default()
+        };
+        let other = Guide { course: 41.0, ..line };
+        for ap in [
+            AutopilotCommand { heading_hold: true, ..on },
+            AutopilotCommand { guide: Some(other), ..on },
+            AutopilotCommand { enabled: false, ..on },
+        ] {
+            assert_eq!(sloped.on(ap, &snapshot), ap);
+        }
+        let ap = sloped.on(AutopilotCommand { guide: Some(line), ..on }, &snapshot);
+        assert_eq!(ap.guide, Some(Guide { slope, ..line }));
+        assert_eq!(ap.vertical_mode, VerticalMode::Off);
     }
 
     /// The trainer a second into a climb with a little bank on, AP pressed.

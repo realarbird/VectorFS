@@ -21,7 +21,7 @@ use vfs_world::magnetic::{Field, MagneticModel};
 use vfs_world::radio::{Course, InUse, Place, Reception};
 use vfs_world::stations::{LandingAid, stations, table::Marker, table::StationRow};
 
-use crate::autopilot::{Control, Edit, Press, Watch};
+use crate::autopilot::{Control, Press, Watch};
 use crate::cockpit::Cockpit;
 use crate::course::{Courses, Heard, Mode};
 use crate::places;
@@ -326,8 +326,7 @@ impl Panel {
     fn ask(&mut self, press: Option<Press>) {
         if let Some(press) = press {
             self.watch.pressed(press);
-            self.courses.pressed(press);
-            self.presses.push(press);
+            self.presses.push(self.courses.pressed(press));
         }
     }
 
@@ -463,9 +462,9 @@ impl Cockpit {
         self.panel.couple(snapshot, &self.atlas.avionics, power, dt)
     }
 
-    /// Notes what was chosen in the overlay.
-    pub fn edited(&mut self, edit: &Edit) {
-        self.panel.courses.chosen(edit.heading(), edit.vertical());
+    /// NAV and APR, for an edit in the overlay to tell.
+    pub fn courses(&mut self) -> &mut Courses {
+        &mut self.panel.courses
     }
 
     /// Notes why the flight takes no line for the autopilot, if it doesn't.

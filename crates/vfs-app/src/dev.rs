@@ -22,7 +22,6 @@ use vfs_world::metar::{CloudLayer, MetarCache, MetarObservation, observed};
 use winit::event::WindowEvent;
 use winit::window::Window;
 
-use crate::autopilot::Edit;
 use crate::course::Mode;
 use crate::flight::{Command, GroundRecord, model_label};
 use crate::stations;
@@ -38,6 +37,8 @@ const CSV_HEADER: &str = "time_s,utc,latitude_deg,longitude_deg,altitude_msl_m,a
 /// What the overlay asks of the window this frame.
 pub enum Request {
     Sim(Command),
+    /// The autopilot's command edited: the overlay's copy before and after.
+    Autopilot(AutopilotCommand, AutopilotCommand),
     /// Presses NAV or APR, for which the cockpit has no buttons yet.
     Course(Mode),
     /// Starts a new flight three miles out on final to `runway` at `airport`, moving the world
@@ -966,8 +967,7 @@ impl DevOverlay {
             }
             if self.autopilot != before {
                 self.autopilot_sent = view.snapshot.sequence;
-                let edit = Edit { was: before, next: self.autopilot };
-                requests.push(Request::Sim(Command::Autopilot(edit)));
+                requests.push(Request::Autopilot(before, self.autopilot));
             }
         });
     }

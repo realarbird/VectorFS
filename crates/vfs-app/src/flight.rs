@@ -2750,7 +2750,7 @@ mod tests {
             vertical_mode: VerticalMode::VerticalSpeed,
             ..AutopilotCommand::default()
         };
-        let edit = Edit { was: AutopilotCommand::default(), next: level_off };
+        let edit = Edit::noted(AutopilotCommand::default(), level_off, None);
         for button in [true, false] {
             let sent = || if button { Command::Press(Press::On) } else { Command::Autopilot(edit) };
             let (mut engine, shared) = airborne_at(&surface, 68.0);
@@ -2785,7 +2785,7 @@ mod tests {
             });
             assert!(slowed.is_some(), "it never slowed");
             let faster = AutopilotCommand { airspeed: engine.ap.airspeed + 1.0, ..engine.ap };
-            let again = Command::Autopilot(Edit { was: engine.ap, next: faster });
+            let again = Command::Autopilot(Edit::noted(engine.ap, faster, None));
             apply(&mut engine, &mut None, &shared, again);
             assert!(engine.ap.enabled && lock(&shared.notice).is_none());
         }
@@ -2964,7 +2964,7 @@ mod tests {
             while !shared.held.load(Ordering::Acquire) {
                 if meddling && count % 50 == 0 {
                     apply(&mut engine, &mut replay, &shared, Command::Press(presses[count / 50 % 12]));
-                    let edit = Edit { was: engine.ap, next: AutopilotCommand::default() };
+                    let edit = Edit::noted(engine.ap, AutopilotCommand::default(), None);
                     apply(&mut engine, &mut replay, &shared, Command::Autopilot(edit));
                     assert!(lock(&shared.notice).as_ref().is_some_and(|notice| notice.contains("replay")));
                 }

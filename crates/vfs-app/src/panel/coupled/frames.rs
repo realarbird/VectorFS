@@ -273,6 +273,251 @@ fn chosen_round_the_flag(pace: Pace, press: Press, by: By, offset: i32) -> Vec<R
     ]
 }
 
+/// NAV with the altitude held, level through the glideslope from below: on the localizer, or on a GPS leg along it.
+fn through_the_slope(pace: Pace, source: CdiSource) -> Vec<Read> {
+    let mut f = on_the_course(pace);
+    if source == CdiSource::Gps {
+        let aid = twenty()[0];
+        let to = from(aid.localizer.place(), course(aid), 5.0 * NM, 0.0);
+        let here = f.shown.sensors.location;
+        f.avionics.direct = Some(DirectTo { ident: "GPS".to_owned(), from: here, to, airport: false });
+        f.avionics.cdi_source = source;
+    }
+    f.press(Mode::Nav);
+    f.frames(frames_in(&f, 1.0));
+    let under = f.needles().1.is_some_and(|dots| dots > 0.5);
+    let (mut other, mut off) = (0, 0.0_f64);
+    let from = f.shown.sensors.msl;
+    for _ in 0..frames_in(&f, 80.0) {
+        f.frame();
+        let on = Coupling { approach: false, course: Coupled::On, slope: None };
+        other += usize::from(f.coupling() != Some(on));
+        off = off.max((f.shown.sensors.msl - from).abs() / FOOT);
+    }
+    let over = f.needles().1.is_some_and(|dots| dots < -0.5);
+    vec![
+        ("not from under it to over it", f64::from(u8::from(!(under && over))), 0.0),
+        ("slopes sent", lines(&f)[1] as f64, 0.0),
+        ("frames not on NAV", other as f64, 0.0),
+        ("ft off its altitude", off, 20.0),
+    ]
+}
+
+/// When a button is pressed, after the look that finds the needles flagged: just before which look.
+#[derive(Clone, Copy, Debug)]
+enum When {
+    /// The next look.
+    AFrame,
+    Seconds(u32),
+    /// The first that no longer flashes, or the one after that.
+    LastFlash,
+    Over,
+}
+
+/// `flight`'s, with the needles flagged, just before the look `when` says.
+fn flagged_until(flight: impl Fn() -> Flown, when: When) -> Flown {
+    let found = || {
+        let mut f = flight();
+        f.avionics.nav1_active_khz = 117_950;
+        let left = |f: &Flown| {
+            let is = |press: &Press| *press == Press::Leave;
+            f.sent.iter().any(|(_, press)| is(press))
+                || f.due.iter().any(|(_, sent)| matches!(sent, Sent::Press(press) if is(press)))
+        };
+        while !left(&f) {
+            f.frame();
+        }
+        f
+    };
+    let mut f = found();
+    let frames = match when {
+        When::AFrame => 0,
+        When::Seconds(seconds) => frames_in(&f, f64::from(seconds)),
+        When::LastFlash | When::Over => {
+            let (mut frames, mut flashed) = (0, false);
+            while !flashed || flashes(&f) {
+                f.frame();
+                frames += 1;
+                flashed |= flashes(&f);
+            }
+            f = found();
+            if matches!(when, When::Over) { frames } else { frames - 1 }
+        }
+    };
+    f.frames(frames);
+    f
+}
+
+fn holds(f: &Flown, press: Press) -> bool {
+    let ap = &f.e.ap;
+    match press {
+        Press::Heading => ap.heading_hold,
+        Press::Altitude => ap.vertical_mode == VerticalMode::Altitude,
+        Press::VerticalSpeed => ap.vertical_mode == VerticalMode::VerticalSpeed,
+        _ => false,
+    }
+}
+
+/// `press` once the needles have flagged on the slope at 600 ft: it's held, and the display and the autopilot go
+/// on as that says.
+fn taken_over(mut f: Flown, press: Press, when: When) -> Vec<Read> {
+    let had = f.shown.systems.as_ref().and_then(|s| s.pitot_static.as_ref()).unwrap().vertical_speed_mps;
+    climb(&mut f, -900);
+    f.panel.ask(Some(press));
+    let mut stale = 0;
+    for _ in 0..frames_in(&f, 0.5) {
+        let ticks = f.begin();
+        stale += usize::from(f.shown.autopilot.guide.is_none() && f.coupling().is_some());
+        f.step(ticks);
+    }
+    let still = flashes(&f);
+    let asked = f.e.ap.vertical_speed;
+    let (mut loose, from) = (0, f.e.ticks());
+    while f.e.ap.enabled && height(&f) > 150.0 && f.e.ticks() - from < 120 * 120 {
+        loose += usize::from(!holds(&f, press));
+        f.frame();
+    }
+    let down = f.e.ap.enabled && height(&f) <= 150.0;
+    let mut reads = vec![
+        ("frames not held", loose as f64, 0.0),
+        ("off, or not down to 150 ft", f64::from(u8::from(!down)), 0.0),
+    ];
+    if press == Press::Heading {
+        reads.push(("frames showing a mode with no line", stale as f64, 0.0));
+    } else {
+        let flashing = still || matches!(when, When::LastFlash);
+        reads.push(("not flashing", f64::from(u8::from(!flashing)), 0.0));
+        reads.push(("ft/min off the climb it had", (asked - had).abs() / FOOT * 60.0, 60.0));
+    }
+    reads
+}
+
+/// `presses` a frame apart once the needles have flagged, and which of them are held half a second later.
+fn held_after(mut f: Flown, presses: &[Press]) -> (Flown, Vec<bool>) {
+    for press in presses {
+        f.panel.ask(Some(*press));
+        f.frame();
+    }
+    f.frames(frames_in(&f, 0.5));
+    let held = presses.iter().map(|press| holds(&f, *press)).collect();
+    (f, held)
+}
+
+/// `press` toggles, which switches it off: once the flash is over, or a second time in it.
+fn toggled(f: Flown, presses: &[Press]) -> Vec<Read> {
+    let (_, held) = held_after(f, presses);
+    vec![("still held", f64::from(u8::from(held[0])), 0.0)]
+}
+
+fn both_taken_over(f: Flown) -> Vec<Read> {
+    let (_, held) = held_after(f, &[Press::Heading, Press::VerticalSpeed]);
+    vec![("not both held", f64::from(u8::from(held != [true, true])), 0.0)]
+}
+
+/// On NAV's line for 5 s, climbing to 500 ft higher, or at the pilot's own 300 ft a minute if that's what `press` is
+/// for.
+fn climbing_on_the_course(pace: Pace, press: Press) -> Flown {
+    let mut f = on_the_course(pace);
+    f.press(Mode::Nav);
+    f.frames(frames_in(&f, 1.0));
+    if press == Press::VerticalSpeed {
+        f.panel.ask(Some(press));
+        f.frames(frames_in(&f, 0.5));
+        climb(&mut f, 300);
+    } else {
+        f.panel.ask(Some(Press::Select { clicks: 5, step: 100.0 * FOOT }));
+    }
+    f.frames(frames_in(&f, 4.0));
+    assert!(f.e.ap.guide.is_some());
+    f
+}
+
+/// `press` with the needle flagged there: held for 5 s and, if it's ALT, to the altitude it was flying to.
+fn taken_over_on_the_course(mut f: Flown, press: Press) -> Vec<Read> {
+    let altitude = f.e.ap.altitude;
+    (f, _) = held_after(f, &[press]);
+    let mut loose = 0;
+    for _ in 0..frames_in(&f, 5.0) {
+        loose += usize::from(!holds(&f, press));
+        f.frame();
+    }
+    let off = (f.e.ap.altitude - altitude).abs() / FOOT;
+    vec![("frames not held", loose as f64, 0.0), ("ft off the altitude it flew to", off, 0.0)]
+}
+
+/// Heading hold unticked in the overlay: off outright.
+fn unticked(mut f: Flown) -> Vec<Read> {
+    assert!(f.overlay.0.heading_hold);
+    f.frame_with(|ap| ap.heading_hold = false);
+    f.frames(frames_in(&f, 0.5));
+    vec![("still held", f64::from(u8::from(f.e.ap.heading_hold)), 0.0)]
+}
+
+/// The autopilot switched off, and each of the three pressed twice.
+fn with_it_off(mut f: Flown) -> Vec<Read> {
+    f.panel.ask(Some(Press::Off));
+    f.frames(frames_in(&f, 0.5));
+    assert!(!f.e.ap.enabled && flashes(&f));
+    let mut stuck = 0;
+    for press in [Press::Heading, Press::VerticalSpeed, Press::Altitude] {
+        for _ in 0..2 {
+            let held = holds(&f, press);
+            f.panel.ask(Some(press));
+            f.frames(frames_in(&f, 0.2));
+            stuck += usize::from(holds(&f, press) == held);
+        }
+    }
+    vec![("presses that didn't toggle", stuck as f64, 0.0)]
+}
+
+/// On the slope at 800 ft, the needle to the GPS, a slower descent for 10 s, and back. The line's there again, with
+/// the slope armed. Then down to 150 ft, by ALT and VS if `chosen`.
+fn away_and_back(pace: Pace, chosen: bool) -> Vec<Read> {
+    let mut f = near_the_catch(pace, 0);
+    while height(&f) > 800.0 {
+        f.frame();
+    }
+    let here = f.shown.sensors.location;
+    let to = Geodetic { lat: here.lat + 0.5 * DEG, ..here };
+    f.avionics.direct = Some(DirectTo { ident: "GPS".to_owned(), from: here, to, airport: false });
+    f.avionics.cdi_source = CdiSource::Gps;
+    f.frames(frames_in(&f, 0.5));
+    assert!(f.e.ap.guide.is_none() && f.e.ap.enabled && !flashes(&f));
+    climb(&mut f, -200);
+    f.frames(frames_in(&f, 10.0));
+    f.avionics.cdi_source = CdiSource::Vloc;
+    f.frames(frames_in(&f, 0.5));
+    let armed = Coupling { approach: true, course: Coupled::On, slope: Some(Coupled::Armed) };
+    assert_eq!(f.coupling(), Some(armed));
+    if chosen {
+        f.panel.ask(Some(Press::Altitude));
+        f.frames(frames_in(&f, 2.0));
+        assert_eq!(f.e.ap.vertical_mode, VerticalMode::Altitude);
+        f.panel.ask(Some(Press::VerticalSpeed));
+        f.frames(frames_in(&f, 0.5));
+    }
+    climb(&mut f, -700);
+    let mut passed = None;
+    while f.e.ap.enabled && height(&f) > 150.0 {
+        let ticks = f.begin();
+        for _ in 0..ticks {
+            f.step(1);
+            if height(&f) <= LETS_GO_M / FOOT {
+                passed.get_or_insert(f.e.ticks());
+            }
+            if !f.e.ap.enabled {
+                break;
+            }
+        }
+        assert!(!f.sloped() && height(&f) < 900.0);
+    }
+    if chosen {
+        return vec![("switched off", f64::from(u8::from(!f.e.ap.enabled)), 0.0)];
+    }
+    let late = passed.filter(|_| !f.e.ap.enabled).map(|passed| f.e.ticks() - passed);
+    vec![("ticks under 200 ft with it on", late.map_or(f64::NAN, f64::from), 2.0 * f.rate + 2.0)]
+}
+
 /// HDG, and 12 s more. From the look after it's chosen on, the display has a mode only while the simulation has a
 /// line. With `held` the flight stands still for the first 5 s of frames.
 fn on_a_heading(mut f: Flown, by: By, held: bool) -> Vec<Read> {
@@ -421,6 +666,22 @@ enum Part {
     HeadingRoundTheFlag(i32),
     VerticalSpeedRoundTheFlag(i32),
     OverlayRoundTheFlag(i32),
+    /// Pressed while the lost mode flashes.
+    InTheFlash(Press, When),
+    /// Pressed once it no longer does.
+    AfterTheFlash(Press),
+    TwiceInTheFlash(Press),
+    BothInTheFlash,
+    UntickedInTheFlash,
+    WithItOffInTheFlash,
+    /// The same on NAV's line, climbing.
+    InNavsFlash(Press, When),
+    AfterNavsFlash(Press),
+    /// The line gone and back, with the slope armed again, and then a vertical mode chosen, or none.
+    ModeAfterAnotherLine,
+    NoModeAfterAnotherLine,
+    /// NAV on this, level through the glideslope.
+    NavThroughTheSlope(CdiSource),
 }
 
 impl Part {
@@ -432,6 +693,7 @@ impl Part {
             f
         };
         let on_it = || nav((5.0 / PHYSICS_DT / pace.0) as usize);
+        let lost = |when| flagged_until(|| at_600_feet(pace), when);
         match self {
             Self::Joins => joins(pace),
             Self::JoinsAfterAHold => joins_after_a_hold(pace),
@@ -477,10 +739,25 @@ impl Part {
             Self::OverlayRoundTheFlag(offset) => {
                 chosen_round_the_flag(pace, Press::Heading, By::Overlay, offset)
             }
+            Self::InTheFlash(press, when) => taken_over(lost(when), press, when),
+            Self::AfterTheFlash(press) => toggled(lost(When::Over), &[press]),
+            Self::TwiceInTheFlash(press) => toggled(lost(When::Seconds(1)), &[press; 2]),
+            Self::BothInTheFlash => both_taken_over(lost(When::Seconds(1))),
+            Self::UntickedInTheFlash => unticked(lost(When::Seconds(1))),
+            Self::WithItOffInTheFlash => with_it_off(lost(When::Seconds(1))),
+            Self::InNavsFlash(press, when) => {
+                taken_over_on_the_course(flagged_until(|| climbing_on_the_course(pace, press), when), press)
+            }
+            Self::AfterNavsFlash(press) => {
+                toggled(flagged_until(|| climbing_on_the_course(pace, press), When::Over), &[press])
+            }
+            Self::ModeAfterAnotherLine => away_and_back(pace, true),
+            Self::NoModeAfterAnotherLine => away_and_back(pace, false),
+            Self::NavThroughTheSlope(source) => through_the_slope(pace, source),
         }
     }
 
-    /// What the gate was at first, and what the second reading of it added.
+    /// What the gate was at first, and what the second reading of it added, and the third.
     fn all() -> Vec<Self> {
         let mut parts = vec![Self::Joins, Self::JoinsAfterAHold, Self::TakesTheSlope];
         parts.extend([Self::TakesTheSlopeUnevenly, Self::TakesTheSlopeAfterAShortGap]);
@@ -502,6 +779,20 @@ impl Part {
         parts.push(Self::HeadingWhileHeld);
         parts.extend((1..=3).map(Self::NavAfterHeading));
         parts.push(Self::NavThreeTimes);
+        for press in [Press::Heading, Press::VerticalSpeed] {
+            let when = [When::AFrame, When::Seconds(1), When::Seconds(3), When::LastFlash];
+            parts.extend(when.map(|when| Self::InTheFlash(press, when)));
+            parts.push(Self::AfterTheFlash(press));
+        }
+        parts.extend([Press::Heading, Press::Altitude, Press::VerticalSpeed].map(Self::TwiceInTheFlash));
+        parts.extend([Self::BothInTheFlash, Self::UntickedInTheFlash, Self::WithItOffInTheFlash]);
+        parts.push(Self::InNavsFlash(Press::Heading, When::Seconds(1)));
+        for press in [Press::Altitude, Press::VerticalSpeed] {
+            parts.extend([When::AFrame, When::Seconds(3)].map(|when| Self::InNavsFlash(press, when)));
+            parts.push(Self::AfterNavsFlash(press));
+        }
+        parts.extend([Self::ModeAfterAnotherLine, Self::NoModeAfterAnotherLine]);
+        parts.extend([CdiSource::Vloc, CdiSource::Gps].map(Self::NavThroughTheSlope));
         parts
     }
 }

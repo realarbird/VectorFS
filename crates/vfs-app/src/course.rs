@@ -204,6 +204,8 @@ fn on_a_slope(ap: &AutopilotCommand) -> bool {
 
 /// What the simulation was last asked for and hasn't shown yet. The window sends it right after the look that
 /// asked, and the flight may take a frame or more to act on it: until it shows, the command is an older one.
+/// It counts from the last look, not from a press since then: a frame that took long counts whole at the next
+/// one. That does no harm only while the window counts no frame as more than 0.25 s, well under [`ANSWER_S`].
 #[derive(Clone, Copy, Debug)]
 struct Asked {
     /// Nothing, if it was asked for before the last had shown: an older command could look the same.
@@ -229,6 +231,23 @@ impl Asked {
     }
 }
 
+/// A mode that lost its line, or was refused one. It flashes where the display would say HDG.
+#[derive(Clone, Copy, Debug)]
+struct Lost {
+    mode: Mode,
+    /// How long ago, seconds.
+    since: f64,
+    /// Whether the pilot has chosen since what holds the heading, which ends the flash, and the climb.
+    heading: bool,
+    climb: bool,
+}
+
+impl Lost {
+    fn just(mode: Mode) -> Self {
+        Self { mode, since: 0.0, heading: false, climb: false }
+    }
+}
+
 /// What NAV and APR are doing.
 #[derive(Debug, Default)]
 pub struct Courses {
@@ -241,8 +260,7 @@ pub struct Courses {
     on: bool,
     seen: u64,
     asked: Option<Asked>,
-    /// What lost its line, how long ago, seconds, and why.
-    lost: Option<(Mode, f64)>,
+    lost: Option<Lost>,
     /// Why the last press armed nothing.
     refused: Option<&'static str>,
 }
@@ -253,7 +271,7 @@ impl Courses {
     pub fn press(&mut self, mode: Mode, refused: Option<&'static str>) -> Option<Press> {
         self.refused = refused;
         if refused.is_some() {
-            (self.mode, self.lost) = (None, Some((mode, 0.0)));
+            (self.mode, self.lost) = (None, Some(Lost::just(mode)));
             return None;
         }
         self.lost = None;
@@ -282,19 +300,33 @@ impl Courses {
         Some(press)
     }
 
-    /// Notes one of the autopilot's buttons as it's pressed. It's sent after the next look.
-    pub fn pressed(&mut self, press: Press) {
+    /// Notes one of the autopilot's buttons as it's pressed: what to send after the next look. While a mode
+    /// flashes the display doesn't show what came on in its place, so a button takes that over: it doesn't
+    /// switch it off.
+    pub fn pressed(&mut self, press: Press) -> Press {
+        let (heading, climb) = self.lost.map_or((true, true), |lost| (lost.heading, lost.climb));
+        let sent = match press {
+            Press::Heading if !heading => Press::TakeHeading,
+            Press::Altitude if !climb => Press::TakeAltitude,
+            Press::VerticalSpeed if !climb => Press::TakeVerticalSpeed,
+            _ => press,
+        };
         match press {
             Press::Heading => self.chosen(Some(true), None),
             Press::Altitude => self.chosen(None, Some(VerticalMode::Altitude)),
             Press::VerticalSpeed => self.chosen(None, Some(VerticalMode::VerticalSpeed)),
             _ => {}
         }
+        sent
     }
 
     /// Notes what the pilot chose: whether to hold a heading, and a vertical mode. That takes the place of the
     /// line or the slope at once, whatever the simulation still shows, and nothing lets go for the pilot.
     pub fn chosen(&mut self, heading: Option<bool>, vertical: Option<VerticalMode>) {
+        if let Some(lost) = &mut self.lost {
+            lost.heading |= heading.is_some();
+            lost.climb |= vertical.is_some();
+        }
         let Some(followed) = &mut self.followed else {
             if heading.is_some() || vertical.is_some() {
                 self.approach = None;
@@ -304,7 +336,10 @@ impl Courses {
         if heading == Some(true) {
             (self.mode, self.followed, self.approach) = (None, None, None);
             self.send(Press::Leave);
-        } else if followed.slope && vertical.is_some_and(|mode| mode != VerticalMode::Off) {
+        } else if vertical.is_some() && !followed.slope {
+            // What's left of a slope flown before this line.
+            self.approach = None;
+        } else if vertical.is_some_and(|mode| mode != VerticalMode::Off) {
             followed.slope = false;
             let guide = followed.heard.guide(false);
             (self.mode, self.approach) = (Some(Mode::Nav), None);
@@ -320,7 +355,7 @@ impl Courses {
 
     /// The line's gone, and the mode with it.
     fn lose(&mut self) -> Option<Press> {
-        self.lost = self.mode.take().map(|mode| (mode, 0.0));
+        self.lost = self.mode.take().map(Lost::just);
         self.leave()
     }
 
@@ -340,7 +375,8 @@ impl Courses {
         refused: Option<&'static str>,
         dt: f64,
     ) -> Option<Press> {
-        self.lost = self.lost.map(|(mode, t)| (mode, t + dt)).filter(|(_, t)| *t < FLASH_S);
+        let lost = self.lost.map(|lost| Lost { since: lost.since + dt, ..lost });
+        self.lost = lost.filter(|lost| lost.since < FLASH_S);
         let ticks = snapshot.sequence.saturating_sub(std::mem::replace(&mut self.seen, snapshot.sequence));
         let was_on = std::mem::replace(&mut self.on, snapshot.autopilot.enabled);
         if refused.is_some() || was_on && !self.on {
@@ -427,7 +463,8 @@ impl Courses {
             // One left by a replay, with no radio behind it. On a slope, it still lets go at 200 ft.
             (None, Some(guide)) => {
                 self.approach = guide.slope.as_ref().map(Approach::down);
-                self.lost = Some((if guide.slope.is_some() { Mode::Approach } else { Mode::Nav }, 0.0));
+                let mode = if guide.slope.is_some() { Mode::Approach } else { Mode::Nav };
+                self.lost = Some(Lost::just(mode));
                 return self.send(Press::Leave);
             }
             _ => {}
@@ -448,7 +485,7 @@ impl Courses {
         if let Some(mode) = self.mode {
             return Some(coupling(mode, Coupled::Armed, None));
         }
-        let (mode, since) = self.lost?;
+        let Lost { mode, since, .. } = self.lost.filter(|lost| !lost.heading)?;
         let lit = (since * FLASH_HZ).fract() < 0.5;
         Some(coupling(mode, Coupled::Lost { lit }, None))
     }
