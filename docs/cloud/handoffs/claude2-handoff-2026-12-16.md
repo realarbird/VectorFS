@@ -7,6 +7,14 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 02:50 UTC:** the lead's jobs of 26 December, 17:53, are done. Three answers wait for the lead.
+- **The heading hold's falling gain** (m7-strip-heading-hold.md, "As flown (run 242)"): it cures the rocking at 55 kt and passes HH2 and HH5, but **fails my own second limit**: turns take up to 5.2 s longer below 80 kt. It's a test-only switch. The lead chooses.
+- **The section past 90°** (m7-section-past-90-plan.md, runs 243 to 254): every gate passes and J1b passes by its rule. In way 3 the flat spins stop winding up. **But with it the parked airplane tips over in a rough 40 kt from behind,** because ours stands 4° nose-down. So I'd not put it on the ground before the stance is mended. Repair A can go alone.
+- **Power on the body** (m7-power-on-the-body.md, run 255): the propeller's side force and its wash over the body give about 2.8 of the measured 5, and they wouldn't mend 44a. I'd not build it.
+- **All of it is in test builds only.** The app flies as before.
+- **Still waiting:** the black tiles, for the far-north terrain; HH3 and HH4, for the corrected tests; the user's word on LaGuardia's pictures.
+- Next free number in m7-strip-runs: 256.
+
 **26 December, 17:42 UTC:** the lead's five jobs of 17:08. The first three are done, the fourth waits for its word, the fifth is next.
 - **The reviews** of full tiles, the map tiles' memory, the windsocks and `c7b0f573` are sent: all approved, with one small bug in the map tiles' memory (a tile that failed and then lost its room stays counted as failing).
 - **HH2 at 55 kt** (runs 234, 235): the fin's fade is the only one of the four changes behind it, and the airplane itself is steady there.

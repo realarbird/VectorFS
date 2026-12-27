@@ -18,10 +18,10 @@ with the section's factor 1.0 the front alone is -2.02
 with the section's factor 1.5 the front alone is -3.03
 
 44a, ours at 45 kt and alpha 16: C_n 9.8, sideslip 7.9 at 2.5 s, flown 27
-T/qS 0.31: propeller -0.21, the body, front: -2.22; C_n 7.4; sideslip 9.4
-T/qS 0.31: propeller -0.21, the body, all: +1.65; C_n 11.2; sideslip 7.1
-T/qS 0.38: propeller -0.25, the body, front: -2.60; C_n 7.0; sideslip 9.7
-T/qS 0.38: propeller -0.25, the body, all: +1.93; C_n 11.5; sideslip 7.0
-T/qS 0.41: propeller -0.26, the body, front: -2.75; C_n 6.8; sideslip 9.8
-T/qS 0.41: propeller -0.26, the body, all: +2.05; C_n 11.6; sideslip 6.9
-with the measured loss whole, 5.2: C_n 4.6; sideslip 11.5; with no C_n at all 15.6
+T/qS 0.31: propeller -0.21, the body, front: -2.22; C_n 7.4; sideslip 9.2
+T/qS 0.31: propeller -0.21, the body, all: +1.65; C_n 11.2; sideslip 7.2
+T/qS 0.38: propeller -0.24, the body, front: -2.60; C_n 7.0; sideslip 9.5
+T/qS 0.38: propeller -0.24, the body, all: +1.93; C_n 11.5; sideslip 7.1
+T/qS 0.41: propeller -0.25, the body, front: -2.75; C_n 6.8; sideslip 9.6
+T/qS 0.41: propeller -0.25, the body, all: +2.05; C_n 11.6; sideslip 7.0
+with the measured loss whole, 5.2: C_n 4.6; sideslip 11.0; with no C_n at all 14.5

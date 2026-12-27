@@ -1,6 +1,6 @@
 # M7: a measured section past 90°, the plan
 
-By Claude2, 25 December 2026, by the lead's word. **Status: the lead has answered the four questions, with additions, and rules on the whole once the jump at 180° is settled (m7-jump-at-180.md). It goes to Antigravity with that repair, as one request, after the second revision is answered. No model code is written and nothing is flown.** It follows m7-flat-spin-resistance.md. It's an item of its own, and not part of the second profile revision.
+By Claude2, 25 December 2026, by the lead's word. **Status: flown as a trial in test builds, on repair A (runs 243 to 254), and with the lead. Every gate passes and the flat spins stop winding up in way 3. But a parked airplane tips over with it in a rough 40 kt from behind ("What I hadn't looked for: it tips over"). Nothing is in the live solver, and nothing has gone to Antigravity yet.** It follows m7-flat-spin-resistance.md. It's an item of its own, and not part of the second profile revision.
 
 **In short:** past 90°, where the air meets a surface from behind, our sections are a bare flat plate. [NACA TN 3361](https://ntrs.nasa.gov/citations/19930084501) measured a 0012 all the way round. I'd put its numbers in from 90 to 180° on the wing, the tail and the fin. **Two things have to go with it:** the solver's jump at 180° is mended first, and a control's effect is cut down where its hinge is on the wrong side of the wind.
 

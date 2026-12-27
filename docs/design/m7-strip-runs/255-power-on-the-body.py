@@ -60,7 +60,9 @@ print('with a blade 0.06 or 0.08 of the diameter wide, the propeller\'s change i
 for box in (1.0, 1.5): print(f'with the section\'s factor {box} the front alone is {fr*front[0]*box/BOX:+.2f}')
 
 print('\n44a, ours at 45 kt and alpha 16: C_n 9.8, sideslip 7.9 at 2.5 s, flown 27')
-s0, b0, d0, arm0, izz, q = 16.17, 11.0, 1.93, 1.80, 2700.0, 0.5 * 1.225 * (45 * 1852 / 3600) ** 2
+# The spin entries' copy: aircraft.rs's inertia with 72 kg of fuel, and its CG at the wing's quarter chord.
+# The first run had 1.80 and 2700 here, typed without looking them up.
+s0, b0, d0, arm0, izz, q = 16.17, 11.0, 1.93, 1.745, 2999.4, 0.5 * 1.225 * (45 * 1852 / 3600) ** 2
 def swing(c, t=2.5):
     w2 = q * s0 * b0 * c * 1e-4 * 180 / pi / izz
     return (1 - cos(sqrt(w2) * t)) / w2 if w2 > 0 else t * t / 2

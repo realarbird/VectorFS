@@ -7,7 +7,7 @@ By Claude2, 26 December 2026, by the lead's order. **Status: run once (240), wri
 - **By the rule fixed beforehand, the fade is too strong with power on, but only just.** At α 16° the real fin's gain from power is over ours by 0.61, and at 18° by 0.30, which is the limit itself. At 12° it's within it. The chart scatters by about that much.
 - **It's a small amount:** our fin is short by 2.1 of 11.2 at α 16°, and by 0.8 of 9.0 at 18°.
 - **It doesn't make our airplane too weak in yaw.** With power on, the whole of ours still turns into the wind harder than theirs at every α: by 13 at 0°, 7 at 12°, and 3 at 16°.
-- **What's behind that is bigger than the fade: power takes about 5 from the real airplane without its fin, at every α to 16°, and nothing from ours.** I first named our propeller's missing side force as the cause. **The chart doesn't show that,** and the lead's sum by hand gives it 0.2 of the 5. The wash over the body is the better suspect. It's to be worked out on paper.
+- **What's behind that is bigger than the fade: power takes about 5 from the real airplane without its fin, at every α to 16°, and nothing from ours.** I first named our propeller's missing side force as the cause. **The chart doesn't show that,** and the lead's sum by hand gives it 0.2 of the 5. The wash over the body is the better suspect. On paper the two together give a little over half of it (m7-power-on-the-body.md).
 - **Both of these were seen in 44a's own range:** its T/qS is 0.31 to 0.41.
 
 ## The plan, as written before
