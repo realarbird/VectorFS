@@ -30,6 +30,7 @@ pub mod metar;
 pub mod snow;
 
 pub mod vector;
+pub mod windsocks;
 
 pub mod water_floors;
 pub use water_floors::WaterFloors;

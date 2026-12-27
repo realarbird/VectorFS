@@ -92,6 +92,7 @@ use vfs_model::{BodyTransform, JointValues, ModelController, ModelStatus};
 use vfs_render::glam::DVec3;
 use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, OverlayPass, Presenter, Renderer};
 use vfs_scenery::Buildings;
+use vfs_world::pavement::PavementLayout;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
@@ -193,7 +194,7 @@ fn not_shot(terrain: (usize, usize), kit: Option<(usize, usize)>) -> Option<Stri
     if let Some((placed, expected)) = kit
         && (expected == 0 || placed < expected)
     {
-        reasons.push(format!("KJAC's kit placed {placed} of {expected} structures"));
+        reasons.push(format!("the airport's kit placed {placed} of {expected} structures"));
     }
     (!reasons.is_empty()).then(|| reasons.join("; "))
 }
@@ -1308,7 +1309,7 @@ impl View {
 /// and taxiway A, from 3 m.
 fn kjac_views(airport: &vfs_world::airports::Airport) -> Result<Vec<View>> {
     let runway = airport.runways.iter().find(|r| r.id == "19").context("KJAC has no runway 19")?.clone();
-    let layout = vfs_world::pavement::PavementLayout::for_airport(airport)?.context("no pavement layout")?;
+    let layout = PavementLayout::for_airport(airport)?.context("no pavement layout")?;
     let (apron_at, to_terminal) = kjac_apron(airport)?;
     let taxiway = layout
         .taxiways()
@@ -1352,8 +1353,28 @@ fn kjac_apron(airport: &vfs_world::airports::Airport) -> Result<([f64; 2], f64)>
     Ok((apron_at, bearing(apron_at[0], apron_at[1], terminal_at[0], terminal_at[1])))
 }
 
+/// `airport`'s kit as `kit::AirportKit::for_airport` chooses it, with its passes in `capture`.
+fn load_kit(
+    capture: &mut vfs_render::Capture,
+    airport: &vfs_world::airports::Airport,
+    pavement: Option<&PavementLayout>,
+    buildings: &[vfs_airport::BuildingFootprint],
+    settled: bool,
+) -> Result<Option<kit::AirportKit>> {
+    let layout = capture.renderer_mut().view_layout().clone();
+    let mut passes = Vec::new();
+    let add = |pass| passes.push(pass);
+    let kit =
+        kit::AirportKit::for_airport(capture.gpu(), &layout, airport, pavement, buildings, settled, add)?;
+    for pass in passes {
+        capture.renderer_mut().add_pass(pass);
+    }
+    Ok(kit)
+}
+
 /// Saves views of `icao` by day and night once the ground and scenery under each have settled:
-/// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone. Without
+/// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone, and
+/// another airport's windsocks and beacon with `generated`, which they keep clear of. Without
 /// `reflections` (`--no-reflections`), mirrors show only the sky and ground the resolve gives them,
 /// for comparison. `snow_cover` (`--snow-cover`) lays that much snow on the ground, and `wet`
 /// (`--wet`) wets the pavement, ground and roofs that much, under the views' clear sky.
@@ -1416,15 +1437,7 @@ fn capture_airport(
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
     }
-    let view_layout = capture.renderer_mut().view_layout().clone();
-    let mut kit_passes = Vec::new();
-    let mut airport_kit =
-        kit::AirportKit::for_airport(capture.gpu(), &view_layout, &airport, None, &[], false, |pass| {
-            kit_passes.push(pass)
-        })?;
-    for pass in kit_passes {
-        capture.renderer_mut().add_pass(pass);
-    }
+    let mut airport_kit = load_kit(&mut capture, &airport, None, &[], false)?;
     if let Some(scenery) = &scenery {
         scenery.set_exclusions(clearing::exclusions(airport_kit.as_ref(), &airport))?;
     }
@@ -1452,6 +1465,12 @@ fn capture_airport(
             Ok(())
         });
         ensure!(installed, "{}", load.notice().unwrap_or_default());
+        // And an airport without a kit of its own has its windsocks and beacon, as in the window.
+        if airport_kit.is_none() {
+            let paved = load.installed().map(|made| PavementLayout::generated(&airport, made)).transpose()?;
+            airport_kit = load_kit(&mut capture, &airport, paved.as_ref(), &load.buildings(), true)?;
+            scenery.set_exclusions(clearing::exclusions(airport_kit.as_ref(), &airport))?;
+        }
         let drawn = if paint_and_lights { "with its paint and lights" } else { "as asphalt alone" };
         println!(
             "generated pavement installed after {:.1} s, drawn {drawn}",
@@ -3549,6 +3568,22 @@ mod tests {
         );
     }
 
+    /// Gate W9 of m8-real-windsocks.md: the windsocks are OpenStreetMap's, from the app's own file,
+    /// so it's credited whatever came from the network.
+    #[test]
+    fn openstreetmap_is_credited_with_and_without_the_network() {
+        for case in 0..8 {
+            let [buildings, snow, generated] = [1, 2, 4].map(|bit| case & bit != 0);
+            for lines in [credits(buildings, snow), window_credits(buildings, snow, generated)] {
+                let named = |line: &&String| {
+                    line.contains("© OpenStreetMap contributors")
+                        && line.contains("openstreetmap.org/copyright")
+                };
+                assert!(lines.iter().any(|line| named(&line)), "{lines:?}");
+            }
+        }
+    }
+
     /// The window credits the pavement's database once a layout generated from the streamed tiles
     /// is installed, beside the tiles' own line, and only once (`docs/design/m8-pavement.md`,
     /// "Credit"); before that, and in every capture, the lines are `credits`' own.
@@ -3879,14 +3914,17 @@ mod tests {
         assert_eq!(
             not_shot((0, 9), Some((0, 7))).as_deref(),
             Some(
-                "0 of 9 zoom 14 elevation tiles around the view arrived; KJAC's kit placed 0 of 7 structures"
+                "0 of 9 zoom 14 elevation tiles around the view arrived; the airport's kit placed 0 of 7 structures"
             )
         );
         assert_eq!(
             not_shot((8, 9), Some((7, 7))).as_deref(),
             Some("8 of 9 zoom 14 elevation tiles around the view arrived")
         );
-        assert_eq!(not_shot((9, 9), Some((6, 7))).as_deref(), Some("KJAC's kit placed 6 of 7 structures"));
+        assert_eq!(
+            not_shot((9, 9), Some((6, 7))).as_deref(),
+            Some("the airport's kit placed 6 of 7 structures")
+        );
     }
 
     /// The flight's limit names what never arrived: the terrain's message as it was, the kit's,

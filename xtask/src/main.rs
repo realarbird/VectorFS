@@ -1,13 +1,14 @@
 //! Repository tasks. `cargo xtask verify` runs every check CI runs, in the same order, and
 //! `cargo xtask package` lays out the app for the user to try (`package.rs`), and
 //! `cargo xtask seed` writes an airport's seed manifest (`seed.rs`), `cargo xtask airports`
-//! makes the airport database (`airports.rs`), and `cargo xtask stations` the radio stations'
-//! (`stations.rs`).
+//! makes the airport database (`airports.rs`), `cargo xtask stations` the radio stations'
+//! (`stations.rs`), and `cargo xtask windsocks` the windsocks' (`windsocks.rs`).
 
 mod airports;
 mod package;
 mod seed;
 mod stations;
+mod windsocks;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,7 +31,8 @@ fn main() -> ExitCode {
         Some("seed") => seed::run(&args[1..]),
         Some("airports") => airports::run(&args[1..]),
         Some("stations") => stations::run(&args[1..]),
-        _ => Err("usage: cargo xtask <verify|scan|package|seed|airports|stations>".to_owned()),
+        Some("windsocks") => windsocks::run(&args[1..]),
+        _ => Err("usage: cargo xtask <verify|scan|package|seed|airports|stations|windsocks>".to_owned()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
