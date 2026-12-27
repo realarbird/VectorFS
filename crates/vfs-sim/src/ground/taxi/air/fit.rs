@@ -493,6 +493,41 @@ fn the_flights_report_brakes_that_do_not_hold_and_tires_that_slide() {
     assert!(own.slides.substeps < strong.slides.substeps / 10, "{own:?}");
 }
 
+/// SC2: in every substep of a landing, a main tire at its sliding limit is in exactly one of its two
+/// counts, the one before it has rolled freely or the one after. Counted here from the limits alone.
+#[test]
+fn sc2_every_sliding_substep_is_in_one_count() {
+    for brake_nm in [230.0, 3000.0] {
+        let overlay = Overlay { brake_nm, ..Overlay::at_the_estimates() };
+        let mut run = landing_start(Field::default(), On::Overlay(overlay)).expect("the start");
+        run.substeps = Some(vec![]);
+        let slides = fly_landing(&mut run).expect("it lands").slides;
+        let all = run.substeps.take().expect("the substeps");
+        // Whether each main is loaded, and whether it's at its limit.
+        let state = |i: usize| -> Vec<(bool, bool)> {
+            let of = |(d, l): &(Diagnostics, [WheelLimit; 3])| {
+                let (n, along, across) = (l[i].normal_impulse_ns, d.impulses[3 * i], d.impulses[3 * i + 1]);
+                let held = (along * along + across * across).sqrt() < 0.999_999_999 * l[i].kinetic_mu * n;
+                (n > 0.0, n > 0.0 && !held)
+            };
+            all.iter().map(of).collect()
+        };
+        let mains = [state(1), state(2)];
+        let rolls = mains.each_ref().map(|m| m.iter().position(|s| *s == (true, false)).unwrap_or(m.len()));
+        for (k, (m, rolls)) in mains.iter().zip(rolls).enumerate() {
+            let at_it = |s: &[(bool, bool)]| s.iter().filter(|s| s.1).count();
+            assert_eq!(slides.mains[k], [at_it(&m[..rolls]), at_it(&m[rolls..])], "{brake_nm} N m, main {k}");
+            assert_eq!(slides.mains[k].iter().sum::<usize>(), at_it(m), "{brake_nm} N m, main {k}");
+        }
+        let either = |after: bool| {
+            let at = |t: usize| (0..2).any(|k| mains[k][t].1 && (t >= rolls[k]) == after);
+            (0..all.len()).filter(|t| at(*t)).count()
+        };
+        assert_eq!([slides.before, slides.substeps], [either(false), either(true)], "{brake_nm} N m");
+        assert!(slides.before > 0, "{brake_nm} N m: a spin-up at least");
+    }
+}
+
 /// The amendment's table and its two changes to the algorithm. G2's lower bound carries the thrust's
 /// factor, and a start under it is brought to it.
 #[test]
@@ -552,6 +587,9 @@ fn the_slides_are_counted_after_the_spin_up() {
     assert_eq!(count(&mut slides, [(0.0, 0.0), (10.0, 5.0), (14.0, 7.5)]), 2);
     assert_eq!(count(&mut slides, [(99.0, 60.0), (10.0, 1.0), (0.0, 0.0)]), 2);
     assert_eq!(slides.largest_normal_n, 28.0);
+    // Before they had rolled: both in the first substep, and the right in the next two. The nose never.
+    assert_eq!((slides.before, slides.before_normal_n), (2, 20.0));
+    assert_eq!(slides.mains, [[1, 2], [2, 1]]);
 }
 
 /// SC1 (docs/design/m7-calibration-ground-fit-run.md): the slides that the report counts on each row at
@@ -584,7 +622,13 @@ fn the_report_s_columns_are_what_they_say() {
                 roll_ft: r.observed_ft + (by + 0.1 * i as f64) * r.u(r.observed_ft),
                 over_50ft_ft: r.over_50ft_ft.map(|o| o + 100.0 * by),
                 release_mps: r.over_50ft_ft.map(|_| 1e-6),
-                slides: Slides { spun_up: [true; 3], substeps: i, largest_normal_n: 100.0 * i as f64 },
+                slides: Slides {
+                    substeps: i,
+                    largest_normal_n: 100.0 * i as f64,
+                    before: 7,
+                    before_normal_n: 7.0,
+                    ..Slides::default()
+                },
             })
             .collect()
     };
