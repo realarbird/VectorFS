@@ -1,6 +1,6 @@
 # M7 strips: does a guide rock at low speed, as the heading hold did?
 
-Status: **planned, 27 December 2026. Nothing is run yet.** Asked by the lead, for step 7b. It's a finding and no fix: NAV and APR stay off on the strips, no gain is tuned for gate 5, and gate 5 stays failed whatever comes out here.
+Status: **answered, 27 December 2026 (runs 309 and 310). A guide doesn't rock at 55 to 65 kt. The straight line would calm it further at 55, and changes nothing in the four approaches that fail gate 5.** Asked by the lead, for step 7b. It's a finding and no fix: NAV and APR stay off on the strips, no gain is tuned for gate 5, and gate 5 stays failed whatever comes out here.
 
 ## Why ask
 
@@ -65,3 +65,38 @@ The slowest swing, growth per second and period:
 **On paper a guide doesn't rock,** but at 55 kt near the sea its swing dies away by 0.096 per second, just under the 0.1 I'd set. So that one is flown (run 310), with the heading hold's two laws beside it in the same build.
 
 **What I expect of run 310,** written before it: from one ten seconds to the next the guide's bank falls to about 0.38 of what it was with 1.4, and to about 0.20 with the line, once the first ten are over. After a minute both are under HH2's 0.1°. The heading hold with 1.4 rocks by about 3.3°, as in run 215.
+
+## Run 310, read
+
+**The guide after HH2's kick,** 55 kt, near the sea, full tanks, flaps up, still air. Half the bank's range in each ten seconds, °:
+
+| | 0 to 10 s | 10 to 20 | 20 to 30 | 30 to 40 | 40 to 50 | 50 to 60 |
+| --- | --- | --- | --- | --- | --- | --- |
+| The heading hold, 1.4 | 0.72 | 1.22 | 2.10 | 3.02 | 3.26 | **3.29** |
+| The heading hold, the line | 0.42 | 0.11 | 0.016 | 0.003 | 0.0004 | 0.0002 |
+| A guide, 1.4 | 0.36 | 0.14 | 0.048 | 0.017 | 0.007 | **0.003** |
+| A guide, the line | 0.34 | 0.056 | 0.017 | 0.002 | 0.0003 | 0.0006 |
+
+With 1.4 the guide's bank falls to 0.35 to 0.45 of itself every ten seconds, where the paper said 0.38. So the paper can be trusted here. The autopilot stayed on in all four.
+
+**The four approaches,** on today's profile and wheels. Each is the same with 1.4 and with the line: the place, height, airspeed, attitude, sideslip and RPM, bit for bit at every tick.
+
+| | Least airspeed of the flight | Most off the airspeed on the slope, of 5 kt |
+| --- | --- | --- |
+| KCVN 04 at 90 kt | 80.4 kt | 5.21 |
+| KROW 21 at 90 kt | 80.4 kt | 5.05 |
+| KROW 21 at 120 kt | 110.4 kt | 5.81 |
+| KSLC 16R at 90 kt | 80.4 kt | 5.22 |
+
+The comparison does notice a change: with the line moved up to 150 kt all four differ. I left that arm's misses unprinted, so nobody has looked at a gain for gate 5. All four still fail, by what the older profile gave to within 0.02 kt.
+
+## The two answers
+
+1. **A guide doesn't rock at 55 to 65 kt.** Its slowest swing dies away at every speed there. At 55 kt near the sea it's slow about it, 0.096 per second, which would just miss HH6's 0.1.
+2. **The straight line would calm it at 55 kt,** to 0.162 per second, and does nothing from 65 kt up. It has nothing to do with gate 5's four: none goes under 80 kt.
+
+**So whoever turns NAV and APR on for the strips doesn't need the line against rocking.** If HH6's limit is asked of the guide too, they do, at 55 kt only. Gate 5's miss has to be looked for in the airspeed hold and in what the guide asks of it.
+
+**My six expectations hold.** The reason I gave for the first, that the nose lags the path, fits what came out, but I haven't tested it.
+
+**What this doesn't cover:** gusts under 80 kt, the flaps down, light tanks, and the turn onto the line, where the bank is at its 25° limit. The guide was flown at one speed only. The rest from 55 to 65 kt is on paper.
