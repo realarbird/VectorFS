@@ -218,6 +218,37 @@ A small seed wouldn't do: the trainer's air only takes its phase from it, at 0.0
 **Prediction:** none of the 40 is over 5 kt. The trainer's gusts are sines, the main one 14.6 s long, and a flight is judged for a minute or more. So each already meets the gust at every phase, whatever its seed. I expect the worst between 3.8 and 4.5 kt (4.03 with the one seed),
 the middle flight within 0.2 kt of today's 3.64 at 90 kt and 3.39 at 120, and none more than 0.6 kt from itself with seed 172. The needles stay as they were, within 0.05 dots.
 
+## Added on 27 December: what's sent is judged once it shows
+
+**The fault,** found by the lead reading the code. The window takes its snapshot of the flight, sends the presses it already had, and only then looks at NAV and APR. So a line asked for in one frame is sent in the next, after that
+frame's snapshot. `SETTLE_TICKS`, two ticks, took it as there by then. Under 60 frames a second, or in one uneven frame, the look finds no line, takes that for the pilot's choice, and drops the mode:
+- **NAV** joins and lets go again.
+- **APR** is worse. As it takes the slope it turns into NAV with the slope flown: a flag on the glideslope is no longer noticed, and the let-go that outlives the slope is gone.
+
+The tests didn't see it, since their frame sent a press straight after its look.
+
+**The cure:**
+- **What was last sent is remembered.** Until the simulation shows it (the same line, or none after a line is taken away), its command isn't judged and nothing new is asked. The let-go at 200 ft doesn't wait for that.
+- **One that never shows** was refused, or the pilot has chosen something else in the meantime. After a second the command is judged as it stands. The second is counted by the simulation's time or the window's, whichever is shorter, so neither a flight held
+  still nor one long frame uses it up.
+- **A slope is only taken on the line the simulation is on.** Otherwise HDG, pressed in the frame that catches the slope, would be undone by the slope sent a frame later.
+
+**While the window isn't drawn,** minimized for instance, nobody looks. The simulation flies on by the line it has, and on a slope still lets go at 200 ft. But no flag is noticed, no line or slope is taken, and the let-go after a lost slope doesn't come.
+All of that is made up for at the first frame drawn again. A window that's only covered may not be drawn either, which is up to the system.
+
+**Gate 14, frozen before the code.** The tests' own frame now goes in the window's order: snapshot, the last frame's presses, the look. It's flown at 1, 2, 3, 4, 6 and 12 ticks a frame, and at one tick every other frame, each with what's sent taking effect at once and one tick late. On Systems:
+
+| | Passes if |
+| --- | --- |
+| NAV joins | One line is sent, and it's still on it 20 s later, with never a flash |
+| APR takes the slope, at this pace throughout and only from the frame that catches it | Two lines are sent, and 20 s later it's still on the slope as APR |
+| A flag on the slope, 0 to 3 frames after it's caught and at 600 ft | The line is gone within half a second or two frames, whichever is longer |
+| The let-go after that loss | Off within two frames and two ticks of going through 200 ft |
+| HDG on the line, in each of the 3 frames after NAV's line is asked for, and in each from 3 before to 3 after the slope is caught | The line is gone for good, with the autopilot on: none 2 s later, nor in the 10 s after |
+| A flight held still for 10 s of frames after NAV's line is sent | It joins once the flight goes on |
+
+**Planted bugs:** today's two ticks, and the slope taken on any line. Every other gate is flown in the window's order too. 5, 7 and 8 on Systems and gate 4's 320 flights are flown again. The trainer's and the strips' stand, since they don't pass through the window.
+
 ## As run, 25 and 26 December
 
 **In short:** on Systems, the model the app flies today, NAV and APR pass every gate, but for one long run of gate 4 that's still flying. They're offered there only. Gate 5 fails on the wind model and on the strips in gusts, by the airspeed alone, so by gate 11 and the lead's word they're off on both.

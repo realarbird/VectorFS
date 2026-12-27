@@ -16,8 +16,9 @@ use crate::autopilot::Press;
 const INSIDE_DOTS: f64 = 2.0;
 /// How long a VOR's line stands in its cone, seconds.
 const CONE_S: f64 = 120.0;
-/// Ticks after a line is sent before the simulation's copy of the command has it.
-const SETTLE_TICKS: u64 = 2;
+/// What the simulation was asked for and hasn't shown for this long, it was refused, or something else was
+/// chosen since, seconds.
+const ANSWER_S: f64 = 1.0;
 /// How long a mode flashes once its line is taken away, seconds, and how often a second.
 const FLASH_S: f64 = 5.0;
 const FLASH_HZ: f64 = 2.0;
@@ -202,6 +203,27 @@ fn on_a_slope(ap: &AutopilotCommand) -> bool {
     ap.guide.is_some_and(|guide| guide.slope.is_some())
 }
 
+/// What the simulation was last asked for and hasn't shown yet. The window sends it a frame after the look that
+/// asked, and after that frame's snapshot: until it shows, the command is an older one.
+#[derive(Clone, Copy, Debug)]
+struct Asked {
+    /// Nothing, if it was asked for before the last had shown: an older command could look the same.
+    shows_as: Option<Press>,
+    /// Seconds since.
+    waited: f64,
+}
+
+impl Asked {
+    fn shows(&self, ap: &AutopilotCommand) -> bool {
+        match self.shows_as {
+            Some(Press::Follow(guide)) => ap.guide == Some(guide),
+            Some(Press::Leave) => ap.guide.is_none(),
+            Some(Press::Off) => !ap.enabled,
+            _ => false,
+        }
+    }
+}
+
 /// What NAV and APR are doing.
 #[derive(Debug, Default)]
 pub struct Courses {
@@ -213,8 +235,7 @@ pub struct Courses {
     /// Whether the simulation had the autopilot on at the last look, and its sequence then.
     on: bool,
     seen: u64,
-    /// The sequence when something was last sent.
-    sent: Option<u64>,
+    asked: Option<Asked>,
     /// What lost its line, how long ago, seconds, and why.
     lost: Option<(Mode, f64)>,
     /// Why the last press armed nothing.
@@ -250,7 +271,8 @@ impl Courses {
     }
 
     fn send(&mut self, press: Press) -> Option<Press> {
-        self.sent = Some(self.seen);
+        let shows_as = self.asked.is_none().then_some(press);
+        self.asked = Some(Asked { shows_as, waited: 0.0 });
         if let Some(approach) = &mut self.approach {
             approach.left = None;
         }
@@ -286,17 +308,21 @@ impl Courses {
         dt: f64,
     ) -> Option<Press> {
         self.lost = self.lost.map(|(mode, t)| (mode, t + dt)).filter(|(_, t)| *t < FLASH_S);
-        self.seen = snapshot.sequence;
+        let ticks = snapshot.sequence.saturating_sub(std::mem::replace(&mut self.seen, snapshot.sequence));
         let was_on = std::mem::replace(&mut self.on, snapshot.autopilot.enabled);
         if refused.is_some() || was_on && !self.on {
             // A replay flies its own lines, and whatever switched the autopilot off ended this one.
             (self.mode, self.followed) = (None, None);
         }
         if refused.is_some() || !self.on {
-            self.approach = None;
+            (self.approach, self.asked) = (None, None);
             return None;
         }
-        let settled = self.sent.is_none_or(|sent| self.seen > sent + SETTLE_TICKS);
+        // By whichever clock went less far: the flight may be held still, and one frame may take long.
+        let passed = dt.min(ticks as f64 * vfs_sim::dynamics::PHYSICS_DT);
+        self.asked = (self.asked.map(|asked| Asked { waited: asked.waited + passed, ..asked }))
+            .filter(|asked| asked.waited < ANSWER_S && !asked.shows(&snapshot.autopilot));
+        let settled = self.asked.is_none();
         if settled && let Some(press) = self.agree(&snapshot.autopilot) {
             return Some(press);
         }
@@ -309,6 +335,9 @@ impl Courses {
         {
             (self.mode, self.followed, self.approach) = (None, None, None);
             return self.send(Press::Off);
+        }
+        if !settled {
+            return None;
         }
         let mode = self.mode?;
         let Some(followed) = &mut self.followed else {

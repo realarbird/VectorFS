@@ -1,6 +1,7 @@
-//! NAV and APR by the panel's own receivers (docs/design/m8-autopilot-nav-approach.md): gates 2, 4 to 7
-//! and 8 to 11, on the two flight models the app flies.
+//! NAV and APR by the panel's own receivers (docs/design/m8-autopilot-nav-approach.md): gates 2, 4 to 11
+//! and 14, on the two flight models the app flies.
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -22,19 +23,28 @@ use crate::flight::{self, Model};
 
 use super::*;
 
+mod frames;
 mod let_go;
 
 const MODELS: [Model; 2] = [Model::Systems, Model::M7GroundWind];
 
-/// A flight with its panel, looked at once a frame.
+/// A flight with its panel, looked at once a frame in the window's order: the snapshot is taken, then what
+/// the last frame asked for is sent, then the look asks for more.
 struct Flown {
     e: SimulationEngine,
     aircraft: AircraftDefinition,
     panel: Panel,
     avionics: AvionicsState,
     shown: SimulationSnapshot,
-    /// What the panel asked for, and the ticks flown by then.
+    /// What the panel asked for, and the ticks flown when it took effect.
     sent: Vec<(u32, Press)>,
+    /// What's sent and hasn't taken effect, and the tick before which it does.
+    due: VecDeque<(u32, Press)>,
+    /// How many ticks late it does.
+    late: u32,
+    /// Ticks to a frame, and the frames so far.
+    rate: f64,
+    frames: u32,
 }
 
 /// `ahead` along `course` from `place` and `right` of it, metres over the Earth's own surface.
@@ -101,10 +111,21 @@ impl Flown {
         };
         // With the autopilot on.
         let shown = e.snapshot().unwrap();
-        Self { e, aircraft, panel: Panel::default(), avionics, shown, sent: vec![] }
+        Self {
+            e,
+            aircraft,
+            panel: Panel::default(),
+            avionics,
+            shown,
+            sent: vec![],
+            due: VecDeque::new(),
+            late: 0,
+            rate: 2.0,
+            frames: 0,
+        }
     }
 
-    /// What the window does with a press.
+    /// What the simulation does with a press.
     fn ask(&mut self, press: Press) {
         self.e.ap = checked_autopilot(&press.on(self.e.ap, &self.shown)).unwrap();
     }
@@ -122,19 +143,37 @@ impl Flown {
 
     fn step(&mut self, ticks: usize) {
         for _ in 0..ticks {
+            while let Some((_, press)) = self.due.pop_front_if(|(tick, _)| *tick <= self.e.ticks()) {
+                self.sent.push((self.e.ticks(), press));
+                self.ask(press);
+            }
             self.shown = self.e.step().unwrap();
             assert!(!self.shown.paused, "{:?}", self.e.pause_reason);
         }
     }
 
-    /// One at 60 frames a second.
+    /// Sends what was asked for by the last frame, and looks, `dt` seconds after the last look.
+    fn send_and_look(&mut self, dt: f64) {
+        let at = self.e.ticks() + self.late;
+        self.due.extend(self.panel.presses.drain(..).map(|press| (at, press)));
+        self.look(dt);
+    }
+
+    /// Begins a frame, at 60 a second unless `rate` says otherwise: how many ticks are flown in it.
+    fn begin(&mut self) -> usize {
+        self.send_and_look(self.rate * PHYSICS_DT);
+        let until = |frames: u32| (f64::from(frames) * self.rate) as usize;
+        self.frames += 1;
+        until(self.frames) - until(self.frames - 1)
+    }
+
     fn frame(&mut self) {
-        self.look(1.0 / 60.0);
-        for press in std::mem::take(&mut self.panel.presses) {
-            self.sent.push((self.e.ticks(), press));
-            self.ask(press);
-        }
-        self.step(2);
+        let ticks = self.begin();
+        self.step(ticks);
+    }
+
+    fn frames(&mut self, count: usize) {
+        (0..count).for_each(|_| self.frame());
     }
 
     /// The course needle and the slope's, dots.
@@ -819,7 +858,6 @@ fn a_whole_flight(
     f.avionics.obs1_course_deg = wrap360(distance_bearing(here, place_of(vor))[1] / DEG - north + 3.0);
     let (mut frame, mut next, mut track) = (0, 0, vec![]);
     let (mut pressed, mut tuned, mut pulled) = ([false; 2], false, false);
-    let dt = 1.0 / 60.0;
     while f.e.ticks() < 120 * 500 {
         let t = f64::from(f.e.ticks()) * PHYSICS_DT;
         if t >= 5.0 && !std::mem::replace(&mut pressed[0], true) {
@@ -833,18 +871,12 @@ fn a_whole_flight(
         if t >= 40.0 && !std::mem::replace(&mut pressed[1], true) {
             f.press(Mode::Approach);
         }
-        f.look(dt);
-        let asked = std::mem::take(&mut f.panel.presses);
-        match sent {
-            None => {
-                for press in asked {
-                    f.sent.push((f.e.ticks(), press));
-                    f.ask(press);
-                }
-            }
-            Some(_) => f.sent.extend(asked.into_iter().map(|press| (f.e.ticks(), press))),
+        let ticks = ticks_of(frame);
+        f.send_and_look(ticks as f64 * PHYSICS_DT);
+        if sent.is_some() {
+            f.due.clear();
         }
-        for _ in 0..ticks_of(frame) {
+        for _ in 0..ticks {
             if let Some(sent) = sent {
                 while let Some((_, press)) = sent.get(next).filter(|(tick, _)| *tick <= f.e.ticks()) {
                     f.ask(*press);
@@ -965,7 +997,7 @@ fn another_mode_takes_the_line_s_place() {
     // Pressed again it's off, with the heading it has held.
     let mut f = on_course(Mode::Nav);
     f.press(Mode::Nav);
-    f.frame();
+    f.frames(2);
     let ap = f.e.ap;
     assert!(ap.heading_hold && ap.guide.is_none() && f.coupling().is_none(), "{ap:?}");
     assert!((ap.heading - f.shown.sensors.heading).abs() < 1.0);
@@ -1024,7 +1056,7 @@ fn some_lines_aren_t_taken() {
     assert_eq!(f.coupling().unwrap().course, Coupled::Armed);
     // It waits for a localizer, and takes the one tuned.
     f.avionics.nav1_active_khz = aid.row.khz;
-    f.frame();
+    f.frames(2);
     assert!(f.e.ap.guide.is_some());
 
     // A replay's line has no radio behind it once the pilot has the airplane.
@@ -1033,7 +1065,7 @@ fn some_lines_aren_t_taken() {
     f.frame();
     assert!(f.e.ap.guide.is_some() && f.sent.len() == 1);
     f.panel.no_lines = None;
-    f.frame();
+    f.frames(2);
     assert!(f.e.ap.guide.is_none() && f.e.ap.heading_hold);
     assert!(matches!(f.coupling().unwrap().course, Coupled::Lost { .. }));
 
