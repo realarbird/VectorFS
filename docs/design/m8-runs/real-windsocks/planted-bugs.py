@@ -29,4 +29,4 @@ for f,n,a,b in B:
         bad=[l.split()[1].split('::')[-1] for l in o.splitlines() if l.startswith('test ') and 'FAILED' in l]
         print(n,'|','DOES NOT BUILD' if 'could not compile' in o else bad or 'NOT CAUGHT',flush=True); left+=not bad
     finally: open(f,'w').write(s)
-print('not caught',left)
+print('not caught',left); subprocess.run(['touch',P,W,K,X,M])

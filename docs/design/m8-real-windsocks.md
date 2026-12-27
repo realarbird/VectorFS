@@ -50,7 +50,7 @@ So one small file does it for all of them. O'Hare has 17, Frankfurt 10, Charles 
 
 **My predictions:** W4 leaves out under 5%, most of them on aprons that the map draws wide. W6 is near 20 ms. W7 is 17 or 18 of 20. The guessed windsock is over 200 m from the nearest real one at more than half of the airports that have one.
 
-## As run (26 and 27 December, `77261a1c` on the session branch)
+## As run (26 and 27 December, `406dfb9b` on the session branch)
 
 Runs and scripts: m8-runs/real-windsocks/.
 
@@ -66,11 +66,13 @@ Runs and scripts: m8-runs/real-windsocks/.
 | **W8** | Passes, by test, and in the pictures |
 | **W9** | Passes, by test. OpenStreetMap was already credited both with and without the network, so nothing changes on screen |
 | **W10** | Running |
-| **W11** | Twenty planted bugs are all caught. The full verify and the cross-checks are still to run |
+| **W11** | **Twenty planted bugs, each caught** (`planted-bugs.txt`), on a clean start. The cross-checks are clean. The full verify is still to run |
 | **W12** | The pictures are taken. The user decides |
 
 **What W6 found:** each model in the kit built its own drawing pipelines, the same ones every time, 33 ms each on this machine. So seventeen windsocks held up the first frame of a flight by half a second. Now a kit's models share the first one's (`AircraftModelPass::another`), and Jackson Hole's seven buildings load faster too. A file that's used many times is read once. A Mac's own graphics card should take less
 than this machine's software one, before and after. I haven't measured it there.
+
+**The first run of the planted bugs didn't count.** Some tests were failing before any bug was planted, so every bug looked caught. An older test still wanted nothing at all at Boston, and three of the app's had a stand-in beacon that didn't load. `77261a1c` was pushed that way, and `406dfb9b` mends it. It also showed that nothing tested the beacon against a second windsock; now something does.
 
 **Changed on the way: the picture tool.** `--capture-airport` only ever loaded a hand-made layout, so without Boston's file its windsocks would have been gone from the pictures and not from the game. With `--generated-pavement` it now places the windsocks and the beacon once the pavement is in, as the window does. The bench and `--capture-flight` still show only Jackson Hole's kit.
 
