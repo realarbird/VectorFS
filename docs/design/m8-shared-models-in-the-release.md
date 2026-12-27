@@ -82,7 +82,8 @@ name (S3), a model changed after restoring (S4), one of the two left out of the 
 | **S4** | Passes: the two files are in the Linux, macOS and Windows trees (the last two with a stand-in program). Changed or missing, the packing stops and names it |
 | **S5** | Passes. Run with nothing but its own folder, HOME and a cache of tiles, the copy never looks under `/home/user`. LaGuardia's tower and Boston's windsock are there by day, and the tower's green light by night. Without the two files it starts as before, with no warning in its log |
 | **S6** | Passes: 300 files and 302, and only the manifest differs beside them |
-| **S7** | Running on `4dc829e5` |
+| **S7** | Passes on `4dc829e5`: cross-checks clean, full verify 90 results, 1,710 passed, 0 failed, 283 ignored (18:18 UTC) |
+| **The package check** | Passes, gates 1 to 4 of m8-package.md, on the three trees: 302, 304 and 302 files. The copy looks at nothing under the checkout and writes nothing in its own folder. Its flight at Jackson Hole opens neither shared model, as expected: that airport has a kit of its own |
 
 **Planted bugs, seven, all caught in the end:** the plan's four, the files in the order they're named, the
 second manifest's files unchecked, and gzip's own time of day left in. **That last one got through at
@@ -92,5 +93,4 @@ first:** both test archives were packed in the same second. The test gives them 
 the map cache refuses on purpose. The app then says only that the taxiways' tiles hadn't arrived.
 **Someone with a linked cache folder would see the same and not know why.** Small, not part of this.
 
-**Left:** Claude2's review, S7, the package check's own flight (gate 2 of m8-package.md) on the new tree,
-the entry in `artifacts.json`, and the user's word.
+**Left:** Claude2's review, the user's word and upload, and then the entry in `artifacts.json`.

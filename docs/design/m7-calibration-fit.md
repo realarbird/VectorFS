@@ -1025,3 +1025,7 @@ file the same but for the commit's hash.
 
 **If one bit differs,** I say which row and by how much before anything else, and the air fit is run again as agreed.
 Nobody decides after the fact that a difference is small enough.
+
+**As run (27 December, run 32, on `b0c0b902`): as expected.** The 34 minutes gave the same evaluations file as run 30 to
+the byte, and a parameter file that differs only in the commit's hash. The output was committed before it was read
+(`798be84e`). **So the frozen air file stands,** and step 1 of the order that Antigravity agreed to (bus `7d3f1365`) is done.
