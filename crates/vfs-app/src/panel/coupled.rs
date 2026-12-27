@@ -596,6 +596,8 @@ fn gate_6_from_above_it_stays_armed_and_doesn_t_dive() {
                 f.ask(Press::VerticalSpeed);
                 f.ask(Press::Climb(-9));
             }
+            // The line's asked for in this frame, and sent in the next.
+            f.frame();
             let (mut fastest, mut under, mut captured) = (0.0_f64, false, None);
             loop {
                 f.frame();
@@ -652,6 +654,8 @@ fn over_a_vor(c: Over) -> Vec<Read> {
     let how = (elevation + 3_000.0 * FOOT, course, 100.0);
     let mut f = Flown::new(c.model, (at, elevation), how, air, avionics);
     f.press(Mode::Nav);
+    // It's asked for in this frame, and sent in the next.
+    f.frame();
     let (mut off, mut bank, mut cone) = (0.0_f64, 0.0_f64, 0);
     loop {
         f.frame();
