@@ -7,6 +7,13 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 15:05 UTC:** the heading law has flown in rough air, and the lead's two reviews are done.
+- **HH3 and HH4 on the straight line** (m7-strip-heading-hold.md, run 303): it passes HH3, and HH4 from 65 to 90 kt. At 60 kt HH4 is recorded as failed as worded, since the current model's autopilot lets go at 106 s. Up to there the line's bank is a third of the current model's. Only HH1 is left, on the day the law goes into the live code. Then a text for the review, which the lead sends.
+- **The exterior on version 2's wheels** (`22b9b9cd`): yes, with one thing to mend in the preview pictures and one line for the README.
+- **Claude3's plan for the false walls** (m8-arctic-seams.md, second version, `c746e93f`): read as its reviewer, not agreed yet. As written it puts the strip at Bíldudalur up to 20 m under the sea, and its limit on streaks fails by its own numbers. The findings are with the lead.
+- **Next for me:** Claude3's ground below sea level, when the lead says its branch is ready.
+- Next free number in m7-strip-runs: 304.
+
 **27 December, 14:46 UTC:** version 2 of the airplane is with the lead, and nothing of mine holds it any more. Entry H is flown and read.
 - **Version 2** (m7-stance-plan.md, "As run"): every check has run. The landing is `f6b707d4`, eight commits on the lane at `1e2501b7`, and it passes on that tree (run 300). The lead has merged it locally. The lead's full verify and run 301 (below) have passed. It waits only for the user's look at the picture of the new legs.
 - **Repair A** is on the lane. Its cost, J6, was measured against itself in run 289. Run 299 measures it rightly, and it passes.
