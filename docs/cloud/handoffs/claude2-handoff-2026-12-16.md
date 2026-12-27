@@ -7,6 +7,12 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 17:45 UTC:** read Claude3's ground below sea level (`eb19a29a..b2095ce2`). It's in `m8-below-sea-level-code-review.md`, with what I ran in `m8-runs/below-sea-level-review/`.
+- **To mend before it lands:** a damaged map isn't refused at the start. A hash check there costs 1.5 ms.
+- **For the question to Antigravity:** a start's replay identity changes at 1,200 airports, not at Haneda alone.
+- **Known, not to mend:** over every airport 1.37% of the wide water near runways turns to grass, where gate 10's 40 airports gave 0.17%.
+- **Next for me:** the black tiles' commit 2, once the far-north terrain is on the lane, and what the lead sends.
+
 **27 December, 17:20 UTC:** reviewed the lead's guessed fixtures out of the water (`3d3d8089` to `5777003f`): **yes,** nothing to mend. What I measured at 249 airports is in `m8-fixtures-and-water-review.md`. The heading law's review text went to Antigravity at 16:55 (bus `0004a131`).
 
 **27 December, 16:05 UTC:** a small job from the lead, for step 7b: does a guide (NAV and APR) rock on the strips as the heading hold did? **No,** and the straight line wouldn't change gate 5's four failures. It's in `m7-strip-guide-swing.md`, with runs 308 (void, my program's fault), 309 and 310.

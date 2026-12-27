@@ -1,0 +1,236 @@
+diff --git a/crates/vfs-world/src/dry_ground/gates.rs b/crates/vfs-world/src/dry_ground/gates.rs
+index 7e6d77df..413e05bf 100644
+--- a/crates/vfs-world/src/dry_ground/gates.rs
++++ b/crates/vfs-world/src/dry_ground/gates.rs
+@@ -744,3 +744,231 @@ fn gate_8_size_and_cost() {
+         assert!(more[20] <= most, "{height} m");
+     }
+ }
++
++/// Claude2's look, not kept: the map's own water (OpenStreetMap), low enough to be water to the wheels, that the
++/// app's map calls dry, in patches, and how far each is from a runway.
++#[test]
++#[ignore = "by hand"]
++fn claude2_water_that_turns_to_grass() {
++    let dir = PathBuf::from(std::env::var("MINE").unwrap());
++    let mut keys: Vec<TileKey> = std::fs::read_dir(dir.join("low")).unwrap().filter_map(|f| {
++        let name = f.unwrap().file_name().into_string().unwrap();
++        let (x, y) = name.strip_suffix(".pbf")?.split_once('-')?;
++        Some(TileKey { z: 14, x: x.parse().ok()?, y: y.parse().ok()? })
++    }).collect();
++    keys.sort_by_key(|k| (k.x, k.y));
++    let all: Vec<Airport> = catalogue().entries().filter_map(|e| e.airport()).filter(|a| !a.runways.is_empty()).chain(airports()).collect();
++    let planes: Vec<_> = all.iter().map(|a| (Plane::of(a), a.icao.clone())).collect();
++    let (mut with_map, mut sums, mut unread) = (0, [[0.0; 3]; WIDTHS.len() + 1], 0);
++    let mut by: BTreeMap<String, [f64; 4]> = BTreeMap::new();
++    let mut beside: BTreeMap<String, f64> = BTreeMap::new();
++    let place = |key: TileKey| [inverse_mercator_v((f64::from(key.y) + 0.5) / 16384.0), ((f64::from(key.x) + 0.5) / 16384.0 * 2.0 - 1.0) * PI];
++    let mut grass: std::collections::HashMap<(u32, u32), (f64, usize)> = Default::default();
++    let mut centre: std::collections::HashMap<TileKey, bool> = Default::default();
++    for key in &keys {
++        let name = format!("{}-{}", key.x, key.y);
++        let (Ok(pbf), Ok(png)) = (std::fs::read(dir.join("low").join(name.clone() + ".pbf")), std::fs::read(dir.join("low").join(name + ".png"))) else { continue };
++        let pbf = if pbf.starts_with(&[0x1f, 0x8b]) { let mut out = Vec::new(); flate2::read::GzDecoder::new(&pbf[..]).read_to_end(&mut out).unwrap(); out } else { pbf };
++        let (Ok(tile), Ok(ground)) = (decode_tile(*key, "x", &pbf), TerrainTile::from_png_mended(*key, &png)) else { unread += 1; continue };
++        let Some(dry) = dry_ground().tile(*key).map(|t| t.unwrap()) else { centre.insert(*key, false); continue };
++        with_map += 1;
++        centre.insert(*key, true);
++        let wet = drawn_water(&tile);
++        let mid = place(*key);
++        let close: Vec<_> = planes.iter().filter(|(p, _)| { let m = p.metres(mid[0], mid[1]); m[0].abs() < 9_000.0 && m[1].abs() < 9_000.0 }).collect();
++        let lat = inverse_mercator_v((f64::from(key.y) + 0.5) / 16384.0);
++        let metres = 40_075_016.686 * lat.cos() / 16384.0 / 256.0;
++        let wide = WIDTHS.map(|w| in_a_disc(&wet, PIXELS, w / 2.0 / metres));
++        for at in (0..wet.len()).filter(|at| wet[*at]) {
++            let (px, py) = (at % PIXELS, at / PIXELS);
++            let low = ground.heights()[at] <= 0.0;
++            let turned = low && dry.dry(px / 2, py / 2);
++            let width = wide.iter().filter(|w| w[at]).count();
++            for (sum, yes) in sums[width].iter_mut().zip([true, low, turned]) { *sum += if yes { metres * metres / 1e6 } else { 0.0 }; }
++            if low {
++                let q = [inverse_mercator_v((f64::from(key.y * 256 + py as u32) + 0.5) / 4_194_304.0), ((f64::from(key.x * 256 + px as u32) + 0.5) / 4_194_304.0 * 2.0 - 1.0) * PI];
++                let off = close.iter().map(|(p, icao)| (p.off(p.metres(q[0], q[1])), icao)).min_by(|a, b| a.0.total_cmp(&b.0));
++                if let Some((off, icao)) = off && off <= 1_000.0 && off > 150.0 {
++                    let of = by.entry(icao.to_string()).or_insert([0.0; 4]);
++                    let area = metres * metres / 1e4;
++                    let wide = usize::from(width == WIDTHS.len());
++                    of[wide * 2] += area; if off < 300.0 && wide == 1 && turned { *beside.entry(icao.to_string()).or_insert(0.0) += area; }
++                    if turned { of[wide * 2 + 1] += area; }
++                }
++            }
++            if turned { grass.insert((key.x * 256 + px as u32, key.y * 256 + py as u32), (metres, width)); }
++        }
++    }
++    println!("{} tiles, {with_map} on the map, {unread} unread; {}", keys.len(), by_width(&sums));
++    let (mut patches, mut members) = (Vec::new(), Vec::new());
++    let mut left: BTreeSet<(u32, u32)> = grass.keys().copied().collect();
++    while let Some(first) = left.pop_first() {
++        let (mut open, mut patch) = (vec![first], vec![first]);
++        while let Some((x, y)) = open.pop() {
++            for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (1, 1), (-1, -1), (1, -1), (-1, 1)] {
++                let p = ((i64::from(x) + dx) as u32, (i64::from(y) + dy) as u32);
++                if left.remove(&p) { open.push(p); patch.push(p); }
++            }
++        }
++        let area: f64 = patch.iter().map(|p| grass[p].0.powi(2)).sum();
++        let wide = patch.iter().filter(|p| grass[p].1 == WIDTHS.len()).count();
++        let place = |(x, y): (u32, u32)| [inverse_mercator_v((f64::from(y) + 0.5) / 4_194_304.0), ((f64::from(x) + 0.5) / 4_194_304.0 * 2.0 - 1.0) * PI];
++        // Of the airports near, the least of its pixels' distances to a runway.
++        let p0 = place(patch[0]);
++        let near = planes.iter().filter(|(p, _)| { let m = p.metres(p0[0], p0[1]); m[0].abs() < 15_000.0 && m[1].abs() < 15_000.0 });
++        let mut best = (f64::INFINITY, String::new(), p0);
++        for (plane, icao) in near {
++            for p in &patch { let q = place(*p); let off = plane.off(plane.metres(q[0], q[1])); if off < best.0 { best = (off, icao.clone(), q); } }
++        }
++        patches.push((area, wide as f64 / patch.len() as f64, best));
++        members.push(patch);
++    }
++    let mut order: Vec<usize> = (0..patches.len()).collect();
++    order.sort_by(|a, b| patches[*b].0.total_cmp(&patches[*a].0));
++    let patches: Vec<_> = order.iter().map(|i| patches[*i].clone()).collect();
++    let members: Vec<_> = order.iter().map(|i| members[*i].clone()).collect();
++    println!("{} patches; the largest:", patches.len());
++    let mut reach = [[0.0; 2]; 4];
++    for (area, wide, (off, ..)) in &patches { let bin = [150.0, 1_000.0, 3_000.0].iter().filter(|d| off >= *d).count(); reach[bin][0] += area / 1e6; reach[bin][1] += area * wide / 1e6; }
++    println!("patches whose nearest pixel is within 150 m, 1 km, 3 km, farther: km2 in all and wide {reach:.3?}");
++    let source = WorldCover::new(Some(dir.join("cover-look")));
++    let mut covers: std::collections::HashMap<TileKey, Option<LandCoverTile>> = Default::default();
++    let mut classes = |patch: &[(u32, u32)]| {
++        let mut count = BTreeMap::new();
++        for (x, y) in patch {
++            let (x, y) = (x / 2, y / 2);
++            let key = TileKey { z: 13, x: x / 256, y: y / 256 };
++            let tile = covers.entry(key).or_insert_with(|| build_tile(key, &source).map_err(|e| println!("{e}")).ok());
++            *count.entry(tile.as_ref().map_or(255, |t| t.at((x % 256) as usize, (y % 256) as usize))).or_insert(0) += 1;
++        }
++        let mut count: Vec<_> = count.into_iter().map(|(c, n)| (n * 100 / patch.len(), c)).collect();
++        count.sort_unstable_by(|a, b| b.cmp(a));
++        count.truncate(3);
++        count.iter().map(|(n, c)| format!("{c}:{n}%")).collect::<Vec<_>>().join(" ")
++    };
++    {
++        let all: [f64; 4] = by.values().fold([0.0; 4], |a, b| std::array::from_fn(|i| a[i] + b[i]));
++        println!("150 m to 1 km, ha: narrow {:.1} grass {:.1}; wide {:.1} grass {:.1}, {:.2}%, at {} airports", all[0], all[1], all[2], all[3], 100.0 * all[3] / all[2], by.len());
++        let mut worst: Vec<_> = by.iter().collect();
++        worst.sort_by(|a, b| b.1[3].total_cmp(&a.1[3]));
++        for (icao, of) in worst.iter().take(45) { println!("A {icao}: wide {:.1} ha, grass {:.2}, {:.1}%", of[2], of[3], 100.0 * of[3] / of[2]); }
++        println!("A over 3% and 0.5 ha: {}", worst.iter().filter(|w| w.1[3] > 0.5 && w.1[3] > 0.03 * w.1[2]).count());
++        let lines: BTreeSet<TileKey> = std::fs::read_to_string(dir.join("dry-wanted.txt")).unwrap().lines().map(|l| { let (x, y) = l.split_once(' ').unwrap(); TileKey { z: 14, x: x.parse().unwrap(), y: y.parse().unwrap() } }).collect();
++        let have: std::collections::HashSet<_> = keys.iter().collect();
++        println!("map tiles within 1 km: {}, of them I have {}", lines.len(), lines.iter().filter(|k| have.contains(k)).count());
++        let mut worst: Vec<_> = beside.iter().collect();
++        worst.sort_by(|a, b| b.1.total_cmp(a.1));
++        println!("B wide water that turns, 150 to 300 m from a centerline: {} airports, {:.2} ha; {:.2?}", worst.len(), worst.iter().map(|w| w.1).sum::<f64>(), &worst[..worst.len().min(20)]);
++        let mut out = String::new();
++        for (i, (area, wide, (off, icao, _))) in patches.iter().enumerate() {
++            if !(area * wide > 20_000.0 || *off < 400.0 && *area > 2_500.0) { continue; }
++            out += &format!("P {i} {icao} {off:.0} {:.2} {:.0}\n", area / 1e4, wide * 100.0);
++            for (x, y) in &members[i] { out += &format!("{x} {y}\n"); }
++        }
++        std::fs::write(dir.join("dry-patches.txt"), out).unwrap();
++    }
++    let mut told = 0;
++    for (i, (area, wide, (off, icao, at))) in patches.iter().enumerate() {
++        if !(area * wide > 20_000.0 || *off < 400.0 && *area > 2_500.0) || *wide < 0.4 { continue; }
++        told += 1;
++        println!("C {:.2} ha {:.0}% wide {off:.0} m {icao} {:.5},{:.5} cover {}", area / 1e4, 100.0 * wide, at[0].to_degrees(), at[1].to_degrees(), classes(&members[i]));
++    }
++    for (area, wide, (off, icao, at)) in patches.iter().take(3) {
++        println!("{:.2} ha, {:.0}% wider than 100 m, {off:.0} m from {icao}'s runway at {:.5},{:.5}", area / 1e4, 100.0 * wide, at[0].to_degrees(), at[1].to_degrees());
++    }
++    let near: Vec<_> = patches.iter().filter(|p| p.2.0 < 300.0 && p.0 > 1_000.0).collect();
++    println!("{} patches over 0.1 ha within 300 m of a runway", near.len());
++    for (area, wide, (off, icao, at)) in near.iter().take(60) {
++        println!("  {:.2} ha, {:.0}% wide, {off:.0} m from {icao} at {:.5},{:.5}", area / 1e4, 100.0 * wide, at[0].to_degrees(), at[1].to_degrees());
++    }
++    // By airport, of the low water within 3 km.
++}
++
++#[test]
++#[ignore = "by hand"]
++fn claude2_tiles_within_1_km() {
++    let all = catalogue().entries().filter_map(|e| e.airport()).filter(|a| !a.runways.is_empty()).chain(airports());
++    let mut wanted = BTreeSet::new();
++    for a in all {
++        let plane = Plane::of(&a);
++        for key in plane.tiles(1_000.0) {
++            if dry_ground().tile(key).is_none() || wanted.contains(&key) { continue; }
++            let near = (0..=16).any(|i| (0..=16).any(|j| {
++                let lat = inverse_mercator_v((f64::from(key.y) + f64::from(j) / 16.0) / 16384.0);
++                let lon = ((f64::from(key.x) + f64::from(i) / 16.0) / 16384.0 * 2.0 - 1.0) * PI;
++                plane.off(plane.metres(lat, lon)) <= 1_000.0
++            }));
++            if near { wanted.insert(key); }
++        }
++    }
++    std::fs::write(std::env::var("MINE").unwrap() + "/dry-wanted.txt", wanted.iter().map(|k| format!("{} {}\n", k.x, k.y)).collect::<String>()).unwrap();
++    println!("{} wanted", wanted.len());
++}
++
++#[test]
++#[ignore = "by hand"]
++fn claude2_damage() {
++    // How long a hash of it takes, and what one flipped bit does wherever it falls.
++    let began = Instant::now();
++    let hash = Sha256::digest(FILE);
++    println!("hash {:x} in {:?}", hash, began.elapsed());
++    let began = Instant::now();
++    let whole = DryGround::decode(FILE).unwrap();
++    println!("decode in {:?}, {} tiles", began.elapsed(), whole.len());
++    let head = 12 + 6 * whole.len();
++    let (mut start, mut unpack, mut silent, mut same, mut to_dry, mut to_wet, mut worst) = (0, 0, 0, 0, 0_usize, 0_usize, 0);
++    let mut seed = 12_345_u64;
++    let mut next = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed };
++    let tries = 20_000;
++    let mut file = FILE.to_vec();
++    let mut index = [0; 2];
++    for _ in 0..tries {
++        let (at, bit) = (next() as usize % file.len(), next() % 8);
++        file[at] ^= 1 << bit;
++        match DryGround::decode(&file) {
++            Err(_) => { start += 1; }
++            Ok(map) => {
++                if at < head {
++                    // A tile's place moved without the order breaking: whole tiles in the wrong place.
++                    index[0] += 1;
++                } else {
++                    let i = whole.tiles.partition_point(|(_, end)| *end <= at - head);
++                    let key = TileKey { z: CONTACT_ZOOM, x: whole.tiles[i].0[0].into(), y: whole.tiles[i].0[1].into() };
++                    let was = whole.tile(key).unwrap().unwrap();
++                    match map.tile(key).unwrap() {
++                        Err(_) => unpack += 1,
++                        Ok(is) if is == was => same += 1,
++                        Ok(is) => {
++                            silent += 1;
++                            let (mut d, mut w) = (0, 0);
++                            for row in 0..CELLS { for column in 0..CELLS { match (was.dry(column, row), is.dry(column, row)) { (false, true) => d += 1, (true, false) => w += 1, _ => {} } } }
++                            to_dry += d; to_wet += w; worst = worst.max(d);
++                        }
++                    }
++                }
++            }
++        }
++        file[at] ^= 1 << bit;
++    }
++    println!("{tries} flips: refused at the start {start}; index, read {}; refused as the tile comes {unpack}; read, changed {silent}; read, the same {same}; cells to dry {to_dry}, to wet {to_wet}, most to dry in one {worst}", index[0]);
++}
++
++#[test]
++#[ignore = "by hand"]
++fn claude2_recordings() {
++    let (mut airports_n, mut changed, mut same_ground) = (0, 0, 0);
++    let mut some = Vec::new();
++    for a in catalogue().entries().filter_map(|e| e.airport()).chain(airports()) {
++        if a.runways.is_empty() { continue; }
++        airports_n += 1;
++        let on = a.runways.iter().any(|r| {
++            let p = approach_point(r, -60.0);
++            let c = TileKey::at(p.lat, p.lon, CONTACT_ZOOM).unwrap();
++            c.neighbours().chain([c]).any(|k| dry_ground().tile(k).is_some())
++        });
++        changed += usize::from(on);
++        if on && ["KSFO", "KMIA", "KLGA", "KEWR", "EHAM", "KMSY", "KBOS", "KJFK", "KSAN", "KDCA", "LFMN", "YSSY", "VHHH", "RJTT", "KOAK", "KPHL"].contains(&a.icao.as_str()) { some.push(a.icao.clone()); }
++        same_ground += usize::from(on && a.runways.iter().all(|r| r.elevation.min(r.end_elevation) > 10.0));
++    }
++    println!("{airports_n} airports, {changed} with a start whose identity changes, {same_ground} of them over 10 m; {some:?}");
++}
