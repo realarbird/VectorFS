@@ -272,6 +272,27 @@ fn a_black_tile_with_nothing_over_it_has_failed() {
     assert_eq!(server.asked(), names(&[OVER]));
 }
 
+/// Any other failure stays one: a tile the server hasn't, one it doesn't answer for and one that's
+/// damaged aren't made from the tile over them, which isn't asked for either.
+#[test]
+fn only_a_tile_with_no_ground_is_made_from_the_tile_over_it() {
+    let mut server = Server::default();
+    let [absent, down, damaged] = [0, 1, 2].map(|x| TileKey { x: BLACK.x - 2 * x, ..BLACK });
+    let ground = png(slopes);
+    for key in [absent, down, damaged] {
+        server.tiles.insert(ancestor(key, 13).name(), (ground.clone(), None));
+    }
+    server.tiles.insert(down.name(), (ground.clone(), None));
+    server.tiles.insert(damaged.name(), (ground[..ground.len() / 2].to_vec(), None));
+    server.down.lock().unwrap().insert(down.name());
+    let server = Arc::new(server);
+    let loader = elevation(&server, &Folder::new());
+    assert!(matches!(loader.load(absent), Err(WorldError::NoSuchTile)));
+    assert!(matches!(loader.load(down), Err(WorldError::Fetch(_))));
+    assert!(matches!(loader.load(damaged), Err(WorldError::Png(_))));
+    assert_eq!(server.asked(), names(&[absent, down, damaged]));
+}
+
 /// Gate 8: a cached tile that doesn't say what it's made from.
 #[test]
 fn gate_8_a_cached_tile_without_its_sources_is_fetched_again() {

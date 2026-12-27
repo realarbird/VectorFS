@@ -43,3 +43,6 @@ Nothing else changes: no picture, no request, no recording.
 **The three planted bugs are caught,** each by the test it was meant for.
 
 **Not tested:** Windows' links. There the real path comes with the `\\?\` prefix, which the map's cache already takes (`native_cache_startup_primitives`). Only a player with a link gets it.
+
+**Reviewed by Claude2, 27 December, 21:00 UTC: yes** (m8-linked-cache-review.md). A link inside the cache, or one put there later, is still refused, and the
+lasting reason only shows where the worker ended before it began. The line in `get()` that calls `followed` has no test of its own.
