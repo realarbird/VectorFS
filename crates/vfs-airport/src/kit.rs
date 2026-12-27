@@ -23,7 +23,7 @@ use vfs_world::airports::{Airport, metres_per_radian};
 use crate::geometry::{same_end, strips};
 pub use crate::kit_procedural::{
     BEACON_BUILDING_CLEARANCE_M, BEACON_CENTERLINE_CLEARANCE_M, BEACON_PAVEMENT_CLEARANCE_M,
-    BuildingFootprint, FEATURED_AIRPORT_ICAOS, FIXTURE_WATER_CLEARANCE_M, MAPPED_WINDSOCK, Near,
+    BuildingFootprint, FEATURED_AIRPORT_ICAOS, FIXTURE_WATER_CLEARANCE_M, MAPPED_WINDSOCK, Near, NearTile,
     PavementObstacles, RUNWAY_SHOULDER_M, WINDSOCK_BUILDING_CLEARANCE_M, WINDSOCK_PAVEMENT_CLEARANCE_M,
     WINDSOCK_RUNWAY_CLEARANCE_M, WaterOutline, is_featured_airport, procedural_kit,
     procedural_kit_with_obstacles,
@@ -2395,7 +2395,7 @@ emission_profile = "hangar"
         // Where each fixture stands, along and across, in tenths of a metre.
         let kit = |water: &[WaterOutline]| -> Vec<(String, [i64; 2])> {
             let water: Vec<_> = water.iter().collect();
-            let layout = procedural_kit(&airport, None, Near { buildings: &[], water: &water }, true);
+            let layout = procedural_kit(&airport, None, Near { water: &water, ..Near::default() }, true);
             let place = |s: &StructureSpec| {
                 let at = frame.project_geodetic(s.lat_deg.unwrap() * DEG, s.lon_deg.unwrap() * DEG);
                 (s.id.clone(), [at.0, at.1].map(|m| (10.0 * m).round() as i64))

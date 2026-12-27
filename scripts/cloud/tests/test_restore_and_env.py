@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("cloud_restore", ROOT / "scripts/cloud/restore.py")
 restore = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(restore)
+SPEC = importlib.util.spec_from_file_location("cloud_pack", ROOT / "scripts/cloud/pack-assets.py")
+pack = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(pack)
 
 
 class RestoreTests(unittest.TestCase):
@@ -91,6 +94,72 @@ class RestoreTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 restore.restore(self.archive, digest, self.destination, "assets")
         self.assertEqual((self.destination / "assets-out/model.glb").read_bytes(), b"concurrent cloud edit")
+
+
+class PackTests(unittest.TestCase):
+    """Gates S2 and S3 of docs/design/m8-shared-models-in-the-release.md."""
+    NAMES = ["assets-out/airports/common/kit/b.glb", "assets-out/airports/common/kit/a.glb"]
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(); self.root = Path(self.temp.name)
+
+    def tearDown(self): self.temp.cleanup()
+
+    def storage(self, name, when):
+        root = self.root / name
+        for path in self.NAMES:
+            file = root / path; file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(path[-5:].encode() * 100); os.utime(file, (when, when))
+        return root
+
+    def test_the_same_files_give_the_same_archive(self):
+        one = pack.pack(self.storage("one", 1_000_000_000), self.NAMES, self.root / "x.tar.gz")
+        with mock.patch("time.time", return_value=2_000_000_000.0):  # gzip writes the time of day by itself
+            two = pack.pack(self.storage("two", 1_700_000_000), self.NAMES[::-1], self.root / "two" / "x.tar.gz")
+        self.assertEqual(one, two)
+        self.assertEqual((self.root / "x.tar.gz").read_bytes(), (self.root / "two/x.tar.gz").read_bytes())
+        with tarfile.open(self.root / "x.tar.gz") as tar:
+            self.assertEqual(sorted(tar.getnames()), sorted(self.NAMES + ["FILE-MANIFEST.json"]))
+
+    def test_what_isn_t_a_file_under_assets_out_is_refused(self):
+        storage = self.storage("one", 0); (storage / "other").write_bytes(b"x")
+        (storage / "assets-out/link").symlink_to(storage / "other")
+        for names in ([], self.NAMES * 2, ["other"], ["assets-out/../other"], ["/etc/hosts"], ["assets-out/no"],
+                      ["assets-out/link"], ["assets-out/airports"], ["assets-out//airports/common/kit/a.glb"]):
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                pack.pack(storage, names, self.root / "x.tar.gz")
+        self.assertFalse((self.root / "x.tar.gz").exists())
+
+    def test_two_archives_of_assets_restore_side_by_side(self):
+        first, second = self.storage("one", 0), self.storage("two", 0)
+        entries = [pack.pack(first, self.NAMES[:1], self.root / "r2.tar.gz"),
+                   pack.pack(second, self.NAMES[1:], self.root / "shared.tar.gz")]
+        del entries[0]["manifest"]
+        checkout, storage = self.root / "checkout", self.root / "restored"
+        (checkout / "docs/cloud").mkdir(parents=True); (checkout / "scripts/cloud").mkdir(parents=True)
+        shutil.copy2(ROOT / "scripts/cloud/restore.py", checkout / "scripts/cloud/restore.py")
+        listing = {"repository": "o/r", "release": "r", "artifacts": entries}
+        (checkout / "docs/cloud/artifacts.json").write_text(json.dumps(listing))
+        def fetch(repository, release, name, directory):
+            return Path(shutil.copy2(self.root / name, Path(directory) / name))
+        def run():
+            with (mock.patch.object(restore, "__file__", str(checkout / "scripts/cloud/restore.py")),
+                  mock.patch.object(restore, "download", fetch),
+                  mock.patch.object(sys, "argv", ["restore.py", "--only", "assets", "--storage", str(storage)])):
+                return restore.main()
+        def held(): return {str(p.relative_to(storage)): p.read_bytes() for p in storage.rglob("*") if p.is_file()}
+        self.assertEqual(run(), 0)
+        now = held()
+        self.assertEqual(sorted(now), sorted(self.NAMES + ["manifests/assets.json", "manifests/shared-models.json"]))
+        for name, manifest in zip(self.NAMES, ("assets", "shared-models")):
+            self.assertEqual([r["path"] for r in json.loads(now[f"manifests/{manifest}.json"])], [name])
+        self.assertEqual(run(), 0)
+        self.assertEqual(held(), now)
+        # A byte of the second archive changed: refused, and what's there stays.
+        archive = self.root / "shared.tar.gz"; body = bytearray(archive.read_bytes()); body[-9] ^= 1
+        archive.write_bytes(bytes(body))
+        with self.assertRaises(ValueError): run()
+        self.assertEqual(held(), now)
 
 
 class EnvironmentTests(unittest.TestCase):

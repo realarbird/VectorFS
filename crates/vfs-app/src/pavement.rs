@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use anyhow::Result;
-use vfs_airport::TaxiwayPlan;
+use vfs_airport::NearTile;
 use vfs_world::airports::Airport;
 use vfs_world::pavement::{GeneratedPavement, PavementLayout, area, generate, has_bake};
 use vfs_world::tiles::TileKey;
@@ -34,12 +34,6 @@ pub const PRIORITY: f32 = 1.0e3;
 /// its asphalt alone: the user's choice (`docs/design/m8-pavement.md`, "The user's choice"), here
 /// the lead's recommendation until they choose.
 pub const PAINT_AND_LIGHTS: bool = true;
-
-/// What the airport pass draws for `layout`, installed at `airport`.
-pub fn plan(airport: &Airport, layout: &GeneratedPavement, paint_and_lights: bool) -> Result<TaxiwayPlan> {
-    let drawn = PavementLayout::generated(airport, layout)?;
-    Ok(TaxiwayPlan::generated(airport, &drawn, paint_and_lights))
-}
 
 /// Why there's no layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,8 +87,8 @@ enum State {
     Waiting(BTreeMap<TileKey, Arc<VectorTile>>),
     /// Generated, and not yet installed.
     Ready(GeneratedPavement),
-    /// Installed in the world's surface.
-    Installed(GeneratedPavement),
+    /// Installed in the world's surface: as it was made, and as it's drawn.
+    Installed(GeneratedPavement, Box<PavementLayout>),
     GaveUp(Missing),
 }
 
@@ -107,7 +101,7 @@ pub struct PavementLoad {
     unanswered: BTreeSet<TileKey>,
     /// The building footprints and the water of each of the area's tiles that has come, whatever
     /// became of the layout: what an airport's Tier 2 fixtures keep clear of.
-    near: BTreeMap<TileKey, (Vec<vfs_airport::BuildingFootprint>, Vec<vfs_airport::WaterOutline>)>,
+    near: BTreeMap<TileKey, NearTile>,
 }
 
 /// `ring` of a feature of `extent` in tile `key`, as `(lat_rad, lon_rad)`, or `None` where it's no ring
@@ -197,9 +191,9 @@ impl PavementLoad {
         if self.area.binary_search(&tile.key).is_err() {
             return;
         }
-        self.near
-            .entry(tile.key)
-            .or_insert_with(|| (footprints(tile.key, &tile.buildings), outlines(tile.key, &tile.water)));
+        self.near.entry(tile.key).or_insert_with(|| {
+            NearTile::new(footprints(tile.key, &tile.buildings), outlines(tile.key, &tile.water))
+        });
         let State::Waiting(tiles) = &mut self.state else { return };
         self.unanswered.remove(&tile.key);
         tiles.insert(tile.key, Arc::clone(tile));
@@ -257,7 +251,7 @@ impl PavementLoad {
                 self.near.clear();
             }
             State::GaveUp(_) => self.near.clear(),
-            State::Ready(_) | State::Installed(_) => {}
+            State::Ready(_) | State::Installed(..) => {}
         }
     }
 
@@ -273,53 +267,70 @@ impl PavementLoad {
     }
 
     /// Installs a made layout with `install`, but only while the flight is held before its start
-    /// (`before_start`). Returns whether it installed one. A layout `install` refuses is given up.
+    /// (`before_start`), as it was made and as it's drawn. Returns whether it installed one. A layout
+    /// `install` refuses is given up.
     pub fn install(
         &mut self,
         before_start: bool,
-        install: impl FnOnce(&GeneratedPavement) -> Result<()>,
+        install: impl FnOnce(&GeneratedPavement, &PavementLayout) -> Result<()>,
     ) -> bool {
         let State::Ready(layout) = &self.state else { return false };
         if !before_start {
             return false;
         }
-        let installed = match install(layout) {
-            Ok(()) => true,
-            Err(error) => {
-                log::warn!("pavement: layout at {} refused: {error:#}", self.airport.icao);
-                false
-            }
-        };
+        let installed = PavementLayout::generated(&self.airport, layout)
+            .map_err(anyhow::Error::from)
+            .and_then(|drawn| install(layout, &drawn).map(|()| drawn));
         let state = std::mem::replace(&mut self.state, State::GaveUp(Missing::NotMade));
-        if let (true, State::Ready(layout)) = (installed, state) {
-            self.state = State::Installed(layout);
+        match (installed, state) {
+            (Ok(drawn), State::Ready(layout)) => {
+                self.state = State::Installed(layout, Box::new(drawn));
+                return true;
+            }
+            (Err(error), _) => log::warn!("pavement: layout at {} refused: {error:#}", self.airport.icao),
+            _ => {}
         }
-        installed
+        false
     }
 
     /// The layout installed, to put back if the world goes back to this airport.
     pub fn installed(&self) -> Option<&GeneratedPavement> {
         match &self.state {
-            State::Installed(layout) => Some(layout),
+            State::Installed(layout, _) => Some(layout),
             _ => None,
         }
     }
 
-    /// The footprints of the buildings in the area's tiles that have come, the same in whatever
-    /// order they came.
-    pub fn buildings(&self) -> Vec<vfs_airport::BuildingFootprint> {
-        self.near.values().flat_map(|(buildings, _)| buildings).cloned().collect()
+    /// The layout installed, as it's drawn: what the airport's fixtures keep clear of.
+    pub fn drawn(&self) -> Option<&PavementLayout> {
+        match &self.state {
+            State::Installed(_, drawn) => Some(drawn),
+            _ => None,
+        }
     }
 
-    /// The outlines of the water in those tiles, likewise.
+    /// The buildings and the water in the area's tiles that have come, the same in whatever order they
+    /// came.
+    pub fn near(&self) -> Vec<&NearTile> {
+        self.near.values().collect()
+    }
+
+    /// Those buildings, all together.
+    #[cfg(test)]
+    pub fn buildings(&self) -> Vec<vfs_airport::BuildingFootprint> {
+        self.near.values().flat_map(NearTile::buildings).cloned().collect()
+    }
+
+    /// That water, likewise.
+    #[cfg(test)]
     pub fn water(&self) -> Vec<&vfs_airport::WaterOutline> {
-        self.near.values().flat_map(|(_, water)| water).collect()
+        self.near.values().flat_map(NearTile::water).collect()
     }
 
     /// Why a flight started now flies without the layout, or `None` with it installed.
     pub fn missing(&self) -> Option<Missing> {
         match self.state {
-            State::Installed(_) => None,
+            State::Installed(..) => None,
             State::GaveUp(missing) => Some(missing),
             State::Waiting(_) if !self.unanswered.is_empty() => Some(Missing::Unanswered),
             State::Waiting(_) | State::Ready(_) => Some(Missing::Late),
@@ -384,7 +395,7 @@ pub(crate) mod tests {
 
     fn install(load: &mut PavementLoad, before_start: bool, surface: &mut SurfaceSnapshot) -> bool {
         let airport = kjac();
-        load.install(before_start, |layout| Ok(surface.set_airport_generated(&airport, layout)?))
+        load.install(before_start, |layout, _| Ok(surface.set_airport_generated(&airport, layout)?))
     }
 
     const LIMIT: f64 = 15.0;
@@ -576,7 +587,7 @@ pub(crate) mod tests {
                 load.offer(tile);
             }
             let mut hash = None;
-            assert!(load.install(true, |layout| {
+            assert!(load.install(true, |layout, _| {
                 hash = Some(layout.hash());
                 Ok(())
             }));
@@ -590,7 +601,7 @@ pub(crate) mod tests {
         for tile in &tiles() {
             load.offer(tile);
         }
-        assert!(!load.install(true, |_| anyhow::bail!("no")));
+        assert!(!load.install(true, |_, _| anyhow::bail!("no")));
         assert_eq!(load.missing(), Some(Missing::NotMade));
     }
 
@@ -616,7 +627,7 @@ pub(crate) mod tests {
             let State::Ready(generated) = &load.state else { panic!("{icao}: no pavement") };
             let layout = PavementLayout::generated(&airport, generated).unwrap();
             let (buildings, water) = (load.buildings(), load.water());
-            let near = vfs_airport::Near { buildings: &buildings, water: &water };
+            let near = vfs_airport::Near { water: &water, ..vfs_airport::Near::buildings(&buildings) };
             let kit = vfs_airport::procedural_kit(&airport, Some(&layout), near, true);
             let [north, east] = metres_per_radian(airport.lat);
             let (mut stands, mut why) = (0, BTreeMap::<&str, usize>::new());
@@ -768,8 +779,8 @@ pub(crate) mod tests {
                 let paved = paved.as_ref().map(PavementObstacles::from);
                 procedural_kit_with_obstacles(&airport, paved, near, true)
             };
-            // What the start frame does with the tiles: takes what's near from them, and places. In turns,
-            // so that neither has the quieter machine.
+            // What the start frame did with the tiles before m8-start-frame.md: took all that's near from
+            // them, and placed. In turns, so that neither has the quieter machine.
             let time = |of: &dyn Fn()| {
                 let start = Instant::now();
                 of();
@@ -783,7 +794,7 @@ pub(crate) mod tests {
                 }));
                 with_it = with_it.min(time(&|| {
                     let (buildings, water) = (come.buildings(), come.water());
-                    std::hint::black_box(kit(Near { buildings: &buildings, water: &water }));
+                    std::hint::black_box(kit(Near { water: &water, ..Near::buildings(&buildings) }));
                 }));
             }
             let more = with_it.saturating_sub(before_it);
@@ -793,7 +804,7 @@ pub(crate) mod tests {
             let (before, after) = (kit(dry), kit(wet));
             let other = load(&mut tiles.iter().rev());
             let (buildings_b, water_b, paved_b) = (other.buildings(), other.water(), layout(&other));
-            let near = Near { buildings: &buildings_b, water: &water_b };
+            let near = Near { water: &water_b, ..Near::buildings(&buildings_b) };
             let other = vfs_airport::procedural_kit(&airport, paved_b.as_ref(), near, true);
             assert!(after.same_as(&other), "{icao}: the tiles' order");
 
@@ -868,6 +879,59 @@ pub(crate) mod tests {
             assert!(flown.iter().any(|f| f == icao), "{icao}'s tiles aren't all there");
         }
         assert!(slowest.0 <= Duration::from_millis(2), "W4");
+    }
+
+    /// Gates SF1 to SF3 of m8-start-frame.md, at every airport whose area's tiles are all in
+    /// `VFS_WATER_TILES` (`x-y.pbf`, of zoom 14): the fixtures placed by the tiles near them are to the bit
+    /// the ones placed by every outline together, whatever order the tiles come in, and in under 4 ms.
+    #[test]
+    #[ignore = "reads the airports' tiles from VFS_WATER_TILES, and times in a release build"]
+    fn the_start_frame_places_the_same_fixtures_by_the_tiles_near_them() {
+        use std::time::{Duration, Instant};
+        use vfs_airport::{Near, procedural_kit};
+        let dir = std::env::var("VFS_WATER_TILES").unwrap();
+        let (mut times, mut structures) = (Vec::new(), 0);
+        for airport in vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
+            let Ok(keys) = area(&airport) else { continue };
+            let read = |k: &TileKey| std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).ok();
+            let Some(bytes) = keys.iter().map(read).collect::<Option<Vec<_>>>() else { continue };
+            let mut tiles: Vec<_> =
+                keys.iter().zip(&bytes).map(|(k, b)| Arc::new(decode_tile(*k, "test", b).unwrap())).collect();
+            // The numbers as they're printed are exact.
+            let exactly = |near: Near<'_>, paved: Option<&PavementLayout>| {
+                format!("{:?}", procedural_kit(&airport, paved, near, true).structures)
+            };
+            for _ in 0..2 {
+                let mut load = PavementLoad::generating(&airport, true);
+                tiles.iter().for_each(|tile| load.offer(tile));
+                load.install(true, |_, _| Ok(()));
+                let paved = load.drawn();
+                let mut near = load.near();
+                let placed = exactly(Near::tiles(&near), paved);
+                near.reverse();
+                assert_eq!(exactly(Near::tiles(&near), paved), placed, "{}", airport.icao);
+                let (buildings, water) = (load.buildings(), load.water());
+                let all = Near { water: &water, ..Near::buildings(&buildings) };
+                assert_eq!(exactly(all, paved), placed, "{}", airport.icao);
+                structures += placed.matches("StructureSpec").count();
+
+                let mut least = Duration::MAX;
+                for _ in 0..25 {
+                    let start = Instant::now();
+                    std::hint::black_box(procedural_kit(&airport, paved, Near::tiles(&load.near()), true));
+                    least = least.min(start.elapsed());
+                }
+                times.push((least, airport.icao.clone(), buildings.len()));
+                tiles.reverse();
+            }
+        }
+        times.sort();
+        for (least, icao, buildings) in times.iter().rev().take(10) {
+            println!("{icao}: {least:?}, {buildings} buildings");
+        }
+        println!("{} airports, {} fixtures", times.len() / 2, structures / 2);
+        assert!(times.iter().any(|(_, icao, _)| icao == "EHAM"), "Amsterdam's tiles aren't there");
+        assert!(times.last().unwrap().0 < Duration::from_millis(4), "the slowest: {:?}", times.last());
     }
 
     #[test]

@@ -336,13 +336,9 @@ impl WindowKit {
         if !std::mem::take(&mut self.to_place) || !pavement.is_none_or(PavementLoad::settled) {
             return false;
         }
-        let paved = pavement
-            .and_then(PavementLoad::installed)
-            .and_then(|generated| PavementLayout::generated(airport, generated).ok());
-        let buildings = pavement.map_or_else(Vec::new, PavementLoad::buildings);
-        let water = pavement.map_or_else(Vec::new, PavementLoad::water);
-        let near = Near { buildings: &buildings, water: &water };
-        let layout = chosen_layout(airport, paved.as_ref(), near, true);
+        let paved = pavement.and_then(PavementLoad::drawn);
+        let tiles = pavement.map_or_else(Vec::new, PavementLoad::near);
+        let layout = chosen_layout(airport, paved, Near::tiles(&tiles), true);
         if let Ok(layout) = &layout
             && match (&self.kit, layout) {
                 (Some(kit), Some(layout)) => kit.layout.same_as(layout),
@@ -1919,7 +1915,7 @@ mod tests {
             let bytes = std::fs::read(format!("{dir}/KORD-{}-{}.pbf", k.x, k.y)).expect("a tile");
             load.offer(&Arc::new(vfs_world::vector::decode_tile(k, "test", &bytes).unwrap()));
         }
-        assert!(load.install(true, |_| Ok(())));
+        assert!(load.install(true, |_, _| Ok(())));
         let (gpu, renderer) = capture.parts();
         // The model's shaders are compiled once whatever stands here, so that's done first.
         let mut kit = WindowKit::new(renderer);
@@ -1938,8 +1934,7 @@ mod tests {
             let finding = start.elapsed();
             layout.structures.drain(1..near);
             let start = Instant::now();
-            let paved = PavementLayout::generated(&airport, load.installed().unwrap()).unwrap();
-            chosen_layout(&airport, Some(&paved), Near::buildings(&load.buildings()), true).unwrap();
+            chosen_layout(&airport, load.drawn(), Near::tiles(&load.near()), true).unwrap();
             kit.swap(gpu, renderer, Some(assets.clone()), Ok(Some(layout)));
             let one = start.elapsed() - finding;
             println!(
@@ -1972,9 +1967,9 @@ mod tests {
         assert!(!kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));
 
         // The next flight has the layout, and its fixtures keep clear of it.
-        assert!(load.install(true, |_| Ok(())));
-        let layout = PavementLayout::generated(&airport, load.installed().unwrap()).unwrap();
-        let clear = procedural_kit(&airport, Some(&layout), Near::buildings(&load.buildings()), true);
+        assert!(load.install(true, |_, _| Ok(())));
+        let layout = load.drawn().unwrap();
+        let clear = procedural_kit(&airport, Some(layout), Near::buildings(&load.buildings()), true);
         assert!(!clear.same_as(&bare), "the taxiways don't matter here, so this shows nothing");
         kit.begin(&airport);
         assert!(kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));
