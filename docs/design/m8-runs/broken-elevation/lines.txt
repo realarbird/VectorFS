@@ -1,0 +1,52 @@
+asked 8692 answered 8692
+meridian 10 north of 59, +0	0 of 157
+meridian 10 north of 59, +1	0 of 159
+meridian 10 north of 59, -1	0 of 159
+meridian 10 south of 59, +0	0 of 166
+meridian 10 south of 59, +1	48 of 166
+meridian 10 south of 59, -1	46 of 166
+meridian 15 north of 59, +0	0 of 159
+meridian 15 north of 59, +1	0 of 157
+meridian 15 north of 59, -1	0 of 159
+meridian 15 south of 59, +0	0 of 166
+meridian 15 south of 59, +1	44 of 166
+meridian 15 south of 59, -1	45 of 166
+meridian 20 north of 59, +0	0 of 159
+meridian 20 north of 59, +1	0 of 157
+meridian 20 north of 59, -1	0 of 159
+meridian 20 south of 59, +0	0 of 166
+meridian 20 south of 59, +1	78 of 166
+meridian 20 south of 59, -1	78 of 166
+meridian 25 north of 59, +0	0 of 159
+meridian 25 north of 59, +1	0 of 159
+meridian 25 north of 59, -1	0 of 159
+meridian 25 south of 59, +0	0 of 166
+meridian 25 south of 59, +1	57 of 166
+meridian 25 south of 59, -1	57 of 166
+meridian 30 north of 59, +0	0 of 159
+meridian 30 north of 59, +1	0 of 159
+meridian 30 north of 59, -1	0 of 159
+meridian 30 south of 59, +0	0 of 166
+meridian 30 south of 59, +1	8 of 166
+meridian 30 south of 59, -1	11 of 166
+meridian 5 north of 59, +0	0 of 157
+meridian 5 north of 59, +1	0 of 159
+meridian 5 north of 59, -1	0 of 159
+meridian 5 south of 59, +0	0 of 166
+meridian 5 south of 59, +1	55 of 166
+meridian 5 south of 59, -1	55 of 166
+parallel 40, +0	0 of 190
+parallel 40, +1	96 of 190
+parallel 40, -1	103 of 190
+parallel 45, +0	0 of 190
+parallel 45, +1	179 of 190
+parallel 45, -1	177 of 190
+parallel 60, +0	0 of 190
+parallel 60, +1	0 of 190
+parallel 60, -1	0 of 190
+parallel 65, +0	0 of 190
+parallel 65, +1	0 of 190
+parallel 65, -1	0 of 190
+parallel 70, +0	0 of 190
+parallel 70, +1	0 of 190
+parallel 70, -1	0 of 190

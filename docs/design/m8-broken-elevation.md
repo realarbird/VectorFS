@@ -1,6 +1,6 @@
 # M8: broken elevation the mend leaves in, at Kennedy and elsewhere
 
-**Status, 27 December 2026: by Claude2. The holes are fixed (`c90f678b`), read by the lead and approved by Antigravity (bus `c1de4e63`); they land once the user has seen the pictures of LaGuardia. The black tiles aren't started.** The lead read the plan at `a063c498` and approved it, with additions made before any game code. Two commits: **the holes first,** alone in `tiles.rs`, then the black tiles on top of Claude3's far-north terrain. Each goes to Antigravity after the lead's review, and the user sees pictures of LaGuardia before and after.
+**Status, 27 December 2026: by Claude2. The holes are fixed (`c90f678b`), read by the lead and approved by Antigravity (bus `c1de4e63`); they landed on 27 December. The black tiles are the lead's, in the last section.** The lead read the plan at `a063c498` and approved it, with additions made before any game code. Two commits: **the holes first,** alone in `tiles.rs`, then the black tiles on top of Claude3's far-north terrain. Each goes to Antigravity after the lead's review, and the user sees pictures of LaGuardia before and after.
 
 **In short: there are two faults, and both can end a flight.**
 
@@ -214,3 +214,34 @@ Six views with the app built just before the fix and with it (`c097ea10`), day a
 - **The hole beside runway 13 can be seen:** a black gap in the shore. With the fix the shore goes on through it, and nothing else in that view differs.
 - **So can one on Rikers Island and one in Flushing Bay.** "By reading the code", above, had nearly all of them under the drawn sea.
 - **Flushing Bay itself is a second fault, and not this one's.** A whole map tile is missing there, water and piers, so the bay is bare green ground with the pit in it. The fix takes the pit away and the bay stays green. With the scenery work on the lead's branch the tile is there and the bay is water. There the one view settled at once. Without that work none of the six had after 180 s, with map tiles still being loaded and built again. That's the fault of m8-map-tiles-memory.md, as far as I can tell without having traced this one tile.
+
+## The black tiles, before any run (27 December, the lead)
+
+I'm coding these and Claude2 reviews them. The plan and gates E7, E8e, E11 and E12 stand as frozen.
+
+**There are far more than 77.** The first count asked only about tiles by runways. I asked for the sizes of 8,692 tiles along the lines where the European data's files meet (`lines.py`, `lines.txt`):
+
+| | Black, of the tiles on either side of the line | On the line itself |
+| --- | --- | --- |
+| 40° N, from 5° to 30° E | 199 of 380 | 0 of 190 |
+| 45° N, the same | 356 of 380 | 0 of 190 |
+| The meridians at 5°, 10°, 15°, 20°, 25° and 30° E, from 40° to 59° N | 582 of 1,992 | 0 of 996 |
+| The same meridians from 59° to 71° N | 0 of 1,904 | 0 of 950 |
+| 60°, 65° and 70° N | 0 of 1,140 | 0 of 570 |
+
+- **So these are two lines of black tiles, each some 1.7 km wide,** across southern and central Europe. A landing in a field on one of them pauses for good today, and no recording can be made over one, since the ground's identity needs all nine tiles.
+- **None is in the far north,** so Claude3's part of the loader isn't touched, and a black tile there would fail as it does today.
+
+**The code.** `mend` says "no ground" by an error of its own. Where a zoom 14 tile outside the far north gives it, the loader loads the tile over it by the same way as any other and reads that one's quarter straight between its posts, as the surface does where a tile is missing. At any other zoom, and for any other error, nothing changes.
+
+**Added to the gates, before any run:**
+- **E7 also at 200 fresh black tiles,** picked by a hash from the lines and by no airport.
+- **Reported with E7:** how many of the posts in the parent's quarter had no ground of their own and were filled from those around them. If a whole quarter is like that, its ground is made up, and I come back with it.
+- **E6 and E9 on the way:** every other tile loaded for these gates has the same hash as today's.
+- **Two unit tests more than planned:** a black tile whose parent can't be fetched fails and comes once it can, and a black tile at zoom 13 is never made from zoom 12.
+
+**My predictions:**
+- E7: under 0.01 m off everywhere, since it's the same reading, and no quarter with anything filled.
+- E11: the middle step along a seam is under 1 m. The largest is 5 to 20 m, in the Alps' foothills. No airport on flat ground has one over 2 m.
+- E8e and E11's rolls end neither flight. A slope may take Systems over 25 kt, as at LaGuardia.
+- E9: a black tile costs under twice what a good one does.
