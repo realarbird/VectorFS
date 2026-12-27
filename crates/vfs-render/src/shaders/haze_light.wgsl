@@ -19,6 +19,9 @@ fn cloud_light(world: vec3f) -> f32 {
     if (reach <= 0.0) {
         return 1.0;
     }
+    if (layered()) {
+        return cloud_light_above(world, -1);
+    }
     let up = cloud_shadow.up.xyz;
     let sun = view.sun_ecef.xyz;
     let height = cloud_shadow.up.w + dot(world, up) + dot(world, world) / (2.0 * 6371000.0);
@@ -39,6 +42,47 @@ fn cloud_light(world: vec3f) -> f32 {
     let through = textureSampleLevel(cloud_shadow_map, cloud_shadow_sampler, uv, 0.0).r;
     let inside = clamp((height - base) / (top - base), 0.0, 1.0);
     return mix(mix(through, 1.0, inside), 1.0, smoothstep(0.9, 1.0, edge));
+}
+
+/// How much of the sun gets through layer `i` alone to `world`, as `cloud_light` has it for the one
+/// layer, but off the map: there it is what a layer of that cover lets through on average, not
+/// lit. A lower deck seen from between two would else shine under an overcast past the map's edge.
+fn light_through(world: vec3f, i: i32) -> f32 {
+    let layer = cloud_layer(i);
+    let up = cloud_shadow.up.xyz;
+    let sun = view.sun_ecef.xyz;
+    let height = cloud_shadow.up.w + dot(world, up) + dot(world, world) / (2.0 * 6371000.0);
+    let rise = dot(sun, up);
+    if (layer.w <= 0.0 || rise <= 0.02 || height >= layer.y) {
+        return 1.0;
+    }
+    let reach = cloud_shadow.layer.z;
+    let hit = world + sun * (max(layer.x - height, 0.0) / rise);
+    let east = dot(hit, cloud_shadow.east.xyz) + cloud_shadow.east.w;
+    let north = dot(hit, cloud_shadow.north.xyz) + cloud_shadow.north.w;
+    let edge = max(abs(east), abs(north)) / reach;
+    var through = average_light(layer.w, rise);
+    if (edge < 1.0) {
+        let uv = vec2f(east, -north) / (2.0 * reach) + 0.5;
+        let here = textureSampleLevel(cloud_shadow_map, cloud_shadow_sampler, uv, 0.0)[i];
+        through = mix(here, through, smoothstep(0.9, 1.0, edge));
+    }
+    return mix(through, 1.0, clamp((height - layer.x) / (layer.y - layer.x), 0.0, 1.0));
+}
+
+/// How much of the sun gets to `world` through the layers above layer `i`; all of them at -1.
+fn cloud_light_above(world: vec3f, i: i32) -> f32 {
+    var light = 1.0;
+    for (var j = i + 1; j < CLOUD_LAYERS; j++) {
+        light *= light_through(world, j);
+    }
+    return light;
+}
+
+/// The light a layer of `cover` lets through on average with the sun's direction `rise` up: a fit
+/// to its noise's own (scripts/clouds/drawing.py), within 0.06 from 3 to 60 degrees up.
+fn average_light(cover: f32, rise: f32) -> f32 {
+    return pow(1.0 - smoothstep(0.0, 0.85, cover), sqrt(0.87 / max(rise, 0.02)));
 }
 
 /// The light the lamps below send up onto the cloud layer's base over `world` (eye-relative
@@ -111,7 +155,22 @@ fn overcast(world: vec3f) -> f32 {
         return 0.0;
     }
     let height = cloud_shadow.up.w + dot(world, cloud_shadow.up.xyz) + dot(world, world) / (2.0 * 6371000.0);
+    if (layered()) {
+        var open = 1.0;
+        for (var i = 0; i < CLOUD_LAYERS; i++) {
+            open *= 1.0 - covers(cloud_layer(i), height);
+        }
+        return 1.0 - open;
+    }
     return coverage * (1.0 - smoothstep(cloud_shadow.layer.x, cloud_shadow.layer.y, height));
+}
+
+/// How much of the sky `layer` covers from `height`, as `overcast` has it for one.
+fn covers(layer: vec4f, height: f32) -> f32 {
+    if (layer.w <= 0.0) {
+        return 0.0;
+    }
+    return layer.w * (1.0 - smoothstep(layer.x, layer.y, height));
 }
 
 /// The sky's light on a surface at `world` (eye-relative ECEF) under the cloud layer: `clear`,
@@ -125,7 +184,59 @@ fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
     if (covered <= 0.0) {
         return clear;
     }
+    if (layered()) {
+        return light_under(clear, world);
+    }
     return mix(clear, deck_light(clear, world), covered);
+}
+
+/// `sky_light` under several layers: down through them, what reaches each one's top giving way by
+/// its cover to the light it sheds.
+fn light_under(clear: vec3f, world: vec3f) -> vec3f {
+    let height = cloud_shadow.up.w + dot(world, cloud_shadow.up.xyz) + dot(world, world) / (2.0 * 6371000.0);
+    let glow = cloud_glow(world) * (1.0 - CLOUD_DIFFUSE);
+    var light = clear;
+    // Counting up: llvmpipe (Mesa 25.2) can take the -1 of a loop counting down from its mask of live
+    // pixels, and then never leaves it.
+    for (var n = 1; n <= CLOUD_LAYERS; n++) {
+        let i = CLOUD_LAYERS - n;
+        let covered = covers(cloud_layer(i), height);
+        if (covered > 0.0) {
+            // The lamps' light goes up to the lowest layer only.
+            light = mix(light, shed(i, light) + select(vec3f(0.0), glow, i == 0), covered);
+        }
+    }
+    return light;
+}
+
+/// The sky's light coming down onto layer `i`'s top through the layers above it.
+fn sky_onto(i: i32, clear: vec3f) -> vec3f {
+    var light = clear;
+    // Counting up, as in light_under.
+    for (var n = 1; n < CLOUD_LAYERS - i; n++) {
+        let j = CLOUD_LAYERS - n;
+        light = mix(light, shed(j, light), cloud_layer(j).w);
+    }
+    return light;
+}
+
+/// How much of the sun's light, or the moon's, reaches layer `i`'s top on average.
+fn sun_onto(i: i32, rise: f32) -> f32 {
+    var light = 1.0;
+    for (var j = i + 1; j < CLOUD_LAYERS; j++) {
+        light *= average_light(cloud_layer(j).w, rise);
+    }
+    return light;
+}
+
+/// The light layer `i`'s base sheds, with `sky` coming down onto its top besides the sun and moon:
+/// `deck_light`'s, less the lamps'.
+fn shed(i: i32, sky: vec3f) -> vec3f {
+    let mu = normalize(view.sun_local.xyz).z;
+    let top = BOTTOM + max(cloud_layer(i).y, 0.0) / 1000.0;
+    let sun = transmittance(top, mu) * max(mu, 0.0) * view.sun_ecef.w * sun_onto(i, mu);
+    let moon = moonlight(top) * max(view.moon.z, 0.0) * sun_onto(i, view.moon.z);
+    return (sun + moon + sky) * CLOUD_DIFFUSE;
 }
 
 /// The light the layer's base sheds down on a surface at `world` under it, where it covers the
@@ -133,6 +244,12 @@ fn sky_light(clear: vec3f, world: vec3f) -> vec3f {
 /// a town what it gives back of the lamps' light from below. Spread evenly over the sky, its
 /// radiance is this over pi: what a mirror under the deck shows of it (`reflected`).
 fn deck_light(clear: vec3f, world: vec3f) -> vec3f {
+    if (layered()) {
+        // What the layers in view shed between them: the light under them all, less the clear sky's
+        // through the gaps they share.
+        let covered = overcast(world);
+        return (light_under(clear, world) - clear * (1.0 - covered)) / max(covered, 1e-4);
+    }
     let mu = normalize(view.sun_local.xyz).z;
     let top = BOTTOM + max(cloud_shadow.layer.y, 0.0) / 1000.0;
     // The sun's and the moon's light on the layer's top.

@@ -1,6 +1,6 @@
 # M8: no gray ground where the satellite pictures run out
 
-Status: built, 25 December 2026; gates 1 to 5 pass ("As run", at the end). Found while reviewing the airport kit, at Saba (TNCS).
+Status: built, 25 December 2026, and every gate passes ("As run", at the end). On the lane at `dae71d04`. Found while reviewing the airport kit, at Saba (TNCS).
 
 ## The problem
 
@@ -53,7 +53,7 @@ for again (2); a 500 taken for a missing picture (3); the option left off (5).
 | 3 | Pass. Only a 404 counts: a 500, a 410 and a closed connection fail as before. |
 | 4 | Pass: where zoom 18 comes, the four tiles asked for are the four before. |
 | 5 | Pass. Before, the ground beside Saba's runway turned pale gray within 25 s. After, it's the satellite's to the end of a 15 s flight, after starting there, going to Jackson Hole and coming back. 88 tiles had no picture. |
-| 6 | Not run yet. The next commit to this note has it. |
+| 6 | Pass, by the lead's run on the lane's `cec61fee`, which is `9f4bdf20`'s code: 1,513 tests passed, none failed, 140 ignored, and the cross-check is clean for Windows and macOS. |
 
 **Planted bugs:** five of five caught, but the option left off by a test of the address, not by the pictures. The gate names
 those, and the run before the fix shows what they'd look like.
