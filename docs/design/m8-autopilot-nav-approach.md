@@ -252,6 +252,47 @@ within half a dot over it, which is some seconds' flight. Higher than that, it h
 
 **Planted bugs:** today's two ticks, the slope taken on any line, and the slope taken from any height over it. Every other gate is flown in the window's order too. 5, 7 and 8 on Systems and gate 4's 320 flights are flown again. The trainer's and the strips' stand, since they don't pass through the window.
 
+## Added on 27 December, after two readings of that fix
+
+*(The lead and Claude2 read it at `de29e94e`. Claude2 tried six faults there. Everything here was written before its code.)*
+
+| | What happens at `de29e94e` | The mend |
+| --- | --- | --- |
+| 1 | The overlay sends its whole copy of the command, and holds that still while it's edited. Drag the airspeed as a line is caught, and the copy's "heading hold on" is taken for HDG just pressed. NAV loses its line, and APR turns into NAV with ALT held, with no flash | An edit is sent as the copy before it and after it, and only what differs is taken |
+| 2 | After a replay that ends on the slope, the line is taken away and nothing lets go at 200 ft | The line the replay left gives the let-go its slope |
+| 3 | If drawing stops just after the frame that asks for the slope, the request waits in the panel. 20 s later it takes the slope from 1.57 dots over it | What a look asks for is sent in the same frame, right after it |
+| 4 | HDG or VS chosen just before the look that finds the flag, or a frame after, doesn't end the let-go: the autopilot still switches off at 200 ft | NAV and APR are told of the pilot's choice as it's made, by button or in the overlay. They no longer read it off the simulation's command, frames later |
+| 5 | After HDG, chosen just after a line or a slope is asked for, the display says NAV or APR for up to a second more, and for as long as the flight is held. NAV pressed then switches it off where it should arm it | The same |
+| 6 | The second that an unanswered request is given is 2 s at 240 frames a second and 8 s at 960, since each frame adds the shorter of its own two clocks | The shorter of the two sums |
+
+**So the let-go's own rule gets simpler.** It ends when the pilot chooses a mode, by being told so. It compared the command's modes with the ones it had left before.
+
+**The window's frame is now:** the snapshot, the look, then everything asked for is sent. The look gives what's to be sent, and the tests' frame goes by the same code, so neither can have another order.
+
+**Gate 14, its new rows, frozen before the code.** The first rows stay as they are, in the new order. All of them are flown with what's sent taking effect at once, a tick late, and now also a frame and a tick late, since the flight's thread can fall behind.
+
+| | Passes if |
+| --- | --- |
+| **1.** The airspeed dragged in the overlay from half a second before NAV's line or the slope is asked for to half a second after, and one edit 0, 1 and 2 frames after that frame | As "NAV joins" and "APR takes the slope", with the airspeed the overlay shows |
+| **2.** A replay ends on the slope at 600 ft | APR shows, the line is gone within half a second or two frames, and the autopilot is off within two frames and two ticks of going through 200 ft |
+| **3.** Nobody looks for 20 s from just before the frame that catches the slope, or from 1 or 2 frames earlier | Armed, and off the slope for the next 10 s |
+| The same from 1, 2 and 3 frames later | On the slope as APR for the next 20 s, taken no more than half a dot over it |
+| **4.** The needles flagged at 600 ft. HDG pressed in the frames from 1 before to 2 after the look that finds that, VS in the frame before and in that one, or HDG chosen in the overlay in either | No line a second later, and the autopilot is still on at 150 ft |
+| **5.** HDG in all the rows above that have it | Also: from the next look on, a mode is on the display only while the simulation has a line |
+| HDG as NAV's line is asked for, with the flight held still for 5 s | The same |
+| HDG a frame after NAV's line is asked for, and NAV again 1, 2 and 3 frames later | NAV shows from the next look on, and is on its line within a second, two frames, two ticks and the lateness, and stays there |
+| **6.** NAV pressed on, off and on again, at 480 and 960 frames a second too | As the last row |
+| *Guards, which pass before and after:* HDG chosen in the overlay on the line, and VS on the slope | HDG as by its button. VS: off the slope, still on NAV's line |
+
+**On `de29e94e` every row but the guards and "armed" fails,** at one or more of the paces. "Armed" passes there, since only the frame that asks is at fault.
+
+**Planted bugs, one for each mend:** the whole copy taken (1); no slope from the replay's line (2); sent before the look (3); not told unless there's a line (4); told only once the last request has shown (5); each frame's shorter clock (6). The three from before are flown again.
+
+**Known, and left:** HDG pressed in the very frame that NAV's first line is asked for loses to the line. HDG pressed a frame or two after a flag switches off the heading hold that came with it, as HDG's button does whenever it's lit. HDG or VS
+pressed in the one frame between a replay's end and the first look after it doesn't end the let-go that the replay's slope gives.
+
+**Then,** on the final commit: gate 14 at every rate, gates 5, 7 and 8 on Systems, gate 4's 320 flights, the full verify and the cross-checks.
+
 ## As run, 25 and 26 December
 
 **In short:** on Systems, the model the app flies today, NAV and APR pass every gate, but for one long run of gate 4 that's still flying. They're offered there only. Gate 5 fails on the wind model and on the strips in gusts, by the airspeed alone, so by gate 11 and the lead's word they're off on both.
