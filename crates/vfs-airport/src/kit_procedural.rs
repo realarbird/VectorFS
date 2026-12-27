@@ -1,20 +1,22 @@
 //! Tier 2 procedural airport fixture placement (`procedural_kit`) and exact 2D polygon/strip
 //! clearance geometry shared with `kit`'s placement tests.
 //!
-//! For non-featured airports with no curated `layout.toml`, places at most two deterministic
-//! airfield fixtures from the shared common kit (`common_windsock.glb` and
-//! `common_beacon_tower.glb`) once pavement and building footprints settle. Featured table
-//! airports stay off Tier 2 so each changes once in its own reviewed Step 6c.
+//! For airports with no curated `layout.toml`, places the windsocks that OpenStreetMap has there
+//! (docs/design/m8-real-windsocks.md), from the shared common kit's `common_windsock.glb`, once
+//! pavement and building footprints settle. An airport with none has one at a deterministic place
+//! by its longest runway, and a lit one a rotating beacon (`common_beacon_tower.glb`). Neither is
+//! at the featured table airports, so each changes once in its own reviewed Step 6c.
 
 use vfs_core::math::DEG;
 use vfs_world::airports::{Airport, metres_per_radian};
 use vfs_world::pavement::{Apron, PavementLayout, Taxiway};
+use vfs_world::windsocks::{Windsock, windsocks_at};
 
 use crate::geometry::strips;
 use crate::kit::{EmissionProfile, Layout, RunwayFrame, RunwaySpec, StructureSpec, footprint_corners_at};
 
-/// Featured table airports excluded from Tier 2 procedural placement so each changes only in its
-/// own curated Step 6c layout with dedicated user sign-off.
+/// Featured table airports where nothing is placed by a guess, so each changes only in its own
+/// Step 6c with dedicated user sign-off.
 pub const FEATURED_AIRPORT_ICAOS: &[&str] = &["KJAC", "KBOS", "KJFK", "KLAX", "EGLL", "RJTT"];
 
 /// Runway paved shoulder width outside the painted strip edge, in metres (`geometry::EDGE_LIGHT_SETBACK`).
@@ -37,12 +39,16 @@ const FIXTURE_PAIR_CLEARANCE_M: f64 = 20.0;
 const WINDSOCK_FOOTPRINT_X_M: f64 = 6.0;
 const WINDSOCK_FOOTPRINT_Z_M: f64 = 4.2;
 const WINDSOCK_HEIGHT_Y_M: f64 = 6.8;
+/// How wide a square the foot of a windsock's mast takes, metres.
+const MAST_FOOT_M: f64 = 1.0;
+/// What the id of a windsock that OpenStreetMap has starts with, before its node's number.
+pub const MAPPED_WINDSOCK: &str = "osm_windsock_";
 
 const BEACON_FOOTPRINT_X_M: f64 = 6.0;
 const BEACON_FOOTPRINT_Z_M: f64 = 6.0;
 const BEACON_HEIGHT_Y_M: f64 = 18.0;
 
-/// Returns `true` if `icao` is one of the six featured table airports excluded from Tier 2.
+/// Returns `true` if `icao` is one of the six featured table airports, where nothing is guessed.
 pub fn is_featured_airport(icao: &str) -> bool {
     FEATURED_AIRPORT_ICAOS.iter().any(|featured| icao.eq_ignore_ascii_case(featured))
 }
@@ -67,14 +73,14 @@ impl<'a> From<&'a PavementLayout> for PavementObstacles<'a> {
     }
 }
 
-/// Computes a deterministic Tier 2 procedural layout (at most a windsock and a rotating beacon tower
-/// from `airports/common/kit/`) for any non-featured airport once pavement and building footprints
-/// have settled.
+/// Computes a deterministic Tier 2 procedural layout (its mapped windsocks or else one, and a
+/// rotating beacon tower, from `airports/common/kit/`) for an airport once pavement and building
+/// footprints have settled.
 ///
 /// Returns an empty schema-2 [`Layout`] (zero structures) when:
 /// - `settled` is `false` (fixtures are placed once per flight from settled data only),
-/// - `airport` is one of the six [`FEATURED_AIRPORT_ICAOS`],
-/// - `airport` has no valid catalogue runway strips, or
+/// - `airport` has no valid catalogue runway strips,
+/// - `airport` is one of the six [`FEATURED_AIRPORT_ICAOS`] and has no windsock mapped, or
 /// - no candidate spot satisfies every runway, pavement, and building clearance bound.
 ///
 /// When `pavement` is `None` (offline or refused pavement), clears runway strips and `buildings`
@@ -97,27 +103,47 @@ pub fn procedural_kit_with_obstacles(
     settled: bool,
 ) -> Layout {
     let mut layout = empty_schema2_layout(airport);
-    if !settled || is_featured_airport(&airport.icao) {
+    if !settled {
         return layout;
     }
     let Some((primary_frame, obstacles)) = ProjectedObstacles::build(airport, pavement, buildings) else {
         return layout;
     };
 
-    // 1. Primary windsock near the primary (longest) runway's touchdown zone (~300 m from primary threshold).
-    let windsock = place_windsock(&primary_frame, &obstacles);
-    let windsock_quad = windsock.as_ref().map(|(_, quad)| *quad);
-    if let Some((mut spec, _)) = windsock {
+    // 1. The windsocks where they really are. The map has some twice, a few metres apart: the first
+    // stands for both.
+    let mut windsocks = Vec::new();
+    let mut masts: Vec<[f64; 2]> = Vec::new();
+    for sock in windsocks_at(airport) {
+        let (lat, lon) = sock.position();
+        let [x, z] = obstacles.project(lat, lon);
+        if masts.iter().any(|mast| (mast[0] - x).hypot(mast[1] - z) < WINDSOCK_FOOTPRINT_X_M) {
+            continue;
+        }
+        if let Some(stands) = stand(&sock, &obstacles) {
+            windsocks.push(stands);
+            masts.push([x, z]);
+        }
+    }
+    // Where there's none, one near the primary (longest) runway's touchdown zone (~300 m from primary threshold).
+    let guess = !is_featured_airport(&airport.icao);
+    if windsocks.is_empty() && guess {
+        windsocks.extend(place_windsock(&primary_frame, &obstacles));
+    }
+    let mut quads = Vec::with_capacity(windsocks.len());
+    for (mut spec, quad) in windsocks {
         // An airport whose data gives it no light of any kind has none here either.
         if airport.unlit() {
             spec.emission_profile = Some(EmissionProfile::None);
         }
         layout.structures.push(spec);
+        quads.push(quad);
     }
 
     // 2. Rotating aerodrome beacon outside the 150 m centerline strip and pavement/building setbacks.
-    if airport.has_beacon()
-        && let Some(spec) = place_beacon(&primary_frame, &obstacles, windsock_quad.as_ref())
+    if guess
+        && airport.has_beacon()
+        && let Some(spec) = place_beacon(&primary_frame, &obstacles, &quads)
     {
         layout.structures.push(spec);
     }
@@ -396,6 +422,33 @@ fn close_ring_projected(iter: impl Iterator<Item = [f64; 2]>) -> Vec<[f64; 2]> {
     ring
 }
 
+/// A mapped windsock where it stands, or `None` where that's on a runway or its shoulder, on a
+/// taxiway or an apron, or in a building, as they're drawn. The wind turns the sock, so its heading
+/// is only its mast's.
+fn stand(sock: &Windsock, obstacles: &ProjectedObstacles) -> Option<(StructureSpec, [[f64; 2]; 4])> {
+    let (lat, lon) = sock.position();
+    let foot = obstacles.candidate_quad(lat, lon, 0.0, MAST_FOOT_M, MAST_FOOT_M);
+    let clear = obstacles.min_runway_strip_clearance(&foot) > 0.0
+        && obstacles.min_pavement_clearance(&foot) > 0.0
+        && obstacles.min_building_clearance(&foot) > 0.0;
+    let lit = sock.lit != Some(false);
+    clear.then(|| {
+        let spec = StructureSpec::geodetic(
+            format!("{MAPPED_WINDSOCK}{}", sock.node),
+            "common/kit/common_windsock.glb",
+            format!("Windsock (OpenStreetMap node {})", sock.node),
+            lat / DEG,
+            lon / DEG,
+            0.0,
+            WINDSOCK_FOOTPRINT_X_M,
+            WINDSOCK_FOOTPRINT_Z_M,
+            WINDSOCK_HEIGHT_Y_M,
+            Some(if lit { EmissionProfile::Windsock } else { EmissionProfile::None }),
+        );
+        (spec, obstacles.candidate_quad(lat, lon, 0.0, WINDSOCK_FOOTPRINT_X_M, WINDSOCK_FOOTPRINT_Z_M))
+    })
+}
+
 fn place_windsock(
     primary: &RunwayFrame,
     obstacles: &ProjectedObstacles,
@@ -476,7 +529,7 @@ fn place_windsock(
 fn place_beacon(
     primary: &RunwayFrame,
     obstacles: &ProjectedObstacles,
-    windsock_quad: Option<&[[f64; 2]; 4]>,
+    windsocks: &[[[f64; 2]; 4]],
 ) -> Option<StructureSpec> {
     let clamp_l = (0.45 * primary.length_m).max(0.0);
     let along_candidates: [f64; 7] = [0.0, -150.0, 150.0, -300.0, 300.0, -450.0, 450.0];
@@ -513,9 +566,7 @@ fn place_beacon(
                 if bld_d < BEACON_BUILDING_CLEARANCE_M {
                     continue;
                 }
-                if let Some(ws) = windsock_quad
-                    && quad_to_quad_distance(&quad, ws) < FIXTURE_PAIR_CLEARANCE_M
-                {
+                if windsocks.iter().any(|ws| quad_to_quad_distance(&quad, ws) < FIXTURE_PAIR_CLEARANCE_M) {
                     continue;
                 }
                 let score = cl_d.min(pav_d).min(bld_d);
@@ -673,34 +724,191 @@ mod tests {
     use super::*;
     use vfs_world::catalogue::catalogue;
 
-    /// Every airport there is to fly from: a windsock at each, and a beacon where there are lights,
-    /// but for a lit airport in the FAA's list that it gives no beacon.
+    /// How far the foot of each of Logan's windsocks stands from the nearest runway's shoulder and
+    /// pavement, metres.
+    fn logan_s_windsocks(pavement: Option<&PavementLayout>) -> Vec<(String, f64, f64)> {
+        let kbos = vfs_world::airports::find_airport("KBOS").unwrap();
+        let layout = procedural_kit(&kbos, pavement, &[], true);
+        layout.validate().unwrap();
+        let (_, obstacles) = ProjectedObstacles::build(&kbos, pavement.map(PavementObstacles::from), &[])
+            .expect("Logan's runways");
+        let footprints = layout.structure_footprints(&kbos, 0.0).unwrap();
+        let of = |f: &crate::kit::StructureFootprint| {
+            let quad = f.corners.map(|(lat, lon)| obstacles.project(lat, lon));
+            let clear =
+                (obstacles.min_runway_strip_clearance(&quad), obstacles.min_pavement_clearance(&quad));
+            println!("{}: {:.1} m from a runway's shoulder, {:.1} m from pavement", f.id, clear.0, clear.1);
+            (f.id.clone(), clear.0, clear.1)
+        };
+        footprints.iter().map(of).collect()
+    }
+
+    /// Gate B1 of m8-airport-buildings.md, its runways: each windsock of Logan's stands clear of them all.
     #[test]
-    fn an_unlit_airport_has_a_windsock_without_its_lamp_and_no_beacon() {
-        let (mut lit, mut unlit, mut unlisted) = (0, 0, 0);
+    fn logan_s_windsocks_stand_clear_of_every_runway() {
+        let clear = logan_s_windsocks(None);
+        assert_eq!(clear.len(), 8);
+        assert!(clear.iter().all(|(_, runway, _)| *runway > 0.0), "{clear:?}");
+    }
+
+    /// Gate B1, its pavement: each stands clear of the taxiways and aprons that the map gives too.
+    #[test]
+    #[ignore = "reads KBOS's tiles from VFS_PAVEMENT_TILES"]
+    fn logan_s_windsocks_stand_clear_of_the_generated_pavement() {
+        use vfs_world::pavement::{area, generate};
+        use vfs_world::vector::decode_tile;
+        let kbos = vfs_world::airports::find_airport("KBOS").unwrap();
+        let dir = std::env::var("VFS_PAVEMENT_TILES").expect("VFS_PAVEMENT_TILES names the tiles' directory");
+        let read = |k: vfs_world::tiles::TileKey| {
+            let bytes = std::fs::read(format!("{dir}/KBOS/{}_{}.pbf", k.x, k.y)).expect("a cached tile");
+            decode_tile(k, "test", &bytes).unwrap()
+        };
+        let tiles: Vec<_> = area(&kbos).unwrap().into_iter().map(read).collect();
+        let generated = generate(&kbos, &tiles.iter().collect::<Vec<_>>()).unwrap();
+        let layout = PavementLayout::generated(&kbos, &generated).unwrap();
+        assert!(!layout.taxiways().is_empty() && !layout.aprons().is_empty());
+        let clear = logan_s_windsocks(Some(&layout));
+        assert!(clear.iter().all(|(_, _, pavement)| *pavement > 0.0), "{clear:?}");
+    }
+
+    /// Gates W3 and W8 of m8-real-windsocks.md. Every airport there is to fly from: the windsocks the
+    /// map has there but for those on a runway, or else one by its longest runway, and a beacon where
+    /// there are lights, but for a lit airport in the FAA's list that it gives no beacon. An unlit
+    /// airport's have no lamp.
+    #[test]
+    fn every_airport_has_its_windsocks_and_a_beacon_where_there_are_lights() {
+        let (mut lit, mut unlit, mut unlisted, mut real, mut on_a_runway) = (0, 0, 0, 0, 0);
+        let mut twice = Vec::new();
         for (row, airport) in catalogue().entries().filter_map(|e| Some((e.row(), e.airport()?))) {
-            if is_featured_airport(&airport.icao) {
-                continue;
-            }
             let kit = procedural_kit(&airport, None, &[], true);
             kit.validate().unwrap_or_else(|error| panic!("{}: {error}", airport.icao));
-            let has: Vec<_> = kit.structures.iter().map(|s| (s.id.as_str(), s.emission_profile)).collect();
-            if airport.unlit() {
-                unlit += 1;
-                assert_eq!(has, [("procedural_windsock", Some(EmissionProfile::None))], "{}", airport.icao);
+            let mut has: Vec<_> = kit.structures.iter().map(|s| (s.id.clone(), s.emission_profile)).collect();
+            let lamp = |lit: bool| {
+                Some(if lit && !airport.unlit() { EmissionProfile::Windsock } else { EmissionProfile::None })
+            };
+            let mapped = windsocks_at(&airport);
+            // Worked out by itself: how far along the runway and beside its middle line, and how far
+            // the foot's corner reaches towards either, its sides running north and east.
+            let on = |sock: &Windsock| {
+                airport.runways.iter().any(|runway| {
+                    let ([north, east], (lat, lon)) = (metres_per_radian(runway.lat), sock.position());
+                    let from = |lat: f64, lon: f64| [(lat - runway.lat) * north, (lon - runway.lon) * east];
+                    let (p, end) = (from(lat, lon), from(runway.end_lat, runway.end_lon));
+                    let length = end[0].hypot(end[1]);
+                    let [cos, sin] = end.map(|v| v / length);
+                    let reach = 0.5 * MAST_FOOT_M * (sin.abs() + cos.abs());
+                    let (along, beside) = (p[0] * cos + p[1] * sin, (p[1] * cos - p[0] * sin).abs());
+                    (-reach..=length + reach).contains(&along)
+                        && beside <= 0.5 * runway.width + RUNWAY_SHOULDER_M + reach
+                })
+            };
+            let apart = |a: &Windsock, b: &Windsock| {
+                let ((lat, lon), (lat_b, lon_b)) = (a.position(), b.position());
+                let [north, east] = metres_per_radian(lat);
+                ((lat - lat_b) * north).hypot((lon - lon_b) * east)
+            };
+            let mut stand: Vec<&Windsock> = Vec::new();
+            for sock in mapped.iter() {
+                if on(sock) {
+                    on_a_runway += 1;
+                } else if stand.iter().any(|other| apart(sock, other) < 6.0) {
+                    twice.push(airport.icao.clone());
+                } else {
+                    stand.push(sock);
+                }
+            }
+            if stand.is_empty() {
+                if is_featured_airport(&airport.icao) {
+                    assert!(has.is_empty(), "{}", airport.icao);
+                    continue;
+                }
+                assert_eq!(has.remove(0), ("procedural_windsock".to_owned(), lamp(true)), "{}", airport.icao);
+            } else {
+                real += 1;
+                for sock in stand {
+                    let id = format!("osm_windsock_{}", sock.node);
+                    assert_eq!(has.remove(0), (id, lamp(sock.lit != Some(false))), "{}", airport.icao);
+                }
+            }
+            if airport.unlit() || is_featured_airport(&airport.icao) {
+                unlit += usize::from(airport.unlit());
+                assert!(has.is_empty(), "{}: {has:?}", airport.icao);
             } else {
                 lit += 1;
-                let both = [
-                    ("procedural_windsock", Some(EmissionProfile::Windsock)),
-                    ("procedural_beacon_tower", Some(EmissionProfile::Beacon)),
-                ];
+                let beacon = [("procedural_beacon_tower".to_owned(), Some(EmissionProfile::Beacon))];
                 let none_listed = row.beacon.is_empty();
                 unlisted += usize::from(none_listed);
-                assert_eq!(has, both[..if none_listed { 1 } else { 2 }], "{}", airport.icao);
+                assert_eq!(has, beacon[..usize::from(!none_listed)], "{}", airport.icao);
             }
         }
+        println!(
+            "{real} airports with their real windsocks, {on_a_runway} left out on a runway, {} there twice",
+            twice.len()
+        );
         assert!(lit > 7_000 && unlit > 5_000, "{lit} lit, {unlit} unlit");
         assert_eq!(unlisted, 384, "lit airports the FAA lists no beacon at");
+        assert!(real > 4_000 && on_a_runway < 100, "{real}, {on_a_runway}");
+        // Paris's is 1.4 m from itself.
+        assert!(twice.iter().any(|icao| icao == "LFPG") && twice.len() < 50, "{twice:?}");
+    }
+
+    /// A mapped windsock on an apron, on a taxiway or in a building isn't drawn, and the others are.
+    /// Where none is left there's the one that's worked out, and at a featured airport none.
+    #[test]
+    fn a_mapped_windsock_on_what_is_drawn_is_left_out() {
+        let boston = vfs_world::airports::find_airport("KBOS").unwrap();
+        let mapped = windsocks_at(&boston);
+        let square = |sock: &Windsock, half: f64| {
+            let (lat, lon) = sock.position();
+            let [north, east] = metres_per_radian(lat);
+            [(-half, -half), (half, -half), (half, half), (-half, half)]
+                .map(|(n, e)| (lat + n / north, lon + e / east))
+                .to_vec()
+        };
+        let apron = |sock: &Windsock| Apron {
+            name: None,
+            rings: vec![square(sock, 5.0).into_iter().map(|(lat, lon)| [lat, lon]).collect()],
+        };
+        let (lat, lon) = mapped[1].position();
+        let taxiway =
+            Taxiway { name: None, points: vec![[lat - 1e-5, lon], [lat + 1e-5, lon]], width_m: 10.0 };
+        let one = [apron(&mapped[0])];
+        let pavement = PavementObstacles { taxiways: &[taxiway], aprons: &one };
+        let building = [BuildingFootprint { ring: square(&mapped[2], 5.0) }];
+        let ids = |airport: &Airport, pavement, buildings: &[BuildingFootprint]| -> Vec<String> {
+            let kit = procedural_kit_with_obstacles(airport, pavement, buildings, true);
+            kit.structures.into_iter().map(|s| s.id).collect()
+        };
+        let left: Vec<_> = mapped[3..].iter().map(|s| format!("osm_windsock_{}", s.node)).collect();
+        assert_eq!(ids(&boston, Some(pavement), &building), left);
+
+        let all: Vec<_> = mapped.iter().map(|s| BuildingFootprint { ring: square(s, 5.0) }).collect();
+        assert!(ids(&boston, None, &all).is_empty());
+        let other = Airport { icao: "TEST".to_owned(), ..boston };
+        assert_eq!(ids(&other, None, &all), ["procedural_windsock", "procedural_beacon_tower"]);
+    }
+
+    /// The beacon keeps 20 m from every windsock, and not only from the first in the list.
+    #[test]
+    fn the_beacon_keeps_clear_of_the_second_windsock_too() {
+        let airport = vfs_world::airports::find_airport("KASE").expect("in the catalogue");
+        let (primary, obstacles) = ProjectedObstacles::build(&airport, None, &[]).unwrap();
+        let foot = |spec: &StructureSpec, side: f64| {
+            obstacles.candidate_quad(
+                spec.lat_deg.unwrap() * DEG,
+                spec.lon_deg.unwrap() * DEG,
+                0.0,
+                side,
+                side,
+            )
+        };
+        let first = place_beacon(&primary, &obstacles, &[]).expect("a beacon");
+        let taken = foot(&first, MAST_FOOT_M);
+        // One windsock 2 km off, and then one where the beacon would stand.
+        let far = taken.map(|[x, z]| [x + 2_000.0, z]);
+        let moved = place_beacon(&primary, &obstacles, &[far, taken]).expect("a beacon");
+        let gap = quad_to_quad_distance(&foot(&moved, BEACON_FOOTPRINT_X_M), &taken);
+        assert!(gap >= FIXTURE_PAIR_CLEARANCE_M, "{gap:.1} m from the second windsock");
     }
 
     /// The circles only save work: every distance is the one found by measuring to everything.

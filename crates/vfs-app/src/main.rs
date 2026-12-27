@@ -29,7 +29,8 @@
 //! that date has it (docs/design/snow.md; fetched, and cached under `VFS_CACHE`).
 //! `--metar "KJAC 101853Z 19012KT 3SM RA BR OVC008 04/03 A2992"` shows a capture flight in that
 //! report's cloud, visibility, wind, rain, snow and wet pavement, read as the window reads a
-//! fetched one; the flags above override it. `--wind 15`
+//! fetched one; the flags above override it. `--cloud-layers` draws all of its cloud layers, up to
+//! three, rather than one, and adds two shots with them to the bench suite. `--wind 15`
 //! ripples the capture flight's water as a 15 knot wind from the west would (the window's water
 //! follows its weather's wind). `--visibility 3000` hazes a capture flight's view to 3 km (the
 //! window follows its weather's visibility); look only.
@@ -46,6 +47,7 @@
 mod autopilot;
 mod bench;
 mod clearing;
+mod cloud_stack;
 mod cockpit;
 mod crash;
 mod data_status;
@@ -92,6 +94,7 @@ use vfs_model::{BodyTransform, JointValues, ModelController, ModelStatus};
 use vfs_render::glam::DVec3;
 use vfs_render::{CAPTURE_FORMAT, Exposure, FrameInputs, Gpu, OverlayPass, Presenter, Renderer};
 use vfs_scenery::Buildings;
+use vfs_world::pavement::PavementLayout;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
@@ -193,7 +196,7 @@ fn not_shot(terrain: (usize, usize), kit: Option<(usize, usize)>) -> Option<Stri
     if let Some((placed, expected)) = kit
         && (expected == 0 || placed < expected)
     {
-        reasons.push(format!("KJAC's kit placed {placed} of {expected} structures"));
+        reasons.push(format!("the airport's kit placed {placed} of {expected} structures"));
     }
     (!reasons.is_empty()).then(|| reasons.join("; "))
 }
@@ -571,6 +574,7 @@ fn main() -> Result<()> {
     let wind = number(&args, "--wind", "a wind speed in knots")?;
     let visibility = number(&args, "--visibility", "a visibility in metres")?;
     let metar = args.iter().position(|arg| arg == "--metar").and_then(|i| args.get(i + 1)).cloned();
+    let cloud_layers = args.iter().any(|arg| arg == "--cloud-layers");
     let season = args
         .iter()
         .position(|arg| arg == "--season")
@@ -639,6 +643,7 @@ fn main() -> Result<()> {
                 render_scale,
                 stand_in,
                 season: season.unwrap_or(dev::Season::Summer),
+                cloud_layers,
             },
         );
     }
@@ -670,6 +675,7 @@ fn main() -> Result<()> {
                 wind,
                 visibility,
                 metar,
+                cloud_layers,
                 season: season.unwrap_or(dev::Season::Summer),
             },
         );
@@ -1045,6 +1051,8 @@ struct ShownWeather {
     visibility: Option<f32>,
     /// A METAR report whose weather is shown where the flags above don't say.
     metar: Option<String>,
+    /// Whether all of its cloud layers show, not one.
+    cloud_layers: bool,
     /// Calendar date override for seasonal foliage (captures default to `Season::Summer`).
     season: dev::Season,
 }
@@ -1308,7 +1316,7 @@ impl View {
 /// and taxiway A, from 3 m.
 fn kjac_views(airport: &vfs_world::airports::Airport) -> Result<Vec<View>> {
     let runway = airport.runways.iter().find(|r| r.id == "19").context("KJAC has no runway 19")?.clone();
-    let layout = vfs_world::pavement::PavementLayout::for_airport(airport)?.context("no pavement layout")?;
+    let layout = PavementLayout::for_airport(airport)?.context("no pavement layout")?;
     let (apron_at, to_terminal) = kjac_apron(airport)?;
     let taxiway = layout
         .taxiways()
@@ -1352,8 +1360,28 @@ fn kjac_apron(airport: &vfs_world::airports::Airport) -> Result<([f64; 2], f64)>
     Ok((apron_at, bearing(apron_at[0], apron_at[1], terminal_at[0], terminal_at[1])))
 }
 
+/// `airport`'s kit as `kit::AirportKit::for_airport` chooses it, with its passes in `capture`.
+fn load_kit(
+    capture: &mut vfs_render::Capture,
+    airport: &vfs_world::airports::Airport,
+    pavement: Option<&PavementLayout>,
+    buildings: &[vfs_airport::BuildingFootprint],
+    settled: bool,
+) -> Result<Option<kit::AirportKit>> {
+    let layout = capture.renderer_mut().view_layout().clone();
+    let mut passes = Vec::new();
+    let add = |pass| passes.push(pass);
+    let kit =
+        kit::AirportKit::for_airport(capture.gpu(), &layout, airport, pavement, buildings, settled, add)?;
+    for pass in passes {
+        capture.renderer_mut().add_pass(pass);
+    }
+    Ok(kit)
+}
+
 /// Saves views of `icao` by day and night once the ground and scenery under each have settled:
-/// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone. Without
+/// `views`, or KJAC's own without them. KJAC's building kit stands at KJAC alone, and
+/// another airport's windsocks and beacon with `generated`, which they keep clear of. Without
 /// `reflections` (`--no-reflections`), mirrors show only the sky and ground the resolve gives them,
 /// for comparison. `snow_cover` (`--snow-cover`) lays that much snow on the ground, and `wet`
 /// (`--wet`) wets the pavement, ground and roofs that much, under the views' clear sky.
@@ -1416,15 +1444,7 @@ fn capture_airport(
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
     }
-    let view_layout = capture.renderer_mut().view_layout().clone();
-    let mut kit_passes = Vec::new();
-    let mut airport_kit =
-        kit::AirportKit::for_airport(capture.gpu(), &view_layout, &airport, None, &[], false, |pass| {
-            kit_passes.push(pass)
-        })?;
-    for pass in kit_passes {
-        capture.renderer_mut().add_pass(pass);
-    }
+    let mut airport_kit = load_kit(&mut capture, &airport, None, &[], false)?;
     if let Some(scenery) = &scenery {
         scenery.set_exclusions(clearing::exclusions(airport_kit.as_ref(), &airport))?;
     }
@@ -1452,6 +1472,12 @@ fn capture_airport(
             Ok(())
         });
         ensure!(installed, "{}", load.notice().unwrap_or_default());
+        // And an airport without a kit of its own has its windsocks and beacon, as in the window.
+        if airport_kit.is_none() {
+            let paved = load.installed().map(|made| PavementLayout::generated(&airport, made)).transpose()?;
+            airport_kit = load_kit(&mut capture, &airport, paved.as_ref(), &load.buildings(), true)?;
+            scenery.set_exclusions(clearing::exclusions(airport_kit.as_ref(), &airport))?;
+        }
         let drawn = if paint_and_lights { "with its paint and lights" } else { "as asphalt alone" };
         println!(
             "generated pavement installed after {:.1} s, drawn {drawn}",
@@ -1596,7 +1622,7 @@ fn capture_flight(
     stand_in: Option<f32>,
     shown: ShownWeather,
 ) -> Result<()> {
-    let ShownWeather { wet, rain, snow, snow_cover, wind, visibility, metar, season } = shown;
+    let ShownWeather { wet, rain, snow, snow_cover, wind, visibility, metar, cloud_layers, season } = shown;
     // The aircraft's lights and panel are on from sunset, as a pilot has them.
     let night = matches!(time, CaptureTime::Night | CaptureTime::Dusk);
     // The flight itself flies the default weather.
@@ -1632,6 +1658,8 @@ fn capture_flight(
         .context("--metar takes a METAR report")?;
     let look = observed.as_ref().map_or(weather, dev::weather_from_metar);
     let cirrus = observed.as_ref().map_or(dev::Cirrus::default(), dev::cirrus_from_metar);
+    let sky =
+        observed.as_ref().filter(|_| cloud_layers).map(|o| cloud_stack::sky(o, world.airport.elevation));
     let reported = |read: fn(&str) -> f32| observed.as_ref().map(|observation| read(&observation.raw));
     let wet = wet.or_else(|| reported(dev::wetness_from_metar));
     let rain = rain.or_else(|| reported(dev::rain_from_metar));
@@ -1808,8 +1836,8 @@ fn capture_flight(
             }
         }
         capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
-        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location, cirrus);
-        capture.renderer_mut().set_clouds(layer);
+        let (elevation, at) = (world.airport.elevation, snapshot.sensors.location);
+        cloud_stack::show(capture.renderer_mut(), &look, elevation, at, cirrus, sky.as_ref());
         capture.renderer_mut().set_sidereal_angle(sun::sidereal_angle(snapshot.sensors.utc));
         capture.renderer_mut().set_moon(Some(DVec3::from(sun::moon_ecef(snapshot.sensors.utc))));
         let seen = visibility.map_or(look.visibility, f64::from);
@@ -1864,7 +1892,8 @@ fn capture_flight(
     capture.renderer_mut().set_lamps(&lamps);
     capture.renderer_mut().set_shadow_focus(Some(shadow_focus(&snapshot)));
     if bench {
-        let layer = cloud_layer(&look, world.airport.elevation, snapshot.sensors.location, cirrus);
+        let (elevation, at) = (world.airport.elevation, snapshot.sensors.location);
+        let layer = cloud_stack::show(capture.renderer_mut(), &look, elevation, at, cirrus, sky.as_ref());
         let inputs = chase.inputs(&snapshot, 1.0 / 60.0);
         let s = &snapshot.sensors;
         let aircraft = [s.location.lat, s.location.lon, s.track * DEG, s.ground_speed];
@@ -3549,6 +3578,22 @@ mod tests {
         );
     }
 
+    /// Gate W9 of m8-real-windsocks.md: the windsocks are OpenStreetMap's, from the app's own file,
+    /// so it's credited whatever came from the network.
+    #[test]
+    fn openstreetmap_is_credited_with_and_without_the_network() {
+        for case in 0..8 {
+            let [buildings, snow, generated] = [1, 2, 4].map(|bit| case & bit != 0);
+            for lines in [credits(buildings, snow), window_credits(buildings, snow, generated)] {
+                let named = |line: &&String| {
+                    line.contains("© OpenStreetMap contributors")
+                        && line.contains("openstreetmap.org/copyright")
+                };
+                assert!(lines.iter().any(|line| named(&line)), "{lines:?}");
+            }
+        }
+    }
+
     /// The window credits the pavement's database once a layout generated from the streamed tiles
     /// is installed, beside the tiles' own line, and only once (`docs/design/m8-pavement.md`,
     /// "Credit"); before that, and in every capture, the lines are `credits`' own.
@@ -3879,14 +3924,17 @@ mod tests {
         assert_eq!(
             not_shot((0, 9), Some((0, 7))).as_deref(),
             Some(
-                "0 of 9 zoom 14 elevation tiles around the view arrived; KJAC's kit placed 0 of 7 structures"
+                "0 of 9 zoom 14 elevation tiles around the view arrived; the airport's kit placed 0 of 7 structures"
             )
         );
         assert_eq!(
             not_shot((8, 9), Some((7, 7))).as_deref(),
             Some("8 of 9 zoom 14 elevation tiles around the view arrived")
         );
-        assert_eq!(not_shot((9, 9), Some((6, 7))).as_deref(), Some("KJAC's kit placed 6 of 7 structures"));
+        assert_eq!(
+            not_shot((9, 9), Some((6, 7))).as_deref(),
+            Some("the airport's kit placed 6 of 7 structures")
+        );
     }
 
     /// The flight's limit names what never arrived: the terrain's message as it was, the kit's,

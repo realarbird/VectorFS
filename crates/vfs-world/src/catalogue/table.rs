@@ -56,7 +56,8 @@ pub struct RunwayRow {
     pub edge: String,
     pub estimated_heights: bool,
     pub estimated_width: bool,
-    /// Its ground, as the elevation tiles have it, stands off by the geoid's height.
+    /// Its ground stands off by the geoid's height in the elevation tiles as they're served. The
+    /// app puts that right in the tiles (`arctic.rs`), so nothing reads this.
     pub raised: bool,
     /// Nautical miles of clear final to each end.
     pub finals: [u8; 2],

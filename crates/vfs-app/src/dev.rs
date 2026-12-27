@@ -18,7 +18,7 @@ use vfs_model::ModelStatus;
 use vfs_render::{Gpu, OverlayPass};
 use vfs_sim::recording::Recording;
 use vfs_world::airports::Airport;
-use vfs_world::metar::{CloudLayer, MetarCache, MetarObservation};
+use vfs_world::metar::{CloudLayer, MetarCache, MetarObservation, observed};
 use winit::event::WindowEvent;
 use winit::window::Window;
 
@@ -1267,8 +1267,7 @@ fn reports(raw: &str) -> Vec<Report> {
         "PO", "SQ", "FC", "SS", "DS",
     ];
     let mut reports = Vec::new();
-    let observed = |token: &&str| !matches!(*token, "RMK" | "TEMPO" | "BECMG" | "NOSIG");
-    for token in raw.split_whitespace().take_while(observed) {
+    for token in observed(raw).split_whitespace() {
         let (recent, rest) = token.strip_prefix("RE").map_or((false, token), |rest| (true, rest));
         let (intensity, rest) = match rest.as_bytes().first() {
             Some(b'+') => (Intensity::Heavy, &rest[1..]),
@@ -1441,8 +1440,7 @@ pub fn snow_cover_from_metar(raw: &str) -> f32 {
 /// The temperature a METAR reports, whole degrees Celsius (`M05/M07` is -5): the first
 /// temperature and dewpoint group before any remarks or trend.
 fn reported_temperature(raw: &str) -> Option<i32> {
-    let observed = |token: &&str| !matches!(*token, "RMK" | "TEMPO" | "BECMG" | "NOSIG");
-    raw.split_whitespace().take_while(observed).find_map(|token| {
+    observed(raw).split_whitespace().find_map(|token| {
         let (temperature, dewpoint) = token.split_once('/')?;
         let degrees = |text: &str| -> Option<i32> {
             let (sign, digits) = text.strip_prefix('M').map_or((1, text), |rest| (-1, rest));

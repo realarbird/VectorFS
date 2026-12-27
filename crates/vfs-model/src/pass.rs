@@ -1478,6 +1478,18 @@ pub struct AircraftModelPass {
     outdoors: bool,
 }
 
+/// What a pass has whatever its model.
+struct Setup {
+    pipelines: Hot<Pipelines>,
+    material_layout: wgpu::BindGroupLayout,
+    draw_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    clamp_sampler: wgpu::Sampler,
+    white_srgb: wgpu::TextureView,
+    white_linear: wgpu::TextureView,
+    flat_normal: wgpu::TextureView,
+}
+
 impl AircraftModelPass {
     /// Loads a `.glb` file from `path` and uploads its meshes, materials, and textures to `gpu`.
     pub fn load_from_path(
@@ -1638,7 +1650,48 @@ impl AircraftModelPass {
             wgpu::TextureFormat::Rgba8Unorm,
         );
 
-        let min_align = device.limits().min_uniform_buffer_offset_alignment.max(1);
+        let setup = Setup {
+            pipelines,
+            material_layout,
+            draw_layout,
+            sampler,
+            clamp_sampler,
+            white_srgb,
+            white_linear,
+            flat_normal,
+        };
+        Self::with_setup(gpu, setup, asset)
+    }
+
+    /// A pass for `asset` drawn with this one's pipelines, which are the same for every model. They
+    /// are most of the time a small model takes to load. Everything else is its own.
+    pub fn another(&self, gpu: &Gpu, asset: Arc<GlbAsset>) -> Result<Self, ModelError> {
+        let setup = Setup {
+            pipelines: self.pipelines.clone(),
+            material_layout: self.material_layout.clone(),
+            draw_layout: self.draw_layout.clone(),
+            sampler: self.sampler.clone(),
+            clamp_sampler: self.clamp_sampler.clone(),
+            white_srgb: self.white_srgb.clone(),
+            white_linear: self.white_linear.clone(),
+            flat_normal: self.flat_normal.clone(),
+        };
+        let (pass, error) = Self::with_setup(gpu, setup, asset);
+        error.map_or(Ok(pass), Err)
+    }
+
+    fn with_setup(gpu: &Gpu, setup: Setup, asset: Arc<GlbAsset>) -> (Self, Option<ModelError>) {
+        let Setup {
+            pipelines,
+            material_layout,
+            draw_layout,
+            sampler,
+            clamp_sampler,
+            white_srgb,
+            white_linear,
+            flat_normal,
+        } = setup;
+        let min_align = gpu.device.limits().min_uniform_buffer_offset_alignment.max(1);
         let elem_size = size_of::<DrawUniform>() as u32;
         let draw_stride = elem_size.div_ceil(min_align) * min_align;
 
@@ -1872,6 +1925,7 @@ impl AircraftModelPass {
 }
 
 /// The model's pipelines, all from one module.
+#[derive(Clone)]
 struct Pipelines {
     gbuffer: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,

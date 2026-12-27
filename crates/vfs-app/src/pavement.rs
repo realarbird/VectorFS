@@ -583,6 +583,82 @@ pub(crate) mod tests {
         assert_eq!(load.missing(), Some(Missing::NotMade));
     }
 
+    /// Gate W4 of m8-real-windsocks.md: with an airport's real tiles, no mapped windsock stands on a
+    /// runway, a taxiway or an apron, or in a building, as this measures it by itself from the mast's
+    /// middle. `VFS_WINDSOCK_TILES` has the tiles, `ICAO-x-y.pbf`, and `VFS_WINDSOCK_AIRPORTS` the codes.
+    #[test]
+    #[ignore = "reads the airports' tiles from VFS_WINDSOCK_TILES"]
+    fn no_mapped_windsock_stands_on_what_the_tiles_draw() {
+        use vfs_world::airports::metres_per_radian;
+        use vfs_world::pavement::PavementLayout;
+        use vfs_world::windsocks::windsocks_at;
+        let dir = std::env::var("VFS_WINDSOCK_TILES").unwrap();
+        let (mut mapped, mut standing) = (0, 0);
+        for icao in std::env::var("VFS_WINDSOCK_AIRPORTS").unwrap().split_whitespace() {
+            let airport = crate::world::airport(icao).unwrap();
+            let mut load = PavementLoad::generating(&airport, true);
+            for k in area(&airport).unwrap() {
+                let path = format!("{dir}/{icao}-{}-{}.pbf", k.x, k.y);
+                let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
+                load.offer(&Arc::new(decode_tile(k, "test", &bytes).unwrap()));
+            }
+            let State::Ready(generated) = &load.state else { panic!("{icao}: no pavement") };
+            let layout = PavementLayout::generated(&airport, generated).unwrap();
+            let buildings = load.buildings();
+            let kit = vfs_airport::procedural_kit(&airport, Some(&layout), &buildings, true);
+            let [north, east] = metres_per_radian(airport.lat);
+            let (mut stands, mut why) = (0, BTreeMap::<&str, usize>::new());
+            for sock in windsocks_at(&airport) {
+                let (lat, lon) = sock.position();
+                let from = |p: [f64; 2]| [(p[0] - lat) * north, (p[1] - lon) * east];
+                let crossings = |ring: &mut dyn Iterator<Item = [f64; 2]>| {
+                    let ring: Vec<_> = ring.map(from).collect();
+                    let next = ring.iter().skip(1).chain(&ring[..1]);
+                    let crosses = |(a, b): &(&[f64; 2], &[f64; 2])| {
+                        (a[0] > 0.0) != (b[0] > 0.0) && a[1] + (b[1] - a[1]) * a[0] / (a[0] - b[0]) > 0.0
+                    };
+                    ring.iter().zip(next).filter(crosses).count()
+                };
+                let to_line = |a: [f64; 2], b: [f64; 2]| {
+                    let (a, b) = (from(a), from(b));
+                    let d = [b[0] - a[0], b[1] - a[1]];
+                    let t = -(a[0] * d[0] + a[1] * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(1e-9);
+                    let t = t.clamp(0.0, 1.0);
+                    (a[0] + t * d[0]).hypot(a[1] + t * d[1])
+                };
+                let on_runway = airport.runways.iter().any(|r| sock.from_runway(r) < 0.5 * r.width + 3.0);
+                let on_taxiway = layout
+                    .taxiways()
+                    .iter()
+                    .any(|t| t.points.windows(2).any(|w| to_line(w[0], w[1]) < 0.5 * t.width_m));
+                let on_apron = layout.aprons().iter().any(|apron| {
+                    apron.rings.iter().map(|r| crossings(&mut r.iter().copied())).sum::<usize>() % 2 == 1
+                });
+                let in_building =
+                    buildings.iter().any(|b| crossings(&mut b.ring.iter().map(|p| [p.0, p.1])) % 2 == 1);
+                let reasons = [
+                    (on_runway, "a runway"),
+                    (on_taxiway, "a taxiway"),
+                    (on_apron, "an apron"),
+                    (in_building, "a building"),
+                ];
+                let on: Vec<_> = reasons.iter().filter(|r| r.0).map(|r| r.1).collect();
+                let id = format!("{}{}", vfs_airport::MAPPED_WINDSOCK, sock.node);
+                if kit.structures.iter().any(|s| s.id == id) {
+                    assert!(on.is_empty(), "{icao}: {id} stands on {on:?}");
+                    stands += 1;
+                } else {
+                    // Left out with its middle clear, it's the mast's foot that reaches in.
+                    *why.entry(on.first().copied().unwrap_or("an edge, by its foot")).or_default() += 1;
+                }
+            }
+            let all = windsocks_at(&airport).len();
+            println!("{icao}: {all} mapped, {stands} stand, left out on {why:?}");
+            (mapped, standing) = (mapped + all, standing + stands);
+        }
+        println!("{mapped} mapped, {standing} stand");
+    }
+
     #[test]
     fn building_footprints_are_geodetic_rings_without_hidden_buildings_or_outliers() {
         use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};
