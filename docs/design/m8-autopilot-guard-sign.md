@@ -1,6 +1,6 @@
 # M8: a sign for when the altitude hold can't hold
 
-Status, 27 December 2026: built on 26 December, and flown again on the finished NAV and APR with the same numbers. Gates 1 and 3 fail as first written, and in the lead's new words too. The rule is about to change for it (the lead's second ruling, below). The code isn't on the branch yet, and the full verify is still to run. The plan is from 25 December, read by the lead with no changes. Antigravity suggested the sign when approving the altitude hold (bus `7c4366cb`), and it blocks nothing. It's
+Status, 27 December 2026: built. All four gates and 3b pass on rule C ("As run on rule C", below). Gates 1 and 3 failed as first written, and in the lead's new words on the rule as first built, and both stay on record here. The full verify is still to run. The plan is from 25 December, read by the lead with no changes. Antigravity suggested the sign when approving the altitude hold (bus `7c4366cb`), and it blocks nothing. It's
 its own item, after NAV and APR, and isn't in their commits.
 
 ## The problem
@@ -19,7 +19,7 @@ It's lit, with AP on, SPD off and the newer altitude hold, when either holds:
 
 | | What | For |
 | --- | --- | --- |
-| **Held back** | The angle of attack is over 7.3°, so the guard takes a tenth of a climb or more, and a climb is wanted: ALT and more than 50 ft low, VS set up, or GS and under the slope | 2 s |
+| **Held back** | The angle of attack is over 7.3°, so the guard takes a tenth of a climb or more, and a climb is wanted: ALT, more than 50 ft low and not coming back at 100 ft a minute or more *(the last since 27 December)*, VS set up, or GS and under the slope | 2 s |
 | **Off its altitude** | ALT, more than 200 ft off, and coming back slower than 100 ft a minute | 10 s |
 
 It goes out once neither has held for 2 s. All of it comes from the sensors and the command, which the app has, so **the simulation and recordings don't
@@ -140,3 +140,46 @@ The rule as built, called A here. Nothing of it was changed for this.
 | 3b | lit about 2 s after the first moment, no more than 5 ft under its highest point. A comes on some 2 s sooner, still climbing |
 
 **Planted bugs, all of them again,** and one more: C's condition left out (gate 3).
+
+## As run on rule C, 27 December
+
+| Gate | Result |
+| --- | --- |
+| 1 | **Fails as first written** on the one flight that doesn't hold its altitude. **In the lead's words: passes.** That flight is lit for 127 s of 600, and no frame of it is without cause. The other 15 flights and every climb and case never light it |
+| 2 | Pass, the same on both models: lit 2.02 s after 7.3°, no change in the minute after |
+| 3 | **Fails as first written:** it goes out 516 ft low, where the words keep it lit to 200. **In the lead's words: passes,** from every height, below |
+| 3b | Pass, the same on both: lit 2.00 s after the first moment, of 3, and 2.1 ft under its highest point, of 50. The rule as first built lit 0.67 s sooner, 1.33 s after |
+| 4 | Pass, the same on both: lit 0.22 dots under the slope, 822 ft over the runway at 68 kt |
+| 5 | The full verify: not run yet |
+
+**The one flight that lights it in gate 1 is on M7GroundWind, which no player flies yet. All 8 flights on the players' airplane never light it.**
+
+**The second sum was the reason for the 4 frames.** With the gust of the tick that the sensors read, the two sums are within 0.0001° of each other in every one of the 16 flights, where they were 0.09° apart (rms) and 0.40° at most in M7GroundWind's gusts. The first flight's 4 frames stay above as they were found.
+
+**Gate 3, the same on both models:**
+
+| From | Lit | Out | Lit again |
+| --- | --- | --- | --- |
+| 3,000 ft | 60 ft low | 516 ft low, 2.0 s after the last line | no |
+| **4,500 ft, fresh** | 60 ft low | 519 ft low, 2.0 s | no. *First rule: for 20.8 s* |
+| **7,500 ft, fresh** | 59 ft low | 528 ft low, 2.0 s | no. *First rule: for 35.1 s, and out after 6.6 s* |
+| **3,000 ft at 1,027 kg, fresh** | 59 ft low | 511 ft low, 2.0 s | no. *First rule: no* |
+
+**What I expected and what came:** the heights, the times, gate 1 and 3b as expected. Two things weren't:
+
+- At 1,027 kg I expected the first rule to light it again. It didn't. So that flight doesn't tell the two rules apart, and the two heights do.
+- **At 926 kg the autopilot lets go, as expected, but not for its lowest airspeed.** It lets go 28 s after the throttle is closed, 125 ft low at 53 kt and 11.3°, 9 s after the sign lights. The gyros run on the engine's vacuum pump, and at that speed the idling engine turns 800 rpm, too few for them. No player's airplane is that light, since the window has no setting for the load.
+
+**Planted bugs.** With none, all ten tests pass.
+
+| Bug | Caught by |
+| --- | --- |
+| The climb's wish left out | 1, 3 and the table's test |
+| No hold time | 1, 2, 3, 3b and the table's test |
+| Lit with SPD on | 1 |
+| The altitude's sign reversed | 3 and the table's test |
+| **C's condition left out** | 3, at 3,000, 4,500 and 7,500 ft, and the table's test |
+| *Extra:* C's condition the wrong way round | 3, 3b and the table's test |
+| *Extra:* C's 100 ft/min taken for 100 m/s | 3 and the table's test |
+
+**The word:** LOW SPD stays for now. The lead asks the user with the next batch of questions. The pictures are ready.

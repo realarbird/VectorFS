@@ -10,8 +10,9 @@ use vfs_sim::guide::over_slope;
 const HELD_BACK: f64 = 7.3 * DEG;
 /// How low it is on ALT before a climb is wanted, metres.
 const LOW: f64 = 50.0 * FOOT;
-/// How far off its altitude counts, metres, unless it comes back at this climb or faster, m/s.
+/// How far off its altitude counts, metres.
 const OFF: f64 = 200.0 * FOOT;
+/// On ALT neither counts while it comes back at this climb or faster, m/s.
 const COMES_BACK: f64 = 100.0 * FOOT / 60.0;
 /// How long it's held back, or off its altitude, before it's lit, and neither before it's out, seconds.
 const HELD_BACK_S: f64 = 2.0;
@@ -37,7 +38,10 @@ fn held_back(snapshot: &SimulationSnapshot) -> bool {
     let wanted = match ap.guide.and_then(|guide| over_slope(&guide, s)) {
         Some(over) => over < 0.0,
         None => match ap.vertical_mode {
-            VerticalMode::Altitude => ap.altitude - s.altitude_indicated > LOW,
+            // Not while it comes back: with all its power the wing may settle at the angle as it does.
+            VerticalMode::Altitude => {
+                ap.altitude - s.altitude_indicated > LOW && s.vertical_speed < COMES_BACK
+            }
             VerticalMode::VerticalSpeed => ap.vertical_speed > 0.0,
             VerticalMode::Off => false,
         },
