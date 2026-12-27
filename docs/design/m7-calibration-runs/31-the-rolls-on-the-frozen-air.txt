@@ -1,0 +1,30 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact ground::taxi::air::fit::real::the_rolls_before_the_fit --include-ignored --nocapture --test-threads=1
+# commit: b0c0b902c74af1c5c573fb17e5e56508cdde5bbc, built once and run from a copy (sha256 24c95c86b08d3156)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-27T17:47:25Z
+
+running 1 test
+test ground::taxi::air::fit::real::the_rolls_before_the_fit ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+the airplane's version: 2
+the start: [0.018, 230.0]; the bounds: [Bounded { estimate: 0.018, low: 0.009, high: 0.035, sigma: 0.008 }, Bounded { estimate: 230.0, low: 181.79502058991167, high: 400.0, sigma: 60.0 }]
+source | observed, ft | rolls, ft | over the handbook, % | of its u | slides | before rolling
+take-off, POH page iii, sea level ISA | 960 | 1166.18 | +21.48 | +2.1477 | 36 | 0
+take-off, Fig. 5-4, 0 ft, 0 C | 860 | 1034.90 | +20.34 | +2.0338 | 35 | 0
+take-off, Fig. 5-4, 0 ft, 30 C | 1070 | 1306.94 | +22.14 | +2.2144 | 33 | 0
+take-off, Fig. 5-4, 4000 ft, 0 C | 1235 | 1493.32 | +20.92 | +2.0916 | 33 | 0
+take-off, Fig. 5-4, 4000 ft, 20 C | 1440 | 1754.49 | +21.84 | +2.1840 | 32 | 0
+landing, POH page iii, sea level ISA | 575 | 606.66 | +5.51 | +0.3670 | 224 | 13
+landing, Section 5 table, 0 ft, 0 C | 545 | 576.17 | +5.72 | +0.3813 | 217 | 14
+landing, Section 5 table, 0 ft, 40 C | 625 | 656.67 | +5.07 | +0.3378 | 237 | 13
+landing, Section 5 table, 4000 ft, 10 C | 655 | 685.63 | +4.68 | +0.3118 | 237 | 13
+landing, Section 5 table, 8000 ft, 0 C | 735 | 765.99 | +4.22 | +0.2810 | 250 | 13
+landing, Section 5 table, 8000 ft, 40 C | 840 | 867.14 | +3.23 | +0.2154 | 272 | 13
+the derivatives at 1 of the step | G1 rolling resistance, dry pavement | [51.04158677889492, 46.645349906726736, 53.547739540747635, 57.926567940905436, 62.0462733836379, -30.63182576950336, -30.592547300394617, -30.680825562890387, -30.677845671613305, -30.729765085036647, -30.713663535921675]
+the derivatives at 1 of the step | G2 brake torque per main wheel, N m | [0.0, 0.0, 6.325684598614876e-13, 0.0, 0.0, -0.02277006126261048, -0.02279524921649559, -0.02273508437778942, -0.022679588178021244, -0.02263650625637397, -0.022469021578695826]
+the derivatives at 0.5 of the step | G1 rolling resistance, dry pavement | [49.41265480005601, 46.66085743128869, 53.568339874943305, 57.95170897540694, 62.08056751873055, -30.651476716800136, -30.575169950252192, -30.693746909741417, -30.651477882369807, -30.773973922350475, -30.694361754564717]
+the derivatives at 0.5 of the step | G2 brake torque per main wheel, N m | [0.0, 0.0, -1.2651369197229753e-12, 0.0, 0.0, -0.022681662473977536, -0.022703743365925972, -0.02264665676745349, -0.022592915582705726, -0.02255206013574675, -0.02239489041003955]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 733 filtered out; finished in 274.45s
+
+# exit 0 at 2026-12-27T17:52:00Z

@@ -1,6 +1,6 @@
 # M7: why the heading hold rocks the wings at low speed on the strips
 
-By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, passes HH2, HH5 and HH6 behind a test switch (runs 256 and 257, at the end). HH3 and HH4 wait for corrected tests.** What follows began as a diagnosis and a plan. Any fix is step 7's,
+By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, is in the live code on this branch, for the airplane with the strips only (runs 304 to 307, at the end). It passes HH1 to HH3, HH5 and HH6, and HH4 from 65 kt up. HH4 at 60 kt is recorded as failed as worded. It waits for Antigravity.** What follows began as a diagnosis and a plan. Any fix is step 7's,
 after Antigravity's review. The plan and the predictions were frozen at `8f82ac0e`, before any run.
 
 ## The answer
@@ -396,3 +396,132 @@ Without the fade the least is 0.294, at the new points and the old. **So HH6 pas
 - **My predictions:** 1, 2 and 4 hold. The third holds on the limit and not on the size: I'd said 0.5 to 1.5 s more at 65 kt, and it's 0.1.
 
 **What's left before it lands:** HH1, on the day it goes into the live code. HH3 and HH4, on Claude3's corrected tests, where HH4 has to judge the gusts: 5 kt at 60 is a quarter of the gain. The law is behind a test switch until then.
+
+## HH3 and HH4 on the straight line (27 December, written before it's flown)
+
+**The lead's word, 27 December:** fly both gates on the newest law, E, the straight line. They're flown with Claude3's corrected rough air (`a21a678d`), whose ground is 1,000 ft down. The limits stay as frozen. A pass leaves HH1, and then a text for the review. **If it fails HH4 in the gusts, I stop there,** and there's no third law.
+
+**The airplane is the one that lands:** repair A in the solver, version 2's wheels, today's profile and the estimates' air. The current model flies as it does today, and never with the law on trial: the law comes with the strips only.
+
+**One run, 303,** in one program: `the_line_in_rough_air`.
+- **HH3** as worded: its 18 flights, judged on seed 172. Three laws side by side: E, the present one, and today's bank gain of 2.5, which is what the gate compares with.
+- **HH4** as worded, at its seven speeds: E and the present law on the strips, and the current model.
+- **HH4 at 60 kt can't be passed as it's worded,** because the current model's autopilot lets go at 106 s. The lead set this down before the law had flown it: **as worded it stays recorded as failed.** Beside it I print the same comparison over the time up to the tick where the current model's lets go. Whether that may stand in for the wording is Antigravity's question.
+- **What "the same comparison" is, fixed now:** the gate reads the last minute, from 60 s on. So I read the bank's rms from 60 s to that tick on both, with the same limit of 0.05° over the current model's. Beside it, and not judged: the rms by 10 s, since a model that's about to let go may be rocking hard and would make this easy. Also why it lets go, and whether the strips' stays on for all two minutes.
+
+**What I expect:**
+1. **HH3 passes** on all six flights of seed 172. E is under today's 2.5 in each. At 65 kt it's up to 10% calmer than the present law, and at 75 and 90 kt within 3% of it.
+2. **HH4 passes from 65 to 90 kt.** From 70 kt up E is the present law's to 1%, since the airspeed seldom goes under 65 in light air. **If one fails it's 85 or 90 kt,** where the strips and the current model have been closest. The law isn't in play there.
+3. **HH4 at 60 kt fails as worded,** and the current model lets go at 106 s as before.
+4. **At 60 kt E stays on for the two minutes,** with 1.2 to 1.5° where the present law had 1.48. Up to the tick it's under the current model's.
+
+| If | Then |
+| --- | --- |
+| E passes HH3, and HH4 from 65 kt up | HH1 is what's left. The 60 kt reading goes to Antigravity as it is |
+| E fails HH4 where the present law passes | The gusts are the law's fault. I stop and tell the lead |
+| E and the present law both fail a flight | It isn't the law's. It's the airplane since the last run, and that's a finding for the lead too |
+| E's autopilot lets go anywhere in light air | A stop, whatever the rms says |
+
+### As flown (run 303)
+
+At `873d0e8e`, committed unread as `2cf6d605`. **E passes HH3, and HH4 from 65 to 90 kt. At 60 kt HH4 fails as worded,** for E and for the present law alike, because there's nothing to compare with.
+
+**HH3, seed 172,** the bank's rms in the last minute, °, or when the autopilot lets go:
+
+| | E | The present law | Today's gain of 2.5 | |
+| --- | --- | --- | --- | --- |
+| Moderate, 65 kt | 2.46 | 2.71 | lets go at 112.0 s | Passes |
+| Moderate, 75 | 2.40 | 2.40 | 3.15 | Passes |
+| Moderate, 90 | 2.14 | 2.14 | 2.29 | Passes |
+| Severe, 65 | lets go at 109.4 s | 109.4 s | 108.5 s | Passes, since today's does too |
+| Severe, 75 | 3.61 | 3.66 | 5.72 | Passes |
+| Severe, 90 | 3.25 | 3.25 | 3.40 | Passes |
+
+The twelve flights on the two other seeds judge nothing. All of them are inside the limit too.
+
+**HH4, light turbulence,** the same rms:
+
+| kt | E | The present law | The current model | |
+| --- | --- | --- | --- | --- |
+| 60 | 1.32 | 1.56 | lets go at 106.0 s | **Fails as worded** |
+| 65 | 1.25 | 1.31 | 1.56 | Passes |
+| 70 | 1.22 | 1.22 | 1.34 | Passes |
+| 75 | 1.18 | 1.18 | 1.23 | Passes |
+| 80 | 1.13 | 1.13 | 1.15 | Passes |
+| 85 | 1.088 | 1.088 | 1.089 | Passes |
+| 90 | 1.048 | 1.048 | 1.050 | Passes |
+
+**At 60 kt, beside the wording:** E's autopilot stays on for the two minutes, and so does the present law's. From 60 s to the tick where the current model's lets go, the bank's rms is **1.41° on E,** 1.47 on the present law and 4.26 on the current model.
+
+- **That comparison is an easy one,** as I'd feared. The current model rocks harder and harder before it lets go: 4.5° and then 8.6° in its last two stretches. But E is the calmer in every ten seconds of the flight, from the first on, and not only at the end.
+- **Why the current model lets go I can't say for certain.** What I print is read just after. The likeliest limit is the stall warning, at 0.82 there against 0.85. It's at 57 kt, α 13.7° and 77 ft low.
+
+**My predictions:** all four hold. In the first I'd said E is under today's gain in each flight. In severe air at 65 kt that can't be read, since all three let go.
+
+**So the gusts don't turn the steeper gain against the pilot.** That was the open question about E: 5 kt at 60 is a quarter of its gain.
+
+**What's left:** HH1, on the day the law goes into the live code, then a text for the review. **HH4 at 60 kt stays recorded as failed as worded.** Whether the reading beside it may stand in is Antigravity's question.
+
+## The straight line in the live code (27 December, written before it's run)
+
+**The lead's word, 27 December:** put E into the live code for the airplane with the strip group only, as 7a did the bank's gain. Then HH1 as frozen, HH2 to HH6 once more on that code, and the whole suite, on version 1's wheels too.
+
+**The code** is `646e6e17`, on `a393e555`: the lane's code with version 2's landing. It's two files, `autopilot.rs` and the gates in `strips/heading_hold.rs`.
+- The autopilot is told at each use whether the airplane has the strips, and works out both gains from that. Nothing is stored, so a reset, a replay or another airplane can't leave a gain behind.
+- The sum is the switch's own, letter for letter. At 65 kt and over it's 1.4 to the bit.
+- **The switch on trial is gone.** One for tests stays, which sets both gains. The gates' "today" is 2.5 and 1.4, as it always was. With the bank's alone put back it would have been a pair nobody has flown.
+- HH5 now holds the 2 s limit too.
+- Of four planted faults the quick tests catch four.
+
+**What I expect:**
+1. **HH1:** the corpus is `821a53d7…`, 8715 checkpoints, and every autopilot test passes unchanged.
+2. **HH3 and HH4** give run 303's numbers to the digit, with HH4 at 60 kt failing as worded.
+3. **HH2 and HH5** give run 257's to the digit. That run flew the airplane before repair A and version 2, but neither touches it in the air at these angles. If a digit differs, the switch is flown again on today's airplane, and that decides whose it is.
+4. **HH6's matrices** are run 219's and 256's. The gain isn't in them, so what run 256 says of E stands if they are.
+5. **The suite** passes on version 2's wheels. On version 1's it fails only where run 293 did, if it failed at all.
+
+### As run (runs 304 to 307)
+
+One build of `646e6e17`, and run 307 on the merge to this branch, `8a312944`. Each output was committed unread.
+
+| Gate | Result |
+| --- | --- |
+| **HH1** | **Passes.** The corpus is `821a53d7…`, 8715 checkpoints, and no autopilot test that flies without the strips was touched. The app's autopilot, panel and flight tests and `world_physics` pass too, on the merge |
+| **HH2** | **Passes** in all 96 cases, with 0.0002° left at the most. Without the fin's fade 0.0001° |
+| **HH3** | **Passes** |
+| **HH4** | **Passes from 65 to 90 kt. At 60 kt it fails as worded,** as before |
+| **HH5** | **Passes,** the 2 s limit too: 0.1 s at 65 kt and nothing above |
+| **HH6** | **Passes.** Its matrices are run 219's |
+
+**Every number is the switch's own.** HH2's 96, HH3's 18 flights, HH4's 7, HH5's 6 and the 60 kt reading are the same to the last digit printed as in runs 257 and 303. The matrices are the same in all 1,536 rows of runs 219 and 256. So repair A and version 2 don't touch any of it.
+
+**The suite** (runs 305 and 306): all of `vfs-sim`, 610 passed, 0 failed and 214 ignored. The library alone with the strips on version 1's wheels: 503 passed and 0 failed, as on version 2's.
+
+**My predictions:** all five hold.
+
+## The review request (for the lead to send)
+
+> **The heading hold on the strips, for review.** Two files, `autopilot.rs` and the gates in `strips/heading_hold.rs`, in `646e6e17` on `a393e555`. It's on `claude/vibrant-dirac-duhjqb` until you've answered. Without the strip group nothing changes, to the bit, and no aircraft a player can fly has the strips yet. Everything below is in m7-strip-heading-hold.md.
+>
+> **The law.** You approved half the bank's gain in 7a. With the profile's second revision that stopped being enough at 55 kt: with full tanks and the flaps up the wings rocked by 3°, for as long as the autopilot was on.
+> - **Why:** the autopilot asks for 1.4° of bank for each degree of heading at every speed, but the same bank turns the nose 1.6 times as fast at 55 kt as at 90.
+> - **Now the 1.4 falls to 0.85 on a straight line from 65 kt to 55,** by indicated airspeed. From 65 kt up it's the law you approved, to the bit.
+> - The app refuses to switch the autopilot on under 70 KIAS, so this is for an airplane that slows down with it on.
+>
+> **What passes:** HH1, the corpus included. HH2, 96 cases of a 3°/s kick, with 0.0002° left where the limit is 0.1. HH3 in moderate and severe turbulence. HH4 from 65 to 90 kt. HH5's 90° turns. HH6, where the slowest swing dies away by 0.18 per second and the limit is 0.1.
+>
+> **Please rule on:**
+> 1. **The law, and whether it lands.** It's fitted to where the rocking was, at 55 kt, and the 65 kt end is where nothing was wrong.
+> 2. **HH4 at 60 kt.** The gate wants the bank's rms in light turbulence to be at most the current model's and 0.05°, over the second of two minutes.
+>    - *It fails as worded:* the current model's own autopilot lets go at 106 s, so there's nothing to compare with. It stays recorded as failed.
+>    - *Beside it:* the strips' stays on for the two minutes, at 1.32°. From 60 s to where the current model's lets go, they have 1.41° and it has 4.26°. It's an easy comparison, since the current model is rocking harder and harder before it lets go. But the strips are the calmer in every ten seconds from the start.
+>    - **May that reading stand in for the wording?**
+> 3. **One quick test, replaced by a stricter one.** *Before,* `hh_the_gain_is_the_aircraft_s_own_at_each_use`: at 80 kt the strips fly with 1.25 and the current model with 2.5, after a reset, a replay and a change of airplane too. *After,* `hh_the_gains_are_…`: the same at 60 kt, for both gains, and at 80 kt the strips fly the approved law to the bit.
+>
+> **To know:**
+> - **A first law failed, and this one replaced it.** It was 1.4 at 90 kt, falling in step with the airspeed. It cured the rocking and passed HH2 and HH5 as worded. But it failed a limit I'd added to HH5 beforehand, that a turn is within 2° at most 2 s later than with half the bank's gain alone.
+>   It took 5.2 s longer at 65 kt, 4.4 at 70 and 2.7 at 75. The limit stayed, and one more law was allowed. This one takes 0.1 s longer at 65 kt. HH5 has that limit in its test now.
+> - **HH4 is close at 85 and 90 kt:** 1.088° against the current model's 1.089, and 1.048 against 1.050. The gate allows 0.05° over. Neither flight goes under 79 kt, so these are the approved law's numbers.
+> - **HH3 at 65 kt in severe turbulence** passes only because today's gains let go too, at 108 s. Ours lets go at 109.
+> - **Gusts were flown at one loading only:** full tanks, flaps up, near the sea. At 57.5 and 62.5 kt, where the slope is, there's the linear model and no flight.
+> - **HH3 and HH4 changed before this was flown.** Their gusts had been those of 10 km up, and Claude3 put the ground 1,000 ft under the airplane (`a21a678d`). The limits are as frozen.

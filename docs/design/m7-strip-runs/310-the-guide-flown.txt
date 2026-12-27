@@ -1,0 +1,33 @@
+# 2026-12-27T15:59:33Z, 0f21b3dd with 900253f4 merged (heading_gain in the arm without a guide) and 310-the-guide-flown.patch, release
+
+running 1 test
+the heading, 1.4: 0.7173 1.2181 2.0999 3.0157 3.2596 3.2875; 55.0 to 55.1 kt
+the heading, the line: 0.4215 0.1144 0.0156 0.0031 0.0004 0.0002; 55.0 to 55.0 kt
+a guide, 1.4: 0.3628 0.1364 0.0481 0.0173 0.0065 0.0029; 55.0 to 55.0 kt
+a guide, the line: 0.3389 0.0559 0.0170 0.0018 0.0003 0.0006; 55.0 to 55.0 kt
+test strips::heading_hold::a_guide_after_hh2_s_kick ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 771 filtered out; finished in 8.01s
+
+# exit 0
+
+running 1 test
+test guided::gate_5_s_four_with_the_heading_hold_s_line has been running for over 60 seconds
+KCVN 04 at 90 kt, 1.4: 1932eeffcd226131 over 37439 ticks, 80.4 kt at least, off the course, dots 0.019, off the slope, dots 0.287, off the airspeed, kt 5.211, from 200 ft as it lets go, ft 0.085
+KCVN 04 at 90 kt, the line, from 65 kt: 1932eeffcd226131 over 37439 ticks, 80.4 kt at least, off the course, dots 0.019, off the slope, dots 0.287, off the airspeed, kt 5.211, from 200 ft as it lets go, ft 0.085
+KCVN 04 at 90 kt, the line from 150 kt: 6de8db5b53e21dc9 over 37442 ticks, 80.3 kt at least
+KROW 21 at 90 kt, 1.4: ecd99436e7f8a54a over 37639 ticks, 80.4 kt at least, off the course, dots 0.020, off the slope, dots 0.280, off the airspeed, kt 5.050, from 200 ft as it lets go, ft 0.065
+KROW 21 at 90 kt, the line, from 65 kt: ecd99436e7f8a54a over 37639 ticks, 80.4 kt at least, off the course, dots 0.020, off the slope, dots 0.280, off the airspeed, kt 5.050, from 200 ft as it lets go, ft 0.065
+KROW 21 at 90 kt, the line from 150 kt: e638561cce43a923 over 37642 ticks, 80.4 kt at least
+KROW 21 at 120 kt, 1.4: c9172582838e006a over 28167 ticks, 110.4 kt at least, off the course, dots 0.016, off the slope, dots 0.272, off the airspeed, kt 5.808, from 200 ft as it lets go, ft 0.148
+KROW 21 at 120 kt, the line, from 65 kt: c9172582838e006a over 28167 ticks, 110.4 kt at least, off the course, dots 0.016, off the slope, dots 0.272, off the airspeed, kt 5.808, from 200 ft as it lets go, ft 0.148
+KROW 21 at 120 kt, the line from 150 kt: f50b634bb1be9d9c over 28169 ticks, 110.4 kt at least
+KSLC 16R at 90 kt, 1.4: 3f2eda413d1980ca over 37424 ticks, 80.4 kt at least, off the course, dots 0.021, off the slope, dots 0.294, off the airspeed, kt 5.218, from 200 ft as it lets go, ft 0.080
+KSLC 16R at 90 kt, the line, from 65 kt: 3f2eda413d1980ca over 37424 ticks, 80.4 kt at least, off the course, dots 0.021, off the slope, dots 0.294, off the airspeed, kt 5.218, from 200 ft as it lets go, ft 0.080
+KSLC 16R at 90 kt, the line from 150 kt: 3744459e4256c7d9 over 37427 ticks, 80.3 kt at least
+test guided::gate_5_s_four_with_the_heading_hold_s_line ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 771 filtered out; finished in 125.15s
+
+# exit 0
+# end 2026-12-27T16:01:46Z

@@ -198,9 +198,79 @@ version 1 has none.
 
 **As coded and run (27 December, `a3d92541`, runs 291 to 295 in m7-strip-runs):**
 - **SC1:** both numbers are the same to the bit on all 11 rows, with and without the second count, on version 1 and on
-  version 2. The second half, GF5's report beside run 29's, is run 298.
+  version 2. The second half **fails as it's written:** GF5's report (run 298) isn't run 29's to the byte.
+  - GF4, GF5 and GF7 pass, and the fit finds the same answer: the rolling resistance to 8 parts in 100 million, the
+    brake torque to 1 in 100 million. Of the numbers in the report 63 differ. The largest differences, 0.2%, are in
+    the sums of squares, which are what's left over near zero.
+  - Three things changed between the two programs: repair A, the second count and version 2's switch. The first half
+    says it isn't the count. The stance's plan expected a last digit from A, since at rest a strip's air can come from
+    behind. That's an expectation and not a proof.
+  - **Run 301 decides it,** written down before it flies: the same program with the solver as it was before A
+    (`VFS_PAST_90=before`). If A is all of it, the report is run 29's to the byte, but for the header, the number of
+    tests filtered out and the times. If one other digit differs, something else has moved version 1. Then I stop
+    and tell the lead.
+  - **The lead's ruling, given before run 301's result:** the second half stays recorded as failed as written, whatever
+    301 shows. If 301 is run 29's report but for header and times, the differences are A's, A is approved, and version
+    2's code may land. **From now on later changes are compared with run 298's report and not run 29's,** since the
+    lane's solver has A.
+  - **Run 301's result: it's run 29's report to the byte,** but for the header, the number of tests filtered out (742
+    where run 29 had 692) and the times. So all 63 differences of run 298 are repair A's, and neither the second count
+    nor version 2's code has moved version 1. SC1's second half stays recorded as failed as written.
 - **SC2** passes. The test counts from the limits by itself, on version 2's landing at 3,000 and at 230 N·m.
 - **SC3** passes: 2,989 in the second count at 3,000 N·m, then 13 in the second and 192 in the first at 230.
 - **SC4:** its three planted bugs are caught, and three more: the second count's largest force left out, the first count
   taking the spin-up, and an unloaded tire taken for one that has rolled.
 - The real run prints the second count in a section of its own, by row. Nothing else in its report changes.
+
+## Added on 27 December: the rolls on the frozen air, before the fit (the lead)
+
+The air file is frozen (bus `7d3f1365`), so the predictions above have to be redone on it. **This only measures:** the 11
+rolls at the start, G1 0.018 and G2 230 N·m, on the frozen air and version 2's legs, and the derivatives there by GF6's
+steps. No parameter moves, no file is written, and the real fit stays for its one run.
+
+**What I expect, written before anything is flown:**
+
+| | At the estimates, version 1 (run 29) | On the frozen air |
+| --- | --- | --- |
+| The five take-offs | 8 to 9% long | **17 to 21% long** |
+| The six landings | 4 to 7% long | 5% short to 1% long |
+
+- **Take-offs, on paper:** the mean net force over the roll is about 1,610 N. The thrust falls by about 100 N, with A6
+  0.932 and the propeller turning 1% faster. The drag grows by about 50 N, most of it the body's. So the airplane
+  accelerates 9% less and rolls 10% longer.
+- **Landings:** 9% more cl_max is 4% less speed at touchdown, so 8% less roll.
+- **If that's right, G1 goes to its lower bound and the plan stops the file.** The five take-offs would ask for a G1 near
+  0.001, where the bound is 0.009. The plan names this case: "the air is slow to accelerate, which G1 can't fix. It would
+  be a finding about the air fit."
+- **Then the real fit isn't run.** Its result would be known, and it can be run once. The question goes to Antigravity
+  first, with these numbers. **Nothing of the air file is changed for it:** its nine numbers are frozen, and the take-offs
+  were never among their rows.
+
+## The rolls on the frozen air, as run (27 December, run 31)
+
+On `b0c0b902`, the output committed before it was read (`m7-calibration-runs/31-the-rolls-on-the-frozen-air.txt`). The
+airplane is version 2, the air file is `b1cf0da4…`, G1 0.018 and G2 230 N·m.
+
+| | Expected | Flown |
+| --- | --- | --- |
+| The five take-offs | 17 to 21% long | **20.3 to 22.1% long** (2.0 to 2.2 of u) |
+| The six landings | 5% short to 1% long | **3.2 to 5.7% long** (0.22 to 0.38 of u) |
+
+- **The take-offs are a little worse than I expected, and the landings expectation was wrong.** I haven't looked for why
+  the landings didn't shorten; the brakes can take it up, below.
+- **The derivatives** (of u, per unit): G1 46.6 to 62.0 on the take-offs and about −30.6 on the landings; G2 about
+  −0.0227 on the landings and 0 on the take-offs. Half the step agrees within about 3%.
+
+**What the fit would do, by one linear step from these numbers, the prior included:**
+
+| | G1 | G2, N·m | Take-offs | Landings |
+| --- | --- | --- | --- | --- |
+| Now | 0.018 | 230 | 20 to 22% long | 3 to 6% long |
+| No bounds | −0.0006 | 266 | 10 to 12% long | 0 to 2% long |
+| **With the bounds** | **0.009, at its bound** | 254 | **16 to 17% long** | 1% short to 2% long |
+
+- **So the plan stops the file:** G1 ends at a bound. A rolling resistance below zero still wouldn't bring the take-offs
+  to the handbook's.
+- **The real fit isn't run.** Its result is known, and it has one run.
+- **It would miss the policy too.** The take-off roll's tolerance is ±10%, and the held-out rows have take-offs among them.
+- **The cause and a proposal are in `m7-low-speed-thrust.md`:** the propeller's thrust at low speed.
