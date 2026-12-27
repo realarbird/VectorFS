@@ -1,6 +1,6 @@
 # M8: the autopilot follows a course and flies an approach
 
-Status: built, 25 December 2026, the let-go on 26 December, not yet reviewed. The plan was part B item 5 of the lead's brief of 24 December, approved by the lead
+Status: built, 25 December 2026, the let-go on 26 December, not yet reviewed. On Systems only: it's off on M7GroundWind and the strips. The plan was part B item 5 of the lead's brief of 24 December, approved by the lead
 the same day with three additions (marked). The gates below were frozen before any code. "As run" has what they gave.
 
 ## The problem
@@ -217,6 +217,132 @@ A small seed wouldn't do: the trainer's air only takes its phase from it, at 0.0
 
 **Prediction:** none of the 40 is over 5 kt. The trainer's gusts are sines, the main one 14.6 s long, and a flight is judged for a minute or more. So each already meets the gust at every phase, whatever its seed. I expect the worst between 3.8 and 4.5 kt (4.03 with the one seed),
 the middle flight within 0.2 kt of today's 3.64 at 90 kt and 3.39 at 120, and none more than 0.6 kt from itself with seed 172. The needles stay as they were, within 0.05 dots.
+
+## As run, 25 and 26 December
+
+**In short:** on Systems, the model the app flies today, NAV and APR pass every gate, but for one long run of gate 4 that's still flying. They're offered there only. Gate 5 fails on the wind model and on the strips in gusts, by the airspeed alone, so by gate 11 and the lead's word they're off on both.
+
+**In this order:** the simulation's part (`8c62b5c5`), the app's (`9384671a`), the let-go (`615557a8`), the gusts with a seed each (`f269ca26`), the lane's `51717450` merged, and the hold tests' ground (`a21a678d`). The clouds and the far-north terrain aren't under them. "Trainer" is the simulation's own flights
+on the legacy model. "Systems" and "M7GroundWind" are the app's two, flown through its receivers and buttons. "Strips" is the model not in the app yet, flown by the simulation's tests only. **The many-flight runs of gates 4, 5, 7 and 8 were flown before that merge,
+so before the strips' second revision, on builds whose steering is `8c62b5c5`'s to the letter.** The app's of 7 and 8 were also before the let-go, and are being flown again with it in. Whoever wants NAV and APR on M7GroundWind or the strips flies them again.
+
+| Gate | Result |
+| --- | --- |
+| 1 | Pass. The frozen traces, the replay tests and the old recordings' bytes are as they were. |
+| 2 | Pass on Systems and M7GroundWind: 7 inputs of 20 allowed. On the trainer and the strips it also resumes from the middle of the slope to the same end. |
+| 3 | Pass. 14 bad numbers, and a guide on the older altitude hold, are refused with no tick taken. |
+| 4 | Trainer: **pass,** 320 flights, none fails. 0.002 dots past the course at most of 0.5, and 0.002 off it of 0.25. **Systems: still flying** (27 December). A restart of the machine cut off its first run after an hour and three quarters; it prints its results only at the end. One of the 20 localizers passes in the full verify. M7GroundWind and the strips weren't flown, since NAV and APR are off there. |
+| 5 | **Pass on Systems,** through the app's own receivers and buttons: 80 flights, none fails. 0.007 dots off the course and 0.214 off the slope, of 1 in gusts, 4.03 kt off the airspeed of 5, and it lets go within 0.3 ft of 200. The trainer gives the same. **Fails on M7GroundWind (23 of 80) and the strips (4 of 80),** below. |
+| 6 | Pass on Systems and M7GroundWind. It stays armed, and comes down at 1,015 ft/min at most of 1,500. |
+| 7 | Pass. Eight VORs, 32 flights on Systems and M7GroundWind: 0.021 dots off at most of 0.5, and 0.012° of bank in the cone of 10. |
+| 8 | Pass. Trainer and strips 0.029 NM off at most of 0.1, 3 flights each. Systems and M7GroundWind 0.000 to three places, 6 flights. |
+| 9 | Pass on Systems and M7GroundWind. The line is gone in 0.017 to 0.033 s of half a second, and the bank stays under 27.9° of 30. |
+| 10 | Pass. Inputs on the same ticks give the same path to the bit at 20, 60 and 144 frames a second. On each rate's own ticks the paths come 0.32 m and 0.02 m apart at most, which isn't judged. |
+| 11 | **NAV and APR aren't offered on the strips or on M7GroundWind.** A press is refused with "not on this flight model yet". A test holds that. |
+| 12 | Pass: 0.57 µs a tick of 2, three runs on a quiet machine. |
+| 13 | Pass on `a21a678d`: the full verify exits 0, with 1,604 passed, none failed and 241 ignored. The Windows and macOS cross-checks are clean. |
+
+Each of the 1,541 localizers' lines also agrees with its own needle.
+
+### Gate 5: where it fails
+
+80 flights a model: 20 localizers, 90 and 120 kt, in still air and in 20 kt across gusting 28. The airspeed may be 5 kt off, the needles half a dot in still air and one dot in gusts.
+
+| | Still air, 40 | Gusts, 40 | Course, dots | Slope, dots | Airspeed, kt off |
+| --- | --- | --- | --- | --- | --- |
+| Trainer | 0 fail | 0 fail | 0.007 | 0.214 | 4.03 |
+| M7GroundWind | 0 fail | **23 fail** | 0.024 | 0.414 | **7.09** |
+| Strips | 0 fail | **4 fail** | 0.029 | 0.316 | **5.82** |
+
+**M7GroundWind.** The lead set the rule before the numbers: NAV and APR stay on if at least 20 of the 23 are over 5 kt with no guide too, since the miss is then the airspeed hold's. **19 are, so they're off.**
+- **At 120 kt all 20 fail.** 19 of them are 5.21 to 5.30 kt off, and 5.02 to 5.64 with no guide. KROW 21 is 7.09, and 4.41 without.
+- **At 90 kt three of 20 fail:** KCVN 04 5.69 (4.06 without), KROW 21 5.42 (4.17), KSLC 16R 5.69 (4.06).
+
+**The strips,** the four that fail. Without a guide none of the 40 is over 5 kt.
+
+| | With the guide, kt off | Without |
+| --- | --- | --- |
+| KCVN 04 at 90 kt | 5.21 | 3.72 |
+| KROW 21 at 90 kt | 5.05 | 3.85 |
+| KROW 21 at 120 kt | 5.82 | 4.97 |
+| KSLC 16R at 90 kt | 5.22 | 3.72 |
+
+An earlier run failed all 40 on the strips, by up to 13.01 kt. My tests had the ground 1,000 m under the sea, and the newer wind goes by the height over the ground, so they flew in the gusts of high altitude. The table is over ground at the runway's height.
+
+**Why KROW 21 is the worst:** one seed gives every flight the same gusts at the same second. At 160 s all 20 at 120 kt are 7.1 to 8.3 kt slow, but only KROW is already under 1,000 ft, where the gate reads. At 225 s all 20 at 90 kt are 5.4 to 6.0 kt fast, and only the three high airports are under it.
+
+**Open: the guide adds to the miss.** It's so on every model, the players' too (the trainer's row is their flight model), and nothing is tuned for it:
+
+| With the guide less without, kt | 90 kt | 120 kt |
+| --- | --- | --- |
+| Trainer, each flight's worst | 0.4 to 1.6 | 0.4 to 1.3 |
+| Strips, each flight's worst | 0.7 to 1.5 | 0.5 to 0.9 |
+| M7GroundWind, all at 160 s | 2.0 to 2.6 | 0.6 to 0.9 |
+| M7GroundWind, all at 225 s | 1.3 to 2.0 | 0.5 to 0.8 |
+
+The flight with no guide holds the heading and comes down by the vertical speed hold at the slope's angle. On M7GroundWind it's behind the other by about 10 s, so its worst moment is another gust. Read at the guided flight's own worst second, only 1 of the 23 is over 5 kt without a guide.
+
+### The same gusts with a seed for each flight
+
+The 40 gusty flights on the trainer, committed as printed before I read them (`m8-runs/nav-approach/seeds.txt`). **None is over 5 kt.** The worst is 3.97, where one seed for all gives 4.03.
+
+The prediction held for the airspeed: the middle flight is 3.71 at 90 kt and 3.33 at 120, against 3.64 and 3.39, and none moved by more than 0.42 kt. **It was wrong for the needles:** the slope moved by up to 0.10 dots, where I'd said 0.05. The worst is 0.20 dots of 1.
+
+**For the gate's next revision:** a seed for each flight, hashed from its runway and speed as here. On the trainer it makes no difference. On the newer wind it would, since there one gust at one second decides which flights fail.
+
+### The let-go
+
+All eight gates pass on Systems and M7GroundWind. With the throttle closed at 1,000 ft, the same on both:
+
+| Over the runway | From the slope | Short of where it meets the ground | Airspeed | Lit |
+| --- | --- | --- | --- | --- |
+| 1,000 ft, throttle closed | on it | 3.11 NM | 90.0 kt | AP, APR, GS |
+| 691 ft | | | 58.6 kt, the slowest | AP, APR, GS |
+| 246 ft, the signal lost | 298 ft under | 1.70 NM | 62.7 kt | AP. APR flashes, GS is out |
+| 200 ft, 2.8 s later | 329 ft under | 1.65 NM | 65.8 kt | AP OFF flashes |
+
+I'd predicted about 3 s, 65 kt and 1.65 NM. **The plan had it wrong before that:** it said AP and APR would stay lit until 200 ft. The airplane sinks out of the glideslope's signal first, and before the let-go the autopilot flew on toward the ground with only AP lit.
+
+### Planted bugs
+
+With none, every test passes. The nine planned are each caught by the gate named for them, and the let-go's four:
+
+| Planted | Caught by the let-go's gates |
+| --- | --- |
+| The let-go lost with the line | 1, 2, 3, 4 and 7 |
+| A mode's press not noticed | 3 |
+| The climb back not noticed | 4 |
+| SPD taken for a mode | 3 |
+
+### One change in how the flights start, made after a failure
+
+The first run stopped at KCVN, KROW and KSLC, 1,700 to 1,900 m up: the trainer can't fly level at 120 kt there, so the test had no start. Flights now begin at the fastest speed in steps of 5 that it can hold, 115 there, with the autopilot still asked for 120. The gate's limits weren't touched.
+
+## The hold tests' ground, corrected on 26 December
+
+Three frozen tests of the altitude and heading holds fly in turbulence, and their ground lay 10 km down. The newer wind's gusts go by the height over the ground, so I put it 1,000 ft down (`a21a678d`), as the lead asked. The tests' words and limits
+aren't touched. Both rows are from the strips' second revision:
+
+| | Ground 10 km down | 1,000 ft down |
+| --- | --- | --- |
+| **AH5,** the elevator's movement, of 1.1 times law 1's | Fails: 1.14 to 1.18 on the trainer, 1.28 to 1.50 on the strips | **Fails:** the trainer the same, since its older gusts don't go by height, and 1.21 to 1.45 on the strips |
+| AH5, from tick to tick | 0.98 to 1.04 on the trainer, 0.26 to 0.50 on the strips | The trainer the same, 0.40 to 0.53 on the strips |
+| **HH3,** the bank in moderate and severe turbulence | Passes | **Passes** |
+| **HH4** at 60 kt in light turbulence | Passes: 0.48° of 1.28 | **Can't be judged:** 1.56° on the strips, and the current model's autopilot lets go at 106 s |
+| HH4 at 65 to 90 kt | Passes: 0.33 to 0.38° of 0.38 to 0.47 | Passes: 1.05 to 1.31° of 1.10 to 1.61 |
+
+- **HH4 stays worded as it is,** recorded as failed at 60 kt. Words I'd propose, for Antigravity to decide: "…no more than the current model's plus 0.05°. At a speed where the current model's autopilot lets go, the strips' stays on."
+- **"The current model" in HH4 isn't what players fly.** It's M7GroundWind on the older altitude law. Players fly Systems on the newer one.
+
+**The players' airplane at the same speeds,** on the simulation's trainer, 2,000 ft over the ground, ten minutes with ALT on, four seeds:
+
+| Light turbulence | SPD off | SPD on |
+| --- | --- | --- |
+| 60 kt | Stays on, all four | **Lets go on two of four,** at 28 and 61 s, near 14° of angle of attack and 58 kt |
+| 62, 65 and 70 kt | Stays on | Stays on, at most 23 ft low |
+
+- **That's an open item for players:** at 60 kt with ALT and SPD on, light turbulence can make the autopilot let go. The older altitude law does the same on the same two seeds, so the newer one didn't bring it. With SPD off, the hold's guard by angle of attack stops the climb before that; with SPD on there's no guard.
+- **The flight that lets go at 400 s on M7GroundWind** (`m7-altitude-hold.md`: 90 kt, 20 kt of wind gusting 28, SPD off) **holds on the players' airplane.** All ten minutes, three seeds, at 1,000 and 2,000 ft: at most 3 ft low, 8 ft high, and 87.8 kt at the slowest.
 
 ## Questions for the lead, and the answers
 
