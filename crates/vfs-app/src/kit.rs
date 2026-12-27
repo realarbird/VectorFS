@@ -1687,11 +1687,11 @@ mod tests {
                 std::fs::write(dir.join("airports/KJAC").join(&spec.kit_glb), &glb).unwrap();
             }
             std::fs::write(common.join("common_windsock.glb"), &glb).unwrap();
-            // The same but for its part's name.
+            // The same but for its part's name. With its quotes, since "attributes" has a "tri" too.
             let mut beacon = glb;
-            for i in 0..beacon.len() - 2 {
-                if &beacon[i..i + 3] == b"tri" {
-                    beacon[i..i + 3].copy_from_slice(b"bcn");
+            for i in 0..beacon.len() - 4 {
+                if &beacon[i..i + 5] == b"\"tri\"" {
+                    beacon[i..i + 5].copy_from_slice(b"\"bcn\"");
                 }
             }
             std::fs::write(common.join("common_beacon_tower.glb"), &beacon).unwrap();

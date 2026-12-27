@@ -857,6 +857,29 @@ mod tests {
         assert_eq!(ids(&other, None, &all), ["procedural_windsock", "procedural_beacon_tower"]);
     }
 
+    /// The beacon keeps 20 m from every windsock, and not only from the first in the list.
+    #[test]
+    fn the_beacon_keeps_clear_of_the_second_windsock_too() {
+        let airport = vfs_world::airports::find_airport("KASE").expect("in the catalogue");
+        let (primary, obstacles) = ProjectedObstacles::build(&airport, None, &[]).unwrap();
+        let foot = |spec: &StructureSpec, side: f64| {
+            obstacles.candidate_quad(
+                spec.lat_deg.unwrap() * DEG,
+                spec.lon_deg.unwrap() * DEG,
+                0.0,
+                side,
+                side,
+            )
+        };
+        let first = place_beacon(&primary, &obstacles, &[]).expect("a beacon");
+        let taken = foot(&first, MAST_FOOT_M);
+        // One windsock 2 km off, and then one where the beacon would stand.
+        let far = taken.map(|[x, z]| [x + 2_000.0, z]);
+        let moved = place_beacon(&primary, &obstacles, &[far, taken]).expect("a beacon");
+        let gap = quad_to_quad_distance(&foot(&moved, BEACON_FOOTPRINT_X_M), &taken);
+        assert!(gap >= FIXTURE_PAIR_CLEARANCE_M, "{gap:.1} m from the second windsock");
+    }
+
     /// The circles only save work: every distance is the one found by measuring to everything.
     #[test]
     fn the_nearest_of_many_obstacles_is_the_one_a_full_search_finds() {
