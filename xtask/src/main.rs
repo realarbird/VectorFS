@@ -5,6 +5,7 @@
 //! (`stations.rs`), and `cargo xtask windsocks` the windsocks' (`windsocks.rs`).
 
 mod airports;
+mod dry_ground;
 mod package;
 mod seed;
 mod stations;
@@ -24,16 +25,19 @@ const STUB_WORDING: [&str; 5] =
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let result = match args.first().map(String::as_str) {
-        Some("verify") => verify(),
-        Some("scan") => scan(),
-        Some("package") => package::run(&args[1..]),
-        Some("seed") => seed::run(&args[1..]),
-        Some("airports") => airports::run(&args[1..]),
-        Some("stations") => stations::run(&args[1..]),
-        Some("windsocks") => windsocks::run(&args[1..]),
-        _ => Err("usage: cargo xtask <verify|scan|package|seed|airports|stations|windsocks>".to_owned()),
-    };
+    let result =
+        match args.first().map(String::as_str) {
+            Some("verify") => verify(),
+            Some("scan") => scan(),
+            Some("package") => package::run(&args[1..]),
+            Some("seed") => seed::run(&args[1..]),
+            Some("airports") => airports::run(&args[1..]),
+            Some("stations") => stations::run(&args[1..]),
+            Some("dry-ground") => dry_ground::run(&args[1..]),
+            Some("windsocks") => windsocks::run(&args[1..]),
+            _ => Err("usage: cargo xtask <verify|scan|package|seed|airports|stations|dry-ground|windsocks>"
+                .to_owned()),
+        };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {

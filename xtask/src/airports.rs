@@ -91,7 +91,7 @@ fn kept(name: &str) -> Result<(String, Vec<u8>), String> {
     Ok((String::from_utf8(text).map_err(|e| format!("{name}: {e}"))?, packed))
 }
 
-fn geoid() -> Result<Geoid, String> {
+pub(crate) fn geoid() -> Result<Geoid, String> {
     Geoid::parse_pgm(&read(&root().join("public/assets/geoid-egm96-15.pgm"))?).map_err(|e| e.to_string())
 }
 
