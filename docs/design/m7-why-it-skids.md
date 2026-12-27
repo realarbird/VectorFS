@@ -7,6 +7,7 @@ By Claude2, 27 December 2026, by the lead's order. **Status: run three times (28
 - **A measured airplane minds a lot.** Turning at the same angles, 10° of sideslip is worth five times as much yaw on NASA's model as on ours.
 - **Give ours that grip and it has no steady spin left at all,** with any fuel. The recorded 172 never settles either.
 - **The fin's fade and the body's side force aren't it.**
+- **The swing itself isn't the fault** (run 284). The recorded airplane passes α 40° as ours does, with half the sideslip and without the nose dropping.
 - **Flown, neither yaw cures the skid** ("S and W as flown"). The one I ranked first stops the spin instead, in five flights of six.
 - **The recorded airplane ended nearly straight,** not with 6 to 8° from inside. Its vanes ride on the wingtips, and the spin's own motion was in the reading.
 
@@ -334,4 +335,33 @@ The nose rate is the skid again: at −4 where the real one has +42.
 
 **P1, reported only:** today it stops 1.84 turns after the recovery starts, with S 0.22 and with W 0.20. Its highest α goes from 52° to 31 and 29°.
 
-**What's left:** the skid isn't explained. The balance said the roll sets where it sits, and at α 21° these flights sit at 14 to 16° from outside with either yaw. So the roll comes next, on paper: what the recorded airplane's own roll asks of the wing at 14 to 17 s, beside ours in W's state. I'd fly no more yaws added by hand, since the fade I pick decides too much.
+**What's left:** the skid isn't explained. The balance said the roll sets where it sits, and at α 21° these flights sit at 14 to 16° from outside with either yaw.
+
+## The swing, beside the recorded airplane (run 284)
+
+**The lead asked:** both yaws stop the swing at 26 to 30° where today's passes 40°. Is what we lack a yaw at the moment of the break, and not in the steady spin?
+
+**I don't think so. The recorded airplane passes 40° too.** Run 284 puts the seconds after full controls side by side, from outputs already committed. I'd seen most of these numbers before I wrote the script, so there are no predictions. R is the entry that copies the recorded pull. All with 82 kg to the left:
+
+| | Greatest α | Most wind from outside | Least pitch rate | Yaw rate 3 s after full controls |
+| --- | --- | --- | --- | --- |
+| Recorded, spins 9 and 10 | **41 and 42°,** at 2 s | **15 and 14°,** at 1.5 s | **−4 and 0°/s** | 78 and 70°/s, or 47 and 42 as plotted |
+| R | 47°, at 3.5 s | 31°, at 4 s | −68°/s | 59°/s |
+| H | 43°, at 3 s | 29°, at 3.5 s | −65°/s | 62°/s |
+| H with S | 30° | 19° | −25°/s | 22°/s |
+| H with W | 27° | 17° | −18°/s | 37°/s |
+
+- **So α isn't what's wrong in the swing.** What's wrong is what comes with it: twice the sideslip, and a nose that drops at 65 to 70°/s where the real one's hardly drops at all.
+- **At the top of the swing** the real airplane has 6 to 10° from outside and is on its way back. Ours has 28 to 30° and stays.
+- **Both yaws hold the nose back from the turn,** and the real one turns its nose faster than either, even by the rate as plotted. They get less skid by getting less spin.
+- **What the two flights do say** is that the second or two after the break decides which spin we get. That stands.
+- **W's quick recovery says nothing more about the break.** It sits at α 21° and 95 kt, near the lift's peak, and lets go from there.
+
+**The doubts:** the booms' place is guessed (1.5 m ahead, 0.9 m up), and the yaw rate is taken as 1.65 times the plotted one. As the vanes read, the most wind from outside is 10 to 11° and α is the same to a degree.
+The recorded airplane is at 10,000 ft, its weight isn't known, and its elevator and rudder go past our stops.
+
+## The next step
+
+**The skid stops here until the fitted air has flown** (the lead, 27 December). Entry H flies on it first, and the swing is read first: m7-entry-h-on-the-fitted-air.md.
+
+**After that, the roll, on paper and on the fitted air:** what the recorded airplane's own roll asks of the wing at 14 to 17 s, beside ours. No more yaws added by hand, since the fade I pick decides too much.

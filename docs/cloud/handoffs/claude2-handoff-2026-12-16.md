@@ -7,10 +7,12 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**27 December, 08:55 UTC:** the lead's two reviews are done, and nothing of mine is in flight.
+**27 December, 09:20 UTC:** the lead's reviews so far are done, and nothing of mine is running.
 - **The cut buildings** (`95548076`, `c91d2913`): approved, with two tests to add first: the fallback at the map's east edge, and a building of about 100 units over a tile's corner. C1, C3, D1 and D3 stay recorded as failed, and none keeps it from landing.
+- **Entry H on the fitted air, planned and not coded:** m7-entry-h-on-the-fitted-air.md, runs 285 and 286. The predictions were pushed before I'd seen gate 7 on that air. It needs the lead's word and the pin in `calibrated.rs`.
+- **The swing** (run 284, no flight): the recorded airplane passes α 40° after the break as ours does, with half our sideslip and without the nose dropping. So neither yaw of run 283 is what ours lacks.
 - **NAV and APR:** the lead ruled that 1 to 5 and 7 of my review are mended before it goes to Antigravity. **Next: read that change,** when the lead sends it.
-- **The skid:** the lead has my three lines on what S and W rule out. Nothing more is planned until it answers.
+- **The skid stops here** until entry H has flown on the fitted air (the lead). No more yaws by hand.
 - **For the day version 2 is taken:** the slide counter's mend is mine to code, SC1 to SC4 in m7-calibration-ground-fit-run.md on the lane.
 - **A trap in builds:** two worktrees that share a target folder can run each other's tests, since cargo takes the older sources for built. Give each worktree its own, or touch its sources first.
 
