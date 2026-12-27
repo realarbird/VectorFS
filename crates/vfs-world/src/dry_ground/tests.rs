@@ -175,6 +175,51 @@ fn the_app_s_file_is_whole() {
     }
 }
 
+/// The constant is the manifest's, and so is the file's length.
+#[test]
+fn the_app_s_file_is_the_one_its_manifest_names() {
+    let manifest = include_str!("../../data/dry-ground/manifest.json");
+    let manifest: serde_json::Value = serde_json::from_str(manifest).unwrap();
+    let named = &manifest["dry-ground.bin"];
+    assert_eq!((named["sha256"].as_str(), named["bytes"].as_u64()), (Some(SHA256), Some(FILE.len() as u64)));
+    assert!(whole(FILE).is_ok());
+}
+
+/// One bit of a tile east of Amsterdam flipped: of those that still unpack, the one that gives the most dry
+/// cells where there were none. Nothing but the hash sees it.
+#[test]
+fn a_damaged_file_is_refused_before_any_of_its_tiles_is_asked_for() {
+    let map = dry_ground();
+    let key = TileKey { z: CONTACT_ZOOM, x: 8_512, y: 5_322 };
+    let at = map.keys().position(|k| k == key).unwrap();
+    let was = map.tile(key).unwrap().unwrap();
+    let ends = [map.tiles[at - 1].1, map.tiles[at].1].map(|end| end + FILE.len() - map.packed.len());
+    let mut file = FILE.to_vec();
+    let mut worst = (0, 0);
+    let (mut refused, mut read) = (0, 0);
+    for bit in ends[0] * 8..ends[1] * 8 {
+        file[bit / 8] ^= 1 << (bit % 8);
+        match DryTile::unpack(&file[ends[0]..ends[1]]) {
+            Ok(tile) => {
+                let cells = (0..CELLS * CELLS).map(|i| (i % CELLS, i / CELLS));
+                let turned = cells.filter(|(x, y)| tile.dry(*x, *y) && !was.dry(*x, *y)).count();
+                worst = worst.max((turned, bit));
+                read += 1;
+            }
+            Err(_) => refused += 1,
+        }
+        file[bit / 8] ^= 1 << (bit % 8);
+    }
+    let (turned, bit) = worst;
+    println!("{read} flips are read and {refused} aren't; bit {bit} turns {turned} cells dry");
+    assert!(turned > 5_000 && file == FILE);
+    file[bit / 8] ^= 1 << (bit % 8);
+    // It's read, and that tile's ground is another.
+    assert!(DryGround::decode(&file).unwrap().tile(key).unwrap().unwrap() != was);
+    assert!(matches!(whole(&file), Err(WorldError::Database(_))));
+    assert!(whole(&FILE[..FILE.len() - 1]).is_err());
+}
+
 fn surface(airport: &str, height: f32, round: TileKey) -> (Airport, SurfaceSnapshot) {
     let geoid = Geoid::parse_pgm(include_bytes!("../../../../public/assets/geoid-egm96-15.pgm")).unwrap();
     let airport = find_airport(airport).unwrap();

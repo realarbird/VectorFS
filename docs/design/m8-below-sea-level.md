@@ -1,6 +1,6 @@
 # M8: bare ground below the sea's level isn't water
 
-Status: built, 27 December 2026, not yet reviewed. "As run on the second map" has what the gates gave. The plan was approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
+Status: built, 27 December 2026. Claude2 has read the code (`m8-below-sea-level-code-review.md`, on Claude2's branch), and "After the review" below has what came of it. Haneda's question is with Antigravity. "As run on the second map" has what the gates gave. The plan was approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
 This is its second version, with both worked in, written before any code. The measurements are done, by scratch tests that aren't kept. It changes what
 the tires feel, so after the lead it goes to Antigravity.
 
@@ -229,7 +229,7 @@ One made on this build at Amsterdam replays twice to the same bits.
 | 9 | Pass. Made again from the same tiles to the same bytes |
 | 10 | Pass. 0.08% of the wide water is grass now, and 0.17% of what was water to the wheels |
 | 11 | Pass. 101,730 starts, 6,366 of them at airports on the map |
-| 12 | Not run yet |
+| 12 | Pass, 27 December, with Haneda's commit in place: 1,666 tests, none fails, 260 ignored. Windows and macOS cross-checks clean |
 
 **Two of the predictions held and three didn't:**
 
@@ -257,7 +257,7 @@ One made on this build at Amsterdam replays twice to the same bits.
 - **The order:** the gates had run by the time this was counted. The 1,162 tiles were known by then. The lead asked for the cause first, in a message that came after the runs, and ruled that they stand, since neither the map nor the gates have changed.
 - **In all 13%:** 2,721,345 cells to the margin, and 10,419,251 in the 1,162 tiles that dropped out, most of them over 0 m, where the map isn't asked.
 
-**The tiles that dropped out, near runways,** counted for the lead: 138,104 of their cells that the first map had dry lie within 60 m of a runway's edge, at 180 airports. **The strip's grass covers them all.** Of those cells 224, at 25 airports, are at or under 0 m, and would be water without it. Further out, water to the wheels again:
+**The tiles that dropped out, near runways,** counted for the lead: 138,104 of their cells that the first map had dry lie within 60 m of a runway's edge, at 180 airports. **The strip's grass covers them all.** Of those cells 224, at 25 airports, are at or under 0 m, and would be water without it. What's further out is no worse than on today's code, where all of it at or under 0 m is water. Of what the first map had put right, this is water to the wheels again:
 
 | Within | Of the cells dry on the first map | Water again |
 | --- | --- | --- |
@@ -299,8 +299,10 @@ The bugs planted before the margin weren't planted again. What they change isn't
 
 1. **Marsh is dry.** The cover has a class for wetland and one for mangrove. Default: grass. Only open water is water.
 2. **Of the six typed-in airports, Tokyo Haneda has the fault** on 11% of the ground within 1 km of its runways, and the other five have none. The lead: put it right if no frozen trace and no recording in the tests is there.
-   **None is.** I decoded every position in the 37 frozen traces: they're at Boston, at Jackson Hole and at the made-up field at 40° N 75° W. The one recording kept in the repository is at that field too, and the tests that replay
-   make their own, none at Haneda. So the map covers it. A player's own old recordings there are refused, by the terrain's name. The other five are left out with a tile's room round them, so their identities stay as well.
+   **No trace and no recording is.** I decoded every position in the 37 frozen traces: they're at Boston, at Jackson Hole and at the made-up field at 40° N 75° W. The one recording kept in the repository is at that field too, and the tests that replay
+   make their own, none at Haneda. So the map covers it. The other five are left out with a tile's room round them, so their identities stay as well.
+   **But Haneda's replay identity itself is frozen,** and I'd answered without it. `crates/vfs-airport/tests/six_unchanged.rs` holds it as `45f82b094e718962`, and the full verify stopped there. With the map it's `afa01666f89febfc`. My test, and I'd forgotten it.
+   So the ruling rested on an incomplete answer, and the lead took it back: whether that identity may change is for Antigravity to say. See "The question for Antigravity".
 3. **Lakes over 0 m stay grass,** as today.
 4. **The strip beside a runway stays grass** out to 150 m, water or not, as today.
 5. **Farther than 3 km from a runway** a field in a polder is still water. The map could cover the whole world, but it would take a survey of all the
@@ -308,12 +310,46 @@ The bugs planted before the margin weren't planted again. What they change isn't
 6. **Agalega, in the Indian Ocean (MU-0001 and MU-0004), stays as it is.** WorldCover has no file there, so its low ground is still water to the wheels.
 7. **OpenStreetMap's water isn't marked in the file.** Its license would then cover the file too, and it changes every week.
 
+## After the review, 27 December
+
+Claude2 read the code and found the map sound, with one thing to mend. The numbers here are Claude2's unless it says otherwise.
+
+**A damaged file is refused at the start now.** Before, the app checked the file's index and its length, and not what's inside the packed tiles. Of 20,000 single bits flipped at random, 556 were refused at the start, 13,796 stopped the app when that tile arrived, which can be in flight, and 5,357 were read as other ground with no word.
+
+- **The mend:** the file's SHA-256 is compared with a constant when the map is first read, once, which takes about 1.5 ms. The map is now first read when the first surface is made, so that's at the app's start, before any tile is there.
+- **By test:** the constant and the length are the manifest's. And in tile 14/8512/5322, of the 439 single flips that still unpack, the test takes the worst, which turns 8,649 cells dry. The file is refused with it. It's also refused with a byte missing.
+
+**Water that turns to grass, over every airport: 1.37%,** where gate 10 has 0.17% at its 40. That's 556 of 40,531 ha of the water over 100 m wide within 1 km of a runway that's water to the wheels today, at 698 airports. Both are under gate 10's 3%. **They aren't the same sum:** gate 10 also counts water in tiles the map doesn't have, which makes its share smaller. At 43 airports it's over 3% and over half a hectare.
+
+**Places known to be grass to the wheels and drawn as water.** The app ships with them:
+
+| Where | Size | From a runway |
+| --- | --- | --- |
+| The marina south of Gibraltar's runway | 0.45 ha | 147 m from the centerline |
+| The marina at Hendaye, beside LESO | 4.3 ha | 659 m from the centerline |
+| MM22, Mexico | 229 ha, 127 of them within 1 km | 160 m |
+| SESV, Ecuador, ponds | 129 ha, 21 of them within 1 km | 438 m |
+
+Others are tidal flats at LFRW and LPFR, a marsh at 3LA4, and patches of 0.3 to 0.6 ha at VMMC, SABE, ENNM and AE-0003 that nobody has looked into.
+
+**Old recordings are refused at more places than Haneda.** A flight that starts lined up on a runway gets a new replay identity at **1,200 of the 13,354 airports,** San Francisco, Newark, Miami and Amsterdam among them. A recording made there before this change won't replay. It's refused by name, as the rule above has it. The question for Antigravity names Haneda alone because Haneda's is the only one of these that a test holds frozen.
+
+**The order of the gates and the code can't be seen in git.** The commit with the gates' last words (`85bdc73c`) and the one with the code (`b78913bc`) carry the same time and went up together. The lead's log of 27 December has gate 3's words from before the file was made again. Nothing outside this note shows when the predictions were written.
+
 ## The lead's answers
 
 1. The file may go in the repository, with its line in `NOTICE.md` (CC BY 4.0, the product's name and year, and that it's been changed) and the credit the app shows.
-2. Haneda: see choice 2.
+2. Haneda: put right, if nothing frozen is there. That lapsed on 27 December, see choice 2.
 3. It's built on top of the far-north terrain.
 
 4. Gate 4: the margin, and not a gate with softer words.
+5. 1.38 MB is all right, where the ruling had been on 155 KB.
 
-**One question open:** is 1.38 MB all right, where you ruled on 155 KB? I take it as yes until you say otherwise, since `airports.bin` beside it is 0.9 MB.
+## The question for Antigravity
+
+**May Haneda's replay identity change, since its ground is put right?** Nothing of this lands before the answer.
+
+- **What it means:** a player's own old recordings at Haneda are refused by name when they're replayed, as any are whose ground has changed. **For players it isn't only Haneda:** it's so at 1,200 of the 13,354 airports, see "After the review". Haneda is asked about because its identity is frozen.
+- **Why it's asked:** the lead had ruled that Haneda be put right if nothing frozen is there. I said nothing was. That was wrong, since a test holds its identity.
+- **The other choice:** Haneda is left out like the other five typed-in airports, and the map is made again without it. Its identity stays. Then 11% of the ground within 1 km of its runways is still water to the wheels.
+- **As it's built now:** the test holds the frozen value on a surface without the map, and the new one beside it on the surface as it ships. That's a commit by itself, `b2095ce2`, and it waits for the answer. The other 29 frozen values are as they were.
