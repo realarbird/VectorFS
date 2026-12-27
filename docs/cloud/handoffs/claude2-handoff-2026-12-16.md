@@ -7,6 +7,12 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 21:00 UTC:** the lead's four readings are done, all **yes**.
+- **`79d0037f`,** the ground below sea level's mend, and **`54799ca8`,** the packing's: nothing to mend.
+- **`54caa478`,** the black tiles: `m8-black-tiles-review.md`. E8e and E11 stay recorded as failed as worded, and are accepted. One test to add. Beside it, an older fault: at the ends of the black runs some tiles are only partly black, and their ground is made up, by up to 563 m.
+- **`7a034c39`,** the linked cache: `m8-linked-cache-review.md`.
+- **Next for me:** how the models' 42 to 45 ms splits, for the lead to decide on part 3 of the start frame.
+
 **27 December, 20:32 UTC:** the start frame is built: **`ac91f1e5`, on `4dc829e5`,** for the lead to review.
 - **Placing at Amsterdam:** about 30 ms before, 1.1 now. The fixtures are the same to the bit at 358 airports, and at 1,891 by the tiles near the runway. Results and how to run it are at the end of `m8-start-frame.md`.
 - **One gate is at its limit,** SF5: the tiles' coming is 0.94 ms longer by the plan's rule and 1.5 by the middle run, where 1 is allowed. The lead rules on it.
