@@ -226,17 +226,26 @@ impl On {
 /// and the largest normal force on such a tire, N. The ground fit holds the pavement's friction
 /// because no row reads it, and this counts where one does. A tire's spin-up ends at the first
 /// substep since the count began in which it's loaded and under that limit.
+///
+/// A tire whose brake is on before it touches may never spin up, so what's before that is counted
+/// beside it: a few substeps are a spin-up, and thousands are a locked tire
+/// (docs/design/m7-calibration-ground-fit-run.md, "Added on 27 December").
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Slides {
     spun_up: [bool; 3],
     pub substeps: usize,
     pub largest_normal_n: f64,
+    /// The same two before the tire's spin-up has ended.
+    pub before: usize,
+    pub before_normal_n: f64,
+    /// Each main tire's own substeps at the limit: before its spin-up has ended, and after.
+    pub mains: [[usize; 2]; 2],
 }
 
 impl Slides {
     fn count(&mut self, substeps: &[(Diagnostics, [WheelLimit; 3])], h: f64) {
         for (d, limits) in substeps {
-            let mut any = false;
+            let (mut any, mut before) = (false, false);
             for i in [1, 2] {
                 let l = limits[i];
                 if l.normal_impulse_ns <= 0.0 {
@@ -245,12 +254,20 @@ impl Slides {
                 let sliding = l.normal_impulse_ns * l.kinetic_mu;
                 if d.impulses[3 * i].hypot(d.impulses[3 * i + 1]) < (1.0 - 1e-9) * sliding {
                     self.spun_up[i] = true;
-                } else if self.spun_up[i] {
+                    continue;
+                }
+                let normal = l.normal_impulse_ns / h;
+                self.mains[i - 1][usize::from(self.spun_up[i])] += 1;
+                if self.spun_up[i] {
                     any = true;
-                    self.largest_normal_n = self.largest_normal_n.max(l.normal_impulse_ns / h);
+                    self.largest_normal_n = self.largest_normal_n.max(normal);
+                } else {
+                    before = true;
+                    self.before_normal_n = self.before_normal_n.max(normal);
                 }
             }
             self.substeps += usize::from(any);
+            self.before += usize::from(before);
         }
     }
 }
@@ -284,6 +301,8 @@ pub(super) struct Run {
     pub watch: Watch,
     /// Each tick's moment, for a report that asks for them.
     pub moments: Option<Vec<Moment>>,
+    /// Every substep's impulses and limits, for a test that asks for them.
+    pub substeps: Option<Vec<(Diagnostics, [WheelLimit; 3])>>,
     /// Ticks through `dynamics::advance`, the legacy's own ground, as the acceptance harness
     /// does: the port's check only.
     pub on_the_legacys_ground: bool,
@@ -301,6 +320,7 @@ impl Run {
             contact: Vec::new(),
             watch: Watch::default(),
             moments: None,
+            substeps: None,
             on_the_legacys_ground: false,
         }
     }
@@ -325,6 +345,9 @@ impl Run {
         self.loads = substeps.last().map_or([0.0; 3], |(_, limits)| limits.map(|l| l.normal_impulse_ns / h));
         self.residual = substeps.iter().fold(self.residual, |r, (d, _)| r.max(d.residual_mps));
         self.slides.count(&substeps, h);
+        if let Some(all) = &mut self.substeps {
+            all.extend_from_slice(&substeps);
+        }
         self.contact.push(self.taxi.legacy.contact_mode);
         self.watch.see(&self.taxi.aircraft, &self.taxi.legacy, &self.taxi.env);
         self.time += 1.0 / 120.0;
