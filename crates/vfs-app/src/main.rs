@@ -1365,14 +1365,13 @@ fn load_kit(
     capture: &mut vfs_render::Capture,
     airport: &vfs_world::airports::Airport,
     pavement: Option<&PavementLayout>,
-    buildings: &[vfs_airport::BuildingFootprint],
+    near: vfs_airport::Near<'_>,
     settled: bool,
 ) -> Result<Option<kit::AirportKit>> {
     let layout = capture.renderer_mut().view_layout().clone();
     let mut passes = Vec::new();
     let add = |pass| passes.push(pass);
-    let kit =
-        kit::AirportKit::for_airport(capture.gpu(), &layout, airport, pavement, buildings, settled, add)?;
+    let kit = kit::AirportKit::for_airport(capture.gpu(), &layout, airport, pavement, near, settled, add)?;
     for pass in passes {
         capture.renderer_mut().add_pass(pass);
     }
@@ -1444,7 +1443,7 @@ fn capture_airport(
         let link = Arc::clone(&scenery.link);
         capture.add_pass_with(|gpu, layout| Box::new(Buildings::new(gpu, layout, link)));
     }
-    let mut airport_kit = load_kit(&mut capture, &airport, None, &[], false)?;
+    let mut airport_kit = load_kit(&mut capture, &airport, None, vfs_airport::Near::default(), false)?;
     if let Some(scenery) = &scenery {
         scenery.set_exclusions(clearing::exclusions(airport_kit.as_ref(), &airport))?;
     }
@@ -1475,7 +1474,9 @@ fn capture_airport(
         // And an airport without a kit of its own has its windsocks and beacon, as in the window.
         if airport_kit.is_none() {
             let paved = load.installed().map(|made| PavementLayout::generated(&airport, made)).transpose()?;
-            airport_kit = load_kit(&mut capture, &airport, paved.as_ref(), &load.buildings(), true)?;
+            let (buildings, water) = (load.buildings(), load.water());
+            let near = vfs_airport::Near { buildings: &buildings, water: &water };
+            airport_kit = load_kit(&mut capture, &airport, paved.as_ref(), near, true)?;
             scenery.set_exclusions(clearing::exclusions(airport_kit.as_ref(), &airport))?;
         }
         let drawn = if paint_and_lights { "with its paint and lights" } else { "as asphalt alone" };

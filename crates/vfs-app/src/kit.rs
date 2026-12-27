@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use vfs_airport::{
-    BuildingFootprint, EmissionProfile, KitError, Layout, MAPPED_WINDSOCK, PlacedStructure, layout_for,
-    place_kit, procedural_kit, resolve_kit_glb_for_schema,
+    EmissionProfile, KitError, Layout, MAPPED_WINDSOCK, Near, PlacedStructure, layout_for, place_kit,
+    procedural_kit, resolve_kit_glb_for_schema,
 };
 use vfs_core::geodesy::ned_basis;
 use vfs_core::math::DEG;
@@ -242,13 +242,13 @@ impl KitStructure {
 fn chosen_layout(
     airport: &Airport,
     pavement: Option<&PavementLayout>,
-    buildings: &[BuildingFootprint],
+    near: Near<'_>,
     pavement_settled: bool,
 ) -> Result<Option<Layout>> {
     let layout = match layout_for(&airport.icao)? {
         Some(curated) => curated,
         None => {
-            let procedural = procedural_kit(airport, pavement, buildings, pavement_settled);
+            let procedural = procedural_kit(airport, pavement, near, pavement_settled);
             if !procedural.structures.is_empty()
                 && let Err(error) = procedural.validate()
             {
@@ -310,7 +310,7 @@ impl WindowKit {
             return;
         }
         self.icao = Some(airport.icao.clone());
-        self.swap(gpu, renderer, assets, chosen_layout(airport, None, &[], false));
+        self.swap(gpu, renderer, assets, chosen_layout(airport, None, Near::default(), false));
     }
 
     /// A flight from `airport` is to start.
@@ -340,7 +340,9 @@ impl WindowKit {
             .and_then(PavementLoad::installed)
             .and_then(|generated| PavementLayout::generated(airport, generated).ok());
         let buildings = pavement.map_or_else(Vec::new, PavementLoad::buildings);
-        let layout = chosen_layout(airport, paved.as_ref(), &buildings, true);
+        let water = pavement.map_or_else(Vec::new, PavementLoad::water);
+        let near = Near { buildings: &buildings, water: &water };
+        let layout = chosen_layout(airport, paved.as_ref(), near, true);
         if let Ok(layout) = &layout
             && match (&self.kit, layout) {
                 (Some(kit), Some(layout)) => kit.layout.same_as(layout),
@@ -409,7 +411,7 @@ impl AirportKit {
         view_layout: &wgpu::BindGroupLayout,
         airport: &Airport,
         pavement: Option<&PavementLayout>,
-        buildings: &[BuildingFootprint],
+        near: Near<'_>,
         pavement_settled: bool,
         add_pass: impl FnMut(Box<dyn GeometryPass>),
     ) -> Result<Option<Self>> {
@@ -422,7 +424,7 @@ impl AirportKit {
             assets_root,
             airport,
             pavement,
-            buildings,
+            near,
             pavement_settled,
             add_pass,
         )
@@ -436,11 +438,11 @@ impl AirportKit {
         assets_root: PathBuf,
         airport: &Airport,
         pavement: Option<&PavementLayout>,
-        buildings: &[BuildingFootprint],
+        near: Near<'_>,
         pavement_settled: bool,
         add_pass: impl FnMut(Box<dyn GeometryPass>),
     ) -> Result<Option<Self>> {
-        match chosen_layout(airport, pavement, buildings, pavement_settled)? {
+        match chosen_layout(airport, pavement, near, pavement_settled)? {
             Some(layout) => Self::from_layout_in(gpu, view_layout, assets_root, layout, add_pass),
             None => Ok(None),
         }
@@ -1332,7 +1334,7 @@ mod tests {
             dir.clone(),
             &kjfk,
             None,
-            &[],
+            Near::default(),
             true,
             |_| {},
         )
@@ -1348,7 +1350,7 @@ mod tests {
             dir.clone(),
             &non_featured,
             None,
-            &[],
+            Near::default(),
             false,
             |_| {},
         )
@@ -1363,7 +1365,7 @@ mod tests {
             dir.clone(),
             &non_featured,
             None,
-            &[],
+            Near::default(),
             true,
             |pass| passes.push(pass),
         )
@@ -1413,7 +1415,7 @@ mod tests {
             dir.clone(),
             &hyphen,
             None,
-            &[],
+            Near::default(),
             true,
             |pass| passes.push(pass),
         )
@@ -1434,7 +1436,7 @@ mod tests {
             dir.clone(),
             &zero_width,
             None,
-            &[],
+            Near::default(),
             true,
             |pass| zw_passes.push(pass),
         )
@@ -1840,12 +1842,22 @@ mod tests {
     /// another tile didn't come and there's no layout.
     #[test]
     fn a_fixture_keeps_clear_of_a_building_in_the_tiles_that_came() {
-        use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};
+        keeps_clear_of(false);
+    }
+
+    /// And so does water (m8-fixtures-and-water.md).
+    #[test]
+    fn a_fixture_keeps_clear_of_water_in_the_tiles_that_came() {
+        keeps_clear_of(true);
+    }
+
+    fn keeps_clear_of(water: bool) {
+        use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature, Water};
 
         let Some(mut capture) = Capture::for_test(64, 64) else { return };
         let assets = Assets::new("kit-building");
         let airport = plain_airport("TBLD");
-        let open = procedural_kit(&airport, None, &[], true);
+        let open = procedural_kit(&airport, None, Near::default(), true);
         let spot = [open.structures[0].lat_deg.unwrap(), open.structures[0].lon_deg.unwrap()];
         let mut load = PavementLoad::new(&airport, true).unwrap();
         let mut built = false;
@@ -1858,17 +1870,20 @@ mod tests {
         for (i, tile) in tiles.into_iter().enumerate() {
             let mut tile = Arc::into_inner(tile).unwrap();
             tile.buildings.clear();
+            tile.water.clear();
             if (f64::from(tile.key.x), f64::from(tile.key.y)) == (x, y) {
                 let at = |f: f64| ((f - f.floor()) * 4_096.0) as i32;
                 let corner = |dx: i32, dy: i32| Point { x: at(u) + dx, y: at(v) + dy };
                 let exterior = vec![corner(-8, -8), corner(8, -8), corner(8, 8), corner(-8, 8)];
-                tile.buildings.push(VectorFeature {
-                    id: Some(1),
-                    ordinal: 0,
-                    extent: 4_096,
-                    geometry: Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]),
-                    attributes: Building::default(),
-                });
+                let geometry = Geometry::Polygons(vec![Polygon { exterior, holes: Vec::new() }]);
+                let (id, ordinal, extent) = (Some(1), 0, 4_096);
+                if water {
+                    let attributes = Water::default();
+                    tile.water.push(VectorFeature { id, ordinal, extent, geometry, attributes });
+                } else {
+                    let attributes = Building::default();
+                    tile.buildings.push(VectorFeature { id, ordinal, extent, geometry, attributes });
+                }
                 built = true;
             }
             if i == lost {
@@ -1878,7 +1893,7 @@ mod tests {
             }
         }
         assert!(built && load.installed().is_none());
-        assert_eq!(load.buildings().len(), 1);
+        assert_eq!([load.buildings().len(), load.water().len()], [usize::from(!water), usize::from(water)]);
         let (gpu, renderer) = capture.parts();
         let mut kit = WindowKit::new(renderer);
         kit.move_to(gpu, renderer, assets.root(), &airport);
@@ -1887,7 +1902,7 @@ mod tests {
         let layout = &kit.kit.as_ref().unwrap().layout;
         assert_eq!(layout.structures[0].id, open.structures[0].id);
         let moved = [layout.structures[0].lat_deg.unwrap(), layout.structures[0].lon_deg.unwrap()];
-        assert_ne!(moved, spot, "the windsock stands in the building");
+        assert_ne!(moved, spot, "the windsock stands in it");
     }
 
     /// Gate W6 of m8-real-windsocks.md: what O'Hare's seventeen windsocks add to the frame that
@@ -1924,7 +1939,7 @@ mod tests {
             layout.structures.drain(1..near);
             let start = Instant::now();
             let paved = PavementLayout::generated(&airport, load.installed().unwrap()).unwrap();
-            chosen_layout(&airport, Some(&paved), &load.buildings(), true).unwrap();
+            chosen_layout(&airport, Some(&paved), Near::buildings(&load.buildings()), true).unwrap();
             kit.swap(gpu, renderer, Some(assets.clone()), Ok(Some(layout)));
             let one = start.elapsed() - finding;
             println!(
@@ -1947,7 +1962,7 @@ mod tests {
         // One tile got no answer: no layout, and the other tiles' buildings.
         let mut load = pavement(&airport, Some(5));
         assert!(load.settled() && load.installed().is_none() && !load.buildings().is_empty());
-        let bare = procedural_kit(&airport, None, &load.buildings(), true);
+        let bare = procedural_kit(&airport, None, Near::buildings(&load.buildings()), true);
         kit.begin(&airport);
         assert!(kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));
         assert!(kit.kit.as_ref().unwrap().layout.same_as(&bare));
@@ -1959,7 +1974,7 @@ mod tests {
         // The next flight has the layout, and its fixtures keep clear of it.
         assert!(load.install(true, |_| Ok(())));
         let layout = PavementLayout::generated(&airport, load.installed().unwrap()).unwrap();
-        let clear = procedural_kit(&airport, Some(&layout), &load.buildings(), true);
+        let clear = procedural_kit(&airport, Some(&layout), Near::buildings(&load.buildings()), true);
         assert!(!clear.same_as(&bare), "the taxiways don't matter here, so this shows nothing");
         kit.begin(&airport);
         assert!(kit.place(gpu, renderer, assets.root(), &airport, Some(&load)));

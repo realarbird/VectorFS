@@ -33,6 +33,8 @@ pub const BEACON_CENTERLINE_CLEARANCE_M: f64 = 150.0;
 pub const BEACON_PAVEMENT_CLEARANCE_M: f64 = 25.0;
 /// Minimum clearance from the beacon tower footprint to every settled OSM building footprint, metres.
 pub const BEACON_BUILDING_CLEARANCE_M: f64 = 10.0;
+/// How far the footprint of a fixture placed by a guess is from water at least, metres.
+pub const FIXTURE_WATER_CLEARANCE_M: f64 = 10.0;
 /// Minimum separation between procedurally placed fixtures so they never crowd each other, metres.
 const FIXTURE_PAIR_CLEARANCE_M: f64 = 20.0;
 
@@ -60,6 +62,27 @@ pub struct BuildingFootprint {
     pub ring: Vec<(f64, f64)>,
 }
 
+/// A settled piece of OSM water: its outline, then the outlines of the land in it, as
+/// `(lat_rad, lon_rad)`. An airport's whole island is such a piece of land.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WaterOutline {
+    pub rings: Vec<Vec<(f64, f64)>>,
+}
+
+/// What the airport's settled tiles have near it besides its pavement.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Near<'a> {
+    pub buildings: &'a [BuildingFootprint],
+    pub water: &'a [WaterOutline],
+}
+
+impl<'a> Near<'a> {
+    /// Buildings, and no water known.
+    pub fn buildings(buildings: &'a [BuildingFootprint]) -> Self {
+        Self { buildings, water: &[] }
+    }
+}
+
 /// Borrowed view of settled taxiway corridors and apron polygons used for procedural clearance checks.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PavementObstacles<'a> {
@@ -81,17 +104,17 @@ impl<'a> From<&'a PavementLayout> for PavementObstacles<'a> {
 /// - `settled` is `false` (fixtures are placed once per flight from settled data only),
 /// - `airport` has no valid catalogue runway strips,
 /// - `airport` is one of the six [`FEATURED_AIRPORT_ICAOS`] and has no windsock mapped, or
-/// - no candidate spot satisfies every runway, pavement, and building clearance bound.
+/// - no candidate spot satisfies every runway, pavement, building and water clearance bound.
 ///
-/// When `pavement` is `None` (offline or refused pavement), clears runway strips and `buildings`
+/// When `pavement` is `None` (offline or refused pavement), clears runway strips and what's `near`
 /// only.
 pub fn procedural_kit(
     airport: &Airport,
     pavement: Option<&PavementLayout>,
-    buildings: &[BuildingFootprint],
+    near: Near<'_>,
     settled: bool,
 ) -> Layout {
-    procedural_kit_with_obstacles(airport, pavement.map(PavementObstacles::from), buildings, settled)
+    procedural_kit_with_obstacles(airport, pavement.map(PavementObstacles::from), near, settled)
 }
 
 /// Same as [`procedural_kit`], accepting borrowed [`PavementObstacles`] directly (for synthetic
@@ -99,14 +122,14 @@ pub fn procedural_kit(
 pub fn procedural_kit_with_obstacles(
     airport: &Airport,
     pavement: Option<PavementObstacles<'_>>,
-    buildings: &[BuildingFootprint],
+    near: Near<'_>,
     settled: bool,
 ) -> Layout {
     let mut layout = empty_schema2_layout(airport);
     if !settled {
         return layout;
     }
-    let Some((primary_frame, obstacles)) = ProjectedObstacles::build(airport, pavement, buildings) else {
+    let Some((primary_frame, obstacles)) = ProjectedObstacles::build(airport, pavement, near) else {
         return layout;
     };
 
@@ -262,13 +285,38 @@ struct ProjectedObstacles {
     /// tried against every place a fixture might go.
     aprons: Vec<(Bounds, Vec<Vec<[f64; 2]>>)>,
     buildings: Vec<(Bounds, Vec<[f64; 2]>)>,
+    /// Each piece of water, as the shores round it and round the land in it.
+    water: Vec<Vec<Shore>>,
+}
+
+/// A few edges of a shore in a row, and the box round them. The sea has thousands, and each place a fixture
+/// might go is tried against them.
+struct Shore {
+    low: [f64; 2],
+    high: [f64; 2],
+    points: Vec<[f64; 2]>,
+}
+
+impl Shore {
+    const EDGES: usize = 16;
+
+    /// The whole of a closed ring, in order.
+    fn along(ring: &[[f64; 2]]) -> impl Iterator<Item = Self> {
+        (0..ring.len().saturating_sub(1)).step_by(Self::EDGES).map(|from| {
+            let points = ring[from..ring.len().min(from + Self::EDGES + 1)].to_vec();
+            let most = |of: fn(f64, f64) -> f64| {
+                points[1..].iter().fold(points[0], |so_far, p| [of(so_far[0], p[0]), of(so_far[1], p[1])])
+            };
+            Self { low: most(f64::min), high: most(f64::max), points }
+        })
+    }
 }
 
 impl ProjectedObstacles {
     fn build(
         airport: &Airport,
         pavement: Option<PavementObstacles<'_>>,
-        buildings: &[BuildingFootprint],
+        near: Near<'_>,
     ) -> Option<(RunwayFrame, Self)> {
         let (primary_frame, _, _) = primary_runway_frame(airport)?;
         let origin_lat_rad = primary_frame.mid_lat_rad;
@@ -329,11 +377,22 @@ impl ProjectedObstacles {
         }
 
         let mut projected_buildings = Vec::new();
-        for bld in buildings {
+        for bld in near.buildings {
             let closed = close_ring_projected(bld.ring.iter().map(|&(lat, lon)| project(lat, lon)));
             if closed.len() >= 4 {
                 projected_buildings.push((Bounds::of(closed.iter()), closed));
             }
+        }
+
+        let mut water = Vec::new();
+        for piece in near.water {
+            let mut rings = piece
+                .rings
+                .iter()
+                .map(|ring| close_ring_projected(ring.iter().map(|&(lat, lon)| project(lat, lon))));
+            let Some(outline) = rings.next().filter(|outline| !outline.is_empty()) else { continue };
+            let shores = std::iter::once(outline).chain(rings);
+            water.push(shores.flat_map(|ring| Shore::along(&ring).collect::<Vec<_>>()).collect());
         }
 
         Some((
@@ -347,6 +406,7 @@ impl ProjectedObstacles {
                 corridors,
                 aprons,
                 buildings: projected_buildings,
+                water,
             },
         ))
     }
@@ -408,6 +468,31 @@ impl ProjectedObstacles {
             }
         }
         min_d
+    }
+
+    /// Whether `quad` is on land, and `FIXTURE_WATER_CLEARANCE_M` from any water.
+    fn is_dry(&self, quad: &[[f64; 2]; 4]) -> bool {
+        let around = Bounds::of(quad.iter());
+        let reach = around.radius + FIXTURE_WATER_CLEARANCE_M;
+        let [west, south] = around.centre.map(|c| c - reach);
+        let [east, north] = around.centre.map(|c| c + reach);
+        !self.water.iter().any(|piece| {
+            // With no shore near, all of the footprint is in this water or none of it is: as many shores
+            // cross the line east from its middle as say so. One north, south or west of it can't.
+            let mut inside = false;
+            for shore in piece {
+                if shore.low[1] > north || shore.high[1] < south || shore.high[0] < west {
+                    continue;
+                }
+                let near =
+                    |e: &[[f64; 2]]| segment_to_quad_distance(e[0], e[1], quad) < FIXTURE_WATER_CLEARANCE_M;
+                if shore.low[0] <= east && shore.points.windows(2).any(near) {
+                    return true;
+                }
+                inside ^= point_in_ring_2d(around.centre, &shore.points);
+            }
+            inside
+        })
     }
 }
 
@@ -488,7 +573,7 @@ fn place_windsock(
                     WINDSOCK_FOOTPRINT_Z_M,
                 );
                 let rwy_d = obstacles.min_runway_strip_clearance(&quad);
-                if rwy_d < WINDSOCK_RUNWAY_CLEARANCE_M {
+                if rwy_d < WINDSOCK_RUNWAY_CLEARANCE_M || !obstacles.is_dry(&quad) {
                     continue;
                 }
                 let pav_d = obstacles.min_pavement_clearance(&quad);
@@ -555,7 +640,7 @@ fn place_beacon(
                     continue;
                 }
                 let strip_d = obstacles.min_runway_strip_clearance(&quad);
-                if strip_d < WINDSOCK_RUNWAY_CLEARANCE_M {
+                if strip_d < WINDSOCK_RUNWAY_CLEARANCE_M || !obstacles.is_dry(&quad) {
                     continue;
                 }
                 let pav_d = obstacles.min_pavement_clearance(&quad);
@@ -728,10 +813,11 @@ mod tests {
     /// pavement, metres.
     fn logan_s_windsocks(pavement: Option<&PavementLayout>) -> Vec<(String, f64, f64)> {
         let kbos = vfs_world::airports::find_airport("KBOS").unwrap();
-        let layout = procedural_kit(&kbos, pavement, &[], true);
+        let layout = procedural_kit(&kbos, pavement, Near::default(), true);
         layout.validate().unwrap();
-        let (_, obstacles) = ProjectedObstacles::build(&kbos, pavement.map(PavementObstacles::from), &[])
-            .expect("Logan's runways");
+        let (_, obstacles) =
+            ProjectedObstacles::build(&kbos, pavement.map(PavementObstacles::from), Near::default())
+                .expect("Logan's runways");
         let footprints = layout.structure_footprints(&kbos, 0.0).unwrap();
         let of = |f: &crate::kit::StructureFootprint| {
             let quad = f.corners.map(|(lat, lon)| obstacles.project(lat, lon));
@@ -780,7 +866,7 @@ mod tests {
         let (mut lit, mut unlit, mut unlisted, mut real, mut on_a_runway) = (0, 0, 0, 0, 0);
         let mut twice = Vec::new();
         for (row, airport) in catalogue().entries().filter_map(|e| Some((e.row(), e.airport()?))) {
-            let kit = procedural_kit(&airport, None, &[], true);
+            let kit = procedural_kit(&airport, None, Near::default(), true);
             kit.validate().unwrap_or_else(|error| panic!("{}: {error}", airport.icao));
             let mut has: Vec<_> = kit.structures.iter().map(|s| (s.id.clone(), s.emission_profile)).collect();
             let lamp = |lit: bool| {
@@ -876,7 +962,7 @@ mod tests {
         let pavement = PavementObstacles { taxiways: &[taxiway], aprons: &one };
         let building = [BuildingFootprint { ring: square(&mapped[2], 5.0) }];
         let ids = |airport: &Airport, pavement, buildings: &[BuildingFootprint]| -> Vec<String> {
-            let kit = procedural_kit_with_obstacles(airport, pavement, buildings, true);
+            let kit = procedural_kit_with_obstacles(airport, pavement, Near::buildings(buildings), true);
             kit.structures.into_iter().map(|s| s.id).collect()
         };
         let left: Vec<_> = mapped[3..].iter().map(|s| format!("osm_windsock_{}", s.node)).collect();
@@ -888,11 +974,79 @@ mod tests {
         assert_eq!(ids(&other, None, &all), ["procedural_windsock", "procedural_beacon_tower"]);
     }
 
+    /// A shore is taken a few edges at a time, and most are skipped by their boxes. The answer is the same
+    /// as every edge gives: round a bay's jagged shore, with an island and a lake on the island.
+    #[test]
+    fn skipping_the_shores_that_are_far_changes_nothing() {
+        let airport = vfs_world::airports::find_airport("KSBA").unwrap();
+        let (_, mut obstacles) = ProjectedObstacles::build(&airport, None, Near::default()).unwrap();
+        let ring = |radius: f64, corners: u32| -> Vec<(f64, f64)> {
+            let at = |i: u32| {
+                let out = radius * if i % 2 == 0 { 1.0 } else { 0.8 };
+                let (sin, cos) = (f64::from(i) * std::f64::consts::TAU / f64::from(corners)).sin_cos();
+                (
+                    obstacles.origin_lat_rad + out * cos / obstacles.metres_lat,
+                    obstacles.origin_lon_rad + out * sin / obstacles.metres_lon,
+                )
+            };
+            (0..corners).map(at).collect()
+        };
+        let water = [
+            WaterOutline { rings: vec![ring(900.0, 134), ring(500.0, 34)] },
+            WaterOutline { rings: vec![ring(100.0, 18)] },
+        ];
+        let near = Near { buildings: &[], water: &water };
+        obstacles = ProjectedObstacles::build(&airport, None, near).unwrap().1;
+        let project = |&(lat, lon): &(f64, f64)| obstacles.project(lat, lon);
+        let pieces = water.each_ref().map(|piece| {
+            let ring = |ring: &Vec<(f64, f64)>| close_ring_projected(ring.iter().map(project));
+            piece.rings.iter().map(ring).collect::<Vec<_>>()
+        });
+        let mut counts = [0; 2];
+        for (x, y) in
+            (-100..=100).flat_map(|x| (-100..=100).map(move |y| (10.3 * f64::from(x), 10.3 * f64::from(y))))
+        {
+            let quad = [[x, y], [x + 5.0, y + 3.0], [x + 2.0, y + 8.0], [x - 3.0, y + 5.0]];
+            let away = |rings| quad_to_multipolygon_clearance(&quad, rings);
+            let dry = pieces.iter().all(|rings| away(rings) >= FIXTURE_WATER_CLEARANCE_M);
+            assert_eq!(obstacles.is_dry(&quad), dry, "at {x}, {y}");
+            counts[usize::from(dry)] += 1;
+        }
+        assert!(counts.iter().all(|&c| c > 10_000), "{counts:?}");
+    }
+
+    /// Gate W6 of m8-fixtures-and-water.md: with all of an airport in the sea, its mapped windsocks stand
+    /// where the map has them, and nothing is guessed.
+    #[test]
+    fn a_mapped_windsock_stands_in_the_water_too() {
+        let mut stand = 0;
+        for airport in catalogue().entries().filter_map(|e| e.airport()) {
+            if windsocks_at(&airport).is_empty() {
+                continue;
+            }
+            let (lat, lon) = (airport.lat, airport.lon);
+            let sea = [(-0.01, -0.02), (-0.01, 0.02), (0.01, 0.02), (0.01, -0.02)];
+            let sea = [WaterOutline { rings: vec![sea.map(|(n, e)| (lat + n, lon + e)).to_vec()] }];
+            let of = |near: Near<'_>| -> Vec<(String, [Option<u64>; 3])> {
+                let kit = procedural_kit(&airport, None, near, true).structures.into_iter();
+                let bits = |s: &StructureSpec| {
+                    [s.lat_deg, s.lon_deg, s.heading_true_deg].map(|v| v.map(f64::to_bits))
+                };
+                kit.map(|s| (s.id.clone(), bits(&s))).collect()
+            };
+            let mut dry = of(Near::default());
+            dry.retain(|(id, _)| id.starts_with(MAPPED_WINDSOCK));
+            assert_eq!(of(Near { buildings: &[], water: &sea }), dry, "{}", airport.icao);
+            stand += dry.len();
+        }
+        assert!(stand > 1_000, "{stand}");
+    }
+
     /// The beacon keeps 20 m from every windsock, and not only from the first in the list.
     #[test]
     fn the_beacon_keeps_clear_of_the_second_windsock_too() {
         let airport = vfs_world::airports::find_airport("KASE").expect("in the catalogue");
-        let (primary, obstacles) = ProjectedObstacles::build(&airport, None, &[]).unwrap();
+        let (primary, obstacles) = ProjectedObstacles::build(&airport, None, Near::default()).unwrap();
         let foot = |spec: &StructureSpec, side: f64| {
             obstacles.candidate_quad(
                 spec.lat_deg.unwrap() * DEG,
@@ -941,7 +1095,8 @@ mod tests {
             .map(|_| BuildingFootprint { ring: shape(7, 30.0).into_iter().map(|p| (p[0], p[1])).collect() })
             .collect();
         let pavement = PavementObstacles { taxiways: &taxiways, aprons: &aprons };
-        let (_, all) = ProjectedObstacles::build(&airport, Some(pavement), &buildings).unwrap();
+        let (_, all) =
+            ProjectedObstacles::build(&airport, Some(pavement), Near::buildings(&buildings)).unwrap();
         assert_eq!((all.corridors.len(), all.aprons.len(), all.buildings.len()), (60, 20, 3_000));
 
         let (mut touching, mut clear) = (0, 0);

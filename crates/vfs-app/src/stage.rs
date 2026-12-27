@@ -77,10 +77,15 @@ impl Stage {
         }
         let layout = capture.renderer_mut().view_layout().clone();
         let mut kit_passes = Vec::new();
-        let kit =
-            kit::AirportKit::for_airport(capture.gpu(), &layout, &world.airport, None, &[], false, |pass| {
-                kit_passes.push(pass)
-            })?;
+        let kit = kit::AirportKit::for_airport(
+            capture.gpu(),
+            &layout,
+            &world.airport,
+            None,
+            vfs_airport::Near::default(),
+            false,
+            |pass| kit_passes.push(pass),
+        )?;
         for pass in kit_passes {
             capture.renderer_mut().add_pass(pass);
         }

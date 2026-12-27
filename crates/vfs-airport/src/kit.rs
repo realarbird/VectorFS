@@ -23,9 +23,10 @@ use vfs_world::airports::{Airport, metres_per_radian};
 use crate::geometry::{same_end, strips};
 pub use crate::kit_procedural::{
     BEACON_BUILDING_CLEARANCE_M, BEACON_CENTERLINE_CLEARANCE_M, BEACON_PAVEMENT_CLEARANCE_M,
-    BuildingFootprint, FEATURED_AIRPORT_ICAOS, MAPPED_WINDSOCK, PavementObstacles, RUNWAY_SHOULDER_M,
-    WINDSOCK_BUILDING_CLEARANCE_M, WINDSOCK_PAVEMENT_CLEARANCE_M, WINDSOCK_RUNWAY_CLEARANCE_M,
-    is_featured_airport, procedural_kit, procedural_kit_with_obstacles,
+    BuildingFootprint, FEATURED_AIRPORT_ICAOS, FIXTURE_WATER_CLEARANCE_M, MAPPED_WINDSOCK, Near,
+    PavementObstacles, RUNWAY_SHOULDER_M, WINDSOCK_BUILDING_CLEARANCE_M, WINDSOCK_PAVEMENT_CLEARANCE_M,
+    WINDSOCK_RUNWAY_CLEARANCE_M, WaterOutline, is_featured_airport, procedural_kit,
+    procedural_kit_with_obstacles,
 };
 
 /// Embedded reference layout for Jackson Hole Airport (`assets-src/airports/KJAC/layout.toml`).
@@ -2380,6 +2381,81 @@ emission_profile = "hangar"
         }
     }
 
+    /// Gate W1 of m8-fixtures-and-water.md: water made for one runway, 2,000 m by 45. Without any, its
+    /// windsock stands 700 m before its middle, 67.5 m to a side, and its tower at its middle, 165 m to one.
+    #[test]
+    fn guessed_fixtures_keep_out_of_the_water() {
+        let pair = make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27");
+        let airport = synthetic_airport("TWET", pair.to_vec());
+        let frame = RunwayFrame::from_catalogue(&airport, "09", "27").unwrap();
+        // Boxes by metres along and across the runway: the outline, then the land in it.
+        let piece = |boxes: &[[f64; 4]]| WaterOutline {
+            rings: boxes.iter().map(|b| box_ring(&frame, b[0], b[1], b[2], b[3])).collect(),
+        };
+        // Where each fixture stands, along and across, in tenths of a metre.
+        let kit = |water: &[WaterOutline]| -> Vec<(String, [i64; 2])> {
+            let layout = procedural_kit(&airport, None, Near { buildings: &[], water }, true);
+            let place = |s: &StructureSpec| {
+                let at = frame.project_geodetic(s.lat_deg.unwrap() * DEG, s.lon_deg.unwrap() * DEG);
+                (s.id.clone(), [at.0, at.1].map(|m| (10.0 * m).round() as i64))
+            };
+            layout.structures.iter().map(place).collect()
+        };
+        let both = |sock: [i64; 2], tower: [i64; 2]| {
+            vec![("procedural_windsock".to_owned(), sock), ("procedural_beacon_tower".to_owned(), tower)]
+        };
+        const FAR: f64 = 4_000.0;
+        // The windsock's footprint is 6 m along the runway and 4.2 across, and the tower's 6 by 6.
+        let open = kit(&[]);
+        let [sock, tower] = [open[0].1, open[1].1];
+        assert_eq!([sock[1].abs(), tower[1].abs()], [675, 1_650]);
+        assert_eq!(open, both([-7_000, sock[1]], [0, tower[1]]));
+        let side = |sign: f64, from: f64, to: f64| {
+            let (a, b) = (sign * from, sign * to);
+            [-FAR, FAR, a.min(b), a.max(b)]
+        };
+        let [sock_side, tower_side] = [sock[1], tower[1]].map(|across| f64::from(across.signum() as i32));
+
+        // The sea on the side each would have taken: they take the other.
+        for sign in [sock_side, tower_side] {
+            let sea = [piece(&[side(sign, 40.0, FAR)])];
+            let to = |at: [i64; 2]| [at[0], -(sign as i64) * at[1].abs()];
+            assert_eq!(kit(&sea), both(to(sock), to(tower)));
+        }
+        // On both, out to 300 m: farther out, and the windsock's farthest place is 217.5 m, so none.
+        let straits = [piece(&[side(1.0, 40.0, 300.0)]), piece(&[side(-1.0, 40.0, 300.0)])];
+        let found = kit(&straits);
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].0.as_str(), found[0].1[1].abs()), ("procedural_beacon_tower", 3_500));
+        // Everywhere: none.
+        let sea = [-FAR, FAR, -FAR, FAR];
+        assert_eq!(kit(&[piece(&[sea])]), []);
+        // An island in it, as a hole: as without water. And a lake on the island where the tower was.
+        let island = piece(&[sea, [-1_500.0, 1_500.0, -400.0, 400.0]]);
+        assert_eq!(kit(std::slice::from_ref(&island)), open);
+        let across = 0.1 * tower[1] as f64;
+        let lake = piece(&[[-20.0, 20.0, across - 20.0, across + 20.0]]);
+        assert_eq!(kit(&[island, lake]), both(sock, [0, -tower[1]]));
+
+        // A shore as near as may be, and 0.1 m nearer: beyond each, and past its end.
+        for (at, half, i) in [(sock, [3.0, 2.1], 0), (tower, [3.0, 3.0], 1)] {
+            let [along, exact] = [0.1 * at[0] as f64, 0.1 * at[1].abs() as f64];
+            let out = f64::from(at[1].signum() as i32);
+            for (gap, stays) in [(10.1, true), (9.9, false)] {
+                let beyond = piece(&[side(out, exact + half[1] + gap, FAR)]);
+                assert_eq!(kit(&[beyond])[i].1 == at, stays, "{i} beyond, {gap}");
+                let end = along + half[0] + gap;
+                let past = piece(&[[end, end + 30.0, out * exact - 1.0, out * exact + 1.0]]);
+                assert_eq!(kit(&[past])[i].1 == at, stays, "{i} past its end, {gap}");
+            }
+        }
+        // An outline that's no ring is no water.
+        assert_eq!(
+            kit(&[WaterOutline { rings: vec![] }, WaterOutline { rings: vec![vec![(0.7, -1.8)]] }]),
+            open
+        );
+    }
+
     /// Gate 6.3: Procedural placement safety across featured exclusion, settled gating, determinism,
     /// synthetic single-runway, crossing-runway, duplicate-designator parallel strips, displaced
     /// thresholds, hyphenated idents, invalid strips, tight both-sides clearance thresholds,
@@ -2390,7 +2466,7 @@ emission_profile = "hangar"
         for icao in FEATURED_AIRPORT_ICAOS {
             assert!(is_featured_airport(icao));
             let airport = find_airport(icao).expect("featured airport in catalogue");
-            let layout = procedural_kit(&airport, None, &[], true);
+            let layout = procedural_kit(&airport, None, Near::default(), true);
             assert!(
                 layout.structures.iter().all(|s| s.id.starts_with(MAPPED_WINDSOCK)),
                 "nothing is guessed at featured airport {icao} until its Step 6c"
@@ -2403,10 +2479,13 @@ emission_profile = "hangar"
             "TSGL",
             make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27").to_vec(),
         );
-        assert!(procedural_kit(&single, None, &[], false).structures.is_empty(), "unsettled must be empty");
+        assert!(
+            procedural_kit(&single, None, Near::default(), false).structures.is_empty(),
+            "unsettled must be empty"
+        );
 
-        let single_a = procedural_kit(&single, None, &[], true);
-        let single_b = procedural_kit(&single, None, &[], true);
+        let single_a = procedural_kit(&single, None, Near::default(), true);
+        let single_b = procedural_kit(&single, None, Near::default(), true);
         assert_eq!(single_a.structures.len(), 2);
         assert_eq!(single_a.structures[0].lat_deg, single_b.structures[0].lat_deg);
         assert_eq!(single_a.structures[0].lon_deg, single_b.structures[0].lon_deg);
@@ -2432,7 +2511,7 @@ emission_profile = "hangar"
             "ZZ-0001",
             make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2000.0, 45.0, "09", "27").to_vec(),
         );
-        let hyphen_layout = procedural_kit(&hyphen, None, &[], true);
+        let hyphen_layout = procedural_kit(&hyphen, None, Near::default(), true);
         assert_eq!(hyphen_layout.structures.len(), 2);
         hyphen_layout.validate().expect("ZZ-0001 must pass Layout::validate");
         for bad_icao in ["", "-US01", "US01-", "US/01", "ABCDEFGHIJK"] {
@@ -2457,7 +2536,7 @@ emission_profile = "hangar"
             "36",
         ));
         let dup = synthetic_airport("TDUP", dup_rwys);
-        let dup_layout = procedural_kit(&dup, None, &[], true);
+        let dup_layout = procedural_kit(&dup, None, Near::default(), true);
         assert_eq!(dup_layout.structures.len(), 2);
         assert_procedural_clearances(&dup, &dup_layout, None, &[]);
 
@@ -2473,7 +2552,7 @@ emission_profile = "hangar"
         deg_rwys.extend(bad_pair);
         let degenerate = synthetic_airport("TDEG", deg_rwys);
         assert!(
-            procedural_kit(&degenerate, None, &[], true).structures.is_empty(),
+            procedural_kit(&degenerate, None, Near::default(), true).structures.is_empty(),
             "degenerate strip must yield empty layout rather than silently skipping clearance"
         );
 
@@ -2483,7 +2562,7 @@ emission_profile = "hangar"
             make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 3000.0, 45.0, "09", "27").to_vec();
         disp_rwys[0].displaced = Some(600.0);
         let displaced = synthetic_airport("TDSP", disp_rwys);
-        let disp_layout = procedural_kit(&displaced, None, &[], true);
+        let disp_layout = procedural_kit(&displaced, None, Near::default(), true);
         assert_eq!(disp_layout.structures.len(), 2);
         let rf_disp = RunwayFrame::from_catalogue(&displaced, "09", "27").unwrap();
         let (disp_ws_along, _) = rf_disp.project_geodetic(
@@ -2501,7 +2580,7 @@ emission_profile = "hangar"
             make_runway_pair(40.0 * DEG, -105.0 * DEG, 90.0, 2400.0, 45.0, "09", "27").to_vec();
         crossing_rwys.extend(make_runway_pair(40.0 * DEG, -105.0 * DEG, 180.0, 1800.0, 45.0, "18", "36"));
         let crossing = synthetic_airport("TXRW", crossing_rwys);
-        let cross_layout = procedural_kit(&crossing, None, &[], true);
+        let cross_layout = procedural_kit(&crossing, None, Near::default(), true);
         assert_eq!(cross_layout.structures.len(), 2);
         assert_procedural_clearances(&crossing, &cross_layout, None, &[]);
 
@@ -2517,7 +2596,7 @@ emission_profile = "hangar"
             BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, 79.1, 89.1) },
             BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, -89.1, -79.1) },
         ];
-        let ws_bld_tight_out = procedural_kit(&single, None, &ws_bld_tight, true);
+        let ws_bld_tight_out = procedural_kit(&single, None, Near::buildings(&ws_bld_tight), true);
         assert!(!at_preferred(&ws_bld_tight_out.structures[0], -700.0, 67.5), "ws must shift at 9.5 m bld");
         assert_procedural_clearances(&single, &ws_bld_tight_out, None, &ws_bld_tight);
 
@@ -2525,7 +2604,7 @@ emission_profile = "hangar"
             BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, 80.1, 90.1) },
             BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, -90.1, -80.1) },
         ];
-        let ws_bld_clear_out = procedural_kit(&single, None, &ws_bld_clear, true);
+        let ws_bld_clear_out = procedural_kit(&single, None, Near::buildings(&ws_bld_clear), true);
         assert!(at_preferred(&ws_bld_clear_out.structures[0], -700.0, 67.5), "ws must hold at 10.5 m bld");
 
         // 4b. Beacon building clearance (10.0 m): block BOTH sides at 9.5 m (shifts) vs 10.5 m (holds).
@@ -2534,7 +2613,7 @@ emission_profile = "hangar"
             BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, 177.5, 187.5) },
             BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, -187.5, -177.5) },
         ];
-        let bc_bld_tight_out = procedural_kit(&single, None, &bc_bld_tight, true);
+        let bc_bld_tight_out = procedural_kit(&single, None, Near::buildings(&bc_bld_tight), true);
         assert!(!at_preferred(&bc_bld_tight_out.structures[1], 0.0, 165.0), "bc must shift at 9.5 m bld");
         assert_procedural_clearances(&single, &bc_bld_tight_out, None, &bc_bld_tight);
 
@@ -2542,7 +2621,7 @@ emission_profile = "hangar"
             BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, 178.5, 188.5) },
             BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, -188.5, -178.5) },
         ];
-        let bc_bld_clear_out = procedural_kit(&single, None, &bc_bld_clear, true);
+        let bc_bld_clear_out = procedural_kit(&single, None, Near::buildings(&bc_bld_clear), true);
         assert!(at_preferred(&bc_bld_clear_out.structures[1], 0.0, 165.0), "bc must hold at 10.5 m bld");
 
         // 4c. Windsock runway strip + shoulder (20.0 m + 3.0 m): parallel runways on BOTH sides.
@@ -2555,7 +2634,7 @@ emission_profile = "hangar"
         ws_rwy_tight_rwys.extend(make_parallel_rwy(112.1, "09R", "27L")); // strip edge 89.1 -> 19.5 m
         ws_rwy_tight_rwys.extend(make_parallel_rwy(-112.1, "09L", "27R"));
         let ws_rwy_tight = synthetic_airport("TWRT", ws_rwy_tight_rwys);
-        let ws_rwy_tight_out = procedural_kit(&ws_rwy_tight, None, &[], true);
+        let ws_rwy_tight_out = procedural_kit(&ws_rwy_tight, None, Near::default(), true);
         assert!(
             !at_preferred(&ws_rwy_tight_out.structures[0], -700.0, 67.5),
             "ws must shift at 19.5 m strip clearance (incl. 3.0 m shoulder)"
@@ -2567,7 +2646,7 @@ emission_profile = "hangar"
         ws_rwy_clear_rwys.extend(make_parallel_rwy(113.1, "09R", "27L")); // strip edge 90.1 -> 20.5 m
         ws_rwy_clear_rwys.extend(make_parallel_rwy(-113.1, "09L", "27R"));
         let ws_rwy_clear = synthetic_airport("TWRC", ws_rwy_clear_rwys);
-        let ws_rwy_clear_out = procedural_kit(&ws_rwy_clear, None, &[], true);
+        let ws_rwy_clear_out = procedural_kit(&ws_rwy_clear, None, Near::default(), true);
         assert!(
             at_preferred(&ws_rwy_clear_out.structures[0], -700.0, 67.5),
             "ws must hold at 20.5 m strip clearance"
@@ -2579,7 +2658,7 @@ emission_profile = "hangar"
         bc_cl_tight_rwys.extend(make_parallel_rwy(12.5, "09R", "27L")); // cl 149.5 m from 162.0
         bc_cl_tight_rwys.extend(make_parallel_rwy(-12.5, "09L", "27R"));
         let bc_cl_tight = synthetic_airport("TBCT", bc_cl_tight_rwys);
-        let bc_cl_tight_out = procedural_kit(&bc_cl_tight, None, &[], true);
+        let bc_cl_tight_out = procedural_kit(&bc_cl_tight, None, Near::default(), true);
         assert!(
             !at_preferred(&bc_cl_tight_out.structures[1], 0.0, 165.0),
             "beacon must shift at 149.5 m centerline clearance"
@@ -2591,7 +2670,7 @@ emission_profile = "hangar"
         bc_cl_clear_rwys.extend(make_parallel_rwy(11.5, "09R", "27L")); // cl 150.5 m from 162.0
         bc_cl_clear_rwys.extend(make_parallel_rwy(-11.5, "09L", "27R"));
         let bc_cl_clear = synthetic_airport("TBCC", bc_cl_clear_rwys);
-        let bc_cl_clear_out = procedural_kit(&bc_cl_clear, None, &[], true);
+        let bc_cl_clear_out = procedural_kit(&bc_cl_clear, None, Near::default(), true);
         assert!(
             at_preferred(&bc_cl_clear_out.structures[1], 0.0, 165.0),
             "beacon must hold at 150.5 m centerline clearance"
@@ -2615,7 +2694,8 @@ emission_profile = "hangar"
         };
         let ws_twy_tight = make_twy_pair(101.1, 24.0); // edge 89.1 -> 19.5 m from 69.6
         let ws_twy_tight_pav = PavementObstacles { taxiways: &ws_twy_tight, aprons: &[] };
-        let ws_twy_tight_out = procedural_kit_with_obstacles(&single, Some(ws_twy_tight_pav), &[], true);
+        let ws_twy_tight_out =
+            procedural_kit_with_obstacles(&single, Some(ws_twy_tight_pav), Near::default(), true);
         assert!(
             !at_preferred(&ws_twy_tight_out.structures[0], -700.0, 67.5),
             "ws must shift at 19.5 m taxiway edge clearance"
@@ -2624,7 +2704,8 @@ emission_profile = "hangar"
 
         let ws_twy_clear = make_twy_pair(102.1, 24.0); // edge 90.1 -> 20.5 m from 69.6
         let ws_twy_clear_pav = PavementObstacles { taxiways: &ws_twy_clear, aprons: &[] };
-        let ws_twy_clear_out = procedural_kit_with_obstacles(&single, Some(ws_twy_clear_pav), &[], true);
+        let ws_twy_clear_out =
+            procedural_kit_with_obstacles(&single, Some(ws_twy_clear_pav), Near::default(), true);
         assert!(
             at_preferred(&ws_twy_clear_out.structures[0], -700.0, 67.5),
             "ws must hold at 20.5 m taxiway edge clearance"
@@ -2632,7 +2713,8 @@ emission_profile = "hangar"
 
         let bc_twy_tight = make_twy_pair(204.5, 24.0); // edge 192.5 -> 24.5 m from 168.0
         let bc_twy_tight_pav = PavementObstacles { taxiways: &bc_twy_tight, aprons: &[] };
-        let bc_twy_tight_out = procedural_kit_with_obstacles(&single, Some(bc_twy_tight_pav), &[], true);
+        let bc_twy_tight_out =
+            procedural_kit_with_obstacles(&single, Some(bc_twy_tight_pav), Near::default(), true);
         assert!(
             !at_preferred(&bc_twy_tight_out.structures[1], 0.0, 165.0),
             "beacon must shift at 24.5 m taxiway edge clearance"
@@ -2641,7 +2723,8 @@ emission_profile = "hangar"
 
         let bc_twy_clear = make_twy_pair(205.5, 24.0); // edge 193.5 -> 25.5 m from 168.0
         let bc_twy_clear_pav = PavementObstacles { taxiways: &bc_twy_clear, aprons: &[] };
-        let bc_twy_clear_out = procedural_kit_with_obstacles(&single, Some(bc_twy_clear_pav), &[], true);
+        let bc_twy_clear_out =
+            procedural_kit_with_obstacles(&single, Some(bc_twy_clear_pav), Near::default(), true);
         assert!(
             at_preferred(&bc_twy_clear_out.structures[1], 0.0, 165.0),
             "beacon must hold at 25.5 m taxiway edge clearance"
@@ -2651,7 +2734,7 @@ emission_profile = "hangar"
         //     side is open -> must choose the open side.
         let ws_plus_tight =
             vec![BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, 84.6, 94.6) }];
-        let ws_plus_out = procedural_kit(&single, None, &ws_plus_tight, true);
+        let ws_plus_out = procedural_kit(&single, None, Near::buildings(&ws_plus_tight), true);
         let (_, c_neg) = rf_single.project_geodetic(
             ws_plus_out.structures[0].lat_deg.unwrap() * DEG,
             ws_plus_out.structures[0].lon_deg.unwrap() * DEG,
@@ -2659,7 +2742,7 @@ emission_profile = "hangar"
         assert!(c_neg < 0.0, "must choose open - side over constrained + side, got {c_neg:.1}");
         let ws_minus_tight =
             vec![BuildingFootprint { ring: box_ring(&rf_single, -705.0, -695.0, -94.6, -84.6) }];
-        let ws_minus_out = procedural_kit(&single, None, &ws_minus_tight, true);
+        let ws_minus_out = procedural_kit(&single, None, Near::buildings(&ws_minus_tight), true);
         let (_, c_pos) = rf_single.project_geodetic(
             ws_minus_out.structures[0].lat_deg.unwrap() * DEG,
             ws_minus_out.structures[0].lon_deg.unwrap() * DEG,
@@ -2667,7 +2750,7 @@ emission_profile = "hangar"
         assert!(c_pos > 0.0, "must choose open + side over constrained - side, got {c_pos:.1}");
 
         let bc_plus_tight = vec![BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, 183.0, 193.0) }];
-        let bc_plus_out = procedural_kit(&single, None, &bc_plus_tight, true);
+        let bc_plus_out = procedural_kit(&single, None, Near::buildings(&bc_plus_tight), true);
         let (_, bc_c_neg) = rf_single.project_geodetic(
             bc_plus_out.structures[1].lat_deg.unwrap() * DEG,
             bc_plus_out.structures[1].lon_deg.unwrap() * DEG,
@@ -2675,7 +2758,7 @@ emission_profile = "hangar"
         assert!(bc_c_neg < 0.0, "beacon must choose open - side over constrained + side, got {bc_c_neg:.1}");
         let bc_minus_tight =
             vec![BuildingFootprint { ring: box_ring(&rf_single, -5.0, 5.0, -193.0, -183.0) }];
-        let bc_minus_out = procedural_kit(&single, None, &bc_minus_tight, true);
+        let bc_minus_out = procedural_kit(&single, None, Near::buildings(&bc_minus_tight), true);
         let (_, bc_c_pos) = rf_single.project_geodetic(
             bc_minus_out.structures[1].lat_deg.unwrap() * DEG,
             bc_minus_out.structures[1].lon_deg.unwrap() * DEG,
@@ -2700,7 +2783,7 @@ emission_profile = "hangar"
             // Block beacon's (-150, -165) and (-150, -200) so it tries (-150, +165) first.
             BuildingFootprint { ring: box_ring(&rf_short, -160.0, -140.0, -220.0, -155.0) },
         ];
-        let pair_out = procedural_kit(&short, None, &pair_blds, true);
+        let pair_out = procedural_kit(&short, None, Near::buildings(&pair_blds), true);
         assert_eq!(pair_out.structures.len(), 2);
         let (pws_a, pws_c) = rf_short.project_geodetic(
             pair_out.structures[0].lat_deg.unwrap() * DEG,
@@ -2731,7 +2814,7 @@ emission_profile = "hangar"
             ],
         };
         let crowded_pav = PavementObstacles { taxiways: &[], aprons: &[giant_apron] };
-        let crowded = procedural_kit_with_obstacles(&single, Some(crowded_pav), &[], true);
+        let crowded = procedural_kit_with_obstacles(&single, Some(crowded_pav), Near::default(), true);
         assert!(crowded.structures.is_empty(), "crowded airport must skip cleanly without panicking");
 
         // 6. Real multi-runway geometry checks across all 6 table airports (cloned under non-featured ICAOs).
@@ -2742,7 +2825,7 @@ emission_profile = "hangar"
             let mut cloned = find_airport(icao).expect("table airport");
             cloned.icao = format!("T{idx:03}");
             let pav_ref = if *icao == "KJAC" { kjac_pav.as_ref() } else { None };
-            let layout = procedural_kit(&cloned, pav_ref, &[], true);
+            let layout = procedural_kit(&cloned, pav_ref, Near::default(), true);
             assert!(
                 !layout.structures.is_empty(),
                 "expected at least one procedural fixture on {icao} geometry"

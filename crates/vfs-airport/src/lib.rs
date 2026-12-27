@@ -32,9 +32,9 @@ pub use geometry::{
 };
 pub use kit::{
     BuildingFootprint, EmissionProfile, FEATURED_AIRPORT_ICAOS, KJAC_LAYOUT_TOML, KitError, Layout,
-    LayoutCatalogueDelta, MAPPED_WINDSOCK, PavementObstacles, PlacedStructure, RunwayFrame, RunwaySpec,
-    StructureFootprint, StructureSpec, is_featured_airport, layout_for, model_to_ecef_rotation, place_kit,
-    place_kjac_kit, procedural_kit, procedural_kit_with_obstacles, resolve_kit_glb_for_schema,
+    LayoutCatalogueDelta, MAPPED_WINDSOCK, Near, PavementObstacles, PlacedStructure, RunwayFrame, RunwaySpec,
+    StructureFootprint, StructureSpec, WaterOutline, is_featured_airport, layout_for, model_to_ecef_rotation,
+    place_kit, place_kjac_kit, procedural_kit, procedural_kit_with_obstacles, resolve_kit_glb_for_schema,
     resolve_kit_glb_path,
 };
 
