@@ -21,6 +21,7 @@ wgpu.workspace = true
 
 [dev-dependencies]
 png.workspace = true
+vfs-world = { workspace = true, features = ["without-dry-ground"] }
 
 [lints]
 workspace = true
