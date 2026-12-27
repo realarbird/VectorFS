@@ -4,6 +4,7 @@ use vfs_core::math::{Vec3, add, cross, mat_vec, scale, sub};
 
 use super::super::evaluate::{Commands, Downwash};
 use super::super::explore7::with_air;
+use super::super::flight::{AddedYaw, with_added_yaw};
 use super::super::gate_h::{FULL_FUEL, LIGHT_FUEL};
 use super::super::geometry::{FIN, TAIL, WING};
 use super::super::rotary::{at_the_tunnels_scale, held_in_sideslip};
@@ -797,6 +798,96 @@ fn the_balance_with_a_gap_closed() {
             }
         }
     }
+}
+
+/// Faded in from α 20 to 25°.
+fn faded(alpha: f64) -> f64 {
+    ((alpha / DEG - 20.0) / 5.0).clamp(0.0, 1.0)
+}
+
+/// S and W of the note, by hand and not a model: C_n added at α, a sideslip and Ω b/2V.
+fn the_grip(alpha: f64, beta: f64, _: f64) -> f64 {
+    faded(alpha) * 0.0021 * beta / DEG
+}
+
+fn against_the_turn(alpha: f64, _: f64, turn: f64) -> f64 {
+    -faded(alpha) * 0.028 * (turn / 0.3).clamp(-1.0, 1.0)
+}
+
+const ADDED: [(&str, Option<AddedYaw>); 3] = [
+    ("as it is", None),
+    ("S, the grip on the sideslip", Some(the_grip)),
+    ("W, the wing's yaw taken back", Some(against_the_turn)),
+];
+
+/// The note's S and W: H's six two-turn flights, the straight stall and P1, with each.
+#[test]
+#[ignore = "entry H, a straight stall and P1 with a yaw added by hand, a diagnosis: by hand, in release, once"]
+fn the_spins_with_a_yaw_added() {
+    use super::super::gate7::{Model, flights};
+    use super::super::gate7r1::{fly, summary};
+    let (base, env) = (the_harness(), env());
+    println!(
+        "Rates, the sideslip and the turn are positive its way. β under 0 is wind from outside the turn."
+    );
+    let mut rows = vec![];
+    for (name, yaw) in ADDED {
+        println!("\n==== {name}");
+        for fuel in [TWO_ABOARD_FUEL, LIGHT_FUEL, FULL_FUEL] {
+            let h = loaded(&base, fuel);
+            for (to, side) in [("left", -1.0), ("right", 1.0)] {
+                let id = format!("2 turns, {fuel:.0} kg, {to}");
+                match with_added_yaw(yaw, || h_seen(&h, &env, (fuel, side), &mut |_, _, _, _| {})) {
+                    Ok(f) => {
+                        println!("  {id}: the most skid {:+.1}°; {}", f.skid, f.said());
+                        rows.push((format!("{id}, {name}"), f.rows));
+                    }
+                    Err(e) => println!("  {id}: no result: {e}"),
+                }
+            }
+        }
+        for spec in flights().iter().filter(|s| ["S1", "P1"].contains(&s.id)) {
+            let r = with_added_yaw(yaw, || fly(&base, &env, Model::Strips, spec));
+            print!("{}", summary(&r));
+            rows.push((format!("{}, {name}", spec.id), r.base.history));
+        }
+    }
+    for (id, rows) in rows {
+        println!("\n== {id} ==");
+        rows.iter().for_each(|l| println!("{l}"));
+    }
+}
+
+/// S turns the nose into the wind and W out of the turn, both the same to either side, and neither adds
+/// anything under α 20° or to a harness outside its call.
+#[test]
+fn the_added_yaws_are_the_note_s() {
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-12;
+    assert!(near(the_grip(25.0 * DEG, 10.0 * DEG, 0.0), 0.021));
+    assert!(near(the_grip(22.5 * DEG, -10.0 * DEG, 0.0), -0.0105));
+    assert!(near(against_the_turn(40.0 * DEG, 0.0, 0.6), -0.028));
+    assert!(near(against_the_turn(40.0 * DEG, 0.0, -0.15), 0.014));
+    assert!(the_grip(20.0 * DEG, 1.0, 0.0) == 0.0 && against_the_turn(20.0 * DEG, 0.0, 1.0) == 0.0);
+
+    let (base, env) = (the_harness(), env());
+    let h = loaded(&base, LIGHT_FUEL);
+    let (flight, c, _) =
+        trim_strips(&h, &env, &condition(70.0, LIGHT_FUEL, 0.0), 0.0, &mut h.scratch()).expect("trims");
+    let s = with_air(&flight.state, 35.0, 0.6, 0.2, [2.0, 0.0, 1.5]);
+    let moment = |yaw| {
+        with_added_yaw(yaw, || {
+            h.forces(&env, &s, &c, Downwash::Instant, &mut h.scratch()).expect("evaluates").0.moment
+        })
+    };
+    let plain = moment(None);
+    let air = Air::at(&h, &env, &s, &c, Downwash::Instant);
+    for yaw in [the_grip as AddedYaw, against_the_turn] {
+        let added = sub(moment(Some(yaw)), plain);
+        let turn = (2.0 * 0.6f64.cos() * 0.2f64.cos() + 1.5 * 0.6f64.sin() * 0.2f64.cos()) * air.span / 70.0;
+        assert!(added[0] == 0.0 && added[1] == 0.0);
+        assert!((added[2] / (air.qs * air.span) - yaw(0.6, 0.2, turn)).abs() < 1e-6, "{added:?}");
+    }
+    assert_eq!(moment(None), plain);
 }
 
 /// The parts add up to the whole, and a state's own steady turn is found from a wrong guess.

@@ -97,15 +97,17 @@ enum At {
 
 /// What a flight came to: whether it spins as the recovery starts, its line, the state at the end of
 /// each turn and the rows.
-struct Flown {
-    spins: bool,
+pub(super) struct Flown {
+    pub(super) spins: bool,
     stop: Option<f64>,
     text: String,
-    rows: Vec<String>,
+    pub(super) rows: Vec<String>,
+    /// The most wind from outside the turn while full controls are held, °: the least β its way.
+    pub(super) skid: f64,
 }
 
 impl Flown {
-    fn said(&self) -> String {
+    pub(super) fn said(&self) -> String {
         let stop = self.stop.map_or("never".to_owned(), |t| format!("{t:.2}"));
         format!("{}; stops in {stop}; {}", if self.spins { "SPINS" } else { "doesn't spin" }, self.text)
     }
@@ -143,8 +145,8 @@ pub(super) fn h_seen(
     env: &EnvironmentSnapshot,
     (fuel, side): (f64, f64),
     see: &mut dyn FnMut(&Flight, &Controls, &Sample, f64),
-) -> Result<(), FlightError> {
-    enter_seen(h, env, &ENTRIES[0], (fuel, side, 2.0), see).map(|_| ())
+) -> Result<Flown, FlightError> {
+    enter_seen(h, env, &ENTRIES[0], (fuel, side, 2.0), see)
 }
 
 fn enter_seen(
@@ -164,7 +166,7 @@ fn enter_seen(
     // The turns since the first recovery action, a tick each.
     let mut out_turns: Vec<f64> = vec![0.0];
     let (mut spins, mut before, mut stop) = (false, String::new(), None);
-    let (mut ends, mut rows) = (String::new(), vec![]);
+    let (mut ends, mut rows, mut skid) = (String::new(), vec![], f64::INFINITY);
     let mut k: u64 = 0;
     loop {
         let t = k as f64 * PHYSICS_DT;
@@ -194,6 +196,7 @@ fn enter_seen(
                     started = Some(full);
                 }
                 if full >= -1e-9 {
+                    skid = skid.min(side * x.beta / DEG);
                     let was = held;
                     held += side * x.turn * PHYSICS_DT / one_turn;
                     if held.floor() > was.floor() && held >= 1.0 {
@@ -228,7 +231,7 @@ fn enter_seen(
         if done {
             see(&engine.flight, &c, &x, f64::INFINITY);
             let text = format!("{before}; at the end {}{ends}", state(&x, side));
-            return Ok(Flown { spins, stop, text, rows });
+            return Ok(Flown { spins, stop, text, rows, skid });
         }
         let bank_hold = (-K_PHI * x.phi - K_P * x.p).clamp(-1.0, 1.0);
         let beta_hold = (K_BETA * x.beta).clamp(-1.0, 1.0);
@@ -311,7 +314,7 @@ fn gate_7_s(h: &Harness, env: &EnvironmentSnapshot, fuel: f64, side: f64, turns:
     let held = r.base.spin.as_ref().map_or(f64::NAN, |s| s.turns);
     let error = r.base.error.map_or(String::new(), |e| format!("; {e}"));
     let stop = r.base.spin.as_ref().and_then(|s| s.turns_to_stop);
-    Flown { spins, stop, text: format!("{held:.2} turns held; {last}{error}"), rows }
+    Flown { spins, stop, text: format!("{held:.2} turns held; {last}{error}"), rows, skid: f64::NAN }
 }
 
 #[test]

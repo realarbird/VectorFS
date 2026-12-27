@@ -57,6 +57,8 @@ thread_local! {
     static STAGES: RefCell<Option<Vec<StageMemory>>> = const { RefCell::new(None) };
     /// Gate H item 10: the stages' force is the legacy's whole, `evaluate_forces_legacy_view`.
     static LEGACY_FORCES: Cell<bool> = const { Cell::new(false) };
+    /// A yaw added by hand (docs/design/m7-why-it-skids.md, S and W).
+    static ADDED_YAW: Cell<Option<AddedYaw>> = const { Cell::new(None) };
     /// Step 5's gate S3: what shadows the flight, called after each accepted tick.
     static SHADOW: RefCell<Option<Shadow>> = const { RefCell::new(None) };
     /// The reported tick cost: when set, the time spent in the strips' evaluations and targets.
@@ -65,6 +67,17 @@ thread_local! {
 
 /// The flight a tick started from, its controls and the flight it accepted.
 pub(crate) type Shadow = Box<dyn FnMut(&Flight, &Controls, &Flight)>;
+
+/// C_n from α, the sideslip and Ω b/2V about the wind.
+pub(crate) type AddedYaw = fn(f64, f64, f64) -> f64;
+
+/// Runs `f` with `yaw` added to every force this thread's harnesses work out.
+pub(crate) fn with_added_yaw<R>(yaw: Option<AddedYaw>, f: impl FnOnce() -> R) -> R {
+    ADDED_YAW.with(|c| c.set(yaw));
+    let r = f();
+    ADDED_YAW.with(|c| c.set(None));
+    r
+}
 
 /// Runs `f` with `shadow` called after every tick the harness accepts.
 pub(crate) fn shadowed<R>(shadow: Shadow, f: impl FnOnce() -> R) -> R {
@@ -336,6 +349,15 @@ impl Harness {
         let moment = sub(out.moment, cross(f.cg, out.force));
         f.force = add(f.force, out.force);
         f.moment = add(f.moment, moment);
+        if let Some(yaw) = ADDED_YAW.with(Cell::get)
+            && f.tas > 0.0
+        {
+            let turn = dot(input.rates, input.velocity) / f.tas * self.a.wing_span / (2.0 * f.tas);
+            let c_n = yaw(f.alpha, f.beta, turn);
+            if c_n != 0.0 {
+                f.moment[2] += c_n * f.dynamic_pressure * self.a.wing_area * self.a.wing_span;
+            }
+        }
         f.stall = out.warning;
         if !f.force.iter().chain(&f.moment).all(|v| v.is_finite()) || !f.stall.is_finite() {
             return Err(FlightError::Sim(SimError::NonFinite("strip flight forces")));
