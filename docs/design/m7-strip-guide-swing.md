@@ -39,3 +39,11 @@ The line only changes the gain under 65 kt of indicated airspeed, and the approa
 4. **The straight line makes the guide's slowest swing die away faster at 55 kt,** and changes nothing from 65 kt up.
 5. **The four approaches are the same to the last bit with the line and without.** None goes under 75 kt.
 6. At least one of the four still fails by its airspeed, by no more than 1.5 kt over the 5.
+
+## Run 308 is void
+
+**The check on the track's row failed in 4 of 20 cases,** at 55 and 57.5 kt: 0.056 to 0.074 for a unit of yaw rate, where I'd set 0.05. So nothing in run 308 counts.
+
+**It was my program and not the airplane.** The note's formula has the bank in it. The matrices count roll and yaw about the airplane's own axes, and I'd subtracted sin α times that roll. With the nose 14° up a yaw about the airplane's own axis banks it too, by tan α, and that part was missing. It's worth sin α × tan α = 0.062 at 55 kt.
+
+**Run 309** is the same program with the bank as the sensor gives it. The check, the limit and my expectations stay as they are. I've seen 308's table, so 309's result isn't a surprise any more, but the change comes from the formula written before it.
