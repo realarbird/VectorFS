@@ -1,8 +1,8 @@
 # M8: the ground beside runways is lumpy where the elevation data is noisy
 
-By the lead, 27 December 2026. **Status: a survey, and no decision. Nothing is coded.**
+By the lead, 27 December 2026. **Status: surveyed and looked at. Left as it is for now. Nothing is coded.**
 
-**In short:** at Haneda the grass by the runways has hills several meters high that aren't there. The elevation tiles are noisy, and most big airports outside the United States and Europe have it. **What an airplane rolls on isn't affected:** runways, taxiways and aprons lie on the runways' own planes. It's the bare ground between them that looks wrong, and that a player who leaves the pavement would feel.
+**In short:** at Haneda the grass by the runways has hills several meters high that aren't there. The elevation tiles are noisy, and most big airports outside the United States and Europe have it. **What an airplane rolls on isn't affected:** runways, taxiways and aprons lie on the runways' own planes. It's the bare ground between them, which a player who leaves the pavement would feel. **By eye it's mild:** at three of the worst airports by these numbers it looks like gently rolling grass.
 
 ## What's there today
 
@@ -33,8 +33,14 @@ By the lead, 27 December 2026. **Status: a survey, and no decision. Nothing is c
 | --- | --- | --- | --- |
 | A | Smooth the bare ground within about 600 m of a runway, fading out beyond, only where the data is noisy | Keeps real slopes and lies at the data's own level | Needs the neighboring tiles, and a measure of "noisy" that never touches a good airport |
 | B | Carry the runways' planes farther out, as the taxiways have them | Simple, and it's in the code already | Wrong where the ground really falls away: an apron below its runway, a runway on a bank |
-| C | Leave it | No old recording is refused | It looks wrong at most airports of three continents |
+| C | Leave it | No old recording is refused | The lumps stay, mild as they look |
 
-**I lean to A.** It changes the ground's identity at the airports it touches, so old recordings there wouldn't replay. It has to wait for what's in flight in the same files: the false pits (with Antigravity), the far north, and the ground below sea level.
+## The pictures, 27 December
 
-**Not known yet:** what it looks like at a typical bad airport from the cockpit. The next step is pictures at three of them, before any plan.
+Guadalajara (62.6% of the strip too steep), Huambo (46.1%) and Kathmandu (79.0%, the worst of these), by day and by night: from the air beside the runway, on final at 42 m, on the runway and standing in the grass 170 m from it. The build is `vectorfs-socks`, the scenery's candidate.
+
+- **From the air and on final** the lumps can hardly be told from real ground. Before Guadalajara's threshold there's a low rise that isn't there.
+- **On the runway** the grass on either side rises and falls by a few meters at Kathmandu and Huambo. It looks like a runway in rolling country.
+- **In the grass** the ground is uneven and nothing more.
+
+**So C, for now.** I'd leaned to A from the numbers alone, and wrote that it looks wrong at most airports of three continents. The pictures don't bear that out. A would refuse old recordings at every airport it touches, and it's work in files where three other changes are waiting. **Come back to it** if a player complains, or for Haneda, whose hills beside 34L (−24 to +23 m in the raw data) started this and are worse than any of the three.
