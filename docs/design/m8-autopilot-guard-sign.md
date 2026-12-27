@@ -1,6 +1,6 @@
 # M8: a sign for when the altitude hold can't hold
 
-Status: built, 26 December 2026, and flown again on the finished NAV and APR on 27 December with the same numbers. The full verify is still to run. The plan is from 25 December, read by the lead with no changes. Antigravity suggested the sign when approving the altitude hold (bus `7c4366cb`), and it blocks nothing. It's
+Status, 27 December 2026: built on 26 December, and flown again on the finished NAV and APR with the same numbers. Gates 1 and 3 fail as first written, and in the lead's new words too. The rule is about to change for it (the lead's second ruling, below). The code isn't on the branch yet, and the full verify is still to run. The plan is from 25 December, read by the lead with no changes. Antigravity suggested the sign when approving the altitude hold (bus `7c4366cb`), and it blocks nothing. It's
 its own item, after NAV and APR, and isn't in their commits.
 
 ## The problem
@@ -93,3 +93,50 @@ It shows only on the autopilot's own display in the cockpit. The outside view ha
 - The last sentence is a new demand.
 
 Gates 2 and 4 aren't flown again for this, since the rule doesn't change.
+
+## As run in the new words, 27 December: both fail
+
+The rule as built, called A here. Nothing of it was changed for this.
+
+**Gate 1: 4 frames without cause.** The 15 flights and every climb and case never light it. The one flight that doesn't hold its altitude is lit for 184.55 s, and **4 frames of it (0.067 s, at 171.58 to 171.63 s) have no cause by the second sum:** they come 2.02 to 2.07 s after the last one. It's M7GroundWind, which no player flies yet, and none of the 8 flights on the players' airplane ever lights it.
+
+- In still air, and in every gust on the players' airplane, the two sums are within 0.001° of each other. In M7GroundWind's gusts they're 0.09° apart (rms) and 0.40° at most while the autopilot is on.
+- **What I think it is:** the second sum took the gust of the tick just flown, and the sensors read the next tick's. So the two were about different moments.
+
+**Gate 3: it's lit again on the way back.** Lit 60 ft low, of 300 allowed. Out at 65.0 s, 487 ft low, 2.0 s after the last line of the table was so. **Then lit once more from 81.4 to 88.0 s, 300 to 231 ft low.** There it's climbing back at about 650 ft/min at 69 kt: ALT asks for 787, full power doesn't give that, and the wing settles at 7.3°.
+
+**Three rules worked out on paper** from the same flights, frame by frame:
+
+| | From 3,000 ft | From 6,000 ft | From 9,000 ft | Gate 2 | The gusty flight |
+| --- | --- | --- | --- | --- | --- |
+| **A,** as built | again for 6.6 s | again for 36.7 s | lit on to 80 ft low | 2.0 s | 185 s, 6 times |
+| **B,** on over 7.6°, out under 7.3° | once | again for 32.5 s | lit on to 80 ft low | 3.75 s, of 3 | 176 s, 6 times |
+| **C,** on ALT "held back" doesn't count while it comes back at 100 ft/min or more | once | once | once | 2.0 s | 127 s, 9 times |
+
+## The lead's second ruling of 27 December: rule C, and the second sum mended
+
+**Written down and committed before the rule was changed or anything flown by it.**
+
+**The rule is C.** The table's first line becomes: the angle is over 7.3° and a climb is wanted, which on ALT is more than 50 ft low **and not coming back at 100 ft a minute or more.** The words of gates 1 and 3 stay as they are above. All four gates are flown again.
+
+**The second sum** takes the gust of the tick that the sensors read. That's the tick flown next from the same moment, so it's read from the flight after that tick. It's still the flight's own path and air, and never the sensors' angle. It also has C's condition, by the path's own climb.
+
+- **It has to be shown that this was the reason:** in M7GroundWind's gusts the two sums have to come to within about 0.001°, as in still air. If they don't, the work stops there and the lead is told.
+- The gate stays at none. "Within 2.1 s before" isn't taken.
+
+**Gate 3, fresh flights.** 3,000, 6,000 and 9,000 ft were used to choose C, so they don't test it any more. The same words, judged, on both models: **from 4,500 and 7,500 ft at full weight, and from 3,000 ft at the lightest weight a player's airplane gets.** That's 1,027 kg, a tenth of the fuel left: the window has no setting for the people and bags. The same flight at a fifth under full weight, 926 kg, is flown and written down, not judged.
+
+**Gate 3b, C's weak case: coming back on speed alone.** ALT, 300 ft low, 90 kt, throttle closed, still air, both models. It passes if the sign is lit within 3 s of the first moment when the angle is over 7.3° and the climb is under 100 ft/min, and before it's 50 ft under its highest point. A's time is written beside it.
+
+**What I expect,** from a rough model of the airplane as a point (it has 3,000 ft at 21 s and 63 ft low, where 18 s and 60 ft were flown):
+
+| Flight | Expected |
+| --- | --- |
+| Gate 1 | 0 frames without cause, the two sums within 0.001°, lit for about 127 s in 9 spells |
+| Gates 2 and 4 | the same numbers as before, since C changes only ALT |
+| 3, from 3,000, 4,500 and 7,500 ft | lit about 60 ft low; out about 62 s after it began, 510 to 540 ft low; not again |
+| 3, 1,027 kg | lit about 60 ft low, 4 kt slower; out about 530 ft low; not again. A would come on again |
+| 3, 926 kg | **the autopilot lets go at idle** within a few seconds of the sign, by its lowest airspeed of 50.5 kt. The guard goes by the angle, and at this weight 10° is only 55 kt |
+| 3b | lit about 2 s after the first moment, no more than 5 ft under its highest point. A comes on some 2 s sooner, still climbing |
+
+**Planted bugs, all of them again,** and one more: C's condition left out (gate 3).
