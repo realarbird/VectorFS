@@ -88,7 +88,7 @@ const RUDDER: [(f64, [f64; 3], [f64; 3]); 8] = [
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Held {
     axial: f64,
-    side: f64,
+    pub(super) side: f64,
     normal: f64,
     pub(super) moment: Vec3,
     pub(super) yaw: [f64; 4],
@@ -130,14 +130,37 @@ pub(super) fn held_beside(
     commands: Commands,
     sc: &mut Scratch,
 ) -> Result<Held, Failure> {
+    let (sin, cos) = (vfs_core::fdlibm::oracle::sin(alpha), vfs_core::fdlibm::oracle::cos(alpha));
+    held_along(h, [cos, side, sin], [cos, 0.0, sin], rate, commands, sc)
+}
+
+/// [`held`] at a sideslip, turning about the wind itself: + is wind from the right.
+pub(super) fn held_in_sideslip(
+    h: &Harness,
+    [alpha, beta]: [f64; 2],
+    rate: f64,
+    commands: Commands,
+    sc: &mut Scratch,
+) -> Result<Held, Failure> {
+    use vfs_core::fdlibm::oracle::{cos, sin};
+    let wind = [cos(alpha) * cos(beta), sin(beta), sin(alpha) * cos(beta)];
+    held_along(h, wind, wind, rate, commands, sc)
+}
+
+fn held_along(
+    h: &Harness,
+    velocity: Vec3,
+    along: Vec3,
+    rate: f64,
+    commands: Commands,
+    sc: &mut Scratch,
+) -> Result<Held, Failure> {
     const SPEED: f64 = 25.0;
     const DENSITY: f64 = 1.225;
-    let (sin, cos) = (vfs_core::fdlibm::oracle::sin(alpha), vfs_core::fdlibm::oracle::cos(alpha));
-    let along = [cos, 0.0, sin];
     let center = [h.p.reference.mean_point[0], 0.0, 0.0];
     let input = Input {
         point: center,
-        velocity: scale([cos, side, sin], SPEED),
+        velocity: scale(velocity, SPEED),
         rates: scale(along, rate * 2.0 * SPEED / h.a.wing_span),
         density: DENSITY,
         commands,

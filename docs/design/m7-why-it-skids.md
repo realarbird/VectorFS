@@ -45,6 +45,7 @@ Read by eye, once, to about 0.002 in C_n, 0.002 in C_l at 10° and 0.004 at none
 **A. The balance itself.** H's six fuels and sides, at the end of the first turn and of the second. For each part (the wing's inner and outer half, the tail, the fin, the body, and the propeller with the engine): C_Y, C_l, C_m and C_n. Beside them what the inertia asks for, and what's left over, as accelerations.
 
 **B. The balance at other sideslips.** From the second turn's states, with the same controls. The turn rate is kept and the sideslip is set from −30 to +12°. For each, the speed, α and the two attitude angles are solved so that the three forces and the pitching moment balance in a steady turn. **What's then left over in roll and yaw is what would have to change,** by how much and which way. At −6 and +6° it's printed by part too.
+- **How it's solved:** at each half degree of α from 10 to 75° the three forces are balanced by the speed and the two angles, and the balance is where the pitching moment then changes sign. Where there's more than one, it's the one nearest the flight's own α. "No steady turn" means there's none in that range.
 - **The check:** the light spin that never stops is steady, so with its own controls the solution has to come back to it, with nothing left over: 0.003 in both.
 - **Three more airplanes in the same table,** for the lead's fourth point: without the fin's fade, without the body's side force, and without both.
 

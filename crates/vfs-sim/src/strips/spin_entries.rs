@@ -29,6 +29,7 @@ mod shielding;
 mod skid;
 mod utility;
 mod what_rolls;
+mod why_it_skids;
 
 /// The trainer without the second profile revision's four tables, as every by-hand report here flew it
 /// before them. Flown again beside its own run, a report has to start from this and not from the

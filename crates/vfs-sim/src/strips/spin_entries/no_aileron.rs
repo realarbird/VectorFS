@@ -134,6 +134,26 @@ fn enter(
     side: f64,
     turns: f64,
 ) -> Result<Flown, FlightError> {
+    enter_seen(h, env, entry, (fuel, side, turns), &mut |_, _, _, _| {})
+}
+
+/// H held for two turns, with `see` at the end of each and then at the flight's end (its turns infinite).
+pub(super) fn h_seen(
+    h: &Harness,
+    env: &EnvironmentSnapshot,
+    (fuel, side): (f64, f64),
+    see: &mut dyn FnMut(&Flight, &Controls, &Sample, f64),
+) -> Result<(), FlightError> {
+    enter_seen(h, env, &ENTRIES[0], (fuel, side, 2.0), see).map(|_| ())
+}
+
+fn enter_seen(
+    h: &Harness,
+    env: &EnvironmentSnapshot,
+    entry: &Entry,
+    (fuel, side, turns): (f64, f64, f64),
+    see: &mut dyn FnMut(&Flight, &Controls, &Sample, f64),
+) -> Result<Flown, FlightError> {
     let one_turn = 2.0 * std::f64::consts::PI;
     let mut tick = h.scratch();
     let (flight, trim, _) = trim_strips(h, env, &condition(entry.start_kt, fuel, 0.0), 0.0, &mut tick)?;
@@ -178,6 +198,7 @@ fn enter(
                     held += side * x.turn * PHYSICS_DT / one_turn;
                     if held.floor() > was.floor() && held >= 1.0 {
                         ends += &format!("\n      after {:.0} turn(s): {}", held.floor(), state(&x, side));
+                        see(&engine.flight, &c, &x, held.floor());
                     }
                 }
                 if held >= turns || full >= HELD_AT_MOST_S - 1e-9 {
@@ -205,6 +226,7 @@ fn enter(
             _ => {}
         }
         if done {
+            see(&engine.flight, &c, &x, f64::INFINITY);
             let text = format!("{before}; at the end {}{ends}", state(&x, side));
             return Ok(Flown { spins, stop, text, rows });
         }
