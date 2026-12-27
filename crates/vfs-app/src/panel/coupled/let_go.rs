@@ -36,12 +36,12 @@ fn the_let_go_s_gates_on_the_m7_model() {
 }
 
 /// Feet over the runway that `f` is approaching.
-fn height(f: &Flown) -> f64 {
+pub fn height(f: &Flown) -> f64 {
     (f.shown.sensors.msl - twenty()[0].slope.as_ref().unwrap().0.elevation) / FOOT
 }
 
 /// On the course at 90 kt, just under the slope.
-fn start(model: Model) -> Flown {
+pub fn start(model: Model) -> Flown {
     to_land(model, twenty()[0], (3.6 * NM, 0.0), (1_050.0 * FOOT, 0.0, 90.0), Weather::default())
 }
 
@@ -89,7 +89,7 @@ fn stays_on(f: &mut Flown) {
 }
 
 /// Has the climb buttons ask for `feet` a minute.
-fn climb(f: &mut Flown, feet: i32) {
+pub fn climb(f: &mut Flown, feet: i32) {
     f.ask(Press::Climb(-20));
     f.ask(Press::Climb((feet + 900) / 100));
 }

@@ -250,6 +250,9 @@ impl Press {
                 off_the_slope(&mut ap);
                 (ap.vertical_mode, ap.vertical_speed) = (VerticalMode::VerticalSpeed, climb);
             }
+            // A slope is taken on its own line only. The pilot may have left that since it was asked for.
+            Self::Follow(guide)
+                if guide.slope.is_some() && ap.guide != Some(Guide { slope: None, ..guide }) => {}
             Self::Follow(guide) if ap.enabled => {
                 off_the_line(&mut ap, snapshot);
                 ap.heading_hold = false;
