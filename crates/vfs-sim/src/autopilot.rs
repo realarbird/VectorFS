@@ -62,43 +62,41 @@ const BANK_GAIN: f64 = 2.5;
 /// With the strip group: the airplane's own yaw and roll swing grows under 70 kt with the whole of it
 /// (m7-strip-heading-hold.md, option 1).
 const STRIPS_BANK_GAIN: f64 = 1.25;
+/// The bank asked for by each degree of heading.
+const HEADING_GAIN: f64 = 1.4;
+/// With the strip group it's this at 55 kt and under and the whole of it at 65 kt and over, on a straight
+/// line between. Near the stall the swing grows on the half bank gain too (the same note, "One more law").
+const STRIPS_SLOW_HEADING_GAIN: f64 = 0.85;
 #[cfg(test)]
 thread_local! {
-    /// Test-only: the gain in place of the aircraft's, to compare the two on the strips.
-    pub(crate) static BANK_GAIN_OVER: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
-    /// Test-only: how the heading's gain falls with airspeed, if it does.
-    pub(crate) static HEADING_GAIN_FALLS: std::cell::Cell<Option<Falls>> = const { std::cell::Cell::new(None) };
+    /// Test-only: a bank gain and a heading gain, the same at every airspeed, in place of the aircraft's,
+    /// to compare them on the strips.
+    pub(crate) static GAINS_OVER: std::cell::Cell<Option<[f64; 2]>> = const { std::cell::Cell::new(None) };
 }
-/// The two trials of a heading gain that falls with airspeed (m7-strip-heading-hold.md, "The gain at 55
-/// kt" and "One more law, the straight line").
-#[cfg(test)]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Falls {
-    /// 1.4 at 90 kt and over, in step with the airspeed below, and no lower than at 50 kt.
-    InStep,
-    /// 1.4 at 65 kt and over, 0.85 at 55 kt and under, and a straight line between.
-    Line,
+/// Whether `a` flies on the strips. It's asked at each use and kept nowhere, so that no reset, replay or
+/// change of the aircraft can leave another's gains behind.
+fn on_strips(a: &AircraftDefinition) -> bool {
+    a.flight_model.as_ref().is_some_and(|m| m.strips.is_some())
 }
-/// The bank asked for by each degree of heading, at an airspeed of `_ias`, m/s.
-pub(crate) fn heading_gain(_ias: f64) -> f64 {
+fn bank_gain(strips: bool) -> f64 {
     #[cfg(test)]
-    if let Some(falls) = HEADING_GAIN_FALLS.with(std::cell::Cell::get) {
-        const KT: f64 = 1852.0 / 3600.0;
-        return match falls {
-            Falls::InStep => 1.4 * clamp(_ias, 50.0 * KT, 90.0 * KT) / (90.0 * KT),
-            Falls::Line => 0.85 + (1.4 - 0.85) * clamp((_ias / KT - 55.0) / 10.0, 0.0, 1.0),
-        };
-    }
-    1.4
-}
-/// `a`'s own gain, read at each use and kept nowhere, so that no reset, replay or change of the
-/// aircraft can leave another's behind.
-fn bank_gain(a: &AircraftDefinition) -> f64 {
-    #[cfg(test)]
-    if let Some(gain) = BANK_GAIN_OVER.with(std::cell::Cell::get) {
+    if let Some([gain, _]) = GAINS_OVER.with(std::cell::Cell::get) {
         return gain;
     }
-    if a.flight_model.as_ref().is_some_and(|m| m.strips.is_some()) { STRIPS_BANK_GAIN } else { BANK_GAIN }
+    if strips { STRIPS_BANK_GAIN } else { BANK_GAIN }
+}
+/// The heading's gain at an indicated airspeed of `ias`, m/s.
+pub(crate) fn heading_gain(strips: bool, ias: f64) -> f64 {
+    const KT: f64 = 1852.0 / 3600.0;
+    #[cfg(test)]
+    if let Some([_, gain]) = GAINS_OVER.with(std::cell::Cell::get) {
+        return gain;
+    }
+    if !strips {
+        return HEADING_GAIN;
+    }
+    let share = clamp((ias / KT - 55.0) / 10.0, 0.0, 1.0);
+    STRIPS_SLOW_HEADING_GAIN + (HEADING_GAIN - STRIPS_SLOW_HEADING_GAIN) * share
 }
 /// How the vertical modes aim the nose (docs/design/m7-altitude-hold.md). A recording names the one it
 /// was flown by, so an old one still replays.
@@ -193,8 +191,8 @@ impl Autopilot {
         self.active = false;
         self.reference = None;
     }
-    /// The controls at `s`, always with the bank gain of an aircraft without the strips, whatever is
-    /// flown: it isn't told which. The engine calls `update_on`, which reads the gain from the aircraft.
+    /// The controls at `s`, always with the gains of an aircraft without the strips, whatever is
+    /// flown: it isn't told which. The engine calls `update_on`, which reads them from the aircraft.
     pub fn update(
         &mut self,
         command: &mut AutopilotCommand,
@@ -202,7 +200,7 @@ impl Autopilot {
         s: &SensorFrame,
         dt: f64,
     ) -> Result<Controls, SimError> {
-        self.update_with(BANK_GAIN, command, input, s, dt)
+        self.update_with(false, command, input, s, dt)
     }
     /// The controls for `a` at `s`.
     pub(crate) fn update_on(
@@ -213,11 +211,11 @@ impl Autopilot {
         s: &SensorFrame,
         dt: f64,
     ) -> Result<Controls, SimError> {
-        self.update_with(bank_gain(a), command, input, s, dt)
+        self.update_with(on_strips(a), command, input, s, dt)
     }
     fn update_with(
         &mut self,
-        bank_gain: f64,
+        strips: bool,
         command: &mut AutopilotCommand,
         input: &Controls,
         s: &SensorFrame,
@@ -259,11 +257,11 @@ impl Autopilot {
         let mut output = *input;
         if command.heading_hold {
             let bank = clamp(
-                wrap_pi((command.heading - s.heading) * DEG) * heading_gain(s.ias),
+                wrap_pi((command.heading - s.heading) * DEG) * heading_gain(strips, s.ias),
                 -25.0 * DEG,
                 25.0 * DEG,
             );
-            let roll = self.roll.update_with_gain(bank_gain, bank - s.roll, dt, 0.0);
+            let roll = self.roll.update_with_gain(bank_gain(strips), bank - s.roll, dt, 0.0);
             output.aileron = clamp(reference.aileron + roll, -1.0, 1.0);
             output.rudder = clamp(reference.rudder + 2.5 * s.beta - 0.6 * s.yaw_rate, -1.0, 1.0);
         }

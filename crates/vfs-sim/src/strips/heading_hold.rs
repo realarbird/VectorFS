@@ -21,30 +21,24 @@ use super::live::Admit;
 use super::revision2::without_them;
 use super::spin_entries::one_change::{ARMS, arm};
 use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
-use crate::autopilot::{BANK_GAIN_OVER, Falls, HEADING_GAIN_FALLS, heading_gain};
+use crate::autopilot::{GAINS_OVER, heading_gain};
 use crate::engine::SimulationEngine;
 use crate::sensors::read_sensors;
 use crate::terrain::AnalyticTerrain;
 use crate::trim::{InitialCondition, create_state_with_systems, trim_installed};
 use vfs_core::systems::SystemsInitialCondition;
 
-/// The gain the current model keeps.
-const TODAY: f64 = 2.5;
+/// The gains the current model keeps: the bank's and the heading's.
+const TODAY: [f64; 2] = [2.5, 1.4];
+/// Half the bank's alone, which the strips had before the heading's fell with airspeed.
+const BANK_S_ALONE: [f64; 2] = [1.25, 1.4];
 const FT_8000: f64 = 2438.4;
 
-/// `f` with `gain` in place of the aircraft's own, on this thread.
-fn with_gain<T>(gain: Option<f64>, f: impl FnOnce() -> T) -> T {
-    BANK_GAIN_OVER.with(|g| g.set(gain));
+/// `f` with `gains`, where given, in place of the aircraft's own, on this thread.
+fn with_gains<T>(gains: Option<[f64; 2]>, f: impl FnOnce() -> T) -> T {
+    GAINS_OVER.with(|g| g.set(gains));
     let out = f();
-    BANK_GAIN_OVER.with(|g| g.set(None));
-    out
-}
-
-/// `f` with the heading's gain falling with airspeed as `falls`, on this thread.
-fn with_the_falling_gain<T>(falls: Option<Falls>, f: impl FnOnce() -> T) -> T {
-    HEADING_GAIN_FALLS.with(|g| g.set(falls));
-    let out = f();
-    HEADING_GAIN_FALLS.with(|g| g.set(None));
+    GAINS_OVER.with(|g| g.set(None));
     out
 }
 
@@ -94,33 +88,39 @@ fn rms(x: &[f64]) -> f64 {
     (x.iter().map(|b| b * b).sum::<f64>() / x.len() as f64).sqrt()
 }
 
-/// The gain in use is the aircraft's own: the strips', half of it, with the group, and today's
-/// without; after a reset, in a replay and after a change of the engine's aircraft too.
+/// The gains in use are the aircraft's own: without the strip group today's, and with it half the bank's
+/// and, under 65 kt, less of the heading's; after a reset, in a replay and after a change of the engine's
+/// aircraft too.
 #[test]
-fn hh_the_gain_is_the_aircraft_s_own_at_each_use() {
+fn hh_the_gains_are_the_aircraft_s_own_at_each_use() {
     let _admit = Admit::new();
-    // 2 s of a 30° change, as the engine's state at its end.
+    // 2 s of a 10° change, as the engine's state at its end. A larger one asks for all the bank there is.
     let turned = |e: &mut SimulationEngine| {
         hold(e, true, false);
-        e.ap.heading = (e.ap.heading + 30.0) % 360.0;
+        e.ap.heading = (e.ap.heading + 10.0) % 360.0;
         fly(e, 240);
         format!("{:?}", e.state)
     };
-    let start = |a: fn() -> AircraftDefinition| trimmed(a(), 80.0, Weather::default(), 172);
+    let start = |a: fn() -> AircraftDefinition, kt: f64| trimmed(a(), kt, Weather::default(), 172);
     let strips: fn() -> AircraftDefinition = || installation(true);
-    let [on_strips, on_current] = [(strips, 1.25), (current as fn() -> _, TODAY)].map(|(a, own)| {
-        let own_turn = turned(&mut start(a));
-        let [half, whole] = [1.25, TODAY].map(|g| with_gain(Some(g), || turned(&mut start(a))));
-        assert_ne!(half, whole);
-        assert_eq!(own_turn, if own == TODAY { whole } else { half }, "a gain of {own}");
-        own_turn
-    });
+    let laws = |a, kt| {
+        let [own, today, half] = [None, Some(TODAY), Some(BANK_S_ALONE)]
+            .map(|gains| with_gains(gains, || turned(&mut start(a, kt))));
+        assert_ne!(today, half);
+        (own, today, half)
+    };
+    let (own, _, half) = laws(strips, 80.0);
+    assert_eq!(own, half, "the strips at 80 kt");
+    let (on_strips, today, half) = laws(strips, 60.0);
+    assert!(on_strips != today && on_strips != half, "the strips at 60 kt");
+    let (on_current, today, _) = laws(current, 60.0);
+    assert_eq!(on_current, today, "the current model at 60 kt");
 
     // One engine flies the current model, then the strips, then the current model again.
-    let mut e = start(current);
+    let mut e = start(current, 60.0);
     for (a, want) in [(strips, &on_strips), (current as fn() -> _, &on_current), (strips, &on_strips)] {
         turned(&mut e);
-        let fresh = start(a);
+        let fresh = start(a, 60.0);
         e.aircraft = a();
         e.reset(fresh.state.clone(), fresh.controls).unwrap();
         e.paused = false;
@@ -128,11 +128,28 @@ fn hh_the_gain_is_the_aircraft_s_own_at_each_use() {
     }
     // And a replay of it, in an engine that has flown something else.
     let recording = e.recording().unwrap();
-    let mut other = start(strips);
+    let mut other = start(strips, 60.0);
     turned(&mut other);
     let mut session = other.begin_replay(recording).unwrap();
     to_its_end(&mut session, &mut other);
     assert_eq!(format!("{:?}", other.state), on_strips, "a replay");
+}
+
+/// The heading's gain with the strip group is the note's, and 1.4 to the bit from 65 kt up. Without the
+/// group it's 1.4 at every airspeed.
+#[test]
+fn hh_the_heading_s_gain_is_the_note_s() {
+    let at = |kt: f64| heading_gain(true, kt * KT);
+    for (kt, gain) in [(0.0, 0.85), (50.0, 0.85), (55.0, 0.85), (57.5, 0.9875), (60.0, 1.125), (62.5, 1.2625)]
+    {
+        assert!((at(kt) - gain).abs() < 1e-12, "{kt} kt: {}", at(kt));
+    }
+    for kt in [65.001, 70.0, 90.0, 160.0] {
+        assert_eq!(at(kt), 1.4, "{kt} kt");
+    }
+    for kt in [0.0, 40.0, 55.0, 60.0, 65.0, 120.0] {
+        assert_eq!(heading_gain(false, kt * KT), 1.4, "{kt} kt, without the strips");
+    }
 }
 
 /// One of HH2's cases: the speed, the flaps, the fuel and the height.
@@ -215,23 +232,26 @@ fn hh2_the_swing_dies_away() {
     assert!(flown > 80 && failures.is_empty(), "{failures:?}");
 }
 
-/// Two minutes with the heading and altitude held in `turbulence`: the last minute's rms of bank, °,
-/// or when the autopilot went off, s.
-fn rough(a: AircraftDefinition, kt: f64, turbulence: f64, seed: u32) -> Result<f64, f64> {
+/// Two minutes with the heading and altitude held in `turbulence`: the bank at each tick, °, up to the one
+/// where the autopilot goes off, and whether it stays on.
+fn banks(a: AircraftDefinition, kt: f64, turbulence: f64, seed: u32) -> (Vec<f64>, bool) {
     let mut e = trimmed(a, kt, Weather { turbulence, ..Weather::default() }, seed);
     hold(&mut e, true, false);
     let mut banks = vec![];
-    for t in 0..120 * 120 {
+    while banks.len() < 120 * 120 && e.ap.enabled {
         banks.push(fly(&mut e, 1).sensors.roll / DEG);
-        if !e.ap.enabled {
-            return Err(f64::from(t) / 120.0);
-        }
     }
-    Ok(rms(&banks[60 * 120..]))
+    (banks, e.ap.enabled)
+}
+
+/// The last minute's rms of bank over [`banks`], °, or when the autopilot went off, s.
+fn rough(a: AircraftDefinition, kt: f64, turbulence: f64, seed: u32) -> Result<f64, f64> {
+    let (banks, on) = banks(a, kt, turbulence, seed);
+    if on { Ok(rms(&banks[60 * 120..])) } else { Err((banks.len() - 1) as f64 / 120.0) }
 }
 
 /// Gate HH3: in moderate and severe turbulence at 65, 75 and 90 kt the bank's rms is at most 1.1 times
-/// what today's gain gives on the strips, and the autopilot stays on wherever it does with today's.
+/// what today's gains give on the strips, and the autopilot stays on wherever it does with today's.
 /// The gate is on the seed of the runs before it; two more are printed, and gate nothing.
 #[test]
 #[ignore = "slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands"]
@@ -245,11 +265,11 @@ fn hh3_in_rough_air() {
     let rows = in_order(cases.len(), threads(), |i| {
         let _admit = Admit::new();
         let (seed, turbulence, kt) = cases[i];
-        [None, Some(TODAY)].map(|gain| with_gain(gain, || rough(installation(true), kt, turbulence, seed)))
+        [None, Some(TODAY)].map(|gains| with_gains(gains, || rough(installation(true), kt, turbulence, seed)))
     });
     let mut failures = vec![];
     for (case, [own, today]) in cases.iter().zip(rows) {
-        println!("HH3 (seed, turbulence, kt) {case:?}: {own:.3?}, with today's gain {today:.3?}");
+        println!("HH3 (seed, turbulence, kt) {case:?}: {own:.3?}, with today's gains {today:.3?}");
         let fine = match (own, today) {
             (Ok(own), Ok(today)) => own <= 1.1 * today,
             (Err(_), Ok(_)) => false,
@@ -283,6 +303,36 @@ fn hh4_in_light_turbulence_beside_the_current_model() {
     assert!(failures.is_empty(), "{failures:?}");
 }
 
+/// HH4 at 60 kt beside its wording, which can't be met there: the bank's rms from 60 s up to where the
+/// current model's autopilot goes off, and from the start, on each. Whether that may stand in for the
+/// wording is the review's question.
+#[test]
+#[ignore = "by hand, in release, reported only"]
+fn hh4_at_60_kt_up_to_where_the_current_model_lets_go() {
+    let rows = in_order(3, threads(), |i| {
+        let _admit = Admit::new();
+        let (a, gains) = match i {
+            0 => (installation(true), None),
+            1 => (installation(true), Some(BANK_S_ALONE)),
+            _ => (current(), None),
+        };
+        with_gains(gains, || banks(a, 60.0, 1.0 / 3.0, 172))
+    });
+    let end = rows[2].0.len();
+    for (name, (banks, on)) in
+        ["the strips", "with half the bank's gain alone", "the current model"].iter().zip(&rows)
+    {
+        let to_there = |from: usize| banks.get(from..end).map(rms);
+        println!(
+            "HH4 60 kt, {name}: {} for two minutes; up to {:.3} s, {:.3?}° from 60 s and {:.3?}° from the start",
+            if *on { "on" } else { "not on" },
+            (end - 1) as f64 / 120.0,
+            to_there(60 * 120),
+            to_there(0)
+        );
+    }
+}
+
 /// HH5's turn at `kt`: how far it goes past, °, when it's within 2° for good, s, and whether the
 /// autopilot is still on.
 fn quarter_turn(kt: f64) -> (f64, f64, bool) {
@@ -299,22 +349,25 @@ fn quarter_turn(kt: f64) -> (f64, f64, bool) {
 }
 
 /// Gate HH5: a 90° change at 65 to 90 kt in still air, the altitude and speed held, goes at most 1°
-/// past, and is within 2° for good no later than with today's gain.
+/// past, and is within 2° for good no later than with today's gains, and at most 2 s later than with half
+/// the bank's alone. The last limit came with the heading's falling gain.
 #[test]
 #[ignore = "slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands"]
 fn hh5_a_quarter_turn() {
     let speeds = [65.0, 70.0, 75.0, 80.0, 85.0, 90.0];
     let rows = in_order(speeds.len(), threads(), |i| {
         let _admit = Admit::new();
-        [None, Some(TODAY)].map(|gain| with_gain(gain, || quarter_turn(speeds[i])))
+        [None, Some(BANK_S_ALONE), Some(TODAY)].map(|gains| with_gains(gains, || quarter_turn(speeds[i])))
     });
     let mut failures = vec![];
-    for (kt, [(past, within, on), (past_today, within_today, _)]) in speeds.iter().zip(rows) {
+    for (kt, [(past, within, on), (past_half, within_half, _), (past_today, within_today, _)]) in
+        speeds.iter().zip(rows)
+    {
         println!(
-            "HH5 {kt} kt: {past:.2}° past, within 2° after {within:.1} s; with today's gain \
-             {past_today:.2}°, {within_today:.1} s"
+            "HH5 {kt} kt: {past:.2}° past, within 2° after {within:.1} s; with half the bank's gain alone \
+             {past_half:.2}°, {within_half:.1} s; with today's gains {past_today:.2}°, {within_today:.1} s"
         );
-        if !on || past > 1.0 || within > within_today {
+        if !on || past > 1.0 || within > within_today || within > within_half + 2.0 {
             failures.push(kt);
         }
     }
@@ -490,28 +543,6 @@ fn hh2_with_each_change_left_out() {
     }
 }
 
-/// The laws on trial are the note's: in step, 1.4 at 90 kt and over and no lower than at 50 kt; the line,
-/// 1.4 at 65 kt and over and 0.85 at 55 kt and under. Off, it's 1.4 at every airspeed.
-#[test]
-fn the_falling_gain_is_the_note_s() {
-    let at = |falls: Option<Falls>, kt: f64| with_the_falling_gain(falls, || heading_gain(kt * KT));
-    for (kt, in_step, line) in [
-        (0.0, 0.7778, 0.85),
-        (50.0, 0.7778, 0.85),
-        (55.0, 0.8556, 0.85),
-        (57.5, 0.8944, 0.9875),
-        (60.0, 0.9333, 1.125),
-        (65.0, 1.0111, 1.4),
-        (90.0, 1.4, 1.4),
-        (120.0, 1.4, 1.4),
-    ] {
-        for (falls, gain) in [(Falls::InStep, in_step), (Falls::Line, line)] {
-            assert!((at(Some(falls), kt) - gain).abs() < 1e-4, "{falls:?}, {kt} kt: {}", at(Some(falls), kt));
-        }
-        assert_eq!(at(None, kt), 1.4);
-    }
-}
-
 /// The profile without the fin's fade.
 fn unfaded() -> Harness {
     let (_, edit) = ARMS.iter().find(|(name, _)| *name == "no-fin-fade").expect("its arm");
@@ -531,232 +562,18 @@ fn the_line_s_matrices() {
     }
 }
 
-/// The heading's gain in step with the airspeed (m7-strip-heading-hold.md, "The gain at 55 kt", A).
+/// HH2's two cases at 55 kt with the flaps up, without the fin's fade, so that the law holds whichever way
+/// the fade is ruled on.
 #[test]
-#[ignore = "the trial of the falling heading gain, by hand, in release, once"]
-fn the_falling_heading_gain() {
-    the_trial(Falls::InStep);
-}
-
-/// The heading's gain on a straight line from 55 to 65 kt (the same note, "One more law").
-#[test]
-#[ignore = "the trial of the straight line, by hand, in release, once"]
-fn the_heading_gain_on_a_line() {
-    the_trial(Falls::Line);
-}
-
-/// `law` on HH2's cases, the two at 55 kt without the fin's fade too, and on HH5's turns beside the
-/// present law's.
-fn the_trial(law: Falls) {
-    let h = the_harness();
-    let unfaded = unfaded();
-    let mut a_unfaded = installation(true);
-    a_unfaded.flight_model.as_mut().unwrap().strips = Some(unfaded.d.clone());
-    let cases = hh2_cases();
-    let two = [0.0, FT_8000].map(|ft| (55.0, 0.0, FULL_FUEL, ft));
-    let mut failures = vec![];
-    let rows = in_order(cases.len() + two.len(), threads(), |i| {
+#[ignore = "by hand, in release, reported only"]
+fn hh2_without_the_fin_s_fade() {
+    let h = unfaded();
+    for ft in [0.0, FT_8000] {
         let _admit = Admit::new();
-        with_the_falling_gain(Some(law), || match cases.get(i) {
-            Some(case) => swing(&h, installation(true), *case),
-            None => swing(&unfaded, a_unfaded.clone(), two[i - cases.len()]),
-        })
-    });
-    for (i, row) in rows.into_iter().enumerate() {
-        let (name, case) =
-            cases.get(i).map_or_else(|| ("without the fade", two[i - cases.len()]), |c| ("the profile", *c));
-        match row {
-            None => println!("HH2 {name} {case:?}: no trim"),
-            Some(x) => {
-                println!("HH2 {name} {case:?}: {:.4}°{}", x.swing, if x.on { "" } else { ", went off" });
-                if !x.on || x.swing.is_nan() || x.swing >= 0.1 {
-                    failures.push(format!("HH2 {name} {case:?}"));
-                }
-            }
-        }
+        let mut a = installation(true);
+        a.flight_model.as_mut().unwrap().strips = Some(h.d.clone());
+        let case = (55.0, 0.0, FULL_FUEL, ft);
+        let Swing { swing, on, .. } = swing(&h, a, case).expect("it trims");
+        println!("HH2 without the fade {case:?}: {swing:.4}°{}", if on { "" } else { ", went off" });
     }
-    let speeds = [65.0, 70.0, 75.0, 80.0, 85.0, 90.0];
-    let rows = in_order(speeds.len(), threads(), |i| {
-        let _admit = Admit::new();
-        let new = with_the_falling_gain(Some(law), || quarter_turn(speeds[i]));
-        [new, quarter_turn(speeds[i]), with_gain(Some(TODAY), || quarter_turn(speeds[i]))]
-    });
-    for (kt, [new, present, whole]) in speeds.iter().zip(rows) {
-        println!(
-            "HH5 {kt} kt: {:.2}° past, within 2° after {:.1} s; the present law {:.2}°, {:.1} s; a bank gain \
-             of 2.5 {:.2}°, {:.1} s",
-            new.0, new.1, present.0, present.1, whole.0, whole.1
-        );
-        if !new.2 || new.0 > 1.0 || new.1 > whole.1 {
-            failures.push(format!("HH5 {kt} kt"));
-        }
-        if new.1 > present.1 + 2.0 {
-            failures.push(format!("HH5's second limit {kt} kt"));
-        }
-    }
-    println!("fails: {failures:?}");
-}
-
-/// Two minutes as [`rough`] flies them, kept whole.
-struct Ride {
-    /// By tick, up to the one where the autopilot lets go: the bank, °, and the airspeed, kt.
-    banks: Vec<f64>,
-    ias: Vec<f64>,
-    /// When it lets go, s, and what it read then.
-    off: Option<(f64, String)>,
-}
-
-impl Ride {
-    fn new(a: AircraftDefinition, kt: f64, turbulence: f64, seed: u32) -> Self {
-        let mut e = trimmed(a, kt, Weather { turbulence, ..Weather::default() }, seed);
-        hold(&mut e, true, false);
-        let mut ride = Ride { banks: vec![], ias: vec![], off: None };
-        for t in 0..120 * 120 {
-            let s = fly(&mut e, 1).sensors;
-            ride.banks.push(s.roll / DEG);
-            ride.ias.push(s.ias / KT);
-            if !e.ap.enabled {
-                let (alpha, height) = (s.alpha / DEG, s.altitude_indicated / FOOT);
-                let read = format!(
-                    "{:.1} kt, bank {:+.1}°, α {alpha:.1}°, the warning {:.2}, {height:.0} ft",
-                    s.ias / KT,
-                    s.roll / DEG,
-                    s.stall
-                );
-                ride.off = Some((f64::from(t) / 120.0, read));
-                break;
-            }
-        }
-        ride
-    }
-
-    /// The bank's rms from `from` s to `to`, °, as far as it was flown.
-    fn rms(&self, from: usize, to: usize) -> f64 {
-        let end = (to * 120).min(self.banks.len());
-        rms(&self.banks[(from * 120).min(end)..end])
-    }
-
-    /// What [`rough`] says of it.
-    fn judged(&self) -> Result<f64, f64> {
-        self.off.as_ref().map_or_else(|| Ok(self.rms(60, 120)), |(t, _)| Err(*t))
-    }
-
-    fn by_ten_seconds(&self) -> String {
-        let last = self.banks.len().div_ceil(1200);
-        (0..last).map(|i| format!("{:.2}", self.rms(10 * i, 10 * (i + 1)))).collect::<Vec<_>>().join(" ")
-    }
-
-    fn least_kt(&self) -> f64 {
-        self.ias.iter().fold(f64::MAX, |least, v| least.min(*v))
-    }
-}
-
-/// Gate HH3's limit, for `own` beside today's gain.
-fn hh3_holds(own: Result<f64, f64>, today: Result<f64, f64>) -> bool {
-    match (own, today) {
-        (Ok(own), Ok(today)) => own <= 1.1 * today,
-        (Err(_), Ok(_)) => false,
-        (_, Err(_)) => true,
-    }
-}
-
-/// Gate HH4's limit, for the strips beside the current model.
-fn hh4_holds(strips: Result<f64, f64>, current: Result<f64, f64>) -> bool {
-    matches!((strips, current), (Ok(s), Ok(c)) if s <= c + 0.05)
-}
-
-/// HH3 and HH4 with the heading's gain on the straight line, beside the present law's (the note's "HH3 and
-/// HH4 on the straight line"). The law comes with the strips, so the current model never flies it.
-#[test]
-#[ignore = "HH3 and HH4 on the straight line, by hand, in release, once"]
-fn the_line_in_rough_air() {
-    let line = |f: &dyn Fn() -> Ride| with_the_falling_gain(Some(Falls::Line), f);
-    let mut cases = vec![];
-    for seed in [172, 1, 2] {
-        for turbulence in [2.0 / 3.0, 1.0] {
-            cases.extend([65.0, 75.0, 90.0].map(|kt| (seed, turbulence, kt)));
-        }
-    }
-    let rows = in_order(cases.len(), threads(), |i| {
-        let _admit = Admit::new();
-        let (seed, turbulence, kt) = cases[i];
-        let ride = || Ride::new(installation(true), kt, turbulence, seed);
-        [line(&ride), ride(), with_gain(Some(TODAY), ride)]
-    });
-    let mut failures = vec![];
-    for (case, rides) in cases.iter().zip(&rows) {
-        let [law, present, today] = rides.each_ref().map(Ride::judged);
-        println!(
-            "HH3 (seed, turbulence, kt) {case:?}: the line {law:.3?}, the present law {present:.3?}, with \
-             today's gain {today:.3?}; at least {:.1} kt",
-            rides[0].least_kt()
-        );
-        for (name, own) in [("the line", law), ("the present law", present)] {
-            if case.0 == 172 && !hh3_holds(own, today) {
-                failures.push(format!("HH3 {name} {case:?}"));
-            }
-        }
-    }
-
-    let speeds = [60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0];
-    let rows = in_order(speeds.len(), threads(), |i| {
-        let _admit = Admit::new();
-        let ride = |a: AircraftDefinition| Ride::new(a, speeds[i], 1.0 / 3.0, 172);
-        let rides = [line(&|| ride(installation(true))), ride(installation(true)), ride(current())];
-        // The gate's own flights say the same, to the bit.
-        let gate = [installation(true), current()].map(|a| rough(a, speeds[i], 1.0 / 3.0, 172));
-        assert_eq!([rides[1].judged(), rides[2].judged()], gate, "{} kt", speeds[i]);
-        rides
-    });
-    for (kt, rides) in speeds.iter().zip(&rows) {
-        let [law, present, current] = rides.each_ref().map(Ride::judged);
-        println!(
-            "HH4 {kt} kt: the line {law:.3?}, the present law {present:.3?}, the current model \
-             {current:.3?}; at least {:.1} kt",
-            rides[0].least_kt()
-        );
-        for (name, own) in [("the line", law), ("the present law", present)] {
-            if !hh4_holds(own, current) {
-                failures.push(format!("HH4 {name} {kt} kt"));
-            }
-        }
-    }
-    println!("fails as worded: {failures:?}");
-
-    let names = ["the line", "the present law", "the current model"];
-    let rides = &rows[0];
-    println!("\nHH4 at 60 kt, beside the wording:");
-    for (name, ride) in names.iter().zip(rides) {
-        let off = ride.off.as_ref();
-        println!(
-            "  {name}: {}; the bank's rms by 10 s: {}",
-            off.map_or("on for two minutes".to_owned(), |(t, read)| format!("lets go at {t:.3} s, {read}")),
-            ride.by_ten_seconds()
-        );
-    }
-    // To the tick where the current model's lets go: the same number of ticks on each.
-    let end = rides[2].banks.len();
-    let to_there =
-        |from: usize| rides.each_ref().map(|r| (r.banks.len() >= end).then(|| rms(&r.banks[from..end])));
-    for (from, what) in [(60 * 120, "from 60 s, the gate's own start"), (0, "from the start, not judged")] {
-        if from < end {
-            let [law, present, current] = to_there(from);
-            println!(
-                "  up to that tick, {:.3} s, {what}: the line {law:.3?}, the present law {present:.3?}, the \
-                 current model {current:.3?}",
-                (end - 1) as f64 / 120.0
-            );
-        }
-    }
-}
-
-/// The two limits are the gates', on numbers made up for them.
-#[test]
-fn the_limits_of_hh3_and_hh4() {
-    assert!(hh3_holds(Ok(1.1), Ok(1.0)) && !hh3_holds(Ok(1.11), Ok(1.0)));
-    assert!(
-        !hh3_holds(Err(90.0), Ok(1.0)) && hh3_holds(Err(90.0), Err(95.0)) && hh3_holds(Ok(9.0), Err(95.0))
-    );
-    assert!(hh4_holds(Ok(1.04), Ok(1.0)) && !hh4_holds(Ok(1.06), Ok(1.0)));
-    assert!(!hh4_holds(Ok(1.0), Err(106.0)) && !hh4_holds(Err(106.0), Ok(1.0)));
 }

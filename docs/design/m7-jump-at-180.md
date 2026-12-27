@@ -625,3 +625,8 @@ So A costs next to nothing, as the trial had it (at most +0.2% and +0.1%).
 - **J1 couldn't have seen it.** In front of 90° its "before" took the solver's own limits too, so it held the solver against itself. The standing test looked at 0, 30 and 90° only, and at 90° the sin² is 1.
 - **Mended in the landing:** "before" is whole in front of 90° whatever the solver does, and the standing test goes from -90 to 90° by the degree. Both catch the bug now.
 - **J1 again on the real solver** (run 288b, `m7-strip-runs/288b-j1-with-its-before-told-apart.txt`): 20,302 states with all their air ahead, none moved by a bit. So the verdict stands, and now it's shown. The runs of J1 before `c0dcfaa5` don't have the hole, since A was a way of its own in them.
+
+**J6 had the same hole for A (found by Claude2, 27 December, after the landing).** A test build works A out first, whatever the test's switch says, so run 289's "before" had paid for A too. **Run 289 says nothing of A's cost, and the lane took A with that verdict in hand.**
+- *What does stand:* the trial's J6 at `f2ec5f98`, when A was only in test code. Its "today" gave the limits back without working A out, so it was a real comparison: +0.1% on the 99th percentile at worst, against 5% allowed. It used the platform's sine, though, and the solver uses fdlibm's.
+- *What's next:* Claude2's `f2672bad` (tests only) sets the solver's own against A worked out twice, and run 299 flies it alone on the machine. If it's over 5%, J6 fails and A comes back for a ruling.
+- Antigravity approved A before run 289, on the trial's figures. It's told of this with run 299's result.

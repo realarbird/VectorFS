@@ -415,9 +415,8 @@ fn the_repairs_limits_are_the_note_s() {
         way.limits(a * DEG, whole, faded_past_90(a * DEG, whole), || cl(a * DEG)).map(f64::to_bits)
     };
     for way in [Past90::Own, Past90::Again, LIBM, B, Past90::Table(120.0), Past90::Table(150.0)] {
-        // By the degree: at 90 itself the sine is 1, and a fade that began before it wouldn't show.
-        for a in -90..=90 {
-            assert_eq!(of(way, f64::from(a)), whole.map(f64::to_bits), "{way:?} at {a}°");
+        for a in (-90..=90).map(f64::from) {
+            assert_eq!(of(way, a), whole.map(f64::to_bits), "{way:?} at {a}°");
         }
         let at = |a: f64| of(way, a).map(f64::from_bits);
         let near = at(90.0 + 1e-6).iter().zip(whole).all(|(x, y)| (x - y).abs() < 1e-6);
