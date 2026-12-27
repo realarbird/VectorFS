@@ -10,6 +10,7 @@ use crate::{
         oat_deviation, poh_aircraft,
     },
     sensors::read_sensors,
+    stance::{VERSION, Watch},
     strips::flight::trim_strips,
 };
 use vfs_core::{
@@ -134,7 +135,7 @@ impl Taxi {
     /// `extra_pitch_deg` nose-up, at 700 rpm (item 3). On the legacy air: a script gives it the
     /// strips' once its start is set.
     pub(super) fn handbook(field: Field, drop_m: f64, extra_pitch_deg: f64) -> Result<Self, FlightError> {
-        let aircraft = poh_aircraft();
+        let aircraft = worn(poh_aircraft());
         let mut smooth = aircraft.clone();
         for gear in &mut smooth.gear {
             gear.radius = 1e-9;
@@ -151,6 +152,9 @@ impl Taxi {
         let main_bottom = left.position[2] - cg[2] + left.radius;
         let pitch = (main_bottom - nose_bottom).atan2(nose.position[0] - left.position[0]);
         let height = main_bottom * pitch.cos() + (left.position[0] - cg[0]) * pitch.sin();
+        // The harness's sign is wrong, and its height is right for the other one. Version 2 has the
+        // other one (docs/design/m7-stance-plan.md, "The sign of `on_ground`'s pitch").
+        let pitch = if aircraft.version == VERSION { -pitch } else { pitch };
         let mut legacy = create_state(
             &aircraft,
             &env,
@@ -264,6 +268,8 @@ pub(super) struct Run {
     pub slides: Slides,
     /// Each tick's contact mode after it.
     pub contact: Vec<bool>,
+    /// What the propeller, the tail and the struts came nearest to.
+    pub watch: Watch,
     /// Ticks through `dynamics::advance`, the legacy's own ground, as the acceptance harness
     /// does: the port's check only.
     pub on_the_legacys_ground: bool,
@@ -279,6 +285,7 @@ impl Run {
             residual: 0.0,
             slides: Slides::default(),
             contact: Vec::new(),
+            watch: Watch::default(),
             on_the_legacys_ground: false,
         }
     }
@@ -304,6 +311,7 @@ impl Run {
         self.residual = substeps.iter().fold(self.residual, |r, (d, _)| r.max(d.residual_mps));
         self.slides.count(&substeps, h);
         self.contact.push(self.taxi.legacy.contact_mode);
+        self.watch.see(&self.taxi.aircraft, &self.taxi.legacy, &self.taxi.env);
         self.time += 1.0 / 120.0;
         Ok(())
     }
@@ -375,6 +383,7 @@ pub(super) struct TakeOff {
     pub residual: f64,
     pub release_mps: f64,
     pub slides: Slides,
+    pub watch: Watch,
 }
 
 /// `short_field_takeoff` on the taxi, its events word for word: the 5 s settle on the brakes
@@ -438,6 +447,7 @@ fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
         residual: run.residual,
         release_mps,
         slides: run.slides,
+        watch: run.watch,
     })
 }
 
@@ -464,6 +474,7 @@ pub(super) struct Landing {
     pub at_rest_s: f64,
     pub residual: f64,
     pub slides: Slides,
+    pub watch: Watch,
 }
 
 /// `short_field_landing_roll_ft` on the taxi, its events word for word: dropped 0.15 m and
@@ -527,6 +538,7 @@ fn fly_landing(mut run: Run) -> Result<Landing, String> {
         at_rest_s: run.time,
         residual: run.residual,
         slides: run.slides,
+        watch: run.watch,
     })
 }
 
@@ -1103,6 +1115,44 @@ fn landing_rows() -> Vec<(String, Field, f64)> {
             )
         }))
         .collect()
+}
+
+/// Gates ST5's and ST10's rolls (docs/design/m7-stance-plan.md): the 11 rows' flights on the strips, on
+/// the wheels that this process flies, without the handbook's distances.
+#[test]
+#[ignore = "gates ST5 and ST10, the harness's rolls on the wheels that VFS_STANCE picks: by hand, in release"]
+fn st10_the_rolls_keep_the_tail_up() {
+    let version = worn(poh_aircraft()).version;
+    let mut failures = Vec::new();
+    let mut judge = |what: String, flown: Result<(String, Watch), String>| match flown {
+        Ok((said, watch)) => {
+            println!("ST10, version {version}, {what}: {said}; {watch}");
+            if watch.clear[1] <= 0.0 || watch.clear[2] <= 0.0 {
+                failures.push(format!("{what}: the tail touches"));
+            }
+        }
+        Err(e) => {
+            println!("ST10, version {version}, {what}: FAILED {e}");
+            failures.push(format!("{what}: {e}"));
+        }
+    };
+    let named = |f: &Field| format!("{:.0} ft, ISA {:+.1}", f.pressure_altitude_ft, f.temperature_delta);
+    for (_, field, ..) in take_off_rows() {
+        let flown = take_off(field, true, 4).map(|t| {
+            let rolled = format!("rolls {:.0} ft, off at {:.1} KIAS", t.ground_roll_ft, t.lift_off_kias);
+            (rolled, t.watch)
+        });
+        judge(format!("take-off, {}", named(&field)), flown);
+    }
+    for (_, field, _) in landing_rows() {
+        let flown = landing(field, true).map(|l| {
+            let down = format!("down at {:.1} KIAS, sinking {:.2} m/s", l.touchdown_kias, l.touchdown_sink);
+            (format!("{down}, rolls {:.0} ft", l.ground_roll_ft), l.watch)
+        });
+        judge(format!("landing, {}", named(&field)), flown);
+    }
+    println!("fails: {failures:?}");
+    assert!(failures.is_empty());
 }
 
 /// The reported rows (section 4, "Reported, not gated"): each training row's ground roll on both

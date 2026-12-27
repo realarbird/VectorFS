@@ -23,6 +23,7 @@ use crate::engine::{PauseReason, SimulationEngine};
 use crate::ground::pilot::{Pilot, pose};
 use crate::ground::replay_gate::{self, Change, World};
 use crate::ground::{capture::Capture, pauses};
+use crate::stance::worn;
 use crate::trim::{InitialCondition, create_state_with_systems, drifting};
 
 /// What a flight's next tick gets, or None once it's over.
@@ -236,7 +237,7 @@ fn airplane(strips: bool) -> AircraftDefinition {
     if strips { released() } else { trainer_m7_ground_wind() }
 }
 
-fn engine(
+pub(super) fn engine(
     a: AircraftDefinition,
     strips: bool,
     env: EnvironmentSnapshot,
@@ -294,7 +295,8 @@ fn gg3(k: usize) -> (String, SimulationEngine, Script) {
     let (strips, rough) = (strips == 1, rough == 1);
     let (kt, from) = ([5.0, 10.0, 15.0, 20.0][kt], 22.5 * from as f64);
     let world = World::new(0, Change::None);
-    let (start, c) = replay_gate::engine_with(world.clone(), 0.0, trainer_m7_ground_wind(), 172);
+    let under = if strips { worn(trainer_m7_ground_wind()) } else { trainer_m7_ground_wind() };
+    let (start, c) = replay_gate::engine_with(world.clone(), 0.0, under, 172);
     let env = windy(start.environment, kt, from, rough);
     let engine = engine(airplane(strips), strips, env, start.state, c);
     let mut taxi = replay_gate::Script::Taxi(Default::default());
