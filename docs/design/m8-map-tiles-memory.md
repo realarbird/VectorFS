@@ -1,6 +1,6 @@
 # M8: map tiles that push each other out of memory, forever
 
-Status: coded, 26 December 2026, by the lead (`d6fac444` on the session branch). M4 and M6 are running. It's streaming (vfs-world) and graphics, so a Claude chat may review it.
+Status: coded, 26 December 2026, by the lead (`d6fac444` on the session branch). All its gates pass, and it's ready for review. It's streaming (vfs-world) and graphics, so a Claude chat may review it.
 
 **In short:** in the densest cities the buildings never finish loading. The store for map tiles holds 64 MiB. When a region needs more, the store throws out whichever tile was asked for longest ago, asks for it again at once, and so on for as long as
 you fly there. Buildings go and come back, and the computer works flat out. The fix: keep the nearest tiles, and don't ask again for one there's no room for.
@@ -50,10 +50,22 @@ It's the rule the scenery already has for the graphics card's memory (`make_room
 | M1 | Passes. The nearest stay, the same ones in three orders of arrival, and a thousand more updates ask for nothing. In the worker's own order (most wanted first) each tile is loaded once and at most ten again |
 | M2 | Passes, across the region and back. No tile within two of the airplane goes once it's in, and the store never holds more than 64 MiB |
 | M3 | Passes. Every tile once, the most wanted first |
-| M4 | Running |
-| M5 | The nine stay. Their size at RJOO is still to come |
-| M6 | Running |
+| M4 | Passes. São Paulo settles in 33 s with 106 meshes built, Osaka in 39 s with 85, Taipei in 35 s with 133, for 67 to 90 tiles loaded: 1.5 a tile at most. The second look at the same place builds none |
+| M5 | Passes. The nine stay, and at Osaka they're 283,350 bytes together, 0.4% of the 64 MiB |
+| M6 | Passes. The six pictures of Logan are the same to the byte |
+
+**Predictions:** all pass, as I said, and São Paulo settles in 33 s. It keeps 59 or 65 of its 81 near tiles, by where one stands, where I'd said 55 to 60. The outputs are in `m8-runs/airport-buildings/run-9-dense-cities.txt`.
 
 **One order is slow, and the worker never uses it:** if the least wanted came first every time, the region would take 710 loads to settle, as each nearer tile pushes out farther ones. My test first held that order to the same bound, and failed. The bound is now on the worker's order alone; that the others settle, and where, is still tested.
 
 **The tests:** 192 unit tests pass in vfs-world and 127 in vfs-scenery, with clippy clean. Ten bugs planted one by one are all caught. The first round missed two, ties and the count of tiles, so a test was added and one extended.
+
+## The review (26 December)
+
+**Claude2 approved this, and found a small bug.** A tile that fails, and then has no room, counts as failing for as long as it stays in the region, since it's never asked for again. The player would read that buildings are missing days after the connection came back. It needs a dense city and a lost connection at the wrong moment.
+
+**The fix:** a tile there's no room for isn't counted as failing, and its error doesn't stand if no other tile has failed. Its record stays, so that it waits its turn when it does have room. **Two tests:** Claude2's own case, and that a tile with room that fails still counts and still shows its error.
+
+**Not covered by M2, as it says:** while an airport's pavement waits for its tiles they rank above all others, so a near tile may go in those seconds.
+
+**As built (`4c498fc8`):** `a_failed_tile_there_is_no_room_for_is_not_failing` flies Claude2's case, and back again: with its room the tile fails as before, waits its time and is asked for. The four planted bugs are caught. The other tests of failures are unchanged and pass.

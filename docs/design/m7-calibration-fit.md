@@ -916,3 +916,35 @@ it's read.
 
 **If GF6 fails,** its limit stays, and the failure goes to review with the entry's own diagnosis, before the ground
 fit. The air fit doesn't wait for it: it uses F4 to F7 alone.
+
+## The real air fit: my predictions (27 December, before it runs)
+
+F4 to F7 aren't through yet on the second revision (run 28 is flying), and the real fit waits for them. I've read none of run 28.
+
+**Where they come from:** a small stand-in I wrote for this, `m7-calibration-runs/stand-in-for-the-real-fit.py`. It has the propeller's and engine's own equations, and one parabola for the airframe in place of the strips. I set its drag to run 22, the training rows at the estimates. It then gives 149.1 KTAS at 8,000 ft where the strips give 148.4, and 894 fpm at sea level where they give 918. Each row's leftover difference is carried along as a ratio. Then the same fit, with the same rows, priors, bounds and rule. **It has seen the training rows only, as the fit itself will.**
+
+**The parameters:**
+
+| | Estimate | I expect | Within |
+| --- | --- | --- | --- |
+| A1, the wing's profile drag | 1 | 1.16 | 0.15 |
+| A2, the tail's and fin's | 1 | 1.05 | 0.10 |
+| A3, the body's drag area, m² | 0.19 | **0.34** | 0.04 |
+| A4, the wing's cl_max | 1 | 1.09 | 0.02 |
+| A5, the flaps' increment | 1 | 1.02 | 0.02 |
+| A6, the propeller's thrust | 1 | 0.90 | 0.05 |
+| A7, the propeller's power | 1 | 0.97 | 0.04 |
+| A8, the induction exponent | 0.94 | 0.92 | 0.05 |
+| A9, the pumping | 0.1 | 0.10 | 0.02 |
+
+**The rest:**
+1. **It finds an answer and freezes it:** a small decrease stops it within 12 trials, and no parameter ends at a bound. A4 comes nearest, at about 0.6 of the way to its upper one. I'd say 9 in 10.
+2. **Φ falls from about 2,700 to between 6 and 20,** and the prior's part is 3 to 6 of it.
+3. **The level speeds end within 1.5 KTAS and the climbs within their 10%.** Nearly all of the 24 knots go to drag, most of it the body's.
+4. **The largest residuals are the stalls with flaps,** about +0.7 u at 10° and +1.0 u at 30°: 2 to 3 KCAS fast. No parameter moves them without moving the clean stall. **The glide is the next,** at about +0.9 u: 10.4 to 1 where the handbook's is 9.1.
+5. **The static RPM ends inside its range,** nearer to 2,400 than to 2,300.
+6. **The rows still can't tell the tail's drag from the body's.** The smallest singular value is under 0.02.
+
+**What the stand-in can't see:** the strips' drag rising near the stall, so the climbs at 72 KIAS and the glide could go otherwise. And the body's drag may look large because it carries what the smooth sections leave out everywhere, rivets and gaps and the gear. **A3 at 0.34 would mean that, and not that the fuselage was measured.**
+
+**If one of these is wrong, nothing is changed for it.** The rules for what stops the file are in "The real air fit's run, before code".
