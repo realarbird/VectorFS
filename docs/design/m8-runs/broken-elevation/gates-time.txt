@@ -1,0 +1,29 @@
+# milliseconds a tile, 240 tiles of real-ground.tsv less those mended: with none under -50 m (172), with some (50)
+# first run of the gate: before, after, three goes
+before	0.931	0.896
+after	1.268	5.687
+before	1.314	1.294
+after	0.748	3.718
+before	0.882	0.829
+after	0.945	4.568
+# after looking only beside steps: ten goes each, in turn
+after	0.753	0.844
+after	0.759	0.849
+after	0.772	0.904
+after	0.794	0.851
+after	0.832	0.940
+after	0.856	0.935
+after	0.888	1.039
+after	0.934	1.026
+after	0.998	1.099
+after	1.261	1.486
+before	0.717	0.731
+before	0.750	0.755
+before	0.756	0.791
+before	0.772	0.807
+before	0.780	0.743
+before	0.806	0.810
+before	1.017	1.032
+before	1.070	1.065
+before	1.084	1.087
+before	1.105	1.066
