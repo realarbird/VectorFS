@@ -180,6 +180,43 @@ fn the_real_ground_fit() {
     assert!(found.is_empty(), "for review, and no parameter file is written: {found:#?}");
 }
 
+/// The rolls that the real fit starts from, on the frozen air, and their derivatives by gate GF6's steps,
+/// for the predictions that go before it (docs/design/m7-calibration-ground-fit-run.md, "The rolls on the
+/// frozen air"). It fits nothing and writes nothing.
+#[test]
+#[ignore = "a measurement: the rolls on the frozen air before the fit; by hand, in release"]
+fn the_rolls_before_the_fit() {
+    let air = pinned(AIR).unwrap_or_else(|why| panic!("no frozen air: {why}"));
+    println!("{}\nthe airplane's version: {}", air.record, worn(poh_aircraft()).version);
+    let (bounds, rows, threads) = (parameters(&air.values), rows(), optimizer::threads());
+    let start = start(&bounds);
+    println!("the start: {start:?}; the bounds: {bounds:?}");
+    let observed: Vec<f64> = rows.iter().map(|r| r.observed_ft).collect();
+    let rolls = predict(Overlay::new(&air.values, &start), threads).expect("it rolls");
+    println!("source | observed, ft | rolls, ft | over the handbook, % | of its u | slides | before rolling");
+    for (row, r) in rows.iter().zip(&rolls) {
+        let (off, slides) = (r.roll_ft - row.observed_ft, &r.slides);
+        println!(
+            "{} | {} | {:.2} | {:+.2} | {:+.4} | {} | {}",
+            row.source,
+            row.observed_ft,
+            r.roll_ft,
+            100.0 * off / row.observed_ft,
+            off / row.u(row.observed_ft),
+            slides.substeps,
+            slides.before
+        );
+    }
+    let mut value =
+        |p: &[f64]| predict(Overlay::new(&air.values, p), threads).map(|rolls| residuals(&observed, &rolls));
+    for scale in [1.0, 0.5] {
+        let columns = jacobian(&STEPPED, &bounds, &start, scale, &mut value).expect("it rolls");
+        for (name, column) in NAMES.iter().zip(&columns) {
+            println!("the derivatives at {scale} of the step | {name} | {column:?}");
+        }
+    }
+}
+
 mod tests {
     use super::super::optimizer::{Iterate, Stop};
     use super::*;
