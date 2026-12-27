@@ -7,6 +7,12 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 05:45 UTC:** S and W are flown and missed. NAV and APR are reviewed. The cut buildings are next.
+- **The two flights** (m7-why-it-skids.md, "S and W as flown", run 283): every prediction missed, so **the ranking of the two causes is withdrawn.** S, ranked first, stops the spin in five flights of six. With W it still spins, faster, with 15° of skid. The skid isn't explained. Next would be the roll, on paper. It isn't planned or approved.
+- **The NAV and APR review,** the window's side at `de29e94e`: the cure is right. Sent to the lead with two older faults to mend first: a value changed in the overlay as the line or slope is caught ends the mode, and a replay that ends on the slope leaves no let-go at 200 ft. The rest is small.
+- **Next:** the lead's cut buildings (`95548076`, `c91d2913` on claude/wizardly-heisenberg-lvugku), with a ruling on C1, C3, D1 and D3.
+- Next free number in m7-strip-runs: 284.
+
 **27 December, 04:20 UTC:** why our spins skid is done on paper, and waits for the lead's ruling.
 - **The skid** (m7-why-it-skids.md, runs 281 and 282): the airplane's yaw hardly answers sideslip past α 25°, a fifth of what NASA CR-3201's model does while turning. That's first. Our wing's pull into the turn is second. The fade and the body's side force are cleared. **It proposes two flights, one for each cause, with predictions. Neither is coded or approved.**
 - **A correction:** the recorded 172's sideslip was measured at its wingtips. At the center of gravity it ended at about 1 to 4° from inside, not 6 to 8.

@@ -1,12 +1,13 @@
 # M7: why our spins skid and the real one's didn't
 
-By Claude2, 27 December 2026, by the lead's order. **Status: run twice (281 and 282) and read, not reviewed. It ends with two causes and two flights for the lead to rule on.** Static loads on states already flown. Nothing in the model changes. Each run's plan and predictions were pushed before its code.
+By Claude2, 27 December 2026, by the lead's order. **Status: run three times (281, 282 and 283) and read, not reviewed. The two flights at its end missed every prediction, so its ranking of the causes is withdrawn.** Runs 281 and 282 are static loads on states already flown. Nothing in the model changes. Each run's plan and predictions were pushed before its code.
 
 **In short:**
 - **The roll sets where the skid sits, and the yaw lets it stay there.** Our wing resists the turn's roll, and it takes about 25° of wind from outside to make that up. In yaw our airplane hardly minds.
 - **A measured airplane minds a lot.** Turning at the same angles, 10° of sideslip is worth five times as much yaw on NASA's model as on ours.
 - **Give ours that grip and it has no steady spin left at all,** with any fuel. The recorded 172 never settles either.
 - **The fin's fade and the body's side force aren't it.**
+- **Flown, neither yaw cures the skid** ("S and W as flown"). The one I ranked first stops the spin instead, in five flights of six.
 - **The recorded airplane ended nearly straight,** not with 6 to 8° from inside. Its vanes ride on the wingtips, and the spin's own motion was in the reading.
 
 **The question.** In a spin our airplane keeps 23 to 29° of sideslip, with the wind from outside the turn (run 280). The recorded 172 starts out like that and swings through to 6 or 7° on the other side within a turn (m7-a-real-172-s-spins.md). Why doesn't ours?
@@ -288,3 +289,49 @@ And from the lead's third condition: the straight stall must not change before �
 | S keeps the turn rate and loses the skid, and W loses the turn | The grip is the cause, as ranked |
 | W does what I said of S | The wing's yaw is, and the ranking is wrong |
 | Both do the same, or neither loses the skid | The flights don't tell them apart, and I say so |
+
+## S and W as flown
+
+Run 283, committed before I read it. Today's six flights in it are run 280's, and the static balance's words above are left as they were.
+
+**Every prediction missed.** With 82 kg, to the left:
+
+| | Today | S predicted | S flew | W predicted | W flew |
+| --- | --- | --- | --- | --- | --- |
+| The most skid, from outside | 29.0° | 10 to 15° | **19.3°** | 10 to 15° | **17.2°** |
+| Turn rate after one turn | 142°/s | 120 to 160 | **37** | Under 110 | **115** |
+| After two turns | Skid 25°, 71 kt | Skid under 8°, over 85 kt and climbing | **It isn't a spin.** 1.62 turns in the 15 s it's held | It isn't a spin | **It spins:** skid 15°, 95 kt and climbing, 136°/s |
+
+**The straight stall is the same to the digit until α 20°,** with both, as the lead asked. After that its height lost goes from 33.7 to 33.8 m at most.
+
+**By the rules above:**
+- **Neither loses the skid while it spins.** So the flights don't tell the two causes apart, and the ranking is wrong. I withdraw it. Both gaps to the tunnel are still there; what they do to the spin isn't what I worked out.
+- **W comes nearer to what I said of S** than S does. It keeps a turn and gains speed. But it's 5°/s under what I gave S after one turn, and keeps 15° of skid where I said under 8.
+
+**The other fuels say the same:**
+
+| | S | W |
+| --- | --- | --- |
+| Spins at the end | 1 of 6 (5 kg, left) | 6 of 6 |
+| Those that spin, after two turns | Skid 15°, 95 kt, 132°/s | Skid 15 to 16°, 95 to 96 kt, 135 to 138°/s |
+| Those that don't | A spiral at α 16°, stick fully back, 30 to 41°/s, 93 to 105 kt | |
+
+**Why the balance misled me:**
+- **Both end at the foot of my own fade.** All seven flights that spin sit at α 21 to 22°, where only 18 to 36% of the added yaw acts. Where they sit is decided partly by the 20 and 25° I chose, and nothing measured gives those.
+- **What the yaw does happens in about a second,** some 5 s after the warning. Today's airplane swings up there past α 40°. With either yaw it stops at 26 to 30° and comes back down. The balance looked only for steady spins, and this isn't one.
+- S then pulls the airplane out of the turn altogether in five of six.
+
+**What does look more like the recorded airplane** with W, though I didn't predict it and it proves nothing:
+
+| | Today, after two turns | W, after two turns | Recorded, 17 s |
+| --- | --- | --- | --- |
+| Speed | 71 kt | 95 kt | 111 kt |
+| Load factor | 1.75 | 2.73 | 2.5 |
+| Roll, pitch and yaw rate, its way | 144, −53, 106°/s | 128, −4, 54 | 178, +42, 55 as plotted |
+| Turns to stop | Never, in three of six | 0.19 to 0.22, all six | |
+
+The nose rate is the skid again: at −4 where the real one has +42.
+
+**P1, reported only:** today it stops 1.84 turns after the recovery starts, with S 0.22 and with W 0.20. Its highest α goes from 52° to 31 and 29°.
+
+**What's left:** the skid isn't explained. The balance said the roll sets where it sits, and at α 21° these flights sit at 14 to 16° from outside with either yaw. So the roll comes next, on paper: what the recorded airplane's own roll asks of the wing at 14 to 17 s, beside ours in W's state. I'd fly no more yaws added by hand, since the fade I pick decides too much.
