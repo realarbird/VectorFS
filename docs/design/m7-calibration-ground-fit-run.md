@@ -221,3 +221,27 @@ version 1 has none.
 - **SC4:** its three planted bugs are caught, and three more: the second count's largest force left out, the first count
   taking the spin-up, and an unloaded tire taken for one that has rolled.
 - The real run prints the second count in a section of its own, by row. Nothing else in its report changes.
+
+## Added on 27 December: the rolls on the frozen air, before the fit (the lead)
+
+The air file is frozen (bus `7d3f1365`), so the predictions above have to be redone on it. **This only measures:** the 11
+rolls at the start, G1 0.018 and G2 230 N·m, on the frozen air and version 2's legs, and the derivatives there by GF6's
+steps. No parameter moves, no file is written, and the real fit stays for its one run.
+
+**What I expect, written before anything is flown:**
+
+| | At the estimates, version 1 (run 29) | On the frozen air |
+| --- | --- | --- |
+| The five take-offs | 8 to 9% long | **17 to 21% long** |
+| The six landings | 4 to 7% long | 5% short to 1% long |
+
+- **Take-offs, on paper:** the mean net force over the roll is about 1,610 N. The thrust falls by about 100 N, with A6
+  0.932 and the propeller turning 1% faster. The drag grows by about 50 N, most of it the body's. So the airplane
+  accelerates 9% less and rolls 10% longer.
+- **Landings:** 9% more cl_max is 4% less speed at touchdown, so 8% less roll.
+- **If that's right, G1 goes to its lower bound and the plan stops the file.** The five take-offs would ask for a G1 near
+  0.001, where the bound is 0.009. The plan names this case: "the air is slow to accelerate, which G1 can't fix. It would
+  be a finding about the air fit."
+- **Then the real fit isn't run.** Its result would be known, and it can be run once. The question goes to Antigravity
+  first, with these numbers. **Nothing of the air file is changed for it:** its nine numbers are frozen, and the take-offs
+  were never among their rows.
