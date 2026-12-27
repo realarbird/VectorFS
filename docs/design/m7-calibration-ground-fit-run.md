@@ -183,6 +183,8 @@ as thousands, and nobody has to choose where one ends and the other begins.
 **Checks, frozen before the code:**
 - **SC1.** On version 1 the first count and its largest force are the same to the bit on all 11 rows, and GF5's report
   is run 13's to the byte.
+  **Corrected before its run, 27 December, by the lead's word:** the report to match is run 29's. Run 13 is from before
+  the profile's last two changes, so on today's profile no code could match it. Run 29 is the same report on today's.
 - **SC2.** For every substep of a landing, a main tire at its sliding limit is in exactly one of the two counts for that
   tire. The test counts them by itself, from the limits.
 - **SC3.** Version 2's landing at 3,000 N·m shows its 2,989 in the second count. At 230 N·m it shows 13 in the second
