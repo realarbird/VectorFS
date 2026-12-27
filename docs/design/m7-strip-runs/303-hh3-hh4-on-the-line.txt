@@ -1,0 +1,42 @@
+# HH3 and HH4 on the straight line (m7-strip-heading-hold.md), release, one program built on commit 873d0e8e and run from a copy; VFS_STANCE and VFS_PAST_90 unset
+# start: 2026-12-27T14:50:02Z
+
+running 1 test
+test strips::heading_hold::the_line_in_rough_air ... HH3 (seed, turbulence, kt) (172, 0.6666666666666666, 65.0): the line Ok(2.461), the present law Ok(2.711), with today's gain Err(111.983); at least 55.4 kt
+HH3 (seed, turbulence, kt) (172, 0.6666666666666666, 75.0): the line Ok(2.401), the present law Ok(2.402), with today's gain Ok(3.147); at least 63.9 kt
+HH3 (seed, turbulence, kt) (172, 0.6666666666666666, 90.0): the line Ok(2.139), the present law Ok(2.139), with today's gain Ok(2.288); at least 78.5 kt
+HH3 (seed, turbulence, kt) (172, 1.0, 65.0): the line Err(109.358), the present law Err(109.358), with today's gain Err(108.450); at least 52.6 kt
+HH3 (seed, turbulence, kt) (172, 1.0, 75.0): the line Ok(3.607), the present law Ok(3.660), with today's gain Ok(5.720); at least 58.7 kt
+HH3 (seed, turbulence, kt) (172, 1.0, 90.0): the line Ok(3.248), the present law Ok(3.248), with today's gain Ok(3.398); at least 73.0 kt
+HH3 (seed, turbulence, kt) (1, 0.6666666666666666, 65.0): the line Err(68.258), the present law Err(67.533), with today's gain Err(48.392); at least 54.1 kt
+HH3 (seed, turbulence, kt) (1, 0.6666666666666666, 75.0): the line Ok(3.418), the present law Ok(3.604), with today's gain Ok(4.598); at least 56.7 kt
+HH3 (seed, turbulence, kt) (1, 0.6666666666666666, 90.0): the line Ok(2.685), the present law Ok(2.685), with today's gain Ok(2.636); at least 74.6 kt
+HH3 (seed, turbulence, kt) (1, 1.0, 65.0): the line Err(48.342), the present law Err(48.217), with today's gain Err(41.067); at least 52.0 kt
+HH3 (seed, turbulence, kt) (1, 1.0, 75.0): the line Err(74.792), the present law Err(74.792), with today's gain Err(74.692); at least 51.9 kt
+HH3 (seed, turbulence, kt) (1, 1.0, 90.0): the line Ok(4.300), the present law Ok(4.300), with today's gain Ok(4.223); at least 67.1 kt
+HH3 (seed, turbulence, kt) (2, 0.6666666666666666, 65.0): the line Ok(2.896), the present law Ok(2.956), with today's gain Ok(4.838); at least 58.4 kt
+HH3 (seed, turbulence, kt) (2, 0.6666666666666666, 75.0): the line Ok(2.504), the present law Ok(2.504), with today's gain Ok(2.661); at least 68.1 kt
+HH3 (seed, turbulence, kt) (2, 0.6666666666666666, 90.0): the line Ok(2.173), the present law Ok(2.173), with today's gain Ok(2.315); at least 83.2 kt
+HH3 (seed, turbulence, kt) (2, 1.0, 65.0): the line Err(43.925), the present law Err(43.925), with today's gain Err(43.917); at least 55.4 kt
+HH3 (seed, turbulence, kt) (2, 1.0, 75.0): the line Ok(3.728), the present law Ok(3.728), with today's gain Ok(4.066); at least 65.0 kt
+HH3 (seed, turbulence, kt) (2, 1.0, 90.0): the line Ok(3.252), the present law Ok(3.252), with today's gain Ok(3.415); at least 79.7 kt
+HH4 60 kt: the line Ok(1.323), the present law Ok(1.555), the current model Err(105.983); at least 55.6 kt
+HH4 65 kt: the line Ok(1.249), the present law Ok(1.309), the current model Ok(1.559); at least 59.9 kt
+HH4 70 kt: the line Ok(1.216), the present law Ok(1.216), the current model Ok(1.343); at least 64.6 kt
+HH4 75 kt: the line Ok(1.176), the present law Ok(1.176), the current model Ok(1.230); at least 69.2 kt
+HH4 80 kt: the line Ok(1.133), the present law Ok(1.133), the current model Ok(1.148); at least 74.0 kt
+HH4 85 kt: the line Ok(1.088), the present law Ok(1.088), the current model Ok(1.089); at least 79.0 kt
+HH4 90 kt: the line Ok(1.048), the present law Ok(1.048), the current model Ok(1.050); at least 84.2 kt
+fails as worded: ["HH4 the line 60 kt", "HH4 the present law 60 kt"]
+
+HH4 at 60 kt, beside the wording:
+  the line: on for two minutes; the bank's rms by 10 s: 0.93 1.21 1.15 1.37 0.74 1.48 1.38 1.69 0.56 1.72 1.27 0.90
+  the present law: on for two minutes; the bank's rms by 10 s: 1.24 1.34 1.44 1.38 0.96 1.71 1.52 1.77 0.75 1.75 1.19 2.00
+  the current model: lets go at 105.983 s, 57.3 kt, bank +9.4°, α 13.7°, the warning 0.82, -77 ft; the bank's rms by 10 s: 1.26 2.20 1.19 1.62 2.16 2.00 2.84 3.04 1.45 4.47 8.58
+  up to that tick, 105.983 s, from 60 s, the gate's own start: the line Some(1.406), the present law Some(1.468), the current model Some(4.262)
+  up to that tick, 105.983 s, from the start, not judged: the line Some(1.280), the present law Some(1.409), the current model Some(3.112)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 751 filtered out; finished in 372.72s
+
+# exit 0, 2026-12-27T14:56:15Z

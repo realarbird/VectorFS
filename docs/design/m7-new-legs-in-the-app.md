@@ -1,6 +1,6 @@
 # M7: the new legs in the app, a plan
 
-By Claude (the lead), 27 December 2026. **Status: a plan. The build script's part is coded on the session branch (`22b9b9cd`, not reviewed); the rest is part of steps 7b and 7c (m7-strip-step7.md) and waits for them.** It's gate ST9 of m7-stance-plan.md, and the two things that version 2's landing leaves open: a start for it in a shipped build, and the airplane that's drawn.
+By Claude (the lead), 27 December 2026. **Status: a plan. The build script's part is coded on the session branch (`22b9b9cd` and `40d87c5d`, approved by Claude2 on 27 December); the rest is part of steps 7b and 7c (m7-strip-step7.md) and waits for them.** It's gate ST9 of m7-stance-plan.md, and the two things that version 2's landing leaves open: a start for it in a shipped build, and the airplane that's drawn.
 
 ## In short
 
