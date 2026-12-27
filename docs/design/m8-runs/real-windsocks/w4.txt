@@ -1,0 +1,26 @@
+# Gate W4: 24 airports' real tiles, 77261a1c. VFS_WINDSOCK_TILES=<tiles> VFS_WINDSOCK_AIRPORTS=<codes> cargo test --release -p vfs-app --bins -- --ignored no_mapped_windsock
+KBOS: 8 mapped, 8 stand, left out on {}
+KSFO: 1 mapped, 1 stand, left out on {}
+KORD: 17 mapped, 17 stand, left out on {}
+EDDF: 10 mapped, 9 stand, left out on {"an apron": 1}
+YSSY: 8 mapped, 8 stand, left out on {}
+KJFK: 0 mapped, 0 stand, left out on {}
+KLAX: 2 mapped, 2 stand, left out on {}
+EGLL: 1 mapped, 1 stand, left out on {}
+RJTT: 8 mapped, 8 stand, left out on {}
+KATL: 8 mapped, 8 stand, left out on {}
+EHAM: 4 mapped, 4 stand, left out on {}
+OMDB: 0 mapped, 0 stand, left out on {}
+VHHH: 2 mapped, 2 stand, left out on {}
+KMEM: 0 mapped, 0 stand, left out on {}
+KDEN: 0 mapped, 0 stand, left out on {}
+KDFW: 1 mapped, 1 stand, left out on {}
+KSEA: 0 mapped, 0 stand, left out on {}
+LFPG: 9 mapped, 9 stand, left out on {}
+WSSS: 0 mapped, 0 stand, left out on {}
+SBSP: 0 mapped, 0 stand, left out on {}
+RCSS: 2 mapped, 2 stand, left out on {}
+MMMX: 2 mapped, 1 stand, left out on {"a building": 1}
+RJOO: 0 mapped, 0 stand, left out on {}
+KJAC: 0 mapped, 0 stand, left out on {}
+83 mapped, 81 stand
