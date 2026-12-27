@@ -1,7 +1,7 @@
 # M8: bare ground below the sea's level isn't water
 
-Status: a plan, 26 December 2026, approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
-This is the second version, with both worked in, written before any code. The measurements are done, by scratch tests that aren't kept. It changes what
+Status: a first map was built and failed gate 4, 27 December 2026. The margin that mends it is planned here, before its code. The plan was approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
+This is its second version, with both worked in, written before any code. The measurements are done, by scratch tests that aren't kept. It changes what
 the tires feel, so after the lead it goes to Antigravity.
 
 **What's new since the first version:** cells of 2 pixels, not 4. Haneda is put right. The gates are sharper. **And the file is 1.7 MB, not 61 or 155 KB:** those sizes were for 1 km round 176 airports, and
@@ -51,7 +51,7 @@ Rotterdam has 84%, Lelystad 84, Imperial 83, Thermal 80, Astrakhan 80, El Centro
 **Ground at or below 0 m is water, as today, unless a map shipped with the app says it's dry. There it's grass.**
 
 - **The map** is made once from ESA WorldCover 2021 v200, which the app already draws with. Each cell is 2 pixels of a zoom 14 tile across,
-  12 m at Amsterdam, which is how finely the app reads the cover. It's dry where the cover has neither open water nor no data.
+  12 m at Amsterdam, which is how finely the app reads the cover. It's dry where the cover has neither open water nor no data, **there and in the eight cells round it** *(the margin, added on 27 December, below)*.
 - **Where it reaches:** whole zoom 14 tiles within 3 km of a runway, at every airport in the database whose lowest runway end is at most 30 m over the sea. Only tiles with
   at least 50 cells, one to two hectares, that are dry, at or below 0 m and within those 3 km. Elsewhere it's as today.
 - **Canals narrower than about 50 m may roll as grass,** though they're drawn as water. The cover doesn't see most of them.
@@ -116,9 +116,11 @@ terrain. A cell says what the cover says and doesn't ask how high it is, so the 
 
 1. **Over 0 m nothing changes.** On a 20 m grid within 3 km of 40 airports, every sample over 0 m is the same bits with the map and without. The frozen traces and the replay tests are the same.
 2. **Five of the six typed-in airports are the same to the bit,** samples and identities, within 3 km of their runways: Boston, Kennedy, Los Angeles, Heathrow and Jackson Hole. At Haneda every change is from water to grass.
-3. **It's the cover.** On every cell of every tile in the file, the map says what the cover says there: no differences, where the first version allowed 0.5%. And a small made-up cover, written out by hand, comes out as the
-   cells written out beside it.
+3. **It's the cover.** On every cell of every tile in the file, the map says dry where the cover is dry there and in the eight cells round it, across the tiles' edges too: no differences, where the first version allowed 0.5%. And a small made-up cover, written out by hand, comes out as the
+   cells written out beside it. *(Before the margin: "the map says what the cover says there".)*
 4. **At Amsterdam:** 200 m to the right of the middle of all 12 runway directions is grass. The Ringvaart is still water at three places picked from the map before the run. That's the widest canal there, so it says nothing about narrow ones.
+   **The three places, picked before the run:** 52.38526° N 4.72376° E, 52.26407° N 4.72721° E and 52.32667° N 4.81753° E. They're the three farthest apart of the points along the map's "Ringvaart van de Haarlemmermeerpolder"
+   that lie in its water, within 2.7 km of a runway, and where the elevation is under −0.2 m at all nine posts round them. Neither the cover nor the app's map was asked.
 5. **A guard, not evidence:** a parked airplane's surface at Amsterdam has one identity and one friction from its first tick to its last while every other download arrives, and the same with the elevation cached and no network.
 6. **Recordings.** One made at Amsterdam replays bit for bit twice. One made there before the change is refused by the terrain's name. Two made before the change replay: one at KJAC, and one at a database airport by the sea with a
    tile of the map nearby but not among the nine round the airplane.
@@ -131,7 +133,88 @@ terrain. A cell says what the cover says and doesn't ask how high it is, so the 
 12. **The full verify and the cross-checks.**
 
 **Planted bugs, each caught by the gate named:** the map read with its rows upside down (3, 4); dry and water swapped (3, 4); the map asked over 0 m too, where what isn't dry is water (1); its hash left out of the identity (6); its hash put
-in everywhere (6, by the sea); a cell off by one (3); the five airports not left out (2).
+in everywhere (6, by the sea); a cell off by one (3); the five airports not left out (2). *With the margin:* the margin left out (3, 4); the margin stopping at a tile's edge (3).
+
+## The margin, added on 27 December
+
+*(Written before the map was made again. The lead ruled on it.)*
+
+**Why:** the first map failed gate 4. At one of its three places on the Ringvaart, 52.26407° N 4.72721° E, the canal turned from water to grass. The cover draws that bank a cell farther east than OpenStreetMap does, 12 m. It isn't only there: along that canal within
+2.7 km of the runways, 40 of the map's 383 points turned to grass.
+
+**The rule:** a cell is dry only if the cover is dry there and in the eight cells round it. In doubt it stays water, as it is today.
+
+**What it costs,** measured on the first map before deciding: 3% of its dry cells are water again. Beside the middles of runways, on either side, of the places on the map that were dry, 38 of 3,716 are water again at 30 m, 24 of 3,698 at 60 m, 44 of 3,654 at 100 m and 66 of 3,484 at 200 m.
+
+**The gates:** gate 3's words change to the rule above. Gate 4 keeps its first words, water at the place. Every other gate stays, and all are run again on the new file.
+
+**Predictions:** gate 4 passes at all three places, and 382 of the 383 points are water. In gate 10 no more than 0.1% of the wide water turns to grass, where it was 0.50%, and of the water 25 to 50 m wide less than half, where it was 57%. In gate 1 between 84,000 and 87,000 samples
+turn to grass, where it was 87,363. The file holds some 1 to 3% fewer tiles, and it's smaller.
+
+**Reported, not judged:** the point of the canal that's still grass, where it is and why. And the places at 30 and 60 m from runways that stay water by the margin, by airport, with how many are low enough to be water at all.
+
+## The first map, without the margin, as run on 26 and 27 December
+
+*(Kept as it was found.)*
+
+**In short:** every gate passes but gate 4, where one of its three places on the canal came out as grass. The canal beside that place is still water.
+
+**The file** holds 8,481 tiles round 2,601 airports: 1,819,293 bytes, 1.82 MB. The survey's figure, 1,716 KB, is 1.76 MB, and had no index, which is 0.05. 104 million of its 139 million
+cells are dry. Nine of the 54,826 elevation tiles are ones the app refuses, since they have no ground in them. The manifest names them.
+
+| Gate | Result |
+| --- | --- |
+| 1 | Pass. 2,815,088 samples over 0 m at the 40 airports, all the same bits. Of 1,192,547 at or under it, 87,363 turned from water to grass, and nothing else about them changed |
+| 2 | Pass. No sample and no identity of 789,468 changed at the five. At Haneda 9,432 of 211,074 samples turned to grass, and nothing else changed |
+| 3 | Pass. 138,952,704 cells, no differences, each found by its latitude and longitude. The made-up cover passes too |
+| 4 | **Fails at one place.** All 12 places beside the runways are grass, and all 12 were water. Of the three on the Ringvaart two are water and the one at 52.26407° N is grass |
+| 5 | Pass. One identity and one friction for a parked airplane through 1,459 ticks and 110 arrivals of tiles, and the same ones from the cache with no network |
+| 6 | Pass, below |
+| 7 | Pass. On full brakes at full power for 10 s Systems creeps 0.65 m and M7GroundWind 0.18 m. On the canal Systems slides 39.5 m |
+| 8 | 1.82 MB of 2. The cost wasn't timed on this map |
+| 9 | Pass. Made again, elevation fetched anew, to the same bytes |
+| 10 | Pass. Of the map's water over 100 m wide, 62.6 km², 0.24% turned to grass. Of the part that was water to the wheels, 29.6 km², it's 0.50%, of 3% allowed |
+| 11 | Pass. 101,730 places where a flight could line up, 7,182 of them at airports on the map: nothing moved |
+| 12 | Not run on this map |
+
+**Gate 4's failure:** the place is in the canal by OpenStreetMap, 1.5 cells from its west bank. The cover draws that bank a cell farther east, 12 m, so the cell is dry, and the one beside it is water. Along the whole canal within 2.7 km of the runways, 343 of the map's
+383 points are water, and 382 have water in their cell or one beside it. The cover sees this canal, but its banks can be a cell off. The gate stands, and this map failed it.
+
+**Gate 6, with recordings from the build before the change** (`0697a97b`), 10 s under power from rest:
+
+| Made before, at | On this build |
+| --- | --- |
+| Amsterdam, 200 m beside a runway | Doesn't start. It waits at its first tick for the ground of tile 14/8410/5389. In the app that ends in a refusal that names the tile, by the rule that came with the far-north terrain |
+| 1AA1, a tile of the map nearby but not among the nine | Replays to the same bits |
+| KJAC | Replays to the same bits |
+
+One made on this build at Amsterdam replays twice to the same bits.
+
+**Narrow water by width,** at gate 10's 40 airports, reported only. This is why canals under 50 m may roll as grass:
+
+| The map's water | Water to the wheels before | Grass now |
+| --- | --- | --- |
+| Up to 25 m wide | 0.049 km² | 0.042 |
+| 25 to 50 m | 0.073 | 0.042 |
+| 50 to 100 m | 0.215 | 0.039 |
+| Wider | 29.560 | 0.149 |
+
+**The hills beside Haneda's runways aren't from this.** They're in the elevation data: beside 34L its raw heights run from −24 to +23 m. The map never changes a height.
+
+**Planted bugs:** with none, everything passes but gate 4's one place.
+
+| Planted | Caught by |
+| --- | --- |
+| Rows upside down | 3 and 4, at a place that passes without it |
+| Dry and water swapped | 3 and 4 |
+| A cell off by one | 3 |
+| Asked over 0 m too | 1 |
+| The hash left out of the identity | 6 |
+| The hash put in everywhere | 6, by the sea |
+| The five airports not left out | 2 |
+| *Extra:* every identity changed a little | **Nothing, at first.** My "before" was the same code with the map taken out, so both changed. Three identities computed by the build before the change are now in the tests, and catch it |
+
+Not made yet.
 
 ## Choices, with the default taken
 
@@ -152,4 +235,4 @@ in everywhere (6, by the sea); a cell off by one (3); the five airports not left
 2. Haneda: see choice 2.
 3. It's built on top of the far-north terrain.
 
-**One question open:** is 1.7 MB all right, where you ruled on 155 KB? I take it as yes until you say otherwise, since `airports.bin` beside it is 0.9 MB. The other way is 1,066 KB for 2.2% less of the ground.
+**One question open:** is 1.7 MB (1.8 as built) all right, where you ruled on 155 KB? I take it as yes until you say otherwise, since `airports.bin` beside it is 0.9 MB. The other way is 1,066 KB for 2.2% less of the ground.
