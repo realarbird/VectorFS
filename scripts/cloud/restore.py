@@ -108,7 +108,8 @@ def main():
             archive = download(manifest["repository"], manifest["release"], entry["name"], temp)
             if archive.stat().st_size != entry["bytes"]: raise ValueError("Archive length mismatch")
             destination = args.storage if entry["kind"] in ("assets", "cache") else args.recovery
-            count = restore(archive, entry["sha256"], destination, entry["kind"])
+            # Two archives of a kind have a manifest each.
+            count = restore(archive, entry["sha256"], destination, entry.get("manifest", entry["kind"]))
             print(f"Verified and restored {count} files from {entry['name']} into {destination}")
     return 0
 
