@@ -1005,3 +1005,23 @@ On `f9926926`, once, 212 evaluations in 49 minutes. The output (`30-the-real-air
 - **A3 isn't a measured fuselage.** It carries the gear, the gaps and the rivets as well.
 - **Next is m7-calibration-gates-rerun.md, section 6:** the file is pinned by its hash, and slice 2's gates run on it before the ground fit and before the reveal. The held-out rows stay sealed.
 
+
+## The training rows again, with repair A and version 2's legs in the code (the lead, 27 December, before it runs)
+
+Antigravity agreed to the order (bus `7d3f1365`): the 40 training rows are evaluated once more on the frozen air, since
+two changes of the strips came after the fit. The air fit is run again only if a row moves.
+
+**How:** the fitting tool runs its whole fit again, all 212 evaluations, on a commit with both changes in it. That's
+stricter than one evaluation at the answer: it compares every place the fit visited.
+
+**It runs before version 2 has landed,** which waits for the user's look at the new legs. It counts for the landing if
+the landed `crates/vfs-sim` gives the same strips and rows. If not, it's flown again.
+
+**What I expect:** every evaluation the same to the bit as in `30-the-real-air-fit-evaluations.txt`, and the parameter
+file the same but for the commit's hash.
+- Repair A changes the lift's limits only where the air comes from nearly straight behind. No training row has that: they
+  fly, or stand at full throttle with no wind.
+- Version 2 moves the wheels. No training row touches the ground, and the wheels have no drag of their own.
+
+**If one bit differs,** I say which row and by how much before anything else, and the air fit is run again as agreed.
+Nobody decides after the fact that a difference is small enough.
