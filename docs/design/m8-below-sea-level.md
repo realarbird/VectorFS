@@ -337,6 +337,21 @@ Others are tidal flats at LFRW and LPFR, a marsh at 3LA4, and patches of 0.3 to 
 
 **The order of the gates and the code can't be seen in git.** The commit with the gates' last words (`85bdc73c`) and the one with the code (`b78913bc`) carry the same time and went up together. The lead's log of 27 December has gate 3's words from before the file was made again. Nothing outside this note shows when the predictions were written.
 
+## The black elevation tiles, 27 December
+
+**The map needs none of them. I'd leave it as it is.** The lead's fix makes ground for elevation tiles that come all black, out of the tile over each. This map was made before that. The question was whether it misses land there. The list is `m8-runs/below-sea-level/black-tiles.txt`.
+
+- **In the map's reach, within 3 km of a runway, only 9 of 54,826 tiles are black.** The map's maker had listed them already: three by Istres (LFMI), three by Sigonella (LICZ) and three by Catania (LICC). With the lead's fix in, I had the maker survey them again. None has a single cell that's dry, at or below 0 m and in reach.
+- **The two stretches are land, as the lead has it, and far from any such runway.** Along 45° N, 77 black tiles by the Po hold 116 km² of dry ground at or below 0 m, down to -7.9 m. 60 by the Danube hold 63 km², down to -4.9. The nearest airport the map is made round is 17.8 km from the Po's and 290 from the Danube's.
+- **Of the lead's 144 low tiles, 16 outside those stretches** have at least 50 dry low cells. The five largest have 22 to 34 ha each, and the nearest is 8.7 km from an airport. The others are sea, or nearly.
+- **So there it's water to the wheels, like all low ground away from an airport.** The good tiles between the two black rows are the same land and have no entry either. The fix makes nothing worse than beside it.
+
+**My proposal: no new map.** If low land far from airports is ever wanted, it's one question for all of it and not for these tiles.
+
+**Two things on the way:**
+- **The lines of black tiles go on south of 40° N.** The lead's list of lines begins at 40.2°. On 15° E there are six by Sigonella and Catania, at 37.4 to 37.5° N. The fix goes by the tile itself, so it covers them.
+- **With both on one branch the map's manifest is out of date by one list:** the nine tiles "with no ground" have ground now. The map itself should come out the same to the byte. I'll run the maker once more when they're together, and commit the manifest it writes.
+
 ## The lead's answers
 
 1. The file may go in the repository, with its line in `NOTICE.md` (CC BY 4.0, the product's name and year, and that it's been changed) and the credit the app shows.
