@@ -302,4 +302,26 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 
 - **So ST3 passes but for GG3's one clause,** which version 1 fails too.
 
+## The lib's standing tests on version 2 (run 274)
+
+**A report and not a gate:** ST1 is what holds the tests, on version 1. This says what would need new numbers on the day version 2 is taken. 494 pass and 8 fail. **None of the eight is a fault in the airplane, and one shows a blind spot in a counter.**
+
+| Test | Why it fails |
+| --- | --- |
+| GF3, the rolls are the reported run's | Holds version 1's rolls to the last digit |
+| The port flies the acceptance harness's rows | Holds version 1's distances |
+| R1, the legacy air's checks 7 and 8 | Holds version 1's digests |
+| GG's starts are as fixed | Holds the height at rest, 1.32 m |
+| The diagnostic's sets are the note's | Holds the tail's strike at 15.1°. On version 2 it's 12.0° (m7-tail-height.md) |
+| A degenerate gear plane | Tips the airplane to 85°, where version 1's wheels count as in line. Version 2's triangle is bigger, 0.407 m² against the 0.4 that's the bound |
+| M1, a start's memory is its final state's | Wants exactly 0 parked in no wind. Version 2 has about 1e-21 m/s of downwash, which is rounding |
+| **The flights report tires that slide** | **The counter misses it,** below |
+
+**The slide counter.** It starts on a main tire once that tire has rolled freely, so that the spin-up doesn't count.
+- **Version 2 puts its nose wheel down first in this script,** and the script brakes on the nose wheel's load. So the brakes are on before the mains touch. On version 1 they come on after.
+- **With 3,000 N m the mains lock at once and never roll,** so all 2,989 substeps of sliding go uncounted, and it reports none.
+- **At the trainer's own 230 N m it works:** 13 substeps are left out, and 192 are counted.
+- **That 192 is news for the ground fit.** On version 1 the same landing has none. The fit's friction check reads this count, and it's the lead's.
+- I measured this with a print in a scratch build that isn't kept.
+
 **The three grade tests stopped the first time** (270), before they judged anything. My helper sets version 2 down by looking for how it stands with its wings level, and across a 5% grade no such stand has weight on every wheel. **It's the helper and not the airplane.** Now it sets it down as on level ground, as version 1's start does (`stance.rs`), and the airplane settles onto the grade by itself.

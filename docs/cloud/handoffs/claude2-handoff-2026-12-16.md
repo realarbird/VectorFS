@@ -11,7 +11,7 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **The skid** (m7-why-it-skids.md, runs 281 and 282): the airplane's yaw hardly answers sideslip past α 25°, a fifth of what NASA CR-3201's model does while turning. That's first. Our wing's pull into the turn is second. The fade and the body's side force are cleared. **It proposes two flights, one for each cause, with predictions. Neither is coded or approved.**
 - **A correction:** the recorded 172's sideslip was measured at its wingtips. At the center of gravity it ended at about 1 to 4° from inside, not 6 to 8.
 - **Entry H is a frozen test case,** `entry_h_beside_run_280`, reported only. It must be run by hand after any change to the spins.
-- **GG3 on version 2** (272) fails on the clause version 1 failed, in 2 flights where version 1 had 4. **GG2 (273) passes,** with 2 flights needing extra rounds where version 1 had 98. So ST3 is done. 274, the lib's suite on version 2, is a report and is still going.
+- **GG3 on version 2** (272) fails on the clause version 1 failed, in 2 flights where version 1 had 4. **GG2 (273) passes,** with 2 flights needing extra rounds where version 1 had 98. So ST3 is done. 274, the lib's suite on version 2, is a report: 494 pass and 8 fail, each explained in m7-stance-plan.md. None is the airplane's fault. **The ground fit's slide counter misses wheels that lock at first touch,** which version 2 can do.
 - **Next:** a review for the lead, once it sends the commit: Claude3's NAV and APR, the window's side only (`course.rs`, `panel.rs`, `autopilot.rs`, `flight.rs` in vfs-app).
 - Next free number in m7-strip-runs: 283.
 
