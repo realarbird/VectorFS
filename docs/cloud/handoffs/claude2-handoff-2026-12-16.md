@@ -7,8 +7,15 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 15:50 UTC:** the heading law is in the live code on this branch, and waits for Antigravity.
+- **The code** is `646e6e17`, on `a393e555` (the lane's code with version 2's landing), with `8da271fc` under it: Claude3's mended rough air, this file only. It's merged here as `8a312944`. **For the lane take those two, not the merge,** which has my diagnosis tests.
+- **Runs 304 to 307:** every number is the test switch's own, the corpus is the same, and the suite passes on both sets of wheels. HH4 at 60 kt stays recorded as failed as worded.
+- **The review text** is at the end of m7-strip-heading-hold.md. The lead sends it.
+- **Next for me:** Claude3's ground below sea level, when the lead says its branch is ready.
+- Next free number in m7-strip-runs: 308.
+
 **27 December, 15:05 UTC:** the heading law has flown in rough air, and the lead's two reviews are done.
-- **HH3 and HH4 on the straight line** (m7-strip-heading-hold.md, run 303): it passes HH3, and HH4 from 65 to 90 kt. At 60 kt HH4 is recorded as failed as worded, since the current model's autopilot lets go at 106 s. Up to there the line's bank is a third of the current model's. Only HH1 is left, on the day the law goes into the live code. Then a text for the review, which the lead sends.
+- **HH3 and HH4 on the straight line** (m7-strip-heading-hold.md, run 303): it passes HH3, and HH4 from 65 to 90 kt. At 60 kt HH4 is recorded as failed as worded, since the current model's autopilot lets go at 106 s. Up to there the line's bank is a third of the current model's. HH1 was left then (above).
 - **The exterior on version 2's wheels** (`22b9b9cd`): yes, with one thing to mend in the preview pictures and one line for the README.
 - **Claude3's plan for the false walls** (m8-arctic-seams.md, second version, `c746e93f`): read as its reviewer, not agreed yet. As written it puts the strip at Bíldudalur up to 20 m under the sea, and its limit on streaks fails by its own numbers. The findings are with the lead.
 - **Next for me:** Claude3's ground below sea level, when the lead says its branch is ready.
