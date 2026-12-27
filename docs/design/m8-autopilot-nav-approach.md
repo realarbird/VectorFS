@@ -292,6 +292,14 @@ within half a dot over it, which is some seconds' flight. Higher than that, it h
 pressed in the one frame between a replay's end and the first look after it doesn't end the let-go that the replay's slope gives. A recording that ends during a let-go, after the flag and before 200 ft, has no line left to take a slope from, so nothing lets go;
 it was so before. *(HDG pressed soon after a flag was on this list too. Claude2 showed that it's ordinary use, and row 7 below mends it.)*
 
+**What no quick test guards,** from Claude2's planted bugs. By its reading none of these reaches a player as a fault:
+- The vertical mode set to off in the overlay on the slope counts as leaving the slope.
+- Heading hold unticked in the overlay counts as HDG.
+- APR pressed again remembers having been under the slope.
+- The let-go waits until the last request has shown, at most a second late.
+
+**Only the slow gate 14 catches** a request made before the last one showed being taken as shown by an older command: HDG, then NAV 1 to 3 frames later. So it's flown at every rate again whenever `course.rs` changes.
+
 **Then,** on the final commit: gate 14 at every rate, gates 5, 7 and 8 on Systems, gate 4's 320 flights, the full verify and the cross-checks.
 
 ### As run on `1e591f27`, 27 December
@@ -332,7 +340,7 @@ The same rows on `de29e94e`: 28 of the 41 parts flown there fail.
 
 A NAV or APR that's refused flashes as well, and the rule holds there too.
 
-**An edit in the overlay has one way to the flight,** which the window and the tests both go by, and which can't be sent without NAV and APR being told of it. The tests told them by themselves, so nothing would have noticed the window's own line missing.
+**An edit in the overlay has one way to the flight,** which the window and the tests both go by, and which can't be sent without NAV and APR being told, or it being said that there are none to tell. The tests told them by themselves, so nothing would have noticed the window's own line missing.
 
 **Gate 14, its rows for these, frozen before the code,** at the same paces:
 
@@ -359,6 +367,15 @@ A NAV or APR that's refused flashes as well, and the rule holds there too.
 | **9.** NAV on an ILS's line at 900 ft with ALT held, flown level through the glideslope from below | No slope is ever sent, NAV is on the display throughout, and the airplane stays within 20 ft of its altitude |
 | The same on a GPS leg along that line, with the ILS still tuned | The same |
 | *A test of the press by itself:* a slope sent when the simulation is on no line, on another one, or off | The command stays as it was. On its own line it's taken |
+
+**Which of these guards what:** the two rows guard the window, which must not ask for a slope on NAV. Only the test of the press by itself guards the simulation: with a slope taken on any line there, both rows still pass. All three stay.
+
+**A row for a mode that's refused,** which the lead asked for after Claude2's second reading, frozen before it was flown. The rule was trusted there by reading only:
+
+| | Passes if |
+| --- | --- |
+| **10.** NAV, and APR, pressed on a flight that takes no lines, with HDG held. HDG a frame after, and 3 s after | HDG is held for the next 5 s, and nothing flashes from the next look on |
+| HDG in the first frame after the flash | It's off half a second later |
 
 A localizer without a glideslope has no slope to send, and neither has a VOR or the GPS: the slope is made from the localizer's own antenna and the needle that's heard.
 
