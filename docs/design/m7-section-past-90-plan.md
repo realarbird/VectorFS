@@ -240,11 +240,11 @@ So all four pass, and the elevator is the nearest to failing. The flaps have no 
 
 **If 2 fails, the stance isn't the cause,** and the section is what tips it.
 
-## Runs 243 to 251 and 254, as read
+## Runs 243 to 254, as read
 
-At `a5482a02`, committed unread. S7 is still flying as this is written.
+At `a5482a02`, committed unread (run 254 at `4ca1bbd6`).
 
-**In short:** the section passes every gate read so far, and the flat spins stop winding up. **But it makes our parked airplane tip over in a gusty 40 kt wind from behind,** because ours stands nose-down where the real one stands nose-up. No gate here looked for that.
+**In short:** the section passes every gate, and in run 160's way 3 the flat spins stop winding up. **But it makes our parked airplane tip over in a gusty 40 kt wind from behind,** because ours stands nose-down where the real one stands nose-up. No gate here looked for that.
 
 **The gates, on A with both:**
 
@@ -256,6 +256,7 @@ At `a5482a02`, committed unread. S7 is still flying as this is written.
 | S4 | Passes: no step over 5 N or N m, and the fin's largest is 0.37%. **With today's limits the map has 631 steps,** so it fails as it must |
 | S5 | Passes: 1,242 states, none past rounding |
 | S6 | Passes, **the elevator by a hair:** 0.668 of theory at the up stop, where the limit is 0.667. Down 0.70, flaps 0.76 at 30° and 1.09 at 10°, ailerons 0.92, rudder 0.97 |
+| S7 | Passes: 768 starts of 20 s and no pause. None at rest needs a solve that goes on, today or now. Of those that move with the wind 21 do, by 3 rounds at the most, where today has 39 |
 | J3's flights | The fin doesn't flip in a steady wind from 180° at 10, 25 or 40 kt. Passes as it's worded |
 | J6 | A costs at most 1.0% at the 99th percentile |
 
