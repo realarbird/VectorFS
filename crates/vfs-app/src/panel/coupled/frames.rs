@@ -116,6 +116,28 @@ fn takes_the_slope(mut f: Flown) -> Vec<Read> {
     ]
 }
 
+/// Nobody looks for `seconds`, with APR on and the slope just over it.
+fn after_a_gap(pace: Pace, seconds: usize) -> Flown {
+    let mut f = near_the_catch(pace, 0);
+    f.step(seconds * 120);
+    f
+}
+
+/// It stays armed for 10 s.
+fn stays_armed(mut f: Flown) -> Vec<Read> {
+    let (mut sloped, over) = (0, -f.needles().1.expect("a slope"));
+    for _ in 0..frames_in(&f, 10.0) {
+        f.frame();
+        sloped += usize::from(f.sloped());
+    }
+    let armed = Coupling { approach: true, course: Coupled::On, slope: Some(Coupled::Armed) };
+    vec![
+        ("frames on the slope", sloped as f64, 0.0),
+        ("not armed at the end", f64::from(u8::from(f.coupling() != Some(armed))), 0.0),
+        ("less than a dot over it after the gap", f64::from(u8::from(over < 1.0)), 0.0),
+    ]
+}
+
 /// The needles flagged by a radio tuned to nothing, and on down to where it lets go. Flagged before it has come
 /// down, it goes on level, so it's sent down by the climb button.
 fn flagged(mut f: Flown) -> Vec<Read> {
@@ -173,6 +195,8 @@ enum Part {
     TakesTheSlope,
     /// At 60 frames a second until then.
     TakesTheSlopeUnevenly,
+    TakesTheSlopeAfterAShortGap,
+    ArmedAfterALongGap,
     /// So many frames after the slope is caught.
     FlaggedAfter(i32),
     FlaggedAt600Feet,
@@ -196,6 +220,8 @@ impl Part {
             Self::JoinsAfterAHold => joins_after_a_hold(pace),
             Self::TakesTheSlope => takes_the_slope(near_the_catch(pace, 0)),
             Self::TakesTheSlopeUnevenly => takes_the_slope(paced(near_the_catch((2.0, 0), 0), pace)),
+            Self::TakesTheSlopeAfterAShortGap => takes_the_slope(after_a_gap(pace, 2)),
+            Self::ArmedAfterALongGap => stays_armed(after_a_gap(pace, 20)),
             Self::FlaggedAfter(frames) => flagged(near_the_catch(pace, frames + 1)),
             Self::FlaggedAt600Feet => {
                 let mut f = near_the_catch(pace, 0);
@@ -213,7 +239,8 @@ impl Part {
 
 fn gate_14(rates: &[f64]) {
     let mut parts = vec![Part::Joins, Part::JoinsAfterAHold, Part::TakesTheSlope];
-    parts.extend([Part::TakesTheSlopeUnevenly, Part::FlaggedAt600Feet]);
+    parts.extend([Part::TakesTheSlopeUnevenly, Part::TakesTheSlopeAfterAShortGap]);
+    parts.extend([Part::ArmedAfterALongGap, Part::FlaggedAt600Feet]);
     parts.extend((0..=3).map(Part::FlaggedAfter));
     parts.push(Part::HeadingOnTheLine);
     parts.extend((1..=3).map(Part::HeadingAfterNav));

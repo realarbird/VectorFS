@@ -14,6 +14,8 @@ use crate::autopilot::Press;
 
 /// A line is followed once its needle is this near the middle, dots.
 const INSIDE_DOTS: f64 = 2.0;
+/// The slope is reached from below up to this far over it, dots: more was flown with nobody looking.
+const JUST_OVER_DOTS: f64 = 0.5;
 /// How long a VOR's line stands in its cone, seconds.
 const CONE_S: f64 = 120.0;
 /// What the simulation was asked for and hasn't shown for this long, it was refused, or something else was
@@ -368,6 +370,10 @@ impl Courses {
             None if followed.slope => self.lose(),
             Some((_, dots)) if !followed.slope && dots > 0.0 => {
                 self.under = true;
+                None
+            }
+            Some((_, dots)) if !followed.slope && dots < -JUST_OVER_DOTS => {
+                self.under = false;
                 None
             }
             Some(_) if !followed.slope && self.under => {

@@ -234,7 +234,8 @@ The tests didn't see it, since their frame sent a press straight after its look.
 - **A slope is only taken on the line the simulation is on.** Otherwise HDG, pressed in the frame that catches the slope, would be undone by the slope sent a frame later.
 
 **While the window isn't drawn,** minimized for instance, nobody looks. The simulation flies on by the line it has, and on a slope still lets go at 200 ft. But no flag is noticed, no line or slope is taken, and the let-go after a lost slope doesn't come.
-All of that is made up for at the first frame drawn again. A window that's only covered may not be drawn either, which is up to the system.
+At the first frame drawn again it looks as ever, and does what's due then. One thing has to be put right for that: "reaches the slope from below" was remembered from however long ago, so after a gap the slope was taken from far above. Now it's only taken
+within half a dot over it, which is some seconds' flight. Higher than that, it has to come from below again, as rule 3 says. A window that's only covered may not be drawn either, which is up to the system.
 
 **Gate 14, frozen before the code.** The tests' own frame now goes in the window's order: snapshot, the last frame's presses, the look. It's flown at 1, 2, 3, 4, 6 and 12 ticks a frame, and at one tick every other frame, each with what's sent taking effect at once and one tick late. On Systems:
 
@@ -245,9 +246,11 @@ All of that is made up for at the first frame drawn again. A window that's only 
 | A flag on the slope, 0 to 3 frames after it's caught and at 600 ft | The line is gone within half a second or two frames, whichever is longer |
 | The let-go after that loss | Off within two frames and two ticks of going through 200 ft |
 | HDG on the line, in each of the 3 frames after NAV's line is asked for, and in each from 3 before to 3 after the slope is caught | The line is gone for good, with the autopilot on: none 2 s later, nor in the 10 s after |
+| With APR on just under the slope, nobody looks for 20 s | It's armed and off the slope for the next 10 s. *(This said 60 s until it was first flown: by then the glideslope isn't heard any more, so there was nothing to take.)* |
+| The same for 2 s | It takes the slope |
 | A flight held still for 10 s of frames after NAV's line is sent | It joins once the flight goes on |
 
-**Planted bugs:** today's two ticks, and the slope taken on any line. Every other gate is flown in the window's order too. 5, 7 and 8 on Systems and gate 4's 320 flights are flown again. The trainer's and the strips' stand, since they don't pass through the window.
+**Planted bugs:** today's two ticks, the slope taken on any line, and the slope taken from any height over it. Every other gate is flown in the window's order too. 5, 7 and 8 on Systems and gate 4's 320 flights are flown again. The trainer's and the strips' stand, since they don't pass through the window.
 
 ## As run, 25 and 26 December
 
