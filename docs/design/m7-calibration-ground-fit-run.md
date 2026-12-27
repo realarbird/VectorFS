@@ -198,7 +198,21 @@ version 1 has none.
 
 **As coded and run (27 December, `a3d92541`, runs 291 to 295 in m7-strip-runs):**
 - **SC1:** both numbers are the same to the bit on all 11 rows, with and without the second count, on version 1 and on
-  version 2. The second half, GF5's report beside run 29's, is run 298.
+  version 2. The second half **fails as it's written:** GF5's report (run 298) isn't run 29's to the byte.
+  - GF4, GF5 and GF7 pass, and the fit finds the same answer: the rolling resistance to 8 parts in 100 million, the
+    brake torque to 1 in 100 million. Of the numbers in the report 63 differ. The largest differences, 0.2%, are in
+    the sums of squares, which are what's left over near zero.
+  - Three things changed between the two programs: repair A, the second count and version 2's switch. The first half
+    says it isn't the count. The stance's plan expected a last digit from A, since at rest a strip's air can come from
+    behind. That's an expectation and not a proof.
+  - **Run 301 decides it,** written down before it flies: the same program with the solver as it was before A
+    (`VFS_PAST_90=before`). If A is all of it, the report is run 29's to the byte, but for the header, the number of
+    tests filtered out and the times. If one other digit differs, something else has moved version 1. Then I stop
+    and tell the lead.
+  - **The lead's ruling, given before run 301's result:** the second half stays recorded as failed as written, whatever
+    301 shows. If 301 is run 29's report but for header and times, the differences are A's, A is approved, and version
+    2's code may land. **From now on later changes are compared with run 298's report and not run 29's,** since the
+    lane's solver has A.
 - **SC2** passes. The test counts from the limits by itself, on version 2's landing at 3,000 and at 230 N·m.
 - **SC3** passes: 2,989 in the second count at 3,000 N·m, then 13 in the second and 192 in the first at 230.
 - **SC4:** its three planted bugs are caught, and three more: the second count's largest force left out, the first count

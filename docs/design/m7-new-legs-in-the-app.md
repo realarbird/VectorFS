@@ -1,6 +1,6 @@
 # M7: the new legs in the app, a plan
 
-By Claude (the lead), 27 December 2026. **Status: a plan, no code. It's part of steps 7b and 7c (m7-strip-step7.md) and waits for them.** It's gate ST9 of m7-stance-plan.md, and the two things that version 2's landing leaves open: a start for it in a shipped build, and the airplane that's drawn.
+By Claude (the lead), 27 December 2026. **Status: a plan. The build script's part is coded on the session branch (`22b9b9cd`, not reviewed); the rest is part of steps 7b and 7c (m7-strip-step7.md) and waits for them.** It's gate ST9 of m7-stance-plan.md, and the two things that version 2's landing leaves open: a start for it in a shipped build, and the airplane that's drawn.
 
 ## In short
 
@@ -36,8 +36,13 @@ In test builds `create_state` swaps a level start at rest for how version 2 stan
 
 **What to build:** `trainer180_exterior_v2.glb`, 3 MB, beside today's file.
 - **One `dims.json`,** with a second set of wheels under `gearV2`. Two whole files would drift apart in everything else.
-- **`build_exterior.py --wheels 2`** takes that set and adds `_v2` to the names. Without the option it builds what it builds today, byte for byte if Blender does so for one input twice; if it doesn't, today's file isn't rebuilt at all.
+- **`build_exterior.py --wheels 2`** takes that set and adds `_v2` to the names. Its textures go in a folder of their own, so they don't write over today's.
 - **In the package:** one more entry in `xtask/src/package.rs`, and the file goes into the release's asset archive. **That publishes something, so it needs the user's word,** as the shared airport models do. One question for both.
+
+**Built and checked (27 December, Blender 4.0.2, about a minute):**
+- With `--wheels 2` all three files pass `validate-glb.mjs --wheels 2`: every pivot within 0.1 mm and the tires' lowest points where the model has them. They're the trial's files to the byte, so the build gives the same thing twice.
+- Without the option the changed script builds the same 10 files as the lane's, to the byte.
+- The validator refuses each airplane's file under the other's wheels, by up to 307 mm.
 
 **How the app picks it:** by `aircraft.version` of the airplane that the drawing is given with each snapshot. When the version changes, it asks the model's controller to load the other file (`ModelController::load`, which works in the background and keeps the old one until it's ready).
 - *Not by the flag.* A recording carries its own airplane, and "Fly on from here" goes on with that one.
@@ -60,4 +65,4 @@ In test builds `create_state` swaps a level start at rest for how version 2 stan
 3. 7b with L1 and L2.
 4. 7c with ST9 and L3 to L5.
 
-The second set of wheels in the build script, and ST9's test, don't touch a flight. They can be coded before 7b, and wait only for the user's look at the legs.
+The second set of wheels in the build script, and ST9's test, don't touch a flight. The first is coded, and lands after the user's look at the legs. ST9's test needs version 2's wheels in the code, so it follows their landing.

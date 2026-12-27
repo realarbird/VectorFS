@@ -1,0 +1,5 @@
+# Run 298 again with the solver as it was before repair A: GF4, GF5 and GF7 with VFS_STANCE=1 VFS_PAST_90=before, release, one program built on commit 6852c836 and run from a copy
+# start: 2026-12-27T13:54:11Z
+
+running 1 test
+test ground::taxi::air::fit::gf4_gf5_gf7_the_ground_fit_finds_a_known_answer_twice ... 
