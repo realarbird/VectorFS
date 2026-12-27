@@ -99,9 +99,27 @@ is more wash on the tail there. What moves is reported, and nothing is refitted 
 
 **The shape, the estimate, σ and the bounds above are fixed first, from the reports.** Then a throwaway build with the
 formula in it flies two things on the frozen air and version 2's legs. It fits nothing, and it isn't the code that would land:
-- **the seven climbs of the air fit** at G4 1 and 1.9, with each one's least J. I expect the same bits, and a least J of 0.43 to 0.45;
+- **the climbs of the air fit** at G4 1 and 1.9, with each one's least J. I expect the same bits, and a least J of 0.43 to 0.45;
 - **the 11 rolls** at G4 1, 1.2, 1.55 and 1.9, with G1 0.018 and G2 230 N·m. I expect the take-offs 11 to 13% long at 1.2 and
   between 4% short and 1% long at 1.55. The landings shouldn't move by 0.1%, the throttle being closed.
+
+**Run 33 says nothing, and that's my mistake.** The probe sat in `aerodynamics.rs`, and the fit's harness takes its factors
+in `Harness::split`. Nothing moved at any G4, and the least J printed is infinite. **So the real change goes in both
+places,** and gate LT1 compares the two at a G4 that isn't 1.
+
+**Run 34, in the harness:**
+- **The climbs: the same to the bit at G4 1 and 1.9, all nine** (I'd counted seven). Their least J is 0.4538, at −20 °C.
+- **At 1.2 the take-offs are 10.5 to 13.8% long,** where I'd expected 11 to 13. The landings don't move.
+- **At 1.55 the first take-off fails: the brakes don't hold it.** I hadn't thought of that. They hold 2 × 1.4 × G2 / 0.30 m,
+  2,147 N at 230 N·m, and the thrust is about 2,500 N. The handbook's technique has them hold at full throttle.
+
+**So G2's lower bound has to carry G4 as it carries A6:** 195 · A6 · G4, by the amendment's own rule. At 1.55 that's
+282 N·m, and the landings have asked for about 250. **The two pull against each other.**
+
+**Run 35, the pairs, written before it flies:** G4 1.3, 1.4, 1.5, 1.55 and 1.9, each with G2 at 195 · A6 · G4 and 1% more, and
+at least 230. I expect the brakes to hold in all of them, the take-offs within 2% of the handbook's at 1.5, and the
+landings about 6% short there and 12% short at 1.55 (they stay within the policy's 15%). At 1.9 the take-offs are about
+10% short. G4's estimate, σ and bounds aren't changed by it.
 
 ## 6. Questions for the review
 
