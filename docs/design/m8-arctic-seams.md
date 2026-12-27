@@ -1,8 +1,8 @@
 # The far north's false walls, where two surveys meet
 
-**Status, 27 December 2026:** a plan, second version, no code. The lead asked for it after finding a wall some 50 m high along the shore at Bíldudalur, and answered the first version with six points (A to F). "The second version" below has their rules and numbers, written before anything was measured by them. The lead tried it, found harm, and set limits it can't hold: **"Two ways, side by side" comes last and is the current state.** No third version of the rule is written. It follows [m8-arctic-terrain.md](m8-arctic-terrain.md) and would land after it. It changes drawn terrain and contact heights, so it needs a review, and the user sees pictures first.
+**Status, 27 December 2026: closed. The walls stay as they are, and nothing ships.** No code was written. A rule to fade the steps out did harm and was dropped. A file of Copernicus heights for the gaps failed the criterion frozen before looking: it should have had at most half the big misses of today's fill, and in Alaska it has about as many ("What it showed"). It opens again only with an independent source of heights for Iceland, Greenland and Svalbard. The note keeps the plan, both versions of the rule and the measurements as they were written. It follows [m8-arctic-terrain.md](m8-arctic-terrain.md).
 
-**In short:** ArcticDEM ends some meters short of many shores. The strip from there to the water comes from a coarse survey that can stand tens of meters too high, or too low. About one shore tile in nine where surveys mix has such a wall, near some runways too. Taking the step off where the two meet, and fading that out over 200 m, removes most of it.
+**The plan in short, as it was:** ArcticDEM ends some meters short of many shores. The strip from there to the water comes from a coarse survey that can stand tens of meters too high, or too low. About one shore tile in nine where surveys mix has such a wall, near some runways too. Taking the step off where the two meet, and fading that out over 200 m, removes most of it.
 
 ## What a pilot sees
 
@@ -198,3 +198,12 @@ Anything between counts neither way. A country with under 100 such points on a s
 **What it can't say:** anything of Iceland, Greenland or Svalbard, where Bíldudalur's wall and the largest ones are. There the fill is EU-DEM or GMTED2010, and I know no open national heights that aren't made from ArcticDEM themselves. It's also about all the land in the gap, not about walls only.
 
 **So I'd leave the walls as they are.** A file would cost a new source and 1.5 MB, and where it can be checked it's no better than what's there.
+
+## Closed, 27 December
+
+The lead closed this on the result above. No choice goes to the user, and no file is shipped.
+
+- **Why:** the file failed its criterion. Where it can be checked, it's no better than the ground there now.
+- **Some of the walls counted as false may be real ground.** They were counted by Copernicus alone. In Alaska, where the two are over 10 m apart, Copernicus is the nearer one at 7 points of 13. So "How common it is" counts the walls that disagree with Copernicus, not known faults.
+- **Iceland, Greenland and Svalbard have no second truth.** Bíldudalur's wall is among those that couldn't be checked.
+- **What would open it again:** heights there that are independent of ArcticDEM and of Copernicus.
