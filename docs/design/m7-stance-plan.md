@@ -2,7 +2,7 @@
 
 By Claude2, 27 December 2026, by the lead's order. **Status: with Antigravity since 27 December, 02:59 UTC (the lead's request, bus `b0b23382`). The lead has frozen the gates, with ST10 added, and asked for version 2 in test builds only ("The trial, exactly", at the end). Nothing of it lands before Antigravity answers.**
 
-**It's flown ("As flown", below): every gate read so far passes but ST4 and GG3, which fails where version 1 did. The lead calls the wheels' numbers final. GG2 is still flying.**
+**It's flown ("As flown", below): every gate read so far passes but ST4 and GG3, which fails where version 1 did. The lead calls the wheels' numbers final.**
 
 It follows m7-parked-attitude.md, and takes the place of that note's proposal to lengthen the nose leg.
 
@@ -189,7 +189,7 @@ Version 2 is at `4e350f20`, and ST7's second flight at `d6a22cc3`. Each output w
 | Gate | Run | |
 | --- | --- | --- |
 | ST1, version 1 as it was | 275 | **Passes.** 609 tests at `ba7c141b`, none failed, and the corpus is the same to the bit: 8,715 checkpoints, `821a53d7…a3a99e3` |
-| ST3, standing and taxiing | 270, 271, 276 | **Passes so far but for GG3** (272), which fails on the clause version 1 failed, in fewer places. GG2 is still flying |
+| ST3, standing and taxiing | 270 to 273, 276 | **Passes but for GG3** (272), which fails on the clause version 1 failed, in fewer places |
 | ST2, how it stands | 259 | **Passes.** +4.92° full and +4.76° light, the propeller 11.19 and 11.18 in clear |
 | ST4, a rough 40 kt from behind | 266 to 268 | **Fails,** with A alone at 150° and with the section everywhere |
 | ST5, T1 to T3 and the harness | 263 to 265 | **Passes,** on the scripts as they are |
@@ -291,6 +291,15 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 | No strips, 20 kt from 45°, gusts | 16 | 16 |
 | Most speed left over | 2.9e-7 m/s | 2.5e-7 m/s |
 
-- **GG2** is flying as 273.
+- **GG2, parked on new starts, passes** (273), and it's far cleaner than on version 1 (165). Both flew 1,536 flights with no crash:
+
+| | Version 1 (165) | Version 2 (273) |
+| --- | --- | --- |
+| Flights with a solve that goes on | 98 | 2 |
+| Ticks with one, of 3,686,400 | 101 | 3 |
+| Most rounds in one solve | 6 | 3 |
+| Most speed left over | 9.3e-7 m/s | 6.4e-7 m/s |
+
+- **So ST3 passes but for GG3's one clause,** which version 1 fails too.
 
 **The three grade tests stopped the first time** (270), before they judged anything. My helper sets version 2 down by looking for how it stands with its wings level, and across a 5% grade no such stand has weight on every wheel. **It's the helper and not the airplane.** Now it sets it down as on level ground, as version 1's start does (`stance.rs`), and the airplane settles onto the grade by itself.
