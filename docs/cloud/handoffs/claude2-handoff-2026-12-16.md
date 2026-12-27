@@ -7,6 +7,13 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 08:55 UTC:** the lead's two reviews are done, and nothing of mine is in flight.
+- **The cut buildings** (`95548076`, `c91d2913`): approved, with two tests to add first: the fallback at the map's east edge, and a building of about 100 units over a tile's corner. C1, C3, D1 and D3 stay recorded as failed, and none keeps it from landing.
+- **NAV and APR:** the lead ruled that 1 to 5 and 7 of my review are mended before it goes to Antigravity. **Next: read that change,** when the lead sends it.
+- **The skid:** the lead has my three lines on what S and W rule out. Nothing more is planned until it answers.
+- **For the day version 2 is taken:** the slide counter's mend is mine to code, SC1 to SC4 in m7-calibration-ground-fit-run.md on the lane.
+- **A trap in builds:** two worktrees that share a target folder can run each other's tests, since cargo takes the older sources for built. Give each worktree its own, or touch its sources first.
+
 **27 December, 05:45 UTC:** S and W are flown and missed. NAV and APR are reviewed. The cut buildings are next.
 - **The two flights** (m7-why-it-skids.md, "S and W as flown", run 283): every prediction missed, so **the ranking of the two causes is withdrawn.** S, ranked first, stops the spin in five flights of six. With W it still spins, faster, with 15° of skid. The skid isn't explained. Next would be the roll, on paper. It isn't planned or approved.
 - **The NAV and APR review,** the window's side at `de29e94e`: the cure is right. Sent to the lead with two older faults to mend first: a value changed in the overlay as the line or slope is caught ends the mode, and a replay that ends on the slope leaves no let-go at 200 ft. The rest is small.

@@ -321,7 +321,7 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 - **Version 2 puts its nose wheel down first in this script,** and the script brakes on the nose wheel's load. So the brakes are on before the mains touch. On version 1 they come on after.
 - **With 3,000 N m the mains lock at once and never roll,** so all 2,989 substeps of sliding go uncounted, and it reports none.
 - **At the trainer's own 230 N m it works:** 13 substeps are left out, and 192 are counted.
-- **That 192 is news for the ground fit.** On version 1 the same landing has none. The fit's friction check reads this count, and it's the lead's.
+- **That 192 is news for the ground fit.** On version 1 the same landing has none. **Corrected on 27 December, by the lead:** I wrote here that the fit's friction check reads this count. It doesn't. It flies the 11 rows again at 0.5 and 1.0 and compares the rolls. So the blind spot touches one reported column and nothing that stops the file. The mend is planned in m7-calibration-ground-fit-run.md on the lane (SC1 to SC4), to be coded on the day version 2 is taken.
 - I measured this with a print in a scratch build that isn't kept.
 
 **The three grade tests stopped the first time** (270), before they judged anything. My helper sets version 2 down by looking for how it stands with its wings level, and across a 5% grade no such stand has weight on every wheel. **It's the helper and not the airplane.** Now it sets it down as on level ground, as version 1's start does (`stance.rs`), and the airplane settles onto the grade by itself.
