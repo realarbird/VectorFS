@@ -889,7 +889,8 @@ impl SimulationEngine {
                 systems_faults: None,
             });
         }
-        let mut recording = Recording::new(
+        Recording::flown_on(
+            self.autopilot.law(),
             &self.aircraft,
             self.environment.utc,
             self.environment.turbulence_seed,
@@ -904,9 +905,7 @@ impl SimulationEngine {
                 edges: log.edges.values().cloned().collect(),
                 events,
             },
-        )?;
-        recording.header.autopilot_law = self.autopilot.law().number();
-        Ok(recording)
+        )
     }
     pub fn begin_replay(&mut self, recording: Recording) -> Result<ReplaySession, SimError> {
         recording.validate(&self.aircraft)?;
@@ -1165,6 +1164,19 @@ mod capture_tests {
                 content_identity: String::new(),
             })
         }
+    }
+
+    /// A replayed tick that's put back leaves the autopilot on the line it was following.
+    #[test]
+    fn a_step_put_back_keeps_the_autopilot_s_guide() {
+        let mut e = crate::guided::on_the_slope();
+        assert!(e.ap.guide.is_some());
+        let before = format!("{:?} {:?} {:?}", e.state, e.ap, e.autopilot);
+        let accepted = e.accepted();
+        e.ap = AutopilotCommand::default();
+        e.step().unwrap();
+        e.restore(accepted);
+        assert_eq!(format!("{:?} {:?} {:?}", e.state, e.ap, e.autopilot), before);
     }
 
     /// Step 3's point 5: a dropped step takes its unidentified contact answer with it, but not

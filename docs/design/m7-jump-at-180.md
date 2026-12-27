@@ -628,5 +628,5 @@ So A costs next to nothing, as the trial had it (at most +0.2% and +0.1%).
 
 **J6 had the same hole for A (found by Claude2, 27 December, after the landing).** A test build works A out first, whatever the test's switch says, so run 289's "before" had paid for A too. **Run 289 says nothing of A's cost, and the lane took A with that verdict in hand.**
 - *What does stand:* the trial's J6 at `f2ec5f98`, when A was only in test code. Its "today" gave the limits back without working A out, so it was a real comparison: +0.1% on the 99th percentile at worst, against 5% allowed. It used the platform's sine, though, and the solver uses fdlibm's.
-- *What's next:* Claude2's `f2672bad` (tests only) sets the solver's own against A worked out twice, and run 299 flies it alone on the machine. If it's over 5%, J6 fails and A comes back for a ruling.
-- Antigravity approved A before run 289, on the trial's figures. It's told of this with run 299's result.
+- *Flown again:* run 299 sets the solver's own against A worked out twice, alone on the machine. **It passes:** at most 1.2% on the 99th percentile, against 5% ("Two gates that compared A with itself", above). The test itself comes to the lane with version 2's landing.
+- Antigravity approved A before run 289, on the trial's figures. The next message to it says so, with run 299's result.

@@ -1,0 +1,191 @@
+# a throwaway probe on b0c0b902c74af1c5c573fb17e5e56508cdde5bbc with the change at the end of this file (docs/design/m7-low-speed-thrust.md, section 5)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-27T18:56:08Z
+
+running 1 test
+test strips::fit::rows::probe_the_climbs ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | G4 1 | 728.8558019405802 fpm | least J inf
+figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | G4 1.9 | 728.8558019405802 fpm | least J inf
+the same to the bit: true
+figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | G4 1 | 401.78766832540293 fpm | least J inf
+figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | G4 1.9 | 401.78766832540293 fpm | least J inf
+the same to the bit: true
+figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C | G4 1 | 858.3752099721596 fpm | least J inf
+figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C | G4 1.9 | 858.3752099721596 fpm | least J inf
+the same to the bit: true
+figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | G4 1 | 641.6927564405198 fpm | least J inf
+figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | G4 1.9 | 641.6927564405198 fpm | least J inf
+the same to the bit: true
+figure 5-6, page 5-17: 2000 ft, 73 KIAS, 20 C | G4 1 | 613.1497417451945 fpm | least J inf
+figure 5-6, page 5-17: 2000 ft, 73 KIAS, 20 C | G4 1.9 | 613.1497417451945 fpm | least J inf
+the same to the bit: true
+figure 5-6, page 5-17: 4000 ft, 73 KIAS, 0 C | G4 1 | 591.3565272197684 fpm | least J inf
+figure 5-6, page 5-17: 4000 ft, 73 KIAS, 0 C | G4 1.9 | 591.3565272197684 fpm | least J inf
+the same to the bit: true
+figure 5-6, page 5-17: 6000 ft, 73 KIAS, 20 C | G4 1 | 436.4959717229536 fpm | least J inf
+figure 5-6, page 5-17: 6000 ft, 73 KIAS, 20 C | G4 1.9 | 436.4959717229536 fpm | least J inf
+the same to the bit: true
+figure 5-6, page 5-17: 10000 ft, 72 KIAS, 0 C | G4 1 | 309.16393620849357 fpm | least J inf
+figure 5-6, page 5-17: 10000 ft, 72 KIAS, 0 C | G4 1.9 | 309.16393620849357 fpm | least J inf
+the same to the bit: true
+figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | G4 1 | 269.09239085090496 fpm | least J inf
+figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | G4 1.9 | 269.09239085090496 fpm | least J inf
+the same to the bit: true
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 735 filtered out; finished in 52.99s
+
+# exit 0
+
+running 1 test
+test ground::taxi::air::fit::real::probe_the_rolls ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+the airplane's version: 2
+G1 and G2: [0.018, 230.0]
+source | observed, ft | G4 | rolls, ft | over the handbook, % | slides
+take-off, POH page iii, sea level ISA | 960 | 1 | 1166.18 | +21.48 | 36
+take-off, Fig. 5-4, 0 ft, 0 C | 860 | 1 | 1034.90 | +20.34 | 35
+take-off, Fig. 5-4, 0 ft, 30 C | 1070 | 1 | 1306.94 | +22.14 | 33
+take-off, Fig. 5-4, 4000 ft, 0 C | 1235 | 1 | 1493.32 | +20.92 | 33
+take-off, Fig. 5-4, 4000 ft, 20 C | 1440 | 1 | 1754.49 | +21.84 | 32
+landing, POH page iii, sea level ISA | 575 | 1 | 606.66 | +5.51 | 224
+landing, Section 5 table, 0 ft, 0 C | 545 | 1 | 576.17 | +5.72 | 217
+landing, Section 5 table, 0 ft, 40 C | 625 | 1 | 656.67 | +5.07 | 237
+landing, Section 5 table, 4000 ft, 10 C | 655 | 1 | 685.63 | +4.68 | 237
+landing, Section 5 table, 8000 ft, 0 C | 735 | 1 | 765.99 | +4.22 | 250
+landing, Section 5 table, 8000 ft, 40 C | 840 | 1 | 867.14 | +3.23 | 272
+take-off, POH page iii, sea level ISA | 960 | 1.2 | 1166.18 | +21.48 | 36
+take-off, Fig. 5-4, 0 ft, 0 C | 860 | 1.2 | 1034.90 | +20.34 | 35
+take-off, Fig. 5-4, 0 ft, 30 C | 1070 | 1.2 | 1306.94 | +22.14 | 33
+take-off, Fig. 5-4, 4000 ft, 0 C | 1235 | 1.2 | 1493.32 | +20.92 | 33
+take-off, Fig. 5-4, 4000 ft, 20 C | 1440 | 1.2 | 1754.49 | +21.84 | 32
+landing, POH page iii, sea level ISA | 575 | 1.2 | 606.66 | +5.51 | 224
+landing, Section 5 table, 0 ft, 0 C | 545 | 1.2 | 576.17 | +5.72 | 217
+landing, Section 5 table, 0 ft, 40 C | 625 | 1.2 | 656.67 | +5.07 | 237
+landing, Section 5 table, 4000 ft, 10 C | 655 | 1.2 | 685.63 | +4.68 | 237
+landing, Section 5 table, 8000 ft, 0 C | 735 | 1.2 | 765.99 | +4.22 | 250
+landing, Section 5 table, 8000 ft, 40 C | 840 | 1.2 | 867.14 | +3.23 | 272
+take-off, POH page iii, sea level ISA | 960 | 1.55 | 1166.18 | +21.48 | 36
+take-off, Fig. 5-4, 0 ft, 0 C | 860 | 1.55 | 1034.90 | +20.34 | 35
+take-off, Fig. 5-4, 0 ft, 30 C | 1070 | 1.55 | 1306.94 | +22.14 | 33
+take-off, Fig. 5-4, 4000 ft, 0 C | 1235 | 1.55 | 1493.32 | +20.92 | 33
+take-off, Fig. 5-4, 4000 ft, 20 C | 1440 | 1.55 | 1754.49 | +21.84 | 32
+landing, POH page iii, sea level ISA | 575 | 1.55 | 606.66 | +5.51 | 224
+landing, Section 5 table, 0 ft, 0 C | 545 | 1.55 | 576.17 | +5.72 | 217
+landing, Section 5 table, 0 ft, 40 C | 625 | 1.55 | 656.67 | +5.07 | 237
+landing, Section 5 table, 4000 ft, 10 C | 655 | 1.55 | 685.63 | +4.68 | 237
+landing, Section 5 table, 8000 ft, 0 C | 735 | 1.55 | 765.99 | +4.22 | 250
+landing, Section 5 table, 8000 ft, 40 C | 840 | 1.55 | 867.14 | +3.23 | 272
+take-off, POH page iii, sea level ISA | 960 | 1.9 | 1166.18 | +21.48 | 36
+take-off, Fig. 5-4, 0 ft, 0 C | 860 | 1.9 | 1034.90 | +20.34 | 35
+take-off, Fig. 5-4, 0 ft, 30 C | 1070 | 1.9 | 1306.94 | +22.14 | 33
+take-off, Fig. 5-4, 4000 ft, 0 C | 1235 | 1.9 | 1493.32 | +20.92 | 33
+take-off, Fig. 5-4, 4000 ft, 20 C | 1440 | 1.9 | 1754.49 | +21.84 | 32
+landing, POH page iii, sea level ISA | 575 | 1.9 | 606.66 | +5.51 | 224
+landing, Section 5 table, 0 ft, 0 C | 545 | 1.9 | 576.17 | +5.72 | 217
+landing, Section 5 table, 0 ft, 40 C | 625 | 1.9 | 656.67 | +5.07 | 237
+landing, Section 5 table, 4000 ft, 10 C | 655 | 1.9 | 685.63 | +4.68 | 237
+landing, Section 5 table, 8000 ft, 0 C | 735 | 1.9 | 765.99 | +4.22 | 250
+landing, Section 5 table, 8000 ft, 40 C | 840 | 1.9 | 867.14 | +3.23 | 272
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 735 filtered out; finished in 95.82s
+
+# exit 0 at 2026-12-27T18:58:37Z
+# the change:
+diff --git a/crates/vfs-sim/src/aerodynamics.rs b/crates/vfs-sim/src/aerodynamics.rs
+index 8e7580a4..b9545c5b 100644
+--- a/crates/vfs-sim/src/aerodynamics.rs
++++ b/crates/vfs-sim/src/aerodynamics.rs
+@@ -13,6 +13,9 @@ pub struct MassProperties {
+     pub cg: Vec3,
+     pub inertia: Mat3,
+ }
++pub(crate) static PROBE_G4: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3ff0_0000_0000_0000);
++thread_local!(pub(crate) static PROBE_LEAST_J: std::cell::Cell<f64> = const { std::cell::Cell::new(f64::INFINITY) });
++
+ pub fn mass_properties(a: &AircraftDefinition, fuel: f64) -> MassProperties {
+     let dry = a.empty_mass + a.payload_mass;
+     let mass = dry + max(0.0, fuel);
+@@ -270,6 +273,14 @@ fn forces(
+     ) - 0.04 * smoothstep(0.85, 1.1, advance);
+     let thrust =
+         ct * atmosphere.density * turns * turns * fdlibm::pow(a.prop_diameter, 4.0) * propeller.thrust_factor;
++    // THROWAWAY PROBE (m7-low-speed-thrust.md, section 5): only the calibrated strips have a power factor.
++    let thrust = if propeller.power_factor != 1.0 {
++        PROBE_LEAST_J.with(|l| l.set(l.get().min(advance)));
++        let g4 = f64::from_bits(PROBE_G4.load(std::sync::atomic::Ordering::Relaxed));
++        if advance < 0.42 { thrust * (1.0 + (g4 - 1.0) * fdlibm::pow(1.0 - advance / 0.42, 1.1)) } else { thrust }
++    } else {
++        thrust
++    };
+     let prop_torque =
+         cq * atmosphere.density * turns * turns * fdlibm::pow(a.prop_diameter, 5.0) * propeller.power_factor;
+     let rpm_ratio = s.rpm / 2700.0;
+diff --git a/crates/vfs-sim/src/ground/taxi/air/fit/real.rs b/crates/vfs-sim/src/ground/taxi/air/fit/real.rs
+index ebf74ac6..3523454d 100644
+--- a/crates/vfs-sim/src/ground/taxi/air/fit/real.rs
++++ b/crates/vfs-sim/src/ground/taxi/air/fit/real.rs
+@@ -217,6 +217,25 @@ fn the_rolls_before_the_fit() {
+     }
+ }
+ 
++/// THROWAWAY PROBE.
++#[test]
++#[ignore = "a probe"]
++fn probe_the_rolls() {
++    let air = pinned(AIR).unwrap_or_else(|why| panic!("no frozen air: {why}"));
++    println!("{}\nthe airplane's version: {}", air.record, worn(poh_aircraft()).version);
++    let (bounds, rows, threads) = (parameters(&air.values), rows(), optimizer::threads());
++    let start = start(&bounds);
++    println!("G1 and G2: {start:?}\nsource | observed, ft | G4 | rolls, ft | over the handbook, % | slides");
++    for g4 in [1.0f64, 1.2, 1.55, 1.9] {
++        crate::aerodynamics::PROBE_G4.store(g4.to_bits(), std::sync::atomic::Ordering::Relaxed);
++        let rolls = predict(Overlay::new(&air.values, &start), threads).expect("it rolls");
++        for (row, r) in rows.iter().zip(&rolls) {
++            let off = 100.0 * (r.roll_ft - row.observed_ft) / row.observed_ft;
++            println!("{} | {} | {g4} | {:.2} | {off:+.2} | {}", row.source, row.observed_ft, r.roll_ft, r.slides.substeps);
++        }
++    }
++}
++
+ mod tests {
+     use super::super::optimizer::{Iterate, Stop};
+     use super::*;
+diff --git a/crates/vfs-sim/src/strips/fit/rows.rs b/crates/vfs-sim/src/strips/fit/rows.rs
+index bd63125b..93b49384 100644
+--- a/crates/vfs-sim/src/strips/fit/rows.rs
++++ b/crates/vfs-sim/src/strips/fit/rows.rs
+@@ -686,12 +686,33 @@ fn climb(h: &Harness, kias: f64, start_msl: f64, delta: f64, refined: bool) -> R
+         f.controls.elevator = pilot.elevator(f);
+         wings.apply(f);
+     };
++    crate::aerodynamics::PROBE_LEAST_J.with(|l| l.set(f64::INFINITY));
+     flight.fly_with(25.0, &mut hold)?;
+     let before = flight.sensors().msl;
+     flight.fly_with(20.0, &mut hold)?;
+     Ok(((flight.sensors().msl - before) / 20.0 / FPM, residual))
+ }
+ 
++/// THROWAWAY PROBE.
++#[test]
++#[ignore = "a probe"]
++fn probe_the_climbs() {
++    let air = crate::strips::calibrated::pinned(crate::strips::calibrated::AIR).expect("the air file");
++    println!("{}", air.record);
++    for (condition, rows) in conditions() {
++        let Condition::Climb { kias, start_msl, delta } = condition else { continue };
++        let mut fpm = vec![];
++        for g4 in [1.0f64, 1.9] {
++            crate::aerodynamics::PROBE_G4.store(g4.to_bits(), std::sync::atomic::Ordering::Relaxed);
++            let (climbs, _) = climb(&air.harness, kias, start_msl, delta, true).expect("it climbs");
++            let least = crate::aerodynamics::PROBE_LEAST_J.with(|l| l.get());
++            println!("{} | G4 {g4} | {climbs} fpm | least J {least:.4}", rows[0].source);
++            fpm.push(climbs.to_bits());
++        }
++        println!("the same to the bit: {}", fpm[0] == fpm[1]);
++    }
++}
++
+ /// The glide's ratio, with the start's trim residual: 30 s to settle, 60 s measured.
+ fn glide(h: &Harness, refined: bool) -> Result<(f64, f64), String> {
+     let kias = reference::GLIDE_KIAS;

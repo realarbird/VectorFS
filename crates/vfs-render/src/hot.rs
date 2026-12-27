@@ -10,6 +10,7 @@
 
 use std::fmt::Write as _;
 use std::ops::Deref;
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use crate::gpu::Gpu;
@@ -65,7 +66,7 @@ pub fn embedded(sources: &[Source]) -> String {
         .collect()
 }
 
-type Build<P> = Box<dyn Fn(&Gpu, &str) -> P + Send + Sync>;
+type Build<P> = Arc<dyn Fn(&Gpu, &str) -> P + Send + Sync>;
 
 /// What a round of refreshes did: the pipelines rebuilt, and those that kept their last build, with
 /// why.
@@ -76,7 +77,9 @@ pub struct Reloads {
 }
 
 /// A pipeline, or a set of pipelines built from one module, that [`refresh`](Self::refresh)
-/// rebuilds when its WGSL files change. It dereferences to what `build` made.
+/// rebuilds when its WGSL files change. It dereferences to what `build` made. A clone has the same
+/// pipelines, and refreshes by itself.
+#[derive(Clone)]
 pub struct Hot<P> {
     label: &'static str,
     sources: Vec<Source>,
@@ -96,7 +99,7 @@ impl<P> Hot<P> {
         build: impl Fn(&Gpu, &str) -> P + Send + Sync + 'static,
     ) -> Self {
         let pipeline = build(gpu, &embedded(&sources));
-        Self { label, sources, stamps: None, build: Box::new(build), pipeline }
+        Self { label, sources, stamps: None, build: Arc::new(build), pipeline }
     }
 
     /// Rebuilds from the source tree if a file changed since the last refresh; the first refresh

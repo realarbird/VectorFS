@@ -4,7 +4,8 @@
  *
  * Modes:
  *   1. Exterior mode (default):
- *        node assets-src/tools/validate-glb.mjs <exterior.glb> [--lod-of <lod0.glb> --expect-ratio <min>:<max>]
+ *        node assets-src/tools/validate-glb.mjs <exterior.glb> [--wheels 1|2] [--lod-of <lod0.glb> --expect-ratio <min>:<max>]
+ *      --wheels: the airplane's version whose wheels it stands on (`gear` or `gearV2` in dims.json).
  *      Verifies all 16 JointName pivots, identity rest rotations, unit scales,
  *      joint hierarchy, sub-0.1 mm hinge alignment, tire ground contacts,
  *      overall airframe bounds, and optional LOD triangle ratio.
@@ -40,6 +41,7 @@ function parseCli(argv) {
     layoutPath: null,
     lodOfPath: null,
     expectRatio: null,
+    wheels: 1,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -58,6 +60,11 @@ function parseCli(argv) {
     } else if (a === '--layout') {
       opts.airport = true;
       opts.layoutPath = argv[++i];
+    } else if (a === '--wheels') {
+      opts.wheels = Number(argv[++i]);
+      if (opts.wheels !== 1 && opts.wheels !== 2) {
+        throw new Error('Invalid --wheels (expected 1 or 2, the airplane version whose wheels it stands on)');
+      }
     } else if (a === '--lod-of') {
       opts.lodOfPath = argv[++i];
     } else if (a === '--expect-ratio') {
@@ -82,7 +89,7 @@ function parseCli(argv) {
         ? 'airports/KJAC/kjac_scene.glb'
         : opts.cockpit
           ? 'trainer180/trainer180_cockpit.glb'
-          : 'trainer180/trainer180_exterior.glb',
+          : `trainer180/trainer180_exterior${opts.wheels === 2 ? '_v2' : ''}.glb`,
     );
   }
   if (!opts.commonKit && opts.glbPath && basename(opts.glbPath).toLowerCase().includes('cockpit')) {
@@ -401,9 +408,13 @@ async function validateExterior(opts) {
 
   const ht = dims.profileModelSpace.horizontalTail;
   const vt = dims.profileModelSpace.verticalTail;
-  const gearNose = dims.physicsBodyFRD.gear.find((g) => g.id === 'nose');
-  const gearLeft = dims.physicsBodyFRD.gear.find((g) => g.id === 'left-main');
-  const gearRight = dims.physicsBodyFRD.gear.find((g) => g.id === 'right-main');
+  // Version 2 has wheel positions of its own, and everything else of version 1's.
+  const { gear, gearV2 } = dims.physicsBodyFRD;
+  const gearOf = (id) => {
+    const wheel = gear.find((g) => g.id === id);
+    return opts.wheels === 2 ? { ...wheel, position: gearV2.find((g) => g.id === id).position } : wheel;
+  };
+  const [gearNose, gearLeft, gearRight] = ['nose', 'left-main', 'right-main'].map(gearOf);
 
   const nosePos = bodyToModel(gearNose.position);
   const leftPos = bodyToModel(gearLeft.position);

@@ -28,7 +28,7 @@ use vfs_world::airports::{Airport, approach_point};
 
 use crate::stage::Stage;
 use crate::{
-    Chase, Quiet, SETTLE_BUILD_TIME, calibrate_stand_in, cloud_layer, cockpit, dev, flight, haze, kjac_apron,
+    Chase, Quiet, SETTLE_BUILD_TIME, calibrate_stand_in, cloud_stack, cockpit, dev, flight, haze, kjac_apron,
     lights, lit, pass_times, pending_line, propeller_blur, save_png, shadow_focus, summary, sun, wind_ecef,
     windshield_rain, world,
 };
@@ -120,6 +120,18 @@ pub const SHOTS: [Shot; 12] = [
     },
 ];
 
+/// With `--cloud-layers`, after the twelve: the clearest view of several layers at once.
+const LAYERED: [Shot; 2] = [
+    Shot {
+        metar: Some("KBOS 151600Z 04008KT 10SM SCT020 BKN050 12/04 A3012"),
+        ..shot("13-kbos-two-layers", "KBOS", "04R", Place::Final(3.0), 30.0)
+    },
+    Shot {
+        metar: Some("KBOS 151600Z 04008KT 10SM FEW020 SCT045 BKN080 12/04 A3012"),
+        ..shot("14-kbos-three-layers", "KBOS", "04R", Place::Final(3.0), 30.0)
+    },
+];
+
 /// The left seat's view ahead, as `--capture-flight`'s `cockpit-ahead`.
 const SEAT: cockpit::Look = cockpit::Look { yaw: 0.0, pitch: -0.05, head: DVec3::ZERO };
 
@@ -132,12 +144,16 @@ pub struct Options {
     pub render_scale: Option<f32>,
     pub stand_in: Option<f32>,
     pub season: dev::Season,
+    /// Whether a report's cloud shows in all its layers, not one, with `LAYERED`'s shots added.
+    pub cloud_layers: bool,
 }
 
 /// The weather a shot shows.
 struct Shown {
     look: Weather,
     cirrus: dev::Cirrus,
+    /// The report's cloud layers, to draw them all.
+    sky: Option<vfs_world::clouds::Sky>,
     wet: f32,
     rain: f32,
     snow: f32,
@@ -145,11 +161,12 @@ struct Shown {
 }
 
 impl Shown {
-    fn of(shot: &Shot, utc: f64, airport: &Airport) -> Result<Self> {
+    fn of(shot: &Shot, utc: f64, airport: &Airport, cloud_layers: bool) -> Result<Self> {
         let Some(raw) = shot.metar else {
             return Ok(Self {
                 look: Weather::default(),
                 cirrus: dev::Cirrus::default(),
+                sky: None,
                 wet: 0.0,
                 rain: 0.0,
                 snow: 0.0,
@@ -161,6 +178,7 @@ impl Shown {
         Ok(Self {
             look: dev::weather_from_metar(&observed),
             cirrus: dev::cirrus_from_metar(&observed),
+            sky: cloud_layers.then(|| cloud_stack::sky(&observed, airport.elevation)),
             wet: dev::wetness_from_metar(raw),
             rain: dev::rain_from_metar(raw),
             snow: dev::snow_from_metar(raw),
@@ -174,11 +192,12 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     let mut results = Vec::new();
     let mut setup = serde_json::Map::new();
-    let mut airports: Vec<&str> = SHOTS.iter().map(|shot| shot.airport).collect();
+    let suite: Vec<&Shot> = SHOTS.iter().chain(LAYERED.iter().filter(|_| options.cloud_layers)).collect();
+    let mut airports: Vec<&str> = suite.iter().map(|shot| shot.airport).collect();
     airports.dedup();
     for icao in airports {
         let mut world = world::World::new(world::airport(icao)?)?;
-        let shots: Vec<&Shot> = SHOTS.iter().filter(|shot| shot.airport == icao).collect();
+        let shots: Vec<&Shot> = suite.iter().copied().filter(|shot| shot.airport == icao).collect();
         let mut stage =
             Stage::new(&world, shots[0].runway, options.size, options.render_scale, options.stand_in, None)?;
         let day_of_year = options.season.day_of_year(DAY_MS);
@@ -200,11 +219,12 @@ pub fn run(dir: &Path, options: Options) -> Result<()> {
             setup.insert("season".into(), options.season.label().into());
             setup.insert("day_of_year".into(), day_of_year.into());
             setup.insert("model_missing".into(), stage.model_missing.clone().into());
+            setup.insert("cloud_layers".into(), options.cloud_layers.into());
         }
         setup.insert(format!("{icao}_buildings"), stage.scenery.is_some().into());
         setup.insert(format!("{icao}_kit"), stage.kit.is_some().into());
         for shot in shots {
-            results.push(take(&mut stage, &mut world, shot, dir, options.frames)?);
+            results.push(take(&mut stage, &mut world, shot, dir, options)?);
         }
     }
     let means: Vec<f64> = results.iter().filter_map(|r| r["frame"]["mean_ms"].as_f64()).collect();
@@ -341,7 +361,7 @@ fn dress(stage: &mut Stage, world: &world::World, held: &Held, shown: &Shown, se
     let renderer = stage.capture.renderer_mut();
     renderer.set_lamps(&lamps);
     renderer.set_shadow_focus(Some(shadow_focus(snapshot)));
-    renderer.set_clouds(cloud_layer(look, elevation, s.location, shown.cirrus));
+    cloud_stack::show(renderer, look, elevation, s.location, shown.cirrus, shown.sky.as_ref());
     renderer.set_sidereal_angle(sun::sidereal_angle(s.utc));
     renderer.set_moon(Some(DVec3::from(sun::moon_ecef(s.utc))));
     let (seen, top) = haze(look, look.visibility, elevation);
@@ -360,12 +380,12 @@ fn take(
     world: &mut world::World,
     shot: &Shot,
     dir: &Path,
-    frames: usize,
+    Options { frames, cloud_layers, .. }: Options,
 ) -> Result<serde_json::Value> {
     let airport = world.airport.clone();
     stage.runways.set_approach(Some(shot.runway.to_owned()));
     let utc = shot_utc(shot, &airport);
-    let shown = Shown::of(shot, utc, &airport)?;
+    let shown = Shown::of(shot, utc, &airport, cloud_layers)?;
     let spot = spot(shot, &airport, utc)?;
     wait_for_ground(world, spot)?;
     let trainer = vfs_sim::aircraft::trainer_with_systems();
@@ -528,7 +548,7 @@ mod tests {
         for shot in &SHOTS {
             let airport = world::airport(shot.airport).expect("airport");
             let utc = shot_utc(shot, &airport);
-            let shown = Shown::of(shot, utc, &airport).expect("weather");
+            let shown = Shown::of(shot, utc, &airport, false).expect("weather");
             let [lat, lon, heading] = spot(shot, &airport, utc).expect("spot");
             let from = vfs_world::airports::metres_per_radian(airport.lat);
             let away = ((lat - airport.lat) * from[0]).hypot((lon - airport.lon) * from[1]);
@@ -544,6 +564,17 @@ mod tests {
                 Some(_) => assert!(shown.look.cloud_coverage == 1.0 && shown.rain == 0.0, "{}", shot.name),
                 None => assert_eq!((shown.wet, shown.rain, shown.look.cloud_coverage), (0.0, 0.0, 0.18)),
             }
+        }
+    }
+
+    #[test]
+    fn the_layered_shots_have_two_layers_and_three_over_their_aircraft() {
+        for (shot, layers) in LAYERED.iter().zip([2, 3]) {
+            assert_eq!(shot.airport, SHOTS[SHOTS.len() - 1].airport, "taken with the last airport's");
+            let airport = world::airport(shot.airport).expect("airport");
+            let utc = shot_utc(shot, &airport);
+            let sky = Shown::of(shot, utc, &airport, true).expect("weather").sky.expect("layers");
+            assert_eq!((sky.layers.len(), sky.cirrus), (layers, None), "{}", shot.name);
         }
     }
 

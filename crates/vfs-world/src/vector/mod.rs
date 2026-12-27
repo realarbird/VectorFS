@@ -198,6 +198,15 @@ pub struct Water {
     pub intermittent: Option<bool>,
     pub brunnel: Option<String>,
 }
+impl VectorFeature<Water> {
+    /// Whether it's water one sees: not a tunnel's, nor there only part of the year.
+    pub fn seen(&self) -> bool {
+        self.extent > 0
+            && self.extent <= 1 << 20
+            && self.attributes.intermittent != Some(true)
+            && self.attributes.brunnel.as_deref() != Some("tunnel")
+    }
+}
 #[derive(Debug, Default)]
 pub struct Landuse {
     pub class: Option<String>,

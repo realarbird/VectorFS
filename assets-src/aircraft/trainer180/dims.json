@@ -147,6 +147,32 @@
         "wheelInertia": 0.8,
         "brakeTorque": 230
       }
+    ],
+    "gearV2": [
+      {
+        "id": "nose",
+        "position": [
+          1.324,
+          0,
+          0.976
+        ]
+      },
+      {
+        "id": "left-main",
+        "position": [
+          -0.327,
+          -1.275,
+          0.788
+        ]
+      },
+      {
+        "id": "right-main",
+        "position": [
+          -0.327,
+          1.275,
+          0.788
+        ]
+      }
     ]
   },
   "profileModelSpace": {

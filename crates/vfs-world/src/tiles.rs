@@ -114,11 +114,19 @@ impl TerrainTile {
     /// no ground has, or a needle, neither stands in the terrain drawn nor in the ground flown
     /// over. A tile without either is [`Self::from_png`]'s, its hash too.
     pub fn from_png_mended(key: TileKey, bytes: &[u8]) -> Result<Self, WorldError> {
+        Self::made_from(key, Self::decode_mended(key, bytes)?, bytes)
+    }
+    /// [`Self::from_png_mended`]'s heights alone.
+    pub(crate) fn decode_mended(key: TileKey, bytes: &[u8]) -> Result<Vec<f32>, WorldError> {
         let mut heights = decode_png(bytes)?;
         let mended = mend(key, &mut heights)?;
         if mended > 0 {
             log::debug!("elevation {}: {mended} pixels mended", key.name());
         }
+        Ok(heights)
+    }
+    /// A tile of `heights` that came from `bytes`.
+    pub(crate) fn made_from(key: TileKey, heights: Vec<f32>, bytes: &[u8]) -> Result<Self, WorldError> {
         let mut tile = Self::from_heights(key, heights)?;
         tile.source_hash = Some(format!("{:x}", Sha256::digest(bytes)));
         Ok(tile)

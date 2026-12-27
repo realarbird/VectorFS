@@ -1,0 +1,79 @@
+{
+  "commit": "b0c0b902c74af1c5c573fb17e5e56508cdde5bbc",
+  "drag": "fitted to handbook rows flown with speed fairings; no row is corrected for them",
+  "parameters": [
+    {
+      "estimate": 1.0,
+      "high": 2.5,
+      "low": 0.8,
+      "name": "A1 wing profile drag",
+      "sigma": 0.5,
+      "value": 1.354609913871967
+    },
+    {
+      "estimate": 1.0,
+      "high": 2.5,
+      "low": 0.8,
+      "name": "A2 tail and fin profile drag",
+      "sigma": 0.5,
+      "value": 1.061430894594567
+    },
+    {
+      "estimate": 0.19,
+      "high": 0.6,
+      "low": 0.1,
+      "name": "A3 body drag area, m2",
+      "sigma": 0.15,
+      "value": 0.3385028664700453
+    },
+    {
+      "estimate": 1.0,
+      "high": 1.15,
+      "low": 0.85,
+      "name": "A4 wing cl_max",
+      "sigma": 0.08,
+      "value": 1.090275125135544
+    },
+    {
+      "estimate": 1.0,
+      "high": 1.3,
+      "low": 0.7,
+      "name": "A5 flaps cl_max increment",
+      "sigma": 0.15,
+      "value": 1.0233713443817927
+    },
+    {
+      "estimate": 1.0,
+      "high": 1.2,
+      "low": 0.8,
+      "name": "A6 propeller thrust",
+      "sigma": 0.1,
+      "value": 0.9322821568713419
+    },
+    {
+      "estimate": 1.0,
+      "high": 1.2,
+      "low": 0.8,
+      "name": "A7 propeller power",
+      "sigma": 0.1,
+      "value": 0.981381383512529
+    },
+    {
+      "estimate": 0.94,
+      "high": 1.2,
+      "low": 0.7,
+      "name": "A8 induction exponent",
+      "sigma": 0.15,
+      "value": 0.9398348877153114
+    },
+    {
+      "estimate": 0.1,
+      "high": 0.2,
+      "low": 0.0,
+      "name": "A9 pumping fraction",
+      "sigma": 0.05,
+      "value": 0.10322162391736339
+    }
+  ],
+  "run": "the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219"
+}

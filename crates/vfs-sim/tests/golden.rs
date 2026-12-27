@@ -557,6 +557,7 @@ fn input_validation_pid_and_rk4_match_source_cases() {
                     altitude: n("altitude"),
                     vertical_speed: n("verticalSpeed"),
                     airspeed: n("airspeed"),
+                    guide: None,
                 };
                 vfs_sim::validation::checked_autopilot(&a).map(|v| serde_json::to_value(v).expect("AP"))
             }
