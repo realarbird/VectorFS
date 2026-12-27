@@ -2,4 +2,22 @@
 # start: 2026-12-27T03:41:50Z
 
 running 1 test
-test strips::gate_gg::gg3_ordinary_taxiing ... 
+test strips::gate_gg::gg3_ordinary_taxiing ... GG3: 256 flights, 1843456 ticks, 0 crashed; 8 have a solve that goes on, in 318 ticks; 720 such solves, by rounds 2: 720; at most 2.5e-7 m/s left
+GG3: what they were doing: {"slow, held, stop": 720}
+GG3: the worst tick adds 4 rounds: tick 714 of flight 180, 3.241 ms, where with 48 sweeps it stops after 1.517 ms
+GG3 fails: no strips, 20 kt from 45°, gusts, the taxi: 16 of its 7201 ticks have a solve that goes on
+GG3 fails: strips, 20 kt from 90°, the taxi: 289 of its 7201 ticks have a solve that goes on
+
+thread 'strips::gate_gg::gg3_ordinary_taxiing' (28783) panicked at crates/vfs-sim/src/strips/gate_gg.rs:211:9:
+GG3: 2 failures
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    strips::gate_gg::gg3_ordinary_taxiing
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 720 filtered out; finished in 1069.07s
+
+# exit 101, 2026-12-27T03:59:39Z
