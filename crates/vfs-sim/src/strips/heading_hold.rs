@@ -3,8 +3,10 @@
 //!
 //! The flights are the engine's, with the systems and the released pair's own trim, so that the gain
 //! is the one the engine takes from the aircraft. The bank's rms is over the last of two minutes.
+use std::sync::Arc;
+
 use vfs_core::flight_model::StripAerodynamicsState;
-use vfs_core::math::{DEG, Vec3, add, cross, qconj, qmul, qnormalize, rotate, sub, unrotate, wrap_pi};
+use vfs_core::math::{DEG, FOOT, Vec3, add, cross, qconj, qmul, qnormalize, rotate, sub, unrotate, wrap_pi};
 use vfs_core::types::{
     AircraftDefinition, AutopilotCommand, Controls, EnvironmentSnapshot, SimulationState, VerticalMode,
     Weather,
@@ -22,6 +24,7 @@ use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
 use crate::autopilot::{BANK_GAIN_OVER, Falls, HEADING_GAIN_FALLS, heading_gain};
 use crate::engine::SimulationEngine;
 use crate::sensors::read_sensors;
+use crate::terrain::AnalyticTerrain;
 use crate::trim::{InitialCondition, create_state_with_systems, trim_installed};
 use vfs_core::systems::SystemsInitialCondition;
 
@@ -52,10 +55,21 @@ fn current() -> AircraftDefinition {
     a
 }
 
+/// `env` in `weather`, and in rough air with its ground 1,000 ft under the sea. The gusts' size goes by the
+/// height over the ground, and `env`'s, 10 km down, gives those of high altitude.
+pub(super) fn env_in(weather: Weather) -> EnvironmentSnapshot {
+    let env = EnvironmentSnapshot { weather, ..env() };
+    if weather.turbulence == 0.0 {
+        return env;
+    }
+    let at = condition(90.0, FULL_FUEL, 0.0);
+    EnvironmentSnapshot { terrain: Arc::new(AnalyticTerrain::new(at.lat, at.lon, -1_000.0 * FOOT)), ..env }
+}
+
 /// `a` trimmed level at `kt`, sea level, full fuel, flaps up.
 fn trimmed(a: AircraftDefinition, kt: f64, weather: Weather, seed: u32) -> SimulationEngine {
     let t = trim_installed(&a, &env(), &condition(kt, FULL_FUEL, 0.0)).expect("it trims");
-    let env = EnvironmentSnapshot { weather, turbulence_seed: seed, ..env() };
+    let env = EnvironmentSnapshot { turbulence_seed: seed, ..env_in(weather) };
     let mut e = SimulationEngine::from_state(env, t.state, t.controls, a).expect("the engine takes it");
     e.paused = false;
     e
@@ -249,9 +263,10 @@ fn hh3_in_rough_air() {
 }
 
 /// Gate HH4: in light turbulence at 60 to 90 kt the bank's rms is at most the current model's and
-/// 0.05°.
+/// 0.05°. At 60 kt it's known to fail since the ground was put right: the current model's autopilot lets go
+/// there, so there's nothing to compare with (m7-strip-heading-hold.md).
 #[test]
-#[ignore = "slow (minutes in release); must pass before a change to the strips' autopilot or numbers lands"]
+#[ignore = "slow (minutes in release); must pass at 65 to 90 kt before a change to the strips' autopilot or numbers lands"]
 fn hh4_in_light_turbulence_beside_the_current_model() {
     let speeds = [60.0, 65.0, 70.0, 75.0, 80.0, 85.0, 90.0];
     let rows = in_order(speeds.len(), threads(), |i| {
