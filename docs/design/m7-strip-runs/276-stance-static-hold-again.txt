@@ -1,0 +1,42 @@
+# ground::taxi::tests::a_braked_trainer_holds_still_on_grades ground::taxi::tests::the_static_hold_gates_pass_through_the_prototype ground::taxi::tests::production_passes_the_static_hold_gates_as_the_prototype, release, VFS_STANCE=2, on commit a8ad800b
+# start: 2026-12-27T03:39:44Z
+
+running 3 tests
+test ground::taxi::tests::a_braked_trainer_holds_still_on_grades ... heading 0 fuel 144 grade [0.02, 0.0] throttle 1: 2344 rpm, drift 1.73e-5 m, fastest 1.46e-6 m/s, residual 1.1e-16 m/s, impulses within 0.690 of their limits
+heading 3.141592653589793 fuel 72 grade [0.05, 0.0] throttle 0.6: 1810 rpm, drift 5.12e-6 m, fastest 1.16e-6 m/s, residual 1.0e-16 m/s, impulses within 0.721 of their limits
+heading 0 fuel 144 grade [0.0, 0.05] throttle 0.6: 1810 rpm, drift 1.15e-5 m, fastest 1.01e-6 m/s, residual 6.2e-17 m/s, impulses within 0.481 of their limits
+heading 1.5707963267948966 fuel 0 grade [0.02, 0.0] throttle 0.1: 0 rpm, drift 1.47e-5 m, fastest 4.19e-6 m/s, residual 3.2e-18 m/s, impulses within 0.061 of their limits
+ok
+test ground::taxi::tests::production_passes_the_static_hold_gates_as_the_prototype ... heading 0 fuel 144 grade [0.0, 0.0] throttle 0.1: 691 rpm, drift 7.70e-6 m, fastest 3.35e-7 m/s, residual 1.3e-17 m/s, impulses within 0.069 of their limits
+heading 2.5 fuel 0 grade [0.0, 0.0] throttle 0.1: 0 rpm, drift 1.45e-5 m, fastest 4.18e-6 m/s, residual 8.8e-20 m/s, impulses within 0.001 of their limits
+heading 0 fuel 144 grade [0.0, 0.0] throttle 0.1: 691 rpm, drift 7.70e-6 m, fastest 3.35e-7 m/s, residual 1.3e-17 m/s, impulses within 0.069 of their limits
+heading 2.5 fuel 0 grade [0.0, 0.0] throttle 0.1: 0 rpm, drift 1.45e-5 m, fastest 4.18e-6 m/s, residual 8.8e-20 m/s, impulses within 0.001 of their limits
+idle and no fuel: 18000 live ticks, identical through production, trace a2c437129fdcc402e9f04c50603d1da00aa684bcb6ce19ea0a85aad2e7825466
+heading 1.2 fuel 72 grade [0.0, 0.0] throttle 0.6: 1810 rpm, drift 1.63e-5 m, fastest 1.12e-6 m/s, residual 6.0e-17 m/s, impulses within 0.474 of their limits
+heading 4 fuel 144 grade [0.0, 0.0] throttle 1: 2344 rpm, drift 2.30e-5 m, fastest 1.37e-6 m/s, residual 1.1e-16 m/s, impulses within 0.795 of their limits
+heading 1.2 fuel 72 grade [0.0, 0.0] throttle 0.6: 1810 rpm, drift 1.63e-5 m, fastest 1.12e-6 m/s, residual 6.0e-17 m/s, impulses within 0.474 of their limits
+heading 4 fuel 144 grade [0.0, 0.0] throttle 1: 2344 rpm, drift 2.30e-5 m, fastest 1.37e-6 m/s, residual 1.1e-16 m/s, impulses within 0.795 of their limits
+run-up and full power: 18000 live ticks, identical through production, trace a4c71ea324baf49b5929172520850bc04b2840a033dc471d0bbf38a12e668cd8
+heading 0 fuel 144 grade [0.02, 0.0] throttle 1: 2344 rpm, drift 1.73e-5 m, fastest 1.49e-6 m/s, residual 1.0e-16 m/s, impulses within 0.690 of their limits
+heading 3.141592653589793 fuel 72 grade [0.05, 0.0] throttle 0.6: 1810 rpm, drift 5.13e-6 m, fastest 1.17e-6 m/s, residual 1.0e-16 m/s, impulses within 0.721 of their limits
+heading 0 fuel 144 grade [0.0, 0.05] throttle 0.6: 1810 rpm, drift 1.15e-5 m, fastest 1.02e-6 m/s, residual 5.8e-17 m/s, impulses within 0.480 of their limits
+heading 1.5707963267948966 fuel 0 grade [0.02, 0.0] throttle 0.1: 0 rpm, drift 1.48e-5 m, fastest 4.20e-6 m/s, residual 3.2e-18 m/s, impulses within 0.061 of their limits
+heading 0 fuel 144 grade [0.02, 0.0] throttle 1: 2344 rpm, drift 1.73e-5 m, fastest 1.49e-6 m/s, residual 1.0e-16 m/s, impulses within 0.690 of their limits
+heading 3.141592653589793 fuel 72 grade [0.05, 0.0] throttle 0.6: 1810 rpm, drift 5.13e-6 m, fastest 1.17e-6 m/s, residual 1.0e-16 m/s, impulses within 0.721 of their limits
+heading 0 fuel 144 grade [0.0, 0.05] throttle 0.6: 1810 rpm, drift 1.15e-5 m, fastest 1.02e-6 m/s, residual 5.8e-17 m/s, impulses within 0.480 of their limits
+heading 1.5707963267948966 fuel 0 grade [0.02, 0.0] throttle 0.1: 0 rpm, drift 1.48e-5 m, fastest 4.20e-6 m/s, residual 3.2e-18 m/s, impulses within 0.061 of their limits
+grades: 36000 live ticks, identical through production, trace 35f1b65534869c3c3e8b765a5c1e4fac0c9d7f1eaf56e427a7363e694bd84ce9
+ok
+test ground::taxi::tests::the_static_hold_gates_pass_through_the_prototype ... heading 0 fuel 144 grade [0.0, 0.0] throttle 0.1: 691 rpm, drift 7.70e-6 m, fastest 3.35e-7 m/s, residual 1.3e-17 m/s, impulses within 0.069 of their limits
+heading 2.5 fuel 0 grade [0.0, 0.0] throttle 0.1: 0 rpm, drift 1.45e-5 m, fastest 4.18e-6 m/s, residual 8.8e-20 m/s, impulses within 0.001 of their limits
+heading 1.2 fuel 72 grade [0.0, 0.0] throttle 0.6: 1810 rpm, drift 1.63e-5 m, fastest 1.12e-6 m/s, residual 6.0e-17 m/s, impulses within 0.474 of their limits
+heading 4 fuel 144 grade [0.0, 0.0] throttle 1: 2344 rpm, drift 2.30e-5 m, fastest 1.37e-6 m/s, residual 1.1e-16 m/s, impulses within 0.795 of their limits
+heading 0 fuel 144 grade [0.02, 0.0] throttle 1: 2344 rpm, drift 1.73e-5 m, fastest 1.49e-6 m/s, residual 1.0e-16 m/s, impulses within 0.690 of their limits
+heading 3.141592653589793 fuel 72 grade [0.05, 0.0] throttle 0.6: 1810 rpm, drift 5.13e-6 m, fastest 1.17e-6 m/s, residual 1.0e-16 m/s, impulses within 0.721 of their limits
+heading 0 fuel 144 grade [0.0, 0.05] throttle 0.6: 1810 rpm, drift 1.15e-5 m, fastest 1.02e-6 m/s, residual 5.8e-17 m/s, impulses within 0.480 of their limits
+heading 1.5707963267948966 fuel 0 grade [0.02, 0.0] throttle 0.1: 0 rpm, drift 1.48e-5 m, fastest 4.20e-6 m/s, residual 3.2e-18 m/s, impulses within 0.061 of their limits
+ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 718 filtered out; finished in 125.39s
+
+# exit 0, 2026-12-27T03:41:50Z
