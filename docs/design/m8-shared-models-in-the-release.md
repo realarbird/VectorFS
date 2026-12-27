@@ -1,8 +1,9 @@
 # The shared airport models in a player's copy
 
 Status: a plan with its gates, by the lead, 27 December 2026, before any code. **Coded the same day**
-(`a0a3cd71`, `4dc829e5` on `claude/wizardly-heisenberg-lvugku`) and in review by Claude2; the last section
-has the results. **It
+(`a0a3cd71`, `4dc829e5` on `claude/wizardly-heisenberg-lvugku`) and reviewed by Claude2, who found one
+thing to mend. **So the archive holds all six models now; a player's copy still gets the two.** The last
+two sections have the results. **It
 publishes a file, so it needs the user's word,** and the user has to put the file on the release:
 a cloud session can't. It lands after the real windsocks (`5ef12704`) and the fixtures out of the
 water (`5777003f`).
@@ -23,7 +24,8 @@ everywhere but at Jackson Hole.
 
 - **Both are our own,** built by `assets-src/airports/common/build_common_kit.py` with Blender. No
   license comes with them.
-- **The kit's other four stay out** (tower, hangar, fuel farm, terminal). No layout places them.
+- **The kit's other four stay out of the copy** (tower, hangar, fuel farm, terminal). No layout places
+  them. They're in the archive, for the test that checks all six (see "After the review").
 - **The second exterior stays out,** the airplane on version 2's legs. Nothing in a player's copy asks
   for it before the strips are switched on, and they're off for a reason (gate 7's G6).
 - **Jackson Hole's windsock stays unlit.** Its lit model has the old one's name, and `restore.py`
@@ -37,7 +39,7 @@ everywhere but at Jackson Hole.
   the `FILE-MANIFEST.json` that `restore.py` checks. The same files give the same archive to the byte.
 - **`artifacts.json`** gets the entry, kind `assets`, so `--only assets` restores both. **`restore.py`**
   gives each its own manifest: an entry may name one (`"manifest": "shared-models"`), and otherwise
-  it's the kind, as today. Two of a kind would overwrite each other's now.
+  it's the kind, as today. A second of a kind would be refused now.
 - **`xtask package`** takes the two files as well, and checks each against whichever manifest lists it.
 - **`package-check.py`, gate 2,** wants every file in `assets/` opened by a flight from Jackson Hole.
   That flight never opens these two. They're counted there, not gated, and gate S5 below stands in.
@@ -93,4 +95,31 @@ first:** both test archives were packed in the same second. The test gives them 
 the map cache refuses on purpose. The app then says only that the taxiways' tiles hadn't arrived.
 **Someone with a linked cache folder would see the same and not know why.** Small, not part of this.
 
-**Left:** Claude2's review, the user's word and upload, and then the entry in `artifacts.json`.
+## After the review, 27 December
+
+Claude2's reading is `m8-shared-models-review.md`. **With exactly two models restored an older test fails:**
+gate 6.4's in `crates/vfs-app/src/kit.rs` skips itself where the kit's folder isn't there and otherwise wants
+all six. So the macOS and Windows workflow and every new cloud session would have gone red on the day the
+entry landed. My full verify ran on a folder without the kit, so it didn't show.
+
+- **The archive holds all six,** and gate S2's words change with it: *the six files and the manifest, nothing
+  else.* The packed copy is as it was. The test isn't touched, and it now runs in the workflow for the first
+  time.
+- **`restore.py` puts the manifest in place last on purpose.** Before, it was by the alphabet's luck.
+- **A changed file of the same length** is in S4's test. Before, only its length gave it away.
+- **`package-check.py` fails when either of the two isn't in the tree.**
+- **The kit's README** says what's packed now.
+
+| Run again | |
+| --- | --- |
+| **S1** | Passes for all six, twice from the script: the same to the byte |
+| **S2** | Passes: **121,518 bytes, SHA-256 `220041262375ae8e198757c1ab746c118c777655b7b03ea9849664c20077077e`,** from two builds in two folders with the files named in the other order |
+| **S3** | Passes beside the real r2: its 86 files and manifest as before, the six and their manifest beside them, no change the second time |
+| **S4** | Passes: the Windows and macOS trees, packed from the restored folder with a stand-in program, have the same files as before |
+| **Gate 6.4** | Passes on the restored folder |
+| **S5, S6** | Not run again: the copy's files are the same two, byte for byte |
+| **S7** | To run again, this time on the restored folder |
+
+**Planted, both caught now:** the hash not compared, and the manifest put in place first.
+
+**Left:** Claude2's second look, S7, the user's word and upload, and then the entry in `artifacts.json`.
