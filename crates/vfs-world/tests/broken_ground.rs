@@ -20,6 +20,7 @@ use vfs_world::{
     airports::{Runway, airports, find_airport},
     catalogue::catalogue,
     geoid::Geoid,
+    stream::ElevationStream,
     surface::SurfaceSnapshot,
     tiles::{TILE_SIZE, TerrainTile, TileKey, inverse_mercator_v},
 };
@@ -291,6 +292,131 @@ fn read(folder: &str, key: TileKey) -> Option<TerrainTile> {
     TerrainTile::from_png_mended(key, &bytes).ok()
 }
 
+fn geoid() -> Arc<Geoid> {
+    Arc::new(Geoid::parse_pgm(include_bytes!("../../../public/assets/geoid-egm96-15.pgm")).expect("geoid"))
+}
+
+/// The surface once the app's own elevation stream has all it can have of `keys` from `cache`, or the network.
+fn streamed(cache: &str, keys: &[TileKey]) -> SurfaceSnapshot {
+    let mut stream = ElevationStream::new(SurfaceSnapshot::new(geoid()), Some(cache.into()), None);
+    let began = std::time::Instant::now();
+    // It doesn't count those that failed, for the time it lets them be.
+    while stream.want(keys.iter().map(|&key| (key, 1.0))) > 0 {
+        assert!(began.elapsed().as_secs() < 120, "{:?}", stream.failing());
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        stream.pump();
+    }
+    (*stream.terrain().snapshot()).clone()
+}
+
+/// The tiles with no ground in them that each line of `VFS_PITS_LIST` names (`<icao or name>\tx-y…`), loaded with
+/// those round them from the cache `VFS_PITS_CACHE`: how far each is from the tile over it, how much of that one's
+/// quarter had no ground of its own either, and the steps where it meets a tile that has.
+#[test]
+#[ignore = "by hand: reads VFS_PITS_LIST and VFS_PITS_CACHE"]
+fn black_tiles() {
+    let cache = std::env::var("VFS_PITS_CACHE").expect("set VFS_PITS_CACHE");
+    let list = std::fs::read_to_string(std::env::var("VFS_PITS_LIST").expect("set VFS_PITS_LIST")).unwrap();
+    let bytes = |key: TileKey| {
+        std::fs::read(format!("{cache}/terrarium/{}/{}/{}", key.z, key.x, key.y)).expect("it's in the cache")
+    };
+    for line in list.lines() {
+        let mut parts = line.split('\t');
+        let name = parts.next().unwrap();
+        let airport = find_airport(name);
+        let black: Vec<TileKey> = parts
+            .map(|t| {
+                let (x, y) = t.split_once('-').unwrap();
+                TileKey::new(14, x.parse().unwrap(), y.parse().unwrap()).unwrap()
+            })
+            .collect();
+        let mut keys: Vec<TileKey> =
+            black.iter().flat_map(|&k| std::iter::once(k).chain(k.neighbours())).collect();
+        keys.sort();
+        keys.dedup();
+        let surface = streamed(&cache, &keys);
+        let none = |key: TileKey| TerrainTile::from_png_mended(key, &bytes(key)).is_err();
+        for key in keys.iter().filter(|&&key| !none(key)) {
+            let as_it_was = TerrainTile::from_png_mended(*key, &bytes(*key)).unwrap();
+            let same = surface.tiles().get(key).map(|tile| tile.content_hash() == as_it_was.content_hash());
+            assert_eq!(same, Some(true), "{} has ground of its own", key.name());
+        }
+        for &key in &black {
+            assert!(none(key), "{} has ground", key.name());
+            let Some(tile) = surface.tiles().get(&key) else {
+                println!("black\t{name}\t{}\tnot made", key.name());
+                continue;
+            };
+            let over = TileKey { z: 13, x: key.x / 2, y: key.y / 2 };
+            let mut alone = SurfaceSnapshot::new(geoid());
+            alone.insert_tile(Arc::new(TerrainTile::from_png_mended(over, &bytes(over)).unwrap())).unwrap();
+            let mut off = 0.0_f64;
+            for (i, &h) in tile.heights().iter().enumerate() {
+                let [lat, lon] = place(key, i % TILE_SIZE, i / TILE_SIZE);
+                off = off.max((f64::from(h) - alone.sample_height(lat, lon).height_msl).abs());
+                assert!(surface.ready(lat, lon));
+            }
+            let raw = TerrainTile::from_png(over, &bytes(over)).unwrap();
+            let half = TILE_SIZE / 2;
+            let quarter =
+                |i: usize| (key.y as usize % 2 * half + i / half, key.x as usize % 2 * half + i % half);
+            let filled = (0..half * half)
+                .map(quarter)
+                .filter(|&(r, q)| !(-11_500.0..=9_000.0).contains(&raw.heights()[r * TILE_SIZE + q]))
+                .count();
+            let lowest = tile.heights().iter().copied().fold(f32::INFINITY, f32::min);
+            println!("black\t{name}\t{}\t{off:.4} m off\t{filled} filled\tlowest {lowest:.1} m", key.name());
+            // Its own rim against the posts beside it, over each side where the tile has ground.
+            for (side, dx, dy) in [("east", 1, 0), ("west", -1, 0), ("south", 0, 1), ("north", 0, -1)] {
+                let beside =
+                    TileKey { z: 14, x: key.x.wrapping_add_signed(dx), y: key.y.wrapping_add_signed(dy) };
+                if none(beside) {
+                    continue;
+                }
+                let theirs = &surface.tiles()[&beside];
+                let last = TILE_SIZE - 1;
+                let mut steps: Vec<(f32, usize, f32)> = (0..TILE_SIZE)
+                    .map(|k| {
+                        let (own, its, inner) = match side {
+                            "east" => ((last, k), (0, k), (last - 1, k)),
+                            "west" => ((0, k), (last, k), (1, k)),
+                            "south" => ((k, last), (k, 0), (k, last - 1)),
+                            _ => ((k, 0), (k, last), (k, 1)),
+                        };
+                        let at =
+                            |tile: &TerrainTile, (x, y): (usize, usize)| tile.heights()[y * TILE_SIZE + x];
+                        let own_height = at(tile, own);
+                        ((own_height - at(theirs, its)).abs(), k, (own_height - at(tile, inner)).abs())
+                    })
+                    .collect();
+                steps.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let (most, k, _) = steps[last];
+                let mut slopes: Vec<f32> = steps.iter().map(|s| s.2).collect();
+                slopes.sort_by(f32::total_cmp);
+                let (x, y) = match side {
+                    "east" => (last, k),
+                    "west" => (0, k),
+                    "south" => (k, last),
+                    _ => (k, 0),
+                };
+                let at = place(key, x, y);
+                let away = airport.as_ref().map_or(f64::INFINITY, |a| {
+                    a.runways.iter().map(|r| from_runway(r, at)).fold(f64::INFINITY, f64::min)
+                });
+                println!(
+                    "seam\t{name}\t{}\t{side}\tlargest {most:.2} m at {:.6} {:.6}, {away:.0} m from a runway\tmiddle {:.2} m\tits own slope there: middle {:.2}, largest {:.2} m",
+                    key.name(),
+                    at[0].to_degrees(),
+                    at[1].to_degrees(),
+                    steps[TILE_SIZE / 2].0,
+                    slopes[TILE_SIZE / 2],
+                    slopes[last],
+                );
+            }
+        }
+    }
+}
+
 /// For each airport of `VFS_PITS_LIST` with a tile in `VFS_PITS_TILES`: how many mended pixels within
 /// `REACH` of a runway's middle line are apart at 100 m, in pieces of under 512, or 60 m down a trench,
 /// the nearest of them, and the lowest.
@@ -349,25 +475,27 @@ fn how_near_the_runways() {
 /// `VFS_PITS_AT` (`<icao> <lat> <lon>`, degrees) from 60 m out on the side of the nearest runway: how low
 /// the ground under the CG and under the airplane goes, and how the roll ends.
 #[test]
-#[ignore = "by hand: reads VFS_PITS_AT and VFS_PITS_TILES"]
+#[ignore = "by hand: reads VFS_PITS_AT and VFS_PITS_TILES, or VFS_PITS_CACHE"]
 fn rolled_into_it() {
-    let folder = std::env::var("VFS_PITS_TILES").expect("set VFS_PITS_TILES");
+    let folder = std::env::var("VFS_PITS_TILES").unwrap_or_default();
     let place = std::env::var("VFS_PITS_AT").expect("set VFS_PITS_AT");
     let [icao, lat, lon] = place.split(' ').collect::<Vec<_>>()[..] else { panic!("{place}") };
     let (lat, lon) = (lat.parse::<f64>().unwrap().to_radians(), lon.parse::<f64>().unwrap().to_radians());
     let airport = find_airport(icao).unwrap();
-    let geoid = Geoid::parse_pgm(include_bytes!("../../../public/assets/geoid-egm96-15.pgm")).expect("geoid");
-    let mut surface = SurfaceSnapshot::new(Arc::new(geoid));
     let centre = TileKey::at(lat, lon, 14).unwrap();
-    let mut held = 0;
-    for (dx, dy) in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy))) {
-        let key =
-            TileKey::new(14, centre.x.wrapping_add_signed(dx), centre.y.wrapping_add_signed(dy)).unwrap();
-        if let Some(tile) = read(&folder, key) {
-            surface.insert_tile(Arc::new(tile)).unwrap();
-            held += 1;
+    let keys: Vec<TileKey> = std::iter::once(centre).chain(centre.neighbours()).collect();
+    // With `VFS_PITS_CACHE` they come as the app has them, by its stream from that cache.
+    let mut surface = match std::env::var("VFS_PITS_CACHE") {
+        Ok(cache) => streamed(&cache, &keys),
+        Err(_) => {
+            let mut surface = SurfaceSnapshot::new(geoid());
+            for tile in keys.iter().filter_map(|&key| read(&folder, key)) {
+                surface.insert_tile(Arc::new(tile)).unwrap();
+            }
+            surface
         }
-    }
+    };
+    let held = surface.tiles().len();
     // With `VFS_PITS_LAYOUT` the layout the app generates is loaded too, from the map's tiles there, .pbf.
     if std::env::var_os("VFS_PITS_LAYOUT").is_some() {
         use vfs_world::pavement::{area, generate};

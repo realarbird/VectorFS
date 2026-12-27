@@ -174,6 +174,104 @@ fn gate_1_nothing_else_moves() {
     assert_eq!(server.asked(), names(&[west]));
 }
 
+/// By Tarbes-Lourdes, in the lines of black tiles along the prime meridian, and the tile over it.
+const BLACK: TileKey = TileKey { z: 14, x: 8191, y: 6007 };
+const OVER: TileKey = TileKey { z: 13, x: 4095, y: 3003 };
+
+fn black() -> Vec<u8> {
+    png(|_, _| -32_768.0)
+}
+
+/// Ground whose slopes tell a tile's four quarters apart.
+fn slopes(r: usize, q: usize) -> f64 {
+    400.0 + r as f64 * 3.0 - q as f64 * 1.5
+}
+
+/// A server with `over` at zoom 13 and a black tile under each of its quarters.
+fn with_black_tiles(over: Option<Vec<u8>>) -> Arc<Server> {
+    let mut server = Server::default();
+    server.tiles.extend(over.map(|over| (OVER.name(), (over, None))));
+    for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+        let key = TileKey { x: OVER.x * 2 + x, y: OVER.y * 2 + y, ..BLACK };
+        server.tiles.insert(key.name(), (black(), None));
+    }
+    Arc::new(server)
+}
+
+/// Gate E7 of docs/design/m8-broken-elevation.md: a black tile is its quarter of the tile over it, by the
+/// surface's own reading of that one.
+#[test]
+fn a_tile_with_no_ground_is_made_from_the_tile_over_it() {
+    let (server, folder) = (with_black_tiles(Some(png(slopes))), Folder::new());
+    let mut over = crate::surface::SurfaceSnapshot::new(geoid());
+    over.insert_tile(Arc::new(TerrainTile::from_png_mended(OVER, &png(slopes)).unwrap())).unwrap();
+    let loader = elevation(&server, &folder);
+    let place =
+        |tile: u32, post: usize| (f64::from(tile) + (post as f64 + 0.5) / TILE_SIZE as f64) / 16_384.0;
+    for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+        let key = TileKey { x: OVER.x * 2 + x, y: OVER.y * 2 + y, ..BLACK };
+        let made = loader.load(key).unwrap();
+        assert_eq!(made.key, key);
+        for (i, &height) in made.heights().iter().enumerate() {
+            let lat = crate::tiles::inverse_mercator_v(place(key.y, i / TILE_SIZE));
+            let lon = std::f64::consts::TAU * place(key.x, i % TILE_SIZE) - std::f64::consts::PI;
+            let drawn = over.sample_height(lat, lon).height_msl;
+            assert!((f64::from(height) - drawn).abs() < 0.1, "{} post {i}: {height} for {drawn}", key.name());
+        }
+    }
+    let mut asked = server.asked();
+    assert_eq!(asked.iter().filter(|name| **name == OVER.name()).count(), 1, "it's in the cache after that");
+    asked.sort();
+    asked.dedup();
+    assert_eq!(asked.len(), 5);
+    assert_eq!(folder.files().len(), 5, "each as the server has it");
+    server.cut_off(true);
+    assert!(loader.load(BLACK).is_ok(), "and needs no network then");
+}
+
+/// Gate E12: the tile over it is mended before its quarter is used.
+#[test]
+fn a_needle_and_a_hole_over_a_black_tile_arent_in_it() {
+    // In the lower right quarter, which is `BLACK`'s: a needle, and a ramp down beside it.
+    let broken = |r: usize, q: usize| match (r, q) {
+        (180, 200) => 5_000.0,
+        (200..=204, 150..=170) => -2_041.0 * (r - 199) as f64,
+        _ => slopes(r, q),
+    };
+    let load =
+        |ground: Vec<u8>| elevation(&with_black_tiles(Some(ground)), &Folder::new()).load(BLACK).unwrap();
+    let (whole, mended) = (load(png(slopes)), load(png(broken)));
+    let off = whole.heights().iter().zip(mended.heights()).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    assert!(off > 0.0, "the two are there to be mended");
+    assert!(off < 15.0, "{off} m, over 5 rows of ground 3 m apart");
+}
+
+/// With nothing over it to be made from a black tile has failed, as it would have, and it comes once that's here.
+/// At any other zoom it's never made from another.
+#[test]
+fn a_black_tile_with_nothing_over_it_has_failed() {
+    let folder = Folder::new();
+    assert!(matches!(elevation(&with_black_tiles(None), &folder).load(BLACK), Err(WorldError::NoSuchTile)));
+    assert!(matches!(
+        elevation(&with_black_tiles(Some(black())), &Folder::new()).load(BLACK),
+        Err(WorldError::NoGround)
+    ));
+    let server = with_black_tiles(Some(png(slopes)));
+    server.down.lock().unwrap().insert(OVER.name());
+    let loader = elevation(&server, &folder);
+    assert!(matches!(loader.load(BLACK), Err(WorldError::Fetch(_))));
+    server.cut_off(false);
+    assert!(loader.load(BLACK).is_ok());
+
+    let mut server = Server::default();
+    let coarse = ancestor(BLACK, 12);
+    server.tiles.insert(OVER.name(), (black(), None));
+    server.tiles.insert(coarse.name(), (png(slopes), None));
+    let server = Arc::new(server);
+    assert!(matches!(elevation(&server, &Folder::new()).load(OVER), Err(WorldError::NoGround)));
+    assert_eq!(server.asked(), names(&[OVER]));
+}
+
 /// Gate 8: a cached tile that doesn't say what it's made from.
 #[test]
 fn gate_8_a_cached_tile_without_its_sources_is_fetched_again() {
@@ -403,4 +501,23 @@ fn gate_9_what_it_costs() {
         );
     }
     assert!(most[0].0 <= 8.0 && most[1].0 <= 2.0 && most[2].0 <= 8.0);
+}
+
+/// Gate E9 of docs/design/m8-broken-elevation.md: `VFS_PITS_CACHE` is a cache root with `BLACK`, the tile over it and
+/// the one west of it, which has ground.
+#[test]
+#[ignore = "a timing, for a release build with nothing else running: reads VFS_PITS_CACHE"]
+fn what_a_black_tile_costs() {
+    let root = PathBuf::from(std::env::var_os("VFS_PITS_CACHE").expect("set VFS_PITS_CACHE"));
+    let elevation = Elevation::new(terrarium(Some(root), None), geoid(), |_| Err(WorldError::NoSuchTile));
+    let good = TileKey { x: BLACK.x - 1, ..BLACK };
+    let mut best = [f64::INFINITY; 2];
+    for _ in 0..40 {
+        for (best, key) in best.iter_mut().zip([good, BLACK]) {
+            let began = std::time::Instant::now();
+            assert_eq!(elevation.load(key).unwrap().key, key);
+            *best = best.min(began.elapsed().as_secs_f64() * 1_000.0);
+        }
+    }
+    println!("one with ground {:.2} ms, a black one {:.2} ms", best[0], best[1]);
 }

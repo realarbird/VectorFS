@@ -131,6 +131,33 @@ impl TerrainTile {
         tile.source_hash = Some(format!("{:x}", Sha256::digest(bytes)));
         Ok(tile)
     }
+    /// The tile `key` from the quarter of `over`, the tile over it, that it covers: its heights read
+    /// straight between `over`'s posts, as the sampler reads them where `key` isn't here.
+    pub(crate) fn quarter(key: TileKey, over: &Self) -> Result<Self, WorldError> {
+        if over.key != (TileKey { z: key.z.wrapping_sub(1), x: key.x / 2, y: key.y / 2 }) {
+            return Err(WorldError::Tile("not the tile over it"));
+        }
+        // The posts of `over` before and after one of this tile's, and how far it is between them.
+        let between = |tile: u32, post: usize| {
+            let at = (f64::from(tile % 2) * TILE_SIZE as f64 + post as f64 + 0.5) / 2.0 - 0.5;
+            let near = at.floor();
+            let inside = |post: f64| post.clamp(0.0, (TILE_SIZE - 1) as f64) as usize;
+            (inside(near), inside(near + 1.0), at - near)
+        };
+        let columns: Vec<_> = (0..TILE_SIZE).map(|q| between(key.x, q)).collect();
+        let mut heights = Vec::with_capacity(TILE_SIZE * TILE_SIZE);
+        for r in 0..TILE_SIZE {
+            let (above, below, t) = between(key.y, r);
+            heights.extend(columns.iter().map(|&(west, east, s)| {
+                let height = |row: usize, column: usize| f64::from(over.heights[row * TILE_SIZE + column]);
+                let row = |row: usize| height(row, west) * (1.0 - s) + height(row, east) * s;
+                (row(above) * (1.0 - t) + row(below) * t) as f32
+            }));
+        }
+        let mut tile = Self::from_heights(key, heights)?;
+        tile.source_hash = over.source_hash.clone();
+        Ok(tile)
+    }
 }
 /// A Terrarium PNG's heights, row by row.
 fn decode_png(bytes: &[u8]) -> Result<Vec<f32>, WorldError> {
@@ -414,7 +441,7 @@ pub fn mend(key: TileKey, heights: &mut [f32]) -> Result<usize, WorldError> {
     let mut left: Vec<usize> = (0..N * N).filter(|&i| dropped[i]).collect();
     let mended = left.len();
     if mended == N * N {
-        return Err(WorldError::Tile("no ground in the tile"));
+        return Err(WorldError::NoGround);
     }
     while !left.is_empty() {
         let filled: Vec<(usize, f32)> = left

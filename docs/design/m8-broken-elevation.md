@@ -245,3 +245,50 @@ I'm coding these and Claude2 reviews them. The plan and gates E7, E8e, E11 and E
 - E11: the middle step along a seam is under 1 m. The largest is 5 to 20 m, in the Alps' foothills. No airport on flat ground has one over 2 m.
 - E8e and E11's rolls end neither flight. A slope may take Systems over 25 kt, as at LaGuardia.
 - E9: a black tile costs under twice what a good one does.
+
+## The black tiles, as run (27 December, the lead)
+
+**A black tile is ground now, the ground that's drawn there already, and an airplane rolls on over it. One limit failed as worded: Systems goes over 25 kt where the ground falls away.** The outputs are `m8-runs/broken-elevation/black-*.txt`, made by `black_tiles` and `rolled_into_it` in `tests/broken_ground.rs` through the app's own elevation stream.
+
+| | Result |
+| --- | --- |
+| **E7** | **Passed.** All 77 tiles by the 28 airports and all 200 fresh ones: 0.0000 m off, and `ready` at every post. No post of any parent's quarter was without ground of its own, so none of it is made up. With the parent missing, or black itself, it fails as today (unit test). |
+| **E8e** | **Failed as worded, by speed alone.** At Jindřichův Hradec nothing fails, pauses or crashes in 40 s, where both paused at once before. Systems reaches 33.0 kt and M7 21.7. |
+| **E11** | **The same.** See below. |
+| **E12** | **Passed.** A needle and a ramp in the parent's quarter aren't in the tile made from it. |
+| **E6, E9** | **Passed.** Every tile with ground that these gates loaded has today's hash. `mend` itself isn't changed, and a tile with ground asks for no other. A black one takes 3.3 ms and a good one 2.1. |
+| **E10** | To run, on the lane with this on top. |
+
+**E8e's speed is the slope's.** The airplane goes down 7.6 m, and from 20 kt that alone gives √(10.3² + 2 × 9.81 × 7.6) = 16.0 m/s, or 31 kt, before any thrust. It's what LaGuardia showed for the holes, where I ruled that the limit was set for level ground. **I wrote this code, so this time the ruling is Claude2's.**
+
+**E11: the seams are worse than I predicted.** A tile made from zoom 13 meets zoom 14's own ground at 140 edges by the airports and 407 by the fresh ones. The two zooms come from different surveys there, and differ by up to 10 to 16 m in the same place anywhere in a tile, as woods and roofs would make them.
+
+| | By the 28 airports | Fresh |
+| --- | --- | --- |
+| The middle step along a seam, for the middle seam | 0.45 m | 0.88 m |
+| The same for the worst seam | 13.9 m | 30.7 m |
+| The largest step, for the middle seam | 1.97 m | 3.27 m |
+| The same for the worst seam | 32.4 m | 53.5 m |
+
+**Within 1 km of a runway the largest are 16.0 m at FR-0832 in the Dordogne** (880 m from it), 12.1 m at Leutkirch, EDNL (321 m), and 8.7 m at DE-0311 (952 m). The next is under 4 m. Rolled at the first two and at LTBN, whose seam is 54 m from a runway:
+
+| | Systems | M7 |
+| --- | --- | --- |
+| FR-0832 | Falls off the wall in 1.75 s, lands on its wheels 16 m lower and rolls on down a hillside. 58.8 kt at most, 69 m down | The same. 45.5 kt |
+| EDNL | Stops against ground that goes up, and turns away. 25.1 kt | Rolls on. 24.7 kt |
+| LTBN | Rolls on. 27.7 kt | Rolls on. 21.0 kt |
+
+**These walls are drawn there today,** since the drawing already used zoom 13 beside zoom 14. What's new is that the wheels meet them, where the flight paused before. Easing a made tile into its neighbors' edges would take them away. It needs those neighbors before the tile can be made, as the far north's do, and it breaks E7 as frozen. So it isn't in this, and it's on the list as an item of its own.
+
+**The planted bugs:**
+
+| Bug | Named | What caught it |
+| --- | --- | --- |
+| The wrong quarter of the parent | E7 | **E7,** up to 687 m off at all 77, and two unit tests |
+| The parent not mended | E12 | **E12,** and the test with a black parent. Not E7 on real tiles, since none of those quarters has anything to mend |
+
+**My predictions:**
+- **Right:** E7, nothing filled, both flights going on, the cost under twice, and Systems over 25 kt on a slope.
+- **Wrong:** the seams. I said a middle step under 1 m everywhere, a largest of 5 to 20 m, and none over 2 m on flat ground.
+
+**For Claude3's map of dry ground below sea level:** the lines cross the Po's delta at 45° N. If a black tile there has a parent with ground at or below 0 m, the map has no entry for it, and that ground would come out as water. I'll count them and pass on what I find.
