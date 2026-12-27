@@ -1,6 +1,7 @@
 # M7 calibration: the propeller's thrust at low speed (proposed 27 December, not coded)
 
-**Status: a proposal by the lead, docs only, for Antigravity's review.** Nothing is coded, fitted or changed. No held-out
+**Status: a proposal by the lead, docs only, for Antigravity's review.** Nothing that would land is coded, and nothing is fitted or changed. Three
+throwaway probes were flown for it (section 5), and one of them changed the proposal: the brakes' bound in section 2. No held-out
 row was looked at for it. It uses the training rows, run 31 and two NACA reports.
 
 ## 1. The finding
@@ -60,7 +61,14 @@ multiplied by
   at sea level and −20 °C, the coldest and lowest in the handbook's table. Gate LT2 checks it on the real rows. The nine
   numbers and their rows wouldn't move by a bit. The static RPM's row is at J 0, but it reads only the power.
 - **Its estimate is 1.55, from the reports at 18.5°.** Its σ is 0.15, the spread from 17.5° to 20°. Its bounds are 1.2 and 1.9.
-- **G1 and G2 stay as they are,** with their estimates, σ and bounds.
+- **G1 stays as it is,** with its estimate, σ and bounds.
+- **G2 keeps its estimate, σ and upper bound. Its lower bound becomes 195 · A6 · G4,** so that the brakes still hold the
+  airplane at full throttle before a take-off (run 34). It's the amendment's own rule, which carries A6 for the same reason.
+  - The optimizer clamps each number by itself, and a bound that moves with another number breaks that. So **the fit's
+    second number is the holding margin, H = G2 / (195 · A6 · G4),** from 1 to 2.2. G2's prior stays on G2.
+  - The report and the file give G2 itself, with H beside it, and G2 over 400 N·m is still a finding.
+  - H at 1 isn't a finding by itself. It says that the brakes hold full throttle and no more, which the handbook asks. G1
+    or G4 at a bound still is, and so is H at 2.2.
 - **The power isn't touched.** The static RPM is a training row, and it agrees.
 - **The legacy airplane never reads it.** At 1 the strips' path is today's to the bit.
 
@@ -73,13 +81,14 @@ multiplied by
 ## 3. The gates, before any code
 
 1. **LT1, at 1 nothing changes.** The corpus (8,715 checkpoints), the replays, the factories' bytes and gate F2, all to the bit.
+   At a G4 of 1.4 the harness's `split` and the app's own formula agree on the thrust, as gate A has them agree on A6 and A7.
 2. **LT2, the air rows don't see it.** With G4 at 1.9, every evaluation of the air fit's training rows equals run 32's to
    the bit, and the least J of each is printed. If one is under 0.42, the end moves below it, and that's reviewed again.
 3. **LT3, the formula.** The thrust over today's equals the formula's at J 0, 0.1 to 0.6 to 1e-12, and never jumps: across
    0.42 the slope is continuous.
 4. **LT4, the fitting tool with three numbers.** GF4 to GF7 again: known answers come back, the order of the rows
    doesn't matter, two runs are the same bytes. G4 and G1 both act on the take-offs, so GF5's known answer is also run
-   with both away from their estimates.
+   with both away from their estimates, and once with H at 1. Every iterate's five take-offs are held by the brakes.
 5. **LT5, validation.** A G4 that isn't finite or is outside 0.5 to 2 is refused, as A6 is. The recordings and the cached
    model tell two values apart.
 6. **LT6, the corpus's own check of the fit file:** it names the air file's SHA-256, and no other number of the air's.
@@ -90,10 +99,20 @@ is more wash on the tail there. What moves is reported, and nothing is refitted 
 
 ## 4. Predictions, before any code
 
-- **G4:** 1.40 to 1.60. Alone, the sum brings the take-off to the handbook's at 1.51.
-- **G1:** 0.014 to 0.020. **G2:** 245 to 262 N·m.
-- **The five take-offs:** within 4% of the handbook's. **The landings:** within 3%.
-- **LT2's least J:** 0.43 to 0.45.
+**They come from runs 31, 34 and 35 on a grid by hand,** straight lines between the flown G4s and run 31's derivatives, so
+they aren't blind. The real fit flies every row at every step.
+
+| | Predicted | With no bound on the brakes |
+| --- | --- | --- |
+| G1 | 0.011 to 0.016 | 0.018 |
+| G2 | 252 to 268 N·m, with H at 1 | 242 |
+| G4 | 1.37 to 1.49 | 1.55 |
+| The five take-offs | 2% short to 4% long | 3% short to 3% long |
+| The six landings | 1 to 6% short | 1% short to 2% long |
+
+- **The brakes' bound costs a little everywhere,** and all 11 rows still end within the policy's tolerances, 10 and 15%.
+- **Left alone, the rows ask for a G4 of 1.55,** which is the reports' number. That's a good sign for the cause.
+- **The hotter and higher a take-off, the longer it stays,** by about 5% from the best row to the worst. One number can't mend that.
 
 ## 5. A probe before the review (run 33)
 
@@ -121,9 +140,26 @@ at least 230. I expect the brakes to hold in all of them, the take-offs within 2
 landings about 6% short there and 12% short at 1.55 (they stay within the policy's 15%). At 1.9 the take-offs are about
 10% short. G4's estimate, σ and bounds aren't changed by it.
 
+**Run 35 as run:** the brakes held in all five.
+
+| G4 | G2, N·m | The five take-offs | The six landings |
+| --- | --- | --- | --- |
+| 1.3 | 239 | 6 to 10% long | 0 to 3% long |
+| 1.4 | 257 | 2 to 7% long | 3 to 5% short |
+| 1.5 | 275 | 1% short to 4% long | 8 to 10% short |
+| 1.55 | 285 | 3% short to 3% long | 10 to 12% short |
+| 1.9 | 349 | 6 to 13% short | 24 to 26% short |
+
+**At 1.5 I'd said within 2% and about 6% short:** the hottest, highest take-off is 4% long, and the landings are 8 to 10% short.
+At 1.55 and 1.9 it went as I expected. G4's estimate, σ and bounds are the ones written before run 33.
+
 ## 6. Questions for the review
 
 1. **May the ground fit have G4,** with this shape, estimate, σ and bounds, before its one run?
-2. **Is it right to leave the air file frozen,** given that no thrust in its rows is under J 0.42?
-3. **Are the gates enough,** and is the list to fly again the right one?
-4. **The measurement itself** (`b0c0b902`, `the_rolls_before_the_fit`, test-only): is it sound?
+2. **Is it right to leave the air file frozen?** The least J of its climbs, the slowest rows at full throttle, is 0.4538, and all nine
+   were the same to the bit with G4 at 1.9 (run 34).
+3. **The brakes' bound:** is H the right way to keep the airplane held before a take-off? The holding torque is the profile's
+   static multiplier, 1.4 times G2. That 1.4 has no source either. The other way is to fit without the bound and raise the
+   multiplier until the brakes hold, 1.6 at the unbound answer. I prefer H, since it changes nothing that's approved.
+4. **Are the gates enough,** and is the list to fly again the right one?
+5. **The measurement itself** (`b0c0b902`, `the_rolls_before_the_fit`, test-only): is it sound?
