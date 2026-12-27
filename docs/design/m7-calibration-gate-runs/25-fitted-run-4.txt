@@ -1,0 +1,16 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::calibrated::run_4::gate_e_item_5 --include-ignored --nocapture --test-threads=1
+# commit: dc5d07381fb5078157885ad0598bbfe2bfdc3b1c, a copy of its built test program (sha256 9e6a1977df3195a2)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-27T08:57:58Z
+
+running 1 test
+test strips::calibrated::run_4::gate_e_item_5 ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+finiteness: 1168128 evaluations
+B: 0 failures, 108.3 s
+finiteness: 1168128 evaluations
+D at ω 0.2: 0 failures, 590.3 s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 693 filtered out; finished in 698.62s
+
+# exit 0, end 2026-12-27T09:09:37Z
