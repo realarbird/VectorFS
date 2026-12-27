@@ -515,6 +515,7 @@ impl Default for InstrumentReadings {
                 altitude: 6_500.0 * FOOT,
                 vertical_speed: -400.0 * FOOT / 60.0,
                 airspeed: 78.0 * KNOT,
+                guide: None,
             },
             weather: Weather {
                 wind_direction: 210.0,

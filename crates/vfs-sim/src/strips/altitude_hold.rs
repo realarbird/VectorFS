@@ -3,11 +3,12 @@
 //! every existing autopilot test and the corpus, and AH8 is the game's.
 use vfs_core::math::{DEG, FOOT, KNOT, wrap_pi};
 use vfs_core::systems::SystemsInitialCondition;
-use vfs_core::types::{AutopilotCommand, EnvironmentSnapshot, VerticalMode, Weather};
+use vfs_core::types::{AutopilotCommand, VerticalMode, Weather};
 
 use super::fit::optimizer::{in_order, threads};
 use super::gate_h::{FULL_FUEL, condition, env};
 use super::gate_s::{fly, installation};
+use super::heading_hold::env_in;
 use super::live::Admit;
 use crate::aerodynamics::RISING_AIR;
 use crate::aircraft::trainer_with_systems;
@@ -54,7 +55,7 @@ impl Held {
         let a = if strips { installation(true) } else { trainer_with_systems() };
         let at = InitialCondition { altitude_msl, ..condition(kt, FULL_FUEL, 0.0) };
         let weather = Weather { turbulence, ..Weather::default() };
-        let environment = EnvironmentSnapshot { weather, ..env() };
+        let environment = env_in(weather);
         let running = SystemsInitialCondition::Running;
         let mut e = SimulationEngine::new_with_systems(environment, &at, a, running).expect("it trims");
         e.set_autopilot_law(law).unwrap();

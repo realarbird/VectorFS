@@ -359,6 +359,33 @@ pub struct AutopilotCommand {
     pub altitude: f64,
     pub vertical_speed: f64,
     pub airspeed: f64,
+    /// The line it follows in place of the heading and, with a slope, of the vertical mode. Absent
+    /// from the encoding without one, so that recordings from before there were any keep their bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guide: Option<Guide>,
+}
+/// A line over the ground for the autopilot to follow (docs/design/m8-autopilot-nav-approach.md).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Copy)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Guide {
+    /// A point on it, radians.
+    pub latitude: f64,
+    pub longitude: f64,
+    /// The true course along it there, degrees.
+    pub course: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope: Option<Slope>,
+}
+/// A guide's way down.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Copy)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Slope {
+    /// Where it meets the ground, metres along the line from the guide's point.
+    pub along: f64,
+    /// Its height over the sea there, metres.
+    pub elevation: f64,
+    /// Degrees.
+    pub angle: f64,
 }
 impl Default for AutopilotCommand {
     fn default() -> Self {
@@ -371,6 +398,7 @@ impl Default for AutopilotCommand {
             altitude: 1000.0,
             vertical_speed: 0.0,
             airspeed: 51.4444,
+            guide: None,
         }
     }
 }
