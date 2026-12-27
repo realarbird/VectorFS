@@ -1,6 +1,6 @@
 # M8: the autopilot follows a course and flies an approach
 
-Status: built, 25 December 2026, the let-go on 26 December, not yet reviewed. On Systems only: it's off on M7GroundWind and the strips. The plan was part B item 5 of the lead's brief of 24 December, approved by the lead
+Status: built, 25 to 27 December 2026. Claude2 has read the window's part and said yes. The simulation's part waits for Antigravity. On Systems only: it's off on M7GroundWind and the strips. The plan was part B item 5 of the lead's brief of 24 December, approved by the lead
 the same day with three additions (marked). The gates below were frozen before any code. "As run" has what they gave.
 
 ## The problem
@@ -304,7 +304,7 @@ it was so before. *(HDG pressed soon after a flag was on this list too. Claude2 
 
 ### As run on `1e591f27`, 27 December
 
-**Gate 14 passes:** all 50 parts, 1,056 flights, none fails. That's every row above and the first ones, at 20 to 240 frames a second, with what's sent taking effect at once, a tick late, and a frame and a tick late. NAV pressed three times is flown at 480 and 960 too.
+**Gate 14 passes:** all 51 parts, 1,077 flights, none fails. That's every row above and the first ones, at 20 to 240 frames a second, with what's sent taking effect at once, a tick late, and a frame and a tick late. NAV pressed three times is flown at 480 and 960 too.
 
 | | At most | Allowed |
 | --- | --- | --- |
@@ -315,7 +315,7 @@ it was so before. *(HDG pressed soon after a flag was on this list too. Claude2 
 | Going on under 200 ft before it switches off | 22 ticks, 0.18 s, at 20 frames a second | 26 |
 | NAV again after HDG, to its line | 134 ticks, 1.12 s | 159 |
 
-The same rows on `de29e94e`: 28 of the 41 parts flown there fail.
+The same rows on `de29e94e`: 28 of the 41 parts flown there fail. *(This said 50 parts and 1,056 flights at first. My count went by the parts' names and missed one that has digits in it. Its result had passed too.)*
 
 **Planted bugs:** three of the ten are flown and caught so far. The code they're planted in changes below, so all are flown again on the last commit.
 
@@ -370,16 +370,16 @@ A NAV or APR that's refused flashes as well, and the rule holds there too.
 
 **Which of these guards what:** the two rows guard the window, which must not ask for a slope on NAV. Only the test of the press by itself guards the simulation: with a slope taken on any line there, both rows still pass. All three stay.
 
+A localizer without a glideslope has no slope to send, and neither has a VOR or the GPS: the slope is made from the localizer's own antenna and the needle that's heard.
+
+Both rows and the test pass on `1e591f27`, as they should.
+
 **A row for a mode that's refused,** which the lead asked for after Claude2's second reading, frozen before it was flown. The rule was trusted there by reading only:
 
 | | Passes if |
 | --- | --- |
 | **10.** NAV, and APR, pressed on a flight that takes no lines, with HDG held. HDG a frame after, and 3 s after | HDG is held for the next 5 s, and nothing flashes from the next look on |
 | HDG in the first frame after the flash | It's off half a second later |
-
-A localizer without a glideslope has no slope to send, and neither has a VOR or the GPS: the slope is made from the localizer's own antenna and the needle that's heard.
-
-Both rows and the test pass on `1e591f27`, as they should.
 
 **On `1e591f27`, at 30 frames a second and what's sent a tick late,** 17 of these 25 parts fail:
 - **Row 7:** all eight of HDG and VS in the slope's flash, all five of HDG, ALT and VS in NAV's, HDG and VS twice (off and on again), and HDG then VS. ALT wasn't in the lead's ruling at first, since Claude2 had flown it after a slope only, where it isn't on.
@@ -388,20 +388,53 @@ Both rows and the test pass on `1e591f27`, as they should.
 
 **Planted bugs:** the press toggles in the flash as before (7); HDG doesn't end the flash (7); HDG ends it for VS too (7); the rule goes on after the flash (7); ALT takes the altitude it's passing (7); the rule holds with the autopilot off too (7's guard); a vertical mode on a line leaves the let-go (8); the slope taken as NAV (9); the simulation takes a slope on any line (9's test); an edit isn't told to NAV and APR (1 and 4).
 
+### As run on `900253f4`, 27 December
+
+**Gate 14 passes at every rate:** all 84 parts, 1,770 flights, none fails. That includes row 10. On `0baf3cf1`, whose `course.rs` differs by a comment only, the 78 parts without row 10 had passed as well, 1,644 flights.
+
+**Planted bugs,** each by itself on `0baf3cf1`:
+
+| Planted | Parts flown | Failed |
+| --- | --- | --- |
+| An overlay edit sends the whole command instead of what changed | 8 | 4 |
+| After a replay the slope isn't taken up again | 1 | 1 |
+| What's asked goes out before the pilot's own presses | 6 | 1 |
+| A press with no line flown isn't noted | 8 | 3 |
+| No press is ever noted | 9 | 8 |
+| A press is noted only once the display shows the mode | 14 | 8 |
+| The wait for an answer runs on the simulation's clock alone | 4 | 4 |
+| An answer is waited for two ticks, however late it comes | 19 | 19 |
+| The simulation takes a slope on any line | 7 | 0, and the press's own test fails |
+| The slope is taken from any height below it | 3 | 3 |
+| A press in the flash toggles, as before | 17 | 16 |
+| HDG doesn't end the flash | 8 | 3 |
+| HDG ends it for VS too | 1 | 1 |
+| The rule goes on after the flash | 4 | 4 |
+| ALT takes the altitude being passed | 5 | 2 |
+| The rule holds with the autopilot off | 1 | 1 |
+| A slope from an earlier line is left behind | 1 | 1 |
+| An overlay edit isn't told to NAV and APR | 3 | 1 |
+| NAV takes a slope | 2 | 1 |
+| A refused mode's flash doesn't have the rule | 6 | 4 |
+
+**The full verify stopped once, at a test of the airport's own:** `gate_2_a_step_never_waits_for_a_build` wants each step under 5 ms, and one took 16. It had started in the seconds before my script paused the long flights beside it. By itself its slowest step is 0.07 ms, three times of three. The verify then ran again with the flights paused from the start.
+
 ## As run, 25 to 27 December
 
-**In short:** on Systems, the model the app flies today, NAV and APR pass every gate, but for one long run of gate 4 that's still flying. They're offered there only. Gate 5 fails on the wind model and on the strips in gusts, by the airspeed alone, so by gate 11 and the lead's word they're off on both.
+**In short:** on Systems, the model the app flies today, NAV and APR pass every gate. They're offered there only. Gate 5 fails on the wind model and on the strips in gusts, by the airspeed alone, so by gate 11 and the lead's word they're off on both.
 
-**In this order:** the simulation's part (`8c62b5c5`), the app's (`9384671a`), the let-go (`615557a8`), the gusts with a seed each (`f269ca26`), the lane's `51717450` merged, and the hold tests' ground (`a21a678d`). The clouds and the far-north terrain aren't under them. "Trainer" is the simulation's own flights
-on the legacy model. "Systems" and "M7GroundWind" are the app's two, flown through its receivers and buttons. "Strips" is the model not in the app yet, flown by the simulation's tests only. **The many-flight runs of gates 4, 5, 7 and 8 were flown before that merge,
-so before the strips' second revision, on builds whose steering is `8c62b5c5`'s to the letter.** The app's of 7 and 8 were also before the let-go, and are being flown again with it in. Whoever wants NAV and APR on M7GroundWind or the strips flies them again.
+**In this order:** the simulation's part (`8c62b5c5`), the app's (`9384671a`), the let-go (`615557a8`), the gusts with a seed each (`f269ca26`), the lane's `51717450` merged, and the hold tests' ground (`a21a678d`). The clouds and the far-north terrain aren't under them, nor under NAV and APR's own line, which ends at `c00e0102`. They're under `900253f4`, the merge that the last runs were flown on. The simulation, the window's course and buttons, and their tests are the same files in both. "Trainer" is the simulation's own flights
+on the legacy model. "Systems" and "M7GroundWind" are the app's two, flown through its receivers and buttons. "Strips" is the model not in the app yet, flown by the simulation's tests only.
+
+**Which commit the numbers are from.** Systems: the final commit, `900253f4`, for gates 2, 4 to 10 and 13. The trainer's, the strips' and M7GroundWind's many-flight runs are older, on builds whose steering is `8c62b5c5`'s to the letter, which hasn't changed since. They were flown before `51717450` was merged, so before the strips' second
+revision. Whoever wants NAV and APR on M7GroundWind or the strips flies them again. Those flights don't pass through the window's code, or in M7GroundWind's case are off there.
 
 | Gate | Result |
 | --- | --- |
 | 1 | Pass. The frozen traces, the replay tests and the old recordings' bytes are as they were. |
 | 2 | Pass on Systems and M7GroundWind: 7 inputs of 20 allowed. On the trainer and the strips it also resumes from the middle of the slope to the same end. |
 | 3 | Pass. 14 bad numbers, and a guide on the older altitude hold, are refused with no tick taken. |
-| 4 | Trainer: **pass,** 320 flights, none fails. 0.002 dots past the course at most of 0.5, and 0.002 off it of 0.25. **Systems: still flying** (27 December). A restart of the machine cut off its first run after an hour and three quarters; it prints its results only at the end. One of the 20 localizers passes in the full verify. M7GroundWind and the strips weren't flown, since NAV and APR are off there. |
+| 4 | Trainer: **pass,** 320 flights, none fails. 0.002 dots past the course at most of 0.5, and 0.002 off it of 0.25. **Systems: pass,** 320 flights on `900253f4`, none fails. 0.002 dots past the course at most, and 0.002 off it, with one change of bank at most of 4. M7GroundWind and the strips weren't flown, since NAV and APR are off there. |
 | 5 | **Pass on Systems,** through the app's own receivers and buttons: 80 flights, none fails. 0.007 dots off the course and 0.214 off the slope, of 1 in gusts, 4.03 kt off the airspeed of 5, and it lets go within 0.3 ft of 200. The trainer gives the same. **Fails on M7GroundWind (23 of 80) and the strips (4 of 80),** below. |
 | 6 | Pass on Systems and M7GroundWind. It stays armed, and comes down at 1,015 ft/min at most of 1,500. |
 | 7 | Pass. Eight VORs, 32 flights on Systems and M7GroundWind: 0.021 dots off at most of 0.5, and 0.012° of bank in the cone of 10. |
@@ -410,7 +443,7 @@ so before the strips' second revision, on builds whose steering is `8c62b5c5`'s 
 | 10 | Pass. Inputs on the same ticks give the same path to the bit at 20, 60 and 144 frames a second. On each rate's own ticks the paths come 0.32 m and 0.02 m apart at most, which isn't judged. |
 | 11 | **NAV and APR aren't offered on the strips or on M7GroundWind.** A press is refused with "not on this flight model yet". A test holds that. |
 | 12 | Pass: 0.57 µs a tick of 2, three runs on a quiet machine. |
-| 13 | Pass on `a21a678d`: the full verify exits 0, with 1,604 passed, none failed and 241 ignored. The Windows and macOS cross-checks are clean. |
+| 13 | Pass on `900253f4`: 1,655 tests, none fails, 251 ignored. Windows and macOS cross-checks clean |
 
 Each of the 1,541 localizers' lines also agrees with its own needle.
 

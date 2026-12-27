@@ -26,6 +26,7 @@ use super::*;
 
 mod frames;
 mod let_go;
+mod low_speed;
 
 const MODELS: [Model; 2] = [Model::Systems, Model::M7GroundWind];
 
@@ -156,7 +157,9 @@ impl Flown {
     fn look(&mut self, dt: f64) -> Vec<Press> {
         let systems = self.shown.systems.as_ref().unwrap();
         let power = PanelPower::of_systems(systems, self.aircraft.systems.as_ref()).unwrap();
-        self.panel.couple(&self.shown, &self.avionics, power, dt)
+        let asked = self.panel.couple(&self.shown, &self.avionics, power, dt);
+        self.panel.low_speed.look(&self.shown, self.panel.guarded);
+        asked
     }
 
     fn step(&mut self, ticks: usize) {
