@@ -72,4 +72,46 @@
 
 **Without, now:** NTGJ's tower, PHHF's windsock, RPMG's windsock, RPMG's tower.
 
-**9 airports have part of a runway's own line in the water by the tiles** (of 21 places along it): 1AA1 (21), PHHF (21), RPMG (21), 65LA (16), CYPC (13), NTGY (13), 12NC (11), NTKK (9), CYUT (4). Either the runway's position or the water is off there. I haven't looked which, and it isn't this change's doing.
+**9 airports have part of a runway's own line in the water by the tiles** (of 21 places along it): 1AA1 (21), PHHF (21), RPMG (21), 65LA (16), CYPC (13), NTGY (13), 12NC (11), NTKK (9), CYUT (4). Either the runway's position or the water is off there, and it isn't this change's doing. Which of the two is in the last section.
+
+## Would 5 m keep more of them?
+
+27 December, 19:20 UTC. Antigravity keeps the 10 m, "falling back to 5 m only if a full-table check shows 10 m drops island windsocks that have valid dry shore".
+
+**No. At 1,891 airports, 5 m brings back none.** They're every airport with a runway end at 15 m or lower, and the others whose tiles I had. An airport higher than that beside a lake or a river isn't among them. I fetched 5,643 more tiles of the same dated set for it, and changed the distance in my own tree only.
+
+- **At 10 m, 3,610 fixtures have a place** and 13 have none: 4 windsocks and 9 towers.
+- **At 7.5, 5 and 2.5 m the same 13 have none.**
+- **At 0 m two towers find one,** at KNOW and at PAVL. They'd stand at the water's edge, 0 and 0.5 m from it.
+
+| Without a place | |
+| --- | --- |
+| Windsock | 5AN5, EGOV, PHHF, RPMG |
+| Tower | EGOV, KNOW, NTGJ, NTTO, PAGM, PAVL, PKMJ, RPMG, VRDA |
+
+**All four windsocks are at airports whose whole runway is in the water by the tiles.** So there it's the runway or the water that's wrong, and no distance mends that. The next section is what would.
+
+## The runway's place, or the water?
+
+**Eight of the nine are the runway's place. One is the water's outline.** I compared our runway with OpenStreetMap's own in the same tiles, and with the land cover.
+
+| Airport | What's off | |
+| --- | --- | --- |
+| 1AA1 | the runway | the land cover has water there too. OpenStreetMap has one strip, on dry land 475 to 654 m from our line |
+| PHHF | the runway | OpenStreetMap's is 588 m to the side, and dry |
+| RPMG | the runway | 754 m to the side, and dry |
+| 65LA | the runway | 33 m to the side, and dry. Ours lies between the paved runway and the seaplanes' lane beside it |
+| CYPC | the runway | 613 m to the side, and dry |
+| NTGY | the runway's far end | one end agrees to 6 m, the other is 666 m off |
+| 12NC | all three runways | the whole field is 1.85 to 1.9 km too far south, about a minute of latitude. OpenStreetMap's are dry |
+| NTKK | the runway's far end | one end is 44 m off, the other 232 m |
+| CYUT | the water | ours is within 21 m of OpenStreetMap's. The land cover is bare ground at all 21 places, and OpenStreetMap's own runway is in its own water |
+
+**The larger set.** 35 of the 1,891 have part of their longest runway in the water.
+
+- **At two the tiles' sea covers a real airfield:** Anglesey (EGOV) and Avranches (LFRW). Our runways lie on OpenStreetMap's there or within 50 m, and the land cover says built-up and grass.
+- **Copalis (S16) is a runway on a beach,** so the water is right.
+
+**It's more than the fixtures.** At 1,815 of the 1,891, OpenStreetMap has a runway of our longest one's heading near by. Ours is 3 m to the side of it at the middle airport. It's over 30 m off at 158, over 50 m at 89 and over 100 m at 42. That's to the side only, so 12NC doesn't show in it. Such a runway is drawn beside its own taxiways and apron. The first ten: DNES, RPMG, 83FL, MP03, CYPC, PHHF, RPVU, WBGM, VTBV, MP17. I haven't checked which of the two is right at each, only that they differ.
+
+The code and the lists are in `m8-runs/fixtures-at-5-m/` (`look.patch`, `loose.txt`, `beside.txt`). Map data © OpenStreetMap contributors, by OpenFreeMap.

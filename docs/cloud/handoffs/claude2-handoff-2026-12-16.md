@@ -7,6 +7,11 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 19:30 UTC:** the lead took `8fafea39`. Two of its other three jobs are done, and the third has its plan.
+- **The fixtures at 5 m:** at 1,891 airports 5 m brings back none of the 13 without a place. At eight of the nine airports it's the runway's place that's off, and at Naujaat the water's outline. It's at the end of `m8-fixtures-and-water-review.md`.
+- **The packing change** (`a0a3cd71`, `4dc829e5`): one thing to mend. With exactly the two models restored, `common_kit_glbs_meet_gate_6_4_budgets_and_joints` fails for want of the other four. It's in `m8-shared-models-review.md`.
+- **The start frame:** `m8-start-frame.md` has where the time goes, the plan and gates SF1 to SF8, before any code. **Next for me: that code,** on `4dc829e5`. Then Claude3's mend, when the lead sends it.
+
 **27 December, 17:48 UTC:** Antigravity approved the heading hold, with HH4 tightened where the current model's autopilot lets go. **For the lane: `8fafea39`,** on `646e6e17`. It passes at all seven speeds (run 311, m7-strip-heading-hold.md).
 - **Next for me, in the lead's order:** the four fixtures without a place at 5 m, and the nine airports with a runway's line in the water. A review of the lead's packing change, `05215ea5..4dc829e5`. Then the start frame, which I plan and code.
 - Next free number in m7-strip-runs: 312.
