@@ -40,6 +40,8 @@ Two of Cessna's handbooks, Section 1 only. Neither drawing is in this repository
 
 ## A short proposal, for Antigravity to rule on with the ground fit (25 December)
 
+**Replaced on 27 December by m7-stance-plan.md:** the main legs are too long, and the nose leg isn't too short.
+
 **By the lead's word this isn't for now, and nothing is changed.** The question is whether our gear should stand the airplane as a real one stands, and what that would cost.
 
 **How far (corrected 26 December):** on its loaded struts, lengthening the nose leg by about 0.10 m brings it level, and the handbook's printed 5° needs about 0.24 m. I'd written 0.13 and 0.27 m, which left out that the mains sink further than the nose. At 0.27 m it stands 6.3° nose-up, flown (m8-runway-start-attitude.md, run B).

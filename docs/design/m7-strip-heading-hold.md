@@ -1,6 +1,6 @@
 # M7: why the heading hold rocks the wings at low speed on the strips
 
-By Claude2, 25 December 2026, at the lead's request. **Status: run, unreviewed.** It's a diagnosis and a plan. Nothing in the model or the autopilot changes, and any fix is step 7's,
+By Claude2, 25 December 2026, at the lead's request. **Status: the newest law, a heading gain on a straight line from 55 to 65 kt, passes HH2, HH5 and HH6 behind a test switch (runs 256 and 257, at the end). HH3 and HH4 wait for corrected tests.** What follows began as a diagnosis and a plan. Any fix is step 7's,
 after Antigravity's review. The plan and the predictions were frozen at `8f82ac0e`, before any run.
 
 ## The answer
@@ -373,3 +373,26 @@ So it passes, and 55 kt is still the thinnest.
 4. **HH6 passes** at its own points, by the paper run. Its line is 0.1.
 
 **In gusts it's steeper than A:** 5 kt at 60 kt is a quarter of the gain. That's HH4's to judge, on Claude3's corrected tests.
+
+### On paper, and as flown (runs 256 and 257)
+
+The plan was pushed at `5b8cdfbb` before either ran, and each output was committed unread. **It passes everything it can be put to now.**
+
+**On paper it passes at all 26 points.** The thinnest is 55 kt, 0.177 per second against the line's 0.15:
+
+| kt | I expected | Sea level | 8,000 ft |
+| --- | --- | --- | --- |
+| 55 | 0.17 to 0.18 | 0.177 | 0.181 |
+| 57.5 | 0.20 | 0.265 | 0.225 |
+| 60 | 0.23 | 0.296 | 0.230 |
+| 62.5 | 0.21 | 0.278 | 0.215 |
+| 65 | 0.199 | 0.257 | 0.199 |
+
+Without the fade the least is 0.294, at the new points and the old. **So HH6 passes,** whose line is 0.1.
+
+**In flight:**
+- **HH2 passes in all 96 cases,** with 0.0002° of swing left at the most, and in the two without the fade, with 0.0001°.
+- **HH5 passes, both limits.** At 65 kt the turn is within 2° after 15.8 s, where the present law takes 15.7. From 70 to 90 kt the two are the same to 0.1 s, 14.9 to 19.9.
+- **My predictions:** 1, 2 and 4 hold. The third holds on the limit and not on the size: I'd said 0.5 to 1.5 s more at 65 kt, and it's 0.1.
+
+**What's left before it lands:** HH1, on the day it goes into the live code. HH3 and HH4, on Claude3's corrected tests, where HH4 has to judge the gusts: 5 kt at 60 is a quarter of the gain. The law is behind a test switch until then.

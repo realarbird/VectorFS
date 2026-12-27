@@ -1,6 +1,6 @@
 # M7: a measured section past 90°, the plan
 
-By Claude2, 25 December 2026, by the lead's word. **Status: flown as a trial in test builds, on repair A (runs 243 to 254), and with the lead. Every gate passes and the flat spins stop winding up in way 3. But a parked airplane tips over with it in a rough 40 kt from behind ("What I hadn't looked for: it tips over"). Nothing is in the live solver, and nothing has gone to Antigravity yet.** It follows m7-flat-spin-resistance.md. It's an item of its own, and not part of the second profile revision.
+By Claude2, 25 December 2026, by the lead's word. **Status: flown as a trial in test builds, on repair A (runs 243 to 254). It waits, in the air and on the ground, by the lead's ruling of 27 December (at the end). Every gate passes and the flat spins stop winding up in way 3. But a parked airplane tips over with it in a rough 40 kt from behind ("What I hadn't looked for: it tips over"). Nothing is in the live solver, and nothing has gone to Antigravity yet.** It follows m7-flat-spin-resistance.md. It's an item of its own, and not part of the second profile revision.
 
 **In short:** past 90°, where the air meets a surface from behind, our sections are a bare flat plate. [NACA TN 3361](https://ntrs.nasa.gov/citations/19930084501) measured a 0012 all the way round. I'd put its numbers in from 90 to 180° on the wing, the tail and the fin. **Two things have to go with it:** the solver's jump at 180° is mended first, and a control's effect is cut down where its hinge is on the wrong side of the wind.
 
@@ -318,3 +318,26 @@ At `a5482a02`, committed unread (run 254 at `4ca1bbd6`).
 1. **The section doesn't go on the ground before the stance is mended.** That's the gear's item, and the ground fits rest on it.
 2. **A can go alone.** It needs nothing from this: with today's section it doesn't tip, and it passes every gate.
 3. **In the air the section changes nothing that's flown today,** since no strip of P1 to P8 passes 90°. So nothing is lost by its waiting.
+
+## The lead's ruling, and the gate it was missing (27 December)
+
+**The section waits behind its test switch,** in the air and on the ground, until the stance is mended (m7-stance-plan.md). S6's elevator, 0.668 against a limit of 0.667, stands as a pass, by the narrowest margin there is.
+
+**Its gates didn't ask the right question.** S1 to S7 look at the section, the solver and the loads. None asks what a parked airplane does. Run 251 showed it only because J3's flights were flown again.
+
+**S8, frozen here before the next run:** parked on its brakes in the rough 40 kt from 150, 165 and 180°, with run 251's script and seeds, the airplane
+
+- **doesn't tip:** its roll and its pitch stay within 5° of how it stood before the wind; and
+- **doesn't swing more than today's:** its heading at the end is within today's own largest, and 1° for the reading. That's today's section and today's limits, on the same gear.
+
+**Known already, so not blind,** on today's gear (runs 196, 198 and 251), the heading at the end:
+
+| From | Today | On A alone | On A with both |
+| --- | --- | --- | --- |
+| 150° | 0.04° | **1.88°** | **21.5°** |
+| 165° | 0.01° | 0.09° | **74.3°** |
+| 180° | 0.00° | 0.02° | **103.1°** |
+
+- **With both it fails** at all three.
+- **A alone misses it too, at 150°,** by 0.8°. It doesn't tip: its roll stays under 1° and its pitch within 2° of its stand. The gate's limit isn't moved for it, and the lead is told.
+- **The 5° and the 1° are mine.** It's to be flown on the mended gear, where ST4 of the stance's plan is the same gate.

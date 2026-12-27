@@ -98,7 +98,7 @@ In our axes, with the wing's quarter chord at x 0.12 as it is now. Heights are d
 | **ST1** | Version 1: every existing test, and the corpus | The same to the bit |
 | **ST2** | Version 2, parked on a runway in calm air, cold | +5.0° at full fuel and +4.8° light, each to 0.4° (M7's bumps, as S2 has it). The propeller 11¼ in clear, to 0.75 in |
 | **ST3** | No pause: the static hold, M3, GG1 to GG4 and the parked grids | As those gates have it |
-| **ST4** | Parked on its brakes in rough 40 kt from 150, 165 and 180°, on A, without the section past 90° and with it | It doesn't tip, or swing more than today's |
+| **ST4** | Parked on its brakes in rough 40 kt from 150, 165 and 180°, on A, without the section past 90° and with it | S8 of m7-section-past-90-plan.md: roll and pitch within 5°, and no more swing than today's by over 1° |
 | **ST5** | T1 to T3 and the taxi harness, by the scripts as they are | They fly to their end. What a script needs changed goes to the lead first |
 | **ST6** | A hard landing at 2.6 to 3.9 m/s, and braking to a stop from 60 kt | No strut past its travel, and the propeller stays clear |
 | **ST7** | A steady turn on the ground at 0.5 g | No wheel leaves the ground |
@@ -107,7 +107,7 @@ In our axes, with the wing's quarter chord at x 0.12 as it is now. Heights are d
 
 **My predictions:**
 1. ST2 passes. The sum was right to 0.01° on today's gear.
-2. ST4 passes without the section and with it. By run 254 the wind from behind presses the airplane down at +5°.
+2. ST4 passes without the section and with it. By run 254 the wind from behind presses the airplane down at +5°. On today's gear A alone misses it at 150°, with 1.9° of swing.
 3. **T1 to T3 don't all pass as they are.** The nose starts 9° higher, so the pilot's pull at take-off comes too early or goes too far.
 4. ST6 is the tight one: with the nose strut at its stop the propeller has 0.9 in left.
 5. The take-off roll shortens and the landing roll lengthens. At 5° the wing carries about 40% of the weight at 50 kt, by hand, where at −4° it carries next to nothing. I don't know by how much either moves.

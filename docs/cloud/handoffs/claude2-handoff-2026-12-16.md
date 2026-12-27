@@ -7,13 +7,16 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**27 December, 02:50 UTC:** the lead's jobs of 26 December, 17:53, are done. Three answers wait for the lead.
-- **The heading hold's falling gain** (m7-strip-heading-hold.md, "As flown (run 242)"): it cures the rocking at 55 kt and passes HH2 and HH5, but **fails my own second limit**: turns take up to 5.2 s longer below 80 kt. It's a test-only switch. The lead chooses.
-- **The section past 90°** (m7-section-past-90-plan.md, runs 243 to 254): every gate passes and J1b passes by its rule. In way 3 the flat spins stop winding up. **But with it the parked airplane tips over in a rough 40 kt from behind,** because ours stands 4° nose-down. So I'd not put it on the ground before the stance is mended. Repair A can go alone.
-- **Power on the body** (m7-power-on-the-body.md, run 255): the propeller's side force and its wash over the body give about 2.8 of the measured 5, and they wouldn't mend 44a. I'd not build it.
+**27 December, 02:58 UTC:** the lead's jobs of 26 and 27 December are done. The lead has the next word on four things.
+- **The heading hold's last law** (m7-strip-heading-hold.md, "One more law", runs 256 and 257): the gain is 0.85 at 55 kt and under, 1.4 at 65 and over, a straight line between. **It passes HH2, HH5 with both limits, and HH6.** The law before it (run 242) failed the turn's second limit and isn't taken. HH3 and HH4 wait for Claude3's corrected tests, and HH1 for the day it lands. It's behind a test switch in `autopilot.rs`, `HEADING_GAIN_FALLS`.
+- **The section past 90°** (m7-section-past-90-plan.md, runs 243 to 254): it passes its gates, and **it waits, by the lead's ruling,** because the parked airplane tips over with it in a rough 40 kt from behind. S8 is the new gate. Repair A goes alone, and misses S8 at 150° by 0.8° on today's gear.
+- **The stance** (m7-stance-plan.md, run 258, on paper): **the main legs are 0.29 m too long.** One set of positions meets all three printed numbers. No code until Antigravity has answered.
+- **Power on the body** (m7-power-on-the-body.md, run 255): the propeller's side force and its wash over the body give about 2.8 of the measured 5, and wouldn't mend 44a. I'd not build it.
+- **The one request to Antigravity** is drafted: m7-request-repair-spins-stance.md. The lead sends it.
+- **Checks:** the whole vfs-sim suite at `c8cbbaea`, 501 and 107 passed, 0 failed. After it only test-only code changed, and clippy, fmt and the autopilot's own tests are clean at `5b8cdfbb`.
 - **All of it is in test builds only.** The app flies as before.
-- **Still waiting:** the black tiles, for the far-north terrain; HH3 and HH4, for the corrected tests; the user's word on LaGuardia's pictures.
-- Next free number in m7-strip-runs: 256.
+- **Still waiting:** the black tiles, for the far-north terrain; the user's word on LaGuardia's pictures.
+- Next free number in m7-strip-runs: 259.
 
 **26 December, 17:42 UTC:** the lead's five jobs of 17:08. The first three are done, the fourth waits for its word, the fifth is next.
 - **The reviews** of full tiles, the map tiles' memory, the windsocks and `c7b0f573` are sent: all approved, with one small bug in the map tiles' memory (a tile that failed and then lost its room stays counted as failing).
