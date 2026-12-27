@@ -1,0 +1,41 @@
+# M7 strips: does a guide rock at low speed, as the heading hold did?
+
+Status: **planned, 27 December 2026. Nothing is run yet.** Asked by the lead, for step 7b. It's a finding and no fix: NAV and APR stay off on the strips, no gain is tuned for gate 5, and gate 5 stays failed whatever comes out here.
+
+## Why ask
+
+NAV and APR follow a line through `guide.rs` (`m8-autopilot-nav-approach.md`, at `900253f4`). It has its own gain: 1.4° of bank for each degree the ground track is off, at every speed. The heading hold had the same 1.4, and on the strips it rocked at 55 kt with full tanks and the flaps up. It now falls to 0.85 there (`m7-strip-heading-hold.md`).
+
+1. Does a guide rock at 55 to 65 kt too?
+2. Would the same straight line in the guide's gain cure that, and does it change the four approaches that fail gate 5?
+
+## How: on paper first
+
+HH6's linear model, from the matrices already committed (runs 219 and 256): full tanks, flaps up, 55 to 90 kt, at sea level and 8,000 ft, 20 cases. The bank's gain is the strips' 1.25. Two things differ from the heading hold.
+
+- **The track in place of the heading.** In still air and level flight, the track is off by `heading + sideslip − sin α × bank`, each in radians. So its row comes from what's printed already, and no new matrices are needed.
+- **The way back to the line.** The guide turns onto it as if to reach it in 20 s. That's one more state: how far off the line it is, over the ground speed.
+
+**A check on the track's row,** before anything is read from it: rolling or yawing by itself doesn't turn the path at once, and a bank turns it at g / V. So by the matrices the track has to move by less than 0.05 for each unit of roll rate and of yaw rate, and by g / V for each unit of bank to within 10%. If not, the row is wrong and the rest is void.
+
+**A second check:** with the heading's row the same program has to give run 256's numbers.
+
+**Four laws are closed:** the heading hold with 1.4, the heading hold as it is now, the guide with 1.4, and the guide with the straight line.
+
+**What counts as rocking:** HH6's own limit. Every swing of 0.3 to 60 s has to die away by at least 0.1 per second. *If the guide's slowest does at every speed from 55 to 65 kt, nothing of question 1 is flown,* as the lead asked. If it doesn't, the worst case is flown for a minute after HH2's kick, with 1.4 and with the line.
+
+## The four approaches
+
+The line only changes the gain under 65 kt of indicated airspeed, and the approaches are at 90 and 120 kt. So they're flown twice in one build, with 1.4 and with the line, and compared bit by bit, with the least airspeed of the whole flight printed.
+
+- **The build** is this branch with `900253f4` merged, in a worktree of its own that isn't pushed. The change to it is kept here as a patch.
+- **The four** are KCVN 04, KROW 21 and KSLC 16R at 90 kt and KROW 21 at 120 kt, 20 kt across gusting 28, with the note's seed. The note's numbers are from before the profile's second revision and version 2 of the wheels, so mine needn't be the same.
+
+## What I expect (before any of it)
+
+1. **The guide rocks less than the heading hold did with 1.4, and I think not at all.** In a swing the nose lags the path, since the airplane weathercocks after it, so steering by the track acts sooner. *I'm not sure of it, two to one:* the lag may be small next to the bank's own.
+2. At 55 kt and sea level, where the heading hold grew by 0.05 per second, the guide with 1.4 dies away by 0.05 to 0.25.
+3. The way back to the line costs little: under 0.03 per second at any speed.
+4. **The straight line makes the guide's slowest swing die away faster at 55 kt,** and changes nothing from 65 kt up.
+5. **The four approaches are the same to the last bit with the line and without.** None goes under 75 kt.
+6. At least one of the four still fails by its airspeed, by no more than 1.5 kt over the 5.
