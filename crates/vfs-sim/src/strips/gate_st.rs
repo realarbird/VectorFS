@@ -1,31 +1,52 @@
 //! Version 2's gates that aren't another item's already (docs/design/m7-stance-plan.md): ST2, how it
 //! stands; ST6, hard landings and braking; ST7, a turn at 0.5 g; and ST8, that it flies as version 1 does.
 //! Each flies both versions by name, whatever `VFS_STANCE` says.
+use crate::aircraft::{trainer, trainer_m7_ground_wind};
 use vfs_core::geodesy::{from_ecef, ned_basis};
 use vfs_core::math::{DEG, add, scale};
 use vfs_core::systems::SystemsInitialCondition;
 use vfs_core::types::{AircraftDefinition, Controls, SimulationState};
 
-use super::gate_a::{parked, released, runway_ready};
+use super::gate_a::{parked, runway_ready};
 use super::gate_gg::engine;
 use super::gate_h::{FULL_FUEL, KT, LIGHT_FUEL, condition, env};
-use super::gate_s::{public, range, trimmed_with_systems};
+use super::gate_s::{grouped, public, range, trimmed_with_systems};
 use super::gate_t::the_air_flights;
 use super::live::Admit;
+use super::wheels::version_2;
 use crate::dynamics::PHYSICS_DT;
 use crate::engine::SimulationEngine;
 use crate::ground::pilot::{IDLE, Pilot, pose};
-use crate::stance::{Watch, clearances, depths, pitch, version_2};
-use crate::trim::{InitialCondition, create_state_with_systems, trim_installed};
+use crate::stance::{Watch, Wear, clearances, depths, pitch, version_1};
+use crate::trim::{InitialCondition, create_state, create_state_with_systems, standing, trim_installed};
 
 /// The released combination on version 1's wheels and on version 2's.
 fn both() -> [AircraftDefinition; 2] {
-    assert!(!crate::stance::chosen(), "these gates name their versions: run them without VFS_STANCE");
-    [released(), version_2(released())]
+    [version_1 as Wear, version_2].map(|wear| grouped(wear(trainer_m7_ground_wind())))
 }
 
 const FUELS: [(&str, f64); 2] = [("full", FULL_FUEL), ("light", LIGHT_FUEL)];
 const IN: f64 = 0.0254;
+
+/// Check V3: standing still on its struts, version 2 has the handbooks' angle, and its propeller's lowest
+/// tip their 11¼ in over the ground, by ST2's limits. Version 1 has neither.
+#[test]
+fn the_propeller_is_as_far_off_the_ground_as_printed() {
+    let env = range();
+    for ((name, fuel), want) in FUELS.into_iter().zip([5.0, 4.8]) {
+        let as_printed = |wear: Wear| {
+            let a = wear(trainer());
+            let at = InitialCondition { fuel: Some(fuel), ..parked() };
+            let stands = standing(&a, &*env.terrain, &at).expect("it stands");
+            let s = create_state(&a, &env, &stands, 0.0).expect("a state");
+            let (nose_up, clear) = (pitch(&s) / DEG, clearances(&a, &s, &env)[0] / IN);
+            eprintln!("version {}, {name}: {nose_up:+.2}°, the propeller {clear:.2} in clear", a.version);
+            [(nose_up - want).abs() < 0.4, (clear - 11.25).abs() < 0.75]
+        };
+        assert_eq!(as_printed(version_2), [true; 2]);
+        assert_eq!(as_printed(version_1), [false; 2]);
+    }
+}
 
 /// ST2: cold on the runway in still air, after 10 s.
 #[test]

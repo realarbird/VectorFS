@@ -1,6 +1,7 @@
-//! Version 2 of the airplane: version 1 on wheels that meet the handbooks' wheelbase, propeller
-//! clearance and 5° at once (docs/design/m7-stance-plan.md). `VFS_STANCE=2` puts a test process on it.
-//! Test-only until it's approved.
+//! How the airplane stands: what the tests of version 2 (`strips::wheels`,
+//! docs/design/m7-stance-plan.md) measure and how their starts begin. The strips fly on version 2 and
+//! everything else on version 1. `VFS_STANCE=1` puts a test process's strips on version 1 too, to
+//! compare. Test-only.
 use vfs_core::geodesy::{from_ecef, ned_basis};
 use vfs_core::math::{Vec3, add, dot, rotate, sub, unrotate};
 use vfs_core::types::{
@@ -8,35 +9,30 @@ use vfs_core::types::{
 };
 
 use crate::aerodynamics::mass_properties;
+use crate::strips::wheels::VERSION;
 use crate::trim::{InitialCondition, standing};
 
-/// The wheels' centers with the struts out, m from the datum: the nose's, and the right main's.
-const NOSE: Vec3 = [1.324, 0.0, 0.976];
-const MAIN: Vec3 = [-0.327, 1.275, 0.788];
+/// Which wheels an airplane is put on: [`version_1`], [`worn`] or `strips::wheels::version_2`.
+pub(crate) type Wear = fn(AircraftDefinition) -> AircraftDefinition;
 
-pub(crate) const VERSION: u32 = 2;
+/// A factory's airplane as it is: every one is version 1.
+pub(crate) fn version_1(a: AircraftDefinition) -> AircraftDefinition {
+    a
+}
 
-/// Whether this process flies version 2.
-pub(crate) fn chosen() -> bool {
-    static CHOSEN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *CHOSEN.get_or_init(|| match std::env::var("VFS_STANCE").as_deref() {
-        Err(_) => false,
-        Ok("2") => true,
-        Ok(other) => panic!("VFS_STANCE is 2, not {other}"),
+/// Whether this process flies the strips on version 1's wheels.
+pub(crate) fn on_the_first() -> bool {
+    static FIRST: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *FIRST.get_or_init(|| match std::env::var("VFS_STANCE").as_deref() {
+        Err(_) | Ok("2") => false,
+        Ok("1") => true,
+        Ok(other) => panic!("VFS_STANCE is 1 or 2, not {other}"),
     })
 }
 
-/// `a` as this process flies it: version 2 where it's chosen.
+/// `a` on the wheels that the strips have in this process.
 pub(crate) fn worn(a: AircraftDefinition) -> AircraftDefinition {
-    if chosen() { version_2(a) } else { a }
-}
-
-pub(crate) fn version_2(mut a: AircraftDefinition) -> AircraftDefinition {
-    a.version = VERSION;
-    a.gear[0].position = NOSE;
-    a.gear[1].position = [MAIN[0], -MAIN[1], MAIN[2]];
-    a.gear[2].position = MAIN;
-    a
+    if on_the_first() { version_1(a) } else { crate::strips::wheels::version_2(a) }
 }
 
 /// `p` as version 2 begins there. A start at rest with no pitch of its own stands on its wheels: the
@@ -153,10 +149,10 @@ impl std::fmt::Display for Watch {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::aircraft::{trainer, trainer_m7_ground_wind};
+    use crate::strips::wheels::version_2;
 
-    /// Version 2 is version 1 but for its number and where its wheels are.
+    /// Version 2 is version 1 but for its number, where its wheels are and where that's from.
     #[test]
     fn version_2_moves_only_the_wheels() {
         for one in [trainer(), trainer_m7_ground_wind()] {
@@ -170,6 +166,7 @@ mod tests {
             for (g, was) in two.gear.iter_mut().zip(&one.gear) {
                 g.position = was.position;
             }
+            assert!(two.provenance.remove("wheel-positions").is_some());
             assert_eq!(two, one);
         }
     }

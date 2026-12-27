@@ -366,8 +366,10 @@ fn the_gates_starts_are_as_fixed() {
     let (what, engine, mut script) = gg4(69);
     assert_eq!(what, "strips, 15 kt from the west, the right brake");
     let p = pose(&engine.state, &engine.environment);
-    // On its wheels: the CG at rest is 1.32 m up.
-    assert!((p.speed - 50.0 * KT).abs() < 1e-9 && p.climb.abs() < 1e-9 && (p.height - 1.32).abs() < 1e-6);
+    // On its wheels: where the CG is at rest.
+    let up = if crate::stance::on_the_first() { 1.32 } else { 1.045_163 };
+    assert!((p.speed - 50.0 * KT).abs() < 1e-9 && p.climb.abs() < 1e-9);
+    assert!((p.height - up).abs() < 1e-6, "{} m", p.height);
     let c = script(&engine).unwrap();
     assert_eq!((c.brake_left, c.brake_right, c.throttle, c.flaps), (0.0, 1.0, 0.0, 1.0));
     assert!(!c.systems.unwrap().parking_brake);

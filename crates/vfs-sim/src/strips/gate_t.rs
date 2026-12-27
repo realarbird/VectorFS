@@ -34,7 +34,7 @@ use crate::error::SimError;
 use crate::ground::pilot::{CircuitScript, TaxiScript, pose};
 use crate::ground::replay_gate::{self, CIRCUIT_START_M, Change, World};
 use crate::recording::{Recording, RecordingBody};
-use crate::stance::{Watch, worn};
+use crate::stance::Watch;
 use crate::wind::replay::{MultiTileRidgeWorld, apply_flight_a_script, flight_a_engine};
 
 // ---------------------------------------------------------------------------------------------
@@ -195,8 +195,10 @@ impl Course {
         let (s, base, weather, env) = match (&place, self) {
             (Place::Gate(world), _) => {
                 let north = if self == Course::Taxi { 0.0 } else { CIRCUIT_START_M };
-                let (e, c) =
-                    replay_gate::engine_with(world.clone(), north, worn(trainer_m7_ground_wind()), 172);
+                // The start is the wheels' own: on `a`'s.
+                let mut under = trainer_m7_ground_wind();
+                (under.version, under.gear) = (a.version, a.gear.clone());
+                let (e, c) = replay_gate::engine_with(world.clone(), north, under, 172);
                 let headwind = Weather { wind_direction: 10.0, wind_speed: 3.0, gust: 1.0, ..light };
                 (e.state, c, headwind, e.environment)
             }
@@ -266,7 +268,7 @@ pub(super) fn the_air_flights(airplanes: [&AircraftDefinition; 2]) -> [(String, 
 
 /// Gate ST10's two flights, and how the circuit's landing comes down (docs/design/m7-stance-plan.md).
 #[test]
-#[ignore = "gate ST10, the taxi and the circuit on the wheels that VFS_STANCE picks: by hand, in release"]
+#[ignore = "gate ST10, the taxi and the circuit on the strips' wheels: by hand, in release"]
 fn st10_the_taxi_and_the_circuit_keep_the_tail_up() {
     let _admit = Admit::new();
     let a = released();
