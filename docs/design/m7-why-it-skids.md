@@ -78,3 +78,86 @@ Read by eye, once, to about 0.002 in C_n, 0.002 in C_l at 10° and 0.004 at none
 | D agrees within its error in all three | The balance at that state is right, and what's wrong is how ours gets there. Then the entry is looked at, and no part is blamed |
 
 The note ends with two causes at most, each with one flight that would tell it from the other.
+
+## Run 281, as read
+
+The code was pushed at `3b624556` and the output unread at `36b1f0a9`. **The check held:** the light left spin's last state solves to itself with nothing left over (0.0000 and 0.0001). Entry H's 12 flights are run 280's to the letter.
+
+**A correction first: the recorded airplane ended nearly straight.** Its vanes are on booms at the wingtips, above the center of gravity and ahead of it. The spin moves the booms sideways, and I hadn't taken that off.
+- With the booms 0.9 m up and 1 to 2 m ahead, both my guesses, it's 4 to 6° through the whole spin.
+- **So from 15.5 to 17 s it had about 1 to 4° of wind from inside, not 6 to 8.** From 13 to 14.5 s it had 1 to 5° from outside, not 2 to 3 from inside. The question stands: ours has 23 to 29° from outside.
+
+**1. What holds our skid is the roll.** In B, what's left over in roll goes through zero at −20 to −27° of sideslip, by the loading. The flights sit at −23 to −28°.
+
+| 144 kg, left, at 176°/s | −30° | −24° | −18° | −12° | −6° | 0° | +6° |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Left over in C_l | +0.016 | +0.006 | −0.006 | −0.013 | −0.022 | −0.016 | −0.030 |
+| Left over in C_n | −0.003 | +0.004 | +0.007 | +0.005 | +0.011 | −0.003 | −0.005 |
+
+- **The shares at the end of the second turn,** over all six: the wing resists the roll with 0.016 to 0.031. The wind from outside gives back 0.008 to 0.010 through the body and 0.004 to 0.005 through the fin. The turn's own inertia allows for the rest, 0.007 to 0.015.
+- **The yaw is nearly level.** The wing drives it with 0.011 to 0.021 and the fin resists with 0.017 to 0.028. The body gives 0.0025.
+- **The side force** is the body's, 73 to 77% of it, and the fin's.
+- **To sit at −6 or +6°,** B wants 0.017 to 0.031 more C_l with the turn. But there α has fallen to 16 to 21°, so that's a spiral and not the recorded airplane's state.
+
+**2. The fade and the body's side force aren't it.** Above α 25° the fade moves C_n by under 0.002, and above 30° by nothing. Without the body's side force the roll's zero moves by 2° at most, and by 3° without both. The line was 5.
+
+**3. Beside the tunnel's, turning in a sideslip,** the mean of the nine points:
+
+| | CR-3201's | Ours | Ours with the tunnel's section |
+| --- | --- | --- | --- |
+| C_n with no sideslip | −0.014 | **+0.014** | −0.009 |
+| C_n for a degree of sideslip | 0.0026 | **0.0005** | 0.0006 |
+| C_l for a degree | −0.0012 | −0.0009 | −0.0009 |
+
+**4. In the recorded airplane's place,** the mean from 14 to 17 s, with 1.65 times the plotted yaw rate:
+
+| | C_l | C_m | C_n |
+| --- | --- | --- | --- |
+| The real one | +0.005 | −0.145 | +0.001 |
+| Ours | −0.010 | −0.387 | **+0.032** |
+
+- **So ours yaws into the turn by 0.03 too much at full size as well.** Of our 0.032 the wing gives 0.025 and the fin with its rudder 0.009. m7-wing-in-the-turn.md put most of the tunnel's gap down to its small scale. This is the first full-size evidence, and it says the gap is there too.
+- **Ours is also pushed nose-down far harder,** by 0.24. Of our 0.39 the tail gives 0.23, with its elevator full up.
+
+**A doubt about that table.** The recorded load factor makes a C_N of about 0.6 to 0.8, for a weight between 838 and 1,043 kg. Our wing should carry more than that at α 25 to 29°. So the booms may read α too high, as a vane near a lifting wing does.
+
+**The predictions:**
+- 1 held, in all 12.
+- **2 is half wrong:** the roll is short as I said, but the yaw is against the turn there by 0.005 to 0.008.
+- **3 is half wrong:** the fade held at the spins' own α, but nearer to straight α is under 25° and it moves C_n by up to 0.008. The body's side force moves it by up to 0.004.
+- **4 is half wrong:** ours has a fifth of the tunnel's C_n, but three quarters of its C_l.
+- 5 held at all nine.
+- **6 is half wrong:** the roll and pitch held as means, and the yaw is the largest surprise here.
+
+# The second run
+
+**Two things are open.** Does the 0.03 survive the doubts about the recorded α and β? And which of the gaps, closed by itself, would bring the balance in?
+
+**E. The recorded place again, with its doubts.** The mean from 14 to 17 s, with 1.65 times the yaw rate, each part and C_N, for:
+- the vanes as they are, and with the booms' motion taken off (1.5 m ahead and 0.9 m up)
+- then α lowered by 5 and by 10°
+- then the elevator and the rudder at the recorded 29.6 and 27.6°, past our stops
+
+**F. The balance with one gap closed at a time.** H's second-turn states to the left, with 5, 82 and 144 kg. For α from 12 to 65° and sideslip from −36 to +12°, the speed, bank, pitch angle and **turn rate** are solved so the forces and the pitching moment balance. Then every point where roll and yaw balance too is listed. That's a whole steady spin. It's done on ours as it is, and with these added:
+
+| | Added | From |
+| --- | --- | --- |
+| **W** | C_n −0.028, its way | The mean gap to the tunnel with no sideslip. D's is 0.031 |
+| **S** | C_n +0.0021 for each degree from inside | The gap in the slope |
+| **P** | C_m +0.24 | D's gap |
+| **R** | C_l +0.015, its way | D's gap |
+
+Then W with S, and W with P. **These are gaps by hand, not a model.** Each is constant over the whole range, which no real one would be.
+
+**Predictions:**
+
+| # | |
+| --- | --- |
+| 7 | **E:** our C_n stays over the real one's by 0.02 or more in every case but α lowered by 10° |
+| 8 | **E:** our C_N is over 0.9 with α as recorded, and gets into 0.6 to 0.8 only with α lowered by 10° |
+| 9 | **E:** the pitch gap falls by over half with α lowered by 5° |
+| 10 | **F:** as it is, each loading has a steady spin within 5° of −25° |
+| 11 | **F:** W alone leaves no steady spin at 144 kg, or moves it by over 8° toward straight. S alone brings it in to between −5 and −15° |
+| 12 | **F:** P alone moves the sideslip by under 5°, and flattens the spin. R alone moves it in by 5 to 10° |
+
+**What it means.** If 7 holds, the wing's yaw is a full-size fault and stands first. If it fails, the tunnel's gap may still be only its scale, and the fin's grip stands first. A gap that moves the sideslip by under 5° isn't a cause, however large it is.
