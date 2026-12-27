@@ -1,0 +1,115 @@
+// Scratch tests, for the end of crates/vfs-world/src/stream/north_tests.rs at 54caa478.
+
+/// Claude2: eight workers want four black tiles, and the one over them, at once.
+#[test]
+fn claude2_many_workers_at_once() {
+    for _ in 0..50 {
+        let (server, folder) = (with_black_tiles(Some(png(slopes))), Folder::new());
+        let loader = elevation(&server, &folder);
+        let made: Vec<_> = std::thread::scope(|s| {
+            let jobs: Vec<_> = (0..8_u32).map(|i| {
+                let loader = &loader;
+                s.spawn(move || {
+                    let key = if i >= 6 { OVER } else { TileKey { x: OVER.x * 2 + i % 2, y: OVER.y * 2 + i / 2 % 2, ..BLACK } };
+                    let tile = loader.load(key).unwrap();
+                    (key.name(), tile.content_hash().to_owned())
+                })
+            }).collect();
+            jobs.into_iter().map(|j| j.join().unwrap()).collect()
+        });
+        let distinct: std::collections::BTreeSet<_> = made.iter().collect();
+        assert_eq!(distinct.len(), 5, "each tile is one tile, whoever made it");
+        assert_eq!(server.asked().iter().filter(|n| **n == OVER.name()).count(), 1);
+    }
+}
+
+/// Claude2: a black tile south of 59° N under a tile that reaches north of it.
+#[test]
+fn claude2_a_parent_across_59_north() {
+    let row = (crate::tiles::mercator_v(50.0_f64.to_radians()) * 8_192.0).floor() as u32;
+    let over = TileKey { z: 13, x: 7_800, y: row };
+    let under = |dy: u32| TileKey { z: 14, x: over.x * 2, y: over.y * 2 + dy };
+    println!("over {}: {}; under it {} {}", over.name(), possible(over), possible(under(0)), possible(under(1)));
+    assert!(possible(over) && !possible(under(1)));
+    for sources in [Some("gmted/50N000E_x.tif"), Some("eudem/eudem_dem_3035_europe.tif"), None] {
+        let mut server = Server::default();
+        server.tiles.insert(over.name(), (png(slopes), sources.map(str::to_owned)));
+        server.tiles.insert(under(1).name(), (black(), None));
+        let server = Arc::new(server);
+        let folder = Folder::new();
+        let got = elevation(&server, &folder).load(under(1));
+        println!("{sources:?}: {:?}", got.as_ref().map(|t| (t.key, t.heights()[0])).map_err(|e| e.to_string()));
+        // North of it a black one fails as it did.
+        let mut server = Server::default();
+        server.tiles.insert(over.name(), (png(slopes), sources.map(str::to_owned)));
+        server.tiles.insert(under(0).name(), (black(), sources.map(str::to_owned)));
+        if possible(under(0)) {
+            println!("  black in the north: {:?}", elevation(&Arc::new(server), &Folder::new()).load(under(0)).map(|t| t.heights()[0]).map_err(|e| e.to_string()));
+        }
+    }
+}
+
+/// Claude2: no cache folder at all, and one that has only the black tile with the network gone.
+#[test]
+fn claude2_without_a_cache() {
+    let server = with_black_tiles(Some(png(slopes)));
+    let loader = Elevation::new(terrarium(None, None), geoid(), { let s = server.clone(); move |url: &str| s.ask(url) });
+    assert!(loader.load(BLACK).is_ok());
+}
+
+#[test]
+fn claude2_partly_black() {
+    let s = std::env::var("PART").unwrap();
+    let airports: Vec<_> = crate::catalogue::catalogue().entries().filter_map(|e| e.airport()).collect();
+    for line in std::fs::read_to_string(format!("{s}/part.lst")).unwrap().lines() {
+        let (k, f) = line.split_once(' ').unwrap();
+        let (x, y) = k.split_once('-').unwrap();
+        let key = TileKey { z: 14, x: x.parse().unwrap(), y: y.parse().unwrap() };
+        let bytes = std::fs::read(format!("{s}/elev/14-{k}.png")).unwrap();
+        let over = TileKey { z: 13, x: key.x / 2, y: key.y / 2 };
+        let over_bytes = std::fs::read(format!("{s}/elev/13-{}-{}.png", over.x, over.y)).unwrap();
+        let raw = TerrainTile::from_png(key, &bytes).unwrap();
+        let now = TerrainTile::from_png_mended(key, &bytes).unwrap();
+        let raw_over = TerrainTile::from_png(over, &over_bytes).unwrap();
+        let holes = raw_over.heights().iter().filter(|h| !(-11_500.0..=9_000.0).contains(*h)).count();
+        let made = TerrainTile::quarter(key, &TerrainTile::from_png_mended(over, &over_bytes).unwrap()).unwrap();
+        let (mut filled, mut real) = (vec![], vec![]);
+        for i in 0..TILE_SIZE * TILE_SIZE {
+            let d = (now.heights()[i] - made.heights()[i]).abs();
+            if (-11_500.0..=9_000.0).contains(&raw.heights()[i]) { real.push(d) } else { filled.push(d) }
+        }
+        filled.sort_by(f32::total_cmp); real.sort_by(f32::total_cmp);
+        let at = |v: &[f32], q: f64| if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f64 * q) as usize] };
+        let mid = |t: u32, n: f64| (f64::from(t) + 0.5) / n;
+        let lat = crate::tiles::inverse_mercator_v(mid(key.y, 16_384.0));
+        let lon = std::f64::consts::TAU * mid(key.x, 16_384.0) - std::f64::consts::PI;
+        let near = airports.iter().map(|a| {
+            let [n, e] = crate::airports::metres_per_radian(lat);
+            (((a.lat - lat) * n).hypot((a.lon - lon) * e), a.icao.clone())
+        }).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+        println!("PART {k} {f} | filled: middle {:.1} m off, 95% {:.1}, most {:.1} | real ground there: middle {:.1}, 95% {:.1} | over it {holes} black | {:.3} {:.3}, {} {:.1} km",
+            at(&filled, 0.5), at(&filled, 0.95), at(&filled, 1.0), at(&real, 0.5), at(&real, 0.95), lat.to_degrees(), lon.to_degrees(), near.1, near.0 / 1e3);
+    }
+}
+
+/// The rim: two black tiles side by side under two tiles, against reading across.
+#[test]
+fn claude2_rims() {
+    let s = std::env::var("PART").unwrap();
+    let read = |k: TileKey| std::fs::read(format!("{s}/elev/13-{}-{}.png", k.x, k.y)).ok().and_then(|b| TerrainTile::from_png_mended(k, &b).ok());
+    let mut all: Vec<f32> = vec![];
+    for line in std::fs::read_to_string(format!("{s}/rims.lst")).unwrap().lines() {
+        let (x, y) = line.split_once('-').unwrap();
+        let west = TileKey { z: 13, x: x.parse().unwrap(), y: y.parse().unwrap() };
+        for (other, down) in [(TileKey { x: west.x + 1, ..west }, false), (TileKey { y: west.y + 1, ..west }, true)] {
+            if let (Some(a), Some(b)) = (read(west), read(other)) {
+                for i in 0..TILE_SIZE {
+                    let (p, q) = if down { (255 * TILE_SIZE + i, i) } else { (i * TILE_SIZE + 255, i * TILE_SIZE) };
+                    all.push((a.heights()[p] - b.heights()[q]).abs() * 0.25);
+                }
+            }
+        }
+    }
+    all.sort_by(f32::total_cmp);
+    println!("RIM {} posts: middle {:.2} m, 95% {:.2}, most {:.2}", all.len(), all[all.len() / 2], all[all.len() * 95 / 100], all[all.len() - 1]);
+}
