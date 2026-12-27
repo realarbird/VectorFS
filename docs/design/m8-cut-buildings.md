@@ -1,6 +1,6 @@
 # Buildings cut by a tile's edge (M8)
 
-By the lead (Claude), 27 December 2026. **Status: a plan. The rule and its gates were fixed before the code.**
+By the lead (Claude), 27 December 2026. **Status: the first rule is coded and measured; the second is a plan. Each rule and its gates were fixed before its code.**
 
 ## What's wrong
 
@@ -48,3 +48,42 @@ On the stored tiles, with the mesher's own output, old code beside new.
 | **C6** | A street of houses over an edge, from the air, before and after | For the user to look at |
 
 **Predictions:** C1 is 1 to 3% with the old code, since five things drawn from short lists seldom agree by chance, and 99.2 to 99.6% with the new. What's left is mostly large buildings whose area differs. C3's triangles change by under 0.1%, from hips and gables trading places. C4 can't be told from noise.
+
+## The first rule as run
+
+`m8-runs/cut-buildings/run-1-shared-number.txt`. **C1 and C3 miss as I wrote them, both narrowly.** I leave the gates as they are; whether that's good enough is the reviewer's.
+
+| Gate | Result | |
+| --- | --- | --- |
+| **C1** | 10.70% of the pairs agree with the old code and **98.78%** with the new, 21,042 of 21,302. 99% was needed | **Fails** |
+| **C2** | All 1,569,745 that both versions draw are the same to the bit. 29 more are drawn by one version only, all in tiles too full for their buildings | Passes |
+| **C3** | The triangles change by 0.0002%. But 13 full tiles leave out one building more, and 16 one fewer | **Fails** |
+
+**The 260 pairs left:**
+
+| Pairs | Why |
+| --- | --- |
+| 117 | One tile holds a sliver of a wall or a roof, so there's nothing on that side to compare. Without these it's 99.3% |
+| 58 | Another window style or share: a building of 5,000 m² or more, less than that in one of the tiles |
+| 52 | Another number: the tiles cut the outline up in different ways |
+| 33 | Other: a house in one tile and not in the other, by its area or its corners |
+
+**C3's one more or one fewer:** a hip and a gable cut at an edge don't come to the same number of triangles, and a full tile fills its room to the last one.
+
+**My first run of C1 said 92.60%, and it was the dump's fault.** It took a roof's color from a pitched house's first triangle and a wall's from the one after its roof's last, but gables come in among the slopes. It now goes by how each face lies. The gate stayed as it was.
+
+## Half a building
+
+C1's run counts something worse. **Where a tile is too full for its buildings it drops the smallest (m8-full-tiles.md), and the tile beyond may keep its half.** In the 131 full tiles of the 1,053 that's 2,759 buildings that stop dead at the edge, up to 94 in one tile. Another 3,771 between two full tiles are drawn by neither.
+
+**The second rule: in a full tile, a building that an edge cuts is dropped last,** and so is what carries one. Then both tiles draw it. A full tile has 233 such buildings on average and 482 at most, where it leaves out 5,106.
+
+| Gate | What | Passes if |
+| --- | --- | --- |
+| **D1** | Cut buildings drawn by one tile only, where the tile without it is full and holds a unit of it or more | None, from 2,759 |
+| **D2** | Every tile that isn't full | The same to the bit as with the first rule alone |
+| **D3** | The ground built on that each full tile draws | 1% less at most, in any tile |
+| **D4** | C4's times, for both rules together | C4's 2% |
+| **D5** | Bugs planted: the rule left out; only the edges to the west and north looked at | The package's tests catch each |
+
+**Predictions:** D1 is 0. D3 is 0.1 to 0.4% less on average, and 0.8% at the worst.

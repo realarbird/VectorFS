@@ -3,7 +3,7 @@ use crate::mesh::geo;
 use crate::trees::place_trees;
 use glam::{DVec2, DVec3};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
@@ -3191,6 +3191,75 @@ fn a_hangar_over_a_tiles_edge_looks_the_same_on_both_sides() {
     // would stand 14.6 m tall.
     let (a, b) = (height(&here, &next), height(&next, &here));
     assert!(a.len() == 1 && b.len() == 1 && (a[0] - b[0]).abs() < 0.01 && a[0] > 17.9, "{a:?} {b:?}");
+}
+
+/// The looks of a tile's only building: whether its roof is pitched, its walls' colour, windows and
+/// facade, and its roof's colours, all by the bit.
+fn looks(m: &BuildingMesh) -> (usize, [BTreeSet<[u32; 4]>; 2]) {
+    let zenith = m.centre.normalize().as_vec3();
+    let of = |up: bool| {
+        let faces = m.vertices.iter().filter(|v| (glam::Vec3::from(v.normal()).dot(zenith) > 0.5) == up);
+        faces.map(|v| [v.albedo()[0], v.albedo()[1], v.albedo()[2], v.windows()].map(f32::to_bits)).collect()
+    };
+    (m.stats.pitched, [of(false), of(true)])
+}
+
+/// The two halves of a building over a tile's edge look alike, whatever number and place each tile gives
+/// its half: houses over each edge and over a corner, and a block with no corner near the edge.
+#[test]
+fn a_building_over_a_tiles_edge_looks_the_same_on_both_sides() {
+    let s = surface(10.0);
+    let built = |key: TileKey, by: [i32; 2], corners: [(i32, i32); 4], id: u64, height: f64| {
+        // Cut off 64 units past the tile's edges, as the map's own tiles are.
+        let at = corners.map(|(x, y)| ((x - by[0]).clamp(-64, 4160), (y - by[1]).clamp(-64, 4160)));
+        let mut t = tile(ring(&at), Vec::new(), Some(height));
+        (t.key, t.buildings[0].id) = (key, Some(id));
+        looks(&build_scenery(&t, &[], &s, &[]).unwrap())
+    };
+    let beside = |x: u32, y: u32| TileKey { x: key().x + x, y: key().y + y, ..key() };
+    let square = |x: i32, y: i32, w: i32, h: i32| [(x, y), (x + w, y), (x + w, y + h), (x, y + h)];
+    // Its first corner, how far each of the 24 lies from the last, its sides and its height.
+    for (name, tiles, at, step, size, height) in [
+        ("east", &[[0, 0], [1, 0]][..], [4080, 500], [0, 90], [40, 24], 6.0),
+        ("south", &[[0, 0], [0, 1]], [500, 4085], [90, 0], [24, 40], 6.0),
+        ("corner", &[[0, 0], [1, 0], [0, 1], [1, 1]], [4070, 4083], [1, 0], [40, 24], 6.0),
+        ("block", &[[0, 0], [1, 0]], [3990, 500], [0, 90], [220, 60], 30.0),
+        ("block south", &[[0, 0], [0, 1]], [500, 3990], [90, 0], [60, 220], 30.0),
+    ] {
+        let mut seen = BTreeSet::new();
+        for i in 0..24 {
+            let drawn: Vec<_> = tiles
+                .iter()
+                .enumerate()
+                .map(|(n, &[x, y])| {
+                    let by = [4096 * x as i32, 4096 * y as i32];
+                    let whole = square(at[0] + i * step[0], at[1] + i * step[1], size[0], size[1]);
+                    built(beside(x, y), by, whole, 1000 * n as u64 + 7 * i as u64, height)
+                })
+                .collect();
+            for other in &drawn[1..] {
+                assert_eq!(drawn[0].0, other.0, "{name} {i}: one half pitched");
+                for (a, b) in drawn[0].1.iter().zip(&other.1) {
+                    assert!(!a.is_disjoint(b), "{name} {i}: {a:?} {b:?}");
+                }
+            }
+            seen.insert(drawn[0].1.clone());
+        }
+        assert!(seen.len() > 5, "{name}: {} looks", seen.len());
+    }
+}
+
+/// A building that no edge cuts goes by its feature's number, and not by its place.
+#[test]
+fn a_building_within_its_tile_keeps_its_looks() {
+    let ring = |x: i32| ring(&[(x, 1000), (x + 40, 1000), (x + 40, 1024), (x, 1024)]);
+    let seed = |x: i32| crate::mesh::cut_seed(key(), &ring(x), 4096);
+    assert_eq!([0, 1, 2000, 4055].map(seed), [None; 4]);
+    assert!([-1, -39, 4056, 4095].map(seed).iter().all(Option::is_some));
+    // The map's east edge is its west one.
+    let last = TileKey { z: 14, x: (1 << 14) - 1, y: 5000 };
+    let over = crate::mesh::cut_seed(last, &ring(4080), 4096);
+    assert_eq!(over, crate::mesh::cut_seed(TileKey { x: 0, ..last }, &ring(-16), 4096));
 }
 
 /// A tile is built again when a neighbour with an apron arrives, as its buildings may be the airport's
@@ -6965,6 +7034,64 @@ fn dump_the_cached_tiles_meshes() {
             }
         }
     }
+    std::fs::write(out, text).unwrap();
+}
+
+/// How every building of the cached z14 tiles is drawn, for the gates of docs/design/m8-cut-buildings.md:
+/// a line a building with its tile, feature and polygon, whether it's an airport's, its triangles and
+/// their digest, whether its roof is pitched, and its colours, facade and windows; and a line a tile.
+/// From `VFS_TILE_DIR` as `measure_the_cached_tiles` reads it, into `VFS_LOOKS_OUT`.
+#[test]
+#[ignore = "reads a local tile cache"]
+fn dump_every_buildings_looks() {
+    use std::{fmt::Write as _, hash::Hasher as _};
+    let (Ok(root), Ok(out)) = (std::env::var("VFS_TILE_DIR"), std::env::var("VFS_LOOKS_OUT")) else {
+        panic!("set VFS_TILE_DIR and VFS_LOOKS_OUT");
+    };
+    let s = surface(5.0);
+    let tiles: BTreeMap<_, _> = cached_tiles(&root).into_iter().map(|t| (t.key, t)).collect();
+    let (mut text, mut took) = (String::new(), 0);
+    for (key, t) in &tiles {
+        let around: Vec<&VectorTile> =
+            key.neighbours().filter_map(|k| tiles.get(&k).map(|t| t.as_ref())).collect();
+        let m = build_scenery(t, &around, &s, &[]).unwrap();
+        took += m.build_micros;
+        let (x, y, zenith) = (key.x, key.y, m.centre.normalize().as_vec3());
+        writeln!(text, "tile {x} {y} triangles {} limited {}", m.triangles(), m.stats.limited).unwrap();
+        for part in &m.parts {
+            let index = t.buildings.iter().position(|f| f.ordinal == part.ordinal).unwrap();
+            let element = |i: usize| &m.vertices[if m.indices.is_empty() { i } else { m.indices.at(i) }];
+            let first = part.first_index;
+            let own = 3 * (part.roof_triangles + part.floor_triangles + part.wall_triangles);
+            let count = own + 3 * part.plant_triangles;
+            let mut h = std::hash::DefaultHasher::new();
+            (first..first + count).for_each(|i| h.write(bytemuck::bytes_of(element(i))));
+            // By how each face lies: a pitched roof's gables are walls, and come in among its slopes.
+            let up = |i: usize| glam::Vec3::from(element(i).normal()).dot(zenith);
+            let pitched = (first..first + own).any(|i| (0.3..0.995).contains(&up(i)));
+            let colour = |of: &dyn Fn(f32) -> bool| {
+                (first..first + own).find(|&i| of(up(i))).map_or("none".into(), |i| {
+                    let [r, g, b, _] = element(i).albedo;
+                    format!("{r:02x}{g:02x}{b:02x}")
+                })
+            };
+            writeln!(
+                text,
+                "b {x} {y} {} {} {} {} {:016x} {pitched} {} {} {} {:.2}",
+                part.ordinal,
+                part.polygon,
+                m.airside.contains_key(&(index, part.polygon)),
+                count / 3,
+                h.finish(),
+                colour(&|up| up >= 0.3),
+                colour(&|up| up.abs() < 0.3),
+                element(first).facade(),
+                element(first).windows(),
+            )
+            .unwrap();
+        }
+    }
+    writeln!(text, "took {took} us").unwrap();
     std::fs::write(out, text).unwrap();
 }
 

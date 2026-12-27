@@ -302,13 +302,61 @@ struct Pitched {
     colour: [f32; 3],
 }
 
-/// A stable hash of `seed` and `salt`, 0 to 1: SplitMix64's step and finalizer.
-fn unit_hash(seed: u64, salt: u64) -> f64 {
+/// A stable hash of `seed` and `salt`: SplitMix64's step and finalizer.
+fn mixed(seed: u64, salt: u64) -> u64 {
     let mut h = seed.wrapping_add((salt + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
     h = (h ^ (h >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     h = (h ^ (h >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    h ^= h >> 31;
-    (h >> 11) as f64 / (1_u64 << 53) as f64
+    h ^ (h >> 31)
+}
+
+/// `mixed`, 0 to 1.
+fn unit_hash(seed: u64, salt: u64) -> f64 {
+    (mixed(seed, salt) >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+/// How near a tile's edge a building's corner lies for the tile beyond to have it too, in 4096ths of a
+/// tile: both carry a building 64 past their edges and cut it off there.
+const SHARED_UNITS: i64 = 60;
+/// How closely the middle of a building's cut is told where it has no such corner, in the same units.
+const CUT_UNITS: i64 = 64;
+
+/// The number a building goes by for its looks where an edge of its tile cuts it, the same in the tile
+/// beyond: from the corner farthest west (then north) of those near every edge that cuts it, by its place
+/// on the whole map. Its feature's id and its place in it are each tile's own
+/// (docs/design/m8-cut-buildings.md).
+pub(crate) fn cut_seed(key: TileKey, exterior: &[Point], extent: u32) -> Option<u64> {
+    let e = i64::from(extent);
+    let origin = [i64::from(key.x) * e, i64::from(key.y) * e];
+    let place = |p: &Point| [origin[0] + i64::from(p.x), origin[1] + i64::from(p.y)];
+    let past = |axis: usize, line: i64| move |p: &Point| place(p)[axis] >= line;
+    let lines: Vec<(usize, i64)> = [(0, 0), (0, e), (1, 0), (1, e)]
+        .map(|(axis, side)| (axis, origin[axis] + side))
+        .into_iter()
+        .filter(|&(axis, line)| {
+            exterior.iter().any(past(axis, line)) && !exterior.iter().all(past(axis, line))
+        })
+        .collect();
+    let &(axis, line) = lines.first()?;
+    // The map's east edge is its west one.
+    let round = |x: i64| x.rem_euclid(e << key.z) as u64;
+    let near =
+        |p: &[i64; 2]| lines.iter().all(|&(axis, line)| (p[axis] - line).abs() * 4096 < SHARED_UNITS * e);
+    if let Some([x, y]) = exterior.iter().map(place).filter(near).min() {
+        return Some(mixed(mixed(round(x), 0) ^ y as u64, 1));
+    }
+    let (mut first, mut last) = (f64::INFINITY, f64::NEG_INFINITY);
+    for (p, q) in exterior.iter().zip(exterior.iter().cycle().skip(1)) {
+        let (p, q) = (place(p), place(q));
+        if (p[axis] >= line) != (q[axis] >= line) {
+            let t = (line - p[axis]) as f64 / (q[axis] - p[axis]) as f64;
+            let at = p[1 - axis] as f64 + t * (q[1 - axis] - p[1 - axis]) as f64;
+            (first, last) = (first.min(at), last.max(at));
+        }
+    }
+    let middle = ((first + last) / 2.0 * 4096.0 / (CUT_UNITS * e) as f64).floor() as i64;
+    let line = if axis == 0 { round(line) } else { line as u64 };
+    Some(mixed(mixed(line, 2 + axis as u64) ^ middle as u64, 1))
 }
 
 /// A four-cornered wing turned to start along a long side, with its length and width.
@@ -2208,7 +2256,13 @@ pub fn build_scenery_at(
                     mesh.stats.far_skipped += 1;
                     return Ok(());
                 }
-                let seed = id ^ ((first_part as u64) << 48);
+                let cut = if airside.is_none() {
+                    cut_seed(tile.key, &polygon.exterior, feature.extent)
+                } else {
+                    None
+                };
+                let id = cut.unwrap_or(id);
+                let seed = cut.unwrap_or(id ^ ((first_part as u64) << 48));
                 let pitched =
                     pitched_roof(&rings, scale, area_m2, minimum, height, seed).filter(|_| airside.is_none());
                 let house = pitched.is_some();
