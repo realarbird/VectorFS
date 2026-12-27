@@ -27,7 +27,7 @@ use crate::{
     aircraft::{trainer, trainer_with_systems},
     dynamics::{PHYSICS_DT, advance_with_autopilot, derivatives, derivatives_from},
     error::SimError,
-    stance::worn,
+    stance::{Wear, version_1},
     strips::flight::{self, FlightError, Harness},
     terrain::AnalyticTerrain,
     trim::{InitialCondition, create_state, create_state_with_systems},
@@ -342,7 +342,12 @@ impl Taxi {
     /// At rest, level, at 40° N 75° W on a plane through sea level rising `grade` (north, east;
     /// 0.05 is 5%), heading `heading`, with `fuel` kg.
     pub fn new(heading: f64, fuel: f64, grade: [f64; 2]) -> Result<Self, SimError> {
-        let aircraft = worn(trainer());
+        Self::new_on(version_1, heading, fuel, grade)
+    }
+
+    /// [`Taxi::new`] on `wear`'s wheels: the strips' for a taxi that's put on their air.
+    pub fn new_on(wear: Wear, heading: f64, fuel: f64, grade: [f64; 2]) -> Result<Self, SimError> {
+        let aircraft = wear(trainer());
         let mut smooth = aircraft.clone();
         for gear in &mut smooth.gear {
             gear.radius = 1e-9;
@@ -394,8 +399,13 @@ impl Taxi {
     /// [`Taxi::new`] on the systems trainer, its systems initialized running, ticking through
     /// the adapter prototype.
     pub fn live(heading: f64, fuel: f64, grade: [f64; 2]) -> Result<Self, SimError> {
-        let mut taxi = Self::new(heading, fuel, grade)?;
-        taxi.aircraft = worn(trainer_with_systems());
+        Self::live_on(version_1, heading, fuel, grade)
+    }
+
+    /// [`Taxi::live`] on `wear`'s wheels.
+    pub fn live_on(wear: Wear, heading: f64, fuel: f64, grade: [f64; 2]) -> Result<Self, SimError> {
+        let mut taxi = Self::new_on(wear, heading, fuel, grade)?;
+        taxi.aircraft = wear(trainer_with_systems());
         taxi.smooth = taxi.aircraft.clone();
         for gear in &mut taxi.smooth.gear {
             gear.radius = 1e-9;
@@ -1182,12 +1192,16 @@ pub(super) mod tests {
         /// Whether this test's gates build their taxis on the adapter prototype. Each test runs
         /// on its own thread.
         static LIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// The wheels that this test's gates build their taxis on.
+        static WHEELS: std::cell::Cell<Wear> = const { std::cell::Cell::new(version_1) };
     }
 
     /// The taxi a gate starts from: the harness's own, or the adapter prototype's while
     /// [`through_the_prototype`] runs.
     fn gate_taxi(heading: f64, fuel: f64, grade: [f64; 2]) -> Taxi {
-        if LIVE.get() { Taxi::live(heading, fuel, grade) } else { Taxi::new(heading, fuel, grade) }.unwrap()
+        let wheels = WHEELS.get();
+        let on = if LIVE.get() { Taxi::live_on } else { Taxi::new_on };
+        on(wheels, heading, fuel, grade).unwrap()
     }
 
     /// Runs `gates`, their assertions unchanged, on the adapter prototype's taxi
@@ -3399,6 +3413,39 @@ pub(super) mod tests {
             ("shimmy", a_kicked_nosewheel_settles_without_shimmy),
             ("shimmy into the stops", a_nosewheel_kicked_into_its_stops_or_parked_stays_bounded),
             ("energy", with_the_engine_off_the_contact_never_adds_energy),
+        ]);
+    }
+
+    /// `gates`, their assertions unchanged, on version 2's wheels through production's tick
+    /// (docs/design/m7-stance-plan.md, ST3). They're about the contact, so the legacy air does.
+    fn on_version_2_s_wheels(gates: &[fn()]) {
+        WHEELS.set(crate::strips::wheels::version_2);
+        LIVE.set(true);
+        PRODUCTION.set(true);
+        for gate in gates {
+            gate();
+        }
+        PRODUCTION.set(false);
+        LIVE.set(false);
+        WHEELS.set(version_1);
+    }
+
+    #[test]
+    fn version_2_passes_the_static_hold_gates() {
+        on_version_2_s_wheels(&[
+            a_braked_trainer_holds_still_at_idle_and_with_no_fuel,
+            a_braked_trainer_holds_still_at_run_up_and_full_power,
+            a_braked_trainer_holds_still_on_grades,
+        ]);
+    }
+
+    #[test]
+    fn version_2_passes_the_steering_shimmy_and_energy_gates() {
+        on_version_2_s_wheels(&[
+            full_pedal_at_five_knots_turns_inside_its_windows,
+            a_kicked_nosewheel_settles_without_shimmy,
+            a_nosewheel_kicked_into_its_stops_or_parked_stays_bounded,
+            with_the_engine_off_the_contact_never_adds_energy,
         ]);
     }
 

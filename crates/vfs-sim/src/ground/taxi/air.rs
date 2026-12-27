@@ -10,8 +10,11 @@ use crate::{
         oat_deviation, poh_aircraft,
     },
     sensors::read_sensors,
-    stance::{VERSION, Watch},
-    strips::flight::trim_strips,
+    stance::{Watch, Wear, version_1, worn},
+    strips::{
+        flight::trim_strips,
+        wheels::{VERSION, version_2},
+    },
 };
 use vfs_core::{
     math::norm,
@@ -130,12 +133,17 @@ impl Taxi {
     }
 
     /// The acceptance harness's ground start (`Flight::on_ground`) under a row's conditions:
-    /// `poh_aircraft()` on a plane at the pressure altitude's height, in the row's temperature,
-    /// heading 090, at the attitude that puts every wheel on the ground, `drop_m` above it and
-    /// `extra_pitch_deg` nose-up, at 700 rpm (item 3). On the legacy air: a script gives it the
-    /// strips' once its start is set.
-    pub(super) fn handbook(field: Field, drop_m: f64, extra_pitch_deg: f64) -> Result<Self, FlightError> {
-        let aircraft = worn(poh_aircraft());
+    /// `poh_aircraft()` on `wear`'s wheels, on a plane at the pressure altitude's height, in the
+    /// row's temperature, heading 090, at the attitude that puts every wheel on the ground (on
+    /// version 1 its sign is wrong, below), `drop_m` above it and `extra_pitch_deg` nose-up, at
+    /// 700 rpm (item 3). On the legacy air: a script gives it the strips' once its start is set.
+    pub(super) fn handbook(
+        wear: Wear,
+        field: Field,
+        drop_m: f64,
+        extra_pitch_deg: f64,
+    ) -> Result<Self, FlightError> {
+        let aircraft = wear(poh_aircraft());
         let mut smooth = aircraft.clone();
         for gear in &mut smooth.gear {
             gear.radius = 1e-9;
@@ -152,8 +160,9 @@ impl Taxi {
         let main_bottom = left.position[2] - cg[2] + left.radius;
         let pitch = (main_bottom - nose_bottom).atan2(nose.position[0] - left.position[0]);
         let height = main_bottom * pitch.cos() + (left.position[0] - cg[0]) * pitch.sin();
-        // The harness's sign is wrong, and its height is right for the other one. Version 2 has the
-        // other one (docs/design/m7-stance-plan.md, "The sign of `on_ground`'s pitch").
+        // The acceptance harness's sign is wrong, and its height is right for the other one. Version 2
+        // has the other one, and version 1 stays that harness's copy (docs/design/m7-stance-plan.md,
+        // "The sign of `on_ground`'s pitch").
         let pitch = if aircraft.version == VERSION { -pitch } else { pitch };
         let mut legacy = create_state(
             &aircraft,
@@ -213,6 +222,15 @@ impl From<bool> for On {
 }
 
 impl On {
+    /// The wheels it flies on: version 1's on the legacy air, and the strips' own on theirs.
+    fn wear(self) -> Wear {
+        match self {
+            On::Legacy => version_1,
+            On::Strips => worn,
+            On::Overlay(overlay) => overlay.wear,
+        }
+    }
+
     fn put(self, taxi: Taxi, controls: &Controls) -> Result<Taxi, FlightError> {
         match self {
             On::Legacy => Ok(taxi),
@@ -446,13 +464,14 @@ pub(super) fn take_off(field: Field, on: impl Into<On>, substeps: usize) -> Resu
 }
 
 fn take_off_start(field: Field, on: impl Into<On>, substeps: usize) -> Result<Run, String> {
-    let mut taxi = Taxi::handbook(field, 0.0, 0.0).map_err(|e| e.to_string())?;
+    let on = on.into();
+    let mut taxi = Taxi::handbook(on.wear(), field, 0.0, 0.0).map_err(|e| e.to_string())?;
     taxi.substeps = substeps;
     let mut controls = neutral_controls();
     controls.brake_left = 1.0;
     controls.brake_right = 1.0;
     controls.flaps = TAKEOFF_FLAPS_DEG / 30.0;
-    let taxi = on.into().put(taxi, &controls).map_err(|e| format!("the start: {e}"))?;
+    let taxi = on.put(taxi, &controls).map_err(|e| format!("the start: {e}"))?;
     Ok(Run::new(taxi, controls))
 }
 
@@ -505,7 +524,7 @@ fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
 /// The acceptance harness's static run-up on the legacy's own ground: 5 s on the brakes, then
 /// 10 s at full throttle, and the RPM. The fitting tool's static balance is checked against it.
 pub(crate) fn static_run_up_rpm() -> f64 {
-    let taxi = Taxi::handbook(Field::default(), 0.0, 0.0).expect("the handbook start");
+    let taxi = Taxi::handbook(version_1, Field::default(), 0.0, 0.0).expect("the handbook start");
     let mut run = Run::new(taxi, Controls { brake_left: 1.0, brake_right: 1.0, ..neutral_controls() });
     run.on_the_legacys_ground = true;
     run.fly(STATIC_SETTLE_S).expect("the settle");
@@ -537,7 +556,8 @@ pub(super) fn landing(field: Field, on: impl Into<On>) -> Result<Landing, String
 }
 
 fn landing_start(field: Field, on: impl Into<On>) -> Result<Run, String> {
-    let mut taxi = Taxi::handbook(field, 0.15, 2.0).map_err(|e| e.to_string())?;
+    let on = on.into();
+    let mut taxi = Taxi::handbook(on.wear(), field, 0.15, 2.0).map_err(|e| e.to_string())?;
     let mut controls = neutral_controls();
     controls.flaps = 1.0;
     let flaps = taxi.aircraft.limits.flaps;
@@ -564,7 +584,7 @@ fn landing_start(field: Field, on: impl Into<On>) -> Result<Run, String> {
     public.velocity = scale(forward, flare_tas);
     let memory = taxi.live.as_ref().map(|l| l.memory.clone()).ok_or("taxi live")?;
     taxi.resume(public, memory).map_err(|e| e.to_string())?;
-    let taxi = on.into().put(taxi, &controls).map_err(|e| format!("the start: {e}"))?;
+    let taxi = on.put(taxi, &controls).map_err(|e| format!("the start: {e}"))?;
     Ok(Run::new(taxi, controls))
 }
 
@@ -635,8 +655,9 @@ fn scripted(
 
 /// Check 7's start on the trainer without systems: at rest, level, heading 000, 144 kg of fuel.
 fn check_7_taxi(on: impl Into<On>) -> Taxi {
-    let taxi = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap().prototype().unwrap();
-    on.into().put(taxi, &neutral_controls()).unwrap()
+    let on = on.into();
+    let taxi = Taxi::new_on(on.wear(), 0.0, 144.0, [0.0; 2]).unwrap().prototype().unwrap();
+    on.put(taxi, &neutral_controls()).unwrap()
 }
 
 /// Check 7's take-off on the strips: to 50 ft above the start, within 70 s.
@@ -737,6 +758,21 @@ fn the_port_flies_the_acceptance_harnesss_rows() {
         run.on_the_legacys_ground = true;
         same(format!("landing roll, {field:?}"), fly_landing(&mut run).unwrap().ground_roll_ft, roll);
     }
+}
+
+/// Check V4 (docs/design/m7-stance-plan.md): the handbook's start puts every wheel of version 2 on the
+/// ground. Version 1 is still the acceptance harness's copy, its nose wheel 0.22 m up and its mains
+/// 0.04 m in.
+#[test]
+fn the_handbook_s_start_is_on_version_2_s_wheels() {
+    let pressed_in = |wear: Wear| {
+        let taxi = Taxi::handbook(wear, Field::default(), 0.0, 0.0).unwrap();
+        crate::stance::depths(&taxi.aircraft, &taxi.legacy, &taxi.env)
+    };
+    let two = pressed_in(version_2);
+    assert!(two.iter().all(|d| d.abs() < 1e-3), "{two:?}");
+    let one = pressed_in(version_1);
+    assert!(one.iter().zip([-0.22, 0.04, 0.04]).all(|(d, was)| (d - was).abs() < 0.005), "{one:?}");
 }
 
 /// The trainer without systems on the strips at check 7's start, its engine off, and the
@@ -1171,7 +1207,7 @@ fn landing_rows() -> Vec<(String, Field, f64)> {
 /// Gates ST5's and ST10's rolls (docs/design/m7-stance-plan.md): the 11 rows' flights on the strips, on
 /// the wheels that this process flies, without the handbook's distances.
 #[test]
-#[ignore = "gates ST5 and ST10, the harness's rolls on the wheels that VFS_STANCE picks: by hand, in release"]
+#[ignore = "gates ST5 and ST10, the harness's rolls on the strips' wheels: by hand, in release"]
 fn st10_the_rolls_keep_the_tail_up() {
     let version = worn(poh_aircraft()).version;
     let mut failures = Vec::new();
@@ -1210,7 +1246,7 @@ fn st10_the_rolls_keep_the_tail_up() {
 /// pitch (docs/design/m7-stance-plan.md, "ST10"). A report for the ground fit, without the handbook's
 /// distances.
 #[test]
-#[ignore = "a report, the tail in the landing rolls on the wheels that VFS_STANCE picks: by hand, in release"]
+#[ignore = "a report, the tail in the landing rolls on the strips' wheels: by hand, in release"]
 fn the_tail_under_the_ground() {
     let version = worn(poh_aircraft()).version;
     for (_, field, _) in landing_rows() {
@@ -1337,8 +1373,8 @@ fn r2_r4_diagnosis() {
         let p = pose(&t.legacy, &t.env);
         (p.pitch / DEG, p.height, mass_properties(&t.aircraft, t.legacy.fuel).mass)
     };
-    let handbook = Taxi::handbook(Field::default(), 0.0, 0.0).unwrap();
-    let check_7 = Taxi::new(0.0, 144.0, [0.0; 2]).unwrap();
+    let handbook = Taxi::handbook(worn, Field::default(), 0.0, 0.0).unwrap();
+    let check_7 = Taxi::new_on(worn, 0.0, 144.0, [0.0; 2]).unwrap();
     println!("R4's start (handbook, sea level ISA): pitch, CG height, mass {:?}", at(&handbook));
     println!("check 7's start: pitch, CG height, mass {:?}", at(&check_7));
     let memory = |t: &Taxi, rpm: f64| {
@@ -1366,7 +1402,7 @@ fn r2_r4_diagnosis() {
         memory(&level, 700.0)
     );
     for drop in [0.05, 0.1, 0.2, 0.4] {
-        let t = Taxi::handbook(Field::default(), drop, 0.0).unwrap();
+        let t = Taxi::handbook(worn, Field::default(), drop, 0.0).unwrap();
         println!("R4's start raised {drop} m, 700 rpm: {:?}", memory(&t, 700.0));
     }
 }
@@ -1394,7 +1430,8 @@ mod through_production {
 
     /// Check 7's start on the systems trainer, its systems running, on the strips.
     fn systems_taxi() -> Taxi {
-        Taxi::live(0.0, 144.0, [0.0; 2]).unwrap().with_strips_and_systems(&neutral_controls()).unwrap()
+        let taxi = Taxi::live_on(worn, 0.0, 144.0, [0.0; 2]).unwrap();
+        taxi.with_strips_and_systems(&neutral_controls()).unwrap()
     }
 
     fn check_7_with_systems() {

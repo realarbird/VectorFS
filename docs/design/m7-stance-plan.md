@@ -372,6 +372,7 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 - **V3, the clearance at the propeller.** A standing test and not one by hand: version 2, as `standing` puts it down, is at +5.0° full and +4.8° light to 0.4°, with the propeller's lowest tip 11¼ in clear to 0.75 in. The tip is worked out at the propeller, with the airplane's angle. **On version 1 the same test has to fail,** and it checks that too.
 - **V4, `handbook`'s start.** On version 2 every wheel's bottom is within 1 mm of the ground. On version 1 it's as far off as m7-calibration-ground-harness.md says, so that a mend there by mistake is caught.
 - **V5.** ST2, ST3, ST5 to ST8 and ST10 again, on the program as it lands, with repair A in the solver. Their limits are the ones frozen above.
+- **V6 (added while coding).** The ground's own gates (static hold, on grades too, steering, shimmy, energy) are on the legacy air, so by the table above they'd never fly version 2 again. They're about the contact, and the contact depends on where the wheels are. So two standing tests fly them on version 2's wheels through production's tick, their limits unchanged.
 - **SC1 to SC4,** as frozen. **One thing has aged in SC1:** it names run 13's report. The profile has changed twice since, and the report on today's is run 29's. I compare with that one. The 11 rows' counts are printed to the bit before the counter changes and after.
 
 ### Predictions

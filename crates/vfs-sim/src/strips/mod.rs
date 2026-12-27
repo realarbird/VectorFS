@@ -14,6 +14,7 @@ mod solve;
 pub(crate) mod trim;
 mod validation;
 mod vortex;
+pub(crate) mod wheels;
 
 #[cfg(test)]
 mod altitude_hold;

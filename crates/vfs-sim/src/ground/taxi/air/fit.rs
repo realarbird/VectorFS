@@ -54,11 +54,14 @@ pub(in super::super) struct Overlay {
     friction: Option<f64>,
     /// Without the second profile revision's four tables, for gate GF3: its recorded run is older.
     before_revision_2: bool,
+    /// Its wheels: the strips' own, or the version that a test names.
+    pub(super) wear: Wear,
 }
 
 impl Overlay {
     fn new(air: &Values, p: &[f64]) -> Self {
-        Self { air: *air, rolling: p[0], brake_nm: p[1], friction: None, before_revision_2: false }
+        let (rolling, brake_nm) = (p[0], p[1]);
+        Self { air: *air, rolling, brake_nm, friction: None, before_revision_2: false, wear: worn }
     }
 
     pub(super) fn at_the_estimates() -> Self {
@@ -285,14 +288,14 @@ fn parameter_file(commit: &str, run: &str, air_sha256: &str, bounds: &[Bounded; 
 
 /// Gate GF3: at the estimates, each of the 11 rolls is the ground harness's reported run's, to its
 /// last printed digit. The run is older than the second profile revision, so its four tables are left
-/// out.
+/// out, and older than version 2 of the airplane, so it's on version 1's wheels.
 #[test]
 fn gf3_the_rolls_are_the_reported_run_s() {
     let reported = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../docs/design/m7-calibration-runs/23-ground-rows-revision.txt"
     ));
-    let overlay = Overlay { before_revision_2: true, ..Overlay::at_the_estimates() };
+    let overlay = Overlay { before_revision_2: true, wear: version_1, ..Overlay::at_the_estimates() };
     let rolls = predict(overlay, optimizer::threads()).expect("they roll");
     for (row, r) in rows().iter().zip(&rolls) {
         let (flight, source) = row.source.split_once(", ").expect("its flight and its source");
@@ -475,14 +478,26 @@ fn json(x: &impl serde::Serialize) -> String {
 
 /// Brakes under the propeller's pull don't hold the airplane, and the row fails by name. Brakes past
 /// what the pavement holds slide the main tires, and the flight counts it; the trainer's don't reach
-/// it.
+/// it. On version 2 the nose wheel is down first in this script, so the brakes are on before the mains
+/// touch: SC3's counts (docs/design/m7-calibration-ground-fit-run.md), a tire locked from its touchdown
+/// and the trainer's own brakes.
 #[test]
 fn the_flights_report_brakes_that_do_not_hold_and_tires_that_slide() {
     let rows = rows();
-    let on = |brake_nm: f64| Overlay { brake_nm, ..Overlay::at_the_estimates() };
-    let [weak, strong, own] = std::thread::scope(|scope| {
-        [(&rows[0], 120.0), (&rows[5], 3000.0), (&rows[5], 230.0)]
-            .map(|(row, brake)| scope.spawn(move || roll(row, on(brake))))
+    let flights: [(usize, f64, Wear); 5] = [
+        (0, 120.0, worn),
+        (5, 3000.0, version_1),
+        (5, 230.0, version_1),
+        (5, 3000.0, version_2),
+        (5, 230.0, version_2),
+    ];
+    let [weak, strong, own, locked, second] = std::thread::scope(|scope| {
+        flights
+            .map(|(row, brake_nm, wear)| {
+                let overlay = Overlay { brake_nm, wear, ..Overlay::at_the_estimates() };
+                let row = &rows[row];
+                scope.spawn(move || roll(row, overlay))
+            })
             .map(|flight| flight.join().expect("a flight"))
     });
     let weak = weak.expect_err("120 N m can't hold full throttle");
@@ -491,6 +506,11 @@ fn the_flights_report_brakes_that_do_not_hold_and_tires_that_slide() {
     eprintln!("sliding substeps: {} at 3,000 N m, {} at 230", strong.slides.substeps, own.slides.substeps);
     assert!(strong.slides.substeps > 100 && strong.slides.largest_normal_n > 1000.0, "{strong:?}");
     assert!(own.slides.substeps < strong.slides.substeps / 10, "{own:?}");
+    let counts = |r: Result<Rolled, String>| {
+        let slides = r.expect("it lands").slides;
+        [slides.before, slides.substeps]
+    };
+    assert_eq!([counts(locked), counts(second)], [[2989, 0], [13, 192]]);
 }
 
 /// SC2: in every substep of a landing, a main tire at its sliding limit is in exactly one of its two
