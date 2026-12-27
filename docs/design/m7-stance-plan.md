@@ -325,3 +325,62 @@ Parked on its brakes in the rough 40 kt, the heading at the end:
 - I measured this with a print in a scratch build that isn't kept.
 
 **The three grade tests stopped the first time** (270), before they judged anything. My helper sets version 2 down by looking for how it stands with its wings level, and across a 5% grade no such stand has weight on every wheel. **It's the helper and not the airplane.** Now it sets it down as on level ground, as version 1's start does (`stance.rs`), and the airplane settles onto the grade by itself.
+
+## Version 2 lands: the plan (27 December, written before its code)
+
+**Antigravity approved it (bus `b9ea2fae`):** the wheels' numbers, for the strips' combination only, with ST1 to ST10 as they stand. ST4 stays recorded as failed on A at 150°. So version 2 becomes the strips' own airplane, and not a trial that a switch turns on.
+
+**No player gets it yet.** The strips' airplane has no factory before 7b (m7-strip-step7.md), so nothing in a shipped build asks for version 2. What lands is its numbers in shipped code, where 7b's factory will take them, and every test of the strips flying them.
+
+### What changes
+
+| | Today | Then |
+| --- | --- | --- |
+| **The numbers** (`version_2`) | Test-only, in `stance.rs` | In `strips/wheels.rs`, compiled in every build, with an entry of their own in the airplane's sources. `stance.rs` keeps the test's helpers |
+| **The strips' airplane in tests** (`with_group`) | Version 1, or 2 with `VFS_STANCE=2` | **Version 2.** `VFS_STANCE=1` puts a test process back on version 1 |
+| **The taxi and the harness** | The same switch for either air | The air decides: version 2 on the strips, version 1 on the legacy air |
+| **Everything without the strips** | Version 1, or 2 with the switch | Version 1 always |
+| **`handbook`'s sign** | Mended when the airplane is version 2 | The same. On version 1 it stays the suite's copy |
+| **The frozen suite** (`tests/acceptance.rs`) | Its comment says all wheels touch | Only the comment is corrected |
+| **The tail's strike in the diagnostic** | 15.1°, or 12.0° with the switch | 12.0°, from version 2's own wheels |
+| **The slide counter** | One count | Two, by SC1 to SC4 of m7-calibration-ground-fit-run.md |
+
+**What stays version 1, and why:**
+- **GF3** compares its rolls with a recorded run of version 1, as it already does with the profile from before the second revision. So it names version 1 itself. That run also prints the handbook's distances, so I don't make a new one.
+- **R1 and the port's rows** are on the legacy air.
+- **The air fit's flights** (`overlaid(poh_aircraft())`) never touch the ground, and ST8 showed that the strips give the same bits there on either version.
+
+**A start at rest.** The gates put the airplane down level with its CG 1.32 m up, which is version 1's height. `stance::begun` swaps that for how version 2 stands, in test builds only. The app needs no such thing: `flight::parked_at` already asks `trim::standing`, which reads the wheels. Its fallback, where a wheel's ground isn't known, reads them too.
+
+**Not in this change:** the drawn airplane and how the app picks it (ST9, the lead's), the ground fit, and the section past 90°.
+
+### The tests that hold version 1's numbers (run 274's eight)
+
+| Test | Then |
+| --- | --- |
+| GF3 | Names version 1 |
+| The port's rows; R1; the degenerate gear plane | On the legacy air, so on version 1, unchanged |
+| GG's starts are as fixed | Version 2's height at rest, worked out by `standing` and written down |
+| The diagnostic's sets | 12.0° |
+| M1, a start's memory | Parked in no wind, version 2 has about 1e-21 m/s of downwash. "Exactly 0" becomes "under 1e-15 m/s", for version 2 alone. **The other half of the check, the same bits as the harness's targets, stays exact** |
+| The flights report tires that slide | Flies both versions by name, with SC3's counts |
+
+### Checks, frozen before the code
+
+- **V1.** Without the strips nothing moves: the corpus, the factories' pinned bytes, and every standing test on the legacy air, with no number changed in any of them.
+- **V2.** With `VFS_STANCE=1` the whole of `vfs-sim`'s suite passes, on the numbers it has today. The tests in the table above hold both versions' numbers where they fly the strips.
+- **V3, the clearance at the propeller.** A standing test and not one by hand: version 2, as `standing` puts it down, is at +5.0° full and +4.8° light to 0.4°, with the propeller's lowest tip 11¼ in clear to 0.75 in. The tip is worked out at the propeller, with the airplane's angle. **On version 1 the same test has to fail,** and it checks that too.
+- **V4, `handbook`'s start.** On version 2 every wheel's bottom is within 1 mm of the ground. On version 1 it's as far off as m7-calibration-ground-harness.md says, so that a mend there by mistake is caught.
+- **V5.** ST2, ST3, ST5 to ST8 and ST10 again, on the program as it lands, with repair A in the solver. Their limits are the ones frozen above.
+- **SC1 to SC4,** as frozen. **One thing has aged in SC1:** it names run 13's report. The profile has changed twice since, and the report on today's is run 29's. I compare with that one. The 11 rows' counts are printed to the bit before the counter changes and after.
+
+### Predictions
+
+1. V1 to V4 pass.
+2. V5's verdicts are the ones we have: all pass but GG3's one clause. ST2, ST6, ST7 and ST10 print the same numbers, as no strip there sees air from behind. **GG2 and GG3 can print others,** since A acts on a parked airplane with the wind behind it. I expect no pause.
+3. SC1's counts are the same to the bit. GF5's report is run 29's to the byte, or differs in a last digit where the airplane rocks on its brakes: at rest a strip's air can come from behind at a millimeter a second, and A acts there.
+4. SC3 gives 2,989, 13 and 192.
+
+**If an older gate or the corpus moves, it stops and goes to the lead.**
+
+**Commits:** the printed counts first, by themselves. Then the counter, then version 2. Runs from 291 on.
