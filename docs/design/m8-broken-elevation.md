@@ -1,6 +1,6 @@
 # M8: broken elevation the mend leaves in, at Kennedy and elsewhere
 
-**Status, 26 December 2026: by Claude2. The holes are fixed, approved by the lead and in review with Antigravity (`c90f678b`, bus `8e66df08`); the black tiles aren't started.** The lead read the plan at `a063c498` and approved it, with additions made before any game code. Two commits: **the holes first,** alone in `tiles.rs`, then the black tiles on top of Claude3's far-north terrain. Each goes to Antigravity after the lead's review, and the user sees pictures of LaGuardia before and after.
+**Status, 27 December 2026: by Claude2. The holes are fixed (`c90f678b`), read by the lead and approved by Antigravity (bus `c1de4e63`); they land once the user has seen the pictures of LaGuardia. The black tiles aren't started.** The lead read the plan at `a063c498` and approved it, with additions made before any game code. Two commits: **the holes first,** alone in `tiles.rs`, then the black tiles on top of Claude3's far-north terrain. Each goes to Antigravity after the lead's review, and the user sees pictures of LaGuardia before and after.
 
 **In short: there are two faults, and both can end a flight.**
 
@@ -206,3 +206,11 @@ By the same sum, 5.3 m of fall alone is 28.2 kt.
 1. **Kennedy and Los Angeles may change.** Being kept to the bit protects right ground, and this ground is false.
 2. **Zoom 13's ground is right for a black tile.**
 3. **Both, as two commits, holes first.** The holes' commit has nothing of Claude3's in it, so it can land without waiting for the far-north terrain.
+
+## LaGuardia in pictures (27 December, the lead)
+
+Six views with the app built just before the fix and with it (`c097ea10`), day and night.
+
+- **The hole beside runway 13 can be seen:** a black gap in the shore. With the fix the shore goes on through it, and nothing else in that view differs.
+- **So can one on Rikers Island and one in Flushing Bay.** "By reading the code", above, had nearly all of them under the drawn sea.
+- **Flushing Bay itself is a second fault, and not this one's.** A whole map tile is missing there, water and piers, so the bay is bare green ground with the pit in it. The fix takes the pit away and the bay stays green. With the scenery work on the lead's branch the tile is there and the bay is water. There the one view settled at once. Without that work none of the six had after 180 s, with map tiles still being loaded and built again. That's the fault of m8-map-tiles-memory.md, as far as I can tell without having traced this one tile.

@@ -610,3 +610,8 @@ When A became the solver's own way, the test's switch was turned round: "before 
 **Do they catch it now?** I planted a fade that begins at 60° in the solver. J1 fails, at its state 12,014, and the standing test fails at −89°. The plant is out again.
 
 **Run 297, J1 again:** the same numbers as in run 287. None of the 20,302 states in front moves, all 1,824 past 90° do, and the two sines differ in 266 of them.
+
+**The lead's reading, and a hole in J1 (27 December).** The code is right, and three bugs were planted in it. Two were caught: the fade taken out, and the sine without its square. The third wasn't: a fade that starts at 60°.
+- **J1 couldn't have seen it.** In front of 90° its "before" took the solver's own limits too, so it held the solver against itself. The standing test looked at 0, 30 and 90° only, and at 90° the sin² is 1.
+- **Mended in the landing:** "before" is whole in front of 90° whatever the solver does, and the standing test goes from -90 to 90° by the degree. Both catch the bug now.
+- **J1 again on the real solver** (run 288b, `m7-strip-runs/288b-j1-with-its-before-told-apart.txt`): 20,302 states with all their air ahead, none moved by a bit. So the verdict stands, and now it's shown. The runs of J1 before `c0dcfaa5` don't have the hole, since A was a way of its own in them.
