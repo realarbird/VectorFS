@@ -554,6 +554,23 @@ fn the_slides_are_counted_after_the_spin_up() {
     assert_eq!(slides.largest_normal_n, 28.0);
 }
 
+/// SC1 (docs/design/m7-calibration-ground-fit-run.md): the slides that the report counts on each row at
+/// the estimates, to the bit, to compare across a change of the counter. Without the handbook's distances.
+#[test]
+#[ignore = "gate SC1's counts on the 11 rows: by hand, in release"]
+fn sc1_the_slides_on_every_row() {
+    for (row, r) in rows().iter().zip(each_roll(Overlay::at_the_estimates(), optimizer::threads())) {
+        let r = r.expect("it rolls");
+        let Slides { substeps, largest_normal_n, .. } = r.slides;
+        println!(
+            "SC1 | {} | rolls {:016x} | {substeps} substeps | {largest_normal_n:?} N, {:016x}",
+            row.source,
+            r.roll_ft.to_bits(),
+            largest_normal_n.to_bits()
+        );
+    }
+}
+
 /// Each line of the report has its own numbers in its own columns.
 #[test]
 fn the_report_s_columns_are_what_they_say() {
