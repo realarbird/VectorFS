@@ -3,6 +3,7 @@
 //! run 194's controls in a tailwind and run 196's settled stand, and the trial of the two repairs, A and B.
 //! A is the solver's own now (`faded_past_90`). By hand but for the unit tests, and test-only.
 use std::cell::RefCell;
+use std::hint::black_box;
 
 use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState};
 use vfs_core::math::{DEG, Vec3, add, cross, dot, norm, scale, smoothstep, sub};
@@ -343,6 +344,9 @@ fn the_jump_at_180_on_the_wheels() {
 pub(crate) enum Past90 {
     /// The solver's own: repair A, `faded_past_90`.
     Own,
+    /// The solver's own, with A worked out once more: what gate J6 takes for A's cost. A test build works A out
+    /// first whatever the way is, so `Before` has paid for it too.
+    Again,
     /// The solver before A, whole all the way round.
     Before,
     /// Both times |sin| of the angle to this power, by the platform's sine. 2 is A as runs 198 to 268 flew it.
@@ -368,11 +372,10 @@ impl Past90 {
         section: impl Fn() -> f64,
     ) -> [f64; 2] {
         let quarter = 90.0 * DEG;
-        if alpha.abs() <= quarter {
-            return own;
-        }
         match self {
             Self::Own => own,
+            Self::Again => faded_past_90(black_box(alpha), black_box(whole)),
+            _ if alpha.abs() <= quarter => whole,
             Self::Before => whole,
             Self::Nothing => [0.0; 2],
             Self::Faded(power) => whole.map(|c| c * alpha.sin().abs().powi(power)),
@@ -411,9 +414,10 @@ fn the_repairs_limits_are_the_note_s() {
     let of = |way: Past90, a: f64| {
         way.limits(a * DEG, whole, faded_past_90(a * DEG, whole), || cl(a * DEG)).map(f64::to_bits)
     };
-    for way in [Past90::Own, LIBM, B, Past90::Table(120.0), Past90::Table(150.0)] {
-        for a in [0.0, 30.0, 90.0, -90.0] {
-            assert_eq!(of(way, a), whole.map(f64::to_bits), "{way:?} at {a}°");
+    for way in [Past90::Own, Past90::Again, LIBM, B, Past90::Table(120.0), Past90::Table(150.0)] {
+        // By the degree: at 90 itself the sine is 1, and a fade that began before it wouldn't show.
+        for a in -90..=90 {
+            assert_eq!(of(way, f64::from(a)), whole.map(f64::to_bits), "{way:?} at {a}°");
         }
         let at = |a: f64| of(way, a).map(f64::from_bits);
         let near = at(90.0 + 1e-6).iter().zip(whole).all(|(x, y)| (x - y).abs() < 1e-6);
@@ -539,8 +543,8 @@ fn gate_j3_no_steps() {
     assert_eq!(steps, 0, "J3 fails");
 }
 
-/// Gate J6: the evaluator's cost, today's and each repair's in alternating blocks, on the cost's sets and
-/// on the parked airplane's states in winds from behind.
+/// Gate J6: the evaluator's cost with and without each repair in alternating blocks, on the cost's sets and
+/// on the parked airplane's states in winds from behind. A's is the solver's own against A worked out twice.
 #[test]
 #[ignore = "gate J6, the repairs' cost: by hand, in release, alone on the machine"]
 fn gate_j6_the_cost() {
@@ -556,9 +560,9 @@ fn gate_j6_the_cost() {
     let mut all: Vec<(&str, Vec<Input>)> = sets().map(|(name, cases)| (name, of(cases))).into();
     all.push(("parked, from behind", behind.collect()));
     let mut failures = vec![];
-    for (name, way) in [("A", A), ("B", B)] {
+    for (name, without, way) in [("A", A, Past90::Again), ("B", Past90::Before, B)] {
         for (set, inputs) in &all {
-            let [today, now] = interleaved(&h.p, &by(Past90::Before), &by(way), inputs, EVALUATIONS);
+            let [today, now] = interleaved(&h.p, &by(without), &by(way), inputs, EVALUATIONS);
             let more = |k: usize| 100.0 * (now.time_us[k] / today.time_us[k] - 1.0);
             println!(
                 "J6, {name}, {set}: median {:.2} against {:.2} µs ({:+.1}%), 99th percentile {:.2} against {:.2} ({:+.1}%)",
