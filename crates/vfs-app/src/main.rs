@@ -2459,12 +2459,14 @@ impl Shell {
                 if let flight::Command::Weather(weather) = &command {
                     self.weather = *weather;
                 }
-                if let (flight::Command::Autopilot(edit), Some(cockpit)) = (&command, &mut self.cockpit) {
-                    cockpit.edited(edit);
-                }
                 if let Some(flight) = &self.flight {
                     flight.send(command);
                 }
+            }
+            dev::Request::Autopilot(was, next) => {
+                let courses = self.cockpit.as_mut().map(cockpit::Cockpit::courses);
+                let edit = autopilot::Edit::noted(was, next, courses);
+                self.request(dev::Request::Sim(flight::Command::Autopilot(edit)));
             }
             dev::Request::Course(mode) => {
                 if let Some(cockpit) = &mut self.cockpit {

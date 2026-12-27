@@ -288,8 +288,9 @@ within half a dot over it, which is some seconds' flight. Higher than that, it h
 
 **Planted bugs, one for each mend:** the whole copy taken (1); no slope from the replay's line (2); sent before the look (3); not told unless there's a line (4); told only once the last request has shown (5); each frame's shorter clock (6). The three from before are flown again.
 
-**Known, and left:** HDG pressed in the very frame that NAV's first line is asked for loses to the line. HDG pressed a frame or two after a flag switches off the heading hold that came with it, as HDG's button does whenever it's lit. HDG or VS
-pressed in the one frame between a replay's end and the first look after it doesn't end the let-go that the replay's slope gives.
+**Known, and left:** HDG pressed in the very frame that NAV's first line is asked for loses to the line. HDG or VS
+pressed in the one frame between a replay's end and the first look after it doesn't end the let-go that the replay's slope gives. A recording that ends during a let-go, after the flag and before 200 ft, has no line left to take a slope from, so nothing lets go;
+it was so before. *(HDG pressed soon after a flag was on this list too. Claude2 showed that it's ordinary use, and row 7 below mends it.)*
 
 **Then,** on the final commit: gate 14 at every rate, gates 5, 7 and 8 on Systems, gate 4's 320 flights, the full verify and the cross-checks.
 
@@ -329,6 +330,8 @@ The same rows on `de29e94e`: 28 of the 41 parts flown there fail.
 - **The overlay's switches** say on or off outright, so off there stays off, in the flash too.
 - **With the autopilot off** nothing is flying, and the three arm and disarm as they always do then. The simulation decides that as the press arrives, since the autopilot may go off just before.
 
+A NAV or APR that's refused flashes as well, and the rule holds there too.
+
 **An edit in the overlay has one way to the flight,** which the window and the tests both go by, and which can't be sent without NAV and APR being told of it. The tests told them by themselves, so nothing would have noticed the window's own line missing.
 
 **Gate 14, its rows for these, frozen before the code,** at the same paces:
@@ -358,6 +361,8 @@ The same rows on `de29e94e`: 28 of the 41 parts flown there fail.
 | *A test of the press by itself:* a slope sent when the simulation is on no line, on another one, or off | The command stays as it was. On its own line it's taken |
 
 A localizer without a glideslope has no slope to send, and neither has a VOR or the GPS: the slope is made from the localizer's own antenna and the needle that's heard.
+
+Both rows and the test pass on `1e591f27`, as they should.
 
 **On `1e591f27`, at 30 frames a second and what's sent a tick late,** 17 of these 25 parts fail:
 - **Row 7:** all eight of HDG and VS in the slope's flash, all five of HDG, ALT and VS in NAV's, HDG and VS twice (off and on again), and HDG then VS. ALT wasn't in the lead's ruling at first, since Claude2 had flown it after a slope only, where it isn't on.

@@ -149,8 +149,8 @@ impl Flown {
 
     /// The pilot presses one of the autopilot's buttons, and the simulation has it at once.
     fn button(&mut self, press: Press) {
-        self.panel.courses.pressed(press);
-        self.ask(press);
+        let sent = self.panel.courses.pressed(press);
+        self.ask(sent);
     }
 
     fn look(&mut self, dt: f64) -> Vec<Press> {
@@ -205,8 +205,7 @@ impl Flown {
         let was = self.overlay.0;
         edit(&mut self.overlay.0);
         self.overlay.1 = self.shown.sequence;
-        let edit = Edit { was, next: self.overlay.0 };
-        self.panel.courses.chosen(edit.heading(), edit.vertical());
+        let edit = Edit::noted(was, self.overlay.0, Some(&mut self.panel.courses));
         self.due.push_back((self.e.ticks() + self.late, Sent::Edit(edit)));
     }
 
