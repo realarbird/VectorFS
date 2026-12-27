@@ -1,6 +1,6 @@
 # M7: the stance, a plan
 
-By Claude2, 27 December 2026, by the lead's order. **Status: a plan on paper, with the lead. No code is written and nothing is flown.** It follows m7-parked-attitude.md, and takes the place of that note's proposal to lengthen the nose leg.
+By Claude2, 27 December 2026, by the lead's order. **Status: with Antigravity since 27 December, 02:59 UTC (the lead's request, bus `b0b23382`). The lead has frozen the gates, with ST10 added, and asked for version 2 in test builds only ("The trial, exactly", at the end). Nothing of it lands before Antigravity answers.** It follows m7-parked-attitude.md, and takes the place of that note's proposal to lengthen the nose leg.
 
 ## In short
 
@@ -64,12 +64,12 @@ In our axes, with the wing's quarter chord at x 0.12 as it is now. Heights are d
 
 ## Two things seen on the way, and not part of this
 
-- **Our propeller is about 0.26 m too near the wing.** The drawing has its hub near station −39, which is x 2.14. Ours is at 1.865. It's a longer arm for the thrust's and the propeller's side forces. It moves the clearance by 1 in at most.
+- **Our propeller is about 0.26 m too near the wing.** The drawing has its hub near station −39, which is x 2.14. Ours is at 1.865. **I first wrote that this changes the thrust's arm. It doesn't:** the thrust runs along the airplane, and the model puts it at the datum. It changes the wash at the wing by 1.4%, and the clearance by 1 in at most. The lead lets it wait.
 - **Our tailplane is about 0.35 m lower than the drawing's,** against the propeller's axis. So with the new gear our tail strikes at 12°, where the drawing's tie-down ring would at 15°. Nothing in the model touches the ground there. But gate B takes its largest angle from it.
 
 ## Where it goes
 
-- **A new version of the airplane's definition, 2,** with only these seven numbers changed. The strips' combination takes it. The players' airplane and the two frozen installations without the strips keep version 1.
+- **A new version of the airplane's definition, 2,** with only these five numbers changed, in eight places. The strips' combination takes it. The players' airplane and the two frozen installations without the strips keep version 1.
 - **A recording already names the airplane's version.** Old ones keep theirs.
 - **The app's picture.** Its wheels are drawn where the gear is: the model is built from the same numbers (`assets-src/aircraft/trainer180/dims.json`). So version 2 needs its own built model, with shorter main legs. **The user sees it before it lands.** Today's drawn airplane has its mains 0.92 m under its belly, where the drawing has 0.43 m.
 - **The start on a runway follows by itself** (m8-runway-start-attitude.md). It reads the gear.
@@ -91,7 +91,7 @@ In our axes, with the wing's quarter chord at x 0.12 as it is now. Heights are d
 
 **The suite's check on the clearance would fail with version 2:** it takes the CG's height less the propeller's radius, and not the height at the propeller. That's 13.1 in today and 3.2 with the new gear, by hand, where it wants 11¼ to within 4. It's right only for an airplane that stands level. It isn't run on version 2, and version 2 gets a check of its own at the propeller.
 
-## Gates (proposed, to be frozen before code)
+## Gates (frozen by the lead, 27 December)
 
 | Gate | What must hold | Limit |
 | --- | --- | --- |
@@ -104,6 +104,9 @@ In our axes, with the wing's quarter chord at x 0.12 as it is now. Heights are d
 | **ST7** | A steady turn on the ground at 0.5 g | No wheel leaves the ground |
 | **ST8** | In the air: trims, stalls and spins on version 2 | The same as version 1's to the bit, but for the ground effect's flights |
 | **ST9** | The drawn wheels against the model's | Within 1 mm. Pictures to the user |
+| **ST10** (the lead's) | T1 to T3 and the harness's rolls | The tail's tie-down ring stays off the ground |
+
+**If Antigravity changes a gate, its word replaces ours before anyone reads a run which that gate judges.** ST9 waits, and is the lead's.
 
 **My predictions:**
 1. ST2 passes. The sum was right to 0.01° on today's gear.
@@ -130,3 +133,33 @@ In our axes, with the wing's quarter chord at x 0.12 as it is now. Heights are d
 ## The question for Antigravity
 
 **May the gear change before the ground fit?** I'd say yes. A fit made on the wrong stance puts the stance's error into the tires' friction, the brakes and the engine's idle. The handbook's rolls were made by an airplane that stands as the handbook draws it.
+
+## The trial, exactly (27 December, written before its code)
+
+**How it's switched on.** `VFS_STANCE=2` puts a test process on version 2, as `VFS_PAST_90` does with repair A. So each gate runs as it's written. The strips' combination, the taxi harness and the handbook's start get it, and the players' airplane doesn't. Without the switch nothing changes. **Everything is test-only code.**
+
+**What had to be decided:**
+- **A start at rest begins as the airplane stands** (`trim::standing`), on version 2 only. The gates set the airplane down level with its CG 1.32 m up. That suits today's wheels, and would drop version 2 by 0.3 m. A start that gives its own pitch keeps it.
+- **`handbook`'s pitch changes its sign** on version 2, and its height stays as the formula has it. That height is already right for the mended sign.
+- **Two points of the tail are watched.** Ours is the lowest corner of the half-tail (x −5.192, 0.05 down). The tie-down ring stands at station 227 and waterline +5.8 in the drawing, so at x −4.615 and 0.078 up. **ST10 is judged on both, and ours is the harder.**
+
+| Gate | How it's flown |
+| --- | --- |
+| ST1 | The whole `vfs-sim` suite and the corpus, without the switch |
+| ST2 | Cold on the range in still air for 10 s, full and light |
+| ST3 | The standing static-hold gates, M3, the 48 directions at 0 to 15 kt for 3 s, and GG2 to GG4, all with the switch |
+| ST4 | Run 196's flights with the switch, three ways: today's limits and section, A, and A with both |
+| ST5 | T1 to T3's gates with the switch. R2 to R5, and the harness's 11 rolls. **Every script as it is** |
+| ST6 | 55 kt, flaps 30, idle, no brakes, sinking 2.6, 3.25 and 3.9 m/s, with the pitch where all wheels touch and 2° more, full and light. Then 4 s. And full brakes from 60 kt to a stop, flaps up and at 30. Version 1 beside it. **Not gated:** 3 m/s with the nose 6° below the horizon |
+| ST7 | 15, 20 and 25 kt, each way, the pedals bringing the turn to 0.5 g in 5 s and holding it for 10 s. Judged where the last 5 s average 0.49 g or more. Version 1 beside it |
+| ST8 | Trims at 50 to 120 kt, flaps 0, 10 and 30, full and light, at sea level and 8,000 ft. The spin flight of T1, with its stall, and the ridge flight. All to the bit |
+| ST10 | The taxi, the circuit and the 11 rolls: the least height of the propeller's tip and of both tail points |
+
+**One thing I can see coming in ST5.** The landing pilot closes the throttle when the CG is 1.45 m up. Today that's 0.15 m before the wheels carry it. On version 2 it's 0.41 m, so it'll come down harder and start braking sooner after it touches. It's flown as it is, and what it does goes to the lead.
+
+**Predictions,** beside the five above:
+6. ST8 passes to the bit.
+7. ST7 passes at all three speeds. By hand version 2 tips at 0.78 g.
+8. ST10 passes in the taxi and the circuit, with over 0.3 m under our tail point. **In the rolls it's likelier to fail than anywhere:** the landing pulls the stick full back while still fast, with the wing at +5°. I give it two chances in three on the ring, and one in two on our point.
+9. The circuit's landing sinks at 1.0 to 1.6 m/s, where today's is under 0.8.
+10. ST3's pauses: none.
