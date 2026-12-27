@@ -1,0 +1,34 @@
+The window's first place at Amsterdam with the shared models, seven fresh processes: milliseconds, least, middle, most.
+The program is ac91f1e5 with split.patch; the tower has the kit's trim sheet in it (trim.py). Five models, two files.
+
+choose 1: 3.94 4.13 5.33
+read-file 1: 0.03 0.03 0.07
+decode-file 1: 0.15 0.18 0.22
+shader 1: 3.21 3.29 4.41
+pipe-gbuffer 1: 8.35 8.80 12.49
+pipe-shadow 1: 0.66 0.79 0.98
+pipe-glass 1: 24.00 28.26 36.34
+pipe-disc 1: 2.57 2.92 4.43
+whole-setup-with-pipelines 1: 39.77 43.77 58.92
+upload 1: 0.24 0.31 0.42
+upload 2: 0.16 0.18 0.26
+upload 3: 0.16 0.21 0.27
+upload 4: 0.14 0.23 0.44
+read-file 2: 0.03 0.03 0.09
+decode-file 2: 4.26 4.46 5.10
+upload 5: 2.23 2.38 3.09
+place0 1: 52.08 56.00 74.14
+submit0 1: 0.10 0.12 0.14
+done0 1: 3.14 3.23 5.83
+choose 2: 2.52 2.65 3.38
+place1 1: 2.64 2.77 3.53
+submit1 1: 0.06 0.07 0.11
+done1 1: 0.10 0.18 0.22
+choose 3: 2.54 2.69 2.92
+place2 1: 2.72 2.83 3.06
+submit2 1: 0.06 0.07 0.08
+done2 1: 0.10 0.17 0.26
+choose 4: 2.58 2.73 3.55
+place3 1: 2.74 2.85 3.72
+submit3 1: 0.06 0.08 0.09
+done3 1: 0.16 0.22 0.26

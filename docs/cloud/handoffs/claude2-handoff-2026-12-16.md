@@ -11,7 +11,8 @@ from "Where things stand" down is the 16 December record, kept as it was.
 - **`79d0037f`,** the ground below sea level's mend, and **`54799ca8`,** the packing's: nothing to mend.
 - **`54caa478`,** the black tiles: `m8-black-tiles-review.md`. E8e and E11 stay recorded as failed as worded, and are accepted. One test to add. Beside it, an older fault: at the ends of the black runs some tiles are only partly black, and their ground is made up, by up to 563 m.
 - **`7a034c39`,** the linked cache: `m8-linked-cache-review.md`.
-- **Next for me:** how the models' 42 to 45 ms splits, for the lead to decide on part 3 of the start frame.
+- **The start frame (`ac91f1e5`) is approved,** SF5 and SF7 with it, and merged by the lead at `42741bca`.
+- **How the models' time splits** is in `m8-start-frame.md`: five sixths is making pipelines that the airplane's own model has already. Borrowing them takes the first `place` from about 70 ms to 13 here. **No code for part 3 until the lead says so.**
 
 **27 December, 20:32 UTC:** the start frame is built: **`ac91f1e5`, on `4dc829e5`,** for the lead to review.
 - **Placing at Amsterdam:** about 30 ms before, 1.1 now. The fixtures are the same to the bit at 358 airports, and at 1,891 by the tiles near the runway. Results and how to run it are at the end of `m8-start-frame.md`.

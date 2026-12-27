@@ -122,3 +122,43 @@ There are 358 airports now and not 357, since Bíldudalur's tiles were fetched f
 **To run it at your 33 airports:** `VFS_WATER_TILES=<folder of x-y.pbf> cargo test --release --locked -p vfs-app the_start_frame_places -- --ignored --nocapture`. The folder needs Amsterdam's tiles too, or the test says so and fails.
 
 **To compare the two programs again:** `dump-old.patch` goes on `4dc829e5` and `dump-new.patch` on the change. Run `claude2_dump` with `DUMP=<file>`. The `times-` patches are SF2 to SF5.
+
+## How the models' time splits
+
+You asked for this before deciding on part 3. It's the window's first `place` at Amsterdam, on `ac91f1e5` with timers, in seven fresh processes. Five models are placed, from two files. Drawing is in software here.
+
+| Step | Least | Middle | Most |
+| --- | --- | --- | --- |
+| Reading the two files | 0.06 ms | 0.07 | 0.13 |
+| Decoding them, nearly all of it the light tower's picture | 4.4 ms | 4.6 | 5.3 |
+| **Making the shader and the four pipelines** | **39.5 ms** | **43.5** | **58.6** |
+| Sending the five models to the graphics card | 3.1 ms | 3.3 | 4.3 |
+| The models in all | 48.0 ms | 51.9 | 68.8 |
+
+- **The pipelines are five sixths of it.** The glass one alone is 28 ms, the plain one 9.
+- **It's a little more than my 42 to 45 ms,** which had stand-in files without the tower's picture. This time the stand-in has the kit's own 1024 by 1024 sheet, drawn by the kit's own script (`trim.py`). The shapes are still stand-ins, so the real tower's may take a little more to send.
+- **After `place`, the card needs 3 ms more** to take in what was sent.
+
+**The app has made these very pipelines already.** The airplane's own model and the cockpit are drawn with the same ones, and both are made as the window opens. Making them again is no quicker the second time: 44 ms with two sets there already.
+
+**So the kit could borrow the airplane's.** I tried it by hand, in seven more processes of each, on a busier machine:
+
+| | The first `place`, least | Middle | Most |
+| --- | --- | --- | --- |
+| As it is | 53.6 ms | 69.9 | 78.3 |
+| As it is, with two other passes made before | 54.2 ms | 66.5 | 76.7 |
+| **With one of those passes' pipelines borrowed** | **12.0 ms** | **12.7** | **15.7** |
+
+### What I'd do for part 3
+
+**Borrow the pipelines, and don't load anything early.** It's simpler than what I first wrote as part 3: no waiting, no second thread, nothing to throw away when the airport changes. It helps every start, not only the first.
+
+- **The change is small.** `AircraftModelPass::another` does this already among a kit's own models. The airplane's pass would be made before the kit, and its pipelines handed to `WindowKit`. The order they're drawn in stays.
+- **The picture shouldn't change:** they're the same pipelines, and a test already holds that a model drawn by `another` is the same.
+- **It works without an airplane model too,** since the empty stand-in has them as well.
+- **What's left is about 8 ms for the models,** half of it the tower's picture. I'd leave that.
+- **The cockpit could borrow them too,** for some 40 ms less as the window opens. That's not the start frame, so it's only a thought.
+
+**Not measured:** a real graphics card. Its driver may make pipelines faster, or keep them from the last time.
+
+Data: `split.txt`, `split.patch`, `split-lent.txt`, `split-lent.patch` and `trim.py` in `m8-runs/start-frame/`.
