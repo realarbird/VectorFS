@@ -1,0 +1,15 @@
+# gate J6 of m7-jump-at-180.md once more, release, one program built on commit f2672bad and run from a copy, alone on the machine (run 298 frozen meanwhile)
+# start: 2026-12-27T13:46:34Z
+
+running 1 test
+test strips::jump_180::gate_j6_the_cost ... J6, A, free air: median 23.79 against 23.58 µs (+0.9%), 99th percentile 41.65 against 41.16 (+1.2%)
+J6, A, ground effect: median 109.10 against 108.97 µs (+0.1%), 99th percentile 128.72 against 128.66 (+0.0%)
+J6, A, parked, from behind: median 110.54 against 109.90 µs (+0.6%), 99th percentile 131.49 against 130.47 (+0.8%)
+J6, B, free air: median 23.56 against 23.50 µs (+0.3%), 99th percentile 40.73 against 40.23 (+1.2%)
+J6, B, ground effect: median 109.03 against 109.04 µs (-0.0%), 99th percentile 131.06 against 129.63 (+1.1%)
+J6, B, parked, from behind: median 110.69 against 110.22 µs (+0.4%), 99th percentile 131.62 against 136.32 (-3.4%)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 746 filtered out; finished in 10.02s
+
+# exit 0, 2026-12-27T13:46:44Z

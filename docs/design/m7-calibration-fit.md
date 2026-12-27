@@ -916,3 +916,116 @@ it's read.
 
 **If GF6 fails,** its limit stays, and the failure goes to review with the entry's own diagnosis, before the ground
 fit. The air fit doesn't wait for it: it uses F4 to F7 alone.
+
+## The real air fit: my predictions (27 December, before it runs)
+
+F4 to F7 aren't through yet on the second revision (run 28 is flying), and the real fit waits for them. I've read none of run 28.
+
+**Where they come from:** a small stand-in I wrote for this, `m7-calibration-runs/stand-in-for-the-real-fit.py`. It has the propeller's and engine's own equations, and one parabola for the airframe in place of the strips. I set its drag to run 22, the training rows at the estimates. It then gives 149.1 KTAS at 8,000 ft where the strips give 148.4, and 894 fpm at sea level where they give 918. Each row's leftover difference is carried along as a ratio. Then the same fit, with the same rows, priors, bounds and rule. **It has seen the training rows only, as the fit itself will.**
+
+**The parameters:**
+
+| | Estimate | I expect | Within |
+| --- | --- | --- | --- |
+| A1, the wing's profile drag | 1 | 1.16 | 0.15 |
+| A2, the tail's and fin's | 1 | 1.05 | 0.10 |
+| A3, the body's drag area, m² | 0.19 | **0.34** | 0.04 |
+| A4, the wing's cl_max | 1 | 1.09 | 0.02 |
+| A5, the flaps' increment | 1 | 1.02 | 0.02 |
+| A6, the propeller's thrust | 1 | 0.90 | 0.05 |
+| A7, the propeller's power | 1 | 0.97 | 0.04 |
+| A8, the induction exponent | 0.94 | 0.92 | 0.05 |
+| A9, the pumping | 0.1 | 0.10 | 0.02 |
+
+**The rest:**
+1. **It finds an answer and freezes it:** a small decrease stops it within 12 trials, and no parameter ends at a bound. A4 comes nearest, at about 0.6 of the way to its upper one. I'd say 9 in 10.
+2. **Φ falls from about 2,700 to between 6 and 20,** and the prior's part is 3 to 6 of it.
+3. **The level speeds end within 1.5 KTAS and the climbs within their 10%.** Nearly all of the 24 knots go to drag, most of it the body's.
+4. **The largest residuals are the stalls with flaps,** about +0.7 u at 10° and +1.0 u at 30°: 2 to 3 KCAS fast. No parameter moves them without moving the clean stall. **The glide is the next,** at about +0.9 u: 10.4 to 1 where the handbook's is 9.1.
+5. **The static RPM ends inside its range,** nearer to 2,400 than to 2,300.
+6. **The rows still can't tell the tail's drag from the body's.** The smallest singular value is under 0.02.
+
+**What the stand-in can't see:** the strips' drag rising near the stall, so the climbs at 72 KIAS and the glide could go otherwise. And the body's drag may look large because it carries what the smooth sections leave out everywhere, rivets and gaps and the gear. **A3 at 0.34 would mean that, and not that the fuselage was measured.**
+
+**If one of these is wrong, nothing is changed for it.** The rules for what stops the file are in "The real air fit's run, before code".
+
+## F4 to F7 and GF4 to GF7 on the second revision, as run (runs 26 to 29, 26 and 27 December): they all pass
+
+On the lane's `f9926926`, one test program built once and run from a copy.
+
+| Gate | Run | Result |
+| --- | --- | --- |
+| F6 | 26 | Passes |
+| GF6 | 27 | Passes |
+| F4, F5, F7 | 28 | Pass. Every parameter to +0.0000% of its bound's width, 41 iterates and none outside, one thread the same to the byte |
+| GF4, GF5, GF7 | 29 | Pass. G1 within 0.0069% of its bound's width and G2 within 0.0009%, against 2%. 18 iterates and none outside, one thread the same to the byte |
+
+**The ground's answer slides less than before.** At p\* only one landing has a main tire at its sliding limit, 13 substeps at 8,000 ft and 40 °C, where run 13 had two landings, with 13 and 43.
+
+## The real air fit, as run (run 30, 27 December): it finds an answer, with no finding
+
+On `f9926926`, once, 212 evaluations in 49 minutes. The output (`30-the-real-air-fit.txt`), the parameter file (`30-the-real-air-fit-air.json`) and the evaluations were committed in `fc9d3ef0` before I read them. The parameter file's SHA-256 is
+`b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288`. The held-out selection's hash in it is the one on the bus.
+
+**Nothing stops the file from being frozen:** it stopped at a small decrease, no parameter is at a bound, no iterate went outside one, and every row flew.
+
+| | Estimate | I expected | Found | |
+| --- | --- | --- | --- | --- |
+| A1, the wing's profile drag | 1 | 1.16 ± 0.15 | **1.355** | **Wrong,** 0.045 past my margin |
+| A2, the tail's and fin's | 1 | 1.05 ± 0.10 | 1.061 | |
+| A3, the body's drag area, m² | 0.19 | 0.34 ± 0.04 | 0.3385 | |
+| A4, the wing's cl_max | 1 | 1.09 ± 0.02 | 1.0903 | |
+| A5, the flaps' increment | 1 | 1.02 ± 0.02 | 1.0234 | |
+| A6, the propeller's thrust | 1 | 0.90 ± 0.05 | 0.9323 | |
+| A7, the propeller's power | 1 | 0.97 ± 0.04 | 0.9814 | |
+| A8, the induction exponent | 0.94 | 0.92 ± 0.05 | 0.9398 | |
+| A9, the pumping | 0.1 | 0.10 ± 0.02 | 0.1032 | |
+
+| The training rows | At the estimates | At the answer |
+| --- | --- | --- |
+| Level at full throttle, 4 rows | 24 to 25 KTAS fast | 0.7 slow to 0.2 fast |
+| Climbs, 9 rows | 154 to 206 fpm too good | 28 fpm short to 14 over, 5.6% at most |
+| Cruise by RPM, 9 rows | 217 to 250 RPM low | 34 low to 10 high |
+| Fuel flow, 13 rows | 3.0 gph low to 0.5 high | 0.18 low to 0.03 high |
+| Stall: flaps up, 10°, 30° | 2.3, 4.5 and 5.4 KCAS fast | 0.0, 2.2 and 3.2 fast |
+| Glide from 12,000 ft, 9.1 to 1 in the handbook | 11.5 | 10.1 |
+| Static RPM, 2,300 to 2,400 | 2,344 | 2,366 |
+
+**My other predictions:**
+1. **"Within 12 trials" is wrong:** it took 29. After four steps it's within 0.01 of the end. The rest move A4 and A5 by a few thousandths and Φ by 0.007. I'd say why only with a run for it: the stall speeds are found by a search, so Φ may not be smooth at that size. That no parameter ends at a bound is right, and A4 is 0.60 of the way to its upper one.
+2. **Φ is right:** 2,668 to 7.66, of which the prior has 3.29.
+3. **The level speeds and climbs are right.** The body's drag area, 0.19 to 0.34 m², is worth 292 N of the 1,178 N at 8,000 ft and full throttle.
+4. **The largest residuals are right:** +1.07 u at 30° of flaps, +0.74 u at 10°, then the glide at +0.70 u, which I'd put at +0.9.
+5. **The static RPM is right,** nearer to 2,400.
+6. **The tail's drag against the body's is right:** the smallest singular value is 0.0064. A2 is its prior's, and only the sum of the two is measured.
+
+**What to keep in mind:**
+- **The stalls with flaps stay 2 to 3 KCAS fast,** and no parameter mends them without spoiling the clean one. A finding about how our flaps work and not about the fit. Nothing is refitted for it.
+- **The glide is 10% too good,** though the drag at speed is right. The fit can't have both.
+- **A3 isn't a measured fuselage.** It carries the gear, the gaps and the rivets as well.
+- **Next is m7-calibration-gates-rerun.md, section 6:** the file is pinned by its hash, and slice 2's gates run on it before the ground fit and before the reveal. The held-out rows stay sealed.
+
+
+## The training rows again, with repair A and version 2's legs in the code (the lead, 27 December, before it runs)
+
+Antigravity agreed to the order (bus `7d3f1365`): the 40 training rows are evaluated once more on the frozen air, since
+two changes of the strips came after the fit. The air fit is run again only if a row moves.
+
+**How:** the fitting tool runs its whole fit again, all 212 evaluations, on a commit with both changes in it. That's
+stricter than one evaluation at the answer: it compares every place the fit visited.
+
+**It runs before version 2 has landed,** which waits for the user's look at the new legs. It counts for the landing if
+the landed `crates/vfs-sim` gives the same strips and rows. If not, it's flown again.
+
+**What I expect:** every evaluation the same to the bit as in `30-the-real-air-fit-evaluations.txt`, and the parameter
+file the same but for the commit's hash.
+- Repair A changes the lift's limits only where the air comes from nearly straight behind. No training row has that: they
+  fly, or stand at full throttle with no wind.
+- Version 2 moves the wheels. No training row touches the ground, and the wheels have no drag of their own.
+
+**If one bit differs,** I say which row and by how much before anything else, and the air fit is run again as agreed.
+Nobody decides after the fact that a difference is small enough.
+
+**As run (27 December, run 32, on `b0c0b902`): as expected.** The 34 minutes gave the same evaluations file as run 30 to
+the byte, and a parameter file that differs only in the commit's hash. The output was committed before it was read
+(`798be84e`). **So the frozen air file stands,** and step 1 of the order that Antigravity agreed to (bus `7d3f1365`) is done.

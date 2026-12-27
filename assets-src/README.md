@@ -22,16 +22,19 @@ Text-only procedural 3D source scripts for VectorFS aircraft, cockpits, and airp
 ```bash
 source scripts/env.sh antigravity
 
-# Refresh dims.json from physics source
-npx tsx assets-src/tools/extract-trainer-dims.ts
+# dims.json is changed by hand now. The script that wrote it is gone (above), and run from an old
+# checkout it would leave out `gearV2`, version 2's wheels.
 
 # Acquire the Git-backed `heavy-job` lease before Blender (docs/cloud/COORDINATION.md)
 ./assets-src/blender/run.sh assets-src/aircraft/trainer180/build_exterior.py -- --render-preview
+# The same airplane on version 2's wheels (docs/design/m7-new-legs-in-the-app.md), beside it as _v2:
+./assets-src/blender/run.sh assets-src/aircraft/trainer180/build_exterior.py -- --wheels 2
 ./assets-src/blender/run.sh assets-src/aircraft/trainer180/build_cockpit.py -- --render-views
 ./assets-src/blender/run.sh assets-src/airports/KJAC/build_kjac.py -- --render-views
 
 # Verify exported GLB geometry, physics alignment, cockpit TOML, and airport layout contracts
 node assets-src/tools/validate-glb.mjs "$VFS_ASSETS_OUT/trainer180/trainer180_exterior.glb"
+node assets-src/tools/validate-glb.mjs "$VFS_ASSETS_OUT/trainer180/trainer180_exterior_v2.glb" --wheels 2
 node assets-src/tools/validate-glb.mjs "$VFS_ASSETS_OUT/trainer180/trainer180_cockpit.glb" --cockpit --toml assets-src/aircraft/trainer180/interaction_map.toml
 node assets-src/tools/validate-glb.mjs "$VFS_ASSETS_OUT/airports/KJAC/kjac_scene.glb" --airport --layout assets-src/airports/KJAC/layout.toml
 ```

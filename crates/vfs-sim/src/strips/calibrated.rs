@@ -3,7 +3,7 @@
 //! C4. Test-only.
 //!
 //! Each gate is the body its own test runs at the estimates, given another harness. The reruns
-//! fail, saying why, until [`AIR`] names a frozen file.
+//! fail, saying why, if [`AIR`] names no file or one that isn't as pinned.
 use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -26,8 +26,12 @@ use super::{
 };
 use crate::aircraft::{trainer, trainer_m7_ground};
 
-/// The frozen air file, from the repository's root, and its SHA-256. None until it's frozen.
-pub(crate) const AIR: Option<(&str, &str)> = None;
+/// The frozen air file, from the repository's root, and its SHA-256: run 30's, the real air fit
+/// (docs/design/m7-calibration-fit.md).
+pub(crate) const AIR: Option<(&str, &str)> = Some((
+    "docs/design/m7-calibration-runs/30-the-real-air-fit-air.json",
+    "b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288",
+));
 
 /// Gate W item 1's digest on the calibrated model, once run 1 has recorded it.
 const GATE_W_ITEM_1_SHA256: Option<&str> = None;

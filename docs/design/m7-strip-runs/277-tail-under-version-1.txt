@@ -1,0 +1,39 @@
+# ground::taxi::air::the_tail_under_the_ground, release, A=0, on commit 7ea016b3
+# start: 2026-12-27T03:33:10Z
+
+running 1 test
+test ground::taxi::air::the_tail_under_the_ground ... version 1, 0 ft, ISA +0.0: down at 50.1 KIAS, rolls 612 ft in 15.4 s
+  the tail clear: 0.00 to 1.17 s, 50.1 to 44.5 KIAS, 15% of the roll's length; pitch +1.1° to +14.9°, at the most +14.9°; its least height +0.008 m; the mains carry 0.82 of the weight
+  the tail UNDER: 1.18 to 1.55 s, 44.5 to 42.9 KIAS, 4% of the roll's length; pitch +14.9° to +14.9°, at the most +15.8°; its least height -0.080 m; the mains carry 0.44 of the weight
+  the tail clear: 1.56 to 15.43 s, 42.9 to 0.6 KIAS, 80% of the roll's length; pitch +14.8° to -4.8°, at the most +14.8°; its least height +0.005 m; the mains carry 0.75 of the weight
+  over the whole roll the mains carry 0.75 of the weight
+version 1, 0 ft, ISA -15.0: down at 50.0 KIAS, rolls 582 ft in 15.0 s
+  the tail clear: 0.00 to 1.19 s, 50.0 to 44.4 KIAS, 16% of the roll's length; pitch +1.1° to +14.9°, at the most +14.9°; its least height +0.002 m; the mains carry 0.80 of the weight
+  the tail UNDER: 1.20 to 1.53 s, 44.4 to 42.9 KIAS, 4% of the roll's length; pitch +15.0° to +14.9°, at the most +15.7°; its least height -0.069 m; the mains carry 0.45 of the weight
+  the tail clear: 1.54 to 15.05 s, 42.9 to 0.6 KIAS, 80% of the roll's length; pitch +14.9° to -4.8°, at the most +14.9°; its least height +0.001 m; the mains carry 0.75 of the weight
+  over the whole roll the mains carry 0.75 of the weight
+version 1, 0 ft, ISA +25.0: down at 49.9 KIAS, rolls 662 ft in 16.1 s
+  the tail clear: 0.00 to 1.15 s, 49.9 to 44.7 KIAS, 14% of the roll's length; pitch +1.0° to +14.8°, at the most +14.8°; its least height +0.009 m; the mains carry 0.83 of the weight
+  the tail UNDER: 1.16 to 1.56 s, 44.6 to 43.0 KIAS, 5% of the roll's length; pitch +15.0° to +14.9°, at the most +16.0°; its least height -0.098 m; the mains carry 0.44 of the weight
+  the tail clear: 1.57 to 16.06 s, 42.9 to 0.6 KIAS, 81% of the roll's length; pitch +14.8° to -4.8°, at the most +14.8°; its least height +0.006 m; the mains carry 0.75 of the weight
+  over the whole roll the mains carry 0.75 of the weight
+version 1, 4000 ft, ISA +2.9: down at 49.7 KIAS, rolls 690 ft in 16.4 s
+  the tail clear: 0.00 to 1.14 s, 49.7 to 44.7 KIAS, 14% of the roll's length; pitch +1.0° to +14.9°, at the most +14.9°; its least height +0.003 m; the mains carry 0.83 of the weight
+  the tail UNDER: 1.15 to 1.56 s, 44.7 to 43.0 KIAS, 5% of the roll's length; pitch +15.0° to +14.9°, at the most +16.1°; its least height -0.108 m; the mains carry 0.44 of the weight
+  the tail clear: 1.57 to 16.41 s, 43.0 to 0.5 KIAS, 81% of the roll's length; pitch +14.8° to -4.8°, at the most +14.8°; its least height +0.004 m; the mains carry 0.75 of the weight
+  over the whole roll the mains carry 0.75 of the weight
+version 1, 8000 ft, ISA +0.8: down at 49.5 KIAS, rolls 769 ft in 17.3 s
+  the tail clear: 0.00 to 1.12 s, 49.5 to 44.9 KIAS, 13% of the roll's length; pitch +0.9° to +14.9°, at the most +14.9°; its least height +0.001 m; the mains carry 0.84 of the weight
+  the tail UNDER: 1.12 to 1.57 s, 44.8 to 43.1 KIAS, 5% of the roll's length; pitch +15.1° to +14.9°, at the most +16.4°; its least height -0.132 m; the mains carry 0.43 of the weight
+  the tail clear: 1.58 to 17.32 s, 43.0 to 0.5 KIAS, 82% of the roll's length; pitch +14.8° to -4.8°, at the most +14.8°; its least height +0.005 m; the mains carry 0.76 of the weight
+  over the whole roll the mains carry 0.75 of the weight
+version 1, 8000 ft, ISA +40.8: down at 49.5 KIAS, rolls 870 ft in 18.4 s
+  the tail clear: 0.00 to 1.08 s, 49.5 to 45.1 KIAS, 12% of the roll's length; pitch +0.8° to +14.8°, at the most +14.8°; its least height +0.012 m; the mains carry 0.87 of the weight
+  the tail UNDER: 1.09 to 1.54 s, 45.0 to 43.3 KIAS, 5% of the roll's length; pitch +15.0° to +14.9°, at the most +16.7°; its least height -0.157 m; the mains carry 0.42 of the weight
+  the tail clear: 1.55 to 18.45 s, 43.3 to 0.5 KIAS, 83% of the roll's length; pitch +14.8° to -4.8°, at the most +14.8°; its least height +0.005 m; the mains carry 0.76 of the weight
+  over the whole roll the mains carry 0.75 of the weight
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 721 filtered out; finished in 27.40s
+
+# exit 0, 2026-12-27T03:33:38Z

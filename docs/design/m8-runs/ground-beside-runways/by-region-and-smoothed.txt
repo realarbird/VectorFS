@@ -1,0 +1,8 @@
+Africa and Middle East: 24 airports, over 5% of the strip too steep at 24, over 20% at 24, median 48.5%
+Asia and Pacific: 35 airports, over 5% of the strip too steep at 32, over 20% at 31, median 55.4%
+Europe: 30 airports, over 5% of the strip too steep at 5, over 20% at 2, median 0.1%
+United States: 37 airports, over 5% of the strip too steep at 7, over 20% at 1, median 0.0%
+north of 60: 5 airports, over 5% of the strip too steep at 1, over 20% at 0, median 1.4%
+rest of the Americas: 19 airports, over 5% of the strip too steep at 15, over 20% at 15, median 41.2%
+bad, 30: share too steep, raw and smoothed over 50, 100 and 200 m, medians [44.9  0.   0.   0. ] worst [86.7 31.9  2.1  4.3] | 100 m moves the ground by, 95th, m: median 3.5 worst 9.5
+good, 15: share too steep, raw and smoothed over 50, 100 and 200 m, medians [0. 0. 0. 0.] worst [0.9 0.  0.  0. ] | 100 m moves the ground by, 95th, m: median 1.2 worst 2.5

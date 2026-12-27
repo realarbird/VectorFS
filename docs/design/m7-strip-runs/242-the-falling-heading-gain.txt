@@ -1,0 +1,114 @@
+# strips::heading_hold::the_falling_heading_gain, release, on commit 6c65ead5
+# start: 2026-12-26T18:02:04Z
+
+running 1 test
+test strips::heading_hold::the_falling_heading_gain ... HH2 the profile (55.0, 0.0, 144.0, 0.0): 0.0002°
+HH2 the profile (60.0, 0.0, 144.0, 0.0): 0.0001°
+HH2 the profile (65.0, 0.0, 144.0, 0.0): 0.0001°
+HH2 the profile (70.0, 0.0, 144.0, 0.0): 0.0000°
+HH2 the profile (75.0, 0.0, 144.0, 0.0): 0.0000°
+HH2 the profile (80.0, 0.0, 144.0, 0.0): 0.0000°
+HH2 the profile (85.0, 0.0, 144.0, 0.0): 0.0000°
+HH2 the profile (90.0, 0.0, 144.0, 0.0): 0.0000°
+HH2 the profile (55.0, 0.0, 5.0, 0.0): 0.0002°
+HH2 the profile (60.0, 0.0, 5.0, 0.0): 0.0001°
+HH2 the profile (65.0, 0.0, 5.0, 0.0): 0.0000°
+HH2 the profile (70.0, 0.0, 5.0, 0.0): 0.0000°
+HH2 the profile (75.0, 0.0, 5.0, 0.0): 0.0000°
+HH2 the profile (80.0, 0.0, 5.0, 0.0): 0.0000°
+HH2 the profile (85.0, 0.0, 5.0, 0.0): 0.0000°
+HH2 the profile (90.0, 0.0, 5.0, 0.0): 0.0000°
+HH2 the profile (55.0, 0.3333333333333333, 144.0, 0.0): 0.0002°
+HH2 the profile (60.0, 0.3333333333333333, 144.0, 0.0): 0.0001°
+HH2 the profile (65.0, 0.3333333333333333, 144.0, 0.0): 0.0001°
+HH2 the profile (70.0, 0.3333333333333333, 144.0, 0.0): 0.0000°
+HH2 the profile (75.0, 0.3333333333333333, 144.0, 0.0): 0.0000°
+HH2 the profile (80.0, 0.3333333333333333, 144.0, 0.0): 0.0000°
+HH2 the profile (85.0, 0.3333333333333333, 144.0, 0.0): 0.0000°
+HH2 the profile (90.0, 0.3333333333333333, 144.0, 0.0): 0.0000°
+HH2 the profile (55.0, 0.3333333333333333, 5.0, 0.0): 0.0001°
+HH2 the profile (60.0, 0.3333333333333333, 5.0, 0.0): 0.0001°
+HH2 the profile (65.0, 0.3333333333333333, 5.0, 0.0): 0.0000°
+HH2 the profile (70.0, 0.3333333333333333, 5.0, 0.0): 0.0000°
+HH2 the profile (75.0, 0.3333333333333333, 5.0, 0.0): 0.0000°
+HH2 the profile (80.0, 0.3333333333333333, 5.0, 0.0): 0.0000°
+HH2 the profile (85.0, 0.3333333333333333, 5.0, 0.0): 0.0000°
+HH2 the profile (90.0, 0.3333333333333333, 5.0, 0.0): 0.0000°
+HH2 the profile (55.0, 1.0, 144.0, 0.0): 0.0001°
+HH2 the profile (60.0, 1.0, 144.0, 0.0): 0.0001°
+HH2 the profile (65.0, 1.0, 144.0, 0.0): 0.0001°
+HH2 the profile (70.0, 1.0, 144.0, 0.0): 0.0000°
+HH2 the profile (75.0, 1.0, 144.0, 0.0): 0.0000°
+HH2 the profile (80.0, 1.0, 144.0, 0.0): 0.0000°
+HH2 the profile (85.0, 1.0, 144.0, 0.0): 0.0000°
+HH2 the profile (90.0, 1.0, 144.0, 0.0): 0.0000°
+HH2 the profile (55.0, 1.0, 5.0, 0.0): 0.0001°
+HH2 the profile (60.0, 1.0, 5.0, 0.0): 0.0001°
+HH2 the profile (65.0, 1.0, 5.0, 0.0): 0.0000°
+HH2 the profile (70.0, 1.0, 5.0, 0.0): 0.0000°
+HH2 the profile (75.0, 1.0, 5.0, 0.0): 0.0000°
+HH2 the profile (80.0, 1.0, 5.0, 0.0): 0.0000°
+HH2 the profile (85.0, 1.0, 5.0, 0.0): 0.0000°
+HH2 the profile (90.0, 1.0, 5.0, 0.0): 0.0000°
+HH2 the profile (55.0, 0.0, 144.0, 2438.4): 0.0002°
+HH2 the profile (60.0, 0.0, 144.0, 2438.4): 0.0001°
+HH2 the profile (65.0, 0.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (70.0, 0.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (75.0, 0.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (80.0, 0.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (85.0, 0.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (90.0, 0.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (55.0, 0.0, 5.0, 2438.4): 0.0002°
+HH2 the profile (60.0, 0.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (65.0, 0.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (70.0, 0.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (75.0, 0.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (80.0, 0.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (85.0, 0.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (90.0, 0.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (55.0, 0.3333333333333333, 144.0, 2438.4): 0.0002°
+HH2 the profile (60.0, 0.3333333333333333, 144.0, 2438.4): 0.0001°
+HH2 the profile (65.0, 0.3333333333333333, 144.0, 2438.4): 0.0000°
+HH2 the profile (70.0, 0.3333333333333333, 144.0, 2438.4): 0.0000°
+HH2 the profile (75.0, 0.3333333333333333, 144.0, 2438.4): 0.0000°
+HH2 the profile (80.0, 0.3333333333333333, 144.0, 2438.4): 0.0000°
+HH2 the profile (85.0, 0.3333333333333333, 144.0, 2438.4): 0.0000°
+HH2 the profile (90.0, 0.3333333333333333, 144.0, 2438.4): 0.0000°
+HH2 the profile (55.0, 0.3333333333333333, 5.0, 2438.4): 0.0001°
+HH2 the profile (60.0, 0.3333333333333333, 5.0, 2438.4): 0.0000°
+HH2 the profile (65.0, 0.3333333333333333, 5.0, 2438.4): 0.0000°
+HH2 the profile (70.0, 0.3333333333333333, 5.0, 2438.4): 0.0000°
+HH2 the profile (75.0, 0.3333333333333333, 5.0, 2438.4): 0.0000°
+HH2 the profile (80.0, 0.3333333333333333, 5.0, 2438.4): 0.0000°
+HH2 the profile (85.0, 0.3333333333333333, 5.0, 2438.4): 0.0000°
+HH2 the profile (90.0, 0.3333333333333333, 5.0, 2438.4): 0.0000°
+HH2 the profile (55.0, 1.0, 144.0, 2438.4): 0.0001°
+HH2 the profile (60.0, 1.0, 144.0, 2438.4): 0.0001°
+HH2 the profile (65.0, 1.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (70.0, 1.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (75.0, 1.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (80.0, 1.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (85.0, 1.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (90.0, 1.0, 144.0, 2438.4): 0.0000°
+HH2 the profile (55.0, 1.0, 5.0, 2438.4): 0.0001°
+HH2 the profile (60.0, 1.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (65.0, 1.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (70.0, 1.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (75.0, 1.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (80.0, 1.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (85.0, 1.0, 5.0, 2438.4): 0.0000°
+HH2 the profile (90.0, 1.0, 5.0, 2438.4): 0.0000°
+HH2 without the fade (55.0, 0.0, 144.0, 0.0): 0.0001°
+HH2 without the fade (55.0, 0.0, 144.0, 2438.4): 0.0001°
+HH5 65 kt: 0.04° past, within 2° after 20.9 s; the present law 0.03°, 15.7 s; a bank gain of 2.5 2.47°, 114.3 s
+HH5 70 kt: 0.03° past, within 2° after 19.3 s; the present law 0.03°, 14.9 s; a bank gain of 2.5 1.26°, 22.7 s
+HH5 75 kt: 0.02° past, within 2° after 18.7 s; the present law 0.02°, 16.0 s; a bank gain of 2.5 0.12°, 18.9 s
+HH5 80 kt: 0.02° past, within 2° after 18.9 s; the present law 0.02°, 17.1 s; a bank gain of 2.5 0.01°, 19.2 s
+HH5 85 kt: 0.02° past, within 2° after 19.4 s; the present law 0.02°, 18.7 s; a bank gain of 2.5 0.01°, 19.8 s
+HH5 90 kt: 0.01° past, within 2° after 20.0 s; the present law 0.01°, 19.9 s; a bank gain of 2.5 0.01°, 20.5 s
+fails: ["HH5's second limit 65 kt", "HH5's second limit 70 kt", "HH5's second limit 75 kt"]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 703 filtered out; finished in 287.33s
+
+# exit 0, 2026-12-26T18:06:51Z

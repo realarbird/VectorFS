@@ -1,0 +1,16 @@
+# jump_180::gate_j6_the_cost, release, on commit a5482a02; VFS_PAST_90=unset VFS_SECTION=both
+# start: 2026-12-26T18:13:37Z
+
+running 1 test
+test strips::jump_180::gate_j6_the_cost ... J6, A, free air: median 23.76 against 23.78 µs (-0.1%), 99th percentile 72.69 against 71.99 (+1.0%)
+J6, A, ground effect: median 119.53 against 119.74 µs (-0.2%), 99th percentile 210.55 against 210.24 (+0.1%)
+J6, A, parked, from behind: median 110.10 against 110.56 µs (-0.4%), 99th percentile 171.46 against 175.23 (-2.2%)
+J6, B, free air: median 23.34 against 23.28 µs (+0.2%), 99th percentile 43.05 against 43.71 (-1.5%)
+J6, B, ground effect: median 109.12 against 109.09 µs (+0.0%), 99th percentile 301.85 against 300.48 (+0.5%)
+J6, B, parked, from behind: median 110.48 against 109.63 µs (+0.8%), 99th percentile 147.43 against 161.32 (-8.6%)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 10.95s
+
+# exit 0, 2026-12-26T18:13:48Z
+

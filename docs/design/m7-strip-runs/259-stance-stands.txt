@@ -1,0 +1,13 @@
+# strips::gate_st::st2_it_stands_as_the_handbooks_have_it, release, A=0, on commit 4e350f20
+# start: 2026-12-27T03:06:47Z
+
+running 1 test
+test strips::gate_st::st2_it_stands_as_the_handbooks_have_it ... ST2, version 1, full: -3.948° from -0.000° at the start, the propeller 9.59 in clear, 19.4% on the nose wheel, the CG 1.297 m up
+ST2, version 1, light: -4.091° from -0.000° at the start, the propeller 9.62 in clear, 20.6% on the nose wheel, the CG 1.319 m up
+ST2, version 2, full: +4.925° from +4.984° at the start, the propeller 11.19 in clear, 15.5% on the nose wheel, the CG 1.046 m up
+ST2, version 2, light: +4.762° from +4.819° at the start, the propeller 11.18 in clear, 16.4% on the nose wheel, the CG 1.070 m up
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 719 filtered out; finished in 9.17s
+
+# exit 0, 2026-12-27T03:06:56Z

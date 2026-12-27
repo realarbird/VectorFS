@@ -170,6 +170,8 @@ fn unsettled_state(
     {
         return Err(SimError::InvalidInput("initial condition"));
     }
+    #[cfg(test)]
+    let p = &crate::stance::begun(a, env, p, alpha);
     let attitude =
         qmul(ned_quaternion(p.lat, p.lon)?, q_euler(0.0, alpha + p.flight_path.unwrap_or(0.0), p.heading));
     let position = to_ecef(p.lat, p.lon, p.altitude_msl + env.terrain.geoid(p.lat, p.lon));

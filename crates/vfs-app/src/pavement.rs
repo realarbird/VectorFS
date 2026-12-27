@@ -105,9 +105,42 @@ pub struct PavementLoad {
     state: State,
     /// The area's tiles that got no answer and haven't come since: still to come, asked for again.
     unanswered: BTreeSet<TileKey>,
-    /// The building footprints of each of the area's tiles that has come, whatever became of the
-    /// layout: what an airport's Tier 2 fixtures keep clear of.
-    buildings: BTreeMap<TileKey, Vec<vfs_airport::BuildingFootprint>>,
+    /// The building footprints and the water of each of the area's tiles that has come, whatever
+    /// became of the layout: what an airport's Tier 2 fixtures keep clear of.
+    near: BTreeMap<TileKey, (Vec<vfs_airport::BuildingFootprint>, Vec<vfs_airport::WaterOutline>)>,
+}
+
+/// `ring` of a feature of `extent` in tile `key`, as `(lat_rad, lon_rad)`, or `None` where it's no ring
+/// or runs far out of the tile.
+fn geodetic(key: TileKey, extent: u32, ring: &[vfs_world::vector::Point]) -> Option<Vec<(f64, f64)>> {
+    let bound = i64::from(extent) * 16;
+    if ring.len() < 3 || ring.iter().any(|p| i64::from(p.x).abs() > bound || i64::from(p.y).abs() > bound) {
+        return None;
+    }
+    let (n, extent) = (f64::from(1_u32 << key.z), f64::from(extent));
+    let at = |p: &vfs_world::vector::Point| {
+        let u = (f64::from(key.x) + f64::from(p.x) / extent) / n;
+        let v = (f64::from(key.y) + f64::from(p.y) / extent) / n;
+        (vfs_world::tiles::inverse_mercator_v(v), u * std::f64::consts::TAU - std::f64::consts::PI)
+    };
+    Some(ring.iter().map(at).collect())
+}
+
+/// The outlines of a tile's water that's seen.
+fn outlines(
+    key: TileKey,
+    water: &[vfs_world::vector::VectorFeature<vfs_world::vector::Water>],
+) -> Vec<vfs_airport::WaterOutline> {
+    let mut out = Vec::new();
+    for feature in water.iter().filter(|f| f.seen()) {
+        let vfs_world::vector::Geometry::Polygons(polygons) = &feature.geometry else { continue };
+        out.extend(polygons.iter().filter_map(|polygon| {
+            let rings = std::iter::once(&polygon.exterior).chain(&polygon.holes);
+            let rings: Option<_> = rings.map(|ring| geodetic(key, feature.extent, ring)).collect();
+            Some(vfs_airport::WaterOutline { rings: rings? })
+        }));
+    }
+    out
 }
 
 /// The footprints of a tile's buildings that are drawn.
@@ -116,36 +149,13 @@ fn footprints(
     buildings: &[vfs_world::vector::VectorFeature<vfs_world::vector::Building>],
 ) -> Vec<vfs_airport::BuildingFootprint> {
     let mut out = Vec::new();
-    let n = f64::from(1_u32 << key.z);
     for feature in buildings {
         if feature.attributes.hide_3d == Some(true) || feature.extent == 0 || feature.extent > 1 << 20 {
             continue;
         }
         let vfs_world::vector::Geometry::Polygons(polygons) = &feature.geometry else { continue };
-        let bound = i64::from(feature.extent) * 16;
-        let extent = f64::from(feature.extent);
-        for polygon in polygons {
-            if polygon.exterior.len() < 3
-                || polygon
-                    .exterior
-                    .iter()
-                    .any(|p| i64::from(p.x).abs() > bound || i64::from(p.y).abs() > bound)
-            {
-                continue;
-            }
-            let ring = polygon
-                .exterior
-                .iter()
-                .map(|p| {
-                    let u = (f64::from(key.x) + f64::from(p.x) / extent) / n;
-                    let v = (f64::from(key.y) + f64::from(p.y) / extent) / n;
-                    let lat = vfs_world::tiles::inverse_mercator_v(v);
-                    let lon = u * std::f64::consts::TAU - std::f64::consts::PI;
-                    (lat, lon)
-                })
-                .collect();
-            out.push(vfs_airport::BuildingFootprint { ring });
-        }
+        let rings = polygons.iter().filter_map(|p| geodetic(key, feature.extent, &p.exterior));
+        out.extend(rings.map(|ring| vfs_airport::BuildingFootprint { ring }));
     }
     out
 }
@@ -167,13 +177,7 @@ impl PavementLoad {
                 (Vec::new(), State::GaveUp(Missing::NotMade))
             }
         };
-        Self {
-            airport: airport.clone(),
-            area,
-            state,
-            unanswered: BTreeSet::new(),
-            buildings: BTreeMap::new(),
-        }
+        Self { airport: airport.clone(), area, state, unanswered: BTreeSet::new(), near: BTreeMap::new() }
     }
 
     /// The tiles still to come, to ask the stream for: the area's while collecting, else none.
@@ -182,18 +186,20 @@ impl PavementLoad {
     }
 
     /// The area's tiles that haven't been taken, to offer where they're resident. Unlike `wanted`,
-    /// they're not none once the layout is given up: their buildings are still drawn.
+    /// they're not none once the layout is given up: their buildings and water are still drawn.
     pub fn untaken(&self) -> Vec<TileKey> {
-        self.area.iter().copied().filter(|key| !self.buildings.contains_key(key)).collect()
+        self.area.iter().copied().filter(|key| !self.near.contains_key(key)).collect()
     }
 
     /// Takes a tile that has arrived or is resident. Tiles outside the area are ignored. Its
-    /// buildings are kept; once the area is complete, generates the layout.
+    /// buildings and water are kept; once the area is complete, generates the layout.
     pub fn offer(&mut self, tile: &Arc<VectorTile>) {
         if self.area.binary_search(&tile.key).is_err() {
             return;
         }
-        self.buildings.entry(tile.key).or_insert_with(|| footprints(tile.key, &tile.buildings));
+        self.near
+            .entry(tile.key)
+            .or_insert_with(|| (footprints(tile.key, &tile.buildings), outlines(tile.key, &tile.water)));
         let State::Waiting(tiles) = &mut self.state else { return };
         self.unanswered.remove(&tile.key);
         tiles.insert(tile.key, Arc::clone(tile));
@@ -242,15 +248,15 @@ impl PavementLoad {
     /// The stream took OpenFreeMap's newer planet: what was collected is of the old one, and a
     /// layout's tiles must be of one planet. The area is collected afresh, so a tile that got no
     /// answer of the old planet is still to be asked of the new (Antigravity's review).
-    /// A layout already made stays, and so do the buildings of its tiles.
+    /// A layout already made stays, and so do the buildings and water of its tiles.
     pub fn restart(&mut self) {
         match &mut self.state {
             State::Waiting(tiles) => {
                 tiles.clear();
                 self.unanswered.clear();
-                self.buildings.clear();
+                self.near.clear();
             }
-            State::GaveUp(_) => self.buildings.clear(),
+            State::GaveUp(_) => self.near.clear(),
             State::Ready(_) | State::Installed(_) => {}
         }
     }
@@ -302,7 +308,12 @@ impl PavementLoad {
     /// The footprints of the buildings in the area's tiles that have come, the same in whatever
     /// order they came.
     pub fn buildings(&self) -> Vec<vfs_airport::BuildingFootprint> {
-        self.buildings.values().flatten().cloned().collect()
+        self.near.values().flat_map(|(buildings, _)| buildings).cloned().collect()
+    }
+
+    /// The outlines of the water in those tiles, likewise.
+    pub fn water(&self) -> Vec<&vfs_airport::WaterOutline> {
+        self.near.values().flat_map(|(_, water)| water).collect()
     }
 
     /// Why a flight started now flies without the layout, or `None` with it installed.
@@ -583,6 +594,282 @@ pub(crate) mod tests {
         assert_eq!(load.missing(), Some(Missing::NotMade));
     }
 
+    /// Gate W4 of m8-real-windsocks.md: with an airport's real tiles, no mapped windsock stands on a
+    /// runway, a taxiway or an apron, or in a building, as this measures it by itself from the mast's
+    /// middle. `VFS_WINDSOCK_TILES` has the tiles, `ICAO-x-y.pbf`, and `VFS_WINDSOCK_AIRPORTS` the codes.
+    #[test]
+    #[ignore = "reads the airports' tiles from VFS_WINDSOCK_TILES"]
+    fn no_mapped_windsock_stands_on_what_the_tiles_draw() {
+        use vfs_world::airports::metres_per_radian;
+        use vfs_world::pavement::PavementLayout;
+        use vfs_world::windsocks::windsocks_at;
+        let dir = std::env::var("VFS_WINDSOCK_TILES").unwrap();
+        let (mut mapped, mut standing) = (0, 0);
+        for icao in std::env::var("VFS_WINDSOCK_AIRPORTS").unwrap().split_whitespace() {
+            let airport = crate::world::airport(icao).unwrap();
+            let mut load = PavementLoad::generating(&airport, true);
+            for k in area(&airport).unwrap() {
+                let path = format!("{dir}/{icao}-{}-{}.pbf", k.x, k.y);
+                let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
+                load.offer(&Arc::new(decode_tile(k, "test", &bytes).unwrap()));
+            }
+            let State::Ready(generated) = &load.state else { panic!("{icao}: no pavement") };
+            let layout = PavementLayout::generated(&airport, generated).unwrap();
+            let (buildings, water) = (load.buildings(), load.water());
+            let near = vfs_airport::Near { buildings: &buildings, water: &water };
+            let kit = vfs_airport::procedural_kit(&airport, Some(&layout), near, true);
+            let [north, east] = metres_per_radian(airport.lat);
+            let (mut stands, mut why) = (0, BTreeMap::<&str, usize>::new());
+            for sock in windsocks_at(&airport) {
+                let (lat, lon) = sock.position();
+                let from = |p: [f64; 2]| [(p[0] - lat) * north, (p[1] - lon) * east];
+                let crossings = |ring: &mut dyn Iterator<Item = [f64; 2]>| {
+                    let ring: Vec<_> = ring.map(from).collect();
+                    let next = ring.iter().skip(1).chain(&ring[..1]);
+                    let crosses = |(a, b): &(&[f64; 2], &[f64; 2])| {
+                        (a[0] > 0.0) != (b[0] > 0.0) && a[1] + (b[1] - a[1]) * a[0] / (a[0] - b[0]) > 0.0
+                    };
+                    ring.iter().zip(next).filter(crosses).count()
+                };
+                let to_line = |a: [f64; 2], b: [f64; 2]| {
+                    let (a, b) = (from(a), from(b));
+                    let d = [b[0] - a[0], b[1] - a[1]];
+                    let t = -(a[0] * d[0] + a[1] * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(1e-9);
+                    let t = t.clamp(0.0, 1.0);
+                    (a[0] + t * d[0]).hypot(a[1] + t * d[1])
+                };
+                let on_runway = airport.runways.iter().any(|r| sock.from_runway(r) < 0.5 * r.width + 3.0);
+                let on_taxiway = layout
+                    .taxiways()
+                    .iter()
+                    .any(|t| t.points.windows(2).any(|w| to_line(w[0], w[1]) < 0.5 * t.width_m));
+                let on_apron = layout.aprons().iter().any(|apron| {
+                    apron.rings.iter().map(|r| crossings(&mut r.iter().copied())).sum::<usize>() % 2 == 1
+                });
+                let in_building =
+                    buildings.iter().any(|b| crossings(&mut b.ring.iter().map(|p| [p.0, p.1])) % 2 == 1);
+                let reasons = [
+                    (on_runway, "a runway"),
+                    (on_taxiway, "a taxiway"),
+                    (on_apron, "an apron"),
+                    (in_building, "a building"),
+                ];
+                let on: Vec<_> = reasons.iter().filter(|r| r.0).map(|r| r.1).collect();
+                let id = format!("{}{}", vfs_airport::MAPPED_WINDSOCK, sock.node);
+                if kit.structures.iter().any(|s| s.id == id) {
+                    assert!(on.is_empty(), "{icao}: {id} stands on {on:?}");
+                    stands += 1;
+                } else {
+                    // Left out with its middle clear, it's the mast's foot that reaches in.
+                    *why.entry(on.first().copied().unwrap_or("an edge, by its foot")).or_default() += 1;
+                }
+            }
+            let all = windsocks_at(&airport).len();
+            println!("{icao}: {all} mapped, {stands} stand, left out on {why:?}");
+            (mapped, standing) = (mapped + all, standing + stands);
+        }
+        println!("{mapped} mapped, {standing} stand");
+    }
+
+    /// How far `foot` is from the nearest of `rings`, metres, or 0 inside an odd number of them. Both are in
+    /// metres from the same place. Worked out from points 0.5 m apart over the foot, apart from the code.
+    fn off(foot: &[[f64; 2]; 4], rings: &[Vec<[f64; 2]>]) -> f64 {
+        let [a, b, _, d] = foot;
+        let cells = |i: usize| (0..=12).map(move |j| [i as f64 / 12.0, f64::from(j) / 12.0]);
+        let point = |[s, t]: [f64; 2]| [0, 1].map(|k| a[k] + s * (b[k] - a[k]) + t * (d[k] - a[k]));
+        let mut nearest = f64::INFINITY;
+        for p in (0..=12).flat_map(cells).map(point) {
+            let mut crossed = 0;
+            for ring in rings {
+                for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+                    let d = [b[0] - a[0], b[1] - a[1]];
+                    let along = (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1];
+                    let t = (along / (d[0] * d[0] + d[1] * d[1]).max(1e-12)).clamp(0.0, 1.0);
+                    nearest = nearest.min((p[0] - a[0] - t * d[0]).hypot(p[1] - a[1] - t * d[1]));
+                    if (a[1] <= p[1]) != (b[1] <= p[1]) && a[0] + d[0] * (p[1] - a[1]) / d[1] > p[0] {
+                        crossed += 1;
+                    }
+                }
+            }
+            if crossed % 2 == 1 {
+                return 0.0;
+            }
+        }
+        nearest
+    }
+
+    /// How far a fixture's `corners` are from the water of `tiles`, from the tiles' own units.
+    fn off_water(tiles: &[Arc<VectorTile>], corners: [(f64, f64); 4]) -> f64 {
+        use std::f64::consts::{FRAC_PI_4, TAU};
+        use vfs_world::vector::Geometry;
+        let mut nearest = f64::INFINITY;
+        for tile in tiles {
+            let n = f64::from(1_u32 << tile.key.z);
+            let metres = TAU * 6_378_137.0 * corners[0].0.cos() / n;
+            // Metres east and south of the tile's corner.
+            let foot = corners.map(|(lat, lon)| {
+                let v = 0.5 - (FRAC_PI_4 + 0.5 * lat).tan().ln() / TAU;
+                let u = lon / TAU + 0.5;
+                [(u * n - f64::from(tile.key.x)) * metres, (v * n - f64::from(tile.key.y)) * metres]
+            });
+            for f in &tile.water {
+                let w = &f.attributes;
+                if w.intermittent == Some(true) || w.brunnel.as_deref() == Some("tunnel") {
+                    continue;
+                }
+                let Geometry::Polygons(polygons) = &f.geometry else { continue };
+                let scale = metres / f64::from(f.extent);
+                for polygon in polygons {
+                    let rings: Vec<Vec<_>> = std::iter::once(&polygon.exterior)
+                        .chain(&polygon.holes)
+                        .map(|r| r.iter().map(|p| [f64::from(p.x) * scale, f64::from(p.y) * scale]).collect())
+                        .collect();
+                    nearest = nearest.min(off(&foot, &rings));
+                }
+            }
+        }
+        nearest
+    }
+
+    /// Gates W2 to W5 of m8-fixtures-and-water.md, at every airport whose area's tiles are all in
+    /// `VFS_WATER_TILES` (`x-y.pbf`, of zoom 14), LaGuardia and Bíldudalur among them.
+    #[test]
+    #[ignore = "reads the airports' tiles from VFS_WATER_TILES, and times in a release build"]
+    fn guessed_fixtures_move_only_out_of_the_water() {
+        use std::time::{Duration, Instant};
+        use vfs_airport::{MAPPED_WINDSOCK, Near, PavementObstacles, procedural_kit_with_obstacles};
+        use vfs_world::airports::metres_per_radian;
+        use vfs_world::pavement::PavementLayout;
+        let dir = std::env::var("VFS_WATER_TILES").unwrap();
+        let (mut flown, mut kept) = (Vec::new(), 0);
+        let (mut moved, mut gone, mut slowest) = (Vec::new(), Vec::new(), (Duration::ZERO, String::new()));
+        for airport in vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
+            let Ok(keys) = area(&airport) else { continue };
+            let read = |k: &TileKey| std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).ok();
+            let Some(bytes) = keys.iter().map(read).collect::<Option<Vec<_>>>() else { continue };
+            let tiles: Vec<_> =
+                keys.iter().zip(&bytes).map(|(k, b)| Arc::new(decode_tile(*k, "test", b).unwrap())).collect();
+            let icao = airport.icao.as_str();
+            let load = |tiles: &mut dyn Iterator<Item = &Arc<VectorTile>>| {
+                let mut load = PavementLoad::generating(&airport, true);
+                tiles.for_each(|tile| load.offer(tile));
+                load
+            };
+            let layout = |load: &PavementLoad| match &load.state {
+                State::Ready(generated) => PavementLayout::generated(&airport, generated).ok(),
+                _ => None,
+            };
+            let come = load(&mut tiles.iter());
+            let paved = layout(&come);
+            let (buildings, water) = (come.buildings(), come.water());
+            let dry = Near::buildings(&buildings);
+            let wet = Near { water: &water, ..dry };
+            let kit = |near: Near<'_>| {
+                let paved = paved.as_ref().map(PavementObstacles::from);
+                procedural_kit_with_obstacles(&airport, paved, near, true)
+            };
+            // What the start frame does with the tiles: takes what's near from them, and places. In turns,
+            // so that neither has the quieter machine.
+            let time = |of: &dyn Fn()| {
+                let start = Instant::now();
+                of();
+                start.elapsed()
+            };
+            let [mut before_it, mut with_it] = [Duration::MAX; 2];
+            for _ in 0..15 {
+                before_it = before_it.min(time(&|| {
+                    let buildings = come.buildings();
+                    std::hint::black_box(kit(Near::buildings(&buildings)));
+                }));
+                with_it = with_it.min(time(&|| {
+                    let (buildings, water) = (come.buildings(), come.water());
+                    std::hint::black_box(kit(Near { buildings: &buildings, water: &water }));
+                }));
+            }
+            let more = with_it.saturating_sub(before_it);
+            if more >= slowest.0 {
+                slowest = (more, icao.to_owned());
+            }
+            let (before, after) = (kit(dry), kit(wet));
+            let other = load(&mut tiles.iter().rev());
+            let (buildings_b, water_b, paved_b) = (other.buildings(), other.water(), layout(&other));
+            let near = Near { buildings: &buildings_b, water: &water_b };
+            let other = vfs_airport::procedural_kit(&airport, paved_b.as_ref(), near, true);
+            assert!(after.same_as(&other), "{icao}: the tiles' order");
+
+            let feet = |layout: &vfs_airport::Layout| layout.structure_footprints(&airport, 0.0).unwrap();
+            let guessed = |id: &str| !id.starts_with(MAPPED_WINDSOCK);
+            for foot in feet(&before) {
+                let off = off_water(&tiles, foot.corners);
+                let now = feet(&after).into_iter().find(|f| f.id == foot.id);
+                let same = now.as_ref().is_some_and(|f| f.corners == foot.corners);
+                let name = format!("{icao} {}", foot.id);
+                if same {
+                    assert!(!guessed(&foot.id) || off > 9.9, "{name} stands {off:.1} m from water");
+                    kept += 1;
+                    continue;
+                }
+                assert!(guessed(&foot.id) && off < 10.1, "{name} moved, {off:.1} m from water");
+                match now {
+                    Some(f) => {
+                        let now = off_water(&tiles, f.corners);
+                        let [lat, lon] = [f.corners[0].0, f.corners[0].1].map(f64::to_degrees);
+                        moved.push(format!("{name}: {off:.1} m, now {now:.1} at {lat:.5},{lon:.5}"));
+                    }
+                    None => gone.push(format!("{name}: {off:.1} m")),
+                }
+            }
+            let after = feet(&after);
+            for foot in after.iter().filter(|f| guessed(&f.id)) {
+                let name = format!("{icao} {}", foot.id);
+                let away = off_water(&tiles, foot.corners);
+                assert!(away > 9.9, "{name} stands {away:.1} m from water");
+                // The older clearances, with a half percent for how the metres are worked out.
+                let (lat, lon) = foot.corners[0];
+                let [north, east] = metres_per_radian(lat);
+                let at = |(la, lo): (f64, f64)| [(la - lat) * north, (lo - lon) * east];
+                let corners = foot.corners.map(at);
+                let clear = |what: &str, least: f64, rings: &[Vec<[f64; 2]>]| {
+                    let away = off(&corners, rings);
+                    assert!(away > 0.995 * least, "{name} is {away:.1} m from {what}, not {least}");
+                };
+                let tower = foot.id == "procedural_beacon_tower";
+                let to_pavement = if tower { 25.0 } else { 20.0 };
+                for runway in &airport.runways {
+                    // There and back, a line is a ring with nothing in it.
+                    let line = [at((runway.lat, runway.lon)), at((runway.end_lat, runway.end_lon))].to_vec();
+                    let edge = 0.5 * runway.width + 3.0 + 20.0;
+                    clear("a runway's middle", if tower { edge.max(150.0) } else { edge }, &[line]);
+                }
+                for taxiway in paved.iter().flat_map(|p| p.taxiways()) {
+                    for leg in taxiway.points.windows(2) {
+                        let line = leg.iter().map(|p| at((p[0], p[1]))).collect();
+                        clear("a taxiway's middle", to_pavement + 0.5 * taxiway.width_m, &[line]);
+                    }
+                }
+                for apron in paved.iter().flat_map(|p| p.aprons()) {
+                    let ring = |r: &Vec<[f64; 2]>| r.iter().map(|p| at((p[0], p[1]))).collect();
+                    clear("an apron", to_pavement, &apron.rings.iter().map(ring).collect::<Vec<_>>());
+                }
+                for building in &buildings {
+                    clear("a building", 10.0, &[building.ring.iter().copied().map(at).collect()]);
+                }
+                for other in after.iter().filter(|f| tower && f.id != foot.id) {
+                    clear("a windsock", 20.0, &[other.corners.map(at).to_vec()]);
+                }
+            }
+            flown.push(airport.icao.clone());
+        }
+        println!("{} airports, {kept} fixtures as they were: {}", flown.len(), flown.join(" "));
+        println!("{} moved: {moved:#?}", moved.len());
+        println!("{} without: {gone:#?}", gone.len());
+        println!("at most {:?} more, at {}", slowest.0, slowest.1);
+        for icao in ["KLGA", "BIBD"] {
+            assert!(flown.iter().any(|f| f == icao), "{icao}'s tiles aren't all there");
+        }
+        assert!(slowest.0 <= Duration::from_millis(2), "W4");
+    }
+
     #[test]
     fn building_footprints_are_geodetic_rings_without_hidden_buildings_or_outliers() {
         use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};
@@ -650,6 +937,60 @@ pub(crate) mod tests {
             },
         ];
         assert_eq!(footprints(key, &features).len(), 1, "must keep only visible in-bounds polygon");
+    }
+
+    /// The water that's kept is the water that's seen, with the land in it, and comes and goes with the
+    /// buildings (m8-fixtures-and-water.md).
+    #[test]
+    fn water_is_kept_with_the_land_in_it_and_without_what_isn_t_seen() {
+        use vfs_world::vector::{Geometry, Point, Polygon, VectorFeature, Water};
+        let tiles = tiles();
+        let square = |from: i32, to: i32| {
+            [(from, from), (to, from), (to, to), (from, to)].map(|(x, y)| Point { x, y }).to_vec()
+        };
+        let feature = |attributes: Water, polygon: Polygon| VectorFeature {
+            id: None,
+            ordinal: 0,
+            extent: 4_096,
+            geometry: Geometry::Polygons(vec![polygon]),
+            attributes,
+        };
+        let sea = || Polygon { exterior: square(-64, 4_160), holes: vec![square(1_000, 2_000)] };
+        let kept = |features: &[VectorFeature<Water>]| outlines(tiles[0].key, features);
+        let all = kept(&[feature(Water::default(), sea())]);
+        assert_eq!(all.iter().map(|w| w.rings.len()).collect::<Vec<_>>(), [2]);
+        // The island's corner, a thousand of the tile's 4,096 units in from the west and the north.
+        let (lat, lon) = all[0].rings[1][0];
+        let n = f64::from(1_u32 << tiles[0].key.z);
+        let unit = |tile: u32| (f64::from(tile) + 1_000.0 / 4_096.0) / n;
+        assert!((lon - (unit(tiles[0].key.x) - 0.5) * std::f64::consts::TAU).abs() < 1e-12);
+        assert!((vfs_world::tiles::mercator_v(lat) - unit(tiles[0].key.y)).abs() < 1e-12);
+        let unseen = [
+            Water { intermittent: Some(true), ..Water::default() },
+            Water { brunnel: Some("tunnel".into()), ..Water::default() },
+        ];
+        for attributes in unseen {
+            assert_eq!(kept(&[feature(attributes, sea())]), []);
+        }
+        let seen = Water { intermittent: Some(false), brunnel: Some("bridge".into()), ..Water::default() };
+        assert_eq!(kept(&[feature(seen, sea())]), all);
+        // One with a ring far out of its tile isn't taken.
+        let mut stray = sea();
+        stray.holes[0][0].x = 17 * 4_096;
+        assert_eq!(kept(&[feature(Water::default(), stray)]), []);
+
+        let of = |tiles: &[Arc<VectorTile>]| -> Vec<_> {
+            tiles.iter().flat_map(|t| outlines(t.key, &t.water)).collect()
+        };
+        let mut load = PavementLoad::generating(&kjac(), true);
+        tiles[1..].iter().rev().for_each(|tile| load.offer(tile));
+        assert!(!load.water().is_empty(), "the Snake River");
+        assert!(load.water().into_iter().eq(&of(&tiles[1..])));
+        load.restart();
+        assert!(load.water().is_empty());
+        tiles.iter().rev().for_each(|tile| load.offer(tile));
+        load.restart();
+        assert!(load.water().into_iter().eq(&of(&tiles)), "a made layout's stays");
     }
 
     /// The review of 503fe530, item 2: a tile that doesn't come takes only its own buildings with it.

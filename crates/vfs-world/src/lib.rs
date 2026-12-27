@@ -16,6 +16,7 @@ pub mod landcover;
 pub mod magnetic;
 pub mod pavement;
 pub mod radio;
+pub mod residency;
 pub mod seed;
 pub mod stations;
 pub mod tiles;
@@ -32,6 +33,7 @@ pub mod metar;
 pub mod snow;
 
 pub mod vector;
+pub mod windsocks;
 
 pub mod water_floors;
 pub use water_floors::WaterFloors;

@@ -171,7 +171,13 @@ fn stands(
     let grounds = [0, 1, 2].map(|i| {
         let wheel = from_ecef(add(s.position, rotate(s.attitude, sub(a.gear[i].position, cg))));
         let sample = e.environment.terrain.sample(wheel.lat, wheel.lon);
-        assert_eq!(sample.surface, TerrainSurface::Asphalt, "{} {}", airport.icao, runway.id);
+        // The built-in runways are asphalt. The database's can be grass or gravel, but never water.
+        let right = if runway.dress.is_none() {
+            sample.surface == TerrainSurface::Asphalt
+        } else {
+            sample.surface != TerrainSurface::Water
+        };
+        assert!(right, "{} {}: {:?}", airport.icao, runway.id, sample.surface);
         sample.height_ellipsoid - under
     });
     let half = |r: [f64; 2]| scale([r[1] - r[0], 0.0, 0.0], 0.5)[0];
@@ -327,4 +333,56 @@ fn a_start_begins_as_it_stands() {
     println!("S6: {mean:.4} ms on average and {:.3} ms at most, against 1 and 5", 1000.0 * most);
     assert!(mean < 1.0 && most < 0.005, "S6");
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// How far apart along the airplane the ground lies under its nose wheel and its mains, as a slope, °.
+fn slope_along(surface: &SurfaceSnapshot, runway: &Runway) -> f64 {
+    let at = approach_point(runway, -LINE_UP);
+    let [north, east] = vfs_world::airports::metres_per_radian(at.lat);
+    let under = |ahead: f64, right: f64| {
+        let (sin, cos) = runway.heading.sin_cos();
+        let to = [(ahead * cos - right * sin) / north, (ahead * sin + right * cos) / east];
+        surface.sample(at.lat + to[0], at.lon + to[1]).height_ellipsoid
+    };
+    let mains = 0.5 * (under(-0.25, -1.22) + under(-0.25, 1.22));
+    (under(1.4, 0.0) - mains).atan2(1.65) / DEG
+}
+
+#[test]
+#[ignore = "the steepest runway starts of the database, a report asked for by the lead: by hand, in release"]
+fn the_steepest_runway_starts() {
+    let geoid = the_geoid();
+    let a = trainer_with_systems();
+    let mut ends = Vec::new();
+    for airport in vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
+        let mut surface = SurfaceSnapshot::new(geoid.clone());
+        surface.set_airport(&airport).expect("the airport");
+        for (k, runway) in airport.runways.iter().enumerate() {
+            let at = approach_point(runway, -LINE_UP);
+            let level =
+                InitialCondition { lat: at.lat, lon: at.lon, heading: runway.heading, ..Default::default() };
+            let stands = standing(&a, &surface, &level).is_some();
+            ends.push((slope_along(&surface, runway), stands, airport.clone(), k));
+        }
+    }
+    ends.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()));
+    println!("{} runway starts", ends.len());
+    for limit in [0.5, 1.0, 2.0, 5.0] {
+        println!("steeper than {limit}°: {}", ends.iter().filter(|e| e.0.abs() > limit).count());
+    }
+    for (slope, _, airport, k) in ends.iter().filter(|e| e.1).take(5) {
+        for condition in STARTS {
+            let on = (airport, &airport.runways[*k]);
+            let row = ("the players'", a.clone());
+            let (line, moved) = stands(&geoid, on, row, (condition, a.fuel_capacity), Begins::Standing);
+            println!("{line}");
+            println!(
+                "{} {}, along {slope:+.3}°, {condition:?}: {:.3}° and {:.2} mm in the first 2 s",
+                airport.icao,
+                airport.runways[*k].id,
+                moved[0],
+                1000.0 * moved[1]
+            );
+        }
+    }
 }

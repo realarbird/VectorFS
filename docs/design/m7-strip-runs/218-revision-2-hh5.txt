@@ -1,0 +1,17 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::heading_hold::hh5_a_quarter_turn --include-ignored --nocapture --test-threads=1
+# commit: c90f678b, a copy of its built test program
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-26T16:19:00Z
+
+running 1 test
+test strips::heading_hold::hh5_a_quarter_turn ... HH5 65 kt: 0.03° past, within 2° after 15.7 s; with today's gain 2.47°, 114.3 s
+HH5 70 kt: 0.03° past, within 2° after 14.9 s; with today's gain 1.26°, 22.7 s
+HH5 75 kt: 0.02° past, within 2° after 16.0 s; with today's gain 0.12°, 18.9 s
+HH5 80 kt: 0.02° past, within 2° after 17.1 s; with today's gain 0.01°, 19.2 s
+HH5 85 kt: 0.02° past, within 2° after 18.7 s; with today's gain 0.01°, 19.8 s
+HH5 90 kt: 0.01° past, within 2° after 19.9 s; with today's gain 0.01°, 20.5 s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 692 filtered out; finished in 84.37s
+
+# exit 0, end 2026-12-26T16:20:24Z

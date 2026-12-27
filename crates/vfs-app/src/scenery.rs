@@ -238,8 +238,9 @@ impl Scenery {
             built.lamps,
             built.trees,
         );
-        if built.deferred_tiles > 0 {
-            line += &format!(", {} farther ones waiting for room", built.deferred_tiles);
+        let waiting = built.deferred_tiles + stream.no_room;
+        if waiting > 0 {
+            line += &format!(", {waiting} farther ones waiting for room");
         }
         if let Some(error) = stream.last_error.or(built.cpu_error).or(built.gpu_error) {
             line += &format!(". {error}");

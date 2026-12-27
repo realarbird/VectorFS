@@ -14,6 +14,7 @@ mod solve;
 pub(crate) mod trim;
 mod validation;
 mod vortex;
+pub(crate) mod wheels;
 
 #[cfg(test)]
 mod altitude_hold;
@@ -75,6 +76,8 @@ mod gate_gg;
 mod gate_h;
 #[cfg(test)]
 mod gate_s;
+#[cfg(test)]
+mod gate_st;
 #[cfg(test)]
 mod gate_t;
 #[cfg(test)]

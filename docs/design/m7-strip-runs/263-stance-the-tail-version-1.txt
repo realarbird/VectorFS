@@ -1,0 +1,33 @@
+# strips::gate_t::st10_the_taxi_and_the_circuit_keep_the_tail_up ground::taxi::air::st10_the_rolls_keep_the_tail_up, release, A=0, on commit 4e350f20
+# start: 2026-12-27T03:09:35Z
+
+running 2 tests
+test ground::taxi::air::st10_the_rolls_keep_the_tail_up ... ST10, version 1, take-off, 0 ft, ISA +0.0: rolls 1048 ft, off at 58.5 KIAS; least height: propeller 0.188, our tail 0.581, the ring 0.796 m; struts in by up to 0.068 0.060 0.060 m; pitch with a main on the ground up to +8.6°
+ST10, version 1, take-off, 0 ft, ISA -15.0: rolls 932 ft, off at 58.4 KIAS; least height: propeller 0.188, our tail 0.581, the ring 0.796 m; struts in by up to 0.068 0.060 0.060 m; pitch with a main on the ground up to +8.6°
+ST10, version 1, take-off, 0 ft, ISA +15.0: rolls 1171 ft, off at 58.6 KIAS; least height: propeller 0.188, our tail 0.581, the ring 0.795 m; struts in by up to 0.069 0.060 0.060 m; pitch with a main on the ground up to +8.6°
+ST10, version 1, take-off, 4000 ft, ISA -7.1: rolls 1331 ft, off at 58.7 KIAS; least height: propeller 0.188, our tail 0.580, the ring 0.794 m; struts in by up to 0.069 0.060 0.060 m; pitch with a main on the ground up to +8.6°
+ST10, version 1, take-off, 4000 ft, ISA +12.9: rolls 1556 ft, off at 58.8 KIAS; least height: propeller 0.188, our tail 0.579, the ring 0.793 m; struts in by up to 0.069 0.060 0.060 m; pitch with a main on the ground up to +8.6°
+ST10, version 1, landing, 0 ft, ISA +0.0: down at 50.1 KIAS, sinking 2.61 m/s, rolls 612 ft; least height: propeller 0.219, our tail -0.080, the ring 0.201 m; struts in by up to 0.055 0.119 0.122 m; pitch with a main on the ground up to +15.8°
+ST10, version 1, landing, 0 ft, ISA -15.0: down at 50.0 KIAS, sinking 2.47 m/s, rolls 582 ft; least height: propeller 0.219, our tail -0.069, the ring 0.210 m; struts in by up to 0.053 0.117 0.119 m; pitch with a main on the ground up to +15.7°
+ST10, version 1, landing, 0 ft, ISA +25.0: down at 49.9 KIAS, sinking 2.66 m/s, rolls 662 ft; least height: propeller 0.219, our tail -0.098, the ring 0.184 m; struts in by up to 0.059 0.123 0.126 m; pitch with a main on the ground up to +16.0°
+ST10, version 1, landing, 4000 ft, ISA +2.9: down at 49.7 KIAS, sinking 2.66 m/s, rolls 690 ft; least height: propeller 0.217, our tail -0.108, the ring 0.175 m; struts in by up to 0.063 0.125 0.128 m; pitch with a main on the ground up to +16.1°
+ST10, version 1, landing, 8000 ft, ISA +0.8: down at 49.5 KIAS, sinking 2.77 m/s, rolls 769 ft; least height: propeller 0.210, our tail -0.132, the ring 0.154 m; struts in by up to 0.071 0.131 0.135 m; pitch with a main on the ground up to +16.4°
+ST10, version 1, landing, 8000 ft, ISA +40.8: down at 49.5 KIAS, sinking 3.06 m/s, rolls 870 ft; least height: propeller 0.201, our tail -0.157, the ring 0.132 m; struts in by up to 0.080 0.139 0.143 m; pitch with a main on the ground up to +16.7°
+fails: ["landing, 0 ft, ISA +0.0: the tail touches", "landing, 0 ft, ISA -15.0: the tail touches", "landing, 0 ft, ISA +25.0: the tail touches", "landing, 4000 ft, ISA +2.9: the tail touches", "landing, 8000 ft, ISA +0.8: the tail touches", "landing, 8000 ft, ISA +40.8: the tail touches"]
+
+thread 'ground::taxi::air::st10_the_rolls_keep_the_tail_up' (24217) panicked at crates/vfs-sim/src/ground/taxi/air.rs:1155:5:
+assertion failed: failures.is_empty()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test strips::gate_t::st10_the_taxi_and_the_circuit_keep_the_tail_up ... ST10, version 1, Taxi: 7201 ticks, least height: propeller 0.201, our tail 1.289, the ring 1.417 m; struts in by up to 0.059 0.062 0.059 m; pitch with a main on the ground up to -0.0°
+ST10, version 1, Circuit: 8886 ticks, least height: propeller 0.202, our tail 0.556, the ring 0.770 m; struts in by up to 0.059 0.092 0.081 m; pitch with a main on the ground up to +8.8°; it comes down at 1.71 m/s and 54.9 kt with the nose at +2.6°, wheels [-0.244, -0.083, 0.007]
+ok
+
+failures:
+
+failures:
+    ground::taxi::air::st10_the_rolls_keep_the_tail_up
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 718 filtered out; finished in 104.40s
+
+# exit 101, 2026-12-27T03:11:19Z

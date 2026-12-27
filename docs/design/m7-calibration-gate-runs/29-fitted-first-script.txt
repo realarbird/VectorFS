@@ -1,0 +1,158 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::calibrated::the_f_172n_s_entries --include-ignored --nocapture --test-threads=1
+# commit: dc5d07381fb5078157885ad0598bbfe2bfdc3b1c, a copy of its built test program (sha256 9e6a1977df3195a2)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-27T08:54:47Z
+
+running 1 test
+test strips::calibrated::the_f_172n_s_entries ... calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+the copy: 905.0 kg, the airframe moved -0.1295 m along x
+beside every line: the ailerons have no differential (20° up and down, the 172S's 20° and 15°),
+and the elevator goes 25° each way (28° up and 23° down)
+40a, Idle, flaps 0°: Spin; the F 172N: Normal
+  start 70 kt, path 0.00°, throttle 0.000, 0.0 hp at 1677 rpm
+  the stop at 69.0 s: 47.7 kt, bank -0.0°, turn -0.0°/s
+  Spin after 6.7 s: turn toward the rudder at least 126.4°/s over the last second, the warning on in 121 of 121; bank 5.0°, heading 361°, α 35.9° (left 48.3°, right 17.5°), β 25.1°, 62.5 kt
+  NOT level: the cap ended it at 95.6 s, 2867 ft lost from the rudder
+  slowed at 0.60 kt/s to the warning at 55.1 kt
+
+40b, Idle, flaps 0°: Spin; the F 172N: Normal
+  start 70 kt, path 0.00°, throttle 0.000, 0.0 hp at 1677 rpm
+  the stop at 69.0 s: 47.7 kt, bank -0.0°, turn -0.0°/s
+  Spin after 6.7 s: turn toward the rudder at least 132.6°/s over the last second, the warning on in 121 of 121; bank -3.2°, heading 360°, α 33.8° (left 16.4°, right 45.2°), β -24.5°, 64.8 kt
+  level again at 85.7 s, 1623 ft lost from the rudder
+  slowed at 0.60 kt/s to the warning at 55.1 kt
+
+41a, Idle, flaps 10°: Spin; the F 172N: Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1639 rpm
+  the stop at 73.6 s: 48.7 kt, bank -0.1°, turn -0.0°/s
+  Spin after 6.5 s: turn toward the rudder at least 125.4°/s over the last second, the warning on in 121 of 121; bank 6.0°, heading 361°, α 35.2° (left 49.8°, right 19.2°), β 25.4°, 61.3 kt
+  NOT level: the cap ended it at 100.1 s, 2816 ft lost from the rudder
+  slowed at 0.67 kt/s to the warning at 52.3 kt
+
+41b, Idle, flaps 10°: Spin; the F 172N: Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1639 rpm
+  the stop at 73.6 s: 48.7 kt, bank -0.1°, turn -0.0°/s
+  Spin after 6.5 s: turn toward the rudder at least 130.4°/s over the last second, the warning on in 121 of 121; bank -3.9°, heading 361°, α 33.0° (left 17.8°, right 46.5°), β -25.0°, 62.6 kt
+  level again at 89.2 s, 1391 ft lost from the rudder
+  slowed at 0.67 kt/s to the warning at 52.3 kt
+
+42a, Idle, flaps 20°: Spin; the F 172N: Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1695 rpm
+  the stop at 82.7 s: 48.2 kt, bank 0.0°, turn 0.0°/s
+  Spin after 6.6 s: turn toward the rudder at least 125.4°/s over the last second, the warning on in 121 of 121; bank 2.8°, heading 360°, α 34.2° (left 50.1°, right 20.7°), β 24.6°, 60.6 kt
+  NOT level: the cap ended it at 109.3 s, 2795 ft lost from the rudder
+  slowed at 0.62 kt/s to the warning at 51.7 kt
+
+42b, Idle, flaps 20°: Spin; the F 172N: Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1695 rpm
+  the stop at 82.7 s: 48.2 kt, bank 0.0°, turn 0.0°/s
+  Spin after 6.6 s: turn toward the rudder at least 127.2°/s over the last second, the warning on in 121 of 121; bank -1.9°, heading 361°, α 31.0° (left 18.5°, right 46.1°), β -24.0°, 62.5 kt
+  level again at 97.8 s, 1256 ft lost from the rudder
+  slowed at 0.62 kt/s to the warning at 51.7 kt
+
+43a, Idle, flaps 40°: Spin; the F 172N: Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1731 rpm
+  the stop at 86.1 s: 47.7 kt, bank -0.0°, turn 0.0°/s
+  Spin after 6.7 s: turn toward the rudder at least 123.6°/s over the last second, the warning on in 121 of 121; bank 2.3°, heading 361°, α 34.0° (left 50.4°, right 21.4°), β 24.4°, 60.7 kt
+  NOT level: the cap ended it at 112.8 s, 2789 ft lost from the rudder
+  slowed at 0.60 kt/s to the warning at 51.6 kt
+
+43b, Idle, flaps 40°: Spin; the F 172N: Normal
+  start 65 kt, path 0.00°, throttle 0.000, 0.0 hp at 1731 rpm
+  the stop at 86.1 s: 47.7 kt, bank -0.0°, turn 0.0°/s
+  Spin after 6.5 s: turn toward the rudder at least 124.8°/s over the last second, the warning on in 121 of 121; bank -0.5°, heading 360°, α 29.3° (left 18.2°, right 44.6°), β -23.6°, 62.9 kt
+  level again at 100.9 s, 1202 ft lost from the rudder
+  slowed at 0.60 kt/s to the warning at 51.6 kt
+
+44a, ThreeQuarters, flaps 0°: Spin; the F 172N: Spin
+  start 70 kt, path 5.60°, throttle 0.895, 120.0 hp at 2234 rpm
+  the stop at 71.7 s: 63.2 kt, bank 15.9°, turn -161.1°/s
+  Spin after 2.1 s: turn toward the rudder at least 167.6°/s over the last second, the warning on in 121 of 121; bank 21.6°, heading 360°, α 50.2° (left 63.6°, right 27.3°), β 24.4°, 60.9 kt
+  NOT level: the cap ended it at 93.8 s, 1891 ft lost from the rudder
+  slowed at 1.66 kt/s to the warning at 48.3 kt
+
+44b, ThreeQuarters, flaps 0°: Spin; the F 172N: Spin
+  start 70 kt, path 5.60°, throttle 0.895, 120.0 hp at 2234 rpm
+  the stop at 71.7 s: 63.2 kt, bank 15.9°, turn -161.1°/s
+  Spin after 7.0 s: turn toward the rudder at least 139.5°/s over the last second, the warning on in 121 of 121; bank -20.9°, heading 88°, α 40.4° (left 20.5°, right 50.7°), β -33.1°, 75.8 kt
+  level again at 88.5 s, 2075 ft lost from the rudder
+  slowed at 1.66 kt/s to the warning at 48.3 kt
+
+45a, ThreeQuarters, flaps 10°: Spin; the F 172N: Spin
+  start 65 kt, path 5.78°, throttle 0.899, 119.9 hp at 2224 rpm
+  the stop at 76.1 s: 73.3 kt, bank -0.3°, turn -158.1°/s
+  Spin after 2.1 s: turn toward the rudder at least 176.8°/s over the last second, the warning on in 121 of 121; bank 13.8°, heading 360°, α 50.4° (left 66.5°, right 29.5°), β 23.3°, 62.6 kt
+  NOT level: the cap ended it at 98.2 s, 1803 ft lost from the rudder
+  slowed at 1.42 kt/s to the warning at 48.8 kt
+
+45b, ThreeQuarters, flaps 10°: Normal; the F 172N: Spiral
+  start 65 kt, path 5.78°, throttle 0.899, 119.9 hp at 2224 rpm
+  the stop at 76.1 s: 73.3 kt, bank -0.3°, turn -158.1°/s
+  Normal after 2.2 s: turn toward the rudder at least -176.1°/s over the last second, the warning on in 121 of 121; bank -35.9°, heading -360°, α 20.4° (left 25.8°, right 12.9°), β 0.2°, 73.4 kt
+  level again at 84.6 s, 910 ft lost from the rudder
+  slowed at 1.42 kt/s to the warning at 48.8 kt
+
+46a, ThreeQuarters, flaps 20°: Spin; the F 172N: Spin
+  start 65 kt, path 5.31°, throttle 0.899, 120.0 hp at 2224 rpm
+  the stop at 84.1 s: 57.7 kt, bank 13.8°, turn -156.8°/s
+  Spin after 2.2 s: turn toward the rudder at least 165.2°/s over the last second, the warning on in 121 of 121; bank 17.3°, heading 361°, α 53.3° (left 73.0°, right 33.0°), β 21.0°, 55.3 kt
+  NOT level: the cap ended it at 106.3 s, 1662 ft lost from the rudder
+  slowed at 1.33 kt/s to the warning at 47.8 kt
+
+46b, ThreeQuarters, flaps 20°: Normal; the F 172N: Spiral
+  start 65 kt, path 5.31°, throttle 0.899, 120.0 hp at 2224 rpm
+  the stop at 84.1 s: 57.7 kt, bank 13.8°, turn -156.8°/s
+  Normal after 2.4 s: turn toward the rudder at least -157.9°/s over the last second, the warning on in 121 of 121; bank -30.9°, heading -361°, α 20.6° (left 28.0°, right 15.0°), β -1.3°, 66.4 kt
+  level again at 92.6 s, 797 ft lost from the rudder
+  slowed at 1.33 kt/s to the warning at 47.8 kt
+
+47a, ThreeQuarters, flaps 40°: Spin; the F 172N: Spiral
+  start 65 kt, path 4.99°, throttle 0.899, 119.9 hp at 2224 rpm
+  the stop at 87.2 s: 70.8 kt, bank 0.7°, turn -146.3°/s
+  Spin after 2.2 s: turn toward the rudder at least 168.4°/s over the last second, the warning on in 121 of 121; bank 14.6°, heading 361°, α 51.5° (left 70.8°, right 33.1°), β 22.4°, 60.8 kt
+  NOT level: the cap ended it at 109.3 s, 1701 ft lost from the rudder
+  slowed at 1.19 kt/s to the warning at 48.1 kt
+
+47b, ThreeQuarters, flaps 40°: Normal; the F 172N: Spin
+  start 65 kt, path 4.99°, throttle 0.899, 119.9 hp at 2224 rpm
+  the stop at 87.2 s: 70.8 kt, bank 0.7°, turn -146.3°/s
+  Normal after 2.3 s: turn toward the rudder at least -167.2°/s over the last second, the warning on in 121 of 121; bank -22.0°, heading -361°, α 23.0° (left 32.6°, right 16.4°), β 4.8°, 70.2 kt
+  level again at 95.5 s, 824 ft lost from the rudder
+  slowed at 1.19 kt/s to the warning at 48.1 kt
+
+48a, Full, flaps 0°: Spin; the F 172N: Spin
+  start 70 kt, path 6.92°, throttle 1.000, 140.8 hp at 2349 rpm
+  the stop at 72.2 s: 64.0 kt, bank 16.6°, turn -158.2°/s
+  Spin after 2.2 s: turn toward the rudder at least 167.8°/s over the last second, the warning on in 121 of 121; bank 19.4°, heading 360°, α 46.3° (left 57.9°, right 25.4°), β 22.2°, 62.8 kt
+  NOT level: the cap ended it at 94.4 s, 1957 ft lost from the rudder
+  slowed at 1.77 kt/s to the warning at 47.8 kt
+
+48b, Full, flaps 0°: Normal; the F 172N: Spin
+  start 70 kt, path 6.92°, throttle 1.000, 140.8 hp at 2349 rpm
+  the stop at 72.2 s: 64.0 kt, bank 16.6°, turn -158.2°/s
+  Normal after 2.4 s: turn toward the rudder at least -162.6°/s over the last second, the warning on in 121 of 121; bank -37.9°, heading -360°, α 19.4° (left 21.1°, right 11.3°), β -5.2°, 74.7 kt
+  level again at 81.6 s, 1030 ft lost from the rudder
+  slowed at 1.77 kt/s to the warning at 47.8 kt
+
+49a, Full, flaps 0°: Spin; the F 172N: Spin
+  start 70 kt, path 6.92°, throttle 1.000, 140.8 hp at 2349 rpm
+  the stop at 72.2 s: 64.0 kt, bank 16.6°, turn -158.2°/s
+  Spin after 2.1 s: turn toward the rudder at least 170.8°/s over the last second, the warning on in 121 of 121; bank 14.4°, heading 361°, α 41.8° (left 52.9°, right 22.2°), β 18.4°, 63.9 kt
+  NOT level: the cap ended it at 94.4 s, 1999 ft lost from the rudder
+  slowed at 1.77 kt/s to the warning at 47.8 kt
+
+49b, Full, flaps 0°: Normal; the F 172N: Spin
+  start 70 kt, path 6.92°, throttle 1.000, 140.8 hp at 2349 rpm
+  the stop at 72.2 s: 64.0 kt, bank 16.6°, turn -158.2°/s
+  Normal after 2.2 s: turn toward the rudder at least -163.6°/s over the last second, the warning on in 121 of 121; bank 8.8°, heading -361°, α 36.6° (left 45.8°, right 19.4°), β 15.6°, 65.7 kt
+  level again at 88.3 s, 2054 ft lost from the rudder
+  slowed at 1.77 kt/s to the warning at 47.8 kt
+
+idle: 0 of 8 as the F 172N's
+75%: 4 of 8 as the F 172N's
+100%: 2 of 4 as the F 172N's
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 693 filtered out; finished in 106.89s
+
+# exit 0, end 2026-12-27T08:56:34Z

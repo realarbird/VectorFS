@@ -1,0 +1,118 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::profile_runs::slice_gate_3_the_profile_is_symmetric strips::profile_runs::slice_gate_4_the_profile_converges strips::gate4::gate_4_the_warning_margin_is_the_rules strips::gate5::gate_5_item_1_the_step_response_is_exact strips::gate5::gate_5_item_2_at_rest strips::gate5::gate_5_item_3_only_an_acceptance_commits strips::gate5::gate_5_item_4_a_resumed_run_is_the_uninterrupted_run strips::gate5::gate_5_item_5_the_targets_don_t_depend_on_the_memory strips::gate5::gate_5_item_6_lagged_at_the_targets_is_instant strips::gate_e_profile::gate_e_the_profile_s_strips_and_sections_reproduce_it strips::gate_e_profile::gate_e_the_profile_s_signs_are_the_legacy_s strips::profile_runs::gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way strips::profile_runs::flaps_f1_to_f3_the_profile_s_flaps_order_as_flaps_must strips::gate_h::gate_h_2_and_3_one_step_is_rk4_at_the_start_s_memory strips::gate_h::gate_h_4_a_failed_tick_commits_nothing strips::gate_h::gate_h_5_a_flight_resumes_from_json_to_the_bit strips::gate_h::gate_h_6_the_trimmed_start_is_settled strips::gate_h::gate_h_8_a_scripted_flight_is_deterministic strips::gate_v::gate_v_1_the_profile_is_accepted strips::gate_w::gate_w_item_1_zero_thrust_is_step_2 strips::gate_w::gate_w_item_4_symmetry_with_thrust strips::gate_w::gate_w_item_5_finiteness_with_thrust strips::gate_w::gate_w_item_6_determinism_with_thrust_and_memory strips::gate_u::u1_the_solves_converge_at_rest_with_the_propeller_turning --include-ignored --nocapture --test-threads=1
+# commit: dc5d07381fb5078157885ad0598bbfe2bfdc3b1c, a copy of its built test program (sha256 9e6a1977df3195a2)
+# host: 4 CPUs, Intel(R) Xeon(R) Processor
+# start: 2026-12-27T08:44:48Z
+
+running 24 tests
+test strips::gate4::gate_4_the_warning_margin_is_the_rules ... ok
+test strips::gate5::gate_5_item_1_the_step_response_is_exact ... item 1: tail targets [1.744558, 1.746825]…, τ [0.108439, 0.108781]…; 0 failures
+ok
+test strips::gate5::gate_5_item_2_at_rest ... item 2: static thrust 2237.194 N; tail τ [0.1232, 0.1236, 0.1272, 0.6478, 0.8763, 0.8791, 0.8818, 0.8845, 0.1232, 0.1236, 0.1272, 0.6478, 0.8763, 0.8791, 0.8818, 0.8845]; fin τ [0.1081, 0.1112, 0.1262, 0.8242, 0.8462, 0.8682, 0.8902, 0.9122]; 0 failures
+ok
+test strips::gate5::gate_5_item_3_only_an_acceptance_commits ... ok
+test strips::gate5::gate_5_item_4_a_resumed_run_is_the_uninterrupted_run ... item 4: 240 steps; the last memory's first tail and fin values 2.7456989595028065e0, 4.1176227766787196e-16; 0 failures
+ok
+test strips::gate5::gate_5_item_5_the_targets_don_t_depend_on_the_memory ... ok
+test strips::gate5::gate_5_item_6_lagged_at_the_targets_is_instant ... item 6: 522 comparisons, 0 failures
+ok
+test strips::gate_e_profile::gate_e_the_profile_s_signs_are_the_legacy_s ... B: α → ΔCZ: strips -4.325968e-2, legacy -4.577075e-2
+B: β → ΔCY: strips -4.510649e-3, legacy -3.405381e-3
+B: β → ΔCn: strips +3.349794e-4, legacy +1.024413e-3
+B: p → ΔCl: strips -3.554330e-3, legacy -3.794313e-3
+B: r → ΔCn: strips -5.236326e-4, legacy -6.109472e-4
+B: elevator → ΔCm: strips +5.001288e-2, legacy +3.593284e-2
+B: trim → ΔCm: strips +2.436144e-2, legacy +1.769517e-2
+B: aileron → ΔCl: strips +4.139182e-3, legacy +6.268771e-3
+B: rudder → ΔCY: strips -1.875318e-3, legacy -4.577846e-3
+B: rudder → ΔCn: strips +7.484625e-4, legacy +1.664671e-3
+B: flaps → ΔCZ: strips -2.749141e-2, legacy -3.468569e-2
+D at ω 0.2: α → ΔCZ: strips -4.392188e-2, legacy -4.577075e-2
+D at ω 0.2: β → ΔCY: strips -4.644110e-3, legacy -3.405381e-3
+D at ω 0.2: β → ΔCn: strips +3.839233e-4, legacy +1.024413e-3
+D at ω 0.2: p → ΔCl: strips -3.560276e-3, legacy -3.794313e-3
+D at ω 0.2: r → ΔCn: strips -5.626504e-4, legacy -6.109472e-4
+D at ω 0.2: elevator → ΔCm: strips +4.367846e-2, legacy +3.593284e-2
+D at ω 0.2: trim → ΔCm: strips +2.137841e-2, legacy +1.769517e-2
+D at ω 0.2: aileron → ΔCl: strips +4.177371e-3, legacy +6.268771e-3
+D at ω 0.2: rudder → ΔCY: strips -2.007543e-3, legacy -4.577846e-3
+D at ω 0.2: rudder → ΔCn: strips +7.964638e-4, legacy +1.664671e-3
+D at ω 0.2: flaps → ΔCZ: strips -2.726031e-2, legacy -3.468569e-2
+ok
+test strips::gate_e_profile::gate_e_the_profile_s_strips_and_sections_reproduce_it ... geometry at 12, 6, 6: passed
+sections at 12, 6, 6: passed
+geometry at 16, 8, 8: passed
+sections at 16, 8, 8: passed
+geometry at 32, 16, 16: passed
+sections at 32, 16, 16: passed
+ok
+test strips::gate_h::gate_h_2_and_3_one_step_is_rk4_at_the_start_s_memory ... items 2 and 3, trimmed: 4 stages, the memory moved by at most 1.176e-10 m/s
+items 2 and 3, disturbed: 4 stages, the memory moved by at most 5.151e-3 m/s
+ok
+test strips::gate_h::gate_h_4_a_failed_tick_commits_nothing ... item 4, Stage(1): refused, the flight unchanged, the next tick clean
+item 4, Stage(2): refused, the flight unchanged, the next tick clean
+item 4, Stage(3): refused, the flight unchanged, the next tick clean
+item 4, Stage(4): refused, the flight unchanged, the next tick clean
+item 4, Targets: refused, the flight unchanged, the next tick clean
+ok
+test strips::gate_h::gate_h_5_a_flight_resumes_from_json_to_the_bit ... item 5: 1094 bytes of JSON at tick 600, t = 10.000000000000073 s
+ok
+test strips::gate_h::gate_h_6_the_trimmed_start_is_settled ... item 6: residual 9.867e-7 in 3 iterations; one tick moved the memory by 1.176e-10 m/s
+ok
+test strips::gate_h::gate_h_8_a_scripted_flight_is_deterministic ... item 8: 1200 ticks each; first difference at None
+ok
+test strips::gate_u::u1_the_solves_converge_at_rest_with_the_propeller_turning ... ok
+test strips::gate_v::gate_v_1_the_profile_is_accepted ... ok
+test strips::gate_w::gate_w_item_1_zero_thrust_is_step_2 ... item 1, thrust 0: 8882c178b000d84d0819156ca5d8add1fccb3f65709e4a695fb193006d4f509e
+item 1, thrust -500: 8882c178b000d84d0819156ca5d8add1fccb3f65709e4a695fb193006d4f509e
+ok
+test strips::gate_w::gate_w_item_4_symmetry_with_thrust ... item 4, B at 12, 6, 6, thrust 800 N, Lagged, 93 cases: worst 4.16e-17, 1.39e-17, 4.44e-16, 5.31e-17, 2.22e-16, 1.21e-17
+item 4, D at ω 0.2 at 12, 6, 6, thrust 800 N, Lagged, 93 cases: worst 4.16e-17, 1.39e-17, 3.33e-16, 5.55e-17, 1.67e-16, 6.94e-18
+item 4, B at 16, 8, 8, thrust 800 N, Lagged, 93 cases: worst 4.16e-17, 2.08e-17, 2.22e-16, 8.28e-17, 2.22e-16, 1.30e-17
+item 4, D at ω 0.2 at 16, 8, 8, thrust 800 N, Lagged, 93 cases: worst 5.55e-17, 2.08e-17, 4.44e-16, 5.82e-17, 2.22e-16, 9.42e-18
+item 4, B at 32, 16, 16, thrust 800 N, Lagged, 93 cases: worst 9.02e-17, 1.65e-17, 6.66e-16, 1.11e-16, 3.33e-16, 1.39e-17
+item 4, D at ω 0.2 at 32, 16, 16, thrust 800 N, Lagged, 93 cases: worst 1.39e-16, 2.78e-17, 5.55e-16, 5.64e-17, 3.33e-16, 1.13e-17
+ok
+test strips::gate_w::gate_w_item_5_finiteness_with_thrust ... item 5: static thrust 2237.194 N, 2600 evaluations, 0 failures
+ok
+test strips::gate_w::gate_w_item_6_determinism_with_thrust_and_memory ... ok
+test strips::profile_runs::flaps_f1_to_f3_the_profile_s_flaps_order_as_flaps_must ... B: CL_max, flaps 0: +1.544364
+B: CL_max, flaps 10: +1.555576
+B: CL_max, flaps 30: +1.589270
+B: warning onset 1 g speed, flaps 0, m/s: +29.963059
+B: warning onset 1 g speed, flaps 30, m/s: +29.393966
+B: ΔCL at α 0 for flaps 10: +0.190845
+B: ΔCL at α 0 for flaps 30: +0.435514
+ok
+test strips::profile_runs::gate_e_the_profile_is_deterministic_continuous_near_the_ground_and_one_way ... ground: across 1.5 b, the largest change over ±1e-9 b is 4.537e-12
+ground: across 2 b, the largest change over ±1e-9 b is 0.000e0
+ground: across the floor's start, the largest change over ±1e-9 b is 4.240e-10
+ground: the wing at α 6°, h/b 0.1: CL 0.77771 (free 0.75094), induced drag 0.01034 (free 0.02177)
+ground: across 1.5 b, the largest change over ±1e-9 b is 4.827e-12
+ground: across 2 b, the largest change over ±1e-9 b is 0.000e0
+ground: across the floor's start, the largest change over ±1e-9 b is 4.505e-10
+ground: the wing at α 6°, h/b 0.1: CL 0.76998 (free 0.74008), induced drag 0.01078 (free 0.02277)
+ok
+test strips::profile_runs::slice_gate_3_the_profile_is_symmetric ... gate 3, B at 12, 6, 6, 93 cases: CX 2.08e-17, CY 1.39e-17, CZ 3.33e-16, Cl 6.94e-17, Cm 1.11e-16, Cn 2.13e-17
+gate 3, D at ω 0.2 at 12, 6, 6, 93 cases: CX 2.78e-17, CY 2.48e-17, CZ 3.33e-16, Cl 6.13e-17, Cm 5.55e-17, Cn 7.32e-18
+gate 3, B at 16, 8, 8, 93 cases: CX 8.33e-17, CY 1.39e-17, CZ 5.55e-16, Cl 9.71e-17, Cm 8.33e-17, Cn 1.39e-17
+gate 3, D at ω 0.2 at 16, 8, 8, 93 cases: CX 2.78e-17, CY 1.78e-17, CZ 3.33e-16, Cl 1.10e-16, Cm 1.11e-16, Cn 6.06e-18
+gate 3, B at 32, 16, 16, 93 cases: CX 4.16e-17, CY 3.18e-17, CZ 6.66e-16, Cl 9.71e-17, Cm 2.22e-16, Cn 1.73e-17
+gate 3, D at ω 0.2 at 32, 16, 16, 93 cases: CX 2.78e-17, CY 2.78e-17, CZ 4.44e-16, Cl 7.63e-17, Cm 8.33e-17, Cn 2.50e-17
+ok
+test strips::profile_runs::slice_gate_4_the_profile_converges ... gate 4, B: 93 cases attached, 0 past stall
+  attached, 16 vs 32, worst in % of G: CX 0.79% (α 0°, q̂ -0.02); CY 1.18% (α 0°, β -10°); CZ 1.63% (α -4°); Cl 0.77% (α 0°, p̂ 0.05); Cm 1.61% (α 0°, trim -1); Cn 1.30% (α 0°, β -10°)
+  attached, 12 vs 32, worst in % of G: CX 1.91% (α 0°, aileron -20°); CY 2.02% (α 0°, r̂ -0.05); CZ 2.60% (α -4°); Cl 1.20% (α 0°, p̂ -0.05); Cm 2.72% (α 4°, flaps 10°); Cn 2.24% (α 0°, r̂ -0.05)
+  past stall, 16 vs 32, worst in % of G (reported): CX 0.00% (); CY 0.00% (); CZ 0.00% (); Cl 0.00% (); Cm 0.00% (); Cn 0.00% ()
+  past stall over 5% of G (reported, not gated): none
+  the dropped wake (amendment 6): |d_s| / |V_s| at most 6.365e-2, |V_s| changed at most 6.365e-2
+gate 4, D at ω 0.2: 93 cases attached, 0 past stall
+  attached, 16 vs 32, worst in % of G: CX 0.79% (α 0°, q̂ -0.02); CY 1.17% (α 0°, β 10°); CZ 1.68% (α -4°); Cl 0.79% (α 0°, p̂ 0.05); Cm 1.44% (α 0°, trim -1); Cn 1.29% (α 0°, β 10°)
+  attached, 12 vs 32, worst in % of G: CX 1.85% (α 0°, aileron 20°); CY 1.90% (α 0°, β 10°); CZ 2.69% (α -4°); Cl 1.25% (α 0°, p̂ 0.05); Cm 2.38% (α -4°, flaps 30°); Cn 2.08% (α 0°, β 10°)
+  past stall, 16 vs 32, worst in % of G (reported): CX 0.00% (); CY 0.00% (); CZ 0.00% (); Cl 0.00% (); Cm 0.00% (); Cn 0.00% ()
+  past stall over 5% of G (reported, not gated): none
+  the dropped wake (amendment 6): |d_s| / |V_s| at most 6.674e-2, |V_s| changed at most 6.674e-2
+ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 670 filtered out; finished in 9.97s
+
+# exit 0, end 2026-12-27T08:44:58Z

@@ -1,5 +1,6 @@
 use crate::*;
 use crate::{
+    airside::{Airside, FoundBuildings, airside},
     lamps::place_lamps,
     roads::{Bridge, DECK_DEPTH_M, DECK_LIFT_M, DECK_RAISED_M, place_roads},
     trees::place_trees,
@@ -108,6 +109,13 @@ pub(crate) fn facade(height: f64, footprint_m2: f64, house: bool, seed: u64) -> 
         PUNCHED
     }
 }
+/// A terminal's share of the night windows' full light: halls lit all night, behind glass. An
+/// estimate.
+const TERMINAL_WINDOWS: f32 = 1.0;
+/// A hangar's ribbed metal where no colour is mapped: whites and greys, one of them blue. Its facade
+/// is `SPARSE` with no share of light, which the shader draws without windows (`RIB_M`). Estimates.
+const HANGAR_PALETTE: [[f32; 3]; 4] =
+    [[0.55, 0.55, 0.54], [0.42, 0.43, 0.43], [0.30, 0.32, 0.34], [0.36, 0.41, 0.47]];
 /// A building vertex's fourth albedo channel: its facade in the top two bits, the share of the
 /// night windows' light in the six below.
 fn facade_and_share(facade: u8, share: f32) -> f32 {
@@ -267,7 +275,13 @@ const BOX_TRIANGLES: usize = 12;
 /// biggest roofs' dressing while it fits, short of `MAX_TILE_TRIANGLES` by room for the water,
 /// bridges and piers that follow the buildings. Downtown Boston's densest tile is 104 000
 /// triangles before any dressing.
-const DRESSED_TRIANGLES: usize = MAX_TILE_TRIANGLES - 8_192;
+const DRESSED_TRIANGLES: usize = BUILDING_TRIANGLES;
+/// What a tile's buildings may keep of it: short of `MAX_TILE_TRIANGLES` by room for the water,
+/// bridges and piers that follow them (docs/design/m8-full-tiles.md).
+const BUILDING_TRIANGLES: usize = MAX_TILE_TRIANGLES - 8_192;
+/// How many tiles' worth of triangles, corners and checks a tile's buildings may take before the
+/// smallest are dropped: the fullest tile seen needs twice the triangles.
+const BUILT_TILES: usize = 4;
 
 /// One face of a pitched roof: three points in the tile's units with their heights above the
 /// foundation, metres, and a point on the eaves' level inside the wing it covers, which it faces
@@ -288,13 +302,61 @@ struct Pitched {
     colour: [f32; 3],
 }
 
-/// A stable hash of `seed` and `salt`, 0 to 1: SplitMix64's step and finalizer.
-fn unit_hash(seed: u64, salt: u64) -> f64 {
+/// A stable hash of `seed` and `salt`: SplitMix64's step and finalizer.
+fn mixed(seed: u64, salt: u64) -> u64 {
     let mut h = seed.wrapping_add((salt + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
     h = (h ^ (h >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     h = (h ^ (h >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    h ^= h >> 31;
-    (h >> 11) as f64 / (1_u64 << 53) as f64
+    h ^ (h >> 31)
+}
+
+/// `mixed`, 0 to 1.
+fn unit_hash(seed: u64, salt: u64) -> f64 {
+    (mixed(seed, salt) >> 11) as f64 / (1_u64 << 53) as f64
+}
+
+/// How near a tile's edge a building's corner lies for the tile beyond to have it too, in 4096ths of a
+/// tile: both carry a building 64 past their edges and cut it off there.
+const SHARED_UNITS: i64 = 60;
+/// How closely the middle of a building's cut is told where it has no such corner, in the same units.
+const CUT_UNITS: i64 = 64;
+
+/// The number a building goes by for its looks where an edge of its tile cuts it, the same in the tile
+/// beyond: from the corner farthest west (then north) of those near every edge that cuts it, by its place
+/// on the whole map. Its feature's id and its place in it are each tile's own
+/// (docs/design/m8-cut-buildings.md).
+pub(crate) fn cut_seed(key: TileKey, exterior: &[Point], extent: u32) -> Option<u64> {
+    let e = i64::from(extent);
+    let origin = [i64::from(key.x) * e, i64::from(key.y) * e];
+    let place = |p: &Point| [origin[0] + i64::from(p.x), origin[1] + i64::from(p.y)];
+    let past = |axis: usize, line: i64| move |p: &Point| place(p)[axis] >= line;
+    let lines: Vec<(usize, i64)> = [(0, 0), (0, e), (1, 0), (1, e)]
+        .map(|(axis, side)| (axis, origin[axis] + side))
+        .into_iter()
+        .filter(|&(axis, line)| {
+            exterior.iter().any(past(axis, line)) && !exterior.iter().all(past(axis, line))
+        })
+        .collect();
+    let &(axis, line) = lines.first()?;
+    // The map's east edge is its west one.
+    let round = |x: i64| x.rem_euclid(e << key.z) as u64;
+    let near =
+        |p: &[i64; 2]| lines.iter().all(|&(axis, line)| (p[axis] - line).abs() * 4096 < SHARED_UNITS * e);
+    if let Some([x, y]) = exterior.iter().map(place).filter(near).min() {
+        return Some(mixed(mixed(round(x), 0) ^ y as u64, 1));
+    }
+    let (mut first, mut last) = (f64::INFINITY, f64::NEG_INFINITY);
+    for (p, q) in exterior.iter().zip(exterior.iter().cycle().skip(1)) {
+        let (p, q) = (place(p), place(q));
+        if (p[axis] >= line) != (q[axis] >= line) {
+            let t = (line - p[axis]) as f64 / (q[axis] - p[axis]) as f64;
+            let at = p[1 - axis] as f64 + t * (q[1 - axis] - p[1 - axis]) as f64;
+            (first, last) = (first.min(at), last.max(at));
+        }
+    }
+    let middle = ((first + last) / 2.0 * 4096.0 / (CUT_UNITS * e) as f64).floor() as i64;
+    let line = if axis == 0 { round(line) } else { line as u64 };
+    Some(mixed(mixed(line, 2 + axis as u64) ^ middle as u64, 1))
 }
 
 /// A four-cornered wing turned to start along a long side, with its length and width.
@@ -617,9 +679,14 @@ pub struct BuildingMesh {
     /// The neighbouring tiles its bridges' decks and its sea's surf looked to, there or not: the
     /// tile is to be built again when one of them arrives or changes.
     pub neighbours: Vec<TileKey>,
+    /// Its airport buildings as they were told from the tiles at hand: the tile is to be built again when
+    /// its neighbours tell them otherwise.
+    pub(crate) airside: FoundBuildings,
     /// Its drawn water, surf left out, for the terrain to hold its ground under
     /// (vfs-world's `water_floors`).
     pub floors: Vec<vfs_world::water_floors::FloorTriangle>,
+    /// The most triangles it may take at this point of its building.
+    pub(crate) room: usize,
     pub build_micros: u64,
 }
 impl BuildingMesh {
@@ -924,6 +991,11 @@ impl Budget {
             touching: false,
         }
     }
+    /// A z14 tile's buildings', which are all built before the smallest are dropped.
+    fn buildings() -> Self {
+        let tile = Self::tile();
+        Self { vertices: BUILT_TILES * tile.vertices, tests: BUILT_TILES * tile.tests, ..tile }
+    }
     fn test(&mut self, n: usize) -> Result<()> {
         self.tests = self.tests.checked_sub(n).ok_or(SceneryError::Limit("topology work"))?;
         Ok(())
@@ -968,7 +1040,7 @@ fn topology(p: &Polygon, budget: &mut Budget) -> Result<Topology> {
     // Which rings each vertex is on, where rings may touch: a vertex two share lies on both, so
     // its place inside or out is on the line and says nothing.
     let mut on_rings: BTreeMap<(i32, i32), usize> = BTreeMap::new();
-    if budget.touching {
+    if budget.touching && rings.len() > 1 {
         let n: usize = rings.iter().map(Vec::len).sum();
         budget.test(n)?;
         for ring in &rings {
@@ -1015,8 +1087,9 @@ fn topology(p: &Polygon, budget: &mut Budget) -> Result<Topology> {
     }
     let flat: Vec<f64> = points.iter().flat_map(|p| [f64::from(p.x), f64::from(p.y)]).collect();
     let triangles = earcutr::earcut(&flat, &holes, 2).map_err(|_| SceneryError::Invalid("triangulation"))?;
-    // Rings that touch share a vertex earcut merges, and the count is fewer; the area and the
-    // triangles' places below still hold them to the polygon.
+    // Rings that touch share a vertex earcut merges, and one in line with two others can be left
+    // out, so the count is fewer; the area and the triangles' places below still hold them to the
+    // polygon.
     if triangles.len() % 3 != 0
         || (!budget.touching && triangles.len() / 3 != points.len() + 2 * holes.len() - 2)
     {
@@ -1156,7 +1229,7 @@ fn emit(
         if geometric.dot(normal) < 0.0 {
             t.swap(1, 2);
         }
-        if mesh.vertices.len() / 3 >= MAX_TILE_TRIANGLES {
+        if mesh.vertices.len() / 3 >= mesh.room {
             return Err(SceneryError::Limit("tile triangles"));
         }
         for v in t {
@@ -1949,6 +2022,84 @@ pub fn build_scenery(
     build_scenery_at(tile, neighbours, surface, exclusions, Detail::Near)
 }
 
+/// A building part's vertices in its tile's mesh, before they are sorted.
+struct Span {
+    at: std::ops::Range<usize>,
+    /// Whether it casts a shadow in the coarse cascades.
+    coarse: bool,
+    /// The ground it stands on, an airport building's the whole's (airside.rs).
+    ground_m2: f64,
+    /// Whether an edge of its tile cuts it.
+    cut: bool,
+    /// Its outline's box, west, north, east and south, as shares of the tile.
+    bounds: [f64; 4],
+    parapet: bool,
+    /// Its boxes of plant.
+    plant: usize,
+    pitched: bool,
+}
+
+/// How much each of a tile's building parts counts: the ground it stands on times the height of its
+/// top. A part that another stands on counts at least as that one, or a tower could outlast its
+/// podium: one whose box the other's middle is in, and that starts lower. One that an edge of the tile
+/// cuts counts for more than any other, or half of it would be left in the next tile
+/// (docs/design/m8-cut-buildings.md).
+fn sizes(spans: &[Span], parts: &[BuildingPart]) -> Vec<f64> {
+    let size = |(s, p): (&Span, &BuildingPart)| if s.cut { f64::INFINITY } else { s.ground_m2 * p.height };
+    let mut sizes: Vec<f64> = spans.iter().zip(parts).map(size).collect();
+    // From the highest start down, so that what a part passes on already holds what stands on it.
+    let mut raised: Vec<usize> = (0..parts.len()).filter(|&i| parts[i].min_height > 0.0).collect();
+    raised.sort_by(|&a, &b| parts[b].min_height.total_cmp(&parts[a].min_height));
+    for above in raised {
+        let (top, whole) = (&parts[above], sizes[above]);
+        let [x0, y0, x1, y1] = spans[above].bounds;
+        let (x, y) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        for ((size, span), part) in sizes.iter_mut().zip(spans).zip(parts) {
+            let [x0, y0, x1, y1] = span.bounds;
+            if part.min_height < top.min_height && (x0..=x1).contains(&x) && (y0..=y1).contains(&y) {
+                *size = size.max(whole);
+            }
+        }
+    }
+    sizes
+}
+
+/// Where a tile's buildings come to more than `BUILDING_TRIANGLES`, the smallest are dropped until
+/// they don't. Taken in the map's order, the last didn't fit whatever they were: a third to a half
+/// of the ground built on in the fullest tiles by Los Angeles and Haneda, and all their water and
+/// bridges (docs/design/m8-full-tiles.md).
+fn drop_the_smallest(mesh: &mut BuildingMesh, spans: &mut Vec<Span>) {
+    let mut over = (mesh.vertices.len() / 3).saturating_sub(BUILDING_TRIANGLES);
+    if over == 0 {
+        return;
+    }
+    let (size, starts) = (sizes(spans, &mesh.parts), |i: usize| mesh.parts[i].min_height);
+    let mut by_size: Vec<usize> = (0..spans.len()).collect();
+    // Of two alike, what stands on the other goes first.
+    by_size
+        .sort_by(|&a, &b| size[a].total_cmp(&size[b]).then(starts(b).total_cmp(&starts(a))).then(b.cmp(&a)));
+    let mut dropped = vec![false; spans.len()];
+    for i in by_size {
+        if over == 0 {
+            break;
+        }
+        dropped[i] = true;
+        over = over.saturating_sub(spans[i].at.len() / 3);
+        mesh.stats.limited += 1;
+    }
+    let mut kept = Vec::with_capacity(3 * BUILDING_TRIANGLES);
+    for ((span, part), _) in spans.iter_mut().zip(&mut mesh.parts).zip(&dropped).filter(|(_, d)| !**d) {
+        let first = kept.len();
+        kept.extend_from_slice(&mesh.vertices[span.at.clone()]);
+        (span.at, part.first_index) = (first..kept.len(), first);
+    }
+    mesh.vertices = kept;
+    let mut gone = dropped.iter();
+    spans.retain(|_| gone.next() != Some(&true));
+    let mut gone = dropped.iter();
+    mesh.parts.retain(|_| gone.next() != Some(&true));
+}
+
 /// Like [`build_scenery`], at `detail`.
 pub fn build_scenery_at(
     tile: &VectorTile,
@@ -1987,7 +2138,9 @@ pub fn build_scenery_at(
         road_stats: RoadStats::default(),
         stamp: SurfaceStamp::new(surface, Dependencies::default()),
         neighbours: Vec::new(),
+        airside: FoundBuildings::new(),
         floors: Vec::new(),
+        room: MAX_TILE_TRIANGLES,
         build_micros: 0,
     };
     let active_exclusions: Vec<&ExclusionPolygon> = if exclusions.is_empty() {
@@ -1997,14 +2150,17 @@ pub fn build_scenery_at(
     } else {
         Vec::new()
     };
-    let mut budget = Budget::tile();
+    let mut budget = Budget::buildings();
     let mut targets = Dependencies::default();
     // No roof is dressed far off, so its scan of the tile's footprints is skipped (Antigravity's
     // note).
     let dressed_roofs = if far { BTreeSet::new() } else { dressed_roofs(tile) };
-    // Each emitted building part's `(start, end, coarse_caster)` element range, for partitioning
-    // tall buildings ahead of low ones after the loop.
-    let mut building_spans: Vec<(usize, usize, bool)> = Vec::new();
+    let airside = airside(tile, neighbours);
+    mesh.airside.clone_from(&airside);
+    // Each emitted building part's range, for dropping the smallest where they don't all fit, and for
+    // partitioning tall buildings ahead of low ones after the loop.
+    let mut building_spans: Vec<Span> = Vec::new();
+    mesh.room = BUILT_TILES * MAX_TILE_TRIANGLES;
     for (index, feature) in tile.buildings.iter().enumerate() {
         if feature.attributes.hide_3d == Some(true) {
             mesh.stats.hidden += 1;
@@ -2018,10 +2174,15 @@ pub fn build_scenery_at(
             mesh.stats.invalid += 1;
             continue;
         };
-        let before = mesh.parts.len();
         for (part, polygon) in polygons.iter().enumerate() {
             let result = (|| -> Result<()> {
-                let Topology { rings, points, triangles } = topology(polygon, &mut budget)?;
+                // A courtyard's corner may touch a wall, or lie in line with two others: 40 of the 41
+                // buildings refused round sixteen airports, a concourse at Denver among them
+                // (docs/design/m8-refused-outlines.md).
+                budget.touching = true;
+                let outline = topology(polygon, &mut budget);
+                budget.touching = false;
+                let Topology { rings, points, triangles } = outline?;
                 let bound = i64::from(feature.extent) * 16;
                 if polygon
                     .exterior
@@ -2086,6 +2247,13 @@ pub fn build_scenery_at(
                     .filter(|h| h.is_finite() && *h > 0.0)
                     .unwrap_or(default)
                     .min(1000.0);
+                let airside = airside.get(&(index, part)).copied();
+                let height = airside.map_or(height, |found| found.kind.height(height, found.area_m2));
+                // An airport building's looks go by the whole's first piece, whichever tile this one is in.
+                let (id, first_part) = airside
+                    .map_or((feature.id.unwrap_or(u64::from(feature.ordinal)), part), |found| found.first);
+                let ground_m2 = airside.map_or(area_m2, |found| found.area_m2);
+                let airside = airside.map(|found| found.kind);
                 if minimum >= height {
                     return Err(SceneryError::Invalid("minimum height above roof"));
                 }
@@ -2093,25 +2261,37 @@ pub fn build_scenery_at(
                     mesh.stats.far_skipped += 1;
                     return Ok(());
                 }
-                let seed = feature.id.unwrap_or(u64::from(feature.ordinal)) ^ ((part as u64) << 48);
-                let pitched = pitched_roof(&rings, scale, area_m2, minimum, height, seed);
+                let across = cut_seed(tile.key, &polygon.exterior, feature.extent);
+                let cut = across.filter(|_| airside.is_none());
+                let id = cut.unwrap_or(id);
+                let seed = cut.unwrap_or(id ^ ((first_part as u64) << 48));
+                let pitched =
+                    pitched_roof(&rings, scale, area_m2, minimum, height, seed).filter(|_| airside.is_none());
                 let house = pitched.is_some();
                 // Far off, a house's roof is flat, halfway up its pitched one, in its roofing's
                 // colour.
                 let far_roof = pitched.as_ref().filter(|_| far).map(|p| ((p.eave + height) / 2.0, p.colour));
                 let pitched = pitched.filter(|_| !far);
                 let height_drawn = far_roof.map_or(height, |r| r.0);
-                let windows = facade_and_share(
-                    facade(height - minimum, area_m2, house, seed),
-                    window_share(height - minimum, area_m2),
-                );
+                let windows = match airside {
+                    Some(Airside::Terminal) => facade_and_share(CURTAIN, TERMINAL_WINDOWS),
+                    Some(Airside::Hangar) => facade_and_share(SPARSE, 0.0),
+                    None => facade_and_share(
+                        facade(height - minimum, area_m2, house, seed),
+                        window_share(height - minimum, area_m2),
+                    ),
+                };
                 // A house with no mapped colour is sided, lighter than the masonry palette.
                 let colour = match (house, &feature.attributes.colour) {
+                    (false, None) if airside == Some(Airside::Hangar) => {
+                        HANGAR_PALETTE[(unit_hash(seed, 4) * HANGAR_PALETTE.len() as f64) as usize
+                            % HANGAR_PALETTE.len()]
+                    }
                     (true, None) => {
                         HOUSE_PALETTE
                             [(unit_hash(seed, 4) * HOUSE_PALETTE.len() as f64) as usize % HOUSE_PALETTE.len()]
                     }
-                    _ => albedo(&feature.attributes, feature.id.unwrap_or(u64::from(feature.ordinal))),
+                    _ => albedo(&feature.attributes, id),
                 };
                 // The walls stand to the eaves under a pitched roof.
                 let top = pitched.as_ref().map_or(height_drawn, |p| p.eave);
@@ -2323,7 +2503,22 @@ pub fn build_scenery_at(
                 }
                 let end = mesh.vertices.len();
                 if end > first {
-                    building_spans.push((first, end, casts_coarse_shadow(height, area_m2)));
+                    building_spans.push(Span {
+                        at: first..end,
+                        coarse: casts_coarse_shadow(height, area_m2),
+                        ground_m2,
+                        cut: across.is_some(),
+                        bounds: rings[0].iter().fold(
+                            [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+                            |[x0, y0, x1, y1], p| {
+                                let [x, y] = [p.x, p.y].map(|v| f64::from(v) / f64::from(feature.extent));
+                                [x0.min(x), y0.min(y), x1.max(x), y1.max(y)]
+                            },
+                        ),
+                        parapet: dressed,
+                        plant: boxes,
+                        pitched: pitched.is_some(),
+                    });
                     mesh.parts.push(BuildingPart {
                         feature_id: feature.id,
                         ordinal: feature.ordinal,
@@ -2337,10 +2532,6 @@ pub fn build_scenery_at(
                         wall_triangles: walls,
                         plant_triangles: plant,
                     });
-                    mesh.stats.parapets += usize::from(dressed);
-                    mesh.stats.plant += boxes;
-                    mesh.stats.polygons += 1;
-                    mesh.stats.pitched += usize::from(pitched.is_some());
                 }
                 Ok(())
             })();
@@ -2350,9 +2541,17 @@ pub fn build_scenery_at(
                 Err(_) => mesh.stats.invalid += 1,
             }
         }
-        if mesh.parts.len() > before {
-            mesh.stats.buildings += 1;
-        }
+    }
+    drop_the_smallest(&mut mesh, &mut building_spans);
+    // The piers and water have a tile's own.
+    let mut budget = Budget::tile();
+    mesh.room = MAX_TILE_TRIANGLES;
+    mesh.stats.buildings = mesh.parts.chunk_by(|a, b| a.ordinal == b.ordinal).count();
+    mesh.stats.polygons = mesh.parts.len();
+    for span in &building_spans {
+        mesh.stats.parapets += usize::from(span.parapet);
+        mesh.stats.plant += span.plant;
+        mesh.stats.pitched += usize::from(span.pitched);
     }
     // Tall buildings first, then lower buildings (with bridges and piers following before
     // `water_first`), so coarse shadow cascades draw `0..low_first` with zero extra GPU memory.
@@ -2360,17 +2559,17 @@ pub fn build_scenery_at(
     debug_assert_eq!(
         building_spans
             .iter()
-            .try_fold(0_usize, |cursor, &(start, end, _)| (start == cursor && end >= start).then_some(end)),
+            .try_fold(0_usize, |cursor, s| (s.at.start == cursor && !s.at.is_empty()).then_some(s.at.end)),
         Some(mesh.vertices.len()),
         "building_spans must tile 0..mesh.vertices.len() without gaps or overlaps"
     );
-    let tall_elements: usize = building_spans.iter().filter(|s| s.2).map(|s| s.1 - s.0).sum();
+    let tall_elements: usize = building_spans.iter().filter(|s| s.coarse).map(|s| s.at.len()).sum();
     if tall_elements > 0 && tall_elements < mesh.vertices.len() {
         let mut tall = Vec::with_capacity(mesh.vertices.len());
         let mut low = Vec::with_capacity(mesh.vertices.len() - tall_elements);
-        for (part, &(start, end, is_tall)) in mesh.parts.iter_mut().zip(&building_spans) {
-            let slice = &mesh.vertices[start..end];
-            if is_tall {
+        for (part, span) in mesh.parts.iter_mut().zip(&building_spans) {
+            let slice = &mesh.vertices[span.at.clone()];
+            if span.coarse {
                 part.first_index = tall.len();
                 tall.extend_from_slice(slice);
             } else {
@@ -2620,7 +2819,9 @@ pub fn build_far_sea(
         // The sea's level needs the geoid alone, no elevation.
         stamp: SurfaceStamp::new(surface, Dependencies::default()),
         neighbours: Vec::new(),
+        airside: FoundBuildings::new(),
         floors: Vec::new(),
+        room: MAX_TILE_TRIANGLES,
         build_micros: 0,
     };
     let cells = 1_u32 << (VECTOR_ZOOM - FAR_SEA_ZOOM);
@@ -2805,7 +3006,7 @@ fn sea_piece(
         if geometric.dot(t[0].1) < 0.0 {
             t.swap(1, 2);
         }
-        if mesh.vertices.len() / 3 >= MAX_TILE_TRIANGLES {
+        if mesh.vertices.len() / 3 >= mesh.room {
             return Err(SceneryError::Limit("tile triangles"));
         }
         for (world, normal) in t {

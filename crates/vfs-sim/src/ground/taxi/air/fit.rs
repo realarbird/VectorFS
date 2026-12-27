@@ -54,11 +54,14 @@ pub(in super::super) struct Overlay {
     friction: Option<f64>,
     /// Without the second profile revision's four tables, for gate GF3: its recorded run is older.
     before_revision_2: bool,
+    /// Its wheels: the strips' own, or the version that a test names.
+    pub(super) wear: Wear,
 }
 
 impl Overlay {
     fn new(air: &Values, p: &[f64]) -> Self {
-        Self { air: *air, rolling: p[0], brake_nm: p[1], friction: None, before_revision_2: false }
+        let (rolling, brake_nm) = (p[0], p[1]);
+        Self { air: *air, rolling, brake_nm, friction: None, before_revision_2: false, wear: worn }
     }
 
     pub(super) fn at_the_estimates() -> Self {
@@ -285,14 +288,14 @@ fn parameter_file(commit: &str, run: &str, air_sha256: &str, bounds: &[Bounded; 
 
 /// Gate GF3: at the estimates, each of the 11 rolls is the ground harness's reported run's, to its
 /// last printed digit. The run is older than the second profile revision, so its four tables are left
-/// out.
+/// out, and older than version 2 of the airplane, so it's on version 1's wheels.
 #[test]
 fn gf3_the_rolls_are_the_reported_run_s() {
     let reported = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../docs/design/m7-calibration-runs/23-ground-rows-revision.txt"
     ));
-    let overlay = Overlay { before_revision_2: true, ..Overlay::at_the_estimates() };
+    let overlay = Overlay { before_revision_2: true, wear: version_1, ..Overlay::at_the_estimates() };
     let rolls = predict(overlay, optimizer::threads()).expect("they roll");
     for (row, r) in rows().iter().zip(&rolls) {
         let (flight, source) = row.source.split_once(", ").expect("its flight and its source");
@@ -475,14 +478,26 @@ fn json(x: &impl serde::Serialize) -> String {
 
 /// Brakes under the propeller's pull don't hold the airplane, and the row fails by name. Brakes past
 /// what the pavement holds slide the main tires, and the flight counts it; the trainer's don't reach
-/// it.
+/// it. On version 2 the nose wheel is down first in this script, so the brakes are on before the mains
+/// touch: SC3's counts (docs/design/m7-calibration-ground-fit-run.md), a tire locked from its touchdown
+/// and the trainer's own brakes.
 #[test]
 fn the_flights_report_brakes_that_do_not_hold_and_tires_that_slide() {
     let rows = rows();
-    let on = |brake_nm: f64| Overlay { brake_nm, ..Overlay::at_the_estimates() };
-    let [weak, strong, own] = std::thread::scope(|scope| {
-        [(&rows[0], 120.0), (&rows[5], 3000.0), (&rows[5], 230.0)]
-            .map(|(row, brake)| scope.spawn(move || roll(row, on(brake))))
+    let flights: [(usize, f64, Wear); 5] = [
+        (0, 120.0, worn),
+        (5, 3000.0, version_1),
+        (5, 230.0, version_1),
+        (5, 3000.0, version_2),
+        (5, 230.0, version_2),
+    ];
+    let [weak, strong, own, locked, second] = std::thread::scope(|scope| {
+        flights
+            .map(|(row, brake_nm, wear)| {
+                let overlay = Overlay { brake_nm, wear, ..Overlay::at_the_estimates() };
+                let row = &rows[row];
+                scope.spawn(move || roll(row, overlay))
+            })
             .map(|flight| flight.join().expect("a flight"))
     });
     let weak = weak.expect_err("120 N m can't hold full throttle");
@@ -491,6 +506,46 @@ fn the_flights_report_brakes_that_do_not_hold_and_tires_that_slide() {
     eprintln!("sliding substeps: {} at 3,000 N m, {} at 230", strong.slides.substeps, own.slides.substeps);
     assert!(strong.slides.substeps > 100 && strong.slides.largest_normal_n > 1000.0, "{strong:?}");
     assert!(own.slides.substeps < strong.slides.substeps / 10, "{own:?}");
+    let counts = |r: Result<Rolled, String>| {
+        let slides = r.expect("it lands").slides;
+        [slides.before, slides.substeps]
+    };
+    assert_eq!([counts(locked), counts(second)], [[2989, 0], [13, 192]]);
+}
+
+/// SC2: in every substep of a landing, a main tire at its sliding limit is in exactly one of its two
+/// counts, the one before it has rolled freely or the one after. Counted here from the limits alone.
+#[test]
+fn sc2_every_sliding_substep_is_in_one_count() {
+    for brake_nm in [230.0, 3000.0] {
+        let overlay = Overlay { brake_nm, ..Overlay::at_the_estimates() };
+        let mut run = landing_start(Field::default(), On::Overlay(overlay)).expect("the start");
+        run.substeps = Some(vec![]);
+        let slides = fly_landing(&mut run).expect("it lands").slides;
+        let all = run.substeps.take().expect("the substeps");
+        // Whether each main is loaded, and whether it's at its limit.
+        let state = |i: usize| -> Vec<(bool, bool)> {
+            let of = |(d, l): &(Diagnostics, [WheelLimit; 3])| {
+                let (n, along, across) = (l[i].normal_impulse_ns, d.impulses[3 * i], d.impulses[3 * i + 1]);
+                let held = (along * along + across * across).sqrt() < 0.999_999_999 * l[i].kinetic_mu * n;
+                (n > 0.0, n > 0.0 && !held)
+            };
+            all.iter().map(of).collect()
+        };
+        let mains = [state(1), state(2)];
+        let rolls = mains.each_ref().map(|m| m.iter().position(|s| *s == (true, false)).unwrap_or(m.len()));
+        for (k, (m, rolls)) in mains.iter().zip(rolls).enumerate() {
+            let at_it = |s: &[(bool, bool)]| s.iter().filter(|s| s.1).count();
+            assert_eq!(slides.mains[k], [at_it(&m[..rolls]), at_it(&m[rolls..])], "{brake_nm} N m, main {k}");
+            assert_eq!(slides.mains[k].iter().sum::<usize>(), at_it(m), "{brake_nm} N m, main {k}");
+        }
+        let either = |after: bool| {
+            let at = |t: usize| (0..2).any(|k| mains[k][t].1 && (t >= rolls[k]) == after);
+            (0..all.len()).filter(|t| at(*t)).count()
+        };
+        assert_eq!([slides.before, slides.substeps], [either(false), either(true)], "{brake_nm} N m");
+        assert!(slides.before > 0, "{brake_nm} N m: a spin-up at least");
+    }
 }
 
 /// The amendment's table and its two changes to the algorithm. G2's lower bound carries the thrust's
@@ -552,6 +607,26 @@ fn the_slides_are_counted_after_the_spin_up() {
     assert_eq!(count(&mut slides, [(0.0, 0.0), (10.0, 5.0), (14.0, 7.5)]), 2);
     assert_eq!(count(&mut slides, [(99.0, 60.0), (10.0, 1.0), (0.0, 0.0)]), 2);
     assert_eq!(slides.largest_normal_n, 28.0);
+    // Before they had rolled: both in the first substep, and the right in the next two. The nose never.
+    assert_eq!((slides.before, slides.before_normal_n), (2, 20.0));
+    assert_eq!(slides.mains, [[1, 2], [2, 1]]);
+}
+
+/// SC1 (docs/design/m7-calibration-ground-fit-run.md): the slides that the report counts on each row at
+/// the estimates, to the bit, to compare across a change of the counter. Without the handbook's distances.
+#[test]
+#[ignore = "gate SC1's counts on the 11 rows: by hand, in release"]
+fn sc1_the_slides_on_every_row() {
+    for (row, r) in rows().iter().zip(each_roll(Overlay::at_the_estimates(), optimizer::threads())) {
+        let r = r.expect("it rolls");
+        let Slides { substeps, largest_normal_n, .. } = r.slides;
+        println!(
+            "SC1 | {} | rolls {:016x} | {substeps} substeps | {largest_normal_n:?} N, {:016x}",
+            row.source,
+            r.roll_ft.to_bits(),
+            largest_normal_n.to_bits()
+        );
+    }
 }
 
 /// Each line of the report has its own numbers in its own columns.
@@ -567,7 +642,13 @@ fn the_report_s_columns_are_what_they_say() {
                 roll_ft: r.observed_ft + (by + 0.1 * i as f64) * r.u(r.observed_ft),
                 over_50ft_ft: r.over_50ft_ft.map(|o| o + 100.0 * by),
                 release_mps: r.over_50ft_ft.map(|_| 1e-6),
-                slides: Slides { spun_up: [true; 3], substeps: i, largest_normal_n: 100.0 * i as f64 },
+                slides: Slides {
+                    substeps: i,
+                    largest_normal_n: 100.0 * i as f64,
+                    before: 7,
+                    before_normal_n: 7.0,
+                    ..Slides::default()
+                },
             })
             .collect()
     };

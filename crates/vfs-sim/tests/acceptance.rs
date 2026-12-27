@@ -273,7 +273,10 @@ impl Flight {
         Self::trimmed_checked(request).expect("trim_aircraft should succeed")
     }
 
-    /// Parked at the attitude that puts all wheels on the ground, brakes off, throttle closed.
+    /// Parked, brakes off, throttle closed. The pitch was meant to put all wheels on the ground, but
+    /// its sign is wrong: the nose wheel starts 0.22 m up and the mains 0.04 m in. The height is
+    /// right for the other sign. It stays, since this suite's numbers were set on it
+    /// (docs/design/m7-stance-plan.md, "The sign of `on_ground`'s pitch").
     pub fn on_ground(request: GroundRequest) -> Self {
         let aircraft = request.aircraft.unwrap_or_else(poh_aircraft);
         let elevation = request.elevation_m;

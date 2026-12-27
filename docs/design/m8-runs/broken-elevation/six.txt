@@ -1,0 +1,9 @@
+tile	14554-6457	mended 32	served -16968 2	now -0 1	apart [0, 0, 0, 0, 0]	trench [0, 0, 0, 0, 0]
+tile	14554-6460	mended 0	served -2 35	now -2 35	apart [0, 0, 0, 0, 0]	trench [1, 0, 0, 0, 0]
+tile	2801-6548	mended 2	served -944 56	now -8 56	apart [0, 0, 0, 0, 0]	trench [0, 0, 0, 0, 0]
+tile	2802-6549	mended 2	served -419 61	now -273 61	apart [12, 12, 0, 0, 0]	trench [12, 12, 12, 12, 10]
+tile	4832-6164	mended 283	served -23647 9	now -5 9	apart [0, 0, 0, 0, 0]	trench [0, 0, 0, 0, 0]
+tile	4833-6164	mended 0	served -172 8	now -172 8	apart [7, 7, 7, 0, 0]	trench [7, 7, 7, 7, 7]
+tile	4833-6165	mended 170	served -23647 8	now -7965 8	apart [41, 41, 41, 41, 41]	trench [8, 8, 8, 8, 8]
+tile	4834-6165	mended 1591	served -23883 13	now -8274 13	apart [112, 94, 89, 89, 89]	trench [21, 19, 10, 8, 6]
+ALL	68 tiles read, 6 changed by the mend

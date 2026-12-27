@@ -1,0 +1,18 @@
+{
+  "counts": {
+    "left out: no runway within 1 km": 4971,
+    "left out: something for tourists": 29,
+    "lit": 602,
+    "not lit": 148,
+    "the map doesn't say if it's lit": 5681
+  },
+  "design": "docs/design/m8-real-windsocks.md",
+  "license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "query": "[out:json][timeout:200];node[aeroway=windsock];out;",
+  "the map's time": "2026-12-26T17:48:01Z",
+  "windsocks": 6431,
+  "windsocks.csv.gz": {
+    "bytes": 101232,
+    "sha256": "ac901e3eb268765aa3d2ddd49a2398b60bed84cd2acf7a2a5700c8bf4874a410"
+  }
+}

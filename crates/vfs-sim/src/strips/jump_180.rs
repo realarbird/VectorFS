@@ -1,8 +1,9 @@
 //! The solver's jump as a surface's air comes from behind and crosses 180° (docs/design/m7-jump-at-180.md):
 //! run 189's map of it for the whole airplane, runs 190 and 191 on the live airplane, run 192's wakes,
 //! run 194's controls in a tailwind and run 196's settled stand, and the trial of the two repairs, A and B.
-//! By hand but for the unit tests, and test-only.
+//! A is the solver's own now (`faded_past_90`). By hand but for the unit tests, and test-only.
 use std::cell::RefCell;
+use std::hint::black_box;
 
 use vfs_core::flight_model::{StripAerodynamicsDefinition, StripAerodynamicsState, StripControl};
 use vfs_core::math::{DEG, Vec3, add, cross, dot, norm, scale, smoothstep, sub};
@@ -22,7 +23,7 @@ use super::geometry::{FIN, Prepared, TAIL, WING, prepare};
 use super::ground_pauses::stood;
 use super::live::Admit;
 use super::report4::attitude;
-use super::solve::flow;
+use super::solve::{faded_past_90, flow};
 use crate::aerodynamics::mass_properties;
 use crate::aircraft::{trainer_m7_ground_wind, trainer_with_systems};
 use crate::engine::SimulationEngine;
@@ -289,12 +290,18 @@ fn the_jump_at_180_on_the_wheels() {
     in_order(cases.len(), threads(), |i| on_the_wheels(cases[i])).iter().for_each(|l| println!("{l}"));
 }
 
-/// The repairs on trial: what the limits on a strip's line do where its oncoming air is past 90°
-/// (docs/design/m7-jump-at-180.md, "A and B, exactly").
+/// What the limits on a strip's line do where its oncoming air is past 90° (docs/design/m7-jump-at-180.md,
+/// "A and B, exactly"): the solver's own, or one of the ways it was tried against.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Past90 {
-    Today,
-    /// A: both times |sin| of the angle to this power, A's own being 2.
+    /// The solver's own: repair A, `faded_past_90`.
+    Own,
+    /// The solver's own, with A worked out once more: what gate J6 takes for A's cost. A test build works A out
+    /// first whatever the way is, so `Before` has paid for it too.
+    Again,
+    /// The solver before A, whole all the way round.
+    Before,
+    /// Both times |sin| of the angle to this power, by the platform's sine. 2 is A as runs 198 to 268 flew it.
     Faded(i32),
     /// B: over to the section's own c_l, by smoothstep from 90° to this angle, °.
     Table(f64),
@@ -302,38 +309,48 @@ pub(crate) enum Past90 {
     Nothing,
 }
 
-const A: Past90 = Past90::Faded(2);
+const A: Past90 = Past90::Own;
+const LIBM: Past90 = Past90::Faded(2);
 const B: Past90 = Past90::Table(135.0);
 
 impl Past90 {
-    /// The least and the greatest c_l at the oncoming angle `alpha`, from today's and the section's `own`.
-    pub(crate) fn limits(self, alpha: f64, today: [f64; 2], own: impl Fn() -> f64) -> [f64; 2] {
+    /// The least and the greatest c_l at the oncoming angle `alpha`, from the `whole` ones, the solver's
+    /// `own` past 90° and the section's c_l.
+    pub(crate) fn limits(
+        self,
+        alpha: f64,
+        whole: [f64; 2],
+        own: [f64; 2],
+        section: impl Fn() -> f64,
+    ) -> [f64; 2] {
         let quarter = 90.0 * DEG;
-        if alpha.abs() <= quarter {
-            return today;
-        }
         match self {
-            Self::Today => today,
+            // The solver's own at every angle, so that a gate sees it if it moves anything in front of 90°.
+            Self::Own => own,
+            Self::Again => faded_past_90(black_box(alpha), black_box(whole)),
+            _ if alpha.abs() <= quarter => whole,
+            Self::Before => whole,
             Self::Nothing => [0.0; 2],
-            Self::Faded(power) => today.map(|c| c * alpha.sin().abs().powi(power)),
+            Self::Faded(power) => whole.map(|c| c * alpha.sin().abs().powi(power)),
             Self::Table(end) => {
-                let (own, t) = (own(), smoothstep(quarter, end * DEG, alpha.abs()));
-                today.map(|c| (1.0 - t) * c + t * own)
+                let (cl, t) = (section(), smoothstep(quarter, end * DEG, alpha.abs()));
+                whole.map(|c| (1.0 - t) * c + t * cl)
             }
         }
     }
 }
 
-/// The way this process's gates run, by `VFS_PAST_90`: today's without it, so that every gate runs as
-/// it is on a repair, on whatever threads it uses.
+/// The way this process's gates run, by `VFS_PAST_90`: the solver's own without it, so that every gate runs
+/// as it is on another, on whatever threads it uses.
 pub(crate) fn chosen() -> Past90 {
     static CHOSEN: std::sync::OnceLock<Past90> = std::sync::OnceLock::new();
     *CHOSEN.get_or_init(|| match std::env::var("VFS_PAST_90").as_deref() {
-        Err(_) => Past90::Today,
-        Ok("A") => A,
+        Err(_) | Ok("A") => Past90::Own,
+        Ok("before") => Past90::Before,
+        Ok("libm") => LIBM,
         Ok("B") => B,
         Ok("section") => Past90::Nothing,
-        Ok(other) => panic!("VFS_PAST_90 is A, B or section, not {other}"),
+        Ok(other) => panic!("VFS_PAST_90 is A, before, libm, B or section, not {other}"),
     })
 }
 
@@ -343,26 +360,60 @@ fn by(past_90: Past90) -> Settings {
     Settings { section: super::section::SectionSettings { past_90, ..s.section }, ..s }
 }
 
-/// Up to 90° the limits are today's; at 180° the two sides agree; B's meet from its end on.
+/// Up to 90° the limits are whole; at 180° the two sides agree; B's meet from its end on.
 #[test]
 fn the_repairs_limits_are_the_note_s() {
-    let (today, own) = ([-1.07, 1.56], |a: f64| -(2.0 * (180.0 * DEG - a.abs())).sin() * a.signum());
-    for way in [A, B, Past90::Table(120.0), Past90::Table(150.0)] {
-        for a in [0.0, 30.0, 90.0, -90.0] {
-            assert_eq!(way.limits(a * DEG, today, || own(a * DEG)), today, "{way:?} at {a}°");
+    let (whole, cl) = ([-1.07, 1.56], |a: f64| -(2.0 * (180.0 * DEG - a.abs())).sin() * a.signum());
+    let of = |way: Past90, a: f64| {
+        way.limits(a * DEG, whole, faded_past_90(a * DEG, whole), || cl(a * DEG)).map(f64::to_bits)
+    };
+    for way in [Past90::Own, Past90::Again, LIBM, B, Past90::Table(120.0), Past90::Table(150.0)] {
+        for a in (-90..=90).map(f64::from) {
+            assert_eq!(of(way, a), whole.map(f64::to_bits), "{way:?} at {a}°");
         }
-        let at = |a: f64| way.limits(a * DEG, today, || own(a * DEG));
-        let near = at(90.0 + 1e-6).iter().zip(today).all(|(x, y)| (x - y).abs() < 1e-6);
+        let at = |a: f64| of(way, a).map(f64::from_bits);
+        let near = at(90.0 + 1e-6).iter().zip(whole).all(|(x, y)| (x - y).abs() < 1e-6);
         assert!(near, "{way:?} just past 90°");
         for k in 0..2 {
             assert!((at(180.0)[k] - at(-180.0)[k]).abs() < 1e-12 && at(180.0)[k].abs() < 1e-12);
             assert!(at(100.0)[0] <= at(100.0)[1]);
         }
     }
-    let half = A.limits(135.0 * DEG, today, || unreachable!());
+    let half = faded_past_90(-135.0 * DEG, whole);
     assert!((half[0] + 0.535).abs() < 1e-12 && (half[1] - 0.78).abs() < 1e-12);
-    let [low, high] = B.limits(150.0 * DEG, today, || own(150.0 * DEG));
-    assert!(low == high && low == own(150.0 * DEG));
+    let [low, high] = of(B, 150.0).map(f64::from_bits);
+    assert!(low == high && low == cl(150.0 * DEG));
+    assert_eq!(of(Past90::Before, 179.0), whole.map(f64::to_bits));
+}
+
+/// The solver has it: as the air goes from just under straight behind to just over, the force hardly
+/// changes. Before A it jumped.
+#[test]
+fn the_force_doesn_t_jump_as_the_air_from_behind_crosses() {
+    let (h, env) = (the_harness(), at_the_ground());
+    let still = input(&h, &env, &parked(&h, &env, 0.0, 0.0, 0.0));
+    let force = |s: &Settings, alpha: f64| {
+        let (sin, cos) = (alpha * DEG).sin_cos();
+        let velocity = scale([cos, 0.0, sin], 25.0 * KT);
+        let at = Input { velocity, point: [0.0; 3], rates: [0.0; 3], thrust_n: 0.0, ground: None, ..still };
+        try_evaluate_with(&h.p, s, &at, Downwash::Instant, &mut h.scratch()).expect("it solves").force
+    };
+    let step = |s: &Settings| norm(sub(force(s, 179.99), force(s, 180.01)));
+    let (own, before) = (step(&Settings::bounded()), step(&by(Past90::Before)));
+    assert!(own < LEAST && before > 10.0 * LEAST, "{own} N with the solver's own, {before} N before it");
+}
+
+/// Gate J1's states: gate W's first item's cases with two thrusts, then the grid at the controls' stops.
+fn j1_s_states(h: &Harness) -> Vec<Input> {
+    let cases = super::cases::gate_4().into_iter().filter(|c| c.height.is_none());
+    let mut inputs: Vec<Input> = cases
+        .flat_map(|c| {
+            let at = super::cases::input(&h.p, &c);
+            [0.0, -500.0].map(|thrust_n| Input { thrust_n, ..at })
+        })
+        .collect();
+    inputs.extend(super::diagnostic::at_the_stops().iter().map(|pt| super::diagnostic::input(&h.p, pt)));
+    inputs
 }
 
 /// Gate J1, but for P1 to P8's states: over gate W's first item's cases and the grid at the controls'
@@ -371,15 +422,8 @@ fn the_repairs_limits_are_the_note_s() {
 #[ignore = "gate J1, 21,952 states and gate W's cases, two ways: by hand, in release"]
 fn gate_j1_nothing_in_front_moves() {
     let h = the_harness();
-    let cases = super::cases::gate_4().into_iter().filter(|c| c.height.is_none());
-    let mut inputs: Vec<Input> = cases
-        .flat_map(|c| {
-            let at = super::cases::input(&h.p, &c);
-            [0.0, -500.0].map(|thrust_n| Input { thrust_n, ..at })
-        })
-        .collect();
-    let gate_w = inputs.len();
-    inputs.extend(super::diagnostic::at_the_stops().iter().map(|pt| super::diagnostic::input(&h.p, pt)));
+    let inputs = j1_s_states(&h);
+    let gate_w = inputs.len() - super::diagnostic::at_the_stops().len();
     for (name, way) in [("A", A), ("B", B)] {
         let (mut scratch, mut count, mut moved) = (h.scratch(), [0; 2], [0; 2]);
         for (k, at) in inputs.iter().enumerate() {
@@ -394,7 +438,7 @@ fn gate_j1_nothing_in_front_moves() {
                 });
                 (bits, angles.all(|a| a <= 90.0 * DEG))
             };
-            let ((today, ahead), (now, _)) = (run(Past90::Today), run(way));
+            let ((today, ahead), (now, _)) = (run(Past90::Before), run(way));
             let past = usize::from(!ahead);
             count[past] += 1;
             moved[past] += usize::from(today != now);
@@ -412,6 +456,36 @@ fn gate_j1_nothing_in_front_moves() {
     }
 }
 
+/// In how many of J1's states with a strip past 90° the platform's sine and the solver's own give other
+/// bits, and by how much of the state's largest force and moment.
+#[test]
+#[ignore = "repair A by two sines on gate J1's states, a report: by hand, in release"]
+fn the_two_sines_on_j1_s_states() {
+    let h = the_harness();
+    let (mut scratch, mut moved, mut most, mut past) = (h.scratch(), 0, [0.0_f64; 2], 0);
+    for at in j1_s_states(&h) {
+        let mut run = |way: Past90| {
+            let out = try_evaluate_with(&h.p, &by(way), &at, Downwash::Instant, &mut scratch);
+            let Output { force, moment, .. } = out.expect("it solves");
+            [force, moment]
+        };
+        let (before, own, libm) = (run(Past90::Before), run(A), run(LIBM));
+        past += usize::from(before != own);
+        moved += usize::from(own != libm);
+        for k in 0..2 {
+            let largest = own[k].iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+            for (a, b) in own[k].iter().zip(libm[k]) {
+                most[k] = most[k].max((a - b).abs() / largest.max(1.0));
+            }
+        }
+    }
+    println!(
+        "{past} states move under A; {moved} of them have other bits by the platform's sine, by {:.1e} of the \
+         force and {:.1e} of the moment at most",
+        most[0], most[1]
+    );
+}
+
 /// Gate J3's map, −8 to +6° at 25 kt, on this process's way.
 #[test]
 #[ignore = "gate J3's map, and J5's on today's way: by hand, in release"]
@@ -421,8 +495,8 @@ fn gate_j3_no_steps() {
     assert_eq!(steps, 0, "J3 fails");
 }
 
-/// Gate J6: the evaluator's cost, today's and each repair's in alternating blocks, on the cost's sets and
-/// on the parked airplane's states in winds from behind.
+/// Gate J6: the evaluator's cost with and without each repair in alternating blocks, on the cost's sets and
+/// on the parked airplane's states in winds from behind. A's is the solver's own against A worked out twice.
 #[test]
 #[ignore = "gate J6, the repairs' cost: by hand, in release, alone on the machine"]
 fn gate_j6_the_cost() {
@@ -438,9 +512,9 @@ fn gate_j6_the_cost() {
     let mut all: Vec<(&str, Vec<Input>)> = sets().map(|(name, cases)| (name, of(cases))).into();
     all.push(("parked, from behind", behind.collect()));
     let mut failures = vec![];
-    for (name, way) in [("A", A), ("B", B)] {
+    for (name, without, way) in [("A", A, Past90::Again), ("B", Past90::Before, B)] {
         for (set, inputs) in &all {
-            let [today, now] = interleaved(&h.p, &by(Past90::Today), &by(way), inputs, EVALUATIONS);
+            let [today, now] = interleaved(&h.p, &by(without), &by(way), inputs, EVALUATIONS);
             let more = |k: usize| 100.0 * (now.time_us[k] / today.time_us[k] - 1.0);
             println!(
                 "J6, {name}, {set}: median {:.2} against {:.2} µs ({:+.1}%), 99th percentile {:.2} against {:.2} ({:+.1}%)",
@@ -465,7 +539,7 @@ fn gate_j6_the_cost() {
 fn the_wake_past_90_under_the_repairs() {
     let h = the_harness();
     let ways = [
-        ("today's", Past90::Today),
+        ("before", Past90::Before),
         ("A", A),
         ("B", B),
         ("B to 120°", Past90::Table(120.0)),
@@ -528,7 +602,7 @@ fn the_roll_downwind() {
 fn a_surface_against_its_section_past_90() {
     let (h, env) = (the_harness(), at_the_ground());
     let still = input(&h, &env, &parked(&h, &env, 0.0, 0.0, 0.0));
-    let ways = [("today's", Past90::Today), ("A", A), ("B", B), ("the section", Past90::Nothing)];
+    let ways = [("before", Past90::Before), ("A", A), ("B", B), ("the section", Past90::Nothing)];
     println!("the force along the normal over the section's; the surface's own flow, m/s, + where it adds");
     for (kind, name) in [(TAIL, "the tail"), (WING, "the wing")] {
         for alpha in [30.0, 60.0, 100.0, 120.0, 135.0, 150.0, 165.0] {
@@ -567,7 +641,7 @@ fn a_surface_against_its_section_past_90() {
 /// How run 192 gives the wing its circulation.
 #[derive(Clone, Copy, PartialEq)]
 enum Way {
-    Today,
+    Before,
     /// A: both limits times cos² (α − 90°) past 90°.
     Faded,
     None,
@@ -652,17 +726,17 @@ fn the_wake_past_90() {
     for (name, at) in &the_ten(&h) {
         let mut scratch = h.scratch();
         let solve = |wake: Downwash, scratch: &mut Scratch| {
-            try_evaluate_with(&h.p, &Settings::bounded(), at, wake, scratch).expect("it solves");
+            try_evaluate_with(&h.p, &by(Past90::Before), at, wake, scratch).expect("it solves");
         };
         solve(Downwash::Instant, &mut scratch);
         let own = scratch.work[WING].gamma.clone();
-        let again = circulation(&h, &scratch, Way::Today);
+        let again = circulation(&h, &scratch, Way::Before);
         let largest = own.iter().fold(0.0, |m: f64, g| m.max(g.abs()));
         let off = own.iter().zip(&again).fold(0.0, |m: f64, (a, b)| m.max((a - b).abs()));
         assert!(off <= 1e-9 * largest, "{name}: the test's solve is {off} from the solver's, of {largest}");
         println!("{name}");
         for (label, way) in
-            [("today's", Way::Today), ("A's", Way::Faded), ("none", Way::None), ("B's", Way::Table)]
+            [("before", Way::Before), ("A's", Way::Faded), ("none", Way::None), ("B's", Way::Table)]
         {
             let mut look = h.scratch();
             solve(Downwash::Instant, &mut look);

@@ -73,14 +73,13 @@ pub fn check(world: &mut World, runway_id: &str, aircraft: &AircraftDefinition) 
         runway.displaced.unwrap_or(0.0) + ((lat - threshold.lat) * north).hypot((lon - threshold.lon) * east);
     let mut bare = SurfaceSnapshot::clone(&surface);
     bare.set_runways(&[])?;
-    let wheels = under_the_wheels(&parked, aircraft);
     let heights = Heights {
         contact: contact(&surface, lat, lon)?,
         drawn: drawn(&surface, lat, lon)?,
         runway: runway.elevation + (runway.end_elevation - runway.elevation) * along / runway.length,
-        wheels,
+        wheels: under_the_wheels(&parked, aircraft),
         tiles: bare.sample(lat, lon).height_msl,
-        altimeter: altimeter(&surface, &parked, aircraft)? - (parked.altitude_msl - wheels),
+        altimeter: altimeter(&surface, &parked, aircraft)?,
     };
     agree(&heights).with_context(named)?;
     let Heights { contact: touched, drawn: shown, runway: line, wheels, tiles, altimeter } = heights;
@@ -105,23 +104,6 @@ pub fn check(world: &mut World, runway_id: &str, aircraft: &AircraftDefinition) 
     Ok(Some(found))
 }
 
-/// What the altimeter of an airplane stood at `parked` reads on a standard day, set to its pressure.
-fn altimeter(
-    surface: &Arc<SurfaceSnapshot>,
-    parked: &InitialCondition,
-    aircraft: &AircraftDefinition,
-) -> Result<f64> {
-    let environment = EnvironmentSnapshot {
-        terrain: surface.clone(),
-        weather: Weather::default(),
-        utc: 0.0,
-        turbulence_seed: 0,
-    };
-    let cold = SystemsInitialCondition::ColdAndDark;
-    let engine = SimulationEngine::new_with_systems(environment, parked, aircraft.clone(), cold)?;
-    Ok(engine.snapshot()?.sensors.altitude_indicated)
-}
-
 /// The height of the ground that an airplane started at `parked` stands on, by its own height and pitch:
 /// the mean under its wheels by their struts' stiffness, once they've sunk under its weight. Level, it's
 /// its lowest wheel's height, since nothing is on its struts yet.
@@ -140,6 +122,25 @@ fn under_the_wheels(parked: &InitialCondition, aircraft: &AircraftDefinition) ->
     }
     let weight = mass.mass * normal_gravity(parked.lat, parked.altitude_msl);
     parked.altitude_msl + (weight - reach) / stiffness
+}
+
+/// What the altimeter of an airplane stood at `parked` reads on a standard day, set to its pressure, less its
+/// own height over the ground under its wheels.
+fn altimeter(
+    surface: &Arc<SurfaceSnapshot>,
+    parked: &InitialCondition,
+    aircraft: &AircraftDefinition,
+) -> Result<f64> {
+    let environment = EnvironmentSnapshot {
+        terrain: surface.clone(),
+        weather: Weather::default(),
+        utc: 0.0,
+        turbulence_seed: 0,
+    };
+    let cold = SystemsInitialCondition::ColdAndDark;
+    let engine = SimulationEngine::new_with_systems(environment, parked, aircraft.clone(), cold)?;
+    let over = parked.altitude_msl - under_the_wheels(parked, aircraft);
+    Ok(engine.snapshot()?.sensors.altitude_indicated - over)
 }
 
 /// The surface once every elevation tile contact asks for around a place is in it.
@@ -221,6 +222,8 @@ mod tests {
                 let ground = contact(&surface, parked.lat, parked.lon).unwrap();
                 let off = under_the_wheels(&parked, &aircraft) - ground;
                 assert!(off.abs() < 0.005, "{} {}: {off}", airport.icao, runway.id);
+                let reads = altimeter(&Arc::new(surface.clone()), &parked, &aircraft).unwrap();
+                assert!((reads - ground).abs() < AGREE_M, "{} {}: {reads}", airport.icao, runway.id);
                 // Started 8 cm high, it reads 8 cm high.
                 parked.altitude_msl += 0.08;
                 let high = under_the_wheels(&parked, &aircraft) - ground - off;

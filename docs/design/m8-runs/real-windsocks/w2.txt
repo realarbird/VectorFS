@@ -1,0 +1,4 @@
+socks.py 6431 and 10 for tourists; the file 6431 | only in socks.py set() | only in the file set()
+in order, none twice True
+places the same True
+airports with one (its nearest) 4274

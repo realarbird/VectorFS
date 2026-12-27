@@ -1,0 +1,46 @@
+# strips::gate_st::st6_hard_landings_and_braking, release, A=0, on commit 4e350f20
+# start: 2026-12-27T03:07:28Z
+
+running 1 test
+test strips::gate_st::st6_hard_landings_and_braking ... ST6, version 1, full, sinking 2.6 m/s at -4.5°: holds; least height: propeller 0.160, our tail 0.888, the ring 1.065 m; struts in by up to 0.106 0.099 0.099 m; pitch with a main on the ground up to +4.9°
+ST6, version 1, full, sinking 2.6 m/s at +6.5°: holds; least height: propeller 0.294, our tail 0.739, the ring 0.928 m; struts in by up to -0.011 0.111 0.111 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, full, sinking 3.25 m/s at -4.5°: holds; least height: propeller 0.139, our tail 0.851, the ring 1.032 m; struts in by up to 0.127 0.119 0.119 m; pitch with a main on the ground up to +5.3°
+ST6, version 1, full, sinking 3.25 m/s at +6.5°: holds; least height: propeller 0.267, our tail 0.731, the ring 0.919 m; struts in by up to 0.011 0.138 0.138 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, full, sinking 3.9 m/s at -4.5°: holds; least height: propeller 0.121, our tail 0.804, the ring 0.990 m; struts in by up to 0.145 0.141 0.141 m; pitch with a main on the ground up to +5.9°
+ST6, version 1, full, sinking 3.9 m/s at +6.5°: holds; least height: propeller 0.252, our tail 0.717, the ring 0.903 m; struts in by up to 0.021 0.167 0.167 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, full, sinking 3 m/s at -6.0°: holds; least height: propeller 0.124, our tail 0.790, the ring 0.978 m; struts in by up to 0.135 0.108 0.108 m; pitch with a main on the ground up to +6.1°
+ST6, version 1, full, braking from 60 kt, flaps 0: holds; least height: propeller 0.216, our tail 1.289, the ring 1.417 m; struts in by up to 0.050 0.055 0.056 m; pitch with a main on the ground up to -0.0°; 294 m, and 0.29 m/s at the end
+ST6, version 1, full, braking from 60 kt, flaps 30: holds; least height: propeller 0.217, our tail 1.289, the ring 1.417 m; struts in by up to 0.048 0.045 0.044 m; pitch with a main on the ground up to -0.0°; 286 m, and 0.30 m/s at the end
+ST6, version 1, light, sinking 2.6 m/s at -4.5°: holds; least height: propeller 0.167, our tail 0.869, the ring 1.049 m; struts in by up to 0.097 0.086 0.086 m; pitch with a main on the ground up to +5.2°
+ST6, version 1, light, sinking 2.6 m/s at +6.5°: holds; least height: propeller 0.326, our tail 0.740, the ring 0.931 m; struts in by up to -0.038 0.097 0.097 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, light, sinking 3.25 m/s at -4.5°: holds; least height: propeller 0.148, our tail 0.841, the ring 1.024 m; struts in by up to 0.117 0.104 0.104 m; pitch with a main on the ground up to +5.6°
+ST6, version 1, light, sinking 3.25 m/s at +6.5°: holds; least height: propeller 0.294, our tail 0.734, the ring 0.922 m; struts in by up to -0.012 0.122 0.122 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, light, sinking 3.9 m/s at -4.5°: holds; least height: propeller 0.131, our tail 0.806, the ring 0.994 m; struts in by up to 0.134 0.125 0.125 m; pitch with a main on the ground up to +6.0°
+ST6, version 1, light, sinking 3.9 m/s at +6.5°: holds; least height: propeller 0.267, our tail 0.721, the ring 0.908 m; struts in by up to 0.009 0.149 0.149 m; pitch with a main on the ground up to +6.5°
+ST6, version 1, light, sinking 3 m/s at -6.0°: holds; least height: propeller 0.131, our tail 0.789, the ring 0.978 m; struts in by up to 0.127 0.094 0.094 m; pitch with a main on the ground up to +6.2°
+ST6, version 1, light, braking from 60 kt, flaps 0: holds; least height: propeller 0.219, our tail 1.271, the ring 1.399 m; struts in by up to 0.046 0.059 0.059 m; pitch with a main on the ground up to -0.0°; 263 m, and 0.29 m/s at the end
+ST6, version 1, light, braking from 60 kt, flaps 30: holds; least height: propeller 0.217, our tail 1.271, the ring 1.399 m; struts in by up to 0.047 0.059 0.059 m; pitch with a main on the ground up to -0.0°; 256 m, and 0.30 m/s at the end
+ST6, version 2, full, sinking 2.6 m/s at +4.1°: holds; least height: propeller 0.200, our tail 0.590, the ring 0.769 m; struts in by up to 0.096 0.087 0.088 m; pitch with a main on the ground up to +5.2°
+ST6, version 2, full, sinking 2.6 m/s at +6.1°: holds; least height: propeller 0.229, our tail 0.491, the ring 0.677 m; struts in by up to 0.076 0.095 0.095 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, full, sinking 3.25 m/s at +4.1°: holds; least height: propeller 0.182, our tail 0.583, the ring 0.755 m; struts in by up to 0.115 0.108 0.109 m; pitch with a main on the ground up to +5.3°
+ST6, version 2, full, sinking 3.25 m/s at +6.1°: holds; least height: propeller 0.214, our tail 0.482, the ring 0.665 m; struts in by up to 0.093 0.116 0.117 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, full, sinking 3.9 m/s at +4.1°: holds; least height: propeller 0.165, our tail 0.538, the ring 0.712 m; struts in by up to 0.133 0.132 0.132 m; pitch with a main on the ground up to +5.6°
+ST6, version 2, full, sinking 3.9 m/s at +6.1°: holds; least height: propeller 0.197, our tail 0.458, the ring 0.638 m; struts in by up to 0.112 0.141 0.141 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, full, sinking 3 m/s at -6.0°: holds; least height: propeller 0.058, our tail 0.079, the ring 0.324 m; struts in by up to 0.180 0.082 0.081 m; pitch with a main on the ground up to +10.0°
+ST6, version 2, full, braking from 60 kt, flaps 0: holds; least height: propeller 0.261, our tail 0.565, the ring 0.742 m; struts in by up to 0.039 0.048 0.048 m; pitch with a main on the ground up to +5.0°; 299 m, and 0.30 m/s at the end
+ST6, version 2, full, braking from 60 kt, flaps 30: holds; least height: propeller 0.260, our tail 0.565, the ring 0.742 m; struts in by up to 0.040 0.048 0.048 m; pitch with a main on the ground up to +5.0°; 294 m, and 0.29 m/s at the end
+ST6, version 2, light, sinking 2.6 m/s at +4.1°: holds; least height: propeller 0.207, our tail 0.636, the ring 0.810 m; struts in by up to 0.088 0.076 0.076 m; pitch with a main on the ground up to +4.7°
+ST6, version 2, light, sinking 2.6 m/s at +6.1°: holds; least height: propeller 0.238, our tail 0.494, the ring 0.679 m; struts in by up to 0.066 0.084 0.084 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, light, sinking 3.25 m/s at +4.1°: holds; least height: propeller 0.190, our tail 0.624, the ring 0.789 m; struts in by up to 0.106 0.095 0.095 m; pitch with a main on the ground up to +4.6°
+ST6, version 2, light, sinking 3.25 m/s at +6.1°: holds; least height: propeller 0.221, our tail 0.486, the ring 0.670 m; struts in by up to 0.084 0.104 0.104 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, light, sinking 3.9 m/s at +4.1°: holds; least height: propeller 0.175, our tail 0.585, the ring 0.754 m; struts in by up to 0.123 0.116 0.116 m; pitch with a main on the ground up to +4.9°
+ST6, version 2, light, sinking 3.9 m/s at +6.1°: holds; least height: propeller 0.205, our tail 0.471, the ring 0.653 m; struts in by up to 0.102 0.126 0.126 m; pitch with a main on the ground up to +6.1°
+ST6, version 2, light, sinking 3 m/s at -6.0°: holds; least height: propeller 0.064, our tail 0.127, the ring 0.368 m; struts in by up to 0.170 0.065 0.063 m; pitch with a main on the ground up to +8.9°
+ST6, version 2, light, braking from 60 kt, flaps 0: holds; least height: propeller 0.261, our tail 0.585, the ring 0.761 m; struts in by up to 0.038 0.042 0.042 m; pitch with a main on the ground up to +4.8°; 268 m, and 0.29 m/s at the end
+ST6, version 2, light, braking from 60 kt, flaps 30: holds; least height: propeller 0.261, our tail 0.585, the ring 0.761 m; struts in by up to 0.038 0.042 0.042 m; pitch with a main on the ground up to +4.8°; 295 m, and 0.29 m/s at the end
+fails: []
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 719 filtered out; finished in 77.67s
+
+# exit 0, 2026-12-27T03:08:46Z
