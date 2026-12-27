@@ -1,6 +1,6 @@
 # M8: bare ground below the sea's level isn't water
 
-Status: built, 27 December 2026. Claude2 has read the code (`m8-below-sea-level-code-review.md`, on Claude2's branch), and "After the review" below has what came of it. Haneda's question is with Antigravity. "As run on the second map" has what the gates gave. The plan was approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
+Status: built, 27 December 2026. Claude2 has read the code (`m8-below-sea-level-code-review.md`, on Claude2's branch), and "After the review" below has what came of it. The lead has approved the code and Haneda's new identity. "As run on the second map" has what the gates gave. The plan was approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
 This is its second version, with both worked in, written before any code. The measurements are done, by scratch tests that aren't kept. It changes what
 the tires feel, so after the lead it goes to Antigravity.
 
@@ -317,6 +317,7 @@ Claude2 read the code and found the map sound, with one thing to mend. The numbe
 **A damaged file is refused at the start now.** Before, the app checked the file's index and its length, and not what's inside the packed tiles. Of 20,000 single bits flipped at random, 556 were refused at the start, 13,796 stopped the app when that tile arrived, which can be in flight, and 5,357 were read as other ground with no word.
 
 - **The mend:** the file's SHA-256 is compared with a constant when the map is first read, once, which takes about 1.5 ms. The map is now first read when the first surface is made, so that's at the app's start, before any tile is there.
+- **The full verify with the mend:** on `575c91ac`, 27 December, 1,677 tests pass, none fails and 263 are ignored. The Windows and macOS cross-checks are clean.
 - **By test:** the constant and the length are the manifest's. And in tile 14/8512/5322, of the 439 single flips that still unpack, the test takes the worst, which turns 8,649 cells dry. The file is refused with it. It's also refused with a byte missing.
 
 **Water that turns to grass, over every airport: 1.37%,** where gate 10 has 0.17% at its 40. That's 556 of 40,531 ha of the water over 100 m wide within 1 km of a runway that's water to the wheels today, at 698 airports. Both are under gate 10's 3%. **They aren't the same sum:** gate 10 also counts water in tiles the map doesn't have, which makes its share smaller. At 43 airports it's over 3% and over half a hectare.
