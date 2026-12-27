@@ -7,6 +7,16 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 03:50 UTC:** the stance's second version is built and flown in test builds, and the lead's jobs after it are done but for two runs.
+- **The stance** (m7-stance-plan.md, "As flown", runs 259 to 278): ST1, ST2, ST5 to ST8 and ST10 pass. **ST4 fails, and the lead has recorded it so.** The wheels' numbers are final unless Antigravity changes them. It's switched on by `VFS_STANCE=2`, in tests only.
+  - **`Pilot::land` stays as it is,** by the lead's word, and version 2 comes down nose wheel first with it.
+  - **ST3 lacks GG2 and GG3.** They're flying as runs 273 and 272, and 274 (the lib's suite on version 2, a report) follows. Commit each unread, then read it. On version 1 GG3 ends in a failure too (run 166), so compare.
+- **The tailplane** (m7-tail-height.md, run 279, on paper): ours is 0.31 to 0.37 m too low, and it's small for the air fit. **The lead accepted it and lifted the hold on the fit.** The height goes in after the fit, in its own change. Don't look for the incidence's source yet, by the lead's word.
+- **A spin entry without the aileron** (m7-spins-in-the-utility-category.md, "The third set", run 280): with some power, H and R spin in all 24 flights. **Half never stop, and none stops within the handbook's quarter turn.** With the lead.
+- **Checks:** 609 tests of vfs-sim pass at `7ea016b3`, 0 failed; the corpus, clippy and fmt are clean at `6e45dbd6`.
+- **Waiting:** Antigravity's answer on the request (bus `b0b23382`); the black tiles, for the far-north terrain; HH3 and HH4, for Claude3's corrected tests; the user's word on LaGuardia's pictures.
+- Next free number in m7-strip-runs: 281.
+
 **27 December, 02:51 UTC:** the lead's jobs of 26 and 27 December are done. The lead has the next word on four things.
 - **The heading hold's last law** (m7-strip-heading-hold.md, "One more law", runs 256 and 257): the gain is 0.85 at 55 kt and under, 1.4 at 65 and over, a straight line between. **It passes HH2, HH5 with both limits, and HH6.** The law before it (run 242) failed the turn's second limit and isn't taken. HH3 and HH4 wait for Claude3's corrected tests, and HH1 for the day it lands. It's behind a test switch in `autopilot.rs`, `HEADING_GAIN_FALLS`.
 - **The section past 90°** (m7-section-past-90-plan.md, runs 243 to 254): it passes its gates, and **it waits, by the lead's ruling,** because the parked airplane tips over with it in a rough 40 kt from behind. S8 is the new gate. Repair A goes alone, and misses S8 at 150° by 0.8° on today's gear.
