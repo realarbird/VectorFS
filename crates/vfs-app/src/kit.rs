@@ -23,7 +23,7 @@ use vfs_core::math::DEG;
 use vfs_core::types::{TerrainQuality, TerrainSampler};
 use vfs_model::{
     AircraftModelPass, BODY_TO_MODEL_DMAT3, BodyTransform, Emission, GlbAsset, JointValues, ModelController,
-    PartPose, Visibility,
+    ModelSetup, PartPose, Visibility,
 };
 use vfs_render::glam::{DVec3, Vec3};
 use vfs_render::{GeometryPass, Gpu, PassSlot, Renderer};
@@ -275,13 +275,29 @@ pub struct WindowKit {
     kit: Option<AirportKit>,
     /// Whether the flight that's to start still has its Tier 2 fixtures to place.
     to_place: bool,
+    /// What the airplane's model is drawn with, lent to every kit.
+    lent: Option<ModelSetup>,
 }
 
 impl WindowKit {
     /// None yet. It'll be drawn after the passes `renderer` has, and ahead of those it's given next:
-    /// a cockpit's glass has to go over a tower's.
+    /// a cockpit's glass has to go over a tower's. `aircraft` is one of those. Its pipelines are lent
+    /// to every kit: making a set was most of what the frame that starts a flight took
+    /// (docs/design/m8-start-frame.md).
+    pub fn beside(renderer: &mut Renderer, aircraft: &AircraftModelPass) -> Self {
+        Self {
+            slot: renderer.add_slot(),
+            icao: None,
+            kit: None,
+            to_place: false,
+            lent: Some(aircraft.setup()),
+        }
+    }
+
+    /// One that's lent nothing, so each kit makes its own pipelines.
+    #[cfg(test)]
     pub fn new(renderer: &mut Renderer) -> Self {
-        Self { slot: renderer.add_slot(), icao: None, kit: None, to_place: false }
+        Self { slot: renderer.add_slot(), icao: None, kit: None, to_place: false, lent: None }
     }
 
     pub fn kit_mut(&mut self) -> Option<&mut AirportKit> {
@@ -363,8 +379,8 @@ impl WindowKit {
         let mut passes = Vec::new();
         let loaded = layout.and_then(|layout| match (assets, layout) {
             (Some(assets), Some(layout)) => {
-                let view_layout = renderer.view_layout();
-                AirportKit::from_layout_in(gpu, view_layout, assets, layout, |pass| passes.push(pass))
+                let (view_layout, lent) = (renderer.view_layout(), self.lent.as_ref());
+                AirportKit::from_layout_in(gpu, view_layout, lent, assets, layout, |pass| passes.push(pass))
             }
             _ => Ok(None),
         });
@@ -439,7 +455,7 @@ impl AirportKit {
         add_pass: impl FnMut(Box<dyn GeometryPass>),
     ) -> Result<Option<Self>> {
         match chosen_layout(airport, pavement, near, pavement_settled)? {
-            Some(layout) => Self::from_layout_in(gpu, view_layout, assets_root, layout, add_pass),
+            Some(layout) => Self::from_layout_in(gpu, view_layout, None, assets_root, layout, add_pass),
             None => Ok(None),
         }
     }
@@ -453,15 +469,17 @@ impl AirportKit {
         add_pass: impl FnMut(Box<dyn GeometryPass>),
     ) -> Result<Option<Self>> {
         let layout = Layout::kjac()?;
-        Self::from_layout_in(gpu, view_layout, assets_root, layout, add_pass)
+        Self::from_layout_in(gpu, view_layout, None, assets_root, layout, add_pass)
     }
 
     /// Loads any validated schema-1 or schema-2 [`Layout`] from `assets_root`, resolving both
     /// `airports/<ICAO>/kit/*.glb` and `airports/common/kit/*.glb` and soft-failing on missing
-    /// `.glb` files.
+    /// `.glb` files. The models are drawn with `lent`, or with pipelines of the kit's own where
+    /// there's none or it's another renderer's.
     pub fn from_layout_in(
         gpu: &Gpu,
         view_layout: &wgpu::BindGroupLayout,
+        lent: Option<&ModelSetup>,
         assets_root: PathBuf,
         layout: Layout,
         mut add_pass: impl FnMut(Box<dyn GeometryPass>),
@@ -472,9 +490,10 @@ impl AirportKit {
         let mut missing = Vec::new();
         let icao = layout.icao.clone();
         // An airport has the same windsock many times over: a file is read once, and every model is
-        // drawn with the first one's pipelines.
+        // drawn with the pipelines lent, or else the first one's.
         let mut assets: BTreeMap<PathBuf, Arc<GlbAsset>> = BTreeMap::new();
         let mut passes: Vec<AircraftModelPass> = Vec::with_capacity(expected_count);
+        let mut setup = lent.filter(|lent| lent.fits(gpu, view_layout)).cloned();
 
         for spec in &layout.structures {
             let glb_path =
@@ -496,10 +515,12 @@ impl AirportKit {
             };
             let made = asset.and_then(|asset| {
                 assets.insert(glb_path.clone(), Arc::clone(&asset));
-                match passes.first() {
-                    Some(first) => first.another(gpu, asset),
-                    None => AircraftModelPass::try_from_asset(gpu, view_layout, asset),
-                }
+                let pass = match &setup {
+                    Some(setup) => AircraftModelPass::from_setup(gpu, setup.clone(), asset)?,
+                    None => AircraftModelPass::try_from_asset(gpu, view_layout, asset)?,
+                };
+                setup.get_or_insert_with(|| pass.setup());
+                Ok(pass)
             });
             match made {
                 Ok(mut pass) => {
@@ -825,7 +846,7 @@ mod tests {
     use super::*;
     use vfs_airport::place_kjac_kit;
     use vfs_core::types::{TerrainSample, TerrainSurface};
-    use vfs_model::MODEL_TO_BODY_DMAT3;
+    use vfs_model::{MODEL_TO_BODY_DMAT3, pipeline_sets_made};
     use vfs_render::{Capture, Exposure, FrameInputs};
     use vfs_world::airports::find_airport;
 
@@ -1779,6 +1800,200 @@ mod tests {
             // They stand clear of the buildings, and take none away.
             assert!(kit.exclusions(&airport).is_empty());
             assert!(kit.kit.iter().flat_map(|kit| &kit.structures).all(KitStructure::has_windsock));
+        }
+    }
+
+    /// Gates BP2 and BP5 of m8-start-frame.md: with something lent, no kit makes pipelines, whatever
+    /// the airplane's model; with nothing lent, each makes one set, and has all its models too.
+    #[test]
+    fn a_kit_makes_pipelines_only_when_its_lent_none() {
+        let Some(mut capture) = Capture::for_test(64, 64) else { return };
+        let assets = Assets::new("kit-lent");
+        let (kjac, other) = (find_airport("KJAC").unwrap(), plain_airport("TLNT"));
+        let (gpu, renderer) = capture.parts();
+        // The window's stand-in where there's no exterior model.
+        let (aircraft, missing) = crate::model::pass(gpu, renderer.view_layout(), None);
+        assert!(missing.is_some());
+        for (lent, sets) in [(true, 0), (false, 1)] {
+            let mut kit =
+                if lent { WindowKit::beside(renderer, &aircraft) } else { WindowKit::new(renderer) };
+            let mut made = pipeline_sets_made();
+            let mut since = || pipeline_sets_made() - std::mem::replace(&mut made, pipeline_sets_made());
+            for _ in 0..2 {
+                kit.move_to(gpu, renderer, assets.root(), &kjac);
+                assert_eq!((loaded(&kit), since()), (Some(("KJAC", 7)), sets), "lent: {lent}");
+                kit.move_to(gpu, renderer, assets.root(), &other);
+                kit.begin(&other);
+                assert!(kit.place(gpu, renderer, assets.root(), &other, None));
+                assert_eq!((loaded(&kit), since()), (Some(("TLNT", 2)), sets), "lent: {lent}");
+            }
+        }
+    }
+
+    /// Whose pipelines a kit is lent.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Lent {
+        Nothing,
+        /// The airplane's, whose pass is drawn beside the kit, or gone at once.
+        Drawn,
+        Gone,
+        /// Another renderer's on the same graphics instance, or on one of its own.
+        SameInstance,
+        AnotherInstance,
+    }
+
+    /// How many sets of pipelines `airport`'s kit from `assets` makes in a renderer of its own, and its
+    /// frames: of each structure from as many `sides`, `far` metres off, the airplane before it, by day
+    /// and then at night with its lights. As it is, and again with all of it seen as in each of `seen`.
+    fn frames_of_a_kit(
+        assets: &Path,
+        airport: &Airport,
+        lent: Lent,
+        (sides, far): (usize, f64),
+        size: (u32, u32),
+        seen: &[Visibility],
+    ) -> Option<(usize, Vec<Vec<Vec<u8>>>)> {
+        let mut capture = Capture::for_test(size.0, size.1)?;
+        let mut other = (lent == Lent::AnotherInstance).then(|| Capture::for_test(size.0, size.1));
+        let (gpu, renderer) = capture.parts();
+        let exterior = (lent == Lent::Drawn || lent == Lent::Nothing)
+            .then(|| assets.join("trainer180/trainer180_exterior.glb"))
+            .filter(|path| path.exists());
+        let second = (lent == Lent::SameInstance)
+            .then(|| Renderer::new(gpu, vfs_render::CAPTURE_FORMAT, size.0, size.1));
+        let from = match (&second, &mut other) {
+            (Some(second), _) => (gpu, second.view_layout()),
+            (None, Some(other)) => {
+                let (gpu, renderer) = other.as_mut()?.parts();
+                (gpu, renderer.view_layout())
+            }
+            (None, None) => (gpu, renderer.view_layout()),
+        };
+        let (aircraft, _) = crate::model::pass(from.0, from.1, exterior);
+        let mut kit = match lent {
+            Lent::Nothing => WindowKit::new(renderer),
+            _ => WindowKit::beside(renderer, &aircraft),
+        };
+        let beside = aircraft.controller();
+        match lent {
+            Lent::Nothing | Lent::Drawn => renderer.add_pass(Box::new(aircraft)),
+            _ => drop(aircraft),
+        }
+        let made = pipeline_sets_made();
+        kit.move_to(gpu, renderer, Some(assets.to_owned()), airport);
+        kit.begin(airport);
+        kit.place(gpu, renderer, Some(assets.to_owned()), airport, None);
+        let made = pipeline_sets_made() - made;
+        let kit = kit.kit_mut().expect("a kit");
+        let [north, east, down] = ned_basis(airport.lat, airport.lon).map(DVec3::from_array);
+        let up = -down;
+        let day = (up * 0.65 + east * 0.55 - north * 0.52).normalize();
+        let mut frames = |seen: Option<&Visibility>| {
+            let mut frames = Vec::new();
+            for (sun, exposure) in [(day, 10.0), (-up, 0.18 * 8192.0)] {
+                // A new one each time, so a kit hidden before is placed again.
+                let ground = Arc::new(ConstantSampler {
+                    height_ellipsoid: airport.elevation,
+                    quality: TerrainQuality::Dem,
+                });
+                kit.update(airport, ground, sun.to_array(), 210.0, 2.5, true);
+                assert_eq!(kit.placed_count(), kit.loaded_count());
+                for structure in &kit.structures {
+                    if let Some(seen) = seen {
+                        structure.controller.set_visibility(seen.clone());
+                    }
+                }
+                let poses: Vec<_> = kit.structures.iter().map(|s| s.controller.pose()).collect();
+                for (pose, side) in poses.iter().flat_map(|pose| (0..sides).map(move |side| (pose, side))) {
+                    // From before its front first, where a stand-in's one triangle is seen.
+                    let turn = std::f64::consts::TAU * side as f64 / sides as f64;
+                    let around =
+                        pose.body_to_ecef * (MODEL_TO_BODY_DMAT3 * DVec3::new(turn.sin(), 0.0, turn.cos()));
+                    let target = pose.position_ecef + up * (0.05 * far);
+                    let eye = target + (around + up * 0.1) * far;
+                    beside.set_pose(BodyTransform {
+                        position_ecef: pose.position_ecef + around * (0.75 * far) + up * 1.5,
+                        ..*pose
+                    });
+                    let inputs = FrameInputs {
+                        eye_ecef: eye,
+                        forward: (target - eye).normalize().as_vec3(),
+                        up: up.as_vec3(),
+                        fov_y: 45.0_f32.to_radians(),
+                        sun: sun.as_vec3(),
+                        exposure: Exposure::Manual(exposure),
+                        dt: 1.0 / 60.0,
+                    };
+                    capture.renderer_mut().restart();
+                    frames.push((0..3).map(|_| capture.frame(&inputs).expect("a frame")).last().unwrap());
+                }
+            }
+            frames
+        };
+        let shown = std::iter::once(None).chain(seen.iter().map(Some)).map(&mut frames).collect();
+        Some((made, shown))
+    }
+
+    /// Gates BP1, BP3 and BP4 of m8-start-frame.md: a kit looks the same, to the byte, with the
+    /// airplane's pipelines, though the pass that lent them is gone, as with its own. Another
+    /// renderer's it leaves alone.
+    #[test]
+    fn a_kit_looks_the_same_with_pipelines_lent_and_leaves_another_renderers() {
+        let assets = Assets::new("kit-lent-frames");
+        let kjac = find_airport("KJAC").unwrap();
+        let frames = |lent, seen: &[_]| frames_of_a_kit(&assets.0, &kjac, lent, (1, 3.0), (64, 48), seen);
+        let away = Visibility { drawn: false, ..Visibility::default() };
+        let Some((made, own)) = frames(Lent::Nothing, &[away]) else { return };
+        assert_eq!((made, own[0].len()), (1, 14));
+        // By day alone: the stand-ins have no lamps.
+        assert!(own[0].iter().zip(&own[1]).take(7).all(|(own, away)| own != away), "one isn't in view");
+        for (lent, sets) in [(Lent::Gone, 0), (Lent::SameInstance, 1), (Lent::AnotherInstance, 1)] {
+            let (made, with) = frames(lent, &[]).unwrap();
+            assert_eq!(made, sets);
+            assert!(with[0] == own[0], "a kit that made {made} sets looks another way");
+        }
+    }
+
+    /// Gate BP1 with the real models: Jackson Hole's kit, whose terminal, hangar and tower have
+    /// glass, and Amsterdam's fixtures, from four sides by day and at night with their lights, the
+    /// airplane beside each. Prints a sum of each frame, to compare with another build's.
+    #[test]
+    #[ignore = "draws real models, from VFS_ASSETS_OUT"]
+    fn real_kits_look_the_same_with_the_airplanes_pipelines() {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let assets = PathBuf::from(std::env::var("VFS_ASSETS_OUT").unwrap());
+        let seen = [
+            Visibility { drawn: false, ..Visibility::default() },
+            Visibility { glass: false, ..Visibility::default() },
+        ];
+        for (icao, far) in [("KJAC", 60.0), ("EHAM", 25.0)] {
+            let airport = find_airport(icao).unwrap();
+            let frames = |lent, seen: &[_]| {
+                frames_of_a_kit(&assets, &airport, lent, (4, far), (640, 360), seen).unwrap()
+            };
+            let (own_made, own) = frames(Lent::Nothing, &seen);
+            let (made, with) = frames(Lent::Drawn, &[]);
+            assert_eq!((own_made, made), (1, 0));
+            let mut glass = [0; 2];
+            for (n, (own_frame, with)) in own[0].iter().zip(&with[0]).enumerate() {
+                let mut sum = DefaultHasher::new();
+                own_frame.hash(&mut sum);
+                let apart = |other: &[u8]| {
+                    own_frame.chunks(4).zip(other.chunks(4)).filter(|(own, other)| own != other).count()
+                };
+                let [away, panes] = [apart(&own[1][n]), apart(&own[2][n])];
+                let night = n >= own[0].len() / 2;
+                println!(
+                    "FRAME {icao} {n}: {:016x}, the kit is {away} pixels, its glass {panes}",
+                    sum.finish()
+                );
+                if let Ok(dir) = std::env::var("VFS_KIT_FRAMES") {
+                    std::fs::write(format!("{dir}/{icao}-{n}.rgba"), with).unwrap();
+                }
+                assert!(own_frame == with, "{icao} {n} looks another way with the airplane's pipelines");
+                glass[usize::from(night)] += panes;
+            }
+            println!("GLASS {icao}: {} pixels by day, {} at night", glass[0], glass[1]);
         }
     }
 
