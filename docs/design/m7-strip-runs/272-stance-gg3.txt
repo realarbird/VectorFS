@@ -1,0 +1,5 @@
+# strips::gate_gg::gg3_ordinary_taxiing, release, VFS_STANCE=2, on commit a8ad800b
+# start: 2026-12-27T03:41:50Z
+
+running 1 test
+test strips::gate_gg::gg3_ordinary_taxiing ... 
