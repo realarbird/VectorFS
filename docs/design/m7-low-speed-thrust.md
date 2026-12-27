@@ -1,6 +1,6 @@
 # M7 calibration: the propeller's thrust at low speed (proposed 27 December, not coded)
 
-**Status: a proposal by the lead, docs only, for Antigravity's review.** Nothing that would land is coded, and nothing is fitted or changed. Three
+**Status: a proposal by the lead, for Antigravity's review** (bus `87530dc4`). The code is written ahead of it on a branch that isn't pushed (section 7). Nothing is fitted, and nothing lands or is fitted without the review. Three
 throwaway probes were flown for it (section 5), and one of them changed the proposal: the brakes' bound in section 2. No held-out
 row was looked at for it. It uses the training rows, run 31 and two NACA reports.
 
@@ -163,3 +163,23 @@ At 1.55 and 1.9 it went as I expected. G4's estimate, σ and bounds are the ones
    multiplier until the brakes hold, 1.6 at the unbound answer. I prefer H, since it changes nothing that's approved.
 4. **Are the gates enough,** and is the list to fly again the right one?
 5. **The measurement itself** (`b0c0b902`, `the_rolls_before_the_fit`, test-only): is it sound?
+
+## 7. The code, ahead of the review (27 December, 21:20 UTC)
+
+**It's as sections 2 and 3 say, with no choice added** (`local/g4-ahead`, on `b0c0b902`). The propeller's group has a third number, `standing_thrust_factor`,
+which isn't written at 1. So the bytes, digests and recordings of every definition there is stay as they are.
+
+| Gate | So far |
+| --- | --- |
+| **LT1** | The corpus is the same, 8,715 checkpoints. The harness and the app agree on the thrust to 3.8e-15 at 1.4 and 1.9. At 1.4 the airplane does 9.3 m/s after 5 s of its roll, where it did 6.6. **To run:** the replays, the factories' bytes and F2, by a full verify |
+| **LT2** | **Passes.** All 27 conditions of the air fit's rows are the same to the bit at 1 and 1.9. The least J of one at full throttle is 0.4413, at sea level and −20 °C. The static RPM's row, at 0, reads only the power |
+| **LT3** | **Passes** |
+| **LT4** | GF6 passes with three numbers: 4.25% of 10 allowed. GF4, GF5 and GF7 are running on two known answers, one of them with the brakes at their least |
+| **LT5** | **Passes.** One ulp more is checked and prepared again, and a recording with it is refused |
+| **LT6** | **Passes.** Of the air the file has the SHA-256 and none of the nine numbers |
+| T8, slow | Pass: the taxi, the take-off and the landing are the same with nothing kept |
+
+**0.4413 is under the 0.4538 of run 34,** which flew nine climbs of the rows. It's still over 0.42.
+
+**Planted bugs, 13, all caught:** the cached model, the harness, the app, the overlay and the model's digest each leaving it out; its bounds unchecked; written at 1 too; the
+curve ending at 0.45; the curve straight; the brakes' bound without G4; G4 told as if H were held; the prior's row counted among the rolls; and G2 over its bound not a finding.
