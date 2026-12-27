@@ -19,6 +19,7 @@ use vfs_sim::trim::InitialCondition;
 use vfs_sim::validation::checked_autopilot;
 use vfs_world::stations::table::{LocalizerKind, Volume};
 
+use crate::autopilot::Edit;
 use crate::flight::{self, Model};
 
 use super::*;
@@ -28,8 +29,8 @@ mod let_go;
 
 const MODELS: [Model; 2] = [Model::Systems, Model::M7GroundWind];
 
-/// A flight with its panel, looked at once a frame in the window's order: the snapshot is taken, then what
-/// the last frame asked for is sent, then the look asks for more.
+/// A flight with its panel, looked at once a frame in the window's order: the snapshot, the look, and then
+/// what's asked for is sent, the overlay's edits last.
 struct Flown {
     e: SimulationEngine,
     aircraft: AircraftDefinition,
@@ -39,12 +40,21 @@ struct Flown {
     /// What the panel asked for, and the ticks flown when it took effect.
     sent: Vec<(u32, Press)>,
     /// What's sent and hasn't taken effect, and the tick before which it does.
-    due: VecDeque<(u32, Press)>,
+    due: VecDeque<(u32, Sent)>,
+    /// The overlay's copy of the command, and the simulation's sequence when that was last edited.
+    overlay: (AutopilotCommand, u64),
     /// How many ticks late it does.
     late: u32,
     /// Ticks to a frame, and the frames so far.
     rate: f64,
     frames: u32,
+}
+
+/// What the window sends the flight.
+#[derive(Clone, Copy)]
+enum Sent {
+    Press(Press),
+    Edit(Edit),
 }
 
 /// `ahead` along `course` from `place` and `right` of it, metres over the Earth's own surface.
@@ -111,6 +121,7 @@ impl Flown {
         };
         // With the autopilot on.
         let shown = e.snapshot().unwrap();
+        let overlay = (shown.autopilot, 0);
         Self {
             e,
             aircraft,
@@ -119,6 +130,7 @@ impl Flown {
             shown,
             sent: vec![],
             due: VecDeque::new(),
+            overlay,
             late: 0,
             rate: 2.0,
             frames: 0,
@@ -135,33 +147,49 @@ impl Flown {
         self.panel.presses.extend(asked);
     }
 
-    fn look(&mut self, dt: f64) {
+    /// The pilot presses one of the autopilot's buttons, and the simulation has it at once.
+    fn button(&mut self, press: Press) {
+        self.panel.courses.pressed(press);
+        self.ask(press);
+    }
+
+    fn look(&mut self, dt: f64) -> Vec<Press> {
         let systems = self.shown.systems.as_ref().unwrap();
         let power = PanelPower::of_systems(systems, self.aircraft.systems.as_ref()).unwrap();
-        self.panel.couple(&self.shown, &self.avionics, power, dt);
+        self.panel.couple(&self.shown, &self.avionics, power, dt)
     }
 
     fn step(&mut self, ticks: usize) {
         for _ in 0..ticks {
-            while let Some((_, press)) = self.due.pop_front_if(|(tick, _)| *tick <= self.e.ticks()) {
-                self.sent.push((self.e.ticks(), press));
-                self.ask(press);
+            while let Some((_, sent)) = self.due.pop_front_if(|(tick, _)| *tick <= self.e.ticks()) {
+                match sent {
+                    Sent::Press(press) => {
+                        self.sent.push((self.e.ticks(), press));
+                        self.ask(press);
+                    }
+                    Sent::Edit(edit) => {
+                        self.e.ap = checked_autopilot(&edit.on(self.e.ap, &self.shown)).unwrap();
+                    }
+                }
             }
             self.shown = self.e.step().unwrap();
             assert!(!self.shown.paused, "{:?}", self.e.pause_reason);
         }
     }
 
-    /// Sends what was asked for by the last frame, and looks, `dt` seconds after the last look.
-    fn send_and_look(&mut self, dt: f64) {
+    /// Looks, `dt` seconds after the last look, and sends what's asked for.
+    fn look_and_send(&mut self, dt: f64) {
         let at = self.e.ticks() + self.late;
-        self.due.extend(self.panel.presses.drain(..).map(|press| (at, press)));
-        self.look(dt);
+        let asked = self.look(dt);
+        self.due.extend(asked.into_iter().map(|press| (at, Sent::Press(press))));
+        if self.shown.sequence > self.overlay.1 + crate::dev::AUTOPILOT_SETTLE_TICKS {
+            self.overlay.0 = self.shown.autopilot;
+        }
     }
 
     /// Begins a frame, at 60 a second unless `rate` says otherwise: how many ticks are flown in it.
     fn begin(&mut self) -> usize {
-        self.send_and_look(self.rate * PHYSICS_DT);
+        self.look_and_send(self.rate * PHYSICS_DT);
         let until = |frames: u32| (f64::from(frames) * self.rate) as usize;
         self.frames += 1;
         until(self.frames) - until(self.frames - 1)
@@ -169,6 +197,22 @@ impl Flown {
 
     fn frame(&mut self) {
         let ticks = self.begin();
+        self.step(ticks);
+    }
+
+    /// Edits the overlay's copy, as it's laid out after the look, and sends that at once.
+    fn edit(&mut self, edit: impl FnOnce(&mut AutopilotCommand)) {
+        let was = self.overlay.0;
+        edit(&mut self.overlay.0);
+        self.overlay.1 = self.shown.sequence;
+        let edit = Edit { was, next: self.overlay.0 };
+        self.panel.courses.chosen(edit.heading(), edit.vertical());
+        self.due.push_back((self.e.ticks() + self.late, Sent::Edit(edit)));
+    }
+
+    fn frame_with(&mut self, edit: impl FnOnce(&mut AutopilotCommand)) {
+        let ticks = self.begin();
+        self.edit(edit);
         self.step(ticks);
     }
 
@@ -593,11 +637,9 @@ fn gate_6_from_above_it_stays_armed_and_doesn_t_dive() {
             let mut f = to_land(model, aid, (6.0 * NM, 0.0), (over, 0.0, 90.0), Weather::default());
             f.press(Mode::Approach);
             if down {
-                f.ask(Press::VerticalSpeed);
+                f.button(Press::VerticalSpeed);
                 f.ask(Press::Climb(-9));
             }
-            // The line's asked for in this frame, and sent in the next.
-            f.frame();
             let (mut fastest, mut under, mut captured) = (0.0_f64, false, None);
             loop {
                 f.frame();
@@ -616,7 +658,7 @@ fn gate_6_from_above_it_stays_armed_and_doesn_t_dive() {
                 if down && !under && slope.is_some_and(|dots| dots > 0.5) {
                     under = true;
                     // Level again, so that the slope comes down to it.
-                    f.ask(Press::Altitude);
+                    f.button(Press::Altitude);
                 }
             }
             println!("{model:?}, coming down {down}: {fastest:.0} ft/min at the most, captured {captured:?}");
@@ -654,8 +696,6 @@ fn over_a_vor(c: Over) -> Vec<Read> {
     let how = (elevation + 3_000.0 * FOOT, course, 100.0);
     let mut f = Flown::new(c.model, (at, elevation), how, air, avionics);
     f.press(Mode::Nav);
-    // It's asked for in this frame, and sent in the next.
-    f.frame();
     let (mut off, mut bank, mut cone) = (0.0_f64, 0.0_f64, 0);
     loop {
         f.frame();
@@ -876,7 +916,7 @@ fn a_whole_flight(
             f.press(Mode::Approach);
         }
         let ticks = ticks_of(frame);
-        f.send_and_look(ticks as f64 * PHYSICS_DT);
+        f.look_and_send(ticks as f64 * PHYSICS_DT);
         if sent.is_some() {
             f.due.clear();
         }
@@ -985,7 +1025,7 @@ fn another_mode_takes_the_line_s_place() {
         f
     };
     let after = |f: &mut Flown, press: Press| {
-        f.ask(press);
+        f.button(press);
         for _ in 0..10 {
             f.frame();
         }

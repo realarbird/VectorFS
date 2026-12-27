@@ -22,6 +22,7 @@ use vfs_world::metar::{CloudLayer, MetarCache, MetarObservation};
 use winit::event::WindowEvent;
 use winit::window::Window;
 
+use crate::autopilot::Edit;
 use crate::course::Mode;
 use crate::flight::{Command, GroundRecord, model_label};
 use crate::stations;
@@ -30,7 +31,7 @@ use crate::stations;
 const HISTORY: usize = 3600;
 const PANEL_WIDTH: f32 = 360.0;
 /// Ticks after a sent autopilot command before the overlay trusts the simulation's copy again.
-const AUTOPILOT_SETTLE_TICKS: u64 = 2;
+pub const AUTOPILOT_SETTLE_TICKS: u64 = 2;
 const CSV_HEADER: &str = "time_s,utc,latitude_deg,longitude_deg,altitude_msl_m,altitude_agl_m,cas_mps,\
     tas_mps,ground_speed_mps,vertical_speed_mps,roll_rad,pitch_rad,heading_true_deg,aoa_rad,rpm,fuel_kg,fuel_flow_kg_s";
 
@@ -965,7 +966,8 @@ impl DevOverlay {
             }
             if self.autopilot != before {
                 self.autopilot_sent = view.snapshot.sequence;
-                requests.push(Request::Sim(Command::Autopilot(self.autopilot)));
+                let edit = Edit { was: before, next: self.autopilot };
+                requests.push(Request::Sim(Command::Autopilot(edit)));
             }
         });
     }

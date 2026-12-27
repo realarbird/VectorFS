@@ -227,7 +227,8 @@ pub fn canonical(mut controls: Controls, aircraft: &AircraftDefinition) -> Contr
 /// What the window asks of the simulation thread, applied between ticks.
 pub enum Command {
     Weather(Weather),
-    Autopilot(AutopilotCommand),
+    /// The overlay's edit of the autopilot's command.
+    Autopilot(crate::autopilot::Edit),
     /// One of the autopilot's controls, pressed or turned.
     Press(crate::autopilot::Press),
     /// Replies with everything flown since the start, or why it cannot be replayed.
@@ -637,9 +638,7 @@ fn apply(
         Command::Autopilot(_) | Command::Press(_) if replay.is_some() => {
             Some(SimError::InvalidInput("autopilot command during a replay"))
         }
-        Command::Autopilot(next) => {
-            autopiloted(engine, shared, |ap, snapshot| crate::autopilot::chosen(next, &ap, snapshot)).err()
-        }
+        Command::Autopilot(edit) => autopiloted(engine, shared, |ap, snapshot| edit.on(ap, snapshot)).err(),
         Command::Press(press) => autopiloted(engine, shared, |ap, snapshot| press.on(ap, snapshot)).err(),
         Command::Record(reply) => {
             let _ = reply.send(engine.recording().map_err(|error| error.to_string()));
@@ -2603,7 +2602,7 @@ mod tests {
     /// Gate 8: below 70 KIAS neither the button nor the overlay switches it on, and at 70 both do.
     #[test]
     fn the_autopilot_needs_seventy_knots_to_come_on_and_none_to_stay() {
-        use crate::autopilot::{Control, Press, Watch};
+        use crate::autopilot::{Control, Edit, Press, Watch};
         use vfs_avionics::PanelPower;
         use vfs_core::types::VerticalMode;
         let surface = Arc::new(level(2000.0));
@@ -2617,9 +2616,9 @@ mod tests {
             vertical_mode: VerticalMode::VerticalSpeed,
             ..AutopilotCommand::default()
         };
-        for command in [Command::Press(Press::On), Command::Autopilot(level_off)] {
-            let button = matches!(command, Command::Press(_));
-            let sent = || if button { Command::Press(Press::On) } else { Command::Autopilot(level_off) };
+        let edit = Edit { was: AutopilotCommand::default(), next: level_off };
+        for button in [true, false] {
+            let sent = || if button { Command::Press(Press::On) } else { Command::Autopilot(edit) };
             let (mut engine, shared) = airborne_at(&surface, 68.0);
             let slow = reads(&lock(&shared.latest).clone().expect("a tick").0);
             assert!((65.0..70.0).contains(&slow), "{slow}");
@@ -2651,7 +2650,8 @@ mod tests {
                 (reads(&snapshot) < 65.0).then_some(())
             });
             assert!(slowed.is_some(), "it never slowed");
-            let again = Command::Autopilot(engine.ap);
+            let faster = AutopilotCommand { airspeed: engine.ap.airspeed + 1.0, ..engine.ap };
+            let again = Command::Autopilot(Edit { was: engine.ap, next: faster });
             apply(&mut engine, &mut None, &shared, again);
             assert!(engine.ap.enabled && lock(&shared.notice).is_none());
         }
@@ -2797,7 +2797,7 @@ mod tests {
     /// pressed during the replay changes nothing.
     #[test]
     fn the_autopilot_s_buttons_replay_and_a_replay_ignores_them() {
-        use crate::autopilot::Press;
+        use crate::autopilot::{Edit, Press};
         let surface = Arc::new(level_around(2000.0, 3));
         let (mut engine, shared) = airborne(&surface);
         let presses = [
@@ -2830,7 +2830,8 @@ mod tests {
             while !shared.held.load(Ordering::Acquire) {
                 if meddling && count % 50 == 0 {
                     apply(&mut engine, &mut replay, &shared, Command::Press(presses[count / 50 % 12]));
-                    apply(&mut engine, &mut replay, &shared, Command::Autopilot(AutopilotCommand::default()));
+                    let edit = Edit { was: engine.ap, next: AutopilotCommand::default() };
+                    apply(&mut engine, &mut replay, &shared, Command::Autopilot(edit));
                     assert!(lock(&shared.notice).as_ref().is_some_and(|notice| notice.contains("replay")));
                 }
                 tick(&mut engine, &mut replay, &surface, &shared).expect("replayed");

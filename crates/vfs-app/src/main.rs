@@ -2459,6 +2459,9 @@ impl Shell {
                 if let flight::Command::Weather(weather) = &command {
                     self.weather = *weather;
                 }
+                if let (flight::Command::Autopilot(edit), Some(cockpit)) = (&command, &mut self.cockpit) {
+                    cockpit.edited(edit);
+                }
                 if let Some(flight) = &self.flight {
                     flight.send(command);
                 }
@@ -3059,8 +3062,8 @@ impl Shell {
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.refuse_lines(flight.no_lines());
-            cockpit.presses().into_iter().for_each(|press| flight.send(flight::Command::Press(press)));
-            cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
+            let asked = cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
+            asked.into_iter().for_each(|press| flight.send(flight::Command::Press(press)));
         }
         if let Some(tooltip) = &self.tooltip {
             let size = window.inner_size();

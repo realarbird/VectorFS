@@ -177,22 +177,19 @@ struct Approach {
     elevation: f64,
     /// Whether it has been under [`CLIMBED_BACK_M`].
     low: bool,
-    /// Whether the heading was held, and the vertical mode, once the line was gone. Others are the pilot's.
-    left: Option<(bool, VerticalMode)>,
 }
 
 impl Approach {
-    /// Whether it's still flown, with the aircraft as `snapshot` has it, and with the command as last sent if
-    /// `settled`.
-    fn goes_on(&mut self, snapshot: &SimulationSnapshot, settled: bool) -> bool {
-        let ap = &snapshot.autopilot;
+    fn down(slope: &Slope) -> Self {
+        Self { elevation: slope.elevation, low: false }
+    }
+
+    /// Whether it's still flown, with the aircraft as `snapshot` has it.
+    fn goes_on(&mut self, snapshot: &SimulationSnapshot) -> bool {
         let high = self.over(snapshot) > CLIMBED_BACK_M;
-        if high && self.low {
-            return false;
-        }
+        let climbed_back = high && self.low;
         self.low |= !high;
-        let chosen = (ap.heading_hold, ap.vertical_mode);
-        on_a_slope(ap) || !settled || *self.left.get_or_insert(chosen) == chosen
+        !climbed_back
     }
 
     /// Metres over the runway.
@@ -205,17 +202,23 @@ fn on_a_slope(ap: &AutopilotCommand) -> bool {
     ap.guide.is_some_and(|guide| guide.slope.is_some())
 }
 
-/// What the simulation was last asked for and hasn't shown yet. The window sends it a frame after the look that
-/// asked, and after that frame's snapshot: until it shows, the command is an older one.
+/// What the simulation was last asked for and hasn't shown yet. The window sends it right after the look that
+/// asked, and the flight may take a frame or more to act on it: until it shows, the command is an older one.
 #[derive(Clone, Copy, Debug)]
 struct Asked {
     /// Nothing, if it was asked for before the last had shown: an older command could look the same.
     shows_as: Option<Press>,
-    /// Seconds since.
-    waited: f64,
+    /// Since then, on the window's clock, seconds, and on the simulation's.
+    seconds: f64,
+    ticks: u64,
 }
 
 impl Asked {
+    /// By whichever clock went less far: the flight may be held still, and one frame may take long.
+    fn waited(&self) -> f64 {
+        self.seconds.min(self.ticks as f64 * vfs_sim::dynamics::PHYSICS_DT)
+    }
+
     fn shows(&self, ap: &AutopilotCommand) -> bool {
         match self.shows_as {
             Some(Press::Follow(guide)) => ap.guide == Some(guide),
@@ -272,13 +275,41 @@ impl Courses {
         None
     }
 
+    /// Notes what's asked for, by the pilot too, so that nothing's judged before it shows.
     fn send(&mut self, press: Press) -> Option<Press> {
         let shows_as = self.asked.is_none().then_some(press);
-        self.asked = Some(Asked { shows_as, waited: 0.0 });
-        if let Some(approach) = &mut self.approach {
-            approach.left = None;
-        }
+        self.asked = Some(Asked { shows_as, seconds: 0.0, ticks: 0 });
         Some(press)
+    }
+
+    /// Notes one of the autopilot's buttons as it's pressed. It's sent after the next look.
+    pub fn pressed(&mut self, press: Press) {
+        match press {
+            Press::Heading => self.chosen(Some(true), None),
+            Press::Altitude => self.chosen(None, Some(VerticalMode::Altitude)),
+            Press::VerticalSpeed => self.chosen(None, Some(VerticalMode::VerticalSpeed)),
+            _ => {}
+        }
+    }
+
+    /// Notes what the pilot chose: whether to hold a heading, and a vertical mode. That takes the place of the
+    /// line or the slope at once, whatever the simulation still shows, and nothing lets go for the pilot.
+    pub fn chosen(&mut self, heading: Option<bool>, vertical: Option<VerticalMode>) {
+        let Some(followed) = &mut self.followed else {
+            if heading.is_some() || vertical.is_some() {
+                self.approach = None;
+            }
+            return;
+        };
+        if heading == Some(true) {
+            (self.mode, self.followed, self.approach) = (None, None, None);
+            self.send(Press::Leave);
+        } else if followed.slope && vertical.is_some_and(|mode| mode != VerticalMode::Off) {
+            followed.slope = false;
+            let guide = followed.heard.guide(false);
+            (self.mode, self.approach) = (Some(Mode::Nav), None);
+            self.send(Press::Follow(guide));
+        }
     }
 
     /// Off the line, if it's on one.
@@ -320,15 +351,15 @@ impl Courses {
             (self.approach, self.asked) = (None, None);
             return None;
         }
-        // By whichever clock went less far: the flight may be held still, and one frame may take long.
-        let passed = dt.min(ticks as f64 * vfs_sim::dynamics::PHYSICS_DT);
-        self.asked = (self.asked.map(|asked| Asked { waited: asked.waited + passed, ..asked }))
-            .filter(|asked| asked.waited < ANSWER_S && !asked.shows(&snapshot.autopilot));
+        self.asked = self
+            .asked
+            .map(|asked| Asked { seconds: asked.seconds + dt, ticks: asked.ticks + ticks, ..asked })
+            .filter(|asked| asked.waited() < ANSWER_S && !asked.shows(&snapshot.autopilot));
         let settled = self.asked.is_none();
         if settled && let Some(press) = self.agree(&snapshot.autopilot) {
             return Some(press);
         }
-        if self.approach.as_mut().is_some_and(|approach| !approach.goes_on(snapshot, settled)) {
+        if self.approach.as_mut().is_some_and(|approach| !approach.goes_on(snapshot)) {
             self.approach = None;
         }
         if let Some(approach) = self.approach
@@ -379,23 +410,23 @@ impl Courses {
             Some(_) if !followed.slope && self.under => {
                 followed.slope = true;
                 let guide = heard.guide(true);
-                self.approach =
-                    guide.slope.map(|slope| Approach { elevation: slope.elevation, low: false, left: None });
+                self.approach = guide.slope.as_ref().map(Approach::down);
                 self.send(Press::Follow(guide))
             }
             _ => None,
         }
     }
 
-    /// Notes what else changed the autopilot's command: another mode chosen takes the place of this one.
+    /// Goes by the simulation's command where it isn't as it was asked to be.
     fn agree(&mut self, ap: &AutopilotCommand) -> Option<Press> {
         match (&mut self.followed, &ap.guide) {
             (Some(_), None) => (self.mode, self.followed, self.approach) = (None, None, None),
             (Some(followed), Some(guide)) if followed.slope && guide.slope.is_none() => {
                 (followed.slope, self.mode, self.approach) = (false, Some(Mode::Nav), None);
             }
-            // One left by a replay, with no radio behind it.
+            // One left by a replay, with no radio behind it. On a slope, it still lets go at 200 ft.
             (None, Some(guide)) => {
+                self.approach = guide.slope.as_ref().map(Approach::down);
                 self.lost = Some((if guide.slope.is_some() { Mode::Approach } else { Mode::Nav }, 0.0));
                 return self.send(Press::Leave);
             }
