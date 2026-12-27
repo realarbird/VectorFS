@@ -210,3 +210,46 @@ The lent pipelines are counted by the graphics library, so they live as long as 
 **Predictions:** all pass. BP6 is about 12 ms against 60. The last planted bug is the one that may slip through, since the order is set in the window's own code, which no test opens.
 
 **Not measured:** a real graphics card.
+
+### Part 3 as run, 27 December
+
+**The first `place` at Amsterdam takes 8.5 ms, where it took 44.8, and every picture is the same to the byte.** The code is `10d5907f`, on `ac91f1e5`. All gates pass.
+
+| | Result |
+| --- | --- |
+| **BP1** | **Passed.** 96 pictures in the window's way, seven structures at Jackson Hole and five at Amsterdam, from four sides, by day and at night, with the airplane in view. The glass alone covers 149,895 pixels by day and 84,751 at night. Borrowed, not borrowed and the program before are all the same. Eight of the night ones show no kit, so they count for nothing. In the capture's way, 12 of 12 are the same: Jackson Hole's three views and three of Amsterdam's windsocks. |
+| **BP2** | **Passed,** the stand-in for a missing exterior model too. |
+| **BP3** | **Passed,** for a second renderer on the same graphics instance and for one on its own. |
+| **BP4** | **Passed.** The pass that lent is dropped before the kit loads, and the pictures are the same. |
+| **BP5** | **Passed.** None made with a setup lent, at Jackson Hole and elsewhere, twice over. One set each time without. |
+| **BP6** | **Passed.** See below. |
+| **BP7** | **Passed.** vfs-model 47 passed and vfs-app 227, none failed. Clippy is clean on both. No test that was there is edited. |
+
+**The time,** nine fresh processes of each in turn, on a quiet machine, drawn in software:
+
+| | Least | Middle | Most |
+| --- | --- | --- | --- |
+| The first `place` at Amsterdam, not borrowed | 44.0 ms | 44.8 | 47.4 |
+| **The same, borrowed** | **8.2 ms** | **8.5** | **8.8** |
+| Jackson Hole's kit as the window opens, not borrowed | 75.3 ms | 76.3 | 100.9 |
+| **The same, borrowed** | **39.1 ms** | **39.6** | **40.3** |
+
+**One thing went another way than the plan.** Checking the view layout alone isn't enough. The graphics library numbers layouts within one graphics instance, so the first ones of two instances are equal. A setup from another instance would have passed for the kit's own. So a setup remembers the instance too, and the test has both cases.
+
+**Planted bugs:**
+
+| Bug | Caught by |
+| --- | --- |
+| The lent setup ignored | BP5, and BP4's count |
+| No check at all; the layout alone; the instance alone | BP3, each of the three |
+| No kit without a setup | BP2, and 11 older tests |
+| A set made for each model | BP5 |
+| The window lends nothing | It doesn't compile: `WindowKit::new` is there for tests alone |
+
+**Not planted:** the airplane drawn ahead of the kit. As I said, no test opens the window, so nothing would catch it. By reading: the kit's place is still taken before the airplane's pass is added, as it was.
+
+**My predictions:** all right but for the times, which were 12 against 60 and came out quicker both ways.
+
+**Left out:** the cockpit still makes its own set as the window opens, some 40 ms here. It could borrow in the same way.
+
+Data: `lend-frames.txt`, `lend-times.txt`, `lend-time.patch`, `lend-planted.py` and `.txt` in `m8-runs/start-frame/`. The pictures are drawn by `real_kits_look_the_same_with_the_airplanes_pipelines`, by hand with `VFS_ASSETS_OUT`. The two shared models were stand-ins, the light tower with the kit's real picture. Jackson Hole's are the real ones.

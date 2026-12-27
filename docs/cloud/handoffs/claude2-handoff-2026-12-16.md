@@ -7,6 +7,11 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**27 December, 21:58 UTC:** two more things are done.
+- **Part 3 of the start frame is coded:** `10d5907f` on `ac91f1e5`, for the lead to review. The airport's models borrow the airplane's pipelines. The first `place` at Amsterdam goes from 44.8 ms to 8.5, and every picture is the same. Gates BP1 to BP7 pass (`m8-start-frame.md`).
+- **The partly black tiles and the walls: I'd leave them.** No airport is within 15 km of a partly black tile, by reading 24,198 of them (`m8-black-tiles-review.md`, last section). The lead decides.
+- **Next for me:** what the lead gives. Nothing else is started.
+
 **27 December, 21:00 UTC:** the lead's four readings are done, all **yes**.
 - **`79d0037f`,** the ground below sea level's mend, and **`54799ca8`,** the packing's: nothing to mend.
 - **`54caa478`,** the black tiles: `m8-black-tiles-review.md`. E8e and E11 stay recorded as failed as worded, and are accepted. One test to add. Beside it, an older fault: at the ends of the black runs some tiles are only partly black, and their ground is made up, by up to 563 m.
