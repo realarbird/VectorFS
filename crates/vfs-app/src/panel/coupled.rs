@@ -143,7 +143,7 @@ impl Flown {
     }
 
     fn press(&mut self, mode: Mode) {
-        let asked = self.panel.courses.press(mode, None);
+        let asked = self.panel.courses.press(mode, self.panel.no_lines);
         self.panel.presses.extend(asked);
     }
 

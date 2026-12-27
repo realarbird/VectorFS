@@ -187,8 +187,8 @@ pub struct Edit {
 }
 
 impl Edit {
-    /// `was` made into `next`, of which NAV and APR are told. There's no other way to make one, so none can be sent
-    /// without. Without a cockpit there are no `courses` to tell.
+    /// `was` made into `next`, of which NAV and APR are told. There's no other way to make one, so none is sent
+    /// untold without saying so, by `courses` left out: without a cockpit there are none to tell.
     pub fn noted(was: AutopilotCommand, next: AutopilotCommand, courses: Option<&mut Courses>) -> Self {
         let edit = Self { was, next };
         if let Some(courses) = courses {
