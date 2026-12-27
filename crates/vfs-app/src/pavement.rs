@@ -811,7 +811,9 @@ pub(crate) mod tests {
                 assert!(guessed(&foot.id) && off < 10.1, "{name} moved, {off:.1} m from water");
                 match now {
                     Some(f) => {
-                        moved.push(format!("{name}: {off:.1} m, now {:.1}", off_water(&tiles, f.corners)))
+                        let now = off_water(&tiles, f.corners);
+                        let [lat, lon] = [f.corners[0].0, f.corners[0].1].map(f64::to_degrees);
+                        moved.push(format!("{name}: {off:.1} m, now {now:.1} at {lat:.5},{lon:.5}"));
                     }
                     None => gone.push(format!("{name}: {off:.1} m")),
                 }

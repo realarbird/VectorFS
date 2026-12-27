@@ -982,7 +982,7 @@ mod tests {
         let (_, mut obstacles) = ProjectedObstacles::build(&airport, None, Near::default()).unwrap();
         let ring = |radius: f64, corners: u32| -> Vec<(f64, f64)> {
             let at = |i: u32| {
-                let out = radius * if i % 2 == 0 { 1.0 } else { 0.8 };
+                let out = radius * if i.is_multiple_of(2) { 1.0 } else { 0.8 };
                 let (sin, cos) = (f64::from(i) * std::f64::consts::TAU / f64::from(corners)).sin_cos();
                 (
                     obstacles.origin_lat_rad + out * cos / obstacles.metres_lat,
