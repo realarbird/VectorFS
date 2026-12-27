@@ -261,3 +261,30 @@ Both are entry H with 82 kg to the left, held for two turns, in a test build. Ea
 **Why:** near straight, S adds nothing, so our wing still drives the turn. W takes that drive away from the start. **The recorded airplane** turned at about 160°/s after one turn and 200 after two, with its yaw rate corrected. So if S flies as I say, it's the one that looks like the real airplane.
 - **If both slow down alike,** or neither cures the skid, this note's ranking is wrong and I'll say so.
 - **The recorded entry isn't H.** It had some power at the start and was at 10,000 ft. The rates are to be compared to about a fifth.
+
+## S and W, fixed before their code
+
+The lead approved both on 27 December, as a diagnosis and not a repair. **Neither number goes into any profile.** If S wins, the next question is what gives the real airplane that yaw, and that needs a source.
+
+**What's added,** at every force the flight works out, for its whole length, the recovery too:
+- **S:** C_n of 0.0021 for each degree of sideslip, turning the nose into the wind.
+- **W:** C_n of 0.028 against the turn, in proportion to Ω b/2V up to 0.3 and level from there. Ω is the rotation about the wind, as in the tunnel. I hadn't said which when I sent it.
+- **Both are faded in** in a straight line from α 20° to 25°. Under 20° nothing at all is added.
+
+**The flights:** entry H for two turns with 5, 82 and 144 kg, left and right, as it is and with each. Then gate 7's straight stall (S1) and P1 with each. **The question is judged on 82 kg to the left.** The rest is reported only.
+
+**The predictions stand as sent.** How each is read:
+
+| Read | S | W |
+| --- | --- | --- |
+| The most skid from outside, from full controls to the recovery | 10 to 15° | 10 to 15° |
+| Turn rate at the end of the first turn | 120 to 160°/s | Under 110 |
+| At the end of the second turn | Skid under 8°, over 85 kt, and faster than at the end of the first | It isn't a spin |
+
+And from the lead's third condition: the straight stall must not change before α 20°.
+
+| If | Then |
+| --- | --- |
+| S keeps the turn rate and loses the skid, and W loses the turn | The grip is the cause, as ranked |
+| W does what I said of S | The wing's yaw is, and the ranking is wrong |
+| Both do the same, or neither loses the skid | The flights don't tell them apart, and I say so |
