@@ -7,7 +7,7 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**27 December, 02:58 UTC:** the lead's jobs of 26 and 27 December are done. The lead has the next word on four things.
+**27 December, 02:51 UTC:** the lead's jobs of 26 and 27 December are done. The lead has the next word on four things.
 - **The heading hold's last law** (m7-strip-heading-hold.md, "One more law", runs 256 and 257): the gain is 0.85 at 55 kt and under, 1.4 at 65 and over, a straight line between. **It passes HH2, HH5 with both limits, and HH6.** The law before it (run 242) failed the turn's second limit and isn't taken. HH3 and HH4 wait for Claude3's corrected tests, and HH1 for the day it lands. It's behind a test switch in `autopilot.rs`, `HEADING_GAIN_FALLS`.
 - **The section past 90°** (m7-section-past-90-plan.md, runs 243 to 254): it passes its gates, and **it waits, by the lead's ruling,** because the parked airplane tips over with it in a rough 40 kt from behind. S8 is the new gate. Repair A goes alone, and misses S8 at 150° by 0.8° on today's gear.
 - **The stance** (m7-stance-plan.md, run 258, on paper): **the main legs are 0.29 m too long.** One set of positions meets all three printed numbers. No code until Antigravity has answered.
