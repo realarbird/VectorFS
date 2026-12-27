@@ -183,6 +183,8 @@ as thousands, and nobody has to choose where one ends and the other begins.
 **Checks, frozen before the code:**
 - **SC1.** On version 1 the first count and its largest force are the same to the bit on all 11 rows, and GF5's report
   is run 13's to the byte.
+  **Corrected before its run, 27 December, by the lead's word:** the report to match is run 29's. Run 13 is from before
+  the profile's last two changes, so on today's profile no code could match it. Run 29 is the same report on today's.
 - **SC2.** For every substep of a landing, a main tire at its sliding limit is in exactly one of the two counts for that
   tire. The test counts them by itself, from the limits.
 - **SC3.** Version 2's landing at 3,000 N·m shows its 2,989 in the second count. At 230 N·m it shows 13 in the second
@@ -193,3 +195,12 @@ as thousands, and nobody has to choose where one ends and the other begins.
 **When:** with the stance's own new test numbers, on the day version 2 is taken. No ground fit runs on version 2 before
 that, and its predictions have to say how much the tires slide: at 230 N·m that landing has 192 substeps of it where
 version 1 has none.
+
+**As coded and run (27 December, `a3d92541`, runs 291 to 295 in m7-strip-runs):**
+- **SC1:** both numbers are the same to the bit on all 11 rows, with and without the second count, on version 1 and on
+  version 2. The second half, GF5's report beside run 29's, is run 298.
+- **SC2** passes. The test counts from the limits by itself, on version 2's landing at 3,000 and at 230 N·m.
+- **SC3** passes: 2,989 in the second count at 3,000 N·m, then 13 in the second and 192 in the first at 230.
+- **SC4:** its three planted bugs are caught, and three more: the second count's largest force left out, the first count
+  taking the spin-up, and an unloaded tire taken for one that has rolled.
+- The real run prints the second count in a section of its own, by row. Nothing else in its report changes.

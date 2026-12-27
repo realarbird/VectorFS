@@ -1,0 +1,42 @@
+the printed stations, in our axes: nose x 1.324, mains x -0.327
+Figure 6-1 (600 dpi; 7.788 px an inch up, 7.755 along): the tires' bottoms at waterline -45.4 (nose) and -38.8 (mains), 5.8 deg over 65 in; the spinner's middle at +3.5, the wing root's chord at +32.4
+
+today: nose at x 1.400, its center 1.020 down; mains at x -0.250, 1.220 out, 1.080 down; wheelbase 65.0 in
+  the tires' bottoms hang 1.250 and 1.380 m under the datum
+  full fuel: -3.88 deg; the nose carries 18.6%; the CG 1.30 m up; propeller 9.7 in clear; the wing 2.05 m up; tips over sideways at 0.65 g; braking at 0.3 g puts 24% more on the nose
+  light, 5 kg: -4.03 deg; the nose carries 19.7%; the CG 1.32 m up; propeller 9.7 in clear; the wing 2.06 m up; tips over sideways at 0.63 g; braking at 0.3 g puts 24% more on the nose
+  the nose strut at its stop: -10.4 deg, the propeller -0.0 in clear
+  the tail strikes at 15.1 deg nose-up, struts out
+  all three wheels just touch at -4.50 deg; on_ground's formula pitches it +4.50, and its landings +6.50; with the sign mended they'd start at -2.50
+
+the nose leg alone, to 5 degrees: nose at x 1.400, its center 1.256 down; mains at x -0.250, 1.220 out, 1.080 down; wheelbase 65.0 in
+  the tires' bottoms hang 1.486 and 1.380 m under the datum
+  full fuel: +5.00 deg; the nose carries 8.5%; the CG 1.33 m up; propeller 22.3 in clear; the wing 2.10 m up; tips over sideways at 0.63 g; braking at 0.3 g puts 24% more on the nose
+  light, 5 kg: +4.77 deg; the nose carries 9.6%; the CG 1.35 m up; propeller 22.3 in clear; the wing 2.11 m up; tips over sideways at 0.62 g; braking at 0.3 g puts 25% more on the nose
+  the nose strut at its stop: -2.2 deg, the propeller 11.9 in clear
+  the tail strikes at 15.1 deg nose-up, struts out
+  all three wheels just touch at +3.66 deg; on_ground's formula pitches it -3.66, and its landings -1.66; with the sign mended they'd start at +5.66
+
+today's places along, both legs from the printed numbers: nose at x 1.400, its center 0.976 down; mains at x -0.250, 1.220 out, 0.797 down; wheelbase 65.0 in
+  the tires' bottoms hang 1.206 and 1.097 m under the datum
+  full fuel: +5.00 deg; the nose carries 10.0%; the CG 1.04 m up; propeller 11.2 in clear; the wing 1.82 m up; tips over sideways at 0.81 g; braking at 0.3 g puts 19% more on the nose
+  light, 5 kg: +4.79 deg; the nose carries 11.0%; the CG 1.07 m up; propeller 11.2 in clear; the wing 1.83 m up; tips over sideways at 0.78 g; braking at 0.3 g puts 19% more on the nose
+  the nose strut at its stop: -2.1 deg, the propeller 0.9 in clear
+  the tail strikes at 12.0 deg nose-up, struts out
+  all three wheels just touch at +3.77 deg; on_ground's formula pitches it -3.77, and its landings -1.77; with the sign mended they'd start at +5.77
+
+everything from the printed numbers: nose at x 1.324, its center 0.976 down; mains at x -0.327, 1.275 out, 0.788 down; wheelbase 65.0 in
+  the tires' bottoms hang 1.206 and 1.088 m under the datum
+  full fuel: +5.00 deg; the nose carries 14.7%; the CG 1.04 m up; propeller 11.2 in clear; the wing 1.82 m up; tips over sideways at 0.78 g; braking at 0.3 g puts 19% more on the nose
+  light, 5 kg: +4.83 deg; the nose carries 15.6%; the CG 1.07 m up; propeller 11.2 in clear; the wing 1.83 m up; tips over sideways at 0.76 g; braking at 0.3 g puts 19% more on the nose
+  the nose strut at its stop: -1.8 deg, the propeller 0.9 in clear
+  the tail strikes at 12.0 deg nose-up, struts out
+  all three wheels just touch at +4.10 deg; on_ground's formula pitches it -4.10, and its landings -2.10; with the sign mended they'd start at +6.10
+
+the same, rounded to 5 mm: nose at x 1.325, its center 0.975 down; mains at x -0.325, 1.275 out, 0.790 down; wheelbase 65.0 in
+  the tires' bottoms hang 1.205 and 1.090 m under the datum
+  full fuel: +4.89 deg; the nose carries 14.7%; the CG 1.05 m up; propeller 11.2 in clear; the wing 1.82 m up; tips over sideways at 0.78 g; braking at 0.3 g puts 19% more on the nose
+  light, 5 kg: +4.72 deg; the nose carries 15.6%; the CG 1.07 m up; propeller 11.2 in clear; the wing 1.83 m up; tips over sideways at 0.76 g; braking at 0.3 g puts 19% more on the nose
+  the nose strut at its stop: -2.0 deg, the propeller 0.8 in clear
+  the tail strikes at 12.1 deg nose-up, struts out
+  all three wheels just touch at +3.99 deg; on_ground's formula pitches it -3.99, and its landings -1.99; with the sign mended they'd start at +5.99

@@ -1,0 +1,37 @@
+# jump_180::the_controls_in_a_tailwind, release, on commit a5482a02; VFS_PAST_90=A VFS_SECTION=unset
+# start: 2026-12-26T18:13:48Z
+
+running 1 test
+test strips::jump_180::the_controls_in_a_tailwind ... the moment about the CG less the neutral controls', N m: the pitch for the elevator's commands
+-1 (down, stick forward) and +1 (up), and the yaw for the rudder's -1 and +1
+10 kt from 180°
+  today's            elevator   +121.2   -110.2; rudder    +32.4    -32.4; at 0 command pitch    -89.6, yaw     +0.0
+  the section alone  elevator   +360.6     +9.9; rudder    +82.6    -82.6; at 0 command pitch   -261.9, yaw     +0.0
+  the scaling alone  elevator    +19.2    -19.3; rudder     +3.6     -3.6; at 0 command pitch    -89.6, yaw     +0.0
+  both               elevator    +44.5     -8.5; rudder    +12.8    -12.8; at 0 command pitch   -261.9, yaw     +0.0
+10 kt from 150°
+  today's            elevator    +91.0    -82.8; rudder    +26.7    -29.7; at 0 command pitch    -67.3, yaw   +110.4
+  the section alone  elevator   +270.8     +7.3; rudder    +39.2    -15.1; at 0 command pitch   -202.1, yaw   +117.8
+  the scaling alone  elevator    +14.4    -14.5; rudder     +5.3     -4.5; at 0 command pitch    -67.3, yaw   +110.4
+  both               elevator    +33.4     -6.5; rudder     +7.8     -5.9; at 0 command pitch   -202.1, yaw   +117.8
+25 kt from 180°
+  today's            elevator   +757.3   -688.7; rudder   +202.5   -202.5; at 0 command pitch   -560.3, yaw     +0.0
+  the section alone  elevator  +2253.7    +61.7; rudder   +516.5   -516.5; at 0 command pitch  -1637.0, yaw     +0.0
+  the scaling alone  elevator   +120.0   -120.5; rudder    +22.6    -22.6; at 0 command pitch   -560.3, yaw     +0.0
+  both               elevator   +277.9    -53.3; rudder    +79.7    -79.7; at 0 command pitch  -1637.0, yaw     +0.0
+25 kt from 150°
+  today's            elevator   +568.8   -517.3; rudder   +167.1   -185.5; at 0 command pitch   -420.7, yaw   +690.3
+  the section alone  elevator  +1692.7    +45.9; rudder   +245.2    -94.3; at 0 command pitch  -1263.0, yaw   +736.2
+  the scaling alone  elevator    +90.1    -90.5; rudder    +33.4    -28.4; at 0 command pitch   -420.7, yaw   +690.3
+  both               elevator   +208.9    -40.5; rudder    +48.4    -36.9; at 0 command pitch  -1263.0, yaw   +736.2
+25 kt from 0°
+  today's            elevator  -1450.2  +1540.4; rudder   -375.2   +375.2; at 0 command pitch   +710.9, yaw     -0.0
+  the section alone  elevator  -1450.2  +1540.4; rudder   -375.2   +375.2; at 0 command pitch   +710.9, yaw     -0.0
+  the scaling alone  elevator   -261.7   +294.8; rudder    -57.8    +57.8; at 0 command pitch   +710.9, yaw     -0.0
+  both               elevator   -261.7   +294.8; rudder    -57.8    +57.8; at 0 command pitch   +710.9, yaw     -0.0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 709 filtered out; finished in 0.02s
+
+# exit 0, 2026-12-26T18:13:48Z
+

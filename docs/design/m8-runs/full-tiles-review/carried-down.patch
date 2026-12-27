@@ -1,0 +1,60 @@
+diff --git a/crates/vfs-scenery/src/mesh.rs b/crates/vfs-scenery/src/mesh.rs
+index ca5675fb..7e172757 100644
+--- a/crates/vfs-scenery/src/mesh.rs
++++ b/crates/vfs-scenery/src/mesh.rs
+@@ -1993,15 +1993,18 @@ struct Span {
+ /// top. A part that another stands on counts at least as that one, or a tower could outlast its
+ /// podium: one whose box the other's middle is in, and that starts lower.
+ fn sizes(spans: &[Span], parts: &[BuildingPart]) -> Vec<f64> {
+-    let own: Vec<f64> = spans.iter().zip(parts).map(|(s, p)| s.ground_m2 * p.height).collect();
+-    let mut sizes = own.clone();
+-    for (above, top) in parts.iter().enumerate().filter(|(_, p)| p.min_height > 0.0) {
++    let mut sizes: Vec<f64> = spans.iter().zip(parts).map(|(s, p)| s.ground_m2 * p.height).collect();
++    // From the highest start down, so that what a part passes on already holds what stands on it.
++    let mut raised: Vec<usize> = (0..parts.len()).filter(|&i| parts[i].min_height > 0.0).collect();
++    raised.sort_by(|&a, &b| parts[b].min_height.total_cmp(&parts[a].min_height));
++    for above in raised {
++        let (top, whole) = (&parts[above], sizes[above]);
+         let [x0, y0, x1, y1] = spans[above].bounds;
+         let (x, y) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+         for ((size, span), part) in sizes.iter_mut().zip(spans).zip(parts) {
+             let [x0, y0, x1, y1] = span.bounds;
+             if part.min_height < top.min_height && (x0..=x1).contains(&x) && (y0..=y1).contains(&y) {
+-                *size = size.max(own[above]);
++                *size = size.max(whole);
+             }
+         }
+     }
+diff --git a/crates/vfs-scenery/src/tests.rs b/crates/vfs-scenery/src/tests.rs
+index 0fca7fe3..1d4eb602 100644
+--- a/crates/vfs-scenery/src/tests.rs
++++ b/crates/vfs-scenery/src/tests.rs
+@@ -7202,6 +7202,28 @@ fn a_full_tile_keeps_its_slim_towers_and_what_they_stand_on() {
+     }
+ }
+ 
++#[test]
++fn a_leaning_stack_in_a_full_tile_does_not_hang() {
++    let s = surface(10.0);
++    let mut t = decode_tile(key(), "test", &[]).unwrap();
++    for i in 0..6000 {
++        let (x, y) = (50 + 50 * (i % 80), 50 + 50 * (i / 80));
++        // The top, the middle and the base, each one's middle in the next one's box and not in the last's.
++        for (x0, x1, half, from, to) in [(16, 26, 5, 40.0, 100.0), (8, 22, 7, 5.0, 40.0), (0, 20, 10, 0.0, 5.0)] {
++            let at = [(x + x0, y - half), (x + x1, y - half), (x + x1, y + half), (x + x0, y + half)];
++            let mut b = tile(ring(&at), Vec::new(), Some(to)).buildings.remove(0);
++            b.ordinal = t.buildings.len() as u32;
++            b.attributes.render_min_height = Some(from);
++            t.buildings.push(b);
++        }
++    }
++    let m = build_buildings(&t, &s).unwrap();
++    let drawn: std::collections::BTreeSet<u32> = m.parts.iter().map(|p| p.ordinal).collect();
++    let hang = drawn.iter().filter(|&&o| o % 3 != 2 && !drawn.contains(&(o + 1))).count();
++    println!("limited {}, drawn {}, hanging {hang}", m.stats.limited, drawn.len());
++    assert_eq!(hang, 0);
++}
++
+ /// Where a tile's buildings don't all fit, the smallest are left out, whatever their order in the
+ /// map, and the water still has its room (docs/design/m8-full-tiles.md).
+ #[test]

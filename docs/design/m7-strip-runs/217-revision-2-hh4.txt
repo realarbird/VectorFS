@@ -1,0 +1,18 @@
+# command: cargo test --release --locked -p vfs-sim --lib -- --exact strips::heading_hold::hh4_in_light_turbulence_beside_the_current_model --include-ignored --nocapture --test-threads=1
+# commit: c90f678b, a copy of its built test program
+# host: 4 CPUs, Intel(R) Xeon(R) Processor @ 2.30GHz
+# start: 2026-12-26T16:17:17Z
+
+running 1 test
+test strips::heading_hold::hh4_in_light_turbulence_beside_the_current_model ... HH4 60 kt: Ok(0.481), the current model Ok(1.230)
+HH4 65 kt: Ok(0.381), the current model Ok(0.420)
+HH4 70 kt: Ok(0.359), the current model Ok(0.380)
+HH4 75 kt: Ok(0.352), the current model Ok(0.361)
+HH4 80 kt: Ok(0.344), the current model Ok(0.344)
+HH4 85 kt: Ok(0.336), the current model Ok(0.332)
+HH4 90 kt: Ok(0.329), the current model Ok(0.325)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 692 filtered out; finished in 102.59s
+
+# exit 0, end 2026-12-26T16:19:00Z

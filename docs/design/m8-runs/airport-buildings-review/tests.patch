@@ -1,0 +1,256 @@
+diff --git a/crates/vfs-scenery/src/tests.rs b/crates/vfs-scenery/src/tests.rs
+index d6e214d1..ae2feb38 100644
+--- a/crates/vfs-scenery/src/tests.rs
++++ b/crates/vfs-scenery/src/tests.rs
+@@ -6950,3 +6950,251 @@ fn time_and_count_the_cached_tiles_builds() {
+     eprintln!("one by one: {} builds", settle(&link));
+     link.shutdown();
+ }
++
++/// Review: every building part near a tile's edge, how it's drawn, and its outline.
++#[test]
++#[ignore = "review"]
++fn review_halves() {
++    use std::fmt::Write as _;
++    let s = surface(5.0);
++    let mut text = String::new();
++    for airport in std::env::var("VFS_AIRPORTS").unwrap().split_whitespace() {
++        let (name, root) = airport.split_once('=').unwrap();
++        let tiles = cached_tiles(root);
++        for t in &tiles {
++            let around: Vec<&VectorTile> =
++                t.key.neighbours().filter_map(|k| tiles.iter().find(|o| o.key == k).map(|o| o.as_ref())).collect();
++            for detail in [crate::mesh::Detail::Near, crate::mesh::Detail::Far] {
++                let m = crate::mesh::build_scenery_at(t, &around, &s, &[], detail).unwrap();
++                let dressed = crate::mesh::dressed_roofs(t);
++                let drawn: BTreeMap<(u32, usize), &BuildingPart> =
++                    m.parts.iter().map(|p| ((p.ordinal, p.polygon), p)).collect();
++                for (index, f) in t.buildings.iter().enumerate() {
++                    let Geometry::Polygons(polygons) = &f.geometry else { continue };
++                    for (part, polygon) in polygons.iter().enumerate() {
++                        let e = f.extent as i32;
++                        let edge = polygon.exterior.iter().any(|p| p.x <= 0 || p.y <= 0 || p.x >= e || p.y >= e);
++                        let found = m.airside.get(&(index, part));
++                        if !edge && found.is_none() {
++                            continue;
++                        }
++                        let look = drawn.get(&(f.ordinal, part)).map_or("undrawn".to_owned(), |p| {
++                            let element = |i: usize| &m.vertices[if m.indices.is_empty() { i } else { m.indices.at(i) }];
++                            let wall = p.first_index + 3 * (p.roof_triangles + p.floor_triangles);
++                            let w = (p.wall_triangles > 0).then(|| element(wall));
++                            format!(
++                                "h{:.3}/roof{:?}/wall{:?}/f{:?}/w{:?}/plant{}/dressed{}",
++                                p.height,
++                                (p.roof_triangles > 0).then(|| &element(p.first_index).albedo[..3]),
++                                w.map(|w| &w.albedo[..3]),
++                                w.map(|w| w.facade()),
++                                w.map(|w| w.windows()),
++                                p.plant_triangles,
++                                detail == crate::mesh::Detail::Near && dressed.contains(&(index, part))
++                            )
++                            .replace(' ', "")
++                        });
++                        let ring = |r: &[Point]| r.iter().map(|p| format!("{},{}", p.x, p.y)).collect::<Vec<_>>().join(";");
++                        let rings = std::iter::once(ring(&polygon.exterior)).chain(polygon.holes.iter().map(|h| ring(h)));
++                        writeln!(
++                            text,
++                            "{name}\t{}\t{}\t{detail:?}\t{index}\t{part}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
++                            t.key.x,
++                            t.key.y,
++                            f.extent,
++                            f.attributes.render_height.map_or("-".into(), |h| h.to_string()),
++                            f.attributes.render_min_height.map_or("-".into(), |h| h.to_string()),
++                            f.attributes.hide_3d == Some(true),
++                            found.map_or("-".into(), |f| format!("{:?}/{:.1}/{:?}", f.kind, f.area_m2, f.first).replace(' ', "")),
++                            look,
++                            rings.collect::<Vec<_>>().join("|")
++                        )
++                        .unwrap();
++                    }
++                }
++            }
++        }
++    }
++    std::fs::write(std::env::var("VFS_AIRPORTS_OUT").unwrap(), text).unwrap();
++}
++
++/// Review: whether a mesh the worker keeps is the one a fresh build makes, after tiles arrive, leave and
++/// come back, all of it compared.
++#[test]
++#[ignore = "review"]
++fn review_kept_meshes() {
++    use std::hash::Hasher as _;
++    let height: f32 = std::env::var("VFS_GROUND").unwrap().parse().unwrap();
++    let s = surface(height);
++    let digest = |m: &BuildingMesh| {
++        let d = |b: &[u8]| {
++            let mut h = std::hash::DefaultHasher::new();
++            h.write(b);
++            h.finish()
++        };
++        [
++            d(bytemuck::cast_slice(&m.vertices)),
++            d(m.indices.as_bytes()),
++            d(bytemuck::cast_slice(&m.lamps)),
++            d(bytemuck::cast_slice(&m.trees)),
++            d(bytemuck::cast_slice(&m.roads)),
++            d(format!("{:?}", m.floors).as_bytes()),
++            d(format!("{:?}", m.parts).as_bytes()),
++        ]
++    };
++    for airport in std::env::var("VFS_AIRPORTS").unwrap().split_whitespace() {
++        let (name, root) = airport.split_once('=').unwrap();
++        let (mut checked, mut wrong, mut decks) = (0, Vec::new(), 0);
++        let mut fresh: BTreeMap<(TileKey, Vec<TileKey>), [u64; 7]> = BTreeMap::new();
++        for order in 0..3_u64 {
++            let place = |k: TileKey, salt: u64| {
++                let mut h = std::hash::DefaultHasher::new();
++                std::hash::Hash::hash(&(order, salt, k), &mut h);
++                h.finish()
++            };
++            let link = SceneryLink::new(Arc::new(WorldTerrain::new(s.clone()))).unwrap();
++            let mut drawn: BTreeMap<TileKey, [u64; 7]> = BTreeMap::new();
++            let mut now: Vec<Arc<VectorTile>> = Vec::new();
++            let mut steps: Vec<(bool, Arc<VectorTile>)> = Vec::new();
++            for round in 0..3_u64 {
++                let mut o = cached_tiles(root);
++                o.sort_by_key(|t| (place(t.key, 2 * round), t.key));
++                // All arrive, then two in three leave; the last round ends with all there.
++                steps.extend(o.iter().map(|t| (true, t.clone())));
++                if round < 2 {
++                    o.sort_by_key(|t| (place(t.key, 2 * round + 1), t.key));
++                    steps.extend(o[..2 * o.len() / 3].iter().map(|t| (false, t.clone())));
++                }
++            }
++            for (step, (comes, t)) in steps.iter().enumerate() {
++                if *comes {
++                    if now.iter().any(|n| n.key == t.key) {
++                        continue;
++                    }
++                    now.push(t.clone());
++                } else {
++                    now.retain(|n| n.key != t.key);
++                    drawn.remove(&t.key);
++                }
++                link.want(now.iter().cloned()).unwrap();
++                settled(&link, |m| {
++                    drawn.insert(m.key, digest(&m));
++                });
++                // Every 5th step and the last, against a fresh build of what's there.
++                if step % 5 != 0 && step + 1 != steps.len() {
++                    continue;
++                }
++                for t in &now {
++                    let around: Vec<&VectorTile> =
++                        t.key.neighbours().filter_map(|k| now.iter().find(|o| o.key == k).map(|o| o.as_ref())).collect();
++                    let who = (t.key, around.iter().map(|t| t.key).collect::<Vec<_>>());
++                    let want = *fresh.entry(who).or_insert_with(|| {
++                        let m = build_scenery(t, &around, &s, &[]).unwrap();
++                        decks += m.stats.decks;
++                        digest(&m)
++                    });
++                    checked += 1;
++                    if drawn.get(&t.key) != Some(&want) {
++                        let parts: Vec<usize> =
++                            (0..7).filter(|&i| drawn.get(&t.key).is_none_or(|d| d[i] != want[i])).collect();
++                        wrong.push((order, step, t.key.x, t.key.y, parts));
++                    }
++                }
++            }
++            link.shutdown();
++        }
++        println!("{name} ground {height} m: {checked} meshes compared, {} stale; {decks} decks in the fresh builds {:?}", wrong.len(), &wrong[..wrong.len().min(12)]);
++    }
++}
++
++/// Review: how long working out the airport buildings again takes, for a tile and for all of an airport's.
++#[test]
++#[ignore = "review"]
++fn review_time_to_judge() {
++    for airport in std::env::var("VFS_AIRPORTS").unwrap().split_whitespace() {
++        let (name, root) = airport.split_once('=').unwrap();
++        let tiles = cached_tiles(root);
++        let mut took: Vec<f64> = tiles
++            .iter()
++            .map(|t| {
++                let around: Vec<&VectorTile> =
++                    t.key.neighbours().filter_map(|k| tiles.iter().find(|o| o.key == k).map(|o| o.as_ref())).collect();
++                (0..5)
++                    .map(|_| {
++                        let at = Instant::now();
++                        std::hint::black_box(crate::airside::airside(t, &around));
++                        at.elapsed().as_secs_f64() * 1e3
++                    })
++                    .fold(f64::INFINITY, f64::min)
++            })
++            .collect();
++        took.sort_by(f64::total_cmp);
++        println!("{name}: {} tiles, judged in {:.2} ms at most, {:.2} in the middle, {:.2} for them all", took.len(), took[took.len() - 1], took[took.len() / 2], took.iter().sum::<f64>());
++    }
++}
++
++#[test]
++#[ignore = "review"]
++fn review_surf() {
++    for g in [0.5, 5.0] {
++        let s = surface(g);
++        for airport in std::env::var("VFS_AIRPORTS").unwrap().split_whitespace() {
++            let (name, root) = airport.split_once('=').unwrap();
++            let tiles = cached_tiles(root);
++            let (mut surf, mut looked, mut moved) = (0, 0, 0);
++            for t in &tiles {
++                let around: Vec<&VectorTile> =
++                    t.key.neighbours().filter_map(|k| tiles.iter().find(|o| o.key == k).map(|o| o.as_ref())).collect();
++                let m = build_scenery(t, &around, &s, &[]).unwrap();
++                let alone = build_scenery(t, &[], &s, &[]).unwrap();
++                surf += m.stats.surf;
++                looked += m.neighbours.len();
++                moved += usize::from(m.stats.surf != alone.stats.surf);
++            }
++            println!("ground {g} {name}: surf {surf}, neighbours looked to {looked}, tiles whose surf differs without neighbours {moved}");
++        }
++    }
++}
++
++/// Review: every building part, whether it's drawn, its flat roof's area in tile units, and its outline.
++#[test]
++#[ignore = "review"]
++fn review_parts() {
++    use std::fmt::Write as _;
++    let s = surface(5.0);
++    let mut text = String::new();
++    for airport in std::env::var("VFS_AIRPORTS").unwrap().split_whitespace() {
++        let (name, root) = airport.split_once('=').unwrap();
++        let tiles = cached_tiles(root);
++        for t in &tiles {
++            let around: Vec<&VectorTile> =
++                t.key.neighbours().filter_map(|k| tiles.iter().find(|o| o.key == k).map(|o| o.as_ref())).collect();
++            let m = build_scenery(t, &around, &s, &[]).unwrap();
++            writeln!(text, "tile {name} {}-{} triangles {} polygons {} invalid {} limited {}", t.key.x, t.key.y, m.triangles(), m.stats.polygons, m.stats.invalid, m.stats.limited).unwrap();
++            let all: Vec<_> = m.triangle_vertices().collect();
++            let drawn: BTreeMap<(u32, usize), &BuildingPart> = m.parts.iter().map(|p| ((p.ordinal, p.polygon), p)).collect();
++            for f in &t.buildings {
++                let Geometry::Polygons(polygons) = &f.geometry else { continue };
++                for (part, polygon) in polygons.iter().enumerate() {
++                    let d = drawn.get(&(f.ordinal, part));
++                    if polygon.holes.is_empty() && d.is_some() {
++                        continue;
++                    }
++                    let roof = d.map_or(-1.0, |p| {
++                        all[p.first_index / 3..][..p.roof_triangles]
++                            .iter()
++                            .map(|t| {
++                                let [a, b, c] = t.map(|v| xy(&m, world_position(&m, &v)));
++                                (b - a).perp_dot(c - a).abs() / 2.0
++                            })
++                            .sum::<f64>()
++                    });
++                    let ring = |r: &[Point]| r.iter().map(|p| format!("{},{}", p.x, p.y)).collect::<Vec<_>>().join(";");
++                    let rings = std::iter::once(ring(&polygon.exterior)).chain(polygon.holes.iter().map(|h| ring(h)));
++                    writeln!(text, "part {name} {}-{} {} {part} {} {} {roof:.2} {}", t.key.x, t.key.y, f.ordinal, f.attributes.hide_3d == Some(true), f.extent, rings.collect::<Vec<_>>().join("|")).unwrap();
++                }
++            }
++        }
++    }
++    std::fs::write(std::env::var("VFS_AIRPORTS_OUT").unwrap(), text).unwrap();
++}

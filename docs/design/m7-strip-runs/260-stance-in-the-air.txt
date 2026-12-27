@@ -1,0 +1,15 @@
+# strips::gate_st::st8_in_the_air_it_flies_as_version_1, release, A=0, on commit 4e350f20
+# start: 2026-12-27T03:06:56Z
+
+running 1 test
+test strips::gate_st::st8_in_the_air_it_flies_as_version_1 ... ST8: 30 trims, the same to the bit
+ST8, flaps 0 at 90 kt: 1200 ticks; the first that differs: None
+ST8, flaps 10 at 80 kt: 1200 ticks; the first that differs: None
+ST8, flaps 30 at 70 kt: 1200 ticks; the first that differs: None
+ST8, Spin: 4248 and 4248 ticks; the first that differs: None
+ST8, Ridge: 1200 and 1200 ticks; the first that differs: None
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 719 filtered out; finished in 19.03s
+
+# exit 0, 2026-12-27T03:07:15Z
