@@ -245,3 +245,32 @@ steps. No parameter moves, no file is written, and the real fit stays for its on
 - **Then the real fit isn't run.** Its result would be known, and it can be run once. The question goes to Antigravity
   first, with these numbers. **Nothing of the air file is changed for it:** its nine numbers are frozen, and the take-offs
   were never among their rows.
+
+## The rolls on the frozen air, as run (27 December, run 31)
+
+On `b0c0b902`, the output committed before it was read (`m7-calibration-runs/31-the-rolls-on-the-frozen-air.txt`). The
+airplane is version 2, the air file is `b1cf0da4…`, G1 0.018 and G2 230 N·m.
+
+| | Expected | Flown |
+| --- | --- | --- |
+| The five take-offs | 17 to 21% long | **20.3 to 22.1% long** (2.0 to 2.2 of u) |
+| The six landings | 5% short to 1% long | **3.2 to 5.7% long** (0.22 to 0.38 of u) |
+
+- **The take-offs are a little worse than I expected, and the landings expectation was wrong.** I haven't looked for why
+  the landings didn't shorten; the brakes can take it up, below.
+- **The derivatives** (of u, per unit): G1 46.6 to 62.0 on the take-offs and about −30.6 on the landings; G2 about
+  −0.0227 on the landings and 0 on the take-offs. Half the step agrees within about 3%.
+
+**What the fit would do, by one linear step from these numbers, the prior included:**
+
+| | G1 | G2, N·m | Take-offs | Landings |
+| --- | --- | --- | --- | --- |
+| Now | 0.018 | 230 | 20 to 22% long | 3 to 6% long |
+| No bounds | −0.0006 | 266 | 10 to 12% long | 0 to 2% long |
+| **With the bounds** | **0.009, at its bound** | 254 | **16 to 17% long** | 1% short to 2% long |
+
+- **So the plan stops the file:** G1 ends at a bound. A rolling resistance below zero still wouldn't bring the take-offs
+  to the handbook's.
+- **The real fit isn't run.** Its result is known, and it has one run.
+- **It would miss the policy too.** The take-off roll's tolerance is ±10%, and the held-out rows have take-offs among them.
+- **The cause and a proposal are in `m7-low-speed-thrust.md`:** the propeller's thrust at low speed.

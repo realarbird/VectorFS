@@ -1,0 +1,111 @@
+# M7 calibration: the propeller's thrust at low speed (proposed 27 December, not coded)
+
+**Status: a proposal by the lead, docs only, for Antigravity's review.** Nothing is coded, fitted or changed. No held-out
+row was looked at for it. It uses the training rows, run 31 and two NACA reports.
+
+## 1. The finding
+
+On the frozen air and version 2's legs, **the five training take-offs roll 20 to 22% too far** (run 31,
+m7-calibration-ground-fit-run.md). The rolling resistance can't mend it: the fit would stop at its lower bound with
+them still 16 to 17% long, and the plan then writes no file.
+
+**The likely cause is our thrust below climbing speed.** It's the original propeller fit's, and its anchors are the
+static RPM, the climb, the cruise and windmilling (docs/coefficients.md). The static RPM ties down the power a standing
+propeller takes. **Nothing ties down the thrust it gives.** The air fit's only thrust number, A6, scales the whole curve
+from rows that all fly faster.
+
+**Beside measured propellers it's low,** and more so the slower the airplane goes:
+- **Ours** is a 76 inch propeller of 60 inch pitch (1A170E/JHA7660, the handbook's page 1-5; the pitch is by McCauley's naming).
+  That's a blade angle of 18.5° at three quarters of the radius.
+- **NACA Report 684** (Hartman and Biermann, 1940) measured full-scale propellers standing still. Two blades, Clark Y, at a
+  tip Mach number of 0.7 as ours: a thrust coefficient of about 0.102 at 17.5° and at 20° (figure 5), and a power
+  coefficient of about 0.059 and 0.072 (figure 6).
+- **Ours, standing still: a power coefficient of 0.059, and a thrust coefficient of 0.061.** So it takes the measured
+  propeller's power and gives six tenths of its thrust.
+- **NACA Report 640** (the same authors, 1938) has the same propeller moving (figure 8). I read both by eye:
+
+| V/nD | Ours, with A6 | Measured, 17.5° | 18.5° | 20° |
+| --- | --- | --- | --- | --- |
+| 0 | 0.061 | 0.102 | 0.103 | 0.104 |
+| 0.1 | 0.067 | 0.100 | 0.102 | 0.104 |
+| 0.2 | 0.071 | 0.097 | 0.100 | 0.104 |
+| 0.3 | 0.073 | 0.090 | 0.095 | 0.102 |
+| 0.4 | 0.071 | 0.079 | 0.084 | 0.093 |
+| 0.5 (the climb) | 0.066 | 0.065 | 0.071 | 0.081 |
+| 0.6 | 0.058 | 0.051 | 0.058 | 0.069 |
+
+**It's the right size to be the cause.** A sum along the runway (`m7-low-speed-thrust/roll.py`), with the measured curve
+scaled to meet ours at the climb and used only below it:
+
+| | Standing thrust, times ours | Sea-level take-off |
+| --- | --- | --- |
+| Ours | 1 | 21.5% long |
+| Measured, 20° | 1.39 | 2% long |
+| Measured, 18.5° | 1.56 | 6% short |
+| Measured, 17.5° | 1.69 | 11% short |
+
+**What the sum isn't:** a flight. Its one free number, a drag coefficient of 0.073, was chosen to give run 31's roll.
+Another propeller, another body behind it and curves read by eye are worth several percent. It shows size and direction only.
+
+## 2. What I propose
+
+**One more number in the ground fit, G4: the propeller's standing thrust, as a factor.** The thrust on the strips' path is
+multiplied by
+
+  1 + (G4 − 1) · (1 − J/0.42)^1.1 for J = V/nD under 0.42, and by 1 from there up.
+
+- **The shape is the measurement's,** not the take-offs'. The three blade angles' extra thrust falls as 1, 0.67 to 0.74,
+  0.47 to 0.53, 0.34 to 0.36 and 0.15 to 0.17 at J 0 to 0.4. The formula gives 1, 0.74, 0.49, 0.25 and 0.04. It's low at the end so that it can stop before the climbs.
+- **It ends at 0.42 so that the air file stays frozen.** By the sum the lowest J of a full-throttle row is 0.447, the climb
+  at sea level and −20 °C, the coldest and lowest in the handbook's table. Gate LT2 checks it on the real rows. The nine
+  numbers and their rows wouldn't move by a bit. The static RPM's row is at J 0, but it reads only the power.
+- **Its estimate is 1.55, from the reports at 18.5°.** Its σ is 0.15, the spread from 17.5° to 20°. Its bounds are 1.2 and 1.9.
+- **G1 and G2 stay as they are,** with their estimates, σ and bounds.
+- **The power isn't touched.** The static RPM is a training row, and it agrees.
+- **The legacy airplane never reads it.** At 1 the strips' path is today's to the bit.
+
+**The other choices, and why not:**
+- **Fit G1 and G2 alone:** the plan stops that file, and the take-offs miss the ±10%.
+- **Widen G1's bound:** it would have to go below zero.
+- **Open the air fit again with the take-offs among its rows:** nine frozen numbers would move for a fault that's outside all
+  of their rows.
+
+## 3. The gates, before any code
+
+1. **LT1, at 1 nothing changes.** The corpus (8,715 checkpoints), the replays, the factories' bytes and gate F2, all to the bit.
+2. **LT2, the air rows don't see it.** With G4 at 1.9, every evaluation of the air fit's training rows equals run 32's to
+   the bit, and the least J of each is printed. If one is under 0.42, the end moves below it, and that's reviewed again.
+3. **LT3, the formula.** The thrust over today's equals the formula's at J 0, 0.1 to 0.6 to 1e-12, and never jumps: across
+   0.42 the slope is continuous.
+4. **LT4, the fitting tool with three numbers.** GF4 to GF7 again: known answers come back, the order of the rows
+   doesn't matter, two runs are the same bytes. G4 and G1 both act on the take-offs, so GF5's known answer is also run
+   with both away from their estimates.
+5. **LT5, validation.** A G4 that isn't finite or is outside 0.5 to 2 is refused, as A6 is. The recordings and the cached
+   model tell two values apart.
+6. **LT6, the corpus's own check of the fit file:** it names the air file's SHA-256, and no other number of the air's.
+
+**After the fit is frozen, the gates that fly slowly at high power run again** on both files: the entries and spins with
+power, gate 5 and gate W where they use the static thrust, the stall with power, and the autopilots' go-around. More thrust
+is more wash on the tail there. What moves is reported, and nothing is refitted for it.
+
+## 4. Predictions, before any code
+
+- **G4:** 1.40 to 1.60. Alone, the sum brings the take-off to the handbook's at 1.51.
+- **G1:** 0.014 to 0.020. **G2:** 245 to 262 N·m.
+- **The five take-offs:** within 4% of the handbook's. **The landings:** within 3%.
+- **LT2's least J:** 0.43 to 0.45.
+
+## 5. A probe before the review (run 33)
+
+**The shape, the estimate, σ and the bounds above are fixed first, from the reports.** Then a throwaway build with the
+formula in it flies two things on the frozen air and version 2's legs. It fits nothing, and it isn't the code that would land:
+- **the seven climbs of the air fit** at G4 1 and 1.9, with each one's least J. I expect the same bits, and a least J of 0.43 to 0.45;
+- **the 11 rolls** at G4 1, 1.2, 1.55 and 1.9, with G1 0.018 and G2 230 N·m. I expect the take-offs 11 to 13% long at 1.2 and
+  between 4% short and 1% long at 1.55. The landings shouldn't move by 0.1%, the throttle being closed.
+
+## 6. Questions for the review
+
+1. **May the ground fit have G4,** with this shape, estimate, σ and bounds, before its one run?
+2. **Is it right to leave the air file frozen,** given that no thrust in its rows is under J 0.42?
+3. **Are the gates enough,** and is the list to fly again the right one?
+4. **The measurement itself** (`b0c0b902`, `the_rolls_before_the_fit`, test-only): is it sound?
