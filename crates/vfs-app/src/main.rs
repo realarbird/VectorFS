@@ -2246,7 +2246,9 @@ impl Shell {
         runways.controller().set_build_in_background(true);
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
-        let mut kit = kit::WindowKit::new(&mut renderer);
+        // Made here for the kit to borrow from, and drawn after it.
+        let (aircraft, missing) = model::pass(&gpu, renderer.view_layout(), model::exterior());
+        let mut kit = kit::WindowKit::beside(&mut renderer, &aircraft);
         kit.move_to(&gpu, &mut renderer, kit::assets_root_for(&world.airport.icao), &world.airport);
         self.kit = Some(kit);
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
@@ -2259,10 +2261,9 @@ impl Shell {
             renderer.add_pass(Box::new(Buildings::new(&gpu, renderer.view_layout(), link)));
         }
         log::info!("{}", vfs_terrain::ATTRIBUTION);
-        let (pass, missing) = model::pass(&gpu, renderer.view_layout(), model::exterior());
-        self.model = Some(pass.controller());
+        self.model = Some(aircraft.controller());
         self.model_missing = missing;
-        renderer.add_pass(Box::new(pass));
+        renderer.add_pass(Box::new(aircraft));
         match cockpit::Cockpit::new(&gpu, renderer.view_layout()) {
             Ok(Some((cockpit, pass))) => {
                 renderer.add_pass(Box::new(pass));
