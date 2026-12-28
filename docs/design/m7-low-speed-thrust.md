@@ -168,12 +168,12 @@ At 1.55 and 1.9 it went as I expected. G4's estimate, σ and bounds are the ones
 
 **Outputs:** `m7-low-speed-thrust/`, `lt2.txt`, `gf6.txt`, `known-up.txt`, `known-down.txt`, `planted.txt`.
 
-**It's as sections 2 and 3 say, with no choice added** (`local/g4-ahead`, on `b0c0b902`). The propeller's group has a third number, `standing_thrust_factor`,
+**It's as sections 2 and 3 say, with no choice added** (`227639e2` on `claude/wizardly-heisenberg-lvugku`, for review; the same change was checked in `12ec5d04`). The propeller's group has a third number, `standing_thrust_factor`,
 which isn't written at 1. So the bytes, digests and recordings of every definition there is stay as they are.
 
 | Gate | So far |
 | --- | --- |
-| **LT1** | The corpus is the same, 8,715 checkpoints. The harness and the app agree on the thrust to 3.8e-15 at 1.4 and 1.9. At 1.4 the airplane does 9.3 m/s after 5 s of its roll, where it did 6.6. **To run:** the replays, the factories' bytes and F2, by a full verify |
+| **LT1** | The corpus is the same, 8,715 checkpoints. The harness and the app agree on the thrust to 3.8e-15 at 1.4 and 1.9. At 1.4 the airplane does 9.3 m/s after 5 s of its roll, where it did 6.6. **Passes, 28 December:** the replays, the factories' bytes and F2, by a clean cross-check and full verify on `12ec5d04` (90 results, 1,740 passed, 0 failed, 292 ignored). The slow ones that must pass before a change to the strips' recordings, the kept definition or the contact path (T1 and T2, T3, T5, T7, T8, the circuit) pass by hand in release, all eight |
 | **LT2** | **Passes.** All 27 conditions of the air fit's rows are the same to the bit at 1 and 1.9. The least J of one at full throttle is 0.4413, at sea level and −20 °C. The static RPM's row, at 0, reads only the power |
 | **LT3** | **Passes** |
 | **LT4** | **Passes.** GF6: 4.25% of 10 allowed. GF5 finds both known answers, one of them with H at 1: within 0.12% and 0.53% of the bounds' widths, of 2 allowed. GF4: a second run on one thread gives the same bytes. GF7: 17 and 18 iterates, none outside a bound, and the brakes hold every take-off |

@@ -65,7 +65,7 @@ Not in it: the weather sheet's own "METAR offline" line, the first launch's fixe
 | MN6 | Pass: 1,000 frames, one drawing |
 | MN7 | Pass, in the packaged app under Xvfb with no network and an empty cache. **Denver:** the start's words are there at 20 s and at 75 s. **Jackson Hole, from the seed:** the flight starts within 20 s of the launch, the list names ground heights, satellite pictures and buildings at 30, 40 and 55 s, and it's gone at 80 s |
 | MN9 | Pass: `mn9_a_notice_is_seen_and_then_goes` |
-| MN8 | To run |
+| MN8 | Pass, on `12ec5d04` (the lane's code with this and two changes of the strips'): the cross-check is clean, and the full verify has 90 results, 1,740 passed, 0 failed, 292 ignored |
 | Planted | Eight, each caught (`m8-missing-data-notice/planted.txt`): the plan's four, and four more. The notice kept after the source is back got through at first, since MN2's test gave the source no error text. It does now |
 
 **Told as it was:**
