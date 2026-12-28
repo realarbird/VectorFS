@@ -104,6 +104,8 @@ form where only their part has to be read. Its terms are in the table. **What it
 
 - **1,429 airports have a runway that's more than half its width and 15 m to the side, 906 of them over 30 m.** The projection from the sample was 1,800 and 1,000. Counted by the runway: 550 are 15 to 30 m off, 376 up to 50, 298 up to 100, 206 up to 300, and 73 further. 186 more are only turned, by 2° or more.
 - **1,227 of the 1,689 are hard and 700 m or longer,** which is what the first step may move. Rules 1 and 4 to 6 will take some of them out again.
+- **Rule 1 takes 74 of those out,** by the FAA's own list of airports for public use (`first.py`). So of the 1,689, 148 are at public US airports, 356 more aren't hard, 32 more are under 700 m, and **1,153 at 1,114 airports are left for the pictures.** `pictures.py` fetches up to seven clear days for each, one airport at a time, and `judge.py` holds the middle value of them against rules 3 to 5.
+- **Nobody looks at those pictures with both lines on them before gate 2,** or it wouldn't be blind.
 - **Of the 1,856 where none fits,** 1,313 have no runway of theirs within 3 km at all, 307 have none in our direction, 116 only longer ones and 90 only shorter ones. 25 have one that fits 1.5 to 3 km off. Those stay, and go on the list.
 - **Some of theirs are drawn in two or three pieces,** as at LIRE and VOAT. The rule as frozen doesn't join them, so such a runway stays or counts as "several fit". I don't change that now that I've seen it.
 

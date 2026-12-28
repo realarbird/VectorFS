@@ -2,7 +2,7 @@
 import io, json, math, os, sys, subprocess, struct
 import numpy as np, tifffile
 from concurrent.futures import ThreadPoolExecutor
-S='/tmp/claude-0/s/850839146423/scratchpad/side/'
+S='SIDE/'
 def get(url, a=None, b=None):
     c=['curl','-sS','--fail','-m','120','--retry','3',url]+(['-r',f'{a}-{b}'] if a is not None else [])
     r=subprocess.run(c,capture_output=True); 
