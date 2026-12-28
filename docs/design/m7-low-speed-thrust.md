@@ -1,6 +1,6 @@
-# M7 calibration: the propeller's thrust at low speed (proposed 27 December, not coded)
+# M7 calibration: the propeller's thrust at low speed (proposed 27 December)
 
-**Status: a proposal by the lead, for Antigravity's review** (bus `87530dc4`). The code is written ahead of it on a branch that isn't pushed (section 7). Nothing is fitted, and nothing lands or is fitted without the review. Three
+**Status: a proposal by the lead, for Antigravity's review** (bus `87530dc4`, and `6611dc5c` with the code and its gates). The code is written ahead of it, `227639e2` on the session branch (section 7). Nothing is fitted, and nothing lands or is fitted without the review. Three
 throwaway probes were flown for it (section 5), and one of them changed the proposal: the brakes' bound in section 2. No held-out
 row was looked at for it. It uses the training rows, run 31 and two NACA reports.
 
