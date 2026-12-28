@@ -1,0 +1,9 @@
+none: passes
+1 by age alone, as before: ['no_node_is_let_go_before_one_below_it']
+0 only the drawn nodes marked, as before (in the test's stand): ['the_ground_never_falls_back_for_a_node_let_go']
+1b by age alone, the coarser first: ['no_node_is_let_go_before_one_below_it']
+1c one used last frame goes: ['no_node_is_let_go_before_one_below_it']
+1d the walk's order leaves out the column: ['no_node_is_let_go_before_one_below_it']
+1e one too few goes: ['no_node_is_let_go_before_one_below_it']
+2 the nodes beside aren't marked by the terrain: ['asking_for_a_built_node_keeps_it']
+3 the shadows' nodes aren't marked by the terrain: ['asking_for_a_built_node_keeps_it']
