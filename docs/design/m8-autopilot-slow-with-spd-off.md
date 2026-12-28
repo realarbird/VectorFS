@@ -81,6 +81,8 @@ It chooses between the two guards and nothing else. Each step is written down as
 - **SO7:** "back" is the first time within 50 ft. The bank mustn't stray or grow here either. How far it's off in the last minute is printed.
 - **SO8** is flown twice, with SPD on and with SPD off and a tenth of the throttle's travel over level's. In still air and light. "Within 2°" counts from when it stays there. Where law 2 lets go or never gets there, law 3 only has to stay on.
 - **SO9:** the guard has worked if the heading's gain was less than whole at some time.
+- **SO2 and SO9, a flight that lets go for its gyros' vacuum alone:** *ruled by the lead on 28 December, 17:21 UTC, before the final law flies them.* The words stay: one that lets go is one that lets go. For each such flight its rpm, vacuum and airspeed are told, and the steady rpm that the airplane has flown straight, wings level, at 60 kt with the same throttle, flaps, weight and height, by a flight of its own.
+  **Under 850 rpm there** the airplane can't feed its gyros at the floor at all: the gate is recorded as failed as worded, and the lead accepts it. **At 850 or more** the law let the speed sag under its own floor, and it's a failure of the law.
 - **SO15:** two minutes with the throttle at its share, then the flaps, a stop every 15 s or all at once, then three minutes. With SPD on it's asked for 60 kt, and the most throttle it has is that share of level's.
 - **SO15's "jump":** in a tick of 1/120 s the pitch asked for may move by 2.6 times what the wing's distance from its limit moves, plus 1.2° for each m/s of airspeed, plus 0.03°. The first is the climb fading to none over 3° of room, where the most it asks is some 7.6° of pitch. The second is SPD's own term for a slow airspeed. The third is over anything that the kept angle and the smoothing do.
 
@@ -114,7 +116,7 @@ shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 2
 | NAV with its whole gain, both weights, all stops | −0.73 to −0.91 | −0.64 to −0.79, or gone | gone | gone |
 
 - **"Gone" is my reading, and T1's words have no number for it.** Where the swing is over within a few turns the fit has 1 to 6 of them left, and it reads anything from −0.12 to +0.12. That's so at 62 and 66 kt and up. So by the letter four of the points at 1,027 kg, all at 62 kt or faster, miss the line.
-  What's left of the push after 35 s settles it: under 0.00005° at every point, with half the heading's gain and on NAV. Where the fit reads −0.10, at 62 kt with the whole gain, 0.0002° is left.
+  **The lead records them as missing the line as worded, and accepts them.** What's left of the push after 35 s settles it: under 0.00005° at every point, with half the heading's gain and on NAV. Where the fit reads −0.10, at 62 kt with the whole gain, 0.0002° is left.
 - **At 1,027 kg the swing grows with the whole gain only under some 57 kt with the flaps up, 56 at the 1st stop, 54 at the 2nd, and about 52.5 at full.** The last is drawn on from the slowest two points held. It's 2 to 2.5 kt slower than at full weight.
 - **NAV keeps its gain.** It dies away more than twice as fast as I expected.
 
@@ -128,7 +130,7 @@ shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 2
 
 - **The one that lets go does it for its gyros, and not for its speed or its angle:** full flaps, throttle shut, turning, seed 114650, after 598 s, at 58.4 kt and 5.3°. The engine idles there at 819 rpm. Its pump then gives 8,466 Pa of vacuum, just under the 2.5 inHg that the gyros need, and the autopilot lets go without them.
   In the second guard's flight of the same case the vacuum gets down to 8,737 Pa and it stays on. So it's close with any guard.
-- **By T2's words that's one that lets go, so the second guard flies the same 160.** I don't change the words now that I've seen the result.
+- **So the first guard fails T2 as worded, and the second flies the same 160.** I asked whether the gyros count. The lead, 17:21 UTC: they do, since one flight on the second guard has already stayed on in the same case. If the second guard fails too, both tables go to the lead. If it passes T2 and fails SO5, that goes to the lead with both too.
 - **My expectation was wrong:** I'd thought the first guard couldn't hold full flaps with the throttle shut.
 
 ## The lead's answers
