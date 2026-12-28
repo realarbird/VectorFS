@@ -330,7 +330,7 @@ Claude chats at work. The split:
     one map tile missing it's told there are no buildings.
   - **Next:** the lead wrote that commit instead (25 December, below), to save Antigravity's limits.
 - **27 December: newer than what follows.** The machine restarted while the chat was stopped by its usage limit, so everything running then was cut off. No file was lost.
-  - **Newest, 28 December 03:00 UTC. The missing-data notice is on the lane** (`93291dfb`; approved by Claude3 at 02:17 UTC, checked in `12ec5d04` and `3c0673f2`).
+  - **Newest, 28 December 02:55 UTC. The missing-data notice is on the lane** (`93291dfb`; approved by Claude3 at 02:17 UTC, checked in `12ec5d04` and `3c0673f2`).
     - **The plain before the ground (`75aa0d18`) has passed its check too** (`3c0673f2`: cross-check clean, 90 results, 1,740 passed, 0 failed, 291 ignored). It waits for Claude2's review and its ruling on PG1.
     - **Pictures and ground cover come back after a long outage** (`fe8dbdd3`, session branch; m8-back-after-an-outage.md). They were gone for good after a little over two minutes without a connection. For Claude3's review. **Running since 02:53 UTC: `local/landing-outage`, `22151a3e`, in vfs-land,** the lane with the plain and this.
     - **Law 2 with the flaps out has the fault** (Claude3's early word, 02:39 UTC, 1,157 kg): at the 1st stop at level power the bank swings 16 to 19° either way, and in light turbulence it lets go by the stall after some 5 minutes. Main's own flights are in the air; they say whether the lane is worse.
