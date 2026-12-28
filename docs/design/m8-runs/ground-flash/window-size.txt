@@ -1,0 +1,68 @@
+== jac, commits: 1
+1440x900 standing: at most 696 drawn, 817 with the shadows' own, 1408 gone through, 1373 in use, 1373 kept after letting go; choosing 1.2 ms in the middle
+1440x900 turning on the ground: at most 708 drawn, 856 with the shadows' own, 1420 gone through, 1453 in use, 4000 kept after letting go; choosing 1.1 ms in the middle
+1440x900 flying: at most 704 drawn, 840 with the shadows' own, 1420 gone through, 1457 in use, 4000 kept after letting go; choosing 0.9 ms in the middle
+1440x900 turning at 900 m: at most 613 drawn, 727 with the shadows' own, 1292 gone through, 1329 in use, 4000 kept after letting go; choosing 0.9 ms in the middle
+2880x1800 standing: at most 1967 drawn, 2161 with the shadows' own, 3452 gone through, 3301 in use, 3301 kept after letting go; choosing 3.8 ms in the middle
+2880x1800 turning on the ground: at most 1993 drawn, 2183 with the shadows' own, 3420 gone through, 3365 in use, 4000 kept after letting go; choosing 3.5 ms in the middle
+2880x1800 flying: at most 1971 drawn, 2177 with the shadows' own, 3464 gone through, 3385 in use, 4000 kept after letting go; choosing 3.3 ms in the middle
+2880x1800 turning at 900 m: at most 1843 drawn, 2015 with the shadows' own, 3276 gone through, 3205 in use, 4000 kept after letting go; choosing 3.3 ms in the middle
+3456x2234 standing: at most 2720 drawn, 2933 with the shadows' own, 4628 gone through, 4405 in use, 4405 kept after letting go; choosing 4.9 ms in the middle
+3456x2234 turning on the ground: at most 2755 drawn, 2954 with the shadows' own, 4560 gone through, 4484 in use, 4696 kept after letting go; choosing 4.5 ms in the middle
+3456x2234 flying: at most 2717 drawn, 2954 with the shadows' own, 4628 gone through, 4501 in use, 4553 kept after letting go; choosing 4.4 ms in the middle
+3456x2234 turning at 900 m: at most 2616 drawn, 2801 with the shadows' own, 4364 gone through, 4297 in use, 4485 kept after letting go; choosing 4.4 ms in the middle
+3840x2160 standing: at most 2833 drawn, 3041 with the shadows' own, 4776 gone through, 4541 in use, 4541 kept after letting go; choosing 4.9 ms in the middle
+3840x2160 turning on the ground: at most 2857 drawn, 3082 with the shadows' own, 4692 gone through, 4624 in use, 4812 kept after letting go; choosing 4.6 ms in the middle
+3840x2160 flying: at most 2848 drawn, 3095 with the shadows' own, 4796 gone through, 4645 in use, 4721 kept after letting go; choosing 4.5 ms in the middle
+3840x2160 turning at 900 m: at most 2708 drawn, 2909 with the shadows' own, 4512 gone through, 4401 in use, 4585 kept after letting go; choosing 4.3 ms in the middle
+== jac, commits: 2
+1440x900 standing: at most 696 drawn, 817 with the shadows' own, 1408 gone through, 1480 in use, 1480 kept after letting go; choosing 0.7 ms in the middle
+1440x900 turning on the ground: at most 712 drawn, 857 with the shadows' own, 1408 gone through, 1538 in use, 4000 kept after letting go; choosing 0.6 ms in the middle
+1440x900 flying: at most 704 drawn, 840 with the shadows' own, 1420 gone through, 1530 in use, 4000 kept after letting go; choosing 0.6 ms in the middle
+1440x900 turning at 900 m: at most 614 drawn, 727 with the shadows' own, 1292 gone through, 1402 in use, 4000 kept after letting go; choosing 0.5 ms in the middle
+2880x1800 standing: at most 1967 drawn, 2161 with the shadows' own, 3452 gone through, 3524 in use, 3524 kept after letting go; choosing 1.4 ms in the middle
+2880x1800 turning on the ground: at most 1995 drawn, 2185 with the shadows' own, 3416 gone through, 3565 in use, 4000 kept after letting go; choosing 1.6 ms in the middle
+2880x1800 flying: at most 1971 drawn, 2177 with the shadows' own, 3464 gone through, 3570 in use, 4000 kept after letting go; choosing 2.2 ms in the middle
+2880x1800 turning at 900 m: at most 1845 drawn, 2018 with the shadows' own, 3288 gone through, 3382 in use, 4000 kept after letting go; choosing 2.6 ms in the middle
+3456x2234 standing: at most 2720 drawn, 2933 with the shadows' own, 4628 gone through, 4700 in use, 4700 kept after letting go; choosing 2.4 ms in the middle
+3456x2234 turning on the ground: at most 2760 drawn, 2958 with the shadows' own, 4560 gone through, 4718 in use, 4926 kept after letting go; choosing 3.1 ms in the middle
+3456x2234 flying: at most 2717 drawn, 2954 with the shadows' own, 4628 gone through, 4742 in use, 4802 kept after letting go; choosing 2.9 ms in the middle
+3456x2234 turning at 900 m: at most 2619 drawn, 2804 with the shadows' own, 4364 gone through, 4530 in use, 4726 kept after letting go; choosing 3.1 ms in the middle
+3840x2160 standing: at most 2833 drawn, 3041 with the shadows' own, 4776 gone through, 4824 in use, 4824 kept after letting go; choosing 2.9 ms in the middle
+3840x2160 turning on the ground: at most 2865 drawn, 3085 with the shadows' own, 4712 gone through, 4866 in use, 5058 kept after letting go; choosing 3.2 ms in the middle
+3840x2160 flying: at most 2848 drawn, 3095 with the shadows' own, 4796 gone through, 4886 in use, 4970 kept after letting go; choosing 3.0 ms in the middle
+3840x2160 turning at 900 m: at most 2711 drawn, 2911 with the shadows' own, 4520 gone through, 4658 in use, 4854 kept after letting go; choosing 2.1 ms in the middle
+== jfk, commits: 1
+1440x900 standing: at most 688 drawn, 801 with the shadows' own, 1372 gone through, 1338 in use, 1338 kept after letting go; choosing 1.7 ms in the middle
+1440x900 turning on the ground: at most 698 drawn, 847 with the shadows' own, 1424 gone through, 1440 in use, 4000 kept after letting go; choosing 1.6 ms in the middle
+1440x900 flying: at most 692 drawn, 828 with the shadows' own, 1404 gone through, 1429 in use, 4000 kept after letting go; choosing 0.9 ms in the middle
+1440x900 turning at 900 m: at most 604 drawn, 719 with the shadows' own, 1280 gone through, 1273 in use, 4000 kept after letting go; choosing 1.3 ms in the middle
+2880x1800 standing: at most 1944 drawn, 2127 with the shadows' own, 3396 gone through, 3242 in use, 3242 kept after letting go; choosing 2.6 ms in the middle
+2880x1800 turning on the ground: at most 1990 drawn, 2200 with the shadows' own, 3408 gone through, 3357 in use, 4000 kept after letting go; choosing 2.5 ms in the middle
+2880x1800 flying: at most 1940 drawn, 2146 with the shadows' own, 3436 gone through, 3349 in use, 4000 kept after letting go; choosing 3.3 ms in the middle
+2880x1800 turning at 900 m: at most 1794 drawn, 1968 with the shadows' own, 3176 gone through, 3125 in use, 4000 kept after letting go; choosing 3.1 ms in the middle
+3456x2234 standing: at most 2691 drawn, 2909 with the shadows' own, 4560 gone through, 4366 in use, 4366 kept after letting go; choosing 4.6 ms in the middle
+3456x2234 turning on the ground: at most 2712 drawn, 2932 with the shadows' own, 4512 gone through, 4461 in use, 4660 kept after letting go; choosing 4.4 ms in the middle
+3456x2234 flying: at most 2697 drawn, 2929 with the shadows' own, 4568 gone through, 4441 in use, 4493 kept after letting go; choosing 4.2 ms in the middle
+3456x2234 turning at 900 m: at most 2558 drawn, 2746 with the shadows' own, 4316 gone through, 4241 in use, 4425 kept after letting go; choosing 4.2 ms in the middle
+3840x2160 standing: at most 2794 drawn, 2970 with the shadows' own, 4724 gone through, 4478 in use, 4478 kept after letting go; choosing 4.8 ms in the middle
+3840x2160 turning on the ground: at most 2827 drawn, 3045 with the shadows' own, 4668 gone through, 4580 in use, 4768 kept after letting go; choosing 4.5 ms in the middle
+3840x2160 flying: at most 2818 drawn, 3059 with the shadows' own, 4760 gone through, 4597 in use, 4701 kept after letting go; choosing 4.4 ms in the middle
+3840x2160 turning at 900 m: at most 2635 drawn, 2839 with the shadows' own, 4448 gone through, 4321 in use, 4505 kept after letting go; choosing 4.3 ms in the middle
+== jfk, commits: 2
+1440x900 standing: at most 688 drawn, 802 with the shadows' own, 1372 gone through, 1449 in use, 1449 kept after letting go; choosing 0.6 ms in the middle
+1440x900 turning on the ground: at most 701 drawn, 848 with the shadows' own, 1424 gone through, 1522 in use, 4000 kept after letting go; choosing 0.6 ms in the middle
+1440x900 flying: at most 692 drawn, 828 with the shadows' own, 1404 gone through, 1498 in use, 4000 kept after letting go; choosing 0.5 ms in the middle
+1440x900 turning at 900 m: at most 607 drawn, 720 with the shadows' own, 1276 gone through, 1358 in use, 4000 kept after letting go; choosing 0.5 ms in the middle
+2880x1800 standing: at most 1944 drawn, 2128 with the shadows' own, 3396 gone through, 3473 in use, 3473 kept after letting go; choosing 1.4 ms in the middle
+2880x1800 turning on the ground: at most 1996 drawn, 2206 with the shadows' own, 3408 gone through, 3550 in use, 4000 kept after letting go; choosing 1.5 ms in the middle
+2880x1800 flying: at most 1940 drawn, 2146 with the shadows' own, 3436 gone through, 3546 in use, 4000 kept after letting go; choosing 1.3 ms in the middle
+2880x1800 turning at 900 m: at most 1797 drawn, 1975 with the shadows' own, 3184 gone through, 3310 in use, 4000 kept after letting go; choosing 2.1 ms in the middle
+3456x2234 standing: at most 2691 drawn, 2909 with the shadows' own, 4560 gone through, 4633 in use, 4633 kept after letting go; choosing 1.8 ms in the middle
+3456x2234 turning on the ground: at most 2722 drawn, 2943 with the shadows' own, 4520 gone through, 4694 in use, 4906 kept after letting go; choosing 2.1 ms in the middle
+3456x2234 flying: at most 2697 drawn, 2929 with the shadows' own, 4568 gone through, 4670 in use, 4734 kept after letting go; choosing 2.8 ms in the middle
+3456x2234 turning at 900 m: at most 2559 drawn, 2750 with the shadows' own, 4312 gone through, 4466 in use, 4658 kept after letting go; choosing 3.0 ms in the middle
+3840x2160 standing: at most 2794 drawn, 2970 with the shadows' own, 4724 gone through, 4785 in use, 4785 kept after letting go; choosing 2.8 ms in the middle
+3840x2160 turning on the ground: at most 2830 drawn, 3048 with the shadows' own, 4660 gone through, 4818 in use, 5026 kept after letting go; choosing 3.1 ms in the middle
+3840x2160 flying: at most 2818 drawn, 3059 with the shadows' own, 4760 gone through, 4838 in use, 4946 kept after letting go; choosing 2.9 ms in the middle
+3840x2160 turning at 900 m: at most 2639 drawn, 2844 with the shadows' own, 4436 gone through, 4586 in use, 4778 kept after letting go; choosing 3.0 ms in the middle

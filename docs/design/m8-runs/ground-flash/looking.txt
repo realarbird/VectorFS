@@ -1,0 +1,28 @@
+== old-4000
+1440x900 budget 4000 settling: 1204 built, 0 frames with a fall, 92 frames waiting for finer ground, 163 pieces at most; 1204 in use, 1204 kept, 598 drawn; choosing 1.7 ms
+1440x900 budget 4000 looking to the side and back: 576 built, 2 frames with a fall, 51 frames waiting for finer ground, 96 pieces at most; 1310 in use, 1780 kept, 605 drawn; choosing 1.4 ms
+3456x2234 budget 4000 settling: 4777 built, 59 frames with a fall, 399 frames waiting for finer ground, 670 pieces at most; 4000 in use, 4000 kept, 2495 drawn; choosing 4.9 ms
+3456x2234 budget 4000 looking to the side and back: 7105 built, 468 frames with a fall, 600 frames waiting for finer ground, 531 pieces at most; 4000 in use, 4000 kept, 2290 drawn; choosing 3.9 ms
+3840x2160 budget 4000 settling: 4773 built, 57 frames with a fall, 399 frames waiting for finer ground, 691 pieces at most; 4000 in use, 4000 kept, 2566 drawn; choosing 4.9 ms
+3840x2160 budget 4000 looking to the side and back: 7122 built, 471 frames with a fall, 600 frames waiting for finer ground, 508 pieces at most; 3970 in use, 4000 kept, 2331 drawn; choosing 3.9 ms
+== 1-4000
+1440x900 budget 4000 settling: 1204 built, 0 frames with a fall, 92 frames waiting for finer ground, 163 pieces at most; 1204 in use, 1204 kept, 598 drawn; choosing 1.7 ms
+1440x900 budget 4000 looking to the side and back: 576 built, 2 frames with a fall, 51 frames waiting for finer ground, 96 pieces at most; 1310 in use, 1780 kept, 605 drawn; choosing 1.4 ms
+3456x2234 budget 4000 settling: 4204 built, 0 frames with a fall, 343 frames waiting for finer ground, 670 pieces at most; 4204 in use, 4204 kept, 2570 drawn; choosing 4.9 ms
+3456x2234 budget 4000 looking to the side and back: 7200 built, 2 frames with a fall, 600 frames waiting for finer ground, 428 pieces at most; 4204 in use, 4228 kept, 2538 drawn; choosing 4.1 ms
+3840x2160 budget 4000 settling: 4293 built, 0 frames with a fall, 350 frames waiting for finer ground, 691 pieces at most; 4293 in use, 4293 kept, 2683 drawn; choosing 3.8 ms
+3840x2160 budget 4000 looking to the side and back: 7200 built, 4 frames with a fall, 600 frames waiting for finer ground, 426 pieces at most; 4293 in use, 4317 kept, 2656 drawn; choosing 3.1 ms
+== 2-4000
+1440x900 budget 4000 settling: 1300 built, 0 frames with a fall, 101 frames waiting for finer ground, 176 pieces at most; 1300 in use, 1300 kept, 598 drawn; choosing 0.9 ms
+1440x900 budget 4000 looking to the side and back: 634 built, 0 frames with a fall, 54 frames waiting for finer ground, 110 pieces at most; 1398 in use, 1934 kept, 605 drawn; choosing 0.8 ms
+3456x2234 budget 4000 settling: 4476 built, 0 frames with a fall, 366 frames waiting for finer ground, 710 pieces at most; 4476 in use, 4476 kept, 2570 drawn; choosing 4.6 ms
+3456x2234 budget 4000 looking to the side and back: 7200 built, 0 frames with a fall, 600 frames waiting for finer ground, 446 pieces at most; 4476 in use, 4500 kept, 2544 drawn; choosing 4.1 ms
+3840x2160 budget 4000 settling: 4564 built, 0 frames with a fall, 373 frames waiting for finer ground, 727 pieces at most; 4564 in use, 4564 kept, 2683 drawn; choosing 3.7 ms
+3840x2160 budget 4000 looking to the side and back: 7200 built, 0 frames with a fall, 600 frames waiting for finer ground, 449 pieces at most; 4564 in use, 4588 kept, 2663 drawn; choosing 3.1 ms
+== 2-8000
+1440x900 budget 8000 settling: 1300 built, 0 frames with a fall, 101 frames waiting for finer ground, 176 pieces at most; 1300 in use, 1300 kept, 598 drawn; choosing 0.9 ms
+1440x900 budget 8000 looking to the side and back: 634 built, 0 frames with a fall, 54 frames waiting for finer ground, 110 pieces at most; 1398 in use, 1934 kept, 605 drawn; choosing 0.8 ms
+3456x2234 budget 8000 settling: 4476 built, 0 frames with a fall, 366 frames waiting for finer ground, 710 pieces at most; 4476 in use, 4476 kept, 2570 drawn; choosing 4.6 ms
+3456x2234 budget 8000 looking to the side and back: 2982 built, 0 frames with a fall, 249 frames waiting for finer ground, 515 pieces at most; 4758 in use, 7458 kept, 2607 drawn; choosing 2.9 ms
+3840x2160 budget 8000 settling: 4564 built, 0 frames with a fall, 373 frames waiting for finer ground, 727 pieces at most; 4564 in use, 4564 kept, 2683 drawn; choosing 4.7 ms
+3840x2160 budget 8000 looking to the side and back: 2818 built, 0 frames with a fall, 236 frames waiting for finer ground, 489 pieces at most; 4846 in use, 7382 kept, 2710 drawn; choosing 3.0 ms
