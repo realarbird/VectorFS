@@ -10,7 +10,9 @@ from "Where things stand" down is the 16 December record, kept as it was.
 **28 December, 03:51 UTC:** both jobs and a small review are done.
 - **What still hitches in the first three minutes:** the ranked list, the ordinary frame and the table of bounds are in `m8-first-minutes.md`, "Results". No mend is made. The first thing I'd do is keep the ground's bounds from frame to frame: they cost 6.9 ms of each frame at Jackson Hole here.
 - **The plain before the ground, `75aa0d18`: approved,** and PG1's failure accepted (`m8-plain-before-ground-review.md`).
-- **Next for me:** what the lead gives after reading the list. Nothing else is started.
+- **A fault found on the way:** the ground flashes flat for a frame, 5 to 19 times a flight. The cause is confirmed, and there's a picture (`m8-ground-flash.md`). No mend is made.
+- **The plan for keeping the ground's bounds** is written, gates and all: `m8-kept-bounds.md`. No code before the lead's word.
+- **Next for me:** the lead's answer on both.
 
 **28 December, 00:59 UTC:** the lead's two jobs of 27 December, 22:03.
 - **The propeller charts' second blind reading is done** and on the lane: `23ee5137`, `m7-propeller-charts.md`. The lead's answer: the estimate, σ, bounds and shape stay as they were fixed.
