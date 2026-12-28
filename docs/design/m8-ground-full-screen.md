@@ -88,4 +88,4 @@ So it's **some 750,000 requests counted, and perhaps over a million, in one day.
 
 ## Order
 
-The lead's: limit 1, then limit 3, then limit 2, then the kept bounds, then Jackson Hole's buildings (`m8-kit-off-the-main-thread.md`).
+The lead's: limit 1, then limit 3 in two commits (`m8-ground-pictures.md`), then limit 2 (`m8-ground-pieces.md`), then the kept bounds, then Jackson Hole's buildings (`m8-kit-off-the-main-thread.md`).
