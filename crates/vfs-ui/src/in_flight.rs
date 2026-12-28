@@ -18,7 +18,7 @@ use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 
 use crate::airport_finder::AirportSource;
 use crate::direct_to::{Asked, DirectToPane};
-use crate::fonts::{TextSpec, UiFonts};
+use crate::fonts::{TextBrush, TextSpec, UiFonts};
 use crate::tokens;
 use crate::world_map::AirportChoice;
 
@@ -398,6 +398,47 @@ fn node_rect(tree: &TaffyTree<()>, node: NodeId, parent_x: f64, parent_y: f64) -
     KurboRect::new(x0, y0, x1, y1)
 }
 
+/// How long a notice shows on its own, in seconds; after that it's there only with the toolbar.
+pub const NOTICE_SECONDS: f32 = 20.0;
+
+/// One in-flight notice.
+struct Notice {
+    text: String,
+    /// Whether it shows for as long as it's set.
+    stays: bool,
+    /// For how long it has been set, in seconds.
+    shown: f32,
+}
+
+impl Notice {
+    /// Whether it shows with the toolbar hidden.
+    fn is_up(&self) -> bool {
+        self.stays || self.shown < NOTICE_SECONDS
+    }
+
+    /// Puts `text` in `notice`, or clears it, and returns whether that changed anything. The same
+    /// text again goes on with its time.
+    fn set(notice: &mut Option<Self>, text: Option<String>, stays: bool) -> bool {
+        let same = match (&*notice, &text) {
+            (Some(now), Some(text)) => now.text == *text && now.stays == stays,
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
+            *notice = text.map(|text| Self { text, stays, shown: 0.0 });
+        }
+        !same
+    }
+}
+
+/// A notice's space beside and over its text, and between two notices, in logical pixels.
+const NOTICE_PAD: (f64, f64) = (12.0, 8.0);
+const NOTICE_GAP: f64 = 8.0;
+/// How far right and how high the credits at the bottom left can reach, in logical pixels, with some
+/// room: where a notice could meet them, it stands over them. vfs-app's gate MN5 holds this to the
+/// real credits.
+const CREDITS_REACH: (f64, f64) = (490.0, 120.0);
+
 /// Interactive In-Flight toolbar and POH kneeboard controller.
 pub struct InFlightHud {
     pub active_camera: CameraMode,
@@ -408,7 +449,10 @@ pub struct InFlightHud {
     pub checklist_aircraft: String,
     pub checklist_items: [ChecklistItem; 6],
     /// Optional non-blocking notice shown in-flight (for example when generated pavement is absent).
-    pub pavement_notice: Option<String>,
+    pavement_notice: Option<Notice>,
+    /// What isn't loaded, or why the flight waits, drawn over the pavement's
+    /// (docs/design/m8-missing-data-notice.md).
+    data_notice: Option<Notice>,
     pointer_idle_seconds: f32,
     focused_toolbar_index: Option<usize>,
     hovered_toolbar_index: Option<usize>,
@@ -441,6 +485,7 @@ impl InFlightHud {
             checklist_aircraft: "Trainer 180".to_owned(),
             checklist_items: default_before_landing_checklist(),
             pavement_notice: None,
+            data_notice: None,
             pointer_idle_seconds: 0.0,
             focused_toolbar_index: None,
             hovered_toolbar_index: None,
@@ -509,11 +554,37 @@ impl InFlightHud {
     /// Advances the pointer-inactivity timer by `dt_seconds` and returns `true` if toolbar
     /// visibility transitioned (e.g. auto-hid after `2.5 s` of stillness).
     pub fn tick(&mut self, dt_seconds: f32) -> bool {
-        let was_visible = self.is_toolbar_visible();
+        let shows = |hud: &Self| (hud.is_toolbar_visible(), hud.shown_notices().count());
+        let before = shows(self);
         if dt_seconds > 0.0 {
             self.pointer_idle_seconds = (self.pointer_idle_seconds + dt_seconds).min(3600.0);
+            for notice in [&mut self.pavement_notice, &mut self.data_notice].into_iter().flatten() {
+                notice.shown = (notice.shown + dt_seconds).min(3600.0);
+            }
         }
-        was_visible != self.is_toolbar_visible()
+        before != shows(self)
+    }
+
+    /// Sets or clears the notice of an airport without its taxiways. Returns whether it changed.
+    pub fn set_pavement_notice(&mut self, notice: Option<String>) -> bool {
+        Notice::set(&mut self.pavement_notice, notice, false)
+    }
+
+    /// Sets or clears the notice of what isn't loaded; `stays` for one that says why the flight
+    /// waits, which shows for as long as it's set. Returns whether it changed.
+    pub fn set_data_notice(&mut self, notice: Option<String>, stays: bool) -> bool {
+        Notice::set(&mut self.data_notice, notice, stays)
+    }
+
+    /// The notices to draw now, the pavement's first.
+    fn shown_notices(&self) -> impl Iterator<Item = &Notice> {
+        let toolbar = self.is_toolbar_visible();
+        [&self.pavement_notice, &self.data_notice].into_iter().flatten().filter(move |n| toolbar || n.is_up())
+    }
+
+    /// Whether anything of this screen is drawn: the toolbar or a notice.
+    pub fn is_visible(&self) -> bool {
+        self.is_toolbar_visible() || self.shown_notices().next().is_some()
     }
 
     /// Explicitly marks the pointer as idle (`>= 2.5 s`) so steady-flight captures render zero 2D chrome.
@@ -707,7 +778,7 @@ impl InFlightHud {
     /// Encodes the In-Flight toolbar and POH kneeboard into `scene` for `(phys_width, phys_height)`.
     pub fn build_scene(&mut self, scene: &mut Scene, fonts: &mut UiFonts, phys_width: u32, phys_height: u32) {
         scene.reset();
-        if !self.is_toolbar_visible() && self.pavement_notice.is_none() {
+        if !self.is_visible() {
             return;
         }
 
@@ -944,21 +1015,8 @@ impl InFlightHud {
             );
         }
 
-        // 3. Optional non-blocking in-flight pavement notice (bottom-right, clear of bottom-left credits)
-        if let Some(notice) = &self.pavement_notice {
-            let max_w = (layout.viewport_rect.width() * 0.45).clamp(280.0, 560.0);
-            let pad_x = 12.0;
-            let pad_y = 8.0;
-            let shaped = fonts.shape(
-                notice,
-                TextSpec::ui(tokens::TYPE_12, 500, tokens::CHALK_0).with_line_height(1.25),
-                Some((max_w - pad_x * 2.0) as f32),
-            );
-            let box_w = (f64::from(shaped.width()) + pad_x * 2.0).min(max_w);
-            let box_h = f64::from(shaped.height()) + pad_y * 2.0;
-            let x1 = layout.viewport_rect.x1 - 24.0;
-            let y1 = layout.viewport_rect.y1 - 20.0;
-            let pill = KurboRect::new(x1 - box_w, y1 - box_h, x1, y1);
+        // 3. Optional non-blocking in-flight notices (bottom-right, clear of bottom-left credits)
+        for (pill, shaped) in self.notices(fonts, layout.viewport_rect) {
             let rrect = RoundedRect::from_rect(pill, tokens::RADIUS_SM);
             scene.fill(Fill::NonZero, Affine::IDENTITY, tokens::SLATE_1, None, &rrect);
             scene.stroke(
@@ -968,8 +1026,45 @@ impl InFlightHud {
                 None,
                 &rrect,
             );
-            crate::fonts::draw_layout(scene, &shaped, pill.x0 + pad_x, pill.y0 + pad_y);
+            crate::fonts::draw_layout(scene, &shaped, pill.x0 + NOTICE_PAD.0, pill.y0 + NOTICE_PAD.1);
         }
+    }
+
+    /// Each shown notice's box and text, in logical pixels: the pavement's at the bottom right of
+    /// `viewport`, over the credits in a narrow one, and the data's over it, or in its place without one.
+    fn notices(
+        &self,
+        fonts: &mut UiFonts,
+        viewport: KurboRect,
+    ) -> Vec<(KurboRect, parley::Layout<TextBrush>)> {
+        let max_w = (viewport.width() * 0.45).clamp(280.0, 560.0);
+        let (pad_x, pad_y) = NOTICE_PAD;
+        let x1 = viewport.x1 - 24.0;
+        let (credits_right, credits_height) = CREDITS_REACH;
+        let meets = x1 - max_w < credits_right;
+        let mut y1 = viewport.y1 - if meets { credits_height } else { 20.0 };
+        let mut boxes = Vec::new();
+        for notice in self.shown_notices() {
+            let shaped = fonts.shape(
+                &notice.text,
+                TextSpec::ui(tokens::TYPE_12, 500, tokens::CHALK_0).with_line_height(1.25),
+                Some((max_w - pad_x * 2.0) as f32),
+            );
+            let box_w = (f64::from(shaped.width()) + pad_x * 2.0).min(max_w);
+            let box_h = f64::from(shaped.height()) + pad_y * 2.0;
+            boxes.push((KurboRect::new(x1 - box_w, y1 - box_h, x1, y1), shaped));
+            y1 -= box_h + NOTICE_GAP;
+        }
+        boxes
+    }
+
+    /// Where the notices are on a window of `phys_width` by `phys_height`, in its pixels, the
+    /// pavement's first.
+    pub fn notice_rects(&self, fonts: &mut UiFonts, phys_width: u32, phys_height: u32) -> Vec<KurboRect> {
+        let (w, h) = self.logical_size(phys_width, phys_height);
+        let viewport = KurboRect::new(0.0, 0.0, f64::from(w), f64::from(h));
+        let scaled = Affine::scale(self.scale_factor);
+        self.notices(fonts, viewport).into_iter().map(|(rect, _)| scaled.transform_rect_bbox(rect)).collect()
     }
 }
 
