@@ -1,6 +1,6 @@
 # Three fixed limits that a full screen runs into
 
-28 December 2026, Claude2. **Limit 1 is a fault seen in the game: on a 5K screen a large part of the ground isn't drawn. Its plan is below, for the lead to approve. No code yet.** Limits 2 and 3 are named here and get plans of their own.
+28 December 2026, Claude2. **Limit 1 is a fault seen in the game: on a 5K screen a large part of the ground isn't drawn. Its plan is approved by the lead (21:50 UTC), with the additions marked below. Coded, and its gates are being flown.** Limits 3 and 2, in that order, get one plan and two commits. Limit 1 goes to main only together with limit 3, since more ground asks for more pictures.
 
 The ground is cut into pieces of a few pixels a step. So a window with more pixels needs more of them, and more pictures. Three limits were chosen when nobody had looked at a large window.
 
@@ -22,6 +22,8 @@ The ground is cut into pieces of a few pixels a step. So a window with more pixe
 
 **From what size on:** at 3840 x 2160 no ground is cut in the same view. The count there is 2,865, 7% under the limit, and 89 of the shadows' pieces are left out in each frame. The number grows with the height squared. So by the count it starts a little above 4K: at 4480 x 2520, the screen of a 24-inch iMac, some 3,900 would be needed. I've seen it at 5120 x 2880 only.
 
+**A 16-inch MacBook Pro is near the limit too:** its 3456 x 2234 need 2,760 without the shadows' own, and 2,954 to 2,958 with them. That's 4% under it.
+
 **It isn't new,** and the flash's two commits don't change it. The limit is as old as the file's history on main.
 
 ## The change
@@ -32,6 +34,7 @@ The ground is cut into pieces of a few pixels a step. So a window with more pixe
 2. When a frame's list, the shadows' own pieces included, is longer than the room, a buffer of twice the room is made, and twice again until it fits. That's done in the same frame, before anything is written to it. Its binding is made anew with it.
 3. It never shrinks. At 5120 x 2880 it would be 1.5 MB.
 4. The two places that cut the list, and their two warnings, go.
+5. **One line in the log when it grows,** with the new room (the lead's): a player's log then tells us.
 
 **Why not a larger number:** the next larger screen would run into it again, without a sound but for the log.
 
@@ -40,11 +43,15 @@ The ground is cut into pieces of a few pixels a step. So a window with more pixe
 | | What | Good if |
 | --- | --- | --- |
 | **FS1** | 5120 x 2880, final to runway 01 and to 19, and Boston's final | the same bytes as a build with a fixed limit of 8,192, and no ground missing to the eye |
-| **FS2** | At 3840 x 2160 and at 5120 x 2880 | all the chosen pieces are drawn, the shadows' own too: counted, not read from a warning that's gone |
+| **FS2** | At 3840 x 2160 and at 5120 x 2880. **The lead's: also at 3456 x 2234 and 4480 x 2520, and once turning on the spot at 5120 x 2880** | all the chosen pieces are drawn, the shadows' own too: counted, not read from a warning that's gone. The shadows' share is printed for each size |
 | **FS3** | The six airport pictures and the five of the ground at the captures' usual size | the same bytes as before |
 | **FS4** | A test that starts with room for a few pieces | the picture is the same as with room for all, and the room is the smallest doubling that fits |
 | **FS5** | The ordinary frame at 1440 x 900 and at 3456 x 2160, four pairs each, as in RC2 | at most 0.3 ms longer at the small size, and at most 1% at the large one |
 | **FS6** | The frame in which it grows | at most 2 ms of the ground's own time more than the frame before |
+
+**FS5 at the large size, the lead's:** first count whether the old build cuts shadows' pieces there. If it does, the comparison is with a build whose limit is 8,192, since drawing what was missing takes time and isn't a fault. **It doesn't:** none in the four flights I have at 3456 x 2160. I compare with 8,192 all the same, and with room for all the pictures in both builds.
+
+**If the shadows' own alone need over a third more, that's a question for later,** not for this commit (the lead).
 
 At 5120 x 2880 the frame gets longer, since half as many pieces again are drawn. I'll say by how much. It isn't a gate, since the ground has to be there.
 
@@ -54,10 +61,29 @@ At 5120 x 2880 the frame gets longer, since half as many pieces again are drawn.
 
 **Measured at 3456 x 2160, standing at Jackson Hole with everything loaded:** the build before the flash's mend loads some 290 pictures a second, all of the 44 s that it stands. The two mended builds do the same for 24 s, and then stop. At 1440 x 900 it's none. None of them is asked for the first time, so they are the same ones, thrown out and loaded again. In the picture run at 5120 x 2880 the view never came to rest in 3 minutes, with 778 of them on their way.
 
-**What it costs a player:** the work of loading a dozen or two pictures in each frame, and ground that changes between sharp and soft. I've measured the first and not looked at the second.
+**What it costs a player:** the work of loading a dozen or two pictures in each frame, and the data. The pictures aren't stored, for the terms' sake, so each one loaded again is a new request to Esri. By the code, the ground also changes between sharp and soft; I haven't looked at that.
 
 **Not known yet:** how many pictures a full screen needs, and so what the card would hold. A picture takes up to 350 KB, so 1,400 are up to some 490 MB, and more of them is a real question of memory. That comes first in its plan.
 
+## What we asked of Esri
+
+**My flights did this too, and I noticed only at the end of 28 December.** The flights that count things write down each picture they load (`m8-runs/ground-full-screen/esri.txt`), so this is counted but for the last row.
+
+| On 28 December | Size | Pictures loaded | Asked for the first time in their flight |
+| --- | --- | --- | --- |
+| 8 flights at Jackson Hole | 3456 x 2160 | **387,213** | 137,698 |
+| 52 flights for the flash at Jackson Hole and Kennedy | 1440 x 900 | 289,810 | 257,715 |
+| 10 flights for the hitches, before those | 1440 x 900 | 74,178 | not counted |
+| 4 runs for the 5K pictures, some 20 minutes in all | 5120 x 2880 | not counted; at the flights' 290 a second up to some 350,000 | |
+
+So it's **some 750,000 requests counted, and perhaps over a million, in one day.** At 1440 x 900 nothing is loaded again without end; it's many because the flights are many. Five more flights had no network at all, and asked for nothing.
+
+**From now on (the lead's rule, in COORDINATION.md):** nothing larger than 1440 x 900 loads pictures from Esri until limit 3 is mended, and flights that count or time something never do, at any size.
+
+**They load from a stand-in,** `m8-runs/stand-in/pictures.py`: a server on the same machine that answers with made-up pictures of 256 x 256, each with a color and a number. It takes 15 ms for each and keeps a log of what was asked. The 15 ms are from the flights: six loaders and 290 pictures a second make 21 ms for each, decoding included. The size, 18 KB, is a guess.
+
+**FS1 to FS6 are flown with it.** One real picture was already taken, 5120 x 2880 to runway 01 with the mend. It's the only one, and it's for looking at.
+
 ## Order
 
-The lead's: limit 1, then limit 2, then the kept bounds. **I'd put limit 3 right after limit 2,** as they are the same question: what to keep, and how much of the card's memory it may take.
+The lead's: limit 1, then limit 3, then limit 2, then the kept bounds, then Jackson Hole's buildings (`m8-kit-off-the-main-thread.md`).
