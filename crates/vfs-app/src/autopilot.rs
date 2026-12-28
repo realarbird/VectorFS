@@ -607,7 +607,10 @@ mod tests {
 
     /// The trainer a second into a climb with a little bank on, AP pressed.
     fn climbing_with_ap() -> SimulationEngine {
-        let mut engine = flying(Model::Systems, 2.0 * DEG);
+        climbing_with(flying(Model::Systems, 2.0 * DEG))
+    }
+
+    fn climbing_with(mut engine: SimulationEngine) -> SimulationEngine {
         let trimmed = engine.controls;
         engine.set_controls(Controls { aileron: 0.15, ..trimmed }).unwrap();
         fly(&mut engine, 1.0);
@@ -655,10 +658,13 @@ mod tests {
     }
 
     /// Gate 3's ALT as it was frozen, without SPD. It failed until the autopilot's second law
-    /// (docs/design/m7-altitude-hold.md): 76 ft off, and 107 after five clicks.
+    /// (docs/design/m7-altitude-hold.md): 76 ft off, and 107 after five clicks. The window's flights are
+    /// back on the first for now (docs/design/m8-players-on-law-1.md).
     #[test]
     fn gate_3_alt_alone_holds_within_fifty_feet() {
-        let off = altitude_held(&mut climbing_with_ap());
+        let mut engine = flying(Model::Systems, 2.0 * DEG);
+        engine.set_autopilot_law(vfs_sim::autopilot::Law::FollowedAngle).unwrap();
+        let off = altitude_held(&mut climbing_with(engine));
         println!("ALT alone: {:+.0} ft off, and {:+.0} after five clicks", off[0], off[1]);
         assert!(off.iter().all(|off| off.abs() <= 50.0));
     }

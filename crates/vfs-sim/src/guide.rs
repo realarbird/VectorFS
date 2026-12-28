@@ -64,7 +64,7 @@ pub fn beside(guide: &Guide, s: &SensorFrame) -> Beside {
 pub fn not_offered(aircraft: &AircraftDefinition, law: Law) -> Option<&'static str> {
     let newer = aircraft.flight_model.as_ref().is_some_and(|m| m.strips.is_some() || m.wind.is_some());
     if law != Law::FollowedAngle {
-        Some("this flight keeps the older altitude hold")
+        Some("not on this altitude hold yet")
     } else if newer {
         // The strips and the newer wind fail gate 5 in gusts, where the trainer passes.
         Some("not on this flight model yet")
