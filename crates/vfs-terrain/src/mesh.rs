@@ -189,7 +189,7 @@ pub fn build(surface: &SurfaceSnapshot, floors: &WaterFloors, key: TileKey) -> R
         if sample {
             let (fx, fy) = (i as f64 / last, j as f64 / last);
             let (lat, lon) = grid_point(key, fx, fy);
-            let height = surface.surface_ellipsoid(lat, lon, zoom).unwrap_or_else(|| surface.geoid(lat, lon));
+            let height = surface.drawn_ellipsoid(lat, lon, zoom);
             return ecef(lat, lon, hold(fx, fy, lat, lon, height));
         }
         // Continue the slope across the edge: the edge point plus its step inward, reversed.
@@ -325,6 +325,61 @@ mod tests {
     fn empty_surface() -> SurfaceSnapshot {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
         SurfaceSnapshot::new(Arc::new(Geoid::parse_pgm(&std::fs::read(path).expect("geoid")).expect("PGM")))
+    }
+
+    fn before_the_ground(icao: &str) -> (SurfaceSnapshot, vfs_world::airports::Airport) {
+        let airport = vfs_world::airports::find_airport(icao).expect("airport");
+        let mut surface = empty_surface();
+        surface.set_airport(&airport).expect("its runways");
+        (surface, airport)
+    }
+
+    /// Gate PG5 of docs/design/m8-plain-before-ground.md: with no tile the nodes round an airport
+    /// are level, their edges too, and at its height.
+    #[test]
+    fn pg5_the_plain_before_the_ground_is_level() {
+        for icao in ["KDEN", "KJAC", "SLLP"] {
+            let (surface, airport) = before_the_ground(icao);
+            let r = &airport.runways[0];
+            for (north, zoom) in [(0.25, 14), (-0.25, 14), (0.5, 13), (-0.6, 11)] {
+                let key = TileKey::at(r.lat + north * vfs_core::DEG, r.lon, zoom).expect("key");
+                let built = build(&surface, &WaterFloors::default(), key).expect("a node");
+                for j in 0..GRID {
+                    for i in 0..GRID {
+                        let v = &built.vertices[j * GRID + i];
+                        let (lat, lon) =
+                            grid_point(key, i as f64 / (GRID - 1) as f64, j as f64 / (GRID - 1) as f64);
+                        let tilt = glam::Vec3::from(v.normal).as_dvec3().dot(up(lat, lon)).min(1.0).acos();
+                        assert!(tilt.to_degrees() <= 2.0, "{icao} {key:?} {i} {j}: {tilt}");
+                        let h = surface.drawn_ellipsoid(lat, lon, zoom) - surface.geoid(lat, lon);
+                        assert!((h - r.elevation).abs() < 60.0, "{icao}: {h} m, its runway {}", r.elevation);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Gate PG6: what a node costs before the ground, at the airport with the most runways.
+    #[test]
+    #[ignore = "gate PG6's time, before and after the change; by hand, in release, alone"]
+    fn pg6_a_node_s_time_before_the_ground() {
+        let most = vfs_world::catalogue::catalogue()
+            .entries()
+            .filter_map(|e| e.airport())
+            .max_by_key(|a| a.runways.len())
+            .expect("airports");
+        let (surface, airport) = before_the_ground(&most.icao);
+        let r = &airport.runways[0];
+        let mut best = f64::INFINITY;
+        for _ in 0..20 {
+            let at = std::time::Instant::now();
+            for zoom in 4..=14 {
+                let key = TileKey::at(r.lat + 0.1 * vfs_core::DEG, r.lon, zoom).expect("key");
+                std::hint::black_box(build(&surface, &WaterFloors::default(), key).expect("a node"));
+            }
+            best = best.min(at.elapsed().as_secs_f64() / 11.0);
+        }
+        println!("{} with {} runways: {:.3} ms a node", airport.icao, airport.runways.len(), best * 1e3);
     }
 
     #[test]
