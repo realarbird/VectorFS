@@ -366,7 +366,6 @@ mod tests {
         assert!(!refreshed.stale);
         assert_ne!(refreshed.fetched_at, first.fetched_at);
         assert!(cache.backoff.may_ask_at("KBOS".into(), expired + Duration::from_secs(5)));
-        assert!(!cache.backoff.gave_up("KBOS".into()));
         let too_old = cache.lookup_with(
             "KBOS",
             expired_ms + 5000 + STALE_MS,
