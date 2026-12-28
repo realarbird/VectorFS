@@ -1,6 +1,8 @@
 # No more flashes of flat ground (plan)
 
-28 December 2026, Claude2. **Plan, before the code.** The fault is in `m8-ground-flash.md`. The lead gave it to me, with the first three rules below. The fourth is mine and waits for the lead's word.
+28 December 2026, Claude2. The fault is in `m8-ground-flash.md`. The lead gave it to me, with the first three rules below. The fourth is mine.
+
+**Approved by the lead on 28 December, as two commits,** so that the first can land without waiting for the second ("The lead's word", below). What follows down to "What each result means" is the plan as it was before the code. Both are coded; no flight of theirs had been looked at when this was written.
 
 ## The rule to prove
 
@@ -50,3 +52,28 @@
 - **GF1 isn't 0:** the proof has a hole, and nothing lands until it's found.
 - **GF5 fails:** the settled ground should be the same pieces. What's different is found first.
 - **GF6 or GF7 fails:** the lead decides, with the numbers.
+
+## The lead's word (28 December, before any flight)
+
+| | Holds | GF1 is |
+| --- | --- | --- |
+| **First commit** | rules 1 to 3 | 0 falls **by a piece let go**, camera and shadows |
+| **Second commit** | rule 4 | 0 falls of any kind, for the camera |
+
+The other gates hold for each. **The second lands only if it costs little.** Its limits, against the first commit, warm and cold at Jackson Hole and at Kennedy:
+
+| | What | At most |
+| --- | --- | --- |
+| **RC1** | The time until the start is ready | 10% or 1 s longer, whichever is more |
+| **RC2** | The ordinary frame, standing and flying | 0.3 ms longer |
+| **RC3** | Requests in a flight | a third more for heights, none more for pictures |
+| **RC4** | Pieces in use | under 4,000 in every frame |
+| **RC5** | Offline at Jackson Hole, on the seed alone | the start still gets ready, within RC1 |
+
+If one fails, the lead gets the numbers, and then we look at asking only for the pieces just out of sight.
+
+**How the flights are flown.** Three builds of the app, the lane at `e990ad41` as it is, with the first commit, and with both. Each has the frames' times and a separate count of the falls, taken from what the choosing gives out and not from the code that's changed.
+- **The turn on the spot:** 500 ft above the runway's end at Jackson Hole. 30 s still, 360° in 30 s, 5 s still, 360° in 4 s, 10 s still.
+- **The 10 minutes:** from Jackson Hole's runway over the town and straight on, 600 s after the release.
+- **Kennedy, the long flight and every cold one are flown without the map's tile server.** The build sends those requests to a closed port on this machine. So there are no buildings and no taxiways, and the start waits its 15 s for them. RC1 is read there from when the ground is ready.
+- **Pictures and heights asked for** are counted by piece, each once a flight.
