@@ -1,0 +1,68 @@
+
+## cold cache, before the release: ms over the ordinary frame, and hitches, per flight
+| | EHAM | KJAC | KJFK | KLGA | N07 | sum | worst |
+| the kit's update | 0 (0) | 260 (3) | 0 (0) | 0 (0) | 0 (0) | 260 | +90 |
+| prepare terrain | 33 (2) | 8 (1) | 38 (2) | 30 (2) | 50 (3) | 159 | +14 |
+| generated pavement | 0 (0) | 0 (0) | 82 (0.5) | 29 (1) | 0 (0) | 111 | +163 |
+| events | 12 (1) | 60 (1) | 0 (0) | 5 (0.5) | 0 (0) | 76 | +60 |
+| recording | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 10 (1) | 10 | +12 |
+| prepare runways | 0 (0) | 0 (0) | 0 (0) | 10 (1) | 0 (0) | 10 | +10 |
+| placing the kit | 0 (0) | 0 (0) | 0 (0) | 5 (0.5) | 0 (0) | 5 | +11 |
+spent on: the kit's update/standing on the ground 261, generated pavement 94, events/kit 50, prepare terrain/shadow casters 35, recording/finish 26, prepare terrain/choosing 26, prepare terrain/building 15, prepare terrain/pictures 14, events/world 12, prepare terrain/stale 11, prepare runways/sending up 8, events/old flight 7, events/runways 6, prepare buildings/letting go 6, recording/credits 5, recording/geometry 5
+
+## cold cache, after the release: ms over the ordinary frame, and hitches, per flight
+| | EHAM | KJAC | KJFK | KLGA | N07 | sum | worst |
+| prepare terrain | 1247 (72.5) | 516 (28) | 2863 (106) | 1239 (61) | 2798 (126.5) | 8662 | +24 |
+| the kit's update | 0 (0) | 631 (7) | 0 (0) | 0 (0) | 0 (0) | 631 | +94 |
+| recording | 193 (17) | 0 (0) | 28 (3) | 72 (6.5) | 294 (21) | 588 | +18 |
+| prepare buildings | 47 (2.5) | 0 (0) | 0 (0) | 33 (1.5) | 0 (0) | 80 | +28 |
+| prepare runways | 0 (0) | 0 (0) | 66 (2.5) | 9 (1) | 0 (0) | 75 | +34 |
+| the panel | 15 (1.5) | 0 (0) | 7 (0.5) | 11 (1) | 41 (3) | 75 | +16 |
+| buildings' tiles | 9 (1) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 9 | +9 |
+| handing in | 5 (0.5) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 5 | +10 |
+spent on: prepare terrain/building 3534, prepare terrain/shadow casters 1430, recording/finish 1245, prepare terrain/choosing 823, prepare terrain/stale 718, the kit's update/standing on the ground 619, prepare terrain/pictures 280, recording/geometry 236, the panel/its commands 175, recording/shadows 133, prepare terrain/draw list 117, ground tiles/arrivals 111, product ui 104, the panel/the scene 103, handing in 96, prepare cockpit/rest 87
+
+## warm cache, before the release: ms over the ordinary frame, and hitches, per flight
+| | EHAM | KJAC | KJFK | KLGA | N07 | sum | worst |
+| generated pavement | 204 (1) | 0 (0) | 190 (1) | 24 (1) | 0 (0) | 418 | +209 |
+| the kit's update | 0 (0) | 255 (2) | 0 (0) | 0 (0) | 0 (0) | 255 | +182 |
+| prepare terrain | 58 (2) | 0 (0) | 73 (4) | 17 (1) | 45 (1) | 193 | +25 |
+| prepare runways | 60 (2) | 0 (0) | 54 (2) | 0 (0) | 0 (0) | 114 | +37 |
+| events | 10 (1) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 10 | +11 |
+| buildings' tiles | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +33 |
+| recording | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +12 |
+| placing the kit | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +10 |
+| ground tiles | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +8 |
+spent on: generated pavement 371, the kit's update/standing on the ground 182, prepare runways/sending up 97, prepare terrain/building 69, prepare terrain/pictures 60, events/kit 47, buildings' tiles/arrivals 36, ground tiles/arrivals 34, prepare terrain/stale 21, prepare terrain/shadow casters 15, prepare buildings/sending up 14, events/world 11, recording/clouds 9, events/old flight 8, prepare buildings/letting go 8, recording/credits 7
+
+## warm cache, after the release: ms over the ordinary frame, and hitches, per flight
+| | EHAM | KJAC | KJFK | KLGA | N07 | sum | worst |
+| prepare terrain | 1227 (39) | 398 (14) | 2733 (70) | 982 (27) | 2948 (137) | 8288 | +27 |
+| recording | 84 (8) | 9 (1) | 19 (2) | 12 (1) | 272 (19) | 396 | +28 |
+| prepare buildings | 110 (3) | 0 (0) | 51 (2) | 31 (1) | 0 (0) | 192 | +52 |
+| the panel | 0 (0) | 0 (0) | 0 (0) | 10 (1) | 0 (0) | 10 | +11 |
+| prepare runways | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +34 |
+| ground tiles | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 | +32 |
+spent on: prepare terrain/building 3866, prepare terrain/shadow casters 1214, recording/finish 982, prepare terrain/choosing 621, prepare terrain/pictures 415, prepare terrain/stale 385, recording/geometry 172, prepare buildings/letting go 170, ground tiles/arrivals 140, the panel/its commands 129, recording/shadows 110, prepare terrain/draw list 103, handing in 87, prepare terrain/rest 80, product ui 78, the panel/the scene 77
+
+## The ordinary frame, by part: the middle frame's ms, warm
+EHAM standing        59/s middle  10.8 99%  18.6 worst  25.6 over 8 ms  99% | prepare terrain/choosing 3.3, recording/finish 2.7, the panel/its commands 0.9, recording/geometry 0.7, the panel/the scene 0.7, product ui 0.6, prepare runways/rest 0.3, prepare cockpit/rest 0.2
+EHAM taking off      53/s middle  12.1 99%  23.5 worst  45.1 over 8 ms 100% | prepare terrain/choosing 3.2, recording/finish 2.8, the panel/its commands 1.2, the panel/the scene 0.7, recording/geometry 0.7, product ui 0.7, prepare runways/rest 0.3, prepare cockpit/rest 0.2
+EHAM to the city     58/s middle   9.6 99%  18.8 worst  57.0 over 8 ms  97% | prepare terrain/choosing 3.3, recording/finish 2.8, recording/geometry 0.6, prepare runways/rest 0.4, prepare cockpit/rest 0.3, handing in 0.2, prepare terrain/draw list 0.2, ground tiles/asking 0.2
+EHAM over the city   59/s middle   9.9 99%  15.2 worst  39.2 over 8 ms 100% | prepare terrain/choosing 3.4, recording/finish 3.0, recording/geometry 0.6, prepare runways/rest 0.4, prepare cockpit/rest 0.3, handing in 0.2, prepare terrain/draw list 0.2, ground tiles/asking 0.2
+KJAC standing        52/s middle  14.6 99%  18.6 worst  29.7 over 8 ms 100% | prepare terrain/shadow casters 5.1, recording/finish 2.9, prepare terrain/choosing 2.8, the panel/its commands 0.7, the panel/the scene 0.6, product ui 0.5, recording/geometry 0.4, the panel/rest 0.3
+KJAC taking off      45/s middle  17.2 99%  25.1 worst  34.4 over 8 ms 100% | prepare terrain/shadow casters 5.5, recording/finish 3.4, prepare terrain/choosing 2.8, the panel/its commands 1.1, the panel/the scene 0.7, product ui 0.6, recording/geometry 0.6, the panel/rest 0.3
+KJAC to the city     51/s middle  14.3 99%  20.8 worst  32.8 over 8 ms 100% | prepare terrain/shadow casters 5.6, prepare terrain/choosing 3.0, recording/finish 2.8, recording/geometry 0.4, recording/shadows 0.3, prepare cockpit/rest 0.2, the panel/rest 0.2, handing in 0.2
+KJAC over the city   48/s middle  15.2 99%  22.7 worst  28.0 over 8 ms 100% | prepare terrain/shadow casters 5.7, recording/finish 3.3, prepare terrain/choosing 3.1, recording/geometry 0.5, recording/shadows 0.3, prepare cockpit/rest 0.2, handing in 0.2, the panel/rest 0.2
+KJFK standing        46/s middle  16.9 99%  24.1 worst  30.6 over 8 ms 100% | prepare terrain/shadow casters 5.7, recording/finish 3.2, prepare terrain/choosing 2.9, the panel/its commands 0.9, the panel/the scene 0.6, product ui 0.5, recording/geometry 0.5, recording/shadows 0.4
+KJFK taking off      41/s middle  18.0 99%  34.2 worst  45.0 over 8 ms 100% | prepare terrain/shadow casters 5.6, recording/finish 3.6, prepare terrain/choosing 2.9, the panel/its commands 1.2, the panel/the scene 0.7, product ui 0.6, recording/geometry 0.6, recording/shadows 0.4
+KJFK to the city     46/s middle  15.4 99%  24.9 worst  67.5 over 8 ms 100% | prepare terrain/shadow casters 5.8, recording/finish 3.2, prepare terrain/choosing 3.0, recording/geometry 0.4, recording/shadows 0.4, prepare runways/rest 0.3, prepare cockpit/rest 0.3, handing in 0.2
+KJFK over the city   47/s middle  15.2 99%  23.0 worst  34.2 over 8 ms 100% | prepare terrain/shadow casters 5.9, recording/finish 3.1, prepare terrain/choosing 3.0, recording/geometry 0.4, recording/shadows 0.3, prepare runways/rest 0.3, prepare cockpit/rest 0.3, handing in 0.2
+KLGA standing        49/s middle  15.0 99%  25.0 worst  36.1 over 8 ms 100% | prepare terrain/shadow casters 5.6, prepare terrain/choosing 2.9, recording/finish 2.6, the panel/its commands 0.7, the panel/the scene 0.6, product ui 0.5, recording/geometry 0.4, recording/shadows 0.3
+KLGA taking off      44/s middle  16.4 99%  30.1 worst  45.1 over 8 ms 100% | prepare terrain/shadow casters 5.4, recording/finish 3.0, prepare terrain/choosing 2.7, the panel/its commands 1.0, the panel/the scene 0.7, product ui 0.6, recording/geometry 0.4, recording/shadows 0.3
+KLGA to the city     48/s middle  14.8 99%  24.0 worst  35.1 over 8 ms 100% | prepare terrain/shadow casters 5.8, prepare terrain/choosing 2.9, recording/finish 2.7, recording/geometry 0.4, recording/shadows 0.3, prepare cockpit/rest 0.2, the panel/rest 0.2, handing in 0.2
+KLGA over the city   46/s middle  15.2 99%  27.2 worst  63.0 over 8 ms 100% | prepare terrain/shadow casters 5.8, prepare terrain/choosing 3.1, recording/finish 3.0, recording/geometry 0.4, recording/shadows 0.3, prepare cockpit/rest 0.2, the panel/rest 0.2, handing in 0.2
+N07 standing        38/s middle  20.0 99%  30.5 worst  37.4 over 8 ms 100% | prepare terrain/shadow casters 6.8, recording/finish 4.1, prepare terrain/choosing 3.6, the panel/its commands 1.0, the panel/the scene 0.7, recording/geometry 0.7, product ui 0.6, recording/shadows 0.5
+N07 taking off      34/s middle  21.7 99%  32.0 worst  38.9 over 8 ms 100% | prepare terrain/shadow casters 6.3, recording/finish 4.5, prepare terrain/choosing 3.2, the panel/its commands 1.6, the panel/the scene 0.9, product ui 0.8, recording/geometry 0.8, recording/shadows 0.5
+N07 to the city     37/s middle  18.8 99%  31.5 worst  48.2 over 8 ms 100% | prepare terrain/shadow casters 6.7, recording/finish 4.4, prepare terrain/choosing 3.4, recording/geometry 0.6, recording/shadows 0.5, prepare cockpit/rest 0.3, handing in 0.3, prepare terrain/draw list 0.3
+N07 over the city   36/s middle  18.9 99%  28.6 worst  37.7 over 8 ms 100% | prepare terrain/shadow casters 6.7, recording/finish 4.6, prepare terrain/choosing 3.5, recording/geometry 0.6, recording/shadows 0.5, prepare cockpit/rest 0.3, handing in 0.3, prepare terrain/draw list 0.3

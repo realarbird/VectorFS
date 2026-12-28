@@ -1,0 +1,11 @@
+The bounds worked out each frame, by the counting build, Jackson Hole's warm cache, one flight, 28 December
+asks: bounds worked out. pieces: different pieces of ground. new: pieces and heights that the frame before didn't have.
+phase          who     asks  pieces  new (middle / 90% / most)  us each  frames with nothing new
+standing       camera  1642  1392    0 / 0 / 134                1.45     100%
+standing       shadows 3082  1141    0 / 0 / 79                 1.45     100%
+taking off     camera  1595  1408    0 / 4 / 151                1.49     87%
+taking off     shadows 3380  1302    0 / 1 / 71                 1.45     87%
+to the city    camera  1745  1460    0 / 5 / 1428               1.51     76%
+to the city    shadows 3390  1293    0 / 4 / 1243               1.47     83%
+over the city  camera  1804  1465    0 / 4 / 1020               1.51     82%
+over the city  shadows 3436  1310    0 / 4 / 974                1.47     83%
