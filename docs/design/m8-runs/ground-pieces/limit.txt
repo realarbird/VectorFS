@@ -1,0 +1,27 @@
+== a fixed limit of 4,000
+1440x900, limit 4000, settling: 1300 built, 101 of 420 frames waiting, 176 pieces at most, 0 falls; limit 4000 to 4000, 1300 kept (50 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+1440x900, limit 4000, looking to the side and back: 634 built, 54 of 600 frames waiting, 110 pieces at most, 0 falls; limit 4000 to 4000, 1934 kept (75 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+1440x900, limit 4000, 120 frames at the sky, then 180 at the ground, twice: 32 built, 1 of 600 frames waiting, 1 pieces at most, 0 falls; limit 4000 to 4000, 1966 kept (76 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+3456x2234, limit 4000, settling: 4476 built, 366 of 420 frames waiting, 710 pieces at most, 0 falls; limit 4000 to 4000, 4476 kept (174 MB); letting go in 87 frames, 0.32 ms in the middle, 0.40 at worst
+3456x2234, limit 4000, looking to the side and back: 7200 built, 600 of 600 frames waiting, 446 pieces at most, 0 falls; limit 4000 to 4000, 4500 kept (175 MB); letting go in 600 frames, 0.31 ms in the middle, 0.65 at worst
+3456x2234, limit 4000, 120 frames at the sky, then 180 at the ground, twice: 1796 built, 147 of 600 frames waiting, 257 pieces at most, 0 falls; limit 4000 to 4000, 4514 kept (176 MB); letting go in 369 frames, 0.32 ms in the middle, 0.68 at worst
+3840x2160, limit 4000, settling: 4564 built, 373 of 420 frames waiting, 727 pieces at most, 0 falls; limit 4000 to 4000, 4564 kept (177 MB); letting go in 87 frames, 0.22 ms in the middle, 0.33 at worst
+3840x2160, limit 4000, looking to the side and back: 7200 built, 600 of 600 frames waiting, 449 pieces at most, 0 falls; limit 4000 to 4000, 4588 kept (178 MB); letting go in 600 frames, 0.31 ms in the middle, 0.40 at worst
+3840x2160, limit 4000, 120 frames at the sky, then 180 at the ground, twice: 1874 built, 153 of 600 frames waiting, 256 pieces at most, 0 falls; limit 4000 to 4000, 4606 kept (179 MB); letting go in 368 frames, 0.33 ms in the middle, 0.65 at worst
+5120x2880, limit 4000, settling: 5040 built, 419 of 420 frames waiting, 1162 pieces at most, 0 falls; limit 4000 to 4000, 5040 kept (196 MB); letting go in 87 frames, 0.25 ms in the middle, 0.39 at worst
+5120x2880, limit 4000, looking to the side and back: 7200 built, 600 of 600 frames waiting, 660 pieces at most, 0 falls; limit 4000 to 4000, 5064 kept (197 MB); letting go in 600 frames, 0.22 ms in the middle, 0.66 at worst
+5120x2880, limit 4000, 120 frames at the sky, then 180 at the ground, twice: 4408 built, 363 of 600 frames waiting, 770 pieces at most, 0 falls; limit 4000 to 4000, 6112 kept (238 MB); letting go in 368 frames, 0.27 ms in the middle, 0.82 at worst
+
+== the limit follows
+1440x900, limit follow, settling: 1300 built, 101 of 420 frames waiting, 176 pieces at most, 0 falls; limit 4000 to 4000, 1300 kept (50 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+1440x900, limit follow, looking to the side and back: 634 built, 54 of 600 frames waiting, 110 pieces at most, 0 falls; limit 4000 to 4000, 1934 kept (75 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+1440x900, limit follow, 120 frames at the sky, then 180 at the ground, twice: 32 built, 1 of 600 frames waiting, 1 pieces at most, 0 falls; limit 4000 to 4000, 1966 kept (76 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+3456x2234, limit follow, settling: 4476 built, 366 of 420 frames waiting, 710 pieces at most, 0 falls; limit 4000 to 8952, 4476 kept (174 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+3456x2234, limit follow, looking to the side and back: 2982 built, 249 of 600 frames waiting, 515 pieces at most, 0 falls; limit 8776 to 9116, 7458 kept (290 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+3456x2234, limit follow, 120 frames at the sky, then 180 at the ground, twice: 24 built, 1 of 600 frames waiting, 1 pieces at most, 0 falls; limit 8500 to 9020, 7482 kept (291 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+3840x2160, limit follow, settling: 4564 built, 373 of 420 frames waiting, 727 pieces at most, 0 falls; limit 4000 to 9128, 4564 kept (177 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+3840x2160, limit follow, looking to the side and back: 2818 built, 236 of 600 frames waiting, 489 pieces at most, 0 falls; limit 8956 to 9332, 7382 kept (287 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+3840x2160, limit follow, 120 frames at the sky, then 180 at the ground, twice: 28 built, 1 of 600 frames waiting, 1 pieces at most, 0 falls; limit 8684 to 9248, 7410 kept (288 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+5120x2880, limit follow, settling: 5040 built, 419 of 420 frames waiting, 1162 pieces at most, 0 falls; limit 4000 to 10080, 5040 kept (196 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+5120x2880, limit follow, looking to the side and back: 6726 built, 561 of 600 frames waiting, 933 pieces at most, 0 falls; limit 9908 to 12000, 11766 kept (458 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
+5120x2880, limit follow, 120 frames at the sky, then 180 at the ground, twice: 28 built, 1 of 600 frames waiting, 1 pieces at most, 0 falls; limit 12000 to 12000, 11794 kept (459 MB); letting go in 0 frames, 0.00 ms in the middle, 0.00 at worst
