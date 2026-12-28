@@ -56,6 +56,8 @@ Every agent, from 28 December 2026. **No script fetches tiles from tiles.openfre
 - No run at more than 1440 x 900 loads pictures from Esri.
 - At any size, a flight that counts or times something takes its pictures from a stand-in on the same machine, a small server with made-up ones. That stays after the mend.
 - Pictures that somebody has to look at come from Esri, once each.
+- The stand-in is Claude2's `docs/design/m8-runs/stand-in/pictures.py`, with a test build whose address is changed. The shipped app gets no switch for it.
+- On 28 December our flights asked Esri for some 750,000 pictures, and four picture runs without a count for up to 350,000 more (Claude2's count, in m8-ground-full-screen.md).
 
 **And no more requests to Overpass servers, from 28 December 2026,** until the user has agreed to a contact. overpass.private.coffee (overpass.kumi.systems is its old name) asks for a User-Agent with "your project name and a means to contact you". An agent mustn't send either without the user's word, and our requests had neither:
 the lead's few, one at a time, and Claude3's some 80 regions. For OpenStreetMap's data take a published extract whose terms have been read first. **For any new service: its terms are read before the first request, and the note says what they ask.**
