@@ -1,0 +1,54 @@
+# M8: telling the player what isn't loaded
+
+The lead, 28 December 2026. Plan and gates, before any code. It's the part of the first-run check's item 2 that nobody
+had started: "Where streamed data is missing, the app says so in a notice" (m8-plan.md). It was kept for Antigravity's UI. This uses the box,
+the colors and the place that Antigravity's UI already has for the taxiways' notice, and adds no new look.
+
+## The problem
+
+`DataStatus` has known since 14 December what's missing. **Only the log and the developer view (`--dev`) show it.** A player sees:
+
+| When | What a player sees today |
+| --- | --- |
+| The start waits for ground that can't be fetched (no network, not Jackson Hole) | A still picture. "loading terrain" is in the window's title only |
+| A flight pauses because the ground ahead hasn't come | A still picture. "waiting for terrain" is in the window's title only |
+| Satellite pictures, land cover or buildings can't be fetched | Plain ground, no word why |
+| Taxiways weren't made | The notice at the bottom right: this one exists |
+
+In full screen there's no title at all.
+
+## The change
+
+1. **`DataStatus::notice(waiting) -> Option<String>`** (vfs-app) makes the words. `waiting` is `Start`, `Ahead` or `No`. The first row that fits:
+
+   | State | Words |
+   | --- | --- |
+   | `Start`, elevation missing | "The ground here can't be loaded, so the flight can't start yet. VectorFS keeps trying: check the internet connection." |
+   | `Ahead`, elevation missing | "Paused: the ground ahead can't be loaded. VectorFS keeps trying: check the internet connection." |
+   | `Ahead`, for 1 s or longer | "Paused until the ground ahead has loaded." |
+   | `No`, or a start not held up by elevation, and anything missing | "Not loaded here: *list*. Check the internet connection." |
+
+   The list, in this order: elevation "ground heights", imagery "satellite pictures", land cover "ground cover", buildings "buildings, trees and water". Commas between, "and" isn't added, since one of them has its own.
+   No tile counts and no error text: those stay in the log and the developer view.
+2. **`Ahead`** is a flight that isn't held, whose snapshot is paused with `PauseReason::TerrainUnavailable`. Another pause isn't this notice's.
+3. **The UI** keeps the taxiways' notice as it is, and draws this one in the same box style, over it when both are there. `set_data_notice` beside `set_pavement_notice`. In flight only, as that one.
+4. **The times** are `DataStatus`'s: missing after 10 s without a break, back after 5 s. So a slow answer never shows.
+
+Not in it: the weather sheet's own "METAR offline" line, the first launch's fixed note, any button, any sound, the words in the title and the taxiways' words.
+
+## Gates (frozen before code)
+
+- **MN1, the words:** a test holds each row's text to the letter, each source alone, all four, and nothing missing (no notice).
+- **MN2, the times:** from made-up times: nothing at 9.9 s, there at 10.0 s, still there 4.9 s after the last failure, gone at 5.0 s. The pause's own words come at 1.0 s and not at 0.9 s, and go with the pause at once.
+- **MN3, only then:** a flight held by the player, one that crashed and one paused by a solve that failed give no `Ahead`. The pause menu and the other screens draw as today.
+- **MN4, nothing changes without it:** with no data notice, the in-flight screen's drawing is the same as before, with and without the taxiways' notice.
+- **MN5, it fits:** at 1280 × 720, 1920 × 1080 and 3024 × 1964, at scale 1 and 2, the longest words of both notices stay inside the window, over each other without touching, and clear of the credits at the bottom left.
+- **MN6, no cost:** over 1,000 frames with the same notice the screen is redrawn once.
+- **MN7, in the real window, with no network** (`unshare -n`, Xvfb, an empty cache): at Denver the start's words come within 20 s of the window opening and stay. At Jackson Hole with the seed the flight starts, and the list names what isn't there. A picture of each for the user.
+- **MN8:** the full verify and the cross-check.
+
+**Planted bugs, each to be caught:** `Ahead` for any pause (MN3); the notice kept after the source is back (MN2); the two boxes on the same place (MN5); the setter marking the screen on every call (MN6).
+
+## Review
+
+Code by the lead, review by a Claude chat. The words and the place go to Antigravity in the next message sent for another reason: it can change them at any time without touching the rest.

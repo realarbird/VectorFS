@@ -30,8 +30,9 @@ Later that day it took the autopilot's buttons and seven far-north runways' heig
 - **The offline notice.** The live status of streamed data (m8-data-status.md) reaches the log
   and the developer overlay. The product UI hides the overlay unless `--dev` is given. The UI
   itself shows only the welcome screen's fixed note ("VectorFS continues offline using any cached
-  tiles") and the weather sheet's "METAR offline" line. The live notice's words and place are
-  Antigravity's (M8 part 3), not started.
+  tiles") and the weather sheet's "METAR offline" line. Outside Jackson Hole, a start with no network waits
+  without a word on screen: only the window's title says "loading terrain". The notice is planned
+  (m8-missing-data-notice.md), not on main.
 - **"Runway ready."** Fixed on main since `c5ef1c43` (21 December). Before it, UI step 2's
   "Runway ready" start couldn't start a flight (bus `4108cf8a`). Antigravity's fix (approved, bus
   `748e2533`) starts on the runway with the engine idling and the parking brake set. Since

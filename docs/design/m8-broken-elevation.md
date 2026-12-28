@@ -306,5 +306,5 @@ I'm coding these and Claude2 reviews them. The plan and gates E7, E8e, E11 and E
 - **The partly black tiles and the walls stay** (Claude2's proposal, the lead agrees). No airport is within 15 km of a partly black tile. Three have a wall over 4 m within 1 km, the nearest 321 m from
   its runway. Easing them would make a tile wait for its neighbors. When it would be worth it is at the end of m8-black-tiles-review.md.
 - **The pause's words stay.** "Waiting for terrain" was the wrong promise over a black tile, since no ground would come. It comes now. What still pauses is a tile that can't be fetched, and there it's true: the game
-  asks again, and after 10 s the notice says that elevation is missing. A tile with no ground whose parent has none either would still wait for good. None is known.
+  asks again. *(Corrected 28 December: this went on "and after 10 s the notice says that elevation is missing". Only the log and the developer view do; the player's own notice is planned in m8-missing-data-notice.md.)* A tile with no ground whose parent has none either would still wait for good. None is known.
 - **Claude3's map of dry ground needs none of these tiles** (m8-below-sea-level.md on its branch, with the list).
