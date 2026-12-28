@@ -274,3 +274,28 @@ airplane is version 2, the air file is `b1cf0da4…`, G1 0.018 and G2 230 N·m.
 - **The real fit isn't run.** Its result is known, and it has one run.
 - **It would miss the policy too.** The take-off roll's tolerance is ±10%, and the held-out rows have take-offs among them.
 - **The cause and a proposal are in `m7-low-speed-thrust.md`:** the propeller's thrust at low speed.
+
+## Added on 28 December: does the friction matter on version 2's legs? Measured before the fit (the lead)
+
+**G4 is approved (bus `7696c96e`), so the fit could run. One thing has to be settled first.** The plan stops the file if a roll moves by more than 0.05 of its u at a friction of 0.5 or 1.0. That limit and the prediction beside it
+("every row moves by under 0.03") are from version 1, where the tires slid for 13 and 43 substeps in two of the six landings. **On version 2 they slide in all six:** 217 to 272 substeps in run 31, and 255 to 326 at the
+answer that's predicted now (run 35, G4 1.4). A tire that slides gives the friction's force and not the brake's. "On the day version 2 is taken" above asked for a prediction of it. Section 4 of m7-low-speed-thrust.md has none, and I sent it for review without one.
+
+**So I measure it before the fit, as run 31 did the rolls.** A throwaway test on the code that lands: the 11 rolls at one fixed point near the predicted answer, G1 0.0145, G2 262 N·m and G4 1.43 (H 1.008, so the brakes hold), at frictions of 0.5, 0.65, 0.8, 1.0 and with none given.
+It fits nothing and writes no file.
+
+**What I expect, written at 23:40 UTC before it's built:**
+
+| | At 0.5 | At 1.0 |
+| --- | --- | --- |
+| The five take-offs | under 0.01 of u | under 0.01 |
+| The six landings | **0.15 to 0.5 of u longer** | 0.03 to 0.15 shorter |
+
+- **On paper:** a braked main slides while its load is under 860 N over the friction, some 1,100 N at 0.8 and 1,700 N at 0.5. So it slides for longer, and with less force. About 1 s of that at 400 N less on each wheel leaves some 0.7 m/s, and over the whole roll that's some 10 m, near 0.4 of u.
+- 0.8 given and none given are the same to the bit. If not, the check itself is wrong.
+- **At the fit's end** the report's count is 30 to 45 substeps on the take-offs and 245 to 345 on the landings, and 10 to 18 before a tire has rolled.
+
+**What each result means:**
+- **No row past 0.05:** the fit runs as approved.
+- **A row past 0.05: the fit isn't run.** Its own check would stop the file, and it has one run. The question goes to Antigravity with these numbers: whether the friction gets a number, a source or another limit. Nothing is changed here before that.
+
