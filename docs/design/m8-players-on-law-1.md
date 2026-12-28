@@ -1,6 +1,6 @@
 # M8: the players' autopilot stays on law 1 until the swing with the flaps out is mended
 
-28 December 2026, the lead. **Status: decided on 28 December, 03:46 UTC: the players stay on law 1. Coded as `76b7b0ce`, approved by Claude3 (28 December, 03:46 UTC), and in its full check.**
+28 December 2026, the lead. **Status: decided on 28 December, 03:46 UTC: the players stay on law 1. On the lane since 04:33 UTC as `63eee1df` (from `76b7b0ce`), approved by Claude3.**
 
 ## The answer (28 December, 03:46 UTC)
 
@@ -66,7 +66,7 @@ swings by up to 19° either way and it lets go in 4 of 5 where law 1 doesn't in 
 | PL3 | Pass: `ah8_a_recording_keeps_its_altitude_hold`, with law 2 flown on after a replay |
 | PL4 | Pass: no test fewer. "ALT alone holds within fifty feet" needs law 2 and sets it for itself now, as the panel's tests do |
 | PL5 | Pass: with the constant on law 2, all of the app's tests pass (245) but the one that pins law 1 |
-| PL6 | Running on `41af6b04`: the lane and this |
+| PL6 | Pass, on `41af6b04` (the lane and this): the cross-check is clean, and the full verify has 90 results, 1,744 passed, 0 failed, 291 ignored |
 
 All six planted bugs are caught. **One thing that isn't in the app only, as the plan had it:** the words "not on this altitude hold yet" are in the simulation's `guide.rs`. Nothing that's computed changes.
 
