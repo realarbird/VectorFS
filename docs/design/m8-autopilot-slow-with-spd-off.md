@@ -1,0 +1,80 @@
+# M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
+
+**Status, 28 December 2026: a plan. The gates are frozen, and nothing in it is coded or flown.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
+
+## What's wrong
+
+Measured in [m8-autopilot-flaps-swing.md](m8-autopilot-flaps-swing.md) and [m8-autopilot-flaps-swing-cause.md](m8-autopilot-flaps-swing-cause.md), on law 2 with ALT on and SPD off, where the throttle gives less than level flight takes:
+
+1. **The guard comes too late with the flaps out.** It keeps the wing to 10°, and that's 62 kt at full weight only with the flaps up. It's 56.5 kt at the 1st stop, 52.1 at the 2nd and 48.5 at full, and the autopilot lets go at 50.5 kt.
+2. **The wings rock at slow speed,** by up to 30°, because the heading loop answers the nose's own swinging. That grows by itself under some 59.7 kt with the flaps up, 58.2 at the 1st stop, 56.4 at the 2nd and 54.5 at full.
+
+Law 3 does nothing about either with SPD off: it's law 2 there.
+
+## What it will do
+
+**1. With SPD off law 3's guard keeps to the limit that it has with SPD on:** the angle the wing would have at 60 kt with the load of the moment, or 10° if that's less.
+
+- **How:** law 2's own guard with that limit in place of the 10°. The climb asked for goes from all of it, 3° under the limit, to none of it there. The kept angle grows by no more than the room that's left, and comes back when the wing is past the limit.
+- **If that isn't enough,** the ceiling that law 3 has for SPD with no power left works with SPD off as well: with the wing past the limit the pitch comes down until it's back. The throttle is the pilot's then, so law 3 has no power of its own to add. **Which of the two is settled by the trial below, and by nothing else.** The first is the smaller
+  change, and with the flaps up it's flown already.
+
+**2. While the guard is at work the heading's gain is halved,** from 1.4 to 0.7° of bank for each degree. It goes over 2 s each way, so that nothing jumps.
+
+- **When it's at work:** with SPD on, while the ceiling holds the pitch down. With SPD off, while the wing is past the limit or within half a degree of it.
+- **It takes the place of the bank's gain of 1.25,** which law 3's code has now for the time that the ceiling holds.
+- **Why this one:** both steady the swing at every point flown. In light turbulence the bank strays 1.7° with half the heading's gain, and 5.4° with half the bank's. So it's the one that met the lines I'd set before (W1b and W3).
+- **Everywhere else the gains are law 2's.** So the lead's condition for SPD stands: where the airspeed is 60 kt or more and the wing under 10°, it's law 2 to the bit.
+
+**NAV and APR bank by the path over the ground and not by the heading,** so the nose's swinging doesn't get into that loop. That's what the code says. It's measured in the trial, before anything is built on it.
+
+**3. The LOW SPD sign goes by the same limit.** With SPD off it lights by the wing's angle of 7.3°, where law 2's guard holds back a tenth of the climb. On law 3 that's 2.7° under the limit. When it goes on and out, and what it says, stay as they are.
+
+## What a player notices
+
+- **With too little throttle the airplane sinks at about 60 kt, or 62 with the flaps up, and LOW SPD lights.** On law 2 it rocks and lets go.
+- **With the flaps out the autopilot won't fly slower than 60 kt any more,** as with SPD on. The lead has said yes to that for SPD.
+- **It gives up a climb sooner with the flaps out.** At full flaps and full weight the climb begins to give way at about 68 kt.
+- A small heading change under the guard takes about twice as long.
+
+## The trial, before the code is final
+
+It chooses between the two guards and nothing else. Each step is written down as it comes out.
+
+- **T1:** W1b's measure at 1,027 kg with half the heading's gain, and at both weights with the course of a localizer in place of the heading. **It has to die away by at least 0.1 a second at every point that can be held.** If NAV doesn't, NAV's bank gets the same half, and that's told.
+- **T2:** the first guard, on the 160 flights of the first set at 1,157 kg. If none lets go, none strays and none grows, it's the one. Else the second guard flies the same 160. If that fails too, it goes to the lead with the flights, and no number is tuned.
+
+**These flights are then used up.** They count for the gates below, and the fresh ones are there because of that.
+
+## Gates
+
+**Frozen before any code and any flight on it.** On the players' airplane, both weights, 1,157 and 1,027 kg. "Light" is a turbulence of 1/3 on the seeds 172, 114650, 3123124719 and 3190065193. "Strays" and "grows" are those of `c703ad44`: over 5° from the bank asked for from the second minute on; and over the last 150 s more than 0.5° and
+1.25 times the 150 s before.
+
+| Gate | What | Passes if |
+| --- | --- | --- |
+| **SO1** | Laws 1 and 2 | Every frozen trace, old recording and test of theirs is as it was, to the bit |
+| **SO2** | The 320 of the first set, the 240 of the fair set, and the 240 at one throttle for all | **None lets go, none strays, none grows.** The lead's line is that none lets go where main's doesn't. Mine is harder, as that's what the guard is for. If only mine fails, both are told |
+| **SO3** | How slow it gets in SO2 | Never under 52 kt. Each stop's slowest is printed |
+| **SO4** | With the flaps up it's no worse than law 2: the 80 of SO2 with the flaps up | At most 0.5° further off in bank than law 2 in the same flight, and at the end at most 100 ft lower at full weight. At 1,027 kg the floor of 60 kt is over law 2's 58.5, so there the height is told and not judged |
+| **SO5** | With enough throttle it holds its altitude: SO2's flights at level's throttle in the fair set with the wings level, and all at full throttle | At the end within 50 ft of the altitude asked for |
+| **SO6** | It still climbs with power in hand: 500 ft/min on VS at full throttle from 65 kt, each stop, both weights, still and light | The mean climb of the second minute is at least 90% of law 2's |
+| **SO7** | Power back: level at two thirds of level's throttle for three minutes, then full, each stop, both weights, still and light | Back within 50 ft of the altitude within 5 minutes, at most 100 ft past it, and the heading's gain is the whole one again |
+| **SO8** | A turn of 90° on the heading, at 60, 65, 75 and 90 kt with enough throttle, flaps up and full | From 65 kt on within 2° at most 1 s after law 2. At 60 at most 1.5 times as long. At most 1° past |
+| **SO9** | **Sixty fresh flights with SPD off,** chosen by a hash and pushed before the final law flies: weights, heights, flaps, throttle from shut to 1.1 of level's, headings, winds, gusts up to light, level or turning or climbing | As SO2: none lets go, none strays, none grows. The guard has to have worked in at least 45, else more by the same rule |
+| **SO10** | NAV and APR on law 3, SPD on and off | The standing gates that they pass on law 2 |
+| **SO11** | The altitude hold's own gates (m7-altitude-hold.md) flown on law 3 | Each passes where it passes on law 2 today. Those that fail on law 2 are told beside it |
+| **SO12** | The sign on law 3 | Its own gates 1 to 5 as they're worded, by the new limit. Lit before the airplane is 100 ft low in every flight of SO2 with two thirds of level's throttle, and dark in all of SO5's |
+| **SO13** | **SPD's gates 1 to 8, all again,** and its sixty fresh flights, once, on the law as it's then | As they're worded there |
+| **SO14** | The full verify and both cross-checks | Clean |
+
+**Planted bugs, each to be caught:** the limit kept at 10° with the flaps out; the kept angle not held back; the climb not faded; the heading's gain left whole; halved on law 2 too; halved with power in hand on SPD; it jumps and doesn't go over 2 s; left halved once the guard is done; left over after a switch-off; the sign by 7.3° on law 3.
+
+## What I expect
+
+1. **T1 passes** for the heading at 1,027 kg, dying away by 0.25 a second or more. NAV dies away by itself, by 0.1 to 0.4.
+2. **T2: the first guard is enough with the flaps up and at the 1st stop. At full flaps with the throttle shut it isn't,** since the speed falls from 65 to 50 kt in some 12 s there, and a climb that's given up doesn't push the nose down. So I expect the second guard.
+3. **The slowest in SO2** is 53 to 55 kt, at full flaps with the throttle shut.
+4. **SO5 is the one most at risk.** With SPD a ceiling that also worked with power in hand cost 50 to 76 ft in gusts. Here it's at work with the throttle set for level flight at 63 to 68 kt, where a gust may take the airplane under 60.
+5. **SO7's 100 ft** will be used by half.
