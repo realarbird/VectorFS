@@ -104,7 +104,7 @@ If one fails, the lead gets the numbers, and then we look at asking only for the
 | Gate | Result |
 | --- | --- |
 | **GF1** | **Pass:** 0 in seven flights, camera |
-| **GF2** | **Pass:** 0 in the same flights, shadows, by the finer count (above) |
+| **GF2** | **Failed as worded: 1 fall in 1 of the 7 flights, shadows, by the first count. 0 by the finer one (above). Accepted by the lead on 28 December:** that piece wasn't in use when it went, and the rule to prove is about pieces that stood in the frame before |
 | **GF3, GF4** | **Pass.** And a third test, that the terrain itself marks what's asked for. The crate's tests: 44 pass |
 | **GF5** | **Pass, the same bytes.** Six pictures of the airport as the app takes them. Five of the ground with a fixed exposure. With the automatic one, two runs of the old build differ too, by up to 2 steps of 255, and the new one's differ from the old one's by the same |
 | **GF6** | **Pass:** in use at most 2,504 (the turn on the spot), and 1,984 elsewhere. The old build marked fewer, some 950 to 1,670. Kept at most 4,015 at any moment, as before |
@@ -116,6 +116,6 @@ If one fails, the lead gets the numbers, and then we look at asking only for the
 
 **Planted bugs, all caught:** by age alone; the coarser first; one used last frame let go; one too few let go; the walk's order wrong; only the drawn ones marked; the ones beside not marked; the shadows' not marked (`planted-1.txt`).
 
-**Not done by me:** the whole `verify` and the recordings' corpus. The change is in the ground's drawing alone, which the simulation doesn't read.
+**Not done by me:** the whole `verify` and the recordings' corpus. The change is in the ground's drawing alone, which the simulation doesn't read. *The lead, 28 December: both done on `b37c6e3f`. Cross-check clean, full verify 90 results, 1,766 passed, 0 failed, 301 ignored, the corpus unchanged. Approved, and on the lane since 19:28 UTC.*
 
 **Programs and numbers,** in `m8-runs/ground-flash/`: `flights.patch` (the timing build with the paths, on `e990ad41`), `count-falls.py` (puts the counter in), `read-flights.py` and `flights-1.txt` (each flight's numbers; the first eleven flights' "let go" holds "earlier" too), `pngdiff.py`, `plant.py`.
