@@ -1,0 +1,161 @@
+1157 kg, stop 0, still from 60 kt, SPD on: within 2° at 16.7 s, 0.14° past, slowest 61.7 kt, -1 ft at the end; law 2: within 2° at 30.2 s, 1.72° past, slowest 58.4 kt, -1 ft at the end
+1157 kg, stop 0, still from 60 kt, SPD off: within 2° at 16.1 s, 0.01° past, slowest 62.1 kt, +7 ft at the end; law 2: within 2° at 16.3 s, 0.01° past, slowest 60.0 kt, +7 ft at the end
+1157 kg, stop 0, seed 172 from 60 kt, SPD on: within 2° at 100.2 s, 2.13° past, slowest 59.4 kt, -12 ft at the end; law 2: within 2° at 117.7 s, 2.95° past, slowest 56.6 kt, -17 ft at the end FAILS
+1157 kg, stop 0, seed 172 from 60 kt, SPD off: within 2° at 18.1 s, 1.35° past, slowest 61.4 kt, +7 ft at the end; law 2: within 2° at 17.7 s, 1.36° past, slowest 59.1 kt, +7 ft at the end FAILS
+1157 kg, stop 0, seed 114650 from 60 kt, SPD on: never within 2°, 2.16° past, slowest 59.5 kt, -9 ft at the end; law 2: within 2° at 119.9 s, 4.73° past, slowest 56.4 kt, -13 ft at the end FAILS
+1157 kg, stop 0, seed 114650 from 60 kt, SPD off: within 2° at 23.8 s, 1.39° past, slowest 60.6 kt, +8 ft at the end; law 2: within 2° at 23.8 s, 1.39° past, slowest 58.5 kt, +8 ft at the end FAILS
+1157 kg, stop 0, seed 3123124719 from 60 kt, SPD on: within 2° at 102.2 s, 2.12° past, slowest 59.4 kt, -12 ft at the end; law 2: never within 2°, 3.24° past, slowest 56.0 kt, -17 ft at the end
+1157 kg, stop 0, seed 3123124719 from 60 kt, SPD off: within 2° at 19.9 s, 1.37° past, slowest 62.2 kt, +6 ft at the end; law 2: within 2° at 19.5 s, 1.38° past, slowest 60.1 kt, +7 ft at the end FAILS
+1157 kg, stop 0, seed 3190065193 from 60 kt, SPD on: within 2° at 119.7 s, 2.05° past, slowest 59.4 kt, -10 ft at the end; law 2: never within 2°, -14.45° past, slowest 57.3 kt, -21 ft at the end
+1157 kg, stop 0, seed 3190065193 from 60 kt, SPD off: within 2° at 20.0 s, 1.41° past, slowest 61.8 kt, +7 ft at the end; law 2: within 2° at 19.6 s, 1.41° past, slowest 59.6 kt, +7 ft at the end FAILS
+1157 kg, stop 3, still from 60 kt, SPD on: within 2° at 15.2 s, 0.34° past, slowest 58.1 kt, -1 ft at the end; law 2: within 2° at 15.2 s, 0.34° past, slowest 58.1 kt, -1 ft at the end
+1157 kg, stop 3, still from 60 kt, SPD off: within 2° at 15.0 s, -0.03° past, slowest 59.8 kt, +4 ft at the end; law 2: within 2° at 15.0 s, -0.03° past, slowest 59.8 kt, +4 ft at the end
+1157 kg, stop 3, seed 172 from 60 kt, SPD on: within 2° at 117.0 s, 2.29° past, slowest 56.3 kt, -17 ft at the end; law 2: within 2° at 116.9 s, 2.29° past, slowest 56.3 kt, -17 ft at the end FAILS
+1157 kg, stop 3, seed 172 from 60 kt, SPD off: within 2° at 34.2 s, 1.81° past, slowest 59.2 kt, +4 ft at the end; law 2: within 2° at 34.3 s, 1.82° past, slowest 58.2 kt, +4 ft at the end FAILS
+1157 kg, stop 3, seed 114650 from 60 kt, SPD on: never within 2°, 3.05° past, slowest 56.0 kt, -13 ft at the end; law 2: never within 2°, 3.05° past, slowest 56.0 kt, -13 ft at the end
+1157 kg, stop 3, seed 114650 from 60 kt, SPD off: within 2° at 32.3 s, 1.87° past, slowest 58.4 kt, +5 ft at the end; law 2: within 2° at 32.3 s, 2.14° past, slowest 58.3 kt, +6 ft at the end FAILS
+1157 kg, stop 3, seed 3123124719 from 60 kt, SPD on: within 2° at 106.8 s, 2.30° past, slowest 55.8 kt, -17 ft at the end; law 2: within 2° at 106.8 s, 2.30° past, slowest 55.8 kt, -17 ft at the end FAILS
+1157 kg, stop 3, seed 3123124719 from 60 kt, SPD off: within 2° at 45.8 s, 1.77° past, slowest 59.6 kt, +4 ft at the end; law 2: within 2° at 45.8 s, 1.78° past, slowest 58.3 kt, +4 ft at the end FAILS
+1157 kg, stop 3, seed 3190065193 from 60 kt, SPD on: never within 2°, 2.29° past, slowest 55.7 kt, -14 ft at the end; law 2: never within 2°, 2.29° past, slowest 55.7 kt, -14 ft at the end
+1157 kg, stop 3, seed 3190065193 from 60 kt, SPD off: within 2° at 37.4 s, 1.90° past, slowest 59.4 kt, +5 ft at the end; law 2: within 2° at 37.4 s, 1.92° past, slowest 58.3 kt, +5 ft at the end FAILS
+1027 kg, stop 0, still from 60 kt, SPD on: within 2° at 14.7 s, 0.25° past, slowest 59.7 kt, -1 ft at the end; law 2: within 2° at 17.2 s, 0.63° past, slowest 58.5 kt, -1 ft at the end
+1027 kg, stop 0, still from 60 kt, SPD off: within 2° at 15.2 s, 0.01° past, slowest 60.0 kt, +6 ft at the end; law 2: within 2° at 14.8 s, 0.01° past, slowest 60.0 kt, +6 ft at the end
+1027 kg, stop 0, seed 172 from 60 kt, SPD on: within 2° at 82.3 s, 2.02° past, slowest 57.5 kt, -16 ft at the end; law 2: within 2° at 82.3 s, 2.01° past, slowest 56.7 kt, -17 ft at the end FAILS
+1027 kg, stop 0, seed 172 from 60 kt, SPD off: within 2° at 17.9 s, 1.41° past, slowest 59.2 kt, +5 ft at the end; law 2: within 2° at 17.7 s, 1.41° past, slowest 59.0 kt, +5 ft at the end FAILS
+1027 kg, stop 0, seed 114650 from 60 kt, SPD on: within 2° at 80.4 s, 2.37° past, slowest 57.5 kt, -13 ft at the end; law 2: within 2° at 80.3 s, 3.45° past, slowest 56.5 kt, -14 ft at the end FAILS
+1027 kg, stop 0, seed 114650 from 60 kt, SPD off: within 2° at 24.0 s, 1.44° past, slowest 58.5 kt, +6 ft at the end; law 2: within 2° at 23.8 s, 1.45° past, slowest 58.5 kt, +6 ft at the end FAILS
+1027 kg, stop 0, seed 3123124719 from 60 kt, SPD on: within 2° at 62.8 s, 1.97° past, slowest 57.4 kt, -16 ft at the end; law 2: within 2° at 62.9 s, 2.16° past, slowest 56.1 kt, -17 ft at the end FAILS
+1027 kg, stop 0, seed 3123124719 from 60 kt, SPD off: within 2° at 20.1 s, 1.55° past, slowest 59.9 kt, +5 ft at the end; law 2: within 2° at 19.8 s, 1.44° past, slowest 59.8 kt, +5 ft at the end FAILS
+1027 kg, stop 0, seed 3190065193 from 60 kt, SPD on: never within 2°, 2.29° past, slowest 57.5 kt, -14 ft at the end; law 2: never within 2°, 3.06° past, slowest 56.1 kt, -15 ft at the end
+1027 kg, stop 0, seed 3190065193 from 60 kt, SPD off: within 2° at 19.9 s, 1.49° past, slowest 59.6 kt, +6 ft at the end; law 2: within 2° at 19.8 s, 1.49° past, slowest 59.6 kt, +6 ft at the end FAILS
+1027 kg, stop 3, still from 60 kt, SPD on: within 2° at 15.2 s, -0.00° past, slowest 58.2 kt, -1 ft at the end; law 2: within 2° at 15.2 s, -0.00° past, slowest 58.2 kt, -1 ft at the end
+1027 kg, stop 3, still from 60 kt, SPD off: within 2° at 13.3 s, -0.04° past, slowest 59.9 kt, +2 ft at the end; law 2: within 2° at 13.1 s, -0.04° past, slowest 59.9 kt, +2 ft at the end
+1027 kg, stop 3, seed 172 from 60 kt, SPD on: within 2° at 117.5 s, 2.31° past, slowest 56.4 kt, -17 ft at the end; law 2: within 2° at 117.5 s, 2.31° past, slowest 56.4 kt, -17 ft at the end FAILS
+1027 kg, stop 3, seed 172 from 60 kt, SPD off: within 2° at 43.4 s, 1.84° past, slowest 59.5 kt, +2 ft at the end; law 2: within 2° at 43.4 s, 1.84° past, slowest 59.2 kt, +2 ft at the end FAILS
+1027 kg, stop 3, seed 114650 from 60 kt, SPD on: never within 2°, 2.34° past, slowest 56.1 kt, -13 ft at the end; law 2: never within 2°, 2.34° past, slowest 56.1 kt, -13 ft at the end
+1027 kg, stop 3, seed 114650 from 60 kt, SPD off: within 2° at 32.3 s, 1.90° past, slowest 58.5 kt, +3 ft at the end; law 2: within 2° at 32.3 s, 1.90° past, slowest 58.5 kt, +3 ft at the end FAILS
+1027 kg, stop 3, seed 3123124719 from 60 kt, SPD on: within 2° at 119.8 s, 2.32° past, slowest 55.9 kt, -17 ft at the end; law 2: within 2° at 119.8 s, 2.32° past, slowest 55.9 kt, -17 ft at the end FAILS
+1027 kg, stop 3, seed 3123124719 from 60 kt, SPD off: within 2° at 45.8 s, 1.82° past, slowest 60.0 kt, +1 ft at the end; law 2: within 2° at 45.8 s, 1.82° past, slowest 59.2 kt, +2 ft at the end FAILS
+1027 kg, stop 3, seed 3190065193 from 60 kt, SPD on: never within 2°, 2.34° past, slowest 55.9 kt, -14 ft at the end; law 2: never within 2°, 2.34° past, slowest 55.9 kt, -14 ft at the end
+1027 kg, stop 3, seed 3190065193 from 60 kt, SPD off: within 2° at 37.4 s, 1.92° past, slowest 59.6 kt, +2 ft at the end; law 2: within 2° at 37.4 s, 1.93° past, slowest 59.2 kt, +3 ft at the end FAILS
+1157 kg, stop 0, still from 65 kt, SPD on: within 2° at 17.0 s, 0.02° past, slowest 63.9 kt, -1 ft at the end; law 2: within 2° at 17.1 s, 0.02° past, slowest 63.5 kt, -1 ft at the end
+1157 kg, stop 0, still from 65 kt, SPD off: within 2° at 15.3 s, 0.01° past, slowest 65.0 kt, +6 ft at the end; law 2: within 2° at 15.3 s, 0.01° past, slowest 65.0 kt, +6 ft at the end
+1157 kg, stop 0, seed 172 from 65 kt, SPD on: within 2° at 17.9 s, 1.78° past, slowest 62.2 kt, -17 ft at the end; law 2: within 2° at 18.0 s, 1.78° past, slowest 61.6 kt, -17 ft at the end FAILS
+1157 kg, stop 0, seed 172 from 65 kt, SPD off: within 2° at 17.9 s, 1.34° past, slowest 64.0 kt, +6 ft at the end; law 2: within 2° at 17.9 s, 1.34° past, slowest 63.9 kt, +6 ft at the end FAILS
+1157 kg, stop 0, seed 114650 from 65 kt, SPD on: within 2° at 31.9 s, 1.78° past, slowest 62.1 kt, -13 ft at the end; law 2: within 2° at 32.0 s, 1.81° past, slowest 61.6 kt, -13 ft at the end FAILS
+1157 kg, stop 0, seed 114650 from 65 kt, SPD off: within 2° at 23.6 s, 1.38° past, slowest 63.5 kt, +7 ft at the end; law 2: within 2° at 16.8 s, 1.38° past, slowest 63.5 kt, +7 ft at the end FAILS
+1157 kg, stop 0, seed 3123124719 from 65 kt, SPD on: within 2° at 19.9 s, 1.73° past, slowest 62.2 kt, -16 ft at the end; law 2: within 2° at 20.0 s, 1.73° past, slowest 61.4 kt, -16 ft at the end FAILS
+1157 kg, stop 0, seed 3123124719 from 65 kt, SPD off: within 2° at 19.8 s, 1.36° past, slowest 64.5 kt, +6 ft at the end; law 2: within 2° at 19.8 s, 1.36° past, slowest 64.4 kt, +6 ft at the end FAILS
+1157 kg, stop 0, seed 3190065193 from 65 kt, SPD on: within 2° at 19.9 s, 1.70° past, slowest 61.8 kt, -14 ft at the end; law 2: within 2° at 19.9 s, 1.71° past, slowest 61.2 kt, -14 ft at the end FAILS
+1157 kg, stop 0, seed 3190065193 from 65 kt, SPD off: within 2° at 20.2 s, 1.39° past, slowest 64.7 kt, +6 ft at the end; law 2: within 2° at 19.8 s, 1.39° past, slowest 64.7 kt, +6 ft at the end FAILS
+1157 kg, stop 3, still from 65 kt, SPD on: within 2° at 15.4 s, -0.02° past, slowest 63.3 kt, -1 ft at the end; law 2: within 2° at 15.4 s, -0.02° past, slowest 63.3 kt, -1 ft at the end
+1157 kg, stop 3, still from 65 kt, SPD off: within 2° at 15.3 s, -0.03° past, slowest 64.9 kt, +2 ft at the end; law 2: within 2° at 15.3 s, -0.03° past, slowest 64.9 kt, +2 ft at the end
+1157 kg, stop 3, seed 172 from 65 kt, SPD on: within 2° at 100.1 s, 2.09° past, slowest 61.2 kt, -17 ft at the end; law 2: within 2° at 100.1 s, 2.09° past, slowest 61.2 kt, -17 ft at the end FAILS
+1157 kg, stop 3, seed 172 from 65 kt, SPD off: within 2° at 26.0 s, 1.72° past, slowest 64.0 kt, +2 ft at the end; law 2: within 2° at 26.0 s, 1.72° past, slowest 63.9 kt, +2 ft at the end FAILS
+1157 kg, stop 3, seed 114650 from 65 kt, SPD on: within 2° at 119.9 s, 2.06° past, slowest 61.2 kt, -13 ft at the end; law 2: within 2° at 119.9 s, 2.06° past, slowest 61.2 kt, -13 ft at the end FAILS
+1157 kg, stop 3, seed 114650 from 65 kt, SPD off: within 2° at 32.1 s, 1.77° past, slowest 63.5 kt, +4 ft at the end; law 2: within 2° at 32.1 s, 1.77° past, slowest 63.5 kt, +4 ft at the end FAILS
+1157 kg, stop 3, seed 3123124719 from 65 kt, SPD on: within 2° at 102.2 s, 2.07° past, slowest 61.3 kt, -16 ft at the end; law 2: within 2° at 102.2 s, 2.07° past, slowest 61.3 kt, -16 ft at the end FAILS
+1157 kg, stop 3, seed 3123124719 from 65 kt, SPD off: within 2° at 28.2 s, 1.71° past, slowest 64.2 kt, +2 ft at the end; law 2: within 2° at 28.2 s, 1.71° past, slowest 64.2 kt, +2 ft at the end FAILS
+1157 kg, stop 3, seed 3190065193 from 65 kt, SPD on: within 2° at 119.9 s, 2.02° past, slowest 61.0 kt, -14 ft at the end; law 2: within 2° at 119.9 s, 2.02° past, slowest 61.0 kt, -14 ft at the end FAILS
+1157 kg, stop 3, seed 3190065193 from 65 kt, SPD off: within 2° at 37.2 s, 1.76° past, slowest 64.2 kt, +3 ft at the end; law 2: within 2° at 37.2 s, 1.76° past, slowest 64.2 kt, +3 ft at the end FAILS
+1027 kg, stop 0, still from 65 kt, SPD on: within 2° at 15.2 s, 0.01° past, slowest 63.6 kt, -1 ft at the end; law 2: within 2° at 15.2 s, 0.01° past, slowest 63.6 kt, -1 ft at the end
+1027 kg, stop 0, still from 65 kt, SPD off: within 2° at 15.4 s, 0.01° past, slowest 65.0 kt, +4 ft at the end; law 2: within 2° at 15.4 s, 0.01° past, slowest 65.0 kt, +4 ft at the end
+1027 kg, stop 0, seed 172 from 65 kt, SPD on: within 2° at 18.0 s, 1.82° past, slowest 61.7 kt, -16 ft at the end; law 2: within 2° at 18.0 s, 1.82° past, slowest 61.7 kt, -16 ft at the end FAILS
+1027 kg, stop 0, seed 172 from 65 kt, SPD off: within 2° at 18.0 s, 1.37° past, slowest 63.9 kt, +4 ft at the end; law 2: within 2° at 18.0 s, 1.37° past, slowest 63.9 kt, +4 ft at the end FAILS
+1027 kg, stop 0, seed 114650 from 65 kt, SPD on: within 2° at 15.7 s, 1.81° past, slowest 61.6 kt, -14 ft at the end; law 2: within 2° at 15.7 s, 1.81° past, slowest 61.6 kt, -14 ft at the end FAILS
+1027 kg, stop 0, seed 114650 from 65 kt, SPD off: within 2° at 16.5 s, 1.40° past, slowest 63.5 kt, +5 ft at the end; law 2: within 2° at 16.5 s, 1.40° past, slowest 63.5 kt, +5 ft at the end FAILS
+1027 kg, stop 0, seed 3123124719 from 65 kt, SPD on: within 2° at 20.0 s, 1.78° past, slowest 61.5 kt, -17 ft at the end; law 2: within 2° at 20.0 s, 1.78° past, slowest 61.5 kt, -17 ft at the end FAILS
+1027 kg, stop 0, seed 3123124719 from 65 kt, SPD off: within 2° at 19.8 s, 1.39° past, slowest 64.3 kt, +4 ft at the end; law 2: within 2° at 19.8 s, 1.39° past, slowest 64.3 kt, +4 ft at the end FAILS
+1027 kg, stop 0, seed 3190065193 from 65 kt, SPD on: within 2° at 20.0 s, 1.73° past, slowest 61.3 kt, -14 ft at the end; law 2: within 2° at 20.0 s, 1.73° past, slowest 61.3 kt, -14 ft at the end FAILS
+1027 kg, stop 0, seed 3190065193 from 65 kt, SPD off: within 2° at 19.9 s, 1.42° past, slowest 64.7 kt, +4 ft at the end; law 2: within 2° at 19.9 s, 1.42° past, slowest 64.7 kt, +4 ft at the end FAILS
+1027 kg, stop 3, still from 65 kt, SPD on: within 2° at 13.8 s, -0.03° past, slowest 63.4 kt, -0 ft at the end; law 2: within 2° at 13.8 s, -0.03° past, slowest 63.4 kt, -0 ft at the end
+1027 kg, stop 3, still from 65 kt, SPD off: within 2° at 14.3 s, -0.04° past, slowest 64.9 kt, +1 ft at the end; law 2: within 2° at 14.3 s, -0.04° past, slowest 64.9 kt, +1 ft at the end
+1027 kg, stop 3, seed 172 from 65 kt, SPD on: within 2° at 117.5 s, 2.14° past, slowest 61.3 kt, -17 ft at the end; law 2: within 2° at 117.5 s, 2.14° past, slowest 61.3 kt, -17 ft at the end FAILS
+1027 kg, stop 3, seed 172 from 65 kt, SPD off: within 2° at 34.0 s, 1.78° past, slowest 64.5 kt, +1 ft at the end; law 2: within 2° at 34.0 s, 1.78° past, slowest 64.5 kt, +1 ft at the end FAILS
+1027 kg, stop 3, seed 114650 from 65 kt, SPD on: never within 2°, 2.12° past, slowest 61.2 kt, -13 ft at the end; law 2: never within 2°, 2.12° past, slowest 61.2 kt, -13 ft at the end
+1027 kg, stop 3, seed 114650 from 65 kt, SPD off: within 2° at 32.1 s, 1.80° past, slowest 63.5 kt, +2 ft at the end; law 2: within 2° at 32.1 s, 1.80° past, slowest 63.5 kt, +2 ft at the end FAILS
+1027 kg, stop 3, seed 3123124719 from 65 kt, SPD on: within 2° at 119.8 s, 2.12° past, slowest 61.4 kt, -17 ft at the end; law 2: within 2° at 119.8 s, 2.12° past, slowest 61.4 kt, -17 ft at the end FAILS
+1027 kg, stop 3, seed 3123124719 from 65 kt, SPD off: within 2° at 28.2 s, 1.78° past, slowest 64.8 kt, +1 ft at the end; law 2: within 2° at 28.2 s, 1.78° past, slowest 64.8 kt, +1 ft at the end FAILS
+1027 kg, stop 3, seed 3190065193 from 65 kt, SPD on: never within 2°, 2.07° past, slowest 61.1 kt, -14 ft at the end; law 2: never within 2°, 2.07° past, slowest 61.1 kt, -14 ft at the end
+1027 kg, stop 3, seed 3190065193 from 65 kt, SPD off: within 2° at 37.2 s, 1.80° past, slowest 64.6 kt, +2 ft at the end; law 2: within 2° at 37.2 s, 1.80° past, slowest 64.6 kt, +2 ft at the end FAILS
+1157 kg, stop 0, still from 75 kt, SPD on: within 2° at 17.6 s, 0.01° past, slowest 73.8 kt, -0 ft at the end; law 2: within 2° at 17.6 s, 0.01° past, slowest 73.8 kt, -0 ft at the end
+1157 kg, stop 0, still from 75 kt, SPD off: within 2° at 17.9 s, 0.01° past, slowest 75.0 kt, +3 ft at the end; law 2: within 2° at 17.9 s, 0.01° past, slowest 75.0 kt, +3 ft at the end
+1157 kg, stop 0, seed 172 from 75 kt, SPD on: within 2° at 18.3 s, 1.50° past, slowest 71.8 kt, -16 ft at the end; law 2: within 2° at 18.3 s, 1.50° past, slowest 71.8 kt, -16 ft at the end FAILS
+1157 kg, stop 0, seed 172 from 75 kt, SPD off: within 2° at 18.4 s, 1.25° past, slowest 73.9 kt, +3 ft at the end; law 2: within 2° at 18.4 s, 1.25° past, slowest 73.9 kt, +3 ft at the end FAILS
+1157 kg, stop 0, seed 114650 from 75 kt, SPD on: within 2° at 17.0 s, 1.48° past, slowest 72.0 kt, -13 ft at the end; law 2: within 2° at 17.0 s, 1.48° past, slowest 72.0 kt, -13 ft at the end FAILS
+1157 kg, stop 0, seed 114650 from 75 kt, SPD off: within 2° at 17.1 s, 1.28° past, slowest 73.4 kt, +4 ft at the end; law 2: within 2° at 17.1 s, 1.28° past, slowest 73.4 kt, +4 ft at the end FAILS
+1157 kg, stop 0, seed 3123124719 from 75 kt, SPD on: within 2° at 20.0 s, 1.51° past, slowest 71.8 kt, -16 ft at the end; law 2: within 2° at 20.0 s, 1.51° past, slowest 71.8 kt, -16 ft at the end FAILS
+1157 kg, stop 0, seed 3123124719 from 75 kt, SPD off: within 2° at 20.1 s, 1.24° past, slowest 74.2 kt, +3 ft at the end; law 2: within 2° at 20.1 s, 1.24° past, slowest 74.2 kt, +3 ft at the end FAILS
+1157 kg, stop 0, seed 3190065193 from 75 kt, SPD on: within 2° at 20.3 s, 1.48° past, slowest 71.7 kt, -14 ft at the end; law 2: within 2° at 20.3 s, 1.48° past, slowest 71.7 kt, -14 ft at the end FAILS
+1157 kg, stop 0, seed 3190065193 from 75 kt, SPD off: within 2° at 20.3 s, 1.28° past, slowest 74.6 kt, +3 ft at the end; law 2: within 2° at 20.3 s, 1.28° past, slowest 74.6 kt, +3 ft at the end FAILS
+1157 kg, stop 3, still from 75 kt, SPD on: within 2° at 16.6 s, -0.03° past, slowest 73.5 kt, -0 ft at the end; law 2: within 2° at 16.6 s, -0.03° past, slowest 73.5 kt, -0 ft at the end
+1157 kg, stop 3, still from 75 kt, SPD off: within 2° at 16.9 s, -0.04° past, slowest 74.9 kt, +1 ft at the end; law 2: within 2° at 16.9 s, -0.04° past, slowest 74.9 kt, +1 ft at the end
+1157 kg, stop 3, seed 172 from 75 kt, SPD on: within 2° at 18.1 s, 1.79° past, slowest 71.4 kt, -16 ft at the end; law 2: within 2° at 18.1 s, 1.79° past, slowest 71.4 kt, -16 ft at the end FAILS
+1157 kg, stop 3, seed 172 from 75 kt, SPD off: within 2° at 18.2 s, 1.60° past, slowest 74.4 kt, +1 ft at the end; law 2: within 2° at 18.2 s, 1.60° past, slowest 74.4 kt, +1 ft at the end FAILS
+1157 kg, stop 3, seed 114650 from 75 kt, SPD on: within 2° at 31.8 s, 1.77° past, slowest 71.6 kt, -13 ft at the end; law 2: within 2° at 31.8 s, 1.77° past, slowest 71.6 kt, -13 ft at the end FAILS
+1157 kg, stop 3, seed 114650 from 75 kt, SPD off: within 2° at 23.5 s, 1.60° past, slowest 73.5 kt, +2 ft at the end; law 2: within 2° at 23.5 s, 1.60° past, slowest 73.5 kt, +2 ft at the end FAILS
+1157 kg, stop 3, seed 3123124719 from 75 kt, SPD on: within 2° at 19.9 s, 1.81° past, slowest 71.4 kt, -16 ft at the end; law 2: within 2° at 19.9 s, 1.81° past, slowest 71.4 kt, -16 ft at the end FAILS
+1157 kg, stop 3, seed 3123124719 from 75 kt, SPD off: within 2° at 20.0 s, 1.61° past, slowest 74.6 kt, +0 ft at the end; law 2: within 2° at 20.0 s, 1.61° past, slowest 74.6 kt, +0 ft at the end FAILS
+1157 kg, stop 3, seed 3190065193 from 75 kt, SPD on: within 2° at 36.8 s, 1.76° past, slowest 71.7 kt, -14 ft at the end; law 2: within 2° at 36.8 s, 1.76° past, slowest 71.7 kt, -14 ft at the end FAILS
+1157 kg, stop 3, seed 3190065193 from 75 kt, SPD off: within 2° at 20.2 s, 1.60° past, slowest 74.7 kt, +1 ft at the end; law 2: within 2° at 20.2 s, 1.60° past, slowest 74.7 kt, +1 ft at the end FAILS
+1027 kg, stop 0, still from 75 kt, SPD on: within 2° at 17.4 s, 0.01° past, slowest 73.9 kt, -0 ft at the end; law 2: within 2° at 17.4 s, 0.01° past, slowest 73.9 kt, -0 ft at the end
+1027 kg, stop 0, still from 75 kt, SPD off: within 2° at 17.8 s, 0.01° past, slowest 75.0 kt, +2 ft at the end; law 2: within 2° at 17.8 s, 0.01° past, slowest 75.0 kt, +2 ft at the end
+1027 kg, stop 0, seed 172 from 75 kt, SPD on: within 2° at 18.3 s, 1.54° past, slowest 71.9 kt, -16 ft at the end; law 2: within 2° at 18.3 s, 1.54° past, slowest 71.9 kt, -16 ft at the end FAILS
+1027 kg, stop 0, seed 172 from 75 kt, SPD off: within 2° at 18.4 s, 1.26° past, slowest 74.0 kt, +2 ft at the end; law 2: within 2° at 18.4 s, 1.26° past, slowest 74.0 kt, +2 ft at the end FAILS
+1027 kg, stop 0, seed 114650 from 75 kt, SPD on: within 2° at 16.9 s, 1.51° past, slowest 72.1 kt, -13 ft at the end; law 2: within 2° at 16.9 s, 1.51° past, slowest 72.1 kt, -13 ft at the end FAILS
+1027 kg, stop 0, seed 114650 from 75 kt, SPD off: within 2° at 17.1 s, 1.29° past, slowest 73.5 kt, +3 ft at the end; law 2: within 2° at 17.1 s, 1.29° past, slowest 73.5 kt, +3 ft at the end FAILS
+1027 kg, stop 0, seed 3123124719 from 75 kt, SPD on: within 2° at 20.0 s, 1.54° past, slowest 71.9 kt, -16 ft at the end; law 2: within 2° at 20.0 s, 1.54° past, slowest 71.9 kt, -16 ft at the end FAILS
+1027 kg, stop 0, seed 3123124719 from 75 kt, SPD off: within 2° at 20.1 s, 1.27° past, slowest 74.4 kt, +2 ft at the end; law 2: within 2° at 20.1 s, 1.27° past, slowest 74.4 kt, +2 ft at the end FAILS
+1027 kg, stop 0, seed 3190065193 from 75 kt, SPD on: within 2° at 20.2 s, 1.51° past, slowest 71.8 kt, -14 ft at the end; law 2: within 2° at 20.2 s, 1.51° past, slowest 71.8 kt, -14 ft at the end FAILS
+1027 kg, stop 0, seed 3190065193 from 75 kt, SPD off: within 2° at 20.3 s, 1.30° past, slowest 74.8 kt, +2 ft at the end; law 2: within 2° at 20.3 s, 1.30° past, slowest 74.8 kt, +2 ft at the end FAILS
+1027 kg, stop 3, still from 75 kt, SPD on: within 2° at 16.5 s, -0.04° past, slowest 73.6 kt, -0 ft at the end; law 2: within 2° at 16.5 s, -0.04° past, slowest 73.6 kt, -0 ft at the end
+1027 kg, stop 3, still from 75 kt, SPD off: within 2° at 16.9 s, -0.05° past, slowest 74.9 kt, +0 ft at the end; law 2: within 2° at 16.9 s, -0.05° past, slowest 74.9 kt, +0 ft at the end
+1027 kg, stop 3, seed 172 from 75 kt, SPD on: within 2° at 25.6 s, 1.84° past, slowest 71.4 kt, -16 ft at the end; law 2: within 2° at 25.6 s, 1.84° past, slowest 71.4 kt, -16 ft at the end FAILS
+1027 kg, stop 3, seed 172 from 75 kt, SPD off: within 2° at 18.2 s, 1.64° past, slowest 74.6 kt, +0 ft at the end; law 2: within 2° at 18.2 s, 1.64° past, slowest 74.6 kt, +0 ft at the end FAILS
+1027 kg, stop 3, seed 114650 from 75 kt, SPD on: within 2° at 31.9 s, 1.82° past, slowest 71.7 kt, -13 ft at the end; law 2: within 2° at 31.9 s, 1.82° past, slowest 71.7 kt, -13 ft at the end FAILS
+1027 kg, stop 3, seed 114650 from 75 kt, SPD off: within 2° at 23.6 s, 1.63° past, slowest 73.5 kt, +1 ft at the end; law 2: within 2° at 23.6 s, 1.63° past, slowest 73.5 kt, +1 ft at the end FAILS
+1027 kg, stop 3, seed 3123124719 from 75 kt, SPD on: within 2° at 19.9 s, 1.86° past, slowest 71.5 kt, -16 ft at the end; law 2: within 2° at 19.9 s, 1.86° past, slowest 71.5 kt, -16 ft at the end FAILS
+1027 kg, stop 3, seed 3123124719 from 75 kt, SPD off: within 2° at 20.0 s, 1.65° past, slowest 74.9 kt, -0 ft at the end; law 2: within 2° at 20.0 s, 1.65° past, slowest 74.9 kt, -0 ft at the end FAILS
+1027 kg, stop 3, seed 3190065193 from 75 kt, SPD on: within 2° at 37.1 s, 1.81° past, slowest 71.7 kt, -14 ft at the end; law 2: within 2° at 37.1 s, 1.81° past, slowest 71.7 kt, -14 ft at the end FAILS
+1027 kg, stop 3, seed 3190065193 from 75 kt, SPD off: within 2° at 20.2 s, 1.63° past, slowest 74.7 kt, +1 ft at the end; law 2: within 2° at 20.2 s, 1.63° past, slowest 74.7 kt, +1 ft at the end FAILS
+1157 kg, stop 0, still from 90 kt, SPD on: within 2° at 20.7 s, 0.01° past, slowest 89.1 kt, -0 ft at the end; law 2: within 2° at 20.7 s, 0.01° past, slowest 89.1 kt, -0 ft at the end
+1157 kg, stop 0, still from 90 kt, SPD off: within 2° at 21.2 s, 0.01° past, slowest 90.0 kt, +1 ft at the end; law 2: within 2° at 21.2 s, 0.01° past, slowest 90.0 kt, +1 ft at the end
+1157 kg, stop 0, seed 172 from 90 kt, SPD on: within 2° at 19.5 s, 1.26° past, slowest 87.2 kt, -16 ft at the end; law 2: within 2° at 19.5 s, 1.26° past, slowest 87.2 kt, -16 ft at the end FAILS
+1157 kg, stop 0, seed 172 from 90 kt, SPD off: within 2° at 19.8 s, 1.13° past, slowest 89.0 kt, +1 ft at the end; law 2: within 2° at 19.8 s, 1.13° past, slowest 89.0 kt, +1 ft at the end FAILS
+1157 kg, stop 0, seed 114650 from 90 kt, SPD on: within 2° at 23.6 s, 1.26° past, slowest 86.8 kt, -13 ft at the end; law 2: within 2° at 23.6 s, 1.26° past, slowest 86.8 kt, -13 ft at the end FAILS
+1157 kg, stop 0, seed 114650 from 90 kt, SPD off: within 2° at 23.9 s, 1.13° past, slowest 88.4 kt, +2 ft at the end; law 2: within 2° at 23.9 s, 1.13° past, slowest 88.4 kt, +2 ft at the end FAILS
+1157 kg, stop 0, seed 3123124719 from 90 kt, SPD on: within 2° at 20.9 s, 1.28° past, slowest 87.0 kt, -15 ft at the end; law 2: within 2° at 20.9 s, 1.28° past, slowest 87.0 kt, -15 ft at the end FAILS
+1157 kg, stop 0, seed 3123124719 from 90 kt, SPD off: within 2° at 21.1 s, 1.13° past, slowest 89.3 kt, +1 ft at the end; law 2: within 2° at 21.1 s, 1.13° past, slowest 89.3 kt, +1 ft at the end FAILS
+1157 kg, stop 0, seed 3190065193 from 90 kt, SPD on: within 2° at 21.2 s, 1.25° past, slowest 87.1 kt, -14 ft at the end; law 2: within 2° at 21.2 s, 1.25° past, slowest 87.1 kt, -14 ft at the end FAILS
+1157 kg, stop 0, seed 3190065193 from 90 kt, SPD off: within 2° at 21.4 s, 1.13° past, slowest 89.9 kt, +1 ft at the end; law 2: within 2° at 21.4 s, 1.13° past, slowest 89.9 kt, +1 ft at the end FAILS
+1157 kg, stop 3, still from 90 kt, SPD on: within 2° at 19.8 s, -0.05° past, slowest 88.7 kt, -0 ft at the end; law 2: within 2° at 19.8 s, -0.05° past, slowest 88.7 kt, -0 ft at the end
+1157 kg, stop 3, still from 90 kt, SPD off: within 2° at 20.1 s, -0.06° past, slowest 90.0 kt, +0 ft at the end; law 2: within 2° at 20.1 s, -0.06° past, slowest 90.0 kt, +0 ft at the end
+1157 kg, stop 3, seed 172 from 90 kt, SPD on: within 2° at 19.1 s, 1.51° past, slowest 86.6 kt, -16 ft at the end; law 2: within 2° at 19.1 s, 1.51° past, slowest 86.6 kt, -16 ft at the end FAILS
+1157 kg, stop 3, seed 172 from 90 kt, SPD off: within 2° at 19.2 s, 1.42° past, slowest 88.9 kt, +0 ft at the end; law 2: within 2° at 19.2 s, 1.42° past, slowest 88.9 kt, +0 ft at the end FAILS
+1157 kg, stop 3, seed 114650 from 90 kt, SPD on: within 2° at 23.6 s, 1.52° past, slowest 86.3 kt, -13 ft at the end; law 2: within 2° at 23.6 s, 1.52° past, slowest 86.3 kt, -13 ft at the end FAILS
+1157 kg, stop 3, seed 114650 from 90 kt, SPD off: within 2° at 23.8 s, 1.42° past, slowest 88.5 kt, +1 ft at the end; law 2: within 2° at 23.8 s, 1.42° past, slowest 88.5 kt, +1 ft at the end FAILS
+1157 kg, stop 3, seed 3123124719 from 90 kt, SPD on: within 2° at 20.6 s, 1.54° past, slowest 86.5 kt, -15 ft at the end; law 2: within 2° at 20.6 s, 1.54° past, slowest 86.5 kt, -15 ft at the end FAILS
+1157 kg, stop 3, seed 3123124719 from 90 kt, SPD off: within 2° at 20.7 s, 1.44° past, slowest 89.1 kt, -0 ft at the end; law 2: within 2° at 20.7 s, 1.44° past, slowest 89.1 kt, -0 ft at the end FAILS
+1157 kg, stop 3, seed 3190065193 from 90 kt, SPD on: within 2° at 20.9 s, 1.50° past, slowest 86.5 kt, -14 ft at the end; law 2: within 2° at 20.9 s, 1.50° past, slowest 86.5 kt, -14 ft at the end FAILS
+1157 kg, stop 3, seed 3190065193 from 90 kt, SPD off: within 2° at 21.0 s, 1.41° past, slowest 89.0 kt, +1 ft at the end; law 2: within 2° at 21.0 s, 1.41° past, slowest 89.0 kt, +1 ft at the end FAILS
+1027 kg, stop 0, still from 90 kt, SPD on: within 2° at 20.6 s, 0.01° past, slowest 89.2 kt, -0 ft at the end; law 2: within 2° at 20.6 s, 0.01° past, slowest 89.2 kt, -0 ft at the end
+1027 kg, stop 0, still from 90 kt, SPD off: within 2° at 21.1 s, 0.01° past, slowest 90.0 kt, +1 ft at the end; law 2: within 2° at 21.1 s, 0.01° past, slowest 90.0 kt, +1 ft at the end
+1027 kg, stop 0, seed 172 from 90 kt, SPD on: within 2° at 19.5 s, 1.28° past, slowest 87.3 kt, -16 ft at the end; law 2: within 2° at 19.5 s, 1.28° past, slowest 87.3 kt, -16 ft at the end FAILS
+1027 kg, stop 0, seed 172 from 90 kt, SPD off: within 2° at 19.8 s, 1.14° past, slowest 89.1 kt, +1 ft at the end; law 2: within 2° at 19.8 s, 1.14° past, slowest 89.1 kt, +1 ft at the end FAILS
+1027 kg, stop 0, seed 114650 from 90 kt, SPD on: within 2° at 23.6 s, 1.29° past, slowest 86.9 kt, -13 ft at the end; law 2: within 2° at 23.6 s, 1.29° past, slowest 86.9 kt, -13 ft at the end FAILS
+1027 kg, stop 0, seed 114650 from 90 kt, SPD off: within 2° at 23.9 s, 1.15° past, slowest 88.4 kt, +1 ft at the end; law 2: within 2° at 23.9 s, 1.15° past, slowest 88.4 kt, +1 ft at the end FAILS
+1027 kg, stop 0, seed 3123124719 from 90 kt, SPD on: within 2° at 20.9 s, 1.31° past, slowest 87.1 kt, -15 ft at the end; law 2: within 2° at 20.9 s, 1.31° past, slowest 87.1 kt, -15 ft at the end FAILS
+1027 kg, stop 0, seed 3123124719 from 90 kt, SPD off: within 2° at 21.1 s, 1.15° past, slowest 89.5 kt, +0 ft at the end; law 2: within 2° at 21.1 s, 1.15° past, slowest 89.5 kt, +0 ft at the end FAILS
+1027 kg, stop 0, seed 3190065193 from 90 kt, SPD on: within 2° at 21.1 s, 1.27° past, slowest 87.1 kt, -14 ft at the end; law 2: within 2° at 21.1 s, 1.27° past, slowest 87.1 kt, -14 ft at the end FAILS
+1027 kg, stop 0, seed 3190065193 from 90 kt, SPD off: within 2° at 21.4 s, 1.14° past, slowest 89.9 kt, +1 ft at the end; law 2: within 2° at 21.4 s, 1.14° past, slowest 89.9 kt, +1 ft at the end FAILS
+1027 kg, stop 3, still from 90 kt, SPD on: within 2° at 19.8 s, -0.06° past, slowest 88.8 kt, -0 ft at the end; law 2: within 2° at 19.8 s, -0.06° past, slowest 88.8 kt, -0 ft at the end
+1027 kg, stop 3, still from 90 kt, SPD off: within 2° at 20.3 s, -0.07° past, slowest 89.9 kt, +0 ft at the end; law 2: within 2° at 20.3 s, -0.07° past, slowest 89.9 kt, +0 ft at the end
+1027 kg, stop 3, seed 172 from 90 kt, SPD on: within 2° at 19.0 s, 1.53° past, slowest 86.8 kt, -15 ft at the end; law 2: within 2° at 19.0 s, 1.53° past, slowest 86.8 kt, -15 ft at the end FAILS
+1027 kg, stop 3, seed 172 from 90 kt, SPD off: within 2° at 19.3 s, 1.42° past, slowest 89.6 kt, +0 ft at the end; law 2: within 2° at 19.3 s, 1.42° past, slowest 89.6 kt, +0 ft at the end FAILS
+1027 kg, stop 3, seed 114650 from 90 kt, SPD on: within 2° at 23.6 s, 1.54° past, slowest 86.4 kt, -13 ft at the end; law 2: within 2° at 23.6 s, 1.54° past, slowest 86.4 kt, -13 ft at the end FAILS
+1027 kg, stop 3, seed 114650 from 90 kt, SPD off: within 2° at 23.8 s, 1.41° past, slowest 88.5 kt, +1 ft at the end; law 2: within 2° at 23.8 s, 1.41° past, slowest 88.5 kt, +1 ft at the end FAILS
+1027 kg, stop 3, seed 3123124719 from 90 kt, SPD on: within 2° at 20.6 s, 1.56° past, slowest 86.7 kt, -15 ft at the end; law 2: within 2° at 20.6 s, 1.56° past, slowest 86.7 kt, -15 ft at the end FAILS
+1027 kg, stop 3, seed 3123124719 from 90 kt, SPD off: within 2° at 20.8 s, 1.43° past, slowest 90.0 kt, -0 ft at the end; law 2: within 2° at 20.8 s, 1.43° past, slowest 90.0 kt, -0 ft at the end FAILS
+1027 kg, stop 3, seed 3190065193 from 90 kt, SPD on: within 2° at 20.9 s, 1.52° past, slowest 86.7 kt, -13 ft at the end; law 2: within 2° at 20.9 s, 1.52° past, slowest 86.7 kt, -13 ft at the end FAILS
+1027 kg, stop 3, seed 3190065193 from 90 kt, SPD off: within 2° at 21.0 s, 1.40° past, slowest 89.9 kt, +0 ft at the end; law 2: within 2° at 21.0 s, 1.40° past, slowest 89.9 kt, +0 ft at the end FAILS
+119 of 160 fail

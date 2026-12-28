@@ -172,6 +172,16 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 
 It goes at most 15 ft past its altitude, of 100. In the last minute it's within 3 ft, and the heading's gain is the whole one again in all 40. The slowest is 57.2 kt, and the bank is at most 2.6° off.
 
+**SO8 fails as worded, in light turbulence only, and law 2 fails it there in the same flights.** 160 cases on each law, 20:16 UTC.
+
+- **In still air all 32 pass,** at most 0.34° past. At 60 kt with SPD on and the flaps up, law 3 is there after 16.7 s where law 2 takes 30.2.
+- **In light turbulence no flight stays within 1° past the heading.** The gusts alone take the nose 1.1 to 1.6° past at 90 kt, where the guard is never at work and the two laws fly the same. Law 3 is over 1° in all 128, and law 2 in 127. In the last one law 2 lets go before it gets there. *I'd written "still air and light" for these flights, and the 1° had been meant for a turn, not for gusts. I should have seen that before I froze it.*
+- **Law 3 never goes more than 0.11° further past than law 2,** and up to 2.6° less. 110 of the 120 cases from 65 kt up give the same figures on both.
+- **The time is missed in two of the 128,** both with seed 114650 at 1,157 kg with the flaps up, and both by a hair. I followed the heading in them.
+  - From 65 kt, SPD off: 23.6 s against 16.8. A gust at 23.2 s takes law 3 to 2.004° off, and law 2 stays just inside.
+  - From 60 kt, SPD on: law 3 is never "there to stay", since it's 2.001° off at 119.9 s of 120. After the first 16 s it's outside the 2° for 6.3 s in all. Law 2 is outside for 39 s, and swings by 5° to both sides.
+- **So it's recorded as failed, and I change no number.** What it takes for the light flights is the lead's to say.
+
 **SO15 passes, 120 of 120,** full flaps to up at once included. The slowest airspeed of five airs, kt, where 52 is the least allowed:
 
 | Flaps | Throttle | 1,157 kg: SPD on / off | 1,027 kg: SPD on / off |
