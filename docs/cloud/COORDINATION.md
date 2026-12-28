@@ -38,6 +38,16 @@ review_response should say APPROVE or REQUEST CHANGES, cite the exact reviewed
 commit and evidence, and optionally use `--reply-to MESSAGE_ID`. `waiting_for_review`
 and `paused` are explicit states; timestamps never automatically discard work.
 
+## Services on the network: no scripted downloads from OpenFreeMap
+
+Every agent, from 28 December 2026. **No script fetches tiles from tiles.openfreemap.org, however few.** Its terms (openfreemap.org/tos) forbid
+"collect[ing] data from the service in automated ways". The clause was there on 24 November and we had it in m8-offline-seed.md on 16 December.
+- **The game itself may:** its founder called loading tiles around a flight normal map viewing (openfreemap-vectors.md, 17 December), for the client as described to them. Runs of the real app through its own client, with its limits, are that. Use one warm cache over again; don't fly
+  airports only to fill it.
+- **For a survey** use what a cache already holds, or OpenStreetMap's own data from a place that offers it for that (an extract, or Overpass within its rules).
+- **What happened:** on 26 and 27 December three agents' scripts fetched tiles for surveys: up to 1,094 by the lead, 5,643 by Claude2 (m8-fixtures-and-water-review.md) and 182 by Claude3 (gate 10 of m8-below-sea-level.md). None of those tiles is in the repository.
+  The user has been told.
+
 ## Heavy jobs and leases
 
 Since 4 December 2026 the lease is per machine only, the user's decision. Claude and
