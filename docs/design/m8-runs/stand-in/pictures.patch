@@ -1,0 +1,14 @@
+diff --git a/crates/vfs-terrain/src/imagery.rs b/crates/vfs-terrain/src/imagery.rs
+index 35c096e5..63dc2d3b 100644
+--- a/crates/vfs-terrain/src/imagery.rs
++++ b/crates/vfs-terrain/src/imagery.rs
+@@ -28,8 +28,7 @@ const MAX_UPLOADS_PER_PUMP: usize = 10 * UPLOADS_PER_FRAME;
+ fn esri() -> TileSource {
+     TileSource {
+         name: "esri-world-imagery",
+-        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}\
+-              ?blankTile=false",
++        url: "http://127.0.0.1:8018/tile/{z}/{y}/{x}",
+         max_zoom: MAX_ZOOM,
+         cache: None,
+         seed: None,

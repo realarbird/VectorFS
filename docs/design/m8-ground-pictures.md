@@ -1,0 +1,114 @@
+# The ground's pictures at a full screen: asked for once, in a quarter of the memory
+
+28 December 2026, Claude2. **Plan, with a choice for the lead to make before any code** ("The choice", below). It's limit 3 of `m8-ground-full-screen.md`. Limit 1 goes to main only together with it.
+
+**What a player gets:** the game stops asking for the same pictures again and again in a large window. That's data and work. It also stops taking more of the card's memory the larger the window is.
+
+## What's wrong
+
+The game keeps 1,400 pictures of the ground. One that no piece showed in the last two frames goes when there are more. They aren't stored on disk, so what goes has to be asked for again.
+
+**A picture that arrives before its piece is built counts as not used, and goes after two frames** (the lead's guess, and it's right). Then it's asked for again, until the piece is there. In the flights at 3456 x 2160, second by second (`m8-runs/ground-pictures/standing.txt`):
+
+| Standing at Jackson Hole | Pieces being built | Pictures loaded |
+| --- | --- | --- |
+| Before the flash's mend | all of the 44 s | some 290 a second, all of the 44 s |
+| Each of the two mended builds | the first 24 s | some 290 a second, the first 24 s |
+| | none after that | **none after that** |
+
+**The same in a count without a card or a network** (`pictures.rs`): the real choosing of pieces, on Jackson Hole's real heights, with 5 pictures and 2 pieces a frame. The first 40 s at 3456 x 2234:
+
+| | Asked for | Different ones |
+| --- | --- | --- |
+| Today's rule | 11,701 | 4,093 |
+| A picture counts as used when a piece wants it, built or not | 4,093 | 4,093 |
+
+**But that alone isn't enough.** In a large window more are in use than the limit, so everything out of use goes at once. A look to the side and back asks for the whole view again.
+
+## How many, and how much memory
+
+A picture is 256 x 256 with its smaller copies: 350 KB as it is now. "In use" is with the rule above.
+
+| Window | In use at rest | In use at most, while it loads | Memory for those |
+| --- | --- | --- | --- |
+| 1440 x 900 | 694 | 912 | 320 MB |
+| 2880 x 1800 | 1,975 | 2,554 | 890 MB |
+| 3456 x 2234 | 2,722 | 3,531 | **1,240 MB** |
+| 3840 x 2160 | 2,828 | 3,657 | 1,280 MB |
+| 5120 x 2880 | 4,506 | 5,808 | **2,030 MB** |
+
+**Today's 1,400 aren't a real limit either:** what's in use is never thrown out, so the game already holds 960 MB at rest at 3456 x 2234.
+
+That's over your 700 MB at every size but the small one.
+
+## The choice
+
+| | What | In use at most, 3456 x 2234 | 5120 x 2880 | What it costs |
+| --- | --- | --- | --- | --- |
+| **A** | Pictures as they are, room for what's in use | 1,240 MB | 2,030 MB | Memory. A card with 2 GB can't do the last |
+| **B** | **Compressed pictures** (BC7, a quarter of the size) | **310 MB** | **510 MB** | Some 3 ms more for each picture, on the loader's thread. The picture's bytes change |
+| **C** | The next coarser picture where a piece is under 128 pixels wide | 1,000 MB | 1,650 MB | A fifth fewer requests too. But the ground there gets softer in theory, and it isn't enough alone |
+
+**I'd take B,** and leave C.
+
+- **What it looks like:** I compressed a piece of the one real 5K picture I have. The difference is 45 dB, and 0.07% of the values are off by more than 8 of 255. `m8-runs/ground-pictures/plain-and-compressed.jpg` shows both at three times their size, and I can't tell them apart. The older BC1 takes half of that again, but it's at 39 dB, with 0.8% off by more than 8.
+- **The time:** 2.3 to 5.4 ms for a picture with its smaller copies, measured beside the running gates, so it's less on a quiet machine. It's on the six loader threads, not in the frame. Sending to the card gets four times less.
+- **No new library:** one kind of block (mode 6) is enough for photographs, some 100 lines. The experiment is `bc7.rs`.
+- **Which cards can't:** nearly every desktop card can, Apple's own too. Where the card says it can't, the pictures stay as they are now, with today's limit for what's not in use.
+
+**The lead, 28 December, 22:40 UTC: B, without C, in two commits.** First the rule alone ("in use is what a piece wants"), with the pictures as they are and the limit at 1,400: no picture's bytes change, so it lands without the user's look. Then the compression and the room, with GP1 to GP10. The 2% holds for the recorded flights, and the minute's turn is printed. Added to the second: whole numbers in the encoder; the dots along the tiles' edges no further off than those inside; alpha comes back as 255 or no shader reads it; the smallest copies are read back; the card's memory at the five sizes after the first commit too. `MAX_DRAWS` and both of these go to main together. The user sees before and after first.
+
+## The change, if it's B
+
+1. **In use is what a piece wants,** drawn or still being built, and what a drawn piece shows meanwhile.
+2. **The loader compresses** each picture and its smaller copies, where the card can. `vfs-render` asks the card for it: one line.
+3. **The room is 5,600 pictures, 490 MB: as much memory as today.** If twice what's in use is more, the room is that, but never over 8,000 (700 MB). What's in use is kept in any case. It follows as the pieces' limit does: up at once, down slowly.
+4. **A line in the log, once a minute at most,** when pictures are asked for again within a minute of the first time, with how many (the lead's).
+5. The order in which pictures are asked for stays.
+
+**Why not just what's in use:** a look away and back must cost nothing. With this room the look to the side and back asks for nothing twice, at every size. At 5120 x 2880 it needs the 8,000 for that: with 5,600 it asks for 3,922 where 1,961 are new.
+
+**What's left over:** a minute's turn over new ground right after the start and the look, all counted together, asks for some twice.
+
+| All of it together: loading, standing, looking, turning | Asked for | Different ones | Over |
+| --- | --- | --- | --- |
+| 3456 x 2234, today's rule | 34,505 | 10,774 | 220% |
+| 3456 x 2234, room for 5,600 | 13,265 | 12,363 | 7.3% |
+| 3456 x 2234, room for 8,000 | 12,664 | 12,363 | **2.4%** |
+| 2880 x 1800, 5,600 and 8,000 | 8,996 and 8,802 | 8,775 | 2.5% and 0.3% |
+| 5120 x 2880, 8,000 | 20,868 | 19,403 | 7.6% |
+
+So your 2% is missed in that turn at the larger sizes, even with 700 MB. **I'd keep the 2% for the recorded flights,** since those are what players do. And I'd print this turn's number beside them without a limit.
+
+## Gates, to be fixed with the choice
+
+All flights with the stand-in (`m8-runs/stand-in/pictures.py`), whose own log is the count.
+
+| | What | Good if |
+| --- | --- | --- |
+| **GP1** | The recorded flight to Jackson Hole at the five sizes, and Kennedy at 1440 x 900 | requests at most 2% over the number of different pictures |
+| **GP2** | The same flights, a minute standing once all is loaded | no request |
+| **GP3** | The same flights: requests for heights, ground cover and the map | told, no limit |
+| **GP4** | What the card holds in all, at the five sizes, from the graphics library's own report | the pictures at most 700 MB, and at 1440 x 900 no more than before |
+| **GP5** | The encoder against a decoder of its own, on photographs and on hard blocks: one color, black and white, a sharp edge | at least 42 dB on photographs, and one color within 1 of 255 |
+| **GP6** | The six airport pictures and the five of the ground, with the real pictures, before and after | none of the ground's dots off by more than 12 of 255 but for 0.1%. The user sees them before it lands |
+| **GP7** | The ordinary frame at 1440 x 900 and 3456 x 2160, four pairs each | at most 0.3 ms longer, and at most 1% |
+| **GP8** | From the launch to the start at Jackson Hole, cold and warm, three each | at most 0.5 s later |
+| **GP9** | The frames in which pictures arrive | no longer than before |
+| **GP10** | A card that can't: the feature turned off in a test | the ground is the same bytes as before the change |
+
+**A test that fails on today's code** (the lead's): more pictures wanted than the limit, some of their pieces not built, standing still. No picture is asked for twice.
+
+**Planted bugs, each caught by a test:**
+1. The pictures of unbuilt pieces don't count as used.
+2. The room doesn't follow: 5,600 whatever is in use.
+3. The room falls at once after one frame with few pieces.
+4. The smaller copies aren't compressed right: a wrong row length.
+5. The two ends of a block's colors are swapped, and the order of its dots isn't.
+6. The log's line comes in every frame.
+
+## What each result means
+
+- **GP1 fails at the small size:** something else throws pictures out, and I look for it before anything lands.
+- **GP6 fails:** the lead and the user decide with the pictures. The fallback is A with the coarser pictures of C.
+- **GP8 fails:** the pictures go to the card uncompressed first and are compressed later, or the start doesn't wait for the finest.
