@@ -99,11 +99,11 @@ shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 2
 | 1st stop | −0.31 (56) | −0.35 | −0.38 | −0.40 |
 | 2nd stop | −0.32 (54) | −0.39 | −0.42 | gone |
 | Full | −0.37 (54) | −0.40 | −0.27 | gone |
-| NAV with its whole gain, both weights, all stops | −0.76 to −0.91 | −0.64 to −0.79, or gone | gone | gone |
+| NAV with its whole gain, both weights, all stops | −0.73 to −0.91 | −0.64 to −0.79, or gone | gone | gone |
 
 - **"Gone" is my reading, and T1's words have no number for it.** Where the swing is over within a few turns the fit has 1 to 6 of them left, and it reads anything from −0.12 to +0.12. That's so at 62 and 66 kt and up. So by the letter four of the points at 1,027 kg, all at 62 kt or faster, miss the line.
   What's left of the push after 35 s settles it: under 0.00005° at every point, with half the heading's gain and on NAV. Where the fit reads −0.10, at 62 kt with the whole gain, 0.0002° is left.
-- **At 1,027 kg the whole gain grows only under some 57 kt with the flaps up, and 54 to 56 with them out.** It's 1.5 to 2.5 kt slower than at full weight.
+- **At 1,027 kg the swing grows with the whole gain only under some 57 kt with the flaps up, 56 at the 1st stop, 54 at the 2nd, and about 52.5 at full.** The last is drawn on from the slowest two points held. It's 2 to 2.5 kt slower than at full weight.
 - **NAV keeps its gain.** It dies away more than twice as fast as I expected.
 
 ## The lead's answers
