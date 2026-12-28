@@ -72,6 +72,18 @@ It chooses between the two guards and nothing else. Each step is written down as
 
 **Planted bugs, each to be caught:** the limit kept at 10° with the flaps out; the kept angle not held back; the climb not faded; the heading's gain left whole; halved on law 2 too; halved with power in hand on SPD; it jumps and doesn't go over 2 s; left halved once the guard is done; left over after a switch-off; the sign by 7.3° on law 3.
 
+### How they're flown
+
+**Written on 28 December 2026 before any of SO4 to SO15 is flown.** The gates' words leave these open.
+
+- **SO2 to SO5** are read from the same flights and with the same program as law 2's ([m8-autopilot-flaps-swing.md](m8-autopilot-flaps-swing.md)). It measures the bank against the heading's whole gain, on every law. So law 3 gets nothing for asking less bank.
+- **SO6, SO7, SO8 and SO15 start as the fair set does:** the flaps out for a minute with SPD and ALT on, the autopilot off and on again, and a minute more. "Level's throttle" is the mean of that flight's last 20 s.
+- **SO7:** "back" is the first time within 50 ft. The bank mustn't stray or grow here either. How far it's off in the last minute is printed.
+- **SO8** is flown twice, with SPD on and with SPD off and a tenth of the throttle's travel over level's. In still air and light. "Within 2°" counts from when it stays there. Where law 2 lets go or never gets there, law 3 only has to stay on.
+- **SO9:** the guard has worked if the heading's gain was less than whole at some time.
+- **SO15:** two minutes with the throttle at its share, then the flaps, a stop every 15 s or all at once, then three minutes. With SPD on it's asked for 60 kt, and the most throttle it has is that share of level's.
+- **SO15's "jump":** in a tick of 1/120 s the pitch asked for may move by 2.6 times what the wing's distance from its limit moves, plus 1.2° for each m/s of airspeed, plus 0.03°. The first is the climb fading to none over 3° of room, where the most it asks is some 7.6° of pitch. The second is SPD's own term for a slow airspeed. The third is over anything that the kept angle and the smoothing do.
+
 ## What I expect
 
 1. **T1 passes** for the heading at 1,027 kg, dying away by 0.25 a second or more. NAV dies away by itself, by 0.1 to 0.4.
