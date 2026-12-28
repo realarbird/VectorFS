@@ -16,7 +16,9 @@ beacons, radio navigation, long recordings, and no gray ground where Esri has no
 Later that day it took the autopilot's buttons and seven far-north runways' heights (`b6aa549c`).
 On 28 December it took the lane once more (`63eee1df`): real windsocks from the map, airport buildings and dense cities,
 the far north's ground, runway starts at rest, a flight's start without the stall, a box that says what
-isn't loaded, and pictures that come back after an outage.
+isn't loaded, and pictures that come back after an outage. Later that day it took the lane again (`b37c6e3f`): ground
+that no longer flashes brown while it's in use, less stutter at Kennedy and Amsterdam, a windsock and a light tower
+at airports without models of their own, and dry ground below the sea's level that isn't water.
 
 | Item | State | What it rests on |
 | --- | --- | --- |
@@ -31,10 +33,11 @@ isn't loaded, and pictures that come back after an outage.
 - **The autopilot's altitude hold** is still the older one. With only ALT on, it can settle about 75 to 110 ft off its
   altitude, and with little power it slows until it lets go. A newer one is built and waits: with the flaps out it swings the wings
   (m8-players-on-law-1.md). NAV and APR wait with it.
-- **The ground turns flat and brown for a frame now and then in flight,** after a minute or more. It's an old fault, found on
-  28 December, and it's being mended (m8-ground-flash.md).
+- **The ground can still turn flat and brown for a single frame** where new ground comes into view: some 1.5% of the frames on a full
+  screen, fewer in a small window. Before `b37c6e3f` it was 64% on a full screen, by Claude2's count (m8-ground-flash-mend.md).
 - **Old recordings.** Ones made before this main are refused where the ground has been mended: around false pits in the elevation
-  (Kennedy and LaGuardia among them) and in the far north. The refusal names the terrain.
+  (Kennedy and LaGuardia among them), in the far north, and at about 1,200 airports with dry ground at or below the sea's level
+  (San Francisco, Newark, Miami and Amsterdam among them; m8-below-sea-level.md). The refusal names the terrain.
 - **What isn't loaded.** A box at the bottom says so while a start waits for its ground, and for 20 s or so in flight when some scenery
   couldn't be loaded. At Jackson Hole offline it names the far ground
   heights, the satellite pictures and the buildings, which the seed leaves out (m8-missing-data-notice.md).
