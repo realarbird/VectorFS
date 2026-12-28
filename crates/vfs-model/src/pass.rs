@@ -1,5 +1,6 @@
 //! GPU uploader and [`vfs_render::GeometryPass`] implementation for articulated glTF 2.0 aircraft models.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -1435,6 +1436,7 @@ impl GpuModelResources {
 pub struct AircraftModelPass {
     asset: Arc<GlbAsset>,
     controller: ModelController,
+    made_for: MadeFor,
     pipelines: Hot<Pipelines>,
     disc: Option<PropellerDisc>,
     static_shadow: Option<StaticShadowBatch>,
@@ -1478,8 +1480,13 @@ pub struct AircraftModelPass {
     outdoors: bool,
 }
 
-/// What a pass has whatever its model.
-struct Setup {
+/// What a pass draws with whatever its model, to lend to passes made later
+/// ([`AircraftModelPass::from_setup`]). Its pipelines are most of the time a small model takes to
+/// load. The formats they draw to are the same for every pass, so it fits any pass of the renderer
+/// it was made for.
+#[derive(Clone)]
+pub struct ModelSetup {
+    made_for: MadeFor,
     pipelines: Hot<Pipelines>,
     material_layout: wgpu::BindGroupLayout,
     draw_layout: wgpu::BindGroupLayout,
@@ -1488,6 +1495,37 @@ struct Setup {
     white_srgb: wgpu::TextureView,
     white_linear: wgpu::TextureView,
     flat_normal: wgpu::TextureView,
+}
+
+impl ModelSetup {
+    /// Whether it was made for the renderer on `gpu` whose view layout this is.
+    pub fn fits(&self, gpu: &Gpu, view_layout: &wgpu::BindGroupLayout) -> bool {
+        self.made_for == MadeFor::new(gpu, view_layout)
+    }
+}
+
+/// The renderer a pass was made for. Its view layout alone doesn't tell: wgpu numbers those within
+/// an instance, and two instances' first ones are equal.
+#[derive(Clone, PartialEq)]
+struct MadeFor {
+    instance: wgpu::Instance,
+    view_layout: wgpu::BindGroupLayout,
+}
+
+impl MadeFor {
+    fn new(gpu: &Gpu, view_layout: &wgpu::BindGroupLayout) -> Self {
+        Self { instance: gpu.instance.clone(), view_layout: view_layout.clone() }
+    }
+}
+
+thread_local! {
+    static PIPELINE_SETS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// How many times this thread has made the pipelines a model is drawn with, for tests that count.
+#[doc(hidden)]
+pub fn pipeline_sets_made() -> usize {
+    PIPELINE_SETS.get()
 }
 
 impl AircraftModelPass {
@@ -1650,7 +1688,8 @@ impl AircraftModelPass {
             wgpu::TextureFormat::Rgba8Unorm,
         );
 
-        let setup = Setup {
+        let setup = ModelSetup {
+            made_for: MadeFor::new(gpu, view_layout),
             pipelines,
             material_layout,
             draw_layout,
@@ -1663,10 +1702,16 @@ impl AircraftModelPass {
         Self::with_setup(gpu, setup, asset)
     }
 
-    /// A pass for `asset` drawn with this one's pipelines, which are the same for every model. They
-    /// are most of the time a small model takes to load. Everything else is its own.
+    /// A pass for `asset` drawn with this one's pipelines, which are the same for every model.
+    /// Everything else is its own.
     pub fn another(&self, gpu: &Gpu, asset: Arc<GlbAsset>) -> Result<Self, ModelError> {
-        let setup = Setup {
+        Self::from_setup(gpu, self.setup(), asset)
+    }
+
+    /// What this pass draws with whatever its model. It outlives the pass.
+    pub fn setup(&self) -> ModelSetup {
+        ModelSetup {
+            made_for: self.made_for.clone(),
             pipelines: self.pipelines.clone(),
             material_layout: self.material_layout.clone(),
             draw_layout: self.draw_layout.clone(),
@@ -1675,13 +1720,18 @@ impl AircraftModelPass {
             white_srgb: self.white_srgb.clone(),
             white_linear: self.white_linear.clone(),
             flat_normal: self.flat_normal.clone(),
-        };
+        }
+    }
+
+    /// A pass for `asset` drawn with `setup`, for the renderer it [fits](ModelSetup::fits).
+    pub fn from_setup(gpu: &Gpu, setup: ModelSetup, asset: Arc<GlbAsset>) -> Result<Self, ModelError> {
         let (pass, error) = Self::with_setup(gpu, setup, asset);
         error.map_or(Ok(pass), Err)
     }
 
-    fn with_setup(gpu: &Gpu, setup: Setup, asset: Arc<GlbAsset>) -> (Self, Option<ModelError>) {
-        let Setup {
+    fn with_setup(gpu: &Gpu, setup: ModelSetup, asset: Arc<GlbAsset>) -> (Self, Option<ModelError>) {
+        let ModelSetup {
+            made_for,
             pipelines,
             material_layout,
             draw_layout,
@@ -1720,6 +1770,7 @@ impl AircraftModelPass {
             Self {
                 asset,
                 controller,
+                made_for,
                 pipelines,
                 disc: resources.disc,
                 static_shadow: resources.static_shadow,
@@ -1942,6 +1993,7 @@ fn pipelines(
     glass_layout: &wgpu::PipelineLayout,
     source: &str,
 ) -> Pipelines {
+    PIPELINE_SETS.set(PIPELINE_SETS.get() + 1);
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("vfs-model gbuffer shader"),
         source: wgpu::ShaderSource::Wgsl(source.into()),

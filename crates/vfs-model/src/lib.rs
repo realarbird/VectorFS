@@ -15,8 +15,8 @@ pub use joints::{
     BODY_TO_MODEL_DMAT3, BodyTransform, JointKind, JointName, JointValues, MODEL_TO_BODY_DMAT3, PartPose,
 };
 pub use pass::{
-    AUTHORED_LAMP_NITS, AircraftModelPass, Emission, ModelController, ModelStatus, Visibility,
-    WindshieldRain, WindshieldWetness,
+    AUTHORED_LAMP_NITS, AircraftModelPass, Emission, ModelController, ModelSetup, ModelStatus, Visibility,
+    WindshieldRain, WindshieldWetness, pipeline_sets_made,
 };
 
 #[cfg(test)]
