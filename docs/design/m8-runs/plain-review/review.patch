@@ -1,0 +1,101 @@
+diff --git a/crates/vfs-world/src/surface.rs b/crates/vfs-world/src/surface.rs
+index 2cf818a8..b82bc33f 100644
+--- a/crates/vfs-world/src/surface.rs
++++ b/crates/vfs-world/src/surface.rs
+@@ -1083,6 +1083,96 @@ mod tests {
+         println!("outside the runways' heights by {outside:.2e} m at most");
+         assert!(outside <= 1.0);
+     }
++    /// REVIEW: steps between points 5 m apart, one of them on the plain, at every point of a grid.
++    fn steps_all_round(s: &SurfaceSnapshot, [south, north, west, east]: [f64; 4], every: f64, scale: [f64; 2]) -> (f64, f64, usize) {
++        let (dlat, dlon) = (1.0 / scale[0], 1.0 / scale[1]);
++        let at = |lat: f64, lon: f64| (drawn(s, lat, lon), s.resolved_msl(lat, lon, CONTACT_ZOOM).is_some());
++        let (mut plain, mut n, mut wall) = (0.0_f64, 0, 0.0_f64);
++        let mut lat = south;
++        while lat < north {
++            let mut lon = west;
++            while lon < east {
++                let here = at(lat, lon);
++                for next in [at(lat + 5.0 * dlat, lon), at(lat, lon + 5.0 * dlon)] {
++                    if !(here.1 && next.1) {
++                        plain = plain.max((here.0 - next.0).abs());
++                        // As it was: the sea's level where nothing is known.
++                        let old = |p: (f64, bool)| if p.1 { p.0 } else { 0.0 };
++                        wall = wall.max((old(here) - old(next)).abs());
++                        n += 1;
++                    }
++                }
++                lon += every * dlon;
++            }
++            lat += every * dlat;
++        }
++        (plain, wall, n)
++    }
++    #[test]
++    #[ignore = "review"]
++    fn review_steps_in_every_direction() {
++        let all: Vec<Airport> = crate::catalogue::catalogue().entries().filter_map(|e| e.airport()).collect();
++        let part = all.len().div_ceil(4);
++        let mut found: Vec<(f64, f64, &str)> = std::thread::scope(|scope| {
++            let parts: Vec<_> = (all.chunks(part)).map(|c| scope.spawn(move || {
++                c.iter().map(|a| {
++                    let mut s = SurfaceSnapshot::new(geoid());
++                    s.set_runways(&a.runways).unwrap();
++                    let f = |g: fn(&RunwayPatch) -> f64, h: fn(f64, f64) -> f64, z: f64| s.patches.iter().map(g).fold(z, h);
++                    let scale = [s.patches[0].metres_lat, s.patches[0].metres_lon];
++                    let (y, x) = (200.0 / scale[0], 200.0 / scale[1]);
++                    let bounds = [f(|p| p.min_lat, f64::min, 9.0) - y, f(|p| p.max_lat, f64::max, -9.0) + y, f(|p| p.min_lon, f64::min, 9.0) - x, f(|p| p.max_lon, f64::max, -9.0) + x];
++                    if (bounds[3] - bounds[2]) * scale[1] > 40_000.0 || (bounds[1] - bounds[0]) * scale[0] > 40_000.0 { return (0.0, 0.0, "too wide"); }
++                    let (plain, wall, _) = steps_all_round(&s, bounds, 37.0, scale);
++                    (plain, wall, a.icao.as_str())
++                }).collect::<Vec<_>>()
++            })).collect();
++            parts.into_iter().flat_map(|h| h.join().unwrap()).collect()
++        });
++        found.sort_by(|a, b| b.0.total_cmp(&a.0));
++        let over: Vec<_> = found.iter().filter(|f| f.0 > 3.0).map(|f| (f.2, f.0, f.1)).collect();
++        println!("{} airports, {} too wide; {} over 3 m, now and as it was: {over:.1?}", found.len(), found.iter().filter(|f| f.2 == "too wide").count(), over.len());
++        let worse = found.iter().filter(|f| f.0 > f.1 + 0.5).map(|f| (f.2, f.0, f.1)).collect::<Vec<_>>();
++        println!("worse than it was by over 0.5 m: {} {:.1?}", worse.len(), &worse[..worse.len().min(12)]);
++    }
++    #[test]
++    #[ignore = "review"]
++    fn review_the_laid_pavements_edge() {
++        for a in crate::airports::airports() {
++            let mut s = SurfaceSnapshot::new(geoid());
++            s.set_airport(&a).unwrap();
++            let p = &s.patches[0];
++            let scale = [p.metres_lat, p.metres_lon];
++            let (y, x) = (4000.0 / scale[0], 4000.0 / scale[1]);
++            let (plain, wall, n) = steps_all_round(&s, [p.lat - y, p.lat + y, p.lon - x, p.lon + x], 11.0, scale);
++            println!("{} pavement {}: {plain:.2} m, as it was {wall:.1}, at {n} pairs", a.icao, s.has_pavement());
++        }
++    }
++    #[test]
++    #[ignore = "review"]
++    fn review_the_whole_globe() {
++        let near_the_line = crate::catalogue::catalogue().entries().filter_map(|e| e.airport()).filter(|a| a.runways[0].lon.abs() > 179.0_f64.to_radians());
++        let mut n = 0;
++        for a in near_the_line.chain(["KDEN", "SLLP", "KORD"].map(|i| find_airport(i).unwrap())) {
++            let mut s = SurfaceSnapshot::new(geoid());
++            s.set_airport(&a).unwrap();
++            let ends = || a.runways.iter().flat_map(|r| [r.elevation, r.end_elevation]);
++            let (low, high) = (ends().fold(f64::INFINITY, f64::min), ends().fold(f64::NEG_INFINITY, f64::max));
++            for i in -85..=85 {
++                for j in -180..=180 {
++                    let h = s.drawn_ellipsoid(f64::from(i).to_radians(), f64::from(j).to_radians(), 6) - s.geoid.sample(f64::from(i).to_radians(), f64::from(j).to_radians());
++                    assert!(h.is_finite() && h > low - 0.01 && h < high + 0.01, "{} {i} {j} {h}", a.icao);
++                }
++            }
++            // Either side of the date line, a metre apart.
++            let lat = a.runways[0].lat;
++            let pi = std::f64::consts::PI;
++            let step = (drawn(&s, lat, pi - 1e-7) - drawn(&s, lat, -pi + 1e-7)).abs();
++            assert!(step < 0.1, "{}: {step} over the date line", a.icao);
++            n += 1;
++        }
++        println!("{n} airports over the whole globe");
++    }
+     /// Gate PG3: one tile over a place, however coarse, and the drawn grid is the resolved surface.
+     #[test]
+     fn pg3_a_tile_over_the_place_ends_the_plain() {

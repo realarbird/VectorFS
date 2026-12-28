@@ -1,6 +1,6 @@
 # M8: a plain at the airport's height until the ground arrives
 
-28 December 2026, the lead. Found in the pictures of [m8-missing-data-notice.md](m8-missing-data-notice.md)'s gate MN7. **Status: built, `75aa0d18` on the session branch; the gates were frozen before any code. PG1 fails as worded, at 22 of 13,354 airports. For review.**
+28 December 2026, the lead. Found in the pictures of [m8-missing-data-notice.md](m8-missing-data-notice.md)'s gate MN7. **Status: on the lane since 28 December, 03:42 UTC. The gates were frozen before any code. PG1 fails as worded, along its own lines, at 22 of 13,354 airports; Claude2 approved the change and accepts that (m8-plain-before-ground-review.md).**
 
 ## The problem
 
@@ -41,7 +41,7 @@ nearest end taken where the nearest point is meant.
 
 | Gate | Result |
 | --- | --- |
-| **PG1** | **Fails as worded, at 22 of 13,354 airports,** below |
+| **PG1** | **Fails as worded, at 22 of 13,354 airports,** below. It looks straight out from each runway only. In every direction, on Claude2's 37 m grid, 27 airports have a step over 3 m on the plain, 6.7 m at most (HLLQ), and none is worse than it was by more than half a metre |
 | PG2 | Passes: 1e-12 m outside the runways' heights at most |
 | PG3, PG4, PG5 | Pass |
 | PG6 | Passes at 1.2 times: 0.344 ms a node at O'Hare, where it was 0.287. The first way took 0.565, 2.0 times, and failed; it's the same sum with cheaper steps now |
@@ -51,8 +51,10 @@ nearest end taken where the nearest point is meant.
 
 **Told as it was:**
 - **PG1, the first way.** With the distance from the runway itself, the plain missed the nearer of two runways by up to 5 m where they lie close together at different heights. So the distance is now from the edge of the runway's own field, and there it meets that field.
-- **PG1, what's left.** At **16 airports** the step is between two runways' own fields (10.4 m at DAOI, 10.4 at KPSB, 8.8 at LFBI). This change doesn't touch those: it's how the fields blend, as before. At **6 airports** the plain climbs from one field to
+- **PG1, what's left.** At **16 airports** the step is between two runways' own fields (10.4 m at DAOI, 10.4 at KPSB, 8.8 at LFBI). This change doesn't touch those: it's how the fields blend, as before. At **6 airports along these lines** the plain climbs from one field to
   another close by: 5.5 m at SAZW, 4.8 at KFLY, 3.3 or less at OIAI, OEMA, LFRB and KAFF. The walls there were as high as the airport.
 - **I'd take it so,** and that's for the reviewer to say. The test over every airport holds it to these numbers: no more airports, and none higher.
 
 **Not measured:** how long the walls were there with a network.
+
+**How long the walls stood with a network** (Claude2, nine cold starts here): the first heights come 0.06 to 0.15 s after the first frame, 3 to 9 frames, on a data center's connection. **For whoever changes the plain next:** no pair of points worse than with sea level, in every direction.

@@ -1,0 +1,1083 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 4adbdcfb..a5df2c56 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -76,3 +76,6 @@ opt-level = 3
+ 
+ [profile.release]
+ debug = "line-tables-only"
++
++[patch.crates-io]
++vello = { path = "../wt-hitch-vello" }
+diff --git a/crates/vfs-airport/src/lib.rs b/crates/vfs-airport/src/lib.rs
+index 48b7a99e..53557f4b 100644
+--- a/crates/vfs-airport/src/lib.rs
++++ b/crates/vfs-airport/src/lib.rs
+@@ -493,8 +493,12 @@ impl GeometryPass for AirportPass {
+         match self.rebuilds.step(&self.controller) {
+             builder::Step::Keep => {}
+             builder::Step::Clear => self.mesh = None,
+-            builder::Step::Upload(built) => self.upload(gpu, built),
++            builder::Step::Upload(built) => {
++                vfs_render::hitch::count("runway mesh", 1.0);
++                self.upload(gpu, built);
++            }
+         }
++        vfs_render::hitch::mark("prepare runways/sending up");
+         let Some(mesh) = &self.mesh else { return };
+         let offset = (mesh.anchor - view.eye_ecef).as_vec3();
+         let per_pixel = view.fov_y / view.viewport.1.max(1) as f32;
+diff --git a/crates/vfs-app/src/hitches.rs b/crates/vfs-app/src/hitches.rs
+new file mode 100644
+index 00000000..af138386
+--- /dev/null
++++ b/crates/vfs-app/src/hitches.rs
+@@ -0,0 +1,217 @@
++//! THROWAWAY: launches one flight, flies the window along a drawn path and times its frames
++//! (docs/design/m8-first-minutes.md). `VFS_HITCH_OUT` the file, `VFS_HITCH_TO` "ICAO,runway,lat,lon"
++//! with the city's middle, `VFS_HITCH_PLANT` for check FM1.
++
++use std::time::{Duration, Instant};
++
++use vfs_core::geodesy::{Geodetic, to_ecef};
++use vfs_core::types::SimulationSnapshot;
++use vfs_model::BodyTransform;
++use vfs_render::glam::DQuat;
++use vfs_render::hitch;
++
++const TICK: Duration = Duration::from_nanos(16_666_667);
++const EARTH: f64 = 6_371_000.0;
++const KT: f64 = 0.514_444;
++const ROLL: f64 = 30.0;
++const HEIGHT: f64 = 152.4;
++
++#[derive(Clone, Copy)]
++struct Pose {
++    lat: f64,
++    lon: f64,
++    up: f64,
++    heading: f64,
++    pitch: f64,
++    roll: f64,
++    speed: f64,
++    climb: f64,
++    phase: &'static str,
++}
++#[derive(Default)]
++pub struct Timed {
++    to: Option<(String, String, f64, f64)>,
++    plant: bool,
++    ready: Option<Instant>,
++    chosen: Option<Instant>,
++    released: Option<Instant>,
++    path: Vec<Pose>,
++    phase: &'static str,
++    next: Option<Instant>,
++    planted: usize,
++    cockpit: bool,
++    done: bool,
++}
++/// Seconds standing: 45, or longer for check FM3.
++#[allow(non_snake_case)]
++fn STAND() -> f64 {
++    static S: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
++    *S.get_or_init(|| std::env::var("VFS_HITCH_STAND").ok().and_then(|s| s.parse().ok()).unwrap_or(45.0))
++}
++impl Timed {
++    pub fn from_env() -> Self {
++        let Ok(out) = std::env::var("VFS_HITCH_OUT") else { return Self::default() };
++        hitch::start(&out);
++        let to = std::env::var("VFS_HITCH_TO").expect("VFS_HITCH_TO");
++        let p: Vec<&str> = to.split(',').collect();
++        let place = (p[0].into(), p[1].into(), p[2].parse().unwrap(), p[3].parse().unwrap());
++        Self {
++            to: Some(place),
++            plant: std::env::var_os("VFS_HITCH_PLANT").is_some(),
++            phase: "before",
++            ..Self::default()
++        }
++    }
++    /// The launch, once: ten seconds after the first airport's flight is ready.
++    pub fn launch(&mut self, ready: bool) -> Option<(String, String)> {
++        let (icao, runway, ..) = self.to.as_ref()?;
++        if self.chosen.is_some() || !ready {
++            return None;
++        }
++        if self.ready.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(10) {
++            return None;
++        }
++        self.chosen = Some(Instant::now());
++        self.phase = "loading";
++        hitch::note(format!("launch {icao} {runway}"));
++        Some((icao.clone(), runway.clone()))
++    }
++    /// The app released the flight: the whole path from where it stands, a hundredth of a second apart.
++    pub fn release(&mut self, snapshot: &SimulationSnapshot) {
++        let (Some((_, _, lat, lon)), true) = (&self.to, self.chosen.is_some()) else { return };
++        let (to_lat, to_lon) = (lat.to_radians(), lon.to_radians());
++        let s = &snapshot.sensors;
++        let (mut at, start) = (s.location, s.location.altitude);
++        let (mut heading, mut speed, mut there) = (s.heading, 0.0_f64, None);
++        self.released = Some(Instant::now());
++        self.path.clear();
++        for i in 0..90_000 {
++            let t = f64::from(i) * 0.01;
++            let (mut roll, mut climb) = (0.0, 0.0);
++            let mut phase = "standing";
++            if t >= STAND() + ROLL {
++                phase = "to the city";
++                speed = (speed + 0.0077 * 2.0).min(120.0 * KT);
++                climb = if at.altitude < start + HEIGHT { 4.0 } else { 0.0 };
++                let (north, east) = (to_lat - at.lat, (to_lon - at.lon) * at.lat.cos());
++                let away = north.hypot(east) * EARTH;
++                if there.is_none() && away < 900.0 {
++                    there = Some(t);
++                }
++                let turn = if there.is_some() {
++                    phase = "over the city";
++                    speed / 900.0
++                } else {
++                    let off = (east.atan2(north) - heading + std::f64::consts::PI)
++                        .rem_euclid(std::f64::consts::TAU)
++                        - std::f64::consts::PI;
++                    off.clamp(-0.06, 0.06)
++                };
++                heading += turn * 0.01;
++                roll = (speed * turn / 9.81).atan();
++            } else if t >= STAND() {
++                phase = "taking off";
++                speed = 60.0 * KT * (t - STAND()) / ROLL;
++            }
++            at.lat += speed * heading.cos() / EARTH * 0.01;
++            at.lon += speed * heading.sin() / (EARTH * at.lat.cos()) * 0.01;
++            at.altitude += climb * 0.01;
++            let pitch = if climb > 0.0 { 0.1 } else { 0.0 };
++            self.path.push(Pose { lat: at.lat, lon: at.lon, up: at.altitude - start, heading, pitch, roll, speed, climb, phase });
++            let from_choice = t + self.chosen.map_or(0.0, |c| c.elapsed().as_secs_f64());
++            if there.is_some_and(|h| t > h + 60.0) && from_choice > 180.0 {
++                break;
++            }
++        }
++        hitch::note(format!("release; the path is {:.0} s", self.path.len() as f64 * 0.01));
++    }
++    pub fn follow(&mut self, snapshot: &mut SimulationSnapshot) {
++        let Some(released) = self.released else { return };
++        let t = released.elapsed().as_secs_f64();
++        let stop = std::env::var("VFS_HITCH_END").ok().and_then(|s| s.parse().ok()).unwrap_or(f64::MAX);
++        let Some(p) = self.path.get((t * 100.0) as usize).copied().filter(|_| t < stop) else {
++            self.done = true;
++            return;
++        };
++        self.phase = p.phase;
++        if p.phase == "standing" {
++            return;
++        }
++        let s = &mut snapshot.sensors;
++        let ground = s.location.altitude;
++        s.location = Geodetic { lat: p.lat, lon: p.lon, altitude: ground + p.up };
++        (s.heading, s.track, s.pitch, s.roll) =
++            (p.heading.rem_euclid(std::f64::consts::TAU), p.heading.rem_euclid(std::f64::consts::TAU), p.pitch, p.roll);
++        (s.ias, s.tas, s.ground_speed, s.vertical_speed) = (p.speed, p.speed, p.speed, p.climb);
++        s.msl += p.up;
++        s.agl += p.up;
++        s.altitude_indicated += p.up;
++        s.pressure_altitude += p.up;
++        let pose = BodyTransform::from_geodetic(p.lat, p.lon, ground + p.up, p.heading, p.pitch, p.roll);
++        let q = DQuat::from_mat3(&pose.body_to_ecef);
++        snapshot.state.position = to_ecef(p.lat, p.lon, ground + p.up);
++        snapshot.state.attitude = [q.w, q.x, q.y, q.z];
++    }
++    /// The view changes to the seat 20 s into standing, and back outside once it's climbed.
++    pub fn view(&mut self) -> Option<bool> {
++        let t = self.released?.elapsed().as_secs_f64();
++        let want = (STAND() - 25.0..STAND() + ROLL + 30.0).contains(&t);
++        if want == self.cockpit {
++            return None;
++        }
++        self.cockpit = want;
++        hitch::note(format!("view: {}", if want { "seat" } else { "outside" }));
++        Some(want)
++    }
++    /// Check FM1's planted work, once each: 12 ms of work, 12 ms of waiting, 6 ms of work.
++    pub fn plant(&mut self, place: usize) {
++        let (true, Some(released)) = (self.plant, self.released) else { return };
++        let (due, at, ms, waits) = [(5.0, 1, 12, false), (8.0, 2, 12, true), (11.0, 1, 6, false)]
++            .get(self.planted)
++            .copied()
++            .unwrap_or((f64::MAX, 0, 0, false));
++        if at != place || released.elapsed().as_secs_f64() < due {
++            return;
++        }
++        self.planted += 1;
++        hitch::note(format!("planted {ms} ms {}", if waits { "waiting" } else { "working" }));
++        if waits {
++            let lock = std::sync::Arc::new(std::sync::Mutex::new(()));
++            let (held, tell) = std::sync::mpsc::channel();
++            let theirs = std::sync::Arc::clone(&lock);
++            let other = std::thread::spawn(move || {
++                let _held = theirs.lock().unwrap();
++                held.send(()).unwrap();
++                std::thread::sleep(Duration::from_millis(ms));
++            });
++            tell.recv().unwrap();
++            drop(lock.lock().unwrap());
++            other.join().unwrap();
++        } else {
++            let from = Instant::now();
++            while from.elapsed() < Duration::from_millis(ms) {
++                std::hint::spin_loop();
++            }
++        }
++    }
++    /// Holds the frame to sixty a second and writes it down.
++    pub fn end(&mut self) {
++        if self.to.is_none() {
++            return;
++        }
++        let now = Instant::now();
++        let due = self.next.unwrap_or(now);
++        if due > now {
++            std::thread::sleep(due - now);
++        }
++        self.next = Some(due.max(now) + TICK);
++        hitch::mark("-hold");
++        hitch::end(self.phase, self.chosen.map_or(-1.0, |c| c.elapsed().as_secs_f64()));
++    }
++    pub fn over(&self) -> bool {
++        if self.done {
++            hitch::flush();
++        }
++        self.done
++    }
++}
+diff --git a/crates/vfs-app/src/kit.rs b/crates/vfs-app/src/kit.rs
+index 2d81a590..e94bb49b 100644
+--- a/crates/vfs-app/src/kit.rs
++++ b/crates/vfs-app/src/kit.rs
+@@ -677,9 +677,12 @@ impl AirportKit {
+             if content.is_none() || content != self.kept_content {
+                 self.kept_content = content;
+                 self.last_attempt = Some(Instant::now());
++                vfs_render::hitch::mark("the kit's update/checking");
+                 self.place(airport, surface.as_ref());
++                vfs_render::hitch::mark("the kit's update/standing on the ground");
+             }
+         }
++        vfs_render::hitch::mark("the kit's update/checking");
+ 
+         if !self.placed {
+             return;
+diff --git a/crates/vfs-app/src/main.rs b/crates/vfs-app/src/main.rs
+index 0e686400..67c6095f 100644
+--- a/crates/vfs-app/src/main.rs
++++ b/crates/vfs-app/src/main.rs
+@@ -56,6 +56,7 @@ mod dev;
+ #[cfg(test)]
+ mod every_airport;
+ mod flight;
++mod hitches;
+ mod keys;
+ mod kit;
+ mod lights;
+@@ -718,6 +719,7 @@ fn main() -> Result<()> {
+         snow,
+         snow_cover,
+         season: season.unwrap_or(dev::Season::Auto),
++        timed: hitches::Timed::from_env(),
+         ..Shell::default()
+     };
+     event_loop.run_app(&mut shell)?;
+@@ -2180,6 +2182,7 @@ struct Shell {
+     /// running averages.
+     gpu_timing: bool,
+     gpu_times: Vec<(&'static str, f64)>,
++    timed: crate::hitches::Timed,
+     error: Option<anyhow::Error>,
+     /// The flight's failure, once the window has seen it: the flight stopped, and the window stays
+     /// open on its last tick until a restart (m8-stopped-flight.md).
+@@ -2406,6 +2409,7 @@ impl Shell {
+     /// Starts a new flight at `runway` in the requested start mode (`cold` / `on_runway`), always
+     /// preserving the window's active `Model` (`Systems`, `M7Ground`, or `M7GroundWind`).
+     fn fly_from_mode(&mut self, runway: &str, weather: Weather, cold: bool, on_runway: bool) -> Result<()> {
++        vfs_render::hitch::mark("events/world");
+         let world = self.world.as_ref().context("no world")?;
+         let surface = world.terrain().snapshot();
+         let model = self.start.model();
+@@ -2426,6 +2430,7 @@ impl Shell {
+             flight::afternoon_utc(),
+             model,
+         )?;
++        vfs_render::hitch::mark("events/the flight");
+         // Only once the flight has started: a start that fails leaves the old runways drawn, as the
+         // world goes back to the old airport.
+         self.start.cold = cold;
+@@ -2446,10 +2451,13 @@ impl Shell {
+             runways.set_airport(Some(airport.clone()), Some(runway.to_owned()));
+             self.runways_laid = None;
+         }
++        vfs_render::hitch::mark("events/runways");
+         if let (Some(cockpit), Some(snapshot)) = (&mut self.cockpit, flight.snapshot()) {
+             cockpit.start_panel(&airport, runway, &snapshot);
+         }
++        vfs_render::hitch::mark("events/panel");
+         self.kit_to(&airport);
++        vfs_render::hitch::mark("events/kit");
+         flight.set_held(true);
+         self.input.set_base(flight.trimmed);
+         self.waiting_for_terrain = true;
+@@ -2464,6 +2472,7 @@ impl Shell {
+             ui.handle.set_weather_metar_status(None, None, None);
+         }
+         self.flight = Some(flight);
++        vfs_render::hitch::mark("events/old flight");
+         if let Some(dev) = &mut self.dev {
+             dev.restarted();
+         }
+@@ -2620,7 +2629,9 @@ impl Shell {
+             {
+                 log::warn!("buildings did not move to {icao}: {error:#}");
+             }
++            vfs_render::hitch::mark("events/buildings");
+             self.pavement = pavement::PavementLoad::new(&world.airport, self.scenery.is_some());
++            vfs_render::hitch::mark("events/pavement");
+             self.set_credits(false);
+         }
+         if let Err(error) = &flown {
+@@ -2935,6 +2946,7 @@ impl Shell {
+     /// Flies one frame: reads input, hands it to the simulation and draws the latest state.
+     /// Returns what the developer overlay asked for.
+     fn frame(&mut self) -> Result<Vec<dev::Request>> {
++        vfs_render::hitch::mark("events/rest");
+         let now = Instant::now();
+         let dt = self.last_frame.map_or(1.0 / 60.0, |last| (now - last).as_secs_f64().min(0.25));
+         self.last_frame = Some(now);
+@@ -2956,13 +2968,18 @@ impl Shell {
+             grip.tick(dt, &mut self.input);
+         }
+         flight.set_controls(self.input.poll(dt, pad.as_ref()));
+-        let Some((snapshot, pause)) = flight.published() else { return Ok(Vec::new()) };
++        let Some((mut snapshot, pause)) = flight.published() else { return Ok(Vec::new()) };
++        vfs_render::hitch::mark("flight and controls");
++        self.timed.follow(&mut snapshot);
++        let snapshot = snapshot;
++        vfs_render::hitch::mark("-path");
+         let s = &snapshot.sensors;
+         let display_utc = s.utc + self.utc_offset_ms;
+         world.update(
+             Some([s.location.lat, s.location.lon, s.track * DEG, s.ground_speed]),
+             self.scenery.as_ref().map_or(&[], scenery::Scenery::ground),
+         );
++        vfs_render::hitch::mark("ground tiles/rest");
+         if self.season == dev::Season::Auto {
+             renderer.set_season(Some(self.season.day_of_year(display_utc)));
+         }
+@@ -2971,6 +2988,8 @@ impl Shell {
+         {
+             renderer.set_snow_map(map);
+         }
++        self.timed.plant(1);
++        vfs_render::hitch::mark("snow");
+         if let Some(scenery) = &mut self.scenery {
+             if self.season == dev::Season::Auto {
+                 scenery.set_day_of_year(self.season.day_of_year(display_utc));
+@@ -2984,6 +3003,7 @@ impl Shell {
+                 &mut world.data,
+             );
+         }
++        vfs_render::hitch::mark("buildings' tiles/rest");
+         // A generated layout goes in only while the flight is held before its start, and is drawn
+         // from then on.
+         let runways = self.runways.as_ref();
+@@ -3008,6 +3028,7 @@ impl Shell {
+                 ));
+             }
+         }
++        vfs_render::hitch::mark("generated pavement");
+         let loading = self.opened.map_or(Duration::ZERO, |at| at.elapsed());
+         let pavement_settled = self.pavement.as_ref().is_none_or(pavement::PavementLoad::settled);
+         let mut just_released = false;
+@@ -3017,6 +3038,7 @@ impl Shell {
+             if let Some(notice) = pavement.and_then(pavement::PavementLoad::notice) {
+                 log::warn!("{notice}");
+             }
++            vfs_render::hitch::mark("placing the kit/start");
+             // The last frame the pavement above could go in: from here on it's what the flight has.
+             if let (Some(kit), Some(gpu)) = (&mut self.kit, &self.gpu)
+                 && kit.place(
+@@ -3027,14 +3049,19 @@ impl Shell {
+                     pavement,
+                 )
+             {
++                vfs_render::hitch::mark("placing the kit/place");
+                 exclude_kit(self.scenery.as_ref(), kit, &world.airport);
+             }
++            vfs_render::hitch::mark("placing the kit/exclusions");
++            self.timed.release(&snapshot);
++            vfs_render::hitch::mark("-path");
+             flight.release();
+             if self.ui.as_mut().is_some_and(ui::UiController::terrain_released_under_modal) {
+                 flight.set_held(true);
+             }
+             just_released = true;
+         }
++        vfs_render::hitch::mark("placing the kit/rest");
+         if let Some(kit) = self.kit.as_mut().and_then(kit::WindowKit::kit_mut) {
+             kit.update(
+                 &world.airport,
+@@ -3045,6 +3072,7 @@ impl Shell {
+                 just_released,
+             );
+         }
++        vfs_render::hitch::mark("the kit's update/lamps and socks");
+         if let Some(model) = &self.model {
+             let pose = BodyTransform::from_snapshot(&snapshot);
+             model.set_pose(pose);
+@@ -3070,8 +3098,10 @@ impl Shell {
+             if let Some(runways) = &self.runways
+                 && self.runways_laid.is_none_or(|at| at.elapsed() > Duration::from_secs(2))
+             {
++                vfs_render::hitch::mark("airplane and sky");
+                 runways.set_surface(world.terrain().snapshot());
+                 self.runways_laid = Some(Instant::now());
++                vfs_render::hitch::mark("the runways");
+             }
+             let aircraft = &flight.aircraft;
+             self.joints.step_from_snapshot(
+@@ -3093,11 +3123,14 @@ impl Shell {
+             model.set_windshield_rain(ws);
+             model.set_windshield_drying(self.windshield_wetness.drying(falling));
+         }
++        vfs_render::hitch::mark("airplane and sky");
+         if let Some(cockpit) = &mut self.cockpit {
+             cockpit.refuse_lines(flight.no_lines());
+             let asked = cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
+             asked.into_iter().for_each(|press| flight.send(flight::Command::Press(press)));
+         }
++        self.timed.plant(2);
++        vfs_render::hitch::mark("the panel/rest");
+         if let Some(tooltip) = &self.tooltip {
+             let size = window.inner_size();
+             let over_overlay = self.dev.as_ref().is_some_and(dev::DevOverlay::wants_pointer)
+@@ -3310,6 +3343,8 @@ impl Shell {
+         {
+             average(&mut self.gpu_times, times);
+         }
++        vfs_render::hitch::mark("product ui");
++        self.timed.end();
+         window.request_redraw();
+         Ok(requests)
+     }
+@@ -3532,6 +3567,20 @@ impl ApplicationHandler for Shell {
+             }
+             WindowEvent::RedrawRequested => match self.frame() {
+                 Ok(requests) => {
++                    if let Some((icao, runway)) = self.timed.launch(!self.waiting_for_terrain)
++                        && let Some(ui) = &self.ui
++                    {
++                        ui.handle.set_world_map_launch(&icao, &runway);
++                        ui.handle.set_screen(vfs_ui::UiScreen::InFlight);
++                        vfs_render::hitch::mark("events/rest");
++                        self.handle_ui_action(event_loop, vfs_ui::UiEventAction::WorldMap(vfs_ui::WorldMapAction::LaunchFlight(vfs_ui::InitialAircraftState::RunwayReady)));
++                    }
++                    if let Some(cockpit) = self.timed.view() {
++                        self.set_cockpit_view(cockpit);
++                    }
++                    if self.timed.over() {
++                        event_loop.exit();
++                    }
+                     for request in requests {
+                         self.request(request);
+                     }
+diff --git a/crates/vfs-app/src/scenery.rs b/crates/vfs-app/src/scenery.rs
+index 536a8379..89a7c593 100644
+--- a/crates/vfs-app/src/scenery.rs
++++ b/crates/vfs-app/src/scenery.rs
+@@ -137,7 +137,9 @@ impl Scenery {
+         if let Err(error) = self.link.set_focus(DVec3::from(to_ecef(lat, lon, altitude))) {
+             log::warn!("buildings: {error}");
+         }
++        vfs_render::hitch::mark("buildings' tiles/focus");
+         self.follow(lat, lon, track, ground_speed, pavement.as_deref());
++        vfs_render::hitch::mark("buildings' tiles/area moving");
+         let keys = self.region.keys();
+         let here = TileKey::at(lat, lon, VECTOR_ZOOM).ok();
+         let mut wanted: Vec<_> =
+@@ -146,7 +148,9 @@ impl Scenery {
+             wanted.extend(load.wanted().iter().map(|&key| (key, crate::pavement::PRIORITY)));
+         }
+         self.stream.want(wanted.iter().copied());
++        vfs_render::hitch::mark("buildings' tiles/asking");
+         for arrival in self.stream.poll() {
++            vfs_render::hitch::count("tiles in", 1.0);
+             if let Some(load) = pavement.as_deref_mut() {
+                 match &arrival.result {
+                     Ok(tile) => load.offer(tile),
+@@ -183,6 +187,7 @@ impl Scenery {
+                 }
+             }
+         }
++        vfs_render::hitch::mark("buildings' tiles/arrivals");
+         let tiles: Vec<_> = keys.iter().filter_map(|&key| self.stream.tile(key)).collect();
+         match self.link.want(tiles) {
+             Ok(()) => self.refused = None,
+@@ -194,6 +199,7 @@ impl Scenery {
+                 }
+             }
+         }
++        vfs_render::hitch::mark("buildings' tiles/to the mesher");
+         let stream = self.stream.status();
+         data.update(Source::Buildings, stream.failing, stream.last_error.as_deref(), Instant::now());
+     }
+diff --git a/crates/vfs-app/src/world.rs b/crates/vfs-app/src/world.rs
+index b368f7f6..b839adda 100644
+--- a/crates/vfs-app/src/world.rs
++++ b/crates/vfs-app/src/world.rs
+@@ -100,7 +100,9 @@ impl World {
+             wanted.extend(contact_tiles(lat, lon).chain(contact_tiles(ahead_lat, ahead_lon)));
+         }
+         self.elevation_pending = self.stream.want(wanted);
++        vfs_render::hitch::mark("ground tiles/asking");
+         self.stream.pump();
++        vfs_render::hitch::mark("ground tiles/arrivals");
+         // Imagery and land cover as the terrain's last frame found them.
+         let now = Instant::now();
+         let (elevation, error) = self.stream.failing();
+diff --git a/crates/vfs-avionics/src/atlas.rs b/crates/vfs-avionics/src/atlas.rs
+index dd2944f5..d32a147b 100644
+--- a/crates/vfs-avionics/src/atlas.rs
++++ b/crates/vfs-avionics/src/atlas.rs
+@@ -232,7 +232,8 @@ pub struct CockpitAvionicsAtlas {
+ 
+ impl CockpitAvionicsAtlas {
+     pub fn new(gpu: &Gpu) -> Result<Self> {
+-        let use_cpu = gpu.is_software_adapter();
++        // The timing build takes the path that a card takes.
++        let use_cpu = gpu.is_software_adapter() && std::env::var_os("VFS_HITCH_OUT").is_none();
+         let vello = VelloRenderer::new(
+             &gpu.device,
+             RendererOptions { use_cpu, antialiasing_support: AaSupport::area_only(), ..Default::default() },
+@@ -329,6 +330,7 @@ impl CockpitAvionicsAtlas {
+             &self.airports,
+             &self.runway,
+         );
++        vfs_render::hitch::mark("the panel/the scene");
+         self.vello
+             .render_to_texture(
+                 &gpu.device,
+@@ -343,7 +345,10 @@ impl CockpitAvionicsAtlas {
+                 },
+             )
+             .context("vello render_to_texture failed for cockpit atlas")?;
++        vfs_render::hitch::mark("the panel/its commands");
+         self.render_mips(gpu);
++        vfs_render::hitch::mark("the panel/its levels");
++        vfs_render::hitch::count("panels", 1.0);
+         self.last_rendered = Some(RenderedAtlasState {
+             readings: self.readings.clone(),
+             avionics: self.avionics.clone(),
+@@ -380,7 +385,13 @@ impl CockpitAvionicsAtlas {
+             pass.set_bind_group(0, parent, &[]);
+             pass.draw(0..3, 0..1);
+         }
+-        gpu.queue.submit([encoder.finish()]);
++        let recorded = encoder.finish();
++        if vfs_render::hitch::no_draw() {
++            drop(recorded);
++            gpu.queue.submit([]);
++        } else {
++            gpu.queue.submit([recorded]);
++        }
+     }
+ 
+     /// Updates `self.readings` to `readings` and renders the atlas if changed, returning `Ok(true)`
+@@ -403,7 +414,9 @@ impl CockpitAvionicsAtlas {
+         dt: f64,
+     ) -> Result<bool> {
+         if let Some(snap) = snapshot {
++            vfs_render::hitch::mark("the panel/rest");
+             self.readings.update_wired(snap, systems, &mut self.avionics, dt);
++            vfs_render::hitch::mark("the panel/readings");
+         }
+         self.render_if_changed(gpu)
+     }
+diff --git a/crates/vfs-render/src/gpu.rs b/crates/vfs-render/src/gpu.rs
+index 6f40429d..def6c2c6 100644
+--- a/crates/vfs-render/src/gpu.rs
++++ b/crates/vfs-render/src/gpu.rs
+@@ -170,7 +170,10 @@ impl Presenter {
+ 
+     /// Draws one frame. A lost or outdated swap chain is rebuilt and the frame skipped.
+     pub fn render(&mut self, gpu: &Gpu, renderer: &mut Renderer, inputs: &FrameInputs) -> Result<()> {
+-        let frame = match self.surface.get_current_texture() {
++        crate::hitch::mark("product ui");
++        let got = self.surface.get_current_texture();
++        crate::hitch::mark("-picture");
++        let frame = match got {
+             wgpu::CurrentSurfaceTexture::Success(frame) => frame,
+             wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                 self.surface.configure(&gpu.device, &self.config);
+@@ -188,6 +191,7 @@ impl Presenter {
+         renderer.resize(gpu, self.config.width, self.config.height);
+         renderer.render(gpu, &view, inputs);
+         gpu.queue.present(frame);
++        crate::hitch::mark("-present");
+         Ok(())
+     }
+ }
+diff --git a/crates/vfs-render/src/hitch.rs b/crates/vfs-render/src/hitch.rs
+new file mode 100644
+index 00000000..96106b3d
+--- /dev/null
++++ b/crates/vfs-render/src/hitch.rs
+@@ -0,0 +1,118 @@
++//! THROWAWAY: where a frame's time on the main thread goes (docs/design/m8-first-minutes.md).
++//! `mark(name)` gives everything since the last mark to `name`. Off the main thread it does nothing.
++
++use std::cell::RefCell;
++use std::fmt::Write as _;
++use std::io::Write as _;
++
++#[repr(C)]
++struct Timespec {
++    s: i64,
++    ns: i64,
++}
++unsafe extern "C" {
++    fn clock_gettime(clock: i32, out: *mut Timespec) -> i32;
++    fn getrusage(who: i32, out: *mut [i64; 18]) -> i32;
++}
++fn clock(which: i32) -> i64 {
++    let mut t = Timespec { s: 0, ns: 0 };
++    unsafe { clock_gettime(which, &mut t) };
++    t.s * 1_000_000_000 + t.ns
++}
++/// Wall ns, this thread's processor ns, its switches given up and pushed.
++fn now() -> [i64; 4] {
++    let mut u = [0_i64; 18];
++    unsafe { getrusage(1, &mut u) };
++    [clock(1), clock(3), u[16], u[17]]
++}
++
++struct State {
++    last: [i64; 4],
++    parts: Vec<(&'static str, [i64; 4])>,
++    counts: Vec<(&'static str, f64)>,
++    notes: Vec<String>,
++    out: std::io::BufWriter<std::fs::File>,
++    frame: u64,
++}
++thread_local! { static STATE: RefCell<Option<State>> = const { RefCell::new(None) }; }
++
++pub fn start(path: &str) {
++    let file = std::fs::File::create(path).expect("the timing file");
++    STATE.with(|s| {
++        *s.borrow_mut() = Some(State {
++            last: now(),
++            parts: Vec::new(),
++            counts: Vec::new(),
++            notes: Vec::new(),
++            out: std::io::BufWriter::with_capacity(1 << 22, file),
++            frame: 0,
++        });
++    });
++}
++pub fn mark(name: &'static str) {
++    STATE.with(|s| {
++        if let Some(s) = s.borrow_mut().as_mut() {
++            let at = now();
++            let d: [i64; 4] = std::array::from_fn(|i| at[i] - s.last[i]);
++            match s.parts.iter_mut().find(|(n, _)| std::ptr::eq(*n, name) || *n == name) {
++                Some((_, sum)) => (0..4).for_each(|i| sum[i] += d[i]),
++                None => s.parts.push((name, d)),
++            }
++            s.last = at;
++        }
++    });
++}
++pub fn count(name: &'static str, n: f64) {
++    STATE.with(|s| {
++        if let Some(s) = s.borrow_mut().as_mut() {
++            match s.counts.iter_mut().find(|(c, _)| *c == name) {
++                Some((_, sum)) => *sum += n,
++                None => s.counts.push((name, n)),
++            }
++        }
++    });
++}
++pub fn note(text: String) {
++    STATE.with(|s| {
++        if let Some(s) = s.borrow_mut().as_mut() {
++            s.notes.push(text);
++        }
++    });
++}
++/// Ends the frame: one line, `t` seconds since the choice.
++pub fn end(phase: &str, t: f64) {
++    STATE.with(|s| {
++        if let Some(s) = s.borrow_mut().as_mut() {
++            let mut line = format!("{}\t{phase}\t{t:.4}\t", s.frame);
++            for (name, [wall, cpu, gave, pushed]) in &s.parts {
++                let (w, c) = (*wall as f64 / 1e6, *cpu as f64 / 1e6);
++                let _ = write!(line, "{name}={w:.3}/{c:.3}/{gave}/{pushed};");
++            }
++            line.push('\t');
++            for (name, n) in &s.counts {
++                let _ = write!(line, "{name}={n};");
++            }
++            line.push('\t');
++            line.push_str(&s.notes.join(" | ").replace(['\n', '\t'], " "));
++            line.push('\n');
++            let _ = s.out.write_all(line.as_bytes());
++            s.parts.clear();
++            s.counts.clear();
++            s.notes.clear();
++            s.frame += 1;
++        }
++    });
++    mark("-writing");
++}
++pub fn flush() {
++    STATE.with(|s| {
++        if let Some(s) = s.borrow_mut().as_mut() {
++            let _ = s.out.flush();
++        }
++    });
++}
++/// Whether the draw commands are kept from the card.
++pub fn no_draw() -> bool {
++    static NO: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *NO.get_or_init(|| std::env::var_os("VFS_HITCH_OUT").is_some() && std::env::var_os("VFS_HITCH_DRAW").is_none())
++}
+diff --git a/crates/vfs-render/src/lib.rs b/crates/vfs-render/src/lib.rs
+index 020fe5a0..3f52d81f 100644
+--- a/crates/vfs-render/src/lib.rs
++++ b/crates/vfs-render/src/lib.rs
+@@ -9,6 +9,8 @@ mod frame;
+ mod glow;
+ mod gpu;
+ mod ground;
++#[allow(unsafe_code, missing_docs)]
++pub mod hitch;
+ mod hot;
+ mod lamp_pools;
+ mod lamps;
+diff --git a/crates/vfs-render/src/renderer.rs b/crates/vfs-render/src/renderer.rs
+index 0e1f7a41..e76ef45b 100644
+--- a/crates/vfs-render/src/renderer.rs
++++ b/crates/vfs-render/src/renderer.rs
+@@ -982,8 +982,16 @@ impl Renderer {
+             cascades: fitted.map(|c| CascadeViews { matrices: c.map(|(m, _)| m), texels: c.map(|(_, t)| t) }),
+             dt: inputs.dt,
+         };
+-        for pass in self.passes.iter_mut().flatten() {
+-            pass.prepare(gpu, &frame_view);
++        crate::hitch::mark("recording/view");
++        const SLOTS: [&str; 8] = [
++            "prepare terrain/rest", "prepare runways/rest", "prepare kit/rest", "prepare buildings/rest",
++            "prepare airplane/rest", "prepare cockpit/rest", "prepare other/6", "prepare other/7",
++        ];
++        for (slot, passes) in self.passes.iter_mut().enumerate() {
++            for pass in passes {
++                pass.prepare(gpu, &frame_view);
++                crate::hitch::mark(SLOTS[slot.min(7)]);
++            }
+         }
+ 
+         self.timer.begin_frame();
+@@ -1032,6 +1040,7 @@ impl Renderer {
+                 }
+             }
+         }
++        crate::hitch::mark("recording/shadows");
+         {
+             let clear = |view| {
+                 Some(wgpu::RenderPassColorAttachment {
+@@ -1119,6 +1128,7 @@ impl Renderer {
+                 geometry.draw_wet_decals(&mut pass);
+             }
+         }
++        crate::hitch::mark("recording/geometry");
+         // The pattern turns every frame only when the temporal pass is there to average it.
+         let frame = if self.temporal.enabled { self.frame } else { 0 };
+         let camera = OcclusionView { forward: inputs.forward, up: inputs.up, fov_y: inputs.fov_y, frame };
+@@ -1138,6 +1148,7 @@ impl Renderer {
+             self.clouds.set_uplight(all.into());
+             self.uplight_serials = serials;
+         }
++        crate::hitch::mark("recording/uplight");
+         self.clouds.make_room(gpu, &self.targets, &self.view_buffer, &self.atmosphere, &self.cloud_shadow);
+         self.clouds.prepare(
+             gpu,
+@@ -1149,6 +1160,7 @@ impl Renderer {
+             inputs.dt,
+         );
+         self.clouds.shadow(&mut encoder, &self.cloud_shadow, timer);
++        crate::hitch::mark("recording/clouds");
+         self.forward_light.run(&mut encoder, &self.view_group, timer);
+         draw_fullscreen(
+             &mut encoder,
+@@ -1283,12 +1295,23 @@ impl Renderer {
+             &[&self.tonemap_group],
+             timer.render("tonemap"),
+         );
++        crate::hitch::mark("recording/effects");
+         let size = self.output;
+-        for overlay in &mut self.overlays {
++        for (i, overlay) in self.overlays.iter_mut().enumerate() {
+             overlay.draw(gpu, &mut encoder, output, size);
++            crate::hitch::mark(["recording/credits", "recording/tooltip", "recording/ui", "recording/other"][i.min(3)]);
+         }
+         timer.resolve(&mut encoder);
+-        gpu.queue.submit([encoder.finish()]);
++        let recorded = encoder.finish();
++        crate::hitch::mark("recording/finish");
++        if crate::hitch::no_draw() {
++            drop(recorded);
++            crate::hitch::mark("-unsent");
++            gpu.queue.submit([]);
++        } else {
++            gpu.queue.submit([recorded]);
++        }
++        crate::hitch::mark("handing in");
+         timer.submitted();
+         self.frame += 1;
+         if inputs.dt.is_finite() && inputs.dt > 0.0 {
+diff --git a/crates/vfs-scenery/src/pass.rs b/crates/vfs-scenery/src/pass.rs
+index f8eb0e95..6302d60f 100644
+--- a/crates/vfs-scenery/src/pass.rs
++++ b/crates/vfs-scenery/src/pass.rs
+@@ -603,8 +603,12 @@ impl GeometryPass for Buildings {
+         let (serial, wanted, focus, (exclusion_serial, near_serial)) = self.link.snapshot(view.eye_ecef);
+         // A same-generation refresh keeps the previous resident until its replacement arrives.
+         // Region removal and generation changes still drop it immediately.
++        vfs_render::hitch::mark("prepare buildings/asking");
++        let before = self.resident.len();
+         self.resident.retain(|k, r| wanted.get(k).is_some_and(|t| t.generation == r.tile.generation));
+         self.deferred.retain(|k, r| wanted.get(k).is_some_and(|t| Arc::ptr_eq(t, &r.tile)));
++        vfs_render::hitch::count("tiles let go", (before - self.resident.len()) as f64);
++        vfs_render::hitch::mark("prepare buildings/letting go");
+         if serial != self.serial {
+             self.serial = serial;
+             self.error = None;
+@@ -630,6 +634,8 @@ impl GeometryPass for Buildings {
+                     let vertex_bytes = mesh.vertices.len() * size_of::<BuildingVertex>();
+                     let index_bytes = mesh.indices.as_bytes();
+                     let bytes = mesh.gpu_bytes();
++                    vfs_render::hitch::count("tiles up", 1.0);
++                    vfs_render::hitch::count("MiB up", bytes as f64 / f64::from(1 << 20));
+                     if vertex_bytes as u64 > gpu.device.limits().max_buffer_size
+                         || index_bytes.len() as u64 > gpu.device.limits().max_buffer_size
+                         || bytes > self.budget
+@@ -710,6 +716,7 @@ impl GeometryPass for Buildings {
+             }
+             allowance -= 1;
+         }
++        vfs_render::hitch::mark("prepare buildings/sending up");
+         // One retry in flight: unchanged focus/demand cannot cause a rebuild/eviction loop.
+         if !self.deferred.values().any(|d| d.requested) {
+             let next = self
+@@ -799,6 +806,7 @@ impl GeometryPass for Buildings {
+         if !uniforms.is_empty() {
+             gpu.queue.write_buffer(&self.draw_buffer, 0, &uniforms);
+         }
++        vfs_render::hitch::mark("prepare buildings/draw list");
+         // The streetlamps' light going up, gathered again whenever the resident tiles change.
+         let from: Vec<(TileKey, u64)> = self.resident.iter().map(|(&k, r)| (k, r.upload)).collect();
+         if from != self.uplight_from {
+@@ -806,6 +814,7 @@ impl GeometryPass for Buildings {
+             self.uplight = (self.uplight.0 + 1, all.into());
+             self.uplight_from = from;
+         }
++        vfs_render::hitch::mark("prepare buildings/uplight");
+         self.link.gpu_status(|s| {
+             s.gpu_tiles = self.resident.len();
+             s.far_tiles = self.resident.values().filter(|r| r.detail == Detail::Far).count();
+diff --git a/crates/vfs-terrain/src/imagery.rs b/crates/vfs-terrain/src/imagery.rs
+index 30d6d45b..51e4ec6a 100644
+--- a/crates/vfs-terrain/src/imagery.rs
++++ b/crates/vfs-terrain/src/imagery.rs
+@@ -297,6 +297,7 @@ impl Imagery {
+         let results = self.fetcher.as_ref().map(Fetcher::poll).unwrap_or_default();
+         self.receive(results);
+         let count = self.arrived.len().min(self.pace.next(UPLOADS_PER_FRAME, MAX_UPLOADS_PER_PUMP));
++        vfs_render::hitch::count("pictures", count as f64);
+         for (key, result) in self.arrived.drain(..count) {
+             self.queued.remove(&key);
+             match result {
+diff --git a/crates/vfs-terrain/src/landcover.rs b/crates/vfs-terrain/src/landcover.rs
+index 48cb44ee..27229fdc 100644
+--- a/crates/vfs-terrain/src/landcover.rs
++++ b/crates/vfs-terrain/src/landcover.rs
+@@ -318,6 +318,7 @@ impl LandCover {
+             }
+         }
+         let count = self.arrived.len().min(self.pace.next(UPLOADS_PER_FRAME, MAX_UPLOADS));
++        vfs_render::hitch::count("covers", count as f64);
+         for (key, result) in self.arrived.drain(..count) {
+             self.queued.remove(&key);
+             match result {
+diff --git a/crates/vfs-terrain/src/lib.rs b/crates/vfs-terrain/src/lib.rs
+index 9001e937..ef5494df 100644
+--- a/crates/vfs-terrain/src/lib.rs
++++ b/crates/vfs-terrain/src/lib.rs
+@@ -441,7 +441,12 @@ impl Terrain {
+         Self::bounds_between(key, self.height_range(key))
+     }
+ 
+-    fn bounds_between(key: TileKey, (low, high): (f64, f64)) -> (DVec3, f64) {
++    fn bounds_between(key: TileKey, heights: (f64, f64)) -> (DVec3, f64) {
++        tally::one(key, heights);
++        Self::bounds_worked_out(key, heights)
++    }
++
++    fn bounds_worked_out(key: TileKey, (low, high): (f64, f64)) -> (DVec3, f64) {
+         let (lat, lon) = mesh::grid_point(key, 0.5, 0.5);
+         let centre = mesh::ecef(lat, lon, 0.5 * (low + high));
+         let mut radius: f64 = 0.0;
+@@ -832,8 +837,12 @@ impl GeometryPass for Terrain {
+                 }
+             }
+         }
++        vfs_render::hitch::mark("prepare terrain/stale");
+         self.imagery.pump(gpu, self.frame);
++        vfs_render::hitch::mark("prepare terrain/pictures");
+         self.cover.pump(gpu, self.frame);
++        vfs_render::hitch::mark("prepare terrain/land cover");
++        tally::begin("camera");
+ 
+         let eye = view.eye_ecef;
+         let horizon = (eye.length() > OCCLUDER_RADIUS)
+@@ -865,6 +874,8 @@ impl GeometryPass for Terrain {
+         let caster_work: Vec<(TileKey, f64)> =
+             caster_builds.iter().filter(|k| !queued.contains(k)).map(|k| (*k, CASTER_PRIORITY)).collect();
+         work.extend_from_slice(&caster_work);
++        vfs_render::hitch::mark("prepare terrain/choosing");
++        tally::end();
+         let started = Instant::now();
+         let budget = Duration::from_micros(self.link.build_time.load(Ordering::Relaxed));
+         let mut unbuilt = 0;
+@@ -874,7 +885,9 @@ impl GeometryPass for Terrain {
+                 continue;
+             }
+             self.build(gpu, &surface, *key);
++            vfs_render::hitch::count("nodes", 1.0);
+         }
++        vfs_render::hitch::mark("prepare terrain/building");
+ 
+         let mut imagery_wanted = Vec::new();
+         let mut cover_wanted = Vec::new();
+@@ -900,6 +913,7 @@ impl GeometryPass for Terrain {
+             cover: cover_failing.len(),
+             cover_error: self.cover.last_error().map(str::to_owned),
+         };
++        vfs_render::hitch::mark("prepare terrain/what's missing");
+         // Shadow-only nodes need heights but never imagery.
+         let elevation = elevation_for(
+             visit
+@@ -909,6 +923,7 @@ impl GeometryPass for Terrain {
+                 .chain(&caster_work)
+                 .map(|(key, priority)| (*key, *priority as f32)),
+         );
++        vfs_render::hitch::mark("prepare terrain/heights wanted");
+         for wanted in [&mut imagery_wanted, &mut cover_wanted] {
+             wanted.sort_by_key(|w| w.0);
+             wanted.dedup_by(|a, b| {
+@@ -935,6 +950,8 @@ impl GeometryPass for Terrain {
+             log::warn!("terrain drew {} of {} nodes", MAX_DRAWS, visit.draws.len());
+             visit.draws.truncate(MAX_DRAWS);
+         }
++        vfs_render::hitch::mark("prepare terrain/asking");
++        vfs_render::hitch::count("nodes drawn", visit.draws.len() as f64);
+         self.draws.clear();
+         let mut uniforms = vec![0_u8; visit.draws.len() * DRAW_STRIDE as usize];
+         for (slot, (key, _)) in visit.draws.iter().enumerate() {
+@@ -965,11 +982,16 @@ impl GeometryPass for Terrain {
+                 cover: cover.map(|(source, _)| source),
+             });
+         }
++        vfs_render::hitch::mark("prepare terrain/draw list");
++        tally::begin("shadows");
+         self.select_casters(view, &visit.draws, &mut uniforms);
++        vfs_render::hitch::mark("prepare terrain/shadow casters");
++        tally::end();
+         if !uniforms.is_empty() {
+             gpu.queue.write_buffer(&self.draw_buffer, 0, &uniforms);
+         }
+ 
++        vfs_render::hitch::mark("prepare terrain/sending");
+         if self.meshes.len() > MESH_BUDGET {
+             let frame = self.frame;
+             let mut ages: Vec<(u64, TileKey)> =
+@@ -2028,3 +2050,72 @@ mod tests {
+         assert!(!heights_current(None, false), "not built");
+     }
+ }
++
++/// THROWAWAY: how often the main thread works out a piece's bounds, and how many differ from the
++/// frame before (`VFS_HITCH_TALLY`).
++mod tally {
++    use super::{Terrain, TileKey};
++    use std::cell::RefCell;
++    use std::collections::{HashMap, HashSet};
++    type Asked = (TileKey, u64, u64);
++    #[derive(Default)]
++    struct Tally {
++        who: Option<&'static str>,
++        asked: Vec<Asked>,
++        before: HashMap<&'static str, HashSet<Asked>>,
++        frames: u64,
++    }
++    thread_local! { static TALLY: RefCell<Tally> = RefCell::default(); }
++    fn on() -> bool {
++        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++        *ON.get_or_init(|| std::env::var_os("VFS_HITCH_TALLY").is_some())
++    }
++    pub fn begin(who: &'static str) {
++        if on() {
++            TALLY.with(|t| t.borrow_mut().who = Some(who));
++        }
++    }
++    pub fn one(key: TileKey, (low, high): (f64, f64)) {
++        if on() {
++            TALLY.with(|t| {
++                let mut t = t.borrow_mut();
++                if t.who.is_some() {
++                    t.asked.push((key, low.to_bits(), high.to_bits()));
++                }
++            });
++        }
++    }
++    pub fn end() {
++        if !on() {
++            return;
++        }
++        TALLY.with(|t| {
++            let mut t = t.borrow_mut();
++            let Some(who) = t.who.take() else { return };
++            let asked = std::mem::take(&mut t.asked);
++            let now: HashSet<Asked> = asked.iter().copied().collect();
++            let pieces: HashSet<TileKey> = asked.iter().map(|a| a.0).collect();
++            let new = t.before.get(who).map_or(now.len(), |before| now.difference(before).count());
++            let names: [&'static str; 5] = if who == "camera" {
++                ["camera asks", "camera differ", "camera pieces", "camera new", "camera ns each"]
++            } else {
++                ["shadow asks", "shadow differ", "shadow pieces", "shadow new", "shadow ns each"]
++            };
++            vfs_render::hitch::count(names[0], asked.len() as f64);
++            vfs_render::hitch::count(names[1], now.len() as f64);
++            vfs_render::hitch::count(names[2], pieces.len() as f64);
++            vfs_render::hitch::count(names[3], new as f64);
++            t.frames += 1;
++            if t.frames % 100 < 2 && !asked.is_empty() {
++                let from = std::time::Instant::now();
++                let mut sum = 0.0;
++                for (key, low, high) in &asked {
++                    sum += Terrain::bounds_worked_out(*key, (f64::from_bits(*low), f64::from_bits(*high))).1;
++                }
++                std::hint::black_box(sum);
++                vfs_render::hitch::count(names[4], from.elapsed().as_nanos() as f64 / asked.len() as f64);
++            }
++            t.before.insert(who, now);
++        });
++    }
++}
