@@ -1,6 +1,6 @@
 # The ground's pictures at a full screen: asked for once, in a quarter of the memory
 
-28 December 2026, Claude2. **Plan, with a choice for the lead to make before any code** ("The choice", below). It's limit 3 of `m8-ground-full-screen.md`. Limit 1 goes to main only together with it.
+28 December 2026, Claude2. **Plan, approved by the lead at 22:40 UTC: compressed pictures (B), without C, in two commits.** The first is coded, and nothing has flown yet. It's limit 3 of `m8-ground-full-screen.md`. Limit 1 goes to main only together with it.
 
 **What a player gets:** the game stops asking for the same pictures again and again in a large window. That's data and work. It also stops taking more of the card's memory the larger the window is.
 
@@ -56,9 +56,11 @@ That's over your 700 MB at every size but the small one.
 - **No new library:** one kind of block (mode 6) is enough for photographs, some 100 lines. The experiment is `bc7.rs`.
 - **Which cards can't:** nearly every desktop card can, Apple's own too. Where the card says it can't, the pictures stay as they are now, with today's limit for what's not in use.
 
-## The change, if it's B
+## The change, in two commits
 
-1. **In use is what a piece wants,** drawn or still being built, and what a drawn piece shows meanwhile.
+**The first is the rule alone,** points 1 and 4, with the pictures as they are and the limit at 1,400. No picture's bytes change. **The second is points 2 and 3.** On main they go together with limit 1, unless the second gets stuck.
+
+1. **In use is what a piece wants,** drawn or still being built, and what a drawn piece shows meanwhile. *Added while coding:* also what a built piece wants that waits for the ones beside it. A piece gives way to its four smaller ones only when all four are there, and until then the built ones are in no list. The test found it: 358 requests for 222 pictures without that, and 222 with it. My count above builds two pieces a frame and didn't see it.
 2. **The loader compresses** each picture and its smaller copies, where the card can. `vfs-render` asks the card for it: one line.
 3. **The room is 5,600 pictures, 490 MB: as much memory as today.** If twice what's in use is more, the room is that, but never over 8,000 (700 MB). What's in use is kept in any case. It follows as the pieces' limit does: up at once, down slowly.
 4. **A line in the log, once a minute at most,** when pictures are asked for again within a minute of the first time, with how many (the lead's).
@@ -78,27 +80,34 @@ That's over your 700 MB at every size but the small one.
 
 So your 2% is missed in that turn at the larger sizes, even with 700 MB. **I'd keep the 2% for the recorded flights,** since those are what players do. And I'd print this turn's number beside them without a limit.
 
-## Gates, to be fixed with the choice
+## Gates, fixed at 23:20 UTC on 28 December, before any flight
 
-All flights with the stand-in (`m8-runs/stand-in/pictures.py`), whose own log is the count.
+All flights with the stand-in (`m8-runs/stand-in/pictures.py`), whose own log is the count. The first commit is held to GP2, GP3, GP7, and to GP6 as "the same bytes". Its GP1 and GP4 are told without a limit.
 
 | | What | Good if |
 | --- | --- | --- |
-| **GP1** | The recorded flight to Jackson Hole at the five sizes, and Kennedy at 1440 x 900 | requests at most 2% over the number of different pictures |
+| **GP1** | The recorded flight to Jackson Hole at the five sizes, and Kennedy at 1440 x 900 | requests at most 2% over the number of different pictures. The minute's turn is printed beside them, without a limit |
 | **GP2** | The same flights, a minute standing once all is loaded | no request |
 | **GP3** | The same flights: requests for heights, ground cover and the map | told, no limit |
 | **GP4** | What the card holds in all, at the five sizes, from the graphics library's own report | the pictures at most 700 MB, and at 1440 x 900 no more than before |
 | **GP5** | The encoder against a decoder of its own, on photographs and on hard blocks: one color, black and white, a sharp edge | at least 42 dB on photographs, and one color within 1 of 255 |
-| **GP6** | The six airport pictures and the five of the ground, with the real pictures, before and after | none of the ground's dots off by more than 12 of 255 but for 0.1%. The user sees them before it lands |
+| **GP6** | The six airport pictures and the five of the ground, with the real pictures, before and after | none of the ground's dots off by more than 12 of 255 but for 0.1% |
 | **GP7** | The ordinary frame at 1440 x 900 and 3456 x 2160, four pairs each | at most 0.3 ms longer, and at most 1% |
 | **GP8** | From the launch to the start at Jackson Hole, cold and warm, three each | at most 0.5 s later |
 | **GP9** | The frames in which pictures arrive | no longer than before |
-| **GP10** | A card that can't: the feature turned off in a test | the ground is the same bytes as before the change |
+| **GP10** | A card that can't: the feature turned off in a test | the ground is the same bytes as before the change, and the log says so once |
+
+**The lead's additions to the second commit:**
+- **The encoder counts in whole numbers,** so a picture comes out the same on every machine. A test pins a few blocks' bytes.
+- **Seams (GP6):** two neighboring pictures are compressed apart. The dots along their edges may not differ more than those inside. One picture for the eye where edges meet on flat water or snow.
+- **Alpha** comes back as 255, or no shader reads it.
+- **The smallest copies,** 2 x 2 and 1 x 1, take a whole block. They're tested by reading them back.
+- **GP6's before and after go to the lead first,** as crops at full size for the user: Jackson Hole's final, a city, water and snow.
 
 **A test that fails on today's code** (the lead's): more pictures wanted than the limit, some of their pieces not built, standing still. No picture is asked for twice.
 
 **Planted bugs, each caught by a test:**
-1. The pictures of unbuilt pieces don't count as used.
+1. The pictures of unbuilt pieces don't count as used, or those of pieces that wait for the ones beside them.
 2. The room doesn't follow: 5,600 whatever is in use.
 3. The room falls at once after one frame with few pieces.
 4. The smaller copies aren't compressed right: a wrong row length.
