@@ -79,6 +79,13 @@ form where only their part has to be read. Its terms are in the table. **What it
 - **If it's no, I stop there and the lead has it.**
 - **What's read:** release 2026-12-16.0 only, of its infrastructure files only the parts that have those airports, and of those only the columns for the place, the class, the sources and the tags. One reader at a time. Each part is kept, with the file's name and its hash, so nothing is read twice.
 
+**As read, 28 December, 17:46 UTC: yes.** `m8-runs/runways-beside/ten.txt`, with the programs and the files' names and hashes beside it. In the programs `SIDE` stands for the working folder.
+
+- **All 21 ways are there once, each as a line, with the same ends to the millimeter and the same number of points.** The numbers, widths and surfaces are the same wherever a way has them.
+- **One record more** lies within the box I read around 83FL: a grass runway 4.4 km from it, OpenStreetMap's way 307151960. My own copy reaches 3.5 km from the airport. So it's OpenStreetMap's too, and condition 4 holds.
+- **No way was changed since.** The release says that its OpenStreetMap is that of 29 November 2026.
+- It took 94 requests and 105 MB, of which 28 MB are the lists of contents of the 16 files.
+
 ## The rule, one runway at a time
 
 A runway is moved only if **all** of these are so. Else it stays, and its name goes on a list with the reason.

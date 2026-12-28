@@ -1,0 +1,23 @@
+OIBS 45489035 12/30 records 1 line ends 0.000 m points 5 5 tags same  w45489035@5 2026-07-13T13:15:02.000Z airport 1
+HEBR 33182544 None records 1 line ends 0.000 m points 14 14 tags same  w33182544@6 2023-08-14T18:29:31.000Z airport 1
+HEBR 33182548 None records 1 line ends 0.000 m points 28 28 tags same  w33182548@7 2024-10-13T23:39:50.000Z airport 1
+HEBR 1009600302 15L/33R records 1 line ends 0.000 m points 14 14 tags same  w1009600302@3 2025-11-30T21:56:50.000Z airport 1
+WASS 105807857 09/27 records 1 line ends 0.000 m points 11 11 tags same  w105807857@8 2021-04-29T08:39:59.000Z airport 1
+LFMD 4979819 17/35 records 1 line ends 0.000 m points 10 10 tags same  w4979819@6 2025-04-07T13:51:02.000Z airport 1
+LFMD 4979831 04/22 records 1 line ends 0.000 m points 5 5 tags same  w4979831@7 2025-04-07T13:51:02.000Z airport 1
+LFMD 154064796 17/35 records 1 line ends 0.000 m points 2 2 tags same  w154064796@5 2026-10-10T09:14:43.000Z airport 2
+LIRE 31406561 13/31 records 1 line ends 0.000 m points 5 5 tags same  w31406561@10 2024-07-19T23:40:21.000Z airport 1
+LIRE 1254255031 None records 1 line ends 0.000 m points 3 3 tags same  w1254255031@1 2024-02-24T07:19:49.000Z airport 1
+LIRE 1254255032 None records 1 line ends 0.000 m points 3 3 tags same  w1254255032@1 2024-02-24T07:19:49.000Z airport 1
+HE32 89705951 None records 1 line ends 0.000 m points 18 18 tags same  w89705951@3 2018-11-23T20:02:40.000Z airport 1
+HE32 89705953 None records 1 line ends 0.000 m points 10 10 tags same  w89705953@3 2018-11-23T19:50:23.000Z airport 1
+HE32 89705954 32/14 records 1 line ends 0.000 m points 11 11 tags same  w89705954@2 2018-11-23T19:50:22.000Z airport 1
+HE32 89705955 35/17 records 1 line ends 0.000 m points 15 15 tags same  w89705955@3 2018-11-23T19:50:23.000Z airport 1
+RPMS 223087771 18/36 records 1 line ends 0.000 m points 5 5 tags same  w223087771@4 2021-06-24T20:44:27.000Z airport 1
+VEAT 60085607 18/36 records 1 line ends 0.000 m points 22 22 tags same  w60085607@6 2021-11-10T12:53:57.000Z airport 1
+VOAT 389444866 04/22 records 1 line ends 0.000 m points 4 4 tags same  w389444866@5 2023-05-04T17:16:09.000Z airport 1
+VOAT 1168602216 04/22 records 1 line ends 0.000 m points 3 3 tags same  w1168602216@1 2023-05-04T17:16:09.000Z airport 1
+83FL 264555020 12/30 records 1 line ends 0.000 m points 2 2 tags same  w264555020@3 2022-05-01T22:06:30.000Z airport 1
+83FL 1100978124 None records 1 line ends 0.000 m points 2 2 tags same  w1100978124@1 2022-10-05T03:08:19.000Z airport 1
+EXTRA ['83FL'] w307151960@4 OpenStreetMap line [['aeroway', 'runway'], ['length', '610'], ['ref', '05/23'], ['surface', 'grass'], ['width', '30']] 2026-01-22T13:52:41.000Z {'xmin': -81.57398986816406, 'ymin': 30.598474502563477, 'xmax': -81.56755828857422, 'ymax': 30.602540969848633}
+22 records
