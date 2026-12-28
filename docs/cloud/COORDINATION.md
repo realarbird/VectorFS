@@ -52,6 +52,9 @@ Every agent, from 28 December 2026. **No script fetches tiles from tiles.openfre
 
   None of those tiles is in the repository, and the scripts kept there as records stop at their first line. The user has been told.
 
+**And no more requests to Overpass servers, from 28 December 2026,** until the user has agreed to a contact. overpass.private.coffee (overpass.kumi.systems is its old name) asks for a User-Agent with "your project name and a means to contact you". An agent mustn't send either without the user's word, and our requests had neither:
+the lead's few, one at a time, and Claude3's some 80 regions. For OpenStreetMap's data take a published extract whose terms have been read first. **For any new service: its terms are read before the first request, and the note says what they ask.**
+
 ## Heavy jobs and leases
 
 Since 4 December 2026 the lease is per machine only, the user's decision. Claude and
