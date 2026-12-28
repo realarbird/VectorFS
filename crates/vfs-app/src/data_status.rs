@@ -187,18 +187,16 @@ impl DataStatus {
     pub fn notice(&mut self, waiting: Waiting, now: Instant) -> Option<(String, bool)> {
         self.ahead_since = (waiting == Waiting::Ahead).then(|| self.ahead_since.unwrap_or(now));
         let no_ground = self.states[Source::Elevation as usize].missing;
+        // A pause too short to read says nothing, and leaves the list as it was.
+        let paused = self.ahead_since.is_some_and(|since| now.duration_since(since) >= AHEAD_AFTER);
         let waits = match waiting {
             Waiting::Start if no_ground => Some(format!(
                 "The ground here can't be loaded, so the flight can't start yet. VectorFS keeps trying. {NO_CONNECTION}"
             )),
-            Waiting::Ahead if no_ground => Some(format!(
+            Waiting::Ahead if paused && no_ground => Some(format!(
                 "Paused: the ground ahead can't be loaded. VectorFS keeps trying. {NO_CONNECTION}"
             )),
-            Waiting::Ahead
-                if self.ahead_since.is_some_and(|since| now.duration_since(since) >= AHEAD_AFTER) =>
-            {
-                Some("Paused until the ground ahead has loaded.".to_owned())
-            }
+            Waiting::Ahead if paused => Some("Paused until the ground ahead has loaded.".to_owned()),
             _ => None,
         };
         if let Some(words) = waits {
@@ -421,6 +419,32 @@ mod tests {
         assert!(!paused(Waiting::No, 1.1), "gone with the pause");
         assert!(!paused(Waiting::Ahead, 1.2) && !paused(Waiting::Ahead, 2.1), "a new pause counts anew");
         assert!(paused(Waiting::Ahead, 2.2));
+    }
+
+    /// Gate BO4 of m8-back-after-an-outage.md: with the heights missing too, a pause under a second
+    /// leaves the list as it is, and its 20 s run on.
+    #[test]
+    fn bo4_a_short_pause_changes_nothing() {
+        use vfs_ui::InFlightHud;
+        let (mut status, now) = with_missing(Instant::now(), &[Source::Elevation, Source::Imagery]);
+        let list = status.notice(Waiting::No, now).unwrap();
+        assert!(!list.1);
+        assert_eq!(status.notice(Waiting::Ahead, at(now, 5.0)).as_ref(), Some(&list));
+        assert_eq!(status.notice(Waiting::Ahead, at(now, 5.9)).as_ref(), Some(&list));
+        let (words, stays) = status.notice(Waiting::Ahead, at(now, 6.0)).unwrap();
+        assert!(stays && words.starts_with("Paused: the ground ahead can't be loaded."), "{words}");
+
+        let mut hud = InFlightHud::new();
+        let mut shown = 0.0;
+        for tenth in 0..400 {
+            let t = f64::from(tenth) / 10.0;
+            let waiting = if (5.0..5.9).contains(&t) { Waiting::Ahead } else { Waiting::No };
+            let (words, stays) = status.notice(waiting, at(now, 10.0 + t)).unwrap();
+            hud.set_data_notice(Some(words), stays);
+            hud.tick(0.1);
+            shown += if hud.is_visible() { 0.1 } else { 0.0 };
+        }
+        assert!((19.8..=20.2).contains(&shown), "the list was there for {shown} s");
     }
 
     /// m8-missing-data-notice.md, MN3.

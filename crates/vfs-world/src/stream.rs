@@ -329,7 +329,8 @@ pub(crate) fn retry_wait(failures: u32) -> Duration {
     FIRST_RETRY.saturating_mul(1 << failures.min(8)).min(LAST_RETRY)
 }
 
-/// Remembers failed tiles and when they may be asked for again.
+/// Remembers failed tiles and when they may be asked for again. A tile is never given up: a
+/// connection that was gone for long comes back too (docs/design/m8-back-after-an-outage.md).
 pub struct Backoff<K = TileKey> {
     failures: HashMap<K, (u32, Instant)>,
 }
@@ -345,7 +346,8 @@ impl<K: Eq + Hash> Backoff<K> {
         self.failed_at(key, Instant::now());
     }
 
-    pub(crate) fn failed_at(&mut self, key: K, now: Instant) {
+    /// [`Self::failed`] at `now`, for a test that can't wait.
+    pub fn failed_at(&mut self, key: K, now: Instant) {
         let entry = self.failures.entry(key).or_insert((0, now));
         entry.0 = entry.0.saturating_add(1);
         entry.1 = now + retry_wait(entry.0);
@@ -361,10 +363,6 @@ impl<K: Eq + Hash> Backoff<K> {
 
     pub(crate) fn may_ask_at(&self, key: K, now: Instant) -> bool {
         self.failures.get(&key).is_none_or(|(_, after)| now >= *after)
-    }
-
-    pub fn gave_up(&self, key: K) -> bool {
-        self.failures.get(&key).is_some_and(|(count, _)| *count >= 6)
     }
 
     /// Whether `key` has failed since it last succeeded, whether or not its retry is due

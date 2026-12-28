@@ -279,8 +279,7 @@ impl LandCover {
         let wanted = ancestor(key, CLASS_ZOOM);
         (!self.textures.contains_key(&wanted)
             && !self.queued.contains(&wanted)
-            && self.backoff.may_ask(wanted)
-            && !self.backoff.gave_up(wanted))
+            && self.backoff.may_ask(wanted))
         .then_some(wanted)
     }
 
@@ -475,6 +474,20 @@ pub(crate) mod tests {
 
         cover.insert(gpu, classes(key));
         assert_eq!(cover.failing(key), None, "resident again");
+    }
+
+    /// Gate BO1 of docs/design/m8-back-after-an-outage.md, for the ground cover.
+    #[test]
+    fn bo1_a_land_cover_tile_is_never_given_up() {
+        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
+        let gpu = capture.gpu();
+        let fetcher = Fetcher::with_loader(1, |_| Err(WorldError::Tile("never asked here")));
+        let mut cover = LandCover::with(gpu, Some(fetcher), Detail::neutral(gpu));
+        let key = TileKey::new(CLASS_ZOOM, 300, 700).unwrap();
+        crate::never_given_up(key, |failed| {
+            cover.backoff = failed;
+            (cover.missing(key), cover.failing(key))
+        });
     }
 
     fn classes(key: TileKey) -> LandCoverTile {

@@ -1096,6 +1096,26 @@ fn pipelines(
     Pipelines { draw, shadow }
 }
 
+/// Gate BO1 of docs/design/m8-back-after-an-outage.md for one kind of tile: `ask` is given what has
+/// failed, and says whether the tile at `key` is asked for and whether it's failing.
+#[cfg(test)]
+fn never_given_up(
+    key: TileKey,
+    mut ask: impl FnMut(vfs_world::stream::Backoff) -> (Option<TileKey>, Option<TileKey>),
+) {
+    use std::time::{Duration, Instant};
+    for (failures, wait) in [(5, 64), (6, 120), (20, 120)] {
+        for (ago, asked) in [(wait - 2, None), (wait + 1, Some(key))] {
+            let last = Instant::now().checked_sub(Duration::from_secs(ago)).expect("up for two minutes");
+            let mut failed = vfs_world::stream::Backoff::default();
+            for _ in 0..failures {
+                failed.failed_at(key, last);
+            }
+            assert_eq!(ask(failed), (asked, Some(key)), "{failures} failures, the last {ago} s ago");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

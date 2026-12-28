@@ -247,8 +247,7 @@ impl Imagery {
         let wanted = self.finest(key);
         (!self.textures.contains_key(&wanted)
             && !self.queued.contains(&wanted)
-            && self.backoff.may_ask(wanted)
-            && !self.backoff.gave_up(wanted))
+            && self.backoff.may_ask(wanted))
         .then_some(wanted)
     }
 
@@ -525,6 +524,19 @@ mod tests {
             imagery.pump(gpu, 9_000);
             assert_eq!(imagery.best(key).unwrap().0, key);
         }
+    }
+
+    /// Gate BO1 of docs/design/m8-back-after-an-outage.md: however often a picture has failed, it's
+    /// asked for again once its wait is over, which is never more than 120 s.
+    #[test]
+    fn bo1_a_picture_is_never_given_up() {
+        let Some(capture) = vfs_render::Capture::for_test(8, 8) else { return };
+        let mut imagery = Imagery::new(capture.gpu());
+        let key = TileKey::new(MAX_ZOOM, 49_000, 95_000).unwrap();
+        crate::never_given_up(key, |failed| {
+            imagery.backoff = failed;
+            (imagery.missing(key), imagery.failing(key))
+        });
     }
 
     /// The map server's own option, without which it draws its gray tile.
