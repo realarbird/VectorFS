@@ -186,7 +186,18 @@ It goes at most 15 ft past its altitude, of 100. In the last minute it's within 
 - **It's tight in one place: 52.1 kt,** at the light weight, with SPD on, the flaps up at once and two thirds of the power. The autopilot lets go at 50.5.
 - The bank is at most 3.4° off, the wing at most at 13.3°. The pitch asked for never moves faster than the law's own terms do.
 - **In 20 of the 120 the guard isn't at work at all:** SPD off, level's throttle, and the flaps raised. What holds an altitude with the flaps full is more than enough without them. I leave them in, since the words ask for them.
-- **The airplane can fly full to up at once at 1,157 kg,** so there's nothing to bring to the lead there. At two thirds of the throttle it comes out 805 to 943 ft low after three minutes, and at level's at most 11 ft.
+- **The airplane can fly full to up at once at 1,157 kg,** so there's nothing to bring to the lead there. At two thirds of the throttle, which it has from two minutes before the flaps move, it ends 805 to 943 ft low, and at level's at most 11 ft.
+
+**The planted bugs: all of the plan's are caught, each by a quick test that runs every time.** In a copy, one at a time:
+
+| Planted | Caught by |
+| --- | --- |
+| The limit kept at 10° with the flaps out; the kept angle not held back; the climb not faded | `the_third_law_guards_the_angle_at_60_kt_with_the_airspeed_not_held` |
+| The heading's gain left whole; halved on law 2 too; halved with power in hand on SPD; at once and not over 2 s; left halved once the guard is done; left over after a switch-off | `the_heading_s_gain_is_halved_only_while_the_third_law_s_guard_is_at_work` |
+| The sign by 7.3° on law 3 | `it_goes_by_the_altitude_and_by_the_wing_s_angle` |
+| *Added since the second guard is the one:* no ceiling with SPD off | `with_the_airspeed_not_held_the_ceiling_holds_past_the_limit_at_any_throttle` |
+
+**Three slipped through at first, and my tests were mended for them:** the sign's, the ceiling with SPD off, and one of SPD's, where the kept angle goes on under the ceiling. Fifteen of SPD's own were planted again on this code, and all are caught.
 
 ## The lead's answers
 
