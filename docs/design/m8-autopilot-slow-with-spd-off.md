@@ -1,6 +1,6 @@
 # M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
 
-**Status, 28 December 2026: a plan. The gates are frozen, and nothing in it is coded or flown.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+**Status, 28 December 2026: the gates are frozen, SO15 among them, and the lead has read them and said yes. The trial is being flown. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
 ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
 
 ## What's wrong
@@ -68,6 +68,7 @@ It chooses between the two guards and nothing else. Each step is written down as
 | **SO12** | The sign on law 3 | Its own gates 1 to 5 as they're worded, by the new limit. Lit before the airplane is 100 ft low in every flight of SO2 with two thirds of level's throttle, and dark in all of SO5's |
 | **SO13** | **SPD's gates 1 to 8, all again,** and its sixty fresh flights, once, on the law as it's then | As they're worded there |
 | **SO14** | The full verify and both cross-checks | Clean |
+| **SO15** | **Added by the lead, 28 December, 04:32 UTC, before any code of the guard had flown a gate: the flaps moved while the guard is at work.** SPD on and off, both weights, still and light, at two thirds of level's throttle and at level's. Raised one stop at a time and from full to up at once; lowered one stop at a time from up to full | It doesn't let go, the bank doesn't stray, the airspeed never goes under 52 kt, and the pitch asked for never jumps by more than the law's own rate allows. If the airplane itself can't fly full to up at once at 1,157 kg with the throttle given, that's said with the numbers and goes to the lead |
 
 **Planted bugs, each to be caught:** the limit kept at 10° with the flaps out; the kept angle not held back; the climb not faded; the heading's gain left whole; halved on law 2 too; halved with power in hand on SPD; it jumps and doesn't go over 2 s; left halved once the guard is done; left over after a switch-off; the sign by 7.3° on law 3.
 
@@ -83,3 +84,30 @@ It chooses between the two guards and nothing else. Each step is written down as
 
 **Chosen and pushed on 28 December 2026, before the law they judge is coded in its last form.** They're in `m8-runs/slow-with-spd-off/fresh.tsv`, and `fresh.py` takes every number from a hash: 1,000 to 1,157 kg, 3,000 to 9,000 ft, any flaps, let out with the autopilot on or before it's switched on, any heading and wind, gusts up to a turbulence of a third, a throttle from
 shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 25° of bank or climbing on VS. Ten minutes each, on new seeds. All sixty are judged. **No number of the law changes for them.** If one fails, that's the result.
+
+## The trial, as flown
+
+**T1, the heading at half its gain and NAV: they die away.** Rows in `m8-runs/flaps-swing/cause/t1-*.tsv`.
+
+| How fast the push's swing grows a second | Slowest held | 58 kt | 60 kt | 62 kt |
+| --- | --- | --- | --- | --- |
+| 1,027 kg, the heading's whole gain: flaps up | **+0.023** (56) | −0.017 | −0.058 | −0.099 |
+| 1st stop | −0.004 (56) | −0.046 | −0.090 | −0.13 |
+| 2nd stop | **+0.004** (54) | −0.086 | −0.13 | −0.18 |
+| Full | −0.038 (54) | −0.14 | −0.19 | −0.24 |
+| 1,027 kg, half the heading's gain: flaps up | −0.28 (56) | −0.31 | −0.35 | −0.38 |
+| 1st stop | −0.31 (56) | −0.35 | −0.38 | −0.40 |
+| 2nd stop | −0.32 (54) | −0.39 | −0.42 | gone |
+| Full | −0.37 (54) | −0.40 | −0.27 | gone |
+| NAV with its whole gain, both weights, all stops | −0.76 to −0.91 | −0.64 to −0.79, or gone | gone | gone |
+
+- **"Gone" is my reading, and T1's words have no number for it.** Where the swing is over within a few turns the fit has 1 to 6 of them left, and it reads anything from −0.12 to +0.12. That's so at 62 and 66 kt and up. So by the letter four of the points at 1,027 kg, all at 62 kt or faster, miss the line.
+  What's left of the push after 35 s settles it: under 0.00005° at every point, with half the heading's gain and on NAV. Where the fit reads −0.10, at 62 kt with the whole gain, 0.0002° is left.
+- **At 1,027 kg the whole gain grows only under some 57 kt with the flaps up, and 54 to 56 with them out.** It's 1.5 to 2.5 kt slower than at full weight.
+- **NAV keeps its gain.** It dies away more than twice as fast as I expected.
+
+## The lead's answers
+
+1. **The gates?** *Right as they stand, with SO15 added.*
+2. **60 kt with the flaps out with SPD off too?** *Yes, for the same reason as with SPD on. The words of the panel's help and the sign stay.*
+3. **The trial and the code on this branch?** *Yes. T2's rule stands: if the second guard fails too, it goes to the lead and no number is tuned.*
