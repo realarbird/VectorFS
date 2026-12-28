@@ -75,13 +75,17 @@ pub fn model_label(aircraft: &AircraftDefinition) -> &'static str {
 /// behaviour without the 2400 RPM startup surge while keeping combustion active.
 const GROUND_IDLE_RPM: f64 = 650.0;
 
+/// The autopilot's law that a flight starts on: the first, until the second's swing with the flaps out is
+/// mended (docs/design/m8-players-on-law-1.md). NAV, APR and the low-speed sign need the second.
+const FLOWN: Law = Law::KeptAngle;
+
 /// A window flight's engine and its aircraft: `model`'s aircraft at `start`, trimmed with its
 /// engine running or stopped cold and dark as `condition` says, and unpaused. A zero-airspeed
 /// `Running` start ("Runway ready") builds a base state via `create_state`, sets
 /// `state.rpm = GROUND_IDLE_RPM`, runs `vfs_sim::systems::initialize` so oil pressure and other
 /// systems supplies match idle RPM rather than 2400 RPM, sets the parking brake, and constructs
 /// the engine with `SimulationEngine::from_state`, since `new_with_systems` only trims running
-/// starts in the air. Its autopilot flies the newest law, until a replay brings an older one.
+/// starts in the air. Its autopilot flies [`FLOWN`], until a replay brings its recording's law.
 /// `Flight::start` builds every flight with it, and the tests build theirs the same way.
 pub fn engine(
     environment: EnvironmentSnapshot,
@@ -102,7 +106,7 @@ pub fn engine(
     } else {
         SimulationEngine::new_with_systems(environment, start, aircraft.clone(), condition)?
     };
-    engine.set_autopilot_law(Law::NEWEST)?;
+    engine.set_autopilot_law(FLOWN)?;
     engine.paused = false;
     Ok((engine, aircraft))
 }
@@ -628,6 +632,10 @@ fn autopiloted(
     if crate::autopilot::too_slow(&engine.ap, &next, snapshot) {
         return Err(SimError::InvalidInput("the autopilot switched on below 70 kt"));
     }
+    // The simulation's tick would fail on it.
+    if next.guide.is_some() && engine.autopilot.law() != Law::FollowedAngle {
+        return Err(SimError::InvalidInput("NAV or APR on the older altitude hold"));
+    }
     engine.ap = checked_autopilot(&next)?;
     Ok(())
 }
@@ -711,7 +719,7 @@ fn play(
     };
     if finished {
         // What's flown on from here goes into one recording with what was replayed, on its law.
-        if engine.autopilot.law() != Law::NEWEST {
+        if engine.autopilot.law().number() < FLOWN.number() {
             notice += ". This flight keeps the older altitude hold";
         }
         *replay = None;
@@ -2895,7 +2903,7 @@ mod tests {
         let started = |law: Law| {
             let (mut engine, shared) = airborne(&surface);
             engine.reset(engine.state.clone(), engine.controls).expect("a new flight");
-            assert_eq!(engine.autopilot.law(), Law::NEWEST, "the window's flights");
+            assert_eq!(engine.autopilot.law(), FLOWN, "the window's flights");
             engine.set_autopilot_law(law).expect("not flown yet");
             engine.paused = false;
             (engine, shared)
@@ -2927,9 +2935,15 @@ mod tests {
         let bytes = recording.to_bytes().expect("saved");
         assert!(header(&bytes).contains("\"autopilotLaw\":2"), "{}", header(&bytes));
         assert_eq!(Recording::from_bytes(&bytes, &aircraft).expect("loaded"), recording);
-        let (again, _, notice) = replayed(&recording);
+        let (mut again, shared, notice) = replayed(&recording);
         assert_eq!(format!("{:?}", again.state), newest);
         assert!(!notice.contains(OLDER), "{notice}");
+        // Flown on from there it stays on it (m8-players-on-law-1.md, PL3).
+        shared.held.store(false, Ordering::Release);
+        climb(&mut again, &shared);
+        assert_eq!(recorded(&mut again, &shared).header.autopilot_law, 2);
+        apply(&mut again, &mut None, &shared, Command::Begin);
+        assert_eq!(again.autopilot.law(), FLOWN);
 
         // One from before there was a second law: its bytes don't name one.
         let (mut engine, shared) = started(Law::KeptAngle);
@@ -2942,18 +2956,18 @@ mod tests {
         let old = Recording::from_bytes(&bytes, &aircraft).expect("loaded");
         let (mut engine, shared, notice) = replayed(&old);
         assert_eq!(format!("{:?}", engine.state), before);
-        assert!(notice.contains(OLDER), "{notice}");
+        assert_eq!(notice.contains(OLDER), FLOWN != Law::KeptAngle, "{notice}");
         shared.held.store(false, Ordering::Release);
         let flown_on = climb(&mut engine, &shared);
         let taken_over = recorded(&mut engine, &shared);
         assert_eq!((taken_over.header.autopilot_law, taken_over.header.ticks), (1, 2 * old.header.ticks));
         assert_eq!(format!("{:?}", replayed(&taken_over).0.state), flown_on);
-        // The next flight is on the newest again.
+        // The next flight is on the window's again.
         apply(&mut engine, &mut None, &shared, Command::Begin);
-        assert_eq!(engine.autopilot.law(), Law::NEWEST);
+        assert_eq!(engine.autopilot.law(), FLOWN);
 
         // A law from later on, from a file and by hand.
-        let (mut engine, shared) = airborne(&surface);
+        let (mut engine, shared) = started(Law::NEWEST);
         climb(&mut engine, &shared);
         let mut recording = recorded(&mut engine, &shared);
         let bytes = recording.to_bytes().expect("saved");
@@ -2973,6 +2987,64 @@ mod tests {
         let sequence = engine.snapshot().expect("a snapshot").sequence;
         let on = ticked(&mut engine, &surface, &shared, 120);
         assert_eq!(on.last().expect("flown").0.sequence, sequence + 120, "it goes on");
+    }
+
+    /// Gates PL1 and PL2 (docs/design/m8-players-on-law-1.md): the window's flight is on the first law, to
+    /// the bit and in its recording. It takes no NAV or APR, from the panel or sent to it straight, and the
+    /// low-speed sign stays dark.
+    #[test]
+    fn pl_the_window_s_flights_are_on_the_first_law() {
+        use crate::autopilot::Press;
+        use crate::course::{Courses, Mode};
+        use crate::low_speed::LowSpeed;
+        use vfs_core::types::Guide;
+        let surface = Arc::new(level_around(2000.0, 3));
+        // At idle and 4 m/s of climb asked for, from 85 kt.
+        let slows = |law: Option<Law>| {
+            let (mut engine, shared) = airborne(&surface);
+            engine.reset(engine.state.clone(), engine.controls).expect("a new flight");
+            if let Some(law) = law {
+                engine.set_autopilot_law(law).expect("not flown yet");
+            }
+            engine.paused = false;
+            for press in [Press::On, Press::Heading, Press::Altitude, Press::Climb(8)] {
+                apply(&mut engine, &mut None, &shared, Command::Press(press));
+                ticked(&mut engine, &surface, &shared, ticks(1.0));
+            }
+            lock(&shared.controls).throttle = 0.3;
+            let [mut sign, mut by_the_guard] = [LowSpeed::default(), LowSpeed::default()];
+            let mut lit = [false; 2];
+            for _ in 0..45 {
+                for (snapshot, _) in ticked(&mut engine, &surface, &shared, ticks(1.0)) {
+                    sign.look(&snapshot, shared.guarded.load(Ordering::Acquire));
+                    by_the_guard.look(&snapshot, true);
+                    lit = [lit[0] || sign.lit(), lit[1] || by_the_guard.lit()];
+                }
+            }
+            let state = format!("{:?}", engine.state);
+            (engine, shared, state, lit)
+        };
+        let (mut engine, shared, state, lit) = slows(None);
+        assert_eq!(engine.autopilot.law(), Law::KeptAngle);
+        assert_eq!(lit, [false, true], "the sign, and what it would be with the guard");
+        assert!(state == slows(Some(Law::KeptAngle)).2 && state != slows(Some(Law::NEWEST)).2);
+        assert_eq!(recorded(&mut engine, &shared).header.autopilot_law, 1);
+
+        let why = no_lines(&engine, false);
+        assert_eq!((why, *lock(&shared.no_lines)), (Some("not on this altitude hold yet"), why));
+        for mode in [Mode::Nav, Mode::Approach] {
+            assert_eq!(Courses::default().press(mode, why), None);
+        }
+        let (mut engine, shared) = airborne(&surface);
+        apply(&mut engine, &mut None, &shared, Command::Press(Press::On));
+        let on = engine.ap;
+        let line = Guide { latitude: LAT, longitude: LON, course: 10.0, slope: None };
+        apply(&mut engine, &mut None, &shared, Command::Press(Press::Follow(line)));
+        let notice = lock(&shared.notice).clone().expect("a notice");
+        assert!(notice.contains("NAV or APR on the older altitude hold"), "{notice}");
+        assert!(on.enabled && engine.ap == on);
+        ticked(&mut engine, &surface, &shared, ticks(1.0));
+        assert!(engine.ap.enabled && !engine.paused, "it goes on");
     }
 
     /// Gate 6: a flight with every control used replays to the bit, one input a press, and what's

@@ -100,7 +100,11 @@ impl Flown {
                 airspeed,
                 ..InitialCondition::default()
             };
-            flight::engine(environment.clone(), &start, SystemsInitialCondition::Running, model).ok()
+            let (mut e, aircraft) =
+                flight::engine(environment.clone(), &start, SystemsInitialCondition::Running, model).ok()?;
+            // NAV and APR take the second law, whatever the window's flights start on.
+            e.set_autopilot_law(vfs_sim::autopilot::Law::FollowedAngle).ok()?;
+            Some((e, aircraft))
         };
         let slower = (0..8).map(|i| kt - 5.0 * f64::from(i));
         let (from, (mut e, aircraft)) =
@@ -1115,7 +1119,7 @@ fn some_lines_aren_t_taken() {
     assert!(f.e.ap.guide.is_none() && f.e.ap.heading_hold);
     assert!(matches!(f.coupling().unwrap().course, Coupled::Lost { .. }));
 
-    let why = "this flight keeps the older altitude hold";
+    let why = "not on this altitude hold yet";
     let mut courses = Courses::default();
     assert_eq!(courses.press(Mode::Nav, Some(why)), None);
     assert_eq!(courses.says(Mode::Nav, &f.e.ap), format!("refused, {why}"));
