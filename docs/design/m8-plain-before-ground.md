@@ -46,7 +46,7 @@ nearest end taken where the nearest point is meant.
 | PG3, PG4, PG5 | Pass |
 | PG6 | Passes at 1.2 times: 0.344 ms a node at O'Hare, where it was 0.287. The first way took 0.565, 2.0 times, and failed; it's the same sum with cheaper steps now |
 | PG7 | Passes at 20 and 40 s: no wall, and the notice as it was. **At 6 s the window wasn't open yet, before or after,** so that picture shows nothing |
-| PG8 | Running, on the lane with the notice and this (`3c0673f2`, local) |
+| PG8 | Pass, on the lane with the notice and this (`3c0673f2`, local): the cross-check is clean, and the full verify has 90 results, 1,740 passed, 0 failed, 291 ignored |
 | Planted | Five, each caught, on the code as it is now |
 
 **Told as it was:**
