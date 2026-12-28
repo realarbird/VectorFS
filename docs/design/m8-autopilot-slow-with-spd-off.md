@@ -133,6 +133,18 @@ shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 2
 - **So the first guard fails T2 as worded, and the second flies the same 160.** I asked whether the gyros count. The lead, 17:21 UTC: they do, since one flight on the second guard has already stayed on in the same case. If the second guard fails too, both tables go to the lead. If it passes T2 and fails SO5, that goes to the lead with both too.
 - **My expectation was wrong:** I'd thought the first guard couldn't hold full flaps with the throttle shut.
 
+**T2, the second guard, 28 December, 18:11 UTC: none of the 160 lets go, none strays and none grows. So it's the one.** `t2-guard2.txt` and `.tsv`, beside the first guard's.
+
+| over the 160 flights | law 2 | first guard | second guard |
+| --- | --- | --- | --- |
+| let go | 71 | 1 | **0** |
+| most bank off what's asked for | 21.7° | 2.8° | **2.7°** |
+| slowest | 49.7 kt | 52.7 kt | **53.8 kt** |
+
+- The slowest flight is at full flaps with the throttle shut, wings level, in both.
+- **What the second guard costs:** with the throttle shut it's up to 151 ft lower after ten minutes than the first, by the average of five flights, as the nose goes down sooner. At two thirds and at level's throttle it's within 62 ft.
+- 45 of the 160 rows are the same with both guards.
+
 ## The lead's answers
 
 1. **The gates?** *Right as they stand, with SO15 added.*
