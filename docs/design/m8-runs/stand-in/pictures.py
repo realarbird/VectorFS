@@ -5,7 +5,16 @@
 
 Answers /tile/<z>/<y>/<x> with a made-up JPEG of 256 x 256: one color and number to a tile, out of 1,024,
 so that two pictures of a view differ if a tile does. GET /flight/NAME starts the log NAME.txt, with a line
-to a request: the time in seconds and z/y/x. No request leaves this machine."""
+to a request: the time in seconds and z/y/x. No request leaves this machine.
+
+The app needs a test build with the address changed, never committed:
+
+    git apply docs/design/m8-runs/stand-in/pictures.patch && cargo build --release -p vfs-app
+    python3 docs/design/m8-runs/stand-in/pictures.py 8018 LOG_FOLDER 15 18 &
+    curl http://127.0.0.1:8018/flight/NAME    (before each flight)
+    git apply -R docs/design/m8-runs/stand-in/pictures.patch
+
+`strings vectorfs | grep -c arcgisonline` is 0 in such a build. Python needs Pillow."""
 import hashlib, io, random, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import Image, ImageDraw
