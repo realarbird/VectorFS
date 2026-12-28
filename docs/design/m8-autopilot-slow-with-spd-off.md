@@ -118,6 +118,19 @@ shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 2
 - **At 1,027 kg the swing grows with the whole gain only under some 57 kt with the flaps up, 56 at the 1st stop, 54 at the 2nd, and about 52.5 at full.** The last is drawn on from the slowest two points held. It's 2 to 2.5 kt slower than at full weight.
 - **NAV keeps its gain.** It dies away more than twice as fast as I expected.
 
+**T2, the first guard: 1 of 160 lets go, none strays and none grows.** Law 2 lets go in 71 of the same flights. The table is `m8-runs/slow-with-spd-off/t2-guard1.txt`, the rows are beside it.
+
+| | Law 2 | Law 3 with the first guard |
+| --- | --- | --- |
+| Lets go | 71 | 1 |
+| Most the bank is off | 21.7° | 2.8° |
+| Slowest | 49.7 kt | 52.7 kt, full flaps with the throttle shut |
+
+- **The one that lets go does it for its gyros, and not for its speed or its angle:** full flaps, throttle shut, turning, seed 114650, after 598 s, at 58.4 kt and 5.3°. The engine idles there at 819 rpm. Its pump then gives 8,466 Pa of vacuum, just under the 2.5 inHg that the gyros need, and the autopilot lets go without them.
+  In the second guard's flight of the same case the vacuum gets down to 8,737 Pa and it stays on. So it's close with any guard.
+- **By T2's words that's one that lets go, so the second guard flies the same 160.** I don't change the words now that I've seen the result.
+- **My expectation was wrong:** I'd thought the first guard couldn't hold full flaps with the throttle shut.
+
 ## The lead's answers
 
 1. **The gates?** *Right as they stand, with SO15 added.*
