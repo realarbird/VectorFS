@@ -253,3 +253,5 @@ The lent pipelines are counted by the graphics library, so they live as long as 
 **Left out:** the cockpit still makes its own set as the window opens, some 40 ms here. It could borrow in the same way.
 
 Data: `lend-frames.txt`, `lend-times.txt`, `lend-time.patch`, `lend-planted.py` and `.txt` in `m8-runs/start-frame/`. The pictures are drawn by `real_kits_look_the_same_with_the_airplanes_pipelines`, by hand with `VFS_ASSETS_OUT`. The two shared models were stand-ins, the light tower with the kit's real picture. Jackson Hole's are the real ones.
+
+**Landed, 28 December:** all three parts, on the lane as `85f2409d`. Cross-check and full verify clean on `b6d72211`: 90 results, 1,729 passed, 0 failed, 289 ignored.

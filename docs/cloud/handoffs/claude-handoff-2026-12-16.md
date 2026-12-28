@@ -331,7 +331,8 @@ Claude chats at work. The split:
   - **Next:** the lead wrote that commit instead (25 December, below), to save Antigravity's limits.
 - **27 December: newer than what follows.** The machine restarted while the chat was stopped by its usage limit, so everything running then was cut off. No file was lost.
   - **Newest, 28 December 00:20 UTC. The start frame and the ground below sea level pass their full check** (`fb1ccdc2`: cross-check clean, full verify 90 results, 1,742 passed, 0 failed, 298 ignored).
-    - **Running: the start frame's landing as it would land,** `local/landing-start` in vfs-land, `b6d72211`: the lane with `ac91f1e5` and `10d5907f`, and nothing else. It goes on the lane when that's clean.
+    - **The start frame is on the lane** (`85f2409d`, 01:02 UTC): cross-check and full verify clean on `b6d72211`, 90 results, 1,729 passed, 0 failed, 289 ignored.
+    - **Running: `local/next-check`, `12ec5d04`, in vfs-land:** the lane's code with the missing-data notice (MN8) and G4 (LT1's rest) together. The notice lands alone after it; G4 only after Antigravity's yes.
     - **The ground below sea level waits only for the user** (its question, below).
     - **G4, still ahead of its review:** GF4 to GF7 pass with three numbers on two known answers. The rolls hardly tell G1 and G4 apart, so the priors decide between them (m7-low-speed-thrust.md, section 7). Left: a full verify of `local/g4-ahead`. Claude2's blind second reading of the propeller charts agrees with the lead's (section 8, m7-propeller-charts.md).
     - **The player is told what isn't loaded** (`da06f0f5`, session branch; m8-missing-data-notice.md). The first-run check's item 2 asks for it, and nobody had started it. All gates pass but the full verify. With Claude3 for review. It also mends the taxiways' notice, which the window showed only while the pointer moved.
