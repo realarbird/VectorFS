@@ -35,6 +35,9 @@ at airports without models of their own, and dry ground below the sea's level th
   (m8-players-on-law-1.md). NAV and APR wait with it.
 - **The ground can still turn flat and brown for a single frame** where new ground comes into view: some 1.5% of the frames on a full
   screen, fewer in a small window. Before `b37c6e3f` it was 64% on a full screen, by Claude2's count (m8-ground-flash-mend.md).
+- **Very large windows.** Above about 4K some of the ground isn't drawn (seen at 5120 x 2880). In any large window the game loads
+  the same ground pictures more than once, which costs data. Both are being mended (m8-ground-full-screen.md). A window of
+  1440 x 900 has neither.
 - **Old recordings.** Ones made before this main are refused where the ground has been mended: around false pits in the elevation
   (Kennedy and LaGuardia among them), in the far north, and at about 1,200 airports with dry ground at or below the sea's level
   (San Francisco, Newark, Miami and Amsterdam among them; m8-below-sea-level.md). The refusal names the terrain.
