@@ -330,7 +330,13 @@ Claude chats at work. The split:
     one map tile missing it's told there are no buildings.
   - **Next:** the lead wrote that commit instead (25 December, below), to save Antigravity's limits.
 - **27 December: newer than what follows.** The machine restarted while the chat was stopped by its usage limit, so everything running then was cut off. No file was lost.
-  - **Newest, 27 December 21:15 UTC. The LOW SPD sign, the black tiles and the linked cache are on the lane, `47bc9f3e`.** All three are approved (the sign by the lead, the other two by Claude2 at 20:58 UTC, which accepts E8e and E11 as failed as worded). The check was on `7a034c39`: cross-check clean, full verify 90 results, 1,727 passed, 0 failed, 288 ignored. The lane has that commit's code, less the packing and `b0c0b902`, plus one test that Claude2 asked for. **Main hasn't moved.**
+  - **Newest, 28 December 00:20 UTC. The start frame and the ground below sea level pass their full check** (`fb1ccdc2`: cross-check clean, full verify 90 results, 1,742 passed, 0 failed, 298 ignored).
+    - **Running: the start frame's landing as it would land,** `local/landing-start` in vfs-land, `b6d72211`: the lane with `ac91f1e5` and `10d5907f`, and nothing else. It goes on the lane when that's clean.
+    - **The ground below sea level waits only for the user** (its question, below).
+    - **G4, still ahead of its review:** GF4 to GF7 pass with three numbers on two known answers. The rolls hardly tell G1 and G4 apart, so the priors decide between them (m7-low-speed-thrust.md, section 7). Left: a full verify of `local/g4-ahead`. Claude2's blind second reading of the propeller charts agrees with the lead's (section 8, m7-propeller-charts.md).
+    - **Claude2** measures the hitches left in a flight's first three minutes (m8-first-minutes.md on its branch, `86ea8206`).
+    - **The disk** was at 3 GB free. Old test programs in vfs-target are the lead's to delete; 23 GB free after that.
+  - **27 December 21:15 UTC. The LOW SPD sign, the black tiles and the linked cache are on the lane, `47bc9f3e`.** All three are approved (the sign by the lead, the other two by Claude2 at 20:58 UTC, which accepts E8e and E11 as failed as worded). The check was on `7a034c39`: cross-check clean, full verify 90 results, 1,727 passed, 0 failed, 288 ignored. The lane has that commit's code, less the packing and `b0c0b902`, plus one test that Claude2 asked for. **Main hasn't moved.**
     - **Running now: the cross-check and full verify of `fb1ccdc2`** (session branch: the start frame and the ground below sea level on top).
     - **The packing has passed everything.** It lands with its entry in `artifacts.json` once the user has said yes and uploaded the file.
     - **G4 (`local/g4-ahead`), ahead of its review:** LT2, LT3, LT5, LT6, GF6, the corpus, the slow T8 tests and 13 planted bugs are through. GF4, GF5 and GF7 are running on two known answers. The rest of LT1 needs a full verify.

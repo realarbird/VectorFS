@@ -1,0 +1,35 @@
+
+running 1 test
+calibrated: file b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288 (commit f99269263e149f221b246d474a85cf7732f44ab5, run the real air fit: the training rows' handbook values, the prior's weight 1; the held-out selection's SHA-256 is 2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219); model 44c9ad220aeac0e5529b5295268d77932dab6d76e90e18f23c44685226d39f97; A1 to A9 [1.354609913871967, 1.061430894594567, 0.3385028664700453, 1.090275125135544, 1.0233713443817927, 0.9322821568713419, 0.981381383512529, 0.9398348877153114, 0.10322162391736339]
+the rows | the same to the bit | the least V/nD
+figure 5-3, page 5-12: flaps 0, bank 0 | true | 1.0323
+figure 5-3, page 5-12: flaps 10, bank 0 | true | 1.0323
+figure 5-3, page 5-12: flaps 30, bank 0 | true | 1.0323
+figure 5-6, page 5-17: 0 ft, 74 KIAS, ISA | true | 0.4707
+figure 5-6, page 5-17: 8000 ft, 72 KIAS, ISA | true | 0.5131
+section 2: static, full throttle, 2300 to 2400 RPM | true | 0.0000
+figure 5-8, page 5-20: 8000 ft, 2700 RPM, ISA | true | 0.7092
+figure 5-8, page 5-20: 8000 ft, 2500 RPM, ISA | true | 0.7165
+figure 3-1, page 3-14: 68 KIAS, 18 nm from 12000 ft | true | 0.4797
+figure 5-6, page 5-17: 0 ft, 74 KIAS, -20 C | true | 0.4413
+figure 5-6, page 5-17: 0 ft, 74 KIAS, 40 C | true | 0.4873
+figure 5-6, page 5-17: 2000 ft, 73 KIAS, 20 C | true | 0.4840
+figure 5-6, page 5-17: 4000 ft, 73 KIAS, 0 C | true | 0.4867
+figure 5-6, page 5-17: 6000 ft, 73 KIAS, 20 C | true | 0.5146
+figure 5-6, page 5-17: 10000 ft, 72 KIAS, 0 C | true | 0.5313
+figure 5-6, page 5-17: 12000 ft, 72 KIAS, -20 C | true | 0.5387
+figure 5-8, pages 5-19 and 5-20: 2000 ft, 2550 RPM, ISA +0 C | true | 0.7058
+figure 5-8, pages 5-19 and 5-20: 4000 ft, 2500 RPM, ISA +0 C | true | 0.7134
+figure 5-8, pages 5-19 and 5-20: 4000 ft, 2300 RPM, ISA +0 C | true | 0.6525
+figure 5-8, pages 5-19 and 5-20: 6000 ft, 2500 RPM, ISA +0 C | true | 0.7165
+figure 5-8, pages 5-19 and 5-20: 6000 ft, 2300 RPM, ISA +0 C | true | 0.6462
+figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA -20 C | true | 0.6925
+figure 5-8, pages 5-19 and 5-20: 8000 ft, 2700 RPM, ISA +20 C | true | 0.7071
+figure 5-8, pages 5-19 and 5-20: 10000 ft, 2700 RPM, ISA +0 C | true | 0.7074
+figure 5-8, pages 5-19 and 5-20: 10000 ft, 2500 RPM, ISA +0 C | true | 0.7101
+figure 5-8, pages 5-19 and 5-20: 12000 ft, 2650 RPM, ISA +0 C | true | 0.7166
+figure 5-8, pages 5-19 and 5-20: 12000 ft, 2500 RPM, ISA +0 C | true | 0.6975
+test strips::fit::rows::tests::lt2_the_air_s_rows_don_t_see_the_standing_thrust ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 738 filtered out; finished in 35.22s
+

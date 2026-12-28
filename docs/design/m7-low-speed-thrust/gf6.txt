@@ -1,0 +1,43 @@
+# start 2026-12-27T20:36:17Z cc3c36b7
+
+running 1 test
+test ground::taxi::air::fit::gf6_the_derivatives_are_smooth_enough has been running for over 60 seconds
+name | row | at the step | at half of it | the difference, %
+G1 rolling resistance, dry pavement | take-off, POH page iii, sea level ISA | 2.604143e1 | 2.769761e1 | 6.36
+G1 rolling resistance, dry pavement | take-off, Fig. 5-4, 0 ft, 0 C | 2.393735e1 | 2.394013e1 | 0.01
+G1 rolling resistance, dry pavement | take-off, Fig. 5-4, 0 ft, 30 C | 2.727103e1 | 2.727338e1 | 0.01
+G1 rolling resistance, dry pavement | take-off, Fig. 5-4, 4000 ft, 0 C | 3.045004e1 | 2.910454e1 | 4.42
+G1 rolling resistance, dry pavement | take-off, Fig. 5-4, 4000 ft, 20 C | 3.351965e1 | 3.112159e1 | 7.15
+G1 rolling resistance, dry pavement | landing, POH page iii, sea level ISA | -2.129183e1 | -2.130610e1 | 0.07
+G1 rolling resistance, dry pavement | landing, Section 5 table, 0 ft, 0 C | -2.126891e1 | -2.128337e1 | 0.07
+G1 rolling resistance, dry pavement | landing, Section 5 table, 0 ft, 40 C | -2.128227e1 | -2.127846e1 | 0.02
+G1 rolling resistance, dry pavement | landing, Section 5 table, 4000 ft, 10 C | -2.123749e1 | -2.140796e1 | 0.80
+G1 rolling resistance, dry pavement | landing, Section 5 table, 8000 ft, 0 C | -2.123155e1 | -2.139453e1 | 0.77
+G1 rolling resistance, dry pavement | landing, Section 5 table, 8000 ft, 40 C | -2.125289e1 | -2.116345e1 | 0.42
+H the brakes' hold, times what full throttle needs | take-off, POH page iii, sea level ISA | 0.000000e0 | 0.000000e0 | NaN (not compared)
+H the brakes' hold, times what full throttle needs | take-off, Fig. 5-4, 0 ft, 0 C | 0.000000e0 | 0.000000e0 | NaN (not compared)
+H the brakes' hold, times what full throttle needs | take-off, Fig. 5-4, 0 ft, 30 C | 0.000000e0 | 0.000000e0 | NaN (not compared)
+H the brakes' hold, times what full throttle needs | take-off, Fig. 5-4, 4000 ft, 0 C | 0.000000e0 | 4.013253e-10 | inf (not compared)
+H the brakes' hold, times what full throttle needs | take-off, Fig. 5-4, 4000 ft, 20 C | 0.000000e0 | 0.000000e0 | NaN (not compared)
+H the brakes' hold, times what full throttle needs | landing, POH page iii, sea level ISA | -4.293142e0 | -4.487757e0 | 4.53
+H the brakes' hold, times what full throttle needs | landing, Section 5 table, 0 ft, 0 C | -4.298728e0 | -4.491206e0 | 4.48
+H the brakes' hold, times what full throttle needs | landing, Section 5 table, 0 ft, 40 C | -4.279724e0 | -4.472586e0 | 4.51
+H the brakes' hold, times what full throttle needs | landing, Section 5 table, 4000 ft, 10 C | -4.267413e0 | -4.458931e0 | 4.49
+H the brakes' hold, times what full throttle needs | landing, Section 5 table, 8000 ft, 0 C | -4.249544e0 | -4.440956e0 | 4.50
+H the brakes' hold, times what full throttle needs | landing, Section 5 table, 8000 ft, 40 C | -4.215609e0 | -4.402631e0 | 4.44
+G4 the standing propeller's thrust, times ours | take-off, POH page iii, sea level ISA | -2.777171e0 | -2.904899e0 | 4.60
+G4 the standing propeller's thrust, times ours | take-off, Fig. 5-4, 0 ft, 0 C | -2.884560e0 | -2.956117e0 | 2.48
+G4 the standing propeller's thrust, times ours | take-off, Fig. 5-4, 0 ft, 30 C | -2.718320e0 | -2.723153e0 | 0.18
+G4 the standing propeller's thrust, times ours | take-off, Fig. 5-4, 4000 ft, 0 C | -2.469643e0 | -2.574719e0 | 4.25
+G4 the standing propeller's thrust, times ours | take-off, Fig. 5-4, 4000 ft, 20 C | -2.308139e0 | -2.357424e0 | 2.14
+G4 the standing propeller's thrust, times ours | landing, POH page iii, sea level ISA | -3.034651e0 | -3.034556e0 | 0.00
+G4 the standing propeller's thrust, times ours | landing, Section 5 table, 0 ft, 0 C | -3.042524e0 | -3.034870e0 | 0.25
+G4 the standing propeller's thrust, times ours | landing, Section 5 table, 0 ft, 40 C | -3.026459e0 | -3.021685e0 | 0.16
+G4 the standing propeller's thrust, times ours | landing, Section 5 table, 4000 ft, 10 C | -3.017814e0 | -3.019230e0 | 0.05
+G4 the standing propeller's thrust, times ours | landing, Section 5 table, 8000 ft, 0 C | -3.006973e0 | -3.002287e0 | 0.16
+G4 the standing propeller's thrust, times ours | landing, Section 5 table, 8000 ft, 40 C | -2.983741e0 | -2.979099e0 | 0.16
+test ground::taxi::air::fit::gf6_the_derivatives_are_smooth_enough ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 738 filtered out; finished in 424.29s
+
+# exit 0 at 2026-12-27T20:43:21Z
