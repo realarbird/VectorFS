@@ -234,6 +234,8 @@ struct Visit {
     builds: Vec<(TileKey, f64)>,
     /// Unbuilt nodes out of sight whose parent waits for them. They need no imagery.
     beside: Vec<(TileKey, f64)>,
+    /// Built nodes in sight that wait for one beside them: their parent is still drawn for all four.
+    waiting: Vec<TileKey>,
 }
 
 struct Camera {
@@ -607,19 +609,20 @@ impl Pieces for Terrain {
     }
 }
 
+/// Whether the node at `key` is in view: by its own `bounds`, or at any height where they may be wrong.
+fn in_sight(pieces: &impl Pieces, key: TileKey, bounds: (DVec3, f64), camera: &Camera) -> bool {
+    let (centre, radius) =
+        if pieces.current(key) { bounds } else { Terrain::bounds_between(key, ANY_HEIGHT) };
+    camera.sees(centre, radius)
+}
+
 /// Chooses the nodes to draw from `key` down, and those to build. A node is replaced by its children
 /// once all four are built, those out of sight too. All four are then in use, so they are there the
 /// next frame, and ground once drawn fine never falls back to a coarse node for want of a child
 /// (docs/design/m8-ground-flash-mend.md).
 fn visit(pieces: &impl Pieces, key: TileKey, camera: &Camera, out: &mut Visit) {
     let (centre, radius) = pieces.bounds(key);
-    let shown = if pieces.current(key) {
-        camera.sees(centre, radius)
-    } else {
-        let (centre, radius) = Terrain::bounds_between(key, ANY_HEIGHT);
-        camera.sees(centre, radius)
-    };
-    if !shown {
+    if !in_sight(pieces, key, (centre, radius), camera) {
         return;
     }
     let distance = (centre.distance(camera.eye) - radius).max(1.0);
@@ -633,7 +636,13 @@ fn visit(pieces: &impl Pieces, key: TileKey, camera: &Camera, out: &mut Visit) {
             }
             return;
         }
-        for (child, _) in children.into_iter().filter(|(_, built)| !built) {
+        for (child, built) in children {
+            if built {
+                if in_sight(pieces, child, pieces.bounds(child), camera) {
+                    out.waiting.push(child);
+                }
+                continue;
+            }
             // Out of sight only if it would be at any terrain height: an ancestor's heights may
             // predate its elevation.
             let (centre, radius) = Terrain::bounds_between(child, ANY_HEIGHT);
@@ -1000,6 +1009,10 @@ impl GeometryPass for Terrain {
                 cover_failing.extend(self.cover.failing(*key));
             }
         }
+        // Asked for once: what comes before its node is drawn, or even built, stays for it.
+        for key in visit.draws.iter().chain(&visit.builds).map(|(key, _)| key).chain(&visit.waiting) {
+            self.imagery.keep_wanted(*key, self.frame);
+        }
         *self.link.failing.lock().unwrap_or_else(|p| p.into_inner()) = Failing {
             imagery: imagery_failing.len(),
             imagery_error: self.imagery.last_error().map(str::to_owned),
@@ -1351,6 +1364,52 @@ mod tests {
         }
     }
 
+    /// A small picture's view, 1.2 rad wide and 0.8 high.
+    fn looking(eye: DVec3, forward: glam::Vec3, up: glam::Vec3) -> Camera {
+        let right = forward.cross(up).normalize();
+        let up = right.cross(forward);
+        // Inward, off its four sides.
+        let side = |across: glam::Vec3, half: f32| (forward * half.sin() + across * half.cos()).extend(0.0);
+        Camera {
+            eye,
+            planes: [side(right, 0.6), side(-right, 0.6), side(up, 0.4), side(-up, 0.4)],
+            pixels_per_radian: 220.0,
+            horizon: Some((eye.length_squared() - OCCLUDER_RADIUS * OCCLUDER_RADIUS).sqrt()),
+        }
+    }
+
+    /// A node's bounds take over a microsecond to work out, and a frame chooses among a thousand and more. So
+    /// each is asked for once: twice made the frame 1.5 ms longer (docs/design/m8-ground-pictures.md, GP7).
+    #[test]
+    fn choosing_asks_for_a_nodes_bounds_once() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        struct Counted(std::cell::RefCell<HashMap<TileKey, usize>>);
+        impl Pieces for Counted {
+            fn built(&self, key: TileKey) -> bool {
+                key.z < 13 || key.z == 13 && !key.x.is_multiple_of(3)
+            }
+            fn current(&self, key: TileKey) -> bool {
+                self.built(key)
+            }
+            fn bounds(&self, key: TileKey) -> (DVec3, f64) {
+                *self.0.borrow_mut().entry(key).or_default() += 1;
+                Terrain::bounds_between(key, (1_900.0, 2_150.0))
+            }
+        }
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        let [north, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let eye = DVec3::from(to_ecef(lat, lon, 2_450.0));
+        let camera = looking(eye, (north + down * 0.1).normalize().as_vec3(), -down.as_vec3());
+        let (pieces, mut chosen) = (Counted(Default::default()), Visit::default());
+        for root in roots() {
+            visit(&pieces, root, &camera, &mut chosen);
+        }
+        assert!(chosen.draws.len() > 60 && !chosen.builds.is_empty() && !chosen.waiting.is_empty());
+        let asked = pieces.0.into_inner();
+        assert_eq!(asked.values().max(), Some(&1), "of {} nodes", asked.len());
+    }
+
     /// Gate GF4 of docs/design/m8-ground-flash-mend.md: with only the nodes in use kept, a camera that
     /// flies, turns on the spot and looks round never draws a node that its children stood for the
     /// frame before, and no shadow cascade loses a node it went through.
@@ -1374,17 +1433,7 @@ mod tests {
             let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
             let forward = (north * heading.cos() + east * heading.sin() + down * 0.1).normalize().as_vec3();
             let sun = (-north * 0.9 - down * 0.4).normalize().as_vec3();
-            let right = forward.cross((-down).as_vec3()).normalize();
-            let up = right.cross(forward);
-            // Inward, off the four sides of a view 1.2 rad wide and 0.8 high.
-            let side =
-                |across: glam::Vec3, half: f32| (forward * half.sin() + across * half.cos()).extend(0.0);
-            let camera = Camera {
-                eye,
-                planes: [side(right, 0.6), side(-right, 0.6), side(up, 0.4), side(-up, 0.4)],
-                pixels_per_radian: 220.0,
-                horizon: Some((eye.length_squared() - OCCLUDER_RADIUS * OCCLUDER_RADIUS).sqrt()),
-            };
+            let camera = looking(eye, forward, -down.as_vec3());
             let mut chosen = Visit::default();
             for root in roots() {
                 visit(&stand, root, &camera, &mut chosen);
@@ -1541,6 +1590,67 @@ mod tests {
             assert_eq!((needed, room), (all, room_for(first, all)), "room for {first} at first");
             assert!(picture == roomy, "another picture with room for {first} at first");
         }
+    }
+
+    /// docs/design/m8-ground-pictures.md: a picture that arrives before its node is built is kept for it,
+    /// however many are wanted. A view that stands still asks for each once.
+    #[test]
+    fn a_view_that_stands_still_asks_for_no_picture_twice() {
+        use glam::camera::rh::{proj::directx::perspective_infinite_reverse, view::look_to_mat4};
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        use vfs_render::Capture;
+        use vfs_world::geoid::Geoid;
+        /// Fewer than the view wants.
+        const BUDGET: usize = 6;
+        let Some(mut capture) = Capture::for_test(8, 8) else { return };
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let surface =
+            SurfaceSnapshot::new(Arc::new(Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap()));
+        let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface)));
+        // A node or two a frame, so the pictures come long before the nodes they're for.
+        link.set_build_time(Duration::from_micros(20));
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        let [north, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        let forward = (north * 0.97 + down * 0.24).normalize().as_vec3();
+        let (fov_y, output) = (40f32.to_radians(), (160, 120));
+        let view = FrameView {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 400.0)),
+            view_proj: perspective_infinite_reverse(fov_y, 4.0 / 3.0, 0.1)
+                * look_to_mat4(glam::Vec3::ZERO, forward, -down.as_vec3()),
+            sun_ecef: -down.as_vec3(),
+            frame: 0,
+            viewport: output,
+            output,
+            fov_y,
+            cascades: None,
+            dt: 1.0 / 60.0,
+        };
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        capture.add_pass_with(|gpu, layout| {
+            let imagery = imagery::Imagery::made_up(gpu, BUDGET, asked.clone());
+            let mut terrain =
+                Terrain::with(gpu, layout, link.clone(), imagery, landcover::LandCover::offline(gpu));
+            let (mut quiet, mut waited) = (0, 0);
+            for _ in 0..5_000 {
+                terrain.prepare(gpu, &view);
+                gpu.queue.submit([]);
+                let [unbuilt, wanted, uploading, _] = link.pending_parts();
+                waited += usize::from(unbuilt > 0 && wanted == 0 && uploading == 0);
+                quiet = if link.pending() == 0 { quiet + 1 } else { 0 };
+                if quiet == 10 {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            assert_eq!(quiet, 10, "the view settles");
+            assert!(waited > 5, "nodes wait to be built with their pictures there, in {waited} frames");
+            Box::new(terrain)
+        });
+        let asked = asked.lock().unwrap();
+        let different: HashSet<TileKey> = asked.iter().copied().collect();
+        assert!(different.len() > 3 * BUDGET, "{} wanted", different.len());
+        assert_eq!(asked.len(), different.len(), "some were asked for again");
     }
 
     /// Codex's witness on 21ecf3d: ground sunward of the view and outside the camera's frustum
