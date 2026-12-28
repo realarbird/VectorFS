@@ -32,6 +32,8 @@ Each frame the ground is chosen twice: which pieces the camera draws, and which 
 
 **One file, `crates/vfs-terrain/src/lib.rs`:** two fields in `Mesh` (the centre of the bounds and the radius), filled in `build` by the same `bounds_between`; a map from piece to wide bounds, emptied when it passes 8,192 entries; and `bounds` and the two places with `ANY_HEIGHT` read them. The hashing of the maps stays as it is. It may be the next thing, and it's not in this plan.
 
+**Looking for out-of-date ground (row 3 of the list) isn't in it.** The lead asked for it here only if the same bookkeeping gave it. It doesn't: that search compares each built piece's tiles with the ones that are there now, and reads no bounds.
+
 ## Gates, fixed now
 
 | | What | Good if |
