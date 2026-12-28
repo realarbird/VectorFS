@@ -145,6 +145,22 @@ shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 2
 - **What the second guard costs:** with the throttle shut it's up to 151 ft lower after ten minutes than the first, by the average of five flights, as the nose goes down sooner. At two thirds and at level's throttle it's within 62 ft.
 - 45 of the 160 rows are the same with both guards.
 
+## As run on the final law, 28 December
+
+The second guard, on top of the lane at `5481b25d`. The sets come in as they're flown.
+
+**SO6 passes, 40 cases on each law.** Mean climb in the second minute, ft/min, over the five airs:
+
+| Flaps | 1,157 kg: law 3 / law 2 | 1,027 kg: law 3 / law 2 |
+| --- | --- | --- |
+| up | 529 to 533 / 529 to 533 | 519 to 522 / 520 to 523 |
+| 1st stop | 529 to 533 / 534 to 538 | 518 to 522 / 521 to 524 |
+| 2nd stop | 510 to 515 / 490 to 503 | 516 to 519 / 519 to 523 |
+| full | 393 to 407 / **lets go in all five** | 500 to 506 / 508 to 513 |
+
+- **At full weight with full flaps there's nothing of law 2's to hold it against.** The airplane can't climb at 500 ft/min there with all its power. Law 2 lets the airspeed go for it and lets go of the controls at 50 kt, in still air too. Law 3 climbs at 400 and never flies slower than 62.5 kt.
+- **My test had taken for granted that law 2 stays on, and failed on that.** It now asks of law 3 only that it stays on where law 2 doesn't, as SO8's words have it. SO6's words don't say it. I put that in after I had seen it, so it's for the lead to accept.
+
 ## The lead's answers
 
 1. **The gates?** *Right as they stand, with SO15 added.*
