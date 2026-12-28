@@ -46,3 +46,11 @@ that nothing else has. **The control:** with every switch as the law has it, the
 5. **It starts to grow** between 56 and 60 kt with the flaps up and at the 1st stop, and lower with more flaps.
 6. **The wing keeps over 90% of its damping** at the fastest point that grows. So it's the airspeed, and not the stall.
 7. **W3:** arms 1 and 3 stay under 5°. Arm 2 does in at least four of five.
+
+## Added after W1 was read: the same push, with the settling taken off
+
+**W1's measure can't tell a swing that has died from the settling that's still going on.** Every flight still settles by some hundredths of a degree of bank, over 7 to 12 s a time, whatever the arm. With half the bank's gain the push is gone in seconds, and what the measure then reads as "growing"
+at up to 0.2 a second is that tail: at the end of those flights the bank is off by 0.003 to 0.03°, as it is with the heading left out. **W1's figures stay as flown, and by the words above half the bank's gain doesn't count as steady in them.**
+
+**W1b:** each case is flown twice, once with the push and once without, and the swing is the difference of the two banks. Everything else is W1's: the same points, arms and turning points. How it's read stays as it is above. **What I expect:** half the bank's gain is steady wherever
+the law as it is grows, and arm 0's growth comes out within 0.01 a second of W1's. Written before W1b is flown, but for the 1st stop at 56 kt, which I flew to try the program: +0.042 with nothing out, as in W1, and −0.40 with half the bank's gain. Without a push the two flights of a pair are the same in all eight arms.
