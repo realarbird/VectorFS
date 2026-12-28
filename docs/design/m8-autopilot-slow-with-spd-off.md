@@ -159,7 +159,8 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 | full | 393 to 407 / **lets go in all five** | 500 to 506 / 508 to 513 |
 
 - **At full weight with full flaps there's nothing of law 2's to hold it against.** The airplane can't climb at 500 ft/min there with all its power. Law 2 lets the airspeed go for it and lets go of the controls at 50 kt, in still air too. Law 3 climbs at 400 and never flies slower than 62.5 kt.
-- **My test had taken for granted that law 2 stays on, and failed on that.** It now asks of law 3 only that it stays on where law 2 doesn't, as SO8's words have it. SO6's words don't say it. I put that in after I had seen it, so it's for the lead to accept.
+- **My test had taken for granted that law 2 stays on, and failed on that.** It now asks of law 3 only that it stays on where law 2 doesn't, as SO8's words have it. SO6's words don't say it, and I put it in after I had seen it. *The lead accepts it, 20:21 UTC.*
+- **Law 1, the one players have, told beside it as the lead asked:** in the same five flights it stays on, and climbs at 380 to 388 ft/min in the second minute, at 61.1 kt or more. So law 3 climbs a little better there than what players have today, and law 2 is the only one of the three that lets go.
 
 **SO7 passes, 40 of 40.** Three minutes at two thirds of level's throttle, then all of it:
 
@@ -180,7 +181,8 @@ It goes at most 15 ft past its altitude, of 100. In the last minute it's within 
 - **The time is missed in two of the 128,** both with seed 114650 at 1,157 kg with the flaps up, and both by a hair. I followed the heading in them.
   - From 65 kt, SPD off: 23.6 s against 16.8. A gust at 23.2 s takes law 3 to 2.004° off, and law 2 stays just inside.
   - From 60 kt, SPD on: law 3 is never "there to stay", since it's 2.001° off at 119.9 s of 120. After the first 16 s it's outside the 2° for 6.3 s in all. Law 2 is outside for 39 s, and swings by 5° to both sides.
-- **So it's recorded as failed, and I change no number.** What it takes for the light flights is the lead's to say.
+- **It's recorded as failed, and the lead accepts it as it is** (28 December, 20:21 UTC): still air passes, in the same gusts law 2 is over 1° too, and with the guard idle both laws fly the same. "So the gate measured the gusts." The two times missed are accepted with it.
+- **The line from now on, by the lead at the same time, and not for these flights:** if the law's code changes and SO8 is flown again, still air is judged as worded. In light turbulence law 3 may go at most 0.2° further past than law 2 in the same flight, and the times are told and not judged. The full test has that now.
 
 **SO15 passes, 120 of 120,** full flaps to up at once included. The slowest airspeed of five airs, kt, where 52 is the least allowed:
 

@@ -88,7 +88,9 @@ form where only their part has to be read. Its terms are in the table. **What it
 
 ### The count, 28 December
 
-**Every runway of OpenStreetMap's is read, once:** 66,934 records from 4,314 parts of the 16 files, 9.6 GB, in an hour and a quarter at the lowest priority. Only the runways are kept, not what lay around them. 64,174 are lines and 2,760 are areas, which I leave out. Sorted, the kept file's SHA-256 begins `c0bc18ad`.
+**Every runway of OpenStreetMap's is read, once:** 66,934 records from 4,314 parts of the 16 files, 9.6 GB, in an hour and a quarter at the lowest priority. Only the runways are kept, not what lay around them. 64,174 are lines and 2,760 are areas, which I leave out.
+
+**What's kept isn't in this repository, which is public.** Putting it there would publish it, and that's the user's to say. So that a second reading can be held against this one: the extract that `extract.py` makes, with the ends, numbers, widths and surfaces of the 64,174, is 4,176,873 bytes, 1.7 MB packed, and its SHA-256 is `6c33a895e013ae88132c11370dfa97a6d894527803baf588882630aa5e967b8c`.
 
 **Rules 2 and 3 on all 16,934 of ours, with no picture looked at yet** (`count.py`, `count.txt`):
 
