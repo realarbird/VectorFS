@@ -20,6 +20,8 @@ swings by up to 19° either way and it lets go in 4 of 5 where law 1 doesn't in 
 | LOW SPD's sign | Lights by law 2's guard | Never lights: law 1 has no guard | Not there |
 | A recording made on law 2 | Replays on it | The same. Flown on from there it stays on it | Refused |
 
+**A line that reaches a flight on law 1 is refused** before the tick, with a notice. Today the tick itself would fail. *(Added at 03:00 UTC, still before any code.)*
+
 **What the developer view says for NAV** becomes "not on this altitude hold yet" in place of "this flight keeps the older altitude hold", which only made sense for a flight taken over from an old recording.
 
 ## Gates (frozen before code)
@@ -27,12 +29,12 @@ swings by up to 19° either way and it lets go in 4 of 5 where law 1 doesn't in 
 | Gate | What | Limit |
 | --- | --- | --- |
 | **PL1** | A flight started as the window starts it, with ALT, VS and HDG pressed | On law 1. Its recording names no law, and it's law 1's flight to the bit |
-| **PL2** | NAV and APR pressed on it, with a localizer heard | Refused with the words above. Nothing asked of the autopilot. The sign isn't lit at 55 kt with a climb asked for |
+| **PL2** | NAV and APR pressed on it, with a localizer heard | Refused with the words above. Nothing asked of the autopilot. The sign isn't lit at 55 kt with a climb asked for. A line sent to the flight straight is refused with a notice, and the flight goes on: the simulation's tick would fail on it |
 | **PL3** | A recording made on law 2 | Replays to the bit on law 2, flown on from there it stays on it, and it isn't called older. The next flight is on law 1 |
 | **PL4** | The tests of NAV, APR and the sign | All still there and run on law 2: no test fewer than on `fe8dbdd3` |
 | **PL5** | The constant set to law 2 | Every test passes but PL1's, PL2's and the clause of PL3 on the next flight. So one line brings it back |
 | **PL6** | Full verify and cross-check | Clean |
 
-**Planted bugs, each to be caught:** flights started on law 2; the next flight after a replay kept on law 2; NAV offered on law 1; a law 2 flight called older; the sign lit on law 1.
+**Planted bugs, each to be caught:** flights started on law 2; the next flight after a replay kept on law 2; NAV offered on law 1; a law 2 flight called older; the sign lit on law 1; a line let through to law 1.
 
 **Review:** a Claude chat. It's in the app only, and no flight model changes.
