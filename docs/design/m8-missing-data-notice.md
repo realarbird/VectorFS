@@ -17,6 +17,9 @@ the colors and the place that Antigravity's UI already has for the taxiways' not
 
 In full screen there's no title at all.
 
+**The taxiways' notice hardly shows either.** Found at 00:25 UTC while writing this. The in-flight screen hides when the pointer has been still for 2.5 s. `UiOverlay`, which the captures use, keeps drawing when there's a notice. The window's own
+`UiOverlayState::is_active_screen_visible` doesn't look for one. So in the window that notice is there only while the pointer moves.
+
 ## The change
 
 1. **`DataStatus::notice(waiting) -> Option<String>`** (vfs-app) makes the words. `waiting` is `Start`, `Ahead` or `No`. The first row that fits:
@@ -32,7 +35,9 @@ In full screen there's no title at all.
    No tile counts and no error text: those stay in the log and the developer view.
 2. **`Start`** is a flight still held for its start, with the ground under it not there. With that ground there, as at Jackson Hole from the seed, the start goes on after 15 s whatever else is missing, so it's `No`. **`Ahead`** is a flight that isn't held, whose snapshot is paused with `PauseReason::TerrainUnavailable`. Another pause isn't this notice's.
 3. **The UI** keeps the taxiways' notice as it is, and draws this one in the same box style, over it when both are there. `set_data_notice` beside `set_pavement_notice`. In flight only, as that one.
-4. **The times** are `DataStatus`'s: missing after 10 s without a break, back after 5 s. So a slow answer never shows.
+4. **How long each stays** (added 00:25 UTC, before that code): the two words for a flight that waits stay as long as it waits. The list and the taxiways' notice show for 20 s from when they come or change, and after that only with the toolbar, so a flight without satellite pictures
+   isn't flown behind a box. Both screens' copies follow this one rule.
+5. **The times** are `DataStatus`'s: missing after 10 s without a break, back after 5 s. So a slow answer never shows.
 
 Not in it: the weather sheet's own "METAR offline" line, the first launch's fixed note, any button, any sound, the words in the title and the taxiways' words.
 
@@ -41,13 +46,14 @@ Not in it: the weather sheet's own "METAR offline" line, the first launch's fixe
 - **MN1, the words:** a test holds each row's text to the letter, each source alone, all four, and nothing missing (no notice).
 - **MN2, the times:** from made-up times: nothing at 9.9 s, there at 10.0 s, still there 4.9 s after the last failure, gone at 5.0 s. The pause's own words come at 1.0 s and not at 0.9 s, and go with the pause at once.
 - **MN3, only then:** a held start whose ground is there gives no `Start`; a flight held by the player, one that crashed and one paused by a solve that failed give no `Ahead`. The pause menu and the other screens draw as today.
-- **MN4, nothing changes without it:** with no data notice, the in-flight screen's drawing is the same as before, with and without the taxiways' notice.
+- **MN4, nothing changes without it:** with no data notice, the in-flight screen's drawing is the same as before, and so is the taxiways' notice while the toolbar is there.
 - **MN5, it fits:** at 1280 × 720, 1920 × 1080 and 3024 × 1964, at scale 1 and 2, the longest words of both notices stay inside the window, over each other without touching, and clear of the credits at the bottom left.
 - **MN6, no cost:** over 1,000 frames with the same notice the screen is redrawn once.
 - **MN7, in the real window, with no network** (`unshare -n`, Xvfb, an empty cache): at Denver the start's words come within 20 s of the window opening and stay. At Jackson Hole with the seed the flight starts, and the list names what isn't there. A picture of each for the user.
+- **MN9, it's seen and it goes:** in the window's own state, with the pointer still: the taxiways' notice and the list are drawn at 19.9 s and not at 20.1 s, and come back with the toolbar. The words for a flight that waits are still drawn after 600 s. A changed list starts its 20 s again.
 - **MN8:** the full verify and the cross-check.
 
-**Planted bugs, each to be caught:** `Ahead` for any pause (MN3); the notice kept after the source is back (MN2); the two boxes on the same place (MN5); the setter marking the screen on every call (MN6).
+**Planted bugs, each to be caught:** `Ahead` for any pause (MN3); the notice kept after the source is back (MN2); the two boxes on the same place (MN5); the setter marking the screen on every call (MN6); the window's state without the notice's rule, as it is today (MN9).
 
 ## Review
 
