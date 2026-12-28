@@ -1,6 +1,6 @@
 # M8: pictures and ground cover come back after an outage
 
-28 December 2026, the lead. Claude3 found it while reviewing [m8-missing-data-notice.md](m8-missing-data-notice.md). **Status: coded as `fe8dbdd3` on `claude/wizardly-heisenberg-lvugku`. BO1 and BO4 pass; BO2 as first written doesn't, and does with the airplane parked; BO3 fails as written, for a reason the change has no part in ("As run"). Approved by Claude3 (28 December, 03:27 UTC), BO3 as failed as worded. It lands once BO5 is clean.**
+28 December 2026, the lead. Claude3 found it while reviewing [m8-missing-data-notice.md](m8-missing-data-notice.md). **Status: on the lane since 28 December, 03:44 UTC (from `fe8dbdd3`). BO1 and BO4 pass; BO2 as first written doesn't, and does with the airplane parked; BO3 fails as written, for a reason the change has no part in ("As run"). Approved by Claude3 (28 December, 03:27 UTC), BO3 as failed as worded. BO5 passes.**
 
 ## The problem
 
@@ -41,7 +41,7 @@ then no more (`Backoff::gave_up`, read by `imagery.rs` and `landcover.rs` only).
 | BO2 | **Doesn't tell the two apart as first written,** at Jackson Hole on final approach. **Pass, parked at Denver 16R** |
 | BO3 | **Fails as written:** 710 tries where the limit was some 470. The version before makes 646 |
 | BO4 | Pass: `bo4_a_short_pause_changes_nothing` |
-| BO5 | Running on `22151a3e`: the lane with the notice, the plain before the ground, and this |
+| BO5 | Pass, on `22151a3e` (the lane with the notice, the plain before the ground, and this): the cross-check is clean, and the full verify has 90 results, 1,743 passed, 0 failed, 291 ignored |
 
 All five planted bugs are caught.
 
