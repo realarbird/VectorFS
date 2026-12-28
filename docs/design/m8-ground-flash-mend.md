@@ -152,7 +152,7 @@ One of the first commit's warm flights at Jackson Hole also had a camera fall of
 
 **GF5, the pictures:** the same bytes with both commits, as with the first. **GF3 and GF4 hold,** and GF4's test is now the stricter one: no piece falls back for any reason. The crate's tests: 44 pass. Clippy and the format are clean. The planted bug of rule 4, a piece out of sight that may be missing, is caught (`planted-2.txt`), and so are the eight others again.
 
-**Not done by me:** the whole `verify` and the corpus on this commit.
+**Not done by me:** the whole `verify` and the corpus on this commit. *The lead, 28 December: both done on `73df2399`. Cross-check clean, full verify 90 results, 1,766 passed, 0 failed, 301 ignored, the corpus unchanged. Approved, and on the lane since 22:25 UTC. Read for it: all four pieces are marked as used in the frame that replaces the one above them, and `let_go` takes nothing used in the last two frames, so none can be missing in the next. A piece can fail to build only for an impossible address, which `children` never gives, so nothing holds the one above back for good.*
 
 ## At the size of a full screen (28 December)
 

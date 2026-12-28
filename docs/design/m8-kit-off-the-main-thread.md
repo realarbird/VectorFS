@@ -1,6 +1,6 @@
 # Jackson Hole's own buildings, put on their ground by another thread
 
-28 December 2026, Claude2. **Plan, approved by the lead (21:50 UTC) with two additions, marked below. Being coded; it lands after the ground's limits (`m8-ground-full-screen.md`).** The lead asked for it after `m8-first-minutes.md`, row 2. Two rules came with it: the result may come late, but never for ground that has changed since. And no coarser sampling, since that moves buildings.
+28 December 2026, Claude2. **Plan, approved by the lead (21:46 UTC) with two additions, marked below. Being coded; it lands after the ground's limits (`m8-ground-full-screen.md`).** The lead asked for it after `m8-first-minutes.md`, row 2. Two rules came with it: the result may come late, but never for ground that has changed since. And no coarser sampling, since that moves buildings.
 
 **What a player gets:** no pause of a tenth of a second when ground arrives under the airport. Nothing looks different.
 
