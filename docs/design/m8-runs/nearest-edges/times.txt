@@ -1,0 +1,124 @@
+== before 04:32:10
+test pavement::tests::what_a_layout_s_coming_costs ... KJFK: the plan without paint and lights 17.7 ms; 916287 points placed; 165 taxiways, 19 aprons, the largest of 244 corners
+KJFK: 30 tiles; the others offered 17.3 ms, the last one with the making 3.5; the layout read 1.0, the taxiways' plan 126.8, laid on the ground 1.0; a tile dropped 0.116 each
+  zoom 13: 9 nodes, 0.86 ms each, the worst 1.88; without the layout 0.30
+  zoom 14: 9 nodes, 2.19 ms each, the worst 5.63; without the layout 0.32
+  zoom 15: 25 nodes, 2.98 ms each, the worst 10.89; without the layout 0.33
+  zoom 16: 81 nodes, 3.56 ms each, the worst 14.33; without the layout 0.33
+  zoom 17: 289 nodes, 3.80 ms each, the worst 14.46; without the layout 0.33
+EHAM: the plan without paint and lights 15.8 ms; 832912 points placed; 487 taxiways, 45 aprons, the largest of 76 corners
+EHAM: 63 tiles; the others offered 22.5 ms, the last one with the making 8.0; the layout read 2.2, the taxiways' plan 164.4, laid on the ground 2.2; a tile dropped 0.128 each
+  zoom 13: 9 nodes, 0.65 ms each, the worst 2.57; without the layout 0.35
+  zoom 14: 9 nodes, 0.88 ms each, the worst 2.33; without the layout 0.35
+  zoom 15: 25 nodes, 1.08 ms each, the worst 4.88; without the layout 0.36
+  zoom 16: 81 nodes, 1.25 ms each, the worst 5.98; without the layout 0.36
+  zoom 17: 289 nodes, 1.14 ms each, the worst 6.26; without the layout 0.36
+KLGA: the plan without paint and lights 3.8 ms; 192647 points placed; 110 taxiways, 11 aprons, the largest of 58 corners
+KLGA: 16 tiles; the others offered 10.4 ms, the last one with the making 1.9; the layout read 0.5, the taxiways' plan 14.7, laid on the ground 0.5; a tile dropped 0.149 each
+  zoom 13: 9 nodes, 0.32 ms each, the worst 0.43; without the layout 0.29
+  zoom 14: 9 nodes, 0.42 ms each, the worst 0.84; without the layout 0.29
+  zoom 15: 25 nodes, 0.48 ms each, the worst 1.98; without the layout 0.30
+  zoom 16: 81 nodes, 0.52 ms each, the worst 2.48; without the layout 0.30
+  zoom 17: 289 nodes, 0.54 ms each, the worst 3.13; without the layout 0.30
+N07: its tiles aren't all in the folder
+ok
+test pavement::tests::what_a_piece_costs_at_jackson_hole ... KJAC zoom 13: 9 nodes, 0.312 ms each, the worst 0.460
+KJAC zoom 14: 9 nodes, 0.376 ms each, the worst 0.953
+KJAC zoom 15: 25 nodes, 0.420 ms each, the worst 1.862
+KJAC zoom 16: 81 nodes, 0.459 ms each, the worst 2.748
+KJAC zoom 17: 289 nodes, 0.482 ms each, the worst 3.614
+ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 269 filtered out; finished in 13.85s
+== after 04:32:23
+test pavement::tests::what_a_layout_s_coming_costs ... KJFK: the plan without paint and lights 17.5 ms; 916287 points placed; 165 taxiways, 19 aprons, the largest of 244 corners
+KJFK: 30 tiles; the others offered 17.4 ms, the last one with the making 3.4; the layout read 1.0, the taxiways' plan 24.8, laid on the ground 1.0; a tile dropped 0.123 each
+  zoom 13: 9 nodes, 0.39 ms each, the worst 0.56; without the layout 0.31
+  zoom 14: 9 nodes, 0.59 ms each, the worst 1.04; without the layout 0.32
+  zoom 15: 25 nodes, 0.67 ms each, the worst 1.28; without the layout 0.33
+  zoom 16: 81 nodes, 0.72 ms each, the worst 1.42; without the layout 0.33
+  zoom 17: 289 nodes, 0.72 ms each, the worst 1.71; without the layout 0.34
+EHAM: the plan without paint and lights 15.3 ms; 832912 points placed; 487 taxiways, 45 aprons, the largest of 76 corners
+EHAM: 63 tiles; the others offered 22.3 ms, the last one with the making 7.9; the layout read 2.2, the taxiways' plan 24.7, laid on the ground 2.2; a tile dropped 0.122 each
+  zoom 13: 9 nodes, 0.43 ms each, the worst 0.86; without the layout 0.35
+  zoom 14: 9 nodes, 0.51 ms each, the worst 0.86; without the layout 0.35
+  zoom 15: 25 nodes, 0.58 ms each, the worst 1.25; without the layout 0.35
+  zoom 16: 81 nodes, 0.62 ms each, the worst 1.35; without the layout 0.36
+  zoom 17: 289 nodes, 0.61 ms each, the worst 1.58; without the layout 0.36
+KLGA: the plan without paint and lights 3.7 ms; 192647 points placed; 110 taxiways, 11 aprons, the largest of 58 corners
+KLGA: 16 tiles; the others offered 10.2 ms, the last one with the making 1.9; the layout read 0.5, the taxiways' plan 5.5, laid on the ground 0.5; a tile dropped 0.136 each
+  zoom 13: 9 nodes, 0.30 ms each, the worst 0.35; without the layout 0.29
+  zoom 14: 9 nodes, 0.35 ms each, the worst 0.52; without the layout 0.29
+  zoom 15: 25 nodes, 0.38 ms each, the worst 0.97; without the layout 0.30
+  zoom 16: 81 nodes, 0.39 ms each, the worst 1.07; without the layout 0.30
+  zoom 17: 289 nodes, 0.40 ms each, the worst 1.24; without the layout 0.30
+N07: its tiles aren't all in the folder
+ok
+test pavement::tests::what_a_piece_costs_at_jackson_hole ... KJAC zoom 13: 9 nodes, 0.291 ms each, the worst 0.319
+KJAC zoom 14: 9 nodes, 0.305 ms each, the worst 0.413
+KJAC zoom 15: 25 nodes, 0.313 ms each, the worst 0.539
+KJAC zoom 16: 81 nodes, 0.319 ms each, the worst 0.684
+KJAC zoom 17: 289 nodes, 0.323 ms each, the worst 0.948
+ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 269 filtered out; finished in 7.09s
+== before 04:32:30
+test pavement::tests::what_a_layout_s_coming_costs ... KJFK: the plan without paint and lights 17.4 ms; 916287 points placed; 165 taxiways, 19 aprons, the largest of 244 corners
+KJFK: 30 tiles; the others offered 17.4 ms, the last one with the making 3.4; the layout read 1.0, the taxiways' plan 126.4, laid on the ground 1.0; a tile dropped 0.121 each
+  zoom 13: 9 nodes, 0.86 ms each, the worst 1.88; without the layout 0.30
+  zoom 14: 9 nodes, 2.19 ms each, the worst 5.63; without the layout 0.32
+  zoom 15: 25 nodes, 2.98 ms each, the worst 10.90; without the layout 0.33
+  zoom 16: 81 nodes, 3.56 ms each, the worst 14.32; without the layout 0.33
+  zoom 17: 289 nodes, 3.80 ms each, the worst 14.49; without the layout 0.33
+EHAM: the plan without paint and lights 15.6 ms; 832912 points placed; 487 taxiways, 45 aprons, the largest of 76 corners
+EHAM: 63 tiles; the others offered 22.2 ms, the last one with the making 7.9; the layout read 2.1, the taxiways' plan 163.6, laid on the ground 2.1; a tile dropped 0.120 each
+  zoom 13: 9 nodes, 0.65 ms each, the worst 2.57; without the layout 0.35
+  zoom 14: 9 nodes, 0.87 ms each, the worst 2.34; without the layout 0.35
+  zoom 15: 25 nodes, 1.08 ms each, the worst 4.88; without the layout 0.35
+  zoom 16: 81 nodes, 1.24 ms each, the worst 5.96; without the layout 0.35
+  zoom 17: 289 nodes, 1.13 ms each, the worst 6.24; without the layout 0.36
+KLGA: the plan without paint and lights 3.7 ms; 192647 points placed; 110 taxiways, 11 aprons, the largest of 58 corners
+KLGA: 16 tiles; the others offered 10.1 ms, the last one with the making 1.9; the layout read 0.5, the taxiways' plan 14.6, laid on the ground 0.5; a tile dropped 0.147 each
+  zoom 13: 9 nodes, 0.32 ms each, the worst 0.43; without the layout 0.29
+  zoom 14: 9 nodes, 0.41 ms each, the worst 0.84; without the layout 0.29
+  zoom 15: 25 nodes, 0.48 ms each, the worst 1.98; without the layout 0.30
+  zoom 16: 81 nodes, 0.52 ms each, the worst 2.47; without the layout 0.30
+  zoom 17: 289 nodes, 0.54 ms each, the worst 3.12; without the layout 0.30
+N07: its tiles aren't all in the folder
+ok
+test pavement::tests::what_a_piece_costs_at_jackson_hole ... KJAC zoom 13: 9 nodes, 0.313 ms each, the worst 0.461
+KJAC zoom 14: 9 nodes, 0.376 ms each, the worst 0.949
+KJAC zoom 15: 25 nodes, 0.421 ms each, the worst 1.874
+KJAC zoom 16: 81 nodes, 0.458 ms each, the worst 2.746
+KJAC zoom 17: 289 nodes, 0.482 ms each, the worst 3.614
+ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 269 filtered out; finished in 13.81s
+== after 04:32:44
+test pavement::tests::what_a_layout_s_coming_costs ... KJFK: the plan without paint and lights 17.5 ms; 916287 points placed; 165 taxiways, 19 aprons, the largest of 244 corners
+KJFK: 30 tiles; the others offered 17.5 ms, the last one with the making 3.4; the layout read 1.0, the taxiways' plan 24.8, laid on the ground 1.1; a tile dropped 0.125 each
+  zoom 13: 9 nodes, 0.39 ms each, the worst 0.56; without the layout 0.31
+  zoom 14: 9 nodes, 0.59 ms each, the worst 1.04; without the layout 0.32
+  zoom 15: 25 nodes, 0.67 ms each, the worst 1.27; without the layout 0.33
+  zoom 16: 81 nodes, 0.72 ms each, the worst 1.41; without the layout 0.34
+  zoom 17: 289 nodes, 0.72 ms each, the worst 1.71; without the layout 0.34
+EHAM: the plan without paint and lights 15.6 ms; 832912 points placed; 487 taxiways, 45 aprons, the largest of 76 corners
+EHAM: 63 tiles; the others offered 22.4 ms, the last one with the making 7.9; the layout read 2.2, the taxiways' plan 25.3, laid on the ground 2.2; a tile dropped 0.121 each
+  zoom 13: 9 nodes, 0.43 ms each, the worst 0.87; without the layout 0.35
+  zoom 14: 9 nodes, 0.52 ms each, the worst 0.87; without the layout 0.35
+  zoom 15: 25 nodes, 0.58 ms each, the worst 1.25; without the layout 0.36
+  zoom 16: 81 nodes, 0.62 ms each, the worst 1.34; without the layout 0.36
+  zoom 17: 289 nodes, 0.61 ms each, the worst 1.59; without the layout 0.36
+KLGA: the plan without paint and lights 3.8 ms; 192647 points placed; 110 taxiways, 11 aprons, the largest of 58 corners
+KLGA: 16 tiles; the others offered 10.2 ms, the last one with the making 1.9; the layout read 0.5, the taxiways' plan 5.6, laid on the ground 0.5; a tile dropped 0.141 each
+  zoom 13: 9 nodes, 0.31 ms each, the worst 0.35; without the layout 0.29
+  zoom 14: 9 nodes, 0.35 ms each, the worst 0.54; without the layout 0.29
+  zoom 15: 25 nodes, 0.38 ms each, the worst 0.97; without the layout 0.30
+  zoom 16: 81 nodes, 0.39 ms each, the worst 1.07; without the layout 0.30
+  zoom 17: 289 nodes, 0.40 ms each, the worst 1.23; without the layout 0.30
+N07: its tiles aren't all in the folder
+ok
+test pavement::tests::what_a_piece_costs_at_jackson_hole ... KJAC zoom 13: 9 nodes, 0.292 ms each, the worst 0.320
+KJAC zoom 14: 9 nodes, 0.304 ms each, the worst 0.412
+KJAC zoom 15: 25 nodes, 0.314 ms each, the worst 0.542
+KJAC zoom 16: 81 nodes, 0.320 ms each, the worst 0.698
+KJAC zoom 17: 289 nodes, 0.323 ms each, the worst 0.962
+ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 269 filtered out; finished in 7.11s

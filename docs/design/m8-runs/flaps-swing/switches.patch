@@ -1,0 +1,40 @@
+diff --git a/crates/vfs-sim/src/autopilot.rs b/crates/vfs-sim/src/autopilot.rs
+index e3f7ab9c..02b0863a 100644
+--- a/crates/vfs-sim/src/autopilot.rs
++++ b/crates/vfs-sim/src/autopilot.rs
+@@ -57,6 +57,10 @@ impl PID {
+         out
+     }
+ }
++thread_local! {
++    /// Scratch only: the heading's, the bank's, the sideslip's and the yaw rate's gains, times these.
++    pub static SHARES: std::cell::Cell<[f64; 4]> = const { std::cell::Cell::new([1.0; 4]) };
++}
+ /// The heading hold's gain on the bank's error.
+ const BANK_GAIN: f64 = 2.5;
+ /// With the strip group: the airplane's own yaw and roll swing grows under 70 kt with the whole of it
+@@ -262,20 +266,21 @@ impl Autopilot {
+             self.reset();
+             return Ok(*input);
+         }
++        let [heading_share, bank_share, slip_share, yaw_share] = SHARES.with(std::cell::Cell::get);
+         let mut output = *input;
+         let followed = command.guide.map(|guide| guide::follow(&guide, s));
+         if command.heading_hold || followed.is_some() {
+             let bank = match followed {
+                 Some(followed) => followed.bank,
+                 None => clamp(
+-                    wrap_pi((command.heading - s.heading) * DEG) * heading_gain(strips, s.ias),
++                    wrap_pi((command.heading - s.heading) * DEG) * (heading_gain(strips, s.ias) * heading_share),
+                     -25.0 * DEG,
+                     25.0 * DEG,
+                 ),
+             };
+-            let roll = self.roll.update_with_gain(bank_gain(strips), bank - s.roll, dt, 0.0);
++            let roll = self.roll.update_with_gain(bank_gain(strips) * bank_share, bank - s.roll, dt, 0.0);
+             output.aileron = clamp(reference.aileron + roll, -1.0, 1.0);
+-            output.rudder = clamp(reference.rudder + 2.5 * s.beta - 0.6 * s.yaw_rate, -1.0, 1.0);
++            output.rudder = clamp(reference.rudder + 2.5 * slip_share * s.beta - 0.6 * yaw_share * s.yaw_rate, -1.0, 1.0);
+         }
+         let slope = followed.and_then(|followed| followed.climb);
+         if command.vertical_mode != VerticalMode::Off || slope.is_some() {

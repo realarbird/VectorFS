@@ -13,6 +13,16 @@
       "restore_default": true
     },
     {
+      "name": "vectorfs-shared-models-r1.tar.gz",
+      "bytes": 121518,
+      "sha256": "220041262375ae8e198757c1ab746c118c777655b7b03ea9849664c20077077e",
+      "files": 6,
+      "uncompressed_bytes": 460544,
+      "kind": "assets",
+      "manifest": "shared-models",
+      "restore_default": true
+    },
+    {
       "name": "vectorfs-review-evidence.tar.gz",
       "bytes": 354686075,
       "sha256": "a510c3609ba2a8d0695c1d11828d0b235e480fa00fc16a395dbf09737ba92cf7",

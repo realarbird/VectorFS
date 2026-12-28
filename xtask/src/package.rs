@@ -791,6 +791,11 @@ mod tests {
             let (file, was) = (assets.join(path), fs::read(assets.join(path)).unwrap());
             fs::write(&file, "changed").unwrap();
             assert!(check().unwrap_err().contains(path));
+            // Of the same length too, which only its hash tells.
+            let mut other = was.clone();
+            other[0] ^= 1;
+            fs::write(&file, other).unwrap();
+            assert!(check().unwrap_err().contains(path));
             fs::remove_file(&file).unwrap();
             assert!(check().unwrap_err().contains(path));
             fs::write(&file, was).unwrap();

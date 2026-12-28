@@ -1,0 +1,6 @@
+flaps	throttle	bank	air	ends	strays at, s	grows	most off, deg	rms 300-450 s	rms 450-600 s	last minute's span, deg	slowest, kt	most angle, deg	last kt	last ft	level throttle	most off by the minute from the second on
+1	two thirds	level	still	stays	121	-	20.3	12.65	12.36	31.5	55.7	11.2	57.4	-1474	0.54	4.7 20.3 19.4 18.7 18.3 18.0 17.8 17.7 17.5
+1	two thirds	level	172	lets go at 67 s, 57.1 kt, 11.6 deg, stall 0.82, bank -13.3	60	-	22.1	NaN	NaN	37.7	53.9	12.3	57.1	1744	0.54	22.1
+1	two thirds	level	114650	lets go at 54 s, 54.6 kt, 11.9 deg, stall 0.82, bank -8.8	-	-	0.0	NaN	NaN	-inf	53.9	11.9	54.6	1820	0.54	0.0
+1	two thirds	level	3123124719	lets go at 68 s, 54.8 kt, 11.9 deg, stall 0.81, bank -3.7	60	-	17.1	NaN	NaN	30.0	53.9	11.9	54.8	1757	0.54	17.1
+1	two thirds	level	3190065193	lets go at 60 s, 54.7 kt, 11.7 deg, stall 0.82, bank -14.3	-	-	0.0	NaN	NaN	-inf	53.9	11.9	54.7	1789	0.54	0.0

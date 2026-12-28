@@ -58,7 +58,8 @@ def restore(archive, expected_sha, destination, label):
             manifest_target = stage / "manifests" / (label + ".json")
             manifest_target.parent.mkdir(parents=True, exist_ok=True)
             manifest.rename(manifest_target)
-            files = sorted(p for p in stage.rglob("*") if p.is_file())
+            # The manifest last: where it is, all it lists has been restored.
+            files = sorted((p for p in stage.rglob("*") if p.is_file()), key=lambda p: (p == manifest_target, p))
             # Preflight everything before publishing any restored file. Never follow
             # existing symlink parents, or overwrite changed cloud-authored work.
             for source in files:

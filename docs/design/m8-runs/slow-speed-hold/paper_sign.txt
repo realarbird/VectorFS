@@ -1,0 +1,39 @@
+SPD aims for a faster speed than chosen, ten minutes from trim: the most changes, and lit
+  flaps 0, turbulence 0.33, 58 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 1, 100%)
+  flaps 0, turbulence 0.33, 60 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 1, 100%)
+  flaps 0, turbulence 0.33, 61 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 136, 61%)
+  flaps 0, turbulence 0.33, 61.5 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 132, 37%)
+  flaps 0, turbulence 0.33, 62 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 0, turbulence 0.33, 62.5 kt: 0, 0%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 0, turbulence 0.33, 63 kt: 0, 0%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 0, turbulence 0.33, 65 kt: 0, 0%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 0, turbulence 0.67, 60 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 1, 100%)
+  flaps 0, turbulence 0.67, 61 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 72, 86%)
+  flaps 0, turbulence 0.67, 62 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 134, 44%)
+  flaps 0, turbulence 0.67, 63 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 0, turbulence 0.67, 64 kt: 0, 0%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 0, turbulence 0.67, 65 kt: 0, 0%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 3, turbulence 0.33, 57 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 1, 100%)
+  flaps 3, turbulence 0.33, 58 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 1, 100%)
+  flaps 3, turbulence 0.33, 59 kt: 1, 100%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 3, turbulence 0.33, 60 kt: 0, 0%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 3, turbulence 0.33, 61 kt: 0, 0%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+  flaps 3, turbulence 0.33, 65 kt: 0, 0%   (over 1 kt, and out after 2 s, as first planned: 0, 0%)
+
+The guard has taken half: no power left, five minutes at 60 kt
+  1,157 kg, flaps 0: 1 change, lit 100% of the time after a minute at least
+  1,157 kg, flaps 1: 1 change, lit 100% of the time after a minute at least
+  1,157 kg, flaps 2: 1 change, lit 100% of the time after a minute at least
+  1,157 kg, flaps 3: 1 change, lit 100% of the time after a minute at least
+  1,027 kg, flaps 0: 1 change, lit 100% of the time after a minute at least
+  1,027 kg, flaps 1: 1 change, lit 100% of the time after a minute at least
+  1,027 kg, flaps 2: 1 change, lit 100% of the time after a minute at least
+  1,027 kg, flaps 3: 1 change, lit 100% of the time after a minute at least
+
+The same where a climb at 300 ft/min has power in hand
+  flaps 0, 60 kt: 2 changes, lit 83% at most
+  flaps 0, 62 kt: 2 changes, lit 8% at most
+  flaps 0, 65 kt: 0 changes, lit 0% at most
+  flaps 3, 60 kt: 1 changes, lit 100% at most
+  flaps 3, 62 kt: 0 changes, lit 0% at most
+  flaps 3, 65 kt: 0 changes, lit 0% at most

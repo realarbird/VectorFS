@@ -9,6 +9,7 @@ pub mod catalogue;
 pub mod clouds;
 mod columns;
 pub mod dress;
+pub mod dry_ground;
 pub mod error;
 pub mod geoid;
 pub mod landcover;

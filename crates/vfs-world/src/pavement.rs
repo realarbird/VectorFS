@@ -28,11 +28,13 @@ const SHOULDER_KNEE: f64 = 0.25;
 /// `(1 - SHOULDER_KNEE) * BANK_GRADE * (SHOULDER_REACH - SHOULDER_START / 2)`, about 2.85 m, take a
 /// steeper grade so as to meet the DEM within it.
 const SHOULDER_REACH: f64 = 80.0;
+mod edges;
 #[cfg(test)]
 mod gates;
 mod generate;
 #[cfg(test)]
 mod touches;
+use edges::Line;
 pub use generate::{GeneratedPavement, GenerationReport, area, generate};
 
 /// Whether `airport` has a bake (KJAC). An airport with one keeps it; the generator runs only for
@@ -179,8 +181,8 @@ impl Bounds {
 }
 #[derive(Debug)]
 enum Shape {
-    Corridor { points: Vec<Point>, radius: f64, bounds: Bounds },
-    Polygon { rings: Vec<Vec<Point>>, bounds: Bounds },
+    Corridor { line: Line, radius: f64, bounds: Bounds },
+    Polygon { rings: Vec<Line>, bounds: Bounds },
 }
 fn segment_distance(p: Point, a: Point, b: Point) -> f64 {
     let (x, y) = (b[0] - a[0], b[1] - a[1]);
@@ -298,23 +300,26 @@ impl Shape {
         *bounds
     }
     /// The signed distance within the shape's bounds, which hold every point the shoulder reaches.
+    /// The reference for `within` and `on`, which measure only the edges that can matter.
+    #[cfg_attr(not(test), allow(dead_code))]
     fn distance(&self, p: Point) -> Option<f64> {
         self.bounds().contains(p).then(|| self.signed_distance(p))
     }
     /// The signed distance to the shape's edge, negative on it, wherever `p` lies.
     fn signed_distance(&self, p: Point) -> f64 {
         match self {
-            Self::Corridor { points, radius, .. } => points
+            Self::Corridor { line, radius, .. } => line
+                .points
                 .windows(2)
                 .map(|e| segment_distance(p, e[0], e[1]) - radius)
                 .fold(f64::INFINITY, f64::min),
             Self::Polygon { rings, .. } => {
                 let distance = rings
                     .iter()
-                    .flat_map(|r| r.windows(2))
+                    .flat_map(|r| r.points.windows(2))
                     .map(|e| segment_distance(p, e[0], e[1]))
                     .fold(f64::INFINITY, f64::min);
-                let paved = inside(p, &rings[0]) && !rings[1..].iter().any(|r| inside(p, r));
+                let paved = inside(p, &rings[0].points) && !rings[1..].iter().any(|r| inside(p, &r.points));
                 if paved { -distance } else { distance }
             }
         }
@@ -475,7 +480,8 @@ pub(crate) struct Pavement {
     plane: Heights,
     index: Index,
 }
-/// Which shapes a query visits: the index's cell for the point, or every shape.
+/// What a query measures: the shapes of the index's cell and the edges that can matter, or every edge
+/// of every shape, the reference for the gates that neither changes a bit.
 #[derive(Clone, Copy, Debug)]
 enum Scan {
     Index,
@@ -551,7 +557,7 @@ impl PavementLayout {
     /// Whether the point is on taxiway or apron pavement: the footprint that also carries the
     /// paved friction class.
     pub fn paved(&self, lat: f64, lon: f64) -> bool {
-        self.pavement.distance(lat, lon).is_some_and(|d| d <= 0.0)
+        self.pavement.paved(lat, lon)
     }
 }
 
@@ -748,7 +754,7 @@ impl Pavement {
                     }
                     let radius = width_m / 2.0;
                     let bounds = Bounds::of(points.iter().copied(), radius + SHOULDER_REACH);
-                    Shape::Corridor { points, radius, bounds }
+                    Shape::Corridor { line: Line::new(points), radius, bounds }
                 }
                 Geometry::Polygon { rings: input } => {
                     if input.is_empty() || input.len() > max_rings {
@@ -785,7 +791,7 @@ impl Pavement {
                     if tags.get("aeroway").is_some_and(|v| v == "apron") {
                         aprons.push(Apron { name: tags.get("ref").cloned(), rings: geodetic });
                     }
-                    Shape::Polygon { rings, bounds }
+                    Shape::Polygon { rings: rings.into_iter().map(Line::new).collect(), bounds }
                 }
             });
         }
@@ -812,11 +818,17 @@ impl Pavement {
     pub(crate) fn hash(&self) -> &str {
         &self.hash
     }
+    /// Whether the point is on pavement. Drawing only: `influence` answers for the surface.
+    fn paved(&self, lat: f64, lon: f64) -> bool {
+        let p = [(lon - self.origin[1]) * self.metres[1], (lat - self.origin[0]) * self.metres[0]];
+        self.bounds.contains(p) && self.shapes(p, Scan::Index).any(|(_, s)| s.on(p))
+    }
     /// Signed distance to the nearest pavement edge, negative on pavement; `None` far from any.
-    /// Drawing only: `influence` keeps its own arithmetic so the surface's bits cannot move.
+    #[cfg(test)]
     fn distance(&self, lat: f64, lon: f64) -> Option<f64> {
         self.distance_over(lat, lon, Scan::Index)
     }
+    #[cfg(test)]
     fn distance_over(&self, lat: f64, lon: f64, scan: Scan) -> Option<f64> {
         let p = [(lon - self.origin[1]) * self.metres[1], (lat - self.origin[0]) * self.metres[0]];
         if !self.bounds.contains(p) {
@@ -843,7 +855,23 @@ impl Pavement {
         if !self.bounds.contains(p) {
             return None;
         }
-        let d = self.shapes(p, scan).filter_map(|(_, s)| s.distance(p)).fold(f64::INFINITY, f64::min);
+        let d = match scan {
+            // Beyond the shoulder's reach the answer is None, and on the pavement the same for every
+            // distance of zero or less, so neither is measured any closer.
+            Scan::Index => {
+                let mut d = SHOULDER_REACH;
+                for (_, shape) in self.shapes(p, scan).filter(|(_, s)| s.bounds().contains(p)) {
+                    d = d.min(shape.within(p, d));
+                    if d <= 0.0 {
+                        break;
+                    }
+                }
+                d
+            }
+            Scan::All => {
+                self.shapes(p, scan).filter_map(|(_, s)| s.distance(p)).fold(f64::INFINITY, f64::min)
+            }
+        };
         if d >= SHOULDER_REACH {
             return None;
         }
@@ -884,7 +912,11 @@ impl Pavement {
         }
         let mut answer = None;
         for (i, shape) in self.shapes(p, scan) {
-            if shape.distance(p).is_some_and(|d| d <= 0.0) {
+            let on = match scan {
+                Scan::Index => shape.on(p),
+                Scan::All => shape.distance(p).is_some_and(|d| d <= 0.0),
+            };
+            if on {
                 let material = self.explicit[i]?;
                 if answer.is_some_and(|a| a != material) {
                     return None;
@@ -1015,7 +1047,7 @@ mod tests {
     fn round_caps_and_joins_have_no_rectangular_grass_gaps_and_holes_remain_open() {
         let points = vec![[0.0, 0.0], [100.0, 0.0], [100.0, 100.0]];
         let bounds = Bounds::of(points.iter().copied(), 20.0);
-        let shape = Shape::Corridor { points, radius: 10.0, bounds };
+        let shape = Shape::Corridor { line: Line::new(points), radius: 10.0, bounds };
         assert!(shape.distance([-9.0, 0.0]).unwrap() < 0.0);
         assert!(shape.distance([-11.0, 0.0]).unwrap() > 0.0);
         assert!(shape.distance([106.0, -6.0]).unwrap() < 0.0);
@@ -1025,7 +1057,7 @@ mod tests {
             vec![[40.0, 40.0], [60.0, 40.0], [60.0, 60.0], [40.0, 60.0], [40.0, 40.0]],
         ];
         let bounds = Bounds::of(rings[0].iter().copied(), BLEND);
-        let polygon = Shape::Polygon { rings, bounds };
+        let polygon = Shape::Polygon { rings: rings.into_iter().map(Line::new).collect(), bounds };
         assert!(polygon.distance([10.0, 10.0]).unwrap() < 0.0);
         assert!(polygon.distance([50.0, 50.0]).unwrap() > 0.0);
         assert!(polygon.distance([105.0, 50.0]).unwrap() > 0.0);
