@@ -1,0 +1,304 @@
+running 4 tests
+test dry_ground::gates::claude2_damage ... hash c8966cf051a9f9153e5f9caea40fb09690b8512ce8313aa4543502c5d03c60c3 in 1.611969ms
+decode in 125.439µs, 7319 tiles
+20000 flips: refused at the start 556; index, read 92; refused as the tile comes 13796; read, changed 5357; read, the same 199; cells to dry 737160, to wet 1391124, most to dry in one 6544
+ok
+test dry_ground::gates::claude2_recordings ... 13354 airports, 1200 with a start whose identity changes, 248 of them over 10 m; ["EHAM", "KEWR", "KMIA", "KMSY", "KOAK", "KPHL", "KSFO", "LFMN", "RJTT", "VHHH", "YSSY", "RJTT"]
+ok
+test dry_ground::gates::claude2_tiles_within_1_km ... 3764 wanted
+ok
+test dry_ground::gates::claude2_water_that_turns_to_grass ... 6191 tiles, 4192 on the map, 5 unread; to 25 m 37.639 km2, water to the wheels 14.313, grass now 12.369; to 50 m 62.707 km2, water to the wheels 15.583, grass now 5.483; to 100 m 98.562 km2, water to the wheels 23.391, grass now 2.608; wider 3059.549 km2, water to the wheels 2065.536, grass now 21.136
+46426 patches; the largest:
+patches whose nearest pixel is within 150 m, 1 km, 3 km, farther: km2 in all and wide [[0.767, 0.357], [14.560, 9.250], [24.574, 11.259], [1.695, 0.271]]
+150 m to 1 km, ha: narrow 1239.9 grass 459.4; wide 40530.6 grass 555.6, 1.37%, at 698 airports
+A MM22: wide 151.5 ha, grass 126.56, 83.5%
+A LFRW: wide 65.1 ha, grass 45.79, 70.3%
+A 3LA4: wide 97.0 ha, grass 41.19, 42.5%
+A LPFR: wide 97.0 ha, grass 40.98, 42.2%
+A SESV: wide 142.1 ha, grass 20.96, 14.7%
+A ENNA: wide 151.3 ha, grass 17.03, 11.3%
+A UATZ: wide 16.2 ha, grass 16.21, 100.0%
+A KNQX: wide 165.9 ha, grass 14.38, 8.7%
+A EDWI: wide 33.1 ha, grass 12.19, 36.9%
+A 2B2: wide 45.8 ha, grass 11.09, 24.2%
+A CYVR: wide 296.5 ha, grass 8.88, 3.0%
+A DTNH: wide 8.7 ha, grass 8.71, 100.0%
+A LPAV: wide 155.3 ha, grass 7.10, 4.6%
+A LFMT: wide 291.4 ha, grass 7.04, 2.4%
+A MYEF: wide 24.1 ha, grass 6.98, 29.0%
+A OI1C: wide 6.0 ha, grass 6.02, 100.0%
+A OYAA: wide 168.2 ha, grass 5.61, 3.3%
+A GOOK: wide 23.0 ha, grass 5.18, 22.5%
+A UOHH: wide 29.7 ha, grass 5.17, 17.4%
+A SKCG: wide 149.5 ha, grass 5.02, 3.4%
+A ENRS: wide 172.1 ha, grass 4.88, 2.8%
+A RJTT: wide 1045.7 ha, grass 4.87, 0.5%
+A EISG: wide 80.6 ha, grass 4.77, 5.9%
+A CYMO: wide 81.5 ha, grass 4.68, 5.7%
+A LESO: wide 104.9 ha, grass 4.67, 4.5%
+A DBBB: wide 42.3 ha, grass 4.64, 11.0%
+A ENSR: wide 76.0 ha, grass 4.29, 5.7%
+A PFSH: wide 42.7 ha, grass 4.28, 10.0%
+A ENAT: wide 125.2 ha, grass 3.97, 3.2%
+A RJFS: wide 127.8 ha, grass 3.76, 2.9%
+A VVVD: wide 58.3 ha, grass 3.69, 6.3%
+A HEPS: wide 198.5 ha, grass 2.77, 1.4%
+A DTMB: wide 189.7 ha, grass 2.65, 1.4%
+A SUCM: wide 52.2 ha, grass 2.56, 4.9%
+A NWWD: wide 2.5 ha, grass 2.54, 100.0%
+A ENNM: wide 160.3 ha, grass 2.41, 1.5%
+A NZWU: wide 7.7 ha, grass 2.36, 30.8%
+A KARW: wide 31.7 ha, grass 2.30, 7.3%
+A ENVA: wide 223.0 ha, grass 2.19, 1.0%
+A CYQQ: wide 89.8 ha, grass 2.09, 2.3%
+A KPHL: wide 263.4 ha, grass 2.07, 0.8%
+A DISP: wide 3.3 ha, grass 1.99, 60.6%
+A CYAZ: wide 55.3 ha, grass 1.91, 3.5%
+A EPSD: wide 72.9 ha, grass 1.90, 2.6%
+A FR-1117: wide 101.1 ha, grass 1.87, 1.9%
+A over 3% and 0.5 ha: 43
+map tiles within 1 km: 3764, of them I have 3764
+B wide water that turns, 150 to 300 m from a centerline: 76 airports, 30.72 ha; [("MM22", 7.36), ("OI1C", 5.71), ("LFRW", 3.35), ("ENAT", 2.81), ("ENNA", 2.10), ("SKCG", 1.09), ("EISG", 0.91), ("RJFS", 0.61), ("3LA4", 0.58), ("VMMC", 0.56), ("LXGB", 0.51), ("ENRS", 0.50), ("UHMP", 0.48), ("NTGP", 0.38), ("VTBD", 0.36), ("LPFR", 0.29), ("RJSN", 0.20), ("ENVA", 0.16), ("NTGC", 0.14), ("YBNA", 0.13)]
+C 228.66 ha 100% wide 160 m MM22 23.79300,-97.77012 cover 60:86% 90:13% 30:0%
+C 128.73 ha 99% wide 438 m SESV -0.61878,-80.40134 cover 30:93% 90:3% 60:1%
+C 87.78 ha 100% wide 275 m 3LA4 29.79779,-92.79563 cover 90:99% 10:0%
+C 83.43 ha 100% wide 2695 m DTTA 36.88954,10.24325 cover 90:98% 30:1% 60:0%
+C 81.31 ha 100% wide 1795 m UT1J 39.39206,53.21584 cover 60:100%
+C 64.54 ha 99% wide 1552 m OMRS 25.77195,55.95298 cover 95:92% 10:6% 60:0%
+C 36.56 ha 100% wide 255 m LFRW 48.65908,-1.41076 cover 30:67% 60:23% 90:6%
+C 29.79 ha 96% wide 961 m EPSD 53.39943,14.63083 cover 90:99% 10:0%
+C 28.15 ha 100% wide 2112 m FR-0962 47.23988,-2.17156 cover 60:59% 30:33% 90:6%
+C 19.96 ha 100% wide 934 m LFRW 48.65126,-1.41067 cover 30:84% 40:8% 90:5%
+C 19.63 ha 99% wide 73 m ENNA 70.07920,24.96913 cover 90:97% 30:1% 100:0%
+C 16.15 ha 98% wide 796 m UATZ 46.31318,53.42141 cover 30:91% 90:4% 20:2%
+C 14.01 ha 99% wide 1876 m LBBG 42.57568,27.49067 cover 90:100%
+C 12.94 ha 89% wide 749 m KNQX 24.58729,-81.67146 cover 95:100%
+C 12.57 ha 91% wide 1298 m KNQX 24.59103,-81.66563 cover 95:100%
+C 12.53 ha 100% wide 516 m LPAV 40.66212,-8.75125 cover 60:100%
+C 12.22 ha 98% wide 468 m UATZ 46.31211,53.42699 cover 30:52% 90:45% 60:2%
+C 12.02 ha 100% wide 1426 m DTTJ 33.86646,10.74888 cover 90:91% 30:8% 60:0%
+C 11.74 ha 100% wide 579 m LPFR 37.01143,-7.98204 cover 90:98% 30:0% 20:0%
+C 11.44 ha 100% wide 1524 m EHAL 53.46713,5.67131 cover 60:92% 30:7%
+C 10.51 ha 100% wide 2259 m MUMO 20.65700,-74.89264 cover 60:82% 30:13% 10:3%
+C 10.05 ha 100% wide 1636 m MUMO 20.65491,-74.89891 cover 60:80% 30:18% 95:0%
+C 9.65 ha 100% wide 1621 m DTNH 36.06412,10.46804 cover 60:98% 90:1%
+C 9.62 ha 100% wide 1261 m OYAA 12.83779,45.01343 cover 60:58% 90:36% 30:4%
+C 9.48 ha 100% wide 1065 m DTNH 36.08521,10.45491 cover 60:100%
+C 8.50 ha 100% wide 2711 m EDWR 53.60786,6.66711 cover 60:100%
+C 8.47 ha 95% wide 63 m OI1C 36.86118,54.20041 cover 60:38% 30:34% 40:23%
+C 8.32 ha 100% wide 1772 m SESV -0.62591,-80.41104 cover 30:100%
+C 8.16 ha 100% wide 762 m LPFR 37.01595,-7.99448 cover 90:99% 30:0% 20:0%
+C 7.88 ha 100% wide 531 m EDWI 53.50012,8.06152 cover 90:80% 30:19% 10:0%
+C 7.19 ha 100% wide 705 m OYAA 12.83302,45.01515 cover 60:100%
+C 7.03 ha 100% wide 1120 m MYEF 23.54900,-75.86330 cover 95:100%
+C 7.02 ha 90% wide 1224 m OYAA 12.83980,45.02390 cover 60:100%
+C 6.88 ha 100% wide 1860 m KHXD 32.23331,-80.67437 cover 60:98% 30:1%
+C 6.70 ha 98% wide 1476 m SEMX -2.86071,-79.78954 cover 60:48% 90:31% 30:18%
+C 6.57 ha 96% wide 2102 m FR-1117 47.28985,-2.13577 cover 90:90% 30:6% 40:2%
+C 6.54 ha 100% wide 1182 m EHAL 53.46365,5.69130 cover 60:100%
+C 6.49 ha 97% wide 2552 m OEAA 27.29480,49.57551 cover 60:37% 90:35% 20:21%
+C 6.45 ha 100% wide 162 m LFRW 48.66322,-1.40998 cover 30:68% 60:31% 50:0%
+C 6.27 ha 99% wide 1963 m SEMX -2.86859,-79.79452 cover 30:43% 60:31% 90:24%
+C 6.10 ha 100% wide 2925 m DTNH 36.05288,10.47336 cover 60:100%
+C 6.08 ha 100% wide 2571 m MSET 13.19086,-87.91247 cover 60:63% 30:35% 90:0%
+C 5.81 ha 100% wide 2369 m DTNH 36.05802,10.47182 cover 60:100%
+C 5.66 ha 100% wide 632 m CYVR 49.21045,-123.19807 cover 60:68% 30:31% 10:0%
+C 5.56 ha 100% wide 1134 m LFRW 48.65035,-1.41453 cover 60:100%
+C 5.40 ha 95% wide 2521 m OYAA 12.84934,45.01283 cover 60:100%
+C 5.31 ha 100% wide 972 m DTNH 36.06856,10.46332 cover 60:100%
+C 5.25 ha 100% wide 1285 m MYEF 23.54640,-75.86828 cover 95:100%
+C 5.25 ha 100% wide 1100 m OYAA 12.83695,45.01635 cover 60:100%
+C 5.23 ha 100% wide 1155 m LEXJ 43.41325,-3.80835 cover 90:100%
+C 5.19 ha 100% wide 851 m DTNH 36.08195,10.46220 cover 60:100%
+C 5.17 ha 96% wide 186 m SKCG 10.44835,-75.51096 cover 95:65% 90:29% 60:2%
+C 5.15 ha 100% wide 1093 m DTNH 36.06939,10.46632 cover 60:97% 90:2%
+C 5.14 ha 100% wide 1379 m EINN 52.68718,-8.92300 cover 90:93% 10:4% 30:2%
+C 5.12 ha 100% wide 1247 m RJDC 33.92531,131.25353 cover 60:49% 30:35% 40:9%
+C 5.11 ha 100% wide 1887 m YCAR -24.86950,113.65060 cover 60:99% 30:0%
+C 4.95 ha 100% wide 1700 m OMRS 25.77087,55.94783 cover 95:90% 10:9% 60:0%
+C 4.90 ha 96% wide 576 m KNQX 24.58643,-81.68168 cover 95:99% 50:0%
+C 4.87 ha 98% wide 2029 m DTTJ 33.85926,10.74922 cover 90:98% 60:0% 30:0%
+C 4.79 ha 84% wide 566 m UOHH 71.98582,102.50549 cover 90:100%
+C 4.77 ha 100% wide 1040 m MYEF 23.54971,-75.87308 cover 95:100%
+C 4.70 ha 98% wide 2059 m CYUX 68.75438,-81.24188 cover 90:68% 60:24% 70:4%
+C 4.67 ha 95% wide 2273 m VYKP 19.42244,93.55644 cover 40:77% 30:19% 50:1%
+C 4.61 ha 99% wide 1754 m HL68 32.42500,23.13073 cover 90:91% 60:8%
+C 4.56 ha 100% wide 903 m CYVR 49.21269,-123.19601 cover 30:73% 60:26%
+C 4.56 ha 100% wide 1470 m 2B2 42.80652,-70.82555 cover 90:100%
+C 4.50 ha 100% wide 1661 m OMRS 25.77172,55.94989 cover 95:93% 10:6% 30:0%
+C 4.49 ha 100% wide 1701 m LPFR 37.00978,-7.93998 cover 90:100%
+C 4.45 ha 98% wide 1512 m HL68 32.44304,23.14566 cover 90:80% 60:16% 30:2%
+C 4.43 ha 100% wide 2450 m MYEF 23.57087,-75.91051 cover 95:100%
+C 4.35 ha 95% wide 2762 m FR-0962 47.22449,-2.17525 cover 60:100%
+C 4.31 ha 90% wide 1856 m USDA 71.23402,72.09834 cover 90:99% 30:0%
+C 4.29 ha 100% wide 659 m LESO 43.36853,-1.78532 cover 50:100%
+C 4.28 ha 100% wide 2019 m OMRS 25.77234,55.94483 cover 95:95% 10:4%
+C 4.21 ha 73% wide 1612 m CYAZ 49.07856,-125.73831 cover 30:72% 10:25% 90:1%
+C 4.17 ha 92% wide 2744 m KNBG 29.80136,-90.05000 cover 10:50% 90:49%
+C 4.12 ha 64% wide 1299 m CYMO 51.27853,-80.59824 cover 90:83% 30:8% 10:8%
+C 4.10 ha 100% wide 522 m LPFR 37.01321,-7.98899 cover 90:93% 20:3% 30:1%
+C 4.10 ha 100% wide 2470 m 08B 43.99575,-69.85369 cover 90:100%
+C 4.08 ha 100% wide 1640 m LJPZ 45.47310,13.59185 cover 90:100%
+C 4.04 ha 97% wide 1137 m VYKP 19.41524,93.54434 cover 95:85% 30:7% 50:2%
+C 4.03 ha 100% wide 359 m 2B2 42.79871,-70.83663 cover 90:100%
+C 4.03 ha 77% wide 2369 m EPSD 53.40434,14.66713 cover 90:83% 10:10% 30:6%
+C 3.99 ha 100% wide 427 m DBBB 6.34682,2.37541 cover 60:100%
+C 3.90 ha 100% wide 2706 m DTNH 36.09998,10.45722 cover 60:100%
+C 3.88 ha 79% wide 1740 m IT-0129 45.56049,12.55312 cover 90:91% 30:8%
+C 3.81 ha 100% wide 735 m PFSH 64.38048,-161.21728 cover 90:99% 30:0%
+C 3.79 ha 98% wide 1132 m LPFR 37.02294,-7.95406 cover 90:100%
+C 3.74 ha 100% wide 450 m LPFR 37.01513,-7.99037 cover 90:100%
+C 3.73 ha 100% wide 112 m ENAT 69.97848,23.36565 cover 90:99% 30:0%
+C 3.69 ha 100% wide 609 m DTNH 36.07814,10.46289 cover 60:100%
+C 3.67 ha 97% wide 1694 m OYAA 12.84373,45.02202 cover 60:100%
+C 3.63 ha 59% wide 2642 m LFTH 43.11981,6.18826 cover 90:94% 60:3% 30:1%
+C 3.56 ha 99% wide 1270 m EINN 52.68531,-8.92961 cover 90:96% 30:3%
+C 3.53 ha 95% wide 1347 m CYMO 51.27929,-80.59566 cover 90:70% 60:15% 30:13%
+C 3.46 ha 100% wide 1867 m RKSI 37.46897,126.39234 cover 30:98% 60:1%
+C 3.40 ha 98% wide 1744 m KNQX 24.59314,-81.66099 cover 95:99% 30:0%
+C 3.36 ha 100% wide 687 m CYMO 51.28358,-80.60218 cover 90:90% 30:9% 10:0%
+C 3.29 ha 100% wide 1264 m NWWD -21.05499,164.81994 cover 95:55% 90:44%
+C 3.27 ha 100% wide 1182 m MYEF 23.54750,-75.86622 cover 95:100%
+C 3.26 ha 100% wide 879 m DTNH 36.07134,10.46512 cover 60:100%
+C 3.22 ha 98% wide 366 m LPFR 37.01403,-7.98667 cover 90:99% 30:0%
+C 3.22 ha 100% wide 704 m SESV -0.61921,-80.40383 cover 60:52% 95:33% 30:11%
+C 3.21 ha 82% wide 1364 m EDWF 53.28474,7.44551 cover 30:79% 40:20%
+C 3.20 ha 100% wide 1932 m CHL2 45.12983,-64.40499 cover 90:61% 30:33% 40:5%
+C 3.20 ha 100% wide 2639 m FMSR -21.77564,43.35424 cover 90:93% 95:3% 20:3%
+C 3.15 ha 73% wide 1949 m OING 36.91404,54.42683 cover 90:45% 60:35% 20:16%
+C 3.14 ha 100% wide 1758 m NZOF -36.35775,174.77398 cover 10:57% 90:42%
+C 3.00 ha 83% wide 2604 m KNBG 29.80256,-90.04948 cover 10:75% 90:24%
+C 2.99 ha 76% wide 628 m CYAZ 49.07541,-125.75144 cover 30:70% 10:28% 90:1%
+C 2.96 ha 96% wide 842 m ENRS 67.53175,12.08663 cover 10:74% 30:20% 90:4%
+C 2.90 ha 100% wide 944 m MYEF 23.55364,-75.87926 cover 95:100%
+C 2.89 ha 100% wide 1475 m DTNH 36.06468,10.46624 cover 60:100%
+C 2.88 ha 99% wide 2066 m LLMZ 31.35213,35.39001 cover 60:100%
+C 2.86 ha 76% wide 1140 m CYAZ 49.07350,-125.74483 cover 30:86% 10:10% 90:2%
+C 2.83 ha 100% wide 3678 m VDTI 11.33258,104.94076 cover 90:49% 40:18% 30:18%
+C 2.82 ha 100% wide 352 m RJTT 35.53121,139.80630 cover 50:100%
+C 2.82 ha 94% wide 2619 m OYAA 12.85067,45.01472 cover 60:100%
+C 2.81 ha 100% wide 1608 m DBBB 6.34742,2.36159 cover 60:100%
+C 2.81 ha 99% wide 1030 m KCDK 29.13960,-83.03797 cover 95:54% 90:24% 10:20%
+C 2.79 ha 100% wide 1517 m DTNH 36.08930,10.45182 cover 60:100%
+C 2.74 ha 87% wide 2606 m YPDN -12.44223,130.85742 cover 95:100%
+C 2.74 ha 100% wide 2345 m RPVM 10.31310,124.01088 cover 95:100%
+C 2.72 ha 100% wide 960 m MYEF 23.55836,-75.88948 cover 95:98% 90:1%
+C 2.66 ha 100% wide 636 m 2B2 42.80116,-70.83422 cover 90:100%
+C 2.64 ha 86% wide 285 m RJFS 33.14916,130.28974 cover 30:92% 40:6% 90:0%
+C 2.58 ha 81% wide 677 m UOHH 71.98901,102.53167 cover 100:59% 60:28% 90:10%
+C 2.52 ha 100% wide 1310 m DTTJ 33.87808,10.74673 cover 90:92% 30:7% 60:0%
+C 2.52 ha 94% wide 695 m OYAA 12.83477,45.02339 cover 60:100%
+C 2.51 ha 100% wide 446 m LPFR 37.01335,-7.98702 cover 90:100%
+C 2.50 ha 100% wide 2447 m VGBR 22.82923,90.29015 cover 40:54% 30:35% 90:10%
+C 2.48 ha 100% wide 1872 m DTNH 36.09249,10.45276 cover 60:100%
+C 2.43 ha 100% wide 807 m HEPS 31.27213,32.23882 cover 60:100%
+C 2.42 ha 93% wide 298 m LFMT 43.56886,3.96628 cover 90:74% 30:21% 60:3%
+C 2.39 ha 100% wide 745 m SESV -0.62144,-80.40280 cover 30:90% 60:9%
+C 2.37 ha 100% wide 1222 m OERT 26.71913,50.01925 cover 95:100%
+C 2.37 ha 86% wide 1378 m HEPS 31.26736,32.23642 cover 60:100%
+C 2.37 ha 100% wide 1450 m LGRX 38.17522,21.41454 cover 90:100%
+C 2.35 ha 100% wide 617 m NZWU -39.95985,175.01079 cover 30:56% 60:40% 10:3%
+C 2.35 ha 70% wide 389 m KNQX 24.58401,-81.67086 cover 95:89% 90:10%
+C 2.32 ha 100% wide 767 m MYEF 23.55136,-75.87042 cover 95:100%
+C 2.29 ha 100% wide 2179 m EHAL 53.46978,5.65388 cover 60:100%
+C 2.28 ha 100% wide 1521 m LPFR 37.01115,-7.94170 cover 90:100%
+C 2.25 ha 100% wide 320 m SUCM -33.97187,-58.32680 cover 90:100%
+C 2.24 ha 98% wide 1029 m LTFE 37.25592,27.63744 cover 90:53% 10:46%
+C 2.22 ha 100% wide 1933 m SXP 62.54116,-164.83694 cover 90:99% 30:0%
+C 2.15 ha 99% wide 639 m KARW 32.41841,-80.63514 cover 90:100%
+C 2.05 ha 100% wide 982 m DTNH 36.07439,10.46770 cover 60:100%
+C 2.04 ha 100% wide 397 m RJTT 35.53058,139.80493 cover 50:100%
+C 2.00 ha 100% wide 1651 m MYEF 23.54569,-75.85918 cover 95:100%
+C 1.63 ha 66% wide 360 m FR-0821 43.39641,3.65368 cover 90:97% 60:2%
+C 1.63 ha 87% wide 242 m RJFS 33.14909,130.29086 cover 30:100%
+C 1.29 ha 100% wide 396 m KEYW 24.55973,-81.75592 cover 95:100%
+C 0.94 ha 100% wide 357 m NWWD -21.05715,164.83453 cover 90:63% 95:19% 30:16%
+C 0.86 ha 100% wide 220 m EISG 54.28294,-8.60586 cover 90:79% 30:20%
+C 0.80 ha 87% wide 295 m ENRS 67.53248,12.10260 cover 10:100%
+C 0.77 ha 100% wide 306 m DISP 4.73593,-6.66317 cover 90:100%
+C 0.67 ha 100% wide 308 m EISG 54.28309,-8.61169 cover 30:89% 90:9% 50:1%
+C 0.63 ha 70% wide 256 m LPFR 37.01438,-7.95595 cover 90:99% 30:0%
+C 0.62 ha 100% wide 188 m VMMC 22.16281,113.58426 cover 50:93% 60:6%
+C 0.60 ha 96% wide 218 m UHMP 69.79421,170.58433 cover 60:100%
+C 0.52 ha 88% wide 316 m ENRS 67.52844,12.11281 cover 10:89% 30:8% 90:2%
+C 0.49 ha 46% wide 74 m UHMP 69.78511,170.59781 cover 60:98% 90:1%
+C 0.45 ha 100% wide 147 m LXGB 36.14962,-5.35614 cover 50:100%
+C 0.43 ha 100% wide 291 m SABE -34.55135,-58.42585 cover 50:100%
+C 0.39 ha 77% wide 382 m LPMT 38.70263,-9.03218 cover 90:95% 20:4%
+C 0.37 ha 59% wide 337 m ENNA 70.05647,24.98527 cover 90:83% 30:16%
+C 0.36 ha 100% wide 185 m NTGP -14.81077,-138.80732 cover 60:100%
+C 0.35 ha 100% wide 389 m KEYW 24.55965,-81.75772 cover 95:100%
+C 0.34 ha 94% wide 50 m ENSK 68.58028,15.02608 cover 30:94% 50:4% 10:1%
+C 0.32 ha 65% wide 225 m ENRS 67.53021,12.10088 cover 10:97% 90:2%
+C 0.32 ha 100% wide 400 m FR-1117 47.27442,-2.13302 cover 90:66% 30:33%
+C 0.31 ha 100% wide 360 m NTGP -14.81194,-138.80578 cover 60:100%
+C 0.30 ha 66% wide 40 m ENNM 64.47211,11.58023 cover 50:67% 30:32%
+C 0.30 ha 75% wide 78 m TFFG 18.09964,-63.04886 cover 90:72% 30:27%
+C 0.28 ha 76% wide 393 m AE-0003 25.09450,55.13785 cover 50:63% 60:36%
+C 0.28 ha 100% wide 104 m LFRW 48.66242,-1.40955 cover 30:100%
+228.66 ha, 100% wider than 100 m, 160 m from MM22's runway at 23.79300,-97.77012
+128.73 ha, 99% wider than 100 m, 438 m from SESV's runway at -0.61878,-80.40134
+87.78 ha, 100% wider than 100 m, 275 m from 3LA4's runway at 29.79779,-92.79563
+263 patches over 0.1 ha within 300 m of a runway
+  228.66 ha, 100% wide, 160 m from MM22 at 23.79300,-97.77012
+  87.78 ha, 100% wide, 275 m from 3LA4 at 29.79779,-92.79563
+  36.56 ha, 100% wide, 255 m from LFRW at 48.65908,-1.41076
+  19.63 ha, 99% wide, 73 m from ENNA at 70.07920,24.96913
+  16.63 ha, 0% wide, 166 m from EHAM at 52.36268,4.70949
+  8.75 ha, 7% wide, 121 m from EDWR at 53.59737,6.71243
+  8.47 ha, 95% wide, 63 m from OI1C at 36.86118,54.20041
+  6.45 ha, 100% wide, 162 m from LFRW at 48.66322,-1.40998
+  5.17 ha, 96% wide, 186 m from SKCG at 10.44835,-75.51096
+  3.73 ha, 100% wide, 112 m from ENAT at 69.97848,23.36565
+  3.21 ha, 0% wide, 256 m from EHLE at 52.45975,5.52067
+  3.14 ha, 0% wide, 150 m from EHAM at 52.28693,4.73249
+  2.64 ha, 86% wide, 285 m from RJFS at 33.14916,130.28974
+  2.42 ha, 93% wide, 298 m from LFMT at 43.56886,3.96628
+  2.20 ha, 0% wide, 187 m from EHAM at 52.32907,4.70614
+  2.05 ha, 0% wide, 14 m from US-1194 at 29.32812,-89.47562
+  1.98 ha, 0% wide, 65 m from EDWE at 53.39241,7.23660
+  1.70 ha, 0% wide, 223 m from EHRD at 51.95413,4.42736
+  1.65 ha, 0% wide, 208 m from EHAM at 52.35807,4.70846
+  1.63 ha, 0% wide, 149 m from SKCO at 1.81343,-78.74833
+  1.63 ha, 87% wide, 242 m from RJFS at 33.14909,130.29086
+  1.47 ha, 0% wide, 273 m from EHKD at 52.91695,4.77249
+  1.47 ha, 0% wide, 262 m from EDWE at 53.39001,7.23394
+  1.46 ha, 0% wide, 237 m from EHAM at 52.31895,4.73549
+  1.45 ha, 0% wide, 181 m from EHAM at 52.31889,4.76502
+  1.36 ha, 0% wide, 250 m from EHAM at 52.32052,4.78356
+  1.29 ha, 0% wide, 191 m from EHAM at 52.31847,4.75060
+  1.18 ha, 0% wide, 299 m from EDWF at 53.26832,7.43186
+  1.10 ha, 0% wide, 289 m from EHAM at 52.33437,4.71361
+  1.01 ha, 0% wide, 202 m from KPHL at 39.86617,-75.25776
+  0.97 ha, 0% wide, 224 m from EHRD at 51.95910,4.43981
+  0.95 ha, 0% wide, 262 m from EHAM at 52.36205,4.70803
+  0.92 ha, 25% wide, 43 m from ENNM at 64.47081,11.56882
+  0.92 ha, 0% wide, 142 m from URWA at 46.28127,48.01450
+  0.89 ha, 0% wide, 224 m from EHAM at 52.29649,4.77455
+  0.86 ha, 100% wide, 220 m from EISG at 54.28294,-8.60586
+  0.81 ha, 0% wide, 232 m from EHAM at 52.32425,4.73601
+  0.80 ha, 87% wide, 295 m from ENRS at 67.53248,12.10260
+  0.79 ha, 0% wide, 231 m from ENNM at 64.47063,11.56418
+  0.75 ha, 0% wide, 279 m from EHRD at 51.95540,4.44401
+  0.71 ha, 0% wide, 224 m from EHRD at 51.96339,4.45054
+  0.70 ha, 0% wide, 295 m from EHRD at 51.95492,4.44324
+  0.70 ha, 0% wide, 270 m from LIPZ at 45.51564,12.36936
+  0.69 ha, 0% wide, 199 m from EHAM at 52.32257,4.77789
+  0.66 ha, 0% wide, 111 m from LPPM at 37.15050,-8.58981
+  0.64 ha, 0% wide, 246 m from EHAM at 52.32015,4.79909
+  0.64 ha, 0% wide, 176 m from EDWF at 53.27217,7.43186
+  0.63 ha, 70% wide, 256 m from LPFR at 37.01438,-7.95595
+  0.62 ha, 100% wide, 188 m from VMMC at 22.16281,113.58426
+  0.61 ha, 0% wide, 161 m from KPHL at 39.86083,-75.26755
+  0.60 ha, 96% wide, 218 m from UHMP at 69.79421,170.58433
+  0.58 ha, 0% wide, 32 m from PKWA at 8.72005,167.73046
+  0.55 ha, 0% wide, 200 m from LPFR at 37.01787,-7.98822
+  0.52 ha, 0% wide, 281 m from ORMM at 30.54981,47.66534
+  0.51 ha, 0% wide, 191 m from EHKD at 52.92885,4.78322
+  0.49 ha, 46% wide, 74 m from UHMP at 69.78511,170.59781
+  0.48 ha, 0% wide, 107 m from LJPZ at 45.47816,13.61202
+  0.48 ha, 0% wide, 104 m from EDWF at 53.27083,7.43178
+  0.46 ha, 0% wide, 230 m from EHAM at 52.32986,4.73652
+  0.45 ha, 100% wide, 147 m from LXGB at 36.14962,-5.35614
+ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 233 filtered out; finished in 51.60s

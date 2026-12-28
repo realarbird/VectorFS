@@ -172,13 +172,29 @@ pub fn install() -> &'static Install {
     })
 }
 
+/// The cache's real folder, where a link leads to it (docs/design/m8-linked-cache.md): the map's
+/// cache refuses every link, and one on the way there is the player's own. The part that exists
+/// is followed. Without a link, or with one to nothing, `path` stays as it is.
+fn followed(path: PathBuf) -> PathBuf {
+    // Without a trailing separator, which would have the system look past a link.
+    let plain: PathBuf = path.components().collect();
+    let is_link = |p: &&Path| std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink());
+    if !plain.ancestors().filter(is_link).last().is_some_and(Path::exists) {
+        return path;
+    }
+    let there = plain.ancestors().find(|p| p.exists());
+    let real = there.and_then(|p| Some(p.canonicalize().ok()?.join(plain.strip_prefix(p).ok()?)));
+    real.map_or(path, |real| real.components().collect())
+}
+
 /// This run's locations, resolved on first use.
 pub fn get() -> &'static Locations {
     static LOCATIONS: OnceLock<Locations> = OnceLock::new();
     LOCATIONS.get_or_init(|| {
         let is_dir = |path: &Path| path.is_dir();
         let install = install();
-        let locations = resolve(install, &|name| std::env::var_os(name), &is_dir, Platform::current());
+        let mut locations = resolve(install, &|name| std::env::var_os(name), &is_dir, Platform::current());
+        locations.cache = locations.cache.map(followed);
         let seed =
             locations.seed().map_or_else(|| "no seed".to_owned(), |seed| format!("seed {}", seed.display()));
         log::info!(
@@ -466,5 +482,70 @@ mod tests {
                 "{platform:?}: {config:?} {cache:?}"
             );
         }
+    }
+
+    /// An empty folder of its own, by its real path, removed when dropped.
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Self {
+            let path = std::env::temp_dir().join(format!("vfs-locations-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path.canonicalize().unwrap())
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// m8-linked-cache.md, LC2.
+    #[test]
+    fn a_cache_with_no_link_on_the_way_stays_as_it_is() {
+        let dir = Folder::new("plain");
+        for path in [dir.0.clone(), dir.0.join("not/there"), "not/there".into(), "src".into(), "src/".into()]
+        {
+            assert_eq!(followed(path.clone()).as_os_str(), path.as_os_str());
+        }
+    }
+
+    /// m8-linked-cache.md, LC1, LC2 and LC3.
+    #[cfg(unix)]
+    #[test]
+    fn a_cache_behind_a_link_is_found_and_a_link_inside_it_still_refused() {
+        use std::os::unix::fs::symlink;
+        let opens = |cache: &Path| vfs_world::vector::hour_spent(cache).is_ok();
+        let dir = Folder::new("linked");
+        let (real, home) = (dir.0.join("disk"), dir.0.join("home"));
+        std::fs::create_dir_all(real.join("vectorfs")).unwrap();
+        std::fs::create_dir(&home).unwrap();
+        symlink(&real, home.join(".cache")).unwrap();
+        symlink(real.join("vectorfs"), home.join("itself")).unwrap();
+        // Behind one, itself one, with a separator after it, and with parts that don't exist yet.
+        for (linked, folder) in [
+            (home.join(".cache/vectorfs"), real.join("vectorfs")),
+            (home.join("itself"), real.join("vectorfs")),
+            (home.join("itself/"), real.join("vectorfs")),
+            (home.join(".cache/new/vectorfs"), real.join("new/vectorfs")),
+        ] {
+            assert!(!opens(&linked), "{linked:?}");
+            let got = followed(linked);
+            assert_eq!(got.as_os_str(), folder.as_os_str());
+            assert!(opens(&got), "{got:?}");
+        }
+        // To nothing, it stays, and is refused as before.
+        symlink(dir.0.join("gone"), home.join("nothing")).unwrap();
+        let nothing = home.join("nothing/vectorfs");
+        assert_eq!(followed(nothing.clone()), nothing);
+        assert!(!opens(&nothing));
+        // The map's own folder, a link.
+        let inside = dir.0.join("inside");
+        std::fs::create_dir(&inside).unwrap();
+        symlink(&real, inside.join("openfreemap")).unwrap();
+        assert_eq!(followed(inside.clone()), inside);
+        assert!(!opens(&inside));
     }
 }

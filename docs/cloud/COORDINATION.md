@@ -38,6 +38,23 @@ review_response should say APPROVE or REQUEST CHANGES, cite the exact reviewed
 commit and evidence, and optionally use `--reply-to MESSAGE_ID`. `waiting_for_review`
 and `paused` are explicit states; timestamps never automatically discard work.
 
+## Services on the network: no scripted downloads from OpenFreeMap
+
+Every agent, from 28 December 2026. **No script fetches tiles from tiles.openfreemap.org, however few.** Its terms (openfreemap.org/tos) forbid
+"collect[ing] data from the service in automated ways". The clause was there on 24 November and we had it in m8-offline-seed.md on 16 December.
+- **The game itself may:** its founder called loading tiles around a flight normal map viewing (openfreemap-vectors.md, 17 December), for the client as described to them. Runs of the real app through its own client, with its limits, are that. Use one warm cache over again; don't fly
+  airports only to fill it.
+- **For a survey** use what a cache already holds, or OpenStreetMap's own data from a place that offers it for that (an extract, or Overpass within its rules).
+- **What happened:** on 26 and 27 December three agents' scripts fetched tiles for surveys, up to about 14,000 in all, with some counted twice.
+  - The lead: up to 1,094.
+  - Claude2: 3,224 (m8-runs/low-ground), up to 3,764 (m8-below-sea-level-code-review.md) and 5,643 (m8-fixtures-and-water-review.md).
+  - Claude3: 182 (gate 10 of m8-below-sea-level.md).
+
+  None of those tiles is in the repository, and the scripts kept there as records stop at their first line. The user has been told.
+
+**And no more requests to Overpass servers, from 28 December 2026,** until the user has agreed to a contact. overpass.private.coffee (overpass.kumi.systems is its old name) asks for a User-Agent with "your project name and a means to contact you". An agent mustn't send either without the user's word, and our requests had neither:
+the lead's few, one at a time, and Claude3's some 80 regions. For OpenStreetMap's data take a published extract whose terms have been read first. **For any new service: its terms are read before the first request, and the note says what they ask.**
+
 ## Heavy jobs and leases
 
 Since 4 December 2026 the lease is per machine only, the user's decision. Claude and

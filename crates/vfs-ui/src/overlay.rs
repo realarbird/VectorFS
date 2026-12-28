@@ -543,9 +543,7 @@ impl<S: FlightSummary> UiOverlay<S> {
 
     fn is_active_screen_visible(&self) -> bool {
         match self.screen {
-            UiScreen::InFlight => {
-                self.in_flight.is_toolbar_visible() || self.in_flight.pavement_notice.is_some()
-            }
+            UiScreen::InFlight => self.in_flight.is_visible(),
             UiScreen::PauseMenu => self.pause_menu.visible,
             UiScreen::HangarHome => self.hangar_home.visible,
             UiScreen::WorldMapPlanner => self.world_map.visible,
@@ -774,7 +772,7 @@ impl<S: FlightSummary> UiOverlayState<S> {
 
     fn is_active_screen_visible(&self) -> bool {
         match self.screen {
-            UiScreen::InFlight => self.in_flight.is_toolbar_visible(),
+            UiScreen::InFlight => self.in_flight.is_visible(),
             UiScreen::PauseMenu => self.pause_menu.visible,
             UiScreen::HangarHome => self.hangar_home.visible,
             UiScreen::WorldMapPlanner => self.world_map.visible,
@@ -1125,11 +1123,18 @@ impl<S: FlightSummary> UiOverlayHandle<S> {
     /// `vfs-app::pavement`).
     pub fn set_pavement_notice(&self, notice: Option<String>) {
         let mut state = self.lock();
-        if state.in_flight.pavement_notice != notice {
-            state.in_flight.pavement_notice = notice;
-            if state.screen == UiScreen::InFlight {
-                state.scene_dirty = true;
-            }
+        if state.in_flight.set_pavement_notice(notice) && state.screen == UiScreen::InFlight {
+            state.scene_dirty = true;
+        }
+    }
+
+    /// Sets or clears the in-flight notice of what isn't loaded, or of why the flight waits
+    /// (docs/design/m8-missing-data-notice.md); `stays` for the second. The same one again redraws
+    /// nothing.
+    pub fn set_data_notice(&self, notice: Option<String>, stays: bool) {
+        let mut state = self.lock();
+        if state.in_flight.set_data_notice(notice, stays) && state.screen == UiScreen::InFlight {
+            state.scene_dirty = true;
         }
     }
 
@@ -1621,6 +1626,104 @@ mod tests {
         menu.visible = false;
         menu.build_scene(&mut scene, &mut fonts, &summary, 1920, 1080);
         assert!(scene.encoding().is_empty(), "hidden pause menu must leave the world unobstructed");
+    }
+
+    /// A window's state in flight, its pointer still for long enough to hide the toolbar.
+    fn steady_flight() -> UiOverlayHandle<SampleFlightSummary> {
+        let handle = UiOverlayHandle::detached(1920, 1080, SampleFlightSummary::default());
+        handle.tick(crate::in_flight::POINTER_AUTO_HIDE_SECONDS + 1.0);
+        assert!(!handle.lock().is_active_screen_visible());
+        handle
+    }
+
+    /// m8-missing-data-notice.md, MN9: what a window draws, its pointer still.
+    #[test]
+    fn mn9_a_notice_is_seen_and_then_goes() {
+        let texts = |handle: &UiOverlayHandle<SampleFlightSummary>| {
+            let (mut scene, mut fonts) = (Scene::new(), UiFonts::new());
+            let mut state = handle.lock();
+            let drawn = state.is_active_screen_visible();
+            state.build_scene(&mut scene, &mut fonts, 1920, 1080);
+            assert_eq!(drawn, !scene.encoding().is_empty());
+            if drawn { scene.encoding().n_paths } else { 0 }
+        };
+        // A changed text starts its time again; the same one doesn't.
+        type Set = fn(&UiOverlayHandle<SampleFlightSummary>, &str);
+        let sets: [Set; 2] = [
+            |handle, text| handle.set_pavement_notice(Some(text.to_owned())),
+            |handle, text| handle.set_data_notice(Some(text.to_owned()), false),
+        ];
+        for set in sets {
+            let handle = steady_flight();
+            set(&handle, "one");
+            handle.tick(19.9);
+            set(&handle, "one");
+            assert!(texts(&handle) > 0, "at 19.9 s");
+            handle.tick(0.2);
+            assert!(handle.lock().scene_dirty, "drawn without it");
+            assert_eq!(texts(&handle), 0, "at 20.1 s");
+            set(&handle, "two");
+            handle.tick(19.9);
+            assert!(texts(&handle) > 0, "a changed one, at 19.9 s");
+            handle.tick(0.2);
+            assert_eq!(texts(&handle), 0, "a changed one, at 20.1 s");
+            // With the toolbar it's back.
+            let toolbar = |notice: bool| {
+                let handle = steady_flight();
+                if notice {
+                    set(&handle, "one");
+                    handle.tick(30.0);
+                }
+                handle.lock().in_flight.set_pointer_idle(false);
+                texts(&handle)
+            };
+            assert!(toolbar(true) > toolbar(false) && toolbar(false) > 0);
+        }
+        let handle = steady_flight();
+        handle.set_data_notice(Some("Paused".to_owned()), true);
+        handle.tick(600.0);
+        assert!(texts(&handle) > 0, "a flight that waits, at 600 s");
+        handle.set_data_notice(None, false);
+        assert_eq!(texts(&handle), 0, "flying again");
+    }
+
+    /// m8-missing-data-notice.md, MN3: the notice is the in-flight screen's alone.
+    #[test]
+    fn mn3_other_screens_draw_as_they_did() {
+        let drawn = |notice: Option<&str>, screen| {
+            let handle = steady_flight();
+            handle.set_screen(screen);
+            handle.set_data_notice(notice.map(str::to_owned), true);
+            let (mut scene, mut fonts) = (Scene::new(), UiFonts::new());
+            handle.lock().build_scene(&mut scene, &mut fonts, 1920, 1080);
+            let e = scene.encoding();
+            (e.path_data.clone(), e.draw_data.clone(), e.n_paths, e.resources.glyphs.len())
+        };
+        for screen in
+            [UiScreen::PauseMenu, UiScreen::HangarHome, UiScreen::WorldMapPlanner, UiScreen::FirstRun]
+        {
+            assert_eq!(drawn(Some("Paused"), screen), drawn(None, screen), "{screen:?}");
+        }
+        assert_ne!(drawn(Some("Paused"), UiScreen::InFlight), drawn(None, UiScreen::InFlight));
+    }
+
+    /// m8-missing-data-notice.md, MN6: 1,000 frames with the same notices draw the screen once.
+    #[test]
+    fn mn6_the_same_notice_is_drawn_once() {
+        let handle = steady_flight();
+        let (mut scene, mut fonts, mut drawn) = (Scene::new(), UiFonts::new(), 0);
+        handle.lock().build_scene(&mut scene, &mut fonts, 1920, 1080);
+        for _ in 0..1000 {
+            handle.set_pavement_notice(Some("No taxiways".to_owned()));
+            handle.set_data_notice(Some("Paused".to_owned()), true);
+            handle.tick(1.0 / 60.0);
+            let mut state = handle.lock();
+            if state.scene_dirty {
+                state.build_scene(&mut scene, &mut fonts, 1920, 1080);
+                drawn += 1;
+            }
+        }
+        assert_eq!(drawn, 1);
     }
 
     #[test]

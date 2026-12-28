@@ -1,0 +1,279 @@
+diff --git a/crates/vfs-airport/src/kit_procedural.rs b/crates/vfs-airport/src/kit_procedural.rs
+index 55a64197..8902abb0 100644
+--- a/crates/vfs-airport/src/kit_procedural.rs
++++ b/crates/vfs-airport/src/kit_procedural.rs
+@@ -38,6 +38,8 @@ pub const FIXTURE_WATER_CLEARANCE_M: f64 = 10.0;
+ /// Minimum separation between procedurally placed fixtures so they never crowd each other, metres.
+ const FIXTURE_PAIR_CLEARANCE_M: f64 = 20.0;
+ 
++pub static WATER_CM: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1000);
++fn water_m() -> f64 { WATER_CM.load(std::sync::atomic::Ordering::Relaxed) as f64 / 100.0 }
+ const WINDSOCK_FOOTPRINT_X_M: f64 = 6.0;
+ const WINDSOCK_FOOTPRINT_Z_M: f64 = 4.2;
+ const WINDSOCK_HEIGHT_Y_M: f64 = 6.8;
+@@ -473,7 +475,8 @@ impl ProjectedObstacles {
+     /// Whether `quad` is on land, and `FIXTURE_WATER_CLEARANCE_M` from any water.
+     fn is_dry(&self, quad: &[[f64; 2]; 4]) -> bool {
+         let around = Bounds::of(quad.iter());
+-        let reach = around.radius + FIXTURE_WATER_CLEARANCE_M;
++        let far = water_m();
++        let reach = around.radius + far;
+         let [west, south] = around.centre.map(|c| c - reach);
+         let [east, north] = around.centre.map(|c| c + reach);
+         !self.water.iter().any(|piece| {
+@@ -485,7 +488,7 @@ impl ProjectedObstacles {
+                     continue;
+                 }
+                 let near =
+-                    |e: &[[f64; 2]]| segment_to_quad_distance(e[0], e[1], quad) < FIXTURE_WATER_CLEARANCE_M;
++                    |e: &[[f64; 2]]| segment_to_quad_distance(e[0], e[1], quad) < far;
+                 if shore.low[0] <= east && shore.points.windows(2).any(near) {
+                     return true;
+                 }
+diff --git a/crates/vfs-airport/src/lib.rs b/crates/vfs-airport/src/lib.rs
+index 81978838..959bd360 100644
+--- a/crates/vfs-airport/src/lib.rs
++++ b/crates/vfs-airport/src/lib.rs
+@@ -24,6 +24,7 @@ use vfs_render::{
+ use vfs_world::airports::Airport;
+ 
+ use turf::{TurfMesh, TurfPipelines};
++pub use kit_procedural::WATER_CM;
+ 
+ pub use geometry::{
+     APPROACH_BEAM, BAR_BEAM, BLUE, FACADE_HEIGHT, FACADE_LUMENS, FloodMast, Geometry, Light, LightKind,
+diff --git a/crates/vfs-app/src/pavement.rs b/crates/vfs-app/src/pavement.rs
+index 03d7b6bc..aa4a57ec 100644
+--- a/crates/vfs-app/src/pavement.rs
++++ b/crates/vfs-app/src/pavement.rs
+@@ -870,6 +870,230 @@ pub(crate) mod tests {
+         assert!(slowest.0 <= Duration::from_millis(2), "W4");
+     }
+ 
++    /// Claude2's look, not kept: what 5 m from water finds that 10 m doesn't, and runways in the water.
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_at_5_m() {
++        use vfs_airport::{Near, PavementObstacles, WATER_CM, procedural_kit_with_obstacles};
++        use vfs_world::pavement::PavementLayout;
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        let (mut flown, mut had) = (0, 0);
++        for airport in vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
++            let Ok(keys) = area(&airport) else { continue };
++            let read = |k: &TileKey| std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).ok();
++            let Some(bytes) = keys.iter().map(read).collect::<Option<Vec<_>>>() else { continue };
++            let tiles: Vec<_> = keys.iter().zip(&bytes).map(|(k, b)| Arc::new(decode_tile(*k, "test", b).unwrap())).collect();
++            let icao = airport.icao.as_str();
++            let mut load = PavementLoad::generating(&airport, true);
++            tiles.iter().for_each(|t| load.offer(t));
++            let paved = match &load.state { State::Ready(g) => PavementLayout::generated(&airport, g).ok(), _ => None };
++            let (buildings, water) = (load.buildings(), load.water());
++            flown += 1;
++            let feet = |cm: usize, near: Near<'_>| {
++                WATER_CM.store(cm, std::sync::atomic::Ordering::Relaxed);
++                let layout = procedural_kit_with_obstacles(&airport, paved.as_ref().map(PavementObstacles::from), near, true);
++                layout.structure_footprints(&airport, 0.0).unwrap()
++            };
++            let near = Near { buildings: &buildings, water: &water };
++            let none = feet(1000, Near::buildings(&buildings));
++            let at = [1000, 750, 500, 250, 0].map(|cm| feet(cm, near));
++            had += at[0].len();
++            for was in &none {
++                let there = at.iter().map(|f| f.iter().find(|f| f.id == was.id)).collect::<Vec<_>>();
++                if there[0].is_some() { continue; }
++                let say = there.iter().zip(["10", "7.5", "5", "2.5", "0"]).map(|(f, m)| match f {
++                    None => format!("{m} m: none"),
++                    Some(f) => { let c = f.corners[0]; format!("{m} m: {:.5},{:.5}, {:.1} m off", c.0.to_degrees(), c.1.to_degrees(), off_water(&tiles, f.corners)) }
++                }).collect::<Vec<_>>().join("; ");
++                println!("NONE {icao} {}: {say}", was.id);
++            }
++            for r in &airport.runways {
++                let e = 1e-8;
++                let p = |f: f64, side: f64| {
++                    let [north, east] = vfs_world::airports::metres_per_radian(r.lat);
++                    let (la, lo) = (r.lat + f * (r.end_lat - r.lat), r.lon + f * (r.end_lon - r.lon));
++                    (la - side * r.heading.sin() / north, lo + side * r.heading.cos() / east)
++                };
++                let wet = |side: f64| (0..=20).filter(|i| { let (la, lo) = p(f64::from(*i) / 20.0, side); off_water(&tiles, [(la, lo), (la, lo + e), (la + e, lo + e), (la + e, lo)]) == 0.0 }).count();
++                let on = wet(0.0);
++                if on > 0 && r.lat <= r.end_lat {
++                    let sides: Vec<_> = (-10..=10).map(|i| (i * 50, wet(f64::from(i) * 50.0))).collect();
++                    println!("WET {icao} {} {:.5},{:.5} to {:.5},{:.5}, {:.0} m: {on} of 21; by metres to the right {sides:?}", r.id, r.lat.to_degrees(), r.lon.to_degrees(), r.end_lat.to_degrees(), r.end_lon.to_degrees(), r.length);
++                }
++            }
++        }
++        println!("{flown} airports, {had} fixtures at 10 m");
++    }
++
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_nine() {
++        use vfs_world::landcover::{WorldCover, build_tile};
++        use vfs_world::vector::Geometry;
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        let cover = WorldCover::new(Some(std::path::PathBuf::from(std::env::var("MINE").unwrap()).join("cover-look")));
++        let mut covers = std::collections::HashMap::new();
++        let mut class = |la: f64, lo: f64| {
++            let k = TileKey::at(la, lo, 13).unwrap();
++            let t = covers.entry(k).or_insert_with(|| build_tile(k, &cover).ok());
++            let u = (lo / std::f64::consts::TAU + 0.5) * 8192.0; let v = (0.5 - (std::f64::consts::FRAC_PI_4 + 0.5 * la).tan().ln() / std::f64::consts::TAU) * 8192.0;
++            t.as_ref().map_or(0, |t| t.at(((u - u.floor()) * 256.0) as usize, ((v - v.floor()) * 256.0) as usize))
++        };
++        for icao in std::env::var("NINE").unwrap().split(',') {
++            let airport = vfs_world::airports::find_airport(icao).unwrap();
++            let tiles: Vec<_> = area(&airport).unwrap().iter().filter_map(|k| std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).ok().map(|b| Arc::new(decode_tile(*k, "test", &b).unwrap()))).collect();
++            println!("== {icao} {} ({} tiles)", airport.name, tiles.len());
++            let [north, east] = vfs_world::airports::metres_per_radian(airport.runways[0].lat);
++            let e = 1e-8;
++            let mut line = |a: [f64; 2], b: [f64; 2]| {
++                let at = |i: usize| { let f = i as f64 / 20.0; (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])) };
++                let wet = (0..=20).filter(|i| { let (la, lo) = at(*i); off_water(&tiles, [(la, lo), (la, lo + e), (la + e, lo + e), (la + e, lo)]) == 0.0 }).count();
++                let mut count = BTreeMap::new();
++                for i in 0..=20 { let (la, lo) = at(i); *count.entry(class(la, lo)).or_insert(0) += 1; }
++                (wet, count)
++            };
++            for r in &airport.runways {
++                if r.lat > r.end_lat { continue; }
++                let (wet, cover) = line([r.lat, r.lon], [r.end_lat, r.end_lon]);
++                println!("  ours {} {:.5},{:.5} to {:.5},{:.5}, {:.0} by {:.0} m, heading {:.0}: OSM water at {wet} of 21, cover {cover:?}, {:?}", r.id, r.lat.to_degrees(), r.lon.to_degrees(), r.end_lat.to_degrees(), r.end_lon.to_degrees(), r.length, r.width, r.heading.to_degrees(), r.dress.as_ref().map(|d| d.surface));
++            }
++            for tile in &tiles {
++                let n = f64::from(1_u32 << tile.key.z);
++                for f in &tile.aeroways {
++                    let c = f.attributes.class.as_deref().unwrap_or("");
++                    if c != "runway" { continue; }
++                    let at = |p: &vfs_world::vector::Point| {
++                        let u = (f64::from(tile.key.x) + f64::from(p.x) / f64::from(f.extent)) / n;
++                        let v = (f64::from(tile.key.y) + f64::from(p.y) / f64::from(f.extent)) / n;
++                        let t = std::f64::consts::PI * (1.0 - 2.0 * v);
++                        [t.sinh().atan(), (u - 0.5) * std::f64::consts::TAU]
++                    };
++                    let lines: Vec<Vec<_>> = match &f.geometry { Geometry::Lines(l) => l.iter().map(|l| l.iter().map(at).collect()).collect(), Geometry::Polygons(p) => p.iter().map(|p| p.exterior.iter().map(at).collect()).collect(), _ => vec![] };
++                    for l in lines {
++                        let (a, b) = (l[0], l[l.len() - 1]);
++                        let far = |p: [f64; 2]| airport.runways.iter().map(|r| {
++                            let d = [(r.end_lat - r.lat) * north, (r.end_lon - r.lon) * east]; let q = [(p[0] - r.lat) * north, (p[1] - r.lon) * east];
++                            ((q[1] * d[0] - q[0] * d[1]) / d[0].hypot(d[1])).abs()
++                        }).fold(f64::INFINITY, f64::min);
++                        let (wet, cover) = line(a, b);
++                        println!("  OSM {:?} {} {} points {:.5},{:.5} to {:.5},{:.5}: off our line by {:.0} and {:.0} m; OSM water at {wet} of 21, cover {cover:?}", f.attributes.reference, if matches!(f.geometry, Geometry::Lines(_)) { "line" } else { "area" }, l.len(), a[0].to_degrees(), a[1].to_degrees(), b[0].to_degrees(), b[1].to_degrees(), far(a), far(b));
++                    }
++                }
++            }
++        }
++    }
++
++    /// The airports whose tiles are here near the longest runway, though not all of them.
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_loose() {
++        use vfs_airport::{Near, PavementObstacles, WATER_CM, procedural_kit_with_obstacles};
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        let (mut whole, mut part, mut had, mut without, mut moved) = (0, 0, 0, 0, 0);
++        let (mut lows, mut wanted, mut lowest) = (0, std::collections::BTreeSet::new(), (0, std::collections::BTreeSet::new()));
++        for airport in vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
++            let Some(r) = airport.runways.iter().max_by(|a, b| a.length.total_cmp(&b.length)) else { continue };
++            let [north, east] = vfs_world::airports::metres_per_radian(r.lat);
++            // Every place tried is within 550 m of the runway's line, between its ends.
++            let mut keys = std::collections::BTreeSet::new();
++            for i in 0..=20 { for (dn, de) in (-6..=6).flat_map(|n| (-6..=6).map(move |e| (n, e))) {
++                let f = f64::from(i) / 20.0;
++                keys.insert(TileKey::at(r.lat + f * (r.end_lat - r.lat) + f64::from(dn) * 100.0 / north, r.lon + f * (r.end_lon - r.lon) + f64::from(de) * 100.0 / east, 14).unwrap());
++            } }
++            let path = |k: &TileKey| format!("{dir}/{}-{}.pbf", k.x, k.y);
++            let low = airport.runways.iter().map(|r| r.elevation.min(r.end_elevation)).fold(f64::INFINITY, f64::min);
++            let missing: Vec<_> = keys.iter().filter(|k| !std::path::Path::new(&path(k)).exists()).collect();
++            if !missing.is_empty() {
++                if low <= 15.0 { lows += 1; wanted.extend(missing.iter().map(|k| (k.x, k.y))); }
++                if low <= 5.0 { lowest.0 += 1; lowest.1.extend(missing.iter().map(|k| (k.x, k.y))); }
++                continue;
++            }
++            if area(&airport).is_ok_and(|a| a.iter().all(|k| std::path::Path::new(&path(k)).exists())) { whole += 1; }
++            part += 1;
++            let tiles: Vec<_> = keys.iter().map(|k| Arc::new(decode_tile(*k, "test", &std::fs::read(path(k)).unwrap()).unwrap())).collect();
++            {
++                let e = 1e-8;
++                let on = (0..=20).filter(|i| { let f = f64::from(*i) / 20.0; let (la, lo) = (r.lat + f * (r.end_lat - r.lat), r.lon + f * (r.end_lon - r.lon)); off_water(&tiles, [(la, lo), (la, lo + e), (la + e, lo + e), (la + e, lo)]) == 0.0 }).count();
++                if on > 0 { println!("WET {} {} longest {} {on} of 21 {:?}", airport.icao, airport.name, r.id, r.dress.as_ref().map(|d| d.surface)); }
++            }
++            let buildings: Vec<_> = tiles.iter().flat_map(|t| footprints(t.key, &t.buildings)).collect();
++            let water: Vec<_> = tiles.iter().flat_map(|t| outlines(t.key, &t.water)).collect();
++            let water: Vec<_> = water.iter().collect();
++            let feet = |cm: usize, near: Near<'_>| {
++                WATER_CM.store(cm, std::sync::atomic::Ordering::Relaxed);
++                procedural_kit_with_obstacles(&airport, None::<PavementObstacles<'_>>, near, true).structure_footprints(&airport, 0.0).unwrap()
++            };
++            let near = Near { buildings: &buildings, water: &water };
++            let none = feet(1000, Near::buildings(&buildings));
++            let at = [1000, 750, 500, 250, 0].map(|cm| feet(cm, near));
++            had += at[0].len();
++            for was in &none {
++                let there = at.iter().map(|f| f.iter().find(|f| f.id == was.id)).collect::<Vec<_>>();
++                if let Some(f) = there[0] { moved += usize::from(f.corners != was.corners); continue; }
++                without += 1;
++                let on = (0..=20).filter(|i| { let f = f64::from(*i) / 20.0; let (la, lo) = (r.lat + f * (r.end_lat - r.lat), r.lon + f * (r.end_lon - r.lon)); let e = 1e-8; off_water(&tiles, [(la, lo), (la, lo + e), (la + e, lo + e), (la + e, lo)]) == 0.0 }).count();
++                let say = there.iter().zip(["10", "7.5", "5", "2.5", "0"]).map(|(f, m)| match f {
++                    None => format!("{m} m: none"),
++                    Some(f) => { let c = f.corners[0]; format!("{m} m: {:.5},{:.5}, {:.1} m off", c.0.to_degrees(), c.1.to_degrees(), off_water(&tiles, f.corners)) }
++                }).collect::<Vec<_>>().join("; ");
++                println!("LOOSE {} {} {}: {say}; the runway in water at {on} of 21", airport.icao, airport.name, was.id);
++            }
++        }
++        println!("not looked at: {lows} at 15 m or lower, for want of {} tiles; {} at 5 m or lower, of {}", wanted.len(), lowest.0, lowest.1.len());
++        std::fs::write(std::env::var("MINE").unwrap() + "/fix-wanted.txt", wanted.iter().map(|k| format!("{} {}\n", k.0, k.1)).collect::<String>()).unwrap();
++        println!("{part} airports with the tiles round their runway, {whole} of them with all; {had} fixtures at 10 m, {moved} moved, {without} without");
++    }
++
++    #[test]
++    #[ignore = "by hand"]
++    fn claude2_beside() {
++        use vfs_world::vector::Geometry;
++        let dir = std::env::var("VFS_WATER_TILES").unwrap();
++        for airport in vfs_world::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
++            let Some(r) = airport.runways.iter().max_by(|a, b| a.length.total_cmp(&b.length)) else { continue };
++            let [north, east] = vfs_world::airports::metres_per_radian(r.lat);
++            let mut keys = std::collections::BTreeSet::new();
++            for i in 0..=20 { for (dn, de) in (-6..=6).flat_map(|n| (-6..=6).map(move |e| (n, e))) {
++                let f = f64::from(i) / 20.0;
++                keys.insert(TileKey::at(r.lat + f * (r.end_lat - r.lat) + f64::from(dn) * 100.0 / north, r.lon + f * (r.end_lon - r.lon) + f64::from(de) * 100.0 / east, 14).unwrap());
++            } }
++            let path = |k: &TileKey| format!("{dir}/{}-{}.pbf", k.x, k.y);
++            if !keys.iter().all(|k| std::path::Path::new(&path(k)).exists()) { continue; }
++            let d = [(r.end_lat - r.lat) * north, (r.end_lon - r.lon) * east];
++            let len = d[0].hypot(d[1]);
++            // Metres of OSM runway line within 10 degrees of ours, by how far to the side.
++            let mut found: Vec<(f64, f64)> = vec![];
++            for k in &keys {
++                let t = decode_tile(*k, "test", &std::fs::read(path(k)).unwrap()).unwrap();
++                let n = f64::from(1_u32 << k.z);
++                for f in t.aeroways.iter().filter(|f| f.attributes.class.as_deref() == Some("runway")) {
++                    let Geometry::Lines(lines) = &f.geometry else { continue };
++                    for w in lines.iter().flat_map(|l| l.windows(2)) {
++                        let q = [w[0], w[1]].map(|p| {
++                            let u = (f64::from(k.x) + f64::from(p.x) / f64::from(f.extent)) / n;
++                            let v = (f64::from(k.y) + f64::from(p.y) / f64::from(f.extent)) / n;
++                            [((std::f64::consts::PI * (1.0 - 2.0 * v)).sinh().atan() - r.lat) * north, ((u - 0.5) * std::f64::consts::TAU - r.lon) * east]
++                        });
++                        let s = [q[1][0] - q[0][0], q[1][1] - q[0][1]];
++                        let l = s[0].hypot(s[1]);
++                        if l < 1.0 || ((s[0] * d[1] - s[1] * d[0]) / (l * len)).abs() > 10_f64.to_radians().sin() { continue; }
++                        let side = |q: [f64; 2]| ((q[1] * d[0] - q[0] * d[1]) / len).abs();
++                        found.push(((side(q[0]) + side(q[1])) / 2.0, l));
++                    }
++                }
++            }
++            found.sort_by(|a, b| a.0.total_cmp(&b.0));
++            // The nearest runway of the like heading: the length-weighted middle of the first half of our length.
++            let total: f64 = found.iter().map(|f| f.1).sum();
++            if total < 0.3 * len { println!("BESIDE {} none {total:.0} {len:.0}", airport.icao); continue; }
++            let want = (total / 2.0).min(len / 2.0);
++            let mut sum = 0.0;
++            let at = found.iter().find(|f| { sum += f.1; sum >= want }).unwrap().0;
++            let round = |a: f64| (a.to_degrees() * 1e3 - (a.to_degrees() * 1e3).round()).abs() < 2e-3;
++            println!("BESIDE {} {at:.0} {len:.0} {} {}", airport.icao, [r.lat, r.lon, r.end_lat, r.end_lon].iter().all(|a| round(*a)), airport.name);
++        }
++    }
++
+     #[test]
+     fn building_footprints_are_geodetic_rings_without_hidden_buildings_or_outliers() {
+         use vfs_world::vector::{Building, Geometry, Point, Polygon, VectorFeature};

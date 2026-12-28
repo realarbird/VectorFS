@@ -1,0 +1,11 @@
+part: hitches seen in one run only, in two, in all three
+prepare terrain/building: 20 37 70
+everything slower at once: 78 32 0
+prepare buildings/letting go: 1 6 9
+prepare terrain/stale: 4 2 0
+ground tiles/arrivals: 4 0 0
+recording/finish: 3 0 0
+prepare terrain/pictures: 2 0 0
+prepare terrain/shadow casters: 2 0 0
+prepare runways/sending up: 1 0 0
+recording/shadows: 1 0 0

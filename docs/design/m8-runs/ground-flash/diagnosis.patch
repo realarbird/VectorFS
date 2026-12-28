@@ -1,0 +1,66 @@
+diff --git a/crates/vfs-terrain/src/lib.rs b/crates/vfs-terrain/src/lib.rs
+index ef5494df..71f38d94 100644
+--- a/crates/vfs-terrain/src/lib.rs
++++ b/crates/vfs-terrain/src/lib.rs
+@@ -7,7 +7,7 @@
+ 
+ mod imagery;
+ mod landcover;
+-mod mesh;
++pub mod mesh;
+ pub mod season;
+ 
+ use std::collections::{BTreeMap, HashMap, HashSet};
+@@ -579,7 +579,8 @@ impl Terrain {
+             let children = children(key);
+             // An unbuilt child counts as hidden only if it would be at any terrain height: an
+             // ancestor's heights may predate its elevation, and culling on them leaves holes.
+-            let ready = children.iter().all(|child| {
++            let missing = std::env::var("VFS_MISSING_ZOOM").ok().and_then(|z| z.parse::<u8>().ok());
++            let ready = missing.is_none_or(|z| key.z + 1 != z) && children.iter().all(|child| {
+                 if self.meshes.contains_key(child) {
+                     return true;
+                 }
+@@ -992,6 +993,28 @@ impl GeometryPass for Terrain {
+         }
+ 
+         vfs_render::hitch::mark("prepare terrain/sending");
++        // DIAGNOSIS: the piece with the largest cells on the screen, and the inner pieces let go.
++        let near = visit.draws.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |d| d.0.z);
++        vfs_render::hitch::count("nearest piece's zoom", f64::from(near));
++        vfs_render::hitch::count("pieces kept", self.meshes.len() as f64);
++        let mut inner = HashSet::new();
++        for (key, _) in &visit.draws {
++            let mut up = *key;
++            while up.z > ROOT_ZOOM {
++                up = TileKey { z: up.z - 1, x: up.x / 2, y: up.y / 2 };
++                if !inner.insert(up) {
++                    break;
++                }
++            }
++        }
++        if std::env::var_os("VFS_KEEP_INNER").is_some() {
++            for key in &inner {
++                if let Some(mesh) = self.meshes.get_mut(key) {
++                    mesh.last_used = self.frame;
++                }
++            }
++        }
++        let (mut gone, mut inner_gone) = (0, 0);
+         if self.meshes.len() > MESH_BUDGET {
+             let frame = self.frame;
+             let mut ages: Vec<(u64, TileKey)> =
+@@ -1002,9 +1025,13 @@ impl GeometryPass for Terrain {
+                 if last_used + 2 < frame {
+                     self.meshes.remove(&key);
+                     self.stale.remove(&key);
++                    gone += 1;
++                    inner_gone += usize::from(inner.contains(&key));
+                 }
+             }
+         }
++        vfs_render::hitch::count("pieces let go", f64::from(gone));
++        vfs_render::hitch::count("inner pieces let go", inner_gone as f64);
+     }
+ 
+     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: vfs_render::ShadowTarget) {

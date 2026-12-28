@@ -5,6 +5,9 @@ pub enum WorldError {
     Geoid(&'static str),
     #[error("invalid terrain tile: {0}")]
     Tile(&'static str),
+    /// A tile that decodes, and holds no height that any ground has.
+    #[error("invalid terrain tile: no ground in the tile")]
+    NoGround,
     #[error("invalid runway: {0}")]
     Runway(&'static str),
     #[error("invalid database: {0}")]

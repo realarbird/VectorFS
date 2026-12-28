@@ -1,0 +1,1137 @@
+8418-5569	meridian 5 south of 59, -1
+8418-5577	meridian 5 south of 59, -1
+8418-5585	meridian 5 south of 59, -1
+8418-5593	meridian 5 south of 59, -1
+8418-5601	meridian 5 south of 59, -1
+8418-5609	meridian 5 south of 59, -1
+8418-5617	meridian 5 south of 59, -1
+8418-5625	meridian 5 south of 59, -1
+8418-5633	meridian 5 south of 59, -1
+8418-5641	meridian 5 south of 59, -1
+8418-5649	meridian 5 south of 59, -1
+8418-5657	meridian 5 south of 59, -1
+8418-5665	meridian 5 south of 59, -1
+8418-5673	meridian 5 south of 59, -1
+8418-5681	meridian 5 south of 59, -1
+8418-5689	meridian 5 south of 59, -1
+8418-5697	meridian 5 south of 59, -1
+8418-5705	meridian 5 south of 59, -1
+8418-5713	meridian 5 south of 59, -1
+8418-5721	meridian 5 south of 59, -1
+8418-5729	meridian 5 south of 59, -1
+8418-5737	meridian 5 south of 59, -1
+8418-5745	meridian 5 south of 59, -1
+8418-5753	meridian 5 south of 59, -1
+8418-5761	meridian 5 south of 59, -1
+8418-5769	meridian 5 south of 59, -1
+8418-5777	meridian 5 south of 59, -1
+8418-5785	meridian 5 south of 59, -1
+8418-5793	meridian 5 south of 59, -1
+8418-5801	meridian 5 south of 59, -1
+8418-5809	meridian 5 south of 59, -1
+8418-5817	meridian 5 south of 59, -1
+8418-5825	meridian 5 south of 59, -1
+8418-5833	meridian 5 south of 59, -1
+8418-5841	meridian 5 south of 59, -1
+8418-5849	meridian 5 south of 59, -1
+8418-5857	meridian 5 south of 59, -1
+8418-5865	meridian 5 south of 59, -1
+8418-5873	meridian 5 south of 59, -1
+8418-5881	meridian 5 south of 59, -1
+8418-5889	meridian 5 south of 59, -1
+8418-5897	meridian 5 south of 59, -1
+8418-5905	meridian 5 south of 59, -1
+8418-5913	meridian 5 south of 59, -1
+8418-5921	meridian 5 south of 59, -1
+8418-5929	meridian 5 south of 59, -1
+8418-5937	meridian 5 south of 59, -1
+8418-5945	meridian 5 south of 59, -1
+8418-5953	meridian 5 south of 59, -1
+8418-5961	meridian 5 south of 59, -1
+8418-5969	meridian 5 south of 59, -1
+8418-5977	meridian 5 south of 59, -1
+8418-5985	meridian 5 south of 59, -1
+8418-5993	meridian 5 south of 59, -1
+8418-6001	meridian 5 south of 59, -1
+8420-5569	meridian 5 south of 59, +1
+8420-5577	meridian 5 south of 59, +1
+8420-5585	meridian 5 south of 59, +1
+8420-5593	meridian 5 south of 59, +1
+8420-5601	meridian 5 south of 59, +1
+8420-5609	meridian 5 south of 59, +1
+8420-5617	meridian 5 south of 59, +1
+8420-5625	meridian 5 south of 59, +1
+8420-5633	meridian 5 south of 59, +1
+8420-5641	meridian 5 south of 59, +1
+8420-5649	meridian 5 south of 59, +1
+8420-5657	meridian 5 south of 59, +1
+8420-5665	meridian 5 south of 59, +1
+8420-5673	meridian 5 south of 59, +1
+8420-5681	meridian 5 south of 59, +1
+8420-5689	meridian 5 south of 59, +1
+8420-5697	meridian 5 south of 59, +1
+8420-5705	meridian 5 south of 59, +1
+8420-5713	meridian 5 south of 59, +1
+8420-5721	meridian 5 south of 59, +1
+8420-5729	meridian 5 south of 59, +1
+8420-5737	meridian 5 south of 59, +1
+8420-5745	meridian 5 south of 59, +1
+8420-5753	meridian 5 south of 59, +1
+8420-5761	meridian 5 south of 59, +1
+8420-5769	meridian 5 south of 59, +1
+8420-5777	meridian 5 south of 59, +1
+8420-5785	meridian 5 south of 59, +1
+8420-5793	meridian 5 south of 59, +1
+8420-5801	meridian 5 south of 59, +1
+8420-5809	meridian 5 south of 59, +1
+8420-5817	meridian 5 south of 59, +1
+8420-5825	meridian 5 south of 59, +1
+8420-5833	meridian 5 south of 59, +1
+8420-5841	meridian 5 south of 59, +1
+8420-5849	meridian 5 south of 59, +1
+8420-5857	meridian 5 south of 59, +1
+8420-5865	meridian 5 south of 59, +1
+8420-5873	meridian 5 south of 59, +1
+8420-5881	meridian 5 south of 59, +1
+8420-5889	meridian 5 south of 59, +1
+8420-5897	meridian 5 south of 59, +1
+8420-5905	meridian 5 south of 59, +1
+8420-5913	meridian 5 south of 59, +1
+8420-5921	meridian 5 south of 59, +1
+8420-5929	meridian 5 south of 59, +1
+8420-5937	meridian 5 south of 59, +1
+8420-5945	meridian 5 south of 59, +1
+8420-5953	meridian 5 south of 59, +1
+8420-5961	meridian 5 south of 59, +1
+8420-5969	meridian 5 south of 59, +1
+8420-5977	meridian 5 south of 59, +1
+8420-5985	meridian 5 south of 59, +1
+8420-5993	meridian 5 south of 59, +1
+8420-6001	meridian 5 south of 59, +1
+8425-5892	parallel 45, -1
+8425-5894	parallel 45, +1
+8431-5892	parallel 45, -1
+8431-5894	parallel 45, +1
+8437-5892	parallel 45, -1
+8437-5894	parallel 45, +1
+8443-5892	parallel 45, -1
+8443-5894	parallel 45, +1
+8449-5892	parallel 45, -1
+8449-5894	parallel 45, +1
+8455-5892	parallel 45, -1
+8455-5894	parallel 45, +1
+8461-5892	parallel 45, -1
+8461-5894	parallel 45, +1
+8467-5892	parallel 45, -1
+8467-5894	parallel 45, +1
+8473-5892	parallel 45, -1
+8473-5894	parallel 45, +1
+8479-5892	parallel 45, -1
+8479-5894	parallel 45, +1
+8485-5892	parallel 45, -1
+8485-5894	parallel 45, +1
+8491-5892	parallel 45, -1
+8491-5894	parallel 45, +1
+8497-5892	parallel 45, -1
+8497-5894	parallel 45, +1
+8503-5892	parallel 45, -1
+8503-5894	parallel 45, +1
+8509-5892	parallel 45, -1
+8509-5894	parallel 45, +1
+8515-5892	parallel 45, -1
+8515-5894	parallel 45, +1
+8521-5892	parallel 45, -1
+8521-5894	parallel 45, +1
+8527-5892	parallel 45, -1
+8527-5894	parallel 45, +1
+8533-5892	parallel 45, -1
+8533-5894	parallel 45, +1
+8539-5892	parallel 45, -1
+8539-5894	parallel 45, +1
+8545-5892	parallel 45, -1
+8545-5894	parallel 45, +1
+8551-5892	parallel 45, -1
+8551-5894	parallel 45, +1
+8557-5892	parallel 45, -1
+8557-5894	parallel 45, +1
+8557-6201	parallel 40, -1
+8557-6203	parallel 40, +1
+8563-5892	parallel 45, -1
+8563-5894	parallel 45, +1
+8569-5892	parallel 45, -1
+8569-5894	parallel 45, +1
+8569-6201	parallel 40, -1
+8569-6203	parallel 40, +1
+8575-5892	parallel 45, -1
+8575-5894	parallel 45, +1
+8575-6201	parallel 40, -1
+8575-6203	parallel 40, +1
+8581-5892	parallel 45, -1
+8581-5894	parallel 45, +1
+8581-6201	parallel 40, -1
+8581-6203	parallel 40, +1
+8587-5892	parallel 45, -1
+8587-5894	parallel 45, +1
+8587-6201	parallel 40, -1
+8587-6203	parallel 40, +1
+8593-5892	parallel 45, -1
+8593-5894	parallel 45, +1
+8593-6201	parallel 40, -1
+8593-6203	parallel 40, +1
+8599-5892	parallel 45, -1
+8599-5894	parallel 45, +1
+8599-6201	parallel 40, -1
+8599-6203	parallel 40, +1
+8605-5892	parallel 45, -1
+8605-5894	parallel 45, +1
+8605-6201	parallel 40, -1
+8605-6203	parallel 40, +1
+8611-5892	parallel 45, -1
+8611-5894	parallel 45, +1
+8611-6201	parallel 40, -1
+8611-6203	parallel 40, +1
+8617-5892	parallel 45, -1
+8617-5894	parallel 45, +1
+8617-6201	parallel 40, -1
+8617-6203	parallel 40, +1
+8623-5892	parallel 45, -1
+8623-5894	parallel 45, +1
+8623-6201	parallel 40, -1
+8623-6203	parallel 40, +1
+8629-5892	parallel 45, -1
+8629-5894	parallel 45, +1
+8629-6201	parallel 40, -1
+8629-6203	parallel 40, +1
+8635-5892	parallel 45, -1
+8635-5894	parallel 45, +1
+8635-6201	parallel 40, -1
+8635-6203	parallel 40, +1
+8641-5892	parallel 45, -1
+8641-5894	parallel 45, +1
+8646-5569	meridian 10 south of 59, -1
+8646-5577	meridian 10 south of 59, -1
+8646-5585	meridian 10 south of 59, -1
+8646-5593	meridian 10 south of 59, -1
+8646-5601	meridian 10 south of 59, -1
+8646-5609	meridian 10 south of 59, -1
+8646-5617	meridian 10 south of 59, -1
+8646-5625	meridian 10 south of 59, -1
+8646-5633	meridian 10 south of 59, -1
+8646-5641	meridian 10 south of 59, -1
+8646-5649	meridian 10 south of 59, -1
+8646-5657	meridian 10 south of 59, -1
+8646-5665	meridian 10 south of 59, -1
+8646-5673	meridian 10 south of 59, -1
+8646-5681	meridian 10 south of 59, -1
+8646-5689	meridian 10 south of 59, -1
+8646-5697	meridian 10 south of 59, -1
+8646-5705	meridian 10 south of 59, -1
+8646-5713	meridian 10 south of 59, -1
+8646-5721	meridian 10 south of 59, -1
+8646-5777	meridian 10 south of 59, -1
+8646-5785	meridian 10 south of 59, -1
+8646-5793	meridian 10 south of 59, -1
+8646-5801	meridian 10 south of 59, -1
+8646-5809	meridian 10 south of 59, -1
+8646-5817	meridian 10 south of 59, -1
+8646-5825	meridian 10 south of 59, -1
+8646-5833	meridian 10 south of 59, -1
+8646-5841	meridian 10 south of 59, -1
+8646-5849	meridian 10 south of 59, -1
+8646-5857	meridian 10 south of 59, -1
+8646-5865	meridian 10 south of 59, -1
+8646-5873	meridian 10 south of 59, -1
+8646-5881	meridian 10 south of 59, -1
+8646-5889	meridian 10 south of 59, -1
+8646-5897	meridian 10 south of 59, -1
+8646-5905	meridian 10 south of 59, -1
+8646-5913	meridian 10 south of 59, -1
+8646-5921	meridian 10 south of 59, -1
+8646-5929	meridian 10 south of 59, -1
+8646-5937	meridian 10 south of 59, -1
+8646-5945	meridian 10 south of 59, -1
+8646-5953	meridian 10 south of 59, -1
+8646-5961	meridian 10 south of 59, -1
+8646-5985	meridian 10 south of 59, -1
+8646-5993	meridian 10 south of 59, -1
+8648-5569	meridian 10 south of 59, +1
+8648-5577	meridian 10 south of 59, +1
+8648-5585	meridian 10 south of 59, +1
+8648-5593	meridian 10 south of 59, +1
+8648-5601	meridian 10 south of 59, +1
+8648-5609	meridian 10 south of 59, +1
+8648-5617	meridian 10 south of 59, +1
+8648-5625	meridian 10 south of 59, +1
+8648-5633	meridian 10 south of 59, +1
+8648-5641	meridian 10 south of 59, +1
+8648-5649	meridian 10 south of 59, +1
+8648-5657	meridian 10 south of 59, +1
+8648-5665	meridian 10 south of 59, +1
+8648-5673	meridian 10 south of 59, +1
+8648-5681	meridian 10 south of 59, +1
+8648-5689	meridian 10 south of 59, +1
+8648-5697	meridian 10 south of 59, +1
+8648-5705	meridian 10 south of 59, +1
+8648-5713	meridian 10 south of 59, +1
+8648-5721	meridian 10 south of 59, +1
+8648-5777	meridian 10 south of 59, +1
+8648-5785	meridian 10 south of 59, +1
+8648-5793	meridian 10 south of 59, +1
+8648-5801	meridian 10 south of 59, +1
+8648-5809	meridian 10 south of 59, +1
+8648-5817	meridian 10 south of 59, +1
+8648-5825	meridian 10 south of 59, +1
+8648-5833	meridian 10 south of 59, +1
+8648-5841	meridian 10 south of 59, +1
+8648-5849	meridian 10 south of 59, +1
+8648-5857	meridian 10 south of 59, +1
+8648-5865	meridian 10 south of 59, +1
+8648-5873	meridian 10 south of 59, +1
+8648-5881	meridian 10 south of 59, +1
+8648-5889	meridian 10 south of 59, +1
+8648-5897	meridian 10 south of 59, +1
+8648-5905	meridian 10 south of 59, +1
+8648-5913	meridian 10 south of 59, +1
+8648-5921	meridian 10 south of 59, +1
+8648-5929	meridian 10 south of 59, +1
+8648-5937	meridian 10 south of 59, +1
+8648-5945	meridian 10 south of 59, +1
+8648-5953	meridian 10 south of 59, +1
+8648-5961	meridian 10 south of 59, +1
+8648-6025	meridian 10 south of 59, +1
+8648-6033	meridian 10 south of 59, +1
+8648-6041	meridian 10 south of 59, +1
+8648-6049	meridian 10 south of 59, +1
+8653-5892	parallel 45, -1
+8653-5894	parallel 45, +1
+8659-5892	parallel 45, -1
+8659-5894	parallel 45, +1
+8665-5892	parallel 45, -1
+8665-5894	parallel 45, +1
+8671-5892	parallel 45, -1
+8671-5894	parallel 45, +1
+8677-5892	parallel 45, -1
+8677-5894	parallel 45, +1
+8683-5892	parallel 45, -1
+8683-5894	parallel 45, +1
+8689-5892	parallel 45, -1
+8689-5894	parallel 45, +1
+8695-5892	parallel 45, -1
+8695-5894	parallel 45, +1
+8701-5892	parallel 45, -1
+8701-5894	parallel 45, +1
+8707-5892	parallel 45, -1
+8707-5894	parallel 45, +1
+8713-5892	parallel 45, -1
+8713-5894	parallel 45, +1
+8719-5892	parallel 45, -1
+8719-5894	parallel 45, +1
+8725-5892	parallel 45, -1
+8725-5894	parallel 45, +1
+8731-5892	parallel 45, -1
+8731-5894	parallel 45, +1
+8737-5892	parallel 45, -1
+8737-5894	parallel 45, +1
+8743-5892	parallel 45, -1
+8743-5894	parallel 45, +1
+8743-6201	parallel 40, -1
+8749-5892	parallel 45, -1
+8749-5894	parallel 45, +1
+8755-5892	parallel 45, -1
+8755-5894	parallel 45, +1
+8761-5892	parallel 45, -1
+8761-5894	parallel 45, +1
+8767-5894	parallel 45, +1
+8809-5892	parallel 45, -1
+8815-5892	parallel 45, -1
+8815-5894	parallel 45, +1
+8821-5892	parallel 45, -1
+8821-5894	parallel 45, +1
+8827-5892	parallel 45, -1
+8827-5894	parallel 45, +1
+8833-5892	parallel 45, -1
+8833-5894	parallel 45, +1
+8839-5892	parallel 45, -1
+8839-5894	parallel 45, +1
+8845-5892	parallel 45, -1
+8845-5894	parallel 45, +1
+8851-5892	parallel 45, -1
+8851-5894	parallel 45, +1
+8857-5892	parallel 45, -1
+8857-5894	parallel 45, +1
+8863-5892	parallel 45, -1
+8863-5894	parallel 45, +1
+8869-5892	parallel 45, -1
+8869-5894	parallel 45, +1
+8873-5569	meridian 15 south of 59, -1
+8873-5577	meridian 15 south of 59, -1
+8873-5585	meridian 15 south of 59, -1
+8873-5593	meridian 15 south of 59, -1
+8873-5601	meridian 15 south of 59, -1
+8873-5609	meridian 15 south of 59, -1
+8873-5617	meridian 15 south of 59, -1
+8873-5625	meridian 15 south of 59, -1
+8873-5633	meridian 15 south of 59, -1
+8873-5793	meridian 15 south of 59, -1
+8873-5801	meridian 15 south of 59, -1
+8873-5809	meridian 15 south of 59, -1
+8873-5817	meridian 15 south of 59, -1
+8873-5825	meridian 15 south of 59, -1
+8873-5833	meridian 15 south of 59, -1
+8873-5841	meridian 15 south of 59, -1
+8873-5849	meridian 15 south of 59, -1
+8873-5857	meridian 15 south of 59, -1
+8873-5865	meridian 15 south of 59, -1
+8873-5873	meridian 15 south of 59, -1
+8873-5881	meridian 15 south of 59, -1
+8873-5889	meridian 15 south of 59, -1
+8873-5897	meridian 15 south of 59, -1
+8873-5905	meridian 15 south of 59, -1
+8873-5913	meridian 15 south of 59, -1
+8873-5921	meridian 15 south of 59, -1
+8873-5929	meridian 15 south of 59, -1
+8873-5937	meridian 15 south of 59, -1
+8873-5945	meridian 15 south of 59, -1
+8873-5953	meridian 15 south of 59, -1
+8873-5961	meridian 15 south of 59, -1
+8873-6081	meridian 15 south of 59, -1
+8873-6089	meridian 15 south of 59, -1
+8873-6097	meridian 15 south of 59, -1
+8873-6105	meridian 15 south of 59, -1
+8873-6113	meridian 15 south of 59, -1
+8873-6121	meridian 15 south of 59, -1
+8873-6129	meridian 15 south of 59, -1
+8873-6137	meridian 15 south of 59, -1
+8873-6145	meridian 15 south of 59, -1
+8873-6153	meridian 15 south of 59, -1
+8873-6161	meridian 15 south of 59, -1
+8873-6169	meridian 15 south of 59, -1
+8873-6177	meridian 15 south of 59, -1
+8873-6185	meridian 15 south of 59, -1
+8875-5569	meridian 15 south of 59, +1
+8875-5577	meridian 15 south of 59, +1
+8875-5585	meridian 15 south of 59, +1
+8875-5593	meridian 15 south of 59, +1
+8875-5601	meridian 15 south of 59, +1
+8875-5609	meridian 15 south of 59, +1
+8875-5617	meridian 15 south of 59, +1
+8875-5793	meridian 15 south of 59, +1
+8875-5801	meridian 15 south of 59, +1
+8875-5809	meridian 15 south of 59, +1
+8875-5817	meridian 15 south of 59, +1
+8875-5825	meridian 15 south of 59, +1
+8875-5833	meridian 15 south of 59, +1
+8875-5841	meridian 15 south of 59, +1
+8875-5849	meridian 15 south of 59, +1
+8875-5857	meridian 15 south of 59, +1
+8875-5865	meridian 15 south of 59, +1
+8875-5873	meridian 15 south of 59, +1
+8875-5881	meridian 15 south of 59, +1
+8875-5889	meridian 15 south of 59, +1
+8875-5892	parallel 45, -1
+8875-5894	parallel 45, +1
+8875-5897	meridian 15 south of 59, +1
+8875-5905	meridian 15 south of 59, +1
+8875-5913	meridian 15 south of 59, +1
+8875-5921	meridian 15 south of 59, +1
+8875-5929	meridian 15 south of 59, +1
+8875-5937	meridian 15 south of 59, +1
+8875-5945	meridian 15 south of 59, +1
+8875-5953	meridian 15 south of 59, +1
+8875-5961	meridian 15 south of 59, +1
+8875-5969	meridian 15 south of 59, +1
+8875-6081	meridian 15 south of 59, +1
+8875-6089	meridian 15 south of 59, +1
+8875-6097	meridian 15 south of 59, +1
+8875-6105	meridian 15 south of 59, +1
+8875-6113	meridian 15 south of 59, +1
+8875-6121	meridian 15 south of 59, +1
+8875-6129	meridian 15 south of 59, +1
+8875-6137	meridian 15 south of 59, +1
+8875-6145	meridian 15 south of 59, +1
+8875-6153	meridian 15 south of 59, +1
+8875-6161	meridian 15 south of 59, +1
+8875-6169	meridian 15 south of 59, +1
+8875-6177	meridian 15 south of 59, +1
+8875-6185	meridian 15 south of 59, +1
+8881-5892	parallel 45, -1
+8881-5894	parallel 45, +1
+8881-6201	parallel 40, -1
+8887-5892	parallel 45, -1
+8887-5894	parallel 45, +1
+8887-6201	parallel 40, -1
+8887-6203	parallel 40, +1
+8893-5892	parallel 45, -1
+8893-5894	parallel 45, +1
+8893-6201	parallel 40, -1
+8893-6203	parallel 40, +1
+8899-5892	parallel 45, -1
+8899-5894	parallel 45, +1
+8899-6201	parallel 40, -1
+8905-5894	parallel 45, +1
+8905-6201	parallel 40, -1
+8905-6203	parallel 40, +1
+8911-5894	parallel 45, +1
+8911-6201	parallel 40, -1
+8911-6203	parallel 40, +1
+8917-5892	parallel 45, -1
+8917-5894	parallel 45, +1
+8917-6201	parallel 40, -1
+8917-6203	parallel 40, +1
+8923-5892	parallel 45, -1
+8923-5894	parallel 45, +1
+8923-6201	parallel 40, -1
+8923-6203	parallel 40, +1
+8929-5892	parallel 45, -1
+8929-5894	parallel 45, +1
+8929-6201	parallel 40, -1
+8929-6203	parallel 40, +1
+8935-5892	parallel 45, -1
+8935-5894	parallel 45, +1
+8935-6201	parallel 40, -1
+8935-6203	parallel 40, +1
+8941-5892	parallel 45, -1
+8941-5894	parallel 45, +1
+8941-6201	parallel 40, -1
+8941-6203	parallel 40, +1
+8947-5892	parallel 45, -1
+8947-5894	parallel 45, +1
+8947-6201	parallel 40, -1
+8947-6203	parallel 40, +1
+8953-5892	parallel 45, -1
+8953-5894	parallel 45, +1
+8953-6201	parallel 40, -1
+8953-6203	parallel 40, +1
+8959-5892	parallel 45, -1
+8959-5894	parallel 45, +1
+8965-5892	parallel 45, -1
+8965-5894	parallel 45, +1
+8971-5892	parallel 45, -1
+8971-5894	parallel 45, +1
+8977-5892	parallel 45, -1
+8977-5894	parallel 45, +1
+8983-5892	parallel 45, -1
+8983-5894	parallel 45, +1
+8989-5892	parallel 45, -1
+8989-5894	parallel 45, +1
+8995-5892	parallel 45, -1
+8995-5894	parallel 45, +1
+9001-5892	parallel 45, -1
+9001-5894	parallel 45, +1
+9007-5892	parallel 45, -1
+9007-5894	parallel 45, +1
+9007-6201	parallel 40, -1
+9007-6203	parallel 40, +1
+9013-5892	parallel 45, -1
+9013-5894	parallel 45, +1
+9013-6201	parallel 40, -1
+9013-6203	parallel 40, +1
+9019-5892	parallel 45, -1
+9019-5894	parallel 45, +1
+9019-6201	parallel 40, -1
+9019-6203	parallel 40, +1
+9025-5892	parallel 45, -1
+9025-5894	parallel 45, +1
+9025-6201	parallel 40, -1
+9031-5892	parallel 45, -1
+9031-5894	parallel 45, +1
+9031-6201	parallel 40, -1
+9031-6203	parallel 40, +1
+9037-5892	parallel 45, -1
+9037-5894	parallel 45, +1
+9037-6201	parallel 40, -1
+9043-5892	parallel 45, -1
+9043-5894	parallel 45, +1
+9049-5892	parallel 45, -1
+9049-5894	parallel 45, +1
+9055-5892	parallel 45, -1
+9055-5894	parallel 45, +1
+9061-5892	parallel 45, -1
+9061-5894	parallel 45, +1
+9067-5892	parallel 45, -1
+9067-5894	parallel 45, +1
+9073-5892	parallel 45, -1
+9073-5894	parallel 45, +1
+9079-5892	parallel 45, -1
+9079-5894	parallel 45, +1
+9079-6203	parallel 40, +1
+9085-5892	parallel 45, -1
+9085-5894	parallel 45, +1
+9085-6201	parallel 40, -1
+9085-6203	parallel 40, +1
+9091-5892	parallel 45, -1
+9091-5894	parallel 45, +1
+9091-6201	parallel 40, -1
+9097-5892	parallel 45, -1
+9097-5894	parallel 45, +1
+9097-6201	parallel 40, -1
+9097-6203	parallel 40, +1
+9101-5569	meridian 20 south of 59, -1
+9101-5577	meridian 20 south of 59, -1
+9101-5585	meridian 20 south of 59, -1
+9101-5593	meridian 20 south of 59, -1
+9101-5601	meridian 20 south of 59, -1
+9101-5609	meridian 20 south of 59, -1
+9101-5617	meridian 20 south of 59, -1
+9101-5625	meridian 20 south of 59, -1
+9101-5633	meridian 20 south of 59, -1
+9101-5641	meridian 20 south of 59, -1
+9101-5649	meridian 20 south of 59, -1
+9101-5657	meridian 20 south of 59, -1
+9101-5665	meridian 20 south of 59, -1
+9101-5673	meridian 20 south of 59, -1
+9101-5681	meridian 20 south of 59, -1
+9101-5689	meridian 20 south of 59, -1
+9101-5697	meridian 20 south of 59, -1
+9101-5705	meridian 20 south of 59, -1
+9101-5713	meridian 20 south of 59, -1
+9101-5721	meridian 20 south of 59, -1
+9101-5729	meridian 20 south of 59, -1
+9101-5737	meridian 20 south of 59, -1
+9101-5745	meridian 20 south of 59, -1
+9101-5753	meridian 20 south of 59, -1
+9101-5761	meridian 20 south of 59, -1
+9101-5769	meridian 20 south of 59, -1
+9101-5777	meridian 20 south of 59, -1
+9101-5785	meridian 20 south of 59, -1
+9101-5793	meridian 20 south of 59, -1
+9101-5801	meridian 20 south of 59, -1
+9101-5809	meridian 20 south of 59, -1
+9101-5817	meridian 20 south of 59, -1
+9101-5825	meridian 20 south of 59, -1
+9101-5833	meridian 20 south of 59, -1
+9101-5841	meridian 20 south of 59, -1
+9101-5849	meridian 20 south of 59, -1
+9101-5857	meridian 20 south of 59, -1
+9101-5865	meridian 20 south of 59, -1
+9101-5873	meridian 20 south of 59, -1
+9101-5881	meridian 20 south of 59, -1
+9101-5889	meridian 20 south of 59, -1
+9101-5897	meridian 20 south of 59, -1
+9101-5905	meridian 20 south of 59, -1
+9101-5913	meridian 20 south of 59, -1
+9101-5921	meridian 20 south of 59, -1
+9101-5929	meridian 20 south of 59, -1
+9101-5937	meridian 20 south of 59, -1
+9101-5945	meridian 20 south of 59, -1
+9101-5953	meridian 20 south of 59, -1
+9101-5961	meridian 20 south of 59, -1
+9101-5969	meridian 20 south of 59, -1
+9101-5977	meridian 20 south of 59, -1
+9101-5985	meridian 20 south of 59, -1
+9101-5993	meridian 20 south of 59, -1
+9101-6001	meridian 20 south of 59, -1
+9101-6009	meridian 20 south of 59, -1
+9101-6017	meridian 20 south of 59, -1
+9101-6025	meridian 20 south of 59, -1
+9101-6033	meridian 20 south of 59, -1
+9101-6041	meridian 20 south of 59, -1
+9101-6049	meridian 20 south of 59, -1
+9101-6057	meridian 20 south of 59, -1
+9101-6065	meridian 20 south of 59, -1
+9101-6073	meridian 20 south of 59, -1
+9101-6081	meridian 20 south of 59, -1
+9101-6089	meridian 20 south of 59, -1
+9101-6097	meridian 20 south of 59, -1
+9101-6105	meridian 20 south of 59, -1
+9101-6113	meridian 20 south of 59, -1
+9101-6121	meridian 20 south of 59, -1
+9101-6129	meridian 20 south of 59, -1
+9101-6137	meridian 20 south of 59, -1
+9101-6145	meridian 20 south of 59, -1
+9101-6153	meridian 20 south of 59, -1
+9101-6161	meridian 20 south of 59, -1
+9101-6169	meridian 20 south of 59, -1
+9101-6177	meridian 20 south of 59, -1
+9101-6185	meridian 20 south of 59, -1
+9103-5569	meridian 20 south of 59, +1
+9103-5577	meridian 20 south of 59, +1
+9103-5585	meridian 20 south of 59, +1
+9103-5593	meridian 20 south of 59, +1
+9103-5601	meridian 20 south of 59, +1
+9103-5609	meridian 20 south of 59, +1
+9103-5617	meridian 20 south of 59, +1
+9103-5625	meridian 20 south of 59, +1
+9103-5633	meridian 20 south of 59, +1
+9103-5641	meridian 20 south of 59, +1
+9103-5649	meridian 20 south of 59, +1
+9103-5657	meridian 20 south of 59, +1
+9103-5665	meridian 20 south of 59, +1
+9103-5673	meridian 20 south of 59, +1
+9103-5681	meridian 20 south of 59, +1
+9103-5689	meridian 20 south of 59, +1
+9103-5697	meridian 20 south of 59, +1
+9103-5705	meridian 20 south of 59, +1
+9103-5713	meridian 20 south of 59, +1
+9103-5721	meridian 20 south of 59, +1
+9103-5729	meridian 20 south of 59, +1
+9103-5737	meridian 20 south of 59, +1
+9103-5745	meridian 20 south of 59, +1
+9103-5753	meridian 20 south of 59, +1
+9103-5761	meridian 20 south of 59, +1
+9103-5769	meridian 20 south of 59, +1
+9103-5777	meridian 20 south of 59, +1
+9103-5785	meridian 20 south of 59, +1
+9103-5793	meridian 20 south of 59, +1
+9103-5801	meridian 20 south of 59, +1
+9103-5809	meridian 20 south of 59, +1
+9103-5817	meridian 20 south of 59, +1
+9103-5825	meridian 20 south of 59, +1
+9103-5833	meridian 20 south of 59, +1
+9103-5841	meridian 20 south of 59, +1
+9103-5849	meridian 20 south of 59, +1
+9103-5857	meridian 20 south of 59, +1
+9103-5865	meridian 20 south of 59, +1
+9103-5873	meridian 20 south of 59, +1
+9103-5881	meridian 20 south of 59, +1
+9103-5889	meridian 20 south of 59, +1
+9103-5892	parallel 45, -1
+9103-5894	parallel 45, +1
+9103-5897	meridian 20 south of 59, +1
+9103-5905	meridian 20 south of 59, +1
+9103-5913	meridian 20 south of 59, +1
+9103-5921	meridian 20 south of 59, +1
+9103-5929	meridian 20 south of 59, +1
+9103-5937	meridian 20 south of 59, +1
+9103-5945	meridian 20 south of 59, +1
+9103-5953	meridian 20 south of 59, +1
+9103-5961	meridian 20 south of 59, +1
+9103-5969	meridian 20 south of 59, +1
+9103-5977	meridian 20 south of 59, +1
+9103-5985	meridian 20 south of 59, +1
+9103-5993	meridian 20 south of 59, +1
+9103-6001	meridian 20 south of 59, +1
+9103-6009	meridian 20 south of 59, +1
+9103-6017	meridian 20 south of 59, +1
+9103-6025	meridian 20 south of 59, +1
+9103-6033	meridian 20 south of 59, +1
+9103-6041	meridian 20 south of 59, +1
+9103-6049	meridian 20 south of 59, +1
+9103-6057	meridian 20 south of 59, +1
+9103-6065	meridian 20 south of 59, +1
+9103-6073	meridian 20 south of 59, +1
+9103-6081	meridian 20 south of 59, +1
+9103-6089	meridian 20 south of 59, +1
+9103-6097	meridian 20 south of 59, +1
+9103-6105	meridian 20 south of 59, +1
+9103-6113	meridian 20 south of 59, +1
+9103-6121	meridian 20 south of 59, +1
+9103-6129	meridian 20 south of 59, +1
+9103-6137	meridian 20 south of 59, +1
+9103-6145	meridian 20 south of 59, +1
+9103-6153	meridian 20 south of 59, +1
+9103-6161	meridian 20 south of 59, +1
+9103-6169	meridian 20 south of 59, +1
+9103-6177	meridian 20 south of 59, +1
+9103-6185	meridian 20 south of 59, +1
+9103-6201	parallel 40, -1
+9103-6203	parallel 40, +1
+9109-5892	parallel 45, -1
+9109-5894	parallel 45, +1
+9109-6201	parallel 40, -1
+9109-6203	parallel 40, +1
+9115-5892	parallel 45, -1
+9115-5894	parallel 45, +1
+9115-6201	parallel 40, -1
+9115-6203	parallel 40, +1
+9121-5892	parallel 45, -1
+9121-5894	parallel 45, +1
+9121-6201	parallel 40, -1
+9121-6203	parallel 40, +1
+9127-5892	parallel 45, -1
+9127-5894	parallel 45, +1
+9127-6201	parallel 40, -1
+9127-6203	parallel 40, +1
+9133-5892	parallel 45, -1
+9133-5894	parallel 45, +1
+9133-6201	parallel 40, -1
+9133-6203	parallel 40, +1
+9139-5892	parallel 45, -1
+9139-5894	parallel 45, +1
+9139-6201	parallel 40, -1
+9139-6203	parallel 40, +1
+9145-5892	parallel 45, -1
+9145-5894	parallel 45, +1
+9145-6201	parallel 40, -1
+9145-6203	parallel 40, +1
+9151-5892	parallel 45, -1
+9151-5894	parallel 45, +1
+9151-6201	parallel 40, -1
+9151-6203	parallel 40, +1
+9157-5892	parallel 45, -1
+9157-5894	parallel 45, +1
+9157-6201	parallel 40, -1
+9157-6203	parallel 40, +1
+9163-5892	parallel 45, -1
+9163-5894	parallel 45, +1
+9163-6201	parallel 40, -1
+9163-6203	parallel 40, +1
+9169-5892	parallel 45, -1
+9169-5894	parallel 45, +1
+9169-6201	parallel 40, -1
+9169-6203	parallel 40, +1
+9175-5892	parallel 45, -1
+9175-5894	parallel 45, +1
+9175-6201	parallel 40, -1
+9175-6203	parallel 40, +1
+9181-5892	parallel 45, -1
+9181-5894	parallel 45, +1
+9181-6201	parallel 40, -1
+9181-6203	parallel 40, +1
+9187-5892	parallel 45, -1
+9187-5894	parallel 45, +1
+9187-6201	parallel 40, -1
+9187-6203	parallel 40, +1
+9193-5892	parallel 45, -1
+9193-5894	parallel 45, +1
+9193-6201	parallel 40, -1
+9193-6203	parallel 40, +1
+9199-5892	parallel 45, -1
+9199-5894	parallel 45, +1
+9199-6201	parallel 40, -1
+9199-6203	parallel 40, +1
+9205-5892	parallel 45, -1
+9205-5894	parallel 45, +1
+9205-6201	parallel 40, -1
+9205-6203	parallel 40, +1
+9211-5892	parallel 45, -1
+9211-5894	parallel 45, +1
+9211-6201	parallel 40, -1
+9211-6203	parallel 40, +1
+9217-5892	parallel 45, -1
+9217-5894	parallel 45, +1
+9217-6201	parallel 40, -1
+9217-6203	parallel 40, +1
+9223-5892	parallel 45, -1
+9223-5894	parallel 45, +1
+9223-6201	parallel 40, -1
+9223-6203	parallel 40, +1
+9229-5892	parallel 45, -1
+9229-5894	parallel 45, +1
+9229-6203	parallel 40, +1
+9235-5892	parallel 45, -1
+9235-5894	parallel 45, +1
+9241-5892	parallel 45, -1
+9241-5894	parallel 45, +1
+9247-5892	parallel 45, -1
+9247-5894	parallel 45, +1
+9253-5892	parallel 45, -1
+9253-5894	parallel 45, +1
+9253-6201	parallel 40, -1
+9253-6203	parallel 40, +1
+9259-5892	parallel 45, -1
+9259-5894	parallel 45, +1
+9259-6201	parallel 40, -1
+9259-6203	parallel 40, +1
+9265-5892	parallel 45, -1
+9265-5894	parallel 45, +1
+9265-6201	parallel 40, -1
+9265-6203	parallel 40, +1
+9271-5892	parallel 45, -1
+9271-5894	parallel 45, +1
+9271-6201	parallel 40, -1
+9271-6203	parallel 40, +1
+9277-5892	parallel 45, -1
+9277-5894	parallel 45, +1
+9277-6201	parallel 40, -1
+9277-6203	parallel 40, +1
+9283-5892	parallel 45, -1
+9283-5894	parallel 45, +1
+9283-6201	parallel 40, -1
+9283-6203	parallel 40, +1
+9289-5892	parallel 45, -1
+9289-5894	parallel 45, +1
+9289-6201	parallel 40, -1
+9289-6203	parallel 40, +1
+9295-5892	parallel 45, -1
+9295-5894	parallel 45, +1
+9295-6201	parallel 40, -1
+9301-5892	parallel 45, -1
+9301-5894	parallel 45, +1
+9301-6201	parallel 40, -1
+9307-5892	parallel 45, -1
+9307-5894	parallel 45, +1
+9313-5892	parallel 45, -1
+9313-5894	parallel 45, +1
+9319-5892	parallel 45, -1
+9319-5894	parallel 45, +1
+9325-5892	parallel 45, -1
+9325-5894	parallel 45, +1
+9328-5697	meridian 25 south of 59, -1
+9328-5705	meridian 25 south of 59, -1
+9328-5713	meridian 25 south of 59, -1
+9328-5721	meridian 25 south of 59, -1
+9328-5729	meridian 25 south of 59, -1
+9328-5737	meridian 25 south of 59, -1
+9328-5745	meridian 25 south of 59, -1
+9328-5753	meridian 25 south of 59, -1
+9328-5761	meridian 25 south of 59, -1
+9328-5769	meridian 25 south of 59, -1
+9328-5777	meridian 25 south of 59, -1
+9328-5785	meridian 25 south of 59, -1
+9328-5793	meridian 25 south of 59, -1
+9328-5801	meridian 25 south of 59, -1
+9328-5809	meridian 25 south of 59, -1
+9328-5817	meridian 25 south of 59, -1
+9328-5825	meridian 25 south of 59, -1
+9328-5833	meridian 25 south of 59, -1
+9328-5841	meridian 25 south of 59, -1
+9328-5849	meridian 25 south of 59, -1
+9328-5857	meridian 25 south of 59, -1
+9328-5865	meridian 25 south of 59, -1
+9328-5873	meridian 25 south of 59, -1
+9328-5881	meridian 25 south of 59, -1
+9328-5889	meridian 25 south of 59, -1
+9328-5897	meridian 25 south of 59, -1
+9328-5905	meridian 25 south of 59, -1
+9328-5913	meridian 25 south of 59, -1
+9328-5921	meridian 25 south of 59, -1
+9328-5929	meridian 25 south of 59, -1
+9328-5937	meridian 25 south of 59, -1
+9328-5945	meridian 25 south of 59, -1
+9328-5953	meridian 25 south of 59, -1
+9328-5961	meridian 25 south of 59, -1
+9328-5969	meridian 25 south of 59, -1
+9328-5977	meridian 25 south of 59, -1
+9328-5985	meridian 25 south of 59, -1
+9328-5993	meridian 25 south of 59, -1
+9328-6001	meridian 25 south of 59, -1
+9328-6009	meridian 25 south of 59, -1
+9328-6017	meridian 25 south of 59, -1
+9328-6025	meridian 25 south of 59, -1
+9328-6033	meridian 25 south of 59, -1
+9328-6041	meridian 25 south of 59, -1
+9328-6049	meridian 25 south of 59, -1
+9328-6057	meridian 25 south of 59, -1
+9328-6065	meridian 25 south of 59, -1
+9328-6073	meridian 25 south of 59, -1
+9328-6081	meridian 25 south of 59, -1
+9328-6089	meridian 25 south of 59, -1
+9328-6097	meridian 25 south of 59, -1
+9328-6105	meridian 25 south of 59, -1
+9328-6113	meridian 25 south of 59, -1
+9328-6121	meridian 25 south of 59, -1
+9328-6129	meridian 25 south of 59, -1
+9328-6137	meridian 25 south of 59, -1
+9328-6145	meridian 25 south of 59, -1
+9330-5697	meridian 25 south of 59, +1
+9330-5705	meridian 25 south of 59, +1
+9330-5713	meridian 25 south of 59, +1
+9330-5721	meridian 25 south of 59, +1
+9330-5729	meridian 25 south of 59, +1
+9330-5737	meridian 25 south of 59, +1
+9330-5745	meridian 25 south of 59, +1
+9330-5753	meridian 25 south of 59, +1
+9330-5761	meridian 25 south of 59, +1
+9330-5769	meridian 25 south of 59, +1
+9330-5777	meridian 25 south of 59, +1
+9330-5785	meridian 25 south of 59, +1
+9330-5793	meridian 25 south of 59, +1
+9330-5801	meridian 25 south of 59, +1
+9330-5809	meridian 25 south of 59, +1
+9330-5817	meridian 25 south of 59, +1
+9330-5825	meridian 25 south of 59, +1
+9330-5833	meridian 25 south of 59, +1
+9330-5841	meridian 25 south of 59, +1
+9330-5849	meridian 25 south of 59, +1
+9330-5857	meridian 25 south of 59, +1
+9330-5865	meridian 25 south of 59, +1
+9330-5873	meridian 25 south of 59, +1
+9330-5881	meridian 25 south of 59, +1
+9330-5889	meridian 25 south of 59, +1
+9330-5897	meridian 25 south of 59, +1
+9330-5905	meridian 25 south of 59, +1
+9330-5913	meridian 25 south of 59, +1
+9330-5921	meridian 25 south of 59, +1
+9330-5929	meridian 25 south of 59, +1
+9330-5937	meridian 25 south of 59, +1
+9330-5945	meridian 25 south of 59, +1
+9330-5953	meridian 25 south of 59, +1
+9330-5961	meridian 25 south of 59, +1
+9330-5969	meridian 25 south of 59, +1
+9330-5977	meridian 25 south of 59, +1
+9330-5985	meridian 25 south of 59, +1
+9330-5993	meridian 25 south of 59, +1
+9330-6001	meridian 25 south of 59, +1
+9330-6009	meridian 25 south of 59, +1
+9330-6017	meridian 25 south of 59, +1
+9330-6025	meridian 25 south of 59, +1
+9330-6033	meridian 25 south of 59, +1
+9330-6041	meridian 25 south of 59, +1
+9330-6049	meridian 25 south of 59, +1
+9330-6057	meridian 25 south of 59, +1
+9330-6065	meridian 25 south of 59, +1
+9330-6073	meridian 25 south of 59, +1
+9330-6081	meridian 25 south of 59, +1
+9330-6089	meridian 25 south of 59, +1
+9330-6097	meridian 25 south of 59, +1
+9330-6105	meridian 25 south of 59, +1
+9330-6113	meridian 25 south of 59, +1
+9330-6121	meridian 25 south of 59, +1
+9330-6129	meridian 25 south of 59, +1
+9330-6137	meridian 25 south of 59, +1
+9330-6145	meridian 25 south of 59, +1
+9331-5892	parallel 45, -1
+9331-5894	parallel 45, +1
+9331-6201	parallel 40, -1
+9331-6203	parallel 40, +1
+9337-5892	parallel 45, -1
+9337-5894	parallel 45, +1
+9337-6201	parallel 40, -1
+9337-6203	parallel 40, +1
+9343-5892	parallel 45, -1
+9343-5894	parallel 45, +1
+9343-6201	parallel 40, -1
+9343-6203	parallel 40, +1
+9349-5892	parallel 45, -1
+9349-5894	parallel 45, +1
+9349-6201	parallel 40, -1
+9349-6203	parallel 40, +1
+9355-5892	parallel 45, -1
+9355-5894	parallel 45, +1
+9355-6201	parallel 40, -1
+9355-6203	parallel 40, +1
+9361-5892	parallel 45, -1
+9361-5894	parallel 45, +1
+9361-6201	parallel 40, -1
+9367-5892	parallel 45, -1
+9367-5894	parallel 45, +1
+9367-6201	parallel 40, -1
+9373-5892	parallel 45, -1
+9373-5894	parallel 45, +1
+9373-6203	parallel 40, +1
+9379-5892	parallel 45, -1
+9379-5894	parallel 45, +1
+9379-6201	parallel 40, -1
+9379-6203	parallel 40, +1
+9385-5892	parallel 45, -1
+9385-5894	parallel 45, +1
+9385-6201	parallel 40, -1
+9385-6203	parallel 40, +1
+9391-5892	parallel 45, -1
+9391-5894	parallel 45, +1
+9391-6201	parallel 40, -1
+9391-6203	parallel 40, +1
+9397-5892	parallel 45, -1
+9397-5894	parallel 45, +1
+9397-6201	parallel 40, -1
+9397-6203	parallel 40, +1
+9403-5892	parallel 45, -1
+9403-5894	parallel 45, +1
+9403-6201	parallel 40, -1
+9403-6203	parallel 40, +1
+9409-5892	parallel 45, -1
+9409-5894	parallel 45, +1
+9409-6201	parallel 40, -1
+9409-6203	parallel 40, +1
+9415-5892	parallel 45, -1
+9415-5894	parallel 45, +1
+9415-6201	parallel 40, -1
+9415-6203	parallel 40, +1
+9421-5892	parallel 45, -1
+9421-5894	parallel 45, +1
+9421-6201	parallel 40, -1
+9421-6203	parallel 40, +1
+9427-5892	parallel 45, -1
+9427-5894	parallel 45, +1
+9427-6201	parallel 40, -1
+9427-6203	parallel 40, +1
+9433-5892	parallel 45, -1
+9433-5894	parallel 45, +1
+9433-6201	parallel 40, -1
+9433-6203	parallel 40, +1
+9439-5892	parallel 45, -1
+9439-5894	parallel 45, +1
+9439-6201	parallel 40, -1
+9439-6203	parallel 40, +1
+9445-5892	parallel 45, -1
+9445-5894	parallel 45, +1
+9445-6201	parallel 40, -1
+9445-6203	parallel 40, +1
+9451-5892	parallel 45, -1
+9451-5894	parallel 45, +1
+9451-6201	parallel 40, -1
+9451-6203	parallel 40, +1
+9457-5892	parallel 45, -1
+9457-5894	parallel 45, +1
+9457-6201	parallel 40, -1
+9457-6203	parallel 40, +1
+9463-5892	parallel 45, -1
+9463-5894	parallel 45, +1
+9463-6201	parallel 40, -1
+9463-6203	parallel 40, +1
+9469-5892	parallel 45, -1
+9469-5894	parallel 45, +1
+9469-6201	parallel 40, -1
+9469-6203	parallel 40, +1
+9475-5892	parallel 45, -1
+9475-5894	parallel 45, +1
+9475-6201	parallel 40, -1
+9475-6203	parallel 40, +1
+9481-5892	parallel 45, -1
+9481-5894	parallel 45, +1
+9481-6201	parallel 40, -1
+9481-6203	parallel 40, +1
+9487-5892	parallel 45, -1
+9487-5894	parallel 45, +1
+9487-6201	parallel 40, -1
+9487-6203	parallel 40, +1
+9493-5892	parallel 45, -1
+9493-5894	parallel 45, +1
+9493-6201	parallel 40, -1
+9493-6203	parallel 40, +1
+9499-5892	parallel 45, -1
+9499-5894	parallel 45, +1
+9499-6201	parallel 40, -1
+9499-6203	parallel 40, +1
+9505-5892	parallel 45, -1
+9505-5894	parallel 45, +1
+9505-6201	parallel 40, -1
+9505-6203	parallel 40, +1
+9511-5892	parallel 45, -1
+9511-5894	parallel 45, +1
+9511-6201	parallel 40, -1
+9511-6203	parallel 40, +1
+9517-5892	parallel 45, -1
+9517-5894	parallel 45, +1
+9517-6201	parallel 40, -1
+9517-6203	parallel 40, +1
+9523-5892	parallel 45, -1
+9523-5894	parallel 45, +1
+9523-6201	parallel 40, -1
+9523-6203	parallel 40, +1
+9529-5892	parallel 45, -1
+9529-5894	parallel 45, +1
+9529-6201	parallel 40, -1
+9529-6203	parallel 40, +1
+9535-5892	parallel 45, -1
+9535-5894	parallel 45, +1
+9535-6201	parallel 40, -1
+9535-6203	parallel 40, +1
+9541-5892	parallel 45, -1
+9541-5894	parallel 45, +1
+9541-6201	parallel 40, -1
+9541-6203	parallel 40, +1
+9547-6201	parallel 40, -1
+9547-6203	parallel 40, +1
+9553-6201	parallel 40, -1
+9553-6203	parallel 40, +1
+9556-5833	meridian 30 south of 59, -1
+9556-5841	meridian 30 south of 59, -1
+9556-5849	meridian 30 south of 59, -1
+9556-6129	meridian 30 south of 59, -1
+9556-6137	meridian 30 south of 59, -1
+9556-6145	meridian 30 south of 59, -1
+9556-6153	meridian 30 south of 59, -1
+9556-6161	meridian 30 south of 59, -1
+9556-6169	meridian 30 south of 59, -1
+9556-6177	meridian 30 south of 59, -1
+9556-6185	meridian 30 south of 59, -1
+9558-6129	meridian 30 south of 59, +1
+9558-6137	meridian 30 south of 59, +1
+9558-6145	meridian 30 south of 59, +1
+9558-6153	meridian 30 south of 59, +1
+9558-6161	meridian 30 south of 59, +1
+9558-6169	meridian 30 south of 59, +1
+9558-6177	meridian 30 south of 59, +1
+9558-6185	meridian 30 south of 59, +1

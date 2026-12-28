@@ -11,6 +11,7 @@ fn stream(region: VectorRegion) -> (VectorStream, SyncSender<Completed>) {
             delivered: HashSet::new(),
             shutdown: false,
             last_error: None,
+            stopped: None,
             failed: HashMap::new(),
             refresh_source: false,
         }),
@@ -875,4 +876,34 @@ fn a_failed_tile_there_is_no_room_for_is_not_failing() {
     s.poll_at(t + 5_000);
     assert!(s.tile(b).is_some() && s.tile(a).is_none());
     assert_eq!((s.want_at(at_b, t + 5_000), seen(&s)), (0, (0, 1, false)));
+}
+
+/// m8-linked-cache.md, LC4: with a file where the cache's folder should be, no tile will come.
+#[test]
+fn a_worker_that_can_t_start_says_so_for_good() {
+    let dir = Scratch::new();
+    std::fs::write(dir.0.join(super::super::cache::CACHE_DIR.split('/').next().unwrap()), b"a file").unwrap();
+    let region = VectorRegion::around(key()).unwrap();
+    let mut s = VectorStream::new(VectorConfig::public(dir.0.clone(), region.clone()).unwrap()).unwrap();
+    let wanted = || region.keys().iter().map(|&k| (k, 1.0));
+    let all = s.want(wanted());
+    assert!(all > 1);
+    s.thread.take().unwrap().join().unwrap();
+    let said = |s: &VectorStream| {
+        let status = s.status();
+        (status.failing, status.last_error.is_some_and(|e| e.starts_with("vector IO: ")))
+    };
+    assert_eq!(said(&s), (all, true), "asked before the worker ended");
+    s.want(wanted());
+    assert_eq!(said(&s), (all, true));
+    s.move_region(VectorRegion::new([key()]).unwrap());
+    assert_eq!(said(&s), (1, true));
+    s.refresh_source();
+    assert_eq!(said(&s), (0, true), "nothing asked for yet");
+    s.want([(key(), 1.0)]);
+    assert_eq!(said(&s), (1, true));
+    s.set_region(region.clone());
+    s.want(wanted());
+    assert_eq!(said(&s), (all, true));
+    assert!(s.poll().is_empty());
 }

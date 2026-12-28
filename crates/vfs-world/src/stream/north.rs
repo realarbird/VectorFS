@@ -12,7 +12,7 @@ use crate::arctic::{Answer, Fetched, PLAIN_ZOOM, Sources, possible};
 use crate::error::WorldError;
 use crate::geoid::Geoid;
 use crate::seed::SeedLayer;
-use crate::tiles::{TerrainTile, TileKey};
+use crate::tiles::{CONTACT_ZOOM, TerrainTile, TileKey};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -77,7 +77,10 @@ impl Elevation {
 
     pub fn load(&self, key: TileKey) -> Result<TerrainTile, WorldError> {
         if !possible(key) {
-            return self.ordinary(key);
+            return match self.ordinary(key) {
+                Err(WorldError::NoGround) if key.z == CONTACT_ZOOM => self.made_from_above(key),
+                tile => tile,
+            };
         }
         let fetched = self.fetched(key)?;
         if !fetched.sources.shared() {
@@ -105,6 +108,15 @@ impl Elevation {
             &TerrainTile::from_png_mended,
             get,
         )
+    }
+
+    /// A tile the server has with no ground in it, from the tile over it, mended as any other is.
+    /// Two lines of these run along 40° and 45° N and every fifth meridian across Europe, where its
+    /// survey's files meet (docs/design/m8-broken-elevation.md); none is in the far north.
+    fn made_from_above(&self, key: TileKey) -> Result<TerrainTile, WorldError> {
+        let over = self.load(ancestor(key, CONTACT_ZOOM - 1))?;
+        log::debug!("elevation {}: no ground in it, so it's made from {}", key.name(), over.name);
+        TerrainTile::quarter(key, &over)
     }
 
     /// The zoom 9 tile over `key`.

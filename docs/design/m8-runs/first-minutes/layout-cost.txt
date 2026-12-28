@@ -1,0 +1,24 @@
+test pavement::tests::what_a_layout_s_coming_costs ... KJFK: the plan without paint and lights 17.3 ms; 916287 points placed; 165 taxiways, 19 aprons, the largest of 244 corners
+KJFK: 30 tiles; the others offered 17.3 ms, the last one with the making 3.4; the layout read 1.0, the taxiways' plan 126.5, laid on the ground 1.0; a tile dropped 0.111 each
+  zoom 13: 9 nodes, 0.85 ms each, the worst 1.87; without the layout 0.28
+  zoom 14: 9 nodes, 2.18 ms each, the worst 5.66; without the layout 0.30
+  zoom 15: 25 nodes, 2.97 ms each, the worst 10.94; without the layout 0.31
+  zoom 16: 81 nodes, 3.57 ms each, the worst 14.40; without the layout 0.32
+  zoom 17: 289 nodes, 3.85 ms each, the worst 14.67; without the layout 0.35
+EHAM: the plan without paint and lights 15.4 ms; 832912 points placed; 487 taxiways, 45 aprons, the largest of 76 corners
+EHAM: 63 tiles; the others offered 22.3 ms, the last one with the making 8.1; the layout read 2.1, the taxiways' plan 164.2, laid on the ground 2.2; a tile dropped 0.121 each
+  zoom 13: 9 nodes, 0.61 ms each, the worst 2.55; without the layout 0.31
+  zoom 14: 9 nodes, 0.84 ms each, the worst 2.31; without the layout 0.31
+  zoom 15: 25 nodes, 1.05 ms each, the worst 4.89; without the layout 0.32
+  zoom 16: 81 nodes, 1.22 ms each, the worst 5.99; without the layout 0.32
+  zoom 17: 289 nodes, 1.11 ms each, the worst 6.26; without the layout 0.32
+KLGA: the plan without paint and lights 3.7 ms; 192647 points placed; 110 taxiways, 11 aprons, the largest of 58 corners
+KLGA: 16 tiles; the others offered 10.5 ms, the last one with the making 1.9; the layout read 0.5, the taxiways' plan 14.5, laid on the ground 0.5; a tile dropped 0.129 each
+  zoom 13: 9 nodes, 0.31 ms each, the worst 0.42; without the layout 0.28
+  zoom 14: 9 nodes, 0.41 ms each, the worst 0.83; without the layout 0.28
+  zoom 15: 25 nodes, 0.47 ms each, the worst 1.98; without the layout 0.29
+  zoom 16: 81 nodes, 0.51 ms each, the worst 2.48; without the layout 0.29
+  zoom 17: 289 nodes, 0.54 ms each, the worst 3.15; without the layout 0.29
+N07: its tiles aren't all in the folder
+ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 246 filtered out; finished in 12.85s

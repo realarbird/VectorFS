@@ -1466,8 +1466,8 @@ fn capture_airport(
             scenery.update(at, 0.0, 0.0, !world.settled(), Some(&mut load), &mut world.data);
             std::thread::sleep(Duration::from_millis(30));
         }
-        let installed = load.install(true, |layout| {
-            let plan = pavement::plan(&airport, layout, paint_and_lights)?;
+        let installed = load.install(true, |layout, drawn| {
+            let plan = vfs_airport::TaxiwayPlan::generated(&airport, drawn, paint_and_lights);
             world.install_pavement(layout)?;
             runways.set_taxiways(&airport.icao, plan);
             Ok(())
@@ -1475,10 +1475,9 @@ fn capture_airport(
         ensure!(installed, "{}", load.notice().unwrap_or_default());
         // And an airport without a kit of its own has its windsocks and beacon, as in the window.
         if airport_kit.is_none() {
-            let paved = load.installed().map(|made| PavementLayout::generated(&airport, made)).transpose()?;
-            let (buildings, water) = (load.buildings(), load.water());
-            let near = vfs_airport::Near { buildings: &buildings, water: &water };
-            airport_kit = load_kit(&mut capture, &airport, paved.as_ref(), near, true)?;
+            let tiles = load.near();
+            let near = vfs_airport::Near::tiles(&tiles);
+            airport_kit = load_kit(&mut capture, &airport, load.drawn(), near, true)?;
             scenery.set_exclusions(clearing::exclusions(airport_kit.as_ref(), &airport))?;
         }
         let drawn = if paint_and_lights { "with its paint and lights" } else { "as asphalt alone" };
@@ -2248,7 +2247,9 @@ impl Shell {
         runways.controller().set_build_in_background(true);
         self.runways = Some(runways.controller());
         renderer.add_pass(Box::new(runways));
-        let mut kit = kit::WindowKit::new(&mut renderer);
+        // Made here for the kit to borrow from, and drawn after it.
+        let (aircraft, missing) = model::pass(&gpu, renderer.view_layout(), model::exterior());
+        let mut kit = kit::WindowKit::beside(&mut renderer, &aircraft);
         kit.move_to(&gpu, &mut renderer, kit::assets_root_for(&world.airport.icao), &world.airport);
         self.kit = Some(kit);
         self.scenery = scenery::Scenery::new(world.terrain(), world.link.floors(), &world.airport)?;
@@ -2261,10 +2262,9 @@ impl Shell {
             renderer.add_pass(Box::new(Buildings::new(&gpu, renderer.view_layout(), link)));
         }
         log::info!("{}", vfs_terrain::ATTRIBUTION);
-        let (pass, missing) = model::pass(&gpu, renderer.view_layout(), model::exterior());
-        self.model = Some(pass.controller());
+        self.model = Some(aircraft.controller());
         self.model_missing = missing;
-        renderer.add_pass(Box::new(pass));
+        renderer.add_pass(Box::new(aircraft));
         match cockpit::Cockpit::new(&gpu, renderer.view_layout()) {
             Ok(Some((cockpit, pass))) => {
                 renderer.add_pass(Box::new(pass));
@@ -2989,8 +2989,9 @@ impl Shell {
         // from then on.
         let runways = self.runways.as_ref();
         if let Some(load) = &mut self.pavement
-            && load.install(self.waiting_for_terrain, |layout| {
-                let plan = pavement::plan(&world.airport, layout, pavement::PAINT_AND_LIGHTS)?;
+            && load.install(self.waiting_for_terrain, |layout, drawn| {
+                let paint = pavement::PAINT_AND_LIGHTS;
+                let plan = vfs_airport::TaxiwayPlan::generated(&world.airport, drawn, paint);
                 world.install_pavement(layout)?;
                 if let Some(runways) = runways {
                     runways.set_taxiways(&world.airport.icao, plan);
@@ -3202,6 +3203,16 @@ impl Shell {
                 .then(|| self.pavement.as_ref().and_then(pavement::PavementLoad::notice))
                 .flatten();
             ui.handle.set_pavement_notice(pavement_notice);
+            let (terrain, at) = (world.terrain(), &snapshot.sensors.location);
+            let waiting = data_status::Waiting::of(
+                self.waiting_for_terrain,
+                || terrain.snapshot().ready(at.lat, at.lon),
+                held,
+                snapshot.paused,
+                pause.as_ref(),
+            );
+            let (words, stays) = world.data.notice(waiting, Instant::now()).unzip();
+            ui.handle.set_data_notice(words, stays == Some(true));
             if let Some(p) = &pad {
                 let device = p.name.clone();
                 if ui.handle.screen() == vfs_ui::UiScreen::FirstRun {

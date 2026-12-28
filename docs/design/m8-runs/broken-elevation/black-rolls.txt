@@ -1,0 +1,12 @@
+roll	LKJH 49.1492 14.9724	9 tiles, from 120 m off 25L
+roll	Systems	starts on Grass at 508.2 m	lowest ground under it -9 m	it went from -7.6 to 1.4 m	at most 33.0 kt	still going after 40 s
+roll	M7	starts on Grass at 508.2 m	lowest ground under it -5 m	it went from -4.1 to 1.4 m	at most 21.7 kt	still going after 40 s
+roll	FR-0832 45.011449 1.770215	9 tiles, from 880 m off 14
+roll	Systems	starts on Grass at 275.1 m	lowest ground under it -71 m	it went from -69.3 to 1.4 m	at most 58.8 kt	still going after 40 s
+roll	M7	starts on Grass at 275.1 m	lowest ground under it -63 m	it went from -61.9 to 1.4 m	at most 45.5 kt	still going after 40 s
+roll	EDNL 47.864457 10.019574	9 tiles, from 321 m off 23
+roll	Systems	starts on Grass at 633.6 m	lowest ground under it -7 m	it went from -6.0 to 1.4 m	at most 25.1 kt	still going after 40 s
+roll	M7	starts on Grass at 633.6 m	lowest ground under it -8 m	it went from -6.6 to 1.4 m	at most 24.7 kt	still going after 40 s
+roll	LTBN 39.432381 30.014691	9 tiles, from 54 m off 16
+roll	Systems	starts on Asphalt at 921.2 m	lowest ground under it -3 m	it went from -1.5 to 1.4 m	at most 27.7 kt	still going after 40 s
+roll	M7	starts on Asphalt at 921.2 m	lowest ground under it -2 m	it went from -0.3 to 1.4 m	at most 21.0 kt	still going after 40 s

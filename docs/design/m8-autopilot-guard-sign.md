@@ -1,6 +1,6 @@
 # M8: a sign for when the altitude hold can't hold
 
-Status, 27 December 2026: built. All four gates and 3b pass on rule C ("As run on rule C", below). Gates 1 and 3 failed as first written, and in the lead's new words on the rule as first built, and both stay on record here. The full verify and both cross-checks pass. The lead has read the code and approved it. The plan is from 25 December, read by the lead with no changes. Antigravity suggested the sign when approving the altitude hold (bus `7c4366cb`), and it blocks nothing. It's
+Status, 27 December 2026: built. All four gates and 3b pass on rule C ("As run on rule C", below). Gates 1 and 3 failed as first written, and in the lead's new words on the rule as first built, and both stay on record here. **The full verify and both cross-checks pass, the lead has read the code and approved it, and it's on the lane.** The plan is from 25 December, read by the lead with no changes. Antigravity suggested the sign when approving the altitude hold (bus `7c4366cb`), and it blocks nothing. It's
 its own item, after NAV and APR, and isn't in their commits.
 
 ## The problem
@@ -150,7 +150,7 @@ The rule as built, called A here. Nothing of it was changed for this.
 | 3 | **Fails as first written:** it goes out 516 ft low, where the words keep it lit to 200. **In the lead's words: passes,** from every height, below |
 | 3b | Pass, the same on both: lit 2.00 s after the first moment, of 3, and 2.1 ft under its highest point, of 50. The rule as first built lit 0.67 s sooner, 1.33 s after |
 | 4 | Pass, the same on both: lit 0.22 dots under the slope, 822 ft over the runway at 68 kt |
-| 5 | **Pass:** on `575c91ac`, 27 December, 1,677 tests pass, none fails and 263 are ignored. The Windows and macOS cross-checks are clean |
+| 5 | **Pass:** on `575c91ac`, 27 December, 1,677 tests pass, none fails and 263 are ignored; on the lane's `7a034c39`, the same evening, 1,727, none and 288. The Windows and macOS cross-checks are clean on both |
 
 **The one flight that lights it in gate 1 is on M7GroundWind, which no player flies yet. All 8 flights on the players' airplane never light it.**
 

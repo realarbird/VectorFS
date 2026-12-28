@@ -1,0 +1,5 @@
+# airports 13348 tiles to read 24198
+# {'none': 19921, 'all': 4274, 'partly': 3}
+PART 14/8875/5788 black 61992 (94.59%), other false 0, 46.6117 15.0183, LJSG 17.3 km
+PART 14/8873/5789 black 47169 (71.97%), other false 0, 46.5966 14.9744, LJSG 17.6 km
+PART 14/8875/5625 black 23301 (35.55%), other false 0, 49.0163 15.0183, LKJH 15.3 km
