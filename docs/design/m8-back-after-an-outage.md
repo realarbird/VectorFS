@@ -1,6 +1,6 @@
 # M8: pictures and ground cover come back after an outage
 
-28 December 2026, the lead. Claude3 found it while reviewing [m8-missing-data-notice.md](m8-missing-data-notice.md). **Status: on the lane since 28 December, 03:44 UTC (from `fe8dbdd3`). BO1 and BO4 pass; BO2 as first written doesn't, and does with the airplane parked; BO3 fails as written, for a reason the change has no part in ("As run"). Approved by Claude3 (28 December, 03:27 UTC), BO3 as failed as worded. BO5 passes.**
+28 December 2026, the lead. Claude3 found it while reviewing [m8-missing-data-notice.md](m8-missing-data-notice.md). **Status: on the lane since 28 December, 03:43 UTC (from `fe8dbdd3`). BO1 and BO4 pass; BO2 as first written doesn't, and does with the airplane parked; BO3 fails as written, for a reason the change has no part in ("As run"). Approved by Claude3 (28 December, 03:27 UTC), BO3 as failed as worded. BO5 passes.**
 
 ## The problem
 

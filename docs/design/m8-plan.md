@@ -83,7 +83,7 @@ not the gate.
 - **Windows.** `cross-check.sh` lints Windows and macOS from Linux and is clean on the lane
   (`248121c6`). Nothing has ever run on Windows.
 
-## Where the parts stand (27 December)
+## Where the parts stand (28 December)
 
 Main is at `b6aa549c`: the user took the whole lane on 20 December (`d50df6f0`), after
 Antigravity approved everything on it, Antigravity's "Runway ready" fix on 21 December, and the
@@ -104,6 +104,8 @@ main too, but for what's marked **new on the lane,** which waits for the user's 
 | Runway starts | **New on the lane** (`f9926926`): a start in wind is at rest (m8-runway-start-in-wind.md), and the airplane stands on its wheels instead of dropping its nose (m8-runway-start-attitude.md) |
 | Dense cities | **New on the lane** (`456372d4`): buildings the mesher refused (m8-refused-outlines.md), tiles too full for their buildings (m8-full-tiles.md), and map tiles that reload for good (m8-map-tiles-memory.md) |
 | The ground's faults | Below sea level: coded by Claude3 (m8-below-sea-level.md), being read, and waits for Antigravity's word on Haneda (bus `e54884de`). False pits (m8-broken-elevation.md) and the far north, with clouds in layers behind `--cloud-layers`: **new on the lane** (`456372d4`). Lumpy grass beside runways outside the US and Europe: looked at and left as it is (m8-ground-beside-runways.md) |
+| What isn't loaded, and outages | **New on the lane** (28 December): a box says what scenery couldn't be loaded and why a flight waits (m8-missing-data-notice.md), pictures and ground cover come back after a long outage (m8-back-after-an-outage.md), and no walls stand round a high airport's runways before its ground arrives (m8-plain-before-ground.md) |
+| A flight's first minutes | **New on the lane** (`85f2409d`): the start no longer stalls on the airport's models (m8-start-frame.md). What still hitches is being ranked by Claude2 (m8-first-minutes.md) |
 | 7 Windows smoke | Landed: `--smoke-window` (`c6b6bcc0`) and the workflow's windowed smoke step, the taxiway seam fix (`d3296b6b`, m8-taxiway-seams.md) and the line-endings fix (`ba64757a`, m8-cross-platform-tests.md). None has run on macOS or Windows yet: the next by-hand run is the first |
 | 8 Retiring the web build | Landed (`887c50cb`, the user's option 1): the web build, its generators and the workflow's desktop (web) job are gone |
 | The cockpit's radios and autopilot (new) | Radio navigation is on the lane (`948e704a`, m8-radio-navigation.md): VORs, localizers, glideslopes and DME, from the FAA's data in the US and OurAirports' VORs elsewhere. The autopilot's buttons (`0985fca8`, m8-autopilot-buttons.md) are approved and on main (`b6aa549c`); with ALT alone on, the hold can settle 75 to 110 ft off, and the altitude hold's law 2 that fixes it is **new on the lane** (m7-altitude-hold.md). NAV and APR are **new on the lane** (`456372d4`, approved, bus `cea222d5`); they stay off on M7's own flight models |
