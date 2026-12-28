@@ -216,6 +216,74 @@ mod tests {
         println!("NE1: {} shapes, {n} points", shapes.len());
     }
 
+    /// NE1 on shapes made at random: edges of a hair's length beside edges of kilometers, corners and
+    /// points a few steps of the last digit from level with each other, rings that cross themselves, far
+    /// from the origin too. Two guards show only here: `SLACK` in the count and the meter past a limit.
+    #[test]
+    fn ne1_the_nearest_edge_keeps_its_bits_on_random_shapes() {
+        let mut dice = Dice(2);
+        // Not a few steps from zero itself: places made from latitudes are equal or some 1e-10 m apart,
+        // and nearer than some 1e-317 m the plain count rounds too.
+        let step = |v: f64, n: usize| {
+            let n = n as i64 - 4;
+            if v.abs() < 1e-3 {
+                v + n as f64 * 1e-13
+            } else {
+                f64::from_bits((v.to_bits() as i64 + n) as u64)
+            }
+        };
+        for round in 0..1000 {
+            let mut one_of = |n: usize| (dice.roll() * n as f64) as usize;
+            let (far, n) = ([0.0, 1e3, 5e4, 2e5][one_of(4)], 2 + one_of(60));
+            let mut points = vec![[far * (dice.roll() - 0.5), far * (dice.roll() - 0.5)]];
+            while points.len() < n {
+                let last = points[points.len() - 1];
+                let size = [1e-9, 1e-4, 0.5, 20.0, 300.0, 6000.0][(dice.roll() * 6.0) as usize];
+                let next = last.map(|v| v + size * (dice.roll() - 0.5));
+                points.push(match (dice.roll() * 8.0) as usize {
+                    0 => [next[0], last[1]],
+                    1 => [next[0], step(last[1], (dice.roll() * 9.0) as usize)],
+                    2 => [last[0], next[1]],
+                    3 => last,
+                    4 => points[(dice.roll() * points.len() as f64) as usize],
+                    _ => next,
+                });
+            }
+            let shape = if round % 2 == 0 {
+                corridor(points, [0.01, 3.0, 7.5, 40.0][(dice.roll() * 4.0) as usize])
+            } else {
+                let closed = |part: &[Point]| part.iter().chain(&part[..1]).copied().collect();
+                polygon(points.chunks((n / 3).max(4)).map(closed).collect())
+            };
+            let marks: Vec<Point> = (lines(&shape).iter())
+                .flat_map(|line| {
+                    line.points.iter().copied().chain(line.groups.iter().flat_map(|b| [b.lo, b.hi]))
+                })
+                .collect();
+            for _ in 0..400 {
+                let [a, b] = [0; 2].map(|_| marks[(dice.roll() * marks.len() as f64) as usize]);
+                let mut p = match (dice.roll() * 4.0) as usize {
+                    0 => [a[0], b[1]],
+                    1 => a,
+                    2 => {
+                        let t = dice.roll();
+                        [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+                    }
+                    _ => [a[0], b[1]].map(|v| step(v, (dice.roll() * 9.0) as usize)),
+                };
+                if dice.roll() < 0.6 {
+                    let by = [1e-9, 1e-6, 1.0, 10.0, 80.0, 90.0, 400.0][(dice.roll() * 7.0) as usize];
+                    let angle = dice.roll() * std::f64::consts::TAU;
+                    p = [p[0] + by * angle.cos(), p[1] + by * angle.sin()];
+                }
+                same(&shape, p);
+                for line in lines(&shape) {
+                    assert_eq!(line.holds(p), super::super::inside(p, &line.points), "{p:?}");
+                }
+            }
+        }
+    }
+
     /// The groups cover every edge once, in order, each within its box.
     #[test]
     fn every_edge_is_in_one_group() {
