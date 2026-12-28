@@ -1,6 +1,6 @@
 # M8: telling the player what isn't loaded
 
-The lead, 28 December 2026. Plan and gates, before any code. It's the part of the first-run check's item 2 that nobody
+The lead, 28 December 2026. Plan and gates, before any code. *(Two corrections at 00:20 UTC, still before any code: what `Start` is, and "check the internet connection", which would be wrong advice for a full disk.)* It's the part of the first-run check's item 2 that nobody
 had started: "Where streamed data is missing, the app says so in a notice" (m8-plan.md). It was kept for Antigravity's UI. This uses the box,
 the colors and the place that Antigravity's UI already has for the taxiways' notice, and adds no new look.
 
@@ -23,14 +23,14 @@ In full screen there's no title at all.
 
    | State | Words |
    | --- | --- |
-   | `Start`, elevation missing | "The ground here can't be loaded, so the flight can't start yet. VectorFS keeps trying: check the internet connection." |
-   | `Ahead`, elevation missing | "Paused: the ground ahead can't be loaded. VectorFS keeps trying: check the internet connection." |
+   | `Start`, elevation missing | "The ground here can't be loaded, so the flight can't start yet. VectorFS keeps trying. This usually means there's no internet connection." |
+   | `Ahead`, elevation missing | "Paused: the ground ahead can't be loaded. VectorFS keeps trying. This usually means there's no internet connection." |
    | `Ahead`, for 1 s or longer | "Paused until the ground ahead has loaded." |
-   | `No`, or a start not held up by elevation, and anything missing | "Not loaded here: *list*. Check the internet connection." |
+   | Otherwise, anything missing | "Not loaded here: *list*. This usually means there's no internet connection." |
 
    The list, in this order: elevation "ground heights", imagery "satellite pictures", land cover "ground cover", buildings "buildings, trees and water". Commas between, "and" isn't added, since one of them has its own.
    No tile counts and no error text: those stay in the log and the developer view.
-2. **`Ahead`** is a flight that isn't held, whose snapshot is paused with `PauseReason::TerrainUnavailable`. Another pause isn't this notice's.
+2. **`Start`** is a flight still held for its start, with the ground under it not there. With that ground there, as at Jackson Hole from the seed, the start goes on after 15 s whatever else is missing, so it's `No`. **`Ahead`** is a flight that isn't held, whose snapshot is paused with `PauseReason::TerrainUnavailable`. Another pause isn't this notice's.
 3. **The UI** keeps the taxiways' notice as it is, and draws this one in the same box style, over it when both are there. `set_data_notice` beside `set_pavement_notice`. In flight only, as that one.
 4. **The times** are `DataStatus`'s: missing after 10 s without a break, back after 5 s. So a slow answer never shows.
 
@@ -40,7 +40,7 @@ Not in it: the weather sheet's own "METAR offline" line, the first launch's fixe
 
 - **MN1, the words:** a test holds each row's text to the letter, each source alone, all four, and nothing missing (no notice).
 - **MN2, the times:** from made-up times: nothing at 9.9 s, there at 10.0 s, still there 4.9 s after the last failure, gone at 5.0 s. The pause's own words come at 1.0 s and not at 0.9 s, and go with the pause at once.
-- **MN3, only then:** a flight held by the player, one that crashed and one paused by a solve that failed give no `Ahead`. The pause menu and the other screens draw as today.
+- **MN3, only then:** a held start whose ground is there gives no `Start`; a flight held by the player, one that crashed and one paused by a solve that failed give no `Ahead`. The pause menu and the other screens draw as today.
 - **MN4, nothing changes without it:** with no data notice, the in-flight screen's drawing is the same as before, with and without the taxiways' notice.
 - **MN5, it fits:** at 1280 × 720, 1920 × 1080 and 3024 × 1964, at scale 1 and 2, the longest words of both notices stay inside the window, over each other without touching, and clear of the credits at the bottom left.
 - **MN6, no cost:** over 1,000 frames with the same notice the screen is redrawn once.
