@@ -122,6 +122,17 @@ All on law 3, on the players' airplane (Systems), at 2,000 ft and full weight un
 - **It also said that each limit is 5.5° under where today's law lets go. At full flaps that wasn't so:** today's law lets go at 8.7 to 8.9° there, by the same airspeed, so 4° was 4.7 under. What the 4° really rested on was 57 kt at full weight, 6.5 kt over that airspeed.
 - **So the floor is put where it belongs, on the airspeed.** With it the four limits do nothing more on paper: with 10° at every stop nothing lets go in any case tried, at 1,157, 1,027 and 926 kg.
 
+## Sixty fresh flights for the new guard
+
+**Chosen on 28 December 2026 and pushed before any of them is flown.** The guard for no power left was changed after gate 5 had failed on it, and its numbers were found on gate 5's own flights. So the lead asked for at least
+45 that it wasn't designed on. They're in `m8-runs/slow-speed-hold/fresh.tsv`, and `fresh.py` takes every number from a hash: 1,000 to 1,157 kg, 1,000 to 9,000 ft, any flaps, any heading and wind, gusts, a throttle at 0.6 to 1.0 of gate 5's, a chosen speed
+of 50 to 64 kt, level, turning at 25° of bank or climbing. Five minutes each, on new seeds.
+
+- **Passes if** in the first 48 nothing lets go. Their turbulence goes up to a third, as gate 5's does. A slowest airspeed under 52 kt is told.
+- **The guard has to have worked in at least 45 of them:** the throttle at its stop and the wing past its limit at some time. If it's fewer, `fresh.py` goes on from 61 with the same rule until it's 45.
+- **The last 12 are rougher than any gate asks** (0.42 and 0.5). They're told beside law 2's, and not judged.
+- **No number of the law changes for them.** If one lets go, that's the result, and the lead has it.
+
 ## The lead's answers
 
 1. **May the limit come down with the flaps?** *Yes, at first. Then, with the paper above: yes to the 60 kt floor with 10° at every flap stop instead.*

@@ -354,13 +354,13 @@ Others are tidal flats at LFRW and LPFR, a marsh at 3LA4, and patches of 0.3 to 
 
 ### The maker run once more, 28 December
 
-**On the lead's branch with both changes (`0d7e3121`) the map comes out one tile shorter. Nothing of it is committed.** I had expected the same bytes. The lead decides whether anything changes.
+**On the lead's branch with both changes (`0d7e3121`) the map comes out one tile shorter. Nothing of it is committed.** I had expected the same bytes. **The lead has decided: the committed map stays.**
 
 - **The tile is 14/3434/7304, at Manzanillo in Mexico (MMZO).** The other 7,318 are the same, cell for cell.
 - **Why:** the maker keeps a tile from 50 dry cells at or below 0 m in a runway's reach. The fix for false pits (`dddcc4ed`) lifted one of -173 m there, and the tile went from 51 such cells to 48. With that fix alone taken out it's 51 again.
 - **The black tiles added nothing.** The nine have ground now, and none of them is worth keeping.
-- **I'd keep the committed map.** It does no harm at Manzanillo: the 48 cells stay ground, where the new one would make them water again. A new map would change that airport's identity and the approved hash.
-- **So the manifest's list of nine tiles "with no ground" is from the day the map was made, 27 December.** Two tests read the manifest, and people. The app doesn't: it holds the map against its own constant.
+- **Why the committed one stays:** it does no harm at Manzanillo: the 48 cells stay ground, where the new one would make them water again. A new map would change that airport's identity and the approved hash.
+- **So the manifest's list of nine tiles "with no ground" is from the day the map was made, 27 December,** and 14/3434/7304 would fall out of a new one: 48 cells against the 50 asked for, because of `dddcc4ed`. Two tests read the manifest, and people. The app doesn't: it holds the map against its own constant.
 
 ## The lead's answers
 
