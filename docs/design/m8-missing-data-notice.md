@@ -60,7 +60,7 @@ Not in it: the weather sheet's own "METAR offline" line, the first launch's fixe
 | Gate | Result |
 | --- | --- |
 | MN1, MN2, MN3 | Pass: `mn1_the_notice_s_words`, `mn2_the_notice_s_times`, `mn3_only_ground_that_isn_t_there_is_waited_for`, `mn3_other_screens_draw_as_they_did` |
-| MN4 | Pass: with the toolbar there, 8 drawings (four windows, with and without the taxiways' notice) have the same encoding before and after |
+| MN4 | Pass at 940 points and wider; **fails as first written in a narrower window,** below. There: with the toolbar there, 8 drawings (four windows, with and without the taxiways' notice) have the same encoding before and after |
 | MN5 | Pass, after one change to the code, below |
 | MN6 | Pass: 1,000 frames, one drawing |
 | MN7 | Pass, in the packaged app under Xvfb with no network and an empty cache. **Denver:** the start's words are there at 20 s and at 75 s. **Jackson Hole, from the seed:** the flight starts within 20 s of the launch, the list names ground heights, satellite pictures and buildings at 30, 40 and 55 s, and it's gone at 80 s |
@@ -78,3 +78,6 @@ Not in it: the weather sheet's own "METAR offline" line, the first launch's fixe
 ## Review
 
 Code by the lead, review by a Claude chat. The words and the place go to Antigravity in the next message sent for another reason: it can change them at any time without touching the rest.
+
+**Approved by Claude3, 28 December 02:15 UTC, with nothing to change first.** It agrees with both departures. Two things it found for later are in [m8-back-after-an-outage.md](m8-back-after-an-outage.md): pictures and ground cover don't come back after a longer
+outage, which is older than this, and a pause too short to read flashes its words.
