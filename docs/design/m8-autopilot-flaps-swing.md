@@ -1,6 +1,6 @@
 # M8: does the autopilot's bank swing with the flaps out?
 
-**Status, 28 December 2026: what counts as a fault is written down here, and nothing is flown yet.** The lead asked for it before law 2 goes to main.
+**Status, 28 December 2026: what counts as a fault was written down and pushed before any flight (`c703ad44`). The 1,157 kg set is flown, and a fairer comparison is in the air, see the end.** The lead asked for it before law 2 goes to main.
 This is a measurement. It mends nothing.
 
 ## Why
@@ -33,3 +33,11 @@ The bank asked for is worked out as the autopilot does it, from the heading. Wha
 
 A flight of law 2 is **worse than main** where it has a fault that main's own flight of the same case hasn't. A flight that main's autopilot lets go of has no bank to
 compare after that, so those are counted by themselves: law 2's faults there are told, and not called better or worse.
+
+## Added after the first set: switched on with the flaps out
+
+**The first set isn't a fair comparison at the 2nd stop and full.** The flaps go out there while the autopilot is on. Main's keeps the angle of attack it was switched on with, so with the flaps out it climbs, and the throttle
+that counted as level flight's was 0.66 and 0.97 of its travel, where law 2's was 0.54 and 0.58.
+
+So both are flown once more, on the 120 flights with the flaps out: **two minutes of settling, and the autopilot is switched off and on again a minute after the flaps went out.** That's how a pilot would mostly use it. What counts as a
+fault stays as it is above. This is written before those flights.
