@@ -19,6 +19,8 @@
 | Taking off | 30 s along the runway to 60 kt, then a climb to 500 ft over the ground |
 | Over the city | at 120 kt to the middle of the city, then a wide circle there for 60 s |
 
+- **The view** starts outside, as the app's does, goes to the seat 20 s after the release, and back outside 30 s after leaving the runway. So both views are standing and flying. (Added on 28 December, before any run: the panel is only drawn from the seat.)
+- **The path is flat over the city:** 500 ft over the runway's ground, so in Manhattan it goes through towers. The drawing doesn't mind.
 - **The run ends at 180 s or after the minute over the city,** whichever is later.
 - **The airports and their cities:** Amsterdam (the old centre), LaGuardia (midtown Manhattan), Kennedy (downtown Brooklyn), Jackson Hole (the town), and Lincoln Park, New Jersey (N07, Paterson). N07 is the small field: one runway, no kit of its own, and streets all round.
 - **Cold:** an empty cache folder, so everything comes over the network. **Warm:** the cache that a cold run left.
