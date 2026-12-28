@@ -65,6 +65,20 @@ Read on 28 December 2026, after the first requests and not before them, as the r
 **An extract made for downloading is better than either way of asking Overpass.** The planet is 89.5 GB and has the runways' points apart from the runways, so it's too large to read here. Overture Maps offers a layer made from OpenStreetMap that should have the runways, in a
 form where only their part has to be read. Its terms are in the table. **What its pages don't say, and ten airports of the sample have to show first:** that a runway is one line with OpenStreetMap's own ends, and that its tags with the runway's number and width are kept. The schema has a class "runway" and a field with the source's raw tags, but allows lines and areas both.
 
+### Does Overture Maps have what's needed? Ten airports first
+
+**Written on 28 December 2026, before the first request.** The lead has said yes to the source and to this check (17:22 UTC).
+
+- **The ten** are those of the 68 in the sample whose SHA-256 of "overture, CODE" comes first: OIBS, HEBR, WASS, LFMD, LIRE, HE32, RPMS, VEAT, VOAT and 83FL. I hold OpenStreetMap's own runways for them from 21 to 28 December, 21 in all.
+- **It counts as yes if all four are so, for all 21:**
+  1. Exactly one record of class "runway" has that way of OpenStreetMap's among its sources.
+  2. It's a line, and its two ends are within 0.2 m of the way's own.
+  3. Where the way has a number, a width or a surface, the record's raw tags have the same.
+  4. At those airports there's no record of class "runway" that OpenStreetMap doesn't have.
+- **A way changed between the release and my copy is named and shown as such,** by the version or the date that the record gives. It doesn't count either way. If that leaves fewer than 15 it's not enough, and I say so.
+- **If it's no, I stop there and the lead has it.**
+- **What's read:** release 2026-12-16.0 only, of its infrastructure files only the parts that have those airports, and of those only the columns for the place, the class, the sources and the tags. One reader at a time. Each part is kept, with the file's name and its hash, so nothing is read twice.
+
 ## The rule, one runway at a time
 
 A runway is moved only if **all** of these are so. Else it stays, and its name goes on a list with the reason.
