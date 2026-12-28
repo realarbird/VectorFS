@@ -1,0 +1,18 @@
+--- /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/vello-0.11.0/src/wgpu_engine.rs	2006-07-24 01:21:28.000000000 +0000
++++ ../wt-hitch-vello/src/wgpu_engine.rs	2026-12-28 00:33:04.090197037 +0000
+@@ -754,7 +754,14 @@
+         // TODO: This only actually needs to happen once per frame, but run_recording happens two or three times
+         #[cfg(feature = "wgpu-profiler")]
+         profiler.resolve_queries(&mut encoder);
+-        queue.submit(Some(encoder.finish()));
++        // THROWAWAY: the timing build keeps the drawing from the card (docs/design/m8-first-minutes.md).
++        let recorded = encoder.finish();
++        if std::env::var_os("VFS_HITCH_OUT").is_some() && std::env::var_os("VFS_HITCH_DRAW").is_none() {
++            drop(recorded);
++            queue.submit(None);
++        } else {
++            queue.submit(Some(recorded));
++        }
+         for id in free_bufs {
+             if let Some(buf) = self.bind_map.buf_map.remove(&id)
+                 && let MaterializedBuffer::Gpu(gpu_buf) = buf.buffer
