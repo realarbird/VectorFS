@@ -3,8 +3,8 @@
 //! Heights come from the same [`SurfaceSnapshot`] physics samples, runway patches included, so the
 //! drawn ground and the ground the wheels touch agree to the mesh spacing. Nodes split by
 //! screen-space size, and a node is replaced by its children only once all of them can draw, so
-//! the ground never shows holes while tiles stream in. Nodes in use are kept, so it doesn't
-//! fall back to a coarser node for one let go.
+//! the ground never shows holes while tiles stream in. Nodes in use are kept, so it never falls back
+//! to a coarser node either.
 
 mod imagery;
 mod landcover;
@@ -230,6 +230,8 @@ struct DrawItem {
 struct Visit {
     draws: Vec<(TileKey, f64)>,
     builds: Vec<(TileKey, f64)>,
+    /// Unbuilt nodes out of sight whose parent waits for them. They need no imagery.
+    beside: Vec<(TileKey, f64)>,
 }
 
 struct Camera {
@@ -578,8 +580,9 @@ impl Pieces for Terrain {
     }
 }
 
-/// Chooses the nodes to draw from `key` down, and those to build. All four children of a node are asked
-/// for, so while it is replaced by them, none that is built is let go
+/// Chooses the nodes to draw from `key` down, and those to build. A node is replaced by its children
+/// once all four are built, those out of sight too. All four are then in use, so they are there the
+/// next frame, and ground once drawn fine never falls back to a coarse node for want of a child
 /// (docs/design/m8-ground-flash-mend.md).
 fn visit(pieces: &impl Pieces, key: TileKey, camera: &Camera, out: &mut Visit) {
     let (centre, radius) = pieces.bounds(key);
@@ -597,21 +600,19 @@ fn visit(pieces: &impl Pieces, key: TileKey, camera: &Camera, out: &mut Visit) {
     if key.z < MAX_ZOOM && pixels > SPLIT_PIXELS {
         // Each is asked for, whatever the others are: that keeps it.
         let children = children(key).map(|child| (child, pieces.built(child)));
-        // An unbuilt child counts as hidden only if it would be at any terrain height: an
-        // ancestor's heights may predate its elevation, and culling on them leaves holes.
-        let ready = children.iter().all(|(child, built)| {
-            *built || {
-                let (centre, radius) = Terrain::bounds_between(*child, ANY_HEIGHT);
-                !camera.sees(centre, radius)
-            }
-        });
-        if ready {
+        if children.iter().all(|(_, built)| *built) {
             for (child, _) in children {
                 visit(pieces, child, camera, out);
             }
             return;
         }
-        out.builds.extend(children.iter().filter(|(_, built)| !built).map(|(child, _)| (*child, pixels)));
+        for (child, _) in children.into_iter().filter(|(_, built)| !built) {
+            // Out of sight only if it would be at any terrain height: an ancestor's heights may
+            // predate its elevation.
+            let (centre, radius) = Terrain::bounds_between(child, ANY_HEIGHT);
+            let list = if camera.sees(centre, radius) { &mut out.builds } else { &mut out.beside };
+            list.push((child, pixels));
+        }
     }
     if pieces.built(key) {
         out.draws.push((key, pixels));
@@ -930,7 +931,11 @@ impl GeometryPass for Terrain {
         work.sort_by(|a, b| b.1.total_cmp(&a.1));
         visit.builds.sort_by(|a, b| b.1.total_cmp(&a.1));
         visit.builds.dedup_by_key(|b| b.0);
-        work.extend_from_slice(&visit.builds);
+        // Their parent waits for the ones out of sight as much, so they go in by size too.
+        let mut builds = visit.builds.clone();
+        builds.extend_from_slice(&visit.beside);
+        builds.sort_by(|a, b| b.1.total_cmp(&a.1));
+        work.extend_from_slice(&builds);
         // Then what last frame's cascades wanted, if the camera doesn't want it already.
         let queued: HashSet<TileKey> = work.iter().map(|w| w.0).collect();
         let mut caster_builds = std::mem::take(&mut self.caster_builds);
@@ -974,14 +979,15 @@ impl GeometryPass for Terrain {
             cover: cover_failing.len(),
             cover_error: self.cover.last_error().map(str::to_owned),
         };
-        // Shadow-only nodes need heights but never imagery.
+        // Shadow-only nodes and those out of sight need heights but never imagery.
         let elevation = elevation_for(
             visit
                 .draws
                 .iter()
                 .chain(&visit.builds)
                 .chain(&caster_work)
-                .map(|(key, priority)| (*key, *priority as f32)),
+                .map(|(key, priority)| (*key, *priority as f32))
+                .chain(visit.beside.iter().map(|(key, _)| (*key, CASTER_PRIORITY as f32))),
         );
         for wanted in [&mut imagery_wanted, &mut cover_wanted] {
             wanted.sort_by_key(|w| w.0);
@@ -1325,10 +1331,10 @@ mod tests {
     }
 
     /// Gate GF4 of docs/design/m8-ground-flash-mend.md: with only the nodes in use kept, a camera that
-    /// flies, turns on the spot and flies on never draws a node for want of a child let go, if its
-    /// children stood for it the frame before. Nor does a shadow cascade lose a node it went through.
+    /// flies, turns on the spot and looks round never draws a node that its children stood for the
+    /// frame before, and no shadow cascade loses a node it went through.
     #[test]
-    fn the_ground_never_falls_back_for_a_node_let_go() {
+    fn the_ground_never_falls_back_to_a_coarser_node() {
         use vfs_core::geodesy::{ned_basis, to_ecef};
         use vfs_core::math::DEG;
         let half_diagonal = 0.6_f32;
@@ -1363,15 +1369,8 @@ mod tests {
                 visit(&stand, root, &camera, &mut chosen);
             }
             for (key, pixels) in &chosen.draws {
-                let fell = key.z < MAX_ZOOM && *pixels > SPLIT_PIXELS && replaced.contains(key);
-                // Only a child come into sight that wasn't there the frame before either can be the reason.
-                let missing = children(*key).into_iter().filter(|c| {
-                    let (centre, radius) = Terrain::bounds_between(*c, ANY_HEIGHT);
-                    !stand.built.contains_key(c) && camera.sees(centre, radius)
-                });
-                let missing: Vec<bool> = missing.map(|c| had.contains(&c)).collect();
                 assert!(
-                    !fell || (!missing.is_empty() && !missing.contains(&true)),
+                    key.z == MAX_ZOOM || *pixels <= SPLIT_PIXELS || !replaced.contains(key),
                     "frame {frame}: {} is drawn, and its children were the frame before",
                     key.name()
                 );
@@ -1408,7 +1407,7 @@ mod tests {
 
             // What was there for this frame's choosing, then a few more, and all not in use let go.
             had = stand.built.keys().copied().collect();
-            let mut builds = chosen.builds;
+            let mut builds = [chosen.builds, chosen.beside].concat();
             builds.sort_by(|a, b| b.1.total_cmp(&a.1));
             wants.sort_unstable();
             for key in builds.into_iter().map(|(key, _)| key).chain(wants).take(12) {
