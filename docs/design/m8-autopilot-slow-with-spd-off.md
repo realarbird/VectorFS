@@ -172,6 +172,22 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 
 It goes at most 15 ft past its altitude, of 100. In the last minute it's within 3 ft, and the heading's gain is the whole one again in all 40. The slowest is 57.2 kt, and the bank is at most 2.6° off.
 
+**SO15 passes, 120 of 120,** full flaps to up at once included. The slowest airspeed of five airs, kt, where 52 is the least allowed:
+
+| Flaps | Throttle | 1,157 kg: SPD on / off | 1,027 kg: SPD on / off |
+| --- | --- | --- | --- |
+| raised a stop at a time | two thirds of level's | 53.2 / 57.2 | 52.7 / 57.2 |
+| | level's | 55.9 / 62.7 | 56.3 / 63.0 |
+| full to up at once | two thirds | 54.2 / 57.2 | **52.1** / 57.2 |
+| | level's | 55.9 / 62.7 | 54.5 / 63.0 |
+| lowered a stop at a time | two thirds | 54.1 / 54.2 | 54.0 / 54.0 |
+| | level's | 54.2 / 56.1 | 54.1 / 55.5 |
+
+- **It's tight in one place: 52.1 kt,** at the light weight, with SPD on, the flaps up at once and two thirds of the power. The autopilot lets go at 50.5.
+- The bank is at most 3.4° off, the wing at most at 13.3°. The pitch asked for never moves faster than the law's own terms do.
+- **In 20 of the 120 the guard isn't at work at all:** SPD off, level's throttle, and the flaps raised. What holds an altitude with the flaps full is more than enough without them. I leave them in, since the words ask for them.
+- **The airplane can fly full to up at once at 1,157 kg,** so there's nothing to bring to the lead there. At two thirds of the throttle it comes out 805 to 943 ft low after three minutes, and at level's at most 11 ft.
+
 ## The lead's answers
 
 1. **The gates?** *Right as they stand, with SO15 added.*
