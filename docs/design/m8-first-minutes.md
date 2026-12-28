@@ -25,6 +25,7 @@
 - **The airports and their cities:** Amsterdam (the old centre), LaGuardia (midtown Manhattan), Kennedy (downtown Brooklyn), Jackson Hole (the town), and Lincoln Park, New Jersey (N07, Paterson). N07 is the small field: one runway, no kit of its own, and streets all round.
 - **Cold:** an empty cache folder, so everything comes over the network. **Warm:** the cache that a cold run left.
 - **Two cold runs and three warm ones** at each airport.
+- **At Jackson Hole one cold run,** changed on 28 December before any run there. The checks had already filled a cache, and the lead's new rule on the map's tiles asks for no cache to be filled again. The warm runs use the checks' cache.
 - **Frames are held at 60 a second,** by a wait at the end of each. It matters: the uploads are counted by the time since the last frame, so slow frames would do more each.
 
 ## What's left out: the drawing

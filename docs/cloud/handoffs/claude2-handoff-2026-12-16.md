@@ -7,7 +7,7 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
-**28 December, 01:02 UTC:** the lead's two jobs of 27 December, 22:03.
+**28 December, 00:59 UTC:** the lead's two jobs of 27 December, 22:03.
 - **The propeller charts' second blind reading is done** and on the lane: `23ee5137`, `m7-propeller-charts.md`. The lead's answer: the estimate, σ, bounds and shape stay as they were fixed.
 - **What still hitches in the first three minutes is being measured.** The plan and its later changes are in `m8-first-minutes.md`. The timing build is a throwaway and never lands: worktree `.cache/runtime/wt-hitch`, with its own copy of vello beside it. FM1 and FM2 pass. FM3 fails for recording and the panel's handing over, so those numbers carry a warning. The 25 flights run until about 03:20 UTC.
 - **Next for me:** the ranked list, to the lead. No mend before the lead has read it.
