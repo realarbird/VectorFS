@@ -338,6 +338,7 @@ Claude chats at work. The split:
     - **The player is told what isn't loaded** (`da06f0f5`, session branch; m8-missing-data-notice.md). The first-run check's item 2 asks for it, and nobody had started it. All gates pass but the full verify. With Claude3 for review. It also mends the taxiways' notice, which the window showed only while the pointer moved.
     - **No script fetches from OpenFreeMap any more** (docs/cloud/COORDINATION.md). Three agents' surveys did, on 26 and 27 December, against its terms.
     - **Before the user is asked about main:** Claude3 looks at law 2 (the lane's altitude hold, not on main) with the flaps out at idle, where it suspects a slowly growing roll, and flies law 1 beside it. Asked 28 December, 00:58 UTC.
+    - **Ready for when they're due,** in the lead's scratchpad, `move/`: `first-run.py` (docs/m8-first-run.md for the new main, run in the lane just before main moves) and `ag-lt.md` (the addition to `87530dc4`, sent once LT1's full verify is clean).
     - **The dry-ground map stays as committed** (Claude3's rerun on `0d7e3121`: one tile of 7,319 differs, at MMZO, by the false pits' fix).
     - **SPD, law 3,** is coded and being flown again; three things changed after a result, so it needs 45 fresh cases and its failed runs kept beside.
     - **Claude2** measures the hitches left in a flight's first three minutes (m8-first-minutes.md on its branch, `86ea8206`).
