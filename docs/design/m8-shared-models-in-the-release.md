@@ -118,8 +118,17 @@ entry landed. My full verify ran on a folder without the kit, so it didn't show.
 | **S4** | Passes: the Windows and macOS trees, packed from the restored folder with a stand-in program, have the same files as before |
 | **Gate 6.4** | Passes on the restored folder |
 | **S5, S6** | Not run again: the copy's files are the same two, byte for byte |
-| **S7** | To run again, this time on the restored folder |
+| **S7** | Passes on `7a034c39`, on the restored folder with the six: cross-checks clean, full verify 90 results, 1,727 passed, 0 failed, 288 ignored (27 December, 21:08 UTC) |
 
 **Planted, both caught now:** the hash not compared, and the manifest put in place first.
 
-**Left:** Claude2's second look, S7, the user's word and upload, and then the entry in `artifacts.json`.
+**Claude2's second look: yes** (27 December, 20:33 UTC).
+
+## Landed, 28 December
+
+The user put the archive on the release at 16:33 UTC, and it's on the lane with its entry in
+`artifacts.json`. Checked on the release's own copy: the size and SHA-256 above; restored into an empty
+folder and again over it, 86 files and 6, r2's manifest as before; the 27 script tests, `xtask`'s 31,
+clippy, and gate 6.4's test on the restored folder. The full verify behind it is S7's: the packing's
+files are the same as in `7a034c39`. **A session whose folder was restored before this has no shared
+models** until it runs `restore.py --only assets` again.
