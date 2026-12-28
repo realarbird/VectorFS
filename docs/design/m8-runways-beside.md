@@ -83,8 +83,8 @@ form where only their part has to be read. Its terms are in the table. **What it
 
 - **All 21 ways are there once, each as a line, with the same ends to the millimeter and the same number of points.** The numbers, widths and surfaces are the same wherever a way has them.
 - **One record more** lies within the box I read around 83FL: a grass runway 4.4 km from it, OpenStreetMap's way 307151960. My own copy reaches 3.5 km from the airport. So it's OpenStreetMap's too, and condition 4 holds.
-- **No way was changed since.** The release says that its OpenStreetMap is that of 29 November 2026.
-- It took 94 requests and 105 MB, of which 28 MB are the lists of contents of the 16 files.
+- **None had to be left out as changed since.** The release says that its OpenStreetMap is that of 29 November 2026.
+- It took 126 requests and 132 MB, of which 28 MB are the lists of contents of the 16 files.
 
 ## The rule, one runway at a time
 
