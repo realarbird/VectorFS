@@ -1,6 +1,6 @@
 # M8: bare ground below the sea's level isn't water
 
-Status: built, 27 December 2026. Claude2 has read the code (`m8-below-sea-level-code-review.md`, on Claude2's branch), and "After the review" below has what came of it. Haneda's question is with Antigravity. "As run on the second map" has what the gates gave. The plan was approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
+Status: built, 27 December 2026. Claude2 has read the code (`m8-below-sea-level-code-review.md`, on Claude2's branch), and "After the review" below has what came of it. The lead has approved the code and Haneda's new identity. "As run on the second map" has what the gates gave. The plan was approved by the lead with changes and reviewed by Claude2 (`m8-below-sea-level-review.md`).
 This is its second version, with both worked in, written before any code. The measurements are done, by scratch tests that aren't kept. It changes what
 the tires feel, so after the lead it goes to Antigravity.
 
@@ -317,6 +317,7 @@ Claude2 read the code and found the map sound, with one thing to mend. The numbe
 **A damaged file is refused at the start now.** Before, the app checked the file's index and its length, and not what's inside the packed tiles. Of 20,000 single bits flipped at random, 556 were refused at the start, 13,796 stopped the app when that tile arrived, which can be in flight, and 5,357 were read as other ground with no word.
 
 - **The mend:** the file's SHA-256 is compared with a constant when the map is first read, once, which takes about 1.5 ms. The map is now first read when the first surface is made, so that's at the app's start, before any tile is there.
+- **The full verify with the mend:** on `575c91ac`, 27 December, 1,677 tests pass, none fails and 263 are ignored. The Windows and macOS cross-checks are clean.
 - **By test:** the constant and the length are the manifest's. And in tile 14/8512/5322, of the 439 single flips that still unpack, the test takes the worst, which turns 8,649 cells dry. The file is refused with it. It's also refused with a byte missing.
 
 **Water that turns to grass, over every airport: 1.37%,** where gate 10 has 0.17% at its 40. That's 556 of 40,531 ha of the water over 100 m wide within 1 km of a runway that's water to the wheels today, at 698 airports. Both are under gate 10's 3%. **They aren't the same sum:** gate 10 also counts water in tiles the map doesn't have, which makes its share smaller. At 43 airports it's over 3% and over half a hectare.
@@ -335,6 +336,31 @@ Others are tidal flats at LFRW and LPFR, a marsh at 3LA4, and patches of 0.3 to 
 **Old recordings are refused at more places than Haneda.** A flight that starts lined up on a runway gets a new replay identity at **1,200 of the 13,354 airports,** San Francisco, Newark, Miami and Amsterdam among them. A recording made there before this change won't replay. It's refused by name, as the rule above has it. The question for Antigravity names Haneda alone because Haneda's is the only one of these that a test holds frozen.
 
 **The order of the gates and the code can't be seen in git.** The commit with the gates' last words (`85bdc73c`) and the one with the code (`b78913bc`) carry the same time and went up together. The lead's log of 27 December has gate 3's words from before the file was made again. Nothing outside this note shows when the predictions were written.
+
+## The black elevation tiles, 27 December
+
+**The map needs none of them. I'd leave it as it is.** The lead's fix makes ground for elevation tiles that come all black, out of the tile over each. This map was made before that. The question was whether it misses land there. The list is `m8-runs/below-sea-level/black-tiles.txt`.
+
+- **In the map's reach, within 3 km of a runway, only 9 of 54,826 tiles are black.** The map's maker had listed them already: three by Istres (LFMI), three by Sigonella (LICZ) and three by Catania (LICC). With the lead's fix in, I had the maker survey them again. None has a single cell that's dry, at or below 0 m and in reach.
+- **The two stretches are land, as the lead has it, and far from any such runway.** Along 45° N, 77 black tiles by the Po hold 116 km² of dry ground at or below 0 m, down to -7.9 m. 60 by the Danube hold 63 km², down to -4.9. The nearest airport the map is made round is 17.8 km from the Po's and 290 from the Danube's.
+- **Of the lead's 144 low tiles, 16 outside those stretches** have at least 50 dry low cells. The five largest have 22 to 34 ha each, and the nearest is 8.7 km from an airport. The others are sea, or nearly.
+- **So there it's water to the wheels, like all low ground away from an airport.** The good tiles between the two black rows are the same land and have no entry either. The fix makes nothing worse than beside it.
+
+**My proposal: no new map.** If low land far from airports is ever wanted, it's one question for all of it and not for these tiles.
+
+**Two things on the way:**
+- **The lines of black tiles go on south of 40° N.** The lead's list of lines begins at 40.2°. On 15° E there are six by Sigonella and Catania, at 37.4 to 37.5° N. The fix goes by the tile itself, so it covers them.
+- **With both on one branch the map's manifest is out of date by one list:** the nine tiles "with no ground" have ground now. The map itself should come out the same to the byte. *(It didn't: see the next section.)*
+
+### The maker run once more, 28 December
+
+**On the lead's branch with both changes (`0d7e3121`) the map comes out one tile shorter. Nothing of it is committed.** I had expected the same bytes. **The lead has decided: the committed map stays.**
+
+- **The tile is 14/3434/7304, at Manzanillo in Mexico (MMZO).** The other 7,318 are the same, cell for cell.
+- **Why:** the maker keeps a tile from 50 dry cells at or below 0 m in a runway's reach. The fix for false pits (`dddcc4ed`) lifted one of -173 m there, and the tile went from 51 such cells to 48. With that fix alone taken out it's 51 again.
+- **The black tiles added nothing.** The nine have ground now, and none of them is worth keeping.
+- **Why the committed one stays:** it does no harm at Manzanillo: the 48 cells stay ground, where the new one would make them water again. A new map would change that airport's identity and the approved hash.
+- **So the manifest's list of nine tiles "with no ground" is from the day the map was made, 27 December,** and 14/3434/7304 would fall out of a new one: 48 cells against the 50 asked for, because of `dddcc4ed`. Two tests read the manifest, and people. The app doesn't: it holds the map against its own constant.
 
 ## The lead's answers
 

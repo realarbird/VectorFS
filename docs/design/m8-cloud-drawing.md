@@ -296,6 +296,59 @@ grain is measured *(the lead)*. Two things to ask then:
 - Whether middle cloud should have finer cells than low cloud. In this plan they're the same pattern, at another height.
 - Whether the third layer is worth its time on their Mac.
 
+**The user's answer, 27 December, 19:00 UTC: "Finer puffs, specks OK".** So middle cloud gets finer cells, by the plan below, and the far
+cloud's grain stays as it is. Whether the third layer is worth its time waits for the timings on their Mac.
+
+## Finer puffs in the middle clouds: the plan (27 December, nothing coded)
+
+**What changes:** a layer based 2,000 m or more over the station has cells 2.5 times as small as low cloud's, and where the model doesn't
+say how deep it is, it's 500 m deep and not 1,500. It's all behind `--cloud-layers`. One layer alone is drawn by today's pipelines and stays
+as it is to the bit, and so does every layer based lower than that.
+
+**Measured on a copy of the noise and the density in Python,** at the equator, 43.6° N and 69.2° N, not on the renderer:
+
+| | Today | Finer |
+| --- | --- | --- |
+| Half its likeness to itself is gone after, at a cover of 0.4 | 712 to 799 m | 265 to 341 m |
+| Edges a kilometre along a line, the same | 0.78 to 0.81 | 1.69 to 1.91 |
+| Sky hidden straight up, at covers of 0.2, 0.4, 0.6 and 0.8 | 0.06, 0.31, 0.67, 0.88 | the same within 0.02 |
+
+- **Finer cells in a layer 1,500 m deep are mush.** So many lie over each other that no gap goes through. At 500 m, with the density three times as high
+  as the thin layers' rule has it already, it looks like altocumulus.
+- **Making the noise finer isn't enough: it repeats.** The noise is a tile of 5.2 km, and 2.5 times as fine it comes back every 2.1 km. From above that's
+  wallpaper: at the equator it's 0.83 like itself 2.1 km on, where today's cells are 0.52 at 5.2 km. **The cure costs no lookup:** the finer lookup is moved
+  by the coverage noise, which is read just before it anyway, by up to three tiles along one slanted line. That leaves at most 0.36 at the three places, where today's cells have 0.42 to 0.52.
+- **The fine detail stays at 610 m,** or it would be far under a step's length.
+- **The grain of a single frame,** before the temporal pass, as the error of a pixel's cover:
+
+| Up from the horizon | 2° | 5° | 15° | 60° |
+| --- | --- | --- | --- | --- |
+| Today | 0.107 | 0.074 | 0.018 | 0.010 |
+| Finer | 0.145 | 0.073 | 0.028 | 0.033 |
+
+  Near the horizon, where the user looked, it's a third more at 2° and the same at 5°. **Higher up it's one and a half to three times as much,** and the temporal pass has to take that out. Gate F4 asks.
+
+**How:** the size of a layer's cells goes to the shader in a number that's free now (`w` of its shape's offset; for the lowest of several, `w` of the march's).
+The offset of the eye in the noise is taken over the finer tile, since over today's tile it would jump each time the eye crosses one: 5.2 km is no whole number of
+2.08 km tiles. The light's march and the shadow map go through the same density, so they follow by themselves.
+
+**Gates, frozen with this commit, before any code:**
+
+- **F1. What isn't middle cloud is as it was, to the bit:** gate 1 again, and every picture of several layers that are all based under 2,000 m.
+- **F2. It's as measured:** from straight below at a cover of 0.4, the renderer's own picture of a middle layer has 1.8 to 3.4 times the edges a kilometre of a low
+  one, and hides as much of the sky within 0.05.
+- **F3. No wallpaper:** from 3 km above it, over the equator, Jackson Hole and 69° N, it's nowhere over 0.5 like itself at 1 km or more.
+- **F4. The grain with the temporal pass on:** in a still view 2° to 5° up, at most 1.5 times the same sky's with today's cells. At 15° and at 60° it's at most 1.5 times what
+  today's cells have at 2° to 5°, which the user has called OK.
+- **F5. Nothing jumps:** gate 5 again, and flying 6 km level under a middle layer, across the finer tile's edges on each axis.
+- **F6. The light and the shadow go with it:** gate 4 again with a middle layer over a low one.
+- **F7. The full verify and the cross-check.** The cost on the user's Mac goes with gate 9.
+
+**Planted bugs:** the finer cells on a low layer (F1); the shape's size not sent (F2); the move by the coverage noise left out (F3); the offset taken over today's tile (F5); the
+shadow map with today's cells (F6).
+
+**Then pictures for the user,** the same sky with and without, before anything lands. It comes after SPD's slow speeds.
+
 ## Asked, and the lead's answers
 
 1. All three marched, and the sheet only if the time says so? *Yes.*

@@ -8,6 +8,12 @@ import os
 import subprocess
 import sys
 
+# Kept as the record of what was fetched on 27 December 2026. Not to be run again: OpenFreeMap's terms
+# forbid collecting its tiles by a script (docs/cloud/COORDINATION.md, 28 December).
+sys.exit("fetch.py: no script fetches tiles from OpenFreeMap; see docs/cloud/COORDINATION.md")
+# Kept as the record of what was fetched on 27 December 2026. Not to be run again: OpenFreeMap's terms
+# forbid collecting its tiles by a script (docs/cloud/COORDINATION.md, 28 December).
+sys.exit("fetch.py: no script fetches tiles from OpenFreeMap; see docs/cloud/COORDINATION.md")
 LIST, OUT = sys.argv[1:3]
 URL = "https://tiles.openfreemap.org/planet/20261220_080001_pt/14/%s/%s.pbf"
 

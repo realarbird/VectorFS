@@ -1,0 +1,127 @@
+How good it is: slowing from 75 kt in still air on law 2, flown (flown.txt) and here
+  flaps 0, 59 kt: on, 14.7° | on, 13.9°
+  flaps 0, 58 kt: off at 22 s | on, 14.7°
+  flaps 0, 55 kt: off at 19 s | off at 18 s
+  flaps 1, 57 kt: on, 13.0° | on, 12.5°
+  flaps 1, 56 kt: off at 22 s | on, 13.3°
+  flaps 2, 56 kt: on, 10.1° | on, 10.9°
+  flaps 2, 54 kt: off at 22 s | off at 18 s
+  flaps 3, 54 kt: on, 8.5° | off at 16 s
+  flaps 3, 53 kt: off at 19 s | off at 15 s
+
+Gate 1
+60 kt from trim                            law 2: 0 of 4 let go; at most 13.2°, slowest 57.3 kt, 19 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+60 kt from trim                            law 3: 0 of 4 let go; at most 12.3°, slowest 58.8 kt, 20 ft low, asks 64.2 kt at most; last minute 62.2 kt, 1 ft/min
+58 kt from trim                            law 2: 0 of 4 let go; at most 14.3°, slowest 55.5 kt, 20 ft low, asks 58.0 kt at most; last minute 58.0 kt, 2 ft/min
+58 kt from trim                            law 3: 0 of 4 let go; at most 13.0°, slowest 57.7 kt, 21 ft low, asks 64.2 kt at most; last minute 62.2 kt, 1 ft/min
+
+Gate 2
+flaps up, 65 kt, still                         as asked: parts never; law 2 under 60 kt or over 10° never; law 2's slowest 65.0 kt, most 8.8°; law 3 asks 65.0 kt at most
+flaps up, 75 kt                                as asked: parts never, never, never, never; law 2 under 60 kt or over 10° never, never, never, never; law 2's slowest 72.5 kt, most 7.2°; law 3 asks 75.0 kt at most
+flaps up, 65 kt                                as asked: parts 16.41 s, 22.29 s, 18.44 s, 28.10 s; law 2 under 60 kt or over 10° 5.61 s, 3.94 s, 7.88 s, 10.19 s; law 2's slowest 62.4 kt, most 10.7°; law 3 asks 65.0 kt at most
+1,157 kg, flaps 1, 65 kt, still                as asked: parts never; law 2 under 60 kt or over 10° never; law 2's slowest 65.0 kt, most 6.0°; law 3 asks 65.0 kt at most
+1,157 kg, flaps 1, 65 kt                       as asked: parts never, never, never, never; law 2 under 60 kt or over 10° never, never, never, never; law 2's slowest 62.4 kt, most 7.9°; law 3 asks 65.0 kt at most
+1,157 kg, flaps 2, 65 kt, still                as asked: parts never; law 2 under 60 kt or over 10° never; law 2's slowest 65.0 kt, most 3.2°; law 3 asks 65.0 kt at most
+1,157 kg, flaps 2, 65 kt                       as asked: parts never, never, never, never; law 2 under 60 kt or over 10° never, never, never, never; law 2's slowest 62.4 kt, most 5.0°; law 3 asks 65.0 kt at most
+1,157 kg, flaps 3, 65 kt, still                as asked: parts never; law 2 under 60 kt or over 10° never; law 2's slowest 65.0 kt, most 0.4°; law 3 asks 65.0 kt at most
+1,157 kg, flaps 3, 65 kt                       as asked: parts never, never, never, never; law 2 under 60 kt or over 10° never, never, never, never; law 2's slowest 62.5 kt, most 2.2°; law 3 asks 65.0 kt at most
+1,157 kg, flaps 3, 65 kt, 3° down              as asked: parts never, never, never, never; law 2 under 60 kt or over 10° never, never, never, never; law 2's slowest 62.3 kt, most 2.2°; law 3 asks 65.0 kt at most
+1,157 kg, flaps 3, 60 kt                       as asked: parts 5.89 s, 10.71 s, 7.59 s, 7.63 s; law 2 under 60 kt or over 10° 5.88 s, 10.70 s, 7.58 s, 7.62 s; law 2's slowest 56.3 kt, most 5.4°; law 3 asks 60.0 kt at most
+1,027 kg, flaps 1, 65 kt, still                as asked: parts never; law 2 under 60 kt or over 10° never; law 2's slowest 65.0 kt, most 4.7°; law 3 asks 65.0 kt at most
+1,027 kg, flaps 1, 65 kt                       as asked: parts never, never, never, never; law 2 under 60 kt or over 10° never, never, never, never; law 2's slowest 62.6 kt, most 6.4°; law 3 asks 65.0 kt at most
+1,027 kg, flaps 2, 65 kt, still                as asked: parts never; law 2 under 60 kt or over 10° never; law 2's slowest 65.0 kt, most 1.8°; law 3 asks 65.0 kt at most
+1,027 kg, flaps 2, 65 kt                       as asked: parts never, never, never, never; law 2 under 60 kt or over 10° never, never, never, never; law 2's slowest 62.6 kt, most 3.6°; law 3 asks 65.0 kt at most
+1,027 kg, flaps 3, 65 kt, still                as asked: parts never; law 2 under 60 kt or over 10° never; law 2's slowest 65.0 kt, most 0.0°; law 3 asks 65.0 kt at most
+1,027 kg, flaps 3, 65 kt                       as asked: parts never, never, never, never; law 2 under 60 kt or over 10° never, never, never, never; law 2's slowest 62.6 kt, most 0.7°; law 3 asks 65.0 kt at most
+1,027 kg, flaps 3, 65 kt, 3° down              as asked: parts never, never, never, never; law 2 under 60 kt or over 10° never, never, never, never; law 2's slowest 62.4 kt, most 0.7°; law 3 asks 65.0 kt at most
+1,027 kg, flaps 3, 60 kt                       as asked: parts 5.51 s, 10.54 s, 7.29 s, 7.40 s; law 2 under 60 kt or over 10° 5.50 s, 10.53 s, 7.28 s, 7.39 s; law 2's slowest 56.4 kt, most 3.6°; law 3 asks 60.0 kt at most
+
+Gate 3
+1,157 kg, flaps 0, 58 kt from 75           law 2: 4 of 4 let go, first at 17 s; at most 15.5°, slowest 52.1 kt, 78 ft low, asks 58.0 kt at most; last minute 62.3 kt, -174 ft/min
+1,157 kg, flaps 0, 58 kt from 75           law 3: 0 of 4 let go; at most 12.9°, slowest 57.3 kt, 93 ft low, asks 64.7 kt at most; last minute 62.2 kt, 1 ft/min
+1,157 kg, flaps 0, 50 kt from 75           law 2: 4 of 4 let go, first at 15 s; at most 15.5°, slowest 50.5 kt, 43 ft low, asks 50.0 kt at most; last minute 64.0 kt, -158 ft/min
+1,157 kg, flaps 0, 50 kt from 75           law 3: 0 of 4 let go; at most 12.9°, slowest 57.3 kt, 93 ft low, asks 64.7 kt at most; last minute 62.2 kt, 1 ft/min
+1,157 kg, flaps 1, 58 kt from 75           law 2: 2 of 4 let go, first at 23 s; at most 14.0°, slowest 52.1 kt, 81 ft low, asks 58.0 kt at most; last minute 58.8 kt, -48 ft/min
+1,157 kg, flaps 1, 58 kt from 75           law 3: 0 of 4 let go; at most 11.5°, slowest 55.2 kt, 120 ft low, asks 60.3 kt at most; last minute 60.0 kt, 1 ft/min
+1,157 kg, flaps 1, 50 kt from 75           law 2: 4 of 4 let go, first at 15 s; at most 14.0°, slowest 50.5 kt, 47 ft low, asks 50.0 kt at most; last minute 63.5 kt, -164 ft/min
+1,157 kg, flaps 1, 50 kt from 75           law 3: 0 of 4 let go; at most 11.5°, slowest 55.2 kt, 120 ft low, asks 60.3 kt at most; last minute 60.0 kt, 1 ft/min
+1,157 kg, flaps 2, 58 kt from 75           law 2: 0 of 4 let go; at most 11.7°, slowest 51.6 kt, 90 ft low, asks 58.0 kt at most; last minute 58.0 kt, 1 ft/min
+1,157 kg, flaps 2, 58 kt from 75           law 3: 0 of 4 let go; at most 8.6°, slowest 55.2 kt, 114 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+1,157 kg, flaps 2, 50 kt from 75           law 2: 4 of 4 let go, first at 15 s; at most 11.9°, slowest 50.5 kt, 50 ft low, asks 50.0 kt at most; last minute 63.3 kt, -171 ft/min
+1,157 kg, flaps 2, 50 kt from 75           law 3: 0 of 4 let go; at most 8.6°, slowest 55.2 kt, 114 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+1,157 kg, flaps 3, 58 kt from 75           law 2: 0 of 4 let go; at most 8.7°, slowest 51.6 kt, 89 ft low, asks 58.0 kt at most; last minute 58.0 kt, 1 ft/min
+1,157 kg, flaps 3, 58 kt from 75           law 3: 0 of 4 let go; at most 5.9°, slowest 55.0 kt, 117 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+1,157 kg, flaps 3, 50 kt from 75           law 2: 4 of 4 let go, first at 12 s; at most 8.5°, slowest 50.5 kt, 46 ft low, asks 50.0 kt at most; last minute 63.0 kt, -186 ft/min
+1,157 kg, flaps 3, 50 kt from 75           law 3: 0 of 4 let go; at most 5.9°, slowest 55.0 kt, 117 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+1,027 kg, flaps 0, 58 kt from 75           law 2: 0 of 4 let go; at most 14.9°, slowest 51.9 kt, 80 ft low, asks 58.0 kt at most; last minute 58.0 kt, 1 ft/min
+1,027 kg, flaps 0, 58 kt from 75           law 3: 0 of 4 let go; at most 12.3°, slowest 55.2 kt, 104 ft low, asks 61.3 kt at most; last minute 60.3 kt, 1 ft/min
+1,027 kg, flaps 0, 50 kt from 75           law 2: 4 of 4 let go, first at 14 s; at most 15.5°, slowest 50.5 kt, 46 ft low, asks 50.0 kt at most; last minute 63.3 kt, -160 ft/min
+1,027 kg, flaps 0, 50 kt from 75           law 3: 0 of 4 let go; at most 12.3°, slowest 55.2 kt, 104 ft low, asks 61.3 kt at most; last minute 60.3 kt, 1 ft/min
+1,027 kg, flaps 1, 58 kt from 75           law 2: 0 of 4 let go; at most 12.0°, slowest 52.0 kt, 78 ft low, asks 58.0 kt at most; last minute 58.0 kt, 1 ft/min
+1,027 kg, flaps 1, 58 kt from 75           law 3: 0 of 4 let go; at most 9.7°, slowest 55.1 kt, 102 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+1,027 kg, flaps 1, 50 kt from 75           law 2: 4 of 4 let go, first at 13 s; at most 12.1°, slowest 50.5 kt, 40 ft low, asks 50.0 kt at most; last minute 63.4 kt, -159 ft/min
+1,027 kg, flaps 1, 50 kt from 75           law 3: 0 of 4 let go; at most 9.7°, slowest 55.1 kt, 102 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+1,027 kg, flaps 2, 58 kt from 75           law 2: 0 of 4 let go; at most 9.4°, slowest 51.7 kt, 80 ft low, asks 58.0 kt at most; last minute 58.0 kt, 1 ft/min
+1,027 kg, flaps 2, 58 kt from 75           law 3: 0 of 4 let go; at most 6.9°, slowest 55.0 kt, 99 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+1,027 kg, flaps 2, 50 kt from 75           law 2: 4 of 4 let go, first at 12 s; at most 9.3°, slowest 50.5 kt, 41 ft low, asks 50.0 kt at most; last minute 63.1 kt, -169 ft/min
+1,027 kg, flaps 2, 50 kt from 75           law 3: 0 of 4 let go; at most 6.9°, slowest 55.0 kt, 99 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+1,027 kg, flaps 3, 58 kt from 75           law 2: 0 of 4 let go; at most 6.4°, slowest 51.9 kt, 85 ft low, asks 58.0 kt at most; last minute 58.0 kt, 1 ft/min
+1,027 kg, flaps 3, 58 kt from 75           law 3: 0 of 4 let go; at most 4.0°, slowest 55.0 kt, 103 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+1,027 kg, flaps 3, 50 kt from 75           law 2: 4 of 4 let go, first at 11 s; at most 6.7°, slowest 50.5 kt, 45 ft low, asks 50.0 kt at most; last minute 62.3 kt, -185 ft/min
+1,027 kg, flaps 3, 50 kt from 75           law 3: 0 of 4 let go; at most 4.0°, slowest 55.0 kt, 103 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+65 kt in a 25° bank, flaps 0               law 2: 0 of 4 let go; at most 12.5°, slowest 61.9 kt, 28 ft low, asks 65.0 kt at most; last minute 65.0 kt, 1 ft/min
+65 kt in a 25° bank, flaps 0               law 3: 0 of 4 let go; at most 12.0°, slowest 62.5 kt, 28 ft low, asks 67.0 kt at most; last minute 65.5 kt, 1 ft/min
+50 kt in a 25° bank, flaps 0               law 2: 4 of 4 let go, first at 5 s; at most 15.5°, slowest 52.5 kt, 26 ft low, asks 50.0 kt at most; last minute 61.2 kt, -180 ft/min
+50 kt in a 25° bank, flaps 0               law 3: 0 of 4 let go; at most 12.0°, slowest 62.0 kt, 31 ft low, asks 67.0 kt at most; last minute 65.2 kt, 1 ft/min
+65 kt in a 25° bank, flaps 3               law 2: 0 of 4 let go; at most 4.0°, slowest 62.0 kt, 27 ft low, asks 65.0 kt at most; last minute 65.0 kt, 1 ft/min
+65 kt in a 25° bank, flaps 3               law 3: 0 of 4 let go; at most 4.0°, slowest 62.0 kt, 27 ft low, asks 65.0 kt at most; last minute 65.0 kt, 1 ft/min
+50 kt in a 25° bank, flaps 3               law 2: 4 of 4 let go, first at 8 s; at most 9.5°, slowest 50.5 kt, 39 ft low, asks 50.0 kt at most; last minute 58.9 kt, -224 ft/min
+50 kt in a 25° bank, flaps 3               law 3: 0 of 4 let go; at most 6.9°, slowest 56.1 kt, 70 ft low, asks 60.0 kt at most; last minute 60.0 kt, 1 ft/min
+
+Gate 4: a minute of light turbulence, then still. The swing of each 40 s after it, kt
+  58 kt, flaps 0, law 2: 1.29 0.22 0.08 0.04 0.01 0.00
+  58 kt, flaps 0, law 3: 0.80 0.11 0.02 0.01 0.00 0.00
+  60 kt, flaps 0, law 2: 1.05 0.16 0.02 0.00 0.00 0.00
+  60 kt, flaps 0, law 3: 0.80 0.11 0.02 0.01 0.00 0.00
+  62 kt, flaps 0, law 2: 1.06 0.15 0.02 0.00 0.00 0.00
+  62 kt, flaps 0, law 3: 1.16 0.14 0.02 0.01 0.00 0.00
+  58 kt, flaps 3, law 2: 1.16 0.12 0.02 0.01 0.00 0.00
+  58 kt, flaps 3, law 3: 1.10 0.19 0.03 0.01 0.00 0.00
+
+Gate 5: no power left
+VS 1,000 ft/min, 8,000 ft, 60 kt           law 2: 1 of 4 let go, first at 10 s; at most 15.5°, slowest 52.7 kt, 0 ft low, asks 60.0 kt at most; last minute 57.0 kt, 276 ft/min
+VS 1,000 ft/min, 8,000 ft, 60 kt           law 3: 0 of 4 let go; at most 12.5°, slowest 56.5 kt, 0 ft low, asks 66.6 kt at most; last minute 60.2 kt, 336 ft/min
+1,157 kg, flaps 0, throttle to 0.3, still  law 2: 1 of 1 let go, first at 31 s; at most 15.5°, slowest 52.3 kt, 102 ft low, asks 60.0 kt at most; last minute 57.2 kt, -194 ft/min
+1,157 kg, flaps 0, throttle to 0.3, still  law 3: 0 of 1 let go; at most 12.2°, slowest 57.6 kt, 1550 ft low, asks 62.3 kt at most; last minute 58.9 kt, -317 ft/min
+1,157 kg, flaps 0, throttle to 0.3         law 2: 4 of 4 let go, first at 22 s; at most 15.5°, slowest 51.8 kt, 81 ft low, asks 60.0 kt at most; last minute 58.5 kt, -170 ft/min
+1,157 kg, flaps 0, throttle to 0.3         law 3: 0 of 4 let go; at most 13.6°, slowest 55.9 kt, 1576 ft low, asks 64.4 kt at most; last minute 59.0 kt, -318 ft/min
+1,157 kg, flaps 1, throttle to 0.3, still  law 2: 1 of 1 let go, first at 39 s; at most 14.0°, slowest 50.5 kt, 137 ft low, asks 60.0 kt at most; last minute 56.1 kt, -210 ft/min
+1,157 kg, flaps 1, throttle to 0.3, still  law 3: 0 of 1 let go; at most 10.2°, slowest 56.0 kt, 1580 ft low, asks 60.0 kt at most; last minute 57.1 kt, -326 ft/min
+1,157 kg, flaps 1, throttle to 0.3         law 2: 4 of 4 let go, first at 29 s; at most 14.0°, slowest 50.5 kt, 101 ft low, asks 60.0 kt at most; last minute 57.4 kt, -186 ft/min
+1,157 kg, flaps 1, throttle to 0.3         law 3: 0 of 4 let go; at most 12.0°, slowest 54.0 kt, 1593 ft low, asks 60.4 kt at most; last minute 57.1 kt, -322 ft/min
+1,157 kg, flaps 2, throttle to 0.33, still law 2: 1 of 1 let go, first at 36 s; at most 11.1°, slowest 50.5 kt, 129 ft low, asks 60.0 kt at most; last minute 56.3 kt, -217 ft/min
+1,157 kg, flaps 2, throttle to 0.33, still law 3: 0 of 1 let go; at most 7.4°, slowest 56.0 kt, 1598 ft low, asks 60.0 kt at most; last minute 57.1 kt, -329 ft/min
+1,157 kg, flaps 2, throttle to 0.33        law 2: 4 of 4 let go, first at 29 s; at most 11.6°, slowest 50.5 kt, 104 ft low, asks 60.0 kt at most; last minute 57.2 kt, -191 ft/min
+1,157 kg, flaps 2, throttle to 0.33        law 3: 0 of 4 let go; at most 9.2°, slowest 53.9 kt, 1629 ft low, asks 60.0 kt at most; last minute 57.1 kt, -330 ft/min
+1,157 kg, flaps 3, throttle to 0.35, still law 2: 1 of 1 let go, first at 30 s; at most 8.2°, slowest 50.5 kt, 120 ft low, asks 60.0 kt at most; last minute 56.3 kt, -241 ft/min
+1,157 kg, flaps 3, throttle to 0.35, still law 3: 0 of 1 let go; at most 4.6°, slowest 55.9 kt, 1802 ft low, asks 60.0 kt at most; last minute 57.1 kt, -369 ft/min
+1,157 kg, flaps 3, throttle to 0.35        law 2: 4 of 4 let go, first at 26 s; at most 9.4°, slowest 50.5 kt, 117 ft low, asks 60.0 kt at most; last minute 56.9 kt, -221 ft/min
+1,157 kg, flaps 3, throttle to 0.35        law 3: 0 of 4 let go; at most 6.6°, slowest 53.6 kt, 1852 ft low, asks 60.0 kt at most; last minute 57.0 kt, -374 ft/min
+1,027 kg, flaps 0, throttle to 0.3, still  law 2: 1 of 1 let go, first at 33 s; at most 14.5°, slowest 50.5 kt, 126 ft low, asks 60.0 kt at most; last minute 56.1 kt, -230 ft/min
+1,027 kg, flaps 0, throttle to 0.3, still  law 3: 0 of 1 let go; at most 11.5°, slowest 55.3 kt, 1868 ft low, asks 60.0 kt at most; last minute 56.8 kt, -385 ft/min
+1,027 kg, flaps 0, throttle to 0.3         law 2: 4 of 4 let go, first at 28 s; at most 15.5°, slowest 50.5 kt, 113 ft low, asks 60.0 kt at most; last minute 56.8 kt, -213 ft/min
+1,027 kg, flaps 0, throttle to 0.3         law 3: 0 of 4 let go; at most 13.2°, slowest 53.5 kt, 1842 ft low, asks 61.1 kt at most; last minute 57.1 kt, -372 ft/min
+1,027 kg, flaps 1, throttle to 0.3, still  law 2: 1 of 1 let go, first at 33 s; at most 11.7°, slowest 50.5 kt, 125 ft low, asks 60.0 kt at most; last minute 56.1 kt, -229 ft/min
+1,027 kg, flaps 1, throttle to 0.3, still  law 3: 0 of 1 let go; at most 8.7°, slowest 55.4 kt, 1796 ft low, asks 60.0 kt at most; last minute 56.8 kt, -369 ft/min
+1,027 kg, flaps 1, throttle to 0.3         law 2: 4 of 4 let go, first at 28 s; at most 12.8°, slowest 50.5 kt, 114 ft low, asks 60.0 kt at most; last minute 56.7 kt, -210 ft/min
+1,027 kg, flaps 1, throttle to 0.3         law 3: 0 of 4 let go; at most 10.5°, slowest 53.4 kt, 1807 ft low, asks 60.0 kt at most; last minute 56.7 kt, -366 ft/min
+1,027 kg, flaps 2, throttle to 0.33, still law 2: 1 of 1 let go, first at 30 s; at most 8.8°, slowest 50.5 kt, 117 ft low, asks 60.0 kt at most; last minute 56.3 kt, -235 ft/min
+1,027 kg, flaps 2, throttle to 0.33, still law 3: 0 of 1 let go; at most 5.9°, slowest 55.3 kt, 1816 ft low, asks 60.0 kt at most; last minute 56.7 kt, -373 ft/min
+1,027 kg, flaps 2, throttle to 0.33        law 2: 4 of 4 let go, first at 26 s; at most 10.1°, slowest 50.5 kt, 117 ft low, asks 60.0 kt at most; last minute 56.7 kt, -218 ft/min
+1,027 kg, flaps 2, throttle to 0.33        law 3: 0 of 4 let go; at most 7.7°, slowest 53.2 kt, 1851 ft low, asks 60.0 kt at most; last minute 56.7 kt, -374 ft/min
+1,027 kg, flaps 3, throttle to 0.35, still law 2: 1 of 1 let go, first at 25 s; at most 5.9°, slowest 50.5 kt, 108 ft low, asks 60.0 kt at most; last minute 56.3 kt, -260 ft/min
+1,027 kg, flaps 3, throttle to 0.35, still law 3: 0 of 1 let go; at most 3.2°, slowest 55.0 kt, 2031 ft low, asks 60.0 kt at most; last minute 56.7 kt, -414 ft/min
+1,027 kg, flaps 3, throttle to 0.35        law 2: 4 of 4 let go, first at 20 s; at most 6.4°, slowest 50.5 kt, 94 ft low, asks 60.0 kt at most; last minute 57.1 kt, -230 ft/min
+1,027 kg, flaps 3, throttle to 0.35        law 3: 0 of 4 let go; at most 5.0°, slowest 52.9 kt, 2105 ft low, asks 60.0 kt at most; last minute 56.7 kt, -424 ft/min
+
+The speed at 10° in level flight, by the flaps: 1,157 kg 62.1, 56.5, 52.1, 48.5 kt; 1,027 kg 58.5, 53.2, 49.1, 45.7 kt
