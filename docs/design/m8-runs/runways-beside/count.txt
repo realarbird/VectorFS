@@ -1,0 +1,7 @@
+64174 lines and 2760 areas
+Counter({'near enough': 13045, 'none fits': 1856, 'off to the side': 1689, 'several fit': 242, 'another of ours fits it as well': 102})
+to the side, m: half 1.592197333906996 90% 18.838738975042382 over 15 1719 over 30 960 over 100 279
+airports off 1429 over 30 m 906
+Counter({'no line of theirs within 3 km': 1313, 'none with our direction': 307, 'our direction, too long': 116, 'our direction, too short': 90, 'our direction and length, 1.5 to 3 km off': 25, 'mixed': 5})
+Counter({'15-30': 550, '30-50': 376, '50-100': 298, '100-300': 206, 'only turned': 186, 'over 300': 73})
+hard runways of 700 m or more among those off 1227

@@ -38,7 +38,7 @@
 | Elsewhere, medium | 2,458 | 591 | 133 (23%) |
 | Elsewhere, small | 2,993 | 359 | 80 (22%) |
 
-**For all 13,348 that comes to some 1,800 airports, about 1,000 of them by over 30 m.** It's a projection: low-lying airports may not stand for the others. The count itself needs every runway in OpenStreetMap, and gate 1 has it. I had begun to fetch those by region from a free server that's overloaded. That's stopped, see "The sources and their terms".
+**For all 13,348 that comes to some 1,800 airports, about 1,000 of them by over 30 m.** *(Counted since: 1,429 and 906, see "The count".)* It's a projection: low-lying airports may not stand for the others. The count itself needs every runway in OpenStreetMap, and gate 1 has it. I had begun to fetch those by region from a free server that's overloaded. That's stopped, see "The sources and their terms".
 
 The US ones are told apart by the form of their codes here, and not by the FAA's own list. **Those of the public ones are good because the FAA surveys them,** and the table's come from there.
 
@@ -85,6 +85,25 @@ form where only their part has to be read. Its terms are in the table. **What it
 - **One record more** lies within the box I read around 83FL: a grass runway 4.4 km from it, OpenStreetMap's way 307151960. My own copy reaches 3.5 km from the airport. So it's OpenStreetMap's too, and condition 4 holds.
 - **None had to be left out as changed since.** The release says that its OpenStreetMap is that of 29 November 2026.
 - It took 126 requests and 132 MB, of which 28 MB are the lists of contents of the 16 files.
+
+### The count, 28 December
+
+**Every runway of OpenStreetMap's is read, once:** 66,934 records from 4,314 parts of the 16 files, 9.6 GB, in an hour and a quarter at the lowest priority. Only the runways are kept, not what lay around them. 64,174 are lines and 2,760 are areas, which I leave out. Sorted, the kept file's SHA-256 begins `c0bc18ad`.
+
+**Rules 2 and 3 on all 16,934 of ours, with no picture looked at yet** (`count.py`, `count.txt`):
+
+| | Runways |
+| --- | --- |
+| Near enough | 13,045 |
+| **Off to the side or turned** | **1,689** |
+| None of theirs fits | 1,856 |
+| Several fit, and the number doesn't say which | 242 |
+| Another of ours fits the same one as well | 102 |
+
+- **1,429 airports have a runway that's more than half its width and 15 m to the side, 906 of them over 30 m.** The projection from the sample was 1,800 and 1,000. Counted by the runway: 550 are 15 to 30 m off, 376 up to 50, 298 up to 100, 206 up to 300, and 73 further. 186 more are only turned, by 2° or more.
+- **1,227 of the 1,689 are hard and 700 m or longer,** which is what the first step may move. Rules 1 and 4 to 6 will take some of them out again.
+- **Of the 1,856 where none fits,** 1,313 have no runway of theirs within 3 km at all, 307 have none in our direction, 116 only longer ones and 90 only shorter ones. 25 have one that fits 1.5 to 3 km off. Those stay, and go on the list.
+- **Some of theirs are drawn in two or three pieces,** as at LIRE and VOAT. The rule as frozen doesn't join them, so such a runway stays or counts as "several fit". I don't change that now that I've seen it.
 
 ## The rule, one runway at a time
 
