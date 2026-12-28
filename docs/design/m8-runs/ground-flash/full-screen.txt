@@ -1,0 +1,42 @@
+big-0: 1781 of 2781 frames (64.0%); loading 0 of 1, standing 323 of 518, taking off 63 of 366, to the city 1395 of 1896; largest piece's zoom: 2: 29, 3: 25, 4: 122, 5: 112, 6: 341, 7: 461, 8: 217, 9: 152, 10: 107, 11: 72, 12: 38, 13: 34, 14: 28, 15: 16, 16: 27
+big-1-first: 43 of 2826 frames (1.5%); loading 0 of 1, standing 1 of 524, taking off 0 of 342, to the city 42 of 1959; largest piece's zoom: 4: 1, 7: 3, 8: 7, 9: 9, 10: 10, 11: 10, 12: 3
+big-1: 33 of 2695 frames (1.2%); loading 0 of 1, standing 1 of 503, taking off 0 of 335, to the city 32 of 1856; largest piece's zoom: 4: 1, 7: 1, 8: 9, 9: 7, 10: 7, 11: 7, 12: 1
+big-2: 0 of 2645 frames (0.0%); loading 0 of 1, standing 0 of 549, taking off 0 of 338, to the city 0 of 1757; largest piece's zoom: 
+big-spin-0: 1269 of 2224 frames (57.1%); loading 0 of 1, standing 277 of 492, taking off 62 of 360, to the city 311 of 544, over the city 619 of 827; largest piece's zoom: 2: 29, 3: 18, 4: 69, 5: 99, 6: 208, 7: 329, 8: 191, 9: 85, 10: 70, 11: 53, 12: 32, 13: 34, 14: 18, 15: 19, 16: 15
+big-spin-1: 39 of 1976 frames (2.0%); loading 0 of 1, standing 0 of 459, taking off 0 of 315, to the city 34 of 437, over the city 5 of 764; largest piece's zoom: 6: 1, 7: 3, 8: 9, 9: 7, 10: 9, 11: 8, 12: 2
+big-spin-2: 0 of 1899 frames (0.0%); loading 0 of 1, standing 0 of 412, taking off 0 of 265, to the city 0 of 409, over the city 0 of 812; largest piece's zoom: 
+big-0.tsv.gz: 2781 frames from the release; ground ready -1.00 s, released 14.90 s after the launch
+  falls: camera, let go 1766 (first 14 s); camera, let go earlier 133 (first 20 s); camera, never built 6 (first 99 s); shadows, let go 33 (first 29 s); shadows, let go earlier 536 (first 17 s); shadows, never built 169 (first 0 s); shadows, stale 264 (first 0 s)
+  in use at most 2806, kept at most 4015, built 31706; asked for 9640 heights, 15050 pictures
+  letting go: middle 0.371 ms, 99th 0.541, worst 1.11
+  middle frame, ms (choosing, casters): loading 42.59 (7.85, 9.51); standing 56.57 (8.41, 15.50); taking off 48.26 (6.90, 9.45); to the city 55.46 (8.73, 14.48)
+big-1-first.tsv.gz: 2826 frames from the release; ground ready -1.00 s, released 14.94 s after the launch
+  falls: camera, let go 0; camera, let go earlier 34 (first 76 s); camera, never built 9 (first 20 s); shadows, let go 0; shadows, let go earlier 3 (first 76 s); shadows, never built 604 (first 0 s); shadows, stale 1145 (first 0 s)
+  in use at most 4603, kept at most 4607, built 19739; asked for 9648 heights, 15120 pictures
+  letting go: middle 0.332 ms, 99th 0.541, worst 1.32
+  middle frame, ms (choosing, casters): loading 43.84 (6.94, 8.81); standing 53.97 (9.61, 18.45); taking off 53.90 (7.56, 10.96); to the city 53.94 (9.55, 18.01)
+big-1.tsv.gz: 2695 frames from the release; ground ready -1.00 s, released 14.88 s after the launch
+  falls: camera, let go 0; camera, let go earlier 28 (first 76 s); camera, never built 5 (first 20 s); shadows, let go 0; shadows, let go earlier 30 (first 78 s); shadows, never built 242 (first 0 s); shadows, stale 1134 (first 0 s)
+  in use at most 4610, kept at most 4614, built 18649; asked for 9636 heights, 15056 pictures
+  letting go: middle 0.357 ms, 99th 0.554, worst 1.37
+  middle frame, ms (choosing, casters): loading 48.48 (7.94, 9.58); standing 56.46 (9.59, 18.34); taking off 53.08 (7.38, 10.77); to the city 56.96 (10.04, 18.96)
+big-2.tsv.gz: 2645 frames from the release; ground ready -1.00 s, released 14.92 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 0; shadows, let go 0; shadows, let go earlier 0; shadows, never built 0; shadows, stale 1162 (first 0 s)
+  in use at most 4872, kept at most 4876, built 19292; asked for 10220 heights, 14627 pictures
+  letting go: middle 0.366 ms, 99th 0.566, worst 1.94
+  middle frame, ms (choosing, casters): loading 49.30 (9.95, 8.42); standing 52.05 (9.12, 16.91); taking off 55.06 (8.61, 10.96); to the city 60.21 (9.72, 19.50)
+big-spin-0.tsv.gz: 2224 frames from the release; ground ready -1.00 s, released 14.81 s after the launch
+  falls: camera, let go 1260 (first 17 s); camera, let go earlier 104 (first 45 s); camera, never built 2 (first 101 s); shadows, let go 34 (first 47 s); shadows, let go earlier 698 (first 39 s); shadows, never built 367 (first 51 s); shadows, stale 310 (first 0 s)
+  in use at most 2803, kept at most 4015, built 25142; asked for 9640 heights, 13107 pictures
+  letting go: middle 0.377 ms, 99th 0.556, worst 0.85
+  middle frame, ms (choosing, casters): loading 45.97 (6.21, 7.74); standing 60.12 (8.73, 15.60); taking off 49.91 (6.91, 9.34); to the city 49.91 (7.10, 10.16); over the city 61.09 (9.88, 16.43)
+big-spin-1.tsv.gz: 1976 frames from the release; ground ready -1.00 s, released 14.90 s after the launch
+  falls: camera, let go 0; camera, let go earlier 34 (first 77 s); camera, never built 5 (first 100 s); shadows, let go 0; shadows, let go earlier 19 (first 77 s); shadows, never built 246 (first 0 s); shadows, stale 1018 (first 0 s)
+  in use at most 4584, kept at most 4605, built 15653; asked for 9648 heights, 13115 pictures
+  letting go: middle 0.378 ms, 99th 0.620, worst 2.17
+  middle frame, ms (choosing, casters): loading 47.00 (6.81, 7.95); standing 62.05 (9.75, 17.75); taking off 56.17 (7.59, 10.71); to the city 63.69 (8.20, 13.14); over the city 63.63 (10.66, 19.46)
+big-spin-2.tsv.gz: 1899 frames from the release; ground ready -1.00 s, released 14.91 s after the launch
+  falls: camera, let go 0; camera, let go earlier 0; camera, never built 0; shadows, let go 0; shadows, let go earlier 0; shadows, never built 0; shadows, stale 1097 (first 0 s)
+  in use at most 4844, kept at most 4866, built 15399; asked for 10244 heights, 12687 pictures
+  letting go: middle 0.401 ms, 99th 0.629, worst 3.01
+  middle frame, ms (choosing, casters): loading 51.54 (8.04, 6.17); standing 66.51 (9.86, 17.18); taking off 64.84 (8.43, 9.55); to the city 65.78 (8.69, 11.91); over the city 61.06 (10.22, 20.05)
