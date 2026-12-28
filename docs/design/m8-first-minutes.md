@@ -108,3 +108,134 @@ A frame here is everything the main thread does from the end of one frame's wait
 ## What comes out
 
 The ranked list, each line with its name, where it comes, its worst frame, its cost, why the code does it there, and what a mend would take. **No mend is made.** The numbers are this machine's: a 2.3 GHz server core, so most players' are likely faster. Data and the timing patch go to `m8-runs/first-minutes/`.
+
+# Results, 28 December 2026
+
+**24 flights, 403,000 frames.** The app was `86ea8206` with the timing in it. The numbers are this machine's.
+
+## The checks
+
+| | Result |
+| --- | --- |
+| **FM1** | **passes** |
+| **FM2** | **passes:** 0.18 ms at the worst, in all 24 flights |
+| **FM3** | **fails as worded.** Recording and the panel hand work to the driver, and take less time here than with the drawing on: recording's end 1.9 for 3.1 ms, the panel's commands 0.7 for 3.7, its levels 0.1 for 0.7. **So their numbers below are too low.** The ground's two choosings agree |
+| **FM4** | **fails as worded,** so the list says what comes and goes. Of the warm hitches over 12 ms, 107 of 127 of the ground's building and 15 of 16 of the buildings' letting go come in at least two runs of three. "Everything slower at once" comes in all three never |
+
+## The ranked list, after the release
+
+Milliseconds over the ordinary frame in one flight, added up over the five airports, the middle of the runs. A hitch's worst frame is what it had over the ordinary one.
+
+| | What | Cold | Warm | Worst | Where |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Building the ground's pieces** | 4,865 | 5,254 | +27 | everywhere; Kennedy most |
+| 2 | **Standing Jackson Hole's own buildings on the ground again** | 631 | 0 | +94 | Jackson Hole, cold |
+| 3 | **Looking for ground that's out of date** | 373 | 166 | +24 | Lincoln Park and Amsterdam most |
+| 4 | **Letting go of the buildings left behind** | 80 | 192 | +52 | Amsterdam, Kennedy, LaGuardia |
+| 5 | **The runways' mesh going up** | 84 | 0 | +34 | Kennedy, in one cold run; a little at LaGuardia |
+| 6 | **Ground heights arriving** | 0 | 29 | +32 | one run each at three airports |
+| | Recording, the panel (too low, by FM3) | 119 | 10 | +18 | Lincoln Park most |
+| | Shadows, choosing, pictures, the rest | 106 | 21 | +18 | here and there |
+
+**Beside the list: everything slower at once,** 3,866 cold and 3,034 warm, +28 at the worst, two thirds of the warm at Lincoln Park. In these frames all the steady parts take longer together, and nothing extra is done. It never came at the same place in all three warm runs, so I think it's this machine and not the flight. **I didn't isolate it.** It's a name I made after seeing the runs.
+
+## The loading, on its own
+
+Nothing moves yet, so few would feel these.
+
+| What | Cold | Warm | Worst | Where |
+| --- | --- | --- | --- | --- |
+| **The taxiways' layout going in** | 111 | 418 | +209 | Kennedy, Amsterdam; a little at LaGuardia |
+| **Jackson Hole's own buildings stood on the ground** | 260 | 255 | +182 | Jackson Hole, twice; warm, the first is in the launch's own frame |
+| The ground: building, pictures, the rest | 159 | 193 | +25 | everywhere |
+| The runways' mesh | 10 | 114 | +37 | Kennedy, Amsterdam, twice |
+| The launch: Jackson Hole's models read | 76 | 10 | +60 | Jackson Hole |
+
+**One of these can land on the start frame.** In one cold run at Kennedy the layout came just as the wait ended, and the first frame of the flight took 182 ms.
+
+**The start frame otherwise:** 8 to 9 ms at Amsterdam cold and 19 to 22 warm, where 8.4 of it is placing the fixtures. 14 to 19 at Kennedy, 20 to 37 at LaGuardia, 28 to 34 at Lincoln Park. At Jackson Hole 13 to 15 warm, and 106 cold, with row 2 in it.
+
+## Why, and what a mend would take
+
+Read in the code, and measured where it says so.
+
+**1. Building the ground's pieces.** It's done on the main thread and may take 6 ms a frame, by design. A flight has 140 to 660 frames that use it nearly up.
+- **At Kennedy one piece alone can take 14.6 ms,** and at Amsterdam 7.1. Without the taxiways' layout they take a third to half a millisecond. Each point of the ground measures its distance to every edge of every apron near it.
+- **It shows in the flights:** building took over 7 ms in about 117 frames of each warm flight at Kennedy, up to 20. In the cold run that flew without the layout, in none.
+- **Small mend:** find the nearest edges by a grid, as the shapes are already found. It must give the same bits. That ends the long frames at Kennedy and Amsterdam, and not the 6 ms.
+- **Larger mend:** build the pieces on another thread. That ends the row, and needs a plan.
+
+**2. Jackson Hole's own buildings.** Each time the ground under them changes, every footprint is sampled again each half metre, on the main thread, in one frame: 87 to 94 ms. That was 8 times in the cold flight from the start frame on, in pairs 2 s apart, the last 157 s after the release.
+- **Mend, small:** do it on another thread and take the result when it's ready. Or sample more coarsely, which can move the buildings a little.
+
+**3. Looking for ground that's out of date.** Every drawn piece is checked each time heights arrive.
+- **Mend, small:** check only the pieces over the tiles that came.
+
+**4. Letting go of the buildings.** When the area moves on, all the tiles left behind are freed in one frame: 18 tiles took 43 ms at Kennedy, 65 took 38 at Amsterdam. Up to 20 ms of it was waiting.
+- **Mend, small:** a few tiles a frame, or on another thread.
+
+**5. The runways' mesh.** It's built on another thread, and then goes up whole in one frame, 22 to 28 ms at Kennedy and Amsterdam. It goes up again when the ground under it changes.
+- **Mend, middling:** send it up in parts over several frames, and show it when all of it is there.
+
+**6. Heights arriving.** It came in one run at each place, so there's little to say. Up to 11.5 ms of it was waiting. **No mend proposed.**
+
+**The taxiways' layout.** Measured apart: the plan of the taxiways' paint and lights takes 127 ms at Kennedy, 164 at Amsterdam and 15 at LaGuardia. Without paint and lights it's 17, 15 and 4. All the rest of the layout's coming is under 4 ms, but for the last tile's 8 at Amsterdam.
+- **What in it is slow isn't measured apart.** One thing is plain in the code: each new edge light is compared with every light already placed.
+- **Mend, small to middling:** make the plan on another thread, where the wait before the start has room for it. Finding near lights by a grid would help too.
+
+## The ordinary frame, when nothing moves
+
+**It's long already.** The middle frame, warm, standing: 10.8 ms at Amsterdam, 14.6 at Jackson Hole, 15.0 at LaGuardia, 16.9 at Kennedy, 20.0 at Lincoln Park. By the first rule, 97 to 100% of all frames are over 8 ms. In flight it's much the same, and the app ran at 34 to 59 frames a second here.
+
+| Part | ms a frame, warm |
+| --- | --- |
+| Which ground casts shadows | 5.1 to 6.8, and none at Amsterdam |
+| Recording's end (too low, by FM3) | 2.6 to 4.6 |
+| Which ground is drawn | 2.7 to 3.6 |
+| The panel, from the seat (too low, by FM3) | about 2 to 3 |
+| Recording the draws | 0.4 to 0.8 |
+| The rest, each | under 0.8 |
+
+**The ground's two choosings work the same bounds out again every frame.** The table that the lead asked for, from one more flight at Jackson Hole with a counting build and the same warm cache:
+
+| | Who chooses | Bounds worked out | Different pieces | New since the last frame: middle, 90%, most | Each |
+| --- | --- | --- | --- | --- | --- |
+| Standing | the camera | 1,642 | 1,392 | 0, 0, 134 | 1.45 µs |
+| | the shadows | 3,082 | 1,141 | 0, 0, 79 | 1.45 µs |
+| Taking off | the camera | 1,595 | 1,408 | 0, 4, 151 | 1.49 µs |
+| | the shadows | 3,380 | 1,302 | 0, 1, 71 | 1.45 µs |
+| To the town | the camera | 1,745 | 1,460 | 0, 5, 1,428 | 1.51 µs |
+| | the shadows | 3,390 | 1,293 | 0, 4, 1,243 | 1.47 µs |
+| Over the town | the camera | 1,804 | 1,465 | 0, 4, 1,020 | 1.51 µs |
+| | the shadows | 3,436 | 1,310 | 0, 4, 974 | 1.47 µs |
+
+- **"New"** is a piece with its heights that the frame before didn't have. Standing, nearly no frame has one. In flight, three to four frames of five have none.
+- **Standing, the bounds cost 6.9 ms of the 7.9** that the two choosings take, and of the 14.6 of the whole frame.
+- **So keeping them is worth a plan of its own.** It's the largest gain here, in every frame and not only in hitches. **How much of the 6.9 it gives back isn't measured:** looking a kept one up costs something too.
+
+## My guesses, against what came
+
+| | Came out |
+| --- | --- |
+| 1 | **Partly.** The launch is 176 to 197 ms at Jackson Hole warm, over half of it standing the buildings on the ground, and 78 cold. Elsewhere it's 16 to 29, and the taxiways' layout is the longest |
+| 2 | **Can't be told as said:** every ordinary frame is over 8 |
+| 3 | **Wrong.** The buildings' uploads were 3.4 ms at the most |
+| 4 | **The right thing, too small:** up to 43 ms, and on the way to the city too |
+| 5 | **Too small:** 25 ms, twice, and at Kennedy also |
+| 6 | **Right cold, wrong warm:** 19 to 22 ms |
+| 7 | **Wrong,** as told above |
+| 8 | **Wrong, but for the first minute at Amsterdam.** It is better warm at Jackson Hole, LaGuardia and Lincoln Park, and Kennedy's two cold runs lie either side |
+| 9 | **Wrong:** up to 20 ms, letting go of buildings |
+
+## Seen on the way
+
+**A cold start at Amsterdam flies without its taxiways.** Its layout needs 63 tiles, the app asks for two a second, and the wait ends after 15 s. Both cold runs started on grass, and so did one of Kennedy's two, with 30 tiles. The app says so in a notice, and the next flight has them. That's how it was designed, so it's no fault; it's only what a first flight at a large airport looks like.
+
+## What I'd do first
+
+1. **Keep the ground's bounds** (a plan of its own).
+2. **The nearest edges by a grid,** for Kennedy and Amsterdam.
+3. **Jackson Hole's buildings off the main thread.**
+4. **Letting buildings go a few at a time.**
+
+**No mend is made.** Programs and lists are in `m8-runs/first-minutes/`: `rank.txt`, `fine.txt`, `fm4.txt`, `bounds.txt`, `layout-cost.txt`, and `every-hitch.txt.gz` with each flight's hitches one by one. The flights' own files are 89 MB and aren't kept in the repository.
