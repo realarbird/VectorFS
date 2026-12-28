@@ -166,7 +166,12 @@ Read in the code, and measured where it says so.
 - **Larger mend:** build the pieces on another thread. That ends the row, and needs a plan.
 
 **2. Jackson Hole's own buildings.** Each time the ground under them changes, every footprint is sampled again each half metre, on the main thread, in one frame: 87 to 94 ms. That was 8 times in the cold flight from the start frame on, in pairs 2 s apart, the last 157 s after the release.
-- **Mend, small:** do it on another thread and take the result when it's ready. Or sample more coarsely, which can move the buildings a little.
+- **What changed under them,** as far as the recording has it: heights arrived just before each of the eight. It doesn't say which tile.
+  - At 0 and 2 s: the last of the loading.
+  - At 53 and 55 s, in the roll: some 60 frames in two seconds took heights in.
+  - At 70 and 73 s, and 155 and 157: within 0.4 s after the ground fell back to a few large pieces for a frame. That's a fault of its own, `m8-ground-flash.md`.
+- **It may often be for nothing.** Any tile over the buildings counts as a change, a coarse one too, but the height comes from the finest one there. (By reading.)
+- **Mend, small:** count only a tile that gives a height there. And do it on another thread and take the result when it's ready. Or sample more coarsely, which can move the buildings a little.
 
 **3. Looking for ground that's out of date.** Every drawn piece is checked each time heights arrive.
 - **Mend, small:** check only the pieces over the tiles that came.
@@ -229,11 +234,14 @@ Read in the code, and measured where it says so.
 
 ## Seen on the way
 
+**The ground flashes flat for a frame, in every flight.** A fault that a player can see: `m8-ground-flash.md`.
+
 **A cold start at Amsterdam flies without its taxiways.** Its layout needs 63 tiles, the app asks for two a second, and the wait ends after 15 s. Both cold runs started on grass, and so did one of Kennedy's two, with 30 tiles. The app says so in a notice, and the next flight has them. That's how it was designed, so it's no fault; it's only what a first flight at a large airport looks like.
 
 ## What I'd do first
 
-1. **Keep the ground's bounds** (a plan of its own).
+0. **The flash of flat ground,** though it's no hitch.
+1. **Keep the ground's bounds** (the plan: `m8-kept-bounds.md`).
 2. **The nearest edges by a grid,** for Kennedy and Amsterdam.
 3. **Jackson Hole's buildings off the main thread.**
 4. **Letting buildings go a few at a time.**
