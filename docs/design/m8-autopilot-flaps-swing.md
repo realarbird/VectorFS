@@ -41,3 +41,11 @@ that counted as level flight's was 0.66 and 0.97 of its travel, where law 2's wa
 
 So both are flown once more, on the 120 flights with the flaps out: **two minutes of settling, and the autopilot is switched off and on again a minute after the flaps went out.** That's how a pilot would mostly use it. What counts as a
 fault stays as it is above. This is written before those flights.
+
+## Added after the fair set: one throttle for both
+
+**"Level flight's throttle" was measured wrongly in the first set.** It's the mean of the last 20 s of the first minute, and with the flaps just out the airplane was still slowing then. At the 1st stop law 2 was given 0.52 of the travel, where
+level flight at 65 kt takes 0.54 to 0.55. That's enough to explain the swing in that row, which the fair set hasn't: there law 2 and main both stay on and neither swings.
+
+So both autopilots are flown at the **same** throttles: 95, 90, 85 and 80% of 0.55, 0.60 and 0.66 of the travel at the three stops, wings level, still air and the four seeds, 1,157 kg. Once with the flaps lowered while the autopilot is on, and once
+with it switched on after them. That's 60 flights each way for each autopilot. What counts as a fault stays as it is. This is written before those flights.

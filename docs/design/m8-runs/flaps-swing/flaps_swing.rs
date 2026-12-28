@@ -1,7 +1,8 @@
 //! Ten-minute flights on ALT and HDG with the flaps at each stop: does the bank swing?
 //! flaps_swing LAW LOAD [again|N]: LAW is 1 or 2, LOAD the people and bags, kg. With `again` only the flights with
 //! the flaps out, and the autopilot is switched off and on again a minute after they went out, a minute before the
-//! throttle moves. With a number, only that flight.
+//! throttle moves. With a number, only that flight. With `same`, and `same again`, the wings level at 80 to 95 percent
+//! of one level flight's throttle that's the same for every law: 0.55, 0.60 and 0.66 of the travel at the three stops.
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use vfs_core::math::{DEG, FOOT, KNOT, wrap_pi, wrap360};
@@ -17,7 +18,7 @@ const POWERS: [&str; 4] = ["shut", "two thirds", "level", "full"];
 const DT: f64 = 1.0 / 120.0;
 
 #[derive(Clone, Copy)]
-struct Case { stop: usize, power: usize, turning: bool, seed: Option<u32> }
+struct Case { stop: usize, power: usize, turning: bool, seed: Option<u32>, share: Option<f64> }
 
 fn fly(law: u32, load: f64, again: bool, c: Case) -> String {
     let mut aircraft = trainer_with_systems();
@@ -46,6 +47,7 @@ fn fly(law: u32, load: f64, again: bool, c: Case) -> String {
     let mut last = (0.0, 0.0, 0.0);
     let (mut spans, mut minute) = ([(f64::MAX, f64::MIN); 9], 0);
     let settles = if again { 120 } else { 60 };
+    let mut to_share = 1.0;
     for tick in 0..((settles + 600) * 120) {
         let t = f64::from(tick - settles * 120) * DT;
         if again && tick == 60 * 120 {
@@ -61,7 +63,8 @@ fn fly(law: u32, load: f64, again: bool, c: Case) -> String {
                 e.ap.throttle_hold = false;
                 e.environment.weather.turbulence = if c.seed.is_some() { 1.0 / 3.0 } else { 0.0 };
             }
-            let to = [0.0, level * 2.0 / 3.0, level, 1.0][c.power];
+            if let Some(share) = c.share { level = [0.55, 0.60, 0.66][c.stop - 1]; to_share = share; }
+            let to = c.share.map_or([0.0, level * 2.0 / 3.0, level, 1.0][c.power], |_| level * to_share);
             e.controls.throttle = level + (to - level) * (t / 2.0).min(1.0);
             if c.turning {
                 e.ap.heading = wrap360(e.snapshot().unwrap().sensors.heading + 90.0);
@@ -100,7 +103,7 @@ fn fly(law: u32, load: f64, again: bool, c: Case) -> String {
     let by_minute: Vec<String> = most[..=minute].iter().map(|m| format!("{m:.1}")).collect();
     format!(
         "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.1}\t{:.2}\t{:.2}\t{:.1}\t{:.1}\t{:.1}\t{:.1}\t{:.0}\t{:.2}\t{}",
-        c.stop, POWERS[c.power], if c.turning { "turning" } else { "level" }, c.seed.map_or("still".into(), |s| s.to_string()),
+        c.stop, c.share.map_or(POWERS[c.power].into(), |s| format!("{s:.2}")), if c.turning { "turning" } else { "level" }, c.seed.map_or("still".into(), |s| s.to_string()),
         if off.is_empty() { "stays" } else { &off }, strays.map_or("-".into(), |t| format!("{t:.0}")), if grows { "grows" } else { "-" },
         most.iter().copied().fold(0.0, f64::max), rms[0], rms[1], spans[minute].1 - spans[minute].0, slowest, angle, last.0, last.2, level, by_minute.join(" ")
     )
@@ -111,10 +114,18 @@ fn main() {
     let (law, load): (u32, f64) = (args[1].parse().unwrap(), args[2].parse().unwrap());
     let mut cases = vec![];
     for stop in 0..4 { for power in 0..4 { for turning in [false, true] {
-        for seed in [None].into_iter().chain(SEEDS.map(Some)) { cases.push(Case { stop, power, turning, seed }); }
+        for seed in [None].into_iter().chain(SEEDS.map(Some)) { cases.push(Case { stop, power, turning, seed, share: None }); }
     } } }
     let again = args.get(3).is_some_and(|a| a == "again");
     if again { cases.retain(|c| c.stop > 0); }
+    let same = args.get(3).is_some_and(|a| a == "same");
+    if same {
+        cases.clear();
+        for stop in 1..4 { for share in [0.95, 0.9, 0.85, 0.8] {
+            for seed in [None].into_iter().chain(SEEDS.map(Some)) { cases.push(Case { stop, power: 2, turning: false, seed, share: Some(share) }); }
+        } }
+    }
+    let again = again || args.get(4).is_some_and(|a| a == "again");
     if let Some(n) = args.get(3).and_then(|n| n.parse::<usize>().ok()) { cases = vec![cases[n]]; }
     let (next, rows) = (AtomicUsize::new(0), Mutex::new(vec![String::new(); cases.len()]));
     std::thread::scope(|scope| for _ in 0..4 { scope.spawn(|| loop {
