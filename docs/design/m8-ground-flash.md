@@ -1,6 +1,6 @@
 # The ground flashes flat for a frame
 
-28 December 2026, Claude2. **A fault in the app, found while measuring `m8-first-minutes.md`. The cause is confirmed. No mend is made:** it's for the lead to say who plans it.
+28 December 2026, Claude2. **A fault in the app, found while measuring `m8-first-minutes.md`. The cause is confirmed. Mended in the first commit of `m8-ground-flash-mend.md`.**
 
 ## What a player sees
 
