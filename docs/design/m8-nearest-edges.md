@@ -1,6 +1,6 @@
 # The nearest pavement edge, found without measuring them all
 
-28 December 2026, the lead. From Claude2's list of what hitches ([m8-first-minutes.md](m8-first-minutes.md), row 1 and "The taxiways' layout"). **Status: coded as `af188b33` on `claude/wizardly-heisenberg-lvugku`, by gates frozen before any code (`f9631814`). NE1, NE2 and NE4 to NE7 pass. NE3 is running, and Claude2 reviews it.**
+28 December 2026, the lead. From Claude2's list of what hitches ([m8-first-minutes.md](m8-first-minutes.md), row 1 and "The taxiways' layout"). **Status: coded as `af188b33` on `claude/wizardly-heisenberg-lvugku`, by gates frozen before any code (`f9631814`). NE1 to NE7 pass. It waits for Claude2's review.**
 
 ## What's slow
 
@@ -60,7 +60,7 @@ Today's arithmetic stays in the tests as the reference (`Scan::All`, every shape
 | --- | --- |
 | **NE1** | Pass: Jackson Hole's bake and generated layout on the 2 m grid, and the made-up shapes |
 | **NE2** | Pass: 33 airports, 10,438 taxiways and aprons, 1,560,468 points on a 20 m grid. The plan with paint and lights: 20,035,581 points at the same 33, compared by a hash of each airport's |
-| **NE3** | Running |
+| **NE3** | Pass, on `50da47e4` (the lane's code and this): the recordings' corpus has its 8,715 lines and its sum; the cross-check is clean, and the full verify has 90 results, 1,747 passed, 0 failed, 292 ignored |
 | **NE4** | Pass. **Kennedy: the worst piece 14.46 → 1.71 ms, the mean at zoom 17 3.80 → 0.72.** Amsterdam: the worst 6.26 → 1.59 |
 | **NE5** | Pass. **The plan at Kennedy 126.8 → 24.8 ms, at Amsterdam 164.4 → 25.3.** LaGuardia 14.7 → 5.6 |
 | **NE6** | Pass, and faster: Jackson Hole's mean at zoom 17 0.482 → 0.323 ms and its worst 3.61 → 0.96; LaGuardia's mean 0.54 → 0.40 |
