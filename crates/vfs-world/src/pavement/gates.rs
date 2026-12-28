@@ -443,7 +443,8 @@ fn gate_5_kjac_selects_the_bake_s_features_by_the_home_aerodrome() {
     );
 }
 
-/// Gate 7's bits: every query gives the same bits through the index as over every shape.
+/// Gate 7's bits, and NE1's (`docs/design/m8-nearest-edges.md`): every query gives the same bits
+/// through the index and the groups of edges as over every edge of every shape.
 fn check_index_bits(p: &Pavement, step: f64) -> usize {
     let mut n = 0;
     for (i, (lat, lon)) in grid(&[p], step).into_iter().enumerate() {
@@ -452,6 +453,8 @@ fn check_index_bits(p: &Pavement, step: f64) -> usize {
             p.distance_over(lat, lon, Scan::Index).map(f64::to_bits),
             p.distance_over(lat, lon, Scan::All).map(f64::to_bits)
         );
+        let paved = p.distance_over(lat, lon, Scan::All).is_some_and(|d| d <= 0.0);
+        assert_eq!(p.paved(lat, lon), paved, "{lat} {lon}");
         let bits = |x: Option<Influence>| x.map(|x| (x.height.to_bits(), x.weight.to_bits(), x.paved));
         assert_eq!(
             bits(p.influence_over(lat, lon, dem, Scan::Index)),
@@ -464,6 +467,30 @@ fn check_index_bits(p: &Pavement, step: f64) -> usize {
         n += 1;
     }
     n
+}
+
+/// NE2 (`docs/design/m8-nearest-edges.md`): the same bits at every airport whose tiles are all in
+/// the folder `VFS_WATER_TILES` (`4958-6057.pbf` and so on), on a grid of `VFS_NE2_STEP` m.
+#[test]
+#[ignore = "reads airports' tiles from VFS_WATER_TILES, by hand, in release"]
+fn ne2_the_nearest_edge_keeps_its_bits_at_every_airport_at_hand() {
+    let dir = std::env::var("VFS_WATER_TILES").expect("VFS_WATER_TILES names the tiles' directory");
+    let step = std::env::var("VFS_NE2_STEP").map_or(20.0, |s| s.parse().unwrap());
+    let (mut airports, mut shapes, mut points) = (0, 0, 0);
+    for a in crate::catalogue::catalogue().entries().filter_map(|e| e.airport()) {
+        let Ok(keys) = area(&a) else { continue };
+        let read = |k: &TileKey| std::fs::read(format!("{dir}/{}-{}.pbf", k.x, k.y)).ok();
+        let Some(bytes) = keys.iter().map(read).collect::<Option<Vec<_>>>() else { continue };
+        let tiles: Vec<VectorTile> =
+            keys.iter().zip(&bytes).filter_map(|(k, b)| decode_tile(*k, GENERATION, b).ok()).collect();
+        let Ok(layout) = generate(&a, &tiles.iter().collect::<Vec<_>>()) else { continue };
+        let Ok(p) = Pavement::parse(layout.json(), &a) else { continue };
+        let n = check_index_bits(&p, step);
+        println!("{}: {} shapes, {n} points", a.icao, p.shapes.len());
+        (airports, shapes, points) = (airports + 1, shapes + p.shapes.len(), points + n);
+    }
+    println!("NE2: {airports} airports, {shapes} shapes, {points} points at {step} m, no bit differs");
+    assert!(airports > 0);
 }
 
 /// Gate 7, KJAC: the bake and the generated layout answer every query on gate 2's grid with the
