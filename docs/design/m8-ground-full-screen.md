@@ -50,7 +50,7 @@ At 5120 x 2880 the frame gets longer, since half as many pieces again are drawn.
 
 **Planted bugs, each caught by a test:** the binding isn't made anew; the room counts the camera's pieces and not the shadows' own; it grows by one doubling only, whatever is needed; it grows after the writing.
 
-**The lead, 28 December, 21:50 UTC: approved,** with these additions. FS5 at 3456 x 2160 is held against the 8,192 build if the old one cuts shadows' pieces there. FS2 also at 3456 x 2234 and 4480 x 2520, and once turning on the spot at 5120 x 2880. The shadows' share is printed at each size. One line in the log when the room grows. No upper limit is right. Limits 2 and 3 get one plan together, after this.
+**The lead, 28 December, 21:46 UTC: approved,** with these additions. FS5 at 3456 x 2160 is held against the 8,192 build if the old one cuts shadows' pieces there. FS2 also at 3456 x 2234 and 4480 x 2520, and once turning on the spot at 5120 x 2880. The shadows' share is printed at each size. One line in the log when the room grows. No upper limit is right. Limits 2 and 3 get one plan together, after this.
 
 ## Limit 3: the pictures
 

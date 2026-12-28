@@ -1,6 +1,6 @@
 # Jackson Hole's own buildings, put on their ground by another thread
 
-28 December 2026, Claude2. **Plan. No code yet.** **Approved by the lead, 28 December, 21:50 UTC,** to be coded after the full screen's limits, with two additions: KP2 also covers a result that comes back after the flight was restarted at the same airport, and at a quit while the thread is out the app closes at once. The lead asked for it after `m8-first-minutes.md`, row 2. Two rules came with it: the result may come late, but never for ground that has changed since. And no coarser sampling, since that moves buildings.
+28 December 2026, Claude2. **Plan. No code yet.** **Approved by the lead, 28 December, 21:46 UTC,** to be coded after the full screen's limits, with two additions: KP2 also covers a result that comes back after the flight was restarted at the same airport, and at a quit while the thread is out the app closes at once. The lead asked for it after `m8-first-minutes.md`, row 2. Two rules came with it: the result may come late, but never for ground that has changed since. And no coarser sampling, since that moves buildings.
 
 **What a player gets:** no pause of a tenth of a second when ground arrives under the airport. Nothing looks different.
 
