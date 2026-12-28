@@ -1,6 +1,6 @@
 # M8: a plain at the airport's height until the ground arrives
 
-28 December 2026, the lead. Found in the pictures of [m8-missing-data-notice.md](m8-missing-data-notice.md)'s gate MN7. **Status: the gates below are frozen before any code.**
+28 December 2026, the lead. Found in the pictures of [m8-missing-data-notice.md](m8-missing-data-notice.md)'s gate MN7. **Status: built, `75aa0d18` on the session branch; the gates were frozen before any code. PG1 fails as worded, at 22 of 13,354 airports. For review.**
 
 ## The problem
 
@@ -14,7 +14,7 @@
 ## The change
 
 **Where nothing is known, the drawn ground is a plain at the height of the airport's runways:** the mean of every runway's height at its point nearest to the place, weighted by one over the distance squared.
-So it meets each runway's field at about that runway's height, and far off it's the airport's average. With no runways it's sea level, as today.
+*As built, the distance is from the edge of the runway's own field (below).* So it meets each runway's field at about that runway's height, and far off it's the airport's average. With no runways it's sea level, as today.
 
 - **Drawn ground only.** `sample`, `sample_height`, the contact surface, `ready` and the replay's identity stay as they are: nothing can stand on the plain, and no start is let go on it.
 - **One tile over a place is enough to end it there,** however coarse, as today.
@@ -36,3 +36,23 @@ So it meets each runway's field at about that runway's height, and far off it's 
 nearest end taken where the nearest point is meant.
 
 **Review:** a Claude chat.
+
+## As run, 28 December (`75aa0d18`)
+
+| Gate | Result |
+| --- | --- |
+| **PG1** | **Fails as worded, at 22 of 13,354 airports,** below |
+| PG2 | Passes: 1e-12 m outside the runways' heights at most |
+| PG3, PG4, PG5 | Pass |
+| PG6 | Passes at 1.2 times: 0.344 ms a node at O'Hare, where it was 0.287. The first way took 0.565, 2.0 times, and failed; it's the same sum with cheaper steps now |
+| PG7 | Passes at 20 and 40 s: no wall, and the notice as it was. **At 6 s the window wasn't open yet, before or after,** so that picture shows nothing |
+| PG8 | Running, on the lane with the notice and this (`3c0673f2`, local) |
+| Planted | Five, each caught, on the code as it is now |
+
+**Told as it was:**
+- **PG1, the first way.** With the distance from the runway itself, the plain missed the nearer of two runways by up to 5 m where they lie close together at different heights. So the distance is now from the edge of the runway's own field, and there it meets that field.
+- **PG1, what's left.** At **16 airports** the step is between two runways' own fields (10.4 m at DAOI, 10.4 at KPSB, 8.8 at LFBI). This change doesn't touch those: it's how the fields blend, as before. At **6 airports** the plain climbs from one field to
+  another close by: 5.5 m at SAZW, 4.8 at KFLY, 3.3 or less at OIAI, OEMA, LFRB and KAFF. The walls there were as high as the airport.
+- **I'd take it so,** and that's for the reviewer to say. The test over every airport holds it to these numbers: no more airports, and none higher.
+
+**Not measured:** how long the walls were there with a network.
