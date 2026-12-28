@@ -68,6 +68,15 @@ A frame here is everything the main thread does from the end of one frame's wait
 - **One hitch is a run of such frames with the same name,** with less than half a second between one and the next. It's told with its worst frame, its number of frames, and its milliseconds over 8 added up.
 - **The same hitch in several runs is one line of the list:** the same name, airport and part of the path. One that comes in a single run only is marked so.
 
+**A second rule, added on 28 December at 00:25 UTC, after the first planted run and before any real one.** That run showed that the ordinary frame at Jackson Hole, standing with everything loaded, is already about 16 ms long here. So by the rule above every frame counts, all of them as one hitch called "prepare terrain", and that says nothing about hitches. My seventh prediction, none while standing, was wrong. The rule above stays, and its counts are told. Beside it:
+
+- **The ordinary frame** is the middle one of those within five seconds, in the same part of the path. What it costs, part by part, is a list of its own.
+- **A frame sticks out if it's more than 8 ms longer than the ordinary one.** It's named after the part that is the most over its own ordinary time. Such frames make a hitch as above, and its cost is the milliseconds over the ordinary.
+- **The hitches ranked are these.** The planted 6 ms must not stick out, and both the 12 must.
+- **The rate:** with frames longer than 16.7 ms the app can't come 60 times a second here. The rate it had is told with each run.
+- **Not the app's own, also:** waiting between frames for the window system, inside "events". The first run counted 2.4 ms a frame of that.
+- **The models' files are read once before each run,** so that this machine's slow disk isn't timed. The first run waited 249 ms for it.
+
 **The ranking** is by what a player would feel. After the release, by the milliseconds over 8 per flight, the middle of the runs, summed over the five airports; the worst frame is beside it. The loading has a list of its own, since nothing moves then.
 
 ## Checks on the measuring, first
@@ -75,7 +84,7 @@ A frame here is everything the main thread does from the end of one frame's wait
 | | What | Good if |
 | --- | --- | --- |
 | **FM1** | Planted in three runs: 12 ms of work in one part, 12 ms of waiting for a lock in another, and 6 ms of work | the first two are each one hitch with the right name and kind, and the third is none |
-| **FM2** | The parts added up against the whole frame | what no part names is under 0.3 ms in every frame over 8 |
+| **FM2** | The parts added up against the time from one frame's end to the next, by another clock reading | within 0.3 ms in every frame |
 | **FM3** | Standing at Jackson Hole, all settled: each part with the drawing handed in, and without | each part's middle within 0.2 ms or 15%, but for "handing in" |
 | **FM4** | The same warm flight three times | each hitch with a frame over 12 ms comes in at least two of the three |
 
