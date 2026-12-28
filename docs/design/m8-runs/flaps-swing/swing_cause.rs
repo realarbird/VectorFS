@@ -12,7 +12,7 @@ use vfs_sim::engine::SimulationEngine;
 use vfs_sim::terrain::AnalyticTerrain;
 use vfs_sim::trim::InitialCondition;
 
-const ARMS: [(&str, [f64; 4]); 8] = [
+const ARMS: [(&str, [f64; 4]); 9] = [
     ("nothing out", [1.0, 1.0, 1.0, 1.0]),
     ("heading out", [0.0, 1.0, 1.0, 1.0]),
     ("half heading", [0.5, 1.0, 1.0, 1.0]),
@@ -21,6 +21,8 @@ const ARMS: [(&str, [f64; 4]); 8] = [
     ("no yaw to rudder", [1.0, 1.0, 1.0, 0.0]),
     ("ALT off", [1.0, 1.0, 1.0, 1.0]),
     ("nobody", [1.0, 1.0, 1.0, 1.0]),
+    // T1 of m8-autopilot-slow-with-spd-off.md: a line over the ground in place of the heading.
+    ("NAV", [1.0, 1.0, 1.0, 1.0]),
 ];
 const SPEEDS: [f64; 7] = [54.0, 56.0, 58.0, 60.0, 62.0, 66.0, 75.0];
 const DT: f64 = 1.0 / 120.0;
@@ -82,7 +84,11 @@ fn fly(stop: usize, kt: f64, arm: usize, load: f64, twin: bool) -> String {
     };
     SHARES.with(|s| s.set(ARMS[arm].1));
     e.ap.heading = now.sensors.heading;
-    if arm >= 6 {
+    if arm == 8 {
+        let (place, track) = (now.sensors.location, now.sensors.track);
+        e.ap.guide = Some(vfs_core::types::Guide { latitude: place.lat, longitude: place.lon, course: track, slope: None });
+    }
+    if arm == 6 || arm == 7 {
         (e.controls, e.ap.enabled) = (now.controls, false);
         if arm == 6 { e.step().unwrap(); e.ap.enabled = true; e.ap.vertical_mode = VerticalMode::Off; }
     }
@@ -125,6 +131,10 @@ fn main() {
     if let Ok(only) = std::env::var("ONLY") {
         let only: Vec<f64> = only.split(',').map(|n| n.parse().unwrap()).collect();
         cases.retain(|c: &(usize, f64, usize)| c.0 as f64 == only[0] && c.1 == only[1]);
+    }
+    if let Ok(arms) = std::env::var("ARMS") {
+        let arms: Vec<usize> = arms.split(',').map(|n| n.parse().unwrap()).collect();
+        cases.retain(|c: &(usize, f64, usize)| arms.contains(&c.2));
     }
     let (next, rows) = (AtomicUsize::new(0), Mutex::new(vec![String::new(); cases.len()]));
     std::thread::scope(|scope| for _ in 0..4 { scope.spawn(|| loop {

@@ -78,3 +78,8 @@ It chooses between the two guards and nothing else. Each step is written down as
 3. **The slowest in SO2** is 53 to 55 kt, at full flaps with the throttle shut.
 4. **SO5 is the one most at risk.** With SPD a ceiling that also worked with power in hand cost 50 to 76 ft in gusts. Here it's at work with the throttle set for level flight at 63 to 68 kt, where a gust may take the airplane under 60.
 5. **SO7's 100 ft** will be used by half.
+
+## The sixty fresh flights
+
+**Chosen and pushed on 28 December 2026, before the law they judge is coded in its last form.** They're in `m8-runs/slow-with-spd-off/fresh.tsv`, and `fresh.py` takes every number from a hash: 1,000 to 1,157 kg, 3,000 to 9,000 ft, any flaps, let out with the autopilot on or before it's switched on, any heading and wind, gusts up to a turbulence of a third, a throttle from
+shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 25° of bank or climbing on VS. Ten minutes each, on new seeds. All sixty are judged. **No number of the law changes for them.** If one fails, that's the result.
