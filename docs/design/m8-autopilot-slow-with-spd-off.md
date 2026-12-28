@@ -161,6 +161,17 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 - **At full weight with full flaps there's nothing of law 2's to hold it against.** The airplane can't climb at 500 ft/min there with all its power. Law 2 lets the airspeed go for it and lets go of the controls at 50 kt, in still air too. Law 3 climbs at 400 and never flies slower than 62.5 kt.
 - **My test had taken for granted that law 2 stays on, and failed on that.** It now asks of law 3 only that it stays on where law 2 doesn't, as SO8's words have it. SO6's words don't say it. I put that in after I had seen it, so it's for the lead to accept.
 
+**SO7 passes, 40 of 40.** Three minutes at two thirds of level's throttle, then all of it:
+
+| Flaps | 1,157 kg: ft low, back within 50 ft after | 1,027 kg |
+| --- | --- | --- |
+| up | 640 to 650, 67 to 69 s | 596 to 606, 57 to 58 s |
+| 1st stop | 638 to 652, 69 to 72 s | 603 to 612, 58 to 59 s |
+| 2nd stop | 675 to 683, 80 to 83 s | 645 to 651, 66 to 67 s |
+| full | 732 to 740, 104 to 107 s | 704 to 717, 83 to 84 s |
+
+It goes at most 15 ft past its altitude, of 100. In the last minute it's within 3 ft, and the heading's gain is the whole one again in all 40. The slowest is 57.2 kt, and the bank is at most 2.6° off.
+
 ## The lead's answers
 
 1. **The gates?** *Right as they stand, with SO15 added.*
