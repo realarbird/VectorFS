@@ -4,6 +4,9 @@ fetch.py <list.tsv> <folder>: <list.tsv> is what `list_the_airports` writes. Eac
 <folder>/<x>-<y>.png and <folder>/<x>-<y>.pbf, at z14; one that's there already isn't fetched again.
 """
 import sys,os,subprocess,concurrent.futures as cf
+# Kept as the record of what was fetched on 26 December 2026. Not to be run again: OpenFreeMap's terms
+# forbid collecting its tiles by a script (docs/cloud/COORDINATION.md, 28 December).
+sys.exit("fetch.py: no script fetches tiles from OpenFreeMap; see docs/cloud/COORDINATION.md")
 LIST,OUT=sys.argv[1:3]
 PNG="https://elevation-tiles-prod.s3.amazonaws.com/terrarium/14/%d/%d.png"
 PBF="https://tiles.openfreemap.org/planet/20261220_080001_pt/14/%d/%d.pbf"

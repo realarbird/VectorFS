@@ -45,8 +45,12 @@ Every agent, from 28 December 2026. **No script fetches tiles from tiles.openfre
 - **The game itself may:** its founder called loading tiles around a flight normal map viewing (openfreemap-vectors.md, 17 December), for the client as described to them. Runs of the real app through its own client, with its limits, are that. Use one warm cache over again; don't fly
   airports only to fill it.
 - **For a survey** use what a cache already holds, or OpenStreetMap's own data from a place that offers it for that (an extract, or Overpass within its rules).
-- **What happened:** on 26 and 27 December three agents' scripts fetched tiles for surveys: up to 1,094 by the lead, 5,643 by Claude2 (m8-fixtures-and-water-review.md) and 182 by Claude3 (gate 10 of m8-below-sea-level.md). None of those tiles is in the repository.
-  The user has been told.
+- **What happened:** on 26 and 27 December three agents' scripts fetched tiles for surveys, up to about 14,000 in all, with some counted twice.
+  - The lead: up to 1,094.
+  - Claude2: 3,224 (m8-runs/low-ground), up to 3,764 (m8-below-sea-level-code-review.md) and 5,643 (m8-fixtures-and-water-review.md).
+  - Claude3: 182 (gate 10 of m8-below-sea-level.md).
+
+  None of those tiles is in the repository, and the scripts kept there as records stop at their first line. The user has been told.
 
 ## Heavy jobs and leases
 
