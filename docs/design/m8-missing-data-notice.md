@@ -29,7 +29,7 @@ In full screen there's no title at all.
    | `Start`, elevation missing | "The ground here can't be loaded, so the flight can't start yet. VectorFS keeps trying. This usually means there's no internet connection." |
    | `Ahead`, elevation missing | "Paused: the ground ahead can't be loaded. VectorFS keeps trying. This usually means there's no internet connection." |
    | `Ahead`, for 1 s or longer | "Paused until the ground ahead has loaded." |
-   | Otherwise, anything missing | "Not loaded here: *list*. This usually means there's no internet connection." |
+   | Otherwise, anything missing | "Some scenery isn't loaded: *list*. This usually means there's no internet connection." |
 
    The list, in this order: elevation "ground heights", imagery "satellite pictures", land cover "ground cover", buildings "buildings, trees and water". Commas between, "and" isn't added, since one of them has its own.
    No tile counts and no error text: those stay in the log and the developer view.
@@ -54,6 +54,26 @@ Not in it: the weather sheet's own "METAR offline" line, the first launch's fixe
 - **MN8:** the full verify and the cross-check.
 
 **Planted bugs, each to be caught:** `Ahead` for any pause (MN3); the notice kept after the source is back (MN2); the two boxes on the same place (MN5); the setter marking the screen on every call (MN6); the window's state without the notice's rule, as it is today (MN9).
+
+## As run, 28 December (`da06f0f5`, on the session branch)
+
+| Gate | Result |
+| --- | --- |
+| MN1, MN2, MN3 | Pass: `mn1_the_notice_s_words`, `mn2_the_notice_s_times`, `mn3_only_ground_that_isn_t_there_is_waited_for`, `mn3_other_screens_draw_as_they_did` |
+| MN4 | Pass: with the toolbar there, 8 drawings (four windows, with and without the taxiways' notice) have the same encoding before and after |
+| MN5 | Pass, after one change to the code, below |
+| MN6 | Pass: 1,000 frames, one drawing |
+| MN7 | Pass, in the packaged app under Xvfb with no network and an empty cache. **Denver:** the start's words are there at 20 s and at 75 s. **Jackson Hole, from the seed:** the flight starts within 20 s of the launch, the list names ground heights, satellite pictures and buildings at 30, 40 and 55 s, and it's gone at 80 s |
+| MN9 | Pass: `mn9_a_notice_is_seen_and_then_goes` |
+| MN8 | To run |
+| Planted | Eight, each caught (`m8-missing-data-notice/planted.txt`): the plan's four, and four more. The notice kept after the source is back got through at first, since MN2's test gave the source no error text. It does now |
+
+**Told as it was:**
+- **MN5 failed at first,** at 1280 × 720 and scale 2, a window of 640 × 360 points: both boxes met the credits. The taxiways' notice always did there. Where a notice could meet the credits (a window under 940 points wide), both now stand over them.
+  So MN4's "so is the taxiways' notice" doesn't hold in such a window; it can't, with MN5.
+- **The list's words changed after the first run at Jackson Hole.** They were "Not loaded here: ground heights, ...", over ground that plainly had its hills: only the far part was missing. "Some scenery isn't loaded: ..." is true of both.
+- **Two runs of MN7 showed nothing, by the run's own mistake:** from a checkout the player's screens are off without `--ui`, and the first launch's welcome screen covers the flight. The runs above have the screens on and the welcome done.
+- **Seen beside it, not changed:** while a start waits without its ground, Denver's runways stand as tall walls over a sea-level plain, since their own heights are known and the ground's aren't.
 
 ## Review
 

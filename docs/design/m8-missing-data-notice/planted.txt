@@ -1,0 +1,8 @@
+P3 the two boxes on the same place | failed: ['data_status::tests::mn5_both_notices_fit_beside_the_credits'] ['test result: FAILED. 7 passed;'] []
+P4 the setter marks the screen on every call | failed: ['overlay::tests::mn6_the_same_notice_is_drawn_once'] ['test result: FAILED. 2 passed;'] []
+P5 the window's state as it was, without the notice | failed: ['overlay::tests::mn9_a_notice_is_seen_and_then_goes'] ['test result: FAILED. 2 passed;'] []
+P6 the waiting words go after 20 s | failed: ['overlay::tests::mn9_a_notice_is_seen_and_then_goes'] ['test result: FAILED. 2 passed;'] []
+P7 a notice going redraws nothing | failed: ['overlay::tests::mn9_a_notice_is_seen_and_then_goes'] ['test result: FAILED. 2 passed;'] []
+P1 Ahead for any pause | failed: ['data_status::tests::mn3_only_ground_that_isn_t_there_is_waited_for'] ['test result: FAILED. 7 passed;'] []
+P8 a held start counts though its ground is there | failed: ['data_status::tests::mn3_only_ground_that_isn_t_there_is_waited_for'] ['test result: FAILED. 7 passed;'] []
+P2 the notice kept after the source is back | first run: not caught, since the test gave the source no error text. With one, as a real failure has: failed: mn2_the_notice_s_times
