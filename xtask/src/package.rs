@@ -20,7 +20,7 @@ const MINIMUM_MACOS: &str = "11.0";
 const DATA: [&str; 1] = ["public/assets/geoid-egm96-15.pgm"];
 /// The authored files the app opens, by their path in the authored assets folder, where they
 /// land in `assets/`. `kjac_papi4.glb` is left out: `layout.toml` never places it.
-const ASSETS: [&str; 10] = [
+const ASSETS: [&str; 12] = [
     "airports/KJAC/kit/kjac_fbo_hangar.glb",
     "airports/KJAC/kit/kjac_fuel_farm.glb",
     "airports/KJAC/kit/kjac_t_hangars.glb",
@@ -28,11 +28,16 @@ const ASSETS: [&str; 10] = [
     "airports/KJAC/kit/kjac_terminal.glb",
     "airports/KJAC/kit/kjac_tower_arff.glb",
     "airports/KJAC/kit/kjac_windsock.glb",
+    "airports/common/kit/common_beacon_tower.glb",
+    "airports/common/kit/common_windsock.glb",
     "terrain/detail.ktx2",
     "trainer180/trainer180_cockpit.glb",
     "trainer180/trainer180_exterior.glb",
 ];
-/// The one authored file the release archive doesn't hold: `vfs-bake` makes it.
+/// The manifests of the archives the authored files are restored from, in the storage folder's
+/// `manifests/`.
+const MANIFESTS: [&str; 2] = ["assets.json", "shared-models.json"];
+/// The one authored file the release's archives don't hold: `vfs-bake` makes it.
 const DETAIL: &str = "terrain/detail.ktx2";
 /// License texts from the repository, and their names in `licenses/`.
 const LICENSES: [(&str, &str); 9] = [
@@ -344,27 +349,31 @@ pub fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Checks each authored model against the archive's manifest, and bakes `detail.ktx2` if it's
+/// Checks each authored model against the archives' manifests, and bakes `detail.ktx2` if it's
 /// missing.
 fn check_assets(repo: &Path, assets: &Path, storage: &Path) -> Result<(), String> {
-    let manifest_path = storage.join("manifests").join("assets.json");
-    let restore = "scripts/cloud/restore.py --only assets restores the authored assets and their manifest";
-    let manifest = fs::read_to_string(&manifest_path)
-        .map_err(|e| format!("can't read {}: {e}. {restore}", manifest_path.display()))?;
-    let records: Value =
-        serde_json::from_str(&manifest).map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    let restore = "scripts/cloud/restore.py --only assets restores the authored assets and their manifests";
+    let mut records: Vec<Value> = Vec::new();
+    for name in MANIFESTS {
+        let path = storage.join("manifests").join(name);
+        let manifest = fs::read_to_string(&path)
+            .map_err(|e| format!("can't read {}: {e}. {restore}", path.display()))?;
+        records.extend(
+            serde_json::from_str::<Vec<Value>>(&manifest).map_err(|e| format!("{}: {e}", path.display()))?,
+        );
+    }
     let prefix = assets
         .strip_prefix(storage)
         .map_err(|_| format!("{} isn't inside {}", assets.display(), storage.display()))?;
     for path in ASSETS.iter().filter(|path| **path != DETAIL) {
         let archived = slashed(&prefix.join(path));
         let record = records
-            .as_array()
-            .and_then(|records| records.iter().find(|r| r["path"] == archived.as_str()))
-            .ok_or_else(|| format!("the archive's manifest doesn't list {archived}"))?;
+            .iter()
+            .find(|r| r["path"] == archived.as_str())
+            .ok_or_else(|| format!("the archives' manifests don't list {archived}. {restore}"))?;
         let bytes = fs::read(assets.join(path)).map_err(|e| format!("can't read {path}: {e}. {restore}"))?;
         if record["sha256"] != sha256(&bytes).as_str() || record["bytes"] != bytes.len() {
-            return Err(format!("{path} differs from the archive's manifest. {restore}"));
+            return Err(format!("{path} differs from its archive's manifest. {restore}"));
         }
     }
     if !assets.join(DETAIL).is_file() {
@@ -755,6 +764,65 @@ mod tests {
         );
         files.push(format!("{resources}PACKAGE-MANIFEST.json"));
         files
+    }
+
+    /// Gate S4 of m8-shared-models-in-the-release.md: a model that's missing, changed or in no manifest
+    /// stops the packing, whichever archive it's from.
+    #[test]
+    fn each_model_is_checked_against_the_archive_it_came_in() {
+        let dir = scratch("manifests");
+        let (repo, _, _) = sources(&dir);
+        let (assets, manifests) = (dir.join("assets"), dir.join("manifests"));
+        fs::create_dir_all(&manifests).unwrap();
+        let shared = |path: &str| path.starts_with("airports/common/");
+        let record = |path: &str| {
+            let bytes = fs::read(assets.join(path)).unwrap();
+            serde_json::json!({ "path": format!("assets/{path}"), "bytes": bytes.len(), "sha256": sha256(&bytes) })
+        };
+        let list = |of: &dyn Fn(&str) -> bool| {
+            let records = ASSETS.iter().filter(|path| **path != DETAIL && of(path)).map(|path| record(path));
+            Value::Array(records.collect()).to_string()
+        };
+        fs::write(manifests.join("assets.json"), list(&|path| !shared(path))).unwrap();
+        fs::write(manifests.join("shared-models.json"), list(&shared)).unwrap();
+        let check = || check_assets(&repo, &assets, &dir);
+        check().unwrap();
+        for path in ["airports/common/kit/common_windsock.glb", "trainer180/trainer180_exterior.glb"] {
+            let (file, was) = (assets.join(path), fs::read(assets.join(path)).unwrap());
+            fs::write(&file, "changed").unwrap();
+            assert!(check().unwrap_err().contains(path));
+            // Of the same length too, which only its hash tells.
+            let mut other = was.clone();
+            other[0] ^= 1;
+            fs::write(&file, other).unwrap();
+            assert!(check().unwrap_err().contains(path));
+            fs::remove_file(&file).unwrap();
+            assert!(check().unwrap_err().contains(path));
+            fs::write(&file, was).unwrap();
+            check().unwrap();
+        }
+        fs::write(manifests.join("shared-models.json"), "[]").unwrap();
+        assert!(check().unwrap_err().contains("common_beacon_tower.glb"));
+        fs::remove_file(manifests.join("shared-models.json")).unwrap();
+        assert!(check().unwrap_err().contains("restore.py"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Every model the app may place at an airport is packed.
+    #[test]
+    fn the_models_airports_are_given_are_all_packed() {
+        for icao in ["KJAC", "KBOS", "KLGA", "BIBD"] {
+            let airport = vfs_world::airports::find_airport(icao).unwrap();
+            let layout = vfs_airport::layout_for(icao).unwrap().unwrap_or_else(|| {
+                vfs_airport::procedural_kit(&airport, None, vfs_airport::Near::default(), true)
+            });
+            assert!(!layout.structures.is_empty(), "{icao}");
+            for structure in &layout.structures {
+                let path =
+                    vfs_airport::resolve_kit_glb_path(Path::new(""), icao, &structure.kit_glb).unwrap();
+                assert!(ASSETS.contains(&slashed(&path).as_str()), "{icao}: {}", path.display());
+            }
+        }
     }
 
     #[test]

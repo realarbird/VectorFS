@@ -24,14 +24,10 @@ source scripts/env.sh antigravity
 
 Pass `-- --render-views` to also render EEVEE preview PNGs into `$VFS_ASSETS_OUT/airports/common/renders/`.
 
-## Packaging Note (Step 6b vs Step 6c)
+## Packaging
 
-`xtask/src/package.rs::ASSETS` and `scripts/cloud/package-check.py` (Option A) are intentionally left
-unchanged in Step 6b:
-1. `xtask/src/package.rs::check_assets` validates every listed asset against
-   `$VFS_STORAGE_ROOT/manifests/assets.json` (which must first be republished with the 6 common kit
-   `.glb` files in the cloud release archive).
-2. `scripts/cloud/package-check.py` Gate 2 fails if any file in `assets/` is never opened during the
-   traced flights, and no featured airport `layout.toml` places a common kit module until Step 6c
-   (`KBOS` first).
+A player's copy gets two of the six, `common_windsock.glb` and `common_beacon_tower.glb`, since those are
+the ones the app places (`xtask/src/package.rs::ASSETS`). All six are in the release's archive
+`vectorfs-shared-models-r1.tar.gz`, made by `scripts/cloud/pack-assets.py` and restored beside the other
+authored assets (docs/design/m8-shared-models-in-the-release.md).
 

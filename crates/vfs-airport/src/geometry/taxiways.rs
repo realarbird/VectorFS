@@ -165,6 +165,29 @@ impl Runways {
     }
 }
 
+/// The edge lights placed so far, by squares a little wider than `MERGE`, so that every light nearer
+/// than that is in a point's own square or one of the eight round it.
+#[derive(Default)]
+struct Apart(HashMap<[i64; 2], Vec<Point>>);
+
+impl Apart {
+    fn square(p: Point) -> [i64; 2] {
+        p.map(|v| (v / (1.125 * MERGE)).floor() as i64)
+    }
+    /// Whether one stands within `MERGE` of `p`.
+    fn near(&self, p: Point) -> bool {
+        let [x, y] = Self::square(p);
+        (x - 1..=x + 1)
+            .flat_map(|x| (y - 1..=y + 1).map(move |y| [x, y]))
+            .filter_map(|square| self.0.get(&square))
+            .flatten()
+            .any(|&q| length(sub(p, q)) < MERGE)
+    }
+    fn push(&mut self, p: Point) {
+        self.0.entry(Self::square(p)).or_default().push(p);
+    }
+}
+
 /// One straight piece of a centreline.
 struct Segment {
     start: Point,
@@ -466,17 +489,16 @@ impl TaxiwayPlan {
         let local = Local::new(airport);
         let runways = Runways::new(airport, &local);
         let mut plan = Self::default();
-        let mut lights: Vec<Point> = Vec::new();
-        // A blue edge light at `p`, unless the airport has no lights, or it would stand on pavement,
-        // by a runway, or within `MERGE` of one already placed.
+        let mut lights = Apart::default();
+        // A blue edge light at `p`, unless the airport has no lights, or it would stand by a runway,
+        // within `MERGE` of one already placed, or on pavement (last, since it takes the longest).
         let unlit = airport.unlit();
         let mut edge_light = |p: Point, plan: &mut Self| {
+            if unlit || runways.near(p, RUNWAY_CLEARANCE) || lights.near(p) {
+                return;
+            }
             let (lat, lon) = local.geodetic(p);
-            if unlit
-                || layout.paved(lat, lon)
-                || runways.near(p, RUNWAY_CLEARANCE)
-                || lights.iter().any(|&q| length(sub(p, q)) < MERGE)
-            {
+            if layout.paved(lat, lon) {
                 return;
             }
             lights.push(p);
@@ -1129,6 +1151,26 @@ mod tests {
             assert!(k.runways.distance(p) < k.runways.distance(centre), "{p:?} on the terminal's far side");
         }
         assert!(facades.len() > 3);
+    }
+
+    /// Whether a light stands within `MERGE`, by squares and by looking at every one, over points close
+    /// together on both sides of zero and exactly `MERGE` apart.
+    #[test]
+    fn lights_near_a_point_are_found_by_squares_as_by_looking_at_all() {
+        let (mut squares, mut all, mut merged) = (Apart::default(), Vec::<Point>::new(), 0);
+        for i in 0..6000_u32 {
+            let v = |by: u32| f64::from(i.wrapping_mul(by) % 1601) / 4.0 - 200.0;
+            let p = if i % 3 == 0 { [v(7919), v(104_729)] } else { [v(31) - v(31) % MERGE, v(577)] };
+            let near = all.iter().any(|&q| length(sub(p, q)) < MERGE);
+            assert_eq!(squares.near(p), near, "{p:?}");
+            if near {
+                merged += 1;
+            } else {
+                squares.push(p);
+                all.push(p);
+            }
+        }
+        assert!(all.len() > 500 && merged > 500, "{} kept, {merged} merged", all.len());
     }
 
     /// Blue lights stand just outside every taxiway's edge, never on pavement or by a runway, and

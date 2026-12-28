@@ -1,0 +1,14 @@
+fell-asis.tsv.gz 16757 frames; kept at most 4014
+  camera fell, let go: 156 frames, 155 away from the jumps; first 89.4873
+  camera fell, never built: 21 frames, 19 away from the jumps; first 20.0221
+  camera fell, stale: 0 frames, 0 away from the jumps; first None
+  shadows fell, let go: 40 frames, 40 away from the jumps; first 156.85340000000002
+  shadows fell, never built: 0 frames, 0 away from the jumps; first None
+  shadows fell, stale: 7 frames, 7 away from the jumps; first 258.4926
+fell-kept.tsv.gz 16692 frames; kept at most 4015
+  camera fell, let go: 47 frames, 46 away from the jumps; first 98.42590000000001
+  camera fell, never built: 22 frames, 20 away from the jumps; first 20.011300000000002
+  camera fell, stale: 0 frames, 0 away from the jumps; first None
+  shadows fell, let go: 30 frames, 30 away from the jumps; first 163.8145
+  shadows fell, never built: 0 frames, 0 away from the jumps; first None
+  shadows fell, stale: 8 frames, 7 away from the jumps; first 47.1268

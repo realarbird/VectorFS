@@ -1,4 +1,7 @@
-import csv, hashlib, json, math, os, subprocess, time
+import csv, hashlib, json, math, os, subprocess, sys, time
+# Kept as the record of what was asked. Not to be run again: no agent asks an Overpass server before the
+# user has agreed to a contact (docs/cloud/COORDINATION.md, 28 December).
+sys.exit("sample.py: no requests to Overpass servers; see docs/cloud/COORDINATION.md")
 S='/tmp/claude-0/s/850839146423/scratchpad/'
 code={}
 for l in open(S+'airports.tsv'):

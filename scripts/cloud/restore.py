@@ -58,7 +58,8 @@ def restore(archive, expected_sha, destination, label):
             manifest_target = stage / "manifests" / (label + ".json")
             manifest_target.parent.mkdir(parents=True, exist_ok=True)
             manifest.rename(manifest_target)
-            files = sorted(p for p in stage.rglob("*") if p.is_file())
+            # The manifest last: where it is, all it lists has been restored.
+            files = sorted((p for p in stage.rglob("*") if p.is_file()), key=lambda p: (p == manifest_target, p))
             # Preflight everything before publishing any restored file. Never follow
             # existing symlink parents, or overwrite changed cloud-authored work.
             for source in files:
@@ -108,7 +109,8 @@ def main():
             archive = download(manifest["repository"], manifest["release"], entry["name"], temp)
             if archive.stat().st_size != entry["bytes"]: raise ValueError("Archive length mismatch")
             destination = args.storage if entry["kind"] in ("assets", "cache") else args.recovery
-            count = restore(archive, entry["sha256"], destination, entry["kind"])
+            # Two archives of a kind have a manifest each.
+            count = restore(archive, entry["sha256"], destination, entry.get("manifest", entry["kind"]))
             print(f"Verified and restored {count} files from {entry['name']} into {destination}")
     return 0
 
