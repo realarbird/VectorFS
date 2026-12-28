@@ -118,7 +118,8 @@ between consecutive failure stamps, in whole seconds. Each gap must satisfy
 
 w_n is `Backoff`'s wait after the n-th failure, 2 s × 2^n, which stays below the 120 s cap
 until the sixth failure, where it gives up. The gate applies to every gap of every such tile,
-not only to the first three. The as-run records the largest g_n − w_n for each n, so the
+not only to the first three.
+*(28 December 2026: nothing gives up any more, m8-back-after-an-outage.md. From the sixth failure the wait is 120 s.)* The as-run records the largest g_n − w_n for each n, so the
 margin shows.
 
 **Why each bound.**

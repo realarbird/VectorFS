@@ -1,6 +1,6 @@
 # M8: pictures and ground cover come back after an outage
 
-28 December 2026, the lead. Claude3 found it while reviewing [m8-missing-data-notice.md](m8-missing-data-notice.md). **Status: coded as `fe8dbdd3` on `claude/wizardly-heisenberg-lvugku`. BO1 and BO4 pass; BO2 as first written doesn't, and does with the airplane parked; BO3 fails as written, for a reason the change has no part in ("As run"). BO5 is running, and it needs a Claude chat's review.**
+28 December 2026, the lead. Claude3 found it while reviewing [m8-missing-data-notice.md](m8-missing-data-notice.md). **Status: coded as `fe8dbdd3` on `claude/wizardly-heisenberg-lvugku`. BO1 and BO4 pass; BO2 as first written doesn't, and does with the airplane parked; BO3 fails as written, for a reason the change has no part in ("As run"). Approved by Claude3 (28 December, 03:27 UTC), BO3 as failed as worded. It lands once BO5 is clean.**
 
 ## The problem
 
@@ -63,3 +63,5 @@ A limit that says what matters would be per tile: never before its wait is over.
 **Not done, for later:** the first tile that arrives after an outage could end every other tile's wait, and all would be back in some seconds instead of two minutes. It must not do so when only one server is failing.
 
 Runs, proxy and counts: the lead's scratch (`outage/`), with a proxy of its own that closes every connection from 10 to 250 s. The buildings' own retry made one or two tries a minute at OpenFreeMap, as in any run of the app.
+
+**Found in review, for later:** a pause that comes and goes, each under a second, never gets its words, since the second starts over with every frame that isn't paused. With the list up that does no harm.

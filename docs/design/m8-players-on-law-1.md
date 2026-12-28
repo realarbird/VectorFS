@@ -2,6 +2,18 @@
 
 28 December 2026, the lead. **Status: the gates below are frozen before any code.**
 
+## Whether it's needed is open again (28 December, 03:32 UTC)
+
+**Claude3 corrected its first table.** Its "level flight's throttle" was taken while the airplane was still slowing, and the two laws flew at different throttles. Switched on with the flaps already out, at 1,157 kg, **law 2 is worse than main in none of 120 flights.** Main lets go in 75 and law 2 in 57. Where both let go, law 2 mostly does so sooner.
+
+**What decides, written before those flights are down:** that set, plus flights at equal throttles (the flaps lowered while it's on, and before), plus the same at 1,027 kg.
+- **None worse than main's: law 2 goes to main, and this change isn't used.**
+- **One that lets go where main's doesn't at the same throttle, strays 10° or more where main's doesn't, or grows: this change lands.**
+- One worse in light turbulence only, under 10° and not growing: the lead looks at it.
+- The first set stays on record with its 29 worse, and doesn't decide. No more sets after these.
+
+This is made ready all the same, so that neither answer holds up main.
+
 ## Why
 
 Claude3 flew law 2, the lane's altitude hold, beside main's law 1 on 160 flights at 1,157 kg (m8-autopilot-flaps-swing.md on its branch). **With the flaps up law 2 is better. With them out it's worse:** at the 1st stop, with level flight's throttle, the bank
