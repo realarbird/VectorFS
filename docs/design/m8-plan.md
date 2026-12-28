@@ -88,7 +88,7 @@ not the gate.
 Main is at `b6aa549c`: the user took the whole lane on 20 December (`d50df6f0`), after
 Antigravity approved everything on it, Antigravity's "Runway ready" fix on 21 December, and the
 whole lane again on 23 December and twice on 25 December. So what's "on the lane" below is on
-main too, but for what's marked **new on the lane,** which waits for the user's yes: the altitude hold's law 2, runway starts at rest and on their wheels, everything in merge `456372d4` (27 December: the scenery, the far north, the false pits, NAV and APR, clouds in layers), and M7's ground pauses, second profile revision, repair A of the jump at 180°, heading hold and version 2's legs (none of them flown by players). The lane's code is `05215ea5`'s. The workflow runs by hand only, and hasn't run since. "In review" means with Antigravity. The exit gate's six items are tracked in `docs/m8-first-run.md`.
+main too, but for what's marked **new on the lane,** which waits for the user's yes: the altitude hold's law 2 (for the simulation only: the players stay on law 1, m8-players-on-law-1.md), runway starts at rest and on their wheels, everything in merge `456372d4` (27 December: the scenery, the far north, the false pits, NAV and APR, clouds in layers), and M7's ground pauses, second profile revision, repair A of the jump at 180°, heading hold and version 2's legs (none of them flown by players). The lane's code is `05215ea5`'s. The workflow runs by hand only, and hasn't run since. "In review" means with Antigravity. The exit gate's six items are tracked in `docs/m8-first-run.md`.
 
 | Part | State |
 | --- | --- |

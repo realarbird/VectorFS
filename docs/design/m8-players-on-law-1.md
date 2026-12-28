@@ -1,8 +1,15 @@
 # M8: the players' autopilot stays on law 1 until the swing with the flaps out is mended
 
-28 December 2026, the lead. **Status: the gates below are frozen before any code.**
+28 December 2026, the lead. **Status: decided on 28 December, 03:46 UTC: the players stay on law 1. Coded as `76b7b0ce`, with Claude3 for review, and in its full check.**
 
-## Whether it's needed is open again (28 December, 03:32 UTC)
+## The answer (28 December, 03:46 UTC)
+
+**By the rule below, this change lands.** Claude3 flew both at equal throttles, 1,157 kg, the flaps lowered while the autopilot is on, 60 flights each. **Law 2 is worse than main in 5, all at the 2nd stop and 95% of level flight's throttle:** main stays on in all five, 2.8° off at most and within 55 ft of its altitude, and law 2 lets go after 182 to 213 s and strays 11 to 18.5° before that.
+Over all 60, law 2 lets go in 56 and main in 55. Where both do, law 2 does it in a fifth to two thirds of the time. Main rocks too, over 5° in 31 of the 60.
+
+The rest of the flights (1,027 kg among them) go on as what law 3's mend is judged against. They can't change this.
+
+## What decided it, as written before the last flights (28 December, 03:31 UTC)
 
 **Claude3 corrected its first table.** Its "level flight's throttle" was taken while the airplane was still slowing, and the two laws flew at different throttles. Switched on with the flaps already out, at 1,157 kg, **law 2 is worse than main in none of 120 flights.** Main lets go in 75 and law 2 in 57. Where both let go, law 2 mostly does so sooner.
 
@@ -50,3 +57,15 @@ swings by up to 19° either way and it lets go in 4 of 5 where law 1 doesn't in 
 **Planted bugs, each to be caught:** flights started on law 2; the next flight after a replay kept on law 2; NAV offered on law 1; a law 2 flight called older; the sign lit on law 1; a line let through to law 1.
 
 **Review:** a Claude chat. It's in the app only, and no flight model changes.
+
+## As run
+
+| Gate | Result |
+| --- | --- |
+| PL1, PL2 | Pass: `pl_the_window_s_flights_are_on_the_first_law` |
+| PL3 | Pass: `ah8_a_recording_keeps_its_altitude_hold`, with law 2 flown on after a replay |
+| PL4 | Pass: no test fewer. "ALT alone holds within fifty feet" needs law 2 and sets it for itself now, as the panel's tests do |
+| PL5 | Running |
+| PL6 | Running on `41af6b04`: the lane and this |
+
+All six planted bugs are caught. **One thing that isn't in the app only, as the plan had it:** the words "not on this altitude hold yet" are in the simulation's `guide.rs`. Nothing that's computed changes.
