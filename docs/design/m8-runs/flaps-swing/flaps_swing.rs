@@ -2,7 +2,8 @@
 //! flaps_swing LAW LOAD [again|N]: LAW is 1 or 2, LOAD the people and bags, kg. With `again` only the flights with
 //! the flaps out, and the autopilot is switched off and on again a minute after they went out, a minute before the
 //! throttle moves. With a number, only that flight. With `same`, and `same again`, the wings level at 80 to 95 percent
-//! of one level flight's throttle that's the same for every law: 0.55, 0.60 and 0.66 of the travel at the three stops.
+//! of one level flight's throttle that's the same for every law: 0.55, 0.60 and 0.66 of the travel at the three stops,
+//! or what LEVELS says ("0.5,0.55,0.6").
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use vfs_core::math::{DEG, FOOT, KNOT, wrap_pi, wrap360};
@@ -63,7 +64,7 @@ fn fly(law: u32, load: f64, again: bool, c: Case) -> String {
                 e.ap.throttle_hold = false;
                 e.environment.weather.turbulence = if c.seed.is_some() { 1.0 / 3.0 } else { 0.0 };
             }
-            if let Some(share) = c.share { level = [0.55, 0.60, 0.66][c.stop - 1]; to_share = share; }
+            if let Some(share) = c.share { level = levels()[c.stop - 1]; to_share = share; }
             let to = c.share.map_or([0.0, level * 2.0 / 3.0, level, 1.0][c.power], |_| level * to_share);
             e.controls.throttle = level + (to - level) * (t / 2.0).min(1.0);
             if c.turning {
@@ -136,4 +137,9 @@ fn main() {
     }); });
     println!("flaps\tthrottle\tbank\tair\tends\tstrays at, s\tgrows\tmost off, deg\trms 300-450 s\trms 450-600 s\tlast minute's span, deg\tslowest, kt\tmost angle, deg\tlast kt\tlast ft\tlevel throttle\tmost off by the minute from the second on");
     for row in rows.into_inner().unwrap() { println!("{row}"); }
+}
+
+/// One level flight's throttle for every law, by the flap stop: LEVELS, or those at 1,157 kg.
+fn levels() -> Vec<f64> {
+    std::env::var("LEVELS").map_or(vec![0.55, 0.60, 0.66], |l| l.split(',').map(|n| n.parse().unwrap()).collect())
 }
