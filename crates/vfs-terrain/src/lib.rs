@@ -36,7 +36,9 @@ const MAX_ZOOM: u8 = 18;
 /// A node splits when one grid cell would cover more pixels than this. Eight cells span one
 /// imagery texel row, so this also keeps imagery near one texel per pixel.
 const SPLIT_PIXELS: f64 = 7.0;
-const MAX_DRAWS: usize = 3072;
+/// The draws a frame has room for at first, the camera's nodes and those only shadows draw. A window of
+/// more pixels needs more, and [`Draws`] makes room.
+const FIRST_DRAWS: usize = 3072;
 /// Uniform slots must sit on this alignment for dynamic offsets.
 const DRAW_STRIDE: u64 = 256;
 /// How long a frame spends building terrain nodes, by default: about a third of a 60 Hz frame
@@ -274,14 +276,66 @@ impl CascadeCasters {
     }
 }
 
+/// Each draw's [`DrawUniform`], a slot of [`DRAW_STRIDE`] bytes for each, bound at its offset. All of a
+/// frame's draws fit: it doubles until they do (docs/design/m8-ground-full-screen.md).
+struct Draws {
+    layout: wgpu::BindGroupLayout,
+    buffer: wgpu::Buffer,
+    group: wgpu::BindGroup,
+    room: usize,
+}
+
+impl Draws {
+    fn new(device: &wgpu::Device, layout: wgpu::BindGroupLayout, room: usize) -> Self {
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("terrain draws"),
+            size: room as u64 * DRAW_STRIDE,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("terrain draws"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &buffer,
+                    offset: 0,
+                    size: NonZeroU64::new(size_of::<DrawUniform>() as u64),
+                }),
+            }],
+        });
+        Self { layout, buffer, group, room }
+    }
+
+    /// Writes a frame's uniforms, the first in slot 0, once there's room for all of them.
+    fn write(&mut self, gpu: &Gpu, uniforms: &[u8]) {
+        let room = room_for(self.room, uniforms.len() / DRAW_STRIDE as usize);
+        if room > self.room {
+            log::info!("terrain: room for {room} draws a frame from now on");
+            *self = Self::new(&gpu.device, self.layout.clone(), room);
+        }
+        if !uniforms.is_empty() {
+            gpu.queue.write_buffer(&self.buffer, 0, uniforms);
+        }
+    }
+}
+
+/// `room`, doubled until `draws` fit.
+fn room_for(mut room: usize, draws: usize) -> usize {
+    while room < draws {
+        room *= 2;
+    }
+    room
+}
+
 pub struct Terrain {
     link: Arc<TerrainLink>,
     pipelines: Hot<Pipelines>,
     indices: wgpu::Buffer,
     coarse_indices: wgpu::Buffer,
     index_count: u32,
-    draw_buffer: wgpu::Buffer,
-    draw_group: wgpu::BindGroup,
+    uniforms: Draws,
     imagery: imagery::Imagery,
     cover: landcover::LandCover,
     meshes: HashMap<TileKey, Mesh>,
@@ -338,24 +392,6 @@ impl Terrain {
                 count: None,
             }],
         });
-        let draw_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("terrain draws"),
-            size: MAX_DRAWS as u64 * DRAW_STRIDE,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let draw_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("terrain draws"),
-            layout: &draw_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &draw_buffer,
-                    offset: 0,
-                    size: NonZeroU64::new(size_of::<DrawUniform>() as u64),
-                }),
-            }],
-        });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("terrain"),
             bind_group_layouts: &[
@@ -400,8 +436,7 @@ impl Terrain {
             indices: index_buffer,
             coarse_indices: coarse_index_buffer,
             index_count: indices.len() as u32,
-            draw_buffer,
-            draw_group,
+            uniforms: Draws::new(device, draw_layout, FIRST_DRAWS),
             imagery,
             cover,
             meshes: HashMap::new(),
@@ -507,7 +542,6 @@ impl Terrain {
             })
             .collect();
         let mut extra: HashMap<TileKey, u32> = HashMap::new();
-        let mut dropped = 0;
         let meshes = &self.meshes;
         let casters = &mut self.casters;
         let mut push_caster = |key: TileKey, cascade: usize| {
@@ -516,10 +550,6 @@ impl Terrain {
                 (None, None) => {
                     let slot = uniforms.len() / DRAW_STRIDE as usize;
                     let Some(mesh) = meshes.get(&key) else { return };
-                    if slot >= MAX_DRAWS {
-                        dropped += 1;
-                        return;
-                    }
                     let uniform = DrawUniform {
                         origin: (mesh.centre - view.eye_ecef).as_vec3().extend(0.0).to_array(),
                         imagery: [1.0, 1.0, 0.0, 0.0],
@@ -548,9 +578,6 @@ impl Terrain {
                 push_caster(key, i);
             }
             self.caster_builds.extend(sel.wants);
-        }
-        if dropped > 0 {
-            log::warn!("terrain shadows dropped {dropped} casters beyond {MAX_DRAWS} draws");
         }
     }
 }
@@ -1011,10 +1038,6 @@ impl GeometryPass for Terrain {
         self.cover.want(cover_wanted);
         *self.link.wanted.lock().unwrap_or_else(|p| p.into_inner()) = elevation;
 
-        if visit.draws.len() > MAX_DRAWS {
-            log::warn!("terrain drew {} of {} nodes", MAX_DRAWS, visit.draws.len());
-            visit.draws.truncate(MAX_DRAWS);
-        }
         self.draws.clear();
         let mut uniforms = vec![0_u8; visit.draws.len() * DRAW_STRIDE as usize];
         for (slot, (key, _)) in visit.draws.iter().enumerate() {
@@ -1045,9 +1068,7 @@ impl GeometryPass for Terrain {
             });
         }
         self.select_casters(view, &visit.draws, &mut uniforms);
-        if !uniforms.is_empty() {
-            gpu.queue.write_buffer(&self.draw_buffer, 0, &uniforms);
-        }
+        self.uniforms.write(gpu, &uniforms);
 
         if self.meshes.len() > MESH_BUDGET {
             let excess = self.meshes.len() - MESH_BUDGET;
@@ -1075,7 +1096,7 @@ impl GeometryPass for Terrain {
             pass.set_index_buffer(index_buffer.slice(..), wgpu::IndexFormat::Uint32);
             for (key, slot) in list {
                 let Some(mesh) = self.meshes.get(key) else { continue };
-                pass.set_bind_group(1, &self.draw_group, &[(u64::from(*slot) * DRAW_STRIDE) as u32]);
+                pass.set_bind_group(1, &self.uniforms.group, &[(u64::from(*slot) * DRAW_STRIDE) as u32]);
                 pass.set_vertex_buffer(0, mesh.buffer.slice(..));
                 pass.draw_indexed(0..count, 0, 0..1);
             }
@@ -1089,7 +1110,7 @@ impl GeometryPass for Terrain {
             let Some(mesh) = self.meshes.get(&item.mesh) else { continue };
             let imagery =
                 item.imagery.and_then(|key| self.imagery.group(key)).unwrap_or(&self.imagery.neutral);
-            pass.set_bind_group(1, &self.draw_group, &[(slot as u64 * DRAW_STRIDE) as u32]);
+            pass.set_bind_group(1, &self.uniforms.group, &[(slot as u64 * DRAW_STRIDE) as u32]);
             let cover = item.cover.and_then(|key| self.cover.group(key)).unwrap_or(&self.cover.neutral);
             pass.set_bind_group(2, imagery, &[]);
             pass.set_bind_group(3, cover, &[]);
@@ -1447,6 +1468,79 @@ mod tests {
             assert_eq!([a, b, c].map(|key| terrain.meshes[&key].last_used.get()), [5, 5, 0]);
             Box::new(terrain)
         });
+    }
+
+    /// Gate FS4 of docs/design/m8-ground-full-screen.md: a frame that needs more draws than there's room for
+    /// makes room, for those only shadows draw too, and the picture is the one with room from the start.
+    #[test]
+    fn every_draw_fits_however_little_room_there_was() {
+        use vfs_core::geodesy::{ned_basis, to_ecef};
+        use vfs_core::math::DEG;
+        use vfs_render::{Capture, Exposure, FrameInputs};
+        use vfs_world::geoid::Geoid;
+        use vfs_world::tiles::{TILE_SIZE, TerrainTile};
+        /// The pass, with a look at it kept outside the capture.
+        struct Watched(Arc<Mutex<Terrain>>);
+        impl GeometryPass for Watched {
+            fn prepare(&mut self, gpu: &Gpu, view: &FrameView) {
+                self.0.lock().unwrap().prepare(gpu, view);
+            }
+            fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+                self.0.lock().unwrap().draw(pass);
+            }
+            fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>, target: vfs_render::ShadowTarget) {
+                self.0.lock().unwrap().draw_shadow(pass, target);
+            }
+        }
+        assert_eq!([0, 3, 4, 5, 8, 9, 100].map(|draws| room_for(4, draws)), [4, 4, 4, 8, 8, 16, 128]);
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../public/assets/geoid-egm96-15.pgm");
+        let mut surface =
+            SurfaceSnapshot::new(Arc::new(Geoid::parse_pgm(&std::fs::read(path).unwrap()).unwrap()));
+        // Heights, since only ground on real ones casts unseen.
+        let flat = TerrainTile::from_heights(TileKey { z: 0, x: 0, y: 0 }, vec![0.0; TILE_SIZE * TILE_SIZE]);
+        surface.insert_tile(Arc::new(flat.unwrap())).unwrap();
+        let (lat, lon) = (43.6 * DEG, -110.74 * DEG);
+        let [north, _, down] = ned_basis(lat, lon).map(DVec3::from_array);
+        // Looking north and down a little, the sun low behind: ground out of sight casts into the view.
+        let forward = (north * 0.97 + down * 0.24).normalize();
+        let inputs = FrameInputs {
+            eye_ecef: DVec3::from(to_ecef(lat, lon, 400.0)),
+            forward: forward.as_vec3(),
+            up: (-down + forward * forward.dot(down)).normalize().as_vec3(),
+            fov_y: 40f32.to_radians(),
+            sun: (-north * 0.97 - down * 0.24).normalize().as_vec3(),
+            exposure: Exposure::Manual(8.0),
+            dt: 1.0 / 60.0,
+        };
+        // The picture, the camera's draws, those with the shadows' own, and the room there was at the end.
+        let shown = |room: usize| {
+            let mut capture = Capture::for_test(160, 120)?;
+            let mut watched = None;
+            let link = TerrainLink::new(Arc::new(WorldTerrain::new(surface.clone())));
+            // Each frame builds all it wants, so that both runs have the same nodes in every frame.
+            link.set_build_time(Duration::from_secs(60));
+            capture.add_pass_with(|gpu, layout| {
+                let (imagery, cover) = (imagery::Imagery::offline(gpu), landcover::LandCover::offline(gpu));
+                let mut terrain = Terrain::with(gpu, layout, link, imagery, cover);
+                terrain.uniforms = Draws::new(&gpu.device, terrain.uniforms.layout.clone(), room);
+                let terrain = Arc::new(Mutex::new(terrain));
+                watched = Some(terrain.clone());
+                Box::new(Watched(terrain))
+            });
+            let picture = (0..24).map(|_| capture.frame(&inputs).expect("frame")).last()?;
+            let terrain = watched.as_ref()?.lock().unwrap();
+            let slots = terrain.casters.iter().flat_map(|c| c.full.iter().chain(&c.coarse).map(|d| d.1));
+            let camera = terrain.draws.len();
+            Some((picture, camera, camera.max(slots.max()? as usize + 1), terrain.uniforms.room))
+        };
+        let Some((roomy, camera, all, room)) = shown(FIRST_DRAWS) else { return };
+        assert!(camera < all && all < room, "{camera} for the camera, {all} in all, room for {room}");
+        // The camera's alone fit in the second.
+        for first in [1, camera] {
+            let (picture, _, needed, room) = shown(first).unwrap();
+            assert_eq!((needed, room), (all, room_for(first, all)), "room for {first} at first");
+            assert!(picture == roomy, "another picture with room for {first} at first");
+        }
     }
 
     /// Codex's witness on 21ecf3d: ground sunward of the view and outside the camera's frustum
