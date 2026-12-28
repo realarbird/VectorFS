@@ -1,0 +1,38 @@
+# M8: the players' autopilot stays on law 1 until the swing with the flaps out is mended
+
+28 December 2026, the lead. **Status: the gates below are frozen before any code.**
+
+## Why
+
+Claude3 flew law 2, the lane's altitude hold, beside main's law 1 on 160 flights at 1,157 kg (m8-autopilot-flaps-swing.md on its branch). **With the flaps up law 2 is better. With them out it's worse:** at the 1st stop, with level flight's throttle, the bank
+swings by up to 19° either way and it lets go in 4 of 5 where law 1 doesn't in any. The rule for main was written before that result (the handoff, 02:11 UTC): a flight that lets go where main's doesn't, or that swings wider and wider, is enough to keep law 2 from main.
+
+**The mend goes into law 3,** which Claude3 is building. It's flight-model code, so Antigravity reviews it, and that takes as long as it takes. **Nothing else on the lane needs law 2,** so main needn't wait for it.
+
+## The change
+
+**One constant in the app,** `flight::FLOWN`, is the law that a flight starts on. It's law 1 now. The simulation, its laws 1 and 2 and `Law::NEWEST` stay as they are.
+
+| | On the lane until now | With this | On main today |
+| --- | --- | --- | --- |
+| ALT and VS | Law 2 | Law 1 | Law 1 |
+| NAV and APR | Offered | Not offered: they need law 2. The buttons are only in the developer view so far | Not there |
+| LOW SPD's sign | Lights by law 2's guard | Never lights: law 1 has no guard | Not there |
+| A recording made on law 2 | Replays on it | The same. Flown on from there it stays on it | Refused |
+
+**What the developer view says for NAV** becomes "not on this altitude hold yet" in place of "this flight keeps the older altitude hold", which only made sense for a flight taken over from an old recording.
+
+## Gates (frozen before code)
+
+| Gate | What | Limit |
+| --- | --- | --- |
+| **PL1** | A flight started as the window starts it, with ALT, VS and HDG pressed | On law 1. Its recording names no law, and it's law 1's flight to the bit |
+| **PL2** | NAV and APR pressed on it, with a localizer heard | Refused with the words above. Nothing asked of the autopilot. The sign isn't lit at 55 kt with a climb asked for |
+| **PL3** | A recording made on law 2 | Replays to the bit on law 2, flown on from there it stays on it, and it isn't called older. The next flight is on law 1 |
+| **PL4** | The tests of NAV, APR and the sign | All still there and run on law 2: no test fewer than on `fe8dbdd3` |
+| **PL5** | The constant set to law 2 | Every test passes but PL1's, PL2's and the clause of PL3 on the next flight. So one line brings it back |
+| **PL6** | Full verify and cross-check | Clean |
+
+**Planted bugs, each to be caught:** flights started on law 2; the next flight after a replay kept on law 2; NAV offered on law 1; a law 2 flight called older; the sign lit on law 1.
+
+**Review:** a Claude chat. It's in the app only, and no flight model changes.
