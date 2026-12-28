@@ -573,16 +573,18 @@ pub fn draw_autopilot_lcd(
         let engaged = if ap.enabled { "AP" } else { "FD" };
         fonts.draw_mid_bold(scene, engaged, rect.x0 + w * 0.28, cy, size, ap_col, TextAlign::Center);
     }
-    // What waits for its needle, under what flies until then.
-    let mut armed = |name: &str, x: f64, align| {
+    // What waits for its needle, under what flies until then, and what the vertical mode can't do.
+    let mut under = |text: &str, x: f64, align| {
         let (y, size) = (rect.y1 - h * 0.13, (h * 0.2) as f32);
-        fonts.draw_mid_bold(scene, &format!("{name} ARM"), x, y, size, palette::LED_AMBER, align);
+        fonts.draw_mid_bold(scene, text, x, y, size, palette::LED_AMBER, align);
     };
     if let Some((Coupled::Armed, name)) = course {
-        armed(name, rect.x0 + 10.0, TextAlign::Left);
+        under(&format!("{name} ARM"), rect.x0 + 10.0, TextAlign::Left);
     }
-    if slope == Some(Coupled::Armed) {
-        armed("GS", rect.x0 + w * 0.46, TextAlign::Center);
+    if readings.signals.low_speed {
+        under("LOW SPD", rect.x0 + w * 0.46, TextAlign::Center);
+    } else if slope == Some(Coupled::Armed) {
+        under("GS ARM", rect.x0 + w * 0.46, TextAlign::Center);
     }
     if ap.throttle_hold {
         fonts.draw_mid_bold(scene, "SPD", rect.x0 + w * 0.6, cy, size, ap_col, TextAlign::Center);

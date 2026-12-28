@@ -1,6 +1,6 @@
-# M7 calibration: the propeller's thrust at low speed (proposed 27 December, not coded)
+# M7 calibration: the propeller's thrust at low speed (proposed 27 December)
 
-**Status: a proposal by the lead, docs only, for Antigravity's review.** Nothing that would land is coded, and nothing is fitted or changed. Three
+**Status: a proposal by the lead, for Antigravity's review** (bus `87530dc4`, and `6611dc5c` with the code and its gates). The code is written ahead of it, `227639e2` on the session branch (section 7). Nothing is fitted, and nothing lands or is fitted without the review. Three
 throwaway probes were flown for it (section 5), and one of them changed the proposal: the brakes' bound in section 2. No held-out
 row was looked at for it. It uses the training rows, run 31 and two NACA reports.
 
@@ -163,3 +163,41 @@ At 1.55 and 1.9 it went as I expected. G4's estimate, σ and bounds are the ones
    multiplier until the brakes hold, 1.6 at the unbound answer. I prefer H, since it changes nothing that's approved.
 4. **Are the gates enough,** and is the list to fly again the right one?
 5. **The measurement itself** (`b0c0b902`, `the_rolls_before_the_fit`, test-only): is it sound?
+
+## 7. The code, ahead of the review (27 December; LT4 on the 28th)
+
+**Outputs:** `m7-low-speed-thrust/`, `lt2.txt`, `gf6.txt`, `known-up.txt`, `known-down.txt`, `planted.txt`.
+
+**It's as sections 2 and 3 say, with no choice added** (`227639e2` on `claude/wizardly-heisenberg-lvugku`, for review; the same change was checked in `12ec5d04`). The propeller's group has a third number, `standing_thrust_factor`,
+which isn't written at 1. So the bytes, digests and recordings of every definition there is stay as they are.
+
+| Gate | So far |
+| --- | --- |
+| **LT1** | The corpus is the same, 8,715 checkpoints. The harness and the app agree on the thrust to 3.8e-15 at 1.4 and 1.9. At 1.4 the airplane does 9.3 m/s after 5 s of its roll, where it did 6.6. **Passes, 28 December:** the replays, the factories' bytes and F2, by a clean cross-check and full verify on `12ec5d04` (90 results, 1,740 passed, 0 failed, 292 ignored). The slow ones that must pass before a change to the strips' recordings, the kept definition or the contact path (T1 and T2, T3, T5, T7, T8, the circuit) pass by hand in release, all eight |
+| **LT2** | **Passes.** All 27 conditions of the air fit's rows are the same to the bit at 1 and 1.9. The least J of one at full throttle is 0.4413, at sea level and −20 °C. The static RPM's row, at 0, reads only the power |
+| **LT3** | **Passes** |
+| **LT4** | **Passes.** GF6: 4.25% of 10 allowed. GF5 finds both known answers, one of them with H at 1: within 0.12% and 0.53% of the bounds' widths, of 2 allowed. GF4: a second run on one thread gives the same bytes. GF7: 17 and 18 iterates, none outside a bound, and the brakes hold every take-off |
+| **LT5** | **Passes.** One ulp more is checked and prepared again, and a recording with it is refused |
+| **LT6** | **Passes.** Of the air the file has the SHA-256 and none of the nine numbers |
+| T8, slow | Pass: the taxi, the take-off and the landing are the same with nothing kept |
+
+**One thing for the review: the rolls hardly tell G1 and G4 apart.** Less rolling resistance and more standing thrust both shorten a take-off. In the known-answer runs that pair's combination has a
+singular value of 0.09 to 0.10 in σ's, where 1 is as strong as the prior. Without noise the fit still finds it. **On the handbook's rows the prior decides it,** which is what G4's estimate from the reports and G1's are for. So the real fit's G1 and
+G4 mustn't be read as two measurements. The rolls themselves are well held. The run prints how much of each prior's variance is left.
+
+**0.4413 is under the 0.4538 of run 34,** which flew nine climbs of the rows. It's still over 0.42.
+
+**Planted bugs, 13, all caught:** the cached model, the harness, the app, the overlay and the model's digest each leaving it out; its bounds unchecked; written at 1 too; the
+curve ending at 0.45; the curve straight; the brakes' bound without G4; G4 told as if H were held; the prior's row counted among the rolls; and G2 over its bound not a finding.
+
+## 8. The charts read a second time (Claude2, 27 December)
+
+**The two readings agree** (m7-propeller-charts.md; its numbers were committed before it opened this note). The largest difference is 0.0012, at 15° and V/nD 0.5. In section 1's sum the standing thrust is
+1.67, 1.54 and 1.38 times ours at 17.5, 18.5 and 20°, where I have 1.69, 1.56 and 1.39. **Nothing here moves for it:** the estimate stays 1.55, with its σ, bounds and shape.
+
+**What it adds for the review:**
+1. **The reports' thrust has the body's extra drag taken off,** a smooth nacelle's, and it may be set beside ours scaled at the climb, as section 1 does. On our strips' path the wash adds drag to the wing, the tail and the fin, and none to the
+   body, so our thrust has to carry the body's share too. By Report 640's own rule that share is the same at every V/nD, so scaling takes it out.
+2. **Under V/nD 0.2 the curves of Report 640 are dashed,** drawn on and not measured. Report 684 did measure at rest. It agrees at 20° and is 3% lower at 15°. So the shape between 0 and 0.2 is the report's drawing.
+3. **If the air fit put the body's share into A3 and not into A6,** G4 would be too high by 5 to 12% at the most, about its σ. Nothing points that way.
+4. **Close behind the propeller the wash is weaker,** which would raise the true standing thrust by 2% at the most.

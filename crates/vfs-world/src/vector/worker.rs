@@ -51,6 +51,8 @@ struct Queue {
     delivered: HashSet<(u64, TileKey)>,
     shutdown: bool,
     last_error: Option<String>,
+    /// Why the worker never started, for good: no tile will come (m8-linked-cache.md).
+    stopped: Option<String>,
     /// Tiles that failed since they last arrived, and when each may be asked for again.
     failed: HashMap<TileKey, Again>,
     refresh_source: bool,
@@ -101,7 +103,7 @@ pub struct VectorStatus {
     pub last_error: Option<String>,
     /// The tiles the last `want` asked for that have failed since they last arrived, whether or
     /// not they're due to be asked for again (docs/design/m8-data-status-2.md,
-    /// m8-vector-retry.md).
+    /// m8-vector-retry.md). After a setup failure, all of them.
     pub failing: usize,
     /// The tiles the last `want` asked for that there is no room for: farther than those kept.
     pub no_room: usize,
@@ -145,6 +147,7 @@ impl VectorStream {
                 delivered: HashSet::new(),
                 shutdown: false,
                 last_error: None,
+                stopped: None,
                 failed: HashMap::new(),
                 refresh_source: false,
             }),
@@ -318,9 +321,11 @@ impl VectorStream {
             resident_bytes: self.tiles.values().map(|t| t.decoded_bytes).sum(),
             queued: q.wanted.len(),
             in_flight: q.inflight.is_some(),
-            last_error: (q.last_error.clone())
-                .filter(|_| q.failed.is_empty() || q.failed.keys().any(|&key| self.has_room(key))),
-            failing: self.failing,
+            last_error: q.stopped.clone().or_else(|| {
+                (q.last_error.clone())
+                    .filter(|_| q.failed.is_empty() || q.failed.keys().any(|&key| self.has_room(key)))
+            }),
+            failing: if q.stopped.is_some() { q.wanted.len() } else { self.failing },
             no_room: self.no_room,
         }
     }
@@ -448,7 +453,7 @@ fn run(shared: Arc<Shared>, send: SyncSender<Completed>, config: VectorConfig) {
     };
     match source {
         Ok(source) => work(shared, send, source),
-        Err(e) => shared.queue.lock().unwrap().last_error = Some(e.to_string()),
+        Err(e) => shared.queue.lock().unwrap().stopped = Some(e.to_string()),
     }
 }
 /// The worker's loop: loads the wanted tiles from `source` one at a time and hands them out.

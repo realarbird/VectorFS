@@ -61,6 +61,7 @@ mod kit;
 mod lights;
 mod locations;
 mod log_file;
+mod low_speed;
 mod map_airports;
 mod model;
 mod panel;
@@ -3095,6 +3096,7 @@ impl Shell {
         }
         if let Some(cockpit) = &mut self.cockpit {
             cockpit.refuse_lines(flight.no_lines());
+            cockpit.guard(flight.guarded());
             let asked = cockpit.update(gpu, &snapshot, &flight.aircraft, &self.joints, dt, self.in_cockpit);
             asked.into_iter().for_each(|press| flight.send(flight::Command::Press(press)));
         }
@@ -3201,6 +3203,16 @@ impl Shell {
                 .then(|| self.pavement.as_ref().and_then(pavement::PavementLoad::notice))
                 .flatten();
             ui.handle.set_pavement_notice(pavement_notice);
+            let (terrain, at) = (world.terrain(), &snapshot.sensors.location);
+            let waiting = data_status::Waiting::of(
+                self.waiting_for_terrain,
+                || terrain.snapshot().ready(at.lat, at.lon),
+                held,
+                snapshot.paused,
+                pause.as_ref(),
+            );
+            let (words, stays) = world.data.notice(waiting, Instant::now()).unzip();
+            ui.handle.set_data_notice(words, stays == Some(true));
             if let Some(p) = &pad {
                 let device = p.name.clone();
                 if ui.handle.screen() == vfs_ui::UiScreen::FirstRun {

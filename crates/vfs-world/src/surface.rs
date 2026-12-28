@@ -436,8 +436,39 @@ impl SurfaceSnapshot {
         let height = self.resolve(lat, lon, zoom).height;
         if height.is_finite() { Some(height) } else { None }
     }
-    pub fn surface_ellipsoid(&self, lat: f64, lon: f64, zoom: u8) -> Option<f64> {
-        self.resolved_msl(lat, lon, zoom).map(|h| h + self.geoid.sample(lat, lon))
+    /// The drawn ground's height over the ellipsoid: the resolved surface, and where nothing is
+    /// known there, not even by the coarsest tile, a plain at the height of the runways
+    /// (docs/design/m8-plain-before-ground.md). Drawing only: nothing stands on the plain.
+    pub fn drawn_ellipsoid(&self, lat: f64, lon: f64, zoom: u8) -> f64 {
+        self.resolved_msl(lat, lon, zoom).unwrap_or_else(|| self.plain_msl(lat, lon))
+            + self.geoid.sample(lat, lon)
+    }
+    /// The mean of every runway's height at its point nearest to the place, weighted by one over
+    /// the squared distance from the edge of the runway's own field, so the plain meets each field
+    /// at its height; the sea's level with no runways.
+    fn plain_msl(&self, lat: f64, lon: f64) -> f64 {
+        use std::f64::consts::{PI, TAU};
+        let (mut weighted, mut total) = (0.0, 0.0);
+        for p in &self.patches {
+            // The short way round the earth.
+            let mut turn = lon - p.lon;
+            if turn > PI {
+                turn -= TAU;
+            } else if turn < -PI {
+                turn += TAU;
+            }
+            let (east, north) = (turn * p.metres_lon, (lat - p.lat) * p.metres_lat);
+            let along = east * p.along_east + north * p.along_north;
+            let across = (east * p.along_north - north * p.along_east).abs();
+            // As far from the field as `resolve` has it.
+            let beyond = (-OVERRUN - along).max(along - p.length - OVERRUN).max(0.0);
+            let outside = (across - p.half_width - SHOULDER).max(0.0);
+            let edge = ((beyond * beyond + outside * outside).sqrt() - PATCH_BLEND).max(1.0);
+            let w = 1.0 / (edge * edge);
+            weighted += w * (p.h0 + (p.h1 - p.h0) * (along / p.length).clamp(0.0, 1.0));
+            total += w;
+        }
+        if total == 0.0 { 0.0 } else { weighted / total }
     }
     /// [`TerrainSampler::sample`]'s heights and quality, bit for bit, by the same resolve and
     /// rules: held fallback data where nothing resolves, and `Stale` for a finite height with
@@ -549,8 +580,7 @@ impl SurfaceSnapshot {
                 let lon =
                     ((f64::from(key.x) + i as f64 / (size - 1) as f64) / span) * 2.0 * std::f64::consts::PI
                         - std::f64::consts::PI;
-                let height = self.resolved_msl(lat, lon, key.z.min(CONTACT_ZOOM)).unwrap_or(0.0)
-                    + self.geoid.sample(lat, lon);
+                let height = self.drawn_ellipsoid(lat, lon, key.z.min(CONTACT_ZOOM));
                 out[j * size + i] = height as f32;
             }
         }
@@ -941,6 +971,136 @@ mod tests {
         raised.runways[0].elevation += 1.0;
         let higher = with_bake(&raised, &bake(&a, 20.0));
         assert_ne!(answer(&higher, &a, m, 150.0).unwrap().content_identity, concrete, "a runway");
+    }
+
+    /// The drawn height over the sea, with no tile unless `s` has one.
+    fn drawn(s: &SurfaceSnapshot, lat: f64, lon: f64) -> f64 {
+        s.drawn_ellipsoid(lat, lon, CONTACT_ZOOM) - s.geoid.sample(lat, lon)
+    }
+    /// Gates PG1 and PG2 of docs/design/m8-plain-before-ground.md at one airport: the largest step
+    /// between points 5 m apart going straight out from each runway for 3 km, inside the runways'
+    /// own fields and where the plain is, and how far any of it leaves the range of the runways'
+    /// heights, there and 50 km off.
+    fn plain_at(a: &Airport) -> [f64; 3] {
+        let mut s = SurfaceSnapshot::new(geoid());
+        s.set_airport(a).unwrap();
+        let ends = || a.runways.iter().flat_map(|r| [r.elevation, r.end_elevation]);
+        let (low, high) = (ends().fold(f64::INFINITY, f64::min), ends().fold(f64::NEG_INFINITY, f64::max));
+        let [mut field, mut plain, mut outside] = [0.0_f64; 3];
+        for p in &s.patches {
+            let to = |along: f64, across: f64| {
+                let east = along * p.along_east + across * p.along_north;
+                let north = along * p.along_north - across * p.along_east;
+                let (lat, lon) = (p.lat + north / p.metres_lat, p.lon + east / p.metres_lon);
+                (drawn(&s, lat, lon), s.resolved_msl(lat, lon, CONTACT_ZOOM).is_some())
+            };
+            let out: [&dyn Fn(f64) -> (f64, bool); 4] =
+                [&|d| to(-d, 0.0), &|d| to(p.length + d, 0.0), &|d| to(p.length / 2.0, d), &|d| {
+                    to(p.length / 2.0, -d)
+                }];
+            for line in out {
+                let mut last = line(0.0);
+                for i in 1..=600 {
+                    let next = line(f64::from(i) * 5.0);
+                    let step = (next.0 - last.0).abs();
+                    let largest = if next.1 && last.1 { &mut field } else { &mut plain };
+                    *largest = largest.max(step);
+                    outside = outside.max(low - next.0).max(next.0 - high);
+                    last = next;
+                }
+            }
+            for k in 0..8 {
+                let bearing = f64::from(k) * std::f64::consts::FRAC_PI_4;
+                let (h, _) = to(50_000.0 * bearing.cos(), 50_000.0 * bearing.sin());
+                outside = outside.max(low - h).max(h - high);
+            }
+        }
+        [field, plain, outside]
+    }
+    #[test]
+    fn pg1_pg2_the_plain_meets_the_runways() {
+        for icao in ["KDEN", "KJAC", "SLLP", "KORD", "KLXV", "EHAM", "KASE", "KDFW"] {
+            let [field, plain, outside] = plain_at(&find_airport(icao).unwrap());
+            assert!(field.max(plain) <= 3.0, "{icao}: steps of {field:.2} and {plain:.2} m");
+            assert!(outside <= 1.0, "{icao}: {outside:.2} m outside its runways' heights");
+        }
+    }
+    /// Every airport. PG1's 3 m holds at all but 22: at 16 the step is between two runways' own
+    /// fields, as it was before, and at 6 the plain climbs from one field to another close by.
+    #[test]
+    #[ignore = "gates PG1 and PG2 over every airport, seconds in release; must pass before a change to the plain lands"]
+    fn pg1_pg2_the_plain_meets_the_runways_everywhere() {
+        let mut all = crate::airports::airports();
+        all.extend(crate::catalogue::catalogue().entries().filter_map(|e| e.airport()));
+        let part = all.len().div_ceil(4);
+        let mut found: Vec<([f64; 3], &str)> = std::thread::scope(|scope| {
+            let parts: Vec<_> = (all.chunks(part))
+                .map(|c| {
+                    scope.spawn(move || c.iter().map(|a| (plain_at(a), a.icao.as_str())).collect::<Vec<_>>())
+                })
+                .collect();
+            parts.into_iter().flat_map(|h| h.join().unwrap()).collect()
+        });
+        assert_eq!(found.len(), all.len());
+        for (which, name, most, highest) in
+            [(0, "in the runways' fields", 16, 10.5), (1, "on the plain", 6, 5.5)]
+        {
+            found.sort_by(|a, b| b.0[which].total_cmp(&a.0[which]));
+            let over = found.iter().filter(|f| f.0[which] > 3.0).count();
+            let largest: Vec<_> = found[..over].iter().map(|f| (f.1, f.0[which])).collect();
+            println!("{} airports, steps over 3 m {name}: {over} {largest:.2?}", found.len());
+            assert!(over <= most && found[0].0[which] <= highest);
+        }
+        let outside = found.iter().map(|f| f.0[2]).fold(0.0, f64::max);
+        println!("outside the runways' heights by {outside:.2e} m at most");
+        assert!(outside <= 1.0);
+    }
+    /// Gate PG3: one tile over a place, however coarse, and the drawn grid is the resolved surface.
+    #[test]
+    fn pg3_a_tile_over_the_place_ends_the_plain() {
+        let a = find_airport("KDEN").unwrap();
+        let r = &a.runways[0];
+        for zoom in [0, 5, CONTACT_ZOOM] {
+            let mut s = SurfaceSnapshot::new(geoid());
+            s.set_airport(&a).unwrap();
+            let over = TileKey::at(r.lat, r.lon, zoom).unwrap();
+            // The grid's last posts are on the next tiles' edges.
+            let next = u32::from(zoom == CONTACT_ZOOM);
+            for (x, y) in [(0, 0), (next, 0), (0, next), (next, next)] {
+                let key = TileKey::new(zoom, over.x + x, over.y + y).unwrap();
+                let heights: Vec<f32> = (0..TILE_SIZE * TILE_SIZE).map(|i| (i % 977) as f32).collect();
+                s.insert_tile(Arc::new(TerrainTile::from_heights(key, heights).unwrap())).unwrap();
+            }
+            let key = TileKey::at(r.lat, r.lon, CONTACT_ZOOM).unwrap();
+            let grid = s.height_grid(key, 33).unwrap();
+            let span = f64::from(1_u32 << key.z);
+            for (n, h) in grid.iter().enumerate() {
+                let (i, j) = ((n % 33) as f64, (n / 33) as f64);
+                let lat = inverse_mercator_v((f64::from(key.y) + j / 32.0) / span);
+                let lon = ((f64::from(key.x) + i / 32.0) / span) * 2.0 * std::f64::consts::PI
+                    - std::f64::consts::PI;
+                let resolved = s.resolved_msl(lat, lon, CONTACT_ZOOM).expect("a tile over it");
+                assert_eq!(h.to_bits(), ((resolved + s.geoid.sample(lat, lon)) as f32).to_bits());
+            }
+        }
+    }
+    /// Gate PG4: with no tile, nothing but the drawing knows of the plain.
+    #[test]
+    fn pg4_the_plain_is_only_drawn() {
+        let a = find_airport("KDEN").unwrap();
+        let mut s = SurfaceSnapshot::new(geoid());
+        s.set_airport(&a).unwrap();
+        let (lat, lon) = (a.runways[0].lat + 0.002, a.runways[0].lon + 0.003);
+        assert!(drawn(&s, lat, lon) > 1500.0, "the plain is at Denver's height");
+        let held = s.sample_height(lat, lon);
+        assert_eq!((held.height_msl, held.quality), (0.0, TerrainQuality::Stale));
+        let sampled = s.sample(lat, lon);
+        assert_eq!((sampled.height_msl, sampled.quality), (0.0, TerrainQuality::Stale));
+        assert_eq!(TerrainSampler::ellipsoid_height(&s, lat, lon), None);
+        assert!(!s.ready(lat, lon), "no start on the plain");
+        assert_eq!(s.replay_identity(lat, lon), None);
+        let bare = SurfaceSnapshot::new(geoid());
+        assert_eq!(drawn(&bare, lat, lon), 0.0, "no runways, the sea's level");
     }
 
     /// `content_over` moves with every tile over its box, a margin round it included, the

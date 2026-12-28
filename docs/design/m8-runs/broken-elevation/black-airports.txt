@@ -1,0 +1,217 @@
+black	DE-0311	14/8648/5714	0.0000 m off	0 filled	lowest 675.9 m
+seam	DE-0311	14/8648/5714	east	largest 1.66 m at 47.724516 10.041461, 2724 m from a runway	middle 0.28 m	its own slope there: middle 0.24, largest 1.08 m
+seam	DE-0311	14/8648/5714	west	largest 28.97 m at 47.723707 10.019574, 2545 m from a runway	middle 3.17 m	its own slope there: middle 0.26, largest 0.94 m
+black	DE-0311	14/8648/5715	0.0000 m off	0 filled	lowest 682.6 m
+seam	DE-0311	14/8648/5715	east	largest 0.62 m at 47.706787 10.041461, 1119 m from a runway	middle 0.10 m	its own slope there: middle 0.09, largest 0.63 m
+seam	DE-0311	14/8648/5715	west	largest 8.69 m at 47.709040 10.019574, 952 m from a runway	middle 1.07 m	its own slope there: middle 0.06, largest 0.54 m
+black	DE-0311	14/8648/5716	0.0000 m off	0 filled	lowest 682.9 m
+seam	DE-0311	14/8648/5716	east	largest 0.64 m at 47.691479 10.041461, 1455 m from a runway	middle 0.12 m	its own slope there: middle 0.10, largest 0.58 m
+seam	DE-0311	14/8648/5716	west	largest 15.80 m at 47.680327 10.019574, 2157 m from a runway	middle 1.15 m	its own slope there: middle 0.07, largest 0.26 m
+black	EDNL	14/8646/5704	0.0000 m off	0 filled	lowest 628.9 m
+seam	EDNL	14/8646/5704	east	largest 9.26 m at 47.867567 9.997516, 1500 m from a runway	middle 1.66 m	its own slope there: middle 0.13, largest 0.84 m
+seam	EDNL	14/8646/5704	west	largest 3.06 m at 47.857547 9.975629, 2492 m from a runway	middle 0.34 m	its own slope there: middle 0.10, largest 0.79 m
+black	EDNL	14/8646/5705	0.0000 m off	0 filled	lowest 629.5 m
+seam	EDNL	14/8646/5705	east	largest 3.90 m at 47.851788 9.997516, 1004 m from a runway	middle 1.04 m	its own slope there: middle 0.08, largest 0.43 m
+seam	EDNL	14/8646/5705	west	largest 3.58 m at 47.855416 9.975629, 2493 m from a runway	middle 0.43 m	its own slope there: middle 0.14, largest 0.90 m
+black	EDNL	14/8648/5704	0.0000 m off	0 filled	lowest 621.1 m
+seam	EDNL	14/8648/5704	east	largest 0.22 m at 47.858526 10.041461, 1623 m from a runway	middle 0.07 m	its own slope there: middle 0.06, largest 0.18 m
+seam	EDNL	14/8648/5704	west	largest 12.07 m at 47.864457 10.019574, 321 m from a runway	middle 1.80 m	its own slope there: middle 0.12, largest 0.97 m
+black	EDNL	14/8648/5705	0.0000 m off	0 filled	lowest 634.2 m
+seam	EDNL	14/8648/5705	east	largest 2.35 m at 47.849484 10.041461, 2081 m from a runway	middle 0.76 m	its own slope there: middle 0.65, largest 1.91 m
+seam	EDNL	14/8648/5705	west	largest 11.73 m at 47.844760 10.019574, 1525 m from a runway	middle 1.42 m	its own slope there: middle 0.07, largest 0.42 m
+black	EDPT	14/8648/5652	0.0000 m off	0 filled	lowest 607.6 m
+seam	EDPT	14/8648/5652	east	largest 1.76 m at 48.632653 10.041461, 1693 m from a runway	middle 0.18 m	its own slope there: middle 0.14, largest 1.48 m
+seam	EDPT	14/8648/5652	west	largest 5.15 m at 48.631178 10.019574, 2862 m from a runway	middle 0.80 m	its own slope there: middle 0.10, largest 0.30 m
+black	EDQG	14/8646/5580	0.0000 m off	0 filled	lowest 264.6 m
+seam	EDQG	14/8646/5580	east	largest 4.92 m at 49.667600 9.997516, 2438 m from a runway	middle 0.99 m	its own slope there: middle 0.21, largest 0.43 m
+seam	EDQG	14/8646/5580	west	largest 0.33 m at 49.661656 9.975629, 1338 m from a runway	middle 0.15 m	its own slope there: middle 0.04, largest 0.10 m
+black	EDQG	14/8646/5581	0.0000 m off	0 filled	lowest 243.9 m
+seam	EDQG	14/8646/5581	east	largest 10.44 m at 49.644430 9.997516, 1527 m from a runway	middle 1.20 m	its own slope there: middle 0.13, largest 0.73 m
+seam	EDQG	14/8646/5581	west	largest 0.58 m at 49.645374 9.975629, 437 m from a runway	middle 0.13 m	its own slope there: middle 0.04, largest 0.12 m
+black	ETHN	14/8646/5598	0.0000 m off	0 filled	lowest 427.2 m
+seam	ETHN	14/8646/5598	east	largest 5.17 m at 49.402065 9.997516, 2571 m from a runway	middle 0.66 m	its own slope there: middle 0.06, largest 0.44 m
+seam	ETHN	14/8646/5598	west	largest 1.14 m at 49.409996 9.975629, 2045 m from a runway	middle 0.38 m	its own slope there: middle 0.10, largest 0.29 m
+black	ETHN	14/8646/5599	0.0000 m off	0 filled	lowest 391.5 m
+seam	ETHN	14/8646/5599	east	largest 10.08 m at 49.388044 9.997516, 2429 m from a runway	middle 1.14 m	its own slope there: middle 0.11, largest 0.63 m
+seam	ETHN	14/8646/5599	west	largest 0.70 m at 49.388491 9.975629, 929 m from a runway	middle 0.22 m	its own slope there: middle 0.07, largest 0.21 m
+black	FR-0832	14/8272/5892	0.0000 m off	0 filled	lowest 155.3 m
+seam	FR-0832	14/8272/5892	south	largest 15.97 m at 45.011449 1.770215, 880 m from a runway	middle 1.96 m	its own slope there: middle 0.26, largest 0.70 m
+seam	FR-0832	14/8272/5892	north	largest 1.93 m at 45.026920 1.776738, 1575 m from a runway	middle 0.97 m	its own slope there: middle 0.26, largest 0.50 m
+black	FR-0832	14/8273/5892	0.0000 m off	0 filled	lowest 185.0 m
+seam	FR-0832	14/8273/5892	south	largest 9.33 m at 45.011449 1.797853, 1184 m from a runway	middle 2.53 m	its own slope there: middle 0.57, largest 1.82 m
+seam	FR-0832	14/8273/5892	north	largest 2.50 m at 45.026920 1.785493, 1574 m from a runway	middle 0.61 m	its own slope there: middle 0.18, largest 0.59 m
+black	FR-0892	14/8191/5981	0.0000 m off	0 filled	lowest 124.1 m
+seam	FR-0892	14/8191/5981	west	largest 1.39 m at 43.612248 -0.021930, 582 m from a runway	middle 0.32 m	its own slope there: middle 0.26, largest 1.13 m
+black	FR-0892	14/8191/5982	0.0000 m off	0 filled	lowest 128.4 m
+seam	FR-0892	14/8191/5982	west	largest 3.33 m at 43.599072 -0.021930, 685 m from a runway	middle 2.24 m	its own slope there: middle 1.81, largest 2.84 m
+black	FR-0892	14/8191/5983	0.0000 m off	0 filled	lowest 132.9 m
+seam	FR-0892	14/8191/5983	west	largest 3.64 m at 43.583655 -0.021930, 2336 m from a runway	middle 1.59 m	its own slope there: middle 1.23, largest 2.84 m
+black	FR-0996	14/8192/5843	0.0000 m off	0 filled	lowest 88.3 m
+seam	FR-0996	14/8192/5843	east	largest 0.96 m at 45.776593 0.021930, 635 m from a runway	middle 0.33 m	its own slope there: middle 0.30, largest 0.79 m
+black	FR-0996	14/8192/5844	0.0000 m off	0 filled	lowest 73.8 m
+seam	FR-0996	14/8192/5844	east	largest 0.77 m at 45.752223 0.021930, 1846 m from a runway	middle 0.31 m	its own slope there: middle 0.23, largest 0.56 m
+black	FR-1021	14/8418/5882	0.0000 m off	0 filled	lowest 265.7 m
+seam	FR-1021	14/8418/5882	east	largest 13.96 m at 45.178498 4.987750, 1446 m from a runway	middle 2.52 m	its own slope there: middle 1.59, largest 2.43 m
+seam	FR-1021	14/8418/5882	west	largest 3.30 m at 45.182007 4.965863, 1968 m from a runway	middle 1.14 m	its own slope there: middle 0.33, largest 0.94 m
+black	FR-1021	14/8418/5883	0.0000 m off	0 filled	lowest 243.0 m
+seam	FR-1021	14/8418/5883	east	largest 13.76 m at 45.157378 4.987750, 1123 m from a runway	middle 4.63 m	its own slope there: middle 0.51, largest 1.78 m
+seam	FR-1021	14/8418/5883	west	largest 3.38 m at 45.155684 4.965863, 1477 m from a runway	middle 0.51 m	its own slope there: middle 0.16, largest 0.82 m
+black	FR-1022	14/8422/5892	0.0000 m off	0 filled	lowest 162.6 m
+seam	FR-1022	14/8422/5892	south	largest 1.59 m at 45.011449 5.058389, 1828 m from a runway	middle 0.35 m	its own slope there: middle 0.03, largest 0.13 m
+seam	FR-1022	14/8422/5892	north	largest 1.32 m at 45.026920 5.056157, 2485 m from a runway	middle 0.45 m	its own slope there: middle 0.20, largest 0.41 m
+black	FR-1022	14/8423/5892	0.0000 m off	0 filled	lowest 179.8 m
+seam	FR-1022	14/8423/5892	south	largest 3.79 m at 45.011449 5.096154, 886 m from a runway	middle 0.79 m	its own slope there: middle 0.23, largest 1.27 m
+seam	FR-1022	14/8423/5892	north	largest 1.69 m at 45.026920 5.078988, 1503 m from a runway	middle 0.62 m	its own slope there: middle 0.14, largest 0.40 m
+black	FR-1061	14/8149/5894	0.0000 m off	0 filled	lowest 33.2 m
+seam	FR-1061	14/8149/5894	south	largest 0.24 m at 44.980373 -0.938945, 1984 m from a runway	middle 0.09 m	its own slope there: middle 0.08, largest 0.18 m
+seam	FR-1061	14/8149/5894	north	largest 3.39 m at 44.995852 -0.935597, 2146 m from a runway	middle 0.65 m	its own slope there: middle 0.02, largest 0.10 m
+black	FR-1061	14/8150/5894	0.0000 m off	0 filled	lowest 34.9 m
+seam	FR-1061	14/8150/5894	south	largest 0.41 m at 44.980373 -0.903325, 431 m from a runway	middle 0.19 m	its own slope there: middle 0.15, largest 0.34 m
+seam	FR-1061	14/8150/5894	north	largest 2.17 m at 44.995852 -0.904613, 1353 m from a runway	middle 0.68 m	its own slope there: middle 0.01, largest 0.04 m
+black	FR-1061	14/8151/5894	0.0000 m off	0 filled	lowest 36.5 m
+seam	FR-1061	14/8151/5894	south	largest 0.18 m at 44.980373 -0.879207, 2145 m from a runway	middle 0.07 m	its own slope there: middle 0.05, largest 0.14 m
+seam	FR-1061	14/8151/5894	north	largest 1.56 m at 44.995852 -0.887103, 2010 m from a runway	middle 0.37 m	its own slope there: middle 0.02, largest 0.06 m
+black	FR-1069	14/8191/5805	0.0000 m off	0 filled	lowest 112.4 m
+seam	FR-1069	14/8191/5805	west	largest 0.31 m at 46.357325 -0.021930, 1230 m from a runway	middle 0.09 m	its own slope there: middle 0.07, largest 0.28 m
+black	FR-1069	14/8191/5806	0.0000 m off	0 filled	lowest 127.0 m
+seam	FR-1069	14/8191/5806	west	largest 0.29 m at 46.334692 -0.021930, 1218 m from a runway	middle 0.06 m	its own slope there: middle 0.05, largest 0.24 m
+black	FR-1069	14/8192/5805	0.0000 m off	0 filled	lowest 127.3 m
+seam	FR-1069	14/8192/5805	east	largest 0.24 m at 46.359042 0.021930, 2932 m from a runway	middle 0.09 m	its own slope there: middle 0.07, largest 0.23 m
+black	GEML	14/8056/6473	0.0000 m off	0 filled	lowest 16.3 m
+seam	GEML	14/8056/6473	east	largest 1.51 m at 35.293026 -2.966352, 921 m from a runway	middle 0.35 m	its own slope there: middle 0.30, largest 1.25 m
+seam	GEML	14/8056/6473	west	largest 15.92 m at 35.287491 -2.988238, 2462 m from a runway	middle 5.77 m	its own slope there: middle 0.19, largest 0.78 m
+black	GEML	14/8056/6474	0.0000 m off	0 filled	lowest 60.1 m
+seam	GEML	14/8056/6474	east	largest 1.63 m at 35.274178 -2.966352, 1112 m from a runway	middle 0.77 m	its own slope there: middle 0.69, largest 1.25 m
+seam	GEML	14/8056/6474	west	largest 21.00 m at 35.265559 -2.988238, 3297 m from a runway	middle 13.85 m	its own slope there: middle 0.43, largest 0.95 m
+black	IT-0048	14/8553/5892	0.0000 m off	0 filled	lowest 232.0 m
+seam	IT-0048	14/8553/5892	south	largest 6.49 m at 45.011449 7.951913, 1684 m from a runway	middle 1.56 m	its own slope there: middle 0.06, largest 0.80 m
+seam	IT-0048	14/8553/5892	north	largest 1.33 m at 45.026920 7.953029, 934 m from a runway	middle 0.23 m	its own slope there: middle 0.07, largest 0.39 m
+black	IT-0048	14/8554/5892	0.0000 m off	0 filled	lowest 214.7 m
+seam	IT-0048	14/8554/5892	south	largest 11.98 m at 45.011449 7.964015, 1121 m from a runway	middle 4.28 m	its own slope there: middle 0.48, largest 0.83 m
+seam	IT-0048	14/8554/5892	north	largest 2.20 m at 45.026920 7.973886, 652 m from a runway	middle 0.43 m	its own slope there: middle 0.10, largest 0.56 m
+black	IT-0048	14/8555/5892	0.0000 m off	0 filled	lowest 210.9 m
+seam	IT-0048	14/8555/5892	south	largest 14.47 m at 45.011449 7.993798, 2252 m from a runway	middle 1.88 m	its own slope there: middle 0.23, largest 1.63 m
+seam	IT-0048	14/8555/5892	north	largest 2.12 m at 45.026920 7.991996, 1957 m from a runway	middle 0.52 m	its own slope there: middle 0.12, largest 0.55 m
+black	LB42	14/9328/5999	0.0000 m off	0 filled	lowest 103.6 m
+seam	LB42	14/9328/5999	east	largest 3.10 m at 43.336447 24.982867, 1020 m from a runway	middle 1.20 m	its own slope there: middle 0.08, largest 0.25 m
+seam	LB42	14/9328/5999	west	largest 0.24 m at 43.337383 24.960980, 2424 m from a runway	middle 0.07 m	its own slope there: middle 0.03, largest 0.07 m
+black	LB42	14/9328/6000	0.0000 m off	0 filled	lowest 105.9 m
+seam	LB42	14/9328/6000	east	largest 4.22 m at 43.316654 24.982867, 1341 m from a runway	middle 0.91 m	its own slope there: middle 0.05, largest 0.15 m
+seam	LB42	14/9328/6000	west	largest 0.37 m at 43.315530 24.960980, 2601 m from a runway	middle 0.10 m	its own slope there: middle 0.04, largest 0.13 m
+black	LB42	14/9330/5999	0.0000 m off	0 filled	lowest 96.6 m
+seam	LB42	14/9330/5999	east	largest 0.18 m at 43.333575 25.026813, 1019 m from a runway	middle 0.05 m	its own slope there: middle 0.05, largest 0.16 m
+seam	LB42	14/9330/5999	west	largest 4.75 m at 43.338008 25.004926, 1196 m from a runway	middle 1.31 m	its own slope there: middle 0.03, largest 0.16 m
+black	LB42	14/9330/6000	0.0000 m off	0 filled	lowest 86.6 m
+seam	LB42	14/9330/6000	east	largest 0.41 m at 43.311158 25.026813, 1825 m from a runway	middle 0.12 m	its own slope there: middle 0.12, largest 0.29 m
+seam	LB42	14/9330/6000	west	largest 3.13 m at 43.313157 25.004926, 1560 m from a runway	middle 1.20 m	its own slope there: middle 0.04, largest 0.26 m
+black	LFBT	14/8191/6007	0.0000 m off	0 filled	lowest 335.5 m
+seam	LFBT	14/8191/6007	west	largest 0.28 m at 43.204894 -0.021930, 2338 m from a runway	middle 0.07 m	its own slope there: middle 0.05, largest 0.22 m
+black	LFBT	14/8191/6008	0.0000 m off	0 filled	lowest 350.7 m
+seam	LFBT	14/8191/6008	west	largest 0.30 m at 43.190879 -0.021930, 1657 m from a runway	middle 0.08 m	its own slope there: middle 0.06, largest 0.25 m
+black	LFBT	14/8191/6009	0.0000 m off	0 filled	lowest 365.5 m
+seam	LFBT	14/8191/6009	west	largest 0.31 m at 43.177986 -0.021930, 1160 m from a runway	middle 0.10 m	its own slope there: middle 0.08, largest 0.23 m
+black	LFBT	14/8191/6010	0.0000 m off	0 filled	lowest 371.8 m
+seam	LFBT	14/8191/6010	west	largest 1.10 m at 43.160772 -0.021930, 944 m from a runway	middle 0.29 m	its own slope there: middle 0.24, largest 0.89 m
+black	LFBT	14/8192/6007	0.0000 m off	0 filled	lowest 320.3 m
+seam	LFBT	14/8192/6007	east	largest 0.22 m at 43.203268 0.021930, 2216 m from a runway	middle 0.04 m	its own slope there: middle 0.03, largest 0.18 m
+black	LFBT	14/8192/6008	0.0000 m off	0 filled	lowest 329.9 m
+seam	LFBT	14/8192/6008	east	largest 0.45 m at 43.185121 0.021930, 1900 m from a runway	middle 0.14 m	its own slope there: middle 0.09, largest 0.36 m
+black	LFBT	14/8192/6009	0.0000 m off	0 filled	lowest 335.4 m
+seam	LFBT	14/8192/6009	east	largest 1.23 m at 43.171790 0.021930, 2414 m from a runway	middle 0.21 m	its own slope there: middle 0.20, largest 0.95 m
+black	LFDI	14/8185/5894	0.0000 m off	0 filled	lowest 24.2 m
+seam	LFDI	14/8185/5894	south	largest 0.26 m at 44.980373 -0.145955, 437 m from a runway	middle 0.04 m	its own slope there: middle 0.03, largest 0.20 m
+seam	LFDI	14/8185/5894	north	largest 2.36 m at 44.995852 -0.152993, 1813 m from a runway	middle 0.53 m	its own slope there: middle 0.04, largest 0.10 m
+black	LFDI	14/8186/5894	0.0000 m off	0 filled	lowest 41.6 m
+seam	LFDI	14/8186/5894	south	largest 0.33 m at 44.980373 -0.127072, 635 m from a runway	middle 0.16 m	its own slope there: middle 0.13, largest 0.27 m
+seam	LFDI	14/8186/5894	north	largest 2.54 m at 44.995852 -0.130677, 1029 m from a runway	middle 0.67 m	its own slope there: middle 0.03, largest 0.13 m
+black	LFFX	14/8418/5790	0.0000 m off	0 filled	lowest 177.2 m
+seam	LFFX	14/8418/5790	east	largest 3.52 m at 46.587152 4.987750, 2550 m from a runway	middle 1.00 m	its own slope there: middle 0.05, largest 0.28 m
+seam	LFFX	14/8418/5790	west	largest 0.24 m at 46.577300 4.965863, 1542 m from a runway	middle 0.12 m	its own slope there: middle 0.03, largest 0.05 m
+black	LFFX	14/8418/5791	0.0000 m off	0 filled	lowest 188.3 m
+seam	LFFX	14/8418/5791	east	largest 2.82 m at 46.562077 4.987750, 914 m from a runway	middle 0.44 m	its own slope there: middle 0.06, largest 0.14 m
+seam	LFFX	14/8418/5791	west	largest 0.86 m at 46.563493 4.965863, 757 m from a runway	middle 0.29 m	its own slope there: middle 0.07, largest 0.24 m
+black	LFFX	14/8418/5792	0.0000 m off	0 filled	lowest 194.3 m
+seam	LFFX	14/8418/5792	east	largest 4.43 m at 46.545078 4.987750, 1833 m from a runway	middle 0.61 m	its own slope there: middle 0.04, largest 0.21 m
+seam	LFFX	14/8418/5792	west	largest 1.13 m at 46.555408 4.965863, 771 m from a runway	middle 0.17 m	its own slope there: middle 0.03, largest 0.16 m
+black	LFKE	14/8432/5892	0.0000 m off	0 filled	lowest 215.8 m
+seam	LFKE	14/8432/5892	south	largest 7.87 m at 45.011449 5.289531, 2231 m from a runway	middle 1.96 m	its own slope there: middle 0.20, largest 1.42 m
+seam	LFKE	14/8432/5892	north	largest 2.36 m at 45.026920 5.274940, 2501 m from a runway	middle 0.92 m	its own slope there: middle 0.21, largest 0.46 m
+black	LFKE	14/8433/5892	0.0000 m off	0 filled	lowest 232.8 m
+seam	LFKE	14/8433/5892	south	largest 27.24 m at 45.011449 5.305495, 1479 m from a runway	middle 4.59 m	its own slope there: middle 1.31, largest 3.38 m
+seam	LFKE	14/8433/5892	north	largest 1.59 m at 45.026920 5.315108, 410 m from a runway	middle 0.45 m	its own slope there: middle 0.12, largest 0.40 m
+black	LFKE	14/8434/5892	0.0000 m off	0 filled	lowest 239.8 m
+seam	LFKE	14/8434/5892	south	largest 32.38 m at 45.011449 5.322061, 1619 m from a runway	middle 8.11 m	its own slope there: middle 2.74, largest 5.12 m
+seam	LFKE	14/8434/5892	north	largest 4.43 m at 45.026920 5.339141, 2184 m from a runway	middle 0.71 m	its own slope there: middle 0.14, largest 0.85 m
+black	LFLU	14/8418/5897	0.0000 m off	0 filled	lowest 154.9 m
+seam	LFLU	14/8418/5897	east	largest 3.10 m at 44.939377 4.987750, 1570 m from a runway	middle 0.62 m	its own slope there: middle 0.03, largest 0.18 m
+seam	LFLU	14/8418/5897	west	largest 0.24 m at 44.948854 4.965863, 2038 m from a runway	middle 0.05 m	its own slope there: middle 0.01, largest 0.05 m
+black	LFLU	14/8418/5898	0.0000 m off	0 filled	lowest 151.9 m
+seam	LFLU	14/8418/5898	east	largest 1.41 m at 44.929899 4.987750, 1269 m from a runway	middle 0.37 m	its own slope there: middle 0.06, largest 0.13 m
+seam	LFLU	14/8418/5898	west	largest 0.31 m at 44.924855 4.965863, 364 m from a runway	middle 0.08 m	its own slope there: middle 0.02, largest 0.09 m
+black	LFLU	14/8418/5899	0.0000 m off	0 filled	lowest 154.7 m
+seam	LFLU	14/8418/5899	east	largest 1.92 m at 44.907593 4.987750, 1630 m from a runway	middle 0.48 m	its own slope there: middle 0.11, largest 0.21 m
+seam	LFLU	14/8418/5899	west	largest 0.24 m at 44.905891 4.965863, 723 m from a runway	middle 0.11 m	its own slope there: middle 0.02, largest 0.05 m
+black	LGSO	14/9328/6352	0.0000 m off	0 filled	lowest -2.2 m
+seam	LGSO	14/9328/6352	east	largest 1.44 m at 37.425968 24.982867, 2898 m from a runway	middle 0.02 m	its own slope there: middle 0.00, largest 0.00 m
+seam	LGSO	14/9328/6352	west	largest 0.00 m at 37.422560 24.960980, 975 m from a runway	middle 0.00 m	its own slope there: middle 0.00, largest 0.00 m
+black	LGSO	14/9328/6353	0.0000 m off	0 filled	lowest -2.1 m
+seam	LGSO	14/9328/6353	east	largest 0.15 m at 37.422492 24.982867, 2907 m from a runway	middle 0.00 m	its own slope there: middle 0.00, largest 0.00 m
+seam	LGSO	14/9328/6353	west	largest 3.45 m at 37.419015 24.960980, 985 m from a runway	middle 0.95 m	its own slope there: middle 0.32, largest 0.66 m
+black	LILR	14/8646/5882	0.0000 m off	0 filled	lowest 43.3 m
+seam	LILR	14/8646/5882	east	largest 3.26 m at 45.176017 9.997516, 799 m from a runway	middle 0.50 m	its own slope there: middle 0.07, largest 0.22 m
+seam	LILR	14/8646/5882	west	largest 0.58 m at 45.167606 9.975629, 1782 m from a runway	middle 0.13 m	its own slope there: middle 0.03, largest 0.17 m
+black	LILR	14/8646/5883	0.0000 m off	0 filled	lowest 42.6 m
+seam	LILR	14/8646/5883	east	largest 1.97 m at 45.165912 9.997516, 332 m from a runway	middle 0.55 m	its own slope there: middle 0.04, largest 0.16 m
+seam	LILR	14/8646/5883	west	largest 0.47 m at 45.159134 9.975629, 2080 m from a runway	middle 0.17 m	its own slope there: middle 0.04, largest 0.12 m
+black	LKJH	14/8873/5615	0.0000 m off	0 filled	lowest 473.2 m
+seam	LKJH	14/8873/5615	east	largest 11.04 m at 49.164673 14.985309, 1584 m from a runway	middle 1.53 m	its own slope there: middle 0.07, largest 0.34 m
+seam	LKJH	14/8873/5615	west	largest 0.42 m at 49.157601 14.963422, 921 m from a runway	middle 0.06 m	its own slope there: middle 0.05, largest 0.31 m
+black	LKJH	14/8873/5616	0.0000 m off	0 filled	lowest 478.2 m
+seam	LKJH	14/8873/5616	east	largest 3.54 m at 49.142218 14.985309, 1190 m from a runway	middle 0.95 m	its own slope there: middle 0.03, largest 0.19 m
+seam	LKJH	14/8873/5616	west	largest 0.37 m at 49.144913 14.963422, 535 m from a runway	middle 0.19 m	its own slope there: middle 0.17, largest 0.30 m
+black	LKKO	14/8881/5557	0.0000 m off	0 filled	lowest 282.2 m
+seam	LKKO	14/8881/5557	south	largest 1.07 m at 49.979515 15.161090, 2177 m from a runway	middle 0.37 m	its own slope there: middle 0.09, largest 0.26 m
+seam	LKKO	14/8881/5557	north	largest 2.46 m at 49.993588 15.152078, 1401 m from a runway	middle 0.62 m	its own slope there: middle 0.07, largest 0.18 m
+black	LKKO	14/8882/5557	0.0000 m off	0 filled	lowest 265.2 m
+seam	LKKO	14/8882/5557	south	largest 2.30 m at 49.979515 15.162978, 2137 m from a runway	middle 0.39 m	its own slope there: middle 0.14, largest 0.68 m
+seam	LKKO	14/8882/5557	north	largest 2.57 m at 49.993588 15.180144, 813 m from a runway	middle 0.81 m	its own slope there: middle 0.12, largest 0.32 m
+black	LKKO	14/8883/5557	0.0000 m off	0 filled	lowest 239.7 m
+seam	LKKO	14/8883/5557	east	largest 0.90 m at 49.980178 15.205035, 3133 m from a runway	middle 0.19 m	its own slope there: middle 0.06, largest 0.19 m
+seam	LKKO	14/8883/5557	south	largest 1.01 m at 49.979515 15.194907, 2670 m from a runway	middle 0.21 m	its own slope there: middle 0.05, largest 0.27 m
+seam	LKKO	14/8883/5557	north	largest 7.94 m at 49.993588 15.190444, 1453 m from a runway	middle 0.99 m	its own slope there: middle 0.15, largest 0.88 m
+black	LTBN	14/9558/6235	0.0000 m off	0 filled	lowest 914.2 m
+seam	LTBN	14/9558/6235	east	largest 3.37 m at 39.451604 30.036578, 2853 m from a runway	middle 0.21 m	its own slope there: middle 0.15, largest 2.88 m
+seam	LTBN	14/9558/6235	west	largest 2.93 m at 39.444512 30.014691, 1283 m from a runway	middle 1.01 m	its own slope there: middle 0.05, largest 0.11 m
+black	LTBN	14/9558/6236	0.0000 m off	0 filled	lowest 917.0 m
+seam	LTBN	14/9558/6236	east	largest 0.29 m at 39.431519 30.036578, 1769 m from a runway	middle 0.09 m	its own slope there: middle 0.09, largest 0.26 m
+seam	LTBN	14/9558/6236	west	largest 2.75 m at 39.432381 30.014691, 54 m from a runway	middle 0.78 m	its own slope there: middle 0.03, largest 0.12 m
+black	LTBN	14/9558/6237	0.0000 m off	0 filled	lowest 917.1 m
+seam	LTBN	14/9558/6237	east	largest 0.21 m at 39.416403 30.036578, 1483 m from a runway	middle 0.08 m	its own slope there: middle 0.06, largest 0.19 m
+seam	LTBN	14/9558/6237	west	largest 3.01 m at 39.407915 30.014691, 1464 m from a runway	middle 0.75 m	its own slope there: middle 0.04, largest 0.21 m
+black	LUKK	14/9510/5766	0.0000 m off	0 filled	lowest 23.5 m
+seam	LUKK	14/9510/5766	east	largest 7.73 m at 46.945370 28.981891, 2816 m from a runway	middle 2.15 m	its own slope there: middle 0.60, largest 1.33 m
+seam	LUKK	14/9510/5766	west	largest 1.07 m at 46.943026 28.960004, 1587 m from a runway	middle 0.37 m	its own slope there: middle 0.11, largest 0.29 m
+black	LUKK	14/9510/5767	0.0000 m off	0 filled	lowest 21.8 m
+seam	LUKK	14/9510/5767	east	largest 3.00 m at 46.934470 28.981891, 2190 m from a runway	middle 0.79 m	its own slope there: middle 0.07, largest 0.59 m
+seam	LUKK	14/9510/5767	west	largest 1.30 m at 46.930719 28.960004, 497 m from a runway	middle 0.37 m	its own slope there: middle 0.08, largest 0.35 m
+black	LUKK	14/9510/5768	0.0000 m off	0 filled	lowest 26.0 m
+seam	LUKK	14/9510/5768	east	largest 9.60 m at 46.911256 28.981891, 2814 m from a runway	middle 2.02 m	its own slope there: middle 0.45, largest 1.58 m
+seam	LUKK	14/9510/5768	west	largest 1.17 m at 46.918291 28.960004, 1189 m from a runway	middle 0.41 m	its own slope there: middle 0.14, largest 0.33 m
+black	OITK	14/10239/6294	0.0000 m off	0 filled	lowest 1165.7 m
+seam	OITK	14/10239/6294	east	largest 3.57 m at 38.433052 44.999957, 2357 m from a runway	middle 0.76 m	its own slope there: middle 0.03, largest 0.09 m
+seam	OITK	14/10239/6294	west	largest 0.45 m at 38.442329 44.978070, 1004 m from a runway	middle 0.15 m	its own slope there: middle 0.12, largest 0.36 m
+black	OITK	14/10239/6295	0.0000 m off	0 filled	lowest 1188.9 m
+seam	OITK	14/10239/6295	east	largest 4.08 m at 38.411399 44.999957, 1814 m from a runway	middle 0.88 m	its own slope there: middle 0.02, largest 0.08 m
+seam	OITK	14/10239/6295	west	largest 0.52 m at 38.420881 44.978070, 74 m from a runway	middle 0.17 m	its own slope there: middle 0.14, largest 0.42 m
+black	OITK	14/10239/6296	0.0000 m off	0 filled	lowest 1216.7 m
+seam	OITK	14/10239/6296	east	largest 6.71 m at 38.408843 44.999957, 1910 m from a runway	middle 1.44 m	its own slope there: middle 0.04, largest 0.15 m
+seam	OITK	14/10239/6296	west	largest 0.73 m at 38.403664 44.978070, 1359 m from a runway	middle 0.28 m	its own slope there: middle 0.22, largest 0.62 m
+black	OSKL	14/10065/6376	0.0000 m off	0 filled	lowest 415.8 m
+seam	OSKL	14/10065/6376	south	largest 3.70 m at 37.002587 41.167188, 1173 m from a runway	middle 1.25 m	its own slope there: middle 0.08, largest 0.35 m
+seam	OSKL	14/10065/6376	north	largest 0.45 m at 37.020064 41.160150, 2124 m from a runway	middle 0.08 m	its own slope there: middle 0.03, largest 0.10 m
+black	OSKL	14/10066/6376	0.0000 m off	0 filled	lowest 416.5 m
+seam	OSKL	14/10066/6376	south	largest 3.58 m at 37.002587 41.186242, 900 m from a runway	middle 1.33 m	its own slope there: middle 0.07, largest 0.31 m
+seam	OSKL	14/10066/6376	north	largest 0.49 m at 37.020064 41.177144, 949 m from a runway	middle 0.10 m	its own slope there: middle 0.02, largest 0.13 m
+black	OSKL	14/10067/6376	0.0000 m off	0 filled	lowest 420.4 m
+seam	OSKL	14/10067/6376	south	largest 3.11 m at 37.002587 41.205983, 2264 m from a runway	middle 1.18 m	its own slope there: middle 0.05, largest 0.23 m
+seam	OSKL	14/10067/6376	north	largest 0.38 m at 37.020064 41.202035, 773 m from a runway	middle 0.15 m	its own slope there: middle 0.04, largest 0.11 m
