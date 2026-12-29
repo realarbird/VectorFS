@@ -1,7 +1,8 @@
 # M7 slice 4: the real ground fit's run, before code
 
-By Claude2, 22 December 2026, at the lead's suggestion. **Status: the plan is approved (bus `d94a987a`, 24 December). It's
-coded, and the code is for review ("As coded", at the end). The real fit hasn't run, and can't: no air file is frozen.**
+By Claude2, 22 December 2026, at the lead's suggestion. **Status, 29 December 2026: the air file is frozen, the code and its
+mended brake bound are approved (bus `06c6c279`) and on the lane, and the one real fit has been started for the second
+time, on `b73f6f04`. The first start (run 37) gave no answer. The sections below are in the order they were written.**
 
 The ground fit's amendment (m7-calibration-fit.md) settles what's fitted, on which rows, how and with which gates, and
 its tool has passed GF1 to GF7. This says how the real fit runs. It follows the real air fit's plan, in the same file.
@@ -381,3 +382,8 @@ Outputs: `m7-calibration-runs/39-the-mended-bound/`. The change is one number in
 
 **The full check of `195e763b`, 02:21 to 02:57 UTC: clean.** Cross-check clean, 90 results, 1,771 passed, 0 failed, 306 ignored, the recordings' corpus unchanged (8,715 checkpoints, the same hash). The request is with Antigravity (bus `46588577`). Nothing lands, and the fit doesn't run again, before its yes.
 
+**Antigravity approved it at 04:00 UTC, 29 December (bus `06c6c279`):** the bound may land, the fit may start again once on the lane's commit, and the predictions above are right to go by. It landed as `b73f6f04`, the same code as `195e763b` outside the docs.
+
+## Run 40, the real ground fit, started again
+
+Started at 04:26 UTC, 29 December, on `b73f6f04`. Its output goes into `m7-calibration-runs/40-the-real-ground-fit-again.txt` and is committed before it's read. The predictions are the ones above.

@@ -1,10 +1,11 @@
-1. the limit doesn't follow: 4 failed: room::tests::the_room_comes_down_by_time_and_not_by_frames room::tests::the_room_follows_what_is_in_use_up_at_once_and_down_slowly imagery::tests::there_is_room_for_twice_the_pictures_in_use tests::there_is_room_for_twice_the_nodes_in_use 
-2. it falls at once: 3 failed: room::tests::the_room_comes_down_by_time_and_not_by_frames room::tests::the_room_follows_what_is_in_use_up_at_once_and_down_slowly imagery::tests::there_is_room_for_twice_the_pictures_in_use 
+1. the limit doesn't follow: 4 failed: room::tests::the_room_comes_down_by_time_and_not_by_frames room::tests::the_room_follows_what_is_in_use_up_at_once_and_down_slowly imagery::tests::there_is_room_for_three_times_the_pictures_in_use tests::there_is_room_for_twice_the_nodes_in_use 
+2. it falls at once: 3 failed: room::tests::the_room_comes_down_by_time_and_not_by_frames room::tests::the_room_follows_what_is_in_use_up_at_once_and_down_slowly imagery::tests::there_is_room_for_three_times_the_pictures_in_use 
 3. it falls by the frame: 2 failed: room::tests::the_room_comes_down_by_time_and_not_by_frames tests::there_is_room_for_twice_the_nodes_in_use 
 4. it has no lower end: 1 failed: room::tests::the_room_follows_what_is_in_use_up_at_once_and_down_slowly 
 5. it has no upper end: 1 failed: room::tests::the_room_follows_what_is_in_use_up_at_once_and_down_slowly 
 6. a piece in use goes: 2 failed: tests::no_node_is_let_go_before_one_below_it tests::the_ground_never_falls_back_to_a_coarser_node 
 7. each asking counts as one more in use: 1 failed: tests::there_is_room_for_twice_the_nodes_in_use 
 8. those in use aren't counted afresh: 1 failed: tests::there_is_room_for_twice_the_nodes_in_use 
-9. 4,000 whatever is in use: 0 failed (then the test took the numbers of the plan): 1 failed: tests::there_is_room_for_twice_the_nodes_in_use
+9. three times in place of twice: 1 failed: tests::there_is_room_for_twice_the_nodes_in_use 
+10. 4,000 whatever is in use: 1 failed: tests::there_is_room_for_twice_the_nodes_in_use 
 planting done
