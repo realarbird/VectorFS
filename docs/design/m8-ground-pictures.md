@@ -139,6 +139,17 @@ Four pairs at each size, against the build with limit 1 alone:
 
 **Flown again with the mend, declared at 02:11 UTC, before it's flown:** GP7 as worded, four new pairs at each size, first commit against limit 1 alone. Only the new pairs count. The whole frame decides, and the ground's own part stands beside it, since the whole frame varies by more than the 0.3 ms allowed.
 
+**The second flights: pass, at both sizes.** Only these pairs count:
+
+| Longer by, ms | The whole frame, standing | Taking off | The ground's part, standing | Taking off |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | -0.73 ± 0.27 | -0.71 ± 0.36 | -0.06 ± 0.07 | -0.03 ± 0.13 |
+| 3456 x 2160 | -0.89 ± 0.88 | -2.96 ± 0.94 | -0.83 ± 0.48 | -2.58 ± 0.69 |
+
+### GP6 for the first commit: pass
+
+All eleven pictures are the same bytes as with limit 1 alone.
+
 ### GP1, a first look at the second commit: it fails at 3456 x 2160
 
 | One recorded flight each, 3456 x 2160 | Asked for | Different ones | Over |
@@ -157,7 +168,7 @@ At 1440 x 900 nothing is asked for twice: 3,721 and 3,721.
 
 **The room is three times what's in use, not twice.** The floor of 5,600, the ceiling of 8,000, the 60 a second down and the quarter of a second for a pause all stay. GP1's 2% stays too. If 5120 x 2880 fails, the number is told and the 700 MB aren't raised. One more bug is planted: twice in place of three times.
 
-**What I expect, written at 02:30 UTC, before the change is built or flown.** "Needed" is the room in which the ground seen standing would still be there when it comes back into view: the two views' own pictures one after the other, 7,850 at 3456 x 2160 by its log, taken to the other sizes by the pictures in use.
+**What I expect, written at 02:25 UTC, before the change is built or flown.** "Needed" is the room in which the ground seen standing would still be there when it comes back into view: the two views' own pictures one after the other, 7,850 at 3456 x 2160 by its log, taken to the other sizes by the pictures in use.
 
 | Window | Needed, about | The room | GP1, asked for again | GP4, the pictures |
 | --- | --- | --- | --- | --- |
@@ -166,6 +177,8 @@ At 1440 x 900 nothing is asked for twice: 3,721 and 3,721.
 | 3456 x 2234 | 8,000 | 8,000 | 0 to 2%: pass, but it's close | 700 MB: pass |
 | 3840 x 2160 | 8,400 | 8,000 | 2 to 5%: **fails** | 700 MB: pass |
 | 5120 x 2880 | 13,300 | 8,000 | 20 to 30%: **fails** | 700 MB: pass |
+
+**Added at 03:02 UTC, still before any flight with the change:** those numbers come from the flights that end 100 s after the start. The gate's flight is the whole one, 8 minutes, to the city and around it. At 1440 x 900 the first commit asks for 9,734 pictures there, where 8,005 are different. So the city's circles may ask for more than I say above, at every size. I leave the table as it is.
 
 **At a size that needs more than there's room for,** the oldest go first, and that's just the view that comes back. So I expect it to rise steeply past 8,000.
 
@@ -180,4 +193,12 @@ From GP7's first flights, warm, four each, from the launch to the start of the f
 
 At the large size the start doesn't wait any longer than 15 s, so that row says nothing about the pictures. At the small size it's 0.71 s, and 0.5 is allowed. This machine draws the picture and compresses on the same four cores.
 
-**What I'll do about it, before flying GP8 itself:** make the loader's work on a picture shorter, with the same bytes. Each picture's smaller copies take a power 65,535 times, and a table can do that. The encoder divides some 50 times a block, and most of those can be products.
+**What I did about it, before flying GP8 itself:** made the encoder faster. I had guessed at the powers in the smaller copies and at the encoder's divisions, and **both guesses were wrong**: a table for the powers saves 0.1 ms of a picture's 3.1, and products in place of divisions nothing. The time was plain arithmetic in 64 bits, one dot at a time. In 16 bits the compiler does eight at once.
+
+| On 49 real pictures | Before | After |
+| --- | --- | --- |
+| Compressing one with its smaller copies | 2.44 ms | **1.49 ms** |
+| Quality of the largest | 45.79 dB | 45.79 dB |
+| Values off by more than 8, and by more than 12 | 0.102%, 0.025% | the same |
+
+It still counts in whole numbers, so its bytes are the same on every machine. They differ a little from the first version's, by rounding. **I expect GP8 at 0.35 to 0.45 s,** inside the 0.5 but not by much.
