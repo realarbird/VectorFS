@@ -1,6 +1,6 @@
 # M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
 
-**Status, 29 December 2026: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight and is the lead's to rule on. SO1, SO9 and SO12 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+**Status, 29 December 2026: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight, and the lead accepts it. SO1, SO9 and SO12 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
 ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
 
 ## What's wrong
@@ -202,7 +202,7 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 - **So they're judged for the first time, and one misses the line on swinging,** on the strips from 8,000 ft. In the last half minute the pitch's half range is 0.07°, and in the one before it 0.06. It may not be more.
 - **It doesn't grow.** Flown on for ten minutes more, that half range goes 0.058, 0.070, 0.019, 0.015, 0.005 and then none, half minute by half minute (`so11-sway.txt`). The other three die away the same. The two half minutes that the test compares are the ones where the airplane comes to rest.
 - The players' airplane passes all of its own 12. The strips aren't in the app.
-- **I change neither the law nor the gate.** Whether it's accepted is the lead's to say.
+- **The lead accepts it as failed, 29 December, 04:24 UTC:** "law 2 lets go in that flight, so there was nothing to judge before." Law and gate stay as they are. It goes to Antigravity beside SO4, SO8 and SO15's 52.1 kt.
 
 **SO12, its two lines on SO2's flights, passes.** The sign is lit before the airplane is 100 ft low in all 140 flights at two thirds of level's throttle, by 5.2 s or more. It's dark in all 170 of SO5's. Its own gates 1 to 5 are still to be flown on this code.
 
