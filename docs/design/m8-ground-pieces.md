@@ -1,6 +1,6 @@
 # How many pieces of ground are kept: as many as the window needs
 
-28 December 2026, Claude2. **Plan, approved by the lead at 23:38 UTC with two changes, marked below. Nothing is coded.** It's limit 2 of `m8-ground-full-screen.md`, after limit 1 and the pictures' two commits. The rule is the lead's (20:54 UTC), with one word changed, below.
+28 December 2026, Claude2. **Plan, approved by the lead at 23:38 UTC with two changes, marked below. It's coded, and the count and the tests are done (at the end). No gate has flown yet.** It's limit 2 of `m8-ground-full-screen.md`, after limit 1 and the pictures' two commits. The rule is the lead's (20:54 UTC), with one word changed, below.
 
 **What a player gets:** in a large window, looking to the side and back no longer shows coarse ground each time.
 
@@ -35,7 +35,7 @@ The real choosing of pieces, on Jackson Hole's real heights, 12 pieces built a f
 
 - **What still waits** is the first look to each side: that ground is new. At 5120 x 2880 the first look takes most of the 600 frames.
 - **Two seconds at the sky, then three at the ground, twice:** 24 to 28 pieces built with the rule at the three large sizes, and 1,796 to 4,408 without it.
-- **It doesn't swing:** 8,776 to 9,116 over the looks at 3456 x 2234. These counts still have the 4 a frame, so they're redone with the 60 a second.
+- **It doesn't swing:** 8,776 to 9,116 over the looks at 3456 x 2234. These counts still have the 4 a frame. They're redone with the 60 a second, at the end.
 - **No frame falls back to coarse ground** that was fine the frame before, in any row. That's the flash's second commit, and it stays so.
 
 **Is a plain number better?** A plain 8,000 does nearly the same up to 3840 x 2160, and holds 310 MB in a small window that flies far enough. The rule holds 155 MB there. So I'd keep the rule.
@@ -63,3 +63,23 @@ Flown with the stand-in for the pictures, on top of limit 1 and the pictures' tw
 - **GN2 fails:** letting go looks at the pieces only every few frames, a few dozen at once. That gets its own measurement before it's chosen.
 - **GN3 fails:** a plain number, as the lead said, with the numbers beside it.
 - **GN4 fails:** the upper end comes down to what fits.
+
+## As run, 29 December: the count and the tests
+
+**The count again, with the code as it will be:** 60 a second at 60 frames a second, and a minute's flight at 120 kt added (`limit-4000.txt`, `limit-follows.txt`, from `limit.rs`).
+
+| Window, minute's flight | Limit | Frames that wait, of 3,600 | Built | Kept at most | Letting go: frames, middle, worst |
+| --- | --- | --- | --- | --- | --- |
+| 1440 x 900 | either | 150 | 608 | 2,574 (100 MB) | none |
+| 3456 x 2234 | 4,000 | 454 | 1,964 | 4,638 (180 MB) | 3,600; 0.23 ms; 0.51 ms |
+| | follows | 454 | 1,932 | 9,241 (360 MB) | 138; 0.51 ms; 1.45 ms |
+| 3840 x 2160 | follows | 470 | 2,028 | 9,434 (367 MB) | 9; 0.52 ms; 0.63 ms |
+| 5120 x 2880 | 4,000 | 674 | 3,650 | 7,326 (285 MB) | 3,600; 0.38 ms; 4.05 ms |
+| | follows | 596 | 2,588 | 12,000 (468 MB) | 547; 0.70 ms; 1.22 ms |
+
+- **The looks come out as in the table above,** to the piece: 249, 236 and 561 frames that wait. The limit stays between 8,908 and 9,332 over them, but at 5120 x 2880, where it's at its upper end.
+- **GN5's part without a card: pass.** At 1440 x 900 the pieces built and let go are the same ones in the same frames, over all four parts, 5,220 frames in all. The program adds each of them to one number, and the two numbers are the same.
+- **GN2 looks in reach:** 0.51 ms in the middle and 1.45 at worst with 9,241 kept. The gate itself is timed in the game.
+- **GN3's test passes:** the same ten seconds at 15 and at 120 frames a second.
+
+**Planted bugs: nine, each caught by a test** (`planted.txt`): the plan's six, then three of my own: each question counts as one more in use, those in use add up from frame to frame, and 4,000 whatever is in use. The last got through at first, because the test compared the limit with the code's own number. Now it has the plan's.
