@@ -82,4 +82,44 @@ Flown with the stand-in for the pictures, on top of limit 1 and the pictures' tw
 - **GN2 looks in reach:** 0.51 ms in the middle and 1.45 at worst with 9,241 kept. The gate itself is timed in the game.
 - **GN3's test passes:** the same ten seconds at 15 and at 120 frames a second.
 
-**Planted bugs: nine, each caught by a test** (`planted.txt`): the plan's six, then three of my own: each question counts as one more in use, those in use add up from frame to frame, and 4,000 whatever is in use. The last got through at first, because the test compared the limit with the code's own number. Now it has the plan's.
+**Planted bugs: ten, each caught by a test** (`planted.txt`): the plan's six, then four of my own: each question counts as one more in use, those in use add up from frame to frame, three times in place of twice, and 4,000 whatever is in use. The last got through at first, because the test compared the limit with the code's own number. Now it has the plan's.
+
+**The first flights, 29 December, 03:29 to 04:22 UTC,** four pairs at each size, against the pictures' second commit:
+
+| GN6, longer by, ms | The whole frame, standing | Taking off | The ground's part, standing | Taking off |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | 0.70 ± 0.42 | 0.36 ± 0.19 | -0.05 ± 0.21 | 0.04 ± 0.04 |
+| 3456 x 2160 | **1.31 ± 0.90** | **2.12 ± 0.84** | 0.59 ± 0.32 | 1.40 ± 0.52 |
+
+- **GN2: 0.62 ms in the middle, inside the 0.7.** At worst 2.28 in one flight and 0.92 to 1.03 in the others, where 2 is allowed. So it isn't passed as worded, by one frame of some 1,300. These have some 8,900 pieces kept.
+- **GN6 at 1440 x 900:** the ground's part, all that this commit touches, is the same. The whole frame isn't inside 0.3 ms, as in every series at this size.
+- **GN6 at 3456 x 2160: fails, and it's real.** Second by second (`bins.py`), three things:
+
+| What | When | A frame |
+| --- | --- | --- |
+| The same questions go to a table twice as large | always | some 1 ms longer |
+| When heights arrive, every kept piece is checked for being out of date | in the first 10 s of taking off | some 3 ms longer |
+| Pieces aren't built again and again any more | flying on, 75 to 95 s | **4.7 ms shorter** |
+
+### The mend for out-of-date pieces, written before it's coded (04:32 UTC)
+
+**The cost is this limit's doing.** Whenever heights arrive, every kept piece has its nine tiles compared with the ones there now. While taking off that's in three frames of four, and it takes 2.6 ms with 4,000 kept and 6.0 with 8,700. Row 3 of the list, looking for out-of-date ground, was left out of the kept bounds, so I ask the lead before it's part of this commit.
+
+**The change:** a piece is compared when it's next asked for, once for each time the heights or the water's floors change. A piece nobody asks for isn't compared. All that's drawn is asked for in the same frame before it's looked at, so nothing out of date is drawn that wasn't before.
+
+| What happens to a piece | Before | After |
+| --- | --- | --- |
+| New heights under it, and it's in use | marked in that frame | the same |
+| New heights under it, and it's out of view | marked in that frame | marked in the frame it's asked for again |
+| Another airport's runways, in view or not | marked | the same, by a number that goes up with each |
+| A tile goes and comes back while it's out of view | marked, and built again for nothing | not marked: it was built from that tile |
+
+**What I expect at 3456 x 2160, taking off:** some 1,500 pieces compared in place of 8,700, so 1.0 ms in place of 6.0 in those frames. That's less than before this commit too. GN6 taking off comes to some 1 to 1.5 ms longer from 2.12, which **still fails**: the rest is the table twice as large. The kept bounds are for that.
+
+**Gates for it:** the count without a card is the same to the piece at 1440 x 900 (GN5's words). Tests: each row of the table above. Bugs to plant: never compared again; compared only once after it's built; the runways' number forgotten; the water's floors forgotten; compared, but the answer not kept.
+
+### The lead's rulings (29 December, 04:29 UTC)
+
+1. **The mend for out-of-date pieces: yes,** as the last part of this commit. The count without a card never lets heights arrive, so it can't prove it. Three things are added: a test where tiles, floors and runways change between frames; a debug check that a piece said to be current is so by a fresh comparison; and one snapshot for all of a frame's questions, with a planted bug for it.
+2. **GN6 at 3456 x 2160 is failed as worded for this limit alone.** So it doesn't land alone. It lands with the kept bounds (`m8-kept-bounds.md`), two commits, and GN6 is flown as worded for the two together, with this limit's own cost told beside it.
+3. **GN2 failed as worded in one flight of four,** by one frame of some 1,300. It's timed again on the final code, and both are told.

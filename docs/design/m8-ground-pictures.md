@@ -178,6 +178,7 @@ At 3456 x 2234 it's one piece, its four smaller ones and one more, every four an
 
 So the first commit alone doesn't keep a full screen quiet, and the three belong together on main.
 
+**The lead has approved it on terms (03:47 UTC):** they're further down, under the lead's review.
 ### GP1, GP3 and GP4 for the first commit, told without a limit
 
 - **GP1, the whole recorded flight:** at 1440 x 900 it asks for 9,734 where 8,005 are different, 22% over. At 3456 x 2234 for 41,274 where 22,643 are, 82% over. At Kennedy, 1440 x 900, 7,144 came for 6,798. That's the game's own count, since I flew other sizes beside it. Standing there none came, so GP2 passes.
@@ -243,3 +244,37 @@ It still counts in whole numbers, so its bytes are the same on every machine. Th
 - **GP2 is recorded as failed as worded at the four larger sizes,** and accepted as this step's result only. Its words don't change. It's flown again at all five sizes on the second commit with limit 2, and has to pass there.
 - **Neither goes to main without the second commit and limit 2.** Until GP2 passes, no run over 1440 x 900 loads pictures from Esri.
 - GP8's half second and the 700 MB stay as frozen.
+
+### The second commit as it is now: GP7, GP8 and GP9
+
+With three times the room and the faster encoder, against the first commit, four pairs at each size (03:29 to 04:22 UTC).
+
+| GP7, longer by, ms | The whole frame, standing | Taking off | The ground's part, standing | Taking off |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | 0.32 ± 0.23 | **0.65 ± 0.41** | 0.31 ± 0.19 | 0.43 ± 0.25 |
+| 3456 x 2160 | -0.86 ± 0.78 | -0.02 ± 0.36 | 0.30 ± 0.29 | 0.18 ± 0.16 |
+
+- **At 3456 x 2160: pass. At 1440 x 900: not passed as worded.** The four pairs of the ground's part are 0.12, 0.90, 0.12 and 0.11 standing, and 0.13, 1.18, 0.31 and 0.11 taking off. In the second round everything was slow.
+- **The other three pairs agree on some 0.12 ms.** It's in choosing the pieces and the shadows' pieces, where this commit has no line. I don't know why.
+
+**GP8, the start of the flight, not passed yet.** Warm, from the same four rounds: 0.20, 1.57, 0.35 and -0.05 s later, **0.52 ± 0.36** where 0.5 is allowed. Cold, three pairs with an empty cache: -2.92, 0.38 and 0.19 s, so no later.
+
+**GP8's own warm flights, declared at 04:27 UTC, before they're flown:** the rounds above were flown for GP7. The gate gets eight pairs of its own, one build after the other in turn, on a quiet machine, from the launch to the start. Their mean decides. Both sets are told.
+
+**GP9, the frames in which pictures arrive:**
+
+| Mean of four flights, ms | Middle | 95% | Worst | The pictures' part, middle and 95% |
+| --- | --- | --- | --- | --- |
+| 1440 x 900, first commit | 17.5 | 24.6 | 31.3 | 0.36 and 1.76 |
+| and the second | 18.7 | 25.0 | 29.5 | 0.30 and 0.83 |
+| 3456 x 2160, first commit | 53.3 | 61.1 | 119.7 | 3.49 and 5.38 |
+| and the second | 50.8 | 59.7 | 73.4 | 1.77 and 3.78 |
+
+**Pass at 3456 x 2160. At 1440 x 900 not as worded:** the middle frame is 1.2 ms longer and the 95% one 0.4, though the pictures' own part is shorter in both. They arrive in half as many frames, 276 for 611, so it's not the same frames that are compared.
+
+### The lead's rulings on the second commit's first flights (29 December, 04:29 UTC)
+
+- **GP8:** eight more warm pairs may be flown, **and all twelve count together.** The first four have been seen to be just over, so new ones alone would be a second try. No more pairs after that. Cold: pass.
+- **GP7 at 1440 x 900: not passed.** Four more pairs, once, and all eight count together. At 3456 x 2160: pass.
+- **GP9 at 1440 x 900: failed as worded.** The lead rules once the frames of the same seconds of both flights are compared. At 3456 x 2160: pass.
+- **GP2** is flown at all five sizes on the build with limit 2 in it. The second commit may land on the lane before that, once GP5 to GP10 are settled, the user has seen GP6's pictures and the lead has read the code.
