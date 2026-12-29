@@ -16,6 +16,7 @@ use crate::strips::fit::{
 };
 use crate::strips::revision2::before_it;
 
+mod held_out;
 mod real;
 
 /// The amendment's table and the standing thrust's row: G1, G2 and G4.

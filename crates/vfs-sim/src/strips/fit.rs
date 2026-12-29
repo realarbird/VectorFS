@@ -17,6 +17,7 @@ use super::flight::{FlightError, Harness};
 use super::profile;
 use super::section::Polar;
 
+pub(crate) mod held_out;
 pub(crate) mod optimizer;
 pub(crate) mod real;
 pub(crate) mod report;

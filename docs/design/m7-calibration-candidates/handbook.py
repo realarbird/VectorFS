@@ -5,12 +5,16 @@
     python3 -I handbook.py read <handbook.pdf> 12 34    prints those candidates' values: the holder's, or anyone's after the reveal
     python3 -I handbook.py seal 12 34 ...               checks a selection's counts, then prints its salt and hash
     python3 -I handbook.py unseal <salt> 12 34 ...      prints the hash again, for the reveal
+    python3 -I handbook.py reveal <handbook.pdf> <salt> 12 34 ...
+                                                        writes the sealed selection's values and the speeds its flights
+                                                        need to reveal.json beside this file; refuses any other selection
 
 It reads the words' places with poppler's `pdftotext -bbox`. `seal` and `unseal` read only the committed list.
 """
 import csv
 import hashlib
 import io
+import json
 import re
 import secrets
 import subprocess
@@ -19,6 +23,9 @@ from pathlib import Path
 
 PDF_SHA256 = "ec0738a561a5e7e173d500845b0dabc5e881fa207ebaa991990d93ba1ab721fa"
 FILE = Path(__file__).with_name("candidates.csv")
+REVEAL = Path(__file__).with_name("reveal.json")
+# The holder's hash (SELECTION in crates/vfs-sim/src/strips/fit/real.rs).
+SEALED = "2fcb2e48c6753834323fc0d0ae9812ce40efd2abb51a7e481f476cc5de34a219"
 TAKEOFF = {173: ("5-15", 2550), 174: ("5-16", 2400), 175: ("5-17", 2200)}
 # The policy's relative tolerance and the table's rounding step, where rounding can pass the tolerance.
 ROUNDED = {"time to climb, min": (0.10, 1), "distance to climb, NM": (0.10, 1), "fuel to climb, gal": (0.15, 0.1)}
@@ -149,15 +156,43 @@ def seal(salt, indices):
     print(len(chosen), "cells:", counts)
     assert len(chosen) >= 12 and min(counts.values()) >= 2, "at least 12 cells, two or more of each kind"
     print("salt", salt)
-    print("hash", hashlib.sha256(f"{','.join(map(str, chosen))}:{salt}".encode()).hexdigest())
+    found = hashlib.sha256(f"{','.join(map(str, chosen))}:{salt}".encode()).hexdigest()
+    print("hash", found)
+    return chosen, found
+
+
+def climb_speeds(pdf):
+    """The climbs' KIAS by altitude, by figure: inputs, not candidates."""
+    return {figure: [[a, number(c[k])] for a, c in rows(pdf, page, count) if a is not None]
+            for figure, page, count, k in (("5-6", 176, 5, 0), ("5-7", 177, 6, 1))}
+
+
+def reveal(pdf, cells, keys, listed, salt, chosen):
+    """The evaluation's file (docs/design/m7-held-out-evaluation.md)."""
+    picked = [(i, keys[i - 1]) for i in chosen]
+    # Below full throttle a fuel flow is flown at its row's published speed.
+    flows = [(i, k) for i, k in picked if k[6] == "cruise fuel flow, gph" and k[4] != "2700"]
+    return {
+        "salt": salt,
+        "cells": [{"line": listed[i], "value": cells[k]} for i, k in picked],
+        "climb_kias": climb_speeds(pdf),
+        "cruise_ktas": {str(i): cells[(*k[:6], "cruise, KTAS")] for i, k in flows},
+    }
 
 
 def main():
     if sys.argv[1] == "seal":
-        return seal(secrets.token_hex(32), sys.argv[2:])
+        seal(secrets.token_hex(32), sys.argv[2:])
+        return
     if sys.argv[1] == "unseal":
-        return seal(sys.argv[2], sys.argv[3:])
+        seal(sys.argv[2], sys.argv[3:])
+        return
     command, pdf, *indices = sys.argv[1:]
+    if command == "reveal":
+        assert not REVEAL.exists(), f"{REVEAL} is there already"
+        salt, *indices = indices
+        chosen, found = seal(salt, indices)
+        assert found == SEALED, "not the sealed selection: nothing is read"
     assert hashlib.sha256(Path(pdf).read_bytes()).hexdigest() == PDF_SHA256, "another copy of the handbook"
     cells = table(pdf)
     keys = candidates(cells)
@@ -179,10 +214,13 @@ def main():
         assert FILE.read_text() == text.getvalue(), "the committed list isn't this one"
         for index in map(int, indices):
             print(index, *keys[index - 1], "=", cells[keys[index - 1]])
-        # The climbs' speeds are inputs, not candidates.
-        for page, count in ((176, 5), (177, 6)):
-            speeds = {f"{a:.0f}": number(c[0 if page == 176 else 1]) for a, c in rows(pdf, page, count) if a is not None}
-            print("figure", {176: "5-6", 177: "5-7"}[page], "KIAS by altitude:", speeds)
+        for figure, speeds in climb_speeds(pdf).items():
+            print("figure", figure, "KIAS by altitude:", {f"{a:.0f}": kias for a, kias in speeds})
+    elif command == "reveal":
+        assert FILE.read_text() == text.getvalue(), "the committed list isn't this one"
+        revealed = reveal(pdf, cells, keys, text.getvalue().splitlines(), salt, chosen)
+        REVEAL.write_text(json.dumps(revealed, indent=1) + "\n")
+        print("wrote", REVEAL)
 
 
 main()

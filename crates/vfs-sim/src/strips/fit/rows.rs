@@ -22,28 +22,29 @@ use crate::terrain::AnalyticTerrain;
 use crate::trim::{InitialCondition, create_state};
 
 const FPM: f64 = FOOT / 60.0;
-const NM: f64 = 1852.0;
+pub(super) const NM: f64 = 1852.0;
 /// A US gallon of fuel an hour, kg/s, at the handbook's 6 lb a gallon.
-const GPH: f64 = 6.0 * POUND / 3600.0;
+pub(super) const GPH: f64 = 6.0 * POUND / 3600.0;
 const FAR_BELOW_M: f64 = -5000.0;
-const REDLINE_RPM: f64 = 2700.0;
+pub(super) const REDLINE_RPM: f64 = 2700.0;
 
 /// The acceptance reference's figures, ported verbatim.
-mod reference {
+pub(super) mod reference {
     /// Figure 5-3, page 5-12: power off, most rearward CG: (flaps, degrees, KCAS).
-    pub(super) const STALL: [(f64, f64); 3] = [(0.0, 53.0), (10.0, 50.0), (30.0, 48.0)];
+    pub(in super::super) const STALL: [(f64, f64); 3] = [(0.0, 53.0), (10.0, 50.0), (30.0, 48.0)];
     /// Figure 5-6, page 5-17: full throttle, flaps up, ISA: (KIAS, start MSL m, ft, fpm).
-    pub(super) const CLIMB_POH: [(f64, f64, f64, f64); 2] =
+    pub(in super::super) const CLIMB_POH: [(f64, f64, f64, f64); 2] =
         [(74.0, -120.0, 0.0, 730.0), (72.0, 8000.0 * super::FOOT - 60.0, 8000.0, 405.0)];
     /// Section 2, the powerplant's note: the static RPM range at full throttle.
-    pub(super) const STATIC_RPM: (f64, f64) = (2300.0, 2400.0);
+    pub(in super::super) const STATIC_RPM: (f64, f64) = (2300.0, 2400.0);
     /// Figure 5-8, page 5-20: 8,000 ft, standard temperature: (rpm, ktas, gph).
-    pub(super) const CRUISE_8000FT: [(f64, f64, f64); 2] = [(2700.0, 124.0, 10.4), (2500.0, 112.0, 8.6)];
+    pub(in super::super) const CRUISE_8000FT: [(f64, f64, f64); 2] =
+        [(2700.0, 124.0, 10.4), (2500.0, 112.0, 8.6)];
     /// Figure 3-1, page 3-14: 68 KIAS, propeller windmilling, flaps up: 18 nm from 12,000 ft.
-    pub(super) const GLIDE_KIAS: f64 = 68.0;
-    pub(super) const GLIDE_NM_FROM_12000FT: f64 = 18.0;
+    pub(in super::super) const GLIDE_KIAS: f64 = 68.0;
+    pub(in super::super) const GLIDE_NM_FROM_12000FT: f64 = 18.0;
     /// Figure 5-6, page 5-17: (altitude ft, KIAS, OAT °C, fpm).
-    pub(super) const CLIMB: [(f64, f64, f64, f64); 7] = [
+    pub(in super::super) const CLIMB: [(f64, f64, f64, f64); 7] = [
         (0.0, 74.0, -20.0, 855.0),
         (0.0, 74.0, 40.0, 645.0),
         (2000.0, 73.0, 20.0, 625.0),
@@ -53,7 +54,7 @@ mod reference {
         (12000.0, 72.0, -20.0, 255.0),
     ];
     /// Figure 5-8, pages 5-19 and 5-20: (altitude ft, rpm, ISA deviation °C, ktas, gph).
-    pub(super) const CRUISE: [(f64, f64, f64, f64, f64); 11] = [
+    pub(in super::super) const CRUISE: [(f64, f64, f64, f64, f64); 11] = [
         (2000.0, 2550.0, 0.0, 118.0, 10.5),
         (4000.0, 2500.0, 0.0, 115.0, 9.5),
         (4000.0, 2300.0, 0.0, 102.0, 7.7),
@@ -125,7 +126,7 @@ pub(super) struct Row {
 
 /// What one evaluation flies or trims. It gives one row's value, or a cruise's two.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Condition {
+pub(super) enum Condition {
     Stall {
         flaps: f64,
     },
@@ -272,7 +273,7 @@ pub(super) fn residuals(observed: &[f64], predicted: &[Prediction]) -> Vec<f64> 
 
 /// `refined`: the trims carried past `trim_strips`'s 1e-5, and the level speed solved for
 /// directly. Without it, each is the acceptance harness's own method, for the port's check.
-fn measure(h: &Harness, condition: Condition, refined: bool) -> Result<Vec<Prediction>, String> {
+pub(super) fn measure(h: &Harness, condition: Condition, refined: bool) -> Result<Vec<Prediction>, String> {
     match condition {
         Condition::Stall { flaps } => {
             let env = air(0.0);
@@ -625,11 +626,11 @@ pub(super) fn static_rpm(h: &Harness) -> Result<f64, String> {
 }
 
 /// The acceptance harness's `Flight` on the strips' tick.
-struct Airborne<'a> {
+pub(super) struct Airborne<'a> {
     h: &'a Harness,
     env: EnvironmentSnapshot,
     flight: Flight,
-    controls: Controls,
+    pub(super) controls: Controls,
     scratch: Scratch,
 }
 
@@ -647,7 +648,7 @@ impl Flown for Airborne<'_> {
 
 impl<'a> Airborne<'a> {
     /// `Flight::trimmed`, with the trim's residual.
-    fn trimmed(
+    pub(super) fn trimmed(
         h: &'a Harness,
         kcas: f64,
         msl: f64,
@@ -663,7 +664,13 @@ impl<'a> Airborne<'a> {
         Ok((Airborne { h, env, flight, controls: l.controls, scratch }, l.residual))
     }
 
-    fn fly_with(&mut self, seconds: f64, mut pilot: impl FnMut(&mut Self)) -> Result<(), String> {
+    /// The engine's fuel flow now, kg/s.
+    pub(super) fn fuel_flow(&self) -> Result<f64, String> {
+        let split = self.h.split(&self.env, &self.flight.state, &self.controls);
+        split.map(|s| s.fuel_flow).map_err(|e| e.to_string())
+    }
+
+    pub(super) fn fly_with(&mut self, seconds: f64, mut pilot: impl FnMut(&mut Self)) -> Result<(), String> {
         for _ in 0..(seconds * 120.0).round() as usize {
             pilot(self);
             self.flight = self

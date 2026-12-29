@@ -33,6 +33,10 @@ pub(crate) const AIR: Option<(&str, &str)> = Some((
     "b1cf0da423aefffcd519dc5a44d57237e258703614344b682dd8ca21f5c95288",
 ));
 
+/// The frozen ground file and its SHA-256, once the ground fit has given one
+/// (docs/design/m7-calibration-ground-fit-run.md).
+pub(crate) const GROUND: Option<(&str, &str)> = None;
+
 /// Gate W item 1's digest on the calibrated model, once run 1 has recorded it.
 const GATE_W_ITEM_1_SHA256: Option<&str> = None;
 
@@ -144,6 +148,74 @@ pub(crate) fn pinned(pin: Option<(&str, &str)>) -> Result<Frozen, String> {
     let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(&full).map_err(|e| format!("{full}: {e}"))?;
     loaded(&text, pinned)
+}
+
+/// The ground's parameters as its file names them, in order: G1, G2 and G4.
+const GROUND_NAMES: [&str; 3] = [
+    "G1 rolling resistance, dry pavement",
+    "G2 brake torque per main wheel, N m",
+    "G4 the standing propeller's thrust, times ours",
+];
+
+/// The ground's file, as the ground fit's `parameter_file` writes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GroundFile {
+    commit: String,
+    run: String,
+    air_file_sha256: String,
+    parameters: Vec<Parameter>,
+    #[serde(rename = "holding_margin")]
+    _holding_margin: serde_json::Value,
+    #[serde(rename = "rolling_resistance_on")]
+    _rolling_resistance_on: Vec<String>,
+    #[serde(rename = "standing_thrust_on")]
+    _standing_thrust_on: String,
+    #[serde(rename = "held")]
+    _held: String,
+}
+
+/// A frozen ground file, read.
+#[derive(Debug)]
+pub(crate) struct Ground {
+    /// G1, G2 and G4.
+    pub(crate) values: [f64; 3],
+    pub(crate) record: String,
+}
+
+/// A ground file's text, if its SHA-256 is `pinned` and it was fitted over the air file `air`, by its
+/// SHA-256.
+pub(crate) fn ground(text: &str, pinned: &str, air: &str) -> Result<Ground, String> {
+    let found = sha256(text.as_bytes());
+    if found != pinned {
+        return Err(format!("the ground file's SHA-256 is {found}, not the pinned {pinned}"));
+    }
+    let file: GroundFile =
+        serde_json::from_str(text).map_err(|e| format!("the ground file doesn't read: {e}"))?;
+    if file.air_file_sha256 != air {
+        return Err(format!("the ground file is over the air file {}, not {air}", file.air_file_sha256));
+    }
+    let names: Vec<&str> = file.parameters.iter().map(|p| p.name.as_str()).collect();
+    if names != GROUND_NAMES {
+        return Err(format!("the ground file's parameters are {names:?}, not G1, G2 and G4"));
+    }
+    if let Some(p) = file.parameters.iter().find(|p| !(p.low <= p.value && p.value <= p.high)) {
+        return Err(format!("{}: {} is outside [{}, {}]", p.name, p.value, p.low, p.high));
+    }
+    let values = std::array::from_fn(|i| file.parameters[i].value);
+    let record = format!(
+        "the ground: file {found} (commit {}, run {}); G1, G2 and G4 {values:?}",
+        file.commit, file.run
+    );
+    Ok(Ground { values, record })
+}
+
+/// The ground file `pin` names, from the repository's root, over the air file `air`.
+pub(crate) fn pinned_ground(pin: Option<(&str, &str)>, air: &Frozen) -> Result<Ground, String> {
+    let (path, pinned) = pin.ok_or("no ground file is frozen yet (GROUND)")?;
+    let full = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(&full).map_err(|e| format!("{full}: {e}"))?;
+    ground(&text, pinned, &air.sha256)
 }
 
 fn from_the_repository(pin: Option<(&str, &str)>) -> Result<(Harness, String), String> {
@@ -371,6 +443,46 @@ fn the_static_thrust_carries_a6() {
     let thrust = |h: &Harness| parked_input(h, &env, &parked(h, &env, 0.0, 0.0, RPM)).thrust_n;
     let ratio = thrust(&h) / thrust(&the_harness());
     assert!((ratio - p[5]).abs() <= 1e-12, "parked: {ratio} against A6 {}", p[5]);
+}
+
+/// The ground's reader refuses another file, another air file's, and one that isn't the fit's three
+/// parameters in order.
+#[test]
+fn a_ground_file_that_isn_t_the_fit_s_is_refused() {
+    let parameters: Vec<_> = GROUND_NAMES
+        .iter()
+        .zip([0.014, 262.0, 1.43])
+        .map(|(name, v)| {
+            serde_json::json!({
+                "name": name, "value": v, "estimate": v, "low": 0.5 * v, "high": 2.0 * v, "sigma": 0.1,
+            })
+        })
+        .collect();
+    let file = serde_json::json!({
+        "commit": "a test's", "run": "none", "air_file_sha256": "the air's", "parameters": parameters,
+        "holding_margin": { "value": 1.0 }, "rolling_resistance_on": ["asphalt"],
+        "standing_thrust_on": "made up", "held": "made up",
+    });
+    let read = |file: &serde_json::Value| {
+        let text = file.to_string();
+        ground(&text, &sha256(text.as_bytes()), "the air's")
+    };
+    assert_eq!(read(&file).expect("it reads").values, [0.014, 262.0, 1.43]);
+    let refused = |why: &str, edit: &dyn Fn(&mut serde_json::Value)| {
+        let mut other = file.clone();
+        edit(&mut other);
+        let said = read(&other).expect_err(why);
+        assert!(said.contains(why), "{why}: {said}");
+    };
+    refused("over the air file another", &|f| f["air_file_sha256"] = "another".into());
+    refused("not G1, G2 and G4", &|f| f["parameters"].as_array_mut().unwrap().swap(0, 1));
+    refused("not G1, G2 and G4", &|f| drop(f["parameters"].as_array_mut().unwrap().pop()));
+    refused("is outside", &|f| f["parameters"][2]["value"] = 5.0.into());
+    refused("doesn't read", &|f| f["more"] = 1.into());
+    let text = file.to_string();
+    assert!(ground(&text, "another", "the air's").expect_err("refused").contains("not the pinned another"));
+    let air = pinned(AIR).expect("the frozen air");
+    assert!(pinned_ground(None, &air).expect_err("refused").starts_with("no ground file is frozen yet"));
 }
 
 /// The gates no parameter reaches. Gate 5 item 1 reads the lags' targets at one state, α 4° with the

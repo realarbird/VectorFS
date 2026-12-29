@@ -6,8 +6,8 @@ use super::*;
 use crate::{
     ground::pilot::{Pilot, Pose, pose},
     handbook::{
-        FOOT, Flown, KNOT, LAT_DEG, LON_DEG, RunwayPilot, SpeedPilot, WingLeveler, msl_for_pressure_altitude,
-        oat_deviation, poh_aircraft,
+        FOOT, Flown, GROSS_WEIGHT_LB, KNOT, LAT_DEG, LON_DEG, RunwayPilot, SpeedPilot, WingLeveler,
+        msl_for_pressure_altitude, oat_deviation, poh_aircraft, weighing,
     },
     sensors::read_sensors,
     stance::{Watch, Wear, version_1, worn},
@@ -56,11 +56,32 @@ mod reference {
 }
 use reference::*;
 
-/// A row's conditions: pressure altitude, ft, and the deviation from ISA, K (`FieldConditions`).
-#[derive(Clone, Copy, Debug, Default)]
+/// A row's conditions: pressure altitude, ft, the deviation from ISA, K (`FieldConditions`), and the
+/// weight, lb.
+#[derive(Clone, Copy, Debug)]
 pub(super) struct Field {
     pub pressure_altitude_ft: f64,
     pub temperature_delta: f64,
+    pub weight_lb: f64,
+}
+
+/// Sea level on a standard day at the handbook's weight.
+impl Default for Field {
+    fn default() -> Self {
+        Self { pressure_altitude_ft: 0.0, temperature_delta: 0.0, weight_lb: GROSS_WEIGHT_LB }
+    }
+}
+
+impl Field {
+    /// The take-off's KIAS at the lift-off and at 50 ft, by the figure for its weight.
+    fn take_off_kias(&self) -> Result<[f64; 2], String> {
+        match self.weight_lb {
+            GROSS_WEIGHT_LB => Ok([TAKEOFF_LIFTOFF_KIAS, TAKEOFF_AT_50FT_KIAS]),
+            2400.0 => Ok([48.0, 54.0]),
+            2200.0 => Ok([44.0, 50.0]),
+            other => Err(format!("the handbook has no take-off at {other} lb")),
+        }
+    }
 }
 
 impl Taxi {
@@ -133,7 +154,7 @@ impl Taxi {
     }
 
     /// The acceptance harness's ground start (`Flight::on_ground`) under a row's conditions:
-    /// `poh_aircraft()` on `wear`'s wheels, on a plane at the pressure altitude's height, in the
+    /// `poh_aircraft()`, at the row's weight, on `wear`'s wheels, on a plane at the pressure altitude's height, in the
     /// row's temperature, heading 090, at the attitude that puts every wheel on the ground (on
     /// version 1 its sign is wrong, below), `drop_m` above it and `extra_pitch_deg` nose-up, at
     /// 700 rpm (item 3). On the legacy air: a script gives it the strips' once its start is set.
@@ -143,7 +164,7 @@ impl Taxi {
         drop_m: f64,
         extra_pitch_deg: f64,
     ) -> Result<Self, FlightError> {
-        let aircraft = wear(poh_aircraft());
+        let aircraft = wear(weighing(field.weight_lb));
         let mut smooth = aircraft.clone();
         for gear in &mut smooth.gear {
             gear.radius = 1e-9;
@@ -460,7 +481,7 @@ pub(super) struct TakeOff {
 /// and the speed pilot for 56 KIAS after; the runway hold on the wheels, the wing leveler off
 /// them. `substeps` is the contact step's (R4).
 pub(super) fn take_off(field: Field, on: impl Into<On>, substeps: usize) -> Result<TakeOff, String> {
-    fly_take_off(take_off_start(field, on, substeps)?)
+    fly_take_off_at(take_off_start(field, on, substeps)?, field.take_off_kias()?)
 }
 
 fn take_off_start(field: Field, on: impl Into<On>, substeps: usize) -> Result<Run, String> {
@@ -488,7 +509,12 @@ fn hold(run: &mut Run) -> Result<(), String> {
     run.fly(5.0)
 }
 
-fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
+fn fly_take_off(run: Run) -> Result<TakeOff, String> {
+    fly_take_off_at(run, [TAKEOFF_LIFTOFF_KIAS, TAKEOFF_AT_50FT_KIAS])
+}
+
+/// [`fly_take_off`] at another pair of speeds, KIAS: the lift-off's and 50 ft's.
+fn fly_take_off_at(mut run: Run, [lift_off, at_50ft]: [f64; 2]) -> Result<TakeOff, String> {
     hold(&mut run)?;
     let start_agl = run.sensors().agl;
     let start = run.taxi.legacy.position;
@@ -497,12 +523,12 @@ fn fly_take_off(mut run: Run) -> Result<TakeOff, String> {
     run.controls.brake_left = 0.0;
     run.controls.brake_right = 0.0;
 
-    let mut speed = SpeedPilot::new(TAKEOFF_AT_50FT_KIAS * KNOT, 8.0 * DEG, 0.1);
+    let mut speed = SpeedPilot::new(at_50ft * KNOT, 8.0 * DEG, 0.1);
     let runway = RunwayPilot { heading_deg: 90.0 };
     let wings = WingLeveler { base_aileron: 0.0, base_rudder: 0.0 };
     let mut fly = |f: &mut Run| {
         let s = f.sensors();
-        f.controls.elevator = if s.ias < TAKEOFF_LIFTOFF_KIAS * KNOT { 0.0 } else { speed.elevator(f) };
+        f.controls.elevator = if s.ias < lift_off * KNOT { 0.0 } else { speed.elevator(f) };
         if s.weight_on_wheels {
             runway.apply(f);
         } else {
@@ -745,8 +771,11 @@ const ACCEPTANCE_LANDING_FT: [f64; 6] = [
 /// row.
 #[test]
 fn the_port_flies_the_acceptance_harnesss_rows() {
-    let row =
-        |alt: f64, oat: f64| Field { pressure_altitude_ft: alt, temperature_delta: oat_deviation(alt, oat) };
+    let row = |alt: f64, oat: f64| Field {
+        pressure_altitude_ft: alt,
+        temperature_delta: oat_deviation(alt, oat),
+        ..Field::default()
+    };
     let same = |what: String, got: f64, want: f64| {
         eprintln!(
             "{what}: {got:?} ft, the acceptance harness's {want:?}, bits equal {}",
@@ -1062,9 +1091,11 @@ fn weight_on_the_wheels_and_the_substeps_are_as_the_note_has_them() {
 /// flaps, not at the pose the row was built from. Every training row starts.
 #[test]
 fn the_landing_rows_start_settled_at_the_flare() {
-    let rows = HELD_OUT_LANDING
-        .iter()
-        .map(|r| Field { pressure_altitude_ft: r.0, temperature_delta: oat_deviation(r.0, r.1) });
+    let rows = HELD_OUT_LANDING.iter().map(|r| Field {
+        pressure_altitude_ft: r.0,
+        temperature_delta: oat_deviation(r.0, r.1),
+        ..Field::default()
+    });
     for field in std::iter::once(Field::default()).chain(rows) {
         let run = landing_start(field, true).unwrap();
         assert!(run.speed_mps() > 25.0 && run.controls.flaps == 1.0, "{field:?}");
@@ -1193,7 +1224,11 @@ fn take_off_rows() -> Vec<(String, Field, f64, f64)> {
     .chain(HELD_OUT_TAKEOFF.iter().map(|&(alt, oat, roll, over)| {
         (
             format!("Fig. 5-4, {alt:.0} ft, {oat:.0} C"),
-            Field { pressure_altitude_ft: alt, temperature_delta: oat_deviation(alt, oat) },
+            Field {
+                pressure_altitude_ft: alt,
+                temperature_delta: oat_deviation(alt, oat),
+                ..Field::default()
+            },
             roll,
             over,
         )
@@ -1207,7 +1242,11 @@ fn landing_rows() -> Vec<(String, Field, f64)> {
         .chain(HELD_OUT_LANDING.iter().map(|&(alt, oat, roll)| {
             (
                 format!("Section 5 table, {alt:.0} ft, {oat:.0} C"),
-                Field { pressure_altitude_ft: alt, temperature_delta: oat_deviation(alt, oat) },
+                Field {
+                    pressure_altitude_ft: alt,
+                    temperature_delta: oat_deviation(alt, oat),
+                    ..Field::default()
+                },
                 roll,
             )
         }))

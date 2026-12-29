@@ -293,7 +293,7 @@ fn hb3_every_row_flies_at_the_range_s_corners() {
     assert!(failed.is_empty(), "{failed:#?}");
 }
 
-mod tests {
+pub(super) mod tests {
     use super::super::optimizer::{Iterate, Stop};
     use super::*;
     use crate::strips::calibrated::loaded;
@@ -331,7 +331,7 @@ mod tests {
 
     /// A made-up air file away from the estimates, as the air fit writes one, through the gates' own
     /// loader.
-    fn made_up_air(run: &str) -> Frozen {
+    pub(in super::super) fn made_up_air(run: &str) -> Frozen {
         let text = air_file(COMMIT, run, &air::known());
         loaded(&text, &format!("{:x}", Sha256::digest(text.as_bytes()))).expect("it loads")
     }

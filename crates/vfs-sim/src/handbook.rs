@@ -17,8 +17,13 @@ pub(crate) const LON_DEG: f64 = -75.0;
 
 /// The handbook's reference configuration: 2550 lb with full usable fuel (`poh_aircraft`).
 pub(crate) fn poh_aircraft() -> AircraftDefinition {
+    weighing(GROSS_WEIGHT_LB)
+}
+
+/// The same at another weight, lb: full usable fuel, and the load that's left.
+pub(crate) fn weighing(weight_lb: f64) -> AircraftDefinition {
     let mut a = crate::aircraft::trainer();
-    let gross = GROSS_WEIGHT_LB * POUND;
+    let gross = weight_lb * POUND;
     a.payload_mass = gross - a.empty_mass - a.fuel_capacity;
     a
 }
@@ -96,6 +101,11 @@ impl SpeedPilot {
             reference_pitch,
             integral: 0.0,
         }
+    }
+
+    /// Holds `target_mps` from now on.
+    pub(crate) fn aim(&mut self, target_mps: f64) {
+        self.target_mps = target_mps;
     }
 
     pub(crate) fn elevator(&mut self, flight: &impl Flown) -> f64 {
