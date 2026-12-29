@@ -82,7 +82,7 @@ All with the stand-in's pictures. The build with the change is held against one 
 
 - **The limit is 0.3 ms, and the same build differs from itself by more from flight to flight.** So this machine can't judge that gate with eight pairs.
 - **What rises is not what the change touches.** Of the ground's part, choosing the pieces and the shadows' pieces take longer, most of it in one pair of the eight. The change has no line in the first, and takes a comparison out of the second. What it does touch, the list and sending it, is within 0.01 ms.
-- As worded it isn't passed, and it stays recorded so. The lead decides whether it holds the commit up.
+- **The lead's word (02:22 UTC): recorded as "failed as worded", and accepted.** It doesn't hold limit 1 up, and no more pairs are flown for it.
 
 | Window | Chosen, and drawn | With the shadows' own | Their share |
 | --- | --- | --- | --- |

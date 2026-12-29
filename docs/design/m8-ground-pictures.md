@@ -152,3 +152,32 @@ Four pairs at each size, against the build with limit 1 alone:
 At 1440 x 900 nothing is asked for twice: 3,721 and 3,721.
 
 **Why,** by where the pictures lie and when they were asked for: standing, the view goes over the ground to the south. When the flight starts to move, it goes over the west and north. On the way to the city it swings back to the south. So the ground seen standing is wanted again 75 to 105 s later. Twice what's in use is under 6,000 pictures there, and the view in between has taken their place. No piece wanted them meanwhile, so this is the room and not the rule.
+
+### The lead's word on it, 02:22 UTC: three times what's in use
+
+**The room is three times what's in use, not twice.** The floor of 5,600, the ceiling of 8,000, the 60 a second down and the quarter of a second for a pause all stay. GP1's 2% stays too. If 5120 x 2880 fails, the number is told and the 700 MB aren't raised. One more bug is planted: twice in place of three times.
+
+**What I expect, written at 02:30 UTC, before the change is built or flown.** "Needed" is the room in which the ground seen standing would still be there when it comes back into view: the two views' own pictures one after the other, 7,850 at 3456 x 2160 by its log, taken to the other sizes by the pictures in use.
+
+| Window | Needed, about | The room | GP1, asked for again | GP4, the pictures |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | 2,500 | 5,600 | none: pass | at most 490 MB, as before: pass |
+| 2880 x 1800 | 5,700 | 5,900 at rest, up to 7,700 | under 2%, but it's close | at most 670 MB: pass |
+| 3456 x 2234 | 8,000 | 8,000 | 0 to 2%: pass, but it's close | 700 MB: pass |
+| 3840 x 2160 | 8,400 | 8,000 | 2 to 5%: **fails** | 700 MB: pass |
+| 5120 x 2880 | 13,300 | 8,000 | 20 to 30%: **fails** | 700 MB: pass |
+
+**At a size that needs more than there's room for,** the oldest go first, and that's just the view that comes back. So I expect it to rise steeply past 8,000.
+
+### GP8, a first look: the start comes 0.7 s later at 1440 x 900
+
+From GP7's first flights, warm, four each, from the launch to the start of the flight:
+
+| | Limit 1 alone | First commit | Second commit |
+| --- | --- | --- | --- |
+| 1440 x 900 | 4.23 s | 4.30 s | **5.01 s** |
+| 3456 x 2160 | 14.95 s | 14.90 s | 14.91 s |
+
+At the large size the start doesn't wait any longer than 15 s, so that row says nothing about the pictures. At the small size it's 0.71 s, and 0.5 is allowed. This machine draws the picture and compresses on the same four cores.
+
+**What I'll do about it, before flying GP8 itself:** make the loader's work on a picture shorter, with the same bytes. Each picture's smaller copies take a power 65,535 times, and a table can do that. The encoder divides some 50 times a block, and most of those can be products.
