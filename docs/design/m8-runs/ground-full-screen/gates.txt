@@ -1,0 +1,46 @@
+23:07:42 pic-3k-01-kjac-final-north: 01-kjac-final-north: settled in 155.7 s draws: 4672 chosen, 4672 drawn, 4960 with the shadows' own; 7244 asked, 7244 different; card: 3975 MB in use, 4630 MB taken; terrain imagery 7245: 2538 MB; terrain node 7716: 301 MB; taa history a 1: 117 MB; taa history b 1: 117 MB; upscaled hdr 1: 117 MB; vfs-ui vello storage target 1: 58 MB; capture 1: 58 MB; capture readback 1: 58 MB; terrain shadow cascades 1: 50 MB; vello.lines_buf 1: 50 MB; vello.segments_buf 1: 50 MB; bloom 1: 39 MB; vello.ptcl_buf 1: 33 MB; gbuffer emissive 1: 29 MB
+23:11:48 pic-3k-02-kjac-final-south: 02-kjac-final-south: settled in 120.8 s draws: 4762 chosen, 4762 drawn, 5030 with the shadows' own; 7257 asked, 7257 different; card: 3977 MB in use, 4764 MB taken; terrain imagery 7258: 2543 MB; terrain node 7652: 299 MB; taa history a 1: 117 MB; taa history b 1: 117 MB; upscaled hdr 1: 117 MB; vfs-ui vello storage target 1: 58 MB; capture 1: 58 MB; capture readback 1: 58 MB; terrain shadow cascades 1: 50 MB; vello.lines_buf 1: 50 MB; vello.segments_buf 1: 50 MB; bloom 1: 39 MB; vello.ptcl_buf 1: 33 MB; gbuffer emissive 1: 29 MB
+23:29:55 pic-2k-01-kjac-final-north: 01-kjac-final-north: settled in 166.4 s draws: 4671 chosen, 4671 drawn, 4960 with the shadows' own; 6957 asked, 6957 different; card: 3875 MB in use, 4630 MB taken; terrain imagery 6958: 2438 MB; terrain node 7704: 301 MB; taa history a 1: 117 MB; taa history b 1: 117 MB; upscaled hdr 1: 117 MB; vfs-ui vello storage target 1: 58 MB; capture 1: 58 MB; capture readback 1: 58 MB; terrain shadow cascades 1: 50 MB; vello.lines_buf 1: 50 MB; vello.segments_buf 1: 50 MB; bloom 1: 39 MB; vello.ptcl_buf 1: 33 MB; gbuffer emissive 1: 29 MB
+23:35:23 pic-2k-02-kjac-final-south: 02-kjac-final-south: settled in 186.1 s draws: 4762 chosen, 4762 drawn, 5030 with the shadows' own; 7114 asked, 7114 different; card: 3928 MB in use, 4496 MB taken; terrain imagery 7115: 2493 MB; terrain node 7656: 299 MB; taa history a 1: 117 MB; taa history b 1: 117 MB; upscaled hdr 1: 117 MB; vfs-ui vello storage target 1: 58 MB; capture 1: 58 MB; capture readback 1: 58 MB; terrain shadow cascades 1: 50 MB; vello.lines_buf 1: 50 MB; vello.segments_buf 1: 50 MB; bloom 1: 39 MB; vello.ptcl_buf 1: 33 MB; gbuffer emissive 1: 29 MB
+23:44:54 pic-3k-03-kbos-final: 03-kbos-final: not settled after 407 s (0 elevation; terrain draws: 4678 chosen, 4678 drawn, 4963 with the shadows' own; 7004 asked, 7004 different; card: 3849 MB in use, 4227 MB taken; terrain imagery 7005: 2454 MB; terrain node 7700: 301 MB; taa history a 1: 117 MB; taa history b 1: 117 MB; upscaled hdr 1: 117 MB; vfs-ui vello storage target 1: 58 MB; capture 1: 58 MB; capture readback 1: 58 MB; vello.segments_buf 1: 50 MB; vello.lines_buf 1: 50 MB; terrain shadow cascades 1: 50 MB; bloom 1: 39 MB; vello.ptcl_buf 1: 33 MB; gbuffer emissive 1: 29 MB
+23:54:05 pic-2k-03-kbos-final: 03-kbos-final: not settled after 400 s (0 elevation; terrain draws: 4678 chosen, 4678 drawn, 4964 with the shadows' own; 6965 asked, 6965 different; card: 3836 MB in use, 4630 MB taken; terrain imagery 6966: 2440 MB; terrain node 7700: 301 MB; taa history a 1: 117 MB; taa history b 1: 117 MB; upscaled hdr 1: 117 MB; vfs-ui vello storage target 1: 58 MB; capture 1: 58 MB; capture readback 1: 58 MB; vello.segments_buf 1: 50 MB; vello.lines_buf 1: 50 MB; terrain shadow cascades 1: 50 MB; bloom 1: 39 MB; vello.ptcl_buf 1: 33 MB; gbuffer emissive 1: 29 MB
+23:56:48 count-3456x2234-01-kjac-final-north: 01-kjac-final-north: settled in 86.0 s draws: 2813 chosen, 2813 drawn, 3069 with the shadows' own; 4331 asked, 4331 different; card: 2479 MB in use, 3019 MB taken; terrain imagery 4332: 1517 MB; terrain node 4844: 189 MB; taa history a 1: 61 MB; taa history b 1: 61 MB; upscaled hdr 1: 61 MB; vello.lines_buf 1: 50 MB; vello.segments_buf 1: 50 MB; terrain shadow cascades 1: 50 MB; vello.ptcl_buf 1: 33 MB; capture 1: 30 MB; vfs-ui vello storage target 1: 30 MB; capture readback 1: 30 MB; vfs-avionics cockpit atlas 1: 22 MB; kjac_trim_sheet 5: 20 MB
+23:58:20 count-3456x2234-02-kjac-final-south: 02-kjac-final-south: settled in 47.5 s draws: 2812 chosen, 2812 drawn, 3045 with the shadows' own; 4549 asked, 4549 different; card: 2556 MB in use, 3019 MB taken; terrain imagery 4550: 1594 MB; terrain node 4856: 189 MB; taa history a 1: 61 MB; taa history b 1: 61 MB; upscaled hdr 1: 61 MB; vello.lines_buf 1: 50 MB; vello.segments_buf 1: 50 MB; terrain shadow cascades 1: 50 MB; vello.ptcl_buf 1: 33 MB; capture 1: 30 MB; vfs-ui vello storage target 1: 30 MB; capture readback 1: 30 MB; vfs-avionics cockpit atlas 1: 22 MB; kjac_trim_sheet 5: 20 MB
+00:00:31 count-3840x2160-01-kjac-final-north: 01-kjac-final-north: settled in 57.4 s draws: 2933 chosen, 2933 drawn, 3161 with the shadows' own; 4622 asked, 4622 different; card: 2618 MB in use, 3154 MB taken; terrain imagery 4623: 1619 MB; terrain node 5020: 196 MB; taa history a 1: 66 MB; taa history b 1: 66 MB; upscaled hdr 1: 66 MB; vello.segments_buf 1: 50 MB; vello.lines_buf 1: 50 MB; terrain shadow cascades 1: 50 MB; vello.ptcl_buf 1: 33 MB; vfs-ui vello storage target 1: 33 MB; capture 1: 33 MB; capture readback 1: 33 MB; vfs-avionics cockpit atlas 1: 22 MB; bloom 1: 22 MB
+00:03:06 count-3840x2160-02-kjac-final-south: 02-kjac-final-south: settled in 69.7 s draws: 2949 chosen, 2949 drawn, 3174 with the shadows' own; 4471 asked, 4471 different; card: 2564 MB in use, 3154 MB taken; terrain imagery 4472: 1566 MB; terrain node 4996: 195 MB; taa history a 1: 66 MB; taa history b 1: 66 MB; upscaled hdr 1: 66 MB; vello.segments_buf 1: 50 MB; vello.lines_buf 1: 50 MB; terrain shadow cascades 1: 50 MB; vello.ptcl_buf 1: 33 MB; vfs-ui vello storage target 1: 33 MB; capture 1: 33 MB; capture readback 1: 33 MB; vfs-avionics cockpit atlas 1: 22 MB; bloom 1: 22 MB
+00:07:07 count-4480x2520-01-kjac-final-north: 01-kjac-final-north: settled in 114.7 s draws: 3795 chosen, 3795 drawn, 4048 with the shadows' own; 5737 asked, 5737 different; card: 3214 MB in use, 3959 MB taken; terrain imagery 5738: 2010 MB; terrain node 6308: 246 MB; taa history a 1: 90 MB; taa history b 1: 90 MB; upscaled hdr 1: 90 MB; vello.lines_buf 1: 50 MB; vello.segments_buf 1: 50 MB; terrain shadow cascades 1: 50 MB; capture 1: 45 MB; capture readback 1: 45 MB; vfs-ui vello storage target 1: 45 MB; vello.ptcl_buf 1: 33 MB; bloom 1: 30 MB; lit frame copy 1: 22 MB
+00:10:18 count-4480x2520-02-kjac-final-south: 02-kjac-final-south: settled in 105.3 s draws: 3797 chosen, 3797 drawn, 4037 with the shadows' own; 5690 asked, 5690 different; card: 3197 MB in use, 3825 MB taken; terrain imagery 5691: 1994 MB; terrain node 6296: 246 MB; taa history a 1: 90 MB; taa history b 1: 90 MB; upscaled hdr 1: 90 MB; vello.lines_buf 1: 50 MB; vello.segments_buf 1: 50 MB; terrain shadow cascades 1: 50 MB; capture 1: 45 MB; capture readback 1: 45 MB; vfs-ui vello storage target 1: 45 MB; vello.ptcl_buf 1: 33 MB; bloom 1: 30 MB; lit frame copy 1: 22 MB
+00:14:20 fs-spin-5k exit 0, cache 1897 MB
+part one of the gates done, spin: 55877 asked, 26742 different
+00:16:22 fs-small-1-2 exit 0, cache 1897 MB
+  fs-small-1-2: 4305 asked, 3748 different
+00:18:22 fs-small-2-3 exit 0, cache 1897 MB
+  fs-small-2-3: 4290 asked, 3732 different
+00:20:24 fs-small-3-3 exit 0, cache 1897 MB
+  fs-small-3-3: 4315 asked, 3756 different
+00:22:26 fs-small-4-2 exit 0, cache 1897 MB
+  fs-small-4-2: 4328 asked, 3769 different
+00:24:26 fs-small-5-2 exit 0, cache 1897 MB
+  fs-small-5-2: 4301 asked, 3745 different
+00:26:26 fs-small-6-3 exit 0, cache 1897 MB
+  fs-small-6-3: 4292 asked, 3735 different
+00:28:26 fs-small-7-3 exit 0, cache 1897 MB
+  fs-small-7-3: 4291 asked, 3733 different
+00:30:26 fs-small-8-2 exit 0, cache 1897 MB
+  fs-small-8-2: 4304 asked, 3746 different
+00:32:48 fs-big-1-2 exit 0, cache 1897 MB
+  fs-big-1-2: 16123 asked, 13085 different
+00:35:11 fs-big-2-3 exit 0, cache 1897 MB
+  fs-big-2-3: 16145 asked, 13106 different
+00:37:33 fs-big-3-3 exit 0, cache 1897 MB
+  fs-big-3-3: 16150 asked, 13098 different
+00:39:56 fs-big-4-2 exit 0, cache 1897 MB
+  fs-big-4-2: 16130 asked, 13089 different
+00:42:19 fs-big-5-2 exit 0, cache 1897 MB
+  fs-big-5-2: 16124 asked, 13088 different
+00:44:42 fs-big-6-3 exit 0, cache 1897 MB
+  fs-big-6-3: 16137 asked, 13103 different
+00:47:05 fs-big-7-3 exit 0, cache 1897 MB
+  fs-big-7-3: 16134 asked, 13098 different
+00:49:28 fs-big-8-2 exit 0, cache 1897 MB
+  fs-big-8-2: 16159 asked, 13113 different

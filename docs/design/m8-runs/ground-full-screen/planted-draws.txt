@@ -1,0 +1,6 @@
+none: passes 
+1 the binding isn't made anew: ['every_draw_fits_however_little_room_there_was'] ['wgpu error: Validation Error']
+2 room for the camera's pieces only: ['every_draw_fits_however_little_room_there_was'] ['wgpu error: Validation Error']
+3 one doubling only: ['every_draw_fits_however_little_room_there_was'] ['assertion `left == right` failed']
+4 it grows after the writing: ['every_draw_fits_however_little_room_there_was'] ['wgpu error: Validation Error']
+5 the list is cut at the room, as before: ['every_draw_fits_however_little_room_there_was'] ['wgpu error: Validation Error']
