@@ -1,6 +1,6 @@
 # Jackson Hole's own buildings, put on their ground by another thread
 
-28 December 2026, Claude2. **Plan. No code yet.** **Approved by the lead, 28 December, 21:46 UTC,** to be coded after the full screen's limits, with two additions: KP2 also covers a result that comes back after the flight was restarted at the same airport, and at a quit while the thread is out the app closes at once. The lead asked for it after `m8-first-minutes.md`, row 2. Two rules came with it: the result may come late, but never for ground that has changed since. And no coarser sampling, since that moves buildings.
+28 December 2026, Claude2. **Plan, approved by the lead (21:46 UTC) with two additions, marked below. Being coded; it lands after the ground's limits (`m8-ground-full-screen.md`).** The lead asked for it after `m8-first-minutes.md`, row 2. Two rules came with it: the result may come late, but never for ground that has changed since. And no coarser sampling, since that moves buildings.
 
 **What a player gets:** no pause of a tenth of a second when ground arrives under the airport. Nothing looks different.
 
@@ -31,6 +31,8 @@ Other airports have a few small fixtures. All of an airport's take up to 8 ms, o
 5. **Where a caller says "now", it's done in that frame as today:** the captures, and the fixtures of other airports in their start frame.
 6. **If the airport changes, a result that's still out is dropped** when it comes. If the thread fails, the log says so, and the buildings stay where they are until the ground changes again.
 
+7. **A quit doesn't wait for the thread** (the lead's): if it's out, the app closes at once.
+
 **`content_over` stays as it is.** It also counts coarse tiles, which often change nothing here. That costs the other thread some work and the player nothing.
 
 ## What could go wrong
@@ -47,11 +49,12 @@ Other airports have a few small fixtures. All of an airport's take up to 8 ms, o
 | | What | Good if |
 | --- | --- | --- |
 | **KP1** | The seats from the thread against `place_kit` in the same frame, on the test suite's Jackson Hole ground | not one bit differs |
-| **KP2** | A test holds the thread, changes the ground, and lets it go. The same with the airport changed | the old result is never seen, and the buildings end on the new ground |
+| **KP2** | A test holds the thread, changes the ground, and lets it go. The same with the airport changed. **The lead's: the same with the flight started again at the same airport** | the old result is never seen, and the buildings end on the new ground |
 | **KP3** | The timing build, Jackson Hole cold and warm, two flights each | "standing on the ground" is under 1 ms in every frame. The middle frame of the seconds round each placement is no more than 1 ms longer |
 | **KP4** | The same flights | the release at most 0.5 s later. In the first frame after it all seven stand, on the ground as it is then |
 | **KP5** | The captures of the airport, and the captured flight | the same bytes as before |
 | **KP6** | A test in which the thread fails | the app goes on, the log has one line, and the next change places them |
+| **KP7** (the lead's) | A test that closes the buildings while the thread is held | it returns at once |
 
 **Planted bugs, each caught by a test:**
 1. The result is taken without looking at the ground again.

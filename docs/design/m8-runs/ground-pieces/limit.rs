@@ -86,12 +86,21 @@ mod window_size {
             let old = std::env::var("COUNT_OLD").is_ok();
             let rule = var("COUNT_BUDGET");
             let mut budget: usize = rule.parse().unwrap_or(4000);
-            let (mut held, mut lowest, mut highest, mut going) = (0_usize, usize::MAX, 0, Vec::new());
+            let (mut lowest, mut highest, mut going) = (usize::MAX, 0, Vec::new());
+            let rate: u32 = std::env::var("COUNT_RATE").map_or(60, |v| v.parse().unwrap());
+            let mut clock = std::time::Instant::now();
+            let mut follows = room::Room::new(4_000..=12_000, clock);
             let (mut made, mut falls, mut waits, mut most_waits) = (0, 0, 0, 0);
             let mut replaced: HashSet<TileKey> = HashSet::new();
-            for (part, frames) in [("settling", 420), ("looking to the side and back", 600), ("120 frames at the sky, then 180 at the ground, twice", 600)] {
+            for (part, frames) in [("settling", 420), ("looking to the side and back", 600), ("120 frames at the sky, then 180 at the ground, twice", 600), ("flying on for a minute at 120 kt", 3600)] {
                 (made, falls, waits, most_waits) = (0, 0, 0, 0);
                 let mut most = Most::default();
+                let mut print = 0xcbf2_9ce4_8422_2325_u64;
+                let mut note = |what: u64, key: TileKey| {
+                    for v in [what, u64::from(key.z), u64::from(key.x), u64::from(key.y)] {
+                        print = (print ^ v).wrapping_mul(0x100_0000_01b3);
+                    }
+                };
                 let mut time = Vec::new();
                 for i in 0..frames {
                     stand.frame += 1;
@@ -100,14 +109,16 @@ mod window_size {
                     let turned = match (part, step) {
                         ("settling", _) | (_, 45..) => 0,
                         ("120 frames at the sky, then 180 at the ground, twice", _) => 0,
+                        ("flying on for a minute at 120 kt", _) => 0,
                         (_, 0..15) => 2 * (step + 1),
                         (_, 15..30) => 30,
                         _ => 30 - 2 * (step - 29),
                     };
                     let flown = 300;
                     let (heading, flown) = ((40.0 + 2.0 * f64::from(turned)) * DEG, f64::from(flown));
-                    let lat = lat0 + 40.0 * flown * 0.7 / 6_370_000.0;
-                    let lon = lon0 + 40.0 * flown * 0.7 / (6_370_000.0 * lat0.cos());
+                    let on = if part.starts_with("flying") { 61.7 / 60.0 * f64::from(i) } else { 0.0 };
+                    let lat = lat0 + (40.0 * flown * 0.7 + on * 0.766) / 6_370_000.0;
+                    let lon = lon0 + (40.0 * flown * 0.7 + on * 0.643) / (6_370_000.0 * lat0.cos());
                     let here = surface.sample_height(lat, lon).height_ellipsoid;
                     let eye = DVec3::from(to_ecef(lat, lon, (here + 3.0).max(ground + 3.0 * (1.0 + flown))));
                     let [north, east, down] = ned_basis(lat, lon).map(DVec3::from_array);
@@ -165,10 +176,15 @@ mod window_size {
                     most.used = most.used.max(used);
                     let mut builds: Vec<(TileKey, f64)> = chosen.builds.iter().chain(&chosen.beside).copied().collect();
                     builds.sort_by(|a, b| b.1.total_cmp(&a.1));
+                    // As the game counts them: before this frame's building.
+                    let now = stand.built.values().filter(|(used, ..)| used.get() == frame).count();
                     let mut room = 12;
                     for key in builds.iter().map(|(key, _)| *key).chain(wants) {
                         if room == 0 {
                             break;
+                        }
+                        if !stand.built.contains_key(&key) {
+                            note(frame * 2, key);
                         }
                         stand.built.entry(key).or_insert_with(|| {
                             (room, made) = (room - 1, made + 1);
@@ -181,10 +197,9 @@ mod window_size {
                     if old {
                         drawn_last.extend(drawn.keys().chain(&extras).map(|key| (*key, frame)));
                     }
-                    let now = stand.built.values().filter(|(used, ..)| used.get() == frame).count();
                     if rule == "follow" {
-                        held = now.max(held.saturating_sub(2));
-                        budget = (2 * held).clamp(4_000, 12_000);
+                        clock += std::time::Duration::from_secs(1) / rate;
+                        budget = follows.next(now, clock);
                     }
                     (lowest, highest) = (lowest.min(budget), highest.max(budget));
                     let before = stand.built.len();
@@ -201,6 +216,7 @@ mod window_size {
                         }
                     } else if excess > 0 {
                         for key in let_go(stand.built.iter().map(|(key, (used, ..))| (*key, used.get())), frame, excess) {
+                            note(frame * 2 + 1, key);
                             stand.built.remove(&key);
                         }
                     }
@@ -212,7 +228,7 @@ mod window_size {
                 going.sort_by(f64::total_cmp);
                 let let_go = going.get(going.len() / 2).map_or(0.0, |v| *v);
                 println!(
-                    "{size}, limit {rule}, {part}: {made} built, {waits} of {frames} frames waiting, {most_waits} pieces at most, {falls} falls; limit {lowest} to {highest}, {} kept ({} MB); letting go in {} frames, {let_go:.2} ms in the middle, {:.2} at worst",
+                    "{size}, limit {rule}, {part}: {made} built, {waits} of {frames} frames waiting, {most_waits} pieces at most, {falls} falls; limit {lowest} to {highest}, {} kept ({} MB); letting go in {} frames, {let_go:.2} ms in the middle, {:.2} at worst; print {print:016x}",
                     most.built, most.built * 39 / 1000, going.len(), going.last().map_or(0.0, |v| *v)
                 );
                 (lowest, highest) = (usize::MAX, 0);

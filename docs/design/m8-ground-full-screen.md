@@ -59,6 +59,42 @@ At 5120 x 2880 the frame gets longer, since half as many pieces again are drawn.
 
 **The lead, 28 December, 21:46 UTC: approved,** with these additions. FS5 at 3456 x 2160 is held against the 8,192 build if the old one cuts shadows' pieces there. FS2 also at 3456 x 2234 and 4480 x 2520, and once turning on the spot at 5120 x 2880. The shadows' share is printed at each size. One line in the log when the room grows. No upper limit is right. Limits 2 and 3 get one plan together, after this.
 
+## As run, 28 and 29 December
+
+All with the stand-in's pictures. The build with the change is held against one with a fixed limit: 8,192 where the old limit cuts, 3,072 at the small size.
+
+| | Result |
+| --- | --- |
+| **FS1** | **Pass.** All three pictures at 5120 x 2880 are the same bytes. The first tries, at 22:30, weren't settled and count for nothing |
+| **FS2** | **Pass.** Every chosen piece is drawn, at each size and in the turn (277 frames looked at). The table is below |
+| **FS3** | **Pass.** All eleven pictures are the same bytes |
+| **FS4** | **Pass,** the test `every_draw_fits_however_little_room_there_was` |
+| **FS5**, 3456 x 2160 | **Pass.** Standing 0.47 ± 1.09 ms shorter, taking off 2.40 ± 1.03 shorter |
+| **FS5**, 1440 x 900 | **Not passed as worded.** Standing 0.01 ± 0.41 ms longer. **Taking off 0.50 ± 0.74 longer, and 0.3 is allowed.** The four pairs: 1.42, 1.47, -1.67, 0.79. The list of pieces, all that this commit changes there, takes 0.01 ms longer |
+| **FS6** | **Pass.** The ground's own time in the frame that grows is 46.8 ms, and 45.7 in the one before |
+
+**The second set for FS5 at 1440 x 900** (declared at 00:52 UTC, before it was flown: four more pairs, the same measure, given alone and with the first four). **Not passed either, and it can't be told from noise:**
+
+| Longer by, ms | The whole frame, standing | Taking off | The ground's part, standing | Taking off |
+| --- | --- | --- | --- | --- |
+| The second four pairs | 0.44 ± 0.41 | 0.44 ± 0.66 | 0.39 ± 0.26 | 0.30 ± 0.34 |
+| All eight | 0.22 ± 0.28 | 0.47 ± 0.46 | 0.25 ± 0.14 | 0.25 ± 0.17 |
+
+- **The limit is 0.3 ms, and the same build differs from itself by more from flight to flight.** So this machine can't judge that gate with eight pairs.
+- **What rises is not what the change touches.** Of the ground's part, choosing the pieces and the shadows' pieces take longer, most of it in one pair of the eight. The change has no line in the first, and takes a comparison out of the second. What it does touch, the list and sending it, is within 0.01 ms.
+- As worded it isn't passed, and it stays recorded so. The lead decides whether it holds the commit up.
+
+| Window | Chosen, and drawn | With the shadows' own | Their share |
+| --- | --- | --- | --- |
+| 3456 x 2234, to 01 and to 19 | 2,813 and 2,812 | 3,069 and 3,045 | 9% and 8% |
+| 3840 x 2160 | 2,933 and 2,949 | 3,161 and 3,174 | 8% |
+| 4480 x 2520 | 3,795 and 3,797 | 4,048 and 4,037 | 7% and 6% |
+| 5120 x 2880 | 4,672 and 4,762 | 4,960 and 5,030 | 6% |
+| 5120 x 2880, Boston | 4,678 | 4,963 | 6% |
+| 5120 x 2880, turning on the spot | 4,706 at most | 5,028 | 7% |
+
+**So the shadows' own are far from a third more.** And the 16-inch MacBook Pro, which I had 4% under the limit, is just inside it, by 3 pieces: 3,069 of 3,072. At 3840 x 2160 the old limit is passed by 89 to 102, all of them shadows' pieces.
+
 ## Limit 3: the pictures
 
 **Measured at 3456 x 2160, standing at Jackson Hole with everything loaded:** the build before the flash's mend loads some 290 pictures a second, all of the 44 s that it stands. The two mended builds do the same for 24 s, and then stop. At 1440 x 900 it's none. None of them is asked for the first time, so they are the same ones, thrown out and loaded again. In the picture run at 5120 x 2880 the view never came to rest in 3 minutes, with 778 of them on their way.
@@ -89,3 +125,6 @@ So it's **some 750,000 requests counted, and perhaps over a million, in one day.
 ## Order
 
 The lead's: limit 1, then limit 3 in two commits (`m8-ground-pictures.md`), then limit 2 (`m8-ground-pieces.md`), then the kept bounds, then Jackson Hole's buildings (`m8-kit-off-the-main-thread.md`).
+
+**The lead, 29 December, 02:22 UTC: FS5 at 1440 x 900 failed as worded, and it's accepted.** It doesn't hold the commit up. What the change touches is within 0.01 ms, the part that rises holds none of its lines, and eight pairs can't tell 0.47 ± 0.46 from the 0.3 allowed.
+
