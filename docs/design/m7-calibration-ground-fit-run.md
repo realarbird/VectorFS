@@ -386,4 +386,4 @@ Outputs: `m7-calibration-runs/39-the-mended-bound/`. The change is one number in
 
 ## Run 40, the real ground fit, started again
 
-Started at about 04:27 UTC, 29 December, on `b73f6f04`. Its output goes into `m7-calibration-runs/40-the-real-ground-fit-again.txt` and is committed before it's read. The predictions are the ones above.
+Started at 04:26 UTC, 29 December, on `b73f6f04`. Its output goes into `m7-calibration-runs/40-the-real-ground-fit-again.txt` and is committed before it's read. The predictions are the ones above.
