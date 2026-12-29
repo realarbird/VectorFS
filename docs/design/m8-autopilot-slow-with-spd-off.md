@@ -191,10 +191,10 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 | | Law 2 | Law 3 |
 | --- | --- | --- |
 | **SPD on,** in light turbulence, the flaps going out as it begins: both weights, four seeds | All 8 to 200 ft, slowest 55.8 kt, at most 0.12 dots off the slope | The same, to every digit printed. The guard works in 2 of the 8, for 2 and 3 s |
-| **SPD off** once it's on the slope, with 0, 0.1 and 0.2 of the throttle, still air until then: both weights, one seed | **Lets go in all 6,** at 50 to 52 kt, some 1,200 ft up and 0.2 dots under the slope | **Stays on in all 6,** never under 56.2 kt, **but it sinks 5.6 to 6.5 dots under the slope.** It comes to 200 ft over the runway's height 2 to 3 NM short of it, and there it lets go as on any approach |
+| **SPD off** once it's on the slope, with 0, 0.1 and 0.2 of the throttle, in light turbulence after a minute in still air: both weights, one seed | **Lets go in all 6,** at 50 to 52 kt, some 1,200 ft up and 0.1 to 0.2 dots under the slope | **Stays on in all 6,** never under 56.2 kt, **but it sinks 5.6 to 6.5 dots under the slope.** It comes to 200 ft over the runway's height 2 to 3 NM short of it, and there it lets go as on any approach |
 
 - **So with SPD off and too little power an approach ends another way on law 3.** Law 2 gives the airplane back slow and high. Law 3 keeps it flying and gives up the slope for it, all the way down.
-- **The player sees LOW SPD.** The sign's own test closes the throttle on the slope, and it's lit 0.2 dots under it, 822 ft over the runway at 68 kt. The needle runs to its stop as well.
+- **The player sees LOW SPD.** The sign's own test closes the throttle on the slope, and it's lit 0.2 dots under it, 822 ft over the runway at 68 kt. The slope's needle shows it too.
 - **I haven't changed the law for this.** It does what the plan says: the airspeed comes before the climb or the slope. But the plan never named the slope, so the lead and Antigravity should know it before they approve.
 
 **SO11 fails as worded, in one flight of the altitude hold's second gate, AH2.** Every other gate comes out on law 3 as on law 2: the same flights fail, and no figure differs by more than 0.14 kt, 0.11 ft or 0.01 ft/min. (`so11-law2.txt` and `so11-law3.txt`. In both the flown law is printed as "law 2", since the test names it so.)
