@@ -1,0 +1,380 @@
+test strips::altitude_hold::ah2_it_holds_as_the_speed_changes ... AH2 trainer ((70.0, 0.0), 20.0)
+    law 2: off ft 0.77 of 20.00; swing ft 0.12 of 1.00; swing ° 0.00 of 0.05
+    law 1: off ft 248.18 of 20.00; swing ft 0.19 of 1.00; swing ° 0.00 of 0.05
+AH2 trainer ((70.0, 0.0), -20.0)
+    law 2: off ft 6.02 of 20.00; swing ft 0.29 of 2.38; swing ° 0.02 of 0.08
+    law 1: the autopilot let go after 50.8 s at 55.4 kt
+AH2 trainer ((90.0, 0.0), 20.0)
+    law 2: off ft 0.64 of 20.00; swing ft 0.06 of 1.00; swing ° 0.00 of 0.05
+    law 1: off ft 152.21 of 20.00; swing ft 0.18 of 1.00; swing ° 0.00 of 0.05
+AH2 trainer ((90.0, 0.0), -20.0)
+    law 2: off ft 8.10 of 20.00; swing ft 0.50 of 3.15; swing ° 0.01 of 0.09
+    law 1: off ft 196.77 of 20.00; swing ft 0.20 of 2.22; swing ° 0.00 of 0.06
+AH2 trainer ((110.0, 0.0), 20.0)
+    law 2: off ft 0.93 of 20.00; swing ft 0.09 of 1.00; swing ° 0.00 of 0.05
+    law 1: off ft 102.35 of 20.00; swing ft 1.40 of 3.66; swing ° 0.02 of 0.05
+AH2 trainer ((110.0, 0.0), -20.0)
+    law 2: off ft 3.98 of 20.00; swing ft 0.36 of 1.50; swing ° 0.00 of 0.05
+    law 1: off ft 126.51 of 20.00; swing ft 0.29 of 1.09; swing ° 0.00 of 0.05
+AH2 trainer ((70.0, 2438.4), 20.0)
+    law 2: off ft 2.25 of 20.00; swing ft 0.37 of 1.10; swing ° 0.02 of 0.05
+    law 1: off ft 279.33 of 20.00; swing ft 0.49 of 1.46; swing ° 0.00 of 0.05
+AH2 trainer ((70.0, 2438.4), -20.0)
+    law 2: off ft 9.64 of 20.00; swing ft 0.70 of 3.45; swing ° 0.05 of 0.09
+    law 1: the autopilot let go after 56.7 s at 53.7 kt
+AH2 trainer ((90.0, 2438.4), 20.0)
+    law 2: off ft 3.31 of 20.00; swing ft 0.33 of 1.23; swing ° 0.01 of 0.05
+    law 1: off ft 157.12 of 20.00; swing ft 5.71 of 9.43; swing ° 0.07 of 0.11
+AH2 trainer ((90.0, 2438.4), -20.0)
+    law 2: off ft 16.01 of 20.00; swing ft 1.20 of 5.70; swing ° 0.05 of 0.12
+    law 1: off ft 225.09 of 20.00; swing ft 0.53 of 4.48; swing ° 0.03 of 0.13
+AH2 trainer ((110.0, 2438.4), 20.0)
+    law 2: off ft 0.11 of 20.00; swing ft 0.01 of 1.00; swing ° 0.00 of 0.05
+    law 1: off ft 4.48 of 20.00; swing ft 0.16 of 1.00; swing ° 0.00 of 0.05
+AH2 trainer ((110.0, 2438.4), -20.0)
+    law 2: off ft 7.52 of 20.00; swing ft 0.69 of 2.75; swing ° 0.01 of 0.05
+    law 1: off ft 144.01 of 20.00; swing ft 0.45 of 1.83; swing ° 0.00 of 0.05
+AH2 strips ((70.0, 0.0), 20.0)
+    law 2: off ft 3.08 of 20.00; swing ft 0.43 of 1.00; swing ° 0.01 of 0.05
+    law 1: off ft 251.04 of 20.00; swing ft 0.06 of 1.00; swing ° 0.00 of 0.05
+AH2 strips ((70.0, 0.0), -20.0)
+    law 2: off ft 5.44 of 20.00; swing ft 0.30 of 2.11; swing ° 0.01 of 0.06
+    law 1: the autopilot let go after 56.8 s at 57.0 kt
+AH2 strips ((90.0, 0.0), 20.0)
+    law 2: off ft 0.40 of 20.00; swing ft 0.06 of 1.00; swing ° 0.00 of 0.05
+    law 1: off ft 163.21 of 20.00; swing ft 0.12 of 1.00; swing ° 0.00 of 0.05
+AH2 strips ((90.0, 0.0), -20.0)
+    law 2: off ft 9.05 of 20.00; swing ft 0.50 of 3.47; swing ° 0.02 of 0.11
+    law 1: off ft 198.34 of 20.00; swing ft 0.38 of 2.23; swing ° 0.02 of 0.09
+AH2 strips ((110.0, 0.0), 20.0)
+    law 2: off ft 0.39 of 20.00; swing ft 0.04 of 1.00; swing ° 0.00 of 0.05
+    law 1: off ft 101.16 of 20.00; swing ft 0.12 of 1.00; swing ° 0.00 of 0.05
+AH2 strips ((110.0, 0.0), -20.0)
+    law 2: off ft 4.10 of 20.00; swing ft 0.37 of 1.54; swing ° 0.00 of 0.05
+    law 1: off ft 134.98 of 20.00; swing ft 0.26 of 1.00; swing ° 0.00 of 0.05
+AH2 strips ((70.0, 2438.4), 20.0)
+    law 2: off ft 7.79 of 20.00; swing ft 0.84 of 2.51; swing ° 0.00 of 0.06
+    law 1: off ft 283.06 of 20.00; swing ft 0.77 of 1.00; swing ° 0.02 of 0.05
+AH2 strips ((70.0, 2438.4), -20.0) FAILS
+    law 2: off ft 8.69 of 20.00; swing ft 1.03 of 2.74; swing ° 0.07 of 0.06
+    law 1: the autopilot let go after 63.8 s at 55.7 kt
+AH2 strips ((90.0, 2438.4), 20.0)
+    law 2: off ft 1.35 of 20.00; swing ft 0.05 of 1.00; swing ° 0.00 of 0.05
+    law 1: off ft 183.88 of 20.00; swing ft 0.29 of 1.00; swing ° 0.00 of 0.05
+AH2 strips ((90.0, 2438.4), -20.0)
+    law 2: off ft 17.98 of 20.00; swing ft 1.16 of 6.22; swing ° 0.06 of 0.15
+    law 1: off ft 229.65 of 20.00; swing ft 2.26 of 6.65; swing ° 0.08 of 0.23
+AH2 strips ((110.0, 2438.4), 20.0)
+    law 2: off ft 1.97 of 20.00; swing ft 0.07 of 1.00; swing ° 0.00 of 0.05
+    law 1: off ft 113.11 of 20.00; swing ft 2.53 of 5.83; swing ° 0.03 of 0.06
+AH2 strips ((110.0, 2438.4), -20.0)
+    law 2: off ft 9.02 of 20.00; swing ft 0.74 of 3.29; swing ° 0.01 of 0.05
+    law 1: off ft 153.21 of 20.00; swing ft 0.40 of 1.27; swing ° 0.00 of 0.05
+AH2: 24 flights, 1 fail, 0 let go on both laws
+thread 'strips::altitude_hold::ah2_it_holds_as_the_speed_changes' (12458) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:206:5:
+[
+    "strips ((70.0, 2438.4), -20.0)",
+]
+FAILED
+test strips::altitude_hold::ah3_a_climb_and_a_descent ... AH3 (start, way, speed held) trainer ((70.0, 0.0), 1.0, true)
+    law 2: rate ft/min 4.21 of 50.00; past ft -0.35 of 50.00; settled ft 3.86 of 20.00; swing ft 0.40 of 1.35; swing ° 0.01 of 0.05
+    law 1: rate ft/min 12.38 of 50.00; past ft 0.52 of 50.00; settled ft 1.71 of 20.00; swing ft 0.13 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((70.0, 0.0), -1.0, true)
+    law 2: rate ft/min 8.42 of 50.00; past ft -0.32 of 50.00; settled ft 3.77 of 20.00; swing ft 0.20 of 1.53; swing ° 0.01 of 0.05
+    law 1: rate ft/min 6.33 of 50.00; past ft -0.40 of 50.00; settled ft 2.37 of 20.00; swing ft 0.08 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 0.0), 1.0, true)
+    law 2: rate ft/min 4.69 of 50.00; past ft -0.22 of 50.00; settled ft 3.32 of 20.00; swing ft 0.31 of 1.24; swing ° 0.00 of 0.05
+    law 1: rate ft/min 1.75 of 50.00; past ft 0.39 of 50.00; settled ft 1.59 of 20.00; swing ft 0.19 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 0.0), -1.0, true)
+    law 2: rate ft/min 7.41 of 50.00; past ft -0.23 of 50.00; settled ft 3.33 of 20.00; swing ft 0.31 of 1.24; swing ° 0.00 of 0.05
+    law 1: rate ft/min 0.15 of 50.00; past ft -0.44 of 50.00; settled ft 2.28 of 20.00; swing ft 0.15 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 0.0), 1.0, false) FAILS
+    law 2: never came near, ft to go 362.38 of 0.00
+    law 1: never came near, ft to go 395.11 of 0.00
+AH3 (start, way, speed held) trainer ((90.0, 0.0), -1.0, false)
+    law 2: rate ft/min 3.91 of 50.00; past ft 2.98 of 50.00; settled ft 2.98 of 20.00; swing ft 0.53 of 1.00; swing ° 0.07 of 0.16
+    law 1: rate ft/min 297.87 of 50.00; past ft -41.31 of 50.00; settled ft 64.48 of 20.00; swing ft 4.63 of 6.95; swing ° 0.08 of 0.11
+AH3 (start, way, speed held) trainer ((110.0, 0.0), 1.0, true)
+    law 2: rate ft/min 0.19, not judged; past ft -0.21 of 50.00; settled ft 3.21 of 20.00; swing ft 0.31 of 1.19; swing ° 0.00 of 0.05
+    law 1: rate ft/min 3.27, not judged; past ft 0.37 of 50.00; settled ft 1.90 of 20.00; swing ft 0.23 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((110.0, 0.0), -1.0, true)
+    law 2: rate ft/min 7.25 of 50.00; past ft -0.22 of 50.00; settled ft 3.21 of 20.00; swing ft 0.31 of 1.19; swing ° 0.00 of 0.05
+    law 1: rate ft/min 1.65 of 50.00; past ft -0.54 of 50.00; settled ft 2.61 of 20.00; swing ft 0.18 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((110.0, 0.0), 1.0, false)
+    law 2: rate ft/min 39.02 of 50.00; past ft 13.74 of 50.00; settled ft 12.12 of 20.00; swing ft 1.86 of 2.96; swing ° 0.05 of 0.23
+    law 1: rate ft/min 262.82 of 50.00; past ft -23.19 of 50.00; settled ft 44.66 of 20.00; swing ft 3.93 of 6.81; swing ° 0.06 of 0.11
+AH3 (start, way, speed held) trainer ((110.0, 0.0), -1.0, false)
+    law 2: rate ft/min 5.38 of 50.00; past ft 0.60 of 50.00; settled ft 0.60 of 20.00; swing ft 0.12 of 1.00; swing ° 0.02 of 0.06
+    law 1: rate ft/min 187.49 of 50.00; past ft -17.84 of 50.00; settled ft 32.37 of 20.00; swing ft 2.48 of 4.79; swing ° 0.04 of 0.07
+AH3 (start, way, speed held) trainer ((70.0, 2438.4), 1.0, true)
+    law 2: rate ft/min 125.46, not judged; past ft -0.70 of 50.00; settled ft 5.10 of 20.00; swing ft 0.81 of 1.39; swing ° 0.01 of 0.05
+    law 1: rate ft/min 121.98, not judged; past ft 0.72 of 50.00; settled ft 2.97 of 20.00; swing ft 0.54 of 1.30; swing ° 0.01 of 0.05
+AH3 (start, way, speed held) trainer ((70.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 12.10 of 50.00; past ft 0.92 of 50.00; settled ft 3.49 of 20.00; swing ft 0.95 of 1.25; swing ° 0.05 of 0.12
+    law 1: rate ft/min 4.44 of 50.00; past ft -0.27 of 50.00; settled ft 3.28 of 20.00; swing ft 0.09 of 1.46; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 2438.4), 1.0, true)
+    law 2: rate ft/min 152.46, not judged; past ft -0.38 of 50.00; settled ft 4.78 of 20.00; swing ft 0.46 of 1.74; swing ° 0.00 of 0.05
+    law 1: rate ft/min 159.21, not judged; past ft 0.52 of 50.00; settled ft 2.07 of 20.00; swing ft 0.25 of 1.04; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 8.48 of 50.00; past ft -0.24 of 50.00; settled ft 3.26 of 20.00; swing ft 0.33 of 1.18; swing ° 0.01 of 0.05
+    law 1: rate ft/min 1.30 of 50.00; past ft -0.54 of 50.00; settled ft 2.30 of 20.00; swing ft 0.11 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((90.0, 2438.4), 1.0, false) FAILS
+    law 2: never came near, ft to go 425.81 of 0.00
+    law 1: never came near, ft to go 442.91 of 0.00
+AH3 (start, way, speed held) trainer ((90.0, 2438.4), -1.0, false)
+    law 2: rate ft/min 2.12 of 50.00; past ft 3.01 of 50.00; settled ft 3.01 of 20.00; swing ft 0.49 of 1.00; swing ° 0.07 of 0.15
+    law 1: rate ft/min 317.09 of 50.00; past ft -55.71 of 50.00; settled ft 77.20 of 20.00; swing ft 4.35 of 6.40; swing ° 0.06 of 0.09
+AH3 (start, way, speed held) trainer ((110.0, 2438.4), 1.0, true)
+    law 2: never came near, ft to go 292.56, not judged
+    law 1: never came near, ft to go 397.93, not judged
+AH3 (start, way, speed held) trainer ((110.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 7.45 of 50.00; past ft -0.23 of 50.00; settled ft 3.20 of 20.00; swing ft 0.32 of 1.17; swing ° 0.00 of 0.05
+    law 1: rate ft/min 2.30 of 50.00; past ft -0.67 of 50.00; settled ft 2.58 of 20.00; swing ft 0.15 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) trainer ((110.0, 2438.4), 1.0, false)
+    law 2: rate ft/min 23.72 of 50.00; past ft 8.16 of 50.00; settled ft 7.89 of 20.00; swing ft 1.28 of 1.55; swing ° 0.06 of 0.18
+    law 1: rate ft/min 261.64 of 50.00; past ft -26.85 of 50.00; settled ft 48.24 of 20.00; swing ft 3.98 of 6.72; swing ° 0.06 of 0.10
+AH3 (start, way, speed held) trainer ((110.0, 2438.4), -1.0, false)
+    law 2: rate ft/min 4.63 of 50.00; past ft 0.68 of 50.00; settled ft 0.68 of 20.00; swing ft 0.12 of 1.00; swing ° 0.02 of 0.05
+    law 1: rate ft/min 193.35 of 50.00; past ft -22.31 of 50.00; settled ft 36.74 of 20.00; swing ft 2.49 of 4.73; swing ° 0.03 of 0.06
+AH3 (start, way, speed held) strips ((70.0, 0.0), 1.0, true)
+    law 2: rate ft/min 4.68 of 50.00; past ft -0.52 of 50.00; settled ft 4.51 of 20.00; swing ft 0.43 of 1.57; swing ° 0.02 of 0.05
+    law 1: rate ft/min 47.51 of 50.00; past ft 0.41 of 50.00; settled ft 3.21 of 20.00; swing ft 0.08 of 1.74; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((70.0, 0.0), -1.0, true)
+    law 2: rate ft/min 9.64 of 50.00; past ft -0.37 of 50.00; settled ft 4.23 of 20.00; swing ft 0.11 of 1.82; swing ° 0.02 of 0.06
+    law 1: rate ft/min 42.66 of 50.00; past ft -0.27 of 50.00; settled ft 2.61 of 20.00; swing ft 0.08 of 1.17; swing ° 0.01 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 0.0), 1.0, true)
+    law 2: rate ft/min 5.01 of 50.00; past ft -0.24 of 50.00; settled ft 3.51 of 20.00; swing ft 0.31 of 1.33; swing ° 0.00 of 0.05
+    law 1: rate ft/min 21.70 of 50.00; past ft 0.35 of 50.00; settled ft 1.43 of 20.00; swing ft 0.16 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 0.0), -1.0, true)
+    law 2: rate ft/min 7.01 of 50.00; past ft -0.25 of 50.00; settled ft 3.43 of 20.00; swing ft 0.32 of 1.27; swing ° 0.00 of 0.05
+    law 1: rate ft/min 21.76 of 50.00; past ft -0.39 of 50.00; settled ft 2.10 of 20.00; swing ft 0.13 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 0.0), 1.0, false) FAILS
+    law 2: never came near, ft to go 703.40 of 0.00
+    law 1: never came near, ft to go 635.49 of 0.00
+AH3 (start, way, speed held) strips ((90.0, 0.0), -1.0, false)
+    law 2: rate ft/min 3.84 of 50.00; past ft 3.78 of 50.00; settled ft 3.78 of 20.00; swing ft 0.46 of 1.00; swing ° 0.13 of 0.22
+    law 1: rate ft/min 349.33 of 50.00; past ft -63.94 of 50.00; settled ft 88.95 of 20.00; swing ft 5.36 of 7.14; swing ° 0.08 of 0.11
+AH3 (start, way, speed held) strips ((110.0, 0.0), 1.0, true)
+    law 2: rate ft/min 4.87 of 50.00; past ft -0.21 of 50.00; settled ft 3.25 of 20.00; swing ft 0.31 of 1.21; swing ° 0.00 of 0.05
+    law 1: rate ft/min 7.70 of 50.00; past ft 0.24 of 50.00; settled ft 1.94 of 20.00; swing ft 0.22 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((110.0, 0.0), -1.0, true)
+    law 2: rate ft/min 6.99 of 50.00; past ft -0.22 of 50.00; settled ft 3.24 of 20.00; swing ft 0.31 of 1.20; swing ° 0.00 of 0.05
+    law 1: rate ft/min 7.95 of 50.00; past ft -0.44 of 50.00; settled ft 2.51 of 20.00; swing ft 0.19 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((110.0, 0.0), 1.0, false) FAILS
+    law 2: rate ft/min 327.34 of 50.00; past ft 16.05 of 50.00; settled ft 16.05 of 20.00; swing ft 1.95 of 5.04; swing ° 0.62 of 1.21
+    law 1: rate ft/min 321.84 of 50.00; past ft -35.13 of 50.00; settled ft 63.91 of 20.00; swing ft 5.78 of 8.61; swing ° 0.09 of 0.15
+AH3 (start, way, speed held) strips ((110.0, 0.0), -1.0, false)
+    law 2: rate ft/min 5.18 of 50.00; past ft 1.25 of 50.00; settled ft 1.25 of 20.00; swing ft 0.20 of 1.00; swing ° 0.04 of 0.08
+    law 1: rate ft/min 215.01 of 50.00; past ft -22.90 of 50.00; settled ft 41.42 of 20.00; swing ft 3.46 of 5.80; swing ° 0.05 of 0.08
+AH3 (start, way, speed held) strips ((70.0, 2438.4), 1.0, true) FAILS
+    law 2: rate ft/min 1.57 of 50.00; past ft -0.73 of 50.00; settled ft 4.74 of 20.00; swing ft 1.17 of 1.00; swing ° 0.04 of 0.07
+    law 1: rate ft/min 35.96, not judged; past ft 0.74 of 50.00; settled ft 6.15 of 20.00; swing ft 0.27 of 3.18; swing ° 0.01 of 0.06
+AH3 (start, way, speed held) strips ((70.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 13.66 of 50.00; past ft 2.57 of 50.00; settled ft 4.53 of 20.00; swing ft 1.63 of 1.91; swing ° 0.08 of 0.20
+    law 1: rate ft/min 47.66 of 50.00; past ft 4.95 of 50.00; settled ft 3.21 of 20.00; swing ft 0.20 of 1.76; swing ° 0.01 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 2438.4), 1.0, true)
+    law 2: rate ft/min 3.07 of 50.00; past ft -0.32 of 50.00; settled ft 3.64 of 20.00; swing ft 0.53 of 1.14; swing ° 0.01 of 0.05
+    law 1: rate ft/min 21.11 of 50.00; past ft 0.38 of 50.00; settled ft 2.03 of 20.00; swing ft 0.13 of 1.08; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 8.40 of 50.00; past ft -0.25 of 50.00; settled ft 3.31 of 20.00; swing ft 0.35 of 1.18; swing ° 0.01 of 0.05
+    law 1: rate ft/min 20.72 of 50.00; past ft -0.49 of 50.00; settled ft 2.31 of 20.00; swing ft 0.06 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((90.0, 2438.4), 1.0, false) FAILS
+    law 2: never came near, ft to go 858.82 of 0.00
+    law 1: never came near, ft to go 735.67 of 0.00
+AH3 (start, way, speed held) strips ((90.0, 2438.4), -1.0, false)
+    law 2: rate ft/min 0.93 of 50.00; past ft 3.46 of 50.00; settled ft 3.46 of 20.00; swing ft 0.35 of 1.00; swing ° 0.11 of 0.18
+    law 1: never came near, ft to go 261.48 of 0.00
+AH3 (start, way, speed held) strips ((110.0, 2438.4), 1.0, true)
+    law 2: rate ft/min 54.05, not judged; past ft -0.25 of 50.00; settled ft 3.49 of 20.00; swing ft 0.38 of 1.25; swing ° 0.00 of 0.05
+    law 1: rate ft/min 56.87, not judged; past ft 0.30 of 50.00; settled ft 2.07 of 20.00; swing ft 0.21 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((110.0, 2438.4), -1.0, true)
+    law 2: rate ft/min 7.28 of 50.00; past ft -0.23 of 50.00; settled ft 3.23 of 20.00; swing ft 0.32 of 1.18; swing ° 0.00 of 0.05
+    law 1: rate ft/min 7.68 of 50.00; past ft -0.54 of 50.00; settled ft 2.50 of 20.00; swing ft 0.16 of 1.00; swing ° 0.00 of 0.05
+AH3 (start, way, speed held) strips ((110.0, 2438.4), 1.0, false) FAILS
+    law 2: rate ft/min 351.53 of 50.00; past ft 14.51 of 50.00; settled ft 26.25 of 20.00; swing ft 5.05 of 15.33; swing ° 1.02 of 1.00
+    law 1: rate ft/min 337.06 of 50.00; past ft -47.03 of 50.00; settled ft 76.27 of 20.00; swing ft 6.13 of 8.49; swing ° 0.09 of 0.13
+AH3 (start, way, speed held) strips ((110.0, 2438.4), -1.0, false)
+    law 2: rate ft/min 4.03 of 50.00; past ft 1.37 of 50.00; settled ft 1.37 of 20.00; swing ft 0.19 of 1.00; swing ° 0.04 of 0.08
+    law 1: rate ft/min 226.33 of 50.00; past ft -29.74 of 50.00; settled ft 48.17 of 20.00; swing ft 3.50 of 5.71; swing ° 0.04 of 0.07
+AH3 (start, way, speed held): 40 flights, 7 fail, 0 let go on both laws
+thread 'strips::altitude_hold::ah3_a_climb_and_a_descent' (14092) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:206:5:
+[
+    "trainer ((90.0, 0.0), 1.0, false)",
+    "trainer ((90.0, 2438.4), 1.0, false)",
+    "strips ((90.0, 0.0), 1.0, false)",
+    "strips ((110.0, 0.0), 1.0, false)",
+    "strips ((70.0, 2438.4), 1.0, true)",
+    "strips ((90.0, 2438.4), 1.0, false)",
+    "strips ((110.0, 2438.4), 1.0, false)",
+]
+FAILED
+test strips::altitude_hold::ah4_a_half_turn ... AH4 trainer (70.0, 0.0)
+    law 2: in the turn ft 13.38 of 60.00; after ft 3.56 of 20.00; swing ft 0.06 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 40.20 of 60.00; after ft 0.54 of 20.00; swing ft 0.06 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (90.0, 0.0)
+    law 2: in the turn ft 10.56 of 60.00; after ft 1.41 of 20.00; swing ft 0.02 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 38.18 of 60.00; after ft 0.55 of 20.00; swing ft 0.03 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (110.0, 0.0)
+    law 2: in the turn ft 9.74 of 60.00; after ft 0.50 of 20.00; swing ft 0.01 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 38.63 of 60.00; after ft 0.87 of 20.00; swing ft 0.04 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (70.0, 2438.4)
+    law 2: in the turn ft 13.65 of 60.00; after ft 5.07 of 20.00; swing ft 0.16 of 1.00; swing ° 0.01 of 0.05
+    law 1: in the turn ft 43.20 of 60.00; after ft 1.03 of 20.00; swing ft 0.09 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (90.0, 2438.4)
+    law 2: in the turn ft 11.18 of 60.00; after ft 2.24 of 20.00; swing ft 0.05 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 41.53 of 60.00; after ft 0.42 of 20.00; swing ft 0.05 of 1.00; swing ° 0.00 of 0.05
+AH4 trainer (110.0, 2438.4)
+    law 2: in the turn ft 12.68 of 60.00; after ft 1.01 of 20.00; swing ft 0.02 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 44.00 of 60.00; after ft 9.71 of 20.00; swing ft 0.16 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (70.0, 0.0)
+    law 2: in the turn ft 16.79 of 60.00; after ft 4.20 of 20.00; swing ft 0.08 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 50.84 of 60.00; after ft 1.94 of 20.00; swing ft 0.05 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (90.0, 0.0)
+    law 2: in the turn ft 13.73 of 60.00; after ft 1.95 of 20.00; swing ft 0.03 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 48.12 of 60.00; after ft 0.74 of 20.00; swing ft 0.04 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (110.0, 0.0)
+    law 2: in the turn ft 11.07 of 60.00; after ft 0.71 of 20.00; swing ft 0.01 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 42.45 of 60.00; after ft 1.10 of 20.00; swing ft 0.04 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (70.0, 2438.4)
+    law 2: in the turn ft 16.91 of 60.00; after ft 6.68 of 20.00; swing ft 0.20 of 1.00; swing ° 0.01 of 0.05
+    law 1: in the turn ft 52.49 of 60.00; after ft 2.98 of 20.00; swing ft 0.12 of 1.24; swing ° 0.00 of 0.05
+AH4 strips (90.0, 2438.4)
+    law 2: in the turn ft 14.26 of 60.00; after ft 3.07 of 20.00; swing ft 0.08 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 50.95 of 60.00; after ft 0.98 of 20.00; swing ft 0.05 of 1.00; swing ° 0.00 of 0.05
+AH4 strips (110.0, 2438.4)
+    law 2: in the turn ft 11.58 of 60.00; after ft 1.19 of 20.00; swing ft 0.03 of 1.00; swing ° 0.00 of 0.05
+    law 1: in the turn ft 45.14 of 60.00; after ft 0.97 of 20.00; swing ft 0.04 of 1.00; swing ° 0.00 of 0.05
+AH4: 12 flights, 0 fail, 0 let go on both laws
+ok
+test strips::altitude_hold::ah5_the_elevator_in_rough_air ... AH5 (strips, kt, turbulence) (false, 75.0, 0.6666666666666666): law 2 Ok([0.04457, 0.00075]), law 1 Ok([0.03825, 0.00072])
+AH5 (strips, kt, turbulence) (false, 75.0, 1.0): law 2 Ok([0.07218, 0.00113]), law 1 Ok([0.06138, 0.00115])
+AH5 (strips, kt, turbulence) (false, 90.0, 0.6666666666666666): law 2 Ok([0.02934, 0.00055]), law 1 Ok([0.02580, 0.00054])
+AH5 (strips, kt, turbulence) (false, 90.0, 1.0): law 2 Ok([0.04681, 0.00084]), law 1 Ok([0.04097, 0.00086])
+AH5 (strips, kt, turbulence) (true, 75.0, 0.6666666666666666): law 2 Ok([0.03435, 0.00168]), law 1 Ok([0.02367, 0.00365])
+AH5 (strips, kt, turbulence) (true, 75.0, 1.0): law 2 Ok([0.05147, 0.00303]), law 1 Ok([0.03652, 0.00756])
+AH5 (strips, kt, turbulence) (true, 90.0, 0.6666666666666666): law 2 Ok([0.02235, 0.00142]), law 1 Ok([0.01795, 0.00267])
+AH5 (strips, kt, turbulence) (true, 90.0, 1.0): law 2 Ok([0.03317, 0.00250]), law 1 Ok([0.02743, 0.00539])
+thread 'strips::altitude_hold::ah5_the_elevator_in_rough_air' (18801) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:332:5:
+[(false, 75.0, 0.6666666666666666), (false, 75.0, 1.0), (false, 90.0, 0.6666666666666666), (false, 90.0, 1.0), (true, 75.0, 0.6666666666666666), (true, 75.0, 1.0), (true, 90.0, 0.6666666666666666), (true, 90.0, 1.0)]
+FAILED
+test strips::altitude_hold::ah6_rising_air ... AH6 (kt, rising m/s) trainer (75.0, 1.0)
+    law 2: off ft 0.11 of 20.00
+    law 1: off ft 72.11 of 20.00
+AH6 (kt, rising m/s) trainer (75.0, -1.0)
+    law 2: off ft 0.45 of 20.00
+    law 1: off ft 71.48 of 20.00
+AH6 (kt, rising m/s) trainer (90.0, 1.0)
+    law 2: off ft 0.11 of 20.00
+    law 1: off ft 72.82 of 20.00
+AH6 (kt, rising m/s) trainer (90.0, -1.0)
+    law 2: off ft 0.31 of 20.00
+    law 1: off ft 72.31 of 20.00
+AH6 (kt, rising m/s) strips (75.0, 1.0)
+    law 2: off ft 0.30 of 20.00
+    law 1: off ft 67.97 of 20.00
+AH6 (kt, rising m/s) strips (75.0, -1.0)
+    law 2: off ft 0.54 of 20.00
+    law 1: off ft 67.89 of 20.00
+AH6 (kt, rising m/s) strips (90.0, 1.0)
+    law 2: off ft 0.13 of 20.00
+    law 1: off ft 69.90 of 20.00
+AH6 (kt, rising m/s) strips (90.0, -1.0)
+    law 2: off ft 0.36 of 20.00
+    law 1: off ft 69.57 of 20.00
+AH6 (kt, rising m/s): 8 flights, 0 fail, 0 let go on both laws
+ok
+test strips::altitude_hold::ah7_back_from_a_limit ... AH7 (kt, rising m/s) trainer (75.0, 10.0)
+    law 2: the autopilot let go after 10.0 s at 77.5 kt
+    law 1: the autopilot let go after 10.0 s at 77.5 kt
+AH7 (kt, rising m/s) trainer (75.0, -10.0)
+    law 2: the autopilot let go after 40.0 s at 65.8 kt
+    law 1: the autopilot let go after 40.0 s at 74.4 kt
+AH7 (kt, rising m/s) trainer (90.0, 10.0) FAILS
+    law 2: past ft 80.48 of 50.00; settled ft 1.62 of 20.00; away ft 106.82, not judged; lowest ° -9.83, not judged; highest ° 2.96, not judged
+    law 1: past ft -0.44 of 50.00; settled ft 3.55 of 20.00; away ft 681.13, not judged; lowest ° -2.02, not judged; highest ° 2.96, not judged
+AH7 (kt, rising m/s) trainer (90.0, -10.0) FAILS
+    law 2: the autopilot let go after 40.0 s at 72.9 kt
+    law 1: past ft 0.21 of 50.00; settled ft 3.96 of 20.00; away ft -736.20, not judged; lowest ° 2.96, not judged; highest ° 7.67, not judged
+AH7 (kt, rising m/s) strips (75.0, 10.0)
+    law 2: the autopilot let go after 10.0 s at 77.5 kt
+    law 1: the autopilot let go after 10.0 s at 77.5 kt
+AH7 (kt, rising m/s) strips (75.0, -10.0)
+    law 2: the autopilot let go after 40.0 s at 66.6 kt
+    law 1: the autopilot let go after 40.0 s at 74.1 kt
+AH7 (kt, rising m/s) strips (90.0, 10.0) FAILS
+    law 2: past ft 73.23 of 50.00; settled ft 1.83 of 20.00; away ft 108.80, not judged; lowest ° -9.73, not judged; highest ° 3.06, not judged
+    law 1: past ft -0.37 of 50.00; settled ft 3.00 of 20.00; away ft 671.37, not judged; lowest ° -2.20, not judged; highest ° 3.06, not judged
+AH7 (kt, rising m/s) strips (90.0, -10.0)
+    law 2: the autopilot let go after 40.0 s at 73.6 kt
+    law 1: the autopilot let go after 40.0 s at 89.4 kt
+AH7 (kt, rising m/s): 8 flights, 3 fail, 5 let go on both laws
+thread 'strips::altitude_hold::ah7_back_from_a_limit' (19879) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:206:5:
+[
+    "trainer (90.0, 10.0)",
+    "trainer (90.0, -10.0)",
+    "strips (90.0, 10.0)",
+]
+FAILED
+test strips::altitude_hold::ah9_a_climb_the_power_cannot_give ... AH9 (start, mode) trainer ((75.0, 0.0), VerticalSpeed)
+    law 2: under 58 kt by -4.14 of 0.00; under the start ft 0.01 of 20.00; slowest kt 62.14, not judged; the last minute's kt 62.15, not judged; its climb ft/min 2.31, not judged; gained ft 92.08, not judged
+    law 1: under 58 kt by -3.23 of 0.00; under the start ft 0.00 of 20.00; slowest kt 61.23, not judged; the last minute's kt 61.23, not judged; its climb ft/min -1.22, not judged; gained ft 84.32, not judged
+AH9 (start, mode) trainer ((75.0, 0.0), Altitude)
+    law 2: under 58 kt by -4.14 of 0.00; under the start ft 0.01 of 20.00; slowest kt 62.14, not judged; the last minute's kt 62.14, not judged; its climb ft/min 2.29, not judged; gained ft 90.95, not judged
+    law 1: the autopilot let go after 85.8 s at 54.5 kt
+AH9 (start, mode) trainer ((75.0, 2438.4), VerticalSpeed)
+    law 2: under 58 kt by -4.02 of 0.00; under the start ft 0.00 of 20.00; slowest kt 62.02, not judged; the last minute's kt 62.13, not judged; its climb ft/min -12.33, not judged; gained ft 36.55, not judged
+    law 1: under 58 kt by -4.38 of 0.00; under the start ft -0.00 of 20.00; slowest kt 62.38, not judged; the last minute's kt 62.39, not judged; its climb ft/min -11.57, not judged; gained ft 44.28, not judged
+AH9 (start, mode) trainer ((75.0, 2438.4), Altitude)
+    law 2: under 58 kt by -4.05 of 0.00; under the start ft 0.01 of 20.00; slowest kt 62.05, not judged; the last minute's kt 62.13, not judged; its climb ft/min -12.22, not judged; gained ft 34.57, not judged
+    law 1: the autopilot let go after 108.2 s at 55.9 kt
+AH9 (start, mode) trainer ((90.0, 0.0), VerticalSpeed)
+    law 2: under 58 kt by -5.26 of 0.00; under the start ft 0.00 of 20.00; slowest kt 63.26, not judged; the last minute's kt 63.28, not judged; its climb ft/min 88.06, not judged; gained ft 637.62, not judged
+    law 1: under 58 kt by -15.97 of 0.00; under the start ft -0.00 of 20.00; slowest kt 73.97, not judged; the last minute's kt 74.01, not judged; its climb ft/min 97.78, not judged; gained ft 604.89, not judged
+AH9 (start, mode) trainer ((90.0, 0.0), Altitude)
+    law 2: under 58 kt by -4.79 of 0.00; under the start ft 0.01 of 20.00; slowest kt 62.79, not judged; the last minute's kt 62.80, not judged; its climb ft/min 86.03, not judged; gained ft 631.78, not judged
+    law 1: under 58 kt by -6.57 of 0.00; under the start ft 0.00 of 20.00; slowest kt 64.57, not judged; the last minute's kt 64.59, not judged; its climb ft/min 92.58, not judged; gained ft 657.45, not judged
+AH9 (start, mode) trainer ((90.0, 2438.4), VerticalSpeed)
+    law 2: under 58 kt by -4.89 of 0.00; under the start ft -0.00 of 20.00; slowest kt 62.89, not judged; the last minute's kt 62.91, not judged; its climb ft/min 60.33, not judged; gained ft 574.19, not judged
+    law 1: under 58 kt by -17.04 of 0.00; under the start ft -0.01 of 20.00; slowest kt 75.04, not judged; the last minute's kt 75.10, not judged; its climb ft/min 81.06, not judged; gained ft 557.09, not judged
+AH9 (start, mode) trainer ((90.0, 2438.4), Altitude)
+    law 2: under 58 kt by -4.57 of 0.00; under the start ft 0.00 of 20.00; slowest kt 62.57, not judged; the last minute's kt 62.59, not judged; its climb ft/min 58.75, not judged; gained ft 565.67, not judged
+    law 1: under 58 kt by -8.41 of 0.00; under the start ft -0.00 of 20.00; slowest kt 66.41, not judged; the last minute's kt 66.46, not judged; its climb ft/min 74.15, not judged; gained ft 616.96, not judged
+AH9 (start, mode) strips ((75.0, 0.0), VerticalSpeed) FAILS
+    law 2: under 58 kt by -4.23 of 0.00; under the start ft 31.33 of 20.00; slowest kt 62.23, not judged; the last minute's kt 62.43, not judged; its climb ft/min -21.81, not judged; gained ft -31.33, not judged
+    law 1: under 58 kt by -2.33 of 0.00; under the start ft 60.32 of 20.00; slowest kt 60.33, not judged; the last minute's kt 60.33, not judged; its climb ft/min -32.16, not judged; gained ft -60.32, not judged
+AH9 (start, mode) strips ((75.0, 0.0), Altitude) FAILS
+    law 2: under 58 kt by -4.35 of 0.00; under the start ft 32.60 of 20.00; slowest kt 62.35, not judged; the last minute's kt 62.43, not judged; its climb ft/min -21.79, not judged; gained ft -32.60, not judged
+    law 1: under 58 kt by 3.62 of 0.00; under the start ft 355.58 of 20.00; slowest kt 54.38, not judged; the last minute's kt 54.39, not judged; its climb ft/min -103.10, not judged; gained ft -355.58, not judged
+AH9 (start, mode) strips ((75.0, 2438.4), VerticalSpeed) FAILS
+    law 2: under 58 kt by -4.21 of 0.00; under the start ft 112.78 of 20.00; slowest kt 62.21, not judged; the last minute's kt 62.48, not judged; its climb ft/min -39.25, not judged; gained ft -112.78, not judged
+    law 1: under 58 kt by -3.46 of 0.00; under the start ft 124.41 of 20.00; slowest kt 61.46, not judged; the last minute's kt 61.52, not judged; its climb ft/min -45.05, not judged; gained ft -124.41, not judged
+AH9 (start, mode) strips ((75.0, 2438.4), Altitude) FAILS
+    law 2: under 58 kt by -4.35 of 0.00; under the start ft 115.15 of 20.00; slowest kt 62.35, not judged; the last minute's kt 62.48, not judged; its climb ft/min -39.12, not judged; gained ft -115.15, not judged
+    law 1: under 58 kt by 2.41 of 0.00; under the start ft 374.67 of 20.00; slowest kt 55.59, not judged; the last minute's kt 55.64, not judged; its climb ft/min -102.46, not judged; gained ft -374.67, not judged
+AH9 (start, mode) strips ((90.0, 0.0), VerticalSpeed)
+    law 2: under 58 kt by -4.56 of 0.00; under the start ft 0.00 of 20.00; slowest kt 62.56, not judged; the last minute's kt 62.58, not judged; its climb ft/min 19.07, not judged; gained ft 296.60, not judged
+    law 1: under 58 kt by -14.37 of 0.00; under the start ft -0.00 of 20.00; slowest kt 72.37, not judged; the last minute's kt 72.38, not judged; its climb ft/min 47.02, not judged; gained ft 364.51, not judged
+AH9 (start, mode) strips ((90.0, 0.0), Altitude)
+    law 2: under 58 kt by -4.42 of 0.00; under the start ft 0.01 of 20.00; slowest kt 62.42, not judged; the last minute's kt 62.48, not judged; its climb ft/min 18.67, not judged; gained ft 290.15, not judged
+    law 1: under 58 kt by -4.38 of 0.00; under the start ft -0.00 of 20.00; slowest kt 62.38, not judged; the last minute's kt 62.39, not judged; its climb ft/min 17.99, not judged; gained ft 303.55, not judged
+AH9 (start, mode) strips ((90.0, 2438.4), VerticalSpeed)
+    law 2: under 58 kt by -4.21 of 0.00; under the start ft -0.00 of 20.00; slowest kt 62.21, not judged; the last minute's kt 62.43, not judged; its climb ft/min -22.95, not judged; gained ft 141.18, not judged
+    law 1: under 58 kt by -15.37 of 0.00; under the start ft -0.01 of 20.00; slowest kt 73.37, not judged; the last minute's kt 73.39, not judged; its climb ft/min 19.34, not judged; gained ft 264.33, not judged
+AH9 (start, mode) strips ((90.0, 2438.4), Altitude)
+    law 2: under 58 kt by -4.17 of 0.00; under the start ft 0.00 of 20.00; slowest kt 62.17, not judged; the last minute's kt 62.43, not judged; its climb ft/min -22.38, not judged; gained ft 131.45, not judged
+    law 1: under 58 kt by -6.17 of 0.00; under the start ft -0.00 of 20.00; slowest kt 64.17, not judged; the last minute's kt 64.18, not judged; its climb ft/min -14.55, not judged; gained ft 183.09, not judged
+AH9 (start, mode): 16 flights, 4 fail, 0 let go on both laws
+thread 'strips::altitude_hold::ah9_a_climb_the_power_cannot_give' (20214) panicked at crates/vfs-sim/src/strips/altitude_hold.rs:206:5:
+[
+    "strips ((75.0, 0.0), VerticalSpeed)",
+    "strips ((75.0, 0.0), Altitude)",
+    "strips ((75.0, 2438.4), VerticalSpeed)",
+    "strips ((75.0, 2438.4), Altitude)",
+]
+FAILED
+    strips::altitude_hold::ah2_it_holds_as_the_speed_changes
+    strips::altitude_hold::ah3_a_climb_and_a_descent
+    strips::altitude_hold::ah5_the_elevator_in_rough_air
+    strips::altitude_hold::ah7_back_from_a_limit
+    strips::altitude_hold::ah9_a_climb_the_power_cannot_give
+test result: FAILED. 2 passed; 5 failed; 0 ignored; 0 measured; 759 filtered out; finished in 4273.57s

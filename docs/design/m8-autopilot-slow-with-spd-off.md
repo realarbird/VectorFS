@@ -1,6 +1,6 @@
 # M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
 
-**Status, 29 December 2026: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO1, SO9 and SO11 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+**Status, 29 December 2026: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights, and the lead accepts that too. SO11 fails as worded in one flight and is the lead's to rule on. SO1, SO9 and SO12 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
 ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
 
 ## What's wrong
@@ -185,6 +185,24 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 
 - **With SPD off law 2 fails the approaches' airspeed line, and so does law 3.** Nothing holds the airspeed then, so it ends up to 37 kt off where 5 is asked for. The words hold law 3 to what law 2 passes. Course, slope and the height at 200 ft pass on both.
 - *The same digits also mean that this gate says nothing about the guard.* These flights are at 90 kt and more, and it's never at work in them. What the guard does on an approach at 65 kt is in SPD's gate 2a.
+
+**SO11 fails as worded, in one flight of the altitude hold's second gate, AH2.** Every other gate comes out on law 3 as on law 2: the same flights fail, and no figure differs by more than 0.14 kt, 0.11 ft or 0.01 ft/min. (`so11-law2.txt` and `so11-law3.txt`. In both the flown law is printed as "law 2", since the test names it so.)
+
+| | On law 2 | On law 3 |
+| --- | --- | --- |
+| **AH2,** the held speed changes by 20 kt, 24 flights | 0 fail, **4 let go** and aren't judged | **1 fails,** none lets go |
+| AH3, a climb and a descent, 40 | 7 fail | the same 7 |
+| AH4, a half turn, 12 | pass | pass |
+| AH5, the elevator in rough air | fails in all 8 | the same |
+| AH6, rising air, 8 | pass | pass |
+| AH7, back from a limit, 8 | 3 fail, 5 let go | the same |
+| AH9, a climb the power can't give, 16 | 4 fail | the same 4 |
+
+- **The four that slow from 70 to 50 kt are the better for law 3.** Law 2 lets go in each at 52 to 55 kt. Law 3 stays on, and after 90 s it's at most 10 ft off its altitude, of 20.
+- **So they're judged for the first time, and one misses the line on swinging,** on the strips from 8,000 ft. In the last half minute the pitch's half range is 0.07°, and in the one before it 0.06. It may not be more.
+- **It doesn't grow.** Flown on for ten minutes more, that half range goes 0.058, 0.070, 0.019, 0.015, 0.005 and then none, half minute by half minute (`so11-sway.txt`). The other three die away the same. The two half minutes that the test compares are the ones where the airplane comes to rest.
+- The players' airplane passes all of its own 12. The strips aren't in the app.
+- **I change neither the law nor the gate.** Whether it's accepted is the lead's to say.
 
 **SO12, its two lines on SO2's flights, passes.** The sign is lit before the airplane is 100 ft low in all 140 flights at two thirds of level's throttle, by 5.2 s or more. It's dark in all 170 of SO5's. Its own gates 1 to 5 are still to be flown on this code.
 
