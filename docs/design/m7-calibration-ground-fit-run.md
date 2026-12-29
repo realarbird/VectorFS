@@ -313,3 +313,23 @@ It fits nothing and writes no file.
 - **The margin is thin at 0.5,** 0.039 of 0.05, at one point near the predicted answer. If the real answer's brakes are stronger, a row may still pass 0.05. Then the plan stops the file, as it says, and the numbers go to review.
 - The tires' sliding at the fit's end is still predicted as above: 30 to 45 substeps on the take-offs and 245 to 345 on the landings.
 
+## Run 37, the real fit: it stopped without an answer (29 December, 00:21 to 00:25 UTC, on the lane's `625e86dc`)
+
+**No answer, no file, and no value was printed.** The output was committed before it was read. Its one line of result is an error:
+
+> the Jacobian's parameter 2 at 1.3790: take-off, Fig. 5-4, 0 ft, 0 C: the brakes didn't hold it: 0.537 m/s at their release
+
+- **What it says:** parameter 2, counted from 0, is G4. Its step is 0.07, so the fit stood at a G4 of 1.449 or 1.309 and tried the other point. At 1.379 the brakes let the airplane creep before the coldest take-off. "If a row fails to fly during the fit, there's no answer"
+  is the plan's own word for it, and this is a finding for review. **The fit isn't run again without Antigravity's yes.**
+- **What anyone knows of the answer from it:** that the fit passed near a G4 of 1.31 or 1.45, which section 4 of m7-low-speed-thrust.md had predicted (1.37 to 1.49). No roll, no G1, no G2 and no residual was printed.
+
+**The cause, on paper: the brakes' lower bound leaves out the rolling resistance.** The bound is 195 · A6 · G4, from 1,800 N of thrust at 0 °C, rounded up from 193. A standing airplane is held by its brakes and by its tires' rolling resistance too.
+- That's some 185 N at a G1 of 0.018, and 90 N at its lower bound of 0.009, of some 2,340 N of thrust at this G4.
+- Every flight that showed the brakes holding had a G1 of 0.0145 or more: run 35 at 0.018 with 1% more torque, run 36 at 0.0145 with 0.8% more, and the known answers of LT4 at 0.0152 and up. I'd predicted a G1 of 0.011 to 0.016 with H at 1, and never asked whether the brakes hold there.
+- So LT4's "the brakes hold every take-off" was true of its two answers and not of the fit's whole range. The mistake is mine, in the bound and in the gate.
+
+**A measurement of the holding alone, written at 00:26 UTC before it's built.** For each of the five take-offs the airplane settles and runs up on its brakes, and only its speed at their release is read. **No take-off is flown and no roll is seen.** The least H that keeps it under 0.01 m/s is found by halving,
+at G1 0.009, 0.0125, 0.018 and 0.035 and G4 1.2, 1.55 and 1.9.
+
+**What I expect:** the coldest row, sea level at 0 °C, always needs the most. The least H is 1.02 to 1.04 at a G1 of 0.009, about 1.01 at 0.0125, 0.98 to 0.99 at 0.018 and 0.90 to 0.93 at 0.035, at a G4 of 1.55. In N·m it's a straight line in G1 and in G4, to about 0.5%.
+
