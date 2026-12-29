@@ -1,0 +1,80 @@
+FollowedAngle, throttle 0, 1157 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 0 ft/min, needle Some(2.47), 6.1 NM short
+  97.7 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 65.9 kt, 75 ft/min, needle Some(-0.0), 4.3 NM short
+  114.0 s: AP on, on the slope, LOW SPD lit, APR says "on the course and the slope"; 1258 ft over the runway, 52.5 kt, -326 ft/min, needle Some(0.24), 4.0 NM short
+  114.1 s: AP off, on the slope, LOW SPD lit, APR says "on the course and the slope"; 1257 ft over the runway, 52.2 kt, -315 ft/min, needle Some(0.24), 4.0 NM short
+  slowest on the slope and after 51.3 kt, joined at 97.7 s
+FollowedAngle, throttle 0, 1027 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 4 ft/min, needle Some(2.47), 6.1 NM short
+  97.5 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 66.1 kt, 68 ft/min, needle Some(-0.0), 4.3 NM short
+  111.3 s: AP off, no line, Off, LOW SPD out, APR says "on the course"; 1281 ft over the runway, 50.4 kt, -502 ft/min, needle Some(0.17), 4.1 NM short
+  slowest on the slope and after 50.4 kt, joined at 97.5 s
+FollowedAngle, throttle 0.1, 1157 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 0 ft/min, needle Some(2.47), 6.1 NM short
+  97.7 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 65.9 kt, 75 ft/min, needle Some(-0.0), 4.3 NM short
+  118.3 s: AP on, on the slope, LOW SPD lit, APR says "on the course and the slope"; 1240 ft over the runway, 52.9 kt, -407 ft/min, needle Some(0.2), 3.9 NM short
+  120.6 s: AP off, no line, Off, LOW SPD lit, APR says "on the course"; 1227 ft over the runway, 49.7 kt, -306 ft/min, needle Some(0.22), 3.9 NM short
+  slowest on the slope and after 49.7 kt, joined at 97.7 s
+FollowedAngle, throttle 0.1, 1027 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 4 ft/min, needle Some(2.47), 6.1 NM short
+  97.5 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 66.1 kt, 68 ft/min, needle Some(-0.0), 4.3 NM short
+  116.4 s: AP off, no line, Off, LOW SPD out, APR says "on the course"; 1258 ft over the runway, 50.2 kt, -471 ft/min, needle Some(0.14), 4.0 NM short
+  slowest on the slope and after 50.2 kt, joined at 97.5 s
+FollowedAngle, throttle 0.2, 1157 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 0 ft/min, needle Some(2.47), 6.1 NM short
+  97.7 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 65.9 kt, 75 ft/min, needle Some(-0.0), 4.3 NM short
+  127.0 s: AP off, no line, Off, LOW SPD out, APR says "on the course"; 1203 ft over the runway, 49.7 kt, -350 ft/min, needle Some(0.14), 3.8 NM short
+  slowest on the slope and after 49.7 kt, joined at 97.7 s
+FollowedAngle, throttle 0.2, 1027 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 4 ft/min, needle Some(2.47), 6.1 NM short
+  97.5 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 66.1 kt, 68 ft/min, needle Some(-0.0), 4.3 NM short
+  127.4 s: AP off, no line, Off, LOW SPD out, APR says "on the course"; 1204 ft over the runway, 50.2 kt, -419 ft/min, needle Some(0.11), 3.8 NM short
+  slowest on the slope and after 50.2 kt, joined at 97.5 s
+SlowestSpeed, throttle 0, 1157 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 0 ft/min, needle Some(2.47), 6.1 NM short
+  97.7 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 65.9 kt, 75 ft/min, needle Some(-0.0), 4.3 NM short
+  103.4 s: AP on, on the slope, LOW SPD lit, APR says "on the course and the slope"; 1341 ft over the runway, 61.4 kt, -496 ft/min, needle Some(0.05), 4.2 NM short
+  171.1 s: AP on, no line, VS -700 ft/min, LOW SPD lit, APR says "off"; 446 ft over the runway, 59.3 kt, -713 ft/min, needle None, 3.1 NM short
+  173.1 s: AP on, no line, VS -700 ft/min, LOW SPD out, APR says "off"; 413 ft over the runway, 60.4 kt, -1173 ft/min, needle None, 3.0 NM short
+  185.7 s: AP off, no line, VS -700 ft/min, LOW SPD out, APR says "off"; 200 ft over the runway, 67.1 kt, -852 ft/min, needle None, 2.8 NM short
+  slowest on the slope and after 56.6 kt, joined at 97.7 s
+SlowestSpeed, throttle 0, 1027 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 4 ft/min, needle Some(2.47), 6.1 NM short
+  97.5 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 66.1 kt, 68 ft/min, needle Some(-0.0), 4.3 NM short
+  103.3 s: AP on, on the slope, LOW SPD lit, APR says "on the course and the slope"; 1341 ft over the runway, 61.1 kt, -472 ft/min, needle Some(0.05), 4.2 NM short
+  169.3 s: AP on, no line, VS -800 ft/min, LOW SPD lit, APR says "off"; 451 ft over the runway, 62.3 kt, -749 ft/min, needle None, 3.1 NM short
+  171.3 s: AP on, no line, VS -800 ft/min, LOW SPD out, APR says "off"; 421 ft over the runway, 60.0 kt, -1077 ft/min, needle None, 3.1 NM short
+  184.5 s: AP off, no line, VS -800 ft/min, LOW SPD out, APR says "off"; 200 ft over the runway, 64.9 kt, -962 ft/min, needle None, 2.8 NM short
+  slowest on the slope and after 56.3 kt, joined at 97.5 s
+SlowestSpeed, throttle 0.1, 1157 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 0 ft/min, needle Some(2.47), 6.1 NM short
+  97.7 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 65.9 kt, 75 ft/min, needle Some(-0.0), 4.3 NM short
+  103.6 s: AP on, on the slope, LOW SPD lit, APR says "on the course and the slope"; 1342 ft over the runway, 62.4 kt, -427 ft/min, needle Some(0.03), 4.2 NM short
+  190.3 s: AP on, no line, VS -800 ft/min, LOW SPD lit, APR says "off"; 397 ft over the runway, 60.5 kt, -872 ft/min, needle None, 2.7 NM short
+  192.3 s: AP on, no line, VS -800 ft/min, LOW SPD out, APR says "off"; 365 ft over the runway, 64.9 kt, -1031 ft/min, needle None, 2.7 NM short
+  202.2 s: AP off, no line, VS -800 ft/min, LOW SPD out, APR says "off"; 200 ft over the runway, 70.1 kt, -859 ft/min, needle None, 2.5 NM short
+  slowest on the slope and after 56.2 kt, joined at 97.7 s
+SlowestSpeed, throttle 0.1, 1027 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 4 ft/min, needle Some(2.47), 6.1 NM short
+  97.5 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 66.1 kt, 68 ft/min, needle Some(-0.0), 4.3 NM short
+  103.5 s: AP on, on the slope, LOW SPD lit, APR says "on the course and the slope"; 1343 ft over the runway, 62.3 kt, -398 ft/min, needle Some(0.03), 4.2 NM short
+  191.0 s: AP on, no line, VS -800 ft/min, LOW SPD lit, APR says "off"; 395 ft over the runway, 62.1 kt, -742 ft/min, needle None, 2.7 NM short
+  193.0 s: AP on, no line, VS -800 ft/min, LOW SPD out, APR says "off"; 368 ft over the runway, 62.7 kt, -984 ft/min, needle None, 2.7 NM short
+  203.6 s: AP off, no line, VS -800 ft/min, LOW SPD out, APR says "off"; 200 ft over the runway, 69.4 kt, -821 ft/min, needle None, 2.5 NM short
+  slowest on the slope and after 56.9 kt, joined at 97.5 s
+SlowestSpeed, throttle 0.2, 1157 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 0 ft/min, needle Some(2.47), 6.1 NM short
+  97.7 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 65.9 kt, 75 ft/min, needle Some(-0.0), 4.3 NM short
+  103.7 s: AP on, on the slope, LOW SPD lit, APR says "on the course and the slope"; 1344 ft over the runway, 63.4 kt, -382 ft/min, needle Some(0.02), 4.2 NM short
+  219.7 s: AP on, no line, VS -600 ft/min, LOW SPD lit, APR says "off"; 322 ft over the runway, 63.4 kt, -584 ft/min, needle None, 2.2 NM short
+  221.7 s: AP on, no line, VS -600 ft/min, LOW SPD out, APR says "off"; 297 ft over the runway, 62.9 kt, -934 ft/min, needle None, 2.2 NM short
+  228.3 s: AP off, no line, VS -600 ft/min, LOW SPD out, APR says "off"; 200 ft over the runway, 66.6 kt, -678 ft/min, needle None, 2.1 NM short
+  slowest on the slope and after 56.8 kt, joined at 97.7 s
+SlowestSpeed, throttle 0.2, 1027 kg
+  0.0 s: AP on, on the course, Altitude, LOW SPD out, APR says "on the course"; 1395 ft over the runway, 65.0 kt, 4 ft/min, needle Some(2.47), 6.1 NM short
+  97.5 s: AP on, on the slope, LOW SPD out, APR says "on the course and the slope"; 1382 ft over the runway, 66.1 kt, 68 ft/min, needle Some(-0.0), 4.3 NM short
+  103.6 s: AP on, on the slope, LOW SPD lit, APR says "on the course and the slope"; 1344 ft over the runway, 63.5 kt, -351 ft/min, needle Some(0.01), 4.2 NM short
+  226.4 s: AP on, no line, VS -400 ft/min, LOW SPD lit, APR says "off"; 305 ft over the runway, 62.2 kt, -404 ft/min, needle None, 2.1 NM short
+  228.4 s: AP on, no line, VS -400 ft/min, LOW SPD out, APR says "off"; 282 ft over the runway, 61.1 kt, -882 ft/min, needle None, 2.1 NM short
+  234.7 s: AP off, no line, VS -400 ft/min, LOW SPD out, APR says "off"; 200 ft over the runway, 65.0 kt, -702 ft/min, needle None, 2.0 NM short
+  slowest on the slope and after 56.9 kt, joined at 97.5 s
