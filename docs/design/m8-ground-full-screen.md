@@ -73,7 +73,16 @@ All with the stand-in's pictures. The build with the change is held against one 
 | **FS5**, 1440 x 900 | **Not passed as worded.** Standing 0.01 ± 0.41 ms longer. **Taking off 0.50 ± 0.74 longer, and 0.3 is allowed.** The four pairs: 1.42, 1.47, -1.67, 0.79. The list of pieces, all that this commit changes there, takes 0.01 ms longer |
 | **FS6** | **Pass.** The ground's own time in the frame that grows is 46.8 ms, and 45.7 in the one before |
 
-**The second set for FS5 at 1440 x 900, declared at 00:52 UTC, before it's flown:** four more pairs, in among GP7's flights, with the same measure: the mean difference of the middle frames, standing and taking off. I'll give it alone and with the first four.
+**The second set for FS5 at 1440 x 900** (declared at 00:52 UTC, before it was flown: four more pairs, the same measure, given alone and with the first four). **Not passed either, and it can't be told from noise:**
+
+| Longer by, ms | The whole frame, standing | Taking off | The ground's part, standing | Taking off |
+| --- | --- | --- | --- | --- |
+| The second four pairs | 0.44 ± 0.41 | 0.44 ± 0.66 | 0.39 ± 0.26 | 0.30 ± 0.34 |
+| All eight | 0.22 ± 0.28 | 0.47 ± 0.46 | 0.25 ± 0.14 | 0.25 ± 0.17 |
+
+- **The limit is 0.3 ms, and the same build differs from itself by more from flight to flight.** So this machine can't judge that gate with eight pairs.
+- **What rises is not what the change touches.** Of the ground's part, choosing the pieces and the shadows' pieces take longer, most of it in one pair of the eight. The change has no line in the first, and takes a comparison out of the second. What it does touch, the list and sending it, is within 0.01 ms.
+- As worded it isn't passed, and it stays recorded so. The lead decides whether it holds the commit up.
 
 | Window | Chosen, and drawn | With the shadows' own | Their share |
 | --- | --- | --- | --- |
@@ -84,7 +93,7 @@ All with the stand-in's pictures. The build with the change is held against one 
 | 5120 x 2880, Boston | 4,678 | 4,963 | 6% |
 | 5120 x 2880, turning on the spot | 4,706 at most | 5,028 | 7% |
 
-**So the shadows' own are far from a third more.** And the 16-inch MacBook Pro, which I had 4% under the limit, is just at it: 3,069 of 3,072. The whole view 3840 x 2160 is over it by 89 to 102, all of them shadows' pieces.
+**So the shadows' own are far from a third more.** And the 16-inch MacBook Pro, which I had 4% under the limit, is just inside it, by 3 pieces: 3,069 of 3,072. At 3840 x 2160 the old limit is passed by 89 to 102, all of them shadows' pieces.
 
 ## Limit 3: the pictures
 
