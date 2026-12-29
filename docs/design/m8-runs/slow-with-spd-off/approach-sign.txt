@@ -1,0 +1,16 @@
+1157 kg, throttle 0.0, law 2: lit at 114.0 s, 1258 ft over the runway, 52.5 kt, 0.24 dots under the slope, 0 s before the end; on the slope from 97.7 s
+1157 kg, throttle 0.0, law 2: out at 114.1 s, 1257 ft over the runway, 52.2 kt, 0.24 dots under the slope, 0 s before the end; on the slope from 97.7 s
+1157 kg, throttle 0.1, law 2: lit at 118.3 s, 1240 ft over the runway, 52.8 kt, 0.20 dots under the slope, 2 s before the end; on the slope from 97.7 s
+1157 kg, throttle 0.1, law 2: out at 120.6 s, 1227 ft over the runway, 49.7 kt, 0.22 dots under the slope, 0 s before the end; on the slope from 97.7 s
+1157 kg, throttle 0.0, law 3: lit at 103.4 s, 1341 ft over the runway, 61.5 kt, 0.05 dots under the slope, 86 s before the end; on the slope from 97.7 s
+1157 kg, throttle 0.0, law 3: out at 189.3 s, 200 ft over the runway, 58.4 kt, 6.50 dots under the slope, 0 s before the end; on the slope from 97.7 s
+1027 kg, throttle 0.0, law 3: lit at 103.3 s, 1342 ft over the runway, 61.0 kt, 0.05 dots under the slope, 85 s before the end; on the slope from 97.7 s
+1027 kg, throttle 0.0, law 3: out at 188.1 s, 200 ft over the runway, 59.4 kt, 6.51 dots under the slope, 0 s before the end; on the slope from 97.7 s
+1027 kg, throttle 0.1, law 3: lit at 103.5 s, 1343 ft over the runway, 62.2 kt, 0.03 dots under the slope, 105 s before the end; on the slope from 97.7 s
+1027 kg, throttle 0.1, law 3: out at 208.7 s, 200 ft over the runway, 63.1 kt, 6.23 dots under the slope, 0 s before the end; on the slope from 97.7 s
+1157 kg, throttle 0.1, law 3: lit at 103.5 s, 1342 ft over the runway, 62.5 kt, 0.03 dots under the slope, 104 s before the end; on the slope from 97.7 s
+1157 kg, throttle 0.1, law 3: out at 207.8 s, 200 ft over the runway, 62.5 kt, 6.24 dots under the slope, 0 s before the end; on the slope from 97.7 s
+1157 kg, throttle 0.2, law 3: lit at 103.7 s, 1344 ft over the runway, 63.5 kt, 0.02 dots under the slope, 130 s before the end; on the slope from 97.7 s
+1157 kg, throttle 0.2, law 3: out at 233.9 s, 200 ft over the runway, 59.1 kt, 5.73 dots under the slope, 0 s before the end; on the slope from 97.7 s
+1027 kg, throttle 0.2, law 3: lit at 103.6 s, 1345 ft over the runway, 63.4 kt, 0.01 dots under the slope, 135 s before the end; on the slope from 97.7 s
+1027 kg, throttle 0.2, law 3: out at 238.8 s, 200 ft over the runway, 59.8 kt, 5.61 dots under the slope, 0 s before the end; on the slope from 97.7 s

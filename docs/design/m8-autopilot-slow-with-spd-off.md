@@ -184,7 +184,7 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 **SO10 passes.** NAV and APR fly the same on law 3 as on law 2 with SPD on and off, down to the last digit printed (`so10.txt`): 320 localizers joined and kept, 80 approaches to 200 ft, and direct to a place 60 NM off.
 
 - **With SPD off law 2 fails the approaches' airspeed line, and so does law 3.** Nothing holds the airspeed then, so it ends up to 37 kt off where 5 is asked for. The words hold law 3 to what law 2 passes. Course, slope and the height at 200 ft pass on both.
-- *The same digits also mean that this gate says nothing about the guard.* These flights are at 90 kt and more, and it's never at work in them. ~~What the guard does on an approach at 65 kt is in SPD's gate 2a.~~ **That was wrong** (found on 29 December). Gate 2a's approaches are law 2's to the bit, so the guard isn't at work in them either, and where one parts from law 2 the test ends. So these were flown, after the law was final:
+- *The same digits also mean that this gate says nothing about the guard.* These flights are at 90 kt and more, and it's never at work in them. ~~What the guard does on an approach at 65 kt is in SPD's gate 2a.~~ **That was wrong** (found on 29 December). Gate 2a's approaches are law 2's to the bit, so the guard isn't at work in them either, and where one parts from law 2 the test ends. So these were flown, after the law was final. In the first eight the guard is at work in two, for 2 and 3 s:
 
 **Approaches with the guard at work, 29 December. No gate asks for them, so they're told and not judged** (`approach-through.txt`, `approach_through.rs`). Full flaps at 65 kt, from 5 NM out to 200 ft over the runway, on laws 2 and 3.
 
@@ -194,8 +194,20 @@ The second guard, on top of the lane at `5481b25d`. The sets come in as they're 
 | **SPD off** once it's on the slope, with 0, 0.1 and 0.2 of the throttle, in light turbulence after a minute in still air: both weights, one seed | **Lets go in all 6,** at 50 to 52 kt, some 1,200 ft up and 0.1 to 0.2 dots under the slope | **Stays on in all 6,** never under 56.2 kt, **but it sinks 5.6 to 6.5 dots under the slope.** It comes to 200 ft over the runway's height 2 to 3 NM short of it, and there it lets go as on any approach |
 
 - **So with SPD off and too little power an approach ends another way on law 3.** Law 2 gives the airplane back slow and high. Law 3 keeps it flying and gives up the slope for it, all the way down.
-- **The player sees LOW SPD.** The sign's own test closes the throttle on the slope, and it's lit 0.2 dots under it, 822 ft over the runway at 68 kt. The slope's needle shows it too.
-- **I haven't changed the law for this.** It does what the plan says: the airspeed comes before the climb or the slope. But the plan never named the slope, so the lead and Antigravity should know it before they approve.
+- **LOW SPD lights early on law 3 and stays lit,** in all six, by the sign's own code on the same six flights (`approach-sign.txt`; every digit of the rows above came out the same). On law 2 it lights in two of the six, at the moment it lets go and 2 s before.
+
+| SPD off on the slope, law 3 | LOW SPD lights | Then it's at | Left to 200 ft |
+| --- | --- | --- | --- |
+| No throttle, 1,157 kg | 5.7 s after it joins the slope | 1,341 ft over the runway, 61.5 kt, 0.05 dots under the slope | 86 s |
+| No throttle, 1,027 kg | 5.6 s | 1,342 ft, 61.0 kt, 0.05 dots | 85 s |
+| 0.1, 1,157 kg | 5.8 s | 1,342 ft, 62.5 kt, 0.03 dots | 104 s |
+| 0.1, 1,027 kg | 5.8 s | 1,343 ft, 62.2 kt, 0.03 dots | 105 s |
+| 0.2, 1,157 kg | 6.0 s | 1,344 ft, 63.5 kt, 0.02 dots | 130 s |
+| 0.2, 1,027 kg | 5.9 s | 1,345 ft, 63.4 kt, 0.01 dots | 135 s |
+
+- **The lead's ruling, 29 December, 04:33 UTC: law 3 stands as it is.** "With too little power it can't hold both the airspeed and the slope, and airspeed first is the plan's rule and the right one." It's a behavior and not a missed figure, so it goes to Antigravity as a question of its own, ahead of the accepted failures: is that right, or should APR let go? Its answer decides, and "let go" would be a change to the law with its own plan and gates.
+- **The player is told what to do.** The pointer over APR in the overlay's Autopilot section says: "With SPD off, the power is yours. If LOW SPD lights on an approach, add power: the autopilot lowers the nose to keep flying speed and goes below the slope." It's there on law 3 only, since on law 2 it isn't true.
+- **For later, on nobody's list:** a sign for being far under the slope with APR on. That's the panel's matter and not the law's. The overlay's words beside APR are the same case: they say "on the course and the slope" as long as it's coupled, also when it's 6 dots under.
 
 **SO11 fails as worded, in one flight of the altitude hold's second gate, AH2.** Every other gate comes out on law 3 as on law 2: the same flights fail, and no figure differs by more than 0.14 kt, 0.11 ft or 0.01 ft/min. (`so11-law2.txt` and `so11-law3.txt`. In both the flown law is printed as "law 2", since the test names it so.)
 
