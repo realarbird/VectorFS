@@ -241,12 +241,82 @@ fn the_rolls_before_the_fit() {
     }
 }
 
+/// Each of `rows`' speed at the brakes' release after its run-up, m/s, at a G4 of `standing` with the
+/// brakes at `holds` N m for each unit of the thrust's factors. No take-off is flown.
+fn released(air: &Values, rows: &[Row], standing: f64, holds: f64) -> Vec<f64> {
+    let brake_nm = holds * air[A6] * standing;
+    let overlay = Overlay::new(air, &[0.018, brake_nm, standing]);
+    optimizer::in_order(rows.len(), optimizer::threads(), |i| {
+        run_up(rows[i].field, On::Overlay(overlay)).map(|run| run.speed_mps()).expect("it runs up")
+    })
+}
+
+/// Gate HB2 of docs/design/m7-calibration-ground-fit-run.md: with H at 1 the brakes hold every take-off's
+/// run-up at each G4 of the fit's range, on the frozen air and on the estimates'.
+#[test]
+#[ignore = "gate HB2: m7-calibration-ground-fit-run.md; by hand, in release"]
+fn hb2_the_least_brakes_hold_over_the_whole_range() {
+    let frozen = pinned(AIR).unwrap_or_else(|why| panic!("no frozen air: {why}")).values;
+    let rows: Vec<Row> = rows().into_iter().filter(|r| r.over_50ft_ft.is_some()).collect();
+    assert_eq!(rows.len(), 5);
+    let mut failed = vec![];
+    for (name, air) in [("the frozen air", frozen), ("the estimates", air::estimates())] {
+        for step in 0..=14 {
+            let standing = 1.2 + 0.05 * f64::from(step);
+            let speeds = released(&air, &rows, standing, HOLDS_NM);
+            let fastest = speeds.iter().copied().fold(0.0, f64::max);
+            println!("HB2: {name} | G4 {standing:.2} | {fastest:.1e} m/s at the fastest release");
+            if !speeds.iter().all(|v| *v <= HELD_MPS) {
+                failed.push(format!("{name}, G4 {standing:.2}: {speeds:.3?}"));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// Gate HB3: at the corners of the fit's range every row finishes, on the frozen air. It says only
+/// whether each did: no roll is printed, so that nothing of the real fit's rows is seen before it.
+#[test]
+#[ignore = "gate HB3: m7-calibration-ground-fit-run.md; by hand, in release"]
+fn hb3_every_row_flies_at_the_range_s_corners() {
+    let air = pinned(AIR).unwrap_or_else(|why| panic!("no frozen air: {why}")).values;
+    let [g1, h, g4] = moved().map(|b| [b.low, b.high]);
+    let mut failed = vec![];
+    for corner in 0..8_usize {
+        let q = [g1[corner & 1], h[corner >> 1 & 1], g4[corner >> 2]];
+        let p = named(&air, &q);
+        let rolls = each_roll(Overlay::new(&air, &p), optimizer::threads());
+        let why: Vec<String> = rolls.into_iter().filter_map(Result::err).collect();
+        println!("HB3: G1 {}, H {}, G4 {} (G2 {:.1} N m): {} of 11 fail", q[0], q[1], q[2], p[1], why.len());
+        failed.extend(why.into_iter().map(|why| format!("at {q:?}: {why}")));
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
 mod tests {
     use super::super::optimizer::{Iterate, Stop};
     use super::*;
     use crate::strips::calibrated::loaded;
     use crate::strips::fit::report::parameter_file as air_file;
     use std::collections::BTreeSet;
+
+    /// Gate HB1: at H 1 the brakes hold the coldest run-up from one end of G4's range to the other, and
+    /// where run 37 stopped. At 195, what the bound was, they don't at its lower end.
+    #[test]
+    fn hb1_the_least_brakes_hold_the_coldest_run_up() {
+        let air = pinned(AIR).expect("the frozen air").values;
+        let coldest: Vec<Row> =
+            rows().into_iter().filter(|r| r.source == "take-off, Fig. 5-4, 0 ft, 0 C").collect();
+        assert_eq!(coldest.len(), 1);
+        let at = |standing: f64, holds: f64| released(&air, &coldest, standing, holds)[0];
+        let speeds = std::thread::scope(|scope| {
+            [(1.2, HOLDS_NM), (1.379, HOLDS_NM), (1.9, HOLDS_NM), (1.2, 195.0)]
+                .map(|(standing, holds)| scope.spawn(move || at(standing, holds)))
+                .map(|run| run.join().expect("a run-up"))
+        });
+        assert!(speeds[..3].iter().all(|v| *v <= HELD_MPS), "{speeds:?}");
+        assert!(speeds[3] > 10.0 * HELD_MPS, "{speeds:?}");
+    }
 
     const HASH: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -474,7 +544,7 @@ mod tests {
         let file: serde_json::Value = serde_json::from_str(&file).expect("the parameter file reads");
         assert_eq!((&file["commit"], &file["run"]), (&COMMIT.into(), &ready.title.clone().into()));
         assert_eq!(file["air_file_sha256"], ready.air.sha256);
-        assert_eq!(file["parameters"][1]["low"], 195.0 * air::known()[A6] * fitted.p[2]);
+        assert_eq!(file["parameters"][1]["low"], 197.0 * air::known()[A6] * fitted.p[2]);
         // Of the air it has the file's SHA-256 and none of the nine numbers.
         let keys: Vec<_> = file.as_object().unwrap().keys().map(String::as_str).collect();
         let mut want = ["commit", "run", "air_file_sha256", "parameters", "holding_margin", "held"].to_vec();
@@ -527,7 +597,7 @@ mod tests {
         let own = check_7_taxi(true);
         let Air::Strips(own) = &own.air else { panic!("on the strips") };
         assert_ne!(json(&harness.d), json(&own.d));
-        assert_eq!(p[1], 195.0 * air::known()[A6] * 1.55);
+        assert_eq!(p[1], 197.0 * air::known()[A6] * 1.55);
         assert_ne!(air::known()[A6], 1.0);
         let slippery = on(Some(0.5)).put(check_7_taxi(false), &neutral_controls()).unwrap();
         let frictions = [&taxi, &slippery].map(|t| {
