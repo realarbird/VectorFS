@@ -1,4 +1,4 @@
-16934 runways: 748 move, at 721 airports; 16186 stay
+16934 runways: 745 move, at 718 airports; 16189 stay
  13045  near enough
   1856  none fits
    356  not hard
@@ -13,15 +13,17 @@
      6  it would lie across one that stays
      4  under three clear days
      2  rule 6: a displaced threshold past its middle
-moved, by how far: {'50 to 100 m': 171, 'turned only': 44, '15 to 30 m': 183, '100 to 300 m': 109, 'over 300 m': 30, '30 to 50 m': 211}
+     2  rule 6: no elevations, and the ground isn't a runway's
+     1  looked at and not certain
+moved, by how far: {'50 to 100 m': 171, 'turned only': 44, '15 to 30 m': 181, '100 to 300 m': 108, 'over 300 m': 30, '30 to 50 m': 211}
 a strip on ours too, by how far: {'turned only': 20, '15 to 30 m': 155, '50 to 100 m': 16, '100 to 300 m': 9, '30 to 50 m': 39, 'over 300 m': 2}
-off airports of the count that keep a runway to the side: 881
-a file of the moves: 20300 bytes, 12318 packed
-gate 1: every one of 16934 is in one list: 748 moved, 16186 left
-airports with one off by over half its width and 15 m: 1429 ; at least one moves at 677 ; none at 752
-over 30 m: 899 ; at least one moves at 505
-why at the others, by the first runway: {'not hard': 254, 'a strip at ours too': 214, 'public, by the FAA': 121, 'no strip at theirs': 82, 'not on every third of theirs': 41, 'under 700 m': 22, 'rule 6: its number': 7, 'it would lie across one that stays': 5, 'under three clear days': 4, 'rule 6: a displaced threshold past its middle': 2}
-moved with heights from the ground, to be read again: 341 ; length over 10% different: 155
+off airports of the count that keep a runway to the side: 884
+a file of the moves: 20219 bytes, 12271 packed
+gate 1: every one of 16934 is in one list: 745 moved, 16189 left
+airports with one off by over half its width and 15 m: 1429 ; at least one moves at 674 ; none at 755
+over 30 m: 899 ; at least one moves at 504
+why at the others, by the first runway: {'not hard': 254, 'a strip at ours too': 215, 'public, by the FAA': 121, 'no strip at theirs': 82, 'not on every third of theirs': 41, 'under 700 m': 22, 'rule 6: its number': 7, 'it would lie across one that stays': 5, 'under three clear days': 4, 'rule 6: a displaced threshold past its middle': 2, "rule 6: no elevations, and the ground isn't a runway's": 2}
+moved with heights from the ground, to be read again: 339 ; length over 10% different: 154
 sample 90 ['UT1J', 100, 143.0, 'UT1J', '12/30', 39.4147987, 53.1908989, 39.4061012, 53.2055016, -81, 'Asphalt']
 gate 3: off by over 30 m in the sample 60 , moved 38
   stays UT1J 12/30 143 ['no strip at theirs', '144.6', '0.43']
@@ -46,7 +48,7 @@ gate 3: off by over 30 m in the sample 60 , moved 38
   stays WAMH 15/33 47 ['no strip at theirs', '0.3', '4.44']
   stays OIBS 12/30 39 ['rule 6: a displaced threshold past its middle', '27.5', '1.58']
   stays WA1B 14/32 35 ['none fits', '', '']
-72TA: ['a strip at ours too', '284601204'] True
+72TA: ['a strip at ours too', 'looked at and not certain'] False
 gate 4 1AA1 [['none fits', '', '']]
 gate 4 PHHF [['not hard', '588.3', '0.93']]
 gate 4 RPMG [('moved', '759.2')]
@@ -55,4 +57,4 @@ gate 4 CYPC [['not hard', '612.6', '0.35']]
 gate 4 NTGY [['none fits', '', '']]
 gate 4 12NC [('moved', '833.6'), ['none fits', '', ''], ['none fits', '', '']]
 gate 4 NTKK [['none fits', '', '']]
-moved.tsv SHA-256 84eb82e0690d70ff0fdc0e4fcd3a6173ba2e9fd24ef1a937c2ce91e7543f4a19, left.tsv 7b8d445a38353947651dd4868cfff4c2692eb56a33c9c0bb15a5375c92d66c04
+moved.tsv SHA-256 ac2fa3e6b7b49e9921b7691f11a23031b52133c49ab74e665084ef3b392a5b53, left.tsv 2d98ed851b81777eed4d8b40e374c150a91312cfbf972ed37211470c0e82ad9a

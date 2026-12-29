@@ -20,6 +20,11 @@ def row(k, p, q):
     f = rw[k]; n, e = ref.vector(p, q); return dict(k=k, p=p, q=q, L=math.hypot(n, e), H=math.degrees(math.atan2(e, n)) % 360, width=int(f[8]) / 10)
 now = {k: row(k, (int(f[2]) / 1e7, int(f[3]) / 1e7), (int(f[4]) / 1e7, int(f[5]) / 1e7)) for k, f in rw.items()}
 why, new = {}, {}
+# Looked at, and not certain: it stays (the lead, 29 December). 72TA: by the FAA's record the ends are the owner's own, of 2017, and the
+# runway is concrete, as the apron is that ours runs along. OpenStreetMap's is an asphalt strip.
+LOOKED = {('72TA', '18/36')}
+# What the ground says at the new places (ground6.py), by the table maker's rules for heights and slope.
+GROUND = {tuple(f[:2]): f[2] for f in (l.rstrip('\n').split('\t') for l in open(S + 'ground6-out.tsv'))} if __import__('os').path.exists(S + 'ground6-out.tsv') else {}
 for k, f in rw.items():
     c = count[k]
     if c[2] != 'off to the side': why[k] = c[2]; continue
@@ -29,6 +34,8 @@ for k, f in rw.items():
     if now[k]['L'] < 700: why[k] = 'under 700 m'; continue
     if k not in judged: why[k] = 'no picture'; continue
     if judged[k][8] != 'moves': why[k] = judged[k][8]; continue
+    if k in LOOKED: why[k] = 'looked at and not certain'; continue
+    if k in GROUND: why[k] = 'rule 6: ' + GROUND[k]; continue
     q = way[c[7]]; a, b = (q[0], q[1]), (q[2], q[3])
     if ref.distance(a, now[k]['p']) > ref.distance(b, now[k]['p']): a, b = b, a
     n = row(k, a, b); m = ((a[0] + b[0]) / 2, ref.wrap(a[1] + ref.wrap(b[1] - a[1]) / 2)); shifted = [int(f[9]) / 10, int(f[10]) / 10]
