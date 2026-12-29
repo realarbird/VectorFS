@@ -366,3 +366,18 @@ at G1 0.009, 0.0125, 0.018 and 0.035 and G4 1.2, 1.55 and 1.9.
 
 **For the fit's second start, on Antigravity's yes:** the same command on the new commit, its output committed before it's read. Run 37 stays on record as a run that gave no answer.
 
+## Run 39, the mend's gates as run (00:40 to 02:20 UTC, 29 December, on `195e763b`): all pass
+
+Outputs: `m7-calibration-runs/39-the-mended-bound/`. The change is one number in `fit.rs`, and the run-up taken out of the take-off as its own function, so that a test can fly it alone. All of it is test code.
+
+| Gate | Result |
+| --- | --- |
+| HB1, everyday | Passes: held at G4 1.2, 1.379 and 1.9 on the frozen air. 195 at 1.2 lets go, in the same test |
+| HB2 | Passes: 30 points, all five run-ups at each. The fastest release is 1.2e-5 m/s, of 0.01 |
+| HB3 | Passes: all 11 rows finish at all eight corners, G2 from 220 to 768 N·m. No roll was printed |
+| GF6 | Passes: the largest difference compared is 7.15%, of 10, as before |
+| LT4, the first answer | Found twice, the same bytes. Off by −0.23% (G1) and −0.07% (G4) of the bound's width, of 2; 17 iterates, none outside a bound or failed |
+| LT4, the second, H at 1 | Found twice, the same bytes. Off by −0.52% (G1) and −0.16% (G4); 16 iterates, none outside or failed |
+
+**The full check of `195e763b`, 02:21 to 02:57 UTC: clean.** Cross-check clean, 90 results, 1,771 passed, 0 failed, 306 ignored, the recordings' corpus unchanged (8,715 checkpoints, the same hash). The request is with Antigravity (bus `46588577`). Nothing lands, and the fit doesn't run again, before its yes.
+

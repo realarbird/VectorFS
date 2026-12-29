@@ -1,6 +1,6 @@
 # The ground's pictures at a full screen: asked for once, in a quarter of the memory
 
-28 December 2026, Claude2. **Plan, approved by the lead at 22:40 UTC: compressed pictures (B), without C, in two commits.** The first is coded, and nothing has flown yet. It's limit 3 of `m8-ground-full-screen.md`. Limit 1 goes to main only together with it.
+28 December 2026, Claude2. **Plan, approved by the lead at 22:40 UTC: compressed pictures (B), without C, in two commits.** Both are coded. What has flown is at the end. It's limit 3 of `m8-ground-full-screen.md`. Limit 1 goes to main only together with it.
 
 **What a player gets:** the game stops asking for the same pictures again and again in a large window. That's data and work. It also stops taking more of the card's memory the larger the window is.
 
@@ -62,7 +62,7 @@ That's over your 700 MB at every size but the small one.
 
 1. **In use is what a piece wants,** drawn or still being built, and what a drawn piece shows meanwhile. *Added while coding:* also what a built piece wants that waits for the ones beside it. A piece gives way to its four smaller ones only when all four are there, and until then the built ones are in no list. The test found it: 358 requests for 222 pictures without that, and 222 with it. My count above builds two pieces a frame and didn't see it.
 2. **The loader compresses** each picture and its smaller copies, where the card can. `vfs-render` asks the card for it: one line.
-3. **The room is 5,600 pictures, 490 MB: as much memory as today.** If twice what's in use is more, the room is that, but never over 8,000 (700 MB). What's in use is kept in any case. It follows as the pieces' limit does: up at once, down slowly.
+3. **The room is 5,600 pictures, 490 MB: as much memory as today.** If twice what's in use is more, the room is that, but never over 8,000 (700 MB). What's in use is kept in any case. It follows as the pieces' limit does: up at once, and down by at most 60 a second, by the time between frames (the lead's, 23:38 UTC; the counts here have 4 a frame).
 4. **A line in the log, once a minute at most,** when pictures are asked for again within a minute of the first time, with how many (the lead's).
 5. The order in which pictures are asked for stays.
 
@@ -109,7 +109,7 @@ All flights with the stand-in (`m8-runs/stand-in/pictures.py`), whose own log is
 **Planted bugs, each caught by a test:**
 1. The pictures of unbuilt pieces don't count as used, or those of pieces that wait for the ones beside them.
 2. The room doesn't follow: 5,600 whatever is in use.
-3. The room falls at once after one frame with few pieces.
+3. The room falls at once after one frame with few pieces, or by the frame and not by the second (the lead's).
 4. The smaller copies aren't compressed right: a wrong row length.
 5. The two ends of a block's colors are swapped, and the order of its dots isn't.
 6. The log's line comes in every frame.
@@ -119,3 +119,39 @@ All flights with the stand-in (`m8-runs/stand-in/pictures.py`), whose own log is
 - **GP1 fails at the small size:** something else throws pictures out, and I look for it before anything lands.
 - **GP6 fails:** the lead and the user decide with the pictures. The fallback is A with the coarser pictures of C.
 - **GP8 fails:** the pictures go to the card uncompressed first and are compressed later, or the start doesn't wait for the finest.
+
+## As run, 29 December
+
+### GP7, the first flights: the first commit failed, and why
+
+Four pairs at each size, against the build with limit 1 alone:
+
+| Longer by, ms | The whole frame, standing | Taking off | The ground's part, standing | Taking off |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | **1.29 ± 0.20** | **0.68 ± 0.31** | 1.42 ± 0.05 | 1.29 ± 0.08 |
+| 3456 x 2160 | **6.06 ± 2.31** | **2.73 ± 2.57** | 5.48 ± 1.31 | 2.64 ± 1.60 |
+
+**All of it is in choosing the pieces:** 1.46 ms more in each of the four pairs. The new rule asks if a piece is in view one more time than before, and each time worked out the piece's bounds afresh, over a microsecond for each of a thousand pieces and more. So each was worked out twice.
+
+**The mend:** the bounds are worked out once and handed on. The test `choosing_asks_for_a_nodes_bounds_once` counts it, and fails on the code as it flew.
+
+**The second commit against the first,** in the same flights: 0.24 ± 0.22 ms shorter standing and 1.26 ± 0.94 longer taking off at 1440 x 900; 0.12 ± 1.28 and 2.21 ± 1.26 shorter at 3456 x 2160.
+
+**Flown again with the mend, declared at 02:11 UTC, before it's flown:** GP7 as worded, four new pairs at each size, first commit against limit 1 alone. Only the new pairs count. The whole frame decides, and the ground's own part stands beside it, since the whole frame varies by more than the 0.3 ms allowed.
+
+### GP1, a first look at the second commit: it fails at 3456 x 2160
+
+| One recorded flight each, 3456 x 2160 | Asked for | Different ones | Over |
+| --- | --- | --- | --- |
+| Limit 1 alone | 33,624 | 12,793 | 163% |
+| And the first commit | 17,914 | 13,108 | 37% |
+| And the second | 16,254 | 13,082 | **24%** |
+| And limit 2 | 15,349 | 13,104 | **17%** |
+| The same, with room for 8,000 pictures always | 13,143 | 13,096 | 0.4% |
+
+At 1440 x 900 nothing is asked for twice: 3,721 and 3,721.
+
+**Why,** by where the pictures lie and when they were asked for: standing, the view goes over the ground to the south. When the flight starts to move, it goes over the west and north. On the way to the city it swings back to the south. So the ground seen standing is wanted again 75 to 105 s later. Twice what's in use is under 6,000 pictures there, and the view in between has taken their place. No piece wanted them meanwhile, so this is the room and not the rule.
+
+**The lead, 29 December, 02:22 UTC: the room is three times what's in use, in place of twice.** The floor of 5,600, the ceiling of 8,000 and the 60 a second stay. With under 3,000 in use at 3456 x 2160, three times is at the ceiling, where the flight above asks for 0.4% over. At 1440 x 900 it stays at the floor, so GP4 isn't touched. What's expected at the five sizes is written before it's flown. At 5120 x 2880 it changes nothing; if GP1 fails there, the number comes to the lead and the 700 MB stay. One more planted bug: twice in place of three times.
+
