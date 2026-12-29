@@ -137,7 +137,7 @@ Four pairs at each size, against the build with limit 1 alone:
 
 **The second commit against the first,** in the same flights: 0.24 ± 0.22 ms shorter standing and 1.26 ± 0.94 longer taking off at 1440 x 900; 0.12 ± 1.28 and 2.21 ± 1.26 shorter at 3456 x 2160.
 
-**Flown again with the mend, declared at 02:15 UTC, before it's flown:** GP7 as worded, four new pairs at each size, first commit against limit 1 alone. Only the new pairs count. The whole frame decides, and the ground's own part stands beside it, since the whole frame varies by more than the 0.3 ms allowed.
+**Flown again with the mend, declared at 02:11 UTC, before it's flown:** GP7 as worded, four new pairs at each size, first commit against limit 1 alone. Only the new pairs count. The whole frame decides, and the ground's own part stands beside it, since the whole frame varies by more than the 0.3 ms allowed.
 
 ### GP1, a first look at the second commit: it fails at 3456 x 2160
 
@@ -151,4 +151,4 @@ Four pairs at each size, against the build with limit 1 alone:
 
 At 1440 x 900 nothing is asked for twice: 3,721 and 3,721.
 
-**Why:** the flight stands at Jackson Hole looking south, takes off to the north, and then turns south to the city. What it saw standing comes back into view 75 to 105 s later. Twice what's in use is some 5,800 pictures there, and the view in between has taken their place. No piece wanted them meanwhile, so this is the room and not the rule.
+**Why,** by where the pictures lie and when they were asked for: standing, the view goes over the ground to the south. When the flight starts to move, it goes over the west and north. On the way to the city it swings back to the south. So the ground seen standing is wanted again 75 to 105 s later. Twice what's in use is under 6,000 pictures there, and the view in between has taken their place. No piece wanted them meanwhile, so this is the room and not the rule.
