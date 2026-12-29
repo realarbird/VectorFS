@@ -299,3 +299,17 @@ It fits nothing and writes no file.
 - **No row past 0.05:** the fit runs as approved.
 - **A row past 0.05: the fit isn't run.** Its own check would stop the file, and it has one run. The question goes to Antigravity with these numbers: whether the friction gets a number, a source or another limit. Nothing is changed here before that.
 
+**As run (run 36, 29 December, 00:00 UTC, the output committed before it was read): no row is past 0.05, so the fit runs as approved.** How far each roll moves, in parts of its u:
+
+| Friction | Take-offs | Landings | Substeps that slide on a landing |
+| --- | --- | --- | --- |
+| 0.5 | under 0.0001 | **−0.034 to −0.039** | 927 to 1,052 |
+| 0.65 | under 0.0001 | +0.002 | 445 to 506 |
+| 0.8, the ground's own | the same to the bit | the same to the bit | 265 to 335 |
+| 1.0 | under 0.0001 | −0.001 | 178 to 224 |
+
+- **My expectation was wrong, in size and in direction.** I'd said the landings would be 0.15 to 0.5 longer at 0.5. They're 4 ft shorter. At 1.0 I'd said 0.03 to 0.15 shorter, and it's a thousandth.
+- **What I'd left out, I think:** a locked wheel is held by the profile's static brake, 1.4 times G2, and a rolling one by G2 alone. So a wheel that stays locked for two seconds can be dragged harder than a rolling one is braked. I haven't proved it, and nothing here rests on it. That 1.4 has no source (m7-low-speed-thrust.md, question 3).
+- **The margin is thin at 0.5,** 0.039 of 0.05, at one point near the predicted answer. If the real answer's brakes are stronger, a row may still pass 0.05. Then the plan stops the file, as it says, and the numbers go to review.
+- The tires' sliding at the fit's end is still predicted as above: 30 to 45 substeps on the take-offs and 245 to 345 on the landings.
+
