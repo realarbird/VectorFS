@@ -1,0 +1,23 @@
+1157 kg: 160 flights; SO2 let go 0, stray 0, grow 0; SO3 slowest 53.8 ('3', 'shut', 'level', '114650')
+   SO4 flaps up, 40: most further off in bank than law 2 +0.60 ('0', 'two thirds', 'level', '3190065193'); most lower at the end, ft (49.0, ('0', 'shut', 'turning', '3190065193')) 
+   SO5, 40: most off its altitude at the end, ft 2 ('3', 'full', 'turning', '114650')
+   SO12, 40 at two thirds, 40 of them 100 ft low: lit too late or not in 0 []; the closest (5.199999999999999, ('3', 'two thirds', 'turning', '172'), '11.7 s, 63 ft')
+   SO12, SO5's flights with the sign lit: 0 of 40 []
+1157 kg-again: 120 flights; SO2 let go 0, stray 0, grow 0; SO3 slowest 54.2 ('3', 'shut', 'level', '114650')
+   SO5, 45: most off its altitude at the end, ft 16 ('3', 'level', 'level', '3190065193')
+   SO12, 30 at two thirds, 30 of them 100 ft low: lit too late or not in 0 []; the closest (6.200000000000003, ('3', 'two thirds', 'turning', '3190065193'), '16.9 s, 58 ft')
+   SO12, SO5's flights with the sign lit: 0 of 45 []
+1157 kg-same: 60 flights; SO2 let go 0, stray 0, grow 0; SO3 slowest 57.6 ('3', '0.80', 'level', '172')
+1157 kg-same-again: 60 flights; SO2 let go 0, stray 0, grow 0; SO3 slowest 57.6 ('3', '0.80', 'level', '172')
+1027 kg: 160 flights; SO2 let go 0, stray 0, grow 0; SO3 slowest 53.3 ('3', 'shut', 'level', '114650')
+   SO4 flaps up, 40: most further off in bank than law 2 +0.40 ('0', 'two thirds', 'level', '172'); most lower at the end, ft (50.0, ('0', 'shut', 'turning', '3190065193')) (told, not judged)
+   SO5, 40: most off its altitude at the end, ft 2 ('3', 'full', 'level', '3123124719')
+   SO12, 40 at two thirds, 40 of them 100 ft low: lit too late or not in 0 []; the closest (5.700000000000001, ('3', 'two thirds', 'turning', '3190065193'), '14.6 s, 62 ft')
+   SO12, SO5's flights with the sign lit: 0 of 40 []
+1027 kg-again: 120 flights; SO2 let go 0, stray 0, grow 0; SO3 slowest 53.6 ('3', 'shut', 'level', '114650')
+   SO5, 45: most off its altitude at the end, ft 10 ('2', 'level', 'level', '3190065193')
+   SO12, 30 at two thirds, 30 of them 100 ft low: lit too late or not in 0 []; the closest (7.299999999999997, ('3', 'two thirds', 'turning', 'still'), '18.1 s, 60 ft')
+   SO12, SO5's flights with the sign lit: 0 of 45 []
+1027 kg-same: 60 flights; SO2 let go 0, stray 0, grow 0; SO3 slowest 57.8 ('1', '0.80', 'level', '114650')
+1027 kg-same-again: 60 flights; SO2 let go 0, stray 0, grow 0; SO3 slowest 57.8 ('3', '0.80', 'level', '172')
+slowest by weight and flaps: {('1027 kg', '0'): 55.8, ('1027 kg', '1'): 54.8, ('1027 kg', '2'): 54.2, ('1027 kg', '3'): 53.3, ('1157 kg', '0'): 58.0, ('1157 kg', '1'): 55.1, ('1157 kg', '2'): 54.4, ('1157 kg', '3'): 53.8}

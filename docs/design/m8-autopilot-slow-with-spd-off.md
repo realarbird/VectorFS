@@ -1,6 +1,6 @@
 # M8: law 3 keeps the wing from the stall with SPD off, and the wings calm
 
-**Status, 28 December 2026: the gates are frozen, SO15 among them, and the lead has read them and said yes. The trial is being flown. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
+**Status, 29 December 2026: the trial has chosen the second guard, and the final law is flying its gates. SO2, SO3, SO5, SO6, SO7, SO10 and SO15 pass. SO8 fails as worded and the lead accepts it. SO4 fails in 4 of 80 flights and is the lead's to rule on. SO1, SO9 and SO11 to SO14 are still to come, but for two lines of SO12. Nothing of it has landed.** By the lead's order (28 December, 02:58 and 03:46 UTC): the mend for what law 2 does with the flaps out goes into law 3, which nobody flies yet. It's flight-model code, so the plan and the code go to Antigravity together, with SPD's part of law 3
 ([m8-autopilot-slow-speed-hold.md](m8-autopilot-slow-speed-hold.md)). Until then the players fly law 1.
 
 ## What's wrong
@@ -148,6 +148,45 @@ shut to 1.1 of level flight's, 65 to 75 kt at the start, and level, turning at 2
 ## As run on the final law, 28 December
 
 The second guard, on top of the lane at `5481b25d`. The sets come in as they're flown.
+
+**SO2 passes, 800 of 800: none lets go, none strays, none grows.** Law 2 lets go in 378 of the 680 it has flown so far. Rows in `m8-runs/slow-with-spd-off/so2-*.tsv`, judged by `gates.py`.
+
+| Set | Weight | Flights | Law 3 lets go, strays, grows | Law 2 lets go |
+| --- | --- | --- | --- | --- |
+| First, the flaps put out with it on | 1,157 kg | 160 | 0, 0, 0 | 71 |
+| | 1,027 kg | 160 | 0, 0, 0 | 76 |
+| Fair, switched on with the flaps out | 1,157 kg | 120 | 0, 0, 0 | 57 |
+| | 1,027 kg | 120 | 0, 0, 0 | 62 |
+| One throttle for all laws | 1,157 kg | 60 and 60 | 0, 0, 0 | 56 and 56 |
+| | 1,027 kg | 60 and 60 | 0, 0, 0 | *being flown* |
+
+- **No flight is lost to the gyros' vacuum either,** so there's none to fly again for its rpm.
+- The first set at 1,157 kg is the trial's 160 flown again on the final code. Its rows are the same.
+- *In the two first sets each law has the throttle that it had flown level with itself, so law 2's count there isn't quite like for like. The other sets are the ones to compare by.*
+
+**SO3 passes.** The slowest airspeed over all 800, kt, where 52 is the least allowed. All are with the throttle shut:
+
+| | Flaps up | 1st stop | 2nd stop | Full |
+| --- | --- | --- | --- | --- |
+| 1,157 kg | 58.0 | 55.1 | 54.4 | 53.8 |
+| 1,027 kg | 55.8 | 54.8 | 54.2 | **53.3** |
+
+**SO4 fails, in four of the 80 flights and by up to 0.14°.** At full weight with the flaps up, two thirds of level's throttle and the wings level, the bank is further off than law 2's by 0.57 to 0.64° on all four gusty seeds, where 0.5 is allowed (`so4-digits.txt`).
+
+- **It's what halving the heading's gain costs.** In light turbulence the bank is at most 2.25 to 2.33° off, and law 2's 1.65 to 1.69. It's the same from the second minute to the tenth, so nothing grows.
+- At 1,027 kg the same flights are 0.28 to 0.32° over. In the other 72 it's no further off than law 2's, by the tables' tenths.
+- **The height passes:** at full weight it ends at most 49 ft lower than law 2, of 100.
+- *I could have seen it at 18:11 UTC on the 28th, as the rows are T2's. I'd only judged them by T2's own words.*
+- **I change no number.** Whether it's accepted is the lead's to say.
+
+**SO5 passes, 170 of 170.** With enough throttle it ends at most 16 ft off its altitude, where 50 is allowed: 16 at 1,157 kg and 10 at 1,027, both at level's throttle in gusts. At full throttle in the first sets it's 2.
+
+**SO10 passes.** NAV and APR fly the same on law 3 as on law 2 with SPD on and off, down to the last digit printed (`so10.txt`): 320 localizers joined and kept, 80 approaches to 200 ft, and direct to a place 60 NM off.
+
+- **With SPD off law 2 fails the approaches' airspeed line, and so does law 3.** Nothing holds the airspeed then, so it ends up to 37 kt off where 5 is asked for. The words hold law 3 to what law 2 passes. Course, slope and the height at 200 ft pass on both.
+- *The same digits also mean that this gate says nothing about the guard.* These flights are at 90 kt and more, and it's never at work in them. What the guard does on an approach at 65 kt is in SPD's gate 2a.
+
+**SO12, its two lines on SO2's flights, passes.** The sign is lit before the airplane is 100 ft low in all 140 flights at two thirds of level's throttle, by 5.2 s or more. It's dark in all 170 of SO5's. Its own gates 1 to 5 are still to be flown on this code.
 
 **SO6 passes, 40 cases on each law.** Mean climb in the second minute, ft/min, over the five airs:
 

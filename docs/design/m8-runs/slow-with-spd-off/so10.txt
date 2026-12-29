@@ -1,0 +1,20 @@
+law 2, SPD on: Trainer, 320 flights, 0 fail; the worst: past the course, dots 0.002 of 0.5, off it from 5 NM to 1, dots 0.002 of 0.25, changes of bank 1.000 of 4
+law 2, SPD on: Trainer, 80 flights, 0 fail; the worst: off the course, dots 0.007 of 1, off the slope, dots 0.214 of 1, off the airspeed, kt 4.030 of 5, from 200 ft as it lets go, ft 0.177 of 1
+law 2, SPD on: Trainer, 3 flights, 0 fail; the worst: off the way, NM 0.029 of 0.1
+law 2, SPD on: Strips, 3 flights, 0 fail; the worst: off the way, NM 0.029 of 0.1
+law 2, SPD on: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 763 filtered out; finished in 6068.92s
+law 2, SPD off: Trainer, 320 flights, 0 fail; the worst: past the course, dots 0.002 of 0.5, off it from 5 NM to 1, dots 0.002 of 0.25, changes of bank 1.000 of 4
+law 2, SPD off: Trainer, 80 flights, 80 fail; the worst: off the course, dots 0.008 of 1, off the slope, dots 0.150 of 1, off the airspeed, kt 37.141 of 5, from 200 ft as it lets go, ft 0.219 of 1
+law 2, SPD off: Trainer, 3 flights, 0 fail; the worst: off the way, NM 0.029 of 0.1
+law 2, SPD off: Strips, 3 flights, 0 fail; the worst: off the way, NM 0.029 of 0.1
+law 2, SPD off: test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 763 filtered out; finished in 5633.76s
+law 3, SPD on: Trainer, 320 flights, 0 fail; the worst: past the course, dots 0.002 of 0.5, off it from 5 NM to 1, dots 0.002 of 0.25, changes of bank 1.000 of 4
+law 3, SPD on: Trainer, 80 flights, 0 fail; the worst: off the course, dots 0.007 of 1, off the slope, dots 0.214 of 1, off the airspeed, kt 4.030 of 5, from 200 ft as it lets go, ft 0.177 of 1
+law 3, SPD on: Trainer, 3 flights, 0 fail; the worst: off the way, NM 0.029 of 0.1
+law 3, SPD on: Strips, 3 flights, 0 fail; the worst: off the way, NM 0.029 of 0.1
+law 3, SPD on: test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 763 filtered out; finished in 5736.57s
+law 3, SPD off: Trainer, 320 flights, 0 fail; the worst: past the course, dots 0.002 of 0.5, off it from 5 NM to 1, dots 0.002 of 0.25, changes of bank 1.000 of 4
+law 3, SPD off: Trainer, 80 flights, 80 fail; the worst: off the course, dots 0.008 of 1, off the slope, dots 0.150 of 1, off the airspeed, kt 37.141 of 5, from 200 ft as it lets go, ft 0.219 of 1
+law 3, SPD off: Trainer, 3 flights, 0 fail; the worst: off the way, NM 0.029 of 0.1
+law 3, SPD off: Strips, 3 flights, 0 fail; the worst: off the way, NM 0.029 of 0.1
+law 3, SPD off: test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 763 filtered out; finished in 5749.72s
