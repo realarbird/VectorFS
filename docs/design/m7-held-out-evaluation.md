@@ -84,7 +84,7 @@ On `ce9116a8`, the lane's head with the ground fit's mended bound (`195e763b`) a
 | HE4, the climb from sea level to 8,000 ft against the rates' sum | Pass, of 2%: the time 0.91% under, the distance 1.10% under, the fuel 0.78% under. It failed first on the distance (section 8, item 1) |
 | HE5, the refusals | Pass: every one of section 4's, and eleven kinds of wrong reveal |
 | HE6, planted bugs | All caught. There are nine, as the temperature's sign is planted in the air and on the ground |
-| HE7, test-only | Its files are all in test modules. The full check and the corpus are running |
+| HE7, test-only | Its files are all in test modules. **The full check is clean** (in `42693eb0`, with the runs on both files and two commits of the ground's drawing: 03:46 to 04:25 UTC, 90 results, 1,788 passed, 0 failed, 342 ignored). The corpus is checked once the ground fit leaves the machine free |
 
 **A risk I looked at, and it isn't one:** a take-off whose brakes don't hold the run-up is a miss, and the fit's least brakes (197 N·m) were measured on rows at 2,550 lb only. At sea level and 0 °C, the coldest place in the list, the lighter airplanes need slightly less: 195.61, 195.55 and 195.49 N·m at 2,550, 2,400 and 2,200 lb with G4 at 1.2, and less still at 1.38, 1.55 and 1.9. So they hold wherever the fit may end.
 
