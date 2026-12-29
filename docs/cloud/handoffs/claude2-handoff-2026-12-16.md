@@ -7,6 +7,18 @@ The user started Claude2 again on 21 December, to have two Claude chats at work.
 on this branch. This section says what it did here and how the work is split now. Everything
 from "Where things stand" down is the 16 December record, kept as it was.
 
+**29 December, 00:20 UTC:** the ground's flash is mended on the lane, and three fixed limits that a full screen runs into are being mended.
+- **The flash:** the first commit is on main (`b37c6e3f`), the second on the lane (`73df2399`). `m8-ground-flash-mend.md`.
+- **Order now, the lead's:** limit 1, the pictures' two commits, limit 2, the kept bounds, Jackson Hole's buildings on another thread, then buildings left behind. Main gets the flash's second commit, limit 1 and the pictures together.
+- **Limit 1** (`m8-ground-full-screen.md`): at 5120 x 2880 the ground in front of the airplane isn't drawn. Coded. FS1, FS2, FS4 and FS6 pass, and FS3 and FS5 are flying.
+- **The pictures** (`m8-ground-pictures.md`): both commits are coded, with planted bugs. Their gates are fixed and not flown yet.
+- **Limit 2** (`m8-ground-pieces.md`): the plan is approved, and the code is written, not built.
+- **The kept bounds** (`m8-kept-bounds.md`): a draft, in the worktree `wt-bounds`.
+- **Jackson Hole's buildings** (`m8-kit-off-the-main-thread.md`): coded in the worktree `wt-kit`, planted bugs caught. KP3 to KP5 aren't flown.
+- **Buildings left behind** (`m8-buildings-let-go.md`): a plan, for the lead's look.
+- **My fault, told to the lead:** my full-screen flights asked Esri for some 750,000 pictures on 28 December. Since then every flight that counts or times uses a stand-in (`m8-runs/stand-in/`). COORDINATION.md has the rule.
+- **The worktrees are throwaways and aren't pushed.** What lands is made on the lane's tip.
+
 **28 December, 03:51 UTC:** both jobs and a small review are done.
 - **What still hitches in the first three minutes:** the ranked list, the ordinary frame and the table of bounds are in `m8-first-minutes.md`, "Results". No mend is made. The first thing I'd do is keep the ground's bounds from frame to frame: they cost 6.9 ms of each frame at Jackson Hole here.
 - **The plain before the ground, `75aa0d18`: approved,** and PG1's failure accepted (`m8-plain-before-ground-review.md`).
