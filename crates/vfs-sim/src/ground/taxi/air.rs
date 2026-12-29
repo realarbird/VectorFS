@@ -852,7 +852,7 @@ fn a_contact_tick_s_engine_takes_the_propeller_s_factor() {
         let memory = taxi.live.as_ref().unwrap().memory.clone();
         taxi.resume(start.clone(), memory).unwrap();
         let mut harness = Harness::with_profile(taxi.smooth.clone()).unwrap();
-        harness.propeller = [1.0, factor];
+        harness.propeller.power_factor = factor;
         let rate = harness.split(&taxi.env, &start, &full).unwrap().rpm_derivative;
         taxi.air = Air::Strips(Arc::new(harness));
         assert!(!taxi.tick(&full).unwrap().is_empty(), "a contact tick");

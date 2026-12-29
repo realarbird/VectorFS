@@ -163,7 +163,7 @@ fn k_the_skid_and_the_roll() {
     let env = env();
     let (h, _) = the_copy(&the_harness()).expect("the copy builds");
     let mut still_air = the_copy(&the_harness()).expect("the copy builds").0;
-    still_air.propeller = [0.0; 2];
+    (still_air.propeller.thrust_factor, still_air.propeller.power_factor) = (0.0, 0.0);
 
     println!("K1: 44a on the revision, its states run 15's. The rudder is left, so + is toward the turn");
     println!("in the last two columns: what each part gives, the total less the total without it");

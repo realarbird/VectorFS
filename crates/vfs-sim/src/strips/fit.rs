@@ -7,7 +7,8 @@
 use std::collections::BTreeSet;
 
 use vfs_core::flight_model::{
-    LiftingSurfaceKind, SectionPolarDefinition, StripAerodynamicsDefinition, StripControl,
+    LiftingSurfaceKind, PropellerFactorsDefinition, SectionPolarDefinition, StripAerodynamicsDefinition,
+    StripControl,
 };
 use vfs_core::math::{DEG, smoothstep};
 use vfs_core::types::AircraftDefinition;
@@ -160,7 +161,11 @@ pub(crate) fn overlaid(mut a: AircraftDefinition, p: &Values) -> Result<Harness,
     a.engine_loss.induction_exponent = induction;
     a.engine_loss.pumping_fraction = pumping;
     let mut h = Harness::new(a, d)?;
-    h.propeller = [thrust, power];
+    h.propeller = PropellerFactorsDefinition {
+        thrust_factor: thrust,
+        power_factor: power,
+        ..PropellerFactorsDefinition::UNCHANGED
+    };
     Ok(h)
 }
 
@@ -296,7 +301,7 @@ pub(crate) mod tests {
         for j in [2, 4, 5, 6, 7, 8] {
             let value = PARAMETERS[j].high;
             let h = laid(&with(j, value));
-            let (mut a, mut d, mut propeller) = (plain.a.clone(), plain.d.clone(), [1.0; 2]);
+            let (mut a, mut d, mut propeller) = (plain.a.clone(), plain.d.clone(), plain.propeller);
             match j {
                 2 => d.body.drag_area_m2 = value,
                 4 => {
@@ -313,7 +318,8 @@ pub(crate) mod tests {
                 }
                 7 => a.engine_loss.induction_exponent = value,
                 8 => a.engine_loss.pumping_fraction = value,
-                _ => propeller[j - 5] = value,
+                5 => propeller.thrust_factor = value,
+                _ => propeller.power_factor = value,
             }
             assert_eq!(
                 serde_json::to_string(&h.a).unwrap(),

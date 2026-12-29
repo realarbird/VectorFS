@@ -102,7 +102,11 @@ fn group() -> StripAerodynamicsDefinition {
         },
         propwash: PropwashDefinition { hub_m: [1.865, AWKWARD[2], -0.02], edge_band_m: 0.2 },
         lag: LagDefinition { minimum_airspeed_mps: 5.0 },
-        propeller: PropellerFactorsDefinition { thrust_factor: 0.9, power_factor: 1.1 },
+        propeller: PropellerFactorsDefinition {
+            thrust_factor: 0.9,
+            power_factor: 1.1,
+            standing_thrust_factor: 1.4,
+        },
     }
 }
 
@@ -219,8 +223,10 @@ fn gate_2_a_missing_required_field_in_each_is_refused() {
             let mut edited = value.clone();
             at(&mut edited, &path).remove(&key);
             // A surface's mirror is optional: without it the surface is the first of a pair. So are
-            // the second profile revision's fields: without one, there's no such table.
+            // the second profile revision's fields: without one, there's no such table. And so is the
+            // standing thrust's factor, 1 without it.
             let optional = (name == "LiftingSurfaceDefinition" && key == "mirrorOf")
+                || key == "standingThrustFactor"
                 || REVISION_2.iter().any(|(_, _, k)| *k == key);
             assert_eq!(decodes(name, edited), optional, "{name} without {key}");
             checked += 1;
@@ -228,8 +234,23 @@ fn gate_2_a_missing_required_field_in_each_is_refused() {
     }
     // Every field of the twelve structs: the group's two step 3 fields, the propwash's two and
     // the lag's one (m7-strip-step3.md) joined step 1's nine, then the group's propeller and its two
-    // factors (m7-strip-step7.md), then the second profile revision's five.
-    assert_eq!(checked, (5 + 2 + 1) + 7 + 7 + (8 + 1) + 6 + (3 + 3) + (2 + 1) + 3 + 2 + 1 + 2 + 2);
+    // factors (m7-strip-step7.md), then the second profile revision's five, then the propeller's
+    // third factor (m7-low-speed-thrust.md).
+    assert_eq!(checked, (5 + 2 + 1) + 7 + 7 + (8 + 1) + 6 + (3 + 3) + (2 + 1) + 3 + 2 + 1 + (2 + 1) + 2);
+}
+
+/// Gate LT1 (docs/design/m7-low-speed-thrust.md): at 1 the standing thrust's factor isn't written, so a
+/// group's bytes are what they were before it, and a group without it has it at 1.
+#[test]
+fn the_standing_thrust_s_factor_is_left_out_at_1() {
+    let unchanged = PropellerFactorsDefinition::UNCHANGED;
+    let text = r#"{"thrustFactor":1.0,"powerFactor":1.0}"#;
+    assert_eq!(serde_json::to_string(&unchanged).unwrap(), text);
+    assert_eq!(serde_json::from_str::<PropellerFactorsDefinition>(text).unwrap(), unchanged);
+    let next = PropellerFactorsDefinition { standing_thrust_factor: 1.0f64.next_up(), ..unchanged };
+    let text = serde_json::to_string(&next).unwrap();
+    assert!(text.contains("standingThrustFactor"), "{text}");
+    assert_eq!(serde_json::from_str::<PropellerFactorsDefinition>(&text).unwrap(), next);
 }
 
 /// The second profile revision's fields (docs/design/m7-strip-profile-revision-2.md): the struct,

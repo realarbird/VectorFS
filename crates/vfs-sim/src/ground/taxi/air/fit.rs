@@ -1,12 +1,13 @@
-//! M7 slice 4's ground fit (docs/design/m7-calibration-fit.md, "The ground fit's amendment"): the
-//! two parameters, the overlay that puts them and the air fit's on a taxi, the 11 rows, the report
-//! and the parameter file, and gates GF3 to GF7. Gate GF2 is with R5. Test-only.
+//! M7 slice 4's ground fit (docs/design/m7-calibration-fit.md, "The ground fit's amendment", and
+//! docs/design/m7-low-speed-thrust.md): the three parameters, the overlay that puts them and the air
+//! fit's on a taxi, the 11 rows, the report and the parameter file, and gates GF3 to GF7 and LT4.
+//! Gate GF2 is with R5. Test-only.
 //!
 //! The real fit waits for the frozen air file. Nothing here changes the ground profile or the
 //! trainer's definition: the overlay sets a taxi's own copies.
 use std::fmt::Write;
 
-use vfs_core::flight_model::GroundMaterial;
+use vfs_core::flight_model::{GroundMaterial, PropellerFactorsDefinition};
 
 use super::*;
 use crate::strips::fit::{
@@ -17,16 +18,41 @@ use crate::strips::revision2::before_it;
 
 mod real;
 
-/// The amendment's table: G1 and G2.
-const NAMES: [&str; 2] = ["G1 rolling resistance, dry pavement", "G2 brake torque per main wheel, N m"];
+/// The amendment's table and the standing thrust's row: G1, G2 and G4.
+const NAMES: [&str; 3] = [
+    "G1 rolling resistance, dry pavement",
+    "G2 brake torque per main wheel, N m",
+    "G4 the standing propeller's thrust, times ours",
+];
 
-/// The parameters' estimates, bounds and σ. The brakes must hold the propeller's thrust at the
-/// coldest row, so G2's lower bound carries the air fit's thrust factor.
-fn parameters(air: &Values) -> [Bounded; 2] {
+/// What the fit moves in G2's place: G2 over [`least_brake`].
+const MARGIN: &str = "H the brakes' hold, times what full throttle needs";
+
+/// The brakes must hold the propeller's thrust at the coldest row: the least torque that does, N m,
+/// with the air fit's thrust factor and a G4 of `standing`.
+fn least_brake(air: &Values, standing: f64) -> f64 {
+    195.0 * air[A6] * standing
+}
+
+/// The parameters' estimates, bounds and σ, where G4 is `standing`: G2's lower bound goes with it.
+fn parameters(air: &Values, standing: f64) -> [Bounded; 3] {
     [
         Bounded { estimate: 0.018, low: 0.009, high: 0.035, sigma: 0.008 },
-        Bounded { estimate: 230.0, low: 195.0 * air[A6], high: 400.0, sigma: 60.0 },
+        Bounded { estimate: 230.0, low: least_brake(air, standing), high: 400.0, sigma: 60.0 },
+        Bounded { estimate: 1.55, low: 1.2, high: 1.9, sigma: 0.15 },
     ]
+}
+
+/// What the fit moves: G1, H and G4. Each is clamped by itself, so the brakes hold at every point. H
+/// has no prior of its own, and G2's is a row beside the rolls' ([`fitted_run`]).
+fn moved() -> [Bounded; 3] {
+    let [g1, _, g4] = parameters(&air::estimates(), 1.0);
+    [g1, Bounded { estimate: 1.0, low: 1.0, high: 2.2, sigma: f64::INFINITY }, g4]
+}
+
+/// G1, G2 and G4 at a point that the fit moves.
+fn named(air: &Values, q: &[f64]) -> [f64; 3] {
+    [q[0], least_brake(air, q[2]) * q[1], q[2]]
 }
 
 /// A6, the propeller's thrust, in the air fit's values.
@@ -39,9 +65,10 @@ const STEPPED: Method = Method { step: 0.1, smallest_decrease: 1e-4 };
 /// The fastest the airplane may move as its brakes are released, m/s: past it they didn't hold.
 const HELD_MPS: f64 = 0.01;
 
-/// The start: each estimate, brought inside its bound.
-fn start(bounds: &[Bounded; 2]) -> [f64; 2] {
-    bounds.map(|b| b.clamped(b.estimate))
+/// The start, in what the fit moves: each estimate, G2's brought inside its bound.
+fn start(air: &Values) -> [f64; 3] {
+    let [g1, g2, g4] = parameters(air, 1.0).map(|b| b.estimate);
+    [g1, moved()[1].clamped(g2 / least_brake(air, g4)), g4]
 }
 
 /// The air fit's parameters and the ground's, for a taxi.
@@ -50,6 +77,7 @@ pub(in super::super) struct Overlay {
     air: Values,
     rolling: f64,
     brake_nm: f64,
+    standing: f64,
     /// The asphalt's dry friction, where it isn't the ground's own: the real run's check of it.
     friction: Option<f64>,
     /// Without the second profile revision's four tables, for gate GF3: its recorded run is older.
@@ -60,13 +88,15 @@ pub(in super::super) struct Overlay {
 
 impl Overlay {
     fn new(air: &Values, p: &[f64]) -> Self {
-        let (rolling, brake_nm) = (p[0], p[1]);
-        Self { air: *air, rolling, brake_nm, friction: None, before_revision_2: false, wear: worn }
+        let (rolling, brake_nm, standing) = (p[0], p[1], p[2]);
+        Self { air: *air, rolling, brake_nm, standing, friction: None, before_revision_2: false, wear: worn }
     }
 
+    /// The amendment's own two estimates, with the propeller's thrust as it is.
     pub(super) fn at_the_estimates() -> Self {
         let air = air::estimates();
-        Self::new(&air, &parameters(&air).map(|b| b.estimate))
+        let [g1, g2, _] = parameters(&air, 1.0).map(|b| b.estimate);
+        Self::new(&air, &[g1, g2, 1.0])
     }
 
     /// The rolling resistance on the asphalt every row rolls on, its friction if one is given (the
@@ -90,6 +120,7 @@ impl Overlay {
         if self.before_revision_2 {
             harness = before_it(&harness)?;
         }
+        harness.propeller.standing_thrust_factor = self.standing;
         taxi.with_harness(harness, controls)
     }
 }
@@ -183,11 +214,15 @@ fn residuals(observed: &[f64], rolls: &[Rolled]) -> Vec<f64> {
 /// A run's rows beside what they're fitted to, at the start and at the end.
 struct Report<'a> {
     title: &'a str,
-    bounds: &'a [Bounded; 2],
+    /// G1's, G2's and G4's, at the answer's G4.
+    bounds: &'a [Bounded; 3],
     observed: &'a [f64],
     start: &'a [Rolled],
     end: &'a [Rolled],
+    /// In G1, G2 and G4.
     fitted: &'a Fitted,
+    /// H at each iterate.
+    margins: &'a [f64],
 }
 
 impl Report<'_> {
@@ -246,24 +281,30 @@ impl Report<'_> {
                 NAMES[j], f.iterates[0].p[j], b.low, b.high, b.sigma
             )?;
         }
+        let h = moved()[1];
+        let (first, last) = (self.margins[0], f.p[1] / self.bounds[1].low);
+        let at = if last == h.low || last == h.high { " (at its bound)" } else { "" };
+        writeln!(w, "{MARGIN} | {first} | {last:.8}{at} | {} to {} | G2's", h.low, h.high)?;
 
         writeln!(w, "\nthe scaled Jacobian's singular values, each with its combination")?;
         for (value, along) in singular_values(&f.jacobian, self.bounds) {
-            writeln!(w, "{value:.4e}: {:+.3} G1 {:+.3} G2", along[0], along[1])?;
+            writeln!(w, "{value:.4e}: {:+.3} G1 {:+.3} G2 {:+.3} G4", along[0], along[1], along[2])?;
         }
 
-        writeln!(w, "\ntrials: phi | lambda | accepted | the parameters")?;
-        for i in &f.iterates {
+        writeln!(w, "\ntrials: phi | lambda | accepted | the parameters | H")?;
+        for (i, h) in f.iterates.iter().zip(self.margins) {
             let phi = i.phi.map_or("a row failed".to_owned(), |v| format!("{v:.9e}"));
-            writeln!(w, "{phi} | {:.0e} | {} | {:.8} {:.6}", i.lambda, i.accepted, i.p[0], i.p[1])?;
+            let [g1, g2, g4] = [i.p[0], i.p[1], i.p[2]];
+            writeln!(w, "{phi} | {:.0e} | {} | {g1:.8} {g2:.6} {g4:.8} | {h:.8}", i.lambda, i.accepted)?;
         }
         Ok(out)
     }
 }
 
 /// The ground's parameter file: the air file it was fitted over by its SHA-256, each value with its
-/// estimate, bound and σ, and the surfaces that take the rolling resistance.
-fn parameter_file(commit: &str, run: &str, air_sha256: &str, bounds: &[Bounded; 2], p: &[f64]) -> String {
+/// estimate, bound and σ, and what takes the rolling resistance and the standing thrust.
+fn parameter_file(commit: &str, run: &str, air_sha256: &str, bounds: &[Bounded; 3], p: &[f64]) -> String {
+    let h = moved()[1];
     let parameters: Vec<_> = bounds
         .iter()
         .zip(NAMES)
@@ -280,7 +321,11 @@ fn parameter_file(commit: &str, run: &str, air_sha256: &str, bounds: &[Bounded; 
         "run": run,
         "air_file_sha256": air_sha256,
         "parameters": parameters,
+        "holding_margin": {
+            "name": MARGIN, "value": p[1] / bounds[1].low, "low": h.low, "high": h.high,
+        },
         "rolling_resistance_on": ["asphalt", "concrete"],
+        "standing_thrust_on": "the thrust under V/nD 0.42, times 1 + (G4 - 1)(1 - J/0.42)^1.1",
         "held": "the pavement's dry friction stays the profile's: no fitted row reads it",
     });
     serde_json::to_string_pretty(&file).expect("the parameter file") + "\n"
@@ -308,9 +353,14 @@ fn gf3_the_rolls_are_the_reported_run_s() {
     }
 }
 
-/// Gate GF5's p*: each parameter at its estimate plus 0.3 of the way to its upper bound.
-fn known(bounds: &[Bounded; 2]) -> [f64; 2] {
-    bounds.map(|b| b.estimate + 0.3 * (b.high - b.estimate))
+/// Gate LT4's two known answers, as the fit moves them. In both G1 and G4 are 0.3 of the way from
+/// their estimates to a bound, the same way, so that one lengthens the take-offs and the other shortens
+/// them: up, with the brakes a fifth over what they need, and down, with H at its bound.
+fn known() -> [[f64; 3]; 2] {
+    let [g1, _, g4] = moved();
+    let up = |b: Bounded| b.estimate + 0.3 * (b.high - b.estimate);
+    let down = |b: Bounded| b.estimate + 0.3 * (b.low - b.estimate);
+    [[up(g1), 1.2, up(g4)], [down(g1), 1.0, down(g4)]]
 }
 
 /// What a fit goes by, beside the rolls' model.
@@ -318,69 +368,124 @@ struct Inputs<'a> {
     title: &'a str,
     commit: &'a str,
     air_sha256: &'a str,
-    bounds: &'a [Bounded; 2],
+    air: &'a Values,
     observed: &'a [f64],
     prior_weight: f64,
 }
 
-/// One fit from the start to its observations, on the rolls as `at` gives them: the answer, its
-/// rolls, the report and the parameter file.
-fn fitted_run(
-    inputs: &Inputs,
-    at: impl Fn(&[f64]) -> Result<Vec<Rolled>, String>,
-) -> Result<(Fitted, Vec<Rolled>, String, String), String> {
-    let Inputs { title, commit, air_sha256, bounds, observed, prior_weight } = *inputs;
-    let from = start(bounds);
-    let first = at(&from).map_err(|e| format!("the start: {e}"))?;
-    let fitted = optimizer::fit(&STEPPED, bounds, &from, prior_weight, |p| {
-        at(p).map(|rolls| residuals(observed, &rolls))
-    })?;
-    let end = at(&fitted.p).map_err(|e| format!("the answer: {e}"))?;
-    let report = Report { title, bounds, observed, start: &first, end: &end, fitted: &fitted };
-    let text = report.text().map_err(|e| e.to_string())?;
-    let file = parameter_file(commit, title, air_sha256, bounds, &fitted.p);
-    Ok((fitted, end, text, file))
+/// One fit from the start to its observations.
+#[derive(Debug, PartialEq)]
+struct Answer {
+    /// As the fit moved it: G1, H and G4, with G2's prior its last row.
+    moved: Fitted,
+    /// The same in G1, G2 and G4, the rolls its only rows.
+    fitted: Fitted,
+    /// The answer's rolls.
+    end: Vec<Rolled>,
+    report: String,
+    file: String,
 }
 
-fn known_answer(threads: usize) -> (Fitted, Vec<Rolled>, String, String) {
+/// A fit of G1, H and G4 told in G1, G2 and G4: the prior's row is G2's prior again, and the
+/// derivatives are each parameter's with the other two held.
+fn told(air: &Values, moved: &Fitted) -> Fitted {
+    let (margin, standing) = (moved.p[1], moved.p[2]);
+    let (rolls, prior) = moved.residuals.split_at(moved.residuals.len() - 1);
+    let column = |j: usize| &moved.jacobian[j][..rolls.len()];
+    let brake = column(1).iter().map(|h| h / least_brake(air, standing)).collect();
+    let thrust = column(2).iter().zip(column(1)).map(|(g4, h)| g4 - h * margin / standing).collect();
+    let iterates =
+        moved.iterates.iter().map(|i| optimizer::Iterate { p: named(air, &i.p).to_vec(), ..i.clone() });
+    Fitted {
+        p: named(air, &moved.p).to_vec(),
+        residuals: rolls.to_vec(),
+        jacobian: vec![column(0).to_vec(), brake, thrust],
+        data: rolls.iter().fold(0.0, |s, r| s + r * r),
+        prior: vec![moved.prior[0], prior[0] * prior[0], moved.prior[2]],
+        stop: moved.stop.clone(),
+        iterates: iterates.collect(),
+    }
+}
+
+/// One fit from the start to its observations, on the rolls as `at` gives them for G1, G2 and G4.
+fn fitted_run(inputs: &Inputs, at: impl Fn(&[f64]) -> Result<Vec<Rolled>, String>) -> Result<Answer, String> {
+    let Inputs { title, commit, air_sha256, air, observed, prior_weight } = *inputs;
+    let brake = parameters(air, 1.0)[1];
+    let from = start(air);
+    let first = at(&named(air, &from)).map_err(|e| format!("the start: {e}"))?;
+    let moved = optimizer::fit(&STEPPED, &moved(), &from, prior_weight, |q| {
+        let p = named(air, q);
+        let mut r = residuals(observed, &at(&p)?);
+        r.push(prior_weight.sqrt() * (p[1] - brake.estimate) / brake.sigma);
+        Ok(r)
+    })?;
+    let fitted = told(air, &moved);
+    let bounds = parameters(air, fitted.p[2]);
+    let end = at(&fitted.p).map_err(|e| format!("the answer: {e}"))?;
+    let margins: Vec<f64> = moved.iterates.iter().map(|i| i.p[1]).collect();
+    let report = Report {
+        title,
+        bounds: &bounds,
+        observed,
+        start: &first,
+        end: &end,
+        fitted: &fitted,
+        margins: &margins,
+    };
+    let report = report.text().map_err(|e| e.to_string())?;
+    let file = parameter_file(commit, title, air_sha256, &bounds, &fitted.p);
+    Ok(Answer { moved, fitted, end, report, file })
+}
+
+fn known_answer(q: &[f64; 3], threads: usize) -> Answer {
     let air = air::estimates();
-    let bounds = parameters(&air);
     let at = |p: &[f64]| predict(Overlay::new(&air, p), threads);
-    let rolls: Vec<Rolled> = at(&known(&bounds)).expect("p* rolls");
+    let rolls: Vec<Rolled> = at(&named(&air, q)).expect("p* rolls");
     let observed: Vec<f64> = rolls.iter().map(|r| r.roll_ft).collect();
     let inputs = Inputs {
         title: "GF5: the observations are the model's own at p*, the prior's weight 0",
         commit: "this run's commit",
         air_sha256: "the estimates, no file",
-        bounds: &bounds,
+        air: &air,
         observed: &observed,
         prior_weight: 0.0,
     };
     fitted_run(&inputs, at).expect("the fit runs")
 }
 
-/// Gates GF4, GF5 and GF7. The known answer found twice, the second time on one thread: the same
-/// bytes; each parameter within 2% of its bound's width of p* and each residual under 0.05; every
-/// iterate inside its bounds, and the airplane held at every take-off's release (a row that isn't
-/// is an error, so no evaluation the fit accepted has one).
+/// Gates GF4, GF5 and GF7, on each of LT4's known answers. It's found twice, the second time on one
+/// thread: the same bytes; each number that the fit moves within 2% of its bound's width of p* and each
+/// residual under 0.05; every iterate inside its bounds, and the airplane held at every take-off's
+/// release (a row that isn't is an error, so no evaluation the fit accepted has one).
 #[test]
-#[ignore = "gates GF4, GF5 and GF7: m7-calibration-fit.md; by hand, in release"]
+#[ignore = "gates GF4, GF5 and GF7, on LT4's first answer: m7-low-speed-thrust.md; by hand, in release"]
 fn gf4_gf5_gf7_the_ground_fit_finds_a_known_answer_twice() {
-    let bounds = parameters(&air::estimates());
-    let ((fitted, end, text, file), again) = std::thread::scope(|scope| {
-        let one = scope.spawn(|| known_answer(1));
-        let first = known_answer(optimizer::threads());
+    a_known_answer_is_found_twice(&known()[0]);
+}
+
+#[test]
+#[ignore = "gates GF4, GF5 and GF7, on LT4's second answer: m7-low-speed-thrust.md; by hand, in release"]
+fn gf4_gf5_gf7_and_one_with_the_brakes_at_their_least() {
+    a_known_answer_is_found_twice(&known()[1]);
+}
+
+fn a_known_answer_is_found_twice(known: &[f64; 3]) {
+    let bounds = moved();
+    let (first, again) = std::thread::scope(|scope| {
+        let one = scope.spawn(|| known_answer(known, 1));
+        let first = known_answer(known, optimizer::threads());
         (first, one.join().expect("the second run"))
     });
-    println!("{text}\n{file}");
+    let Answer { moved: fitted, end, report, file, .. } = &first;
+    println!("{report}\n{file}");
     let mut failed = vec![];
     println!("GF5: name | p* | found | the difference, % of its bound's width");
-    for (j, (b, want)) in bounds.iter().zip(known(&bounds)).enumerate() {
-        let off = 100.0 * (fitted.p[j] - want) / (b.high - b.low);
-        println!("{} | {want:.6} | {:.6} | {off:+.4}", NAMES[j], fitted.p[j]);
+    for (j, (b, want)) in bounds.iter().zip(known).enumerate() {
+        let (name, off) = ([NAMES[0], MARGIN, NAMES[2]][j], 100.0 * (fitted.p[j] - want) / (b.high - b.low));
+        println!("{name} | {want:.6} | {:.6} | {off:+.4}", fitted.p[j]);
         let found = off.abs() <= 2.0;
         if !found {
-            failed.push(format!("GF5: {} is off by {off:+.3}% of its bound's width", NAMES[j]));
+            failed.push(format!("GF5: {name} is off by {off:+.3}% of its bound's width"));
         }
     }
     for (row, r) in rows().iter().zip(&fitted.residuals) {
@@ -401,7 +506,7 @@ fn gf4_gf5_gf7_the_ground_fit_finds_a_known_answer_twice() {
     if out > 0 || failures > 0 {
         failed.push(format!("GF7: {out} iterates outside a bound, {failures} with a failed row"));
     }
-    let same = (&fitted, &end, &text, &file) == (&again.0, &again.1, &again.2, &again.3);
+    let same = first == again;
     println!("GF4: the second run, on one thread, gives the same bytes: {same}");
     if !same {
         failed.push("GF4: the second run differs".into());
@@ -415,16 +520,17 @@ fn gf4_gf5_gf7_the_ground_fit_finds_a_known_answer_twice() {
 #[ignore = "gate GF6: m7-calibration-fit.md; by hand, in release"]
 fn gf6_the_derivatives_are_smooth_enough() {
     let air = air::estimates();
-    let (bounds, rows) = (parameters(&air), rows());
+    let rows = rows();
     let observed: Vec<f64> = rows.iter().map(|r| r.observed_ft).collect();
-    let mut value = |p: &[f64]| {
-        predict(Overlay::new(&air, p), optimizer::threads()).map(|rolls| residuals(&observed, &rolls))
+    let mut value = |q: &[f64]| {
+        let overlay = Overlay::new(&air, &named(&air, q));
+        predict(overlay, optimizer::threads()).map(|rolls| residuals(&observed, &rolls))
     };
     let [whole, half] = [1.0, 0.5]
-        .map(|scale| jacobian(&STEPPED, &bounds, &start(&bounds), scale, &mut value).expect("it rolls"));
+        .map(|scale| jacobian(&STEPPED, &moved(), &start(&air), scale, &mut value).expect("it rolls"));
     let mut failed = vec![];
     println!("name | row | at the step | at half of it | the difference, %");
-    for (name, (a, b)) in NAMES.iter().zip(whole.iter().zip(&half)) {
+    for (name, (a, b)) in [NAMES[0], MARGIN, NAMES[2]].iter().zip(whole.iter().zip(&half)) {
         let largest = a.iter().fold(0.0f64, |m, x| m.max(x.abs()));
         for (row, (x, y)) in rows.iter().zip(a.iter().zip(b)) {
             let off = 100.0 * (x - y).abs() / x.abs();
@@ -447,7 +553,7 @@ fn the_overlay_sets_its_own_fields() {
     let taxi = check_7_taxi(false);
     let mut values = air::estimates();
     values[A6] = 1.1;
-    let overlay = Overlay::new(&values, &[0.03, 300.0]);
+    let overlay = Overlay::new(&values, &[0.03, 300.0, 1.4]);
     let laid = overlay.put(taxi.clone(), &neutral_controls()).unwrap();
     let slippery = Overlay { friction: Some(0.5), ..overlay };
     let slippery = slippery.put(taxi.clone(), &neutral_controls()).unwrap();
@@ -463,7 +569,9 @@ fn the_overlay_sets_its_own_fields() {
     assert_eq!(json(&laid.smooth), json(&want.smooth));
     let Air::Strips(harness) = &laid.air else { panic!("on the strips") };
     assert_eq!(json(&harness.a), json(&want.smooth));
-    assert_eq!(harness.propeller, [1.1, 1.0]);
+    let PropellerFactorsDefinition { thrust_factor, power_factor, standing_thrust_factor } =
+        harness.propeller;
+    assert_eq!([thrust_factor, power_factor, standing_thrust_factor], [1.1, 1.0, 1.4]);
     // A friction of its own changes that alone.
     let asphalt = want.profile.surfaces.iter_mut().find(|s| s.material == GroundMaterial::Asphalt).unwrap();
     asphalt.static_friction_override = Some(0.5);
@@ -548,18 +656,66 @@ fn sc2_every_sliding_substep_is_in_one_count() {
     }
 }
 
-/// The amendment's table and its two changes to the algorithm. G2's lower bound carries the thrust's
-/// factor, and a start under it is brought to it.
+/// The amendment's table with the standing thrust's row, and its two changes to the algorithm. G2's
+/// lower bound carries both of the thrust's factors, and a start under it is brought to it.
 #[test]
 fn the_start_is_inside_the_bounds() {
     let mut air = air::estimates();
-    let table = parameters(&air).map(|b| [b.estimate, b.low, b.high, b.sigma]);
-    assert_eq!(table, [[0.018, 0.009, 0.035, 0.008], [230.0, 195.0, 400.0, 60.0]]);
+    let table = |b: Bounded| [b.estimate, b.low, b.high, b.sigma];
+    let want = [[0.018, 0.009, 0.035, 0.008], [230.0, 195.0, 400.0, 60.0], [1.55, 1.2, 1.9, 0.15]];
+    assert_eq!(parameters(&air, 1.0).map(table), want);
+    assert_eq!(moved().map(table), [want[0], [1.0, 1.0, 2.2, f64::INFINITY], want[2]]);
     assert_eq!((STEPPED.step, STEPPED.smallest_decrease), (0.1, 1e-4));
-    assert_eq!(start(&parameters(&air)), [0.018, 230.0]);
+    assert_eq!(start(&air), [0.018, 1.0, 1.55]);
+    assert_eq!(named(&air, &start(&air)), [0.018, 195.0 * 1.55, 1.55]);
     air[A6] = 1.2;
-    let bounds = parameters(&air);
-    assert_eq!((bounds[1].low, start(&bounds)), (195.0 * 1.2, [0.018, 195.0 * 1.2]));
+    assert_eq!(parameters(&air, 1.4)[1].low, 195.0 * 1.2 * 1.4);
+    // Where the estimate's inside, the start is the estimate.
+    air[A6] = 0.7;
+    let g2 = named(&air, &start(&air))[1];
+    assert!((g2 - 230.0).abs() < 1e-12 && start(&air)[1] > 1.0, "{g2}");
+}
+
+/// The fit's numbers told in G1, G2 and G4: a model that's linear in those has its own derivatives and
+/// its own prior again, and the same Φ.
+#[test]
+fn a_fit_in_the_margin_is_told_in_the_brakes_torque() {
+    let air = air::known();
+    let bounds = parameters(&air, 1.0);
+    let slopes = [[30.0, 0.002, -1.0], [10.0, -0.01, 0.0], [-5.0, 0.004, 2.0]];
+    let row = |p: &[f64; 3], s: &[f64; 3]| s.iter().zip(p).map(|(s, p)| s * p).sum::<f64>();
+    let q = [0.02, 1.1, 1.5];
+    let of = |q: &[f64]| -> Result<Vec<f64>, String> {
+        let p = named(&air, q);
+        let mut r: Vec<f64> = slopes.iter().map(|s| row(&p, s)).collect();
+        r.push((p[1] - bounds[1].estimate) / bounds[1].sigma);
+        Ok(r)
+    };
+    // A step small enough that the product of H and G4 is as good as straight.
+    let small = Method { step: 1e-5, smallest_decrease: 1e-4 };
+    let r = of(&q).unwrap();
+    let at = optimizer::Iterate { p: q.to_vec(), phi: Some(7.0), lambda: 1e-3, accepted: true };
+    let fit = Fitted {
+        p: q.to_vec(),
+        jacobian: jacobian(&small, &moved(), &q, 1.0, &mut |q: &[f64]| of(q)).unwrap(),
+        data: r.iter().map(|x| x * x).sum(),
+        residuals: r,
+        prior: vec![0.5, 0.0, 0.25],
+        stop: optimizer::Stop::SmallDecrease,
+        iterates: vec![at],
+    };
+    let told = told(&air, &fit);
+    let p = named(&air, &q);
+    assert_eq!((&told.p[..], &told.iterates[0].p[..], told.residuals.len()), (&p[..], &p[..], 3));
+    for (j, column) in told.jacobian.iter().enumerate() {
+        for (got, s) in column.iter().zip(&slopes) {
+            assert!((got - s[j]).abs() < 1e-6 * (1.0 + s[j].abs()), "{}: {got} for {}", NAMES[j], s[j]);
+        }
+    }
+    let z = (p[1] - 230.0) / 60.0;
+    assert_eq!(told.prior, [0.5, z * z, 0.25]);
+    let phi = |f: &Fitted| f.data + f.prior.iter().sum::<f64>();
+    assert!((phi(&told) - phi(&fit)).abs() < 1e-12 * phi(&fit));
 }
 
 /// The 11 rows in order, with the policy's tolerances.
@@ -632,7 +788,6 @@ fn sc1_the_slides_on_every_row() {
 /// Each line of the report has its own numbers in its own columns.
 #[test]
 fn the_report_s_columns_are_what_they_say() {
-    let bounds = parameters(&air::estimates());
     let rows = rows();
     let observed: Vec<f64> = rows.iter().map(|r| r.observed_ft).collect();
     let off = |by: f64| -> Vec<Rolled> {
@@ -653,10 +808,15 @@ fn the_report_s_columns_are_what_they_say() {
             .collect()
     };
     let (first, end) = (off(2.0), off(-3.0));
-    let mut fitted = optimizer::fit(&STEPPED, &bounds, &start(&bounds), 1.0, |p| {
-        Ok(vec![100.0 * (p[0] - 0.02), 0.01 * (p[1] - 250.0)])
+    let air = air::estimates();
+    let moved = optimizer::fit(&STEPPED, &moved(), &start(&air), 1.0, |q| {
+        let p = named(&air, q);
+        Ok(vec![100.0 * (p[0] - 0.02), 0.05 * (p[1] - 380.0), 10.0 * (p[2] - 1.5), (p[1] - 230.0) / 60.0])
     })
     .expect("a fit");
+    let mut fitted = told(&air, &moved);
+    let bounds = parameters(&air, fitted.p[2]);
+    let margins: Vec<f64> = moved.iterates.iter().map(|i| i.p[1]).collect();
     fitted.residuals = residuals(&observed, &end);
     let report = Report {
         title: "a test",
@@ -665,6 +825,7 @@ fn the_report_s_columns_are_what_they_say() {
         start: &first,
         end: &end,
         fitted: &fitted,
+        margins: &margins,
     };
     let text = report.text().expect("the report");
     let table = |head: &str, n: usize| -> Vec<Vec<String>> {
@@ -690,16 +851,27 @@ fn the_report_s_columns_are_what_they_say() {
     let at_the_end = table("at the end: ", 11);
     assert_eq!(at_the_end[4][1..], ["1.0e-6", "4", "400.0"]);
     assert_eq!(at_the_end[10][1..], ["-", "10", "1000.0"]);
-    for (j, cells) in table("parameters: ", 2).iter().enumerate() {
-        assert_eq!((&cells[0][..], &cells[1]), (NAMES[j], &format!("{}", bounds[j].estimate)));
+    let from = named(&air, &start(&air));
+    let parameters = table("parameters: ", 4);
+    for (j, cells) in parameters[..3].iter().enumerate() {
+        assert_eq!((&cells[0][..], &cells[1]), (NAMES[j], &format!("{}", from[j])));
         assert_eq!(cells[2], format!("{:.8}", fitted.p[j]));
-        assert_ne!(fitted.p[j], bounds[j].estimate);
+        assert_ne!(fitted.p[j], from[j]);
     }
+    let margin = fitted.p[1] / (195.0 * fitted.p[2]);
+    assert!(margin > 1.0 && (margin - moved.p[1]).abs() < 1e-12, "{margin}");
+    assert_eq!(parameters[3][..3], [MARGIN.to_owned(), "1".into(), format!("{margin:.8}")]);
+    let trials = table("trials: ", moved.iterates.len());
+    let last = trials.last().unwrap();
+    let ends = moved.iterates.last().unwrap();
+    assert_eq!(last[4], format!("{:.8}", ends.p[1]));
     let file = parameter_file("c", "r", "abc", &bounds, &fitted.p);
     let file: serde_json::Value = serde_json::from_str(&file).unwrap();
     assert_eq!(file["air_file_sha256"], "abc");
     assert_eq!(file["parameters"][1]["value"], fitted.p[1]);
-    assert_eq!(file["parameters"][1]["low"], 195.0);
+    assert_eq!(file["parameters"][1]["low"], 195.0 * fitted.p[2]);
+    assert_eq!(file["parameters"][2]["value"], fitted.p[2]);
+    assert_eq!(file["holding_margin"]["value"], margin);
 }
 
 /// Check M3 of the warning's amendment (m7-calibration-fit.md): the 11 rolls at GF5's p* on F5's
@@ -709,7 +881,7 @@ fn the_report_s_columns_are_what_they_say() {
 fn m3_the_rolls_beside_the_warning_s_margin() {
     use sha2::{Digest, Sha256};
     let air = air::known();
-    let overlay = Overlay::new(&air, &known(&parameters(&air)));
+    let overlay = Overlay::new(&air, &named(&air, &known()[0]));
     let mut hash = Sha256::new();
     for r in predict(overlay, optimizer::threads()).expect("p* rolls") {
         hash.update(r.roll_ft.to_bits().to_le_bytes());
