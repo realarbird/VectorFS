@@ -82,4 +82,23 @@ Flown with the stand-in for the pictures, on top of limit 1 and the pictures' tw
 - **GN2 looks in reach:** 0.51 ms in the middle and 1.45 at worst with 9,241 kept. The gate itself is timed in the game.
 - **GN3's test passes:** the same ten seconds at 15 and at 120 frames a second.
 
-**Planted bugs: nine, each caught by a test** (`planted.txt`): the plan's six, then three of my own: each question counts as one more in use, those in use add up from frame to frame, and 4,000 whatever is in use. The last got through at first, because the test compared the limit with the code's own number. Now it has the plan's.
+**Planted bugs: ten, each caught by a test** (`planted.txt`): the plan's six, then four of my own: each question counts as one more in use, those in use add up from frame to frame, three times in place of twice, and 4,000 whatever is in use. The last got through at first, because the test compared the limit with the code's own number. Now it has the plan's.
+
+**The first flights, 29 December, 03:29 to 04:22 UTC,** four pairs at each size, against the pictures' second commit:
+
+| GN6, longer by, ms | The whole frame, standing | Taking off | The ground's part, standing | Taking off |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | 0.70 ± 0.42 | 0.36 ± 0.19 | -0.05 ± 0.21 | 0.04 ± 0.04 |
+| 3456 x 2160 | **1.31 ± 0.90** | **2.12 ± 0.84** | 0.59 ± 0.32 | 1.40 ± 0.52 |
+
+- **GN2: 0.62 ms in the middle, inside the 0.7.** At worst 2.28 in one flight and 0.92 to 1.03 in the others, where 2 is allowed. So it isn't passed as worded, by one frame of some 1,300. These have some 8,900 pieces kept.
+- **GN6 at 1440 x 900:** the ground's part, all that this commit touches, is the same. The whole frame isn't inside 0.3 ms, as in every series at this size.
+- **GN6 at 3456 x 2160: fails, and it's real.** Second by second (`bins.py`), three things:
+
+| What | When | A frame |
+| --- | --- | --- |
+| The same questions go to a table twice as large | always | some 1 ms longer |
+| When heights arrive, every kept piece is checked for being out of date | 10 s after taking off starts | some 3 ms longer |
+| Pieces aren't built again and again any more | flying on, 75 to 95 s | **4.7 ms shorter** |
+
+**The mend I'd make for the second:** a piece is checked when it's next asked for, not all of them at once. Then it's as many as are in use, as before this commit. The same pieces are built in the same frames. For the first, the kept bounds come next, and they take most of the questions away. I'd measure again after that.

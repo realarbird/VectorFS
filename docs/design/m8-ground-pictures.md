@@ -242,3 +242,30 @@ At the large size the start doesn't wait any longer than 15 s, so that row says 
 | Values off by more than 8, and by more than 12 | 0.102%, 0.025% | the same |
 
 It still counts in whole numbers, so its bytes are the same on every machine. They differ a little from the first version's, by rounding. **I expect GP8 at 0.35 to 0.45 s,** inside the 0.5 but not by much.
+
+### The second commit as it is now: GP7, GP8 and GP9
+
+With three times the room and the faster encoder, against the first commit, four pairs at each size (03:29 to 04:22 UTC).
+
+| GP7, longer by, ms | The whole frame, standing | Taking off | The ground's part, standing | Taking off |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | 0.32 ± 0.23 | **0.65 ± 0.41** | 0.31 ± 0.19 | 0.43 ± 0.25 |
+| 3456 x 2160 | -0.86 ± 0.78 | -0.02 ± 0.36 | 0.30 ± 0.29 | 0.18 ± 0.16 |
+
+- **At 3456 x 2160: pass. At 1440 x 900: not passed as worded.** The four pairs of the ground's part are 0.12, 0.90, 0.12 and 0.11 standing, and 0.13, 1.18, 0.31 and 0.11 taking off. In the second round everything was slow.
+- **The other three pairs agree on some 0.12 ms.** It's in choosing the pieces and the shadows' pieces, where this commit has no line. I don't know why.
+
+**GP8, the start of the flight, not passed yet.** Warm, from the same four rounds: 0.20, 1.57, 0.35 and -0.05 s later, **0.52 ± 0.36** where 0.5 is allowed. Cold, three pairs with an empty cache: -2.92, 0.38 and 0.19 s, so no later.
+
+**GP8's own warm flights, declared at 04:35 UTC, before they're flown:** the rounds above were flown for GP7. The gate gets eight pairs of its own, one build after the other in turn, on a quiet machine, from the launch to the start. Their mean decides. Both sets are told.
+
+**GP9, the frames in which pictures arrive:**
+
+| Mean of four flights, ms | Middle | 95% | Worst | The pictures' part, middle and 95% |
+| --- | --- | --- | --- | --- |
+| 1440 x 900, first commit | 17.5 | 24.6 | 31.3 | 0.36 and 1.76 |
+| and the second | 18.7 | 25.0 | 29.5 | 0.30 and 0.83 |
+| 3456 x 2160, first commit | 53.3 | 61.1 | 119.7 | 3.49 and 5.38 |
+| and the second | 50.8 | 59.7 | 73.4 | 1.77 and 3.78 |
+
+**Pass at 3456 x 2160. At 1440 x 900 not as worded:** the middle frame is 1.2 ms longer and the 95% one 0.4, though the pictures' own part is shorter in both. They arrive in half as many frames, 276 for 611, so it's not the same frames that are compared.

@@ -1,6 +1,6 @@
 # Three fixed limits that a full screen runs into
 
-28 December 2026, Claude2. **Limit 1 is a fault seen in the game: on a 5K screen a large part of the ground isn't drawn. Its plan is approved by the lead (21:46 UTC), with the additions marked below. Coded, and its gates are being flown.** Limits 3 and 2, in that order, get one plan and two commits. Limit 1 goes to main only together with limit 3, since more ground asks for more pictures.
+28 December 2026, Claude2. **Limit 1 is a fault seen in the game: on a 5K screen a large part of the ground isn't drawn. Its plan is approved by the lead (21:46 UTC), with the additions marked below. Coded, flown and approved (29 December, 03:47 UTC), and on its way to the lane.** Limits 3 and 2, in that order, get one plan and two commits. Limit 1 goes to main only together with limit 3, since more ground asks for more pictures.
 
 The ground is cut into pieces of a few pixels a step. So a window with more pixels needs more of them, and more pictures. Three limits were chosen when nobody had looked at a large window.
 
