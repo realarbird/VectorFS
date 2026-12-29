@@ -134,7 +134,7 @@ form where only their part has to be read. Its terms are in the table. **What it
 - **The file** would be some 12 KB packed, of the 100 that gate 8 allows.
 - **The ground is read at all the new places,** with the table maker's own code and tiles. 339 of the 745 take their heights from it there, as they do now. At one, AYGA, the stated heights are 30 to 100 m off the ground at the new place, so the ground's are used. At nine in ten no end changes by more than 2.6 m, and the most is 37.
 
-**Gate 3 fails so far.** 38 of the sample's runways over 30 m apart move, where at least 42 have to. The other half of its words is in doubt too.
+**Gate 3 fails so far.** 38 of the sample's runways over 30 m apart move, where at least 42 have to.
 
 - **Why 22 stay:** on seven there's a strip on our line too, five aren't on every third of theirs, four show none on theirs, three have another of ours that fits as well, and three have one reason each. Six of the seven could move if OpenStreetMap has a taxiway there. LIRE does. That would make 44 at most.
 - **"72TA isn't moved" is met, but only since I looked.** The runway of the sample, 11/29, stays by the rule. The field's other one, 18/36, the rule would have moved by 187 m. Ours runs along the edge of a wide apron there, where the measure sees no strip. OpenStreetMap's lies on a separate old strip.
