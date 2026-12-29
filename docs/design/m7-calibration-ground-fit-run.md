@@ -347,7 +347,7 @@ at G1 0.009, 0.0125, 0.018 and 0.035 and G4 1.2, 1.55 and 1.9.
 
 - It's a straight line, 3.7 N·m plus 179.3 for each unit of G4. **So H at 1 holds above a G4 of about 1.45 and not below,** and the fit stepped to 1.379.
 - **The 3.7 N·m** is some 34 N of push that doesn't grow with G4. It falls with the air's density (3.0 at 4,000 ft and 20 °C). I haven't looked for its cause.
-- **Why nobody saw it:** the bound came from 193 N·m on paper, rounded up to 195, and was never flown at H 1 on the frozen air below a G4 of 1.55. Run 35 did have H at 1 and 1% more, and its table is of the 1% more. LT4's second answer, G4 1.445 with H at 1, was on the estimates' air, whose A6 is 1. There the 3.7 is a smaller part.
+- **Why nobody saw it:** the bound came from 193 N·m on paper, rounded up to 195, and was never flown at H 1 on the frozen air below a G4 of 1.55. Run 35's five pairs all had 1% more than it. LT4's second answer, G4 1.445 with H at 1, was on the estimates' air, whose A6 is 1. There the 3.7 is a smaller part.
 - **How it fails:** the brakes are short by under 0.1% at 1.379. Once a wheel turns, its brake drops from the static 1.4 times to 1, so the airplane was at 0.537 m/s by the release.
 
 ## The mend, for Antigravity's review: 197 in place of 195 (written at 00:35 UTC, before its code)
