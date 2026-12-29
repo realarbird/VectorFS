@@ -178,6 +178,12 @@ At 3456 x 2234 it's one piece, its four smaller ones and one more, every four an
 
 So the first commit alone doesn't keep a full screen quiet, and the three belong together on main.
 
+**The lead, 29 December, 03:47 UTC: limit 1 and the first commit are approved.** GP2 is recorded as failed as worded at the four larger sizes, and accepted as this step's result, on these terms:
+- The gate's words stay. It's flown again at all five sizes on the second commit with limit 2, and has to pass there.
+- Neither commit goes to main without the second one and limit 2.
+- No run over 1440 x 900 loads pictures from Esri until then.
+- GP6's before and after go to the lead first, and the user sees them before the second commit goes on any shared branch.
+
 ### GP1, GP3 and GP4 for the first commit, told without a limit
 
 - **GP1, the whole recorded flight:** at 1440 x 900 it asks for 9,734 where 8,005 are different, 22% over. At 3456 x 2234 for 41,274 where 22,643 are, 82% over. At Kennedy, 1440 x 900, 7,144 came for 6,798. That's the game's own count, since I flew other sizes beside it. Standing there none came, so GP2 passes.
