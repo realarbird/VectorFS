@@ -229,6 +229,24 @@ fn frozen() -> Harness {
     h
 }
 
+/// The air file's harness with the ground file's standing thrust, both records printed.
+fn frozen_on_both() -> Harness {
+    let on_both = || {
+        let air = pinned(AIR)?;
+        let ground = pinned_ground(GROUND, &air)?;
+        Ok((air.record.clone() + "\n" + &ground.record, standing(air.harness, &ground)))
+    };
+    let (record, h) = on_both().unwrap_or_else(|why: String| panic!("no calibrated model: {why}"));
+    println!("{record}\nthe model's digest with both: {}", model_digest(&h));
+    h
+}
+
+/// `h` with the ground file's G4. Its G1 and G2 are the tires' and the brakes'.
+fn standing(mut h: Harness, ground: &Ground) -> Harness {
+    h.propeller.standing_thrust_factor = ground.values[2];
+    h
+}
+
 /// Slice gate 4, then its cases that change side against the estimates (section 3), which are
 /// reported even if the gate fails.
 fn slice_gate_4(h: &Harness) {
@@ -271,9 +289,10 @@ fn gate_w_item_1(h: &Harness) {
 
 type Gate = fn(&Harness);
 
-/// One of section 6's runs: a test for each gate, and the list of them for C4.
+/// One of section 6's runs: a test for each gate, and the list of them for C4. The second module has the
+/// same gates on both files.
 macro_rules! run {
-    ($run:ident, $why:literal, { $($name:ident => $gate:expr,)+ }) => {
+    ($run:ident, $on_both:ident, $why:literal, { $($name:ident => $gate:expr,)+ }) => {
         mod $run {
             use super::*;
 
@@ -286,10 +305,21 @@ macro_rules! run {
                 gate(&frozen());
             })+
         }
+
+        mod $on_both {
+            use super::*;
+
+            $(#[test]
+            #[ignore = "a calibrated run on both files: once the ground file is frozen, by hand, in release, once"]
+            fn $name() {
+                let gate: Gate = $gate;
+                gate(&frozen_on_both());
+            })+
+        }
     };
 }
 
-run!(run_1, "the calibrated model's run 1: once the air file is frozen, by hand, in release, once", {
+run!(run_1, both_1, "the calibrated model's run 1: once the air file is frozen, by hand, in release, once", {
     slice_gate_3 => profile_runs::gate_3_on,
     slice_gate_4_and_its_changes => slice_gate_4,
     the_warning_s_margin => gate4::warning_margin_on,
@@ -315,23 +345,23 @@ run!(run_1, "the calibrated model's run 1: once the air file is frozen, by hand,
     gate_w_item_6 => gate_w::item_6_on,
     gate_u1 => gate_u::u1_on,
 });
-run!(run_2, "the calibrated model's run 2: once the air file is frozen, by hand, in release, once", {
+run!(run_2, both_2, "the calibrated model's run 2: once the air file is frozen, by hand, in release, once", {
     gate_b1_and_b2 => gate_b::b1_and_b2_on,
     gate_b4 => gate_b::b4_on,
 });
-run!(run_3, "the calibrated model's run 3: once the air file is frozen, by hand, in release, once", {
+run!(run_3, both_3, "the calibrated model's run 3: once the air file is frozen, by hand, in release, once", {
     fade_f2 => fade::f2_on,
     fade_f3a => fade::f3a_on,
     fade_f3b => fade::f3b_on,
     fade_f4 => fade::f4_on,
 });
-run!(run_4, "the calibrated model's run 4, about 12 minutes: once the air file is frozen, by hand, in release, once", {
+run!(run_4, both_4, "the calibrated model's run 4, about 12 minutes: once the air file is frozen, by hand, in release, once", {
     gate_e_item_5 => profile_runs::gate_e_5_on,
 });
-run!(run_5, "the calibrated model's run 5: once the air file is frozen, by hand, in release, once", {
+run!(run_5, both_5, "the calibrated model's run 5: once the air file is frozen, by hand, in release, once", {
     slice_gate_6 => gate6::gate_6_on,
 });
-run!(run_6, "the calibrated model's run 6: once the air file is frozen, by hand, in release, once", {
+run!(run_6, both_6, "the calibrated model's run 6: once the air file is frozen, by hand, in release, once", {
     gate_7_revision_1 => gate7r1::the_strips_on,
 });
 
@@ -340,6 +370,13 @@ run!(run_6, "the calibrated model's run 6: once the air file is frozen, by hand,
 #[ignore = "the F 172N's 20 spin entries on the calibrated model: once the air file is frozen, by hand, in release, once"]
 fn the_f_172n_s_entries() {
     spin_entries::entries_on(&frozen());
+}
+
+/// The same on both files.
+#[test]
+#[ignore = "the F 172N's 20 spin entries on both files: once the ground file is frozen, by hand, in release, once"]
+fn the_f_172n_s_entries_on_both() {
+    spin_entries::entries_on(&frozen_on_both());
 }
 
 // ---- The wiring's checks (section 4). ----
@@ -483,6 +520,23 @@ fn a_ground_file_that_isn_t_the_fit_s_is_refused() {
     assert!(ground(&text, "another", "the air's").expect_err("refused").contains("not the pinned another"));
     let air = pinned(AIR).expect("the frozen air");
     assert!(pinned_ground(None, &air).expect_err("refused").starts_with("no ground file is frozen yet"));
+}
+
+/// Both files' harness is the air file's but for the propeller's standing thrust, and that reaches its
+/// digest.
+#[test]
+fn both_files_are_the_air_s_with_the_standing_thrust() {
+    let air = pinned(AIR).expect("the frozen air").harness;
+    let (before, factors) = (model_digest(&air), air.propeller);
+    let h = standing(air, &Ground { values: [0.014, 262.0, 1.43], record: String::new() });
+    assert_eq!(h.propeller.standing_thrust_factor, 1.43);
+    assert_eq!(
+        [h.propeller.thrust_factor, h.propeller.power_factor],
+        [factors.thrust_factor, factors.power_factor]
+    );
+    assert_ne!(model_digest(&h), before);
+    let whole = Harness { propeller: factors, ..h };
+    assert_eq!(model_digest(&whole), before);
 }
 
 /// The gates no parameter reaches. Gate 5 item 1 reads the lags' targets at one state, α 4° with the
