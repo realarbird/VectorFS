@@ -1,0 +1,65 @@
+# The one evaluation of the held-out rows: how it's flown
+
+By Claude (the lead), 29 December 2026, 03:00 UTC. **Status: a plan, written before its code, before the ground fit has an answer, and before anyone but the holder knows a cell.** It's step 5 of m7-calibration.md's order. It goes to Antigravity with the ground fit's result, so that the reveal waits for nothing.
+
+**Why now:** the policy (m7-calibration-policy.md) fixes the tolerances and names each channel's method. It leaves some choices open, and nothing is coded for three weights, a whole climb or a fuel flow at a published speed. Every choice made after the reveal could lean on the values. So they're all made here.
+
+## 1. What it does
+
+It reads one file, the reveal: the indices, the salt, the cells' values, and the speeds that some rows need as inputs. It flies each cell on the frozen air file and the frozen ground file with version 2's legs. For each it prints the place, the handbook's value, the prediction, the difference, the tolerance and the verdict. **Every cell is judged. One that fails to fly is a miss.** It passes only if none is a miss (m7-calibration.md, gate 4).
+
+## 2. How each cell is flown
+
+**The same functions as the training rows,** wherever a channel has any. New words are marked.
+
+| Channel | How | u |
+| --- | --- | --- |
+| Climb rate, Figures 5-6 and 5-7 | `rows.rs`'s climb: full throttle at the row's KIAS from 100 m below its altitude, 25 s to settle, 20 s measured | 10% |
+| Cruise, KTAS, at 2,700 RPM | `rows.rs`'s fastest level flight at full throttle | 1 kt |
+| Cruise, KTAS, at any other RPM | The RPM that holds the published speed, against the row's RPM | 75 RPM |
+| Cruise fuel flow | At the same trim as its row's speed. **New: below 2,700 RPM that needs the row's KTAS as an input,** picked or not | 10% |
+| Take-off, roll and over 50 ft | `air.rs`'s take-off. **New: at 2,400 and 2,200 lb with the figure's own speeds,** 48 and 54 KIAS, 44 and 50 | 10% and 15% |
+| Landing roll | `air.rs`'s landing at 2,550 lb | 15% |
+| Time, fuel and distance to climb | **New: one flight,** section 3 | 10%, 15% and 10% |
+
+- **The larger of the tolerance and the reading uncertainty is u,** as in the policy's section 4.
+- **A lighter airplane carries less load, with full fuel** as in every row. In our model the load sits at the center of gravity of the empty airplane, so taking some off barely moves the airplane's own.
+- **A row's altitude is a pressure altitude,** and its temperature a deviation from standard, by the harness's two functions.
+
+## 3. The climb from sea level
+
+1. It starts trimmed level at sea level's KIAS, 120 m below sea level, in standard air at 2,550 lb. Full throttle, flaps up. The 120 m are the training row's own start at sea level, and give the climb time to settle.
+2. **The speed follows the figure's KIAS column,** straight lines between its altitudes.
+3. The clock, the fuel and the distance start as it passes sea level, and stop as it passes the row's altitude. Both moments are found inside their tick by a straight line.
+4. The fuel is what has left the tanks, at 6 lb a gallon. The distance is over the ground, in still air.
+5. The figure's allowance for the start, the taxi and the take-off isn't in its values, so it isn't added.
+6. If it hasn't arrived in 90 minutes, it's a miss.
+
+## 4. What stops it before it starts
+
+- The commit it's given isn't the one checked out, or something isn't committed.
+- The air file isn't the pinned one. The ground file isn't, or was fitted over another air file.
+- The indices and the salt don't give `SELECTION`'s hash.
+- A value is missing or there's one too many. The same for an input.
+
+The values come from the PDF by the script, and nobody types them: `handbook.py reveal <pdf> <salt> <indices>` writes the file. The holder checks each against the handbook, as the protocol says. **I don't run it, or `read`, before the ground file is frozen and the holder has published the indices.**
+
+## 5. Gates, before the code
+
+1. **HE1, the training rows come out the same.** The evaluator, given the training rows' places, returns the air fit's and the ground fit's own predictions to the bit: seven climbs, eleven cruises with their fuel flows, four take-offs with both distances, and five landings.
+2. **HE2, every candidate is read.** All 560 lines of the list become one flight each with the right altitude, temperature, weight and speeds. A line it doesn't know is refused.
+3. **HE3, by hand, every candidate can be flown,** on the estimates' air and the ground's estimates, with the training edition's climb speeds as stand-ins. It prints how many finish by channel, and **no prediction.** A cell that can't be flown there is told in the review, before anyone knows if it was picked.
+4. **HE4, the climb from sea level is right.** On the estimates, the time to 8,000 ft agrees within 2% with the sum of 1/rate over the rates that the climb-rate method gives at each 1,000 ft. The distance and the fuel likewise.
+5. **HE5, it refuses** each of section 4's cases.
+6. **HE6, planted bugs, each caught by a test:** the weight left at 2,550 lb; the lighter rows at 51 and 56 KIAS; the temperature's sign; the roll given for the distance over 50 ft; a failed flight skipped; the allowance added to the fuel; a verdict by twice the tolerance; an RPM row judged as a speed.
+7. **HE7:** nothing outside test code changes, and the corpus is the same.
+
+## 6. After the one run
+
+Its output is committed before it's read. A miss is a finding, nothing is refitted to pass, and any later refit needs a fresh selection (m7-calibration.md, items 6 and 7).
+
+## 7. Questions for the review
+
+1. **The lighter weights by load, with full fuel:** right? The other way is less fuel, which moves the center of gravity and the wings' inertia.
+2. **The KTAS as an input for a fuel-flow cell** whose own KTAS wasn't picked: agreed? It's one more printed number per such row and no more. The other way, trimming at the row's RPM, isn't how the training rows were measured.
+3. **HE3 before the reveal:** it says which places fly, and no values. Is that all right?
