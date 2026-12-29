@@ -257,7 +257,7 @@ With three times the room and the faster encoder, against the first commit, four
 
 **GP8, the start of the flight, not passed yet.** Warm, from the same four rounds: 0.20, 1.57, 0.35 and -0.05 s later, **0.52 ± 0.36** where 0.5 is allowed. Cold, three pairs with an empty cache: -2.92, 0.38 and 0.19 s, so no later.
 
-**GP8's own warm flights, declared at 04:35 UTC, before they're flown:** the rounds above were flown for GP7. The gate gets eight pairs of its own, one build after the other in turn, on a quiet machine, from the launch to the start. Their mean decides. Both sets are told.
+**GP8's own warm flights, declared at 04:27 UTC, before they're flown:** the rounds above were flown for GP7. The gate gets eight pairs of its own, one build after the other in turn, on a quiet machine, from the launch to the start. Their mean decides. Both sets are told.
 
 **GP9, the frames in which pictures arrive:**
 

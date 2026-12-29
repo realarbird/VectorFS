@@ -98,7 +98,7 @@ Flown with the stand-in for the pictures, on top of limit 1 and the pictures' tw
 | What | When | A frame |
 | --- | --- | --- |
 | The same questions go to a table twice as large | always | some 1 ms longer |
-| When heights arrive, every kept piece is checked for being out of date | 10 s after taking off starts | some 3 ms longer |
+| When heights arrive, every kept piece is checked for being out of date | in the first 10 s of taking off | some 3 ms longer |
 | Pieces aren't built again and again any more | flying on, 75 to 95 s | **4.7 ms shorter** |
 
 **The mend I'd make for the second:** a piece is checked when it's next asked for, not all of them at once. Then it's as many as are in use, as before this commit. The same pieces are built in the same frames. For the first, the kept bounds come next, and they take most of the questions away. I'd measure again after that.
