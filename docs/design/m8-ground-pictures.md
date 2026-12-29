@@ -139,6 +139,51 @@ Four pairs at each size, against the build with limit 1 alone:
 
 **Flown again with the mend, declared at 02:11 UTC, before it's flown:** GP7 as worded, four new pairs at each size, first commit against limit 1 alone. Only the new pairs count. The whole frame decides, and the ground's own part stands beside it, since the whole frame varies by more than the 0.3 ms allowed.
 
+**The second flights: pass, at both sizes.** Only these pairs count:
+
+| Longer by, ms | The whole frame, standing | Taking off | The ground's part, standing | Taking off |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | -0.73 ± 0.27 | -0.71 ± 0.36 | -0.06 ± 0.07 | -0.03 ± 0.13 |
+| 3456 x 2160 | -0.89 ± 0.88 | -2.96 ± 0.94 | -0.83 ± 0.48 | -2.58 ± 0.69 |
+
+### GP6 for the first commit: pass
+
+All eleven pictures are the same bytes as with limit 1 alone.
+
+### GP2 for the first commit: passes at the small size, fails at a full screen, and why
+
+Standing with everything loaded, 44 s of it, until the view changes to the seat:
+
+| Window | Pictures that came | A second | Pieces built again, a second |
+| --- | --- | --- | --- |
+| 1440 x 900 | **0: pass** | 0 | 0.1 |
+| 2880 x 1800 | 34: fails | 0.8 | 0.1 |
+| 3456 x 2234 | 842: fails | 19 | 14 |
+| 3840 x 2160 | 84: fails | 1.9 | 2.5 |
+| 5120 x 2880 | 47: fails | 1.1 | 0 |
+
+None of them comes for the first time. Before this commit it was some 290 a second while pieces were being built.
+
+**Why (a build that writes down each piece and picture that comes and goes, `look.patch`):** the airplane trembles while it stands. The eye moves by 2.5 mm and the view turns by under a pixel. So a piece right at the picture's edge, or right at the size where it splits, is in use in one frame and not in the next. At a full screen more is in use than the limits hold. So what's out of use for three frames goes at once, and a frame later it's asked for again.
+
+At 3456 x 2234 it's one piece, its four smaller ones and one more, every four and eight frames.
+
+**The next two commits stop it,** at the size that does it the most, 3456 x 2234 in the same 44 s:
+
+| | Pictures that came | Pieces built again |
+| --- | --- | --- |
+| The first commit | 842 | 616 |
+| And the second | **0** | 421 |
+| And limit 2 | **0** | **0** |
+
+So the first commit alone doesn't keep a full screen quiet, and the three belong together on main.
+
+### GP1, GP3 and GP4 for the first commit, told without a limit
+
+- **GP1, the whole recorded flight:** at 1440 x 900 it asks for 9,734 where 8,005 are different, 22% over. At 3456 x 2234 for 41,274 where 22,643 are, 82% over. At Kennedy, 1440 x 900, 7,144 came for 6,798. That's the game's own count, since I flew other sizes beside it. Standing there none came, so GP2 passes.
+- **GP3, the first 100 s:** heights, ground cover and the map are asked for as before, 4,244 for 4,248 heights at 1440 x 900 and 11,248 for 11,248 at 3456 x 2160.
+- **GP4, the most the card held for pictures:** 490 MB at 1440 x 900 as before, 730 at 2880 x 1800, 1,005 at 3456 x 2234, 1,041 at 3840 x 2160 and 1,588 at 5120 x 2880.
+
 ### GP1, a first look at the second commit: it fails at 3456 x 2160
 
 | One recorded flight each, 3456 x 2160 | Asked for | Different ones | Over |
@@ -153,5 +198,48 @@ At 1440 x 900 nothing is asked for twice: 3,721 and 3,721.
 
 **Why,** by where the pictures lie and when they were asked for: standing, the view goes over the ground to the south. When the flight starts to move, it goes over the west and north. On the way to the city it swings back to the south. So the ground seen standing is wanted again 75 to 105 s later. Twice what's in use is under 6,000 pictures there, and the view in between has taken their place. No piece wanted them meanwhile, so this is the room and not the rule.
 
+### Three times what's in use
+
 **The lead, 29 December, 02:22 UTC: the room is three times what's in use, in place of twice.** The floor of 5,600, the ceiling of 8,000 and the 60 a second stay. With under 3,000 in use at 3456 x 2160, three times is at the ceiling, where the flight above asks for 0.4% over. At 1440 x 900 it stays at the floor, so GP4 isn't touched. What's expected at the five sizes is written before it's flown. At 5120 x 2880 it changes nothing; if GP1 fails there, the number comes to the lead and the 700 MB stay. One more planted bug: twice in place of three times.
 
+**What I expect, written at 02:25 UTC, before the change is built or flown.** "Needed" is the room in which the ground seen standing would still be there when it comes back into view: the two views' own pictures one after the other, 7,850 at 3456 x 2160 by its log, taken to the other sizes by the pictures in use.
+
+| Window | Needed, about | The room | GP1, asked for again | GP4, the pictures |
+| --- | --- | --- | --- | --- |
+| 1440 x 900 | 2,500 | 5,600 | none: pass | at most 490 MB, as before: pass |
+| 2880 x 1800 | 5,700 | 5,900 at rest, up to 7,700 | under 2%, but it's close | at most 670 MB: pass |
+| 3456 x 2234 | 8,000 | 8,000 | 0 to 2%: pass, but it's close | 700 MB: pass |
+| 3840 x 2160 | 8,400 | 8,000 | 2 to 5%: **fails** | 700 MB: pass |
+| 5120 x 2880 | 13,300 | 8,000 | 20 to 30%: **fails** | 700 MB: pass |
+
+**Added at 03:02 UTC, still before any flight with the change:** those numbers come from the flights that end 100 s after the start. The gate's flight is the whole one, 8 minutes, to the city and around it. At 1440 x 900 the first commit asks for 9,734 pictures there, where 8,005 are different. So the city's circles may ask for more than I say above, at every size. I leave the table as it is.
+
+**At a size that needs more than there's room for,** the oldest go first, and that's just the view that comes back. So I expect it to rise steeply past 8,000.
+
+### GP8, a first look: the start comes 0.7 s later at 1440 x 900
+
+From GP7's first flights, warm, four each, from the launch to the start of the flight:
+
+| | Limit 1 alone | First commit | Second commit |
+| --- | --- | --- | --- |
+| 1440 x 900 | 4.23 s | 4.30 s | **5.01 s** |
+| 3456 x 2160 | 14.95 s | 14.90 s | 14.91 s |
+
+At the large size the start doesn't wait any longer than 15 s, so that row says nothing about the pictures. At the small size it's 0.71 s, and 0.5 is allowed. This machine draws the picture and compresses on the same four cores.
+
+**What I did about it, before flying GP8 itself:** made the encoder faster. I had guessed at the powers in the smaller copies and at the encoder's divisions, and **both guesses were wrong**: a table for the powers saves 0.1 ms of a picture's 3.1, and products in place of divisions nothing. The time was plain arithmetic in 64 bits, one dot at a time. In 16 bits the compiler does eight at once.
+
+| On 49 real pictures | Before | After |
+| --- | --- | --- |
+| Compressing one with its smaller copies | 2.44 ms | **1.49 ms** |
+| Quality of the largest | 45.79 dB | 45.79 dB |
+| Values off by more than 8, and by more than 12 | 0.102%, 0.025% | the same |
+
+It still counts in whole numbers, so its bytes are the same on every machine. They differ a little from the first version's, by rounding. **I expect GP8 at 0.35 to 0.45 s,** inside the 0.5 but not by much.
+
+## The lead's review of the first commit (29 December, 03:47 UTC)
+
+**Limit 1 (`8fd64b4d`) and the first commit (`f5016a48`) are approved,** read in full. They land together once the full check is clean.
+- **GP2 is recorded as failed as worded at the four larger sizes,** and accepted as this step's result only. Its words don't change. It's flown again at all five sizes on the second commit with limit 2, and has to pass there.
+- **Neither goes to main without the second commit and limit 2.** Until GP2 passes, no run over 1440 x 900 loads pictures from Esri.
+- GP8's half second and the 700 MB stay as frozen.
