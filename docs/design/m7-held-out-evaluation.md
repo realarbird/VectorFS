@@ -31,7 +31,7 @@ It reads one file, the reveal: the indices, the salt, the cells' values, and the
 1. It starts trimmed level at sea level's KIAS, 120 m below sea level, in standard air at 2,550 lb. Full throttle, flaps up. The 120 m are the training row's own start at sea level, and give the climb time to settle.
 2. **The speed follows the figure's KIAS column,** straight lines between its altitudes.
 3. The clock, the fuel and the distance start as it passes sea level, and stop as it passes the row's altitude. Both moments are found inside their tick by a straight line.
-4. The fuel is what has left the tanks, at 6 lb a gallon. The distance is over the ground, in still air.
+4. The fuel is what has left the tanks, at 6 lb a gallon. The distance is over the ground, in still air (section 8, item 1).
 5. The figure's allowance for the start, the taxi and the take-off isn't in its values, so it isn't added.
 6. If it hasn't arrived in 90 minutes, it's a miss.
 
@@ -63,3 +63,11 @@ Its output is committed before it's read. A miss is a finding, nothing is refitt
 1. **The lighter weights by load, with full fuel:** right? The other way is less fuel, which moves the center of gravity and the wings' inertia.
 2. **The KTAS as an input for a fuel-flow cell** whose own KTAS wasn't picked: agreed? It's one more printed number per such row and no more. The other way, trimming at the row's RPM, isn't how the training rows were measured.
 3. **HE3 before the reveal:** it says which places fly, and no values. Is that all right?
+4. **The policy says a fixed allowance "is added as the notes state".** The figure's allowance is for the start, the taxi and the take-off, and the table's values leave it out, as the candidates' note says. So a climb's fuel is compared without it. Agreed?
+
+## 8. What coding it changed in this plan (29 December, before any gate was called passed)
+
+1. **The distance to climb is added up along the path.** Section 3 says it's over the ground, and I first measured it straight from start to end. HE4 failed on that: 17.7% short, with the time within 1%. The climb's pilots hold the wings level and the speed, and nothing holds the heading. At full throttle the airplane turns by some 105° in nine minutes. The figure's distance is one that's flown, so the path is what to compare. **HE4's bound didn't change.** The turn's own cost is a bank of under 1°, and the climb rates' flights have always had it.
+2. **`handbook.py reveal` refuses every selection but the sealed one,** by its hash, before it opens the PDF. So nobody can use it early, and I haven't run it on the handbook. It was tried on made-up values, with no handbook, and the evaluation read its file.
+3. **The reveal's file is `m7-calibration-candidates/reveal.json`.** It's committed before the run, as every input is.
+4. **The cells in the air fly on version 2's legs too.** They only move the wheels, so nothing changes in the air. HE1 compares with the fit's own flights, which were on version 1's.
